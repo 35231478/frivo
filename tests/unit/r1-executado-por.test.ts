@@ -162,45 +162,49 @@ async function fontesEImagens(bytes: Uint8Array) {
 }
 
 describe("o PDF do relatório da atividade", () => {
-  it("dois técnicos, dois blocos: a assinatura como imagem; sem ela, o nome na letra de rubrica embutida", async () => {
+  // REL-4453 (R18): no relatório da ATIVIDADE o fecho virou "Responsável técnico" + código de verificação; a rubrica
+  // (o nome em letra cursiva que parecia assinatura) saiu. O "Executado por" segue no relatório da OS
+  it("R18: o fecho é o Responsável técnico (o primeiro que executou): a assinatura capturada como imagem; sem ela, nada no lugar", async () => {
     const com = await assinaturaPng();
     const { bytes } = await gerarRelatorioAtividadePdf(dadosPdf({ executadoPor: [
       executor({ assinatura: com }),
       executor({ tecnicoId: "t2", nome: "Joana Prado Lima", funcao: "Técnico de campo", registro: null }),
     ] }));
     const t = await textoDoPdf(bytes);
-    expect(t).toContain("EXECUTADO POR");
-    expect(t.match(/Rafael Moura da Silva/g)?.length).toBeGreaterThanOrEqual(2); // campo "Técnico" + bloco
-    expect(t).toContain("Joana Prado Lima");
+    expect(t).toContain("RESPONSÁVEL TÉCNICO");
+    expect(t).not.toContain("EXECUTADO POR");
     expect(t).toContain("Técnico de refrigeração · CREA SP-506");
-    expect(t.match(/Concluído em 05\/12\/2026 às 14:42/g)).toHaveLength(2);
-    // a linha do técnico de antes sai: o "Executado por" ficou no lugar dela
+    // uma hora de conclusão só
+    expect(t.match(/Concluído em 05\/12\/2026 às 14:42/g)).toHaveLength(1);
     expect(t).not.toContain("Técnico responsável");
     const f = await fontesEImagens(bytes);
     expect(f.imagens).toBe(1); // só a assinatura do Rafael
-    expect(f.fontes.some((n) => n.startsWith("/Allura"))).toBe(true); // a letra de rubrica embutida no PDF
+    expect(f.fontes.some((n) => n.includes("Allura"))).toBe(false); // sem rubrica
+
+    const sem = await gerarRelatorioAtividadePdf(dadosPdf({ executadoPor: [executor({})] }));
+    expect(await textoDoPdf(sem.bytes)).toContain("RESPONSÁVEL TÉCNICO");
+    expect(await fontesEImagens(sem.bytes)).toMatchObject({ imagens: 0 });
+    expect((await fontesEImagens(sem.bytes)).fontes.some((n) => n.includes("Allura"))).toBe(false);
   });
 
-  it("todos com assinatura: a rubrica nem é embutida (o PDF não carrega fonte à toa)", async () => {
-    const { bytes } = await gerarRelatorioAtividadePdf(dadosPdf({ executadoPor: [executor({ assinatura: await assinaturaPng() })] }));
-    expect((await fontesEImagens(bytes)).fontes.some((n) => n.includes("Allura"))).toBe(false);
-  });
-
-  it("desligado (lista vazia ou ausente): nada de 'Executado por' e a linha 'Técnico responsável' volta como antes", async () => {
+  it("R18: desligado (lista vazia ou ausente): o Responsável técnico é o técnico da atividade, sem assinatura", async () => {
     for (const executadoPor of [undefined, []]) {
-      const t = await textoDoPdf((await gerarRelatorioAtividadePdf(dadosPdf({ executadoPor }))).bytes);
+      const { bytes } = await gerarRelatorioAtividadePdf(dadosPdf({ executadoPor }));
+      const t = await textoDoPdf(bytes);
       expect(t).not.toContain("EXECUTADO POR");
-      expect(t).toContain("Técnico responsável");
+      expect(t).toContain("RESPONSÁVEL TÉCNICO");
+      expect(t.match(/Rafael Moura da Silva/g)?.length).toBeGreaterThanOrEqual(1);
+      expect((await fontesEImagens(bytes)).imagens).toBe(0);
     }
   });
 
-  it("o bloco do cliente (aceite) continua como está, junto do 'Executado por'", async () => {
+  it("o bloco do cliente (aceite) continua como está, ao lado do Responsável técnico", async () => {
     const aceite = { nome: "Marina Alves", assinatura: await assinaturaPng("#0f172a"), confirmadoEm: d("2026-12-05T18:00:00Z"), noLocal: true };
     const { bytes } = await gerarRelatorioAtividadePdf(dadosPdf({ aceite, executadoPor: [executor({})] }));
     const t = await textoDoPdf(bytes);
     expect(t).toContain("Marina Alves");
     expect(t).toContain("Cliente · assinou no local em 05/12/2026 às 15:00");
-    expect(t).toContain("EXECUTADO POR");
+    expect(t).toContain("RESPONSÁVEL TÉCNICO");
     expect((await fontesEImagens(bytes)).imagens).toBe(1); // a do cliente
   });
 

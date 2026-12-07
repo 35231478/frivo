@@ -93,7 +93,8 @@ describe.skipIf(!URL_PG)("N9: gravação atrasada do colega depois da conclusão
     ] });
     const eq = (id: string, nome: string) => ({ id, empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", tipoEquipamentoId: "te1", marca: "Daikin", modelo: "FTXS", nome });
     await prisma.equipamento.createMany({ data: [eq("eqA", "Split Sala 1"), eq("eqB", "Split Sala 2")] });
-    await prisma.tipoOs.create({ data: { id: "tManut", empresaId: "e1", nome: "Manutenção Preventiva" } });
+    // Item 16 (fotos mínimas): o assunto aqui é a gravação atrasada, não as fotos — o tipo com mínimo 0 e 0 (desligado)
+    await prisma.tipoOs.create({ data: { id: "tManut", empresaId: "e1", nome: "Manutenção Preventiva", fotosAntesMinimo: 0, fotosDepoisMinimo: 0 } });
   }, 180_000);
   afterAll(async () => {
     await prisma?.$disconnect();

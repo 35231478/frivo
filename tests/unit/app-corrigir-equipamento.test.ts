@@ -1,25 +1,28 @@
 /**
- * A24 (segunda rodada, item 11) — corrigir os dados do equipamento pela ficha: as regras PURAS (as mesmas no aparelho,
- * sem sinal também, e no servidor). Dados fictícios.
+ * A24 (segunda rodada, item 11) — corrigir os dados do equipamento pela ficha do app: as regras PURAS do aparelho
+ * (sem sinal também), sobre o modelo do #461 (lib/equipamento/alteracoes-campo: campos, schema da operação, modos e a
+ * regra do que mudou). Dados fictícios.
  */
 import { describe, expect, it } from "vitest";
 import {
-  CORRECAO_PADRAO, ROTULO_CORRECAO, aplicarCorrecaoNaTela, avisoMesmoModelo, camposQueValem, correcaoEquipamentoSchema, dadosDaCorrecao, linhaDasMudancas,
-  modoCorrecao, modoEfetivo, montarCorrecao, separarCapacidade, valoresDoEquipamento, type CorrecaoEquipamento,
+  CAMPOS_DA_FOLHA, aplicarCorrecaoNaTela, avisoMesmoModelo, dadosDaCorrecao, montarCorrecao, separarCapacidade, tiposDaFolha, valorDoTipo,
+  valoresDoEquipamento,
 } from "@/lib/tecnico/corrigir-equipamento";
-import { CONFIG_APP_PADRAO, configAppParaPayload, normalizarConfigApp } from "@/lib/tecnico/config-app";
+import { CAMPOS_CORRIGIVEIS, MODOS_CORRECAO, correcaoEquipamentoSchema, type CorrecaoEquipamento } from "@/lib/equipamento/alteracoes-campo";
+import { CONFIG_APP_PADRAO, normalizarConfigApp } from "@/lib/tecnico/config-app";
 import { REGRAS_TIPO_PADRAO, chaveModelo, type ConhecimentoTipos } from "@/lib/tecnico/tipo-sugestao";
 import { NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
 import { NAO_VALEM_RECUSADAS, estadoDaAtividade } from "@/lib/tecnico/offline/estado";
 import { operacaoSchema } from "@/lib/tecnico/sync";
 import { travaAtividade } from "@/lib/tecnico/offline/motor";
-import { enderecoDaCapa } from "@/lib/execucao/ficha-equipamento";
 import type { EquipamentoInfo, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const TIPOS = [
   { valor: "AR_CONDICIONADO_SPLIT", nome: "Split", tipoEquipamentoId: "te1" },
   { valor: "CASSETE", nome: "Cassete", tipoEquipamentoId: "te2" },
   { valor: "custom:tc9", nome: "Fancolete", tipoEquipamentoId: "tc9" },
+  // tipo padrão ainda sem cadastro na empresa: a operação leva o id do cadastro, então a folha não o oferece
+  { valor: "JANELA", nome: "Janela", tipoEquipamentoId: null },
 ];
 const eq = (extra: Partial<EquipamentoInfo> = {}): EquipamentoInfo => ({
   id: "e1", titulo: "Split 12.000 BTU/h", descricao: "Split 12.000 BTU/h", fabricante: "Marca Fria MF-12", tag: null, numeroSerie: "SER-A", local: "Sala 1", unidade: "Matriz", ativo: true,
@@ -27,68 +30,55 @@ const eq = (extra: Partial<EquipamentoInfo> = {}): EquipamentoInfo => ({
 });
 const ok = (d: unknown) => correcaoEquipamentoSchema.safeParse(d).success;
 
-describe("o modo da empresa (ConfigApp, padrão de fábrica seguro)", () => {
-  it("padrão de fábrica: só sugere; valor estranho volta ao padrão; os três modos", () => {
-    expect(CORRECAO_PADRAO).toBe("SUGERIR");
-    expect(CONFIG_APP_PADRAO.corrigirEquipamento).toBe("SUGERIR");
-    expect(normalizarConfigApp(null).corrigirEquipamento).toBe("SUGERIR");
-    expect(normalizarConfigApp({ appCorrigirEquipamento: "QUALQUER" }).corrigirEquipamento).toBe("SUGERIR");
-    expect(normalizarConfigApp({ appCorrigirEquipamento: "CONFERENCIA" }).corrigirEquipamento).toBe("CONFERENCIA");
-    expect(normalizarConfigApp({ appCorrigirEquipamento: "NAO" }).corrigirEquipamento).toBe("NAO");
-    expect(configAppParaPayload({ ...CONFIG_APP_PADRAO, corrigirEquipamento: "NAO" }).appCorrigirEquipamento).toBe("NAO");
-    expect(modoCorrecao(undefined)).toBe("SUGERIR");
-    expect(Object.keys(ROTULO_CORRECAO)).toEqual(["CONFERENCIA", "SUGERIR", "NAO"]);
-  });
-
-  it("o servidor vale o mais restrito entre a empresa (agora) e o que o aparelho mostrou", () => {
-    expect(modoEfetivo("CONFERENCIA", "CONFERENCIA")).toBe("CONFERENCIA");
-    expect(modoEfetivo("CONFERENCIA", "SUGERIR")).toBe("SUGESTAO");
-    // a empresa passou a só sugerir com o técnico sem sinal: a correção vira sugestão (não muda o cadastro)
-    expect(modoEfetivo("SUGERIR", "CONFERENCIA")).toBe("SUGESTAO");
-    expect(modoEfetivo("NAO", "CONFERENCIA")).toBeNull();
-    expect(modoEfetivo("NAO", "SUGERIR")).toBeNull();
+describe("o modo da empresa: os nomes e o padrão do #461", () => {
+  it("CONFERENCIA (padrão de fábrica), SUGERE e NAO; valor estranho volta ao padrão", () => {
+    expect([...MODOS_CORRECAO]).toEqual(["CONFERENCIA", "SUGERE", "NAO"]);
+    expect(CONFIG_APP_PADRAO.corrigirEquipamento).toBe("CONFERENCIA");
+    expect(normalizarConfigApp({ appCorrigirEquipamento: "SUGERIR" }).corrigirEquipamento).toBe("CONFERENCIA");
+    expect(normalizarConfigApp({ appCorrigirEquipamento: "SUGERE" }).corrigirEquipamento).toBe("SUGERE");
   });
 });
 
-describe("o que se corrige (e o que nunca)", () => {
-  it("só tipo, sala, setor, marca, modelo, capacidade, série e fotos; unidade, PMOC, contrato e QR são recusados", () => {
-    expect(ok({ modo: "CONFERENCIA", campos: { ambiente: { antes: "Sala 1", depois: "Sala 2" } } })).toBe(true);
-    for (const campo of ["unidade", "unidadeId", "pmoc", "contrato", "qr", "qrcode", "tag", "clienteId"]) {
-      expect(ok({ modo: "CONFERENCIA", campos: { [campo]: { antes: null, depois: "x" } } })).toBe(false);
-    }
-    expect(ok({ modo: "CONFERENCIA", campos: {}, unidadeId: "u2" })).toBe(false);
-    expect(ok({ modo: "NAO", campos: { ambiente: { antes: null, depois: "x" } } })).toBe(false);
-    // nada a corrigir, ou o tipo vazio: recusado
-    expect(ok({ modo: "SUGERIR", campos: {} })).toBe(false);
-    expect(ok({ modo: "SUGERIR", campos: { tipo: { antes: "CASSETE", depois: " " } } })).toBe(false);
-    // fotos: no máximo 3 novas; a identificação da foto tirada é o id ou o md5
-    expect(ok({ modo: "SUGERIR", campos: {}, fotos: { novas: [], remover: ["a".repeat(32)] } })).toBe(true);
-    expect(ok({ modo: "SUGERIR", campos: {}, fotos: { novas: [], remover: [`md5:${"b".repeat(32)}`] } })).toBe(true);
-    expect(ok({ modo: "SUGERIR", campos: {}, fotos: { novas: [], remover: ["../x"] } })).toBe(false);
-    expect(ok({ modo: "SUGERIR", campos: {}, fotos: { novas: Array(4).fill(`data:image/jpeg;base64,${"A".repeat(30)}`), remover: [] } })).toBe(false);
+describe("o que a folha corrige (os nomes de campo do cadastro) e o que nunca", () => {
+  it("os campos da folha são do CAMPOS_CORRIGIVEIS: a Sala é `localizacao`, o Tipo é `tipoEquipamentoId`", () => {
+    expect(CAMPOS_DA_FOLHA.map((c) => c.campo)).toEqual(["tipoEquipamentoId", "localizacao", "setor", "marca", "modelo", "capacidade", "numeroSerie"]);
+    for (const c of CAMPOS_DA_FOLHA) expect(c.campo in CAMPOS_CORRIGIVEIS).toBe(true);
+    expect(CAMPOS_DA_FOLHA.find((c) => c.campo === "localizacao")?.rotulo).toBe("Sala");
   });
 
-  it("os valores do cadastro como o aparelho mostra (tipo pelo seletor: padrão ou personalizado)", () => {
-    expect(valoresDoEquipamento(eq(), TIPOS)).toEqual({ tipo: "AR_CONDICIONADO_SPLIT", ambiente: "Sala 1", setor: null, marca: "Marca Fria", modelo: "MF-12", capacidade: "12000 BTU/h", numeroSerie: "SER-A" });
-    expect(valoresDoEquipamento(eq({ tipo: { id: "tc9", nome: "Fancolete" }, tipoChave: "OUTRO" }), TIPOS).tipo).toBe("custom:tc9");
+  it("a operação leva só campos do cadastro; unidade, PMOC, contrato, QR e fotos são recusados", () => {
+    expect(ok({ campos: { localizacao: "Sala 2" } })).toBe(true);
+    for (const campo of ["unidade", "unidadeId", "pmoc", "contrato", "qr", "qrcode", "clienteId", "fotos", "ambiente", "tipo"]) {
+      expect(ok({ campos: { [campo]: "x" } })).toBe(false);
+    }
+    expect(ok({ campos: { localizacao: "Sala 2" }, fotos: { novas: [], remover: [] } })).toBe(false);
+    expect(ok({ campos: { localizacao: "Sala 2" }, modo: "CONFERENCIA" })).toBe(false);
+    expect(ok({ campos: {} })).toBe(false);
+  });
+
+  it("os valores do cadastro como o aparelho mostra; a capacidade em número e unidade", () => {
+    expect(valoresDoEquipamento(eq())).toEqual({ tipoEquipamentoId: "te1", localizacao: "Sala 1", setor: null, marca: "Marca Fria", modelo: "MF-12", capacidade: "12000 BTU/h", numeroSerie: "SER-A" });
+    expect(valoresDoEquipamento(eq({ tipo: null })).tipoEquipamentoId).toBeNull();
     expect(separarCapacidade("12000 BTU/h")).toEqual({ valor: "12000", unidade: "BTU/h" });
     expect(separarCapacidade("5 TR")).toEqual({ valor: "5", unidade: "TR" });
     expect(separarCapacidade(null)).toEqual({ valor: "", unidade: "BTU/h" });
   });
 
-  it("montar: só o que ficou diferente, com o antes que a tela mostrava; nada mudou = null", () => {
-    const atuais = valoresDoEquipamento(eq(), TIPOS);
-    expect(montarCorrecao("CONFERENCIA", atuais, { ambiente: " Sala 1 " })).toBeNull();
-    expect(montarCorrecao("CONFERENCIA", atuais, { ambiente: "Sala 2", setor: "", tipo: "" })).toEqual({ modo: "CONFERENCIA", campos: { ambiente: { antes: "Sala 1", depois: "Sala 2" } } });
-    expect(montarCorrecao("SUGERIR", atuais, { numeroSerie: "" })).toEqual({ modo: "SUGERIR", campos: { numeroSerie: { antes: "SER-A", depois: null } } });
-    expect(montarCorrecao("SUGERIR", atuais, {}, { novas: ["data:x"], remover: [] })).toEqual({ modo: "SUGERIR", campos: {}, fotos: { novas: ["data:x"], remover: [] } });
+  it("montar: só o que muda pela regra do servidor (maiúscula, acento e espaço não contam; marca, modelo e tipo não ficam vazios)", () => {
+    const atuais = valoresDoEquipamento(eq());
+    expect(montarCorrecao(atuais, { localizacao: " sala  1 " })).toBeNull();
+    expect(montarCorrecao(atuais, { localizacao: "Sala 2", setor: "", tipoEquipamentoId: "", marca: "" })).toEqual({ campos: { localizacao: "Sala 2" } });
+    expect(montarCorrecao(atuais, { numeroSerie: "" })).toEqual({ campos: { numeroSerie: null } });
+    expect(montarCorrecao(atuais, { tipoEquipamentoId: "te2", capacidade: "18000 BTU/h" })).toEqual({ campos: { tipoEquipamentoId: "te2", capacidade: "18000 BTU/h" } });
+    expect(ok(montarCorrecao(atuais, { tipoEquipamentoId: "te2", localizacao: "Sala 2", capacidade: "18000 BTU/h" }))).toBe(true);
   });
 
-  it("o campo que o escritório mudou depois do que o técnico via não é trocado (vale o do escritório)", () => {
-    const atuais = valoresDoEquipamento(eq({ ambiente: "Sala do escritório" }), TIPOS);
-    const d = { campos: { ambiente: { antes: "Sala 1", depois: "Sala 2" }, marca: { antes: "Marca Fria", depois: "Outra Marca" }, modelo: { antes: "X", depois: "MF-12" } } };
-    // o modelo já está como o técnico quer (o escritório fez o mesmo): nada a fazer, nem é recusa
-    expect(camposQueValem(atuais, d)).toEqual({ vale: { marca: "Outra Marca" }, ignorados: ["ambiente"] });
+  it("os tipos da folha: só os que têm cadastro (a operação leva o id); o valor do seletor do A16 para o aviso", () => {
+    expect(tiposDaFolha(TIPOS).map((t) => t.tipoEquipamentoId)).toEqual(["te1", "te2", "tc9"]);
+    expect(valorDoTipo("te2", TIPOS)).toBe("CASSETE");
+    expect(valorDoTipo("tc9", TIPOS)).toBe("custom:tc9");
+    expect(valorDoTipo("zz", TIPOS)).toBe("custom:zz");
+    expect(valorDoTipo(null, TIPOS)).toBeNull();
   });
 });
 
@@ -102,7 +92,7 @@ describe("na tela do aparelho (sem sinal também)", () => {
 
   it("com conferência: o tipo, a sala e a capacidade novos já valem (título, descrição e local refeitos)", () => {
     const r = retrato({ modo: "CONFERENCIA", tipos: TIPOS });
-    const x = estadoDaAtividade(r, [op(1, { modo: "CONFERENCIA", campos: { tipo: { antes: "AR_CONDICIONADO_SPLIT", depois: "CASSETE" }, ambiente: { antes: "Sala 1", depois: "Sala 2" }, capacidade: { antes: "12000 BTU/h", depois: "18000 BTU/h" } } })]);
+    const x = estadoDaAtividade(r, [op(1, { campos: { tipoEquipamentoId: "te2", localizacao: "Sala 2", capacidade: "18000 BTU/h" } })]);
     const e = x.equipamentos[0].equipamento;
     expect(e).toMatchObject({ tipo: { id: "te2", nome: "Cassete" }, tipoChave: "CASSETE", ambiente: "Sala 2", local: "Sala 2", capacidade: "18000 BTU/h" });
     expect(e.descricao).toContain("Cassete");
@@ -110,31 +100,46 @@ describe("na tela do aparelho (sem sinal também)", () => {
     expect(e.correcaoLocal).toMatchObject({ modo: "CONFERENCIA", campos: ["Tipo", "Sala", "Capacidade"] });
   });
 
-  it("só sugere: o cadastro fica como está (só a marca de que foi enviada)", () => {
-    const x = estadoDaAtividade(retrato({ modo: "SUGERIR", tipos: TIPOS }), [op(1, { modo: "SUGERIR", campos: { ambiente: { antes: "Sala 1", depois: "Sala 2" } } })]);
-    expect(x.equipamentos[0].equipamento).toMatchObject({ ambiente: "Sala 1", local: "Sala 1", correcaoLocal: { modo: "SUGERIR", campos: ["Sala"] } });
+  it("com conferência, o que não muda de fato (mesma grafia) não entra", () => {
+    const x = estadoDaAtividade(retrato({ modo: "CONFERENCIA", tipos: TIPOS }), [op(1, { campos: { localizacao: "SALA 1", setor: "Térreo" } })]);
+    expect(x.equipamentos[0].equipamento).toMatchObject({ ambiente: "Sala 1", setor: "Térreo", correcaoLocal: { campos: ["Setor"] } });
   });
 
-  it("a fila: aceita a operação, não trava a OS se recusada, e a recusada não vale na tela", () => {
+  it("só sugere: o cadastro fica como está (só a marca de que foi enviada)", () => {
+    const x = estadoDaAtividade(retrato({ modo: "SUGERE", tipos: TIPOS }), [op(1, { campos: { localizacao: "Sala 2" } })]);
+    expect(x.equipamentos[0].equipamento).toMatchObject({ ambiente: "Sala 1", local: "Sala 1", correcaoLocal: { modo: "SUGERE", campos: ["Sala"] } });
+  });
+
+  it("desligado (correcao null) ou retrato antigo: a tela não muda, quem decide é o servidor", () => {
+    for (const c of [null, undefined]) {
+      const x = estadoDaAtividade(retrato(c), [op(1, { campos: { localizacao: "Sala 2" } })]);
+      expect(x.equipamentos[0].equipamento.ambiente).toBe("Sala 1");
+      expect(x.equipamentos[0].equipamento.correcaoLocal).toBeUndefined();
+    }
+  });
+
+  it("aplicarCorrecaoNaTela direto: a segunda correção soma os rótulos", () => {
+    const e1 = aplicarCorrecaoNaTela(eq(), { campos: { setor: "Térreo" } }, "CONFERENCIA", TIPOS, "t1");
+    const e2 = aplicarCorrecaoNaTela(e1, { campos: { marca: "Outra" } }, "CONFERENCIA", TIPOS, "t2");
+    expect(e2).toMatchObject({ setor: "Térreo", marca: "Outra", correcaoLocal: { campos: ["Setor", "Marca"], em: "t2" } });
+  });
+
+  it("a fila: aceita a operação do #461, não trava a OS se recusada, e a recusada não vale na tela", () => {
     const base = { id: "11111111-1111-4111-8111-111111111111", atividadeId: "a1", tipo: "corrigirEquipamento", equipamentoId: "e1" };
-    expect(operacaoSchema.safeParse({ ...base, dados: { modo: "CONFERENCIA", campos: { setor: { antes: null, depois: "Térreo" } } } }).success).toBe(true);
-    expect(operacaoSchema.safeParse({ ...base, dados: { modo: "CONFERENCIA", campos: { unidade: { antes: null, depois: "Outra" } } } }).success).toBe(false);
-    expect(operacaoSchema.safeParse({ ...base, equipamentoId: undefined, dados: { modo: "CONFERENCIA", campos: { setor: { antes: null, depois: "Térreo" } } } }).success).toBe(false);
+    expect(operacaoSchema.safeParse({ ...base, dados: { campos: { setor: "Térreo" } } }).success).toBe(true);
+    expect(operacaoSchema.safeParse({ ...base, dados: { campos: { unidade: "Outra" } } }).success).toBe(false);
+    expect(operacaoSchema.safeParse({ ...base, equipamentoId: undefined, dados: { campos: { setor: "Térreo" } } }).success).toBe(false);
     expect(NAO_TRAVAM.has("corrigirEquipamento")).toBe(true);
     expect(travaAtividade({ estado: "erro", tipo: "corrigirEquipamento" })).toBe(false);
     expect(NAO_VALEM_RECUSADAS.has("corrigirEquipamento")).toBe(true);
-    const x = estadoDaAtividade(retrato({ modo: "CONFERENCIA", tipos: TIPOS }), [op(1, { modo: "CONFERENCIA", campos: { ambiente: { antes: "Sala 1", depois: "Sala 2" } } }, "erro")]);
+    const x = estadoDaAtividade(retrato({ modo: "CONFERENCIA", tipos: TIPOS }), [op(1, { campos: { localizacao: "Sala 2" } }, "erro")]);
     expect(x.equipamentos[0].equipamento.ambiente).toBe("Sala 1");
   });
 
   it("os tipos: os do cadastro em campo; sem ele, os que vieram para a correção", () => {
-    expect(dadosDaCorrecao({ cadastro: { tipos: TIPOS, sugestaoTipo: null } as never, correcao: { modo: "SUGERIR" } }).tipos).toBe(TIPOS);
-    expect(dadosDaCorrecao({ cadastro: null, correcao: { modo: "SUGERIR", tipos: TIPOS } }).tipos).toBe(TIPOS);
+    expect(dadosDaCorrecao({ cadastro: { tipos: TIPOS, sugestaoTipo: null } as never, correcao: { modo: "SUGERE" } }).tipos).toBe(TIPOS);
+    expect(dadosDaCorrecao({ cadastro: null, correcao: { modo: "SUGERE", tipos: TIPOS } }).tipos).toBe(TIPOS);
     expect(dadosDaCorrecao({ cadastro: null, correcao: null })).toEqual({ tipos: [], conhecimento: null });
-  });
-
-  it("a ficha leva todas as fotos: a data URL antiga pela posição", () => {
-    expect(enderecoDaCapa("e1", { arquivo: null, dataUrl: true, versao: "0123456789abcdef" }, 2)).toBe("/api/tecnico/equipamentos/e1/foto?i=2&v=0123456789ab");
   });
 });
 
@@ -156,12 +161,5 @@ describe("'Mesmo modelo cadastrado como outro tipo' (A16: os equipamentos da emp
     expect(avisoMesmoModelo(saber([{ ...k, tipos: {}, corrigido: "CASSETE" }]), TIPOS, original, original)).toBe("Mesmo modelo corrigido antes como Cassete.");
     expect(avisoMesmoModelo(saber([{ ...k, tipos: { CASSETE: 3 } }]), TIPOS, original, { ...original, modelo: "X" })).toBeNull();
     expect(avisoMesmoModelo(null, TIPOS, original, { ...original, tipo: "CASSETE" })).toBeNull();
-  });
-
-  it("a linha do histórico (antes → depois)", () => {
-    expect(linhaDasMudancas([
-      { rotulo: "Tipo", antesTexto: "Split", depoisTexto: "Cassete" },
-      { rotulo: "Sala", antesTexto: null, depoisTexto: "Sala 2" },
-    ])).toBe("Tipo: Split → Cassete; Sala: vazio → Sala 2");
   });
 });

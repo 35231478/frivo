@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 /**
  * A24 (segunda rodada, item 11) — o "Corrigir" da ficha do equipamento, num DOM de verdade, com o banco do aparelho de
- * verdade (IndexedDB via fake-indexeddb) e o motor de sincronização real:
- *  - abre a folha com tipo, sala, setor, marca, modelo, capacidade, série e fotos (unidade, PMOC, contrato e QR não);
- *  - com conferência: vale na hora, SEM SINAL, pela fila do aparelho (a ficha já mostra o corrigido);
- *  - só sugere (padrão de fábrica): vai como sugestão, a ficha continua como estava e diz que aguarda o escritório;
+ * verdade (IndexedDB via fake-indexeddb) e o motor de sincronização real. A operação é a `corrigirEquipamento` do #461
+ * (lib/equipamento/alteracoes-campo), com os nomes de campo do cadastro:
+ *  - abre a folha com tipo, sala, setor, marca, modelo, capacidade e série (unidade, PMOC, contrato, QR e fotos não);
+ *  - com conferência (padrão de fábrica): vale na hora, SEM SINAL, pela fila do aparelho (a ficha já mostra o corrigido);
+ *  - só sugere: vai como sugestão, a ficha continua como estava e diz que aguarda o escritório;
  *  - desligado: o Corrigir não aparece;
  *  - "Mesmo modelo cadastrado como outro tipo": curto, sem cor de erro, nunca trava;
  *  - "Outro dado" continua pela conversa da OS (o Corrigir de antes).
@@ -50,11 +51,8 @@ const TIPOS = [
   { valor: "CASSETE", nome: "Cassete", tipoEquipamentoId: "te2" },
   { valor: "PISO_TETO", nome: "Piso teto", tipoEquipamentoId: "te3" },
 ];
-const REF_CAPA = "a".repeat(32);
-const REF_2 = `md5:${"b".repeat(32)}`;
 const FICHA: FichaRetrato = {
-  foto: `/api/tecnico/equipamentos/eqA/foto?f=${REF_CAPA}`,
-  fotos: [{ ref: REF_CAPA, url: `/api/tecnico/equipamentos/eqA/foto?f=${REF_CAPA}` }, { ref: REF_2, url: "/api/tecnico/equipamentos/eqA/foto?i=1&v=bbbbbbbbbbbb" }],
+  foto: `/api/tecnico/equipamentos/eqA/foto?f=${"a".repeat(32)}`,
   sugestoesPendentes: 0,
   tecnicos: { fluido: null, tensao: null, potencia: null, fase: null, corrente: null, anoFabricacao: null, dataFabricacao: null, dataInstalacao: null },
   historico: false, pmoc: null, pendencias: [], atendimentos: [], medicoes: [], pecas: [],
@@ -146,14 +144,6 @@ async function digitar(el: Element | null, valor: string) {
   });
   await esperar(2);
 }
-async function fotografar(input: Element | null, nome: string) {
-  expect(input).toBeTruthy();
-  await act(async () => {
-    Object.defineProperty(input, "files", { configurable: true, value: [new File([new Uint8Array([1, 2, 3])], nome, { type: "image/jpeg", lastModified: Date.now() })] });
-    input!.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await esperar();
-}
 const filaCorrecoes = async () => (await banco.fila()).filter((o: any) => o.tipo === "corrigirEquipamento") as any[];
 
 /** Abre o equipamento (a OS já baixada com sinal), corta o sinal e abre a ficha pelo nome */
@@ -176,28 +166,34 @@ async function abrirCorrigir() {
 }
 
 describe("a folha do Corrigir", () => {
-  it("só os campos corrigíveis (tipo, sala, setor, marca, modelo, capacidade, série, fotos), já com o cadastro; salvar apagado sem mudança", async () => {
+  it("só os campos corrigíveis (tipo, sala, setor, marca, modelo, capacidade, série), já com o cadastro; salvar apagado sem mudança", async () => {
     await abrirCorrigir();
     const folha = $("[data-folha-corrigir]")!;
+    expect(folha.getAttribute("data-folha-corrigir")).toBe("CONFERENCIA");
     const rotulos = [...folha.querySelectorAll("label, span.text-sm.font-semibold")].map((l) => texto(l.querySelector("span") ?? l)).filter(Boolean);
-    expect(rotulos).toEqual(expect.arrayContaining(["Tipo", "Sala", "Setor", "Marca", "Modelo", "Capacidade", "Nº de série", "Fotos"]));
-    // unidade, PMOC, contrato e QR: nem aparecem como editáveis
-    for (const nao of ["Unidade", "PMOC", "Contrato", "QR"]) expect(rotulos.some((r) => r.startsWith(nao))).toBe(false);
-    expect(folha.querySelectorAll("input:not([type=file]), select")).toHaveLength(8); // 7 campos + a unidade da capacidade
-    expect($<HTMLSelectElement>("[data-corrigir-tipo]")!.value).toBe("AR_CONDICIONADO_SPLIT");
-    expect($<HTMLInputElement>("[data-corrigir-ambiente]")!.value).toBe("Sala 1");
+    expect(rotulos).toEqual(expect.arrayContaining(["Tipo", "Sala", "Setor", "Marca", "Modelo", "Capacidade", "Nº de série"]));
+    // unidade, PMOC, contrato, QR e fotos: nem aparecem como editáveis (fotos ficam fora da correção no #461)
+    for (const nao of ["Unidade", "PMOC", "Contrato", "QR", "Fotos"]) expect(rotulos.some((r) => r.startsWith(nao))).toBe(false);
+    expect(folha.querySelectorAll("input[type=file], [data-miniatura]")).toHaveLength(0);
+    expect(folha.querySelectorAll("input, select")).toHaveLength(8); // 7 campos + a unidade da capacidade
+    // o Tipo é o id do cadastro do tipo (tipoEquipamentoId)
+    expect($<HTMLSelectElement>("[data-corrigir-tipo]")!.value).toBe("te1");
+    expect($<HTMLInputElement>("[data-corrigir-localizacao]")!.value).toBe("Sala 1");
     expect($<HTMLInputElement>("[data-corrigir-capacidade]")!.value).toBe("12000");
     expect($<HTMLInputElement>("[data-corrigir-serie]")!.value).toBe("SER-A");
     // a lista dos tipos na ordem de uso da empresa (A16)
-    expect([...$<HTMLSelectElement>("[data-corrigir-tipo]")!.options].map((o) => o.value)).toEqual(["AR_CONDICIONADO_SPLIT", "CASSETE", "PISO_TETO"]);
+    expect([...$<HTMLSelectElement>("[data-corrigir-tipo]")!.options].map((o) => o.value)).toEqual(["te1", "te2", "te3"]);
     // sala e setor sugerem o que a unidade já tem
     expect([...$$("datalist")].flatMap((d) => [...d.querySelectorAll("option")].map((o) => o.value))).toEqual(expect.arrayContaining(["Sala 1", "Sala 2", "Térreo"]));
     expect(texto($("[data-corrigir-salvar]"))).toBe("Salvar correção");
     expect($<HTMLButtonElement>("[data-corrigir-salvar]")!.disabled).toBe(true);
     // voltar ao mesmo valor = nada mudou
-    await digitar($("[data-corrigir-ambiente]"), "Sala 9");
+    await digitar($("[data-corrigir-localizacao]"), "Sala 9");
     expect($<HTMLButtonElement>("[data-corrigir-salvar]")!.disabled).toBe(false);
-    await digitar($("[data-corrigir-ambiente]"), " Sala 1 ");
+    await digitar($("[data-corrigir-localizacao]"), " Sala 1 ");
+    expect($<HTMLButtonElement>("[data-corrigir-salvar]")!.disabled).toBe(true);
+    // a mesma sala em outra grafia também não é mudança (a regra do servidor, mudancasDaCorrecao)
+    await digitar($("[data-corrigir-localizacao]"), "SALA 1");
     expect($<HTMLButtonElement>("[data-corrigir-salvar]")!.disabled).toBe(true);
     // sem instrução na tela: a explicação fica no (i)
     expect($("[data-folha-corrigir] [aria-label*='Corrigir o cadastro']")).toBeTruthy();
@@ -205,19 +201,18 @@ describe("a folha do Corrigir", () => {
 });
 
 describe("com conferência: vale na hora, sem sinal", () => {
-  it("o tipo e a sala corrigidos entram na fila (com o antes) e a ficha já mostra o corrigido", async () => {
+  it("o tipo, a sala e a capacidade corrigidos entram na fila com os nomes do cadastro e a ficha já mostra o corrigido", async () => {
     await abrirCorrigir();
-    await digitar($("[data-corrigir-tipo]"), "PISO_TETO");
-    await digitar($("[data-corrigir-ambiente]"), "SALA  2"); // a unidade já tem "Sala 2": vale a grafia que existe
+    await digitar($("[data-corrigir-tipo]"), "te3");
+    await digitar($("[data-corrigir-localizacao]"), "SALA  2"); // a unidade já tem "Sala 2": vale a grafia que existe
     await clicar($("[data-corrigir-salvar]"));
     const fila = await filaCorrecoes();
     expect(fila).toHaveLength(1);
-    expect(fila[0]).toMatchObject({
-      atividadeId: "aA", equipamentoId: "eqA",
-      dados: { modo: "CONFERENCIA", campos: { tipo: { antes: "AR_CONDICIONADO_SPLIT", depois: "PISO_TETO" }, ambiente: { antes: "Sala 1", depois: "Sala 2" } } },
-    });
+    // a operação do #461: só `campos`, com o valor novo de cada campo que muda (sem modo e sem o "antes")
+    expect(fila[0]).toMatchObject({ atividadeId: "aA", equipamentoId: "eqA", dados: { campos: { tipoEquipamentoId: "te3", localizacao: "Sala 2" } } });
+    expect(Object.keys(fila[0].dados)).toEqual(["campos"]);
     // só o que mudou (a capacidade "12000 BTU/h" não vira outra coisa sozinha)
-    expect(Object.keys(fila[0].dados.campos).sort()).toEqual(["ambiente", "tipo"]);
+    expect(Object.keys(fila[0].dados.campos).sort()).toEqual(["localizacao", "tipoEquipamentoId"]);
     expect($("[data-folha-corrigir]")).toBeNull();
     expect(texto($("[data-ficha-sala]"))).toBe("Sala 2");
     expect(texto($('[data-ficha-linha="tipo"] dd'))).toBe("Piso teto");
@@ -229,57 +224,58 @@ describe("com conferência: vale na hora, sem sinal", () => {
     await esperarAte(() => enviadas.some((o) => o.tipo === "corrigirEquipamento"), "correção enviada");
   });
 
-  it("fotos: tira uma do cadastro e põe uma nova (a nova vira a capa na hora)", async () => {
+  it("a capacidade vai como texto, no formato que o cadastro grava", async () => {
     await abrirCorrigir();
-    expect($$("[data-corrigir-fotos] [data-miniatura]")).toHaveLength(2);
-    await clicar($$("[data-corrigir-fotos] [data-excluir-foto]")[1]);
-    if ($("[data-confirmar-sim]")) await clicar($("[data-confirmar-sim]"));
-    expect($$("[data-corrigir-fotos] [data-miniatura]")).toHaveLength(1);
-    await fotografar($("[data-corrigir-fotos] [data-foto-input]"), "nova.jpg");
-    expect($$("[data-corrigir-fotos] [data-miniatura]")).toHaveLength(2);
+    await digitar($("[data-corrigir-capacidade]"), "2");
+    await digitar($("[aria-label='Unidade da capacidade']"), "TR");
     await clicar($("[data-corrigir-salvar]"));
-    const [op] = await filaCorrecoes();
-    expect(op.dados.fotos).toEqual({ novas: ["data:image/jpeg;base64,/9j/nova.jpg"], remover: [REF_2] });
-    expect(op.dados.campos).toEqual({});
-    expect($<HTMLImageElement>('[data-ficha-foto="aparelho"] img')!.getAttribute("src")).toBe("data:image/jpeg;base64,/9j/nova.jpg");
-    expect(texto($('[data-ficha-correcao="corrigida"]'))).toBe("Corrigido neste aparelho: Fotos");
+    expect((await filaCorrecoes())[0].dados.campos).toEqual({ capacidade: "2 TR" });
+    expect(texto($('[data-ficha-correcao="corrigida"]'))).toBe("Corrigido neste aparelho: Capacidade");
+  });
+
+  it("foto do cadastro: fora da folha; o cadastro sem foto continua com o 'Adicionar foto' da ficha (fotoCadastroEquipamento)", async () => {
+    ajustar = (r) => ({ ...r, fichas: { eqA: { ...FICHA, foto: null } } });
+    await abrirFicha();
+    expect($("[data-ficha-sem-foto] [data-foto-input]")).toBeTruthy();
+    await clicar($("[data-ficha-corrigir]"));
+    expect($("[data-folha-corrigir] [data-foto-input]")).toBeNull();
   });
 
   it("'Mesmo modelo cadastrado como outro tipo': curto, sem cor de erro, nunca trava", async () => {
     await abrirCorrigir();
     expect($("[data-aviso-mesmo-modelo]")).toBeNull(); // nada mexido: nada a dizer
-    await digitar($("[data-corrigir-tipo]"), "PISO_TETO");
+    await digitar($("[data-corrigir-tipo]"), "te3");
     expect(texto($("[data-aviso-mesmo-modelo]"))).toBe("Mesmo modelo já cadastrado como Cassete (3) e Split (1).");
     expect($("[data-aviso-mesmo-modelo]")!.className).not.toMatch(/atrasado|atencao|erro|red|amber/);
     expect($<HTMLButtonElement>("[data-corrigir-salvar]")!.disabled).toBe(false);
     // o tipo que a maioria tem: só lembra o outro
-    await digitar($("[data-corrigir-tipo]"), "CASSETE");
+    await digitar($("[data-corrigir-tipo]"), "te2");
     expect(texto($("[data-aviso-mesmo-modelo]"))).toBe("Mesmo modelo já cadastrado como Split (1).");
     // corrigir o modelo também avisa (o modelo novo é outro: sem nada na empresa, sem aviso)
-    await digitar($("[data-corrigir-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await digitar($("[data-corrigir-tipo]"), "te1");
     await digitar($("[data-corrigir-modelo]"), "XYZ-999");
     expect($("[data-aviso-mesmo-modelo]")).toBeNull();
     await clicar($("[data-corrigir-salvar]"));
-    expect((await filaCorrecoes())[0].dados.campos).toEqual({ modelo: { antes: "MF-12", depois: "XYZ-999" } });
+    expect((await filaCorrecoes())[0].dados.campos).toEqual({ modelo: "XYZ-999" });
   });
 });
 
-describe("só sugere (padrão de fábrica)", () => {
+describe("só sugere (SUGERE)", () => {
   it("vai como sugestão: o cadastro na tela fica como está e a ficha diz que aguarda o escritório", async () => {
-    correcao = { modo: "SUGERIR" };
+    correcao = { modo: "SUGERE" };
     await abrirCorrigir();
-    expect($("[data-folha-corrigir]")!.getAttribute("data-folha-corrigir")).toBe("SUGERIR");
+    expect($("[data-folha-corrigir]")!.getAttribute("data-folha-corrigir")).toBe("SUGERE");
     expect(texto($("[data-corrigir-salvar]"))).toBe("Enviar sugestão");
-    await digitar($("[data-corrigir-ambiente]"), "Sala 2");
+    await digitar($("[data-corrigir-localizacao]"), "Sala 2");
     await clicar($("[data-corrigir-salvar]"));
     const [op] = await filaCorrecoes();
-    expect(op.dados).toMatchObject({ modo: "SUGERIR", campos: { ambiente: { antes: "Sala 1", depois: "Sala 2" } } });
+    expect(op.dados).toEqual({ campos: { localizacao: "Sala 2" } });
     expect(texto($("[data-ficha-sala]"))).toBe("Sala 1");
     expect(texto($('[data-ficha-correcao="sugerida"]'))).toBe("Correção sugerida, aguardando o escritório");
   });
 
   it("a sugestão que já está no escritório (do retrato) também aparece", async () => {
-    correcao = { modo: "SUGERIR" };
+    correcao = { modo: "SUGERE" };
     ajustar = (r) => ({ ...r, fichas: { eqA: { ...FICHA, sugestoesPendentes: 1 } } });
     await abrirFicha();
     expect(texto($('[data-ficha-correcao="sugerida"]'))).toBe("Correção sugerida, aguardando o escritório");

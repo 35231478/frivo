@@ -34,17 +34,11 @@ export const rotaFotoApp = (equipamentoId: string) => `/api/tecnico/equipamentos
  * O endereço da capa: a foto "arquivo:" pelo id dela (o cache do aparelho acerta mesmo se reordenarem); a data URL
  * antiga pela posição, com uma versão (o hash) para o cache trocar quando a foto muda. Sem foto (ou inválida): null.
  */
-export function enderecoDaCapa(equipamentoId: string, capa: { arquivo: string | null; dataUrl: boolean; versao: string | null }, indice = 0): string | null {
+export function enderecoDaCapa(equipamentoId: string, capa: { arquivo: string | null; dataUrl: boolean; versao: string | null }, rota: (id: string) => string = rotaFotoApp): string | null {
   const id = capa.arquivo ? idDaFotoArquivo(capa.arquivo) : null;
-  if (id) return `${rotaFotoApp(equipamentoId)}?f=${id}`;
-  if (capa.dataUrl && capa.versao) return `${rotaFotoApp(equipamentoId)}?i=${indice}&v=${capa.versao.slice(0, 12)}`;
+  if (id) return `${rota(equipamentoId)}?f=${id}`;
+  if (capa.dataUrl && capa.versao) return `${rota(equipamentoId)}?i=0&v=${capa.versao.slice(0, 12)}`;
   return null;
-}
-
-/** A24: a identificação de uma foto do cadastro para o "Corrigir" tirar (a mesma de lib/execucao/corrigir-equipamento › refDaFoto) */
-function refDaLinha(c: { arquivo: string | null; versao: string | null }): string | null {
-  const id = c.arquivo ? idDaFotoArquivo(c.arquivo) : null;
-  return id ?? (c.versao ? `md5:${c.versao}` : null);
 }
 
 export interface QuemVeFicha { permissoes: unknown; role?: string | null }
@@ -56,9 +50,24 @@ const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
  * A ficha de cada equipamento da OS (id → FichaRetrato). `atividadeId`: a visita de agora — o que ela mesma registrou
  * não é "anterior" (fica fora dos atendimentos, das medições e das peças).
  */
-export async function fichasParaRetrato(empresaId: string, atividadeId: string, equipamentoIds: readonly string[], config: Pick<ConfigApp, "esconderValores">, quem: QuemVeFicha): Promise<Record<string, FichaRetrato>> {
+export function fichasParaRetrato(empresaId: string, atividadeId: string, equipamentoIds: readonly string[], config: Pick<ConfigApp, "esconderValores">, quem: QuemVeFicha): Promise<Record<string, FichaRetrato>> {
+  return fichasDeEquipamentos(empresaId, equipamentoIds, { foraDaAtividade: atividadeId, esconderValores: config.esconderValores, quem });
+}
+
+/**
+ * A32 — os dados da ficha, um jeito só para o app e o escritório (Equipamentos › Visão geral). O app passa a visita de
+ * agora em `foraDaAtividade` e a rota da foto do app; o escritório não tira nenhuma visita e usa a rota da foto do
+ * escritório (lib/arquivos/foto-equipamento-ref › ROTA_FOTO.escritorio).
+ */
+export async function fichasDeEquipamentos(empresaId: string, equipamentoIds: readonly string[], opcoes: {
+  foraDaAtividade: string | null; esconderValores: boolean; quem: QuemVeFicha; rotaFoto?: (equipamentoId: string) => string;
+}): Promise<Record<string, FichaRetrato>> {
   const ids = [...new Set(equipamentoIds)];
   if (!ids.length) return {};
+  const { quem } = opcoes;
+  const config = { esconderValores: opcoes.esconderValores };
+  // Sem visita a tirar: um id que nenhuma atividade tem (as consultas ficam iguais nos dois usos)
+  const atividadeId = opcoes.foraDaAtividade ?? "";
   const modulos = await mapaDeModulos(empresaId, ["equipamentos", "pmoc"]);
   const historico = modulos.equipamentos && pode(quem.permissoes as Permissoes, "equipamentos", "visualizar", quem.role ?? undefined);
   const lista = Prisma.join(ids);
@@ -68,35 +77,25 @@ export async function fichasParaRetrato(empresaId: string, atividadeId: string, 
       where: { id: { in: ids }, empresaId },
       select: { id: true, fluido: true, tensao: true, potencia: true, fase: true, correnteNominal: true, anoFabricacao: true, dataFabricacao: true, dataInstalacao: true },
     }),
-    // As fotos sem trazê-las inteiras (as data URLs antigas são grandes): a referência "arquivo:" ou o hash da data URL.
-    // A primeira é a capa; A24: todas (até 5), para o "Corrigir" mostrar e tirar
-    prisma.$queryRaw<{ id: string; n: number; arquivo: string | null; data_url: boolean; versao: string | null }[]>`
-      SELECT e.id, f.n::int AS n,
-        CASE WHEN f.x LIKE 'arquivo:%' THEN f.x END AS arquivo,
-        COALESCE(f.x LIKE 'data:image/%', false) AS data_url,
-        CASE WHEN f.x LIKE 'data:image/%' THEN md5(f.x) END AS versao
-      FROM equipamentos e CROSS JOIN LATERAL unnest(e.fotos) WITH ORDINALITY AS f(x, n)
-      WHERE e.empresa_id = ${empresaId} AND e.id IN (${lista}) AND f.n <= 5
-      ORDER BY e.id, f.n
+    // A capa sem trazer as fotos inteiras (as data URLs antigas são grandes): a referência "arquivo:" ou o hash da data URL
+    prisma.$queryRaw<{ id: string; arquivo: string | null; data_url: boolean; versao: string | null }[]>`
+      SELECT id,
+        CASE WHEN fotos[1] LIKE 'arquivo:%' THEN fotos[1] END AS arquivo,
+        COALESCE(fotos[1] LIKE 'data:image/%', false) AS data_url,
+        CASE WHEN fotos[1] LIKE 'data:image/%' THEN md5(fotos[1]) END AS versao
+      FROM equipamentos WHERE empresa_id = ${empresaId} AND id IN (${lista})
     `,
-    // A24: as sugestões de correção do cadastro à espera do escritório
-    prisma.equipamentoCorrecao.groupBy({ by: ["equipamentoId"], where: { empresaId, equipamentoId: { in: ids }, situacao: "PENDENTE" }, _count: { _all: true } }),
+    // A24 (item 11): as sugestões do técnico ainda à espera do escritório (Equipamentos › Conferir cadastro): as linhas
+    // de equipamento_alteracoes_campo (#461) que NÃO foram gravadas no cadastro (aplicada = false) e estão a conferir
+    prisma.equipamentoAlteracaoCampo.groupBy({ by: ["equipamentoId"], where: { empresaId, equipamentoId: { in: ids }, aplicada: false, situacao: "PENDENTE" }, _count: { _all: true } }),
   ]);
-  const capaDe = new Map<string, string | null>();
-  const fotosDe = new Map<string, { ref: string; url: string }[]>();
-  for (const c of capas) {
-    const url = enderecoDaCapa(c.id, { arquivo: c.arquivo, dataUrl: c.data_url, versao: c.versao }, c.n - 1);
-    if (c.n === 1) capaDe.set(c.id, url);
-    const ref = refDaLinha(c);
-    if (url && ref) fotosDe.set(c.id, [...(fotosDe.get(c.id) ?? []), { ref, url }]);
-  }
+  const capaDe = new Map(capas.map((c) => [c.id, enderecoDaCapa(c.id, { arquivo: c.arquivo, dataUrl: c.data_url, versao: c.versao }, opcoes.rotaFoto)]));
   const pendentes = new Map(sugestoes.map((s) => [s.equipamentoId, s._count._all]));
 
   const fichas: Record<string, FichaRetrato> = {};
   for (const e of cadastros) {
     fichas[e.id] = {
       foto: capaDe.get(e.id) ?? null,
-      fotos: fotosDe.get(e.id) ?? [],
       sugestoesPendentes: pendentes.get(e.id) ?? 0,
       tecnicos: {
         fluido: e.fluido, tensao: e.tensao, potencia: e.potencia, fase: e.fase, corrente: e.correnteNominal,

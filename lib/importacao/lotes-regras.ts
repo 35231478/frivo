@@ -115,6 +115,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   contagemItens: "contagens de estoque",
   // T3 (teste de campo 05/12): a condensadora com unidades internas ligadas a ela não é apagada pelo desfazer
   internas: "unidades internas ligadas",
+  // A24/A30: o equipamento com dado alterado em campo (lista Conferir cadastro) não é apagado pelo desfazer
+  alteracoesCampo: "dados alterados em campo",
   // A17: o produto carregado no veículo ("Carregado" do "O que levar") não é apagado pelo desfazer
   transferencias: "carregados no veículo",
 };

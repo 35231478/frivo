@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { limiteHorasSchema } from "@/lib/tecnico/andamento";
 import { modoSimultaneasSchema } from "@/lib/tecnico/simultaneas";
-import { modoCorrecaoSchema } from "@/lib/tecnico/corrigir-equipamento";
+import { MODOS_CORRECAO } from "@/lib/equipamento/alteracoes-campo";
 import { limiteFotosGeraisSchema } from "@/lib/tecnico/fotos-gerais";
 import { raioChegadaSchema } from "@/lib/tecnico/chegada-gps";
 import { auth } from "@/lib/auth";
@@ -53,6 +53,8 @@ const configuracaoSchema = z.object({
   appUmDispositivo: z.boolean().optional(),
   appCadastrarEquipamento: z.boolean().optional(),
   appDesvincularEquipamento: z.boolean().optional(),
+  // A24/A30: "O técnico corrige dados do equipamento"
+  appCorrigirEquipamento: z.enum(MODOS_CORRECAO).optional(),
   appAvisarCliente: z.boolean().optional(),
   appOQueLevar: z.boolean().optional(),
   appAlertaAndamentoHoras: limiteHorasSchema.optional(),
@@ -61,8 +63,6 @@ const configuracaoSchema = z.object({
   appPerguntarPresentes: z.boolean().optional(),
   // Leva campo 05/12 (item 18): OS simultâneas do técnico — só as 3 opções (texto no banco, sem enum)
   appOsSimultaneas: modoSimultaneasSchema.optional(),
-  // A24 (segunda rodada, item 11): o "Corrigir" da ficha do equipamento — CONFERENCIA, SUGERIR (padrão) ou NAO
-  appCorrigirEquipamento: modoCorrecaoSchema.optional(),
   // Notificações do colaborador definidas pela gestão: só os avisos do app e só os 3 estados (o resto é recusado)
   // (nula = o padrão do código: a tela geral manda a configuração inteira de volta, com a coluna ainda nula)
   appPushRegras: z.record(z.enum(TIPOS_DO_APP), z.enum(["OBRIGATORIO", "OPCIONAL", "DESLIGADO"])).nullable().optional()

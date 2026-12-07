@@ -2,13 +2,13 @@
 
 O primeiro relatório de atividade enviado a um cliente pelo link público (`/relatorio/atividade/[id]?t=...`) e pelo
 "Baixar PDF" foi o REL-4453 (OS-4477): higienização química de 32 equipamentos numa escola, com 1 equipamento parado.
-A revisão saiu em três PRs:
+A revisão saiu em dois PRs:
 
-- **PR A** (este documento, itens R1 a R11): erros e excesso;
-- **PR B** (R13, R15, R16, R18): o que falta, menos o produto aplicado;
-- **PR C** (R12): o bloco "Produto aplicado", feito depois do PR do Escritório que cria `produtos.fabricante/registro`.
+- **PR A** (itens R1 a R11): erros e excesso;
+- **PR B** (R12, R13, R15, R16, R18): o que falta, com o produto aplicado vindo de `produtos.fabricante/registro`
+  (seção "PR B" no fim deste documento).
 
-O aceite do cliente pelo link continua de fora (aguarda a decisão do dono).
+O aceite do cliente pelo link (R14) continua de fora (aguarda a decisão do dono).
 
 A página e o PDF mostram o mesmo conteúdo, montado uma vez em `lib/relatorio-os/conteudo-atividade.ts`. A versão do
 gerador do PDF guardado subiu (`rel-cliente-1`), então os PDFs antigos são refeitos na próxima vez que alguém pede.
@@ -70,3 +70,38 @@ UPDATE de dado.
 4. **Termofrio:** nada fixo. Ela fica com o padrão; as fotos gerais que já existem deixam de sair até alguém marcar.
 5. **Desligar e não ver:** o limite vem desligado; a chave "No relatório" só aparece na galeria da OS e não muda nada
    se ninguém mexer.
+
+## PR B: o que falta
+
+Prints em `docs/prints/relatorio-cliente-b/` (antes e depois; desktop 1366, celular 390x844 e páginas do PDF). A
+versão do gerador do PDF guardado subiu para `rel-cliente-2`.
+
+| Item | Antes | Agora | Onde |
+|---|---|---|---|
+| R12 | bloco "Higienização" só no tipo com o modelo de higienização, com "Produto usado" | bloco "Produto aplicado": Produto, Fabricante, Registro na Anvisa e Método. Vale em qualquer tipo de OS quando a atividade tem os campos preenchidos ou um produto lançado com registro; o padrão da empresa entra só no tipo com o modelo de higienização | `lib/relatorio-os/modelos.ts › CAMPOS_PRODUTO_APLICADO`, `ProdutoAplicado` na página, seção "Produto aplicado" no PDF |
+| R13 | conclusão e próximo passo só quando o escritório escrevia | automáticos, montados das situações: "31 equipamentos higienizados e funcionando. 1 parado: Sala dos professores, elétrica desativada." e "Próximo passo: orçamento de reparo do equipamento parado". O escritório edita na aba Relatórios da OS: o campo em branco mostra o texto automático e "Editar o automático" copia o texto para o campo; o texto escrito vence, campo a campo | `lib/relatorio-os/conclusao-automatica.ts`, `components/os/conteudo-relatorio-atividade.tsx › CampoComAutomatico` |
+| R15 | número do contrato, ART e RT só no cabeçalho da página | o mesmo na capa do PDF (Contrato, Plano PMOC, ART, Resp. técnico), de uma lista única | `lib/relatorio-os/responsavel-tecnico.ts › linhasContrato` |
+| R16 | dois "Auditório" no mesmo bloco sem como distinguir | o QR do equipamento embaixo da sala, na linha da tabela (página e PDF) | `lib/relatorio-os/resumo-equipamentos.ts › LinhaResumo.qr` |
+| R18 | "Executado por" com o nome em letra cursiva no lugar da assinatura | bloco "Responsável técnico": o RT do contrato ou do plano PMOC (nome, registro, ART); sem RT, quem executou (função e registro); quando concluiu; e o código de verificação. A assinatura desenhada só aparece quando foi capturada no app (a do próprio RT ou a de quem executou) | `lib/relatorio-os/responsavel-tecnico.ts › responsavelTecnico`, `components/relatorio/responsavel-tecnico.tsx`, `lib/pdf/responsavel-tecnico.ts` |
+
+O "Executado por" do relatório da OS (não o da atividade) não mudou.
+
+### Banco
+
+Nenhuma mudança de schema e nenhum SQL: o PR usa colunas que já existem (`produtos.fabricante/registro`,
+`atividades_os.relatorio_conclusao/relatorio_proximo_passo`, `contratos.responsavel_tecnico_id/art_numero`).
+
+### Multiempresa
+
+1. **O que varia entre empresas:** se a conclusão e o próximo passo saem no relatório; o produto, fabricante,
+   registro e método padrão da higienização; o RT e a ART de cada contrato ou plano PMOC; os produtos e os registros
+   do cadastro. O texto da conclusão é editado por atividade.
+2. **Onde se configura:** Configurações › Impressão da OS (seção "Conclusão e próximo passo" e o padrão do produto
+   aplicado); Cadastros › Produtos (fabricante e registro); Contratos e PMOC (RT e ART); aba Relatórios da OS (o
+   texto de cada atividade).
+3. **Padrão de fábrica para empresa nova:** conclusão e próximo passo automáticos ligados; produto aplicado só quando
+   há dado; sem RT cadastrado, o bloco mostra quem executou.
+4. **Termofrio:** nada fixo. Fica com o padrão: os relatórios passam a sair com a conclusão automática, o QR na linha
+   e o Responsável técnico do contrato; o produto aplicado sai dos produtos lançados com registro.
+5. **Desligar e não ver:** a seção "Conclusão e próximo passo" desliga em Impressão da OS e some da página e do PDF;
+   sem produto e sem padrão, o bloco "Produto aplicado" não aparece; sem QR, a linha fica só com a sala.

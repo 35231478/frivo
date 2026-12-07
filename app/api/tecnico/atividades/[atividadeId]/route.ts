@@ -34,7 +34,7 @@ import { acompanhanteParaRetrato } from "@/lib/execucao/acompanhante";
 import { autoriaParaRetrato } from "@/lib/execucao/autoria";
 import { continuidadeParaRetrato } from "@/lib/os/continuidade-server";
 import { fichasParaRetrato } from "@/lib/execucao/ficha-equipamento";
-import { correcaoParaRetrato } from "@/lib/execucao/corrigir-equipamento";
+import { correcaoParaRetrato } from "@/lib/equipamento/alteracoes-campo-server";
 import { presentesDaAtividade } from "@/lib/equipes/presentes-server";
 
 type Params = { params: Promise<{ atividadeId: string }> };

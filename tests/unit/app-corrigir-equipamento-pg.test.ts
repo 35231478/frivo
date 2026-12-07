@@ -1,22 +1,25 @@
 /**
  * A24 (segunda rodada, item 11): corrigir os dados do equipamento pela ficha do app — rotas reais com o Prisma real
- * num PostgreSQL real (schema descartável via `prisma db push`):
- *  - o retrato leva o modo da empresa (padrão de fábrica: só sugere) e as fotos do cadastro da ficha;
- *  - com conferência: vale na hora no cadastro, com o histórico antes/depois (quem, quando, OS e atividade), marcado
- *    para o escritório conferir; trocar o tipo ensina o modelo (A16);
- *  - só sugere: o cadastro não muda; o escritório aceita (vale campo a campo) ou recusa;
- *  - desligado: 403; o servidor não confia no aparelho (vale o mais restrito);
- *  - multiempresa e escopo: outra empresa, equipamento fora da atividade e atividade de outro técnico são recusados;
- *  - a API do escritório (a tela é de outra sessão): Equipamentos › Visualizar para listar, › Editar para decidir.
+ * num PostgreSQL real (schema descartável via `prisma db push`). O servidor é o do #461
+ * (lib/equipamento/alteracoes-campo-server › corrigirEquipamentoEmCampo); aqui se confere o que a folha manda e o que
+ * a ficha recebe:
+ *  - o retrato leva o modo da empresa (padrão de fábrica: CONFERENCIA) e, sem o cadastro em campo, os tipos;
+ *  - a operação que a folha monta (Tipo = tipoEquipamentoId, Sala = localizacao, Capacidade em texto) é aceita;
+ *  - com conferência: vale na hora no cadastro; só sugere: o cadastro não muda e a ficha diz "sugestão pendente"
+ *    (equipamento_alteracoes_campo com aplicada = false e situacao = PENDENTE), até o escritório aplicar ou descartar;
+ *  - a regra do #461: o servidor decide pelo modo de AGORA e compara com o cadastro de AGORA;
+ *  - desligado: 403 e o retrato diz null; multiempresa e escopo recusados.
  * Dados fictícios.
  *   PG_TESTE_URL=postgresql://postgres@localhost:5433/postgres npx vitest run tests/unit/app-corrigir-equipamento-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { montarCorrecao, valoresDoEquipamento } from "@/lib/tecnico/corrigir-equipamento";
+import type { EquipamentoInfo } from "@/lib/tecnico/offline/tipos";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_corrigir_equip_${process.pid}`;
@@ -42,15 +45,18 @@ const sync = async (operacoes: unknown[]) => (await chamar("tecnico/sync", "POST
 const corrigir = (dados: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
   ({ id: randomUUID(), tipo: "corrigirEquipamento", atividadeId: "a1", equipamentoId: "eqA", em: new Date().toISOString(), dados, ...extra });
 const retrato = async (atividadeId = "a1") => (await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId })).json;
-const IMAGEM = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==";
-const NOVA = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAAQ==";
-const md5 = (v: string) => `md5:${createHash("md5").update(v).digest("hex")}`;
+const decidir = (id: string, acao: string) => chamar("equipamentos/alteracoes-campo/[id]", "POST", { id }, { acao });
 
 describe.skipIf(!URL_PG)("A24: corrigir o equipamento pela ficha (PostgreSQL real)", () => {
   let prisma: any;
   const modo = (m: string, empresaId = "e1") => prisma.configuracao.upsert({ where: { empresaId }, create: { empresaId, appCorrigirEquipamento: m }, update: { appCorrigirEquipamento: m } });
-  const equip = (id: string) => prisma.equipamento.findUnique({ where: { id }, select: { tipo: true, tipoEquipamentoId: true, localizacao: true, setor: true, marca: true, modelo: true, capacidade: true, numeroSerie: true, fotos: true, unidadeId: true } });
-  const restaurar = () => prisma.equipamento.update({ where: { id: "eqA" }, data: { tipo: "AR_CONDICIONADO_SPLIT", tipoEquipamentoId: "te1", localizacao: "Sala 1", setor: null, marca: "Marca Fria", modelo: "MF-12", capacidade: "12000 BTU/h", numeroSerie: "SER-A", fotos: [IMAGEM] } });
+  const equip = (id: string) => prisma.equipamento.findUnique({ where: { id }, select: { tipo: true, tipoEquipamentoId: true, localizacao: true, setor: true, marca: true, modelo: true, capacidade: true, numeroSerie: true, unidadeId: true } });
+  const restaurar = async () => {
+    await prisma.equipamento.update({ where: { id: "eqA" }, data: { tipo: "AR_CONDICIONADO_SPLIT", tipoEquipamentoId: "te1", localizacao: "Sala 1", setor: null, marca: "Marca Fria", modelo: "MF-12", capacidade: "12000 BTU/h", numeroSerie: "SER-A" } });
+    await prisma.equipamentoAlteracaoCampo.deleteMany({ where: { equipamentoId: "eqA" } });
+  };
+  /** O equipamento como o retrato o leva ao aparelho (o que a folha usa para montar a operação) */
+  const naTela = async (): Promise<EquipamentoInfo> => (await retrato()).execucao.equipamentos.find((q: any) => q.equipamento.id === "eqA").equipamento;
 
   beforeAll(async () => {
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
@@ -58,7 +64,7 @@ describe.skipIf(!URL_PG)("A24: corrigir o equipamento pela ficha (PostgreSQL rea
     process.env.DATABASE_URL = url;
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
-    await Promise.all(["tecnico/sync", "tecnico/atividades/[atividadeId]", "configuracoes", "equipamentos/correcoes", "equipamentos/correcoes/[id]"]
+    await Promise.all(["tecnico/sync", "tecnico/atividades/[atividadeId]", "configuracoes", "equipamentos/alteracoes-campo/[id]"]
       .map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
 
     await prisma.empresa.createMany({ data: [
@@ -86,12 +92,12 @@ describe.skipIf(!URL_PG)("A24: corrigir o equipamento pela ficha (PostgreSQL rea
     await prisma.tipoEquipamentoCustom.createMany({ data: [
       { id: "te1", empresaId: "e1", nome: "Split Hi-Wall", chaveEnum: "AR_CONDICIONADO_SPLIT" },
       { id: "teCas", empresaId: "e1", nome: "Cassete", chaveEnum: "CASSETE" },
+      { id: "tePiso", empresaId: "e1", nome: "Piso-Teto", chaveEnum: "PISO_TETO" },
     ] });
     await prisma.equipamento.createMany({ data: [
-      { id: "eqA", empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", tipoEquipamentoId: "te1", marca: "Marca Fria", modelo: "MF-12", capacidade: "12000 BTU/h", numeroSerie: "SER-A", localizacao: "Sala 1", fotos: [IMAGEM] },
-      // o MESMO modelo cadastrado como Cassete na empresa (o aviso)
+      { id: "eqA", empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", tipoEquipamentoId: "te1", marca: "Marca Fria", modelo: "MF-12", capacidade: "12000 BTU/h", numeroSerie: "SER-A", localizacao: "Sala 1" },
+      // o MESMO modelo cadastrado como Cassete na empresa (o que a empresa sabe, A16)
       { id: "eqM1", empresaId: "e1", unidadeId: "un1", tipo: "CASSETE", tipoEquipamentoId: "teCas", marca: "Marca Fria", modelo: "MF 12", localizacao: "Sala dos fundos", setor: "Térreo" },
-      { id: "eqM2", empresaId: "e1", unidadeId: "un1", tipo: "CASSETE", tipoEquipamentoId: "teCas", marca: "Marca Fria", modelo: "mf-12" },
       // da empresa, mas fora da atividade do técnico
       { id: "eqFora", empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", tipoEquipamentoId: "te1", marca: "X", modelo: "Y-100" },
       // da OUTRA empresa (vinculado à força à atividade: nunca vale)
@@ -115,176 +121,112 @@ describe.skipIf(!URL_PG)("A24: corrigir o equipamento pela ficha (PostgreSQL rea
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
-  it("padrão de fábrica (empresa nova, sem configuração): só sugere — o retrato diz, e a ficha leva as fotos com a identificação", async () => {
+  it("padrão de fábrica (empresa sem configuração): CONFERENCIA no retrato; sem o cadastro em campo, os tipos vêm na correção", async () => {
     comoTecnico();
     const r = await retrato();
-    expect(r.correcao).toEqual({ modo: "SUGERIR" }); // com o cadastro em campo, os tipos já vão nele (não duas vezes)
-    expect(r.fichas.eqA.fotos).toEqual([{ ref: md5(IMAGEM), url: expect.stringMatching(/^\/api\/tecnico\/equipamentos\/eqA\/foto\?i=0&v=[0-9a-f]{12}$/) }]);
+    expect(r.correcao).toEqual({ modo: "CONFERENCIA" }); // com o cadastro em campo, os tipos já vão nele (não duas vezes)
     expect(r.fichas.eqA.sugestoesPendentes).toBe(0);
-    // sem o cadastro em campo, os tipos e o que a empresa sabe vêm na correção
+    expect(r.fichas.eqA).not.toHaveProperty("fotos");
     await prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", appCadastrarEquipamento: false }, update: { appCadastrarEquipamento: false } });
     const sem = await retrato();
     expect(sem.cadastro).toBeNull();
-    expect(sem.correcao.modo).toBe("SUGERIR");
-    expect(sem.correcao.tipos.map((t: any) => t.valor)).toEqual(expect.arrayContaining(["AR_CONDICIONADO_SPLIT", "CASSETE"]));
+    expect(sem.correcao.modo).toBe("CONFERENCIA");
+    expect(sem.correcao.tipos.map((t: any) => t.tipoEquipamentoId)).toEqual(expect.arrayContaining(["te1", "teCas", "tePiso"]));
     expect(sem.correcao.sugestaoTipo.modelos.length).toBeGreaterThan(0);
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appCadastrarEquipamento: true } });
   });
 
-  it("só sugere: o cadastro não muda; a sugestão fica PENDENTE (mesmo o aparelho dizendo 'conferência': vale o mais restrito)", async () => {
-    comoTecnico();
-    const [res] = await sync([corrigir({ modo: "CONFERENCIA", campos: { ambiente: { antes: "Sala 1", depois: "Sala 2" } } })]);
-    expect(res).toMatchObject({ ok: true, dados: { modo: "SUGESTAO", situacao: "PENDENTE", campos: ["Sala"] } });
-    expect((await equip("eqA")).localizacao).toBe("Sala 1");
-    const linha = await prisma.equipamentoCorrecao.findUnique({ where: { id: res.dados.correcaoId } });
-    expect(linha).toMatchObject({ empresaId: "e1", equipamentoId: "eqA", modo: "SUGESTAO", situacao: "PENDENTE", usuarioId: "uT", ordemServicoId: "osA", atividadeId: "a1" });
-    expect(linha.campos).toEqual([expect.objectContaining({ campo: "ambiente", antes: "Sala 1", depois: "Sala 2" })]);
-    const hist = await prisma.osHistorico.findFirst({ where: { ordemServicoId: "osA", acao: "Correção do cadastro sugerida em campo" } });
-    expect(hist.detalhes).toContain("Sala: Sala 1 → Sala 2");
-    expect((await retrato()).fichas.eqA.sugestoesPendentes).toBe(1);
-  });
-
-  it("o modo vem do escritório pela rota geral de configurações (Configurações › Gerenciar); valor inválido: 400", async () => {
+  it("o modo pela rota geral de configurações, com os nomes do #461: SUGERE vale, SUGERIR dá 400", async () => {
     comoEscritorio();
-    expect((await chamar("configuracoes", "PUT", {}, { appCorrigirEquipamento: "TALVEZ" })).status).toBe(400);
-    expect((await chamar("configuracoes", "PUT", {}, { appCorrigirEquipamento: "CONFERENCIA" })).status).toBe(200);
-    expect((await prisma.configuracao.findUnique({ where: { empresaId: "e1" } })).appCorrigirEquipamento).toBe("CONFERENCIA");
+    expect((await chamar("configuracoes", "PUT", {}, { appCorrigirEquipamento: "SUGERIR" })).status).toBe(400);
+    expect((await chamar("configuracoes", "PUT", {}, { appCorrigirEquipamento: "SUGERE" })).status).toBe(200);
     comoTecnico();
-    expect((await retrato()).correcao.modo).toBe("CONFERENCIA");
+    expect((await retrato()).correcao.modo).toBe("SUGERE");
+    await modo("CONFERENCIA");
   });
 
-  it("com conferência: vale na hora, com o histórico antes/depois; trocar o tipo ensina o modelo e avisa o mesmo modelo como outro tipo", async () => {
+  it("com conferência: a operação que a folha monta (tipo, sala, capacidade em texto) vale na hora; a ficha não diz 'sugestão'", async () => {
+    await restaurar();
     await modo("CONFERENCIA");
     comoTecnico();
-    const op = corrigir({ modo: "CONFERENCIA", campos: {
-      tipo: { antes: "AR_CONDICIONADO_SPLIT", depois: "PISO_TETO" }, ambiente: { antes: "Sala 1", depois: "sala dos FUNDOS" }, numeroSerie: { antes: "SER-A", depois: "SER-B" },
-    } });
-    const [res] = await sync([op]);
-    expect(res).toMatchObject({ ok: true, dados: { modo: "CONFERENCIA", situacao: "A_CONFERIR", campos: ["Tipo", "Sala", "Nº de série"], ignorados: [] } });
-    expect(res.dados.aviso).toMatch(/^Mesmo modelo já cadastrado como Cassete \(2\)/);
-    const e = await equip("eqA");
-    // a sala igual a uma que a unidade já tem: a grafia que já existe
-    expect(e).toMatchObject({ tipo: "PISO_TETO", localizacao: "Sala dos fundos", numeroSerie: "SER-B", unidadeId: "un1" });
-    const linha = await prisma.equipamentoCorrecao.findUnique({ where: { id: res.dados.correcaoId } });
-    expect(linha).toMatchObject({ modo: "CONFERENCIA", situacao: "A_CONFERIR", usuarioId: "uT", ordemServicoId: "osA", atividadeId: "a1", aviso: res.dados.aviso });
-    expect(linha.feitoEm).toBeInstanceOf(Date);
-    expect(linha.campos.map((c: any) => [c.campo, c.antes, c.depois])).toEqual([["tipo", "AR_CONDICIONADO_SPLIT", "PISO_TETO"], ["ambiente", "Sala 1", "Sala dos fundos"], ["numeroSerie", "SER-A", "SER-B"]]);
-    expect(linha.campos[0]).toMatchObject({ antesTexto: "Split Hi-Wall" });
-    // A16: o modelo aprendeu o tipo novo NESTA empresa, com a origem da correção
-    const aprendido = await prisma.tipoEquipamentoModelo.findFirst({ where: { empresaId: "e1", modeloChave: "mf12" } });
-    expect(aprendido).toMatchObject({ tipo: "PISO_TETO", tipoAnterior: "AR_CONDICIONADO_SPLIT", origem: "APP_CORRECAO", equipamentoId: "eqA" });
-    const hist = await prisma.osHistorico.findFirst({ where: { ordemServicoId: "osA", acao: "Cadastro do equipamento corrigido em campo" } });
-    expect(hist.detalhes).toContain("Tipo: Split Hi-Wall →");
-    expect(hist.detalhes).toContain("A conferir no escritório.");
-    // reenviar (o aparelho perdeu a resposta): a mesma, sem duplicar
-    const [de_novo] = await sync([op]);
-    expect(de_novo.ok).toBe(true);
-    expect(await prisma.equipamentoCorrecao.count({ where: { clientId: op.id } })).toBe(1);
-    await restaurar();
+    const e = await naTela();
+    const dados = montarCorrecao(valoresDoEquipamento(e), { tipoEquipamentoId: "tePiso", localizacao: "Sala 2", capacidade: "18000 BTU/h", marca: "MARCA FRIA" });
+    expect(dados).toEqual({ campos: { tipoEquipamentoId: "tePiso", localizacao: "Sala 2", capacidade: "18000 BTU/h" } });
+    const [res] = await sync([corrigir(dados!)]);
+    expect(res).toMatchObject({ ok: true, dados: { modo: "CONFERENCIA", aplicada: true } });
+    expect(await equip("eqA")).toMatchObject({ tipo: "PISO_TETO", tipoEquipamentoId: "tePiso", localizacao: "Sala 2", capacidade: "18000 BTU/h", marca: "Marca Fria" });
+    const linhas = await prisma.equipamentoAlteracaoCampo.findMany({ where: { equipamentoId: "eqA" }, orderBy: { campo: "asc" } });
+    expect(linhas.map((l: any) => [l.campo, l.valorAntes, l.valorDepois, l.aplicada, l.situacao])).toEqual([
+      ["capacidade", "12000 BTU/h", "18000 BTU/h", true, "PENDENTE"],
+      ["localizacao", "Sala 1", "Sala 2", true, "PENDENTE"],
+      ["tipoEquipamentoId", "te1", "tePiso", true, "PENDENTE"],
+    ]);
+    // a conferir no escritório, mas já gravado: não é "sugestão pendente" na ficha
+    expect((await retrato()).fichas.eqA.sugestoesPendentes).toBe(0);
   });
 
-  it("o que o escritório mudou depois do que o técnico via não é trocado (só isso: 409, nada gravado)", async () => {
+  it("só sugere: o cadastro não muda; a ficha diz 'sugestão pendente' até o escritório aplicar ou descartar", async () => {
+    await restaurar();
+    await modo("SUGERE");
+    comoTecnico();
+    const [res] = await sync([corrigir({ campos: { localizacao: "Sala 2", numeroSerie: "SER-B" } })]);
+    expect(res).toMatchObject({ ok: true, dados: { modo: "SUGERE", aplicada: false } });
+    expect(await equip("eqA")).toMatchObject({ localizacao: "Sala 1", numeroSerie: "SER-A" });
+    expect((await retrato()).fichas.eqA.sugestoesPendentes).toBe(2);
+    const [sala, serie] = await prisma.equipamentoAlteracaoCampo.findMany({ where: { equipamentoId: "eqA" }, orderBy: { campo: "asc" } });
+    comoEscritorio();
+    expect((await decidir(sala.id, "aplicar")).status).toBe(200);
+    expect((await decidir(serie.id, "descartar")).status).toBe(200);
+    expect(await equip("eqA")).toMatchObject({ localizacao: "Sala 2", numeroSerie: "SER-A" });
+    comoTecnico();
+    expect((await retrato()).fichas.eqA.sugestoesPendentes).toBe(0);
+  });
+
+  it("a regra do #461: o modo de AGORA (o aparelho mostrou conferência, a empresa passou a só sugerir) e o cadastro de AGORA", async () => {
+    await restaurar();
+    await modo("SUGERE");
+    comoTecnico();
+    // a operação não leva o modo do aparelho: o servidor usa o da empresa agora
+    expect((await sync([corrigir({ modo: "CONFERENCIA", campos: { setor: "Térreo" } })]))[0].ok).toBe(false);
+    const [res] = await sync([corrigir({ campos: { setor: "Térreo" } })]);
+    expect(res.dados).toMatchObject({ modo: "SUGERE", aplicada: false });
+    expect((await equip("eqA")).setor).toBeNull();
+    // o escritório mudou a marca depois do que o técnico via: a correção compara com o cadastro de agora e grava
     await modo("CONFERENCIA");
     await prisma.equipamento.update({ where: { id: "eqA" }, data: { marca: "Marca do Escritório" } });
-    comoTecnico();
-    const [so] = await sync([corrigir({ modo: "CONFERENCIA", campos: { marca: { antes: "Marca Fria", depois: "Outra" } } })]);
-    expect(so).toMatchObject({ ok: false, status: 409 });
-    const [parte] = await sync([corrigir({ modo: "CONFERENCIA", campos: { marca: { antes: "Marca Fria", depois: "Outra" }, setor: { antes: null, depois: "térreo" } } })]);
-    expect(parte).toMatchObject({ ok: true, dados: { campos: ["Setor"], ignorados: ["Marca"] } });
-    expect(await equip("eqA")).toMatchObject({ marca: "Marca do Escritório", setor: "Térreo" });
-    await restaurar();
+    const [marca] = await sync([corrigir({ campos: { marca: "Outra" } })]);
+    expect(marca.dados.mudancas).toEqual([{ campo: "marca", antes: "Marca do Escritório", depois: "Outra" }]);
+    expect((await equip("eqA")).marca).toBe("Outra");
   });
 
-  it("fotos: tira a do cadastro pela identificação e põe a nova (a primeira vira a capa); o teto de 5", async () => {
-    await modo("CONFERENCIA");
-    comoTecnico();
-    const [res] = await sync([corrigir({ modo: "CONFERENCIA", campos: {}, fotos: { novas: [NOVA], remover: [md5(IMAGEM)] } })]);
-    expect(res).toMatchObject({ ok: true, dados: { campos: ["Fotos"] } });
-    const e = await equip("eqA");
-    expect(e.fotos).toHaveLength(1);
-    expect(e.fotos[0]).not.toBe(IMAGEM);
-    // a foto tirada fica guardada no histórico (o arquivo nunca some enquanto a linha existir)
-    const linha = await prisma.equipamentoCorrecao.findUnique({ where: { id: res.dados.correcaoId } });
-    expect(linha.fotos).toContain(IMAGEM);
-    await prisma.equipamento.update({ where: { id: "eqA" }, data: { fotos: [IMAGEM, IMAGEM, IMAGEM, IMAGEM] } });
-    const [muitas] = await sync([corrigir({ modo: "CONFERENCIA", campos: {}, fotos: { novas: [NOVA, NOVA], remover: [] } })]);
-    expect(muitas).toMatchObject({ ok: false, status: 400 });
+  it("desligado: 403 e o retrato diz null (o Corrigir não aparece)", async () => {
     await restaurar();
-  });
-
-  it("desligado: 403 (o aparelho não decide); o retrato diz null", async () => {
     await modo("NAO");
     comoTecnico();
     expect((await retrato()).correcao).toBeNull();
-    const [res] = await sync([corrigir({ modo: "CONFERENCIA", campos: { ambiente: { antes: "Sala 1", depois: "Sala 2" } } })]);
+    const [res] = await sync([corrigir({ campos: { localizacao: "Sala 2" } })]);
     expect(res).toMatchObject({ ok: false, status: 403 });
     expect((await equip("eqA")).localizacao).toBe("Sala 1");
     await modo("CONFERENCIA");
   });
 
   it("multiempresa e escopo: outra empresa, equipamento fora da atividade e atividade de outro técnico são recusados", async () => {
+    await restaurar();
     await modo("CONFERENCIA");
     comoTecnico();
-    const campos = { ambiente: { antes: null, depois: "Sala X" } };
-    const [daOutra] = await sync([corrigir({ modo: "CONFERENCIA", campos }, { equipamentoId: "eqE2" })]);
-    expect(daOutra.ok).toBe(false);
-    const [fora] = await sync([corrigir({ modo: "CONFERENCIA", campos }, { equipamentoId: "eqFora" })]);
-    expect(fora.ok).toBe(false);
-    const [deOutroTecnico] = await sync([corrigir({ modo: "CONFERENCIA", campos: { ambiente: { antes: "Sala 1", depois: "Sala X" } } }, { atividadeId: "a2" })]);
-    expect(deOutroTecnico.ok).toBe(false);
+    const campos = { localizacao: "Sala X" };
+    expect((await sync([corrigir({ campos }, { equipamentoId: "eqE2" })]))[0].ok).toBe(false);
+    expect((await sync([corrigir({ campos }, { equipamentoId: "eqFora" })]))[0].ok).toBe(false);
+    expect((await sync([corrigir({ campos }, { atividadeId: "a2" })]))[0].ok).toBe(false);
     expect((await equip("eqE2")).localizacao).toBeNull();
     expect((await equip("eqFora")).localizacao).toBeNull();
     expect((await equip("eqA")).localizacao).toBe("Sala 1");
     // campo que não se corrige pelo app (unidade): a fila recusa
-    const [unidade] = await sync([corrigir({ modo: "CONFERENCIA", campos: { unidade: { antes: null, depois: "unE2" } } })]);
-    expect(unidade.ok).toBe(false);
+    expect((await sync([corrigir({ campos: { unidadeId: "unE2" } })]))[0].ok).toBe(false);
     expect((await equip("eqA")).unidadeId).toBe("un1");
-  });
-
-  it("o escritório: lista (Visualizar), confere a que valeu, aceita a sugestão (vale e ensina) ou recusa (Editar); outra empresa não vê", async () => {
+    // a "sugestão pendente" da ficha só conta a empresa da sessão
+    await prisma.equipamentoAlteracaoCampo.create({ data: { empresaId: "e2", equipamentoId: "eqA", campo: "marca", valorDepois: "Z", aplicada: false, situacao: "PENDENTE" } });
+    expect((await retrato()).fichas.eqA.sugestoesPendentes).toBe(0);
     await restaurar();
-    await modo("SUGERIR");
-    comoTecnico();
-    const [sug] = await sync([corrigir({ modo: "SUGERIR", campos: { tipo: { antes: "AR_CONDICIONADO_SPLIT", depois: "CASSETE" }, capacidade: { antes: "12000 BTU/h", depois: "18000 BTU/h" } } })]);
-    const [recusar] = await sync([corrigir({ modo: "SUGERIR", campos: { modelo: { antes: "MF-12", depois: "MF-18" } } })]);
-    expect((await equip("eqA")).tipo).toBe("AR_CONDICIONADO_SPLIT");
-
-    comoEscritorio({ ...permissoesTotais(), equipamentos: { visualizar: false, criar: false, editar: false, excluir: false } } as Permissoes);
-    expect((await chamar("equipamentos/correcoes", "GET", {})).status).toBe(403);
-    comoEscritorio({ ...permissoesTotais(), equipamentos: { visualizar: true, criar: false, editar: false, excluir: false } } as Permissoes);
-    const lista = (await chamar("equipamentos/correcoes", "GET", {}, undefined, "?situacao=PENDENTE")).json.correcoes;
-    expect(lista.map((c: any) => c.id)).toEqual(expect.arrayContaining([sug.dados.correcaoId, recusar.dados.correcaoId]));
-    expect(lista.every((c: any) => c.situacao === "PENDENTE")).toBe(true);
-    expect(lista[0]).toMatchObject({ equipamentoId: "eqA", usuario: "Técnico Um", ordemServico: "OS-0001", atividadeId: "a1" });
-    expect((await chamar("equipamentos/correcoes/[id]", "PATCH", { id: sug.dados.correcaoId }, { acao: "aceitar" })).status).toBe(403);
-
-    comoEscritorio({ ...permissoesTotais() }, "e2", "uB");
-    expect((await chamar("equipamentos/correcoes", "GET", {})).json.correcoes).toEqual([]);
-    expect((await chamar("equipamentos/correcoes/[id]", "PATCH", { id: sug.dados.correcaoId }, { acao: "aceitar" })).status).toBe(404);
-
-    comoEscritorio();
-    expect((await chamar("equipamentos/correcoes/[id]", "PATCH", { id: sug.dados.correcaoId }, { acao: "conferir" })).status).toBe(409); // sugestão não se "confere"
-    const aceita = await chamar("equipamentos/correcoes/[id]", "PATCH", { id: sug.dados.correcaoId }, { acao: "aceitar" });
-    expect(aceita).toMatchObject({ status: 200, json: { situacao: "ACEITA", campos: ["Tipo", "Capacidade"] } });
-    expect(await equip("eqA")).toMatchObject({ tipo: "CASSETE", tipoEquipamentoId: "teCas", capacidade: "18000 BTU/h" });
-    expect(await prisma.tipoEquipamentoModelo.findFirst({ where: { empresaId: "e1", modeloChave: "mf12" } })).toMatchObject({ tipo: "CASSETE", origem: "APP_CORRECAO" });
-    expect((await chamar("equipamentos/correcoes/[id]", "PATCH", { id: sug.dados.correcaoId }, { acao: "aceitar" })).status).toBe(409); // já decidida
-    const recusada = await chamar("equipamentos/correcoes/[id]", "PATCH", { id: recusar.dados.correcaoId }, { acao: "recusar", motivo: "O modelo está certo." });
-    expect(recusada.json.situacao).toBe("RECUSADA");
-    expect((await equip("eqA")).modelo).toBe("MF-12");
-    expect(await prisma.equipamentoCorrecao.findUnique({ where: { id: recusar.dados.correcaoId } })).toMatchObject({ decididoPorId: "uA", decisaoMotivo: "O modelo está certo." });
-
-    // com conferência: a que já valeu é conferida
-    await restaurar();
-    await modo("CONFERENCIA");
-    comoTecnico();
-    const [valeu] = await sync([corrigir({ modo: "CONFERENCIA", campos: { setor: { antes: null, depois: "Térreo" } } })]);
-    comoEscritorio();
-    const conferida = await chamar("equipamentos/correcoes/[id]", "PATCH", { id: valeu.dados.correcaoId }, { acao: "conferir" });
-    expect(conferida.json.situacao).toBe("CONFERIDA");
-    expect((await chamar("equipamentos/correcoes/[id]", "PATCH", { id: valeu.dados.correcaoId }, { acao: "inventada" })).status).toBe(400);
-    const historico = (await chamar("equipamentos/correcoes", "GET", {}, undefined, "?equipamentoId=eqA")).json.correcoes;
-    expect(historico.length).toBeGreaterThanOrEqual(4);
-    expect(historico.every((c: any) => c.equipamentoId === "eqA")).toBe(true);
   });
 });

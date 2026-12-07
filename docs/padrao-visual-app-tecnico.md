@@ -205,6 +205,22 @@ Substitui o que acima diz o contrário.
 - Regras: `lib/tecnico/acompanhante.ts`, `lib/tecnico/orcamento-situacao.ts`; tela:
   `components/tecnico/acompanhante-concluir.tsx` e `components/tecnico/precisa-orcamento.tsx`.
 
+## Fotos mínimas por equipamento (item 16, 2ª rodada)
+
+- O tipo de OS diz quantas fotos de antes e de depois cada equipamento atendido precisa (padrão de fábrica 1 e 1; 0
+  desliga). Só no tipo com antes e depois (a vistoria não tem).
+- **Contador**: abaixo do mínimo, o equipamento não conta como concluído (a barra, o "N de M" da aba, o do bloco e o
+  chip, que fica "Em andamento"). Na lista, o rótulo é o que falta ("Sem foto de antes").
+- **Próximo do equipamento**: abaixo do mínimo, abre a folha "Faltam fotos" com a contagem ("2 salas"), o (i) com o
+  porquê e os cartões das salas sem foto (os mesmos da lista da OS), com o que falta embaixo. A sala aberta leva às
+  fotos dela; as outras abrem o equipamento. Embaixo, "Seguir sem foto" (neutro).
+- **Concluir**: antes do resumo, "Faltam fotos" com o (i) e os mesmos cartões. "Concluir mesmo assim" (neutro) só para
+  quem tem OS › Concluir sem as fotos mínimas; sem ela, "Sem permissão para concluir sem as fotos" com o (i). Depois
+  de "Concluir mesmo assim", uma linha "Sem as fotos mínimas: Sala 102 e Sala 103" com "Ver".
+- Sem frase no meio da tela; sem cor de alerta (é aviso, não falha): texto escuro.
+- Regras: `lib/tecnico/fotos-minimas.ts`; servidor: `lib/execucao/fotos-minimas.ts`; tela:
+  `components/tecnico/fotos-minimas.tsx`.
+
 ## Tipo do equipamento no cadastro em campo (A16, item 8, 2ª rodada)
 
 - **Sem dúvida, sem pergunta**: o campo "Tipo de equipamento" já vem preenchido e, embaixo, em cinza, de onde veio:
@@ -217,6 +233,26 @@ Substitui o que acima diz o contrário.
 - Empresa que desliga (ou retrato antigo): o campo como era, sem sugestão e sem o (i).
 - Regras: `lib/tecnico/tipo-sugestao.ts`; servidor: `lib/execucao/tipo-sugestao-server.ts`; tela:
   `components/tecnico/cadastro-equipamento.tsx`.
+
+## Etiqueta sem sinal (A23, item 10, 2ª rodada)
+
+- **Sem sinal não é erro**: embaixo da foto da etiqueta, em cinza (`text-ink-muted`), com o ícone de sem sinal,
+  "Sem sinal: a etiqueta será lida quando o sinal voltar." Uma linha, sem vermelho e sem parágrafo.
+- **Ler de novo**: botão de texto (`text-primary-700`, ícone de girar) ao lado do aviso; lê a MESMA foto, que fica no
+  aparelho. Aparece quando não leu (sem sinal ou "Não deu para ler a etiqueta: digite os dados.").
+- **O sinal voltou**: a foto é lida sozinha; o que veio entra só nos campos vazios e fica "Lido da etiqueta: confira
+  os campos." em verde, como na leitura com sinal.
+- **Salvar não espera**: o botão Salvar não trava na leitura. Lida depois, ela preenche só o que ficou vazio (nunca
+  troca o digitado nem o tipo) e o técnico vê "Etiqueta lida: marca e modelo de Sala 201." (toast).
+- **Tipo sem leitura**: com a etiqueta fotografada e não lida, a barra de sugestões do A16 mostra 4 botões (os tipos
+  mais usados da empresa), em vez de 3, em 2 × 2 (em 4 colunas, "Condensadora" não cabe a 390 px). Com A16
+  desligado, o campo como era.
+- No leitor ("Ler etiqueta ou QR"): sem sinal, o título continua o do leitor (não "Etiqueta não lida"), o aviso em
+  cinza, "Cadastrar este equipamento" (leva a foto para o cadastro, onde é lida quando o sinal voltar), "Ler de novo"
+  e Cancelar. Com o leitor aberto, a foto também é lida sozinha quando o sinal volta.
+- Regras: `lib/tecnico/etiqueta-sem-sinal.ts`; no aparelho: `lib/tecnico/offline/etiqueta-guardada.ts`; servidor:
+  `lib/execucao/etiqueta-campo.ts`; tela: `components/tecnico/cadastro-equipamento.tsx` e
+  `components/tecnico/leitor-etiqueta.tsx`.
 
 ## Ficha do equipamento (item 7, 2ª rodada)
 
@@ -246,20 +282,21 @@ Substitui o que acima diz o contrário.
 
 - O **Corrigir** do rodapé da ficha abre a folha "Corrigir o cadastro" (com a OS aberta para gravar). Campos, um
   embaixo do outro, já preenchidos com o cadastro: Tipo (a lista pelo uso da empresa), Sala e Setor (lado a lado,
-  sugerindo o que a unidade já tem), Marca e Modelo (lado a lado), Capacidade (número + BTU/h ou TR), Nº de série e
-  Fotos (miniaturas com o X; "Adicionar foto" só pela câmera, botão de borda contínua). Unidade, PMOC, contrato e QR
-  não aparecem.
+  sugerindo o que a unidade já tem), Marca e Modelo (lado a lado), Capacidade (número + BTU/h ou TR, gravada em texto
+  como o cadastro: "12000 BTU/h") e Nº de série. Unidade, PMOC, contrato, QR e fotos não aparecem (a foto do cadastro
+  vazio continua no "Adicionar foto" da ficha).
 - Embaixo: "Outro dado: escrever ao escritório" (link, leva à conversa da OS com a mensagem já começada) e o botão
-  principal, apagado enquanto nada mudou: **Salvar correção** (com conferência) ou **Enviar sugestão** (só sugere).
+  principal, apagado enquanto nada mudou: **Salvar correção** (CONFERENCIA) ou **Enviar sugestão** (SUGERE).
 - O que o modo da empresa faz fica no (i) do topo da folha; nenhuma frase na tela.
 - **Mesmo modelo cadastrado como outro tipo**: uma linha em cinza embaixo do Tipo ("Mesmo modelo já cadastrado como
   Cassete (2)."), só quando o tipo, a marca ou o modelo mudam. Sem cor de erro, sem ícone, nunca trava o botão.
 - Depois de salvar, a ficha mostra na hora (sem sinal também), em cinza embaixo da linha da sala: "Corrigido neste
-  aparelho: Tipo, Sala" (com conferência, já com os dados novos e a foto nova como capa) ou "Correção sugerida,
-  aguardando o escritório" (só sugere; o cadastro fica como estava).
-- Empresa com a correção desligada: o Corrigir não aparece. OS concluída ou retrato antigo: o Corrigir é a conversa,
-  como antes.
-- Regras: `lib/tecnico/corrigir-equipamento.ts`; servidor: `lib/execucao/corrigir-equipamento.ts`; tela:
+  aparelho: Tipo, Sala" (CONFERENCIA, já com os dados novos) ou "Correção sugerida, aguardando o escritório" (SUGERE;
+  o cadastro fica como estava, e a linha continua enquanto o escritório não conferir).
+- Empresa com a correção desligada (NAO): o Corrigir não aparece. OS concluída ou retrato antigo: o Corrigir é a
+  conversa, como antes.
+- O modelo é o do escritório (#461): operação `corrigirEquipamento` e `lib/equipamento/alteracoes-campo*`; o escritório
+  confere em Equipamentos › Conferir cadastro. Regras do aparelho: `lib/tecnico/corrigir-equipamento.ts`; tela:
   `components/tecnico/corrigir-equipamento.tsx`. Prints: `docs/prints/app-corrigir-equipamento/`.
 
 ## Câmera do equipamento: antes e depois automático (A1)

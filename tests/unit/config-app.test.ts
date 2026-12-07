@@ -36,7 +36,7 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
       lancarDespesas: true, // despesas de campo pelo app: nasce LIGADO
       perguntarPresentes: true, // A9: "Quem está com você hoje?" na atividade com duas pessoas ou mais: nasce LIGADO
       osSimultaneas: "MESMO_LOCAL", // OS simultâneas (leva campo, item 18): mais de uma só no mesmo local
-      corrigirEquipamento: "SUGERIR", // A24: o Corrigir da ficha só sugere (o cadastro só muda com o escritório)
+      corrigirEquipamento: "CONFERENCIA", // A24/A30: o técnico corrige dados do equipamento e o escritório confere
       // Notificações do colaborador definidas pela gestão: o chat, a OS nova/reagendada/cancelada e a esquecida obrigatórias
       pushRegras: { OS_NOVA: "OBRIGATORIO", OS_REAGENDADA: "OBRIGATORIO", OS_CANCELADA: "OBRIGATORIO", ATIVIDADE_ESQUECIDA: "OBRIGATORIO", OS_COMENTARIO: "OBRIGATORIO", ACEITE: "OPCIONAL", DESPESA: "OPCIONAL" },
       // REEMBOLSO: a política das despesas no lançamento — o padrão é o de sempre (sem limites, foto obrigatória, sem exigir OS)

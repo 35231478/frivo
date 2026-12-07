@@ -7,6 +7,8 @@
 import { completo, faltasEquipamento, paraPendencia, verificarConclusao, type StatusItem } from "@/lib/execucao/pendencias";
 import { apresentarCadastro } from "@/lib/tecnico/cadastro-equipamento";
 import { podeGravarSerie } from "@/lib/tecnico/leitor-etiqueta";
+import { camposDoPreenchimento, capacidadeGravada, preenchimentoDaEtiqueta } from "@/lib/tecnico/etiqueta-sem-sinal";
+import { ehUnidadeExterna } from "@/lib/equipamento-externa";
 import { aplicarToque } from "@/lib/tecnico/aviso-cliente";
 import { aplicarMaterial, removerMaterialDaLista } from "@/lib/tecnico/materiais";
 import { aplicarComentario } from "@/lib/tecnico/comentarios";
@@ -17,6 +19,7 @@ import { decidirSituacao, faltasDaSituacao } from "@/lib/tecnico/situacao-equipa
 import { aplicarCorrecaoNaTela, dadosDaCorrecao } from "@/lib/tecnico/corrigir-equipamento";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { ordemNoApp } from "@/lib/tecnico/equipamento-na-lista";
+import { comFaltaDeFotos } from "@/lib/tecnico/fotos-minimas";
 import { calcularGrandeza, ehCalculada, grandezaDoItem, type Grandeza, type LeituraGrandeza } from "@/lib/checklist/faixas";
 import type { ItemTela,
   AdicionalTela, EquipamentoTela, ExecucaoTela, FotoTela, OperacaoFila, RespostaTela, RetratoAtividade,
@@ -68,10 +71,12 @@ export function recalcular(x: ExecucaoTela): ExecucaoTela {
     const situacao = regras ? faltasDaSituacao(e, regras, x.bloqueada) : undefined;
     return { ...paraPendencia(e), ...(situacao && { situacao }) };
   });
-  const equipamentos = x.equipamentos.map((e, i) => {
+  // Item 16 (2ª rodada): as fotos mínimas do tipo de OS (retrato + fila), à parte da trava do checklist (não mexe no
+  // `completo`): o contador, o chip e o Próximo leem `fotosFaltam`
+  const equipamentos = comFaltaDeFotos(x.equipamentos.map((e, i) => {
     const faltas = faltasEquipamento(entradas[i]);
     return { ...e, faltas, completo: completo(faltas) };
-  });
+  }), x.atividade.tipoOs, x.atividade.status);
   return { ...x, equipamentos, conclusao: verificarConclusao(entradas, x.dispensaEquipamento ?? null) };
 }
 
@@ -301,10 +306,36 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     case "fotoCadastroEquipamento":
       return mudarEquip(op.equipamentoId, (e) => (e.equipamento.fotoCadastroLocal ? e : { ...e, equipamento: { ...e.equipamento, fotoCadastroLocal: op.dados.dataUrl } }));
 
-    // A24: a correção pela ficha vale na tela na hora (sem sinal também): com conferência, os dados novos; só sugere, a
-    // marca de que foi enviada (o cadastro fica como está até o escritório aceitar)
-    case "corrigirEquipamento":
-      return mudarEquip(op.equipamentoId, (e) => ({ ...e, equipamento: aplicarCorrecaoNaTela(e.equipamento, op.dados, dadosDaCorrecao(r).tipos, op.em ?? op.criadoEm) }));
+    // A24/A30: a correção do cadastro não muda a execução da visita (o retrato seguinte já vem com o cadastro corrigido).
+    // Item 11: a ficha, sim — no modo da empresa que veio no retrato: com conferência, os dados novos valem na tela na
+    // hora (sem sinal também; a regra do servidor, mudancasDaCorrecao); só sugere, só a marca de que foi enviada.
+    // Sem o modo no retrato (desligado ou retrato antigo): nada muda na tela, quem decide é o servidor
+    case "corrigirEquipamento": {
+      const modo = r.correcao?.modo;
+      if (!modo) return x;
+      return mudarEquip(op.equipamentoId, (e) => ({ ...e, equipamento: aplicarCorrecaoNaTela(e.equipamento, op.dados, modo, dadosDaCorrecao(r).tipos, op.em ?? op.criadoEm) }));
+    }
+    // A23: a etiqueta lida depois do cadastro preenche SÓ o vazio (a mesma regra do servidor: lib/tecnico/etiqueta-sem-sinal)
+    case "etiquetaLida":
+      return mudarEquip(op.equipamentoId, (e) => {
+        const q = e.equipamento;
+        const ehExterno = ehUnidadeExterna({ chave: q.tipoChave, nome: q.tipo?.nome });
+        const p = preenchimentoDaEtiqueta(op.dados.campos, op.dados.unidade ?? null, op.dados.onde, ehExterno, {
+          numeroSerie: q.numeroSerie, marca: q.marca, modelo: q.modelo, capacidade: q.capacidade,
+          externa: ehExterno || q.ligadaAId ? null : { numeroSerie: q.externa?.numeroSerie, marca: q.externa?.marca, modelo: q.externa?.modelo },
+        });
+        if (!camposDoPreenchimento(p).length) return e;
+        if (p.destino === "externa") {
+          const x = q.externa ?? { marca: null, modelo: null, numeroSerie: null, local: null };
+          return { ...e, equipamento: { ...q, externa: { ...x, ...(p.marca && { marca: p.marca }), ...(p.modelo && { modelo: p.modelo }), ...(p.numeroSerie && { numeroSerie: p.numeroSerie }) } } };
+        }
+        return {
+          ...e, equipamento: {
+            ...q, ...(p.marca && { marca: p.marca }), ...(p.modelo && { modelo: p.modelo }), ...(p.numeroSerie && { numeroSerie: p.numeroSerie }),
+            ...(p.capacidade && { capacidade: capacidadeGravada(p.capacidade) }),
+          },
+        };
+      });
 
     // T5: desvinculado da OS (sem sinal também): sai na hora; no "mover", o que tinha vai para o outro equipamento
     case "desvincularEquipamento":

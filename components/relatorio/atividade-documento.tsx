@@ -9,11 +9,13 @@ import { EtiquetaSituacao, SecaoAdicionais, SecaoFotosServico } from "./relatori
 import { CartoesEquipamentos, NumeroEquipamento } from "./cartao-equipamento";
 import { PRESO_AO_SEGUINTE, SEM_QUEBRA } from "./fotos-relatorio";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
-import { ExecutadoPor } from "./executado-por";
+import { BlocoResponsavelTecnico } from "./responsavel-tecnico";
+import { responsavelTecnico } from "@/lib/relatorio-os/responsavel-tecnico";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 import { montarConteudoAtividade, type ConteudoAtividade, type LinhaResumo } from "@/lib/relatorio-os/conteudo-atividade";
 import { ROTULO_TEMPO_EM_SERVICO, textoHora, textoTempoEmServico } from "@/lib/relatorio-os/horas";
 import { rotuloComum, textoItensComuns } from "@/lib/relatorio-os/checklist-comum";
+import { CAMPOS_PRODUTO_APLICADO } from "@/lib/relatorio-os/modelos";
 
 export interface MaterialRelatorio { id: string; descricao: string; quantidade: number; unidade: string; equipamento: string | null }
 export interface AceiteRelatorio { nome: string | null; assinatura: string | null; confirmadoEm: Date | string | null; noLocal: boolean }
@@ -33,7 +35,10 @@ export interface AtividadeDocumentoProps {
   materiais?: MaterialRelatorio[];
   /** O aceite do cliente na OS, quando já confirmou (com a assinatura colhida no local) */
   aceite?: AceiteRelatorio | null;
-  /** R1 "Executado por": um bloco por técnico, com a assinatura congelada na conclusão (vazio: a linha do técnico de antes) */
+  /**
+   * R1 "Executado por" (com a assinatura congelada na conclusão). R18: o fecho é o bloco "Responsável técnico"
+   * (lib/relatorio-os/responsavel-tecnico): o primeiro daqui, quando a OS não tem RT; vazio, o técnico da atividade
+   */
   executadoPor?: ExecutorRelatorio[];
   /**
    * R4: o conteúdo já decidido (título, localização, horas, resumo, seções do modelo; lib/relatorio-os/conteudo-atividade).
@@ -89,6 +94,7 @@ function LinhaDoResumo({ l, numero, colunas, comSituacao, agrupado }: { l: Linha
       <span className="break-words">
         <a href={`#equipamento-${l.id}`} className="font-semibold text-ink hover:underline" data-sala>{l.sala ?? "Ambiente não informado"}</a>
         {l.setor && !agrupado && <span className="block text-xs text-ink-muted" data-setor>{l.setor}</span>}
+        {l.qr && <span className="block text-xs font-mono text-ink-muted" data-qr-linha>{l.qr}</span>}
       </span>
       <span className="text-sm text-ink-muted break-words" data-equipamento-resumo>{l.equipamento}</span>
       {comSituacao && <span>{l.situacao && <EtiquetaSituacao situacao={l.situacao} />}</span>}
@@ -159,22 +165,27 @@ function ObservacaoTecnico({ conteudo: c }: { conteudo: ConteudoAtividade }) {
   );
 }
 
-/** R4, higienização: o produto usado (fabricante e registro) e o método */
-function Higienizacao({ conteudo: c }: { conteudo: ConteudoAtividade }) {
+/**
+ * R12 (REL-4453): o "Produto aplicado": nome, fabricante e registro Anvisa (do produto lançado com registro, do que a
+ * OS informa ou, na higienização, do padrão da empresa) e o método
+ */
+function ProdutoAplicado({ conteudo: c }: { conteudo: ConteudoAtividade }) {
   const h = c.higienizacao;
   if (!h) return null;
-  const produto = [h.produto, h.fabricante && `Fabricante: ${h.fabricante}`, h.registro && `Registro: ${h.registro}`].filter(Boolean);
+  const campos = CAMPOS_PRODUTO_APLICADO.filter((x) => h[x.campo]);
   return (
-    <section className="py-4 border-b border-surface-border grid grid-cols-1 md:grid-cols-2 gap-4" style={SEM_QUEBRA} data-secao-atividade="higienizacao">
-      {produto.length > 0 && (
-        <div data-higienizacao-produto>
-          <Titulo>Produto usado</Titulo>
-          {produto.map((p, i) => <p key={i} className={i === 0 && h.produto ? "text-sm font-semibold text-ink" : "text-sm text-ink-muted"}>{p}</p>)}
-        </div>
+    <section className="py-4 border-b border-surface-border" style={SEM_QUEBRA} data-secao-atividade="higienizacao" data-produto-aplicado>
+      <Titulo>Produto aplicado</Titulo>
+      {campos.length > 0 && (
+        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-2 text-sm" data-higienizacao-produto>
+          {campos.map((x) => (
+            <div key={x.campo} data-produto-campo={x.campo}><dt className="text-xs text-ink-muted">{x.rotulo}</dt><dd className={x.campo === "produto" ? "font-semibold text-ink" : "text-ink"}>{h[x.campo]}</dd></div>
+          ))}
+        </dl>
       )}
       {h.metodo && (
-        <div data-higienizacao-metodo>
-          <Titulo>Método</Titulo>
+        <div className={campos.length ? "mt-3" : undefined} data-higienizacao-metodo>
+          <p className="text-xs text-ink-muted">Método</p>
           <p className="text-sm text-ink whitespace-pre-wrap">{h.metodo}</p>
         </div>
       )}
@@ -209,14 +220,16 @@ function ExecucaoTecnica({ atividade, conteudo: c }: { atividade: AtividadeSecao
   );
 }
 
-/** R4: a conclusão e o próximo passo, texto do escritório */
+/** R4: a conclusão e o próximo passo: os do escritório; em branco, os automáticos das situações (R13) */
 function Conclusao({ conteudo: c }: { conteudo: ConteudoAtividade }) {
   if (!c.conclusao) return null;
   return (
     <section className="py-4 border-b border-surface-border space-y-2" style={SEM_QUEBRA} data-secao-atividade="conclusao">
       <Titulo>Conclusão</Titulo>
-      {c.conclusao.texto && <p className="text-sm text-ink whitespace-pre-wrap" data-conclusao>{c.conclusao.texto}</p>}
-      {c.conclusao.proximoPasso && <p className="text-sm text-ink" data-proximo-passo><span className="font-semibold">Próximo passo:</span> {c.conclusao.proximoPasso}</p>}
+      {c.conclusao.texto && <p className="text-sm text-ink whitespace-pre-wrap" data-conclusao data-automatica={c.conclusao.automatica.texto || undefined}>{c.conclusao.texto}</p>}
+      {c.conclusao.proximoPasso && (
+        <p className="text-sm text-ink" data-proximo-passo data-automatica={c.conclusao.automatica.proximoPasso || undefined}><span className="font-semibold">Próximo passo:</span> {c.conclusao.proximoPasso}</p>
+      )}
     </section>
   );
 }
@@ -235,7 +248,7 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
       <DadosVisita os={os} conteudo={conteudo} />
 
       <ResumoTopo conteudo={conteudo} />
-      <Higienizacao conteudo={conteudo} />
+      <ProdutoAplicado conteudo={conteudo} />
 
       <CartoesEquipamentos blocos={blocos} numeros={conteudo.numeros} />
       <SecaoAdicionais adicionais={adicionais} fotos interna={false} />
@@ -255,28 +268,19 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
         </div>
       )}
 
-      {/* Na impressão, a "Execução técnica" e o "Executado por" vão juntos: o fecho nunca cai sozinho na última folha */}
+      {/* Na impressão, a "Execução técnica", a conclusão e o "Responsável técnico" vão juntos: o fecho nunca cai sozinho na última folha */}
       <div style={{ breakInside: "avoid", pageBreakInside: "avoid" }} data-execucao-com-fecho>
         <ExecucaoTecnica atividade={atividade} conteudo={conteudo} />
 
         <Conclusao conteudo={conteudo} />
 
-        {/* R1: "Executado por" (assinatura de cada técnico) no lugar da linha do técnico; desligado, a linha volta */}
-        <ExecutadoPor executores={executadoPor} />
+        {/* R18: "Responsável técnico" + código de verificação; a assinatura desenhada só quando foi capturada */}
+        <BlocoResponsavelTecnico codigo={verificacao?.codigo ?? null} responsavel={responsavelTecnico({
+          contrato: os.contrato, pmoc: os.pmoc, executores: executadoPor, tecnico: atividade.tecnico, concluidaEm: atividade.concluidaEm,
+        })} />
       </div>
 
-      <div className={`pt-10 grid grid-cols-1 gap-8 ${aceite && !executadoPor.length ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
-        {!executadoPor.length && (
-          <div className="border-t border-ink/40 pt-1 text-sm text-center">
-            <p className="text-ink-muted">{atividade.tecnico?.nome ?? "Técnico executor"}</p>
-            <p className="text-xs text-ink-subtle">Técnico responsável</p>
-            {(atividade.tecnicosEquipe?.length ?? 0) > 0 && (
-              <p data-membros-relatorio className="text-xs text-ink-subtle mt-1">
-                {atividade.equipe ? `Equipe ${atividade.equipe.nome}: ` : "Com: "}{atividade.tecnicosEquipe!.map((t) => t.tecnico.nome).join(", ")}
-              </p>
-            )}
-          </div>
-        )}
+      <div className="pt-10 grid grid-cols-1 gap-8 md:grid-cols-2">
         {aceite && (
           <div className="text-sm text-center" data-aceite-atividade>
             {aceite.assinatura && (
@@ -289,10 +293,8 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
             </div>
           </div>
         )}
-        <div className="text-right text-xs text-ink-subtle self-end">
-          {/* Um horário de conclusão só: o da assinatura (o "Executado por"); o rodapé não repete outro */}
-          {verificacao && <p data-codigo-verificacao>Código de verificação <span className="font-mono font-semibold text-ink">{verificacao.codigo}</span></p>}
-          <p className="mt-1">{empresa.nomeFantasia ?? empresa.nome} · Documento eletrônico — Frivo</p>
+        <div className="text-right text-xs text-ink-subtle self-end md:col-start-2">
+          <p>{empresa.nomeFantasia ?? empresa.nome} · Documento eletrônico — Frivo</p>
         </div>
       </div>
     </div>

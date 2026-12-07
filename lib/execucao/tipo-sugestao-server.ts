@@ -81,13 +81,11 @@ export async function conhecimentoParaRetrato(empresaId: string): Promise<Conhec
  */
 export async function aprenderTipoDoModelo(empresaId: string, d: {
   marca?: string | null; modelo?: string | null; tipo: string; tipoAnterior?: string | null; usuarioId?: string | null; equipamentoId?: string | null;
-  /** De onde veio: o cadastro em campo (padrão) ou a correção pela ficha (A24, "APP_CORRECAO") */
-  origem?: "APP_CADASTRO" | "APP_CORRECAO";
 }): Promise<boolean> {
   const k = chaveModelo(d.marca, d.modelo);
   if (!k || !d.tipoAnterior || d.tipoAnterior === d.tipo) return false;
   if (!(await carregarRegrasTipo(empresaId)).ligado) return false;
-  const dados = { tipo: d.tipo, tipoAnterior: d.tipoAnterior, origem: d.origem ?? "APP_CADASTRO", usuarioId: d.usuarioId ?? null, equipamentoId: d.equipamentoId ?? null };
+  const dados = { tipo: d.tipo, tipoAnterior: d.tipoAnterior, origem: "APP_CADASTRO", usuarioId: d.usuarioId ?? null, equipamentoId: d.equipamentoId ?? null };
   await prisma.tipoEquipamentoModelo.upsert({
     where: { empresaId_marcaChave_modeloChave: { empresaId, marcaChave: k.marca, modeloChave: k.modelo } },
     create: { empresaId, marcaChave: k.marca, modeloChave: k.modelo, ...dados },

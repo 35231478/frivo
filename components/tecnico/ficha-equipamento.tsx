@@ -70,8 +70,9 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
   const naOs = !!x?.equipamentos.some((q) => q.equipamento.id === atual.id);
   const podeGravar = !!x && !!registrar && naOs && !x.bloqueada;
   // "Corrigir" é uma mensagem na conversa da OS: vale também com a atividade concluída (como o chat)
-  // A24: a empresa com a correção desligada (`correcao: null`) não tem o Corrigir; ligada, com a OS aberta para gravar,
-  // ele abre a folha da correção (tipo, sala, setor, marca, modelo, capacidade, série, fotos). Retrato antigo: a conversa
+  // A24 (item 11): a empresa com a correção desligada (`correcao: null`, modo NAO) não tem o Corrigir; ligada, com a OS
+  // aberta para gravar, ele abre a folha da correção (tipo, sala, setor, marca, modelo, capacidade, série). Retrato
+  // antigo: a conversa
   const podeCorrigir = !!x && !!registrar && r?.correcao !== null;
   const folhaCorrigir = podeGravar && !!r?.correcao && atual.marca !== undefined;
   const cadastroEmCampo = config.cadastrarEquipamento && r?.modulos?.equipamentos !== false;
@@ -81,11 +82,11 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
   const [corrigir, setCorrigir] = useState<false | "folha" | "conversa">(false);
   const [qrGrande, setQrGrande] = useState(false);
   const [leitor, setLeitor] = useState(false);
-  // A24: a correção feita neste aparelho já vale na tela (com conferência: a foto nova vira a capa; a tirada sai)
+  // A24 (item 11): a correção feita neste aparelho (com conferência, os dados novos já estão na tela) e a sugestão ainda
+  // à espera do escritório (deste aparelho, ou a que o retrato trouxe de equipamento_alteracoes_campo)
   const corr = atual.correcaoLocal ?? null;
-  const capa = capaDaFicha(ficha, corr, atual.fotoCadastroLocal ?? null);
-  const situacaoCorrecao = corr?.modo === "CONFERENCIA" ? { tipo: "corrigida", texto: `Corrigido neste aparelho: ${corr.campos.join(", ")}` }
-    : corr?.modo === "SUGERIR" || (ficha?.sugestoesPendentes ?? 0) > 0 ? { tipo: "sugerida", texto: "Correção sugerida, aguardando o escritório" } : null;
+  const situacaoCorrecao = corr?.modo === "CONFERENCIA" && corr.campos.length ? { tipo: "corrigida", texto: `Corrigido neste aparelho: ${corr.campos.join(", ")}` }
+    : corr?.modo === "SUGERE" || (ficha?.sugestoesPendentes ?? 0) > 0 ? { tipo: "sugerida", texto: "Correção sugerida, aguardando o escritório" } : null;
   const alvoQr = alvoDoQrGrande(qrAtual, atual.tag, typeof window === "undefined" ? "" : window.location.origin);
 
   const fechar = () => (pilha.length > 1 ? setPilha((p) => p.slice(0, -1)) : onFechar());
@@ -120,7 +121,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
     <>
       <TelaInterna aberto titulo="Ficha do equipamento" voltar={pilha.length > 1 ? "a ficha anterior" : "o equipamento"} onFechar={fechar} rodape={temRodape ? rodape : undefined}>
         <div className="space-y-4" data-ficha-equipamento={atual.id}>
-          <FotoDoCadastro key={atual.id} servidor={capa.servidor} conhecida={!!ficha} local={capa.local} sala={linha.sala} podeAdicionar={podeFoto} onFoto={foto}
+          <FotoDoCadastro key={atual.id} servidor={ficha?.foto ?? null} conhecida={!!ficha} local={atual.fotoCadastroLocal ?? null} sala={linha.sala} podeAdicionar={podeFoto} onFoto={foto}
             marca={x ? { osNumero: x.os.numero, endereco: endereco ?? null } : undefined} />
 
           <div className="space-y-4" data-ficha-leitura={atual.id}>
@@ -205,7 +206,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
       </TelaInterna>
 
       {corrigir === "folha" && x && r && registrar && (
-        <FolhaCorrigirEquipamento key={atual.id} e={atual} ficha={ficha} x={x} r={r} registrar={registrar} endereco={endereco}
+        <FolhaCorrigirEquipamento key={atual.id} e={atual} x={x} r={r} registrar={registrar}
           onFechar={() => setCorrigir(false)} onOutroDado={() => setCorrigir("conversa")} />
       )}
       {corrigir === "conversa" && x && registrar && (
@@ -224,15 +225,6 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
       )}
     </>
   );
-}
-
-/** A24: a capa com a correção deste aparelho (com conferência): a foto nova primeiro; a capa tirada dá lugar à seguinte */
-function capaDaFicha(ficha: FichaRetrato | null, corr: EquipamentoInfo["correcaoLocal"], fotoLocal: string | null): { servidor: string | null; local: string | null } {
-  if (corr?.modo !== "CONFERENCIA") return { servidor: ficha?.foto ?? null, local: fotoLocal };
-  if (corr.fotosNovas[0]) return { servidor: null, local: corr.fotosNovas[0] };
-  const tiradas = new Set(corr.fotosRemovidas);
-  if (!tiradas.size || !ficha?.fotos) return { servidor: ficha?.foto ?? null, local: fotoLocal };
-  return { servidor: ficha.fotos.find((p) => !tiradas.has(p.ref))?.url ?? null, local: fotoLocal };
 }
 
 /** A foto do cadastro no topo; sem foto, o ícone e "Adicionar foto" (quem pode cadastrar em campo) */

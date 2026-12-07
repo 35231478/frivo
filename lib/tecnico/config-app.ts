@@ -14,8 +14,8 @@ import { RAIO_CHEGADA_PADRAO, limiteRaioChegada } from "@/lib/tecnico/chegada-gp
 import { lerRegrasApp, REGRAS_PADRAO, type RegrasApp } from "@/lib/push/regras-app";
 import { lerReembolsoConfig, type ReembolsoConfig } from "@/lib/reembolso/config";
 import { modoSimultaneas, SIMULTANEAS_PADRAO, type ModoSimultaneas } from "@/lib/tecnico/simultaneas";
-import { CORRECAO_PADRAO, modoCorrecao, type ModoCorrecao } from "@/lib/tecnico/corrigir-equipamento";
 import { lerRegrasPrimeiroAcesso, regrasNoPadrao, type RegrasPrimeiroAcesso } from "@/lib/tecnico/primeiro-acesso";
+import { MODO_CORRECAO_PADRAO, modoCorrecao, type ModoCorrecao } from "@/lib/equipamento/alteracoes-campo";
 import { lerRegrasSituacao, regrasSituacaoNoPadrao, type RegrasSituacao } from "@/lib/tecnico/regras-situacao";
 
 /**
@@ -59,6 +59,11 @@ export interface ConfigApp {
   cadastrarEquipamento: boolean;
   /** T5: o técnico desvincula da OS o equipamento vinculado em campo (desligado: a ação some e o servidor recusa) */
   desvincularEquipamento: boolean;
+  /**
+   * A24/A30: "O técnico corrige dados do equipamento" (lib/equipamento/alteracoes-campo): com conferência do escritório
+   * (padrão de fábrica), só sugere ou não (o app não oferece e o servidor recusa)
+   */
+  corrigirEquipamento: ModoCorrecao;
   /** O técnico avisa o cliente ("A caminho" / "Cheguei"); desligado: os botões não aparecem e nada é enviado */
   avisarCliente: boolean;
   /** "O que levar": mostra os materiais previstos das OS (por OS e somados por dia); desligado, nem saem do servidor */
@@ -84,11 +89,6 @@ export interface ConfigApp {
   perguntarPresentes: boolean;
   /** OS simultâneas (lib/tecnico/simultaneas): uma por vez, mais de uma só no mesmo local (padrão) ou sem restrição */
   osSimultaneas: ModoSimultaneas;
-  /**
-   * A24: o "Corrigir" da ficha do equipamento (lib/tecnico/corrigir-equipamento): CONFERENCIA (vale na hora e o
-   * escritório confere), SUGERIR (padrão de fábrica: o escritório aceita ou recusa) ou NAO (o "Corrigir" não aparece)
-   */
-  corrigirEquipamento: ModoCorrecao;
   /** Notificações do colaborador definidas pela gestão: por aviso, Obrigatório / Opcional / Desligado (lib/push/regras-app) */
   pushRegras: RegrasApp;
   /**
@@ -120,6 +120,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   umDispositivo: true,
   cadastrarEquipamento: true,
   desvincularEquipamento: true,
+  corrigirEquipamento: MODO_CORRECAO_PADRAO,
   avisarCliente: true,
   oQueLevar: true,
   rastrearLocalizacao: false,
@@ -128,7 +129,6 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   lancarDespesas: true,
   perguntarPresentes: true,
   osSimultaneas: SIMULTANEAS_PADRAO,
-  corrigirEquipamento: CORRECAO_PADRAO,
   pushRegras: { ...REGRAS_PADRAO },
   primeiroAcesso: lerRegrasPrimeiroAcesso(null),
   situacaoEquipamento: lerRegrasSituacao(null),
@@ -151,6 +151,7 @@ export interface ConfiguracaoApp {
   appUmDispositivo: boolean;
   appCadastrarEquipamento: boolean;
   appDesvincularEquipamento: boolean;
+  appCorrigirEquipamento: string;
   appAvisarCliente: boolean;
   appOQueLevar: boolean;
   appRastrearLocalizacao: boolean;
@@ -159,8 +160,6 @@ export interface ConfiguracaoApp {
   appLancarDespesas: boolean;
   appPerguntarPresentes: boolean;
   appOsSimultaneas: string;
-  /** A24: CONFERENCIA | SUGERIR | NAO (texto validado no código) */
-  appCorrigirEquipamento: string;
   appPushRegras: unknown;
   /** A13: o primeiro acesso guiado (JSON; nulo = o padrão de fábrica) */
   appPrimeiroAcesso: unknown;
@@ -186,6 +185,7 @@ export const SELECT_CONFIG_APP = {
   appUmDispositivo: true,
   appCadastrarEquipamento: true,
   appDesvincularEquipamento: true,
+  appCorrigirEquipamento: true,
   appAvisarCliente: true,
   appOQueLevar: true,
   appRastrearLocalizacao: true,
@@ -194,7 +194,6 @@ export const SELECT_CONFIG_APP = {
   appLancarDespesas: true,
   appPerguntarPresentes: true,
   appOsSimultaneas: true,
-  appCorrigirEquipamento: true,
   appPushRegras: true,
   appPrimeiroAcesso: true,
   appSituacaoEquipamento: true,
@@ -217,6 +216,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appUmDispositivo: c.umDispositivo,
     appCadastrarEquipamento: c.cadastrarEquipamento,
     appDesvincularEquipamento: c.desvincularEquipamento,
+    appCorrigirEquipamento: modoCorrecao(c.corrigirEquipamento),
     appAvisarCliente: c.avisarCliente,
     appOQueLevar: c.oQueLevar,
     appRastrearLocalizacao: c.rastrearLocalizacao,
@@ -225,7 +225,6 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appLancarDespesas: c.lancarDespesas,
     appPerguntarPresentes: c.perguntarPresentes,
     appOsSimultaneas: modoSimultaneas(c.osSimultaneas),
-    appCorrigirEquipamento: modoCorrecao(c.corrigirEquipamento),
     appPushRegras: lerRegrasApp(c.pushRegras),
     // A13: igual ao de fábrica fica nulo (a empresa segue o padrão, inclusive se ele mudar)
     appPrimeiroAcesso: regrasNoPadrao(lerRegrasPrimeiroAcesso(c.primeiroAcesso)) ? null : lerRegrasPrimeiroAcesso(c.primeiroAcesso),
@@ -256,6 +255,7 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     umDispositivo: ou(row.appUmDispositivo, CONFIG_APP_PADRAO.umDispositivo),
     cadastrarEquipamento: ou(row.appCadastrarEquipamento, CONFIG_APP_PADRAO.cadastrarEquipamento),
     desvincularEquipamento: ou(row.appDesvincularEquipamento, CONFIG_APP_PADRAO.desvincularEquipamento),
+    corrigirEquipamento: modoCorrecao(row.appCorrigirEquipamento),
     avisarCliente: ou(row.appAvisarCliente, CONFIG_APP_PADRAO.avisarCliente),
     oQueLevar: ou(row.appOQueLevar, CONFIG_APP_PADRAO.oQueLevar),
     rastrearLocalizacao: ou(row.appRastrearLocalizacao, CONFIG_APP_PADRAO.rastrearLocalizacao),
@@ -264,7 +264,6 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     lancarDespesas: ou(row.appLancarDespesas, CONFIG_APP_PADRAO.lancarDespesas),
     perguntarPresentes: ou(row.appPerguntarPresentes, CONFIG_APP_PADRAO.perguntarPresentes),
     osSimultaneas: modoSimultaneas(row.appOsSimultaneas),
-    corrigirEquipamento: modoCorrecao(row.appCorrigirEquipamento),
     pushRegras: lerRegrasApp(row.appPushRegras),
     primeiroAcesso: lerRegrasPrimeiroAcesso(row.appPrimeiroAcesso),
     situacaoEquipamento: lerRegrasSituacao(row.appSituacaoEquipamento),

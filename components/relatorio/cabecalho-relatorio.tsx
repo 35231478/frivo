@@ -1,7 +1,8 @@
 import { formatarCpfCnpj, formatarTelefone , comparaNatural } from "@/lib/utils";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
-import { rtDoRelatorio, type PmocDaOs, type RtRelatorio } from "@/lib/pmoc-rt-relatorio";
+import type { PmocDaOs, RtRelatorio } from "@/lib/pmoc-rt-relatorio";
 import { rotuloDocumento } from "@/lib/documento";
+import { linhasContrato } from "@/lib/relatorio-os/responsavel-tecnico";
 
 export interface EmpresaInfo {
   nome: string; nomeFantasia?: string | null; cnpj: string; email?: string | null; telefone?: string | null;
@@ -23,18 +24,19 @@ export interface ContratoInfo {
  * (lib/pmoc-rt-relatorio): do PMOC quando a OS veio de um plano; senão, do contrato.
  */
 export function LinhasContratoRt({ contrato, pmoc }: { contrato?: ContratoInfo | null; pmoc?: PmocDaOs | null }) {
-  const rt = rtDoRelatorio({ contrato, pmoc });
+  // R15: as mesmas linhas do PDF do relatório da atividade (lib/relatorio-os/responsavel-tecnico › linhasContrato)
   return (
     <>
-      {contrato && <div className="flex justify-between gap-2"><span className="text-ink-muted">Contrato:</span><span className="font-medium">{contrato.numero}</span></div>}
-      {pmoc && <div className="flex justify-between gap-2" data-plano-pmoc><span className="text-ink-muted">PMOC:</span><span className="font-medium text-right">{pmoc.nome}</span></div>}
-      {rt?.art && <div className="flex justify-between gap-2" data-art><span className="text-ink-muted">ART:</span><span className="font-medium">{rt.art}</span></div>}
-      {rt?.nome && (
-        <div className="flex justify-between gap-2" data-rt><span className="text-ink-muted">Resp. técnico:</span><span className="font-medium text-right">{rt.nome}{rt.registro ? ` (${rt.registro})` : ""}</span></div>
-      )}
+      {linhasContrato({ contrato, pmoc }).map((l) => (
+        <div key={l.rotulo} className="flex justify-between gap-2" {...{ [DADO_LINHA[l.rotulo]]: true }}>
+          <span className="text-ink-muted">{l.rotulo}:</span><span className="font-medium text-right">{l.valor}</span>
+        </div>
+      ))}
     </>
   );
 }
+/** O atributo de cada linha (testes e impressão) */
+const DADO_LINHA: Record<string, string> = { Contrato: "data-contrato", PMOC: "data-plano-pmoc", ART: "data-art", "Resp. técnico": "data-rt" };
 
 /** A linha de assinatura do responsável técnico (sem RT: o rótulo de sempre) */
 export function AssinaturaRt({ rt, classeRegistro = "text-xs text-ink-muted" }: { rt: RtRelatorio | null; classeRegistro?: string }) {

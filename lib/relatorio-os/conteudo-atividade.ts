@@ -16,7 +16,9 @@
  *  - quem acompanhou no local, a conclusão do escritório e, no fim da "Execução técnica", só a OBSERVAÇÃO GERAL do
  *    técnico (lib/relatorio-os/texto-atividade › observacaoGeral: sem as linhas que o app monta, já organizadas aqui);
  *  - as seções do modelo: vistoria (sem faixas de antes/depois) e higienização (produto com fabricante e registro,
- *    método).
+ *    método); o "Produto aplicado" sai também nos outros tipos quando a atividade tem produto com registro (R12);
+ *  - a conclusão e o próximo passo: os do escritório; em branco, os automáticos das situações (R13,
+ *    lib/relatorio-os/conclusao-automatica).
  *
  * Revisão do relatório ao cliente (REL-4453): a contagem por situação sem contar o mesmo equipamento duas vezes; a
  * tabela NUMERADA como índice (o bloco do equipamento leva o mesmo número e não repete o que a tabela diz); o
@@ -35,6 +37,7 @@ import { horasReais, type HorasReais } from "@/lib/relatorio-os/horas";
 import { observacaoGeral, textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 import { limitarFotosPorEquipamento, semAntesDepois } from "@/lib/relatorio-os/fotos";
 import { separarChecklistComum, type ChecklistComum } from "@/lib/relatorio-os/checklist-comum";
+import { conclusaoAutomatica, type ConclusaoAutomatica } from "@/lib/relatorio-os/conclusao-automatica";
 import { textoTecnicosAtividade, type TecnicosAtividadeInfo } from "@/lib/atividade-equipe";
 import type { BlocoEquipamento } from "@/lib/relatorio-os/dados";
 import type { Intervalo } from "@/lib/pausas/regras";
@@ -92,11 +95,19 @@ export interface ConteudoAtividade {
   grupos: GrupoResumo[];
   /** A coluna da situação aparece (seção ligada e algum equipamento atendido) */
   mostrarSituacao: boolean;
+  /**
+   * R12: o "Produto aplicado" (nome, fabricante, registro Anvisa e método). Na higienização: o informado na atividade,
+   * os materiais lançados com registro ou o padrão da empresa; nos outros tipos, só o informado na atividade ou os
+   * materiais lançados com registro (sem nenhum, não sai)
+   */
   higienizacao: { produto: string | null; fabricante: string | null; registro: string | null; metodo: string | null } | null;
   acompanhante: { nome: string; funcao: string | null } | null;
   /** A observação geral do técnico (o texto dele sem as linhas montadas pelo app); null = não sai */
   observacao: string | null;
-  conclusao: { texto: string | null; proximoPasso: string | null } | null;
+  /** R13: o texto do escritório; em branco, o automático (`automatica` diz qual dos dois saiu assim) */
+  conclusao: { texto: string | null; proximoPasso: string | null; automatica: { texto: boolean; proximoPasso: boolean } } | null;
+  /** R13: o automático, das situações (o escritório vê no editor do conteúdo); null sem equipamento atendido */
+  conclusaoAutomatica: ConclusaoAutomatica | null;
 }
 
 /** O conteúdo e os blocos dos equipamentos como o documento mostra (na ordem do resumo; vistoria sem faixas de antes/depois) */
@@ -136,15 +147,23 @@ export function montarConteudoAtividade(x: EntradaConteudoAtividade): ConteudoCo
   const u = x.unidade;
   const enderecoLocal = u ? enderecoStr({ endereco: u.logradouro, numero: u.numero, bairro: u.bairro, cidade: u.cidade, estado: u.estado, cep: u.cep }) : "";
   const a = x.atividade;
-  const higienizacao = modelo?.id === "HIGIENIZACAO" ? higienizacaoDoRelatorio({
+  // R12: na higienização, com o padrão da empresa como plano B; nos outros tipos, só o que é desta atividade
+  const higienizacao = higienizacaoDoRelatorio({
     produto: a.higienizacaoProduto, fabricante: a.higienizacaoFabricante, registro: a.higienizacaoRegistro, metodo: a.higienizacaoMetodo,
-  }, x.higienizacaoPadrao ?? null, x.materiaisLancados ?? []) : null;
+  }, modelo?.id === "HIGIENIZACAO" ? x.higienizacaoPadrao ?? null : null, x.materiaisLancados ?? []);
   const higienizacaoVisivel = higienizacao && {
     ...(ve("higienizacaoProduto") ? { produto: higienizacao.produto, fabricante: higienizacao.fabricante, registro: higienizacao.registro } : { produto: null, fabricante: null, registro: null }),
     metodo: ve("higienizacaoMetodo") ? higienizacao.metodo : null,
   };
   const acompanhante = ve("acompanhante") && limpo(a.acompanhanteNome) ? { nome: limpo(a.acompanhanteNome)!, funcao: limpo(a.acompanhanteFuncao) } : null;
-  const conclusao = { texto: limpo(a.relatorioConclusao), proximoPasso: limpo(a.relatorioProximoPasso) };
+  // R13: o escritório escreve; em branco, o automático das situações (cada campo por si)
+  const automatica = conclusaoAutomatica(linhas, resumo.nomes, modelo?.participio ?? PARTICIPIO_PADRAO);
+  const doEscritorio = { texto: limpo(a.relatorioConclusao), proximoPasso: limpo(a.relatorioProximoPasso) };
+  const conclusao = {
+    texto: doEscritorio.texto ?? automatica?.texto ?? null,
+    proximoPasso: doEscritorio.proximoPasso ?? automatica?.proximoPasso ?? null,
+    automatica: { texto: !doEscritorio.texto && !!automatica?.texto, proximoPasso: !doEscritorio.proximoPasso && !!automatica?.proximoPasso },
+  };
   // O serviço uma vez: o tipo de OS, e o título da atividade só quando diz outra coisa
   const tipo = limpo(x.tipoOs?.nome), tituloAt = limpo(a.titulo);
   const servico = [tipo, tituloAt && tituloAt.toLocaleLowerCase("pt-BR") !== tipo?.toLocaleLowerCase("pt-BR") ? tituloAt : null].filter(Boolean).join(" · ") || null;
@@ -168,6 +187,7 @@ export function montarConteudoAtividade(x: EntradaConteudoAtividade): ConteudoCo
     acompanhante,
     observacao: observacaoGeral(textoDoTecnico(a)),
     conclusao: ve("conclusao") && (conclusao.texto || conclusao.proximoPasso) ? conclusao : null,
+    conclusaoAutomatica: automatica,
     blocos,
   };
 }
