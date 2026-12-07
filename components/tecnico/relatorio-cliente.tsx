@@ -13,6 +13,9 @@ import type { ExecucaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos
  * o técnico). Enquanto a conclusão (ou qualquer gravação desta OS) ainda está no aparelho, espera: o cliente nunca
  * abre um relatório incompleto.
  */
+/** g2-51: o botão enquanto a conclusão (ou outra gravação da OS) ainda não subiu */
+export const ROTULO_RELATORIO_AGUARDANDO = "Relatório: aguardando sinal";
+
 export function EnviarRelatorio({ r, x, aEnviar }: { r: RetratoAtividade; x: ExecucaoTela; aEnviar: number }) {
   const podeEnviar = usePermissoes().pode("ordens", "enviarRelatorio");
   const rel = r.relatorio;
@@ -26,10 +29,11 @@ export function EnviarRelatorio({ r, x, aEnviar }: { r: RetratoAtividade; x: Exe
   const url = `${origem}${rel.link}`;
   const whatsapp = linkWhatsappRelatorio(r.whatsapp, mensagemRelatorio(rel, url));
   return (
-    <section className="rounded-card bg-white border border-surface-border p-3 space-y-2" data-enviar-relatorio={s} data-pode-enviar={podeEnviar || undefined}>
+    // g2-51: os botões soltos, sem o cartão em volta (antes, um cartão para um botão só)
+    <section className="space-y-2" data-enviar-relatorio={s} data-pode-enviar={podeEnviar || undefined}>
       {b.aguardando && (
         <button type="button" disabled className="w-full rounded-card bg-surface-alt text-ink-muted py-4 text-base font-bold inline-flex items-center justify-center gap-2 touch-target" data-relatorio-aguardando>
-          <Loader2 className="w-5 h-5 animate-spin" /> Relatório sai quando sincronizar
+          <Loader2 className="w-5 h-5 animate-spin" /> {ROTULO_RELATORIO_AGUARDANDO}
         </button>
       )}
       {b.whatsapp && (

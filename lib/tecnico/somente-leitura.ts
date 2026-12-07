@@ -5,7 +5,10 @@
 export type TomFaixa = "ok" | "atencao";
 export interface FaixaSomenteLeitura { texto: string; tom: TomFaixa }
 
-export const MSG_CANCELADA = "Atividade cancelada pelo escritório. Só leitura: se precisar voltar a ela, fale com o escritório.";
+/** g2-53: curta (o topo já diz "Cancelada" e não há botões) */
+export const MSG_CANCELADA = "Cancelada pelo escritório.";
+/** A faixa da concluída aqui, sem nada a enviar: a OS não mostra (g2-52: o topo "Concluída" e a falta de botões já dizem) */
+export const MSG_CONCLUIDA = "Atividade concluída. Só leitura.";
 
 /**
  * O status da atividade NO APP: a da OS cancelada pelo escritório vale como CANCELADA (só leitura, some do Meu dia e
@@ -32,11 +35,12 @@ export function origemDaConclusao(fila: { atividadeId: string; tipo: string; est
 
 export function faixaSomenteLeitura(status: string, aEnviar = 0, origem?: OrigemConclusao): FaixaSomenteLeitura {
   if (status === "CANCELADA") return { texto: MSG_CANCELADA, tom: "atencao" };
-  if (!origem || origem.concluiuAqui) return { texto: `Atividade concluída${aEnviar ? " no aparelho (a enviar)" : ""}. Só leitura.`, tom: "ok" };
+  // g2-19: "celular" (o "aparelho" se confundia com o de ar)
+  if (!origem || origem.concluiuAqui) return { texto: aEnviar ? "Atividade concluída no celular (a enviar). Só leitura." : MSG_CONCLUIDA, tom: "ok" };
   // A26: outro técnico (ou o escritório) concluiu — o que este aparelho tinha na fila volta recusado; não foi ele que concluiu
   if (origem.recusadas) {
     const n = origem.recusadas;
-    return { texto: `Atividade concluída por outro técnico ou pelo escritório. ${n === 1 ? "1 gravação deste aparelho não entrou" : `${n} gravações deste aparelho não entraram`}: veja em Perfil › Sincronização.`, tom: "atencao" };
+    return { texto: `Atividade concluída por outro técnico ou pelo escritório. ${n === 1 ? "1 gravação deste celular não entrou" : `${n} gravações deste celular não entraram`}: veja em Perfil › Sincronização.`, tom: "atencao" };
   }
-  return { texto: `Atividade concluída. Só leitura.${aEnviar ? ` ${aEnviar === 1 ? "1 gravação" : `${aEnviar} gravações`} deste aparelho a enviar.` : ""}`, tom: "ok" };
+  return { texto: `${MSG_CONCLUIDA}${aEnviar ? ` ${aEnviar === 1 ? "1 gravação" : `${aEnviar} gravações`} deste celular a enviar.` : ""}`, tom: "ok" };
 }

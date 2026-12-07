@@ -29,7 +29,7 @@ import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna"
 import type { EstadoCartao } from "@/lib/tecnico/chegada";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { detalhesDaOs, linkTelefone, linkWhatsapp, PRIORIDADE_DESTAQUE } from "@/lib/tecnico/topo-os";
-import { faixaSomenteLeitura, type OrigemConclusao } from "@/lib/tecnico/somente-leitura";
+import { MSG_CONCLUIDA, faixaSomenteLeitura, type OrigemConclusao } from "@/lib/tecnico/somente-leitura";
 import { rotuloConferir, textoRecusada, type AcaoOs, type FaixaOs } from "@/lib/tecnico/acao-os";
 import type { SituacaoAndamento } from "@/lib/tecnico/andamento";
 import { textoAgendadaPara } from "@/lib/tecnico/aviso-cliente";
@@ -247,6 +247,8 @@ export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar, origem, rec
   }
   if (faixa === "somente-leitura") {
     const f = faixaSomenteLeitura(x.atividade.status, aEnviar, origem);
+    // g2-52: a concluída aqui, sem nada a enviar, não repete o "Concluída" do topo (a falta de botões já diz que é leitura)
+    if (f.texto === MSG_CONCLUIDA) return null;
     return (
       <p className={cn(base, f.tom === "ok" ? "bg-success-50 border-success-200 text-success-800" : "bg-surface-alt border-surface-border text-ink")} data-somente-leitura-faixa={f.tom}>
         {f.texto}

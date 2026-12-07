@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarCheck2, MapPin } from "lucide-react";
+import { CalendarCheck2 } from "lucide-react";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { situacaoDoCartao } from "@/lib/tecnico/chegada";
 import { proximaParada } from "@/lib/tecnico/conclusao-os";
@@ -44,17 +44,18 @@ export function ProximaParada({ atividadeId }: { atividadeId: string }) {
   const verDados = config.exibirDadosCliente;
   return (
     <section className="rounded-card bg-white border border-surface-border p-3 space-y-2" data-proxima-parada={c.atividadeId}>
-      <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">Próxima parada</p>
+      {/* g2-54: o rótulo em caixa de frase; sem "—" quando não há hora; o endereço sem o pino; o botão secundário padrão */}
+      <p className="text-sm font-semibold text-ink-muted" data-rotulo-proxima-parada>Próxima parada</p>
       <div className="flex items-start gap-3">
-        <span className="w-14 shrink-0 text-lg font-bold text-ink tabular-nums">{c.hora ?? "—"}</span>
+        {c.hora && <span className="w-14 shrink-0 text-lg font-bold text-ink tabular-nums" data-hora-proxima-parada>{c.hora}</span>}
         <span className="min-w-0">
           <span className="block font-semibold text-ink truncate">{verDados && c.cliente ? c.cliente : c.titulo}</span>
           <span className="block text-sm text-ink-muted truncate">{c.osNumero}{verDados && c.cliente ? ` · ${c.titulo}` : ""}</span>
-          {verDados && c.endereco && <span className="block text-sm text-ink-muted truncate"><MapPin className="w-3.5 h-3.5 inline -mt-0.5 mr-1" aria-hidden />{c.endereco}</span>}
+          {verDados && c.endereco && <span className="block text-sm text-ink-muted truncate" data-endereco-proxima-parada>{c.endereco}</span>}
         </span>
       </div>
       <button type="button" onClick={() => irPara({ ver: "os", a: c.atividadeId })} data-ir-proxima-parada
-        className="w-full rounded-card border-2 border-primary-600 bg-white text-primary-700 py-3 text-base font-bold inline-flex items-center justify-center touch-target">
+        className="w-full rounded-card border border-surface-border bg-white text-ink py-3 text-base font-semibold inline-flex items-center justify-center active:bg-surface-alt touch-target">
         Ir para a próxima
       </button>
     </section>
