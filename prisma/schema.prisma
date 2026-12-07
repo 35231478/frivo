@@ -640,6 +640,8 @@ model Empresa {
   /// A34: o histórico das ocorrências e a tabela "Quem trata"
   ocorrenciaEventos OcorrenciaEvento[]
   ocorrenciaRegras  OcorrenciaRegra[]
+  /// A16: o tipo que os técnicos ensinaram por modelo (correção no cadastro em campo)
+  tiposPorModelo    TipoEquipamentoModelo[]
   @@map("empresas")
 }
 
@@ -792,6 +794,11 @@ model Configuracao {
   /// Notificações do colaborador definidas pela gestão: por aviso do app, OBRIGATORIO | OPCIONAL | DESLIGADO
   /// ({ "OS_NOVA": "OBRIGATORIO", … }). Nulo = o padrão do código (lib/push/regras-app › REGRAS_PADRAO).
   appPushRegras            Json?   @map("app_push_regras")
+  /// A16 (segunda rodada, item 8): as regras do tipo do equipamento no cadastro em campo (confirmação só na dúvida):
+  /// ligado, o que decide (modelo conhecido, etiqueta, foto do aparelho), a concordância mínima do modelo e a faixa de
+  /// capacidade por tipo. Nulo = o padrão de fábrica (lib/tecnico/tipo-sugestao › REGRAS_TIPO_PADRAO). Rota própria:
+  /// /api/configuracoes/tipo-equipamento
+  appTipoEquipamentoRegras Json?   @map("app_tipo_equipamento_regras")
   /// Despesas de campo: a categoria financeira de cada categoria fixa ({"COMBUSTIVEL": "<id>", …}). Vazio = a de mesmo nome
   despesasCampoCategorias  Json?   @map("despesas_campo_categorias")
   /// REEMBOLSO — a política das despesas de campo e QUANDO reembolsar (lib/reembolso/config.ts; nula = o padrão: sem
@@ -6854,6 +6861,33 @@ model OcorrenciaRegra {
 
   @@unique([empresaId, tipo])
   @@map("ocorrencia_regras")
+}
+
+/// A16 (segunda rodada, item 8): "a correção ensina por modelo". Quando o app deu um tipo sem dúvida (modelo conhecido,
+/// etiqueta ou foto) e o técnico gravou outro, o tipo escolhido fica para o modelo NESTA empresa: o próximo cadastro
+/// do mesmo modelo já vem com ele. Uma linha por modelo (a última correção vale). Nunca vale para outra empresa.
+/// Sem linha = vale a contagem dos equipamentos da empresa com o mesmo modelo (lida na hora, sem cópia).
+model TipoEquipamentoModelo {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  /// Marca e modelo normalizados (lib/texto/comparar › chaveComparacao). Marca vazia = cadastro sem marca
+  marcaChave    String   @default("") @map("marca_chave")
+  modeloChave   String   @map("modelo_chave")
+  /// O tipo escolhido: o valor do seletor (chave do tipo padrão ou "custom:<id>")
+  tipo          String
+  /// O tipo que o app tinha dado
+  tipoAnterior  String?  @map("tipo_anterior")
+  /// "APP_CADASTRO" (cadastro em campo)
+  origem        String   @default("APP_CADASTRO")
+  usuarioId     String?  @map("usuario_id")
+  equipamentoId String?  @map("equipamento_id")
+  criadoEm      DateTime @default(now()) @map("criado_em")
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, marcaChave, modeloChave], map: "tipos_equipamento_modelo_empresa_marca_modelo_key")
+  @@map("tipos_equipamento_modelo")
 }
 
 model PmocEquipamento {
