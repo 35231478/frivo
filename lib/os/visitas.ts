@@ -312,6 +312,8 @@ const executorSchema = z.object({
   tecnicoIds: z.array(z.string()).max(30).default([]),
   responsavelId: z.string().nullable().optional(),
   equipeId: z.string().nullable().optional(),
+  /** A9: todas as equipes escolhidas (ausente = só a `equipeId`) */
+  equipeIds: z.array(z.string()).max(10).optional(),
   /** undefined = puxa o da equipe/colaborador; null = sem veículo */
   veiculoId: z.string().nullable().optional(),
 });

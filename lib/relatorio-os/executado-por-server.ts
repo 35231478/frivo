@@ -16,6 +16,8 @@ const SELECT_ATIVIDADE = {
   status: true, concluidaEm: true,
   tecnico: { select: SELECT_TECNICO },
   tecnicosEquipe: { select: { tecnico: { select: SELECT_TECNICO } }, orderBy: { criadoEm: "asc" } },
+  // A9: com os presentes informados pelo app, só eles executaram
+  presentesEm: true, presentes: { select: { tecnicoId: true } },
 } as const;
 
 /** Os executores com a assinatura vigente na conclusão de cada um (lida do histórico, nunca do cadastro atual) */

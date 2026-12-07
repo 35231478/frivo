@@ -54,6 +54,8 @@ const configuracaoSchema = z.object({
   appOQueLevar: z.boolean().optional(),
   appAlertaAndamentoHoras: limiteHorasSchema.optional(),
   appLancarDespesas: z.boolean().optional(),
+  // A9: o app pergunta "Quem está com você hoje?" na atividade com duas pessoas ou mais
+  appPerguntarPresentes: z.boolean().optional(),
   // Leva campo 05/12 (item 18): OS simultâneas do técnico — só as 3 opções (texto no banco, sem enum)
   appOsSimultaneas: modoSimultaneasSchema.optional(),
   // Notificações do colaborador definidas pela gestão: só os avisos do app e só os 3 estados (o resto é recusado)

@@ -9,16 +9,16 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { faixasDeExecucao, partilharHoras } from "@/lib/tecnico/simultaneas";
 import { limitarJornada, type Intervalo } from "@/lib/projetos/custo-real";
+import { quemConta, SELECT_QUEM_CONTA, type AtividadeComPresentes } from "@/lib/equipes/presentes";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-export interface AtividadeHoras {
+export interface AtividadeHoras extends AtividadeComPresentes {
   id: string; iniciadaEm: Date | null; concluidaEm: Date | null; pausas: readonly Intervalo[];
-  tecnicoId: string | null; tecnicosEquipe: readonly { tecnicoId: string }[];
 }
 
-const pessoasDa = (a: Pick<AtividadeHoras, "tecnicoId" | "tecnicosEquipe">) =>
-  [...new Set([a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x))];
+/** A9: as horas da atividade valem para cada técnico PRESENTE (sem a informação do app, todos os escolhidos) */
+const pessoasDa = (a: AtividadeComPresentes) => quemConta(a);
 
 /** O cálculo puro: as horas de cada pessoa em cada atividade, dadas TODAS as atividades das pessoas no período */
 export function horasPartilhadas(alvos: readonly AtividadeHoras[], todas: readonly AtividadeHoras[], agora: Date): Map<string, number> {
@@ -60,7 +60,7 @@ export async function horasSemDobra(db: Db, empresaId: string, alvos: readonly A
         { OR: [{ tecnicoId: { in: pessoas } }, { tecnicosEquipe: { some: { tecnicoId: { in: pessoas } } } }] },
       ],
     },
-    select: { id: true, iniciadaEm: true, concluidaEm: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } }, pausas: { select: { inicio: true, fim: true } } },
+    select: { id: true, iniciadaEm: true, concluidaEm: true, ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true } } },
     take: 2000,
   });
   return horasPartilhadas(validas, outras, agora);

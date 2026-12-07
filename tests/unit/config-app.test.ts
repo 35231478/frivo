@@ -34,6 +34,7 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
       raioChegadaM: 150, // chegada pelo GPS (segunda rodada, item 5): pergunta a 150 m (só com o rastreamento ligado)
       alertaAndamentoHoras: 4, // atividade esquecida em andamento: avisa depois de 4 h
       lancarDespesas: true, // despesas de campo pelo app: nasce LIGADO
+      perguntarPresentes: true, // A9: "Quem está com você hoje?" na atividade com duas pessoas ou mais: nasce LIGADO
       osSimultaneas: "MESMO_LOCAL", // OS simultâneas (leva campo, item 18): mais de uma só no mesmo local
       // Notificações do colaborador definidas pela gestão: o chat, a OS nova/reagendada/cancelada e a esquecida obrigatórias
       pushRegras: { OS_NOVA: "OBRIGATORIO", OS_REAGENDADA: "OBRIGATORIO", OS_CANCELADA: "OBRIGATORIO", ATIVIDADE_ESQUECIDA: "OBRIGATORIO", OS_COMENTARIO: "OBRIGATORIO", ACEITE: "OPCIONAL", DESPESA: "OPCIONAL" },
@@ -51,11 +52,11 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
     });
   });
 
-  it("SELECT_CONFIG_APP cobre exatamente as 21 colunas app* (+ a regra das notificações e a do primeiro acesso)", () => {
+  it("SELECT_CONFIG_APP cobre exatamente as 22 colunas app* (+ a regra das notificações e a do primeiro acesso)", () => {
     expect(Object.keys(SELECT_CONFIG_APP).sort()).toEqual([
       "appAlertaAndamentoHoras", "appAvisarCliente", "appCadastrarEquipamento", "appConclusaoObrigatoria", "appDesvincularEquipamento", "appEsconderValores", "appExibirContatosCliente", "appExibirDadosCliente",
       "appExigirLocalizacao", "appFotoSomenteCamera", "appFotosGeraisLimite", "appLancarDespesas", "appMarcaDagua", "appMarcaDaguaCoordenadas",
-      "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appOQueLevar", "appOsSimultaneas", "appPrimeiroAcesso", "appPushRegras", "appRaioChegadaM", "appRastrearLocalizacao", "appUmDispositivo",
+      "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appOQueLevar", "appOsSimultaneas", "appPerguntarPresentes", "appPrimeiroAcesso", "appPushRegras", "appRaioChegadaM", "appRastrearLocalizacao", "appUmDispositivo",
     ]);
     expect(Object.values(SELECT_CONFIG_APP).every((v) => v === true)).toBe(true);
   });

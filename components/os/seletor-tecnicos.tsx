@@ -11,9 +11,46 @@ import { toast } from "@/components/ui/avisos";
 
 export interface TecnicoOpcao { id: string; nome: string; competencias?: { id: string }[] }
 export interface EquipeOpcao { id: string; nome: string; cor: string; liderId: string | null; membroIds: string[] }
-export interface ValorTecnicos { tecnicoIds: string[]; responsavelId: string | null; equipeId: string | null }
+/**
+ * `equipeId` é a 1ª equipe; A9: `equipeIds` lista TODAS as escolhidas (ausente = só a `equipeId`). A atividade vai para
+ * todos os membros de todas elas.
+ */
+export interface ValorTecnicos { tecnicoIds: string[]; responsavelId: string | null; equipeId: string | null; equipeIds?: string[] }
 
 export const VALOR_TECNICOS_VAZIO: ValorTecnicos = { tecnicoIds: [], responsavelId: null, equipeId: null };
+
+/** A9: as equipes escolhidas, a `equipeId` primeiro, sem repetir */
+export const equipesDoValor = (v: Pick<ValorTecnicos, "equipeId" | "equipeIds">): string[] =>
+  [...new Set([v.equipeId, ...(v.equipeIds ?? [])].filter((x): x is string => !!x))];
+
+const comEquipes = (v: ValorTecnicos, ids: string[]): ValorTecnicos => {
+  const { equipeIds: _antes, ...resto } = v;
+  return { ...resto, equipeId: ids[0] ?? null, ...(ids.length > 1 && { equipeIds: ids }) };
+};
+
+/**
+ * A9: SOMA uma equipe ao que já está escolhido (os membros aptos entram, sem repetir). Sem ninguém ainda, é a própria
+ * equipe (o líder como responsável); com gente, o responsável continua.
+ */
+export function somarEquipe(v: ValorTecnicos, eq: EquipeOpcao, tecnicos: TecnicoOpcao[], tipoOsId?: string): ValorTecnicos {
+  const daEquipe = valorDaEquipe(eq, tecnicos, tipoOsId);
+  if (!v.tecnicoIds.length && !equipesDoValor(v).length) return daEquipe;
+  const ids = [...new Set([...v.tecnicoIds, ...daEquipe.tecnicoIds])];
+  return comEquipes({ ...v, tecnicoIds: ids, responsavelId: v.responsavelId ?? daEquipe.responsavelId }, [...equipesDoValor(v), eq.id]);
+}
+
+/**
+ * A9: TIRA uma equipe: saem os membros dela que não são de outra equipe que continua (quem é de duas equipes fica).
+ * O responsável que sair passa ao primeiro que ficou.
+ */
+export function tirarEquipe(v: ValorTecnicos, equipeId: string, equipes: EquipeOpcao[]): ValorTecnicos {
+  const restantes = equipesDoValor(v).filter((id) => id !== equipeId);
+  const membros = (id: string) => { const e = equipes.find((x) => x.id === id); return e ? [e.liderId, ...e.membroIds].filter(Boolean) as string[] : []; };
+  const ficam = new Set(restantes.flatMap(membros));
+  const saem = new Set(membros(equipeId).filter((m) => !ficam.has(m)));
+  const ids = v.tecnicoIds.filter((t) => !saem.has(t));
+  return comEquipes({ ...v, tecnicoIds: ids, responsavelId: v.responsavelId && ids.includes(v.responsavelId) ? v.responsavelId : ids[0] ?? null }, restantes);
+}
 
 /**
  * O "quem executa" de uma equipe: os membros cadastrados e aptos no tipo de OS, com o líder como
@@ -33,12 +70,19 @@ export function valorDaEquipe(eq: EquipeOpcao, tecnicos: TecnicoOpcao[], tipoOsI
 export function valorDaAtividade(a: any): ValorTecnicos {
   const resp = a?.tecnico?.id ?? a?.tecnicoId ?? null;
   const outros = (a?.tecnicosEquipe ?? []).map((t: any) => t.tecnico?.id ?? t.tecnicoId).filter(Boolean);
-  return { tecnicoIds: [resp, ...outros].filter(Boolean), responsavelId: resp, equipeId: a?.equipe?.id ?? a?.equipeId ?? null };
+  const base: ValorTecnicos = { tecnicoIds: [resp, ...outros].filter(Boolean), responsavelId: resp, equipeId: a?.equipe?.id ?? a?.equipeId ?? null };
+  // A9: as outras equipes escolhidas (a lista vem em `equipes`)
+  const todas = (a?.equipes ?? []).map((e: any) => e.equipe?.id ?? e.equipeId).filter(Boolean) as string[];
+  return todas.length > 1 ? comEquipes(base, equipesDoValor({ equipeId: base.equipeId, equipeIds: todas })) : base;
 }
 
-/** Corpo para a API (POST/PUT da atividade). */
+/**
+ * Corpo para a API (POST/PUT da atividade). A9: com duas equipes ou mais, `equipeIds` com todas; com uma ou nenhuma,
+ * o formato de sempre (o servidor lê a `equipeId` sozinha como a lista inteira)
+ */
 export function corpoTecnicos(v: ValorTecnicos) {
-  return { tecnicoIds: v.tecnicoIds, responsavelId: v.responsavelId, equipeId: v.equipeId };
+  const equipeIds = equipesDoValor(v);
+  return { tecnicoIds: v.tecnicoIds, responsavelId: v.responsavelId, equipeId: v.equipeId, ...(equipeIds.length > 1 && { equipeIds }) };
 }
 
 /**
@@ -76,16 +120,21 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
   }
   const porId = useMemo(() => new Map(tecnicos.map((t) => [t.id, t])), [tecnicos]);
   const temCompetencia = (id: string) => !tipoOsId || (porId.get(id)?.competencias ?? []).some((c) => c.id === tipoOsId);
-  const equipeSel = equipes.find((e) => e.id === valor.equipeId) ?? null;
+  // A9: todas as equipes escolhidas (as ativas, que estão na lista)
+  const escolhidas = equipesDoValor(valor);
+  const equipesSel = escolhidas.map((id) => equipes.find((e) => e.id === id)).filter((e): e is EquipeOpcao => !!e);
   // A equipe desta atividade foi inativada depois: ela não entra mais na lista (só ativas), mas o
   // vínculo continua — o seletor diz isso em vez de parecer que não há equipe nenhuma.
-  const equipeInativada = !carregando && !!valor.equipeId && !equipeSel;
+  const equipeInativada = !carregando && escolhidas.length > 0 && equipesSel.length < escolhidas.length;
 
   function usarEquipe(id: string) {
-    if (!id) { onChange({ ...valor, equipeId: null }); return; }
+    // "Sem equipe": tira as equipes e mantém as pessoas
+    if (!id) { onChange(comEquipes(valor, [])); return; }
+    // A equipe já escolhida sai (com os membros que não são de outra escolhida); a nova SOMA (A9)
+    if (escolhidas.includes(id)) { onChange(tirarEquipe(valor, id, equipes)); return; }
     const eq = equipes.find((e) => e.id === id);
     if (!eq) return;
-    onChange(valorDaEquipe(eq, tecnicos, tipoOsId));
+    onChange(somarEquipe(valor, eq, tecnicos, tipoOsId));
   }
   function adicionar(id: string) {
     if (!id || valor.tecnicoIds.includes(id)) return;
@@ -96,10 +145,9 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
     onChange({ ...valor, tecnicoIds: ids, responsavelId: valor.responsavelId === id ? ids[0] ?? null : valor.responsavelId });
   }
 
-  // Membros da equipe escolhida que ficaram de fora por falta de competência
-  const foraDaEquipe = equipeSel
-    ? [...new Set([equipeSel.liderId, ...equipeSel.membroIds].filter(Boolean) as string[])].filter((m) => porId.has(m) && !temCompetencia(m) && !valor.tecnicoIds.includes(m))
-    : [];
+  // Membros das equipes escolhidas que ficaram de fora por falta de competência
+  const foraDaEquipe = [...new Set(equipesSel.flatMap((e) => [e.liderId, ...e.membroIds].filter(Boolean) as string[]))]
+    .filter((m) => porId.has(m) && !temCompetencia(m) && !valor.tecnicoIds.includes(m));
   const semCompetencia = valor.tecnicoIds.filter((id) => !temCompetencia(id));
   // Quem não aparece por falta de competência no tipo de OS (para não parecer que "não há técnicos")
   const ocultosCompetencia = tipoOsId ? tecnicos.filter((t) => !temCompetencia(t.id) && !valor.tecnicoIds.includes(t.id)).length : 0;
@@ -229,12 +277,15 @@ function BuscaQuemExecuta({ equipes, colaboradores, nomeDe, valor, inativada, ca
   const listaRef = useRef<HTMLUListElement>(null);
   const idLista = useId();
 
-  const equipeSel = equipes.find((e) => e.id === valor.equipeId) ?? null;
+  // A9: as equipes escolhidas (uma ou mais)
+  const escolhidas = equipesDoValor(valor);
+  const equipesSel = escolhidas.map((id) => equipes.find((e) => e.id === id)).filter((e): e is EquipeOpcao => !!e);
+  const temEquipe = escolhidas.length > 0;
   const todas = useMemo<OpcaoQuem[]>(() => [
-    ...(valor.equipeId ? [{ tipo: "sem-equipe" as const, id: "" as const, nome: valor.tecnicoIds.length ? "Sem equipe (colaboradores avulsos)" : "Nenhuma equipe" }] : []),
+    ...(temEquipe ? [{ tipo: "sem-equipe" as const, id: "" as const, nome: valor.tecnicoIds.length ? "Sem equipe (colaboradores avulsos)" : "Nenhuma equipe" }] : []),
     ...equipes.map((e) => ({ tipo: "equipe" as const, id: e.id, nome: e.nome, integrantes: integrantesDaEquipe(e, nomeDe), cor: e.cor })),
     ...colaboradores.map((t) => ({ tipo: "colaborador" as const, id: t.id, nome: t.nome })),
-  ], [equipes, colaboradores, nomeDe, valor.equipeId, valor.tecnicoIds.length]);
+  ], [equipes, colaboradores, nomeDe, temEquipe, valor.tecnicoIds.length]);
   const opcoes = useMemo(() => {
     const q = semAcento(busca.trim());
     if (!q) return todas;
@@ -255,7 +306,7 @@ function BuscaQuemExecuta({ equipes, colaboradores, nomeDe, valor, inativada, ca
 
   function abrir() {
     setBusca("");
-    setAtivo(Math.max(0, todas.findIndex((o) => o.tipo === "equipe" && o.id === valor.equipeId)));
+    setAtivo(Math.max(0, todas.findIndex((o) => o.tipo === "equipe" && escolhidas.includes(o.id))));
     setAberto(true);
   }
   function fechar(foco = true) { setAberto(false); setBusca(""); if (foco) botaoRef.current?.focus(); }
@@ -287,8 +338,10 @@ function BuscaQuemExecuta({ equipes, colaboradores, nomeDe, valor, inativada, ca
     );
   }
 
-  const nIntegrantes = equipeSel ? integrantesDaEquipe(equipeSel, nomeDe).length : 0;
-  const placeholder = valor.tecnicoIds.length ? "Adicionar colaborador ou trocar a equipe…" : "Pesquisar equipe ou colaborador…";
+  // A9: com várias equipes, os nomes juntos e os integrantes de todas (sem repetir quem é de duas)
+  const nIntegrantes = new Set(equipesSel.flatMap((e) => integrantesDaEquipe(e, nomeDe))).size;
+  const equipeSel = equipesSel.length ? { nome: equipesSel.map((e) => e.nome).join(" + ") } : null;
+  const placeholder = valor.tecnicoIds.length ? "Adicionar equipe ou colaborador…" : "Pesquisar equipe ou colaborador…";
   let grupoAnterior = "";
   return (
     <div ref={ref} className="relative" data-seletor-equipe data-busca-executor>
@@ -332,7 +385,7 @@ function BuscaQuemExecuta({ equipes, colaboradores, nomeDe, valor, inativada, ca
           <ul ref={listaRef} id={idLista} role="listbox" aria-label="Equipes e colaboradores" className="max-h-72 overflow-y-auto py-1">
             {opcoes.length === 0 && <li role="presentation" className="px-3 py-3 text-xs text-ink-subtle italic">Nenhuma equipe ou colaborador para “{busca.trim()}”.</li>}
             {opcoes.map((o, i) => {
-              const escolhida = o.tipo === "equipe" ? o.id === valor.equipeId : false;
+              const escolhida = o.tipo === "equipe" ? escolhidas.includes(o.id) : false;
               const grupo = o.tipo === "colaborador" ? "Colaboradores" : o.tipo === "equipe" ? "Equipes" : "";
               const cabecalho = grupo && grupo !== grupoAnterior ? grupo : "";
               grupoAnterior = grupo || grupoAnterior;

@@ -35,6 +35,8 @@ const SELECT_ATIVIDADE = {
   tecnico: { select: { id: true, nome: true } },
   equipe: { select: { id: true, nome: true } },
   tecnicosEquipe: { select: { tecnicoId: true, tecnico: { select: { nome: true } } }, orderBy: { criadoEm: "asc" } },
+  // A9: todas as equipes da atividade (a visita nova copia)
+  equipes: { select: { equipeId: true }, orderBy: { criadoEm: "asc" } },
   equipamentos: {
     select: { equipamentoId: true, feito: true, observacao: true, equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true, setor: true, localizacao: true } } },
   },
@@ -49,7 +51,10 @@ const equipamentosDaTela = (a: Atividade): VisitaTela["equipamentos"] => a.equip
   .map((v) => ({ id: v.equipamentoId, rotulo: rotulo(v.equipamento), local: local(v.equipamento), feito: v.feito, ordem: ordemDoEquipamento(v.equipamento) }));
 const executorDe = (a: Atividade): ExecutorDoPlano | null => {
   const ids = [...new Set([a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x))];
-  return ids.length || a.equipeId ? { tecnicoIds: ids, responsavelId: a.tecnicoId, equipeId: a.equipeId, veiculoId: a.veiculoId } : null;
+  const equipeIds = a.equipes.map((e) => e.equipeId);
+  return ids.length || a.equipeId
+    ? { tecnicoIds: ids, responsavelId: a.tecnicoId, equipeId: a.equipeId, ...(equipeIds.length > 1 && { equipeIds }), veiculoId: a.veiculoId }
+    : null;
 };
 const paraRegra = (a: Atividade): VisitaAtual => ({
   id: a.id, status: a.status, dia: a.dataAgendada ? chaveDiaBR(a.dataAgendada) : null,
@@ -193,13 +198,15 @@ export async function executarVisitas(osId: string, ator: AtorVisitas, pedido: P
   return r;
 }
 
-type ExecutorResolvido = { responsavel: string | null; outros: string[]; equipeId: string | null; veiculoId: string | null };
+type ExecutorResolvido = { responsavel: string | null; outros: string[]; equipeId: string | null; equipeIds?: string[]; veiculoId: string | null };
 
 /** Quem executa as visitas: as MESMAS validações de uma atividade comum (ativo, competência, equipe ativa, veículo da empresa) */
 async function resolverExecutor(empresaId: string, e: ExecutorDoPlano, c: Contexto): Promise<ExecutorResolvido> {
   const tipoOsId = (c.origem ?? c.visitas[0])?.tipoOsId ?? null;
   try {
-    const t = await resolverTecnicos(empresaId, { tecnicoIds: e.tecnicoIds, responsavelId: e.responsavelId ?? null, equipeId: e.equipeId ?? null }, tipoOsId, { exigir: false });
+    const t = await resolverTecnicos(empresaId, {
+      tecnicoIds: e.tecnicoIds, responsavelId: e.responsavelId ?? null, equipeId: e.equipeId ?? null, ...(e.equipeIds && { equipeIds: e.equipeIds }),
+    }, tipoOsId, { exigir: false });
     // Sem ninguém e sem equipe: nasce "sem quem execute", e sem veículo
     const vazio = !t.responsavel && !t.equipeId;
     return { ...t, veiculoId: vazio ? null : await resolverVeiculo(empresaId, e.veiculoId, t) };
@@ -251,6 +258,7 @@ async function aplicar(tx: Prisma.TransactionClient, c: Contexto, plano: PlanoDe
           titulo: modelo.titulo, tipoOsId: modelo.tipoOsId, duracaoMin: modelo.duracaoMin, observacao: modelo.observacao,
           tecnicoId: modelo.tecnicoId, equipeId: modelo.equipeId, veiculoId: modelo.veiculoId,
           tecnicosEquipe: { create: modelo.tecnicosEquipe.map((t) => ({ tecnicoId: t.tecnicoId })) },
+          equipes: { create: modelo.equipes.map((e) => ({ equipeId: e.equipeId })) },
           equipamentos: { create: v.equipamentoIds.map((equipamentoId) => ({ equipamentoId })) },
         },
         select: { id: true },
