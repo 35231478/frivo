@@ -54,6 +54,8 @@ import { gravarAudioSituacao, gravarSituacaoEquipamento } from "@/lib/execucao/s
 import { fotoMomentoSchema } from "@/lib/tecnico/camera-antes-depois";
 import { iniciarLimpeza, moverFotoDeGrupo } from "@/lib/execucao/antes-depois";
 import { gravarPresentes } from "@/lib/equipes/presentes-server";
+import { gravarRecado } from "@/lib/os/continuidade-server";
+import { RECADO_MAX } from "@/lib/os/continuidade";
 
 /** O técnico escreveu: leu a conversa dele até aqui (o ✓✓ das mensagens do escritório) — responder é ler. */
 async function comentarELer<T extends { ok: boolean }>(ator: { empresaId: string; usuarioId: string; escopo: { tecnicoId: string | null } }, r: Promise<T>): Promise<T> {
@@ -147,6 +149,9 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("naoConcluida"), dados: naoConcluidaSchema.strict() }).strict(),
   // Leva campo (item 23): "Precisa de orçamento" (marca ou desmarca, com observação curta) — conferido no servidor
   z.object({ ...base, tipo: z.literal("precisaOrcamento"), dados: precisaOrcamentoSchema }).strict(),
+  // Item 15 (A26 no app): o "Recado para a próxima equipe" ao encerrar sem concluir (vazio apaga) — o mesmo gravarRecado
+  // da rota PUT /api/tecnico/atividades/:id/recado, pela fila (sem sinal também)
+  z.object({ ...base, tipo: z.literal("recado"), dados: z.object({ texto: z.string().max(RECADO_MAX, `Recado com no máximo ${RECADO_MAX} caracteres.`).nullable() }).strict() }).strict(),
   // N13: OS sem equipamento quando o tipo exige — o motivo vai JUNTO da conclusão (sem sinal também; quem conclui OS)
   // Item 4 (2ª rodada): "Acompanhado por" confirmado ou digitado no Concluir vai JUNTO da conclusão (só do app)
   z.object({ ...base, tipo: z.literal("concluir"), dados: concluirSchema.extend({ semEquipamentoMotivo: motivoSemEquipamentoSchema.optional(), acompanhante: acompanhanteSchema.optional() }).strict() }).strict(),
@@ -203,7 +208,8 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   presentes: "quem estava junto",
 };
 /** O que passa a atividade concluída (ou cancelada) por regra própria — quem decide é a ação */
-const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda"]);
+// Item 15: o recado também (a rota dele aceita a atividade concluída; a cancelada, gravarRecado recusa)
+const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda", "recado"]);
 
 export interface ResultadoOperacao {
   id: string;
@@ -346,6 +352,10 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
       if (lote.podeColherAceite === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_ACEITE };
       return aceiteNoLocal(ctx, op.dados, { ip: lote.ip, userAgent: lote.userAgent });
     case "desvincularEquipamento": return desvincularEquipamento(ctx, op.dados);
+    case "recado": {
+      const r = await gravarRecado({ empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, atividadeId: ctx.atividade.id, texto: op.dados.texto });
+      return r.ok ? { ok: true, status: 200, dados: r.dados } : r;
+    }
     case "presentes": return gravarPresentes({
       empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, atividadeId: ctx.atividade.id, tecnicoIds: op.dados.tecnicoIds,
       canal: "app", quemInforma: ctx.escopo.tecnicoId,

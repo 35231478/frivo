@@ -25,6 +25,7 @@ import type { ColegaNoEquipamento } from "@/lib/tecnico/autoria";
 import type { DesvinculoRetrato } from "@/lib/tecnico/desvincular";
 import type { RegrasSituacao } from "@/lib/tecnico/regras-situacao";
 import type { FichaRetrato } from "@/lib/tecnico/ficha-equipamento";
+import type { ConflitoNaFila, ContinuidadeRetrato } from "@/lib/tecnico/continuidade";
 
 export type { Operacao };
 export type TipoOperacao = Operacao["tipo"];
@@ -254,6 +255,11 @@ export interface RetratoAtividade {
    * atendimentos, medições e peças), guardada no aparelho: abre sem sinal. Ausente = retrato antigo (só o cadastro)
    */
   fichas?: Record<string, FichaRetrato> | null;
+  /**
+   * A26 (PR #455; item 15 no app): a atividade anterior da OS, o recado desta, a conversa da OS e onde cada equipamento
+   * da OS já conta fora desta atividade. Ausente = retrato antigo (nada aparece)
+   */
+  continuidade?: ContinuidadeRetrato | null;
   geradoEm: string;
 }
 
@@ -270,6 +276,8 @@ export type OperacaoFila = Operacao & {
   enviadaEm?: number | null;
   /** Só no aparelho (não sobe): a OS como a pessoa escolheu ("OS-4440"), para dizer qual é mesmo se ela sair do dia */
   osNumero?: string | null;
+  /** Só no aparelho (não sobe). Item 15 (A26): o vínculo recusado com 409 diz onde cada equipamento já conta */
+  conflitos?: ConflitoNaFila[] | null;
 };
 
 /** Distribui o Omit pelos membros da união (o Omit comum junta tudo e perde o "tipo"). */
