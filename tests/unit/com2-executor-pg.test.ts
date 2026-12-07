@@ -450,6 +450,26 @@ describe.skipIf(!URL_PG)("COM-2A — comissão do técnico (PostgreSQL real)", (
     expect(carlos.vendas.some((v) => v.chave === `os:${osCancelada}`)).toBe(false);
   });
 
+  it("A26: o equipamento em duas atividades da OS conta uma vez (a última); com \"Atender de novo (refazer)\", conta de novo na atividade dele", async () => {
+    const os = await novaOs({ equipamentos: [{ id: "q5", feito: true, feitoPor: "tCarlos" }], feitoEm: haDias(3) });
+    const retorno = `at2-${os}`;
+    await prisma.atividadeOs.create({ data: { id: retorno, empresaId: "e1", ordemServicoId: os, titulo: "Retorno", tipoOsId: "toPrev", tecnicoId: "tCarlos", status: "EM_ANDAMENTO" } });
+    await prisma.atividadeEquipamento.create({ data: { atividadeId: retorno, equipamentoId: "q5", feito: true, feitoEm: haDias(2), feitoPorId: "tCarlos" } });
+    await prisma.checklistResposta.create({ data: { empresaId: "e1", atividadeId: retorno, equipamentoId: "q5", itemId: "i1", textoItem: "Filtro", status: "OK" } });
+    const quem = async () => (await doOs(os)).map((c: any) => `${c.atividadeId === retorno ? "retorno" : "primeira"}:${c.beneficiarioNome}`).sort();
+    await sincronizar([os]);
+    // sem refazer: só a última vez em que foi feito (o retorno, do Carlos)
+    expect(await quem()).toEqual(["retorno:Carlos Técnico"]);
+    const doRetorno = r2((await doOs(os))[0].valor);
+    await prisma.atividadeEquipamento.update({ where: { atividadeId_equipamentoId: { atividadeId: retorno, equipamentoId: "q5" } }, data: { refazer: true } });
+    await sincronizar([os]);
+    // com refazer: a primeira volta a contar (Carlos e Ana) e o retorno conta à parte, com o mesmo valor
+    expect(await quem()).toEqual(["primeira:Ana Ajudante", "primeira:Carlos Técnico", "retorno:Carlos Técnico"]);
+    expect(r2((await doOs(os)).find((c: any) => c.atividadeId === retorno).valor)).toBe(doRetorno);
+    // de novo: nada duplica
+    expect(await sincronizar([os])).toMatchObject({ criadas: 0, removidas: 0 });
+  });
+
   it("PJ4: a comissão já liberada do técnico NÃO estorna quando a regra é desativada, o login é inativado ou o cargo muda; tirar a pessoa da atividade estorna", async () => {
     const os = await novaOs({ status: "CONCLUIDA", equipamentos: [{ id: "q4", feito: true, feitoPor: "tCarlos" }] });
     await sincronizar([os]);

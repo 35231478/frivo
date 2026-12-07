@@ -134,7 +134,7 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
         select: {
           id: true, tipoOsId: true, status: true, concluidaEm: true, iniciadaEm: true, ...SELECT_QUEM_CONTA,
           pausas: { select: { inicio: true, fim: true } },
-          equipamentos: { select: { equipamentoId: true, feito: true, feitoEm: true, feitoPorId: true } },
+          equipamentos: { select: { equipamentoId: true, feito: true, feitoEm: true, feitoPorId: true, refazer: true } },
         },
       },
     },
@@ -156,23 +156,29 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
       return { id: l.id, tipo: l.tipo === "PRODUTO" ? "PRODUTO" : "SERVICO", servicoId: l.servicoId, categoria: l.servico?.categoria ?? null, descricao: l.descricao, quantidade: l.quantidade, valorTotal: l.valorTotal, custo };
     });
     const vinculados = new Set([os.equipamentoId, ...os.atividades.flatMap((a) => a.equipamentos.map((e) => e.equipamentoId))].filter(Boolean) as string[]);
-    // O equipamento atendido em mais de uma atividade conta UMA vez: a última em que foi feito
+    // O equipamento atendido em mais de uma atividade conta UMA vez: a última em que foi feito. A26: o "Atender de novo
+    // (refazer)" conta de novo, na atividade dele (o vínculo marcado de propósito)
     const ultimo = new Map<string, { atividadeId: string; feitoEm: Date; feitoPorId: string | null }>();
+    const refeitos: { equipamentoId: string; atividadeId: string; feitoPorId: string | null }[] = [];
     for (const a of os.atividades) for (const e of a.equipamentos) {
       if (!e.feito) continue;
+      if (e.refazer) { refeitos.push({ equipamentoId: e.equipamentoId, atividadeId: a.id, feitoPorId: e.feitoPorId }); continue; }
       const t = e.feitoEm ?? new Date(0);
       const ja = ultimo.get(e.equipamentoId);
       if (!ja || t > ja.feitoEm) ultimo.set(e.equipamentoId, { atividadeId: a.id, feitoEm: t, feitoPorId: e.feitoPorId });
     }
     // A trava de qualidade: o relatório do equipamento completo (a mesma regra que libera a conclusão no app)
-    const atividadesComFeito = os.atividades.filter((a) => [...ultimo.values()].some((u) => u.atividadeId === a.id));
+    const atividadesComFeito = os.atividades.filter((a) => [...ultimo.values(), ...refeitos].some((u) => u.atividadeId === a.id));
     const relatorios = atividadesComFeito.length
       ? await relatoriosDasAtividades(c.empresaId, atividadesComFeito.map((a) => ({ id: a.id, tipoOsId: a.tipoOsId, concluidaEm: a.concluidaEm ?? c.agora })))
       : new Map();
     const completo = (atividadeId: string, equipamentoId: string) => (relatorios.get(atividadeId) ?? []).some((x: { equipamentoId: string; completo: boolean }) => x.equipamentoId === equipamentoId && x.completo);
-    const atendidos: Atendido[] = [...ultimo.entries()]
-      .filter(([eq, u]) => completo(u.atividadeId, eq))
-      .map(([equipamentoId, u]) => ({ atividadeId: u.atividadeId, equipamentoId, feitoPorTecnicoId: u.feitoPorId }));
+    const atendidos: Atendido[] = [
+      ...[...ultimo.entries()].map(([equipamentoId, u]) => ({ atividadeId: u.atividadeId, equipamentoId, feitoPorId: u.feitoPorId })),
+      ...refeitos,
+    ]
+      .filter((u) => completo(u.atividadeId, u.equipamentoId))
+      .map((u) => ({ atividadeId: u.atividadeId, equipamentoId: u.equipamentoId, feitoPorTecnicoId: u.feitoPorId }));
     // OS sem equipamento: a linha vale com a OS concluída, para os técnicos de todas as atividades
     const semEquipamento = vinculados.size === 0;
     const unidades = semEquipamento ? (os.status === "CONCLUIDA" ? unidadesDaOs(linhas, 0, []) : []) : unidadesDaOs(linhas, vinculados.size, atendidos);

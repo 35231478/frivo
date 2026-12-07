@@ -32,6 +32,7 @@ import { materialPadraoParaRetrato } from "@/lib/execucao/material-padrao";
 import { semMaterialParaRetrato } from "@/lib/execucao/sem-material";
 import { acompanhanteParaRetrato } from "@/lib/execucao/acompanhante";
 import { autoriaParaRetrato } from "@/lib/execucao/autoria";
+import { continuidadeParaRetrato } from "@/lib/os/continuidade-server";
 import { fichasParaRetrato } from "@/lib/execucao/ficha-equipamento";
 import { presentesDaAtividade } from "@/lib/equipes/presentes-server";
 
@@ -187,6 +188,9 @@ export async function GET(_: NextRequest, { params }: Params) {
     // Leva campo (item 16): o material padrão por equipamento dos serviços da OS (sem preço nem custo) e a capacidade
     // de cada equipamento da OS e da unidade: o app monta a lista pronta ao concluir, sem sinal também
     materialPadrao: await materialPadraoParaRetrato(empresaId, cartao.osId, [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)]),
+    // A26: a continuidade (a atividade anterior da OS: quem fez, o resumo e o "Recado para a próxima equipe") e a
+    // conversa da OS (ligada na empresa e se ainda aceita mensagem; a chave abre em /api/tecnico/conversas?c=)
+    continuidade: await continuidadeParaRetrato(empresaId, cartao.osId, atividadeId),
     // Item 7 (2ª rodada): a ficha de cada equipamento DA OS (cadastro, selos, histórico), guardada no aparelho. O
     // histórico só com Equipamentos › Visualizar; o valor das peças só sem "Esconder valores". Falhou: a OS abre sem ela
     fichas: await fichasParaRetrato(empresaId, atividadeId, execucao.equipamentos.map((q) => q.equipamento.id), config, { permissoes, role }).catch(() => null),
