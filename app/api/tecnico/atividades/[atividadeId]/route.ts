@@ -30,6 +30,7 @@ import { visivelNaOs } from "@/lib/chat/canais";
 import { orcamentoParaRetrato } from "@/lib/execucao/precisa-orcamento";
 import { materialPadraoParaRetrato } from "@/lib/execucao/material-padrao";
 import { semMaterialParaRetrato } from "@/lib/execucao/sem-material";
+import { acompanhanteParaRetrato } from "@/lib/execucao/acompanhante";
 import { autoriaParaRetrato } from "@/lib/execucao/autoria";
 
 type Params = { params: Promise<{ atividadeId: string }> };
@@ -154,6 +155,8 @@ export async function GET(_: NextRequest, { params }: Params) {
       orcamento: await orcamentoParaRetrato(empresaId, atividadeId),
       // A17: "Não usei material" (quem e quando), para o passo Materiais do Concluir
       ...await semMaterialParaRetrato(empresaId, atividadeId).then((semMaterial) => (semMaterial ? { semMaterial } : {})),
+      // Item 4 (2ª rodada): "Acompanhado por" no Concluir (o modo do tipo, o gravado e a sugestão, sem chamada nova)
+      ...await acompanhanteParaRetrato(empresaId, atividadeId, config).then((acompanhante) => (acompanhante ? { acompanhante } : {})),
     },
     // D1: os motivos de pausa da empresa (o técnico pausa sem sinal também)
     motivosPausa: await motivosDaEmpresa(empresaId).then((ms) => ms.map(({ id, nome, tipo, pedeTexto }) => ({ id, nome, tipo, pedeTexto }))),

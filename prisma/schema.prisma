@@ -2410,6 +2410,13 @@ model TipoOs {
   /// NÃO exige equipamento (o serviço sem equipamento: vistoria, visita técnica, orçamento); true/false = escolha
   /// da empresa. A regra é lib/orcamentos/pendencia › pedeOrcamento (nenhum dado antigo foi alterado).
   pedirOrcamento    Boolean? @map("pedir_orcamento")
+  /// Item 4 (2ª rodada do app): "Acompanhado por" no Concluir do app — SUGERIDO (já vem com quem acompanhou a última
+  /// visita na unidade, senão o contato do cliente; o técnico confirma num toque), EM_BRANCO (vem vazio) ou NAO_USA
+  /// (não aparece). Texto validado em lib/tecnico/acompanhante.ts (não é enum)
+  acompanhanteAoConcluir String  @default("SUGERIDO") @map("acompanhante_ao_concluir")
+  /// Item 4: no Concluir do app, "Precisa de orçamento" já vem marcado quando algum equipamento ficou em Atenção ou
+  /// Parado (o técnico pode desmarcar). false = vem desmarcado, como antes
+  orcamentoPelaSituacao  Boolean @default(true) @map("orcamento_pela_situacao")
   /// Relatório ao cliente (revisão do REL-4453): o limite de fotos POR EQUIPAMENTO no relatório da atividade deste tipo
   /// (Configurações › Impressão da OS). Vazio = todas (o padrão). Com limite, a divisão justa leva antes e depois
   /// (lib/relatorio-os/fotos › limitarFotosPorEquipamento)

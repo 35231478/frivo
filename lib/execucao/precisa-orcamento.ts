@@ -13,7 +13,7 @@
 import { prisma } from "@/lib/prisma";
 import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
 import {
-  MSG_ORCAMENTO_CONCLUIDA, MSG_ORCAMENTO_DO_TIPO, acaoHistoricoOrcamento, detalheHistoricoOrcamento, obsOrcamento,
+  MSG_ORCAMENTO_CONCLUIDA, MSG_ORCAMENTO_DO_TIPO, acaoHistoricoOrcamento, detalheHistoricoOrcamento, obsOrcamento, orcamentoPelaSituacaoDoTipo,
   type OrcamentoTela, type PrecisaOrcamento,
 } from "@/lib/tecnico/precisa-orcamento";
 import { camposDoPedidoDoTecnico, pedeOrcamento } from "@/lib/orcamentos/pendencia";
@@ -24,10 +24,19 @@ import type { RelogioAparelho } from "@/lib/execucao/aviso-cliente";
 
 const SELECT_ORCAMENTO = { precisaOrcamento: true, precisaOrcamentoObs: true, tipoOs: { select: { pedirOrcamento: true } } } as const;
 
-/** O que o retrato da atividade leva para o app (o aparelho guarda: vale sem sinal) */
+/**
+ * O que o retrato da atividade leva para o app (o aparelho guarda: vale sem sinal). Item 4 (2ª rodada): `pelaSituacao`
+ * = o tipo da OS quer "Precisa de orçamento" já marcado no Concluir quando algum equipamento ficou em Atenção ou Parado
+ */
 export async function orcamentoParaRetrato(empresaId: string, atividadeId: string): Promise<OrcamentoTela> {
-  const a = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: SELECT_ORCAMENTO });
-  return { precisa: !!a?.precisaOrcamento, observacao: a?.precisaOrcamentoObs ?? null, aoConcluir: pedeOrcamento(a?.tipoOs) };
+  const a = await prisma.atividadeOs.findFirst({
+    where: { id: atividadeId, empresaId },
+    select: { ...SELECT_ORCAMENTO, tipoOs: { select: { pedirOrcamento: true, orcamentoPelaSituacao: true } } },
+  });
+  return {
+    precisa: !!a?.precisaOrcamento, observacao: a?.precisaOrcamentoObs ?? null, aoConcluir: pedeOrcamento(a?.tipoOs),
+    pelaSituacao: orcamentoPelaSituacaoDoTipo(a?.tipoOs),
+  };
 }
 
 export async function marcarPrecisaOrcamento(ctx: ContextoExecucao, d: PrecisaOrcamento, relogio: RelogioAparelho = {}, agora: Date = new Date()): Promise<ResultadoAcao<unknown>> {

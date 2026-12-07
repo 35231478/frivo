@@ -16,6 +16,7 @@ import type { Jornada } from "@/lib/atendimento/prazo";
 import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
 import type { LocalOs } from "@/lib/tecnico/simultaneas";
 import type { OrcamentoTela } from "@/lib/tecnico/precisa-orcamento";
+import type { AcompanhanteTela } from "@/lib/tecnico/acompanhante";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import type { SemMaterialTela } from "@/lib/tecnico/materiais-concluir";
 import type { PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
@@ -194,6 +195,11 @@ export interface ExecucaoTela {
   orcamento?: OrcamentoTela;
   /** A17: "Não usei material" (quem e quando; null/ausente = não marcado) */
   semMaterial?: SemMaterialTela | null;
+  /**
+   * Item 4 (2ª rodada): "Acompanhado por" no Concluir — o modo do tipo de OS, o que está gravado (com o "concluir" da
+   * fila aplicado) e a sugestão. Ausente (retrato antigo) = o campo não aparece, como antes
+   */
+  acompanhante?: AcompanhanteTela;
 }
 
 /** A pausa aberta da atividade (D1) */
