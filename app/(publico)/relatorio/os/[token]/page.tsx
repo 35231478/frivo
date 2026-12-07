@@ -35,11 +35,7 @@ export default async function RelatorioOsPage({ params }: { params: Promise<{ to
           <RelatorioOsDocumento dados={dados} config={config} versao="cliente" executadoPor={executadoPor} />
         </div>
       </main>
-
-      <footer className="bg-white border-t border-surface-border py-6 text-center text-xs text-ink-subtle">
-        <p>{empresaNome}{dados.empresa.email && ` · ${dados.empresa.email}`}</p>
-        <p className="mt-1">Documento eletrônico — Frivo</p>
-      </footer>
+      {/* Sem rodapé da página: o documento já termina com o rodapé da empresa */}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Printer, Mail, MessageCircle } from "lucide-react";
+import { useOrigem } from "@/components/relatorio/use-origem";
 import { whatsappLink } from "@/lib/utils";
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
 }
 
 export function RelatorioEnvio({ token, numero, empresaNome, emailDestino, whatsappDestino, publicPath }: Props) {
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const origin = useOrigem();
   const path = publicPath ?? `/relatorio/${token}`;
   const publicUrl = `${origin}${path}`;
   const printUrl = `${path}/imprimir`;
@@ -29,7 +30,7 @@ export function RelatorioEnvio({ token, numero, empresaNome, emailDestino, whats
   return (
     <div className="flex flex-wrap items-center gap-2">
       <a href={printUrl} target="_blank" rel="noopener" className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors">
-        <Printer className="w-4 h-4" /> Baixar PDF
+        <Printer className="w-4 h-4" /> Imprimir / PDF
       </a>
       <a href={mailto} className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors">
         <Mail className="w-4 h-4" /> Enviar por E-mail

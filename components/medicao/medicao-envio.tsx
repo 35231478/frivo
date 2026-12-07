@@ -1,6 +1,7 @@
 "use client";
 
 import { Printer, Mail, MessageCircle } from "lucide-react";
+import { useOrigem } from "@/components/relatorio/use-origem";
 import { whatsappLink } from "@/lib/utils";
 import { numeroFatura, referenciaNota } from "@/lib/faturamento/fatura";
 
@@ -15,7 +16,7 @@ interface Props {
 }
 
 export function MedicaoEnvio({ token, numero, avulsa, empresaNome, emailDestino, whatsappDestino }: Props) {
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const origin = useOrigem();
   const publicUrl = `${origin}/medicao/${token}`;
   const printUrl = `/medicao/${token}/imprimir`;
 
@@ -31,7 +32,7 @@ export function MedicaoEnvio({ token, numero, avulsa, empresaNome, emailDestino,
   return (
     <div className="flex flex-wrap items-center gap-2">
       <a href={printUrl} target="_blank" rel="noopener" className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors">
-        <Printer className="w-4 h-4" /> Baixar / Imprimir
+        <Printer className="w-4 h-4" /> Imprimir / PDF
       </a>
       <a href={mailto} className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors">
         <Mail className="w-4 h-4" /> Enviar por E-mail

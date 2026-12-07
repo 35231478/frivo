@@ -174,12 +174,14 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
     void motor.baixarLista("meuDia", "/api/tecnico/meu-dia").catch(() => { /* sem sinal: o Meu dia tenta de novo ao abrir */ });
   }, [travadoPorteiro, motor]);
 
-  // G12/UX-3: quem clicou num link do escritório foi trazido para cá — avisa em vez de só "piscar"
+  // G12/UX-3: quem clicou num link do escritório foi trazido para cá — avisa em vez de só "piscar". Quem já ganhou
+  // acesso ao escritório nem chega aqui: a página volta ao endereço pedido (`de`) no servidor (lib/acesso/renovar)
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get("aviso") !== "restrito") return;
     toast(MSG_AREA_ESCRITORIO, "info");
     url.searchParams.delete("aviso");
+    url.searchParams.delete("de");
     window.history.replaceState(null, "", url.pathname + (url.search || "") + url.hash);
   }, []);
 

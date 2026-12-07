@@ -123,7 +123,7 @@ describe("o portão do middleware: a regra estrutural", () => {
     expect(m).toContain("if (portaoBarra(pathname, user?.permissoes, user?.role)) {");
     expect(m, "nenhuma conferência de permissão solta além do portão").not.toMatch(/\bpode\(|moduloDaRota\(/);
     // quem o portão barra leva o endereço junto: /sem-permissao confere se o acesso foi concedido depois do login
-    expect(m).toContain("NextResponse.redirect(new URL(destinoSemPermissao(pathname), req.url))");
+    expect(m).toContain("redirecionar(new URL(destinoSemPermissao(pathname), req.url))");
   });
 });
 

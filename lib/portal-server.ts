@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
@@ -29,19 +30,21 @@ export function podeVerChamados(sessao: PortalSession): boolean {
   return exigePermissao(sessao, "verOS") || exigePermissao(sessao, "abrirChamados");
 }
 
-export async function getPortalBranding(empresaId: string) {
+/** Uma leitura por requisição: o layout e a página pedem a mesma marca (`cache`) */
+export const getPortalBranding = cache(async (empresaId: string) => {
   const [empresa, config] = await Promise.all([
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, logo: true } }),
     prisma.configuracao.findUnique({ where: { empresaId }, select: { portalCorPrimaria: true, portalLogo: true, portalBoasVindas: true } }),
   ]);
   return {
-    empresaNome: empresa?.nomeFantasia ?? empresa?.nome ?? "Frivo",
+    // Sem nome cadastrado, vazio: o cliente nunca vê o nome do produto no lugar do da empresa
+    empresaNome: empresa?.nomeFantasia ?? empresa?.nome ?? "",
     logo: config?.portalLogo || empresa?.logo || null,
     // Sem cor configurada, o petróleo do Frivo (o filete do topo do portal e do QR)
     cor: config?.portalCorPrimaria || acento.DEFAULT,
     boasVindas: config?.portalBoasVindas || null,
   };
-}
+});
 
 /** Gera um QR Code como data URL (PNG) para um texto/URL. */
 export async function gerarQrDataUrl(texto: string): Promise<string> {
