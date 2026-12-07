@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Loader2, Send, X } from "lucide-react";
+import { Loader2, Send, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
 import { Balao } from "@/components/chat/balao";
 import { Citacao } from "@/components/chat/citacao";
 import { EscolhaEquipamento } from "@/components/chat/escolha-equipamento";
+import { BotaoFotosChat, type OrigemFotosChat } from "@/components/chat/botao-fotos";
+import { FilaFotosChat } from "@/components/chat/fila-fotos";
 import { MOTIVO_EQUIPAMENTO, vinculoDaFoto, type EquipamentoFotoTela } from "@/lib/chat/equipamento-foto";
 import { Lightbox, type ItemLightbox } from "@/components/ui/lightbox";
 import {
@@ -15,14 +17,11 @@ import {
 } from "@/lib/chat/regras";
 import { TituloDoTrecho } from "@/components/chat/titulo-trecho";
 import { prepararFoto } from "@/lib/chat/foto-cliente";
-import type { ComentarioTela, RefCitacao } from "@/lib/tecnico/comentarios";
+import { enviosDoLote, escolhaDaFoto, msgFotosDeFora, vagasNaFila, type EnvioMensagem, type FotoNaFila } from "@/lib/chat/lote-fotos";
+import { dataUrlParaArquivo } from "@/lib/imagem-cliente";
+import type { ComentarioTela } from "@/lib/tecnico/comentarios";
 
-/** O que a caixa de escrever envia; `respostaA` = a mensagem respondida (pelo id, ou pelo clientId se ainda "Enviando…") */
-export interface EnvioMensagem {
-  texto: string; foto?: string; miniatura?: string; respostaA?: RefCitacao;
-  /** CHAT-1.1: o equipamento da foto escolhido (null = "Sem equipamento") e o QR code lido nela, no aparelho */
-  equipamentoId?: string | null; qr?: string;
-}
+export type { EnvioMensagem } from "@/lib/chat/lote-fotos";
 
 /** Os equipamentos de uma OS para a foto: a lista e, no app, o da atividade em andamento do técnico */
 export type InfoEquipamentos = { equipamentos: EquipamentoFotoTela[]; emAndamento: string | null };
@@ -40,7 +39,10 @@ export function ConversaChat({
   mensagens, carregando, erro, semTextoVazio = false, somenteLeitura, podeEscrever = true, semPermissao, onEnviar, urlFoto, onTentarDeNovo, className, placeholder = "Mensagem",
   mostrarOs = false, abrirOs, podeAbrirOs, acimaDoTexto, onCitar, carregarAte,
   origem = "ESCRITORIO", osDaMensagem, rotuloDaOs, onFiltrarOs, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, avisos, onCancelar,
+  origemFotos,
 }: {
+  /** A21 (app): de onde as fotos vêm (a galeria, se a empresa deixa, e a câmera em sequência); sem isso, a galeria */
+  origemFotos?: OrigemFotosChat;
   /** N5 (app): cancelar a mensagem que ainda está "Enviando…" no aparelho (ver Balao) */
   onCancelar?: (m: ComentarioTela) => void;
   /** CHAT-2 (PR B): os avisos de transferência, no lugar da hora deles ("Conversa passada para Financeiro") */
@@ -93,10 +95,11 @@ export function ConversaChat({
   placeholder?: string;
 }) {
   const [texto, setTexto] = useState("");
-  const [foto, setFoto] = useState<{ foto: string; miniatura: string } | null>(null);
-  // CHAT-1.1: a escolha do equipamento da foto (undefined = não escolheu: valem as regras) e o QR lido nela
-  const [equipEscolha, setEquipEscolha] = useState<string | null | undefined>(undefined);
-  const [qr, setQr] = useState<string | null>(null);
+  // A21: a fila de fotos antes de enviar; `lote` = o equipamento escolhido para todas (undefined = não escolheu: valem
+  // as regras); `alvo` = a foto escolhida para ter o equipamento só dela (null = o lote)
+  const [fila, setFila] = useState<FotoNaFila[]>([]);
+  const [lote, setLote] = useState<string | null | undefined>(undefined);
+  const [alvo, setAlvo] = useState<string | null>(null);
   const [preparando, setPreparando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -118,7 +121,6 @@ export function ConversaChat({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const arquivo = useRef<HTMLInputElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
   // A fila do aparelho guarda só a referência da citada: a citação vem da própria conversa
   mensagens = useMemo(() => preencherCitacoes(mensagens), [mensagens]);
@@ -150,26 +152,54 @@ export function ConversaChat({
     titulo: m.texto || "Foto da conversa", detalhes: [`${m.meu ? "Enviada" : m.autor} às ${horaBR(m.criadoEm)}`],
   }));
 
-  async function escolherFoto(f: File | undefined) {
-    if (!f) return;
-    setPreparando(true); setAviso(null);
+  /** Prepara uma foto (reduz e faz a miniatura) e lê o QR nela; não deu: o aviso */
+  async function preparar(f: Blob): Promise<FotoNaFila | null> {
     const r = await prepararFoto(f);
-    setPreparando(false);
-    if (arquivo.current) arquivo.current.value = "";
-    if (!r.ok) { setAviso(r.erro); return; }
-    setFoto({ foto: r.foto, miniatura: r.miniatura });
-    setEquipEscolha(undefined);
-    setQr(lerQr ? await lerQr(f).catch(() => null) : null);
+    if (!r.ok) { setAviso(r.erro); return null; }
+    const qr = lerQr ? await lerQr(f).catch(() => null) : null;
+    return { id: `f${Math.random().toString(36).slice(2, 10)}`, foto: r.foto, miniatura: r.miniatura, qr };
   }
-  function tirarFoto() { setFoto(null); setEquipEscolha(undefined); setQr(null); }
+  // A ordem da fila é a da escolha: cada foto entra no fim
+  const entrar = (f: FotoNaFila) => setFila((atual) => (vagasNaFila(atual.length) ? [...atual, f] : atual));
+  /** Fotos da galeria (ou da câmera do sistema): até encher a fila; o resto fica de fora, com o aviso */
+  async function adicionarArquivos(arquivos: File[]) {
+    setAviso(null);
+    const cabem = arquivos.slice(0, vagasNaFila(fila.length));
+    setPreparando(true);
+    try {
+      for (const f of cabem) { const p = await preparar(f); if (p) entrar(p); }
+    } finally { setPreparando(false); }
+    if (cabem.length < arquivos.length) setAviso(msgFotosDeFora(arquivos.length - cabem.length));
+  }
+  /** Uma foto da câmera em sequência: entra na fila na hora */
+  async function fotoDaCamera(dataUrl: string) {
+    const p = await preparar(dataUrlParaArquivo(dataUrl, "camera.jpg"));
+    if (p) entrar(p);
+  }
+  function tirarDaFila(id: string) {
+    setFila((atual) => atual.filter((f) => f.id !== id));
+    if (alvo === id) setAlvo(null);
+  }
+  function limparFotos() { setFila([]); setLote(undefined); setAlvo(null); }
 
-  // A prévia do equipamento da foto: as mesmas regras do servidor, com o que o aparelho sabe (o servidor decide)
-  const infoEquip = foto && osDaMensagem ? equipamentosDaOs?.(osDaMensagem) : undefined;
+  // A prévia do equipamento: as mesmas regras do servidor, com o que o aparelho sabe (o servidor decide). Com uma foto
+  // só, é a dela; com várias, a da foto escolhida (o alvo) ou a do lote
+  const daFoto = fila.length === 1 ? fila[0] : fila.find((f) => f.id === alvo) ?? null;
+  const infoEquip = fila.length && osDaMensagem ? equipamentosDaOs?.(osDaMensagem) : undefined;
+  const qr = daFoto?.qr ?? null;
   const qrResolvido = qr ? resolverQr?.(qr) ?? null : null;
+  const escolhaVista = daFoto ? escolhaDaFoto(daFoto, lote) : lote;
   const previa = infoEquip ? vinculoDaFoto({
     origem, temOs: true, equipamentosDaOs: infoEquip.equipamentos.map((e) => e.id), emAndamento: infoEquip.emAndamento,
-    qr: qrResolvido, escolha: equipEscolha,
+    qr: qrResolvido, escolha: escolhaVista,
   }) : null;
+  /** Escolher o equipamento: da foto (uma só, ou a escolhida) ou do lote */
+  function escolherEquipamento(id: string | null) {
+    if (!daFoto) { setLote(id); return; }
+    // Uma foto só, sem QR: a escolha é do lote (vale também para as próximas que entrarem)
+    if (fila.length === 1 && !daFoto.qr && daFoto.escolha === undefined) { setLote(id); return; }
+    setFila((atual) => atual.map((f) => (f.id === daFoto.id ? { ...f, escolha: id } : f)));
+  }
   const opcoesEquip = infoEquip
     ? (qrResolvido?.mesmoCliente && !infoEquip.equipamentos.some((e) => e.id === qrResolvido.equipamentoId)
       ? [...infoEquip.equipamentos, { id: qrResolvido.equipamentoId, titulo: qrResolvido.titulo }] : infoEquip.equipamentos)
@@ -177,17 +207,30 @@ export function ConversaChat({
 
   async function enviar() {
     const t = texto.trim();
-    if ((!t && !foto) || enviando) return;
+    if ((!t && !fila.length) || enviando) return;
     setEnviando(true); setAviso(null);
     const ref = citando ? refDaCitada(citando) : null;
-    const e = await onEnviar({
-      texto: t, ...(foto ?? {}), ...(ref && { respostaA: ref }),
-      ...(foto && equipEscolha !== undefined && { equipamentoId: equipEscolha }), ...(foto && qr && { qr }),
-    }, citando ?? undefined);
+    // A21: uma mensagem por foto, na ordem da fila (o texto e a citação na primeira). Uma a uma: a que não foi aceita
+    // para tudo, e ela e as seguintes ficam na fila (nada se perde; a que foi já está na conversa)
+    const envios = enviosDoLote({ texto: t, fotos: fila, lote, respostaA: ref });
+    let foram = 0;
+    let e: string | null = null;
+    for (const d of envios) {
+      e = await onEnviar(d, foram === 0 ? citando ?? undefined : undefined);
+      if (e) break;
+      foram++;
+    }
     setEnviando(false);
+    if (fila.length && foram) {
+      const enviadas = new Set(fila.slice(0, foram).map((f) => f.id));
+      setFila((atual) => atual.filter((f) => !enviadas.has(f.id)));
+      if (alvo && enviadas.has(alvo)) setAlvo(null);
+    }
+    // Varredura do chat: só limpa o campo se ele ainda tem o texto enviado (o que se digitou durante o envio fica);
+    // o texto e a citação foram com a primeira
+    if (foram) { setTexto((atual) => (atual.trim() === t ? "" : atual)); setCitando(null); }
     if (e) { setAviso(e); return; }
-    // Varredura do chat: só limpa o campo se ele ainda tem o texto enviado (o que se digitou durante o envio fica)
-    setTexto((atual) => (atual.trim() === t ? "" : atual)); tirarFoto(); setCitando(null);
+    limparFotos();
   }
 
   function responder(m: ComentarioTela) {
@@ -309,33 +352,28 @@ export function ConversaChat({
               </button>
             </div>
           )}
-          {foto && (
-            <div className="relative inline-block" data-foto-escolhida>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={foto.miniatura} alt="Foto escolhida" className="h-20 w-auto rounded-lg border border-surface-border" />
-              <button type="button" onClick={tirarFoto} aria-label="Tirar a foto"
-                className="absolute -top-2 -right-2 rounded-full bg-ink text-white w-6 h-6 inline-flex items-center justify-center">
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-          {foto && previa && opcoesEquip.length > 0 && (
-            <div className="space-y-1" data-equipamento-da-foto>
-              <p className="text-[11px] text-ink-muted px-1" data-motivo-equipamento>
-                {previa.origem && previa.origem !== "ESCOLHA" ? MOTIVO_EQUIPAMENTO[previa.origem]
-                  : previa.precisaEscolher && equipEscolha === undefined ? "A OS tem vários equipamentos: escolha o da foto (ou deixe sem)." : "Equipamento da foto:"}
-                {qr && !qrResolvido && " QR code lido na foto: o servidor confere."}
-                {qrResolvido && !qrResolvido.mesmoCliente && ` O QR code na foto é de outro cliente (${qrResolvido.titulo}): não será vinculada.`}
-              </p>
-              <EscolhaEquipamento opcoes={opcoesEquip} valor={previa.equipamentoId ?? (equipEscolha === null ? null : undefined)} onValor={setEquipEscolha} />
+          <FilaFotosChat fotos={fila} alvo={alvo} onAlvo={setAlvo} onTirar={tirarDaFila} />
+          {fila.length > 0 && previa && opcoesEquip.length > 0 && (
+            <div className="space-y-1" data-equipamento-da-foto data-equipamento-do={daFoto && fila.length > 1 ? "foto" : "lote"}>
+              <div className="flex items-center gap-2 px-1">
+                <p className="flex-1 min-w-0 text-[11px] text-ink-muted" data-motivo-equipamento>
+                  {previa.origem && previa.origem !== "ESCOLHA" ? MOTIVO_EQUIPAMENTO[previa.origem]
+                    : previa.precisaEscolher && escolhaVista === undefined ? "A OS tem vários equipamentos: escolha o da foto (ou deixe sem)."
+                    : daFoto && fila.length > 1 ? `Equipamento da foto ${fila.indexOf(daFoto) + 1}:` : fila.length > 1 ? "Equipamento das fotos:" : "Equipamento da foto:"}
+                  {qr && !qrResolvido && " QR code lido na foto: o servidor confere."}
+                  {qrResolvido && !qrResolvido.mesmoCliente && ` O QR code na foto é de outro cliente (${qrResolvido.titulo}): não será vinculada.`}
+                </p>
+                {daFoto && fila.length > 1 && (
+                  <button type="button" onClick={() => setAlvo(null)} className="shrink-0 text-xs font-semibold text-primary-700 touch-target px-1" data-voltar-lote>Todas</button>
+                )}
+              </div>
+              <EscolhaEquipamento opcoes={opcoesEquip} valor={previa.equipamentoId ?? (escolhaVista === null ? null : undefined)} onValor={escolherEquipamento}
+                rotulo={daFoto && fila.length > 1 ? `Equipamento da foto ${fila.indexOf(daFoto) + 1}` : fila.length > 1 ? "Equipamento das fotos" : undefined} />
             </div>
           )}
           <div className="flex items-end gap-2">
-            <input ref={arquivo} type="file" accept="image/*" className="hidden" onChange={(e) => void escolherFoto(e.target.files?.[0])} data-input-foto />
-            <button type="button" onClick={() => arquivo.current?.click()} disabled={preparando || enviando} aria-label="Enviar foto (câmera ou galeria)" title="Foto (câmera ou galeria)"
-              className="shrink-0 rounded-full w-11 h-11 inline-flex items-center justify-center text-ink-muted hover:text-primary-700 hover:bg-surface-alt disabled:opacity-40 touch-target" data-anexar-foto>
-              {preparando ? <Loader2 className="w-5 h-5 animate-spin" /> : <Camera className="w-5 h-5" />}
-            </button>
+            <BotaoFotosChat origem={origemFotos} vagas={vagasNaFila(fila.length)} preparando={preparando} desabilitado={enviando}
+              onArquivos={(a) => void adicionarArquivos(a)} onFotoDaCamera={fotoDaCamera} onAviso={setAviso} />
             <textarea ref={campo} value={texto} onFocus={() => { noFim.current = true; setTimeout(irProFim, 350); }} onChange={(e) => setTexto(e.target.value)} maxLength={TEXTO_MAX} rows={1} placeholder={placeholder} aria-label="Mensagem"
               onKeyDown={(e) => {
                 if (e.key === "Escape" && citando) { e.preventDefault(); cancelarCitacao(); return; }
@@ -343,7 +381,7 @@ export function ConversaChat({
                 if (enterEnvia({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing }, temTecladoFisico(window.matchMedia?.bind(window)))) { e.preventDefault(); void enviar(); }
               }}
               className="flex-1 min-w-0 max-h-32 rounded-2xl border border-surface-border px-3.5 py-2.5 text-[15px] resize-none placeholder:truncate focus:outline-none focus:ring-2 focus:ring-primary-500/40" data-texto-mensagem />
-            <button type="button" onClick={() => void enviar()} disabled={(!texto.trim() && !foto) || enviando} aria-label="Enviar mensagem"
+            <button type="button" onClick={() => void enviar()} disabled={(!texto.trim() && !fila.length) || enviando || preparando} aria-label="Enviar mensagem"
               className="shrink-0 rounded-full bg-primary-600 text-white w-11 h-11 inline-flex items-center justify-center disabled:opacity-40 touch-target" data-enviar-mensagem>
               {enviando ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
             </button>
