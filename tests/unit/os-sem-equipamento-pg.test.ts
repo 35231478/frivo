@@ -106,7 +106,8 @@ describe.skipIf(!URL_PG)("OS sem equipamento: tipo que não exige, recorrente e 
       { id: "eqA", empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", tipoEquipamentoId: "te1", marca: "Daikin", modelo: "FTXS", nome: "Split Sala 1" },
     ] });
     await prisma.tipoOs.createMany({ data: [
-      { id: "tManut", empresaId: "e1", nome: "Manutenção Preventiva" }, // padrão: exige
+      // padrão: exige. Item 16 (fotos mínimas): o assunto aqui é o equipamento, não as fotos — mínimo 0 e 0 (desligado)
+      { id: "tManut", empresaId: "e1", nome: "Manutenção Preventiva", fotosAntesMinimo: 0, fotosDepoisMinimo: 0 },
       { id: "tVisita", empresaId: "e1", nome: "Visita Técnica", exigeEquipamento: false },
     ] });
     // Os técnicos precisam da competência no tipo de OS para entrar na atividade
