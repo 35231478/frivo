@@ -20,7 +20,10 @@ const MSG_SEM_SINAL_ASSINATURA = "Sem sinal: a assinatura fica para quando o sin
  * da ficha do escritório e do "Executado por" (R1): cada gravação vira uma linha nova do histórico. A conclusão da OS
  * não pede a assinatura dele; o aceite do cliente continua como é.
  */
-export function MinhaAssinatura() {
+export function MinhaAssinatura({ onSalva }: {
+  /** A13: o primeiro acesso guiado acompanha (a assinatura salva marca o passo como feito) */
+  onSalva?: () => void;
+} = {}) {
   const [estado, setEstado] = useState<{ carregando: boolean; erro: boolean; atual: string | null }>({ carregando: true, erro: false, atual: null });
   const [tentativa, setTentativa] = useState(0);
   const [refazendo, setRefazendo] = useState(false);
@@ -60,7 +63,7 @@ export function MinhaAssinatura() {
   }
   return (
     <QuadroMinhaAssinatura onCancelar={estado.atual ? () => setRefazendo(false) : undefined}
-      onSalva={(assinatura) => { setEstado({ carregando: false, erro: false, atual: assinatura }); setRefazendo(false); }} />
+      onSalva={(assinatura) => { setEstado({ carregando: false, erro: false, atual: assinatura }); setRefazendo(false); onSalva?.(); }} />
   );
 }
 

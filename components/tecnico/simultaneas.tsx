@@ -28,8 +28,12 @@ interface ListaGuardada { dados: { atividades?: CartaoTela[]; anteriores?: Carta
  * Libera (true) ou não (false) começar a atividade agora. Em conflito pergunta; "Pausar e iniciar" pausa a outra OS
  * (com o motivo) e libera. Sem a lista do dia no aparelho, não decide: libera (o servidor confere).
  */
-export async function liberarParaIniciar(motor: MotorSync, modo: ModoSimultaneas, atividadeId: string): Promise<boolean> {
-  if (modo === "LIVRE") return true;
+/**
+ * O que o aparelho sabe agora (sem sinal também): os cartões (o Meu dia guardado e as OS abertas pela Agenda), os
+ * retratos guardados e as OS em andamento SEM pausa. A13: o primeiro acesso guiado usa a mesma leitura para não abrir
+ * por cima de atividade em andamento (um jeito só).
+ */
+export async function leituraDoAparelho(motor: MotorSync) {
   const [lista, retratos, fila] = await Promise.all([
     motor.banco.ler<ListaGuardada>("meuDia").catch(() => null),
     motor.banco.retratos().catch(() => [] as RetratoGuardado[]),
@@ -41,6 +45,12 @@ export async function liberarParaIniciar(motor: MotorSync, modo: ModoSimultaneas
   // A OS aberta pela Agenda (fora do Meu dia) também conta: o cartão vem do retrato guardado
   const cartoes = [...daLista, ...retratos.filter((g) => !naLista.has(g.retrato.cartao.atividadeId)).map((g) => g.retrato.cartao)];
   const ocupadas = ocupadasNoAparelho(cartoes, fila, guardados, lista?.baixadoEm ?? null);
+  return { cartoes, guardados, ocupadas };
+}
+
+export async function liberarParaIniciar(motor: MotorSync, modo: ModoSimultaneas, atividadeId: string): Promise<boolean> {
+  if (modo === "LIVRE") return true;
+  const { cartoes, guardados, ocupadas } = await leituraDoAparelho(motor);
   if (ocupadas.some((o) => o.atividadeId === atividadeId)) return true;
   const alvo = cartoes.find((c) => c.atividadeId === atividadeId) ?? null;
   const conflito = conflitoSimultanea(modo, { atividadeId, local: localNoAparelho(alvo, guardados.get(atividadeId)) }, ocupadas);
