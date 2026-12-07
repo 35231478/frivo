@@ -1,0 +1,2546 @@
+[
+ {
+  "larg": 1366,
+  "rota": "/dashboard",
+  "url": "/dashboard",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [],
+  "status": 200,
+  "msLoad": 237,
+  "nav": {
+   "servidor": 107,
+   "html": 212,
+   "dom": 231
+  },
+  "msPronto": 3244,
+  "h1": "Boa tarde, Carla",
+  "altura": 2268,
+  "overflow": 0,
+  "final": "/dashboard"
+ },
+ {
+  "larg": 1366,
+  "rota": "/calendario",
+  "url": "/calendario",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [],
+  "status": 200,
+  "msLoad": 168,
+  "nav": {
+   "servidor": 34,
+   "html": 109,
+   "dom": 165
+  },
+  "msPronto": 3174,
+  "h1": "Calendário",
+  "altura": 976,
+  "overflow": 0,
+  "final": "/calendario"
+ },
+ {
+  "larg": 1366,
+  "rota": "/pendencias",
+  "url": "/pendencias",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3006ms /api/conversas/novidades?desde=0.0.0"
+  ],
+  "status": 200,
+  "msLoad": 197,
+  "nav": {
+   "servidor": 127,
+   "html": 152,
+   "dom": 182
+  },
+  "msPronto": 3214,
+  "h1": "Pendências de hoje",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/pendencias"
+ },
+ {
+  "larg": 1366,
+  "rota": "/prazos",
+  "url": "/prazos",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.0"
+  ],
+  "status": 200,
+  "msLoad": 278,
+  "nav": {
+   "servidor": 57,
+   "html": 153,
+   "dom": 182
+  },
+  "msPronto": 3283,
+  "h1": "Ordens de serviço",
+  "altura": 859,
+  "overflow": 0,
+  "final": "/ordens?prazo=atrasadas&periodo=todos"
+ },
+ {
+  "larg": 1366,
+  "rota": "/mapa",
+  "url": "/mapa",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.0"
+  ],
+  "status": 200,
+  "msLoad": 111,
+  "nav": {
+   "servidor": 47,
+   "html": 68,
+   "dom": 100
+  },
+  "msPronto": 3116,
+  "h1": "Mapa",
+  "altura": 898,
+  "overflow": 0,
+  "final": "/mapa"
+ },
+ {
+  "larg": 1366,
+  "rota": "/projetos",
+  "url": "/projetos",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3005ms /api/conversas/novidades?desde=0.0.0"
+  ],
+  "status": 200,
+  "msLoad": 135,
+  "nav": {
+   "servidor": 51,
+   "html": 83,
+   "dom": 96
+  },
+  "msPronto": 3140,
+  "h1": "Projetos",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/projetos"
+ },
+ {
+  "larg": 1366,
+  "rota": "/projetos/[projeto]",
+  "url": "/projetos/id-inexistente",
+  "consoleErros": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3001ms /api/conversas/novidades?desde=0.0.0"
+  ],
+  "status": 404,
+  "msLoad": 150,
+  "nav": {
+   "servidor": 44,
+   "html": 55,
+   "dom": 67
+  },
+  "msPronto": 3155,
+  "h1": "Página não encontrada",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/projetos/id-inexistente"
+ },
+ {
+  "larg": 1366,
+  "rota": "/ordens",
+  "url": "/ordens",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3005ms /api/conversas/novidades?desde=0.0.0"
+  ],
+  "status": 200,
+  "msLoad": 197,
+  "nav": {
+   "servidor": 48,
+   "html": 156,
+   "dom": 192
+  },
+  "msPronto": 3201,
+  "h1": "Ordens de serviço",
+  "altura": 859,
+  "overflow": 0,
+  "final": "/ordens?prazo=atrasadas&periodo=todos"
+ },
+ {
+  "larg": 1366,
+  "rota": "/ordens/nova",
+  "url": "/ordens/nova",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.0"
+  ],
+  "status": 200,
+  "msLoad": 117,
+  "nav": {
+   "servidor": 44,
+   "html": 67,
+   "dom": 77
+  },
+  "msPronto": 3121,
+  "h1": "Nova ordem de serviço",
+  "altura": 1369,
+  "overflow": 0,
+  "final": "/ordens/nova"
+ },
+ {
+  "larg": 1366,
+  "rota": "/ordens/[os]",
+  "url": "/ordens/cmxdqq5gz00u07d8ajfz3g3ua",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "2077ms /api/conversas/novidades?desde=0.0.0"
+  ],
+  "status": 200,
+  "msLoad": 282,
+  "nav": {
+   "servidor": 38,
+   "html": 151,
+   "dom": 202
+  },
+  "msPronto": 3286,
+  "h1": "OS-2303",
+  "altura": 2892,
+  "overflow": 0,
+  "final": "/ordens/cmxdqq5gz00u07d8ajfz3g3ua"
+ },
+ {
+  "larg": 1366,
+  "rota": "/ordens/[osAndamento]",
+  "url": "/ordens/cmxdqq5qe018x7d8a1g2csjt0",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "2108ms /api/conversas/novidades?desde=0.0.1796676602438"
+  ],
+  "status": 200,
+  "msLoad": 241,
+  "nav": {
+   "servidor": 58,
+   "html": 200,
+   "dom": 230
+  },
+  "msPronto": 3245,
+  "h1": "OS-2344",
+  "altura": 2808,
+  "overflow": 0,
+  "final": "/ordens/cmxdqq5qe018x7d8a1g2csjt0"
+ },
+ {
+  "larg": 1366,
+  "rota": "/ordens/[osConcluida]",
+  "url": "/ordens/cmxdqq5gb00t87d8a7ctxpp1l",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "2129ms /api/conversas/novidades?desde=0.0.1796676606387"
+  ],
+  "status": 200,
+  "msLoad": 194,
+  "nav": {
+   "servidor": 40,
+   "html": 176,
+   "dom": 183
+  },
+  "msPronto": 3198,
+  "h1": "OS-2301",
+  "altura": 2871,
+  "overflow": 0,
+  "final": "/ordens/cmxdqq5gb00t87d8a7ctxpp1l"
+ },
+ {
+  "larg": 1366,
+  "rota": "/ordens/[osConcluida]/atividades/[atividadeConcluida]/executar",
+  "url": "/ordens/cmxdqq5gb00t87d8a7ctxpp1l/atividades/cmxdqq5gh00tc7d8app9038ki/executar",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [],
+  "status": 200,
+  "msLoad": 158,
+  "nav": {
+   "servidor": 59,
+   "html": 85,
+   "dom": 117
+  },
+  "msPronto": 3169,
+  "h1": "Preventiva mensal — contrato",
+  "altura": 770,
+  "overflow": 0,
+  "final": "/ordens/cmxdqq5gb00t87d8a7ctxpp1l/atividades/cmxdqq5gh00tc7d8app9038ki/executar"
+ },
+ {
+  "larg": 1366,
+  "rota": "/ordens/etapas",
+  "url": "/ordens/etapas",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 140,
+  "nav": {
+   "servidor": 54,
+   "html": 79,
+   "dom": 124
+  },
+  "msPronto": 3144,
+  "h1": "Etapas com prazo",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/ordens/etapas"
+ },
+ {
+  "larg": 1366,
+  "rota": "/ordens/conferir-materiais",
+  "url": "/ordens/conferir-materiais",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 107,
+  "nav": {
+   "servidor": 42,
+   "html": 62,
+   "dom": 83
+  },
+  "msPronto": 3115,
+  "h1": "Conferir materiais",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/ordens/conferir-materiais"
+ },
+ {
+  "larg": 1366,
+  "rota": "/clientes",
+  "url": "/clientes",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 191,
+  "nav": {
+   "servidor": 41,
+   "html": 157,
+   "dom": 187
+  },
+  "msPronto": 3198,
+  "h1": "Clientes",
+  "altura": 1319,
+  "overflow": 0,
+  "final": "/clientes"
+ },
+ {
+  "larg": 1366,
+  "rota": "/clientes/novo",
+  "url": "/clientes/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 164,
+  "nav": {
+   "servidor": 50,
+   "html": 83,
+   "dom": 133
+  },
+  "msPronto": 3169,
+  "h1": "Novo cliente",
+  "altura": 1863,
+  "overflow": 0,
+  "final": "/clientes/novo"
+ },
+ {
+  "larg": 1366,
+  "rota": "/clientes/[cliente]",
+  "url": "/clientes/cmxdqq4x9007w7d8ayn4it01r",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 141,
+  "nav": {
+   "servidor": 46,
+   "html": 78,
+   "dom": 111
+  },
+  "msPronto": 3145,
+  "h1": "Supermercado Bom Lar",
+  "altura": 1020,
+  "overflow": 0,
+  "final": "/clientes/cmxdqq4x9007w7d8ayn4it01r"
+ },
+ {
+  "larg": 1366,
+  "rota": "/clientes/[cliente]/editar",
+  "url": "/clientes/cmxdqq4x9007w7d8ayn4it01r/editar",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 179,
+  "nav": {
+   "servidor": 54,
+   "html": 131,
+   "dom": 160
+  },
+  "msPronto": 3183,
+  "h1": "Supermercado Bom Lar",
+  "altura": 2061,
+  "overflow": 0,
+  "final": "/clientes/cmxdqq4x9007w7d8ayn4it01r/editar"
+ },
+ {
+  "larg": 1366,
+  "rota": "/equipamentos",
+  "url": "/equipamentos",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 229,
+  "nav": {
+   "servidor": 35,
+   "html": 208,
+   "dom": 218
+  },
+  "msPronto": 3232,
+  "h1": "Equipamentos",
+  "altura": 2367,
+  "overflow": 0,
+  "final": "/equipamentos"
+ },
+ {
+  "larg": 1366,
+  "rota": "/equipamentos/novo",
+  "url": "/equipamentos/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 219,
+  "nav": {
+   "servidor": 106,
+   "html": 135,
+   "dom": 155
+  },
+  "msPronto": 3223,
+  "h1": "Novo equipamento",
+  "altura": 1877,
+  "overflow": 0,
+  "final": "/equipamentos/novo"
+ },
+ {
+  "larg": 1366,
+  "rota": "/equipamentos/novo/foto",
+  "url": "/equipamentos/novo/foto",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 113,
+  "nav": {
+   "servidor": 38,
+   "html": 67,
+   "dom": 93
+  },
+  "msPronto": 3117,
+  "h1": "Cadastro pela foto",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/equipamentos/novo/foto"
+ },
+ {
+  "larg": 1366,
+  "rota": "/equipamentos/[equipamento]",
+  "url": "/equipamentos/cmxdqq54500fk7d8axtlpk0kf",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 188,
+  "nav": {
+   "servidor": 34,
+   "html": 120,
+   "dom": 145
+  },
+  "msPronto": 3192,
+  "h1": "Split sala 1",
+  "altura": 1611,
+  "overflow": 0,
+  "final": "/equipamentos/cmxdqq54500fk7d8axtlpk0kf"
+ },
+ {
+  "larg": 1366,
+  "rota": "/equipamentos/[equipamento]/editar",
+  "url": "/equipamentos/cmxdqq54500fk7d8axtlpk0kf/editar",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 122,
+  "nav": {
+   "servidor": 30,
+   "html": 60,
+   "dom": 86
+  },
+  "msPronto": 3127,
+  "h1": null,
+  "altura": 1244,
+  "overflow": 0,
+  "final": "/equipamentos/cmxdqq54500fk7d8axtlpk0kf/editar"
+ },
+ {
+  "larg": 1366,
+  "rota": "/equipamentos/conferir",
+  "url": "/equipamentos/conferir",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 99,
+  "nav": {
+   "servidor": 35,
+   "html": 58,
+   "dom": 69
+  },
+  "msPronto": 3103,
+  "h1": "Conferir cadastro",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/equipamentos/conferir"
+ },
+ {
+  "larg": 1366,
+  "rota": "/qrcodes",
+  "url": "/qrcodes",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3005ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 250,
+  "nav": {
+   "servidor": 96,
+   "html": 208,
+   "dom": 234
+  },
+  "msPronto": 3254,
+  "h1": "QR Codes",
+  "altura": 5775,
+  "overflow": 0,
+  "final": "/qrcodes"
+ },
+ {
+  "larg": 1366,
+  "rota": "/contratos",
+  "url": "/contratos",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 139,
+  "nav": {
+   "servidor": 35,
+   "html": 71,
+   "dom": 105
+  },
+  "msPronto": 3143,
+  "h1": "Contratos",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/contratos"
+ },
+ {
+  "larg": 1366,
+  "rota": "/contratos/novo",
+  "url": "/contratos/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 151,
+  "nav": {
+   "servidor": 55,
+   "html": 88,
+   "dom": 103
+  },
+  "msPronto": 3155,
+  "h1": "Novo contrato",
+  "altura": 1866,
+  "overflow": 0,
+  "final": "/contratos/novo"
+ },
+ {
+  "larg": 1366,
+  "rota": "/contratos/[contrato]",
+  "url": "/contratos/cmxdqq5fv00so7d8auoeydr6a",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3015ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 131,
+  "nav": {
+   "servidor": 32,
+   "html": 113,
+   "dom": 125
+  },
+  "msPronto": 3136,
+  "h1": "Contrato CT-41",
+  "altura": 1033,
+  "overflow": 0,
+  "final": "/contratos/cmxdqq5fv00so7d8auoeydr6a"
+ },
+ {
+  "larg": 1366,
+  "rota": "/contratos/[contrato]/editar",
+  "url": "/contratos/cmxdqq5fv00so7d8auoeydr6a/editar",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 128,
+  "nav": {
+   "servidor": 40,
+   "html": 83,
+   "dom": 121
+  },
+  "msPronto": 3132,
+  "h1": "CT-41",
+  "altura": 1960,
+  "overflow": 0,
+  "final": "/contratos/cmxdqq5fv00so7d8auoeydr6a/editar"
+ },
+ {
+  "larg": 1366,
+  "rota": "/contratos/reajustes",
+  "url": "/contratos/reajustes",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3001ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 107,
+  "nav": {
+   "servidor": 36,
+   "html": 55,
+   "dom": 76
+  },
+  "msPronto": 3117,
+  "h1": "Reajustes a aplicar",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/contratos/reajustes"
+ },
+ {
+  "larg": 1366,
+  "rota": "/pmoc",
+  "url": "/pmoc",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 171,
+  "nav": {
+   "servidor": 56,
+   "html": 115,
+   "dom": 121
+  },
+  "msPronto": 3176,
+  "h1": "PMOC",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/pmoc"
+ },
+ {
+  "larg": 1366,
+  "rota": "/pmoc/novo",
+  "url": "/pmoc/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "2999ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 161,
+  "nav": {
+   "servidor": 45,
+   "html": 90,
+   "dom": 109
+  },
+  "msPronto": 3165,
+  "h1": "Novo PMOC",
+  "altura": 1604,
+  "overflow": 0,
+  "final": "/pmoc/novo"
+ },
+ {
+  "larg": 1366,
+  "rota": "/pmoc/[pmoc]",
+  "url": "/pmoc/cmxdqq5vi01fo7d8atpusgd2d",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 109,
+  "nav": {
+   "servidor": 43,
+   "html": 71,
+   "dom": 81
+  },
+  "msPronto": 3113,
+  "h1": "PMOC 2025/2026 — Hospital Santa Clara do Vale (Prédio principal)\nVigente · até 2",
+  "altura": 1829,
+  "overflow": 0,
+  "final": "/pmoc/cmxdqq5vi01fo7d8atpusgd2d"
+ },
+ {
+  "larg": 1366,
+  "rota": "/orcamentos",
+  "url": "/orcamentos",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 151,
+  "nav": {
+   "servidor": 52,
+   "html": 126,
+   "dom": 148
+  },
+  "msPronto": 3155,
+  "h1": "Orçamentos",
+  "altura": 1010,
+  "overflow": 0,
+  "final": "/orcamentos"
+ },
+ {
+  "larg": 1366,
+  "rota": "/orcamentos/novo",
+  "url": "/orcamentos/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3012ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 164,
+  "nav": {
+   "servidor": 36,
+   "html": 83,
+   "dom": 124
+  },
+  "msPronto": 3168,
+  "h1": "Novo orçamento",
+  "altura": 2603,
+  "overflow": 0,
+  "final": "/orcamentos/novo"
+ },
+ {
+  "larg": 1366,
+  "rota": "/orcamentos/[orcamento]",
+  "url": "/orcamentos/cmxdqq5vu01gi7d8aen822mpr",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 202,
+  "nav": {
+   "servidor": 60,
+   "html": 158,
+   "dom": 199
+  },
+  "msPronto": 3206,
+  "h1": "Orçamento ORC-1501",
+  "altura": 2465,
+  "overflow": 0,
+  "final": "/orcamentos/cmxdqq5vu01gi7d8aen822mpr"
+ },
+ {
+  "larg": 1366,
+  "rota": "/orcamentos/[orcamento]/editar",
+  "url": "/orcamentos/cmxdqq5vu01gi7d8aen822mpr/editar",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 101,
+  "nav": {
+   "servidor": 111,
+   "html": 202,
+   "dom": 204
+  },
+  "msPronto": 3105,
+  "h1": "Orçamento ORC-1501",
+  "altura": 2465,
+  "overflow": 0,
+  "final": "/orcamentos/cmxdqq5vu01gi7d8aen822mpr"
+ },
+ {
+  "larg": 1366,
+  "rota": "/ocorrencias",
+  "url": "/ocorrencias",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 104,
+  "nav": {
+   "servidor": 43,
+   "html": 62,
+   "dom": 88
+  },
+  "msPronto": 3108,
+  "h1": "Ocorrências",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/ocorrencias"
+ },
+ {
+  "larg": 1366,
+  "rota": "/estoque",
+  "url": "/estoque",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3005ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 186,
+  "nav": {
+   "servidor": 40,
+   "html": 141,
+   "dom": 182
+  },
+  "msPronto": 3199,
+  "h1": "Estoque",
+  "altura": 1440,
+  "overflow": 0,
+  "final": "/estoque"
+ },
+ {
+  "larg": 1366,
+  "rota": "/estoque/[produto]",
+  "url": "/estoque/cmxdqq4ta00307d8ay05mz7i6",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3006ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 127,
+  "nav": {
+   "servidor": 36,
+   "html": 76,
+   "dom": 94
+  },
+  "msPronto": 3131,
+  "h1": "Fluido refrigerante R-410A (cilindro 11,3 kg)",
+  "altura": 1128,
+  "overflow": 0,
+  "final": "/estoque/cmxdqq4ta00307d8ay05mz7i6"
+ },
+ {
+  "larg": 1366,
+  "rota": "/estoque/notas",
+  "url": "/estoque/notas",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3008ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 189,
+  "nav": {
+   "servidor": 46,
+   "html": 122,
+   "dom": 149
+  },
+  "msPronto": 3192,
+  "h1": "Notas de compra",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/estoque/notas"
+ },
+ {
+  "larg": 1366,
+  "rota": "/estoque/separacao",
+  "url": "/estoque/separacao",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "2999ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 154,
+  "nav": {
+   "servidor": 51,
+   "html": 85,
+   "dom": 114
+  },
+  "msPronto": 3158,
+  "h1": "A separar",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/estoque/separacao"
+ },
+ {
+  "larg": 1366,
+  "rota": "/estoque/devolucao",
+  "url": "/estoque/devolucao",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 98,
+  "nav": {
+   "servidor": 37,
+   "html": 57,
+   "dom": 81
+  },
+  "msPronto": 3103,
+  "h1": "A devolver",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/estoque/devolucao"
+ },
+ {
+  "larg": 1366,
+  "rota": "/estoque/contagens",
+  "url": "/estoque/contagens",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3011ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 109,
+  "nav": {
+   "servidor": 50,
+   "html": 78,
+   "dom": 93
+  },
+  "msPronto": 3113,
+  "h1": "Contagens",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/estoque/contagens"
+ },
+ {
+  "larg": 1366,
+  "rota": "/veiculos",
+  "url": "/veiculos",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 181,
+  "nav": {
+   "servidor": 48,
+   "html": 92,
+   "dom": 153
+  },
+  "msPronto": 3185,
+  "h1": "Veículos",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/veiculos"
+ },
+ {
+  "larg": 1366,
+  "rota": "/veiculos/novo",
+  "url": "/veiculos/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3001ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 145,
+  "nav": {
+   "servidor": 50,
+   "html": 72,
+   "dom": 105
+  },
+  "msPronto": 3148,
+  "h1": "Novo veículo",
+  "altura": 1875,
+  "overflow": 0,
+  "final": "/veiculos/novo"
+ },
+ {
+  "larg": 1366,
+  "rota": "/veiculos/[veiculo]/editar",
+  "url": "/veiculos/cmxdqq4s3001m7d8abop864wh/editar",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3007ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 199,
+  "nav": {
+   "servidor": 80,
+   "html": 158,
+   "dom": 195
+  },
+  "msPronto": 3204,
+  "h1": "Veículo FCT1A23",
+  "altura": 1558,
+  "overflow": 0,
+  "final": "/veiculos/cmxdqq4s3001m7d8abop864wh/editar"
+ },
+ {
+  "larg": 1366,
+  "rota": "/veiculos/checklist",
+  "url": "/veiculos/checklist",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3000ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 177,
+  "nav": {
+   "servidor": 56,
+   "html": 119,
+   "dom": 135
+  },
+  "msPronto": 3181,
+  "h1": "Checklist de veículo",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/veiculos/checklist"
+ },
+ {
+  "larg": 1366,
+  "rota": "/colaboradores",
+  "url": "/colaboradores",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 147,
+  "nav": {
+   "servidor": 69,
+   "html": 91,
+   "dom": 119
+  },
+  "msPronto": 3151,
+  "h1": "Colaboradores",
+  "altura": 789,
+  "overflow": 0,
+  "final": "/colaboradores"
+ },
+ {
+  "larg": 1366,
+  "rota": "/colaboradores/novo",
+  "url": "/colaboradores/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3006ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 132,
+  "nav": {
+   "servidor": 40,
+   "html": 62,
+   "dom": 79
+  },
+  "msPronto": 3136,
+  "h1": "Novo colaborador",
+  "altura": 1237,
+  "overflow": 0,
+  "final": "/colaboradores/novo"
+ },
+ {
+  "larg": 1366,
+  "rota": "/colaboradores/[tecnico]/editar",
+  "url": "/colaboradores/cmxdqq4qq000w7d8aq5dcqeyo/editar",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3001ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 150,
+  "nav": {
+   "servidor": 56,
+   "html": 99,
+   "dom": 119
+  },
+  "msPronto": 3154,
+  "h1": "Editar colaborador",
+  "altura": 1871,
+  "overflow": 0,
+  "final": "/colaboradores/cmxdqq4qq000w7d8aq5dcqeyo/editar"
+ },
+ {
+  "larg": 1366,
+  "rota": "/tecnicos",
+  "url": "/tecnicos",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3005ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 202,
+  "nav": {
+   "servidor": 61,
+   "html": 166,
+   "dom": 174
+  },
+  "msPronto": 3206,
+  "h1": "Colaboradores",
+  "altura": 789,
+  "overflow": 0,
+  "final": "/colaboradores"
+ },
+ {
+  "larg": 1366,
+  "rota": "/equipes",
+  "url": "/equipes",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3007ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 139,
+  "nav": {
+   "servidor": 47,
+   "html": 104,
+   "dom": 125
+  },
+  "msPronto": 3144,
+  "h1": "Colaboradores",
+  "altura": 789,
+  "overflow": 0,
+  "final": "/colaboradores?equipes=1"
+ },
+ {
+  "larg": 1366,
+  "rota": "/equipes/novo",
+  "url": "/equipes/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3006ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 88,
+  "nav": {
+   "servidor": 39,
+   "html": 57,
+   "dom": 74
+  },
+  "msPronto": 3092,
+  "h1": "Nova equipe",
+  "altura": 1283,
+  "overflow": 0,
+  "final": "/equipes/novo"
+ },
+ {
+  "larg": 1366,
+  "rota": "/equipes/montador",
+  "url": "/equipes/montador",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3005ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 212,
+  "nav": {
+   "servidor": 74,
+   "html": 175,
+   "dom": 209
+  },
+  "msPronto": 3217,
+  "h1": "Colaboradores",
+  "altura": 789,
+  "overflow": 0,
+  "final": "/colaboradores?equipes=1"
+ },
+ {
+  "larg": 1366,
+  "rota": "/equipes/app-colaborador",
+  "url": "/equipes/app-colaborador",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3006ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 148,
+  "nav": {
+   "servidor": 45,
+   "html": 76,
+   "dom": 144
+  },
+  "msPronto": 3153,
+  "h1": "App do colaborador",
+  "altura": 3884,
+  "overflow": 0,
+  "final": "/equipes/app-colaborador"
+ },
+ {
+  "larg": 1366,
+  "rota": "/equipes/app-colaborador/metricas",
+  "url": "/equipes/app-colaborador/metricas",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 90,
+  "nav": {
+   "servidor": 36,
+   "html": 60,
+   "dom": 67
+  },
+  "msPronto": 3095,
+  "h1": "Métricas do app",
+  "altura": 768,
+  "overflow": 0,
+  "final": "/equipes/app-colaborador/metricas"
+ },
+ {
+  "larg": 390,
+  "rota": "/dashboard",
+  "url": "/dashboard",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [],
+  "status": 200,
+  "msLoad": 219,
+  "nav": {
+   "servidor": 70,
+   "html": 155,
+   "dom": 173
+  },
+  "msPronto": 3225,
+  "h1": "Boa tarde, Carla",
+  "altura": 4108,
+  "overflow": 0,
+  "final": "/dashboard"
+ },
+ {
+  "larg": 390,
+  "rota": "/calendario",
+  "url": "/calendario",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [],
+  "status": 200,
+  "msLoad": 144,
+  "nav": {
+   "servidor": 37,
+   "html": 98,
+   "dom": 122
+  },
+  "msPronto": 3150,
+  "h1": "Calendário",
+  "altura": 844,
+  "overflow": 0,
+  "final": "/calendario"
+ },
+ {
+  "larg": 390,
+  "rota": "/pendencias",
+  "url": "/pendencias",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 190,
+  "nav": {
+   "servidor": 114,
+   "html": 145,
+   "dom": 159
+  },
+  "msPronto": 3196,
+  "h1": "Pendências de hoje",
+  "altura": 844,
+  "overflow": 0,
+  "final": "/pendencias"
+ },
+ {
+  "larg": 390,
+  "rota": "/prazos",
+  "url": "/prazos",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3008ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 279,
+  "nav": {
+   "servidor": 62,
+   "html": 179,
+   "dom": 212
+  },
+  "msPronto": 3283,
+  "h1": "Ordens de serviço",
+  "altura": 2105,
+  "overflow": 0,
+  "final": "/ordens?prazo=atrasadas&periodo=todos"
+ },
+ {
+  "larg": 390,
+  "rota": "/mapa",
+  "url": "/mapa",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3007ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 160,
+  "nav": {
+   "servidor": 57,
+   "html": 89,
+   "dom": 127
+  },
+  "msPronto": 3165,
+  "h1": "Mapa",
+  "altura": 952,
+  "overflow": 0,
+  "final": "/mapa"
+ },
+ {
+  "larg": 390,
+  "rota": "/projetos",
+  "url": "/projetos",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3006ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 158,
+  "nav": {
+   "servidor": 71,
+   "html": 103,
+   "dom": 134
+  },
+  "msPronto": 3163,
+  "h1": "Projetos",
+  "altura": 844,
+  "overflow": 0,
+  "final": "/projetos"
+ },
+ {
+  "larg": 390,
+  "rota": "/projetos/[projeto]",
+  "url": "/projetos/id-inexistente",
+  "consoleErros": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 404,
+  "msLoad": 215,
+  "nav": {
+   "servidor": 67,
+   "html": 76,
+   "dom": 101
+  },
+  "msPronto": 3222,
+  "h1": "Página não encontrada",
+  "altura": 844,
+  "overflow": 0,
+  "final": "/projetos/id-inexistente"
+ },
+ {
+  "larg": 390,
+  "rota": "/ordens",
+  "url": "/ordens",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 219,
+  "nav": {
+   "servidor": 64,
+   "html": 193,
+   "dom": 215
+  },
+  "msPronto": 3223,
+  "h1": "Ordens de serviço",
+  "altura": 2105,
+  "overflow": 0,
+  "final": "/ordens?prazo=atrasadas&periodo=todos"
+ },
+ {
+  "larg": 390,
+  "rota": "/ordens/nova",
+  "url": "/ordens/nova",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 113,
+  "nav": {
+   "servidor": 42,
+   "html": 71,
+   "dom": 105
+  },
+  "msPronto": 3116,
+  "h1": "Nova ordem de serviço",
+  "altura": 1595,
+  "overflow": 0,
+  "final": "/ordens/nova"
+ },
+ {
+  "larg": 390,
+  "rota": "/ordens/[os]",
+  "url": "/ordens/cmxdqq5gz00u07d8ajfz3g3ua",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "2078ms /api/conversas/novidades?desde=0.0.1796676610087"
+  ],
+  "status": 200,
+  "msLoad": 420,
+  "nav": {
+   "servidor": 67,
+   "html": 278,
+   "dom": 319
+  },
+  "msPronto": 3424,
+  "h1": "OS-2303",
+  "altura": 3626,
+  "overflow": 0,
+  "final": "/ordens/cmxdqq5gz00u07d8ajfz3g3ua"
+ },
+ {
+  "larg": 390,
+  "rota": "/ordens/[osAndamento]",
+  "url": "/ordens/cmxdqq5qe018x7d8a1g2csjt0",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "2127ms /api/conversas/novidades?desde=0.0.1796676820907"
+  ],
+  "status": 200,
+  "msLoad": 321,
+  "nav": {
+   "servidor": 36,
+   "html": 281,
+   "dom": 310
+  },
+  "msPronto": 3325,
+  "h1": "OS-2344",
+  "altura": 3630,
+  "overflow": 0,
+  "final": "/ordens/cmxdqq5qe018x7d8a1g2csjt0"
+ },
+ {
+  "larg": 390,
+  "rota": "/ordens/[osConcluida]",
+  "url": "/ordens/cmxdqq5gb00t87d8a7ctxpp1l",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "2101ms /api/conversas/novidades?desde=0.0.1796676824790"
+  ],
+  "status": 200,
+  "msLoad": 200,
+  "nav": {
+   "servidor": 43,
+   "html": 195,
+   "dom": 195
+  },
+  "msPronto": 3210,
+  "h1": "OS-2301",
+  "altura": 3746,
+  "overflow": 0,
+  "final": "/ordens/cmxdqq5gb00t87d8a7ctxpp1l"
+ },
+ {
+  "larg": 390,
+  "rota": "/ordens/[osConcluida]/atividades/[atividadeConcluida]/executar",
+  "url": "/ordens/cmxdqq5gb00t87d8a7ctxpp1l/atividades/cmxdqq5gh00tc7d8app9038ki/executar",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [],
+  "status": 200,
+  "msLoad": 122,
+  "nav": {
+   "servidor": 39,
+   "html": 59,
+   "dom": 68
+  },
+  "msPronto": 3126,
+  "h1": "Preventiva mensal — contrato",
+  "altura": 878,
+  "overflow": 0,
+  "final": "/ordens/cmxdqq5gb00t87d8a7ctxpp1l/atividades/cmxdqq5gh00tc7d8app9038ki/executar"
+ },
+ {
+  "larg": 390,
+  "rota": "/ordens/etapas",
+  "url": "/ordens/etapas",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3014ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 131,
+  "nav": {
+   "servidor": 46,
+   "html": 78,
+   "dom": 96
+  },
+  "msPronto": 3134,
+  "h1": "Etapas com prazo",
+  "altura": 844,
+  "overflow": 0,
+  "final": "/ordens/etapas"
+ },
+ {
+  "larg": 390,
+  "rota": "/ordens/conferir-materiais",
+  "url": "/ordens/conferir-materiais",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 137,
+  "nav": {
+   "servidor": 51,
+   "html": 74,
+   "dom": 113
+  },
+  "msPronto": 3141,
+  "h1": "Conferir materiais",
+  "altura": 844,
+  "overflow": 0,
+  "final": "/ordens/conferir-materiais"
+ },
+ {
+  "larg": 390,
+  "rota": "/clientes",
+  "url": "/clientes",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3006ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 222,
+  "nav": {
+   "servidor": 47,
+   "html": 202,
+   "dom": 218
+  },
+  "msPronto": 3231,
+  "h1": "Clientes",
+  "altura": 3372,
+  "overflow": 0,
+  "final": "/clientes"
+ },
+ {
+  "larg": 390,
+  "rota": "/clientes/novo",
+  "url": "/clientes/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3005ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 219,
+  "nav": {
+   "servidor": 54,
+   "html": 100,
+   "dom": 178
+  },
+  "msPronto": 3223,
+  "h1": "Novo cliente",
+  "altura": 2421,
+  "overflow": 0,
+  "final": "/clientes/novo"
+ },
+ {
+  "larg": 390,
+  "rota": "/clientes/[cliente]",
+  "url": "/clientes/cmxdqq4x9007w7d8ayn4it01r",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3006ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 209,
+  "nav": {
+   "servidor": 51,
+   "html": 133,
+   "dom": 178
+  },
+  "msPronto": 3213,
+  "h1": "Supermercado Bom Lar",
+  "altura": 1218,
+  "overflow": 0,
+  "final": "/clientes/cmxdqq4x9007w7d8ayn4it01r"
+ },
+ {
+  "larg": 390,
+  "rota": "/clientes/[cliente]/editar",
+  "url": "/clientes/cmxdqq4x9007w7d8ayn4it01r/editar",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3001ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 204,
+  "nav": {
+   "servidor": 51,
+   "html": 125,
+   "dom": 173
+  },
+  "msPronto": 3208,
+  "h1": "Supermercado Bom Lar",
+  "altura": 2671,
+  "overflow": 0,
+  "final": "/clientes/cmxdqq4x9007w7d8ayn4it01r/editar"
+ },
+ {
+  "larg": 390,
+  "rota": "/equipamentos",
+  "url": "/equipamentos",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 256,
+  "nav": {
+   "servidor": 39,
+   "html": 241,
+   "dom": 252
+  },
+  "msPronto": 3260,
+  "h1": "Equipamentos",
+  "altura": 6689,
+  "overflow": 0,
+  "final": "/equipamentos"
+ },
+ {
+  "larg": 390,
+  "rota": "/equipamentos/novo",
+  "url": "/equipamentos/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 131,
+  "nav": {
+   "servidor": 40,
+   "html": 73,
+   "dom": 102
+  },
+  "msPronto": 3134,
+  "h1": "Novo equipamento",
+  "altura": 2724,
+  "overflow": 0,
+  "final": "/equipamentos/novo"
+ },
+ {
+  "larg": 390,
+  "rota": "/equipamentos/novo/foto",
+  "url": "/equipamentos/novo/foto",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 123,
+  "nav": {
+   "servidor": 50,
+   "html": 90,
+   "dom": 107
+  },
+  "msPronto": 3130,
+  "h1": "Cadastro pela foto",
+  "altura": 1145,
+  "overflow": 0,
+  "final": "/equipamentos/novo/foto"
+ },
+ {
+  "larg": 390,
+  "rota": "/equipamentos/[equipamento]",
+  "url": "/equipamentos/cmxdqq54500fk7d8axtlpk0kf",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 117,
+  "nav": {
+   "servidor": 33,
+   "html": 80,
+   "dom": 89
+  },
+  "msPronto": 3121,
+  "h1": "Split sala 1",
+  "altura": 2132,
+  "overflow": 0,
+  "final": "/equipamentos/cmxdqq54500fk7d8axtlpk0kf"
+ },
+ {
+  "larg": 390,
+  "rota": "/equipamentos/[equipamento]/editar",
+  "url": "/equipamentos/cmxdqq54500fk7d8axtlpk0kf/editar",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 93,
+  "nav": {
+   "servidor": 33,
+   "html": 50,
+   "dom": 63
+  },
+  "msPronto": 3098,
+  "h1": null,
+  "altura": 1343,
+  "overflow": 0,
+  "final": "/equipamentos/cmxdqq54500fk7d8axtlpk0kf/editar"
+ },
+ {
+  "larg": 390,
+  "rota": "/equipamentos/conferir",
+  "url": "/equipamentos/conferir",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 170,
+  "nav": {
+   "servidor": 56,
+   "html": 89,
+   "dom": 114
+  },
+  "msPronto": 3174,
+  "h1": "Conferir cadastro",
+  "altura": 844,
+  "overflow": 0,
+  "final": "/equipamentos/conferir"
+ },
+ {
+  "larg": 390,
+  "rota": "/qrcodes",
+  "url": "/qrcodes",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 207,
+  "nav": {
+   "servidor": 87,
+   "html": 174,
+   "dom": 203
+  },
+  "msPronto": 3212,
+  "h1": "QR Codes",
+  "altura": 17837,
+  "overflow": 0,
+  "final": "/qrcodes"
+ },
+ {
+  "larg": 390,
+  "rota": "/contratos",
+  "url": "/contratos",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3005ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 154,
+  "nav": {
+   "servidor": 38,
+   "html": 95,
+   "dom": 127
+  },
+  "msPronto": 3159,
+  "h1": "Contratos",
+  "altura": 1280,
+  "overflow": 0,
+  "final": "/contratos"
+ },
+ {
+  "larg": 390,
+  "rota": "/contratos/novo",
+  "url": "/contratos/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3005ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 143,
+  "nav": {
+   "servidor": 40,
+   "html": 68,
+   "dom": 92
+  },
+  "msPronto": 3147,
+  "h1": "Novo contrato",
+  "altura": 2748,
+  "overflow": 0,
+  "final": "/contratos/novo"
+ },
+ {
+  "larg": 390,
+  "rota": "/contratos/[contrato]",
+  "url": "/contratos/cmxdqq5fv00so7d8auoeydr6a",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 110,
+  "nav": {
+   "servidor": 36,
+   "html": 75,
+   "dom": 105
+  },
+  "msPronto": 3115,
+  "h1": "Contrato CT-41",
+  "altura": 1349,
+  "overflow": 0,
+  "final": "/contratos/cmxdqq5fv00so7d8auoeydr6a"
+ },
+ {
+  "larg": 390,
+  "rota": "/contratos/[contrato]/editar",
+  "url": "/contratos/cmxdqq5fv00so7d8auoeydr6a/editar",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 92,
+  "nav": {
+   "servidor": 36,
+   "html": 61,
+   "dom": 90
+  },
+  "msPronto": 3097,
+  "h1": "CT-41",
+  "altura": 3019,
+  "overflow": 0,
+  "final": "/contratos/cmxdqq5fv00so7d8auoeydr6a/editar"
+ },
+ {
+  "larg": 390,
+  "rota": "/contratos/reajustes",
+  "url": "/contratos/reajustes",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 102,
+  "nav": {
+   "servidor": 35,
+   "html": 58,
+   "dom": 83
+  },
+  "msPronto": 3107,
+  "h1": "Reajustes a aplicar",
+  "altura": 844,
+  "overflow": 0,
+  "final": "/contratos/reajustes"
+ },
+ {
+  "larg": 390,
+  "rota": "/pmoc",
+  "url": "/pmoc",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3001ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 112,
+  "nav": {
+   "servidor": 45,
+   "html": 69,
+   "dom": 85
+  },
+  "msPronto": 3116,
+  "h1": "PMOC",
+  "altura": 922,
+  "overflow": 0,
+  "final": "/pmoc"
+ },
+ {
+  "larg": 390,
+  "rota": "/pmoc/novo",
+  "url": "/pmoc/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 106,
+  "nav": {
+   "servidor": 33,
+   "html": 52,
+   "dom": 62
+  },
+  "msPronto": 3110,
+  "h1": "Novo PMOC",
+  "altura": 2060,
+  "overflow": 0,
+  "final": "/pmoc/novo"
+ },
+ {
+  "larg": 390,
+  "rota": "/pmoc/[pmoc]",
+  "url": "/pmoc/cmxdqq5vi01fo7d8atpusgd2d",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 114,
+  "nav": {
+   "servidor": 44,
+   "html": 62,
+   "dom": 75
+  },
+  "msPronto": 3118,
+  "h1": "PMOC 2025/2026 — Hospital Santa Clara do Vale (Prédio principal)\nVigente · até 2",
+  "altura": 2360,
+  "overflow": 0,
+  "final": "/pmoc/cmxdqq5vi01fo7d8atpusgd2d"
+ },
+ {
+  "larg": 390,
+  "rota": "/orcamentos",
+  "url": "/orcamentos",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 115,
+  "nav": {
+   "servidor": 37,
+   "html": 91,
+   "dom": 114
+  },
+  "msPronto": 3119,
+  "h1": "Orçamentos",
+  "altura": 1802,
+  "overflow": 0,
+  "final": "/orcamentos"
+ },
+ {
+  "larg": 390,
+  "rota": "/orcamentos/novo",
+  "url": "/orcamentos/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 144,
+  "nav": {
+   "servidor": 37,
+   "html": 91,
+   "dom": 117
+  },
+  "msPronto": 3151,
+  "h1": "Novo orçamento",
+  "altura": 3303,
+  "overflow": 0,
+  "final": "/orcamentos/novo"
+ },
+ {
+  "larg": 390,
+  "rota": "/orcamentos/[orcamento]",
+  "url": "/orcamentos/cmxdqq5vu01gi7d8aen822mpr",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 130,
+  "nav": {
+   "servidor": 42,
+   "html": 109,
+   "dom": 127
+  },
+  "msPronto": 3135,
+  "h1": "Orçamento ORC-1501",
+  "altura": 3339,
+  "overflow": 0,
+  "final": "/orcamentos/cmxdqq5vu01gi7d8aen822mpr"
+ },
+ {
+  "larg": 390,
+  "rota": "/orcamentos/[orcamento]/editar",
+  "url": "/orcamentos/cmxdqq5vu01gi7d8aen822mpr/editar",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3007ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 98,
+  "nav": {
+   "servidor": 94,
+   "html": 182,
+   "dom": 199
+  },
+  "msPronto": 3105,
+  "h1": "Orçamento ORC-1501",
+  "altura": 3339,
+  "overflow": 0,
+  "final": "/orcamentos/cmxdqq5vu01gi7d8aen822mpr"
+ },
+ {
+  "larg": 390,
+  "rota": "/ocorrencias",
+  "url": "/ocorrencias",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 121,
+  "nav": {
+   "servidor": 51,
+   "html": 74,
+   "dom": 85
+  },
+  "msPronto": 3125,
+  "h1": "Ocorrências",
+  "altura": 857,
+  "overflow": 0,
+  "final": "/ocorrencias"
+ },
+ {
+  "larg": 390,
+  "rota": "/estoque",
+  "url": "/estoque",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 162,
+  "nav": {
+   "servidor": 33,
+   "html": 125,
+   "dom": 159
+  },
+  "msPronto": 3167,
+  "h1": "Estoque",
+  "altura": 2939,
+  "overflow": 0,
+  "final": "/estoque"
+ },
+ {
+  "larg": 390,
+  "rota": "/estoque/[produto]",
+  "url": "/estoque/cmxdqq4ta00307d8ay05mz7i6",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 121,
+  "nav": {
+   "servidor": 33,
+   "html": 78,
+   "dom": 100
+  },
+  "msPronto": 3125,
+  "h1": "Fluido refrigerante R-410A (cilindro 11,3 kg)",
+  "altura": 1864,
+  "overflow": 0,
+  "final": "/estoque/cmxdqq4ta00307d8ay05mz7i6"
+ },
+ {
+  "larg": 390,
+  "rota": "/estoque/notas",
+  "url": "/estoque/notas",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 95,
+  "nav": {
+   "servidor": 38,
+   "html": 57,
+   "dom": 79
+  },
+  "msPronto": 3099,
+  "h1": "Notas de compra",
+  "altura": 855,
+  "overflow": 0,
+  "final": "/estoque/notas"
+ },
+ {
+  "larg": 390,
+  "rota": "/estoque/separacao",
+  "url": "/estoque/separacao",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3001ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 89,
+  "nav": {
+   "servidor": 33,
+   "html": 56,
+   "dom": 73
+  },
+  "msPronto": 3092,
+  "h1": "A separar",
+  "altura": 844,
+  "overflow": 0,
+  "final": "/estoque/separacao"
+ },
+ {
+  "larg": 390,
+  "rota": "/estoque/devolucao",
+  "url": "/estoque/devolucao",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 71,
+  "nav": {
+   "servidor": 28,
+   "html": 44,
+   "dom": 58
+  },
+  "msPronto": 3075,
+  "h1": "A devolver",
+  "altura": 844,
+  "overflow": 0,
+  "final": "/estoque/devolucao"
+ },
+ {
+  "larg": 390,
+  "rota": "/estoque/contagens",
+  "url": "/estoque/contagens",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 97,
+  "nav": {
+   "servidor": 32,
+   "html": 54,
+   "dom": 64
+  },
+  "msPronto": 3101,
+  "h1": "Contagens",
+  "altura": 844,
+  "overflow": 0,
+  "final": "/estoque/contagens"
+ },
+ {
+  "larg": 390,
+  "rota": "/veiculos",
+  "url": "/veiculos",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 189,
+  "nav": {
+   "servidor": 42,
+   "html": 93,
+   "dom": 114
+  },
+  "msPronto": 3193,
+  "h1": "Veículos",
+  "altura": 844,
+  "overflow": 0,
+  "final": "/veiculos"
+ },
+ {
+  "larg": 390,
+  "rota": "/veiculos/novo",
+  "url": "/veiculos/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 122,
+  "nav": {
+   "servidor": 39,
+   "html": 59,
+   "dom": 82
+  },
+  "msPronto": 3127,
+  "h1": "Novo veículo",
+  "altura": 3362,
+  "overflow": 0,
+  "final": "/veiculos/novo"
+ },
+ {
+  "larg": 390,
+  "rota": "/veiculos/[veiculo]/editar",
+  "url": "/veiculos/cmxdqq4s3001m7d8abop864wh/editar",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 90,
+  "nav": {
+   "servidor": 36,
+   "html": 57,
+   "dom": 70
+  },
+  "msPronto": 3099,
+  "h1": "Veículo FCT1A23",
+  "altura": 2563,
+  "overflow": 0,
+  "final": "/veiculos/cmxdqq4s3001m7d8abop864wh/editar"
+ },
+ {
+  "larg": 390,
+  "rota": "/veiculos/checklist",
+  "url": "/veiculos/checklist",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3005ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 92,
+  "nav": {
+   "servidor": 35,
+   "html": 49,
+   "dom": 57
+  },
+  "msPronto": 3097,
+  "h1": "Checklist de veículo",
+  "altura": 844,
+  "overflow": 0,
+  "final": "/veiculos/checklist"
+ },
+ {
+  "larg": 390,
+  "rota": "/colaboradores",
+  "url": "/colaboradores",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 159,
+  "nav": {
+   "servidor": 59,
+   "html": 115,
+   "dom": 130
+  },
+  "msPronto": 3163,
+  "h1": "Colaboradores",
+  "altura": 1151,
+  "overflow": 0,
+  "final": "/colaboradores"
+ },
+ {
+  "larg": 390,
+  "rota": "/colaboradores/novo",
+  "url": "/colaboradores/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 133,
+  "nav": {
+   "servidor": 39,
+   "html": 70,
+   "dom": 83
+  },
+  "msPronto": 3138,
+  "h1": "Novo colaborador",
+  "altura": 1936,
+  "overflow": 0,
+  "final": "/colaboradores/novo"
+ },
+ {
+  "larg": 390,
+  "rota": "/colaboradores/[tecnico]/editar",
+  "url": "/colaboradores/cmxdqq4qq000w7d8aq5dcqeyo/editar",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 111,
+  "nav": {
+   "servidor": 52,
+   "html": 84,
+   "dom": 103
+  },
+  "msPronto": 3115,
+  "h1": "Editar colaborador",
+  "altura": 2933,
+  "overflow": 0,
+  "final": "/colaboradores/cmxdqq4qq000w7d8aq5dcqeyo/editar"
+ },
+ {
+  "larg": 390,
+  "rota": "/tecnicos",
+  "url": "/tecnicos",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 158,
+  "nav": {
+   "servidor": 48,
+   "html": 108,
+   "dom": 120
+  },
+  "msPronto": 3162,
+  "h1": "Colaboradores",
+  "altura": 1151,
+  "overflow": 0,
+  "final": "/colaboradores"
+ },
+ {
+  "larg": 390,
+  "rota": "/equipes",
+  "url": "/equipes",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3009ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 137,
+  "nav": {
+   "servidor": 52,
+   "html": 104,
+   "dom": 135
+  },
+  "msPronto": 3142,
+  "h1": "Colaboradores",
+  "altura": 1151,
+  "overflow": 0,
+  "final": "/colaboradores?equipes=1"
+ },
+ {
+  "larg": 390,
+  "rota": "/equipes/novo",
+  "url": "/equipes/novo",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3004ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 119,
+  "nav": {
+   "servidor": 44,
+   "html": 62,
+   "dom": 71
+  },
+  "msPronto": 3123,
+  "h1": "Nova equipe",
+  "altura": 1611,
+  "overflow": 0,
+  "final": "/equipes/novo"
+ },
+ {
+  "larg": 390,
+  "rota": "/equipes/montador",
+  "url": "/equipes/montador",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3003ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 153,
+  "nav": {
+   "servidor": 45,
+   "html": 119,
+   "dom": 151
+  },
+  "msPronto": 3157,
+  "h1": "Colaboradores",
+  "altura": 1151,
+  "overflow": 0,
+  "final": "/colaboradores?equipes=1"
+ },
+ {
+  "larg": 390,
+  "rota": "/equipes/app-colaborador",
+  "url": "/equipes/app-colaborador",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3002ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 89,
+  "nav": {
+   "servidor": 36,
+   "html": 61,
+   "dom": 74
+  },
+  "msPronto": 3094,
+  "h1": "App do colaborador",
+  "altura": 4496,
+  "overflow": 0,
+  "final": "/equipes/app-colaborador"
+ },
+ {
+  "larg": 390,
+  "rota": "/equipes/app-colaborador/metricas",
+  "url": "/equipes/app-colaborador/metricas",
+  "consoleErros": [],
+  "apiFalhas": [],
+  "apiLentas": [
+   "3005ms /api/conversas/novidades?desde=0.0.1796676828590"
+  ],
+  "status": 200,
+  "msLoad": 85,
+  "nav": {
+   "servidor": 38,
+   "html": 53,
+   "dom": 59
+  },
+  "msPronto": 3089,
+  "h1": "Métricas do app",
+  "altura": 1684,
+  "overflow": 0,
+  "final": "/equipes/app-colaborador/metricas"
+ }
+]
