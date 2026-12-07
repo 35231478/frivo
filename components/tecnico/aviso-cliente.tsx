@@ -10,6 +10,7 @@ import { toqueLeve } from "@/lib/haptico";
 import { useLiberarParaIniciar } from "@/components/tecnico/simultaneas";
 import { TITULO_LONGE, coordDaRota, distanciaLonge, textoLonge, type Longe } from "@/lib/tecnico/chegada-longe";
 import { permissaoLocalizacao, posicaoAtual } from "@/lib/tecnico/geo";
+import { leituraServeParaLocal, type PosicaoLocal } from "@/lib/tecnico/chegada-gps";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { chaveDiaBR } from "@/lib/fuso";
 import { EVENTOS_AVISO, avisoDoDia, ehDiaFuturo, linkWhatsappAviso, rotuloAviso, type AvisoTela, type EventoAviso, type TomAviso } from "@/lib/tecnico/aviso-cliente";
@@ -40,13 +41,13 @@ export function useToqueAviso(atividadeId: string) {
   const tocados = useRef(new Set<string>());
   const semSinal = estado.situacao === "offline" || (typeof navigator !== "undefined" && navigator.onLine === false);
 
-  const tocar = useCallback(async (evento: EventoAviso, longe?: Longe | null): Promise<boolean> => {
+  const tocar = useCallback(async (evento: EventoAviso, longe?: Longe | null, posicaoLocal?: PosicaoLocal | null): Promise<boolean> => {
     const marca = `${evento}|${chaveDiaBR(Date.now())}`;
     if (!motor || tocados.current.has(marca)) return false;
     tocados.current.add(marca);
     setTocando(evento);
     try {
-      await motor.registrar([{ tipo: "avisoCliente", atividadeId, dados: { evento, ...(longe && { longe }) } }]);
+      await motor.registrar([{ tipo: "avisoCliente", atividadeId, dados: { evento, ...(longe && { longe }), ...(posicaoLocal && { posicaoLocal }) } }]);
       if (semSinal && config.avisarCliente) toast("Horário registrado no aparelho. Sem sinal, o aviso só sai se ele voltar logo.", "info");
       return true;
     } catch {
@@ -77,13 +78,25 @@ async function chegadaLonge(rota: string | null | undefined): Promise<Longe | nu
 }
 
 /**
+ * Chegada pelo GPS (segunda rodada, item 5): a unidade da OS está sem posição no cadastro — a leitura do aparelho na
+ * hora do "Cheguei" vai junto do toque e o servidor grava na unidade (se ela ainda estiver sem). Só com "Rastrear
+ * localização dos técnicos" ligado e a localização JÁ permitida; leitura curta e só se o GPS for bom o bastante.
+ */
+async function posicaoParaOLocal(rastrear: boolean, semPosicao: boolean | undefined): Promise<PosicaoLocal | null> {
+  if (!rastrear || !semPosicao || (await permissaoLocalizacao()) !== "granted") return null;
+  const pos = await posicaoAtual(4000);
+  return leituraServeParaLocal(pos) ? { lat: pos.lat, lng: pos.lng, precisao: pos.precisao } : null;
+}
+
+/**
  * "A caminho" e "Cheguei" — os mesmos toques no card do Meu dia/Agenda e no rodapé da OS aberta antes de chegar.
  * N4 (decisão do Edione): OS de DIA FUTURO não tem os dois (`futuro`: a tela não mostra os botões; o toque, se vier,
  * não grava nada; o servidor também recusa). OS de dia passado (atrasada) pergunta antes (um toque por engano avisaria
  * o cliente). "Cheguei" registra a chegada e entra na OS: sem destino do QR, segue direto para o primeiro equipamento.
  */
-export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null; rota?: string | null }, depoisDeChegar?: { e?: string | null; inc?: string | null }) {
+export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null; rota?: string | null; localSemPosicao?: boolean }, depoisDeChegar?: { e?: string | null; inc?: string | null }) {
   const agora = useAgora();
+  const { config } = useTecnico();
   const { tocar, tocando } = useToqueAviso(c.atividadeId);
   // OS simultâneas (leva campo, item 18): "A caminho" já conta — a regra da empresa confere antes do toque
   const liberar = useLiberarParaIniciar();
@@ -99,9 +112,11 @@ export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null;
     // Longe do endereço da OS: avisa com a distância e pergunta (não bloqueia); confirmado, vai para o histórico da OS
     const longe = await chegadaLonge(c.rota);
     if (longe && !(await confirmar({ titulo: TITULO_LONGE, mensagem: textoLonge(longe.distanciaM), confirmarTexto: "Registrar chegada", cancelarTexto: "Voltar" }))) return;
+    // Unidade sem posição no cadastro: a do aparelho vai junto (só com o rastreamento da empresa ligado)
+    const posicaoLocal = await posicaoParaOLocal(config.rastrearLocalizacao, c.localSemPosicao);
     toqueLeve();
     // Entrar na OS é local: o toque fica no aparelho e a OS abre, com ou sem sinal
-    if (await tocar("CHEGOU", longe)) irPara({ ver: "os", a: c.atividadeId, ...(depoisDeChegar?.e || depoisDeChegar?.inc ? depoisDeChegar : { primeiro: true }) });
+    if (await tocar("CHEGOU", longe, posicaoLocal)) irPara({ ver: "os", a: c.atividadeId, ...(depoisDeChegar?.e || depoisDeChegar?.inc ? depoisDeChegar : { primeiro: true }) });
   }
   async function aCaminho() {
     if (!(await confirmarOutroDia("Avisar o cliente agora?"))) return;

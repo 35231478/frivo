@@ -776,6 +776,9 @@ model Configuracao {
   /// Rastrear a localização dos técnicos (Operações › Mapa). DESLIGADO por padrão: é dado sensível
   /// (LGPD) — sem ligar, o app não captura nada e o servidor recusa o que chegar
   appRastrearLocalizacao   Boolean @default(false) @map("app_rastrear_localizacao")
+  /// Chegada pelo GPS (segunda rodada, item 5): o raio em metros em que o app pergunta "Chegou a <unidade>?" (só com
+  /// o rastreamento ligado). 0 = sem a pergunta; 30 a 1000 (lib/tecnico/chegada-gps). Padrão de fábrica 150
+  appRaioChegadaM          Int     @default(150) @map("app_raio_chegada_m")
   /// Atividade esquecida em andamento: depois de quantas horas o app avisa o técnico e o sino avisa o gestor (1 a 24)
   appAlertaAndamentoHoras  Int     @default(4) @map("app_alerta_andamento_horas")
   /// O colaborador lança despesas de campo pelo app (foto do cupom; o escritório aprova). Ligada por padrão
@@ -1615,6 +1618,13 @@ model Unidade {
   cep          String?
   latitude     Float?
   longitude    Float?
+  /// Chegada pelo GPS (segunda rodada, item 5): de onde veio a posição. Vazio = do cadastro (escritório/endereço);
+  /// CHEGADA_APP = a primeira chegada confirmada pelo app a esta unidade sem posição (lib/tecnico/chegada-gps)
+  posicaoOrigem          String?   @map("posicao_origem")
+  /// Quando a posição veio do app (hora do "Cheguei"), quem tocou (usuário) e a precisão do GPS na leitura
+  posicaoRegistradaEm    DateTime? @map("posicao_registrada_em")
+  posicaoRegistradaPorId String?   @map("posicao_registrada_por_id")
+  posicaoPrecisaoM       Float?    @map("posicao_precisao_m")
   telefone     String?
   observacoes  String?
   /// Pedido do cliente nesta unidade: NAO | FATURAR | EXECUTAR; nulo = como o cliente (lib/pedido-cliente/regra)
