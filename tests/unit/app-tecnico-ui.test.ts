@@ -918,6 +918,9 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     await clicar($("[data-vista=equipamento] button"));
     await esperarAte(() => !!$("[data-vista=os]"), "na OS de novo");
     await concluirAtividade(); // outro equipamento por fazer: o principal é "Próximo"; concluir fica no "Mais ações"
+    // Item 14 (D3): com o outro por fazer, o Concluir pelo menu confirma antes ("Falta 1"); seguir abre o Concluir
+    expect($("[data-faltam-ao-concluir]")!.getAttribute("data-faltam-ao-concluir")).toBe("1");
+    await clicar($("[data-seguir-para-concluir]"));
     expect($("[data-pendencias]")).toBeNull();
     await clicar($("[data-confirmar-conclusao]"));
     await esperar();

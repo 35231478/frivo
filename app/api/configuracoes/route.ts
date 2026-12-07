@@ -38,6 +38,8 @@ const configuracaoSchema = z.object({
   osExigirQuestionario: z.boolean().optional(),
   osPermitirEdicaoConcluida: z.boolean().optional(),
   osExigirPrestacaoMaterial: z.boolean().optional(),
+  // A25: o previsto da OS gerada do orçamento vem dele
+  osPrevistoDoOrcamento: z.boolean().optional(),
   // App do colaborador (modo técnico) — por empresa
   appExibirDadosCliente: z.boolean().optional(),
   appExibirContatosCliente: z.boolean().optional(),

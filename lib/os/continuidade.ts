@@ -117,6 +117,33 @@ export function conflitosAoVincular(destinoId: string, equipamentoIds: readonly 
   return r;
 }
 
+/**
+ * Item 15 (A26 no app): onde cada equipamento da OS já conta, FORA da atividade `destinoId` — o selo "Feito em 05/12
+ * por Equipe B" da lista do app. A mesma regra do conflitosAoVincular (atividade não cancelada; atendido vale mais que
+ * em aberto), mas também para o que já está no destino (o "Atender de novo" que entrou de propósito). Atendido em mais
+ * de uma: a vez mais recente (`quando`: a hora em que foi feito; sem ela, a da atividade).
+ */
+export function ondeJaConta(destinoId: string, atividades: readonly AtividadeContinuidade[],
+  vinculos: readonly (VinculoContinuidade & { feitoEm?: Date | null })[]): ConflitoEquipamento[] {
+  const porId = new Map(atividades.map((a) => [a.id, a]));
+  const quando = (v: VinculoContinuidade & { feitoEm?: Date | null }) => {
+    const a = porId.get(v.atividadeId)!;
+    return (v.feitoEm ?? a.concluidaEm ?? a.criadoEm).getTime();
+  };
+  const r = new Map<string, { c: ConflitoEquipamento; t: number }>();
+  for (const v of vinculos) {
+    const a = porId.get(v.atividadeId);
+    if (!a || v.atividadeId === destinoId || a.status === "CANCELADA") continue;
+    const tipo = v.feito ? "ATENDIDO" : atividadeEmAberto(a.status) ? "EM_ABERTO" : null;
+    if (!tipo) continue;
+    const atual = r.get(v.equipamentoId);
+    const t = quando(v);
+    const melhor = !atual || (tipo === "ATENDIDO" && atual.c.tipo !== "ATENDIDO") || (tipo === atual.c.tipo && t > atual.t);
+    if (melhor) r.set(v.equipamentoId, { c: { equipamentoId: v.equipamentoId, atividadeId: v.atividadeId, tipo }, t });
+  }
+  return [...r.values()].map((x) => x.c);
+}
+
 /** "Split Sala já foi atendido na atividade "Preventiva". Para atender de novo, use Refazer." */
 export function mensagemConflito(c: ConflitoEquipamento, nomeEquipamento: string, tituloAtividade: string): string {
   return c.tipo === "ATENDIDO"

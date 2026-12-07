@@ -19,6 +19,7 @@ import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-
 import { agendarPush, notificarOsCancelada, notificarReagendamento } from "@/lib/push/eventos";
 import { estagioAutomatico, statusCorresponde } from "@/lib/os/status";
 import { lerPrazoDigitado } from "@/lib/os/prazo-execucao";
+import { lerPrevistoDigitado, PREVISTO_MAXIMO } from "@/lib/os/previsto-executado";
 import { travaIniciarOs } from "@/lib/pedido-cliente/server";
 import { diaCivilUTC, ehDiaCivil, instanteBR, partesBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
@@ -184,11 +185,15 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // O prazo de execução é um DIA (o "Prazo para finalizar"); a data prevista é agenda — campos diferentes
   const prazoDigitado = prazoExecucao === undefined ? undefined : lerPrazoDigitado(prazoExecucao);
   if (prazoExecucao !== undefined && prazoDigitado === undefined) return erroNoCampo("prazoExecucao", "Prazo para finalizar inválido.");
+  // A25: quantos equipamentos a OS deve atender (vazio = não informado)
+  const previstoDigitado = body.quantidadePrevista === undefined ? undefined : lerPrevistoDigitado(body.quantidadePrevista);
+  if (body.quantidadePrevista !== undefined && previstoDigitado === undefined)
+    return erroNoCampo("quantidadePrevista", `Informe um número inteiro de 1 a ${PREVISTO_MAXIMO}, ou deixe vazio.`);
 
   // Registro fechado (OS assinada pelo cliente, já faturada ou com nota emitida): os CAMPOS da OS
   // não mudam mais — a mesma trava das linhas, agora também para a gaveta "Editar OS". O status
   // continua livre (reabrir, concluir e o ajuste manual têm regra própria logo abaixo).
-  const CAMPOS_TRAVAVEIS = ["prioridade", "descricao", "observacoes", "unidadeId", "contratoId", "responsavelId", "previsaoConclusao", "prazoExecucao"] as const;
+  const CAMPOS_TRAVAVEIS = ["prioridade", "descricao", "observacoes", "unidadeId", "contratoId", "responsavelId", "previsaoConclusao", "prazoExecucao", "quantidadePrevista"] as const;
   if (CAMPOS_TRAVAVEIS.some((c) => body[c] !== undefined)) {
     const trava = await travaDasLinhasDaOs(id);
     if (trava) return NextResponse.json({ erro: trava }, { status: 409 });
@@ -254,6 +259,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (responsavelId !== undefined) data.responsavelId = responsavelId || null;
   if (previsaoConclusao !== undefined) data.previsaoConclusao = previsaoConclusao ? new Date(previsaoConclusao) : null;
   if (prazoDigitado !== undefined) data.prazoExecucao = prazoDigitado;
+  const previstoMudou = previstoDigitado !== undefined && previstoDigitado !== existente.quantidadePrevista;
+  if (previstoMudou) data.quantidadePrevista = previstoDigitado;
 
   // Começar pela OS: o cliente que exige o pedido dele antes da execução trava aqui também (lib/pedido-cliente)
   if (status === "EM_ANDAMENTO" && existente.status !== "EM_ANDAMENTO") {
@@ -283,6 +290,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
         acao: reabrindo ? "OS reaberta" : ajusteManual ? "Status ajustado manualmente" : "Status alterado",
         detalhes: `${existente.status} → ${status}`,
       },
+    });
+  }
+  // A25: quem mudou o previsto, e de quanto para quanto, fica no histórico
+  if (previstoMudou) {
+    const texto = (n: number | null) => (n === null ? "não informado" : String(n));
+    await prisma.osHistorico.create({
+      data: { ordemServicoId: id, usuarioId, acao: "Equipamentos previstos alterados", detalhes: `${texto(existente.quantidadePrevista)} → ${texto(previstoDigitado ?? null)}` },
     });
   }
   if (reabrindo) {

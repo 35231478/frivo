@@ -221,6 +221,21 @@ Substitui o que acima diz o contrário.
 - Regras: `lib/tecnico/fotos-minimas.ts`; servidor: `lib/execucao/fotos-minimas.ts`; tela:
   `components/tecnico/fotos-minimas.tsx`.
 
+## Concluir no menu e "Faltam N" (item 14, D3, 2ª rodada)
+
+- **"Concluir atividade" é o último item do "Mais ações" (⋯)** da OS, depois de Pausar, Precisa de orçamento e
+  Despesa. Aparece quando o botão principal é outro (Próximo, ou nenhum nas abas Materiais, Fotos e Extras); não
+  aparece pausada, encerrada como não concluída nem só para leitura.
+- **Com equipamento a fazer** (a regra do Próximo: nem atendido e completo, nem marcado como não atendido), o toque abre
+  antes a folha "Faltam N" ("Falta 1"): a linha "Ficam como não atendidos" com o (i), os cartões por bloco da lista da
+  OS com o chip, cada um um atalho para o equipamento, e embaixo "Seguir para concluir" e "Voltar" (neutros). Seguir
+  abre o Concluir de sempre.
+- **Sem a folha**: sem pendência, OS dispensada de equipamento, e quando o Concluir já trava (a trava lista o que falta).
+- **Ordem com as fotos mínimas**: primeiro "Faltam N" (os que ficariam sem atender), depois, dentro do Concluir,
+  "Faltam fotos" (os atendidos abaixo do mínimo). As duas listas nunca têm o mesmo equipamento.
+- Chip: "Feito" só no atendido e completo; o intocado é "A fazer" mesmo sem checklist.
+- Regras: `lib/tecnico/faltam-ao-concluir.ts`; tela: `components/tecnico/faltam-ao-concluir.tsx`.
+
 ## Tipo do equipamento no cadastro em campo (A16, item 8, 2ª rodada)
 
 - **Sem dúvida, sem pergunta**: o campo "Tipo de equipamento" já vem preenchido e, embaixo, em cinza, de onde veio:
@@ -298,6 +313,26 @@ Substitui o que acima diz o contrário.
 - O modelo é o do escritório (#461): operação `corrigirEquipamento` e `lib/equipamento/alteracoes-campo*`; o escritório
   confere em Equipamentos › Conferir cadastro. Regras do aparelho: `lib/tecnico/corrigir-equipamento.ts`; tela:
   `components/tecnico/corrigir-equipamento.tsx`. Prints: `docs/prints/app-corrigir-equipamento/`.
+
+## Continuidade entre equipes (A26 no app, item 15, 2ª rodada)
+
+- **Atendimento anterior**: um card na OS, logo abaixo da faixa da OS. Primeira linha: "Atendimento anterior" e a
+  data ("05/12") à direita; embaixo, quem fez em cinza e o recado (senão o resumo) em até 2 linhas. Sem frase: o
+  resto fica no detalhe, que abre no toque (folha com Atividade, Quem fez, Resumo e o Recado com quem e quando).
+  Só aparece com atividade anterior na OS ou com o recado da visita anterior desta mesma atividade.
+- **Falar com quem atendeu**: botão secundário no detalhe; abre a conversa da OS (o chat de sempre). Conversa só para
+  leitura: "Ver conversa da OS". Conversa da OS desligada na empresa: sem botão.
+- **Selo** do equipamento já feito em outra atividade da OS: texto cinza embaixo da linha do equipamento, sem
+  pílula: "Feito em 05/12 por Equipe B" (em aberto: "Em aberto com Ana"). Aparece na lista da OS, no "Da lista" e
+  no QR.
+- **Atender de novo (refazer)**: incluir o já feito pede confirmação com o selo de cada um; no QR, o botão principal
+  troca "Incluir e abrir" por "Atender de novo (refazer)". O vínculo recusado pelo servidor vira um card vermelho
+  (o das gravações recusadas) com o porquê e a barra dividida "Atender de novo (refazer)" / "Deixar de fora". Nada trava sem
+  dizer por quê.
+- **Recado para a próxima equipe**: campo opcional (até 1000 caracteres, com Ditar e a contagem só perto do fim) no
+  "Encerrar a visita" do impedimento e no Concluir quando fica equipamento não atendido. Vai pela fila, sem sinal.
+- Regras: `lib/tecnico/continuidade.ts`; servidor: `lib/os/continuidade-server.ts` (PR #455); tela:
+  `components/tecnico/continuidade.tsx`.
 
 ## Câmera do equipamento: antes e depois automático (A1)
 

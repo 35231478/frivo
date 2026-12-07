@@ -5,14 +5,17 @@
  *  - "Pausar atividade": motivo obrigatório da lista da empresa (Configurações › Motivos de pausa); observação e foto
  *    opcionais (o "Outro" pede o texto). A foto vai para as fotos do serviço com a legenda "Pausa — <motivo>".
  *  - Pausada: a faixa diz o motivo e há quanto tempo; "Retomar" volta para a execução. Impedimento também permite
- *    "Encerrar a visita: não concluída" (precisa voltar: o escritório reagenda, com o motivo).
+ *    "Encerrar a visita: não concluída" (precisa voltar: o escritório reagenda, com o motivo). Item 15 (A26): antes de
+ *    encerrar, o "Recado para a próxima equipe" (opcional), que vai pela fila junto.
  */
 import { useEffect, useState } from "react";
 import { PauseCircle, PlayCircle, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
-import { confirmar, toast } from "@/components/ui/avisos";
+import { toast } from "@/components/ui/avisos";
 import { BotaoDitar, BotaoFoto, Miniatura } from "@/components/tecnico/captura";
+import { CampoRecado } from "@/components/tecnico/continuidade";
+import { opsDoRecado } from "@/lib/tecnico/continuidade";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { useLiberarParaIniciar } from "@/components/tecnico/simultaneas";
 import { MOTIVOS_PADRAO, OBSERVACAO_MAX, duracaoCurta, problemaDaPausa, type MotivoPausaTela } from "@/lib/pausas/regras";
@@ -56,6 +59,7 @@ export function FaixaPausa({ x, registrar, semRetomar }: { x: ExecucaoTela; regi
   const agora = useMinuto();
   const { retomar, gravando: retomando } = useRetomar(x, registrar);
   const [encerrando, setEncerrando] = useState(false);
+  const [perguntando, setPerguntando] = useState(false);
   const gravando = retomando || encerrando;
   if (x.naoConcluida) {
     return (
@@ -67,11 +71,12 @@ export function FaixaPausa({ x, registrar, semRetomar }: { x: ExecucaoTela; regi
   const p = x.pausa;
   if (!p) return null;
   const atividadeId = x.atividade.id;
-  async function encerrar() {
-    if (!(await confirmar({ titulo: "Encerrar a visita como não concluída?", mensagem: `“${p!.motivo}”: o escritório vai reagendar a visita.`, perigo: true, confirmarTexto: "Encerrar visita" }))) return;
+  // Item 15 (A26): encerrar pede, antes, o "Recado para a próxima equipe" (opcional), que vai na fila junto
+  async function encerrar(recado: string) {
+    setPerguntando(false);
     setEncerrando(true);
     try {
-      await registrar([{ tipo: "naoConcluida", atividadeId, dados: { pausaClientId: p!.clientId } }]);
+      await registrar([...opsDoRecado(atividadeId, recado), { tipo: "naoConcluida", atividadeId, dados: { pausaClientId: p!.clientId } }]);
       toast(semSinal() ? "Visita encerrada no aparelho: sobe quando houver sinal." : "Visita encerrada como não concluída. O escritório vai reagendar.");
     } finally { setEncerrando(false); }
   }
@@ -94,12 +99,32 @@ export function FaixaPausa({ x, registrar, semRetomar }: { x: ExecucaoTela; regi
         </button>
       )}
       {p.impedimento && (
-        <button type="button" onClick={encerrar} disabled={gravando} data-encerrar-nao-concluida
+        <button type="button" onClick={() => setPerguntando(true)} disabled={gravando} data-encerrar-nao-concluida
           className="w-full rounded-card border border-atrasado/30 bg-white text-atrasado-texto py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target disabled:opacity-50">
           <XCircle className="w-4 h-4" aria-hidden /> Encerrar a visita: não concluída (precisa voltar)
         </button>
       )}
+      {perguntando && <ModalEncerrarVisita motivo={p.motivo} onFechar={() => setPerguntando(false)} onEncerrar={(recado) => void encerrar(recado)} />}
     </section>
+  );
+}
+
+/**
+ * "Encerrar a visita como não concluída?" — item 15 (A26): com o "Recado para a próxima equipe" (opcional, com Ditar).
+ * Cancelar não grava nada; o recado vazio não vai.
+ */
+function ModalEncerrarVisita({ motivo, onFechar, onEncerrar }: { motivo: string; onFechar: () => void; onEncerrar: (recado: string) => void }) {
+  const [recado, setRecado] = useState("");
+  return (
+    <Modal aberto titulo="Encerrar a visita como não concluída?" onFechar={onFechar}>
+      <div className="space-y-4" data-modal-encerrar-visita>
+        <p className="text-sm text-ink" data-motivo-encerrar>“{motivo}”: o escritório vai reagendar a visita.</p>
+        <CampoRecado valor={recado} onChange={setRecado} />
+        <button type="button" onClick={() => onEncerrar(recado)} data-confirmar-encerrar
+          className="w-full rounded-card bg-atrasado text-white py-4 text-base font-bold touch-target">Encerrar visita</button>
+        <button type="button" onClick={onFechar} data-cancelar-encerrar className="w-full rounded-card border border-surface-border bg-white py-3 font-semibold text-ink touch-target">Cancelar</button>
+      </div>
+    </Modal>
   );
 }
 
