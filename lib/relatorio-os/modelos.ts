@@ -111,6 +111,11 @@ export function higienizacaoSalva(valor: unknown): DadosHigienizacao {
   return Object.fromEntries(CAMPOS_HIGIENIZACAO.map((c) => [c, texto(o[c], maximo(c))])) as unknown as DadosHigienizacao;
 }
 
+/** R12: os campos do "Produto aplicado" e o rótulo de cada um, na página e no PDF (o método sai embaixo) */
+export const CAMPOS_PRODUTO_APLICADO = [
+  { campo: "produto", rotulo: "Produto" }, { campo: "fabricante", rotulo: "Fabricante" }, { campo: "registro", rotulo: "Registro na Anvisa" },
+] as const;
+
 /** Um material lançado na OS, com o que o cadastro do produto tem (A17) */
 export interface MaterialComRegistro { nome: string; fabricante?: string | null; registro?: string | null }
 const juntar = (vs: (string | null)[]) => { const u = [...new Set(vs.filter((v): v is string => !!v))]; return u.length ? u.join("; ").slice(0, MAX_TEXTO_HIGIENIZACAO) : null; };
