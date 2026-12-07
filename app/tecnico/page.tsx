@@ -12,6 +12,7 @@ import { AppDesligado } from "@/components/tecnico/app-desligado";
 import { resumoPorteiro } from "@/lib/checklist-diario/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
+import { situacaoPrimeiroAcesso } from "@/lib/tecnico/primeiro-acesso-server";
 
 export const metadata: Metadata = { title: "Meu dia" };
 
@@ -51,6 +52,11 @@ export default async function TecnicoPage() {
   const noDesempenho = !!tecnico && (await temModulo(u.empresaId, "desempenho")) && (await prisma.desempenhoParticipante.count({ where: { tecnicoId: tecnico.id, empresaId: u.empresaId } })) > 0;
   // Foto de perfil: a de "Meus dados"; sem ela, a do cadastro do colaborador; sem nenhuma, o app mostra as iniciais
   const avatar = db?.avatar || colaborador?.avatar || null;
+  // A13: o primeiro acesso guiado (só as marcas do que já foi feito; o guia decide no aparelho). Desligado pela
+  // empresa: nada é lido e o guia não existe. Erro na leitura: sem o guia nesta abertura (nunca trava o app)
+  const primeiroAcesso = configApp.primeiroAcesso.ativo
+    ? await situacaoPrimeiroAcesso({ empresaId: u.empresaId, usuarioId: u.id, tecnicoId: tecnico?.id ?? null, trocarSenha: u.trocarSenha === true, config: configApp }).catch(() => null)
+    : null;
   return (
     <AuthSessionProvider session={session}>
       {/* Fora do layout do painel: as permissões da tela (ex.: "concluir sem equipamento") vêm daqui */}
@@ -58,6 +64,7 @@ export default async function TecnicoPage() {
         <AppTecnico
           config={comMapa ? configApp : { ...configApp, rastrearLocalizacao: false }}
           porteiro={porteiro}
+          primeiroAcesso={primeiroAcesso}
           usuario={{
             id: u.id, nome: u.name ?? "", email: u.email ?? "", empresaNome: u.empresaNome ?? "",
             podeGravar: pode(u.permissoes, "ordens", "editar", u.role) || pode(u.permissoes, "ordens", "concluir", u.role),

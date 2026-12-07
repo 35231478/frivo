@@ -35,6 +35,8 @@ import type { ResumoPorteiro } from "@/lib/checklist-diario/regras";
 import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
 import { SaidasDaTrava } from "@/components/tecnico/sair";
 import { faltaNoFundoAgora } from "@/lib/tecnico/fundo-da-tela";
+import { GuiaPrimeiroAcesso, ProvedorPrimeiroAcesso, usePrimeiroAcesso } from "@/components/tecnico/primeiro-acesso";
+import { guiaAbre, type PrimeiroAcessoServidor } from "@/lib/tecnico/primeiro-acesso";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
 
@@ -53,16 +55,20 @@ const NAV_DESEMPENHO = { ver: "desempenho" as const, rotulo: "Desempenho", Icone
  * execução da OS. Navegação mínima — sem o menu do sistema. Tudo o que ele grava fica no aparelho e
  * sobe sozinho; o indicador no topo diz se está offline, sincronizando ou sincronizado.
  */
-export function AppTecnico({ usuario, config, perfilInicial, porteiro = null }: {
+export function AppTecnico({ usuario, config, perfilInicial, porteiro = null, primeiroAcesso = null }: {
   usuario: UsuarioApp; config: ConfigApp; perfilInicial: PerfilInicial;
   /** Checklist de veículo obrigatório (o "porteiro"): null = este colaborador não tem */
   porteiro?: ResumoPorteiro | null;
+  /** A13: o que o servidor sabe do primeiro acesso deste colaborador (só marcas); null = sem o guia */
+  primeiroAcesso?: PrimeiroAcessoServidor | null;
 }) {
   return (
     <ProvedorTecnico usuario={usuario} config={config}>
       {/* Hotfix push: refaz a inscrição feita com outra chave e devolve ao servidor a que ele apagou (sem pedir nada) */}
       <SincronizarPush />
-      <Casca perfilInicial={perfilInicial} resumoPorteiro={porteiro} />
+      <ProvedorPrimeiroAcesso servidor={primeiroAcesso}>
+        <Casca perfilInicial={perfilInicial} resumoPorteiro={porteiro} />
+      </ProvedorPrimeiroAcesso>
     </ProvedorTecnico>
   );
 }
@@ -98,6 +104,19 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   // Checklist do veículo obrigatório: nos dias de checklist, a única tela até fazer (ou "não vou usar")
   const porteiro = usePorteiro(resumoPorteiro);
   const travadoPorteiro = !travadoLoc && !!resumoPorteiro && (porteiro.aberto || porteiro.carregando);
+  // A13: o primeiro acesso guiado. Abre só no Meu dia, sem atividade em andamento no aparelho e fora das travas; aberto,
+  // fica na frente (como as travas, sem a barra de baixo) até acabar o que falta. Se aparecer atividade em andamento
+  // (a lista do dia chegou depois), ele sai da frente: nunca interrompe o serviço
+  const pa = usePrimeiroAcesso();
+  const [guiaAberto, setGuiaAberto] = useState(false);
+  const outraTrava = travadoLoc || travadoPorteiro || !motor;
+  const podeAbrirGuia = !!pa && guiaAbre({ ativo: pa.regras.ativo, passos: pa.passos, emAndamento: pa.emAndamento, noMeuDia: !vista || vista.ver === "dia", travado: outraTrava });
+  const guiaSai = !pa || !pa.passos.length || pa.emAndamento !== false || outraTrava;
+  useEffect(() => {
+    if (podeAbrirGuia) setGuiaAberto(true);
+    else if (guiaSai) setGuiaAberto(false);
+  }, [podeAbrirGuia, guiaSai]);
+  const travadoGuia = guiaAberto && !guiaSai;
   // A8 (auditoria 05/12): o indicador do topo conta também o checklist do veículo (fila própria) e a recusa dele
   const checklist = { pendentes: resumoPorteiro ? porteiro.pendentes : 0, erro: resumoPorteiro ? porteiro.erro : null };
   const estadoApp = comChecklistDoVeiculo(estado, checklist);
@@ -113,9 +132,9 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   const area = useAreaVisivel();
   const topo = useRef<HTMLElement>(null);
   const barra = useRef<HTMLElement>(null);
-  const semBarra = travadoPorteiro || area.teclado;
+  const semBarra = travadoPorteiro || travadoGuia || area.teclado;
   // T1 (19): a OS (e o equipamento e o checklist dentro dela) é tela interna: a barra fina no lugar do cabeçalho
-  const interna = vista?.ver === "os" && !travadoLoc && !travadoPorteiro && !(semBanco && !motor);
+  const interna = vista?.ver === "os" && !travadoLoc && !travadoPorteiro && !travadoGuia && !(semBanco && !motor);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const raiz = document.documentElement;
@@ -192,7 +211,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
       <main className="max-w-2xl mx-auto px-4 pt-4" style={{ paddingBottom: "calc(var(--tec-barra, 6rem) + 1rem)" }}>
         {/* N3 (decisão do Edione): com a trava na frente, Perfil › Sincronização abre por cima dela (o indicador do topo
             e o botão da trava levam para lá); o voltar da Sincronização devolve à trava */}
-        {(travadoLoc || travadoPorteiro) && vista?.ver === "perfil" && vista.sec === "sincronizacao"
+        {(travadoLoc || travadoPorteiro || travadoGuia) && vista?.ver === "perfil" && vista.sec === "sincronizacao"
           ? <Conteudo vista={vista} perfilInicial={perfilInicial} erroChecklist={checklist.erro} pendentesChecklist={checklist.pendentes} dispensarErroChecklist={porteiro.dispensarErro} />
           : travadoLoc
           ? <BloqueioLocalizacao estado={loc.estado} onTentar={loc.tentar}><SaidasDaTrava estado={estadoApp} className="mt-3" /></BloqueioLocalizacao>
@@ -203,6 +222,8 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
                 {/* N3: a saída da trava do checklist do veículo (Sincronização e Sair), no fim, discreta */}
                 <SaidasDaTrava estado={estadoApp} className="mt-6" />
               </>)
+            // A13: o primeiro acesso guiado, com as mesmas saídas das travas (Sincronização e Sair), no fim
+            : travadoGuia ? <GuiaPrimeiroAcesso rodape={<SaidasDaTrava estado={estadoApp} className="mt-6" />} />
             // B11 (auditoria 05/12): sem o banco do aparelho o motor nunca liga — antes, o "carregando" ficava para sempre
             : semBanco && !motor ? <SemArmazenamento />
             : !vista || !motor ? <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div> : (

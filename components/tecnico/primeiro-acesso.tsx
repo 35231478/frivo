@@ -1,0 +1,683 @@
+"use client";
+
+/**
+ * A13 — PRIMEIRO ACESSO GUIADO no app do técnico (segunda rodada, item 6). Regras em lib/tecnico/primeiro-acesso.
+ *
+ *  - `ProvedorPrimeiroAcesso`: junta o que o servidor sabe (props da página: só marcas), o que o aparelho guardou
+ *    (IndexedDB) e o que o aparelho diz agora (permissões, notificações, instalação) numa lista só, com a situação de
+ *    cada item. Também diz se há atividade em andamento no aparelho (a mesma leitura das OS simultâneas).
+ *  - `GuiaPrimeiroAcesso`: o passo a passo, só com o que falta, no lugar do Meu dia (a casca decide quando).
+ *  - `TelaPrimeiroAcesso`: Perfil › Primeiro acesso, a situação de cada item; tocar abre o passo dele.
+ *
+ * UM JEITO SÓ: cada passo usa o que já existe — a assinatura é a "Minha assinatura" do Perfil; a foto, a mesma rota
+ * e o mesmo recorte de "Meus dados"; as notificações e a instalação, as mesmas funções do cartão dos primeiros dias;
+ * os dados de pagamento, a mesma tela só leitura; "Avisar o escritório" é uma mensagem no chat (a fila de sempre,
+ * sem OS). A senha provisória já é trocada antes de o app abrir (lib/acesso/troca-obrigatoria).
+ */
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Bell, Camera, Check, ChevronRight, Download, KeyRound, Landmark, Loader2, MapPin, PenLine, RefreshCw, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { toast } from "@/components/ui/avisos";
+import { Dica } from "@/components/ui/dica";
+import { registrarVoltar } from "@/components/ui/camadas";
+import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
+import { cn } from "@/lib/utils";
+import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { BotaoVoltar, CARTAO, GrupoApp, PILHA, TITULO_TELA } from "@/components/tecnico/grade";
+import { MinhaAssinatura } from "@/components/tecnico/minha-assinatura";
+import { DadosPagamentoApp } from "@/components/tecnico/dados-pagamento-app";
+import { leituraDoAparelho } from "@/components/tecnico/simultaneas";
+import { redimensionar } from "@/components/perfil/perfil-client";
+import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
+import { permissaoLocalizacao, posicaoAtual } from "@/lib/tecnico/geo";
+import { abrirCamera, causaSemCamera, pararCamera } from "@/lib/qr/leitor";
+import { appInstalado, ativarNesteAparelho, estadoDoAparelho, type EstadoPush } from "@/lib/push";
+import { CHAVE_PRIMEIROS_DIAS, TEXTO_PASSO, type GuardadoPrimeirosDias } from "@/lib/tecnico/primeiros-dias";
+import { SEM_OS } from "@/lib/tecnico/despesas";
+import { novoClientId } from "@/lib/tecnico/offline/motor";
+import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
+import {
+  AVISO_MIN, CHAVE_PRIMEIRO_ACESSO, PORQUE_PASSO, PRIMEIRO_ACESSO_VAZIO, REGRAS_PRIMEIRO_ACESSO_PADRAO, ROTULO_ITEM, ROTULO_SITUACAO, TITULO_PASSO,
+  linhasLgpd, listaPrimeiroAcesso, mensagemAoEscritorio, passosDoGuia, resumoDoPerfil, situacaoDaPermissao, situacaoDasNotificacoes, textoLgpd, versaoLgpd,
+  type EntradaLgpd, type GuardadoPrimeiroAcesso, type ItemNaLista, type ItemPrimeiroAcesso, type PrimeiroAcessoServidor, type RegrasPrimeiroAcesso,
+  type SituacaoItem,
+} from "@/lib/tecnico/primeiro-acesso";
+
+interface EventoInstalar extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> }
+
+type EstadoPermissao = PermissionState | "indisponivel" | "sem-suporte";
+interface Aparelho { localizacao: EstadoPermissao; camera: EstadoPermissao; push: EstadoPush; instalado: boolean }
+
+/** A permissão da câmera (sem a API de câmera: sem suporte; sem a Permissions API para câmera: indisponível) */
+export async function permissaoCamera(): Promise<EstadoPermissao> {
+  if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return "sem-suporte";
+  if (!("permissions" in navigator) || !navigator.permissions?.query) return "indisponivel";
+  try {
+    return (await navigator.permissions.query({ name: "camera" as PermissionName })).state;
+  } catch {
+    return "indisponivel";
+  }
+}
+
+async function lerAparelho(): Promise<Aparelho> {
+  const semGps = typeof navigator === "undefined" || !navigator.geolocation;
+  const [localizacao, camera, push] = await Promise.all([
+    semGps ? Promise.resolve<EstadoPermissao>("sem-suporte") : permissaoLocalizacao(),
+    permissaoCamera(),
+    estadoDoAparelho().catch((): EstadoPush => ({ situacao: "desligado" })),
+  ]);
+  return { localizacao, camera, push, instalado: appInstalado() };
+}
+
+const iphone = () => typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent);
+
+interface Contexto {
+  regras: RegrasPrimeiroAcesso;
+  servidor: PrimeiroAcessoServidor;
+  /** Todos os itens desta pessoa, com a situação (null = ainda lendo o aparelho) */
+  lista: ItemNaLista[] | null;
+  /** Os passos que o guia mostra agora */
+  passos: ItemNaLista[];
+  /** Há atividade em andamento (sem pausa) no aparelho? null = ainda lendo */
+  emAndamento: boolean | null;
+  aparelho: Aparelho | null;
+  entradaLgpd: EntradaLgpd;
+  /** Guarda no aparelho (feito, permissão dada, "Agora não") */
+  marcar: (m: Partial<GuardadoPrimeiroAcesso>) => Promise<void>;
+  /** "Agora não" num recomendado (guardado no aparelho) */
+  dispensar: (item: ItemPrimeiroAcesso) => Promise<void>;
+  /** "Fazer depois" num obrigatório que precisava de sinal (só nesta abertura do app) */
+  adiar: (item: ItemPrimeiroAcesso) => void;
+  /** Lê de novo o aparelho (depois de permitir, ou ao voltar das configurações do celular) */
+  reler: () => void;
+  /** Registro que vai ao servidor (fila sem OS); com `aviso`, também a mensagem ao escritório no chat */
+  registrar: (r: { item: "DADOS" | "PIX" | "LGPD"; resultado: "CONFERIDO" | "AVISOU" | "CIENTE"; versao?: string; texto?: string }) => Promise<string | null>;
+  /** O pedido de instalação do navegador (Android/Chrome), quando ele ofereceu */
+  instalar: (() => Promise<void>) | null;
+}
+
+const Ctx = createContext<Contexto | null>(null);
+
+/** O contexto do primeiro acesso (null fora do provedor: peças soltas e testes antigos não mudam) */
+export function usePrimeiroAcesso(): Contexto | null {
+  return useContext(Ctx);
+}
+
+export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: PrimeiroAcessoServidor | null; children: React.ReactNode }) {
+  const { motor, config, usuario, avatar, estado } = useTecnico();
+  const regras = config.primeiroAcesso ?? REGRAS_PRIMEIRO_ACESSO_PADRAO;
+  const srv = servidor ?? PRIMEIRO_ACESSO_VAZIO;
+  const ativo = regras.ativo && !!servidor;
+  const [guardado, setGuardado] = useState<GuardadoPrimeiroAcesso | null>(null);
+  const [aparelho, setAparelho] = useState<Aparelho | null>(null);
+  const [adiados, setAdiados] = useState<string[]>([]);
+  const [emAndamento, setEmAndamento] = useState<boolean | null>(null);
+  const [evento, setEvento] = useState<EventoInstalar | null>(null);
+  const [leitura, setLeitura] = useState(0);
+  const reler = useCallback(() => setLeitura((n) => n + 1), []);
+
+  // O que o aparelho guardou
+  useEffect(() => {
+    if (!motor || !ativo) return;
+    let vivo = true;
+    void motor.banco.ler<GuardadoPrimeiroAcesso>(CHAVE_PRIMEIRO_ACESSO).catch(() => null).then((g) => { if (vivo) setGuardado(g ?? {}); });
+    return () => { vivo = false; };
+  }, [motor, ativo]);
+
+  // O que o aparelho diz agora; de novo quando o app volta à frente (a pessoa foi liberar nas configurações)
+  useEffect(() => {
+    if (!ativo) return;
+    let vivo = true;
+    void lerAparelho().then((a) => { if (vivo) setAparelho(a); });
+    const aoMostrar = () => { if (document.visibilityState === "visible") reler(); };
+    document.addEventListener("visibilitychange", aoMostrar);
+    return () => { vivo = false; document.removeEventListener("visibilitychange", aoMostrar); };
+  }, [ativo, leitura, reler]);
+
+  // O pedido de instalação do navegador chega uma vez, cedo: guardado aqui para o passo "Instale o app"
+  useEffect(() => {
+    if (!ativo) return;
+    const aoPrompt = (e: Event) => { e.preventDefault(); setEvento(e as EventoInstalar); };
+    const aoInstalar = () => reler();
+    window.addEventListener("beforeinstallprompt", aoPrompt);
+    window.addEventListener("appinstalled", aoInstalar);
+    return () => { window.removeEventListener("beforeinstallprompt", aoPrompt); window.removeEventListener("appinstalled", aoInstalar); };
+  }, [ativo, reler]);
+
+  // Atividade em andamento no aparelho (a mesma leitura das OS simultâneas). Sem a lista do dia ainda e com sinal, ela
+  // é baixada antes de decidir: o guia nunca abre por cima de quem tem serviço começado no servidor.
+  const baixou = useRef(false);
+  useEffect(() => {
+    if (!motor || !ativo) return;
+    let vivo = true;
+    void (async () => {
+      let r = await leituraDoAparelho(motor).catch(() => null);
+      const semLista = !(await motor.banco.ler("meuDia").catch(() => null));
+      if (semLista && !baixou.current && typeof navigator !== "undefined" && navigator.onLine !== false) {
+        baixou.current = true;
+        await motor.baixarLista("meuDia", "/api/tecnico/meu-dia").catch(() => null);
+        r = await leituraDoAparelho(motor).catch(() => null);
+      }
+      if (vivo) setEmAndamento(r ? r.ocupadas.length > 0 : null);
+    })();
+    return () => { vivo = false; };
+  }, [motor, ativo, estado.versao, leitura]);
+
+  const marcar = useCallback(async (m: Partial<GuardadoPrimeiroAcesso>) => {
+    const novo = { ...(guardado ?? {}), ...m };
+    setGuardado(novo);
+    await motor?.banco.gravar(CHAVE_PRIMEIRO_ACESSO, novo).catch(() => {});
+  }, [guardado, motor]);
+
+  const dispensar = useCallback(async (item: ItemPrimeiroAcesso) => {
+    await marcar({ dispensados: [...new Set([...(guardado?.dispensados ?? []), item])] });
+    // Um jeito só: o "Agora não" das notificações e da instalação vale também para o cartão dos primeiros dias
+    if ((item === "notificacoes" || item === "instalar") && motor) {
+      const d = await motor.banco.ler<GuardadoPrimeirosDias>(CHAVE_PRIMEIROS_DIAS).catch(() => null);
+      await motor.banco.gravar(CHAVE_PRIMEIROS_DIAS, { ...(d ?? { desde: Date.now() }), dispensado: true }).catch(() => {});
+    }
+  }, [guardado, marcar, motor]);
+
+  const adiar = useCallback((item: ItemPrimeiroAcesso) => setAdiados((a) => [...new Set([...a, item])]), []);
+
+  const entradaLgpd: EntradaLgpd = useMemo(() => ({
+    empresa: usuario.empresaNome, rastrearLocalizacao: config.rastrearLocalizacao, exigirLocalizacao: config.exigirLocalizacao,
+    marcaDaguaCoordenadas: config.marcaDagua && config.marcaDaguaCoordenadas, lancarDespesas: config.lancarDespesas, pix: srv.pixAplica,
+    textoEmpresa: regras.textoLgpd,
+  }), [usuario.empresaNome, config, srv.pixAplica, regras.textoLgpd]);
+  const versao = useMemo(() => versaoLgpd(textoLgpd(entradaLgpd)), [entradaLgpd]);
+
+  const registrar = useCallback(async (r: { item: "DADOS" | "PIX" | "LGPD"; resultado: "CONFERIDO" | "AVISOU" | "CIENTE"; versao?: string; texto?: string }) => {
+    if (!motor) return MSG_SEM_ESPACO;
+    try {
+      await motor.registrar([
+        // "Avisar o escritório": a mensagem vai na conversa do técnico com o escritório (sem OS), pela fila de sempre
+        ...(r.resultado === "AVISOU" && r.item !== "LGPD" ? [{ tipo: "comentario" as const, atividadeId: SEM_OS, dados: { clientId: novoClientId(), texto: mensagemAoEscritorio(r.item, r.texto ?? "") } }] : []),
+        { tipo: "primeiroAcesso" as const, atividadeId: SEM_OS, dados: { clientId: novoClientId(), item: r.item, resultado: r.resultado, ...(r.versao && { versao: r.versao }), ...(r.texto && { texto: r.texto }) } },
+      ]);
+    } catch {
+      return MSG_SEM_ESPACO; // o aparelho não guardou: nunca finge que registrou
+    }
+    await marcar(r.item === "DADOS" ? { dados: Date.now() } : r.item === "PIX" ? { pix: Date.now() } : { lgpdVersao: r.versao });
+    return null;
+  }, [motor, marcar]);
+
+  const instalar = useMemo(() => (evento ? async () => {
+    await evento.prompt();
+    await evento.userChoice.catch(() => null);
+    setEvento(null);
+    reler();
+  } : null), [evento, reler]);
+
+  const lista = useMemo(() => {
+    if (!ativo) return [];
+    if (!guardado || !aparelho) return null;
+    const g = guardado;
+    const s: Partial<Record<ItemPrimeiroAcesso, SituacaoItem>> = {
+      dados: srv.dados || g.dados ? "feito" : "falta",
+      senha: srv.trocarSenha ? "falta" : "feito",
+      assinatura: !srv.temColaborador ? "indisponivel" : srv.assinatura || g.assinatura ? "feito" : "falta",
+      localizacao: situacaoDaPermissao(aparelho.localizacao, !!g.localizacao),
+      camera: situacaoDaPermissao(aparelho.camera, !!g.camera),
+      lgpd: srv.lgpdVersao === versao || g.lgpdVersao === versao ? "feito" : "falta",
+      pix: srv.pix || g.pix ? "feito" : "falta",
+      notificacoes: situacaoDasNotificacoes(aparelho.push.situacao),
+      instalar: aparelho.instalado ? "feito" : "falta",
+      foto: avatar ? "feito" : "falta",
+    };
+    return listaPrimeiroAcesso(regras, s, { pix: srv.pixAplica });
+  }, [ativo, guardado, aparelho, srv, versao, avatar, regras]);
+
+  const passos = useMemo(() => (lista ? passosDoGuia(lista, { dispensados: guardado?.dispensados, adiados }) : []), [lista, guardado?.dispensados, adiados]);
+
+  const valor = useMemo<Contexto>(() => ({
+    regras: { ...regras, ativo }, servidor: srv, lista, passos, emAndamento, aparelho, entradaLgpd, marcar, dispensar, adiar, reler, registrar, instalar,
+  }), [regras, ativo, srv, lista, passos, emAndamento, aparelho, entradaLgpd, marcar, dispensar, adiar, reler, registrar, instalar]);
+  return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
+}
+
+/* ───────── o guia ───────── */
+
+const ICONE: Record<ItemPrimeiroAcesso, LucideIcon> = {
+  dados: UserRound, senha: KeyRound, assinatura: PenLine, localizacao: MapPin, camera: Camera, lgpd: ShieldCheck, pix: Landmark,
+  notificacoes: Bell, instalar: Download, foto: UserRound,
+};
+/** Os passos que precisam do servidor na hora (sem sinal, o obrigatório pode ficar para depois) */
+const PRECISA_DE_SINAL: ReadonlySet<ItemPrimeiroAcesso> = new Set(["dados", "assinatura", "pix", "foto", "notificacoes"]);
+
+const BOTAO_PRINCIPAL = "w-full rounded-card bg-acento text-white min-h-[48px] py-3 text-base font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50 touch-target";
+const BOTAO_SECUNDARIO = "w-full rounded-card border border-surface-border bg-white text-ink min-h-[48px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 touch-target";
+const BOTAO_DISCRETO = "w-full min-h-[44px] text-sm font-semibold text-ink-muted inline-flex items-center justify-center touch-target";
+
+function useOnline(): boolean {
+  const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine !== false);
+  useEffect(() => {
+    const sim = () => setOnline(true), nao = () => setOnline(false);
+    window.addEventListener("online", sim);
+    window.addEventListener("offline", nao);
+    return () => { window.removeEventListener("online", sim); window.removeEventListener("offline", nao); };
+  }, []);
+  return online;
+}
+
+/**
+ * O GUIA: um passo por vez, só o que falta (obrigatórios primeiro). O recomendado tem "Agora não"; o obrigatório não,
+ * a não ser que precise de sinal e não haja ("Fazer depois", só nesta abertura). `rodape`: as saídas da trava
+ * (Sincronização e Sair), as mesmas das outras travas.
+ */
+export function GuiaPrimeiroAcesso({ rodape }: { rodape?: React.ReactNode }) {
+  const pa = usePrimeiroAcesso();
+  const online = useOnline();
+  const [falhou, setFalhou] = useState<ItemPrimeiroAcesso | null>(null);
+  // O total é o do momento em que o guia abriu: "Passo 2 de 5" não volta para "1 de 4" quando um passo termina
+  const total = useRef(0);
+  const passos = pa?.passos ?? [];
+  if (passos.length > total.current) total.current = passos.length;
+  if (!pa || !passos.length) return null;
+  const atual = passos[0];
+  const n = total.current - passos.length + 1;
+  const podeDepois = atual.modo === "OBRIGATORIO" && PRECISA_DE_SINAL.has(atual.item) && (!online || falhou === atual.item);
+  return (
+    <div className="space-y-4 pb-2" data-guia-primeiro-acesso data-passo={atual.item}>
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <span className="font-semibold text-ink-muted" data-rotulo-guia>Primeiro acesso</span>
+          <span className="font-semibold text-ink tabular-nums" data-contador-guia>{n} de {total.current}</span>
+        </div>
+        <div className="h-1.5 rounded-full bg-surface-linha overflow-hidden" aria-hidden>
+          <div className="h-full rounded-full bg-acento transition-[width]" style={{ width: `${Math.round(((n - 1) / total.current) * 100)}%` }} />
+        </div>
+      </div>
+      <h1 className={cn(TITULO_TELA, "flex items-center gap-2")} data-titulo-passo>
+        {TITULO_PASSO[atual.item]}
+        <Dica texto={PORQUE_PASSO[atual.item]} rotulo={TITULO_PASSO[atual.item]} lado="esquerda" />
+      </h1>
+      <PassoPrimeiroAcesso key={atual.item} item={atual.item} situacao={atual.situacao} aoFalhar={() => setFalhou(atual.item)} />
+      {atual.modo === "RECOMENDADO" && (
+        <button type="button" onClick={() => void pa.dispensar(atual.item)} className={BOTAO_DISCRETO} data-agora-nao>Agora não</button>
+      )}
+      {podeDepois && (
+        <button type="button" onClick={() => pa.adiar(atual.item)} className={BOTAO_DISCRETO} data-fazer-depois>Fazer quando tiver sinal</button>
+      )}
+      {rodape}
+    </div>
+  );
+}
+
+/* ───────── cada passo (o mesmo no guia e no Perfil) ───────── */
+
+export function PassoPrimeiroAcesso({ item, situacao, aoFalhar }: { item: ItemPrimeiroAcesso; situacao: SituacaoItem; aoFalhar?: () => void }) {
+  switch (item) {
+    case "dados": return <PassoConferir item="DADOS" situacao={situacao} aoFalhar={aoFalhar} />;
+    case "pix": return <PassoConferir item="PIX" situacao={situacao} aoFalhar={aoFalhar} />;
+    case "senha": return <PassoSenha situacao={situacao} />;
+    case "assinatura": return <PassoAssinatura />;
+    case "localizacao": return <PassoPermissao tipo="localizacao" situacao={situacao} />;
+    case "camera": return <PassoPermissao tipo="camera" situacao={situacao} />;
+    case "lgpd": return <PassoLgpd situacao={situacao} />;
+    case "notificacoes": return <PassoNotificacoes aoFalhar={aoFalhar} />;
+    case "instalar": return <PassoInstalar situacao={situacao} />;
+    case "foto": return <PassoFoto aoFalhar={aoFalhar} />;
+  }
+}
+
+/** Uma linha de rótulo e valor (o mesmo desenho da conferência e da LGPD) */
+function LinhaRotulo({ rotulo, valor, ...dados }: { rotulo: string; valor: React.ReactNode } & Record<`data-${string}`, string | undefined>) {
+  return (
+    <div className="px-4 py-2.5 flex gap-3 text-sm" {...dados}>
+      <span className="w-24 shrink-0 font-semibold text-ink-muted">{rotulo}</span>
+      <span className="min-w-0 flex-1 text-ink break-words">{valor}</span>
+    </div>
+  );
+}
+
+/** A situação feita, em uma linha (o ponto verde e o rótulo) */
+function Feito({ texto, ...dados }: { texto: string } & Record<`data-${string}`, string | undefined>) {
+  return (
+    <p className="flex items-center gap-2 text-sm font-semibold text-ink" {...dados}>
+      <Check className="w-4 h-4 text-success-600" aria-hidden /> {texto}
+    </p>
+  );
+}
+
+/** Conferir os dados do cadastro (ou os de pagamento): só leitura, "Está tudo certo" ou "Avisar o escritório" */
+function PassoConferir({ item, situacao, aoFalhar }: { item: "DADOS" | "PIX"; situacao: SituacaoItem; aoFalhar?: () => void }) {
+  const pa = usePrimeiroAcesso();
+  const [linhas, setLinhas] = useState<{ rotulo: string; valor: string }[] | null>(null);
+  const [temDados, setTemDados] = useState<boolean | null | undefined>(undefined);
+  const [erro, setErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
+  const [avisando, setAvisando] = useState(false);
+  const [texto, setTexto] = useState("");
+  const [gravando, setGravando] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const falhar = useRef(aoFalhar);
+  falhar.current = aoFalhar;
+
+  useEffect(() => {
+    if (item !== "DADOS") return;
+    let vivo = true;
+    setErro(false); setLinhas(null);
+    buscarComPrazo("/api/tecnico/primeiro-acesso", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: { dados: { rotulo: string; valor: string }[] }) => { if (vivo) setLinhas(d.dados); })
+      .catch(() => { if (vivo) { setErro(true); falhar.current?.(); } });
+    return () => { vivo = false; };
+  }, [item, tentativa]);
+
+  async function gravar(resultado: "CONFERIDO" | "AVISOU") {
+    if (!pa) return;
+    if (resultado === "AVISOU" && texto.trim().length < AVISO_MIN) { setMsg("Escreva o que precisa ser corrigido."); return; }
+    setGravando(true); setMsg(null);
+    const e = await pa.registrar({ item, resultado, ...(resultado === "AVISOU" && { texto: texto.trim() }) });
+    setGravando(false);
+    if (e) { setMsg(e); return; }
+    setAvisando(false); setTexto("");
+    toast(resultado === "AVISOU" ? "Aviso enviado ao escritório pelo chat." : "Conferido.");
+  }
+
+  const carregado = item === "DADOS" ? !!linhas : temDados !== undefined;
+  const semDadosPix = item === "PIX" && temDados === false;
+  return (
+    <div className={PILHA} data-passo-conferir={item}>
+      {item === "DADOS" ? (
+        erro ? (
+          <section className={cn(CARTAO, "p-4 space-y-1")} data-conferir-erro>
+            <p className="text-sm text-ink-muted">Sem conexão para mostrar agora.</p>
+            <button type="button" onClick={() => setTentativa((n) => n + 1)} className="-ml-1 text-sm font-semibold text-primary-700 inline-flex items-center gap-1 px-1 touch-target">
+              <RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo
+            </button>
+          </section>
+        ) : !linhas ? (
+          <section className={cn(CARTAO, "p-4")}><Loader2 className="w-4 h-4 animate-spin text-ink-subtle" aria-label="Carregando" /></section>
+        ) : (
+          <section className={cn(CARTAO, "divide-y divide-surface-border")} data-dados-conferir>
+            {linhas.map((l) => <LinhaRotulo key={l.rotulo} rotulo={l.rotulo} valor={l.valor || <span className="text-ink-subtle">Não informado</span>} data-linha-conferir={l.rotulo} />)}
+          </section>
+        )
+      ) : (
+        <DadosPagamentoApp aoCarregar={(t) => { setTemDados(t); if (t === null) falhar.current?.(); }} />
+      )}
+      {situacao === "feito" && <Feito texto="Conferido" data-conferido />}
+      {carregado && !avisando && (
+        <div className="space-y-2">
+          {!semDadosPix && (
+            <button type="button" onClick={() => void gravar("CONFERIDO")} disabled={gravando} className={BOTAO_PRINCIPAL} data-esta-certo>Está tudo certo</button>
+          )}
+          <button type="button" onClick={() => setAvisando(true)} className={semDadosPix ? BOTAO_PRINCIPAL : BOTAO_SECUNDARIO} data-avisar-escritorio>Avisar o escritório</button>
+        </div>
+      )}
+      {avisando && (
+        <section className={cn(CARTAO, "p-4 space-y-3")} data-aviso-escritorio>
+          <label className="block space-y-1.5">
+            <span className="text-sm font-semibold text-ink">{item === "PIX" ? "O que precisa mudar no pagamento" : "O que precisa corrigir"}</span>
+            <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={3} maxLength={1000} data-texto-aviso data-rascunho={texto ? "" : undefined}
+              className="w-full rounded-lg border border-surface-border bg-white px-3 py-2 text-base text-ink focus:outline-none focus:ring-2 focus:ring-acento" />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => { setAvisando(false); setTexto(""); setMsg(null); }} disabled={gravando} className={BOTAO_SECUNDARIO}>Cancelar</button>
+            <button type="button" onClick={() => void gravar("AVISOU")} disabled={gravando} className={BOTAO_PRINCIPAL} data-enviar-aviso>Enviar</button>
+          </div>
+        </section>
+      )}
+      {msg && <p role="alert" className="text-sm text-atrasado" data-erro-passo>{msg}</p>}
+    </div>
+  );
+}
+
+/** A senha própria: trocada antes de o app abrir (o sistema exige). Aqui, só a situação e onde trocar de novo */
+function PassoSenha({ situacao }: { situacao: SituacaoItem }) {
+  return (
+    <div className={PILHA} data-passo-senha>
+      {situacao === "feito" ? <Feito texto="Senha própria em uso" /> : <p className="text-sm font-semibold text-atencao-texto">Troca da senha pendente</p>}
+      <button type="button" onClick={() => irPara({ ver: "perfil", sec: "dados" })} className={BOTAO_SECUNDARIO} data-trocar-senha>Trocar a senha em Meus dados</button>
+    </div>
+  );
+}
+
+/** A assinatura: a mesma "Minha assinatura" do Perfil (mesma rota, mesmo histórico) */
+function PassoAssinatura() {
+  const pa = usePrimeiroAcesso();
+  return <div data-passo-assinatura><MinhaAssinatura onSalva={() => void pa?.marcar({ assinatura: Date.now() })} /></div>;
+}
+
+/** Localização ou câmera: pede a permissão do aparelho uma vez (o próprio navegador pergunta) */
+function PassoPermissao({ tipo, situacao }: { tipo: "localizacao" | "camera"; situacao: SituacaoItem }) {
+  const pa = usePrimeiroAcesso();
+  const [pedindo, setPedindo] = useState(false);
+  const [motivo, setMotivo] = useState<string | null>(null);
+  const Icone = tipo === "localizacao" ? MapPin : Camera;
+  const nome = tipo === "localizacao" ? "localização" : "câmera";
+
+  async function permitir() {
+    if (!pa) return;
+    setPedindo(true); setMotivo(null);
+    let ok = false;
+    if (tipo === "localizacao") {
+      ok = !!(await posicaoAtual(15000));
+      if (!ok && (await permissaoLocalizacao()) === "granted") ok = true; // permitiu, mas o GPS ainda não achou posição
+      if (!ok) setMotivo("Localização não permitida neste aparelho.");
+    } else {
+      try { pararCamera(await abrirCamera()); ok = true; } catch (e) { setMotivo(causaSemCamera(e)); }
+    }
+    if (ok) { await pa.marcar(tipo === "localizacao" ? { localizacao: Date.now() } : { camera: Date.now() }); toast(tipo === "localizacao" ? "Localização permitida." : "Câmera permitida."); }
+    setPedindo(false);
+    pa.reler();
+  }
+
+  const rotulo = situacao === "feito" ? "Permitida" : situacao === "bloqueado" ? "Bloqueada neste aparelho" : situacao === "indisponivel" ? "Este aparelho não tem" : "Não permitida";
+  return (
+    <div className={PILHA} data-passo-permissao={tipo}>
+      <section className={cn(CARTAO, "p-4 flex items-center gap-3")}>
+        <Icone className="w-5 h-5 shrink-0 text-ink-muted" aria-hidden />
+        <span className="min-w-0 flex-1 font-semibold text-ink">{tipo === "localizacao" ? "Localização" : "Câmera"}</span>
+        <span className={cn("text-sm font-semibold inline-flex items-center gap-1", situacao === "feito" ? "text-ink" : situacao === "bloqueado" ? "text-atrasado-texto" : "text-ink-muted")} data-situacao-permissao={situacao}>
+          {rotulo}
+          {situacao === "bloqueado" && (
+            <Dica rotulo={`Como liberar a ${nome}`} lado="esquerda"
+              texto={`Nas configurações do navegador (ou do celular, em Apps › Frivo), libere a ${nome} para este site e toque em Tentar de novo.`} />
+          )}
+        </span>
+      </section>
+      {situacao !== "feito" && situacao !== "indisponivel" && (
+        <button type="button" onClick={() => void permitir()} disabled={pedindo} className={BOTAO_PRINCIPAL} data-permitir={tipo}>
+          {pedindo && <Loader2 className="w-5 h-5 animate-spin" aria-hidden />}
+          {situacao === "bloqueado" ? "Tentar de novo" : tipo === "localizacao" ? "Permitir localização" : "Permitir câmera"}
+        </button>
+      )}
+      {motivo && situacao !== "feito" && <p role="alert" className="text-sm text-atrasado" data-motivo-permissao>{motivo}</p>}
+    </div>
+  );
+}
+
+/** A ciência da LGPD: o que o app usa, em linhas; "Li e estou ciente" e Confirmar (o texto lido vai junto) */
+function PassoLgpd({ situacao }: { situacao: SituacaoItem }) {
+  const pa = usePrimeiroAcesso();
+  const [ciente, setCiente] = useState(false);
+  const [gravando, setGravando] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  if (!pa) return null;
+  const linhas = linhasLgpd(pa.entradaLgpd);
+  async function confirmar() {
+    if (!pa) return;
+    setGravando(true); setMsg(null);
+    const texto = textoLgpd(pa.entradaLgpd);
+    const e = await pa.registrar({ item: "LGPD", resultado: "CIENTE", versao: versaoLgpd(texto), texto });
+    setGravando(false);
+    if (e) setMsg(e);
+  }
+  return (
+    <div className={PILHA} data-passo-lgpd>
+      <section className={cn(CARTAO, "divide-y divide-surface-border")} data-linhas-lgpd>
+        {linhas.map((l) => <LinhaRotulo key={l.rotulo} rotulo={l.rotulo} valor={l.valor} data-linha-lgpd={l.rotulo} />)}
+      </section>
+      {situacao === "feito" ? <Feito texto="Ciente" data-lgpd-ciente /> : (
+        <>
+          <label className={cn(CARTAO, "flex items-center gap-3 px-4 min-h-[56px] cursor-pointer")} data-li-ciente>
+            <input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} className="w-5 h-5 accent-acento" />
+            <span className="text-base font-semibold text-ink">Li e estou ciente</span>
+          </label>
+          <button type="button" onClick={() => void confirmar()} disabled={!ciente || gravando} className={BOTAO_PRINCIPAL} data-confirmar-lgpd>Confirmar</button>
+        </>
+      )}
+      {msg && <p role="alert" className="text-sm text-atrasado">{msg}</p>}
+    </div>
+  );
+}
+
+/** Notificações: as mesmas funções do cartão dos primeiros dias (ativar neste aparelho) */
+function PassoNotificacoes({ aoFalhar }: { aoFalhar?: () => void }) {
+  const pa = usePrimeiroAcesso();
+  const [ocupado, setOcupado] = useState(false);
+  const push = pa?.aparelho?.push ?? null;
+  if (!pa || !push) return <section className={cn(CARTAO, "p-4")}><Loader2 className="w-4 h-4 animate-spin text-ink-subtle" aria-label="Carregando" /></section>;
+  async function ativar() {
+    if (push?.situacao !== "inativo" || !pa) return;
+    setOcupado(true);
+    const erro = await ativarNesteAparelho(push.chave).catch(() => "Não foi possível ativar. Tente de novo.");
+    setOcupado(false);
+    if (erro) { toast(erro, "erro"); aoFalhar?.(); } else toast("Notificações ativadas neste aparelho.");
+    pa.reler();
+  }
+  const s = situacaoDasNotificacoes(push.situacao);
+  const passoPush = push.situacao === "instalar-iphone" ? "instalar-iphone" : push.situacao === "bloqueado" ? "bloqueado" : null;
+  return (
+    <div className={PILHA} data-passo-notificacoes={push.situacao}>
+      <section className={cn(CARTAO, "p-4 flex items-center gap-3")}>
+        <Bell className="w-5 h-5 shrink-0 text-ink-muted" aria-hidden />
+        <span className="min-w-0 flex-1 font-semibold text-ink">Notificações</span>
+        <span className={cn("text-sm font-semibold inline-flex items-center gap-1", s === "bloqueado" ? "text-atrasado-texto" : s === "feito" ? "text-ink" : "text-ink-muted")}>
+          {push.situacao === "instalar-iphone" ? "Instale o app antes" : s === "feito" ? "Ligadas" : s === "bloqueado" ? "Bloqueadas" : s === "indisponivel" ? "Indisponíveis" : "Desligadas"}
+          {passoPush && <Dica rotulo="Como fazer" lado="esquerda" texto={TEXTO_PASSO[passoPush]} />}
+        </span>
+      </section>
+      {push.situacao === "inativo" && <button type="button" onClick={() => void ativar()} disabled={ocupado} className={BOTAO_PRINCIPAL} data-ativar-notificacoes>Ativar</button>}
+      {push.situacao === "bloqueado" && <button type="button" onClick={pa.reler} className={BOTAO_SECUNDARIO} data-tentar-notificacoes>Tentar de novo</button>}
+    </div>
+  );
+}
+
+/** Instalar na tela inicial: o pedido do navegador quando ele oferece; no iPhone, o caminho do Safari (na ajuda) */
+function PassoInstalar({ situacao }: { situacao: SituacaoItem }) {
+  const pa = usePrimeiroAcesso();
+  if (!pa) return null;
+  const noIphone = iphone();
+  return (
+    <div className={PILHA} data-passo-instalar>
+      <section className={cn(CARTAO, "p-4 flex items-center gap-3")}>
+        <Download className="w-5 h-5 shrink-0 text-ink-muted" aria-hidden />
+        <span className="min-w-0 flex-1 font-semibold text-ink">{noIphone ? "Safari › Compartilhar › Tela de Início" : "Tela inicial"}</span>
+        <span className="text-sm font-semibold text-ink-muted inline-flex items-center gap-1">
+          {situacao === "feito" ? "Instalado" : "Não instalado"}
+          {situacao !== "feito" && <Dica rotulo="Como instalar" lado="esquerda" texto={noIphone ? TEXTO_PASSO["instalar-iphone"] : "No menu do navegador (os três pontos), toque em Instalar app ou Adicionar à tela inicial."} />}
+        </span>
+      </section>
+      {situacao !== "feito" && pa.instalar && <button type="button" onClick={() => void pa.instalar?.()} className={BOTAO_PRINCIPAL} data-instalar-app>Instalar</button>}
+    </div>
+  );
+}
+
+/** Foto de perfil: a mesma rota e o mesmo recorte de Meus dados; o topo do app acompanha na hora */
+function PassoFoto({ aoFalhar }: { aoFalhar?: () => void }) {
+  const { usuario, avatar, definirAvatar } = useTecnico();
+  const entrada = useRef<HTMLInputElement>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  async function escolher(e: React.ChangeEvent<HTMLInputElement>) {
+    const arquivo = e.target.files?.[0];
+    if (entrada.current) entrada.current.value = "";
+    if (!arquivo) return;
+    setMsg(null);
+    // As mesmas regras de Meus dados (tipo e tamanho), antes de recortar
+    if (!["image/jpeg", "image/png", "image/webp"].includes(arquivo.type)) { setMsg("Use uma imagem JPG ou PNG."); return; }
+    if (arquivo.size > 2 * 1024 * 1024) { setMsg("Imagem muito grande. Máximo 2 MB."); return; }
+    const imagem = await redimensionar(arquivo).catch(() => null);
+    if (!imagem) { setMsg("Não foi possível processar a imagem."); return; }
+    setEnviando(true);
+    try {
+      const r = await fetch("/api/perfil/avatar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem }) });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) { setMsg(d?.erro ?? "Não foi possível enviar a foto."); return; }
+      definirAvatar(d.avatar);
+      toast("Foto salva.");
+    } catch {
+      setMsg("Sem sinal: a foto fica para quando o sinal voltar.");
+      aoFalhar?.();
+    } finally { setEnviando(false); }
+  }
+  return (
+    <div className={PILHA} data-passo-foto>
+      <section className={cn(CARTAO, "p-4 flex flex-col items-center gap-3")}>
+        <AvatarTecnico nome={usuario.nome} fotoUrl={avatar} size={96} />
+        <input ref={entrada} type="file" accept="image/png,image/jpeg,image/webp" onChange={escolher} className="hidden" data-arquivo-foto-guia />
+        <button type="button" onClick={() => entrada.current?.click()} disabled={enviando} className={BOTAO_PRINCIPAL} data-escolher-foto>
+          {enviando ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden /> : <Camera className="w-5 h-5" aria-hidden />} {avatar ? "Trocar foto" : "Tirar ou escolher foto"}
+        </button>
+      </section>
+      {msg && <p role="alert" className="text-sm text-atrasado" data-erro-foto>{msg}</p>}
+    </div>
+  );
+}
+
+/* ───────── Perfil › Primeiro acesso ───────── */
+
+/** A situação de cada item, como o Perfil mostra (sem cor, a não ser o que falta e é obrigatório) */
+function situacaoNaLinha(i: ItemNaLista): { texto: string; alerta: boolean } {
+  return { texto: ROTULO_SITUACAO[i.situacao], alerta: i.modo === "OBRIGATORIO" && (i.situacao === "falta" || i.situacao === "bloqueado") };
+}
+
+/** O valor da linha "Primeiro acesso" do Perfil ("Faltam 2", "Completo"); null = a linha não aparece */
+export function usePrimeiroAcessoNoPerfil(): { texto: string; alerta: boolean } | null {
+  const pa = usePrimeiroAcesso();
+  if (!pa || !pa.regras.ativo || !pa.lista) return null;
+  return resumoDoPerfil(pa.lista);
+}
+
+/**
+ * Perfil › Primeiro acesso: os itens em dois grupos (Obrigatórios e Recomendados), cada um com a situação à direita.
+ * Tocar abre o passo dele, com o voltar no alto (nada abre e fecha dentro da lista).
+ */
+export function TelaPrimeiroAcesso() {
+  const pa = usePrimeiroAcesso();
+  const [aberto, setAberto] = useState<ItemPrimeiroAcesso | null>(null);
+  // D15: o voltar do aparelho fecha o passo aberto (volta à lista)
+  useEffect(() => (aberto ? registrarVoltar({ fechar: () => setAberto(null) }) : undefined), [aberto]);
+  if (!pa || !pa.lista) return <section className={cn(CARTAO, "p-4")}><Loader2 className="w-4 h-4 animate-spin text-ink-subtle" aria-label="Carregando" /></section>;
+  const item = aberto ? pa.lista.find((i) => i.item === aberto) : null;
+  if (item) {
+    return (
+      <div className={PILHA} data-primeiro-acesso-passo={item.item}>
+        <BotaoVoltar rotulo="Primeiro acesso" onClick={() => setAberto(null)} data-voltar-primeiro-acesso />
+        <h2 className="text-xl font-bold text-ink flex items-center gap-2">{TITULO_PASSO[item.item]}<Dica texto={PORQUE_PASSO[item.item]} rotulo={TITULO_PASSO[item.item]} lado="esquerda" /></h2>
+        <PassoPrimeiroAcesso item={item.item} situacao={item.situacao} />
+      </div>
+    );
+  }
+  const grupos = [
+    { titulo: "Obrigatórios", itens: pa.lista.filter((i) => i.modo === "OBRIGATORIO") },
+    { titulo: "Recomendados", itens: pa.lista.filter((i) => i.modo === "RECOMENDADO") },
+  ];
+  return (
+    <div className="space-y-5" data-tela-primeiro-acesso>
+      {grupos.map((g) => (
+        <GrupoApp key={g.titulo} titulo={g.titulo} data-grupo-primeiro-acesso={g.titulo}>
+          {g.itens.map((i) => {
+            const s = situacaoNaLinha(i);
+            const Icone = ICONE[i.item];
+            return (
+              <button key={i.item} type="button" onClick={() => setAberto(i.item)} data-item-primeiro-acesso={i.item} data-situacao={i.situacao}
+                className="w-full min-h-[56px] px-4 py-2 flex items-center gap-3 text-left active:bg-surface-alt touch-target">
+                <Icone className={cn("w-5 h-5 shrink-0", s.alerta ? "text-atrasado-texto" : "text-ink-muted")} aria-hidden />
+                <span className={cn("min-w-0 flex-1 font-semibold truncate", s.alerta ? "text-atrasado-texto" : "text-ink")}>{ROTULO_ITEM[i.item]}</span>
+                <span className={cn("shrink-0 text-sm font-semibold inline-flex items-center gap-1.5", s.alerta ? "text-atrasado-texto" : i.situacao === "feito" ? "text-ink" : "text-ink-muted")} data-situacao-item>
+                  {i.situacao === "feito" && <span className="w-2 h-2 rounded-full bg-success-600" aria-hidden />}
+                  {s.texto}
+                </span>
+                <ChevronRight className="w-5 h-5 shrink-0 text-ink-subtle" aria-hidden />
+              </button>
+            );
+          })}
+        </GrupoApp>
+      ))}
+    </div>
+  );
+}

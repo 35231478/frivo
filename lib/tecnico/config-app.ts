@@ -13,6 +13,7 @@ import { FOTOS_GERAIS_PADRAO, limiteFotosGerais } from "@/lib/tecnico/fotos-gera
 import { lerRegrasApp, REGRAS_PADRAO, type RegrasApp } from "@/lib/push/regras-app";
 import { lerReembolsoConfig, type ReembolsoConfig } from "@/lib/reembolso/config";
 import { modoSimultaneas, SIMULTANEAS_PADRAO, type ModoSimultaneas } from "@/lib/tecnico/simultaneas";
+import { lerRegrasPrimeiroAcesso, regrasNoPadrao, type RegrasPrimeiroAcesso } from "@/lib/tecnico/primeiro-acesso";
 
 /**
  * REEMBOLSO — a parte da política das despesas de campo que o app usa ao lançar: o limite por categoria (só avisa),
@@ -72,6 +73,11 @@ export interface ConfigApp {
   osSimultaneas: ModoSimultaneas;
   /** Notificações do colaborador definidas pela gestão: por aviso, Obrigatório / Opcional / Desligado (lib/push/regras-app) */
   pushRegras: RegrasApp;
+  /**
+   * A13 (segunda rodada, item 6): o primeiro acesso guiado — liga/desliga e, por item, Obrigatório / Recomendado /
+   * Desligado, e o texto próprio da empresa na ciência da LGPD (lib/tecnico/primeiro-acesso)
+   */
+  primeiroAcesso: RegrasPrimeiroAcesso;
   /** REEMBOLSO: a política das despesas no lançamento (limite por categoria, exige OS, exige foto) */
   politicaDespesas: PoliticaDespesasApp;
 }
@@ -98,6 +104,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   lancarDespesas: true,
   osSimultaneas: SIMULTANEAS_PADRAO,
   pushRegras: { ...REGRAS_PADRAO },
+  primeiroAcesso: lerRegrasPrimeiroAcesso(null),
   politicaDespesas: politicaDoApp(null),
 };
 
@@ -124,6 +131,8 @@ export interface ConfiguracaoApp {
   appLancarDespesas: boolean;
   appOsSimultaneas: string;
   appPushRegras: unknown;
+  /** A13: o primeiro acesso guiado (JSON; nulo = o padrão de fábrica) */
+  appPrimeiroAcesso: unknown;
   /** REEMBOLSO: lida (não gravada) pelo app — a política vem de Financeiro › Despesas de campo */
   reembolsoConfig?: unknown;
 }
@@ -151,6 +160,7 @@ export const SELECT_CONFIG_APP = {
   appLancarDespesas: true,
   appOsSimultaneas: true,
   appPushRegras: true,
+  appPrimeiroAcesso: true,
 } as const;
 
 /** ConfigApp (chaves amigáveis) → payload de Configuracao (chaves app*) para o PUT /api/configuracoes. */
@@ -177,6 +187,8 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appLancarDespesas: c.lancarDespesas,
     appOsSimultaneas: modoSimultaneas(c.osSimultaneas),
     appPushRegras: lerRegrasApp(c.pushRegras),
+    // A13: igual ao de fábrica fica nulo (a empresa segue o padrão, inclusive se ele mudar)
+    appPrimeiroAcesso: regrasNoPadrao(lerRegrasPrimeiroAcesso(c.primeiroAcesso)) ? null : lerRegrasPrimeiroAcesso(c.primeiroAcesso),
   };
 }
 
@@ -185,7 +197,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
  * Row ausente = todos os padrões (a linha é criada preguiçosamente em outro lugar).
  */
 export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undefined): ConfigApp {
-  if (!row) return { ...CONFIG_APP_PADRAO, pushRegras: { ...REGRAS_PADRAO }, politicaDespesas: politicaDoApp(null) };
+  if (!row) return { ...CONFIG_APP_PADRAO, pushRegras: { ...REGRAS_PADRAO }, primeiroAcesso: lerRegrasPrimeiroAcesso(null), politicaDespesas: politicaDoApp(null) };
   const ou = (v: boolean | null | undefined, padrao: boolean) => (typeof v === "boolean" ? v : padrao);
   return {
     exibirDadosCliente: ou(row.appExibirDadosCliente, CONFIG_APP_PADRAO.exibirDadosCliente),
@@ -209,6 +221,7 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     lancarDespesas: ou(row.appLancarDespesas, CONFIG_APP_PADRAO.lancarDespesas),
     osSimultaneas: modoSimultaneas(row.appOsSimultaneas),
     pushRegras: lerRegrasApp(row.appPushRegras),
+    primeiroAcesso: lerRegrasPrimeiroAcesso(row.appPrimeiroAcesso),
     politicaDespesas: politicaDoApp(row.reembolsoConfig),
   };
 }

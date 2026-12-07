@@ -38,14 +38,23 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
       pushRegras: { OS_NOVA: "OBRIGATORIO", OS_REAGENDADA: "OBRIGATORIO", OS_CANCELADA: "OBRIGATORIO", ATIVIDADE_ESQUECIDA: "OBRIGATORIO", OS_COMENTARIO: "OBRIGATORIO", ACEITE: "OPCIONAL", DESPESA: "OPCIONAL" },
       // REEMBOLSO: a política das despesas no lançamento — o padrão é o de sempre (sem limites, foto obrigatória, sem exigir OS)
       politicaDespesas: { limites: {}, exigeOs: false, exigeFoto: true },
+      // A13: o primeiro acesso guiado nasce LIGADO; os 5 itens da regra obrigatórios, os outros recomendados, sem texto LGPD próprio
+      primeiroAcesso: {
+        ativo: true,
+        itens: {
+          dados: "OBRIGATORIO", assinatura: "OBRIGATORIO", localizacao: "OBRIGATORIO", camera: "OBRIGATORIO", lgpd: "OBRIGATORIO",
+          pix: "RECOMENDADO", notificacoes: "RECOMENDADO", instalar: "RECOMENDADO", foto: "RECOMENDADO",
+        },
+        textoLgpd: null,
+      },
     });
   });
 
-  it("SELECT_CONFIG_APP cobre exatamente as 20 colunas app* (+ a regra das notificações)", () => {
+  it("SELECT_CONFIG_APP cobre exatamente as 20 colunas app* (+ a regra das notificações e a do primeiro acesso)", () => {
     expect(Object.keys(SELECT_CONFIG_APP).sort()).toEqual([
       "appAlertaAndamentoHoras", "appAvisarCliente", "appCadastrarEquipamento", "appConclusaoObrigatoria", "appDesvincularEquipamento", "appEsconderValores", "appExibirContatosCliente", "appExibirDadosCliente",
       "appExigirLocalizacao", "appFotoSomenteCamera", "appFotosGeraisLimite", "appLancarDespesas", "appMarcaDagua", "appMarcaDaguaCoordenadas",
-      "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appOQueLevar", "appOsSimultaneas", "appPushRegras", "appRastrearLocalizacao", "appUmDispositivo",
+      "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appOQueLevar", "appOsSimultaneas", "appPrimeiroAcesso", "appPushRegras", "appRastrearLocalizacao", "appUmDispositivo",
     ]);
     expect(Object.values(SELECT_CONFIG_APP).every((v) => v === true)).toBe(true);
   });
