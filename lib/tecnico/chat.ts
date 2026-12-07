@@ -112,7 +112,8 @@ export function iniciais(nome: string): string {
   return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase();
 }
 
-export const MSG_CONVERSA_SEM_SINAL = "Sem sinal e a conversa ainda não foi aberta neste aparelho. As mensagens anteriores aparecem quando o sinal voltar.";
+/** g4-08: curto (a conversa ainda não foi aberta neste aparelho) */
+export const MSG_CONVERSA_SEM_SINAL = "Sem sinal. As mensagens aparecem quando o sinal voltar.";
 
 /** A resposta é a da conversa (e não um erro, ou a lista do desenho antigo guardada com a mesma chave)? */
 export function conversaValida(x: unknown): x is RespostaConversa {
@@ -197,12 +198,14 @@ export function aplicarCorrecoesDaFila(mensagens: ComentarioTela[], fila: Operac
  * O PORQUÊ da mensagem recusada, em português, no balão (antes ficava só "Não enviada", com o motivo escondido numa dica
  * que o celular não mostra). Recusa de regra é definitiva: o texto já diz o que fazer.
  */
+export const MSG_OS_NAO_E_SUA = "Esta OS não é sua.";
 export function motivoDaRecusa(status: number | null, erro: string | null, comOs: boolean): string {
   // Varredura do chat: a recusa da CONVERSA (sem encarregado, fora da equipe, setor sumido ou inativo) fala por si — antes,
   // todo 403 virava "Esta OS não está atribuída…" e todo 404 "OS não encontrada", mesmo sem OS
   if (MOTIVOS_DA_CONVERSA.includes((erro ?? "").trim())) return (erro ?? "").trim();
   const saida = comOs ? " Envie sem OS ou troque a OS." : "";
-  if (status === 403) return `Esta OS não está atribuída a este técnico.${saida}`;
+  // g4-10: curto; as saídas (Enviar sem OS, Trocar a OS) são os botões logo abaixo
+  if (status === 403) return MSG_OS_NAO_E_SUA;
   if (status === 404) return `OS não encontrada.${saida}`;
   if (status === 409 && /cancelad/i.test(erro ?? "")) return `OS cancelada: não recebe mais mensagens.${saida}`;
   return (erro ?? "").trim() || "Recusada pelo servidor.";
@@ -215,14 +218,15 @@ const MOTIVOS_DA_CONVERSA: readonly string[] = [MSG_SEM_ENCARREGADO, MSG_FORA_DA
 export const INICIO_TEXTO = 40;
 
 /**
- * Como a mensagem do chat aparece na lista de gravações (Perfil › Sincronização): "Mensagem do chat · OS-4440 · “Opa”"
- * (ou "Foto"; sem OS, "Sem OS"), para a pessoa saber QUAL é. A OS: a guardada com ela; senão a do retrato no aparelho.
+ * Como a mensagem do chat aparece na lista de gravações (Perfil › Sincronização), em duas linhas (g4-12: sem a
+ * corrente com "·"): o título "Mensagem do chat — OS-4440" (sem OS, "Sem OS"), como as outras gravações, e embaixo o
+ * começo do texto ("“Opa”", ou "Foto"), para a pessoa saber QUAL é. A OS: a guardada com ela; senão a do retrato no aparelho.
  */
-export function rotuloMensagemDaFila(o: Pick<OperacaoFila, "atividadeId" | "osNumero"> & { dados: { texto?: string; foto?: string } }, osDoRetrato?: string): string {
+export function rotuloMensagemDaFila(o: Pick<OperacaoFila, "atividadeId" | "osNumero"> & { dados: { texto?: string; foto?: string } }, osDoRetrato?: string): { titulo: string; trecho: string } {
   const os = o.atividadeId === SEM_OS ? "Sem OS" : o.osNumero || osDoRetrato || null;
   const t = (o.dados.texto ?? "").trim().replace(/\s+/g, " ");
-  const conteudo = t ? `“${t.length > INICIO_TEXTO ? `${t.slice(0, INICIO_TEXTO - 1).trimEnd()}…` : t}”` : o.dados.foto ? "Foto" : "";
-  return ["Mensagem do chat", os, conteudo].filter(Boolean).join(" · ");
+  const trecho = t ? `“${t.length > INICIO_TEXTO ? `${t.slice(0, INICIO_TEXTO - 1).trimEnd()}…` : t}”` : o.dados.foto ? "Foto" : "";
+  return { titulo: ["Mensagem do chat", os].filter(Boolean).join(" — "), trecho };
 }
 
 /** clientIds que o servidor já confirmou (estado "enviada") e a conversa baixada ainda não tem: hora de recarregar. */

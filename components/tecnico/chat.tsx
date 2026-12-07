@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Crown, RefreshCw } from "lucide-react";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
 import { Dica } from "@/components/ui/dica";
@@ -35,6 +35,9 @@ import {
 const urlCapaEquipamentoApp = (id: string) => `/api/tecnico/equipamentos/${encodeURIComponent(id)}/capa`;
 
 type Carga = { dados: RespostaConversa | null; baixadoEm: number | null; doAparelho: boolean; erro?: string };
+
+/** g4-09: a pergunta antes de descartar a mensagem recusada (ela só existe no aparelho) */
+export const CONFIRMAR_DESCARTAR = { titulo: "Descartar a mensagem?", mensagem: "Ela não chegou ao escritório.", confirmarTexto: "Descartar", cancelarTexto: "Voltar", perigo: true } as const;
 
 /** C9 (auditoria 05/12): escrever no chat vale com OS › Editar OU OS › Concluir (o mesmo `podeGravar` do resto do app) */
 export const MSG_CHAT_SEM_PERMISSAO = "Para escrever no chat é preciso a permissão OS › Editar ou OS › Concluir.";
@@ -77,8 +80,9 @@ export function SeloNaoLidas({ n, className, texto }: { n: number; className?: s
 
 function AvisoGuardado({ texto }: { texto: string }) {
   return (
-    // Aviso de bloqueio (sem sinal): a frase fica; o ícone de enfeite sai (docs/padrao-visual-app-tecnico.md)
-    <p className="rounded-card bg-atencao-claro px-3 py-2 text-xs text-atencao-texto" data-aviso-aparelho>{texto}</p>
+    // Aviso de bloqueio (sem sinal): a frase fica; o ícone de enfeite sai (docs/padrao-visual-app-tecnico.md). g4-07: aviso
+    // neutro, cinza claro (o âmbar é só de Atenção e prazo)
+    <p className="rounded-card bg-surface-alt px-3 py-2 text-xs text-ink-muted" data-aviso-aparelho>{texto}</p>
   );
 }
 
@@ -167,7 +171,7 @@ function ListaConversas({ conversas, origem }: { conversas: ConversaDoApp[]; ori
     <div className="space-y-3" data-vista="chat" data-chat-lista>
       <h1 className="text-2xl font-bold text-ink leading-tight inline-flex items-center gap-1.5">
         Conversas
-        <Dica rotulo="Conversas" texto="A conversa com o escritório, com cada setor (Financeiro, RH…) e com o encarregado (o líder da equipe). Num setor, só quem atende o setor e o administrador leem; na do encarregado, só o líder e o administrador. O líder vê aqui também a conversa de cada pessoa da equipe." />
+        <Dica rotulo="Conversas" texto={DICA_CONVERSAS} />
       </h1>
       <ul className="rounded-card border border-surface-border bg-white divide-y divide-surface-border overflow-hidden">
         {conversas.map((c) => (
@@ -189,12 +193,20 @@ function ListaConversas({ conversas, origem }: { conversas: ConversaDoApp[]; ori
   );
 }
 
+/** g4-13: o (i) da lista de conversas, curto */
+export const DICA_CONVERSAS = "Escritório, setores e encarregado (o líder da equipe). Cada conversa só é lida por quem atende e pelo administrador. O líder vê também a de cada pessoa da equipe.";
+/** g4-13: o (i) de cada conversa, curto. "O cliente não vê" fica aqui, e não no meio da conversa */
+export function dicaDaConversa(chave: ChaveConversa): string {
+  const semSinal = "Sem sinal, a mensagem sobe quando o sinal voltar.";
+  if (chave === "principal") return `Conversa interna com o escritório: o cliente não vê. Cada mensagem leva a OS escolhida (ou Sem OS). ${semSinal}`;
+  if (setorDaChave(chave)) return `Só quem atende o setor e o administrador leem. Setor inativo: só leitura. ${semSinal}`;
+  if (chave === "encarregado") return `Só você, o líder e o administrador leem. Se o líder mudar, o novo lê a conversa toda. ${semSinal}`;
+  return `Só esta pessoa, os líderes dela e o administrador leem. ${semSinal}`;
+}
+
 /** O "porquê" de cada conversa (o ⓘ do título) */
 function DicaDaConversa({ chave, rotulo }: { chave: ChaveConversa; rotulo: string }) {
-  if (chave === "principal") return <Dica rotulo={rotulo} texto="Conversa com o escritório: qualquer pessoa do escritório com acesso lê e responde, e o balão mostra quem respondeu. Cada mensagem leva a OS escolhida acima do campo de texto (ou Sem OS). A conversa é interna: o cliente não vê. Sem sinal, a mensagem fica no aparelho e sobe sozinha quando o sinal voltar." />;
-  if (setorDaChave(chave)) return <Dica rotulo={rotulo} texto="Conversa com um setor: só quem atende o setor e o administrador leem; o resto do escritório e o líder da equipe não. Cada mensagem pode levar uma OS. Setor inativo: a conversa fica só para leitura. Sem sinal, a mensagem fica no aparelho e sobe sozinha quando o sinal voltar." />;
-  if (chave === "encarregado") return <Dica rotulo={rotulo} texto="Conversa com o encarregado (o líder da equipe): só o técnico, o líder e o administrador leem; o escritório não. Se o líder mudar, o novo passa a ler a conversa toda. Cada mensagem pode levar uma OS. Sem sinal, a mensagem fica no aparelho e sobe sozinha quando o sinal voltar." />;
-  return <Dica rotulo={rotulo} texto="Conversa desta pessoa da equipe com o encarregado: só ela, os líderes dela e o administrador leem. O balão mostra quem escreveu. Sem sinal, a mensagem fica no aparelho e sobe sozinha quando o sinal voltar." />;
+  return <Dica rotulo={rotulo} texto={dicaDaConversa(chave)} />;
 }
 
 /**
@@ -378,6 +390,8 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem }: { chave:
   async function descartar(m: ComentarioTela) {
     const op = recusaDaFila(m);
     if (!motor || !op) return;
+    // g4-09: a mensagem nunca chegou ao servidor; descartada, não volta
+    if (!(await confirmar(CONFIRMAR_DESCARTAR))) return;
     try { await motor.descartar(op.seq!); } catch { toast("Não foi possível descartar. Tente de novo.", "erro"); }
     setFila(filaDaConversa(await motor.banco.fila(), chave));
   }
