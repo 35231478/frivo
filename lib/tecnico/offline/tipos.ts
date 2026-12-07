@@ -23,6 +23,7 @@ import type { PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
 import type { SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import type { ColegaNoEquipamento } from "@/lib/tecnico/autoria";
 import type { DesvinculoRetrato } from "@/lib/tecnico/desvincular";
+import type { FaltaFotos, FotosMinimas } from "@/lib/tecnico/fotos-minimas";
 import type { RegrasSituacao } from "@/lib/tecnico/regras-situacao";
 import type { FichaRetrato } from "@/lib/tecnico/ficha-equipamento";
 
@@ -95,6 +96,11 @@ export interface EquipamentoInfo {
    * Ausente = nenhuma (ou retrato antigo)
    */
   fotosExterna?: FotoExterna[];
+  /**
+   * Item 12 + A24/A30: os dados da unidade externa SUGERIDOS em campo (a empresa no "só sugere") e ainda a conferir no
+   * escritório — o cadastro não mudou. Vazio (null) = sugeriu apagar. Ausente = nenhuma sugestão (ou retrato antigo)
+   */
+  externaSugerida?: Partial<Record<keyof UnidadeExterna, string | null>> | null;
 }
 /** Uma foto da unidade externa: `src` = a rota do app (servidor) ou a imagem guardada no aparelho (`pendente`) */
 export interface FotoExterna { src: string; clientId?: string | null; pendente?: boolean }
@@ -153,6 +159,11 @@ export interface EquipamentoTela {
   situacaoAudioLocal?: string | null;
   /** A1: quando tocaram "Iniciar limpeza" (ISO); ausente = não tocado (ou retrato antigo): a câmera decide pelas fotos */
   limpezaIniciadaEm?: string | null;
+  /**
+   * Item 16 (2ª rodada): o que falta das fotos mínimas do tipo de OS, calculado NO APARELHO (recalcular, com as fotos da
+   * fila). null/ausente = atingiu (ou sem regra): só então o equipamento conta como concluído no contador
+   */
+  fotosFaltam?: FaltaFotos | null;
 }
 export interface AdicionalTela {
   id: string | null; clientId: string | null; descricao: string; equipamentoId: string | null;
@@ -184,7 +195,11 @@ export interface ExecucaoTela {
    * T2 (13): o perfil do tipo de OS (abas); ausente em retratos antigos = o de sempre (lib/os/perfil-tipo-os).
    * `modeloRelatorio`: o modelo do relatório do tipo (a palavra da linha de totais do resumo do Concluir); ausente = o padrão
    */
-  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null; /** A17: OBRIGATORIO | OPCIONAL | NAO_USA; ausente = Opcional */ materiaisAoConcluir?: string | null } & Partial<PerfilTipoOs>) | null };
+  atividade: { id: string; titulo: string; status: string; tipoOs: ({
+    id: string; nome: string; cor: string; modeloRelatorio?: string | null; /** A17: OBRIGATORIO | OPCIONAL | NAO_USA; ausente = Opcional */ materiaisAoConcluir?: string | null;
+    /** Item 16 (2ª rodada): as fotos mínimas por equipamento (antes e depois); ausente (retrato antigo) = sem regra, como antes */
+    fotosMinimas?: FotosMinimas;
+  } & Partial<PerfilTipoOs>) | null };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   bloqueada: boolean;
   equipamentos: EquipamentoTela[];
@@ -278,10 +293,15 @@ export type OperacaoFila = Operacao & {
   enviadaEm?: number | null;
   /** Só no aparelho (não sobe): a OS como a pessoa escolheu ("OS-4440"), para dizer qual é mesmo se ela sair do dia */
   osNumero?: string | null;
+  /**
+   * Só no aparelho (não sobe): item 12 + A24/A30 — a correção dos dados da unidade externa vale na tela na hora (a
+   * empresa estava "com conferência" quando o técnico salvou). Ausente = não muda a tela (só sugere, ou outra correção)
+   */
+  correcaoNaTela?: boolean;
 };
 
 /** Distribui o Omit pelos membros da união (o Omit comum junta tudo e perde o "tipo"). */
 export type SemControle<T> = T extends unknown ? Omit<T, "id" | "em"> : never;
-export type NovaOperacao = SemControle<Operacao> & Pick<OperacaoFila, "osNumero">;
+export type NovaOperacao = SemControle<Operacao> & Pick<OperacaoFila, "osNumero" | "correcaoNaTela">;
 
 export interface RelatorioRetrato { link: string; empresa: string; osNumero: string }

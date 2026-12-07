@@ -73,7 +73,8 @@ describe.skipIf(!URL_PG)("Material padrão por equipamento (PostgreSQL real)", (
     ] });
     const eq = (id: string, nome: string, capacidade: string | null) => ({ id, empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", marca: "LG", modelo: "X", nome, capacidade });
     await prisma.equipamento.createMany({ data: [eq("eq9", "Split Sala 1", "9.000 BTU/h"), eq("eq24", "Split Salão", "24000"), eq("eqSem", "Split Copa", null)] });
-    await prisma.tipoOs.create({ data: { id: "tPrev", empresaId: "e1", nome: "Preventiva", exigeEquipamento: false } });
+    // Item 16 (fotos mínimas): o assunto aqui é o material, não as fotos — o tipo com mínimo 0 e 0 (desligado)
+    await prisma.tipoOs.create({ data: { id: "tPrev", empresaId: "e1", nome: "Preventiva", exigeEquipamento: false, fotosAntesMinimo: 0, fotosDepoisMinimo: 0 } });
   }, 180_000);
   afterAll(async () => {
     await prisma?.$disconnect();

@@ -495,7 +495,7 @@ export class MotorSync {
     const semOs = new Set<string>();
     let falhouRede = false;
     let recusa: string | null = null;
-    const paraEnviar = fila.map(({ seq: _s, criadoEm: _c, estado: _e, tentativas: _t, erro: _er, status: _st, enviadaEm: _en, osNumero: _os, ...op }) => op);
+    const paraEnviar = fila.map(({ seq: _s, criadoEm: _c, estado: _e, tentativas: _t, erro: _er, status: _st, enviadaEm: _en, osNumero: _os, correcaoNaTela: _ct, ...op }) => op);
     // N5/N6/N11: o que saiu num envio sem resposta certa e já não está na fila não precisa mais ser lembrado
     const naFila = new Set(toda.map((o) => o.id));
     const antes = incertos.size;

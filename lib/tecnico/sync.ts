@@ -26,9 +26,13 @@ import { cadastrarEquipamentoEmCampo } from "@/lib/execucao/cadastro-campo";
 import { desfazerCadastroEquipamento } from "@/lib/execucao/desfazer-cadastro";
 import { desfazerCadastroSchema } from "@/lib/tecnico/desfazer-cadastro";
 import { gravarSerieEmCampo } from "@/lib/execucao/serie-campo";
+import { correcaoEquipamentoSchema } from "@/lib/equipamento/alteracoes-campo";
+import { corrigirEquipamentoEmCampo } from "@/lib/equipamento/alteracoes-campo-server";
 import { gravarFotoCadastroEmCampo } from "@/lib/execucao/foto-cadastro-campo";
-import { dadosExternaSchema, fotoExternaSchema, ligarExternaSchema } from "@/lib/tecnico/unidade-externa";
-import { gravarExternaEmCampo, gravarFotoExternaEmCampo, ligarExternaEmCampo } from "@/lib/execucao/unidade-externa-campo";
+import { fotoExternaSchema, ligarExternaSchema } from "@/lib/tecnico/unidade-externa";
+import { gravarFotoExternaEmCampo, ligarExternaEmCampo, recusaDaCorrecaoNaExterna } from "@/lib/execucao/unidade-externa-campo";
+import { preencherPelaEtiqueta } from "@/lib/execucao/etiqueta-campo";
+import { etiquetaLidaSchema } from "@/lib/tecnico/etiqueta-sem-sinal";
 import { desvincularEquipamento } from "@/lib/execucao/desvincular-equipamento";
 import { desvincularSchema } from "@/lib/tecnico/desvincular";
 import { avisoClienteSchema } from "@/lib/tecnico/aviso-cliente";
@@ -55,6 +59,7 @@ import { situacaoEquipamentoSchema } from "@/lib/tecnico/situacao-equipamento";
 import { gravarAudioSituacao, gravarSituacaoEquipamento } from "@/lib/execucao/situacao-equipamento";
 import { fotoMomentoSchema } from "@/lib/tecnico/camera-antes-depois";
 import { iniciarLimpeza, moverFotoDeGrupo } from "@/lib/execucao/antes-depois";
+import { fotosFaltandoNaConclusao, recusaSemPermissao, registrarConclusaoSemFotos, resumo as resumoFotos } from "@/lib/execucao/fotos-minimas";
 import { gravarPresentes } from "@/lib/equipes/presentes-server";
 
 /** O técnico escreveu: leu a conversa dele até aqui (o ✓✓ das mensagens do escritório) — responder é ler. */
@@ -115,11 +120,14 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   // Item 7 (ficha do equipamento): "Adicionar foto" no cadastro SEM foto (só preenche o vazio — servidor confere)
   z.object({ ...base, tipo: z.literal("fotoCadastroEquipamento"), equipamentoId: id, dados: z.object({ dataUrl: z.string().min(30) }).strict() }).strict(),
   // Item 12 (A30+A31): a unidade externa depois do cadastro — ligar/desligar evaporadoras de uma condensadora da unidade
-  // (os equipamentos vão em `dados`: são da unidade, nem sempre desta OS), os dados da externa do split 1 para 1 (do
-  // equipamento desta OS) e as fotos da unidade externa (no equipamento que as guarda). O servidor confere de novo
+  // (os equipamentos vão em `dados`: são da unidade, nem sempre desta OS) e as fotos da unidade externa (no equipamento
+  // que as guarda). O servidor confere de novo. Os DADOS da externa vão pela correção do cadastro (`corrigirEquipamento`)
   z.object({ ...base, tipo: z.literal("ligarExterna"), dados: ligarExternaSchema }).strict(),
-  z.object({ ...base, tipo: z.literal("unidadeExterna"), equipamentoId: id, dados: dadosExternaSchema }).strict(),
   z.object({ ...base, tipo: z.literal("fotoExterna"), dados: fotoExternaSchema }).strict(),
+  // A24/A30: o técnico corrige dados do equipamento (com conferência grava na hora; só sugere guarda; desligado recusa)
+  z.object({ ...base, tipo: z.literal("corrigirEquipamento"), equipamentoId: id, dados: correcaoEquipamentoSchema }).strict(),
+  // A23: a etiqueta lida DEPOIS do cadastro (sem sinal na hora, ou salvo sem esperar) — só preenche o vazio (servidor confere)
+  z.object({ ...base, tipo: z.literal("etiquetaLida"), equipamentoId: id, dados: etiquetaLidaSchema }).strict(),
   z.object({ ...base, tipo: z.literal("adicional"), dados: adicionalSchema }).strict(),
   z.object({ ...base, tipo: z.literal("adicionalRemover"), dados: ref }).strict(),
   z.object({ ...base, tipo: z.literal("adicionalFoto"), dados: fotoAdicionalSchema }).strict(),
@@ -185,8 +193,10 @@ export interface OpcoesLote {
   podeColherAceite?: boolean;
   /** N13: tem "OS › Concluir" — concluir sem equipamento, justificando (ausente = sim) */
   podeConcluirOs?: boolean;
-  /** Item 12 (A30+A31): tem "Equipamentos › Editar" — alterar a unidade externa pelo app (ausente = sim) */
+  /** Item 12 (A30+A31): tem "Equipamentos › Editar" — ligar/desligar a unidade externa e pôr foto dela pelo app (ausente = sim) */
   podeEditarEquipamento?: boolean;
+  /** Item 16 (2ª rodada): tem "OS › Concluir sem as fotos mínimas" (ausente = sim: chamadas internas e testes antigos) */
+  podeConcluirSemFotos?: boolean;
 }
 
 export const MSG_SEM_PERMISSAO_ACEITE = "Sem permissão para registrar o aceite do cliente.";
@@ -202,8 +212,8 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   fotoRemover: "a exclusão da foto", iniciarLimpeza: "o início da limpeza", equipamento: "a marcação do equipamento", situacaoEquipamento: "a situação do equipamento", audioSituacao: "o áudio da situação", formulario: "o formulário",
   vincular: "o equipamento incluído", scan: "o QR lido", cadastrarEquipamento: "o equipamento cadastrado",
   desfazerCadastroEquipamento: "o cadastro desfeito", gravarSerie: "o nº de série gravado no cadastro",
-  fotoCadastroEquipamento: "a foto do cadastro",
-  ligarExterna: "a ligação da unidade externa", unidadeExterna: "os dados da unidade externa", fotoExterna: "a foto da unidade externa",
+  fotoCadastroEquipamento: "a foto do cadastro", corrigirEquipamento: "a correção do cadastro do equipamento",
+  ligarExterna: "a ligação da unidade externa", fotoExterna: "a foto da unidade externa",
   adicional: "o serviço extra", adicionalRemover: "a exclusão do serviço extra", adicionalFoto: "a foto do serviço extra",
   adicionalFotoRemover: "a exclusão da foto do serviço extra", fotoOs: "a foto do serviço", fotoOsRemover: "a exclusão da foto do serviço",
   fotoOsClassificar: "a classificação das fotos do serviço",
@@ -213,8 +223,11 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   precisaOrcamento: "o pedido de orçamento",
   presentes: "quem estava junto",
 };
-/** O que passa a atividade concluída (ou cancelada) por regra própria — quem decide é a ação */
-const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda"]);
+/**
+ * O que passa a atividade concluída (ou cancelada) por regra própria — quem decide é a ação. A23: a etiqueta lida
+ * depois do cadastro também (o técnico pode ter concluído sem sinal antes de a leitura sair; só a cancelada recusa)
+ */
+const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda", "etiquetaLida"]);
 
 export interface ResultadoOperacao {
   id: string;
@@ -290,8 +303,10 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "gravarSerie": return gravarSerieEmCampo(ctx, op.equipamentoId, op.dados);
     case "fotoCadastroEquipamento": return gravarFotoCadastroEmCampo(ctx, op.equipamentoId, op.dados);
     case "ligarExterna": return ligarExternaEmCampo(ctx, op.dados, { podeEditarEquipamento: lote.podeEditarEquipamento ?? true });
-    case "unidadeExterna": return gravarExternaEmCampo(ctx, op.equipamentoId, op.dados, { podeEditarEquipamento: lote.podeEditarEquipamento ?? true });
     case "fotoExterna": return gravarFotoExternaEmCampo(ctx, op.dados, { podeEditarEquipamento: lote.podeEditarEquipamento ?? true });
+    // Item 12: os dados da unidade externa não entram no equipamento que já É a externa (antes da regra da correção)
+    case "corrigirEquipamento": return (await recusaDaCorrecaoNaExterna(ctx, op.equipamentoId, op.dados)) ?? corrigirEquipamentoEmCampo(ctx, op.equipamentoId, op.dados);
+    case "etiquetaLida": return preencherPelaEtiqueta(ctx, op.equipamentoId, op.dados);
     case "adicional": return salvarAdicional(ctx, op.dados);
     case "adicionalRemover": return removerAdicional(ctx, op.dados);
     case "adicionalFoto": return fotoAdicional(ctx, op.dados);
@@ -334,6 +349,12 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
         const trava = travaMateriais({ modo: modoMateriais(s.tipoOs), materiais: s.materiais, semMaterial: s.semMaterial });
         if (trava) return { ok: false, status: 422, erro: trava };
       }
+      // Item 16 (2ª rodada): as fotos mínimas do tipo de OS, conferidas de novo aqui (o aparelho avisou com o que sabia):
+      // sem a permissão "Concluir sem as fotos mínimas", sala atendida sem foto recusa a conclusão; com ela, conclui e o
+      // histórico diz quem pulou (abaixo)
+      const fotos = await fotosFaltandoNaConclusao(ctx);
+      const recusaFotos = recusaSemPermissao(fotos, lote.podeConcluirSemFotos !== false);
+      if (recusaFotos) return recusaFotos;
       const { semEquipamentoMotivo, acompanhante, ...dados } = op.dados;
       // Item 4 (2ª rodada): o "Acompanhado por" grava ANTES da conclusão (o que nasce ao concluir já o tem); a atividade
       // já concluída (reenvio) não regrava — depois da conclusão, quem corrige é o escritório (aba Relatórios)
@@ -353,6 +374,12 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
       // baixar estoque). Sem travar a conclusão: se falhar, só não registra
       if (r.ok && !(r.dados as { jaEstava?: boolean } | null)?.jaEstava) {
         await registrarMaterialSugerido(ctx).catch((e) => { console.error("[material padrão] sugestão não registrada", e); return false; });
+        // Item 16: concluiu com sala abaixo das fotos mínimas (com a permissão): quem pulou e as salas, no histórico da OS
+        // e no resultado da operação
+        if (fotos) {
+          await registrarConclusaoSemFotos(ctx, fotos);
+          return { ...r, dados: { ...(r.dados as object), fotosMinimas: resumoFotos(fotos) } };
+        }
       }
       return r;
     }

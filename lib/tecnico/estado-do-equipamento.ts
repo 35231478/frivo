@@ -25,7 +25,8 @@ export function estadoDoEquipamento(e: EquipamentoTela): EstadoEquipamento {
   const marcada = e.completo ? s.marcada : s.escolhida;
   if (marcada === "PARADO") return "parado";
   if (marcada === "COM_RESTRICAO") return "atencao";
-  if (e.completo) return "feito";
+  // Item 16 (2ª rodada): abaixo das fotos mínimas do tipo de OS, ainda não é "Feito"
+  if (e.completo && !e.fotosFaltam) return "feito";
   if (!e.feito && !mexido(e)) return "a-fazer";
   return "andamento";
 }

@@ -57,6 +57,8 @@ export interface LinhaResumo {
   setor: string | null;
   /** "Split Hi-Wall 12.000 BTU/h · Philco PAC12000TFM9 · TAG 0042" (identificacaoEquipamento) */
   equipamento: string;
+  /** R16 (REL-4453): o código da etiqueta QR ativa ("QR-1525"), embaixo da sala: separa dois "Auditório" do mesmo bloco */
+  qr: string | null;
   /** Normal, Atenção ou Parado: a informada; sem ela, pelo checklist. null = seção "Situação por equipamento" desligada */
   situacao: SituacaoEquipamento | null;
   /** O que foi encontrado: o texto do técnico, sem prefixo e sem o nome do item repetido */
@@ -181,6 +183,7 @@ export function resumoDosEquipamentos(
     return {
       id: b.id, sala: b.local.principal, setor: b.local.complemento,
       equipamento: identificacaoEquipamento(b),
+      qr: b.qr ? textoQr(b.qr) : null,
       situacao: verSituacao ? s : null,
       encontrado: encontradoNoEquipamento(b, s),
       precisa: verSituacao ? limpo(b.necessidade) : null,

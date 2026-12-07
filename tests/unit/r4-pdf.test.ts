@@ -131,7 +131,8 @@ describe("PDF do relatório de vistoria", () => {
 describe("PDF do relatório de higienização", () => {
   it("produto, fabricante, registro e método; antes e depois voltam; o mesmo resumo, sem etiqueta de contagem do checklist", async () => {
     const t = await textoDoPdf((await gerarRelatorioAtividadePdf(dados({ tipoOs: { nome: "Higienização", modeloRelatorio: "HIGIENIZACAO" } }))).bytes);
-    for (const s of ["RELATÓRIO DE HIGIENIZAÇÃO", "Higienização", "PRODUTO USADO", "Bactericida Fictício", "FABRICANTE", "Química Exemplo", "REGISTRO", "MS 0.0000.0000", "Método", "Pulverização e enxágue.",
+    // R12 (REL-4453): o bloco é o "Produto aplicado", com o registro Anvisa
+    for (const s of ["RELATÓRIO DE HIGIENIZAÇÃO", "Produto aplicado", "PRODUTO", "Bactericida Fictício", "FABRICANTE", "Química Exemplo", "REGISTRO NA ANVISA", "MS 0.0000.0000", "Método", "Pulverização e enxágue.",
       "Antes do serviço", "Depois do serviço", "Bandeja", "2 equipamentos higienizados · 1 em atenção · 1 parado"]) expect(t, s).toContain(s);
     for (const s of ["0 OK", "1 atenção", "Resumo de defeitos"]) expect(t, s).not.toContain(s);
   });

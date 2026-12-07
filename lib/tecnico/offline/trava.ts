@@ -25,9 +25,13 @@ export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario"]);
 // não da visita
 // Item 9 (A33): o áudio do "O que está acontecendo" também — recusado (ex.: áudio inválido, atividade já concluída por
 // outro), ele volta a pedir a descrição na tela (NAO_VALEM_RECUSADAS), mas não segura o checklist, as fotos e o Concluir
-// Item 12 (A30+A31): a unidade externa (ligar/desligar, os dados e as fotos) recusada também (ex.: sem Equipamentos ›
-// Editar, a condensadora saiu do cliente, 5 fotos já no cadastro) — é do cadastro, não segura o serviço
-export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "ligarExterna", "unidadeExterna", "fotoExterna"]);
+// A23: a etiqueta lida depois do cadastro (só preenche o vazio) recusada (ex.: o escritório desligou o cadastro em campo)
+// também: é do cadastro, e o serviço não espera por ela
+// A24/A30: a correção do cadastro recusada (ex.: a empresa desligou a correção) também — inclusive os dados da unidade
+// externa (item 12), que vão pela correção
+// Item 12 (A30+A31): ligar/desligar a unidade externa e as fotos dela recusadas também (ex.: sem Equipamentos › Editar,
+// a condensadora saiu do cliente, 5 fotos já no cadastro) — é do cadastro, não segura o serviço
+export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "etiquetaLida", "corrigirEquipamento", "ligarExterna", "fotoExterna"]);
 
 /**
  * Decisão D3 (varredura do chat) — o que NÃO marca o início de uma atividade agendada: "A caminho" e "Cheguei" (como

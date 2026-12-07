@@ -40,7 +40,7 @@ function RelatorioAtividadePorTipo({ tipos, modelos, fotos, cfg, hig, podeEditar
       <div className="px-4 py-3 border-b border-surface-border bg-surface-alt/40 flex items-center gap-2 text-sm">
         <FileText className="w-4 h-4 text-ink-muted" />
         <span className="font-semibold text-ink">Relatório da atividade por tipo de OS</span>
-        <Dica texto="O relatório que o cliente recebe pelo link e em PDF. O modelo define o título e as seções. Vistoria: resumo de defeitos e sem fotos de antes e depois. Higienização: produto usado e método. Fotos por equipamento: o padrão é todas; com um limite, cada equipamento leva primeiro uma foto de antes e uma de depois." rotulo="Relatório da atividade" lado="direita" />
+        <Dica texto="O relatório que o cliente recebe pelo link e em PDF. O modelo define o título e as seções. Vistoria: resumo de defeitos e sem fotos de antes e depois. Higienização: produto aplicado e método. Fotos por equipamento: o padrão é todas; com um limite, cada equipamento leva primeiro uma foto de antes e uma de depois." rotulo="Relatório da atividade" lado="direita" />
       </div>
       <div className="p-4 space-y-5">
         {tipos.length === 0 ? (
@@ -87,7 +87,7 @@ function RelatorioAtividadePorTipo({ tipos, modelos, fotos, cfg, hig, podeEditar
                   Plano B: vale quando a atividade não tem produto com registro nos materiais.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <FormField label="Produto usado"><Input value={hig.produto ?? ""} maxLength={MAX_TEXTO_HIGIENIZACAO} disabled={!podeEditar} onChange={(e) => onHig("produto", e.target.value)} /></FormField>
+                  <FormField label="Produto"><Input value={hig.produto ?? ""} maxLength={MAX_TEXTO_HIGIENIZACAO} disabled={!podeEditar} onChange={(e) => onHig("produto", e.target.value)} /></FormField>
                   <FormField label="Fabricante"><Input value={hig.fabricante ?? ""} maxLength={MAX_TEXTO_HIGIENIZACAO} disabled={!podeEditar} onChange={(e) => onHig("fabricante", e.target.value)} /></FormField>
                   <FormField label="Registro"><Input value={hig.registro ?? ""} maxLength={MAX_TEXTO_HIGIENIZACAO} placeholder="Ex.: registro na Anvisa" disabled={!podeEditar} onChange={(e) => onHig("registro", e.target.value)} /></FormField>
                 </div>

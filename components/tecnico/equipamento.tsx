@@ -33,6 +33,8 @@ import {
 } from "@/lib/tecnico/camera-antes-depois";
 import { horaBR } from "@/lib/fuso";
 import { avisoFotosAntesDepois } from "@/lib/tecnico/fotos-os";
+import { ROTULO_SEGUIR_SEM_FOTO, TITULO_AVISO_FOTOS, faltaFotos, regraDeFotos, salasSemFotos, textoFaltaFotos, type SalaSemFoto } from "@/lib/tecnico/fotos-minimas";
+import { AvisoFotosMinimas } from "@/components/tecnico/fotos-minimas";
 import { TEXTO_TOM } from "@/components/tecnico/estado-linha";
 import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, type PassoFoto } from "@/components/tecnico/camera-sequencia";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
@@ -43,6 +45,7 @@ import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { TelaFichaEquipamento } from "@/components/tecnico/ficha-equipamento";
 import { TelaUnidadeExterna, equipamentoEhExterno } from "@/components/tecnico/unidade-externa";
+import { podeEditarDadosDaExterna } from "@/lib/tecnico/unidade-externa";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { medicaoAnteriorDoItem, textoMedicaoAnterior } from "@/lib/tecnico/ficha-equipamento";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
@@ -155,10 +158,16 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const [menu, setMenu] = useState(false);
   const [materiais, setMateriais] = useState(false);
   const [ficha, setFicha] = useState(false);
-  // Item 12 (A30+A31): a unidade externa pelo "⋯" — com o cadastro em campo ligado (o mesmo interruptor da série e da
-  // foto do cadastro), o módulo Equipamentos e "Equipamentos › Editar" (o servidor confere de novo)
+  // Item 12 (A30+A31): a unidade externa pelo "⋯", com o módulo Equipamentos (o servidor confere tudo de novo):
+  //  - ligar/desligar e as fotos: o cadastro em campo ligado (o mesmo interruptor da série e da etiqueta) e
+  //    "Equipamentos › Editar" (a mesma permissão da ligação no escritório);
+  //  - os dados da externa (só na evaporadora): a correção do cadastro da empresa (A24/A30) — "Não" esconde a edição
   const podeEditarEquip = usePermissoes().pode("equipamentos", "editar");
-  const podeExterna = !so && !!config?.cadastrarEquipamento && r?.modulos?.equipamentos !== false && podeEditarEquip;
+  const comModuloEquip = !so && r?.modulos?.equipamentos !== false;
+  const podeExterna = {
+    ligar: comModuloEquip && !!config?.cadastrarEquipamento && podeEditarEquip,
+    dados: comModuloEquip && podeEditarDadosDaExterna(config?.corrigirEquipamento) && !equipamentoEhExterno(e.equipamento),
+  };
   const [telaExterna, setTelaExterna] = useState(false);
   // Item 7: a última medição de cada item (outra visita), ao lado do campo — o técnico compara ao medir de novo
   const medicoesAnteriores = r?.fichas?.[equipamentoId]?.medicoes;
@@ -190,8 +199,12 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const [aoAbrir] = useState(() => contarAoAbrir(e.fotos));
   const passoCamera = { limpezaIniciada: !!e.limpezaIniciadaEm, aoAbrir };
   const momentoCamera = momentoDaCamera(passoCamera);
-  // T2 (20): sem foto de antes ou de depois — aviso que não trava, no botão de concluir
-  const avisoFotos = avisoFotosAntesDepois(perfil, e.fotos);
+  // T2 (20): sem foto de antes ou de depois — aviso que não trava, no botão de concluir. Item 16 (2ª rodada): com as
+  // fotos mínimas do tipo de OS, o texto é o do mínimo (e o Próximo abre o aviso com as salas); sem regra, como antes
+  const regraFotos = regraDeFotos(x.atividade.tipoOs);
+  const faltaAqui = faltaFotos(e.fotos, regraFotos);
+  const avisoFotos = regraFotos ? (faltaAqui ? textoFaltaFotos(faltaAqui) : null) : avisoFotosAntesDepois(perfil, e.fotos);
+  const [salasAviso, setSalasAviso] = useState<SalaSemFoto<EquipamentoTela>[] | null>(null);
   const quadro = { fotosAntes: fotosDe(null, "ANTES").length, fotosDepois: fotosDe(null, "DEPOIS").length, fotosGerais: fotosDe(null, null).length, respondidos: feitos, completo: e.completo };
   const [etapa, setEtapa] = useState<EtapaEquipamento>(() => etapaInicial(quadro, etapas));
   const feitasEtapas = etapasFeitas(quadro);
@@ -321,7 +334,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     void responder(item.id, { status: s });
   }
 
-  async function concluirEquipamento() {
+  async function concluirEquipamento(seguirSemFoto = false) {
     // Digitou a última medição e tocou direto aqui: grava o número antes de conferir o que falta
     const ativo = document.activeElement;
     if (ativo instanceof HTMLInputElement && ativo.matches("[data-campo-medicao]")) ativo.blur();
@@ -336,11 +349,19 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       topo.current?.scrollIntoView({ behavior: "smooth" });
       return;
     }
-    // Item 9 (A33): Atenção/Parado sem a foto do problema (opcional) — um lembrete só, e o técnico decide
+    // Item 16 (2ª rodada): abaixo das fotos mínimas do tipo de OS, o aviso curto com as salas sem foto (esta e as atendidas
+    // antes), cada uma um atalho; "Seguir sem foto" segue (o equipamento só não conta como concluído no contador)
+    if (regraFotos && !seguirSemFoto && faltaFotos(e.fotos, regraFotos)) {
+      setSalasAviso(salasSemFotos(x.equipamentos.map((q) => (q.equipamento.id === equipamentoId ? e : q)), regraFotos, equipamentoId));
+      return;
+    }
+    // Item 9 (A33): Atenção/Parado sem a foto do problema (opcional) — um lembrete só, e o técnico decide (depois do aviso
+    // das fotos mínimas: com "Seguir sem foto" nele, o lembrete ainda vale para a foto do problema)
     if (await lembreteFotoProblema(e)) return;
     if (!e.feito) await registrar([op({ tipo: "equipamento", dados: { feito: true } })]);
-    // T2 (20): sem foto de antes ou de depois (o tipo de OS tem essas abas) avisa, mas não trava
-    const semFotos = avisoFotosAntesDepois(perfil, ultimo.current.fotos);
+    // T2 (20): sem foto de antes ou de depois (o tipo de OS tem essas abas) avisa, mas não trava — sem as fotos mínimas
+    // do item 16 (tipo com 0 e 0, ou retrato antigo), como antes
+    const semFotos = regraFotos ? null : avisoFotosAntesDepois(perfil, ultimo.current.fotos);
     if (semFotos) toast(`Equipamento concluído. ${semFotos}.`, "info");
     const prox = proximoEquipamento(x, equipamentoId);
     // O último: volta à OS já na confirmação da conclusão (quando a atividade pode ser concluída)
@@ -615,7 +636,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
               Equipamentos da OS
             </button>
           ) : (
-            <button type="button" onClick={concluirEquipamento} data-concluir-equipamento data-ultimo-equipamento={e.completo && !destino && !sobra ? "" : undefined}
+            <button type="button" onClick={() => void concluirEquipamento()} data-concluir-equipamento data-ultimo-equipamento={e.completo && !destino && !sobra ? "" : undefined}
               className={cn("flex-1 min-w-0 rounded-card min-h-[56px] text-base font-bold inline-flex items-center justify-center gap-2 touch-target",
                 e.completo ? "px-4 py-2.5 bg-primary-600 text-white active:bg-primary-700" : "py-3 bg-white text-ink border border-surface-border")}>
               {e.completo
@@ -676,7 +697,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
               </button>
             )}
             {/* Item 12 (A30+A31): a unidade externa depois do cadastro (a condensadora: ligar as evaporadoras) */}
-            {podeExterna && (
+            {(podeExterna.ligar || podeExterna.dados) && (
               <button type="button" onClick={() => { setMenu(false); setTelaExterna(true); }} data-abrir-unidade-externa className={ITEM_MENU_OS}>
                 <Fan className="w-5 h-5 text-ink-muted" aria-hidden /> {equipamentoEhExterno(e.equipamento) ? "Ligar evaporadoras" : "Unidade externa"}
               </button>
@@ -685,7 +706,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         </Modal>
       )}
       {telaExterna && (
-        <TelaUnidadeExterna e={e.equipamento} x={x} registrar={registrar} conhecidos={daUnidade ?? []} endereco={endereco} onFechar={() => setTelaExterna(false)} />
+        <TelaUnidadeExterna e={e.equipamento} x={x} registrar={registrar} conhecidos={daUnidade ?? []} endereco={endereco} pode={podeExterna} onFechar={() => setTelaExterna(false)} />
       )}
       {materiais && (
         <Modal aberto folha titulo={`Materiais: ${linha.sala}`} onFechar={() => setMateriais(false)}>
@@ -695,6 +716,23 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       {/* Item 7: a ficha completa em tela cheia (foto, selos, histórico, unidade externa, dados técnicos), sem sinal também */}
       {ficha && <TelaFichaEquipamento e={e.equipamento} qr={qr} conhecidos={[...x.equipamentos.map((q) => q.equipamento), ...(daUnidade ?? [])]} fichas={r?.fichas}
         x={x} r={r} registrar={registrar} endereco={endereco} onFechar={() => setFicha(false)} />}
+
+      {/* Item 16 (2ª rodada): o aviso das fotos mínimas no Próximo — a sala aberta leva às fotos dela; as outras, ao equipamento */}
+      {salasAviso && regraFotos && (
+        <Modal aberto folha titulo={TITULO_AVISO_FOTOS} onFechar={() => setSalasAviso(null)}>
+          <AvisoFotosMinimas regra={regraFotos} salas={salasAviso} titulo={false}
+            qrDe={(id) => r?.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo}
+            onIr={(id) => {
+              setSalasAviso(null);
+              if (id !== equipamentoId) { pular(id); return; }
+              const f = faltaFotos(ultimo.current.fotos, regraFotos);
+              irParaEtapa(temEtapa("antesDepois") ? "antesDepois" : f && f.antes.tem < f.antes.minimo ? "antes" : "depois");
+            }}>
+            <button type="button" onClick={() => { setSalasAviso(null); void concluirEquipamento(true); }} data-seguir-sem-foto
+              className="w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target">{ROTULO_SEGUIR_SEM_FOTO}</button>
+          </AvisoFotosMinimas>
+        </Modal>
+      )}
 
       {sequencia && <CameraSequencia passos={sequencia} titulo={e.equipamento.titulo} marca={marca} onFechar={(completou) => { setSequencia(null); if (completou) rolarAteMedicaoVazia(); }} />}
 

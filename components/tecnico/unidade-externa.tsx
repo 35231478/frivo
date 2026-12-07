@@ -7,11 +7,14 @@
  *    externa no mesmo cadastro (capacidade, fluido, tensão e o Local com as opções rápidas da empresa);
  *  - na condensadora: "Ligar evaporadoras" (as sugeridas primeiro, num toque) e desligar;
  *  - nos dois: até 5 fotos da unidade externa (o aparelho e onde ele fica), com a câmera do app.
- * Tudo vai pela fila do aparelho (vale sem sinal) e aparece na hora; o servidor confere a permissão
- * (Equipamentos › Editar), a empresa e o cliente da OS (lib/execucao/unidade-externa-campo).
+ * Tudo vai pela fila do aparelho (vale sem sinal). Ligar/desligar e as fotos aparecem na hora; o servidor confere a
+ * permissão (Equipamentos › Editar), a empresa e o cliente da OS (lib/execucao/unidade-externa-campo). Os DADOS da
+ * externa são uma correção do cadastro (A24/A30, `corrigirEquipamento`) e seguem o modo da empresa: com conferência
+ * aparecem na hora; só sugere, o cadastro na tela não muda e a sugestão aparece à parte; "Não", a edição não aparece.
+ * A etiqueta sem sinal: a mesma frase e o mesmo "lê quando o sinal voltar" do cadastro (A23).
  */
-import { useMemo, useState } from "react";
-import { Check, Link2, Loader2, Search, Unlink } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, Link2, Search, Unlink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
 import { TelaInterna } from "@/components/tecnico/tela-interna";
@@ -19,17 +22,23 @@ import { CARTAO, LEGENDA, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { BotaoFoto, Miniatura } from "@/components/tecnico/captura";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { FaixaDesfazer, mostrarDesfazer } from "@/components/tecnico/desvincular";
-import { lerEtiquetaNoServidor } from "@/components/tecnico/cadastro-equipamento";
+import { StatusLeitura, imagemParaLeitura, type Leitura } from "@/components/tecnico/cadastro-equipamento";
 import { CamposDaExterna } from "@/components/tecnico/campos-externa";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
+import { guardarEtiqueta, lerImagemDaEtiqueta, type LeituraImagem } from "@/lib/tecnico/offline/etiqueta-guardada";
+import { MSG_LIDO_ETIQUETA, MSG_NADA_LIDO_ETIQUETA, MSG_NAO_LEU_ETIQUETA, MSG_SEM_SINAL_ETIQUETA } from "@/lib/tecnico/etiqueta-sem-sinal";
+import { ROTULO_SITUACAO } from "@/lib/equipamento/alteracoes-campo";
 import { equipamentoBateBusca } from "@/lib/tecnico/abas-os";
 import { detalheNaLista, subtituloCandidato, tituloNaLista } from "@/lib/tecnico/lista-unidade";
 import { condensadorasParaLigar, ehUnidadeExterna, internasLigadas } from "@/lib/equipamento-externa";
 import {
-  MAX_FOTOS_EXTERNA, evaporadorasParaLigar, externaDaEtiqueta, formDaEtiqueta, formDaExterna, fotosDaExterna,
-  mudancasDaExterna, sugerirCondensadora, sugerirEvaporadoras, textoLigacao, type CamposExterna, type FormExterna,
+  MAX_FOTOS_EXTERNA, MSG_EXTERNA_SALVA, MSG_EXTERNA_SUGERIDA, correcaoDaExterna, evaporadorasParaLigar, externaDaEtiqueta, formDaEtiqueta, formDaExterna,
+  fotosDaExterna, linhasDaSugestao, mudancasDaExterna, sugerirCondensadora, sugerirEvaporadoras, textoLigacao, type CamposExterna, type FormExterna,
 } from "@/lib/tecnico/unidade-externa";
 import type { EquipamentoInfo, ExecucaoTela, FotoExterna, NovaOperacao } from "@/lib/tecnico/offline/tipos";
+
+/** O que a pessoa pode nesta tela: ligar/desligar e as fotos (Equipamentos › Editar) e os dados (o modo da correção) */
+export interface PodeExterna { ligar: boolean; dados: boolean }
 
 const campo = "w-full rounded-card border border-surface-border bg-white px-3 py-3 text-base text-ink";
 const BOTAO = "w-full min-h-[52px] rounded-card border border-surface-border bg-white px-4 text-base font-semibold text-ink inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target disabled:opacity-40";
@@ -81,8 +90,8 @@ function useGravarExterna(x: ExecucaoTela, registrar: Registrar) {
  * A tela cheia da unidade externa (o "⋯" do equipamento). Evaporadora: "Unidade externa"; condensadora: "Ligar
  * evaporadoras". `conhecidos`: os equipamentos da OS e da unidade como a tela mostra agora (com a fila aplicada).
  */
-export function TelaUnidadeExterna({ e, x, registrar, conhecidos, endereco, onFechar }: {
-  e: EquipamentoInfo; x: ExecucaoTela; registrar: Registrar; conhecidos: readonly EquipamentoInfo[]; endereco?: string | null; onFechar: () => void;
+export function TelaUnidadeExterna({ e, x, registrar, conhecidos, endereco, pode = { ligar: true, dados: true }, onFechar }: {
+  e: EquipamentoInfo; x: ExecucaoTela; registrar: Registrar; conhecidos: readonly EquipamentoInfo[]; endereco?: string | null; pode?: PodeExterna; onFechar: () => void;
 }) {
   // A versão da OS vale (tem a fila desta atividade aplicada); depois, a da unidade
   const lista = useMemo(() => {
@@ -95,7 +104,7 @@ export function TelaUnidadeExterna({ e, x, registrar, conhecidos, endereco, onFe
     <TelaInterna aberto titulo={externo ? "Ligar evaporadoras" : "Unidade externa"} voltar="o equipamento" onFechar={onFechar}>
       {externo
         ? <LigarEvaporadoras cond={atual} lista={lista} x={x} registrar={registrar} endereco={endereco} />
-        : <DaEvaporadora e={atual} lista={lista} x={x} registrar={registrar} endereco={endereco} />}
+        : <DaEvaporadora e={atual} lista={lista} x={x} registrar={registrar} endereco={endereco} pode={pode} />}
       <FaixaDesfazer />
     </TelaInterna>
   );
@@ -116,22 +125,28 @@ function LinhaEquip({ c, extra }: { c: EquipamentoInfo; extra?: React.ReactNode 
   );
 }
 
-function DaEvaporadora({ e, lista, x, registrar, endereco }: { e: EquipamentoInfo; lista: EquipamentoInfo[]; x: ExecucaoTela; registrar: Registrar; endereco?: string | null }) {
-  const { config } = useTecnico();
+function DaEvaporadora({ e, lista, x, registrar, endereco, pode }: { e: EquipamentoInfo; lista: EquipamentoInfo[]; x: ExecucaoTela; registrar: Registrar; endereco?: string | null; pode: PodeExterna }) {
+  const { config, motor } = useTecnico();
   const gravar = useGravarExterna(x, registrar);
   const candidatas = useMemo(() => condensadorasParaLigar(lista, e.id), [lista, e.id]);
   const ligada = e.ligadaAId ? lista.find((c) => c.id === e.ligadaAId) ?? null : null;
   const [lida, setLida] = useState<CamposExterna | null>(null);
-  const [lendo, setLendo] = useState(false);
-  const [leitura, setLeitura] = useState<{ tipo: "ok" | "aviso"; texto: string } | null>(null);
+  const [leitura, setLeitura] = useState<Leitura | null>(null);
   const [escolher, setEscolher] = useState(false);
   const [busca, setBusca] = useState("");
   const [form, setForm] = useState<FormExterna>(() => formDaExterna(e.externa));
   const [salvando, setSalvando] = useState(false);
-  const sugestao = !e.ligadaAId || lida ? sugerirCondensadora(e, candidatas, lida) : null;
+  // Os dados da externa (split 1 para 1): só sem condensadora ligada, e se a empresa deixa o técnico corrigir
+  const comDados = pode.dados && !e.ligadaAId;
+  const sugestao = pode.ligar && (!e.ligadaAId || lida) ? sugerirCondensadora(e, candidatas, lida) : null;
   const mudancas = mudancasDaExterna(e.externa, form);
+  const sugerida = linhasDaSugestao(e.externaSugerida);
   const filtradas = candidatas.filter((c) => c.id !== e.ligadaAId && equipamentoBateBusca(c, busca));
   const marca = { osNumero: x.os.numero, endereco: endereco ?? null };
+  // A23: a foto da etiqueta reduzida fica guardada — "Ler de novo" e a leitura quando o sinal voltar usam a MESMA foto
+  const imagem = useRef<string | null>(null);
+  const agora = useRef({ e, form, leitura, candidatas, comDados });
+  agora.current = { e, form, leitura, candidatas, comDados };
 
   async function ligarA(c: EquipamentoInfo) {
     setEscolher(false); setBusca("");
@@ -140,31 +155,57 @@ function DaEvaporadora({ e, lista, x, registrar, endereco }: { e: EquipamentoInf
   async function desligar() {
     await gravar.ligar([e.id], null, new Map([[e.id, e.ligadaAId ?? null]]), textoLigacao(null));
   }
-  async function lerEtiqueta(arquivo: File) {
-    const aviso = (texto: string) => setLeitura({ tipo: "aviso", texto });
-    setLeitura(null);
-    if (semSinal()) { aviso("Sem sinal: digite os dados da etiqueta."); return; }
-    setLendo(true);
-    try {
-      const d = await lerEtiquetaNoServidor(x.atividade.id, arquivo);
-      if (!d) { aviso("Não deu para ler a etiqueta: digite os dados."); return; }
-      const lido = externaDaEtiqueta(d.campos);
-      setLida(lido);
-      const s = sugerirCondensadora(e, candidatas, lido);
-      if (s && lido.numeroSerie && s.equipamento.numeroSerie && s.motivo.startsWith("Mesma série")) { setLeitura({ tipo: "ok", texto: `Etiqueta de ${tituloNaLista(s.equipamento)}.` }); return; }
-      if (e.ligadaAId) { setLeitura(Object.keys(lido).length ? { tipo: "ok", texto: "Lido da etiqueta." } : { tipo: "aviso", texto: "Nada foi lido da etiqueta: digite os dados." }); return; }
-      const r = formDaEtiqueta(form, lido);
-      setForm(r.form);
-      setLeitura(r.n ? { tipo: "ok", texto: "Lido da etiqueta: confira os campos." } : { tipo: "aviso", texto: "Nada foi lido da etiqueta: digite os dados." });
-    } catch {
-      aviso("Sem sinal: digite os dados da etiqueta.");
-    } finally { setLendo(false); }
+  /** O resultado da leitura: a série de uma condensadora cadastrada vira a sugestão; senão, preenche só o vazio */
+  function mostrarLeitura(r: LeituraImagem) {
+    if (r.tipo === "semSinal") { setLeitura({ tipo: "aviso", texto: MSG_SEM_SINAL_ETIQUETA, esperaSinal: true }); return; }
+    if (r.tipo !== "lida") { setLeitura({ tipo: "aviso", texto: MSG_NAO_LEU_ETIQUETA }); return; }
+    const { e: q, form: f, candidatas: cs, comDados: dados } = agora.current;
+    const lido = externaDaEtiqueta(r.campos);
+    setLida(lido);
+    const s = pode.ligar ? sugerirCondensadora(q, cs, lido) : null;
+    if (s && lido.numeroSerie && s.equipamento.numeroSerie && s.motivo.startsWith("Mesma série")) { setLeitura({ tipo: "ok", texto: `Etiqueta de ${tituloNaLista(s.equipamento)}.` }); return; }
+    if (!dados) { setLeitura(Object.keys(lido).length ? { tipo: "ok", texto: "Lido da etiqueta." } : { tipo: "aviso", texto: MSG_NADA_LIDO_ETIQUETA }); return; }
+    const p = formDaEtiqueta(f, lido);
+    setForm(p.form);
+    setLeitura(p.n ? { tipo: "ok", texto: MSG_LIDO_ETIQUETA } : { tipo: "aviso", texto: MSG_NADA_LIDO_ETIQUETA });
   }
+  async function lerEtiqueta() {
+    if (!imagem.current) return;
+    if (semSinal()) { setLeitura({ tipo: "aviso", texto: MSG_SEM_SINAL_ETIQUETA, esperaSinal: true }); return; }
+    setLeitura({ tipo: "lendo" });
+    mostrarLeitura(await lerImagemDaEtiqueta(x.atividade.id, imagem.current));
+  }
+  async function lerEtiquetaDoArquivo(arquivo: File) {
+    setLeitura(null);
+    imagem.current = await imagemParaLeitura(arquivo);
+    if (!imagem.current) { setLeitura({ tipo: "aviso", texto: MSG_NAO_LEU_ETIQUETA }); return; }
+    await lerEtiqueta();
+  }
+  // A23: o sinal voltou com a tela aberta — a etiqueta que esperava é lida sozinha (a mesma foto). Fechada a tela antes,
+  // a foto fica guardada no aparelho e é lida quando houver sinal (o mesmo caminho do cadastro: só preenche o vazio)
+  useEffect(() => {
+    const aoVoltar = () => { if (agora.current.leitura?.tipo === "aviso" && agora.current.leitura.esperaSinal) void lerEtiqueta(); };
+    window.addEventListener("online", aoVoltar);
+    return () => {
+      window.removeEventListener("online", aoVoltar);
+      const { leitura: l, e: q, comDados: dados } = agora.current;
+      if (motor && imagem.current && l?.tipo === "aviso" && l.esperaSinal && dados && x.equipamentos.some((v) => v.equipamento.id === q.id)) {
+        void guardarEtiqueta(motor.banco, { atividadeId: x.atividade.id, equipamentoId: q.id, onde: "externa", imagem: imagem.current, osNumero: x.os.numero }).catch(() => undefined);
+      }
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /**
+   * A24/A30: os dados vão como correção do cadastro. Com conferência, valem na tela na hora (o escritório confere
+   * depois); só sugere, o cadastro na tela fica como está e a sugestão aparece à parte, a conferir
+   */
   async function salvar() {
     setSalvando(true);
     try {
-      await registrar([{ tipo: "unidadeExterna", atividadeId: x.atividade.id, equipamentoId: e.id, dados: mudancas }]);
-      toast("Unidade externa salva.");
+      const naTela = config.corrigirEquipamento !== "SUGERE";
+      await registrar([{ tipo: "corrigirEquipamento", atividadeId: x.atividade.id, equipamentoId: e.id, dados: { campos: correcaoDaExterna(mudancas) }, ...(naTela && { correcaoNaTela: true }) }]);
+      if (!naTela) setForm(formDaExterna(e.externa));
+      toast(naTela ? MSG_EXTERNA_SALVA : MSG_EXTERNA_SUGERIDA);
     } finally { setSalvando(false); }
   }
 
@@ -175,14 +216,14 @@ function DaEvaporadora({ e, lista, x, registrar, endereco }: { e: EquipamentoInf
           <h3 className={TITULO_GRUPO}>Ligada a</h3>
           <div className={cn(CARTAO, "p-3 space-y-3")}>
             {ligada ? <LinhaEquip c={ligada} /> : <p className="text-base font-semibold text-ink">Unidade externa cadastrada</p>}
-            <div className="grid grid-cols-2 gap-2">
+            {pode.ligar && <div className="grid grid-cols-2 gap-2">
               {candidatas.some((c) => c.id !== e.ligadaAId) && (
                 <button type="button" onClick={() => setEscolher(true)} data-trocar-externa className={BOTAO}>Trocar</button>
               )}
               <button type="button" onClick={() => void desligar()} data-desligar-externa className={cn(BOTAO, "col-start-2")}>
                 <Unlink className="w-5 h-5 text-ink-muted" aria-hidden /> Desligar
               </button>
-            </div>
+            </div>}
           </div>
         </section>
       )}
@@ -198,14 +239,15 @@ function DaEvaporadora({ e, lista, x, registrar, endereco }: { e: EquipamentoInf
         </section>
       )}
 
-      <section className="space-y-2" data-externa-acoes>
-        <BotaoFoto rotulo="Ler etiqueta da condensadora" marca={marca} onFoto={() => undefined} aoEscolher={(f) => void lerEtiqueta(f)} className="w-full min-h-[52px] text-base" />
-        {lendo && <p className="flex items-center gap-2 text-sm text-ink-muted" data-lendo-etiqueta><Loader2 className="w-4 h-4 animate-spin" /> Lendo a etiqueta…</p>}
-        {leitura && <p role="status" data-leitura={leitura.tipo} className={leitura.tipo === "ok" ? "text-sm text-success-800" : "text-sm text-ink-muted"}>{leitura.texto}</p>}
-        {!e.ligadaAId && candidatas.length > 0 && !escolher && (
-          <button type="button" onClick={() => setEscolher(true)} data-escolher-condensadora className={BOTAO}>Escolher condensadora cadastrada</button>
-        )}
-      </section>
+      {(pode.ligar || comDados) && (
+        <section className="space-y-2" data-externa-acoes>
+          <BotaoFoto rotulo="Ler etiqueta da condensadora" marca={marca} onFoto={() => undefined} aoEscolher={(f) => void lerEtiquetaDoArquivo(f)} className="w-full min-h-[52px] text-base" />
+          <StatusLeitura leitura={leitura} onLerDeNovo={leitura?.tipo === "aviso" && imagem.current ? () => { void lerEtiqueta(); } : undefined} />
+          {pode.ligar && !e.ligadaAId && candidatas.length > 0 && !escolher && (
+            <button type="button" onClick={() => setEscolher(true)} data-escolher-condensadora className={BOTAO}>Escolher condensadora cadastrada</button>
+          )}
+        </section>
+      )}
 
       {escolher && (
         <section className="space-y-2" data-lista-condensadoras>
@@ -230,17 +272,31 @@ function DaEvaporadora({ e, lista, x, registrar, endereco }: { e: EquipamentoInf
         </section>
       )}
 
-      {!e.ligadaAId && (
+      {comDados && (
         <section className="space-y-2" data-externa-dados>
           <h3 className={TITULO_GRUPO}>Dados da unidade externa</h3>
+          {/* A24/A30 (só sugere): o que o técnico sugeriu e o escritório ainda não conferiu; o cadastro não mudou */}
+          {sugerida.length > 0 && (
+            <div className={cn(CARTAO, "p-3 space-y-1.5")} data-externa-sugerida>
+              <p className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="rounded-full bg-atencao-claro text-atencao-texto px-2 py-0.5 font-medium">Sugestão</span>
+                <span className="text-ink-muted">{ROTULO_SITUACAO.PENDENTE}</span>
+              </p>
+              <ul className="space-y-0.5">
+                {sugerida.map((l) => <li key={l.campo} className="text-sm text-ink break-words" data-sugerido={l.campo}><span className="text-ink-muted">{l.rotulo}:</span> {l.valor}</li>)}
+              </ul>
+            </div>
+          )}
           <div className={cn(CARTAO, "p-3 space-y-3")}>
             <CamposDaExterna form={form} onChange={setForm} locais={config.locaisExterna ?? []} />
-            <button type="button" disabled={salvando || !Object.keys(mudancas).length} onClick={() => void salvar()} data-salvar-externa className={BOTAO_PRIMARIO}>Salvar</button>
+            <button type="button" disabled={salvando || !Object.keys(mudancas).length} onClick={() => void salvar()} data-salvar-externa className={BOTAO_PRIMARIO}>
+              {config.corrigirEquipamento === "SUGERE" ? "Sugerir" : "Salvar"}
+            </button>
           </div>
         </section>
       )}
 
-      <FotosDaExterna dono={ligada ?? e} donoId={e.ligadaAId ?? e.id} marca={marca} gravar={gravar} />
+      {pode.ligar && <FotosDaExterna dono={ligada ?? e} donoId={e.ligadaAId ?? e.id} marca={marca} gravar={gravar} />}
     </div>
   );
 }

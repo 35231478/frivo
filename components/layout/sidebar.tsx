@@ -93,6 +93,7 @@ const OPERACIONAL: Secao[] = [
       {
         tipo: "grupo", label: "Equipamentos", icone: Thermometer, itens: [
           { href: "/equipamentos", icone: Thermometer, label: "Todos os equipamentos" },
+          { href: "/equipamentos/conferir", icone: ClipboardCheck, label: "Conferir cadastro", modulo: "equipamentos", acao: "editar" },
           { href: "/qrcodes", icone: QrCode, label: "QR Codes" },
           { href: "/pmoc", icone: FileBadge, label: "PMOC" },
           // Anotações 01/12 (D): o cadastro único das ARTs (por cliente), com o vencimento e a renovação

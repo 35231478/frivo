@@ -1,13 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { AlertTriangle, Camera, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Camera, Loader2, RefreshCw, WifiOff } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { ScannerQR } from "@/components/os/scanner-qr";
 import { processarFoto } from "@/components/tecnico/captura";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
-import { lerEtiquetaNoServidor, type InicialCadastro } from "@/components/tecnico/cadastro-equipamento";
+import { imagemParaLeitura, type InicialCadastro } from "@/components/tecnico/cadastro-equipamento";
+import { lerImagemDaEtiqueta } from "@/lib/tecnico/offline/etiqueta-guardada";
+import { MSG_SEM_SINAL_ETIQUETA, ROTULO_LER_DE_NOVO } from "@/lib/tecnico/etiqueta-sem-sinal";
 import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
 import { respostaDoScan, textoDoScan, MSG_SCAN_ENVIAR } from "@/lib/tecnico/resposta-scan";
 import {
@@ -23,7 +25,6 @@ const PRIMARIO = "w-full rounded-card bg-primary-600 text-white min-h-[52px] py-
 
 export const TITULO_LEITOR = "Ler etiqueta ou QR";
 const ROTULO_MANUAL = "Ou digite o código do QR ou o nº de série";
-const MSG_SEM_SINAL_FOTO = "Sem sinal: a etiqueta não foi lida no aparelho.";
 const MSG_NAO_LEU = "Não deu para ler a etiqueta.";
 const msgSemSerie = (serie: string) => `Etiqueta com nº de série ${serie}; o cadastro está sem série.`;
 
@@ -57,7 +58,11 @@ type Fase =
   // O equipamento achado: da localização (fora da OS) → "Vincular a esta OS"; da OS → só quando dá para gravar a série
   | { tipo: "achado"; equipamento: EquipamentoInfo; naOs: boolean; via: "qr" | "serie"; valor: string; serie: string | null }
   | { tipo: "candidatos"; daOs: EquipamentoInfo[]; daLocalizacao: EquipamentoUnidade[]; serie: string | null; inicial: InicialCadastro }
-  | { tipo: "naoAchou"; aviso: AvisoServidor; inicial: InicialCadastro; motivo?: string };
+  // A23: `semLeitura` = a foto não foi lida (sem sinal, ou não deu): "Ler de novo" lê a mesma foto
+  | { tipo: "naoAchou"; aviso: AvisoServidor; inicial: InicialCadastro; motivo?: string; semLeitura?: "semSinal" | "naoLeu" };
+
+/** A23: a última foto da etiqueta, guardada para "Ler de novo" (a imagem reduzida, os códigos de barras dela e a foto) */
+interface FotoLida { imagem: string | null; barras: string[]; fotoEtiqueta: string | null }
 
 /**
  * Leva de campo 05/12 — T3 (11): o leitor ÚNICO da OS. Tenta o QR da Frivo, o código de barras / nº de série e a foto
@@ -77,6 +82,7 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
   const atividadeId = x.atividade.id;
   const [fase, setFase] = useState<Fase>({ tipo: "scanner" });
   const fotoRef = useRef<HTMLInputElement>(null);
+  const fotoLida = useRef<FotoLida | null>(null);
 
   function abrirNaOs(e: EquipamentoInfo) {
     onFechar();
@@ -154,19 +160,44 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
     const codigos = await import("@/lib/qr/leitor").then(({ lerCodigosDaFoto }) => lerCodigosDaFoto(arquivo)).catch(() => ({ qr: null, barras: [] as string[] }));
     if (codigos.qr && (equipamentoDoQr(r, codigos.qr) || ehQrFrivo(codigos.qr))) { await aoLer(codigos.qr); return; }
     const barras = [...(codigos.qr ? [codigos.qr] : []), ...codigos.barras];
-    const lida = semSinal() ? null : await lerEtiquetaNoServidor(atividadeId, arquivo).catch(() => null);
-    const fotoEtiqueta = await foto;
-    const res = porEtiqueta(r, x.equipamentos, lida?.campos ?? {}, barras);
+    // A23: a foto reduzida para a leitura fica guardada ("Ler de novo", e o cadastro a lê quando o sinal voltar)
+    const imagem = await imagemParaLeitura(arquivo);
+    fotoLida.current = { imagem, barras, fotoEtiqueta: await foto };
+    await lerFoto(fotoLida.current);
+  }
+
+  /** A leitura da foto guardada (a primeira vez e o "Ler de novo") */
+  async function lerFoto(f: FotoLida) {
+    setFase({ tipo: "lendo" });
+    const leitura = !f.imagem ? null : semSinal() ? { tipo: "semSinal" as const } : await lerImagemDaEtiqueta(atividadeId, f.imagem);
+    const lida = leitura?.tipo === "lida" ? leitura : null;
+    const res = porEtiqueta(r, x.equipamentos, lida?.campos ?? {}, f.barras);
     // A16: os campos duvidosos vão junto (o tipo duvidoso não decide sozinho no cadastro)
-    const inicial: InicialCadastro = { campos: lida?.campos ?? null, unidade: lida?.unidade ?? null, serie: res.serie, fotoEtiqueta, ...(lida?.duvidosos && { duvidosos: lida.duvidosos }) };
+    const inicial: InicialCadastro = { campos: lida?.campos ?? null, unidade: lida?.unidade ?? null, serie: res.serie, fotoEtiqueta: f.fotoEtiqueta, ...(lida?.duvidosos && { duvidosos: lida.duvidosos }) };
     // Sem a leitura do texto (sem sinal, ou a foto não deu): a série do código de barras ainda acha; o resto não diz
-    // "não encontrado" — não dá para saber
+    // "não encontrado" — não dá para saber. A23: a foto vai para o cadastro, que a lê quando o sinal voltar
     if (!lida && res.tipo === "naoAchou") {
-      setFase({ tipo: "naoAchou", aviso: null, inicial, motivo: semSinal() ? MSG_SEM_SINAL_FOTO : MSG_NAO_LEU });
+      const semLeitura = leitura?.tipo === "semSinal" ? "semSinal" as const : "naoLeu" as const;
+      setFase({
+        tipo: "naoAchou", aviso: null, inicial: { ...inicial, imagemEtiqueta: f.imagem, semLeitura }, semLeitura,
+        motivo: semLeitura === "semSinal" ? MSG_SEM_SINAL_ETIQUETA : MSG_NAO_LEU,
+      });
       return;
     }
     await mostrar(res, res.serie ?? "", inicial);
   }
+
+  // A23: o sinal voltou com a tela "sem sinal" aberta — a mesma foto é lida sozinha
+  const faseAgora = useRef(fase);
+  faseAgora.current = fase;
+  useEffect(() => {
+    const aoVoltar = () => {
+      const f = faseAgora.current;
+      if (f.tipo === "naoAchou" && f.semLeitura === "semSinal" && fotoLida.current) void lerFoto(fotoLida.current);
+    };
+    window.addEventListener("online", aoVoltar);
+    return () => window.removeEventListener("online", aoVoltar);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** A série da etiqueta no cadastro sem série: vai pela fila (sem sinal também); o servidor confere de novo */
   const opSerie = (e: EquipamentoInfo, serie: string): NovaOperacao => ({ tipo: "gravarSerie", atividadeId, equipamentoId: e.id, dados: { numeroSerie: serie } });
@@ -279,10 +310,14 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
   const lidos = fase.inicial.campos ?? {};
   const txt = (k: string) => (typeof lidos[k] === "string" ? (lidos[k] as string).trim() : "");
   const resumo = [txt("marca"), txt("modelo"), txt("capacidade_valor") && `${txt("capacidade_valor")} ${txt("capacidade_unidade") || "BTU/h"}`, fase.inicial.serie && `série ${fase.inicial.serie}`].filter(Boolean).join(" · ");
+  // A23: sem sinal não é erro — o título é o do leitor e a frase vem em cinza, com o ícone de sem sinal
+  const esperaSinal = fase.semLeitura === "semSinal";
   return (
-    <Modal aberto titulo={fase.motivo ? "Etiqueta não lida" : "Equipamento não encontrado"} onFechar={onFechar}>
-      <div className="space-y-4" data-leitor-resultado={a ? a.tipo : "naoAchou"}>
-        <p className="text-sm text-ink" data-leitor-motivo>{fase.motivo ?? MSG_NAO_ENCONTRADO}</p>
+    <Modal aberto titulo={esperaSinal ? TITULO_LEITOR : fase.motivo ? "Etiqueta não lida" : "Equipamento não encontrado"} onFechar={onFechar}>
+      <div className="space-y-4" data-leitor-resultado={a ? a.tipo : "naoAchou"} data-leitor-sem-leitura={fase.semLeitura ?? undefined}>
+        <p className={esperaSinal ? "flex items-start gap-2 text-sm text-ink-muted" : "text-sm text-ink"} data-leitor-motivo>
+          {esperaSinal && <WifiOff className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />}{fase.motivo ?? MSG_NAO_ENCONTRADO}
+        </p>
         {resumo && <p className="text-sm text-ink-muted" data-leitor-lido>{resumo}</p>}
         {a && (
           <div role="status" className="rounded-card border border-surface-border bg-surface-alt px-3 py-2 text-sm text-ink space-y-1.5" data-leitor-aviso={a.tipo}>
@@ -291,6 +326,11 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
           </div>
         )}
         {podeCadastrar && <button type="button" onClick={() => cadastrar(fase.inicial)} data-leitor-cadastrar className={PRIMARIO}>Cadastrar este equipamento</button>}
+        {fase.semLeitura && fotoLida.current?.imagem && (
+          <button type="button" onClick={() => { void lerFoto(fotoLida.current!); }} data-ler-de-novo className={SECUNDARIO}>
+            <RefreshCw className="w-5 h-5" aria-hidden /> {ROTULO_LER_DE_NOVO}
+          </button>
+        )}
         <button type="button" onClick={onFechar} className={SECUNDARIO}>Cancelar</button>
       </div>
     </Modal>

@@ -3,11 +3,13 @@
  * PostgreSQL real (schema descartável, dados FICTÍCIOS):
  *  - ligar/desligar a evaporadora à condensadora cadastrada (a condensadora fora da OS também), reenvio não regrava;
  *    "Ligar evaporadoras" pela condensadora da OS; fica no histórico da OS;
- *  - RBAC: sem "Equipamentos › Editar", recusa (403) e nada muda; módulo Equipamentos desligado e "Permitir cadastrar
- *    equipamento em campo" desligado também recusam;
- *  - multiempresa e cliente: evaporadora de outra empresa, condensadora de outro cliente, ciclo — recusa, nada muda;
- *  - os dados do split 1 para 1 (capacidade, fluido, tensão, local): só o enviado muda, vazio apaga; na própria
- *    condensadora, recusa;
+ *  - RBAC: sem "Equipamentos › Editar", ligar e foto recusam (403) e nada muda; módulo Equipamentos desligado e
+ *    "Permitir cadastrar equipamento em campo" desligado também recusam;
+ *  - multiempresa e cliente: evaporadora de outra empresa, condensadora de outro cliente, ciclo — recusa, nada muda; a
+ *    regra da ligação do escritório (a condensadora é unidade externa, as evaporadoras não) vale também;
+ *  - os dados do split 1 para 1 (capacidade, fluido, tensão, local) vão pela correção do cadastro da master (A24/A30):
+ *    só o enviado muda, vazio apaga; na própria condensadora, recusa; o modo da empresa vale (só sugere guarda a
+ *    sugestão e o retrato a leva; "Não" recusa); sem "Equipamentos › Editar" também (a regra da correção);
  *  - até 5 fotos da unidade externa (a 6ª recusa); a rota do app serve as fotos a quem atende uma evaporadora ligada;
  *    o retrato leva os endereços;
  *  - a configuração das opções do Local (PUT /api/configuracoes): a lista da empresa, o padrão fica nulo, inválida recusa.
@@ -19,7 +21,8 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS, montarPermissoes, permissoesTotais } from "@/lib/permissoes";
-import { MSG_EXTERNA_SEM_PERMISSAO, MSG_JA_E_EXTERNA, MSG_LIMITE_FOTOS_EXTERNA } from "@/lib/tecnico/unidade-externa";
+import { MSG_EXTERNA_SEM_PERMISSAO, MSG_JA_E_EXTERNA, MSG_LIMITE_FOTOS_EXTERNA, correcaoDaExterna } from "@/lib/tecnico/unidade-externa";
+import { MSG_CORRECAO_DESLIGADA } from "@/lib/equipamento/alteracoes-campo";
 import { MSG_CADASTRO_DESLIGADO } from "@/lib/tecnico/cadastro-equipamento";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -47,7 +50,8 @@ async function chamar(rota: string, metodo: string, params: Record<string, strin
 const sync = async (operacoes: unknown[]) => (await chamar("tecnico/sync", "POST", {}, { operacoes })).json.resultados as any[];
 const op = (tipo: string, resto: Record<string, unknown>) => ({ id: randomUUID(), tipo, atividadeId: "a1", em: new Date().toISOString(), ...resto });
 const ligar = (condensadoraId: string | null, equipamentoIds: string[]) => op("ligarExterna", { dados: { condensadoraId, equipamentoIds } });
-const dadosExterna = (equipamentoId: string, dados: Record<string, string>) => op("unidadeExterna", { equipamentoId, dados });
+/** Os dados da externa: a correção do cadastro da master (A24/A30), com os campos externa* */
+const dadosExterna = (equipamentoId: string, dados: Record<string, string>) => op("corrigirEquipamento", { equipamentoId, dados: { campos: correcaoDaExterna(dados) } });
 const foto = (equipamentoId: string) => op("fotoExterna", { dados: { equipamentoId, clientId: randomUUID().replace(/-/g, ""), dataUrl: PNG } });
 
 describe.skipIf(!URL_PG)("item 12: a unidade externa depois do cadastro (PostgreSQL real)", () => {
@@ -55,6 +59,8 @@ describe.skipIf(!URL_PG)("item 12: a unidade externa depois do cadastro (Postgre
   let esquecerModulos: (e?: string) => void;
   let A: typeof import("@/lib/execucao/unidade-externa-campo");
   let MSG_LIGACAO_INVALIDA = "";
+  let MSG_SO_NA_CONDENSADORA = "";
+  let ACAO_CORRECAO_CAMPO = "";
   const ligadaA = async (id: string) => (await prisma.equipamento.findUnique({ where: { id }, select: { ligadaAId: true } })).ligadaAId;
 
   beforeAll(async () => {
@@ -66,7 +72,8 @@ describe.skipIf(!URL_PG)("item 12: a unidade externa depois do cadastro (Postgre
     await Promise.all(["tecnico/sync", "tecnico/atividades/[atividadeId]", "tecnico/equipamentos/[id]/foto", "configuracoes"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
     ({ esquecerModulos } = await import("@/lib/modulos/servidor"));
     A = await import("@/lib/execucao/unidade-externa-campo");
-    ({ MSG_LIGACAO_INVALIDA } = await import("@/lib/equipamento-externa-server"));
+    ({ MSG_LIGACAO_INVALIDA, MSG_SO_NA_CONDENSADORA } = await import("@/lib/equipamento-externa-server"));
+    ({ ACAO_CORRECAO_CAMPO } = await import("@/lib/equipamento/alteracoes-campo-server"));
 
     await prisma.empresa.createMany({ data: [
       { id: "e1", nome: "Empresa Exemplo", cnpj: "12.345.678/0001-90", email: "e@exemplo.test" },
@@ -138,13 +145,44 @@ describe.skipIf(!URL_PG)("item 12: a unidade externa depois do cadastro (Postgre
     expect([await ligadaA("eqA"), await ligadaA("eqB")]).toEqual([null, null]);
   });
 
-  it("RBAC: sem 'Equipamentos › Editar', recusa e nada muda (ligar, dados e foto)", async () => {
+  it("RBAC: sem 'Equipamentos › Editar', ligar e foto recusam e nada muda; os dados seguem a regra da correção da master", async () => {
     comoTecnico(SEM_EDITAR);
     const [l, d, f] = await sync([ligar("cond1", ["eqA"]), dadosExterna("eqA", { fluido: "R32" }), foto("eqA")]);
-    for (const r of [l, d, f]) expect(r).toMatchObject({ ok: false, status: 403, erro: MSG_EXTERNA_SEM_PERMISSAO });
+    for (const r of [l, f]) expect(r).toMatchObject({ ok: false, status: 403, erro: MSG_EXTERNA_SEM_PERMISSAO });
+    // A24/A30: a correção do cadastro não pede "Equipamentos › Editar" — vale o modo da empresa (de fábrica: com conferência)
+    expect(d).toMatchObject({ ok: true, dados: { modo: "CONFERENCIA", aplicada: true, mudancas: [{ campo: "externaFluido", antes: null, depois: "R32" }] } });
     expect(await ligadaA("eqA")).toBeNull();
-    expect(await prisma.equipamento.findUnique({ where: { id: "eqA" }, select: { externaFluido: true, externaFotos: true } })).toEqual({ externaFluido: null, externaFotos: [] });
+    expect(await prisma.equipamento.findUnique({ where: { id: "eqA" }, select: { externaFluido: true, externaFotos: true } })).toEqual({ externaFluido: "R32", externaFotos: [] });
+    // volta ao cadastro do começo (os outros testes partem dele)
+    await prisma.equipamento.update({ where: { id: "eqA" }, data: { externaFluido: null } });
+    await prisma.equipamentoAlteracaoCampo.deleteMany({ where: { equipamentoId: "eqA" } });
     comoTecnico();
+  });
+
+  it("os dados seguem o modo da correção da empresa: só sugere guarda a sugestão (o retrato a leva); 'Não' recusa", async () => {
+    comoTecnico();
+    const sel = { externaLocal: true, externaTensao: true };
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appCorrigirEquipamento: "SUGERE" } });
+    try {
+      const [s] = await sync([dadosExterna("eqA", { local: "Laje", tensao: "220 V" })]);
+      expect(s).toMatchObject({ ok: true, dados: { modo: "SUGERE", aplicada: false } });
+      expect(await prisma.equipamento.findUnique({ where: { id: "eqA" }, select: sel })).toEqual({ externaLocal: "Fachada", externaTensao: null });
+      expect(await prisma.equipamentoAlteracaoCampo.findMany({ where: { equipamentoId: "eqA" }, select: { campo: true, valorAntes: true, valorDepois: true, aplicada: true, situacao: true }, orderBy: { campo: "asc" } }))
+        .toEqual([
+          { campo: "externaLocal", valorAntes: "Fachada", valorDepois: "Laje", aplicada: false, situacao: "PENDENTE" },
+          { campo: "externaTensao", valorAntes: null, valorDepois: "220 V", aplicada: false, situacao: "PENDENTE" },
+        ]);
+      const r = await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: "a1" });
+      expect(r.json.execucao.equipamentos.find((q: any) => q.equipamento.id === "eqA").equipamento).toMatchObject({ externa: { local: "Fachada" }, externaSugerida: { local: "Laje", tensao: "220 V" } });
+
+      await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appCorrigirEquipamento: "NAO" } });
+      const [n] = await sync([dadosExterna("eqA", { local: "Telhado" })]);
+      expect(n).toMatchObject({ ok: false, status: 403, erro: MSG_CORRECAO_DESLIGADA });
+      expect(await prisma.equipamento.findUnique({ where: { id: "eqA" }, select: sel })).toEqual({ externaLocal: "Fachada", externaTensao: null });
+    } finally {
+      await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appCorrigirEquipamento: "CONFERENCIA" } });
+      await prisma.equipamentoAlteracaoCampo.deleteMany({ where: { equipamentoId: "eqA" } });
+    }
   });
 
   it("o módulo Equipamentos desligado e 'Permitir cadastrar equipamento em campo' desligado também recusam", async () => {
@@ -182,6 +220,10 @@ describe.skipIf(!URL_PG)("item 12: a unidade externa depois do cadastro (Postgre
     } finally {
       await prisma.equipamento.update({ where: { id: "cond1" }, data: { ligadaAId: null } });
     }
+    // a regra da ligação é a do escritório (ligarEvaporadoras): a condensadora é uma unidade externa, as evaporadoras não
+    expect((await sync([ligar("eqB", ["eqA"])]))[0]).toMatchObject({ ok: false, status: 400, erro: MSG_SO_NA_CONDENSADORA });
+    expect((await sync([ligar("cond1", ["condOs"])]))[0]).toMatchObject({ ok: false, status: 400 });
+    expect([await ligadaA("eqA"), await ligadaA("condOs")]).toEqual([null, null]);
     // a foto em equipamento de outro cliente / empresa
     expect((await sync([foto("condOutro")]))[0]).toMatchObject({ ok: false, status: 404 });
     expect((await sync([foto("eqE2")]))[0]).toMatchObject({ ok: false, status: 404 });
@@ -189,14 +231,18 @@ describe.skipIf(!URL_PG)("item 12: a unidade externa depois do cadastro (Postgre
 
   it("os dados do split 1 para 1: só o enviado muda, vazio apaga; na própria condensadora, recusa", async () => {
     comoTecnico();
+    const historicoAntes = await prisma.osHistorico.count({ where: { ordemServicoId: "osA", acao: ACAO_CORRECAO_CAMPO } });
     const [r] = await sync([dadosExterna("eqA", { capacidade: "36000 BTU/h", fluido: " R410A ", tensao: "220 V", local: "Telhado" })]);
-    expect(r).toMatchObject({ ok: true, dados: { equipamentoId: "eqA" } });
+    expect(r).toMatchObject({ ok: true, dados: { equipamentoId: "eqA", aplicada: true } });
     const sel = { externaMarca: true, externaLocal: true, externaCapacidade: true, externaFluido: true, externaTensao: true };
     expect(await prisma.equipamento.findUnique({ where: { id: "eqA" }, select: sel }))
       .toEqual({ externaMarca: "Marca Fria", externaLocal: "Telhado", externaCapacidade: "36000 BTU/h", externaFluido: "R410A", externaTensao: "220 V" });
     await sync([dadosExterna("eqA", { tensao: "" })]);
     expect((await prisma.equipamento.findUnique({ where: { id: "eqA" }, select: sel })).externaTensao).toBeNull();
-    expect(await prisma.osHistorico.count({ where: { ordemServicoId: "osA", acao: A.ACAO_EXTERNA_DADOS } })).toBe(2);
+    // o histórico e a conferência no escritório são os da correção (A24/A30): uma linha por campo, a conferir
+    expect(await prisma.osHistorico.count({ where: { ordemServicoId: "osA", acao: ACAO_CORRECAO_CAMPO } })).toBe(historicoAntes + 2);
+    expect((await prisma.equipamentoAlteracaoCampo.findMany({ where: { equipamentoId: "eqA" }, select: { campo: true } })).map((a: any) => a.campo).sort())
+      .toEqual(["externaCapacidade", "externaFluido", "externaLocal", "externaTensao", "externaTensao"]);
     const [naCond] = await sync([dadosExterna("condOs", { fluido: "R32" })]);
     expect(naCond).toMatchObject({ ok: false, status: 409, erro: MSG_JA_E_EXTERNA });
     // equipamento fora desta OS: o contexto recusa (os dados do split vão no equipamento da OS)

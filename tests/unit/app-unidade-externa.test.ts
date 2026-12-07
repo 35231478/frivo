@@ -5,10 +5,12 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  LOCAIS_EXTERNA_PADRAO, MAX_FOTOS_EXTERNA, OPS_EXTERNA, aplicarNoEquipamento, btuDe, dadosExternaSchema, donoDaExterna, evaporadorasParaLigar, externaDaEtiqueta,
-  externaDoForm, formDaEtiqueta, formDaExterna, fotoExternaSchema, lerLocaisExterna, ligarExternaSchema, locaisNoPadrao, mesclarExterna, mudancasDaExterna,
-  preencherDaEtiqueta, separarCapacidade, sugerirCondensadora, sugerirEvaporadoras, unidadeNaTela, FORM_EXTERNA_VAZIO,
+  LOCAIS_EXTERNA_PADRAO, MAX_FOTOS_EXTERNA, OPS_EXTERNA, aplicarNoEquipamento, btuDe, correcaoDaExterna, correcaoMexeNaExterna, donoDaExterna, evaporadorasParaLigar,
+  externaDaCorrecao, externaDaEtiqueta, externaDoForm, formDaEtiqueta, formDaExterna, fotoExternaSchema, lerLocaisExterna, ligarExternaSchema, linhasDaSugestao,
+  locaisNoPadrao, mesclarExterna, mudancasDaExterna, podeEditarDadosDaExterna, preencherDaEtiqueta, separarCapacidade, sugerirCondensadora, sugerirEvaporadoras,
+  unidadeNaTela, CAMPO_CORRECAO_DA_EXTERNA, FORM_EXTERNA_VAZIO,
 } from "@/lib/tecnico/unidade-externa";
+import { CAMPOS_CORRIGIVEIS, CAMPOS_ETIQUETA, correcaoEquipamentoSchema, mudancasDaCorrecao } from "@/lib/equipamento/alteracoes-campo";
 import { CONFIG_APP_PADRAO, configAppParaPayload, normalizarConfigApp } from "@/lib/tecnico/config-app";
 import { operacaoSchema } from "@/lib/tecnico/sync";
 import { NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
@@ -118,28 +120,49 @@ describe("a sugestão: um botão, nunca liga sozinha", () => {
 });
 
 describe("as gravações da fila", () => {
-  it("esquemas: ligar (1 a 50, a condensadora não se liga a ela mesma), dados (algo a gravar), foto", () => {
+  it("esquemas: ligar (1 a 50, a condensadora não se liga a ela mesma), foto; os dados vão pela correção do cadastro", () => {
     expect(ligarExternaSchema.safeParse({ condensadoraId: "c1", equipamentoIds: ["e1"] }).success).toBe(true);
     expect(ligarExternaSchema.safeParse({ condensadoraId: null, equipamentoIds: ["e1"] }).success).toBe(true);
     expect(ligarExternaSchema.safeParse({ condensadoraId: "c1", equipamentoIds: ["c1"] }).success).toBe(false);
     expect(ligarExternaSchema.safeParse({ condensadoraId: "c1", equipamentoIds: [] }).success).toBe(false);
     expect(ligarExternaSchema.safeParse({ condensadoraId: "c1", equipamentoIds: ["e1"], outro: 1 }).success).toBe(false);
-    expect(dadosExternaSchema.safeParse({}).success).toBe(false);
-    expect(dadosExternaSchema.safeParse({ fluido: "R32", tensao: "" }).success).toBe(true);
+    // Os dados da externa: a gravação `corrigirEquipamento` da master (A24/A30), com os campos externa*
+    expect(correcaoEquipamentoSchema.safeParse({ campos: correcaoDaExterna({}) }).success).toBe(false);
+    expect(correcaoEquipamentoSchema.safeParse({ campos: correcaoDaExterna({ fluido: "R32", tensao: "" }) }).success).toBe(true);
     expect(fotoExternaSchema.safeParse({ equipamentoId: "e1", clientId: "x1", dataUrl: "data:image/jpeg;base64,xxxxxxxxxxxxxxxxxxxxxxxxx" }).success).toBe(true);
     const base = { id: "7d1f6a52-3b0c-4c8e-9f3a-1b2c3d4e5f61", atividadeId: "a1", em: new Date().toISOString() };
     expect(operacaoSchema.safeParse({ ...base, tipo: "ligarExterna", dados: { condensadoraId: "c1", equipamentoIds: ["e1"] } }).success).toBe(true);
-    expect(operacaoSchema.safeParse({ ...base, tipo: "unidadeExterna", equipamentoId: "e1", dados: { local: "Telhado" } }).success).toBe(true);
+    expect(operacaoSchema.safeParse({ ...base, tipo: "corrigirEquipamento", equipamentoId: "e1", dados: { campos: correcaoDaExterna({ local: "Telhado", capacidade: "9000 BTU/h" }) } }).success).toBe(true);
+    // a gravação própria dos dados (antes do merge com a master) não existe mais: um jeito só
+    expect(operacaoSchema.safeParse({ ...base, tipo: "unidadeExterna", equipamentoId: "e1", dados: { local: "Telhado" } }).success).toBe(false);
     expect(operacaoSchema.safeParse({ ...base, tipo: "fotoExterna", dados: { equipamentoId: "e1", clientId: "x1", dataUrl: "data:image/jpeg;base64,xxxxxxxxxxxxxxxxxxxxxxxxx" } }).success).toBe(true);
+  });
+  it("os campos da externa são os da correção da master (os mesmos nomes); capacidade, fluido e tensão da etiqueta", () => {
+    expect(Object.values(CAMPO_CORRECAO_DA_EXTERNA).sort()).toEqual(["externaCapacidade", "externaFluido", "externaLocal", "externaMarca", "externaModelo", "externaNumeroSerie", "externaTensao"]);
+    for (const c of Object.values(CAMPO_CORRECAO_DA_EXTERNA)) expect(CAMPOS_CORRIGIVEIS).toHaveProperty(c);
+    for (const c of ["externaCapacidade", "externaFluido", "externaTensao"]) expect(CAMPOS_ETIQUETA).toContain(c);
+    expect(correcaoDaExterna({ marca: "LG", local: "", capacidade: "9000 BTU/h" })).toEqual({ externaMarca: "LG", externaLocal: "", externaCapacidade: "9000 BTU/h" });
+    expect(externaDaCorrecao({ externaFluido: "R32", externaTensao: null, marca: "Outra" })).toEqual({ fluido: "R32", tensao: "" });
+    expect(correcaoMexeNaExterna({ marca: "LG" })).toBe(false);
+    expect(correcaoMexeNaExterna({ externaTensao: "" })).toBe(true);
+    // a regra de "o que mudou" da master vale igual: maiúsculas e espaços não contam; vazio apaga
+    expect(mudancasDaCorrecao({ externaFluido: "r32", externaTensao: "220 V" }, { externaFluido: "R32 ", externaTensao: "" })).toEqual([{ campo: "externaTensao", antes: "220 V", depois: null }]);
+  });
+  it("o modo da empresa: só 'Não' esconde a edição dos dados; a sugestão na tela, na ordem do formulário", () => {
+    expect([podeEditarDadosDaExterna("CONFERENCIA"), podeEditarDadosDaExterna("SUGERE"), podeEditarDadosDaExterna("NAO"), podeEditarDadosDaExterna(undefined)]).toEqual([true, true, false, true]);
+    expect(linhasDaSugestao({ local: "Telhado", fluido: null, marca: "LG" })).toEqual([
+      { campo: "marca", rotulo: "Marca", valor: "LG" }, { campo: "fluido", rotulo: "Fluido", valor: "vazio" }, { campo: "local", rotulo: "Local", valor: "Telhado" },
+    ]);
+    expect(linhasDaSugestao(null)).toEqual([]);
   });
   it("não travam a OS e a recusada não vale (a tela volta ao do servidor)", () => {
     for (const t of OPS_EXTERNA) { expect(NAO_TRAVAM.has(t)).toBe(true); expect(NAO_VALEM_RECUSADAS.has(t)).toBe(true); }
   });
-  it("na tela na hora: liga, desliga, dados mesclados, foto no aparelho (sem repetir); a recusada não vale", () => {
+  it("na tela na hora: liga, desliga, dados mesclados (com conferência), foto no aparelho (sem repetir); a recusada não vale", () => {
     const r = { equipamentosUnidade: [{ ...eq("e1"), tipoEquipamentoId: null, qr: null }, { ...cond("c1"), tipoEquipamentoId: null, qr: null }] };
     const fila = [
       naFila({ tipo: "ligarExterna", dados: { condensadoraId: "c1", equipamentoIds: ["e1"] } }, 1),
-      naFila({ tipo: "unidadeExterna", equipamentoId: "e1", dados: { fluido: "R32" } }, 2),
+      naFila({ tipo: "corrigirEquipamento", equipamentoId: "e1", dados: { campos: { externaFluido: "R32" } }, correcaoNaTela: true }, 2),
       naFila({ tipo: "fotoExterna", dados: { equipamentoId: "c1", clientId: "f1", dataUrl: "data:x" } }, 3),
       naFila({ tipo: "fotoExterna", dados: { equipamentoId: "c1", clientId: "f1", dataUrl: "data:x" } }, 4),
       naFila({ tipo: "ligarExterna", dados: { condensadoraId: null, equipamentoIds: ["e1"] } }, 5, "erro"),
@@ -151,6 +174,16 @@ describe("as gravações da fila", () => {
     expect(unidadeNaTela(r, [])).toBe(r.equipamentosUnidade);
     expect(aplicarNoEquipamento(eq("e9"), fila[0])).toEqual(eq("e9"));
     expect(mesclarExterna({ marca: "LG", modelo: null, numeroSerie: null, local: null }, { marca: "" })).toBeNull();
+  });
+  it("só sugere: o cadastro na tela não muda e a sugestão aparece à parte; outra correção (sem externa*) não muda a tela", () => {
+    const x = { marca: "LG", modelo: null, numeroSerie: null, local: "Fachada" };
+    const e1 = eq("e1", { externa: x });
+    const sugerida = aplicarNoEquipamento(e1, naFila({ tipo: "corrigirEquipamento", equipamentoId: "e1", dados: { campos: { externaLocal: "Telhado", externaTensao: " 220 V " } } }, 1));
+    expect(sugerida.externa).toBe(x);
+    expect(sugerida.externaSugerida).toEqual({ local: "Telhado", tensao: "220 V" });
+    const de_novo = aplicarNoEquipamento(sugerida, naFila({ tipo: "corrigirEquipamento", equipamentoId: "e1", dados: { campos: { externaLocal: "Laje" } } }, 2));
+    expect(de_novo.externaSugerida).toEqual({ local: "Laje", tensao: "220 V" });
+    expect(aplicarNoEquipamento(e1, naFila({ tipo: "corrigirEquipamento", equipamentoId: "e1", dados: { campos: { marca: "Outra" } }, correcaoNaTela: true }, 3))).toBe(e1);
   });
   it("quem guarda as fotos: a condensadora ligada que o aparelho conhece; senão o próprio", () => {
     const c = cond("c1"), e = eq("e1", { ligadaAId: "c1" });

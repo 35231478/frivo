@@ -8,11 +8,15 @@
  *  - a SUGESTÃO da condensadora provável (e das evaporadoras prováveis) é só um botão: nunca liga sozinha;
  *  - até 5 fotos da unidade externa (o aparelho e onde ele fica): no split 1 para 1 ficam na interna; ligada a uma
  *    condensadora cadastrada, na condensadora (as mesmas para todas as evaporadoras dela).
- * Tudo vai pela fila do aparelho (sem sinal também) e vale na tela na hora; o servidor confere de novo a empresa, o
- * cliente da OS, a permissão (Equipamentos › Editar) e a configuração (lib/execucao/unidade-externa-campo).
+ * Tudo vai pela fila do aparelho (sem sinal também). Ligar/desligar e as fotos valem na tela na hora; o servidor confere
+ * de novo a empresa, o cliente da OS, a permissão (Equipamentos › Editar) e a configuração
+ * (lib/execucao/unidade-externa-campo). Os DADOS da externa são uma correção do cadastro como as outras (A24/A30,
+ * lib/equipamento/alteracoes-campo): vão pela gravação `corrigirEquipamento` e seguem o modo da empresa — com
+ * conferência valem na tela na hora; só sugere, a tela não muda e mostra a sugestão; desligado, a edição não aparece.
  */
 import { z } from "zod";
-import { ehUnidadeExterna, unidadeExternaSchema, type UnidadeExterna, type UnidadeExternaEntrada } from "@/lib/equipamento-externa";
+import { ehUnidadeExterna, type UnidadeExterna, type UnidadeExternaEntrada } from "@/lib/equipamento-externa";
+import { valorLimpo, type CampoCorrigivel, type CorrecaoEquipamento, type ModoCorrecao } from "@/lib/equipamento/alteracoes-campo";
 import { formatarCapacidade } from "@/lib/equipamento-descricao";
 import { chaveComparacao, mesmaChave } from "@/lib/texto/comparar";
 import type { EquipamentoInfo, EquipamentoUnidade, FotoExterna, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
@@ -59,8 +63,46 @@ export const ligarExternaSchema = z.object({
 }).strict().refine((d) => !d.condensadoraId || !d.equipamentoIds.includes(d.condensadoraId), { message: "A condensadora não se liga a ela mesma." });
 export type LigarExterna = z.infer<typeof ligarExternaSchema>;
 
-/** Os dados da externa no mesmo cadastro (split 1 para 1): só os campos enviados mudam; texto vazio apaga o campo */
-export const dadosExternaSchema = unidadeExternaSchema.refine((d) => Object.keys(d).length > 0, { message: "Nada a gravar na unidade externa." });
+/* ═════════════════════ Os dados da externa: a correção do cadastro (A24/A30) ═════════════════════ */
+
+type CampoDaExterna = keyof Required<UnidadeExternaEntrada>;
+/** O campo da tela → o campo da correção (lib/equipamento/alteracoes-campo › CAMPOS_CORRIGIVEIS): os mesmos nomes da master */
+export const CAMPO_CORRECAO_DA_EXTERNA: Readonly<Record<CampoDaExterna, CampoCorrigivel>> = {
+  marca: "externaMarca", modelo: "externaModelo", numeroSerie: "externaNumeroSerie", local: "externaLocal",
+  capacidade: "externaCapacidade", fluido: "externaFluido", tensao: "externaTensao",
+};
+const CAMPOS_DA_EXTERNA = Object.keys(CAMPO_CORRECAO_DA_EXTERNA) as CampoDaExterna[];
+/** Os rótulos curtos da tela (os do formulário) */
+export const ROTULO_CAMPO_EXTERNA: Readonly<Record<CampoDaExterna, string>> = {
+  marca: "Marca", modelo: "Modelo", numeroSerie: "Nº de série", capacidade: "Capacidade", fluido: "Fluido", tensao: "Tensão", local: "Local",
+};
+
+/** O que mudou na tela → os campos da gravação `corrigirEquipamento` (vazio = apaga o campo) */
+export function correcaoDaExterna(d: UnidadeExternaEntrada): CorrecaoEquipamento["campos"] {
+  return Object.fromEntries(CAMPOS_DA_EXTERNA.filter((k) => d[k] !== undefined).map((k) => [CAMPO_CORRECAO_DA_EXTERNA[k], d[k]])) as CorrecaoEquipamento["campos"];
+}
+
+/** Os campos da externa numa correção (os outros campos do cadastro ficam de fora); nulo vira "" (apaga) */
+export function externaDaCorrecao(campos: CorrecaoEquipamento["campos"] | Record<string, string | null | undefined>): UnidadeExternaEntrada {
+  const c = campos as Record<string, string | null | undefined>;
+  return Object.fromEntries(CAMPOS_DA_EXTERNA.filter((k) => c[CAMPO_CORRECAO_DA_EXTERNA[k]] !== undefined).map((k) => [k, c[CAMPO_CORRECAO_DA_EXTERNA[k]] ?? ""])) as UnidadeExternaEntrada;
+}
+
+/** A correção mexe nos dados da unidade externa? (o servidor confere que o equipamento não é a própria externa) */
+export const correcaoMexeNaExterna = (campos: Record<string, unknown>) => CAMPOS_DA_EXTERNA.some((k) => campos[CAMPO_CORRECAO_DA_EXTERNA[k]] !== undefined);
+
+/** O modo da correção na tela da unidade externa: "NAO" esconde a edição dos dados; ausente (config antiga) = o padrão */
+export const podeEditarDadosDaExterna = (modo: ModoCorrecao | null | undefined) => modo !== "NAO";
+
+/** Os dados sugeridos e ainda a conferir no escritório, como a tela os mostra ("Capacidade: 12000 BTU/h"), na ordem do formulário */
+export function linhasDaSugestao(s: Partial<Record<CampoDaExterna, string | null>> | null | undefined): { campo: CampoDaExterna; rotulo: string; valor: string }[] {
+  if (!s) return [];
+  const ordem: CampoDaExterna[] = ["marca", "modelo", "numeroSerie", "capacidade", "fluido", "tensao", "local"];
+  return ordem.filter((k) => s[k] !== undefined).map((k) => ({ campo: k, rotulo: ROTULO_CAMPO_EXTERNA[k], valor: valorLimpo(s[k]) ?? "vazio" }));
+}
+
+export const MSG_EXTERNA_SALVA = "Unidade externa salva.";
+export const MSG_EXTERNA_SUGERIDA = "Sugestão enviada ao escritório.";
 
 /** Uma foto da unidade externa, no equipamento que a guarda (a interna do split 1 para 1, ou a condensadora) */
 export const fotoExternaSchema = z.object({ equipamentoId: id, clientId: id, dataUrl: z.string().min(30) }).strict();
@@ -177,8 +219,11 @@ export function sugerirEvaporadoras<T extends Base>(cond: Base, lista: readonly 
 
 /* ═════════════════════ Na tela, na hora (sem sinal também) ═════════════════════ */
 
-/** As gravações deste item (a tela as aplica sobre o retrato; recusadas, não valem) */
-export const OPS_EXTERNA: ReadonlySet<string> = new Set(["ligarExterna", "unidadeExterna", "fotoExterna"]);
+/**
+ * As gravações que mudam a unidade externa na tela (aplicadas sobre o retrato; recusadas, não valem): ligar/desligar,
+ * a foto e a correção do cadastro (só os campos da externa: o resto da correção não muda a tela)
+ */
+export const OPS_EXTERNA: ReadonlySet<string> = new Set(["ligarExterna", "fotoExterna", "corrigirEquipamento"]);
 
 const limpo = (v: string | null | undefined) => (v ?? "").replace(/\s+/g, " ").trim() || null;
 
@@ -197,8 +242,15 @@ export function aplicarNoEquipamento<E extends EquipamentoInfo>(e: E, op: Operac
   switch (op.tipo) {
     case "ligarExterna":
       return op.dados.equipamentoIds.includes(e.id) ? { ...e, ligadaAId: op.dados.condensadoraId } : e;
-    case "unidadeExterna":
-      return op.equipamentoId === e.id ? { ...e, externa: mesclarExterna(e.externa, op.dados) } : e;
+    case "corrigirEquipamento": {
+      // Os dados da externa: com conferência (o modo quando o técnico salvou) valem já no cadastro da tela; só sugere,
+      // o cadastro fica como está e a sugestão aparece à parte, a conferir
+      if (op.equipamentoId !== e.id) return e;
+      const d = externaDaCorrecao(op.dados.campos);
+      if (!Object.keys(d).length) return e;
+      if (op.correcaoNaTela) return { ...e, externa: mesclarExterna(e.externa, d) };
+      return { ...e, externaSugerida: { ...(e.externaSugerida ?? {}), ...Object.fromEntries(Object.entries(d).map(([k, v]) => [k, limpo(v)])) } };
+    }
     case "fotoExterna": {
       if (op.dados.equipamentoId !== e.id) return e;
       const fotos = e.fotosExterna ?? [];

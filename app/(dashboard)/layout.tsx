@@ -22,7 +22,9 @@ import { AnotacoesCarregador } from "@/components/anotacoes/carregador";
 import { SincronizarAcesso } from "@/components/acesso/sincronizar-acesso";
 import { nomeDaEmpresa } from "@/lib/empresa/nome";
 import { ROTA_OCORRENCIAS, rotasDesligadasPorConfiguracao } from "@/lib/navegacao/rotas-por-configuracao";
-import type { Permissoes } from "@/lib/permissoes";
+import { pode, type Permissoes } from "@/lib/permissoes";
+import { contarAlteracoesPendentes } from "@/lib/equipamento/alteracoes-campo-server";
+import { ROTA_CONFERIR_CADASTRO } from "@/lib/equipamento/alteracoes-campo";
 import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
 import { contarAbertas } from "@/lib/ocorrencias/servidor";
 
@@ -50,14 +52,18 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // e o que a empresa tem é lido aqui a cada navegação — desligar um módulo vale na hora, sem derrubar sessão de ninguém.
   // A34: o número do menu Ocorrências (as abertas dos tipos que a pessoa trata; sem tipo, nem consulta)
   const tiposOcorrencia = tiposQuePodeTratar(session.user.permissoes as Permissoes, session.user.role);
-  const [dbUser, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas] = await Promise.all([
+  // A24/A30: o número de Equipamentos › Conferir cadastro (as alterações feitas em campo a conferir), só para quem decide
+  const confereCadastro = pode(session.user.permissoes, "equipamentos", "editar", session.user.role);
+  const [dbUser, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir] = await Promise.all([
     prisma.usuario.findUnique({ where: { id: session.user.id }, select: { avatar: true } }),
     modulosDesligados(session.user.empresaId),
     nomeDaEmpresa(session.user.empresaId),
     rotasDesligadasPorConfiguracao(session.user.empresaId),
     contarAbertas(session.user.empresaId, tiposOcorrencia).catch(() => 0),
+    confereCadastro ? contarAlteracoesPendentes(session.user.empresaId).catch(() => 0) : Promise.resolve(0),
   ]);
   const contadores: Record<string, number> = rotasDesligadas.includes(ROTA_OCORRENCIAS) ? {} : { [ROTA_OCORRENCIAS]: ocorrenciasAbertas };
+  if (alteracoesAConferir > 0) contadores[ROTA_CONFERIR_CADASTRO] = alteracoesAConferir;
   const avatarUrl = dbUser?.avatar ?? null;
   // O nome da empresa no menu e no cabeçalho vem do cadastro (lib/empresa/nome), não do token do login:
   // renomear em Configurações › Empresa aparece na próxima navegação, e empresa sem nome fantasia mostra a razão social

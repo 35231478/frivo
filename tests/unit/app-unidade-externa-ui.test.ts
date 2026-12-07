@@ -2,8 +2,9 @@
 /**
  * Item 12 (2ª rodada, A30+A31) — a UNIDADE EXTERNA depois do cadastro, no app, num DOM de verdade, com o banco do
  * aparelho de verdade (IndexedDB via fake-indexeddb) e o motor de sincronização real. Dados fictícios.
- *  - o "⋯" do equipamento: "Unidade externa" (evaporadora) / "Ligar evaporadoras" (condensadora), só com
- *    "Equipamentos › Editar" e o cadastro em campo ligado;
+ *  - o "⋯" do equipamento: "Unidade externa" (evaporadora) / "Ligar evaporadoras" (condensadora): ligar e fotos com
+ *    "Equipamentos › Editar" e o cadastro em campo ligado; os dados da externa pelo modo da correção da empresa
+ *    (A24/A30: com conferência vale na tela, só sugere mostra a sugestão, "Não" esconde);
  *  - SEM SINAL: a sugestão num toque (nunca liga sozinha), escolher da lista, desligar — tudo na fila e na tela na hora;
  *    o Desfazer tira da fila;
  *  - os dados do split 1 para 1 (capacidade, fluido, tensão, Local com as opções rápidas da empresa) e as fotos (até 5);
@@ -21,6 +22,7 @@ import { MotorSync } from "@/lib/tecnico/offline/motor";
 import { CONFIG_APP_PADRAO, type ConfigApp } from "@/lib/tecnico/config-app";
 import { PRESETS, montarPermissoes, type Permissoes } from "@/lib/permissoes";
 import type { RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import { MSG_SEM_SINAL_ETIQUETA } from "@/lib/tecnico/etiqueta-sem-sinal";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/lib/imagem-cliente", () => ({
@@ -155,8 +157,8 @@ async function abrirMenu(permissoes: Permissoes | null = PRESETS.TECNICO, semSin
   if (semSinal) online = false;
   await clicar($("[data-mais-acoes-equipamento]"));
 }
-async function abrirTela(semSinal = true) {
-  await abrirMenu(PRESETS.TECNICO, semSinal);
+async function abrirTela(semSinal = true, permissoes: Permissoes = PRESETS.TECNICO) {
+  await abrirMenu(permissoes, semSinal);
   await clicar($("[data-abrir-unidade-externa]"));
   await esperarAte(() => !!$("[data-tela-interna]"), "tela da unidade externa");
 }
@@ -171,15 +173,23 @@ describe("o '⋯' do equipamento", () => {
     expect(texto($("[data-abrir-unidade-externa]"))).toBe("Ligar evaporadoras");
   });
 
-  it("sem 'Equipamentos › Editar', com o cadastro em campo desligado ou a OS só leitura, a ação não aparece", async () => {
-    await abrirMenu(montarPermissoes({ ordens: ["visualizar", "editar"], equipamentos: ["visualizar", "criar"] }));
+  it("sem 'Equipamentos › Editar' (ou com o cadastro em campo desligado) e a correção em 'Não', ou a OS só leitura, a ação não aparece", async () => {
+    const SEM_EDITAR = montarPermissoes({ ordens: ["visualizar", "editar"], equipamentos: ["visualizar", "criar"] });
+    config = { ...CONFIG_APP_PADRAO, corrigirEquipamento: "NAO" };
+    await abrirMenu(SEM_EDITAR);
     expect($("[data-menu-equipamento]")).toBeTruthy();
     expect($("[data-abrir-unidade-externa]")).toBeNull();
     act(() => root.unmount()); caixa.remove(); root = undefined as unknown as Root;
-    config = { ...CONFIG_APP_PADRAO, cadastrarEquipamento: false };
+    config = { ...CONFIG_APP_PADRAO, cadastrarEquipamento: false, corrigirEquipamento: "NAO" };
     await abrirMenu();
     expect($("[data-abrir-unidade-externa]")).toBeNull();
     act(() => root.unmount()); caixa.remove(); root = undefined as unknown as Root;
+    // na condensadora, só "Ligar evaporadoras": sem Editar, nada (mesmo com a correção ligada — os dados dela são o cadastro dela)
+    config = CONFIG_APP_PADRAO; naOs = COND1;
+    await abrirMenu(SEM_EDITAR);
+    expect($("[data-abrir-unidade-externa]")).toBeNull();
+    act(() => root.unmount()); caixa.remove(); root = undefined as unknown as Root;
+    naOs = EVAP;
     config = CONFIG_APP_PADRAO;
     ajustar = (r) => ({ ...r, execucao: { ...r.execucao, bloqueada: true } });
     await abrirMenu();
@@ -230,8 +240,42 @@ describe("a evaporadora, sem sinal", () => {
     await digitar($("[data-externa-capacidade]"), "24000");
     await digitar($("[data-externa-fluido]"), "R32");
     await clicar($("[data-salvar-externa]"));
-    expect((await fila("unidadeExterna")).map((o: any) => [o.equipamentoId, o.dados])).toEqual([["eqA", { capacidade: "24000 BTU/h", fluido: "R32", local: "Sacada" }]]);
+    // A24/A30: um jeito só — a correção do cadastro da master, com os campos externa*; com conferência, vale na tela
+    expect((await fila("corrigirEquipamento")).map((o: any) => [o.equipamentoId, o.dados, o.correcaoNaTela])).toEqual([["eqA", { campos: { externaCapacidade: "24000 BTU/h", externaFluido: "R32", externaLocal: "Sacada" } }, true]]);
     expect($<HTMLButtonElement>("[data-salvar-externa]")!.disabled).toBe(true); // a tela já tem o que foi gravado
+    expect($("[data-externa-sugerida]")).toBeNull();
+  });
+
+  it("só sugere: a tela não muda (o cadastro fica), a sugestão aparece à parte, 'A conferir'", async () => {
+    config = { ...CONFIG_APP_PADRAO, corrigirEquipamento: "SUGERE" };
+    await abrirTela();
+    expect(texto($("[data-salvar-externa]"))).toBe("Sugerir");
+    await clicar($('[data-local-rapido="Telhado"]'));
+    await digitar($("[data-externa-tensao]"), "220 V");
+    await clicar($("[data-salvar-externa]"));
+    const [o] = (await fila("corrigirEquipamento")) as any[];
+    expect([o.dados, o.correcaoNaTela]).toEqual([{ campos: { externaTensao: "220 V", externaLocal: "Telhado" } }, undefined]);
+    // o formulário volta ao cadastro (nada mudou nele) e a sugestão fica à parte
+    expect($<HTMLInputElement>("[data-externa-local]")!.value).toBe("");
+    expect($<HTMLButtonElement>("[data-salvar-externa]")!.disabled).toBe(true);
+    expect(texto($("[data-externa-sugerida] p"))).toBe("SugestãoA conferir");
+    expect($$("[data-externa-sugerida] [data-sugerido]").map((l) => texto(l))).toEqual(["Tensão: 220 V", "Local: Telhado"]);
+  });
+
+  it("a correção em 'Não': a edição dos dados não aparece (ligar e fotos ficam, com Equipamentos › Editar)", async () => {
+    config = { ...CONFIG_APP_PADRAO, corrigirEquipamento: "NAO" };
+    await abrirTela();
+    expect($("[data-externa-dados]")).toBeNull();
+    expect($("[data-sugestao-externa]")).toBeTruthy();
+    expect($("[data-fotos-externa]")).toBeTruthy();
+  });
+
+  it("sem 'Equipamentos › Editar' e a correção ligada: só os dados (sem ligar, sugestão e fotos)", async () => {
+    await abrirTela(true, montarPermissoes({ ordens: ["visualizar", "editar"], equipamentos: ["visualizar", "criar"] }));
+    expect($("[data-externa-dados]")).toBeTruthy();
+    expect($("[data-sugestao-externa]")).toBeNull();
+    expect($("[data-escolher-condensadora]")).toBeNull();
+    expect($("[data-fotos-externa]")).toBeNull();
   });
 
   it("as opções do Local são da empresa: outra lista, ou nenhuma (só o campo livre)", async () => {
@@ -267,10 +311,25 @@ describe("a evaporadora, sem sinal", () => {
     expect(texto($("[data-contagem-fotos]"))).toBe("1 de 5");
   });
 
-  it("sem sinal, a etiqueta não é lida: o aviso de sempre e os campos ficam para digitar", async () => {
+  it("sem sinal, a etiqueta espera: a frase do cadastro (A23) e, quando o sinal volta, lê sozinha a mesma foto", async () => {
+    etiqueta = { marca: "Nova Marca", fluido: "R410A" };
     await abrirTela();
     await fotografar($("[data-externa-acoes] input[type=file]"), "etq.jpg");
-    expect(texto($('[data-leitura="aviso"]'))).toBe("Sem sinal: digite os dados da etiqueta.");
+    expect(texto($('[data-leitura="aviso"]'))).toBe(MSG_SEM_SINAL_ETIQUETA);
+    expect($("[data-leitura-espera-sinal]")).toBeTruthy();
+    online = true;
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    await esperarAte(() => !!$('[data-leitura="ok"]'), "lida quando o sinal voltou");
+    expect([$<HTMLInputElement>("[data-externa-marca]")!.value, $<HTMLInputElement>("[data-externa-fluido]")!.value]).toEqual(["Nova Marca", "R410A"]);
+  });
+
+  it("sem sinal e a tela fechada antes: a foto fica guardada no aparelho para ler quando houver sinal", async () => {
+    await abrirTela();
+    await fotografar($("[data-externa-acoes] input[type=file]"), "etq.jpg");
+    await clicar($("[data-tela-interna] [data-voltar-barra]"));
+    await esperarAte(() => !$("[data-tela-unidade-externa]"), "tela fechada");
+    const { etiquetasGuardadas } = await import("@/lib/tecnico/offline/etiqueta-guardada");
+    expect((await etiquetasGuardadas(banco)).map((g) => [g.equipamentoId, g.onde])).toEqual([["eqA", "externa"]]);
   });
 });
 

@@ -30,8 +30,11 @@ export async function POST(req: NextRequest) {
     podeColherAceite: podeColherAceite(permissoes as Permissoes, role),
     // N13: concluir sem equipamento, justificando (o motivo vai junto do "concluir"), é de quem conclui OS
     podeConcluirOs: pode(permissoes as Permissoes, "ordens", "concluir", role),
-    // Item 12 (A30+A31): a unidade externa (ligar, desligar, dados e fotos) é editar o equipamento — a permissão de sempre
+    // Item 12 (A30+A31): ligar/desligar a unidade externa e as fotos dela é editar o equipamento — a mesma permissão da
+    // ligação no escritório (PUT /api/equipamentos/[id]/ligacao). Os DADOS da externa seguem a correção (A24/A30)
     podeEditarEquipamento: pode(permissoes as Permissoes, "equipamentos", "editar", role),
+    // Item 16 (2ª rodada): concluir com sala abaixo das fotos mínimas do tipo de OS (o aparelho também esconde o botão)
+    podeConcluirSemFotos: pode(permissoes as Permissoes, "ordens", "concluirSemFotos", role),
   });
   await limparOperacoesAntigas(ator).catch(() => undefined);
   // D11: o que este aparelho ainda tem na fila depois deste envio (o que subiu agora sai da conta)

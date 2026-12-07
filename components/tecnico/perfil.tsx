@@ -102,7 +102,8 @@ const ROTULO_OPERACAO: Record<string, string> = {
   pausar: "Pausa da atividade", retomar: "Atividade retomada", naoConcluida: "Visita não concluída",
   gravarSerie: "Nº de série gravado no cadastro",
   fotoCadastroEquipamento: "Foto do cadastro do equipamento",
-  ligarExterna: "Ligação da unidade externa", unidadeExterna: "Dados da unidade externa", fotoExterna: "Foto da unidade externa",
+  ligarExterna: "Ligação da unidade externa", fotoExterna: "Foto da unidade externa", corrigirEquipamento: "Correção do cadastro do equipamento",
+  etiquetaLida: "Etiqueta lida no cadastro",
   desvincularEquipamento: "Equipamento desvinculado",
   primeiroAcesso: "Primeiro acesso",
 };
