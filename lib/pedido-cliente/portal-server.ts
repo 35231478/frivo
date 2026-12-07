@@ -41,9 +41,9 @@ export async function acessoPedidoNoPortal(user: { empresaId: string; clienteId:
     where: { id: user.clienteId, empresaId: user.empresaId },
     select: { nome: true, nomeFantasia: true, comprasEmail: true, comprasNome: true, exigePcAntesNf: true, unidades: { where: { exigePedido: { in: ["FATURAR", "EXECUTAR"] } }, select: { id: true }, take: 1 } },
   });
-  if (!cliente) return { pode: false as const, cliente: null };
+  if (!cliente) return { pode: false as const, exige: false, cliente: null };
   const exige = cliente.exigePcAntesNf || cliente.unidades.length > 0;
-  return { pode: exige && podePedidoNoPortal(user, cliente.comprasEmail), cliente };
+  return { pode: exige && podePedidoNoPortal(user, cliente.comprasEmail), exige, cliente };
 }
 
 /**

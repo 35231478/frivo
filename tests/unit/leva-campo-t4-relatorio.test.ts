@@ -66,7 +66,7 @@ describe("app: OS concluída", () => {
     montar(PRESETS.TECNICO);
     expect(el.querySelector("[data-whatsapp-relatorio]")).toBeNull();
     const pdf = el.querySelector<HTMLAnchorElement>("[data-pdf-relatorio]")!;
-    expect(pdf.textContent!.trim()).toBe("Baixar PDF do relatório");
+    expect(pdf.textContent!.trim()).toBe("Baixar PDF"); // g4-45: o rótulo curto (o bloco já é o do relatório)
     expect(pdf.getAttribute("href")).toBe("/relatorio/atividade/a1/pdf?t=TOKEN");
     expect(el.innerHTML).not.toContain("wa.me");
   });

@@ -32,6 +32,10 @@ export function PedidoCompraDocumento({ pedido, empresa }: { pedido: DadosDocume
     ? `OS ${origem.os.numero}${origem.orcamento ? ` (orçamento ${origem.orcamento.codigo})` : ""}`
     : origem.orcamento ? `Orçamento ${origem.orcamento.codigo}` : origem.obra ? `Obra ${origem.obra.numero}` : `Avulso${pedido.motivo ? ` — ${pedido.motivo}` : ""}`;
   const f = pedido.fornecedor;
+  const contatoResposta = [
+    pedido.comprador?.email || empresa.email,
+    pedido.comprador?.telefone ? formatarTelefone(pedido.comprador.telefone) : empresa.telefone ? formatarTelefone(empresa.telefone) : null,
+  ].filter(Boolean).join(" ou ");
 
   return (
     <div className="bg-white text-ink print:text-[12px]" data-documento-pedido-compra>
@@ -113,7 +117,9 @@ export function PedidoCompraDocumento({ pedido, empresa }: { pedido: DadosDocume
 
       <p className="pt-4 text-xs text-ink-muted break-inside-avoid" data-responder-para>
         Por favor, responda com o preço unitário, a validade da proposta e o prazo de entrega de cada item
-        {pedido.comprador ? <> — aos cuidados de <strong className="text-ink">{pedido.comprador.nome}</strong></> : null}.
+        {pedido.comprador ? <> — aos cuidados de <strong className="text-ink">{pedido.comprador.nome}</strong></> : null}
+        {/* Para onde responder: o contato de quem comprou; sem ele, o da empresa */}
+        {contatoResposta && <>, pelo <span className="text-ink" data-contato-resposta>{contatoResposta}</span></>}.
       </p>
     </div>
   );

@@ -594,11 +594,11 @@ describe("Portal do cliente: pendências e o novo chamado", () => {
   it("BLOQUEIO DA EMPRESA: no lugar do formulário, o pedido de confirmar — e a saída de EMERGÊNCIA sempre à mão", async () => {
     await formulario(2);
     expect($("form")).toBeNull();
-    expect(texto($("[data-chamado-bloqueado]"))).toContain("Para abrir um novo chamado, confirme primeiro os serviços acima. Depois de confirmar, é só voltar a esta página.");
-    expect(texto($("[data-chamado-bloqueado]"))).toContain("Equipamento parado ou risco no local? O chamado de emergência abre agora, sem esperar a confirmação.");
+    expect(texto($("[data-chamado-bloqueado]"))).toContain("Confirme os serviços acima para abrir um chamado.");
+    expect(texto($("[data-chamado-bloqueado]"))).toContain("Equipamento parado ou risco no local?");
     expect(texto($("[data-emergencia]"))).toBe("É uma emergência: abrir chamado agora");
     await formulario(1);
-    expect(texto($("[data-chamado-bloqueado]"))).toContain("confirme primeiro o serviço acima.");
+    expect(texto($("[data-chamado-bloqueado]"))).toContain("Confirme o serviço acima para abrir um chamado.");
   });
 
   it("EMERGÊNCIA: um toque abre o formulário, que avisa e manda `emergencia: true`; a recusa do servidor aparece", async () => {

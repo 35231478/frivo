@@ -64,11 +64,7 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
           {podeAprovar && <AprovacaoRelatorio token={token} />}
         </div>
       </main>
-
-      <footer className="bg-white border-t border-surface-border py-6 text-center text-xs text-ink-subtle">
-        <p>{empresa.nomeFantasia ?? empresa.nome}{empresa.email && ` · ${empresa.email}`}</p>
-        <p className="mt-1">Documento eletrônico — Frivo</p>
-      </footer>
+      {/* Sem rodapé da página: o documento já termina com o rodapé da empresa */}
     </div>
   );
 }

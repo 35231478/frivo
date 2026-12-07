@@ -157,7 +157,7 @@ describe("Concluir (g2-40, g2-45, g2-68, g2-70, g2-48)", () => {
     const a = await import("@/components/tecnico/aceite-cliente");
     expect([a.MSG_ACEITE_SEM_SINAL, a.MSG_ACEITE_SEM_CANAL, a.ROTULO_ENVIANDO_GRAVACOES]).toEqual(["Sem sinal: envie o link depois.", "Cliente sem WhatsApp ou e-mail. Fica pendente no portal.", "Enviando gravações…"]);
     const { ROTULO_RELATORIO_AGUARDANDO } = await import("@/components/tecnico/relatorio-cliente");
-    expect(ROTULO_RELATORIO_AGUARDANDO).toBe("Relatório: aguardando sinal");
+    expect(ROTULO_RELATORIO_AGUARDANDO).toBe("Aguardando sinal"); // o texto do g4-45, já na master
     const s = await import("@/lib/tecnico/somente-leitura");
     expect(s.MSG_CANCELADA).toBe("Cancelada pelo escritório.");
     const v = await import("@/components/tecnico/aviso-cliente");

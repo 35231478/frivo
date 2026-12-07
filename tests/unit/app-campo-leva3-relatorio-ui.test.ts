@@ -43,13 +43,19 @@ describe("app: mandar o relatório ao cliente", () => {
     const w = q("[data-whatsapp-relatorio]") as HTMLAnchorElement;
     expect(w.textContent).toContain("Enviar relatório pelo WhatsApp");
     expect(w.hasAttribute("data-principal")).toBe(true);
-    expect(w.className).toContain("bg-success-600");
+    // g4-45: o botão principal do app (verde é cor de estado)
+    expect(w.className).toContain("bg-primary-600");
+    expect(w.className).not.toContain("success");
     const url = new URL(w.href);
     expect(url.origin + url.pathname).toBe("https://wa.me/5511987654321");
     const msg = url.searchParams.get("text")!;
-    expect(msg).toBe(`Olá! Segue o relatório da visita técnica da Polar Clima (OS-1301): ${window.location.origin}/relatorio/atividade/a1?t=TOKEN`);
+    expect(msg).toBe(`Olá! Segue o relatório OS-1301 (Polar Clima): ${window.location.origin}/relatorio/atividade/a1?t=TOKEN`);
     expect(w.target).toBe("_blank");
     expect((q("[data-pdf-relatorio]") as HTMLAnchorElement).getAttribute("href")).toBe("/relatorio/atividade/a1/pdf?t=TOKEN");
+    // g4-45: "Baixar PDF" baixa na mesma janela (no app instalado, uma aba nova sai do app)
+    expect(q("[data-pdf-relatorio]")!.textContent!.trim()).toBe("Baixar PDF");
+    expect(q("[data-pdf-relatorio]")!.hasAttribute("download")).toBe(true);
+    expect(q("[data-pdf-relatorio]")!.hasAttribute("target")).toBe(false);
     expect(q("[data-relatorio-aguardando]")).toBeNull();
   });
 
@@ -57,8 +63,8 @@ describe("app: mandar o relatório ao cliente", () => {
     montar(retrato({ aceite: pendente }), tela());
     const w = q("[data-whatsapp-relatorio]")!;
     expect(w.hasAttribute("data-principal")).toBe(false);
-    expect(w.className).toContain("border-success-600");
-    expect(w.className).not.toContain("bg-success-600");
+    expect(w.className).toContain("border-primary-600");
+    expect(w.className).not.toContain("bg-primary-600");
   });
 
   it("depois que o cliente assina NESTE aparelho (ainda na fila), o WhatsApp volta a ser o principal", () => {
@@ -70,7 +76,7 @@ describe("app: mandar o relatório ao cliente", () => {
     montar(retrato(), tela(), 2);
     expect(q("[data-enviar-relatorio]")!.getAttribute("data-enviar-relatorio")).toBe("aguardando");
     const b = q("[data-relatorio-aguardando]") as HTMLButtonElement;
-    expect(b.textContent).toBe(" Relatório: aguardando sinal"); // g2-51 (o ícone antes, sem texto)
+    expect(b.textContent).toBe(" Aguardando sinal"); // g4-45 (o ícone antes, sem texto)
     expect(q("[data-enviar-relatorio]")!.className).not.toMatch(/rounded-card|border/); // g2-51: sem o cartão em volta
     expect(b.disabled).toBe(true);
     expect(q("[data-whatsapp-relatorio]")).toBeNull();

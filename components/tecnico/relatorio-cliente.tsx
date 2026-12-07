@@ -7,14 +7,15 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { botoesRelatorio, linkPdfRelatorio, linkWhatsappRelatorio, mensagemRelatorio, situacaoEnvio } from "@/lib/tecnico/relatorio-cliente";
 import type { ExecucaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
+/** g4-45 e g2-51: o botão apagado enquanto a conclusão (ou outra gravação desta OS) espera para subir */
+export const ROTULO_RELATORIO_AGUARDANDO = "Aguardando sinal";
+
 /**
- * Atividade concluída: o relatório da visita. "Baixar PDF do relatório" vale para todos; o envio ao cliente pelo
+ * Atividade concluída: o relatório da atividade. "Baixar PDF" vale para todos; o envio ao cliente pelo
  * WhatsApp do aparelho só com "OS › Enviar relatório ao cliente" no perfil (leva campo 05/12, item 21 — desligado para
  * o técnico). Enquanto a conclusão (ou qualquer gravação desta OS) ainda está no aparelho, espera: o cliente nunca
  * abre um relatório incompleto.
  */
-/** g2-51: o botão enquanto a conclusão (ou outra gravação da OS) ainda não subiu */
-export const ROTULO_RELATORIO_AGUARDANDO = "Relatório: aguardando sinal";
 
 export function EnviarRelatorio({ r, x, aEnviar }: { r: RetratoAtividade; x: ExecucaoTela; aEnviar: number }) {
   const podeEnviar = usePermissoes().pode("ordens", "enviarRelatorio");
@@ -39,13 +40,15 @@ export function EnviarRelatorio({ r, x, aEnviar }: { r: RetratoAtividade; x: Exe
       {b.whatsapp && (
         <a href={whatsapp} target="_blank" rel="noopener noreferrer" data-whatsapp-relatorio data-principal={!aceitePendente || undefined}
           className={cn("w-full rounded-card py-4 text-base font-bold inline-flex items-center justify-center gap-2 touch-target",
-            aceitePendente ? "border-2 border-success-600 bg-white text-success-700" : "bg-success-600 text-white")}>
+            // g4-45: o botão principal do app (o verde é cor de estado)
+            aceitePendente ? "border-2 border-primary-600 bg-white text-primary-700" : "bg-primary-600 text-white")}>
           <MessageCircle className="w-5 h-5" /> Enviar relatório pelo WhatsApp
         </a>
       )}
-      {b.pdf && <a href={linkPdfRelatorio(rel.link)} target="_blank" rel="noopener noreferrer" data-pdf-relatorio
+      {/* g4-45: baixa na mesma janela (no app instalado, uma aba nova sai do app) */}
+      {b.pdf && <a href={linkPdfRelatorio(rel.link)} download data-pdf-relatorio
         className="w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target">
-        <FileText className="w-5 h-5" /> Baixar PDF do relatório
+        <FileText className="w-5 h-5" /> Baixar PDF
       </a>}
     </section>
   );
