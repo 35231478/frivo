@@ -61,7 +61,9 @@ describe("o aviso do App desligado", () => {
     const ap = aparelho(2, 0, 1);
     act(() => raiz.render(createElement(AppDesligado, { usuarioId: "uT", empresaNome: "Clima Fictício", abrir: ap.abrir })));
     await esperar();
-    expect($("[data-app-desligado]")?.textContent).toContain("Clima Fictício desligou o app do colaborador");
+    // Varredura g1-36: "app do técnico", curto e sem o ícone de enfeite
+    expect($("[data-texto-desligado]")?.textContent?.trim()).toBe("Clima Fictício desligou o app do técnico. Fale com o escritório.");
+    expect($("[data-app-desligado] svg.lucide-smartphone")).toBeNull();
     expect(ap.abrir).toHaveBeenCalledWith("uT");
     expect(ap.log).toEqual(["ligar", "diario.enviar"]); // o motor sobe a fila; o checklist do veículo também
     expect($("[data-fila-desligado]")?.getAttribute("data-fila-desligado")).toBe("3");
@@ -74,11 +76,28 @@ describe("o aviso do App desligado", () => {
     raiz = createRoot(caixa);
   });
 
+  it("Varredura g1-37: o Sair é o das travas (vermelho; com gravações no aparelho, pergunta antes)", async () => {
+    const avisos = await import("@/components/ui/avisos");
+    const { signOut } = await import("next-auth/react");
+    const conf = vi.spyOn(avisos, "confirmar").mockResolvedValue(false);
+    const ap = aparelho(2, 0, 1);
+    act(() => raiz.render(createElement(AppDesligado, { usuarioId: "uT", empresaNome: "Clima Fictício", abrir: ap.abrir })));
+    await esperar();
+    const sair = $("[data-sair-desligado]") as HTMLButtonElement;
+    expect(sair.className).toContain("text-atrasado-texto");
+    await act(async () => { sair.click(); });
+    await esperar();
+    expect(conf).toHaveBeenCalledTimes(1);
+    expect(conf.mock.calls[0][0]).toMatchObject({ titulo: "Sair com gravações a enviar?", mensagem: "3 gravações ainda não subiram. Elas sobem na próxima entrada neste celular." });
+    expect(signOut).not.toHaveBeenCalled();
+    conf.mockRestore();
+  });
+
   it("sem nada guardado: 'tudo já subiu'; recusada fica guardada no celular", async () => {
     const ap = aparelho(0, 1);
     act(() => raiz.render(createElement(AppDesligado, { usuarioId: "uT", empresaNome: "", abrir: ap.abrir })));
     await esperar();
-    expect($("[data-app-desligado]")?.textContent).toContain("A empresa desligou o app do colaborador");
+    expect($("[data-texto-desligado]")?.textContent?.trim()).toBe("A empresa desligou o app do técnico. Fale com o escritório.");
     expect($("[data-fila-desligado]")?.textContent).toContain("Tudo o que estava neste celular já subiu.");
     expect($("[data-recusadas-desligado]")?.textContent).toContain("1 gravação foi recusada e ficou guardada no celular.");
   });

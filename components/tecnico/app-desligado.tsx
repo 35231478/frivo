@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { signOut } from "next-auth/react";
-import { CheckCircle2, LogOut, RefreshCw, Smartphone } from "lucide-react";
+import { CheckCircle2, LogOut, RefreshCw } from "lucide-react";
+import { Avisos } from "@/components/ui/avisos";
+import { useSair } from "@/components/tecnico/sair";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync, type EstadoSync } from "@/lib/tecnico/offline/motor";
 import { FilaDiario, armazemDoBanco } from "@/lib/checklist-diario/aparelho";
@@ -56,15 +57,18 @@ export function AppDesligado({ usuarioId, empresaNome, abrir = abrirAparelho }: 
   const pendentes = (estado?.pendentes ?? 0) + diario;
   const recusadas = estado?.erros ?? 0;
 
+  // Varredura g1-37: o mesmo Sair das travas (useSair): sem sinal avisa; com gravações no aparelho, pergunta antes
+  const sair = useSair({ situacao: estado?.situacao ?? "sincronizado", pendentes });
+
+  // Varredura g1-36: "app do técnico" (o nome do resto do app), sem o ícone de enfeite e sem sombra
   return (
     <main className="min-h-screen bg-surface-alt flex items-center justify-center p-4" data-app-desligado>
-      <div className="w-full max-w-sm bg-white rounded-card border border-surface-border shadow-card p-6 space-y-4 text-center">
-        <span className="mx-auto w-12 h-12 rounded-full bg-surface-alt flex items-center justify-center">
-          <Smartphone className="w-6 h-6 text-ink-muted" aria-hidden />
-        </span>
+      {/* A pergunta do Sair e os avisos (esta tela fica fora do app e dos layouts) */}
+      <Avisos />
+      <div className="w-full max-w-sm bg-white rounded-card border border-surface-border p-6 space-y-4 text-center">
         <h1 className="text-lg font-bold text-ink">O app está desligado</h1>
-        <p className="text-sm text-ink-muted">
-          {empresaNome || "A empresa"} desligou o app do colaborador. Fale com o escritório para saber das suas OS.
+        <p className="text-sm text-ink-muted" data-texto-desligado>
+          {empresaNome || "A empresa"} desligou o app do técnico. Fale com o escritório.
         </p>
 
         {/* A fila do aparelho: o que ficou guardado sem sinal ainda sobe */}
@@ -84,8 +88,8 @@ export function AppDesligado({ usuarioId, empresaNome, abrir = abrirAparelho }: 
           </p>
         )}
 
-        <button type="button" onClick={() => void signOut({ callbackUrl: "/login" })}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-surface-border px-4 py-3 text-sm font-semibold text-ink active:bg-surface-alt touch-target"
+        <button type="button" onClick={() => void sair()}
+          className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-surface-border px-4 py-3 text-sm font-semibold text-atrasado-texto active:bg-surface-alt touch-target"
           data-sair-desligado>
           <LogOut className="w-4 h-4" aria-hidden /> Sair
         </button>

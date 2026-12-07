@@ -12,6 +12,14 @@ import type { EstadoSync } from "@/lib/tecnico/offline/motor";
 export const MSG_SAIR_SEM_SINAL = "Sem sinal: tente sair de novo quando o sinal voltar. Nada foi perdido.";
 export const semSinalParaSair = (situacao: string) => situacao === "offline" || (typeof navigator !== "undefined" && navigator.onLine === false);
 
+/** Varredura g1-38: a pergunta do Sair com gravações a enviar, com o plural certo */
+export const TITULO_SAIR_COM_GRAVACOES = "Sair com gravações a enviar?";
+export function textoSairComGravacoes(n: number): string {
+  return n === 1
+    ? "1 gravação ainda não subiu. Ela sobe na próxima entrada neste celular."
+    : `${n} gravações ainda não subiram. Elas sobem na próxima entrada neste celular.`;
+}
+
 /**
  * O "Sair" do app, um jeito só (Perfil e as travas — N3): sem sinal, avisa e não sai; com gravações no aparelho
  * (as da fila e as do checklist do veículo, em `estado.pendentes`), pergunta antes; o resto é o signOut de sempre.
@@ -21,8 +29,8 @@ export function useSair(estado: Pick<EstadoSync, "situacao" | "pendentes">): () 
     // C7 (auditoria 05/12): sem sinal, o Sair falhava sem retorno nenhum — agora diz o que fazer (antes de perguntar)
     if (semSinalParaSair(estado.situacao)) { toast(MSG_SAIR_SEM_SINAL, "info"); return; }
     if (estado.pendentes && !(await confirmar({
-      titulo: "Sair com gravações no aparelho?",
-      mensagem: `Há ${estado.pendentes} gravação(ões) no aparelho. Ficam guardadas e sobem na próxima entrada neste celular.`,
+      titulo: TITULO_SAIR_COM_GRAVACOES,
+      mensagem: textoSairComGravacoes(estado.pendentes),
       confirmarTexto: "Sair mesmo assim", cancelarTexto: "Ficar",
     }))) return;
     try { await signOut({ callbackUrl: "/login" }); }

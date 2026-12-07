@@ -114,7 +114,8 @@ describe("A8: o Perfil conta o checklist do veículo", () => {
     expect(texto($("[data-estado-aparelho]"))).toBe("1 a enviar");
     await clicar($("[data-sair]"));
     expect(conf).toHaveBeenCalledTimes(1);
-    expect((conf.mock.calls[0][0] as any).mensagem).toContain("Há 1 gravação(ões) no aparelho");
+    // Varredura g1-38: plural certo
+    expect((conf.mock.calls[0][0] as any).mensagem).toBe("1 gravação ainda não subiu. Ela sobe na próxima entrada neste celular.");
     expect(signOut).not.toHaveBeenCalled();
   });
 
