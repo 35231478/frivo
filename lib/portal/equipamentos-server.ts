@@ -17,12 +17,12 @@
  */
 import { prisma } from "@/lib/prisma";
 import { formatoDaFoto, ROTA_FOTO, srcDaFoto } from "@/lib/arquivos/foto-equipamento-ref";
-import { chaveDiaBR } from "@/lib/fuso";
+import { chaveDiaCivil, diaCivilPassou } from "@/lib/fuso";
+import { estadoParaOCliente } from "@/lib/portal/inicio";
 import { dataISO, hojeISO } from "@/lib/pmoc";
 import { ultimosAtendimentos } from "@/lib/equipamento-indicadores";
 import { formatarCapacidade, modeloDistinto, nomeDoEquipamento, rotuloTipoEquipamento } from "@/lib/equipamento-descricao";
 import { LABELS_GRAVIDADE, LABELS_SITUACAO, type GravidadeOcorrencia, type SituacaoOcorrencia } from "@/lib/pmoc-ocorrencias";
-import { LABELS_STATUS_OS } from "@/lib/utils";
 import { marcaInformada, proximaPrevista, situacaoDoEquipamento, type EquipamentoPortal } from "@/lib/portal/equipamentos";
 import { mapaDeModulos, temModulo } from "@/lib/modulos/servidor";
 import { conformidadeDoEquipamento } from "@/lib/portal/conformidade";
@@ -62,7 +62,7 @@ function buscar(c: ContatoPortal, id?: string) {
 async function pendentesForaDoPmoc(c: ContatoPortal, ids: string[]): Promise<Map<string, string[]>> {
   const mapa = new Map<string, string[]>();
   if (!ids.length) return mapa;
-  const add = (eq: string, quando: Date | null) => { if (quando) mapa.set(eq, [...(mapa.get(eq) ?? []), chaveDiaBR(quando)]); };
+  const add = (eq: string, quando: Date | null) => { if (quando) mapa.set(eq, [...(mapa.get(eq) ?? []), chaveDiaCivil(quando)]); };
   const osAberta = { clienteId: c.clienteId, empresaId: c.empresaId, status: { notIn: [...OS_ENCERRADA] }, pmocExecucoes: { none: {} } };
   const [atividades, diretas] = await Promise.all([
     prisma.atividadeEquipamento.findMany({
@@ -110,7 +110,7 @@ async function montar(c: ContatoPortal, linhas: Linha[], agora: Date): Promise<E
   const abertas = new Map(ocorrencias.map((o) => [o.equipamentoId, o._count._all]));
   const hoje = hojeISO(agora);
   return linhas.map((e) => {
-    const ultima = ultimos.get(e.id) ? chaveDiaBR(ultimos.get(e.id)!) : null;
+    const ultima = ultimos.get(e.id) ? chaveDiaCivil(ultimos.get(e.id)!) : null;
     const pend = pendentes.get(e.id) ?? [];
     const doPmoc = preventivas.get(e.id);
     const pmoc = doPmoc?.length ? conformidadeDoEquipamento(doPmoc, hoje, tolerancia) : null;
@@ -229,9 +229,10 @@ export async function equipamentoDoPortal(c: ContatoPortal, id: string, op: { ve
     },
     atendimentos: oss ? oss
       .map((o) => ({
-        id: o.id, numero: o.chamadoNumero ?? o.numero, data: chaveDiaBR(quando(o)),
+        id: o.id, numero: o.chamadoNumero ?? o.numero, data: chaveDiaCivil(quando(o)),
         servico: o.atividades[0]?.tipoOs?.nome ?? o.descricao.split("\n")[0].slice(0, 120),
-        status: LABELS_STATUS_OS[o.status] ?? o.status, statusCodigo: o.status,
+        // O mesmo rótulo do resto do portal ("Em execução", "A reagendar"), não o do escritório
+        status: estadoParaOCliente(o.status, !!o.previsaoConclusao && diaCivilPassou(o.previsaoConclusao, agora)).rotulo, statusCodigo: o.status,
         relatorio: o.relatorios[0]?.tokenPublico ?? null,
       }))
       .sort((a, b) => (b.data ?? "").localeCompare(a.data ?? "")) : null,

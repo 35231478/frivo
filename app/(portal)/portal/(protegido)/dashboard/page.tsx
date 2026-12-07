@@ -5,7 +5,7 @@ import { requirePortalSession, getPortalBranding, STATUS_CONTA_PORTAL } from "@/
 import { formatarData, nomeMes } from "@/lib/utils";
 import { CalendarDays, Headset } from "lucide-react";
 import { acessoPedidoNoPortal, pendentesDoCliente } from "@/lib/pedido-cliente/portal-server";
-import { chaveDiaBR, diaCivilPassou, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil, diaCivilPassou, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { pendenciasDoCliente } from "@/lib/os/aceite-server";
 import { caminhoPublicoAceite } from "@/lib/os/aceite";
@@ -91,16 +91,16 @@ export default async function PortalDashboard() {
     verValores: !!permissoes.verValores,
     orcamentos: orcamentos.filter((o) => podeResponder(o)).map((o) => ({
       id: o.id, codigo: o.codigo, nome: o.nome, proposta: o.tipo === "PROPOSTA_CONTRATO", total: Number(o.totalGeral),
-      validade: o.validadeEm ? chaveDiaBR(o.validadeEm) : null, href: `/orcamento/${o.tokenPublico}`,
+      validade: o.validadeEm ? chaveDiaCivil(o.validadeEm) : null, href: `/orcamento/${o.tokenPublico}`,
     })),
     faturasAprovar: medicoesPend.map((m) => ({ id: m.id, mes: m.mes, ano: m.ano, valor: Number(m.valorLiquido) })),
     podeAprovarFaturas: !!permissoes.aprovarMedicoes,
-    faturasAbertas: boletos.map((b) => ({ vencimento: b.dataVencimento ? chaveDiaBR(b.dataVencimento) : null, vencida: diaCivilPassou(b.dataVencimento), saldo: Number(saldoDaConta(b)) })),
+    faturasAbertas: boletos.map((b) => ({ vencimento: b.dataVencimento ? chaveDiaCivil(b.dataVencimento) : null, vencida: diaCivilPassou(b.dataVencimento), saldo: Number(saldoDaConta(b)) })),
     confirmar: pendencias.map((p) => ({
       osId: p.osId, numero: p.numero, servico: p.servico, concluidaEm: p.concluidaEm ? chaveDiaBR(new Date(p.concluidaEm)) : null, href: caminhoPublicoAceite(p.token),
     })),
     pedidosSemCompra: semPedido,
-    contratosVencendo: contratosVencendo.map((c) => ({ numero: c.numero, fim: chaveDiaBR(c.dataFim!), dias: Math.max(0, diasAteDiaCivil(c.dataFim) ?? 0) })),
+    contratosVencendo: contratosVencendo.map((c) => ({ numero: c.numero, fim: chaveDiaCivil(c.dataFim!), dias: Math.max(0, diasAteDiaCivil(c.dataFim) ?? 0) })),
   });
 
   // ── 2 e 3. Chamados e visitas: cada OS é uma das duas, nunca as duas ──
