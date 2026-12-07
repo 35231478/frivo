@@ -189,6 +189,22 @@ Substitui o que acima diz o contrário.
 - Regras: `lib/tecnico/acompanhante.ts`, `lib/tecnico/orcamento-situacao.ts`; tela:
   `components/tecnico/acompanhante-concluir.tsx` e `components/tecnico/precisa-orcamento.tsx`.
 
+## Fotos mínimas por equipamento (item 16, 2ª rodada)
+
+- O tipo de OS diz quantas fotos de antes e de depois cada equipamento atendido precisa (padrão de fábrica 1 e 1; 0
+  desliga). Só no tipo com antes e depois (a vistoria não tem).
+- **Contador**: abaixo do mínimo, o equipamento não conta como concluído (a barra, o "N de M" da aba, o do bloco e o
+  chip, que fica "Em andamento"). Na lista, o rótulo é o que falta ("Sem foto de antes").
+- **Próximo do equipamento**: abaixo do mínimo, abre a folha "Faltam fotos" com a contagem ("2 salas"), o (i) com o
+  porquê e os cartões das salas sem foto (os mesmos da lista da OS), com o que falta embaixo. A sala aberta leva às
+  fotos dela; as outras abrem o equipamento. Embaixo, "Seguir sem foto" (neutro).
+- **Concluir**: antes do resumo, "Faltam fotos" com o (i) e os mesmos cartões. "Concluir mesmo assim" (neutro) só para
+  quem tem OS › Concluir sem as fotos mínimas; sem ela, "Sem permissão para concluir sem as fotos" com o (i). Depois
+  de "Concluir mesmo assim", uma linha "Sem as fotos mínimas: Sala 102 e Sala 103" com "Ver".
+- Sem frase no meio da tela; sem cor de alerta (é aviso, não falha): texto escuro.
+- Regras: `lib/tecnico/fotos-minimas.ts`; servidor: `lib/execucao/fotos-minimas.ts`; tela:
+  `components/tecnico/fotos-minimas.tsx`.
+
 ## Câmera do equipamento: antes e depois automático (A1)
 
 - Vale para o tipo de OS com "Antes e depois automático" (o padrão de fábrica). "Em abas" (Antes › Checklist ›

@@ -9,6 +9,7 @@ import { filtroItensDosModelos, modelosDaAtividade } from "@/lib/checklist/model
 import { prisma } from "@/lib/prisma";
 import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
 import { itensDoPerfil, perfilDoTipoOs, type PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
+import { SELECT_FOTOS_MINIMAS, fotosMinimasDoTipo, type FotosMinimas } from "@/lib/tecnico/fotos-minimas";
 import { tipoDoItem } from "@/lib/checklist/tipo";
 import { situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -129,7 +130,7 @@ export interface Execucao {
    * T2 (13): o tipo de OS leva o perfil do app (abas do equipamento, aba Materiais, checklist geral). `modeloRelatorio`:
    * o modelo do relatório (a palavra da linha de totais do resumo do Concluir: "vistoriados"), como o relatório lê
    */
-  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null; materiaisAoConcluir?: string | null } & PerfilTipoOs) | null };
+  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null; materiaisAoConcluir?: string | null; /** Item 16 (2ª rodada) */ fotosMinimas?: FotosMinimas } & PerfilTipoOs) | null };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   /** Atividade concluída/cancelada: só leitura (reabra para editar) */
   bloqueada: boolean;
@@ -180,7 +181,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     where: { id: atividadeId, ordemServicoId: osId, empresaId },
     select: {
       id: true, titulo: true, status: true, tipoOsId: true,
-      tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true, modeloRelatorio: true, materiaisAoConcluir: true } },
+      tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true, modeloRelatorio: true, materiaisAoConcluir: true, ...SELECT_FOTOS_MINIMAS } },
       empresaId: true, iniciadaEm: true, criadoEm: true,
       ordemServico: { select: { id: true, numero: true, status: true, clienteId: true, unidadeId: true, origem: true, semEquipamentoMotivo: true } },
     },
@@ -311,6 +312,8 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     ...(atividade.tipoOs.modeloRelatorio && { modeloRelatorio: atividade.tipoOs.modeloRelatorio }),
     // A17: o passo Materiais do Concluir (o app trava com a mesma regra do servidor; ausente = Opcional)
     ...(atividade.tipoOs.materiaisAoConcluir && { materiaisAoConcluir: atividade.tipoOs.materiaisAoConcluir }),
+    // Item 16 (2ª rodada): as fotos mínimas por equipamento (o app conta e avisa sem sinal; a fila confere de novo)
+    fotosMinimas: fotosMinimasDoTipo(atividade.tipoOs),
   } : null;
 
   return {

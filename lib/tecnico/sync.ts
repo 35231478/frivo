@@ -52,6 +52,7 @@ import { situacaoEquipamentoSchema } from "@/lib/tecnico/situacao-equipamento";
 import { gravarSituacaoEquipamento } from "@/lib/execucao/situacao-equipamento";
 import { fotoMomentoSchema } from "@/lib/tecnico/camera-antes-depois";
 import { iniciarLimpeza, moverFotoDeGrupo } from "@/lib/execucao/antes-depois";
+import { fotosFaltandoNaConclusao, recusaSemPermissao, registrarConclusaoSemFotos, resumo as resumoFotos } from "@/lib/execucao/fotos-minimas";
 
 /** O técnico escreveu: leu a conversa dele até aqui (o ✓✓ das mensagens do escritório) — responder é ler. */
 async function comentarELer<T extends { ok: boolean }>(ator: { empresaId: string; usuarioId: string; escopo: { tecnicoId: string | null } }, r: Promise<T>): Promise<T> {
@@ -167,6 +168,8 @@ export interface OpcoesLote {
   podeColherAceite?: boolean;
   /** N13: tem "OS › Concluir" — concluir sem equipamento, justificando (ausente = sim) */
   podeConcluirOs?: boolean;
+  /** Item 16 (2ª rodada): tem "OS › Concluir sem as fotos mínimas" (ausente = sim: chamadas internas e testes antigos) */
+  podeConcluirSemFotos?: boolean;
 }
 
 export const MSG_SEM_PERMISSAO_ACEITE = "Sem permissão para registrar o aceite do cliente.";
@@ -304,6 +307,12 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
         const trava = travaMateriais({ modo: modoMateriais(s.tipoOs), materiais: s.materiais, semMaterial: s.semMaterial });
         if (trava) return { ok: false, status: 422, erro: trava };
       }
+      // Item 16 (2ª rodada): as fotos mínimas do tipo de OS, conferidas de novo aqui (o aparelho avisou com o que sabia):
+      // sem a permissão "Concluir sem as fotos mínimas", sala atendida sem foto recusa a conclusão; com ela, conclui e o
+      // histórico diz quem pulou (abaixo)
+      const fotos = await fotosFaltandoNaConclusao(ctx);
+      const recusaFotos = recusaSemPermissao(fotos, lote.podeConcluirSemFotos !== false);
+      if (recusaFotos) return recusaFotos;
       const { semEquipamentoMotivo, acompanhante, ...dados } = op.dados;
       // Item 4 (2ª rodada): o "Acompanhado por" grava ANTES da conclusão (o que nasce ao concluir já o tem); a atividade
       // já concluída (reenvio) não regrava — depois da conclusão, quem corrige é o escritório (aba Relatórios)
@@ -323,6 +332,12 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
       // baixar estoque). Sem travar a conclusão: se falhar, só não registra
       if (r.ok && !(r.dados as { jaEstava?: boolean } | null)?.jaEstava) {
         await registrarMaterialSugerido(ctx).catch((e) => { console.error("[material padrão] sugestão não registrada", e); return false; });
+        // Item 16: concluiu com sala abaixo das fotos mínimas (com a permissão): quem pulou e as salas, no histórico da OS
+        // e no resultado da operação
+        if (fotos) {
+          await registrarConclusaoSemFotos(ctx, fotos);
+          return { ...r, dados: { ...(r.dados as object), fotosMinimas: resumoFotos(fotos) } };
+        }
       }
       return r;
     }
