@@ -273,11 +273,17 @@ describe("A13 — Perfil › Primeiro acesso", () => {
     expect(texto($("[data-item-primeiro-acesso='camera'] [data-situacao-item]"))).toBe("Indisponível");
     await clicar($("[data-item-primeiro-acesso='lgpd']"));
     await ate(() => !!$("[data-primeiro-acesso-passo='lgpd']"), "o passo");
+    // um voltar só na tela: o do topo, que agora leva à lista do primeiro acesso (o título é o do passo)
+    expect(document.querySelectorAll("[data-voltar-subtela]")).toHaveLength(1);
+    expect(texto($("[data-voltar-subtela]"))).toBe("Primeiro acesso");
+    expect(texto($("[data-topo-subtela] h1"))).toContain("Privacidade");
     await clicar($("[data-li-ciente] input"));
     await clicar($("[data-confirmar-lgpd]"));
     await ate(() => !!$("[data-lgpd-ciente]"), "ciente");
-    await clicar($("[data-voltar-primeiro-acesso]"));
+    await clicar($("[data-voltar-subtela]"));
     await ate(() => !!$("[data-tela-primeiro-acesso]"), "a lista de novo");
+    expect(new URLSearchParams(window.location.search).get("sec")).toBe("acesso");
+    expect(texto($("[data-voltar-subtela]"))).toBe("Perfil");
     expect(situacao("lgpd")).toBe("feito");
   });
 

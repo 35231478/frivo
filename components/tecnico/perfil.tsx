@@ -32,7 +32,7 @@ import { motivoDaRecusa, rotuloMensagemDaFila } from "@/lib/tecnico/chat";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
 import { useSair } from "@/components/tecnico/sair";
-import { TelaPrimeiroAcesso, usePrimeiroAcessoNoPerfil } from "@/components/tecnico/primeiro-acesso";
+import { TelaPrimeiroAcesso, TopoPrimeiroAcesso, usePrimeiroAcessoNoPerfil } from "@/components/tecnico/primeiro-acesso";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
 
@@ -139,7 +139,10 @@ export function PerfilTecnico({ perfilInicial, erroChecklist = null, pendentesCh
   if (sec) {
     return (
       <div className={PILHA} data-vista="perfil" data-perfil-sub={sec}>
-        <TopoSubtela voltar="Perfil" onVoltar={() => voltarPara({ ver: "perfil" })} titulo={TITULO_SECAO[sec]} />
+        {/* A13: em Primeiro acesso, com um passo aberto, o topo é o do passo e o voltar leva à lista */}
+        {sec === "acesso"
+          ? <TopoPrimeiroAcesso onVoltar={() => voltarPara({ ver: "perfil" })} />
+          : <TopoSubtela voltar="Perfil" onVoltar={() => voltarPara({ ver: "perfil" })} titulo={TITULO_SECAO[sec]} />}
         <TelaDaSecao sec={sec} perfilInicial={perfilInicial} checklist={checklist} />
       </div>
     );

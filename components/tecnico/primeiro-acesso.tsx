@@ -22,7 +22,7 @@ import { registrarVoltar } from "@/components/ui/camadas";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { cn } from "@/lib/utils";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
-import { BotaoVoltar, CARTAO, GrupoApp, PILHA, TITULO_TELA } from "@/components/tecnico/grade";
+import { CARTAO, GrupoApp, PILHA, TITULO_TELA, TopoSubtela } from "@/components/tecnico/grade";
 import { MinhaAssinatura } from "@/components/tecnico/minha-assinatura";
 import { DadosPagamentoApp } from "@/components/tecnico/dados-pagamento-app";
 import { leituraDoAparelho } from "@/components/tecnico/simultaneas";
@@ -93,6 +93,9 @@ interface Contexto {
   registrar: (r: { item: "DADOS" | "PIX" | "LGPD"; resultado: "CONFERIDO" | "AVISOU" | "CIENTE"; versao?: string; texto?: string }) => Promise<string | null>;
   /** O pedido de instalação do navegador (Android/Chrome), quando ele ofereceu */
   instalar: (() => Promise<void>) | null;
+  /** Perfil › Primeiro acesso: o passo aberto (o topo da tela volta para a lista, não para o Perfil) */
+  passoAberto: ItemPrimeiroAcesso | null;
+  abrirPasso: (item: ItemPrimeiroAcesso | null) => void;
 }
 
 const Ctx = createContext<Contexto | null>(null);
@@ -114,6 +117,7 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
   const [evento, setEvento] = useState<EventoInstalar | null>(null);
   const [leitura, setLeitura] = useState(0);
   const reler = useCallback(() => setLeitura((n) => n + 1), []);
+  const [passoAberto, abrirPasso] = useState<ItemPrimeiroAcesso | null>(null);
 
   // O que o aparelho guardou
   useEffect(() => {
@@ -233,7 +237,8 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
 
   const valor = useMemo<Contexto>(() => ({
     regras: { ...regras, ativo }, servidor: srv, lista, passos, emAndamento, aparelho, entradaLgpd, marcar, dispensar, adiar, reler, registrar, instalar,
-  }), [regras, ativo, srv, lista, passos, emAndamento, aparelho, entradaLgpd, marcar, dispensar, adiar, reler, registrar, instalar]);
+    passoAberto, abrirPasso,
+  }), [regras, ativo, srv, lista, passos, emAndamento, aparelho, entradaLgpd, marcar, dispensar, adiar, reler, registrar, instalar, passoAberto]);
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }
 
@@ -633,21 +638,37 @@ export function usePrimeiroAcessoNoPerfil(): { texto: string; alerta: boolean } 
 }
 
 /**
+ * O topo de Perfil › Primeiro acesso (o mesmo TopoSubtela das outras seções): na lista, volta ao Perfil; com um passo
+ * aberto, o título é o do passo (com o porquê no (i)) e o voltar leva de volta à lista. Um voltar só na tela.
+ */
+export function TopoPrimeiroAcesso({ onVoltar }: { onVoltar: () => void }) {
+  const pa = usePrimeiroAcesso();
+  const aberto = pa?.passoAberto ?? null;
+  if (!pa || !aberto) return <TopoSubtela voltar="Perfil" onVoltar={onVoltar} titulo={ROTULO_SECAO_PERFIL} />;
+  return (
+    <TopoSubtela voltar={ROTULO_SECAO_PERFIL} onVoltar={() => pa.abrirPasso(null)} titulo={TITULO_PASSO[aberto]}
+      extra={<Dica texto={PORQUE_PASSO[aberto]} rotulo={TITULO_PASSO[aberto]} lado="esquerda" />} />
+  );
+}
+const ROTULO_SECAO_PERFIL = "Primeiro acesso";
+
+/**
  * Perfil › Primeiro acesso: os itens em dois grupos (Obrigatórios e Recomendados), cada um com a situação à direita.
- * Tocar abre o passo dele, com o voltar no alto (nada abre e fecha dentro da lista).
+ * Tocar abre o passo dele no lugar da lista; o voltar do topo (e o do aparelho) volta à lista.
  */
 export function TelaPrimeiroAcesso() {
   const pa = usePrimeiroAcesso();
-  const [aberto, setAberto] = useState<ItemPrimeiroAcesso | null>(null);
+  const aberto = pa?.passoAberto ?? null;
+  const abrirPasso = pa?.abrirPasso;
   // D15: o voltar do aparelho fecha o passo aberto (volta à lista)
-  useEffect(() => (aberto ? registrarVoltar({ fechar: () => setAberto(null) }) : undefined), [aberto]);
+  useEffect(() => (aberto && abrirPasso ? registrarVoltar({ fechar: () => abrirPasso(null) }) : undefined), [aberto, abrirPasso]);
+  // Saiu da tela (Perfil, outra aba): o passo aberto fecha junto
+  useEffect(() => () => abrirPasso?.(null), [abrirPasso]);
   if (!pa || !pa.lista) return <section className={cn(CARTAO, "p-4")}><Loader2 className="w-4 h-4 animate-spin text-ink-subtle" aria-label="Carregando" /></section>;
   const item = aberto ? pa.lista.find((i) => i.item === aberto) : null;
   if (item) {
     return (
       <div className={PILHA} data-primeiro-acesso-passo={item.item}>
-        <BotaoVoltar rotulo="Primeiro acesso" onClick={() => setAberto(null)} data-voltar-primeiro-acesso />
-        <h2 className="text-xl font-bold text-ink flex items-center gap-2">{TITULO_PASSO[item.item]}<Dica texto={PORQUE_PASSO[item.item]} rotulo={TITULO_PASSO[item.item]} lado="esquerda" /></h2>
         <PassoPrimeiroAcesso item={item.item} situacao={item.situacao} />
       </div>
     );
@@ -664,7 +685,7 @@ export function TelaPrimeiroAcesso() {
             const s = situacaoNaLinha(i);
             const Icone = ICONE[i.item];
             return (
-              <button key={i.item} type="button" onClick={() => setAberto(i.item)} data-item-primeiro-acesso={i.item} data-situacao={i.situacao}
+              <button key={i.item} type="button" onClick={() => pa.abrirPasso(i.item)} data-item-primeiro-acesso={i.item} data-situacao={i.situacao}
                 className="w-full min-h-[56px] px-4 py-2 flex items-center gap-3 text-left active:bg-surface-alt touch-target">
                 <Icone className={cn("w-5 h-5 shrink-0", s.alerta ? "text-atrasado-texto" : "text-ink-muted")} aria-hidden />
                 <span className={cn("min-w-0 flex-1 font-semibold truncate", s.alerta ? "text-atrasado-texto" : "text-ink")}>{ROTULO_ITEM[i.item]}</span>
