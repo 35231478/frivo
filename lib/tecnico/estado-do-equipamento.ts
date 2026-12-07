@@ -25,8 +25,11 @@ export function estadoDoEquipamento(e: EquipamentoTela): EstadoEquipamento {
   const marcada = e.completo ? s.marcada : s.escolhida;
   if (marcada === "PARADO") return "parado";
   if (marcada === "COM_RESTRICAO") return "atencao";
-  // Item 16 (2ª rodada): abaixo das fotos mínimas do tipo de OS, ainda não é "Feito"
-  if (e.completo && !e.fotosFaltam) return "feito";
+  // Item 14 (D3): "Feito" só o ATENDIDO e completo (a mesma regra do "a fazer": lib/tecnico/offline/estado › aFazer). O
+  // equipamento sem checklist nasce "completo" (nada falta) e aparecia "Feito" sem ninguém ter tocado nele — no "Faltam
+  // N", a folha dos a fazer, ele dizia "Feito"
   if (!e.feito && !mexido(e)) return "a-fazer";
+  // Item 16 (2ª rodada): abaixo das fotos mínimas do tipo de OS, ainda não é "Feito"
+  if (e.feito && e.completo && !e.fotosFaltam) return "feito";
   return "andamento";
 }
