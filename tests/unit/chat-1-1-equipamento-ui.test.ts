@@ -53,6 +53,19 @@ async function escolherFoto() {
   await esperar();
 }
 
+/** A27: o seletor (em portal no body) e o chip do equipamento */
+const opcoesDoSeletor = () => $$("[data-seletor-equipamento] [data-opcao-equipamento]").map((e) => [e.getAttribute("data-opcao-equipamento"), e.getAttribute("aria-checked")]);
+async function noSeletor(id: string) { await clicar($(`[data-seletor-equipamento] [data-opcao-equipamento='${id}']`)); }
+/** O porquê no (i) do chip (a frase saiu da tela) */
+async function motivo() {
+  const d = $("[data-equipamento-da-foto] [data-dica]");
+  if (!d) return "";
+  await clicar(d);
+  const t = txt($("[data-dica-texto]"));
+  await clicar(d);
+  return t;
+}
+
 const OS1 = { id: "os1", numero: "OS-0001", cliente: "Mercado Exemplo" };
 const A = { id: "eA", titulo: "Split sala 3" }, B = { id: "eB", titulo: "Split sala 4" };
 const msg = (over: Partial<ComentarioTela>): ComentarioTela => ({ id: "m", clientId: "m", texto: "", autor: "João Silva", origem: "APP", criadoEm: new Date().toISOString(), meu: false, os: OS1, ...over });
@@ -82,18 +95,18 @@ describe("o balão: a etiqueta do equipamento e a correção", () => {
     expect(($("[data-mensagem='m1'] [data-equipamento-foto]") as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("tocar na etiqueta abre os chips (o atual marcado); escolher corrige; o erro aparece no balão", async () => {
+  it("tocar na etiqueta abre o seletor (o atual marcado; \"Sem equipamento\" no fim); escolher corrige e fecha; o erro aparece no balão", async () => {
     const corrigir = vi.fn(async () => null);
     await conversa([comFoto("m1", { equipamento: A, origemEquipamento: "UNICO" })], { onCorrigirEquipamento: corrigir });
     await clicar($("[data-mensagem='m1'] [data-equipamento-foto]"));
-    expect($$("[data-mensagem='m1'] [data-equipamento-opcao]").map((e) => [e.getAttribute("data-equipamento-opcao"), e.getAttribute("aria-checked")]))
-      .toEqual([["eA", "true"], ["eB", "false"], ["sem", "false"]]);
-    await clicar($("[data-mensagem='m1'] [data-equipamento-opcao='eB']"));
+    expect($("[data-seletor-equipamento]")!.parentElement).toBe(document.body);
+    expect(opcoesDoSeletor()).toEqual([["eA", "true"], ["eB", "false"], ["sem", "false"]]);
+    await noSeletor("eB");
     expect(corrigir).toHaveBeenCalledWith(expect.objectContaining({ id: "m1" }), "eB");
-    expect($("[data-mensagem='m1'] [data-escolha-equipamento]")).toBeNull(); // fechou
+    expect($("[data-seletor-equipamento]")).toBeNull(); // fechou
     corrigir.mockResolvedValueOnce("Este equipamento não é desta OS." as never);
     await clicar($("[data-mensagem='m1'] [data-equipamento-foto]"));
-    await clicar($("[data-mensagem='m1'] [data-equipamento-opcao='sem']"));
+    await noSeletor("sem");
     expect(corrigir).toHaveBeenLastCalledWith(expect.objectContaining({ id: "m1" }), null);
     expect(txt($("[data-mensagem='m1'] [data-aviso-balao]"))).toBe("Este equipamento não é desta OS.");
   });
@@ -108,7 +121,7 @@ describe("o balão: a etiqueta do equipamento e a correção", () => {
     expect(relatorio).toHaveBeenCalledWith(expect.objectContaining({ id: "m1" }), true);
     await act(async () => { $("[data-mensagem='m1'] [data-corpo-balao]")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
     await clicar($("[data-menu-equipamento]"));
-    expect($("[data-mensagem='m1'] [data-escolha-equipamento]")).not.toBeNull();
+    expect($("[data-seletor-equipamento]")).not.toBeNull();
   });
 
   it("conversa só leitura (OS cancelada): nem corrigir nem relatório", async () => {
@@ -126,14 +139,20 @@ describe("a caixa de escrever: o equipamento da foto antes de enviar", () => {
     await montar(createElement(ConversaChat, { mensagens: [], onEnviar, urlFoto: () => "", osDaMensagem: "os1", ...props }));
     return onEnviar;
   }
-  const marcados = () => $$("[data-equipamento-da-foto] [data-equipamento-opcao]").filter((e) => e.getAttribute("aria-checked") === "true").map((e) => e.getAttribute("data-equipamento-opcao"));
+  /** O que o chip mostra marcado (vazio = ninguém escolheu e as regras não acharam) */
+  const marcados = () => { const v = $("[data-equipamento-da-foto] [data-chip-equipamento]")?.getAttribute("data-chip-equipamento"); return v ? [v] : []; };
+  const escolherNoChip = async (id: string) => { await clicar($("[data-equipamento-da-foto] [data-abrir-seletor-equipamento]")); await noSeletor(id); };
 
-  it("sem foto, nada; a OS com UM equipamento: já marcado, com o porquê; enviar não força escolha (a regra decide)", async () => {
+  it("sem foto, nada; a OS com UM equipamento: já marcado, com o selo \"Automático\" e o porquê no (i); enviar não força escolha (a regra decide)", async () => {
     const onEnviar = await caixa({ equipamentosDaOs: () => ({ equipamentos: [A], emAndamento: null }) });
     expect($("[data-equipamento-da-foto]")).toBeNull();
     await escolherFoto();
     expect(marcados()).toEqual(["eA"]);
-    expect(txt($("[data-motivo-equipamento]"))).toBe(MOTIVO_EQUIPAMENTO.UNICO);
+    expect(txt($("[data-equipamento-da-foto] [data-rotulo-chip]"))).toBe("Split sala 3");
+    expect(txt($("[data-selo-automatico]"))).toBe("Automático");
+    // A27: a frase saiu da tela; o porquê fica no (i)
+    expect(txt($("[data-escrever]"))).not.toContain("Vinculada automaticamente");
+    expect(await motivo()).toBe(MOTIVO_EQUIPAMENTO.UNICO);
     await clicar($("[data-enviar-mensagem]"));
     expect(onEnviar.mock.calls[0][0]).not.toHaveProperty("equipamentoId");
   });
@@ -142,14 +161,16 @@ describe("a caixa de escrever: o equipamento da foto antes de enviar", () => {
     const onEnviar = await caixa({ equipamentosDaOs: () => ({ equipamentos: [A, B], emAndamento: null }) });
     await escolherFoto();
     expect(marcados()).toEqual([]);
-    expect(txt($("[data-motivo-equipamento]"))).toMatch(/vários equipamentos: escolha/);
-    await clicar($("[data-equipamento-da-foto] [data-equipamento-opcao='eB']"));
+    expect(txt($("[data-equipamento-da-foto] [data-rotulo-chip]"))).toBe("Escolher equipamento");
+    expect($("[data-selo-automatico]")).toBeNull();
+    await escolherNoChip("eB");
     expect(marcados()).toEqual(["eB"]);
+    expect($("[data-selo-automatico]")).toBeNull(); // escolhido por quem envia
     await clicar($("[data-enviar-mensagem]"));
     expect(onEnviar.mock.calls[0][0]).toMatchObject({ equipamentoId: "eB" });
     expect($("[data-equipamento-da-foto]")).toBeNull(); // enviou: a foto e a escolha saem
     await escolherFoto();
-    await clicar($("[data-equipamento-da-foto] [data-equipamento-opcao='sem']"));
+    await escolherNoChip("sem");
     await clicar($("[data-enviar-mensagem]"));
     expect(onEnviar.mock.calls[1][0]).toMatchObject({ equipamentoId: null });
   });
@@ -161,20 +182,20 @@ describe("a caixa de escrever: o equipamento da foto antes de enviar", () => {
     await escolherFoto();
     expect(lerQr).toHaveBeenCalled();
     expect(marcados()).toEqual(["eA"]);
-    expect(txt($("[data-motivo-equipamento]"))).toBe(MOTIVO_EQUIPAMENTO.QR);
+    expect(await motivo()).toBe(MOTIVO_EQUIPAMENTO.QR);
     await clicar($("[data-enviar-mensagem]"));
     expect(onEnviar.mock.calls[0][0]).toMatchObject({ qr: "https://app.exemplo.test/qr/tok-eA" });
     act(() => root!.unmount()); root = undefined; document.body.innerHTML = "";
     await caixa({ origem: "APP", equipamentosDaOs: () => ({ equipamentos: [A, B], emAndamento: "eB" }) });
     await escolherFoto();
     expect(marcados()).toEqual(["eB"]);
-    expect(txt($("[data-motivo-equipamento]"))).toBe(MOTIVO_EQUIPAMENTO.ANDAMENTO);
+    expect(await motivo()).toBe(MOTIVO_EQUIPAMENTO.ANDAMENTO);
     act(() => root!.unmount()); root = undefined; document.body.innerHTML = "";
     await caixa({ origem: "APP", equipamentosDaOs: () => ({ equipamentos: [A, B], emAndamento: null }), lerQr: async () => "tok-eC",
       resolverQr: () => ({ equipamentoId: "eC", mesmoCliente: false, titulo: "Split da padaria" }) });
     await escolherFoto();
     expect(marcados()).toEqual([]);
-    expect(txt($("[data-motivo-equipamento]"))).toMatch(/QR code na foto é de outro cliente \(Split da padaria\): não será vinculada/);
+    expect(await motivo()).toMatch(/QR code na foto é de outro cliente \(Split da padaria\): não será vinculada/);
   });
 
   it("escritório: nem atividade em andamento nem QR (só a OS com um equipamento e a escolha)", async () => {
@@ -199,7 +220,7 @@ describe("o escritório: corrigir e pôr no relatório pela rota", () => {
     const { ConversaEscritorio } = await import("@/components/chat/conversa-escritorio");
     await montar(createElement(ConversaEscritorio, { alvo: { tipo: "os", osId: "os1" }, podeEscrever: true, podeCorrigirFoto: true }));
     await clicar($("[data-mensagem='m1'] [data-equipamento-foto]"));
-    await clicar($("[data-mensagem='m1'] [data-equipamento-opcao='eB']"));
+    await noSeletor("eB");
     expect(chamadas.at(-1)).toMatchObject({ metodo: "PATCH", url: "/api/conversas/mensagens/m1/foto", corpo: { equipamentoId: "eB" } });
     expect(txt($("[data-mensagem='m1'] [data-equipamento-foto]"))).toBe("Split sala 4");
     await act(async () => { $("[data-mensagem='m1'] [data-corpo-balao]")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
