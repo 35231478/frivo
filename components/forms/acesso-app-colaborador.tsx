@@ -20,10 +20,6 @@ interface Props {
 export function AcessoAppColaborador({ tecnicoId, nome, emailSalvo, telefone, empresaNome, inicial }: Props) {
   return (
     <div className="space-y-4">
-      <p className="text-sm text-ink-muted -mt-1">
-        Dá a este colaborador um login para o <strong>app do técnico</strong>: ele entra direto em “Meu dia”, vê só as
-        OS atribuídas a ele e não acessa o painel de gestão.
-      </p>
       <AcessoPorConvite
         endpoint={`/api/tecnicos/${tecnicoId}/acesso`} nome={nome} email={emailSalvo} telefone={telefone}
         empresaNome={empresaNome} inicial={inicial} bloquear avancado destino="no app"

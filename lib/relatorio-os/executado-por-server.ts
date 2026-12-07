@@ -11,6 +11,9 @@ import {
   type AtividadeExecutada, type ExecutorRelatorio, type TecnicoExecutor,
 } from "@/lib/relatorio-os/executado-por";
 
+/** A foto de perfil que o relatório mostra: imagem em data URL (SVG e valor antigo que não é imagem ficam de fora) */
+export const COM_FOTO_DE_PERFIL = { avatar: { startsWith: "data:image/" }, NOT: { avatar: { startsWith: "data:image/svg" } } } as const;
+
 const SELECT_TECNICO = { id: true, nome: true, crea: true, tipo: true, cargo: { select: { nome: true } } } as const;
 const SELECT_ATIVIDADE = {
   status: true, concluidaEm: true,
@@ -29,11 +32,16 @@ async function montar(empresaId: string, execs: { tecnico: TecnicoExecutor; mome
     orderBy: { criadoEm: "asc" },
     select: { tecnicoId: true, criadoEm: true, url: true, chave: true },
   }) : [];
+  // Anotação 07/12: quem tem foto de perfil (só o id: a foto em si não passa por aqui)
+  const comFoto = execs.length ? new Set((await prisma.tecnico.findMany({
+    where: { empresaId, id: { in: execs.map((e) => e.tecnico.id) }, ...COM_FOTO_DE_PERFIL }, select: { id: true },
+  })).map((t) => t.id)) : new Set<string>();
   return Promise.all(execs.map(async ({ tecnico: t, momento }) => {
     const vigente = assinaturaVigente(historico, t.id, momento);
     return {
       tecnicoId: t.id, nome: t.nome, funcao: funcaoDoTecnico(t), registro: registroDoTecnico(t.crea), concluidoEm: momento,
       assinatura: vigente ? await assinaturaComoDataUrl(vigente, empresaId) : null,
+      foto: comFoto.has(t.id),
     };
   }));
 }
