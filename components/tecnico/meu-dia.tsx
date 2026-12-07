@@ -28,6 +28,7 @@ import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
 import { CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { chaveDiaBR, diaCivilDeChave, diasAteDiaCivil, horaBR } from "@/lib/fuso";
 import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
+import { EVENTO_DIA_GUARDADO } from "@/lib/tecnico/chegada-gps";
 /** Prioridades que merecem destaque na linha */
 const PRIORIDADE: Record<string, string> = { ALTA: "Prioridade alta", URGENTE: "Urgente", CRITICO: "Crítica" };
 /** O espaço dos ícones de ação (44 px cada) à direita do nome e do endereço */
@@ -417,6 +418,8 @@ export function MeuDia() {
     });
     setR(x);
     setAtualizando(false);
+    // Chegada pelo GPS: a lista nova está guardada no aparelho (a pergunta "Chegou a…?" relê na hora)
+    if (!x.doAparelho) window.dispatchEvent(new Event(EVENTO_DIA_GUARDADO));
     // Deixa cada OS do dia pronta para abrir sem sinal
     if (!x.doAparelho && x.dados) void motor.prepararSemSinal([...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId));
     // A20 (auditoria 05/12): com o dia fresco do servidor, sai do aparelho o que já subiu de OS fora do dia e da Agenda

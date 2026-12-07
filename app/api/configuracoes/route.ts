@@ -3,6 +3,7 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { limiteHorasSchema } from "@/lib/tecnico/andamento";
 import { modoSimultaneasSchema } from "@/lib/tecnico/simultaneas";
 import { limiteFotosGeraisSchema } from "@/lib/tecnico/fotos-gerais";
+import { raioChegadaSchema } from "@/lib/tecnico/chegada-gps";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -60,6 +61,8 @@ const configuracaoSchema = z.object({
   appPushRegras: z.record(z.enum(TIPOS_DO_APP), z.enum(["OBRIGATORIO", "OPCIONAL", "DESLIGADO"])).nullable().optional()
     .transform((v) => (v === null ? Prisma.DbNull : v)),
   appRastrearLocalizacao: z.boolean().optional(),
+  // Chegada pelo GPS (segunda rodada, item 5): o raio da pergunta "Chegou a <unidade>?" (0 = sem a pergunta; 30 a 1000 m)
+  appRaioChegadaM: raioChegadaSchema.optional(),
   // A13 (segunda rodada, item 6): o primeiro acesso guiado — liga/desliga, o modo de cada item e o texto da LGPD da
   // empresa (nulo = o padrão de fábrica; a tela geral manda a configuração inteira de volta, com a coluna ainda nula)
   appPrimeiroAcesso: regrasPrimeiroAcessoSchema.nullable().optional()

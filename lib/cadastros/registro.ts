@@ -16,6 +16,7 @@ import { TIPOS, TIPOS_DOCUMENTO } from "@/lib/documentos/modelos";
 import { prazoDiasSchema } from "@/lib/os/prazo-execucao";
 import { ETAPAS_TIPO_OS, ROTULO_ETAPAS, etapasTipoOsSchema } from "@/lib/os/perfil-tipo-os";
 import { MODOS_MATERIAIS, ROTULO_MODO_MATERIAIS } from "@/lib/tecnico/materiais-concluir";
+import { MODO_ACOMPANHANTE_PADRAO, MODOS_ACOMPANHANTE, ROTULO_MODO_ACOMPANHANTE } from "@/lib/tecnico/acompanhante";
 import { URGENCIA_INFO, URGENCIAS } from "@/lib/portal/chamado-urgencia";
 import { iconeValido } from "@/lib/equipamento/icones";
 
@@ -850,6 +851,17 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         opcoes: [{ value: "", label: "Padrão pela aba Materiais" }, ...MODOS_MATERIAIS.map((v) => ({ value: v, label: ROTULO_MODO_MATERIAIS[v] }))],
         ajuda: "Obrigatório: para concluir no app, o técnico confirma o material usado (a lista vem pronta com o previsto) ou toca em Não usei material. Opcional: o passo aparece, sem travar. Não usa: o passo não aparece. Padrão: Obrigatório com a aba Materiais, Não usa sem ela.",
       },
+      {
+        // Item 4 (2ª rodada do app): "Acompanhado por" no Concluir (lib/tecnico/acompanhante)
+        key: "acompanhanteAoConcluir", label: "Acompanhado por, ao concluir", tipo: "select", grupo: GRUPO_APP_TIPO_OS,
+        opcoes: MODOS_ACOMPANHANTE.map((v) => ({ value: v, label: ROTULO_MODO_ACOMPANHANTE[v] })),
+        ajuda: "Sugerido: no Concluir do app, o campo já vem com quem acompanhou a última visita na unidade (sem ela, o contato do cliente) e o técnico confirma com um toque ou troca. Em branco: o campo vem vazio. Não usa: o campo não aparece no app. O nome confirmado sai no relatório e já preenche a assinatura do cliente.",
+      },
+      {
+        // Item 4: "Precisa de orçamento" já marcado pela situação dos equipamentos (lib/tecnico/orcamento-situacao)
+        key: "orcamentoPelaSituacao", label: "Orçamento pela situação do equipamento", tipo: "booleano", grupo: GRUPO_APP_TIPO_OS,
+        ajuda: "Sim: no Concluir do app, “Precisa de orçamento” já vem marcado quando algum equipamento ficou em Atenção ou Parado; o técnico pode desmarcar. Não: vem desmarcado.",
+      },
     ],
     colunas: [
       { key: "nome", label: "Tipo", formato: "cor-nome", ordenar: "nome" }, { key: "descricao", label: "Descrição", ordenar: "descricao", larga: true },
@@ -867,6 +879,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       etapasEquipamento: etapasTipoOsSchema, abaMateriais: booleanoPadraoVerdadeiro, checklistGeral: booleanoPadraoVerdadeiro,
       // A17: vazio = null (o padrão pela aba Materiais é gravado ao salvar, em especificos.ts)
       materiaisAoConcluir: z.preprocess((v) => (vazio(v) ? null : v), z.enum(MODOS_MATERIAIS, { errorMap: () => ({ message: "Materiais ao concluir inválido." }) }).nullable()),
+      // Item 4 (2ª rodada do app): vazio = o padrão de fábrica (Sugerido; ligado)
+      acompanhanteAoConcluir: z.preprocess((v) => (vazio(v) ? MODO_ACOMPANHANTE_PADRAO : v), z.enum(MODOS_ACOMPANHANTE, { errorMap: () => ({ message: "Acompanhado por, ao concluir: opção inválida." }) })),
+      orcamentoPelaSituacao: booleanoPadraoVerdadeiro,
     }, { descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false, materiaisAoConcluir: null }),
   },
   /**

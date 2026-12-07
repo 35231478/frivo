@@ -5,6 +5,7 @@ import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server"
 import { dadosParciais, unidadeContextoSchema, unidadeSchema } from "@/lib/validations";
 import { impactoEndereco } from "@/lib/inativacao-server";
 import { enderecoDoLocal, enderecoDoLocalMudou, enderecosIguais } from "@/lib/clientes/endereco-principal";
+import { origemAoEditarPosicao } from "@/lib/tecnico/chegada-gps";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -58,7 +59,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Não permite reatribuir a unidade a outro cliente nesta rota (evita mover entre clientes/tenants)
   const { clienteId: _clienteId, ...dadosAtualizacao } = parsed.data;
   const atualizado = await prisma.$transaction(async (tx) => {
-    const u = await tx.unidade.update({ where: { id }, data: dadosAtualizacao });
+    // Chegada pelo GPS: o escritório mudou a posição — a origem "chegada pelo app" (quem/quando) deixa de valer
+    const u = await tx.unidade.update({ where: { id }, data: { ...dadosAtualizacao, ...origemAoEditarPosicao(existente, dadosAtualizacao) } });
     // Com o "sim": o endereço principal do cliente acompanha — só do local Principal, e só se o cliente tinha
     // EXATAMENTE o endereço de antes do local (nunca sincroniza sozinho; as OS já criadas não mudam)
     if (atualizarEnderecoCliente === true && existente.principal && enderecoDoLocalMudou(existente, u)) {

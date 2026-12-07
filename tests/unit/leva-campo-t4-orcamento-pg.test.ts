@@ -169,8 +169,9 @@ describe.skipIf(!URL_PG)("Precisa de orçamento no servidor (PostgreSQL real)", 
     comoTecnico();
     const mod = await import("@/app/api/tecnico/atividades/[atividadeId]/route");
     const ler = async (id: string) => (await (await mod.GET(new NextRequest(`http://localhost/api/tecnico/atividades/${id}`), { params: Promise.resolve({ atividadeId: id }) })).json()).execucao.orcamento;
-    expect(await ler("aB")).toEqual({ precisa: true, observacao: "Isolamento", aoConcluir: false });
-    expect(await ler("aC")).toEqual({ precisa: false, observacao: null, aoConcluir: true });
+    // Item 4: o retrato leva também "orçamento pela situação" do tipo (padrão de fábrica ligado)
+    expect(await ler("aB")).toEqual({ precisa: true, observacao: "Isolamento", aoConcluir: false, pelaSituacao: true });
+    expect(await ler("aC")).toEqual({ precisa: false, observacao: null, aoConcluir: true, pelaSituacao: true });
   });
 
   it("a OS do tipo que pede, concluída pelo app: a pendência do R5 nasce pela conclusão (origem CONCLUSAO)", async () => {

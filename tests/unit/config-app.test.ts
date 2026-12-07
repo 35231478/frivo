@@ -31,6 +31,7 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
       avisarCliente: true, // "A caminho" / "Cheguei": nasce LIGADO
       oQueLevar: true, // "O que levar" (materiais previstos): nasce LIGADO
       rastrearLocalizacao: false, // mapa dos técnicos: dado sensível, nasce DESLIGADO
+      raioChegadaM: 150, // chegada pelo GPS (segunda rodada, item 5): pergunta a 150 m (só com o rastreamento ligado)
       alertaAndamentoHoras: 4, // atividade esquecida em andamento: avisa depois de 4 h
       lancarDespesas: true, // despesas de campo pelo app: nasce LIGADO
       osSimultaneas: "MESMO_LOCAL", // OS simultâneas (leva campo, item 18): mais de uma só no mesmo local
@@ -50,11 +51,11 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
     });
   });
 
-  it("SELECT_CONFIG_APP cobre exatamente as 20 colunas app* (+ a regra das notificações e a do primeiro acesso)", () => {
+  it("SELECT_CONFIG_APP cobre exatamente as 21 colunas app* (+ a regra das notificações e a do primeiro acesso)", () => {
     expect(Object.keys(SELECT_CONFIG_APP).sort()).toEqual([
       "appAlertaAndamentoHoras", "appAvisarCliente", "appCadastrarEquipamento", "appConclusaoObrigatoria", "appDesvincularEquipamento", "appEsconderValores", "appExibirContatosCliente", "appExibirDadosCliente",
       "appExigirLocalizacao", "appFotoSomenteCamera", "appFotosGeraisLimite", "appLancarDespesas", "appMarcaDagua", "appMarcaDaguaCoordenadas",
-      "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appOQueLevar", "appOsSimultaneas", "appPrimeiroAcesso", "appPushRegras", "appRastrearLocalizacao", "appUmDispositivo",
+      "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appOQueLevar", "appOsSimultaneas", "appPrimeiroAcesso", "appPushRegras", "appRaioChegadaM", "appRastrearLocalizacao", "appUmDispositivo",
     ]);
     expect(Object.values(SELECT_CONFIG_APP).every((v) => v === true)).toBe(true);
   });
