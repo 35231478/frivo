@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Camera, ChevronDown, Phone, RefreshCw } from "lucide-react";
 import { BarraTipo, LinhasIdentidadeOs } from "@/components/tecnico/identidade-os";
 import { linkTelefone } from "@/lib/tecnico/topo-os";
+import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { cn } from "@/lib/utils";
 import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/contexto";
 import { ACAO_ICONE, BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
@@ -31,6 +32,8 @@ import { Dica } from "@/components/ui/dica";
 import { chaveDiaBR, diaCivilDeChave, diasAteDiaCivil, horaBR } from "@/lib/fuso";
 import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
 import { EVENTO_DIA_GUARDADO } from "@/lib/tecnico/chegada-gps";
+import { FotosVeiculoDoDia } from "@/components/tecnico/fotos-veiculo-app";
+import type { PedidoFotosApp } from "@/lib/veiculos/pedido-fotos";
 /** Prioridades que merecem destaque na linha */
 const PRIORIDADE: Record<string, string> = { ALTA: "Prioridade alta", URGENTE: "Urgente", CRITICO: "Crítica" };
 /** O espaço dos ícones de ação (44 px cada) à direita do nome e do endereço */
@@ -225,7 +228,7 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
         <span className="absolute top-1.5 right-1 flex items-center">
           <span className="flex items-center" data-acoes-cartao>
             {entra && !encerrada && (
-              <button type="button" onClick={() => irPara({ ver: "os", a: c.atividadeId, cam: true })} data-camera-cartao aria-label="Câmera"
+              <button type="button" onClick={() => { void pedirMovimento(); irPara({ ver: "os", a: c.atividadeId, cam: true }); }} data-camera-cartao aria-label="Câmera"
                 className={cn(ACAO_ICONE, "text-primary-700 active:bg-surface-alt")}>
                 <Camera className="w-5 h-5" aria-hidden />
               </button>
@@ -316,6 +319,8 @@ interface RespostaMeuDia {
   saidas?: SaidaDoDia[];
   /** D11 — o outro aparelho deu notícia de gravação sem enviar */
   outroAparelho?: { pendentes: number; em: string; umAparelho: boolean } | null;
+  /** Fotos do veículo pelo app: os pedidos abertos do escritório ("Pedir fotos ao responsável"); ausente em listas antigas */
+  pedidosFotos?: PedidoFotosApp[];
 }
 interface RespostaAgenda {
   tecnico: { id: string; nome: string } | null; aviso?: string; dias: { dia: string; atividades: CartaoTela[] }[];
@@ -509,6 +514,9 @@ export function MeuDia() {
           <ComissoesDoDia />
         </div>
       )}
+
+      {/* Fotos do veículo pelo app: o pedido do escritório ("Fotos do veículo <placa>" e "Fotografar"), sem travar nada */}
+      {d && d.tecnico && <FotosVeiculoDoDia pedidos={d.pedidosFotos} />}
 
       {/* O que carregar no veículo antes de sair: a soma dos materiais previstos das OS ainda por fazer */}
       {d && <OQueLevarDoDia cartoes={[...d.anteriores, ...d.atividades]} fila={fila} dia={d.dia} />}

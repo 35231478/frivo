@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Landmark, Loader2, ShieldAlert } from "lucide-react";
+import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -83,8 +84,10 @@ export function DadosPagamento({ colaboradorId }: { colaboradorId: string }) {
 
   return (
     <section ref={secao} id="pagamento" className="card-padded mt-6 scroll-mt-20" data-dados-pagamento>
-      <h2 className="card-title mb-1 flex items-center gap-2"><Landmark className="w-4 h-4 text-primary-600" aria-hidden /> Dados de pagamento</h2>
-      <p className="text-xs text-ink-muted mb-4">Para onde vai o reembolso. Só o financeiro e o RH veem; o colaborador vê os dele no app.</p>
+      <h2 className="card-title mb-4 flex items-center gap-2">
+        <Landmark className="w-4 h-4 text-primary-600" aria-hidden /> Dados de pagamento
+        <Dica rotulo="Dados de pagamento" texto="Para onde vai o reembolso. Só o financeiro e o RH veem; o colaborador vê os dele no app." />
+      </h2>
       {falhou && <p className="text-sm text-atrasado-texto" role="alert" data-dados-pagamento-erro>Não foi possível carregar os dados de pagamento.</p>}
       {!form && !falhou && <Loader2 className="w-5 h-5 animate-spin text-ink-subtle" aria-label="Carregando" />}
       {form && (

@@ -92,6 +92,8 @@ export interface ConteudoAtividade {
   checklistComum: ChecklistComum | null;
   /** A "Execução técnica": o serviço executado, a equipe (nomes) e quem acompanhou no local */
   execucao: { servico: string | null; equipe: string | null };
+  /** Anotação 07/12: "Quem atendeu" leva a foto de perfil de cada técnico (seção "Foto de quem atendeu") */
+  fotoQuemAtendeu: boolean;
   grupos: GrupoResumo[];
   /** A coluna da situação aparece (seção ligada e algum equipamento atendido) */
   mostrarSituacao: boolean;
@@ -181,6 +183,7 @@ export function montarConteudoAtividade(x: EntradaConteudoAtividade): ConteudoCo
     numeros,
     checklistComum,
     execucao: { servico, equipe: textoTecnicosAtividade(a) },
+    fotoQuemAtendeu: ve("fotoQuemAtendeu"),
     grupos: resumo.grupos,
     mostrarSituacao: verSituacao && linhas.length > 0,
     higienizacao: higienizacaoVisivel && Object.values(higienizacaoVisivel).some(Boolean) ? higienizacaoVisivel : null,
