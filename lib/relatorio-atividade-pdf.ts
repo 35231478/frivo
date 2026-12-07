@@ -35,13 +35,16 @@ import { embutirFoto } from "@/lib/pdf/imagem";
 import { bytesDeDataUrl, escolherNoTeto, reduzirParaPdf, type LerBytesFoto } from "@/lib/pdf/fotos-pdf";
 import { TITULO_FOTOS_GERAIS, emLinhas, faixasDeFotos, legendaNaFaixa } from "@/lib/relatorio-os/fotos";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
-import { alturaExecutadoPor, desenharExecutadoPor } from "@/lib/pdf/executado-por";
+import { alturaResponsavelTecnico, desenharResponsavelTecnico } from "@/lib/pdf/responsavel-tecnico";
+import { linhasContrato, responsavelTecnico, type ContratoDaOs } from "@/lib/relatorio-os/responsavel-tecnico";
+import type { PmocDaOs } from "@/lib/pmoc-rt-relatorio";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 import { identificacaoEquipamento, tituloDoEquipamento, type ConteudoAtividade, type LinhaResumo } from "@/lib/relatorio-os/conteudo-atividade";
 import { ROTULO_TEMPO_EM_SERVICO, textoHora, textoTempoEmServico } from "@/lib/relatorio-os/horas";
 import { rotuloComum, textoItensComuns } from "@/lib/relatorio-os/checklist-comum";
 import { ROTULO_SITUACAO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
+import { CAMPOS_PRODUTO_APLICADO } from "@/lib/relatorio-os/modelos";
 
 /** Teto de fotos do PDF guardado no armazenamento: a visita grande do teste de campo (99 fotos) cabe com folga */
 export const MAX_FOTOS_PDF = 400;
@@ -50,9 +53,15 @@ export const MAX_BYTES_FOTOS = 3_500_000;
 
 export interface DadosRelatorioAtividadePdf {
   empresa: { nome: string; nomeFantasia?: string | null; cnpj?: string | null; telefone?: string | null; email?: string | null };
-  os: { numero: string; criadoEm: Date | string; dataConclusao?: Date | string | null; cliente: { nome: string; nomeFantasia?: string | null }; unidade?: { nome: string } | null };
+  os: {
+    numero: string; criadoEm: Date | string; dataConclusao?: Date | string | null; cliente: { nome: string; nomeFantasia?: string | null }; unidade?: { nome: string } | null;
+    /** R15: o contrato e o plano PMOC da OS (com a ART e o RT), na capa como na página */
+    contrato?: ContratoDaOs | null; pmoc?: PmocDaOs | null;
+  };
   atividade: {
     titulo: string; tipoOs?: { nome: string } | null; tecnico?: { nome: string } | null; tecnicosEquipe?: { tecnico: { nome: string } }[];
+    /** R18: quando concluiu (o "Responsável técnico" sem o "Executado por") */
+    concluidaEm?: Date | string | null;
     dataAgendada?: Date | string | null; duracaoMin?: number | null; observacao?: string | null; relatorioTexto?: string | null; resumo?: string | null;
   };
   equipamentos: BlocoEquipamento[];
@@ -60,7 +69,7 @@ export interface DadosRelatorioAtividadePdf {
   fotosServico: FotoRelatorio[];
   materiais: { descricao: string; quantidade: number; unidade: string; equipamento: string | null }[];
   aceite: { nome: string | null; assinatura: string | null; confirmadoEm: Date | string | null; noLocal: boolean } | null;
-  /** R1 "Executado por": um bloco por técnico, com a assinatura congelada (vazio/ausente: a linha do técnico de antes) */
+  /** R1 "Executado por" (assinatura congelada). R18: dá o "Responsável técnico" quando a OS não tem RT */
   executadoPor?: ExecutorRelatorio[];
   /**
    * R4: o conteúdo já decidido, o MESMO da página do link (lib/relatorio-os/conteudo-atividade, sem os blocos: os
@@ -253,7 +262,8 @@ function capa(d: Desenho, x: DadosRelatorioAtividadePdf) {
   const e = x.empresa;
   d.paragrafo([e.nomeFantasia || e.nome, e.cnpj && `CNPJ ${e.cnpj}`, e.telefone, e.email].filter(Boolean).join(" · "), { tamanho: 9, cor: C.apoio, depois: 10 });
   if (x.conteudo) {
-    d.campos(camposCapa(x, x.conteudo), { colunas: 3 });
+    // R15: o contrato (e o plano PMOC, a ART e o RT) junto dos dados da visita, como na página
+    d.campos([...camposCapa(x, x.conteudo), ...linhasContrato(x.os)], { colunas: 3 });
     return;
   }
   d.campos([
@@ -412,7 +422,8 @@ function resumoTopo(d: Desenho, c: ConteudoAtividade, n: number): boolean {
     }
     d.tabela(colunas, g.linhas.map((l) => [
       String(c.numeros[l.id] ?? ""),
-      [l.sala ?? "Ambiente não informado", !agrupado && l.setor].filter(Boolean).join("\n"),
+      // R16: o QR do equipamento embaixo da sala (dois "Auditório" no mesmo bloco se distinguem por ele)
+      [l.sala ?? "Ambiente não informado", !agrupado && l.setor, l.qr].filter(Boolean).join("\n"),
       semDelta(l.equipamento),
       ...(sit ? [l.situacao ? ROTULO_SITUACAO[l.situacao] : ""] : []),
       celulaEncontrado(l),
@@ -424,16 +435,12 @@ function resumoTopo(d: Desenho, c: ConteudoAtividade, n: number): boolean {
 /** No fim da "Execução técnica": só a observação geral do técnico (o que o app monta já está no resumo) */
 const ROTULO_OBSERVACAO = "Observação do técnico";
 
-/** Higienização: produto usado (fabricante e registro) e o método */
+/** R12: o "Produto aplicado" (nome, fabricante, registro Anvisa) e o método, como na página */
 function higienizacao(d: Desenho, c: ConteudoAtividade, n: number): boolean {
   const h = c.higienizacao;
   if (!h) return false;
-  d.secao(n, "Higienização");
-  const campos = [
-    ...(h.produto ? [{ rotulo: "Produto usado", valor: h.produto }] : []),
-    ...(h.fabricante ? [{ rotulo: "Fabricante", valor: h.fabricante }] : []),
-    ...(h.registro ? [{ rotulo: "Registro", valor: h.registro }] : []),
-  ];
+  d.secao(n, "Produto aplicado");
+  const campos = CAMPOS_PRODUTO_APLICADO.filter((x) => h[x.campo]).map((x) => ({ rotulo: x.rotulo, valor: h[x.campo]! }));
   if (campos.length) d.campos(campos, { colunas: 3 });
   if (h.metodo) {
     d.paragrafo("Método", { tamanho: 9, fonte: d.negrito, cor: C.apoio, depois: 2 });
@@ -442,7 +449,7 @@ function higienizacao(d: Desenho, c: ConteudoAtividade, n: number): boolean {
   return true;
 }
 
-/** A conclusão e o próximo passo (texto do escritório) */
+/** A conclusão e o próximo passo: os do escritório; em branco, os automáticos das situações (R13) */
 function conclusao(d: Desenho, c: ConteudoAtividade, n: number): boolean {
   if (!c.conclusao) return false;
   d.secao(n, "Conclusão");
@@ -555,13 +562,15 @@ export async function gerarRelatorioAtividadePdf(x: DadosRelatorioAtividadePdf, 
   // Com o conteúdo, só a observação geral do técnico (com o rótulo); sem ele, o texto de antes
   const texto = c ? (c.observacao ? `${ROTULO_OBSERVACAO}\n${c.observacao}` : "") : (textoDoTecnico(a) ?? (a.resumo ?? "").trim());
   const linhasTexto = texto ? d.linhas(texto, d.util, TAM_TEXTO) : [];
-  // R1 "Executado por" (Configurações › Impressão da OS), no lugar da linha do técnico; a do cliente segue abaixo, como
-  // estava. Desligado: lista vazia, e a linha "Técnico responsável" segue como antes
+  // R18: o fecho é o "Responsável técnico" (a assinatura desenhada só a capturada) e, ao lado, o cliente quando já
+  // confirmou; o código de verificação vem logo depois, com o QR
   const executores = x.executadoPor ?? [];
-  const assinaturaCliente = x.aceite?.assinatura ? await embutirFoto(pdf, x.aceite.assinatura) : null;
-  // O fecho (o "Executado por", ou a linha do técnico e a do cliente) nunca cai sozinho na última folha: a seção
-  // "Execução técnica" desce junto quando cabe numa folha; com um relato longo, as últimas linhas dele descem junto
-  const fecho = alturaExecutadoPor(executores) + (!executores.length || x.aceite ? alturaAssinaturas(assinaturaCliente) : 0);
+  const responsavel = responsavelTecnico({ contrato: x.os.contrato, pmoc: x.os.pmoc, executores, tecnico: a.tecnico, concluidaEm: a.concluidaEm });
+  const [assinaturaResp, assinaturaCliente] = await Promise.all([embutirFoto(pdf, responsavel?.assinatura ?? null), x.aceite?.assinatura ? embutirFoto(pdf, x.aceite.assinatura) : null]);
+  const meia = (d.util - 30) / 2;
+  // O fecho nunca cai sozinho na última folha: a seção "Execução técnica" desce junto quando cabe numa folha; com
+  // um relato longo, as últimas linhas dele descem junto
+  const fecho = 12 + Math.max(alturaResponsavelTecnico(responsavel, assinaturaResp), x.aceite ? alturaAssinaturas(assinaturaCliente) : 0) + (x.verificacao ? 70 : 0);
   const alturaTexto = (nLinhas: number) => (nLinhas ? nLinhas * TAM_TEXTO * 1.45 + 6 : 0);
   d.manterJunto(ALTURA_SECAO + d.alturaCampos(campos, { colunas: 2 }) + alturaTexto(linhasTexto.length) + fecho);
 
@@ -574,34 +583,28 @@ export async function gerarRelatorioAtividadePdf(x: DadosRelatorioAtividadePdf, 
     d.manterJunto(alturaTexto(cauda.length) + fecho);
     d.paragrafo(cauda.join("\n"), { tamanho: TAM_TEXTO, depois: 6 });
   }
-  await desenharExecutadoPor(d, executores);
 
-  // Assinaturas: técnico (sem o "Executado por") e, quando o cliente já confirmou, o cliente (com a assinatura colhida no local)
-  if (!executores.length || x.aceite) {
-    const assinatura = assinaturaCliente;
-    // A assinatura salva é recortada (sem sobra em branco): reserva a altura dela acima da linha
-    d.garantir(alturaAssinaturas(assinatura));
-    d.y += assinatura ? 46 : 30;
-    const meia = (d.util - 30) / 2;
-    if (assinatura) {
-      const esc = Math.min(meia / assinatura.width, 42 / assinatura.height);
-      d.pagina.drawImage(assinatura, { x: MARGEM + meia + 30 + (meia - assinatura.width * esc) / 2, y: d.altura - d.y - 4, width: assinatura.width * esc, height: assinatura.height * esc });
+  d.garantir(fecho - (x.verificacao ? 70 : 0));
+  d.y += 12;
+  const topoFecho = d.y;
+  desenharResponsavelTecnico(d, responsavel, assinaturaResp, x.aceite ? meia : d.util);
+  const fimResp = d.y;
+  // O cliente (quando já confirmou, com a assinatura colhida no local), na metade direita
+  if (x.aceite) {
+    const xi = MARGEM + meia + 30;
+    d.y = topoFecho + (assinaturaCliente ? 46 : 30);
+    if (assinaturaCliente) {
+      const esc = Math.min(meia / assinaturaCliente.width, 42 / assinaturaCliente.height);
+      d.pagina.drawImage(assinaturaCliente, { x: xi + (meia - assinaturaCliente.width * esc) / 2, y: d.altura - d.y - 4, width: assinaturaCliente.width * esc, height: assinaturaCliente.height * esc });
     }
     d.y += 8;
-    if (!executores.length) {
-      d.reta(MARGEM, d.y, MARGEM + meia, d.y, C.texto);
-      d.escrever(d.caber(a.tecnico?.nome ?? "Técnico executor", meia, 9), MARGEM, d.y + 4, { tamanho: 9 });
-      d.escrever("Técnico responsável", MARGEM, d.y + 16, { tamanho: 8, cor: C.apoio });
-    }
-    if (x.aceite) {
-      const xi = MARGEM + meia + 30;
-      d.reta(xi, d.y, xi + meia, d.y, C.texto);
-      d.escrever(d.caber(x.aceite.nome ?? "Cliente", meia, 9), xi, d.y + 4, { tamanho: 9 });
-      const quando = x.aceite.confirmadoEm ? ` em ${formatarData(x.aceite.confirmadoEm, "dd/MM/yyyy 'às' HH:mm")}` : "";
-      d.escrever(d.caber(`Cliente · ${x.aceite.noLocal ? "assinou no local" : "confirmou pelo link"}${quando}`, meia, 8), xi, d.y + 16, { tamanho: 8, cor: C.apoio });
-    }
+    d.reta(xi, d.y, xi + meia, d.y, C.texto);
+    d.escrever(d.caber(x.aceite.nome ?? "Cliente", meia, 9), xi, d.y + 4, { tamanho: 9 });
+    const quando = x.aceite.confirmadoEm ? ` em ${formatarData(x.aceite.confirmadoEm, "dd/MM/yyyy 'às' HH:mm")}` : "";
+    d.escrever(d.caber(`Cliente · ${x.aceite.noLocal ? "assinou no local" : "confirmou pelo link"}${quando}`, meia, 8), xi, d.y + 16, { tamanho: 8, cor: C.apoio });
     d.y += 30;
   }
+  d.y = Math.max(d.y, fimResp);
 
   if (x.verificacao) verificacaoPdf(d, x.verificacao);
 

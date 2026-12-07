@@ -240,7 +240,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
 }
 
 function SeloOrigem({ a }: { a: AlteracaoNaLista }) {
-  if (a.origem === "SERIE") return <span className="inline-flex items-center gap-1 rounded-full bg-surface-alt px-2 py-0.5 font-medium text-ink"><ScanLine className="w-3 h-3" /> Lido da etiqueta</span>;
+  if (a.origem === "SERIE" || a.origem === "ETIQUETA") return <span className="inline-flex items-center gap-1 rounded-full bg-surface-alt px-2 py-0.5 font-medium text-ink"><ScanLine className="w-3 h-3" /> Lido da etiqueta</span>;
   return a.aplicada
     ? <span className="rounded-full bg-primary-50 text-primary-700 px-2 py-0.5 font-medium">Corrigido em campo</span>
     : <span className="rounded-full bg-atencao-claro text-atencao-texto px-2 py-0.5 font-medium">Sugestão</span>;

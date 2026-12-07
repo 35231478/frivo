@@ -15,7 +15,10 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS, permissoesTotais } from "@/lib/permissoes";
-import { MSG_LIGACAO_INVALIDA } from "@/lib/equipamento-externa-server";
+// MSG_LIGACAO_INVALIDA vem de um módulo que importa @/lib/prisma: carregado no topo, o PrismaClient nascia antes do
+// DATABASE_URL do schema descartável, e o motor (instanciado em segundo plano no construtor, com o process.env do
+// momento) às vezes ficava sem a URL ("Environment variable not found: DATABASE_URL" no CI). Carregado no beforeAll.
+let MSG_LIGACAO_INVALIDA: string;
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_leva_campo_t3_${process.pid}`;
@@ -53,6 +56,7 @@ describe.skipIf(!URL_PG)("T3 (7, 17): marca e unidade externa (PostgreSQL real)"
     process.env.DATABASE_URL = url;
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
+    ({ MSG_LIGACAO_INVALIDA } = await import("@/lib/equipamento-externa-server"));
     await Promise.all(["tecnico/sync", "tecnico/atividades/[atividadeId]", "equipamentos", "equipamentos/[id]"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
 
     await prisma.empresa.createMany({ data: [

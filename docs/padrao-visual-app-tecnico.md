@@ -151,6 +151,10 @@ Substitui o que acima diz o contrário.
   - Leva de campo 05/12 (T2): sem o verde chapado. "Tudo normal" é um botão neutro (borda, fundo branco); OK,
     Atenção e N/A são uma barra dividida e o escolhido fica em neutro (borda escura, fundo cinza claro). O estado
     vai numa etiqueta discreta em texto, à direita do item, no tom do estado (`etiquetaDaResposta`).
+  - Item 9 da 2ª rodada (A22): o "OK" não se repete na etiqueta (já está no botão escolhido); Atenção e N/A
+    continuam com a etiqueta. Tocar de novo no botão escolhido desmarca (OK, Atenção e N/A); apagar o número da
+    medição limpa o valor. "Tudo normal" mostra a faixa escura do Desfazer ("2 itens OK, situação Normal"),
+    a mesma do desvincular (`FaixaDesfazer`).
 - **Fora da faixa**: "Atenção" e a faixa esperada em texto, sem ícone de enfeite e sem "·"; a foto e a
   observação continuam a um toque.
 - **Rodapé**:
@@ -167,13 +171,25 @@ Substitui o que acima diz o contrário.
 ## Situação do equipamento (ponta solta do R4)
 
 - No fim da aba Checklist e, na vistoria, também na aba Fotos: o rótulo "Situação", a barra dividida
-  "Normal / Atenção / Parado" (a mesma dos botões OK / Atenção / N/A: o escolhido em neutro) e o campo
-  curto "O que precisa" (uma linha, com o Ditar).
+  "Normal / Atenção / Parado" (a mesma dos botões OK / Atenção / N/A).
 - Um vocabulário só: as mesmas palavras do relatório e do escritório (`ROTULO_SITUACAO`), que combinam com o
   OK / Atenção do checklist. O valor gravado continua FUNCIONANDO / COM_RESTRICAO / PARADO.
 - Sem escolha, a sugestão pelo checklist fica no botão dela com "Sugestão" embaixo, em cinza (sem borda tracejada,
   sem frase). Tocar na escolhida desmarca e a sugestão volta. "Parado" nunca é sugerido.
-- Opcional: não entra no "Faltam N" nem no Concluir. Não aparece no equipamento marcado como não atendido.
+- Não aparece no equipamento marcado como não atendido.
+- Item 9 da 2ª rodada (A22+A33), por empresa (`Configuracao.app_situacao_equipamento`, `lib/tecnico/regras-situacao.ts`):
+  - obrigatória (padrão de fábrica): asterisco vermelho no rótulo "Situação" e conta como um item no "Faltam N"
+    ("Situação" no ver o que falta); "Tudo normal" com o checklist sem Atenção já escolhe Normal;
+  - opcional: como antes (não entra no "Faltam N"); desligada: a seção some.
+- Em Atenção ou Parado abre, embaixo da barra, "O que está acontecendo" (obrigatório, asterisco; texto, Ditar ou
+  áudio; o campo começa com 2 linhas e cresce com o texto, sem alça) e, embaixo, as miniaturas e o botão
+  "Foto do problema" (a mesma câmera do equipamento). Em Normal a caixa some (o texto gravado fica guardado). O que
+  já estava gravado sem situação continua à vista.
+- Foto do problema opcional: no Concluir/Próximo, um lembrete só por equipamento, "Sem foto do problema. Tirar
+  agora?" (Tirar foto / Seguir sem foto). Obrigatória pela empresa: o botão diz "Foto do problema (pedida)" e entra no
+  "Faltam N", sem lembrete.
+- Normal escolhido com item em Atenção (ou medição fora) no checklist: uma linha curta embaixo da barra, "Checklist com
+  Atenção", em texto no tom de atenção (sem caixa, sem ícone). Não trava nada.
 - Regras: `lib/tecnico/situacao-equipamento.ts`; tela: `components/tecnico/situacao-equipamento.tsx`.
 
 ## Acompanhado por e orçamento no Concluir (item 4, 2ª rodada)
@@ -189,6 +205,22 @@ Substitui o que acima diz o contrário.
 - Regras: `lib/tecnico/acompanhante.ts`, `lib/tecnico/orcamento-situacao.ts`; tela:
   `components/tecnico/acompanhante-concluir.tsx` e `components/tecnico/precisa-orcamento.tsx`.
 
+## Fotos mínimas por equipamento (item 16, 2ª rodada)
+
+- O tipo de OS diz quantas fotos de antes e de depois cada equipamento atendido precisa (padrão de fábrica 1 e 1; 0
+  desliga). Só no tipo com antes e depois (a vistoria não tem).
+- **Contador**: abaixo do mínimo, o equipamento não conta como concluído (a barra, o "N de M" da aba, o do bloco e o
+  chip, que fica "Em andamento"). Na lista, o rótulo é o que falta ("Sem foto de antes").
+- **Próximo do equipamento**: abaixo do mínimo, abre a folha "Faltam fotos" com a contagem ("2 salas"), o (i) com o
+  porquê e os cartões das salas sem foto (os mesmos da lista da OS), com o que falta embaixo. A sala aberta leva às
+  fotos dela; as outras abrem o equipamento. Embaixo, "Seguir sem foto" (neutro).
+- **Concluir**: antes do resumo, "Faltam fotos" com o (i) e os mesmos cartões. "Concluir mesmo assim" (neutro) só para
+  quem tem OS › Concluir sem as fotos mínimas; sem ela, "Sem permissão para concluir sem as fotos" com o (i). Depois
+  de "Concluir mesmo assim", uma linha "Sem as fotos mínimas: Sala 102 e Sala 103" com "Ver".
+- Sem frase no meio da tela; sem cor de alerta (é aviso, não falha): texto escuro.
+- Regras: `lib/tecnico/fotos-minimas.ts`; servidor: `lib/execucao/fotos-minimas.ts`; tela:
+  `components/tecnico/fotos-minimas.tsx`.
+
 ## Tipo do equipamento no cadastro em campo (A16, item 8, 2ª rodada)
 
 - **Sem dúvida, sem pergunta**: o campo "Tipo de equipamento" já vem preenchido e, embaixo, em cinza, de onde veio:
@@ -201,6 +233,26 @@ Substitui o que acima diz o contrário.
 - Empresa que desliga (ou retrato antigo): o campo como era, sem sugestão e sem o (i).
 - Regras: `lib/tecnico/tipo-sugestao.ts`; servidor: `lib/execucao/tipo-sugestao-server.ts`; tela:
   `components/tecnico/cadastro-equipamento.tsx`.
+
+## Etiqueta sem sinal (A23, item 10, 2ª rodada)
+
+- **Sem sinal não é erro**: embaixo da foto da etiqueta, em cinza (`text-ink-muted`), com o ícone de sem sinal,
+  "Sem sinal: a etiqueta será lida quando o sinal voltar." Uma linha, sem vermelho e sem parágrafo.
+- **Ler de novo**: botão de texto (`text-primary-700`, ícone de girar) ao lado do aviso; lê a MESMA foto, que fica no
+  aparelho. Aparece quando não leu (sem sinal ou "Não deu para ler a etiqueta: digite os dados.").
+- **O sinal voltou**: a foto é lida sozinha; o que veio entra só nos campos vazios e fica "Lido da etiqueta: confira
+  os campos." em verde, como na leitura com sinal.
+- **Salvar não espera**: o botão Salvar não trava na leitura. Lida depois, ela preenche só o que ficou vazio (nunca
+  troca o digitado nem o tipo) e o técnico vê "Etiqueta lida: marca e modelo de Sala 201." (toast).
+- **Tipo sem leitura**: com a etiqueta fotografada e não lida, a barra de sugestões do A16 mostra 4 botões (os tipos
+  mais usados da empresa), em vez de 3, em 2 × 2 (em 4 colunas, "Condensadora" não cabe a 390 px). Com A16
+  desligado, o campo como era.
+- No leitor ("Ler etiqueta ou QR"): sem sinal, o título continua o do leitor (não "Etiqueta não lida"), o aviso em
+  cinza, "Cadastrar este equipamento" (leva a foto para o cadastro, onde é lida quando o sinal voltar), "Ler de novo"
+  e Cancelar. Com o leitor aberto, a foto também é lida sozinha quando o sinal volta.
+- Regras: `lib/tecnico/etiqueta-sem-sinal.ts`; no aparelho: `lib/tecnico/offline/etiqueta-guardada.ts`; servidor:
+  `lib/execucao/etiqueta-campo.ts`; tela: `components/tecnico/cadastro-equipamento.tsx` e
+  `components/tecnico/leitor-etiqueta.tsx`.
 
 ## Ficha do equipamento (item 7, 2ª rodada)
 

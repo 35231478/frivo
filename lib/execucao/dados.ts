@@ -9,6 +9,7 @@ import { filtroItensDosModelos, modelosDaAtividade } from "@/lib/checklist/model
 import { prisma } from "@/lib/prisma";
 import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
 import { itensDoPerfil, perfilDoTipoOs, type PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
+import { SELECT_FOTOS_MINIMAS, fotosMinimasDoTipo, type FotosMinimas } from "@/lib/tecnico/fotos-minimas";
 import { tipoDoItem } from "@/lib/checklist/tipo";
 import { situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -84,6 +85,8 @@ export interface FotoExecucao {
   id: string; itemId: string | null; momento: "ANTES" | "DEPOIS" | null; clientId: string | null; criadoEm: Date; /** D4: a legenda escrita (null = a do sistema) */ legenda?: string | null;
   /** Quem tirou (N8: no app, só ele apaga — o retrato do app troca por `podeMexer`) */
   criadoPorId?: string | null;
+  /** Item 9 (A33): a foto do problema da situação; ausente = não é */
+  problema?: boolean;
 }
 export interface ServicoAdicionalTela {
   id: string; clientId: string | null; descricao: string; equipamentoId: string | null;
@@ -121,6 +124,8 @@ export interface EquipamentoExecucao {
    */
   situacao?: SituacaoEquipamento | null;
   necessidade?: string | null;
+  /** Item 9 (A33): há áudio do "O que está acontecendo"; ausente = não */
+  situacaoAudio?: boolean;
   /** A1: o toque "Iniciar limpeza" no app; ausente = não tocado (a câmera do app decide pelas fotos) */
   limpezaIniciadaEm?: Date | null;
 }
@@ -129,7 +134,7 @@ export interface Execucao {
    * T2 (13): o tipo de OS leva o perfil do app (abas do equipamento, aba Materiais, checklist geral). `modeloRelatorio`:
    * o modelo do relatório (a palavra da linha de totais do resumo do Concluir: "vistoriados"), como o relatório lê
    */
-  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null; materiaisAoConcluir?: string | null } & PerfilTipoOs) | null };
+  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null; materiaisAoConcluir?: string | null; /** Item 16 (2ª rodada) */ fotosMinimas?: FotosMinimas } & PerfilTipoOs) | null };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   /** Atividade concluída/cancelada: só leitura (reabra para editar) */
   bloqueada: boolean;
@@ -180,7 +185,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     where: { id: atividadeId, ordemServicoId: osId, empresaId },
     select: {
       id: true, titulo: true, status: true, tipoOsId: true,
-      tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true, modeloRelatorio: true, materiaisAoConcluir: true } },
+      tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true, modeloRelatorio: true, materiaisAoConcluir: true, ...SELECT_FOTOS_MINIMAS } },
       empresaId: true, iniciadaEm: true, criadoEm: true,
       ordemServico: { select: { id: true, numero: true, status: true, clienteId: true, unidadeId: true, origem: true, semEquipamentoMotivo: true } },
     },
@@ -216,7 +221,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     }),
     // Só QUAIS têm áudio (o áudio em si é servido à parte)
     prisma.checklistResposta.findMany({ where: { atividadeId, audioUrl: { not: null } }, select: { id: true } }),
-    prisma.fotoAtendimento.findMany({ where: { atividadeId }, orderBy: { criadoEm: "asc" }, select: { id: true, equipamentoId: true, itemId: true, momento: true, clientId: true, criadoEm: true, legenda: true, criadoPorId: true } }),
+    prisma.fotoAtendimento.findMany({ where: { atividadeId }, orderBy: { criadoEm: "asc" }, select: { id: true, equipamentoId: true, itemId: true, momento: true, clientId: true, criadoEm: true, legenda: true, criadoPorId: true, problema: true } }),
     atividade.tipoOsId && tipoIds.length ? prisma.formTypeMapping.findMany({
       where: { empresaId, tipoOsId: atividade.tipoOsId, tipoEquipamentoId: { in: tipoIds } },
       select: {
@@ -254,6 +259,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     contarFotosGerais(osId, atividadeId),
   ]);
   const audios = new Set(comAudio.map((r) => r.id));
+  const audiosSituacao = new Set((await prisma.atividadeEquipamento.findMany({ where: { atividadeId, situacaoAudioUrl: { not: null } }, select: { id: true } })).map((v) => v.id));
   // T2 (8): com as abas Antes/Depois, o checklist não pede "Foto antes"/"Foto depois" (as abas já pedem). Sem resposta,
   // esses itens também não vão para o relatório (ele lê as respostas). O que já foi respondido fica, como histórico.
   const itensAtivos = itensDoPerfil(itensDosModelos, perfil);
@@ -281,7 +287,8 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
       status: (r.status as StatusItem | null) ?? null, observacao: r.observacao, valor: numero(r.valor), unidade: r.unidade,
       audio: audios.has(r.id), audioId: audios.has(r.id) ? r.id : null,
     }]));
-    const minhasFotos = fotos.filter((f) => f.equipamentoId === e.id).map(({ equipamentoId: _e, ...f }) => f);
+    // Item 9 (A33): a foto do problema da situação vai marcada (só quando é: o retrato não cresce à toa)
+    const minhasFotos = fotos.filter((f) => f.equipamentoId === e.id).map(({ equipamentoId: _e, problema, ...f }) => ({ ...f, ...(problema && { problema: true }) }));
 
     const m = e.tipoEquipamentoId ? formPorTipo.get(e.tipoEquipamentoId) : undefined;
     const formulario = m ? {
@@ -302,6 +309,8 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     return {
       vinculoId: v.id, feito: v.feito, observacao: v.observacao, equipamento, itens, respostas: resp, fotos: minhasFotos, formulario, faltas, completo: completo(faltas),
       ...(situacao && { situacao }), ...(necessidade && { necessidade }),
+      // Item 9 (A33): só QUAIS têm o áudio do "O que está acontecendo" (o áudio em si é servido à parte)
+      ...(audiosSituacao.has(v.id) && { situacaoAudio: true }),
       ...(v.limpezaIniciadaEm && { limpezaIniciadaEm: v.limpezaIniciadaEm }),
     };
   });
@@ -311,6 +320,8 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     ...(atividade.tipoOs.modeloRelatorio && { modeloRelatorio: atividade.tipoOs.modeloRelatorio }),
     // A17: o passo Materiais do Concluir (o app trava com a mesma regra do servidor; ausente = Opcional)
     ...(atividade.tipoOs.materiaisAoConcluir && { materiaisAoConcluir: atividade.tipoOs.materiaisAoConcluir }),
+    // Item 16 (2ª rodada): as fotos mínimas por equipamento (o app conta e avisa sem sinal; a fila confere de novo)
+    fotosMinimas: fotosMinimasDoTipo(atividade.tipoOs),
   } : null;
 
   return {

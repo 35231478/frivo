@@ -816,6 +816,9 @@ model Configuracao {
   /// A13 (segunda rodada, item 6): o primeiro acesso guiado do app — { ativo, itens: { dados: "OBRIGATORIO", … }, textoLgpd }.
   /// Por item, OBRIGATORIO | RECOMENDADO | DESLIGADO. Nulo = o padrão de fábrica (lib/tecnico/primeiro-acesso)
   appPrimeiroAcesso        Json?   @map("app_primeiro_acesso")
+  /// Item 9 da 2ª rodada (A22+A33): a Situação do equipamento no app — { situacao: OBRIGATORIA | OPCIONAL | DESLIGADA,
+  /// fotoProblema: OPCIONAL | OBRIGATORIA }. Nulo = o padrão de fábrica (lib/tecnico/situacao-equipamento)
+  appSituacaoEquipamento   Json?   @map("app_situacao_equipamento")
   /// Despesas de campo: a categoria financeira de cada categoria fixa ({"COMBUSTIVEL": "<id>", …}). Vazio = a de mesmo nome
   despesasCampoCategorias  Json?   @map("despesas_campo_categorias")
   /// REEMBOLSO — a política das despesas de campo e QUANDO reembolsar (lib/reembolso/config.ts; nula = o padrão: sem
@@ -1831,7 +1834,8 @@ model EquipamentoAlteracaoCampo {
   campo          String
   valorAntes     String?   @map("valor_antes")
   valorDepois    String?   @map("valor_depois")
-  /// CORRECAO (o técnico corrigiu) ou SERIE (a série lida na etiqueta preencheu o vazio)
+  /// CORRECAO (o técnico corrigiu), SERIE (a série lida na etiqueta preencheu o vazio) ou ETIQUETA (a leitura da
+  /// etiqueta que chegou depois do cadastro preencheu o vazio)
   origem         String    @default("CORRECAO")
   aplicada       Boolean   @default(true)
   /// PENDENTE, MANTIDA, VOLTOU, APLICADA ou DESCARTADA
@@ -2516,6 +2520,12 @@ model TipoOs {
   /// (Configurações › Impressão da OS). Vazio = todas (o padrão). Com limite, a divisão justa leva antes e depois
   /// (lib/relatorio-os/fotos › limitarFotosPorEquipamento)
   relatorioFotosPorEquipamento Int? @map("relatorio_fotos_por_equipamento")
+  /// Item 16 (2ª rodada do app): FOTOS MÍNIMAS POR EQUIPAMENTO no app do técnico — quantas fotos de antes e de depois
+  /// cada equipamento atendido precisa (padrão de fábrica 1 e 1; 0 desliga). Abaixo do mínimo o equipamento não conta
+  /// como concluído e o Próximo/Concluir avisam; "Concluir mesmo assim" é de quem tem OS › Concluir sem as fotos
+  /// mínimas (fica no histórico). Só vale para tipo com antes e depois (a vistoria não tem). lib/tecnico/fotos-minimas.ts
+  fotosAntesMinimo  Int      @default(1) @map("fotos_antes_minimo")
+  fotosDepoisMinimo Int      @default(1) @map("fotos_depois_minimo")
   criadoEm          DateTime @default(now()) @map("criado_em")
 
   empresa                  Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
@@ -3144,6 +3154,9 @@ model AtividadeEquipamento {
   situacao      String?
   /// R4: o que o equipamento precisa ("troca do capacitor"), texto curto. Sai na tabela do resumo do relatório
   necessidade   String?   @db.Text
+  /// Item 9 (A33): o "O que está acontecendo" da situação em ÁUDIO (data URL, como o áudio do checklist), quando o
+  /// técnico não pôde digitar nem ditar. Vazio = sem áudio (o texto fica em `necessidade`)
+  situacaoAudioUrl String? @map("situacao_audio_url") @db.Text
   criadoEm      DateTime  @default(now()) @map("criado_em")
   /// T5 (leva de campo 05/12): o USUÁRIO que vinculou pelo app (lista da unidade, QR, cadastro em campo). Vazio = previsto
   /// na OS (escritório, contrato, PMOC) ou vínculo de antes desta coluna: o app não desvincula, só "não atendido"
@@ -3420,6 +3433,9 @@ model FotoAtendimento {
   arquivoPendente Boolean    @default(false) @map("arquivo_pendente")
   /// Relatório ao cliente: false = o escritório tirou a foto do relatório (aba Relatórios & Anexos). Vazio = entra
   noRelatorio     Boolean?   @map("no_relatorio")
+  /// Item 9 (A33): a "Foto do problema" da situação (Atenção/Parado), tirada no app; sem item e sem antes/depois. As
+  /// que já existem ficam false (o relatório continua mostrando-as como "Foto do equipamento")
+  problema        Boolean    @default(false)
 
   empresa     Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   atividade   AtividadeOs        @relation(fields: [atividadeId], references: [id], onDelete: Cascade)

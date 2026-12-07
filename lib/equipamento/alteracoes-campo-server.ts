@@ -93,12 +93,24 @@ export async function corrigirEquipamentoEmCampo(ctx: ContextoExecucao, equipame
  * campo" para o escritório conferir. Com a correção desligada na empresa, fica só no histórico (já conferida).
  */
 export async function registrarSerieDeCampo(p: { empresaId: string; equipamentoId: string; numeroSerie: string; porId: string; ordemServicoId: string }, db: Cliente = prisma) {
+  await registrarEtiquetaDeCampo({ ...p, campos: [{ campo: "numeroSerie", valor: p.numeroSerie }], origem: "SERIE" }, db);
+}
+
+/**
+ * A23 + A24/A30: os campos vazios que a leitura da etiqueta preencheu depois do cadastro (lib/execucao/etiqueta-campo)
+ * entram na lista do mesmo jeito que a série: a conferir, ou já conferidos com a correção desligada na empresa.
+ */
+export async function registrarEtiquetaDeCampo(
+  p: { empresaId: string; equipamentoId: string; porId: string; ordemServicoId: string; campos: { campo: CampoCorrigivel; valor: string }[]; origem?: "SERIE" | "ETIQUETA" },
+  db: Cliente = prisma,
+) {
+  if (!p.campos.length) return;
   const modo = (await carregarConfigApp(p.empresaId)).corrigirEquipamento;
-  await db.equipamentoAlteracaoCampo.create({
-    data: {
-      empresaId: p.empresaId, equipamentoId: p.equipamentoId, campo: "numeroSerie", valorAntes: null, valorDepois: p.numeroSerie,
-      origem: "SERIE", aplicada: true, situacao: modo === "NAO" ? "MANTIDA" : "PENDENTE", porId: p.porId, ordemServicoId: p.ordemServicoId,
-    },
+  await db.equipamentoAlteracaoCampo.createMany({
+    data: p.campos.map((c) => ({
+      empresaId: p.empresaId, equipamentoId: p.equipamentoId, campo: c.campo, valorAntes: null, valorDepois: c.valor,
+      origem: p.origem ?? "ETIQUETA", aplicada: true, situacao: modo === "NAO" ? "MANTIDA" : "PENDENTE", porId: p.porId, ordemServicoId: p.ordemServicoId,
+    })),
   });
 }
 

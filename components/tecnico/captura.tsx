@@ -198,7 +198,14 @@ export function BotaoDitar({ valor, onChange, desabilitado, rotulo }: { valor: s
   );
 }
 
-export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotulo = "Observação", obrigatoria, desabilitado, placeholder, autoFocus, linhas = 2, maxLength }: {
+/** Item 9 (A33): o campo que cresce com o texto — a altura acompanha o conteúdo (sem barra de rolagem dentro) */
+export function ajustarAltura(campo: HTMLTextAreaElement | null) {
+  if (!campo) return;
+  campo.style.height = "auto";
+  if (campo.scrollHeight) campo.style.height = `${campo.scrollHeight}px`;
+}
+
+export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotulo = "Observação", obrigatoria, desabilitado, placeholder, autoFocus, linhas = 2, maxLength, crescer }: {
   valor: string; onSalvar: (texto: string) => void;
   /** A cada letra (para habilitar um botão sem esperar sair do campo) */
   aoDigitar?: (texto: string) => void;
@@ -207,12 +214,15 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
   rotulo?: string; obrigatoria?: boolean; desabilitado?: boolean; placeholder?: string; autoFocus?: boolean;
   /** Altura do campo, em linhas (o resumo automático da conclusão aparece inteiro para conferir) */ linhas?: number;
   /** Campo curto ("O que precisa"): o limite de letras ao digitar */ maxLength?: number;
+  /** Item 9: o campo cresce com o texto (começa em `linhas`) */ crescer?: boolean;
 }) {
   const [texto, setTexto] = useState(valor);
   const [gravando, setGravando] = useState(0); // segundos (0 = parado)
   const gravador = useRef<{ parar: () => void } | null>(null);
+  const campo = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => { setTexto(valor); }, [valor]);
+  useEffect(() => { if (crescer) ajustarAltura(campo.current); }, [crescer, texto]);
   useEffect(() => () => { gravador.current?.parar(); }, []);
 
   // T1 (19): o último texto entregue para gravar (até o valor novo voltar do aparelho, ele não conta como "não salvo")
@@ -256,9 +266,10 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
       <label className="block text-sm font-semibold text-ink">
         {rotulo}{obrigatoria && <span className="text-atrasado ml-0.5">*</span>}
       </label>
-      <textarea value={texto} rows={linhas} maxLength={maxLength} disabled={desabilitado} autoFocus={autoFocus} placeholder={placeholder ?? "Escreva, dite ou grave um áudio"}
+      <textarea ref={campo} value={texto} rows={linhas} maxLength={maxLength} disabled={desabilitado} autoFocus={autoFocus} placeholder={placeholder ?? "Escreva, dite ou grave um áudio"}
         onChange={(e) => { setTexto(e.target.value); aoDigitar?.(e.target.value); }} onBlur={(e) => salvar(e.target.value)} aria-label={rotulo}
-        className="w-full rounded-card border border-surface-border px-3 py-2.5 text-base focus:outline-none focus:ring-4 focus:ring-primary-500/20 disabled:bg-surface-alt" />
+        data-cresce={crescer || undefined}
+        className={cn("w-full rounded-card border border-surface-border px-3 py-2.5 text-base focus:outline-none focus:ring-4 focus:ring-primary-500/20 disabled:bg-surface-alt", crescer && "resize-none overflow-hidden")} />
       <div className="flex flex-wrap items-center gap-2">
         {(ditar || ouvindo) && <BotaoMicrofone ouvindo={ouvindo} alternar={voz.alternar} />}
         {gravar && !audio && (
