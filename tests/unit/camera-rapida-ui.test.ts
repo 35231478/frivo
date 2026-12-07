@@ -201,16 +201,18 @@ const organizadas = () => $$("[data-grupo-estado='salvo']");
 
 /* ═════════════════════════ 1. o atalho e a rajada ═════════════════════════ */
 describe("atalho grande e câmera em rajada", () => {
-  // T1 (defeito): a câmera flutuante cobria a linha do equipamento; agora fica no rodapé fixo, ao lado do botão principal
-  it("na OS: 'Câmera rápida' no rodapé (sempre à mão, sem cobrir a lista), com alvo de 56×60 px", async () => {
+  // T1 (defeito): a câmera flutuante cobria a linha do equipamento. A18: sai do rodapé (o botão principal fica com a
+  // largura toda) e vira o ícone da barra fina do topo, ao lado do chat — sempre à mão, sem cobrir a lista
+  it("na OS: 'Câmera rápida' na barra fina do topo (sempre à mão, sem cobrir a lista), com alvo de 44 px", async () => {
     await abrirOs();
     const b = $("[data-abrir-camera-rapida]")!;
     expect(texto(b)).toBe("Câmera rápida");
     expect(b.getAttribute("aria-label")).toBe("Câmera rápida");
     expect(b.className).toContain("touch-target");
-    expect(b.closest("[data-rodape-os]")).toBeTruthy();
-    expect(b.className).toContain("w-14");
-    expect(b.className).toContain("min-h-[60px]");
+    expect(b.closest("[data-barra-interna]")).toBeTruthy();
+    expect(b.closest("[data-rodape-os]")).toBeNull();
+    expect(b.className).toContain("w-11");
+    expect(b.className).toContain("h-11");
   });
 
   it("atividade concluída (só leitura): sem o atalho", async () => {
@@ -377,7 +379,11 @@ describe("sem etiqueta legível: a identificar — o técnico resolve, o app nã
     await fotografarSemQr(2);
     await clicar(pendentes()[0].querySelector("[data-escolher-equipamento]"));
     expect($$("[data-opcao-equipamento]").map((o) => o.getAttribute("data-opcao-equipamento"))).toEqual(["eqA", "eqN", "eqS"]);
-    expect(texto($("[data-escolha-equipamento]"))).toMatch(/Nesta OS.*Split Sala 1.*Outros da unidade.*Split do auditório.*Câmara fria/);
+    // Item 17: o seletor reusável, com as duas seções e os cartões por bloco (a sala como título)
+    const daSecao = (rotulo: string) => $$(`[data-secao-seletor="${rotulo}"] [data-opcao-equipamento]`).map((o) => o.getAttribute("data-opcao-equipamento"));
+    expect(daSecao("Nesta OS")).toEqual(["eqA"]);
+    expect(daSecao("Outros da unidade")).toEqual(["eqN", "eqS"]);
+    expect(texto($("[data-escolha-equipamento]"))).toMatch(/Nesta OS.*Sala 1.*Outros da unidade/);
     for (const o of $$("[data-opcao-equipamento]")) expect(o.className).toContain("touch-target");
     await clicar($("[data-opcao-equipamento='eqS']"));
     await esperarAte(() => organizadas().length === 1, "grupo organizado");

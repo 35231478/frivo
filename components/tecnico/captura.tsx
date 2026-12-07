@@ -193,7 +193,7 @@ export function BotaoDitar({ valor, onChange, desabilitado, rotulo }: { valor: s
   return (
     <span className="inline-flex flex-col items-start gap-1" data-ditar-campo>
       <BotaoMicrofone ouvindo={d.ouvindo} alternar={d.alternar} compacto rotulo={rotulo} />
-      {d.aviso && <span className="text-xs text-atencao-texto" role="status">{d.aviso}</span>}
+      {d.aviso && <span className="text-xs text-ink-muted" role="status">{d.aviso}</span>}
     </span>
   );
 }
@@ -281,7 +281,7 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
           )}
         </div>
       )}
-      {aviso && <p className="text-xs text-atencao-texto">{aviso}</p>}
+      {aviso && <p className="text-xs text-ink-muted">{aviso}</p>}
     </div>
   );
 }

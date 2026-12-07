@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronRight, Timer } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { irPara } from "@/components/tecnico/contexto";
 import { useAgora } from "@/lib/ui/use-agora";
@@ -18,21 +17,21 @@ export function inicioLocal(iniciadaEm: string | null | undefined, fila: Operaca
   return iniciadaEm ?? op?.em ?? op?.criadoEm ?? null;
 }
 
-/** Faixa de aviso: alto contraste, um toque abre a OS (no Meu dia). */
+/**
+ * Faixa de aviso: um toque abre a OS (no Meu dia). A18 (varredura): o tempo passou do limite é aviso de TEMPO — o
+ * âmbar do prazo, claro como as outras faixas; sem o fundo chapado, a sombra, o ícone de enfeite e a seta (a faixa
+ * inteira é o toque).
+ */
 export function FaixaAndamento({ s, titulo, onAbrir, className }: { s: SituacaoAndamento; titulo?: string; onAbrir?: () => void; className?: string }) {
   const texto = textoAlerta(s);
   if (!texto) return null;
   const corpo = (
-    <>
-      <Timer className="w-6 h-6 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">
-        {titulo && <span className="block text-sm font-bold truncate">{titulo}</span>}
-        <span className="block text-sm font-semibold">{texto}</span>
-      </span>
-      {onAbrir && <ChevronRight className="w-5 h-5 shrink-0" aria-hidden />}
-    </>
+    <span className="min-w-0 flex-1">
+      {titulo && <span className="block text-sm font-bold break-words">{titulo}</span>}
+      <span className="block text-sm font-semibold">{texto}</span>
+    </span>
   );
-  const classe = cn("w-full text-left rounded-card bg-atencao text-white px-3 py-3 flex items-center gap-3 shadow-card", className);
+  const classe = cn("w-full text-left rounded-card border border-atencao/30 bg-atencao-claro text-atencao-texto px-4 py-3 flex items-center gap-3", className);
   return onAbrir
     ? <button type="button" onClick={onAbrir} className={cn(classe, "touch-target")} data-aviso-andamento={s.alerta}>{corpo}</button>
     : <div role="status" className={classe} data-aviso-andamento={s.alerta}>{corpo}</div>;

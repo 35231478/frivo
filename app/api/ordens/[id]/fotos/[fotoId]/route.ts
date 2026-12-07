@@ -8,6 +8,7 @@ import { nomeEquipamento } from "@/lib/execucao/vinculos";
 import { legendaAdicional, legendaExecucao } from "@/lib/os/galeria";
 import { editarLegendaFoto, restaurarLegendaFoto } from "@/lib/os/legenda-foto-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { marcarNoRelatorio } from "@/lib/os/foto-no-relatorio-server";
 
 type Params = { params: Promise<{ id: string; fotoId: string }> };
 
@@ -66,6 +67,8 @@ const ORIGENS = ["EXECUCAO", "ADICIONAL", "ANEXO"] as const;
  * editar a OS; no modo técnico, só a foto de uma atividade dele e com a OS ainda aberta (a regra é a
  * mesma do app: lib/os/galeria › motivoSemEditarLegenda). Fica no histórico a legenda de antes e a nova.
  * Com `{ restaurar: true }`: volta à legenda do sistema (as mesmas permissões e a mesma trilha).
+ * Com `{ noRelatorio: true|false }` (revisão do relatório ao cliente): a foto sai ou não no relatório do cliente
+ * (lib/os/foto-no-relatorio-server); vale com a OS concluída (é o que vai no link).
  */
 export async function PATCH(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "editar");
@@ -77,6 +80,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const origem = req.nextUrl.searchParams.get("origem") as (typeof ORIGENS)[number] | null;
   if (!origem || !ORIGENS.includes(origem)) return NextResponse.json({ erro: "Diga de onde é a foto (execução, serviço adicional ou anexo)." }, { status: 400 });
   const corpo = await req.json().catch(() => null);
+  if (corpo && "noRelatorio" in corpo) {
+    const empresaId = session.user!.empresaId;
+    if (!(await osDaEmpresa(id, empresaId))) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
+    const r = await marcarNoRelatorio(empresaId, id, session.user!.id, { origem, fotoId, noRelatorio: corpo.noRelatorio });
+    if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
+    return NextResponse.json({ noRelatorio: r.noRelatorio });
+  }
   const ator = { ...atorDaSessao(session), podeEditarOs: true };
   const r = corpo?.restaurar === true
     ? await restaurarLegendaFoto(ator, id, { origem, fotoId })

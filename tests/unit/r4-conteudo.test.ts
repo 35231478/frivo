@@ -121,9 +121,11 @@ describe("horas reais", () => {
 
 describe("resumo no topo", () => {
   it("contagem sem zeros; escopo da localização", () => {
-    expect(textoContagem({ atendidos: 3, comDefeito: 0, parados: 0 })).toBe("3 equipamentos atendidos");
-    expect(textoContagem({ atendidos: 1, comDefeito: 1, parados: 1 })).toBe("1 equipamento atendido · 1 com defeito · 1 parado");
-    expect(textoContagem({ atendidos: 0, comDefeito: 0, parados: 0 })).toBe("");
+    expect(textoContagem({ atendidos: 3, emAtencao: 0, parados: 0 })).toBe("3 equipamentos atendidos");
+    // Por situação, sem contar o parado duas vezes (REL-4453: "1 com defeito · 1 parado" era o mesmo equipamento)
+    expect(textoContagem({ atendidos: 1, emAtencao: 0, parados: 1 })).toBe("1 equipamento atendido · 1 parado");
+    expect(textoContagem({ atendidos: 3, emAtencao: 1, parados: 1 })).toBe("3 equipamentos atendidos · 1 em atenção · 1 parado");
+    expect(textoContagem({ atendidos: 0, emAtencao: 0, parados: 0 })).toBe("");
     expect(textoEscopo(3, 10)).toBe("Atendidos 3 de 10 equipamentos da localização");
     expect(textoEscopo(3, null)).toBeNull();
     expect(situacaoValida("PARADO")).toBe("PARADO");
@@ -131,7 +133,7 @@ describe("resumo no topo", () => {
   });
   it("a tabela por equipamento: sala, equipamento, situação (Normal/Atenção/Parado), o que precisa; com defeito primeiro", () => {
     const c = montarConteudoAtividade(entrada());
-    expect(c.contagem).toBe("3 equipamentos vistoriados · 2 com defeito · 1 parado");
+    expect(c.contagem).toBe("3 equipamentos vistoriados · 1 em atenção · 1 parado");
     expect(c.escopo).toBe("Atendidos 3 de 10 equipamentos da localização");
     expect(c.linhas.map((l) => [l.sala, l.equipamento, l.situacao, l.precisa])).toEqual([
       ["Sala 2", "Split 2 · Agratto", "PARADO", "Troca do compressor"], ["Sala 3", "Split 3 · Agratto", "COM_RESTRICAO", null], ["Sala 1", "Split 1 · Agratto", "FUNCIONANDO", null],
@@ -187,7 +189,7 @@ describe("resumo organizado (revisão do Edione, vistoria OS-4474)", () => {
     expect([a.sala, a.setor]).toEqual(["Sala diretoria", "Bloco administrativo"]);
     // Sem situação informada: pelo checklist (item em atenção = Atenção; nada = Normal)
     expect([a.situacao, b.situacao]).toEqual(["COM_RESTRICAO", "FUNCIONANDO"]);
-    expect(c.contagem).toBe("2 equipamentos vistoriados · 1 com defeito");
+    expect(c.contagem).toBe("2 equipamentos vistoriados · 1 em atenção");
   });
   it("medição fora do esperado sem observação: o item com 'fora do esperado'", () => {
     const c = montarConteudoAtividade(entrada({ blocos: [bloco("1", { checklistTipo: [{ atividade: "V", itens: [{ texto: "Corrente", status: null, observacao: null, medicao: { valor: 9, unidade: "A", fora: true }, audio: false }] }] })] }));
@@ -212,7 +214,7 @@ describe("resumo organizado (revisão do Edione, vistoria OS-4474)", () => {
   it("vale para todo tipo de OS (não só vistoria)", () => {
     const c = montarConteudoAtividade(entrada({ tipoOs: { nome: "Corretiva", modeloRelatorio: null }, blocos: [bloco("1"), iguais("a", { checklistTipo: [{ atividade: "V", itens: [vazamento] }] })] }));
     expect(c.linhas.map((l) => [l.id, l.situacao])).toEqual([["a", "COM_RESTRICAO"], ["1", "FUNCIONANDO"]]);
-    expect(c.contagem).toBe("2 equipamentos atendidos · 1 com defeito");
+    expect(c.contagem).toBe("2 equipamentos atendidos · 1 em atenção");
   });
   it("no fim, só a observação geral do técnico: as linhas que o app monta saem", () => {
     const app = [

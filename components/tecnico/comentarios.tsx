@@ -109,7 +109,7 @@ export function ComentariosDaOs({ x, registrar, semTitulo }: { x: ExecucaoTela; 
     <section className="space-y-2" data-comentarios id="comentarios">
       <h2 className={cn("text-base font-bold text-ink inline-flex items-center gap-1.5", semTitulo && "sr-only")}>
         <MessageSquare className="w-4 h-4 text-ink-muted" /> Comentários
-        {novos > 0 && <span className="text-xs font-semibold rounded-full bg-acento text-white px-2 py-0.5" data-comentarios-novos={novos}>{novos === 1 ? "1 novo" : `${novos} novos`}</span>}
+        {novos > 0 && <span className="text-sm font-bold text-acento" data-comentarios-novos={novos}>{novos === 1 ? "1 novo" : `${novos} novos`}</span>}
         {!semTitulo && <Dica rotulo="Comentários" texto={DICA_COMENTARIOS} />}
       </h2>
       {/* CHAT-1: a conversa com o Escritório (todas as OS; aqui ficam só as desta) */}

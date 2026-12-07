@@ -19,6 +19,7 @@ import {
   textoDaGaleria, type DocumentoGaleria, type FotoGaleria, type Galeria, type SecaoGaleria,
 } from "@/lib/os/galeria";
 import { LinhaDaGaleria } from "@/components/os/linha-da-galeria";
+import { Dica } from "@/components/ui/dica";
 
 const ACCEPT_DOCUMENTO = ".pdf,.doc,.docx,.xls,.xlsx";
 
@@ -73,6 +74,19 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou }: { osId: strin
   const comFoto = secoes.filter((s) => !s.geral && s.fotos.length).length;
   const secaoAberta = lightbox ? secoes.find((s) => s.chave === lightbox.secao) : null;
 
+  /** Revisão do relatório ao cliente: a foto sai ou não no relatório do link (fica no histórico da OS) */
+  async function marcarNoRelatorio(f: FotoGaleria, noRelatorio: boolean) {
+    setGaleria((g) => ({ ...g, fotos: g.fotos.map((x) => (x.chave === f.chave ? { ...x, noRelatorio } : x)) }));
+    const res = await fetch(`/api/ordens/${osId}/fotos/${f.id}?origem=${f.origem}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ noRelatorio }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      const data = await res?.json().catch(() => null);
+      setGaleria((g) => ({ ...g, fotos: g.fotos.map((x) => (x.chave === f.chave ? { ...x, noRelatorio: f.noRelatorio } : x)) }));
+      toast(data?.erro ?? "Não foi possível mudar a foto no relatório.", "erro");
+    }
+  }
+
   async function excluirFoto(f: FotoGaleria) {
     const deOnde = f.origem === "ANEXO" ? "" : " (e da execução)";
     const ok = await confirmar({
@@ -124,7 +138,10 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou }: { osId: strin
     <div className="space-y-6" data-fotos-anexos>
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Fotos &amp; anexos do serviço</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1">
+            Fotos &amp; anexos do serviço
+            <Dica rotulo="No relatório" lado="direita" texto="As fotos dos equipamentos saem no relatório do cliente; as fotos gerais da OS (estacionamento, veículo, fachada) só saem marcadas. Desmarque uma foto para tirá-la do relatório antes de mandar o link." />
+          </h3>
           <p className="text-sm text-ink-muted mt-1" data-resumo-fotos>
             {total
               ? `${plural(total, "foto", "fotos")}${comFoto ? ` em ${plural(comFoto, "equipamento", "equipamentos")}` : ""} · ${plural(galeria.documentos.length, "documento", "documentos")}`
@@ -150,6 +167,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou }: { osId: strin
             onAdicionar={() => setEnviarFoto({ referencia: s.chave })}
             onExcluir={excluirFoto}
             onEditarLegenda={setLegendaDe}
+            onNoRelatorio={marcarNoRelatorio}
           />
         ))}
       </div>
@@ -228,9 +246,9 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou }: { osId: strin
   );
 }
 
-function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onEditarLegenda }: {
+function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onEditarLegenda, onNoRelatorio }: {
   secao: SecaoGaleria; podeEditar: boolean; onAbrir: (i: number) => void; onAdicionar: () => void; onExcluir: (f: FotoGaleria) => void;
-  onEditarLegenda: (f: FotoGaleria) => void;
+  onEditarLegenda: (f: FotoGaleria) => void; onNoRelatorio: (f: FotoGaleria, noRelatorio: boolean) => void;
 }) {
   const Icone = s.geral ? LayoutGrid : Wrench;
   const idTitulo = `secao-fotos-${s.chave}`;
@@ -284,6 +302,7 @@ function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onE
                   {/* T2 (20): a foto que o técnico escolheu da galeria do celular, com a data em que foi tirada (a linha
                       quebra antes da data, sem cortar) */}
                   {f.galeria && <LinhaDaGaleria tiradaEm={f.galeria.tiradaEm} className="text-[11px]" />}
+                  {f.noRelatorio !== undefined && <NoRelatorio foto={f} podeEditar={podeEditar} onMudar={(v) => onNoRelatorio(f, v)} />}
                 </div>
                 {podeEditar && (
                   <button
@@ -300,6 +319,21 @@ function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onE
         </ul>
       )}
     </section>
+  );
+}
+
+/** "No relatório": a chave pequena do cartão da foto (sai ou não no relatório do cliente) */
+function NoRelatorio({ foto: f, podeEditar, onMudar }: { foto: FotoGaleria; podeEditar: boolean; onMudar: (v: boolean) => void }) {
+  const ligado = !!f.noRelatorio;
+  return (
+    <button type="button" role="switch" aria-checked={ligado} disabled={!podeEditar} onClick={() => onMudar(!ligado)}
+      aria-label={`No relatório: ${f.legenda}`} data-no-relatorio={ligado}
+      className="mt-1 -mx-1 flex w-[calc(100%+0.5rem)] items-center justify-between gap-2 rounded-md px-1 py-1 text-xs text-ink-muted hover:bg-surface-alt disabled:cursor-not-allowed disabled:hover:bg-transparent">
+      <span className={ligado ? "text-ink font-medium" : undefined}>No relatório</span>
+      <span className={cn("relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors", ligado ? "bg-acento" : "bg-surface-border")} aria-hidden="true">
+        <span className={cn("absolute top-0.5 h-3 w-3 rounded-full bg-white shadow-sm transition-transform", ligado ? "translate-x-3.5" : "translate-x-0.5")} />
+      </span>
+    </button>
   );
 }
 

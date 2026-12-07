@@ -8,8 +8,8 @@
  * Puro (sem Prisma, sem React).
  *
  * A estrutura (revisão do Edione, vistoria OS-4474):
- *  - a linha de totais ("3 equipamentos vistoriados · 2 com defeito · 1 parado · 1 não atendido"; o que é zero não
- *    entra: lib/relatorio-os/situacao › textoContagem);
+ *  - a linha de totais, por situação ("3 equipamentos vistoriados · 2 em atenção · 1 parado · 1 não atendido"; cada
+ *    equipamento numa situação só; o que é zero não entra: lib/relatorio-os/situacao › textoContagem);
  *  - uma linha por equipamento atendido: a sala (sem sala, null: o nome do equipamento no lugar dela), o setor, o
  *    equipamento (tipo, capacidade, marca, modelo, TAG ou número de série), a situação (Normal / Atenção / Parado: a
  *    informada; sem ela, pelo checklist), o que foi encontrado (o texto do técnico, sem prefixo e sem o nome do item
@@ -34,7 +34,7 @@
  * linhas saem e fica "… e mais N." (N equipamentos).
  */
 import { comparaNatural } from "@/lib/utils";
-import { PARTICIPIO_PADRAO, PESO_SITUACAO, ROTULO_SITUACAO, comDefeito, situacaoEfetiva, textoContagem, type Participio, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
+import { PARTICIPIO_PADRAO, PESO_SITUACAO, ROTULO_SITUACAO, comDefeito, situacaoEfetiva, soRepeteSituacao, textoContagem, type Participio, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import type { BlocoEquipamento, ItemChecklistTipo } from "@/lib/relatorio-os/dados";
 
 /** O que identifica o equipamento (o bloco do relatório tem; o app monta o mesmo com o retrato) */
@@ -73,7 +73,7 @@ export interface GrupoResumo { setor: string | null; linhas: LinhaResumo[] }
 export interface LinhaNaoAtendido { id: string; sala: string | null; setor: string | null; titulo: string; equipamento: string; motivo: string | null }
 
 export interface ResumoDosEquipamentos {
-  /** "3 equipamentos vistoriados · 2 com defeito · 1 parado · 1 não atendido" (sem zeros); vazio sem nenhum */
+  /** "3 equipamentos vistoriados · 2 em atenção · 1 parado · 1 não atendido" (sem zeros); vazio sem nenhum */
   contagem: string;
   /** As linhas na ordem do resumo (com defeito primeiro; por setor quando agrupado) */
   linhas: LinhaResumo[];
@@ -96,9 +96,12 @@ export function identificacaoEquipamento(b: Pick<BlocoEquipamento, "descricao" |
   return [
     b.descricao.replace(/\s+—\s+/g, " "), b.fabricante,
     b.tag ? `TAG ${b.tag}` : b.numeroSerie ? `S/N ${b.numeroSerie}` : null,
-    op.qr && b.qr ? `QR ${b.qr}` : null,
+    op.qr && b.qr ? textoQr(b.qr) : null,
   ].filter(Boolean).join(" · ");
 }
+
+/** O código da etiqueta como sai no documento: "QR-1525" já diz que é QR (nada de "QR QR-1525"); só o número ganha o "QR" */
+export const textoQr = (codigo: string) => (/^qr\b/i.test(codigo.trim()) ? codigo.trim() : `QR ${codigo.trim()}`);
 
 /** O título do bloco e da linha: a sala; sem sala, o nome do equipamento */
 export const tituloDoEquipamento = (b: Pick<BlocoEquipamento, "local" | "titulo">) => b.local.principal ?? b.titulo;
@@ -125,13 +128,15 @@ function semNomeDoItem(obs: string, item: string): string {
  * item na frente, nem quando o técnico o repetiu); item sem observação, o nome dele; e a observação do técnico sobre o
  * equipamento. Sem repetição.
  */
-export function encontradoNoEquipamento(b: Pick<EquipamentoDoResumo, "checklistTipo" | "observacoes">): string[] {
+export function encontradoNoEquipamento(b: Pick<EquipamentoDoResumo, "checklistTipo" | "observacoes">, situacao: SituacaoEquipamento | null = null): string[] {
+  // `situacao` (a efetiva): a observação que só repete a situação ("Em funcionamento" num Normal) não diz nada além da
+  // etiqueta e sai
   const textos = [
     ...itensEmAtencao(b).map((it) => {
       const obs = limpo(it.observacao);
       return obs ? semNomeDoItem(obs, it.texto) : it.medicao?.fora ? `${it.texto} fora do esperado` : it.texto;
     }),
-    ...b.observacoes.map((o) => o.trim()),
+    ...b.observacoes.map((o) => o.trim()).filter((o) => !soRepeteSituacao(o, situacao)),
   ].filter(Boolean);
   const vistos = new Set<string>();
   return textos.filter((t) => {
@@ -162,7 +167,7 @@ export function agruparResumo(linhas: LinhaResumo[], pesoDe: (l: LinhaResumo) =>
 /**
  * O RESUMO dos equipamentos (ver o topo do arquivo). `atendidos` na ordem de atendimento (o relatório já manda na
  * ordem de `ordemDosEquipamentos`). `verSituacao` (padrão: sim): a seção "Situação por equipamento" do relatório;
- * desligada, a linha fica sem a situação, sem o que precisa e a contagem sem o "com defeito" (a situação efetiva
+ * desligada, a linha fica sem a situação, sem o que precisa e a contagem sem as situações (a situação efetiva
  * ainda vale para a ordem). `participio`: a palavra da linha de totais pelo modelo do relatório.
  */
 export function resumoDosEquipamentos(
@@ -177,7 +182,7 @@ export function resumoDosEquipamentos(
       id: b.id, sala: b.local.principal, setor: b.local.complemento,
       equipamento: identificacaoEquipamento(b),
       situacao: verSituacao ? s : null,
-      encontrado: encontradoNoEquipamento(b),
+      encontrado: encontradoNoEquipamento(b, s),
       precisa: verSituacao ? limpo(b.necessidade) : null,
       defeito: comDefeito(s),
     };
@@ -190,7 +195,8 @@ export function resumoDosEquipamentos(
   return {
     contagem: textoContagem({
       atendidos: linhas.length,
-      comDefeito: verSituacao ? linhas.filter((l) => l.defeito).length : 0,
+      // Por situação, sem soma dupla: o parado conta só como parado
+      emAtencao: linhas.filter((l) => l.situacao === "COM_RESTRICAO").length,
       parados: linhas.filter((l) => l.situacao === "PARADO").length,
       naoAtendidos: naoAtendidos.length,
     }, op.participio ?? PARTICIPIO_PADRAO),

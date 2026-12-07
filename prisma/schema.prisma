@@ -779,6 +779,9 @@ model Configuracao {
   /// Rastrear a localização dos técnicos (Operações › Mapa). DESLIGADO por padrão: é dado sensível
   /// (LGPD) — sem ligar, o app não captura nada e o servidor recusa o que chegar
   appRastrearLocalizacao   Boolean @default(false) @map("app_rastrear_localizacao")
+  /// Chegada pelo GPS (segunda rodada, item 5): o raio em metros em que o app pergunta "Chegou a <unidade>?" (só com
+  /// o rastreamento ligado). 0 = sem a pergunta; 30 a 1000 (lib/tecnico/chegada-gps). Padrão de fábrica 150
+  appRaioChegadaM          Int     @default(150) @map("app_raio_chegada_m")
   /// Atividade esquecida em andamento: depois de quantas horas o app avisa o técnico e o sino avisa o gestor (1 a 24)
   appAlertaAndamentoHoras  Int     @default(4) @map("app_alerta_andamento_horas")
   /// O colaborador lança despesas de campo pelo app (foto do cupom; o escritório aprova). Ligada por padrão
@@ -1641,6 +1644,13 @@ model Unidade {
   cep          String?
   latitude     Float?
   longitude    Float?
+  /// Chegada pelo GPS (segunda rodada, item 5): de onde veio a posição. Vazio = do cadastro (escritório/endereço);
+  /// CHEGADA_APP = a primeira chegada confirmada pelo app a esta unidade sem posição (lib/tecnico/chegada-gps)
+  posicaoOrigem          String?   @map("posicao_origem")
+  /// Quando a posição veio do app (hora do "Cheguei"), quem tocou (usuário) e a precisão do GPS na leitura
+  posicaoRegistradaEm    DateTime? @map("posicao_registrada_em")
+  posicaoRegistradaPorId String?   @map("posicao_registrada_por_id")
+  posicaoPrecisaoM       Float?    @map("posicao_precisao_m")
   telefone     String?
   observacoes  String?
   /// Pedido do cliente nesta unidade: NAO | FATURAR | EXECUTAR; nulo = como o cliente (lib/pedido-cliente/regra)
@@ -2429,6 +2439,10 @@ model TipoOs {
   /// NÃO exige equipamento (o serviço sem equipamento: vistoria, visita técnica, orçamento); true/false = escolha
   /// da empresa. A regra é lib/orcamentos/pendencia › pedeOrcamento (nenhum dado antigo foi alterado).
   pedirOrcamento    Boolean? @map("pedir_orcamento")
+  /// Relatório ao cliente (revisão do REL-4453): o limite de fotos POR EQUIPAMENTO no relatório da atividade deste tipo
+  /// (Configurações › Impressão da OS). Vazio = todas (o padrão). Com limite, a divisão justa leva antes e depois
+  /// (lib/relatorio-os/fotos › limitarFotosPorEquipamento)
+  relatorioFotosPorEquipamento Int? @map("relatorio_fotos_por_equipamento")
   criadoEm          DateTime @default(now()) @map("criado_em")
 
   empresa                  Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
@@ -3247,6 +3261,8 @@ model FotoAtendimento {
   tamanho         Int?
   /// O armazenamento falhou (ou estava desligado) e a foto ficou no banco: migrar depois
   arquivoPendente Boolean    @default(false) @map("arquivo_pendente")
+  /// Relatório ao cliente: false = o escritório tirou a foto do relatório (aba Relatórios & Anexos). Vazio = entra
+  noRelatorio     Boolean?   @map("no_relatorio")
 
   empresa     Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   atividade   AtividadeOs        @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
@@ -3304,6 +3320,8 @@ model ServicoAdicionalFoto {
   clientId    String?  @unique @map("client_id")
   criadoPorId String?  @map("criado_por_id")
   criadoEm    DateTime @default(now()) @map("criado_em")
+  /// Relatório ao cliente: false = o escritório tirou a foto do relatório. Vazio = entra
+  noRelatorio Boolean? @map("no_relatorio")
 
   empresa   Empresa          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   servico   ServicoAdicional @relation(fields: [servicoId], references: [id], onDelete: Cascade)
@@ -3872,6 +3890,9 @@ model OsAnexo {
   sha256          String?
   /// O armazenamento falhou (ou estava desligado) e o arquivo ficou no banco: migrar depois (Fase 2)
   arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  /// Relatório ao cliente: true = marcada para o relatório, false = tirada. Vazio = a regra de fábrica: a foto de um
+  /// equipamento entra; a geral da OS (sem equipamento) só marcada (lib/relatorio-os/fotos › fotoNoRelatorio)
+  noRelatorio     Boolean? @map("no_relatorio")
 
   ordemServico OrdemServico @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
   equipamento  Equipamento? @relation(fields: [equipamentoId], references: [id], onDelete: SetNull)

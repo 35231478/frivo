@@ -36,12 +36,21 @@ export const MIN_BUSCA_EQUIPAMENTOS = 6;
 
 const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim();
 
-/** O equipamento bate com a busca? Nome, TAG, local, tipo, fabricante e série; sem acento e sem caixa; cada palavra precisa aparecer. */
-export function equipamentoBateBusca(e: { titulo: string; tag?: string | null; local?: string | null; tipo?: { nome: string } | null; fabricante?: string | null; numeroSerie?: string | null }, busca: string): boolean {
-  const palavras = normalizar(busca).split(" ").filter(Boolean);
+/**
+ * O equipamento bate com a pesquisa? Sala, bloco, TAG, QR, nome, local, tipo, marca, fabricante e série; sem acento e
+ * sem caixa. Item 17 (uma pesquisa só para toda lista de equipamento): cada palavra digitada precisa COMEÇAR uma
+ * palavra do equipamento ("plit" não acha "Split"; "1522" acha "QR-1522"), e a de uma letra ou um número só precisa
+ * ser a palavra inteira — "bloco a" acha o Bloco A, não a "Sala" do Bloco B; "sala 1" não acha a Sala 10.
+ */
+export function equipamentoBateBusca(e: {
+  titulo: string; tag?: string | null; local?: string | null; tipo?: { nome: string } | null; fabricante?: string | null; numeroSerie?: string | null;
+  /** Item 17: a sala e o bloco do cadastro (o `local` de retrato antigo já traz os dois) */ ambiente?: string | null; setor?: string | null; marca?: string | null;
+}, busca: string, /** Item 17: o código do QR da etiqueta */ qr?: string | null): boolean {
+  const palavras = normalizar(busca).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   if (!palavras.length) return true;
-  const alvo = normalizar([e.titulo, e.tag, e.local, e.tipo?.nome, e.fabricante, e.numeroSerie].filter(Boolean).join(" "));
-  return palavras.every((p) => alvo.includes(p));
+  const alvo = normalizar([e.titulo, e.tag, e.local, e.ambiente, e.setor, e.tipo?.nome, e.fabricante, e.marca, e.numeroSerie, qr].filter(Boolean).join(" "))
+    .split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return palavras.every((p) => alvo.some((w) => (p.length === 1 ? w === p : w.startsWith(p))));
 }
 
 /** O produto do catálogo de um material previsto (a chave é "p:<produto>|<unidade>"); null = linha livre */

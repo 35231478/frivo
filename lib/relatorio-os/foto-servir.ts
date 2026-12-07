@@ -64,6 +64,9 @@ async function doArquivo(e: EscopoFotoLink, l: { conteudo: string; chaveArquivo:
   return bytes?.length ? { ok: true, bytes } : l.chaveArquivo ? { ok: false, motivo: "indisponivel" } : SEM_FOTO;
 }
 
+/** Revisão do relatório ao cliente: a foto que o escritório tirou do relatório não abre pelo link */
+const NAO_TIRADA = { OR: [{ noRelatorio: null }, { noRelatorio: true }] };
+
 /** Os bytes ORIGINAIS da foto `ref`, só se ela for do escopo; a miniatura já pronta no armazenamento quando há */
 export async function fonteDaFoto(ref: string, e: EscopoFotoLink, tam: TamanhoFoto): Promise<Fonte> {
   const r = lerRefFoto(ref);
@@ -71,7 +74,7 @@ export async function fonteDaFoto(ref: string, e: EscopoFotoLink, tam: TamanhoFo
   const atividade = ondeAtividade(e);
   switch (r.origem) {
     case "fa": {
-      const l = await prisma.fotoAtendimento.findFirst({ where: { id: r.id, empresaId: e.empresaId, atividade }, select: SELECT_LEITURA_FOTO_ATENDIMENTO });
+      const l = await prisma.fotoAtendimento.findFirst({ where: { id: r.id, empresaId: e.empresaId, atividade, ...NAO_TIRADA }, select: SELECT_LEITURA_FOTO_ATENDIMENTO });
       if (!l) return SEM_FOTO;
       // miniatura: a do armazenamento quando existe (servida como está); senão, a foto, reduzida aqui
       const pronta = tam === "mini" && !!l.chaveMiniatura;
@@ -88,7 +91,11 @@ export async function fonteDaFoto(ref: string, e: EscopoFotoLink, tam: TamanhoFo
     }
     case "ax": {
       const l = await prisma.osAnexo.findFirst({
-        where: { id: r.id, ordemServicoId: e.ordemServicoId, ordemServico: { empresaId: e.empresaId }, tipo: { startsWith: "image/" }, atividade: { is: atividade } },
+        where: {
+          id: r.id, ordemServicoId: e.ordemServicoId, ordemServico: { empresaId: e.empresaId }, tipo: { startsWith: "image/" }, atividade: { is: atividade },
+          // A mesma regra do relatório (lib/relatorio-os/fotos › fotoNoRelatorio): marcada, ou de equipamento e não tirada
+          OR: [{ noRelatorio: true }, { noRelatorio: null, equipamentoId: { not: null } }],
+        },
         select: { conteudo: true, chaveArquivo: true, tipo: true },
       });
       return l ? doArquivo(e, l) : SEM_FOTO;
@@ -105,7 +112,7 @@ export async function fonteDaFoto(ref: string, e: EscopoFotoLink, tam: TamanhoFo
       return l ? doArquivo(e, l) : SEM_FOTO;
     }
     case "sa": {
-      const l = await prisma.servicoAdicionalFoto.findFirst({ where: { id: r.id, empresaId: e.empresaId, servico: { atividade } }, select: { url: true } });
+      const l = await prisma.servicoAdicionalFoto.findFirst({ where: { id: r.id, empresaId: e.empresaId, servico: { atividade }, ...NAO_TIRADA }, select: { url: true } });
       return doDataUrl(l?.url);
     }
     case "eq": {

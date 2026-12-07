@@ -136,7 +136,9 @@ describe("app: pausada", () => {
     const { FaixaPausa } = await import("@/components/tecnico/pausa");
     const registrar = vi.fn(async () => {});
     await montar(createElement(FaixaPausa, { x: tela({ pausa: pausa(true) }), registrar }));
-    expect($("[data-texto-pausada]")!.textContent).toBe("Pausada — Falta de peça/material — há 2 h 5 min");
+    // A18: sem travessão — "Pausada", o motivo e há quanto tempo, separados por peso (e cinza: a pausa não é alerta)
+    expect([...$("[data-texto-pausada]")!.children].map((s) => s.textContent)).toEqual(["Pausada", "Falta de peça/material", "há 2 h 5 min"]);
+    expect($("[data-pausada]")!.className).not.toMatch(/atencao|atrasado/);
     expect($("[data-observacao-pausa]")!.textContent).toBe("peça amanhã");
     expect($("[data-pausada]")!.getAttribute("data-pausada")).toBe("impedimento");
     expect(document.body.textContent).toContain("O escritório foi avisado.");
@@ -179,8 +181,10 @@ describe("telas: onde a pausa aparece", () => {
     expect(mo).toContain("<FaixaPausa x={x} registrar={registrar} semRetomar />");
     expect(mo).toContain("{podePausar(x) && <BotaoPausar r={r} x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}");
     // PR C: o estado do topo vem da regra única da linha (estadoDaLinha → "Pausada"), com o ponto de cor e o rótulo
-    expect(mo).toContain('pausada: !!x.pausa && status === "EM_ANDAMENTO"');
-    expect(mo).toContain("<PontoEstado tom={est.tom} rotulo={est.rotulo} data-status={status} />");
+    // A18: o motivo vai junto do "Pausada" (cinza) e o ponto só pulsa com o cronômetro correndo (est.pulsa)
+    expect(mo).toContain('const pausada = !!x.pausa && status === "EM_ANDAMENTO";');
+    expect(mo).toContain("estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? \"antes\", status, pausada, prazo: c.prazo, agora })");
+    expect(mo).toContain("<PontoEstado tom={est.tom} rotulo={est.rotulo} pulsa={est.pulsa} detalhe={pausada ? x.pausa?.motivo : null} className=\"self-center\" data-status={status} />");
     const ex = lerArq("components/tecnico/execucao.tsx");
     expect(ex).toContain("const concluirNoMenu = !so && !x.pausa && !x.naoConcluida && acao.tipo !== \"concluir\" ? abrirConcluir : null;");
     const regras = lerArq("lib/tecnico/acao-os.ts");

@@ -10,10 +10,16 @@ const ESTILO = {
   vencida: { classe: "bg-surface-linha text-ink-muted", Icone: ShieldX },
 } as const;
 
-/** A garantia em texto, na linha da lista (docs/padrao-visual-app-tecnico.md): sem pílula nem ícone. */
-const TEXTO = { vigente: "text-success-700", vencendo: "text-atencao-texto", vencida: "text-ink-muted" } as const;
+/**
+ * A garantia em texto, na linha da lista (docs/padrao-visual-app-tecnico.md): sem pílula nem ícone. A18: o verde é do
+ * concluído e do "Em andamento" — a garantia em vigor fica em texto escuro; vencendo é prazo (âmbar); vencida, apagada.
+ */
+const TEXTO = { vigente: "text-ink", vencendo: "text-atencao-texto", vencida: "text-ink-muted" } as const;
 
-/** Selo da garantia do equipamento ("Em garantia até …"); sem garantia cadastrada, nada. `texto`: só o texto colorido. */
+/**
+ * Selo da garantia do equipamento ("Em garantia até …"); sem garantia cadastrada, nada. `texto`: só o texto colorido.
+ * No app do técnico, sempre em texto (A18: sem pílula); a pílula fica para quem ainda a pede fora do app.
+ */
 export function SeloGarantia({ fim, className, texto }: { fim?: string | null; className?: string; texto?: boolean }) {
   const s = seloGarantia(fim);
   if (!s) return null;
