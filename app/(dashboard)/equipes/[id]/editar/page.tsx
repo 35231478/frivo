@@ -6,6 +6,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui/page-header";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
+import { StatusPill } from "@/components/ui/status-pill";
+import { Dica } from "@/components/ui/dica";
 import { EquipeForm } from "@/components/forms/equipe-form";
 
 export const metadata: Metadata = { title: "Editar equipe" };
@@ -29,13 +31,16 @@ export default async function EditarEquipePage({ params, searchParams }: { param
     <div className="max-w-3xl mx-auto">
       <PageHeader
         title="Editar equipe" description={equipe.nome} backHref={voltar}
-        actions={<InativarRegistro url={`/api/equipes/${equipe.id}`} modulo="equipes" acaoReativar="gerenciar" variante="botao" ativo={equipe.status === "ATIVA"} nome={equipe.nome} entidade="equipe" feminino />}
+        actions={<>
+          {equipe.status !== "ATIVA" && (
+            <span data-aviso-inativo className="inline-flex items-center gap-1">
+              <StatusPill tom="previsto">Inativa</StatusPill>
+              <Dica rotulo="Inativa" texto="Fora do montador e dos seletores. Reativar volta a mostrar." />
+            </span>
+          )}
+          <InativarRegistro url={`/api/equipes/${equipe.id}`} modulo="equipes" acaoReativar="gerenciar" variante="botao" ativo={equipe.status === "ATIVA"} nome={equipe.nome} entidade="equipe" feminino />
+        </>}
       />
-      {equipe.status !== "ATIVA" && (
-        <div data-aviso-inativo className="mb-4 bg-surface-page border border-surface-border text-ink rounded-card px-4 py-3 text-sm">
-          Esta equipe está <strong>inativa</strong> e não aparece na lista padrão. Use “Reativar” para voltar a usá-la.
-        </div>
-      )}
       <ProtegerSaida><EquipeForm key={equipe.status} initialData={equipe} voltarPara={voltar} /></ProtegerSaida>
     </div>
   );

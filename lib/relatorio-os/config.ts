@@ -43,6 +43,8 @@ export const SECOES_RELATORIO = [
  */
 export const SECOES_ATIVIDADE = [
   { id: "situacaoEquipamento", modelo: null, label: "Situação por equipamento", dica: "Normal, atenção ou parado, com o que foi encontrado e o que cada equipamento precisa. Vai no resumo do topo e no bloco do equipamento." },
+  // Anotação 07/12: a foto de perfil de cada técnico presente, ao lado do nome e da função, em "Quem atendeu"
+  { id: "fotoQuemAtendeu", modelo: null, label: "Foto de quem atendeu", dica: "A foto de perfil de cada técnico presente, ao lado do nome e da função. Sem foto no cadastro, as iniciais. Desligada, só os nomes." },
   { id: "acompanhante", modelo: null, label: "Quem acompanhou no local", dica: "Nome e função de quem acompanhou o serviço pelo cliente." },
   { id: "conclusao", modelo: null, label: "Conclusão e próximo passo", dica: "Sai das situações dos equipamentos (ex.: 31 funcionando, 1 parado e o que ele tem; próximo passo: orçamento de reparo). O escritório pode escrever outro na OS, aba Relatórios." },
   // R12 (REL-4453): o "Produto aplicado" sai em qualquer tipo de OS que tenha produto com registro lançado ou informado
@@ -76,6 +78,7 @@ export const CONFIG_RELATORIO_PADRAO: ConfigRelatorioOs = {
   executadoPor: { ativo: true, cliente: true },
   // R4: relatório da atividade
   situacaoEquipamento: { ativo: true, cliente: true },
+  fotoQuemAtendeu: { ativo: true, cliente: true },
   acompanhante: { ativo: true, cliente: true },
   conclusao: { ativo: true, cliente: true },
   higienizacaoProduto: { ativo: true, cliente: true },

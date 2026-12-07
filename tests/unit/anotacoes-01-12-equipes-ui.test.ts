@@ -4,7 +4,8 @@
  *  - "Equipes" saiu do menu (Colaboradores, Desempenho e App do colaborador continuam);
  *  - Colaboradores tem o botão "Equipes", que abre a gaveta lateral com o montador (GET /api/equipes/montador);
  *    ?equipes=1 (o endereço antigo do montador) abre direto e fechar limpa o endereço;
- *  - mover pessoa entre equipes e definir o líder SEM arrastar ("Mover para…", coroa), e salvar a composição;
+ *  - mover pessoa entre equipes e definir o líder SEM arrastar (menu ⋮ de cada membro, "+" de cada colaborador),
+ *    e salvar a composição (varredura 07/12: sem coroa, o líder tem o selo "Líder");
  *  - teclado: as pessoas são alças focáveis do arrastar (KeyboardSensor) com instruções em português; o Esc de um
  *    arrastar pelo teclado não fecha a gaveta (a gaveta ignora o Esc já tratado);
  *  - quem só visualiza vê a gaveta sem mexer.
@@ -62,7 +63,12 @@ const $$ = (sel: string, dentro: ParentNode = document) => [...dentro.querySelec
 const clicar = async (el: Element | null | undefined) => { expect(el, "elemento a clicar").toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 const botao = (t: string, dentro: ParentNode = document) => [...dentro.querySelectorAll("button")].filter((b) => txt(b) === t).at(-1) ?? null;
 const membros = (eq: string) => $$(`[data-equipe="${eq}"] [data-membro]`).map((m) => m.getAttribute("data-membro"));
-const lider = (eq: string) => $(`[data-lider-zona="${eq}"] [data-membro]`)?.getAttribute("data-membro") ?? null;
+const lider = (eq: string) => $(`[data-equipe="${eq}"] [data-membro][data-lider]`)?.getAttribute("data-membro") ?? null;
+/** Abre o menu ⋮ de um membro (ou o "+" de um colaborador) e clica no item */
+async function noMenu(gatilho: Element | null | undefined, item: string) {
+  await clicar(gatilho);
+  await clicar($(`[data-menu-acoes] [data-item="${item}"]`));
+}
 
 async function montar(el: ReactElement, permissoes: Permissoes) {
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
@@ -127,24 +133,27 @@ describe("gaveta Equipes na tela de Colaboradores", () => {
     expect(nav.replace).toHaveBeenCalledWith("/colaboradores?q=ana", { scroll: false });
   });
 
-  it("mover entre equipes e definir o líder sem arrastar; salvar manda a composição", async () => {
+  it("mover entre equipes e definir o líder sem arrastar (menu ⋮); salvar manda a composição", async () => {
     await abrirColaboradores();
     await clicar($("[data-abrir-equipes]"));
-    // Bia: Alfa → Beta, como líder de Beta (a coroa do diálogo)
-    await clicar($('[data-equipe="eqA"] [data-mover-membro="t2"]'));
-    const dialogo = $('[data-escolher-equipe][data-modo="mover"]')!;
-    expect(txt(dialogo)).toContain("Mover Bia Exemplo para");
-    expect($$("[data-destino]", dialogo).map((b) => b.getAttribute("data-destino"))).toEqual(["eqB"]); // a própria equipe não aparece
-    await clicar($('[data-destino-lider="eqB"]', dialogo));
+    // Bia: Alfa → Beta; o menu só oferece as outras equipes
+    await clicar($('[data-acoes-membro="t2"]'));
+    expect($$("[data-menu-acoes] [data-item^='mover-']").map((b) => b.getAttribute("data-item"))).toEqual(["mover-eqB"]);
+    await clicar($('[data-menu-acoes] [data-item="mover-eqB"]'));
     expect(membros("eqA")).toEqual(["t1"]);
+    // em Beta, Bia vira líder pelo menu
+    await noMenu($('[data-equipe="eqB"] [data-acoes-membro="t2"]'), "lider");
     expect(lider("eqB")).toBe("t2");
-    // Caio (sem equipe): "+" do quadro → Alfa
-    await clicar($('[data-colab-pool="t3"] button[aria-label="Adicionar Caio Exemplo a uma equipe"]'));
-    await clicar($('[data-escolher-equipe][data-modo="adicionar"] [data-destino="eqA"]'));
+    expect(txt($('[data-equipe="eqB"] [data-membro="t2"] [data-selo-lider]'))).toBe("Líder");
+    // Caio (sem equipe): "+" da lista → Alfa; a equipe em que já está vem desabilitada
+    await noMenu($('[data-colab-pool="t3"] button[aria-label="Adicionar Caio Exemplo a uma equipe"]'), "adicionar-eqA");
     expect(membros("eqA")).toEqual(["t1", "t3"]);
+    await clicar($('[data-colab-pool="t3"] button[aria-label="Adicionar Caio Exemplo a uma equipe"]'));
+    expect($('[data-menu-acoes] [data-item="adicionar-eqA"]')!.hasAttribute("data-desabilitado")).toBe(true);
+    await clicar($("[data-menu-acoes] [data-item='adicionar-eqB']"));
+    await noMenu($('[data-equipe="eqB"] [data-acoes-membro="t3"]'), "tirar");
     // o líder também se move: João sai de Alfa (que fica sem líder)
-    await clicar($('[data-lider-zona="eqA"] [data-mover-membro="t1"]'));
-    await clicar($('[data-escolher-equipe] [data-destino="eqB"]'));
+    await noMenu($('[data-equipe="eqA"] [data-acoes-membro="t1"]'), "mover-eqB");
     expect(lider("eqA")).toBeNull();
     expect(membros("eqB")).toEqual(["t2", "t1"]);
 
@@ -185,7 +194,8 @@ describe("gaveta Equipes na tela de Colaboradores", () => {
     await abrirColaboradores(montarPermissoes({ equipes: ["visualizar"] }));
     await clicar($("[data-abrir-equipes]"));
     expect($("[data-somente-leitura]")).toBeTruthy();
-    expect($("[data-mover-membro]")).toBeNull();
+    expect($("[data-acoes-membro]")).toBeNull();
+    expect($('button[aria-label^="Adicionar "]')).toBeNull();
     expect($("[data-barra-montador]")).toBeNull();
     expect($("[data-ficha-equipe]")).toBeNull();
     expect($("[data-novo-colaborador]")).toBeNull();

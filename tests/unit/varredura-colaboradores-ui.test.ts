@@ -1,0 +1,192 @@
+// @vitest-environment happy-dom
+/**
+ * Varredura de profissionalização (operacional), grupo Colaboradores e equipes — a tela:
+ *  - lista vazia sem filtro: o botão "Novo colaborador" no próprio vazio (quem gerencia); com filtro, "Limpar filtros";
+ *  - ficha: os textos fixos foram para o (i) (veículo padrão, competências, acesso ao app, assinatura, pagamento);
+ *  - competências: "Carregando…" até a lista chegar (antes dizia "nenhum tipo cadastrado");
+ *  - inativo (colaborador e equipe): selo no cabeçalho, sem a faixa de explicação;
+ *  - a ficha lê só os campos do formulário (banco, PIX, admissão, salário e GPS ficam fora);
+ *  - as listas mandam a foto como endereço, nunca o base64; a lista e a ficha juntam as consultas.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement, type ReactElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { montarPermissoes, type Permissoes } from "@/lib/permissoes";
+import { FORA_DA_FICHA, SELECT_FICHA_COLABORADOR } from "@/lib/colaborador/ficha";
+import { DICA_CAMPO } from "@/lib/colaborador/funcao";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+vi.setConfig({ testTimeout: 30_000 });
+
+const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), busca: "" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: nav.replace, back: () => {} }),
+  usePathname: () => "/colaboradores", useSearchParams: () => new URLSearchParams(nav.busca),
+  redirect: (url: string) => { throw new Error(`REDIRECT ${url}`); },
+}));
+
+const RAIZ = path.resolve(__dirname, "../..");
+const fonte = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
+
+let root: Root | null = null;
+let caixa: HTMLDivElement | null = null;
+let liberarTipos: (() => void) | null = null;
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url === "/api/tipos-os") await new Promise<void>((r) => { liberarTipos = r; });
+    const corpo = url === "/api/tipos-os" ? [{ id: "to1", nome: "Preventiva", cor: "#0EA5E9", ativo: true }] : [];
+    return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
+  }));
+});
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); root = null; caixa = null; liberarTipos = null; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+
+const esperar = () => act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)); });
+const txt = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const $ = <T extends Element = HTMLElement>(sel: string, dentro: ParentNode = document) => dentro.querySelector(sel) as T | null;
+const clicar = async (el: Element | null | undefined) => { expect(el, "elemento a clicar").toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+
+async function montar(el: ReactElement, permissoes: Permissoes) {
+  const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+  const { Avisos } = await import("@/components/ui/avisos");
+  caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+  await act(async () => { root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: [createElement("div", { key: "tela" }, el), createElement(Avisos, { key: "avisos" })] })); });
+  await esperar();
+}
+
+const GERENCIA = montarPermissoes({ equipes: ["visualizar", "gerenciar"] });
+async function listaVazia(filtros: Record<string, unknown> = {}, permissoes = GERENCIA) {
+  const { ColaboradoresListaClient } = await import("@/app/(dashboard)/colaboradores/colaboradores-lista-client");
+  const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
+  const FILTROS = { q: "", status: "ativo", funcoes: [], cargo: "", equipe: "", aviso: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50, ...filtros };
+  const RESUMO = { ativos: 0, inativos: 0, tecnicos: 0, semEquipe: 0, ausentes: 0, docVencido: 0, docVencendo: 0 };
+  await montar(createElement(SelecaoMassaProvider, { entidade: "colaboradores", idsPagina: [], total: 0, children: createElement(ColaboradoresListaClient, {
+    itens: [], total: 0, filtros: FILTROS as any, opcoes: { funcoes: [], cargos: [], equipes: [] }, resumo: RESUMO,
+  }) }), permissoes);
+}
+
+describe("lista vazia", () => {
+  it("sem filtro, quem gerencia tem o botão 'Novo colaborador' no vazio, e ele abre o cadastro", async () => {
+    await listaVazia();
+    const b = $("[data-vazio-novo]");
+    expect(txt(b)).toBe("Novo colaborador");
+    expect(document.body.textContent).not.toContain("Cadastre o primeiro colaborador");
+    await clicar(b);
+    expect(document.querySelector("[role='dialog']")).toBeTruthy();
+  });
+
+  it("com filtro: 'Limpar filtros', sem o botão de cadastro", async () => {
+    await listaVazia({ q: "zzz" });
+    expect($("[data-vazio-novo]")).toBeNull();
+    expect(document.body.textContent).toContain("Ajuste a busca ou os filtros.");
+  });
+
+  it("quem só visualiza não vê o botão", async () => {
+    await listaVazia({}, montarPermissoes({ equipes: ["visualizar"] }));
+    expect($("[data-vazio-novo]")).toBeNull();
+  });
+});
+
+describe("ficha do colaborador", () => {
+  const COLAB = {
+    id: "t1", nome: "João Exemplo", cpf: "11144477735", telefone: "19999990000", tipo: "TECNICO_CAMPO", tipoEquipe: "CAMPO",
+    statusColaborador: "ATIVO", ativo: true, especialidades: [], competencias: [], jornadaFaixas: [], jornadaDias: [],
+  };
+  async function ficha() {
+    const { ColaboradorForm } = await import("@/components/forms/colaborador-form");
+    await montar(createElement(ColaboradorForm, { initialData: COLAB }), GERENCIA);
+  }
+
+  it("competências: 'Carregando…' até a lista chegar; depois, os tipos (nunca o falso 'nenhum tipo')", async () => {
+    await ficha();
+    await clicar($("[data-aba='competencias']"));
+    expect(txt($("[data-competencias-carregando]"))).toBe("Carregando…");
+    expect($("[data-competencias-vazio]")).toBeNull();
+    await act(async () => { liberarTipos?.(); });
+    await esperar();
+    expect($("[data-competencias-carregando]")).toBeNull();
+    expect($("[data-competencia='to1']")).toBeTruthy();
+  });
+
+  it("os textos fixos foram para o (i)", async () => {
+    await ficha();
+    await clicar($("[data-aba='competencias']"));
+    expect(document.body.textContent).not.toContain("Tipos de OS que este colaborador pode executar");
+    const form = fonte("components/forms/colaborador-form.tsx");
+    expect(form).toContain('dica="Tipos de OS que este colaborador executa. Só eles são sugeridos ao criar a OS."');
+    expect(form).toContain('dica="Vem preenchido na OS que este colaborador executa. Dá para trocar na OS."');
+    expect(form).not.toContain("Opcional — puxado automaticamente");
+    expect(form).toContain('<FormSection title="Acesso ao app" dica=');
+    expect(fonte("components/forms/acesso-app-colaborador.tsx")).not.toContain("Dá a este colaborador um login");
+    for (const arq of ["components/colaborador/assinatura-colaborador.tsx", "components/colaborador/dados-pagamento.tsx"]) {
+      const src = fonte(arq);
+      expect(src).toContain("<Dica rotulo=");
+      expect(src).not.toMatch(/<p className="text-xs text-ink-muted mb-4">/);
+    }
+  });
+
+  it("'Usa o app de campo' não fala mais da aba Campo (saiu de Equipes)", () => {
+    expect(DICA_CAMPO).toBe("Aparece no mapa e entre quem executa a OS.");
+  });
+});
+
+describe("o que a ficha lê e manda ao navegador", () => {
+  it("o select da ficha não pede banco, PIX, admissão, salário, assinatura nem GPS", () => {
+    for (const campo of FORA_DA_FICHA) expect(Object.keys(SELECT_FICHA_COLABORADOR), campo).not.toContain(campo);
+    // e pede tudo o que o formulário usa
+    const form = fonte("components/forms/colaborador-form.tsx");
+    const usados = [...new Set([...form.matchAll(/initialData\??\.(\w+)/g)].map((m) => m[1]))];
+    for (const campo of usados) expect(Object.keys(SELECT_FICHA_COLABORADOR), campo).toContain(campo);
+  });
+
+  it("a página da ficha usa o select (sem include do cadastro inteiro) e junta as consultas", () => {
+    const src = fonte("app/(dashboard)/colaboradores/[id]/editar/page.tsx");
+    expect(src).toContain("select: SELECT_FICHA_COLABORADOR");
+    expect(src).not.toMatch(/include:\s*\{\s*competencias/);
+    expect(src).not.toContain("...semSalario");
+    // a detecção de "sem notificação" olha só este colaborador
+    expect(src).toContain("colaboradoresSemNotificacao(empresaId, new Date(), colaborador.id)");
+    expect(src).not.toMatch(/await temModulo\(/);
+  });
+
+  it("inativo: selo no cabeçalho, sem a faixa de explicação (colaborador e equipe)", () => {
+    const colab = fonte("app/(dashboard)/colaboradores/[id]/editar/page.tsx");
+    expect(colab).toContain('<StatusPill tom="previsto">Inativo</StatusPill>');
+    expect(colab).not.toContain("não aparece nas listas nem nos seletores de técnico");
+    const equipe = fonte("app/(dashboard)/equipes/[id]/editar/page.tsx");
+    expect(equipe).toContain('<StatusPill tom="previsto">Inativa</StatusPill>');
+    expect(equipe).not.toContain("não aparece na lista padrão");
+  });
+
+  it("as listas de colaboradores e de equipes mandam a foto como endereço", () => {
+    const tecnicos = fonte("app/api/tecnicos/route.ts");
+    expect(tecnicos).toContain("comFotoPorEndereco(tecnicos)");
+    expect(tecnicos).not.toMatch(/crea: true, avatar: true/);
+    const equipes = fonte("app/api/equipes/route.ts");
+    expect(equipes).not.toMatch(/avatar: true/);
+    expect(equipes).toContain("urlFotoColaborador(");
+  });
+
+  it("anotação 07/12: sem o símbolo de coroa; o líder tem o selo de texto 'Líder'", () => {
+    for (const arq of ["app/(dashboard)/colaboradores/colaboradores-lista-client.tsx", "components/equipes/equipes-view.tsx", "components/equipes/montador-equipes.tsx"]) {
+      expect(fonte(arq), arq).not.toContain("Crown");
+    }
+  });
+
+  it("anotação 07/12: no quadro de equipes o nome não é cortado e há menu para mover sem arrastar", () => {
+    const src = fonte("components/equipes/montador-equipes.tsx");
+    expect(src).not.toMatch(/max-w-\[130px\] truncate/);
+    expect(src).not.toMatch(/text-sm text-ink truncate">\{c\.nome\}/);
+    expect(src).toContain("break-words");
+    expect(src).toContain("Soltar em {e.nome}");
+    expect(src).toContain("Soltar aqui tira da equipe");
+    expect(src).toContain("<MenuAcoes");
+  });
+
+  it("a lista de colaboradores roda em três rodadas (não cinco em fila)", () => {
+    const src = fonte("app/(dashboard)/colaboradores/page.tsx");
+    expect(src.match(/await Promise\.all\(/g)?.length).toBe(3);
+    expect(src).not.toMatch(/const semNotif = await/);
+  });
+});
