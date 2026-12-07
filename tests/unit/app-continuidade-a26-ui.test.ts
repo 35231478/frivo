@@ -244,6 +244,14 @@ describe("o equipamento já feito em outra atividade da OS", () => {
     const fila = await banco.fila();
     expect(fila.map((q: any) => [q.seq === o.seq, q.estado, q.refazer, q.conflitos ?? null])).toEqual([[true, "pendente", ["eqC"], null]]);
   });
+
+  it("feito depois do retrato (o aparelho não tinha o selo): o porquê vem da recusa, com o nome da anterior quando é ela", async () => {
+    await motor.registrar([{ tipo: "vincular", atividadeId: "aA", equipamentoIds: ["eqD"] }]);
+    const [o] = await banco.fila();
+    await banco.atualizar([{ ...o, estado: "erro", status: 409, erro: "x", conflitos: [{ equipamentoId: "eqD", atividadeId: "aZ", tipo: "ATENDIDO" }] }]);
+    await abrir();
+    expect(texto($("[data-recusa-vinculo] [data-conflito] span.block"))).toBe("Já atendido em Preventiva de novembro");
+  });
 });
 
 describe("Recado para a próxima equipe", () => {

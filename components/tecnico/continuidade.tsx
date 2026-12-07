@@ -127,7 +127,10 @@ export function RecusasDeVinculo({ r, x, fila }: { r: RetratoAtividade; x: Execu
   const recusadas = fila.filter((o) => o.atividadeId === x.atividade.id && conflitosDaFila(o));
   if (!recusadas.length) return null;
   const feitos = feitosPorEquipamento(r.continuidade);
-  const nome = (id: string) => semTravessao(x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo
+  // Feito depois do retrato: o nome da atividade só se for a anterior que o aparelho já conhece
+  const ant = r.continuidade?.anterior;
+  const atividadeDe = (id: string) => (ant?.id === id ? semTravessao(ant.titulo) : null);
+  const nome =(id: string) => semTravessao(x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo
     ?? r.equipamentosUnidade.find((u) => u.id === id)?.titulo ?? "Equipamento");
   async function resolver(o: OperacaoFila, decisao: "refazer" | "deixar") {
     if (!motor) return;
@@ -155,7 +158,7 @@ export function RecusasDeVinculo({ r, x, fila }: { r: RetratoAtividade; x: Execu
             return (
               <p key={c.equipamentoId} className="text-base" data-conflito={c.tipo}>
                 <span className="font-semibold">{nome(c.equipamentoId)}</span>
-                <span className="block text-sm">{f && f.tipo === c.tipo ? `${textoSelo(f)}, em ${semTravessao(f.atividade)}` : textoConflito(c, null)}</span>
+                <span className="block text-sm">{f && f.tipo === c.tipo ? `${textoSelo(f)}, em ${semTravessao(f.atividade)}` : textoConflito(c, atividadeDe(c.atividadeId))}</span>
               </p>
             );
           })}
