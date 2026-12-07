@@ -908,7 +908,10 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     // Item 17: a pendência é o cartão do equipamento (a sala como título) com o que falta embaixo
     const pendencia = $("[data-pendencias] [data-pendencia-concluir=eqA]")!;
     expect(pendencia.querySelector("[data-sala-equip]")!.textContent).toBe("Sala 1");
-    expect(pendencia.querySelector("[data-falta-concluir]")!.textContent).toContain("item sem resposta");
+    // g2-40: "Falta para concluir" e um item por linha, em texto escuro (não vermelho)
+    expect($("[data-titulo-pendencias]")!.textContent).toBe("Falta para concluir");
+    expect([...pendencia.querySelectorAll("[data-falta-item]")].map((s) => s.textContent)).toEqual(["1 item sem resposta (“Pressão de sucção”)", "Foto em “Limpeza dos filtros”"]);
+    expect(pendencia.querySelector("[data-falta-item]")!.className).not.toMatch(/atrasado/);
     expect(pendencia.querySelector("[data-qr-equip]")!.textContent).toContain("0007");
     expect(pendencia.querySelector("[data-tag-equip]")).toBeNull();
     expect($("[data-confirmar-conclusao]")).toBeNull();

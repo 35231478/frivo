@@ -168,7 +168,9 @@ describe("A24: encerrada com fotos da câmera rápida por conferir", () => {
     await guardaDo(banco).adicionar("aA", { id: "rapida-foto-1", em: Date.now(), momento: "ANTES", qr: null } as any, "data:image/jpeg;base64,/9j/R");
     await abrir(retrato({ status: "CONCLUIDA" }));
     await esperarAte(() => !!$("[data-conferir-encerrada]"), "aviso da conferência");
-    expect(texto($("[data-conferir-encerrada]"))).toContain("1 foto da câmera rápida ficou sem equipamento");
+    // g2-70: a linha curta com "Ver"
+    expect(texto($("[data-texto-conferir-encerrada]"))).toBe("1 foto sem equipamento.");
+    expect(texto($("[data-conferir-so-descartar]"))).toBe("Ver");
     expect($("[data-acao-principal]")).toBeNull(); // encerrada: sem botão principal
     await clicar($("[data-conferir-so-descartar]"));
     await esperarAte(() => !!$("[data-descartar-grupo]"), "conferência aberta");
@@ -185,8 +187,8 @@ describe("A26: concluída por outro técnico", () => {
     await abrir(retrato({ status: "CONCLUIDA" }));
     const f = $("[data-somente-leitura-faixa]");
     expect(texto(f)).toContain("Atividade concluída por outro técnico ou pelo escritório.");
-    expect(texto(f)).toContain("1 gravação deste aparelho não entrou");
-    expect(texto(f)).not.toContain("no aparelho (a enviar)");
+    expect(texto(f)).toContain("1 gravação deste celular não entrou"); // g2-19
+    expect(texto(f)).not.toContain("no celular (a enviar)");
   });
 });
 

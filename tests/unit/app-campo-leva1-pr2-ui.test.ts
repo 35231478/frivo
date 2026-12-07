@@ -204,7 +204,7 @@ describe("concluir com tempo suspeito", () => {
     await esperarAte(() => !!$("[data-termino]"), "bloco do término");
     expect($('[data-opcao-termino="sugerido"]')!.getAttribute("aria-checked")).toBe("true");
     expect(texto($('[data-opcao-termino="sugerido"]'))).toBe("11:40 · última gravação");
-    expect(texto($('[data-opcao-termino="agora"]'))).toBe("15:00 · agora");
+    expect(texto($('[data-opcao-termino="agora"]'))).toBe("15:00"); // g2-45: sem o "· agora"
     await clicar($("[data-confirmar-conclusao]"));
     const [c] = await gravadas("concluir");
     expect(c.dados).toEqual({ terminoEm: new Date(br(`${HOJE} 11:40`)).toISOString(), resumo: RESUMO_AUTOMATICO });

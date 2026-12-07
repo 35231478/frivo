@@ -9,6 +9,7 @@ import { mexido, naoAtendido } from "@/lib/tecnico/offline/estado";
 import { situacaoNaTela } from "@/lib/tecnico/situacao-equipamento";
 import { contagemDoEquipamento, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
 import { textoFaltaFotos } from "@/lib/tecnico/fotos-minimas";
+import { textoFaltas, type FaltasEquipamento } from "@/lib/execucao/pendencias";
 
 export type EstadoEquipamento = "a-fazer" | "andamento" | "feito" | "atencao" | "parado" | "nao-atendido";
 
@@ -42,6 +43,20 @@ export function estadoDoEquipamento(e: EquipamentoTela): EstadoEquipamento {
  * que conta como feito não muda (estadoDoEquipamento); só o que já era calculado passa a aparecer na lista. Vazio = nada
  * a mostrar (a fazer, não atendido, ou feito e completo). Com as duas faltas, as duas linhas (o checklist primeiro).
  */
+/**
+ * g2-40: o que falta num equipamento na trava do Concluir, UM item por linha e com a primeira letra maiúscula ("Foto em
+ * “Dreno desobstruído”", "Observação em …", "O que está acontecendo"). O texto de cada parte é o mesmo do escritório
+ * (lib/execucao/pendencias › textoFaltas, chamado parte a parte): só a quebra muda.
+ */
+export function faltasEmLinhas(f: FaltasEquipamento): string[] {
+  const vazio: FaltasEquipamento = { semResposta: [], semFoto: [], semObservacao: [], formulario: null };
+  const partes: FaltasEquipamento[] = [
+    { ...vazio, semResposta: f.semResposta }, { ...vazio, semFoto: f.semFoto }, { ...vazio, semObservacao: f.semObservacao },
+    { ...vazio, formulario: f.formulario }, { ...vazio, situacao: f.situacao },
+  ];
+  return partes.map(textoFaltas).filter(Boolean).map((t) => t.charAt(0).toUpperCase() + t.slice(1));
+}
+
 export function faltaNoAtendido(e: EquipamentoTela): string[] {
   if (!e.feito || naoAtendido(e)) return [];
   const faltas: string[] = [];

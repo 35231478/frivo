@@ -68,8 +68,9 @@ describe("quem conta no Faltam N", () => {
     expect(tituloFaltamAoConcluir(3)).toBe("Faltam 3");
     expect(tituloFaltamAoConcluir(1)).toBe("Falta 1");
     expect(tituloFaltamAoConcluir(3)).toBe(textoFaltam(3));
-    expect(ROTULO_SEGUIR_PARA_CONCLUIR).toBe("Seguir para concluir");
-    expect(DICA_FALTAM_AO_CONCLUIR).toMatch(/não atendidos/);
+    // g2-39
+    expect(ROTULO_SEGUIR_PARA_CONCLUIR).toBe("Continuar");
+    expect(DICA_FALTAM_AO_CONCLUIR).toBe("Entram no relatório como não atendidos. Toque num deles para abrir.");
   });
 });
 

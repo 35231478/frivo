@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest";
 import {
   FOTOS_MINIMAS_PADRAO, comFaltaDeFotos, detalheHistoricoFotos, faltaFotos, fotosMinimasDoTipo, fotosMinimoSchema, listaSalas, msgSemPermissaoFotos,
-  regraDeFotos, salasSemFotos, textoFaltaFotos, textoRegra,
+  regraDeFotos, salasSemFotos, textoFaltaFotos, textoRegra, textoPedidoFotos, DICA_FOTOS_MINIMAS, DICA_SEM_PERMISSAO_FOTOS, ROTULO_TIRAR_AS_FOTOS,
 } from "@/lib/tecnico/fotos-minimas";
 import { contarAndamento } from "@/lib/tecnico/topo-os";
 import { estadoDoEquipamento, faltaNoAtendido } from "@/lib/tecnico/estado-do-equipamento";
@@ -83,6 +83,14 @@ describe("o que falta no equipamento", () => {
     expect(textoFaltaFotos(faltaFotos([foto("DEPOIS")], { antes: 1, depois: 3 })!)).toBe("Sem foto de antes e faltam 2 fotos de depois");
     expect(textoRegra({ antes: 1, depois: 1 })).toBe("1 de antes e 1 de depois por equipamento");
     expect(textoRegra({ antes: 0, depois: 2 })).toBe("2 de depois por equipamento");
+  });
+  it("g2-38: o (i) curto do aviso e o botão de quem não pode pular", () => {
+    expect(textoPedidoFotos({ antes: 1, depois: 1 })).toBe("1 foto de antes e 1 de depois");
+    expect(textoPedidoFotos({ antes: 0, depois: 2 })).toBe("2 fotos de depois");
+    expect(textoPedidoFotos({ antes: 2, depois: 0 })).toBe("2 fotos de antes");
+    expect(DICA_FOTOS_MINIMAS({ antes: 1, depois: 1 })).toBe("Este tipo de OS pede 1 foto de antes e 1 de depois.");
+    expect(DICA_SEM_PERMISSAO_FOTOS).toBe("Concluir sem elas pede a permissão “Concluir sem as fotos mínimas”.");
+    expect(ROTULO_TIRAR_AS_FOTOS).toBe("Tirar as fotos");
   });
 });
 

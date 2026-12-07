@@ -12,8 +12,10 @@ import { estadoDoEquipamento } from "@/lib/tecnico/estado-do-equipamento";
 import { DICA_FOTOS_MINIMAS, TITULO_AVISO_FOTOS, textoFaltaFotos, type FotosMinimas, type SalaSemFoto } from "@/lib/tecnico/fotos-minimas";
 import type { EquipamentoTela } from "@/lib/tecnico/offline/tipos";
 
-export function AvisoFotosMinimas({ regra, salas, qrDe, onIr, titulo = true, children }: {
+export function AvisoFotosMinimas({ regra, salas, qrDe, onIr, titulo = true, dicaExtra, children }: {
   regra: FotosMinimas; salas: readonly SalaSemFoto<EquipamentoTela>[];
+  /** g2-38: uma frase a mais no (i) (ex.: por que não há "Concluir mesmo assim") */
+  dicaExtra?: string;
   /** O QR da etiqueta (o mesmo cartão da lista da OS) */
   qrDe?: (id: string) => string | null | undefined;
   /** O atalho: abre o equipamento */
@@ -30,7 +32,7 @@ export function AvisoFotosMinimas({ regra, salas, qrDe, onIr, titulo = true, chi
         {titulo
           ? <span className="text-base font-semibold text-ink" data-titulo-aviso-fotos>{TITULO_AVISO_FOTOS}</span>
           : <span className="text-sm font-semibold text-ink-muted tabular-nums" data-contagem-salas-sem-foto>{salas.length === 1 ? "1 sala" : `${salas.length} salas`}</span>}
-        <Dica rotulo="Fotos mínimas" texto={DICA_FOTOS_MINIMAS(regra)} lado="esquerda" />
+        <Dica rotulo="Fotos mínimas" texto={dicaExtra ? `${DICA_FOTOS_MINIMAS(regra)} ${dicaExtra}` : DICA_FOTOS_MINIMAS(regra)} lado="esquerda" />
       </p>
       <ListaPorBloco itens={itens} noModal>
         {({ equipamento, s }) => (

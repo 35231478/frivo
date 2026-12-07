@@ -133,8 +133,9 @@ describe("tela Concluir", () => {
   it("resumo em números, horários e o resumo automático já escrito: conclui em 2 toques com o texto do app", async () => {
     await abrir();
     await clicar($("[data-concluir-atividade]"));
-    expect(texto($("[data-numeros-conclusao]"))).toBe("2 atendidos");
-    expect(texto($("[data-horarios-conclusao]"))).toBe("Início 10:00 · Término 12:00 (agora) · 2h");
+    // g2-45: a contagem saiu (o resumo começa por ela: "2 equipamentos atendidos"); os horários numa linha
+    expect($("[data-numeros-conclusao]")).toBeNull();
+    expect(texto($("[data-horarios-conclusao]"))).toBe("10:00–12:00 · 2h");
     expect(area().value).toBe(AUTOMATICO);
     expect(Number(area().rows)).toBe(7); // o resumo inteiro à vista para conferir
     // Sem o parágrafo "O app escreveu o resumo…": só o rótulo do campo
@@ -170,6 +171,11 @@ describe("tela Concluir", () => {
     expect(texto(p)).toContain("14:00");
     expect(texto(p)).toContain("Cliente Seguinte");
     expect(texto(p)).toContain("OS-aB");
+    // g2-54: caixa de frase, sem pino, botão secundário padrão (sem a borda dupla)
+    expect(texto(p.querySelector("[data-rotulo-proxima-parada]"))).toBe("Próxima parada");
+    expect(p.querySelector("[data-rotulo-proxima-parada]")!.className).not.toContain("uppercase");
+    expect($("[data-ir-proxima-parada]")!.className).not.toContain("border-2");
+    expect(p.querySelector("svg")).toBeNull();
     await clicar($("[data-ir-proxima-parada]"));
     expect(new URLSearchParams(window.location.search).get("a")).toBe("aB");
   });

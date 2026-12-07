@@ -178,7 +178,11 @@ describe("o Concluir com sala sem foto", () => {
     expect(texto($("[data-titulo-aviso-fotos]"))).toBe("Faltam fotos");
     expect(salasDoAviso()).toEqual(["Sala 102: Sem foto de antes", "Sala 103: Sem foto de antes e de depois"]);
     expect($("[data-concluir-mesmo-assim]")).toBeNull();
-    expect(texto($("[data-sem-permissao-fotos]"))).toMatch(/^Sem permissão para concluir sem as fotos/);
+    // g2-38: o botão principal "Tirar as fotos" no lugar do texto cinza; o porquê no (i)
+    expect(texto($("[data-tirar-as-fotos]"))).toBe("Tirar as fotos");
+    expect($("[data-tirar-as-fotos]")!.className).toContain("bg-primary-600");
+    expect($("[data-sem-permissao-fotos]")).toBeNull();
+    expect($("[data-aviso-fotos-minimas] button[aria-label*='Fotos mínimas']")).toBeTruthy();
     await clicar($("[data-voltar-fotos]"));
     expect($("[data-aviso-fotos-minimas]")).toBeNull();
     expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
@@ -187,6 +191,12 @@ describe("o Concluir com sala sem foto", () => {
     await abrir(retrato());
     await abrirConcluir();
     await clicar($("[data-sala-sem-foto='e2']"));
+    await esperarAte(() => vista() === "equipamento" && $("[data-vista]")?.getAttribute("data-equipamento") === "e2", "abriu a Sala 102");
+  });
+  it("g2-38: “Tirar as fotos” fecha o Concluir e abre a primeira sala que falta", async () => {
+    await abrir(retrato());
+    await abrirConcluir();
+    await clicar($("[data-tirar-as-fotos]"));
     await esperarAte(() => vista() === "equipamento" && $("[data-vista]")?.getAttribute("data-equipamento") === "e2", "abriu a Sala 102");
   });
   it("Supervisor (com a permissão): “Concluir mesmo assim” segue para o resumo e conclui (o servidor registra quem pulou)", async () => {
