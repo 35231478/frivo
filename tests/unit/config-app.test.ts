@@ -52,14 +52,16 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
       },
       // Item 9 (A22+A33): a situação do equipamento nasce obrigatória; a foto do problema opcional (um lembrete só)
       situacaoEquipamento: { situacao: "OBRIGATORIA", fotoProblema: "OPCIONAL" },
+      // Item 9 da 2ª rodada (métricas do app): o app mede o próprio uso, nasce LIGADO
+      medirUso: true,
     });
   });
 
-  it("SELECT_CONFIG_APP cobre exatamente as 23 colunas app* (+ a regra das notificações e a do primeiro acesso)", () => {
+  it("SELECT_CONFIG_APP cobre exatamente as 24 colunas app* (+ a regra das notificações e a do primeiro acesso)", () => {
     expect(Object.keys(SELECT_CONFIG_APP).sort()).toEqual([
       "appAlertaAndamentoHoras", "appAvisarCliente", "appCadastrarEquipamento", "appConclusaoObrigatoria", "appCorrigirEquipamento", "appDesvincularEquipamento", "appEsconderValores", "appExibirContatosCliente", "appExibirDadosCliente",
       "appExigirLocalizacao", "appFotoSomenteCamera", "appFotosGeraisLimite", "appLancarDespesas", "appMarcaDagua", "appMarcaDaguaCoordenadas",
-      "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appOQueLevar", "appOsSimultaneas", "appPerguntarPresentes", "appPrimeiroAcesso", "appPushRegras", "appRaioChegadaM", "appRastrearLocalizacao", "appSituacaoEquipamento", "appUmDispositivo",
+      "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appMedirUso", "appOQueLevar", "appOsSimultaneas", "appPerguntarPresentes", "appPrimeiroAcesso", "appPushRegras", "appRaioChegadaM", "appRastrearLocalizacao", "appSituacaoEquipamento", "appUmDispositivo",
     ]);
     expect(Object.values(SELECT_CONFIG_APP).every((v) => v === true)).toBe(true);
   });

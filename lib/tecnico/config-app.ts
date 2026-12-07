@@ -101,6 +101,11 @@ export interface ConfigApp {
    * foto do problema (Atenção/Parado) é opcional com um lembrete (padrão) ou obrigatória (lib/tecnico/situacao-equipamento)
    */
   situacaoEquipamento: RegrasSituacao;
+  /**
+   * Métricas do app (item 9 da 2ª rodada): o app mede o próprio uso e envia (lib/metricas-app/uso). Desligado: o app não
+   * mede nem envia, e o servidor descarta o que chegar
+   */
+  medirUso: boolean;
   /** REEMBOLSO: a política das despesas no lançamento (limite por categoria, exige OS, exige foto) */
   politicaDespesas: PoliticaDespesasApp;
 }
@@ -132,6 +137,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   pushRegras: { ...REGRAS_PADRAO },
   primeiroAcesso: lerRegrasPrimeiroAcesso(null),
   situacaoEquipamento: lerRegrasSituacao(null),
+  medirUso: true,
   politicaDespesas: politicaDoApp(null),
 };
 
@@ -165,6 +171,8 @@ export interface ConfiguracaoApp {
   appPrimeiroAcesso: unknown;
   /** Item 9: a Situação do equipamento no app (JSON; nulo = o padrão de fábrica) */
   appSituacaoEquipamento: unknown;
+  /** Item 9: "Medir o uso do app" (métricas do app) */
+  appMedirUso: boolean;
   /** REEMBOLSO: lida (não gravada) pelo app — a política vem de Financeiro › Despesas de campo */
   reembolsoConfig?: unknown;
 }
@@ -197,6 +205,7 @@ export const SELECT_CONFIG_APP = {
   appPushRegras: true,
   appPrimeiroAcesso: true,
   appSituacaoEquipamento: true,
+  appMedirUso: true,
 } as const;
 
 /** ConfigApp (chaves amigáveis) → payload de Configuracao (chaves app*) para o PUT /api/configuracoes. */
@@ -230,6 +239,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appPrimeiroAcesso: regrasNoPadrao(lerRegrasPrimeiroAcesso(c.primeiroAcesso)) ? null : lerRegrasPrimeiroAcesso(c.primeiroAcesso),
     // Item 9: igual ao de fábrica fica nulo (a empresa segue o padrão, inclusive se ele mudar)
     appSituacaoEquipamento: regrasSituacaoNoPadrao(lerRegrasSituacao(c.situacaoEquipamento)) ? null : lerRegrasSituacao(c.situacaoEquipamento),
+    appMedirUso: c.medirUso,
   };
 }
 
@@ -267,6 +277,7 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     pushRegras: lerRegrasApp(row.appPushRegras),
     primeiroAcesso: lerRegrasPrimeiroAcesso(row.appPrimeiroAcesso),
     situacaoEquipamento: lerRegrasSituacao(row.appSituacaoEquipamento),
+    medirUso: ou(row.appMedirUso, CONFIG_APP_PADRAO.medirUso),
     politicaDespesas: politicaDoApp(row.reembolsoConfig),
   };
 }
