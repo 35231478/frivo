@@ -4,6 +4,7 @@ import { meuDia } from "@/lib/tecnico/dia";
 import { MSG_SEM_TECNICO, tecnicoDaSessao } from "@/lib/tecnico/sessao";
 import { aplicarPrivacidade } from "@/lib/tecnico/cartao";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
+import { versaoConfigApp } from "@/lib/tecnico/config-app-versao";
 import { comMateriaisPrevistos } from "@/lib/tecnico/o-que-levar-server";
 import { andamentoDaEmpresa } from "@/lib/execucao/andamento-server";
 import { CABECALHO_ANTES, CABECALHO_APARELHO, CABECALHO_FILA, idsDoAntes, lerNoticia } from "@/lib/tecnico/saiu-do-dia";
@@ -37,5 +38,7 @@ export async function GET(req: NextRequest) {
     saidasDoDia({ empresaId, tecnicoId: tecnico.id, usuarioId, ids: idsDoAntes(req?.headers.get(CABECALHO_ANTES)), noMeuDia }),
     noticia ? registrarNoticia(usuarioId, noticia).then(() => noticiaDoOutro(empresaId, usuarioId, noticia.aparelho)) : Promise.resolve(null),
   ]);
-  return NextResponse.json({ tecnico, dia: dia.dia, atividades: atividades.map(ver), anteriores: anteriores.map(ver), andamento, saidas, outroAparelho }, { headers: { "Cache-Control": "private, no-store" } });
+  // g4-02: a versão da configuração do app de agora (o app compara com a da página e, se mudou, pede a página de novo)
+  const configVersao = versaoConfigApp(config);
+  return NextResponse.json({ tecnico, dia: dia.dia, atividades: atividades.map(ver), anteriores: anteriores.map(ver), andamento, saidas, outroAparelho, configVersao }, { headers: { "Cache-Control": "private, no-store" } });
 }
