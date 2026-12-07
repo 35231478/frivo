@@ -9,6 +9,7 @@ import {
 } from "@/lib/colaborador-listagem";
 import { ColaboradoresListaClient, type ColaboradorLinha } from "./colaboradores-lista-client";
 import { colaboradoresSemNotificacao } from "@/lib/push/sem-notificacoes-server";
+import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 
 export const metadata: Metadata = { title: "Colaboradores" };
 
@@ -57,8 +58,8 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
     contar(whereAvisoColaborador("sem_notificacoes", new Date(), idsSemNotif)),
   ]);
   const ids = linhas.map((l) => l.id);
-  const [comFotoRows, docs] = await Promise.all([
-    ids.length ? prisma.$queryRaw<{ id: string }[]>`SELECT id FROM tecnicos WHERE id = ANY(${ids}) AND avatar IS NOT NULL AND avatar <> ''` : Promise.resolve([]),
+  const [fotos, docs] = await Promise.all([
+    fotosDosColaboradores(ids),
     ids.length
       ? prisma.colaboradorDocumento.findMany({
           where: { colaboradorId: { in: ids }, excluidoEm: null, dataVencimento: { not: null, lt: limite } },
@@ -66,7 +67,6 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
         })
       : Promise.resolve([]),
   ]);
-  const comFoto = new Set(comFotoRows.map((r) => r.id));
   const docProximo = new Map<string, { nome: string; data: Date }>();
   for (const d of docs) if (!docProximo.has(d.colaboradorId)) docProximo.set(d.colaboradorId, { nome: d.nome, data: d.dataVencimento! });
 
@@ -83,8 +83,8 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
       ativo: c.ativo,
       status: c.ativo ? c.statusColaborador : "INATIVO",
       especialidades: c.especialidades,
-      // Foto servida sob demanda (?v= renova quando o cadastro muda)
-      foto: comFoto.has(c.id) ? `/api/tecnicos/${c.id}/avatar?v=${c.atualizadoEm.getTime()}` : null,
+      // Foto servida sob demanda: a da ficha ou a de perfil do login (lib/colaborador/foto-server)
+      foto: fotos.get(c.id) ?? null,
       // Equipes que lidera (primeiro) + equipes em que é membro
       equipes: [...new Map([...c.equipesLideradas, ...c.equipesMembro].map((e) => [e.id, { id: e.id, nome: e.nome, cor: e.cor }])).values()],
       lider: c.equipesLideradas.length > 0,
