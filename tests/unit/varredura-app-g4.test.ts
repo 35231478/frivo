@@ -159,7 +159,7 @@ describe("g4-02: versaoConfigApp (a mesma conta na página e no Meu dia)", () =>
     const rota = readFileSync(path.join(RAIZ, "app/api/tecnico/meu-dia/route.ts"), "utf8");
     expect(pagina).toContain("configVersao: versaoConfigApp(configApp)");
     expect(rota).toContain("const configVersao = versaoConfigApp(config);");
-    expect(rota).toMatch(/outroAparelho, configVersao \}/);
+    expect(rota).toMatch(/outroAparelho, pedidosFotos, configVersao \}/);
   });
 });
 
