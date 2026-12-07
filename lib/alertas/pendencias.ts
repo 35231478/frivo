@@ -42,6 +42,8 @@ export interface DadosPendencias {
   laudoVencendo?: AvisoDoLaudo | null; laudoVencido?: AvisoDoLaudo | null;
   /** PMOC: ocorrência automática nova, Alta ou Crítica (a mais recente e o plano dela) */
   ocorrenciasNovas?: number; ocorrenciaNovaId?: string | null; ocorrenciaNovaPmocId?: string | null;
+  /** A34: as ocorrências abertas que estão com a pessoa (e a mais recente) */
+  ocorrenciasComigo?: number; ocorrenciaComigoId?: string | null;
   orcamentosVencendo: number; orcamentoVencendoId: string | null;
   /** R5: orçamento a fazer (OS concluída que pede orçamento), no prazo e vencido; a OS mais urgente de cada */
   orcamentosAFazer?: number; orcamentoAFazerOsId?: string | null;
@@ -199,6 +201,12 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "Ocorrência nova Alta ou Crítica no PMOC", tom: "atrasado", icone: "pmoc", escopo: "pmoc",
     valor: (d) => d.ocorrenciasNovas ?? 0,
     href: (d) => (d.ocorrenciaNovaPmocId ? `/pmoc/${d.ocorrenciaNovaPmocId}?aba=ocorrencias` : "/pmoc"),
+  },
+  ocorrenciasComigo: {
+    // A34: uma só abre a gaveta dela; mais de uma, o painel Ocorrências
+    area: "operacao", rotulo: "Ocorrências a tratar", tom: "atencao", icone: "impedimento", escopo: "ocorrencias",
+    valor: (d) => d.ocorrenciasComigo ?? 0,
+    href: (d) => umOuLista(d.ocorrenciasComigo ?? 0, d.ocorrenciaComigoId ?? null, (id) => `/ocorrencias?id=${id}`, "/ocorrencias"),
   },
   obrasAtrasadas: {
     // Projetos (O-1, PR B): a obra andando com o fim previsto antes de hoje — a regra do filtro "Só atrasadas" da lista

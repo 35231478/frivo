@@ -13,10 +13,15 @@
  * nunca se edita nem se apaga.
  */
 
+import type { OpcaoEquipamento } from "@/lib/equipamento/seletor";
+
 export type OrigemEquipamentoFoto = "UNICO" | "ANDAMENTO" | "QR" | "ESCOLHA" | "CORRIGIDO";
 
-/** Um equipamento como a foto mostra (o nome que o resto do sistema usa, e o detalhe que diferencia dois iguais) */
-export interface EquipamentoFotoTela { id: string; titulo: string; detalhe?: string | null }
+/**
+ * Um equipamento como a foto mostra. A27: `titulo` é o rótulo pela sala ("Diretoria · Split 9.000"); o resto é o que
+ * o seletor usa (a sala grande, o bloco, a TAG, a miniatura, os códigos do QR) e o detalhe que diferencia dois iguais.
+ */
+export interface EquipamentoFotoTela extends OpcaoEquipamento { detalhe?: string | null; icone?: string | null }
 
 /** O QR lido na foto, já resolvido na empresa de quem envia */
 export interface QrDaFoto { equipamentoId: string; mesmoCliente: boolean }

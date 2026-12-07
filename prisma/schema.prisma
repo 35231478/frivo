@@ -639,6 +639,9 @@ model Empresa {
   osEquipamentosRemovidos OsEquipamentoRemovido[]
   /// A13 (segunda rodada, item 6): os registros do primeiro acesso guiado do app (dados conferidos, ciência da LGPD, Pix)
   primeiroAcessoRegistros AppPrimeiroAcessoRegistro[]
+  /// A34: o histórico das ocorrências e a tabela "Quem trata"
+  ocorrenciaEventos OcorrenciaEvento[]
+  ocorrenciaRegras  OcorrenciaRegra[]
   @@map("empresas")
 }
 
@@ -911,6 +914,26 @@ model Configuracao {
   /// A17: o saldo do VEÍCULO no app e o "Carregado" do "O que levar". Desligado (padrão), o app não mostra saldo nem
   /// aviso de estoque. Cada veículo passa a ter saldo a partir da primeira contagem aprovada dele (lib/estoque/veiculo)
   controlarEstoqueVeiculo Boolean @default(false) @map("controlar_estoque_veiculo")
+
+  /// A34 (ocorrências): a abertura automática, o painel "Ocorrências" e os avisos ligados. Desligado, o menu, o painel,
+  /// o contador e a seção do portal somem e nada abre sozinho (as ocorrências que já existem ficam guardadas)
+  ocorrenciasLigadas              Boolean  @default(true) @map("ocorrencias_ligadas")
+  /// A34: desde quando a abertura automática vale. Visita concluída antes disso não abre ocorrência (nada retroativo)
+  ocorrenciasLigadasEm            DateTime @default(now()) @map("ocorrencias_ligadas_em")
+  /// A34: voltou em até tantos dias depois de resolvida = "Reincidente"
+  ocorrenciasReincidenciaDias     Int      @default(90) @map("ocorrencias_reincidencia_dias")
+  /// A34: os lembretes de cada etapa, em dias parada nela (0 = sem lembrete): a orçar, orçamento enviado, aprovado sem
+  /// corretiva, recusado
+  ocorrenciasLembreteOrcarDias    Int      @default(2) @map("ocorrencias_lembrete_orcar_dias")
+  ocorrenciasLembreteEnviadoDias  Int      @default(7) @map("ocorrencias_lembrete_enviado_dias")
+  ocorrenciasLembreteAprovadoDias Int      @default(3) @map("ocorrencias_lembrete_aprovado_dias")
+  ocorrenciasLembreteRecusadoDias Int      @default(30) @map("ocorrencias_lembrete_recusado_dias")
+  /// A34: o orçamento gerado de uma ocorrência que o técnico indicou nasce com ele como vendedor (a comissão de venda)
+  ocorrenciasComissaoIndicacao    Boolean  @default(false) @map("ocorrencias_comissao_indicacao")
+  /// A34: o portal do cliente mostra "Equipamentos que precisam de atenção" (situação, desde quando, foto, etapa)
+  ocorrenciasPortalAtencao        Boolean  @default(true) @map("ocorrencias_portal_atencao")
+  /// A34: o portal do cliente aceita "Registrar reclamação" (vira ocorrência do tipo Reclamação)
+  ocorrenciasPortalReclamacao     Boolean  @default(true) @map("ocorrencias_portal_reclamacao")
 
   empresa                 Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   checklistDiarioTemplate ChecklistTemplate? @relation(fields: [checklistDiarioTemplateId], references: [id], onDelete: SetNull)
@@ -1506,6 +1529,9 @@ model Cliente {
   /// Atendimento WhatsApp (Fase 1)
   whatsappConversas WhatsappConversa[]
 
+  /// A34: as ocorrências deste cliente (fora do PMOC)
+  ocorrencias PmocOcorrencia[] @relation("OcorrenciaCliente")
+
   @@unique([cpfCnpj, empresaId])
   @@index([empresaId, ativo])
   @@index([empresaId, nome])
@@ -1654,6 +1680,9 @@ model Unidade {
 
   /// Anotações 01/12 (D): os itens de ART que cobrem este local
   artItens ArtItem[]
+
+  /// A34: as ocorrências deste local (fora do PMOC)
+  ocorrencias PmocOcorrencia[] @relation("OcorrenciaUnidade")
 
   @@index([clienteId])
   @@index([empresaId])
@@ -2619,6 +2648,8 @@ model OrdemServico {
   /// Ocorrências do PMOC detectadas nesta OS / que geraram esta OS corretiva
   pmocOcorrencias           PmocOcorrencia[]  @relation("PmocOcorrenciaOs")
   pmocOcorrenciasCorretivas PmocOcorrencia[]  @relation("PmocOcorrenciaOsCorretiva")
+  /// A34: as ocorrências em "Resolvida? Confirmar" por uma visita desta OS
+  ocorrenciasAConfirmar     PmocOcorrencia[]  @relation("OcorrenciaConfirmarOs")
   /// COM-2: as comissões do técnico nascidas desta OS e as revisões em que ela é o retorno
   comissoesExecutor         Comissao[]        @relation("ComissaoOs")
   comissaoRevisoesRetorno   ComissaoRevisao[] @relation("ComissaoRevisaoOsRetorno")
@@ -6704,10 +6735,16 @@ model PmocConfiguracao {
 /// de registro: entra no documento em PDF. Gravidade e situação são TEXTO (sem enum).
 /// Os vínculos opcionais já deixam o modelo pronto para: a OS/atividade onde foi detectada, a
 /// resposta "Atenção" do técnico que a originou, e o orçamento ou a OS corretiva gerados a partir dela.
+///
+/// A34 (OCORRÊNCIAS): a mesma tabela, generalizada. Com `tipo` (equipamento parado, em atenção, reclamação do cliente,
+/// impedimento em campo), o plano é opcional e a ocorrência vai para o painel Operacional › Ocorrências, com o ciclo
+/// a orçar > orçamento enviado > aprovado/recusado > corretiva > resolvida (ou dispensada). Sem `tipo`: a não
+/// conformidade do PMOC de sempre (só no plano). Regras em lib/ocorrencias.
 model PmocOcorrencia {
   id             String    @id @default(cuid())
   empresaId      String    @map("empresa_id")
-  pmocId         String    @map("pmoc_id")
+  /// Vazio = ocorrência fora do PMOC (A34: com `tipo`)
+  pmocId         String?   @map("pmoc_id")
   /// Vazio = ocorrência geral da unidade
   equipamentoId  String?   @map("equipamento_id")
   data           DateTime  @db.Date
@@ -6752,19 +6789,108 @@ model PmocOcorrencia {
   /// O escritório mudou a situação ou a resolução à mão: daí em diante elas não seguem mais a OS.
   situacaoManual  Boolean   @default(false) @map("situacao_manual")
 
-  pmoc              Pmoc               @relation(fields: [pmocId], references: [id], onDelete: Cascade)
+  /// A34: "PARADO" | "ATENCAO" | "RECLAMACAO" | "IMPEDIMENTO" (texto, sem enum). Vazio = não conformidade do PMOC
+  tipo                 String?
+  /// A34: o cliente e o local (sem plano, é daqui que o orçamento e a corretiva tiram o cliente)
+  clienteId            String?   @map("cliente_id")
+  unidadeId            String?   @map("unidade_id")
+  /// A34: a etapa do ciclo gravada (lib/ocorrencias/regras › etapaDa) e desde quando: os lembretes e o contador usam
+  etapa                String?
+  etapaEm              DateTime? @map("etapa_em")
+  /// A34: dispensada com motivo (sai das abertas; fica no histórico)
+  dispensadaEm         DateTime? @map("dispensada_em")
+  dispensaMotivo       String?   @map("dispensa_motivo") @db.Text
+  dispensadaPorId      String?   @map("dispensada_por_id")
+  /// A34: uma visita depois da abertura achou o equipamento em Normal: "Resolvida? Confirmar" (a OS dessa visita)
+  confirmarOsId        String?   @map("confirmar_os_id")
+  confirmarEm          DateTime? @map("confirmar_em")
+  /// A34: voltou em até N dias (configurável) depois desta, resolvida
+  reincidenteDeId      String?   @map("reincidente_de_id")
+  /// A34: o técnico que indicou o problema (a comissão por indicação, se a empresa ligar)
+  indicadaPorTecnicoId String?   @map("indicada_por_tecnico_id")
+  /// A34: o que abriu sozinha (a pausa do impedimento, a reclamação do portal ou do WhatsApp): abrir de novo não duplica
+  chaveOrigem          String?   @unique @map("chave_origem")
+  /// A34: quem trata agora (usuários), pela tabela "Quem trata" do tipo; o escalonamento acrescenta
+  responsaveis         String[]  @default([])
+  escalonadaEm         DateTime? @map("escalonada_em")
+  /// A34: o último lembrete da etapa (um por etapa)
+  lembreteEm           DateTime? @map("lembrete_em")
+
+  pmoc              Pmoc?              @relation(fields: [pmocId], references: [id], onDelete: Cascade)
   equipamento       Equipamento?       @relation(fields: [equipamentoId], references: [id], onDelete: SetNull)
   ordemServico      OrdemServico?      @relation("PmocOcorrenciaOs", fields: [ordemServicoId], references: [id], onDelete: SetNull)
   atividade         AtividadeOs?       @relation(fields: [atividadeId], references: [id], onDelete: SetNull)
   checklistResposta ChecklistResposta? @relation(fields: [checklistRespostaId], references: [id], onDelete: SetNull)
   orcamento         Orcamento?         @relation(fields: [orcamentoId], references: [id], onDelete: SetNull)
   osCorretiva       OrdemServico?      @relation("PmocOcorrenciaOsCorretiva", fields: [osCorretivaId], references: [id], onDelete: SetNull)
+  cliente           Cliente?           @relation("OcorrenciaCliente", fields: [clienteId], references: [id], onDelete: SetNull)
+  unidade           Unidade?           @relation("OcorrenciaUnidade", fields: [unidadeId], references: [id], onDelete: SetNull)
+  confirmarOs       OrdemServico?      @relation("OcorrenciaConfirmarOs", fields: [confirmarOsId], references: [id], onDelete: SetNull)
+  reincidenteDe     PmocOcorrencia?    @relation("OcorrenciaReincidente", fields: [reincidenteDeId], references: [id], onDelete: SetNull)
+  reincidencias     PmocOcorrencia[]   @relation("OcorrenciaReincidente")
+  eventos           OcorrenciaEvento[]
 
   @@index([pmocId, data])
   @@index([empresaId])
   @@index([equipamentoId])
   @@index([ordemServicoId])
+  @@index([empresaId, tipo, etapa])
   @@map("pmoc_ocorrencias")
+}
+
+/// A34: o histórico de uma ocorrência fora do PMOC: abertura, cada visita que voltou a achar o problema, a corretiva, o
+/// escalonamento, os lembretes, dispensa e resolução. A visita (atividade) entra uma vez por ocorrência.
+model OcorrenciaEvento {
+  id                  String   @id @default(cuid())
+  empresaId           String   @map("empresa_id")
+  ocorrenciaId        String   @map("ocorrencia_id")
+  /// lib/ocorrencias/regras › EVENTOS
+  tipo                String
+  texto               String   @db.Text
+  /// A situação do equipamento nesta visita (FUNCIONANDO | COM_RESTRICAO | PARADO), quando veio de uma
+  situacaoEquipamento String?  @map("situacao_equipamento")
+  ordemServicoId      String?  @map("ordem_servico_id")
+  atividadeId         String?  @map("atividade_id")
+  usuarioId           String?  @map("usuario_id")
+  criadoEm            DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  ocorrencia PmocOcorrencia @relation(fields: [ocorrenciaId], references: [id], onDelete: Cascade)
+
+  @@index([ocorrenciaId, criadoEm])
+  @@index([atividadeId])
+  @@map("ocorrencia_eventos")
+}
+
+/// A34: "Quem trata" cada tipo de ocorrência (Configurações › Ocorrências). Sem linha = o padrão de fábrica
+/// (lib/ocorrencias/regras › REGRA_PADRAO).
+model OcorrenciaRegra {
+  id                   String   @id @default(cuid())
+  empresaId            String   @map("empresa_id")
+  /// "PARADO" | "ATENCAO" | "RECLAMACAO" | "IMPEDIMENTO"
+  tipo                 String
+  /// "PAPEL" | "PESSOA" | "RESPONSAVEL_CLIENTE"
+  responsavel          String
+  /// Com PAPEL: "ENCARREGADO" | "GESTOR" | "ADMINISTRADOR"
+  papel                String?
+  /// Com PESSOA: o usuário
+  usuarioId            String?  @map("usuario_id")
+  /// Escalona para este papel depois de tantos dias em aberto (vazio = não escalona)
+  escalonaPapel        String?  @map("escalona_papel")
+  escalonaDias         Int?     @map("escalona_dias")
+  avisoSino            Boolean  @default(true) @map("aviso_sino")
+  avisoPush            Boolean  @default(true) @map("aviso_push")
+  avisoResumo          Boolean  @default(false) @map("aviso_resumo")
+  /// A etapa "A orçar" com outro responsável (vazio = o mesmo): "PAPEL" | "PESSOA"
+  orcamentoResponsavel String?  @map("orcamento_responsavel")
+  orcamentoPapel       String?  @map("orcamento_papel")
+  orcamentoUsuarioId   String?  @map("orcamento_usuario_id")
+  atualizadoEm         DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, tipo])
+  @@map("ocorrencia_regras")
 }
 
 model PmocEquipamento {

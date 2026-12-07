@@ -1,0 +1,509 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Ban, CalendarPlus, CheckCircle2, FilePlus2, History, Plus, RotateCcw, Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { Dica } from "@/components/ui/dica";
+import { Drawer } from "@/components/ui/drawer";
+import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
+import { InputDataHora, MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
+import { Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
+import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
+import { Tabs } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/components/ui/avisos";
+import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
+import { cn } from "@/lib/utils";
+import {
+  ABAS_OCORRENCIAS, ETAPAS, ROTULO_ETAPA, ROTULO_EVENTO, ROTULO_TIPO, agruparPorLocal, etapaAberta, podeAgendarCorretiva, podeGerarOrcamento,
+  rotuloOrigem, type EtapaOcorrencia, type EventoOcorrencia, type TipoOcorrencia,
+} from "@/lib/ocorrencias/regras";
+import type { LinhaPainel } from "@/lib/ocorrencias/servidor";
+
+const JSON_HEADERS = { "Content-Type": "application/json" };
+/** O link com cara do botão secundário pequeno */
+const LINK_BOTAO = "btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5";
+
+const TOM_TIPO: Record<TipoOcorrencia, TomStatus> = { PARADO: "atrasado", ATENCAO: "atencao", RECLAMACAO: "acento", IMPEDIMENTO: "previsto" };
+const TOM_ETAPA: Record<EtapaOcorrencia, TomStatus> = {
+  A_ORCAR: "atencao", ORCAMENTO_ENVIADO: "previsto", APROVADO: "acento", RECUSADO: "atrasado", CORRETIVA: "acento", CONFIRMAR: "atencao", RESOLVIDA: "ok", DISPENSADA: "previsto",
+};
+
+const dias = (n: number) => (n === 0 ? "hoje" : `${n} ${n === 1 ? "dia" : "dias"}`);
+const dataHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+const tituloDa = (l: LinhaPainel) => l.equipamento?.nome ?? ROTULO_TIPO[l.tipo];
+
+export interface PropsPainel {
+  /** Os tipos que a pessoa trata (as abas sem nenhum deles não aparecem) */
+  tipos: TipoOcorrencia[];
+  abaInicial: string;
+  idInicial: string | null;
+  aviso: string | null;
+  podeOrcar: boolean;
+  podeCriarOs: boolean;
+}
+
+/**
+ * A34 — o painel OCORRÊNCIAS (Operacional): as abas por tipo (só as que a pessoa trata), os filtros, a lista com dias
+ * em aberto e a etapa, as ações em lote (gerar orçamento juntando o mesmo local, agendar corretiva, dispensar) e a
+ * gaveta com o histórico, as fotos do problema e as ações de cada uma.
+ */
+export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrcar, podeCriarOs }: PropsPainel) {
+  const router = useRouter();
+  const abas = ABAS_OCORRENCIAS.filter((a) => a.tipos.some((t) => tipos.includes(t)));
+  const [aba, setAba] = useState(abas.some((a) => a.id === abaInicial) ? abaInicial : abas[0]?.id ?? "equipamentos");
+  const [situacao, setSituacao] = useState<"abertas" | "encerradas">("abertas");
+  const [etapa, setEtapa] = useState("");
+  const [busca, setBusca] = useState("");
+  const [minhas, setMinhas] = useState(false);
+  const [linhas, setLinhas] = useState<LinhaPainel[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
+  const [aberta, setAberta] = useState<string | null>(idInicial);
+  const [modal, setModal] = useState<null | "dispensar" | "corretiva" | "orcamento" | "registrar">(null);
+
+  const carregar = useCallback(async () => {
+    setErro(null);
+    const qs = new URLSearchParams({ aba, situacao, ...(etapa ? { etapa } : {}), ...(busca.trim() ? { busca: busca.trim() } : {}), ...(minhas ? { minhas: "1" } : {}) });
+    try {
+      const r = await fetch(`/api/ocorrencias?${qs}`);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível carregar as ocorrências."); setLinhas([]); return; }
+      setLinhas(j.linhas);
+    } catch { setErro("Sem conexão. Tente de novo."); setLinhas([]); }
+  }, [aba, situacao, etapa, busca, minhas]);
+
+  useEffect(() => {
+    const t = setTimeout(carregar, busca ? 300 : 0);
+    return () => clearTimeout(t);
+  }, [carregar, busca]);
+  useEffect(() => { setMarcadas(new Set()); }, [aba, situacao, etapa, busca, minhas]);
+
+  const lista = linhas ?? [];
+  const escolhidas = lista.filter((l) => marcadas.has(l.id));
+  const alternar = (id: string) => setMarcadas((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const todas = lista.length > 0 && lista.every((l) => marcadas.has(l.id));
+  const paraOrcar = escolhidas.filter((l) => podeGerarOrcamento(l.etapa, l.orcamento));
+  const paraCorretiva = escolhidas.filter((l) => podeAgendarCorretiva(l.etapa));
+  const linhaAberta = lista.find((l) => l.id === aberta) ?? null;
+
+  function gerarOrcamento() {
+    const grupos = agruparPorLocal(paraOrcar);
+    if (grupos.length === 1) { router.push(`/orcamentos/novo?ocorrencias=${grupos[0].map((l) => l.id).join(",")}`); return; }
+    setModal("orcamento");
+  }
+
+  async function aoMudar(msg?: string) {
+    if (msg) toast(msg);
+    setModal(null);
+    setMarcadas(new Set());
+    await carregar();
+    router.refresh();
+  }
+
+  const etapasDaSituacao = ETAPAS.filter((e) => (situacao === "abertas" ? etapaAberta(e) : !etapaAberta(e)));
+
+  return (
+    <div className="space-y-4" data-painel-ocorrencias>
+      {aviso && <p role="alert" className="text-sm font-medium text-atrasado" data-aviso-ocorrencias>{aviso}</p>}
+      <Tabs tabs={abas.map((a) => ({ id: a.id, label: a.rotulo }))} active={aba} onChange={setAba}>
+        {() => (
+          <div className="space-y-4 pt-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="flex rounded-lg border border-surface-border overflow-hidden" role="group" aria-label="Situação">
+                {(["abertas", "encerradas"] as const).map((s) => (
+                  <button key={s} type="button" onClick={() => { setSituacao(s); setEtapa(""); }} data-situacao={s} aria-pressed={situacao === s}
+                    className={cn("px-3 py-2 text-sm font-medium", situacao === s ? "bg-acento text-white" : "bg-surface text-ink-muted hover:text-ink")}>
+                    {s === "abertas" ? "Abertas" : "Encerradas"}
+                  </button>
+                ))}
+              </div>
+              <div className="w-48">
+                <Select aria-label="Etapa" value={etapa} onChange={(e) => setEtapa(e.target.value)} data-filtro-etapa>
+                  <option value="">Todas as etapas</option>
+                  {etapasDaSituacao.map((e) => <option key={e} value={e}>{ROTULO_ETAPA[e]}</option>)}
+                </Select>
+              </div>
+              <div className="relative flex-1 min-w-[12rem]">
+                <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+                <Input aria-label="Pesquisar ocorrências"placeholder="Cliente, equipamento ou descrição" value={busca} onChange={(e) => setBusca(e.target.value)} className="pl-9" />
+              </div>
+              <label className="flex items-center gap-2 text-sm text-ink cursor-pointer select-none py-2">
+                <input type="checkbox" checked={minhas} onChange={(e) => setMinhas(e.target.checked)} data-so-minhas /> Só as minhas
+              </label>
+              <Button type="button" variant="secondary" onClick={() => setModal("registrar")} data-registrar-ocorrencia><Plus className="w-4 h-4" /> Registrar</Button>
+            </div>
+
+            {escolhidas.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-acento/40 bg-acento-claro/40 px-3 py-2" data-barra-lote>
+                <span className="text-sm font-semibold text-ink mr-auto">{escolhidas.length} {escolhidas.length === 1 ? "escolhida" : "escolhidas"}</span>
+                {podeOrcar && <Button type="button" size="sm" variant="secondary" disabled={!paraOrcar.length} onClick={gerarOrcamento} data-lote-orcamento><FilePlus2 className="w-4 h-4" /> Gerar orçamento</Button>}
+                {podeCriarOs && <Button type="button" size="sm" variant="secondary" disabled={!paraCorretiva.length} onClick={() => setModal("corretiva")} data-lote-corretiva><CalendarPlus className="w-4 h-4" /> Agendar corretiva</Button>}
+                {situacao === "abertas" && <Button type="button" size="sm" variant="secondary" onClick={() => setModal("dispensar")} data-lote-dispensar><Ban className="w-4 h-4" /> Dispensar</Button>}
+                <Button type="button" size="sm" variant="ghost" onClick={() => setMarcadas(new Set())} aria-label="Limpar a escolha"><X className="w-4 h-4" /></Button>
+              </div>
+            )}
+
+            {erro && <p role="alert" className="text-sm font-medium text-atrasado">{erro}</p>}
+            {linhas === null ? (
+              <p className="text-sm text-ink-muted py-8 text-center">Carregando…</p>
+            ) : !lista.length ? (
+              <p className="text-sm text-ink-muted py-8 text-center" data-ocorrencias-vazio>
+                {situacao === "abertas" ? "Nenhuma ocorrência aberta aqui." : "Nenhuma ocorrência encerrada aqui."}
+              </p>
+            ) : (
+              <>
+                {/* desktop */}
+                <div className="hidden md:block card overflow-x-auto">
+                  <table className="w-full text-sm" data-tabela-ocorrencias>
+                    <thead>
+                      <tr className="text-left text-xs text-ink-muted border-b border-surface-border">
+                        <th className="px-3 py-2 w-8"><input type="checkbox" aria-label="Escolher todas" checked={todas} onChange={() => setMarcadas(todas ? new Set() : new Set(lista.map((l) => l.id)))} /></th>
+                        <th className="px-3 py-2">Ocorrência</th>
+                        <th className="px-3 py-2">Cliente</th>
+                        <th className="px-3 py-2">Etapa</th>
+                        <th className="px-3 py-2 text-right">Em aberto</th>
+                        <th className="px-3 py-2">Com</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lista.map((l) => (
+                        <tr key={l.id} data-ocorrencia={l.id} className={cn("border-b border-surface-border last:border-0 hover:bg-surface-alt/60 cursor-pointer", marcadas.has(l.id) && "bg-acento-claro/30")}
+                          onClick={() => setAberta(l.id)}>
+                          <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Escolher ${tituloDa(l)}`} checked={marcadas.has(l.id)} onChange={() => alternar(l.id)} /></td>
+                          <td className="px-3 py-2 min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <StatusPill tom={TOM_TIPO[l.tipo]} tamanho="sm">{ROTULO_TIPO[l.tipo]}</StatusPill>
+                              {l.reincidente && <StatusPill tom="atrasado-solido" tamanho="sm" data-reincidente>Reincidente</StatusPill>}
+                            </div>
+                            <p className="font-medium text-ink mt-1">{tituloDa(l)}{l.equipamento?.local ? <span className="text-ink-muted font-normal"> · {l.equipamento.local}</span> : null}</p>
+                            <p className="text-xs text-ink-muted line-clamp-1">{l.descricao}</p>
+                          </td>
+                          <td className="px-3 py-2"><p className="text-ink">{l.cliente ?? "Sem cliente"}</p>{l.unidade && <p className="text-xs text-ink-muted">{l.unidade}</p>}</td>
+                          <td className="px-3 py-2">
+                            <StatusPill tom={TOM_ETAPA[l.etapa]} tamanho="sm" data-etapa={l.etapa}>{ROTULO_ETAPA[l.etapa]}</StatusPill>
+                            <p className="text-xs text-ink-muted mt-0.5">{l.diasNaEtapa === 0 ? "desde hoje" : `há ${dias(l.diasNaEtapa)}`}</p>
+                          </td>
+                          <td className="px-3 py-2 text-right tabular-nums" data-dias-aberta={l.diasAberta}>{dias(l.diasAberta)}</td>
+                          <td className="px-3 py-2 text-xs text-ink-muted">{l.responsaveis.join(", ") || "Ninguém"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {/* celular */}
+                <ul className="md:hidden space-y-2" data-cartoes-ocorrencias>
+                  {lista.map((l) => (
+                    <li key={l.id} className={cn("card p-3 flex gap-3", marcadas.has(l.id) && "ring-2 ring-acento")} data-ocorrencia={l.id}>
+                      <input type="checkbox" className="mt-1" aria-label={`Escolher ${tituloDa(l)}`} checked={marcadas.has(l.id)} onChange={() => alternar(l.id)} />
+                      <button type="button" className="text-left min-w-0 flex-1" onClick={() => setAberta(l.id)}>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StatusPill tom={TOM_TIPO[l.tipo]} tamanho="sm">{ROTULO_TIPO[l.tipo]}</StatusPill>
+                          {l.reincidente && <StatusPill tom="atrasado-solido" tamanho="sm">Reincidente</StatusPill>}
+                        </div>
+                        <p className="font-medium text-ink mt-1 break-words">{tituloDa(l)}</p>
+                        <p className="text-xs text-ink-muted break-words">{[l.cliente, l.unidade].filter(Boolean).join(" · ")}</p>
+                        <p className="text-xs text-ink-muted mt-1">{ROTULO_ETAPA[l.etapa]} · {dias(l.diasAberta)} em aberto</p>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
+      </Tabs>
+
+      {linhaAberta && <GavetaOcorrencia linha={linhaAberta} aoFechar={() => setAberta(null)} aoMudar={aoMudar} podeOrcar={podeOrcar} podeCriarOs={podeCriarOs}
+        aoCorretiva={() => { setMarcadas(new Set([linhaAberta.id])); setModal("corretiva"); }} />}
+      {modal === "dispensar" && <ModalDispensar ids={escolhidas.map((l) => l.id)} aoFechar={() => setModal(null)} aoMudar={aoMudar} />}
+      {modal === "corretiva" && <ModalCorretiva linhas={paraCorretiva.length ? paraCorretiva : escolhidas} aoFechar={() => setModal(null)} aoMudar={aoMudar} />}
+      {modal === "orcamento" && <ModalOrcamentoPorLocal linhas={paraOrcar} aoFechar={() => setModal(null)} />}
+      {modal === "registrar" && <ModalRegistrar tipos={tipos} aoFechar={() => setModal(null)} aoMudar={aoMudar} />}
+    </div>
+  );
+}
+
+/* ───────── a gaveta ───────── */
+
+interface Detalhe {
+  reincidenteDe: { id: string; resolvidaEm: string | null } | null;
+  eventos: { id: string; tipo: string; texto: string; criadoEm: string; quem: string | null; osId: string | null }[];
+  fotos: { id: string; legenda: string | null; criadoEm: string }[];
+}
+
+function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, podeOrcar, podeCriarOs }: {
+  linha: LinhaPainel; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void>; aoCorretiva: () => void; podeOrcar: boolean; podeCriarOs: boolean;
+}) {
+  const [d, setD] = useState<Detalhe | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [resolvendo, setResolvendo] = useState(false);
+  const [texto, setTexto] = useState("");
+  useEffect(() => {
+    let vivo = true;
+    setD(null);
+    fetch(`/api/ocorrencias/${l.id}`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (vivo) setD(j); }).catch(() => { if (vivo) setD(null); });
+    return () => { vivo = false; };
+  }, [l.id, l.eventos]);
+
+  async function agir(corpo: object, msg: string) {
+    setSalvando(true); setErro(null);
+    try {
+      const r = await fetch(`/api/ocorrencias/${l.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(corpo) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar."); return; }
+      setResolvendo(false); setTexto("");
+      await aoMudar(msg);
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+  }
+
+  return (
+    <Drawer aberto onFechar={aoFechar} titulo={tituloDa(l)} largura="w-full sm:max-w-xl">
+      <div className="space-y-5 p-1" data-gaveta-ocorrencia={l.id}>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusPill tom={TOM_TIPO[l.tipo]} tamanho="sm">{ROTULO_TIPO[l.tipo]}</StatusPill>
+          <StatusPill tom={TOM_ETAPA[l.etapa]} tamanho="sm">{ROTULO_ETAPA[l.etapa]}</StatusPill>
+          {l.reincidente && <StatusPill tom="atrasado-solido" tamanho="sm">Reincidente</StatusPill>}
+        </div>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          <dt className="text-ink-muted">Cliente</dt><dd className="text-ink break-words">{[l.cliente, l.unidade].filter(Boolean).join(" · ") || "Sem cliente"}</dd>
+          <dt className="text-ink-muted">Origem</dt><dd className="text-ink">{rotuloOrigem(l.origem)}</dd>
+          <dt className="text-ink-muted">Aberta</dt><dd className="text-ink">{dataHora(l.criadoEm)} ({dias(l.diasAberta)})</dd>
+          <dt className="text-ink-muted">Com</dt><dd className="text-ink">{l.responsaveis.join(", ") || "Ninguém"}</dd>
+          {l.os && <><dt className="text-ink-muted">OS de origem</dt><dd><Link href={`/ordens/${l.os.id}`} className="text-primary-600 hover:underline font-mono">{l.os.numero}</Link></dd></>}
+          {l.orcamento && <><dt className="text-ink-muted">Orçamento</dt><dd><Link href={`/orcamentos/${l.orcamento.id}`} className="text-primary-600 hover:underline font-mono">{l.orcamento.codigo}</Link></dd></>}
+          {l.corretiva && <><dt className="text-ink-muted">Corretiva</dt><dd><Link href={`/ordens/${l.corretiva.id}`} className="text-primary-600 hover:underline font-mono">{l.corretiva.numero}</Link></dd></>}
+          {l.dispensaMotivo && <><dt className="text-ink-muted">Dispensada</dt><dd className="text-ink break-words">{l.dispensaMotivo}</dd></>}
+        </dl>
+        <p className="text-sm text-ink whitespace-pre-wrap break-words">{l.descricao}</p>
+
+        {l.confirmar && (
+          <div className="rounded-lg border border-atencao/40 bg-atencao/10 p-3 space-y-2" data-confirmar-resolucao>
+            <p className="text-sm font-medium text-ink">Uma visita achou o equipamento em Normal. Resolvida?</p>
+            <div className="flex gap-2">
+              <Button type="button" size="sm" loading={salvando} onClick={() => agir({ acao: "confirmar", resolvida: true }, "Ocorrência resolvida.")} data-confirmar-sim><CheckCircle2 className="w-4 h-4" /> Sim, resolvida</Button>
+              <Button type="button" size="sm" variant="secondary" disabled={salvando} onClick={() => agir({ acao: "confirmar", resolvida: false }, "Ocorrência segue aberta.")} data-confirmar-nao>Ainda não</Button>
+            </div>
+          </div>
+        )}
+
+        {l.aberta ? (
+          <div className="flex flex-wrap gap-2">
+            {podeOrcar && podeGerarOrcamento(l.etapa, l.orcamento) && <Link href={`/orcamentos/novo?ocorrencias=${l.id}`} className={LINK_BOTAO} data-gerar-orcamento><FilePlus2 className="w-4 h-4" /> Gerar orçamento</Link>}
+            {podeCriarOs && podeAgendarCorretiva(l.etapa) && <Button type="button" size="sm" variant="secondary" onClick={aoCorretiva} data-agendar-corretiva><CalendarPlus className="w-4 h-4" /> Agendar corretiva</Button>}
+            {!resolvendo && <Button type="button" size="sm" variant="secondary" onClick={() => setResolvendo(true)} data-resolver><CheckCircle2 className="w-4 h-4" /> Resolver</Button>}
+          </div>
+        ) : (
+          <Button type="button" size="sm" variant="secondary" loading={salvando} onClick={() => agir({ acao: "reabrir" }, "Ocorrência reaberta.")} data-reabrir><RotateCcw className="w-4 h-4" /> Reabrir</Button>
+        )}
+        {resolvendo && (
+          <div className="space-y-2" data-resolver-form>
+            <FormField label="O que foi feito" required>
+              <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={3} maxLength={2000} aria-label="O que foi feito" />
+            </FormField>
+            <div className="flex justify-end gap-2">
+              <Button type="button" size="sm" variant="secondary" onClick={() => setResolvendo(false)} disabled={salvando}>Cancelar</Button>
+              <Button type="button" size="sm" loading={salvando} onClick={() => agir({ acao: "resolver", texto }, "Ocorrência resolvida.")}>Resolver</Button>
+            </div>
+          </div>
+        )}
+        {erro && <p role="alert" className="text-sm font-medium text-atrasado">{erro}</p>}
+
+        {d?.fotos.length ? (
+          <section className="space-y-2">
+            <h3 className="section-title">Fotos do problema</h3>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2" data-fotos-ocorrencia>
+              {d.fotos.map((f) => (
+                <a key={f.id} href={`/api/ocorrencias/${l.id}/fotos/${f.id}`} target="_blank" rel="noreferrer" className="block aspect-square rounded-lg overflow-hidden border border-surface-border bg-surface-alt">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/api/ocorrencias/${l.id}/fotos/${f.id}?tam=mini`} alt={f.legenda ?? "Foto do problema"} className="w-full h-full object-cover" loading="lazy" />
+                </a>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        <section className="space-y-2">
+          <h3 className="section-title flex items-center gap-1.5"><History className="w-4 h-4" aria-hidden /> Histórico</h3>
+          {d?.reincidenteDe && <p className="text-xs text-ink-muted">Volta da ocorrência resolvida em {d.reincidenteDe.resolvidaEm ? new Date(d.reincidenteDe.resolvidaEm).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "data sem registro"}.</p>}
+          {!d ? <p className="text-sm text-ink-muted">Carregando…</p> : (
+            <ol className="space-y-2 border-l-2 border-surface-border pl-3" data-historico-ocorrencia>
+              {d.eventos.map((e) => (
+                <li key={e.id} className="text-sm" data-evento={e.tipo}>
+                  <p className="text-xs text-ink-muted">{dataHora(e.criadoEm)}{e.quem ? ` · ${e.quem}` : ""} · {ROTULO_EVENTO[e.tipo as EventoOcorrencia] ?? e.tipo}</p>
+                  <p className="text-ink break-words">{e.texto}</p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      </div>
+    </Drawer>
+  );
+}
+
+/* ───────── os modais ───────── */
+
+function ModalDispensar({ ids, aoFechar, aoMudar }: { ids: string[]; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void> }) {
+  const [motivo, setMotivo] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  async function salvar() {
+    setSalvando(true); setErro(null);
+    try {
+      const r = await fetch("/api/ocorrencias/lote", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ acao: "dispensar", ids, motivo }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(j.campos?.motivo ?? j.erro ?? "Não foi possível dispensar."); return; }
+      await aoMudar(`${j.dispensadas} ${j.dispensadas === 1 ? "ocorrência dispensada" : "ocorrências dispensadas"}.`);
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+  }
+  return (
+    <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo={`Dispensar ${ids.length} ${ids.length === 1 ? "ocorrência" : "ocorrências"}`}>
+      <div className="space-y-4" data-modal-dispensar>
+        <FormField label="Motivo" required dica="Fica no histórico de cada uma.">
+          <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={1000} aria-label="Motivo" />
+        </FormField>
+        {erro && <p role="alert" className="text-sm font-medium text-atrasado">{erro}</p>}
+        <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
+          <Button type="button" variant="secondary" onClick={aoFechar} disabled={salvando}>Cancelar</Button>
+          <Button type="button" variant="danger" loading={salvando} onClick={salvar} data-confirmar-dispensar>Dispensar</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function ModalCorretiva({ linhas, aoFechar, aoMudar }: { linhas: LinhaPainel[]; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void> }) {
+  const [execucao, setExecucao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
+  const [agendarPara, setAgendarPara] = useState("");
+  const [horaRuim, setHoraRuim] = useState<string | null>(null);
+  const [faltaExecutor, setFaltaExecutor] = useState(false);
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const opcoes = useOpcoesExecucao(true);
+  const locais = useMemo(() => agruparPorLocal(linhas), [linhas]);
+  async function salvar() {
+    if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(MSG_SEM_EXECUTOR_TELA); return; }
+    if (horaRuim) { setErro(horaRuim); return; }
+    setErro(""); setSalvando(true);
+    try {
+      const r = await fetch("/api/ocorrencias/lote", {
+        method: "POST", headers: JSON_HEADERS,
+        body: JSON.stringify({ acao: "corretiva", ids: linhas.map((l) => l.id), execucao: { dataAgendada: agendarPara || null, ...corpoExecucao(execucao) } }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível agendar."); if (j.campos?.execucao) setFaltaExecutor(true); return; }
+      const ordens = (j.ordens ?? []) as { numero: string }[];
+      await aoMudar(`Corretiva agendada: ${ordens.map((o) => o.numero).join(", ")}.`);
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+  }
+  return (
+    <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo="Agendar corretiva">
+      <div className="space-y-4" data-modal-corretiva>
+        <p className="text-sm text-ink-muted flex items-center gap-1">
+          {locais.length === 1 ? "Uma OS corretiva" : `${locais.length} OS corretivas (uma por local)`} com {linhas.length} {linhas.length === 1 ? "ocorrência" : "ocorrências"}.
+          <Dica texto="A OS vai com o cliente, o local, os equipamentos e a descrição de cada ocorrência. Concluída com o equipamento em Normal, a ocorrência resolve sozinha." />
+        </p>
+        <FormField label="Quem executa" required>
+          <SeletorExecucao opcoes={opcoes} tipoOsId="" valor={execucao}
+            onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro(""); } }} erro={faltaExecutor} />
+        </FormField>
+        <FormField label="Agendar para" dica="Opcional. Data e hora da primeira atividade.">
+          <InputDataHora aria-label="Agendar para" value={agendarPara} onChange={setAgendarPara}
+            onProblema={(p) => { setHoraRuim(p); if (!p) setErro((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
+        </FormField>
+        {erro && <p role="alert" className="text-sm font-medium text-atrasado">{erro}</p>}
+        <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
+          <Button type="button" variant="secondary" onClick={aoFechar} disabled={salvando}>Cancelar</Button>
+          <Button type="button" loading={salvando} onClick={salvar} data-confirmar-corretiva><CalendarPlus className="w-4 h-4" /> Agendar</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** A seleção tem mais de um local: um orçamento por local (cada um abre o construtor de orçamento) */
+function ModalOrcamentoPorLocal({ linhas, aoFechar }: { linhas: LinhaPainel[]; aoFechar: () => void }) {
+  const grupos = agruparPorLocal(linhas);
+  return (
+    <Modal aberto onFechar={aoFechar} titulo="Um orçamento por local">
+      <div className="space-y-3" data-modal-orcamento-locais>
+        <p className="text-sm text-ink-muted">As escolhidas são de {grupos.length} locais. Abra o orçamento de cada um.</p>
+        <ul className="divide-y divide-surface-border">
+          {grupos.map((g) => (
+            <li key={`${g[0].clienteId}:${g[0].unidadeId}`} className="flex items-center justify-between gap-3 py-2">
+              <span className="text-sm text-ink min-w-0 break-words">{[g[0].cliente, g[0].unidade].filter(Boolean).join(" · ")} <span className="text-ink-muted">({g.length})</span></span>
+              <Link href={`/orcamentos/novo?ocorrencias=${g.map((l) => l.id).join(",")}`} target="_blank" className={cn(LINK_BOTAO, "shrink-0")}><FilePlus2 className="w-4 h-4" /> Orçamento</Link>
+            </li>
+          ))}
+        </ul>
+        <div className="flex justify-end pt-2 border-t border-surface-border"><Button type="button" variant="secondary" onClick={aoFechar}>Fechar</Button></div>
+      </div>
+    </Modal>
+  );
+}
+
+interface EquipamentoOpcao { id: string; nome: string | null; marca: string | null; modelo: string | null; patrimonio: string | null; unidadeId: string; unidade: { nome: string } | null }
+
+function ModalRegistrar({ tipos, aoFechar, aoMudar }: { tipos: TipoOcorrencia[]; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void> }) {
+  const [tipo, setTipo] = useState<TipoOcorrencia>(tipos.includes("RECLAMACAO") ? "RECLAMACAO" : tipos[0]);
+  const [clienteId, setClienteId] = useState("");
+  const [equipamentoId, setEquipamentoId] = useState("");
+  const [equipamentos, setEquipamentos] = useState<EquipamentoOpcao[]>([]);
+  const [descricao, setDescricao] = useState("");
+  const [erros, setErros] = useState<Record<string, string>>({});
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => {
+    setEquipamentoId(""); setEquipamentos([]);
+    if (!clienteId) return;
+    let vivo = true;
+    fetch(`/api/equipamentos?clienteId=${encodeURIComponent(clienteId)}&resumo=1`).then((r) => (r.ok ? r.json() : [])).then((l) => { if (vivo) setEquipamentos(Array.isArray(l) ? l : []); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [clienteId]);
+  async function salvar() {
+    setSalvando(true); setErro(null); setErros({});
+    try {
+      const r = await fetch("/api/ocorrencias", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ tipo, clienteId, equipamentoId: equipamentoId || null, descricao }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : j.erro ?? "Não foi possível registrar."); return; }
+      await aoMudar("Ocorrência registrada.");
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+  }
+  const rotuloEq = (e: EquipamentoOpcao) => [e.nome || [e.marca, e.modelo].filter(Boolean).join(" ") || "Equipamento", e.patrimonio, e.unidade?.nome].filter(Boolean).join(" · ");
+  return (
+    <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo="Registrar ocorrência">
+      <div className="space-y-4" data-modal-registrar>
+        <FormField label="Tipo" required>
+          <Select aria-label="Tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoOcorrencia)}>
+            {tipos.map((t) => <option key={t} value={t}>{ROTULO_TIPO[t]}</option>)}
+          </Select>
+        </FormField>
+        <FormField label="Cliente" required error={erros.clienteId}>
+          <ClienteCombobox value={clienteId} onChange={(id) => setClienteId(id)} error={!!erros.clienteId} />
+        </FormField>
+        <FormField label="Equipamento" dica="Opcional.">
+          <Select aria-label="Equipamento" value={equipamentoId} onChange={(e) => setEquipamentoId(e.target.value)} disabled={!clienteId}>
+            <option value="">Sem equipamento</option>
+            {equipamentos.map((e) => <option key={e.id} value={e.id}>{rotuloEq(e)}</option>)}
+          </Select>
+        </FormField>
+        <FormField label="O problema" required error={erros.descricao}>
+          <Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={4} maxLength={2000} aria-label="O problema" />
+        </FormField>
+        {erro && <p role="alert" className="text-sm font-medium text-atrasado">{erro}</p>}
+        <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
+          <Button type="button" variant="secondary" onClick={aoFechar} disabled={salvando}>Cancelar</Button>
+          <Button type="button" loading={salvando} onClick={salvar} data-confirmar-registrar>Registrar</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

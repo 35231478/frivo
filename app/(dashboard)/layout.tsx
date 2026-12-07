@@ -21,7 +21,10 @@ import { ehDonoDoFrivo } from "@/lib/anotacoes/dono";
 import { AnotacoesCarregador } from "@/components/anotacoes/carregador";
 import { SincronizarAcesso } from "@/components/acesso/sincronizar-acesso";
 import { nomeDaEmpresa } from "@/lib/empresa/nome";
-import { rotasDesligadasPorConfiguracao } from "@/lib/navegacao/rotas-por-configuracao";
+import { ROTA_OCORRENCIAS, rotasDesligadasPorConfiguracao } from "@/lib/navegacao/rotas-por-configuracao";
+import type { Permissoes } from "@/lib/permissoes";
+import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
+import { contarAbertas } from "@/lib/ocorrencias/servidor";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
@@ -45,12 +48,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // Avatar vem do banco (fora do JWT, para não estourar o cookie com base64) e, junto, os MÓDULOS
   // que a empresa desligou: a permissão do usuário também é a do cadastro de agora (lib/sessao-ativa),
   // e o que a empresa tem é lido aqui a cada navegação — desligar um módulo vale na hora, sem derrubar sessão de ninguém.
-  const [dbUser, desligados, empresaNome, rotasDesligadas] = await Promise.all([
+  // A34: o número do menu Ocorrências (as abertas dos tipos que a pessoa trata; sem tipo, nem consulta)
+  const tiposOcorrencia = tiposQuePodeTratar(session.user.permissoes as Permissoes, session.user.role);
+  const [dbUser, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas] = await Promise.all([
     prisma.usuario.findUnique({ where: { id: session.user.id }, select: { avatar: true } }),
     modulosDesligados(session.user.empresaId),
     nomeDaEmpresa(session.user.empresaId),
     rotasDesligadasPorConfiguracao(session.user.empresaId),
+    contarAbertas(session.user.empresaId, tiposOcorrencia).catch(() => 0),
   ]);
+  const contadores: Record<string, number> = rotasDesligadas.includes(ROTA_OCORRENCIAS) ? {} : { [ROTA_OCORRENCIAS]: ocorrenciasAbertas };
   const avatarUrl = dbUser?.avatar ?? null;
   // O nome da empresa no menu e no cabeçalho vem do cadastro (lib/empresa/nome), não do token do login:
   // renomear em Configurações › Empresa aparece na próxima navegação, e empresa sem nome fantasia mostra a razão social
@@ -59,7 +66,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <AuthSessionProvider session={sessao}>
       <PermissoesProvider role={session.user.role} permissoes={session.user.permissoes} usuarioId={session.user.id} empresaId={session.user.empresaId}>
-       <ModulosProvider desligados={[...desligados]} rotasDesligadas={rotasDesligadas}>
+       <ModulosProvider desligados={[...desligados]} rotasDesligadas={rotasDesligadas} contadores={contadores}>
         <div className="flex h-screen overflow-hidden bg-surface-page">
           <Avisos />
           {/* Papel e permissões vêm do cadastro a cada requisição; este mantém o cookie (que o portão
