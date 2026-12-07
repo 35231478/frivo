@@ -330,11 +330,12 @@ describe("SEM SINAL", () => {
     expect((await fila()).filter((o) => o.estado !== "enviada")).toEqual([]); // nada ficou para trás
   });
 
-  it("a etiqueta fotografada sem sinal fica guardada e a tela pede para digitar (a leitura é só com sinal)", async () => {
+  it("a etiqueta fotografada sem sinal fica guardada e a tela diz que ela será lida quando o sinal voltar (a leitura é só com sinal)", async () => {
     await abrirCadastro();
     online = false;
     await fotografar(secao("Etiqueta do equipamento"), "etiqueta.jpg");
-    expect(texto($("[data-leitura]"))).toBe("Sem sinal: digite os dados da etiqueta.");
+    // A23: antes "Sem sinal: digite os dados da etiqueta." — agora a leitura espera o sinal (lê sozinha quando ele volta)
+    expect(texto($("[data-leitura]"))).toBe("Sem sinal: a etiqueta será lida quando o sinal voltar.");
     expect(pedidos.some((p) => p.url.includes("/etiqueta"))).toBe(false);
     expect(secao("Etiqueta do equipamento")!.querySelector("[data-miniatura]")).toBeTruthy();
   });
