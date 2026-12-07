@@ -24,6 +24,7 @@ import { Kpi } from "@/components/ui/kpi";
 import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, rotuloResponsabilidadeAtraso } from "@/lib/os/prazo-execucao";
 import { SeloDeAtendimento } from "@/components/os/central/prazo-atendimento";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
+import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
 
 /** Situação do pagamento → cor do texto (status com função: previsto, atenção, atrasado, ok). */
 const COR_PAGAMENTO: Record<string, string> = {
@@ -71,9 +72,14 @@ export function CabecalhoOs({ os, central, acoes, onAba, onAtualizado }: {
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight tabular-nums">{os.chamadoNumero ?? os.numero}</h1>
-              <StatusPill tom={TOM_ESTAGIO_OS[status.exibido] ?? "previsto"} data-status-os={status.exibido} className="font-semibold">
-                {status.manual && os.status !== "CANCELADA" ? LABELS_STATUS_OS[os.status] ?? ROTULO_ESTAGIO[status.exibido] : ROTULO_ESTAGIO[status.exibido]}
-              </StatusPill>
+              {/* A19: com uma atividade correndo (sem pausa), o estado do app — o ponto vivo e o tempo — no lugar do selo */}
+              {status.exibido === "EM_ANDAMENTO" && !status.manual && os.aoVivoDesde ? (
+                <AndamentoAoVivo desde={os.aoVivoDesde} className="text-sm" data-status-os={status.exibido} />
+              ) : (
+                <StatusPill tom={TOM_ESTAGIO_OS[status.exibido] ?? "previsto"} data-status-os={status.exibido} className="font-semibold">
+                  {status.manual && os.status !== "CANCELADA" ? LABELS_STATUS_OS[os.status] ?? ROTULO_ESTAGIO[status.exibido] : ROTULO_ESTAGIO[status.exibido]}
+                </StatusPill>
+              )}
               {status.manual && os.status !== "CANCELADA" && (
                 <StatusPill tom="atencao" tamanho="sm" data-status-manual="">ajuste manual</StatusPill>
               )}

@@ -18,6 +18,7 @@ import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
+import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { maisNova, type EnvioPosicoes, type OsNoMapa, type RespostaMapa, type TecnicoNoMapa } from "@/lib/tecnico/posicao";
 
 export interface ResultadoPosicao {
@@ -71,6 +72,8 @@ async function osDosTecnicos(empresaId: string, tecnicoIds: string[], agora: Dat
   if (!tecnicoIds.length) return porTecnico;
   const select = {
     id: true, titulo: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } },
+    // A19 (escritório): o início e a pausa aberta, para o "Em andamento há 1h12" do mapa
+    status: true, iniciadaEm: true, dataAgendada: true, pausas: { where: { fim: null }, select: { id: true }, take: 1 },
     ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
   } as const;
   const dosTecnicos = { OR: [{ tecnicoId: { in: tecnicoIds } }, { tecnicosEquipe: { some: { tecnicoId: { in: tecnicoIds } } } }] };
@@ -84,7 +87,8 @@ async function osDosTecnicos(empresaId: string, tecnicoIds: string[], agora: Dat
   const marcar = (lista: typeof emAndamento, situacao: OsNoMapa["situacao"]) => {
     for (const a of lista) {
       const os = a.ordemServico;
-      const info: OsNoMapa = { osId: os.id, numero: os.numero, atividadeId: a.id, titulo: a.titulo, cliente: (os.cliente.nomeFantasia ?? "").trim() || os.cliente.nome, situacao };
+      const info: OsNoMapa = { osId: os.id, numero: os.numero, atividadeId: a.id, titulo: a.titulo, cliente: (os.cliente.nomeFantasia ?? "").trim() || os.cliente.nome, situacao,
+        aoVivoDesde: inicioAoVivo([{ status: a.status, iniciadaEm: a.iniciadaEm, dataAgendada: a.dataAgendada, pausada: a.pausas.length > 0 }]) };
       for (const id of [a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)]) if (id && tecnicoIds.includes(id) && !porTecnico.has(id)) porTecnico.set(id, info);
     }
   };
