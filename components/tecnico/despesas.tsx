@@ -21,16 +21,28 @@ import {
   type CategoriaDespesa, type DadosDespesa, type DespesaTela, type EdicaoDespesa, type Pagamento, type SituacaoDespesa,
   faltaNaDespesa, textoFaltaDespesa,
 } from "@/lib/tecnico/despesas";
-import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
+import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { avisoDoLimite, excessoDoLimite, MSG_EXIGE_OS } from "@/lib/reembolso/config";
 import { ATALHO_DIA, ICONE_ATALHO } from "@/components/tecnico/atalho-dia";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 
 /** A5 (auditoria 05/12): o caminho para lançar quando a empresa pede a OS em toda despesa */
 export const CAMINHO_DESPESA_DA_OS = "Na OS: Mais ações › Lançar despesa desta OS.";
+/** g4-16: com "exige OS", Minhas despesas não tem o "Lançar despesa" (sem OS não lança): diz onde lançar */
+export const MSG_LANCE_PELA_OS = "Lance a despesa pela OS.";
+
+/**
+ * g4-16: a OS do dia para lançar a despesa (com "exige OS"): a em andamento; sem ela, a próxima do dia ainda por fazer.
+ * A lista é a do Meu dia guardada no aparelho (abre sem sinal). Nenhuma: null.
+ */
+export function osParaDespesa(lista: { atividades?: CartaoTela[]; anteriores?: CartaoTela[] } | null | undefined): CartaoTela | null {
+  const todas = [...(lista?.anteriores ?? []), ...(lista?.atividades ?? [])];
+  return todas.find((c) => c.status === "EM_ANDAMENTO") ?? todas.find((c) => !["CONCLUIDA", "CANCELADA"].includes(c.status)) ?? null;
+}
 
 /** A dica de "Minhas despesas" (o "?" do topo) */
-export const DICA_DESPESAS = "Despesas de campo com a foto do cupom. O escritório aprova: a paga do seu bolso vira reembolso; a paga pela empresa fica só registrada. Até a decisão do escritório, dá para corrigir ou excluir (o que mudou fica registrado).";
+/** g4-25 e g4-27: curta; os 90 dias da lista ficam aqui, e não no vazio */
+export const DICA_DESPESAS = "O escritório aprova. Do seu bolso: vira reembolso. Da empresa: fica registrada. Até a decisão, dá para corrigir ou excluir. A lista mostra os últimos 90 dias.";
 /** N2: com o lançamento desligado, a dica diz o que a tela ainda mostra */
 export const DICA_DESPESAS_SO_LEITURA = "A empresa desligou o lançamento de despesas pelo app. Aqui ficam as já lançadas, com a aprovação do escritório e o reembolso.";
 
@@ -39,7 +51,9 @@ const TOM_SITUACAO: Record<SituacaoDespesa | "NAO_ENVIADA", TomLinha> = {
   // A18: esperando a decisão do escritório é cinza (o âmbar é do prazo; o verde, do aprovado)
   PENDENTE: "neutra", APROVADA: "concluida", REEMBOLSADA: "concluida", RECUSADA: "atrasada", NAO_ENVIADA: "atrasada",
 };
-const ACAO_DESPESA = "flex-1 min-w-0 min-h-[44px] px-2 text-sm font-semibold text-ink inline-flex items-center justify-center gap-1.5 active:bg-surface-alt touch-target";
+/** g4-20: na linha da lista, o pagamento curto (no formulário fica o nome inteiro, para escolher) */
+export const PAGAMENTO_NA_LISTA: Record<Pagamento, string> = { PROPRIO: "Do meu bolso", EMPRESA: "Da empresa" };
+const ACAO_DESPESA ="flex-1 min-w-0 min-h-[44px] px-2 text-sm font-semibold text-ink inline-flex items-center justify-center gap-1.5 active:bg-surface-alt touch-target";
 const dataBR = (dia: string) => dia.split("-").reverse().join("/");
 
 /** O que ainda está no aparelho vira linha "no aparelho" (some quando a lista do servidor já tem o mesmo clientId). */
@@ -149,10 +163,21 @@ export function VistaDespesas() {
   const lista = useMemo(() => minhasDespesas(fila, servidor ?? []), [fila, servidor]);
   // N2 (decisão do Edione): lançamento desligado = só leitura (vê situação, aprovação e reembolso; sem Lançar, Corrigir e Excluir)
   const soLeitura = !config.lancarDespesas;
+  // g4-16: a empresa pede a OS em toda despesa: aqui (fora de OS) não há "Lançar"; o atalho leva à OS do dia
+  const exigeOs = config.politicaDespesas.exigeOs;
+  const [osDoDia, setOsDoDia] = useState<CartaoTela | null>(null);
+  useEffect(() => {
+    if (!motor || !exigeOs) return;
+    let vivo = true;
+    void motor.banco.ler<{ dados: { atividades?: CartaoTela[]; anteriores?: CartaoTela[] } }>("meuDia")
+      .then((g) => { if (vivo) setOsDoDia(osParaDespesa(g?.dados)); }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [motor, exigeOs]);
   // D7: excluir (a sua, enquanto o escritório não decidiu) — vai pela fila, atrás do lançamento
   async function excluir(d: DespesaTela) {
     if (!motor) return;
-    const ok = await confirmar({ titulo: "Excluir despesa?", mensagem: `${NOME_CATEGORIA[d.categoria]} · ${formatarMoeda(d.valor)} · ${dataBR(d.data)}`, perigo: true, confirmarTexto: "Excluir" });
+    // g4-24: a pergunta em frase, sem a corrente com "·"
+    const ok = await confirmar({ titulo: `Excluir a despesa de ${formatarMoeda(d.valor)} (${NOME_CATEGORIA[d.categoria]})?`, mensagem: `Do dia ${dataBR(d.data)}.`, perigo: true, confirmarTexto: "Excluir" });
     if (!ok) return;
     // A6 (auditoria 05/12): o aparelho não guardou (sem espaço) — avisa como a OS, nunca finge que excluiu
     try { await motor.registrar([{ tipo: "despesaExcluir", atividadeId: d.atividadeFila ?? SEM_OS, dados: { clientId: d.clientId } }]); }
@@ -166,14 +191,25 @@ export function VistaDespesas() {
         extra={<Dica rotulo="Minhas despesas" texto={soLeitura ? DICA_DESPESAS_SO_LEITURA : DICA_DESPESAS} />} />
       {aviso && <p className="rounded-card bg-surface-alt p-3 text-sm text-ink" data-aviso-despesas>{aviso}</p>}
       {soLeitura && <p className="px-1 text-sm text-ink-muted" data-despesas-so-leitura>{ROTULO_DESPESAS_SO_LEITURA}</p>}
-      {!soLeitura && usuario.podeGravar && !aviso && (
+      {!soLeitura && usuario.podeGravar && !aviso && exigeOs && (
+        <div className={cn(CARTAO, "p-3 space-y-2")} data-lance-pela-os>
+          <p className="text-sm text-ink">{MSG_LANCE_PELA_OS}</p>
+          {osDoDia && (
+            <button type="button" onClick={() => irPara({ ver: "os", a: osDoDia.atividadeId })} data-abrir-os-despesa={osDoDia.atividadeId}
+              className="w-full rounded-card border border-surface-border bg-white text-ink min-h-[48px] py-3 text-base font-semibold touch-target">
+              Abrir a {osDoDia.osNumero}
+            </button>
+          )}
+        </div>
+      )}
+      {!soLeitura && usuario.podeGravar && !aviso && !exigeOs && (
         <button type="button" onClick={() => setLancando(true)} data-lancar-despesa
           className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold inline-flex items-center justify-center gap-2 touch-target">
           <Plus className="w-5 h-5" /> Lançar despesa
         </button>
       )}
       {servidor === null && <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
-      {servidor !== null && !lista.length && <p className="px-1 text-sm text-ink-muted" data-sem-despesas>Nenhuma despesa nos últimos 90 dias</p>}
+      {servidor !== null && !lista.length && <p className="px-1 text-sm text-ink-muted" data-sem-despesas>Nenhuma despesa</p>}
       {/* Uma caixa, uma linha por despesa (docs/padrao-visual-app-tecnico.md, "Despesas (PR D)"): categoria e valor,
           os dados lado a lado (sem "·"), o estado em ponto e texto (cor só para estado); Corrigir/Excluir na barra dividida */}
       {lista.length > 0 && (
@@ -189,7 +225,7 @@ export function VistaDespesas() {
                 <p className="flex flex-wrap gap-x-3 text-sm text-ink-muted" data-meta-despesa>
                   <span className="tabular-nums">{dataBR(d.data)}</span>
                   {d.osNumero && <span className="font-semibold text-ink">{d.osNumero}</span>}
-                  <span>{PAGAMENTOS[d.pagamento]}</span>
+                  <span data-pagamento-despesa>{PAGAMENTO_NA_LISTA[d.pagamento]}</span>
                   {d.descricao && <span className="min-w-0 break-words">{d.descricao}</span>}
                 </p>
                 <p className="flex flex-wrap gap-x-3 text-sm">
@@ -198,6 +234,11 @@ export function VistaDespesas() {
                 </p>
                 {d.erroEnvio && <p className="text-sm text-atrasado-texto" data-erro-envio>{d.erroEnvio}</p>}
                 {d.situacao === "RECUSADA" && d.motivoRecusa && <p className="text-sm text-atrasado-texto" data-motivo-recusa>Motivo: {d.motivoRecusa}</p>}
+                {/* g4-23: a recusada diz o que fazer: falar com o escritório (a conversa principal) */}
+                {d.situacao === "RECUSADA" && !d.erroEnvio && (
+                  <button type="button" onClick={() => irPara({ ver: "chat", c: "principal" })} data-falar-escritorio-despesa={d.clientId}
+                    className="text-sm font-semibold text-primary-700 underline underline-offset-2 touch-target">Falar com o escritório</button>
+                )}
                 {d.previsao && <p className="text-sm font-medium text-ink" data-previsao-reembolso>{d.previsao}</p>}
                 {d.erroCorrecao && <p className="text-sm text-atrasado-texto" data-erro-correcao>{d.erroCorrecao}</p>}
                 {/* A4 (auditoria 05/12): o que não subiu se resolve na Sincronização (Tentar de novo ou Descartar) */}
@@ -234,6 +275,8 @@ export function BotaoLancarDespesa({ atividadeId, osNumero, className, aoFechar,
   // B3 (auditoria 05/12): quem só VÊ as OS (sem OS › Editar nem Concluir) não envia nada — o lançamento ficava "No
   // aparelho" para sempre (o envio exige uma das duas)
   if (!config.lancarDespesas || !usuario.podeGravar) return null;
+  // g4-16: a empresa pede a OS em toda despesa: o atalho fora de OS (Meu dia) não aparece (levava a um aviso sem saída)
+  if (!atividadeId && config.politicaDespesas.exigeOs) return null;
   return (
     <>
       {atalho ? (
@@ -248,6 +291,18 @@ export function BotaoLancarDespesa({ atividadeId, osNumero, className, aoFechar,
       )}
       {aberto && <ModalDespesa atividadeId={atividadeId} osNumero={osNumero} onFechar={() => { setAberto(false); aoFechar?.(); }} />}
     </>
+  );
+}
+
+/** g4-21: a miniatura do cupom já enviado (sem foto no servidor, ou sem sinal para baixar: nada aparece) */
+export const urlCupomDespesa = (id: string) => `/api/tecnico/despesas/${encodeURIComponent(id)}/foto`;
+function CupomEnviado({ despesaId }: { despesaId: string }) {
+  const [falhou, setFalhou] = useState(false);
+  if (falhou) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={urlCupomDespesa(despesaId)} alt="foto do cupom" onError={() => setFalhou(true)} data-cupom-enviado
+      className="w-20 h-20 shrink-0 rounded-lg object-cover border border-surface-border bg-surface-alt" />
   );
 }
 
@@ -284,7 +339,10 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
   const falta = faltaNaDespesa({ categoria: !!categoria, valorOk, dataOk: !erroData, pagamento: !!pagamento, descricaoOk: !faltaDescricao, foto: temFoto, exigeFoto: politica.exigeFoto });
   // REEMBOLSO: a empresa pede a OS em toda despesa e esta é fora de OS (a correção não muda a OS: não bloqueia)
   const semOsBloqueada = politica.exigeOs && !atividadeId && !corrigir;
-  const pronta = falta.length === 0 && !semOsBloqueada;
+  // g4-22: na correção, "Salvar correção" só depois de mudar alguma coisa
+  const semMudanca = !!corrigir && !foto && categoria === corrigir.categoria && n === corrigir.valor && data === corrigir.data
+    && pagamento === corrigir.pagamento && descricao.trim() === (corrigir.descricao ?? "").trim();
+  const pronta = falta.length === 0 && !semOsBloqueada && !semMudanca;
   // REEMBOLSO: acima do limite da categoria — avisa e deixa lançar (o escritório vê o sinal)
   const avisoLimite = categoria && valorOk
     ? avisoDoLimite(categoria, excessoDoLimite(politica, { categoria, valor: n, doDia: somaDoDia(conhecidas, categoria, data, corrigir?.clientId) }))
@@ -298,11 +356,12 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
       if (corrigir) {
         const dados: EdicaoDespesa = { clientId: corrigir.clientId, categoria: categoria!, valor: n, data, pagamento: pagamento!, descricao: descricao.trim(), ...(foto && { foto }) };
         await motor.registrar([{ tipo: "despesaEditar", atividadeId: corrigir.atividadeFila ?? SEM_OS, dados }]);
-        toast(semSinal ? "Correção guardada no aparelho: sobe sozinha quando houver sinal." : "Despesa corrigida.");
+        // g4-25: curto (o indicador do topo já mostra o que espera o sinal)
+        toast(semSinal ? "Correção guardada." : "Despesa corrigida.");
       } else {
         const dados: DadosDespesa = { clientId: novoClientId(), categoria: categoria!, valor: n, data, pagamento: pagamento!, ...(foto && { foto }), ...(descricao.trim() && { descricao: descricao.trim() }) };
         await motor.registrar([{ tipo: "despesa", atividadeId: atividadeId ?? SEM_OS, dados }]);
-        toast(semSinal ? "Despesa guardada no aparelho: sobe sozinha quando houver sinal." : "Despesa lançada.");
+        toast(semSinal ? "Despesa guardada." : "Despesa lançada.");
       }
       onFechar();
     } catch {
@@ -315,7 +374,7 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
   // porquê e o caminho (de dentro da OS)
   if (semOsBloqueada) {
     return (
-      <Modal aberto titulo="Lançar despesa" onFechar={onFechar}>
+      <Modal aberto folha titulo="Lançar despesa" onFechar={onFechar}>
         <div className="space-y-4" data-modal-despesa data-so-exige-os>
           <p className="rounded-card bg-surface-alt p-3 text-sm text-ink" role="alert" data-exige-os>{MSG_EXIGE_OS}</p>
           <p className="text-sm text-ink" data-caminho-despesa-os>{CAMINHO_DESPESA_DA_OS}</p>
@@ -327,23 +386,29 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
   }
 
   return (
-    <Modal aberto titulo={corrigir ? "Corrigir despesa" : osNumero ? `Despesa · ${osNumero}` : "Lançar despesa"} onFechar={onFechar}>
+    // g4-17: folha de baixo, como as outras do app
+    <Modal aberto folha titulo={corrigir ? "Corrigir despesa" : osNumero ? `Despesa · ${osNumero}` : "Lançar despesa"} onFechar={onFechar}>
       <div className="space-y-4" data-modal-despesa>
-        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Categoria">
-          {CATEGORIAS_DESPESA.map((c) => (
-            <button key={c.id} type="button" role="radio" aria-checked={categoria === c.id} onClick={() => setCategoria(c.id)} data-categoria={c.id}
-              className={cn("rounded-card border-2 px-2 py-3 text-sm font-semibold touch-target", categoria === c.id ? "border-primary-600 bg-primary-50 text-ink" : "border-surface-border bg-white text-ink", c.id === "MATERIAL" && "col-span-2")}>
-              {c.nome}
-            </button>
-          ))}
+        {/* g4-18: o rótulo "Tipo" (o que falta diz "tipo") e os tipos em linha que quebra: Valor, Dia e Foto sobem na tela */}
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium text-ink" id="tipo-despesa" data-rotulo-tipo>Tipo</p>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="tipo-despesa">
+            {CATEGORIAS_DESPESA.map((c) => (
+              <button key={c.id} type="button" role="radio" aria-checked={categoria === c.id} onClick={() => setCategoria(c.id)} data-categoria={c.id}
+                className={cn("rounded-card border-2 px-3 min-h-[44px] py-2 text-sm font-semibold touch-target", categoria === c.id ? "border-primary-600 bg-primary-50 text-ink" : "border-surface-border bg-white text-ink")}>
+                {c.nome}
+              </button>
+            ))}
+          </div>
         </div>
+        {/* g4-18: Valor e Dia com a mesma altura */}
         <div className="grid grid-cols-2 gap-2">
           <FormField label="Valor (R$)" name="valor" error={saiuDoValor && valor && !valorOk ? "Informe um valor maior que zero." : undefined}>
             <Input value={valor} onChange={(e) => setValor(e.target.value)} onBlur={() => setSaiuDoValor(true)} inputMode="decimal" placeholder="0,00" aria-label="Valor da despesa" data-valor-despesa-campo
-              className="rounded-card py-3 text-lg font-bold tabular-nums min-h-[44px]" />
+              className="rounded-card py-2 text-lg font-bold tabular-nums h-12" />
           </FormField>
           <FormField label="Dia" name="data" error={erroData ?? undefined}>
-            <InputData value={data} onChange={setData} aria-label="Dia da despesa" />
+            <InputData value={data} onChange={setData} aria-label="Dia da despesa" className="[&_input[data-input-data]]:h-12 [&_input[data-input-data]]:rounded-card [&_input[data-input-data]]:text-base" />
           </FormField>
         </div>
         <div className="grid grid-cols-1 gap-2" role="radiogroup" aria-label="Como foi paga">
@@ -362,10 +427,11 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
         <div className="space-y-2">
           {foto ? <Miniatura src={foto} alt="foto do cupom" pendente onRemover={() => setFoto(null)} />
             : corrigir ? (
-              <div className="space-y-2" data-foto-ja-enviada>
-                {corrigir.fotoLocal && <Miniatura src={corrigir.fotoLocal} alt="foto do cupom" pendente />}
-                <p className="text-sm text-ink-muted">{corrigir.fotoLocal ? "A foto do cupom continua esta." : "A foto do cupom já enviada continua valendo."}</p>
-                <BotaoFoto rotulo="Trocar a foto do cupom" onFoto={setFoto} />
+              // g4-21: a foto que vale (a do aparelho ou a já enviada, pela rota do cupom) e o "Trocar"; sem a frase
+              <div className="flex items-center gap-3" data-foto-ja-enviada>
+                {corrigir.fotoLocal ? <Miniatura src={corrigir.fotoLocal} alt="foto do cupom" pendente />
+                  : corrigir.id ? <CupomEnviado despesaId={corrigir.id} /> : null}
+                <BotaoFoto rotulo="Trocar foto" onFoto={setFoto} />
               </div>
             ) : <BotaoFoto grande rotulo={politica.exigeFoto ? "Foto do cupom" : "Foto do cupom (opcional)"} onFoto={setFoto} />}
         </div>

@@ -31,6 +31,8 @@ export interface UsuarioApp {
   estoque?: boolean;
   /** CHAT-1.3: o nome e a imagem da conversa com o escritório (Configurações). Ausente = "Escritório" */
   conversa?: IdentidadeConversa;
+  /** g4-02: a versão da configuração do app com que a página foi montada (lib/tecnico/config-app-versao). Ausente = não confere */
+  configVersao?: string;
 }
 
 interface Contexto {

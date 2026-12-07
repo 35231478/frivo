@@ -22,7 +22,7 @@ describe("o motivo da recusa no app", () => {
     expect(motivoDaRecusa(404, MSG_SETOR_NAO_ENCONTRADO, false)).toBe(MSG_SETOR_NAO_ENCONTRADO);
     expect(motivoDaRecusa(409, MSG_SETOR_INATIVO, true)).toBe(MSG_SETOR_INATIVO);
     // a da OS, como sempre
-    expect(motivoDaRecusa(403, "Sem permissão para esta ação", true)).toBe("Esta OS não está atribuída a este técnico. Envie sem OS ou troque a OS.");
+    expect(motivoDaRecusa(403, "Sem permissão para esta ação", true)).toBe("Esta OS não é sua.");
     expect(motivoDaRecusa(404, "Atividade não encontrada", true)).toBe("OS não encontrada. Envie sem OS ou troque a OS.");
   });
 });

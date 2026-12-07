@@ -1,9 +1,9 @@
 import { QrCode } from "lucide-react";
-import { FrivoLogo } from "@/components/layout/frivo-logo";
 
 /**
  * UX-6 (G6): etiqueta QR inválida ou desativada não cai mais no 404 cru do Next.
- * A pessoa está na frente do equipamento — a página diz o que houve e o que fazer.
+ * A pessoa está na frente do equipamento — a página diz o que houve e o que fazer. Sem a marca do produto: quem
+ * lê a etiqueta é o cliente da empresa.
  */
 export default function QrNaoEncontrado() {
   return (
@@ -16,7 +16,6 @@ export default function QrNaoEncontrado() {
       <p className="text-sm text-ink-muted mt-2 max-w-sm">
         Para atendimento, fale com a empresa responsável pela manutenção pelos canais habituais.
       </p>
-      <div className="mt-8 opacity-60"><FrivoLogo size="sm" variant="dark" /></div>
     </div>
   );
 }

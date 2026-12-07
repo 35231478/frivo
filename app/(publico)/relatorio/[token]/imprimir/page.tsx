@@ -3,9 +3,13 @@ import { carregarRelatorioPorToken } from "@/lib/relatorio-server";
 import { linkarDocumento, linkarRespostas } from "@/lib/relatorio-os/foto-link";
 import { RelatorioDocumento } from "@/components/relatorio/relatorio-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
+import { metadataImpressaoRelatorio } from "@/lib/impressao/titulo-arquivo-server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Imprimir relatório", robots: { index: false, follow: false } };
+/** O título é o nome do arquivo ao salvar em PDF */
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
+  return metadataImpressaoRelatorio((await params).token);
+}
 
 export default async function ImprimirRelatorioPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -22,11 +26,11 @@ export default async function ImprimirRelatorioPage({ params }: { params: Promis
       <style>{`
         @page { size: A4; margin: 1.5cm; }
         @media print {
-          body { background: white !important; }
+          html, body { background: white !important; }
           .print-hide { display: none !important; }
         }
       `}</style>
-      <div className="min-h-screen bg-surface-page py-6 print:bg-white print:py-0">
+      <div className="min-h-screen bg-surface-page py-6 print:min-h-0 print:bg-white print:py-0">
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
           <RelatorioDocumento relatorio={relatorio} empresa={empresa} os={os} equipamentos={equipamentos} blocos={blocos} adicionais={adicionais} fotosServico={fotosServico} />
         </div>
