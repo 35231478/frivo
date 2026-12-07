@@ -25,6 +25,7 @@ import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { semCustoNosItensOs } from "@/lib/os/custo";
 import { conversasDaOs } from "@/lib/whatsapp/os-server";
 import { semDecimal } from "@/lib/decimal";
+import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
@@ -144,7 +145,11 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const faturamentoOs = !os.contrato ? await faturamentoDaOs(os.id) : null;
   const faturamento = faturamentoOs && !faturamentoOs.outra ? { total: faturamentoOs.total, faturado: faturamentoOs.faturado, saldo: faturamentoOs.saldo, faturas: faturamentoOs.faturas } : null;
   // E4.2: a amarra da empresa (a central mostra "não conclui sem isso" quando ligada)
-  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { osExigirPrestacaoMaterial: true, orcamentoCobrancaMateriais: true, conversaOsAtiva: true } });
+  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { osExigirPrestacaoMaterial: true, orcamentoCobrancaMateriais: true, conversaOsAtiva: true, osAndamentoAoVivo: true } });
+  // A19: o "Em andamento" ao vivo no cabeçalho (a atividade correndo sem pausa; chave da empresa, padrão ligada)
+  const aoVivoDesde = (cfg?.osAndamentoAoVivo ?? true)
+    ? inicioAoVivo(os.atividades.map((a) => ({ status: a.status, iniciadaEm: a.iniciadaEm, dataAgendada: a.dataAgendada, pausada: a.pausas.some((p) => !p.fim) })))
+    : null;
   // A empresa paga comissão de técnico? (a central lembra que a OS sem serviço lançado não gera comissão)
   const comissaoExecutor = (await temModulo(empresaId, "desempenho"))
     && (await prisma.comissaoRegra.count({ where: { empresaId, ativo: true, papel: "EXECUTOR" } })) > 0;
@@ -173,6 +178,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, fatura, faturamento, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
+    aoVivoDesde,
     // "Orçamento E2": a regra de cobrança dos materiais da OS (a dela; sem ainda, a da empresa — fixada no 1º item com materiais)
     // PJ4.2 (item 17): a OS de contrato que escolheu como cobrar o material segue o contrato
     regraMateriais: regraDeCobranca(os.cobrancaMateriais ?? regraDoContrato(os.contrato?.materiaisCampo) ?? cfg?.orcamentoCobrancaMateriais),

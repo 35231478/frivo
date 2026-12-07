@@ -16,6 +16,7 @@
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { pausasAbertas } from "@/lib/pausas/servidor";
+import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { FILTRO_SEM_AGENDAMENTO } from "@/lib/listas/filtros";
 import { osEmConferencia } from "@/lib/pedido-cliente/portal-server";
 import { prisma } from "@/lib/prisma";
@@ -83,11 +84,11 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     const unicos = [...new Set(lista.filter((x): x is string => !!x))];
     return unicos.length ? buscar(unicos) : Promise.resolve([] as T[]);
   };
-  const [clientesOs, unidades, responsaveis, atividades, equipes, tecnicos, itensMedicao, medicoes, pedidos, pausas] = ids.length ? await Promise.all([
+  const [clientesOs, unidades, responsaveis, atividades, equipes, tecnicos, itensMedicao, medicoes, pedidos, pausas, cfgAoVivo] = ids.length ? await Promise.all([
     doIds(ordens.map((o) => o.clienteId), (i) => prisma.cliente.findMany({ where: { id: { in: i } }, select: { id: true, nome: true, nomeFantasia: true, logo: true } })),
     doIds(ordens.map((o) => o.unidadeId), (i) => prisma.unidade.findMany({ where: { id: { in: i } }, select: { id: true, nome: true } })),
     doIds(ordens.map((o) => o.responsavelId), (i) => prisma.usuario.findMany({ where: { id: { in: i } }, select: { id: true, nome: true } })),
-    prisma.atividadeOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { id: true, ordemServicoId: true, status: true, dataAgendada: true, tecnicoId: true } }),
+    prisma.atividadeOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { id: true, ordemServicoId: true, status: true, dataAgendada: true, iniciadaEm: true, tecnicoId: true } }),
     prisma.atividadeTecnico.findMany({ where: { atividade: { ordemServicoId: { in: ids } } }, select: { atividadeId: true, tecnicoId: true } }),
     // os técnicos das atividades (responsáveis e membros das equipes), numa consulta só
     prisma.tecnico.findMany({
@@ -99,7 +100,12 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     pedidoDasOs(empresaId, ids),
     // D1: as pausas abertas (na mesma onda: nenhuma ida a mais ao banco em fila)
     pausasAbertas(empresaId, { osIds: ids }),
-  ]) : [[], [], [], [], [], [], [], [], new Map(), []];
+    // A19: a chave "Em andamento ao vivo" da empresa (sem linha de configuração: o padrão, ligada)
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { osAndamentoAoVivo: true } }),
+  ]) : [[], [], [], [], [], [], [], [], new Map(), [], null];
+  // A19: as atividades com pausa aberta não estão correndo (ficam com o selo da pausa)
+  const aoVivoLigado = cfgAoVivo?.osAndamentoAoVivo ?? true;
+  const pausadas = new Set(pausas.map((p) => p.atividade.id));
   // D1: a pausa aberta de cada OS ("Pausada — motivo — há X h" ao lado do status) — a mais antiga em aberto
   const pausaDa = new Map<string, { motivo: string; inicio: string; impedimento: boolean }>();
   for (const p of pausas) {
@@ -163,6 +169,8 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
       // A etiqueta do pedido do cliente (null = o cliente não exige)
       pedidoCliente: pedidos.get(o.id) ?? null,
       pausa: pausaDa.get(o.id) ?? null,
+      // A19: desde quando a OS tem atividade correndo (null = nada correndo agora, ou a chave da empresa desligada)
+      aoVivoDesde: aoVivoLigado ? inicioAoVivo(ats.map((a) => ({ ...a, pausada: pausadas.has(a.id) }))) : null,
       obra: obraDa.get(o.id) ?? null,
     };
   });

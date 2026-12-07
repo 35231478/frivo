@@ -34,6 +34,9 @@ const ESTADOS_BR = [
   "PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO",
 ];
 
+/** A19: o que a chave do andamento ao vivo faz (no ⓘ) */
+const DICA_ANDAMENTO_AO_VIVO = "Ligado: a OS com atividade correndo mostra \"Em andamento\" com o ponto verde e o tempo desde o início (\"há 1h12\"), como no app, na lista de OS, na OS, no painel e no mapa. Pausada continua com o motivo. Desligado: o selo de sempre, sem o tempo.";
+
 type BoolKey = {
   [K in keyof Configuracao]: Configuracao[K] extends boolean ? K : never;
 }[keyof Configuracao];
@@ -406,6 +409,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           <ToggleSwitch label="Permitir OS sem contrato vinculado" checked={cfg.osPermitirSemContrato} onChange={() => toggleCfg("osPermitirSemContrato")} />
           <ToggleSwitch label="Exigir questionário preenchido para concluir OS" checked={cfg.osExigirQuestionario} onChange={() => toggleCfg("osExigirQuestionario")} />
           <ToggleSwitch label="Permitir técnico editar OS após concluída" checked={cfg.osPermitirEdicaoConcluida} onChange={() => toggleCfg("osPermitirEdicaoConcluida")} />
+          {/* A19: o mesmo estado do app nas telas do escritório */}
+          <div data-cfg-andamento-ao-vivo>
+            <ToggleSwitch label="Mostrar o andamento ao vivo" dica={DICA_ANDAMENTO_AO_VIVO} checked={cfg.osAndamentoAoVivo} onChange={() => toggleCfg("osAndamentoAoVivo")} />
+          </div>
           <ToggleSwitch label="Pedir avaliação do cliente" dica="No aceite da OS, o cliente dá de 1 a 5 estrelas e um comentário, se quiser. Nunca trava a confirmação."
             checked={cfg.aceitePedirAvaliacao} onChange={() => toggleCfg("aceitePedirAvaliacao")} />
           <ToggleSwitch label="Exigir prestação de contas de material para finalizar a OS" dica="Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Materiais &amp; Compras). Desligado: a OS mostra o que falta, mas não trava." checked={cfg.osExigirPrestacaoMaterial} onChange={() => toggleCfg("osExigirPrestacaoMaterial")} />

@@ -131,7 +131,11 @@ export function iniciais(nome: string): string {
 /* ───────── o que o mapa recebe ───────── */
 
 /** A OS em que o técnico está (em andamento; ou a que ele acabou de chegar) */
-export interface OsNoMapa { osId: string; numero: string; atividadeId: string; titulo: string; cliente: string; situacao: "EM_ANDAMENTO" | "NO_LOCAL" }
+export interface OsNoMapa {
+  osId: string; numero: string; atividadeId: string; titulo: string; cliente: string; situacao: "EM_ANDAMENTO" | "NO_LOCAL";
+  /** A19 (escritório): desde quando a atividade corre (em andamento e sem pausa aberta); null = parada ou no local */
+  aoVivoDesde?: string | null;
+}
 
 export interface PosicaoNoMapa {
   lat: number; lng: number; precisaoM: number | null;

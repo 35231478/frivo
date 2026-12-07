@@ -260,7 +260,8 @@ describe.skipIf(!URL_PG)("Mapa: última posição dos técnicos (PostgreSQL real
     comoEscritorio();
     const { tecnicos } = await mapa();
     const os = (id: string) => tecnicos.find((t: any) => t.id === id).os;
-    expect(os("t1")).toEqual({ osId: "os1", numero: "OS-0101", atividadeId: "aAnd", titulo: "Preventiva mensal", cliente: "Hospital Santa Luzia", situacao: "EM_ANDAMENTO" });
+    // A19: sem início gravado (nem hora agendada), o mapa não inventa o tempo do "Em andamento"
+    expect(os("t1")).toEqual({ osId: "os1", numero: "OS-0101", atividadeId: "aAnd", titulo: "Preventiva mensal", cliente: "Hospital Santa Luzia", situacao: "EM_ANDAMENTO", aoVivoDesde: null });
     expect(os("t2")).toMatchObject({ numero: "OS-0101", situacao: "EM_ANDAMENTO" }); // na composição da atividade
     expect(os("t3")).toMatchObject({ numero: "OS-0102", atividadeId: "aChegou", situacao: "NO_LOCAL" }); // sem posição, mas com a OS
     await prisma.atividadeOs.update({ where: { id: "aAnd" }, data: { status: "CONCLUIDA" } });

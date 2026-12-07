@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { posicoesDoMapa } from "@/lib/tecnico/posicao-server";
+import { mapaDoEscritorio } from "@/lib/os/andamento-ao-vivo-server";
 import { MapaClient } from "@/components/mapa/mapa-client";
 
 export const metadata: Metadata = { title: "Mapa" };
@@ -18,6 +19,7 @@ export default async function MapaPage() {
   const session = await exigirModuloNaPagina("mapa");
   const u = session.user!;
   if (!pode(u.permissoes, "equipes", "gerenciar", u.role)) redirect("/sem-permissao");
-  const inicial = await posicoesDoMapa(u.empresaId);
+  // A19: o "Em andamento há 1h12" só com a chave da empresa ligada
+  const inicial = await mapaDoEscritorio(u.empresaId, await posicoesDoMapa(u.empresaId));
   return <MapaClient inicial={inicial} podeConfigurar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />;
 }

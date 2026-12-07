@@ -15,6 +15,7 @@ import { Bloco, GradeKpi, Kpi, Vazio } from "@/components/dashboard/ui";
 import { diaMais, hojeBR } from "@/lib/periodo";
 import { hrefDocumentosVencendo } from "@/lib/alertas/destinos-sino";
 import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
+import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
 
 /** Blocos do dashboard (Server Components). Cada um recebe só os agregados do seu bloco. */
 
@@ -61,7 +62,9 @@ export function BlocoOsDoDia({ d }: { d: DadosBloco["os-do-dia"] }) {
                   <p className={cn("text-sm font-medium truncate", l.chave === "sem-tecnico" ? "text-atencao-texto" : "text-ink")}>{l.nome}</p>
                   <p className="text-xs text-ink-subtle truncate">
                     {l.equipe ? `Equipe ${l.equipe} · ` : ""}{plural(l.concluidas, "concluída", "concluídas")}
-                    {l.emAndamento ? ` · ${l.emAndamento} em andamento` : ""}
+                    {/* A19: correndo agora, o estado do app (ponto vivo e tempo); senão, a conta de sempre */}
+                    {l.aoVivoDesde ? <>{" · "}<AndamentoAoVivo desde={l.aoVivoDesde} className="text-xs" /></>
+                      : l.emAndamento ? ` · ${l.emAndamento} em andamento` : ""}
                   </p>
                 </div>
                 <div className="w-24 sm:w-32 shrink-0" title={`${l.concluidas} de ${l.total} concluídas`}>

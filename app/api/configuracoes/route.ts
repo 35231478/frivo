@@ -36,6 +36,8 @@ const configuracaoSchema = z.object({
   clienteExigirDocumento: z.boolean().optional(),
   osExigirFoto: z.boolean().optional(),
   osPermitirSemContrato: z.boolean().optional(),
+  // A19: o "Em andamento" ao vivo nas telas do escritório
+  osAndamentoAoVivo: z.boolean().optional(),
   osExigirQuestionario: z.boolean().optional(),
   osPermitirEdicaoConcluida: z.boolean().optional(),
   osExigirPrestacaoMaterial: z.boolean().optional(),

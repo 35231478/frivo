@@ -738,6 +738,9 @@ model Configuracao {
   osPermitirSemContrato     Boolean @default(true) @map("os_permitir_sem_contrato")
   osExigirQuestionario      Boolean @default(false) @map("os_exigir_questionario")
   osPermitirEdicaoConcluida Boolean @default(false) @map("os_permitir_edicao_concluida")
+  /// A19: "Em andamento" com o ponto vivo e o tempo decorrido ("há 1h12") na lista de OS, no detalhe, no
+  /// painel e no mapa (o mesmo PontoEstado do app). Desligado: o selo de estágio de sempre, sem o tempo.
+  osAndamentoAoVivo         Boolean @default(true) @map("os_andamento_ao_vivo")
   /// Estoque E4.2 (Portão 1): a OS só conclui depois que o consumo de todo material separado foi informado.
   /// Desligado (padrão): a OS avisa o que falta, mas não trava.
   osExigirPrestacaoMaterial Boolean @default(false) @map("os_exigir_prestacao_material")

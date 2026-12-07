@@ -33,6 +33,7 @@ import { EtiquetaPedido, type PedidoDaLinha } from "@/components/pedido-cliente/
 import { FILTRO_AGUARDANDO_PEDIDO, FILTRO_CONFERIR_PEDIDO } from "@/lib/pedido-cliente/where";
 import { DICA_FILTRO_AGUARDANDO, DICA_FILTRO_CONFERIR } from "@/lib/pedido-cliente/regra";
 import { PLANILHA } from "@/lib/planilha";
+import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
 
 interface TecnicoView { id: string; nome: string; avatar: string | null }
 interface OrdemView {
@@ -40,6 +41,8 @@ interface OrdemView {
   cliente: string; clienteLogo: string | null; unidade: string | null; responsavel: string | null; /** COM-1: quem vendeu */ vendedor?: string | null; atividades: number;
   /** D1: a atividade pausada pelo técnico (motivo e desde quando) */
   pausa?: { motivo: string; inicio: string; impedimento: boolean } | null;
+  /** A19: desde quando há atividade correndo (sem pausa); null = nada correndo ou a chave da empresa desligada */
+  aoVivoDesde?: string | null;
   tecnicos: TecnicoView[];
   status: string; prioridade: string; criadoEm: string; previsaoConclusao: string | null;
   /** O estágio da OS (o mesmo da barra de andamento): Aberta › Agendada › Em execução › Concluída › Faturada, ou Cancelada */
@@ -83,7 +86,10 @@ function StatusDaOs({ os }: { os: OrdemView }) {
   const selo = SELO_PRAZO[os.prazoSituacao];
   return (
     <span className="inline-flex flex-wrap items-center gap-1" data-status-lista={os.estagio} data-prazo-lista={os.prazoSituacao}>
-      <StatusPill tom={TOM_ESTAGIO_OS[os.estagio] ?? "previsto"} tamanho="sm" data-estagio={os.estagio}>{ROTULO_ESTAGIO[os.estagio] ?? os.estagio}</StatusPill>
+      {/* A19: com atividade correndo, o estado do app (ponto vivo e tempo) no lugar do selo do estágio */}
+      {os.estagio === "EM_ANDAMENTO" && os.aoVivoDesde
+        ? <AndamentoAoVivo desde={os.aoVivoDesde} className="text-xs whitespace-nowrap" data-estagio={os.estagio} />
+        : <StatusPill tom={TOM_ESTAGIO_OS[os.estagio] ?? "previsto"} tamanho="sm" data-estagio={os.estagio}>{ROTULO_ESTAGIO[os.estagio] ?? os.estagio}</StatusPill>}
       {selo && <span className={cn(selo, "text-[11px] px-2")}>{os.prazoTexto}</span>}
       {os.pausa && <StatusPill tom={os.pausa.impedimento ? "atrasado" : "atencao"} tamanho="sm" data-pausa-lista={os.pausa.impedimento ? "impedimento" : "intervalo"}>{textoPausada(os.pausa, new Date())}</StatusPill>}
       {os.atrasoJustificado && <span className="pill-previsto text-[11px] px-2" data-atraso-justificado title={`Atraso justificado: ${os.atrasoJustificado}`}>Justificado</span>}

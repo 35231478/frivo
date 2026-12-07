@@ -22,6 +22,8 @@ import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
 import { condContratoAtivo, condContratoVencido } from "@/lib/contratos/vigencia";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
+import { inicioAoVivo, type AtividadeAoVivo } from "@/lib/os/andamento-ao-vivo";
+import { aoVivoLigado } from "@/lib/os/andamento-ao-vivo-server";
 
 /** COM-1: "Ver só os próprios" — o escopo das OS / orçamentos de quem vê o painel (vazio = sem limite) */
 type EscopoOs = Prisma.OrdemServicoWhereInput;
@@ -62,19 +64,32 @@ export async function dadosOsDoDia(empresaId: string, agora = new Date(), eo: Es
   });
   const tecnicoIds = [...new Set(grupos.map((g) => g.tecnicoId).filter((x): x is string => !!x))];
   const equipeIds = [...new Set(grupos.map((g) => g.equipeId).filter((x): x is string => !!x))];
-  const [tecnicos, equipes] = await Promise.all([
+  const temAndamento = grupos.some((g) => g.status === "EM_ANDAMENTO");
+  const [tecnicos, equipes, correndo] = await Promise.all([
     tecnicoIds.length ? prisma.tecnico.findMany({ where: { empresaId, id: { in: tecnicoIds } }, select: { id: true, nome: true } }) : [],
     equipeIds.length ? prisma.equipe.findMany({ where: { empresaId, id: { in: equipeIds } }, select: { id: true, nome: true } }) : [],
+    // A19: as atividades de hoje em andamento (com a pausa aberta, se houver), só com a chave da empresa ligada
+    temAndamento ? aoVivoLigado(empresaId).then((ligado) => (ligado ? prisma.atividadeOs.findMany({
+      where: { ...where, status: "EM_ANDAMENTO" },
+      select: { tecnicoId: true, status: true, iniciadaEm: true, dataAgendada: true, pausas: { where: { fim: null }, select: { id: true }, take: 1 } },
+    }) : [])) : [],
   ]);
   const nomeTec = new Map(tecnicos.map((t) => [t.id, t.nome]));
   const nomeEq = new Map(equipes.map((e) => [e.id, e.nome]));
+  const correndoDe = new Map<string, AtividadeAoVivo[]>();
+  for (const a of correndo) {
+    const chave = a.tecnicoId ?? "sem-tecnico";
+    correndoDe.set(chave, [...(correndoDe.get(chave) ?? []), { ...a, pausada: a.pausas.length > 0 }]);
+  }
 
-  const linhas = new Map<string, { chave: string; nome: string; equipe: string | null; total: number; concluidas: number; emAndamento: number }>();
+  const linhas = new Map<string, { chave: string; nome: string; equipe: string | null; total: number; concluidas: number; emAndamento: number; aoVivoDesde: string | null }>();
   for (const g of grupos) {
     const chave = g.tecnicoId ?? "sem-tecnico";
     const l = linhas.get(chave) ?? {
       chave, nome: g.tecnicoId ? nomeTec.get(g.tecnicoId) ?? "Técnico" : "Sem técnico definido",
       equipe: g.equipeId ? nomeEq.get(g.equipeId) ?? null : null, total: 0, concluidas: 0, emAndamento: 0,
+      // A19: o técnico está com uma atividade correndo agora? (a que começou primeiro; null = não)
+      aoVivoDesde: inicioAoVivo(correndoDe.get(chave) ?? []),
     };
     const n = g._count._all;
     l.total += n;
