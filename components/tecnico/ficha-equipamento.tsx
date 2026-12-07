@@ -111,7 +111,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
     <>
       <TelaInterna aberto titulo="Ficha do equipamento" voltar={pilha.length > 1 ? "a ficha anterior" : "o equipamento"} onFechar={fechar} rodape={temRodape ? rodape : undefined}>
         <div className="space-y-4" data-ficha-equipamento={atual.id}>
-          <FotoDoCadastro key={atual.id} servidor={ficha?.foto ?? null} local={atual.fotoCadastroLocal ?? null} sala={linha.sala} podeAdicionar={podeFoto} onFoto={foto}
+          <FotoDoCadastro key={atual.id} servidor={ficha?.foto ?? null} conhecida={!!ficha} local={atual.fotoCadastroLocal ?? null} sala={linha.sala} podeAdicionar={podeFoto} onFoto={foto}
             marca={x ? { osNumero: x.os.numero, endereco: endereco ?? null } : undefined} />
 
           <div className="space-y-4" data-ficha-leitura={atual.id}>
@@ -213,11 +213,13 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
 }
 
 /** A foto do cadastro no topo; sem foto, o ícone e "Adicionar foto" (quem pode cadastrar em campo) */
-function FotoDoCadastro({ servidor, local, sala, podeAdicionar, onFoto, marca }: {
-  servidor: string | null; local: string | null; sala: string; podeAdicionar: boolean; onFoto: (dataUrl: string) => Promise<void>;
+function FotoDoCadastro({ servidor, conhecida, local, sala, podeAdicionar, onFoto, marca }: {
+  /** `conhecida`: o aparelho tem a ficha do servidor (equipamento da OS do dia); sem ela, não dá para dizer "sem foto" */
+  servidor: string | null; conhecida: boolean; local: string | null; sala: string; podeAdicionar: boolean; onFoto: (dataUrl: string) => Promise<void>;
   marca?: { osNumero: string; endereco: string | null };
 }) {
-  const [falhou, setFalhou] = useState(false);
+  const [erro, setFalhou] = useState(false);
+  const falhou = erro || !conhecida;
   const src = servidor && !falhou ? servidor : local;
   if (src) {
     return (

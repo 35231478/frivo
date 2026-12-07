@@ -297,7 +297,9 @@ describe("multiempresa: permissão e configuração", () => {
     ajustar = (r) => ({ ...r, fichas: undefined });
     await abrirFicha();
     expect(linhas('[data-ficha-leitura="eqA"]')).toEqual([["tipo", "Split"], ["marca", "Marca Fria"], ["modelo", "MF-12"], ["capacidade", "12.000 BTU/h"], ["serie", "SER-A"], ["tag", "AC-01"], ["qr", "QR-1"], ["ambiente", "Sala 1"], ["unidade", "Matriz"]]);
-    expect($("[data-ficha-sem-foto]")).toBeTruthy();
-    expect($("[data-ficha-sem-foto] button")).toBeNull(); // sem a ficha do servidor, o cadastro não é conferido: sem foto nova
+    // sem a ficha do servidor, o aparelho não sabe se o cadastro tem foto: não afirma "sem foto" e não pede foto nova
+    expect(texto($("[data-ficha-sem-foto]"))).toBe("Foto não baixada neste aparelho");
+    expect($("[data-ficha-sem-foto]")?.getAttribute("data-ficha-sem-foto")).toBe("nao-baixada");
+    expect($("[data-ficha-sem-foto] button")).toBeNull();
   });
 });
