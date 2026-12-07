@@ -25,17 +25,36 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
   const session = await auth();
   const empresaId = session!.user!.empresaId;
   const f = lerFiltrosColaboradores(await searchParams);
-  // Aviso obrigatório (Equipes › App do colaborador) e o celular não recebe: o selo na linha e o filtro
-  const semNotif = await colaboradoresSemNotificacao(empresaId);
+  const { inicioHoje, limite } = datasAvisoColaborador();
+
+  // ── Indicadores (chips): no escopo de função/cargo/equipe, sem o próprio status/aviso ──
+  const escopo = montarWhereColaboradores(empresaId, { ...f, q: "" }, { status: true, aviso: true });
+  const ativosW = { AND: [escopo, { ativo: true }] };
+  const contar = (extra: object | null) => prisma.tecnico.count({ where: { AND: [ativosW, extra ?? {}] } });
+
+  // 1ª rodada: tudo o que não depende de outra consulta, de uma vez
+  // (aviso obrigatório sem notificação, opções dos filtros e os chips)
+  const [semNotif, cargos, equipes, ativos, inativos, tecnicos, semEquipe, ausentes, docVencido, docVencendo] = await Promise.all([
+    colaboradoresSemNotificacao(empresaId),
+    prisma.cargo.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.equipe.findMany({ where: { empresaId, status: "ATIVA" }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.tecnico.count({ where: ativosW }),
+    prisma.tecnico.count({ where: { AND: [escopo, { ativo: false }] } }),
+    contar({ tipo: { in: FUNCOES_TECNICAS as any } }),
+    contar(WHERE_SEM_EQUIPE),
+    contar(whereAvisoColaborador("ausente")),
+    contar(whereAvisoColaborador("doc_vencido")),
+    contar(whereAvisoColaborador("doc_vencendo")),
+  ]);
   const diasSemNotif = new Map(semNotif.map((x) => [x.tecnicoId, x.dias]));
   const idsSemNotif = semNotif.map((x) => x.tecnicoId);
   const where = montarWhereColaboradores(empresaId, f, {}, idsSemNotif);
-  const { inicioHoje, limite } = datasAvisoColaborador();
 
-  // ── Página atual (paginação no servidor; o avatar em base64 NÃO vem aqui) ──
-  const [linhas, total] = await Promise.all([
+  // ── 2ª rodada: a página atual (paginação no servidor; o avatar em base64 NÃO vem aqui) ──
+  const [linhas, total, semNotificacoes] = await Promise.all([
     prisma.tecnico.findMany({ where, select: selectLinha, orderBy: montarOrderByColaboradores(f), skip: (f.pagina - 1) * f.porPagina, take: f.porPagina }),
     prisma.tecnico.count({ where }),
+    contar(whereAvisoColaborador("sem_notificacoes", new Date(), idsSemNotif)),
   ]);
   const ids = linhas.map((l) => l.id);
   const [comFotoRows, docs] = await Promise.all([
@@ -50,27 +69,6 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
   const comFoto = new Set(comFotoRows.map((r) => r.id));
   const docProximo = new Map<string, { nome: string; data: Date }>();
   for (const d of docs) if (!docProximo.has(d.colaboradorId)) docProximo.set(d.colaboradorId, { nome: d.nome, data: d.dataVencimento! });
-
-  // ── Opções dos filtros ──
-  const [cargos, equipes] = await Promise.all([
-    prisma.cargo.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-    prisma.equipe.findMany({ where: { empresaId, status: "ATIVA" }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-  ]);
-
-  // ── Indicadores (chips): no escopo de função/cargo/equipe, sem o próprio status/aviso ──
-  const escopo = montarWhereColaboradores(empresaId, { ...f, q: "" }, { status: true, aviso: true });
-  const ativosW = { AND: [escopo, { ativo: true }] };
-  const contar = (extra: object | null) => prisma.tecnico.count({ where: { AND: [ativosW, extra ?? {}] } });
-  const [ativos, inativos, tecnicos, semEquipe, ausentes, docVencido, docVencendo, semNotificacoes] = await Promise.all([
-    prisma.tecnico.count({ where: ativosW }),
-    prisma.tecnico.count({ where: { AND: [escopo, { ativo: false }] } }),
-    contar({ tipo: { in: FUNCOES_TECNICAS as any } }),
-    contar(WHERE_SEM_EQUIPE),
-    contar(whereAvisoColaborador("ausente")),
-    contar(whereAvisoColaborador("doc_vencido")),
-    contar(whereAvisoColaborador("doc_vencendo")),
-    contar(whereAvisoColaborador("sem_notificacoes", new Date(), idsSemNotif)),
-  ]);
 
   const itens: ColaboradorLinha[] = linhas.map((c) => {
     const doc = docProximo.get(c.id);

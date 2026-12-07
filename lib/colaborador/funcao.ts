@@ -19,7 +19,7 @@ export type TipoEquipe = "CAMPO" | "ADMINISTRATIVO";
 
 export const ROTULO_CAMPO = "Usa o app de campo";
 // O custo-hora segue o `tipo` (TECNICO_CAMPO/RESPONSAVEL_TECNICO, lib/folha/calculo), não esta chave: a dica não o promete
-export const DICA_CAMPO = "Aparece na aba Campo de Equipes, no mapa e entre os técnicos da OS.";
+export const DICA_CAMPO = "Aparece no mapa e entre quem executa a OS.";
 export const ROTULO_RT = "Responsável técnico (ART/PMOC)";
 export const DICA_RT = "Pode assinar como responsável técnico no PMOC, no contrato (ART) e no orçamento. Pede o CREA.";
 

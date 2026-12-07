@@ -8,7 +8,7 @@ import { CampoBusca, ListaVazia, Paginacao, SelectFiltro, sugerirPorUrl } from "
 import { cn } from "@/lib/utils";
 import { AvatarStack } from "@/components/ui/avatar-stack";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
-import { UsersRound, Plus, Truck, Crown, HardHat, Building2, LayoutDashboard } from "lucide-react";
+import { UsersRound, Plus, Truck, HardHat, Building2, LayoutDashboard } from "lucide-react";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { Dica } from "@/components/ui/dica";
@@ -142,7 +142,7 @@ export function EquipesView({ aba, q, grupos, colaboradores, perfis, contagens, 
                   <div className="flex items-center gap-2 mt-3">
                     <AvatarTecnico nome={e.lider.nome} fotoUrl={e.lider.avatar} size={28} />
                     <div className="min-w-0">
-                      <p className="text-xs text-ink-muted flex items-center gap-1"><Crown className="w-3 h-3 text-atencao-texto" /> Líder</p>
+                      <p className="text-xs text-ink-muted">Líder</p>
                       <p className="text-sm text-ink truncate">{e.lider.nome}</p>
                     </div>
                   </div>
