@@ -143,6 +143,18 @@ export interface OpcoesMotor {
   prazoLeituraMs?: number;
 }
 
+/**
+ * Item 7 (ficha do equipamento): as fotos do cadastro dos equipamentos da OS entram no cache de imagens do app
+ * (service worker, "frivo-imagens") assim que o retrato chega — a ficha abre com a foto mesmo sem sinal. Só no
+ * navegador com o service worker no controle (sem ele não há onde guardar; nos testes, não faz nada).
+ */
+export function preCarregarFotosDaFicha(r: Pick<RetratoAtividade, "fichas">): number {
+  if (typeof window === "undefined" || typeof Image === "undefined" || typeof navigator === "undefined" || !navigator.serviceWorker?.controller) return 0;
+  const urls = [...new Set(Object.values(r.fichas ?? {}).map((f) => f.foto).filter((u): u is string => !!u))];
+  for (const u of urls) { const img = new Image(); img.decoding = "async"; img.src = u; }
+  return urls.length;
+}
+
 /** A requisição passou do prazo (rede pendurada): tratada como falha de rede. */
 class PrazoEsgotado extends Error { constructor() { super("prazo esgotado"); } }
 
@@ -387,6 +399,7 @@ export class MotorSync {
       await this.banco.guardarRetrato(retrato, pedidoEm);
       this.semRede = false;
       await this.recontar(true);
+      preCarregarFotosDaFicha(retrato);
       return retrato;
     } catch {
       this.semRede = true; this.publicar();

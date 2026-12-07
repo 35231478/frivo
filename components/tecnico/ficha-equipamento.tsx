@@ -1,29 +1,307 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { Fan, ImageOff, Pencil, QrCode, ScanLine } from "lucide-react";
+import { cn, formatarMoeda } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
-import { semTravessao } from "@/lib/tecnico/linha-os";
-import { linhasDaFicha } from "@/lib/tecnico/ficha-equipamento";
-import type { EquipamentoInfo } from "@/lib/tecnico/offline/tipos";
+import { toast } from "@/components/ui/avisos";
+import { TelaInterna } from "@/components/tecnico/tela-interna";
+import { BARRA_DIVIDIDA, CARTAO, LEGENDA, TITULO_GRUPO } from "@/components/tecnico/grade";
+import { PartesDoEquipamento } from "@/components/tecnico/os-moldura";
+import { SeloGarantia } from "@/components/tecnico/garantia";
+import { BotaoFoto } from "@/components/tecnico/captura";
+import { ComentariosDaOs } from "@/components/tecnico/comentarios";
+import { LeitorEtiqueta } from "@/components/tecnico/leitor-etiqueta";
+import { LinhaAtendimento } from "@/components/tecnico/qr-equipamento";
+import { useTecnico } from "@/components/tecnico/contexto";
+import { linhaDoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
+import { novoClientId } from "@/lib/tecnico/offline/motor";
+import {
+  alvoDoQrGrande, blocoUnidadeExterna, dataCurtaFicha, faltando, idadeDoEquipamento, linhasDadosTecnicos, numeroBR, rotuloPendencia, seloPmoc,
+  textoCorrigir, textoQuantidade, type FichaRetrato, type LinhaFicha, type PendenciaFicha,
+} from "@/lib/tecnico/ficha-equipamento";
+import type { EquipamentoInfo, ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+
+type QrDoEquipamento = { tokenPublico?: string | null; codigo?: string | null } | null;
+
+/** Cor só para estado: Parado em vermelho (travado), Atenção em âmbar; o resto em texto normal */
+const TOM_PENDENCIA: Record<string, string> = { PARADO: "text-atrasado-texto", ATENCAO: "text-atencao-texto" };
+const BOTAO_RODAPE = "flex-1 min-w-0 min-h-[56px] inline-flex flex-col items-center justify-center gap-0.5 px-2 text-sm font-semibold text-primary-700 active:bg-primary-50 touch-target";
 
 /**
- * T3 (7, campo 05/12): a ficha do equipamento EM LEITURA, aberta pelo nome no topo do equipamento. Mostra o que o
- * aparelho já tem (funciona sem sinal): rótulo e valor, uma linha por dado, nada editável.
+ * Item 7 (2ª rodada, A14+A32) — a FICHA do equipamento, em tela cheia, aberta pelo nome no topo do equipamento (T3).
+ * De cima para baixo: a foto do cadastro (sem foto: o ícone e "Adicionar foto"), a sala em letra grande, os selos
+ * (garantia, PMOC, idade), as pendências abertas, os últimos atendimentos, a última medição de cada item, as peças
+ * trocadas, a unidade externa inteira e os dados técnicos (o campo vazio aparece como "falta", e a série que falta tem
+ * o "Ler etiqueta"). No rodapé: Corrigir (a mensagem ao escritório pela conversa da OS), Unidade externa (a ficha da
+ * condensadora, quando o aparelho a conhece) e o QR grande (sem QR, a TAG).
+ *
+ * Tudo vem do aparelho (o retrato da OS do dia e a fila): abre sem sinal. O histórico só com "Equipamentos ›
+ * Visualizar"; o valor das peças só com "Esconder valores" desligado (o servidor nem manda). As ações (foto, ler
+ * etiqueta, corrigir) só com a OS aberta para gravar; sem `x`/`registrar`, a ficha é só leitura.
  */
-export function ModalFichaEquipamento({ e, qr, conhecidos, onFechar }: {
-  e: EquipamentoInfo; qr?: string | null; /** T3 (17): os equipamentos da unidade e da OS (a condensadora e as internas) */ conhecidos?: readonly EquipamentoInfo[];
+export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, registrar, endereco, onFechar }: {
+  e: EquipamentoInfo;
+  /** O código do QR do equipamento aberto (como na tela do equipamento) */
+  qr?: string | null;
+  /** T3 (17): os equipamentos da unidade e da OS (a condensadora e as internas) */
+  conhecidos?: readonly EquipamentoInfo[];
+  /** O que o retrato da OS traz para a ficha de cada equipamento (ausente = retrato antigo: só o cadastro) */
+  fichas?: Record<string, FichaRetrato> | null;
+  x?: ExecucaoTela; r?: RetratoAtividade; registrar?: (ops: NovaOperacao[]) => Promise<void>; endereco?: string | null;
   onFechar: () => void;
 }) {
-  const linhas = linhasDaFicha(e, qr, conhecidos);
+  const { config } = useTecnico();
+  // A ficha da condensadora abre por cima da do equipamento (o voltar volta para ela)
+  const [pilha, setPilha] = useState<string[]>([e.id]);
+  const atualId = pilha[pilha.length - 1];
+  const daOs = x?.equipamentos.find((q) => q.equipamento.id === atualId)?.equipamento;
+  const atual: EquipamentoInfo = atualId === e.id ? e : daOs ?? conhecidos.find((c) => c.id === atualId) ?? e;
+  const ficha = fichas?.[atual.id] ?? null;
+  const qrAtual: QrDoEquipamento = r?.equipamentosUnidade.find((u) => u.id === atual.id)?.qr ?? (atual.id === e.id && qr ? { codigo: qr } : null);
+  const linha = linhaDoEquipamento(atual);
+  const tecnicos = linhasDadosTecnicos(atual, ficha, qrAtual?.codigo ?? null);
+  const externa = blocoUnidadeExterna(atual, conhecidos);
+  const idade = ficha ? idadeDoEquipamento(ficha.tecnicos) : null;
+  const pmoc = seloPmoc(ficha?.pmoc);
+
+  // As ações gravam na OS: só no equipamento DESTA OS, com ela aberta para gravar
+  const naOs = !!x?.equipamentos.some((q) => q.equipamento.id === atual.id);
+  const podeGravar = !!x && !!registrar && naOs && !x.bloqueada;
+  // "Corrigir" é uma mensagem na conversa da OS: vale também com a atividade concluída (como o chat)
+  const podeCorrigir = !!x && !!registrar;
+  const cadastroEmCampo = config.cadastrarEquipamento && r?.modulos?.equipamentos !== false;
+  const podeFoto = podeGravar && cadastroEmCampo && !!ficha;
+  const podeLerEtiqueta = podeGravar && !!r && cadastroEmCampo && faltando(tecnicos).includes("serie");
+
+  const [corrigir, setCorrigir] = useState(false);
+  const [qrGrande, setQrGrande] = useState(false);
+  const [leitor, setLeitor] = useState(false);
+  const alvoQr = alvoDoQrGrande(qrAtual, atual.tag, typeof window === "undefined" ? "" : window.location.origin);
+
+  const fechar = () => (pilha.length > 1 ? setPilha((p) => p.slice(0, -1)) : onFechar());
+  const foto = async (dataUrl: string) => {
+    if (!registrar || !x) return;
+    await registrar([{ tipo: "fotoCadastroEquipamento", atividadeId: x.atividade.id, equipamentoId: atual.id, dados: { dataUrl } } as NovaOperacao]);
+    toast("Foto guardada no cadastro.");
+  };
+
+  const rodape = (
+    <div className={BARRA_DIVIDIDA} data-rodape-ficha>
+      {podeCorrigir && (
+        <button type="button" onClick={() => setCorrigir(true)} className={BOTAO_RODAPE} data-ficha-corrigir>
+          <Pencil className="w-5 h-5" aria-hidden /> Corrigir
+        </button>
+      )}
+      {externa.condensadora && externa.condensadora !== atual.id && (
+        <button type="button" onClick={() => setPilha((p) => [...p, externa.condensadora!])} className={BOTAO_RODAPE} data-ficha-abrir-externa>
+          <Fan className="w-5 h-5" aria-hidden /> Unidade externa
+        </button>
+      )}
+      {alvoQr && (
+        <button type="button" onClick={() => setQrGrande(true)} className={BOTAO_RODAPE} data-ficha-qr-grande={alvoQr.tipo}>
+          <QrCode className="w-5 h-5" aria-hidden /> {alvoQr.tipo === "qr" ? "QR" : "TAG"}
+        </button>
+      )}
+    </div>
+  );
+  const temRodape = podeCorrigir || (!!externa.condensadora && externa.condensadora !== atual.id) || !!alvoQr;
+
   return (
-    <Modal aberto titulo={semTravessao(e.titulo)} onFechar={onFechar}>
-      <dl className="divide-y divide-surface-border" data-ficha-leitura={e.id}>
-        {linhas.map((l) => (
-          <div key={l.chave} className="flex items-baseline justify-between gap-3 py-2.5" data-ficha-linha={l.chave}>
-            <dt className="text-sm text-ink-muted shrink-0">{l.rotulo}</dt>
-            <dd className="text-base text-ink text-right min-w-0 break-words">{l.valor}</dd>
+    <>
+      <TelaInterna aberto titulo="Ficha do equipamento" voltar={pilha.length > 1 ? "a ficha anterior" : "o equipamento"} onFechar={fechar} rodape={temRodape ? rodape : undefined}>
+        <div className="space-y-4" data-ficha-equipamento={atual.id}>
+          <FotoDoCadastro key={atual.id} servidor={ficha?.foto ?? null} local={atual.fotoCadastroLocal ?? null} sala={linha.sala} podeAdicionar={podeFoto} onFoto={foto}
+            marca={x ? { osNumero: x.os.numero, endereco: endereco ?? null } : undefined} />
+
+          <div className="space-y-4" data-ficha-leitura={atual.id}>
+            <header className="space-y-1" data-ficha-topo>
+              <h2 className="text-2xl font-bold text-ink leading-tight break-words" data-ficha-sala>{linha.sala}</h2>
+              <p className="text-sm text-ink-muted break-words" data-ficha-ident><PartesDoEquipamento l={linha} qr={qrAtual?.codigo ?? null} classeTag="text-ink" /></p>
+              {(atual.garantiaAte || pmoc || idade) && (
+                <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm" data-ficha-selos>
+                  <SeloGarantia fim={atual.garantiaAte} texto />
+                  {pmoc && <span className="text-ink" data-selo="pmoc" title={ficha?.pmoc?.nome}>{pmoc}</span>}
+                  {idade && <span className="text-ink" data-selo="idade" title={idade.base}><span className="text-ink-muted">Idade</span> {idade.texto}</span>}
+                </p>
+              )}
+            </header>
+
+            {ficha?.historico && (
+              <>
+                <Grupo titulo="Pendências abertas" contagem={ficha.pendencias.length} dado="pendencias" vazio="Nenhuma pendência aberta.">
+                  {ficha.pendencias.map((p) => <LinhaPendencia key={p.id} p={p} />)}
+                </Grupo>
+                <section className="space-y-2" data-ficha-atendimentos>
+                  <h3 className={TITULO_GRUPO}>Últimos atendimentos</h3>
+                  {ficha.atendimentos.length
+                    ? <ul className="space-y-2">{ficha.atendimentos.map((h) => <LinhaAtendimento key={h.chave} h={h} />)}</ul>
+                    : <p className={cn(CARTAO, "p-3 text-sm text-ink-muted")}>Nenhum atendimento anterior.</p>}
+                </section>
+                {ficha.medicoes.length > 0 && (
+                  <Grupo titulo="Últimas medições" dado="medicoes">
+                    {ficha.medicoes.map((m) => (
+                      <li key={m.itemId} className="flex items-baseline justify-between gap-3 px-3 py-2.5" data-ficha-medicao={m.itemId}>
+                        <span className="min-w-0 text-sm text-ink break-words">{m.texto}</span>
+                        <span className="shrink-0 text-right">
+                          <span className="block text-base font-semibold text-ink tabular-nums whitespace-nowrap">{numeroBR(m.valor)}{m.unidade ? ` ${m.unidade}` : ""}</span>
+                          <span className={cn("block", LEGENDA)}>{dataCurtaFicha(m.data)}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </Grupo>
+                )}
+                {ficha.pecas.length > 0 && (
+                  <Grupo titulo="Peças trocadas" dado="pecas">
+                    {ficha.pecas.map((p) => (
+                      <li key={p.chave} className="flex items-start justify-between gap-3 px-3 py-2.5" data-ficha-peca>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-ink break-words">{p.descricao}</span>
+                          <span className={cn("flex flex-wrap gap-x-3", LEGENDA)}>
+                            <span className="tabular-nums whitespace-nowrap">{textoQuantidade(p)}</span>
+                            <span className="whitespace-nowrap">{p.osNumero}</span>
+                            <span className="tabular-nums">{dataCurtaFicha(p.data)}</span>
+                          </span>
+                        </span>
+                        {!config.esconderValores && typeof p.valor === "number" && (
+                          <span className="shrink-0 text-sm font-semibold text-ink tabular-nums" data-ficha-peca-valor>{formatarMoeda(p.valor)}</span>
+                        )}
+                      </li>
+                    ))}
+                  </Grupo>
+                )}
+              </>
+            )}
+
+            <section className="space-y-2" data-ficha-externa>
+              <h3 className={TITULO_GRUPO}>Unidade externa</h3>
+              {externa.vazio
+                ? <p className={cn(CARTAO, "p-3 text-sm text-ink-muted")} data-ficha-sem-externa>Sem unidade externa no cadastro.</p>
+                : <Linhas linhas={externa.linhas} />}
+            </section>
+
+            <section className="space-y-2" data-ficha-tecnicos>
+              <h3 className={TITULO_GRUPO}>Dados técnicos</h3>
+              <Linhas linhas={tecnicos} />
+              {podeLerEtiqueta && (
+                <button type="button" onClick={() => setLeitor(true)} data-ficha-ler-etiqueta
+                  className={cn(CARTAO, "w-full min-h-[52px] inline-flex items-center justify-center gap-2 text-base font-semibold text-primary-700 active:bg-primary-50 touch-target")}>
+                  <ScanLine className="w-5 h-5" aria-hidden /> Ler etiqueta
+                </button>
+              )}
+            </section>
           </div>
-        ))}
-      </dl>
-    </Modal>
+        </div>
+      </TelaInterna>
+
+      {corrigir && x && registrar && (
+        <Modal aberto folha titulo="Corrigir o cadastro" onFechar={() => setCorrigir(false)}>
+          <ComentariosDaOs x={x} registrar={registrar} semTitulo textoInicial={textoCorrigir(linha.sala, qrAtual?.codigo, atual.tag)}
+            aoEnviar={() => { setCorrigir(false); toast("Enviado ao escritório."); }} />
+        </Modal>
+      )}
+      {qrGrande && alvoQr && (
+        <Modal aberto titulo={alvoQr.tipo === "qr" ? "QR do equipamento" : "TAG do equipamento"} onFechar={() => setQrGrande(false)}>
+          <QrGrande alvo={alvoQr} sala={linha.sala} />
+        </Modal>
+      )}
+      {leitor && x && r && registrar && (
+        <LeitorEtiqueta r={r} x={x} endereco={endereco} registrar={registrar} podeCadastrar={false} onFechar={() => setLeitor(false)} onCadastrar={() => setLeitor(false)} />
+      )}
+    </>
+  );
+}
+
+/** A foto do cadastro no topo; sem foto, o ícone e "Adicionar foto" (quem pode cadastrar em campo) */
+function FotoDoCadastro({ servidor, local, sala, podeAdicionar, onFoto, marca }: {
+  servidor: string | null; local: string | null; sala: string; podeAdicionar: boolean; onFoto: (dataUrl: string) => Promise<void>;
+  marca?: { osNumero: string; endereco: string | null };
+}) {
+  const [falhou, setFalhou] = useState(false);
+  const src = servidor && !falhou ? servidor : local;
+  if (src) {
+    return (
+      <figure className="relative" data-ficha-foto={servidor && !falhou ? "cadastro" : "aparelho"}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- a foto vem da rota do app (cache do aparelho, sem sinal) */}
+        <img src={src} alt={`Foto do cadastro: ${sala}`} onError={() => setFalhou(true)} className="w-full aspect-[4/3] object-cover rounded-card border border-surface-border bg-surface-alt" />
+        {!(servidor && !falhou) && <figcaption className={cn("pt-1", LEGENDA)} data-foto-no-aparelho>No aparelho, sem envio</figcaption>}
+      </figure>
+    );
+  }
+  return (
+    <div className={cn(CARTAO, "aspect-[4/3] flex flex-col items-center justify-center gap-3 p-4")} data-ficha-sem-foto={falhou ? "nao-baixada" : "sem-foto"}>
+      <ImageOff className="w-10 h-10 text-ink-subtle" aria-hidden />
+      <p className="text-sm text-ink-muted">{falhou ? "Foto não baixada neste aparelho" : "Sem foto no cadastro"}</p>
+      {podeAdicionar && !falhou && <BotaoFoto soCamera rotulo="Adicionar foto" marca={marca} onFoto={onFoto} />}
+    </div>
+  );
+}
+
+function Grupo({ titulo, contagem, dado, vazio, children }: { titulo: string; contagem?: number; dado: string; vazio?: string; children: React.ReactNode }) {
+  const lista = Array.isArray(children) ? children : [children];
+  const tem = lista.some(Boolean);
+  return (
+    <section className="space-y-2" {...{ [`data-ficha-${dado}`]: "" }}>
+      <h3 className={cn(TITULO_GRUPO, "flex items-baseline justify-between gap-2")}>
+        <span>{titulo}</span>
+        {contagem !== undefined && contagem > 0 && <span className="tabular-nums text-ink" data-contagem>{contagem}</span>}
+      </h3>
+      {tem
+        ? <ul className={cn(CARTAO, "divide-y divide-surface-border overflow-hidden")}>{children}</ul>
+        : vazio ? <p className={cn(CARTAO, "p-3 text-sm text-ink-muted")}>{vazio}</p> : null}
+    </section>
+  );
+}
+
+function LinhaPendencia({ p }: { p: PendenciaFicha }) {
+  const tom = (p.tipo && TOM_PENDENCIA[p.tipo]) || "text-ink";
+  return (
+    <li className="px-3 py-2.5 space-y-0.5" data-ficha-pendencia={p.tipo ?? "PMOC"}>
+      <p className="flex items-baseline justify-between gap-3">
+        <span className={cn("text-sm font-semibold", tom)}>{rotuloPendencia(p)}</span>
+        <span className={cn("shrink-0 tabular-nums", LEGENDA)}>{dataCurtaFicha(p.data)}</span>
+      </p>
+      <p className="text-sm text-ink break-words">{p.descricao}</p>
+    </li>
+  );
+}
+
+/** Rótulo e valor, uma linha por dado (o que falta, "falta" apagado) */
+function Linhas({ linhas }: { linhas: LinhaFicha[] }) {
+  return (
+    <dl className={cn(CARTAO, "divide-y divide-surface-border px-3")}>
+      {linhas.map((l) => (
+        <div key={l.chave} className="flex items-baseline justify-between gap-3 py-2.5" data-ficha-linha={l.chave} data-falta={l.falta || undefined}>
+          <dt className="text-sm text-ink-muted shrink-0">{l.rotulo}</dt>
+          <dd className={cn("text-base text-right min-w-0 break-words", l.falta ? "text-ink-subtle" : "text-ink")}>{l.valor}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** O QR grande (o mesmo link da etiqueta impressa, desenhado no aparelho: vale sem sinal); sem QR, a TAG grande */
+function QrGrande({ alvo, sala }: { alvo: NonNullable<ReturnType<typeof alvoDoQrGrande>>; sala: string }) {
+  const [svg, setSvg] = useState<string | null>(null);
+  const url = alvo.tipo === "qr" ? alvo.url : null;
+  useEffect(() => {
+    if (!url) return;
+    let vivo = true;
+    void import("qrcode").then((q) => q.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" })).then((s) => { if (vivo) setSvg(s); }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [url]);
+  return (
+    <div className="flex flex-col items-center gap-3 py-2 text-center" data-qr-grande>
+      {alvo.tipo === "qr" ? (
+        <>
+          {/* O SVG sai da biblioteca a partir do link do próprio sistema */}
+          <div className="w-full max-w-[300px] aspect-square bg-white [&>svg]:w-full [&>svg]:h-full" data-qr-svg={svg ? "" : undefined} dangerouslySetInnerHTML={svg ? { __html: svg } : undefined} />
+          <p className="text-2xl font-bold text-ink tabular-nums whitespace-nowrap" data-qr-codigo>{alvo.codigo}</p>
+        </>
+      ) : (
+        <p className="text-4xl font-bold text-ink whitespace-nowrap py-6" data-tag-grande>TAG {alvo.tag}</p>
+      )}
+      <p className="text-base text-ink-muted break-words">{sala}</p>
+    </div>
   );
 }

@@ -20,7 +20,9 @@ export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario"]);
 // checklist nem o Concluir (a seguinte do MESMO equipamento ainda espera por ela no servidor: lib/tecnico/sync)
 // A1: a foto movida entre Antes e Depois e o "Iniciar limpeza" também: recusados (ex.: a foto foi apagada pelo colega),
 // não seguram o checklist, as fotos nem o Concluir
-export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza"]);
+// Item 7 (ficha do equipamento): a foto do cadastro recusada (ex.: o escritório já pôs uma) também — é do cadastro,
+// não da visita
+export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "fotoCadastroEquipamento"]);
 
 /**
  * Decisão D3 (varredura do chat) — o que NÃO marca o início de uma atividade agendada: "A caminho" e "Cheguei" (como
