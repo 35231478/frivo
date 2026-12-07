@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Landmark, Loader2, RefreshCw } from "lucide-react";
 import { CARTAO, LEGENDA } from "@/components/tecnico/grade";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
@@ -12,9 +12,15 @@ import { cn } from "@/lib/utils";
  * só mostra e diz a quem pedir. A tela é dela: a chave só vai à tela (e é pedida ao servidor) quando o colaborador
  * abre esta tela.
  */
-export function DadosPagamentoApp() {
+export function DadosPagamentoApp({ aoCarregar }: {
+  /** A13: o primeiro acesso guiado quer saber se há dados cadastrados (true/false) ou se não deu para ler (null) */
+  aoCarregar?: (temDados: boolean | null) => void;
+} = {}) {
   const [estado, setEstado] = useState<{ carregando: boolean; resumo: string | null; erro: boolean }>({ carregando: true, resumo: null, erro: false });
   const [tentativa, setTentativa] = useState(0);
+  const avisar = useRef(aoCarregar);
+  avisar.current = aoCarregar;
+  useEffect(() => { if (!estado.carregando) avisar.current?.(estado.erro ? null : !!estado.resumo); }, [estado]);
   useEffect(() => {
     let vivo = true;
     setEstado({ carregando: true, resumo: null, erro: false });

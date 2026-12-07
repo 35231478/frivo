@@ -10,6 +10,7 @@ import { ConversaChat, type EnvioMensagem } from "@/components/chat/conversa";
 import { SeletorOs } from "@/components/chat/seletor-os";
 import { useNovidades } from "@/components/chat/use-novidades";
 import { useAreaVisivel } from "@/components/tecnico/use-area-visivel";
+import { useOrigemFotosChat } from "@/components/tecnico/fotos-chat";
 import { posicaoDaTelaChat } from "@/lib/tecnico/area-visivel";
 import { URL_NOVIDADES_APP } from "@/lib/chat/novidades-cliente";
 import { juntarComFila, osDaResposta, refDaCitada, rotuloDaOpcao } from "@/lib/chat/regras";
@@ -29,6 +30,9 @@ import {
   precisaRecarregar, rotuloNaoLidas, semCliente, temLista, URL_LISTA_CONVERSAS, urlDaConversa, urlFotoApp,
   type OsEtiqueta, type RespostaConversa,
 } from "@/lib/tecnico/chat";
+
+/** A27: a capa do cadastro do equipamento no seletor (só a de equipamento das OS do técnico) */
+const urlCapaEquipamentoApp = (id: string) => `/api/tecnico/equipamentos/${encodeURIComponent(id)}/capa`;
 
 type Carga = { dados: RespostaConversa | null; baixadoEm: number | null; doAparelho: boolean; erro?: string };
 
@@ -296,6 +300,7 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem }: { chave:
   const daOrigem = useMemo(() => osDaOrigem(origem, osDoDia, atividades), [origem, osDoDia, atividades]);
   const opcoes = useMemo(() => opcoesDoSeletor(osDoDiaReal, herdada, atividades, daOrigem), [osDoDiaReal, herdada, atividades, daOrigem]);
   const osEscolhida = osDoSeletor(escolha === undefined && daOrigem ? daOrigem.id : escolha, dados?.osPadrao, opcoes);
+  const origemFotos = useOrigemFotosChat(numeroDaOs(osEscolhida, opcoes));
 
   /** Responder: a OS vem da citada (sem atividade dele nela, sem OS); cancelar volta à escolha de antes */
   function aoCitar(m: ComentarioTela | null) {
@@ -459,7 +464,7 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem }: { chave:
         origem="APP" osDaMensagem={osEscolhida} rotuloDaOs={(id) => rotuloDaOpcao(id, opcoes)}
         onFiltrarOs={(id) => { if (id === null || opcoes.some((o) => o.osId === id)) setEscolha(id); }}
         equipamentosDaOs={(id) => equipamentos[id]} lerQr={(f) => lerQrDaFoto(f)} resolverQr={resolverQr}
-        onCorrigirEquipamento={corrigirEquipamento}
+        onCorrigirEquipamento={corrigirEquipamento} origemFotos={origemFotos} urlFotoEquipamento={urlCapaEquipamentoApp}
         recusa={{ opcoesOs: osDoDia, reenviar: (m, osId) => { void reenviar(m, osId); }, descartar: (m) => { void descartar(m); } }}
         onCancelar={usuario.podeGravar ? (m) => { void cancelar(m); } : undefined}
         acimaDoTexto={<SeletorOs opcoes={opcoes} valor={osEscolhida} onValor={(id) => setEscolha(id)} />} />

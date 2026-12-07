@@ -34,8 +34,9 @@ interface Initial {
   ultimoAcesso?: string | null;
 }
 
-// Redimensiona a imagem p/ no máx 256px e exporta JPEG leve (data URL)
-function redimensionar(file: File): Promise<string> {
+// Redimensiona a imagem p/ no máx 256px e exporta JPEG leve (data URL). A13: o passo "Foto de perfil" do primeiro
+// acesso do app usa esta mesma (e a mesma rota /api/perfil/avatar): um jeito só de pôr a foto
+export function redimensionar(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("read"));

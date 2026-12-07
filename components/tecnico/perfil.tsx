@@ -4,7 +4,7 @@ import { confirmar } from "@/components/ui/avisos";
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import { MSG_ENTRAR_DE_NOVO, URL_ENTRAR_DE_NOVO } from "@/lib/acesso/sem-sessao";
-import { AlertTriangle, Bell, ChevronRight, ClipboardCheck, Landmark, LogIn, LogOut, MapPin, MapPinOff, Navigation, PenLine, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
+import { AlertTriangle, Bell, ChevronRight, ClipboardCheck, Landmark, ListChecks, LogIn, LogOut, MapPin, MapPinOff, Navigation, PenLine, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { DetalhesLocalizacao } from "@/components/tecnico/indicador-localizacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -32,6 +32,7 @@ import { motivoDaRecusa, rotuloMensagemDaFila } from "@/lib/tecnico/chat";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
 import { useSair } from "@/components/tecnico/sair";
+import { TelaPrimeiroAcesso, TopoPrimeiroAcesso, usePrimeiroAcessoNoPerfil } from "@/components/tecnico/primeiro-acesso";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
 
@@ -101,11 +102,12 @@ const ROTULO_OPERACAO: Record<string, string> = {
   pausar: "Pausa da atividade", retomar: "Atividade retomada", naoConcluida: "Visita não concluída",
   gravarSerie: "Nº de série gravado no cadastro",
   desvincularEquipamento: "Equipamento desvinculado",
+  primeiroAcesso: "Primeiro acesso",
 };
 
 const TITULO_SECAO: Record<SecaoPerfil, string> = {
   comissoes: "Minhas comissões", pagamento: "Dados de pagamento", dados: "Meus dados", assinatura: "Minha assinatura", avisos: "Avisos", rota: "App de rota", sincronizacao: "Sincronização",
-  localizacao: "Localização",
+  localizacao: "Localização", acesso: "Primeiro acesso",
 };
 const abrir = (sec: SecaoPerfil) => irPara({ ver: "perfil", sec });
 /** O ponto de cor do estado do aparelho na faixa do Perfil (a cor é só do estado) */
@@ -137,7 +139,10 @@ export function PerfilTecnico({ perfilInicial, erroChecklist = null, pendentesCh
   if (sec) {
     return (
       <div className={PILHA} data-vista="perfil" data-perfil-sub={sec}>
-        <TopoSubtela voltar="Perfil" onVoltar={() => voltarPara({ ver: "perfil" })} titulo={TITULO_SECAO[sec]} />
+        {/* A13: em Primeiro acesso, com um passo aberto, o topo é o do passo e o voltar leva à lista */}
+        {sec === "acesso"
+          ? <TopoPrimeiroAcesso onVoltar={() => voltarPara({ ver: "perfil" })} />
+          : <TopoSubtela voltar="Perfil" onVoltar={() => voltarPara({ ver: "perfil" })} titulo={TITULO_SECAO[sec]} />}
         <TelaDaSecao sec={sec} perfilInicial={perfilInicial} checklist={checklist} />
       </div>
     );
@@ -166,6 +171,8 @@ function TelaDaSecao({ sec, perfilInicial, checklist }: { sec: SecaoPerfil; perf
     case "sincronizacao": return <TelaSincronizacao checklist={checklist} />;
     // T1 (3): o porquê da localização (antes, o modal da faixa que ficava em todas as telas)
     case "localizacao": return <DetalhesLocalizacao />;
+    // A13: a situação de cada item do primeiro acesso guiado (tocar abre o passo dele)
+    case "acesso": return <TelaPrimeiroAcesso />;
     case "dados": return (
       // No app, tudo o que se toca em "Meus dados" tem pelo menos 44 px (a tela do painel é mais compacta)
       <div className={cn(PILHA, "[&_button]:min-h-[44px] [&_input]:min-h-[44px]")} data-meus-dados-app>
@@ -210,6 +217,7 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
   const r = rotuloSync(estado);
   const cargo = perfilInicial.perfilNome || perfilInicial.cargo;
   const pendenteDespesas = despesas ? totalPendente(despesas) : 0;
+  const primeiroAcesso = usePrimeiroAcessoNoPerfil();
 
   // C7 (auditoria 05/12) + N3: o Sair de um jeito só (sem sinal avisa; com gravações no aparelho, pergunta)
   const sair = useSair(estado);
@@ -254,6 +262,11 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
 
       <GrupoApp titulo="Conta" data-grupo-perfil="conta">
         <LinhaApp Icone={UserRound} rotulo="Meus dados" onClick={() => abrir("dados")} data-linha-perfil="dados" />
+        {/* A13: o primeiro acesso guiado, com o que falta (só com o guia ligado pela empresa) */}
+        {primeiroAcesso && (
+          <LinhaApp Icone={ListChecks} rotulo="Primeiro acesso" valor={primeiroAcesso.texto} tom={primeiroAcesso.alerta ? "alerta" : "normal"}
+            onClick={() => abrir("acesso")} data-linha-perfil="acesso" />
+        )}
         {/* T2 (22): a assinatura do colaborador, desenhada uma vez (vai no relatório, em "Executado por") */}
         <LinhaApp Icone={PenLine} rotulo="Minha assinatura" onClick={() => abrir("assinatura")} data-linha-perfil="assinatura" />
         {/* Avisos (notificações com o app fechado e "Escolher os avisos"): sempre com a linha dela, com o estado neste aparelho */}
