@@ -285,8 +285,8 @@ describe("de onde vem a foto (página do app)", () => {
 
   async function propsDoApp() {
     const { default: Pagina } = await import("@/app/tecnico/page");
-    const arvore: any = await Pagina();
-    const achar = (n: any): any => (!n || typeof n !== "object" ? null : n.props?.usuario && n.props?.perfilInicial ? n.props : achar(n.props?.children));
+    const arvore: any = await Pagina({ searchParams: Promise.resolve({}) });
+    const achar = (n: any): any => (!n || typeof n !== "object" ? null : Array.isArray(n) ? n.map(achar).find(Boolean) ?? null : n.props?.usuario && n.props?.perfilInicial ? n.props : achar(n.props?.children));
     return achar(arvore);
   }
   beforeEach(() => {

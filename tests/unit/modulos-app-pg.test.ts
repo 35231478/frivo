@@ -59,7 +59,7 @@ const leitura = () => ({ lat: -23.5505, lng: -46.6333, precisao: 12, em: new Dat
 const enviarPosicao = () => chamarRota("tecnico/posicao", "POST", { posicoes: [leitura()], agora: new Date().toISOString() });
 const paginaTecnico = async () => {
   const Pagina = (await import("@/app/tecnico/page")).default;
-  return renderToStaticMarkup(await Pagina());
+  return renderToStaticMarkup(await Pagina({ searchParams: Promise.resolve({}) }));
 };
 const paginaAppColaborador = async () => {
   const Pagina = (await import("@/app/(dashboard)/equipes/app-colaborador/page")).default;

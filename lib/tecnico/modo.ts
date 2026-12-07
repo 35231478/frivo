@@ -61,3 +61,15 @@ export function destinoModoTecnico(pathname: string): string | null {
   // G12: área do escritório → app do técnico COM aviso (a raiz é só a entrada do app, sem aviso)
   return pathname === "/" ? ROTA_TECNICO : `${ROTA_TECNICO}?aviso=restrito`;
 }
+
+/**
+ * O destino do middleware com o endereço pedido (`de`), quando é a área do escritório: o portão lê só o cookie, e o
+ * cookie pode ser de antes de a pessoa ganhar acesso ao escritório (deixou de ser técnico puro). Com `de`, o app
+ * confere a sessão de agora e devolve a pessoa ao endereço (lib/tecnico/retorno-escritorio), sem sair e entrar.
+ */
+export function destinoModoTecnicoComRetorno(pathname: string, busca = ""): string | null {
+  const destino = destinoModoTecnico(pathname);
+  if (!destino || !destino.endsWith("aviso=restrito")) return destino;
+  const de = `${pathname}${busca}`;
+  return de.length > 512 ? destino : `${destino}&de=${encodeURIComponent(de)}`;
+}
