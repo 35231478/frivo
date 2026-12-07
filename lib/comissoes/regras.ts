@@ -90,9 +90,12 @@ export interface RegraComissao {
 }
 
 /** COM-2: a divisão entre os técnicos (só no papel Executor) */
-export const DIVISOES = ["IGUAL", "POR_EXECUTOR", "POR_CARGO"] as const;
+// A9: POR_HORAS = proporcional às horas de cada técnico presente (lib/projetos/horas-simultaneas-server)
+export const DIVISOES = ["IGUAL", "POR_EXECUTOR", "POR_CARGO", "POR_HORAS"] as const;
 export type Divisao = (typeof DIVISOES)[number];
-export const ROTULO_DIVISAO: Record<Divisao, string> = { IGUAL: "Igual entre os técnicos", POR_EXECUTOR: "Para quem executou", POR_CARGO: "% por cargo" };
+export const ROTULO_DIVISAO: Record<Divisao, string> = {
+  IGUAL: "Igual entre os técnicos", POR_EXECUTOR: "Para quem executou", POR_CARGO: "% por cargo", POR_HORAS: "Pelas horas de cada um",
+};
 
 /** Quem recebe: o usuário e o cargo dele (do colaborador ligado pelo e-mail; null = sem cadastro de colaborador) */
 export interface Beneficiario { usuarioId: string; cargoId: string | null }

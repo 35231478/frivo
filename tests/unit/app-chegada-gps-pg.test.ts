@@ -55,13 +55,11 @@ describe.skipIf(!URL_PG)("Chegada pelo GPS: a posição da unidade (PostgreSQL r
   const historico = (osId: string) => prisma.osHistorico.findMany({ where: { ordemServicoId: osId, acao: "Posição do local gravada" } });
   const permitir = (dados: Record<string, unknown>) => prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", ...dados }, update: dados });
   /** Uma unidade nova (sem posição, salvo dito) e uma OS dela com uma atividade de hoje do técnico */
-  // `agendada`: o dia da atividade. A chegada "de 2 h atrás" usa o mesmo instante: perto da meia-noite de Brasília, 2 h
-  // atrás já é ontem, e "Cheguei" antes do dia agendado é recusado (N4) — o teste dependia da hora em que rodava
-  async function cenario(pos: { latitude: number | null; longitude: number | null } = { latitude: null, longitude: null }, agendada = new Date()) {
+  async function cenario(pos: { latitude: number | null; longitude: number | null } = { latitude: null, longitude: null }) {
     const k = ++n;
     await prisma.unidade.create({ data: { id: `un${k}`, empresaId: "e1", clienteId: "c1", nome: `Loja ${k}`, logradouro: "Rua Augusta", numero: String(k), cidade: "São Paulo", estado: "SP", ...pos } });
     await prisma.ordemServico.create({ data: { id: `os${k}`, empresaId: "e1", numero: `OS-${1000 + k}`, clienteId: "c1", unidadeId: `un${k}`, criadoPorId: "uA", descricao: "Preventiva" } });
-    await prisma.atividadeOs.create({ data: { id: `at${k}`, empresaId: "e1", ordemServicoId: `os${k}`, titulo: "Preventiva", tecnicoId: "t1", status: "AGENDADA", dataAgendada: agendada } });
+    await prisma.atividadeOs.create({ data: { id: `at${k}`, empresaId: "e1", ordemServicoId: `os${k}`, titulo: "Preventiva", tecnicoId: "t1", status: "AGENDADA", dataAgendada: new Date() } });
     return { un: `un${k}`, os: `os${k}`, at: `at${k}` };
   }
   async function outraAtividade(osId: string) {
@@ -69,6 +67,11 @@ describe.skipIf(!URL_PG)("Chegada pelo GPS: a posição da unidade (PostgreSQL r
     await prisma.atividadeOs.create({ data: { id, empresaId: "e1", ordemServicoId: osId, titulo: "Retorno", tecnicoId: "t1", status: "AGENDADA", dataAgendada: new Date() } });
     return id;
   }
+  /**
+   * O toque no passado (fila offline): a atividade agendada na hora do toque. Agendada "agora", o toque de horas antes
+   * cai no dia anterior entre 0h e 2h de Brasília, e a trava N4 (OS de dia futuro) recusa o "Cheguei".
+   */
+  const agendarNoToque = (atividadeId: string, em: number) => prisma.atividadeOs.update({ where: { id: atividadeId }, data: { dataAgendada: new Date(em) } });
 
   beforeAll(async () => {
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
@@ -124,8 +127,9 @@ describe.skipIf(!URL_PG)("Chegada pelo GPS: a posição da unidade (PostgreSQL r
   });
 
   it("a primeira chegada a uma unidade SEM posição grava a do aparelho, com origem, quando, quem e precisão; o histórico conta", async () => {
+    const c = await cenario();
     const em = Date.now() - 60_000;
-    const c = await cenario(undefined, new Date(em));
+    await agendarNoToque(c.at, em);
     const [r] = await sync([cheguei(c.at, POS, em)]);
     expect(r.ok).toBe(true);
     const u = await unidade(c.un);
@@ -163,8 +167,9 @@ describe.skipIf(!URL_PG)("Chegada pelo GPS: a posição da unidade (PostgreSQL r
   });
 
   it("offline: a fila subiu depois de o escritório pôr a posição — a do escritório fica", async () => {
+    const c = await cenario();
     const em = Date.now() - 2 * 3600_000;
-    const c = await cenario(undefined, new Date(em));
+    await agendarNoToque(c.at, em);
     await prisma.unidade.update({ where: { id: c.un }, data: { latitude: -23.6, longitude: -46.7 } });
     const [r] = await sync([cheguei(c.at, POS, em)]);
     expect(r.ok).toBe(true);
@@ -172,8 +177,9 @@ describe.skipIf(!URL_PG)("Chegada pelo GPS: a posição da unidade (PostgreSQL r
   });
 
   it("offline: a fila que subiu tarde com a unidade ainda sem posição grava, com a hora do TOQUE", async () => {
+    const c = await cenario();
     const em = Date.now() - 2 * 3600_000;
-    const c = await cenario(undefined, new Date(em));
+    await agendarNoToque(c.at, em);
     await sync([cheguei(c.at, POS, em)]);
     const u = await unidade(c.un);
     expect(u.posicaoOrigem).toBe("CHEGADA_APP");

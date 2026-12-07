@@ -279,6 +279,10 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     case "desvincularEquipamento":
       return aplicarDesvincular(x, op.dados);
 
+    // A9: os presentes não mudam a execução na tela (a tela "Quem está com você hoje?" é da sessão App)
+    case "presentes":
+      return x;
+
     case "scan": {
       const u = equipamentoDoQr(r, op.valor);
       if (!u) return x;

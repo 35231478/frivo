@@ -33,6 +33,7 @@ import { semMaterialParaRetrato } from "@/lib/execucao/sem-material";
 import { acompanhanteParaRetrato } from "@/lib/execucao/acompanhante";
 import { autoriaParaRetrato } from "@/lib/execucao/autoria";
 import { fichasParaRetrato } from "@/lib/execucao/ficha-equipamento";
+import { presentesDaAtividade } from "@/lib/equipes/presentes-server";
 
 type Params = { params: Promise<{ atividadeId: string }> };
 
@@ -187,6 +188,8 @@ export async function GET(_: NextRequest, { params }: Params) {
     // Item 7 (2ª rodada): a ficha de cada equipamento DA OS (cadastro, selos, histórico), guardada no aparelho. O
     // histórico só com Equipamentos › Visualizar; o valor das peças só sem "Esconder valores". Falhou: a OS abre sem ela
     fichas: await fichasParaRetrato(empresaId, atividadeId, execucao.equipamentos.map((q) => q.equipamento.id), config, { permissoes, role }).catch(() => null),
+    // A9: "Quem está com você hoje?" (se pergunta, se já informou e as pessoas da atividade), sem sinal também
+    presentes: await presentesDaAtividade(empresaId, atividadeId),
     geradoEm: new Date().toISOString(),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
