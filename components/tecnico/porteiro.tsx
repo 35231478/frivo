@@ -10,9 +10,9 @@
  * aparelho). Nunca prende: qualquer erro do porteiro libera.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, CarFront } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
+import { BOTAO_PRINCIPAL, BOTAO_SECUNDARIO } from "@/components/tecnico/grade";
 import { toast } from "@/components/ui/avisos";
 import { ItensChecklist } from "@/components/veiculos/itens-checklist";
 import { useTecnico } from "@/components/tecnico/contexto";
@@ -107,6 +107,14 @@ export function usePorteiro(resumo: ResumoPorteiro | null | undefined, opcoes: {
   };
 }
 
+/** Varredura g1-39: o checklist enviado diz uma coisa só — registrado (com sinal) ou guardado (sem sinal) */
+export const textoChecklistEnviado = (semSinal: boolean) => (semSinal ? "Checklist guardado. Sobe quando o sinal voltar." : "Checklist registrado.");
+/** A correção (fora da varredura) continua com o aviso de sem sinal à parte */
+const MSG_CHECKLIST_SEM_SINAL_LONGA = "Sem sinal agora: o checklist ficou no aparelho e sobe sozinho quando o sinal voltar.";
+/** Varredura g1-40 */
+export const MSG_SEM_VEICULO_HOJE = "Registrado: sem o veículo hoje.";
+export const ROTULO_NAO_VOU_USAR = "Não vou usar";
+
 const dataPorExtenso = (dia: string) => `${NOMES_DIAS[diaDaSemana(dia)]}, ${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
 const reduzir = async (arquivo: File) => (await reduzirImagem(arquivo, 1280, 0.8)).imagem.dataUrl;
 
@@ -139,9 +147,10 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
       const comAlerta = modelo.itens.some((it) => itemGeraAlerta(it, respostas[it.id]?.valor ?? null));
       await porteiro.registrar({ ...base(), situacao: "FEITO", templateId: modelo.id, itens, observacaoGeral: observacao.trim() || null, ...(corrigir && { correcao: true as const }) });
       const semSinal = typeof navigator !== "undefined" && navigator.onLine === false;
-      if (corrigir) toast(comAlerta ? "Checklist corrigido, com alertas. O gestor vê o que mudou." : "Checklist corrigido. O gestor vê o que mudou.");
-      else toast(comAlerta ? "Checklist registrado com alertas. O gestor vai ver os itens com problema." : "Checklist registrado.");
-      if (semSinal) toast("Sem sinal agora: o checklist ficou no aparelho e sobe sozinho quando o sinal voltar.", "info");
+      if (corrigir) {
+        toast(comAlerta ? "Checklist corrigido, com alertas. O gestor vê o que mudou." : "Checklist corrigido. O gestor vê o que mudou.");
+        if (semSinal) toast(MSG_CHECKLIST_SEM_SINAL_LONGA, "info");
+      } else toast(textoChecklistEnviado(semSinal), semSinal ? "info" : undefined); // Varredura g1-39: um toast só
     } finally { setSalvando(false); }
   }
 
@@ -149,7 +158,7 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
     setSalvando(true);
     try {
       await porteiro.registrar({ ...base(), situacao: "NAO_VAI_USAR", motivo: motivo.trim() || null });
-      toast("Registrado: hoje sem o veículo. O gestor vai ver.");
+      toast(MSG_SEM_VEICULO_HOJE);
     } finally { setSalvando(false); }
   }
 
@@ -188,7 +197,11 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
           <Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2} maxLength={2000} placeholder="Algo mais sobre o veículo" data-porteiro-observacao />
         </label>
         <BotaoDitar valor={observacao} onChange={(t) => setObservacao(t.slice(0, 2000))} rotulo="observação do veículo" />
-        <Button type="button" className="w-full justify-center" size="lg" loading={salvando && !naoVou} onClick={enviar} data-porteiro-enviar>{corrigir ? "Salvar correção" : "Enviar checklist"}</Button>
+        {/* Varredura g1-41: os botões do app (não o ui/Button do escritório) */}
+        <button type="button" disabled={salvando} onClick={() => void enviar()} className={BOTAO_PRINCIPAL} data-porteiro-enviar>
+          {salvando && !naoVou && <Loader2 className="w-5 h-5 animate-spin" aria-hidden />}
+          {corrigir ? "Salvar correção" : "Enviar checklist"}
+        </button>
       </div>
 
       {corrigir ? (
@@ -208,9 +221,12 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
           <p className="text-sm text-ink">Sem o veículo hoje? O app libera e o gestor fica sabendo.</p>
           <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={MAX_MOTIVO} placeholder="Motivo (opcional): carona, serviço a pé, veículo na oficina…" data-porteiro-motivo />
           <BotaoDitar valor={motivo} onChange={(t) => setMotivo(t.slice(0, MAX_MOTIVO))} rotulo="motivo" />
-          <div className="flex flex-wrap gap-2 justify-end">
-            <Button type="button" variant="ghost" onClick={() => setNaoVou(false)}>Voltar</Button>
-            <Button type="button" variant="secondary" loading={salvando && naoVou} onClick={naoVouUsar} data-porteiro-confirmar-nao-vou>Confirmar: não vou usar</Button>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" disabled={salvando} onClick={() => setNaoVou(false)} className={BOTAO_SECUNDARIO}>Voltar</button>
+            <button type="button" disabled={salvando} onClick={() => void naoVouUsar()} className={BOTAO_PRINCIPAL} data-porteiro-confirmar-nao-vou>
+              {salvando && naoVou && <Loader2 className="w-5 h-5 animate-spin" aria-hidden />}
+              {ROTULO_NAO_VOU_USAR}
+            </button>
           </div>
         </div>
       )}
@@ -221,10 +237,11 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
 /** No Meu dia, depois do "não vou usar": o atalho discreto para fazer o checklist mesmo assim */
 export function AtalhoChecklist({ porteiro }: { porteiro: EstadoPorteiro }) {
   if (porteiro.situacaoHoje !== "NAO_VAI_USAR") return null;
+  // Varredura g1-41: sem o ícone de enfeite; "Fazer checklist do veículo" é botão secundário (não link sublinhado)
   return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 rounded-card border border-surface-border bg-white px-4 py-1 text-sm" data-atalho-checklist>
-      <span className="inline-flex items-center gap-2 text-ink-muted"><CarFront className="w-4 h-4 shrink-0" aria-hidden /> Hoje: sem o veículo.</span>
-      <button type="button" onClick={porteiro.reabrir} className="font-semibold text-acento underline underline-offset-2 touch-target" data-fazer-checklist>Fazer checklist do veículo</button>
+    <div className="mb-3 rounded-card border border-surface-border bg-white p-3 space-y-2" data-atalho-checklist>
+      <p className="text-sm font-semibold text-ink">Hoje: sem o veículo.</p>
+      <button type="button" onClick={porteiro.reabrir} className={BOTAO_SECUNDARIO} data-fazer-checklist>Fazer checklist do veículo</button>
     </div>
   );
 }
