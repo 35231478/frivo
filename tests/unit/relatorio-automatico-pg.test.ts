@@ -134,7 +134,8 @@ describe.skipIf(!URL_PG)("Relatório ao cliente automático na conclusão da OS 
     ] });
     await prisma.unidade.create({ data: { id: "u1", empresaId: "e1", clienteId: "c1", nome: "Matriz" } });
     await prisma.equipamento.create({ data: { id: "q1", empresaId: "e1", unidadeId: "u1", tipo: "AR_CONDICIONADO_SPLIT", marca: "LG", modelo: "S4", nome: "Split da recepção", patrimonio: "AC-001" } });
-    await prisma.tipoOs.create({ data: { id: "toPrev", empresaId: "e1", nome: "Manutenção Preventiva" } });
+    // Item 16 (fotos mínimas): o assunto aqui é o relatório automático, não as fotos — o tipo com mínimo 0 e 0 (desligado)
+    await prisma.tipoOs.create({ data: { id: "toPrev", empresaId: "e1", nome: "Manutenção Preventiva", fotosAntesMinimo: 0, fotosDepoisMinimo: 0 } });
     await prisma.contatoCliente.createMany({ data: [
       { id: "kPrincipal", empresaId: "e1", clienteId: "c1", nome: "Dra. Paula Reis", email: "diretoria@hospital.com", whatsapp: "(11) 98888-7777", principal: true },
       { id: "kManut", empresaId: "e1", clienteId: "c1", nome: "Seu Jorge", email: "manutencao@hospital.com", whatsapp: "(11) 96666-5555", tipo: "OPERACIONAL" },

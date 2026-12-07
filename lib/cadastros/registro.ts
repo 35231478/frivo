@@ -17,6 +17,7 @@ import { prazoDiasSchema } from "@/lib/os/prazo-execucao";
 import { ETAPAS_TIPO_OS, ROTULO_ETAPAS, etapasTipoOsSchema } from "@/lib/os/perfil-tipo-os";
 import { MODOS_MATERIAIS, ROTULO_MODO_MATERIAIS } from "@/lib/tecnico/materiais-concluir";
 import { MODO_ACOMPANHANTE_PADRAO, MODOS_ACOMPANHANTE, ROTULO_MODO_ACOMPANHANTE } from "@/lib/tecnico/acompanhante";
+import { FOTOS_MINIMAS_PADRAO, fotosMinimoSchema } from "@/lib/tecnico/fotos-minimas";
 import { URGENCIA_INFO, URGENCIAS } from "@/lib/portal/chamado-urgencia";
 import { iconeValido } from "@/lib/equipamento/icones";
 
@@ -882,7 +883,13 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // Item 4 (2ª rodada do app): vazio = o padrão de fábrica (Sugerido; ligado)
       acompanhanteAoConcluir: z.preprocess((v) => (vazio(v) ? MODO_ACOMPANHANTE_PADRAO : v), z.enum(MODOS_ACOMPANHANTE, { errorMap: () => ({ message: "Acompanhado por, ao concluir: opção inválida." }) })),
       orcamentoPelaSituacao: booleanoPadraoVerdadeiro,
-    }, { descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false, materiaisAoConcluir: null }),
+      // Item 16 (2ª rodada do app): fotos mínimas de antes e de depois por equipamento (0 a 10; vazio = o padrão de
+      // fábrica, 1). Só pela API por enquanto (sem campo no formulário: a edição pela tela não mexe neles)
+      fotosAntesMinimo: fotosMinimoSchema, fotosDepoisMinimo: fotosMinimoSchema,
+    }, {
+      descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false, materiaisAoConcluir: null,
+      fotosAntesMinimo: FOTOS_MINIMAS_PADRAO.antes, fotosDepoisMinimo: FOTOS_MINIMAS_PADRAO.depois,
+    }),
   },
   /**
    * MODELOS DE DOCUMENTO: o texto da empresa que vira ficha de EPI, termo de responsabilidade,

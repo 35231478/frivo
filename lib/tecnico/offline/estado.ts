@@ -16,6 +16,7 @@ import { acompanhanteNaTela } from "@/lib/tecnico/acompanhante";
 import { decidirSituacao, faltasDaSituacao } from "@/lib/tecnico/situacao-equipamento";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { ordemNoApp } from "@/lib/tecnico/equipamento-na-lista";
+import { comFaltaDeFotos } from "@/lib/tecnico/fotos-minimas";
 import { calcularGrandeza, ehCalculada, grandezaDoItem, type Grandeza, type LeituraGrandeza } from "@/lib/checklist/faixas";
 import type { ItemTela,
   AdicionalTela, EquipamentoTela, ExecucaoTela, FotoTela, OperacaoFila, RespostaTela, RetratoAtividade,
@@ -66,10 +67,12 @@ export function recalcular(x: ExecucaoTela): ExecucaoTela {
     const situacao = regras ? faltasDaSituacao(e, regras, x.bloqueada) : undefined;
     return { ...paraPendencia(e), ...(situacao && { situacao }) };
   });
-  const equipamentos = x.equipamentos.map((e, i) => {
+  // Item 16 (2ª rodada): as fotos mínimas do tipo de OS (retrato + fila), à parte da trava do checklist (não mexe no
+  // `completo`): o contador, o chip e o Próximo leem `fotosFaltam`
+  const equipamentos = comFaltaDeFotos(x.equipamentos.map((e, i) => {
     const faltas = faltasEquipamento(entradas[i]);
     return { ...e, faltas, completo: completo(faltas) };
-  });
+  }), x.atividade.tipoOs, x.atividade.status);
   return { ...x, equipamentos, conclusao: verificarConclusao(entradas, x.dispensaEquipamento ?? null) };
 }
 
