@@ -869,6 +869,42 @@ Um PR por grupo de telas, só com itens CORRIGIR. Cada PR traz prints antes e de
 
 Grupos grandes podem virar dois PRs, um de velocidade e outro de texto e consistência.
 
+### 4.1 Anotações do Edione (06 e 07/12): itens decididos
+
+Fonte: tabela `anotacoes_internas`. Entram nos PRs como decididos.
+
+| PR | Item | Observação |
+|---|---|---|
+| 1 | Sem o símbolo de coroa do líder; o líder fica com o selo "Líder" | Lista de colaboradores, equipes e quadro |
+| 1 | Quadro de equipes refeito: nome inteiro, uma pessoa por linha, retorno visual ao arrastar, menu para adicionar, mover, definir líder e tirar sem arrastar | |
+| 1 | Usuários do sistema fora da lista de colaboradores | Aguarda a regra (seção 4.2) |
+| 2, 5 | Foto do colaborador ou da equipe no calendário e na lista de OS | O avatar compartilhado é da sessão Configurações (seção 6) |
+| 2 | Coluna Tipo de OS na lista | |
+| 2 | Conferência de materiais dentro da OS: aviso na aba Materiais, filtro "Materiais a conferir" na lista, contador em Pendências | Tirar o item do menu é pedido (seção 6) |
+| 3 | Aba QR do equipamento diz "Nenhuma ordem de serviço registrada" com atendimentos feitos | Consulta a corrigir |
+| 3 | Filtro de situação Parado e Atenção na lista de equipamentos | |
+| 3 | Alterações feitas pelo técnico como pendência: contador em Pendências e aviso na página do equipamento | Tirar "Conferir cadastro" do menu é pedido (seção 6) |
+| 3 | Lista de clientes: visualização rápida, telefone abre o WhatsApp, CNPJ copia, status financeiro só como aviso de inadimplente, número de OS abre as OS do cliente, "Mostrar inativos" mostra só os inativos | |
+| 3 | Ficha e edição do cliente: "Exige pedido de compra" com Para faturar ou Para executar e faturar; "Reembolsa as despesas de campo" sai da tela (coluna fica); texto do CEP; aba Comunicação e Histórico organizada, entre as últimas, com filtro pela data de agendamento; convite de acesso ao portal no bloco do e-mail de login | |
+| 3 | Localizações: CNPJ com consulta (razão social, fantasia e endereço, sem trocar o nome dado), contato responsável, copiar endereço, compartilhar, abrir no mapa, nome da principal com a razão social | |
+| 3, 4 | "Agrupa adicionais na fatura" e "Boleto único mensal" saem do cliente e vão para o faturamento do contrato | SQL aditivo e UPDATE em arquivo separado; ver seção 4.2 |
+| 3 | Tabela de preços sai do cadastro do cliente e fica só na tela de Tabelas de preços | Ver seção 4.2 |
+| 4 | ART cadastrada no contrato e no PMOC, com os dados lidos de um lugar só | Tirar "ARTs" do menu é pedido; uso nos PDFs e no portal é pedido à sessão Relatórios |
+| 5 | Painel sem saudação e sem texto, com indicadores objetivos | |
+| 5 | Agendar exige horário, com sugestão de horário padrão configurável; as OS sem horário ficam no grupo "A definir horário", sem UPDATE | |
+| 5 | Calendário mais compacto; todos os filtros conferidos clicando | |
+| 6 | Veículo: campo Equipe só aparece se o motorista tem equipe e é só leitura | |
+| 6 | Despesas do veículo com vencimento (seguro, IPVA, licenciamento) geram as contas a pagar com a função do Financeiro e avisam em Pendências X dias antes (padrão 30) | |
+| 7 | Conversas: nome completo ao passar o mouse; coluna da lista redimensionável no computador, com a largura lembrada e fonte menor | |
+
+### 4.2 Conflitos e dependências
+
+- **Usuários na lista de colaboradores:** a lista mostra só o cadastro de colaboradores. Um login sem colaborador já não aparece. Na Termofrio há dois cadastros de colaborador com o nome do Edione: um inativo, com o e-mail do login de administrador, e um ativo, criado em 03/12, com login de técnico e sem cargo. Falta a regra que separa usuário de colaborador.
+- **Boleto único mensal:** nenhuma regra do sistema lê esse campo. Levado ao contrato, seria uma opção que não faz nada. A anotação original sugere retirar.
+- **Agrupa adicionais na fatura:** o faturamento (`lib/faturamento/medicao-contrato-server.ts`, área Financeiro) lê do cliente. Levar ao contrato pede a troca dessa leitura, combinada com a sessão Financeiro.
+- **Tabela de preços:** a tela de Tabelas de preços (Configurações) não escolhe clientes. A seleção sai do cliente só depois que essa tela tiver a escolha.
+- **Horário padrão da agenda e dias de aviso do veículo:** a coluna e o padrão de fábrica entram aqui; o campo na tela de Configurações é pedido.
+
 ## 5. Propostas para aprovar (passo 3, sem código)
 
 Cada proposta diz o que muda para quem usa. Nenhuma tem código; esperam a decisão.
@@ -980,3 +1016,9 @@ Cada proposta diz o que muda para quem usa. Nenhuma tem código; esperam a decis
 | Trilha sem cortar nomes quando há espaço | `components/layout/header.tsx` | P-02 |
 | "Frivo IA" e "Anotar" sem cobrir o conteúdo | layout | P-01 |
 | Título da página sem ficar sob os botões do cabeçalho em 390 (ex.: Colaboradores) | `components/ui/page-header.tsx` | P-04 |
+| Tirar do menu "Conferir materiais", "Conferir cadastro" e "ARTs" quando os PRs 2, 3 e 4 levarem cada um para dentro da tela | `sidebar.tsx`, `header.tsx` | 4.1 |
+| Avatar compartilhado mostrando a foto do colaborador e a cor ou foto da equipe | `components/ui/avatar-tecnico.tsx`, `avatar-stack.tsx` | 4.1 |
+| Escolha dos clientes na tela de Tabelas de preços | `components/cadastros/editores/editor-tabela-preco.tsx` | 4.2 |
+| Campo "Horário padrão ao agendar" e "Avisar despesas do veículo com X dias" em Configurações | Configurações | 4.1 |
+| Dados da ART do contrato e do PMOC nos PDFs e no portal (sessão Relatórios) | PDFs, portal | 4.1 |
+| "Agrupa adicionais" lido do contrato no faturamento (sessão Financeiro) | `lib/faturamento` | 4.2 |
