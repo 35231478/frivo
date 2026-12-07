@@ -98,6 +98,8 @@ export function mesmoTexto(a: string | null | undefined, b: string | null | unde
  * o nº da OS; o que fazer, inteiro; e as ações de um toque (Rota antes de iniciar, Ligar, WhatsApp). "Detalhes" é um
  * ícone pequeno ao lado do tipo.
  */
+export const ESTADO_NAO_CONCLUIDA = { tom: "neutra", rotulo: "Não concluída", pulsa: false } as const;
+
 export function TopoOs({ r, x, agora, registrar, previa, acoes }: {
   r: RetratoAtividade; x: ExecucaoTela; agora: number; registrar: Registrar; previa: boolean;
   /** A18: a câmera rápida e o "Mais ações" na barra fina (o rodapé fica com o botão principal na largura toda) */
@@ -110,7 +112,9 @@ export function TopoOs({ r, x, agora, registrar, previa, acoes }: {
   // O estado em texto com o ponto de cor (sem pílula), na mesma regra da linha do Meu dia. A18: "Em andamento" verde
   // com o ponto pulsando só com o cronômetro correndo; "Pausada" em cinza com o motivo; o prazo no texto dele
   const pausada = !!x.pausa && status === "EM_ANDAMENTO";
-  const est = estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? "antes", status, pausada, prazo: c.prazo, agora });
+  // g2-36: a visita encerrada sem concluir volta a AGENDADA no aparelho — o topo dizia "A fazer". Agora "Não
+  // concluída", em cinza (o âmbar é do prazo; a faixa logo abaixo diz o motivo e que aguarda reagendamento)
+  const est = x.naoConcluida ? ESTADO_NAO_CONCLUIDA : estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? "antes", status, pausada, prazo: c.prazo, agora });
   const problema = descricaoParaApp(c.descricao, config);
   const rotaVisivel = config.exibirDadosCliente && (!!c.rota || !!c.cliente) && rotaNoTopo(status);
   const tel = config.exibirContatosCliente ? linkTelefone(c.telefone) : null;
@@ -133,7 +137,8 @@ export function TopoOs({ r, x, agora, registrar, previa, acoes }: {
           <div className="min-w-0 flex-1 space-y-1">
           <LinhasIdentidadeOs id={id} grande titulo={x.atividade.titulo || undefined} />
           <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm" data-estado-topo>
-            <PontoEstado tom={est.tom} rotulo={est.rotulo} pulsa={est.pulsa} detalhe={pausada ? x.pausa?.motivo : null} className="self-center" data-status={status} />
+            {/* g2-34: o motivo da pausa fica só na faixa ("Pausada há 26 min · motivo"), não repetido aqui */}
+            <PontoEstado tom={est.tom} rotulo={est.rotulo} pulsa={est.pulsa} className="self-center" data-status={status} />
             <SeloPrazo prazo={c.prazo} status={status} agora={agora} />
             {/* A18: a urgência em texto escuro com peso (o vermelho é do atrasado) */}
             {PRIORIDADE_DESTAQUE.has(c.prioridade) && <span className="font-semibold text-ink" data-prioridade-topo={c.prioridade}>{LABELS_PRIORIDADE[c.prioridade]}</span>}
@@ -347,7 +352,7 @@ export function AcoesDaBarraOs({ menu, camera, cameraGerais }: {
       )}
       {maisAberto && menu && typeof document !== "undefined" && createPortal(
         <Modal aberto folha titulo="Mais ações" onFechar={fechar}>
-          <div className="space-y-2" data-menu-os>{menu(fechar)}</div>
+          <div className={LISTA_MENU_OS} data-menu-os>{menu(fechar)}</div>
         </Modal>,
         document.body,
       )}
@@ -412,8 +417,13 @@ function BotaoPrincipal({ acao, tocando, proximo, onAcao }: { acao: AcaoOs; toca
   }
 }
 
-/** Uma linha do menu "Mais ações": alvo grande, ícone à esquerda. */
-export const ITEM_MENU_OS = "w-full min-h-[56px] rounded-card border border-surface-border bg-white px-4 py-3 text-base font-semibold text-ink inline-flex items-center justify-start gap-3 active:bg-surface-alt touch-target";
+/**
+ * Uma linha do menu "Mais ações": alvo grande, ícone à esquerda. g2-28: linha de lista simples (a caixa com divisórias
+ * é a LISTA_MENU_OS), não um cartão com borda por item
+ */
+export const ITEM_MENU_OS = "w-full min-h-[56px] rounded-none border-0 bg-white px-4 py-3 text-base font-semibold text-ink inline-flex items-center justify-start gap-3 active:bg-surface-alt touch-target";
+/** g2-28: a caixa do menu, uma lista com divisórias (a mesma das outras listas de ação) */
+export const LISTA_MENU_OS = "rounded-card border border-surface-border bg-white overflow-hidden divide-y divide-surface-border [&>*]:w-full";
 
 /**
  * O conteúdo do "Mais ações": pausar, "Precisa de orçamento", despesa da OS e, por ÚLTIMO, concluir (quando o botão
