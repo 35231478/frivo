@@ -23,6 +23,7 @@ import type { PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
 import type { SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import type { ColegaNoEquipamento } from "@/lib/tecnico/autoria";
 import type { DesvinculoRetrato } from "@/lib/tecnico/desvincular";
+import type { FaltaFotos, FotosMinimas } from "@/lib/tecnico/fotos-minimas";
 import type { RegrasSituacao } from "@/lib/tecnico/regras-situacao";
 import type { FichaRetrato } from "@/lib/tecnico/ficha-equipamento";
 
@@ -145,6 +146,11 @@ export interface EquipamentoTela {
   situacaoAudioLocal?: string | null;
   /** A1: quando tocaram "Iniciar limpeza" (ISO); ausente = não tocado (ou retrato antigo): a câmera decide pelas fotos */
   limpezaIniciadaEm?: string | null;
+  /**
+   * Item 16 (2ª rodada): o que falta das fotos mínimas do tipo de OS, calculado NO APARELHO (recalcular, com as fotos da
+   * fila). null/ausente = atingiu (ou sem regra): só então o equipamento conta como concluído no contador
+   */
+  fotosFaltam?: FaltaFotos | null;
 }
 export interface AdicionalTela {
   id: string | null; clientId: string | null; descricao: string; equipamentoId: string | null;
@@ -176,7 +182,11 @@ export interface ExecucaoTela {
    * T2 (13): o perfil do tipo de OS (abas); ausente em retratos antigos = o de sempre (lib/os/perfil-tipo-os).
    * `modeloRelatorio`: o modelo do relatório do tipo (a palavra da linha de totais do resumo do Concluir); ausente = o padrão
    */
-  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null; /** A17: OBRIGATORIO | OPCIONAL | NAO_USA; ausente = Opcional */ materiaisAoConcluir?: string | null } & Partial<PerfilTipoOs>) | null };
+  atividade: { id: string; titulo: string; status: string; tipoOs: ({
+    id: string; nome: string; cor: string; modeloRelatorio?: string | null; /** A17: OBRIGATORIO | OPCIONAL | NAO_USA; ausente = Opcional */ materiaisAoConcluir?: string | null;
+    /** Item 16 (2ª rodada): as fotos mínimas por equipamento (antes e depois); ausente (retrato antigo) = sem regra, como antes */
+    fotosMinimas?: FotosMinimas;
+  } & Partial<PerfilTipoOs>) | null };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   bloqueada: boolean;
   equipamentos: EquipamentoTela[];

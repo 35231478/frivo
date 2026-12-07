@@ -27,6 +27,8 @@ import { desfazerCadastroEquipamento } from "@/lib/execucao/desfazer-cadastro";
 import { desfazerCadastroSchema } from "@/lib/tecnico/desfazer-cadastro";
 import { gravarSerieEmCampo } from "@/lib/execucao/serie-campo";
 import { gravarFotoCadastroEmCampo } from "@/lib/execucao/foto-cadastro-campo";
+import { preencherPelaEtiqueta } from "@/lib/execucao/etiqueta-campo";
+import { etiquetaLidaSchema } from "@/lib/tecnico/etiqueta-sem-sinal";
 import { desvincularEquipamento } from "@/lib/execucao/desvincular-equipamento";
 import { desvincularSchema } from "@/lib/tecnico/desvincular";
 import { avisoClienteSchema } from "@/lib/tecnico/aviso-cliente";
@@ -53,6 +55,7 @@ import { situacaoEquipamentoSchema } from "@/lib/tecnico/situacao-equipamento";
 import { gravarAudioSituacao, gravarSituacaoEquipamento } from "@/lib/execucao/situacao-equipamento";
 import { fotoMomentoSchema } from "@/lib/tecnico/camera-antes-depois";
 import { iniciarLimpeza, moverFotoDeGrupo } from "@/lib/execucao/antes-depois";
+import { fotosFaltandoNaConclusao, recusaSemPermissao, registrarConclusaoSemFotos, resumo as resumoFotos } from "@/lib/execucao/fotos-minimas";
 import { gravarPresentes } from "@/lib/equipes/presentes-server";
 
 /** O técnico escreveu: leu a conversa dele até aqui (o ✓✓ das mensagens do escritório) — responder é ler. */
@@ -112,6 +115,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("gravarSerie"), equipamentoId: id, dados: z.object({ numeroSerie: z.string().trim().min(1).max(80) }).strict() }).strict(),
   // Item 7 (ficha do equipamento): "Adicionar foto" no cadastro SEM foto (só preenche o vazio — servidor confere)
   z.object({ ...base, tipo: z.literal("fotoCadastroEquipamento"), equipamentoId: id, dados: z.object({ dataUrl: z.string().min(30) }).strict() }).strict(),
+  // A23: a etiqueta lida DEPOIS do cadastro (sem sinal na hora, ou salvo sem esperar) — só preenche o vazio (servidor confere)
+  z.object({ ...base, tipo: z.literal("etiquetaLida"), equipamentoId: id, dados: etiquetaLidaSchema }).strict(),
   z.object({ ...base, tipo: z.literal("adicional"), dados: adicionalSchema }).strict(),
   z.object({ ...base, tipo: z.literal("adicionalRemover"), dados: ref }).strict(),
   z.object({ ...base, tipo: z.literal("adicionalFoto"), dados: fotoAdicionalSchema }).strict(),
@@ -177,6 +182,8 @@ export interface OpcoesLote {
   podeColherAceite?: boolean;
   /** N13: tem "OS › Concluir" — concluir sem equipamento, justificando (ausente = sim) */
   podeConcluirOs?: boolean;
+  /** Item 16 (2ª rodada): tem "OS › Concluir sem as fotos mínimas" (ausente = sim: chamadas internas e testes antigos) */
+  podeConcluirSemFotos?: boolean;
 }
 
 export const MSG_SEM_PERMISSAO_ACEITE = "Sem permissão para registrar o aceite do cliente.";
@@ -202,8 +209,11 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   precisaOrcamento: "o pedido de orçamento",
   presentes: "quem estava junto",
 };
-/** O que passa a atividade concluída (ou cancelada) por regra própria — quem decide é a ação */
-const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda"]);
+/**
+ * O que passa a atividade concluída (ou cancelada) por regra própria — quem decide é a ação. A23: a etiqueta lida
+ * depois do cadastro também (o técnico pode ter concluído sem sinal antes de a leitura sair; só a cancelada recusa)
+ */
+const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda", "etiquetaLida"]);
 
 export interface ResultadoOperacao {
   id: string;
@@ -278,6 +288,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "desfazerCadastroEquipamento": return desfazerCadastroEquipamento(ctx, op.dados);
     case "gravarSerie": return gravarSerieEmCampo(ctx, op.equipamentoId, op.dados);
     case "fotoCadastroEquipamento": return gravarFotoCadastroEmCampo(ctx, op.equipamentoId, op.dados);
+    case "etiquetaLida": return preencherPelaEtiqueta(ctx, op.equipamentoId, op.dados);
     case "adicional": return salvarAdicional(ctx, op.dados);
     case "adicionalRemover": return removerAdicional(ctx, op.dados);
     case "adicionalFoto": return fotoAdicional(ctx, op.dados);
@@ -320,6 +331,12 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
         const trava = travaMateriais({ modo: modoMateriais(s.tipoOs), materiais: s.materiais, semMaterial: s.semMaterial });
         if (trava) return { ok: false, status: 422, erro: trava };
       }
+      // Item 16 (2ª rodada): as fotos mínimas do tipo de OS, conferidas de novo aqui (o aparelho avisou com o que sabia):
+      // sem a permissão "Concluir sem as fotos mínimas", sala atendida sem foto recusa a conclusão; com ela, conclui e o
+      // histórico diz quem pulou (abaixo)
+      const fotos = await fotosFaltandoNaConclusao(ctx);
+      const recusaFotos = recusaSemPermissao(fotos, lote.podeConcluirSemFotos !== false);
+      if (recusaFotos) return recusaFotos;
       const { semEquipamentoMotivo, acompanhante, ...dados } = op.dados;
       // Item 4 (2ª rodada): o "Acompanhado por" grava ANTES da conclusão (o que nasce ao concluir já o tem); a atividade
       // já concluída (reenvio) não regrava — depois da conclusão, quem corrige é o escritório (aba Relatórios)
@@ -339,6 +356,12 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
       // baixar estoque). Sem travar a conclusão: se falhar, só não registra
       if (r.ok && !(r.dados as { jaEstava?: boolean } | null)?.jaEstava) {
         await registrarMaterialSugerido(ctx).catch((e) => { console.error("[material padrão] sugestão não registrada", e); return false; });
+        // Item 16: concluiu com sala abaixo das fotos mínimas (com a permissão): quem pulou e as salas, no histórico da OS
+        // e no resultado da operação
+        if (fotos) {
+          await registrarConclusaoSemFotos(ctx, fotos);
+          return { ...r, dados: { ...(r.dados as object), fotosMinimas: resumoFotos(fotos) } };
+        }
       }
       return r;
     }

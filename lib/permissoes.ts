@@ -9,7 +9,7 @@ export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
   | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso"
-  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais"
+  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos"
   | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
 
 export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
@@ -54,6 +54,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   verTodas: "Ver todas as conversas",
   enviarRelatorio: "Enviar relatório ao cliente",
   conferirMateriais: "Conferir materiais do campo",
+  concluirSemFotos: "Concluir sem as fotos mínimas",
   tratarParado: "Tratar equipamento parado",
   tratarAtencao: "Tratar equipamento em atenção",
   tratarReclamacao: "Tratar reclamação do cliente",
@@ -82,7 +83,11 @@ export const SECOES: SecaoDef[] = [
       // conferirMateriais (A17): a fila Operacional › Conferir materiais (aprovar em lote; corrigir pede também "editar").
       // Perfil gravado antes não a tem (nenhum UPDATE em perfis): o dono liga; o administrador tem sempre; o perfil
       // Supervisor novo nasce com ela.
-      { id: "ordens", label: "Ordens de serviço", icone: "ClipboardList", acoes: ["visualizar", "criar", "editar", "concluir", "excluir", "liberarSemPedido", "verSoProprios", "enviarRelatorio", "conferirMateriais"] },
+      // concluirSemFotos (item 16, 2ª rodada do app): no Concluir do app, "Concluir mesmo assim" com equipamento abaixo
+      // das fotos mínimas do tipo de OS (lib/tecnico/fotos-minimas); o servidor confere de novo e o histórico da OS diz
+      // quem pulou. Perfil gravado antes não a tem (nenhum UPDATE em perfis): o dono liga; o administrador tem sempre; o
+      // perfil Supervisor novo nasce com ela; o Técnico não.
+      { id: "ordens", label: "Ordens de serviço", icone: "ClipboardList", acoes: ["visualizar", "criar", "editar", "concluir", "excluir", "liberarSemPedido", "verSoProprios", "enviarRelatorio", "conferirMateriais", "concluirSemFotos"] },
       // CHAT-1: a tela Conversas por PESSOA (a conversa com cada técnico, com e sem OS): ver e enviar. As mensagens com
       // OS seguem também a permissão de OS e o "Ver só os próprios"; a visão por OS pede só "OS › Visualizar". Perfil
       // gravado antes não a tem (nenhum UPDATE em perfis): o administrador liga na tela; o administrador tem sempre.
@@ -428,7 +433,7 @@ export const PRESETS: Record<string, Permissoes> = {
   ADMINISTRADOR: permissoesTotais(),
   SUPERVISOR: montarPermissoes({
     dashboard: ["visualizar"],
-    ordens: ["visualizar", "criar", "editar", "concluir", "excluir", "conferirMateriais"],
+    ordens: ["visualizar", "criar", "editar", "concluir", "excluir", "conferirMateriais", "concluirSemFotos"],
     clientes: ["visualizar", "criar", "editar"],
     equipamentos: ["visualizar", "criar", "editar"],
     pmoc: ["visualizar", "criar", "editar"],

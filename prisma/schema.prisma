@@ -2477,6 +2477,12 @@ model TipoOs {
   /// (Configurações › Impressão da OS). Vazio = todas (o padrão). Com limite, a divisão justa leva antes e depois
   /// (lib/relatorio-os/fotos › limitarFotosPorEquipamento)
   relatorioFotosPorEquipamento Int? @map("relatorio_fotos_por_equipamento")
+  /// Item 16 (2ª rodada do app): FOTOS MÍNIMAS POR EQUIPAMENTO no app do técnico — quantas fotos de antes e de depois
+  /// cada equipamento atendido precisa (padrão de fábrica 1 e 1; 0 desliga). Abaixo do mínimo o equipamento não conta
+  /// como concluído e o Próximo/Concluir avisam; "Concluir mesmo assim" é de quem tem OS › Concluir sem as fotos
+  /// mínimas (fica no histórico). Só vale para tipo com antes e depois (a vistoria não tem). lib/tecnico/fotos-minimas.ts
+  fotosAntesMinimo  Int      @default(1) @map("fotos_antes_minimo")
+  fotosDepoisMinimo Int      @default(1) @map("fotos_depois_minimo")
   criadoEm          DateTime @default(now()) @map("criado_em")
 
   empresa                  Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)

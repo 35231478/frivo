@@ -54,12 +54,13 @@ export function resumoEquipamentos(total: number, comecados: number, completos: 
 export function andamentoEquipamentos(comecados: number, completos: number): string {
   return `${comecados === 1 ? "1 começado" : `${comecados} começados`} · ${completos === 1 ? "1 completo" : `${completos} completos`}`;
 }
-export function contarAndamento(equipamentos: readonly { feito: boolean; completo: boolean; respostas?: Record<string, unknown>; fotos?: readonly unknown[] }[]) {
+/** Item 16 (2ª rodada): o completo abaixo das fotos mínimas do tipo de OS (`fotosFaltam`) não conta como completo */
+export function contarAndamento(equipamentos: readonly { feito: boolean; completo: boolean; respostas?: Record<string, unknown>; fotos?: readonly unknown[]; fotosFaltam?: unknown }[]) {
   let comecados = 0, completos = 0;
   for (const e of equipamentos) {
     const tocado = e.feito || Object.keys(e.respostas ?? {}).length > 0 || (e.fotos?.length ?? 0) > 0;
     if (tocado) comecados++;
-    if (tocado && e.completo) completos++;
+    if (tocado && e.completo && !e.fotosFaltam) completos++;
   }
   return { comecados, completos };
 }
