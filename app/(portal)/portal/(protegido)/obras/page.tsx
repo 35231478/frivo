@@ -18,7 +18,7 @@ export default async function PortalObras() {
   if (!obras) return <SemAcesso />;
   return (
     <div className="space-y-6">
-      <PortalTitulo titulo="Obras" descricao="Situação, avanço e prazo de cada obra." />
+      <PortalTitulo titulo="Obras" />
       {!obras.length ? (
         <div className="bg-white rounded-card border border-surface-border shadow-card" data-obras-vazio>
           <PortalVazio icone={HardHat} titulo="Nenhuma obra" texto="As obras em andamento e as entregues aparecem aqui." />

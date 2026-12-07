@@ -40,7 +40,7 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
     <div className="space-y-6 max-w-3xl">
       <PortalTitulo
         voltar={escolhido ? { href: `/portal/equipamentos/${escolhido.id}`, rotulo: nomeDoEquipamento(escolhido) } : { href: "/portal/chamados", rotulo: "Chamados" }}
-        titulo="Abrir chamado" descricao="Descreva o problema. O andamento aparece em Chamados."
+        titulo="Abrir chamado"
       />
       <AceitesPendentes pendencias={pendencias} obrigatorio={bloqueado} />
       <ChamadoForm

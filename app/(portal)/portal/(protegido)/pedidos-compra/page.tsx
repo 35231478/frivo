@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { requirePortalSession } from "@/lib/portal-server";
+import { FileCheck2 } from "lucide-react";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { PedidoCompraPortal } from "@/components/portal/pedido-compra-portal";
 import { acessoPedidoNoPortal, pedidosEnviadosPeloPortal, pendentesDoCliente } from "@/lib/pedido-cliente/portal-server";
-import { PortalTitulo } from "@/components/portal/portal-ui";
+import { PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
 import { temModulo } from "@/lib/modulos/servidor";
 
 export const metadata: Metadata = { title: "Portal — Pedido de compra" };
@@ -16,6 +17,17 @@ export const dynamic = "force-dynamic";
 export default async function PortalPedidosCompra() {
   const { user } = await requirePortalSession();
   const acesso = await acessoPedidoNoPortal(user);
+  // O cliente que não exige pedido não tem nada a enviar: não é falta de permissão
+  if (!acesso.exige) {
+    return (
+      <div className="space-y-6">
+        <PortalTitulo titulo="Pedido de compra" />
+        <div className="bg-white rounded-card border border-surface-border shadow-card" data-pedido-nao-exigido>
+          <PortalVazio icone={FileCheck2} titulo="Nenhum serviço aguardando pedido de compra" />
+        </div>
+      </div>
+    );
+  }
   if (!acesso.pode) return <SemAcesso />;
   const [todos, enviados, comOrcamentos] = await Promise.all([pendentesDoCliente(user.empresaId, user.clienteId), pedidosEnviadosPeloPortal(user.empresaId, user.clienteId), temModulo(user.empresaId, "orcamentos")]);
   // Loja de Módulos: com Orçamentos desligado, a proposta sai da lista (como no lembrete); a OS continua
@@ -23,7 +35,7 @@ export default async function PortalPedidosCompra() {
 
   return (
     <div className="space-y-6">
-      <PortalTitulo titulo="Pedido de compra" descricao="Anexe o pedido de compra dos serviços prestados. Após a conferência, o faturamento segue." />
+      <PortalTitulo titulo="Pedido de compra" dica="Anexe o pedido de compra dos serviços prestados. Depois da conferência, o faturamento segue." />
       <PedidoCompraPortal
         itens={itens.map((i) => ({ ...i, concluidoEm: i.concluidoEm?.toISOString() ?? null, ultimoLembrete: undefined }))}
         enviados={enviados.map((p) => ({ id: p.id, numero: p.numero, data: p.data.toISOString(), valor: p.valor, situacao: p.situacao, motivoRecusa: p.motivoRecusa, enviadoEm: p.enviadoEm.toISOString(), itens: p.itens, chaves: p.chaves, anexoNome: p.anexoNome }))}

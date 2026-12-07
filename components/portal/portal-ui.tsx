@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Dica } from "@/components/ui/dica";
 import type { ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -9,8 +10,10 @@ import { cn } from "@/lib/utils";
  * cabeçalho de 14px, respiro de 24px entre blocos. Sem ícone decorativo no título (sóbrio).
  */
 
-export function PortalTitulo({ titulo, descricao, acoes, voltar }: {
+export function PortalTitulo({ titulo, descricao, dica, acoes, voltar }: {
   titulo: string; descricao?: ReactNode; acoes?: ReactNode;
+  /** O que a tela faz, na (i) ao lado do título: o subtítulo fica só para dado ("Em aberto: R$ ...") */
+  dica?: ReactNode;
   /** Volta para a lista (detalhe): o rótulo é o nome da lista ("Equipamentos") */
   voltar?: { href: string; rotulo: string };
 }) {
@@ -23,7 +26,7 @@ export function PortalTitulo({ titulo, descricao, acoes, voltar }: {
       )}
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0">
-          <h1 className="font-display text-2xl font-bold text-ink tracking-tight break-words">{titulo}</h1>
+          <h1 className="font-display text-2xl font-bold text-ink tracking-tight break-words">{titulo}{dica && <Dica texto={dica} rotulo={titulo} className="ml-1.5 align-middle" />}</h1>
           {descricao && <p className="text-sm text-ink-muted mt-1">{descricao}</p>}
         </div>
         {acoes && <div className="flex items-center gap-2 flex-wrap">{acoes}</div>}
