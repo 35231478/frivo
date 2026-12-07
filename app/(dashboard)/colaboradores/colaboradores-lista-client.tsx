@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BellOff,
-  CheckCircle2, ChevronRight, Crown, FileWarning, FileX, HardHat, Loader2, Pencil, Phone, Plane, Plus,
+  CheckCircle2, ChevronRight, FileWarning, FileX, HardHat, Loader2, Pencil, Phone, Plane, Plus,
   SlidersHorizontal, UserX, Users, UsersRound, Wrench, X, Ban,
 } from "lucide-react";
 import { GavetaEquipes } from "@/components/equipes/gaveta-equipes";
@@ -249,7 +249,7 @@ function Equipes({ c, max = 2 }: { c: ColaboradorLinha; max?: number }) {
   if (c.semEquipe) return <span data-sem-equipe className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full text-atencao-texto bg-atencao-claro"><UserX className="w-3 h-3" /> Sem equipe</span>;
   return (
     <span className="inline-flex items-center gap-1 flex-wrap">
-      {c.lider && <span title="Líder de equipe" className="inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded-full text-atencao-texto bg-atencao-claro"><Crown className="w-3 h-3" /> Líder</span>}
+      {c.lider && <span title="Líder de equipe" data-selo-lider className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-primary-50 text-primary-700">Líder</span>}
       {c.equipes.slice(0, max).map((e) => (
         <span key={e.id} className="inline-flex items-center gap-1 text-[11px] text-ink bg-surface-alt border border-surface-border px-1.5 py-0.5 rounded-full max-w-[140px] truncate">
           <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: e.cor }} />{e.nome}

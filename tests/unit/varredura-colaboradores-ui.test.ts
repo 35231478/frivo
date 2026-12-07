@@ -168,6 +168,22 @@ describe("o que a ficha lê e manda ao navegador", () => {
     expect(equipes).toContain("urlFotoColaborador(");
   });
 
+  it("anotação 07/12: sem o símbolo de coroa; o líder tem o selo de texto 'Líder'", () => {
+    for (const arq of ["app/(dashboard)/colaboradores/colaboradores-lista-client.tsx", "components/equipes/equipes-view.tsx", "components/equipes/montador-equipes.tsx"]) {
+      expect(fonte(arq), arq).not.toContain("Crown");
+    }
+  });
+
+  it("anotação 07/12: no quadro de equipes o nome não é cortado e há menu para mover sem arrastar", () => {
+    const src = fonte("components/equipes/montador-equipes.tsx");
+    expect(src).not.toMatch(/max-w-\[130px\] truncate/);
+    expect(src).not.toMatch(/text-sm text-ink truncate">\{c\.nome\}/);
+    expect(src).toContain("break-words");
+    expect(src).toContain("Soltar em {e.nome}");
+    expect(src).toContain("Soltar aqui tira da equipe");
+    expect(src).toContain("<MenuAcoes");
+  });
+
   it("a lista de colaboradores roda em três rodadas (não cinco em fila)", () => {
     const src = fonte("app/(dashboard)/colaboradores/page.tsx");
     expect(src.match(/await Promise\.all\(/g)?.length).toBe(3);
