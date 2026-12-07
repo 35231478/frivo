@@ -1,4 +1,4 @@
-import { BadgeCheck, CalendarClock, Camera, ClipboardCheck, Lock, MapPin, Mic, Sparkles, Truck, Users } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CalendarClock, Camera, ClipboardCheck, Lock, MapPin, Mic, Sparkles, Truck, Users } from "lucide-react";
 import { duracaoCurta } from "@/lib/pausas/regras";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarTelefone } from "@/lib/utils";
 import { textoFaixa } from "@/lib/checklist/faixas";
@@ -78,6 +78,14 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
           <p className="text-[11px] uppercase tracking-wider font-semibold text-primary-700">Resultado</p>
           <p className="text-sm text-ink mt-0.5">{d.resultado.texto}</p>
           {d.solicitacao && <p className="text-xs text-ink-muted mt-1"><span className="font-semibold">Solicitação:</span> {d.solicitacao}</p>}
+        </section>
+      )}
+
+      {/* ── A25: previsto x vinculado (só quando a OS tem previsto e ele é diferente dos vinculados) ── */}
+      {ve("previstoVinculado") && d.previstoVinculado && (
+        <section className="mt-3 flex items-start gap-1.5 rounded-lg border border-atencao/30 bg-atencao-claro px-4 py-2 text-sm text-atencao-texto" data-secao="previstoVinculado">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
+          <p><span className="font-semibold">Equipamentos:</span> {d.previstoVinculado.aviso}</p>
         </section>
       )}
 

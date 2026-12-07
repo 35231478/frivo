@@ -10,7 +10,8 @@ const vinc = (e: ReturnType<typeof eq>, feito: boolean) => ({ feito, equipamento
 const A = eq("a", "Split Recepção", "AC-01"), B = eq("b", "Split Sala 2"), C = eq("c", "Chiller"), D = eq("d", "Fancoil");
 
 describe("previstoExecutado", () => {
-  it("previstos distintos; atendidos; não atendidos com o nome (e o patrimônio)", () => {
+  // A25: o que era "previstos" aqui é a conta dos VINCULADOS (o previsto agora é a quantidade informada na OS)
+  it("vinculados distintos; atendidos; não atendidos com o nome (e o patrimônio)", () => {
     const os: EntradaPrevisto = {
       status: "EM_ANDAMENTO",
       atividades: [
@@ -19,24 +20,24 @@ describe("previstoExecutado", () => {
       ],
     };
     const r = previstoExecutado(os)!;
-    expect(r).toEqual({ previstos: 3, atendidos: 2, naoAtendidos: [{ id: "c", nome: "Chiller" }], orcamento: null });
+    expect(r).toEqual({ previsto: null, vinculados: 3, atendidos: 2, naoAtendidos: [{ id: "c", nome: "Chiller" }], aviso: null, orcamento: null });
     // a mesma conta de atendidos do relatório e do cabeçalho
     expect(r.atendidos).toBe(contarEquipamentosAtendidos(os.atividades!.map((a) => ({ status: a.status, equipamentos: a.equipamentos!.map((v) => ({ feito: v.feito, equipamento: { id: v.equipamentoId! } })) }))));
   });
 
-  it("visita cancelada não prevê nem atende; o equipamento principal entra no previsto", () => {
+  it("visita cancelada não vincula nem atende; o equipamento principal entra nos vinculados", () => {
     const r = previstoExecutado({
       status: "EM_ANDAMENTO", equipamentoId: "d", equipamento: D,
       atividades: [{ status: "CANCELADA", equipamentos: [vinc(C, true)] }, { status: "AGENDADA", equipamentos: [vinc(A, false)] }],
     })!;
-    expect(r.previstos).toBe(2);
+    expect(r.vinculados).toBe(2);
     expect(r.atendidos).toBe(0);
     expect(r.naoAtendidos.map((e) => e.nome)).toEqual(["Split Recepção (AC-01)", "Fancoil"]);
   });
 
   it("OS antiga concluída sem vínculo: o principal conta como atendido (regra de sempre)", () => {
     const r = previstoExecutado({ status: "CONCLUIDA", equipamentoId: "d", equipamento: D, atividades: [{ status: "CONCLUIDA", equipamentos: [] }] })!;
-    expect(r).toMatchObject({ previstos: 1, atendidos: 1, naoAtendidos: [] });
+    expect(r).toMatchObject({ vinculados: 1, atendidos: 1, naoAtendidos: [] });
   });
 
   it("veio de orçamento: itens de serviço (soma das quantidades), equipamentos cobertos e quantos ficaram fora da OS", () => {
@@ -51,6 +52,6 @@ describe("previstoExecutado", () => {
   it("sem equipamento e sem orçamento: nada a mostrar; só orçamento: mostra o orçamento", () => {
     expect(previstoExecutado({ status: "ABERTA", atividades: [{ status: "AGENDADA", equipamentos: [] }] })).toBeNull();
     expect(previstoExecutado({ status: "ABERTA", orcamentoOrigem: { codigo: "ORC-1", servicos: [{ quantidade: 1 }], equipamentosCobertos: [] } }))
-      .toEqual({ previstos: 0, atendidos: 0, naoAtendidos: [], orcamento: { codigo: "ORC-1", servicos: 1, equipamentos: 0, foraDaOs: 0 } });
+      .toEqual({ previsto: null, vinculados: 0, atendidos: 0, naoAtendidos: [], aviso: null, orcamento: { codigo: "ORC-1", servicos: 1, equipamentos: 0, foraDaOs: 0 } });
   });
 });
