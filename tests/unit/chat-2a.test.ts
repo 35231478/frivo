@@ -30,7 +30,8 @@ describe("quem vê cada canal (lib/chat/canais.ts)", () => {
   });
 
   it("na OS: o admin tudo; quem vê conversas do encarregado, a principal e elas; os demais, só a principal", () => {
-    expect(visivelNaOs({ role: "ADMIN" }, [])).toEqual({});
+    // A26: tudo menos a conversa da OS (tela própria)
+    expect(visivelNaOs({ role: "ADMIN" }, [])).toEqual({ canal: { not: "OS" } });
     expect(visivelNaOs({ role: "OPERADOR" }, [])).toEqual(SO_PRINCIPAL);
     expect(visivelNaOs({ role: "TECNICO" }, ["uD"])).toEqual({ OR: [SO_PRINCIPAL, encarregadoDe(["uD"])] });
     expect(SO_PRINCIPAL).toEqual({ canal: "PRINCIPAL" });

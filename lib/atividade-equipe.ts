@@ -57,7 +57,7 @@ export function nomeComEspecialidades(t: TecnicoComEspecialidades, mostrar = tru
 }
 
 /** "Equipe Alfa" — sem repetir quando o nome já começa com "Equipe" ("Equipe Equipe Alfa") */
-const rotuloEquipe = (nome: string) => (/^equipe\b/i.test(nome.trim()) ? nome.trim() : `Equipe ${nome}`);
+export const rotuloEquipe = (nome: string) => (/^equipe\b/i.test(nome.trim()) ? nome.trim() : `Equipe ${nome}`);
 
 /**
  * "Equipe Alfa: João (responsável), Maria, Pedro" · "João" · null. Com `especialidades` (Configurações › Impressão

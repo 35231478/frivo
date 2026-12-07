@@ -15,6 +15,7 @@ import { REGRAS, ROTULO_NA_GESTAO, ROTULO_REGRA, TIPOS_DO_APP, type RegraAviso, 
 import { ConversaConfigSecao, type ConversaConfig } from "@/components/equipes/conversa-config";
 import { SetoresConfigSecao } from "@/components/equipes/setores-config";
 import { paraEdicao, paraSalvar, type SetoresConfig } from "@/lib/chat/setores";
+import { DIAS_LEITURA_MAX, DIAS_LEITURA_PADRAO } from "@/lib/os/continuidade";
 
 /**
  * App do colaborador: 3 seções de toggles que governam o que o colaborador VÊ e PODE FAZER no app.
@@ -25,11 +26,18 @@ import { paraEdicao, paraSalvar, type SetoresConfig } from "@/lib/chat/setores";
  * e só as Conversas (do escritório e do WhatsApp) continuam; com o Mapa da equipe desligado, o rastreio fica travado.
  * As opções salvas não mudam: religando, voltam como estavam.
  */
-export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais, appLigado = true, mapaLigado = true }: {
+export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais, appLigado = true, mapaLigado = true, conversaOsInicial }: {
   inicial: ConfigApp; conversaInicial?: ConversaConfig; setoresIniciais?: SetoresConfig; appLigado?: boolean; mapaLigado?: boolean;
+  /** A26: a conversa da OS entre as equipes (padrão de fábrica: ligada, 30 dias) */
+  conversaOsInicial?: { ativa: boolean; diasLeitura: number };
 }) {
   const router = useRouter();
   const [cfg, setCfg] = useState<ConfigApp>(inicial);
+  const [conversaOs, setConversaOs] = useState(conversaOsInicial ?? { ativa: true, diasLeitura: DIAS_LEITURA_PADRAO });
+  // a conversa da OS vai no salvar só quando mudou (o salvar sem mexer manda o mesmo de antes)
+  const [conversaOsSalva, setConversaOsSalva] = useState(conversaOs);
+  const mudouConversaOs = conversaOs.ativa !== conversaOsSalva.ativa || conversaOs.diasLeitura !== conversaOsSalva.diasLeitura;
+  const diasValidos = Number.isInteger(conversaOs.diasLeitura) && conversaOs.diasLeitura >= 0 && conversaOs.diasLeitura <= DIAS_LEITURA_MAX;
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   // CHAT-1.3: o nome e a imagem da conversa (salvos junto, pelo mesmo botão)
@@ -48,10 +56,11 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
       const res = await fetch("/api/configuracoes", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(configAppParaPayload(cfg)),
+        body: JSON.stringify({ ...configAppParaPayload(cfg), ...(mudouConversaOs && { conversaOsAtiva: conversaOs.ativa, conversaOsDiasLeitura: conversaOs.diasLeitura }) }),
       });
       // Recusado: as chaves ficam como a pessoa deixou e a tela diz por quê
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar as preferências."); return; }
+      setConversaOsSalva(conversaOs);
       if (conversa.nome !== conversaSalva.nome || conversa.imagem !== conversaSalva.imagem) {
         const rc = await fetch("/api/configuracoes/conversa", {
           method: "PUT", headers: { "Content-Type": "application/json" },
@@ -303,6 +312,30 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
       {/* ========== Conversas (CHAT-1.3) ========== */}
       <ConversaConfigSecao valor={conversa} onValor={setConversa} onErro={setErro}>
         <SetoresConfigSecao valor={setores} onValor={setSetores} onErro={setErro} />
+        {/* A26: a conversa da OS entre as equipes */}
+        <div className="mt-6 pt-4 border-t border-surface-linha" data-conversa-os-config>
+          <ToggleGroup title="Conversa da OS">
+            <ToggleSwitch
+              label="Conversa entre as equipes da OS"
+              dica="Ligado: cada OS ganha uma conversa com todos que tiveram atividade nela e o escritório. Quem entra numa atividade da OS passa a participar. Desligado: a conversa some do app e da OS."
+              checked={conversaOs.ativa} onChange={(v) => setConversaOs((c) => ({ ...c, ativa: v }))}
+            />
+          </ToggleGroup>
+          {conversaOs.ativa && (
+            <div className="py-2">
+              <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink">
+                <span className="font-medium inline-flex items-center gap-1.5">Só leitura depois de
+                  <Dica texto="Dias depois da OS concluída em que a conversa ainda aceita mensagem. Depois, fica só para leitura. Com 0, nunca fecha. OS cancelada: só leitura na hora." rotulo="Conversa da OS só leitura" />
+                </span>
+                <input type="number" min={0} max={DIAS_LEITURA_MAX} step={1} inputMode="numeric" value={conversaOs.diasLeitura} data-input-dias-conversa-os
+                  onChange={(e) => setConversaOs((c) => ({ ...c, diasLeitura: Number(e.target.value) }))} aria-label="Dias até a conversa da OS ficar só para leitura"
+                  className="w-20 rounded-lg border border-surface-border px-3 py-2 text-sm tabular-nums" />
+                <span>dias da OS concluída</span>
+              </label>
+              {!diasValidos && <p className="text-xs text-atrasado-texto mt-1" data-dias-conversa-os-invalido>Use de 0 a {DIAS_LEITURA_MAX} dias.</p>}
+            </div>
+          )}
+        </div>
       </ConversaConfigSecao>
 
       {/* ========== Dispositivo ========== */}
@@ -322,7 +355,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
 
       <div className="flex justify-end">
         <Button onClick={salvar} loading={salvando} data-salvar
-          disabled={!(Number.isInteger(cfg.alertaAndamentoHoras) && cfg.alertaAndamentoHoras >= 1 && cfg.alertaAndamentoHoras <= 24) || !limiteFotosGeraisValido(cfg.fotosGeraisLimite)}>
+          disabled={!(Number.isInteger(cfg.alertaAndamentoHoras) && cfg.alertaAndamentoHoras >= 1 && cfg.alertaAndamentoHoras <= 24) || !limiteFotosGeraisValido(cfg.fotosGeraisLimite) || !diasValidos}>
           Salvar preferências
         </Button>
       </div>

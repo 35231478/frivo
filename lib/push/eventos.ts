@@ -19,7 +19,7 @@ import { whereAtividadesEsquecidas } from "@/lib/execucao/andamento-server";
 import { enviarPush, quemSao, usuariosComAparelho, usuariosDosTecnicos } from "@/lib/push/servidor";
 import { pode } from "@/lib/permissoes";
 import {
-  aceiteMereceAviso, msgAceite, msgComentario, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgOsCancelada, msgOsNova,
+  aceiteMereceAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgOsCancelada, msgOsNova,
   msgAlarmeWhatsapp, msgOsReagendada, msgPedidoRecebido, msgRespostaOrcamento, msgSolicitacaoPortal, urlAppAtividade, urlOs,
   type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
@@ -325,6 +325,37 @@ export async function notificarTransferencia(m: { empresaId: string; autorId: st
 }
 
 /**
+ * A26 — a mensagem da conversa da OS: todos que têm atividade (não cancelada) na OS e, no escritório, quem está ligado
+ * à OS e vê a mensagem (sem ninguém ligado com aparelho, o escritório todo que vê a OS), menos o autor. Título:
+ * "Pergunta da Equipe 3 sobre a OS-4475". O toque abre a conversa da OS (no app) ou a OS (no escritório).
+ */
+async function notificarConversaOs(m: { empresaId: string; comentarioId: string; osId: string; autorId: string; origem: string; texto?: string | null }) {
+  const [os, autor, tecnicoAutor] = await Promise.all([
+    prisma.ordemServico.findFirst({
+      where: { id: m.osId, empresaId: m.empresaId },
+      select: { numero: true, atividades: { where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "desc" }, select: { tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } }, equipe: { select: { nome: true } } } } },
+    }),
+    prisma.usuario.findFirst({ where: { id: m.autorId, empresaId: m.empresaId }, select: { nome: true } }),
+    m.origem === "APP" ? tecnicoDoLogin(m.empresaId, m.autorId) : Promise.resolve(null),
+  ]);
+  if (!os) return null;
+  const { tituloAvisoConversaOs } = await import("@/lib/os/continuidade");
+  const { rotuloEquipe } = await import("@/lib/atividade-equipe");
+  const daEquipe = tecnicoAutor ? os.atividades.find((a) => a.equipe && tecnicosDaAtividade(a).includes(tecnicoAutor))?.equipe?.nome : null;
+  const nomeAutor = (autor?.nome ?? "").trim() || "Alguém";
+  const titulo = tituloAvisoConversaOs({ equipe: daEquipe ? rotuloEquipe(daEquipe) : null, autor: nomeAutor, escritorio: m.origem !== "APP", osNumero: os.numero, texto: m.texto ?? "" });
+  const msg = (url: string) => msgConversaOs({ titulo, autor: nomeAutor, texto: m.texto, osId: m.osId }, url);
+  const chave = `comentario:${m.comentarioId}`;
+  const tecnicos = (await usuariosDosTecnicos(m.empresaId, os.atividades.flatMap(tecnicosDaAtividade))).filter((u) => u !== m.autorId);
+  await enviarPush({ empresaId: m.empresaId, tipo: "OS_COMENTARIO", alcance: "pessoal", usuarios: tecnicos, chave,
+    mensagem: (q) => msg(q.restrito ? urlConversaApp(null, `os:${m.osId}`) : `${urlOs(m.osId)}#conversa-os`) });
+  const comAparelho = await soQuemVeNoEscritorio(m.empresaId, (await usuariosComAparelho(m.empresaId)).filter((u) => u !== m.autorId && !tecnicos.includes(u)), m.comentarioId);
+  const ligados = new Set(await usuariosLigadosAOs(m.empresaId, m.osId));
+  const alvo = comAparelho.filter((u) => ligados.has(u));
+  return enviarPush({ empresaId: m.empresaId, tipo: "OS_COMENTARIO", alcance: "escritorio", usuarios: alvo.length ? alvo : comAparelho, chave, mensagem: msg(`${urlOs(m.osId)}#conversa-os`) });
+}
+
+/**
  * CHAT-1 — o aviso de uma mensagem do chat, pelo tipo dela:
  *  - com OS e sem destinatário (a do técnico, ou a do escritório para todos da OS): `notificarComentarioOS`;
  *  - do escritório para UMA pessoa (com ou sem OS): só ela, no app (o Chat com o escritório);
@@ -336,6 +367,8 @@ export async function notificarMensagem(m: { empresaId: string; comentarioId: st
   if (m.canal === "ENCARREGADO") return notificarEncarregado(m);
   // CHAT-2 (PR B): a de setor avisa só quem atende o setor (ou só o técnico)
   if (m.canal === "SETOR" && m.setorId) return notificarSetor({ ...m, setorId: m.setorId });
+  // A26: a conversa da OS avisa todos da OS e o escritório ligado a ela
+  if (m.canal === "OS") return m.osId ? notificarConversaOs({ ...m, osId: m.osId }) : null;
   if (m.osId && !m.paraUsuarioId) return notificarComentarioOS(m.osId, m.autorId, { comentarioId: m.comentarioId, texto: m.texto, doTecnico: m.origem === "APP" });
   const [autor, os] = await Promise.all([
     prisma.usuario.findFirst({ where: { id: m.autorId, empresaId: m.empresaId }, select: { nome: true } }),

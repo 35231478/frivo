@@ -30,7 +30,7 @@ import {
 } from "@/lib/tecnico/comentarios";
 import { lidasPelaResposta, MSG_CITADA_NAO_ENCONTRADA, MSG_OS_CANCELADA, ROTULO_CITACAO_INDISPONIVEL, somenteLeitura, trechoDaCitacao } from "@/lib/chat/regras";
 import type { RefCitacao } from "@/lib/tecnico/comentarios";
-import { encarregadoDe, setorDe, SO_PRINCIPAL, type Canal } from "@/lib/chat/canais";
+import { daConversaOs, encarregadoDe, setorDe, SO_PRINCIPAL, type Canal } from "@/lib/chat/canais";
 
 type Resultado<T> = { ok: true; status: number; dados: T } | { ok: false; status: number; erro: string };
 
@@ -86,6 +86,7 @@ export const apresentar = (c: Linha, usuarioId: string, nomes: Map<string, strin
   para: c.paraUsuarioId && (c.canal ?? "PRINCIPAL") === "PRINCIPAL" ? nomes.get(c.paraUsuarioId) ?? "Técnico" : null,
   ...(c.canal === "ENCARREGADO" && { canal: "ENCARREGADO" as const, papel: c.paraUsuarioId ? "encarregado" as const : "tecnico" as const }),
   ...(c.canal === "SETOR" && { canal: "SETOR" as const }),
+  ...(c.canal === "OS" && { canal: "OS" as const }),
   respostaA: c.respostaA ? {
     id: c.respostaA.id, clientId: c.respostaA.clientId, autor: c.respostaA.autorNome, meu: c.respostaA.usuarioId === usuarioId,
     texto: trechoDaCitacao(c.respostaA.texto, !!c.respostaA.foto), miniatura: c.respostaA.foto ? miniaturaDe(c.respostaA.foto, miniatura) : null,
@@ -122,6 +123,13 @@ export const ondeTecnicoVe = (usuarioId: string, tecnicoId: string | null, donos
     ...(tecnicoId ? [{ AND: [SO_PRINCIPAL, { ordemServico: { atividades: { some: atividadesDoTecnico(tecnicoId) } } }, principalParaMim(usuarioId)] }] : []),
   ],
 });
+
+/**
+ * A26: a conversa das OS em que o técnico tem atividade (não cancelada) — a tela própria dela; não entra em
+ * `ondeTecnicoVe` (que é a das outras conversas e a citação delas).
+ */
+export const conversasOsDoTecnico = (tecnicoId: string): Prisma.OsComentarioWhereInput =>
+  ({ canal: "OS", ordemServico: { atividades: { some: { AND: [atividadesDoTecnico(tecnicoId), { status: { not: "CANCELADA" } }] } } } });
 
 /**
  * Varredura do chat — da conversa principal, o técnico vê a mensagem para todos, a para ele e a dele: a do escritório
@@ -291,8 +299,8 @@ async function gravar(a: {
     // sem OS, o escritório que conversa com ele (menos o autor) — depois da resposta
     agendarPush(() => notificarMensagem({ empresaId, comentarioId: c.id, osId, autorId: usuarioId, paraUsuarioId, origem: a.origem, texto: c.texto || (c.foto ? "Foto" : ""), canal, setorId: a.setorId ?? null }));
     if (canal !== "PRINCIPAL") {
-      // Quem escreveu leu a conversa de canal até aqui (a do técnico dono)
-      await marcarLeituraCanal(usuarioId, paraUsuarioId ?? usuarioId, canal, canal === "SETOR" ? a.setorId ?? "" : "", c.criadoEm);
+      // Quem escreveu leu a conversa de canal até aqui (a do técnico dono; A26: a da OS é pela OS)
+      await marcarLeituraCanal(usuarioId, canal === "OS" && osId ? osId : paraUsuarioId ?? usuarioId, canal, canal === "SETOR" ? a.setorId ?? "" : "", c.criadoEm);
     } else {
       // Quem escreveu leu tudo até aqui: a OS e a conversa da pessoa (a do técnico; a do destinatário, no escritório)
       if (osId) await marcarConversaLida(empresaId, osId, usuarioId, c.criadoEm, a.origem === "APP" ? "APP" : "ESCRITORIO");
@@ -330,6 +338,14 @@ export async function gravarNoEncarregado(a: { empresaId: string; usuarioId: str
  */
 export async function gravarNoSetor(a: { empresaId: string; usuarioId: string; origem: OrigemComentario; paraUsuarioId: string | null; setorId: string; osId: string | null; atividadeId: string | null; d: DadosComentario; citavel: Prisma.OsComentarioWhereInput }) {
   return gravar({ empresaId: a.empresaId, osId: a.osId, usuarioId: a.usuarioId, origem: a.origem, atividadeId: a.atividadeId, paraUsuarioId: a.paraUsuarioId, d: a.d, citavel: a.citavel, canal: "SETOR", setorId: a.setorId });
+}
+
+/**
+ * A26: escreve na conversa da OS (quem participa, se está ligada e se ainda aceita mensagem foi conferido antes, em
+ * lib/chat/conversa-os-servidor.ts). Sem destinatário: é de todos da OS. Cita só mensagem da mesma conversa.
+ */
+export async function gravarNaConversaOs(a: { empresaId: string; usuarioId: string; origem: OrigemComentario; osId: string; atividadeId: string | null; d: DadosComentario }) {
+  return gravar({ empresaId: a.empresaId, osId: a.osId, usuarioId: a.usuarioId, origem: a.origem, atividadeId: a.atividadeId, d: a.d, citavel: daConversaOs(a.osId), canal: "OS" });
 }
 
 /** O técnico escreve SEM OS ("chego em 10 minutos") pela fila do app: só na conversa dele com o escritório. */

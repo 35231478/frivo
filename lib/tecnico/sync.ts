@@ -64,6 +64,7 @@ async function comentarELer<T extends { ok: boolean }>(ator: { empresaId: string
 import { despesaEdicaoSchema, despesaExclusaoSchema, despesaSchema, SEM_OS } from "@/lib/tecnico/despesas";
 import { escreverNoEncarregado } from "@/lib/chat/encarregado-conversa";
 import { escreverNoSetor } from "@/lib/chat/setores-servidor";
+import { escreverNaConversaOsPelaAtividade } from "@/lib/chat/conversa-os-servidor";
 import { restaurarLegendaFoto, editarLegendaFoto } from "@/lib/os/legenda-foto-server";
 import { LEGENDA_MAX } from "@/lib/os/galeria";
 import { editarDespesa, excluirDespesa, lancarDespesa } from "@/lib/execucao/despesas";
@@ -97,7 +98,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("situacaoEquipamento"), equipamentoId: id, dados: situacaoEquipamentoSchema }).strict(),
   z.object({ ...base, tipo: z.literal("formulario"), equipamentoId: id, dados: formularioSchema }).strict(),
   // `origem: "qr"`: incluído pelo QR lido no Meu dia (o técnico confirmou) — fica no histórico da OS
-  z.object({ ...base, tipo: z.literal("vincular"), equipamentoIds: z.array(id).min(1).max(200), origem: z.literal("qr").optional() }).strict(),
+  // A26: `refazer`, os que entram de novo de propósito (já atendidos em outra atividade da OS: "Atender de novo")
+  z.object({ ...base, tipo: z.literal("vincular"), equipamentoIds: z.array(id).min(1).max(200), origem: z.literal("qr").optional(), refazer: z.array(id).max(200).optional() }).strict(),
   z.object({ ...base, tipo: z.literal("scan"), valor: z.string().min(1).max(500) }).strict(),
   // Cadastro em campo: o id do equipamento novo vai DENTRO de `dados` (ainda não há vínculo para conferir)
   z.object({ ...base, tipo: z.literal("cadastrarEquipamento"), dados: cadastroEquipamentoSchema }).strict(),
@@ -231,6 +233,8 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
   if (op.tipo === "comentario" && op.dados.canal === "ENCARREGADO" && op.atividadeId === SEM_OS) return escreverNoEncarregado(ator, null, op.dados);
   // CHAT-2 (PR B): a conversa dele com um setor (setor inativo: recusado, só leitura)
   if (op.tipo === "comentario" && op.dados.canal === "SETOR" && op.atividadeId === SEM_OS) return escreverNoSetor({ empresaId: ator.empresaId, usuarioId: ator.usuarioId, origem: "APP", setorId: op.dados.setorId!, paraUsuarioId: null, osId: null, atividadeId: null, d: op.dados });
+  // A26: a conversa da OS (pela atividade de quem escreve; quem participa, desligada e só leitura: conferidos lá)
+  if (op.tipo === "comentario" && op.dados.canal === "OS") return escreverNaConversaOsPelaAtividade(ator, op.atividadeId === SEM_OS ? null : op.atividadeId, op.dados);
   if (op.tipo === "comentario" && op.atividadeId === SEM_OS) return comentarELer(ator, comentarSemOsDoApp(ator, op.dados));
   const equipamentoId = "equipamentoId" in op ? op.equipamentoId : undefined;
   // OS cancelada: só o que não é execução passa (o comentário tem a regra dele — conversa só para leitura; a despesa
@@ -265,7 +269,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "equipamento": return marcarEquipamento(ctx, op.dados);
     case "situacaoEquipamento": return gravarSituacaoEquipamento(ctx, op.dados);
     case "formulario": return responderFormulario(ctx, op.dados);
-    case "vincular": return vincularEquipamentos(ctx, op.equipamentoIds, { origem: op.origem });
+    case "vincular": return vincularEquipamentos(ctx, op.equipamentoIds, { origem: op.origem, refazer: op.refazer });
     case "scan": return vincularPorQr(ctx, op.valor);
     case "cadastrarEquipamento": return cadastrarEquipamentoEmCampo(ctx, op.dados);
     case "desfazerCadastroEquipamento": return desfazerCadastroEquipamento(ctx, op.dados);
