@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Fan, ImageOff, Pencil, QrCode, ScanLine } from "lucide-react";
+import { Fan, ImageOff, Pencil, QrCode, ScanLine, Tag } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
@@ -17,6 +17,7 @@ import { LeitorEtiqueta } from "@/components/tecnico/leitor-etiqueta";
 import { LinhaAtendimento } from "@/components/tecnico/qr-equipamento";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { linhaDoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
+import { ehUnidadeExterna } from "@/lib/equipamento-externa";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import {
   alvoDoQrGrande, blocoUnidadeExterna, dataCurtaFicha, faltando, idadeDoEquipamento, linhasDadosTecnicos, numeroBR, rotuloPendencia, seloPmoc,
@@ -65,6 +66,11 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
   const tecnicos = linhasDadosTecnicos(atual, ficha, qrAtual?.codigo ?? null);
   const externa = blocoUnidadeExterna(atual, conhecidos);
   const fotosExterna = fotosDaExterna(donoDaExterna(atual, conhecidos).dono);
+  // g3-32: a condensadora é a unidade externa: as evaporadoras que o aparelho conhece ligadas a ela
+  const ehExterna = ehUnidadeExterna({ chave: atual.tipoChave ?? null, nome: atual.tipo?.nome });
+  const evaporadoras = ehExterna
+    ? [...new Map(conhecidos.filter((c) => c.ligadaAId === atual.id && c.id !== atual.id).map((c) => [c.id, c])).values()] : [];
+  const verEvaporadoras = ehExterna && externa.vazio && !fotosExterna.length;
   const idade = ficha ? idadeDoEquipamento(ficha.tecnicos) : null;
   const pmoc = seloPmoc(ficha?.pmoc);
 
@@ -112,7 +118,8 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
       )}
       {alvoQr && (
         <button type="button" onClick={() => setQrGrande(true)} className={BOTAO_RODAPE} data-ficha-qr-grande={alvoQr.tipo}>
-          <QrCode className="w-5 h-5" aria-hidden /> {alvoQr.tipo === "qr" ? "QR" : "TAG"}
+          {/* g3-34: o ícone de etiqueta quando é a TAG */}
+          {alvoQr.tipo === "qr" ? <><QrCode className="w-5 h-5" aria-hidden /> QR</> : <><Tag className="w-5 h-5" aria-hidden /> TAG</>}
         </button>
       )}
     </div>
@@ -187,8 +194,18 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
             )}
 
             <section className="space-y-2" data-ficha-externa>
-              <h3 className={TITULO_GRUPO}>Unidade externa</h3>
-              {externa.vazio && !fotosExterna.length
+              {/* g3-32: a condensadora (ela É a unidade externa) mostra as evaporadoras ligadas a ela */}
+              <h3 className={TITULO_GRUPO}>{verEvaporadoras ? "Evaporadoras ligadas" : "Unidade externa"}</h3>
+              {verEvaporadoras
+                ? (evaporadoras.length
+                  ? <ul className={cn(CARTAO, "divide-y divide-surface-border overflow-hidden")} data-ficha-evaporadoras={evaporadoras.length}>
+                    {evaporadoras.map((v) => {
+                      const l = linhaDoEquipamento(v);
+                      return <li key={v.id} className="px-3 py-2.5" data-ficha-evaporadora={v.id}><p className="text-base font-semibold text-ink break-words">{l.sala}</p><p className="text-sm text-ink-muted break-words"><PartesDoEquipamento l={l} /></p></li>;
+                    })}
+                  </ul>
+                  : <p className={cn(CARTAO, "p-3 text-sm text-ink-muted")} data-ficha-sem-evaporadora>Nenhuma evaporadora ligada.</p>)
+                : externa.vazio && !fotosExterna.length
                 ? <p className={cn(CARTAO, "p-3 text-sm text-ink-muted")} data-ficha-sem-externa>Sem unidade externa no cadastro.</p>
                 : !externa.vazio && <Linhas linhas={externa.linhas} />}
               {/* Item 12 (A30): as fotos da unidade externa (o aparelho e onde fica) — as da condensadora ligada, ou as dele */}
@@ -201,7 +218,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
 
             <section className="space-y-2" data-ficha-tecnicos>
               <h3 className={TITULO_GRUPO}>Dados técnicos</h3>
-              <Linhas linhas={tecnicos} />
+              <Linhas linhas={tecnicos} juntarFaltas />
               {podeLerEtiqueta && (
                 <button type="button" onClick={() => setLeitor(true)} data-ficha-ler-etiqueta
                   className={cn(CARTAO, "w-full min-h-[52px] inline-flex items-center justify-center gap-2 text-base font-semibold text-primary-700 active:bg-primary-50 touch-target")}>
@@ -254,9 +271,9 @@ function FotoDoCadastro({ servidor, conhecida, local, sala, podeAdicionar, onFot
     );
   }
   return (
-    <div className={cn(CARTAO, "aspect-[4/3] flex flex-col items-center justify-center gap-3 p-4")} data-ficha-sem-foto={falhou ? "nao-baixada" : "sem-foto"}>
-      <ImageOff className="w-10 h-10 text-ink-subtle" aria-hidden />
-      <p className="text-sm text-ink-muted">{falhou ? "Foto não baixada neste aparelho" : "Sem foto no cadastro"}</p>
+    // g3-31: sem foto, uma linha (o quadro 4:3 só com foto): o nome do equipamento fica na primeira dobra
+    <div className={cn(CARTAO, "min-h-[56px] flex items-center justify-between gap-3 px-3 py-2")} data-ficha-sem-foto={falhou ? "nao-baixada" : "sem-foto"}>
+      <p className="flex items-center gap-2 text-sm text-ink-muted min-w-0"><ImageOff className="w-5 h-5 shrink-0 text-ink-subtle" aria-hidden />{falhou ? "Foto não baixada neste aparelho" : "Sem foto no cadastro"}</p>
       {podeAdicionar && !falhou && <BotaoFoto soCamera rotulo="Adicionar foto" marca={marca} onFoto={onFoto} />}
     </div>
   );
@@ -291,16 +308,27 @@ function LinhaPendencia({ p }: { p: PendenciaFicha }) {
   );
 }
 
-/** Rótulo e valor, uma linha por dado (o que falta, "falta" apagado) */
-function Linhas({ linhas }: { linhas: LinhaFicha[] }) {
+/**
+ * Rótulo e valor, uma linha por dado (o que falta, "falta" apagado). g3-33: `juntarFaltas` — só as linhas preenchidas
+ * e, no fim, UMA linha com o que falta ("Falta: potência, instalação"), em vez de várias linhas seguidas com "falta".
+ */
+function Linhas({ linhas, juntarFaltas }: { linhas: LinhaFicha[]; juntarFaltas?: boolean }) {
+  const faltam = juntarFaltas ? linhas.filter((l) => l.falta) : [];
+  const vistas = juntarFaltas ? linhas.filter((l) => !l.falta) : linhas;
   return (
     <dl className={cn(CARTAO, "divide-y divide-surface-border px-3")}>
-      {linhas.map((l) => (
+      {vistas.map((l) => (
         <div key={l.chave} className="flex items-baseline justify-between gap-3 py-2.5" data-ficha-linha={l.chave} data-falta={l.falta || undefined}>
           <dt className="text-sm text-ink-muted shrink-0">{l.rotulo}</dt>
           <dd className={cn("text-base text-right min-w-0 break-words", l.falta ? "text-ink-subtle" : "text-ink")}>{l.valor}</dd>
         </div>
       ))}
+      {faltam.length > 0 && (
+        <div className="flex items-baseline justify-between gap-3 py-2.5" data-ficha-linha="falta" data-faltam={faltam.map((l) => l.chave).join(" ")}>
+          <dt className="text-sm text-ink-muted shrink-0">Falta</dt>
+          <dd className="text-base text-right min-w-0 break-words text-ink-subtle">{faltam.map((l) => l.rotulo.charAt(0).toLowerCase() + l.rotulo.slice(1)).join(", ")}</dd>
+        </div>
+      )}
     </dl>
   );
 }
