@@ -5,7 +5,7 @@ import { AlertCircle, Check, CheckCheck, Clock, FileText, Reply, RotateCcw, Ther
 import { cn } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
 import { Citacao } from "@/components/chat/citacao";
-import { EscolhaEquipamento } from "@/components/chat/escolha-equipamento";
+import { SeletorEquipamento } from "@/components/equipamento/seletor-equipamento";
 import { MOTIVO_EQUIPAMENTO, ROTULO_SEM_EQUIPAMENTO, type EquipamentoFotoTela } from "@/lib/chat/equipamento-foto";
 import { ARRASTE_RESPONDER_PX, estadoDaMensagem, podeResponder, ROTULO_ESTADO, TOQUE_LONGO_MS, type OsDoDia } from "@/lib/chat/regras";
 import { NOME_PAPEL, type ComentarioTela } from "@/lib/tecnico/comentarios";
@@ -34,7 +34,7 @@ function dicaEstado(m: ComentarioTela): string {
  * Responder (como no WhatsApp): no computador, o ícone ao passar o mouse e o menu do botão direito; no celular, arrastar
  * o balão para a direita ou o toque longo (o mesmo menu). A citação no topo do balão leva até a original.
  */
-export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder, onIrParaCitada, destacada, equipamentos, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, onCancelar }: {
+export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder, onIrParaCitada, destacada, equipamentos, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, onCancelar, urlFotoEquipamento }: {
   /**
    * N5 (app): a minha mensagem ainda "Enviando…" (na fila do aparelho) pode ser cancelada — some da conversa e da fila.
    * Se ela já estiver subindo, a tela avisa que já foi.
@@ -53,6 +53,8 @@ export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder,
   destacada?: boolean;
   /** CHAT-1.1: os equipamentos da OS da mensagem (corrigir o da foto) */
   equipamentos?: EquipamentoFotoTela[];
+  /** A27: a miniatura da foto do cadastro no seletor */
+  urlFotoEquipamento?: (id: string) => string;
   /** Corrigir (ou tirar) o equipamento da foto; devolve o erro, ou null */
   onCorrigirEquipamento?: (m: ComentarioTela, equipamentoId: string | null) => Promise<string | null>;
   /** Escritório: pôr ou tirar a foto do relatório da atividade */
@@ -86,7 +88,7 @@ export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder,
   const [escolhendo, setEscolhendo] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const fotoComOs = !!m.foto && !!m.os && !m.falhou && !!(m.id || m.clientId);
-  const corrigir = fotoComOs && onCorrigirEquipamento && !!equipamentos?.length ? () => { setMenu(false); setAviso(null); setEscolhendo((v) => !v); } : undefined;
+  const corrigir = fotoComOs && onCorrigirEquipamento && !!equipamentos?.length ? () => { setMenu(false); setAviso(null); setEscolhendo(true); } : undefined;
   const relatorio = fotoComOs && onRelatorio && !!m.id ? async () => { setMenu(false); setAviso(await onRelatorio(m, !m.foto?.noRelatorio)); } : undefined;
   const temAcoes = !!(responder || corrigir || relatorio);
 
@@ -177,8 +179,10 @@ export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder,
           </p>
         )}
         {escolhendo && corrigir && equipamentos && (
-          <EscolhaEquipamento opcoes={equipamentos} valor={m.foto?.equipamento?.id ?? null}
-            onValor={async (id) => { const e = await onCorrigirEquipamento!(m, id); setAviso(e); if (!e) setEscolhendo(false); }} />
+          // A27: corrigir pelo mesmo seletor da caixa de escrever (em portal no body)
+          <SeletorEquipamento titulo="Equipamento da foto" opcoes={equipamentos} valor={m.foto?.equipamento?.id ?? null} urlFoto={urlFotoEquipamento}
+            onEscolher={async (id) => { if (id !== (m.foto?.equipamento?.id ?? null)) setAviso(await onCorrigirEquipamento!(m, id)); }}
+            onFechar={() => setEscolhendo(false)} />
         )}
         {aviso && <p className="text-xs text-atrasado" role="alert" data-aviso-balao>{aviso}</p>}
         {m.texto && <p className="text-sm sm:text-[15px] text-ink whitespace-pre-line break-words">{m.texto}</p>}
