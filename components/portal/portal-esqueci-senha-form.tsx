@@ -38,12 +38,10 @@ export function PortalEsqueciSenhaForm() {
     <div className="space-y-5">
       <div>
         <h2 className="text-lg font-semibold text-ink">Verifique o seu e-mail</h2>
-        <p className="text-sm text-ink-muted mt-1">Pedido recebido para <strong>{email.trim()}</strong>.</p>
       </div>
       <p role="status" className="bg-ok-claro border border-ok/20 text-ok-texto text-sm rounded-lg px-3 py-2.5 flex items-start gap-2">
         <MailCheck className="w-4 h-4 shrink-0 mt-0.5" /> {mensagem}
       </p>
-      <p className="text-xs text-ink-muted">O link vale por 1 hora e só pode ser usado uma vez. Se não chegar, peça de novo em alguns minutos.</p>
       {voltar}
     </div>
   );

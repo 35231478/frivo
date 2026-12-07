@@ -31,7 +31,7 @@ const nome = (el: ReactElement) => (typeof el.type === "string" ? el.type : (el.
 describe("app do técnico: permissões da tela", () => {
   it("o AppTecnico é renderizado dentro do PermissoesProvider com as permissões da sessão", async () => {
     const { default: TecnicoPage } = await import("@/app/tecnico/page");
-    const arvore = await TecnicoPage();
+    const arvore = await TecnicoPage({ searchParams: Promise.resolve({}) });
     const ate = caminho(arvore, (el) => nome(el) === "AppTecnico");
     expect(ate).toBeTruthy();
     const provider = ate!.find((el) => nome(el) === "PermissoesProvider") as ReactElement<any> | undefined;
