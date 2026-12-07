@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, CheckCheck, CheckCircle2, HelpCircle, Loader2, Plus, Scissors, Trash2 } from "lucide-react";
+import { Camera, CheckCheck, Loader2, Plus, Scissors, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
@@ -12,7 +12,7 @@ import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipame
 import { srcFoto } from "@/components/tecnico/fotos-equipamento";
 import { SeletorEquipamento } from "@/components/tecnico/cartao-equipamento";
 import {
-  MOTIVO_A_IDENTIFICAR, agrupar, contarMomentos, identificar, legendaAutomatica, operacoesDoGrupo, resumoMomentos,
+  MOTIVO_A_IDENTIFICAR, agrupar, contarMomentos, identificar, legendaAutomatica, operacoesDoGrupo,
   type Destino, type GrupoRapido, type GrupoSalvo, type Identidade,
 } from "@/lib/tecnico/camera-rapida";
 import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
@@ -20,6 +20,13 @@ import type { GuardaRapida } from "@/lib/tecnico/offline/rapida";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const plural = (n: number) => (n === 1 ? "1 foto" : `${n} fotos`);
+/** g2-66: "2 fotos de antes"; as duas: "3 fotos: 2 de antes e 1 de depois" (antes, "2 fotos · 2 antes") */
+export function textoFotosDoGrupo(c: { antes: number; depois: number }): string {
+  const total = c.antes + c.depois;
+  if (!c.depois) return `${plural(total)} de antes`;
+  if (!c.antes) return `${plural(total)} de depois`;
+  return `${plural(total)}: ${c.antes} de antes e ${c.depois} de depois`;
+}
 
 /** A imagem de uma foto ainda na guarda do aparelho */
 function FotoGuardada({ guarda, id, alt, className }: { guarda: GuardaRapida; id: string; alt: string; className?: string }) {
@@ -94,11 +101,12 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
     setGravando(g.id);
     try {
       const n = await gravar([{ g, destino, jaNaOs }]);
-      toast(destino.tipo === "geral" ? `${plural(n)} em Fotos do serviço (Geral da OS).` : `${plural(n)} em ${titulo(destino.equipamentoId)}.`);
+      // g2-20: um nome só para a foto sem equipamento ("Geral da OS")
+      toast(destino.tipo === "geral" ? `${plural(n)} em Geral da OS.` : `${plural(n)} em ${titulo(destino.equipamentoId)}.`);
     } catch { /* o aviso de falta de espaço já apareceu */ } finally { setGravando(null); }
   }
   async function descartar(g: GrupoRapido) {
-    const ok = await confirmar({ titulo: "Descartar estas fotos?", mensagem: `${plural(g.fotos.length)} saem do aparelho e não vão para a OS.`, perigo: true, confirmarTexto: "Descartar" });
+    const ok = await confirmar({ titulo: "Descartar estas fotos?", mensagem: `${plural(g.fotos.length)} saem do celular e não vão para a OS.`, perigo: true, confirmarTexto: "Descartar" });
     if (ok) await guarda?.descartar(atividadeId, g.fotos.map((f) => f.id));
   }
 
@@ -117,19 +125,21 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
   const outrosDaUnidade = r.equipamentosUnidade.filter((u) => !naOs(u.id));
 
   return (
-    <Modal aberto titulo="Conferir fotos" onFechar={onFechar}>
+    // g2-62: a folha de baixo, como as outras escolhas da OS
+    <Modal aberto folha titulo="Conferir fotos" onFechar={onFechar}>
       <div className="space-y-4" data-conferencia-rapida>
         {!carregada && <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
         {vazio && <p className="text-sm text-ink-muted">Nenhuma foto da câmera rápida nesta OS ainda.</p>}
 
         {pendentes.length > 0 && (
           <section className="space-y-2" data-conferencia-pendentes>
-            <h3 className="text-sm font-bold text-ink inline-flex items-center gap-1.5"><HelpCircle className="w-4 h-4 text-ink-muted" /> A identificar ({pendentes.length})
+            {/* g2-62: sem o ícone de enfeite */}
+            <h3 className="text-sm font-bold text-ink inline-flex items-center gap-1.5">A identificar ({pendentes.length})
               <Dica rotulo="A identificar" texto="Sem etiqueta QR nas fotos, o app não escolhe o equipamento: diga de quem é cada grupo." /></h3>
             {pendentes.map(({ g, identidade }) => (
               <article key={g.id} className="rounded-card border border-surface-border bg-surface-alt p-3 space-y-2" data-grupo={g.id} data-grupo-estado="a-identificar" data-motivo={identidade.motivo}>
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-ink">{plural(g.fotos.length)} · {resumoMomentos(contarMomentos(g.fotos))}</p>
+                  <p className="text-sm font-semibold text-ink" data-grupo-fotos>{textoFotosDoGrupo(contarMomentos(g.fotos))}</p>
                   {gravando === g.id && <Loader2 className="w-4 h-4 animate-spin text-ink-muted" />}
                 </div>
                 <p className="text-xs text-ink-muted" data-grupo-motivo>{MOTIVO_A_IDENTIFICAR[identidade.motivo]}</p>
@@ -146,7 +156,7 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
                 {separar && g.fotos.some((f) => f.id === separar) && (
                   <button type="button" onClick={async () => { await guarda?.separar(atividadeId, separar); setSeparar(null); }} data-separar-aqui
                     className="w-full rounded-card border border-primary-300 bg-white text-primary-700 py-2.5 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target">
-                    <Scissors className="w-4 h-4" /> Separar: outro equipamento começa nesta foto
+                    <Scissors className="w-4 h-4" /> Separar aqui
                   </button>
                 )}
                 {!x.bloqueada && (
@@ -177,7 +187,8 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
 
         {salvos.length > 0 && (
           <section className="space-y-2" data-conferencia-salvos>
-            <h3 className="text-sm font-bold text-ink inline-flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-success-600" /> Organizadas ({salvos.length})</h3>
+            {/* g2-63: sem o verde (verde é Normal e feito do equipamento): o cartão neutro com o nome do equipamento */}
+            <h3 className="text-sm font-bold text-ink">Organizadas ({salvos.length})</h3>
             {salvos.map((s) => {
               const eq = s.destino.tipo === "equipamento" ? x.equipamentos.find((e) => e.equipamento.id === (s.destino as { equipamentoId: string }).equipamentoId) : null;
               const nome = s.destino.tipo === "geral" ? "Geral da OS" : titulo(s.destino.equipamentoId);
@@ -185,13 +196,10 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
               const semResposta = eq ? eq.itens.filter((i) => i.ativo && i.tipoResposta === "OK_ATENCAO_NA" && !eq.respostas[i.id]?.status).length : 0;
               const temChecklist = !!eq && eq.itens.some((i) => i.ativo && i.tipoResposta === "OK_ATENCAO_NA");
               return (
-                <article key={s.destino.tipo === "geral" ? "geral" : s.destino.equipamentoId} className="rounded-card border border-success-200 bg-success-50 p-3 space-y-2" data-grupo-estado="salvo" data-grupo-destino={s.destino.tipo === "geral" ? "geral" : s.destino.equipamentoId}>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="w-5 h-5 text-success-600 shrink-0 mt-0.5" />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-ink truncate" data-grupo-nome>{nome}</p>
-                      <p className="text-xs text-ink-muted">{plural(s.antes + s.depois)} · {resumoMomentos(s)}{s.destino.tipo === "equipamento" && s.destino.por === "qr" ? " · pela etiqueta QR" : ""}</p>
-                    </div>
+                <article key={s.destino.tipo === "geral" ? "geral" : s.destino.equipamentoId} className="rounded-card border border-surface-border bg-white p-3 space-y-2" data-grupo-estado="salvo" data-grupo-destino={s.destino.tipo === "geral" ? "geral" : s.destino.equipamentoId}>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-ink truncate" data-grupo-nome>{nome}</p>
+                    <p className="text-xs text-ink-muted" data-grupo-fotos>{textoFotosDoGrupo(s)}{s.destino.tipo === "equipamento" && s.destino.por === "qr" ? " · pela etiqueta QR" : ""}</p>
                   </div>
                   {fotos.length > 0 && (
                     <ul className="flex gap-2 overflow-x-auto" aria-label={`Fotos de ${nome}`}>
@@ -227,8 +235,11 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
               <Camera className="w-4 h-4" /> Mais fotos
             </button>
           )}
-          <button type="button" onClick={onFechar} data-fechar-conferencia className={cn("rounded-card bg-primary-600 text-white py-3 text-sm font-bold touch-target", x.bloqueada && "col-span-2")}>
-            {pendentes.length ? "Resolver depois" : "Concluído"}
+          {/* g2-62: "Resolver depois" é secundário (o principal é "Escolher o equipamento"); g2-65: "Fechar", não
+              "Concluído" (confundia com Concluir e com a OS Concluída) */}
+          <button type="button" onClick={onFechar} data-fechar-conferencia
+            className={cn("rounded-card py-3 text-sm touch-target", pendentes.length ? "border border-surface-border bg-white text-ink font-semibold" : "bg-primary-600 text-white font-bold", x.bloqueada && "col-span-2")}>
+            {pendentes.length ? "Resolver depois" : "Fechar"}
           </button>
         </div>
       </div>
