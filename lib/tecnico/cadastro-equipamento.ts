@@ -11,6 +11,7 @@ import { z } from "zod";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import { colunasDaExterna, externaDoCadastro, unidadeExternaSchema } from "@/lib/equipamento-externa";
 import type { EquipamentoInfo } from "@/lib/tecnico/offline/tipos";
+import type { ConhecimentoTipos } from "@/lib/tecnico/tipo-sugestao";
 
 /** Fotos do cadastro: a do equipamento (capa), a da etiqueta e mais uma */
 export const MAX_FOTOS_CADASTRO = 3;
@@ -44,6 +45,11 @@ export const cadastroEquipamentoSchema = z.object({
   externa: unidadeExternaSchema.optional(),
   /** T3 (17): multi-split/VRF — a condensadora (já cadastrada, ou cadastrada antes no aparelho) a que ele está ligado */
   ligadaAId: z.string().trim().min(1).max(64).optional(),
+  /**
+   * A16: o tipo que o app tinha dado sem dúvida (modelo conhecido, etiqueta ou foto) e que o técnico trocou. Vai só
+   * quando houve a troca: o servidor guarda o tipo escolhido para o modelo (marca + modelo) na empresa
+   */
+  tipoCorrigidoDe: z.string().trim().min(1).max(80).optional(),
 }).strict();
 export type CadastroEquipamento = z.infer<typeof cadastroEquipamentoSchema>;
 
@@ -64,6 +70,12 @@ export interface CadastroCampo {
   /** Sugestões de setor e de ambiente: os que já existem nos equipamentos da unidade */
   setores: string[];
   ambientes: string[];
+  /**
+   * A16: o que a empresa sabe dos tipos (regras, uso de cada tipo, modelos conhecidos e correções) para o app só
+   * perguntar na dúvida, também sem sinal. null = desligado na empresa; ausente = retrato antigo. Nos dois, o tipo é
+   * escolhido como sempre foi (lib/tecnico/tipo-sugestao)
+   */
+  sugestaoTipo?: ConhecimentoTipos | null;
 }
 
 const limpo = (v: string | null | undefined) => (v ?? "").trim() || null;
