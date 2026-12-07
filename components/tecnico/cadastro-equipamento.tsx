@@ -508,11 +508,12 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
           </select>
           {tipoAutomatico && decisao.fonte && <p className="text-xs text-ink-muted" data-tipo-origem>{rotuloFonte(decisao.fonte)}</p>}
           {!tipo && decisao.sugestoes.length > 0 && (
-            <div className={`grid ${COLUNAS[decisao.sugestoes.length] ?? "grid-cols-3"} rounded-card border border-surface-border bg-white overflow-hidden divide-x divide-surface-border`}
+            // A23: 4 botões (sem leitura da etiqueta) em 2 × 2 — em 4 colunas, "Condensadora" não cabe a 390 px
+            <div className={`grid ${decisao.sugestoes.length === 4 ? "grid-cols-2 gap-px bg-surface-border" : `${COLUNAS[decisao.sugestoes.length] ?? "grid-cols-3"} bg-white divide-x divide-surface-border`} rounded-card border border-surface-border overflow-hidden`}
               role="group" aria-label="Sugestões de tipo" data-sugestoes-tipo>
               {decisao.sugestoes.map((v) => (
                 <button key={v} type="button" onClick={() => { setTipoManual(v); setErro(""); }} data-sugestao-tipo={v}
-                  className="min-h-[52px] px-1.5 py-1.5 text-sm font-semibold leading-tight text-ink inline-flex items-center justify-center text-center touch-target active:bg-surface-alt">
+                  className="min-h-[52px] min-w-0 bg-white px-1.5 py-1.5 text-sm font-semibold leading-tight text-ink inline-flex items-center justify-center text-center touch-target active:bg-surface-alt">
                   {nomeDoTipo(v)}
                 </button>
               ))}

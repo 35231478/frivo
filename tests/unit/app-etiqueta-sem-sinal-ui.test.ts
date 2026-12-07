@@ -191,6 +191,7 @@ describe("A23 — sem sinal no cadastro", () => {
     expect(sugestoes()).toEqual(["Split Hi-Wall", "Condensadora", "Cassete"]); // A16: a dúvida comum, 3
     online = false;
     await fotografarEtiqueta();
+    await esperarAte(() => !!$("[data-leitura]"), "aviso da etiqueta");
     const aviso = $("[data-leitura]")!;
     expect(texto(aviso)).toBe("Sem sinal: a etiqueta será lida quando o sinal voltar.");
     expect(aviso.getAttribute("data-leitura")).toBe("aviso");
@@ -202,7 +203,9 @@ describe("A23 — sem sinal no cadastro", () => {
     expect($("[data-ler-de-novo]")!.className).toContain("touch-target");
     // sem leitura: 4 botões, os mais usados da empresa (a mesma ordem do A16)
     expect(sugestoes()).toEqual(["Split Hi-Wall", "Condensadora", "Cassete", "Piso-Teto"]);
-    expect($("[data-sugestoes-tipo]")!.className).toContain("grid-cols-4");
+    // em 2 × 2 (em 4 colunas o nome longo não cabe a 390 px)
+    expect($("[data-sugestoes-tipo]")!.className).toContain("grid-cols-2");
+    expect($("[data-sugestoes-tipo]")!.className).not.toContain("grid-cols-4");
     expect(pedidosEtiqueta()).toEqual([]);
     // a foto continua no cadastro
     expect(secao("Etiqueta do equipamento")!.querySelector("[data-miniatura]")).toBeTruthy();
@@ -304,7 +307,7 @@ describe("A23 — salvar sem esperar", () => {
     segurarEtiqueta = new Promise<void>((ok) => { soltar = ok; });
     await abrirCadastro();
     await fotografarEtiqueta();
-    expect($("[data-lendo-etiqueta]")).toBeTruthy();
+    await esperarAte(() => !!$("[data-lendo-etiqueta]"), "lendo a etiqueta");
     expect($("[data-salvar-equipamento]")!.hasAttribute("data-leitura-a-caminho")).toBe(true);
     expect(($("[data-salvar-equipamento]") as HTMLButtonElement).disabled).toBe(false);
     await clicar($("[data-sugestao-tipo='AR_CONDICIONADO_SPLIT']"));
