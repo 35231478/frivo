@@ -68,7 +68,13 @@ export function BotaoComentarios({ x, registrar, className }: { x: ExecucaoTela;
  * Comentários da OS: a conversa interna com o escritório (o cliente nunca vê). Grava no aparelho (sem sinal também);
  * as respostas do escritório chegam no retrato. Abrir a OS marca como visto neste aparelho.
  */
-export function ComentariosDaOs({ x, registrar, semTitulo }: { x: ExecucaoTela; registrar: (ops: NovaOperacao[]) => Promise<void>; /** Dentro da folha "Comentários" o título já está no topo */ semTitulo?: boolean }) {
+export function ComentariosDaOs({ x, registrar, semTitulo, textoInicial = "", aoEnviar }: {
+  x: ExecucaoTela; registrar: (ops: NovaOperacao[]) => Promise<void>; /** Dentro da folha "Comentários" o título já está no topo */ semTitulo?: boolean;
+  /** Item 7 ("Corrigir" na ficha do equipamento): o começo da mensagem já escrito (o técnico completa e envia) */
+  textoInicial?: string;
+  /** Item 7: depois de enviar (a ficha fecha a folha e avisa) */
+  aoEnviar?: () => void;
+}) {
   const { motor, usuario } = useTecnico();
   // CHAT-1.3: o nome da conversa (Configurações); sem ele, "escritório" como sempre
   const conversa = usuario.conversa ?? IDENTIDADE_PADRAO;
@@ -76,7 +82,7 @@ export function ComentariosDaOs({ x, registrar, semTitulo }: { x: ExecucaoTela; 
   const lista = useMemo(() => preencherCitacoes(ordenarComentarios(x.comentarios ?? [])), [x.comentarios]);
   const [vistoAntes, setVistoAntes] = useState<string | null | undefined>(undefined);
   const [todos, setTodos] = useState(false);
-  const [texto, setTexto] = useState("");
+  const [texto, setTexto] = useState(textoInicial);
   const [enviando, setEnviando] = useState(false);
 
   // O que era novo quando a OS abriu fica destacado nesta visita; o "visto" do aparelho avança para o mais recente
@@ -102,6 +108,7 @@ export function ComentariosDaOs({ x, registrar, semTitulo }: { x: ExecucaoTela; 
     try {
       await registrar([{ tipo: "comentario", atividadeId: x.atividade.id, dados: { clientId: novoClientId(), texto: t } }]);
       setTexto("");
+      aoEnviar?.();
     } finally { setEnviando(false); }
   }
 

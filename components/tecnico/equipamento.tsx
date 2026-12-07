@@ -41,7 +41,8 @@ import {
 } from "@/lib/tecnico/desfazer-cadastro";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
-import { ModalFichaEquipamento } from "@/components/tecnico/ficha-equipamento";
+import { TelaFichaEquipamento } from "@/components/tecnico/ficha-equipamento";
+import { medicaoAnteriorDoItem, textoMedicaoAnterior } from "@/lib/tecnico/ficha-equipamento";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { naoAtendido as ehNaoAtendido, proximoEquipamento, sobraAFazer, tudoNormalNoEquipamento } from "@/lib/tecnico/offline/estado";
 import { avisoColega } from "@/lib/tecnico/autoria";
@@ -152,6 +153,9 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const [menu, setMenu] = useState(false);
   const [materiais, setMateriais] = useState(false);
   const [ficha, setFicha] = useState(false);
+  // Item 7: a última medição de cada item (outra visita), ao lado do campo — o técnico compara ao medir de novo
+  const medicoesAnteriores = r?.fichas?.[equipamentoId]?.medicoes;
+  const anteriorDe = (it: ItemTela) => { const m = medicaoAnteriorDoItem(medicoesAnteriores, it); return m ? textoMedicaoAnterior(m) : null; };
   const topo = useRef<HTMLDivElement>(null);
   // T1: o fim da tela fica acima do rodapé fixo (a última linha não some atrás dele)
   const medirRodape = useMedirRodape();
@@ -529,7 +533,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
               <li key={it.id} data-item={it.id} data-falta-item={(mostrarFaltas && faltando.has(it.texto)) || undefined}
                 className={cn("p-3 space-y-2", mostrarFaltas && faltando.has(it.texto) && "bg-atrasado-claro", !it.ativo && "opacity-70")}>
                 {it.tipoResposta === "MEDICAO"
-                  ? <ItemMedicao item={it} r={e.respostas[it.id]} so={so} onResponder={(d) => responder(it.id, d)}
+                  ? <ItemMedicao item={it} r={e.respostas[it.id]} so={so} onResponder={(d) => responder(it.id, d)} anterior={anteriorDe(it)}
                   // Fora da faixa vira "Atenção" com a foto a um toque (sem foto ainda; depois, a foto aparece na linha do item)
                   acaoFoto={!so && !fotosDe(it.id, null).length ? <BotaoCamera rotulo="Foto" titulo={e.equipamento.titulo} marca={marca} passos={() => passosDesde(it)} aoCompletar={rolarAteMedicaoVazia} /> : null}
                     onAudio={(a) => registrar([op({ tipo: "audio", itemId: it.id, dataUrl: a })])} audio={srcAudio(e.respostas[it.id])} />
@@ -672,7 +676,9 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           <MateriaisUsados x={x} registrar={registrar} equipamentoId={equipamentoId} />
         </Modal>
       )}
-      {ficha && <ModalFichaEquipamento e={e.equipamento} qr={qr} conhecidos={[...x.equipamentos.map((q) => q.equipamento), ...(daUnidade ?? [])]} onFechar={() => setFicha(false)} />}
+      {/* Item 7: a ficha completa em tela cheia (foto, selos, histórico, unidade externa, dados técnicos), sem sinal também */}
+      {ficha && <TelaFichaEquipamento e={e.equipamento} qr={qr} conhecidos={[...x.equipamentos.map((q) => q.equipamento), ...(daUnidade ?? [])]} fichas={r?.fichas}
+        x={x} r={r} registrar={registrar} endereco={endereco} onFechar={() => setFicha(false)} />}
 
       {sequencia && <CameraSequencia passos={sequencia} titulo={e.equipamento.titulo} marca={marca} onFechar={(completou) => { setSequencia(null); if (completou) rolarAteMedicaoVazia(); }} />}
 
@@ -816,9 +822,11 @@ function irParaProximaMedicao(atual: HTMLInputElement) {
   prox.scrollIntoView?.({ block: "center", behavior: "smooth" });
 }
 
-function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto }: {
+function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto, anterior }: {
   item: ItemTela; r?: RespostaTela; so: boolean; onResponder: (d: Record<string, unknown>) => void; audio?: string | null; onAudio?: (a: string | null) => void;
   /** Fora da faixa: o botão da foto do item, dentro do aviso de Atenção */ acaoFoto?: React.ReactNode;
+  /** Item 7: "Última 132,5 psi em 03/11" (a medição deste item na visita anterior); null = nenhuma */
+  anterior?: string | null;
 }) {
   const [texto, setTexto] = useState(mostrarNumero(r?.valor ?? null));
   const [erro, setErro] = useState<string | null>(null);
@@ -887,6 +895,7 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto }: {
           className={cn("rounded-card border-2 px-3 text-sm font-bold touch-target", na ? CHIP_ATIVO : "bg-white border-surface-border text-ink-muted")}>N/A</button>
       </div>
       {erro && <p className="text-xs text-atrasado">{erro}</p>}
+      {anterior && !na && <p className="text-xs text-ink-muted tabular-nums" data-ultima-medicao>{anterior}</p>}
       {faixa && !aviso && <p className="text-xs text-ink-muted" data-faixa>Esperado: {textoFaixa(faixa, unidade)}</p>}
       {aviso && <AvisoFaixa aviso={aviso} obs={obs} so={so} aberto={abrirObs || !!obs || item.pedirObservacao} onAbrir={() => setAbrirObs(true)} acaoFoto={acaoFoto} />}
       {/* Observação opcional em 1 toque ao lado do alerta (o item que já pede observação mostra o campo dele) */}

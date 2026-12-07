@@ -294,6 +294,11 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       return mudarEquip(op.equipamentoId, (e) => (podeGravarSerie(e.equipamento, op.dados.numeroSerie)
         ? { ...e, equipamento: { ...e.equipamento, numeroSerie: op.dados.numeroSerie.trim() } } : e));
 
+    // Item 7: a foto do cadastro tirada na ficha aparece na hora (sem sinal também); a primeira vale (o servidor só
+    // grava no cadastro sem foto)
+    case "fotoCadastroEquipamento":
+      return mudarEquip(op.equipamentoId, (e) => (e.equipamento.fotoCadastroLocal ? e : { ...e, equipamento: { ...e.equipamento, fotoCadastroLocal: op.dados.dataUrl } }));
+
     // T5: desvinculado da OS (sem sinal também): sai na hora; no "mover", o que tinha vai para o outro equipamento
     case "desvincularEquipamento":
       return aplicarDesvincular(x, op.dados);

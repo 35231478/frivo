@@ -24,6 +24,7 @@ import type { SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import type { ColegaNoEquipamento } from "@/lib/tecnico/autoria";
 import type { DesvinculoRetrato } from "@/lib/tecnico/desvincular";
 import type { RegrasSituacao } from "@/lib/tecnico/regras-situacao";
+import type { FichaRetrato } from "@/lib/tecnico/ficha-equipamento";
 
 export type { Operacao };
 export type TipoOperacao = Operacao["tipo"];
@@ -86,6 +87,8 @@ export interface EquipamentoInfo {
   /** T3 (17): a unidade externa no mesmo cadastro (split 1 para 1) e a condensadora a que ele está ligado */
   externa?: UnidadeExterna | null;
   ligadaAId?: string | null;
+  /** Item 7 (2ª rodada): a foto do cadastro tirada NESTE aparelho ("Adicionar foto"), ainda na fila; ausente = nenhuma */
+  fotoCadastroLocal?: string | null;
 }
 export interface EquipamentoUnidade extends EquipamentoInfo {
   tipoEquipamentoId: string | null;
@@ -246,6 +249,11 @@ export interface RetratoAtividade {
   desvincular?: { lider: boolean } | null;
   /** Leva campo (item 16): o material padrão por equipamento dos serviços da OS; null/ausente = nada a sugerir */
   materialPadrao?: MaterialPadraoRetrato | null;
+  /**
+   * Item 7 (2ª rodada): a ficha de cada equipamento DA OS (foto do cadastro, dados técnicos, selos, pendências, últimos
+   * atendimentos, medições e peças), guardada no aparelho: abre sem sinal. Ausente = retrato antigo (só o cadastro)
+   */
+  fichas?: Record<string, FichaRetrato> | null;
   geradoEm: string;
 }
 
