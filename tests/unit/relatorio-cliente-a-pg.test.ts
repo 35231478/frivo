@@ -165,7 +165,9 @@ describe.skipIf(!URL_PG)("relatório ao cliente, erros e excesso (PostgreSQL rea
     // R5
     expect(h).toMatch(/data-execucao="servico"[^]*?Higienização Química/);
     expect(h.split("Higienização Química").length - 1).toBe(1);
-    expect(h).toMatch(/data-execucao="equipe"[^]*?Norte[^]*?Rafael Moura[^]*?Diego Santos[^]*?Paulo Alves/);
+    // A equipe agora é o bloco "Quem atendeu" (foto, nome e função de cada presente; anotação de 07/12)
+    expect(h).not.toContain('data-execucao="equipe"');
+    expect(h).toMatch(/data-quem-atendeu[^]*?Equipe Norte[^]*?Rafael Moura[^]*?Diego Santos[^]*?Paulo Alves/);
     expect(h).toMatch(/data-execucao="acompanhante"[^]*?Marta Nunes, Vice-diretora/);
   });
 
@@ -179,7 +181,7 @@ describe.skipIf(!URL_PG)("relatório ao cliente, erros e excesso (PostgreSQL rea
     const bytes = await pdfBytes();
     const t = await textoDoPdf(bytes);
     for (const s of ["4 equipamentos higienizados · 1 parado", "TEMPO EM SERVIÇO", "5 h 41 min (pausas 1 h 38 min)", "Em todos os 4: Produto aplicado na evaporadora e bandeja OK · Dreno livre OK",
-      "SERVIÇO", "Higienização Química", "EQUIPE", "ACOMPANHOU NO LOCAL", "Marta Nunes, Vice-diretora", "Nº", "Antes do serviço", "(2)"]) expect(t, s).toContain(s);
+      "SERVIÇO", "Higienização Química", "Equipe Norte", "ACOMPANHOU NO LOCAL", "Marta Nunes, Vice-diretora", "Nº", "Antes do serviço", "(2)"]) expect(t, s).toContain(s);
     for (const s of ["com defeito", "DURAÇÃO", "QR QR-", "(parede)", "Em funcionamento", "Veículo no estacionamento"]) expect(t, s).not.toContain(s);
     expect(await imagensDoPdf(bytes)).toHaveLength(17);
   });

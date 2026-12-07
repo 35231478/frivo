@@ -9,11 +9,12 @@
  *
  * Refs: "fa:<id>" fotos_atendimento · "re:<id>" resposta do formulário do equipamento · "ra:<id>" resposta do
  * formulário da atividade · "ax:<id>" foto do serviço (anexo da OS) · "cf:<id>" foto do chat posta no relatório ·
- * "sa:<id>" foto de serviço adicional · "eq:<id>" a foto do cadastro do equipamento (a capa; R4, miniatura do cabeçalho).
+ * "sa:<id>" foto de serviço adicional · "eq:<id>" a foto do cadastro do equipamento (a capa; R4, miniatura do cabeçalho) ·
+ * "tc:<id>" a foto de perfil do técnico que atendeu (anotação 07/12, bloco "Quem atendeu").
  */
 import type { FotoRelatorio } from "@/lib/relatorio-os/dados";
 
-export const ORIGENS_FOTO = ["fa", "re", "ra", "ax", "cf", "sa", "eq"] as const;
+export const ORIGENS_FOTO = ["fa", "re", "ra", "ax", "cf", "sa", "eq", "tc"] as const;
 export type OrigemFoto = (typeof ORIGENS_FOTO)[number];
 export type TamanhoFoto = "mini" | "cheia";
 

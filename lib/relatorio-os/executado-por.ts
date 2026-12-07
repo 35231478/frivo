@@ -27,6 +27,8 @@ export interface ExecutorRelatorio {
   concluidoEm: Date | null;
   /** A assinatura congelada na conclusão (data URL PNG); null = sai o nome em letra de rubrica */
   assinatura: string | null;
+  /** Anotação 07/12: tem foto de perfil (imagem) no cadastro? O arquivo sai pela rota de foto do link ou no PDF */
+  foto?: boolean;
 }
 
 export type TecnicoExecutor = { id: string; nome: string; crea?: string | null; tipo?: string | null; cargo?: { nome: string } | null };

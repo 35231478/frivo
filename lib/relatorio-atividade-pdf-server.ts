@@ -29,9 +29,10 @@ import type { carregarAtividade } from "@/lib/relatorio-server";
  * r1-2: fotos de 600 px e qualidade ~60 (o PDF de 215 fotos tinha 7,2 MB).
  * r4-2: o conteúdo do R4 (resumo organizado, cabeçalho do equipamento com miniatura) sobre as fotos leves do r1-2.
  * rel-cliente-1: a revisão do relatório ao cliente (REL-4453), erros e excesso. rel-cliente-2: o que faltava (produto
- * aplicado, conclusão automática, contrato, QR na tabela e o "Responsável técnico" no lugar da rubrica).
+ * aplicado, conclusão automática, contrato, QR na tabela e o "Responsável técnico" no lugar da rubrica). rel-cliente-3:
+ * "Quem atendeu" com a foto de perfil, o nome e a função de cada presente (anotação 07/12).
  */
-export const VERSAO_GERADOR = "rel-cliente-2";
+export const VERSAO_GERADOR = "rel-cliente-3";
 
 type DadosAtividade = NonNullable<Awaited<ReturnType<typeof carregarAtividade>>>;
 
