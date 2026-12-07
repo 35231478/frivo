@@ -4,10 +4,10 @@
  */
 import { prisma } from "@/lib/prisma";
 import { nomeEquipamento } from "@/lib/execucao/vinculos";
-import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
+import { nomesTecnicosAtividade, rotuloEquipe, textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { estadoConversaOs } from "@/lib/chat/conversa-os-servidor";
 import {
-  atividadeAnterior, conflitosAoVincular, mensagemConflito, normalizarRecado, pendentesDaOs,
+  atividadeAnterior, conflitosAoVincular, mensagemConflito, normalizarRecado, ondeJaConta, pendentesDaOs,
   type ConflitoEquipamento,
 } from "@/lib/os/continuidade";
 
@@ -91,15 +91,54 @@ export async function continuidadeDaOs(empresaId: string, osId: string, foraDe?:
 export interface RecadoRetrato { recado: string | null; recadoPor: string | null; recadoEm: string | null }
 
 /**
+ * Item 15 (A26 no app): um equipamento da OS que já conta em OUTRA atividade dela — o selo da lista do app ("Feito em
+ * 05/12 por Equipe B"). `em`: quando foi feito (só o atendido); `por`: a equipe, senão quem marcou como feito, senão o
+ * responsável da atividade.
+ */
+export interface FeitoRetrato {
+  equipamentoId: string;
+  atividadeId: string;
+  /** O título da outra atividade */
+  atividade: string;
+  tipo: ConflitoEquipamento["tipo"];
+  em: string | null;
+  por: string | null;
+}
+
+/** Onde cada equipamento da OS já conta fora da atividade `atividadeId` (a regra: lib/os/continuidade › ondeJaConta) */
+export async function feitosParaRetrato(empresaId: string, osId: string, atividadeId: string): Promise<FeitoRetrato[]> {
+  const atividades = await prisma.atividadeOs.findMany({
+    where: { ordemServicoId: osId, empresaId, status: { not: "CANCELADA" }, id: { not: atividadeId } },
+    select: {
+      id: true, titulo: true, status: true, concluidaEm: true, criadoEm: true,
+      tecnico: { select: { nome: true } }, tecnicosEquipe: { select: { tecnico: { select: { nome: true } } } }, equipe: { select: { nome: true } },
+      equipamentos: { select: { equipamentoId: true, feito: true, feitoEm: true, feitoPor: { select: { nome: true } } } },
+    },
+  });
+  if (!atividades.length) return [];
+  const vinculos = atividades.flatMap((a) => a.equipamentos.map((e) => ({ ...e, atividadeId: a.id })));
+  const porId = new Map(atividades.map((a) => [a.id, a]));
+  return ondeJaConta(atividadeId, atividades, vinculos).map((c) => {
+    const a = porId.get(c.atividadeId)!;
+    const v = vinculos.find((x) => x.atividadeId === c.atividadeId && x.equipamentoId === c.equipamentoId);
+    const atendido = c.tipo === "ATENDIDO";
+    const por = a.equipe ? rotuloEquipe(a.equipe.nome) : (atendido ? v?.feitoPor?.nome : null) ?? nomesTecnicosAtividade(a)[0] ?? null;
+    return { ...c, atividade: a.titulo, em: atendido ? (v?.feitoEm ?? a.concluidaEm)?.toISOString() ?? null : null, por };
+  });
+}
+
+/**
  * O que o app leva da continuidade, no retrato da atividade (vale sem sinal): a anterior (a ligada a esta, senão a
- * última concluída da OS), o recado que esta atividade deixa e a conversa da OS (null = desligada na empresa).
+ * última concluída da OS), o recado que esta atividade deixa, a conversa da OS (null = desligada na empresa) e, item 15,
+ * onde os equipamentos da OS já contam fora dela (`feitos`).
  */
 export async function continuidadeParaRetrato(empresaId: string, osId: string, atividadeId: string):
-  Promise<{ anterior: AnteriorRetrato | null; recado: RecadoRetrato; conversaOs: { chave: string; somenteLeitura: boolean } | null }> {
-  const [c, e, propria] = await Promise.all([
+  Promise<{ anterior: AnteriorRetrato | null; recado: RecadoRetrato; conversaOs: { chave: string; somenteLeitura: boolean } | null; feitos: FeitoRetrato[] }> {
+  const [c, e, propria, feitos] = await Promise.all([
     continuidadeDaOs(empresaId, osId, atividadeId),
     estadoConversaOs(empresaId, osId),
     prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: { recadoProxima: true, recadoProximaPorId: true, recadoProximaEm: true } }),
+    feitosParaRetrato(empresaId, osId, atividadeId),
   ]);
   const nomes = await nomesDeUsuarios(empresaId, [propria?.recadoProximaPorId ?? null]);
   return {
@@ -109,6 +148,7 @@ export async function continuidadeParaRetrato(empresaId: string, osId: string, a
       recadoEm: propria?.recadoProximaEm?.toISOString() ?? null,
     },
     conversaOs: e?.ativa ? { chave: `os:${osId}`, somenteLeitura: e.somenteLeitura } : null,
+    feitos,
   };
 }
 
