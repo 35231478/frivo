@@ -266,16 +266,22 @@ describe("app › Perfil: dados de pagamento só leitura", () => {
     expect(texto($("[data-topo-subtela] h1"))).toBe("Dados de pagamento");
     await esperarAte(() => !!$("[data-dados-pagamento-resumo]"), "resumo");
     expect(texto($("[data-dados-pagamento-resumo]"))).toBe("PIX (CPF) 52998224725 · titular João Silva");
-    expect(texto($("[data-dados-pagamento-app]"))).toContain("Para mudar, fale com o escritório.");
-    // só leitura: nenhum campo, nenhum botão (o voltar fica no topo da tela, fora do cartão)
+    // g4-37: o porquê ("Para mudar, fale com o escritório") vai para o (i), não no meio da tela
+    expect(texto($("[data-dados-pagamento-app]"))).not.toContain("Para mudar");
+    const { DICA_DADOS_PAGAMENTO } = await import("@/components/tecnico/dados-pagamento-app");
+    expect(DICA_DADOS_PAGAMENTO).toBe("Para onde vão o reembolso das despesas e a comissão. Para mudar, fale com o escritório.");
+    // só leitura: nenhum campo; o único botão é o (i) (o voltar fica no topo da tela, fora do cartão)
     expect($("[data-dados-pagamento-app] input")).toBeNull();
-    expect($$("[data-dados-pagamento-app] button")).toHaveLength(0);
+    expect($$("[data-dados-pagamento-app] button").map((b) => b.getAttribute("aria-label"))).toEqual([expect.stringContaining("Dados de pagamento")]);
+    expect($("[data-dados-pagamento-app] svg.lucide-landmark")).toBeNull();
   });
-  it("sem dados: \"Sem dados de pagamento cadastrados: fale com o escritório.\"", async () => {
+  it("sem dados: \"Nenhum dado de pagamento\" e o caminho (Falar com o escritório abre o Chat)", async () => {
     await abrirPerfil();
     await clicar($("[data-abrir-dados-pagamento]"));
     await esperarAte(() => !!$("[data-sem-dados-pagamento]"), "sem dados");
-    expect(texto($("[data-sem-dados-pagamento]"))).toBe("Sem dados de pagamento cadastrados: fale com o escritório.");
+    expect(texto($("[data-sem-dados-pagamento]"))).toBe("Nenhum dado de pagamento");
+    await clicar($("[data-falar-escritorio-pagamento]"));
+    expect(new URLSearchParams(window.location.search).get("ver")).toBe("chat");
   });
   it("a linha Despesas mostra o total pendente (só as PENDENTES; aprovadas e reembolsadas não contam) e abre Minhas despesas", async () => {
     servidor = [
@@ -321,7 +327,7 @@ describe("app › lançar despesa: a política da empresa", () => {
     await preencher("COMBUSTIVEL", "90");
     expect($("[data-aviso-limite]")).toBeNull();
     await digitar($("[data-valor-despesa-campo]"), "150");
-    expect(texto($("[data-aviso-limite]"))).toBe("Acima do limite de R$ 100,00 por despesa de Combustível. Pode lançar: o escritório confere.");
+    expect(texto($("[data-aviso-limite]"))).toBe("Acima do limite de R$ 100,00.");
     await clicar($("[data-foto-falsa]"));
     expect(salvar().disabled).toBe(false);
     await clicar(salvar());
@@ -340,7 +346,7 @@ describe("app › lançar despesa: a política da empresa", () => {
     await preencher("COMBUSTIVEL", "40");
     expect($("[data-aviso-limite]")).toBeNull(); // 60 + 40 = 100: no limite
     await digitar($("[data-valor-despesa-campo]"), "40,01");
-    expect(texto($("[data-aviso-limite]"))).toBe("Com esta, o dia passa do limite de R$ 100,00 de Combustível. Pode lançar: o escritório confere.");
+    expect(texto($("[data-aviso-limite]"))).toBe("Acima do limite do dia, de R$ 100,00.");
   });
 
   it("empresa liberou a foto: lança sem o cupom (a fila vai sem foto); com a foto exigida, não", async () => {
@@ -354,24 +360,34 @@ describe("app › lançar despesa: a política da empresa", () => {
     await abrirDespesas();
     await preencher("PEDAGIO", "12,50", "EMPRESA");
     expect(salvar().disabled).toBe(true);
-    expect(texto($("[data-falta-despesa]"))).toBe("Falta: a foto do cupom.");
+    expect(texto($("[data-falta-despesa]"))).toBe("Falta: foto do cupom.");
   });
 
   it("exige OS: fora de OS bloqueia, com o porquê; na correção (a despesa já existe) não bloqueia", async () => {
     servidor = [despesa({ id: "1", clientId: "a" })];
     await abrirDespesas(comPolitica({ exigeOs: true }));
     await esperarAte(() => $$("[data-despesa]").length === 1, "lista");
-    // A5 (auditoria 05/12): o bloqueio vem ANTES de preencher — só o porquê e o caminho, sem formulário nem "Lançar"
-    await clicar($(`[data-lancar-despesa]`));
-    expect(texto($("[data-exige-os]"))).toBe("A empresa pede a OS em toda despesa: lance de dentro da OS.");
+    // g4-16: fora de OS não há "Lançar despesa" (antes abria um aviso sem saída): só onde lançar, sem formulário
+    expect($("[data-lancar-despesa]")).toBeNull();
+    expect(texto($("[data-lance-pela-os] p"))).toBe("Lance a despesa pela OS.");
     expect($("[data-categoria]")).toBeNull();
     expect($("[data-salvar-despesa]")).toBeNull();
     expect($("[data-falta-despesa]")).toBeNull();
+    act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
+    // A5: o lançamento fora de OS, se aberto por outro caminho, continua só com o porquê (a trava não saiu)
+    const { ProvedorTecnico } = await import("@/components/tecnico/contexto");
+    const { ModalDespesa } = await import("@/components/tecnico/despesas");
+    await montar(createElement(ProvedorTecnico, { usuario: USUARIO, config: comPolitica({ exigeOs: true }), motorPronto: motor, children: createElement(ModalDespesa, { onFechar: () => {} }) }));
+    expect(texto($("[data-exige-os]"))).toBe("A empresa pede a OS em toda despesa: lance de dentro da OS.");
+    expect($("[data-categoria]")).toBeNull();
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await abrirDespesas(comPolitica({ exigeOs: true }));
     await esperarAte(() => !!$('[data-corrigir-despesa="a"]'), "corrigir");
     await clicar($('[data-corrigir-despesa="a"]'));
     expect($("[data-exige-os]")).toBeNull();
+    // g4-22: sem mudança, apagado; mudou o valor, salva (a falta da OS não bloqueia a correção)
+    expect(salvar().disabled).toBe(true);
+    await digitar($("[data-valor-despesa-campo]"), "99");
     expect(salvar().disabled).toBe(false);
   });
 
