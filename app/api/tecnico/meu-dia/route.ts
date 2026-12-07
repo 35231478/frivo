@@ -9,6 +9,7 @@ import { comMateriaisPrevistos } from "@/lib/tecnico/o-que-levar-server";
 import { andamentoDaEmpresa } from "@/lib/execucao/andamento-server";
 import { CABECALHO_ANTES, CABECALHO_APARELHO, CABECALHO_FILA, idsDoAntes, lerNoticia } from "@/lib/tecnico/saiu-do-dia";
 import { noticiaDoOutro, registrarNoticia, saidasDoDia } from "@/lib/tecnico/saiu-do-dia-server";
+import { pedidosFotosDoTecnico } from "@/lib/veiculos/pedido-fotos-server";
 
 /**
  * "Meu dia": as atividades de hoje atribuídas ao técnico do usuário (+ as começadas e não concluídas).
@@ -24,7 +25,12 @@ export async function GET(req: NextRequest) {
   const tecnico = await tecnicoDaSessao(guard.session);
   if (!tecnico) return NextResponse.json({ tecnico: null, aviso: MSG_SEM_TECNICO, dia: null, atividades: [], anteriores: [] });
   const empresaId = guard.session.user.empresaId;
-  const [dia, config, andamento] = await Promise.all([meuDia(empresaId, tecnico.id), carregarConfigApp(empresaId), andamentoDaEmpresa(empresaId)]);
+  // Fotos do veículo pelo app: os pedidos abertos do escritório para este colaborador (sem o módulo Veículos: nenhum;
+  // erro na leitura: o dia segue sem eles)
+  const [dia, config, andamento, pedidosFotos] = await Promise.all([
+    meuDia(empresaId, tecnico.id), carregarConfigApp(empresaId), andamentoDaEmpresa(empresaId),
+    pedidosFotosDoTecnico(empresaId, tecnico.id).catch(() => []),
+  ]);
   // Permissões do app (Equipes › App do colaborador): dado do cliente oculto nem sai do servidor
   const ver = <T extends Parameters<typeof aplicarPrivacidade>[0]>(c: T) => aplicarPrivacidade(c, config);
   // "O que levar": os materiais previstos de cada OS (uma consulta para o dia todo); opção desligada = nada sai
@@ -40,5 +46,5 @@ export async function GET(req: NextRequest) {
   ]);
   // g4-02: a versão da configuração do app de agora (o app compara com a da página e, se mudou, pede a página de novo)
   const configVersao = versaoConfigApp(config);
-  return NextResponse.json({ tecnico, dia: dia.dia, atividades: atividades.map(ver), anteriores: anteriores.map(ver), andamento, saidas, outroAparelho, configVersao }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ tecnico, dia: dia.dia, atividades: atividades.map(ver), anteriores: anteriores.map(ver), andamento, saidas, outroAparelho, pedidosFotos, configVersao }, { headers: { "Cache-Control": "private, no-store" } });
 }

@@ -11,7 +11,9 @@
  * sem o resumo) segurava a mensagem com OS escrita depois, para sempre em "Enviando…" (com sinal), sem dizer por quê; a
  * mensagem não depende do serviço. A mesma regra no aparelho e no servidor.
  */
-export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario"]);
+// Fotos do veículo pelo app ("Pedir fotos ao responsável"): as fotos do veículo também não esperam nada — não são de
+// OS nenhuma, e uma recusa sem OS anterior (ex.: uma gravação inválida) não pode segurá-las no aparelho
+export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario", "fotosVeiculo"]);
 // B5 (auditoria 05/12): o LANÇAMENTO da despesa também — recusado (ex.: o escritório desligou despesas ou passou a exigir
 // a foto enquanto o técnico estava sem sinal), ele segurava o "Concluir" da OS e, fora de OS, as despesas seguintes
 // N6: o "desfazer cadastro" recusado (ex.: o escritório já mexeu no equipamento) também: o equipamento só fica na OS
@@ -33,7 +35,9 @@ export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario"]);
 // segura o encerramento da visita nem a conclusão que vêm depois: o recado é para a outra equipe, não é o serviço
 // Item 12 (A30+A31): ligar/desligar a unidade externa e as fotos dela recusadas também (ex.: sem Equipamentos › Editar,
 // a condensadora saiu do cliente, 5 fotos já no cadastro) — é do cadastro, não segura o serviço
-export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "etiquetaLida", "corrigirEquipamento", "recado", "ligarExterna", "fotoExterna"]);
+// Fotos do veículo pelo app: recusadas (ex.: o escritório cancelou o pedido, o veículo passou a outro responsável),
+// não seguram nada — são do cadastro do veículo, sempre sem OS (a despesa sem OS e o primeiro acesso seguem)
+export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "etiquetaLida", "corrigirEquipamento", "recado", "ligarExterna", "fotoExterna", "fotosVeiculo"]);
 
 /**
  * Decisão D3 (varredura do chat) — o que NÃO marca o início de uma atividade agendada: "A caminho" e "Cheguei" (como

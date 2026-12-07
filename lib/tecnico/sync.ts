@@ -79,6 +79,8 @@ import { LEGENDA_MAX } from "@/lib/os/galeria";
 import { editarDespesa, excluirDespesa, lancarDespesa } from "@/lib/execucao/despesas";
 import { registroPrimeiroAcessoSchema } from "@/lib/tecnico/primeiro-acesso";
 import { registrarPrimeiroAcesso } from "@/lib/tecnico/primeiro-acesso-server";
+import { fotosVeiculoSchema } from "@/lib/veiculos/pedido-fotos";
+import { atenderPedidoFotos } from "@/lib/veiculos/pedido-fotos-server";
 
 export const MAX_OPERACOES = 100;
 /** Quanto tempo a marca de "já aplicada" fica guardada (reenvio depois disso é raríssimo) */
@@ -179,6 +181,9 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("presentes"), dados: z.object({ tecnicoIds: z.array(id).min(1).max(50) }).strict() }).strict(),
   // A13: o primeiro acesso guiado (dados conferidos ou aviso ao escritório, Pix, ciência da LGPD) — sempre sem OS
   z.object({ ...base, tipo: z.literal("primeiroAcesso"), dados: registroPrimeiroAcessoSchema }).strict(),
+  // Fotos do veículo pelo app: as fotos pedidas pelo escritório ("Pedir fotos ao responsável") — sempre sem OS; o
+  // servidor substitui no cadastro do veículo só os ângulos enviados e marca o pedido atendido
+  z.object({ ...base, tipo: z.literal("fotosVeiculo"), dados: fotosVeiculoSchema }).strict(),
 ]);
 export type Operacao = z.infer<typeof operacaoSchema>;
 export const loteSchema = z.object({
@@ -255,6 +260,10 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
   // A13: o primeiro acesso é da pessoa, nunca de uma OS (só a do próprio usuário da sessão)
   if (op.tipo === "primeiroAcesso") {
     return op.atividadeId === SEM_OS ? registrarPrimeiroAcesso(ator, op.dados) : { ok: false, status: 400, erro: "O primeiro acesso não é de uma OS." };
+  }
+  // Fotos do veículo pelo app: do cadastro do veículo, nunca de uma OS (o pedido diz qual veículo; o servidor confere)
+  if (op.tipo === "fotosVeiculo") {
+    return op.atividadeId === SEM_OS ? atenderPedidoFotos(ator, op.dados) : { ok: false, status: 400, erro: "As fotos do veículo não são de uma OS." };
   }
   // Despesa fora de OS: não há atividade a conferir (o servidor só aceita a do próprio colaborador)
   if (op.tipo === "despesa" && op.atividadeId === SEM_OS) return lancarDespesa(ator, op.dados, null, undefined, { em: op.em, agoraAparelho: lote.agoraAparelho });

@@ -77,8 +77,10 @@ describe("a recusa: o porquê e o que fazer", () => {
     // A24/A30: a correção do cadastro do equipamento recusada também não (inclusive os dados da unidade externa)
     // Item 12 (A30+A31): ligar/desligar a unidade externa e as fotos dela também não
     // Item 15 (A26 no app): o "Recado para a próxima equipe" recusado (atividade cancelada) não segura o encerramento
-    expect([...NAO_TRAVAM].sort()).toEqual(["audioSituacao", "comentario", "corrigirEquipamento", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desvincularEquipamento", "etiquetaLida", "fotoCadastroEquipamento", "fotoChatEquipamento", "fotoExterna", "fotoMomento", "gravarSerie", "iniciarLimpeza", "ligarExterna", "primeiroAcesso", "recado", "scan", "situacaoEquipamento"]);
+    // Fotos do veículo pelo app: as fotos pedidas pelo escritório recusadas (pedido cancelado, outro responsável) também não
+    expect([...NAO_TRAVAM].sort()).toEqual(["audioSituacao", "comentario", "corrigirEquipamento", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desvincularEquipamento", "etiquetaLida", "fotoCadastroEquipamento", "fotoChatEquipamento", "fotoExterna", "fotoMomento", "fotosVeiculo", "gravarSerie", "iniciarLimpeza", "ligarExterna", "primeiroAcesso", "recado", "scan", "situacaoEquipamento"]);
     expect(travaAtividade({ estado: "erro", tipo: "primeiroAcesso" })).toBe(false);
+    expect(travaAtividade({ estado: "erro", tipo: "fotosVeiculo" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "fotoMomento" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "iniciarLimpeza" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "gravarSerie" })).toBe(false);

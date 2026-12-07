@@ -113,6 +113,7 @@ export const ROTULO_OPERACAO: Record<string, string> = {
   desfazerCadastroEquipamento: "Cadastro desfeito", precisaOrcamento: "Precisa de orçamento", presentes: "Presentes",
   primeiroAcesso: "Primeiro acesso",
   recado: "Recado para a próxima equipe",
+  fotosVeiculo: "Fotos do veículo",
 };
 
 const TITULO_SECAO: Record<SecaoPerfil, string> = {

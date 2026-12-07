@@ -17,6 +17,7 @@ import { SEM_OS } from "@/lib/tecnico/despesas";
 import { CABECALHO_APARELHO, CABECALHO_FILA } from "@/lib/tecnico/saiu-do-dia";
 import { NAO_TRAVAM, STATUS_JA_CONCLUIDA, esperaRecusada } from "@/lib/tecnico/offline/trava";
 import type { ConflitoNaFila } from "@/lib/tecnico/continuidade";
+import { CHAVE_ENVIADOS, comEnviados } from "@/lib/veiculos/pedido-fotos";
 
 export type Situacao = "offline" | "sincronizando" | "pendente" | "sincronizado" | "erro" | "sessao" | "recusado";
 export interface EstadoSync {
@@ -530,6 +531,8 @@ export class MotorSync {
     const enviadas = new Set<string>();
     /** Os tipos que subiram sem OS (SEM_OS): despesa fora de OS e, no CHAT-1, a mensagem sem OS */
     const semOs = new Set<string>();
+    /** Fotos do veículo pelo app: os pedidos cujas fotos o servidor confirmou nesta rodada */
+    const pedidosFotos: string[] = [];
     let falhouRede = false;
     let recusa: string | null = null;
     const paraEnviar = fila.map(({ seq: _s, criadoEm: _c, estado: _e, tentativas: _t, erro: _er, status: _st, enviadaEm: _en, osNumero: _os, correcaoNaTela: _ct, conflitos: _cf, ...op }) => op);
@@ -584,6 +587,7 @@ export class MotorSync {
           if (r.ok) {
             mudadas.push({ ...op, estado: "enviada", enviadaEm: this.agora(), erro: null, status: r.status }); enviadas.add(op.atividadeId);
             if (op.atividadeId === SEM_OS) semOs.add(op.tipo);
+            if (op.tipo === "fotosVeiculo") pedidosFotos.push(op.dados.pedidoId);
             // O servidor gravou, mas tem algo a dizer ao técnico (ex.: a série já existia em outro equipamento)
             const aviso = !r.repetida && r.dados && typeof r.dados === "object" ? (r.dados as { aviso?: unknown }).aviso : null;
             if (typeof aviso === "string" && aviso) this.aoAvisar?.(aviso);
@@ -626,6 +630,12 @@ export class MotorSync {
       if (semOs.has("comentario")) await this.banco.limparEnviadas(SEM_OS, pedidoEm, "comentario");
       // A13: o registro do primeiro acesso confirmado sai da fila (o aparelho guarda o "feito" à parte)
       if (semOs.has("primeiroAcesso")) await this.banco.limparEnviadas(SEM_OS, pedidoEm, "primeiroAcesso");
+      // Fotos do veículo pelo app: as fotos confirmadas saem da fila (são pesadas) e o aparelho guarda só o pedido
+      // atendido — o cartão do Meu dia não volta antes de a lista do dia nova chegar sem ele
+      if (semOs.has("fotosVeiculo")) {
+        await this.banco.gravar(CHAVE_ENVIADOS, comEnviados(await this.banco.ler<string[]>(CHAVE_ENVIADOS), pedidosFotos));
+        await this.banco.limparEnviadas(SEM_OS, pedidoEm, "fotosVeiculo");
+      }
       if (!semOs.has("despesa") && !semOs.has("despesaEditar") && !semOs.has("despesaExcluir")) continue;
       const r = await this.baixarLista("despesas", "/api/tecnico/despesas");
       if (!r.doAparelho) await this.banco.limparEnviadas(SEM_OS, pedidoEm);
