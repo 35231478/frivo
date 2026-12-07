@@ -7,7 +7,7 @@ import { BotaoComentarios } from "@/components/tecnico/comentarios";
 import { AlertTriangle, Check, CheckCheck, ChevronLeft, ChevronRight, CircleSlash, MoreHorizontal, Package, Undo2, Unlink, UserX } from "lucide-react";
 import { ESCOLHIDO, NAO_ESCOLHIDO, SIGNIFICADO_ITEM } from "@/components/tecnico/escolha";
 import { toqueLeve } from "@/lib/haptico";
-import { useDesvincular } from "@/components/tecnico/desvincular";
+import { FaixaDesfazer, mostrarDesfazer, useDesvincular } from "@/components/tecnico/desvincular";
 import { textoQr } from "@/lib/tecnico/linha-os";
 import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
 import { FaixaPausa } from "@/components/tecnico/pausa";
@@ -19,7 +19,10 @@ import { Dica } from "@/components/ui/dica";
 import { CampoFormulario } from "@/components/os/execucao-equipamento";
 import { BotaoFoto, ObservacaoVoz, type MarcaFoto } from "@/components/tecnico/captura";
 import { FotosDoEquipamento, MiniaturaFotoEquip } from "@/components/tecnico/fotos-equipamento";
-import { SituacaoDoEquipamento, useGravarSituacao } from "@/components/tecnico/situacao-equipamento";
+import { SituacaoDoEquipamento, useGravarSituacao, type CaixaProblema } from "@/components/tecnico/situacao-equipamento";
+import {
+  MSG_LEMBRETE_FOTO_PROBLEMA, REGRAS_SITUACAO_RETRATO_ANTIGO, ehFotoProblema, lembrarFotoProblema, situacaoDoTudoNormal,
+} from "@/lib/tecnico/situacao-equipamento";
 import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
 import { destinoDoProximo, linhaDoEquipamento, ordemNoApp, textoDaLinha, textoPosicao } from "@/lib/tecnico/equipamento-na-lista";
 import { etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
@@ -41,7 +44,7 @@ import { SeloGarantia } from "@/components/tecnico/garantia";
 import { TelaFichaEquipamento } from "@/components/tecnico/ficha-equipamento";
 import { medicaoAnteriorDoItem, textoMedicaoAnterior } from "@/lib/tecnico/ficha-equipamento";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
-import { naoAtendido as ehNaoAtendido, proximoEquipamento, sobraAFazer } from "@/lib/tecnico/offline/estado";
+import { naoAtendido as ehNaoAtendido, proximoEquipamento, sobraAFazer, tudoNormalNoEquipamento } from "@/lib/tecnico/offline/estado";
 import { avisoColega } from "@/lib/tecnico/autoria";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDICAO_GRANDE, UNIDADES_SUGERIDAS, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
@@ -53,6 +56,15 @@ import type { EquipamentoInfo, EquipamentoTela, ExecucaoTela, FotoTela, ItemTela
 export const DICA_PROGRESSO_EQUIPAMENTO = "Itens prontos: com resposta e, quando pedidas, a foto e a observação.";
 
 const srcAudio = (r?: RespostaTela) => (r?.audioLocal ? r.audioLocal : r?.audioId ? `/api/checklist-respostas/${r.audioId}/audio` : null);
+/** Item 9 (A33): o áudio do "O que está acontecendo" — o do aparelho (ainda na fila) ou o do servidor */
+export const srcAudioSituacao = (e: Pick<EquipamentoTela, "situacaoAudio" | "situacaoAudioLocal" | "vinculoId">) =>
+  e.situacaoAudioLocal !== undefined ? e.situacaoAudioLocal : e.situacaoAudio && e.vinculoId ? `/api/atividade-equipamentos/${e.vinculoId}/audio-situacao` : null;
+
+/** O texto da faixa do "Desfazer" do "Tudo normal" (rótulo e número) */
+export const textoTudoNormal = (n: number, normal: boolean) => `${n === 1 ? "1 item OK" : `${n} itens OK`}${normal ? ", situação Normal" : ""}`;
+
+/** Item 9 (A33): o lembrete da foto do problema é ÚNICO por equipamento (nesta sessão do app) */
+const LEMBRADOS_FOTO_PROBLEMA = new Set<string>();
 
 /** Número digitado no celular ("12,5", "-3", "1.234,5") → número; vazio → null; inválido → NaN. */
 export function lerNumero(t: string): number | null {
@@ -156,7 +168,10 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const podeLegenda = podeLegendaDaOs ?? !osEncerrada(x.os.status);
   const legendar = (f: FotoTela, legenda: string) =>
     void registrar([{ tipo: "fotoLegenda", atividadeId: x.atividade.id, dados: { ...(f.clientId ? { clientId: f.clientId } : { id: f.id! }), legenda } }]).then(() => toast(legenda ? "Legenda salva." : "Legenda do sistema de volta."));
-  const fotosDe = (itemId: string | null, momento: "ANTES" | "DEPOIS" | null) => e.fotos.filter((f) => f.itemId === itemId && (itemId ? true : f.momento === momento));
+  // Item 9: a foto do problema da situação fica só na caixa "O que está acontecendo" (fora das fotos gerais e das do item)
+  const fotosDe = (itemId: string | null, momento: "ANTES" | "DEPOIS" | null) => e.fotos.filter((f) => !ehFotoProblema(f) && f.itemId === itemId && (itemId ? true : f.momento === momento));
+  // Item 9 (A22+A33): como a empresa usa a Situação (o retrato traz; retrato antigo = opcional, como antes)
+  const regras = x.regrasSituacao ?? REGRAS_SITUACAO_RETRATO_ANTIGO;
   // As etapas: Antes › Checklist e medições › Depois (guiam, não travam: o técnico vai e volta pelo passo a passo).
   // T2 (13): o tipo de OS define as abas — vistoria: Fotos › Checklist e medições; e se a OS mostra Materiais
   const perfil = perfilDoTipoOs(x.atividade.tipoOs);
@@ -197,13 +212,13 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // Y8: cada pendência do banner vira um botão que PULA ao item (as faltas guardam o TEXTO do item)
   const pendencias = useMemo(() => {
     const idDoTexto = (t: string) => e.itens.find((i) => i.texto === t)?.id ?? null;
-    return contagem.pendencias.map((p) => ({ chave: p.chave, rotulo: p.rotulo, alvo: p.item === null ? "formulario" : idDoTexto(p.item) }));
+    return contagem.pendencias.map((p) => ({ chave: p.chave, rotulo: p.rotulo, alvo: p.alvo ?? (p.item === null ? "formulario" : idDoTexto(p.item)) }));
   }, [contagem, e.itens]);
   const irAoItem = (alvo: string | null) => {
     if (!alvo) return;
     setEtapa("checklist");
-    window.setTimeout(() => document.querySelector(alvo === "formulario" ? "[data-form-equipamento]" : `[data-item="${alvo}"]`)
-      ?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
+    const sel = alvo === "formulario" ? "[data-form-equipamento]" : alvo === "situacao" ? "[data-situacao-equip=checklist]" : `[data-item="${alvo}"]`;
+    window.setTimeout(() => document.querySelector(sel)?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
   };
 
   /** Operação deste equipamento (a forma de cada tipo é conferida pelo servidor e pelo estado local). */
@@ -230,7 +245,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // subir e a OS travaria. A câmera em sequência grava uma a uma: conta também as que acabaram de entrar
   const fotosNaTela = useRef(e.fotos.length);
   useEffect(() => { fotosNaTela.current = e.fotos.length; }, [e.fotos.length]);
-  const foto = async (dataUrl: string, extra: { itemId?: string | null; momento?: "ANTES" | "DEPOIS" | null }) => {
+  const foto = async (dataUrl: string, extra: { itemId?: string | null; momento?: "ANTES" | "DEPOIS" | null; problema?: boolean }) => {
     if (fotosNaTela.current >= MAX_FOTOS_EQUIPAMENTO_ATIVIDADE) { toast(MSG_LIMITE_FOTOS_EQUIPAMENTO, "erro"); return; }
     fotosNaTela.current++;
     await registrar([op({ tipo: "foto", dados: { dataUrl, clientId: novoClientId(), ...extra } })]);
@@ -257,7 +272,18 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // "Tudo normal" com fotos PEDIDAS faltando: a câmera já abre nelas (são obrigatórias para concluir); o X fecha
   const [sequencia, setSequencia] = useState<PassoFoto[] | null>(null);
   async function tudoOk() {
+    // Item 9 (A22+A33): os itens que este toque marca (o "Desfazer" os volta) e, com o checklist sem Atenção, a situação
+    // já vai como Normal (se ainda não foi escolhida e a empresa usa a seção)
+    const { e: depois, marcados } = tudoNormalNoEquipamento(e);
+    const normal = situacaoDoTudoNormal(depois, regras);
     await registrar([op({ tipo: "tudoOk" })]);
+    if (normal) await mudarSituacao({ situacao: normal });
+    if (marcados.length) {
+      mostrarDesfazer(textoTudoNormal(marcados.length, !!normal), async () => {
+        await registrar(marcados.map((itemId) => op({ tipo: "resposta", itemId, dados: { status: null } })));
+        if (normal) await mudarSituacao({ situacao: null });
+      });
+    }
     const primeira = e.itens.find((q) => q.ativo && q.pedirFoto && !fotosDe(q.id, null).length && e.respostas[q.id]?.status !== "NAO_SE_APLICA");
     if (!primeira) return;
     if (cameraAoVivoDisponivel()) setSequencia(passosDesde(primeira));
@@ -282,6 +308,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
 
   function tocarStatus(item: ItemTela, s: StatusItem) {
     if (so) return;
+    // Item 9 (A22): tocar de novo na escolhida desmarca (Atenção também: a foto e a observação ficam guardadas no item)
+    if (e.respostas[item.id]?.status === s) { void responder(item.id, { status: null }); return; }
     if (s === "ATENCAO") { setAtencao(item); return; }
     void responder(item.id, { status: s });
   }
@@ -301,6 +329,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       topo.current?.scrollIntoView({ behavior: "smooth" });
       return;
     }
+    // Item 9 (A33): Atenção/Parado sem a foto do problema (opcional) — um lembrete só, e o técnico decide
+    if (await lembreteFotoProblema(e)) return;
     if (!e.feito) await registrar([op({ tipo: "equipamento", dados: { feito: true } })]);
     // T2 (20): sem foto de antes ou de depois (o tipo de OS tem essas abas) avisa, mas não trava
     const semFotos = avisoFotosAntesDepois(perfil, ultimo.current.fotos);
@@ -321,7 +351,27 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // A situação (Normal / Atenção / Parado, as palavras do relatório) e o que precisa: no fim do checklist e, na vistoria, também na aba
   // Fotos. Opcional; o não atendido não tem (o motivo diz tudo, e o relatório só mostra os atendidos)
   const mudarSituacao = useGravarSituacao(e, (dados) => registrar([op({ tipo: "situacaoEquipamento", dados })]));
-  const situacaoEquip = (onde: "checklist" | "fotos") => (marcadoNaoAtendido ? null : <SituacaoDoEquipamento e={e} so={so} aoMudar={mudarSituacao} onde={onde} />);
+  // Item 9 (A33): "O que está acontecendo" — o áudio (o mesmo gravador do checklist) e a foto do problema (a mesma câmera)
+  const fotoProblema = (d: string) => foto(d, { problema: true });
+  const caixaProblema: CaixaProblema = {
+    audio: srcAudioSituacao(e), onAudio: (a) => void registrar([op({ tipo: "audioSituacao", dataUrl: a })]),
+    onFoto: fotoProblema, onRemoverFoto: so ? undefined : tirarFoto, titulo: e.equipamento.titulo, marca,
+  };
+  const situacaoEquip = (onde: "checklist" | "fotos") => (marcadoNaoAtendido ? null : <SituacaoDoEquipamento e={e} so={so} aoMudar={mudarSituacao} onde={onde} regras={x.regrasSituacao} problema={caixaProblema} />);
+  /** O lembrete único: "Sem foto do problema. Tirar agora?" — true = abriu a câmera (o Concluir para aqui) */
+  async function lembreteFotoProblema(atual: EquipamentoTela): Promise<boolean> {
+    const chave = `${atividadeId}:${equipamentoId}`;
+    // Retrato antigo (sem as regras): como antes, sem lembrete
+    if (!x.regrasSituacao || !lembrarFotoProblema(atual, x.regrasSituacao, LEMBRADOS_FOTO_PROBLEMA.has(chave))) return false;
+    LEMBRADOS_FOTO_PROBLEMA.add(chave);
+    const tirar = await confirmar({ mensagem: MSG_LEMBRETE_FOTO_PROBLEMA, confirmarTexto: "Tirar foto", cancelarTexto: "Seguir sem foto" });
+    if (!tirar) return false;
+    setEtapa("checklist");
+    if (cameraAoVivoDisponivel()) setSequencia([{ chave: "problema", rotulo: "Foto do problema", varias: true, onFoto: fotoProblema }]);
+    // Sem a câmera ao vivo: a tela vai até o botão "Foto do problema" (a câmera do celular abre nele)
+    else window.setTimeout(() => document.querySelector("[data-situacao-equip=checklist] [data-fotos-problema]")?.scrollIntoView?.({ block: "center", behavior: "smooth" }), 0);
+    return true;
+  }
 
   return (
     <div className="space-y-4" style={FIM_SOBRE_O_RODAPE} data-vista="equipamento" data-equipamento={equipamentoId}>
@@ -640,6 +690,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           onSalvar={async (obs) => { await responder(atencao.id, { status: "ATENCAO", observacao: obs }); setAtencao(null); }} />
       )}
       {desvincular.modal}
+      {/* Item 9 (A22): o "Desfazer" do "Tudo normal" (a mesma faixa do desvincular), acima do rodapé */}
+      <FaixaDesfazer />
       {naoAtendido && (
         <ModalNaoAtendido motivoAtual={e.observacao ?? ""} onFechar={() => setNaoAtendido(false)}
           onMarcar={async (motivo) => {
@@ -703,9 +755,11 @@ function ItemChips({ item, r, so, onStatus, onEditarAtencao }: {
           {item.texto}
           {!item.ativo && <span className="ml-1 text-xs font-normal text-ink-muted">(saiu do checklist)</span>}
         </span>
-        <EtiquetaItem status={r?.status} />
+        {/* Item 9 (A22): o "OK" verde não se repete ao lado do nome (já está no botão escolhido); Atenção e N/A ficam */}
+        <EtiquetaItem status={r?.status === "OK" ? null : r?.status} />
       </p>
-      {/* Uma barra só, dividida (a mesma das ações do app): o escolhido com a cor do que significa (components/tecnico/escolha) */}
+      {/* Uma barra só, dividida (a mesma das ações do app): o escolhido com a cor do que significa (components/tecnico/escolha);
+          tocar de novo no escolhido desmarca */}
       <div className="grid grid-cols-3 rounded-card border border-surface-border bg-white overflow-hidden divide-x divide-surface-border" role="group" aria-label={item.texto} data-chips-item>
         {(["OK", "ATENCAO", "NAO_SE_APLICA"] as StatusItem[]).map((s) => {
           const c = CHIP[s];

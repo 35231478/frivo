@@ -9,7 +9,11 @@
  *    sem situação informada): algum item em Atenção ou medição fora do esperado = Atenção; senão, Normal.
  *    "Parado" nunca é sugerido. A sugestão só aparece: o que é GRAVADO é só o que o técnico escolheu (sem escolha, o
  *    relatório já calcula pelo checklist, `situacaoEfetiva` — a regra não se duplica no banco).
- *  - Opcionais: nunca entram no "falta" do equipamento nem travam o Concluir, e não marcam o equipamento como atendido.
+ *  - Item 9 (A22+A33): a EMPRESA decide (Configuracao.app_situacao_equipamento, lib/tecnico/regras-situacao): obrigatória
+ *    (padrão de fábrica: entra no "Faltam N" do app), opcional (como antes: nunca entra no falta) ou desligada (some).
+ *    Em Atenção/Parado o "O que está acontecendo" (texto ou áudio) é obrigatório na entrada nova do app; a foto do
+ *    problema é opcional (um lembrete só) salvo se a empresa obriga. Nada disso reescreve o que já foi gravado, e o
+ *    servidor nunca recusa por isso (a conta é do app, `faltasDaSituacao`). Não marcam o equipamento como atendido.
  *  - QUEM PREVALECE (o escritório corrige na aba Relatórios da OS): cada gravação do app leva o valor que o técnico
  *    estava vendo (`antes`). O servidor grava um campo só se o valor dele ainda é esse; se o escritório (ou um colega)
  *    mudou depois, vale o que está no servidor, e o técnico é avisado. A mesma regra no aparelho (`decidirSituacao`):
@@ -20,6 +24,8 @@ import { SITUACOES_EQUIPAMENTO, situacaoValida, type SituacaoEquipamento } from 
 import { situacaoDoBloco } from "@/lib/relatorio-os/resumo-equipamentos";
 import { equipamentoDoResumo } from "@/lib/tecnico/conclusao-os";
 import type { EquipamentoTela } from "@/lib/tecnico/offline/tipos";
+import type { FaltaSituacao } from "@/lib/execucao/pendencias";
+import type { RegrasSituacao } from "@/lib/tecnico/regras-situacao";
 
 /** "O que precisa" é curto (o mesmo limite do campo do escritório) */
 export const MAX_NECESSIDADE = 300;
@@ -82,6 +88,79 @@ export function situacaoNaTela(e: EquipamentoTela): { escolhida: SituacaoEquipam
 /** Tocar numa opção: escolhe; tocar na já escolhida: desmarca (volta à sugestão) */
 export const proximaSituacao = (escolhida: SituacaoEquipamento | null, tocada: SituacaoEquipamento): SituacaoEquipamento | null =>
   (escolhida === tocada ? null : tocada);
+
+/* ───────── Item 9 da 2ª rodada (A22 + A33): situação obrigatória e "O que está acontecendo" ───────── */
+
+// As regras da empresa (o que é configuração) ficam num módulo leve, lido também pelo ConfigApp
+export {
+  MODOS_SITUACAO, MODOS_FOTO_PROBLEMA, REGRAS_SITUACAO_PADRAO, REGRAS_SITUACAO_RETRATO_ANTIGO, lerRegrasSituacao, regrasSituacaoNoPadrao, regrasSituacaoSchema,
+  type ModoSituacao, type ModoFotoProblema, type RegrasSituacao,
+} from "@/lib/tecnico/regras-situacao";
+
+/** Atenção e Parado pedem "O que está acontecendo"; Normal não (a caixa some) */
+export const pedeDescricao = (s: SituacaoEquipamento | null | undefined): boolean => s === "COM_RESTRICAO" || s === "PARADO";
+
+/** A foto do problema: do equipamento, sem item e sem antes/depois, marcada como do problema */
+export const ehFotoProblema = (f: { problema?: boolean | null }) => !!f.problema;
+
+/** O que falta na situação: escolher, descrever (texto ou áudio) e, se a empresa obriga, a foto do problema */
+export type { FaltaSituacao };
+export const NOMES_FALTA_SITUACAO: Record<FaltaSituacao, string> ={ situacao: "Situação", descricao: "O que está acontecendo", foto: "Foto do problema" };
+
+type EquipamentoDaSituacao = Pick<EquipamentoTela, "feito" | "observacao" | "situacao" | "necessidade" | "fotos" | "situacaoAudio" | "situacaoAudioLocal">;
+
+/** Tem áudio do "O que está acontecendo" (no servidor ou gravado agora no aparelho)? */
+export const temAudioSituacao = (e: Pick<EquipamentoTela, "situacaoAudio" | "situacaoAudioLocal">) =>
+  e.situacaoAudioLocal !== undefined ? !!e.situacaoAudioLocal : !!e.situacaoAudio;
+
+/**
+ * As faltas da situação no APP (lib/tecnico/offline/estado › recalcular). `undefined` = a situação não conta neste
+ * equipamento (seção desligada, opcional sem Atenção/Parado, não atendido ou atividade encerrada, que só se lê);
+ * `[]` = conta e está pronta; senão, o que falta.
+ */
+export function faltasDaSituacao(e: EquipamentoDaSituacao, regras: RegrasSituacao, bloqueada: boolean): FaltaSituacao[] | undefined {
+  if (bloqueada || regras.situacao === "DESLIGADA") return undefined;
+  // O marcado como não atendido não tem situação (o motivo diz tudo)
+  if (!e.feito && (e.observacao ?? "").trim()) return undefined;
+  const escolhida = situacaoValida(e.situacao);
+  if (!escolhida) return regras.situacao === "OBRIGATORIA" ? ["situacao"] : undefined;
+  if (!pedeDescricao(escolhida)) return regras.situacao === "OBRIGATORIA" ? [] : undefined;
+  const faltas: FaltaSituacao[] = [];
+  if (!necessidadeLimpa(e.necessidade) && !temAudioSituacao(e)) faltas.push("descricao");
+  if (regras.fotoProblema === "OBRIGATORIA" && !e.fotos.some(ehFotoProblema)) faltas.push("foto");
+  return faltas;
+}
+
+/** O rótulo da pendência da situação no "ver o que falta" ("O que está acontecendo e foto do problema") */
+export function rotuloFaltaSituacao(f: readonly FaltaSituacao[]): string {
+  const partes = f.map((x) => NOMES_FALTA_SITUACAO[x]);
+  return partes.length > 1 ? `${partes.slice(0, -1).join(", ")} e ${partes[partes.length - 1].toLowerCase()}` : partes[0] ?? "";
+}
+
+/**
+ * O aviso discreto: o técnico escolheu Normal, mas o checklist tem item em Atenção (ou medição fora do esperado) —
+ * a mesma regra da sugestão. Não trava nada: só uma linha embaixo da barra.
+ */
+export const avisoNormalComAtencao = (e: EquipamentoTela): boolean =>
+  situacaoValida(e.situacao) === "FUNCIONANDO" && situacaoSugerida(e) === "COM_RESTRICAO";
+export const MSG_NORMAL_COM_ATENCAO = "Checklist com Atenção";
+
+/**
+ * "Tudo normal": com o checklist sem Atenção depois de marcar, a situação já vai como Normal (se ainda não foi
+ * escolhida e a empresa a usa como obrigatória; opcional = como antes, só a sugestão na tela). `depois` = o
+ * equipamento como fica com os itens marcados OK.
+ */
+export function situacaoDoTudoNormal(depois: EquipamentoTela, regras: RegrasSituacao): SituacaoEquipamento | null {
+  if (regras.situacao !== "OBRIGATORIA" || situacaoValida(depois.situacao)) return null;
+  return situacaoSugerida(depois) === "FUNCIONANDO" ? "FUNCIONANDO" : null;
+}
+
+/** O lembrete único da foto do problema (opcional): Atenção ou Parado, sem foto do problema e ainda não lembrado */
+export const MSG_LEMBRETE_FOTO_PROBLEMA = "Sem foto do problema. Tirar agora?";
+export function lembrarFotoProblema(e: Pick<EquipamentoTela, "situacao" | "fotos">, regras: RegrasSituacao, jaLembrou: boolean): boolean {
+  if (jaLembrou || regras.situacao === "DESLIGADA" || regras.fotoProblema === "OBRIGATORIA") return false;
+  return pedeDescricao(situacaoValida(e.situacao)) && !e.fotos.some(ehFotoProblema);
+}
 
 /** A gravação de um campo, com o que a tela mostrava (o `antes` da regra de quem prevalece) */
 export function dadosDaSituacao(e: Pick<EquipamentoTela, "situacao" | "necessidade">, muda: { situacao: SituacaoEquipamento | null } | { necessidade: string | null }): DadosSituacao {

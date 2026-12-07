@@ -5,13 +5,15 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toqueLeve } from "@/lib/haptico";
 import { ESCOLHIDO, NAO_ESCOLHIDO, SIGNIFICADO_SITUACAO } from "@/components/tecnico/escolha";
-import { ObservacaoVoz } from "@/components/tecnico/captura";
-import { ROTULO_SITUACAO, SITUACOES_EQUIPAMENTO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
+import { ObservacaoVoz, type MarcaFoto } from "@/components/tecnico/captura";
+import { BotaoCamera } from "@/components/tecnico/camera-sequencia";
+import { FotosDoEquipamento } from "@/components/tecnico/fotos-equipamento";
+import { ROTULO_SITUACAO, SITUACOES_EQUIPAMENTO, situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import {
-  MAX_NECESSIDADE, dadosDaSituacao, decidirSituacao, proximaSituacao, situacaoNaTela, valorSituacao,
-  type DadosSituacao, type ValorSituacao,
+  MAX_NECESSIDADE, MSG_NORMAL_COM_ATENCAO, avisoNormalComAtencao, dadosDaSituacao, decidirSituacao, ehFotoProblema, pedeDescricao, proximaSituacao,
+  situacaoNaTela, valorSituacao, type DadosSituacao, type RegrasSituacao, type ValorSituacao,
 } from "@/lib/tecnico/situacao-equipamento";
-import type { EquipamentoTela } from "@/lib/tecnico/offline/tipos";
+import type { EquipamentoTela, FotoTela } from "@/lib/tecnico/offline/tipos";
 
 
 type Mudanca = { situacao: SituacaoEquipamento | null } | { necessidade: string | null };
@@ -32,20 +34,44 @@ export function useGravarSituacao(e: EquipamentoTela, gravar: (dados: DadosSitua
   };
 }
 
+/** Item 9 (A33): o que a caixa "O que está acontecendo" precisa da tela do equipamento (o áudio e a foto do problema) */
+export interface CaixaProblema {
+  /** O áudio atual (src para ouvir); null = sem áudio */
+  audio: string | null;
+  onAudio: (dataUrl: string | null) => void;
+  /** A foto do problema: a mesma câmera do equipamento (um jeito só) */
+  onFoto: (dataUrl: string) => Promise<void>;
+  onRemoverFoto?: (f: FotoTela) => void;
+  titulo: string;
+  marca?: MarcaFoto;
+}
+
 /**
  * "Situação" do equipamento: Normal / Atenção / Parado (as palavras do relatório e do escritório, ROTULO_SITUACAO)
- * numa barra dividida (tocar na escolhida desmarca) e
- * "O que precisa", curto, com o Ditar. Sem escolha, a sugestão pelo checklist aparece marcada como sugestão (só na
- * tela: não grava). Opcional: não conta no "falta" nem trava o Concluir.
+ * numa barra dividida (tocar na escolhida desmarca). Sem escolha, a sugestão pelo checklist aparece marcada como
+ * sugestão (só na tela: não grava).
+ * Item 9 (A22+A33): a empresa decide se é obrigatória (padrão: conta no "Faltam N"), opcional ou desligada. Em Atenção
+ * ou Parado abre "O que está acontecendo" (texto, ditado ou áudio; obrigatório) com a "Foto do problema"; em Normal a
+ * caixa some. Normal com item em Atenção no checklist: uma linha discreta embaixo da barra.
  */
-export function SituacaoDoEquipamento({ e, so, aoMudar, onde }: {
+export function SituacaoDoEquipamento({ e, so, aoMudar, onde, regras, problema }: {
   e: EquipamentoTela; so: boolean; aoMudar: (m: Mudanca) => Promise<unknown>;
   /** Em qual aba está (a vistoria mostra nas duas) */ onde: "checklist" | "fotos";
+  /** Como a empresa usa a Situação (o retrato traz; ausente = retrato antigo: opcional e nada obrigatório, como antes) */ regras?: RegrasSituacao;
+  /** A caixa do problema (ausente = sem áudio e sem foto: só o texto) */ problema?: CaixaProblema;
 }) {
   const t = situacaoNaTela(e);
+  if (regras?.situacao === "DESLIGADA") return null;
+  const obrigatoria = regras?.situacao === "OBRIGATORIA";
+  const descricao = e.necessidade ?? "";
+  // A caixa abre em Atenção/Parado. O que já estava gravado sem situação (ou só leitura) continua à vista, como antes
+  const caixa = pedeDescricao(t.escolhida) || (!t.escolhida && !!descricao.trim()) || (so && !!descricao.trim());
+  const fotos = e.fotos.filter(ehFotoProblema);
   return (
     <section className="space-y-2" data-secao="situacao" data-situacao-equip={onde}>
-      <h2 className="text-sm font-bold text-ink">Situação</h2>
+      <h2 className="text-sm font-bold text-ink">
+        Situação{obrigatoria && <span className="text-atrasado ml-0.5" aria-hidden data-situacao-obrigatoria>*</span>}
+      </h2>
       <div className="grid grid-cols-3 rounded-card border border-surface-border bg-white overflow-hidden divide-x divide-surface-border" role="group" aria-label="Situação do equipamento" data-opcoes-situacao>
         {SITUACOES_EQUIPAMENTO.map((s) => {
           const escolhida = t.escolhida === s, sugerida = t.sugestao && t.sugerida === s;
@@ -61,8 +87,26 @@ export function SituacaoDoEquipamento({ e, so, aoMudar, onde }: {
           );
         })}
       </div>
-      <ObservacaoVoz rotulo="O que precisa" linhas={1} maxLength={MAX_NECESSIDADE} valor={e.necessidade ?? ""} desabilitado={so} placeholder="Ex.: troca do capacitor"
-        onSalvar={(texto) => void aoMudar({ necessidade: texto.slice(0, MAX_NECESSIDADE) })} />
+      {/* Normal com Atenção no checklist: só uma linha, sem faixa (não trava nada) */}
+      {avisoNormalComAtencao(e) && <p className="text-xs font-semibold text-atencao-texto" role="status" data-aviso-normal-atencao>{MSG_NORMAL_COM_ATENCAO}</p>}
+      {caixa && (
+        <div className="space-y-2" data-o-que-acontece>
+          <ObservacaoVoz rotulo="O que está acontecendo" obrigatoria={!!regras && pedeDescricao(situacaoValida(e.situacao))} crescer linhas={2} maxLength={MAX_NECESSIDADE}
+            valor={descricao} desabilitado={so} placeholder="Ex.: compressor não parte"
+            onSalvar={(texto) => void aoMudar({ necessidade: texto.slice(0, MAX_NECESSIDADE) })}
+            audio={problema?.audio ?? null} onAudio={problema && !so ? problema.onAudio : undefined} />
+          {problema && (fotos.length > 0 || !so) && (
+            <div className="flex flex-wrap items-center gap-2" data-fotos-problema>
+              <FotosDoEquipamento fotos={fotos} onRemover={so ? undefined : problema.onRemoverFoto} />
+              {!so && (
+                <BotaoCamera rotulo={fotos.length ? `Foto do problema (${fotos.length})` : regras?.fotoProblema === "OBRIGATORIA" ? "Foto do problema (pedida)" : "Foto do problema"}
+                  titulo={problema.titulo} marca={problema.marca}
+                  passos={() => [{ chave: "problema", rotulo: "Foto do problema", varias: true, onFoto: problema.onFoto }]} />
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
