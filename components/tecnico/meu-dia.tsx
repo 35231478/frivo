@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Camera, ChevronDown, Phone, RefreshCw } from "lucide-react";
 import { BarraTipo, LinhasIdentidadeOs } from "@/components/tecnico/identidade-os";
 import { linkTelefone } from "@/lib/tecnico/topo-os";
+import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { cn } from "@/lib/utils";
 import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/contexto";
 import { ACAO_ICONE, BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
@@ -217,7 +218,7 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
         <span className="absolute top-1.5 right-1 flex items-center">
           <span className="flex items-center" data-acoes-cartao>
             {entra && !encerrada && (
-              <button type="button" onClick={() => irPara({ ver: "os", a: c.atividadeId, cam: true })} data-camera-cartao aria-label="Câmera"
+              <button type="button" onClick={() => { void pedirMovimento(); irPara({ ver: "os", a: c.atividadeId, cam: true }); }} data-camera-cartao aria-label="Câmera"
                 className={cn(ACAO_ICONE, "text-primary-700 active:bg-surface-alt")}>
                 <Camera className="w-5 h-5" aria-hidden />
               </button>

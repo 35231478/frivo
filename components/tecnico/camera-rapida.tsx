@@ -14,6 +14,7 @@ import { dataUrlParaArquivo } from "@/lib/imagem-cliente";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { EVENTO_RAPIDA, guardaDo } from "@/lib/tecnico/offline/rapida";
 import { SESSAO_VAZIA, agrupar, identificar, type Momento, type SessaoRapida } from "@/lib/tecnico/camera-rapida";
+import { anguloDaTela, giroEfetivo, quadroEmPe, useGiroDoAparelho } from "@/lib/tecnico/orientacao-foto";
 
 /** A guarda da câmera rápida desta atividade (fotos ainda sem equipamento), relida a cada mudança. */
 export function useRapida(atividadeId: string) {
@@ -73,6 +74,7 @@ export function CameraRapida({ atividadeId, marca, resolverQr, nomeDoEquipamento
   const emFila = useRef(0);
   const [processando, setProcessando] = useState(0);
   const [saindo, setSaindo] = useState(false);
+  const giro = useGiroDoAparelho();
 
   /** Sair só depois que a última foto estiver guardada (nenhuma fica para trás, fora do grupo dela) */
   async function pronto() {
@@ -135,9 +137,8 @@ export function CameraRapida({ atividadeId, marca, resolverQr, nomeDoEquipamento
     const video = videoRef.current;
     if (!guarda || !video || !video.videoWidth) return;
     toqueLeve();
-    const quadro = document.createElement("canvas");
-    quadro.width = video.videoWidth; quadro.height = video.videoHeight;
-    quadro.getContext("2d")?.drawImage(video, 0, 0, quadro.width, quadro.height);
+    // Foto em pé: com o celular deitado (app travado em retrato), o quadro sai girado como a foto foi tirada
+    const quadro = quadroEmPe(video, video.videoWidth, video.videoHeight, giroEfetivo(giro.current, anguloDaTela()));
     const id = novoClientId();
     const mini = document.createElement("canvas");
     const escala = 160 / Math.max(quadro.width, quadro.height);
