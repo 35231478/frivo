@@ -15,6 +15,7 @@ import { lerRegrasApp, REGRAS_PADRAO, type RegrasApp } from "@/lib/push/regras-a
 import { lerReembolsoConfig, type ReembolsoConfig } from "@/lib/reembolso/config";
 import { modoSimultaneas, SIMULTANEAS_PADRAO, type ModoSimultaneas } from "@/lib/tecnico/simultaneas";
 import { lerRegrasPrimeiroAcesso, regrasNoPadrao, type RegrasPrimeiroAcesso } from "@/lib/tecnico/primeiro-acesso";
+import { LOCAIS_EXTERNA_PADRAO, lerLocaisExterna, locaisNoPadrao } from "@/lib/tecnico/unidade-externa";
 
 /**
  * REEMBOLSO — a parte da política das despesas de campo que o app usa ao lançar: o limite por categoria (só avisa),
@@ -91,6 +92,11 @@ export interface ConfigApp {
   primeiroAcesso: RegrasPrimeiroAcesso;
   /** REEMBOLSO: a política das despesas no lançamento (limite por categoria, exige OS, exige foto) */
   politicaDespesas: PoliticaDespesasApp;
+  /**
+   * A31 (segunda rodada, item 12): as opções rápidas do Local da unidade externa (Telhado, Fachada...). Por empresa; nulo
+   * no banco = o padrão de fábrica, lista vazia = sem opções rápidas (o campo continua livre) — lib/tecnico/unidade-externa
+   */
+  locaisExterna: string[];
 }
 
 export const CONFIG_APP_PADRAO: ConfigApp = {
@@ -119,6 +125,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   pushRegras: { ...REGRAS_PADRAO },
   primeiroAcesso: lerRegrasPrimeiroAcesso(null),
   politicaDespesas: politicaDoApp(null),
+  locaisExterna: [...LOCAIS_EXTERNA_PADRAO],
 };
 
 /** Os campos de Configuracao (snake→camel do Prisma) que alimentam o ConfigApp. */
@@ -148,6 +155,8 @@ export interface ConfiguracaoApp {
   appPushRegras: unknown;
   /** A13: o primeiro acesso guiado (JSON; nulo = o padrão de fábrica) */
   appPrimeiroAcesso: unknown;
+  /** A31: as opções rápidas do Local da unidade externa (JSON; nulo = o padrão de fábrica) */
+  appLocaisExterna: unknown;
   /** REEMBOLSO: lida (não gravada) pelo app — a política vem de Financeiro › Despesas de campo */
   reembolsoConfig?: unknown;
 }
@@ -178,6 +187,7 @@ export const SELECT_CONFIG_APP = {
   appOsSimultaneas: true,
   appPushRegras: true,
   appPrimeiroAcesso: true,
+  appLocaisExterna: true,
 } as const;
 
 /** ConfigApp (chaves amigáveis) → payload de Configuracao (chaves app*) para o PUT /api/configuracoes. */
@@ -208,6 +218,8 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appPushRegras: lerRegrasApp(c.pushRegras),
     // A13: igual ao de fábrica fica nulo (a empresa segue o padrão, inclusive se ele mudar)
     appPrimeiroAcesso: regrasNoPadrao(lerRegrasPrimeiroAcesso(c.primeiroAcesso)) ? null : lerRegrasPrimeiroAcesso(c.primeiroAcesso),
+    // A31: idem — igual ao de fábrica fica nulo
+    appLocaisExterna: locaisNoPadrao(lerLocaisExterna(c.locaisExterna)) ? null : lerLocaisExterna(c.locaisExterna),
   };
 }
 
@@ -216,7 +228,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
  * Row ausente = todos os padrões (a linha é criada preguiçosamente em outro lugar).
  */
 export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undefined): ConfigApp {
-  if (!row) return { ...CONFIG_APP_PADRAO, pushRegras: { ...REGRAS_PADRAO }, primeiroAcesso: lerRegrasPrimeiroAcesso(null), politicaDespesas: politicaDoApp(null) };
+  if (!row) return { ...CONFIG_APP_PADRAO, pushRegras: { ...REGRAS_PADRAO }, primeiroAcesso: lerRegrasPrimeiroAcesso(null), politicaDespesas: politicaDoApp(null), locaisExterna: lerLocaisExterna(null) };
   const ou = (v: boolean | null | undefined, padrao: boolean) => (typeof v === "boolean" ? v : padrao);
   return {
     exibirDadosCliente: ou(row.appExibirDadosCliente, CONFIG_APP_PADRAO.exibirDadosCliente),
@@ -244,5 +256,6 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     pushRegras: lerRegrasApp(row.appPushRegras),
     primeiroAcesso: lerRegrasPrimeiroAcesso(row.appPrimeiroAcesso),
     politicaDespesas: politicaDoApp(row.reembolsoConfig),
+    locaisExterna: lerLocaisExterna(row.appLocaisExterna),
   };
 }

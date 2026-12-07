@@ -11,6 +11,7 @@ import { aplicarToque } from "@/lib/tecnico/aviso-cliente";
 import { aplicarMaterial, removerMaterialDaLista } from "@/lib/tecnico/materiais";
 import { aplicarComentario } from "@/lib/tecnico/comentarios";
 import { aplicarDesvincular } from "@/lib/tecnico/desvincular";
+import { OPS_EXTERNA, aplicarNoEquipamento } from "@/lib/tecnico/unidade-externa";
 import { orcamentoNaTela } from "@/lib/tecnico/precisa-orcamento";
 import { acompanhanteNaTela } from "@/lib/tecnico/acompanhante";
 import { decidirSituacao } from "@/lib/tecnico/situacao-equipamento";
@@ -30,7 +31,8 @@ const VAZIA: RespostaTela = { status: null, observacao: null, valor: null, unida
  * A17: o "Não usei material" recusado também — sem ele, o passo Materiais volta a pedir a confirmação.
  */
 // A1: a foto movida de grupo e o "Iniciar limpeza" recusados também (a tela mostra o grupo e o passo do servidor)
-export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento", "semMaterial", "fotoMomento", "iniciarLimpeza"]);
+// Item 12 (A30+A31): a unidade externa recusada também (a tela mostra a ligação, os dados e as fotos do servidor)
+export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento", "semMaterial", "fotoMomento", "iniciarLimpeza", ...OPS_EXTERNA]);
 
 /** ΔT e afins: refaz no aparelho, a partir das leituras do equipamento (a mesma regra do servidor). */
 export function comCalculadas(itens: ItemTela[], respostas: Record<string, RespostaTela>): Record<string, RespostaTela> {
@@ -274,6 +276,16 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     // grava no cadastro sem foto)
     case "fotoCadastroEquipamento":
       return mudarEquip(op.equipamentoId, (e) => (e.equipamento.fotoCadastroLocal ? e : { ...e, equipamento: { ...e.equipamento, fotoCadastroLocal: op.dados.dataUrl } }));
+
+    // Item 12 (A30+A31): a unidade externa (a ligação, os dados do split 1 para 1 e as fotos) vale já na tela, sem sinal
+    // também; a mesma aplicação vale para os equipamentos da unidade fora da OS (lib/tecnico/unidade-externa › unidadeNaTela)
+    case "ligarExterna":
+    case "unidadeExterna":
+    case "fotoExterna":
+      return { ...x, equipamentos: x.equipamentos.map((e) => {
+        const equipamento = aplicarNoEquipamento(e.equipamento, op);
+        return equipamento === e.equipamento ? e : { ...e, equipamento };
+      }) };
 
     // T5: desvinculado da OS (sem sinal também): sai na hora; no "mover", o que tinha vai para o outro equipamento
     case "desvincularEquipamento":

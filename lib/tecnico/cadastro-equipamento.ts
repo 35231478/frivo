@@ -9,7 +9,7 @@
  */
 import { z } from "zod";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
-import { colunasDaExterna, externaDoCadastro, unidadeExternaSchema } from "@/lib/equipamento-externa";
+import { colunasDaExterna, colunasExtrasDaExterna, externaDoCadastro, unidadeExternaSchema } from "@/lib/equipamento-externa";
 import type { EquipamentoInfo } from "@/lib/tecnico/offline/tipos";
 
 /** Fotos do cadastro: a do equipamento (capa), a da etiqueta e mais uma */
@@ -34,6 +34,9 @@ export const cadastroEquipamentoSchema = z.object({
   modelo: texto(120),
   numeroSerie: texto(80),
   capacidade: texto(40),
+  /** A31 (item 12): fluido e tensão — os campos que a etiqueta da condensadora traz (o cadastro do escritório já tem) */
+  fluido: texto(40),
+  tensao: texto(40),
   setor: texto(80),
   ambiente: texto(80),
   /** Data URLs: [0] = o equipamento (capa), depois a etiqueta */
@@ -97,7 +100,8 @@ export function apresentarCadastro(d: CadastroEquipamento, tipos: readonly TipoC
     // Os mesmos campos que o servidor manda (lib/execucao/dados › apresentarEquipamento)
     marca: limpo(d.marca), modelo: limpo(d.modelo), capacidade: limpo(d.capacidade), setor: limpo(d.setor), ambiente: limpo(d.ambiente),
     tipoChave: d.tipo.startsWith("custom:") ? null : d.tipo,
-    externa: externaDoCadastro(colunasDaExterna(d.externa)),
+    // Item 12: capacidade, fluido e tensão da externa só quando o cadastro os trouxe (sem eles, o objeto de sempre)
+    externa: externaDoCadastro({ ...colunasDaExterna(d.externa), ...(d.externa?.capacidade || d.externa?.fluido || d.externa?.tensao ? colunasExtrasDaExterna(d.externa) : {}) }),
     ligadaAId: d.ligadaAId ?? null,
   };
 }

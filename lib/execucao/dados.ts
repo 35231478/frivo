@@ -31,6 +31,8 @@ export const SELECT_EQUIP_EXECUCAO = {
   projeto: { select: { id: true, numero: true } },
   // T3 (17, campo 05/12): a unidade externa (split 1 para 1) e a condensadora a que ele está ligado (multi-split/VRF)
   externaMarca: true, externaModelo: true, externaNumeroSerie: true, externaLocal: true, ligadaAId: true,
+  // Item 12 (A30+A31): a capacidade, o fluido e a tensão da externa (as fotos vão à parte: só os endereços)
+  externaCapacidade: true, externaFluido: true, externaTensao: true,
 } as const;
 
 type EquipBanco = {
@@ -43,6 +45,7 @@ type EquipBanco = {
   projeto?: { id: string; numero: string } | null;
   /** A unidade externa e a ligação; ausentes nos selects antigos */
   externaMarca?: string | null; externaModelo?: string | null; externaNumeroSerie?: string | null; externaLocal?: string | null;
+  externaCapacidade?: string | null; externaFluido?: string | null; externaTensao?: string | null;
   ligadaAId?: string | null;
 };
 

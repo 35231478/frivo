@@ -88,7 +88,15 @@ export interface EquipamentoInfo {
   ligadaAId?: string | null;
   /** Item 7 (2ª rodada): a foto do cadastro tirada NESTE aparelho ("Adicionar foto"), ainda na fila; ausente = nenhuma */
   fotoCadastroLocal?: string | null;
+  /**
+   * Item 12 (2ª rodada, A30+A31): as fotos da unidade externa guardadas NESTE equipamento (a interna do split 1 para 1,
+   * ou a própria condensadora): as do servidor (o endereço da rota do app) e as tiradas no aparelho, ainda na fila.
+   * Ausente = nenhuma (ou retrato antigo)
+   */
+  fotosExterna?: FotoExterna[];
 }
+/** Uma foto da unidade externa: `src` = a rota do app (servidor) ou a imagem guardada no aparelho (`pendente`) */
+export interface FotoExterna { src: string; clientId?: string | null; pendente?: boolean }
 export interface EquipamentoUnidade extends EquipamentoInfo {
   tipoEquipamentoId: string | null;
   qr: { tokenPublico: string; codigo: string } | null;

@@ -18,7 +18,7 @@ import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import {
   MSG_CADASTRO_DESLIGADO, MSG_SEM_UNIDADE, SERIE_MIN, apresentarCadastro, type CadastroCampo, type CadastroEquipamento, type TipoCadastro,
 } from "@/lib/tecnico/cadastro-equipamento";
-import { colunasDaExterna } from "@/lib/equipamento-externa";
+import { colunasDaExterna, colunasExtrasDaExterna } from "@/lib/equipamento-externa";
 import { condensadoraDoCliente } from "@/lib/equipamento-externa-server";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
@@ -167,8 +167,10 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
         // Marca e modelo são opcionais em campo (nem toda etiqueta está legível): ficam em branco
         marca: limpo(d.marca) ?? "", modelo: limpo(d.modelo) ?? "",
         numeroSerie, capacidade: limpo(d.capacidade), setor, localizacao,
+        // A31 (item 12): fluido e tensão (a etiqueta da condensadora traz) e, no split 1 para 1, os da externa
+        fluido: limpo(d.fluido), tensao: limpo(d.tensao),
         fotos: fotos.fotos, observacoesTecnicas: MARCA_CADASTRO_CAMPO,
-        ...colunasDaExterna(d.externa), ligadaAId,
+        ...colunasDaExterna(d.externa), ...colunasExtrasDaExterna(d.externa), ligadaAId,
       },
     });
     // T5: vinculado em campo, por quem cadastrou (ele desvincula; o previsto pelo escritório, não)

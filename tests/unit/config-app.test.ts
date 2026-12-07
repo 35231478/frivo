@@ -49,13 +49,15 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
         },
         textoLgpd: null,
       },
+      // A31 (item 12): as opções rápidas do Local da unidade externa — o padrão de fábrica
+      locaisExterna: ["Telhado", "Fachada", "Sacada", "Casa de máquinas", "Área técnica"],
     });
   });
 
-  it("SELECT_CONFIG_APP cobre exatamente as 22 colunas app* (+ a regra das notificações e a do primeiro acesso)", () => {
+  it("SELECT_CONFIG_APP cobre exatamente as 22 colunas app* (+ a regra das notificações, a do primeiro acesso e os locais da externa)", () => {
     expect(Object.keys(SELECT_CONFIG_APP).sort()).toEqual([
       "appAlertaAndamentoHoras", "appAvisarCliente", "appCadastrarEquipamento", "appConclusaoObrigatoria", "appDesvincularEquipamento", "appEsconderValores", "appExibirContatosCliente", "appExibirDadosCliente",
-      "appExigirLocalizacao", "appFotoSomenteCamera", "appFotosGeraisLimite", "appLancarDespesas", "appMarcaDagua", "appMarcaDaguaCoordenadas",
+      "appExigirLocalizacao", "appFotoSomenteCamera", "appFotosGeraisLimite", "appLancarDespesas", "appLocaisExterna", "appMarcaDagua", "appMarcaDaguaCoordenadas",
       "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appOQueLevar", "appOsSimultaneas", "appPerguntarPresentes", "appPrimeiroAcesso", "appPushRegras", "appRaioChegadaM", "appRastrearLocalizacao", "appUmDispositivo",
     ]);
     expect(Object.values(SELECT_CONFIG_APP).every((v) => v === true)).toBe(true);
