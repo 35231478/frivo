@@ -266,7 +266,7 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
       <label className="block text-sm font-semibold text-ink">
         {rotulo}{obrigatoria && <span className="text-atrasado ml-0.5">*</span>}
       </label>
-      <textarea ref={campo} value={texto} rows={linhas} maxLength={maxLength} disabled={desabilitado} autoFocus={autoFocus} placeholder={placeholder ?? "Escreva, dite ou grave um áudio"}
+      <textarea ref={campo} value={texto} rows={linhas} maxLength={maxLength} disabled={desabilitado} autoFocus={autoFocus} placeholder={placeholder ?? (gravar ? "Escreva, dite ou grave um áudio" : ditar ? "Escreva ou dite" : "Escreva")}
         onChange={(e) => { setTexto(e.target.value); aoDigitar?.(e.target.value); }} onBlur={(e) => salvar(e.target.value)} aria-label={rotulo}
         data-cresce={crescer || undefined}
         className={cn("w-full rounded-card border border-surface-border px-3 py-2.5 text-base focus:outline-none focus:ring-4 focus:ring-primary-500/20 disabled:bg-surface-alt", crescer && "resize-none overflow-hidden")} />
@@ -279,8 +279,8 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
           </button>
         )}
         {!online && !ditar && (
-          <span className="text-xs text-ink-muted">
-            {gravar ? "Sem sinal: grave um áudio ou digite (o áudio sobe quando o sinal voltar)." : "Sem sinal: digite (o ditado volta quando houver sinal)."}
+          <span className="text-xs text-ink-muted" data-sem-sinal-obs>
+            {gravar ? "Sem sinal: texto ou áudio." : "Sem sinal: só texto."}
           </span>
         )}
       </div>

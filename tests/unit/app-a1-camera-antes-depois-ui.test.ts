@@ -99,7 +99,8 @@ async function foto(input: Element | null) {
 const etapa = () => $("[data-etapas-equipamento] [aria-selected=true]")?.getAttribute("data-etapa");
 const fila = () => banco.fila();
 const fotosNaFila = async () => (await fila()).filter((o: any) => o.tipo === "foto").map((o: any) => o.dados.momento);
-const contagem = (m: string) => texto($(`[data-contagem-grupo=${m}]`));
+/** g3-51: com 0 fotos o número não aparece (só o título e "Sem fotos") */
+const contagem = (m: string) => ($(`[data-contagem-grupo=${m}]`) ? texto($(`[data-contagem-grupo=${m}]`)) : $(`[data-grupo-vazio=${m}]`) ? "0" : "?");
 const camera = () => $("[data-camera-equipamento]");
 const disparar = () => foto($("[data-camera-equipamento] input[data-foto-input]"));
 
@@ -139,8 +140,9 @@ describe("uma câmera por equipamento; o grupo vem do passo", () => {
     expect($$("[data-etapas-equipamento] [role=tab]").map((t) => texto(t))).toEqual(["Fotos", "Checklist e medições"]);
     expect(etapa()).toBe("antesDepois");
     expect([contagem("ANTES"), contagem("DEPOIS")]).toEqual(["0", "0"]);
-    expect(texto($("[data-grupo-fotos=ANTES] h2"))).toBe("Antes 0");
-    expect(texto($("[data-grupo-fotos=DEPOIS] h2"))).toBe("Depois 0");
+    expect(texto($("[data-grupo-fotos=ANTES] h2"))).toBe("Antes");
+    expect(texto($("[data-grupo-fotos=DEPOIS] h2"))).toBe("Depois");
+    expect(texto($("[data-grupo-vazio=ANTES]"))).toBe("Sem fotos");
     // uma câmera só: nenhuma câmera nos grupos, a do rodapé diz para onde vai a foto
     expect($$("[data-painel-etapa=antesDepois] [data-foto-input], [data-painel-etapa=antesDepois] [data-botao-camera]")).toEqual([]);
     expect($$("[data-camera-equipamento]").length).toBe(1);

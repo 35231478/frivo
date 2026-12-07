@@ -222,7 +222,7 @@ describe("⋯ do equipamento", () => {
     await clicar($("[data-mais-acoes-equipamento]"));
     // Item 12 + A24/A30: os dados da unidade externa seguem a correção do cadastro da empresa (de fábrica: com
     // conferência), sem pedir "Equipamentos › Editar" — o item "Unidade externa" aparece (só com os dados)
-    expect($$("[data-menu-equipamento] button").map((b) => texto(b))).toEqual(["Materiais deste equipamento", "Marcar como não atendido", "Unidade externa"]);
+    expect($$("[data-menu-equipamento] button").map((b) => texto(b))).toEqual(["Materiais deste equipamento", "Não atendido", "Unidade externa"]);
     for (const b of $$("[data-menu-equipamento] button")) expect(b.className).toContain("touch-target");
     await clicar($("[data-abrir-materiais-equipamento]"));
     expect($("[data-materiais='eqA'] [data-novo-material]")).toBeTruthy();
