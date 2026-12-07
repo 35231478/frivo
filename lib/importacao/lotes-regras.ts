@@ -119,6 +119,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   alteracoesCampo: "dados alterados em campo",
   // A17: o produto carregado no veículo ("Carregado" do "O que levar") não é apagado pelo desfazer
   transferencias: "carregados no veículo",
+  // Fotos do veículo pelo app: o veículo (e o colaborador) com pedido de fotos não é apagado pelo desfazer
+  pedidosFotos: "pedidos de fotos do veículo", pedidosFotosVeiculo: "pedidos de fotos do veículo",
 };
 
 export const nomeVinculo = (campo: string) =>
