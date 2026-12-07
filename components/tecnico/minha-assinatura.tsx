@@ -13,7 +13,18 @@ import { cn } from "@/lib/utils";
 
 const URL_ASSINATURA = "/api/tecnico/assinatura";
 const LEGENDA_ASSINATURA = "Vai no relatório, em “Executado por”.";
-const MSG_SEM_SINAL_ASSINATURA = "Sem sinal: a assinatura fica para quando o sinal voltar.";
+/** g4-35: o salvar é só com sinal (nada vai para a fila); o desenho fica no quadro para tentar de novo */
+export const MSG_SEM_SINAL_ASSINATURA = "Sem sinal. Tente de novo quando o sinal voltar.";
+/** g4-36: o mesmo "Sem sinal" do resto do app */
+export const MSG_SEM_SINAL_VER_ASSINATURA = "Sem sinal.";
+
+/**
+ * g4-35: o desenho ainda não salvo (sem sinal, ou o técnico saiu da tela antes de salvar) fica na memória do app e
+ * volta ao quadro quando a tela abre de novo. Salvou: some. Recarregar o app limpa (a assinatura nunca foi enviada).
+ */
+let rascunhoAssinatura: unknown[] | null = null;
+/** Os testes limpam o rascunho entre um caso e outro */
+export function esquecerRascunhoAssinatura() { rascunhoAssinatura = null; }
 
 /**
  * T2 (22) — Perfil › "Minha assinatura": o colaborador desenha a assinatura UMA vez (e refaz quando quiser). É a mesma
@@ -41,7 +52,7 @@ export function MinhaAssinatura({ onSalva }: {
   if (estado.erro) {
     return (
       <section className={cn(CARTAO, "p-4 space-y-1")} data-minha-assinatura-erro>
-        <p className="text-sm text-ink-muted">Sem conexão para mostrar agora.</p>
+        <p className="text-sm text-ink-muted">{MSG_SEM_SINAL_VER_ASSINATURA}</p>
         <button type="button" onClick={() => setTentativa((n) => n + 1)} className="-ml-1 text-sm font-semibold text-primary-700 inline-flex items-center gap-1 px-1 touch-target">
           <RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo
         </button>
@@ -70,7 +81,18 @@ export function MinhaAssinatura({ onSalva }: {
 function QuadroMinhaAssinatura({ onSalva, onCancelar }: { onSalva: (assinatura: string) => void; onCancelar?: () => void }) {
   const quadro = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(quadro);
-  const [vazio, setVazio] = useState(true);
+  const [vazio, setVazio] = useState(rascunhoAssinatura === null);
+  // g4-35: volta o desenho não salvo; ao sair da tela, guarda o que estiver no quadro (salvo: nada a guardar)
+  const salvou = useRef(false);
+  useEffect(() => {
+    const q = quadro.current;
+    if (q && rascunhoAssinatura?.length) {
+      try { q.fromData(rascunhoAssinatura as ReturnType<SignatureCanvas["toData"]>); } catch { rascunhoAssinatura = null; setVazio(true); }
+    }
+    return () => {
+      try { if (q) rascunhoAssinatura = salvou.current || q.isEmpty() ? null : q.toData(); } catch { /* quadro já desmontado */ }
+    };
+  }, []);
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   async function salvar() {
@@ -82,6 +104,8 @@ function QuadroMinhaAssinatura({ onSalva, onCancelar }: { onSalva: (assinatura: 
       const r = await fetch(URL_ASSINATURA, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ assinatura }) });
       const d = await r.json().catch(() => null);
       if (!r.ok) { setErro(d?.erro ?? MSG_MINHA_ASSINATURA); return; }
+      salvou.current = true;
+      rascunhoAssinatura = null;
       toast("Assinatura salva.");
       onSalva(assinatura);
     } catch {
@@ -104,7 +128,7 @@ function QuadroMinhaAssinatura({ onSalva, onCancelar }: { onSalva: (assinatura: 
       {erro && <p role="alert" className="text-sm text-atrasado" data-erro-minha-assinatura>{erro}</p>}
       <div className={cn("grid gap-2", onCancelar ? "grid-cols-2" : "grid-cols-1")}>
         {onCancelar && (
-          <button type="button" onClick={onCancelar} disabled={gravando} className="rounded-card border border-surface-border bg-white text-ink min-h-[48px] py-3 text-base font-semibold touch-target">Cancelar</button>
+          <button type="button" onClick={() => { quadro.current?.clear(); onCancelar(); }} disabled={gravando} className="rounded-card border border-surface-border bg-white text-ink min-h-[48px] py-3 text-base font-semibold touch-target">Cancelar</button>
         )}
         <button type="button" onClick={salvar} disabled={gravando || vazio} data-salvar-minha-assinatura
           className="rounded-card bg-primary-600 text-white min-h-[48px] py-3 text-base font-bold disabled:opacity-40 touch-target">Salvar assinatura</button>
