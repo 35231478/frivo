@@ -45,6 +45,8 @@ import { rotuloComum, textoItensComuns } from "@/lib/relatorio-os/checklist-comu
 import { ROTULO_SITUACAO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 import { CAMPOS_PRODUTO_APLICADO } from "@/lib/relatorio-os/modelos";
+import type { PessoaQueAtendeu } from "@/lib/relatorio-os/quem-atendeu";
+import { alturaQuemAtendeu, desenharQuemAtendeu, type QuemAtendeuPdf } from "@/lib/pdf/quem-atendeu";
 
 /** Teto de fotos do PDF guardado no armazenamento: a visita grande do teste de campo (99 fotos) cabe com folga */
 export const MAX_FOTOS_PDF = 400;
@@ -78,6 +80,11 @@ export interface DadosRelatorioAtividadePdf {
   conteudo?: ConteudoAtividade | null;
   /** R4: o código de verificação e o endereço completo do original (o link do relatório), que vira o QR */
   verificacao?: { codigo: string; url: string | null } | null;
+  /**
+   * Anotação 07/12: "Quem atendeu" (foto, nome e função de cada presente), no lugar da linha "Equipe". `fotos`: a foto
+   * de perfil redonda (data URL PNG) de quem tem uma; `equipe`: o nome da equipe da atividade
+   */
+  quemAtendeu?: { pessoas: PessoaQueAtendeu[]; fotos: Record<string, string>; equipe: string | null } | null;
   numero: string;
   geradoEm: Date;
 }
@@ -548,9 +555,20 @@ export async function gerarRelatorioAtividadePdf(x: DadosRelatorioAtividadePdf, 
   // relato, no resumo; sem ele, como antes. Revisão do relatório ao cliente: com o conteúdo, o serviço executado, a
   // equipe (nomes) e quem acompanhou no local, como na página
   const ex = c?.execucao;
+  // Anotação 07/12: com as pessoas, o bloco "Quem atendeu" (foto, nome e função) no lugar da linha "Equipe"
+  const pessoas = c ? x.quemAtendeu?.pessoas ?? [] : [];
+  const comFoto = !!c?.fotoQuemAtendeu;
+  const fotosPessoas = new Map<string, PDFImage>();
+  if (comFoto) {
+    await Promise.all(pessoas.map(async (p) => {
+      const img = await embutirFoto(pdf, x.quemAtendeu?.fotos[p.tecnicoId] ?? null);
+      if (img) fotosPessoas.set(p.tecnicoId, img);
+    }));
+  }
+  const quem: QuemAtendeuPdf | null = pessoas.length ? { pessoas, equipe: x.quemAtendeu?.equipe ?? null, comFoto, fotos: fotosPessoas } : null;
   const campos = c ? [
     ...(ex?.servico ? [{ rotulo: "Serviço", valor: ex.servico }] : []),
-    ...(ex?.equipe ? [{ rotulo: "Equipe", valor: ex.equipe }] : []),
+    ...(ex?.equipe && !quem ? [{ rotulo: "Equipe", valor: ex.equipe }] : []),
     ...(c.acompanhante ? [{ rotulo: "Acompanhou no local", valor: [c.acompanhante.nome, c.acompanhante.funcao].filter(Boolean).join(", ") }] : []),
   ] : [
     { rotulo: "Técnico", valor: a.tecnico?.nome ?? "-" },
@@ -572,10 +590,11 @@ export async function gerarRelatorioAtividadePdf(x: DadosRelatorioAtividadePdf, 
   // um relato longo, as últimas linhas dele descem junto
   const fecho = 12 + Math.max(alturaResponsavelTecnico(responsavel, assinaturaResp), x.aceite ? alturaAssinaturas(assinaturaCliente) : 0) + (x.verificacao ? 70 : 0);
   const alturaTexto = (nLinhas: number) => (nLinhas ? nLinhas * TAM_TEXTO * 1.45 + 6 : 0);
-  d.manterJunto(ALTURA_SECAO + d.alturaCampos(campos, { colunas: 2 }) + alturaTexto(linhasTexto.length) + fecho);
+  d.manterJunto(ALTURA_SECAO + d.alturaCampos(campos, { colunas: 2 }) + alturaQuemAtendeu(d, quem) + alturaTexto(linhasTexto.length) + fecho);
 
   d.secao(n++, "Execução técnica");
   d.campos(campos, { colunas: 2 });
+  desenharQuemAtendeu(d, quem);
   if (linhasTexto.length) {
     const cauda = linhasTexto.slice(-LINHAS_COM_O_FECHO);
     const corpo = linhasTexto.slice(0, linhasTexto.length - cauda.length);

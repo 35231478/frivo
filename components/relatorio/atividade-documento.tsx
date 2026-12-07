@@ -10,6 +10,9 @@ import { CartoesEquipamentos, NumeroEquipamento } from "./cartao-equipamento";
 import { PRESO_AO_SEGUINTE, SEM_QUEBRA } from "./fotos-relatorio";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
 import { BlocoResponsavelTecnico } from "./responsavel-tecnico";
+import { QuemAtendeu } from "./quem-atendeu";
+import type { PessoaQueAtendeu } from "@/lib/relatorio-os/quem-atendeu";
+import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { responsavelTecnico } from "@/lib/relatorio-os/responsavel-tecnico";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 import { montarConteudoAtividade, type ConteudoAtividade, type LinhaResumo } from "@/lib/relatorio-os/conteudo-atividade";
@@ -47,6 +50,11 @@ export interface AtividadeDocumentoProps {
   conteudo?: ConteudoAtividade;
   /** R4: o código de verificação (o mesmo impresso no PDF, junto do QR que abre este link) */
   verificacao?: { codigo: string } | null;
+  /**
+   * Anotação 07/12: "Quem atendeu" (foto, nome e função de cada presente). `pessoas` vem de todos os executores,
+   * mesmo com o "Executado por" desligado; `fotos` = a URL da foto de perfil de quem tem uma
+   */
+  quemAtendeu?: { pessoas: PessoaQueAtendeu[]; fotos: Record<string, string> } | null;
 }
 
 
@@ -197,11 +205,13 @@ function ProdutoAplicado({ conteudo: c }: { conteudo: ConteudoAtividade }) {
  * Revisão do relatório ao cliente (REL-4453): a "Execução técnica" diz o serviço executado (uma vez), a equipe com os
  * nomes e quem acompanhou no local; o questionário e as fotos da atividade seguem embaixo, sem repetir o título
  */
-function ExecucaoTecnica({ atividade, conteudo: c }: { atividade: AtividadeSecao; conteudo: ConteudoAtividade }) {
+function ExecucaoTecnica({ atividade, conteudo: c, quem }: { atividade: AtividadeSecao; conteudo: ConteudoAtividade; quem: AtividadeDocumentoProps["quemAtendeu"] }) {
   const e = c.execucao;
+  // Anotação 07/12: com as pessoas, o bloco "Quem atendeu" (foto, nome e função) no lugar da linha de nomes
+  const pessoas = quem?.pessoas ?? [];
   const campos = [
     { rotulo: "Serviço", valor: e.servico, dado: "servico" },
-    { rotulo: "Equipe", valor: e.equipe, dado: "equipe" },
+    { rotulo: "Equipe", valor: pessoas.length ? null : e.equipe, dado: "equipe" },
     { rotulo: "Acompanhou no local", valor: c.acompanhante && [c.acompanhante.nome, c.acompanhante.funcao].filter(Boolean).join(", "), dado: "acompanhante" },
   ].filter((x) => x.valor);
   return (
@@ -214,6 +224,7 @@ function ExecucaoTecnica({ atividade, conteudo: c }: { atividade: AtividadeSecao
           ))}
         </dl>
       )}
+      <QuemAtendeu pessoas={pessoas} equipe={atividade.equipe?.nome ? rotuloEquipe(atividade.equipe.nome) : null} comFoto={c.fotoQuemAtendeu} fotos={quem?.fotos ?? {}} />
       <SecaoAtividade atividade={atividade} semHorasERelato semCabecalho />
       <ObservacaoTecnico conteudo={c} />
     </div>
@@ -234,7 +245,7 @@ function Conclusao({ conteudo: c }: { conteudo: ConteudoAtividade }) {
   );
 }
 
-export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adicionais = [], fotosServico = [], numero, materiais = [], aceite = null, executadoPor = [], conteudo: pronto, verificacao = null }: AtividadeDocumentoProps) {
+export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adicionais = [], fotosServico = [], numero, materiais = [], aceite = null, executadoPor = [], conteudo: pronto, verificacao = null, quemAtendeu = null }: AtividadeDocumentoProps) {
   // Sem o conteúdo pronto, o mesmo cálculo (e os blocos na ordem do resumo); com ele, os blocos já vêm na ordem
   const montado = pronto ? null : montarConteudoAtividade({ tipoOs: atividade.tipoOs ?? null, atividade, cliente: os.cliente, unidade: os.unidade ?? null, blocos: equipamentos });
   const conteudo: ConteudoAtividade = pronto ?? montado!;
@@ -270,7 +281,7 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
 
       {/* Na impressão, a "Execução técnica", a conclusão e o "Responsável técnico" vão juntos: o fecho nunca cai sozinho na última folha */}
       <div style={{ breakInside: "avoid", pageBreakInside: "avoid" }} data-execucao-com-fecho>
-        <ExecucaoTecnica atividade={atividade} conteudo={conteudo} />
+        <ExecucaoTecnica atividade={atividade} conteudo={conteudo} quem={quemAtendeu} />
 
         <Conclusao conteudo={conteudo} />
 
