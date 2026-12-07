@@ -139,11 +139,23 @@ describe.skipIf(!URL)("SQL de produção: PMOC — ocorrências (PostgreSQL real
   it("o resultado é EXATAMENTE o que o Prisma espera: colunas, índices e chaves da tabela nova", () => {
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
-    // As colunas que um arquivo POSTERIOR acrescentou (não são deste): as ocorrências automáticas (2027-03-13)
-    const depois = ["vista_em ", "situacao_manual "];
-    const semDepois = (t: string) => t.split("\n").filter((l) => !depois.some((c) => l.startsWith(c))).join("\n");
+    // O que um arquivo POSTERIOR mudou nesta tabela (não é deste): as ocorrências automáticas (2027-03-13) e as
+    // Ocorrências A34 (colunas, o "pmoc_id" anulável, 2 índices e 4 chaves; o resultado final é conferido com o Prisma
+    // em a34-sql.test.ts)
+    const depois = [
+      "vista_em ", "situacao_manual ",
+      "tipo ", "cliente_id ", "unidade_id ", "etapa ", "etapa_em ", "dispensada_em ", "dispensa_motivo ", "dispensada_por_id ",
+      "confirmar_os_id ", "confirmar_em ", "reincidente_de_id ", "indicada_por_tecnico_id ", "chave_origem ", "responsaveis ",
+      "escalonada_em ", "lembrete_em ",
+      "pmoc_ocorrencias_chave_origem_key ", "pmoc_ocorrencias_empresa_id_tipo_etapa_idx ",
+      "pmoc_ocorrencias_cliente_id_fkey ", "pmoc_ocorrencias_unidade_id_fkey ", "pmoc_ocorrencias_confirmar_os_id_fkey ", "pmoc_ocorrencias_reincidente_de_id_fkey ",
+    ];
+    const semDepois = (t: string) => t.split("\n")
+      .filter((l) => !depois.some((c) => l.startsWith(c) || l.startsWith(`CREATE UNIQUE INDEX ${c}`) || l.startsWith(`CREATE INDEX ${c}`)))
+      .map((l) => (l.startsWith("pmoc_id text text YES ") ? l.replace("pmoc_id text text YES ", "pmoc_id text text NO ") : l)) // A34: DROP NOT NULL
+      .join("\n");
     expect(colunas(SCHEMA)).toBe(semDepois(colunas(PRISMA)));
-    for (const f of [indices, chaves]) expect(f(SCHEMA)).toBe(f(PRISMA));
+    for (const f of [indices, chaves]) expect(f(SCHEMA)).toBe(semDepois(f(PRISMA)));
     expect(indices(SCHEMA).split("\n")).toHaveLength(6); // a chave primária e os 5 do arquivo
     expect(chaves(SCHEMA)).toContain("pmoc_ocorrencias_pmoc_id_fkey FOREIGN KEY (pmoc_id) REFERENCES pmocs(id) ON UPDATE CASCADE ON DELETE CASCADE");
     expect(chaves(SCHEMA)).toContain("pmoc_ocorrencias_ordem_servico_id_fkey FOREIGN KEY (ordem_servico_id) REFERENCES ordens_servico(id) ON UPDATE CASCADE ON DELETE SET NULL");
