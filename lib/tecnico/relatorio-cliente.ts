@@ -7,9 +7,12 @@
  */
 import type { RelatorioRetrato } from "@/lib/tecnico/offline/tipos";
 
-/** A mensagem pronta (sem o nome do cliente: o app não depende de "Exibir dados do cliente") */
+/**
+ * A mensagem pronta (sem o nome do cliente: o app não depende de "Exibir dados do cliente"). g4-44: sem artigo antes do
+ * nome da empresa nem do número (o prefixo da OS é configurável) e sem "visita técnica" (vale para qualquer empresa)
+ */
 export function mensagemRelatorio(r: Pick<RelatorioRetrato, "empresa" | "osNumero">, url: string): string {
-  return `Olá! Segue o relatório da visita técnica da ${r.empresa} (${r.osNumero}): ${url}`;
+  return `Olá! Segue o relatório ${r.osNumero} (${r.empresa}): ${url}`;
 }
 
 /** Link do WhatsApp: com o número do cliente (DDI 55 quando falta) ou, sem número válido, para escolher o contato */
