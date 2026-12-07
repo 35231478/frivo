@@ -205,7 +205,7 @@ export function ajustarAltura(campo: HTMLTextAreaElement | null) {
   if (campo.scrollHeight) campo.style.height = `${campo.scrollHeight}px`;
 }
 
-export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotulo = "Observação", obrigatoria, desabilitado, placeholder, autoFocus, linhas = 2, maxLength, crescer }: {
+export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotulo = "Observação", obrigatoria, desabilitado, placeholder, autoFocus, linhas = 2, maxLength, crescer, dica }: {
   valor: string; onSalvar: (texto: string) => void;
   /** A cada letra (para habilitar um botão sem esperar sair do campo) */
   aoDigitar?: (texto: string) => void;
@@ -215,6 +215,7 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
   /** Altura do campo, em linhas (o resumo automático da conclusão aparece inteiro para conferir) */ linhas?: number;
   /** Campo curto ("O que precisa"): o limite de letras ao digitar */ maxLength?: number;
   /** Item 9: o campo cresce com o texto (começa em `linhas`) */ crescer?: boolean;
+  /** O (i) da folha, ao lado do rótulo */ dica?: React.ReactNode;
 }) {
   const [texto, setTexto] = useState(valor);
   const [gravando, setGravando] = useState(0); // segundos (0 = parado)
@@ -263,9 +264,19 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
   return (
     // T1 (19): digitado e ainda não gravado (a saída da tela pergunta antes)
     <div className="space-y-2" data-observacao-voz data-rascunho={rascunho || undefined}>
-      <label className="block text-sm font-semibold text-ink">
-        {rotulo}{obrigatoria && <span className="text-atrasado ml-0.5">*</span>}
-      </label>
+      {dica ? (
+        // g3-21: o (i) ao lado do rótulo, não numa linha só para ele
+        <div className="flex items-center justify-between gap-2">
+          <label className="block text-sm font-semibold text-ink">
+            {rotulo}{obrigatoria && <span className="text-atrasado ml-0.5">*</span>}
+          </label>
+          {dica}
+        </div>
+      ) : (
+        <label className="block text-sm font-semibold text-ink">
+          {rotulo}{obrigatoria && <span className="text-atrasado ml-0.5">*</span>}
+        </label>
+      )}
       <textarea ref={campo} value={texto} rows={linhas} maxLength={maxLength} disabled={desabilitado} autoFocus={autoFocus} placeholder={placeholder ?? (gravar ? "Escreva, dite ou grave um áudio" : ditar ? "Escreva ou dite" : "Escreva")}
         onChange={(e) => { setTexto(e.target.value); aoDigitar?.(e.target.value); }} onBlur={(e) => salvar(e.target.value)} aria-label={rotulo}
         data-cresce={crescer || undefined}

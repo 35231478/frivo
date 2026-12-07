@@ -773,9 +773,9 @@ export function ModalNaoAtendido({ motivoAtual, onFechar, onMarcar }: { motivoAt
   const folha = (
     <Modal aberto folha titulo="Não atendido" onFechar={fechar} tamanho="sm">
       <div className="space-y-3" data-modal-nao-atendido>
-        {/* A18 (varredura): a explicação vai para o (i) */}
-        <p className="flex justify-end -mb-2"><Dica rotulo="Não atendido" texto="O registrado fica guardado; o equipamento sai como “não atendido” no relatório." lado="esquerda" /></p>
-        <ObservacaoVoz rotulo="Motivo" obrigatoria valor={motivo} onSalvar={setMotivo} aoDigitar={setMotivo} />
+        {/* A18 (varredura): a explicação vai para o (i); g3-21: ao lado do rótulo Motivo, não numa linha só para ele */}
+        <ObservacaoVoz rotulo="Motivo" obrigatoria valor={motivo} onSalvar={setMotivo} aoDigitar={setMotivo}
+          dica={<Dica rotulo="Não atendido" texto="O registrado fica guardado; o equipamento sai como “não atendido” no relatório." lado="esquerda" />} />
         <button type="button" disabled={!pronto || gravando} data-confirmar-nao-atendido className="w-full rounded-card bg-ink text-white py-3 font-semibold disabled:opacity-40 touch-target"
           onClick={async () => { setGravando(true); try { await onMarcar(motivo.trim()); } finally { setGravando(false); } }}>Marcar como não atendido</button>
         {/* g3-20: sem "Informe o motivo para marcar." (o asterisco do Motivo já diz) */}

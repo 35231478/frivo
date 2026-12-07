@@ -229,7 +229,11 @@ describe("⋯ do equipamento", () => {
     await clicar($("[role=dialog] button[aria-label*='echar']"));
     await clicar($("[data-mais-acoes-equipamento]"));
     await clicar($("[data-nao-atendido]"));
-    expect(texto($("[role=dialog]"))).toContain("Informe o motivo");
+    // g3-20: sem "Informe o motivo para marcar." (o asterisco do Motivo já diz); g3-21: o (i) ao lado do rótulo Motivo
+    expect(texto($("[role=dialog]"))).not.toContain("Informe o motivo");
+    const rotuloMotivo = $("[data-modal-nao-atendido] label")!;
+    expect(texto(rotuloMotivo)).toBe("Motivo*");
+    expect(rotuloMotivo.parentElement!.querySelector("[data-dica]")!.getAttribute("aria-label")).toBe("Ajuda: Não atendido");
     // A15/A16 (auditoria 05/12): sem motivo não marca; o motivo e a marcação vão numa gravação só
     expect($<HTMLButtonElement>("[data-confirmar-nao-atendido]")!.disabled).toBe(true);
     const motivo = $<HTMLTextAreaElement>("[data-modal-nao-atendido] textarea")!;
