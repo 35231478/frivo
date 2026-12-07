@@ -202,7 +202,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
       {aba === "modelos" && (
         <div className="space-y-3">
           <p className="text-sm text-ink-muted bg-white rounded-card border border-surface-border p-3 sm:p-4">
-            Marca e modelo iguais cadastrados com tipos diferentes (só equipamentos ativos). Um tipo errado muda o checklist, o ícone e o relatório.
+            Marca e modelo iguais com mais de um tipo, só equipamentos ativos. O tipo muda o checklist e o relatório.
           </p>
           {grupos.length === 0 ? (
             <div className="bg-white rounded-card border border-surface-border p-8 text-center text-sm text-ink-muted" data-sem-grupos>
