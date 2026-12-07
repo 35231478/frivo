@@ -50,7 +50,7 @@ import { registrarMaterialSugerido } from "@/lib/execucao/material-padrao";
 import { modoMateriais, semMaterialSchema, travaMateriais } from "@/lib/tecnico/materiais-concluir";
 import { marcarSemMaterial, situacaoMateriaisDaAtividade } from "@/lib/execucao/sem-material";
 import { situacaoEquipamentoSchema } from "@/lib/tecnico/situacao-equipamento";
-import { gravarSituacaoEquipamento } from "@/lib/execucao/situacao-equipamento";
+import { gravarAudioSituacao, gravarSituacaoEquipamento } from "@/lib/execucao/situacao-equipamento";
 import { fotoMomentoSchema } from "@/lib/tecnico/camera-antes-depois";
 import { iniciarLimpeza, moverFotoDeGrupo } from "@/lib/execucao/antes-depois";
 import { fotosFaltandoNaConclusao, recusaSemPermissao, registrarConclusaoSemFotos, resumo as resumoFotos } from "@/lib/execucao/fotos-minimas";
@@ -97,6 +97,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   // A situação (Normal / Atenção / Parado) e o que o equipamento precisa, com o valor que o técnico via
   // (`antes`): o que o escritório corrigiu depois prevalece (lib/tecnico/situacao-equipamento)
   z.object({ ...base, tipo: z.literal("situacaoEquipamento"), equipamentoId: id, dados: situacaoEquipamentoSchema }).strict(),
+  // Item 9 (A33): o áudio do "O que está acontecendo" da situação (null tira) — o mesmo áudio do checklist
+  z.object({ ...base, tipo: z.literal("audioSituacao"), equipamentoId: id, dataUrl: z.string().min(30).nullable() }).strict(),
   z.object({ ...base, tipo: z.literal("formulario"), equipamentoId: id, dados: formularioSchema }).strict(),
   // `origem: "qr"`: incluído pelo QR lido no Meu dia (o técnico confirmou) — fica no histórico da OS
   // A26: `refazer`, os que entram de novo de propósito (já atendidos em outra atividade da OS: "Atender de novo")
@@ -190,7 +192,7 @@ export const MSG_SEM_PERMISSAO_JUSTIFICAR = "Sem permissão para concluir sem eq
  */
 const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   iniciar: "o início do serviço", avisoCliente: "o aviso ao cliente", audio: "o áudio", tudoOk: "o “Tudo OK”",
-  fotoRemover: "a exclusão da foto", iniciarLimpeza: "o início da limpeza", equipamento: "a marcação do equipamento", situacaoEquipamento: "a situação do equipamento", formulario: "o formulário",
+  fotoRemover: "a exclusão da foto", iniciarLimpeza: "o início da limpeza", equipamento: "a marcação do equipamento", situacaoEquipamento: "a situação do equipamento", audioSituacao: "o áudio da situação", formulario: "o formulário",
   vincular: "o equipamento incluído", scan: "o QR lido", cadastrarEquipamento: "o equipamento cadastrado",
   desfazerCadastroEquipamento: "o cadastro desfeito", gravarSerie: "o nº de série gravado no cadastro",
   fotoCadastroEquipamento: "a foto do cadastro",
@@ -271,6 +273,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "iniciarLimpeza": return iniciarLimpeza(ctx, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "equipamento": return marcarEquipamento(ctx, op.dados);
     case "situacaoEquipamento": return gravarSituacaoEquipamento(ctx, op.dados);
+    case "audioSituacao": return gravarAudioSituacao(ctx, op.dataUrl);
     case "formulario": return responderFormulario(ctx, op.dados);
     case "vincular": return vincularEquipamentos(ctx, op.equipamentoIds, { origem: op.origem, refazer: op.refazer });
     case "scan": return vincularPorQr(ctx, op.valor);

@@ -160,6 +160,8 @@ export async function GET(_: NextRequest, { params }: Params) {
       ...await semMaterialParaRetrato(empresaId, atividadeId).then((semMaterial) => (semMaterial ? { semMaterial } : {})),
       // Item 4 (2ª rodada): "Acompanhado por" no Concluir (o modo do tipo, o gravado e a sugestão, sem chamada nova)
       ...await acompanhanteParaRetrato(empresaId, atividadeId, config).then((acompanhante) => (acompanhante ? { acompanhante } : {})),
+      // Item 9 (2ª rodada, A22+A33): como a empresa usa a Situação (o app calcula o que falta com elas, sem sinal também)
+      regrasSituacao: config.situacaoEquipamento,
     },
     // D1: os motivos de pausa da empresa (o técnico pausa sem sinal também)
     motivosPausa: await motivosDaEmpresa(empresaId).then((ms) => ms.map(({ id, nome, tipo, pedeTexto }) => ({ id, nome, tipo, pedeTexto }))),

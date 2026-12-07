@@ -14,6 +14,7 @@ import { COBRANCAS_MATERIAIS } from "@/lib/orcamentos/materiais";
 import { MSG_REGUA, lerRegua } from "@/lib/pedido-cliente/lembretes";
 import { TIPOS_DO_APP } from "@/lib/push/regras-app";
 import { lerRegrasPrimeiroAcesso, regrasPrimeiroAcessoSchema } from "@/lib/tecnico/primeiro-acesso";
+import { lerRegrasSituacao, regrasSituacaoNoPadrao, regrasSituacaoSchema } from "@/lib/tecnico/regras-situacao";
 import { TOLERANCIA_MAXIMA_DIAS } from "@/lib/portal/conformidade";
 import { DIAS_PENDENCIA_MAX } from "@/lib/orcamentos/pendencia";
 import { DIAS_LEITURA_MAX } from "@/lib/os/continuidade";
@@ -70,6 +71,14 @@ const configuracaoSchema = z.object({
   // empresa (nulo = o padrão de fábrica; a tela geral manda a configuração inteira de volta, com a coluna ainda nula)
   appPrimeiroAcesso: regrasPrimeiroAcessoSchema.nullable().optional()
     .transform((v) => (v === undefined ? undefined : v === null ? Prisma.DbNull : (lerRegrasPrimeiroAcesso(v) as unknown as Prisma.InputJsonObject))),
+  // Item 9 (2ª rodada, A22+A33): a Situação do equipamento no app (obrigatória/opcional/desligada) e a foto do problema
+  // (opcional com lembrete/obrigatória). Nulo ou igual ao de fábrica = coluna vazia (a empresa segue o padrão)
+  appSituacaoEquipamento: regrasSituacaoSchema.nullable().optional()
+    .transform((v) => {
+      if (v === undefined) return undefined;
+      const r = v === null ? null : lerRegrasSituacao(v);
+      return !r || regrasSituacaoNoPadrao(r) ? Prisma.DbNull : (r as unknown as Prisma.InputJsonObject);
+    }),
   notifEmailAbrirOs: z.boolean().optional(),
   notifEmailConcluirOs: z.boolean().optional(),
   notifWhatsappAbrirOs: z.boolean().optional(),
