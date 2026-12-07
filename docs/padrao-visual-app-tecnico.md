@@ -176,6 +176,19 @@ Substitui o que acima diz o contrário.
 - Opcional: não entra no "Faltam N" nem no Concluir. Não aparece no equipamento marcado como não atendido.
 - Regras: `lib/tecnico/situacao-equipamento.ts`; tela: `components/tecnico/situacao-equipamento.tsx`.
 
+## Acompanhado por e orçamento no Concluir (item 4, 2ª rodada)
+
+- **Acompanhado por**: o rótulo e, num cartão, a pessoa sugerida (nome em destaque; a função e a origem, "Última
+  visita 29/11" ou "Contato do cliente", em cinza). Embaixo, a barra dividida (`BARRA_DIVIDIDA`) Confirmar / Trocar.
+  Confirmado: "Confirmado" em verde ao lado do nome e só o Trocar. Trocar abre Nome e Função (com Cancelar).
+- Nada se grava sem o toque em Confirmar ou sem digitar: a sugestão sozinha não vai na conclusão. O nome confirmado
+  já vem no campo de nome da confirmação do cliente (assinatura).
+- **Precisa de orçamento**: vem marcado quando algum equipamento atendido ficou em Atenção ou Parado, com
+  "Sugestão" e a contagem ("1 em Atenção", "2 Parados") em cinza embaixo. Desmarcado pelo técnico, não volta sozinho.
+- As duas sugestões são do tipo de OS (Cadastros › Tipos de OS › App do técnico); desligadas, o Concluir fica como era.
+- Regras: `lib/tecnico/acompanhante.ts`, `lib/tecnico/orcamento-situacao.ts`; tela:
+  `components/tecnico/acompanhante-concluir.tsx` e `components/tecnico/precisa-orcamento.tsx`.
+
 ## Câmera do equipamento: antes e depois automático (A1)
 
 - Vale para o tipo de OS com "Antes e depois automático" (o padrão de fábrica). "Em abas" (Antes › Checklist ›

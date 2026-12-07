@@ -34,6 +34,7 @@ export const AVISOS_DO_NUMERO = {
   comentariosCampo: "comentarioCampoOsId", despesasCampo: null, osSemTecnico: "osSemTecnicoId", orcamentosVencendo: "orcamentoVencendoId",
   pedidosAtrasados: "pedidoAtrasadoOsId", pedidosConferir: "pedidoConferirId",
   materiaisConferir: "materialConferirOsId",
+  ocorrenciasComigo: "ocorrenciaComigoId",
   whatsappSemResposta: "whatsappSemRespostaId", whatsappSemOs: "whatsappSemOsId",
   orcamentosAFazer: "orcamentoAFazerOsId", orcamentosAFazerVencidos: "orcamentoAFazerVencidoOsId",
 } as const;

@@ -19,6 +19,10 @@ import { comNumero } from "@/lib/numeracao-server";
 import { gravarItensOrcamento, validarMateriaisDoOrcamento } from "@/lib/orcamentos/materiais-server";
 import { fixarCustosDosMateriais } from "@/lib/orcamentos/estoque-margem-server";
 import { fecharPendenciasPeloOrcamento, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
+import type { Permissoes } from "@/lib/permissoes";
+import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
+import { semDerrubarOcorrencias } from "@/lib/ocorrencias/servidor";
+import { ligarOcorrenciasAoOrcamento, vendedorPorIndicacao } from "@/lib/ocorrencias/orcamento-server";
 
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("orcamentos", "visualizar");
@@ -140,6 +144,10 @@ export async function POST(req: NextRequest) {
     : null;
   // Nome em branco = automático (tipo da OS, equipamento, cliente/unidade ou itens)
   const nome = await nomeDoOrcamento(empresaId, { ...data, ordensServicoIds: osDoContexto });
+  // A34: as ocorrências do painel (só os tipos que a pessoa trata). Comissão por indicação ligada: o vendedor nasce =
+  // o técnico que indicou todas (o login dele); senão, quem criou
+  const tiposOcorrencia = data.ocorrenciaIds?.length ? tiposQuePodeTratar(session.user!.permissoes as Permissoes, session.user!.role) : [];
+  const vendedorIndicado = tiposOcorrencia.length ? await semDerrubarOcorrencias("vendedor por indicação", () => vendedorPorIndicacao(empresaId, data.ocorrenciaIds!)) : null;
 
   // Número pelo contador da empresa, sob trava, na mesma transação do INSERT (nunca duplica)
   const orcamento = await comNumero(empresaId, "orcamento", async (codigo, tx) => {
@@ -159,7 +167,7 @@ export async function POST(req: NextRequest) {
           contatoClienteId: data.contatoClienteId === undefined ? sugerido!.contatoClienteId : data.contatoClienteId || null,
           criadoPorId: usuarioId,
           // COM-1: o vendedor nasce = quem criou (travado; só "Trocar vendedor" muda, com motivo na trilha)
-          vendedorId: usuarioId,
+          vendedorId: vendedorIndicado ?? usuarioId,
           descricao: data.descricao ?? null,
           observacao: data.observacao ?? null,
           validadeEm: data.validadeEm === undefined ? validadeDoPadrao(padroes.validadeDias) : data.validadeEm ? new Date(data.validadeEm) : null,
@@ -184,6 +192,13 @@ export async function POST(req: NextRequest) {
   if (data.conversaWhatsappId) await vincularOrcamentoCriado(session.user!, empresaId, data.conversaWhatsappId, { id: orcamento.id, codigo: orcamento.codigo, clienteId: orcamento.clienteId });
   // R5: o orçamento nasceu da OS (origem ou vinculada): a pendência "Orçamento a fazer" dela fecha (nunca derruba o orçamento)
   await semDerrubarPendencia(() => fecharPendenciasPeloOrcamento(empresaId, orcamento, [data.osOrigemId, ...data.ordensServicoIds], usuarioId!));
+  // A34: as ocorrências escolhidas ficam ligadas ao orçamento (nunca derruba o orçamento)
+  if (tiposOcorrencia.length) {
+    await semDerrubarOcorrencias("orçamento", () => ligarOcorrenciasAoOrcamento(empresaId, data.ocorrenciaIds!, orcamento, usuarioId!, tiposOcorrencia));
+    if (vendedorIndicado && vendedorIndicado !== usuarioId) {
+      await semDerrubarOcorrencias("trilha do vendedor", () => registrarEvento({ empresaId, orcamentoId: orcamento.id, tipo: "VENDEDOR", usuarioId: usuarioId!, detalhe: "Vendedor: o técnico que indicou as ocorrências (comissão por indicação, Configurações › Ocorrências)." }));
+    }
+  }
 
   return NextResponse.json(orcamento, { status: 201 });
 }

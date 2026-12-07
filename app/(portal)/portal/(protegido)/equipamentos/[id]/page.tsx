@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ClipboardList, FileText, Headset, ShieldCheck } from "lucide-react";
+import { ClipboardList, FileText, Headset, MessageSquareWarning, ShieldCheck } from "lucide-react";
+import { equipamentosQuePrecisamDeAtencao, reclamacaoNoPortal } from "@/lib/ocorrencias/portal-server";
+import { AtencaoPortal } from "@/components/portal/atencao-portal";
 import { requirePortalSession, exigePermissao, podeVerChamados } from "@/lib/portal-server";
 import { equipamentoDoPortal } from "@/lib/portal/equipamentos-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
@@ -35,6 +37,11 @@ export default async function PortalEquipamento({ params }: { params: Promise<{ 
   if (!d) notFound();
   const e = d.equipamento;
   const abrir = exigePermissao(sessao, "abrirChamados");
+  // A34: a situação aberta deste equipamento e a reclamação já com ele (Configurações › Ocorrências › Portal do cliente)
+  const [atencao, reclamar] = await Promise.all([
+    equipamentosQuePrecisamDeAtencao(sessao.user).then((l) => l.filter((o) => o.equipamentoId === e.id)),
+    abrir ? reclamacaoNoPortal(sessao.user.empresaId) : Promise.resolve(false),
+  ]);
 
   return (
     <div className="space-y-6" data-equipamento-detalhe={e.id}>
@@ -43,11 +50,20 @@ export default async function PortalEquipamento({ params }: { params: Promise<{ 
         titulo={e.nome}
         descricao={[e.local, e.setor].filter(Boolean).join(" · ")}
         acoes={abrir ? (
-          <Link href={`/portal/chamados/novo?equipamento=${e.id}`} className="btn-primary" data-abrir-chamado-equipamento>
-            <Headset className="w-4 h-4" aria-hidden /> Abrir chamado
-          </Link>
+          <>
+            {reclamar && (
+              <Link href={`/portal/reclamacao?equipamento=${e.id}`} className="btn-secondary" data-reclamacao-equipamento>
+                <MessageSquareWarning className="w-4 h-4" aria-hidden /> Registrar reclamação
+              </Link>
+            )}
+            <Link href={`/portal/chamados/novo?equipamento=${e.id}`} className="btn-primary" data-abrir-chamado-equipamento>
+              <Headset className="w-4 h-4" aria-hidden /> Abrir chamado
+            </Link>
+          </>
         ) : undefined}
       />
+
+      <AtencaoPortal itens={atencao} />
 
       <section className="bg-white rounded-card border border-surface-border shadow-card p-5 grid gap-6 md:grid-cols-[220px_1fr]">
         <FotoEquipamento src={e.foto} nome={e.nome} tamanho="lg" />

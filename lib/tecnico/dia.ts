@@ -11,6 +11,7 @@ import { atividadesDoTecnico } from "@/lib/tecnico/escopo";
 import { statusNoApp } from "@/lib/tecnico/somente-leitura";
 import { enderecoEmLinha, horaMarcada, linkRota, localDoAtendimento, ordenarDoDia } from "@/lib/tecnico/cartao";
 import type { LocalOs } from "@/lib/tecnico/simultaneas";
+import { temPosicao } from "@/lib/tecnico/chegada-gps";
 import { avisosDeHojePorAtividade } from "@/lib/execucao/aviso-cliente";
 import type { AvisosTela } from "@/lib/tecnico/aviso-cliente";
 import { numerosDasVisitas } from "@/lib/os/visitas-server";
@@ -93,6 +94,11 @@ export interface CartaoAtividade {
   obra: ObraDoCartao | null;
   /** OS simultâneas: o local de atendimento (chave opaca + nome para a pergunta do app) */
   local: LocalOs;
+  /**
+   * Chegada pelo GPS: a OS tem unidade e ela está SEM posição no cadastro. Com o rastreamento ligado, o "Cheguei"
+   * leva a posição do aparelho e o servidor grava na unidade (lib/tecnico/chegada-gps). Só o sim/não sai daqui.
+   */
+  localSemPosicao: boolean;
 }
 
 export type ObraDoCartao = {
@@ -112,6 +118,7 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
   const { endereco: local, local: localOs } = localDoAtendimento(os);
   return {
     local: localOs,
+    localSemPosicao: !!os.unidadeId && !!u && !temPosicao(u.latitude, u.longitude),
     atividadeId: a.id, osId: os.id, osNumero: os.numero, titulo: a.titulo, tipoOs: a.tipoOs, status: statusNoApp(a.status, os.status), prioridade: os.prioridade,
     dataAgendada: a.dataAgendada, dia: a.dataAgendada ? chaveDiaBR(a.dataAgendada) : null, hora: horaMarcada(a.dataAgendada, a.semHorario), duracaoMin: a.duracaoMin,
     cliente: (c.nomeFantasia ?? "").trim() || c.nome, telefone: (u?.telefone ?? c.telefone ?? "").trim() || null, unidade: u?.nome ?? null,

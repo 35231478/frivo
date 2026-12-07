@@ -25,7 +25,15 @@ export interface OrcamentoTela {
   aoConcluir: boolean;
   /** Marcado neste aparelho, ainda na fila */
   pendente?: boolean;
+  /**
+   * Item 4 (2ª rodada do app): o tipo da OS quer "Precisa de orçamento" já marcado no Concluir quando algum equipamento
+   * ficou em Atenção ou Parado (tipos_os.orcamento_pela_situacao; OS sem tipo = ligado). Ausente (retrato antigo) = não
+   */
+  pelaSituacao?: boolean;
 }
+
+/** Item 4: o tipo da OS quer o "Precisa de orçamento" já marcado pela situação dos equipamentos? (sem tipo = sim) */
+export const orcamentoPelaSituacaoDoTipo = (tipo: { orcamentoPelaSituacao?: boolean | null } | null | undefined) => tipo?.orcamentoPelaSituacao !== false;
 
 export const ROTULO_PRECISA_ORCAMENTO = "Precisa de orçamento";
 export const AVISO_ORCAMENTO_AO_CONCLUIR = "Esta OS gera pedido de orçamento ao concluir";

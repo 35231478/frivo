@@ -21,6 +21,7 @@ import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { Agenda, MeuDia } from "@/components/tecnico/meu-dia";
 import { VistaOs } from "@/components/tecnico/execucao";
 import { HostSimultaneas } from "@/components/tecnico/simultaneas";
+import { HostChegada } from "@/components/tecnico/chegada-gps";
 import { VistaFichaEquipamento } from "@/components/tecnico/qr-equipamento";
 import { VistaDespesas } from "@/components/tecnico/despesas";
 import { VistaOQueLevar } from "@/components/tecnico/o-que-levar";
@@ -210,6 +211,8 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
               <ProvedorBarraInterna value={{ slot, estado: estadoApp, onSync: abrirSincronizacao }}>
                 {resumoPorteiro && ativa === "dia" && <AtalhoChecklist porteiro={porteiro} />}
                 <Conteudo vista={vista} perfilInicial={perfilInicial} erroChecklist={checklist.erro} pendentesChecklist={checklist.pendentes} dispensarErroChecklist={porteiro.dispensarErro} />
+                {/* Chegada pelo GPS: "Chegou a <unidade>?" perto do local de uma OS de hoje (só com o rastreamento ligado) */}
+                {config.rastrearLocalizacao && config.raioChegadaM > 0 && <HostChegada />}
               </ProvedorBarraInterna>
             )}
       </main>

@@ -86,6 +86,8 @@ describe("catálogo do painel", () => {
       // WhatsApp PR 5: os alarmes das conversas, para quem atende ou vê todas
       whatsappSemResposta: "whatsapp", whatsappSemOs: "whatsapp",
       osSemTecnico: "osSemTecnico", osAtrasadas: "prazos", atividadesEsquecidas: "atividadesEsquecidas", impedimentosAbertos: "impedimentos", visitasNaoConcluidas: "impedimentos", comentariosCampo: "comentariosCampo",
+      // A34: as ocorrências que a pessoa trata (escopo próprio, pelo tipo que ela trata)
+      ocorrenciasComigo: "ocorrencias",
       pmocsVencendo: "pmoc", pmocOsAtrasadas: "pmoc", ocorrenciasNovas: "pmoc", obrasAtrasadas: "projetos", medicoesAEmitir: "medicoesObra", medicoesAguardando: "medicoesObra",
       // Projetos O-3 (PR C): os avisos de custo da obra, para quem vê o custo
       osObraSemMaterial: "custoObra", notasSemObra: "custoObra", obrasCustoAcima: "custoObra",

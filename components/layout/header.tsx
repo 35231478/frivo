@@ -42,6 +42,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   clientes: "Clientes",
   equipamentos: "Equipamentos",
   pmoc: "PMOC",
+  ocorrencias: "Ocorrências",
   ordens: "Ordens de serviço",
   contratos: "Contratos",
   "faturamento-contratos": "Faturamento de contratos",
@@ -331,6 +332,7 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                   {podeVer("pmoc") && (alertas?.pmocsExpirados ?? 0) > 0 && <AlertaItem href="/pmoc?status=EXPIRADO" icone={ShieldX} cor="text-atrasado" label="PMOC expirados" valor={alertas?.pmocsExpirados ?? 0} {...toque("pmocsExpirados")} />}
                   {doPainel("pmocsVencendo")}
                   {doPainel("ocorrenciasNovas")}
+                  {doPainel("ocorrenciasComigo")}
                   {doPainel("laudosVencidos")}
                   {doPainel("laudosVencendo")}
                   {podeVer("estoque", "separar") && (alertas?.separacoesPendentes ?? 0) > 0 && <AlertaItem href="/estoque/separacao" icone={PackageOpen} cor="text-acento" label="OS com material a separar" valor={alertas?.separacoesPendentes ?? 0} {...toque("separacoesPendentes")} />}
