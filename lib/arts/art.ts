@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { diasAteDiaCivil } from "@/lib/fuso";
+import { neutro, status } from "@/lib/ui/tokens";
 
 export const TIPOS_ART = ["INDIVIDUAL", "MULTIPLA"] as const;
 export type TipoArt = (typeof TIPOS_ART)[number];
@@ -209,9 +210,9 @@ const escapar = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").re
 /** A tabela do e-mail (HTML com os valores escapados) */
 export function htmlRenovacao(d: DadosRenovacao): string {
   const linhas = linhasRenovacao(d).map((x) =>
-    `<tr><td style="padding:4px 10px 4px 0;color:#64748b;vertical-align:top;white-space:nowrap">${escapar(x.rotulo)}</td><td style="padding:4px 0">${escapar(x.valor)}</td></tr>`).join("");
+    `<tr><td style="padding:4px 10px 4px 0;color:${neutro.secundario};vertical-align:top;white-space:nowrap">${escapar(x.rotulo)}</td><td style="padding:4px 0">${escapar(x.valor)}</td></tr>`).join("");
   const aviso = d.aguardandoContrato
-    ? `<p style="padding:10px 14px;background:#fff7ed;border-left:3px solid #f59e0b"><strong>Aguardando renovação do contrato.</strong> A vigência do contrato ainda não está confirmada; o escritório já foi avisado.</p>`
+    ? `<p style="padding:10px 14px;background:${status.atencao.claro};border-left:3px solid ${status.atencao.DEFAULT}"><strong>Aguardando renovação do contrato.</strong> A vigência do contrato ainda não está confirmada; o escritório já foi avisado.</p>`
     : "";
   return `${aviso}<table style="border-collapse:collapse;font-size:14px">${linhas}</table>`;
 }

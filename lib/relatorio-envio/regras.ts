@@ -95,7 +95,7 @@ export type DadosMensagem = Record<CampoMensagem, string>;
 
 export const MENSAGEM_PADRAO = [
   "Olá, {{contato_nome}}.",
-  "Segue o relatório do serviço feito pela {{empresa_nome}}.",
+  "Segue o relatório do serviço de {{empresa_nome}}.",
   "OS {{numero_os}} · {{servico}}",
   "Local: {{localizacao}}",
   "Equipamentos atendidos: {{quantidade_equipamentos}}",
@@ -158,9 +158,13 @@ export const DADOS_EXEMPLO: DadosMensagem = {
 
 const escaparHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** A mesma mensagem no corpo do e-mail: texto escapado, links clicáveis, uma linha por linha */
-export function mensagemParaHtml(texto: string): string {
-  return texto.split(/\n{2,}/).map((par) => `<p>${par.split("\n").map((l) => escaparHtml(l)
+/**
+ * A mesma mensagem no corpo do e-mail: texto escapado, links clicáveis, uma linha por linha. A linha que é só o link do
+ * botão (`linkNoBotao`) sai do corpo: o e-mail já tem o botão para o mesmo endereço (Varredura EML-08).
+ */
+export function mensagemParaHtml(texto: string, linkNoBotao?: string): string {
+  const semLink = linkNoBotao ? texto.split("\n").filter((l) => l.trim() !== linkNoBotao).join("\n").replace(/\n{3,}/g, "\n\n").trim() : texto;
+  return semLink.split(/\n{2,}/).map((par) => `<p>${par.split("\n").map((l) => escaparHtml(l)
     .replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a href="${u}">${u}</a>`)).join("<br/>")}</p>`).join("");
 }
 
