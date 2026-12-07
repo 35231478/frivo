@@ -242,6 +242,26 @@ Substitui o que acima diz o contrário.
 - Regras: `lib/tecnico/ficha-equipamento.ts`; servidor: `lib/execucao/ficha-equipamento.ts` e
   `lib/execucao/foto-cadastro-campo.ts`; tela: `components/tecnico/ficha-equipamento.tsx`.
 
+## Corrigir o equipamento pela ficha (A24, item 11, 2ª rodada)
+
+- O **Corrigir** do rodapé da ficha abre a folha "Corrigir o cadastro" (com a OS aberta para gravar). Campos, um
+  embaixo do outro, já preenchidos com o cadastro: Tipo (a lista pelo uso da empresa), Sala e Setor (lado a lado,
+  sugerindo o que a unidade já tem), Marca e Modelo (lado a lado), Capacidade (número + BTU/h ou TR), Nº de série e
+  Fotos (miniaturas com o X; "Adicionar foto" só pela câmera, botão de borda contínua). Unidade, PMOC, contrato e QR
+  não aparecem.
+- Embaixo: "Outro dado: escrever ao escritório" (link, leva à conversa da OS com a mensagem já começada) e o botão
+  principal, apagado enquanto nada mudou: **Salvar correção** (com conferência) ou **Enviar sugestão** (só sugere).
+- O que o modo da empresa faz fica no (i) do topo da folha; nenhuma frase na tela.
+- **Mesmo modelo cadastrado como outro tipo**: uma linha em cinza embaixo do Tipo ("Mesmo modelo já cadastrado como
+  Cassete (2)."), só quando o tipo, a marca ou o modelo mudam. Sem cor de erro, sem ícone, nunca trava o botão.
+- Depois de salvar, a ficha mostra na hora (sem sinal também), em cinza embaixo da linha da sala: "Corrigido neste
+  aparelho: Tipo, Sala" (com conferência, já com os dados novos e a foto nova como capa) ou "Correção sugerida,
+  aguardando o escritório" (só sugere; o cadastro fica como estava).
+- Empresa com a correção desligada: o Corrigir não aparece. OS concluída ou retrato antigo: o Corrigir é a conversa,
+  como antes.
+- Regras: `lib/tecnico/corrigir-equipamento.ts`; servidor: `lib/execucao/corrigir-equipamento.ts`; tela:
+  `components/tecnico/corrigir-equipamento.tsx`. Prints: `docs/prints/app-corrigir-equipamento/`.
+
 ## Câmera do equipamento: antes e depois automático (A1)
 
 - Vale para o tipo de OS com "Antes e depois automático" (o padrão de fábrica). "Em abas" (Antes › Checklist ›
