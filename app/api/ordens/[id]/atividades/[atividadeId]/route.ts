@@ -65,6 +65,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
       const vinculosAtuais = {
         tecnicoIds: [existente.tecnicoId, ...antes.map((a) => a.tecnicoId)].filter((x): x is string => !!x),
         equipeId: existente.equipeId,
+        // A9: as equipes já escolhidas continuam aceitas mesmo inativadas depois
+        equipeIds: (await prisma.atividadeEquipe.findMany({ where: { atividadeId }, select: { equipeId: true } })).map((e) => e.equipeId),
       };
       tecnicos = await resolverTecnicos(empresaId, def, tipoFinal, { exigir: true, vinculosAtuais });
     }

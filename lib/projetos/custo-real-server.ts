@@ -13,6 +13,7 @@ import { dadosDoColaborador, listarModelos, modeloAplicado, type ModeloResumo } 
 import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
 import { custoReal, horasDaAtividade, type CustoReal, type FontesCustoReal, type HorasPessoa } from "@/lib/projetos/custo-real";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
+import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -75,7 +76,7 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
     osIds.length ? db.atividadeOs.findMany({
       where: { empresaId, ordemServicoId: { in: osIds }, status: { not: "CANCELADA" }, iniciadaEm: { not: null }, concluidaEm: { not: null } },
       select: {
-        id: true, ordemServicoId: true, iniciadaEm: true, concluidaEm: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } }, pausas: { select: { inicio: true, fim: true } },
+        id: true, ordemServicoId: true, iniciadaEm: true, concluidaEm: true, ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true } },
         // O custo por hora congelado na conclusão (o apontamento); sem ele, o custo de hoje
         apontamentosObra: { select: { tecnicoId: true, custoHora: true } },
       },
@@ -90,14 +91,15 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
 
   for (const s of saidas) empurrar(obraDaOs.get(s.ref_id), "saidas", { produtoId: s.produto_id, descricao: s.nome, unidade: s.unidade, quantidade: Number(s.quantidade), custoUnitario: s.custo === null ? null : Number(s.custo) });
   for (const n of notas) empurrar(n.projeto_id, "notas", { id: n.id, produtoId: n.produto_id, descricao: n.descricao, valor: Number(n.valor), passouPeloEstoque: n.passou, nota: n.nota });
-  const custos = await custosPorHora(db, empresaId, [...new Set(atividades.flatMap((a) => [a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)]).filter((x): x is string => !!x))]);
+  // A9: as horas são de quem estava (os presentes informados pelo app; sem a informação, todos os escolhidos)
+  const custos = await custosPorHora(db, empresaId, [...new Set(atividades.flatMap(quemConta))]);
   // OS simultâneas (leva campo, item 18): as horas de cada pessoa sem contar em dobro com as outras OS dela na mesma hora
   const partilhadas = await horasSemDobra(db, empresaId, atividades);
   for (const a of atividades) {
     const todas = horasDaAtividade(a.iniciadaEm, a.concluidaEm, a.pausas, (i, f, p) => tempoDeExecucaoMs(i, f, p));
     if (!(todas > 0)) continue;
     const congelados = new Map(a.apontamentosObra.map((x) => [x.tecnicoId, Number(x.custoHora)]));
-    for (const t of new Set([a.tecnicoId, ...a.tecnicosEquipe.map((x) => x.tecnicoId)].filter((x): x is string => !!x))) {
+    for (const t of quemConta(a)) {
       const horas = partilhadas.get(`${a.id}|${t}`) ?? todas;
       if (!(horas > 0)) continue;
       const c = custos.get(t);

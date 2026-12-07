@@ -26,6 +26,8 @@ import { observacaoCurta, ordenarParaPainel } from "@/lib/os/painel-atividades";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ROTULO_ESTADO_ATIVIDADE, TOM_ESTADO_ATIVIDADE, estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
 import { pausaAberta, resumoTempo, textoPausada } from "@/lib/pausas/regras";
+import { PresentesAtividade } from "@/components/os/presentes-atividade";
+import { ausentes } from "@/lib/equipes/presentes";
 
 /**
  * O estado da atividade: o mesmo rótulo e o mesmo tom em toda a OS (lista, plano de visitas, calendário).
@@ -317,6 +319,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
             {aberto && (
               <div className="border-t border-surface-linha p-3 space-y-3 bg-surface-page">
                 {a.observacao && <p className="text-sm text-ink-muted">{a.observacao}</p>}
+                {/* A9: quem estava (o que o app informou) e as horas de cada um; o escritório corrige */}
+                {a.status !== "CANCELADA" && <PresentesAtividade osId={osId} atividadeId={a.id} podeEditar={podeEditar} />}
                 {a.resumo && (
                   <div>
                     <p className="text-xs font-semibold text-ink-muted mb-1">Resumo do formulário:</p>
@@ -441,10 +445,23 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   );
 }
 
-/** "Equipe Alfa · João (resp.), Maria, Pedro" — responsável primeiro. */
+/**
+ * "Equipe Alfa · João (resp.), Maria, Pedro" — responsável primeiro. A9: várias equipes ("Alfa + Beta") e quem não
+ * estava (informado pelo app) riscado.
+ */
 function TecnicosAtividade({ a }: { a: any }) {
-  const nomes: string[] = [a.tecnico?.nome, ...(a.tecnicosEquipe ?? []).map((t: any) => t.tecnico?.nome)].filter(Boolean);
-  if (!nomes.length && !a.equipe) {
+  // o responsável também listado na equipe aparece uma vez só
+  const pessoas: { id: string; nome: string }[] = [...new Map([a.tecnico, ...(a.tecnicosEquipe ?? []).map((t: any) => t.tecnico)]
+    .filter((t: any) => t?.nome).map((t: any) => [t.id ?? t.nome, t])).values()];
+  const nomes = pessoas.map((p) => p.nome);
+  const fora = new Set(ausentes({
+    tecnicoId: a.tecnico?.id ?? null,
+    tecnicosEquipe: (a.tecnicosEquipe ?? []).filter((t: any) => t.tecnico?.id).map((t: any) => ({ tecnicoId: t.tecnico.id })),
+    presentesEm: a.presentesEm, presentes: a.presentes,
+  }));
+  const equipes: { id: string; nome: string; cor: string }[] = (a.equipes ?? []).map((x: any) => x.equipe).filter(Boolean);
+  const listaEquipes = equipes.length ? equipes : a.equipe ? [a.equipe] : [];
+  if (!nomes.length && !listaEquipes.length) {
     return (
       <span data-sem-executor className="inline-flex items-center gap-1 text-[10px] font-semibold text-atencao-texto bg-atencao-claro border border-atencao/20 px-1.5 py-0.5 rounded-full">
         <AlertTriangle className="w-3 h-3" /> Sem executor
@@ -453,10 +470,24 @@ function TecnicosAtividade({ a }: { a: any }) {
   }
   return (
     <span className="flex items-center gap-1 min-w-0" data-tecnicos-atividade>
-      {a.equipe
-        ? <><Users className="w-3 h-3 shrink-0" /><span className="inline-flex items-center gap-1 font-medium text-ink-muted"><span className="w-2 h-2 rounded-full" style={{ backgroundColor: a.equipe.cor }} />{a.equipe.nome}</span><span>·</span></>
+      {listaEquipes.length
+        ? <><Users className="w-3 h-3 shrink-0" />{listaEquipes.map((e, i) => (
+          <span key={e.id} className="inline-flex items-center gap-1 font-medium text-ink-muted" data-equipe-atividade={e.id}>
+            {i > 0 && <span className="font-normal">+</span>}<span className="w-2 h-2 rounded-full" style={{ backgroundColor: e.cor }} />{e.nome}
+          </span>
+        ))}<span>·</span></>
         : nomes.length > 1 ? <Users className="w-3 h-3 shrink-0" /> : <User className="w-3 h-3 shrink-0" />}
-      <span className="truncate">{nomes.map((n, i) => (i === 0 && nomes.length > 1 ? `${n} (resp.)` : n)).join(", ") || "Sem técnico"}</span>
+      <span className="truncate">
+        {pessoas.length ? pessoas.map((p, i) => (
+          <span key={p.id ?? i}>
+            {i > 0 && ", "}
+            <span className={cn(fora.has(p.id) && "line-through text-ink-subtle")} data-ausente={fora.has(p.id) ? "" : undefined}
+              title={fora.has(p.id) ? "Não estava (informado no app)" : undefined}>
+              {i === 0 && pessoas.length > 1 ? `${p.nome} (resp.)` : p.nome}
+            </span>
+          </span>
+        )) : "Sem técnico"}
+      </span>
     </span>
   );
 }

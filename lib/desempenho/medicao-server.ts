@@ -19,6 +19,8 @@ import { ITENS_QUE_VALEM } from "./itens-validos";
 import { itensDoPerfil, PERFIL_PADRAO, perfilDoTipoOs, SELECT_PERFIL_TIPO_OS } from "@/lib/os/perfil-tipo-os";
 import { tipoDoItem } from "@/lib/checklist/tipo";
 import { SEM_CHECKLIST } from "@/lib/checklist/modelos-server";
+import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
+import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
 import { atrasoDaAtividade, concluidaNoPrazo, ehRetorno, periodoDaCompetencia, temAntesEDepois, type AtividadeMedida, type OsAvaliadaMedida, type PenalidadesQueContam } from "./regras";
 
 export interface MedicaoDoMes {
@@ -40,8 +42,9 @@ export async function medirMes(empresaId: string, competencia: string): Promise<
     prisma.atividadeOs.findMany({
       where: { empresaId, status: "CONCLUIDA", concluidaEm: { gte: periodo.de, lt: periodo.ate }, ordemServico: { status: { not: "CANCELADA" } } },
       select: {
-        id: true, ordemServicoId: true, equipeId: true, tecnicoId: true, tipoOsId: true, prazo: true, dataAgendada: true, concluidaEm: true,
-        tecnicosEquipe: { select: { tecnicoId: true } },
+        id: true, ordemServicoId: true, equipeId: true, tipoOsId: true, prazo: true, dataAgendada: true, concluidaEm: true, iniciadaEm: true,
+        // A9: quem estava (os presentes informados pelo app) e as pausas, para as horas de cada um
+        ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true } },
         // O número da OS e a justificativa do atraso (motivo, explicação, quem e quando)
         ordemServico: { select: {
           numero: true, chamadoNumero: true, atrasoJustificadoMotivo: true, atrasoJustificadoObs: true, atrasoJustificadoEm: true,
@@ -61,17 +64,25 @@ export async function medirMes(empresaId: string, competencia: string): Promise<
     penalidades.set(g.tecnicoId, p);
   }
 
-  const relatorios = await relatoriosDasAtividades(empresaId, atividades.map((a) => ({ id: a.id, tipoOsId: a.tipoOsId, concluidaEm: a.concluidaEm! })));
+  const [relatorios, horas] = await Promise.all([
+    relatoriosDasAtividades(empresaId, atividades.map((a) => ({ id: a.id, tipoOsId: a.tipoOsId, concluidaEm: a.concluidaEm! }))),
+    horasSemDobra(prisma, empresaId, atividades),
+  ]);
   return {
     competencia,
-    atividades: atividades.map((a) => ({
-      id: a.id, ordemServicoId: a.ordemServicoId, equipeId: a.equipeId,
-      executores: [...new Set([a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x))],
-      noPrazo: concluidaNoPrazo(a),
-      // O atraso que a gestão justificou na OS sai da métrica (lib/desempenho/regras › medirAtividades)
-      atraso: atrasoDaAtividade(a, { ...a.ordemServico, numero: a.ordemServico.chamadoNumero ?? a.ordemServico.numero }),
-      equipamentos: relatorios.get(a.id) ?? [],
-    })),
+    atividades: atividades.map((a) => {
+      // A9: quem executou é quem estava (os presentes informados pelo app; sem a informação, todos os escolhidos)
+      const executores = quemConta(a);
+      return {
+        id: a.id, ordemServicoId: a.ordemServicoId, equipeId: a.equipeId,
+        executores,
+        horas: Object.fromEntries(executores.flatMap((t) => { const h = horas.get(`${a.id}|${t}`); return h ? [[t, h]] : []; })),
+        noPrazo: concluidaNoPrazo(a),
+        // O atraso que a gestão justificou na OS sai da métrica (lib/desempenho/regras › medirAtividades)
+        atraso: atrasoDaAtividade(a, { ...a.ordemServico, numero: a.ordemServico.chamadoNumero ?? a.ordemServico.numero }),
+        equipamentos: relatorios.get(a.id) ?? [],
+      };
+    }),
     avaliacoes: new Map(porTecnico.map((t) => [t.tecnicoId, { media: t.media, avaliacoes: t.avaliacoes }])),
     avaliadas: avaliadas.map((o) => ({ ordemServicoId: o.ordemServicoId, avaliacao: o.avaliacao, executores: o.executores.map((e) => e.id), equipeIds: o.equipeIds })),
     penalidades,
