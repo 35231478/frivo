@@ -15,12 +15,15 @@ import {
   type CadastroEquipamento, type SerieNoAparelho, type TipoCadastro,
 } from "@/lib/tecnico/cadastro-equipamento";
 import { grafiaExistente } from "@/lib/texto/comparar";
+import { decidirTipo, ordenarPorUso, rotuloFonte, tipoCorrigido, type CadastroLocal, type SinaisTipo } from "@/lib/tecnico/tipo-sugestao";
 import { condensadorasParaLigar, destinoDaEtiqueta, ehUnidadeExterna, type LadoEtiqueta } from "@/lib/equipamento-externa";
 import type { EquipamentoUnidade, ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const campo = "w-full rounded-card border border-surface-border bg-white px-3 py-3 text-base text-ink";
 const rotulo = "text-sm font-semibold text-ink";
 const semSinal = () => typeof navigator !== "undefined" && !navigator.onLine;
+/** A16: as sugestões do tipo dividem a largura (classes inteiras, para o Tailwind gerar) */
+const COLUNAS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4" };
 
 /** Botão de foto como botão secundário comum (sem a borda tracejada do BotaoFoto padrão) */
 export const BOTAO_SECUNDARIO = "w-full border border-solid border-surface-border bg-white text-ink py-3 text-sm";
@@ -37,9 +40,11 @@ export interface InicialCadastro {
   serie?: string | null;
   /** A foto da etiqueta já tirada no leitor (vai como foto do equipamento) */
   fotoEtiqueta?: string | null;
+  /** A16: os campos que a IA marcou como duvidosos (o tipo duvidoso não decide sozinho) */
+  duvidosos?: string[] | null;
 }
 
-export interface LeituraDaEtiqueta { campos: Record<string, unknown>; unidade: LadoEtiqueta | null }
+export interface LeituraDaEtiqueta { campos: Record<string, unknown>; unidade: LadoEtiqueta | null; duvidosos?: string[] }
 
 /**
  * A leitura da etiqueta no servidor (a mesma do cadastro pela foto do painel) — UM caminho só, para o cadastro e para
@@ -56,7 +61,23 @@ export async function lerEtiquetaNoServidor(atividadeId: string, arquivo: File):
   const d = await res.json().catch(() => null);
   if (!res.ok || !d?.legivel) return null;
   const unidade = d.unidade === "INTERNA" || d.unidade === "EXTERNA" ? d.unidade : null;
-  return { campos: (d.campos ?? {}) as Record<string, unknown>, unidade };
+  const duvidosos = Array.isArray(d.duvidosos) ? (d.duvidosos as unknown[]).filter((c): c is string => typeof c === "string") : [];
+  return { campos: (d.campos ?? {}) as Record<string, unknown>, unidade, ...(duvidosos.length > 0 && { duvidosos }) };
+}
+
+/**
+ * A16: o tipo pela foto do aparelho, lido no servidor (só na dúvida e com sinal). A mesma redução da foto da
+ * etiqueta. null = não leu (sem sinal, desligado, foto ruim): o técnico segue com as sugestões.
+ */
+export async function lerTipoDaFotoNoServidor(atividadeId: string, arquivo: File): Promise<{ tipo: string | null; duvidoso: boolean } | null> {
+  try {
+    const { reduzirImagem, FOTO_ETIQUETA } = await import("@/lib/imagem-cliente");
+    const imagem = (await reduzirImagem(arquivo, FOTO_ETIQUETA.ladoMax, FOTO_ETIQUETA.qualidade)).imagem.dataUrl;
+    const res = await fetch(`/api/tecnico/atividades/${atividadeId}/tipo-pela-foto`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem }) });
+    const d = await res.json().catch(() => null);
+    if (!res.ok || !d || typeof d.tipo !== "string") return null;
+    return { tipo: d.tipo, duvidoso: d.duvidoso !== false };
+  } catch { return null; }
 }
 
 type SerieServidor = { doCliente: { id: string; titulo: string; fabricante: string; local: string | null; ativo: boolean }[]; outrosClientes: number };
@@ -172,8 +193,18 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   const atividadeId = x.atividade.id;
   const cadastro = r.cadastro;
   const tipos = useMemo(() => cadastro?.tipos ?? [], [cadastro]);
+  const { motor, estado } = useTecnico();
+  // A16: o que a empresa sabe dos tipos (null = desligado ou retrato antigo: o tipo é escolhido como sempre foi)
+  const conhecimento = cadastro?.sugestaoTipo ?? null;
+  const tiposNaLista = useMemo(() => (conhecimento ? ordenarPorUso(tipos, conhecimento.uso) : tipos), [tipos, conhecimento]);
   const [id] = useState(() => novoId());
-  const [tipo, setTipo] = useState("");
+  // O tipo que o técnico escolheu (null = não mexeu: vale o que o app decidiu, que pode ser vazio na dúvida)
+  const [tipoManual, setTipoManual] = useState<string | null>(null);
+  const [etiquetaTipo, setEtiquetaTipo] = useState<SinaisTipo["etiqueta"]>(null);
+  const [fotoTipo, setFotoTipo] = useState<SinaisTipo["foto"]>(null);
+  const [lendoFoto, setLendoFoto] = useState(false);
+  // Os cadastros que o aparelho ainda tem na fila (a correção feita agora já vale para o próximo, sem sinal também)
+  const [locais, setLocais] = useState<CadastroLocal[]>([]);
   const [marca, setMarca] = useState("");
   const [modelo, setModelo] = useState("");
   const [serie, setSerie] = useState("");
@@ -199,6 +230,25 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   const marcaFoto = { osNumero: x.os.numero, endereco };
   const naOs = useMemo(() => new Set(x.equipamentos.map((e) => e.equipamento.id)), [x.equipamentos]);
 
+  useEffect(() => {
+    if (!motor || !conhecimento) return;
+    let vivo = true;
+    motor.banco.fila().then((ops) => {
+      if (!vivo) return;
+      setLocais(ops.flatMap((o) => (o.tipo === "cadastrarEquipamento" && o.dados.id !== id
+        ? [{ marca: o.dados.marca, modelo: o.dados.modelo, tipo: o.dados.tipo, tipoCorrigidoDe: o.dados.tipoCorrigidoDe }] : [])));
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, [motor, estado.versao, conhecimento, id]);
+
+  // A16: confirmação só na dúvida. Sem dúvida, o campo já vem preenchido; na dúvida, vazio e com as sugestões
+  const decisao = useMemo(() => decidirTipo(tipos, conhecimento, {
+    marca, modelo, capacidade: montarCapacidade(capacidade, unidadeCap), etiqueta: etiquetaTipo, foto: fotoTipo,
+  }, { locais }), [tipos, conhecimento, marca, modelo, capacidade, unidadeCap, etiquetaTipo, fotoTipo, locais]);
+  const tipo = tipoManual ?? decisao.tipo ?? "";
+  const tipoAutomatico = tipoManual === null && !!decisao.tipo;
+  const nomeDoTipo = (v: string) => tipos.find((t) => t.valor === v)?.nome ?? v;
+
   async function vincularExistente(equipamentoId: string) {
     await registrar([{ tipo: "vincular", atividadeId, equipamentoIds: [equipamentoId] }]);
     toast("Equipamento vinculado à OS.");
@@ -207,8 +257,8 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   }
 
   // O que está nos campos AGORA: a leitura volta depois de alguns segundos e não pode trocar o que o técnico digitou
-  const atual = useRef({ tipo, marca, modelo, serie, capacidade, externa });
-  atual.current = { tipo, marca, modelo, serie, capacidade, externa };
+  const atual = useRef({ tipo, marca, modelo, serie, capacidade, externa, tipoManual, decisao });
+  atual.current = { tipo, marca, modelo, serie, capacidade, externa, tipoManual, decisao };
   // O equipamento É a externa (condensadora/VRF): a seção some e a etiqueta externa vai para os campos dele
   const tipoEscolhido = tipos.find((t) => t.valor === tipo);
   const ehExterno = ehUnidadeExterna({ chave: tipo.startsWith("custom:") ? null : tipo, nome: tipoEscolhido?.nome });
@@ -225,7 +275,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
    * EXTERNA vai para a seção da externa; a de interna, para os campos do equipamento (lib/equipamento-externa ›
    * destinoDaEtiqueta). Devolve quantos campos entraram e onde.
    */
-  function aplicarCampos(c: Record<string, unknown>, lado: LadoEtiqueta | null, onde: "equipamento" | "externa"): { n: number; destino: "equipamento" | "externa" } {
+  function aplicarCampos(c: Record<string, unknown>, lado: LadoEtiqueta | null, onde: "equipamento" | "externa", duvidosos: readonly string[] = []): { n: number; destino: "equipamento" | "externa" } {
     const lido = (k: string) => (typeof c[k] === "string" ? (c[k] as string).trim() : "");
     const a = atual.current;
     const destino = destinoDaEtiqueta(lado, onde, ehUnidadeExterna({ chave: a.tipo.startsWith("custom:") ? null : a.tipo, nome: tipos.find((t) => t.valor === a.tipo)?.nome }));
@@ -244,16 +294,35 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
     por(a.modelo, lido("modelo"), setModelo);
     por(a.capacidade, lido("capacidade_valor"), setCapacidade);
     if (!a.capacidade.trim() && UNIDADES_CAPACIDADE.includes(lido("capacidade_unidade") as never)) setUnidadeCap(lido("capacidade_unidade"));
-    if (!a.tipo && tipos.some((t) => t.valor === lido("tipo"))) { setTipo(lido("tipo")); n++; }
+    // O tipo da etiqueta entra como sinal (A16: decide sozinho só se a IA não o marcou como duvidoso e nada discorda;
+    // o que o técnico escolheu vale)
+    if (tipos.some((t) => t.valor === lido("tipo"))) {
+      setEtiquetaTipo({ tipo: lido("tipo"), duvidoso: duvidosos.includes("tipo") });
+      if (!a.tipo) n++;
+    }
     return { n, destino };
   }
 
   // Item 11: o leitor já leu a etiqueta (ou só tirou a foto, sem sinal) e abriu o cadastro: começa preenchido
   useEffect(() => {
     if (!inicial) return;
-    if (inicial.campos) aplicarCampos(inicial.campos, inicial.unidade ?? null, "equipamento");
+    if (inicial.campos) aplicarCampos(inicial.campos, inicial.unidade ?? null, "equipamento", inicial.duvidosos ?? []);
     else if (inicial.serie) setSerie(inicial.serie);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /**
+   * A16: a foto do aparelho diz o tipo — só se a empresa liga, há sinal, o técnico não escolheu e o app está na dúvida.
+   * A leitura começa assim que a foto é escolhida (como a da etiqueta). Não leu: seguem as sugestões.
+   */
+  async function lerTipoDaFoto(arquivo: File) {
+    const a = atual.current;
+    if (!conhecimento?.regras.fotoDoAparelho || a.tipoManual !== null || !a.decisao.duvida || semSinal()) return;
+    setLendoFoto(true);
+    try {
+      const lida = await lerTipoDaFotoNoServidor(atividadeId, arquivo);
+      if (lida) setFotoTipo(lida);
+    } finally { setLendoFoto(false); }
+  }
 
   /**
    * Item 6 (campo 05/12): a leitura começa ASSIM que a foto é escolhida — com a foto original reduzida no aparelho
@@ -268,7 +337,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
     try {
       const d = await lerEtiquetaNoServidor(atividadeId, arquivo);
       if (!d) { aviso("Não deu para ler a etiqueta: digite os dados."); return; }
-      const { n, destino } = aplicarCampos(d.campos, d.unidade, onde);
+      const { n, destino } = aplicarCampos(d.campos, d.unidade, onde, d.duvidosos);
       const naExterna = destino === "externa" && onde === "equipamento";
       setLeitura(!n ? { tipo: "aviso", texto: "Nada foi lido da etiqueta: digite os dados.", onde }
         : { tipo: "ok", texto: naExterna ? MSG_LIDA_NA_EXTERNA : "Lido da etiqueta: confira os campos.", onde });
@@ -301,6 +370,9 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
       ...(dadosExterna && Object.keys(dadosExterna).length && { externa: dadosExterna }),
       ...(!ehExterno && ligadaAId && { ligadaAId }),
     };
+    // A16: o app tinha dado um tipo sem dúvida e o técnico gravou outro: a correção ensina o modelo
+    const corrigidoDe = conhecimento ? tipoCorrigido(decisao, tipo) : null;
+    if (corrigidoDe) dados.tipoCorrigidoDe = corrigidoDe;
     try {
       await registrar([{ tipo: "cadastrarEquipamento", atividadeId, dados }]);
       toast(semSinal() ? "Equipamento guardado no aparelho: sobe sozinho quando houver sinal." : "Equipamento cadastrado e vinculado à OS.");
@@ -315,13 +387,30 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
       <div className="space-y-4" data-modal-cadastro-equipamento>
         <p className="flex justify-end -mb-2"><Dica rotulo="Novo equipamento" texto="Fica nesta unidade, já vinculado a esta OS." lado="esquerda" /></p>
 
-        <label className="block space-y-1">
-          <span className={rotulo}>Tipo de equipamento <span className="text-atrasado">*</span></span>
-          <select value={tipo} onChange={(e) => { setTipo(e.target.value); setErro(""); }} aria-label="Tipo de equipamento" data-tipo className={campo}>
+        <div className="space-y-1" data-campo-tipo data-tipo-fonte={tipoAutomatico ? decisao.fonte ?? undefined : undefined} data-tipo-duvida={conhecimento && !tipo ? decisao.motivo ?? undefined : undefined}>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor={`tipo-${id}`} className={rotulo}>Tipo de equipamento <span className="text-atrasado">*</span></label>
+            {conhecimento && <Dica rotulo="Tipo de equipamento" lado="esquerda"
+              texto="Vem preenchido quando o modelo já está cadastrado na empresa, a etiqueta ou a foto deixam claro e a capacidade combina com o tipo. Na dúvida, fica vazio com as sugestões. Trocar o tipo ensina o modelo para os próximos cadastros desta empresa." />}
+          </div>
+          <select id={`tipo-${id}`} value={tipo} onChange={(e) => { setTipoManual(e.target.value); setErro(""); }} aria-label="Tipo de equipamento" data-tipo className={campo}>
             <option value="">Escolha…</option>
-            {tipos.map((t) => <option key={t.valor} value={t.valor}>{t.nome}</option>)}
+            {tiposNaLista.map((t) => <option key={t.valor} value={t.valor}>{t.nome}</option>)}
           </select>
-        </label>
+          {tipoAutomatico && decisao.fonte && <p className="text-xs text-ink-muted" data-tipo-origem>{rotuloFonte(decisao.fonte)}</p>}
+          {!tipo && decisao.sugestoes.length > 0 && (
+            <div className={`grid ${COLUNAS[decisao.sugestoes.length] ?? "grid-cols-3"} rounded-card border border-surface-border bg-white overflow-hidden divide-x divide-surface-border`}
+              role="group" aria-label="Sugestões de tipo" data-sugestoes-tipo>
+              {decisao.sugestoes.map((v) => (
+                <button key={v} type="button" onClick={() => { setTipoManual(v); setErro(""); }} data-sugestao-tipo={v}
+                  className="min-h-[52px] px-1.5 py-1.5 text-sm font-semibold leading-tight text-ink inline-flex items-center justify-center text-center touch-target active:bg-surface-alt">
+                  {nomeDoTipo(v)}
+                </button>
+              ))}
+            </div>
+          )}
+          {lendoFoto && <p className="flex items-center gap-2 text-xs text-ink-muted" data-lendo-tipo-foto><Loader2 className="w-4 h-4 animate-spin" /> Lendo a foto</p>}
+        </div>
 
         <div className="space-y-2">
           <span className={rotulo}>Etiqueta do equipamento</span>
@@ -374,8 +463,8 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
         <div className="space-y-2">
           <span className={rotulo}>Foto do equipamento</span>
           {fotoEquip
-            ? <Miniatura src={fotoEquip} alt="foto do equipamento" pendente onRemover={() => setFotoEquip(null)} />
-            : <BotaoFoto grande rotulo="Fotografar o equipamento" marca={marcaFoto} onFoto={setFotoEquip} />}
+            ? <Miniatura src={fotoEquip} alt="foto do equipamento" pendente onRemover={() => { setFotoEquip(null); setFotoTipo(null); }} />
+            : <BotaoFoto grande rotulo="Fotografar o equipamento" marca={marcaFoto} onFoto={setFotoEquip} aoEscolher={conhecimento?.regras.fotoDoAparelho ? lerTipoDaFoto : undefined} />}
         </div>
 
         {/* T3 (17): a unidade externa — opcional, recolhida; some quando o equipamento JÁ É a externa */}
