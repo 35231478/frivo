@@ -405,7 +405,7 @@ describe("'A caminho': opcional — avisa e some, deixando o 'Cheguei'", () => {
     expect(op).toMatchObject({ tipo: "avisoCliente", em: new Date(MEIO_DIA).toISOString(), dados: { evento: "A_CAMINHO" }, estado: "pendente" });
     expect(registro("A_CAMINHO")!.dataset.avisoFeito).toBe("no-aparelho");
     expect(dito("A_CAMINHO")).toBe("A caminho · 12:00 · aviso a enviar");
-    expect(toasts()).toEqual(["Horário registrado no aparelho. Sem sinal, o aviso só sai se ele voltar logo."]);
+    expect(toasts()).toEqual(["Sem sinal: aviso pendente."]); // g2-61
     expect(acoes()).toEqual(["Como chegar", "Cheguei"]);
   });
 
@@ -542,7 +542,7 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
     expect(op).toMatchObject({ tipo: "avisoCliente", atividadeId: "aA", em: new Date(MEIO_DIA).toISOString(), dados: { evento: "CHEGOU" }, estado: "pendente" });
     expect(registro("CHEGOU")!.dataset.avisoFeito).toBe("no-aparelho");
     expect(dito("CHEGOU")).toBe("Cheguei · 12:00 · aviso a enviar");
-    expect(toasts()).toEqual(["Horário registrado no aparelho. Sem sinal, o aviso só sai se ele voltar logo."]);
+    expect(toasts()).toEqual(["Sem sinal: aviso pendente."]); // g2-61
     // g2-18: o "a enviar" é o ícone de sincronização da barra fina; a faixa que repetia saiu
     expect($("[data-a-enviar]")).toBeNull();
     // a execução está aberta de verdade: dá para trabalhar (o botão principal já é o do serviço)
@@ -694,7 +694,9 @@ describe("a EXECUÇÃO só abre depois do 'Cheguei' — por nenhum outro caminho
     expect(acoes("aC")).toEqual(["Como chegar"]);
     await clicar(corpo("aC"));
     await esperarAte(() => vista() === "os", "abriu a OS");
-    expect(texto()).toContain("Atividade concluída");
+    // g2-52: sem a faixa da concluída; o estado do topo diz "Concluída"
+    expect(texto()).toContain("Concluída");
+    expect(document.querySelector("[data-somente-leitura-faixa]")).toBeNull();
   });
 
   it("'Cheguei' de ONTEM não vale hoje numa OS que segue agendada: o card volta a pedir (um toque por dia)", async () => {
@@ -783,7 +785,7 @@ describe("WhatsApp: sem integração de envio, um toque abre a conversa com a me
     await abrirDetalhes();
     await esperarAte(() => !!link(), "na OS");
     expect(mensagem()).toBe("Clima Total: nosso técnico chegou ao local.");
-    expect(texto(link())).toBe("Avisar pelo WhatsApp (chegada)");
+    expect(texto(link())).toBe("Avisar que cheguei"); // g2-61
     expect(link()!.className).toContain("touch-target");
   });
 

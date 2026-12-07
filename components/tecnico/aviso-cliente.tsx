@@ -22,7 +22,10 @@ const TOM: Record<TomAviso, string> = {
   espera: "bg-surface-alt border-surface-border text-ink",
   neutro: "bg-surface-alt border-surface-border text-ink-muted",
 };
-const NO_WHATSAPP: Record<EventoAviso, string> = { A_CAMINHO: "a caminho", CHEGOU: "chegada" };
+/** g2-61: o botão diz o que avisa (antes, "Avisar pelo WhatsApp (a caminho)") */
+export const ROTULO_AVISAR_WHATSAPP: Record<EventoAviso, string> = { A_CAMINHO: "Avisar que estou a caminho", CHEGOU: "Avisar que cheguei" };
+/** g2-61: o toast do toque sem sinal (antes, "Horário registrado no aparelho. Sem sinal, o aviso só sai se ele voltar logo.") */
+export const MSG_AVISO_PENDENTE = "Sem sinal: aviso pendente.";
 
 // O relógio da tela é um só para o sistema inteiro (lib/ui/use-agora.ts); quem já importava daqui continua funcionando
 export { useAgora };
@@ -48,7 +51,8 @@ export function useToqueAviso(atividadeId: string) {
     setTocando(evento);
     try {
       await motor.registrar([{ tipo: "avisoCliente", atividadeId, dados: { evento, ...(longe && { longe }), ...(posicaoLocal && { posicaoLocal }) } }]);
-      if (semSinal && config.avisarCliente) toast("Horário registrado no aparelho. Sem sinal, o aviso só sai se ele voltar logo.", "info");
+      // g2-61: curto (o horário fica registrado de todo jeito; o aviso sai se o sinal voltar a tempo)
+      if (semSinal && config.avisarCliente) toast(MSG_AVISO_PENDENTE, "info");
       return true;
     } catch {
       // O aparelho não guardou (sem espaço, armazenamento bloqueado): o botão volta a valer
@@ -181,7 +185,7 @@ export function ChegadaNaOs({ r, x }: { r: RetratoAtividade; x: ExecucaoTela }) 
       {whatsapp && (
         <a href={whatsapp} target="_blank" rel="noopener noreferrer" data-aviso-whatsapp={ultimo}
           className="w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target">
-          <MessageCircle className="w-5 h-5" /> Avisar pelo WhatsApp ({NO_WHATSAPP[ultimo!]})
+          <MessageCircle className="w-5 h-5" /> {ROTULO_AVISAR_WHATSAPP[ultimo!]}
         </a>
       )}
     </section>
