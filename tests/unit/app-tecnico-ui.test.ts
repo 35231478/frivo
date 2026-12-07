@@ -81,11 +81,14 @@ const meuDia = { tecnico: { id: "t1", nome: "João Silva" }, dia: "2026-10-20", 
 let ajustarRetrato: (r: RetratoAtividade) => RetratoAtividade = (r) => r;
 /** Segura a resposta do Meu dia (para ver a tela carregando) */
 let segurarMeuDia: Promise<void> | null = null;
+/** A resposta da Agenda (null = o "servidor" não conhece a rota: erro) */
+let agenda: unknown = null;
 const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
   if (!online) throw new TypeError("Failed to fetch");
   if (segurarMeuDia && url === "/api/tecnico/meu-dia") await segurarMeuDia;
   const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { "content-type": "application/json" } });
   if (url === "/api/tecnico/meu-dia") return json(meuDia);
+  if (agenda && url.startsWith("/api/tecnico/agenda")) return json(agenda);
   if (url.startsWith("/api/tecnico/atividades/")) return json(ajustarRetrato(retrato(decodeURIComponent(url.split("/").pop()!))));
   if (url === "/api/tecnico/sync") {
     const { operacoes } = JSON.parse(String(init!.body));
@@ -106,7 +109,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   (globalThis as any).indexedDB = new IDBFactory();
-  online = true; enviadas = []; fetchFalso.mockClear(); segurarMeuDia = null; ajustarRetrato = (r) => r; jaChegou = true;
+  online = true; enviadas = []; fetchFalso.mockClear(); segurarMeuDia = null; agenda = null; ajustarRetrato = (r) => r; jaChegou = true;
   window.localStorage.clear();
   banco = await BancoTecnico.abrir("uT");
   motor = new MotorSync(banco, { fetch: fetchFalso as unknown as typeof fetch, online: () => online });
@@ -405,6 +408,39 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     expect($("[data-sem-dados]")).toBeNull();
   });
 
+  it("Varredura g1-13: a Agenda mostra as 'Começadas antes' no topo, como o Meu dia", async () => {
+    const { Agenda } = await import("@/components/tecnico/meu-dia");
+    const antiga = { ...(meuDia.atividades[0] as any), atividadeId: "aV", osNumero: "OS-V", status: "EM_ANDAMENTO", dia: "2026-10-18" };
+    agenda = { tecnico: meuDia.tecnico, dias: [{ dia: "2026-10-20", atividades: meuDia.atividades }], anteriores: [antiga] };
+    await montar(createElement(Agenda));
+    await esperarAte(() => $$("[data-cartao]").length === 4, "agenda com a começada antes");
+    const grupo = $("[data-agenda-anteriores]")!;
+    expect(grupo.querySelector("h2")!.textContent).toBe("Começadas antes1 OS");
+    expect([...grupo.querySelectorAll("[data-cartao]")].map((c) => c.getAttribute("data-cartao"))).toEqual(["aV"]);
+    expect($("[data-agenda-vazia]")).toBeNull();
+  });
+
+  it("Varredura g1-14: Agenda sem nenhuma OS: 'Nenhuma OS agendada'", async () => {
+    const { Agenda } = await import("@/components/tecnico/meu-dia");
+    agenda = { tecnico: meuDia.tecnico, dias: [], anteriores: [] };
+    await montar(createElement(Agenda));
+    await esperarAte(() => !!$("[data-agenda-vazia]"), "agenda vazia");
+    expect($("[data-agenda-vazia]")!.textContent).toBe("Nenhuma OS agendada");
+    expect($("[data-agenda-anteriores]")).toBeNull();
+  });
+
+  it("Varredura g1-50: sem técnico ligado, a frase curta e o porquê no (i)", async () => {
+    const { Agenda, PORQUE_SEM_TECNICO } = await import("@/components/tecnico/meu-dia");
+    agenda = { tecnico: null, aviso: "Seu usuário não está ligado a um técnico ativo. Fale com o escritório.", dias: [] };
+    await montar(createElement(Agenda));
+    await esperarAte(() => !!$("[data-aviso-agenda]"), "o aviso");
+    expect($("[data-aviso-agenda]")!.textContent!.trim()).toBe("Seu usuário não está ligado a um técnico ativo. Fale com o escritório.");
+    const dica = $("[data-aviso-agenda] [data-dica]")!;
+    expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toBe(PORQUE_SEM_TECNICO);
+    expect(PORQUE_SEM_TECNICO).toBe("O app liga o login ao técnico pelo mesmo e-mail no cadastro de Colaboradores. O escritório confere esse cadastro.");
+    expect($("[data-agenda-vazia]")).toBeNull();
+  });
+
   it("progresso do dia e a PRÓXIMA: conta o que ele já concluiu no aparelho (sem sinal) e diz que a lista é a guardada", async () => {
     await abrirMeuDia();
     // de início: nada concluído, a primeira do horário é a próxima
@@ -422,7 +458,9 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     // T1 (4): a barra agora é o andamento em % (a concluída vale 1 das 3)
     expect($("[data-progresso-dia]")!.getAttribute("data-progresso-dia")).toBe("33");
     expect($("[data-progresso-dia]")!.getAttribute("aria-valuenow")).toBe("33");
-    expect($("[data-progresso-dia-numero]")!.textContent).toBe("33%");
+    // Varredura g1-03/g1-18: só a barra, na cor do Frivo (o "%" ao lado saiu)
+    expect($("[data-progresso-dia-numero]")).toBeNull();
+    expect($("[data-progresso-dia] > div")!.className).toContain("bg-acento");
     expect($("[data-resumo-dia]")!.textContent).toBe("3 OS, 1 concluída");
     expect($("[data-cartao=aB] [data-status]")!.textContent).toBe("Concluída");
     expect($("[data-cartao=aB]")!.getAttribute("data-tom")).toBe("concluida");
@@ -1401,7 +1439,9 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     expect([...d.querySelectorAll("[data-detalhe-local] > *")].map((e) => texto(e))).toEqual(["Local", "Matriz", "Av. Paulista, 1000, São Paulo/SP"]);
     expect(d.querySelector("[data-ligar-linha]")!.getAttribute("href")).toBe("tel:1133334444");
     await esperarAte(() => d.querySelectorAll("[data-equip-linha-detalhe]").length === 2, "equipamentos do retrato");
-    expect(texto(d.querySelector("[data-equip-linha-detalhe=eqA]"))).toBe("Split Sala 1 TAG AC-01 Sala 1");
+    // Varredura g1-12: a mesma linha da lista da OS — a sala e, embaixo, o tipo e a TAG (sem repetir a sala)
+    expect(texto(d.querySelector("[data-equip-linha-detalhe=eqA] [data-sala-detalhe]"))).toBe("Sala 1");
+    expect(texto(d.querySelector("[data-equip-linha-detalhe=eqA] [data-ident-detalhe]"))).toBe("Split · TAG AC-01");
     // abrir os detalhes não entra na OS
     expect(window.location.search).toBe("");
     await clicar(botao);

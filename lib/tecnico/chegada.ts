@@ -15,6 +15,7 @@
  */
 import { aplicarToque, avisoDoDia, juntarAvisos, type AvisoClienteRetrato, type AvisosTela } from "@/lib/tecnico/aviso-cliente";
 import { estadoDaAtividade, naoAtendido } from "@/lib/tecnico/offline/estado";
+import { linhaDoEquipamento, ordemNoApp, textoCurto } from "@/lib/tecnico/equipamento-na-lista";
 import type { CartaoTela, EquipamentoTela, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 export type EstadoCartao = "antes" | "a-caminho" | "chegou" | "em-andamento" | "concluida" | "cancelada";
@@ -29,8 +30,11 @@ export interface Guardado {
   salvoEm: number;
   /** T1 (4): equipamentos da atividade e quantos já estão resolvidos (retrato + fila do aparelho) */
   equipamentos?: { total: number; resolvidos: number };
-  /** T1 (2): os equipamentos da atividade (nome, TAG e ambiente) para os detalhes na linha */
-  listaEquipamentos?: { id: string; titulo: string; tag: string | null; local: string | null }[];
+  /**
+   * T1 (2): os equipamentos da atividade para os detalhes na linha. Varredura g1-12: a mesma linha da lista da OS — a
+   * sala (sem sala, o nome) e a linha curta (tipo, marca e o QR; sem QR, a TAG), de lib/tecnico/equipamento-na-lista
+   */
+  listaEquipamentos?: { id: string; sala: string; curto: string }[];
 }
 
 /** O que o card aproveita de um retrato guardado. */
@@ -41,7 +45,11 @@ export function guardadoDoRetrato(r: RetratoAtividade, salvoEm: number, fila?: O
     // T1 (4): o andamento dos equipamentos (com o que está no aparelho, sem sinal também) para a barra do dia
     g.equipamentos = equipamentosResolvidos(lista);
     // T1 (2): os equipamentos da OS, para os detalhes abertos na própria linha do Meu dia
-    g.listaEquipamentos = lista.map((e) => ({ id: e.equipamento.id, titulo: e.equipamento.titulo, tag: e.equipamento.tag, local: e.equipamento.local }));
+    const qrDe = (id: string) => r.equipamentosUnidade?.find((u) => u.id === id)?.qr?.codigo ?? null;
+    g.listaEquipamentos = ordemNoApp(lista).map((e) => {
+      const l = linhaDoEquipamento(e.equipamento);
+      return { id: e.equipamento.id, sala: l.sala, curto: textoCurto(l, qrDe(e.equipamento.id)) };
+    });
   }
   return g;
 }
