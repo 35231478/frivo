@@ -35,6 +35,7 @@ import { autoriaParaRetrato } from "@/lib/execucao/autoria";
 import { continuidadeParaRetrato } from "@/lib/os/continuidade-server";
 import { fichasParaRetrato } from "@/lib/execucao/ficha-equipamento";
 import { presentesDaAtividade } from "@/lib/equipes/presentes-server";
+import { fotosExternaParaRetrato, sugestoesExternaParaRetrato } from "@/lib/execucao/unidade-externa-campo";
 
 type Params = { params: Promise<{ atividadeId: string }> };
 
@@ -129,6 +130,16 @@ export async function GET(_: NextRequest, { params }: Params) {
   const desvincular = config.desvincularEquipamento
     ? await desvinculoParaRetrato(empresaId, cartao.osId, atividadeId, guard.session.user.id, escopo.tecnicoId)
     : null;
+  // Item 12 (A30+A31): as fotos da unidade externa (só os endereços da rota do app) dos equipamentos da OS e da unidade
+  // A24/A30: e os dados da externa sugeridos em campo, ainda a conferir (a empresa no "só sugere"): o app mostra à parte
+  const idsExterna = [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)];
+  const [fotosExterna, sugeridas] = await Promise.all([
+    fotosExternaParaRetrato(empresaId, idsExterna).catch(() => new Map()),
+    sugestoesExternaParaRetrato(empresaId, idsExterna).catch(() => new Map()),
+  ]);
+  const comFotosExterna = <T extends { id: string }>(e: T): T => ({
+    ...e, ...(fotosExterna.has(e.id) && { fotosExterna: fotosExterna.get(e.id) }), ...(sugeridas.has(e.id) && { externaSugerida: sugeridas.get(e.id) }),
+  });
   return NextResponse.json({
     cartao: aplicarPrivacidade(comMateriais, config),
     execucao: {
@@ -140,7 +151,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       bloqueada: execucao.bloqueada || statusNoApp(execucao.atividade.status, execucao.os.status) === "CANCELADA" || !!naoConcluida,
       naoConcluida,
       equipamentos: autoria.equipamentos.map((q) => ({
-        ...q, equipamento: semUnidade(q.equipamento), ...(meusCadastros.has(q.equipamento.id) && { cadastradoPorMim: true }),
+        ...q, equipamento: comFotosExterna(semUnidade(q.equipamento)), ...(meusCadastros.has(q.equipamento.id) && { cadastradoPorMim: true }),
         ...(desvincular?.porEquipamento.get(q.equipamento.id) && { desvinculo: desvincular.porEquipamento.get(q.equipamento.id) }),
       })),
       // Serviço adicional: a decisão de cobrança (e o preço) é do escritório e não vai para o app —
@@ -165,7 +176,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     },
     // D1: os motivos de pausa da empresa (o técnico pausa sem sinal também)
     motivosPausa: await motivosDaEmpresa(empresaId).then((ms) => ms.map(({ id, nome, tipo, pedeTexto }) => ({ id, nome, tipo, pedeTexto }))),
-    equipamentosUnidade: daUnidade.map(({ qrcode, ...e }) => ({ ...semUnidade(apresentarEquipamento(e)), tipoEquipamentoId: e.tipoEquipamentoId, qr: qrcode })),
+    equipamentosUnidade: daUnidade.map(({ qrcode, ...e }) => ({ ...comFotosExterna(semUnidade(apresentarEquipamento(e))), tipoEquipamentoId: e.tipoEquipamentoId, qr: qrcode })),
     checklistsPorTipo,
     cadastro,
     // T5: desligado na empresa = null (o app não oferece o desvincular)

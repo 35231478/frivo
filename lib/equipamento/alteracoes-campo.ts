@@ -54,6 +54,11 @@ export const CAMPOS_CORRIGIVEIS = {
   externaModelo: { rotulo: "Modelo da unidade externa", max: 120, etiqueta: true },
   externaNumeroSerie: { rotulo: "Nº de série da unidade externa", max: 80, etiqueta: true },
   externaLocal: { rotulo: "Local da unidade externa", max: 120, etiqueta: false },
+  // Item 12 (A31): a capacidade, o fluido e a tensão da externa (colunas externa_capacidade/_fluido/_tensao), da etiqueta
+  // da condensadora; o mesmo limite do cadastro em campo (lib/equipamento-externa › unidadeExternaSchema)
+  externaCapacidade: { rotulo: "Capacidade da unidade externa", max: 40, etiqueta: true },
+  externaFluido: { rotulo: "Fluido refrigerante da unidade externa", max: 40, etiqueta: true },
+  externaTensao: { rotulo: "Tensão da unidade externa", max: 40, etiqueta: true },
 } as const;
 export type CampoCorrigivel = keyof typeof CAMPOS_CORRIGIVEIS;
 export const LISTA_CAMPOS_CORRIGIVEIS = Object.keys(CAMPOS_CORRIGIVEIS) as CampoCorrigivel[];
