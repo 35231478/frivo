@@ -187,7 +187,8 @@ describe("g4-30: toda gravação da fila tem nome na Sincronização", () => {
     expect(ROTULO_OPERACAO.presentes).toBe("Presentes");
     expect([ROTULO_OPERACAO.iniciar, ROTULO_OPERACAO.naoConcluida, ROTULO_OPERACAO.scan, ROTULO_OPERACAO.fotoOs])
       .toEqual(["Atividade iniciada", "Atividade não concluída", "Etiqueta lida", "Foto da atividade"]);
-    expect(Object.values(ROTULO_OPERACAO).filter((r) => /Visita|QR Code|atendimento|Foto do serviço/.test(r))).toEqual([]);
+    // "Serviço extra" é o nome da tela de execução (fica); "Foto do serviço" sozinho era a foto da atividade
+    expect(Object.values(ROTULO_OPERACAO).filter((r) => /Visita|QR Code|atendimento|Foto do serviço(?! extra)/.test(r))).toEqual([]);
   });
 
   it("tipo sem rótulo (gravação nova de outra versão): \"Gravação\", nunca o nome interno", async () => {
