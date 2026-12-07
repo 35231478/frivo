@@ -7,6 +7,7 @@ import { ambienteEquipamento, nomeDoEquipamento } from "@/lib/equipamento-descri
 import { SITUACOES_EQUIPAMENTO, situacaoValida } from "@/lib/relatorio-os/situacao";
 import { MAX_METODO_HIGIENIZACAO, MAX_TEXTO_HIGIENIZACAO, higienizacaoSalva, modeloDoTipo, produtoUsadoDosMateriais } from "@/lib/relatorio-os/modelos";
 import { MAX_TEXTO_RELATORIO, correcaoDoTexto } from "@/lib/relatorio-os/texto-atividade";
+import { carregarAtividade } from "@/lib/relatorio-server";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
 
@@ -53,13 +54,18 @@ const daEmpresa = (empresaId: string, ordemServicoId: string, atividadeId: strin
   prisma.atividadeOs.findFirst({ where: { id: atividadeId, ordemServicoId, empresaId }, select: SELECT_CONTEUDO });
 
 async function resposta(empresaId: string, a: NonNullable<Awaited<ReturnType<typeof daEmpresa>>>) {
-  const [cfg, lancados] = await Promise.all([
+  const [cfg, lancados, automatica] = await Promise.all([
     prisma.configuracao.findUnique({ where: { empresaId }, select: { relatorioHigienizacao: true } }),
     // A17: os produtos lançados nesta atividade (o "Produto usado" sai dos que têm registro)
     prisma.atividadeMaterial.findMany({
       where: { empresaId, atividadeId: a.id, removidoEm: null, produtoId: { not: null } }, orderBy: { criadoEm: "asc" },
       select: { produto: { select: { nome: true, fabricante: true, registro: true } } },
     }),
+    // R13: a conclusão e o próximo passo automáticos, das situações: o MESMO conteúdo do relatório que o cliente
+    // recebe (as fotos por referência: nenhum arquivo é lido). O token não sai na resposta
+    prisma.atividadeOs.findFirst({ where: { id: a.id, empresaId }, select: { tokenRelatorio: true } })
+      .then((t) => (t ? carregarAtividade(a.id, t.tokenRelatorio, { fotos: "referencia" }) : null))
+      .then((r) => r?.conteudo.conclusaoAutomatica ?? null),
   ]);
   const { equipamentos, tipoOs, ...campos } = a;
   return {
@@ -67,6 +73,7 @@ async function resposta(empresaId: string, a: NonNullable<Awaited<ReturnType<typ
     modelo: modeloDoTipo(tipoOs?.modeloRelatorio)?.id ?? null,
     higienizacaoPadrao: higienizacaoSalva(cfg?.relatorioHigienizacao),
     higienizacaoDosMateriais: produtoUsadoDosMateriais(lancados.flatMap((l) => (l.produto ? [l.produto] : []))),
+    conclusaoAutomatica: automatica,
     equipamentos: equipamentos.map((e) => {
       const local = ambienteEquipamento(e.equipamento);
       return {

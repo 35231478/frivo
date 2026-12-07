@@ -180,10 +180,11 @@ describe("relatório de higienização", () => {
       higienizacaoPadrao: { produto: "Outro", fabricante: "Química Exemplo", registro: "MS 0.0000.0000", metodo: "Pulverização e enxágue." },
     });
     expect(texto()).toContain("RELATÓRIO DE HIGIENIZAÇÃO");
-    const p = $("[data-higienizacao-produto]")!.textContent!;
-    expect(p).toContain("Bactericida Fictício");
-    expect(p).toContain("Fabricante: Química Exemplo");
-    expect(p).toContain("Registro: MS 0.0000.0000");
+    // R12 (REL-4453): o "Produto aplicado", cada campo com o rótulo dele
+    expect($("[data-produto-aplicado]")!.textContent).toContain("Produto aplicado");
+    expect($('[data-produto-campo="produto"]')!.textContent).toBe("ProdutoBactericida Fictício");
+    expect($('[data-produto-campo="fabricante"]')!.textContent).toBe("FabricanteQuímica Exemplo");
+    expect($('[data-produto-campo="registro"]')!.textContent).toBe("Registro na AnvisaMS 0.0000.0000");
     expect($("[data-higienizacao-metodo]")!.textContent).toContain("Pulverização e enxágue.");
     // em todo tipo de OS, o mesmo resumo e nenhuma etiqueta de contagem do checklist no bloco
     expect($("[data-contagem]")!.textContent).toBe("2 equipamentos higienizados · 1 parado");

@@ -432,11 +432,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // ANOTAÇÕES 02/12 (Estoque): texto livre, colunas da lista do Estoque (e da planilha de produtos)
       { key: "localEstoque", label: "Local no estoque", placeholder: "Ex.: Almoxarifado · prateleira B3", ajuda: "Onde o produto fica guardado. Só informativo: o saldo continua um só por produto." },
       { key: "codigoOrigem", label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior (ex.: Field Control), para achar pela busca. O código do Frivo continua sendo o número gerado." },
-      // A17: opcionais. Com registro, o produto lançado na OS vira o "Produto usado" do relatório de higienização
+      // A17: opcionais. Com registro, o produto lançado na OS vira o "Produto aplicado" do relatório da atividade (R12)
       { key: "fabricante", label: "Fabricante", placeholder: "Ex.: Fabricante do produto" },
       {
         key: "registro", label: "Registro (Anvisa/MAPA)", placeholder: "Ex.: 3.0000.0000.000-0",
-        ajuda: "Opcional. Produto com registro lançado na OS aparece como \"Produto usado\" no relatório de higienização, com fabricante e registro. Sem nenhum lançado, vale o padrão de Configurações › Impressão da OS.",
+        ajuda: "Opcional. Produto com registro lançado na OS aparece em \"Produto aplicado\" no relatório da atividade, com fabricante e registro. Na higienização, sem nenhum lançado, vale o padrão de Configurações › Impressão da OS.",
       },
       {
         key: "categoriaProdutoId", label: "Categoria", tipo: "cadastro", cadastro: "categorias-produto", relacao: "categoriaProduto",

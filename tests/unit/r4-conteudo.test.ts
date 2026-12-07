@@ -148,12 +148,14 @@ describe("resumo no topo", () => {
     expect(montarConteudoAtividade(entrada({ tipoOs: { nome: "Higienização", modeloRelatorio: "HIGIENIZACAO" } })).contagem).toMatch(/^3 equipamentos higienizados/);
     expect(montarConteudoAtividade(entrada({ tipoOs: { nome: "Corretiva", modeloRelatorio: null } })).contagem).toMatch(/^3 equipamentos atendidos/);
   });
-  it("quem acompanhou, a conclusão e o próximo passo; em branco, não aparecem", () => {
+  it("quem acompanhou, a conclusão e o próximo passo; em branco, a conclusão é a automática (R13) e sem equipamento, nada", () => {
     const c = montarConteudoAtividade(entrada({ atividade: { acompanhanteNome: " Marta Nunes ", acompanhanteFuncao: "Zeladora", relatorioConclusao: "Dois equipamentos precisam de reparo.", relatorioProximoPasso: "Orçamento até 20/12." } }));
     expect(c.acompanhante).toEqual({ nome: "Marta Nunes", funcao: "Zeladora" });
-    expect(c.conclusao).toEqual({ texto: "Dois equipamentos precisam de reparo.", proximoPasso: "Orçamento até 20/12." });
+    expect(c.conclusao).toEqual({ texto: "Dois equipamentos precisam de reparo.", proximoPasso: "Orçamento até 20/12.", automatica: { texto: false, proximoPasso: false } });
     const vazio = montarConteudoAtividade(entrada({ atividade: { acompanhanteNome: "  ", relatorioConclusao: "" } }));
-    expect([vazio.acompanhante, vazio.conclusao]).toEqual([null, null]);
+    expect(vazio.acompanhante).toBeNull();
+    expect(vazio.conclusao).toEqual({ ...vazio.conclusaoAutomatica!, automatica: { texto: true, proximoPasso: true } });
+    expect(montarConteudoAtividade(entrada({ atividade: { relatorioConclusao: "" }, blocos: [] })).conclusao).toBeNull();
   });
   it("o texto do técnico sai por uma função só (o resumo montado pela máquina não entra)", () => {
     expect(textoDoTecnico({ observacao: "  Feito.  " })).toBe("Feito.");
