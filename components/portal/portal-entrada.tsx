@@ -10,7 +10,8 @@ export function PortalEntrada({ children, rodape }: { children: ReactNode; rodap
     <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-surface-page" data-portal-entrada>
       <div className="w-full max-w-[400px]">
         <div className="flex flex-col items-center mb-8">
-          <FrivoLogo size="lg" variant="dark" />
+          {/* Sem o "by Termofrio": o cliente é da empresa prestadora, não do produto */}
+          <FrivoLogo size="lg" variant="dark" showSubtitle={false} />
           <p className="text-ink-muted text-sm mt-3">Portal do cliente</p>
         </div>
         <div className="bg-white rounded-card shadow-card border border-surface-border px-6 py-7 md:px-8">{children}</div>

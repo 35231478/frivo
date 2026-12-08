@@ -14,7 +14,7 @@
  * preparado).
  */
 import { z } from "zod";
-import { CATEGORIAS_DESPESA, NOME_CATEGORIA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
+import { CATEGORIAS_DESPESA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
 import { dataDoVencimento, descricaoDoVencimento, lerVencimento, MAX_DIA_FIXO, MAX_DIA_UTIL, VENCIMENTO_TIPOS, type VencimentoFechamento } from "@/lib/comissoes/regras";
 
 export const QUANDO_TIPOS = ["SALARIO", "DIA_SEMANA", "A_CADA_N_DIAS", "NA_APROVACAO"] as const;
@@ -194,9 +194,9 @@ export function excessoDoLimite(cfg: Pick<ReembolsoConfig, "limites">, d: { cate
 
 /** O aviso do app (sem bloquear): null = dentro do limite */
 export function avisoDoLimite(categoria: CategoriaDespesa, e: { porDespesa: number | null; porDia: number | null }): string | null {
-  const nome = NOME_CATEGORIA[categoria];
-  if (e.porDespesa !== null) return `Acima do limite de ${moeda(e.porDespesa)} por despesa de ${nome}. Pode lançar: o escritório confere.`;
-  if (e.porDia !== null) return `Com esta, o dia passa do limite de ${moeda(e.porDia)} de ${nome}. Pode lançar: o escritório confere.`;
+  // g4-25 (varredura do app): curto; o "Lançar" continua liberado (o escritório confere) e o tipo já está escolhido acima
+  if (e.porDespesa !== null) return `Acima do limite de ${moeda(e.porDespesa)}.`;
+  if (e.porDia !== null) return `Acima do limite do dia, de ${moeda(e.porDia)}.`;
   return null;
 }
 

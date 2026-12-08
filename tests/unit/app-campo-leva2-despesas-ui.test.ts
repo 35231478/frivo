@@ -406,10 +406,14 @@ describe("D7: técnico corrige ou exclui a despesa que o escritório não decidi
     expect($('[data-categoria="COMBUSTIVEL"]')!.getAttribute("aria-checked")).toBe("true");
     expect($('[data-modal-despesa] [data-pagamento="PROPRIO"]')!.getAttribute("aria-checked")).toBe("true");
     expect($<HTMLInputElement>("[data-descricao-despesa]")!.value).toBe("Van");
-    expect(texto($("[data-foto-ja-enviada]"))).toContain("A foto do cupom já enviada continua valendo.");
-    expect(salvar().disabled).toBe(false);
+    // g4-21: a foto já enviada aparece (a rota do cupom) com "Trocar foto"; sem a frase
+    expect($<HTMLImageElement>("[data-foto-ja-enviada] [data-cupom-enviado]")!.getAttribute("src")).toBe("/api/tecnico/despesas/1/foto");
+    expect(texto($("[data-foto-ja-enviada]"))).toBe("Trocar foto");
+    // g4-22: sem nada alterado, "Salvar correção" fica apagado
+    expect(salvar().disabled).toBe(true);
     expect(texto(salvar())).toBe("Salvar correção");
     await digitar($("[data-valor-despesa-campo]"), "178,90");
+    expect(salvar().disabled).toBe(false);
     await clicar(salvar());
     const [op] = (await banco.fila()).filter((o) => o.tipo === "despesaEditar");
     expect([op.atividadeId, (op as any).dados]).toEqual([SEM_OS, { clientId: "a", categoria: "COMBUSTIVEL", valor: 178.9, data: "2026-11-10", pagamento: "PROPRIO", descricao: "Van" }]);
@@ -430,8 +434,10 @@ describe("D7: técnico corrige ou exclui a despesa que o escritório não decidi
     online = false;
     await clicar($("[data-excluir-despesa=b]"));
     expect(conf).toHaveBeenCalledTimes(1);
-    expect(conf.mock.calls[0][0]).toMatchObject({ titulo: "Excluir despesa?", perigo: true, confirmarTexto: "Excluir" });
-    expect((conf.mock.calls[0][0] as any).mensagem.replace(/\s/g, " ")).toBe("Pedágio · R$ 12,50 · 10/11/2026");
+    // g4-24: a pergunta em frase, sem "·"
+    expect(conf.mock.calls[0][0]).toMatchObject({ perigo: true, confirmarTexto: "Excluir" });
+    expect((conf.mock.calls[0][0] as any).titulo.replace(/\s/g, " ")).toBe("Excluir a despesa de R$ 12,50 (Pedágio)?");
+    expect((conf.mock.calls[0][0] as any).mensagem).toBe("Do dia 10/11/2026.");
     await esperarAte(() => $$("[data-despesa]").length === 1, "sumiu");
     expect((await banco.fila()).map((o) => [o.tipo, (o as any).dados.clientId])).toEqual([["despesaExcluir", "b"]]);
     online = true;
@@ -458,7 +464,8 @@ describe("D7: técnico corrige ou exclui a despesa que o escritório não decidi
     await esperarAte(() => !!$("[data-corrigir-despesa]"), "no aparelho");
     await clicar($("[data-corrigir-despesa]"));
     expect($("[data-foto-ja-enviada] [data-miniatura]")).not.toBeNull(); // a foto ainda é a do aparelho
-    expect(texto($("[data-foto-ja-enviada]"))).toContain("A foto do cupom continua esta.");
+    expect(texto($("[data-foto-ja-enviada]"))).toBe("Trocar foto"); // g4-21: a miniatura e o "Trocar foto", sem a frase
+    expect($("[data-foto-ja-enviada] [data-cupom-enviado]")).toBeNull();
     await digitar($("[data-valor-despesa-campo]"), "20");
     await clicar(salvar());
     const fila = await banco.fila();
@@ -549,14 +556,18 @@ describe("auditoria 05/12 — despesas sem beco", () => {
   it("A5: com 'exige OS' e sem OS, o lançamento mostra só o aviso e o caminho (nada de preencher à toa); da OS, o formulário", async () => {
     const config = { ...CONFIG_APP_PADRAO, politicaDespesas: { ...CONFIG_APP_PADRAO.politicaDespesas, exigeOs: true } };
     await abrirApp("/tecnico", config);
-    await clicar($(`[data-atalhos-dia] [data-lancar-despesa="${SEM_OS}"]`));
-    expect($("[data-so-exige-os]")).toBeTruthy();
-    expect(texto($("[data-exige-os]"))).toBe("A empresa pede a OS em toda despesa: lance de dentro da OS.");
-    expect(texto($("[data-caminho-despesa-os]"))).toBe("Na OS: Mais ações › Lançar despesa desta OS.");
-    expect($("[data-categoria]")).toBeNull();
-    expect($("[data-salvar-despesa]")).toBeNull();
-    await clicar($("[data-entendi-exige-os]"));
-    expect($("[data-modal-despesa]")).toBeNull();
+    // g4-16: o atalho fora de OS levava a um aviso sem saída ("Entendi"): com "exige OS" ele não aparece
+    await esperarAte(() => !!$("[data-atalhos-dia]"), "atalhos do dia");
+    expect($(`[data-atalhos-dia] [data-lancar-despesa="${SEM_OS}"]`)).toBeNull();
+    fechar();
+    // Minhas despesas: sem "Lançar despesa"; diz onde lançar e abre a OS do dia (a em andamento, da lista guardada)
+    await abrirApp("/tecnico?ver=despesas", config);
+    await esperarAte(() => !!$("[data-abrir-os-despesa]"), "atalho para a OS");
+    expect($("[data-lancar-despesa]")).toBeNull();
+    expect(texto($("[data-lance-pela-os] p"))).toBe("Lance a despesa pela OS.");
+    expect(texto($("[data-abrir-os-despesa]"))).toBe("Abrir a OS-1");
+    await clicar($("[data-abrir-os-despesa]"));
+    expect(new URLSearchParams(window.location.search).get("a")).toBe("aA");
     fechar();
     await abrirApp("/tecnico?ver=os&a=aA", config);
     await maisAcoes();

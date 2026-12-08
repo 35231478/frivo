@@ -4,7 +4,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { chaveDiaBR, diaCivilPassou, horaBR } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil, diaCivilPassou, horaBR } from "@/lib/fuso";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, temHoraMarcada, visitaDaOs, type OsDoPortal } from "@/lib/portal/inicio";
 
@@ -45,7 +45,8 @@ export function osDoPortal(o: OsLidaPortal, tiposDeVisita: ReadonlySet<string>, 
   const tipoOsIds = o.atividades.map((a) => a.tipoOsId).filter((t): t is string => !!t);
   const equipamentos = new Set([...o.pmocExecucoes.map((e) => e.equipamentoId), ...o.atividades.flatMap((a) => a.equipamentos.map((e) => e.equipamentoId))]);
   const visitaPassou = !!o.previsaoConclusao && diaCivilPassou(o.previsaoConclusao, agora);
-  const diaVisita = o.previsaoConclusao ? chaveDiaBR(o.previsaoConclusao) : null;
+  // A previsão é um dia civil (meia-noite UTC): lida como instante, caía na véspera (a Agenda mostrava o dia certo)
+  const diaVisita = o.previsaoConclusao ? chaveDiaCivil(o.previsaoConclusao) : null;
   // A hora só quando a atividade tem hora marcada e é do mesmo dia da visita da OS (nunca uma hora de outro dia)
   const atividade = visitaDaOs(o.atividades, agora);
   const visitaHora = temHoraMarcada(atividade) && chaveDiaBR(atividade.dataAgendada) === diaVisita ? horaBR(atividade.dataAgendada) : null;
