@@ -149,6 +149,18 @@ Situação conferida em 08/12.
 | Tirar do menu "Conferir materiais", "Conferir cadastro" e "ARTs" | operacional 4.1 | Espera os PRs da sessão Escritório |
 | `feminino: true` em "conta bancária"; setor igual ao ambiente não repetido | financeiro FIN-39b, DOC-11 | Pequenos, entram no PR de componentes |
 | Paleta de cor do tipo de OS sem verde, vermelho e âmbar | app R6 | Entra no C-04 (um sentido por cor) |
+| Impressão de qualquer tela do painel: todas as folhas, sem o menu inferior | qa QA-58 | PR desta sessão (casca do painel; ver 4.1) |
+
+### 4.1 QA-58: divisão do trabalho com a sessão Financeiro
+
+Para os dois PRs não mexerem no mesmo lugar:
+
+- **Esta sessão (casca do painel, PR "QA-58: impressão solta a casca"):**
+  - `app/(dashboard)/layout.tsx`: no print, o contêiner `h-screen overflow-hidden`, a coluna `overflow-hidden` e o `<main>` com rolagem viram fluxo normal;
+  - menu inferior do celular, gaveta do menu, cabeçalho, menu lateral, faixa "Instale o Frivo" e "puxe para atualizar" com `print:hidden`;
+  - fundo branco no papel (`app/globals.css`).
+  - Resultado nas 30 etiquetas de 5 × 5 cm: 3 folhas, 30 de 30, sem o menu, do celular e do computador.
+- **Sessão Financeiro (etiquetas):** tudo dentro de `app/(dashboard)/qrcodes/imprimir/`. Exemplos: quantas etiquetas cabem por folha, a 3ª coluna encostada na margem direita, quebra de folha. O `@media print` da própria tela (que já solta `html, body, main`) pode ficar como está: não conflita com a casca.
 
 ## 5. PRs propostos, na ordem
 
