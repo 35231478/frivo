@@ -157,7 +157,7 @@ describe("T1 (19): o histórico do app — cada tela interna empilha uma entrada
 });
 
 /** Um equipamento da tela com as faltas dadas (o resto mínimo) */
-type ItemLeve = { texto: string; ativo?: boolean; tipoResposta?: string; grandeza?: string | null };
+type ItemLeve = { id?: string; texto: string; ativo?: boolean; tipoResposta?: string; grandeza?: string | null; pedirFoto?: boolean };
 function equip(id: string, o: Omit<Partial<EquipamentoTela>, "itens"> & { itens?: ItemLeve[] } = {}): EquipamentoTela {
   const itens = (o.itens ?? []).map((it, i) => Object.assign({ id: `${id}-i${i}`, pedirFoto: false, pedirObservacao: false, unidade: null, ativo: true, tipoResposta: "OK_ATENCAO_NA" }, it));
   return {
@@ -188,8 +188,28 @@ describe("T1 (defeito): UMA conta do que falta no equipamento", () => {
     });
     const c = contagemDoEquipamento(e);
     expect(c).toMatchObject({ total: 4, prontos: 1, faltam: 3 });
-    expect(c.pendencias.map((p) => p.rotulo)).toEqual(["Foto: A", "Responder: C", "Formulário “PMOC”: “Assinatura”"]);
+    // g3-18: o item sem resposta é só o nome
+    expect(c.pendencias.map((p) => p.rotulo)).toEqual(["Foto: A", "C", "Formulário “PMOC”: “Assinatura”"]);
     expect(c.pendencias.map((p) => p.item)).toEqual(["A", "C", null]);
+  });
+  it("g3-19: o item sem resposta que pede foto (e ainda não tem) já diz 'Responder e foto'; com a foto tirada, só o nome", () => {
+    const base = {
+      feito: true,
+      itens: [{ id: "iA", texto: "A", pedirFoto: true }, { id: "iB", texto: "B" }],
+      faltas: { semResposta: ["A", "B"], semFoto: [], semObservacao: [], formulario: null },
+    };
+    const sem = contagemDoEquipamento({ ...equip("e3", base), fotos: [] });
+    expect(sem.pendencias.map((p) => p.rotulo)).toEqual(["Responder e foto: A", "B"]);
+    expect(sem.faltam).toBe(2);
+    const com = contagemDoEquipamento({ ...equip("e3", base), fotos: [{ itemId: "iA" }] as never });
+    expect(com.pendencias.map((p) => p.rotulo)).toEqual(["A", "B"]);
+  });
+  it("g3-18/19: os rótulos das combinações", async () => {
+    const { rotuloDoItem } = await import("@/lib/tecnico/contagem-equipamento");
+    const m = (resposta: boolean, foto: boolean, observacao: boolean) => rotuloDoItem("Dreno", { resposta, foto, observacao });
+    expect([m(true, false, false), m(true, true, false), m(true, false, true), m(true, true, true), m(false, true, false), m(false, false, true), m(false, true, true)]).toEqual([
+      "Dreno", "Responder e foto: Dreno", "Responder e observação: Dreno", "Responder, foto e observação: Dreno", "Foto: Dreno", "Observação: Dreno", "Foto e observação: Dreno",
+    ]);
   });
 });
 

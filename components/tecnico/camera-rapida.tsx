@@ -174,7 +174,9 @@ export function CameraRapida({ atividadeId, marca, resolverQr, nomeDoEquipamento
           <span className="min-w-0 inline-flex items-center gap-1.5 rounded-full bg-success-600 px-3 py-1 text-sm font-semibold" data-rapida-identificado>
             <CheckCircle2 className="w-4 h-4 shrink-0" /> <span className="truncate">{nomeDoEquipamento(identidade.equipamentoId)}</span>
           </span>
-        ) : <span className="text-sm text-white/70 truncate" data-rapida-dica>{cortar ? "Próxima foto começa outro equipamento" : "Fotografe a etiqueta QR junto: o app identifica"}</span>}
+        ) : cortar ? <span className="text-sm text-white/70 truncate" data-rapida-dica>Próxima foto começa outro equipamento</span>
+          // g3-48: sem a instrução na câmera (o contador e o nome do equipamento identificado bastam)
+          : <span className="flex-1" aria-hidden />}
         <span className="text-sm font-semibold tabular-nums shrink-0" data-rapida-total>{guardadas + processando}</span>
       </div>
 
@@ -184,8 +186,8 @@ export function CameraRapida({ atividadeId, marca, resolverQr, nomeDoEquipamento
         {fase === "sem-camera" && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center" data-rapida-sem-camera>
             <p role="alert" className="text-sm text-white/90 inline-flex items-start gap-2 text-left"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {motivo}</p>
-            <p className="text-sm text-white/70">Use a câmera do aparelho: cada foto entra aqui do mesmo jeito.</p>
-            <div className="w-full max-w-xs text-ink"><BotaoFoto grande soCamera rotulo="Tirar foto" marca={marca} onFoto={aoFotoDoSistema} className="bg-white" /></div>
+            {/* g3-48: o mesmo botão da câmera do equipamento, sem a frase de instrução */}
+            <div className="w-full max-w-xs text-ink"><BotaoFoto grande soCamera rotulo="Usar a câmera do celular" marca={marca} onFoto={aoFotoDoSistema} className="bg-white" /></div>
           </div>
         )}
       </div>
@@ -216,7 +218,8 @@ export function CameraRapida({ atividadeId, marca, resolverQr, nomeDoEquipamento
           </button>
           <button type="button" onClick={pronto} disabled={saindo} data-rapida-pronto
             className="justify-self-end rounded-full bg-white text-ink px-4 text-sm font-bold inline-flex items-center gap-1.5 touch-target disabled:opacity-70">
-            {saindo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Pronto
+            {/* g3-47: a mesma palavra da câmera do equipamento */}
+            {saindo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Concluir
           </button>
         </div>
         <button type="button" onClick={() => { cortarRef.current = true; setCortar(true); }} disabled={cortar || guardadas + processando === 0} aria-pressed={cortar} data-rapida-proximo

@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, Loader2, QrCode, RefreshCw, ScanLine, WifiOff, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Loader2, RefreshCw, ScanLine, WifiOff, X } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { ScannerQR } from "@/components/os/scanner-qr";
 import { BotaoFoto, Miniatura } from "@/components/tecnico/captura";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { ToqueNaCamada, useFecharComRascunho } from "@/components/tecnico/fechar-com-rascunho";
 import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
 import { novoId } from "@/lib/tecnico/offline/motor";
 import {
@@ -32,7 +33,7 @@ const semSinal = () => typeof navigator !== "undefined" && !navigator.onLine;
 /** A16: as sugestões do tipo dividem a largura (classes inteiras, para o Tailwind gerar) */
 const COLUNAS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4" };
 
-/** Botão de foto como botão secundário comum (sem a borda tracejada do BotaoFoto padrão) */
+/** Botão de foto secundário (borda cinza, letra preta) */
 export const BOTAO_SECUNDARIO = "w-full border border-solid border-surface-border bg-white text-ink py-3 text-sm";
 
 /** A etiqueta fotografada no equipamento era da unidade externa: os dados foram para a seção dela */
@@ -154,7 +155,7 @@ function AvisoSerieCampo({ numero, atividadeId, ignorarId, daUnidade, tipos, naO
     <div className="space-y-2" data-aviso-serie-campo>
       {achou && (
         <div role="status" className="rounded-card border border-surface-border bg-surface-alt px-3 py-2 text-sm text-ink space-y-1.5" data-serie-repetida>
-          <p className="flex items-start gap-2 font-semibold"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> Este nº de série já existe. Confira se não é o mesmo equipamento.</p>
+          <p className="flex items-start gap-2 font-semibold"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> Nº de série já cadastrado: confira se não é o mesmo equipamento.</p>
           <ul className="space-y-1.5">
             {locais.map((l) => (
               <li key={l.id} data-serie-origem={l.origem}>
@@ -168,7 +169,7 @@ function AvisoSerieCampo({ numero, atividadeId, ignorarId, daUnidade, tipos, naO
             {doServidor.map((d) => <li key={d.id}>{[d.titulo, d.fabricante, d.local].filter(Boolean).join(" — ")}{d.ativo ? "" : " (inativo)"}</li>)}
             {outros > 0 && <li data-serie-outro-cliente>{outros === 1 ? "Existe em um equipamento de outro cliente." : `Existe em ${outros} equipamentos de outros clientes.`}</li>}
           </ul>
-          <p>Apenas um aviso: é possível salvar assim mesmo.</p>
+          {/* g3-41: uma linha só (o salvar continua liberado: é só um aviso) */}
         </div>
       )}
       {offline && <p className="flex items-start gap-2 text-xs text-ink-muted" data-serie-sem-sinal><WifiOff className="w-4 h-4 shrink-0" /> {MSG_SEM_SINAL_SERIE}</p>}
@@ -506,23 +507,28 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
       await registrar([{ tipo: "cadastrarEquipamento", atividadeId, dados }]);
       salvo.current = true;
       leiturasDepois(dados);
-      toast(semSinal() ? "Equipamento guardado no aparelho: sobe sozinho quando houver sinal." : "Equipamento cadastrado e vinculado à OS.");
+      toast(semSinal() ? "Equipamento guardado no aparelho: sobe quando houver sinal." : "Equipamento cadastrado e vinculado à OS.");
       if (aoCadastrar) { await aoCadastrar(id); onFechar(); return; }
       onFechar();
       irPara({ ver: "os", a: atividadeId, e: id });
     } catch { setSalvando(false); }
   }
 
-  return (
-    <Moldura aberto titulo="Novo equipamento" onFechar={onFechar}>
-      <div className="space-y-4" data-modal-cadastro-equipamento>
-        <p className="flex justify-end -mb-2"><Dica rotulo="Novo equipamento" texto="Fica nesta unidade, já vinculado a esta OS." lado="esquerda" /></p>
+  // g3-01: com qualquer campo ou foto preenchidos, a seta, o X e o toque fora perguntam antes (a pergunta do voltar do aparelho)
+  const rascunho = tipoManual !== null || [marca, modelo, serie, capacidade, setor, ambiente, fluido, tensao, ligadaAId].some((v) => v.trim() !== "")
+    || !!fotoEquip || !!fotoEtiqueta || !!fotoExterna || (qrLido ?? "") !== (qrInicial?.trim() ?? "")
+    || (Object.keys(FORM_EXTERNA_VAZIO) as (keyof FormExterna)[]).some((k) => externa[k] !== FORM_EXTERNA_VAZIO[k]);
+  const { fechar, marcarToque } = useFecharComRascunho(rascunho, onFechar);
 
+  const tela = (
+    <Moldura aberto titulo="Novo equipamento" onFechar={fechar}>
+      <div className="space-y-4" data-modal-cadastro-equipamento>
         <div className="space-y-1" data-campo-tipo data-tipo-fonte={tipoAutomatico ? decisao.fonte ?? undefined : undefined} data-tipo-duvida={conhecimento && !tipo ? decisao.motivo ?? undefined : undefined}>
           <div className="flex items-center justify-between gap-2">
             <label htmlFor={`tipo-${id}`} className={rotulo}>Tipo de equipamento <span className="text-atrasado">*</span></label>
-            {conhecimento && <Dica rotulo="Tipo de equipamento" lado="esquerda"
-              texto="Vem preenchido quando o modelo já está cadastrado na empresa, a etiqueta ou a foto deixam claro e a capacidade combina com o tipo. Na dúvida, fica vazio com as sugestões. Trocar o tipo ensina o modelo para os próximos cadastros desta empresa." />}
+            {/* g3-21: um (i) só, ao lado do primeiro rótulo (antes havia outro sozinho numa linha no topo) */}
+            <Dica rotulo="Tipo de equipamento" lado="esquerda"
+              texto={`Fica nesta unidade, já vinculado a esta OS.${conhecimento ? " O tipo vem preenchido quando o modelo já está cadastrado na empresa, a etiqueta ou a foto deixam claro e a capacidade combina com o tipo. Na dúvida, fica vazio com as sugestões. Trocar o tipo ensina o modelo para os próximos cadastros desta empresa." : ""}`} />
           </div>
           <select id={`tipo-${id}`} value={tipo} onChange={(e) => { setTipoManual(e.target.value); setErro(""); }} aria-label="Tipo de equipamento" data-tipo className={campo}>
             <option value="">Escolha…</option>
@@ -595,13 +601,14 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
         )}
 
         <div className="grid grid-cols-2 gap-2">
+          {/* g3-23: "Sala" e "Setor", nessa ordem, como no Corrigir */}
+          <label className="block space-y-1">
+            <span className={rotulo}>Sala</span>
+            <input value={ambiente} onChange={(e) => setAmbiente(e.target.value)} maxLength={80} list="cadastro-ambientes" aria-label="Sala" data-ambiente placeholder="Ex.: Sala 201" className={campo} />
+          </label>
           <label className="block space-y-1">
             <span className={rotulo}>Setor</span>
             <input value={setor} onChange={(e) => setSetor(e.target.value)} maxLength={80} list="cadastro-setores" aria-label="Setor" data-setor placeholder="Ex.: 2º andar" className={campo} />
-          </label>
-          <label className="block space-y-1">
-            <span className={rotulo}>Ambiente</span>
-            <input value={ambiente} onChange={(e) => setAmbiente(e.target.value)} maxLength={80} list="cadastro-ambientes" aria-label="Ambiente" data-ambiente placeholder="Ex.: Sala 201" className={campo} />
           </label>
           <datalist id="cadastro-setores">{(cadastro?.setores ?? []).map((s) => <option key={s} value={s} />)}</datalist>
           <datalist id="cadastro-ambientes">{(cadastro?.ambientes ?? []).map((s) => <option key={s} value={s} />)}</datalist>
@@ -657,18 +664,19 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
         )}
 
         <div className="space-y-2" data-qr-cadastro>
-          <span className={rotulo}>QR Code</span>
+          {/* g3-39/g3-40: "QR" (como no resto do app), a explicação no (i) e "Ler QR" (a "etiqueta" fica para a placa) */}
+          <div className="flex items-center gap-2">
+            <span className={rotulo}>QR</span>
+            {!qrLido && <Dica rotulo="QR" texto="Sem etiqueta? O número do QR é gerado ao salvar." lado="esquerda" />}
+          </div>
           {qrLido ? (
             <p className="flex items-center justify-between gap-2 rounded-card border border-success-200 bg-success-50 px-3 py-2 text-sm text-success-800" data-qr-lido>
               <span className="inline-flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Etiqueta QR lida.</span>
               <button type="button" onClick={() => setQrLido(null)} aria-label="Descartar a etiqueta QR lida" className="inline-flex items-center justify-center touch-target"><X className="w-5 h-5" /></button>
             </p>
           ) : (
-            <>
-              <button type="button" onClick={() => setScan(true)} data-ler-qr-cadastro
-                className="w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target"><ScanLine className="w-5 h-5" /> Ler a etiqueta QR do equipamento</button>
-              <p className="flex items-start gap-2 text-xs text-ink-muted"><QrCode className="w-4 h-4 shrink-0" /> Sem etiqueta? O número do QR é gerado ao salvar.</p>
-            </>
+            <button type="button" onClick={() => setScan(true)} data-ler-qr-cadastro
+              className="w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target"><ScanLine className="w-5 h-5" /> Ler QR</button>
           )}
           {qrDeOutro && (
             <div role="status" className="rounded-card border border-surface-border bg-surface-alt px-3 py-2 text-sm text-ink space-y-1.5" data-qr-de-outro>
@@ -688,4 +696,5 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
       {scan && <ScannerQR onFechar={() => setScan(false)} onLer={aoLerQr} />}
     </Moldura>
   );
+  return <ToqueNaCamada onToque={marcarToque}>{tela}</ToqueNaCamada>;
 }

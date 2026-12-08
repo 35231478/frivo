@@ -131,7 +131,7 @@ describe("T5: o ⋯ do equipamento", () => {
   it("\"Desvincular desta OS\" (continua no local) e \"Desfazer cadastro\" lado a lado; sem nada lançado, sai na hora e volta à OS com o Desfazer", async () => {
     await abrirEquipamento(retrato([equipTela("q1", "Split novo", { desvinculo: MEU, cadastradoPorMim: true }), equipTela("q2", "Split antigo", { desvinculo: PREVISTO })]), "q1");
     await clicar($("[data-mais-acoes-equipamento]"));
-    expect(texto($("[data-desvincular-equipamento]"))).toBe("Desvincular desta OSContinua cadastrado no local");
+    expect(texto($("[data-desvincular-equipamento]"))).toBe("Desvincular desta OSContinua cadastrado na unidade");
     expect(texto($("[data-desfazer-cadastro]"))).toBe("Desfazer cadastro");
     await clicar($("[data-desvincular-equipamento]"));
     await esperarAte(async () => (await naFila()).length === 1, "na fila");
