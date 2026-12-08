@@ -119,7 +119,7 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
             <span data-motivo="modulo">Módulo desligado: {moduloDesligado.nome}{itemConfig(secaoNegada) ? ` (${itemConfig(secaoNegada)!.label})` : ""}.</span>
             {moduloDesligado.hrefModulos && (
               <Link href={moduloDesligado.hrefModulos} className="font-semibold underline underline-offset-2 min-h-[44px] sm:min-h-0 inline-flex items-center" data-atalho-modulos>
-                Ligar em Módulos
+                Ligar o módulo
               </Link>
             )}
           </>) : (
