@@ -84,6 +84,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const temFrota = empresaTemModulo(desligados, "veiculos");
   const temEstoque = empresaTemModulo(desligados, "estoque");
   const temOrcamentos = empresaTemModulo(desligados, "orcamentos");
+  const temLeadsSite = temOrcamentos && empresaTemModulo(desligados, "leadsSite");
   const temFinanceiro = empresaTemModulo(desligados, "financeiro");
   const temContratos = empresaTemModulo(desligados, "contratos");
   // NFS-e desligada: os avisos das notas (recusada, autorizada) somem; a nota que ainda chega fica na medição
@@ -155,8 +156,9 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       : Promise.resolve([0, null] as const),
     // Novos leads do site (calculadora de BTU) nas últimas 24h — o sino não deixa o lead passar
     // despercebido (um só: o orçamento dele; mais: /leads-site?status=novos). Mesma permissão de ver orçamentos.
-    // (Loja de Módulos: com Orçamentos desligado o lead continua sendo GUARDADO — decisão 3 —, só não avisa)
-    e.orcamentos && temOrcamentos
+    // (Loja de Módulos: com Orçamentos desligado o lead continua sendo GUARDADO — decisão 3 —, só não avisa;
+    // QA-06: sem o módulo "Leads do site" também não avisa)
+    e.orcamentos && temLeadsSite
       ? Promise.all([
         prisma.orcamento.count({ where: whereLeads }),
         prisma.orcamento.findFirst({ where: whereLeads, orderBy: { criadoEm: "desc" }, select: { id: true } }),

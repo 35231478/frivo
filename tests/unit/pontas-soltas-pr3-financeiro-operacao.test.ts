@@ -116,33 +116,35 @@ describe("F21: \"cole na edição da conta\" só em conta a pagar aberta", () =>
     linhaDigitavel: null, codigoBarrasBoleto: null, pagamentos: [], pedidoCompra: null, notaCompra: null, centroCusto: null,
     projeto: null, fornecedorCadastro: null, recorrencia: null, tecnico: null, categoria: null, observacao: null, criadoEm: new Date("2026-12-01T00:00:00Z"),
   };
-  async function semBoleto(status: string, valorPago = 0) {
+  // FIN-35: sem boleto não há mais card; o convite virou "Adicionar boleto" no ⋮ das ações (semBoleto)
+  async function ficha(status: string, valorPago = 0) {
     banco.conta = { ...CONTA, status, valorPago, saldoRestante: 800 - valorPago };
     const Pagina = (await import("@/app/(dashboard)/financeiro/contas-pagar/[id]/page")).default;
     const arvore = await Pagina({ params: Promise.resolve({ id: "cp1" }) });
-    const el = acharPorAtributo(arvore, "data-sem-boleto");
-    expect(el).not.toBeNull();
-    return { texto: texto(el!.props.children), links: hrefs(el!.props.children) };
+    const acoes = acharPorAtributo(arvore, "conta");
+    expect(acoes).not.toBeNull();
+    return { semBoleto: acoes!.props.conta.semBoleto, card: acharPorAtributo(arvore, "data-boleto-conta"), aviso: acharPorAtributo(arvore, "data-sem-boleto") };
   }
 
-  it("em aberto (ou paga em parte): o convite com o link da edição", async () => {
+  it("em aberto (ou paga em parte): sem card, e as ações oferecem Adicionar boleto", async () => {
     for (const [status, pago] of [["PENDENTE", 0], ["PAGO_PARCIAL", 300], ["VENCIDO", 0]] as const) {
-      const r = await semBoleto(status, pago);
-      expect(r.texto, status).toContain("Cole a linha digitável na");
-      expect(r.links, status).toEqual(["/financeiro/contas-pagar/cp1/editar"]);
+      const r = await ficha(status, pago);
+      expect(r.card, status).toBeNull();
+      expect(r.aviso, status).toBeNull();
+      expect(r.semBoleto, status).toBe(true);
     }
   });
 
-  it("paga ou cancelada (a edição volta para a ficha): só \"Sem boleto.\", sem link", async () => {
+  it("paga ou cancelada (a edição volta para a ficha): sem card e sem Adicionar boleto", async () => {
     for (const [status, pago] of [["PAGO_TOTAL", 800], ["CANCELADO", 0]] as const) {
-      const r = await semBoleto(status, pago);
-      expect(r.texto, status).toBe("Sem boleto.");
-      expect(r.links, status).toEqual([]);
+      const r = await ficha(status, pago);
+      expect(r.card, status).toBeNull();
+      expect(r.semBoleto, status).toBe(false);
     }
   });
 
   it("a ficha usa a MESMA regra da edição (motivoNaoEditarContaPagar)", () => {
-    expect(ler("app/(dashboard)/financeiro/contas-pagar/[id]/page.tsx")).toContain("motivoNaoEditarContaPagar(conta) ?");
+    expect(ler("app/(dashboard)/financeiro/contas-pagar/[id]/page.tsx")).toContain("semBoleto: !conta.linhaDigitavel && !motivoNaoEditarContaPagar(conta)");
     expect(ler("app/(dashboard)/financeiro/contas-pagar/[id]/editar/page.tsx")).toContain("if (motivoNaoEditarContaPagar(conta)) redirect(");
   });
 });

@@ -51,7 +51,9 @@ export default async function LeadsSitePage({
 }) {
   const sp = await searchParams;
   const { status = "todos" } = sp;
-  const session = await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
+  await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
+  // QA-06: a lista só existe para a empresa que tem a calculadora no site (módulo "Leads do site", nasce desligado)
+  const session = await exigirModuloNaPagina("leadsSite");
   if (!pode(session!.user!.permissoes, "orcamentos", "visualizar", session!.user!.role)) redirect("/sem-permissao");
   const empresaId = session!.user!.empresaId;
 
