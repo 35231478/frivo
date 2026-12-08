@@ -27,7 +27,7 @@ export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FA
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento";
+export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "licitacao";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -57,6 +57,9 @@ export interface DadosPendencias {
   /** Atendimento WhatsApp (PR 5): conversas sem resposta e sem OS além do tempo da empresa (e a mais recente de cada) */
   whatsappSemResposta?: number; whatsappSemRespostaId?: string | null;
   whatsappSemOs?: number; whatsappSemOsId?: string | null;
+  /** Licitações, PR C: data crítica que passou sem concluir e a que chega em até 3 dias (o cartão e o nome da mais urgente) */
+  licitacaoDatasAtrasadas?: number; licitacaoDataAtrasadaId?: string | null; licitacaoDataAtrasada?: AvisoDaDataLicitacao | null;
+  licitacaoDatasProximas?: number; licitacaoDataProximaId?: string | null; licitacaoDataProxima?: AvisoDaDataLicitacao | null;
   /** PC-2: pedidos de compra do portal esperando a conferência */
   pedidosConferir?: number; pedidoConferirOsId?: string | null; pedidoConferirOrcamentoId?: string | null;
   foraDoNumero?: {
@@ -87,6 +90,8 @@ export interface DadosPendencias {
      * (só com o módulo "Documentos da empresa" ligado) */
     documentosVencendo?: number; documentosVencidos?: number;
     documentoVencendo?: AvisoDoDocumento | null; documentoVencido?: AvisoDoDocumento | null;
+    /** Licitações, PR C: cartões abertos com documento que vence antes da sessão (só com os dois módulos ligados) */
+    licitacoesDocumentoAntes?: number; licitacaoDocumentoAntes?: AvisoDaDataLicitacao | null;
     /** OS esperando a conferência dos materiais (a fila; uma só: ela) */
     materiaisAConferir?: number; materialAConferirOsId?: string | null;
     /** Pedido da sessão App: OS com "Cheguei" que não avisou o cliente e sem "Ciente" (a mais recente) */
@@ -110,6 +115,13 @@ const detalheDaArt = (n: number, a: AvisoDaArt | null | undefined) => (n === 1 &
 export interface AvisoDoDocumento { id: string; nome: string; dias: number }
 export const URL_DOCUMENTOS_EMPRESA = "/documentos-empresa";
 const detalheDoDocumento = (n: number, a: AvisoDoDocumento | null | undefined) => (n === 1 && a ? a.nome : null);
+
+/** A data de licitação mais urgente (o mesmo de lib/licitacoes/datas-servidor › AvisoDaData, sem depender do servidor) */
+export interface AvisoDaDataLicitacao { licitacaoId: string; numero: string; nome: string }
+/** Licitações: um cartão só abre as datas dele; vários, a aba Datas */
+export const URL_DATAS_LICITACOES = "/licitacoes?aba=datas";
+const hrefDaDataLicitacao = (n: number, a: AvisoDaDataLicitacao | null | undefined) => (n === 1 && a ? `/licitacoes?datas=${encodeURIComponent(a.licitacaoId)}` : URL_DATAS_LICITACOES);
+const detalheDaDataLicitacao = (n: number, a: AvisoDaDataLicitacao | null | undefined) => (n === 1 && a ? `${a.numero} · ${a.nome}` : null);
 
 export interface ItemPendencia {
   id: IdPendencia;
@@ -289,6 +301,22 @@ export const PENDENCIAS = {
     area: "comercial", rotulo: "Documento da empresa vencendo", tom: "atencao", icone: "documento", escopo: "documentosEmpresa",
     valor: (d) => d.foraDoNumero?.documentosVencendo ?? 0, href: () => URL_DOCUMENTOS_EMPRESA,
     detalhe: (d) => detalheDoDocumento(d.foraDoNumero?.documentosVencendo ?? 0, d.foraDoNumero?.documentoVencendo),
+  },
+  licitacaoDatasAtrasadas: {
+    area: "comercial", rotulo: "Prazo de licitação vencido", tom: "atrasado", icone: "licitacao", escopo: "licitacoes",
+    valor: (d) => d.licitacaoDatasAtrasadas ?? 0, href: (d) => hrefDaDataLicitacao(d.licitacaoDatasAtrasadas ?? 0, d.licitacaoDataAtrasada),
+    detalhe: (d) => detalheDaDataLicitacao(d.licitacaoDatasAtrasadas ?? 0, d.licitacaoDataAtrasada),
+  },
+  licitacaoDatasProximas: {
+    area: "comercial", rotulo: "Prazo de licitação chegando", tom: "atencao", icone: "licitacao", escopo: "licitacoes",
+    valor: (d) => d.licitacaoDatasProximas ?? 0, href: (d) => hrefDaDataLicitacao(d.licitacaoDatasProximas ?? 0, d.licitacaoDataProxima),
+    detalhe: (d) => detalheDaDataLicitacao(d.licitacaoDatasProximas ?? 0, d.licitacaoDataProxima),
+  },
+  licitacoesDocumentoAntes: {
+    area: "comercial", rotulo: "Documento vence antes da sessão", tom: "atencao", icone: "documento", escopo: "licitacoesDocumentos",
+    valor: (d) => d.foraDoNumero?.licitacoesDocumentoAntes ?? 0,
+    href: (d) => hrefDaDataLicitacao(d.foraDoNumero?.licitacoesDocumentoAntes ?? 0, d.foraDoNumero?.licitacaoDocumentoAntes),
+    detalhe: (d) => detalheDaDataLicitacao(d.foraDoNumero?.licitacoesDocumentoAntes ?? 0, d.foraDoNumero?.licitacaoDocumentoAntes),
   },
   pedidosCliente: {
     area: "financeiro", rotulo: "Aguardando pedido do cliente", tom: "atencao", icone: "pedidoCliente", escopo: "pedidosCliente",

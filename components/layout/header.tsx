@@ -320,6 +320,8 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                   {doPainel("orcamentosVencendo")}
                   {doPainel("orcamentosAFazerVencidos")}
                   {doPainel("orcamentosAFazer")}
+                  {doPainel("licitacaoDatasAtrasadas")}
+                  {doPainel("licitacaoDatasProximas")}
                   {/* Aceite do cliente: confirmou pelo link (ou assinou com o técnico) e ninguém abriu a OS ainda; a ressalva primeiro */}
                   {podeVer("ordens") && (alertas?.avaliacoesBaixas ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.avaliacaoBaixaOsId)} icone={StarOff} cor="text-atrasado" label="Avaliações baixas do cliente" valor={alertas?.avaliacoesBaixas ?? 0} {...toque("avaliacoesBaixas")} />}
                   {podeVer("ordens") && (alertas?.aceitesRessalva ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.aceiteRessalvaOsId)} icone={MessageSquareWarning} cor="text-atencao" label="Ressalvas de clientes" valor={alertas?.aceitesRessalva ?? 0} {...toque("aceitesRessalva")} />}

@@ -80,6 +80,12 @@ export interface EscopoDoSino {
   /** Licitações, fase 1: documento da empresa (certidão, alvará…) vencendo e vencido — quem vê Documentos da empresa;
    * só no painel, e só com o módulo ligado */
   documentosEmpresa: boolean;
+  /** Licitações, fase 1 (PR C): data crítica que passou sem concluir e a que chega em até 3 dias (e a sessão) — quem
+   * vê Licitações; entra no número, e só com o módulo ligado. O documento que vence antes da sessão também pede ver
+   * Documentos da empresa (os dois módulos ligados); só no painel */
+  licitacoes: boolean;
+  /** Licitações, PR C: o documento da empresa que vence antes da sessão — quem vê Licitações E Documentos da empresa */
+  licitacoesDocumentos: boolean;
   /** Atendimento WhatsApp (PR 5): conversa sem resposta e sem OS além do tempo da empresa — quem atende ou vê todas
    * (cada um conta só as conversas que vê na tela de Atendimento); entra no número */
   whatsapp: boolean;
@@ -132,6 +138,8 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     custoObra: daEmpresa && role !== "TECNICO" && p("projetos", "verCusto"),
     arts: daEmpresa && p("clientes", "visualizar"),
     documentosEmpresa: daEmpresa && p("documentosEmpresa", "visualizar"),
+    licitacoes: daEmpresa && p("licitacao", "visualizar"),
+    licitacoesDocumentos: daEmpresa && p("licitacao", "visualizar") && p("documentosEmpresa", "visualizar"),
     whatsapp: daEmpresa && (p("atendimento", "atender") || p("atendimento", "verTodas")),
     orcamentosAFazer: daEmpresa && p("orcamentos", "criar"),
     relatorioSemContato: daEmpresa && p("ordens", "enviarRelatorio"),

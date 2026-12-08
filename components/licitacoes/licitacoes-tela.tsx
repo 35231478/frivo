@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, CheckSquare, ExternalLink, FileText, MoveRight, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowRight, CalendarClock, CheckSquare, ExternalLink, FileText, MoveRight, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
@@ -17,20 +17,57 @@ import {
   type EtapaEncerrada, type ResumoEncerradas,
 } from "@/lib/licitacoes/regras";
 import type { LicitacaoLinha } from "@/lib/licitacoes/servidor";
+import { DatasDoCartao, FormDataCritica, ListaDeDatas, type Cartao } from "@/components/licitacoes/datas-licitacao";
+import { JANELA_PROXIMAS_DIAS, nomeDaData, situacaoData, type DataDoCartao } from "@/lib/licitacoes/datas";
+import type { ItemData } from "@/lib/licitacoes/datas-servidor";
 
 const TOM_RESULTADO: Record<EtapaEncerrada, TomStatus> = { GANHA: "ok", PERDIDA: "atrasado", DESISTIDA: "previsto" };
 const dataBr = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "");
 
 interface Dados { licitacoes: LicitacaoLinha[]; resumo?: ResumoEncerradas; pessoas: Pessoa[] }
+type Aba = "abertas" | "datas" | "encerradas";
+const ABAS: { id: Aba; rotulo: string }[] = [{ id: "abertas", rotulo: "Abertas" }, { id: "datas", rotulo: "Datas" }, { id: "encerradas", rotulo: "Encerradas" }];
+interface DadosDatas { itens: ItemData[]; pessoas: Pessoa[]; cartoes: Cartao[] }
+
+/** A data do cartão: a sessão como antes ("Hoje 14:00"); as outras com o nome ("Proposta · Amanhã") */
+function pillDoCartao(p: DataDoCartao | null) {
+  if (!p) return null;
+  if (p.tipo === "SESSAO") return sessaoNoCartao(p.quando);
+  const s = situacaoData(p.quando, p.temHora, { curto: true });
+  return { texto: `${nomeDaData(p.tipo, p.descricao)} · ${s.texto}`, tom: s.tom };
+}
+
+/** Quantas datas a faixa "Próximas datas" mostra; o resto fica na aba Datas */
+const MAX_NA_FAIXA = 5;
+
+/** Os grupos da aba Datas */
+function gruposDeDatas(itens: ItemData[]) {
+  const g: { id: string; rotulo: string; itens: ItemData[] }[] = [
+    { id: "passou", rotulo: "Passaram", itens: [] }, { id: "hoje", rotulo: "Hoje", itens: [] },
+    { id: "semana", rotulo: `Próximos ${JANELA_PROXIMAS_DIAS} dias`, itens: [] }, { id: "depois", rotulo: "Depois", itens: [] },
+  ];
+  for (const i of itens) {
+    const s = situacaoData(i.quando, i.temHora);
+    g[s.passou ? 0 : s.dias === 0 ? 1 : s.dias <= JANELA_PROXIMAS_DIAS ? 2 : 3].itens.push(i);
+  }
+  return g.filter((x) => x.itens.length);
+}
 type Etapa = { tipo: "mover" | "reabrir"; l: LicitacaoLinha; etapa: string };
 interface Encerrar { l: LicitacaoLinha; resultado: string; posicao: string; valorProposta: string; valorVencedor: string; vencedor: string; motivo: string; resultadoObs: string }
 
 /**
  * Licitações (fase 1): o quadro das abertas por etapa (Triagem → Recurso) e a lista das encerradas (Ganha, Perdida,
  * Desistida) com o resumo. Cartão com cadastrar, alterar, mover, encerrar, reabrir e excluir.
+ * PR C: as datas críticas — "Próximas datas" em cima do quadro, a aba Datas, e as datas de cada cartão (menu › Datas);
+ * o cartão mostra a data mais próxima (ou a sessão).
  */
 export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCriar: boolean; podeEditar: boolean; podeExcluir: boolean }) {
-  const [encerradas, setEncerradas] = useState(false);
+  const [aba, setAba] = useState<Aba>("abertas");
+  const encerradas = aba === "encerradas";
+  const [proximas, setProximas] = useState<ItemData[]>([]);
+  const [todasDatas, setTodasDatas] = useState<DadosDatas | null>(null);
+  const [datasDe, setDatasDe] = useState<string | null>(null);
+  const [novaData, setNovaData] = useState(false);
   const [dados, setDados] = useState<Dados | null>(null);
   const [erroLista, setErroLista] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
@@ -40,15 +77,36 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
   const [erros, setErros] = useState<Record<string, string>>({});
   const [ocupado, setOcupado] = useState(false);
 
+  // As datas: as próximas (o quadro) e todas (a aba Datas, com as pessoas e os cartões para "Nova data")
+  const carregarDatas = useCallback(async () => {
+    const r = await fetch(`/api/licitacoes/datas${aba === "datas" ? "?todas=1" : ""}`).catch(() => null);
+    const d = r?.ok ? await r.json().catch(() => null) : null;
+    if (aba === "datas") {
+      if (!r) { setErroLista("Erro de conexão: as datas não foram carregadas."); return; }
+      if (!Array.isArray(d?.itens)) { setErroLista(d?.erro ?? "Não foi possível carregar as datas."); return; }
+      setTodasDatas(d);
+    } else setProximas(Array.isArray(d?.itens) ? d.itens : []);
+  }, [aba]);
+
   const carregar = useCallback(async () => {
     setErroLista(null);
+    if (aba === "datas") { await carregarDatas(); return; }
+    void carregarDatas();
     const r = await fetch(`/api/licitacoes${encerradas ? "?encerradas=1" : ""}`).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
     if (!r) { setDados(null); setErroLista("Erro de conexão: as licitações não foram carregadas."); return; }
     if (!r.ok || !Array.isArray(d?.licitacoes)) { setDados(null); setErroLista(d?.erro ?? "Não foi possível carregar as licitações."); return; }
     setDados(d);
-  }, [encerradas]);
-  useEffect(() => { setDados(null); void carregar(); }, [carregar]);
+  }, [aba, encerradas, carregarDatas]);
+  useEffect(() => { setDados(null); setTodasDatas(null); void carregar(); }, [carregar]);
+  // O toque no sino e nas Pendências: ?aba=datas (a aba) ou ?datas=<cartão> (as datas dele)
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("aba") === "datas") setAba("datas");
+    const id = q.get("datas");
+    if (id) setDatasDe(id);
+  }, []);
+  const numeroDe = (id: string | null) => (id ? (dados?.licitacoes.find((l) => l.id === id) ?? todasDatas?.cartoes.find((c) => c.id === id))?.numero ?? "" : "");
 
   const filtradas = useMemo(() => {
     const t = texto.trim().toLowerCase();
@@ -91,6 +149,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
         <>
           {l.arquivo && <ItemMenu id="edital" icone={FileText} href={`/api/licitacoes/${l.id}/arquivo?inline=1`} novaAba>Ver o edital</ItemMenu>}
           {l.linkEdital && <ItemMenu id="link" icone={ExternalLink} href={l.linkEdital} novaAba>Abrir o link</ItemMenu>}
+          <ItemMenu id="datas" icone={CalendarClock} onClick={() => { fechar(); setDatasDe(l.id); }}>Datas</ItemMenu>
           {podeEditar && <ItemMenu id="editar" icone={Pencil} onClick={() => { fechar(); editar(l); }}>Editar</ItemMenu>}
           {podeEditar && !encerradas && proximaEtapa(l.etapa) && (
             <ItemMenu id="avancar" icone={ArrowRight} onClick={() => { fechar(); void avancar(l, proximaEtapa(l.etapa)!); }}>Avançar para {ROTULO_ETAPA[proximaEtapa(l.etapa)!]}</ItemMenu>
@@ -115,20 +174,48 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
     <div className="space-y-4" data-licitacoes-tela>
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-lg border border-surface-border bg-surface-card p-0.5" role="tablist">
-          {[false, true].map((enc) => (
-            <button key={String(enc)} type="button" role="tab" aria-selected={encerradas === enc} onClick={() => setEncerradas(enc)}
-              className={`rounded-md px-3 py-1 text-sm ${encerradas === enc ? "bg-surface-alt font-medium text-ink" : "text-ink-muted hover:text-ink"}`} data-aba={enc ? "encerradas" : "abertas"}>
-              {enc ? "Encerradas" : "Abertas"}
+          {ABAS.map((a) => (
+            <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => setAba(a.id)}
+              className={`rounded-md px-3 py-1 text-sm ${aba === a.id ? "bg-surface-alt font-medium text-ink" : "text-ink-muted hover:text-ink"}`} data-aba={a.id}>
+              {a.rotulo}
             </button>
           ))}
         </div>
-        <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Pesquisar" className="max-w-xs" aria-label="Pesquisar licitações" />
-        {podeCriar && <Button size="sm" className="ml-auto" onClick={novo} data-nova-licitacao><Plus className="h-4 w-4" /> Nova licitação</Button>}
+        {aba !== "datas" && <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Pesquisar" className="max-w-xs" aria-label="Pesquisar licitações" />}
+        {aba === "datas"
+          ? podeEditar && <Button size="sm" className="ml-auto" onClick={() => setNovaData(true)} disabled={!todasDatas?.cartoes.length} data-nova-data-aba><Plus className="h-4 w-4" /> Nova data</Button>
+          : podeCriar && <Button size="sm" className="ml-auto" onClick={novo} data-nova-licitacao><Plus className="h-4 w-4" /> Nova licitação</Button>}
       </div>
 
       {erroLista !== null && <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />}
 
-      {dados && !encerradas && (
+      {aba === "abertas" && proximas.length > 0 && (
+        <section data-proximas-datas>
+          <h2 className="mb-1 flex items-baseline gap-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Próximas datas <span className="font-normal normal-case">{JANELA_PROXIMAS_DIAS} dias</span>
+            {proximas.length > MAX_NA_FAIXA && (
+              <button type="button" className="ml-auto rounded font-medium normal-case tracking-normal text-acento hover:underline focus-visible:ring-2 focus-visible:ring-acento"
+                onClick={() => setAba("datas")} data-ver-todas>
+                Ver todas ({proximas.length})
+              </button>
+            )}
+          </h2>
+          <ListaDeDatas itens={proximas.slice(0, MAX_NA_FAIXA)} onAbrir={setDatasDe} podeEditar={podeEditar} onMudou={() => void carregar()} compacta />
+        </section>
+      )}
+
+      {aba === "datas" && todasDatas && (
+        !todasDatas.itens.length
+          ? <p className="text-sm text-ink-muted" data-sem-datas>Nenhuma data pela frente.</p>
+          : gruposDeDatas(todasDatas.itens).map((g) => (
+            <section key={g.id} data-grupo-datas={g.id}>
+              <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">{g.rotulo} <span className="font-normal">{g.itens.length}</span></h2>
+              <ListaDeDatas itens={g.itens} onAbrir={setDatasDe} podeEditar={podeEditar} onMudou={() => void carregar()} />
+            </section>
+          ))
+      )}
+
+      {dados && aba === "abertas" && (
         !dados.licitacoes.length
           ? <p className="text-sm text-ink-muted" data-sem-licitacoes>Nenhuma licitação aberta.</p>
           : (
@@ -141,7 +228,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
                       {ROTULO_ETAPA[e]} <span className="font-normal">{daEtapa.length}</span>
                     </h2>
                     {daEtapa.map((l) => {
-                      const s = sessaoNoCartao(l.sessaoEm);
+                      const s = pillDoCartao(l.proxima);
                       const valor = valorDoCartao(l);
                       return (
                         <article key={l.id} className="rounded-md border border-surface-border bg-surface-card p-2.5 text-sm shadow-sm" data-cartao={l.id}>
@@ -155,7 +242,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
                           <p className="mt-1 line-clamp-2 text-xs text-ink">{l.objeto}</p>
                           {(s || valor != null || l.responsavelNome) && (
                             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
-                              {s && <StatusPill tom={s.tom} tamanho="sm" data-sessao>{s.texto}</StatusPill>}
+                              {s && <StatusPill tom={s.tom} tamanho="sm" className="max-w-full truncate" data-sessao>{s.texto}</StatusPill>}
                               {valor != null && <span>{formatarMoeda(valor)}</span>}
                               {l.responsavelNome && <span className="ml-auto truncate">{l.responsavelNome}</span>}
                             </div>
@@ -210,6 +297,17 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
             )}
         </>
       )}
+
+      <Modal aberto={!!datasDe} onFechar={() => setDatasDe(null)} titulo={`Datas ${numeroDe(datasDe)}`.trim()} tamanho="md">
+        {datasDe && <DatasDoCartao licitacaoId={datasDe} podeEditar={podeEditar} onMudou={() => void carregar()} />}
+      </Modal>
+
+      <Modal aberto={novaData} onFechar={() => setNovaData(false)} titulo="Nova data" tamanho="md">
+        {novaData && todasDatas && (
+          <FormDataCritica cartoes={todasDatas.cartoes} pessoas={todasDatas.pessoas}
+            onSalvo={async () => { setNovaData(false); toast("Data cadastrada."); await carregar(); }} onCancelar={() => setNovaData(false)} />
+        )}
+      </Modal>
 
       <Modal aberto={!!form} onFechar={() => setForm(null)} titulo={form?.titulo ?? ""} tamanho="lg">
         {form && dados && (
