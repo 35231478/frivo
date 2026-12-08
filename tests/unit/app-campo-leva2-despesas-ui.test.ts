@@ -279,13 +279,24 @@ const D = (x: Record<string, unknown>) => ({
 });
 let pedidos: { url: string; metodo: string; corpo: any }[] = [];
 let lista: any[] = [];
+let qtdExcluidas = 0;
+/** Os números dos cards (FIN-90), como a rota devolve: por situação, mais o reembolso das a aprovar pagas do bolso */
+function situacoesDe(l: any[]) {
+  const s = (f: (d: any) => boolean) => ({ q: l.filter(f).length, v: l.filter(f).reduce((a, d) => a + d.valor, 0) });
+  return {
+    PENDENTE: s((d) => d.status === "PENDENTE"), APROVADA: s((d) => d.status === "APROVADA"), RECUSADA: s((d) => d.status === "RECUSADA"), TODAS: s(() => true),
+    aReembolsar: l.filter((d) => d.status === "PENDENTE" && d.pagamento === "PROPRIO").reduce((a, d) => a + d.valor, 0),
+  };
+}
+/** FIN-91: Política e Categorias ficam no ⋮ do cabeçalho */
+async function abrirMenuDespesas() { await clicar($("[data-menu-despesas]")); }
 const CATS = { mapa: {}, ativas: [{ id: "cfC", nome: "Combustível" }, { id: "cfV", nome: "Veículos" }], efetivas: { COMBUSTIVEL: "cfC", PEDAGIO: null, ESTACIONAMENTO: null, ALIMENTACAO: null, HOSPEDAGEM: null, MATERIAL: null, OUTROS: null } };
 async function montarEscritorio(podeDecidir = true) {
   pedidos = [];
   vi.stubGlobal("fetch", vi.fn(async (u: string, init?: RequestInit) => {
     pedidos.push({ url: u, metodo: init?.method ?? "GET", corpo: init?.body ? JSON.parse(String(init.body)) : null });
     if (u === "/api/despesas-campo/categorias" && !init?.method) return json(CATS);
-    if (u.startsWith("/api/despesas-campo?")) return json({ despesas: lista });
+    if (u.startsWith("/api/despesas-campo?")) return json({ despesas: lista, total: lista.length, situacoes: situacoesDe(lista), qtdExcluidas });
     if (u.endsWith("/aprovar")) return json({ contaPagarId: "cp1" });
     // REEMBOLSO: o modal de aprovação pede a prévia (o dia sai da regra "Quando reembolsar"; aqui, "Na aprovação")
     if (u.endsWith("/previa")) return json({ quando: "NA_APROVACAO", dia: "2026-11-12", agrupa: false, destino: "PIX · CPF ***.***.**9-09 · João Silva", semDadosPagamento: false, grupo: null });
@@ -304,7 +315,11 @@ describe("escritório: Financeiro › Despesas de campo", () => {
     lista = [D({}), D({ id: "d2", categoria: "ESTACIONAMENTO", categoriaNome: "Estacionamento", valor: 18, pagamento: "EMPRESA", descricao: null, os: { id: "osA", numero: "OS-1" } })];
     await montarEscritorio();
     expect(pedidos[0].url).toBe("/api/despesas-campo?status=PENDENTE");
-    expect(texto($("[data-resumo]"))).toBe("2 a aprovar · R$ 205,40 · R$ 187,40 de reembolso");
+    // FIN-90: o resumo das a aprovar é o card da situação
+    const card = $('[data-card="PENDENTE"]')!;
+    expect(card.getAttribute("aria-pressed")).toBe("true");
+    expect(texto(card.querySelector("[data-card-valor]"))).toBe("R$ 205,40");
+    expect(texto(card.querySelector("[data-card-qtd]"))).toBe("2 despesas · R$ 187,40 de reembolso");
     expect(texto($("[data-despesa-campo=d1]"))).toContain("Do bolso do colaborador");
     expect(texto($("[data-despesa-campo=d2]"))).toContain("Pago pela empresa · OS-1");
     await clicar($("[data-despesa-campo=d1] [data-aprovar]"));
@@ -340,7 +355,9 @@ describe("escritório: Financeiro › Despesas de campo", () => {
     lista = [];
     await montarEscritorio();
     expect(texto($("[data-vazio]"))).toBe("Nenhuma despesa esperando aprovação.");
-    await clicar($("[data-abrir-mapa]"));
+    await abrirMenuDespesas();
+    expect(document.querySelector('[data-item="politica"]')!.getAttribute("href")).toBe("/configuracoes?aba=financeiras&secao=despesas-reembolso");
+    await clicar(document.querySelector('[data-item="categorias"]'));
     expect(($('[data-mapa="COMBUSTIVEL"]') as HTMLSelectElement).value).toBe("cfC");
     expect(($('[data-mapa="PEDAGIO"]') as HTMLSelectElement).value).toBe("");
     await digitar($('[data-mapa="ALIMENTACAO"]'), "cfV");
@@ -354,11 +371,11 @@ describe("escritório: Financeiro › Despesas de campo", () => {
     expect($("[data-despesa-campo=d2]")).not.toBeNull(); // pendente na lista, mas sem os botões
     expect($("[data-aprovar]")).toBeNull();
     expect($("[data-recusar]")).toBeNull();
-    expect($("[data-abrir-mapa]")).toBeNull();
+    expect($("[data-menu-despesas]")).toBeNull();
     expect($("[data-ver-cupom]")).not.toBeNull();
     expect(texto($("[data-conta-reembolso]"))).toBe("Reembolso: CP-12");
     expect($("[data-conta-reembolso]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1");
-    await clicar($('[data-filtro="RECUSADA"]'));
+    await clicar($('[data-card="RECUSADA"]'));
     expect(pedidos.at(-1)!.url).toBe("/api/despesas-campo?status=RECUSADA");
   });
 });
@@ -494,7 +511,9 @@ describe("D7: técnico corrige ou exclui a despesa que o escritório não decidi
 describe("D7: o escritório vê a trilha", () => {
   it("a despesa corrigida mostra o que mudou; a aba 'Excluídas pelo colaborador' mostra o que ela era", async () => {
     lista = [D({ correcoes: [{ em: "2026-11-12T14:00:00.000Z", detalhes: "Valor: R$ 187,40 → R$ 178,90" }] })];
+    qtdExcluidas = 1;
     await montarEscritorio();
+    qtdExcluidas = 0;
     // REEMBOLSO: a trilha D7 foi para a gaveta "Detalhes" (junto da foto grande e do contexto), fora do cartão
     expect($("[data-despesa-campo=d1] [data-correcoes]")).toBeNull();
     expect(texto($("[data-despesa-campo=d1] [data-corrigida]"))).toBe("Corrigida pelo colaborador"); // o selo avisa na lista
@@ -505,7 +524,9 @@ describe("D7: o escritório vê a trilha", () => {
     vi.stubGlobal("fetch", vi.fn(async (u: string) => (u.includes("status=EXCLUIDAS")
       ? json({ despesas: [], excluidas: [{ id: "dx", colaborador: "João Silva", em: "2026-11-12T13:00:00.000Z", detalhes: "Pedágio · R$ 12,50 · 10/11/2026 · Cartão ou dinheiro da empresa" }] })
       : json(u.includes("categorias") ? CATS : { despesas: lista }))));
-    await clicar($("[data-filtro=EXCLUIDAS]"));
+    // FIN-90: "Excluídas pelo colaborador" é o filtro rápido ao lado de "Mais filtros", com a quantidade
+    expect(texto($('[data-filtro-rapido="situacao"]'))).toBe("Excluídas pelo colaborador1");
+    await clicar($('[data-filtro-rapido="situacao"]'));
     await esperarAte(() => !!$("[data-despesa-excluida]"), "excluídas");
     expect(texto($("[data-despesa-excluida=dx]"))).toContain("Pedágio · R$ 12,50 · 10/11/2026");
     expect(texto($("[data-despesa-excluida=dx]"))).toContain("Excluída pelo colaborador no app em");

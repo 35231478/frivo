@@ -136,7 +136,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
     expect(plug.estado.chamadas).toEqual([]);
     // Testar conexão com os dados salvos mas sem emitente lá ainda: orienta, não chama o PlugNotas
     const t = await testar();
-    expect([t.status, t.json.erro]).toEqual([400, "Salve os dados fiscais e o certificado primeiro: o emitente ainda não foi cadastrado no PlugNotas."]);
+    expect([t.status, t.json.erro]).toEqual([400, "Salve os dados fiscais e o certificado primeiro: a empresa ainda não foi cadastrada no emissor de NFS-e."]);
     // MEI não tem regime especial (o MEI já é o especial 5): o que viesse no campo é descartado
     await salvar({ regimeTributario: "MEI", regimeEspecial: "ESTIMATIVA" });
     expect(await fiscal()).toMatchObject({ regimeTributario: "MEI", regimeEspecial: null });
@@ -186,7 +186,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
 
   it("completo: envia certificado, cadastra o emitente (POST) e fica ATIVO; banco/resposta/log sem senha nem arquivo", async () => {
     const r = await salvar({}, {});
-    expect([r.status, r.json.sincronizado, r.json.mensagem]).toEqual([200, true, "Emitente cadastrado no PlugNotas (homologação (testes))."]);
+    expect([r.status, r.json.sincronizado, r.json.mensagem]).toEqual([200, true, "Empresa cadastrada no emissor de NFS-e (homologação (testes))."]);
     expect(plug.rotas()).toEqual(["POST /certificado", "GET /empresa/12345678000190", "POST /empresa"]);
     const [cert, , emp] = plug.estado.chamadas;
     expect(cert).toMatchObject({ base: SANDBOX, token: "token-sandbox", form: { campos: { senha: SENHA }, arquivo: { nome: "clima.pfx" } } });
@@ -210,7 +210,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
 
   it("salvar de novo sem certificado: atualiza (PATCH) usando o certificado que já está lá", async () => {
     const r = await salvar({ regimeTributario: "LUCRO_PRESUMIDO", incentivoFiscal: "true" });
-    expect([r.status, r.json.mensagem]).toEqual([200, "Emitente atualizado no PlugNotas (homologação (testes))."]);
+    expect([r.status, r.json.mensagem]).toEqual([200, "Empresa atualizada no emissor de NFS-e (homologação (testes))."]);
     expect(plug.rotas()).toEqual(["GET /empresa/12345678000190", "PATCH /empresa/12345678000190"]);
     expect(plug.estado.chamadas[1].json).toMatchObject({ certificado: "cert-1", simplesNacional: false, regimeTributario: 3, incentivoFiscal: true });
   });
@@ -286,7 +286,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
   it("Testar conexão: OK com a validade; emitente sumido lá; certificado vencido lá; PlugNotas fora do ar", async () => {
     let r = await testar();
     expect(r.status).toBe(200);
-    expect(r.json.mensagem).toBe("Conexão OK: emitente 12.345.678/0001-90 ativo no PlugNotas (homologação (testes)); certificado válido até 01/10/2027.");
+    expect(r.json.mensagem).toBe("Conexão OK: empresa 12.345.678/0001-90 ativa no emissor de NFS-e (homologação (testes)); certificado válido até 01/10/2027.");
     expect(await fiscal()).toMatchObject({ ultimoTesteOk: true, status: "ATIVO", certificadoValidoAte: new Date("2027-10-01T00:00:00.000Z") });
     expect(r.json.emitente.ultimoTeste).toMatchObject({ ok: true });
 
@@ -302,7 +302,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
 
     delete plug.estado.empresas[`${SANDBOX}|12345678000190`];
     r = await testar();
-    expect(r.json.mensagem).toBe("A empresa 12.345.678/0001-90 não está cadastrada no PlugNotas (homologação (testes)). Salve os dados fiscais de novo.");
+    expect(r.json.mensagem).toBe("A empresa 12.345.678/0001-90 não está cadastrada no emissor de NFS-e (homologação (testes)). Salve os dados fiscais de novo.");
 
     plug.estado.falhas["GET /empresa*"] = { status: 503, corpo: null };
     r = await testar();
@@ -317,7 +317,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
     const r = await salvar({ regimeTributario: "LUCRO_REAL" }, {});
     expect([r.status, r.json.sincronizado, r.json.erro]).toEqual([502, false, "Inscrição municipal inválida para o município. Campos: inscricaoMunicipal."]);
     expect(await fiscal()).toMatchObject({ status: "ERRO", ultimoErro: "Inscrição municipal inválida para o município. Campos: inscricaoMunicipal.", regimeTributario: "LUCRO_REAL", certificadoId: Object.keys(plug.estado.certificados).at(-1) }); // o que acabou de subir
-    expect(r.json.emitente.statusLabel).toBe("Erro no PlugNotas");
+    expect(r.json.emitente.statusLabel).toBe("Erro no emissor de NFS-e");
     // se o PlugNotas ecoar a senha ou o token na mensagem, nem o banco nem a resposta ficam com eles
     const chave = "Chave#2026xyz";
     plug.estado.falhas["POST /certificado"] = { status: 400, corpo: { error: { message: `Arquivo recusado: chave ${chave} / token-sandbox` } } };
@@ -356,7 +356,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
   it("produção: bloqueada sem o token de produção; trocar de ambiente exige reenviar o certificado; com tudo, vai à base de produção com producao=true", async () => {
     expect(await salvar({ ambiente: "PRODUCAO" })).toMatchObject({ status: 400, json: { erro: "Produção ainda não está liberada neste servidor. Mantenha em homologação." } });
     process.env.PLUGNOTAS_API_TOKEN_PRODUCAO = "token-producao";
-    expect(await salvar({ ambiente: "PRODUCAO" })).toMatchObject({ status: 400, json: { erro: "Para mudar para produção, envie o certificado de novo (cada ambiente do PlugNotas tem o seu cadastro)." } });
+    expect(await salvar({ ambiente: "PRODUCAO" })).toMatchObject({ status: 400, json: { erro: "Para mudar para produção, envie o certificado de novo (cada ambiente do emissor de NFS-e tem o seu cadastro)." } });
     expect((await fiscal()).ambiente).toBe("HOMOLOGACAO");
     const r = await salvar({ ambiente: "PRODUCAO" }, {});
     expect(r.json.sincronizado).toBe(true);
@@ -370,7 +370,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
   it("multiempresa: cada empresa é um emitente; a outra empresa não vê nem testa o desta", async () => {
     logar(permissoesTotais(), "uOutra", "e2");
     expect((await chamar("fiscal/emitente", "GET")).json).toMatchObject({ status: "NAO_CONFIGURADO", emitente: null, empresa: { cnpj: "98765432000110" } });
-    expect(await testar()).toMatchObject({ status: 400, json: { erro: "Salve os dados fiscais e o certificado primeiro: o emitente ainda não foi cadastrado no PlugNotas." } });
+    expect(await testar()).toMatchObject({ status: 400, json: { erro: "Salve os dados fiscais e o certificado primeiro: a empresa ainda não foi cadastrada no emissor de NFS-e." } });
     const r = await salvar({ municipioNome: "Campinas", codigoMunicipio: "3509502" }, { arquivo: gerarPfx({ senha: SENHA, cn: "OUTRA EMPRESA LTDA:98765432000110" }) });
     expect(r.json.sincronizado).toBe(true);
     expect(plug.rotas()).toEqual(["POST /certificado", "GET /empresa/98765432000110", "POST /empresa"]);

@@ -224,6 +224,23 @@ describe("isolamento por empresa", () => {
     expect(db.tabelas.colaboradorFolha.find((f) => f.colaboradorId === "t1")).toMatchObject({ empresaId: "e1", planoSaude: 300 });
   });
 
+  it("FIN-105: 'Em uso' conta quem usa o padrão do tipo sem vínculo explícito, só na empresa da sessão; sem folha, 403", async () => {
+    const { GET } = await import("@/app/api/folha/modelos-uso/route");
+    logar(FINANCEIRO, "e2");
+    let d = await (await GET()).json();
+    expect(d.uso).toEqual({ "m-e2": 1 }); // Bia (CLT, sem modelo escolhido) usa o CLT padrão
+    logar(FINANCEIRO, "e1");
+    db.tabelas.modeloEncargos.push(
+      { id: "m-e1", empresaId: "e1", nome: "CLT (padrão)", regime: "CLT", padrao: true, ativo: true, itens: [] },
+      { id: "m-e1-pj", empresaId: "e1", nome: "PJ (padrão)", regime: "PJ", padrao: true, ativo: true, itens: [] },
+    );
+    d = await (await GET()).json();
+    // Ana (sem dados de folha = CLT) no padrão CLT da e1; o PJ ninguém usa; o modelo da outra empresa não aparece
+    expect(d.uso).toEqual({ "m-e1": 1 });
+    logar(SUPERVISOR);
+    expect((await GET()).status).toBe(403);
+  });
+
   it("não aceita modelo de encargos de outra empresa nem campos extras (empresaId)", async () => {
     const mod = await rotas.folha();
     expect((await mod.PUT(req("PUT", { ...corpoFolha, modeloEncargosId: "m-e2" }), params("t1"))).status).toBe(400);
