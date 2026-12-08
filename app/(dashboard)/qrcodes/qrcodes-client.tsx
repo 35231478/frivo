@@ -18,6 +18,7 @@ import { QrCode, Printer, Link2, Unlink, Plus, Ban, RotateCcw } from "lucide-rea
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarData } from "@/lib/utils";
+import { ALVO_TOQUE, ENTRE_ALVOS } from "@/lib/listas/alvo-toque";
 import type { AcaoItem } from "@/lib/acoes-massa/acoes";
 import { filtrarQrcodes, FILTROS_STATUS_QR, previaAcaoQr, type LinhaQr } from "@/lib/qrcodes/lista";
 
@@ -159,11 +160,11 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
     const t = textoMotivo(x);
     return t ? <span className="text-ink-muted" data-motivo-qr>{t}</span> : <span className="text-ink-subtle">—</span>;
   };
-  // No celular (uso em campo, com o dedo) a área de toque é maior; no desktop, a linha continua baixa
-  const btn = "p-2.5 sm:p-1.5 rounded text-ink-muted hover:text-primary-600 hover:bg-primary-50 transition-colors disabled:opacity-40";
+  // No celular (uso em campo, com o dedo) a área de toque é de 44 px (QA-62, lib/listas/alvo-toque); no desktop, a linha continua baixa
+  const btn = cn(ALVO_TOQUE, "p-1.5 rounded text-ink-muted hover:text-primary-600 hover:bg-primary-50 transition-colors disabled:opacity-40");
   // Cancelada: nenhuma ação (não imprime, não vincula, não volta)
   const acoes = (x: QrItem) => x.status === "cancelado" ? null : (
-    <span className="inline-flex items-center justify-end gap-0.5" data-acoes-qr>
+    <span className={cn("inline-flex items-center justify-end", ENTRE_ALVOS)} data-acoes-qr>
       <Link href={hrefImprimir([x.id])} aria-label={`Imprimir ${x.codigo}`} title="Imprimir" className={btn} data-imprimir-qr={x.id}><Printer className="w-4 h-4" aria-hidden /></Link>
       {podeGerenciar && (x.equipamento ? (
         <button type="button" onClick={() => void desvincular(x)} disabled={ocupado === x.id} aria-label={`Desvincular ${x.codigo}`} title="Desvincular" className={btn} data-desvincular-qr={x.id}><Unlink className="w-4 h-4" aria-hidden /></button>

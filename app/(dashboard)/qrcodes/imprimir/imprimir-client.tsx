@@ -153,9 +153,19 @@ export function ImprimirClient({ etiquetas, empresa }: { etiquetas: Etiqueta[]; 
         }
         @media print {
           @page { margin: 1cm; }
-          body { background: #fff; }
-          aside, header { display: none !important; }
-          html, body, main { height: auto !important; overflow: visible !important; }
+          body { background: ${neutro.superficie}; }
+          /* QA-58: no papel só a folha de etiquetas. A largura do A4 é menor que "lg", então o menu de baixo do
+             celular (fixo) e o botão "Mais" apareciam por cima das etiquetas */
+          aside, header, nav, [role="dialog"] { display: none !important; }
+          /* QA-58: o painel é uma caixa da altura da tela que rola por dentro (h-screen + overflow-hidden, e o
+             main com overflow-y-auto). Na impressão só a 1ª tela saía (9 de 30 etiquetas). Aqui o painel e as
+             caixas em volta do conteúdo viram blocos comuns, da altura do que têm, e o papel quebra em páginas */
+          html, body, main, #conteudo-scroll,
+          div:has(> #conteudo-scroll), div:has(> div > #conteudo-scroll) {
+            display: block !important; height: auto !important; max-height: none !important;
+            overflow: visible !important; background: ${neutro.superficie} !important;
+          }
+          #conteudo-scroll { padding: 0 !important; }
           .etiqueta { border-color: ${neutro.borda} !important; }
         }
       `}</style>
