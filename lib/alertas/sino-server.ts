@@ -50,6 +50,7 @@ import { contarAlarmesWhatsapp, SEM_ALARMES_WHATSAPP } from "@/lib/whatsapp/alar
 import { papelNoAtendimento } from "@/lib/whatsapp/atendimento";
 import { contarOrcamentosAFazer, SEM_ORCAMENTOS_A_FAZER } from "@/lib/orcamentos/pendencia-server";
 import { SEM_RELATORIOS_SEM_CONTATO, contarRelatoriosSemContato } from "@/lib/relatorio-envio/server";
+import { contarAvisosChegada, SEM_AVISOS_CHEGADA } from "@/lib/os/aviso-chegada-server";
 
 export interface EntradaSino {
   empresaId: string;
@@ -280,6 +281,10 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   // Materiais a conferir: as OS da fila de conferência ainda não conferidas, no escopo de quem vê (só o painel)
   const pendentesConferencia = painel && e.conferenciaMateriais && quem ? (await osPendentesConferencia(empresaId, quem)) ?? [] : [];
   const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
+  // Pedido da sessão App: o "Cheguei" que não avisou o cliente, sem "Ciente" (só o painel; nunca derruba o painel)
+  const avisosChegada = painel && e.avisosChegada
+    ? await contarAvisosChegada(empresaId, eo).catch((err) => { console.error("[sino] aviso de chegada", err); return SEM_AVISOS_CHEGADA; })
+    : SEM_AVISOS_CHEGADA;
   // O total do sino (lidos ou não): os avisos de lib/alertas/lidos › AVISOS_DO_NUMERO; as contas do dia
   // ficam fora (são rotina de todo dia; o painel as mostra)
   return {
@@ -296,6 +301,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       ...arts,
       ...relatorioSemContato,
       ...conferenciaMateriais,
+      ...avisosChegada,
     },
   };
 }

@@ -93,6 +93,8 @@ describe("os avisos do número", () => {
       relatorioSemContato: null,
       // Materiais a conferir fica no painel, fora do número
       conferenciaMateriais: null,
+      // Pedido da sessão App: o "Cheguei" que não avisou o cliente fica no painel, fora do número
+      avisosChegada: null,
     });
   });
 });
