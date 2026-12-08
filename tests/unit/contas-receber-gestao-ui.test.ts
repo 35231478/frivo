@@ -290,7 +290,7 @@ describe("gaveta de detalhes e a lista", () => {
     const g = $("[data-detalhes-conta=cr1]")!;
     expect(g).not.toBeNull();
     expect($$("[data-detalhe-origem] [data-vinculo]").map((a) => [a.getAttribute("href"), txt(a)])).toEqual([
-      ["/financeiro/medicoes/m1", "Medição MED-2026-0003"], ["/ordens/os1", "OS OS-2026-0101"],
+      ["/financeiro/medicoes/m1", "Medição MED-2026-0003"], ["/ordens/os1", "OS-2026-0101"],
     ]);
     expect(txt($("[data-detalhe-origem]"))).toContain("Relatório REL-2026-0001");
     expect(txt($("[data-detalhe-itens]"))).toContain("Troca de compressor");

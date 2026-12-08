@@ -19,6 +19,7 @@ import { cnpjValido, cpfValido, digitos } from "@/lib/documento";
 import { formatarMoeda } from "@/lib/utils";
 import { pendenciasServicoNfse, servicoPlugNotas, type ServicoFiscal } from "@/lib/nfse/servico";
 import { ehCodigoIbge, LABEL_AMBIENTE, separarLogradouro, type Ambiente } from "@/lib/nfse/regras";
+import { rotuloDaOs } from "@/lib/os/aceite";
 
 /* ───────── Status ───────── */
 export const STATUS_NOTA = ["ENVIANDO", "PROCESSANDO", "CONCLUIDO", "REJEITADO", "CANCELADO", "INTERROMPIDO"] as const;
@@ -229,6 +230,10 @@ export interface ContextoDiscriminacao {
 /** Valor em reais com espaço comum (o Intl usa espaço sem quebra, que algumas prefeituras recusam) */
 const reais = (v: number) => formatarMoeda(v).replace(/\s/g, " ");
 
+/** QA-17: "OS 2026-1, 2026-2" (um "OS" só); com o prefixo no número, "OS-1271, OS-1272" (sem "OS OS-") */
+const listaDeOs = (numeros: string[]) =>
+  numeros.some((n) => rotuloDaOs(n) === n.trim()) ? numeros.map(rotuloDaOs).join(", ") : `OS ${numeros.join(", ")}`;
+
 /** Discriminação padrão: o texto base dos serviços, os itens (qtd × valor) e a referência. "|" quebra a linha no PDF. */
 export function discriminacaoPadrao(g: Pick<GrupoNota, "itens">, ctx: ContextoDiscriminacao): string {
   const bases = [...new Set(g.itens.map(({ item }) => item.servico?.discriminacaoPadrao?.trim()).filter(Boolean))] as string[];
@@ -239,7 +244,7 @@ export function discriminacaoPadrao(g: Pick<GrupoNota, "itens">, ctx: ContextoDi
       ? `${item.descricao.trim()} — ${String(q).replace(".", ",")} x ${reais(unit)} = ${reais(item.valorTotal)}`
       : `${item.descricao.trim()} — ${reais(item.valorTotal)}`;
   });
-  const ref = [ctx.referencia ?? `Medição ${ctx.medicaoNumero}`, ...(ctx.osNumeros?.length ? [`OS ${ctx.osNumeros.join(", ")}`] : [])].join(" · ");
+  const ref = [ctx.referencia ?? `Medição ${ctx.medicaoNumero}`, ...(ctx.osNumeros?.length ? [listaDeOs(ctx.osNumeros)] : [])].join(" · ");
   return [...bases, ...linhas, `Ref.: ${ref}`].join(" | ");
 }
 

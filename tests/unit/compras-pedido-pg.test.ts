@@ -403,7 +403,7 @@ describe.skipIf(!URL_PG)("Pedido de Compra completo (PostgreSQL real)", () => {
     expect(t).toContain("Clima Total Refrigeração Ltda");
     expect(t).toContain(`Pedido de Compra Nº ${r.json.numero}`);
     expect(t).toContain("Necessário até: 05/11/2026");
-    expect(t).toContain("Origem: OS OS-2026-0012");
+    expect(t).toContain("Origem: OS-2026-0012"); // QA-17: sem o "OS" dobrado
     expect(t).toContain("Frigelar");
     expect(t).toContain("1 Filtro secador 4,00 un");
     expect(t).toContain("2 Gás R410A 11,35 kg");
