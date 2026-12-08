@@ -1,6 +1,8 @@
 # Configurações: inventário e proposta de reorganização
 
 Sessão Configurações+Permissões+Velocidade+Componentes, varredura de profissionalização. Base: master `c2110e7`.
+Atualizado em 08/12 na master `3e4a38f`: situação das decisões (seção 5.1), anotações do Edione de 07/12 (seção 5.2)
+e pedidos das outras sessões (seção 7).
 
 Este documento é só proposta. Nada da estrutura muda em código antes da aprovação do Edione. O que já pode ser
 corrigido sem aprovação (linguagem, texto para o (i), pontas soltas) está na seção 6 e vai em PR separado.
@@ -236,6 +238,89 @@ trocar vira avançado. Na Termofrio: se houver logo do portal diferente, continu
 **D12. Busca e grupos à esquerda.** Proposta da seção 4.1. Os endereços antigos (`/configuracoes/<cartão>`) continuam
 abrindo o cartão certo.
 
+### 5.1 Situação em 08/12 (master `3e4a38f`)
+
+| Decisão | Situação |
+|---|---|
+| D4, D5 | Publicado (#495) |
+| D12 e a estrutura da seção 4.1 | Publicado (#497). App do colaborador já está em Pessoas e acesso |
+| D1, D2, D3, D6 a D11 | Esperam a decisão (seção 5) |
+| D13 a D15 | Novos, das anotações de 07/12 (seção 5.2) |
+
+### 5.2 Anotações do Edione de 07/12
+
+Pedido geral: cada configuração onde se espera encontrar, na ordem em que uma empresa usa. Isso já é a estrutura da
+seção 4.1, publicada no #497. Os pontos abaixo são o que as anotações acrescentam.
+
+**D13. Usuários são só quem usa o sistema web. As equipes de campo são colaboradores.**
+
+Como o banco está hoje:
+
+- `Usuario` é o login. Tem o papel (`role`: SUPER_ADMIN, ADMIN, GERENTE, OPERADOR, TECNICO) e o perfil de acesso
+  (`perfilAcessoId`).
+- `Tecnico` é o colaborador (a ficha de Equipes). Também tem `perfilAcessoId`.
+- O login do app é um `Usuario` com papel TECNICO, criado pelo "Usa o app de campo" da ficha do colaborador.
+- Login e colaborador se ligam pelo e-mail. Não existe coluna de ligação (`lib/colaborador/login-vinculado.ts`,
+  `lib/tecnico/escopo.ts:13`).
+- A tela Usuários (`lib/cadastros/registro.ts:608`) lista todos os `Usuario` da empresa, inclusive os logins do app.
+  Na demonstração, a lista tem 2 usuários, e 1 deles é o login do app do Rafael.
+
+Proposta:
+
+- **Usuários** lista só os logins do sistema web (papel diferente de TECNICO). "Novo usuário" continua criando login
+  do sistema, com o perfil escolhido.
+- **O acesso ao app fica na ficha do colaborador:** "Usa o app de campo", o perfil do app, o convite e "Nova senha".
+  Já é assim hoje. A diferença é que esse login deixa de aparecer em Usuários.
+- **Perfis de acesso** mostra, em cada perfil, quantos usuários e quantos colaboradores o usam. É o mesmo modelo para
+  os dois.
+- **Quem trabalha no escritório e no campo** tem um login do sistema (aparece em Usuários) e a ficha de colaborador.
+  Hoje a ficha só avisa disso quando o e-mail muda (`avisoLoginDoPainel`). Proposta: em "Acesso ao app", a ficha
+  mostra "Entra pelo login do sistema", com o link para Usuários.
+- **Banco:** nenhuma coluna nova e nenhum dado muda. É só um filtro na lista e uma contagem a mais em Perfis.
+- **Na Termofrio:** os técnicos saem da lista de Usuários e continuam com acesso ao app pela ficha.
+
+Para decidir: um técnico que também precisa do sistema web (por exemplo, um encarregado) ganha um login de usuário
+separado, criado em Usuários. Ou o perfil do app dele passa a abrir o sistema web também?
+
+**D14. Nome e e-mail aparecem duas vezes.**
+
+- Hoje o cabeçalho mostra nome e e-mail à direita (`components/layout/header.tsx:382-385`). O cartão do topo do menu
+  lateral também mostra (`components/layout/sidebar.tsx:425-430`).
+- Proposta para o cabeçalho: fica só o avatar.
+- Proposta para o menu lateral: o cartão fica numa linha (avatar e nome). O e-mail e "empresa · perfil" passam para
+  o menu que abre no avatar, junto com Meu perfil e Sair.
+- No celular nada muda (o cabeçalho já esconde nome e e-mail).
+- É um componente compartilhado: vai num PR de componentes, sem dado e sem SQL.
+
+**D15. Empresas do Frivo.**
+
+Só o dono do Frivo vê esta área (SUPER_ADMIN, `veAreaDeEmpresas`).
+
+- **O link:** hoje ocupa uma linha fixa no rodapé do menu (`sidebar.tsx:588-605`). Proposta: passa para o menu do
+  avatar, como "Empresas do Frivo", com a mesma regra de quem vê.
+- **A tela `/admin/empresas`** (`components/admin/empresas-admin.tsx`). Hoje:
+  - o diagnóstico do armazenamento aparece numa frase solta no topo;
+  - cada linha tem três botões lado a lado (Editar, Nova senha do admin, Inativar);
+  - a lista não mostra se a empresa está em uso.
+- **Proposta para a tela:**
+  - colunas Empresa, CNPJ, Usuários, Último acesso, Implantação (etapas feitas) e Situação;
+  - clicar na linha abre a empresa numa gaveta, com Dados, Administrador (nova senha) e Histórico;
+  - Inativar fica dentro da gaveta;
+  - o diagnóstico do armazenamento vai para o (i) do título.
+- Não muda dado nem SQL.
+
+**Termos de referência (só anotado).** Saiu do menu de Configurações no #493. Continua funcionando nas propostas
+antigas que ainda o usam, e nenhum dado foi apagado. Fica assim até o Edione decidir apagar ou manter.
+
+**ISS por município (só anotado).**
+
+- A função existe: a tabela da empresa fica em Dados fiscais › ISS por município (`components/fiscal/iss-municipios.tsx`,
+  modelo `IssMunicipio`).
+- A nota e as retenções usam a cidade do local de prestação. Cidade fora da tabela usa a regra do serviço.
+- O que falta é cadastro: cada empresa inclui as cidades em que presta serviço. Não é código. Nada de cidade fixa no
+  sistema.
+- Se ajudar, dá para importar uma planilha de cidades pela Implantação (proposta futura, sem código agora).
+
 ## 6. Correções que não esperam aprovação (PR "Configurações: linguagem, (i) e pontas soltas")
 
 - Portal do cliente: toast ao salvar, erro de rede com mensagem, só leitura para quem não pode editar.
@@ -248,12 +333,25 @@ abrindo o cartão certo.
 
 ## 7. Pedidos das outras sessões que tocam Configurações
 
-| Pedido | Origem | Onde entra |
-|---|---|---|
-| P-01 a P-06: chaves do App do colaborador (localização, primeiro acesso, alerta de andamento, foto só pela câmera, esconder valores, medir uso) | `docs/varredura/app.md` | cartão App do colaborador (seção 4.1); decisões do Edione no doc do app |
-| Paleta de cor do tipo de OS sem verde, vermelho e âmbar (sentido de Normal, Parado, Atenção no app) | app R6 | Tipos de OS; entra no PR de componentes (cores com um sentido só) |
-| Prazos de aviso configuráveis (aprovado em 07/12: contratos vencendo, frota, garantia) | `docs/varredura/operacional.md` seção 6 | Conta › Preferências, bloco "Prazos de aviso" (seção 7.1) |
-| "by Termofrio" fixo no login, no rodapé do menu, na abertura do app e no rodapé institucional | app R3, operacional P-03 | PR de componentes (`docs/varredura/componentes.md`) |
+Só os pedidos que mexem em Configurações. Os de componentes e velocidade estão em `docs/varredura/componentes.md`.
+Situação conferida em 08/12.
+
+| Pedido | Origem | Onde entra | Situação |
+|---|---|---|---|
+| P-01 a P-06: chaves do App do colaborador (localização, primeiro acesso, alerta de andamento, foto só pela câmera, esconder valores, medir uso) | app.md (R5) | cartão App do colaborador | Espera as decisões do doc do app |
+| Cadastrar e corrigir equipamento em campo pela permissão do perfil | app g4-05 | App do colaborador e Perfis | Decisão D8 |
+| Aviso ao cliente que depende de "Exibir contatos do cliente" | app g4-47 | App do colaborador: as duas opções juntas, ou a dependência no (i) | Entra com P-01 a P-06 |
+| Paleta de cor do tipo de OS sem verde, vermelho e âmbar (sentido de Normal, Parado, Atenção no app) | app R6 | Tipos de OS | PR de componentes |
+| Prazos de aviso configuráveis (aprovado em 07/12: contratos vencendo, frota, garantia) | operacional.md seção 6 (CT-03, GER-05, VE-18) | cartão "Prazos de aviso" no grupo Empresa (seção 7.1) | Espera as colunas da sessão Escritório |
+| "Horário padrão ao agendar" | operacional.md seção 6 (4.1) | cartão Horário comercial | Espera a coluna da sessão Escritório |
+| "Avisar despesas do veículo com X dias" | operacional.md seção 6 (4.1) | cartão "Prazos de aviso", linha Frota | Espera a coluna da sessão Escritório |
+| Configuração do PMOC em Configurações, se aprovada | operacional.md seção 6 (PM-10) | grupo Operação, cartão PMOC (com o módulo) | Espera aprovação |
+| Escolher os clientes na tela de Tabelas de preços | operacional.md seção 6 (4.2) | Tabelas de preços | PR #514 aberto; o campo do cadastro do cliente sai depois da confirmação do Edione |
+| Tirar do menu "Conferir materiais", "Conferir cadastro" e "ARTs" quando cada um entrar na própria tela | operacional.md seção 6 (4.1) | menu lateral | Espera os PRs 2, 3 e 4 da sessão Escritório |
+| Opções de e-mail que nada lê | financeiro-portais-relatorios.md seção 6 (PROP-E2) | E-mail transacional | Publicado (#495, D5) |
+| Um e-mail só na conclusão ("OS concluída" e envio do relatório) | financeiro-portais-relatorios.md (PROP-E1) | Relatório ao cliente | Decisão D2 |
+| Categorias financeiras, centros de custo e comissões | financeiro-portais-relatorios.md seção 6 | grupo Comercial e financeiro | Nada a mudar |
+| "by Termofrio" fixo no login, no rodapé do menu, na abertura do app e no rodapé institucional | app R3, operacional P-03, financeiro POR-10 | componentes | PR #505 aberto |
 
 ### 7.1 Prazos de aviso: combinado com a sessão Escritório
 
@@ -288,9 +386,11 @@ ALTER TABLE configuracoes ADD COLUMN IF NOT EXISTS dias_aviso_garantia INTEGER N
 
 **A tela (esta sessão)**
 
-- Bloco "Prazos de aviso" em Configurações › Conta › Preferências.
+- Cartão "Prazos de aviso" no grupo Empresa, depois de Horário comercial. Com a estrutura do #497, a antiga aba
+  Conta › Preferências não existe mais. Os prazos valem para a empresa toda, por isso ficam em Empresa.
 - Três campos numéricos: "Contratos vencendo", "Frota" e "Garantia de equipamento", cada um em dias.
-- Salva pelo mesmo botão "Salvar preferências" (`PUT /api/configuracoes`), com a faixa de 1 a 365.
+- Salva em `PUT /api/configuracoes`, a mesma rota das outras opções da empresa, com a faixa de 1 a 365.
+- A busca acha o cartão por "vencendo", "garantia", "frota" e "contrato".
 - Cada campo tem uma (i) que diz onde o aviso aparece.
 - O PR da tela entra depois que as colunas estiverem no master.
 
