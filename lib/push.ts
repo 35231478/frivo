@@ -46,11 +46,31 @@ export type EstadoPush =
   | { situacao: "inativo"; chave: string }
   | { situacao: "ativo"; chave: string; endpoint: string };
 
-export async function chaveDoServidor(): Promise<string | null> {
+/** A resposta do servidor; `respondeu` = false quando a rede ou o servidor falhou (aí não vale guardar) */
+async function buscarChave(): Promise<{ chave: string | null; respondeu: boolean }> {
   const r = await fetch("/api/push/chave", { cache: "no-store" }).catch(() => null);
   const d = r?.ok ? await r.json().catch(() => null) : null;
-  return d?.ligado && typeof d.chave === "string" ? d.chave : null;
+  if (!d) return { chave: null, respondeu: false };
+  return { chave: d.ligado && typeof d.chave === "string" ? d.chave : null, respondeu: true };
 }
+
+let chaveGuardada: Promise<{ chave: string | null; respondeu: boolean }> | null = null;
+
+/**
+ * A chave pública do servidor, buscada uma vez por página (g1-05, g4-41: o guia, o cartão e a tela de Avisos pediam
+ * cada um a sua, até 5 vezes). Pedidos ao mesmo tempo esperam a mesma busca. Se a busca falhou (sem rede, erro do
+ * servidor), nada fica guardado: a próxima chamada pergunta de novo.
+ */
+export async function chaveDoServidor(): Promise<string | null> {
+  const busca = chaveGuardada ?? buscarChave();
+  chaveGuardada = busca;
+  const { chave, respondeu } = await busca;
+  if (!respondeu && chaveGuardada === busca) chaveGuardada = null;
+  return chave;
+}
+
+/** Só para os testes: esquece a chave guardada */
+export function esquecerChaveDoServidor() { chaveGuardada = null; }
 
 /** O service worker pronto, sem esperar para sempre (em desenvolvimento ele fica desligado) */
 async function registro(ms = 8000): Promise<ServiceWorkerRegistration | null> {

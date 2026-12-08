@@ -34,7 +34,8 @@ const usuario = (extra: Record<string, unknown> = {}) => ({ id: "uT", nome: "JoÃ
 
 let root: Root; let caixa: HTMLDivElement;
 beforeAll(async () => { await Promise.all([import("@/components/tecnico/app-tecnico"), import("@/components/tecnico/perfil"), import("@/components/tecnico/rota")]); }, 120_000);
-beforeEach(() => {
+beforeEach(async () => {
+  (await import("@/lib/push")).esquecerChaveDoServidor(); // a chave fica guardada na pÃ¡gina; cada teste troca a do servidor
   (globalThis as any).indexedDB = new IDBFactory();
   window.localStorage.clear();
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ tecnico: null, dia: "2026-12-05", atividades: [], anteriores: [] }), { status: 200, headers: { "content-type": "application/json" } })));

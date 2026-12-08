@@ -18,7 +18,8 @@ vi.mock("@/lib/ui/sino", () => ({ atualizarSino: vi.fn() }));
 let root: Root | undefined;
 let chamadas: { url: string; metodo: string; corpo: any }[] = [];
 let respostas: Record<string, { status: number; corpo: unknown }> = {};
-beforeEach(() => {
+beforeEach(async () => {
+  (await import("@/lib/push")).esquecerChaveDoServidor(); // a chave fica guardada na página; cada teste troca a do servidor
   chamadas = []; respostas = {};
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const metodo = String(init.method ?? "GET");
@@ -200,6 +201,7 @@ describe("o convite do escritório", () => {
     expect($("[data-convite-push]")).toBeNull();
     act(() => root!.unmount()); root = undefined;
     respostas["GET /api/push/chave"] = { status: 200, corpo: { ligado: false } };
+    (await import("@/lib/push")).esquecerChaveDoServidor(); // outra página: a chave é pedida de novo
     navegador({ permissao: "default", chaveDaInscricao: null });
     await montar(createElement(ConviteNotificacoes));
     await esperar();
