@@ -190,19 +190,21 @@ describe("14. os filtros vão para a URL", () => {
   });
   it("Despesas de campo: a situação vai para a URL (a padrão, A aprovar, sai dela) e a URL escolhe a lista", async () => {
     nav.pathname = "/financeiro/despesas-campo";
-    respostas["GET /api/despesas-campo*"] = { status: 200, corpo: { despesas: [] } };
+    const zero = { q: 0, v: 0 };
+    respostas["GET /api/despesas-campo*"] = { status: 200, corpo: { despesas: [], total: 0, qtdExcluidas: 0, situacoes: { PENDENTE: zero, APROVADA: zero, RECUSADA: zero, TODAS: zero, aReembolsar: 0 } } };
     const { DespesasCampoView } = await import("@/components/financeiro/despesas-campo-view");
     await montar(createElement(DespesasCampoView, { podeDecidir: true }));
     expect(chamadas.map((c) => c.url)).toContain("/api/despesas-campo?status=PENDENTE");
-    await clicar($('[data-filtro="APROVADA"]'));
+    // FIN-90: as situações são os cards de cima
+    await clicar($('[data-card="APROVADA"]'));
     expect(ultimaUrl()).toBe("/financeiro/despesas-campo?situacao=APROVADA");
     expect(chamadas.map((c) => c.url)).toContain("/api/despesas-campo?status=APROVADA");
-    await clicar($('[data-filtro="PENDENTE"]'));
+    await clicar($('[data-card="PENDENTE"]'));
     expect(ultimaUrl()).toBe("/financeiro/despesas-campo");
     act(() => raiz!.unmount()); raiz = null; chamadas.length = 0;
     nav.sp = new URLSearchParams("situacao=RECUSADA");
     await montar(createElement(DespesasCampoView, { podeDecidir: true }));
-    expect($('[data-filtro="RECUSADA"]')!.getAttribute("aria-selected")).toBe("true");
+    expect($('[data-card="RECUSADA"]')!.getAttribute("aria-pressed")).toBe("true");
     expect(chamadas.map((c) => c.url)).toContain("/api/despesas-campo?status=RECUSADA");
   });
 });

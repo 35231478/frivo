@@ -7,6 +7,8 @@
  * Sem Configurações/Frota › gerenciar: só leitura.
  */
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { DICA_RESPONSAVEL_X_PADRAO, listaDaSugestao, type SugestaoPadrao } from "@/lib/veiculos/responsavel-padrao";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -15,15 +17,34 @@ import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { SIGLAS_DIAS, NOMES_DIAS, MSG_PORTEIRO_SEM_MODELO, dataDaChave, type ConfigChecklistDiario } from "@/lib/checklist-diario/regras";
 
-export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGerenciar }: {
+export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGerenciar, sugestaoPadrao, podeUsarResponsavel }: {
   inicial: ConfigChecklistDiario;
   modelos: { id: string; nome: string }[];
   colaboradores: { id: string; nome: string; veiculo: string | null }[];
   podeGerenciar: boolean;
+  /** QA-57: responsáveis de veículo sem veículo padrão */
+  sugestaoPadrao: SugestaoPadrao;
+  /** Preencher o veículo padrão = editar o colaborador (Equipes › gerenciar) */
+  podeUsarResponsavel: boolean;
 }) {
+  const router = useRouter();
   const [c, setC] = useState<ConfigChecklistDiario>(inicial);
   const [gravadoAtivo, setGravadoAtivo] = useState(inicial.ativo);
   const [salvando, setSalvando] = useState(false);
+  const [sugestao, setSugestao] = useState<SugestaoPadrao>(sugestaoPadrao);
+  const [usando, setUsando] = useState(false);
+
+  async function usarResponsavel() {
+    setUsando(true);
+    try {
+      const r = await fetch("/api/veiculos/responsavel-como-padrao", { method: "POST" });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível preencher.", "erro"); return; }
+      setSugestao(d.sugestao);
+      toast(d.aplicados.length === 1 ? `Veículo padrão preenchido: ${d.aplicados[0]}.` : `Veículo padrão preenchido para ${d.aplicados.length} colaboradores.`);
+      router.refresh();
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setUsando(false); }
+  }
   const [erro, setErro] = useState("");
   const muda = (parte: Partial<ConfigChecklistDiario>) => { setErro(""); setC((a) => ({ ...a, ...parte })); };
   const bloqueado = !podeGerenciar;
@@ -95,7 +116,7 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
       </label>
 
       <fieldset className="space-y-2" disabled={bloqueado}>
-        <legend className="text-sm font-medium text-ink">Quem faz</legend>
+        <legend className="flex items-center gap-1 text-sm font-medium text-ink">Quem faz <Dica rotulo="Veículo padrão e responsável do veículo" texto={DICA_RESPONSAVEL_X_PADRAO} /></legend>
         <div className="flex flex-col gap-1.5 text-sm" data-diario-quem>
           <label className="inline-flex items-center gap-2"><input type="radio" name="quem-diario" checked={c.todos} onChange={() => muda({ todos: true })} data-diario-todos /> Todos com veículo padrão ({comVeiculo.length})</label>
           <label className="inline-flex items-center gap-2"><input type="radio" name="quem-diario" checked={!c.todos} onChange={() => muda({ todos: false })} data-diario-escolhidos /> Só os escolhidos</label>
@@ -116,6 +137,29 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
         )}
         <p className="text-xs text-ink-muted">Quem não tem veículo padrão (ou está com o veículo em manutenção) não vê o checklist.</p>
       </fieldset>
+
+      {/* QA-57: responsável do veículo e veículo padrão são vínculos diferentes; quem só é responsável fica sem checklist */}
+      {(sugestao.aplicar.length > 0 || sugestao.variosVeiculos.length > 0) && (
+        <div className="space-y-2 rounded-lg border border-surface-border bg-surface-alt px-3 py-2.5 text-sm" data-responsavel-padrao>
+          <p className="text-ink-muted">{DICA_RESPONSAVEL_X_PADRAO}</p>
+          {sugestao.aplicar.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="min-w-0 flex-1 text-ink" data-responsavel-sem-padrao>
+                {sugestao.aplicar.length === 1 ? "Responsável de veículo sem veículo padrão: " : `${sugestao.aplicar.length} responsáveis de veículo sem veículo padrão: `}
+                {listaDaSugestao(sugestao.aplicar)}.
+              </p>
+              {podeUsarResponsavel
+                ? <Button size="sm" variant="secondary" loading={usando} onClick={usarResponsavel} data-usar-responsavel>Usar o responsável como veículo padrão</Button>
+                : <p className="text-xs text-ink-muted">Para preencher, requer Equipes › gerenciar.</p>}
+            </div>
+          )}
+          {sugestao.variosVeiculos.length > 0 && (
+            <p className="text-xs text-ink-muted" data-responsavel-varios>
+              Responsável por mais de um veículo (o veículo padrão se escolhe no cadastro do colaborador): {sugestao.variosVeiculos.map((x) => `${x.nome} (${x.placas.join(", ")})`).join("; ")}.
+            </p>
+          )}
+        </div>
+      )}
 
       {erro && <p role="alert" className="rounded-lg bg-atrasado-claro px-3 py-2 text-sm text-atrasado-texto" data-erro-config-diario>{erro}</p>}
       {podeGerenciar
