@@ -71,6 +71,16 @@ export function previstoDaOs(regras: readonly RegraPrevista[], capacidades: read
   return [...porProduto.values()];
 }
 
+/* ───────── Conferência dos materiais: o filtro da lista de OS e o contador ───────── */
+
+/** O filtro da lista de OS (`/ordens?conferencia=materiais`): as OS da fila de conferência ainda não conferidas */
+export const FILTRO_MATERIAIS_A_CONFERIR = "materiais";
+export const ROTULO_MATERIAIS_A_CONFERIR = "Materiais a conferir";
+export const DICA_MATERIAIS_A_CONFERIR =
+  "OS concluídas com material lançado em campo, ou sem material quando era esperado, ainda não conferidas. A conferência fica na aba Materiais de cada OS.";
+/** A lista já filtrada, sem o recorte do período (a conferência não depende da data) */
+export const URL_MATERIAIS_A_CONFERIR = `/ordens?conferencia=${FILTRO_MATERIAIS_A_CONFERIR}&periodo=todos`;
+
 /* ───────── Fila "Conferir materiais": destaques ───────── */
 
 export type TipoDestaque = "SEM_MATERIAL" | "FORA_DO_PREVISTO" | "ESTOQUE_NEGATIVO";

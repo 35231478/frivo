@@ -904,6 +904,9 @@ Fonte: tabela `anotacoes_internas`. Entram nos PRs como decididos.
 - **Agrupa adicionais na fatura:** o faturamento (`lib/faturamento/medicao-contrato-server.ts`, área Financeiro) lê do cliente. Levar ao contrato pede a troca dessa leitura, combinada com a sessão Financeiro.
 - **Tabela de preços:** a tela de Tabelas de preços (Configurações) não escolhe clientes. A seleção sai do cliente só depois que essa tela tiver a escolha.
 - **Horário padrão da agenda e dias de aviso do veículo:** a coluna e o padrão de fábrica entram aqui; o campo na tela de Configurações é pedido.
+- **Foto do colaborador (PR 2):** a causa não era o avatar. A foto de perfil (Meu perfil e o primeiro acesso do app) é gravada no login, e as telas liam só a foto da ficha do colaborador. A regra agora é uma só (`lib/colaborador/foto-server.ts`): a foto da ficha ou, sem ela, a de perfil do login com o mesmo e-mail na empresa. O avatar compartilhado já mostra a foto quando recebe o endereço. O calendário passa a usar a mesma regra no PR 5.
+- **Duas conferências de material na lista de OS (OS-36):** o filtro novo "Materiais a conferir" (o que o técnico usou, conferido pelo operacional) fica ao lado do "Material de campo a conferir" (o preço do material para a cobrança, PJ4.2). Os dois aparecem só com algo pendente e para quem pode conferir. Juntar os dois continua na proposta 5.2.
+- **Página "Conferir materiais":** continua no endereço de sempre (favoritos e links antigos funcionam) até a sessão Configurações tirar o item do menu (seção 6). A aprovação em lote segue nela.
 
 ## 5. Propostas para aprovar (passo 3, sem código)
 
@@ -1017,7 +1020,9 @@ Cada proposta diz o que muda para quem usa. Nenhuma tem código; esperam a decis
 | "Frivo IA" e "Anotar" sem cobrir o conteúdo | layout | P-01 |
 | Título da página sem ficar sob os botões do cabeçalho em 390 (ex.: Colaboradores) | `components/ui/page-header.tsx` | P-04 |
 | Tirar do menu "Conferir materiais", "Conferir cadastro" e "ARTs" quando os PRs 2, 3 e 4 levarem cada um para dentro da tela | `sidebar.tsx`, `header.tsx` | 4.1 |
-| Avatar compartilhado mostrando a foto do colaborador e a cor ou foto da equipe | `components/ui/avatar-tecnico.tsx`, `avatar-stack.tsx` | 4.1 |
+| Avatar compartilhado com a cor da equipe (a foto do colaborador já aparece: a fonte foi corrigida no PR 2) | `components/ui/avatar-tecnico.tsx`, `avatar-stack.tsx` | 4.1 |
+| Total da lista em um lugar só (hoje na pílula do título, na barra e na paginação), igual em todas as listas | `components/listagem`, `page-header.tsx` | OS-11 |
+| Etiqueta do pedido recebido pelo portal sem o travessão antes de "conferir", igual no filtro e na etiqueta (sessão Financeiro+Portais) | `lib/pedido-cliente/lembretes.ts` | OS-14 |
 | Escolha dos clientes na tela de Tabelas de preços | `components/cadastros/editores/editor-tabela-preco.tsx` | 4.2 |
 | Campo "Horário padrão ao agendar" e "Avisar despesas do veículo com X dias" em Configurações | Configurações | 4.1 |
 | Dados da ART do contrato e do PMOC nos PDFs e no portal (sessão Relatórios) | PDFs, portal | 4.1 |

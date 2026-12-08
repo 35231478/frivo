@@ -169,6 +169,8 @@ describe.skipIf(!URL_PG)("app do técnico: Meu dia, escopo e sincronização off
     expect(ag.json.dias.map((d: any) => [d.dia, d.atividades.map((x: any) => x.atividadeId)])).toEqual([
       [r.json.dia, ["aB", "aA", "aG"]], [expect.any(String), ["aF"]],
     ]);
+    // Varredura g1-13: a começada ontem vem à parte na Agenda também (antes não aparecia em dia nenhum)
+    expect(ag.json.anteriores.map((a: any) => a.atividadeId)).toEqual(["aD"]);
     // Maria vê as dela
     comoTecnico("t2", "uT2", "maria@clima.com");
     expect((await chamar("tecnico/meu-dia", "GET")).json.atividades.map((x: any) => x.atividadeId)).toEqual(["aB", "aC"]);
@@ -181,7 +183,7 @@ describe.skipIf(!URL_PG)("app do técnico: Meu dia, escopo e sincronização off
     await prisma.atividadeOs.delete({ where: { id: "aE2" } });
     // Usuário sem técnico ligado: aviso claro, lista vazia
     comoEscritorio();
-    expect((await chamar("tecnico/meu-dia", "GET")).json).toMatchObject({ tecnico: null, atividades: [], aviso: expect.stringContaining("não está ligado a um técnico") });
+    expect((await chamar("tecnico/meu-dia", "GET")).json).toMatchObject({ tecnico: null, atividades: [], aviso: "Seu usuário não está ligado a um técnico ativo. Fale com o escritório." });
   });
 
   it("permissões do app (Equipes › App do colaborador): dado do cliente oculto NEM SAI do servidor — Meu dia, Agenda e a OS", async () => {

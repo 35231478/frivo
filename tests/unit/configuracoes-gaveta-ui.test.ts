@@ -30,7 +30,7 @@ beforeAll(async () => { await import("@/components/config/painel-configuracoes")
 beforeEach(() => { nav.push.mockClear(); nav.replace.mockClear(); });
 afterEach(() => { act(() => root?.unmount()); caixa?.remove(); document.body.innerHTML = ""; document.body.style.overflow = ""; });
 
-const TODOS = ["tipos-os", "formularios", "termos", "prazos", "impressao-os", "tipos-equipamento", "servicos", "produtos", "tabelas-preco",
+const TODOS = ["tipos-os", "formularios", "prazos", "impressao-os", "tipos-equipamento", "servicos", "produtos", "tabelas-preco",
   "categorias-financeiras", "centros-custo", "banco-inter", "empresa", "preferencias", "usuarios", "perfis", "cargos", "email", "email-templates", "portal", "qr-code"];
 
 /** Tela "de verdade" de exemplo: um CRUD com um modal de edição (como os cadastros) */
@@ -74,7 +74,7 @@ describe("abas e cartões", () => {
     expect(cartoes()).toEqual(["tipos-os", "preferencias", "formularios", "prazos", "impressao-os", "tipos-equipamento", "servicos", "produtos", "tabelas-preco"]);
     expect(replaceState).toHaveBeenLastCalledWith(null, "", "/configuracoes?aba=operacao");
     await clicar($("[data-aba-config='comercial']"));
-    expect(cartoes()).toEqual(["termos", "categorias-financeiras", "centros-custo", "banco-inter"]);
+    expect(cartoes()).toEqual(["categorias-financeiras", "centros-custo", "banco-inter"]);
     await clicar($("[data-aba-config='pessoas']"));
     expect(cartoes()).toEqual(["usuarios", "perfis", "cargos"]);
     await clicar($("[data-aba-config='clientes']"));
@@ -224,9 +224,9 @@ describe("gaveta com a tela completa", () => {
   });
 
   it("clicar com Ctrl (nova aba) não abre a gaveta aqui: deixa o navegador seguir o link", async () => {
-    await montar({ abaInicial: "comercial" });
+    await montar({ abaInicial: "operacao" });
     const ev = new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
-    await act(async () => { $("[data-cartao-config='termos']")!.dispatchEvent(ev); });
+    await act(async () => { $("[data-cartao-config='prazos']")!.dispatchEvent(ev); });
     expect(nav.push).not.toHaveBeenCalled();
     expect($("[role='dialog']")).toBeNull();
   });

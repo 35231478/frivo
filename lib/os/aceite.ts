@@ -15,6 +15,7 @@
 import { z } from "zod";
 import { relogioBR } from "@/lib/fuso";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
+import { saudacao } from "@/lib/mensagens/saudacao";
 
 export const SITUACOES_ACEITE = ["PENDENTE", "CONFIRMADO"] as const;
 export type SituacaoAceite = (typeof SITUACOES_ACEITE)[number];
@@ -209,8 +210,7 @@ export const caminhoPublicoAceite = (token: string) => `/relatorio/aceite/${enco
 
 /** A mensagem que vai pelo WhatsApp (e serve de corpo do e-mail aberto à mão) */
 export function mensagemPedido(d: { contato?: string | null; numeroOs: string; empresa: string; url: string }): string {
-  const saudacao = d.contato?.trim() ? `Olá, ${d.contato.trim().split(/\s+/)[0]}!` : "Olá!";
-  return `${saudacao} Concluímos o serviço da ${rotuloDaOs(d.numeroOs)}.\n\nVeja o relatório do que foi feito e confirme o recebimento:\n${d.url}\n\n${d.empresa}`;
+  return `${saudacao(d.contato)} Concluímos o serviço da ${rotuloDaOs(d.numeroOs)}.\n\nVeja o relatório do que foi feito e confirme o recebimento:\n${d.url}\n\n${d.empresa}`;
 }
 /** "OS-123" fica como está; número puro ganha o "OS" na frente */
 export const rotuloDaOs = (numero: string) => (/^\s*os\b/i.test(numero) ? numero.trim() : `OS ${numero.trim()}`);

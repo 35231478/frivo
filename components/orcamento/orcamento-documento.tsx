@@ -268,7 +268,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
               )}
               {(para.unidade || para.endereco) && (
                 <>
-                  <dt className="text-ink-muted uppercase tracking-wide text-[10px] pt-px">{para.unidade ? "Local" : "Endereço"}</dt>
+                  <dt className="text-ink-muted uppercase tracking-wide text-[10px] pt-px">Local</dt>
                   <dd className="min-w-0" data-para-endereco>
                     {para.unidade && <span className="block font-medium text-ink">{para.unidade}</span>}
                     {para.endereco && <span className="block text-ink-muted">{para.endereco}</span>}

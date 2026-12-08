@@ -18,6 +18,7 @@ import { reais } from "@/lib/pedido-cliente/regra";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
+import { ROTULO_MATERIAIS_A_CONFERIR, URL_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 
 /** R5: a lista das OS com orçamento a fazer (o filtro da lista de OS) */
 export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FAZER}&periodo=todos`;
@@ -81,6 +82,8 @@ export interface DadosPendencias {
     /** Leva 05/12 (R2): clientes sem contato marcado para receber relatório, com OS concluída esperando o envio
      * (o primeiro deles, e o nome quando é um só) */
     relatoriosSemContato?: number; relatorioSemContatoClienteId?: string | null; relatorioSemContatoCliente?: string | null;
+    /** OS esperando a conferência dos materiais (a fila; uma só: ela) */
+    materiaisAConferir?: number; materialAConferirOsId?: string | null;
   };
 }
 
@@ -171,6 +174,13 @@ export const PENDENCIAS = {
     // CHAT-1: a mensagem do campo abre a conversa da OS (uma só: ela; várias: a lista de Conversas)
     area: "operacao", rotulo: "Mensagens novas do campo", tom: "acento", icone: "comentario", escopo: "comentariosCampo",
     valor: (d) => d.comentariosCampo, href: (d) => urlConversaEscritorio(d.comentariosCampo === 1 ? d.comentarioCampoOsId : null),
+  },
+  conferenciaMateriais: {
+    // A conferência dos materiais (a fila, lib/materiais/conferencia-server): uma OS só abre a aba Materiais dela;
+    // várias, a lista de OS no filtro "Materiais a conferir"
+    area: "operacao", rotulo: ROTULO_MATERIAIS_A_CONFERIR, tom: "atencao", icone: "estoque", escopo: "conferenciaMateriais",
+    valor: (d) => d.foraDoNumero?.materiaisAConferir ?? 0,
+    href: (d) => umOuLista(d.foraDoNumero?.materiaisAConferir ?? 0, d.foraDoNumero?.materialAConferirOsId ?? null, (id) => `/ordens/${id}?aba=materiais`, URL_MATERIAIS_A_CONFERIR),
   },
   relatorioSemContato: {
     // Leva 05/12 (R2): OS concluída esperando o envio do relatório e o cliente sem contato marcado para receber. O toque

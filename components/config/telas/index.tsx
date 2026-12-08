@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { TelaTiposOs } from "./tipos-os";
 import { TelaFormularios } from "./formularios";
-import { TelaTermos } from "./termos";
 import { TelaAppColaborador } from "./app-colaborador";
 import { TelaPrazos } from "./prazos";
 import { TelaImpressaoOs } from "./impressao-os";
@@ -47,7 +46,6 @@ import { TelaOcorrencias } from "./ocorrencias";
 const TELAS: Record<string, () => ReactNode> = {
   "tipos-os": () => <TelaTiposOs />,
   formularios: () => <TelaFormularios />,
-  termos: () => <TelaTermos />,
   prazos: () => <TelaPrazos />,
   "impressao-os": () => <TelaImpressaoOs />,
   "envio-relatorio": () => <TelaEnvioRelatorio />,

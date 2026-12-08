@@ -126,7 +126,8 @@ describe("o porteiro no app", () => {
     await ate(() => enviados.length === 1, "subir");
     expect(enviados[0]).toMatchObject({ situacao: "FEITO", dia: HOJE, veiculoId: "v1", templateId: "tpl", itens: [{ itemTemplateId: "i-pneu", valor: "OK" }, { itemTemplateId: "i-oleo", valor: "Baixo" }] });
     expect(enviados[0].clientId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(toasts().join(" ")).toContain("gestor vai ver"); // item com problema: o gestor fica sabendo
+    // Varredura g1-39: um toast só, curto (o gestor vê os itens com problema no checklist dele)
+    expect(toasts().at(-1)).toBe("Checklist registrado.");
   });
 
   it("SEM SINAL: libera na hora, guarda no aparelho e sobe quando o sinal volta (uma vez só); reabrir o app sem sinal não trava de novo", async () => {
@@ -135,7 +136,9 @@ describe("o porteiro no app", () => {
     await responderTudo();
     await clicar($("[data-porteiro-enviar]"));
     await ate(() => !$("[data-porteiro]"), "liberar sem sinal");
-    expect(toasts().join(" ")).toContain("Sem sinal agora");
+    // Varredura g1-39: um toast só (antes, "registrado" e logo depois "Sem sinal agora...")
+    expect(toasts().at(-1)).toBe("Checklist guardado. Sobe quando o sinal voltar.");
+    expect(toasts().filter((t) => t.startsWith("Sem sinal agora"))).toEqual([]);
     expect(enviados).toHaveLength(0);
     // fecha e reabre o app ainda sem sinal: o registro do aparelho libera o dia
     act(() => root!.unmount()); root = undefined; caixa.remove();

@@ -164,16 +164,17 @@ describe("a pergunta dentro do raio", () => {
     await andar(LONGE);
     expect(pergunta()).toBeNull();
     await andar(PERTO);
-    expect(texto($("[data-chegada-titulo]"))).toBe("Chegou a Loja Centro?");
-    expect(pergunta()!.getAttribute("aria-label")).toBe("Chegou a Loja Centro?");
+    // Varredura g1-58: "Chegou em" e a ação com a palavra do botão da linha
+    expect(texto($("[data-chegada-titulo]"))).toBe("Chegou em Loja Centro?");
+    expect(pergunta()!.getAttribute("aria-label")).toBe("Chegou em Loja Centro?");
     const registrar = $("[data-chegada-registrar]")!;
-    expect(texto(registrar)).toBe("Registrar chegada");
+    expect(texto(registrar)).toBe("Cheguei");
     expect(registrar.className).toContain("bg-acento");
     expect(texto($("[data-chegada-agora-nao]"))).toBe("Agora não");
     // só a pergunta: nenhuma frase explicativa na folha (o título e os dois botões, mais nada)
     expect(pergunta()!.querySelectorAll("p")).toHaveLength(1);
-    expect([...pergunta()!.querySelectorAll("button")].map((b) => texto(b))).toEqual(["Registrar chegada", "Agora não"]);
-    expect(texto(pergunta())).toBe("Chegou a Loja Centro?Registrar chegadaAgora não");
+    expect([...pergunta()!.querySelectorAll("button")].map((b) => texto(b))).toEqual(["Cheguei", "Agora não"]);
+    expect(texto(pergunta())).toBe("Chegou em Loja Centro?ChegueiAgora não");
     // presa logo acima da barra, que no app instalado do iPhone desce --tec-fundo (hotfix 2): a folha desce junto
     expect(pergunta()!.style.bottom).toBe("calc(var(--tec-barra, 6rem) - var(--tec-fundo, 0px) + 0.5rem)");
     // a comparação fica no aparelho: nada foi enviado
@@ -233,17 +234,17 @@ describe("a pergunta dentro do raio", () => {
     cartoes = { aA: {}, aB: { hora: "15:00", unidade: "Loja Norte", rota: `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent("-23.6,-46.7")}` } };
     await abrir();
     await andar(PERTO);
-    expect(texto($("[data-chegada-titulo]"))).toBe("Chegou a Loja Centro?");
+    expect(texto($("[data-chegada-titulo]"))).toBe("Chegou em Loja Centro?");
     await clicar($("[data-chegada-agora-nao]"));
     await andar({ lat: -23.6003, lng: -46.7, precisao: 10 });
-    expect(texto($("[data-chegada-titulo]"))).toBe("Chegou a Loja Norte?");
+    expect(texto($("[data-chegada-titulo]"))).toBe("Chegou em Loja Norte?");
   });
 
   it("app em segundo plano: a notificação do sistema com a mesma pergunta, uma vez por atividade", async () => {
     await abrir();
     visivel = false;
     await andar(PERTO);
-    expect(notificacoes).toEqual([{ titulo: "Chegou a Loja Centro?", atividadeId: "aA" }]);
+    expect(notificacoes).toEqual([{ titulo: "Chegou em Loja Centro?", atividadeId: "aA" }]);
     await andar(PERTO);
     expect(notificacoes).toHaveLength(1);
     // de volta ao app: a mesma pergunta está lá

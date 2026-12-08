@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, Package } from "lucide-react";
-import { BotaoVoltar } from "@/components/tecnico/grade";
+import { BotaoVoltar, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { Dica } from "@/components/ui/dica";
 import { cn, formatarData } from "@/lib/utils";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
@@ -119,17 +119,18 @@ export function VistaOQueLevar({ dia }: { dia?: string }) {
   return (
     <div className="space-y-4" data-vista="levar" data-dia-levar={lido.dia}>
       {topo}
+      {/* Varredura g1-52: sem o ícone de enfeite; o dia e, à direita, "3 materiais · 2 OS" */}
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold text-ink inline-flex items-center gap-2"><Package className="w-6 h-6 text-primary-700" aria-hidden /> O que levar
+        <h1 className="text-2xl font-bold text-ink inline-flex items-center gap-2">O que levar
           <span className="inline-flex" data-nota-previsao><Dica rotulo="O que levar" texto="Previsão pelo que foi lançado nas OS. O “separei” fica só neste aparelho; o que for usado é registrado na OS." /></span></h1>
-        <p className="text-sm text-ink-muted first-letter:uppercase" data-resumo-levar>
-          {lido.hoje ? "Hoje" : formatarData(diaCivilDeChave(lido.dia), "EEEE, d 'de' MMM")}{itens.length ? ` · ${resumoDoQueLevar(itens.length, os)}` : ""}
+        <p className="flex items-baseline justify-between gap-3 text-sm text-ink-muted" data-resumo-levar>
+          <span className="first-letter:uppercase" data-dia-resumo-levar>{lido.hoje ? "Hoje" : formatarData(diaCivilDeChave(lido.dia), "EEEE, d 'de' MMM")}</span>
+          {itens.length > 0 && <span className="tabular-nums" data-contagem-levar>{resumoDoQueLevar(itens.length, os)}</span>}
         </p>
       </header>
+      {/* Com o "O que levar" desligado, a vista nem abre (volta ao Meu dia: app-tecnico › vistaDesligada) */}
       {!itens.length ? (
-        <p className="rounded-card bg-white border border-surface-border p-4 text-sm text-ink-muted" data-levar-vazio>
-          {config.oQueLevar ? "Nada previsto para levar neste dia." : "O “O que levar” está desligado na empresa."}
-        </p>
+        <p className="rounded-card bg-white border border-surface-border p-4 text-sm text-ink-muted" data-levar-vazio>Nada previsto para levar neste dia.</p>
       ) : (
         <>
           <div className="space-y-1.5">
@@ -168,37 +169,31 @@ export function VistaOQueLevar({ dia }: { dia?: string }) {
   );
 }
 
-/** A marca no card da OS: quantos materiais ela prevê (o detalhe aparece ao abrir o card). */
-export function MarcaDeMateriais({ c }: { c: CartaoTela }) {
-  const { config } = useTecnico();
-  const n = config.oQueLevar ? c.materiais?.length ?? 0 : 0;
-  if (!n) return null;
-  return (
-    <span className="text-xs font-medium text-ink-muted inline-flex items-center gap-1" data-materiais-cartao={n}>
-      <Package className="w-3 h-3" aria-hidden /> {quantos(n)}
-    </span>
-  );
-}
-
 /**
  * "O que levar" de UMA OS: os materiais previstos dela. No card do Meu dia aparece aberto (o técnico
  * abriu o card para ler antes de sair); na tela da OS vem recolhido, para não disputar com a execução.
+ * Varredura g1-53: o título de grupo do app ("O que levar" e a contagem à direita), sem caixa alta e sem ícone.
  */
 export function OQueLevarDaOs({ c, recolhido, className }: { c: CartaoTela; recolhido?: boolean; className?: string }) {
   const { config } = useTecnico();
   const [aberto, setAberto] = useState(!recolhido);
   const itens = config.oQueLevar ? c.materiais ?? [] : [];
   if (!itens.length) return null;
-  const titulo = "text-[11px] font-bold uppercase tracking-wide text-ink-muted";
+  const titulo = (
+    <>
+      <span>O que levar</span>
+      <span className="ml-auto tabular-nums" data-contagem-o-que-levar-os>{quantos(itens.length)}</span>
+    </>
+  );
   return (
     <div className={className} data-o-que-levar-os={c.osId}>
       {recolhido ? (
         <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} data-abrir-o-que-levar-os
-          className="w-full flex items-center justify-between gap-2 text-left touch-target">
-          <span className={cn(titulo, "inline-flex items-center gap-1.5")}><Package className="w-3.5 h-3.5" aria-hidden /> O que levar · {quantos(itens.length)}</span>
+          className={cn(TITULO_GRUPO, "px-0 w-full flex items-center gap-2 text-left touch-target")}>
+          {titulo}
           <ChevronDown className={cn("w-4 h-4 text-ink-subtle transition-transform", aberto && "rotate-180")} aria-hidden />
         </button>
-      ) : <h4 className={titulo}>O que levar</h4>}
+      ) : <h4 className={cn(TITULO_GRUPO, "px-0 flex items-baseline gap-2")}>{titulo}</h4>}
       {aberto && <ListaDeMateriais itens={itens} />}
     </div>
   );

@@ -31,10 +31,10 @@ const raiz = path.join(__dirname, "../../app/(dashboard)");
 const arquivoDaRota = (href: string) => path.join(raiz, href.split("#")[0], "page.tsx");
 const cartoes = SECOES_CONFIGURACOES.flatMap((s) => s.subgrupos.flatMap((g) => g.itens));
 
-/** Os itens que Configurações já tinha (nenhum pode sumir) */
+/** Os itens que Configurações já tinha (nenhum pode sumir; Termos de referência saiu por decisão de 07/12) */
 const ANTES = [
   "/configuracoes/tipos-os", "/configuracoes/tipos-equipamento", "/configuracoes/formularios", "/configuracoes/servicos",
-  "/configuracoes/produtos", "/configuracoes/tabelas-preco", "/configuracoes/termos", "/configuracoes/prazos",
+  "/configuracoes/produtos", "/configuracoes/tabelas-preco", "/configuracoes/prazos",
   "/configuracoes/financeiro/categorias", "/configuracoes/perfis", "/configuracoes/usuarios",
   "/configuracoes/cargos", "/configuracoes/email", "/configuracoes/portal", "/configuracoes/qr-code",
   "/configuracoes/impressao-os", "/configuracoes/financeiro/centros-custo", "/configuracoes/categorias-produto", "/configuracoes/kits-material",
@@ -67,7 +67,7 @@ describe("estrutura: 5 grupos com cartões; cada item tem id, tela e a rota anti
       ["Catálogo", false, ["Tipos de equipamento", "Serviços", "Produtos", "Categorias de produto", "Kits de material", "Tabelas de preços"]],
     ]);
     expect(sub("comercial")).toEqual([
-      ["Comercial", false, ["Orçamentos e propostas", "Comissões", "Termos de referência"]],
+      ["Comercial", false, ["Orçamentos e propostas", "Comissões"]], // Termos de referência saiu do menu (07/12)
       ["Financeiro", false, ["Categorias financeiras", "Centros de custo", "Despesas de campo e reembolso", "Dados fiscais (NFS-e)", "Banco Inter"]],
     ]);
     expect(sub("clientes")).toEqual([["", false, ["Portal do cliente", "QR Code", "E-mail transacional", "WhatsApp"]]]);
@@ -117,6 +117,8 @@ describe("links antigos continuam levando ao lugar certo", () => {
     expect(await destinoDoRedirect("/configuracoes/financeiras")).toBe("/configuracoes?aba=comercial");
     expect(await destinoDoRedirect("/configuracoes/conta")).toBe("/configuracoes?aba=empresa");
     expect(await destinoDoRedirect("/configuracoes/formularios-por-tipo")).toBe(hrefSecaoConfig("tipos-equipamento"));
+    // Termos de referência saiu do menu (07/12): o link antigo leva à aba onde ficava
+    expect(await destinoDoRedirect("/configuracoes/termos")).toBe("/configuracoes?aba=comercial");
   });
 
   it("nenhuma rota antiga ficou com tela própria (só redireciona — a tela mora em components/config/telas)", () => {
@@ -212,7 +214,7 @@ describe("menu lateral: Configurações é um item único, sem submenu", () => {
   it("em Configurações o item fica ativo e o menu continua no módulo (sem trocar para outro 'mundo')", async () => {
     const h = await menu(permissoesTotais(), "ADMIN", "/configuracoes");
     expect(h).toMatch(/aria-current="page"[^>]*data-acao="rodape-configuracoes"|data-acao="rodape-configuracoes"[^>]*aria-current="page"/);
-    expect(h).toContain(">Dashboard<"); // o menu do módulo continua (não vira um menu de configurações)
+    expect(h).toContain(">Painel<"); // o menu do módulo continua (não vira um menu de configurações)
   });
 
   it("quem não pode ver nenhuma configuração não vê o item", async () => {

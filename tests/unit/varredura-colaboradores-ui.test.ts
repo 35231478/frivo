@@ -165,7 +165,7 @@ describe("o que a ficha lê e manda ao navegador", () => {
     expect(tecnicos).not.toMatch(/crea: true, avatar: true/);
     const equipes = fonte("app/api/equipes/route.ts");
     expect(equipes).not.toMatch(/avatar: true/);
-    expect(equipes).toContain("urlFotoColaborador(");
+    expect(equipes).toContain("fotosDosColaboradores(");
   });
 
   it("anotação 07/12: sem o símbolo de coroa; o líder tem o selo de texto 'Líder'", () => {

@@ -71,7 +71,7 @@ describe("documento do PMOC: identificação, RT, ART e texto", () => {
     expect(m).toMatchObject({ nome: "PMOC 2027 — Hospital Santa Clara", status: "VIGENTE", statusRotulo: "Vigente", vigencia: "12/11/2026 a 11/11/2027", geradoEm: "12/11/2026" });
     expect(campo(m, "Cliente")).toBe("Hospital Santa Clara (Hospital Santa Clara Ltda)");
     expect(campo(m, "CNPJ/CPF")).toBe("11.222.333/0001-81");
-    expect(campo(m, "Unidade")).toBe("Matriz");
+    expect(campo(m, "Local")).toBe("Matriz");
     expect(campo(m, "Endereço")).toBe("Rua das Flores, 250 — Bloco B — Centro — São Paulo/SP — 01000-000");
     expect(campo(m, "Vigência")).toBe("12/11/2026 a 11/11/2027");
     expect(campo(m, "Situação")).toBe("Vigente — expira em 11/11/2027");

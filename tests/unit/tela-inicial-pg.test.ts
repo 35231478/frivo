@@ -193,16 +193,16 @@ describe.skipIf(!URL_PG)("tela inicial (PostgreSQL real)", () => {
       expect((await pref("GET")).json).toEqual({
         chave: "inicio", valor: {}, contexto: "escritorio",
         opcoes: [
-          { id: "calendario", rotulo: "Calendário", descricao: expect.any(String) },
-          { id: "dashboard", rotulo: "Dashboard", descricao: expect.any(String) },
+          { id: "calendario", rotulo: "Agenda", descricao: expect.any(String) },
+          { id: "dashboard", rotulo: "Painel", descricao: expect.any(String) },
           { id: "pendencias", rotulo: "Pendências", descricao: expect.any(String) },
           { id: "ordens", rotulo: "Ordens de serviço", descricao: expect.any(String) },
           { id: "estoque", rotulo: "Estoque", descricao: expect.any(String) },
         ],
-        padraoEmpresa: { id: "calendario", rotulo: "Calendário" },
+        padraoEmpresa: { id: "calendario", rotulo: "Agenda" },
       });
       como("semcal1");
-      expect((await pref("GET")).json.padraoEmpresa).toEqual({ id: "dashboard", rotulo: "Dashboard" });
+      expect((await pref("GET")).json.padraoEmpresa).toEqual({ id: "dashboard", rotulo: "Painel" });
       como("tec1");
       const t = (await pref("GET")).json;
       expect([t.contexto, t.opcoes.map((o: any) => o.id), t.padraoEmpresa.id]).toEqual(["campo", ["meu-dia", "agenda"], "meu-dia"]);
@@ -227,7 +227,7 @@ describe.skipIf(!URL_PG)("tela inicial (PostgreSQL real)", () => {
         expect((await pref("PUT", ruim)).status, JSON.stringify(ruim)).toBe(400);
       }
       const r = await pref("PUT", { escritorio: "calendario" });
-      expect([r.status, r.json.erro]).toEqual([400, "Calendário não está disponível para o seu perfil de acesso."]);
+      expect([r.status, r.json.erro]).toEqual([400, "Agenda não está disponível para o seu perfil de acesso."]);
       expect(await prisma.preferenciaUsuario.count()).toBe(0);
     });
 

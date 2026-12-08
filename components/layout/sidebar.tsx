@@ -61,7 +61,7 @@ const OPERACIONAL: Secao[] = [
   {
     titulo: "Início",
     entries: [
-      { href: "/dashboard", icone: LayoutDashboard, label: "Dashboard" },
+      { href: "/dashboard", icone: LayoutDashboard, label: "Painel" },
       // O que precisa de ação hoje (os números do sino; cada item pela permissão): lib/alertas/pendencias
       { href: "/pendencias", icone: ListChecks, label: "Pendências" },
       // Atendimento WhatsApp: só com o módulo ligado (rotaDesligada) e para quem atende ou vê todas (podeEntrarNoModulo)
@@ -77,9 +77,9 @@ const OPERACIONAL: Secao[] = [
           { href: "/ordens", icone: ClipboardList, label: "Ordens de serviço" },
           // CHAT-1: o chat interno com o campo, uma conversa por OS (lib/chat)
           { href: "/conversas", icone: MessageCircle, label: "Conversas", qualquer: [["ordens", "visualizar"], ["conversas", "visualizar"]] },
-          { href: "/calendario", icone: CalendarDays, label: "Calendário" },
+          { href: "/calendario", icone: CalendarDays, label: "Agenda" },
           // Projetos / obras (O-1): a obra com etapas e OS geradas; módulo desligável e permissão própria
-          { href: "/projetos", icone: Building2, label: "Projetos" },
+          { href: "/projetos", icone: Building2, label: "Obras" },
           // O relatório do SLA (prazo de atendimento e de execução): Relatórios › Visualizar
           { href: "/ordens/cumprimento", icone: Timer, label: "Cumprimento de prazos", modulo: "relatorios", acao: "visualizar", somenteAcao: true },
           // A17: a conferência do material do campo das OS concluídas; some com a configuração desligada (rotaDesligada)
@@ -145,7 +145,7 @@ const FINANCEIRO: Secao[] = [
   {
     titulo: "Visão geral",
     entries: [
-      { href: "/financeiro", icone: Wallet, label: "Dashboard financeiro", modulo: "financeiro" },
+      { href: "/financeiro", icone: Wallet, label: "Painel financeiro", modulo: "financeiro" },
       // auditoria 05/12, N3: a mesma ação que a página exige (fluxo-caixa/page.tsx)
       { href: "/financeiro/fluxo-caixa", icone: TrendingUp, label: "Fluxo de caixa", modulo: "financeiro", acao: "fluxoCaixa" },
     ],

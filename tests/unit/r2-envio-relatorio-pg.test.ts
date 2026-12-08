@@ -197,7 +197,7 @@ describe.skipIf(!URL_PG)("Envio do relatório ao cliente (PostgreSQL real)", () 
       expect(r.json).toMatchObject({ concluida: true, clienteId: "c1", clienteNome: "Hospital Fictício", recebeEmail: true, emailAtivo: true });
       expect(r.json.linkRelatorio).toMatch(/^\/relatorio\/atividade\/os\d+a1\?t=[A-Za-z0-9_-]{43}$/);
       expect(r.json.mensagem).toBe([
-        "Olá, Jorge Lima.", "Segue o relatório do serviço feito pela Clima Total.", "OS OS-1001 · Manutenção Preventiva",
+        "Olá, Jorge Lima.", "Segue o relatório do serviço de Clima Total.", "OS OS-1001 · Manutenção Preventiva",
         "Local: Bloco B", "Equipamentos atendidos: 1", `${ORIGEM}/r/…`,
       ].join("\n"));
     });
@@ -211,9 +211,11 @@ describe.skipIf(!URL_PG)("Envio do relatório ao cliente (PostgreSQL real)", () 
       expect(resend.enviados).toHaveLength(1);
       const m = resend.enviados[0];
       expect([m.to].flat()).toEqual(["manutencao@hospital.exemplo"]);
-      expect(m.subject).toBe("Relatório de serviço · Clima Total");
+      expect(m.subject).toBe("Relatório de serviço — Clima Total");
       const codigo = codigoDe(m.html);
-      expect(m.html).toContain(`<a href="${ORIGEM}/r/${codigo}">`);
+      // Varredura EML-08: o link só no botão (a linha do link sai do corpo; antes vinham o link longo e o botão)
+      expect(m.html).toContain(`<a href="${ORIGEM}/r/${codigo}" style=`);
+      expect(m.html.split(`${ORIGEM}/r/${codigo}`)).toHaveLength(2);
       expect(m.html).toContain("Olá, Jorge Lima.");
       expect(m.html).toContain("Abrir o relatório");
       expect(m.html).not.toContain("?t="); // o e-mail leva o curto, nunca o token

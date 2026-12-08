@@ -88,7 +88,7 @@ describe("relatório de vistoria", () => {
     documento();
     // a situação informada manda: o "Normal" com um item em atenção não conta como defeito
     expect($("[data-contagem]")!.textContent).toBe("2 equipamentos vistoriados · 1 parado");
-    expect($("[data-escopo]")!.textContent).toBe("Atendidos 2 de 8 equipamentos da localização");
+    expect($("[data-escopo]")!.textContent).toBe("Atendidos 2 de 8 equipamentos do local");
     // REL-4453: quem acompanhou vai na "Execução técnica", com o serviço e a equipe
     expect($("[data-resumo-topo] [data-acompanhante]")).toBeNull();
     expect($("[data-execucao='acompanhante']")!.textContent).toContain("Marta Nunes, Zeladora");

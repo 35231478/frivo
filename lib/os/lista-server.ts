@@ -32,6 +32,10 @@ import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, situacaoPrazoExecu
 import { textoPrazo } from "@/lib/os/prazos";
 import { resumoStatus } from "@/lib/os/status";
 import { pedidoDasOs, resumoOsAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
+import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
+import { FILTRO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
+import { configConferencia } from "@/lib/materiais/conferencia-server";
+import { pode } from "@/lib/permissoes";
 
 export type SPOrdens = Record<string, string | undefined>;
 
@@ -57,7 +61,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   const daPagina = (p: number) => prisma.ordemServico.findMany({ where, orderBy, ...janela(p, porPagina) });
 
   // 1ª onda: a contagem e a página pedida juntas (não esperam uma pela outra), e as opções dos filtros
-  const [total, paginaPedida, clientes, usuarios, tiposOs, contratos, resumoPedido, semAgendamento, materialConferir, orcamentoAFazer] = await Promise.all([
+  const [total, paginaPedida, clientes, usuarios, tiposOs, contratos, resumoPedido, semAgendamento, materialConferir, orcamentoAFazer, materiaisAConferir] = await Promise.all([
     prisma.ordemServico.count({ where }),
     daPagina(pedida),
     prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
@@ -73,6 +77,13 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     whereOrdensDaLista(empresaId, { ...sp, material: FILTRO_MATERIAL_CONFERIR }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
     // R5: quantas OS (no escopo de quem vê) têm orçamento a fazer — o filtro rápido
     whereOrdensDaLista(empresaId, { ...sp, orcamento: FILTRO_ORCAMENTO_A_FAZER }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
+    // Materiais a conferir (o filtro rápido): só para quem confere (OS › Conferir materiais) e com a conferência
+    // ligada na empresa (Configurações › Preferências); null = o filtro não aparece
+    quem && pode(quem.permissoes, "ordens", "conferirMateriais", quem.role ?? undefined)
+      ? configConferencia(empresaId).then((c) => c.ligada
+        ? whereOrdensDaLista(empresaId, { ...sp, conferencia: FILTRO_MATERIAIS_A_CONFERIR }, agora, quem).then((w) => prisma.ordemServico.count({ where: w }))
+        : null)
+      : Promise.resolve(null),
   ]);
   const pagina = paginaValida(pedida, porPagina, total);
   // Página pedida além da última (filtro mudou o total): busca a página válida — o caso raro
@@ -84,16 +95,17 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     const unicos = [...new Set(lista.filter((x): x is string => !!x))];
     return unicos.length ? buscar(unicos) : Promise.resolve([] as T[]);
   };
-  const [clientesOs, unidades, responsaveis, atividades, equipes, tecnicos, itensMedicao, medicoes, pedidos, pausas, cfgAoVivo] = ids.length ? await Promise.all([
+  const [clientesOs, unidades, responsaveis, atividades, equipes, tecnicos, itensMedicao, medicoes, pedidos, pausas, cfgAoVivo, tiposDasOs, equipesCadastradas, equipesDaAtividade] = ids.length ? await Promise.all([
     doIds(ordens.map((o) => o.clienteId), (i) => prisma.cliente.findMany({ where: { id: { in: i } }, select: { id: true, nome: true, nomeFantasia: true, logo: true } })),
     doIds(ordens.map((o) => o.unidadeId), (i) => prisma.unidade.findMany({ where: { id: { in: i } }, select: { id: true, nome: true } })),
     doIds(ordens.map((o) => o.responsavelId), (i) => prisma.usuario.findMany({ where: { id: { in: i } }, select: { id: true, nome: true } })),
-    prisma.atividadeOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { id: true, ordemServicoId: true, status: true, dataAgendada: true, iniciadaEm: true, tecnicoId: true } }),
+    prisma.atividadeOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { id: true, ordemServicoId: true, status: true, dataAgendada: true, iniciadaEm: true, tecnicoId: true, tipoOsId: true, equipeId: true } }),
     prisma.atividadeTecnico.findMany({ where: { atividade: { ordemServicoId: { in: ids } } }, select: { atividadeId: true, tecnicoId: true } }),
     // os técnicos das atividades (responsáveis e membros das equipes), numa consulta só
     prisma.tecnico.findMany({
       where: { OR: [{ atividadesOs: { some: { ordemServicoId: { in: ids } } } }, { atividadesEquipe: { some: { atividade: { ordemServicoId: { in: ids } } } } }] },
-      select: { id: true, nome: true, avatar: true },
+      // a foto vai como endereço (lib/colaborador/foto-server), não o base64 de cada pessoa na página
+      select: { id: true, nome: true },
     }),
     prisma.medicaoItem.findMany({ where: { ordemServicoId: { in: ids } }, select: { ordemServicoId: true, medicaoId: true } }),
     prisma.medicao.findMany({ where: { itens: { some: { ordemServicoId: { in: ids } } } }, select: { id: true, status: true } }),
@@ -102,7 +114,14 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     pausasAbertas(empresaId, { osIds: ids }),
     // A19: a chave "Em andamento ao vivo" da empresa (sem linha de configuração: o padrão, ligada)
     prisma.configuracao.findUnique({ where: { empresaId }, select: { osAndamentoAoVivo: true } }),
-  ]) : [[], [], [], [], [], [], [], [], new Map(), [], null];
+    // a coluna Tipo de OS (inclusive o tipo já inativado) e a coluna Equipe (nome e cor das equipes cadastradas)
+    prisma.tipoOs.findMany({ where: { empresaId, atividades: { some: { ordemServicoId: { in: ids } } } }, select: { id: true, nome: true } }),
+    prisma.equipe.findMany({
+      where: { empresaId, OR: [{ atividadesOs: { some: { ordemServicoId: { in: ids } } } }, { atividadesEquipes: { some: { atividade: { ordemServicoId: { in: ids } } } } }] },
+      select: { id: true, nome: true, cor: true },
+    }),
+    prisma.atividadeEquipe.findMany({ where: { atividade: { ordemServicoId: { in: ids } } }, select: { atividadeId: true, equipeId: true }, orderBy: { criadoEm: "asc" } }),
+  ]) : [[], [], [], [], [], [], [], [], new Map(), [], null, [], [], []];
   // A19: as atividades com pausa aberta não estão correndo (ficam com o selo da pausa)
   const aoVivoLigado = cfgAoVivo?.osAndamentoAoVivo ?? true;
   const pausadas = new Set(pausas.map((p) => p.atividade.id));
@@ -118,7 +137,15 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   const vendedorDaOrigem = new Map(vendasOrigem.map((v) => [v.id, v.vendedorId]));
   const vendedorDa = (o: (typeof ordens)[number]) => o.vendedorId ?? (o.orcamentoOrigemId ? vendedorDaOrigem.get(o.orcamentoOrigemId) ?? null : null);
   const idsVendedores = [...new Set(ordens.map(vendedorDa).filter((x): x is string => !!x))];
-  const vendedores = porId(idsVendedores.length ? await prisma.usuario.findMany({ where: { id: { in: idsVendedores } }, select: { id: true, nome: true } }) : []);
+  const [listaVendedores, fotos] = await Promise.all([
+    idsVendedores.length ? prisma.usuario.findMany({ where: { id: { in: idsVendedores } }, select: { id: true, nome: true } }) : [],
+    // A foto de cada pessoa: a da ficha ou a de perfil do login (a regra única de lib/colaborador/foto-server)
+    fotosDosColaboradores(tecnicos.map((t) => t.id)),
+  ]);
+  const vendedores = porId(listaVendedores);
+  const tipoOs = porId(tiposDasOs), equipeCadastrada = porId(equipesCadastradas);
+  const equipesDa = new Map<string, string[]>();
+  for (const e of equipesDaAtividade) equipesDa.set(e.atividadeId, [...(equipesDa.get(e.atividadeId) ?? []), e.equipeId]);
   const cliente = porId(clientesOs), unidade = porId(unidades), responsavel = porId(responsaveis), tecnico = porId(tecnicos);
   const medicao = porId(medicoes);
   const equipeDa = new Map<string, string[]>();
@@ -153,7 +180,11 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
       responsavel: (o.responsavelId && responsavel.get(o.responsavelId)?.nome) || null,
       vendedor: (vendedorDa(o) && vendedores.get(vendedorDa(o)!)?.nome) || null,
       atividades: ats.length,
-      tecnicos: tecnicosOs.map((t) => ({ id: t.id, nome: t.nome, avatar: t.avatar ?? null })),
+      tecnicos: tecnicosOs.map((t) => ({ id: t.id, nome: t.nome, avatar: fotos.get(t.id) ?? null })),
+      // Os tipos das atividades (sem repetir, na ordem das atividades) e as equipes cadastradas que atendem a OS
+      tipos: [...new Set(ats.map((a) => (a.tipoOsId && tipoOs.get(a.tipoOsId)?.nome) || null).filter((x): x is string => !!x))],
+      equipes: [...new Set(ats.flatMap((a) => [...(equipesDa.get(a.id) ?? []), ...(a.equipeId ? [a.equipeId] : [])]))]
+        .map((id) => equipeCadastrada.get(id)).filter((e): e is NonNullable<typeof e> => !!e),
       status: o.status,
       // O ESTÁGIO (o mesmo da barra de andamento da OS): Aberta › Agendada › Em execução › Concluída › Faturada, ou Cancelada
       estagio: resumoStatus({ status: o.status, statusManual: o.statusManual, previsaoConclusao: o.previsaoConclusao, atividades: ats, medicoes: (medicoesDa.get(o.id) ?? []) as never }).exibido,
@@ -182,6 +213,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     semAgendamento,
     materialConferir,
     orcamentoAFazer,
+    materiaisAConferir,
     opcoes: {
       clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
       usuarios: usuarios.map((u) => ({ value: u.id, label: u.nome })),

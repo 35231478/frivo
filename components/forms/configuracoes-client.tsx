@@ -405,10 +405,6 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         </ToggleGroup>
 
         <ToggleGroup title="Ordens de serviço">
-          <ToggleSwitch label="Exigir foto para concluir OS" dica="A OS só é concluída com ao menos uma foto anexada pelo técnico." checked={cfg.osExigirFoto} onChange={() => toggleCfg("osExigirFoto")} />
-          <ToggleSwitch label="Permitir OS sem contrato vinculado" checked={cfg.osPermitirSemContrato} onChange={() => toggleCfg("osPermitirSemContrato")} />
-          <ToggleSwitch label="Exigir questionário preenchido para concluir OS" checked={cfg.osExigirQuestionario} onChange={() => toggleCfg("osExigirQuestionario")} />
-          <ToggleSwitch label="Permitir técnico editar OS após concluída" checked={cfg.osPermitirEdicaoConcluida} onChange={() => toggleCfg("osPermitirEdicaoConcluida")} />
           {/* A19: o mesmo estado do app nas telas do escritório */}
           <div data-cfg-andamento-ao-vivo>
             <ToggleSwitch label="Mostrar o andamento ao vivo" dica={DICA_ANDAMENTO_AO_VIVO} checked={cfg.osAndamentoAoVivo} onChange={() => toggleCfg("osAndamentoAoVivo")} />
@@ -439,19 +435,6 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             <ToggleSwitch label="Controlar estoque do veículo" dica="Ligue depois da primeira contagem de cada veículo (Estoque › Contagens). Ligado: o app mostra o saldo do veículo e avisa quando vai faltar, o “Carregado” do O que levar passa do estoque da empresa para o veículo e a contagem do veículo compara com o saldo dele. Desligado: o app não mostra saldo nem aviso de estoque."
               checked={cfg.controlarEstoqueVeiculo} onChange={() => toggleCfg("controlarEstoqueVeiculo")} />
           </div>
-        </ToggleGroup>
-
-        <ToggleGroup title="Notificações" dica="Mensagens enviadas automaticamente ao cliente na abertura e na conclusão das ordens de serviço.">
-          <ToggleSwitch label="Notificar cliente por e-mail ao abrir OS" checked={cfg.notifEmailAbrirOs} onChange={() => toggleCfg("notifEmailAbrirOs")} />
-          <ToggleSwitch label="Notificar cliente por e-mail ao concluir OS" checked={cfg.notifEmailConcluirOs} onChange={() => toggleCfg("notifEmailConcluirOs")} />
-          <ToggleSwitch label="Notificar cliente por WhatsApp ao abrir OS" checked={cfg.notifWhatsappAbrirOs} onChange={() => toggleCfg("notifWhatsappAbrirOs")} />
-          <ToggleSwitch label="Notificar cliente por WhatsApp ao concluir OS" checked={cfg.notifWhatsappConcluirOs} onChange={() => toggleCfg("notifWhatsappConcluirOs")} />
-        </ToggleGroup>
-
-        <ToggleGroup title="Aparência e mapa">
-          <ToggleSwitch label="Mostrar mapa no cadastro de cliente" checked={cfg.mostrarMapa} onChange={() => toggleCfg("mostrarMapa")} />
-          <ToggleSwitch label="Mostrar distância da empresa no cadastro de cliente" checked={cfg.mostrarDistancia} onChange={() => toggleCfg("mostrarDistancia")} />
-          <ToggleSwitch label="Mostrar card de técnico mais próximo" checked={cfg.mostrarTecnicoProximo} onChange={() => toggleCfg("mostrarTecnicoProximo")} />
         </ToggleGroup>
 
         <FormSection title="Orçamentos">

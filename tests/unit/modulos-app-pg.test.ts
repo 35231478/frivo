@@ -133,7 +133,8 @@ describe.skipIf(!URL_PG)("Loja de Módulos — App do colaborador e Mapa da equi
       const fora = await paginaTecnico();
       expect(fora).toContain("data-app-desligado");
       expect(fora).toContain("O app está desligado");
-      expect(fora).toContain("desligou o app do colaborador");
+      // Varredura g1-36
+      expect(fora).toContain(">A empresa desligou o app do técnico. Fale com o escritório.</p>");
 
       await religarTudo(prisma);
       const ligado = await paginaTecnico();
