@@ -39,7 +39,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   if (!pode(u.permissoes, "financeiro", "medicoes", u.role)) redirect("/sem-permissao");
   const empresaId = u.empresaId;
 
-  const [medicao, empresa, config] = await Promise.all([
+  const [medicao, empresa, config, integracaoInter] = await Promise.all([
     prisma.medicao.findFirst({
       where: { id, empresaId },
       include: {
@@ -53,6 +53,8 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     }),
     prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_DOCUMENTO }),
     prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),
+    // "Emitir boleto" na fatura: só com o banco ligado (sem ele, fica o registro à mão)
+    prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
   ]);
 
   if (!medicao || !empresa) notFound();
@@ -139,6 +141,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           status={medicao.status}
           avulsa={medicao.avulsa}
           motivoNaoExcluir={motivoNaoExcluir}
+          bancoAtivo={!!integracaoInter?.ativo}
         />
       </div>
 
