@@ -471,3 +471,39 @@ describe("OS gerada de um orçamento (Gerar OS)", () => {
     expect($("[data-orcamento-origem]")).toBeNull();
   });
 });
+
+describe("QA-24 / QA-31: quem abriu o chamado e por onde", () => {
+  const historicoAbertura = (acao: string, nome: string) => [
+    { id: "h0", acao, detalhes: `CHM-1 — ${nome}`, criadoEm: "2026-10-20T12:59:00Z", usuario: { nome: "Ana Gestora" } },
+    // horas depois: linha própria (não vira consequência da abertura)
+    { id: "h1", acao: "Status automático", detalhes: "ABERTA → AGENDADA", criadoEm: "2026-10-20T16:00:00Z", usuario: { nome: "Ana Gestora" } },
+  ];
+  const aberturaDoHistorico = () => $$("[data-historico-item]").find((li) => /Chamado aberto/.test(li.textContent ?? ""))?.textContent?.replace(/\s+/g, " ") ?? "";
+
+  it("chamado pelo QR: etiqueta \"Chamado pelo QR\", Aberta por quem pediu e o histórico com o solicitante", async () => {
+    await montar(fixture({ origem: "PORTAL_CLIENTE", canalAbertura: "QR_CODE", solicitanteNome: "Ana Ribeiro", historico: historicoAbertura("Chamado aberto via QR Code", "Ana Ribeiro") }));
+    expect(texto("[data-origem-chamado]")).toBe("Chamado pelo QR");
+    expect(texto("[data-aberta-por]")).toBe("Ana Ribeiro (QR Code)");
+    expect(aberturaDoHistorico()).toContain("Ana Ribeiro (QR Code)");
+    expect(aberturaDoHistorico()).not.toContain("Ana Gestora");
+    // os registros da equipe continuam com quem fez
+    expect(texto("[data-cartao='historico']")).toContain("Ana Gestora");
+  });
+
+  it("chamado do portal: \"Chamado do portal\" e Aberta pelo contato; chamado antigo sem o canal usa o contato de origem", async () => {
+    await montar(fixture({ origem: "PORTAL_CLIENTE", canalAbertura: "PORTAL", solicitanteNome: "Júlia Prado", historico: historicoAbertura("Chamado aberto pelo portal", "Júlia Prado") }));
+    expect(texto("[data-origem-chamado]")).toBe("Chamado do portal");
+    expect(texto("[data-aberta-por]")).toBe("Júlia Prado (portal)");
+    expect(aberturaDoHistorico()).toContain("Júlia Prado (portal)");
+    act(() => root.unmount()); caixa.remove();
+    await montar(fixture({ origem: "PORTAL_CLIENTE", contatoOrigem: { nome: "Júlia Prado" } }));
+    expect(texto("[data-origem-chamado]")).toBe("Chamado do portal");
+    expect(texto("[data-aberta-por]")).toBe("Júlia Prado (portal)");
+  });
+
+  it("OS aberta pela equipe: sem etiqueta de chamado e Aberta por quem abriu, como antes", async () => {
+    await montar(fixture());
+    expect($("[data-origem-chamado]")).toBeNull();
+    expect(texto("[data-aberta-por]")).toBe("Ana Gestora");
+  });
+});

@@ -645,6 +645,9 @@ model Empresa {
   ocorrenciaRegras  OcorrenciaRegra[]
   /// A16: o tipo que os técnicos ensinaram por modelo (correção no cadastro em campo)
   tiposPorModelo    TipoEquipamentoModelo[]
+  /// Licitações, fase 1: os documentos da empresa (certidões, contrato social, balanços) e a configuração da emissão
+  documentosEmpresa       DocumentoEmpresa[]
+  documentosEmpresaConfig DocumentoEmpresaConfig?
   @@map("empresas")
 }
 
@@ -1235,6 +1238,8 @@ model Usuario {
   alteracoesCampoDecididas EquipamentoAlteracaoCampo[] @relation("AlteracaoCampoDecididaPor")
   /// Fotos do veículo pelo app: os pedidos "Pedir fotos ao responsável" que este usuário fez
   pedidosFotosVeiculo      VeiculoPedidoFotos[]        @relation("VeiculoPedidoFotosPor")
+  /// Licitações, fase 1: os documentos da empresa que esta pessoa renova
+  documentosEmpresaResponsavel DocumentoEmpresa[] @relation("DocumentoEmpresaResponsavel")
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
   @@map("usuarios")
@@ -2664,7 +2669,13 @@ model OrdemServico {
   /// esta OS sem equipamento atendido (quem/quando no histórico). null = trava normal.
   semEquipamentoMotivo     String?            @map("sem_equipamento_motivo")
   origem                   OrigemOS           @default(MANUAL)
-  periodoRecorrencia       String?            @map("periodo_recorrencia")
+  /// QA-24/QA-31: por onde o cliente abriu o chamado (lib/os/abertura.ts): "QR_CODE" (página pública do QR) ou
+  /// "PORTAL" (portal do cliente). Nulo = aberta pela equipe, ou chamado anterior a este campo.
+  canalAbertura            String?            @map("canal_abertura")
+  /// QA-24: o nome de quem pediu (o contato logado ou o nome digitado na página do QR). O criadoPor continua sendo o
+  /// usuário dono técnico do registro; a tela mostra "Aberta por Ana (QR Code)".
+  solicitanteNome          String?            @map("solicitante_nome")
+  periodoRecorrencia      String?            @map("periodo_recorrencia")
   chamadoNumero            String?            @map("chamado_numero")
   contatoOrigemId          String?            @map("contato_origem_id")
   equipamentoId            String?            @map("equipamento_id")
@@ -9463,4 +9474,63 @@ model OsPendenciaOrcamento {
   @@index([orcamentoId])
   @@index([dispensadaPorId])
   @@map("os_pendencias_orcamento")
+}
+
+/// Licitações, fase 1 (decisões de 08/12): o cofre de DOCUMENTOS DA EMPRESA — certidões, contrato social, balanços,
+/// alvarás — com a validade e o aviso antes de vencer. É da empresa (não do módulo de Licitações): o módulo
+/// "documentosEmpresa" liga e desliga sozinho. A emissão é MANUAL (o botão Emitir abre o site oficial; a pessoa anexa e
+/// informa a validade); `origem` já existe para uma fonte automática entrar depois sem mudar a tela.
+model DocumentoEmpresa {
+  id               String    @id @default(cuid())
+  empresaId        String    @map("empresa_id")
+  /// O tipo do catálogo (lib/documentos-empresa/tipos.ts): "CND_FEDERAL", "CRF_FGTS", "CNDT"…; "OUTRO" com nome livre
+  tipo             String
+  nome             String
+  numero           String?
+  emitidoEm        DateTime? @map("emitido_em") @db.Date
+  /// Vazio: documento sem validade (contrato social, balanço)
+  validoAte        DateTime? @map("valido_ate") @db.Date
+  responsavelId    String?   @map("responsavel_id")
+  observacao       String?
+  /// "MANUAL" (anexado por uma pessoa). Reservado para uma fonte automática no futuro.
+  origem           String    @default("MANUAL")
+  arquivoNome      String?   @map("arquivo_nome")
+  arquivoTipo      String?   @map("arquivo_tipo")
+  arquivoTamanho   Int?      @map("arquivo_tamanho")
+  /// O arquivo no banco só quando o armazenamento falhou/está desligado (arquivoPendente)
+  conteudo         String    @default("") @db.Text
+  chaveArquivo     String?   @map("chave_arquivo")
+  sha256           String?
+  arquivoPendente  Boolean   @default(false) @map("arquivo_pendente")
+  /// Renovado: o documento novo do mesmo tipo (este sai da lista e fica no histórico)
+  substituidoPorId String?   @map("substituido_por_id")
+  substituidoEm    DateTime? @map("substituido_em")
+  criadoPorId      String?   @map("criado_por_id")
+  criadoEm         DateTime  @default(now()) @map("criado_em")
+  atualizadoEm     DateTime  @updatedAt @map("atualizado_em")
+
+  empresa        Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  responsavel    Usuario?           @relation("DocumentoEmpresaResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+  substituidoPor DocumentoEmpresa?  @relation("DocumentoEmpresaRenovado", fields: [substituidoPorId], references: [id], onDelete: SetNull)
+  anteriores     DocumentoEmpresa[] @relation("DocumentoEmpresaRenovado")
+
+  @@index([empresaId, tipo])
+  @@index([empresaId, validoAte])
+  @@map("documentos_empresa")
+}
+
+/// Licitações, fase 1: a configuração dos documentos da empresa — quantos dias antes avisar e o site de emissão de
+/// cada tipo que muda por UF e cidade (certidão estadual, municipal, falência, conselho, alvará). Uma linha por empresa.
+model DocumentoEmpresaConfig {
+  id           String   @id @default(cuid())
+  empresaId    String   @unique @map("empresa_id")
+  avisoDias    Int      @default(15) @map("aviso_dias")
+  /// { "<TIPO>": "https://…" } — o site que o botão Emitir abre, por tipo (vazio: o padrão do catálogo, quando há)
+  sites        Json     @default("{}")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@map("documentos_empresa_config")
 }

@@ -120,3 +120,18 @@ export function gravarFiltrosNaUrl(p: URLSearchParams, f: FiltrosCalendario): UR
   p.delete("unidade"); // o parâmetro antigo sai da URL assim que é traduzido
   return p;
 }
+
+/**
+ * CAL-01: os filtros vão para a URL sem ida ao servidor (history.replaceState), então os links do período,
+ * montados no servidor, levam os filtros da hora do carregamento. Esta função troca neles os filtros pelos atuais.
+ */
+export function hrefComFiltros(href: string, atuais: URLSearchParams): string {
+  const [caminho, busca = ""] = href.split("?");
+  const p = new URLSearchParams(busca);
+  for (const k of CHAVES_FILTRO) {
+    const v = atuais.get(k);
+    if (v) p.set(k, v); else p.delete(k);
+  }
+  p.delete("unidade");
+  return `${caminho}?${p.toString()}`;
+}
