@@ -59,7 +59,9 @@ const ROTA = "https://www.google.com/maps/dir/?api=1&travelmode=driving&destinat
 const CARTOES: Record<string, Record<string, unknown>> = {
   aC: { hora: "09:00", cliente: "Padaria Pão Quente", descricao: "Limpeza do forno" },
   aA: { hora: "13:00", cliente: "Hospital Santa Luzia", descricao: `${PEDIDO}\n\n${RODAPE}`, chamado: true, orientacao: ORIENTACAO },
-  aB: { hora: "15:00", cliente: "Escola Viva", descricao: "Preventiva mensal" },
+  // P-17: a aB (em andamento) está PAUSADA — com uma OS em andamento sem pausa, a aA deixaria de ser a próxima e perderia
+  // o "Cheguei" da linha, que é o que este arquivo testa (a regra nova: tests/unit/app-p02-p17-meu-dia*.test.ts)
+  aB: { hora: "15:00", cliente: "Escola Viva", descricao: "Preventiva mensal", pausa: { clientId: "pz", motivo: "Aguardando peça", inicio: "2026-11-12T14:00:00.000Z", impedimento: false } },
   aD: { hora: "10:00", cliente: "Mercado Bom Preço", descricao: "Instalação", dia: AMANHA },
 };
 function cartao(id: string): CartaoTela {

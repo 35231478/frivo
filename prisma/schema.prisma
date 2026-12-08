@@ -650,6 +650,7 @@ model Empresa {
   /// Licitações, fase 1: os documentos da empresa (certidões, contrato social, balanços) e a configuração da emissão
   documentosEmpresa       DocumentoEmpresa[]
   documentosEmpresaConfig DocumentoEmpresaConfig?
+  licitacoes              Licitacao[]
   @@map("empresas")
 }
 
@@ -731,6 +732,11 @@ model Configuracao {
   /// App de campo (modo técnico): "meu-dia" (padrão) ou "agenda". Quem não pode ver a escolhida cai na tela de sempre.
   telaInicialEscritorio String @default("calendario") @map("tela_inicial_escritorio")
   telaInicialCampo      String @default("meu-dia") @map("tela_inicial_campo")
+
+  /// Agenda (anotação do Edione, 07/12): agendar exige horário; o campo da hora já vem com este (HH:mm de Brasília),
+  /// e a pessoa troca. Padrão de fábrica 08:00 (lib/calendario/hora-padrao). As OS antigas sem horário ficam no
+  /// grupo "A definir horário" do calendário (nada é regravado).
+  agendaHoraPadrao String @default("08:00") @map("agenda_hora_padrao")
 
   // Regras de cadastro
   clienteExigirUnidade   Boolean @default(false) @map("cliente_exigir_unidade")
@@ -1245,6 +1251,7 @@ model Usuario {
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
   @@map("usuarios")
+  licitacoesResponsavel  Licitacao[]                 @relation("LicitacaoResponsavel")
 }
 
 /// Preferência pessoal de tela (larguras e colunas visíveis das tabelas, …), uma linha por
@@ -9565,4 +9572,56 @@ model DocumentoEmpresaConfig {
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
 
   @@map("documentos_empresa_config")
+}
+
+/// Licitações, fase 1 (decisões de 08/12): o CARTÃO da licitação no quadro — cadastrado à mão (link ou PDF do edital),
+/// com a etapa, o responsável, a sessão e, ao encerrar, o resultado e o motivo. O módulo "licitacoes" nasce desligado e
+/// anda sozinho (sem vocabulário de ramo). O que nasce do "Ganha" (contrato, obra, serviço, fornecimento) é a fase 5.
+model Licitacao {
+  id               String    @id @default(cuid())
+  empresaId        String    @map("empresa_id")
+  /// "PE 45/2026", "Cotação 311/2026"…
+  numero           String
+  orgao            String
+  objeto           String
+  /// lib/licitacoes/regras.ts › MODALIDADES
+  modalidade       String?
+  /// "LEI_14133", "SISTEMA_S" ou "OUTRO"
+  regulamento      String?
+  portal           String?
+  linkEdital       String?   @map("link_edital")
+  valorEstimado    Decimal?  @map("valor_estimado") @db.Decimal(14, 2)
+  valorProposta    Decimal?  @map("valor_proposta") @db.Decimal(14, 2)
+  /// A data e a hora da sessão (a disputa)
+  sessaoEm         DateTime? @map("sessao_em")
+  /// TRIAGEM, ANALISE, MONTANDO, PRONTA, DISPUTA, HABILITACAO, RECURSO (abertas); GANHA, PERDIDA, DESISTIDA (encerradas)
+  etapa            String    @default("TRIAGEM")
+  responsavelId    String?   @map("responsavel_id")
+  observacao       String?
+  /// O PDF do edital (opcional; o link basta)
+  arquivoNome      String?   @map("arquivo_nome")
+  arquivoTipo      String?   @map("arquivo_tipo")
+  arquivoTamanho   Int?      @map("arquivo_tamanho")
+  conteudo         String    @default("") @db.Text
+  chaveArquivo     String?   @map("chave_arquivo")
+  sha256           String?
+  arquivoPendente  Boolean   @default(false) @map("arquivo_pendente")
+  /// Resultado (ao encerrar): a posição, o valor e o nome de quem ganhou, o motivo da perda/desistência
+  posicao          Int?
+  valorVencedor    Decimal?  @map("valor_vencedor") @db.Decimal(14, 2)
+  vencedor         String?
+  /// PRECO, DOCUMENTO, ATESTADO, PRAZO, DESCLASSIFICADA, OUTRO
+  motivo           String?
+  resultadoObs     String?   @map("resultado_obs")
+  encerradaEm      DateTime? @map("encerrada_em")
+  criadoPorId      String?   @map("criado_por_id")
+  criadoEm         DateTime  @default(now()) @map("criado_em")
+  atualizadoEm     DateTime  @updatedAt @map("atualizado_em")
+
+  empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  responsavel Usuario? @relation("LicitacaoResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, etapa])
+  @@index([empresaId, sessaoEm])
+  @@map("licitacoes")
 }

@@ -18,7 +18,7 @@ export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
 export type IconeModulo =
   | "ClipboardList" | "Users" | "Thermometer" | "CalendarDays" | "QrCode" | "Package" | "ShoppingCart" | "Calculator"
   | "FileText" | "Wallet" | "UsersRound" | "Truck" | "Settings" | "BarChart3" | "LayoutDashboard" | "FileBadge" | "Trophy"
-  | "UserPlus" | "FileSignature" | "MessageCircle" | "Building2" | "AlertTriangle";
+  | "UserPlus" | "FileSignature" | "MessageCircle" | "Building2" | "AlertTriangle" | "Gavel";
 export interface ModuloDef { id: string; label: string; icone: IconeModulo; acoes: Acao[] }
 export interface SecaoDef { id: string; label: string; modulos: ModuloDef[] }
 
@@ -145,6 +145,12 @@ export const SECOES: SecaoDef[] = [
       // UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre; os perfis
       // Supervisor e Financeiro novos nascem com as quatro (tabela D3 da proposta de Licitações).
       { id: "documentosEmpresa", label: "Documentos da empresa", icone: "FileBadge", acoes: ["visualizar", "criar", "editar", "excluir"] },
+      // LICITAÇÕES (fase 1): o quadro e o cartão de cada licitação. O módulo da empresa "licitacoes" nasce DESLIGADO.
+      // A chave é "licitacao" (no singular) DE PROPÓSITO: a antiga, no plural, ainda mora em perfis gravados antes (o
+      // módulo-fantasma de docs/golive-acabamentos.md › e) e não pode voltar a conceder nada sozinha. Perfil gravado
+      // antes não tem esta (nenhum UPDATE em perfis): o dono liga; o administrador tem sempre; o Supervisor novo nasce
+      // com as quatro e o Financeiro só com "Visualizar" (tabela D3 da proposta).
+      { id: "licitacao", label: "Licitações", icone: "Gavel", acoes: ["visualizar", "criar", "editar", "excluir"] },
     ],
   },
   {
@@ -338,6 +344,7 @@ const ROTA_MODULO: Record<string, string> = {
   "leads-site": "orcamentos",   // leads do site são orçamentos (nome/WhatsApp/valores)
   atendimento: "atendimento",   // Atendimento WhatsApp: sem "visualizar" — entra quem tem alguma ação
   "documentos-empresa": "documentosEmpresa",
+  licitacoes: "licitacao", // o endereço é no plural; a permissão, no singular (ver SECOES)
 };
 
 /**
@@ -451,6 +458,7 @@ export const PRESETS: Record<string, Permissoes> = {
     desempenho: ["visualizar"], // revisar penalidades concede-se explicitamente
     estoque: ["visualizar", "gerenciar", "separar"],
     documentosEmpresa: ["visualizar", "criar", "editar", "excluir"],
+    licitacao: ["visualizar", "criar", "editar", "excluir"],
     relatorios: ["visualizar", "exportar"],
   }),
   FINANCEIRO: montarPermissoes({
@@ -463,6 +471,7 @@ export const PRESETS: Record<string, Permissoes> = {
     compras: ["visualizar", "gerenciar"],
     estoque: ["visualizar"],
     documentosEmpresa: ["visualizar", "criar", "editar", "excluir"],
+    licitacao: ["visualizar"],
     relatorios: ["visualizar", "exportar"],
   }),
   TECNICO: montarPermissoes({
