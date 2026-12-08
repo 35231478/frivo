@@ -14,9 +14,9 @@ import { Miniatura, processarFoto, type MarcaFoto } from "@/components/tecnico/c
 import { CameraSequencia, cameraAoVivoDisponivel } from "@/components/tecnico/camera-sequencia";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { useTecnico } from "@/components/tecnico/contexto";
-import { fotoTiradaAgora, MSG_SO_CAMERA } from "@/lib/tecnico/camera";
+import { fotoTiradaAgora, MSG_GALERIA_SO_GERAL, MSG_SO_CAMERA, podeGaleria } from "@/lib/tecnico/camera";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
-import { LEGENDA_MAX, MSG_LEGENDA, REFERENCIA_GERAL } from "@/lib/os/galeria";
+import { LEGENDA_MAX, MSG_LEGENDA, ORIGEM_GALERIA, REFERENCIA_GERAL } from "@/lib/os/galeria";
 import { legendaAceita, operacaoDaClassificacao, operacoesDasFotos, type FotoDoLote } from "@/lib/tecnico/fotos-os";
 import { FOTOS_GERAIS_PADRAO, fotosGeraisNaOs, msgLimiteFotosGerais, vagasFotosGerais } from "@/lib/tecnico/fotos-gerais";
 import type { ConfigApp } from "@/lib/tecnico/config-app";
@@ -59,6 +59,8 @@ export function useFotosGerais({ x, marca, registrar }: { x: ExecucaoTela; marca
   const usadas = fotosGeraisNaOs(x.fotosServico ?? [], x.fotosGeraisOutras);
   const vagas = vagasFotosGerais(limite, usadas);
   const aviso = msgLimiteFotosGerais(limite);
+  // P-06: as fotos gerais da OS aceitam a galeria sempre, mesmo com "Foto somente pela câmera" (`podeGaleria`)
+  const galeria = podeGaleria(config, "geralOs");
   const inputCamera = useRef<HTMLInputElement>(null);
   const inputGaleria = useRef<HTMLInputElement>(null);
   const [aoVivo, setAoVivo] = useState(false);
@@ -89,7 +91,7 @@ export function useFotosGerais({ x, marca, registrar }: { x: ExecucaoTela; marca
       for (const f of cabem) {
         // Pela câmera, mas o arquivo é antigo (o aparelho abriu a galeria): é foto da galeria — se a empresa deixa
         const antiga = !daGaleria && !fotoTiradaAgora(f);
-        if (antiga && config.fotoSomenteCamera) { setErro(MSG_SO_CAMERA); continue; }
+        if (antiga && !galeria) { setErro(MSG_SO_CAMERA); continue; }
         lidas.push(await lerFoto(f, config, marca, daGaleria || antiga));
       }
       await entrar(lidas);
@@ -111,7 +113,6 @@ export function useFotosGerais({ x, marca, registrar }: { x: ExecucaoTela; marca
   const escolherDaGaleria = () => inputGaleria.current?.click();
   const fecharClassificacao = () => { setClassificar(false); setLote([]); };
   const doLote = (x.fotosServico ?? []).filter((f) => f.clientId && lote.includes(f.clientId));
-  const galeria = !config.fotoSomenteCamera;
 
   const telas = (
     <>
@@ -120,8 +121,8 @@ export function useFotosGerais({ x, marca, registrar }: { x: ExecucaoTela; marca
         <input ref={inputGaleria} type="file" accept="image/*" multiple className="hidden" data-foto-os-galeria-input onChange={aoEscolher(true)} />
       )}
       {camera && (
-        <CameraSequencia titulo={`OS ${x.os.numero}`} marca={marca} limite={{ usadas: camera.usadas, max: limite, aviso }}
-          passos={[{ chave: "geral", rotulo: "Fotos gerais", varias: true, onFoto: (dataUrl) => entrar([{ id: novoClientId(), dataUrl }]) }]}
+        <CameraSequencia onde="geralOs" titulo={`OS ${x.os.numero}`} marca={marca} limite={{ usadas: camera.usadas, max: limite, aviso }}
+          passos={[{ chave: "geral", rotulo: "Fotos gerais", varias: true, onFoto: (dataUrl, origem) => entrar([{ id: novoClientId(), dataUrl, ...origem }]) }]}
           onFechar={() => { setCamera(null); setClassificar(true); }} />
       )}
       {classificar && doLote.length > 0 && (
@@ -172,7 +173,10 @@ function ModalClassificarFotos({ x, fotos, registrar, onFechar }: {
   const [legenda, setLegenda] = useState("");
   const [tentou, setTentou] = useState(false);
   const [gravando, setGravando] = useState(false);
+  const { config } = useTecnico();
   const n = fotos.length;
+  // P-06: com "Foto somente pela câmera", a foto da galeria fica em Geral da OS (não vira foto do equipamento)
+  const soGeral = !podeGaleria(config, "equipamento") && fotos.some((f) => f.origem === ORIGEM_GALERIA);
   async function pronto() {
     if (!legendaAceita(legenda)) { setTentou(true); return; }
     const op = operacaoDaClassificacao(x.atividade.id, fotos, referencia, legenda);
@@ -198,10 +202,11 @@ function ModalClassificarFotos({ x, fotos, registrar, onFechar }: {
           <select value={referencia} onChange={(e) => setReferencia(e.target.value)} aria-label="A que as fotos se referem" data-referencia
             className="w-full rounded-card border border-surface-border bg-white px-3 py-3 text-base">
             <option value={REFERENCIA_GERAL}>Geral da OS</option>
-            {x.equipamentos.map((e) => (
+            {!soGeral && x.equipamentos.map((e) => (
               <option key={e.equipamento.id} value={e.equipamento.id}>{rotuloDaOpcao(e.equipamento)}</option>
             ))}
           </select>
+          {soGeral && x.equipamentos.length > 0 && <span className="block text-sm text-ink-muted" data-galeria-so-geral>{MSG_GALERIA_SO_GERAL}</span>}
         </label>
         <label className="block space-y-1">
           <span className="text-sm font-semibold text-ink">Legenda (opcional)</span>

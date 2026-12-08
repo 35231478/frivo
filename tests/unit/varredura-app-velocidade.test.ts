@@ -155,7 +155,7 @@ describe("g2-67, g3-45 e g3-27: imagens", () => {
     expect(ler("components/tecnico/conferencia-rapida.tsx")).toMatch(/<img src=\{srcMiniatura\(f\)\}[^>]*loading="lazy"/);
   });
   it("'Ler etiqueta' da condensadora só lê a foto: sem onFoto, sem redução nem marca d'água", () => {
-    expect(ler("components/tecnico/unidade-externa.tsx")).toMatch(/<BotaoFoto rotulo="Ler etiqueta" aoEscolher=/);
+    expect(ler("components/tecnico/unidade-externa.tsx")).toMatch(/<BotaoFoto onde="etiqueta" rotulo="Ler etiqueta" aoEscolher=/);
     expect(ler("components/tecnico/captura.tsx")).toMatch(/aoEscolher\?\.\(f\);\s*if \(!onFoto\) return;/);
   });
 });

@@ -459,16 +459,39 @@ describe("T2 (20): fotos da OS — tirar ou escolher da galeria, classificar dep
     expect($$("[data-modal-foto-servico] [data-lote-foto]")).toHaveLength(1);
   });
 
-  it("empresa com 'Foto somente pela câmera': sem o botão da galeria; arquivo antigo pela câmera é recusado", async () => {
+  it("P-06: empresa com 'Foto somente pela câmera': as fotos gerais seguem com a galeria; a da galeria fica em Geral da OS", async () => {
     await abrir(null, { ...CONFIG_APP_PADRAO, fotoSomenteCamera: true });
     await clicar($("[data-abas-os] [data-aba=fotos]"));
-    expect($("[data-botoes-foto-os]")).toBeNull(); // sem a galeria, a aba não tem botão: a câmera é a do rodapé
+    expect($$("[data-botoes-foto-os] button").map((b) => texto(b))).toEqual(["Da galeria"]);
     expect($("[data-barra-interna] [data-camera-gerais]")).toBeTruthy();
-    expect($("[data-foto-os-galeria-input]")).toBeNull();
+    const ontem = Date.now() - 86_400_000;
+    await escolherArquivos($("input[data-foto-os-galeria-input]"), [arquivo("a.jpg", ontem)]);
+    await esperarAte(() => $$("[data-modal-foto-servico] [data-lote-foto]").length === 1, "1 da galeria");
+    expect($("[data-fotos-servico] [data-erro-foto]")).toBeNull();
+    // Da galeria, com a chave ligada: só "Geral da OS" (a foto do equipamento é só pela câmera)
+    expect($$("[data-modal-foto-servico] [data-referencia] option").map((o) => texto(o))).toEqual(["Geral da OS"]);
+    expect(texto($("[data-galeria-so-geral]"))).toBe("Foto da galeria fica em Geral da OS.");
+    await clicar($("[data-modal] button[aria-label=Fechar]"));
+    // O arquivo antigo que a câmera do sistema devolver entra também, como da galeria
     await escolherArquivos($("input[data-foto-os-camera-input]"), [arquivo("velha.jpg", Date.now() - 3 * 3_600_000)]);
-    expect(texto($("[data-fotos-servico] [data-erro-foto]"))).toContain("Fotos da galeria ficam bloqueadas");
-    expect($("[data-modal-foto-servico]")).toBeNull();
-    expect((await fila()).some((o) => o.tipo === "fotoOs")).toBe(false);
+    await esperarAte(() => $$("[data-modal-foto-servico] [data-lote-foto]").length === 1, "a velha no lote");
+    expect($("[data-fotos-servico] [data-erro-foto]")).toBeNull();
+    expect((await fila()).filter((o) => o.tipo === "fotoOs").map((o: any) => [o.dados.equipamentoId, o.dados.origem])).toEqual([[null, "GALERIA"], [null, "GALERIA"]]);
+    // Foto tirada agora (câmera): o equipamento continua no seletor
+    await clicar($("[data-modal] button[aria-label=Fechar]"));
+    await escolherArquivos($("input[data-foto-os-camera-input]"), [arquivo("agora.jpg")]);
+    await esperarAte(() => $$("[data-modal-foto-servico] [data-lote-foto]").length === 1, "a de agora no lote");
+    expect($$("[data-modal-foto-servico] [data-referencia] option").map((o) => texto(o))).toEqual(["Geral da OS", "Split Sala 1 · Marca", "Split Sala 2 · Marca"]);
+    expect($("[data-galeria-so-geral]")).toBeNull();
+  });
+
+  it("P-06: com a chave desligada (padrão), a foto da galeria pode ir para o equipamento", async () => {
+    await abrir(null);
+    await clicar($("[data-abas-os] [data-aba=fotos]"));
+    await escolherArquivos($("input[data-foto-os-galeria-input]"), [arquivo("a.jpg", Date.now() - 86_400_000)]);
+    await esperarAte(() => $$("[data-modal-foto-servico] [data-lote-foto]").length === 1, "1 da galeria");
+    expect($$("[data-modal-foto-servico] [data-referencia] option").map((o) => texto(o))).toEqual(["Geral da OS", "Split Sala 1 · Marca", "Split Sala 2 · Marca"]);
+    expect($("[data-galeria-so-geral]")).toBeNull();
   });
 
   it("concluir o equipamento sem foto de depois (tipo com Antes/Depois) avisa sem travar; vistoria não avisa", async () => {
