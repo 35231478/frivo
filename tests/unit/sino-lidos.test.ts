@@ -3,7 +3,7 @@
  * a volta com um aviso novo ou no outro dia, e o guardado malformado (que nunca quebra o sino).
  */
 import { describe, expect, it } from "vitest";
-import { AVISOS_DO_NUMERO, assinaturaDoAviso, avisosLidos, ehAvisoDoNumero, estaLido, lerLidos, marcarLido, numeroDoSino, totalDoSino } from "@/lib/alertas/lidos";
+import { AVISOS_DO_NUMERO, assinaturaDoAviso, avisosLidos, ehAvisoDoNumero, estaLido, lerLidos, lidoCobre, marcarLido, numeroDoSino, totalDoSino } from "@/lib/alertas/lidos";
 import { PENDENCIAS, avisoDoItem, type IdPendencia } from "@/lib/alertas/pendencias";
 
 const HOJE = "2026-11-27", ONTEM = "2026-11-26";
@@ -37,6 +37,21 @@ describe("lido de hoje", () => {
     expect(numeroDoSino({ ...d, osSemTecnico: 4 }, lidos, HOJE)).toBe(11);
     expect(numeroDoSino({ ...d, osSemTecnicoId: "os9" }, lidos, HOJE)).toBe(10);
     expect(avisosLidos({ ...d, osSemTecnico: 4 }, lidos, HOJE)).toEqual([]);
+  });
+  it("anotação do Edione (07/12): resolver PARTE do aviso (a contagem cai) não desfaz o lido — o toque continua marcado", () => {
+    const lidos = marcarLido({}, "osSemTecnico", "3:os1", HOJE);
+    // leu/resolveu 1 dos 3: o mesmo mais recente, ou outro (o mais recente foi o resolvido)
+    expect(estaLido(lidos, { ...d, osSemTecnico: 2 }, "osSemTecnico", HOJE)).toBe(true);
+    expect(estaLido(lidos, { ...d, osSemTecnico: 2, osSemTecnicoId: "os0" }, "osSemTecnico", HOJE)).toBe(true);
+    expect(numeroDoSino({ ...d, osSemTecnico: 2 }, lidos, HOJE)).toBe(7);
+    // aviso sem registro (só contagem): caiu continua lido; subiu volta
+    const l2 = marcarLido({}, "prazosVencidos", "2:", HOJE);
+    expect(estaLido(l2, { prazosVencidos: 1 }, "prazosVencidos", HOJE)).toBe(true);
+    expect(estaLido(l2, { prazosVencidos: 3 }, "prazosVencidos", HOJE)).toBe(false);
+    // mesma contagem com outro mais recente = um saiu e outro chegou: volta
+    expect(lidoCobre("3:os1", "3:os2")).toBe(false);
+    expect(lidoCobre("3:os1", "2:os2")).toBe(true);
+    expect(lidoCobre("lixo", "1:")).toBe(false);
   });
   it("no outro dia volta a contar; o guardado de outros dias é descartado ao ler e ao marcar", () => {
     const lidos = marcarLido({}, "osSemTecnico", "3:os1", ONTEM);

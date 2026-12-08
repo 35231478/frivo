@@ -16,6 +16,7 @@ import { diaMais, hojeBR } from "@/lib/periodo";
 import { hrefDocumentosVencendo } from "@/lib/alertas/destinos-sino";
 import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
 import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
+import { rotuloEquipe } from "@/lib/atividade-equipe";
 
 /** Blocos do dashboard (Server Components). Cada um recebe só os agregados do seu bloco. */
 
@@ -61,7 +62,7 @@ export function BlocoOsDoDia({ d }: { d: DadosBloco["os-do-dia"] }) {
                 <div className="min-w-0 flex-1">
                   <p className={cn("text-sm font-medium truncate", l.chave === "sem-tecnico" ? "text-atencao-texto" : "text-ink")}>{l.nome}</p>
                   <p className="text-xs text-ink-subtle truncate">
-                    {l.equipe ? `Equipe ${l.equipe} · ` : ""}{plural(l.concluidas, "concluída", "concluídas")}
+                    {l.equipe ? `${rotuloEquipe(l.equipe)} · ` : ""}{plural(l.concluidas, "concluída", "concluídas")}
                     {/* A19: correndo agora, o estado do app (ponto vivo e tempo); senão, a conta de sempre */}
                     {l.aoVivoDesde ? <>{" · "}<AndamentoAoVivo desde={l.aoVivoDesde} className="text-xs" /></>
                       : l.emAndamento ? ` · ${l.emAndamento} em andamento` : ""}
