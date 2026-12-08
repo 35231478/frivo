@@ -265,16 +265,18 @@ describe.skipIf(!URL_PG)("Documentos da empresa (PostgreSQL real)", () => {
     const sino = await import("@/lib/alertas/sino");
     const servidor = await import("@/lib/alertas/sino-server");
     const contar = (permissoes: Permissoes) => servidor.contarSino({ empresaId: "e1", usuarioId: "uA", escopo: sino.escopoDoSino({ permissoes, role: "OPERADOR", restrito: false }), filtroTecnico: {}, agora: AGORA, painel: true });
+    // foraDoNumero é a união das partes do painel: lê só os campos dos documentos
+    const docs = (x: { foraDoNumero: object }) => x.foraDoNumero as { documentosVencidos?: number; documentosVencendo?: number };
     let c = await contar(montarPermissoes({ documentosEmpresa: ["visualizar"] }));
-    expect([c.foraDoNumero.documentosVencidos, c.foraDoNumero.documentosVencendo]).toEqual([1, 2]);
+    expect([docs(c).documentosVencidos, docs(c).documentosVencendo]).toEqual([1, 2]);
     // Fora do número do sino
     const semDocs = await contar(montarPermissoes({ clientes: ["visualizar"] }));
-    expect(semDocs.foraDoNumero.documentosVencidos).toBeUndefined();
+    expect(docs(semDocs).documentosVencidos).toBeUndefined();
     expect(c.total).toBe(semDocs.total);
     // Módulo desligado: nem conta
     await ligar("e1", false);
     c = await contar(montarPermissoes({ documentosEmpresa: ["visualizar"] }));
-    expect(c.foraDoNumero.documentosVencidos).toBeUndefined();
+    expect(docs(c).documentosVencidos).toBeUndefined();
     await ligar("e1", true);
   });
 });
