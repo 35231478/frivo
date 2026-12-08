@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirAtendimento } from "@/lib/whatsapp/rota-atendimento";
 import { abrirOs, anexarNaOs, desvincular, opcoesOs, painelOs, registrarReclamacao, vincularOs } from "@/lib/whatsapp/os-server";
-import { MAX_MIDIAS_NA_OS } from "@/lib/whatsapp/os";
+import { DESCRICAO_MIN, MAX_MIDIAS_NA_OS } from "@/lib/whatsapp/os";
 
 /**
  * As OS e os orçamentos da conversa (o painel direito): o que está ligado e o que dá para fazer.
@@ -23,7 +23,7 @@ const midias = z.array(id).max(MAX_MIDIAS_NA_OS, `No máximo ${MAX_MIDIAS_NA_OS}
 const schema = z.discriminatedUnion("acao", [
   z.object({
     acao: z.literal("abrir"),
-    descricao: z.string().trim().min(5, "Descreva o pedido (mín. 5 caracteres).").max(2000, "Descrição muito longa."),
+    descricao: z.string().trim().min(DESCRICAO_MIN, `Descreva o pedido (mín. ${DESCRICAO_MIN} caracteres).`).max(2000, "Descrição muito longa."),
     unidadeId: id.nullable().optional(),
     equipamentoId: id.nullable().optional(),
     prioridade: z.enum(["BAIXA", "NORMAL", "ALTA", "URGENTE", "CRITICO"]).default("NORMAL"),
@@ -35,7 +35,7 @@ const schema = z.discriminatedUnion("acao", [
   // A34: a conversa vira uma reclamação em Ocorrências
   z.object({
     acao: z.literal("reclamacao"),
-    descricao: z.string().trim().min(5, "Conte a reclamação (mín. 5 caracteres).").max(2000, "Descrição muito longa."),
+    descricao: z.string().trim().min(DESCRICAO_MIN, `Conte a reclamação (mín. ${DESCRICAO_MIN} caracteres).`).max(2000, "Descrição muito longa."),
     unidadeId: id.nullable().optional(),
     equipamentoId: id.nullable().optional(),
   }),

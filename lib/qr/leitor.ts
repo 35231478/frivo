@@ -10,10 +10,26 @@
  *    reserva de todos os outros (se o nativo falhar no meio, a leitura passa para ele).
  *
  * As fontes: o vídeo da câmera (um quadro por vez) ou uma FOTO do QR (quando a câmera não abre).
+ *
+ * O jsQR (cerca de 45 kB) não vem no pacote da tela: é baixado quando a câmera abre ou na primeira leitura de foto
+ * (R1, g2-71, g3-46). O service worker guarda esse arquivo junto com os outros do app, então a leitura sem sinal
+ * continua valendo.
  */
-import jsQR from "jsqr";
+type FuncaoJsQr = typeof import("jsqr").default;
 
 export type MotorQr = "nativo" | "jsqr";
+
+let jsQR: FuncaoJsQr | null = null;
+let carregandoJsQr: Promise<FuncaoJsQr | null> | null = null;
+
+/** Baixa o jsQR uma vez (pedidos ao mesmo tempo esperam o mesmo). null = não carregou; a próxima chamada tenta de novo. */
+export function carregarLeitorQr(): Promise<FuncaoJsQr | null> {
+  if (jsQR) return Promise.resolve(jsQR);
+  carregandoJsQr ??= import("jsqr")
+    .then((m) => (jsQR = ((m as { default?: FuncaoJsQr }).default ?? (m as unknown as FuncaoJsQr))))
+    .catch(() => { carregandoJsQr = null; return null; });
+  return carregandoJsQr;
+}
 
 /** Lado (px) do quadro da câmera entregue ao jsQR: menor = mais rápido; 480 lê bem um QR enquadrado */
 export const LADO_QUADRO = 480;
@@ -24,10 +40,12 @@ const texto = (v: unknown): string | null => (typeof v === "string" && v.trim() 
 
 /**
  * Lê um QR dos pixels (RGBA). `completo` tenta também o QR invertido (claro sobre escuro) — mais
- * lento, usado na foto; na câmera, o próximo quadro é a nova tentativa.
+ * lento, usado na foto; na câmera, o próximo quadro é a nova tentativa. Antes de o jsQR chegar, null (e o download
+ * começa): na câmera, o quadro seguinte já lê.
  */
 export function lerQrDosPixels(dados: Uint8ClampedArray, largura: number, altura: number, completo = false): string | null {
   if (!largura || !altura || dados.length < largura * altura * 4) return null;
+  if (!jsQR) { void carregarLeitorQr(); return null; }
   try {
     return texto(jsQR(dados, largura, altura, { inversionAttempts: completo ? "attemptBoth" : "dontInvert" })?.data);
   } catch {
@@ -143,6 +161,7 @@ export async function lerQrDaFoto(arquivo: Blob, nativo?: DetectorNativo | null)
     if (nativo) {
       try { const v = await nativo(imagem); if (v) return v; } catch { /* segue para o jsQR */ }
     }
+    await carregarLeitorQr();
     const canvas = document.createElement("canvas");
     const ctx = contexto(canvas);
     if (!ctx) return null;
@@ -237,6 +256,8 @@ export const MSG_FOTO_INVALIDA = "Não consegui abrir essa foto. Tire outra ou d
  */
 export async function abrirCamera(op: { /** Pede resolução alta (fotos), não só o bastante para ler QR */ alta?: boolean } = {}): Promise<MediaStream> {
   const midia = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
+  // O jsQR desce enquanto a pessoa responde ao pedido da câmera: na primeira leitura ele já está aqui
+  void carregarLeitorQr();
   if (!midia?.getUserMedia) throw Object.assign(new Error(MSG_SEM_API_CAMERA), { name: "SemApiCamera" });
   try {
     return await midia.getUserMedia({ video: { facingMode: { ideal: "environment" }, ...(op.alta && { width: { ideal: 1920 }, height: { ideal: 1080 } }) }, audio: false });

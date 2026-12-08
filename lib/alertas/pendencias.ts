@@ -19,6 +19,7 @@ import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { ROTULO_MATERIAIS_A_CONFERIR, URL_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
+import { ROTULO_PENDENCIA_AVISO_CHEGADA } from "@/lib/os/aviso-chegada";
 
 /** R5: a lista das OS com orçamento a fazer (o filtro da lista de OS) */
 export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FAZER}&periodo=todos`;
@@ -84,6 +85,8 @@ export interface DadosPendencias {
     relatoriosSemContato?: number; relatorioSemContatoClienteId?: string | null; relatorioSemContatoCliente?: string | null;
     /** OS esperando a conferência dos materiais (a fila; uma só: ela) */
     materiaisAConferir?: number; materialAConferirOsId?: string | null;
+    /** Pedido da sessão App: OS com "Cheguei" que não avisou o cliente e sem "Ciente" (a mais recente) */
+    avisosChegada?: number; avisoChegadaOsId?: string | null;
   };
 }
 
@@ -189,6 +192,12 @@ export const PENDENCIAS = {
     valor: (d) => d.foraDoNumero?.relatoriosSemContato ?? 0,
     href: (d) => (d.foraDoNumero?.relatorioSemContatoClienteId ? `/clientes/${d.foraDoNumero.relatorioSemContatoClienteId}?aba=comunicacao` : "/clientes"),
     detalhe: (d) => d.foraDoNumero?.relatorioSemContatoCliente ?? null,
+  },
+  avisosChegada: {
+    // Pedido da sessão App: o "Cheguei" não avisou o cliente (cliente sem e-mail, e-mail da empresa, falha no envio). O
+    // toque abre a OS (o aviso está no Resumo, com o "Ciente"); várias: a mais recente, e o número cai a cada "Ciente"
+    area: "operacao", rotulo: ROTULO_PENDENCIA_AVISO_CHEGADA, tom: "atencao", icone: "semNotificacao", escopo: "avisosChegada",
+    valor: (d) => d.foraDoNumero?.avisosChegada ?? 0, href: (d) => hrefOs(d.foraDoNumero?.avisoChegadaOsId ?? null),
   },
   semNotificacoes: {
     // Aviso obrigatório (Equipes › App do colaborador) e o celular não recebe: a gestão conversa com o colaborador

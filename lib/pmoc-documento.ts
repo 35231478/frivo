@@ -20,6 +20,7 @@ import { chaveDiaBR } from "@/lib/fuso";
 import { LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, situacaoLaudo, textoSituacaoLaudo, type ResultadoLaudo } from "@/lib/pmoc-laudos";
 import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, resumoDoCumprimento, type SituacaoExecucao } from "@/lib/pmoc-cumprimento";
 import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj } from "@/lib/utils";
+import { setorESala } from "@/lib/equipamento/rotulo-sala";
 
 /* ───────── o que entra ───────── */
 
@@ -177,7 +178,7 @@ export function capacidadeDoc(valor: string | null | undefined): string {
 
 /** Unidade · setor · ambiente (o que houver) */
 export function localDoc(e: Pick<EquipamentoDoDocumento, "unidadeNome" | "setor" | "localizacao">): string {
-  return [e.unidadeNome, e.setor, e.localizacao].map(txt).filter(Boolean).join(" · ") || "—";
+  return [txt(e.unidadeNome), setorESala(e)].filter(Boolean).join(" · ") || "—";
 }
 
 export const tipoDoc = (e: Pick<EquipamentoDoDocumento, "tipo" | "tipoNome">) => txt(e.tipoNome) || LABELS_TIPO_EQUIPAMENTO[e.tipo] || e.tipo;

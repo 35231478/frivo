@@ -36,7 +36,11 @@ vi.mock("@/lib/inter-api", () => ({
   cancelarBoletoInter: vi.fn(async () => ({})),
   consultarBoletoInter: vi.fn(async () => ({ cobranca: { situacao: inter.situacao } })),
 }));
-vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error("404"); } }));
+vi.mock("next/navigation", () => ({
+  redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error("404"); },
+  useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }),
+  usePathname: () => "/financeiro/fluxo-caixa", useSearchParams: () => new URLSearchParams(),
+}));
 const logar = (empresaId = "e1") => {
   sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uB", name: "Ana", email: "ana@x.com", empresaId, role: "OPERADOR", permissoes: permissoesTotais(), tecnicoId: null } };
 };

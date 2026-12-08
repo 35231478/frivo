@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { formatarCapacidade, rotuloTipoEquipamento } from "@/lib/equipamento-descricao";
+import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Textarea } from "@/components/ui/textarea";
@@ -98,7 +99,7 @@ const rotuloEquip = (e: EquipamentoPmoc) => e.nome || `${e.marca} ${e.modelo}`.t
 // Tipo e capacidade no formato único do sistema (lib/equipamento-descricao): "48.000 BTU/h", "5 TR"
 const tipoEquip = (e: EquipamentoPmoc) => rotuloTipoEquipamento(e);
 const capacidadeEquip = (e: EquipamentoPmoc) => formatarCapacidade(e.capacidade);
-const localEquip = (e: EquipamentoPmoc) => [e.setor, e.localizacao].filter(Boolean).join(" › ") || "—";
+const localEquip = (e: EquipamentoPmoc) => setorESala(e, " › ") ?? "—";
 
 export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, renovadoRecente, config, avisoCiente, destino, ocorrenciasPendentes, daObra }: {
   inicial?: PmocDados; abaInicial?: string; copiaRecente?: boolean; criadoRecente?: boolean; renovadoRecente?: boolean;

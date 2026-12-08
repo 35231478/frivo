@@ -27,6 +27,7 @@ import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
 import { ACAO_LONGE, detalheLonge } from "@/lib/tecnico/chegada-longe";
 import { gravarPosicaoDoLocal } from "@/lib/execucao/posicao-local";
+import { MOTIVO_CLIENTE_NAO_RECEBE, MOTIVO_CLIENTE_SEM_EMAIL, MOTIVO_EMPRESA_SEM_EMAIL, PREFIXO_FALHA_ENVIO } from "@/lib/os/aviso-chegada";
 
 const ok = <T>(dados: T, status = 200): ResultadoAcao<T> => ({ ok: true, status, dados });
 const limpo = (v: string | null | undefined) => (v ?? "").trim();
@@ -48,10 +49,10 @@ export async function destinatariosDaOs(os: {
   cliente: { id: string; emailReceberOs: boolean; emailsCopia: string[] };
   contatoOrigem: { email: string | null; ativo: boolean } | null;
 }): Promise<{ para: string; cc: string[] } | { motivo: string }> {
-  if (!os.cliente.emailReceberOs) return { motivo: "o cliente não recebe e-mails de OS (cadastro do cliente)" };
+  if (!os.cliente.emailReceberOs) return { motivo: MOTIVO_CLIENTE_NAO_RECEBE };
   const doChamado = os.contatoOrigem?.ativo && limpo(os.contatoOrigem.email) ? [limpo(os.contatoOrigem.email)] : [];
   const dest = montarDestinatarios([...doChamado, ...await getEmailsComunicacao(os.cliente.id, TipoComunicacao.ORDENS)], os.cliente);
-  return dest ?? { motivo: "o cliente não tem e-mail para avisos de OS" };
+  return dest ?? { motivo: MOTIVO_CLIENTE_SEM_EMAIL };
 }
 
 /**
@@ -167,7 +168,7 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
   else {
     const dest = await destinatariosDaOs(os);
     if ("motivo" in dest) { status = "SEM_DESTINO"; detalhe = dest.motivo; }
-    else if (!(await emailConfigAtiva(empresaId))) { status = "INDISPONIVEL"; detalhe = "e-mail da empresa não configurado (Configurações › E-mail)"; }
+    else if (!(await emailConfigAtiva(empresaId))) { status = "INDISPONIVEL"; detalhe = MOTIVO_EMPRESA_SEM_EMAIL; }
     else {
       let envio: { ok: boolean; erro?: string };
       try {
@@ -180,7 +181,7 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
         envio = { ok: false, erro: "erro inesperado" };
       }
       if (envio.ok) { status = "ENVIADO"; para = dest.para; }
-      else { status = "INDISPONIVEL"; detalhe = `falha no envio do e-mail: ${envio.erro ?? "sem detalhe"}`; }
+      else { status = "INDISPONIVEL"; detalhe = `${PREFIXO_FALHA_ENVIO}: ${envio.erro ?? "sem detalhe"}`; }
     }
   }
 

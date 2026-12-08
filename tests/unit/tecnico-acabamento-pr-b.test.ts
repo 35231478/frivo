@@ -29,7 +29,8 @@ const json = (c: unknown) => new Response(JSON.stringify(c), { status: 200, head
 
 let root: Root | undefined; let caixa: HTMLDivElement;
 let comissao: unknown = { ativo: false };
-beforeEach(() => {
+beforeEach(async () => {
+  (await import("@/lib/push")).esquecerChaveDoServidor(); // a chave fica guardada na página; cada teste troca a do servidor
   comissao = { ativo: false };
   try { localStorage.clear(); } catch { /* sem armazenamento */ }
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {

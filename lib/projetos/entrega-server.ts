@@ -27,6 +27,7 @@ import {
 } from "@/lib/projetos/entrega";
 import { ErroLinhas } from "@/lib/projetos/medicao-server";
 import { fabricanteDistinto, nomeDoEquipamento } from "@/lib/equipamento-descricao";
+import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import {
   aplicarGarantiaDaObra, enviarDocumento, ErroProjeto, gravarGarantiaTx, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, mudarSituacaoTx, registrar,
   type Autor, type QuemFez,
@@ -553,7 +554,7 @@ export async function carregarTermo(ref: ReferenciaTermo, agora = new Date()) {
     equipamentos: equipamentos.map((x) => ({
       nome: nomeDoEquipamento(x), fabricante: fabricanteDistinto(x),
       tipo: x.tipoEquipamento?.nome ?? null, marca: x.marca, modelo: x.modelo, capacidade: x.capacidade, numeroSerie: x.numeroSerie, tag: x.patrimonio,
-      ambiente: [x.setor, x.localizacao].filter(Boolean).join(" · ") || null,
+      ambiente: setorESala(x),
       garantiaAte: dataISO(x.garantiaAte) ?? (garantia && !x.garantiaInicio ? garantia.ate : null),
       startup: startup.get(x.id)!.texto,
     })),

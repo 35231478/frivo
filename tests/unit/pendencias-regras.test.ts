@@ -108,6 +108,8 @@ describe("catálogo do painel", () => {
       relatorioSemContato: "relatorioSemContato",
       // Materiais a conferir (a fila da conferência): quem confere os materiais
       conferenciaMateriais: "conferenciaMateriais",
+      // Pedido da sessão App: o "Cheguei" que não avisou o cliente (quem vê OS)
+      avisosChegada: "avisosChegada",
     });
   });
 });
