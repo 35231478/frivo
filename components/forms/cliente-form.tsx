@@ -796,7 +796,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           <fieldset disabled={consulta} className="min-w-0 space-y-4">
           {isEditing && !portalAtivo && initialData?.contatosCliente?.some((c) => c.temAcesso) && (
             <p className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/30 rounded-card px-3 py-2" data-portal-legado-desligado>
-              Portal deste cliente desligado num cadastro antigo: os contatos com acesso não entram. Salvar o acesso de um contato ou enviar o convite religa.
+              Portal desligado (cadastro antigo). Salvar o acesso de um contato ou enviar o convite religa.
             </p>
           )}
           {isEditing && <PortalContatos clienteId={initialData!.id} ativo={aba === "portal"} onGerenciar={irParaContatos} linkContatos={linkContatos} onAcessoLiberado={() => setPortalAtivo(true)} />}
