@@ -20,6 +20,7 @@ import { MODO_ACOMPANHANTE_PADRAO, MODOS_ACOMPANHANTE, ROTULO_MODO_ACOMPANHANTE 
 import { FOTOS_MINIMAS_PADRAO, fotosMinimoSchema } from "@/lib/tecnico/fotos-minimas";
 import { URGENCIA_INFO, URGENCIAS } from "@/lib/portal/chamado-urgencia";
 import { iconeValido } from "@/lib/equipamento/icones";
+import { BANCOS, bancoDoCodigo, rotuloBanco } from "@/lib/financeiro/bancos";
 
 const OPCOES_URGENCIA = URGENCIAS.map((u) => ({ value: u, label: URGENCIA_INFO[u].rotulo }));
 const ROTULO_URGENCIA: Record<string, string> = Object.fromEntries(URGENCIAS.map((u) => [u, URGENCIA_INFO[u].rotulo]));
@@ -250,6 +251,22 @@ const aliquotaIss = numero().refine((v) => !erroAliquota(v), "Alíquota de ISS d
 const aliquota = (rotulo: string) => numero().refine((v) => !erroAliquota(v), `Alíquota de ${rotulo} deve estar entre 0 e 100%.`);
 /** "true"/"false" do formulário (ou booleano); vazio/ausente = false */
 const booleano = z.preprocess((v) => (v === "true" ? true : v === "false" || vazio(v) ? false : v), z.boolean());
+/** Banco da conta bancária: código COMPE da lista do Banco Central (lib/financeiro/bancos.ts); vazio = null */
+const codigoBanco = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim() : v),
+  z.string().refine((c) => !!bancoDoCodigo(c), "Escolha o banco na lista.").nullable());
+/** Valor em reais que pode ser negativo (saldo inicial de conta no vermelho); vazio = null, aceita "1.234,56" */
+const valorComSinal = z.preprocess((v) => {
+  if (vazio(v)) return null;
+  if (typeof v === "string") {
+    const s = v.trim();
+    const n = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s);
+    return Number.isFinite(n) ? n : v;
+  }
+  return v;
+}, z.number({ invalid_type_error: "Informe um valor." }).min(-1e10, "Valor inválido.").max(1e10, "Valor inválido.").nullable());
+/** Data AAAA-MM-DD; vazio = null */
+const dataOpcional = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim().slice(0, 10) : v),
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").refine((d) => !Number.isNaN(new Date(`${d}T12:00:00Z`).getTime()), "Data inválida.").nullable());
 /** Idem, mas vazio/ausente = true (ex.: "controla estoque": quem não diz nada controla) */
 const booleanoPadraoVerdadeiro = z.preprocess((v) => (v === "false" ? false : v === "true" || vazio(v) ? true : v), z.boolean());
 const nfseTributacao = z.preprocess((v) => (vazio(v) ? null : v),
@@ -793,19 +810,32 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       inativar: [["financeiro", "fluxoCaixa"], ["configuracoes", "gerenciar"]],
       reativar: [["financeiro", "fluxoCaixa"], ["configuracoes", "gerenciar"]],
     },
-    chave: "id", rota: "/financeiro/contas-bancarias",
-    busca: ["nome", "banco", "agencia", "conta"], detalheSugestao: "banco",
-    incluir: { _count: { select: { contasReceber: true } } },
+    // Telas de banco (Edione, #606): gaveta própria (banco da lista, saldo inicial, conta padrão, emite boleto) e
+    // saldo / situação do boleto calculados no servidor (especificos.ts › enriquecer)
+    chave: "id", rota: "/financeiro/contas-bancarias", editorProprio: true,
+    busca: ["nome", "banco", "codigoBanco", "agencia", "conta"], detalheSugestao: "banco",
+    incluir: { _count: { select: { contasReceber: true, recebimentos: true } } },
+    // A padrão primeiro, depois pelo nome
+    ordem: [{ padrao: "desc" }, { nome: "asc" }],
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Inter PJ, Itaú movimento" },
-      { key: "banco", label: "Banco", placeholder: "Ex: Banco Inter (077)" },
+      { key: "codigoBanco", label: "Banco", tipo: "select", opcoes: BANCOS.map((b) => ({ value: b.codigo, label: rotuloBanco(b) })) },
       { key: "agencia", label: "Agência", placeholder: "0001" },
-      { key: "conta", label: "Conta", placeholder: "12345-6" },
+      { key: "conta", label: "Conta com dígito", placeholder: "12345-6" },
+      { key: "saldoInicial", label: "Saldo inicial", tipo: "moeda" },
+      { key: "saldoInicialEm", label: "Saldo inicial em" },
+      { key: "padrao", label: "Conta padrão", tipo: "booleano" },
     ],
-    colunas: [{ key: "nome", label: "Conta bancária", ordenar: "nome" }, { key: "banco", label: "Banco", ordenar: "banco" }, { key: "agconta", label: "Agência / conta" }, { key: "uso", label: "Contas a receber", ordenar: (dir) => ({ contasReceber: { _count: dir } }) }],
-    // Nome único na empresa (sem diferença de maiúsculas): regra em especificos.ts
-    ...schemas({ nome: nome.max(120), banco: textoOpcional(120), agencia: textoOpcional(20), conta: textoOpcional(30) },
-      { banco: null, agencia: null, conta: null }),
+    colunas: [
+      { key: "nome", label: "Conta", ordenar: "nome" }, { key: "banco", label: "Banco", ordenar: "codigoBanco" },
+      { key: "agconta", label: "Agência / conta" }, { key: "boleto", label: "Boleto" }, { key: "saldo", label: "Saldo" },
+    ],
+    // Nome único na empresa (sem diferença de maiúsculas), uma padrão por empresa e o nome do banco pelo código: em
+    // especificos.ts. "banco" (texto livre) segue aceito para quem grava pela API; com o código, vira o nome da lista.
+    ...schemas({
+      nome: nome.max(120), banco: textoOpcional(120), codigoBanco: codigoBanco, agencia: textoOpcional(20), conta: textoOpcional(30),
+      saldoInicial: valorComSinal, saldoInicialEm: dataOpcional, padrao: booleano,
+    }, { banco: null, codigoBanco: null, agencia: null, conta: null, saldoInicial: null, saldoInicialEm: null, padrao: false }),
   },
   "tipos-os": {
     entidade: "tipos-os", modelo: "tipoOs", singular: "tipo de OS", plural: "tipos de OS",

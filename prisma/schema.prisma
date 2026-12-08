@@ -1003,10 +1003,13 @@ model IntegracaoInter {
   chavePrivada  String?       @map("chave_privada") @db.Text // PEM criptografado
   webhookSecret String?       @map("webhook_secret")
   pixChave      String?       @map("pix_chave")
+  /// A conta bancária da empresa em que o boleto cai (cadastro de contas bancárias › Emite boleto)
+  contaBancariaId String?     @unique @map("conta_bancaria_id")
   criadoEm      DateTime      @default(now()) @map("criado_em")
   atualizadoEm  DateTime      @updatedAt @map("atualizado_em")
 
-  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  empresa       Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contaBancaria ContaBancaria? @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
 
   @@map("integracoes_inter")
 }
@@ -4793,16 +4796,26 @@ model ContaBancaria {
   empresaId    String   @map("empresa_id")
   /// Apelido mostrado nos seletores (ex.: "Inter PJ", "Itaú — conta movimento")
   nome         String
+  /// Nome do banco (da lista, pelo código; nas contas antigas, o que foi digitado)
   banco        String?
+  /// Código COMPE do banco (3 dígitos, lib/financeiro/bancos.ts): escolhido na lista
+  codigoBanco  String?   @map("codigo_banco") @db.VarChar(3)
   agencia      String?
   conta        String?
+  /// Saldo na data informada (o saldo de hoje = este + o que entrou na conta desde então)
+  saldoInicial   Decimal?  @map("saldo_inicial") @db.Decimal(12, 2)
+  saldoInicialEm DateTime? @map("saldo_inicial_em") @db.Date
+  /// A conta que vem marcada nas cobranças novas (uma por empresa, garantido ao gravar)
+  padrao       Boolean  @default(false)
   ativo        Boolean  @default(true)
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
-  empresa       Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  contasReceber ContaReceber[]
-  recebimentos  ContaReceberRecebimento[]
+  empresa         Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contasReceber   ContaReceber[]
+  recebimentos    ContaReceberRecebimento[]
+  /// A conta em que o boleto do Inter cai (emite boleto)
+  integracaoInter IntegracaoInter?
 
   @@index([empresaId, ativo])
   @@map("contas_bancarias")
