@@ -960,6 +960,15 @@ model Configuracao {
   conferirMateriais       Boolean @default(true) @map("conferir_materiais")
   /// A17: o destaque "fora do previsto" na fila, em % (lançado longe do previsto em mais do que isso)
   materiaisToleranciaPct  Int     @default(50) @map("materiais_tolerancia_pct")
+  /// Ficha da OS, parte 5 (etapa A conferir): quais OS concluídas passam pela conferência antes de faturar.
+  /// TODAS (padrão) = as concluídas com algo a cobrar, mais as com destaque; DESTAQUE = só as com destaque (o A17).
+  /// SQL: prisma/sql/2027-05-10_os_conferencia_etapa.sql
+  conferenciaQuais         String   @default("TODAS") @map("conferencia_quais")
+  /// Parte 5: com a etapa ligada, "Faturar" e "Gerar medição" esperam a conferência (o servidor recusa antes)
+  faturarEsperaConferencia Boolean  @default(true) @map("faturar_espera_conferencia")
+  /// Parte 5: no modo TODAS, entram só as OS concluídas a partir daqui (a fila não nasce com as OS antigas). O SQL
+  /// grava a hora em que roda; ligar a conferência ou passar para TODAS na tela grava a hora de novo
+  conferenciaDesde         DateTime @default(now()) @map("conferencia_desde")
   /// A17: o saldo do VEÍCULO no app e o "Carregado" do "O que levar". Desligado (padrão), o app não mostra saldo nem
   /// aviso de estoque. Cada veículo passa a ter saldo a partir da primeira contagem aprovada dele (lib/estoque/veiculo)
   controlarEstoqueVeiculo Boolean @default(false) @map("controlar_estoque_veiculo")

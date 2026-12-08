@@ -751,3 +751,49 @@ describe("QA-24 / QA-31: quem abriu o chamado e por onde", () => {
     expect(texto("[data-aberta-por]")).toBe("Ana Gestora");
   });
 });
+
+describe("parte 5a: a etapa A conferir no topo da OS", () => {
+  const concluida = (conferencia: Record<string, unknown>) => fixture({
+    status: "CONCLUIDA",
+    atividades: [atividade("a1", { status: "CONCLUIDA", equipamentos: [{ feito: true }] })],
+    conferencia: { ligada: true, espera: true, conferentes: ["Ana Costa"], ...conferencia },
+  });
+
+  it("quem confere: 'Conferir materiais' leva à seção Materiais; a frase diz 'falta conferir'; a trilha ganha o passo Conferida", async () => {
+    respostas["GET /api/ordens/os1/materiais-campo"] = { status: 200, corpo: { linhas: [] } };
+    await montar(concluida({ situacao: "A_CONFERIR" }));
+    expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("conferir");
+    expect(texto("[data-acao-principal='conferir']")).toBe("Conferir materiais");
+    expect(frase()).toContain("falta conferir");
+    expect(frase()).not.toContain("falta faturar");
+    expect(trilha()).toEqual([["ABERTA", "feito"], ["AGENDADA", "feito"], ["EM_ANDAMENTO", "feito"], ["CONCLUIDA", "atual"], ["CONFERIDA", "futuro"], ["FATURADA", "futuro"]]);
+    expect(texto("[data-trilha-os]")).toBe("4 de 6 · Concluída");
+    expect($("[data-trilha-os]")?.getAttribute("title")).toBe("Aberta › Agendada › Em execução › Concluída › Conferida › Faturada");
+    expect($("[data-com-quem-esta]")).toBeNull();
+    await clicar($("[data-acao-principal='conferir']"));
+    expect(secoesAbertas()).toContain("materiais");
+  });
+
+  it("quem fatura e não confere: sem botão de faturar; o topo diz com quem está", async () => {
+    const { montarPermissoes } = await import("@/lib/permissoes");
+    await montar(concluida({ situacao: "A_CONFERIR" }), undefined, montarPermissoes({ ordens: ["visualizar"], financeiro: ["visualizar", "medicoes"] }));
+    expect($("[data-acao-principal]")).toBeNull();
+    expect(texto("[data-com-quem-esta='conferir']")).toBe("Com Ana Costa para conferir");
+    act(() => root.unmount()); caixa.remove();
+    await montar(concluida({ situacao: "A_CONFERIR", conferentes: ["Ana Costa", "Bruno Lima"] }), undefined, montarPermissoes({ ordens: ["visualizar"], financeiro: ["visualizar", "medicoes"] }));
+    expect(texto("[data-com-quem-esta='conferir']")).toBe("Com o administrativo para conferir");
+  });
+
+  it("conferida: o passo atual é Conferida e volta o Faturar", async () => {
+    await montar(concluida({ situacao: "CONFERIDA" }));
+    expect(texto("[data-trilha-os]")).toBe("5 de 6 · Conferida");
+    expect(frase()).toContain("conferida · falta faturar");
+    expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("faturar");
+  });
+
+  it("empresa sem a etapa: a trilha de sempre, com 5 passos", async () => {
+    await montar(fixture({ status: "CONCLUIDA", atividades: [atividade("a1", { status: "CONCLUIDA", equipamentos: [{ feito: true }] })] }));
+    expect(trilha().map(([e]) => e)).toEqual(["ABERTA", "AGENDADA", "EM_ANDAMENTO", "CONCLUIDA", "FATURADA"]);
+    expect(texto("[data-trilha-os]")).toBe("4 de 5 · Concluída");
+  });
+});

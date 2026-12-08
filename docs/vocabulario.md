@@ -22,6 +22,7 @@ Quem escreve texto de tela consulta esta lista antes. Termo novo entra aqui ante
 | Inativar | Tirar das listas e dos seletores, com o histórico guardado | Apagar, OS, orçamento |
 | Remover | Desvincular uma coisa da outra (um equipamento da OS, um orçamento da OS, um colaborador da equipe) | Apagar o cadastro |
 | Cancelar | OS e orçamento que não vão seguir | Cadastro |
+| Conferir | Revisar o material e os valores da OS concluída antes de faturar (a etapa "A conferir"; a OS fica "Conferida") | A confirmação do cliente (aceite), a aprovação do orçamento |
 
 ## O que não muda
 
