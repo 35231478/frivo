@@ -139,19 +139,28 @@ export interface ComissaoDoExecutor {
 
 /**
  * As comissões de uma unidade: para cada técnico, a regra de Executor que vence para ELE, o valor da unidade por
- * essa regra e a parte dele pela divisão dessa regra. Quem não tem regra, ou fica com parte zero, não entra.
+ * essa regra e a parte dele pela divisão dessa regra.
+ *
+ * QA-59 (decisão do Edione): quem divide é QUEM PARTICIPOU, pela regra configurada — com ou sem login. Sozinho, 100%
+ * dele. Quem não tem regra, ou cuja regra dá zero, não recebe e SAI da divisão antes da conta: a parte dele vai para
+ * os outros e a soma fecha com o total (nada fica sem dono).
+ * `legado`: a conta de antes (serviço feito antes da data de corte da empresa): todos dividem e a parte de quem não
+ * tem regra não vai para ninguém. Existe só para não refazer o passado.
  */
-export function comissoesDaUnidade(u: Unidade, participantes: readonly Participante[], regras: readonly RegraComissao[], liquidaImpostos: boolean): ComissaoDoExecutor[] {
-  const cand: (Omit<ComissaoDoExecutor, "valor"> & { exata: number; cheio: number })[] = [];
-  for (const p of participantes) {
+export function comissoesDaUnidade(u: Unidade, participantes: readonly Participante[], regras: readonly RegraComissao[], liquidaImpostos: boolean, o: { legado?: boolean } = {}): ComissaoDoExecutor[] {
+  const comRegra = participantes.map((p) => {
     const regra = regraVencedora(regras, { usuarioId: p.usuarioId, cargoId: p.cargoId }, u.item, "EXECUTOR");
-    if (!regra) continue;
+    return { p, regra, v: regra ? valorDaComissao(regra, u.item, liquidaImpostos) : null };
+  });
+  const naDivisao = o.legado ? participantes : comRegra.filter((x) => x.v && x.v.valor > 0).map((x) => x.p);
+  const cand: (Omit<ComissaoDoExecutor, "valor"> & { exata: number; cheio: number })[] = [];
+  for (const { p, regra, v } of comRegra) {
+    if (!regra || !v) continue;
     const divisao: Divisao = regra.divisao ?? "IGUAL";
-    const o = { feitoPorTecnicoId: u.feitoPorTecnicoId, divisaoCargos: regra.divisaoCargos };
-    const exata = partesDaDivisao(divisao, participantes, { ...o, exata: true }).get(p.usuarioId) ?? 0;
+    const od = { feitoPorTecnicoId: u.feitoPorTecnicoId, divisaoCargos: regra.divisaoCargos };
+    const exata = partesDaDivisao(divisao, naDivisao, { ...od, exata: true }).get(p.usuarioId) ?? 0;
     if (exata <= 0) continue;
-    const parte = partesDaDivisao(divisao, participantes, o).get(p.usuarioId) ?? 0;
-    const v = valorDaComissao(regra, u.item, liquidaImpostos);
+    const parte = partesDaDivisao(divisao, naDivisao, od).get(p.usuarioId) ?? 0;
     cand.push({ participante: p, regra, parte, divisao, baseValor: v.baseValor, taxa: v.taxa, exata, cheio: v.valor });
   }
   // PJ4: quem divide a MESMA regra reparte o valor dela pelo maior resto — 3 técnicos em R$ 3.000 somam R$ 3.000,00
@@ -234,27 +243,31 @@ export function ehOrigemDoRetorno(servicos: readonly ServicoNoEquipamento[], ret
 export interface TetoComissao { quemTipo: "PESSOA" | "CARGO"; usuarioId?: string | null; cargoId?: string | null; valor: number; ativo?: boolean }
 
 /** O teto da pessoa: o dela vence o do cargo; dois do mesmo nível = o menor. null = sem teto. */
-export function tetoDaPessoa(tetos: readonly TetoComissao[], p: { usuarioId: string; cargoId: string | null }): number | null {
+export function tetoDaPessoa(tetos: readonly TetoComissao[], p: { usuarioId: string | null; cargoId: string | null }): number | null {
   const ativos = tetos.filter((t) => t.ativo !== false && num(t.valor) > 0);
-  const daPessoa = ativos.filter((t) => t.quemTipo === "PESSOA" && t.usuarioId === p.usuarioId).map((t) => num(t.valor));
+  const daPessoa = ativos.filter((t) => t.quemTipo === "PESSOA" && !!p.usuarioId && t.usuarioId === p.usuarioId).map((t) => num(t.valor));
   if (daPessoa.length) return Math.min(...daPessoa);
   const doCargo = ativos.filter((t) => t.quemTipo === "CARGO" && !!p.cargoId && t.cargoId === p.cargoId).map((t) => num(t.valor));
   return doCargo.length ? Math.min(...doCargo) : null;
 }
 
-export interface PessoaNoMes { usuarioId: string; nome: string; tecnicoId: string | null; valor: number }
-export interface Excedente { usuarioId: string; nome: string; excedente: number; teto: number }
+/**
+ * A pessoa do mês: `chave` é o login ou, para o colaborador sem login (QA-59), "t:" + o colaborador.
+ * `usuarioId` vazio = sem login (recebe pela ficha de colaborador).
+ */
+export interface PessoaNoMes { chave: string; usuarioId: string | null; nome: string; tecnicoId: string | null; valor: number }
+export interface Excedente { chave: string; usuarioId: string | null; nome: string; excedente: number; teto: number }
 
 /**
  * Aplica o teto: quem passou recebe o teto neste mês e o EXCEDENTE vai para o mês seguinte (o servidor grava o par
- * −/+ no fechamento). Quem ficou abaixo, nada muda.
+ * −/+ no fechamento). Quem ficou abaixo, nada muda. `cargoDe` vem pela chave da pessoa.
  */
 export function aplicarTetos(pessoas: readonly PessoaNoMes[], tetos: readonly TetoComissao[], cargoDe: ReadonlyMap<string, string | null>): { pessoas: PessoaNoMes[]; excedentes: Excedente[] } {
   const excedentes: Excedente[] = [];
   const saida = pessoas.map((p) => {
-    const teto = tetoDaPessoa(tetos, { usuarioId: p.usuarioId, cargoId: cargoDe.get(p.usuarioId) ?? null });
+    const teto = tetoDaPessoa(tetos, { usuarioId: p.usuarioId, cargoId: cargoDe.get(p.chave) ?? null });
     if (teto === null || p.valor <= teto) return p;
-    excedentes.push({ usuarioId: p.usuarioId, nome: p.nome, excedente: round2(p.valor - teto), teto });
+    excedentes.push({ chave: p.chave, usuarioId: p.usuarioId, nome: p.nome, excedente: round2(p.valor - teto), teto });
     return { ...p, valor: round2(teto) };
   });
   return { pessoas: saida, excedentes };

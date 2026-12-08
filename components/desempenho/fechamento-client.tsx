@@ -23,9 +23,6 @@ import { CabecalhoDesempenho, Erro, JSON_HEADERS, SeletorDeMes, posicaoTexto, ty
 interface Dados { mes: PreviaDoFechamento; historico: FechamentoResumo[] }
 const AJUDA_FOLHA = "Só o valor do bônus é registrado aqui: pagamento, imposto e encargo são lançados no financeiro. Enquanto o mês está aberto, o valor é projeção e muda com atividade, avaliação e revisão novas.";
 const AJUDA_FOLHA_COMISSAO = "Bônus do Desempenho e comissões liberadas até o fim do mês. Fechar gera uma conta a pagar por pessoa com o total e marca as comissões como pagas. Reabrir cancela essas contas (se nenhuma tiver pagamento) e as comissões voltam a liberadas.";
-// QA-59: colaborador sem login não recebe comissão de técnico (e não entra na divisão): a linha diz isso, em vez de R$ 0,00
-const SEM_LOGIN_FOLHA = "Sem login";
-const AJUDA_SEM_LOGIN = "Sem login no sistema, o colaborador não recebe comissão de técnico e não entra na divisão (a parte fica com quem estava junto e tem login). Para receber, crie o acesso em Usuários ou na ficha do colaborador.";
 const AJUDA_PREMIACAO = "O prêmio do mês vai para quem tem o maior escore na disputa. Empate divide o prêmio; ninguém acima da meta mínima deixa o prêmio sem ganhador.";
 const AJUDA_HISTORICO = "Cada fechamento do mês fica guardado, inclusive os reabertos: a folha daquele momento, quem fechou, quem reabriu e o motivo.";
 
@@ -148,7 +145,7 @@ function TabelaDaFolha({ folha, definitiva, comissoes = false, reembolsos }: { f
                   {comissoes ? (
                     <span className="text-right shrink-0">
                       <span className={cn(PLANILHA.numero, "block text-sm font-semibold text-ink")} data-folha-total-linha>{formatarMoeda(totalDa(l))}</span>
-                      <span className="block text-xs text-ink-muted tabular-nums">Bônus {formatarMoeda(l.valor)} · Comissão {l.semLogin && !(l.comissao ?? 0) ? SEM_LOGIN_FOLHA : formatarMoeda(l.comissao ?? 0)}</span>
+                      <span className="block text-xs text-ink-muted tabular-nums">Bônus {formatarMoeda(l.valor)} · Comissão {formatarMoeda(l.comissao ?? 0)}</span>
                       {temReembolso && reembolsoDa(l) > 0 && <span className="block text-xs text-ink-muted tabular-nums" data-folha-reembolso-cartao>{ROTULO_REEMBOLSOS}: {formatarMoeda(reembolsoDa(l))}</span>}
                     </span>
                   ) : (
@@ -186,9 +183,7 @@ function TabelaDaFolha({ folha, definitiva, comissoes = false, reembolsos }: { f
               escore: <span className={PLANILHA.numero} data-folha-escore>{formatarEscore(l.escore)}</span>,
               faixa: <span data-folha-faixa>{l.faixa ?? "—"}</span>,
               valor: <span className={cn(PLANILHA.numero, "font-medium")} data-folha-valor>{formatarMoeda(l.valor)}</span>,
-              comissao: l.semLogin && !(l.comissao ?? 0)
-                ? <span className="inline-flex items-center gap-1 text-xs text-atencao-texto" data-folha-comissao data-folha-sem-login>{SEM_LOGIN_FOLHA} <Dica rotulo={`${l.nome} sem login`} texto={AJUDA_SEM_LOGIN} lado="esquerda" /></span>
-                : <span className={cn(PLANILHA.numero, "font-medium")} data-folha-comissao>{formatarMoeda(l.comissao ?? 0)}</span>,
+              comissao: <span className={cn(PLANILHA.numero, "font-medium")} data-folha-comissao>{formatarMoeda(l.comissao ?? 0)}</span>,
               total: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-folha-total-linha>{formatarMoeda(totalDa(l))}</span>,
               reembolso: <span className={cn(PLANILHA.numero, PLANILHA.apagado)} data-folha-reembolso>{formatarMoeda(reembolsoDa(l))}</span>,
             },

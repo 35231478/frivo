@@ -40,8 +40,6 @@ export interface LinhaFolha {
   comissao?: number;
   /** COM-1: a conta a pagar gerada ao fechar (bônus + comissão) */
   contaPagarId?: string | null;
-  /** QA-59: o colaborador não tem login, então não recebe comissão de técnico (só na prévia, não é gravado) */
-  semLogin?: boolean;
 }
 export interface Folha {
   linhas: LinhaFolha[];
@@ -67,13 +65,15 @@ export const PERFIL_SO_COMISSAO = "Comissão";
 /**
  * COM-1 — a folha do mês com as comissões: quem já está na folha de bônus (mesmo colaborador) ganha a comissão
  * na mesma linha (UMA conta a pagar por pessoa); quem só tem comissão entra numa linha própria, no fim.
+ * QA-59: o colaborador sem login (usuarioId vazio) recebe pela ficha; se ele ganhou o login no meio do mês, o que
+ * nasceu antes e depois do login cai na MESMA linha.
  */
-export function folhaComComissoes(folha: Folha, pessoas: readonly { usuarioId: string; nome: string; tecnicoId: string | null; valor: number }[]): Folha {
+export function folhaComComissoes(folha: Folha, pessoas: readonly { usuarioId: string | null; nome: string; tecnicoId: string | null; valor: number }[]): Folha {
   const linhas: LinhaFolha[] = folha.linhas.map((l) => ({ ...l, usuarioId: l.usuarioId ?? null, comissao: l.comissao ?? 0 }));
   const extras: LinhaFolha[] = [];
   for (const p of pessoas) {
-    const daFolha = p.tecnicoId ? linhas.find((l) => l.tecnicoId === p.tecnicoId && !l.usuarioId) : undefined;
-    if (daFolha) { daFolha.usuarioId = p.usuarioId; daFolha.comissao = centavos(p.valor); continue; }
+    const daFolha = p.tecnicoId ? [...linhas, ...extras].find((l) => l.tecnicoId === p.tecnicoId && (!l.usuarioId || !p.usuarioId)) : undefined;
+    if (daFolha) { daFolha.usuarioId = daFolha.usuarioId ?? p.usuarioId; daFolha.comissao = centavos((daFolha.comissao ?? 0) + p.valor); continue; }
     extras.push({ tecnicoId: p.tecnicoId, usuarioId: p.usuarioId, nome: p.nome, perfil: PERFIL_SO_COMISSAO, posicao: null, escore: null, faixa: null, valor: 0, comissao: centavos(p.valor) });
   }
   extras.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));

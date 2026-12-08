@@ -94,7 +94,7 @@ describe.skipIf(!URL_PG)("COM-2A — comissão do técnico (PostgreSQL real)", (
   beforeAll(async () => {
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
-    for (const sql of ["2027-02-11_comissoes.sql", "2027-02-14_comissao_executor.sql"]) {
+    for (const sql of ["2027-02-11_comissoes.sql", "2027-02-14_comissao_executor.sql", "2027-05-11_comissao_equipe.sql"]) {
       execFileSync("psql", [URL_PG!, "-v", "ON_ERROR_STOP=1", "-q", "--single-transaction", "-f", path.join(RAIZ, "prisma/sql", sql)], {
         env: { ...process.env, PGOPTIONS: `--search_path=${SCHEMA} --client_min_messages=warning` }, stdio: "pipe",
       });
@@ -109,7 +109,8 @@ describe.skipIf(!URL_PG)("COM-2A — comissão do técnico (PostgreSQL real)", (
     await Promise.all(["comissoes", "comissoes/regras", "comissoes/tetos", "comissoes/tetos/[id]", "comissoes/revisoes", "comissoes/revisoes/[id]", "configuracoes"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
 
     await prisma.empresa.createMany({ data: [{ id: "e1", nome: "Clima Fictícia", cnpj: "12345678000190", email: "e1@ficticio.test" }, { id: "e2", nome: "Outra Fictícia", cnpj: "98765432000110", email: "e2@ficticio.test" }] });
-    await prisma.configuracao.createMany({ data: [{ empresaId: "e1" }, { empresaId: "e2" }] });
+    // QA-59: sem data de corte, a divisão em equipe vale para tudo (o cenário da conta de antes liga a data de corte)
+    await prisma.configuracao.createMany({ data: [{ empresaId: "e1", comissaoEquipeDesde: null }, { empresaId: "e2", comissaoEquipeDesde: null }] });
     await prisma.usuario.createMany({ data: [
       { id: "uAdm", empresaId: "e1", nome: "Gestora Fictícia", email: "adm@ficticio.test", senha: "x" },
       { id: "uCarlos", empresaId: "e1", nome: "Carlos Técnico", email: "carlos@ficticio.test", senha: "x" },
@@ -215,37 +216,85 @@ describe.skipIf(!URL_PG)("COM-2A — comissão do técnico (PostgreSQL real)", (
     await prisma.comissaoRegra.update({ where: { id: "rTodos" }, data: { divisao: "IGUAL" } });
   });
 
-  it("OS sem equipamento: a linha inteira, na conclusão, para os técnicos; o técnico sem login fica de fora da divisão (QA-59)", async () => {
-    const osL = await novaOs({ valor: 200, tecnicos: ["tCarlos", "tSemLogin"] });
+  let osL = "";
+  it("OS sem equipamento: a linha inteira, na conclusão, para os técnicos; o colega sem login recebe a parte dele (QA-59)", async () => {
+    osL = await novaOs({ valor: 200, tecnicos: ["tCarlos", "tSemLogin"] });
     await sincronizar([osL]);
     expect(await doOs(osL)).toEqual([]); // ainda aberta
     await prisma.ordemServico.update({ where: { id: osL }, data: { status: "CONCLUIDA", dataConclusao: haDias(1) } });
     await sincronizar([osL]);
-    // 10% de R$ 200 = R$ 20. O colega sem login não recebe e por isso não divide: o Carlos fica com os R$ 20
-    // (antes a metade do colega sumia: o Carlos recebia R$ 10 e ninguém recebia os outros R$ 10)
-    expect((await doOs(osL)).map((c: any) => [c.beneficiarioNome, r2(c.valor), Number(c.parte), c.equipamentoId])).toEqual([["Carlos Técnico", 20, 1, null]]);
+    // 10% de R$ 200 = R$ 20, metade de cada. O colega sem login recebe no nome dele (sem usuário, pela ficha)
+    expect((await doOs(osL)).map((c: any) => [c.beneficiarioNome, r2(c.valor), Number(c.parte), c.equipamentoId, c.usuarioId, c.tecnicoId])).toEqual([
+      ["Carlos Técnico", 10, 0.5, null, "uCarlos", "tCarlos"],
+      ["Sem Login", 10, 0.5, null, null, "tSemLogin"],
+    ]);
+    // a conclusão libera os dois; a liberação do sem login também fica sem usuário
+    expect(await liberado(osL)).toBe(20);
+    expect((await prisma.comissaoLancamento.findMany({ where: { comissao: { ordemServicoId: osL } } })).map((l: any) => l.usuarioId).sort()).toEqual(["uCarlos", null].sort());
+    // de novo: nada duplica
+    expect(await sincronizar([osL])).toMatchObject({ criadas: 0, removidas: 0, lancamentos: 0 });
   });
 
-  it("QA-59: 'para quem executou' com o executor sem login: vai para quem estava junto e tem login", async () => {
-    await prisma.comissaoRegra.update({ where: { id: "rTodos" }, data: { divisao: "POR_EXECUTOR", divisaoCargos: null } });
+  it("QA-59: a parte do sem login aparece no nome dele na folha do mês e no relatório (com a equipe da OS)", async () => {
+    const previa = await fech.previaDoFechamento("e1", competencia(agora), agora);
+    const dele = previa.folha.linhas.filter((l) => l.tecnicoId === "tSemLogin");
+    expect(dele).toHaveLength(1);
+    expect(dele[0]).toMatchObject({ nome: "Sem Login", usuarioId: null });
+    expect(dele[0].comissao).toBeGreaterThanOrEqual(10);
+    const rel = await srv.relatorioDeComissoes("e1", competencia(agora), "EMISSAO");
+    const semLogin = rel.pessoas.find((p) => p.nome === "Sem Login")!;
+    const v = semLogin.vendas.find((x) => x.chave === `os:${osL}`)!;
+    expect(v.valor).toBe(10);
+    expect(v.equipe).toEqual([{ nome: "Carlos Técnico", valor: 10 }, { nome: "Sem Login", valor: 10 }]);
+    // a OS de uma pessoa só não repete a equipe
+    expect(rel.pessoas.flatMap((p) => p.vendas).filter((x) => x.chave === `os:${osA}`).every((x) => x.equipe?.length === 2)).toBe(true);
+  });
+
+  it("QA-59: sozinho, 100% dele (com ou sem login)", async () => {
+    const so = await novaOs({ tecnicos: ["tSemLogin"], equipamentos: [{ id: "q1", feito: true, feitoPor: "tSemLogin" }] });
+    await sincronizar([so]);
+    expect((await doOs(so)).map((c: any) => [c.beneficiarioNome, r2(c.valor), Number(c.parte), c.usuarioId])).toEqual([["Sem Login", 30, 1, null]]);
+    const soCarlos = await novaOs({ tecnicos: ["tCarlos"], equipamentos: [{ id: "q2", feito: true, feitoPor: "tCarlos" }] });
+    await sincronizar([soCarlos]);
+    expect((await doOs(soCarlos)).map((c: any) => [c.beneficiarioNome, r2(c.valor), Number(c.parte)])).toEqual([["Carlos Técnico", 30, 1]]);
+  });
+
+  it("QA-59: participante com regra zero não recebe e a parte dele vai para os outros (a soma fecha com o total)", async () => {
+    await prisma.comissaoRegra.create({ data: { id: "rAjZero", empresaId: "e1", quemTipo: "CARGO", cargoId: "cgAj", papel: "EXECUTOR", sobreTipo: "TODOS_SERVICOS", base: "PERC_VENDA", valor: 0, divisao: "IGUAL" } });
     try {
-      const osX = await novaOs({ tecnicos: ["tCarlos", "tSemLogin"], equipamentos: [{ id: "q5", feito: true, feitoPor: "tSemLogin" }] });
-      await sincronizar([osX]);
-      const cs = await doOs(osX);
-      expect(cs.map((c: any) => c.beneficiarioNome)).toEqual(["Carlos Técnico"]);
-      expect(Number(cs[0].parte)).toBe(1);
+      const os = await novaOs({ tecnicos: ["tCarlos", "tAna", "tSemLogin"], equipamentos: [{ id: "q3", feito: true }] });
+      await sincronizar([os]);
+      // 10% de R$ 300 = R$ 30: a Ana (Ajudante, regra 0%) sai; Carlos e o colega sem login dividem os R$ 30
+      const cs = await doOs(os);
+      expect(cs.map((c: any) => [c.beneficiarioNome, r2(c.valor), Number(c.parte)])).toEqual([["Carlos Técnico", 15, 0.5], ["Sem Login", 15, 0.5]]);
+      expect(r2(cs.reduce((s: number, c: any) => s + Number(c.valor), 0))).toBe(30);
     } finally {
-      await prisma.comissaoRegra.update({ where: { id: "rTodos" }, data: { divisao: "IGUAL" } });
+      await prisma.comissaoRegra.delete({ where: { id: "rAjZero" } });
     }
   });
 
-  it("QA-59: a tela de Comissões e a prévia do fechamento sabem quem não tem login", async () => {
-    const { tecnicosSemLogin, colaboradoresSemLogin } = await import("@/lib/comissoes/executor-server");
-    expect((await tecnicosSemLogin("e1", ["tCarlos", "tSemLogin"])).map((t) => t.id)).toEqual(["tSemLogin"]);
-    expect(await colaboradoresSemLogin("e1")).toContain((await prisma.tecnico.findUnique({ where: { id: "tSemLogin" }, select: { nome: true } }))!.nome);
-    expect(await colaboradoresSemLogin("e1")).not.toContain("Carlos Técnico");
-    // Outra empresa não aparece
-    expect(await tecnicosSemLogin("e2", ["tSemLogin"])).toEqual([]);
+  it("QA-59: o serviço feito antes da data de corte fica com a conta de antes (nada do passado é refeito)", async () => {
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { comissaoEquipeDesde: agora } });
+    try {
+      const antiga = await novaOs({ tecnicos: ["tCarlos", "tSemLogin"], equipamentos: [{ id: "q4", feito: true }], feitoEm: haDias(2) });
+      await sincronizar([antiga]);
+      // antes: o sem login entrava na divisão e não recebia (o Carlos fica com a metade dele)
+      expect((await doOs(antiga)).map((c: any) => [c.beneficiarioNome, r2(c.valor), Number(c.parte)])).toEqual([["Carlos Técnico", 15, 0.5]]);
+      // o diagnóstico (só leitura) conta o que ficou sem dono, para o dono decidir: só esta OS, R$ 15, por um colega sem login
+      const diag = execFileSync("psql", [URL_PG!, "-v", "ON_ERROR_STOP=1", "-q", "-At", "-f", path.join(RAIZ, "prisma/sql/diagnostico/qa59-comissao-equipe.sql")], {
+        env: { ...process.env, PGOPTIONS: `--search_path=${SCHEMA}` }, encoding: "utf8",
+      });
+      expect(diag.trim()).toBe("Clima Fictícia|1|1|1|0|0|15.00|1");
+      // a comissão já liberada pela regra nova não muda
+      await sincronizar([osL]);
+      expect((await doOs(osL)).map((c: any) => [c.beneficiarioNome, r2(c.valor)])).toEqual([["Carlos Técnico", 10], ["Sem Login", 10]]);
+      // o feito depois da data de corte já divide pela regra nova
+      const nova = await novaOs({ tecnicos: ["tCarlos", "tSemLogin"], equipamentos: [{ id: "q5", feito: true }], feitoEm: new Date(agora.getTime() + 60_000) });
+      await sincronizar([nova]);
+      expect((await doOs(nova)).map((c: any) => [c.beneficiarioNome, r2(c.valor), Number(c.parte)])).toEqual([["Carlos Técnico", 15, 0.5], ["Sem Login", 15, 0.5]]);
+    } finally {
+      await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { comissaoEquipeDesde: null } });
+    }
   });
 
   it("RETORNO no mesmo equipamento: abre a revisão e segura a liberação; ESTORNAR estorna; quem registrou o problema não entra", async () => {

@@ -130,18 +130,6 @@ describe("Configurações › Comissões", () => {
     expect(dica).toContain("Ana tem 7% fixo");
   });
 
-  it("QA-59: com regra do técnico, diz quem não tem login (não recebe nem entra na divisão); sem regra do técnico, não diz", async () => {
-    const comExecutor = { ...DADOS, regras: [...DADOS.regras, regra({ id: "rx", papel: "EXECUTOR", divisao: "IGUAL" })], semLogin: ["Diego Santana", "Lia Souza"] };
-    await abrir(comExecutor);
-    expect(texto($("[data-comissao-sem-login]"))).toContain("Sem login, não recebem comissão nem entram na divisão: Diego Santana, Lia Souza.");
-    act(() => raiz?.unmount()); raiz = null;
-    await abrir({ ...DADOS, semLogin: ["Diego Santana"] });
-    expect($("[data-comissao-sem-login]")).toBeNull();
-    act(() => raiz?.unmount()); raiz = null;
-    await abrir({ ...comExecutor, semLogin: [] });
-    expect($("[data-comissao-sem-login]")).toBeNull();
-  });
-
   it("empresa sem regra: o aviso de que nada de comissão aparece", async () => {
     await abrir({ ...DADOS, regras: [] });
     expect(texto($("[data-sem-regras]"))).toMatch(/Sem regra, ninguém ganha comissão/);
@@ -269,21 +257,6 @@ describe("folha do mês com comissões", () => {
     expect(texto($("[data-fechar-contas]"))).toMatch(/conta a pagar/);
   });
 
-  it("QA-59: colaborador sem login aparece 'Sem login' na comissão (com a dica do porquê), não R$ 0,00", async () => {
-    respostas["GET /api/desempenho/fechamentos?mes=2026-10"] = { status: 200, corpo: { mes: { competencia: "2026-10", situacao: "ABERTO", bloqueio: null, avisos: [], premios: [], fechamento: null, comissoes: true, bonus: true,
-      folha: { linhas: [
-        { tecnicoId: "t1", nome: "Rafael Lima", perfil: "Preventiva", posicao: 1, escore: 90, faixa: "Ouro", valor: 0, usuarioId: "uR", comissao: 85 },
-        { tecnicoId: "t2", nome: "Diego Santana", perfil: "Preventiva", posicao: 2, escore: 80, faixa: "Prata", valor: 0, comissao: 0, semLogin: true },
-      ], total: 0, totalComissao: 85 } }, historico: [] } };
-    const { FechamentoDesempenho } = await import("@/components/desempenho/fechamento-client");
-    await montar(createElement(FechamentoDesempenho, { mesInicial: "2026-10", mesAtual: "2026-11", pode: { revisar: true, gerenciar: true } }));
-    const linha = (nome: string) => $(`[data-tabela-folha] [data-linha-folha='${nome}']`)!;
-    expect(texto(linha("Rafael Lima").querySelector("[data-folha-comissao]")).replace(/\s/g, " ")).toBe("R$ 85,00");
-    const diego = linha("Diego Santana").querySelector("[data-folha-sem-login]");
-    expect(texto(diego)).toContain("Sem login");
-    expect($$("[role='tooltip']").map((t) => texto(t)).join(" | ")).toContain("Sem login no sistema, o colaborador não recebe comissão de técnico");
-  });
-
   it("comissões do mês por data de emissão ou de recebimento: abre na vista da configuração; trocar pede a outra; diz o que o fechamento paga", async () => {
     const relatorio = (vista: string, valor: number) => ({
       competencia: "2026-10", vista, quando: "RECEBIMENTO", total: valor,
@@ -301,6 +274,25 @@ describe("folha do mês com comissões", () => {
     expect(texto(sec().querySelector("[data-relatorio-total]")).replace(/\s/g, " ")).toBe("R$ 50,00");
     await clicar(sec().querySelector("[data-relatorio-pessoa='uA'] button"));
     expect(texto(sec().querySelector("[data-relatorio-vendas]"))).toContain("ORC-1 · Venda fictícia");
+    // a venda sem equipe não mostra a linha da equipe
+    expect(sec().querySelector("[data-relatorio-equipe]")).toBeNull();
+  });
+
+  it("QA-59: a OS feita em equipe mostra quem entrou na divisão e quanto; o colaborador sem login aparece no nome dele", async () => {
+    const equipe = [{ nome: "Rafael Lima", valor: 42.5 }, { nome: "Diego Santana", valor: 42.5 }];
+    const os = (valor: number) => ({ chave: "os:os1", orcamentoId: null, codigo: "OS-101", nome: "Serviço executado", cliente: "Cliente Fictício", data: "2026-10-12T12:00:00.000Z", valor, equipe });
+    respostas["GET /api/comissoes/relatorio?mes=2026-10"] = { status: 200, corpo: {
+      competencia: "2026-10", vista: "RECEBIMENTO", quando: "RECEBIMENTO", total: 85,
+      pessoas: [
+        { usuarioId: null, nome: "Diego Santana", valor: 42.5, vendas: [os(42.5)] },
+        { usuarioId: "uR", nome: "Rafael Lima", valor: 42.5, vendas: [os(42.5)] },
+      ],
+    } };
+    await abrir(true);
+    const sec = () => $("[data-relatorio-comissoes]")!;
+    expect(texto(sec().querySelector("[data-relatorio-total]")).replace(/\s/g, " ")).toBe("R$ 85,00");
+    await clicar(sec().querySelector("[data-relatorio-pessoa='Diego Santana'] button"));
+    expect(texto(sec().querySelector("[data-relatorio-equipe]")).replace(/\s/g, " ")).toBe("Equipe: Rafael Lima R$ 42,50 · Diego Santana R$ 42,50");
   });
 
   it("sem comissão na empresa: a folha de bônus como sempre foi (sem as colunas novas)", async () => {

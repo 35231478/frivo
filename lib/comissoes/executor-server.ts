@@ -33,16 +33,18 @@ const chaveDaUnidade = (u: { atividadeId: string | null; equipamentoId: string |
 const travarEmpresa = (tx: Prisma.TransactionClient, empresaId: string) => tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`comissoes:${empresaId}`}))`;
 
 /**
- * Prefixo do "usuário" de quem não tem login. QA-59: quem não tem login NÃO recebe e por isso NÃO entra na divisão.
- * Antes ele entrava na conta e a parte dele sumia (Rafael com login e Diego sem: R$ 42,50 pagos de R$ 85,00).
- * Agora a regra divide só entre quem recebe; a tela de Comissões e o fechamento dizem quem está de fora.
+ * Prefixo do "usuário" de quem não tem login. QA-59 (decisão do Edione): colaborador sem login continua colaborador —
+ * entra na divisão e RECEBE a parte dele, gravada sem usuário e com o colaborador (`tecnicoId`), no nome dele.
+ * No serviço feito antes da data de corte da empresa vale a conta de antes: entrava na divisão e não recebia.
  */
 const SEM_LOGIN = "sem-login:";
-export const ehSemLogin = (usuarioId: string | null | undefined) => !usuarioId || usuarioId.startsWith(SEM_LOGIN);
+const ehSemLogin = (usuarioId: string) => usuarioId.startsWith(SEM_LOGIN);
+/** A pessoa de uma comissão gravada, na mesma chave da divisão (o login ou "sem-login:" + o colaborador) */
+const pessoaDaComissao = (c: { usuarioId: string | null; tecnicoId: string | null }) => c.usuarioId ?? (c.tecnicoId ? `${SEM_LOGIN}${c.tecnicoId}` : "");
 
 /**
  * Cada colaborador da atividade como participante da divisão: o usuário (login) pelo e-mail — o mesmo vínculo da
- * COM-1, ao contrário. Quem não tem login entra na conta da divisão com um id que não recebe nada.
+ * COM-1, ao contrário. Quem não tem login entra com "sem-login:" + o colaborador.
  */
 async function participantesDosTecnicos(db: Prisma.TransactionClient, empresaId: string, tecnicoIds: string[], incluirInativos = false): Promise<Map<string, Participante>> {
   const r = new Map<string, Participante>();
@@ -58,20 +60,6 @@ async function participantesDosTecnicos(db: Prisma.TransactionClient, empresaId:
 }
 
 /** As OS que entram na conta: as do filtro; ou as que já têm comissão do técnico e as que mexeram na janela */
-/**
- * QA-59: os colaboradores sem login ativo (o mesmo vínculo pelo e-mail da divisão): não recebem comissão de técnico
- * nem entram na divisão. Sem `ids`, os colaboradores ativos da empresa.
- */
-export async function tecnicosSemLogin(empresaId: string, ids?: string[]): Promise<{ id: string; nome: string }[]> {
-  if (ids && !ids.length) return [];
-  const tecnicos = await prisma.tecnico.findMany({ where: { empresaId, ...(ids ? { id: { in: ids } } : { ativo: true }) }, orderBy: { nome: "asc" }, select: { id: true, nome: true, email: true } });
-  const emails = [...new Set(tecnicos.map((t) => (t.email ?? "").trim().toLowerCase()).filter(Boolean))];
-  const usuarios = emails.length ? await prisma.usuario.findMany({ where: { empresaId, ativo: true, email: { in: emails, mode: "insensitive" } }, select: { email: true } }) : [];
-  const comLogin = new Set(usuarios.map((u) => u.email.trim().toLowerCase()));
-  return tecnicos.filter((t) => !t.email || !comLogin.has(t.email.trim().toLowerCase())).map((t) => ({ id: t.id, nome: t.nome }));
-}
-export const colaboradoresSemLogin = async (empresaId: string) => (await tecnicosSemLogin(empresaId)).map((t) => t.nome);
-
 async function osDaConta(db: Prisma.TransactionClient, empresaId: string, filtro: { osIds?: string[]; usuarioId?: string }, agora: Date): Promise<string[]> {
   if (filtro.osIds) return filtro.osIds;
   let tecnicoId: string | null = null;
@@ -104,10 +92,11 @@ export async function sincronizarExecutor(empresaId: string, filtro: { osIds?: s
   const vazio: ResultadoExecutor = { criadas: 0, removidas: 0, lancamentos: 0, revisoes: 0 };
   const regras = (await regrasAtivas(empresaId)).filter((r) => r.papel === "EXECUTOR");
   if (!regras.length && !(await prisma.comissao.count({ where: { empresaId, ordemServicoId: { not: null } } }))) return vazio;
-  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { comissaoExecutorQuando: true, comissaoLiquidaImpostos: true, comissaoRetornoDias: true } });
+  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { comissaoExecutorQuando: true, comissaoLiquidaImpostos: true, comissaoRetornoDias: true, comissaoEquipeDesde: true } });
   const quandoHoje = (cfg?.comissaoExecutorQuando ?? "CONCLUSAO_OS") as QuandoExecutor;
   const liquida = cfg?.comissaoLiquidaImpostos ?? false;
   const dias = cfg?.comissaoRetornoDias ?? 30;
+  const equipeDesde = cfg?.comissaoEquipeDesde ?? null;
   // Os nomes da regra como eram (a descrição fica congelada na comissão)
   const [nomesU, nomesC, nomesS] = await Promise.all([
     prisma.usuario.findMany({ where: { empresaId, id: { in: regras.map((r) => r.usuarioId).filter(Boolean) as string[] } }, select: { id: true, nome: true } }),
@@ -120,7 +109,7 @@ export async function sincronizarExecutor(empresaId: string, filtro: { osIds?: s
     await travarEmpresa(tx, empresaId);
     const r = { ...vazio };
     for (const osId of await osDaConta(tx, empresaId, filtro, agora)) {
-      const feito = await sincronizarOs(tx, { empresaId, osId, regras, quandoHoje, liquida, dias, agora, nomeRegra: (rg) => descricaoDaRegra(rg, { pessoa: nome(nomesU, rg.usuarioId), cargo: nome(nomesC, rg.cargoId), servico: nome(nomesS, rg.servicoId) }) });
+      const feito = await sincronizarOs(tx, { empresaId, osId, regras, quandoHoje, liquida, dias, agora, equipeDesde, nomeRegra: (rg) => descricaoDaRegra(rg, { pessoa: nome(nomesU, rg.usuarioId), cargo: nome(nomesC, rg.cargoId), servico: nome(nomesS, rg.servicoId) }) });
       r.criadas += feito.criadas; r.removidas += feito.removidas; r.lancamentos += feito.lancamentos; r.revisoes += feito.revisoes;
     }
     return r;
@@ -129,6 +118,8 @@ export async function sincronizarExecutor(empresaId: string, filtro: { osIds?: s
 
 interface CtxOs {
   empresaId: string; osId: string; regras: Awaited<ReturnType<typeof regrasAtivas>>; quandoHoje: QuandoExecutor; liquida: boolean; dias: number; agora: Date;
+  /** QA-59: a divisão em equipe vale para o serviço feito a partir daqui; antes, a conta de antes (null = sempre) */
+  equipeDesde: Date | null;
   nomeRegra: (r: Awaited<ReturnType<typeof regrasAtivas>>[number]) => string;
 }
 
@@ -179,8 +170,11 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
     // (refazer)" conta de novo, na atividade dele (o vínculo marcado de propósito)
     const ultimo = new Map<string, { atividadeId: string; feitoEm: Date; feitoPorId: string | null }>();
     const refeitos: { equipamentoId: string; atividadeId: string; feitoPorId: string | null }[] = [];
+    // QA-59: quando o equipamento foi feito (decide se vale a divisão em equipe ou a conta de antes)
+    const feitoEm = new Map<string, Date>();
     for (const a of os.atividades) for (const e of a.equipamentos) {
       if (!e.feito) continue;
+      feitoEm.set(`${a.id}|${e.equipamentoId}`, e.feitoEm ?? new Date(0));
       if (e.refazer) { refeitos.push({ equipamentoId: e.equipamentoId, atividadeId: a.id, feitoPorId: e.feitoPorId }); continue; }
       const t = e.feitoEm ?? new Date(0);
       const ja = ultimo.get(e.equipamentoId);
@@ -215,8 +209,7 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
       const porUsuario = new Map<string, Participante>();
       for (const id of ids) {
         const p = pessoas.get(id);
-        // QA-59: sem login não recebe, então não divide (a parte vai para quem recebe)
-        if (!p || ehSemLogin(p.usuarioId)) continue;
+        if (!p) continue;
         const ja = porUsuario.get(p.usuarioId);
         // O mesmo login em dois cadastros de colaborador: uma pessoa só na divisão, com as horas somadas
         if (ja) { if (ja.tecnicoId !== id) ja.horas = (ja.horas ?? 0) + horasDe(id, atividadeId); continue; }
@@ -229,13 +222,19 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
       const ids = u.atividadeId ? tecnicosDe(os.atividades.find((a) => a.id === u.atividadeId)!) : os.atividades.flatMap(tecnicosDe);
       for (const id of ids) { const p = todos.get(id); if (p) naAtividade.add(`${chaveDaUnidade(u)}|${p.usuarioId}`); }
     }
+    // QA-59: o serviço feito antes da data de corte da empresa fica com a conta de antes (nada do passado é refeito)
+    const momento = (u: (typeof unidades)[number]) => (u.atividadeId && u.equipamentoId ? feitoEm.get(`${u.atividadeId}|${u.equipamentoId}`) : null) ?? os.dataConclusao ?? c.agora;
+    const legado = (u: (typeof unidades)[number]) => !!c.equipeDesde && momento(u) < c.equipeDesde;
     if (c.regras.length) for (const u of unidades) {
-      for (const k of comissoesDaUnidade(u, participantesDe(u.atividadeId), c.regras, c.liquida)) {
-        if (ehSemLogin(k.participante.usuarioId)) continue; // defesa: participantesDe já tira quem não tem login
+      const antes = legado(u);
+      for (const k of comissoesDaUnidade(u, participantesDe(u.atividadeId), c.regras, c.liquida, { legado: antes })) {
+        const semLogin = ehSemLogin(k.participante.usuarioId);
+        if (semLogin && antes) continue; // a conta de antes: sem login entrava na divisão e não recebia
         const chave = chaveDoExecutor(os.id, u, k.participante.usuarioId);
         desejadas.set(chave, {
           empresaId: c.empresaId, orcamentoId: null, ordemServicoId: os.id, atividadeId: u.atividadeId, equipamentoId: u.equipamentoId, chave,
-          usuarioId: k.participante.usuarioId, beneficiarioNome: k.participante.nome, papel: "EXECUTOR",
+          // QA-59: sem login, a comissão é do colaborador (sem usuário, no nome dele)
+          usuarioId: semLogin ? null : k.participante.usuarioId, tecnicoId: k.participante.tecnicoId, beneficiarioNome: k.participante.nome, papel: "EXECUTOR",
           itemTipo: u.item.tipo, itemId: u.linhaId, descricao: u.item.descricao, quantidade: u.item.quantidade,
           regraId: k.regra.id, regraDescricao: c.nomeRegra(k.regra), base: k.regra.base, baseValor: k.baseValor, taxa: k.taxa, valor: k.valor,
           parte: k.parte, divisao: k.divisao, quando: c.quandoHoje, liquidaImpostos: c.liquida, criadoEm: c.agora,
@@ -268,7 +267,7 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
 
   const vivas = await tx.comissao.findMany({
     where: { empresaId: c.empresaId, ordemServicoId: os.id },
-    select: { id: true, chave: true, usuarioId: true, valor: true, quando: true, atividadeId: true, equipamentoId: true, itemId: true, lancamentos: { select: { valor: true } } },
+    select: { id: true, chave: true, usuarioId: true, tecnicoId: true, valor: true, quando: true, atividadeId: true, equipamentoId: true, itemId: true, lancamentos: { select: { valor: true } } },
   });
   if (!vivas.length) return r;
 
@@ -285,7 +284,7 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
   const novos: Prisma.ComissaoLancamentoCreateManyInput[] = [];
   for (const v of vivas) {
     const estado = {
-      osViva: viva, qualidade: !!v.chave && (desejadas.has(v.chave) || naAtividade.has(`${chaveDaUnidade({ atividadeId: v.atividadeId, equipamentoId: v.equipamentoId, linhaId: v.itemId ?? "" })}|${v.usuarioId}`)), osConcluida: os.status === "CONCLUIDA", aceite,
+      osViva: viva, qualidade: !!v.chave && (desejadas.has(v.chave) || naAtividade.has(`${chaveDaUnidade({ atividadeId: v.atividadeId, equipamentoId: v.equipamentoId, linhaId: v.itemId ?? "" })}|${pessoaDaComissao(v)}`)), osConcluida: os.status === "CONCLUIDA", aceite,
       fracao: fracaoRecebida(rec.faturas, totalOs), revisao: piorRevisao(revisoes.filter((x) => x.comissaoId === v.id).map((x) => x.situacao)),
     };
     const quando = v.quando as QuandoExecutor;

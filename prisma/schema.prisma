@@ -890,6 +890,9 @@ model Configuracao {
   comissaoExecutorQuando  String  @default("CONCLUSAO_OS") @map("comissao_executor_quando")
   /// COM-2: retorno no mesmo equipamento até N dias depois do serviço põe a comissão do técnico em revisão (0 = desligado)
   comissaoRetornoDias     Int     @default(30) @map("comissao_retorno_dias")
+  /// QA-59: a divisão em equipe (todos os participantes, com ou sem login; regra zero não leva parte) vale para o
+  /// serviço feito a partir deste instante. Antes dele, a conta de antes (nada do passado é refeito). Vazio = sempre
+  comissaoEquipeDesde     DateTime? @default(now()) @map("comissao_equipe_desde")
   /// COM-1.1 — o vencimento da conta a pagar do fechamento (bônus + comissão): DIA_UTIL (o N-º dia útil, seg–sex,
   /// do mês seguinte; padrão 5) | DIA_FIXO (o dia N do mês seguinte; além do fim do mês = o último dia)
   comissaoVencimentoTipo  String  @default("DIA_UTIL") @map("comissao_vencimento_tipo")
@@ -7567,6 +7570,8 @@ model Comissao {
   /// Quem recebe (o vendedor do orçamento na aprovação) e o nome como era
   usuarioId        String?  @map("usuario_id")
   beneficiarioNome String   @map("beneficiario_nome")
+  /// QA-59 (técnico): o colaborador que recebe. É quem identifica o colaborador sem login (usuarioId vazio) na folha
+  tecnicoId        String?  @map("tecnico_id")
   papel            String   @default("VENDEDOR")
   /// SERVICO | PRODUTO, o id da linha do orçamento (sem chave: a linha pode ser refeita) e a descrição como era
   itemTipo         String   @map("item_tipo")
@@ -7598,6 +7603,7 @@ model Comissao {
 
   @@unique([empresaId, chave])
   @@index([empresaId, usuarioId])
+  @@index([empresaId, tecnicoId])
   @@index([orcamentoId])
   @@index([ordemServicoId])
   @@index([contratoId])

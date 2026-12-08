@@ -34,8 +34,6 @@ export interface TelaComissoesDados {
   config: ConfigComissoes;
   opcoes: { pessoas: { id: string; nome: string }[]; cargos: { id: string; nome: string }[]; servicos: { id: string; nome: string }[]; categorias: string[]; tiposOs: { id: string; nome: string }[] };
   tetos: TetoNaTela[];
-  /** QA-59: colaboradores ativos sem login (não recebem comissão de técnico nem entram na divisão) */
-  semLogin?: string[];
 }
 
 const DICA_PRECEDENCIA = `Quando mais de uma regra serve, vale a primeira nesta ordem: ${ORDEM_PRECEDENCIA.map((o, i) => `${i + 1}. ${o}`).join("; ")}. O item manda, a pessoa desempata; peças só valem para as linhas de peça. Exemplo: Ana tem 7% fixo (pessoa + todos os serviços); no item Instalação VRF vale a regra do serviço (3%). Regra não se apaga: desativada, a comissão que já nasceu guarda a regra como era.`;
@@ -44,8 +42,7 @@ const DICA_VENCIMENTO = "A data de vencimento da conta a pagar que o fechamento 
 
 const DICA_EXECUTOR = "A comissão do técnico nasce por equipamento atendido com o relatório completo (checklist, fotos, medições e formulário que a OS pede) e fica Prevista. Ela é liberada no gatilho escolhido. Na % da venda, cada equipamento ganha a parte da linha (valor ÷ equipamentos da OS).";
 const DICA_RETORNO = "Outra OS de um tipo de retorno, no mesmo equipamento, dentro destes dias depois do serviço: a comissão do técnico fica em revisão (não libera) até o encarregado decidir, em Desempenho › Fechamento. Quem registrou o problema no serviço não entra. 0 desliga.";
-const DICA_DIVISAO = "Igual: cada técnico da atividade recebe a mesma parte. Para quem executou: vai para quem marcou o equipamento como feito. % por cargo: pelo cargo de quem estava lá (60/40 entre Técnico e Ajudante, por exemplo). Pelas horas de cada um: proporcional às horas de cada técnico presente na atividade (sem horas registradas, parte igual). Quem não tem login não recebe e não entra na divisão: a parte fica com os outros.";
-const DICA_SEM_LOGIN = "A comissão é paga ao login do colaborador (o mesmo e-mail na ficha e no usuário). Quem não tem login fica fora da divisão: com Rafael (com login) e Diego (sem login) na mesma OS, Rafael recebe a comissão inteira. Para Diego receber, crie o acesso dele em Usuários ou na ficha do colaborador. A comissão que já nasceu não muda.";
+const DICA_DIVISAO = "Igual: cada técnico da atividade recebe a mesma parte. Para quem executou: vai para quem marcou o equipamento como feito. % por cargo: pelo cargo de quem estava lá (60/40 entre Técnico e Ajudante, por exemplo). Pelas horas de cada um: proporcional às horas de cada técnico presente na atividade (sem horas registradas, parte igual). Quem fez sozinho recebe tudo. Entra na divisão quem participou da atividade, com ou sem login; quem não tem regra, ou tem regra zero, não recebe e a parte vai para os outros.";
 const DICA_TETO = "O máximo de comissão por mês. O teto da pessoa vence o do cargo. O que passar fica para o mês seguinte (não se perde).";
 const DICA_CONTRATO = "Regras com \"Sobre: Contratos\". A comissão é do vendedor do contrato e nasce prevista quando o contrato vira Ativo. Cada mensalidade recebida dentro da janela libera a parte dela; o valor fixo sai com a 1ª mensalidade recebida. Contrato cancelado ou suspenso para de gerar dali em diante; mensalidade estornada estorna a comissão dela. Contratos de antes não geram nada.";
 const DICA_MESES = "Conta a partir do 1º mês do contrato. 0 = enquanto o contrato estiver ativo.";
@@ -283,12 +280,6 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
               </li>
             ))}
           </ul>
-        )}
-        {temExecutor && (dados.semLogin?.length ?? 0) > 0 && (
-          <p className="flex items-start gap-1.5 text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" data-comissao-sem-login>
-            <span>Sem login, não recebem comissão nem entram na divisão: {dados.semLogin!.join(", ")}.</span>
-            <Dica rotulo="Colaborador sem login" texto={DICA_SEM_LOGIN} />
-          </p>
         )}
       </section>
 

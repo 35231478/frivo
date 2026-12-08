@@ -15,7 +15,7 @@ import { ultimosCustos } from "@/lib/estoque/custo";
 import { valorDesconto } from "@/lib/orcamentos/calculo";
 import {
   VENDA_VIVA, alvoLiberado, liberacaoPorMes, baseDaFracao, vendaTodaFaturada, ateOFimDaCompetencia, dentroDaCompetencia, inicioDaCompetenciaBR, fimDaCompetenciaBR, chaveDaRegra, dataDeEmissao, lerVencimento, faturaFoiCancelada, fracaoEmitidaNoPeriodo, ultimaEmissaoNoPeriodo, vendaComFaturaCancelada, type FaturaDaVenda, comissoesDaVenda, entradasDaFatura, fracaoRecebidaNoPeriodo, inicioDaCompetencia, vistaPadrao, comissoesPorPessoa, descricaoDaRegra, fimDaCompetencia, fracaoRecebida, itensDaVenda, noPeriodo,
-  movimentoNecessario, round2, situacaoDaComissao, type QuandoExecutor, type EntradaDaVenda, type FaturaRecebida, type Quando, type Vista, type RegraComissao, type normalizarRegra,
+  movimentoNecessario, round2, situacaoDaComissao, chaveDaPessoa, type QuandoExecutor, type EntradaDaVenda, type FaturaRecebida, type Quando, type Vista, type RegraComissao, type normalizarRegra,
 } from "./regras";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -492,12 +492,19 @@ export async function movimentosAbertos(empresaId: string, competencia: string, 
   const movs = await db.comissaoLancamento.findMany({
     // PJ4.2b (decisão 3): o fim do mês em Brasília (o dia civil 1º seguinte fica para o mês seguinte)
     where: { empresaId, fechamentoId: null, data: ateOFimDaCompetencia(competencia) },
-    select: { id: true, usuarioId: true, valor: true, comissaoId: true, comissao: { select: { beneficiarioNome: true } } },
+    select: { id: true, usuarioId: true, valor: true, comissaoId: true, comissao: { select: { beneficiarioNome: true, tecnicoId: true } } },
   });
   const pessoas = new Map<string, Awaited<ReturnType<typeof colaboradorDoUsuario>>>();
   for (const uid of new Set(movs.map((m) => m.usuarioId).filter(Boolean) as string[])) pessoas.set(uid, await colaboradorDoUsuario(empresaId, uid, db));
+  // QA-59: o colaborador sem login recebe pela ficha (a comissão dele guarda o colaborador)
+  const semLogin = [...new Set(movs.filter((m) => !m.usuarioId && m.comissao.tecnicoId).map((m) => m.comissao.tecnicoId!))];
+  const fichas = new Map((semLogin.length ? await db.tecnico.findMany({ where: { empresaId, id: { in: semLogin } }, select: { id: true, nome: true, cargoId: true } }) : []).map((t) => [t.id, t]));
   return movs.map((m) => {
-    const p = m.usuarioId ? pessoas.get(m.usuarioId) : null;
+    if (!m.usuarioId) {
+      const t = m.comissao.tecnicoId ? fichas.get(m.comissao.tecnicoId) : undefined;
+      return { id: m.id, usuarioId: null, nome: t?.nome ?? m.comissao.beneficiarioNome, tecnicoId: t?.id ?? null, valor: num(m.valor), comissaoId: m.comissaoId, cargoId: t?.cargoId ?? null };
+    }
+    const p = pessoas.get(m.usuarioId);
     return { id: m.id, usuarioId: m.usuarioId, nome: p?.nome ?? m.comissao.beneficiarioNome, tecnicoId: p?.tecnicoId ?? null, valor: num(m.valor), comissaoId: m.comissaoId, cargoId: p?.cargoId ?? null };
   });
 }
@@ -511,14 +518,15 @@ export interface ExcedenteDoMes extends Excedente { comissaoId: string }
  */
 export function comissoesDoMes(movs: readonly MovimentoAberto[], tetos: readonly TetoComissao[] = []) {
   const todas = comissoesPorPessoa(movs);
-  const quem = new Set(todas.map((p) => p.usuarioId));
-  const ids = movs.filter((m) => m.usuarioId && quem.has(m.usuarioId)).map((m) => m.id);
+  // QA-59: a pessoa é o login ou, sem login, o colaborador
+  const quem = new Set(todas.map((p) => p.chave));
+  const ids = movs.filter((m) => quem.has(chaveDaPessoa(m) ?? "")).map((m) => m.id);
   if (!tetos.length) return { pessoas: todas, ids, excedentes: [] as ExcedenteDoMes[] };
-  const cargoDe = new Map(movs.filter((m) => m.usuarioId).map((m) => [m.usuarioId!, m.cargoId]));
+  const cargoDe = new Map(movs.filter((m) => chaveDaPessoa(m)).map((m) => [chaveDaPessoa(m)!, m.cargoId]));
   const { pessoas, excedentes } = aplicarTetos(todas, tetos, cargoDe);
   return {
     pessoas, ids,
-    excedentes: excedentes.map((e) => ({ ...e, comissaoId: movs.find((m) => m.usuarioId === e.usuarioId && m.valor > 0)!.comissaoId })),
+    excedentes: excedentes.map((e) => ({ ...e, comissaoId: movs.find((m) => chaveDaPessoa(m) === e.chave && m.valor > 0)!.comissaoId })),
   };
 }
 
@@ -662,6 +670,8 @@ export interface VendaNoRelatorio {
   /** O orçamento (vendedor) ou "os:<id>" (técnico, COM-2) */
   chave: string;
   orcamentoId: string | null; codigo: string; nome: string; cliente: string; data: string; valor: number;
+  /** QA-59: a OS dividida entre mais de uma pessoa — quem entrou na divisão e quanto */
+  equipe?: { nome: string; valor: number }[];
 }
 export interface PessoaNoRelatorio { usuarioId: string | null; nome: string; valor: number; vendas: VendaNoRelatorio[] }
 export interface RelatorioComissoes { competencia: string; vista: Vista; quando: Quando; pessoas: PessoaNoRelatorio[]; total: number }
@@ -694,7 +704,7 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
       } : {}),
     },
     select: {
-      orcamentoId: true, ordemServicoId: true, usuarioId: true, beneficiarioNome: true, valor: true, criadoEm: true,
+      orcamentoId: true, ordemServicoId: true, usuarioId: true, tecnicoId: true, beneficiarioNome: true, valor: true, criadoEm: true,
       orcamento: { select: { codigo: true, nome: true, totalGeral: true, cliente: { select: { nome: true } } } },
       ordemServico: { select: { numero: true, chamadoNumero: true, cliente: { select: { nome: true } }, itensOrcamento: { select: { valorTotal: true } } } },
     },
@@ -711,7 +721,8 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
         cliente: c.ordemServico?.cliente.nome ?? "", total: (c.ordemServico?.itensOrcamento ?? []).reduce((s, l) => s + num(l.valorTotal), 0),
       };
     const ven = porVenda.get(chave) ?? { o: origem, data: c.criadoEm, porPessoa: new Map() };
-    const k = c.usuarioId ?? `nome:${c.beneficiarioNome}`;
+    // QA-59: sem login, a pessoa é o colaborador (no nome dele)
+    const k = chaveDaPessoa(c) ?? `nome:${c.beneficiarioNome}`;
     const p = ven.porPessoa.get(k) ?? { nome: c.beneficiarioNome, usuarioId: c.usuarioId, valor: 0 };
     p.valor += num(c.valor);
     ven.porPessoa.set(k, p);
@@ -735,12 +746,13 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
       data = ultimaEmissaoNoPeriodo(fs, ini, fim) ?? data;
     }
     // EMISSÃO do técnico (COM-2): a consulta já trouxe só as nascidas no mês, inteiras
-    for (const [k, p] of ven.porPessoa) {
-      const valor = round2(p.valor * fator);
-      if (valor <= 0) continue;
+    const partes = [...ven.porPessoa].map(([k, p]) => ({ k, p, valor: round2(p.valor * fator) })).filter((x) => x.valor > 0);
+    // QA-59: a OS do técnico dividida entre mais de um: quem entrou na divisão e quanto (a mesma lista em cada um)
+    const equipe = ven.o.osId && partes.length > 1 ? partes.map((x) => ({ nome: x.p.nome, valor: x.valor })).sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR")) : undefined;
+    for (const { k, p, valor } of partes) {
       const linha = pessoas.get(k) ?? { usuarioId: p.usuarioId, nome: p.nome, valor: 0, vendas: [] };
       linha.valor = round2(linha.valor + valor);
-      linha.vendas.push({ chave, orcamentoId: ven.o.orcamentoId, codigo: ven.o.codigo, nome: ven.o.nome, cliente: ven.o.cliente, data: data.toISOString(), valor });
+      linha.vendas.push({ chave, orcamentoId: ven.o.orcamentoId, codigo: ven.o.codigo, nome: ven.o.nome, cliente: ven.o.cliente, data: data.toISOString(), valor, ...(equipe ? { equipe } : {}) });
       pessoas.set(k, linha);
     }
   }
@@ -852,8 +864,8 @@ export const MSG_REFERENCIA = "Pessoa, cargo ou serviço não encontrado nesta e
 
 /** A tela de Comissões: as regras (com os nomes), a configuração da empresa e as opções dos seletores */
 export async function telaDeComissoes(empresaId: string) {
-  const { tetosDaEmpresa, colaboradoresSemLogin } = await import("./executor-server");
-  const [regras, cfg, pessoas, cargos, servicos, tiposOs, tiposRetorno, tetos, semLogin] = await Promise.all([
+  const { tetosDaEmpresa } = await import("./executor-server");
+  const [regras, cfg, pessoas, cargos, servicos, tiposOs, tiposRetorno, tetos] = await Promise.all([
     prisma.comissaoRegra.findMany({
       where: { empresaId }, orderBy: [{ ativo: "desc" }, { criadoEm: "asc" }],
       select: {
@@ -868,7 +880,6 @@ export async function telaDeComissoes(empresaId: string) {
     prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     prisma.desempenhoTipoRetorno.findMany({ where: { empresaId }, select: { tipoOsId: true } }),
     tetosDaEmpresa(empresaId),
-    colaboradoresSemLogin(empresaId),
   ]);
   const categorias = [...new Set(servicos.map((s) => s.categoria?.trim()).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "pt-BR"));
   return {
@@ -889,8 +900,6 @@ export async function telaDeComissoes(empresaId: string) {
     },
     opcoes: { pessoas, cargos, servicos: servicos.map((s) => ({ id: s.id, nome: s.nome })), categorias, tiposOs },
     tetos,
-    // QA-59: quem não tem login não recebe comissão de técnico nem entra na divisão
-    semLogin,
   };
 }
 
