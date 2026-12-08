@@ -242,18 +242,74 @@ export interface FiltrosDespesas {
   comSinal?: boolean;
   /** Calcula o contexto e os sinais (a tela do escritório) */
   contexto?: boolean;
+  /** FIN-92: a página pedida (sem: as 500 mais recentes, como antes) */
+  skip?: number; take?: number;
+}
+
+/** O where da lista, sem a situação e sem o "com alerta" (que sai do contexto calculado) */
+function whereDespesas(empresaId: string, f: FiltrosDespesas): Prisma.DespesaCampoWhereInput {
+  const periodo = periodoDiaCivil(f.de, f.ate);
+  const osBusca = (f.os ?? "").trim();
+  return {
+    empresaId, ...(f.osId && { ordemServicoId: f.osId }),
+    ...(f.tecnicoId && { tecnicoId: f.tecnicoId }), ...(f.categoria && { categoria: f.categoria }), ...(periodo && { data: periodo }),
+    ...(osBusca && { ordemServico: { OR: [{ numero: { contains: osBusca, mode: "insensitive" as const } }, { chamadoNumero: { contains: osBusca, mode: "insensitive" as const } }] } }),
+  };
+}
+const comStatus = (w: Prisma.DespesaCampoWhereInput, s?: StatusDespesa | "TODAS"): Prisma.DespesaCampoWhereInput =>
+  s && s !== "TODAS" ? { ...w, status: s } : w;
+
+/** O "com alerta" sai do contexto calculado de cada despesa: com ele ligado, a lista é montada inteira até este teto e paginada aqui */
+export const LIMITE_COM_ALERTA = 2000;
+
+/** Quantas e quanto em cada situação, com os mesmos filtros da lista (menos a situação); `aReembolsar`: as a aprovar pagas do bolso */
+export interface SituacoesDespesas { PENDENTE: { q: number; v: number }; APROVADA: { q: number; v: number }; RECUSADA: { q: number; v: number }; TODAS: { q: number; v: number }; aReembolsar: number }
+
+function somarSituacoes(l: { status: string; pagamento: string; q: number; v: number }[]): SituacoesDespesas {
+  const r: SituacoesDespesas = { PENDENTE: { q: 0, v: 0 }, APROVADA: { q: 0, v: 0 }, RECUSADA: { q: 0, v: 0 }, TODAS: { q: 0, v: 0 }, aReembolsar: 0 };
+  const cent = (n: number) => Math.round(n * 100);
+  for (const x of l) {
+    for (const k of [x.status, "TODAS"] as const) {
+      const alvo = r[k as keyof Omit<SituacoesDespesas, "aReembolsar">];
+      if (!alvo) continue;
+      alvo.q += x.q; alvo.v = (cent(alvo.v) + cent(x.v)) / 100;
+    }
+    if (x.status === "PENDENTE" && x.pagamento === "PROPRIO") r.aReembolsar = (cent(r.aReembolsar) + cent(x.v)) / 100;
+  }
+  return r;
+}
+
+/**
+ * FIN-92: a lista do escritório paginada no servidor (antes parava em 500, sem aviso), com o total e os números de cada
+ * situação para os cards (FIN-90), todos com os mesmos filtros. O "com alerta" depende do contexto de cada despesa:
+ * ligado, a conta é feita sobre as até LIMITE_COM_ALERTA mais recentes.
+ */
+export async function paginaDespesas(empresaId: string, f: FiltrosDespesas, pagina: number, por: number) {
+  const skip = Math.max(0, (pagina - 1) * por);
+  if (f.comSinal !== undefined) {
+    const todas = await listarDespesas(empresaId, { ...f, status: "TODAS", contexto: true, take: LIMITE_COM_ALERTA });
+    const daSituacao = f.status && f.status !== "TODAS" ? todas.filter((d) => d.status === f.status) : todas;
+    return {
+      despesas: daSituacao.slice(skip, skip + por), total: daSituacao.length,
+      situacoes: somarSituacoes(todas.map((d) => ({ status: d.status, pagamento: d.pagamento, q: 1, v: d.valor }))),
+    };
+  }
+  const w = whereDespesas(empresaId, f);
+  const [despesas, total, grupos] = await Promise.all([
+    listarDespesas(empresaId, { ...f, skip, take: por }),
+    prisma.despesaCampo.count({ where: comStatus(w, f.status) }),
+    prisma.despesaCampo.groupBy({ by: ["status", "pagamento"], where: w, _count: { _all: true }, _sum: { valor: true } }),
+  ]);
+  return {
+    despesas, total,
+    situacoes: somarSituacoes(grupos.map((g) => ({ status: g.status, pagamento: g.pagamento, q: g._count._all, v: Number(g._sum.valor ?? 0) }))),
+  };
 }
 
 export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {}): Promise<DespesaEscritorio[]> {
-  const periodo = periodoDiaCivil(f.de, f.ate);
-  const osBusca = (f.os ?? "").trim();
   const l = await prisma.despesaCampo.findMany({
-    where: {
-      empresaId, ...(f.status && f.status !== "TODAS" && { status: f.status }), ...(f.osId && { ordemServicoId: f.osId }),
-      ...(f.tecnicoId && { tecnicoId: f.tecnicoId }), ...(f.categoria && { categoria: f.categoria }), ...(periodo && { data: periodo }),
-      ...(osBusca && { ordemServico: { OR: [{ numero: { contains: osBusca, mode: "insensitive" as const } }, { chamadoNumero: { contains: osBusca, mode: "insensitive" as const } }] } }),
-    },
-    orderBy: [{ data: "desc" }, { criadoEm: "desc" }], take: 500,
+    where: comStatus(whereDespesas(empresaId, f), f.status),
+    orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], skip: f.skip, take: f.take ?? 500,
     select: {
       id: true, categoria: true, valor: true, data: true, pagamento: true, descricao: true, status: true, motivoRecusa: true, decididoPorId: true, decididoEm: true, criadoEm: true,
       antecipadaEm: true, antecipacaoMotivo: true,
@@ -285,6 +341,11 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
   });
   if (f.comSinal === undefined) return linhas;
   return linhas.filter((d) => (d.contexto?.sinais.length ?? 0) > 0 === f.comSinal);
+}
+
+/** Quantas o colaborador excluiu pelo app nos últimos 90 dias (o número do filtro "Excluídas pelo colaborador") */
+export async function contarExcluidas(empresaId: string): Promise<number> {
+  return prisma.despesaCampoHistorico.count({ where: { empresaId, acao: "EXCLUIDA", criadoEm: { gte: new Date(Date.now() - 90 * 86_400_000) } } });
 }
 
 /** D7 — as excluídas pelo colaborador nos últimos 90 dias (a trilha), da mais recente */
