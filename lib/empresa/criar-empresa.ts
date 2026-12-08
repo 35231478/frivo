@@ -23,20 +23,9 @@ import { criarModeloPadrao } from "@/lib/projetos/servidor";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-export const novaEmpresaSchema = z.object({
-  razaoSocial: z.string().trim().min(2, "Informe a razão social.").max(200),
-  nomeFantasia: z.string().trim().max(200).optional().nullable(),
-  cnpj: z.string().trim().refine(cnpjValido, "CNPJ inválido."),
-  email: z.string().trim().toLowerCase().email("E-mail da empresa inválido.").max(200),
-  telefone: z.string().trim().max(40).optional().nullable(),
-  admin: z.object({
-    nome: z.string().trim().min(2, "Informe o nome do administrador.").max(120),
-    email: z.string().trim().toLowerCase().email("E-mail do administrador inválido.").max(200),
-    senha: z.string().superRefine((s, ctx) => { const p = problemaSenha(s); if (p) ctx.addIssue({ code: "custom", message: p }); }),
-  }).strict(),
-}).strict();
-
-export type NovaEmpresa = z.infer<typeof novaEmpresaSchema>;
+// A regra do formulário mora em ./nova-empresa-regras (pura: o navegador usa a mesma)
+export { novaEmpresaSchema, type NovaEmpresa } from "@/lib/empresa/nova-empresa-regras";
+import { novaEmpresaSchema, type NovaEmpresa } from "@/lib/empresa/nova-empresa-regras";
 
 /** CNPJ gravado como no restante do sistema: 00.000.000/0000-00 */
 export const formatarCnpj = (s: string) => digitos(s).replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");

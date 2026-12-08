@@ -22,9 +22,6 @@ export default async function ContasReceberPage({
   if (!pode(session!.user!.permissoes, "financeiro", "contasReceber", session!.user!.role)) redirect("/sem-permissao");
   const empresaId = session!.user!.empresaId;
 
-  // PREVISTO não vira ATRASADO (C6/F5) — regra única em marcarContasReceberVencidas
-  await marcarContasReceberVencidas(empresaId);
-
   const agora = new Date();
   // Período (padrão da casa) pelo VENCIMENTO: mês com ‹ ›, intervalo ou todo o período — na URL
   const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
@@ -40,14 +37,20 @@ export default async function ContasReceberPage({
       _sum: { valor: true, valorRecebido: true, valorPerda: true }, _count: true,
     });
 
-  const [total, somaFiltrada, abertoAgg, aggCards, clientes, categorias, integracao, empresa] = await Promise.all([
+  // FIN-23: marcar as vencidas não segura mais a leitura (ia antes, em fila). A lista, os cards e os filtros já
+  // tratam a A_RECEBER de vencimento passado como vencida (condStatusVisualReceber, statusVisualReceber); a marca
+  // no banco é para as outras telas. PREVISTO não vira ATRASADO (C6/F5): regra única em marcarContasReceberVencidas.
+  const [, total, somaFiltrada, abertoAgg, aggCards, clientes, categorias, integracao, empresa] = await Promise.all([
+    marcarContasReceberVencidas(empresaId),
     prisma.contaReceber.count({ where }),
     // A renegociada não soma de novo (o saldo dela está nas cobranças da renegociação, que estão na lista)
     prisma.contaReceber.aggregate({ where: { AND: [where, { status: { not: "RENEGOCIADO" } }] }, _sum: { valor: true } }),
     // O que falta receber no filtro (só as abertas, pelo saldo)
     prisma.contaReceber.aggregate({ where: { AND: [where, { status: { in: ["PREVISTO", "A_RECEBER", "ATRASADO"] } }] }, _sum: { valor: true, valorRecebido: true } }),
     Promise.all(CARDS_PERIODO_RECEBER.map(soma)),
-    prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
+    // FIN-23: o filtro oferece os clientes que têm conta a receber (não todos os clientes ativos); a troca de
+    // cliente na edição pesquisa no cadastro (ClienteCombobox)
+    prisma.cliente.findMany({ where: { empresaId, contasReceber: { some: { excluidaEm: null } } }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
     // Todas (ativas e inativas): a cor das contas antigas não some e a edição mostra a categoria atual;
     // o SeletorCadastro só oferece as ativas para nova escolha
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
@@ -152,7 +155,7 @@ export default async function ContasReceberPage({
       filtros={{
         q: sp.q ?? "", card: sp.card === "A_RECEBER" ? "A_VENCER" : sp.card ?? "", clienteId: sp.clienteId ?? "", categoria: sp.categoria ?? "",
         forma: sp.forma ?? "", banco: sp.banco ?? "", valorMin: sp.valorMin ?? "", valorMax: sp.valorMax ?? "",
-        vencDe: sp.vencDe ?? "", vencAte: sp.vencAte ?? "", status: sp.status ?? "", conta: sp.conta ?? "",
+        vencDe: sp.vencDe ?? "", vencAte: sp.vencAte ?? "", status: sp.status ?? "", conta: sp.conta ?? "", cancelados: sp.cancelados ?? "",
       }}
     />
   );

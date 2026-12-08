@@ -16,6 +16,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { calcularAmbiente, preOrcamento } from "@/lib/leads/btu";
+import { ligar } from "../util/modulos-pg";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_lead_site_${process.pid}`;
@@ -110,7 +111,15 @@ describe.skipIf(!URL_PG)("Lead do site (PostgreSQL real)", () => {
     expect(await prisma.orcamento.count({ where: { empresaId: "e2" } })).toBe(0);
   });
 
+  it("QA-06: sem o módulo \"Leads do site\" (nasce desligado) a tela manda para Sem permissão e o sino não conta", async () => {
+    const LeadsPage = (await import("@/app/(dashboard)/leads-site/page")).default;
+    await expect(LeadsPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("modulo=leadsSite");
+    const { GET } = await import("@/app/api/alertas/route");
+    expect((await (await GET()).json()).leadsSite).toBe(0);
+  });
+
   it("aparece na tela \"Leads do site\" e o sino conta o lead novo (só para quem vê orçamentos)", async () => {
+    await ligar(prisma, "e1", "leadsSite");
     const LeadsPage = (await import("@/app/(dashboard)/leads-site/page")).default;
     const html = renderToStaticMarkup(await LeadsPage({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("Maria Silva");

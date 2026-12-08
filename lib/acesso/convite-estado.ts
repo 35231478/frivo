@@ -91,6 +91,15 @@ export const ROTULO_SITUACAO: Record<SituacaoAcesso, string> = {
   BLOQUEADO: "Bloqueado",
 };
 
+/**
+ * QA-03: o rótulo que a pessoa vê. Convite valendo cujo e-mail não saiu (empresa sem e-mail configurado, falha no envio
+ * ou "só o link") é "Convite criado" — "Convite enviado" só quando o e-mail foi mesmo.
+ */
+export function rotuloDaSituacao(e: { situacao: SituacaoAcesso; convite?: { emailEnviado?: boolean } | null }): string {
+  if (e.situacao === "CONVITE_ENVIADO" && e.convite && !e.convite.emailEnviado) return "Convite criado";
+  return ROTULO_SITUACAO[e.situacao];
+}
+
 /** O texto do WhatsApp (e do "Copiar link"): o link e a validade — NUNCA uma senha. */
 export function mensagemDoConvite(d: { nome: string; empresa?: string | null; link: string; expiraEm: Date | string }): string {
   const primeiro = d.nome.trim().split(/\s+/)[0] || d.nome;
