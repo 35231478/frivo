@@ -13,6 +13,7 @@ import { configArt } from "@/lib/arts/art-server";
 import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, situacaoDoTermino, textoDias, type SituacaoArt, type TipoArt } from "@/lib/arts/art";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
 import { descricaoEquipamento } from "@/lib/equipamento-descricao";
+import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { formatarData } from "@/lib/utils";
 import { VendedorTravado } from "@/components/comissoes/vendedor-travado";
 import { PlanosManutencaoDoContrato } from "@/components/pmoc/pmoc-do-contrato";
@@ -79,7 +80,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
     equipamentos: veEquipamentos
       ? equipamentos.filter((e) => e.unidadeId === un.id).slice(0, LIMITE_EQUIPAMENTOS).map((e) => ({
           id: e.id, rotulo: rotuloDoEquipamento(e), descricao: descricaoEquipamento(e),
-          ambiente: [e.setor, e.localizacao].map((v) => v?.trim()).filter(Boolean).join(" · ") || null,
+          ambiente: setorESala(e),
         }))
       : null,
   }));

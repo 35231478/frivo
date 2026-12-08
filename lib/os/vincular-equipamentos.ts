@@ -1,5 +1,6 @@
 import { comparaNatural } from "@/lib/utils";
 import { nomeComFabricante } from "@/lib/equipamento-descricao";
+import { setorESala } from "@/lib/equipamento/rotulo-sala";
 
 /** Equipamento como chega de `/api/equipamentos?resumo=1` (o que a gaveta da Nova OS precisa). */
 export interface EquipamentoResumo {
@@ -26,7 +27,7 @@ export function detalheEquipamento(e: EquipamentoResumo, comLocal: boolean): str
   return [
     e.tipoEquipamento?.nome,
     e.capacidade, e.potencia,
-    [e.setor, e.localizacao].filter(Boolean).join(" / ") || null,
+    setorESala(e, " / "),
     e.patrimonio && `TAG ${e.patrimonio}`,
     comLocal && e.unidade?.nome,
   ].filter(Boolean).join(" · ");
