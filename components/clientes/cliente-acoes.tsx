@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Pencil, Eye } from "lucide-react";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
+import { VisualizacaoRapidaCliente } from "@/components/clientes/visualizacao-rapida";
 
 /**
  * Ações da linha de cliente na lista, no padrão das outras listas: ícones discretos na própria linha
@@ -11,6 +12,8 @@ import { InativarRegistro } from "@/components/ui/inativar-registro";
  *
  * Não há tela de detalhes separada: a ficha do cliente é a tela de edição, que abre somente leitura
  * para quem não pode editar. Por isso o ícone é o lápis (com permissão) ou o olho (sem).
+ *
+ * O primeiro ícone abre a visualização rápida (gaveta com contatos, locais, OS em aberto e contratos), sem sair da lista.
  *
  * Inativar/Reativar é o botão padrão dos cadastros (InativarRegistro): a mesma confirmação da ficha,
  * com o que continua andando (contratos, OS, cobranças) antes de confirmar.
@@ -28,6 +31,7 @@ export function ClienteAcoes({ id, nome, ativo = true }: { id: string; nome?: st
   const btn = "p-1.5 rounded text-ink-muted hover:text-primary-600 hover:bg-primary-50 transition-colors disabled:opacity-50";
   return (
     <span className="inline-flex items-center justify-end gap-0.5" data-acoes-cliente={id}>
+      <VisualizacaoRapidaCliente id={id} nome={alvo} />
       <Link href={fichaHref} aria-label={`${podeEditar ? "Editar" : "Ver"} ${alvo}`} title={podeEditar ? "Editar" : "Ver"} className={btn} data-abrir-cliente>
         {podeEditar ? <Pencil className="w-4 h-4" aria-hidden /> : <Eye className="w-4 h-4" aria-hidden />}
       </Link>
