@@ -16,6 +16,7 @@ import { FolhaCorrigirEquipamento } from "@/components/tecnico/corrigir-equipame
 import { LeitorEtiqueta } from "@/components/tecnico/leitor-etiqueta";
 import { LinhaAtendimento } from "@/components/tecnico/qr-equipamento";
 import { useTecnico } from "@/components/tecnico/contexto";
+import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
 import { linhaDoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { ehUnidadeExterna } from "@/lib/equipamento-externa";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
@@ -54,7 +55,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
   x?: ExecucaoTela; r?: RetratoAtividade; registrar?: (ops: NovaOperacao[]) => Promise<void>; endereco?: string | null;
   onFechar: () => void;
 }) {
-  const { config } = useTecnico();
+  const { config, usuario } = useTecnico();
   // A ficha da condensadora abre por cima da do equipamento (o voltar volta para ela)
   const [pilha, setPilha] = useState<string[]>([e.id]);
   const atualId = pilha[pilha.length - 1];
@@ -84,7 +85,8 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
   // antigo: a conversa
   const podeCorrigir = !!x && !!registrar && r?.correcao !== null;
   const folhaCorrigir = podeGravar && !!r?.correcao && atual.marca !== undefined;
-  const cadastroEmCampo = config.cadastrarEquipamento && r?.modulos?.equipamentos !== false;
+  // P-05: a foto do cadastro e a etiqueta são do cadastro em campo (a empresa liga e o perfil tem Equipamentos › Criar)
+  const cadastroEmCampo = cadastroNoAparelho(config, usuario) && r?.modulos?.equipamentos !== false;
   const podeFoto = podeGravar && cadastroEmCampo && !!ficha;
   const podeLerEtiqueta = podeGravar && !!r && cadastroEmCampo && faltando(tecnicos).includes("serie");
 
