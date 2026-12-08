@@ -1498,7 +1498,7 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     expect(texto($("[data-aba=equipamentos] [data-atendidos]"))).toBe("0 de 2");
   });
 
-  it("(1) a Rota só antes de iniciar; em andamento ela sai da barra; 'Detalhes' é um ícone pequeno", async () => {
+  it("(1) e P-19: a Rota antes de iniciar e também em andamento (antes ela saía da barra); 'Detalhes' é um ícone pequeno", async () => {
     await abrirOs("aA");
     expect($("[data-topo-os] [data-rota]")).not.toBeNull(); // agendada (chegou, ainda não iniciou no servidor)
     const det = $("[data-topo-os] [data-abrir-detalhes]")!;
@@ -1507,8 +1507,10 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     act(() => root.unmount()); caixa.remove();
     ajustarRetrato = (r) => ({ ...r, execucao: { ...r.execucao, atividade: { ...r.execucao.atividade, status: "EM_ANDAMENTO" } } }) as RetratoAtividade;
     await abrirOs("aB");
-    expect($("[data-topo-os] [data-rota]")).toBeNull();
-    expect([...$$("[data-topo-os] [data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Ligar"]);
+    expect($("[data-topo-os] [data-rota]")!.getAttribute("href")).toContain("google.com/maps/dir/");
+    expect([...$$("[data-topo-os] [data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Rota", "Ligar"]);
+    // g2-08: cada ação com a largura de um terço (duas ações, dois terços)
+    expect($("[data-topo-os] [data-acoes-topo]")!.className).toContain("w-2/3");
   });
 
   it("(19) a barra fina do topo: voltar ao Meu dia, o chat da OS e, depois de rolar, 'Tipo de OS · OS-0000'", async () => {

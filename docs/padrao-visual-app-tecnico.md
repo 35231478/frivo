@@ -127,7 +127,7 @@ Substitui o que acima diz o contrário.
   - o "Meu dia" da barra de baixo volta à lista, que reabre na mesma rolagem;
   - o gesto de voltar segue o histórico do app;
   - sair com texto digitado e não gravado pergunta antes.
-- **Topo da OS**: Rota só antes de iniciar; Detalhes é um ícone; "O que fazer" aparece inteiro.
+- **Topo da OS**: Rota antes de iniciar e em andamento; Detalhes é um ícone; "O que fazer" aparece inteiro.
 - **Lista de equipamentos**: pendentes em cima, concluídos e não atendidos no fim; a barra com o número
   ("2 de 3").
 - **Rodapé da OS**: a câmera rápida fica no rodapé (não cobre linhas); "Próximo equipamento" só na aba

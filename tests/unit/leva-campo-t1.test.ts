@@ -119,10 +119,11 @@ describe("T1 (defeito): o prazo escrito de um jeito só", () => {
   });
 });
 
-describe("T1 (1): a Rota só antes de começar", () => {
-  it("agendada tem Rota; em andamento, concluída ou cancelada, não", () => {
+describe("T1 (1) e P-19: a Rota antes de começar e com a OS em andamento", () => {
+  it("agendada e em andamento têm Rota; concluída ou cancelada, não", () => {
     expect(rotaNoTopo("AGENDADA")).toBe(true);
-    for (const s of ["EM_ANDAMENTO", "CONCLUIDA", "CANCELADA"]) expect(rotaNoTopo(s), s).toBe(false);
+    expect(rotaNoTopo("EM_ANDAMENTO")).toBe(true);
+    for (const s of ["CONCLUIDA", "CANCELADA"]) expect(rotaNoTopo(s), s).toBe(false);
   });
 });
 
