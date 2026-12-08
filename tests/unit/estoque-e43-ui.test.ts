@@ -77,6 +77,8 @@ describe("E4.3 — tela de devolução da OS", () => {
     const { DevolucaoOs } = await import("@/components/estoque/devolucao-os");
     await montar(createElement(DevolucaoOs, { inicial: { os: OS, materiais: INICIAIS, resumo: resumoSeparacao(INICIAIS) } as any }));
     expect($("[data-devolucao-os]")!.getAttribute("data-a-devolver-total")).toBe("2");
+    // QA-46: o título sem o "·" solto
+    expect(txt($("h1"))).toBe("Devolver material da OS-2026-9264");
     expect(txt($("[data-resumo-devolucao]"))).toBe("2 sobras a devolver");
     expect($$("[data-lista-devolucao] [data-material-dev]").map((l) => [l.getAttribute("data-a-devolver"), txt(l.querySelector("[data-qtd-devolver]")), (l.querySelector("[data-marcar]") as HTMLInputElement | null)?.checked ?? null]))
       .toEqual([["2", "Devolver 2 m", true], [null, "", null], ["0.5", "Devolver 0,5 kg", true]]);
@@ -95,7 +97,7 @@ describe("E4.3 — tela de devolução da OS", () => {
     expect((linha("mGas").querySelector("[data-marcar]") as HTMLInputElement).checked).toBe(true);
     await clicar($('[data-acao="confirmar-devolucao"]'));
     expect(posts().at(-1)).toEqual({ materiais: ["mGas"] });
-    expect(txt($("[data-prestado]"))).toBe("Material prestado contas");
+    expect(txt($("[data-prestado]"))).toBe("Contas prestadas");
     expect($('[data-acao="confirmar-devolucao"]')).toBeNull();
     expect(txt(document.body)).toContain("Nada a devolver nesta OS.");
     // Desfazer o tubo: confirma (perigo) e manda o DELETE; volta a consumido com a sobra pendente
@@ -130,13 +132,13 @@ describe("E4.3 — 'Material da OS' na central", () => {
     { id: "mTubo", produtoId: "tubo", descricao: "Tubo de cobre 1/4", unidade: "m", quantidade: "5", quantidadeSeparada: "5", quantidadeConsumida: "3", quantidadeDevolvida: "2", estadoSeparacao: "DEVOLVIDO", separadoEm: "2026-11-07T12:00:00.000Z", separadoPor: { nome: "Zé" }, consumidoEm: "2026-11-07T15:00:00.000Z", consumidoPor: { nome: "Carlos" }, devolvidoEm: "2026-11-08T09:00:00.000Z", devolvidoPor: { nome: "Zé do Almoxarifado" }, kitNome: null },
     { id: "mCap", produtoId: "cap", descricao: "Capacitor 35uF", unidade: "un", quantidade: "1", quantidadeSeparada: "1", quantidadeConsumida: "1", quantidadeDevolvida: "0", estadoSeparacao: "CONSUMIDO", separadoEm: "2026-11-07T12:00:00.000Z", separadoPor: { nome: "Zé" }, consumidoEm: "2026-11-07T15:00:00.000Z", consumidoPor: { nome: "Carlos" }, devolvidoEm: null, devolvidoPor: null, kitNome: null },
   ] }];
-  it("devolvido X por quem; 'Material prestado contas'; com sobra: 'sobra a devolver' + link 'Devolver material' só para quem separa; OS cancelada: 'liberar reserva'", async () => {
+  it("devolvido X por quem; 'Contas prestadas'; com sobra: 'sobra a devolver' + link 'Devolver material' só para quem separa; OS cancelada: 'liberar reserva'", async () => {
     const { OsSeparacao, materiaisDaOs } = await import("@/components/os/os-separacao");
     const materiais = materiaisDaOs(ITENS);
     expect(materiais[0]).toMatchObject({ quantidadeDevolvida: 2, consumoInformado: true, devolvidoPor: "Zé do Almoxarifado" });
     await montar(createElement(OsSeparacao, { osId: "os1", materiais, resumo: resumoSeparacao(materiais), podeSeparar: true, podeConsumir: true }));
     expect($("[data-os-separacao]")!.getAttribute("data-prestacao-pendente")).toBeNull();
-    expect(txt($("[data-prestado]"))).toBe("Material prestado contas");
+    expect(txt($("[data-prestado]"))).toBe("Contas prestadas");
     expect($("[data-flag-prestacao]")).toBeNull();
     expect($('[data-acao="ir-devolver"]')).toBeNull();
     const tubo = $('[data-material-estado="mTubo"]')!;
