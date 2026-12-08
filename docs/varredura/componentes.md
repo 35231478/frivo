@@ -1,7 +1,7 @@
 # Componentes compartilhados: inventário e proposta
 
 Sessão Configurações+Permissões+Velocidade+Componentes, varredura de profissionalização (Parte C).
-Base: master `3e4a38f`, mais o #505, em 08/12/2026.
+Base: master de 08/12/2026, com o #505 e o #510.
 
 Escopo: `components/ui`, `components/layout`, `components/listagem` e a lib comum que eles usam. As telas de cada área
 são das outras sessões. Este documento diz o que o componente comum oferece e o que falta nele.
@@ -92,7 +92,7 @@ são das outras sessões. Este documento diz o que o componente comum oferece e 
 
 **C-05. Avatar.**
 - `AvatarTecnico`, `AvatarCliente` e `AvatarStack` são os comuns. Outros desenham o próprio avatar:
-  - `Avatar`, no menu lateral (sai no #510);
+  - `Avatar`, no menu lateral (saiu no #510);
   - `AvatarDaConversa` e `AvatarConversa`, no chat do app.
 - Proposta: o chat usa `AvatarTecnico` (pessoa) e `AvatarCliente` (cliente), com a imagem da conversa.
 - Pedido 4.1 (operacional): a cor da equipe no `AvatarStack`.
@@ -124,7 +124,7 @@ Situação conferida em 08/12.
 |---|---|---|
 | Menu, trilha e componentes com o vocabulário aprovado | operacional GER-01, GER-02, 5.1 | Publicado (#491) |
 | "by Termofrio" fora do login, do menu, da abertura do app e do rodapé; subtítulo do logo desligado por padrão | app R3, operacional P-03, financeiro POR-10 | Publicado (#505) |
-| Menu abre com o mouse e fixa no clique; ícone de recolher; avatar com a foto; sino marca como lida | anotações de 07/12 | PR #510 aberto |
+| Menu abre com o mouse e fixa no clique; ícone de recolher; avatar com a foto; sino marca como lida | anotações de 07/12 | Publicado (#510) |
 | Contagens do sino em paralelo | operacional PEN-01 | PR #519 aberto |
 | jsQR só na primeira leitura; chave do push uma vez | app R1, R2 | PR #519 aberto |
 | Permissão nova vale sem sair e entrar | app R13 | Publicado (#480) |
