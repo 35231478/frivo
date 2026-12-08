@@ -2,16 +2,24 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PortalEntrada } from "@/components/portal/portal-entrada";
 import { PortalDefinirSenhaForm } from "@/components/portal/portal-definir-senha-form";
+import { MENSAGEM_ERRO_TOKEN_PORTAL, verificarTokenPortal } from "@/lib/portal/recuperacao";
 
 export const metadata: Metadata = { title: "Portal do cliente — Criar nova senha" };
 export const dynamic = "force-dynamic";
 
-/** UX-5 (Y13): destino do link do e-mail de "Esqueci minha senha" do portal. */
-export default function PortalDefinirSenhaPage() {
+/**
+ * UX-5 (Y13): destino do link do e-mail de "Esqueci minha senha" do portal.
+ * PC-21: o link é conferido ao abrir. Vencido, usado ou inválido, a pessoa sabe na hora (e não depois de digitar as
+ * duas senhas). A conferência não conta tentativa: só o envio da senha conta (a rota da API).
+ */
+export default async function PortalDefinirSenhaPage(props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
+  const token = (await props?.searchParams)?.token;
+  const v = typeof token === "string" && token ? await verificarTokenPortal(token) : null;
+  const erroDoLink = v && !v.ok ? MENSAGEM_ERRO_TOKEN_PORTAL[v.erro] : undefined;
   return (
     <PortalEntrada>
       <Suspense fallback={<div className="text-sm text-ink-muted">Carregando…</div>}>
-        <PortalDefinirSenhaForm />
+        <PortalDefinirSenhaForm erroDoLink={erroDoLink} />
       </Suspense>
     </PortalEntrada>
   );
