@@ -154,7 +154,7 @@ describe.skipIf(!URL_PG)("rodada 3 (PR 3): conformidade do PMOC e relatório men
     comHoje();
     logar();
     const Lista = (await import("@/app/(portal)/portal/(protegido)/equipamentos/page")).default;
-    const html = renderToStaticMarkup(await Lista());
+    const html = renderToStaticMarkup(await Lista({}));
     expect(html).toMatch(/data-pmoc-em-dia[^>]*>1 de 4</);
     expect(html).toMatch(/data-proxima-preventiva[^>]*>12\/12\/2026</);
     expect(html).toContain("Preventiva de novembro, reagendada para 12/12");
