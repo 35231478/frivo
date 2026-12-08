@@ -745,22 +745,78 @@ Onde cada mensagem é montada:
 
 Um PR por grupo, só com itens CORRIGIR. Cada PR traz prints antes e depois, testes e a seção Multiempresa. A ordem segue a gravidade.
 
-| PR | Grupo | Itens |
+| Grupo | PR | Itens |
 |---|---|---|
-| #472 | Relatório de atendimento: foto de quem atendeu | anotação de 07/12 (aberto) |
-| 1 | Páginas públicas e impressão | DOC-01, 03, 04, 07, 08, 10, 13, 14, 31, 91; FIN-48; FOR-01, 02 |
-| 2 | Portal do cliente | POR-01 a 08, 10, 11, 13, 15, 20 a 28, 30 a 35 |
-| 3 | E-mails e mensagens ao cliente | EML-01 a 12, a lista de variáveis de EML-13; POR-12, 14 |
-| 4 | Medições, faturamento e notas | FIN-40 a 49, 60, 61, 70 a 72 |
-| 5 | Contas a receber e a pagar | FIN-01 a 09b, 20 a 24, 30 a 39b |
-| 6 | Painel financeiro, fluxo, fiscal, despesas e custo de pessoal | FIN-10 a 17, 80 a 83, 90 a 93, 100 a 107 |
-| 7 | Documentos: conteúdo e família visual | DOC-05, 06, 22, 23, 90, 09, 11, 20, 21, 24, 32 a 35, 40 a 44, 50 a 55, 60 a 62, 70 a 72, 80 a 84 |
+| Relatório de atendimento: foto de quem atendeu | #472 | anotação de 07/12 |
+| 1. Páginas públicas e impressão | #478 | DOC-01, 03, 04, 07, 08, 10, 13, 14, 31, 91; FIN-48; FOR-01, 02 |
+| 2. Portal do cliente | #479 | POR-01 a 08, 10, 11, 13, 15, 20 a 28, 30 a 35 |
+| 3. E-mails e mensagens ao cliente | #482 | EML-01 a 12, a lista de variáveis de EML-13; POR-12, 14 |
+| 4. Medições, faturamento e notas | #485 (e #486, agrupa adicionais) | FIN-40 a 49, 60, 61, 70 a 72 |
+| 5. Contas a receber e a pagar | #502 (erros e velocidade), #504 (texto) | FIN-01 a 09b, 20 a 24, 30 a 39b |
+| 6. Painel financeiro, fluxo, fiscal, despesas e custo de pessoal | #530 (painel e fluxo), #541 (fiscal, despesas, pessoal) | FIN-10 a 17, 80 a 83, 90 a 93, 100 a 107 |
+| 7. Documentos: conteúdo e família visual | #547 (texto e repetição), #552 (fotos, medição completa, PMOC guardado), #553 (cabeçalho e rodapé únicos, DOC-09) | DOC-05, 06, 22, 23, 90, 09, 11, 20, 21, 24, 32 a 35, 40 a 44, 50 a 55, 60 a 62, 70 a 72, 80 a 84 |
+| Vocabulário único | #490 | Local, Obra, Agenda, Painel, Fluido refrigerante, Excluir/Inativar/Remover/Cancelar |
 
-Grupos grandes podem virar dois PRs, um de erros e velocidade e outro de texto e consistência.
+Os grupos grandes viraram dois ou três PRs: um de erros e velocidade, outro de texto e consistência.
 
 ## 5. Propostas para aprovar (passo 3, sem código)
 
 Cada proposta diz o que muda para quem usa. Nenhuma tem código; esperam a decisão.
+
+### 5.0 Lista curta: o que espera o Edione
+
+Tudo o que dava para corrigir sem decisão já está nos PRs da seção 4. O que sobrou muda um jeito de trabalhar, um padrão de fábrica ou uma tela de outra sessão, por isso espera um sim ou não. Cada linha abaixo é uma pergunta; o detalhe está nas seções 5.1 a 5.5 e, para os itens de outra sessão, na seção 6.
+
+**Financeiro**
+1. Conta a receber e conta a pagar com as mesmas opções (parcelar, repetir, conta bancária)? (PROP-FN1)
+2. Banco do fornecedor lido do cadastro dele, sem o campo solto na conta a pagar? (PROP-FN2)
+3. Na lista de contas bancárias, trocar "49 contas" pelo saldo, ou tirar a coluna? (PROP-FN3)
+4. O fluxo de caixa usa o mesmo gráfico do painel, com as saídas? (PROP-FN4)
+5. Um botão que cadastra os fornecedores a partir dos nomes já digitados nas contas antigas? (PROP-FN5)
+6. A medição vai ao cliente pelo e-mail do sistema, em vez de abrir o programa de e-mail? (PROP-FN6)
+7. Desconto num campo só, em R$ ou %? Hoje preencher os dois dá desconto em dobro. (PROP-FN7)
+8. Receber só pela conta a receber, e a medição só mostra a situação? (PROP-FN8)
+9. Um caminho só para faturar contrato, com o automático como padrão? Hoje são quatro. (PROP-FN9)
+10. Escolher o contrato na nova medição já traz os itens e o valor? (PROP-FN10)
+11. Esconder a coluna "Ambiente" das notas em produção, com selo só em homologação? (PROP-FN11)
+12. Dados fiscais preenchidos pelo endereço da empresa, e o aviso do emissor ligado sozinho? (PROP-FN12)
+13. A aba "Excluídas pelo colaborador" das despesas vira um filtro? (PROP-FN13)
+14. Hora extra só nos lançamentos do mês, sem a estimativa no cadastro do colaborador? (PROP-FN14)
+15. Modelo de importação só em .xlsx, sem o CSV? (PROP-FN15)
+16. Custo de pessoal com navegador de meses, para ver meses passados? (PROP-FN16)
+17. Tirar a coluna de numeração (1, 2, 3) da tabela de custo de pessoal? A numeração vem da listagem comum, que é de outra sessão. (FIN-102)
+
+**Documentos e páginas do cliente**
+18. Rodapé dos documentos só "Documento eletrônico", sem "Frivo", e o logo da empresa no topo das páginas do cliente? (PROP-D1)
+19. Filete e número dos documentos na cor da empresa, em vez do petróleo do Frivo? (PROP-D2)
+20. Na página do cliente, só "Baixar PDF" ou "Imprimir", sem "Enviar por e-mail" e "WhatsApp"? (PROP-D3)
+21. Sem logo cadastrado, só o nome da empresa, sem o quadrado com as iniciais? A medição já é assim. (PROP-D4)
+22. A versão do cliente da OS mostra só os nomes da equipe, sem veículo e especialidade? (PROP-D5)
+23. O IP do aceite só na versão interna? (PROP-D6)
+24. O link antigo de relatório abre o layout novo, para o mesmo relatório não ter duas aparências? (PROP-D7)
+25. A medição mostra "Referência: mês/ano" em vez de "Tipo: Mensal fixo"? (PROP-D8)
+26. Tirar do cronograma do PMOC as colunas internas "Dia" e "Fim de semana"? (PROP-D9)
+27. O relatório passa a "Enviado" quando o link vai ao cliente, e só então aceita aprovação? (PROP-D10)
+28. Não repetir o setor quando é igual ao ambiente ("Consultórios Consultórios")? A função é comum, de outra sessão. (DOC-11)
+
+**Portal do cliente**
+29. A entrada do portal mostra o logo e o nome da empresa que convidou? (PROP-P1)
+30. Agenda sai do menu (ou vira aba de Chamados), e Faturas entra no lugar no celular? (PROP-P2)
+31. Reclamação enviada mostra o protocolo, e o cliente vê as reclamações dele? (PROP-P3)
+32. Com muitos equipamentos, paginar ou buscar no servidor? (PROP-P4)
+33. Tirar o botão "Colunas" do portal? (PROP-P5)
+
+**E-mails e mensagens**
+34. Um e-mail só na conclusão da OS, em vez de dois? (PROP-E1)
+35. Ligar os lembretes de vencimento, cobrança e assinatura que hoje ninguém envia, ou tirar os modelos e as opções? (PROP-E2)
+36. Acesso ao portal por e-mail automático, com link para criar a senha, sem senha escrita na mensagem? (PROP-E3)
+37. E-mail "Chamado recebido" quando o cliente abre um chamado? (PROP-E4)
+38. Uma saudação só ("Olá, Nome.") ou manter a formal nos documentos comerciais? (PROP-E5)
+
+**Página do fornecedor**
+39. Chamar de "Solicitação de cotação" o que vai ao fornecedor sem preço? (PROP-F1)
+40. Esconder do fornecedor a origem interna ("OS 1234, orçamento X")? (PROP-F2)
+41. Campos de preço e prazo no link do fornecedor (fase 2)? (PROP-F3)
 
 ### 5.1 Financeiro
 - **PROP-FN1, formulários irmãos iguais:** conta a receber e conta a pagar com o mesmo conjunto: parcelar, repetir e conta bancária. Hoje receber tem parcelado e conta bancária, pagar tem repetição.
@@ -824,6 +880,7 @@ Cada proposta diz o que muda para quem usa. Nenhuma tem código; esperam a decis
 | Rótulos da OS sem maiúsculas no meio ("Em andamento") e "Aprovar faturas" na permissão do portal | `lib/utils.ts:91-100,124` | POR-07, POR-20 |
 | `feminino: true` em "conta bancária", se `registro.ts` for lib comum | `lib/cadastros/registro.ts:784` | FIN-39b |
 | Setor igual ao ambiente não repetido, se `equipamento-descricao` for lib comum | `lib/equipamento-descricao.ts:59` | DOC-11 |
+| Opção para a tabela da listagem sair sem a coluna de numeração (1, 2, 3); o custo de pessoal usaria (as larguras já foram corrigidas no #541) | `components/listagem` | FIN-102 |
 | Avatar compartilhado: a foto de perfil já em pé no upload (com a sessão App) | `components/ui/avatar-tecnico.tsx`, upload do app | anotação de 07/12 |
 | Opções de e-mail que nada lê, conforme a decisão PROP-E2 | `components/config/email-config-client.tsx:19-21` | PROP-E2 |
 | Categorias, centros de custo e comissões ficam em Configurações; nada a mudar desta área | `components/config/telas/categorias-financeiras.tsx`, `comissoes-client.tsx` | inventário |
