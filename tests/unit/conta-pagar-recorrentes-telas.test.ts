@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  ATALHOS_REPETICAO, anosDoSeletor, atalhoDaRegra, corpoDaRecorrencia, formDaRegra, formRecorrenciaInicial,
+  ATALHOS_REPETICAO, anosDoSeletor, atalhoDaRegra, corpoDaRecorrencia, formDaRegra, formRecorrenciaDoVencimento, formRecorrenciaInicial,
   previaDaRegra, textoRepeticao, validarRegra, type FormRecorrencia,
 } from "@/lib/financeiro/conta-pagar-recorrencia";
 
@@ -34,6 +34,17 @@ describe("o formulário da despesa recorrente (regras puras)", () => {
     expect(formRecorrenciaInicial({ ano: 2026, mes: 11, dia: 7 }).diaVencimento).toBe("7");
     // nasce sem término e com valor fixo
     expect([antes.termino, antes.fimAno, antes.ocorrencias, antes.valorEstimado]).toEqual(["INDEFINIDO", "", "", false]);
+  });
+
+  it("QA-51: ligar 'Repetir' com o vencimento digitado: o 1º vencimento é ele e o dia do mês sai dele", () => {
+    const hoje = { ano: 2026, mes: 12, dia: 8 };
+    const f = formRecorrenciaDoVencimento(hoje, "2026-12-15");
+    expect([f.diaVencimento, f.inicioMes, f.inicioAno, f.passoMeses, f.termino]).toEqual(["15", "12", "2026", "1", "INDEFINIDO"]);
+    // dia que já passou neste mês: vale o digitado, não pula para o mês seguinte
+    expect([formRecorrenciaDoVencimento(hoje, "2026-12-03").inicioMes, formRecorrenciaDoVencimento(hoje, "2026-12-03").diaVencimento]).toEqual(["12", "3"]);
+    // sem data, ou data inválida: o padrão de sempre (hoje)
+    expect(formRecorrenciaDoVencimento(hoje, "")).toEqual(formRecorrenciaInicial(hoje));
+    expect(formRecorrenciaDoVencimento(hoje, "2026-13-40")).toEqual(formRecorrenciaInicial(hoje));
   });
 
   it("o término escolhido manda SÓ os campos dele", () => {
