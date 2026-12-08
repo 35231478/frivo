@@ -13,6 +13,8 @@ import path from "node:path";
 const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2026-12-06_app_avisar_cliente.sql");
+// Os SQL que vieram depois e mexem na mesma tabela, na ordem de produção (o "Ciente" do aviso do Cheguei que não saiu)
+const DEPOIS = [path.join(RAIZ, "prisma/sql/2027-05-04_aviso_chegada_ciente.sql")];
 const SCHEMA = `teste_app_avisar_${process.pid}`;
 const PRISMA = `teste_app_avisar_prisma_${process.pid}`;
 
@@ -40,6 +42,7 @@ describe.skipIf(!URL)("SQL de produção: avisar o cliente — a caminho / chegu
     `);
     psql(["-f", ARQUIVO]);
     psql(["-f", ARQUIVO]); // 2ª vez: idempotente, não pode falhar
+    for (const f of DEPOIS) { psql(["-f", f]); psql(["-f", f]); }
     // O que o Prisma criaria a partir do schema.prisma (a referência)
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
@@ -60,7 +63,7 @@ describe.skipIf(!URL)("SQL de produção: avisar o cliente — a caminho / chegu
 
   it("a tabela nova é IDÊNTICA à que o Prisma espera: colunas, tipos, padrões, índices e chaves", () => {
     expect(colunas(SCHEMA)).toBe(colunas(PRISMA));
-    expect(colunas(SCHEMA).split("\n")).toHaveLength(12);
+    expect(colunas(SCHEMA).split("\n")).toHaveLength(14); // 12 + as 2 do "Ciente" (2027-05-04_aviso_chegada_ciente.sql)
     expect(indices(SCHEMA)).toBe(indices(PRISMA));
     expect(chaves(SCHEMA)).toBe(chaves(PRISMA));
     // E a coluna da permissão também bate com a do Prisma
