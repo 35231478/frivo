@@ -41,8 +41,12 @@ export function canalDoCliente(d: DadosAbertura): CanalAbertura | null {
 export function quemAbriu(d: DadosAbertura): string | null {
   const canal = canalDoCliente(d);
   if (!canal) return d.criadoPor?.nome?.trim() || null;
-  const nome = d.solicitanteNome?.trim() || d.contatoOrigem?.nome?.trim() || "Cliente";
-  return `${nome} (${ROTULO_CANAL[canal]})`;
+  return `${nomeDoSolicitante(d) ?? "Cliente"} (${ROTULO_CANAL[canal]})`;
+}
+
+/** O nome de quem pediu (digitado no QR ou o contato do portal); nulo quando não se sabe. Nunca o gestor. */
+export function nomeDoSolicitante(d: DadosAbertura): string | null {
+  return d.solicitanteNome?.trim() || d.contatoOrigem?.nome?.trim() || null;
 }
 
 /** A etiqueta do cabeçalho: "Chamado pelo QR", "Chamado do portal", "Chamado do WhatsApp"; nula = aberta pela equipe. */
@@ -50,6 +54,12 @@ export function rotuloOrigemChamado(d: DadosAbertura): string | null {
   if (d.origem === "WHATSAPP") return "Chamado do WhatsApp";
   const canal = canalDoCliente(d);
   return canal === "QR_CODE" ? "Chamado pelo QR" : canal === "PORTAL" ? "Chamado do portal" : null;
+}
+
+/** O histórico do cliente: "Cliente abriu a OS-12 pelo QR Code" ou "… pelo portal"; nulo = não veio do cliente. */
+export function tituloAberturaCliente(rotuloOs: string, d: DadosAbertura): string | null {
+  const canal = canalDoCliente(d);
+  return canal ? `Cliente abriu a ${rotuloOs} pelo ${ROTULO_CANAL[canal]}` : null;
 }
 
 /** O autor de um registro do histórico: o solicitante nos registros de abertura feitos pelo cliente. */

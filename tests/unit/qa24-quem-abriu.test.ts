@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   ACAO_CHAMADO_PORTAL, ACAO_CHAMADO_QR, ACAO_ORCAMENTO_QR, ACOES_ABERTURA_CLIENTE,
-  autorDoRegistro, canalDoCliente, quemAbriu, rotuloOrigemChamado,
+  autorDoRegistro, canalDoCliente, quemAbriu, rotuloOrigemChamado, tituloAberturaCliente, nomeDoSolicitante,
 } from "@/lib/os/quem-abriu";
 import { ACAO_EMERGENCIA } from "@/lib/os/aceite";
 
@@ -48,6 +48,23 @@ describe("quem abriu e por onde", () => {
     expect(autorDoRegistro("Status automático", "Marina Duarte", os)).toBe("Marina Duarte");
     // OS da equipe com a mesma ação no texto (não acontece, mas não troca o autor)
     expect(autorDoRegistro(ACAO_CHAMADO_QR, "Marina Duarte", { origem: "MANUAL" })).toBe("Marina Duarte");
+  });
+
+  it("histórico do cliente: pelo QR Code ou pelo portal; da equipe, nada (o título de sempre)", () => {
+    expect(tituloAberturaCliente("OS-12", { origem: "PORTAL_CLIENTE", canalAbertura: "QR_CODE" })).toBe("Cliente abriu a OS-12 pelo QR Code");
+    expect(tituloAberturaCliente("OS-12", { origem: "PORTAL_CLIENTE", canalAbertura: "PORTAL" })).toBe("Cliente abriu a OS-12 pelo portal");
+    // chamado antigo, sem o canal: continua "pelo portal", como antes
+    expect(tituloAberturaCliente("OS-12", { origem: "PORTAL_CLIENTE" })).toBe("Cliente abriu a OS-12 pelo portal");
+    expect(tituloAberturaCliente("OS-12", { origem: "MANUAL" })).toBeNull();
+    expect(tituloAberturaCliente("OS-12", { origem: "WHATSAPP" })).toBeNull();
+    const src = ler("lib/clientes/historico-server.ts");
+    expect(src).toContain("canalAbertura: true, solicitanteNome: true, contatoOrigem: { select: { nome: true } },");
+    expect(src).toContain("const doCliente = tituloAberturaCliente(os, x);");
+    expect(src).toContain("autor: nomeDoSolicitante(x) ?? undefined");
+    // o autor é só o nome de quem pediu; sem nome, nenhum (nunca o gestor gravado como criadoPor)
+    expect(nomeDoSolicitante({ solicitanteNome: " Ana ", criadoPor: gestor })).toBe("Ana");
+    expect(nomeDoSolicitante({ contatoOrigem: { nome: "Júlia" }, criadoPor: gestor })).toBe("Júlia");
+    expect(nomeDoSolicitante({ criadoPor: gestor })).toBeNull();
   });
 });
 
