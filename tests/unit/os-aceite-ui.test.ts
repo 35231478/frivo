@@ -109,7 +109,12 @@ describe("Quadro de assinatura do cliente (aceite no local)", () => {
   it("diz DE QUAL serviço se trata e o que fica registrado, antes de qualquer assinatura", async () => {
     await abrir();
     expect(texto($("[data-resumo-aceite]"))).toBe("Confirmo que o serviço foi realizado: OS-123 · Hospital Santa Clara.");
-    expect(texto($("[data-aviso-registro]"))).toBe("Ficam registrados o nome, a assinatura, a data e a hora. A confirmação entra no relatório da OS.");
+    // QA (excesso na tela): o que fica registrado está no (i) ao lado de "Assinatura"; sem frase solta embaixo do quadro
+    const aviso = $("[data-aviso-registro]")!;
+    expect(texto(aviso)).toBe("Assinatura");
+    const id = aviso.querySelector("button")!.getAttribute("aria-describedby")!;
+    expect(texto(document.getElementById(id))).toBe("Ficam registrados o nome, a assinatura, a data e a hora. A confirmação entra no relatório da OS.");
+    expect(document.body.textContent).not.toContain("Assine com o dedo, dentro do quadro.");
     expect($("canvas[aria-label='Quadro de assinatura']")).toBeTruthy();
     expect($("[data-erro-aceite]")).toBeNull();
   });

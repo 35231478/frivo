@@ -123,6 +123,22 @@ export async function materialPadraoParaRetrato(empresaId: string, osId: string,
 }
 
 /**
+ * O material PREVISTO da atividade ao concluir: o previsto da OS × os equipamentos atendidos (a mesma conta do app,
+ * previstoAoConcluir). Vazio = nada previsto. Serve à sugestão ao escritório e à trava do QA-22 (tipo Opcional).
+ */
+export async function previstoDaAtividade(ctx: Pick<ContextoExecucao, "empresaId" | "atividade">) {
+  const { empresaId, atividade } = ctx;
+  const previsto = await previstoDaOs(empresaId, atividade.ordemServico.id);
+  if (!previsto.regras.length && !previsto.semEquipamento.length) return [];
+  const vinculos = await prisma.atividadeEquipamento.findMany({
+    where: { atividadeId: atividade.id, equipamento: { empresaId } }, orderBy: { criadoEm: "asc" },
+    select: { feito: true, equipamento: { select: SELECT_EQUIP_EXECUCAO } },
+  });
+  const capacidades = Object.fromEntries(vinculos.map((f) => [f.equipamento.id, capacidadeBtuh(f.equipamento.capacidade)]));
+  return previstoAoConcluir({ ...previsto, capacidades }, vinculos.map((f) => ({ id: f.equipamento.id, titulo: apresentarEquipamento(f.equipamento).titulo, feito: f.feito })));
+}
+
+/**
  * Concluída pelo app sem nenhum material lançado na atividade: a sugestão vai ao escritório pelo histórico da OS, "a
  * conferir", sem baixar estoque. Nada a sugerir (sem regra, sem equipamento concluído, ou já tem material): nada grava.
  * A17: o técnico que tocou "Não usei material" disse que não usou — nada a conferir; o tipo que não usa material, idem.
@@ -133,14 +149,7 @@ export async function registrarMaterialSugerido(ctx: ContextoExecucao): Promise<
   if (await prisma.atividadeMaterial.count({ where: { empresaId, atividadeId: atividade.id, removidoEm: null } })) return false;
   const a = await prisma.atividadeOs.findFirst({ where: { id: atividade.id, empresaId }, select: { semMaterialEm: true, tipoOs: { select: { materiaisAoConcluir: true } } } });
   if (a?.semMaterialEm || modoMateriais(a?.tipoOs) === "NAO_USA") return false;
-  const previsto = await previstoDaOs(empresaId, atividade.ordemServico.id);
-  if (!previsto.regras.length && !previsto.semEquipamento.length) return false;
-  const vinculos = await prisma.atividadeEquipamento.findMany({
-    where: { atividadeId: atividade.id, equipamento: { empresaId } }, orderBy: { criadoEm: "asc" },
-    select: { feito: true, equipamento: { select: SELECT_EQUIP_EXECUCAO } },
-  });
-  const capacidades = Object.fromEntries(vinculos.map((f) => [f.equipamento.id, capacidadeBtuh(f.equipamento.capacidade)]));
-  const linhas = previstoAoConcluir({ ...previsto, capacidades }, vinculos.map((f) => ({ id: f.equipamento.id, titulo: apresentarEquipamento(f.equipamento).titulo, feito: f.feito })));
+  const linhas = await previstoDaAtividade(ctx);
   if (!linhas.length) return false;
   await prisma.osHistorico.create({
     data: { ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: ACAO_MATERIAL_SUGERIDO, detalhes: detalheMaterialSugerido(atividade.titulo, linhas).slice(0, 4000) },

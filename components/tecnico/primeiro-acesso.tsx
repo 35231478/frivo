@@ -37,7 +37,7 @@ import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import {
   AVISO_MIN, CHAVE_PRIMEIRO_ACESSO, PORQUE_PASSO, PRIMEIRO_ACESSO_VAZIO, REGRAS_PRIMEIRO_ACESSO_PADRAO, ROTULO_ITEM, ROTULO_SITUACAO, TITULO_PASSO,
-  linhasLgpd, listaPrimeiroAcesso, mensagemAoEscritorio, MSG_SEM_PIX, passosDoGuia, resumoDoPerfil, situacaoDaPermissao, situacaoDasNotificacoes, textoLgpd, versaoLgpd,
+  contadorDoGuia, linhasLgpd, listaPrimeiroAcesso, mensagemAoEscritorio, MSG_SEM_PIX, passosDoGuia, resumoDoPerfil, situacaoDaPermissao, situacaoDasNotificacoes, textoLgpd, versaoLgpd,
   type EntradaLgpd, type GuardadoPrimeiroAcesso, type ItemNaLista, type ItemPrimeiroAcesso, type PrimeiroAcessoServidor, type RegrasPrimeiroAcesso,
   type SituacaoItem,
 } from "@/lib/tecnico/primeiro-acesso";
@@ -77,6 +77,8 @@ interface Contexto {
   lista: ItemNaLista[] | null;
   /** Os passos que o guia mostra agora */
   passos: ItemNaLista[];
+  /** QA-14: o "N de M" do guia (o total fica guardado no aparelho) */
+  contador: { n: number; total: number };
   /** Há atividade em andamento (sem pausa) no aparelho? null = ainda lendo */
   emAndamento: boolean | null;
   aparelho: Aparelho | null;
@@ -239,10 +241,19 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
 
   const passos = useMemo(() => (lista ? passosDoGuia(lista, { dispensados: guardado?.dispensados, adiados }) : []), [lista, guardado?.dispensados, adiados]);
 
+  // QA-14: o total do "N de M" fica no aparelho, fixado na primeira abertura do guia (antes vivia na tela do guia e
+  // recomeçava a cada montagem: "1 de 7", "1 de 6", "1 de 5"). Terminado o guia, sai (um item novo depois começa do 1)
+  const contador = useMemo(() => contadorDoGuia(guardado?.totalGuia, passos.length), [guardado?.totalGuia, passos.length]);
+  useEffect(() => {
+    if (!lista || !guardado) return;
+    if (passos.length && contador.total !== guardado.totalGuia) void marcar({ totalGuia: contador.total });
+    else if (!passos.length && !adiados.length && guardado.totalGuia !== undefined) void marcar({ totalGuia: undefined });
+  }, [lista, guardado, passos.length, adiados.length, contador.total, marcar]);
+
   const valor = useMemo<Contexto>(() => ({
-    regras: { ...regras, ativo }, servidor: srv, lista, passos, emAndamento, aparelho, entradaLgpd, marcar, dispensar, adiar, reler, registrar, instalar,
+    regras: { ...regras, ativo }, servidor: srv, lista, passos, contador, emAndamento, aparelho, entradaLgpd, marcar, dispensar, adiar, reler, registrar, instalar,
     passoAberto, abrirPasso,
-  }), [regras, ativo, srv, lista, passos, emAndamento, aparelho, entradaLgpd, marcar, dispensar, adiar, reler, registrar, instalar, passoAberto]);
+  }), [regras, ativo, srv, lista, passos, contador, emAndamento, aparelho, entradaLgpd, marcar, dispensar, adiar, reler, registrar, instalar, passoAberto]);
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }
 
@@ -277,23 +288,21 @@ export function GuiaPrimeiroAcesso({ rodape }: { rodape?: React.ReactNode }) {
   const pa = usePrimeiroAcesso();
   const online = useOnline();
   const [falhou, setFalhou] = useState<ItemPrimeiroAcesso | null>(null);
-  // O total é o do momento em que o guia abriu: "Passo 2 de 5" não volta para "1 de 4" quando um passo termina
-  const total = useRef(0);
+  // QA-14: o total vem do provedor, guardado no aparelho: não muda entre as telas nem ao reabrir o app
   const passos = pa?.passos ?? [];
-  if (passos.length > total.current) total.current = passos.length;
   if (!pa || !passos.length) return null;
   const atual = passos[0];
-  const n = total.current - passos.length + 1;
+  const { n, total } = pa.contador;
   const podeDepois = atual.modo === "OBRIGATORIO" && PRECISA_DE_SINAL.has(atual.item) && (!online || falhou === atual.item);
   return (
     <div className="space-y-4 pb-2" data-guia-primeiro-acesso data-passo={atual.item}>
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2 text-sm">
           <span className="font-semibold text-ink-muted" data-rotulo-guia>Primeiro acesso</span>
-          <span className="font-semibold text-ink tabular-nums" data-contador-guia>{n} de {total.current}</span>
+          <span className="font-semibold text-ink tabular-nums" data-contador-guia>{n} de {total}</span>
         </div>
         <div className="h-1.5 rounded-full bg-surface-linha overflow-hidden" aria-hidden>
-          <div className="h-full rounded-full bg-acento transition-[width]" style={{ width: `${Math.round(((n - 1) / total.current) * 100)}%` }} />
+          <div className="h-full rounded-full bg-acento transition-[width]" style={{ width: `${Math.round(((n - 1) / total) * 100)}%` }} />
         </div>
       </div>
       <h1 className={cn(TITULO_TELA, "flex items-center gap-2")} data-titulo-passo>

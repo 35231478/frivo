@@ -174,6 +174,28 @@ describe.skipIf(!URL_PG)("A17: materiais no Concluir (PostgreSQL real)", () => {
       }
     });
 
+    it("QA-22 — Opcional com material previsto: 422 até confirmar ou 'Não usei material'; o tipo sem valor gravado, com o mesmo previsto, conclui", async () => {
+      comoTecnico();
+      await prisma.servico.create({ data: { id: "sQa22", empresaId: "e1", codigo: "QA22", nome: "Carga de gás", valorPadrao: 100 } });
+      await prisma.servicoMaterial.create({ data: { servicoId: "sQa22", produtoId: "pGas", quantidade: 1 } });
+      const comPrevisto = async (tipo: string) => {
+        const a = await atividade(tipo);
+        await prisma.osItemOrcamento.create({ data: { ordemServicoId: a.osId, tipo: "SERVICO", servicoId: "sQa22", descricao: "Carga de gás", quantidade: 1, valorUnitario: 100, valorTotal: 100, valorBase: 100 } });
+        return a;
+      };
+      const a = await comPrevisto("tOpc");
+      const [r1] = await sync([concluir(a.id)]);
+      expect(r1).toMatchObject({ ok: false, status: 422, erro: MSG_TRAVA_MATERIAIS });
+      expect(await status(a.id)).toBe("EM_ANDAMENTO");
+      const [rMarca, r2] = await sync([op("semMaterial", a.id, { dados: { marcar: true } }), concluir(a.id)]);
+      expect(rMarca).toMatchObject({ ok: true });
+      expect(r2).toMatchObject({ ok: true });
+      expect(await status(a.id)).toBe("CONCLUIDA");
+      const v = await comPrevisto("tVazio");
+      const [r3] = await sync([concluir(v.id)]);
+      expect(r3).toMatchObject({ ok: true });
+    });
+
     it("'Não usei material': libera a conclusão; quem e quando (a hora do toque) e o histórico; a mesma marca de novo não muda nada", async () => {
       comoTecnico();
       const a = await atividade("tObr");

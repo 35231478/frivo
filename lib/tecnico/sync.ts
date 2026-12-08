@@ -52,8 +52,8 @@ import { precisaOrcamentoSchema } from "@/lib/tecnico/precisa-orcamento";
 import { acompanhanteSchema } from "@/lib/tecnico/acompanhante";
 import { gravarAcompanhante } from "@/lib/execucao/acompanhante";
 import { marcarPrecisaOrcamento } from "@/lib/execucao/precisa-orcamento";
-import { registrarMaterialSugerido } from "@/lib/execucao/material-padrao";
-import { modoMateriais, semMaterialSchema, travaMateriais } from "@/lib/tecnico/materiais-concluir";
+import { previstoDaAtividade, registrarMaterialSugerido } from "@/lib/execucao/material-padrao";
+import { modoMateriais, previstosQueTravam, semMaterialSchema, travaMateriais } from "@/lib/tecnico/materiais-concluir";
 import { marcarSemMaterial, situacaoMateriaisDaAtividade } from "@/lib/execucao/sem-material";
 import { situacaoEquipamentoSchema } from "@/lib/tecnico/situacao-equipamento";
 import { gravarAudioSituacao, gravarSituacaoEquipamento } from "@/lib/execucao/situacao-equipamento";
@@ -362,7 +362,10 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
       // do aparelho (lib/tecnico/materiais-concluir). A atividade já concluída (reenvio) segue para o "já estava"
       if (ctx.atividade.status !== "CONCLUIDA") {
         const s = await situacaoMateriaisDaAtividade(ctx.empresaId, ctx.atividade.id);
-        const trava = travaMateriais({ modo: modoMateriais(s.tipoOs), materiais: s.materiais, semMaterial: s.semMaterial });
+        const modo = modoMateriais(s.tipoOs);
+        // QA-22: no Opcional, só trava com material previsto (a conta só roda quando pode decidir)
+        const previstos = previstosQueTravam(s.tipoOs, modo === "OPCIONAL" && !s.materiais && !s.semMaterial ? (await previstoDaAtividade(ctx)).length : 0);
+        const trava = travaMateriais({ modo, materiais: s.materiais, semMaterial: s.semMaterial, previstos });
         if (trava) return { ok: false, status: 422, erro: trava };
       }
       // Item 16 (2ª rodada): as fotos mínimas do tipo de OS, conferidas de novo aqui (o aparelho avisou com o que sabia):

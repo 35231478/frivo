@@ -152,6 +152,32 @@ describe("A13 — o guia no Meu dia", () => {
     banco.fechar();
   });
 
+  it("QA-14: o total do contador não muda no meio — fechar e abrir o app no passo 2 continua '2 de 4'; terminado, o total sai do aparelho", async () => {
+    await abrirApp({ esperarPor: () => !!$("[data-guia-primeiro-acesso]") });
+    expect(texto($("[data-contador-guia]"))).toBe("1 de 4");
+    await clicar($("[data-esta-certo]"));
+    await ate(() => passo() === "lgpd", "o passo da LGPD");
+    expect(texto($("[data-contador-guia]"))).toBe("2 de 4");
+    // o app fecha e abre (outra montagem do guia): antes recomeçava em "1 de 3"
+    act(() => root!.unmount()); root = undefined; caixa.remove();
+    await abrirApp({ esperarPor: () => !!$("[data-guia-primeiro-acesso]") });
+    expect(passo()).toBe("lgpd");
+    expect(texto($("[data-contador-guia]"))).toBe("2 de 4");
+    await clicar($("[data-li-ciente] input"));
+    await clicar($("[data-confirmar-lgpd]"));
+    await ate(() => passo() === "instalar", "o passo de instalar");
+    expect(texto($("[data-contador-guia]"))).toBe("3 de 4");
+    await clicar($("[data-agora-nao]"));
+    await ate(() => passo() === "foto", "o passo da foto");
+    expect(texto($("[data-contador-guia]"))).toBe("4 de 4");
+    await clicar($("[data-agora-nao]"));
+    await ate(() => !$("[data-guia-primeiro-acesso]") && !!$("[data-nav='dia']"), "o Meu dia de volta");
+    await esperar(4);
+    const banco = await BancoTecnico.abrir("uT");
+    expect((await banco.ler<any>(CHAVE_PRIMEIRO_ACESSO)).totalGuia).toBeUndefined();
+    banco.fechar();
+  });
+
   it("abrir de novo com tudo feito no aparelho (a página ainda sem o registro do servidor): o guia não volta", async () => {
     const banco = await BancoTecnico.abrir("uT");
     const entrada = { empresa: "Clima Exemplo", rastrearLocalizacao: false, exigirLocalizacao: false, marcaDaguaCoordenadas: false, lancarDespesas: true, pix: false, textoEmpresa: null };
