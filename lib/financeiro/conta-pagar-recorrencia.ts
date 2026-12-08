@@ -178,6 +178,17 @@ export function formRecorrenciaInicial(hoje: { ano: number; mes: number; dia: nu
   };
 }
 
+/**
+ * QA-51: ligar "Repetir esta conta" com o vencimento já digitado. O 1º vencimento é o digitado (a competência dele) e o
+ * dia do mês sai dele: 15/12/2026 repete todo dia 15, a partir de dezembro/2026. Sem data válida, o padrão de sempre (hoje).
+ */
+export function formRecorrenciaDoVencimento(hoje: { ano: number; mes: number; dia: number }, vencimento: string | null | undefined): FormRecorrencia {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(vencimento ?? "");
+  const [ano, mes, dia] = m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [0, 0, 0];
+  if (!m || mes < 1 || mes > 12 || !diaValido(dia)) return formRecorrenciaInicial(hoje);
+  return { ...formRecorrenciaInicial(hoje, dia), inicioAno: String(ano), inicioMes: String(mes) };
+}
+
 /** O formulário preenchido com uma regra que já existe (para editar). */
 export function formDaRegra(r: RegraRecorrencia & { valorEstimado?: boolean | null }): FormRecorrencia {
   const passo = Math.max(1, Math.floor(r.passoMeses || 1));
