@@ -163,22 +163,30 @@ describe("calendário › Nova OS: sem horário válido não cria (antes caía e
   const criarOs = () => clicar(botao(/^Criar OS$/));
   beforeEach(() => { respostas["POST /api/ordens"] = { status: 201, corpo: { id: "osNova", numero: "OS-900" } }; });
 
-  // Teste de campo 05/12 (R3): mudança intencional. A hora não vem mais 08:00: vazia, a OS nasce "sem horário"
-  it("a hora começa vazia; sem hora a OS nasce sem horário (o meio-dia de Brasília, marcado); com 08:00 digitado, às 08:00", async () => {
+  // Agenda (anotação do Edione, 07/12): mudança intencional. Agendar exige horário; a hora começa com a padrão da
+  // empresa (sem a configuração, a de fábrica 08:00) e nunca vai "sem horário"
+  it("a hora começa com a padrão (08:00) e a OS é criada nela, sem a marca de sem horário", async () => {
     const hora = await abrirNovaOs();
-    expect(hora.value).toBe("");
-    expect(texto()).toContain("Sem hora: a OS fica sem horário, só no dia.");
-    await criarOs();
-    expect(gravacoes()[0].corpo.execucao.dataAgendada).toBe("2026-11-17T15:00:00.000Z");
-    expect(gravacoes()[0].corpo.execucao.semHorario).toBe(true);
-  });
-
-  it("hora digitada: a OS é criada na hora escolhida, sem a marca de sem horário", async () => {
-    const hora = await abrirNovaOs();
-    await digitar(hora, "0800");
+    expect(hora.value).toBe("08:00");
+    expect(texto()).not.toContain("sem horário");
     await criarOs();
     expect(gravacoes()[0].corpo.execucao.dataAgendada).toBe("2026-11-17T11:00:00.000Z");
-    expect(gravacoes()[0].corpo.execucao.semHorario).toBe(false);
+    expect(gravacoes()[0].corpo.execucao.semHorario).toBeUndefined();
+  });
+
+  it("hora apagada: não cria (agendar exige horário)", async () => {
+    const hora = await abrirNovaOs();
+    await digitar(hora, "");
+    await criarOs();
+    expect(gravacoes()).toEqual([]);
+    expect(texto()).toContain(MSG_HORA_INVALIDA);
+  });
+
+  it("hora digitada: a OS é criada na hora escolhida", async () => {
+    const hora = await abrirNovaOs();
+    await digitar(hora, "1015");
+    await criarOs();
+    expect(gravacoes()[0].corpo.execucao.dataAgendada).toBe("2026-11-17T13:15:00.000Z");
   });
 
   it("hora COMEÇADA (incompleta): não cria, mostra a mensagem e marca o campo — nada de 08:00 escondido", async () => {
@@ -270,11 +278,12 @@ describe("gerar OS do orçamento: 'Agendar para' com data exige a hora", () => {
     expect(gravacoes()[0].corpo.execucao.dataAgendada).toBeNull();
   });
 
-  // Teste de campo 05/12 (R3): mudança intencional. Escolher o dia não põe mais 08:00; sem hora = sem horário
-  it("com data e sem hora: gera sem horário; hora começada não gera e avisa; com 09:30, gera às 09:30 de Brasília", async () => {
+  // Agenda (anotação do Edione, 07/12): mudança intencional. Escolher o dia põe a hora padrão da empresa (sem a
+  // configuração, a de fábrica 08:00); a hora é obrigatória e nunca vai "sem horário"
+  it("com data: a hora padrão já vem; hora começada não gera e avisa; com 09:30, gera às 09:30 de Brasília", async () => {
     const { dia, hora } = await abrir();
     await digitar(dia, "17112026");
-    expect(hora.value).toBe("");
+    expect(hora.value).toBe("08:00");
     await digitar(hora, "9");
     await gerar();
     expect(gravacoes()).toEqual([]);
@@ -282,16 +291,18 @@ describe("gerar OS do orçamento: 'Agendar para' com data exige a hora", () => {
     await digitar(hora, "0930");
     await gerar();
     expect(gravacoes()[0].corpo.execucao.dataAgendada).toBe("2026-11-17T12:30:00.000Z");
-    expect(gravacoes()[0].corpo.execucao.semHorario).toBe(false);
+    expect(gravacoes()[0].corpo.execucao.semHorario).toBeUndefined();
   });
 
-  it("com data e a hora vazia: a OS nasce sem horário (o meio-dia de Brasília, marcado)", async () => {
+  it("com data e a hora padrão: gera às 08:00 de Brasília; a hora apagada não gera", async () => {
     const { dia, hora } = await abrir();
     await digitar(dia, "17112026");
-    expect(hora.value).toBe("");
+    await digitar(hora, "");
     await gerar();
-    expect(gravacoes()[0].corpo.execucao.dataAgendada).toBe("2026-11-17T15:00:00.000Z");
-    expect(gravacoes()[0].corpo.execucao.semHorario).toBe(true);
+    expect(gravacoes()).toEqual([]);
+    await digitar(hora, "0800");
+    await gerar();
+    expect(gravacoes()[0].corpo.execucao.dataAgendada).toBe("2026-11-17T11:00:00.000Z");
   });
 });
 
@@ -325,8 +336,10 @@ describe("trava: todo campo de data e hora avisa o formulário", () => {
   it("o calendário não tem mais o 'ou 08:00' no lugar da hora que faltou", () => {
     const fonte = fs.readFileSync(path.join(RAIZ, "components/calendario/calendario-grid.tsx"), "utf8");
     expect(fonte).not.toMatch(/hora \|\| "08:00"/);
-    // R3 (05/12): hora vazia vira "sem horário"; a começada e inválida continua barrando
-    expect(fonte).toMatch(/if \(!semHorario && !horaValida\(hora\)\) \{ setFaltaHora\(true\); setErro\(MSG_HORA_INVALIDA\); return; \}/);
+    // Agenda (anotação do Edione, 07/12): a hora é obrigatória (vazia, começada ou inválida barra) e começa com a
+    // padrão da empresa, nunca com um 08:00 escrito no código
+    expect(fonte).toMatch(/if \(!horaValida\(hora\)\) \{ setFaltaHora\(true\); setErro\(MSG_HORA_INVALIDA\); return; \}/);
     expect(fonte).not.toMatch(/useState\("08:00"\)/);
+    expect(fonte).toContain("useState(horaPadrao)");
   });
 });
