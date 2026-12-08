@@ -22,8 +22,10 @@ export function ResumoFaturamento({ f }: { f: FaturamentoOrigem }) {
     <>
       <StatusPill tom={TOM_STATUS_FATURAMENTO[status]} data-pill-faturamento>{ROTULO_STATUS_FATURAMENTO[status]}</StatusPill>
       <p className="text-sm text-ink flex items-center gap-1" data-resumo-faturamento>
-        {status === "A_FATURAR" ? <>A faturar <strong className="tabular-nums">{formatarMoeda(f.saldo)}</strong></>
-          : <>Faturado <strong className="tabular-nums">{formatarMoeda(f.faturado)}</strong> de {formatarMoeda(f.total)}{f.saldo > 0 && <> · a faturar <strong className="tabular-nums">{formatarMoeda(f.saldo)}</strong></>}</>}
+        {/* QA-18: a pílula já diz a situação; o texto ao lado traz só os valores ("Faturado | Faturado" saía repetido) */}
+        {status === "PARCIAL"
+          ? <><strong className="tabular-nums">{formatarMoeda(f.faturado)}</strong> de {formatarMoeda(f.total)} · a faturar <strong className="tabular-nums">{formatarMoeda(f.saldo)}</strong></>
+          : <>Total <strong className="tabular-nums">{formatarMoeda(f.total)}</strong></>}
         <Dica rotulo="Faturamento" lado="direita"
           texto="Cada fatura tem número, nota e conta a receber próprios; retenções saem proporcionais à parte. Cancelar uma fatura devolve o valor dela ao saldo. Parcelado: uma cobrança por mês, cada uma com seu boleto." />
       </p>
