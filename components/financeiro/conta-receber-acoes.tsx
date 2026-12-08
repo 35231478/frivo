@@ -254,8 +254,13 @@ export async function abrirPdfBoleto(id: string) {
   try {
     const res = await fetch(`/api/contas-receber/${id}/boleto/pdf`);
     const d = await res.json().catch(() => ({}));
-    if (res.ok && d.pdf) window.open(d.pdf, "_blank");
-    else toast(d.erro ?? "Erro ao baixar o boleto.", "erro");
+    if (res.ok && d.pdf) {
+      // Navegador bloqueia abrir data: em aba nova; vira um arquivo local (blob) antes de abrir
+      const blob = await (await fetch(d.pdf)).blob();
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } else toast(d.erro ?? "Erro ao baixar o boleto.", "erro");
   } catch { toast("Sem conexão. Tente novamente.", "erro"); }
 }
 
@@ -861,6 +866,7 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
   const [baixando, setBaixando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [conferindo, setConferindo] = useState(false);
+  const [enviando, setEnviando] = useState(false);
   const [novoVenc, setNovoVenc] = useState<string | null>(null);
   const [alterando, setAlterando] = useState(false);
   const [erroVenc, setErroVenc] = useState("");
@@ -906,6 +912,22 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
 
   const msgBoleto = mensagemDoBoleto(conta, linha);
 
+  /** Segunda via por e-mail: o servidor manda com o PDF do banco; sem e-mail configurado na empresa, abre o e-mail do usuário */
+  async function enviarEmail() {
+    if (conta.boletoStatus !== "EMITIDO") { abrirMailto(); return; }
+    setEnviando(true);
+    try {
+      const res = await fetch(`/api/contas-receber/${conta.id}/boleto/enviar`, { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) toast(`Boleto enviado para ${conta.email}.`, "sucesso");
+      else if (d.semConfiguracao) abrirMailto();
+      else toast(d.erro ?? "Não foi possível enviar o boleto.", "erro");
+    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setEnviando(false); }
+  }
+  function abrirMailto() {
+    window.location.href = `mailto:${conta.email}?subject=${encodeURIComponent(`Boleto — ${conta.numero}`)}&body=${encodeURIComponent(msgBoleto)}`;
+  }
+
   return (
     <div className="space-y-4">
       <p className="text-sm text-ink-muted" data-situacao-boleto>
@@ -920,7 +942,7 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
         <Button variant="secondary" loading={baixando} onClick={baixarPdf}><Download className="w-4 h-4" /> Baixar PDF</Button>
         <Button variant="secondary" loading={conferindo} onClick={conferir} data-conferir-boleto><RefreshCw className="w-4 h-4" /> Conferir no banco</Button>
         {conta.whatsapp && <Button variant="secondary" onClick={() => window.open(whatsappLink(conta.whatsapp, msgBoleto), "_blank")}><MessageCircle className="w-4 h-4" /> WhatsApp</Button>}
-        {conta.email && <Button variant="secondary" onClick={() => { window.location.href = `mailto:${conta.email}?subject=${encodeURIComponent(`Boleto — ${conta.numero}`)}&body=${encodeURIComponent(msgBoleto)}`; }}><Mail className="w-4 h-4" /> E-mail</Button>}
+        {conta.email && <Button variant="secondary" loading={enviando} onClick={enviarEmail} data-enviar-boleto><Mail className="w-4 h-4" /> E-mail</Button>}
         {conta.boletoStatus === "EMITIDO" && novoVenc === null && (
           <Button variant="secondary" onClick={() => setNovoVenc(conta.boletoVencimento ? chaveDiaCivil(conta.boletoVencimento) : chaveHojeBR(7))} data-alterar-vencimento>
             <CalendarClock className="w-4 h-4" /> Alterar vencimento
