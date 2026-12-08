@@ -417,7 +417,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
       { grupo: "Estabelecimento", campos: [
         { rotulo: "Cliente", valor: cliente || "—" },
         { rotulo: "CNPJ/CPF", valor: txt(d.cliente.cpfCnpj) ? formatarCpfCnpj(txt(d.cliente.cpfCnpj)) : "—" },
-        { rotulo: "Unidade", valor: txt(d.unidade.nome) || "—" },
+        { rotulo: "Local", valor: txt(d.unidade.nome) || "—" },
         { rotulo: "Endereço", valor: endereco || "—" },
       ] },
       { grupo: "Plano", campos: [

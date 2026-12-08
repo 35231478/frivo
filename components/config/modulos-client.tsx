@@ -181,9 +181,6 @@ export function ModulosClient({ inicial, podeEditar }: { inicial: ModuloLinha[];
           </div>
         </section>
       ))}
-      <p className="text-xs text-ink-muted" data-nota-modulos>
-        O módulo desligado impede criar coisa nova nele — o que já existe continua guardado.
-      </p>
     </div>
   );
 }

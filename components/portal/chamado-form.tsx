@@ -131,10 +131,10 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
       <ResumoDeErros className="py-2 px-3" />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <FormField label="Endereço / unidade" name="unidadeId" valor={unidadeId}>
+        <FormField label="Local" name="unidadeId" valor={unidadeId}>
           {/* Um cliente pode ter muitas unidades e muitos equipamentos: campo com busca */}
           <BuscaSelect
-            rotulo="Endereço / unidade" atributos={{ "data-unidade": "" }} placeholder="Selecione"
+            rotulo="Local" atributos={{ "data-unidade": "" }} placeholder="Selecione"
             value={unidadeId} onChange={(v) => { setUnidadeId(v); setEquipamentoId(""); }}
             options={unidades.map((u) => ({ value: u.id, label: u.nome }))}
           />

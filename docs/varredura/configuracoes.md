@@ -252,8 +252,47 @@ abrindo o cartão certo.
 |---|---|---|
 | P-01 a P-06: chaves do App do colaborador (localização, primeiro acesso, alerta de andamento, foto só pela câmera, esconder valores, medir uso) | `docs/varredura/app.md` | cartão App do colaborador (seção 4.1); decisões do Edione no doc do app |
 | Paleta de cor do tipo de OS sem verde, vermelho e âmbar (sentido de Normal, Parado, Atenção no app) | app R6 | Tipos de OS; entra no PR de componentes (cores com um sentido só) |
-| Prazos de aviso configuráveis e configuração do PMOC, se aprovados | `docs/varredura/operacional.md` seção 6 | Operação › Regras das OS (cartão novo, se aprovado) |
+| Prazos de aviso configuráveis (aprovado em 07/12: contratos vencendo, frota, garantia) | `docs/varredura/operacional.md` seção 6 | Conta › Preferências, bloco "Prazos de aviso" (seção 7.1) |
 | "by Termofrio" fixo no login, no rodapé do menu, na abertura do app e no rodapé institucional | app R3, operacional P-03 | PR de componentes (`docs/varredura/componentes.md`) |
+
+### 7.1 Prazos de aviso: combinado com a sessão Escritório
+
+Aprovado pelo Edione em 07/12. Os prazos de aviso viram configuração da empresa, com o padrão de hoje. A sessão Escritório cria as colunas e troca as leituras; esta sessão faz o campo na tela.
+
+**Colunas em `Configuracao` (pedido à sessão Escritório)**
+
+| Campo no Prisma | Coluna | Padrão | Faixa | O que avisa |
+|---|---|---|---|---|
+| `diasAvisoContrato` | `dias_aviso_contrato` | 60 | 1 a 365 | Contrato ativo vencendo |
+| `diasAvisoVeiculo` | `dias_aviso_veiculo` | 30 | 1 a 365 | Documento e manutenção do veículo vencendo |
+| `diasAvisoGarantia` | `dias_aviso_garantia` | 30 | 1 a 365 | Garantia do equipamento vencendo |
+
+SQL aditivo sugerido (o arquivo em `prisma/sql/` é da sessão Escritório):
+
+```sql
+ALTER TABLE configuracoes ADD COLUMN IF NOT EXISTS dias_aviso_contrato INTEGER NOT NULL DEFAULT 60;
+ALTER TABLE configuracoes ADD COLUMN IF NOT EXISTS dias_aviso_veiculo INTEGER NOT NULL DEFAULT 30;
+ALTER TABLE configuracoes ADD COLUMN IF NOT EXISTS dias_aviso_garantia INTEGER NOT NULL DEFAULT 30;
+```
+
+**Onde o valor fixo é lido hoje (troca da sessão Escritório)**
+
+- Contrato: `lib/dashboard/dados.ts:159` usa 60 dias. A lista de contratos usa 30 (`lib/listas/filtros.ts:203` e `app/(dashboard)/contratos/page.tsx:74`). Com a coluna, as três leem o mesmo valor.
+- Veículo: `DIAS_AVISO_VEICULO` em `lib/veiculo-listagem.ts:12` (lido em :60).
+- Garantia: `DIAS_AVISO_GARANTIA` em `lib/equipamento-garantia.ts:10`. Lido em:
+  - `lib/equipamento-listagem.ts:79`;
+  - `lib/dashboard/dados.ts:216`;
+  - `app/(dashboard)/equipamentos/page.tsx:118`;
+  - `lib/equipamento-garantia.ts:16`;
+  - o texto "nos próximos N dias" em `components/dashboard/blocos.tsx:235`.
+
+**A tela (esta sessão)**
+
+- Bloco "Prazos de aviso" em Configurações › Conta › Preferências.
+- Três campos numéricos: "Contratos vencendo", "Frota" e "Garantia de equipamento", cada um em dias.
+- Salva pelo mesmo botão "Salvar preferências" (`PUT /api/configuracoes`), com a faixa de 1 a 365.
+- Cada campo tem uma (i) que diz onde o aviso aparece.
+- O PR da tela entra depois que as colunas estiverem no master.
 
 ## 8. Anexo: inventário completo
 

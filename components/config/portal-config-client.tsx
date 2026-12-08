@@ -7,10 +7,18 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { toast } from "@/components/ui/avisos";
+import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { Check, Upload, X } from "lucide-react";
 import { TOLERANCIA_MAXIMA_DIAS } from "@/lib/portal/conformidade";
 
+/**
+ * Configurações › Portal do cliente. Só quem tem Configurações › gerenciar grava (o servidor recusa de qualquer
+ * jeito); sem ela, tudo fica travado e sem o botão Salvar. Salvar só depois de ler os valores atuais: com a leitura
+ * falhando, a tela mostraria os padrões e salvar regravaria por cima do que a empresa escolheu.
+ */
 export function PortalConfigClient() {
+  const podeEditar = usePodeGerenciarConfig();
   const [cor, setCor] = useState<string>(acento.DEFAULT);
   const [boasVindas, setBoasVindas] = useState("");
   const [logo, setLogo] = useState<string | null>(null);
@@ -18,17 +26,18 @@ export function PortalConfigClient() {
   // Rodada 3 (PR 3): dias depois do fim do mês de competência em que a preventiva do PMOC ainda conta como em dia
   const [tolerancia, setTolerancia] = useState("0");
   const [salvando, setSalvando] = useState(false);
-  const [ok, setOk] = useState(false);
+  const [carregado, setCarregado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/configuracoes").then((r) => r.json()).then((c) => {
+    fetch("/api/configuracoes").then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then((c) => {
       if (c?.portalCorPrimaria) setCor(c.portalCorPrimaria);
       if (c?.portalBoasVindas) setBoasVindas(c.portalBoasVindas);
       if (c?.portalLogo) setLogo(c.portalLogo);
       setAceiteObrigatorio(!!c?.portalAceiteObrigatorio);
       setTolerancia(String(c?.preventivaToleranciaDias ?? 0));
-    }).catch(() => {});
+      setCarregado(true);
+    }).catch(() => setErro("Não foi possível carregar a configuração do portal. Recarregue a página."));
   }, []);
 
   async function carregarLogo(file: File | undefined) {
@@ -38,7 +47,8 @@ export function PortalConfigClient() {
   }
 
   async function salvar() {
-    setSalvando(true); setOk(false); setErro(null);
+    if (!carregado) return;
+    setSalvando(true); setErro(null);
     try {
       const res = await fetch("/api/configuracoes", {
         method: "PUT", headers: { "Content-Type": "application/json" },
@@ -47,13 +57,15 @@ export function PortalConfigClient() {
           preventivaToleranciaDias: tolerancia.trim() === "" ? 0 : Number(tolerancia),
         }),
       });
-      if (res.ok) { setOk(true); setTimeout(() => setOk(false), 2500); }
-      else setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível salvar.");
-    } finally { setSalvando(false); }
+      if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar.")); return; }
+      toast("Portal do cliente salvo.");
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-portal-config>
+      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-portal>{erro}</div>}
+      <fieldset disabled={!podeEditar || !carregado} className="space-y-4 min-w-0">
       <FormGrid cols={2}>
         <FormField label="Cor primária do portal">
           <div className="flex items-center gap-2">
@@ -83,8 +95,7 @@ export function PortalConfigClient() {
       <div className="border-t border-surface-border pt-2" data-config-aceite>
         <ToggleSwitch
           label="Pedir a confirmação dos serviços antes de um novo chamado" checked={aceiteObrigatorio} onChange={setAceiteObrigatorio}
-          description="Desligado, o portal só mostra as pendências. Ligado, o cliente confirma antes de abrir chamado."
-          dica="Mesmo ligado, o cliente sempre pode abrir um chamado de emergência sem confirmar: equipamento parado não espera."
+          dica="Ligado, o cliente confirma os serviços pendentes antes de abrir um chamado; desligado, o portal só mostra as pendências. Mesmo ligado, o chamado de emergência abre sem confirmar: equipamento parado não espera."
         />
       </div>
       <div className="border-t border-surface-border pt-3" data-config-tolerancia-preventiva>
@@ -95,11 +106,14 @@ export function PortalConfigClient() {
           <Input type="number" inputMode="numeric" min={0} max={TOLERANCIA_MAXIMA_DIAS} step={1} value={tolerancia} onChange={(e) => setTolerancia(e.target.value)} className="w-28 tabular-nums" />
         </FormField>
       </div>
-      <div className="flex items-center gap-3">
-        <Button onClick={salvar} loading={salvando}><Check className="w-4 h-4" /> Salvar</Button>
-        {ok && <span className="text-sm text-success-700">Alterações salvas.</span>}
-        {erro && <span className="text-sm text-atrasado-texto" role="alert">{erro}</span>}
-      </div>
+      </fieldset>
+      {podeEditar ? (
+        <div className="flex items-center gap-3">
+          <Button onClick={salvar} loading={salvando} disabled={!carregado} data-salvar-portal><Check className="w-4 h-4" /> Salvar</Button>
+        </div>
+      ) : (
+        <SomenteLeitura />
+      )}
     </div>
   );
 }

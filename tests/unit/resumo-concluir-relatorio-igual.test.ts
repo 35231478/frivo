@@ -98,7 +98,7 @@ describe("o relatório sai igual ao de antes (resumo do topo e ordem dos blocos)
           ],
         ],
         "contagem": "7 equipamentos vistoriados · 2 em atenção · 1 parado",
-        "escopo": "Atendidos 7 de 12 equipamentos da localização",
+        "escopo": "Atendidos 7 de 12 equipamentos do local",
         "grupos": [
           {
             "linhas": [
@@ -248,7 +248,7 @@ describe("o relatório sai igual ao de antes (resumo do topo e ordem dos blocos)
           ],
         ],
         "contagem": "7 equipamentos vistoriados",
-        "escopo": "Atendidos 7 de 12 equipamentos da localização",
+        "escopo": "Atendidos 7 de 12 equipamentos do local",
         "grupos": [
           {
             "linhas": [
@@ -377,7 +377,7 @@ describe("o relatório sai igual ao de antes (resumo do topo e ordem dos blocos)
           ],
         ],
         "contagem": "3 equipamentos atendidos · 1 em atenção · 1 parado",
-        "escopo": "Atendidos 3 de 12 equipamentos da localização",
+        "escopo": "Atendidos 3 de 12 equipamentos do local",
         "grupos": [
           {
             "linhas": [

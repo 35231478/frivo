@@ -85,7 +85,7 @@ export const CAMPOS_MENSAGEM = [
   { campo: "contato_nome", rotulo: "Contato" },
   { campo: "servico", rotulo: "Serviço" },
   { campo: "quantidade_equipamentos", rotulo: "Equipamentos" },
-  { campo: "localizacao", rotulo: "Localização" },
+  { campo: "localizacao", rotulo: "Local" },
   { campo: "numero_os", rotulo: "OS" },
   { campo: "link_relatorio", rotulo: "Link" },
   { campo: "empresa_nome", rotulo: "Empresa" },

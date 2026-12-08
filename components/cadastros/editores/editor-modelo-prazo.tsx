@@ -98,10 +98,10 @@ export function EditorModeloPrazo({ item, aberto, onFechar, onSalvo }: EditorCad
     >
       <div className="space-y-4">
         {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
-        {item && item.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2">Modelo inativo: não aparece em “Adicionar prazo” nas OS até ser reativado. Prazos já abertos continuam.</p>}
+        {item && item.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2">Modelo inativo: não aparece em “Adicionar etapas” nas OS até ser reativado. Prazos já abertos continuam.</p>}
 
         <FormGrid cols={2}>
-          <FormField label="Nome do prazo" required>
+          <FormField label="Nome do modelo" required>
             <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Compra de Material" />
           </FormField>
           <FormField label="Cor de identificação">

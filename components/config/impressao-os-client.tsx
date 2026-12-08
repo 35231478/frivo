@@ -75,16 +75,15 @@ function RelatorioAtividadePorTipo({ tipos, modelos, fotos, cfg, hig, podeEditar
             <div className="divide-y divide-surface-border">
               {g.secoes.map((s) => (
                 <div key={s.id} data-secao-atividade={s.id}>
-                  <ToggleSwitch label={s.label} description={s.dica} checked={cfg[s.id].ativo} disabled={!podeEditar} onChange={(v) => onSecao(s.id, v)} />
+                  <ToggleSwitch label={s.label} dica={s.dica} checked={cfg[s.id].ativo} disabled={!podeEditar} onChange={(v) => onSecao(s.id, v)} />
                 </div>
               ))}
             </div>
             {g.chave === "HIGIENIZACAO" && (
               <div className="mt-2 space-y-3" data-higienizacao-padrao>
-                <p className="text-sm font-semibold text-ink">Padrão da empresa</p>
                 {/* A17: o padrão é o plano B; o produto sai primeiro dos materiais lançados com registro */}
-                <p className="text-xs text-ink-muted" data-higienizacao-plano-b>
-                  Plano B: vale quando a atividade não tem produto com registro nos materiais.
+                <p className="text-sm font-semibold text-ink flex items-center gap-1.5" data-higienizacao-plano-b>
+                  Padrão da empresa <Dica texto="Vale quando a atividade não tem produto com registro nos materiais." rotulo="Padrão da empresa" lado="direita" />
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <FormField label="Produto"><Input value={hig.produto ?? ""} maxLength={MAX_TEXTO_HIGIENIZACAO} disabled={!podeEditar} onChange={(e) => onHig("produto", e.target.value)} /></FormField>
@@ -180,8 +179,9 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
                     <span className={cn("inline-block h-[18px] w-[18px] mt-[2px] rounded-full bg-white shadow transition-transform", c.ativo ? "translate-x-[20px]" : "translate-x-[2px]")} />
                   </button>
                   <div className="min-w-0">
-                    <p className={cn("text-sm font-semibold", c.ativo ? "text-ink" : "text-ink-muted line-through")}>{s.label}</p>
-                    <p className="text-xs text-ink-muted">{s.dica}</p>
+                    <p className={cn("text-sm font-semibold flex items-center gap-1.5", c.ativo ? "text-ink" : "text-ink-muted")}>
+                      <span className={cn(!c.ativo && "line-through")}>{s.label}</span> <Dica texto={s.dica} rotulo={s.label} />
+                    </p>
                   </div>
                 </div>
                 <div role="radiogroup" aria-label={`Quem vê ${s.label}`} className={cn("grid grid-cols-2 gap-1 p-1 bg-surface-alt rounded-lg sm:w-64 shrink-0", !c.ativo && "opacity-50")}>
