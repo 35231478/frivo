@@ -106,7 +106,12 @@ const ESTADOS_BR = [
   "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG",
   "PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO",
 ];
-const DICA_ENDERECO_PRINCIPAL = "O endereço de cobrança, que vai na nota fiscal. A consulta do CNPJ preenche os campos vazios; o CEP completa a rua, o bairro e a cidade.";
+/** QA-28: a frase da chave "Portal ativo" conforme a chave está */
+export const textoPortalAtivo = (ligado: boolean) => ligado
+  ? "Ligado: os contatos com acesso liberado abaixo entram no portal."
+  : "Desligado: nenhum contato deste cliente acessa o portal, nem os que têm acesso liberado.";
+
+const DICA_ENDERECO_PRINCIPAL ="O endereço de cobrança, que vai na nota fiscal. A consulta do CNPJ preenche os campos vazios; o CEP completa a rua, o bairro e a cidade.";
 const DICA_LOCAIS = "Onde o serviço acontece: cada local tem seus equipamentos, OS, contratos e PMOC. O Principal é o padrão das telas.";
 
 // Mapeia cada campo à aba onde ele está: o ponto vermelho da aba e o "abre a aba sozinha" (ERRO NO CAMPO)
@@ -163,6 +168,18 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chegouCriado]);
+
+  // QA-26: "Cadastrar contatos" (abas Portal e Comunicação) leva à parte de contatos. Na consulta a ficha é só leitura:
+  // o atalho é um link para a edição já em Dados gerais › Contatos; na edição, troca a aba e rola até lá.
+  const linkContatos = consulta ? `/clientes/${initialData!.id}/editar?aba=geral#contatos` : undefined;
+  const irParaContatos = () => {
+    setAba("geral");
+    requestAnimationFrame(() => document.getElementById("contatos")?.scrollIntoView({ block: "start" }));
+  };
+  useEffect(() => {
+    if (!consulta && typeof window !== "undefined" && window.location.hash === "#contatos") irParaContatos();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Tabela de preços (em Dados gerais). O perfil de faturamento (tipo/dia/condição e canais de
   // cobrança) saiu da UI do cliente: as colunas ficam no banco e são preservadas na edição porque
@@ -562,6 +579,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           </div>
         </FormSection>
 
+        <div id="contatos" className="scroll-mt-24" data-secao-contatos>
         <FormSection title="Contatos" icon={<Users className="w-3.5 h-3.5" />}>
           {isEditing ? (
             <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
@@ -571,6 +589,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
             <ContatosLocal contatos={contatosNovos} onChange={setContatosNovos} />
           )}
         </FormSection>
+        </div>
 
         {/* Informações fiscais — recolhida por padrão: só abre quem vai emitir nota */}
         <div className="space-y-4">
@@ -762,7 +781,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       {isEditing && (
         <Painel ativo={aba === "comunicacao"} id="comunicacao">
           <FormSection title="Preferências de comunicação" icon={<Send className="w-3.5 h-3.5" />} dica="Quais contatos recebem cada tipo de comunicação e por qual canal. Os contatos ficam na aba Dados.">
-            <fieldset disabled={consulta} className="min-w-0"><ComunicacaoPreferencias clienteId={initialData!.id} ativo={aba === "comunicacao"} onGerenciar={() => setAba("geral")} /></fieldset>
+            <fieldset disabled={consulta} className="min-w-0"><ComunicacaoPreferencias clienteId={initialData!.id} ativo={aba === "comunicacao"} onGerenciar={irParaContatos} linkContatos={linkContatos} /></fieldset>
           </FormSection>
         </Painel>
       )}
@@ -786,11 +805,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           <fieldset disabled={consulta} className="min-w-0 space-y-4">
           <ToggleSwitch
             label="Portal ativo"
-            description="Desligado, nenhum contato deste cliente acessa o portal."
+            // QA-28: a frase acompanha a chave (era fixa e, ligada ao liberar um contato, continuava dizendo "Desligado")
+            description={textoPortalAtivo(portalAtivo)}
             checked={portalAtivo}
             onChange={setPortalAtivo}
           />
-          {isEditing && <PortalContatos clienteId={initialData!.id} ativo={aba === "portal"} onGerenciar={() => setAba("geral")} onAcessoLiberado={() => setPortalAtivo(true)} />}
+          {isEditing && <PortalContatos clienteId={initialData!.id} ativo={aba === "portal"} onGerenciar={irParaContatos} linkContatos={linkContatos}onAcessoLiberado={() => setPortalAtivo(true)} />}
           </fieldset>
           )}
         </FormSection>

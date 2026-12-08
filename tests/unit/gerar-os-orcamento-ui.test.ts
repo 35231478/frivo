@@ -145,6 +145,50 @@ describe("orçamento aprovado sem OS", () => {
   });
 });
 
+describe("QA-11: o tipo de OS no Gerar OS (o mesmo campo e a mesma sugestão da Nova OS)", () => {
+  beforeEach(() => {
+    respostas["GET /api/tipos-os"] = { status: 200, corpo: [{ id: "tPrev", nome: "Preventiva", ativo: true }, { id: "tVelho", nome: "Antigo", ativo: false }] };
+    respostas["GET /api/ordens/sugestoes"] = { status: 200, corpo: { janelaMeses: 12, tipoOs: { id: "tPrev", nome: "Preventiva", vezes: 4 }, executor: null } };
+  });
+
+  it("o modal pergunta o tipo (opcional), carrega os tipos e sugere pelo histórico do cliente", async () => {
+    await montar({ clienteId: "cli1" });
+    await clicar($("[data-gerar-os]"));
+    const modal = $("[data-modal-gerar-os]")!;
+    expect(modal.querySelector("[data-tipo-os-gerar] [role='combobox']")).not.toBeNull();
+    expect(txt(modal)).toContain("Tipo de OS");
+    expect(chamadas.map((c) => c.url)).toEqual(expect.arrayContaining(["/api/tipos-os", "/api/ordens/sugestoes?clienteId=cli1"]));
+    expect(txt(modal.querySelector("[data-sugestao='tipo']"))).toContain("Sugestão: Preventiva.");
+  });
+
+  it("sem escolher o tipo: a OS vai sem tipo, como antes", async () => {
+    await montar({ clienteId: "cli1" });
+    await abrirEEscolherEquipe();
+    await clicar($("[data-confirmar-gerar-os]"));
+    expect(posts()[0].corpo.execucao).toMatchObject({ tipoOsId: null, equipeId: "eq1" });
+  });
+
+  it("usar a sugestão: o tipo vai na execução da OS e a sugestão some", async () => {
+    respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tPrev" }] }] };
+    await montar({ clienteId: "cli1" });
+    await abrirEEscolherEquipe();
+    await clicar($("[data-usar-sugestao='tipo']"));
+    expect($("[data-sugestao='tipo']")).toBeNull();
+    await clicar($("[data-confirmar-gerar-os]"));
+    expect(posts()[0].corpo.execucao).toMatchObject({ tipoOsId: "tPrev", equipeId: "eq1", tecnicoIds: ["t1"] });
+  });
+
+  it("quem executa sem a competência no tipo escolhido: trava no modal, como na Nova OS", async () => {
+    respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "outro" }] }] };
+    await montar({ clienteId: "cli1" });
+    await abrirEEscolherEquipe();
+    await clicar($("[data-usar-sugestao='tipo']"));
+    await clicar($("[data-confirmar-gerar-os]"));
+    expect(posts()).toEqual([]);
+    expect(txt($("[data-erro-gerar-os]"))).toBe("Sem competência neste tipo de OS: João Silva. Remova ou troque o tipo de OS.");
+  });
+});
+
 describe("orçamento que já tem OS", () => {
   it("gerada: mostra a OS e 'Abrir OS'; nunca o botão de gerar", async () => {
     await montar({ os: { id: "os9", numero: "OS-2026-0009", gerada: true } });

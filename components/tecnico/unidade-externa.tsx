@@ -240,7 +240,7 @@ function DaEvaporadora({ e, lista, x, registrar, endereco, pode }: { e: Equipame
 
       {(pode.ligar || comDados) && (
         <section className="space-y-2" data-externa-acoes>
-          <BotaoFoto rotulo="Ler etiqueta" aoEscolher={(f) => void lerEtiquetaDoArquivo(f)} className="w-full min-h-[52px] text-base" />
+          <BotaoFoto onde="etiqueta" rotulo="Ler etiqueta" aoEscolher={(f) => void lerEtiquetaDoArquivo(f)} className="w-full min-h-[52px] text-base" />
           <StatusLeitura leitura={leitura} onLerDeNovo={leitura?.tipo === "aviso" && imagem.current ? () => { void lerEtiqueta(); } : undefined} />
           {pode.ligar && !e.ligadaAId && candidatas.length > 0 && !escolher && (
             <button type="button" onClick={() => setEscolher(true)} data-escolher-condensadora className={BOTAO}>Escolher da lista</button>
@@ -414,7 +414,7 @@ function FotosDaExterna({ dono, donoId, marca, gravar }: {
           </div>
         )}
         {fotos.length < MAX_FOTOS_EXTERNA
-          ? <BotaoFoto soCamera rotulo="Foto da unidade externa" marca={marca} onFoto={(d) => gravar.foto(donoId, d)} className="w-full min-h-[52px] text-base" />
+          ? <BotaoFoto onde="cadastro" rotulo="Foto da unidade externa" marca={marca} onFoto={(d) => gravar.foto(donoId, d)} className="w-full min-h-[52px] text-base" />
           : <p className="text-sm text-ink-muted" data-limite-fotos-externa>Limite de {MAX_FOTOS_EXTERNA} fotos.</p>}
       </div>
     </section>
