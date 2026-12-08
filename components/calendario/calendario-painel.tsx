@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { cn, LABELS_STATUS_OS, LABELS_PRIORIDADE } from "@/lib/utils";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -22,7 +22,6 @@ const selectCls = "w-full bg-white border border-surface-border rounded-lg px-3 
 export function CalendarioPainel({
   celulas, eventosPorDia, opcoes, totalMes,
 }: { celulas: CelulaDia[]; eventosPorDia: Record<string, CardOs[]>; opcoes: Opcoes; totalMes: number }) {
-  const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
 
@@ -46,12 +45,15 @@ export function CalendarioPainel({
     });
   }
 
-  // Sincroniza filtros na URL (debounce 300ms) — mantém mes/ano/view/dia
+  // Sincroniza filtros na URL (debounce 300ms), mantendo mes/ano/view/dia. CAL-01: o filtro roda no navegador,
+  // então a URL muda sem ida ao servidor (antes cada letra do número da OS recarregava a tela inteira)
   useEffect(() => {
     if (!montou.current) { montou.current = true; return; }
     const t = setTimeout(() => {
-      const p = gravarFiltrosNaUrl(new URLSearchParams(sp.toString()), filtros);
-      router.replace(`${pathname}?${p.toString()}`, { scroll: false });
+      const p = gravarFiltrosNaUrl(new URLSearchParams(window.location.search), filtros);
+      // Estado nulo de propósito: com o estado interno do Next, o useSearchParams não acompanha e os links de período
+      // perdem o filtro
+      window.history.replaceState(null, "", `${pathname}?${p.toString()}`);
     }, 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps

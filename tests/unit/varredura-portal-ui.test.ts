@@ -55,8 +55,10 @@ describe("POR-01, 02 e 07: datas e rótulos da OS", () => {
 describe("POR-03 e 04: o boleto da conta e o caminho sem boleto", () => {
   it("Faturas usa o boleto da conta e o da medição só quando faltar", () => {
     const s = ler(P + "financeiro/page.tsx");
-    expect(s).toContain("boletoUrl={b.boletoPdfUrl ?? b.boletoUrl ?? b.medicao?.boletoUrl}");
-    expect(s).toContain("codigoBarras={b.boletoLinhaDigitavel ?? b.boletoCodigoBarras ?? b.medicao?.boletoCodigoBarras}");
+    // A ordem (conta, depois fatura) e o corte do boleto que não vale mais ficam em boletoParaOCliente
+    // (testada em inter-situacao-boleto.test.ts)
+    expect(s).toContain("boleto: boletoParaOCliente(b)");
+    expect(s).toContain("<BoletoAcoes boletoUrl={b.boleto.url} codigoBarras={b.boleto.codigo}");
   });
 
   async function montar(props: Record<string, unknown>) {

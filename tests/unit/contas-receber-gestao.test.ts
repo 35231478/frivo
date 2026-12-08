@@ -90,9 +90,10 @@ describe("travas de valor e vencimento", () => {
     expect(travasDaConta({ status: "RECEBIDO" })).toEqual({ valor: "Conta recebida.", vencimento: "Conta recebida." });
     expect(travasDaConta({ status: "CANCELADO" })).toEqual({ valor: "Conta cancelada.", vencimento: "Conta cancelada." });
   });
-  it("boleto emitido trava os dois; nota fiscal só o valor", () => {
-    const m = "Boleto emitido: cancele o boleto para mudar.";
-    expect(travasDaConta({ ...aberta, boletoStatus: "EMITIDO" })).toEqual({ valor: m, vencimento: m });
+  it("boleto emitido trava os dois (o vencimento muda no banco, pela janela do boleto); nota fiscal só o valor", () => {
+    expect(travasDaConta({ ...aberta, boletoStatus: "EMITIDO" })).toEqual({
+      valor: "Boleto emitido: cancele o boleto para mudar.", vencimento: "Boleto emitido: mude o vencimento na janela do boleto.",
+    });
     expect(travasDaConta({ ...aberta, boletoStatus: "CANCELADO" })).toEqual({ valor: null, vencimento: null });
     expect(travasDaConta({ ...aberta, notas: [{ status: "CONCLUIDO" }] })).toEqual({ valor: "Valor da nota fiscal emitida.", vencimento: null });
     expect(travasDaConta({ ...aberta, notas: [{ status: "REJEITADO" }] })).toEqual({ valor: null, vencimento: null });

@@ -139,7 +139,7 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
       const r = await lote("receber", { acao: "vencimento", ids, vencimento: { modo: "dias", dias: 30 } });
       expect(r.status).toBe(200);
       expect(r.json.feitas.map((f: any) => [f.numero, f.detalhe])).toEqual([[a.numero, "Vencimento: 20/11/2026 → 20/12/2026"], [b.numero, "Vencimento: 15/12/2026 → 14/01/2027"]]);
-      expect(r.json.ignoradas.map((i: any) => i.motivo)).toEqual(["Conta recebida.", "Conta cancelada.", "Boleto emitido: cancele o boleto para mudar.", "Sem vencimento: escolha uma data única."]);
+      expect(r.json.ignoradas.map((i: any) => i.motivo)).toEqual(["Conta recebida.", "Conta cancelada.", "Boleto emitido: mude o vencimento na janela do boleto.", "Sem vencimento: escolha uma data única."]);
       expect(await venc("contaReceber", a.id)).toBe("2026-12-20");
       expect(await venc("contaReceber", b.id)).toBe("2027-01-14");
       expect(await venc("contaReceber", boleto.id)).toBe("2026-11-20");
