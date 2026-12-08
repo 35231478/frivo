@@ -396,7 +396,7 @@ const modelosPrazo: RegrasCadastro = {
   async impacto(m, empresaId) {
     const abertos = await prisma.osPrazo.count({ where: { templateId: m.id, status: { in: ["ATIVO", "ATRASADO"] }, ordemServico: { empresaId } } });
     const avisos = abertos
-      ? [`${pl(abertos, "prazo em andamento usa", "prazos em andamento usam")} este modelo: segue${abertos === 1 ? "" : "m"} correndo. O modelo só sai de “Adicionar prazo”.`]
+      ? [`${pl(abertos, "prazo em andamento usa", "prazos em andamento usam")} este modelo: segue${abertos === 1 ? "" : "m"} correndo. O modelo só sai de “Adicionar etapas”.`]
       : [];
     return { usos: [{ rotulo: pl(abertos, "prazo em andamento", "prazos em andamento"), total: abertos }], avisos };
   },
