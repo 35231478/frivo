@@ -3,7 +3,7 @@
  * Leva H — Ficha do cliente profissional, na tela:
  *  - cabeçalho: voltar, nome e só os sinais que importam; "Inadimplente" só com atraso (link só para quem vê o
  *    contas a receber); o botão único "Novo ▾" na consulta; na edição, só Cancelar / Salvar;
- *  - abas Dados · Endereços · Histórico · Atendimento · Comunicação · Portal · Anexos (links antigos de
+ *  - abas Dados · Locais · Histórico · Atendimento · Comunicação · Portal · Anexos (links antigos de
  *    "Relacionamento" abrem o Histórico);
  *  - histórico automático: carrega ao abrir a aba, filtra por tipo, agrupa por mês, diz quando não há nada;
  *  - endereço principal: o Consultar do CNPJ preenche só os campos vazios; o CEP completo busca a rua;
@@ -129,7 +129,7 @@ describe("cabeçalho da ficha: só o que importa", () => {
     await montar({ abaInicial: "historico" }); // pedir uma aba que o novo não tem: abre em Dados
     expect($('[data-aba="geral"]')!.getAttribute("aria-selected")).toBe("true");
     expect(txt($("[data-titulo-cliente]"))).toBe("Novo cliente");
-    expect($$("[data-abas-cliente] button").map(txt)).toEqual(["Dados", "Endereços", "Portal", "Anexos"]);
+    expect($$("[data-abas-cliente] button").map(txt)).toEqual(["Dados", "Locais", "Portal", "Anexos"]);
     expect($("[data-voltar-cliente]")!.getAttribute("href")).toBe("/clientes");
   });
 
@@ -273,7 +273,7 @@ describe("endereços (locais de atendimento)", () => {
     await digitar($('input[name="cpfCnpj"]'), "11.222.333/0001-81");
     await digitar($('input[name="nome"]'), "Clínica Nova");
     await clicar($("[data-salvar-cliente]"));
-    expect(txt($('[role="alert"]'))).toBe("Preencha o endereço principal ou adicione um local de atendimento (configuração da empresa).");
+    expect(txt($('[role="alert"]'))).toBe("Preencha o endereço principal ou adicione um local (configuração da empresa).");
     expect(chamadas.some((c) => c.metodo === "POST")).toBe(false);
     await digitar($('input[name="endereco"]'), "Rua A");
     await clicar($("[data-salvar-cliente]"));
