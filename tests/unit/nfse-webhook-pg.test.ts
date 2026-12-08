@@ -179,7 +179,7 @@ describe.skipIf(!URL_PG)("NFS-e: aviso automático do PlugNotas, reconciliação
       logar(FISCAL);
       await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { emitenteCnpj: null } });
       const r = await gerarUrl();
-      expect([r.status, r.json.erro]).toEqual([409, "Cadastre a empresa no PlugNotas (salve os Dados fiscais) antes de ligar o aviso automático."]);
+      expect([r.status, r.json.erro]).toEqual([409, "Salve os Dados fiscais com a empresa cadastrada no emissor de NFS-e antes de ligar o aviso automático."]);
       expect(pn.chamadas).toEqual([]);
       expect((await fiscalDe("e1")).webhookTokenHash).toBeNull();
       expect((await chamar("fiscal/emitente", "GET", "/api/fiscal/emitente")).json.webhook).toMatchObject({ ativo: false, podeGerar: false });

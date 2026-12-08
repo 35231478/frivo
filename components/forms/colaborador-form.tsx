@@ -9,6 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { tecnicoSchema, type TecnicoInput } from "@/lib/validations";
 import { cn } from "@/lib/utils";
+import { DICA_VEICULO_PADRAO } from "@/lib/veiculos/responsavel-padrao";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -406,7 +407,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
                 </FormField>
               </FormGrid>
               {temFrota && (
-                <FormField label="Veículo padrão" name="veiculoId" dica="Vem preenchido na OS que este colaborador executa. Dá para trocar na OS.">
+                <FormField label="Veículo padrão" name="veiculoId" dica={DICA_VEICULO_PADRAO}>
                   <Select aria-label="Veículo padrão" value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)}>
                     <option value="">Sem veículo padrão</option>
                     {veiculos.filter((v) => v.status === "ATIVO" || v.id === veiculoId).map((v) => (

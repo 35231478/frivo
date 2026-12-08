@@ -3,11 +3,12 @@
 //   1. a previsão foi recebida direto (conta RECEBIDA, sem medição);
 //   2. a conta foi lançada à mão e ainda está a receber (A_RECEBER, sem medição).
 // QA-49: medição ADICIONAL ligada ao contrato, numa competência que já tem conta, precisa ganhar a sua conta
-// a receber ao ser aprovada. Marcado como `todo` enquanto o defeito está aberto: roda, mostra o resultado, mas
-// não derruba a suíte. Quando a correção entrar, tire o `todo`.
+// a receber ao ser aprovada (corrigido no #531).
+// QA-50: a medição Mensal fixo de um mês do contrato já cobrado é recusada pelo servidor (409); a Adicional do
+// mesmo mês continua permitida (corrigido no #531).
 //
 // Grava no banco local de demonstração e desfaz no fim: contas de apoio em competências distantes
-// (03, 04 e 05/2029) e as medições e contas que as rotas criarem nesses meses.
+// (03, 04, 05 e 06/2029) e as medições e contas que as rotas criarem nesses meses.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { abrir, motivoParaPular, prisma, BASE, ADMIN_DEMO } from "./ambiente.mjs";
@@ -81,7 +82,7 @@ for (const [mes, status, caso] of [[3, "RECEBIDO", "recebida direto da previsão
   });
 }
 
-test("QA-49: medição adicional do contrato, aprovada num mês que já tem conta, ganha a sua conta a receber", { todo: "QA-49 aberto (Financeiro)" }, async (t) => {
+test("QA-49: medição adicional do contrato, aprovada num mês que já tem conta, ganha a sua conta a receber", async (t) => {
   if (pular) return t.skip(pular);
   const db = await prisma();
   const inicio = new Date();
@@ -113,6 +114,38 @@ test("QA-49: medição adicional do contrato, aprovada num mês que já tem cont
     const contas = await db.contaReceber.findMany({ where: { medicaoId, excluidaEm: null }, select: { numero: true, valor: true } });
     assert.equal(contas.length, 1, "a medição adicional aprovada ficou sem conta a receber: os R$ 380 não entram no caixa");
     assert.equal(Number(contas[0].valor), 380);
+  } finally {
+    await desfazer(db, mes, inicio, contaId);
+    await db.$disconnect();
+  }
+});
+
+test("QA-50: Mensal fixo de um mês do contrato já cobrado é recusado; a Adicional do mesmo mês passa", async (t) => {
+  if (pular) return t.skip(pular);
+  const db = await prisma();
+  const inicio = new Date();
+  const mes = 6;
+  let contaId = null;
+  try {
+    const alvo = await contratoMensal(db);
+    if (!alvo) return t.skip("a demonstração não tem contrato mensal ativo sem fim de vigência");
+    const { empresaId, ct } = alvo;
+    if (await db.medicao.count({ where: { empresaId, mes, ano: ANO } })) return t.skip(`já existem medições de ${mes}/${ANO} neste banco`);
+    // A mensalidade de 06/2029 já foi recebida fora de medição
+    contaId = (await contaDeApoio(db, alvo, mes, "RECEBIDO", "QA50")).id;
+
+    const { page, fechar } = await abrir({ email: ADMIN_DEMO });
+    try {
+      const base = { clienteId: ct.clienteId, contratoId: ct.id, mes, ano: ANO };
+      const mensal = await page.request.post(BASE + "/api/medicoes", { data: { ...base, tipo: "MENSAL_FIXO",
+        itens: [{ tipo: "SERVICO", descricao: `Contrato ${ct.numero} — mensalidade (E2E)`, quantidade: 1, valorUnitario: Number(ct.valorMensal) }] } });
+      assert.equal(mensal.status(), 409, `Mensal fixo do mês já cobrado respondeu ${mensal.status()}: ${(await mensal.text()).slice(0, 200)}`);
+      assert.match((await mensal.json()).erro ?? "", /já foi cobrad/i, "a recusa diz que a competência já foi cobrada");
+      const adicional = await page.request.post(BASE + "/api/medicoes", { data: { ...base, tipo: "ADICIONAL",
+        itens: [{ tipo: "SERVICO", descricao: "Serviço extra (E2E QA-50)", quantidade: 1, valorUnitario: 120 }] } });
+      assert.equal(adicional.status(), 201, `Adicional do mesmo mês respondeu ${adicional.status()}: ${(await adicional.text()).slice(0, 200)}`);
+    } finally { await fechar(); }
+    assert.equal(await db.medicao.count({ where: { empresaId, mes, ano: ANO, tipo: "MENSAL_FIXO" } }), 0, "nenhuma medição Mensal fixo nasceu no mês já cobrado");
   } finally {
     await desfazer(db, mes, inicio, contaId);
     await db.$disconnect();

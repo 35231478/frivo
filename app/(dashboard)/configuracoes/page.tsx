@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { ITENS_CONFIGURACOES, grupoDaUrl, itemConfig, podeVerItemConfig } from "@/lib/navegacao/configuracoes";
-import { empresaTemModulo, moduloDaRotaModular, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
+import { ITENS_CONFIGURACOES, grupoDaUrl, hrefSecaoConfig, itemConfig, podeVerItemConfig } from "@/lib/navegacao/configuracoes";
+import { empresaTemModulo, moduloDaPermissao, moduloDaRotaModular, permissaoDeModuloDesligado, rotuloModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { PainelConfiguracoes } from "@/components/config/painel-configuracoes";
 import { TelaConfig, temTelaConfig } from "@/components/config/telas";
@@ -26,11 +26,14 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
   const desligados = empresaId ? await modulosDesligados(empresaId) : null;
   // Duas portas para o mesmo "não": a rota antiga do item é de um módulo desligado, ou a PERMISSÃO própria
   // do item é (ex.: Comissões → "Desempenho › Gerenciar", Dados fiscais → "Financeiro › Fiscal").
-  const moduloLigado = (i: (typeof ITENS_CONFIGURACOES)[number]) => {
+  // O módulo DESLIGADO que fecha o item (null = nenhum)
+  const moduloQueFecha = (i: (typeof ITENS_CONFIGURACOES)[number]): string | null => {
     const m = moduloDaRotaModular(i.href.split("#")[0]);
-    if (m && desligados && !empresaTemModulo(desligados, m)) return false;
-    return !i.modulo || !permissaoDeModuloDesligado(desligados, i.modulo, i.acao ?? "visualizar");
+    if (m && desligados && !empresaTemModulo(desligados, m)) return m;
+    if (i.modulo && permissaoDeModuloDesligado(desligados, i.modulo, i.acao ?? "visualizar")) return moduloDaPermissao(i.modulo, i.acao ?? "visualizar");
+    return null;
   };
+  const moduloLigado = (i: (typeof ITENS_CONFIGURACOES)[number]) => moduloQueFecha(i) === null;
   const visiveis = ITENS_CONFIGURACOES
     .filter((i) => podeVerItemConfig(i, permissoes, role) && moduloLigado(i))
     .map((i) => i.id);
@@ -42,6 +45,11 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
   const liberado = !!item && visiveis.includes(item.id) && temTelaConfig(item.id);
   // ?aba= também aceita as abas de antes do D12 (operacionais, financeiras, conta)
   const abaInicial = liberado ? item!.aba : grupoDaUrl(aba);
+  // QA-53: o perfil libera, mas o módulo está desligado — o aviso diz isso (e leva a Módulos, se puder abrir)
+  const moduloDesligado = secao && !liberado && item && podeVerItemConfig(item, permissoes, role) ? moduloQueFecha(item) : null;
+  const avisoModulo = moduloDesligado
+    ? { nome: rotuloModulo(moduloDesligado), hrefModulos: visiveis.includes("modulos") ? hrefSecaoConfig("modulos") : null }
+    : null;
 
   return (
     <PainelConfiguracoes
@@ -49,6 +57,7 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
       abaInicial={abaInicial}
       secaoAberta={liberado ? item!.id : null}
       secaoNegada={secao && !liberado ? secao : null}
+      moduloDesligado={avisoModulo}
     >
       {liberado ? <TelaConfig id={item!.id} /> : null}
     </PainelConfiguracoes>

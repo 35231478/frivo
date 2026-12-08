@@ -57,6 +57,8 @@ export interface BlocoAnterior {
   quando: string | null;
   /** A linha de baixo: o recado (o mais recente), senão o resumo da anterior */
   texto: { rotulo: "Recado" | "Resumo"; valor: string } | null;
+  /** P-08: o número da outra OS de onde veio a anterior (a linha de cima mostra, sem o recado da visita); null = a mesma OS */
+  outraOs: string | null;
   conversa: { chave: ChaveConversa; somenteLeitura: boolean } | null;
 }
 
@@ -77,7 +79,9 @@ export function blocoAnterior(c: ContinuidadeRetrato | null | undefined, x: Pick
     quem: visita ? visita.recadoPor : anterior!.executores,
     quando: visita ? visita.recadoEm : anterior!.concluidaEm,
     texto: recado ? { rotulo: "Recado", valor: recado } : anterior?.resumo ? { rotulo: "Resumo", valor: anterior.resumo } : null,
-    conversa: c.conversaOs && !atendeuSoEu(anterior, visita)
+    outraOs: anterior?.outraOs ?? null,
+    // P-08: a conversa é a DESTA OS; quem atendeu na outra OS não está nela (sem o recado da visita, não há com quem falar)
+    conversa: c.conversaOs && !atendeuSoEu(anterior, visita) && (visita || !anterior?.outraOs)
       ? { chave: lerChaveConversa(c.conversaOs.chave), somenteLeitura: c.conversaOs.somenteLeitura } : null,
   };
 }
