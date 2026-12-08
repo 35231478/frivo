@@ -136,7 +136,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
               {ETAPAS_ABERTAS.map((e) => {
                 const daEtapa = filtradas.filter((l) => l.etapa === e);
                 return (
-                  <section key={e} className={`flex-col gap-2 rounded-lg bg-surface-alt p-2 md:w-64 md:shrink-0 ${daEtapa.length ? "flex" : "hidden md:flex"}`} data-coluna={e}>
+                  <section key={e} className={`flex-col gap-2 rounded-lg bg-surface-alt p-2 md:min-w-[10.5rem] md:flex-1 md:basis-0 ${daEtapa.length ? "flex" : "hidden md:flex"}`} data-coluna={e}>
                     <h2 className="flex items-center justify-between px-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">
                       {ROTULO_ETAPA[e]} <span className="font-normal">{daEtapa.length}</span>
                     </h2>
@@ -148,7 +148,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
                           <div className="flex items-start gap-1">
                             <button type="button" className="min-w-0 flex-1 text-left focus-visible:ring-2 focus-visible:ring-acento rounded" onClick={() => podeEditar && editar(l)} disabled={!podeEditar}>
                               <span className="block font-medium text-ink" data-numero>{l.numero}</span>
-                              <span className="block truncate text-xs text-ink-muted">{l.orgao}</span>
+                              <span className="line-clamp-2 text-xs text-ink-muted" title={l.orgao}>{l.orgao}</span>
                             </button>
                             {menu(l)}
                           </div>
@@ -174,9 +174,9 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
         <>
           {dados.resumo && dados.resumo.total > 0 && (
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink" data-resumo>
-              <span><b>{dados.resumo.ganhas}</b> ganhas{dados.resumo.valorGanho > 0 && ` · ${formatarMoeda(dados.resumo.valorGanho)}`}</span>
-              <span><b>{dados.resumo.perdidas}</b> perdidas</span>
-              <span><b>{dados.resumo.desistidas}</b> desistidas</span>
+              <span><b>{dados.resumo.ganhas}</b> {dados.resumo.ganhas === 1 ? "ganha" : "ganhas"}{dados.resumo.valorGanho > 0 && ` · ${formatarMoeda(dados.resumo.valorGanho)}`}</span>
+              <span><b>{dados.resumo.perdidas}</b> {dados.resumo.perdidas === 1 ? "perdida" : "perdidas"}</span>
+              <span><b>{dados.resumo.desistidas}</b> {dados.resumo.desistidas === 1 ? "desistida" : "desistidas"}</span>
             </div>
           )}
           {!filtradas.length
