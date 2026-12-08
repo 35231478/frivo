@@ -241,9 +241,9 @@ describe("C13: volta para E-mail transacional na gaveta", () => {
     await montar(createElement(PainelConfiguracoes as any, { visiveis: TODOS, abaInicial: "conta", secaoAberta: "email-templates", children: createElement("p", null, "tela") }));
     const link = $("[data-gaveta-config='email-templates'] [data-voltar-origem='email']")!;
     expect(link.textContent).toContain("E-mail transacional");
-    expect(link.getAttribute("href")).toBe("/configuracoes?aba=conta&secao=email");
+    expect(link.getAttribute("href")).toBe("/configuracoes?aba=clientes&secao=email");
     await clicar(link);
-    expect(nav.push).toHaveBeenCalledWith("/configuracoes?aba=conta&secao=email", { scroll: false });
+    expect(nav.push).toHaveBeenCalledWith("/configuracoes?aba=clientes&secao=email", { scroll: false });
     expect($("[data-voltar-origem]")).toBeNull(); // já na tela de E-mail (carregando)
   });
 

@@ -17,7 +17,7 @@ const ICONE: Record<string, React.ReactNode> = {
 
 /**
  * "Dados" da ficha em CONSULTA: o cadastro como texto, nas mesmas seções da edição, só com o que está
- * preenchido. Contatos em lista; os locais de atendimento ficam na aba Endereços. Mudar é pelo "Editar".
+ * preenchido. Contatos em lista; os locais ficam na aba Locais. Mudar é pelo "Editar".
  */
 /** Projetos O-5 (PR C): a obra entregue e a garantia dela (a seção "Obras entregues") */
 export interface ObraEntregueDaFicha { id: string; numero: string; titulo: string; dataEntrega: string; garantiaAte: string | null; situacaoGarantia: SituacaoGarantia | null }

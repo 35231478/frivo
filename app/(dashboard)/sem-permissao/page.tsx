@@ -60,7 +60,7 @@ export default async function SemPermissaoPage({ searchParams }: { searchParams:
         </Link>
         {def && (
           <Link
-            href="/configuracoes?aba=conta&secao=modulos"
+            href="/configuracoes?aba=empresa&secao=modulos"
             className="inline-flex items-center gap-2 bg-white border border-surface-border text-ink hover:bg-surface-alt px-5 py-2.5 rounded-lg text-sm font-semibold transition-colors"
             data-ir-modulos
           >

@@ -212,4 +212,4 @@ export function progresso(todas: Etapa[]): Progresso {
 export const destaqueNoPainel = (podeConfigurar: boolean, p: Progresso | null | undefined): p is Progresso => podeConfigurar && !!p && !p.completa;
 
 /** Link que abre a Implantação (a gaveta em Configurações › Conta). */
-export const HREF_IMPLANTACAO = "/configuracoes?aba=conta&secao=implantacao";
+export const HREF_IMPLANTACAO = "/configuracoes?aba=empresa&secao=implantacao";

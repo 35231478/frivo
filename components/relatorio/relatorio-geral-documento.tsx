@@ -3,6 +3,7 @@ import { AssinaturaRt, CabecalhoEmpresa, DadosClienteContrato, EquipamentosTabel
 import { SecaoAtividade, type AtividadeSecao } from "./secao-atividade";
 import { nomesTecnicosAtividade, textoTecnicosDaOs } from "@/lib/atividade-equipe";
 import { rtDoRelatorio, type PmocDaOs } from "@/lib/pmoc-rt-relatorio";
+import { horasReais, minutosRegistrados, textoPeriodoExecucao } from "@/lib/relatorio-os/horas";
 
 export interface RelatorioGeralDocumentoProps {
   relatorio: { numero: string; tipo: string; mesReferencia: number; anoReferencia: number; observacao?: string | null; criadoEm: Date | string; assinadoPor?: string | null; assinaturaUrl?: string | null; assinadoEm?: Date | string | null };
@@ -11,21 +12,18 @@ export interface RelatorioGeralDocumentoProps {
   equipamentos: EquipamentoInfo[];
 }
 
-function duracaoTotal(ativs: AtividadeSecao[]): number {
-  return ativs.reduce((acc, a) => acc + (a.duracaoMin ?? 0), 0);
-}
-
 export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos }: RelatorioGeralDocumentoProps) {
   // Todos os técnicos das atividades (responsáveis e membros das equipes)
   const tecnicos = [...new Set(os.atividades.flatMap((a) => nomesTecnicosAtividade(a)))];
   // PJ4.2 (decisão 8): com as especialidades, quando a empresa mostra (o carregador já as tirou se não mostra)
   const textoTecnicos = textoTecnicosDaOs(os.atividades, true);
   const equipesUsadas = [...new Set(os.atividades.map((a) => a.equipe?.nome).filter(Boolean))] as string[];
-  const datas = os.atividades.map((a) => new Date(a.criadoEm).getTime());
-  const periodoIni = datas.length ? new Date(Math.min(...datas)) : null;
-  const periodoFim = datas.length ? new Date(Math.max(...datas)) : null;
-  const totalMin = duracaoTotal(os.atividades);
-  const horas = Math.round((totalMin / 60) * 10) / 10;
+  // DOC-41 (QA 07/12): o período e as horas são os da EXECUÇÃO (o que o app gravou), não a criação das
+  // atividades nem a duração planejada. Sem hora registrada, o tile de horas não sai.
+  const horasDe = os.atividades.map((a) => horasReais(a));
+  const periodo = textoPeriodoExecucao(horasDe);
+  const totalMin = minutosRegistrados(horasDe);
+  const horas = totalMin === null ? null : Math.round((totalMin / 60) * 10) / 10;
 
   return (
     <div className="bg-white text-ink">
@@ -39,11 +37,11 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos }
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
           <div><span className="text-2xl font-bold text-primary-600">{equipamentos.length}</span><p className="text-xs text-ink-muted">equipamentos</p></div>
           <div><span className="text-2xl font-bold text-primary-600">{os.atividades.length}</span><p className="text-xs text-ink-muted">atividades</p></div>
-          <div><span className="text-2xl font-bold text-primary-600">{horas}</span><p className="text-xs text-ink-muted">horas de trabalho</p></div>
+          {horas !== null && <div data-horas-trabalho><span className="text-2xl font-bold text-primary-600">{horas.toLocaleString("pt-BR")}</span><p className="text-xs text-ink-muted">horas de trabalho</p></div>}
           <div><span className="text-2xl font-bold text-primary-600">{tecnicos.length}</span><p className="text-xs text-ink-muted">técnicos</p></div>
         </div>
         <div className="mt-3 text-sm space-y-1">
-          <p><span className="text-ink-muted">Período de execução:</span> {periodoIni ? `${formatarData(periodoIni)} → ${formatarData(periodoFim)}` : "—"}</p>
+          {periodo && <p data-periodo-execucao><span className="text-ink-muted">Período de execução:</span> {periodo}</p>}
           {tecnicos.length > 0 && (
             <p data-equipe-relatorio>
               <span className="text-ink-muted">Equipe:</span> {equipesUsadas.length ? `${equipesUsadas.join(", ")} — ` : ""}<span data-tecnicos-medicao>{textoTecnicos}</span>

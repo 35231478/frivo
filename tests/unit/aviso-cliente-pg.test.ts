@@ -226,7 +226,7 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     const a = await atividade();
     const agora = Date.now();
     const [r] = await sync([toque("A_CAMINHO", a, agora - 40 * MIN)], agora);
-    expect(r).toMatchObject({ ok: true, dados: { status: "ATRASADO", aviso: "Horário registrado. O aviso não foi enviado: faltou sinal na hora do toque." } });
+    expect(r).toMatchObject({ ok: true, dados: { status: "ATRASADO", aviso: "Horário registrado." } });
     expect(resend.enviados).toHaveLength(0);
     const [reg] = await registros(a);
     expect(reg).toMatchObject({ avisoStatus: "ATRASADO", avisoPara: null, avisoEm: null, avisoDetalhe: "tocado sem sinal; chegou ao sistema 40 min depois" });
@@ -291,7 +291,8 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
   it("cliente SEM e-mail: nada é enviado; o horário fica e o histórico diz por quê", async () => {
     const a = await atividade("osSem");
     const [r] = await sync([toque("A_CAMINHO", a)]);
-    expect(r).toMatchObject({ ok: true, dados: { status: "SEM_DESTINO", aviso: "Horário registrado. O cliente não tem e-mail para receber o aviso." } });
+    // QA-07: o técnico vê só o horário registrado; o motivo fica para o escritório, no histórico da OS
+    expect(r).toMatchObject({ ok: true, dados: { status: "SEM_DESTINO", aviso: "Horário registrado." } });
     expect(resend.enviados).toHaveLength(0);
     expect((await historico("osSem"))[0].detalhes).toBe(`"Preventiva mensal": horário registrado; cliente não avisado — o cliente não tem e-mail para avisos de OS (app do técnico)`);
   });
@@ -309,9 +310,11 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     await prisma.emailConfig.update({ where: { empresaId: "e1" }, data: { ativo: false } });
     try {
       const [r] = await sync([toque("A_CAMINHO", a)]);
-      expect(r).toMatchObject({ ok: true, dados: { status: "INDISPONIVEL", aviso: "Horário registrado. O e-mail de aviso não pôde ser enviado." } });
+      expect(r).toMatchObject({ ok: true, dados: { status: "INDISPONIVEL", aviso: "Horário registrado." } });
       expect(resend.enviados).toHaveLength(0);
       expect((await registros(a))[0].avisoDetalhe).toBe("e-mail da empresa não configurado (Configurações › E-mail)");
+      // o escritório lê o motivo no histórico da OS
+      expect((await historico("osA")).at(-1).detalhes).toContain("cliente não avisado — e-mail da empresa não configurado (Configurações › E-mail)");
     } finally {
       await prisma.emailConfig.update({ where: { empresaId: "e1" }, data: { ativo: true } });
     }
@@ -330,7 +333,8 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     try {
       await sync([toque("A_CAMINHO", a)]);
       expect(resend.enviados[0].subject).toBe("Clima Total — equipe a caminho");
-      expect(resend.enviados[0].html).toContain("Nossa equipe saiu para a OS OS-0042.");
+      // QA-17: "OS {{numero_os}}" com número que já traz "OS-" não sai dobrado
+      expect(resend.enviados[0].html).toContain("Nossa equipe saiu para a OS-0042.");
       await prisma.emailTemplate.update({ where: { empresaId_tipo: { empresaId: "e1", tipo: "TECNICO_A_CAMINHO" } }, data: { ativo: false } });
       const b = await atividade();
       const [r] = await sync([toque("A_CAMINHO", b)]);

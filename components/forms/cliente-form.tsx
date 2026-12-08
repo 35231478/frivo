@@ -43,7 +43,8 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import type { Acao } from "@/lib/permissoes";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
-import { cn } from "@/lib/utils";
+import { cn, LABELS_SEGMENTO } from "@/lib/utils";
+import { Dica } from "@/components/ui/dica";
 import { DICA_MODO_PEDIDO, MODOS_PEDIDO, ROTULO_MODO_PEDIDO, camposDoModo, modoDoCliente, type ModoPedido } from "@/lib/pedido-cliente/regra";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import type { Cliente, Tecnico, Unidade, Configuracao, ContatoCliente } from "@prisma/client";
@@ -111,9 +112,10 @@ const DICA_LOCAIS = "Onde o serviço acontece: cada local tem seus equipamentos,
 const CAMPO_ABA: Record<string, string> = {
   tipoPessoa: "geral", cpfCnpj: "geral", nome: "geral", nomeFantasia: "geral", inscricaoEstadual: "geral",
   optanteSimples: "geral", indicadorInscricaoEstadual: "geral", inscricaoMunicipal: "geral", inscricaoSuframa: "geral",
-  statusFinanceiro: "geral", ativo: "geral",
+  statusFinanceiro: "geral", ativo: "geral", segmento: "geral",
   email: "geral", telefone: "geral", celular: "geral", contato: "geral",
   emailsFaturamento: "geral", whatsappFaturamento: "geral",
+  comprasNome: "geral", comprasEmail: "geral", comprasTelefone: "geral",
   observacoes: "geral",
   endereco: "geral", numero: "geral", complemento: "geral", bairro: "geral", cidade: "geral", estado: "geral", cep: "geral",
 };
@@ -178,14 +180,13 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   });
   const [emailsCopia] = useState<string[]>(initialData?.emailsCopia ?? []);
   // Cobrança e faturamento (reaproveita colunas já existentes; sem schema novo). Salvos no create e edit.
+  // "Boleto único mensal" e "Reembolsa as despesas de campo" saíram da tela (decisão de 07/12): as colunas ficam
+  // e a edição não as envia, então o valor gravado continua como está.
   const [emailsFaturamento, setEmailsFaturamento] = useState<string[]>(initialData?.emailsFaturamento ?? []);
-  const [boletoUnicoMensal, setBoletoUnicoMensal] = useState<boolean>(initialData?.boletoUnicoMensal ?? false);
-  // Pedido do cliente (lib/pedido-cliente/regra): um só campo na tela, gravado nas duas colunas
+  // Pedido de compra do cliente (lib/pedido-cliente/regra): a caixa "Exige pedido de compra" e, marcada, o modo
   const [modoPedido, setModoPedido] = useState<ModoPedido>(modoDoCliente(initialData));
   const [agrupaAdicionais, setAgrupaAdicionais] = useState<boolean>(initialData?.agrupaAdicionais ?? false);
   const [lembretesPedido, setLembretesPedido] = useState<boolean>(initialData?.pedidoLembretesAtivo !== false);
-  // REEMBOLSO: o cliente reembolsa as despesas de campo dos técnicos (só um aviso na aprovação da despesa)
-  const [reembolsaDespesas, setReembolsaDespesas] = useState<boolean>(initialData?.reembolsaDespesas ?? false);
 
   useEffect(() => {
     fetch("/api/configuracoes").then((r) => r.json()).then(setConfig).catch(() => {});
@@ -210,6 +211,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           statusFinanceiro: initialData.statusFinanceiro, ativo: initialData.ativo, satisfacao: initialData.satisfacao,
           email: initialData.email ?? "", telefone: initialData.telefone ?? "",
           celular: initialData.celular ?? "", contato: initialData.contato ?? "",
+          segmento: (initialData.segmento ?? "") as any,
+          // CLI-01: o contato de compras carrega na edição (antes ia vazio e o salvar apagava o gravado)
+          comprasNome: initialData.comprasNome ?? "", comprasEmail: initialData.comprasEmail ?? "",
+          comprasTelefone: initialData.comprasTelefone ?? "",
           artNumero: initialData.artNumero ?? "",
           responsavelTecnicoId: initialData.responsavelTecnicoId ?? "",
           endereco: initialData.endereco ?? "", numero: initialData.numero ?? "",
@@ -277,7 +282,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   function validarConfigDinamica(): { campo: string; msg: string } | null {
     // O endereço principal vira o local "Principal" ao salvar: ele já atende a exigência de um local
     if (config.clienteExigirUnidade && !isEditing && unidadesNovas.length === 0 && !temEndereco({ endereco: watch("endereco"), cidade: watch("cidade"), cep: watch("cep") }))
-      return { campo: "endereco", msg: "Preencha o endereço principal ou adicione um local de atendimento (configuração da empresa)." };
+      return { campo: "endereco", msg: "Preencha o endereço principal ou adicione um local (configuração da empresa)." };
     return null;
   }
 
@@ -302,18 +307,15 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       ...data,
       tabelaPrecoId: tabelaPrecoId || null,
       portalAtivo,
-      // Segmento e Origem não são mais editáveis no formulário; preserva o valor
-      // já cadastrado (a edição zeraria o campo se ele não viesse no payload).
-      segmento: initialData?.segmento ?? null,
+      // A Origem não é editável no formulário; preserva o valor já cadastrado (a edição zeraria o campo se ele
+      // não viesse no payload). O Segmento voltou ao formulário (decisão de 07/12) e vem em `data`.
       origem: initialData?.origem ?? null,
       ...prefsEmail,
       emailsCopia,
       // Cobrança e faturamento: gravados no create e no edit (não ignora nem zera).
       emailsFaturamento,
-      boletoUnicoMensal,
       ...camposDoModo(modoPedido),
       pedidoLembretesAtivo: lembretesPedido,
-      reembolsaDespesas,
       agrupaAdicionais,
     };
     if (!isEditing) {
@@ -357,11 +359,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
   const qtdAnexos = isEditing ? (initialData!.anexos?.length ?? 0) : anexosNovos.length;
 
-  // Leva H: Dados · Endereços · Histórico · Atendimento · Comunicação · Portal · Anexos. O que só existe depois
-  // de salvar (histórico, atendimento, comunicação) não aparece no cliente novo.
+  // Leva H: Dados · Locais · Histórico · Atendimento · Comunicação · Portal · Anexos. O que só existe depois
+  // de salvar (histórico, atendimento, comunicação) não aparece no cliente novo. O id "enderecos" fica (?aba= dos
+  // links antigos); o rótulo segue o vocabulário (docs/vocabulario.md).
   const ABAS = [
     { id: "geral", label: "Dados", icone: FileText },
-    { id: "enderecos", label: "Endereços", icone: MapPin },
+    { id: "enderecos", label: "Locais", icone: MapPin },
     ...(isEditing ? [
       { id: "historico", label: "Histórico", icone: History },
       { id: "atendimento", label: "Atendimento", icone: ClipboardList },
@@ -607,15 +610,23 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         </div>
 
         <FormSection title="Comercial" icon={<DollarSign className="w-3.5 h-3.5" />}>
-          <FormField label="Tabela de preços">
-            {/* Só ativas para nova escolha; a do cliente continua visível mesmo inativa (“(inativa)”) */}
-            <SeletorCadastro entidade="tabelas-preco" valor={tabelaPrecoId} onChange={(v) => setTabelaPrecoId(v)} vazio="Sem tabela (preços do catálogo)" itens={tabelasPreco.itens} />
-            {tabelaInativa && (
-              <p className="text-xs text-atencao-texto mt-1" data-aviso-tabela-inativa>
-                “{tabelaInativa.nome}” está inativa: valem os preços do catálogo. Escolha outra ou reative-a.
-              </p>
-            )}
-          </FormField>
+          <FormGrid>
+            {/* CLI-04 (decisão de 07/12): o Segmento volta ao formulário; a lista já filtra e mostra por ele */}
+            <FormField label="Segmento" name="segmento">
+              <Select {...register("segmento")} placeholder="Sem segmento" data-segmento-cliente>
+                {Object.entries(LABELS_SEGMENTO).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+              </Select>
+            </FormField>
+            <FormField label="Tabela de preços">
+              {/* Só ativas para nova escolha; a do cliente continua visível mesmo inativa (“(inativa)”) */}
+              <SeletorCadastro entidade="tabelas-preco" valor={tabelaPrecoId} onChange={(v) => setTabelaPrecoId(v)} vazio="Sem tabela (preços do catálogo)" itens={tabelasPreco.itens} />
+              {tabelaInativa && (
+                <p className="text-xs text-atencao-texto mt-1" data-aviso-tabela-inativa>
+                  “{tabelaInativa.nome}” está inativa: valem os preços do catálogo. Escolha outra ou reative-a.
+                </p>
+              )}
+            </FormField>
+          </FormGrid>
         </FormSection>
 
         {/* Cobrança e faturamento: para onde vão as faturas/cobranças (sem e-mail/WhatsApp, vai ao contato principal) */}
@@ -628,20 +639,36 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               <WhatsAppInput {...register("whatsappFaturamento")} placeholder="(00) 00000-0000" />
             </FormField>
           </FormGrid>
-          <FormGrid>
-            <FormField label="Exige pedido do cliente" dica={`${DICA_MODO_PEDIDO.FATURAR} ${DICA_MODO_PEDIDO.EXECUTAR} Uma unidade pode ter a sua regra (na unidade).`}>
-              <Select value={modoPedido} onChange={(e) => setModoPedido(e.target.value as ModoPedido)} aria-label="Exige pedido do cliente" data-modo-pedido>
-                {MODOS_PEDIDO.map((m) => <option key={m} value={m}>{ROTULO_MODO_PEDIDO[m]}</option>)}
-              </Select>
-            </FormField>
-          </FormGrid>
-          <div className="mt-3" data-reembolsa-despesas-cliente>
-            <ToggleSwitch
-              label="Reembolsa as despesas de campo"
-              dica="Ligado: a despesa de campo (combustível, estacionamento…) lançada numa OS deste cliente chega à aprovação com o aviso “Cliente reembolsa despesas”, para repassar a ele. Nada é faturado sozinho."
-              checked={reembolsaDespesas}
-              onChange={setReembolsaDespesas}
-            />
+          {/* Pedido de compra: a caixa diz se exige; marcada, abre quando (Para faturar | Para executar e faturar) */}
+          <div className="space-y-2" data-pedido-compra>
+            <div className="flex items-center gap-2">
+              <label className="flex items-center gap-3 min-h-[44px] text-sm font-medium text-ink cursor-pointer">
+                <input
+                  type="checkbox" className="w-4 h-4 shrink-0 accent-acento cursor-pointer" data-exige-pedido
+                  checked={modoPedido !== "NAO"}
+                  onChange={(e) => setModoPedido(e.target.checked ? "FATURAR" : "NAO")}
+                />
+                Exige pedido de compra
+              </label>
+              <Dica rotulo="Exige pedido de compra" texto={<>
+                O cliente só paga com o pedido de compra dele.<br />
+                <strong>{ROTULO_MODO_PEDIDO.FATURAR}:</strong> {DICA_MODO_PEDIDO.FATURAR}<br />
+                <strong>{ROTULO_MODO_PEDIDO.EXECUTAR}:</strong> {DICA_MODO_PEDIDO.EXECUTAR}<br />
+                Um local pode ter a sua regra, no cadastro do local.
+              </>} />
+            </div>
+            {modoPedido !== "NAO" && (
+              <div className="flex flex-col sm:flex-row gap-2 sm:max-w-xl" role="radiogroup" aria-label="Quando o pedido de compra é exigido" data-modo-pedido>
+                {MODOS_PEDIDO.filter((m) => m !== "NAO").map((m) => (
+                  <button key={m} type="button" role="radio" aria-checked={modoPedido === m} data-modo={m}
+                    onClick={() => setModoPedido(m)}
+                    className={cn("flex-1 min-h-[44px] px-3 rounded-lg border text-sm font-medium transition-colors",
+                      modoPedido === m ? "border-acento bg-frivo-50 text-frivo-700" : "border-surface-campo bg-white text-ink hover:bg-surface-alt")}>
+                    {ROTULO_MODO_PEDIDO[m]}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           {/* Contato de compras: só quando o cliente exige o pedido (é quem emite o pedido) */}
           {modoPedido !== "NAO" && (
@@ -665,10 +692,6 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           )}
           <ToggleGroup title="Preferências de cobrança">
             <ToggleSwitch
-              label="Boleto único mensal" checked={boletoUnicoMensal} onChange={setBoletoUnicoMensal}
-              dica="Agrupa as cobranças do mês num único boleto, em vez de um por lançamento."
-            />
-            <ToggleSwitch
               label="Agrupa adicionais na fatura" checked={agrupaAdicionais} onChange={setAgrupaAdicionais}
               dica="Serviços adicionais entram na mesma fatura do contrato, em vez de faturas separadas."
             />
@@ -683,10 +706,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       </Painel>
       )}
 
-      {/* ENDEREÇOS — os locais de atendimento (unidades): ligados às OS, aos equipamentos, aos contratos e ao PMOC.
+      {/* LOCAIS — os locais do cliente (unidades no banco): ligados às OS, aos equipamentos, aos contratos e ao PMOC.
           Na consulta também: a lista é a mesma, e quem pode editar o cliente adiciona, edita e inativa daqui. */}
       <Painel ativo={aba === "enderecos"} id="enderecos">
-        <FormSection title="Locais de atendimento" icon={<MapPin className="w-3.5 h-3.5" />} dica={DICA_LOCAIS}>
+        <FormSection title="Locais" icon={<MapPin className="w-3.5 h-3.5" />} dica={DICA_LOCAIS}>
           {isEditing ? (
             <UnidadesManager clienteId={initialData!.id} unidadesIniciais={initialData!.unidades ?? []} inativosIniciais={initialData!.unidadesInativas ?? []}
               somenteLeitura={!pode("clientes", "editar")}

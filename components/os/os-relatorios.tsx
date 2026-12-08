@@ -9,14 +9,19 @@ import { Button } from "@/components/ui/button";
 import { LinkRelatorioAtividade } from "@/components/os/link-relatorio-atividade";
 import { ConteudoRelatorioAtividade } from "@/components/os/conteudo-relatorio-atividade";
 import { EnvioRelatorioAtividade, useEnviosRelatorio } from "@/components/os/envio-relatorio-atividade";
-import { cn, formatarData, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
+import { cn, LABELS_STATUS_OS } from "@/lib/utils";
+import { textoDuracao } from "@/lib/relatorio-os/horas";
 import {
   FileBarChart, DollarSign, Camera, ListChecks, Wrench, Users, Clock,
   CornerDownRight, CalendarRange, AlertCircle, AlertTriangle, Lock,
 } from "lucide-react";
 
 interface Atividade {
-  id: string; titulo: string; status: string; criadoEm: string; duracaoMin: number | null;
+  id: string; titulo: string; status: string;
+  /** DOC-32: quando foi feita, pelas horas do app ("07/12/2026, das 21:14 às 21:30"); sem hora, o dia agendado */
+  quando: string | null;
+  /** Tempo em serviço registrado no app (sem as pausas); null sem início e fim */
+  tempoMin: number | null;
   tipoOsNome: string | null; tipoOsCor: string | null; tecnicoNome: string | null;
   resumo: string; fotos: number; respostas: number;
   /** Medições fora da faixa esperada nesta atividade */
@@ -27,7 +32,8 @@ interface Atividade {
 interface Relatorio { id: string; numero: string; escopo: string; tokenPublico: string; status: string }
 interface Resumo {
   statusOs: string; totalAtividades: number; totalTecnicos: number; totalFotos: number; totalEquipamentos: number;
-  periodoInicio: string | null; periodoFim: string | null; atividades: Atividade[];
+  /** DOC-41: do primeiro ao último dia de execução ("07/12/2026" ou "04/12/2026 a 07/12/2026") */
+  periodo: string | null; atividades: Atividade[];
 }
 
 const STATUS_ATIVIDADE: Record<string, string> = {
@@ -38,14 +44,8 @@ const LABEL_STATUS_ATIVIDADE: Record<string, string> = {
   AGENDADA: "Agendada", EM_ANDAMENTO: "Em andamento", CONCLUIDA: "Concluída", CANCELADA: "Cancelada",
 };
 
-function duracao(min: number | null): string {
-  if (!min) return "—";
-  if (min < 60) return `${min} min`;
-  const h = Math.floor(min / 60), m = min % 60;
-  return m ? `${h}h ${m}min` : `${h}h`;
-}
 
-export function OsRelatorios({ osId }: { osId: string }) {
+export function OsRelatorios({ osId, nadaACobrar }: { osId: string; /** QA-04: concluída sem nada a cobrar: sem "Gerar medição" */ nadaACobrar?: boolean }) {
   const router = useRouter();
   // "Gerar Medição" mexe no financeiro: precisa de Financeiro › Medições (a rota exige) e do módulo ligado
   const { pode } = usePermissoes();
@@ -115,7 +115,7 @@ export function OsRelatorios({ osId }: { osId: string }) {
           <div className="text-sm text-ink-muted flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="flex items-center gap-1.5">
               <CalendarRange className="w-4 h-4" />
-              {resumo.periodoInicio ? `${formatarData(resumo.periodoInicio)} → ${formatarData(resumo.periodoFim)}` : "Sem período"}
+              {resumo.periodo ?? "Sem execução registrada"}
             </span>
             <span className="flex items-center gap-1.5">
               <Clock className="w-4 h-4" /> Status: <span className="font-medium text-ink">{LABELS_STATUS_OS[resumo.statusOs] ?? resumo.statusOs}</span>
@@ -134,7 +134,7 @@ export function OsRelatorios({ osId }: { osId: string }) {
                 <FileBarChart className="w-4 h-4" /> Versão do cliente
               </Button>
             )}
-            {podeGerarMedicao && (
+            {podeGerarMedicao && !nadaACobrar && (
               <Button variant="success" onClick={gerarMedicao} loading={gerando}>
                 <DollarSign className="w-4 h-4" /> Gerar Medição
               </Button>
@@ -172,12 +172,12 @@ export function OsRelatorios({ osId }: { osId: string }) {
                       <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded", STATUS_ATIVIDADE[a.status])}>{LABEL_STATUS_ATIVIDADE[a.status] ?? a.status}</span>
                     </div>
                     <p className="text-xs text-ink-muted mt-0.5">
-                      {a.tecnicoNome ?? "Sem técnico"} · {formatarDataHora(a.criadoEm)} · {duracao(a.duracaoMin)}
+                      {[a.tecnicoNome ?? "Sem técnico", a.quando, textoDuracao(a.tempoMin)].filter(Boolean).join(" · ")}
                     </p>
                     {a.resumo && <p className="text-sm text-ink-muted mt-1.5 line-clamp-2">{a.resumo}</p>}
                     <div className="flex items-center gap-3 mt-2 text-xs text-ink-muted">
                       <span className="flex items-center gap-1"><Camera className="w-3.5 h-3.5" /> {a.fotos}</span>
-                      <span className="flex items-center gap-1"><ListChecks className="w-3.5 h-3.5" /> {a.respostas} resposta(s)</span>
+                      {a.respostas > 0 && <span className="flex items-center gap-1" data-respostas-atividade><ListChecks className="w-3.5 h-3.5" /> {a.respostas} {a.respostas === 1 ? "resposta" : "respostas"}</span>}
                       {(a.foraDaFaixa ?? 0) > 0 && (
                         <span className="inline-flex items-center gap-1 rounded bg-atencao-claro px-1.5 py-0.5 font-semibold text-atencao-texto" data-fora-da-faixa-atividade>
                           <AlertTriangle className="w-3.5 h-3.5" /> {a.foraDaFaixa} {a.foraDaFaixa === 1 ? "medição fora do esperado" : "medições fora do esperado"}

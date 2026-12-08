@@ -70,7 +70,10 @@ export function tipoCurto(q: Pick<Info, "descricao" | "tipo" | "capacidade">): s
 
 /** As partes da linha do equipamento (a tela junta; `semBloco` quando o grupo da lista já diz o bloco) */
 export function linhaDoEquipamento(q: Info): LinhaEquipamento {
-  const { sala, bloco } = salaEBloco(q);
+  const { sala: salaDoCadastro, bloco } = salaEBloco(q);
+  // QA-16: sala igual ao bloco (o cadastro repetiu o local nos dois campos): o local fica uma vez, no bloco (o cabeçalho
+  // do grupo), e o texto grande é o nome do equipamento, como no equipamento sem sala
+  const sala = salaDoCadastro && bloco && chave(salaDoCadastro) === chave(bloco) ? null : salaDoCadastro;
   // O título do relatório: a sala; sem sala, o nome
   const grande = semTravessao(tituloDoEquipamento({ local: { principal: sala, complemento: bloco, unidade: null }, titulo: q.titulo })).trim() || "Equipamento";
   const descricao = limpo((q.descricao ?? "").replace(/\s*[—–]\s*/g, " "));
