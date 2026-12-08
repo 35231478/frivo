@@ -20,6 +20,7 @@ import { chaveDiaCivil, ehDiaCivil, horaBR } from "@/lib/fuso";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { somarDiasIso } from "@/lib/os/sugestao-prazo";
 import { LABELS_PRIORIDADE } from "@/lib/utils";
+import { rotuloEquipe } from "@/lib/atividade-equipe";
 
 /** Os campos PRÓPRIOS da OS que vão pelo PUT (o dia e a hora vão pelo PATCH do reagendar). */
 const CAMPOS = ["responsavelId", "prazoExecucao", "prioridade", "descricao", "observacoes", "quantidadePrevista"] as const;
@@ -304,7 +305,7 @@ export function EditarOs({
           </FormField>
           {daVisita && (
             <p className="text-xs text-ink-muted" data-equipe-visita>
-              Na visita: {quemExecuta.length ? quemExecuta.join(", ") : "sem técnico definido"}{daVisita.equipe?.nome ? ` · Equipe ${daVisita.equipe.nome}` : ""}
+              Na visita: {quemExecuta.length ? quemExecuta.join(", ") : "sem técnico definido"}{daVisita.equipe?.nome ? ` · ${rotuloEquipe(daVisita.equipe.nome)}` : ""}
             </p>
           )}
         </div>

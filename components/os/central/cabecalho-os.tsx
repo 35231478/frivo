@@ -25,6 +25,7 @@ import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, rotuloResponsabili
 import { SeloDeAtendimento } from "@/components/os/central/prazo-atendimento";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
+import { responsavelDoCabecalho } from "@/lib/os/responsavel-cabecalho";
 
 /** Situação do pagamento → cor do texto (status com função: previsto, atenção, atrasado, ok). */
 const COR_PAGAMENTO: Record<string, string> = {
@@ -53,6 +54,7 @@ export function CabecalhoOs({ os, central, acoes, onAba, onAtualizado }: {
   const aceite = estadoDoAceite(os.status, os.aceite);
   const comRessalva = temRessalva(os.aceite);
   const cliente = os.cliente?.nomeFantasia ?? os.cliente?.nome;
+  const resp = responsavelDoCabecalho(os);
   const local = os.unidade ? [os.unidade.nome, os.unidade.cidade && `${os.unidade.cidade}/${os.unidade.estado}`].filter(Boolean).join(" — ") : null;
 
   return (
@@ -129,7 +131,15 @@ export function CabecalhoOs({ os, central, acoes, onAba, onAtualizado }: {
               {local && <span className="text-ink-muted">· {local}</span>}
             </p>
             <p className="text-xs text-ink-muted mt-1 flex items-center gap-3 flex-wrap">
-              <span className="inline-flex items-center gap-1"><User className="w-3.5 h-3.5 text-ink-subtle" aria-hidden="true" /> {os.responsavel?.nome ?? "Sem responsável"}</span>
+              <span className="inline-flex items-center gap-1" data-responsavel-cabecalho={resp.origem}>
+                <User className="w-3.5 h-3.5 text-ink-subtle" aria-hidden="true" />
+                {resp.origem === "NENHUM" ? "Sem responsável" : (
+                  <>
+                    <span className="text-ink">{resp.nomes.slice(0, 2).join(", ")}{resp.nomes.length > 2 ? ` +${resp.nomes.length - 2}` : ""}</span>
+                    {resp.origem === "ATIVIDADE" && <span>{resp.nomes.length > 1 ? "(resp. das atividades)" : "(resp. da atividade)"}</span>}
+                  </>
+                )}
+              </span>
               <span className="inline-flex items-center gap-1" data-prazo-os={prazoOs.situacao}>
                 <CalendarClock className="w-3.5 h-3.5 text-ink-subtle" aria-hidden="true" /> Prazo {formatarDiaCivil(prazoEfetivo(os))}
                 {prazoOs.situacao !== "SEM_PRAZO" && (

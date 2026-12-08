@@ -22,6 +22,7 @@ import {
 } from "@/lib/pmoc-cronograma";
 import type { CronogramaTela, ItemCronogramaTela, OsDoCronograma } from "@/lib/pmoc-cronograma-server";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
+import { rotuloEquipe } from "@/lib/atividade-equipe";
 
 /** A quem o item se aplica, por extenso */
 function rotuloEscopo(i: ItemCronogramaTela): string {
@@ -298,7 +299,7 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
   // Os técnicos com competência no tipo de OS escolhido, e as equipes
   const opcoesExecutor = useOpcoesExecutor(f.tipoOsId || null);
   const executorAtual = item?.tecnico ? { valor: `t:${item.tecnico.id}`, nome: item.tecnico.nome }
-    : item?.equipe ? { valor: `e:${item.equipe.id}`, nome: `Equipe ${item.equipe.nome}` } : null;
+    : item?.equipe ? { valor: `e:${item.equipe.id}`, nome: rotuloEquipe(item.equipe.nome) } : null;
   const set = <K extends keyof FormItem>(k: K, v: FormItem[K]) => setF((x) => ({ ...x, [k]: v }));
   /** Há outro item no plano? Então a substituição pode valer para este */
   const outrosItens = dados.itens.filter((i) => i.id !== item?.id).length;

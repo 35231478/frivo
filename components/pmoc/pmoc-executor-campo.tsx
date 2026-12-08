@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Select } from "@/components/ui/select";
+import { rotuloEquipe } from "@/lib/atividade-equipe";
 
 /**
  * PMOC B-1 — o campo "Quem executa as OS": um técnico OU uma equipe, numa lista só (um jeito só de escolher). Usado no
@@ -55,7 +56,7 @@ export function CampoExecutor({ valor, onChange, opcoes, vazio, disabled, rotulo
       )}
       {opcoes.equipes.length > 0 && (
         <optgroup label="Equipe">
-          {opcoes.equipes.map((e) => <option key={e.id} value={`e:${e.id}`}>Equipe {e.nome}</option>)}
+          {opcoes.equipes.map((e) => <option key={e.id} value={`e:${e.id}`}>{rotuloEquipe(e.nome)}</option>)}
         </optgroup>
       )}
     </Select>
