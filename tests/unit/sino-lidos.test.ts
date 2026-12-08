@@ -110,6 +110,8 @@ describe("os avisos do número", () => {
       conferenciaMateriais: null,
       // Pedido da sessão App: o "Cheguei" que não avisou o cliente fica no painel, fora do número
       avisosChegada: null,
+      // Boletos A5: o certificado do banco fica no painel, fora do número
+      certificadoBancoVencido: null, certificadoBancoVencendo: null,
     });
   });
 });

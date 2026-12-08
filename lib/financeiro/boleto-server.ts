@@ -7,6 +7,7 @@
 import { prisma } from "@/lib/prisma";
 import { emitirBoletoInter, carregarConfigInter, alterarVencimentoBoletoInter, consultarBoletoInter } from "@/lib/inter-api";
 import { codigosDaConsulta } from "@/lib/financeiro/boleto-situacao";
+import { situacaoDoCertificadoPem } from "@/lib/financeiro/certificado-banco";
 import { statusReceberPeloVencimento } from "@/lib/financeiro-server";
 import { enviarBoleto, type ResultadoEmail } from "@/lib/email";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
@@ -45,8 +46,11 @@ export interface OpcoesBoleto {
  * função do e-mail confere a chave da empresa e a preferência do cliente). Erros: ErroBoleto.
  */
 export async function emitirBoletoDaConta(empresaId: string, contaId: string, o: OpcoesBoleto) {
-  const { ativo } = await carregarConfigInter(empresaId);
+  const { ativo, config } = await carregarConfigInter(empresaId);
   if (!ativo) throw new ErroBoleto("Integração com o Banco Inter não está configurada/ativa.");
+  // Certificado vencido: o banco recusaria a conexão com um erro técnico; aqui a causa e o caminho
+  const cert = situacaoDoCertificadoPem(config?.certificado);
+  if (cert?.vencido) throw new ErroBoleto(`O certificado do Banco Inter venceu em ${formatarData(cert.validoAte)}: envie o novo em Configurações › Banco Inter.`);
 
   const emitida = await prisma.$transaction(async (tx) => {
     const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contas_receber WHERE id = ${contaId} AND empresa_id = ${empresaId} FOR UPDATE`;

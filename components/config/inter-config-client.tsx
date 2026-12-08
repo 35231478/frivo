@@ -39,6 +39,8 @@ export function InterConfigClient() {
   const [temCert, setTemCert] = useState(false);
   const [temChave, setTemChave] = useState(false);
   const [temWebhook, setTemWebhook] = useState(false);
+  // A validade lida do certificado salvo (o arquivo nunca volta)
+  const [situacaoCert, setSituacaoCert] = useState<{ texto: string; tom: "ok" | "atencao" | "atrasado" } | null>(null);
   const [gerandoWebhook, setGerandoWebhook] = useState(false);
   // A URL completa (com o segredo) só existe aqui logo depois de gerar — não volta em leitura nenhuma
   const [webhookUrl, setWebhookUrl] = useState("");
@@ -61,6 +63,7 @@ export function InterConfigClient() {
       setContaCorrente(d.contaCorrente ?? "");
       setTemSecret(d.temClientSecret); setTemCert(d.temCertificado); setTemChave(d.temChavePrivada);
       setTemWebhook(!!d.temWebhookSecret);
+      setSituacaoCert(d.certificadoTexto ? { texto: d.certificadoTexto, tom: d.certificadoTom } : null);
     } catch { setErroCarga("Erro de conexão ao carregar a configuração do Banco Inter."); } finally { setCarregando(false); }
   }
   useEffect(() => { void carregar(); }, []);
@@ -88,6 +91,11 @@ export function InterConfigClient() {
         if (certificado) setTemCert(true);
         if (chavePrivada) setTemChave(true);
         setClientSecret(""); setCertificado(""); setChavePrivada("");
+        if (certificado) {
+          const r = await fetch("/api/integracoes/inter").catch(() => null);
+          const d = r?.ok ? await r.json().catch(() => null) : null;
+          if (d) setSituacaoCert(d.certificadoTexto ? { texto: d.certificadoTexto, tom: d.certificadoTom } : null);
+        }
       } else { setMsg(await erroDaResposta(res, "Não foi possível salvar.")); }
     } catch { setMsg("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -176,6 +184,9 @@ export function InterConfigClient() {
             <Button type="button" variant="secondary" onClick={() => certRef.current?.click()} className="text-xs py-1.5 px-3"><Upload className="w-3.5 h-3.5" /> Enviar</Button>
             <StatusArquivo tem={temCert} novo={certificado} />
           </div>
+          {situacaoCert && !certificado && (
+            <p className={`text-xs mt-1.5 ${situacaoCert.tom === "atrasado" ? "text-atrasado-texto" : situacaoCert.tom === "atencao" ? "text-atencao-texto" : "text-ink-muted"}`} data-situacao-certificado={situacaoCert.tom}>{situacaoCert.texto}</p>
+          )}
         </FormField>
         <FormField label="Chave privada (.key)" hint="Mantida criptografada no servidor">
           <input ref={chaveRef} type="file" accept=".key,.pem,.txt" onChange={(e) => lerArquivo(e, setChavePrivada)} className="hidden" />

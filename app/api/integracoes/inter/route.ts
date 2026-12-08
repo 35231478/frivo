@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import crypto from "crypto";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { criptografar } from "@/lib/crypto";
+import { criptografar, descriptografar } from "@/lib/crypto";
+import { chaveDoCertificado, motivoCertificadoRecusado, situacaoDoCertificadoPem, textoCertificadoBanco } from "@/lib/financeiro/certificado-banco";
 import { configurarWebhookInter, testarConexaoInter } from "@/lib/inter-api";
 
 const schema = z.object({
@@ -27,7 +28,13 @@ export async function GET() {
   const empresaId = guard.session.user.empresaId;
 
   const reg = await prisma.integracaoInter.findUnique({ where: { empresaId } });
+  // A validade sai do próprio certificado (o arquivo nunca volta para a tela)
+  let cert: ReturnType<typeof situacaoDoCertificadoPem> = null;
+  try { cert = situacaoDoCertificadoPem(descriptografar(reg?.certificado ?? null)); } catch { cert = null; }
   return NextResponse.json({
+    certificadoValidoAte: cert?.validoAte.toISOString() ?? null,
+    certificadoTexto: cert ? textoCertificadoBanco(cert) : null,
+    certificadoTom: cert ? (cert.vencido ? "atrasado" : cert.vencendo ? "atencao" : "ok") : null,
     ativo: reg?.ativo ?? false,
     ambiente: reg?.ambiente ?? "SANDBOX",
     clientId: reg?.clientId ?? "",
@@ -52,6 +59,18 @@ export async function PUT(req: NextRequest) {
   const d = parsed.data;
 
   const atual = await prisma.integracaoInter.findUnique({ where: { empresaId } });
+
+  // Certificado ilegível, vencido ou com a chave de outro par: recusa já no envio (antes, só falhava no banco)
+  if (d.certificado || d.chavePrivada) {
+    let certSalvo: string | null = null;
+    try { certSalvo = d.certificado ? null : descriptografar(atual?.certificado ?? null); } catch { certSalvo = null; }
+    const motivo = d.certificado
+      ? motivoCertificadoRecusado(d.certificado, d.chavePrivada || null)
+      : certSalvo && d.chavePrivada && !chaveDoCertificado(certSalvo, d.chavePrivada)
+        ? "A chave privada não é a deste certificado: envie o par gerado junto no banco."
+        : null;
+    if (motivo) return NextResponse.json({ erro: motivo }, { status: 400 });
+  }
 
   const regerou = d.regerarWebhook === true || !atual?.webhookSecret;
   const data: any = {
