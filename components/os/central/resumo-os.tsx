@@ -6,6 +6,7 @@ import { AlertTriangle, CalendarClock, CheckCircle2, ChevronRight, Clock, FileTe
 import { OsPrazos } from "@/components/os/os-prazos";
 import { Dica } from "@/components/ui/dica";
 import { resumirHistorico } from "@/lib/os/historico";
+import { autorDoRegistro, quemAbriu } from "@/lib/os/quem-abriu";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
 import type { CentralOs } from "@/lib/os/central";
@@ -40,7 +41,11 @@ export function ResumoOs({ os, central, onAba, onAtualizado }: {
 }) {
   const { pode } = usePermissoes();
   const { tem: temModulo } = useModulos(); // PMOC desligado: o nome do plano fica (é da OS), o link não
-  const historico: any[] = os.historico ?? [];
+  // QA-24: nos registros da abertura feita pelo cliente (QR, portal), o autor é quem pediu, não o gestor dono do registro
+  const historico: any[] = useMemo(() => (os.historico ?? []).map((h: any) => {
+    const autor = autorDoRegistro(h.acao, h.usuario?.nome, os);
+    return autor === (h.usuario?.nome ?? null) ? h : { ...h, usuario: { ...h.usuario, nome: autor } };
+  }), [os]);
   const comPrazo = (os.atividades ?? []).filter((a: any) => a.prazo && a.status !== "CANCELADA");
 
   // Uma coluna de cartões (o Resumo divide a tela com o painel de Atividades): os pares ficam lado a lado só
@@ -94,7 +99,7 @@ export function ResumoOs({ os, central, onAba, onAtualizado }: {
               {/* Projetos (O-1, PR B): a OS de uma obra mostra a obra e a etapa (com o link) e a quantidade executada */}
               {os.obra && <Info rotulo="Obra"><ObraDaOsInfo osId={os.id} obra={os.obra} fechada={os.status === "CANCELADA"} /></Info>}
               <Info rotulo="Responsável">{os.responsavel?.nome ?? "—"}</Info>
-              {os.criadoPor && <Info rotulo="Aberta por">{os.criadoPor.nome}</Info>}
+              {quemAbriu(os) && <Info rotulo="Aberta por"><span data-aberta-por>{quemAbriu(os)}</span></Info>}
             </dl>
           </Cartao>
           <Cartao titulo="Datas" icone={Clock} dado="datas">
