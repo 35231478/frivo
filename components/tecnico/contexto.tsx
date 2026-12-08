@@ -11,6 +11,7 @@ import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico
 import { CONFIG_APP_PADRAO, type ConfigApp } from "@/lib/tecnico/config-app";
 import { MSG_SEM_ESPACO, protegerArmazenamento, type Armazenamento } from "@/lib/tecnico/offline/armazenamento";
 import { Rastreio, motivoDaOperacao, type EstadoRastreio } from "@/lib/tecnico/offline/rastreio";
+import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
 import { modoNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import { lerGuardadas } from "@/lib/tecnico/offline/etiqueta-guardada";
 import type { MotivoPosicao } from "@/lib/tecnico/posicao";
@@ -34,6 +35,11 @@ export interface UsuarioApp {
   conversa?: IdentidadeConversa;
   /** g4-02: a versão da configuração do app com que a página foi montada (lib/tecnico/config-app-versao). Ausente = não confere */
   configVersao?: string;
+  /**
+   * P-05: o perfil tem "Equipamentos › Criar" (o cadastro em campo; a empresa decide se o app oferece:
+   * lib/tecnico/permissao-equipamento › cadastroNoAparelho). Ausente = sim
+   */
+  podeCadastrarEquipamento?: boolean;
 }
 
 interface Contexto {
@@ -115,9 +121,11 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
   }, [motor, acompanhar, criarRastreio]);
   const capturarPosicao = useCallback((motivo: MotivoPosicao) => { void rastreador.current?.capturar(motivo); }, []);
   // A23: as fotos de etiqueta guardadas sem leitura (cadastro salvo sem sinal) são lidas quando há sinal: ao abrir, quando
-  // o sinal volta, quando o app volta para a frente e a cada minuto. Com o cadastro em campo desligado, nada é lido
+  // o sinal volta, quando o app volta para a frente e a cada minuto. Com o cadastro em campo desligado (ou, P-05, sem
+  // Equipamentos › Criar no perfil), nada é lido
+  const cadastroLigado = cadastroNoAparelho(config, usuario);
   useEffect(() => {
-    if (!motor || !config.cadastrarEquipamento || typeof window === "undefined") return;
+    if (!motor || !cadastroLigado || typeof window === "undefined") return;
     const ler = () => { void lerGuardadas({ banco: motor.banco, registrar: (ops) => motor.registrar(ops) }).catch(() => undefined); };
     const aoMostrar = () => { if (document.visibilityState === "visible") ler(); };
     ler();
@@ -125,7 +133,7 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
     document.addEventListener("visibilitychange", aoMostrar);
     const relogio = setInterval(ler, 60_000);
     return () => { window.removeEventListener("online", ler); document.removeEventListener("visibilitychange", aoMostrar); clearInterval(relogio); };
-  }, [motor, config.cadastrarEquipamento]);
+  }, [motor, cadastroLigado]);
   // Pede ao navegador para não limpar o que o técnico gravou sem sinal (uma vez, ao abrir o app)
   useEffect(() => {
     let vivo = true;

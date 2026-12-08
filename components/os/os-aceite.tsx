@@ -22,10 +22,9 @@ interface Resposta { estado: EstadoAceite; statusOs: string; aceite: AceiteDaOs 
  * assinatura na hora. Confirmado, mostra a prova: quem, quando, como e de onde — e a RESSALVA do
  * cliente, quando há. Abrir a OS (quem tem "OS › Editar") dá a confirmação por vista: sai do sino.
  */
-export function OsAceite({ osId, numero, cliente, statusOs, financeiro, aoMudar }: {
-  osId: string; numero: string; cliente: string; statusOs: string;
-  /** QA-67: o financeiro da OS (faturada, paga, sem módulo) para a frase do "aguardando" */
-  financeiro?: Omit<Parameters<typeof textoAguardandoAceite>[0], "semRegistro">;
+/** O estado e as ações do aceite de uma OS: a tela da OS usa no cabeçalho (o botão e o Mais) e no fim do atendimento */
+export function useAceiteOs({ osId, statusOs, aoMudar }: {
+  osId: string; statusOs: string;
   /** Avisa a tela da OS (o selo do cabeçalho e o "o que falta" acompanham) */
   aoMudar?: (aceite: { situacao: string; nome: string | null; confirmadoEm: string | null; metodo: string | null; ressalva: string | null } | null) => void;
 }) {
@@ -90,18 +89,26 @@ export function OsAceite({ osId, numero, cliente, statusOs, financeiro, aoMudar 
     return null;
   }
 
-  if (!dados) return null;
-  const { estado, aceite } = dados;
+  const estado = dados?.estado ?? null;
+  const aceite = dados?.aceite ?? null;
   // OS concluída antes de existir o aceite: quem edita pode pedir a confirmação mesmo assim
-  const semRegistro = estado === "NAO_SE_APLICA" && dados.statusOs === "CONCLUIDA" && !aceite;
-  if (estado === "NAO_SE_APLICA" && !(semRegistro && podeEditar)) return null;
+  const semRegistro = !!dados && dados.estado === "NAO_SE_APLICA" && dados.statusOs === "CONCLUIDA" && !aceite;
+  /** Há o que pedir ao cliente e quem olha pode pedir: as ações (enviar, copiar, colher) estão à mão */
+  const pedir = podeEditar && (estado === "AGUARDANDO" || semRegistro);
+  return {
+    dados, estado, aceite, semRegistro, podeEditar, pedir, enviando, erro, assinando,
+    enviar, copiar, colher: () => { setErro(""); setAssinando(true); }, fecharAssinatura: () => setAssinando(false), assinar,
+  };
+}
+export type ControleAceite = ReturnType<typeof useAceiteOs>;
 
-  if (estado === "CONFIRMADO" && aceite) {
-    // Com ressalva o serviço está confirmado, mas o cartão chama a atenção: há algo a tratar com o cliente
-    const comRessalva = temRessalva(aceite);
-    const Icone = comRessalva ? MessageSquareWarning : CheckCircle2;
-    const nota = notaDoAceite(aceite);
-    return (
+/** A prova do aceite: quem, quando, como e de onde — e a ressalva e a avaliação, quando há */
+function AceiteConfirmado({ aceite }: { aceite: AceiteDaOs }) {
+  // Com ressalva o serviço está confirmado, mas o cartão chama a atenção: há algo a tratar com o cliente
+  const comRessalva = temRessalva(aceite);
+  const Icone = comRessalva ? MessageSquareWarning : CheckCircle2;
+  const nota = notaDoAceite(aceite);
+  return (
       <section className={`${comRessalva ? "bg-atencao-claro border-atencao/30" : "bg-ok-claro border-ok/20"} border rounded-card px-4 py-3 flex items-start gap-3 flex-wrap`}
         data-aceite-os="CONFIRMADO" data-aceite-com-ressalva={comRessalva ? "sim" : "nao"}>
         <Icone className={`w-5 h-5 shrink-0 mt-0.5 ${comRessalva ? "text-atencao-texto" : "text-ok-texto"}`} aria-hidden />
@@ -124,8 +131,54 @@ export function OsAceite({ osId, numero, cliente, statusOs, financeiro, aoMudar 
           <img src={aceite.assinatura} alt={`Assinatura de ${aceite.nome ?? "cliente"}`} className="h-14 max-w-[10rem] object-contain bg-white rounded border border-surface-border" data-aceite-assinatura />
         )}
       </section>
-    );
-  }
+  );
+}
+
+/** O modal da assinatura na hora (o mesmo para a faixa e para o botão do cabeçalho) */
+function ModalDoAceite({ controle, numero, cliente }: { controle: ControleAceite; numero: string; cliente: string }) {
+  return (
+    <Modal aberto={controle.assinando} onFechar={controle.fecharAssinatura} titulo="Aceite do cliente">
+      {controle.assinando && <AssinaturaDoCliente resumo={`${rotuloDaOs(numero)} · ${cliente}`} aoConfirmar={controle.assinar} aoCancelar={controle.fecharAssinatura}
+        pedirAvaliacao={!!controle.dados?.pedirAvaliacao} />}
+    </Modal>
+  );
+}
+
+/**
+ * Na tela da OS (ficha da OS): o aceite no fim do atendimento. Confirmado, a prova. Aguardando, nada de faixa
+ * (o status já está na frase do topo e as ações no botão "Pedir a confirmação do cliente" ou no Mais):
+ * só o modal da assinatura (o erro de um envio aparece no cabeçalho, perto do botão).
+ */
+export function AceiteNaOs({ controle, numero, cliente }: { controle: ControleAceite; numero: string; cliente: string }) {
+  if (controle.estado === "CONFIRMADO" && controle.aceite) return <AceiteConfirmado aceite={controle.aceite} />;
+  if (!controle.pedir) return null;
+  return (
+    <div data-aceite-os={controle.semRegistro ? "SEM_REGISTRO" : "AGUARDANDO"} className="empty:hidden">
+      {/* o erro de um envio aparece no cabeçalho, perto do botão */}
+      <ModalDoAceite controle={controle} numero={numero} cliente={cliente} />
+    </div>
+  );
+}
+
+/** O último pedido de confirmação (quando e por onde), para quem vai pedir de novo */
+export function textoDoUltimoPedido(aceite: AceiteDaOs | null): string | null {
+  if (!aceite?.enviadoEm) return null;
+  return `Último pedido em ${formatarDataHora(aceite.enviadoEm)}, ${textoDoCanal(aceite.enviadoCanal)}${aceite.enviadoPara ? ` (${aceite.enviadoPara})` : ""}.`;
+}
+
+export function OsAceite({ osId, numero, cliente, statusOs, financeiro, aoMudar }: {
+  osId: string; numero: string; cliente: string; statusOs: string;
+  /** QA-67: o financeiro da OS (faturada, paga, sem módulo) para a frase do "aguardando" */
+  financeiro?: Omit<Parameters<typeof textoAguardandoAceite>[0], "semRegistro">;
+  /** Avisa a tela da OS (o selo do cabeçalho e o "o que falta" acompanham) */
+  aoMudar?: (aceite: { situacao: string; nome: string | null; confirmadoEm: string | null; metodo: string | null; ressalva: string | null } | null) => void;
+}) {
+  const controle = useAceiteOs({ osId, statusOs, aoMudar });
+  const { dados, estado, aceite, semRegistro, podeEditar, enviando, erro, enviar, copiar, colher } = controle;
+
+  if (!dados) return null;
+  if (estado === "NAO_SE_APLICA" && !(semRegistro && podeEditar)) return null;
+  if (estado === "CONFIRMADO" && aceite) return <AceiteConfirmado aceite={aceite} />;
 
   return (
     <section className="bg-atencao-claro border border-atencao/20 rounded-card px-4 py-3 space-y-2" data-aceite-os={semRegistro ? "SEM_REGISTRO" : "AGUARDANDO"}>
@@ -138,7 +191,7 @@ export function OsAceite({ osId, numero, cliente, statusOs, financeiro, aoMudar 
           </p>
           {aceite?.enviadoEm && (
             <p className="text-xs text-ink-muted" data-aceite-envio>
-              Último pedido em {formatarDataHora(aceite.enviadoEm)}, {textoDoCanal(aceite.enviadoCanal)}{aceite.enviadoPara ? ` (${aceite.enviadoPara})` : ""}.
+              {textoDoUltimoPedido(aceite)}
             </p>
           )}
         </div>
@@ -148,7 +201,7 @@ export function OsAceite({ osId, numero, cliente, statusOs, financeiro, aoMudar 
             {!semRegistro && (
               <>
                 <Button type="button" size="sm" variant="secondary" onClick={copiar} data-copiar-aceite><Copy className="w-4 h-4" aria-hidden /> Copiar link</Button>
-                <Button type="button" size="sm" variant="secondary" onClick={() => { setErro(""); setAssinando(true); }} data-colher-aceite><PenLine className="w-4 h-4" aria-hidden /> Colher assinatura</Button>
+                <Button type="button" size="sm" variant="secondary" onClick={colher} data-colher-aceite><PenLine className="w-4 h-4" aria-hidden /> Colher assinatura</Button>
               </>
             )}
           </div>
@@ -156,10 +209,7 @@ export function OsAceite({ osId, numero, cliente, statusOs, financeiro, aoMudar 
       </div>
       {enviando && <p className="text-xs text-ink-muted flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden /> Enviando…</p>}
       {erro && <p role="alert" className="text-sm text-atrasado-texto break-all" data-erro-aceite-os>{erro}</p>}
-      <Modal aberto={assinando} onFechar={() => setAssinando(false)} titulo="Aceite do cliente">
-        {assinando && <AssinaturaDoCliente resumo={`${rotuloDaOs(numero)} · ${cliente}`} aoConfirmar={assinar} aoCancelar={() => setAssinando(false)}
-          pedirAvaliacao={!!dados.pedirAvaliacao} />}
-      </Modal>
+      <ModalDoAceite controle={controle} numero={numero} cliente={cliente} />
     </section>
   );
 }
