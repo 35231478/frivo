@@ -3,21 +3,21 @@
  * P-07 (varredura do app, g2-37) — a folha "ANTES DE CONCLUIR": tudo o que falta numa lista só, cada item um atalho.
  * Os mesmos cartões por bloco da lista da OS (components/tecnico/cartao-equipamento):
  *  - Falta para concluir: o atendido com pendência (o que falta embaixo de cada um) ou a trava sem equipamento;
- *  - Ficam como não atendidos: os a fazer;
+ *  - Ficam como não atendidos: os a fazer; P-21: embaixo, "Marcar como não atendidos" (todos de uma vez, com o motivo);
  *  - Faltam fotos: as salas sem as fotos mínimas (components/tecnico/fotos-minimas), o atalho abre nas fotos;
  *  - Materiais: o passo a confirmar, o atalho abre o passo no Concluir.
  * Embaixo, conforme o que trava: "Concluir mesmo assim" (fotos, com a permissão), "Continuar" (só o aviso), "Tirar as
  * fotos" (só as fotos travam) e "Voltar". O Modal é o do Concluir (components/tecnico/execucao › ModalConcluir), que
  * troca o título. Regras: lib/tecnico/faltam-ao-concluir.ts.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { CartaoEquipamento, ListaPorBloco } from "@/components/tecnico/cartao-equipamento";
 import { AvisoFotosMinimas } from "@/components/tecnico/fotos-minimas";
 import { Dica } from "@/components/ui/dica";
 import { estadoAoLadoDaFalta, estadoDoEquipamento, faltasEmLinhas } from "@/lib/tecnico/estado-do-equipamento";
 import {
-  DICA_FALTAM_AO_CONCLUIR, ROTULO_ATALHO_MATERIAIS, ROTULO_FICAM_NAO_ATENDIDOS, ROTULO_SEGUIR_PARA_CONCLUIR, TITULO_FALTA_PARA_CONCLUIR, TITULO_MATERIAIS_ANTES,
+  DICA_FALTAM_AO_CONCLUIR, ROTULO_ATALHO_MATERIAIS, ROTULO_FICAM_NAO_ATENDIDOS, ROTULO_MARCAR_NAO_ATENDIDOS, ROTULO_SEGUIR_PARA_CONCLUIR, TITULO_FALTA_PARA_CONCLUIR, TITULO_MATERIAIS_ANTES,
   seguirDaFolha, soFotosTravam, type AntesDeConcluir,
 } from "@/lib/tecnico/faltam-ao-concluir";
 import { DICA_SEM_PERMISSAO_FOTOS, ROTULO_CONCLUIR_MESMO_ASSIM, ROTULO_TIRAR_AS_FOTOS, type FotosMinimas, type SalaSemFoto } from "@/lib/tecnico/fotos-minimas";
@@ -34,7 +34,7 @@ const TITULO = "text-base font-semibold text-ink";
 const SECUNDARIO = "w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target";
 
 export function FolhaAntesDeConcluir({
-  antes, incompletos, semEquipamento, naoAtendidos, regraFotos, salasSemFoto, qrDe, onIr, onMateriais, onSeguir, onVoltar,
+  antes, incompletos, semEquipamento, naoAtendidos, regraFotos, salasSemFoto, qrDe, onIr, onMateriais, onSeguir, onVoltar, onMarcarNaoAtendidos,
 }: {
   /** As contas da folha (lib/tecnico/faltam-ao-concluir) */
   antes: AntesDeConcluir;
@@ -55,8 +55,16 @@ export function FolhaAntesDeConcluir({
   /** Continuar / Concluir mesmo assim: segue para o Concluir */
   onSeguir: () => void;
   onVoltar: () => void;
+  /** P-21: marca os a fazer como não atendidos, com o motivo, pela fila (sem a fila, o botão não aparece) */
+  onMarcarNaoAtendidos?: () => Promise<void>;
 }) {
   const seguir = seguirDaFolha(antes);
+  const [marcando, setMarcando] = useState(false);
+  const marcar = async () => {
+    if (!onMarcarNaoAtendidos) return;
+    setMarcando(true);
+    try { await onMarcarNaoAtendidos(); } finally { setMarcando(false); }
+  };
   return (
     <div className="space-y-5" data-antes-de-concluir>
       {(incompletos.length > 0 || semEquipamento) && (
@@ -92,6 +100,12 @@ export function FolhaAntesDeConcluir({
                 onClick={() => onIr(e.equipamento.id)} data-pendente-concluir={e.equipamento.id} />
             )}
           </ListaPorBloco>
+          {/* P-21 (g2-39): marca todos de uma vez, com o motivo (a mesma gravação do "Não atendido" do equipamento) */}
+          {onMarcarNaoAtendidos && (
+            <button type="button" disabled={marcando} onClick={marcar} data-marcar-nao-atendidos className={`${SECUNDARIO} disabled:opacity-40`}>
+              {ROTULO_MARCAR_NAO_ATENDIDOS}
+            </button>
+          )}
         </div>
       )}
       {/* Item 16: as salas sem as fotos mínimas; o atalho abre o equipamento já na etapa das fotos */}
