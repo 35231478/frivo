@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { MedicaoDocumento } from "@/components/medicao/medicao-documento";
+import { MedicaoDocumento, SELECT_CLIENTE_DOCUMENTO, SELECT_EMPRESA_DOCUMENTO } from "@/components/medicao/medicao-documento";
 import { MedicaoAcoes } from "@/components/medicao/medicao-acoes";
 import { NotasFiscais } from "@/components/fiscal/nfse-notas";
 import { PageHeader } from "@/components/ui/page-header";
@@ -43,19 +43,19 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     prisma.medicao.findFirst({
       where: { id, empresaId },
       include: {
-        cliente: true,
+        cliente: { select: SELECT_CLIENTE_DOCUMENTO },
         contrato: { select: { id: true, numero: true, materiaisCampo: true } },
         itens: { orderBy: { ordem: "asc" }, include: { servico: { select: SELECT_RETENCOES_SERVICO } } },
-        contasReceber: { where: { excluidaEm: null }, orderBy: { criadoEm: "asc" } },
+        contasReceber: { where: { excluidaEm: null }, orderBy: { criadoEm: "asc" }, select: { status: true, boletoStatus: true } },
+        // D9: o que impede excluir o rascunho vem na mesma leitura (antes era uma segunda consulta da medição)
+        _count: SELECT_EXCLUSAO_MEDICAO._count,
       },
     }),
-    prisma.empresa.findUnique({ where: { id: empresaId } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_DOCUMENTO }),
     prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),
   ]);
 
   if (!medicao || !empresa) notFound();
-  // ISS por município: o serviço de cada item como vale no local de prestação (cidade fora da tabela = o cadastro)
-  const regrasIss = await regrasDasLinhas(empresaId, medicao.itens, { clienteId: medicao.clienteId, contratoId: medicao.contratoId });
   const vivas = medicao.contasReceber.filter((c) => c.status !== "CANCELADO");
   const bloqueioRetencoes =
     medicao.status === "PAGO" ? `${medicao.avulsa ? "Fatura paga" : "Medição paga"}: as retenções não mudam mais.` :
@@ -71,29 +71,32 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const rotuloOrigem = origem?.orcamentoId ? "Orçamento" : origem?.ordemServicoId ? "OS" : null;
   const voltar = hrefOrigem ?? "/financeiro/medicoes";
 
-  // P5 — "Faturas desta venda": quando a origem foi faturada em partes, as faturas irmãs (valor, parte,
-  // status e nota), destacando esta. Leitura pura (reusa faturamentoDaOrigem); some na fatura cheia única.
-  const faturamento = medicao.avulsa
-    ? origem?.orcamentoId ? await faturamentoDoOrcamento(origem.orcamentoId, empresaId)
-      : origem?.ordemServicoId ? await faturamentoDaOs(origem.ordemServicoId) : null
-    : null;
+  // O resto depende só da medição: tudo em paralelo (antes, cerca de 8 consultas em fila)
+  const fimDoMes = medicao.mes && medicao.ano ? new Date(medicao.ano, medicao.mes, 0, 23, 59, 59, 999) : null;
+  const [regrasIss, faturamento, obras, materiaisCampo, aConferirCampo, contas] = await Promise.all([
+    // ISS por município: o serviço de cada item como vale no local de prestação (cidade fora da tabela = o cadastro)
+    regrasDasLinhas(empresaId, medicao.itens, { clienteId: medicao.clienteId, contratoId: medicao.contratoId }),
+    // P5 — "Faturas desta venda": quando a origem foi faturada em partes, as faturas irmãs (valor, parte,
+    // status e nota), destacando esta. Leitura pura (reusa faturamentoDaOrigem); some na fatura cheia única.
+    medicao.avulsa && origem?.orcamentoId ? faturamentoDoOrcamento(origem.orcamentoId, empresaId)
+      : medicao.avulsa && origem?.ordemServicoId ? faturamentoDaOs(origem.ordemServicoId) : null,
+    // O-6 (PR B): a medição de obra aponta para as medições da obra (só leitura: nada muda nesta medição)
+    obrasDasMedicoesAntigas(empresaId, [medicao.id]),
+    // PJ4.2 (item 17): a prévia dos materiais de campo (por OS) e o que do contrato ainda espera a conferência
+    materiaisDaMedicao(medicao.id),
+    medicao.contrato?.materiaisCampo === "JUNTO_FATURA" && fimDoMes && medicao.status === "RASCUNHO"
+      ? aConferirDoContrato(prisma, medicao.contrato.id, fimDoMes) : 0,
+    medicao.contasReceber.length > 0 ? contasVinculadas(empresaId, { medicaoId: medicao.id }) : null,
+  ]);
   const faturasDaVenda = faturamento && faturamento.faturas.length > 1
     ? { total: faturamento.total, faturado: faturamento.faturado, saldo: faturamento.saldo, faturas: faturamento.faturas }
     : null;
 
-  // O-6 (PR B): a medição de obra aponta para as medições da obra (só leitura: nada muda nesta medição)
-  const obra = (await obrasDasMedicoesAntigas(empresaId, [medicao.id])).get(medicao.id) ?? null;
+  const obra = obras.get(medicao.id) ?? null;
   const verObra = !!obra && pode(session!.user!.permissoes, "projetos", "visualizar", session!.user!.role);
 
-  // PJ4.2 (item 17): a prévia dos materiais de campo (por OS) e o que do contrato ainda espera a conferência
-  const materiaisCampo = await materiaisDaMedicao(medicao.id);
-  const aConferirCampo = medicao.contrato?.materiaisCampo === "JUNTO_FATURA" && medicao.mes && medicao.ano && medicao.status === "RASCUNHO"
-    ? await aConferirDoContrato(prisma, medicao.contrato.id, new Date(medicao.ano, medicao.mes, 0, 23, 59, 59, 999)) : 0;
-
   // D9: o rascunho com conta a receber ou nota não se exclui; a ficha já diz por quê (a mesma regra da rota)
-  const exclusao = medicao.status === "RASCUNHO"
-    ? await prisma.medicao.findFirst({ where: { id: medicao.id, empresaId }, select: SELECT_EXCLUSAO_MEDICAO }) : null;
-  const motivoNaoExcluir = exclusao ? motivoNaoExcluirMedicao(exclusaoDaMedicao(exclusao)) : null;
+  const motivoNaoExcluir = medicao.status === "RASCUNHO" ? motivoNaoExcluirMedicao(exclusaoDaMedicao(medicao)) : null;
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -166,13 +169,13 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
         <MedicaoDocumento medicao={medicao} empresa={empresa} cliente={medicao.cliente} />
       </div>
 
-      {medicao.contasReceber.length > 0 && (
+      {contas && (
         <div className="card-padded">
           <h2 className="card-title mb-3 flex items-center gap-2">
             <Receipt className="w-4 h-4 text-primary-600" /> Contas a receber
           </h2>
           <ContasReceberVinculadas
-            contas={await contasVinculadas(empresaId, { medicaoId: medicao.id })}
+            contas={contas}
             podeAbrir={pode(session!.user!.permissoes, "financeiro", "contasReceber", session!.user!.role)}
           />
         </div>

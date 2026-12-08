@@ -162,7 +162,7 @@ export function MedicaoRetencoes({ medicaoId, base, liquido, gravadas, sugestao,
 
 /**
  * Resumo discreto do faturamento, numa linha: "Retenções: ISS retido 5% (−R$ 140,00) · Líquido a
- * receber R$ 2.660,00" (sem retenção: só o líquido). O "Editar" abre o editor completo para a exceção
+ * receber R$ 2.660,00" (sem retenção: só o líquido). O "Retenções" abre o editor completo para a exceção
  * e, salvo ou cancelado, volta ao resumo. Mostra o que a conta a receber cobra (o gravado).
  */
 export function ResumoRetencoes(props: PropsRetencoes) {
@@ -179,13 +179,13 @@ export function ResumoRetencoes(props: PropsRetencoes) {
       <p className="min-w-0 flex-1 text-ink-muted">
         {d.linhas.length > 0 && <><span data-resumo-linhas>Retenções: {resumoRetencoes(d, formatarMoeda)}</span>{" · "}</>}
         <span className="text-ink">Líquido a receber <strong className="tabular-nums" data-resumo-liquido>{formatarMoeda(aReceber(liquido ?? base, d.total))}</strong></span>
-        {naoAplicadas.length > 0 && <span className="block text-xs text-atencao-texto" data-nao-aplicadas>Serviço com {rotulos(naoAplicadas)} não aplicado. Confira em Editar.</span>}
-        {sugestao.parciais.length > 0 && <span className="block text-xs text-atencao-texto" data-parciais>Só parte dos serviços retém {rotulos(sugestao.parciais)}. Confira em Editar.</span>}
+        {naoAplicadas.length > 0 && <span className="block text-xs text-atencao-texto" data-nao-aplicadas>Serviço com {rotulos(naoAplicadas)} não aplicado. Confira em Retenções.</span>}
+        {sugestao.parciais.length > 0 && <span className="block text-xs text-atencao-texto" data-parciais>Só parte dos serviços retém {rotulos(sugestao.parciais)}. Confira em Retenções.</span>}
       </p>
       {podeEditar && !bloqueio && (
         <button type="button" onClick={() => setEditando(true)} className="inline-flex items-center gap-1 text-xs font-medium text-primary-600 hover:underline shrink-0"
           aria-label="Editar retenções" data-editar-retencoes>
-          <Pencil className="w-3.5 h-3.5" /> Editar
+          <Pencil className="w-3.5 h-3.5" /> Retenções
         </button>
       )}
       {bloqueio && <Dica texto={bloqueio} rotulo="Retenções travadas" lado="esquerda" />}

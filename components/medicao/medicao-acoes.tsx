@@ -165,11 +165,12 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
         {/* RASCUNHO → enviar para aprovação */}
         {podeMexer && status === "RASCUNHO" && (
           <>
-            <Button variant="primary" data-enviar-email onClick={() => executar("ENVIAR", {}, "mailto")} loading={carregando === "mailto"}>
-              <Mail className="w-4 h-4" /> Enviar p/ aprovação (E-mail)
+            {/* O canal vai junto: sem o contato, a rota recusa antes de mudar o status (o rascunho fica) */}
+            <Button variant="primary" data-enviar-email onClick={() => executar("ENVIAR", { canal: "email" }, "mailto")} loading={carregando === "mailto"}>
+              <Mail className="w-4 h-4" /> Enviar por e-mail
             </Button>
-            <Button variant="secondary" onClick={() => executar("ENVIAR", {}, "whatsapp")} loading={carregando === "whatsapp"}>
-              <MessageCircle className="w-4 h-4" /> Enviar (WhatsApp)
+            <Button variant="secondary" data-enviar-whatsapp onClick={() => executar("ENVIAR", { canal: "whatsapp" }, "whatsapp")} loading={carregando === "whatsapp"}>
+              <MessageCircle className="w-4 h-4" /> Enviar por WhatsApp
             </Button>
             <Button variant="outline" data-copiar-link-rascunho onClick={copiarLinkRascunho}>
               <Link2 className="w-4 h-4" /> Copiar link
@@ -190,7 +191,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
         {/* AGUARDANDO_APROVACAO */}
         {podeMexer && status === "AGUARDANDO_APROVACAO" && (
           <>
-            <Button variant="primary" onClick={() => executar("ENVIAR", {}, "copiar")} loading={carregando === "copiar"}>
+            <Button variant="primary" onClick={() => executar("ENVIAR", { canal: "copiar" }, "copiar")} loading={carregando === "copiar"}>
               <Link2 className="w-4 h-4" /> Reenviar / copiar link
             </Button>
             <Button variant="success" data-aprovar-manual onClick={() => executar("APROVAR_MANUAL")} loading={carregando === "APROVAR_MANUAL"}>
@@ -240,8 +241,9 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
           </a>
         )}
 
-        {/* Cancelar */}
-        {podeMexer && status !== "PAGO" && status !== "CANCELADA" && (
+        {/* Cancelar. No rascunho que se exclui, só "Excluir" (os dois lado a lado confundiam); o cancelar
+            volta quando o rascunho já gerou conta ou nota e não pode ser excluído */}
+        {podeMexer && status !== "PAGO" && status !== "CANCELADA" && (status !== "RASCUNHO" || !!motivoNaoExcluir) && (
           <Button
             variant="ghost"
             size="sm"
