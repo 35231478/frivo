@@ -53,20 +53,24 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos }
 
       <EquipamentosTabela equipamentos={equipamentos} unidadeNome={os.unidade?.nome} />
 
-      {/* PÁGINAS SEGUINTES — UMA SEÇÃO POR ATIVIDADE */}
+      {/* UMA SEÇÃO POR ATIVIDADE — DOC-43: sem quebra de página forçada (uma folha por atividade gastava papel) */}
       {os.atividades.map((a, i) => (
         // Sem `break-inside: avoid` na atividade inteira: com fotos ela passa de uma página (as linhas de fotos é que não se partem)
-        <div key={a.id} className="py-5 border-b border-surface-border" style={{ breakBefore: i === 0 ? "auto" : "page" }}>
+        <div key={a.id} className="py-5 border-b border-surface-border" data-secao-atividade>
           <SecaoAtividade atividade={a} numero={i + 1} />
         </div>
       ))}
 
-      {/* ÚLTIMA PÁGINA — FECHAMENTO */}
-      <div className="py-5" style={{ breakBefore: "page" }}>
-        <p className="text-xs uppercase tracking-wider text-ink-muted mb-2">Observações gerais</p>
-        <p className="text-sm text-ink whitespace-pre-wrap min-h-[40px]">{os.observacoes || relatorio.observacao || "—"}</p>
+      {/* FECHAMENTO — DOC-43: sem quebra forçada, e "Observações gerais" só com texto */}
+      <div className="py-5" data-fechamento>
+        {(os.observacoes || relatorio.observacao) && (
+          <div style={{ breakInside: "avoid" }} data-observacoes-gerais>
+            <p className="text-xs uppercase tracking-wider text-ink-muted mb-2">Observações gerais</p>
+            <p className="text-sm text-ink whitespace-pre-wrap">{os.observacoes || relatorio.observacao}</p>
+          </div>
+        )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-10 mt-16">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-10 mt-16" style={{ breakInside: "avoid" }}>
           <div>
             {relatorio.assinaturaUrl ? (
               <div>

@@ -201,19 +201,22 @@ export function MedicaoDocumento({ medicao, empresa, cliente }: MedicaoDocumento
 
       {/* Totais */}
       <div className="py-5 border-t-2 border-primary-500 flex justify-end">
-        <div className="w-full md:w-96 space-y-2">
-          <div className="flex justify-between text-sm">
-            <span className="text-ink-muted">Valor bruto</span>
-            <span className="tabular-nums text-ink">{formatarMoeda(n(medicao.valorTotal))}</span>
-          </div>
+        <div className="w-full md:w-96 space-y-2" data-totais-medicao>
+          {/* DOC-55: sem desconto, uma linha só ("Total"); bruto e líquido só quando há o que descontar */}
           {desconto > 0 && (
-            <div className="flex justify-between text-sm">
-              <span className="text-ink-muted">Desconto</span>
-              <span className="tabular-nums text-atrasado">- {formatarMoeda(desconto)}</span>
-            </div>
+            <>
+              <div className="flex justify-between text-sm">
+                <span className="text-ink-muted">Valor bruto</span>
+                <span className="tabular-nums text-ink">{formatarMoeda(n(medicao.valorTotal))}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-ink-muted">Desconto</span>
+                <span className="tabular-nums text-atrasado">- {formatarMoeda(desconto)}</span>
+              </div>
+            </>
           )}
-          <div className="flex justify-between pt-2 border-t-2 border-success-500/40">
-            <span className="text-sm font-bold uppercase tracking-wider text-ink-muted">Valor líquido</span>
+          <div className={desconto > 0 ? "flex justify-between pt-2 border-t-2 border-success-500/40" : "flex justify-between"}>
+            <span className="text-sm font-bold uppercase tracking-wider text-ink-muted">{desconto > 0 ? "Valor líquido" : "Total"}</span>
             <span className="text-2xl font-bold tabular-nums text-success-700">{formatarMoeda(n(medicao.valorLiquido))}</span>
           </div>
         </div>

@@ -15,7 +15,7 @@ import type { PessoaQueAtendeu } from "@/lib/relatorio-os/quem-atendeu";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { responsavelTecnico } from "@/lib/relatorio-os/responsavel-tecnico";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
-import { montarConteudoAtividade, type ConteudoAtividade, type LinhaResumo } from "@/lib/relatorio-os/conteudo-atividade";
+import { montarConteudoAtividade, resumoTemEncontrado, type ConteudoAtividade, type LinhaResumo } from "@/lib/relatorio-os/conteudo-atividade";
 import { ROTULO_TEMPO_EM_SERVICO, textoHora, textoTempoEmServico } from "@/lib/relatorio-os/horas";
 import { rotuloComum, textoItensComuns } from "@/lib/relatorio-os/checklist-comum";
 import { CAMPOS_PRODUTO_APLICADO } from "@/lib/relatorio-os/modelos";
@@ -89,13 +89,16 @@ function DadosVisita({ os, conteudo: c }: { os: AtividadeDocumentoProps["os"]; c
 const COLUNAS_RESUMO = {
   comSituacao: "sm:grid-cols-[2rem_minmax(0,0.9fr)_minmax(0,1.2fr)_auto_minmax(0,1.5fr)]",
   semSituacao: "sm:grid-cols-[2rem_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1.5fr)]",
+  // DOC-72: sem a coluna "Encontrado e o que precisa" quando nenhuma linha tem texto
+  comSituacaoSemTexto: "sm:grid-cols-[2rem_minmax(0,0.9fr)_minmax(0,1.2fr)_auto]",
+  semSituacaoSemTexto: "sm:grid-cols-[2rem_minmax(0,0.9fr)_minmax(0,1.2fr)]",
 };
 
 /**
  * Uma linha da tabela (o índice): o número e a sala levam ao cartão do equipamento (que tem o mesmo número); o setor,
  * o equipamento, a situação e o que foi encontrado só aqui
  */
-function LinhaDoResumo({ l, numero, colunas, comSituacao, agrupado }: { l: LinhaResumo; numero: number; colunas: string; comSituacao: boolean; agrupado: boolean }) {
+function LinhaDoResumo({ l, numero, colunas, comSituacao, agrupado, comEncontrado = true }: { l: LinhaResumo; numero: number; colunas: string; comSituacao: boolean; agrupado: boolean; comEncontrado?: boolean }) {
   return (
     <li className={`grid grid-cols-[2rem_minmax(0,1fr)] ${colunas} gap-x-3 gap-y-1 px-2 py-2 items-start`} style={SEM_QUEBRA} data-linha-resumo={l.id}>
       <a href={`#equipamento-${l.id}`} className="row-span-4 sm:row-span-1" aria-label={`Equipamento ${numero}`}><NumeroEquipamento n={numero} /></a>
@@ -106,10 +109,12 @@ function LinhaDoResumo({ l, numero, colunas, comSituacao, agrupado }: { l: Linha
       </span>
       <span className="text-sm text-ink-muted break-words" data-equipamento-resumo>{l.equipamento}</span>
       {comSituacao && <span>{l.situacao && <EtiquetaSituacao situacao={l.situacao} />}</span>}
-      <span className="text-sm text-ink break-words space-y-0.5" data-encontrado>
-        {l.encontrado.map((t, i) => <span key={i} className="block whitespace-pre-wrap">{t}</span>)}
-        {l.precisa && <span className="block" data-precisa><span className="font-semibold">Precisa:</span> {l.precisa}</span>}
-      </span>
+      {comEncontrado && (
+        <span className="text-sm text-ink break-words space-y-0.5" data-encontrado>
+          {l.encontrado.map((t, i) => <span key={i} className="block whitespace-pre-wrap">{t}</span>)}
+          {l.precisa && <span className="block" data-precisa><span className="font-semibold">Precisa:</span> {l.precisa}</span>}
+        </span>
+      )}
     </li>
   );
 }
@@ -123,7 +128,10 @@ function LinhaDoResumo({ l, numero, colunas, comSituacao, agrupado }: { l: Linha
 export function ResumoTopo({ conteudo: c }: { conteudo: ConteudoAtividade }) {
   const temAlgo = c.contagem || c.escopo || c.checklistComum || c.linhas.length;
   if (!temAlgo) return null;
-  const colunas = c.mostrarSituacao ? COLUNAS_RESUMO.comSituacao : COLUNAS_RESUMO.semSituacao;
+  const comEncontrado = resumoTemEncontrado(c.linhas);
+  const colunas = c.mostrarSituacao
+    ? (comEncontrado ? COLUNAS_RESUMO.comSituacao : COLUNAS_RESUMO.comSituacaoSemTexto)
+    : (comEncontrado ? COLUNAS_RESUMO.semSituacao : COLUNAS_RESUMO.semSituacaoSemTexto);
   const agrupado = c.grupos.some((g) => g.setor);
   return (
     <section id="resumo" className="py-4 border-b border-surface-border space-y-3 scroll-mt-4" data-resumo-topo>
@@ -142,7 +150,7 @@ export function ResumoTopo({ conteudo: c }: { conteudo: ConteudoAtividade }) {
       {c.linhas.length > 0 && (
         <nav aria-label="Equipamentos do relatório" className="text-sm" data-indice-equipamentos>
           <div className={`hidden sm:grid ${colunas} gap-x-3 px-2 py-1.5 bg-surface-alt border-b border-surface-border text-xs uppercase font-semibold text-ink-muted`}>
-            <span>Nº</span><span>Sala / ambiente</span><span>Equipamento</span>{c.mostrarSituacao && <span>Situação</span>}<span>Encontrado e o que precisa</span>
+            <span>Nº</span><span>Sala / ambiente</span><span>Equipamento</span>{c.mostrarSituacao && <span>Situação</span>}{comEncontrado && <span>Encontrado e o que precisa</span>}
           </div>
           {c.grupos.map((g, i) => (
             <div key={g.setor ?? `g${i}`} data-grupo-resumo={g.setor ?? ""}>
@@ -152,7 +160,7 @@ export function ResumoTopo({ conteudo: c }: { conteudo: ConteudoAtividade }) {
                 </p>
               )}
               <ul className="divide-y divide-surface-border">
-                {g.linhas.map((l) => <LinhaDoResumo key={l.id} l={l} numero={c.numeros[l.id]} colunas={colunas} comSituacao={c.mostrarSituacao} agrupado={agrupado} />)}
+                {g.linhas.map((l) => <LinhaDoResumo key={l.id} l={l} numero={c.numeros[l.id]} colunas={colunas} comSituacao={c.mostrarSituacao} agrupado={agrupado} comEncontrado={comEncontrado} />)}
               </ul>
             </div>
           ))}
@@ -279,11 +287,12 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
         </div>
       )}
 
-      {/* Na impressão, a "Execução técnica", a conclusão e o "Responsável técnico" vão juntos: o fecho nunca cai sozinho na última folha */}
+      {/* DOC-71: a mesma ordem do PDF — a Conclusão antes da "Execução técnica", que fecha com o "Responsável técnico" */}
+      <Conclusao conteudo={conteudo} />
+
+      {/* Na impressão, a "Execução técnica" e o "Responsável técnico" vão juntos: o fecho nunca cai sozinho na última folha */}
       <div style={{ breakInside: "avoid", pageBreakInside: "avoid" }} data-execucao-com-fecho>
         <ExecucaoTecnica atividade={atividade} conteudo={conteudo} quem={quemAtendeu} />
-
-        <Conclusao conteudo={conteudo} />
 
         {/* R18: "Responsável técnico" + código de verificação; a assinatura desenhada só quando foi capturada */}
         <BlocoResponsavelTecnico codigo={verificacao?.codigo ?? null} responsavel={responsavelTecnico({
