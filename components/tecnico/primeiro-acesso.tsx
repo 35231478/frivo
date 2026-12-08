@@ -34,6 +34,7 @@ import { CHAVE_PRIMEIROS_DIAS, TEXTO_PASSO, type GuardadoPrimeirosDias } from "@
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
+import { exigeNoAparelho, modoNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import {
   AVISO_MIN, CHAVE_PRIMEIRO_ACESSO, PORQUE_PASSO, PRIMEIRO_ACESSO_VAZIO, REGRAS_PRIMEIRO_ACESSO_PADRAO, ROTULO_ITEM, ROTULO_SITUACAO, TITULO_PASSO,
   contadorDoGuia, linhasLgpd, listaPrimeiroAcesso, mensagemAoEscritorio, MSG_SEM_PIX, passosDoGuia, resumoDoPerfil, situacaoDaPermissao, situacaoDasNotificacoes, textoLgpd, versaoLgpd,
@@ -193,11 +194,12 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
   const adiar = useCallback((item: ItemPrimeiroAcesso) => setAdiados((a) => [...new Set([...a, item])]), []);
 
   const entradaLgpd: EntradaLgpd = useMemo(() => ({
-    empresa: usuario.empresaNome, rastrearLocalizacao: config.rastrearLocalizacao, exigirLocalizacao: config.exigirLocalizacao,
+    empresa: usuario.empresaNome, rastrearLocalizacao: modoNoAparelho(config) === "ACOMPANHAR", exigirLocalizacao: exigeNoAparelho(config),
     marcaDaguaCoordenadas: config.marcaDagua && config.marcaDaguaCoordenadas, lancarDespesas: config.lancarDespesas, pix: srv.pixAplica,
     textoEmpresa: regras.textoLgpd,
   }), [usuario.empresaNome, config, srv.pixAplica, regras.textoLgpd]);
   const versao = useMemo(() => versaoLgpd(textoLgpd(entradaLgpd)), [entradaLgpd]);
+  const modoLoc = modoNoAparelho(config);
 
   const registrar = useCallback(async (r: {
     item: "DADOS" | "PIX" | "LGPD"; resultado: "CONFERIDO" | "AVISOU" | "CIENTE"; versao?: string; texto?: string;
@@ -241,8 +243,9 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
       instalar: aparelho.instalado ? "feito" : "falta",
       foto: avatar ? "feito" : "falta",
     };
-    return listaPrimeiroAcesso(regras, s, { pix: srv.pixAplica });
-  }, [ativo, guardado, aparelho, srv, versao, avatar, regras]);
+    // P-01: a localização só entra quando a empresa usa (e obrigatória só no "Acompanhar no mapa")
+    return listaPrimeiroAcesso(regras, s, { pix: srv.pixAplica, localizacao: modoLoc });
+  }, [ativo, guardado, aparelho, srv, versao, avatar, regras, modoLoc]);
 
   const passos = useMemo(() => (lista ? passosDoGuia(lista, { dispensados: guardado?.dispensados, adiados }) : []), [lista, guardado?.dispensados, adiados]);
 
