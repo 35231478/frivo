@@ -260,18 +260,18 @@ describe("lista, gaveta, relatório e alerta", () => {
 
   // (O relatório/página dedicada "Perdas" foi removido: ver perdas = filtro de status "Perda" na própria lista.)
 
-  it("alerta de 12 meses: só com perda; diz quantas, quanto e a última; 'Ver cobranças' só para quem tem Contas a Receber", async () => {
+  it("alerta de 12 meses: só com perda; diz quantas, quanto e a última; 'Ver contas' só para quem tem Contas a Receber", async () => {
     const { AlertaPerdasCliente } = await import("@/components/financeiro/alerta-perdas-cliente");
     await montar(createElement(AlertaPerdasCliente, { clienteId: "c1", perdas: { qtd: 0, valor: 0, ultimaEm: null } }));
     expect($("[data-alerta-perdas]")).toBeNull();
     await montar(createElement(AlertaPerdasCliente, { clienteId: "c1", perdas: { qtd: 2, valor: 1500, ultimaEm: "2026-11-15T15:00:00.000Z" } }));
-    expect(txt($("[data-alerta-perdas]"))).toMatch(/^Cliente com perda nos últimos 12 meses: 2 cobranças · R\$\s?1\.500,00 · última em 15\/11\/2026/);
+    expect(txt($("[data-alerta-perdas]"))).toMatch(/^Cliente com perda nos últimos 12 meses: 2 contas · R\$\s?1\.500,00 · última em 15\/11\/2026/);
     expect($("[data-alerta-perdas]")!.getAttribute("role")).toBe("status");
     expect($("[data-ver-perdas-cliente]")!.getAttribute("href")).toBe("/financeiro/contas-receber?clienteId=c1&status=PERDA&periodo=todos");
     expect($("[data-alerta-perdas] [data-dica]")!.closest("a")).toBeNull();
     const semCR = permissoesTotais(); semCR.financeiro.contasReceber = false;
     await montar(createElement(AlertaPerdasCliente, { clienteId: "c1", perdas: { qtd: 1, valor: 50, ultimaEm: null } }), semCR);
-    expect(txt($("[data-alerta-perdas]"))).toMatch(/1 cobrança · R\$\s?50,00$/);
+    expect(txt($("[data-alerta-perdas]"))).toMatch(/1 conta · R\$\s?50,00$/);
     expect($("[data-ver-perdas-cliente]")).toBeNull();
   });
 });

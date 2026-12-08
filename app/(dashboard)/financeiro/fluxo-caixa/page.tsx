@@ -4,7 +4,7 @@ import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { cn, formatarData, formatarMoeda, nomeMes, MESES_PT, LABELS_STATUS_CONTA_RECEBER, CLASSE_STATUS_CONTA_RECEBER } from "@/lib/utils";
+import { cn, formatarData, formatarMoeda, nomeMes, MESES_PT } from "@/lib/utils";
 import { TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { itensAFaturar } from "@/lib/financeiro/a-faturar";
@@ -20,7 +20,7 @@ import {
   type AbaFluxo, type Realizado, type SaidaPrevista,
 } from "@/lib/financeiro/fluxo-caixa";
 import { aPagarPrevistoNoPeriodo, realizadoNoPeriodo } from "@/lib/financeiro/fluxo-caixa-server";
-import { statusVisualPagar } from "@/lib/financeiro-status";
+import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
 
 export const metadata: Metadata = { title: "Fluxo de caixa" };
 
@@ -265,7 +265,8 @@ export default async function FluxoCaixaPage({
                           <p className="text-xs text-ink-muted">{c.numero} · venc. {formatarData(c.dataVencimento)}</p>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
-                          <span className={CLASSE_STATUS_CONTA_RECEBER[c.status]}>{LABELS_STATUS_CONTA_RECEBER[c.status]}</span>
+                          {/* FIN-02: o mesmo selo da lista de contas a receber ("A vencer", "Vence hoje", "Vencido 3 dias") */}
+                          {(() => { const sv = statusVisualReceber(c.status, c.dataVencimento, agora); return <span className={cn("badge-base", sv.classe)} data-status-receber>{sv.label}</span>; })()}
                           <span className="font-semibold text-ink">{formatarMoeda(Number(c.valor))}</span>
                         </div>
                       </div>
