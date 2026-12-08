@@ -10,7 +10,6 @@ import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
 import { prazoEfetivo } from "@/lib/os/prazo-execucao";
-import { calcularStatusFinanceiroEmLote } from "@/lib/status-financeiro";
 import { MAX_SELECAO, type AcaoItem, type Entidade } from "@/lib/acoes-massa/acoes";
 import { idsCadastro, linhasCadastro, rotulosCadastro } from "@/lib/cadastros/servidor";
 import { aplicarFiscalServico } from "@/lib/acoes-massa/fiscal-servicos";
@@ -120,13 +119,9 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       return pegar(prisma.equipamento.findMany({ where, select: { id: true }, take }), prisma.equipamento.count({ where }));
     }
     case "clientes": {
-      const { where, statusFiltro } = whereClientes(empresaId, sp);
-      if (!statusFiltro) return pegar(prisma.cliente.findMany({ where, select: { id: true }, orderBy: { nome: "asc" }, take }), prisma.cliente.count({ where }));
-      // Status financeiro é calculado: filtra em memória, como a página
-      const todos = await prisma.cliente.findMany({ where, select: { id: true }, orderBy: { nome: "asc" } });
-      const mapa = await calcularStatusFinanceiroEmLote(empresaId, todos.map((c) => c.id));
-      const ids = todos.filter((c) => (mapa[c.id] ?? "SEM_HISTORICO") === statusFiltro).map((c) => c.id);
-      return { ids: ids.slice(0, MAX_SELECAO), total: ids.length };
+      // O status financeiro também vai no where (lib/listas/filtros), como na página
+      const { where } = whereClientes(empresaId, sp);
+      return pegar(prisma.cliente.findMany({ where, select: { id: true }, orderBy: { nome: "asc" }, take }), prisma.cliente.count({ where }));
     }
     case "orcamentos": {
       // "Vencendo" usa o prazo do aviso da empresa, como a lista e o painel de pendências

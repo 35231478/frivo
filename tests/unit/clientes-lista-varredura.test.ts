@@ -1,0 +1,78 @@
+/**
+ * Varredura do operacional, lista de clientes (anotações do Edione, CLI-09 e CLI-10): as regras puras e o que a tela
+ * mostra. O comportamento com banco está em clientes-lista-varredura-pg.
+ */
+import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { telefoneDaLista } from "@/lib/clientes/lista";
+import { whereClientes } from "@/lib/listas/filtros";
+
+const RAIZ = path.resolve(__dirname, "../..");
+const fonte = (f: string) => fs.readFileSync(path.join(RAIZ, f), "utf8");
+
+describe("telefone da lista", () => {
+  it("o WhatsApp do contato abre o WhatsApp, mesmo com telefone", () => {
+    expect(telefoneDaLista({ nome: "Rita", telefone: "1133334444", whatsapp: "11987654321" }, {}))
+      .toEqual({ texto: "(11) 98765-4321", href: "https://wa.me/5511987654321", whatsapp: true, contato: "Rita" });
+  });
+  it("celular abre o WhatsApp; fixo abre a ligação", () => {
+    expect(telefoneDaLista({ telefone: "(11) 91234-5678" }, {})?.href).toBe("https://wa.me/5511912345678");
+    expect(telefoneDaLista({ telefone: "(11) 3333-4444" }, {})).toMatchObject({ href: "tel:1133334444", whatsapp: false, texto: "(11) 3333-4444" });
+  });
+  it("sem número no contato, vale o do cliente (celular antes do telefone); sem nenhum, nada", () => {
+    expect(telefoneDaLista({ nome: "Sem número" }, { telefone: "1133334444", celular: "11912345678" })).toMatchObject({ whatsapp: true, contato: null });
+    expect(telefoneDaLista(undefined, { telefone: "1133334444" })).toMatchObject({ href: "tel:1133334444" });
+    expect(telefoneDaLista(null, {})).toBeNull();
+    expect(telefoneDaLista({ telefone: "123" }, {})).toBeNull();
+  });
+});
+
+describe("filtro da lista de clientes", () => {
+  it("padrão: só os ativos; \"Mostrar inativos\": só os inativos", () => {
+    expect(whereClientes("e1", {}).where).toEqual({ empresaId: "e1", ativo: true });
+    expect(whereClientes("e1", { inativos: "1" }).where).toEqual({ empresaId: "e1", ativo: false });
+  });
+  it("\"Só inadimplentes\" vai para o banco (parcela vencida em aberto)", () => {
+    const w = whereClientes("e1", { inadimplentes: "1" }).where;
+    expect(w.contasReceber.some.status.in).toEqual(["PREVISTO", "A_RECEBER", "ATRASADO"]);
+    expect(w.contasReceber.some.dataVencimento.lt).toBeInstanceOf(Date);
+  });
+  it("o ?status= dos links antigos continua valendo; valor inventado é ignorado", () => {
+    expect(whereClientes("e1", { status: "SEM_HISTORICO" }).where.contasReceber).toEqual({ none: {} });
+    expect(whereClientes("e1", { status: "ADIMPLENTE" }).where.contasReceber.none).toBeTruthy();
+    expect(whereClientes("e1", { status: "QUALQUER" }).where).not.toHaveProperty("contasReceber");
+  });
+  it("filtros.ts não puxa o banco (é usado por telas no navegador)", () => {
+    expect(fonte("lib/listas/filtros.ts")).not.toMatch(/from "@\/lib\/prisma"|from "@\/lib\/status-financeiro"/);
+    expect(fonte("lib/clientes/status-financeiro-regra.ts")).not.toMatch(/prisma/);
+  });
+});
+
+describe("tela da lista de clientes", () => {
+  const pagina = fonte("app/(dashboard)/clientes/page.tsx");
+  it("sem a coluna e o filtro de status financeiro; com \"Só inadimplentes\" e o aviso ao lado do nome", () => {
+    expect(pagina).not.toContain('titulo: "Status financeiro"');
+    expect(pagina).not.toContain('param="status"');
+    expect(pagina).toContain('<FiltroCheckUrl param="inadimplentes" rotulo="Só inadimplentes" />');
+    expect(pagina).toContain("<SeloInadimplente />");
+    // Nada de ler todos os clientes para filtrar em memória
+    expect(pagina).not.toMatch(/select: \{ id: true \}, orderBy \}/);
+  });
+  it("Locais (só os ativos), Telefone, CPF/CNPJ com copiar e OS com link", () => {
+    expect(pagina).toContain('{ id: "unidades", titulo: "Locais"');
+    expect(pagina).toContain("unidades: { where: { ativo: true } }");
+    expect(pagina).toContain('{ id: "telefone", titulo: "Telefone"');
+    expect(pagina).toContain("<CopiarDocumento");
+    expect(pagina).toContain("href={`/ordens?clienteId=${c.id}`}");
+  });
+  it("lista vazia com \"Novo cliente\" (CLI-10)", () => {
+    expect(pagina).toContain("data-vazio-novo-cliente");
+  });
+  it("a linha tem a visualização rápida", () => {
+    expect(fonte("components/clientes/cliente-acoes.tsx")).toContain("<VisualizacaoRapidaCliente");
+    const rapida = fonte("components/clientes/visualizacao-rapida.tsx");
+    expect(rapida).toContain("/api/clientes/${id}/resumo");
+    expect(rapida).toContain("Abrir ficha");
+  });
+});
