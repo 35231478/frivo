@@ -124,7 +124,11 @@ describe("A22: o checklist", () => {
     await clicar(chip("i1", "OK"));
     await esperarAte(() => chip("i1", "OK").getAttribute("aria-pressed") === "true", "OK marcado");
     expect($("[data-item=i1] [data-etiqueta-item]")).toBeNull(); // o OK já está no botão
-    expect(texto($("[data-item=i2] [data-etiqueta-item]"))).toBe("Atenção"); // Atenção segue ao lado do item
+    expect($("[data-item=i2] [data-etiqueta-item]")).toBeNull(); // g3-09: a Atenção também já está no botão (com a cor)
+    expect(chip("i2", "ATENCAO").getAttribute("aria-pressed")).toBe("true");
+    // g3-07: o OK não escolhido sem ícone (o visto é só do escolhido)
+    expect(chip("i2", "OK").querySelector("svg")).toBeNull();
+    expect(chip("i2", "NAO_SE_APLICA").querySelector("svg")).not.toBeNull();
     await clicar(chip("i1", "OK"));
     await esperarAte(() => chip("i1", "OK").getAttribute("aria-pressed") === "false", "OK desmarcado");
     await clicar(chip("i1", "NAO_SE_APLICA"));

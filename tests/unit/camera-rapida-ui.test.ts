@@ -281,7 +281,7 @@ describe("etiqueta QR fotografada: o grupo vai sozinho para o equipamento", () =
     await abrirCamera();
     await disparar(1); // o equipamento
     expect($("[data-rapida-identificado]")).toBeNull();
-    expect(texto($("[data-rapida-dica]"))).toBe("Fotografe a etiqueta QR junto: o app identifica");
+    expect($("[data-rapida-dica]")).toBeNull(); // g3-48: sem instrução na câmera
     cena = (w, h) => imagemQr(QR_A, w, h, { ocupacao: 0.5 });
     await disparar(1); // a etiqueta
     expect((await guardadas()).map((f) => f.qr)).toEqual([null, QR_A]);

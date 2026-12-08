@@ -255,6 +255,9 @@ describe("Ler QR do equipamento (Meu dia)", () => {
     expect(fichas).toEqual(["QR-X"]);
     const f = texto($("[data-vista='ficha-equipamento']"));
     expect(f).toContain("Cassete recepção");
+    // g3-36: o tipo já está no nome (não repete) e o mesmo título da ficha na OS
+    expect($("[data-ficha-tipo]")).toBeNull();
+    expect(texto($("[data-ficha-historico] h2"))).toBe("Últimos atendimentos");
     expect(f).toContain("Clínica Vitta · Matriz · Recepção");
     expect(f).toContain("12 OK · 1 atenção");
     expect(f).toContain("Sucção: 132,5 psi");

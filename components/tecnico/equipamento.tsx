@@ -14,6 +14,7 @@ import { FaixaPausa } from "@/components/tecnico/pausa";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { ToqueNaCamada, useFecharComRascunho } from "@/components/tecnico/fechar-com-rascunho";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { Dica } from "@/components/ui/dica";
 import { CampoFormulario } from "@/components/os/execucao-equipamento";
@@ -279,7 +280,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     const passo = (q: ItemTela): PassoFoto => ({ chave: q.id, rotulo: q.texto, onFoto: (d) => foto(d, { itemId: q.id }) });
     const depois = e.itens.slice(e.itens.indexOf(it) + 1).filter((q) => q.ativo && q.pedirFoto && !fotosDe(q.id, null).length && e.respostas[q.id]?.status !== "NAO_SE_APLICA");
     // T2 (13): sem a etapa "Depois" (vistoria), a câmera não pede a foto depois
-    const fotoDepois: PassoFoto[] = !temEtapa("depois") || fotosDe(null, "DEPOIS").length ? [] : [{ chave: "depois", rotulo: "Foto depois do serviço", onFoto: (d) => foto(d, { momento: "DEPOIS" }), varias: true }];
+    const fotoDepois: PassoFoto[] = !temEtapa("depois") || fotosDe(null, "DEPOIS").length ? [] : [{ chave: "depois", rotulo: ROTULO_PASSO_CAMERA.DEPOIS, onFoto: (d) => foto(d, { momento: "DEPOIS" }), varias: true }];
     return [passo(it), ...depois.map(passo), ...fotoDepois];
   };
   /**
@@ -374,10 +375,11 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // A observação do equipamento fecha a ÚLTIMA etapa ("Depois"; na vistoria, o checklist).
   // A16: marcado como não atendido, a observação do vínculo É o motivo: editar aqui não o volta para "atendido"
   const observacaoEquip = (
-    <Secao titulo={marcadoNaoAtendido ? "Motivo do não atendido" : "Observação do equipamento"}>
-      <ObservacaoVoz rotulo={marcadoNaoAtendido ? "Por que não deu para atender" : "O que encontrou / fez (opcional)"} valor={e.observacao ?? ""} desabilitado={so}
+    // g3-12: um rótulo só (antes, o título da seção e, logo abaixo, outro rótulo para a mesma caixa)
+    <section data-secao="observacao-equipamento">
+      <ObservacaoVoz rotulo={marcadoNaoAtendido ? "Motivo do não atendido" : "Observação (opcional)"} valor={e.observacao ?? ""} desabilitado={so}
         onSalvar={(t) => registrar([op({ tipo: "equipamento", dados: marcadoNaoAtendido ? { observacao: t, feito: false } : { observacao: t } })])} />
-    </Secao>
+    </section>
   );
   // A situação (Normal / Atenção / Parado, as palavras do relatório) e o que precisa: no fim do checklist e, na vistoria, também na aba
   // Fotos. Opcional; o não atendido não tem (o motivo diz tudo, e o relatório só mostra os atendidos)
@@ -418,9 +420,19 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           </button>
           <BotaoComentarios x={x} registrar={registrar} className="w-11 h-11" />
         </>} />
-      {/* A posição e as setas numa linha só: a tela fica curta e o "Tudo normal" sobe para o dedão */}
-      <div ref={topo} className="flex items-center justify-end gap-2 -mt-1">
-        <div className="flex items-center gap-0.5 -mr-2">
+      {/* O topo sem cartão (docs/padrao-visual-app-tecnico.md, "Equipamento (PR D)"): o nome, a TAG e o ambiente na
+          frente (vocabulário do ofício), cada dado no seu espaço (sem "·"); garantia e comissão em texto */}
+      <header className="space-y-1.5" data-topo-equipamento>
+        {/* g3-16: a posição e as setas na MESMA linha do nome, à direita (antes, uma linha só para elas, ~90 px vazios) */}
+        <div ref={topo} className="flex items-start gap-2">
+        {/* T3 (7): tocar no nome abre a ficha do equipamento em leitura (o que o aparelho tem; vale sem sinal) */}
+        {/* A18: o mesmo desenho da linha da lista e do botão "Próximo" — a sala em letra grande (sem sala, o nome) e,
+            embaixo, o bloco, o tipo com a capacidade e a marca, sem repetir o tipo; a TAG e o QR no fim */}
+        <h1 className="min-w-0 flex-1 text-xl font-bold text-ink leading-tight">
+          <button type="button" onClick={() => setFicha(true)} data-abrir-ficha aria-haspopup="dialog"
+            className="w-full text-left touch-target active:text-primary-700 break-words" title={e.equipamento.titulo} data-titulo-equipamento>{linha.sala}</button>
+        </h1>
+        <div className="shrink-0 flex items-center gap-0.5 -mr-2">
           {total > 1 && (
             <button type="button" disabled={!anterior} onClick={() => anterior && pular(anterior)} aria-label="Equipamento anterior" data-nav-equipamento="anterior"
               className="inline-flex items-center justify-center rounded-lg text-primary-700 active:bg-primary-50 disabled:text-ink-subtle disabled:opacity-40 touch-target"><ChevronLeft className="w-6 h-6" /></button>
@@ -433,21 +445,10 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
               className="inline-flex items-center justify-center rounded-lg text-primary-700 active:bg-primary-50 disabled:text-ink-subtle disabled:opacity-40 touch-target"><ChevronRight className="w-6 h-6" /></button>
           )}
         </div>
-      </div>
-
-      {/* O topo sem cartão (docs/padrao-visual-app-tecnico.md, "Equipamento (PR D)"): o nome, a TAG e o ambiente na
-          frente (vocabulário do ofício), cada dado no seu espaço (sem "·"); garantia e comissão em texto */}
-      <header className="space-y-1.5" data-topo-equipamento>
-        {/* T3 (7): tocar no nome abre a ficha do equipamento em leitura (o que o aparelho tem; vale sem sinal) */}
-        {/* A18: o mesmo desenho da linha da lista e do botão "Próximo" — a sala em letra grande (sem sala, o nome) e,
-            embaixo, o bloco, o tipo com a capacidade e a marca, sem repetir o tipo; a TAG e o QR no fim */}
-        <h1 className="text-xl font-bold text-ink leading-tight">
-          <button type="button" onClick={() => setFicha(true)} data-abrir-ficha aria-haspopup="dialog"
-            className="w-full text-left touch-target active:text-primary-700 break-words" title={e.equipamento.titulo} data-titulo-equipamento>{linha.sala}</button>
-        </h1>
+        </div>
         <p className="text-sm text-ink-muted break-words" data-ident-equip>
           <PartesDoEquipamento l={linha} classeTag="text-ink" />
-          {qr && <>{textoDaLinha(linha) || linha.tag ? " · " : ""}<span className="tabular-nums" data-qr-equip>{textoQr(qr)}</span></>}
+          {qr && <>{textoDaLinha(linha) || linha.tag ? " · " : ""}<span className="tabular-nums whitespace-nowrap" data-qr-equip>{textoQr(qr)}</span></>}
         </p>
         {aviso && <p className="text-sm text-ink-muted" role="status" data-aviso-colega>{aviso}</p>}
         {(e.equipamento.garantiaAte || (e.pendente && !e.vinculoId)) && (
@@ -484,7 +485,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       })()}
       {mostrarFaltas && !e.completo && (
         <div className="rounded-card bg-atrasado-claro border border-atrasado/20 p-3 text-sm text-atrasado-texto" role="alert" data-faltas>
-          <p className="font-semibold">Para concluir este equipamento, falta:</p>
+          <p className="font-semibold">Falta:</p>
           <ul className="mt-1 space-y-0.5">
             {pendencias.map((p) => (
               <li key={p.chave}>
@@ -518,7 +519,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       {temEtapa("antes") && (
         <div role="tabpanel" id="painel-etapa-antes" aria-labelledby="etapa-antes" hidden={etapa !== "antes"} className="space-y-4" data-painel-etapa="antes">
           <Secao titulo="Fotos antes" contagem={fotosDe(null, "ANTES").length} chave="antes"
-            acao={!so && <BotaoCamera rotulo="Foto antes" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "antes", rotulo: "Foto antes do serviço", onFoto: (d) => foto(d, { momento: "ANTES" }), varias: true }]} />}>
+            acao={!so && <BotaoCamera rotulo="Foto antes" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "antes", rotulo: ROTULO_PASSO_CAMERA.ANTES, onFoto: (d) => foto(d, { momento: "ANTES" }), varias: true }]} />}>
             <FotosDoEquipamento fotos={fotosDe(null, "ANTES")} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
           </Secao>
         </div>
@@ -556,8 +557,9 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
             <CheckCheck className="w-5 h-5" aria-hidden /> {semResposta ? "Tudo normal" : "Tudo respondido"}
           </button>
         )}
-        <Secao titulo="Checklist">
-          {!e.itens.length && <p className="text-sm text-ink-muted" data-sem-checklist>Sem checklist para este tipo</p>}
+        {/* g3-15: sem o título "Checklist" (a aba "Checklist e medições" já diz) */}
+        <section className="space-y-2" data-secao="checklist">
+          {!e.itens.length && <p className="text-sm text-ink-muted" data-sem-checklist>Sem checklist para este tipo.</p>}
           {/* Uma caixa, um item por linha; o que falta fica com o fundo do estado "atrasada" (cor só para estado) */}
           {e.itens.length > 0 && <ol className="rounded-card border border-surface-border bg-white divide-y divide-surface-border overflow-hidden" data-lista-checklist>
             {e.itens.map((it) => (
@@ -588,7 +590,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
               </li>
             ))}
           </ol>}
-        </Secao>
+        </section>
 
         {e.formulario && (
           <Secao titulo={`Formulário: ${e.formulario.nome}${e.formulario.obrigatorioConcluir ? " (obrigatório)" : ""}`}>
@@ -608,7 +610,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       {temEtapa("depois") && (
         <div role="tabpanel" id="painel-etapa-depois" aria-labelledby="etapa-depois" hidden={etapa !== "depois"} className="space-y-4" data-painel-etapa="depois">
           <Secao titulo="Fotos depois" contagem={fotosDe(null, "DEPOIS").length} chave="depois"
-            acao={!so && <BotaoCamera rotulo="Foto depois" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "depois", rotulo: "Foto depois do serviço", onFoto: (d) => foto(d, { momento: "DEPOIS" }), varias: true }]} />}>
+            acao={!so && <BotaoCamera rotulo="Foto depois" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "depois", rotulo: ROTULO_PASSO_CAMERA.DEPOIS, onFoto: (d) => foto(d, { momento: "DEPOIS" }), varias: true }]} />}>
             <FotosDoEquipamento fotos={fotosDe(null, "DEPOIS")} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
           </Secao>
           {observacaoEquip}
@@ -682,7 +684,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
             )}
             {!so && (
               <button type="button" onClick={() => { setMenu(false); setNaoAtendido(true); }} data-nao-atendido className={ITEM_MENU_OS}>
-                <UserX className="w-5 h-5 text-ink-muted" aria-hidden /> {e.feito ? "Não deu para atender este equipamento" : "Marcar como não atendido"}
+                <UserX className="w-5 h-5 text-ink-muted" aria-hidden /> Não atendido
               </button>
             )}
             {/* T5: tirar da OS (o equipamento continua no local) × N6: apagar o cadastro feito por engano */}
@@ -690,7 +692,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
               <button type="button" onClick={() => { setMenu(false); void desvincular.pedir(e, () => irPara({ ver: "os", a: atividadeId }, true)); }} data-desvincular-equipamento className={ITEM_MENU_OS}>
                 <Unlink className="w-5 h-5 text-ink-muted" aria-hidden />
                 <span className="flex flex-col items-start leading-tight">
-                  Desvincular desta OS<span className="text-sm font-normal text-ink-muted">Continua cadastrado no local</span>
+                  Desvincular desta OS<span className="text-sm font-normal text-ink-muted">Continua cadastrado na unidade</span>
                 </span>
               </button>
             )}
@@ -769,18 +771,21 @@ export function ModalNaoAtendido({ motivoAtual, onFechar, onMarcar }: { motivoAt
   const [motivo, setMotivo] = useState(motivoAtual);
   const [gravando, setGravando] = useState(false);
   const pronto = motivo.trim().length > 0;
-  return (
-    <Modal aberto titulo="Não atendido" onFechar={onFechar} tamanho="sm">
+  // Como a folha Atenção (g3-04): o motivo digitado e não salvo pergunta antes de fechar pelo X ou pelo toque fora
+  const { fechar, marcarToque } = useFecharComRascunho(motivo.trim() !== motivoAtual.trim(), onFechar);
+  const folha = (
+    <Modal aberto folha titulo="Não atendido" onFechar={fechar} tamanho="sm">
       <div className="space-y-3" data-modal-nao-atendido>
-        {/* A18 (varredura): a explicação vai para o (i) */}
-        <p className="flex justify-end -mb-2"><Dica rotulo="Não atendido" texto="O registrado fica guardado; o equipamento sai como “não atendido” no relatório." lado="esquerda" /></p>
-        <ObservacaoVoz rotulo="Motivo" obrigatoria valor={motivo} onSalvar={setMotivo} aoDigitar={setMotivo} />
+        {/* A18 (varredura): a explicação vai para o (i); g3-21: ao lado do rótulo Motivo, não numa linha só para ele */}
+        <ObservacaoVoz rotulo="Motivo" obrigatoria valor={motivo} onSalvar={setMotivo} aoDigitar={setMotivo}
+          dica={<Dica rotulo="Não atendido" texto="O registrado fica guardado; o equipamento sai como “não atendido” no relatório." lado="esquerda" />} />
         <button type="button" disabled={!pronto || gravando} data-confirmar-nao-atendido className="w-full rounded-card bg-ink text-white py-3 font-semibold disabled:opacity-40 touch-target"
           onClick={async () => { setGravando(true); try { await onMarcar(motivo.trim()); } finally { setGravando(false); } }}>Marcar como não atendido</button>
-        {!pronto && <p className="text-xs text-ink-muted" data-falta-motivo>Informe o motivo para marcar.</p>}
+        {/* g3-20: sem "Informe o motivo para marcar." (o asterisco do Motivo já diz) */}
       </div>
     </Modal>
   );
+  return <ToqueNaCamada onToque={marcarToque}>{folha}</ToqueNaCamada>;
 }
 
 /** A seção da etapa: o título em texto (sem ícone de enfeite, sem caixa alta) e a contagem em texto, ao lado */
@@ -812,8 +817,9 @@ function ItemChips({ item, r, so, onStatus, onEditarAtencao }: {
           {item.texto}
           {!item.ativo && <span className="ml-1 text-xs font-normal text-ink-muted">(saiu do checklist)</span>}
         </span>
-        {/* Item 9 (A22): o "OK" verde não se repete ao lado do nome (já está no botão escolhido); Atenção e N/A ficam */}
-        <EtiquetaItem status={r?.status === "OK" ? null : r?.status} />
+        {/* Item 9 (A22) e g3-09: o "OK" e a "Atenção" não se repetem ao lado do nome (já estão no botão escolhido, com a
+            cor); o N/A fica */}
+        <EtiquetaItem status={r?.status === "NAO_SE_APLICA" ? r.status : null} />
       </p>
       {/* Uma barra só, dividida (a mesma das ações do app): o escolhido com a cor do que significa (components/tecnico/escolha);
           tocar de novo no escolhido desmarca */}
@@ -824,7 +830,8 @@ function ItemChips({ item, r, so, onStatus, onEditarAtencao }: {
           return (
             <button key={s} type="button" disabled={so} aria-pressed={ativo} data-chip={s} onClick={() => { if (!ativo) toqueLeve(); onStatus(s); }}
               className={cn("min-h-[48px] py-2 text-sm inline-flex items-center justify-center gap-1 touch-target transition-colors", ativo ? cn(ESCOLHIDO[SIGNIFICADO_ITEM[s]], "font-bold") : cn(NAO_ESCOLHIDO, "font-semibold active:bg-surface-alt"))}>
-              {ativo ? <Check className="w-4 h-4" aria-hidden data-check-escolhido /> : <c.Icone className="w-4 h-4" aria-hidden />} {c.rotulo}
+              {/* g3-07: o OK não escolhido sem ícone (o visto é só do escolhido: em 17 itens, nada parece marcado) */}
+              {ativo ? <Check className="w-4 h-4" aria-hidden data-check-escolhido /> : s !== "OK" && <c.Icone className="w-4 h-4" aria-hidden />} {c.rotulo}
             </button>
           );
         })}
@@ -995,8 +1002,11 @@ function ModalAtencao({ item, r, fotos, marca, onFechar, onFoto, onRemoverFoto, 
   const [obs, setObs] = useState(r?.observacao ?? "");
   const temAudio = !!(r?.audioLocal || r?.audioId);
   const pode = fotos.length > 0 && (!!obs.trim() || temAudio);
-  return (
-    <Modal aberto titulo="Atenção" onFechar={onFechar}>
+  // g3-04: o texto digitado e não salvo: o X e o toque fora perguntam antes (a pergunta do voltar do aparelho)
+  const { fechar, marcarToque } = useFecharComRascunho(obs.trim() !== (r?.observacao ?? "").trim(), onFechar);
+  const folha = (
+    // g3-55: folha de baixo, como Mais ações, Corrigir e Materiais
+    <Modal aberto folha titulo="Atenção" onFechar={fechar}>
       <div className="space-y-4" data-modal-atencao>
         <p className="text-base font-semibold text-ink">{item.texto}</p>
         <div className="space-y-2">
@@ -1006,12 +1016,13 @@ function ModalAtencao({ item, r, fotos, marca, onFechar, onFoto, onRemoverFoto, 
           </div>
           <BotaoFoto grande soCamera rotulo={fotos.length ? "Mais uma foto" : "Tirar foto"} marca={marca} onFoto={onFoto} />
         </div>
-        <ObservacaoVoz rotulo="O que está errado" obrigatoria valor={obs} onSalvar={setObs} aoDigitar={setObs} audio={srcAudio(r)} onAudio={onAudio}
+        {/* g3-10: o mesmo nome da Situação ("O que está acontecendo") */}
+        <ObservacaoVoz rotulo="O que está acontecendo" obrigatoria valor={obs} onSalvar={setObs} aoDigitar={setObs} audio={srcAudio(r)} onAudio={onAudio}
           placeholder="Ex.: bandeja com lodo, dreno entupido" />
         {!pode && (
           <p className="text-xs text-atencao-texto" data-falta-atencao>
-            {!fotos.length && !(obs.trim() || temAudio) ? "Para marcar Atenção: pelo menos 1 foto e a observação."
-              : !fotos.length ? "Falta a foto do problema." : "Falta a observação do que está errado."}
+            {!fotos.length && !(obs.trim() || temAudio) ? "Para marcar Atenção: 1 foto e o que está acontecendo."
+              : !fotos.length ? "Falta a foto do problema." : "Falta o que está acontecendo."}
           </p>
         )}
         <button type="button" disabled={!pode} onClick={() => onSalvar(obs.trim())} data-salvar-atencao
@@ -1019,4 +1030,5 @@ function ModalAtencao({ item, r, fotos, marca, onFechar, onFoto, onRemoverFoto, 
       </div>
     </Modal>
   );
+  return <ToqueNaCamada onToque={marcarToque}>{folha}</ToqueNaCamada>;
 }

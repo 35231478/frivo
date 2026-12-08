@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Tela central "Notas fiscais de serviço" num DOM de verdade (API simulada, URL simulada):
- *  - cards do período (valores, quantidades, "Em aberto" leva às medições, clique filtra a situação);
+ *  - cards do período (valores, quantidades, "Medições sem nota" leva às medições, clique filtra a situação);
  *  - período ‹ › e intervalo personalizado; busca, situação e ambiente na URL;
  *  - tabela (desktop) e cartões (celular) com situação, motivo da rejeição, origem e ambiente;
  *  - menu ⋮: só as ações que funcionam no status (PDF/XML, reconsultar, reemitir, cancelar "em breve");
@@ -68,7 +68,7 @@ const NOTAS: NotaLinha[] = [
 ];
 const DADOS = (o: Partial<DadosCentral> = {}): DadosCentral => ({
   notas: NOTAS, total: NOTAS.length, pagina: 1, porPagina: 50,
-  resumo: { aberto: { q: 2, v: 1500 }, transmissao: { q: 1, v: 70 }, emitidas: { q: 2, v: 1630 }, falha: { q: 1, v: 300 }, canceladas: { q: 1, v: 40 }, total: { q: 5, v: 1630 } },
+  resumo: { aberto: { q: 2, v: 1500 }, transmissao: { q: 1, v: 70 }, emitidas: { q: 2, v: 1630 }, falha: { q: 1, v: 300 }, canceladas: { q: 1, v: 40 }, total: { q: 2, v: 1630 } },
   filtros: { q: "", situacao: "", ambiente: "", periodo: { tipo: "mes", mes: "2026-03", de: null, ate: null, rotulo: "Março de 2026" } },
   ...o,
 });
@@ -88,7 +88,7 @@ async function abrirMenu(id: string) {
 const itens = (menu: Element) => $$("[data-item]", menu).map((i) => [i.getAttribute("data-item"), i.hasAttribute("data-desabilitado")]);
 
 describe("cards e cabeçalho", () => {
-  it("título, os seis cards com valor e quantidade; 'Em aberto' leva às medições aprovadas", async () => {
+  it("título, os cinco cards com valor e quantidade; 'Medições sem nota' leva às medições aprovadas", async () => {
     await tela();
     expect(txt($("h1"))).toBe("Notas fiscais de serviço");
     const card = (id: string) => [txt($(`[data-card="${id}"] [data-card-valor]`)), txt($(`[data-card="${id}"] [data-card-qtd]`))];
@@ -97,10 +97,11 @@ describe("cards e cabeçalho", () => {
     expect(card("emitidas")).toEqual(["R$ 1.630,00", "2 notas"]);
     expect(card("falha")).toEqual(["R$ 300,00", "1 nota"]);
     expect(card("canceladas")).toEqual(["R$ 40,00", "1 nota"]);
-    expect(card("total")).toEqual(["R$ 1.630,00", "5 notas no período"]);
+    // FIN-70: sem o card "Total emitido", que repetia "Emitidas"; FIN-72: o card de medições diz que conta medições
+    expect($('[data-card="total"]')).toBeNull();
+    expect(txt($('[data-card="aberto"]'))).toContain("Medições sem nota");
     // auditoria 05/12, F10: o link leva o período que a central mostra (sem período na URL: o mês dela)
     expect($('[data-card="aberto"]')!.getAttribute("href")).toBe("/financeiro/medicoes?status=PC_RECEBIDO&nota=sem&mes=2026-03");
-    expect($('[data-card="total"]')!.tagName).toBe("DIV"); // não clicável
   });
 
   it("clicar num card filtra a situação; clicar de novo tira o filtro", async () => {
@@ -120,7 +121,7 @@ describe("cards e cabeçalho", () => {
     const botao = $('[data-card-caixa="aberto"] [data-dica]')!;
     await clicar(botao);
     const balao = document.getElementById(botao.getAttribute("aria-describedby")!)!;
-    expect([balao.hidden, txt(balao), botao.getAttribute("aria-label")]).toEqual([false, "Medições aprovadas no período (pedido de compra recebido) ainda sem NFS-e.", "Ajuda: Em aberto"]);
+    expect([balao.hidden, txt(balao), botao.getAttribute("aria-label")]).toEqual([false, "Medições aprovadas no período (pedido de compra recebido) ainda sem NFS-e.", "Ajuda: Medições sem nota"]);
   });
 });
 

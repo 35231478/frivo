@@ -7,13 +7,16 @@ import { acaoMedicaoSchema } from "@/lib/validations";
 import { buildMedicaoPublicUrl } from "@/lib/medicao-helpers";
 import { desfazerContasDaMedicao } from "@/lib/financeiro-server";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
-import { motivoNaoRegistrarPagamento } from "@/lib/faturamento/fatura";
+import { motivoNaoEnviar, motivoNaoRegistrarPagamento } from "@/lib/faturamento/fatura";
+import { z } from "zod";
 import { MEDICAO_APROVADA } from "@/lib/faturamento/rotina-contratos";
 import { whatsappLink } from "@/lib/utils";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { cobrancasDaMedicao, cobrancasQueTravamMedicao, liberarCobrancasDaMedicao, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 
 type Params = { params: Promise<{ id: string }> };
+
+const CANAL_ENVIO = z.enum(["email", "whatsapp", "copiar"]);
 
 export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "medicoes");
@@ -22,15 +25,18 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = session.user!.empresaId;
 
-  const parsed = acaoMedicaoSchema.safeParse(await req.json());
+  const corpo = await req.json();
+  const parsed = acaoMedicaoSchema.safeParse(corpo);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
   const a = parsed.data;
+  // Por onde o envio sai (e-mail ou WhatsApp): o contato é conferido antes de o status mudar
+  const canal = CANAL_ENVIO.safeParse(corpo?.canal).data;
 
   const medicao = await prisma.medicao.findFirst({
     where: { id, empresaId },
-    include: { cliente: true, empresa: true },
+    include: { cliente: true, empresa: true, _count: { select: { itens: true } } },
   });
   if (!medicao) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
 
@@ -42,10 +48,20 @@ export async function POST(req: NextRequest, { params }: Params) {
       if (medicao.status !== "RASCUNHO" && medicao.status !== "AGUARDANDO_APROVACAO") {
         return NextResponse.json({ erro: "Medição não pode ser enviada neste status" }, { status: 400 });
       }
-      if (!(await marcarEnviada(id))) return NextResponse.json({ erro: "Medição não pode ser enviada neste status" }, { status: 409 });
-      const publicUrl = buildMedicaoPublicUrl(medicao.tokenPublico, origin);
+      const doc = medicao.avulsa ? "fatura" : "medição";
+      // Tudo conferido antes de marcar enviada: um envio recusado deixa o rascunho como estava
+      const motivo = medicao.status === "RASCUNHO" && motivoNaoEnviar({ itens: medicao._count.itens, valorLiquido: Number(medicao.valorLiquido) }, doc);
+      if (motivo) return NextResponse.json({ erro: motivo }, { status: 400 });
       const emailDestino = await emailCobranca(cliente);
       const whatsappDestino = await whatsappCobranca(cliente);
+      if (canal === "email" && !emailDestino) {
+        return NextResponse.json({ erro: "Cliente sem e-mail de faturamento cadastrado. Nada foi enviado." }, { status: 400 });
+      }
+      if (canal === "whatsapp" && !whatsappDestino) {
+        return NextResponse.json({ erro: "Cliente sem WhatsApp de faturamento cadastrado. Nada foi enviado." }, { status: 400 });
+      }
+      if (!(await marcarEnviada(id))) return NextResponse.json({ erro: "Medição não pode ser enviada neste status" }, { status: 409 });
+      const publicUrl = buildMedicaoPublicUrl(medicao.tokenPublico, origin);
       const assunto = `Medição ${medicao.numero} — ${medicao.empresa.nomeFantasia ?? medicao.empresa.nome}`;
       const corpo =
         `Prezados,\n\nSegue a medição ${medicao.numero} para avaliação e aprovação:\n\n${publicUrl}\n\n` +

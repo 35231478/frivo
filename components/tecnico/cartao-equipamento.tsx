@@ -147,7 +147,7 @@ export function SeletorEquipamento({ secoes, onEscolher, qrDe, estadoDe, noModal
       {total > 1 && (
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" aria-hidden />
-          <input value={busca} onChange={(ev) => setBusca(ev.target.value)} placeholder="Pesquisar por sala, TAG, QR ou bloco" aria-label="Pesquisar equipamento"
+          <input value={busca} onChange={(ev) => setBusca(ev.target.value)} placeholder="Sala, TAG, QR ou bloco" aria-label="Pesquisar equipamento"
             className="w-full rounded-card border border-surface-campo bg-white pl-9 pr-3 py-3 text-base" data-busca-seletor />
         </div>
       )}
