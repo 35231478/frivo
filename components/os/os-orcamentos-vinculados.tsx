@@ -87,7 +87,7 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
   }
 
   async function desvincular(orcamentoId: string, codigo: string) {
-    if (!(await confirmar({ mensagem: `Desvincular o orçamento ${codigo} desta OS?`, perigo: true, confirmarTexto: "Desvincular" }))) return;
+    if (!(await confirmar({ mensagem: `Remover o orçamento ${codigo} desta OS?`, perigo: true, confirmarTexto: "Remover" }))) return;
     setSalvando(orcamentoId); setErro("");
     try {
       const res = await fetch(`/api/ordens/${osId}/orcamentos?orcamentoId=${orcamentoId}`, {
@@ -97,7 +97,7 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
         setVinculados((prev) => prev.filter((v) => v.orcamento.id !== orcamentoId));
         router.refresh();
       } else {
-        setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível desvincular o orçamento.");
+        setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível remover o orçamento da OS.");
       }
     } catch { setErro("Erro de conexão. Tente novamente."); } finally {
       setSalvando(null);
@@ -217,7 +217,7 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
                 onClick={() => desvincular(v.orcamento.id, v.orcamento.codigo)}
                 disabled={salvando === v.orcamento.id}
                 className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded transition-colors disabled:opacity-50"
-                title="Desvincular"
+                title="Remover da OS"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>}

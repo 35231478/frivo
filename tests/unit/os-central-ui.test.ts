@@ -215,7 +215,7 @@ describe("cabeçalho-resumo da OS", () => {
   it("cancelada: faixa no lugar da barra e sem ajuste de status", async () => {
     await montar(fixture({ status: "CANCELADA" }));
     expect($("[data-barra-progresso]")).toBeNull();
-    expect(texto("[data-cabecalho-os-andamento]")).toContain("OS inativada (cancelada)");
+    expect(texto("[data-cabecalho-os-andamento]")).toContain("OS cancelada: fora das listas padrão e da agenda.");
     expect($("[data-ajustar-status]")).toBeNull();
     expect($("[data-cartao='o-que-falta'] [data-pendencia-os]")).toBeNull();
   });

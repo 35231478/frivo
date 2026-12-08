@@ -13,16 +13,13 @@ import { toast } from "@/components/ui/avisos";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 
+// D5 (Edione, 07/12): só as notificações que o sistema envia de verdade. Relatório/medição ao gerar, lembrete de
+// vencimento, cobrança vencida, OS aberta e contrato para assinatura saíram da tela (as colunas ficam no banco).
 const NOTIFS: { key: string; label: string; desc: string }[] = [
   { key: "notifBoletoEmitido", label: "Enviar boleto ao emitir", desc: "Envia o boleto por e-mail no momento da emissão." },
-  { key: "notifMedicaoGerada", label: "Enviar relatório/medição ao gerar", desc: "Notifica o cliente quando a medição é gerada." },
-  { key: "notifLembreteVencimento", label: "Lembrete de vencimento", desc: "Avisa o cliente com a antecedência configurada antes do vencimento." },
   { key: "notifConfirmacaoPagamento", label: "Confirmação de pagamento", desc: "Confirma ao cliente o recebimento do pagamento." },
-  { key: "notifCobrancaVencida", label: "Cobrança vencida", desc: "Lembrete automático de cobrança em atraso." },
-  { key: "notifOsAberta", label: "OS aberta", desc: "Confirma ao cliente a abertura da OS." },
   { key: "notifOsConcluida", label: "OS concluída", desc: "Quando a OS conclui, envia ao cliente o link do relatório (e da confirmação do serviço, se ele ainda não confirmou no local)." },
   { key: "notifOrcamentoEnviado", label: "Orçamento enviado", desc: "Envia o orçamento por e-mail." },
-  { key: "notifContratoAssinatura", label: "Contrato para assinatura", desc: "Envia a proposta de contrato por e-mail." },
 ];
 
 const LEMBRETES_ORC: { key: string; label: string; desc: string }[] = [
@@ -139,11 +136,6 @@ export function EmailConfigClient() {
         <div className="divide-y divide-surface-border">
           {NOTIFS.map((n) => <ToggleSwitch key={n.key} checked={!!c[n.key]} onChange={(v) => set(n.key, v)} label={n.label} dica={n.desc} />)}
         </div>
-        <FormGrid>
-          <FormField label="Lembrete de vencimento (dias antes)">
-            <Select value={String(c.diasLembreteVencimento ?? 3)} onChange={(e) => set("diasLembreteVencimento", Number(e.target.value))}>{[1, 3, 5, 7].map((d) => <option key={d} value={d}>{d} dia(s)</option>)}</Select>
-          </FormField>
-        </FormGrid>
       </section>
 
       {/* Lembretes de orçamentos */}

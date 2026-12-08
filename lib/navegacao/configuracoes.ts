@@ -1,7 +1,7 @@
 import { AlertTriangle, PauseCircle, Receipt } from "lucide-react";
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import {
-  Boxes, Building2, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ScrollText, ShieldCheck, Tags,
+  Boxes, Building2, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
   Hash, CaseSensitive, UserPlus, Blocks, Rocket, DatabaseBackup, Percent, House, MessageCircle, Send,
 } from "lucide-react";
@@ -74,9 +74,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "orcamento", href: "/configuracoes/orcamento", icone: FileSignature, label: "Orçamentos e propostas", dica: "Validade, garantias, materiais, não incluso e normas do orçamento novo" },
           // COM-1: valores de pagamento — "Desempenho › Gerenciar", como o bônus e o fechamento do mês
           { id: "comissoes", href: "/configuracoes", modulo: "desempenho", acao: "gerenciar", icone: Percent, label: "Comissões", dica: "Regras de comissão do vendedor, quando fica devida e a base de cálculo" },
-          // Termos de referência: só o "Carregar de um template" da PROPOSTA DE CONTRATO usa (o orçamento novo não cria mais
-          // proposta; as antigas ainda abrem e editam). Fica em Comercial, ao lado do orçamento, até a proposta ser redefinida.
-          { id: "termos", href: "/configuracoes/termos", icone: ScrollText, label: "Termos de referência", dica: "Textos prontos do termo das propostas de contrato" },
+          // Termos de referência saiu do menu (Edione, 07/12): só as propostas antigas que já têm termo mostram o bloco
         ],
       },
       {
@@ -134,7 +132,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           // Mesma permissão dos Módulos: quem configura a empresa
           { id: "implantacao", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: Rocket, label: "Implantação", dica: "Passo a passo para começar: o que já está cadastrado e as planilhas de importação" },
           { id: "empresa", href: "/configuracoes", icone: Building2, label: "Dados da empresa", dica: "Razão social, CNPJ, endereço e logo" },
-          { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, notificações e ISS" },
+          { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, materiais e ISS" },
           // Anotações 02/12: o que abre primeiro ao entrar (escritório e app de campo), lib/inicio. Mexe na empresa toda:
           // "Configurações › Gerenciar", como os Módulos
           { id: "tela-inicial", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: House, label: "Tela inicial", dica: "O que abre primeiro ao entrar: no escritório e no app de campo" },

@@ -106,20 +106,27 @@ async function abrir(r: RetratoAtividade, o: { e?: string; permissoes?: Permisso
 const salasDoAviso = () => $$("[data-aviso-fotos-minimas] [data-sala-sem-foto]").map((c) => `${texto(c.querySelector("[data-sala-equip]"))}: ${texto(c.querySelector("[data-falta-foto]"))}`);
 
 describe("o contador da OS: sem foto não conta como concluído", () => {
-  it("1 de 3 com o padrão (1 e 1): a barra, o bloco e o chip da sala sem foto", async () => {
+  it("1 de 3 com o padrão (1 e 1): a aba, o bloco e o chip da sala sem foto, que diz o que falta (g2-01/g2-02)", async () => {
     await abrir(retrato());
-    expect($("[data-resumo-equipamentos]")!.getAttribute("data-resumo-equipamentos")).toBe("1/3");
+    expect(texto($("[data-atendidos]"))).toBe("1 de 3");
     expect(texto($("[data-rotulo-bloco]"))).toMatch(/1 de 3/);
+    // g2-02: a regra do contador não muda; a linha explica o número
+    expect(texto($("[data-com-pendencia]"))).toBe("2 atendidos com pendência");
     expect($("[data-equip-linha='e1'] [data-chip-estado]")!.getAttribute("data-chip-estado")).toBe("feito");
-    expect($("[data-equip-linha='e2'] [data-chip-estado]")!.getAttribute("data-chip-estado")).toBe("andamento");
+    // g2-01: o atendido sem foto mostra no chip o que falta (antes, "Em andamento")
+    const chip2 = $("[data-equip-linha='e2'] [data-chip-estado]")!;
+    expect(chip2.getAttribute("data-chip-estado")).toBe("pendente");
+    expect(texto(chip2)).toBe("Sem foto de antes");
+    expect(texto($("[data-equip-linha='e3'] [data-chip-estado]"))).toBe("Sem foto de antes e de depois");
     expect($("[data-equip-linha='e3']")!.getAttribute("data-situacao")).toBe("pendente");
   });
   it("mínimo 0 (a empresa desligou) e OS sem tipo: 3 de 3, como antes", async () => {
     await abrir(retrato({ fotosMinimas: { antes: 0, depois: 0 } }));
-    expect($("[data-resumo-equipamentos]")!.getAttribute("data-resumo-equipamentos")).toBe("3/3");
+    expect(texto($("[data-atendidos]"))).toBe("3 de 3");
+    expect($("[data-com-pendencia]")).toBeNull();
     act(() => root!.unmount()); root = null; caixa.remove();
     await abrir(retrato({ tipoOs: null }));
-    expect($("[data-resumo-equipamentos]")!.getAttribute("data-resumo-equipamentos")).toBe("3/3");
+    expect(texto($("[data-atendidos]"))).toBe("3 de 3");
   });
 });
 
@@ -134,6 +141,8 @@ describe("o Próximo do equipamento abaixo do mínimo", () => {
     expect(texto($("[role=dialog] h3"))).toBe("Faltam fotos");
     expect(salasDoAviso()).toEqual(["Sala 102: Sem foto de antes", "Sala 103: Sem foto de antes e de depois"]);
     expect(texto($("[data-contagem-salas-sem-foto]"))).toBe("2 salas");
+    // g2-01: o que falta fica na linha; sem o chip "Em andamento" ao lado
+    expect($("[data-aviso-fotos-minimas] [data-chip-estado]")).toBeNull();
     // Curto: sem parágrafo explicando (o porquê fica no (i))
     expect($("[data-aviso-fotos-minimas] [data-dica], [data-aviso-fotos-minimas] button[aria-label*='Fotos mínimas']")).toBeTruthy();
     expect((await fila()).some((o) => o.tipo === "equipamento")).toBe(false);
@@ -171,7 +180,11 @@ describe("o Concluir com sala sem foto", () => {
     expect(texto($("[data-titulo-aviso-fotos]"))).toBe("Faltam fotos");
     expect(salasDoAviso()).toEqual(["Sala 102: Sem foto de antes", "Sala 103: Sem foto de antes e de depois"]);
     expect($("[data-concluir-mesmo-assim]")).toBeNull();
-    expect(texto($("[data-sem-permissao-fotos]"))).toMatch(/^Sem permissão para concluir sem as fotos/);
+    // g2-38: o botão principal "Tirar as fotos" no lugar do texto cinza; o porquê no (i)
+    expect(texto($("[data-tirar-as-fotos]"))).toBe("Tirar as fotos");
+    expect($("[data-tirar-as-fotos]")!.className).toContain("bg-primary-600");
+    expect($("[data-sem-permissao-fotos]")).toBeNull();
+    expect($("[data-aviso-fotos-minimas] button[aria-label*='Fotos mínimas']")).toBeTruthy();
     await clicar($("[data-voltar-fotos]"));
     expect($("[data-aviso-fotos-minimas]")).toBeNull();
     expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
@@ -180,6 +193,12 @@ describe("o Concluir com sala sem foto", () => {
     await abrir(retrato());
     await abrirConcluir();
     await clicar($("[data-sala-sem-foto='e2']"));
+    await esperarAte(() => vista() === "equipamento" && $("[data-vista]")?.getAttribute("data-equipamento") === "e2", "abriu a Sala 102");
+  });
+  it("g2-38: “Tirar as fotos” fecha o Concluir e abre a primeira sala que falta", async () => {
+    await abrir(retrato());
+    await abrirConcluir();
+    await clicar($("[data-tirar-as-fotos]"));
     await esperarAte(() => vista() === "equipamento" && $("[data-vista]")?.getAttribute("data-equipamento") === "e2", "abriu a Sala 102");
   });
   it("Supervisor (com a permissão): “Concluir mesmo assim” segue para o resumo e conclui (o servidor registra quem pulou)", async () => {

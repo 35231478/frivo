@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { MessageCircle, MessageSquare, Send } from "lucide-react";
-import { cn, formatarDataHora } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { Dica } from "@/components/ui/dica";
 import { Modal } from "@/components/ui/modal";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
@@ -16,7 +17,20 @@ import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 import { BotaoDitar } from "@/components/tecnico/captura";
 
 const VISIVEIS = 4;
-export const DICA_COMENTARIOS = "Conversa interna com o escritório sobre esta OS. O cliente não vê. Sem sinal, o comentário fica no aparelho e sobe sozinho.";
+/** g2-58: o (i) curto (o "sem sinal, sobe sozinho" vale para tudo no app) */
+export const DICA_COMENTARIOS = "Só o escritório vê. O cliente não vê.";
+/** g2-56: o botão abre a conversa com o escritório (todas as OS), não uma conversa desta OS: o rótulo diz isso */
+export const ROTULO_ABRIR_CHAT = "Abrir o Chat";
+
+/** g2-55: o mesmo nome escrito com outra caixa ("Escritório" e "escritório") */
+const mesmoNome = (a: string, b: string) => a.trim().toLocaleLowerCase("pt-BR") === b.trim().toLocaleLowerCase("pt-BR");
+/** g2-55: hoje, só a hora ("16:27"); outro dia, dia/mês e a hora ("07/12 16:27") — no fuso da operação */
+export function quandoCurto(iso: string, agora: number): string {
+  const hora = horaBR(iso);
+  if (chaveDiaBR(iso) === chaveDiaBR(agora)) return hora;
+  const [, mes, dia] = chaveDiaBR(iso).split("-");
+  return `${dia}/${mes} ${hora}`;
+}
 
 /**
  * O contador do ícone de comentários no topo da OS: os novos (do escritório, depois do "visto" deste aparelho) e o
@@ -40,7 +54,8 @@ export function useContagemComentarios(x: ExecucaoTela, releitura: unknown): { n
 export function BotaoComentarios({ x, registrar, className }: { x: ExecucaoTela; registrar: (ops: NovaOperacao[]) => Promise<void>; className?: string }) {
   const [aberto, setAberto] = useState(false);
   const { novos, total } = useContagemComentarios(x, aberto);
-  const n = novos || total;
+  // g2-57: o número só com novos (o total em cinza aparecia sempre, sem nada a ler)
+  const n = novos;
   const rotulo = novos ? `Comentários: ${novos === 1 ? "1 novo" : `${novos} novos`}` : total ? `Comentários (${total})` : "Comentários";
   return (
     <>
@@ -122,7 +137,7 @@ export function ComentariosDaOs({ x, registrar, semTitulo, textoInicial = "", ao
       {/* CHAT-1: a conversa com o Escritório (todas as OS; aqui ficam só as desta) */}
       <button type="button" onClick={() => irPara({ ver: "chat", c: "principal", a: x.atividade.id })} data-abrir-chat
         className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 touch-target">
-        <MessageCircle className="w-4 h-4" aria-hidden /> Abrir no Chat
+        <MessageCircle className="w-4 h-4" aria-hidden /> {ROTULO_ABRIR_CHAT}
       </button>
       {lista.length > VISIVEIS && !todos && (
         <button type="button" onClick={() => setTodos(true)} className="text-sm font-semibold text-primary-700 touch-target" data-ver-todos-comentarios>
@@ -134,8 +149,9 @@ export function ComentariosDaOs({ x, registrar, semTitulo, textoInicial = "", ao
           {mostrar.map((c) => (
             <li key={c.clientId ?? c.id} data-comentario={c.origem} data-pendente={c.pendente || undefined} data-novo={ehNovo(c) || undefined}
               className={cn("rounded-card border p-3 space-y-1", c.meu ? "bg-primary-50 border-primary-200 ml-6" : "bg-white border-surface-border mr-6", ehNovo(c) && "ring-2 ring-acento/40")}>
-              <p className="text-xs text-ink-muted">
-                <span className="font-semibold text-ink">{c.meu ? "Minha mensagem" : c.autor}</span>{c.papel ? ROTULO_PAPEL[c.papel] : c.origem === "ESCRITORIO" ? ` · ${rotuloEscritorio(conversa)}` : ""} · {c.pendente ? "no aparelho" : formatarDataHora(c.criadoEm)}
+              {/* g2-55: o autor uma vez só ("Escritório · escritório" repetia) e a hora curta (hoje "16:27"; outro dia "07/12 16:27") */}
+              <p className="text-xs text-ink-muted" data-cabecalho-comentario>
+                <span className="font-semibold text-ink">{c.meu ? "Minha mensagem" : c.autor}</span>{c.papel ? ROTULO_PAPEL[c.papel] : c.origem === "ESCRITORIO" && !mesmoNome(c.autor, rotuloEscritorio(conversa)) ? ` · ${rotuloEscritorio(conversa)}` : ""} · {c.pendente ? "no celular" : quandoCurto(c.criadoEm, Date.now())}
               </p>
               {/* CHAT-1: a resposta mostra a citação, igual à do Chat (responder é pelo Chat) */}
               {c.respostaA && <Citacao c={c.respostaA} />}

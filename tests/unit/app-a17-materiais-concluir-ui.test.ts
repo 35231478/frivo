@@ -135,7 +135,14 @@ describe("Obrigatório: a lista pronta e a trava", () => {
     expect($$("[data-linha-material-padrao]").map((l) => l.getAttribute("data-linha-material-padrao"))).toEqual(["eq9|pFita", "eq9|pGas"]);
     expect([qtd("eq9|pFita"), qtd("eq9|pGas")]).toEqual(["1", "0,5"]);
     expect(texto($("[data-confirmar-previsto]"))).toBe("Confirmar o previsto (2)");
-    expect(texto($("[data-trava-materiais]"))).toBe(MSG_TRAVA_MATERIAIS);
+    // g2-41: a frase colada ao passo Materiais (logo depois dele), sem o "Materiais:" e em texto escuro
+    expect(texto($("[data-trava-materiais]"))).toBe("Confirme os materiais ou toque em Não usei material.");
+    expect($("[data-passo-materiais]")!.nextElementSibling).toBe($("[data-trava-materiais]"));
+    expect($("[data-trava-materiais]")!.className).not.toMatch(/atrasado/);
+    expect(MSG_TRAVA_MATERIAIS).toBe("Materiais: confirme o que usou ou toque em Não usei material."); // a do servidor, igual
+    // g2-43: o mesmo "Adicionar material" da aba; o "Ler código" continua
+    expect(texto($("[data-buscar-material]"))).toBe("Adicionar material");
+    expect(texto($("[data-ler-codigo-material]"))).toBe("Ler código");
     expect(concluirDesligado()).toBe(true);
     await clicar($("[data-confirmar-conclusao]"));
     expect(await fila()).toEqual([]);
@@ -197,7 +204,7 @@ describe("Obrigatório: a lista pronta e a trava", () => {
     await clicar($("[data-ler-codigo-material]"));
     await esperarAte(() => qtd("geral|pCabo") === "1", "o cabo somado");
     expect($$("[data-material-padrao-equip]").map((g) => g.getAttribute("data-material-padrao-equip"))).toEqual(["eq9", "geral"]);
-    expect(texto($("[data-material-padrao-equip='geral'] p"))).toBe("Geral da atividade");
+    expect(texto($("[data-material-padrao-equip='geral'] p"))).toBe("Geral da OS"); // g2-20
     await clicar($("[data-confirmar-previsto]"));
     const f = await fila();
     expect(f.map((o) => `${o.dados.equipamentoId ?? "geral"}:${o.dados.produtoId}:${o.dados.quantidade}`)).toEqual(["eq9:pFita:1", "eq9:pGas:0.5", "geral:pGas:0.5", "geral:pCabo:1"]);

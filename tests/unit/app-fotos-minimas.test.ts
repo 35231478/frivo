@@ -10,10 +10,10 @@
 import { describe, expect, it } from "vitest";
 import {
   FOTOS_MINIMAS_PADRAO, comFaltaDeFotos, detalheHistoricoFotos, faltaFotos, fotosMinimasDoTipo, fotosMinimoSchema, listaSalas, msgSemPermissaoFotos,
-  regraDeFotos, salasSemFotos, textoFaltaFotos, textoRegra,
+  regraDeFotos, salasSemFotos, textoFaltaFotos, textoRegra, textoPedidoFotos, DICA_FOTOS_MINIMAS, DICA_SEM_PERMISSAO_FOTOS, ROTULO_TIRAR_AS_FOTOS,
 } from "@/lib/tecnico/fotos-minimas";
 import { contarAndamento } from "@/lib/tecnico/topo-os";
-import { estadoDoEquipamento } from "@/lib/tecnico/estado-do-equipamento";
+import { estadoDoEquipamento, faltaNoAtendido } from "@/lib/tecnico/estado-do-equipamento";
 import { estadoDaAtividade, recalcular } from "@/lib/tecnico/offline/estado";
 import { MODULOS, PRESETS, pode, permissoesDoUsuario } from "@/lib/permissoes";
 import { CADASTROS } from "@/lib/cadastros/registro";
@@ -84,6 +84,14 @@ describe("o que falta no equipamento", () => {
     expect(textoRegra({ antes: 1, depois: 1 })).toBe("1 de antes e 1 de depois por equipamento");
     expect(textoRegra({ antes: 0, depois: 2 })).toBe("2 de depois por equipamento");
   });
+  it("g2-38: o (i) curto do aviso e o botão de quem não pode pular", () => {
+    expect(textoPedidoFotos({ antes: 1, depois: 1 })).toBe("1 foto de antes e 1 de depois");
+    expect(textoPedidoFotos({ antes: 0, depois: 2 })).toBe("2 fotos de depois");
+    expect(textoPedidoFotos({ antes: 2, depois: 0 })).toBe("2 fotos de antes");
+    expect(DICA_FOTOS_MINIMAS({ antes: 1, depois: 1 })).toBe("Este tipo de OS pede 1 foto de antes e 1 de depois.");
+    expect(DICA_SEM_PERMISSAO_FOTOS).toBe("Concluir sem elas pede a permissão “Concluir sem as fotos mínimas”.");
+    expect(ROTULO_TIRAR_AS_FOTOS).toBe("Tirar as fotos");
+  });
 });
 
 describe("o contador: só conta como concluído com o mínimo (no aparelho, com a fila)", () => {
@@ -96,14 +104,17 @@ describe("o contador: só conta como concluído com o mínimo (no aparelho, com 
     expect(x.equipamentos.map((e) => !!e.fotosFaltam)).toEqual([false, true, true]);
     // A trava do checklist não muda (o completo é o mesmo): só o contador
     expect(x.equipamentos.every((e) => e.completo)).toBe(true);
-    expect(contarAndamento(x.equipamentos)).toEqual({ comecados: 3, completos: 1 });
+    // g2-02: os atendidos abaixo do mínimo contam à parte (a regra do "completo" não muda)
+    expect(contarAndamento(x.equipamentos)).toEqual({ comecados: 3, completos: 1, comPendencia: 2 });
     expect(x.equipamentos.map(estadoDoEquipamento)).toEqual(["feito", "andamento", "andamento"]);
+    // g2-01: o que falta, já calculado, para o chip da lista
+    expect(x.equipamentos.map(faltaNoAtendido)).toEqual([[], ["Sem foto de antes"], ["Sem foto de antes e de depois"]]);
   });
   it("mínimo 0 (empresa desligou), vistoria, sem tipo e retrato antigo: conta como antes", () => {
     const eqs = [equip("e1", "Sala 101"), equip("e2", "Sala 102")];
     for (const tipoOs of [{ ...HIG, fotosMinimas: { antes: 0, depois: 0 } }, { ...HIG, etapasEquipamento: "FOTOS" as const }, null, { id: "t", nome: "Antigo", cor: "#000" }]) {
       const x = recalcular(tela(eqs, tipoOs));
-      expect(contarAndamento(x.equipamentos)).toEqual({ comecados: 2, completos: 2 });
+      expect(contarAndamento(x.equipamentos)).toEqual({ comecados: 2, completos: 2, comPendencia: 0 });
       expect(x.equipamentos.every((e) => !e.fotosFaltam)).toBe(true);
     }
   });
