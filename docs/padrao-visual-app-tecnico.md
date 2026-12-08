@@ -151,6 +151,9 @@ Substitui o que acima diz o contrário.
   - Leva de campo 05/12 (T2): sem o verde chapado. "Tudo normal" é um botão neutro (borda, fundo branco); OK,
     Atenção e N/A são uma barra dividida e o escolhido fica em neutro (borda escura, fundo cinza claro). O estado
     vai numa etiqueta discreta em texto, à direita do item, no tom do estado (`etiquetaDaResposta`).
+  - P-15 (decisão do Edione, 08/12; substitui o hotfix de 06/12, que tinha voltado com o verde chapado): o escolhido é
+    sólido, com letra branca e o check. OK (e o Normal da Situação) em cinza escuro (`ink`); só Atenção (âmbar) e Parado
+    (vermelho) com cor; N/A no cinza do previsto. As cores ficam em `components/tecnico/escolha.ts`.
   - Item 9 da 2ª rodada (A22): o "OK" não se repete na etiqueta (já está no botão escolhido); Atenção e N/A
     continuam com a etiqueta. Tocar de novo no botão escolhido desmarca (OK, Atenção e N/A); apagar o número da
     medição limpa o valor. "Tudo normal" mostra a faixa escura do Desfazer ("2 itens OK, situação Normal"),

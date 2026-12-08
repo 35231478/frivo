@@ -148,7 +148,9 @@ describe("T2 (9): checklist sem cara de IA", () => {
     expect($$("[data-item] [data-etiqueta-item]")).toEqual([]);
     const escolhido = $("[data-item=i1] [data-chip=OK]")!;
     expect(escolhido.getAttribute("aria-pressed")).toBe("true");
-    expect(escolhido.className).toMatch(/\bbg-ok\b/);
+    // P-15: o OK escolhido em cinza escuro, sem o verde
+    expect(escolhido.className).toMatch(/\bbg-ink\b/);
+    expect(escolhido.className).not.toMatch(/\bbg-ok\b/);
     expect(escolhido.className).toMatch(/\btext-white\b/);
     expect(escolhido.querySelector("[data-check-escolhido]")).not.toBeNull();
     // os não escolhidos continuam neutros, sem o check
