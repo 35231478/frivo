@@ -60,6 +60,8 @@ describe.skipIf(!URL_PG)("Integração bancária — situação, avisos e erros 
       cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe",
     });
     process.env.DATABASE_URL = url;
+    // O CI não tem segredo no ambiente: o do teste cifra o Client Secret de mentira
+    process.env.NEXTAUTH_SECRET ||= "segredo-de-teste-0123456789abcdef";
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
     await Promise.all(["integracoes/inter", "webhooks/inter"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
