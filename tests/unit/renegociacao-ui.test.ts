@@ -173,7 +173,7 @@ describe("modal Renegociar", () => {
     expect($$("[data-resumo-renegociacao] dd").map(txt)).toEqual([
       expect.stringMatching(/1\.100,00/), expect.stringMatching(/^\+ R\$\s?50,00/), expect.stringMatching(/^\+ R\$\s?20,00/), expect.stringMatching(/^− R\$\s?10,00/), expect.stringMatching(/1\.160,00/),
     ]);
-    expect(txt($("[data-resumo-reneg=saldo] dt"))).toBe("Saldo de 2 cobranças");
+    expect(txt($("[data-resumo-reneg=saldo] dt"))).toBe("Saldo de 2 contas");
     // Parcelado (padrão): o editor divide o total novo
     await escolher($("[data-qtd-parcelas]"), "2");
     expect($$("[data-parcela-plano] input[type=number]").map((i) => (i as HTMLInputElement).value)).toEqual(["580", "580"]);
@@ -235,10 +235,10 @@ describe("lista e gaveta", () => {
     await clicar(caixa("a"));
     expect($("[data-linha-conta=a]")!.hasAttribute("data-selecionada")).toBe(true); // a linha marcada ganha o realce
     await clicar(caixa("b"));
-    expect(txt($("[data-barra-contagem]"))).toMatch(/^2 cobranças · falta R\$\s?1\.100,00/);
+    expect(txt($("[data-barra-contagem]"))).toMatch(/^2 contas · falta R\$\s?1\.100,00/);
     expect($("[data-espaco-barra]")).not.toBeNull(); // o painel de totais rola acima da barra flutuante
     await clicar(caixa("x"));
-    expect(txt($("[data-motivo-escolha]"))).toBe("Escolha cobranças do mesmo cliente.");
+    expect(txt($("[data-motivo-escolha]"))).toBe("Escolha contas do mesmo cliente.");
     expect($<HTMLButtonElement>("[data-abrir-renegociar]")!.disabled).toBe(true);
     await clicar(caixa("x"));
     // Uma que não se renegocia (boleto emitido / já renegociada) trava com o motivo dela

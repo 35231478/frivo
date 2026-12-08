@@ -14,7 +14,7 @@ export default async function ImportarColaboradoresPage() {
   if (!pode(session?.user?.permissoes, "financeiro", "folha", session?.user?.role)) redirect("/sem-permissao");
   return (
     <div className="max-w-4xl mx-auto">
-      <PageHeader title="Importar colaboradores" description="Colaboradores por planilha" dica={AJUDA} backHref="/financeiro/custo-pessoal" />
+      <PageHeader title="Importar colaboradores" dica={AJUDA} backHref="/financeiro/custo-pessoal" />
       <ImportarPlanilha />
     </div>
   );

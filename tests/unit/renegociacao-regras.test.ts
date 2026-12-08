@@ -38,8 +38,8 @@ describe("o que entra numa renegociação", () => {
   });
   it("a escolha: pelo menos uma, do mesmo cliente, cada uma renegociável (diz qual não pode)", () => {
     const c = (numero: string, clienteId = "c1", extra = {}) => ({ ...aberta, numero, clienteId, ...extra });
-    expect(motivoSelecaoInvalida([])).toBe("Escolha pelo menos uma cobrança.");
-    expect(motivoSelecaoInvalida([c("CR-1"), c("CR-2", "c2")])).toBe("Escolha cobranças do mesmo cliente.");
+    expect(motivoSelecaoInvalida([])).toBe("Escolha pelo menos uma conta.");
+    expect(motivoSelecaoInvalida([c("CR-1"), c("CR-2", "c2")])).toBe("Escolha contas do mesmo cliente.");
     expect(motivoSelecaoInvalida([c("CR-1"), c("CR-2", "c1", { status: "PERDA" })])).toBe("CR-2: Conta em perda: reverta a perda antes.");
     expect(motivoSelecaoInvalida([c("CR-1"), c("CR-2")])).toBeNull();
   });
@@ -117,8 +117,8 @@ describe("os leitores conhecem a renegociação", () => {
     expect(motivoNaoReceber(nova as any)).toBeNull();
     expect(motivoNaoCancelar(nova as any)).toBe(MSG_RENEGOCIACAO);
     expect(motivoNaoExcluir(nova as any)).toBe(MSG_RENEGOCIACAO);
-    expect(travasDaConta(nova as any)).toEqual({ valor: "Renegociação: o valor vem das cobranças renegociadas.", vencimento: null });
-    expect(motivoNaoTrocarCliente(nova as any)).toBe("O cliente vem das cobranças renegociadas.");
+    expect(travasDaConta(nova as any)).toEqual({ valor: "Renegociação: o valor vem das contas renegociadas.", vencimento: null });
+    expect(motivoNaoTrocarCliente(nova as any)).toBe("O cliente vem das contas renegociadas.");
     // A parcela da renegociação: o vencimento muda, o valor vem do parcelamento
     expect(travasDaConta({ ...nova, lancamentoId: "l1" } as any)).toEqual({ valor: "Parcela: o valor vem do parcelamento.", vencimento: null });
   });

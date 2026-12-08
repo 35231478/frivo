@@ -78,7 +78,7 @@ export function GerarMedicoesMes() {
       )}
       {resultado && (
         <div className="bg-ok-claro border border-ok/20 text-ok-texto text-xs rounded-lg px-3 py-2 flex items-center gap-2">
-          <Check className="w-3.5 h-3.5" /> {resultado.criadas} criada(s), {resultado.ignoradas} ignorada(s).
+          <Check className="w-3.5 h-3.5" /> {resultado.criadas} {resultado.criadas === 1 ? "criada" : "criadas"}, {resultado.ignoradas} {resultado.ignoradas === 1 ? "ignorada" : "ignoradas"}.
         </div>
       )}
       {resultado && resultado.foraDaVigencia.length > 0 && (

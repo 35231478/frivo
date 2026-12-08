@@ -13,7 +13,7 @@ export default async function ContasBancariasPage() {
   await exigirModuloNaPagina("financeiro");
   return (
     <div className="max-w-5xl mx-auto space-y-4">
-      <PageHeader title="Contas bancárias" description="Onde a empresa recebe e paga" backHref="/financeiro" />
+      <PageHeader title="Contas bancárias" dica="Onde a empresa recebe e paga: a conta a receber escolhe aqui em que conta o dinheiro entra."backHref="/financeiro" />
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
         <ContasBancariasTela />
       </div>

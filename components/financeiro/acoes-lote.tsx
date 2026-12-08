@@ -11,6 +11,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
+import { Dica } from "@/components/ui/dica";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import {
   ACOES_LOTE, ROTULOS, motivoPedidoInvalido, resumoPagar, resumoReceber,
@@ -29,7 +30,8 @@ type Lista =
   | { tipo: "pagar"; contas: (ContaPagarLote & { id: string; numero: string })[] };
 
 const ICONE: Record<AcaoLote, React.ComponentType<{ className?: string }>> = { baixar: CheckCircle2, vencimento: CalendarClock, cancelar: Ban };
-const unidade = (tipo: TipoLista, n: number) => (tipo === "receber" ? (n === 1 ? "cobrança" : "cobranças") : (n === 1 ? "conta" : "contas"));
+// FIN-01: nas duas listas o objeto é "conta" (a receber ou a pagar)
+const unidade = (_tipo: TipoLista, n: number) => (n === 1 ? "conta" : "contas");
 
 export function AcoesLote({ lista, onConcluido }: { lista: Lista; onConcluido: () => void }) {
   const [aberto, setAberto] = useState(false);
@@ -146,7 +148,6 @@ function ExecucaoLote({ lista, acao, onFechar }: { lista: Lista; acao: AcaoLote;
           </ul>
         )}
         <Ignoradas itens={resultado.ignoradas} />
-        {acao === "baixar" && f > 0 && <p className="text-xs text-ink-muted">Cada baixa pode ser estornada conta a conta, pelo histórico dela.</p>}
         <div className="flex justify-end"><Button onClick={() => onFechar(f > 0)} data-fechar-lote>Fechar</Button></div>
       </div>
     );
@@ -158,7 +159,11 @@ function ExecucaoLote({ lista, acao, onFechar }: { lista: Lista; acao: AcaoLote;
 
       {acao === "baixar" && (
         <>
-          <p className="text-sm text-ink-muted">Baixa total pelo que falta em cada {unidade(tipo, 1)} (a paga em parte quita o restante). Reversível conta a conta, pelo estorno.</p>
+          {/* FIN-09b: a frase diz o que acontece; o porquê e o desfazer ficam na (i) */}
+          <p className="text-sm text-ink-muted">
+            Baixa total pelo que falta em cada {unidade(tipo, 1)}.{" "}
+            <Dica rotulo="Baixa em lote" texto="A paga em parte quita o restante. Cada baixa pode ser estornada conta a conta, pelo histórico dela." />
+          </p>
           <FormGrid>
             <FormField label={tipo === "receber" ? "Data do recebimento" : "Data do pagamento"} required><InputData value={data} onChange={setData} aria-label="Data" /></FormField>
             <FormField label="Forma de pagamento">
@@ -176,7 +181,10 @@ function ExecucaoLote({ lista, acao, onFechar }: { lista: Lista; acao: AcaoLote;
 
       {acao === "vencimento" && (
         <>
-          <p className="text-sm text-ink-muted">Pagas e canceladas ficam como estão. Com boleto emitido, cancele o boleto antes.</p>
+          <p className="text-sm text-ink-muted">
+            Pagas e canceladas ficam como estão.{" "}
+            <Dica rotulo="Vencimento em lote" texto="Com boleto emitido, cancele o boleto antes de mudar o vencimento." />
+          </p>
           <div className="space-y-2" role="radiogroup" aria-label="Como alterar">
             <label className="flex items-start gap-2 text-sm text-ink">
               <input type="radio" name="modo-venc" checked={modo === "data"} onChange={() => setModo("data")} className="mt-1 accent-acento" data-modo-venc="data" />
@@ -202,7 +210,9 @@ function ExecucaoLote({ lista, acao, onFechar }: { lista: Lista; acao: AcaoLote;
 
       {acao === "cancelar" && (
         <>
-          <p className="text-sm text-ink">As {unidade(tipo, 2)} viram <strong>canceladas</strong> e saem dos valores {tipo === "receber" ? "a receber" : "a pagar"}. O registro e o histórico ficam: é cancelamento, não exclusão.</p>
+          <p className="text-sm text-ink">As {unidade(tipo, 2)} viram <strong>canceladas</strong> e saem dos valores {tipo === "receber" ? "a receber" : "a pagar"}.{" "}
+            <Dica rotulo="Cancelar em lote" texto="O registro e o histórico ficam: é cancelamento, não exclusão." />
+          </p>
           <FormField label="Motivo" required><Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} placeholder="Ex.: cobrança em duplicidade" aria-label="Motivo" data-motivo-lote /></FormField>
         </>
       )}

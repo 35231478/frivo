@@ -16,6 +16,7 @@ import { ROTULO_JUROS_MULTA, jurosMultaDoPagamento, motivoNaoEstornarPagamento, 
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { chaveHojeBR } from "@/lib/fuso";
 import { InputData } from "@/components/ui/input-data";
+import { Dica } from "@/components/ui/dica";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CancelarComAlcance, TornarRecorrente } from "@/components/financeiro/recorrencia-da-conta";
 import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-cancelamento";
@@ -62,7 +63,7 @@ export function ContaPagarAcoes({ conta, menu }: { conta: Conta; menu?: boolean 
                 {podeMexer && !finalizada && <ItemMenu icone={Pencil} href={`/financeiro/contas-pagar/${conta.id}/editar`} id="editar">Editar</ItemMenu>}
                 {/* Despesa que se repete: a conta avulsa vira a primeira ocorrência (sem recriar nada) */}
                 {podeMexer && !conta.recorrenciaId && conta.status !== "CANCELADO" && (
-                  <ItemMenu icone={Repeat} onClick={() => { f(); setModal("recorrente"); }} id="tornar-recorrente">Repetir lançamento</ItemMenu>
+                  <ItemMenu icone={Repeat} onClick={() => { f(); setModal("recorrente"); }} id="tornar-recorrente">Repetir esta conta</ItemMenu>
                 )}
                 {/* Paga não cancela (o servidor também recusa): o dinheiro já saiu */}
                 {podeMexer && !finalizada && (
@@ -88,7 +89,7 @@ export function ContaPagarAcoes({ conta, menu }: { conta: Conta; menu?: boolean 
           <Link href={`/financeiro/contas-pagar/${conta.id}/editar`} title="Editar" aria-label="Editar conta" data-editar-conta className="p-1.5 rounded text-primary-600 hover:bg-surface-alt"><Pencil className="w-4 h-4" /></Link>
         )}
         {podeMexer && !conta.recorrenciaId && conta.status !== "CANCELADO" && (
-          <button type="button" title="Repetir lançamento" aria-label="Repetir o lançamento desta conta" onClick={() => setModal("recorrente")} data-tornar-recorrente className="p-1.5 rounded text-ink-muted hover:bg-surface-alt"><Repeat className="w-4 h-4" /></button>
+          <button type="button" title="Repetir esta conta" aria-label="Repetir esta conta" onClick={() => setModal("recorrente")} data-tornar-recorrente className="p-1.5 rounded text-ink-muted hover:bg-surface-alt"><Repeat className="w-4 h-4" /></button>
         )}
         {podeMexer && !finalizada && (
           <button type="button" title="Cancelar conta" aria-label="Cancelar conta" onClick={cancelar} data-cancelar-conta className="p-1.5 rounded text-atrasado hover:bg-atrasado-claro"><Ban className="w-4 h-4" /></button>
@@ -108,7 +109,7 @@ export function ContaPagarAcoes({ conta, menu }: { conta: Conta; menu?: boolean 
         <EstornarPagamento conta={conta} onPronto={() => { fechar(); router.refresh(); }} onCancelar={fechar} />
       </Modal>
 
-      <Modal aberto={modal === "recorrente"} onFechar={fechar} titulo={`Repetir lançamento — ${conta.numero}`} tamanho="lg">
+      <Modal aberto={modal === "recorrente"} onFechar={fechar} titulo={`Repetir a conta ${conta.numero}`} tamanho="lg">
         <TornarRecorrente
           conta={{ id: conta.id, numero: conta.numero, descricao: conta.descricao ?? "", valorTotal: conta.valorTotal, dataVencimento: conta.dataVencimento ?? null }}
           onPronto={() => { fechar(); router.refresh(); }} onCancelar={fechar} />
@@ -148,7 +149,11 @@ function CancelarConta({ conta, onPronto, onCancelar }: { conta: Conta; onPronto
   return (
     <div className="space-y-4" data-cancelar-conta-avulsa>
       {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-cancelar>{erro}</div>}
-      <p className="text-sm text-ink">A conta fica no histórico como cancelada. O que já foi pago não é desfeito.</p>
+      {/* FIN-09b: só a pergunta; o que acontece fica na (i) */}
+      <p className="text-sm text-ink">
+        Cancelar a conta {conta.numero}?{" "}
+        <Dica rotulo="Cancelar a conta" texto="A conta fica no histórico como cancelada. O que já foi pago não é desfeito." />
+      </p>
       <CampoMotivoCancelamento valor={motivo} onChange={setMotivo} />
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Voltar</Button>
@@ -381,7 +386,10 @@ function EstornarPagamento({ conta, onPronto, onCancelar }: { conta: Conta; onPr
   return (
     <div className="space-y-4" data-estornar-pagamento-form>
       {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" role="alert">{erro}</div>}
-      <p className="text-sm text-ink-muted">Para desfazer um pagamento registrado errado. O valor volta a faltar e o estorno fica no histórico.</p>
+      <p className="text-sm text-ink-muted">
+        Qual pagamento estornar?{" "}
+        <Dica rotulo="Estornar pagamento" texto="Para desfazer um pagamento registrado errado. O valor volta a faltar e o estorno fica no histórico." />
+      </p>
       {lista === null ? <p className="text-sm text-ink-muted">Carregando pagamentos…</p> : (
         <ul className="border border-surface-border rounded-lg divide-y divide-surface-border overflow-hidden" data-lista-estorno>
           {lista.map((p) => (
