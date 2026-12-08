@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   const alvos = { usuarioId: contatoId };
   const bloqueio = await conferirBloqueio("CHAMADO_PUBLICO", alvos);
   if (bloqueio.bloqueado) {
-    return NextResponse.json({ erro: `Você abriu muitos chamados na última hora. Tente de novo em ${bloqueio.minutos} min ou ligue para a empresa.` }, { status: 429 });
+    return NextResponse.json({ erro: `Muitos chamados abertos na última hora. Tente de novo em ${bloqueio.minutos} min ou ligue para a empresa.` }, { status: 429 });
   }
 
   const parsed = chamadoPortalSchema.safeParse(await req.json());
