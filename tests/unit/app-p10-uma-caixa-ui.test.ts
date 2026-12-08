@@ -82,8 +82,8 @@ const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy
 const fila = async (tipo: string) => (await banco.fila()).filter((o) => o.tipo === tipo).map((o: any) => o.dados);
 const bloco = () => $("[data-situacao-equip=checklist]")!;
 const opcao = (s: string) => bloco().querySelector<HTMLButtonElement>(`[data-situacao=${s}]`)!;
-/** As caixas de texto do equipamento, em todas as abas (a vistoria tem a observação na aba Checklist) */
-const caixas = () => $$("textarea").map((t) => t.closest("[data-o-que-acontece]") ? `O que está acontecendo (${t.closest("[data-o-que-acontece]")!.getAttribute("data-o-que-acontece")})` : t.closest("[data-secao=observacao-equipamento]") ? "Observação" : "outra");
+/** As caixas de texto da aba Checklist (a vistoria e o antes e depois automático têm a observação nela, junto da Situação) */
+const caixas = () => $$("[data-painel-etapa=checklist] textarea").map((t) => t.closest("[data-o-que-acontece]") ? `O que está acontecendo (${t.closest("[data-o-que-acontece]")!.getAttribute("data-o-que-acontece")})` : t.closest("[data-secao=observacao-equipamento]") ? "Observação" : "outra");
 const caixaUnica = () => bloco().querySelector<HTMLTextAreaElement>("[data-o-que-acontece] textarea")!;
 
 async function abrir() {
@@ -162,9 +162,19 @@ describe("P-10: uma caixa de texto só no equipamento", () => {
     expect($<HTMLTextAreaElement>("[data-secao=observacao-equipamento] textarea")!.value).toBe("Dreno com pouca inclinação");
   });
 
-  it("Antes / Checklist / Depois: em Atenção a aba Depois fica sem a caixa da observação vazia; em Normal ela volta", async () => {
+  it("o antes e depois automático (padrão de fábrica): as duas no Checklist, uma caixa só", async () => {
+    eqA = { observacao: "Dreno com pouca inclinação", situacao: "COM_RESTRICAO" };
+    await abrir();
+    expect($("[data-etapa=depois]")).toBeNull();
+    expect(caixas()).toEqual(["O que está acontecendo (observacao)"]);
+    expect(caixaUnica().value).toBe("Dreno com pouca inclinação");
+  });
+
+  it("Antes / Checklist / Depois (em abas): em Atenção a aba Depois fica sem a caixa da observação vazia; em Normal ela volta", async () => {
+    tipoOs = { id: "ta", nome: "Preventiva", cor: "#555555", etapasEquipamento: "ANTES_DEPOIS_ABAS", abaMateriais: true, checklistGeral: true };
     eqA = { situacao: "PARADO", necessidade: "compressor não parte" };
     await abrir();
+    expect($("[data-etapa=depois]")).not.toBeNull();
     expect($("[data-painel-etapa=depois] [data-secao=observacao-equipamento]")).toBeNull();
     expect($<HTMLTextAreaElement>("[data-painel-etapa=checklist] [data-o-que-acontece=necessidade] textarea")!.value).toBe("compressor não parte");
     await clicar($("[data-etapa=checklist]"));
