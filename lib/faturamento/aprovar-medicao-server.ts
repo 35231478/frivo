@@ -3,9 +3,10 @@
  * Atômico: só a primeira aprovação muda o status; a conta a receber nasce uma vez só (gerarContaReceberDaMedicao).
  * D2: o vencimento sai da regra do contrato (medição de um contrato) ou do dia do cliente.
  */
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { situacaoDaFaturaAprovada } from "@/lib/pedido-cliente/server";
-import { gerarContaReceberDaMedicao } from "@/lib/financeiro-server";
+import { ErroCobrancaMedicao, cobrarMedicaoNaTransacao } from "@/lib/financeiro-server";
 import { vencimentoDaMedicao } from "@/lib/faturamento/medicao-contrato-server";
 
 export type Assinatura = { assinadoPor: string; assinadoCpf: string; assinaturaUrl?: string | null };
@@ -31,15 +32,27 @@ export async function aprovarMedicao(medicaoId: string, assinatura?: Assinatura)
   // Pedido do cliente: "Aguardando PC" só se alguma OS/orçamento da fatura ainda espera o pedido (lib/pedido-cliente)
   const { status: proximo, pcNumero } = await situacaoDaFaturaAprovada(medicaoId);
   const vencimento = await vencimentoDaMedicao(prisma, m);
-  const r = await prisma.medicao.updateMany({
-    where: { id: medicaoId, status: "AGUARDANDO_APROVACAO" },
-    data: {
-      status: proximo, dataAprovacao: new Date(), dataVencimento: vencimento,
-      ...(pcNumero ? { pcNumero, pcRecebidoEm: new Date() } : {}),
-      ...(assinatura ? { assinadoPor: assinatura.assinadoPor, assinadoCpf: assinatura.assinadoCpf, assinaturaUrl: assinatura.assinaturaUrl ?? null } : {}),
-    },
-  });
-  if (r.count !== 1) return null;
-  await gerarContaReceberDaMedicao(medicaoId);
-  return { status: proximo };
+  // QA-49/QA-50: aprovar e criar a conta a receber numa transação só. Se a conta não nasce (a competência do contrato
+  // já cobrada, por exemplo), a aprovação também não acontece e o erro sobe com o motivo: nunca mais aprovada sem conta
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const r = await tx.medicao.updateMany({
+        where: { id: medicaoId, status: "AGUARDANDO_APROVACAO" },
+        data: {
+          status: proximo, dataAprovacao: new Date(), dataVencimento: vencimento,
+          ...(pcNumero ? { pcNumero, pcRecebidoEm: new Date() } : {}),
+          ...(assinatura ? { assinadoPor: assinatura.assinadoPor, assinadoCpf: assinatura.assinadoCpf, assinaturaUrl: assinatura.assinaturaUrl ?? null } : {}),
+        },
+      });
+      if (r.count !== 1) return null;
+      await cobrarMedicaoNaTransacao(tx, medicaoId);
+      return { status: proximo };
+    }, { timeout: 20_000 });
+  } catch (e) {
+    // O índice único da competência (P2002) numa corrida: o mesmo motivo, com a mensagem de sempre
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      throw new ErroCobrancaMedicao("A conta a receber desta medição não foi criada: a competência do contrato já tem conta. Nada foi aprovado.");
+    }
+    throw e;
+  }
 }

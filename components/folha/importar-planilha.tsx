@@ -104,7 +104,7 @@ export function ImportarPlanilha() {
           <span>Atualizar colaboradores que já existem (mesmo CPF) com os dados da planilha
             <span className="block text-xs text-ink-muted">Desmarcado: quem já está cadastrado é ignorado. Células vazias nunca apagam o que já existe.</span></span>
         </label>
-        <p className="text-xs text-ink-muted">CSV ou Excel (.xlsx), até 2 MB e 500 linhas. Nada é gravado antes da sua confirmação.</p>
+        <p className="text-xs text-ink-muted">CSV ou Excel (.xlsx), até 2 MB e 500 linhas.</p>
         {erro && <p className="flex items-start gap-2 text-sm text-atrasado" role="alert"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> {erro}</p>}
       </section>
 

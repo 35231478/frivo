@@ -198,6 +198,14 @@ describe("Nova conta a pagar: 'Repetir esta conta'", () => {
     expect(($("input[aria-label='1\u00ba vencimento']") as HTMLInputElement).value).toBe("05/03/2027");
   });
 
+  it("QA-51: com o vencimento já digitado, ligar 'Repetir' mantém a data: 1º vencimento 15/12/2026 e todo dia 15", async () => {
+    await form();
+    await digitar("input[aria-label='Vencimento']", "15/12/2026");
+    await clicar("[data-toggle-recorrente] input");
+    expect(($("input[aria-label='1º vencimento']") as HTMLInputElement).value).toBe("15/12/2026");
+    expect(($("[data-dia-vencimento]") as HTMLSelectElement).value).toBe("15");
+  });
+
   it("'Personalizar…' abre a frequência e o término, e o que ele confirma vale", async () => {
     await form();
     await clicar("[data-toggle-recorrente] input");

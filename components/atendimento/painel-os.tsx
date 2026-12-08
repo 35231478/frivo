@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { formatarData, LABELS_PRIORIDADE, LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS } from "@/lib/utils";
-import { MAX_MIDIAS_NA_OS } from "@/lib/whatsapp/os";
+import { MAX_MIDIAS_NA_OS, dataDaOsNaConversa, faltaNoFormulario } from "@/lib/whatsapp/os";
 import type { MidiaTela, OpcoesOs, PainelOs, VinculoTela } from "@/lib/whatsapp/os-server";
 
 const Titulo = ({ children }: { children: React.ReactNode }) => (
@@ -101,7 +101,10 @@ export function PainelOsDaConversa({ conversaId, clienteId, aoMudar }: {
                 <span className="block text-xs text-ink-muted truncate">{v.descricao}</span>
               </Link>
               <span className="mt-1 flex items-center justify-between gap-2">
-                <span className="text-[11px] text-ink-subtle">{COMO[v.como] ?? v.como} · {formatarData(v.criadoEm, "dd/MM/yyyy")}</span>
+                {/* QA-54: na OS, a data prevista (a agenda); no orçamento, o dia em que foi criado daqui */}
+                <span className="text-[11px] text-ink-subtle" title={`Ligada à conversa em ${formatarData(v.criadoEm, "dd/MM/yyyy")}`} data-data-vinculo>
+                  {COMO[v.como] ?? v.como} · {v.tipo === "os" ? dataDaOsNaConversa(v.prevista) : formatarData(v.criadoEm, "dd/MM/yyyy")}
+                </span>
                 <span className="flex items-center gap-1">
                   {v.tipo === "os" && acoes.anexar && (
                     <button type="button" className="p-1 rounded text-ink-muted hover:text-ink hover:bg-surface-alt" title="Anexar arquivos da conversa" aria-label="Anexar arquivos da conversa"
@@ -192,7 +195,8 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
   // Abrir OS e reclamação: endereço, equipamento e descrição
   const comLocal = tipo === "abrir" || tipo === "reclamacao";
   const alvo = form?.tipo === "anexar" ? (form.vinculo.chamado ?? `OS ${form.vinculo.numero}`) : null;
-  const curta = descricao.trim().length < 5;
+  // QA-55: o botão bloqueado diz o que falta (uma frase só, ao lado do botão)
+  const falta = tipo && opcoes ? faltaNoFormulario(tipo, { descricao, osId, midias: midias.length }) : null;
 
   async function confirmar() {
     if (!form) return;
@@ -209,7 +213,6 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
     }
   }
 
-  const pode = comLocal ? !curta : tipo === "vincular" ? !!osId : midias.length > 0;
   return (
     <Modal aberto={!!form} onFechar={aoFechar} titulo={titulo} tamanho="lg">
       <div className="space-y-4" data-modal-os={tipo ?? undefined}>
@@ -243,7 +246,9 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
                 </FormField>
               )}
             </div>
-            <FormField label="Descrição" hint="Veio do que o cliente escreveu neste atendimento. Ajuste se precisar." error={descricao && curta ? (tipo === "abrir" ? "Descreva o pedido (mín. 5 caracteres)." : "Conte a reclamação (mín. 5 caracteres).") : undefined}>
+            <FormField label="Descrição" hint={opcoes.descricao
+              ? "Veio do que o cliente escreveu neste atendimento. Ajuste se precisar."
+              : "O cliente não escreveu texto neste atendimento."}>
               <Textarea value={descricao} onChange={(e) => setDescricao(e.target.value.slice(0, 2000))} rows={5} data-campo="descricao" />
             </FormField>
           </>)}
@@ -254,7 +259,7 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
                 <option value="">{opcoes.osDoCliente.length ? "Escolha a OS" : "Nenhuma OS do cliente para vincular"}</option>
                 {opcoes.osDoCliente.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {`${o.chamado ?? `OS ${o.numero}`} · ${LABELS_STATUS_OS[o.status] ?? o.status} · ${formatarData(o.criadoEm, "dd/MM/yyyy")} · ${o.descricao.slice(0, 60)}`}
+                    {`${o.chamado ?? `OS ${o.numero}`} · ${LABELS_STATUS_OS[o.status] ?? o.status} · ${dataDaOsNaConversa(o.prevista)} · ${o.descricao.slice(0, 60)}`}
                   </option>
                 ))}
               </Select>
@@ -266,9 +271,10 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
           {tipo !== "reclamacao" && <EscolherMidias midias={opcoes.midias} escolhidas={midias} aoMudar={setMidias} />}
         </>)}
 
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {falta && <p className="mr-auto text-xs text-ink-muted" data-falta-os>{falta}</p>}
           <Button variant="secondary" onClick={aoFechar}>Cancelar</Button>
-          <Button disabled={!opcoes || !pode} loading={enviando} onClick={() => void confirmar()} data-confirmar-os>
+          <Button disabled={!opcoes || !!falta} loading={enviando} onClick={() => void confirmar()} data-confirmar-os>
             {tipo === "abrir" ? "Abrir OS" : tipo === "vincular" ? "Vincular" : tipo === "reclamacao" ? "Registrar" : "Anexar"}
           </Button>
         </div>

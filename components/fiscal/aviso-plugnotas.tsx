@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, BellRing, CheckCircle2, Copy, Info, RefreshCw } from "lucide-react";
+import { AlertTriangle, BellRing, CheckCircle2, Copy, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
@@ -23,7 +23,7 @@ export function AvisoPlugNotas({ webhook: w, onAtualizar }: { webhook: SituacaoW
   async function gerar() {
     if (w.ativo && !(await confirmar({
       titulo: "Gerar nova URL?", confirmarTexto: "Gerar nova URL",
-      mensagem: "A URL atual para de valer na hora. A nova é cadastrada no PlugNotas automaticamente (se ele aceitar).",
+      mensagem: "A URL atual para de valer na hora. A nova é cadastrada no emissor de NFS-e automaticamente (se ele aceitar).",
     }))) return;
     setGerando(true); setErro(null); setUrl(null);
     try {
@@ -32,7 +32,7 @@ export function AvisoPlugNotas({ webhook: w, onAtualizar }: { webhook: SituacaoW
       if (!r.ok) { setErro(d.erro ?? "Não foi possível gerar a URL."); return; }
       setUrl(d.url);
       onAtualizar(d.webhook);
-      if (d.registrado) toast("Aviso automático ligado no PlugNotas.");
+      if (d.registrado) toast("Aviso automático ligado no emissor de NFS-e.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setGerando(false); }
   }
 
@@ -46,21 +46,17 @@ export function AvisoPlugNotas({ webhook: w, onAtualizar }: { webhook: SituacaoW
     <section className="rounded-card border border-surface-border p-4 space-y-3" data-aviso-plugnotas aria-labelledby="titulo-aviso-plugnotas">
       <div className="flex flex-wrap items-center gap-2">
         <BellRing className="w-4 h-4 text-acento" />
-        <h3 id="titulo-aviso-plugnotas" className="text-sm font-semibold text-ink">Aviso automático do PlugNotas</h3>
-        <Dica rotulo="Aviso automático do PlugNotas" lado="direita"
-          texto="Quando a prefeitura autoriza ou rejeita uma nota, o PlugNotas notifica o Frivo e a situação da nota é atualizada na hora. Sem o aviso, o Frivo consulta periodicamente as notas pendentes." />
+        <h3 id="titulo-aviso-plugnotas" className="text-sm font-semibold text-ink">Aviso automático do emissor</h3>
+        {/* FIN-80: o "disponível depois de salvar" vai para a (i), junto da explicação */}
+        <Dica rotulo="Aviso automático do emissor" lado="direita"
+          texto={`Quando a prefeitura autoriza ou rejeita uma nota, o emissor de NFS-e avisa o Frivo e a situação da nota é atualizada na hora. Sem o aviso, o Frivo consulta de tempos em tempos as notas pendentes.${w.podeGerar ? "" : " Disponível depois de salvar os dados fiscais com a empresa cadastrada no emissor."}`} />
         <StatusPill tom={!w.ativo ? "previsto" : pendente || w.desatualizado ? "atencao" : "ok"} data-situacao-webhook={!w.ativo ? "desligado" : pendente ? "pendente" : w.desatualizado ? "desatualizado" : "ligado"}>
-          {!w.ativo ? "Desligado" : pendente ? "Cadastro pendente no PlugNotas" : w.desatualizado ? "Gere de novo (ambiente mudou)" : "Ligado"}
+          {!w.ativo ? "Desligado" : pendente ? "Cadastro pendente no emissor" : w.desatualizado ? "Gere de novo (ambiente mudou)" : "Ligado"}
         </StatusPill>
         <Button variant="secondary" size="sm" className="sm:ml-auto" onClick={gerar} disabled={!w.podeGerar || gerando} loading={gerando} data-gerar-webhook>
           {w.ativo ? <><RefreshCw className="w-4 h-4" /> Gerar nova URL</> : <><BellRing className="w-4 h-4" /> Ligar aviso automático</>}
         </Button>
       </div>
-      {!w.podeGerar && (
-        <p className="text-xs text-ink-muted flex items-start gap-1.5" data-webhook-sem-emitente>
-          <Info className="w-3.5 h-3.5 mt-px shrink-0" /> Disponível após salvar os dados fiscais (cadastro da empresa no PlugNotas).
-        </p>
-      )}
       {w.ativo && (
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-xs">
           <div><dt className="text-ink-muted">URL gerada em</dt>
@@ -71,13 +67,13 @@ export function AvisoPlugNotas({ webhook: w, onAtualizar }: { webhook: SituacaoW
       )}
       {w.ativo && w.registradoEm && !url && (
         <p className="text-xs text-ok-texto flex items-start gap-1.5" data-webhook-registrado>
-          <CheckCircle2 className="w-3.5 h-3.5 mt-px shrink-0" /> Cadastrado no PlugNotas em {formatarDataHora(w.registradoEm)}. Por segurança, a URL não é exibida novamente.
+          <CheckCircle2 className="w-3.5 h-3.5 mt-px shrink-0" /> Cadastrado no emissor em {formatarDataHora(w.registradoEm)}. Por segurança, a URL não aparece de novo.
         </p>
       )}
       {pendente && w.erro && (
         <p className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2 flex items-start gap-1.5" data-webhook-erro>
           <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" />
-          <span>O PlugNotas recusou o cadastro automático: {w.erro} A URL continua válida no Frivo: cadastre-a no painel do PlugNotas (Webhook da empresa) ou gere uma nova.</span>
+          <span>O emissor recusou o cadastro automático: {w.erro} A URL continua válida no Frivo: cadastre-a no painel do emissor (PlugNotas, Webhook da empresa) ou gere uma nova.</span>
         </p>
       )}
       {url && (

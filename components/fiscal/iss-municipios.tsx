@@ -83,7 +83,7 @@ export function IssMunicipios() {
       </div>
 
       {lista && lista.length === 0 && !form && (
-        <p data-sem-municipios className="text-xs text-ink-muted">Nenhuma cidade na tabela: todas as notas usam o cadastro de cada serviço.</p>
+        <p data-sem-municipios className="text-xs text-ink-muted">Nenhuma cidade na tabela.</p>
       )}
       {lista && lista.length > 0 && (
         <ul className="divide-y divide-surface-border rounded-lg border border-surface-border" data-lista-municipios>

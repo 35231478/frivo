@@ -23,19 +23,47 @@ import { hojeDiaCivil } from "@/lib/fuso";
 type Db = Prisma.TransactionClient | typeof prisma;
 export type ContratoComCliente = Contrato & { cliente: Cliente };
 
-/** Medição viva (não cancelada) que já cobra o contrato nesta competência — direta ou pela previsão ligada */
-export async function cobrancaDoContrato(db: Db, contratoId: string, ano: number, mes: number) {
+/**
+ * Medição viva (não cancelada) que já cobra o contrato nesta competência — direta ou pela previsão ligada.
+ * `exceto`: a própria medição (a edição e a aprovação não acusam a si mesmas).
+ */
+export async function cobrancaDoContrato(db: Db, contratoId: string, ano: number, mes: number, exceto?: string) {
   const direta = await db.medicao.findFirst({
-    where: { contratoId, mes, ano, tipo: { in: ["MENSAL_FIXO", "FATURA_UNICA"] }, status: { not: "CANCELADA" } },
+    where: { contratoId, mes, ano, tipo: { in: ["MENSAL_FIXO", "FATURA_UNICA"] }, status: { not: "CANCELADA" }, ...(exceto ? { id: { not: exceto } } : {}) },
     select: { id: true, numero: true, status: true, contratoId: true },
     orderBy: { criadoEm: "asc" },
   });
   if (direta) return direta;
   const previsao = await db.contaReceber.findFirst({
-    where: { contratoId, refAno: ano, refMes: mes, medicaoId: { not: null }, medicao: { status: { not: "CANCELADA" } } },
+    where: {
+      contratoId, refAno: ano, refMes: mes, medicao: { status: { not: "CANCELADA" } },
+      ...(exceto ? { AND: [{ medicaoId: { not: null } }, { medicaoId: { not: exceto } }] } : { medicaoId: { not: null } }),
+    },
     select: { medicao: { select: { id: true, numero: true, status: true, contratoId: true } } },
   });
   return previsao?.medicao ?? null;
+}
+
+/**
+ * QA-50: a medição que cobra a competência do contrato (Mensal fixo ou Fatura única, com contrato e mês) num mês
+ * que já está cobrado, numa medição viva ou numa conta lançada fora de medição. O servidor recusa criar e salvar a
+ * medição assim (antes a tela só avisava, e a aprovação ficava sem conta). null = a competência está livre.
+ * A medição Adicional não cobra a competência: passa sempre.
+ */
+export async function competenciaJaCobrada(
+  db: Db, m: { tipo: string; contratoId?: string | null; mes?: number | null; ano?: number | null }, exceto?: string,
+): Promise<{ tipo: "medicao" | "conta"; id: string; numero: string; erro: string } | null> {
+  if (m.tipo === "ADICIONAL" || !m.contratoId || !m.mes || !m.ano) return null;
+  const medicao = await cobrancaDoContrato(db, m.contratoId, m.ano, m.mes, exceto);
+  const conta = medicao ? null : await contaLancadaDoContrato(db, m.contratoId, m.ano, m.mes);
+  if (!medicao && !conta) return null;
+  const ct = await db.contrato.findUnique({ where: { id: m.contratoId }, select: { numero: true } });
+  const competencia = `${String(m.mes).padStart(2, "0")}/${m.ano}`;
+  const onde = medicao ? `já está na medição ${medicao.numero}` : `já foi cobrada na conta ${conta!.numero}`;
+  return {
+    tipo: medicao ? "medicao" : "conta", id: (medicao ?? conta)!.id, numero: (medicao ?? conta)!.numero,
+    erro: `A competência ${competencia} do contrato ${ct?.numero ?? ""} ${onde}. Para cobrar um serviço a mais neste mês, use o tipo Adicional.`.replace("  ", " "),
+  };
 }
 
 /** QA-34: a cobrança nunca vence antes do dia em que é gerada ou aprovada */

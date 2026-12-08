@@ -61,7 +61,7 @@ const SELECT_FISCAL = {
 export async function gerarWebhook(empresaId: string, usuarioId: string, base: string, agora = new Date()) {
   const fiscal = await prisma.empresaFiscal.findUnique({ where: { empresaId }, select: SELECT_FISCAL });
   if (!fiscal?.emitenteCnpj || !fiscal.emitenteAmbiente) {
-    throw new ErroWebhook("Cadastre a empresa no PlugNotas (salve os Dados fiscais) antes de ligar o aviso automático.", 409);
+    throw new ErroWebhook("Salve os Dados fiscais com a empresa cadastrada no emissor de NFS-e antes de ligar o aviso automático.", 409);
   }
   const ambiente = fiscal.emitenteAmbiente as Ambiente;
   const segredo = gerarSegredoWebhook();

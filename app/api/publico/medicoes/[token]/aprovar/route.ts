@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { aprovacaoMedicaoSchema } from "@/lib/validations";
 import { aprovarMedicao } from "@/lib/faturamento/aprovar-medicao-server";
+import { ErroCobrancaMedicao } from "@/lib/financeiro-server";
 import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
@@ -20,7 +21,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   const cpfLimpo = parsed.data.cpf.replace(/\D/g, "");
   // Atômico: dois envios da aprovação (clique duplo/outra aba) — só o primeiro muda o status (núcleo único)
-  const aprovada = await aprovarMedicao(medicao.id, { assinadoPor: parsed.data.nome.trim(), assinadoCpf: cpfLimpo, assinaturaUrl: parsed.data.assinaturaUrl });
+  // QA-49/50: sem a conta a receber nada é aprovado; o cliente não vê o motivo interno, só que a empresa precisa ajustar
+  let aprovada: Awaited<ReturnType<typeof aprovarMedicao>>;
+  try {
+    aprovada = await aprovarMedicao(medicao.id, { assinadoPor: parsed.data.nome.trim(), assinadoCpf: cpfLimpo, assinaturaUrl: parsed.data.assinaturaUrl });
+  } catch (e) {
+    if (e instanceof ErroCobrancaMedicao) {
+      return NextResponse.json({ erro: "Esta medição precisa de um ajuste da empresa antes da aprovação. Fale com quem a enviou." }, { status: 409 });
+    }
+    throw e;
+  }
   if (!aprovada) return NextResponse.json({ erro: "Esta medição não está disponível para aprovação" }, { status: 400 });
 
   return NextResponse.json({ ok: true, status: aprovada.status });

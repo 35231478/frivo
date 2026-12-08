@@ -7,9 +7,10 @@ import { resumoFinanceiro } from "@/lib/financeiro-server";
 import { Dica } from "@/components/ui/dica";
 import { GraficoEntradasSaidas } from "@/components/financeiro/grafico-entradas-saidas";
 import {
-  Wallet, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Receipt, Upload, CalendarClock,
+  Wallet, AlertTriangle, CheckCircle, Receipt, Upload, CalendarClock,
 } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { AVISO_PENDENTE, DIAS_SEM_AVISO } from "@/lib/listas/filtros";
 
 export const metadata: Metadata = { title: "Painel financeiro" };
 
@@ -33,12 +34,14 @@ export default async function FinanceiroDashboardPage() {
       aFaturar: r.aReceberMes.aFaturar,
     },
     { titulo: "Recebido este mês", valor: r.recebidoMes.valor, qtd: r.recebidoMes.qtd, icone: CheckCircle, cor: "text-success-600", bg: "bg-success-50", href: seReceber("/financeiro/contas-receber?card=RECEBIDO") },
-    { titulo: "Vencido (a receber)", valor: r.vencidoReceber.valor, qtd: r.vencidoReceber.qtd, icone: AlertTriangle, cor: "text-atrasado", bg: "bg-atrasado-claro", href: seReceber("/financeiro/contas-receber?card=VENCIDO&periodo=todos"), alerta: r.vencidoReceber.qtd > 0 },
+    // FIN-13: "Vencido a receber" e "Vencido a pagar", lado a lado no mesmo padrão
+    { titulo: "Vencido a receber", valor: r.vencidoReceber.valor, qtd: r.vencidoReceber.qtd, icone: AlertTriangle, cor: "text-atrasado", bg: "bg-atrasado-claro", href: seReceber("/financeiro/contas-receber?card=VENCIDO&periodo=todos"), alerta: r.vencidoReceber.qtd > 0 },
     { titulo: "A pagar este mês", valor: r.aPagarMes.valor, qtd: r.aPagarMes.qtd, icone: Upload, cor: "text-atencao", bg: "bg-atencao-claro", href: "/financeiro/contas-pagar" },
-    { titulo: "Contas a pagar vencidas", valor: r.pagasVencidas.valor, qtd: r.pagasVencidas.qtd, icone: AlertTriangle, cor: "text-atrasado", bg: "bg-atrasado-claro", href: "/financeiro/contas-pagar?card=VENCIDO&periodo=todos", alerta: r.pagasVencidas.qtd > 0 },
+    { titulo: "Vencido a pagar", valor: r.pagasVencidas.valor, qtd: r.pagasVencidas.qtd, icone: AlertTriangle, cor: "text-atrasado", bg: "bg-atrasado-claro", href: "/financeiro/contas-pagar?card=VENCIDO&periodo=todos", alerta: r.pagasVencidas.qtd > 0 },
     { titulo: "Saldo previsto", valor: r.saldoPrevisto, icone: Wallet, cor: r.saldoPrevisto >= 0 ? "text-success-600" : "text-atrasado", bg: r.saldoPrevisto >= 0 ? "bg-success-50" : "bg-atrasado-claro",
       // Sem link: é uma conta sobre os outros cards (não há uma lista que a explique)
-      dica: "Contas a receber em aberto do mês + orçamentos aprovados a faturar − contas a pagar do mês." },
+      // FIN-10: a mesma conta do Saldo previsto do Fluxo de caixa (lib/financeiro/fluxo-caixa, saldoPrevisto)
+      dica: "Contas a receber em aberto do mês mais os orçamentos aprovados a faturar, menos as contas a pagar do mês. É a mesma conta do Fluxo de caixa." },
   ] as { titulo: string; valor: number; qtd?: number; icone: typeof Wallet; cor: string; bg: string; href?: string; alerta?: boolean; aFaturar?: { valor: number; qtd: number }; dica?: string }[];
 
 
@@ -92,28 +95,47 @@ export default async function FinanceiroDashboardPage() {
       {/* Entradas × Saídas: um eixo, valores no eixo, resultado do mês e do período (components/financeiro/grafico-entradas-saidas) */}
       <GraficoEntradasSaidas meses={r.meses} />
 
-      {/* Alertas do dia */}
+      {/* Alertas do dia. FIN-11: o saldo previsto já está no card de cima (não se repete aqui). FIN-12: cada número
+          abre a lista já filtrada (as mesmas contas que ele conta) */}
       <div className="card-padded">
         <h2 className="card-title mb-3">Alertas do dia</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <AlertaItem icone={CalendarClock} cor="text-atencao" bg="bg-atencao-claro" titulo="Vencem hoje" valor={plural(r.alertas.vencemHoje, "conta", "contas")} detalhe={`${r.alertas.vencemHojeReceber} a receber · ${r.alertas.vencemHojePagar} a pagar`} />
-          <AlertaItem icone={AlertTriangle} cor="text-atrasado" bg="bg-atrasado-claro" titulo="Vencidas sem notificação" valor={plural(r.alertas.vencidasSemNotificacao, "conta", "contas")} detalhe="Atrasadas há mais de 3 dias" />
-          <AlertaItem icone={r.saldoPrevisto >= 0 ? TrendingUp : TrendingDown} cor={r.saldoPrevisto >= 0 ? "text-success-600" : "text-atrasado"} bg={r.saldoPrevisto >= 0 ? "bg-success-50" : "bg-atrasado-claro"} titulo="Saldo previsto do mês" valor={formatarMoeda(r.saldoPrevisto)} detalhe="Receber (com a faturar) − Pagar (em aberto)" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <AlertaItem icone={CalendarClock} cor="text-atencao" bg="bg-atencao-claro" titulo="Vencem hoje" valor={plural(r.alertas.vencemHoje, "conta", "contas")} dados="vencem-hoje">
+            <AlertaLink href={seReceber("/financeiro/contas-receber?card=VENCE_HOJE")} id="receber">{r.alertas.vencemHojeReceber} a receber</AlertaLink>
+            {" · "}
+            <AlertaLink href="/financeiro/contas-pagar?card=VENCE_HOJE" id="pagar">{r.alertas.vencemHojePagar} a pagar</AlertaLink>
+          </AlertaItem>
+          <AlertaItem icone={AlertTriangle} cor="text-atrasado" bg="bg-atrasado-claro" titulo="Vencidas sem aviso" valor={plural(r.alertas.vencidasSemNotificacao, "conta", "contas")} dados="sem-aviso"
+            href={seReceber(`/financeiro/contas-receber?aviso=${AVISO_PENDENTE}&periodo=todos`)}>
+            Contas a receber vencidas há mais de {DIAS_SEM_AVISO} dias, sem aviso ao cliente
+          </AlertaItem>
         </div>
       </div>
     </div>
   );
 }
 
-function AlertaItem({ icone: Icone, cor, bg, titulo, valor, detalhe }: any) {
-  return (
-    <div className="flex items-start gap-3 border border-surface-border rounded-lg p-4">
+/** Um alerta do dia; com `href`, o quadro inteiro abre a lista filtrada */
+function AlertaItem({ icone: Icone, cor, bg, titulo, valor, href, dados, children }: {
+  icone: typeof Wallet; cor: string; bg: string; titulo: string; valor: string; href?: string; dados: string; children: React.ReactNode;
+}) {
+  const corpo = (
+    <>
       <div className={cn("p-2 rounded-lg shrink-0", bg)}><Icone className={cn("w-5 h-5", cor)} /></div>
       <div className="min-w-0">
         <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">{titulo}</p>
         <p className={cn("text-lg font-bold mt-0.5", cor)}>{valor}</p>
-        <p className="text-xs text-ink-subtle">{detalhe}</p>
+        <p className="text-xs text-ink-subtle">{children}</p>
       </div>
-    </div>
+    </>
   );
+  const caixa = "flex items-start gap-3 border border-surface-border rounded-lg p-4";
+  return href
+    ? <Link href={href} className={cn(caixa, "hover:border-primary-200 hover:shadow-card-hover transition-all")} data-alerta={dados}>{corpo}</Link>
+    : <div className={caixa} data-alerta={dados}>{corpo}</div>;
+}
+
+/** Parte do texto de um alerta que abre a lista (sem a permissão da lista, só o texto) */
+function AlertaLink({ href, id, children }: { href?: string; id: string; children: React.ReactNode }) {
+  return href ? <Link href={href} className="text-primary-600 hover:underline" data-alerta-link={id}>{children}</Link> : <span data-alerta-link-sem={id}>{children}</span>;
 }

@@ -9,6 +9,7 @@ import { periodoInstanteBR } from "@/lib/fuso";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { registrarPrecoDeTabelaNaFatura, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { itensDaMedicaoParaTrava } from "@/lib/precos/trava-tabela";
+import { competenciaJaCobrada } from "@/lib/faturamento/medicao-contrato-server";
 
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "medicoes");
@@ -86,6 +87,15 @@ export async function POST(req: NextRequest) {
   const trava = await verificarPrecoDeTabela({ user: session.user!, empresaId, clienteId: data.clienteId, itens: itensDaMedicaoParaTrava(data.itens), motivo: data.motivoPrecoTabela });
   if (!trava.veredito.ok) return NextResponse.json({ erro: trava.veredito.erro, precoTabela: true }, { status: trava.veredito.status });
   const motivoPrecoTabela = trava.veredito.motivo;
+
+  // QA-50: Mensal fixo (ou Fatura única) de um mês do contrato que já está cobrado não nasce (antes a tela só avisava,
+  // e a medição era criada e aprovada cobrando o mês em dobro)
+  if (data.contratoId) {
+    const ct = await prisma.contrato.findFirst({ where: { id: data.contratoId, empresaId }, select: { id: true } });
+    if (!ct) return NextResponse.json({ erro: "Contrato inválido" }, { status: 400 });
+  }
+  const jaCobrada = await competenciaJaCobrada(prisma, data);
+  if (jaCobrada) return NextResponse.json({ erro: jaCobrada.erro, competenciaJaCobrada: true }, { status: 409 });
 
   const tokenPublico = crypto.randomUUID();
 
