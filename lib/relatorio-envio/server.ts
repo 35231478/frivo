@@ -265,7 +265,7 @@ async function enviarUmEmail(a: Atividade, alvo: Alvo, quem: { usuarioId: string
   try {
     envio = await enviarEmail(a.empresaId, {
       tipo: TEMPLATE_RELATORIO, para: alvo.destino, referenciaId: a.ordemServico.id, referenciaTipo: "OrdemServico",
-      variaveis: { cliente_nome: limpo(cliente.nomeFantasia) || cliente.nome, contato_nome: limpo(alvo.nome), numero_os: limpo(a.ordemServico.chamadoNumero) || a.ordemServico.numero, link_documento: url, mensagem_relatorio: mensagemParaHtml(texto) },
+      variaveis: { cliente_nome: limpo(cliente.nomeFantasia) || cliente.nome, contato_nome: limpo(alvo.nome), numero_os: limpo(a.ordemServico.chamadoNumero) || a.ordemServico.numero, link_documento: url, mensagem_relatorio: mensagemParaHtml(texto, url) },
     });
   } catch (e) {
     console.error("[envio do relatório] falha ao enviar o e-mail", e);

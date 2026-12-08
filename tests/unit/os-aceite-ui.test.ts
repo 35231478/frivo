@@ -556,7 +556,7 @@ describe("Portal do cliente: pendências e o novo chamado", () => {
     expect(texto($("[data-aceites-pendentes] h2"))).toBe("2 serviços aguardando sua confirmação");
     expect($$("[data-aceite-pendente]").map((li) => texto(li))).toEqual(["OS-123 · 05/11 · Manutenção preventivaVer e confirmar", "OS-98 · 20/10 · Limpeza químicaVer e confirmar"]);
     expect($$("[data-confirmar-pendente]").map((a) => a.getAttribute("href"))).toEqual(["/relatorio/aceite/tok1", "/relatorio/aceite/tok%2F2"]);
-    expect(texto($("[data-aceites-texto]"))).toBe("Leva menos de um minuto: veja o relatório e confirme o recebimento.");
+    expect(texto($("[data-aceites-texto]"))).toBe("Veja o relatório e confirme o recebimento.");
     await pendencias([P1]);
     expect(texto($("[data-aceites-pendentes] h2"))).toBe("1 serviço aguardando sua confirmação");
     await pendencias([P1], true);

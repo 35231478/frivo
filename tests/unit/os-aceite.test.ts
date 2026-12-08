@@ -129,9 +129,9 @@ describe("aceite do cliente: a prova e os textos", () => {
     expect(caminhoPublicoAceite("abc_DEF-123")).toBe("/relatorio/aceite/abc_DEF-123");
     expect(caminhoPublicoAceite("a b/c")).toBe("/relatorio/aceite/a%20b%2Fc");
     expect(mensagemPedido({ contato: "Maria Lima Souza", numeroOs: "OS-123", empresa: "Clima Total", url: "https://x.com/relatorio/aceite/t" }))
-      .toBe("Olá, Maria! Concluímos o serviço da OS-123.\n\nVeja o relatório do que foi feito e confirme o recebimento:\nhttps://x.com/relatorio/aceite/t\n\nClima Total");
-    expect(mensagemPedido({ contato: " ", numeroOs: "2026-0042", empresa: "Clima Total", url: "u" }).startsWith("Olá! Concluímos o serviço da OS 2026-0042.")).toBe(true);
-    expect(mensagemPedido({ numeroOs: "OS-9", empresa: "E", url: "u" }).startsWith("Olá! Concluímos")).toBe(true);
+      .toBe("Olá, Maria. Concluímos o serviço da OS-123.\n\nVeja o relatório do que foi feito e confirme o recebimento:\nhttps://x.com/relatorio/aceite/t\n\nClima Total");
+    expect(mensagemPedido({ contato: " ", numeroOs: "2026-0042", empresa: "Clima Total", url: "u" }).startsWith("Olá. Concluímos o serviço da OS 2026-0042.")).toBe(true);
+    expect(mensagemPedido({ numeroOs: "OS-9", empresa: "E", url: "u" }).startsWith("Olá. Concluímos")).toBe(true);
     expect([rotuloDaOs("OS-123"), rotuloDaOs(" os 55 "), rotuloDaOs("2026-0042"), rotuloDaOs("OSCAR-1")]).toEqual(["OS-123", "os 55", "OS 2026-0042", "OS OSCAR-1"]);
   });
 
