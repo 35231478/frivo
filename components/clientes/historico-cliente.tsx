@@ -6,6 +6,7 @@ import {
   Calculator, ClipboardList, FileSignature, Globe, Loader2, Mail, MessageSquare, ShoppingCart, Wallet,
 } from "lucide-react";
 import { cn, formatarDataHora } from "@/lib/utils";
+import { InputData } from "@/components/ui/input-data";
 import {
   agruparPorMes, contarPorTipo, filtrarEventos, juntarPaginas, ROTULO_TIPO_HISTORICO, TIPOS_HISTORICO,
   type EventoCliente, type TipoHistorico,
@@ -87,19 +88,19 @@ export function HistoricoCliente({ clienteId, ativo }: { clienteId: string; ativ
   const contagem = useMemo(() => contarPorTipo(eventos ?? []), [eventos]);
   const grupos = useMemo(() => agruparPorMes(filtrarEventos(eventos ?? [], tipo)), [eventos, tipo]);
 
-  const campoData = "min-h-[44px] rounded-lg border border-surface-border bg-white px-3 text-sm text-ink";
+  // O campo de data da casa (InputData: dd/mm/aaaa em qualquer navegador), como o resto do sistema
   const barraPeriodo = (
     <div className="flex flex-wrap items-end gap-2" role="group" aria-label="Período" data-periodo-historico>
-      <label className="flex flex-col gap-1 text-xs font-medium text-ink-muted">
-        De
-        <input type="date" value={periodo.de} max={periodo.ate || undefined} data-periodo-de className={campoData}
-          onChange={(e) => trocarPeriodo({ ...periodo, de: e.target.value })} />
-      </label>
-      <label className="flex flex-col gap-1 text-xs font-medium text-ink-muted">
-        Até
-        <input type="date" value={periodo.ate} min={periodo.de || undefined} data-periodo-ate className={campoData}
-          onChange={(e) => trocarPeriodo({ ...periodo, ate: e.target.value })} />
-      </label>
+      <div className="flex flex-col gap-1 w-40" data-periodo-de>
+        <label htmlFor="historico-periodo-de" className="text-xs font-medium text-ink-muted">De</label>
+        <InputData id="historico-periodo-de" value={periodo.de} aria-label="Período: de"
+          onChange={(iso) => { if (iso !== periodo.de) trocarPeriodo({ ...periodo, de: iso }); }} />
+      </div>
+      <div className="flex flex-col gap-1 w-40" data-periodo-ate>
+        <label htmlFor="historico-periodo-ate" className="text-xs font-medium text-ink-muted">Até</label>
+        <InputData id="historico-periodo-ate" value={periodo.ate} aria-label="Período: até"
+          onChange={(iso) => { if (iso !== periodo.ate) trocarPeriodo({ ...periodo, ate: iso }); }} />
+      </div>
       {comPeriodo && (
         <button type="button" onClick={() => trocarPeriodo({ de: "", ate: "" })} data-periodo-limpar
           className="min-h-[44px] px-3 text-sm font-medium text-ink-muted hover:text-ink">

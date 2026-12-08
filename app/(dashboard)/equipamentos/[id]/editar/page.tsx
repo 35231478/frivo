@@ -5,6 +5,8 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { EquipamentoForm } from "@/components/forms/equipamento-form";
+import { whereOsDoEquipamento } from "@/lib/equipamento-os";
+import { filtroOrdens } from "@/lib/escopo/proprios";
 
 export const metadata: Metadata = { title: "Editar equipamento" };
 
@@ -26,21 +28,24 @@ export default async function EditarEquipamentoPage({ params, searchParams }: { 
       tipoEquipamento: { select: { id: true, nome: true, chaveEnum: true } },
       // T3 (17): a condensadora a que ele está ligado (o "Ligada a" mostra mesmo se ela estiver em outro endereço)
       ligadaA: { select: { id: true, nome: true, marca: true, modelo: true, localizacao: true, tipo: true, tipoEquipamento: { select: { nome: true } } } },
-      ordensServico: {
-        orderBy: { criadoEm: "desc" },
-        take: 30,
-        select: {
-          id: true, numero: true, status: true, criadoEm: true, dataConclusao: true,
-          atividades: { take: 1, select: { tipoOs: { select: { nome: true } }, tecnico: { select: { nome: true } } } },
-        },
-      },
     },
   });
   if (!equipamento) notFound();
 
+  // Aba Atendimentos: as OS pelo mesmo critério da ficha (ligação direta, lista da atividade e serviço adicional)
+  const ordensServico = await prisma.ordemServico.findMany({
+    where: whereOsDoEquipamento(empresaId, id, filtroOrdens(session!.user)),
+    orderBy: { criadoEm: "desc" },
+    take: 30,
+    select: {
+      id: true, numero: true, status: true, criadoEm: true, dataConclusao: true,
+      atividades: { take: 1, select: { tipoOs: { select: { nome: true } }, tecnico: { select: { nome: true } } } },
+    },
+  });
+
   return (
     <div className="max-w-4xl mx-auto">
-      <ProtegerSaida><EquipamentoForm initialData={equipamento} abaInicial={aba} voltar={de} /></ProtegerSaida>
+      <ProtegerSaida><EquipamentoForm initialData={{ ...equipamento, ordensServico }} abaInicial={aba} voltar={de} /></ProtegerSaida>
     </div>
   );
 }

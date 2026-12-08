@@ -67,7 +67,7 @@ export function valorACobrarDaMedicao(m: { valorLiquido: unknown; valorRetencoes
 }
 
 /** Orçamentos que a medição fatura: direto (item) ou pela OS gerada deles (itens copiados) */
-async function orcamentosDaMedicao(tx: Db, m: { itens: { orcamentoId: string | null; ordemServicoId: string | null }[]; relatorios: { ordemServicoId: string }[] }) {
+export async function orcamentosDaMedicao(tx: Db, m: { itens: { orcamentoId: string | null; ordemServicoId: string | null }[]; relatorios: { ordemServicoId: string }[] }) {
   const osIds = [...new Set([...m.itens.map((i) => i.ordemServicoId), ...m.relatorios.map((r) => r.ordemServicoId)].filter(Boolean))] as string[];
   const origens = osIds.length
     ? (await tx.ordemServico.findMany({ where: { id: { in: osIds }, orcamentoOrigemId: { not: null } }, select: { orcamentoOrigemId: true } })).map((o) => o.orcamentoOrigemId)

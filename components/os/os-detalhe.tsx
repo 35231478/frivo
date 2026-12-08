@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Tabs } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
 import { OsOrcamento } from "@/components/os/os-orcamento";
 import { OsFinanceiro } from "@/components/os/os-financeiro";
 import { DespesasCampoOs } from "@/components/os/despesas-campo-os";
@@ -16,12 +15,12 @@ import { ConferenciaMateriaisOs } from "@/components/os/conferencia-materiais-os
 import { ComentariosOs, ConversaEntreEquipes } from "@/components/os/comentarios-os";
 import { produtosForaDaSeparacao, resumoSeparacao } from "@/lib/estoque/separacao";
 import { useModulos } from "@/components/providers/modulos-provider";
-import { OsInativarBotao } from "@/components/os/os-inativar";
 import { OsFotosAnexos } from "@/components/os/os-fotos-anexos";
 import { OsAdicionais } from "@/components/os/os-adicionais";
 import { OsAceite } from "@/components/os/os-aceite";
 import { OsPendenciaOrcamento } from "@/components/os/os-pendencia-orcamento";
-import { CabecalhoOs } from "@/components/os/central/cabecalho-os";
+import { CabecalhoFicha } from "@/components/os/ficha/cabecalho-ficha";
+import type { DestinoAcao } from "@/lib/os/ficha/proxima-acao";
 import { ResumoOs } from "@/components/os/central/resumo-os";
 import { PainelAtividades } from "@/components/os/central/painel-atividades";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
@@ -29,8 +28,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { centralDaOs } from "@/lib/os/central";
 import { situacaoDaOs } from "@/lib/edicao-contexto";
 import { ABAS_OS, abaValida, destinoDaAba, type AbaOs } from "@/lib/os/abas";
-import { AlertTriangle, FileBarChart, Send } from "lucide-react";
-import { BotaoFaturar } from "@/components/faturamento/botao-faturar";
+import { AlertTriangle } from "lucide-react";
 
 // As abas e o destino dos links antigos moram em lib/os/abas (regra pura); ficam exportados daqui por compatibilidade
 export { ABAS_OS, abaValida };
@@ -111,38 +109,33 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
     { id: "relatorios", label: "Relatórios & Anexos", badge: (os.galeria?.fotos.length ?? 0) + (os.galeria?.documentos.length ?? 0) },
   ];
 
-  const acoes = (
-    <>
-      {/* OS avulsa: "Faturar" (direto para a nota). OS de contrato: segue pela medição */}
-      {!temFinanceiro ? null : !os.contrato ? (
-        <BotaoFaturar
-          url={`/api/ordens/${os.id}/faturar`} origem="OS" fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} compacto
-          podeFaturar={os.status === "CONCLUIDA" && pode("financeiro", "medicoes")} podeVer={pode("financeiro", "visualizar")}
-        />
-      ) : os.status === "CONCLUIDA" && !os.nadaACobrar && pode("financeiro", "medicoes") && (
-        <Button variant="outline" onClick={gerarMedicao} loading={gerandoMedicao}>
-          <FileBarChart className="w-4 h-4" /> Gerar medição
-        </Button>
-      )}
-      {/* QA-04: sem nada a cobrar, não há nota a emitir */}
-      {os.status === "CONCLUIDA" && !os.nadaACobrar && temFinanceiro && modulos.tem("fiscal") && pode("financeiro", "fiscal") && (
-        <Button variant="outline" onClick={() => { setAbrirNfse(true); irPara("financeiro"); }} data-acao="emitir-nfse-os">
-          <Send className="w-4 h-4" /> Emitir NFS-e
-        </Button>
-      )}
-      <OsInativarBotao
-        osId={os.id} numero={os.chamadoNumero ?? os.numero} status={os.status}
-        onAlterado={(novo) => setOs((prev: any) => ({ ...prev, status: novo, statusManual: false }))}
-      />
-    </>
-  );
+  // A próxima ação do topo leva ao lugar onde se resolve: o painel, uma aba ou um bloco desta tela
+  function irAoDestino(d: DestinoAcao) {
+    if (d.tipo === "painel") { irAoPainel(); return; }
+    if (d.tipo === "aba") { irPara(d.aba); return; }
+    if (d.tipo === "bloco") {
+      const alvo = document.querySelector(d.bloco === "adicionais" ? "[data-os-adicionais]" : "[data-aceite-os]");
+      (alvo as HTMLElement | null)?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    }
+  }
+  // "Conversa e histórico": a conversa com o técnico, no Resumo (a gaveta própria vem na parte 4 do redesenho)
+  function irAConversa() {
+    irPara("resumo");
+    setTimeout(() => document.querySelector("[data-secao-conversa]")?.scrollIntoView?.({ behavior: "smooth", block: "start" }), 0);
+  }
+  // Gerar medição (OS de contrato) e Emitir NFS-e: as mesmas regras do cabeçalho de antes
+  const podeGerarMedicao = temFinanceiro && !!os.contrato && os.status === "CONCLUIDA" && !os.nadaACobrar && pode("financeiro", "medicoes");
+  // QA-04: sem nada a cobrar, não há nota a emitir
+  const podeNfse = os.status === "CONCLUIDA" && !os.nadaACobrar && temFinanceiro && modulos.tem("fiscal") && pode("financeiro", "fiscal");
 
   return (
     <div className="space-y-5" data-os-central>
       <NomeNaTrilha id={os.id} nome={os.chamadoNumero ?? os.numero} />
-      <CabecalhoOs
-        os={os} central={central} acoes={acoes} onAba={irPara}
+      <CabecalhoFicha
+        os={os} central={central} onIr={irAoDestino} onConversa={irAConversa}
         onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))}
+        gerarMedicao={{ pode: podeGerarMedicao, carregando: gerandoMedicao, executar: gerarMedicao }}
+        nfse={{ pode: podeNfse, abrir: () => { setAbrirNfse(true); irPara("financeiro"); } }}
       />
 
       {erroAcao && (
@@ -174,7 +167,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
               <div className="px-4 pb-5 sm:px-6 sm:pb-6">
                 {ativa === "resumo" && <ResumoOs os={os} central={central} onAba={irPara} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />}
                 {/* App do técnico: a conversa interna com o campo (abrir marca como lido) */}
-                {ativa === "resumo" && <div className="mt-6 border-t border-surface-linha pt-6"><ComentariosOs osId={os.id} podeResponder={pode("ordens", "editar")} /></div>}
+                {ativa === "resumo" && <div className="mt-6 border-t border-surface-linha pt-6" data-secao-conversa><ComentariosOs osId={os.id} podeResponder={pode("ordens", "editar")} /></div>}
                 {/* A26: a conversa da OS entre as equipes (desligada em Equipes › App do colaborador: some) */}
                 {ativa === "resumo" && os.conversaOsAtiva !== false && <div className="mt-6 border-t border-surface-linha pt-6"><ConversaEntreEquipes osId={os.id} podeResponder={pode("ordens", "editar")} /></div>}
 

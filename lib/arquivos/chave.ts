@@ -15,7 +15,8 @@ import { createHash, randomBytes } from "node:crypto";
 /** R1 (teste de campo 05/12): "atendimento-foto" e "atendimento-miniatura" — a foto do atendimento (fotos_atendimento) e a miniatura dela */
 /** R1: "relatorio-pdf" — o PDF do relatório da atividade (relatorio_pdfs; lib/relatorio-atividade-pdf-server) */
 /** R1 "Executado por": "assinatura-tecnico" — o PNG da assinatura do colaborador (tecnicos e tecnico_assinaturas) */
-export type TipoArquivo = "chat" | "chat-miniatura" | "os-anexo" | "pmoc-laudo" | "projeto-doc" | "art" | "equipamento-foto" | "anotacao" | "whatsapp" | "atendimento-foto" | "atendimento-miniatura" | "relatorio-pdf" | "assinatura-tecnico";
+/** Licitações, fase 1: "documento-empresa" — a certidão, o contrato social, o balanço… (documentos_empresa) */
+export type TipoArquivo = "chat" | "chat-miniatura" | "os-anexo" | "pmoc-laudo" | "projeto-doc" | "art" | "equipamento-foto" | "anotacao" | "whatsapp" | "atendimento-foto" | "atendimento-miniatura" | "relatorio-pdf" | "assinatura-tecnico" | "documento-empresa";
 
 const EXTENSOES: Record<string, string> = {
   "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif",
@@ -51,7 +52,7 @@ export function novaChave(empresaId: string, tipo: TipoArquivo, mime: string, ag
 export function chaveDaEmpresa(chave: string | null | undefined, empresaId: string): boolean {
   if (!chave || !ID_SEGURO.test(empresaId)) return false;
   if (chave.includes("..") || chave.includes("//") || chave.includes("\\") || /[\s?#%]/.test(chave)) return false;
-  return /^[A-Za-z0-9_-]+\/(chat|chat-miniatura|os-anexo|pmoc-laudo|projeto-doc|art|equipamento-foto|anotacao|whatsapp|atendimento-foto|atendimento-miniatura|relatorio-pdf|assinatura-tecnico)\/\d{4}\/\d{2}\/[0-9a-f]{32}\.[a-z0-9]{1,5}$/.test(chave) && chave.startsWith(`${empresaId}/`);
+  return /^[A-Za-z0-9_-]+\/(chat|chat-miniatura|os-anexo|pmoc-laudo|projeto-doc|art|equipamento-foto|anotacao|whatsapp|atendimento-foto|atendimento-miniatura|relatorio-pdf|assinatura-tecnico|documento-empresa)\/\d{4}\/\d{2}\/[0-9a-f]{32}\.[a-z0-9]{1,5}$/.test(chave) && chave.startsWith(`${empresaId}/`);
 }
 
 /** sha256 em hexadecimal */

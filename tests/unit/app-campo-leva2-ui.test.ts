@@ -2,8 +2,9 @@
 /**
  * App de campo, leva 2 (PR A) — a TELA num DOM de verdade, com o banco do aparelho e o motor reais:
  *  - garantia: o selo na lista de equipamentos da OS, na tela do equipamento e na ficha do QR;
- *  - comentários: escrever sem sinal (fica no aparelho, sobe sozinho), a resposta do escritório marcada como nova, o
- *    aviso no card do Meu dia que some depois de abrir a OS;
+ *  - comentários (P-09: o ícone da OS abre o Chat já na conversa da OS): escrever sem sinal (fica no aparelho, sobe
+ *    sozinho), a resposta do escritório marcada como nova, o aviso no card do Meu dia que some depois de abrir, o voltar
+ *    para a OS ou o equipamento;
  *  - escritório: o card de comentários na OS (lê, responde; sem OS › Editar, só lê).
  */
 import "fake-indexeddb/auto";
@@ -48,8 +49,16 @@ const retrato = (): RetratoAtividade => ({
   equipamentosUnidade: EQS.map((e) => ({ ...e, tipoEquipamentoId: "te1", qr: null })), checklistsPorTipo: {}, cadastro: null, avisoCliente: null, geradoEm: new Date().toISOString(),
 } as unknown as RetratoAtividade);
 const json = (c: unknown, s = 200) => new Response(JSON.stringify(c), { status: s, headers: { "content-type": "application/json" } });
+const OS_A = { id: "osA", numero: "OS-1", cliente: "Hospital" };
 const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
   if (!online) throw new TypeError("Failed to fetch");
+  // P-09: o Chat (aberto pelo "Comentários" da OS) — o tempo real fica esperando; a conversa traz as da OS com a etiqueta
+  if (url.startsWith("/api/tecnico/conversas/novidades")) {
+    return new Promise<Response>((_, falha) => { init?.signal?.addEventListener("abort", () => falha(new DOMException("abortado", "AbortError"))); });
+  }
+  if (url === "/api/tecnico/conversas") {
+    return json({ mensagens: comentariosServidor.map((c) => ({ ...c, os: OS_A })), osDoDia: [{ osId: "osA", numero: "OS-1", cliente: "Hospital", emAndamento: true, atividadeId: "aA" }], osPadrao: "osA" });
+  }
   if (url === "/api/tecnico/meu-dia") return json({ tecnico: { id: "t1", nome: "João" }, dia: HOJE, atividades: [cartao()], anteriores: [] });
   if (url === "/api/tecnico/catalogo") return json({ produtos: [] });
   if (url.startsWith("/api/tecnico/equipamentos/qr")) return json({ equipamento: { ...EQS[0], cliente: "Hospital", tipo: "Split", garantiaAte: "2028-03-24T11:00:00.000Z" }, atividadeHoje: null, historico: [] });
@@ -106,11 +115,14 @@ async function abrirApp(endereco = "/tecnico") {
   const { MeuDia } = await import("@/components/tecnico/meu-dia");
   const { VistaOs } = await import("@/components/tecnico/execucao");
   const { VistaFichaEquipamento } = await import("@/components/tecnico/qr-equipamento");
+  const { VistaChat } = await import("@/components/tecnico/chat");
   function Vistas() {
     const v = useVista();
     if (!v) return null;
     if (v.ver === "os") return createElement(VistaOs, { key: v.a, atividadeId: v.a, equipamentoId: v.e });
     if (v.ver === "equipamento") return createElement(VistaFichaEquipamento, { valor: v.q });
+    // P-09: o Chat como na casca do app (app-tecnico.tsx)
+    if (v.ver === "chat") return createElement(VistaChat, { key: `${v.c ?? ""}${v.daOs ? "|os" : ""}`, c: v.c, a: v.a, daOs: v.daOs });
     return createElement(MeuDia);
   }
   window.history.replaceState(null, "", endereco);
@@ -141,29 +153,82 @@ describe("garantia visível", () => {
   });
 });
 
-describe("comentários no app", () => {
-  /** Na OS, os comentários abrem pelo ícone do topo (folha sobre a OS) */
-  const abrirComentarios = async () => { await esperarAte(() => !!$("[data-topo-os]"), "topo da OS"); if (!$("[data-comentarios]")) await clicar($("[data-abrir-comentarios]")); };
-  it("sem sinal: fica no aparelho (pendente), vai para a fila com o texto; o botão só vale com texto", async () => {
+describe("comentários no app (P-09: o 'Comentários' da OS abre o Chat já na conversa da OS; a folha saiu)", () => {
+  /** Na OS (e no equipamento), o ícone do topo abre o Chat filtrado na OS */
+  const abrirComentarios = async () => {
+    await esperarAte(() => !!$("[data-abrir-comentarios]"), "ícone do topo");
+    await clicar($("[data-abrir-comentarios]"));
+    await esperarAte(() => !!$("[data-chat-conversa]") && !!$("[data-filtro-os]") && !$("[data-mensagens] .animate-spin"), "Chat na conversa da OS");
+  };
+  const baloes = () => $$("[data-mensagem]");
+  const textoDoBalao = (b: Element | null | undefined) => texto(b?.querySelector("[data-corpo-balao] > p.whitespace-pre-line") ?? null);
+  const balao = (t: string) => baloes().find((b) => textoDoBalao(b) === t) ?? null;
+
+  it("da OS: o Chat abre na conversa da OS (a faixa da OS, só as mensagens dela, a OS escolhida para escrever); o voltar volta para a OS", async () => {
+    comentariosServidor = [{ id: "c1", clientId: null, texto: "Peça chega amanhã.", autor: "Ana", origem: "ESCRITORIO", criadoEm: "2026-11-12T14:00:00.000Z", meu: false }];
+    await abrirApp("/tecnico?ver=os&a=aA");
+    expect($("[data-comentarios]")).toBeNull(); // a folha não existe mais
+    await abrirComentarios();
+    expect(window.location.search).toBe("?ver=chat&c=principal&a=aA&daOs=1");
+    expect($("[data-filtro-os]")!.getAttribute("data-filtro-os")).toBe("osA");
+    expect(texto($("[data-filtro-os-rotulo]"))).toBe("OS-1 · Hospital");
+    expect(baloes().map(textoDoBalao)).toEqual(["Peça chega amanhã."]);
+    expect($$("[data-os-opcao]").filter((o) => o.getAttribute("aria-checked") === "true").map((o) => o.getAttribute("data-os-opcao"))).toEqual(["osA"]);
+    expect($("[data-comentarios]")).toBeNull();
+    const voltar = $("[data-voltar-os-chat]")!;
+    expect(voltar.getAttribute("aria-label")).toBe("Voltar para a OS");
+    expect($("[data-voltar-conversas]")).toBeNull();
+    await clicar(voltar);
+    await esperarAte(() => window.location.search === "?ver=os&a=aA" && !!$("[data-topo-os]"), "de volta na OS");
+  });
+
+  it("do equipamento: o mesmo ícone abre o Chat na conversa da OS; o voltar volta para o equipamento", async () => {
+    await abrirApp("/tecnico?ver=os&a=aA&e=eqA");
+    await esperarAte(() => !!$("[data-concluir-equipamento]"), "equipamento");
+    await abrirComentarios();
+    expect(window.location.search).toBe("?ver=chat&c=principal&a=aA&daOs=1");
+    expect($("[data-filtro-os]")!.getAttribute("data-filtro-os")).toBe("osA");
+    expect($("[data-voltar-os-chat]")!.getAttribute("aria-label")).toBe("Voltar para o equipamento");
+    await clicar($("[data-voltar-os-chat]"));
+    await esperarAte(() => window.location.search === "?ver=os&a=aA&e=eqA" && !!$("[data-concluir-equipamento]"), "de volta no equipamento");
+  });
+
+  it("sem sinal: fica no aparelho (enviando), vai para a fila com o texto e a atividade da OS; o botão só vale com texto", async () => {
     await abrirApp("/tecnico?ver=os&a=aA");
     await abrirComentarios();
     online = false;
-    expect(($("[data-enviar-comentario]") as HTMLButtonElement).disabled).toBe(true);
-    await digitar($("[data-novo-comentario]") as HTMLTextAreaElement, "  Ruído no ventilador.  ");
-    await clicar($("[data-enviar-comentario]"));
+    expect(($("[data-enviar-mensagem]") as HTMLButtonElement).disabled).toBe(true);
+    await digitar($("[data-texto-mensagem]") as HTMLTextAreaElement, "  Ruído no ventilador.  ");
+    await clicar($("[data-enviar-mensagem]"));
     const fila = (await banco.fila()).filter((o) => o.tipo === "comentario");
     expect(fila).toHaveLength(1);
+    expect(fila[0].atividadeId).toBe("aA");
     expect((fila[0] as any).dados).toMatchObject({ texto: "Ruído no ventilador.", clientId: expect.any(String) });
-    await esperarAte(() => !!$("[data-comentario][data-pendente]"), "pendente na tela");
-    expect(texto($("[data-comentario][data-pendente] [data-cabecalho-comentario]"))).toBe("Minha mensagem · no celular"); // g2-19
-    expect(($("[data-novo-comentario]") as HTMLTextAreaElement).value).toBe("");
+    await esperarAte(() => balao("Ruído no ventilador.")?.getAttribute("data-estado") === "enviando", "pendente na tela");
+    expect(balao("Ruído no ventilador.")!.hasAttribute("data-minha")).toBe(true);
+    expect(($("[data-texto-mensagem]") as HTMLTextAreaElement).value).toBe("");
     // O sinal volta: sobe sozinho e deixa de ser pendente
     online = true;
     await act(async () => { await motor.sincronizar(true); });
-    await esperarAte(() => !$("[data-comentario][data-pendente]") && !!$("[data-comentario]"), "sincronizado");
+    await esperarAte(() => !!balao("Ruído no ventilador.") && balao("Ruído no ventilador.")!.getAttribute("data-estado") !== "enviando", "sincronizado");
     expect(enviadas.filter((o) => o.tipo === "comentario")).toHaveLength(1);
   });
-  it("resposta do escritório: aviso no card do Meu dia, destaque na OS; depois de abrir, o aviso some", async () => {
+
+  it("sem sinal e sem a conversa no aparelho: o Chat mostra as mensagens que vieram com a OS, e escrever vai para a fila", async () => {
+    comentariosServidor = [{ id: "c1", clientId: null, texto: "Peça chega amanhã.", autor: "Ana", origem: "ESCRITORIO", criadoEm: "2026-11-12T14:00:00.000Z", meu: false }];
+    await abrirApp("/tecnico?ver=os&a=aA");
+    online = false;
+    await abrirComentarios();
+    expect(texto($("[data-aviso-aparelho]"))).toBe("Sem sinal: as mensagens desta OS da última sincronização.");
+    expect(baloes().map(textoDoBalao)).toEqual(["Peça chega amanhã."]);
+    expect($("[data-sem-mensagens]")).toBeNull();
+    await digitar($("[data-texto-mensagem]") as HTMLTextAreaElement, "Chego às 14h.");
+    await clicar($("[data-enviar-mensagem]"));
+    expect((await banco.fila()).filter((o) => o.tipo === "comentario").map((o) => o.atividadeId)).toEqual(["aA"]);
+    await esperarAte(() => balao("Chego às 14h.")?.getAttribute("data-estado") === "enviando", "a nova na conversa");
+  });
+
+  it("resposta do escritório: aviso no card do Meu dia e o contador no topo; no Chat, a nova em destaque; ao voltar, o contador e o aviso somem", async () => {
     comentariosServidor = [{ id: "c1", clientId: null, texto: "Peça chega amanhã.", autor: "Ana", origem: "ESCRITORIO", criadoEm: "2026-11-12T14:00:00.000Z", meu: false }];
     await abrirApp();
     await act(async () => { await motor.prepararSemSinal(["aA"]); });
@@ -176,22 +241,31 @@ describe("comentários no app", () => {
     expect(texto($("[data-contador-comentarios]"))).toBe("1");
     expect($("[data-abrir-comentarios]")!.getAttribute("aria-label")).toBe("Comentários: 1 novo");
     await abrirComentarios();
-    await esperarAte(() => !!$("[data-comentarios-novos]"), "novo na OS");
-    expect(texto($("[data-comentarios-novos]"))).toBe("1 novo");
-    expect($("[data-comentario='ESCRITORIO']")!.hasAttribute("data-novo")).toBe(true);
-    expect(texto($("[data-comentario='ESCRITORIO']"))).toContain("Ana · escritório");
+    await esperarAte(() => balao("Peça chega amanhã.")?.hasAttribute("data-nova") === true, "a nova em destaque");
+    expect(texto(balao("Peça chega amanhã.")!.querySelector("[data-autor]"))).toBe("Ana escritório");
+    await clicar($("[data-voltar-os-chat]"));
+    await esperarAte(() => window.location.search === "?ver=os&a=aA" && $("[data-abrir-comentarios]")?.getAttribute("data-abrir-comentarios") === "0", "contador lido");
+    expect($("[data-contador-comentarios]")).toBeNull();
+    expect($("[data-abrir-comentarios]")!.getAttribute("aria-label")).toBe("Comentários (1)");
     fechar();
     await abrirApp();
     await esperar(12);
     expect($("[data-cartao-comentarios]")).toBeNull();
   });
-  it("mais de 4: mostra os últimos e 'Ver os N comentários'", async () => {
+
+  it("a minha mensagem e as já vistas não ficam em destaque; no Chat, a conversa da OS inteira (antes a folha cortava em 4 e pedia 'Ver os N comentários')", async () => {
     comentariosServidor = Array.from({ length: 6 }, (_, i) => ({ id: `c${i}`, clientId: null, texto: `Msg ${i}`, autor: "Ana", origem: "ESCRITORIO" as const, criadoEm: `2026-11-12T1${i}:00:00.000Z`, meu: false }));
+    comentariosServidor[5] = { ...comentariosServidor[5], origem: "APP", autor: "João", meu: true, clientId: "k5" };
+    await banco.gravar("comentariosVistos:osA", "2026-11-12T12:00:00.000Z"); // visto até a Msg 2
     await abrirApp("/tecnico?ver=os&a=aA");
     await abrirComentarios();
-    expect($$("[data-comentario]").map((e) => texto(e.querySelector("p:last-child")))).toEqual(["Msg 2", "Msg 3", "Msg 4", "Msg 5"]);
-    await clicar($("[data-ver-todos-comentarios]"));
-    expect($$("[data-comentario]")).toHaveLength(6);
+    expect(baloes().map(textoDoBalao)).toEqual(["Msg 0", "Msg 1", "Msg 2", "Msg 3", "Msg 4", "Msg 5"]);
+    expect($("[data-ver-todos-comentarios]")).toBeNull();
+    expect(baloes().filter((b) => b.hasAttribute("data-nova")).map(textoDoBalao)).toEqual(["Msg 3", "Msg 4"]);
+    // o "visto" da OS avança até a última da OS (a minha também conta, como na folha)
+    let visto: string | null = null;
+    for (let i = 0; i < 100 && visto !== "2026-11-12T15:00:00.000Z"; i++) { visto = await banco.ler<string>("comentariosVistos:osA"); await esperar(1); }
+    expect(visto).toBe("2026-11-12T15:00:00.000Z");
   });
 });
 

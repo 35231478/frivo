@@ -39,8 +39,12 @@ export function ConversaChat({
   mensagens, carregando, erro, semTextoVazio = false, somenteLeitura, podeEscrever = true, semPermissao, onEnviar, urlFoto, onTentarDeNovo, className, placeholder = "Mensagem",
   mostrarOs = false, abrirOs, podeAbrirOs, acimaDoTexto, onCitar, carregarAte,
   origem = "ESCRITORIO", osDaMensagem, rotuloDaOs, onFiltrarOs, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, avisos, onCancelar,
-  origemFotos, urlFotoEquipamento,
+  origemFotos, urlFotoEquipamento, filtroInicial, ditar,
 }: {
+  /** P-09 (app): a conversa abre já filtrada nesta OS (o "Comentários" da OS); vale uma vez, quando chega */
+  filtroInicial?: FiltroOs | null;
+  /** P-09 (app): o "Ditar" ao lado do campo (o app tem; o escritório, não) */
+  ditar?: (texto: string, aoMudar: (t: string) => void) => React.ReactNode;
   /** A27: a miniatura da foto do cadastro do equipamento no seletor (app e escritório têm rotas diferentes) */
   urlFotoEquipamento?: (equipamentoId: string) => string;
   /** A21 (app): de onde as fotos vêm (a galeria, se a empresa deixa, e a câmera em sequência); sem isso, a galeria */
@@ -111,7 +115,15 @@ export function ConversaChat({
   // Indo até uma citada que não estava carregada: `buscou` = a tela já carregou desde ela
   const [indo, setIndo] = useState<{ c: NonNullable<ComentarioTela["respostaA"]>; buscou: boolean } | null>(null);
   // A28: segurar o título de um trecho mostra só as mensagens daquela OS (undefined = todas; null = as sem OS)
-  const [filtroOs, setFiltroOs] = useState<FiltroOs | undefined>(undefined);
+  const [filtroOs, setFiltroOs] = useState<FiltroOs | undefined>(filtroInicial ?? undefined);
+  // P-09: o filtro de entrada pode chegar depois (a OS de origem sai da conversa ou do aparelho): liga uma vez só.
+  // Depois, só o rótulo acompanha (chegaram as OS do dia), enquanto o filtro for o da entrada
+  const filtroAplicado = useRef(!!filtroInicial);
+  useEffect(() => {
+    if (!filtroInicial) return;
+    if (!filtroAplicado.current) { filtroAplicado.current = true; setFiltroOs(filtroInicial); return; }
+    setFiltroOs((f) => (f && f.id === filtroInicial.id && f.rotulo !== filtroInicial.rotulo ? filtroInicial : f));
+  }, [filtroInicial]);
   const lista = useRef<HTMLDivElement>(null);
   // Está no fim da conversa? Se a área encolher (o teclado abriu), continua no fim — a última mensagem à vista
   const noFim = useRef(true);
@@ -399,6 +411,7 @@ export function ConversaChat({
                 if (enterEnvia({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing }, temTecladoFisico(window.matchMedia?.bind(window)))) { e.preventDefault(); void enviar(); }
               }}
               className="flex-1 min-w-0 max-h-32 rounded-2xl border border-surface-border px-3.5 py-2.5 text-[15px] resize-none placeholder:truncate focus:outline-none focus:ring-2 focus:ring-primary-500/40" data-texto-mensagem />
+            {ditar?.(texto, (t) => setTexto(t.slice(0, TEXTO_MAX)))}
             <button type="button" onClick={() => void enviar()} disabled={(!texto.trim() && !fila.length) || enviando || preparando} aria-label="Enviar mensagem"
               className="shrink-0 rounded-full bg-primary-600 text-white w-11 h-11 inline-flex items-center justify-center disabled:opacity-40 touch-target" data-enviar-mensagem>
               {enviando ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}

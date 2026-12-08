@@ -18,6 +18,7 @@ import { formatarDataHora, formatarMoeda, LABELS_STATUS_CONTRATO } from "@/lib/u
 import { ROTULO_SITUACAO_PORTAL } from "@/lib/pedido-cliente/lembretes";
 import { LIMITE_HISTORICO, paginaDoHistorico, ROTULO_NOTA, type EventoCliente } from "./historico";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { nomeDoSolicitante, tituloAberturaCliente } from "@/lib/os/quem-abriu";
 
 export interface OpcoesHistorico {
   comFinanceiro: boolean; porFonte?: number; limite?: number;
@@ -105,7 +106,8 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
     !comOs ? [] : prisma.ordemServico.findMany({
       where: comEscopo<Prisma.OrdemServicoWhereInput>({ ...doCliente, ...(faixaPagina && { criadoEm: faixaPagina }), ...noPeriodoOs }, eo), orderBy: desc, take,
       select: {
-        id: true, numero: true, criadoEm: true, dataConclusao: true, origem: true, descricao: true, dataInicio: true, criadoPor: { select: { nome: true } },
+        id: true, numero: true, criadoEm: true, dataConclusao: true, origem: true, canalAbertura: true, solicitanteNome: true,
+        contatoOrigem: { select: { nome: true } }, descricao: true, dataInicio: true, criadoPor: { select: { nome: true } },
         atividades: { where: { status: { not: "CANCELADA" }, dataAgendada: { not: null } }, orderBy: { dataAgendada: "asc" }, take: 1, select: { dataAgendada: true } },
       },
     }),
@@ -141,8 +143,11 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
     const os = rotuloDaOs(x.numero); // QA-17: "OS-1288", nunca "OS OS-1288"
     // A data de agendamento junto da descrição (é por ela que o filtro de período acha a OS)
     const detalhe = [agendadaPara(x), x.descricao].filter(Boolean).join(" · ") || null;
-    ev.push(x.origem === "PORTAL_CLIENTE"
-      ? { id: `os-criada-${x.id}`, tipo: "portal", titulo: `Cliente abriu a ${os} pelo portal`, detalhe, quando: x.criadoEm, href }
+    // QA-24/QA-31: pelo QR ou pelo portal (o título já diz o canal) e o nome de quem pediu, quando se sabe;
+    // nunca o gestor gravado como criadoPor (lib/os/quem-abriu)
+    const doCliente = tituloAberturaCliente(os, x);
+    ev.push(doCliente
+      ? { id: `os-criada-${x.id}`, tipo: "portal", titulo: doCliente, detalhe, quando: x.criadoEm, href, autor: nomeDoSolicitante(x) ?? undefined }
       : x.origem === "WHATSAPP"
       ? { id: `os-criada-${x.id}`, tipo: "os", titulo: `${os} aberta pelo WhatsApp`, detalhe, quando: x.criadoEm, href, autor: x.criadoPor?.nome }
       : { id: `os-criada-${x.id}`, tipo: "os", titulo: `${os} criada`, detalhe, quando: x.criadoEm, href, autor: x.criadoPor?.nome });

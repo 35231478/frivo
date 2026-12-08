@@ -210,14 +210,17 @@ describe("abas e histórico automático", () => {
     expect($("[data-periodo-historico]")).toBeTruthy();
     expect($("[data-periodo-limpar]")).toBeNull();
 
-    await digitar($("[data-periodo-de]"), "2026-12-01");
+    // O campo de data da casa (InputData, dd/mm/aaaa): nenhum campo nativo de data nas telas (tema 6)
+    const de = () => $("[data-periodo-de] input[data-input-data]");
+    const ate = () => $("[data-periodo-ate] input[data-input-data]");
+    await digitar(de(), "01/12/2026");
     expect(chamadas.at(-1)!.url).toBe("/api/clientes/cl1/historico?periodoDe=2026-12-01");
     expect(txt($("[data-historico-vazio-periodo]"))).toBe("Nada registrado neste período.");
     expect($("[data-historico-vazio]")).toBeNull();
     expect($("[data-periodo-historico]")).toBeTruthy();
 
-    await digitar($("[data-periodo-de]"), "2026-11-01");
-    await digitar($("[data-periodo-ate]"), "2026-11-30");
+    await digitar(de(), "01/11/2026");
+    await digitar(ate(), "30/11/2026");
     expect(chamadas.at(-1)!.url).toBe("/api/clientes/cl1/historico?periodoDe=2026-11-01&periodoAte=2026-11-30");
     expect($$("[data-evento]").length).toBe(1);
     // "Carregar mais" continua dentro do período
