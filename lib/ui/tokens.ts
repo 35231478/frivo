@@ -68,6 +68,8 @@ export const escalaOk = {
 export const corDado = {
   azul: acento.DEFAULT, azulForte: "#1D4ED8", verde: status.ok.DEFAULT, roxo: "#6D28D9", ambar: status.atencao.DEFAULT, amarelo: "#A16207",
   vermelho: status.atrasado.DEFAULT, rosa: "#BE185D", ciano: "#0F766E", indigo: "#4338CA", cinza: status.previsto.DEFAULT,
+  // P-14: dois tons a mais para a paleta do tipo de OS (lib/os/cor-tipo-os.ts), que não usa verde, vermelho nem âmbar
+  marinho: "#1E3A8A", fucsia: "#A21CAF",
 } as const;
 
 /**

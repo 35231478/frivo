@@ -117,6 +117,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/contratos", icone: FileText, label: "Contratos" },
           { href: "/contratos/reajustes", icone: TrendingUp, label: "Reajustes", modulo: "contratos", acao: "editar" },
           { href: "/leads-site", icone: Globe, label: "Leads do site" },
+          // Licitações, fase 1: certidões e documentos da empresa com validade; só com o módulo ligado (rotaDesligada)
+          { href: "/documentos-empresa", icone: FileBadge, label: "Documentos da empresa" },
           // Licitações, fase 1: o quadro dos editais; só com o módulo ligado (rotaDesligada)
           { href: "/licitacoes", icone: Gavel, label: "Licitações" },
         ],

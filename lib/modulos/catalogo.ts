@@ -322,6 +322,16 @@ const OPCIONAIS: ModuloCatalogo[] = [
     permissoes: [["atendimento"]],
   },
 
+  // ── Documentos da empresa (Licitações, fase 1): o cofre com validade. Nasce DESLIGADO; é a primeira peça do
+  // módulo de Licitações e também anda sozinho (a empresa que só quer o aviso de vencimento das certidões).
+  {
+    id: "documentosEmpresa", nome: "Documentos da empresa", icone: "FileBadge", categoria: "comercial", gateAtivo: true, padraoDesligado: true,
+    descricao: "Certidões, contrato social, balanços e alvarás com validade, e o aviso antes de vencer.",
+    aoDesligar: "Os documentos guardados ficam; só a lista e os avisos de vencimento somem até religar.",
+    rotas: ["/documentos-empresa", "/api/documentos-empresa"],
+    permissoes: [["documentosEmpresa"]],
+  },
+
   // ── Licitações (fase 1): o quadro e o cartão de cada licitação. Nasce DESLIGADO; anda sozinho (sem vocabulário de
   // ramo) e pode ser vendido a quem não usa o resto do Frivo. A permissão é "licitacao" (ver lib/permissoes).
   {

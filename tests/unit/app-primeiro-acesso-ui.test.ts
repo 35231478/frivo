@@ -309,10 +309,11 @@ describe("A13 — Perfil › Primeiro acesso", () => {
     await clicar($("[data-linha-perfil='acesso']"));
     await ate(() => !!$("[data-tela-primeiro-acesso]"), "a tela");
     const situacao = (i: string) => $(`[data-item-primeiro-acesso='${i}']`)?.getAttribute("data-situacao") ?? null;
+    // P-01: a configuração de fábrica é "Só na chegada": a localização vai para os recomendados
     expect([...document.querySelectorAll("[data-grupo-primeiro-acesso='Obrigatórios'] [data-item-primeiro-acesso]")].map((b) => b.getAttribute("data-item-primeiro-acesso")))
-      .toEqual(["dados", "senha", "assinatura", "localizacao", "camera", "lgpd"]);
+      .toEqual(["dados", "senha", "assinatura", "camera", "lgpd"]);
     expect([...document.querySelectorAll("[data-grupo-primeiro-acesso='Recomendados'] [data-item-primeiro-acesso]")].map((b) => b.getAttribute("data-item-primeiro-acesso")))
-      .toEqual(["notificacoes", "instalar", "foto"]); // sem Pix: sem comissão nem reembolso
+      .toEqual(["localizacao", "notificacoes", "instalar", "foto"]); // sem Pix: sem comissão nem reembolso
     expect(situacao("dados")).toBe("falta");
     expect(situacao("senha")).toBe("feito");
     expect(situacao("assinatura")).toBe("feito");
