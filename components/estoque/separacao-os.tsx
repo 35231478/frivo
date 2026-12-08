@@ -14,6 +14,7 @@ import { avisoSaldoSeparacao, LABEL_SITUACAO_MATERIAL, LABEL_SITUACAO_SEPARACAO,
 import type { MaterialSeparacaoTela, SeparacaoDaOs } from "@/lib/estoque/separacao-server";
 import { TOM_SITUACAO_MATERIAL, TOM_SITUACAO_SEPARACAO } from "@/components/os/os-separacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { ProdutosForaSeparacao } from "@/components/estoque/produtos-fora-separacao";
 
 /**
  * Estoque E4.1 — a tela de separação de UMA OS: os materiais (inclusos e peças: tudo que é físico), a quantidade
@@ -125,6 +126,8 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> {erro}
         </div>
       )}
+
+      <ProdutosForaSeparacao produtos={dados.produtosFora ?? []} linkOs={podeVerOs ? `/ordens/${os.id}?aba=comercial` : null} />
 
       {materiais.length === 0 ? (
         <div className="card py-12 text-center" data-lista-vazia>

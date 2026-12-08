@@ -11,8 +11,9 @@ import { cn, formatarDataHora } from "@/lib/utils";
 import { arred, formatarQtd } from "@/lib/estoque/regras";
 import {
   aDevolver as aDevolverDe, LABEL_SITUACAO_MATERIAL, LABEL_SITUACAO_SEPARACAO, resumoSeparacao, situacaoDoMaterial,
-  type EstadoSeparacao, type MaterialSeparavel, type ResumoSeparacao, type SituacaoMaterial, type SituacaoSeparacao,
+  type EstadoSeparacao, type MaterialSeparavel, type ProdutoForaDaSeparacao, type ResumoSeparacao, type SituacaoMaterial, type SituacaoSeparacao,
 } from "@/lib/estoque/separacao";
+import { ProdutosForaSeparacao } from "@/components/estoque/produtos-fora-separacao";
 
 /**
  * Estoque E4.1/E4.2 — o material da OS dentro da central (aba Materiais & Compras): o que foi separado (parcial/total)
@@ -65,8 +66,10 @@ const paraNumero = (v: string) => { const t = v.trim().replace(/\./g, "").replac
 /** Material que ainda aceita consumo: tem produto e não está consumido/devolvido */
 const aceitaConsumo = (m: MaterialDaOs) => !!m.produtoId && m.estadoSeparacao !== "CONSUMIDO" && m.estadoSeparacao !== "DEVOLVIDO";
 
-export function OsSeparacao({ osId, materiais: iniciais, resumo: resumoInicial, podeSeparar, podeConsumir = false, finalizada = false, cancelada = false, exigirPrestacao = false, temEstoque = true, onMudou }: {
+export function OsSeparacao({ osId, materiais: iniciais, resumo: resumoInicial, podeSeparar, podeConsumir = false, finalizada = false, cancelada = false, exigirPrestacao = false, temEstoque = true, produtosFora = [], onIrComercial, onMudou }: {
   osId: string; materiais: MaterialDaOs[]; resumo: ResumoSeparacao; podeSeparar: boolean;
+  /** QA-38: produtos do catálogo nos itens, fora de um serviço (não entram na separação; só com Estoque) */
+  produtosFora?: ProdutoForaDaSeparacao[]; onIrComercial?: () => void;
   podeConsumir?: boolean; finalizada?: boolean; cancelada?: boolean; exigirPrestacao?: boolean;
   /**
    * A empresa tem o módulo Estoque? (Loja de Módulos). Sem ele NÃO existe separação, reserva nem
@@ -187,6 +190,8 @@ export function OsSeparacao({ osId, materiais: iniciais, resumo: resumoInicial, 
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> {erro}
         </div>
       )}
+
+      {temEstoque && <ProdutosForaSeparacao produtos={produtosFora} onIrComercial={onIrComercial} />}
 
       {materiais.length === 0 ? (
         <p className="text-sm text-ink-muted" data-sem-materiais>Esta OS não tem material nos itens: nada a separar.</p>
