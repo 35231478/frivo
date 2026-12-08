@@ -28,7 +28,7 @@ export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FA
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio";
+export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -84,6 +84,10 @@ export interface DadosPendencias {
     /** Leva 05/12 (R2): clientes sem contato marcado para receber relatório, com OS concluída esperando o envio
      * (o primeiro deles, e o nome quando é um só) */
     relatoriosSemContato?: number; relatorioSemContatoClienteId?: string | null; relatorioSemContatoCliente?: string | null;
+    /** Licitações, fase 1: documento da empresa vencendo (nos dias de aviso dela) e vencido; o mais urgente de cada
+     * (só com o módulo "Documentos da empresa" ligado) */
+    documentosVencendo?: number; documentosVencidos?: number;
+    documentoVencendo?: AvisoDoDocumento | null; documentoVencido?: AvisoDoDocumento | null;
     /** OS esperando a conferência dos materiais (a fila; uma só: ela) */
     materiaisAConferir?: number; materialAConferirOsId?: string | null;
     /** Pedido da sessão App: OS com "Cheguei" que não avisou o cliente e sem "Ciente" (a mais recente) */
@@ -104,6 +108,11 @@ export interface AvisoDaArt { artId: string; itemId: string | null; clienteNome:
 /** O toque leva às ARTs: uma só, aberta na gaveta (com o botão do WhatsApp); várias, a lista */
 const hrefDaArt = (n: number, a: AvisoDaArt | null | undefined) => (n === 1 && a ? `/arts?art=${encodeURIComponent(a.artId)}` : "/arts");
 const detalheDaArt = (n: number, a: AvisoDaArt | null | undefined) => (n === 1 && a ? `ART ${a.numero} · ${a.clienteNome}` : null);
+
+/** O documento da empresa mais urgente (o mesmo de lib/documentos-empresa/servidor › AvisoDocumento) */
+export interface AvisoDoDocumento { id: string; nome: string; dias: number }
+export const URL_DOCUMENTOS_EMPRESA = "/documentos-empresa";
+const detalheDoDocumento = (n: number, a: AvisoDoDocumento | null | undefined) => (n === 1 && a ? a.nome : null);
 
 export interface ItemPendencia {
   id: IdPendencia;
@@ -278,6 +287,16 @@ export const PENDENCIAS = {
     area: "comercial", rotulo: "Orçamento a fazer", tom: "atencao", icone: "orcamento", escopo: "orcamentosAFazer",
     valor: (d) => d.orcamentosAFazer ?? 0,
     href: (d) => umOuLista(d.orcamentosAFazer ?? 0, d.orcamentoAFazerOsId ?? null, (id) => `/ordens/${id}`, URL_ORCAMENTOS_A_FAZER),
+  },
+  documentosEmpresaVencidos: {
+    area: "comercial", rotulo: "Documento da empresa vencido", tom: "atrasado", icone: "documento", escopo: "documentosEmpresa",
+    valor: (d) => d.foraDoNumero?.documentosVencidos ?? 0, href: () => URL_DOCUMENTOS_EMPRESA,
+    detalhe: (d) => detalheDoDocumento(d.foraDoNumero?.documentosVencidos ?? 0, d.foraDoNumero?.documentoVencido),
+  },
+  documentosEmpresaVencendo: {
+    area: "comercial", rotulo: "Documento da empresa vencendo", tom: "atencao", icone: "documento", escopo: "documentosEmpresa",
+    valor: (d) => d.foraDoNumero?.documentosVencendo ?? 0, href: () => URL_DOCUMENTOS_EMPRESA,
+    detalhe: (d) => detalheDoDocumento(d.foraDoNumero?.documentosVencendo ?? 0, d.foraDoNumero?.documentoVencendo),
   },
   pedidosCliente: {
     area: "financeiro", rotulo: "Aguardando pedido do cliente", tom: "atencao", icone: "pedidoCliente", escopo: "pedidosCliente",
