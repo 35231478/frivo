@@ -8,7 +8,7 @@ import {
   dataSchema, ehDiaUtil, feriadosNacionais, nomeDaData, proximaDoCartao, quandoDe, situacaoData, somarDiasUteis, venceAntesDaSessao,
 } from "@/lib/licitacoes/datas";
 import { escopoDoSino } from "@/lib/alertas/sino";
-import { montarPermissoes } from "@/lib/permissoes";
+import { montarPermissoes, type Acao } from "@/lib/permissoes";
 
 /** 10/03/2027 (quarta), 12:00 em Brasília */
 const AGORA = new Date("2027-03-10T15:00:00.000Z");
@@ -97,7 +97,7 @@ describe("documento antes da sessão e o sino", () => {
   });
 
   it("o aviso vai para quem vê Licitações (nunca o escopo do técnico); o do documento pede ver os dois", () => {
-    const e = (p: Record<string, string[]>, restrito = false) => {
+    const e = (p: Record<string, Acao[]>, restrito = false) => {
       const x = escopoDoSino({ permissoes: montarPermissoes(p), role: "OPERADOR", restrito });
       return [x.licitacoes, x.licitacoesDocumentos];
     };
