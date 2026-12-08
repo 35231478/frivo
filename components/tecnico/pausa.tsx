@@ -222,7 +222,7 @@ export function ModalPausar({ r, x, registrar, onFechar, aoPausar }: {
         </label>
         <BotaoDitar valor={observacao} onChange={(t) => setObservacao(t.slice(0, OBSERVACAO_MAX))} rotulo={escolhido?.pedeTexto ? "motivo da pausa" : "observação da pausa"} />
         <div className="space-y-2">
-          {foto ? <Miniatura src={foto} alt="foto da pausa" pendente onRemover={() => setFoto(null)} /> : <BotaoFoto rotulo="Foto (opcional)" onFoto={setFoto} />}
+          {foto ? <Miniatura src={foto} alt="foto da pausa" pendente onRemover={() => setFoto(null)} /> : <BotaoFoto onde="pausa" rotulo="Foto (opcional)" onFoto={setFoto} />}
         </div>
         {/* g2-31: o botão principal padrão, fixo no rodapé da folha (antes, preto e abaixo da dobra) */}
         <div className="sticky bottom-0 -mx-1 px-1 pt-2 pb-1 bg-white space-y-1" data-rodape-pausar>
