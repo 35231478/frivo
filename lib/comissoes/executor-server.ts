@@ -32,8 +32,13 @@ const chaveDaUnidade = (u: { atividadeId: string | null; equipamentoId: string |
 
 const travarEmpresa = (tx: Prisma.TransactionClient, empresaId: string) => tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`comissoes:${empresaId}`}))`;
 
-/** Prefixo do "usuário" de quem não tem login: entra na divisão (a parte dele não vai para os colegas), mas não recebe */
+/**
+ * Prefixo do "usuário" de quem não tem login. QA-59: quem não tem login NÃO recebe e por isso NÃO entra na divisão.
+ * Antes ele entrava na conta e a parte dele sumia (Rafael com login e Diego sem: R$ 42,50 pagos de R$ 85,00).
+ * Agora a regra divide só entre quem recebe; a tela de Comissões e o fechamento dizem quem está de fora.
+ */
 const SEM_LOGIN = "sem-login:";
+export const ehSemLogin = (usuarioId: string | null | undefined) => !usuarioId || usuarioId.startsWith(SEM_LOGIN);
 
 /**
  * Cada colaborador da atividade como participante da divisão: o usuário (login) pelo e-mail — o mesmo vínculo da
@@ -53,6 +58,20 @@ async function participantesDosTecnicos(db: Prisma.TransactionClient, empresaId:
 }
 
 /** As OS que entram na conta: as do filtro; ou as que já têm comissão do técnico e as que mexeram na janela */
+/**
+ * QA-59: os colaboradores sem login ativo (o mesmo vínculo pelo e-mail da divisão): não recebem comissão de técnico
+ * nem entram na divisão. Sem `ids`, os colaboradores ativos da empresa.
+ */
+export async function tecnicosSemLogin(empresaId: string, ids?: string[]): Promise<{ id: string; nome: string }[]> {
+  if (ids && !ids.length) return [];
+  const tecnicos = await prisma.tecnico.findMany({ where: { empresaId, ...(ids ? { id: { in: ids } } : { ativo: true }) }, orderBy: { nome: "asc" }, select: { id: true, nome: true, email: true } });
+  const emails = [...new Set(tecnicos.map((t) => (t.email ?? "").trim().toLowerCase()).filter(Boolean))];
+  const usuarios = emails.length ? await prisma.usuario.findMany({ where: { empresaId, ativo: true, email: { in: emails, mode: "insensitive" } }, select: { email: true } }) : [];
+  const comLogin = new Set(usuarios.map((u) => u.email.trim().toLowerCase()));
+  return tecnicos.filter((t) => !t.email || !comLogin.has(t.email.trim().toLowerCase())).map((t) => ({ id: t.id, nome: t.nome }));
+}
+export const colaboradoresSemLogin = async (empresaId: string) => (await tecnicosSemLogin(empresaId)).map((t) => t.nome);
+
 async function osDaConta(db: Prisma.TransactionClient, empresaId: string, filtro: { osIds?: string[]; usuarioId?: string }, agora: Date): Promise<string[]> {
   if (filtro.osIds) return filtro.osIds;
   let tecnicoId: string | null = null;
@@ -196,7 +215,8 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
       const porUsuario = new Map<string, Participante>();
       for (const id of ids) {
         const p = pessoas.get(id);
-        if (!p) continue;
+        // QA-59: sem login não recebe, então não divide (a parte vai para quem recebe)
+        if (!p || ehSemLogin(p.usuarioId)) continue;
         const ja = porUsuario.get(p.usuarioId);
         // O mesmo login em dois cadastros de colaborador: uma pessoa só na divisão, com as horas somadas
         if (ja) { if (ja.tecnicoId !== id) ja.horas = (ja.horas ?? 0) + horasDe(id, atividadeId); continue; }
@@ -211,7 +231,7 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
     }
     if (c.regras.length) for (const u of unidades) {
       for (const k of comissoesDaUnidade(u, participantesDe(u.atividadeId), c.regras, c.liquida)) {
-        if (k.participante.usuarioId.startsWith(SEM_LOGIN)) continue; // sem login não recebe (e a parte dele não muda de dono)
+        if (ehSemLogin(k.participante.usuarioId)) continue; // defesa: participantesDe já tira quem não tem login
         const chave = chaveDoExecutor(os.id, u, k.participante.usuarioId);
         desejadas.set(chave, {
           empresaId: c.empresaId, orcamentoId: null, ordemServicoId: os.id, atividadeId: u.atividadeId, equipamentoId: u.equipamentoId, chave,

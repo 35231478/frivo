@@ -215,14 +215,37 @@ describe.skipIf(!URL_PG)("COM-2A — comissão do técnico (PostgreSQL real)", (
     await prisma.comissaoRegra.update({ where: { id: "rTodos" }, data: { divisao: "IGUAL" } });
   });
 
-  it("OS sem equipamento: a linha inteira, na conclusão, para os técnicos; o técnico sem login fica de fora", async () => {
+  it("OS sem equipamento: a linha inteira, na conclusão, para os técnicos; o técnico sem login fica de fora da divisão (QA-59)", async () => {
     const osL = await novaOs({ valor: 200, tecnicos: ["tCarlos", "tSemLogin"] });
     await sincronizar([osL]);
     expect(await doOs(osL)).toEqual([]); // ainda aberta
     await prisma.ordemServico.update({ where: { id: osL }, data: { status: "CONCLUIDA", dataConclusao: haDias(1) } });
     await sincronizar([osL]);
-    // 10% de R$ 200 = R$ 20; o colega sem login não recebe (e a parte dele não vai para o Carlos)
-    expect((await doOs(osL)).map((c: any) => [c.beneficiarioNome, r2(c.valor), Number(c.parte), c.equipamentoId])).toEqual([["Carlos Técnico", 10, 0.5, null]]);
+    // 10% de R$ 200 = R$ 20. O colega sem login não recebe e por isso não divide: o Carlos fica com os R$ 20
+    // (antes a metade do colega sumia: o Carlos recebia R$ 10 e ninguém recebia os outros R$ 10)
+    expect((await doOs(osL)).map((c: any) => [c.beneficiarioNome, r2(c.valor), Number(c.parte), c.equipamentoId])).toEqual([["Carlos Técnico", 20, 1, null]]);
+  });
+
+  it("QA-59: 'para quem executou' com o executor sem login: vai para quem estava junto e tem login", async () => {
+    await prisma.comissaoRegra.update({ where: { id: "rTodos" }, data: { divisao: "POR_EXECUTOR", divisaoCargos: null } });
+    try {
+      const osX = await novaOs({ tecnicos: ["tCarlos", "tSemLogin"], equipamentos: [{ id: "q5", feito: true, feitoPor: "tSemLogin" }] });
+      await sincronizar([osX]);
+      const cs = await doOs(osX);
+      expect(cs.map((c: any) => c.beneficiarioNome)).toEqual(["Carlos Técnico"]);
+      expect(Number(cs[0].parte)).toBe(1);
+    } finally {
+      await prisma.comissaoRegra.update({ where: { id: "rTodos" }, data: { divisao: "IGUAL" } });
+    }
+  });
+
+  it("QA-59: a tela de Comissões e a prévia do fechamento sabem quem não tem login", async () => {
+    const { tecnicosSemLogin, colaboradoresSemLogin } = await import("@/lib/comissoes/executor-server");
+    expect((await tecnicosSemLogin("e1", ["tCarlos", "tSemLogin"])).map((t) => t.id)).toEqual(["tSemLogin"]);
+    expect(await colaboradoresSemLogin("e1")).toContain((await prisma.tecnico.findUnique({ where: { id: "tSemLogin" }, select: { nome: true } }))!.nome);
+    expect(await colaboradoresSemLogin("e1")).not.toContain("Carlos Técnico");
+    // Outra empresa não aparece
+    expect(await tecnicosSemLogin("e2", ["tSemLogin"])).toEqual([]);
   });
 
   it("RETORNO no mesmo equipamento: abre a revisão e segura a liberação; ESTORNAR estorna; quem registrou o problema não entra", async () => {

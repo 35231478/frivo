@@ -852,8 +852,8 @@ export const MSG_REFERENCIA = "Pessoa, cargo ou serviço não encontrado nesta e
 
 /** A tela de Comissões: as regras (com os nomes), a configuração da empresa e as opções dos seletores */
 export async function telaDeComissoes(empresaId: string) {
-  const { tetosDaEmpresa } = await import("./executor-server");
-  const [regras, cfg, pessoas, cargos, servicos, tiposOs, tiposRetorno, tetos] = await Promise.all([
+  const { tetosDaEmpresa, colaboradoresSemLogin } = await import("./executor-server");
+  const [regras, cfg, pessoas, cargos, servicos, tiposOs, tiposRetorno, tetos, semLogin] = await Promise.all([
     prisma.comissaoRegra.findMany({
       where: { empresaId }, orderBy: [{ ativo: "desc" }, { criadoEm: "asc" }],
       select: {
@@ -868,6 +868,7 @@ export async function telaDeComissoes(empresaId: string) {
     prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     prisma.desempenhoTipoRetorno.findMany({ where: { empresaId }, select: { tipoOsId: true } }),
     tetosDaEmpresa(empresaId),
+    colaboradoresSemLogin(empresaId),
   ]);
   const categorias = [...new Set(servicos.map((s) => s.categoria?.trim()).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "pt-BR"));
   return {
@@ -888,6 +889,8 @@ export async function telaDeComissoes(empresaId: string) {
     },
     opcoes: { pessoas, cargos, servicos: servicos.map((s) => ({ id: s.id, nome: s.nome })), categorias, tiposOs },
     tetos,
+    // QA-59: quem não tem login não recebe comissão de técnico nem entra na divisão
+    semLogin,
   };
 }
 

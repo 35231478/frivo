@@ -20,6 +20,7 @@ import { gerarCsv } from "@/lib/folha/planilha";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { comissoesDoMes, empresaUsaComissao, lancamentosDoTeto, movimentosAbertos, sincronizarComissoes, tetosAtivos, type ExcedenteDoMes } from "@/lib/comissoes/servidor";
 import { dataDoVencimento, lerVencimento, VENCIMENTO_PADRAO, type VencimentoFechamento } from "@/lib/comissoes/regras";
+import { tecnicosSemLogin } from "@/lib/comissoes/executor-server";
 import { competenciaAtual, competenciaCurta } from "./regras";
 import { ErroDesempenho, type Ator } from "./erros";
 import {
@@ -142,6 +143,9 @@ async function folhaAoVivo(empresaId: string, competencia: string, o: { ativo: b
     folha = folhaComComissoes(folha, doMes.pessoas);
     idsComissao = doMes.ids;
     excedentes = doMes.excedentes;
+    // QA-59: quem não tem login aparece marcado (não recebe comissão de técnico), em vez de um R$ 0,00 sem motivo
+    const semLogin = new Set((await tecnicosSemLogin(empresaId, [...new Set(folha.linhas.map((l) => l.tecnicoId).filter(Boolean) as string[])])).map((t) => t.id));
+    if (semLogin.size) folha = { ...folha, linhas: folha.linhas.map((l) => (l.tecnicoId && semLogin.has(l.tecnicoId) ? { ...l, semLogin: true } : l)) };
   }
   return { painel, pendentes, folha, idsComissao, excedentes };
 }

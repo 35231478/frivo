@@ -40,6 +40,8 @@ export interface LinhaFolha {
   comissao?: number;
   /** COM-1: a conta a pagar gerada ao fechar (bônus + comissão) */
   contaPagarId?: string | null;
+  /** QA-59: o colaborador não tem login, então não recebe comissão de técnico (só na prévia, não é gravado) */
+  semLogin?: boolean;
 }
 export interface Folha {
   linhas: LinhaFolha[];
