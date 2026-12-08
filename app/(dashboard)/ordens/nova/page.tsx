@@ -161,9 +161,17 @@ export default function NovaOrdemPage() {
   useEffect(() => {
     if (!clienteId) { setUnidades([]); setContratos([]); return; }
     setCarregandoUnidades(true);
-    fetch(`/api/unidades?clienteId=${clienteId}`).then((r) => r.json()).then((d) => setUnidades(Array.isArray(d) ? d : [])).catch(() => {})
+    let vivo = true;
+    fetch(`/api/unidades?clienteId=${clienteId}`).then((r) => r.json()).then((d) => {
+      if (!vivo) return; // trocou de cliente no meio: a lista do anterior não vale
+      const lista: UnidadeItem[] = Array.isArray(d) ? d : [];
+      setUnidades(lista);
+      // QA-44: cliente com um local só: ele já vem escolhido (o que veio da URL ou da solicitação continua valendo)
+      if (lista.length === 1) setForm((f) => (f.unidadeId ? f : { ...f, unidadeId: lista[0].id }));
+    }).catch(() => {})
       .finally(() => setCarregandoUnidades(false));
     if (temContratos) fetch(`/api/contratos?clienteId=${clienteId}`).then((r) => r.json()).then(setContratos).catch(() => {});
+    return () => { vivo = false; };
   }, [clienteId, temContratos]);
 
   useEffect(() => {
