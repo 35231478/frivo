@@ -1,0 +1,23 @@
+-- "AGRUPA ADICIONAIS NA FATURA" NO CONTRATO (pedido do Edione em 07/12: a opção sai do cliente e vai para o contrato).
+--
+--   "contratos"."agrupa_adicionais"  BOOLEAN, NULO por padrão. Nulo = o contrato ainda não tem o campo: o faturamento
+--                                    lê o "Agrupa adicionais na fatura" do cliente (lib/faturamento/agrupa-adicionais.ts).
+--                                    Preenchido, vale o do contrato.
+--
+-- A coluna nasce VAZIA em todos os contratos: o faturamento continua exatamente como hoje (vale o do cliente).
+-- A cópia dos valores do cliente para os contratos é OUTRO arquivo, que não roda junto com este:
+--   prisma/sql/2027-05-01_contrato_agrupa_adicionais_copiar.sql
+--
+-- ADITIVO e IDEMPOTENTE (pode rodar mais de uma vez). Nenhum UPDATE, nenhum DELETE, nenhum INSERT, nenhum enum,
+-- nenhuma coluna removida. A coluna do cliente ("clientes"."agrupa_adicionais") continua. Não usa `prisma migrate`.
+--
+-- Conferência ANTES (a coluna ainda não existe: dá 0):
+--   SELECT count(*) FROM information_schema.columns WHERE table_name = 'contratos' AND column_name = 'agrupa_adicionais';
+--
+-- Conferência DEPOIS (a coluna existe, aceita nulo e está vazia em todos):
+--   SELECT is_nullable, column_default FROM information_schema.columns WHERE table_name = 'contratos' AND column_name = 'agrupa_adicionais';
+--   SELECT count(*) AS preenchidos FROM contratos WHERE agrupa_adicionais IS NOT NULL;
+--
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/sql/2027-05-01_contrato_agrupa_adicionais.sql
+
+ALTER TABLE "contratos" ADD COLUMN IF NOT EXISTS "agrupa_adicionais" BOOLEAN;
