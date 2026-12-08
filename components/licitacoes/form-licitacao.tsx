@@ -40,13 +40,14 @@ export function FormLicitacao({ inicial, pessoas, onSalvo, onCancelar }: {
   const [removerArquivo, setRemoverArquivo] = useState(false);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erro, setErro] = useState("");
-  const [problemaSessao, setProblemaSessao] = useState<string | null>(null);
+  const [horaRuim, setHoraRuim] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const mudar = <K extends keyof ValoresLicitacao>(k: K, x: ValoresLicitacao[K]) => setV((a) => ({ ...a, [k]: x }));
 
   async function salvar() {
-    if (problemaSessao) { setErros({ sessaoEm: problemaSessao }); return; }
-    setOcupado(true); setErro(""); setErros({});
+    setErros({});
+    if (horaRuim) { setErro(horaRuim); return; }
+    setOcupado(true); setErro("");
     const f = new FormData();
     for (const k of ["numero", "orgao", "objeto", "modalidade", "regulamento", "portal", "linkEdital", "valorEstimado", "valorProposta", "responsavelId", "observacao"] as const) f.set(k, v[k]);
     f.set("sessaoEm", paraLocalBR(v.sessaoEm));
@@ -84,7 +85,7 @@ export function FormLicitacao({ inicial, pessoas, onSalvo, onCancelar }: {
           </Select>
         </Campo>
         <Campo rotulo="Sessão" erro={erros.sessaoEm}>
-          <InputDataHora value={v.sessaoEm} onChange={(iso) => mudar("sessaoEm", iso)} onProblema={setProblemaSessao} aria-label="Sessão" />
+          <InputDataHora value={v.sessaoEm} onChange={(iso) => mudar("sessaoEm", iso)} onProblema={setHoraRuim} aria-label="Sessão" />
         </Campo>
         {!v.id ? (
           <Campo rotulo="Etapa" erro={erros.etapa}>
