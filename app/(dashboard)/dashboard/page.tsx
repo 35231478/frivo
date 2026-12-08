@@ -7,8 +7,6 @@ import { aplicarPreferencia, blocosPermitidos, COOKIE_DASHBOARD, lerPreferencia,
 import { carregarBlocos, type DadosBloco } from "@/lib/dashboard/dados";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
-import { nomeDaEmpresa } from "@/lib/empresa/nome";
-import { partesBR } from "@/lib/fuso";
 import { cn } from "@/lib/utils";
 import { PersonalizarDashboard } from "@/components/dashboard/personalizar-dashboard";
 import { BlocoComErro } from "@/components/dashboard/ui";
@@ -26,7 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = { title: "Painel" };
 
 const ICONES: Record<BlocoId, LucideIcon> = {
   operacional: ClipboardList, "os-do-dia": HardHat, solicitacoes: Headset, agenda: CalendarDays,
@@ -49,9 +47,6 @@ function renderizar<K extends BlocoId>(id: K, d: DadosBloco[K], temQr: boolean) 
   }
 }
 
-const DIAS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
-const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-
 export default async function DashboardPage() {
   const session = await auth();
   const user = session!.user!;
@@ -61,7 +56,7 @@ export default async function DashboardPage() {
   // Blocos que o perfil pode ver, na ordem/visibilidade escolhidas pelo usuário (cookie deste navegador)
   const pref = lerPreferencia((await cookies()).get(COOKIE_DASHBOARD)?.value);
   // Os módulos que a empresa desligou somem do dashboard (que é núcleo) junto com o menu
-  const [desligados, empresaNome] = await Promise.all([modulosDesligados(user.empresaId), nomeDaEmpresa(user.empresaId)]);
+  const desligados = await modulosDesligados(user.empresaId);
   // O-6 (PR C): o bloco Obras em andamento só existe para a empresa que tem obra
   const permitidos = blocosPermitidos(permissoes, user.role, desligados);
   const temObra = permitidos.some((b) => b.id === "obras") && (await prisma.projeto.count({ where: { empresaId: user.empresaId, ativo: true } })) > 0;
@@ -75,23 +70,13 @@ export default async function DashboardPage() {
   const podeConfigurar = podeVer("configuracoes", "gerenciar");
   const implantacao = podeConfigurar ? await carregarImplantacao(user.empresaId).catch(() => null) : null;
 
-  const { ano, mes, dia, hora } = partesBR();
-  const saudacao = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
-  const semana = new Date(Date.UTC(ano, mes, dia)).getUTCDay();
-  const primeiroNome = (user.name ?? "").split(" ")[0];
-
   return (
     <div className="space-y-5">
       {/* Hotfix push: o convite para ativar os avisos neste computador (some depois de ativar) */}
       <ConviteNotificacoes />
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="page-title">{primeiroNome ? `${saudacao}, ${primeiroNome}` : "Dashboard"}</h1>
-          <p className="page-subtitle first-letter:uppercase">
-            {/* O nome vem da sessão (nome fantasia no login): empresa nova ainda sem ele não deixa o "·" pendurado */}
-            {DIAS[semana]}, {dia} de {MESES[mes]}{empresaNome ? ` · ${empresaNome}` : ""}
-          </p>
-        </div>
+      {/* Anotação do Edione (07/12): sem saudação e sem texto; o painel abre direto nos indicadores */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="page-title" data-painel-titulo>Painel</h1>
         {todos.length > 0 && (
           <PersonalizarDashboard
             blocos={todos.map((b) => ({ id: b.id, titulo: b.titulo, descricao: b.descricao }))}

@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { MessageCircle, MessageSquare, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { Dica } from "@/components/ui/dica";
-import { Modal } from "@/components/ui/modal";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { chaveVisto, novosComentarios, ordenarComentarios, ROTULO_PAPEL, TEXTO_MAX, type ComentarioTela } from "@/lib/tecnico/comentarios";
@@ -34,7 +32,7 @@ export function quandoCurto(iso: string, agora: number): string {
 
 /**
  * O contador do ícone de comentários no topo da OS: os novos (do escritório, depois do "visto" deste aparelho) e o
- * total. `releitura` muda quando a folha fecha (abrir a conversa marca como visto).
+ * total. `releitura` muda quando o "visto" pode ter mudado (P-09: o Chat aberto pelo ícone avança o "visto" da OS).
  */
 export function useContagemComentarios(x: ExecucaoTela, releitura: unknown): { novos: number; total: number } {
   const { motor } = useTecnico();
@@ -50,32 +48,25 @@ export function useContagemComentarios(x: ExecucaoTela, releitura: unknown): { n
   return { novos: visto === undefined ? 0 : novosComentarios(lista, visto), total: lista.length };
 }
 
-/** O ícone de comentários do topo da OS: o contador e a conversa numa folha (sem sair da OS). */
-export function BotaoComentarios({ x, registrar, className }: { x: ExecucaoTela; registrar: (ops: NovaOperacao[]) => Promise<void>; className?: string }) {
-  const [aberto, setAberto] = useState(false);
-  const { novos, total } = useContagemComentarios(x, aberto);
+/**
+ * O ícone de comentários do topo da OS (e do equipamento): o contador dos novos e, no toque, o Chat já na conversa
+ * desta OS (P-09: antes, uma folha à parte com as mesmas mensagens em outro desenho). O voltar do Chat volta para cá.
+ */
+export function BotaoComentarios({ x, className }: { x: ExecucaoTela; className?: string }) {
+  // A tela volta a montar ao sair do Chat: o contador relê o "visto" que o Chat avançou
+  const { novos, total } = useContagemComentarios(x, null);
   // g2-57: o número só com novos (o total em cinza aparecia sempre, sem nada a ler)
   const n = novos;
   const rotulo = novos ? `Comentários: ${novos === 1 ? "1 novo" : `${novos} novos`}` : total ? `Comentários (${total})` : "Comentários";
   return (
-    <>
-      <button type="button" onClick={() => setAberto(true)} aria-label={rotulo} title={rotulo} data-abrir-comentarios={novos}
-        className={cn("relative inline-flex items-center justify-center rounded-full text-ink active:bg-surface-alt touch-target", className)}>
-        <MessageSquare className="w-6 h-6" aria-hidden />
-        {n > 0 && (
-          <span className={cn("absolute top-0.5 right-0.5 min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold leading-5 text-center", novos ? "bg-acento text-white" : "bg-surface-linha text-ink")}
-            data-contador-comentarios={n}>{n > 99 ? "99+" : n}</span>
-        )}
-      </button>
-      {/* T1 (19): o botão mora na barra fina do topo (dentro do cabeçalho fixo, que tem camada própria): a folha vai
-          para o fim da página, senão ficaria presa na camada do cabeçalho, sob a barra de baixo */}
-      {aberto && createPortal(
-        <Modal aberto folha titulo="Comentários" onFechar={() => setAberto(false)}>
-          <ComentariosDaOs x={x} registrar={registrar} semTitulo />
-        </Modal>,
-        document.body,
+    <button type="button" onClick={() => irPara({ ver: "chat", c: "principal", a: x.atividade.id, daOs: true })} aria-label={rotulo} title={rotulo} data-abrir-comentarios={novos}
+      className={cn("relative inline-flex items-center justify-center rounded-full text-ink active:bg-surface-alt touch-target", className)}>
+      <MessageSquare className="w-6 h-6" aria-hidden />
+      {n > 0 && (
+        <span className={cn("absolute top-0.5 right-0.5 min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold leading-5 text-center", novos ? "bg-acento text-white" : "bg-surface-linha text-ink")}
+          data-contador-comentarios={n}>{n > 99 ? "99+" : n}</span>
       )}
-    </>
+    </button>
   );
 }
 
