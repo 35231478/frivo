@@ -17,7 +17,10 @@ export const decodificarExecutor = (v: string) => ({
   equipeId: v.startsWith("e:") ? v.slice(2) : null,
 });
 
-/** Técnicos ativos (com competência no tipo de OS, quando dado) e equipes ativas */
+/**
+ * Técnicos ativos e equipes ativas; com o tipo de OS, só os técnicos com a competência e só as equipes com alguém que a
+ * tenha (QA-35: antes as equipes vinham todas e o erro só aparecia em outra aba)
+ */
 export function useOpcoesExecutor(tipoOsId?: string | null, ligado = true): OpcoesExecutor & { carregando: boolean } {
   const [o, setO] = useState<OpcoesExecutor>({ tecnicos: [], equipes: [] });
   const [carregando, setCarregando] = useState(ligado);
@@ -28,7 +31,7 @@ export function useOpcoesExecutor(tipoOsId?: string | null, ligado = true): Opco
     const lista = (r: Response) => (r.ok ? r.json() : []);
     Promise.all([
       fetch(`/api/tecnicos${tipoOsId ? `?tipoOsId=${encodeURIComponent(tipoOsId)}` : ""}`).then(lista).catch(() => []),
-      fetch("/api/equipes?resumo=1").then(lista).catch(() => []),
+      fetch(`/api/equipes?resumo=1${tipoOsId ? `&tipoOsId=${encodeURIComponent(tipoOsId)}` : ""}`).then(lista).catch(() => []),
     ]).then(([t, e]) => {
       if (!vivo) return;
       const nomes = (l: unknown) => (Array.isArray(l) ? l.map((x: { id: string; nome: string }) => ({ id: x.id, nome: x.nome })) : []);
