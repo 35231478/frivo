@@ -1,0 +1,192 @@
+/**
+ * Anotação do Edione (varredura operacional, PR 6): as despesas do veículo com vencimento (seguro, IPVA, licenciamento)
+ * geram a conta a pagar pela função do Financeiro e avisam em Pendências X dias antes (padrão 30). Dados fictícios.
+ *   PG_TESTE_URL="postgresql://postgres:postgres@localhost:5432/postgres" npx vitest run tests/unit/veiculo-despesas-vencimento-pg --maxWorkers=1
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { NextRequest } from "next/server";
+import { permissoesTotais } from "@/lib/permissoes";
+import {
+  avisoDoVencimento, contaAcompanhaDocumento, despesaDoDocumento, diasAvisoVeiculo, extrasDoDocumento, lerValorDespesa, rotuloVencendo,
+  VEICULO_AVISO_DIAS_PADRAO,
+} from "@/lib/veiculos/despesas";
+import { PENDENCIAS, itemPendencia, painelDePendencias } from "@/lib/alertas/pendencias";
+
+const URL_PG = process.env.PG_TESTE_URL;
+const SCHEMA = `teste_veic_despesas_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+
+const sessao = vi.hoisted(() => ({ atual: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+vi.setConfig({ testTimeout: 60_000 });
+
+describe("a despesa do documento (puro)", () => {
+  const veiculo = { placa: "ABC1D23", modelo: "Strada" };
+  it("só seguro, IPVA e licenciamento (CRLV), com valor e vencimento", () => {
+    expect(despesaDoDocumento({ tipo: "IPVA", nome: "IPVA 2027", valor: 1234.5, dataVencimento: "2027-01-20" }, veiculo)).toEqual({
+      descricao: "IPVA 2027 · veículo ABC1D23 Strada", fornecedor: "IPVA", valor: 1234.5, vencimento: new Date("2027-01-20"),
+    });
+    expect(despesaDoDocumento({ tipo: "CRLV", nome: "", valor: "180,00", dataVencimento: "2027-03-31" }, veiculo)?.fornecedor).toBe("Licenciamento");
+    expect(despesaDoDocumento({ tipo: "SEGURO", nome: "Apólice", valor: null, dataVencimento: "2027-03-31" }, veiculo)).toBeNull();
+    expect(despesaDoDocumento({ tipo: "SEGURO", nome: "Apólice", valor: 900, dataVencimento: null }, veiculo)).toBeNull();
+    expect(despesaDoDocumento({ tipo: "CNH_MOTORISTA", nome: "CNH", valor: 300, dataVencimento: "2027-03-31" }, veiculo)).toBeNull();
+    expect(despesaDoDocumento({ tipo: "OUTRO", nome: "Outro", valor: 300, dataVencimento: "2027-03-31" }, veiculo)).toBeNull();
+  });
+
+  it("o valor digitado: vírgula, ponto e vazio", () => {
+    expect(lerValorDespesa("1.234,56")).toBe(1234.56);
+    expect(lerValorDespesa("1234.56")).toBe(1234.56);
+    expect(lerValorDespesa("R$ 90")).toBe(90);
+    expect(lerValorDespesa("")).toBeNull();
+    expect(lerValorDespesa("0")).toBeNull();
+    expect(lerValorDespesa("abc")).toBeNull();
+  });
+
+  it("o valor só nos tipos de despesa; a conta só se já era deste veículo", () => {
+    const doVeiculo = new Set(["cp1"]);
+    expect(extrasDoDocumento("IPVA", { valor: "500", contaPagarId: "cp1" }, doVeiculo)).toEqual({ valor: 500, contaPagarId: "cp1" });
+    expect(extrasDoDocumento("IPVA", { valor: "500", contaPagarId: "de-outro" }, doVeiculo)).toEqual({ valor: 500, contaPagarId: null });
+    expect(extrasDoDocumento("CNH_MOTORISTA", { valor: "500" }, doVeiculo)).toEqual({ valor: null, contaPagarId: null });
+  });
+
+  it("a conta acompanha o documento só enquanto ninguém pagou nem cancelou", () => {
+    expect(contaAcompanhaDocumento({ status: "PENDENTE", valorPago: 0 })).toBe(true);
+    expect(contaAcompanhaDocumento({ status: "VENCIDO", valorPago: "0" })).toBe(true);
+    expect(contaAcompanhaDocumento({ status: "PAGO_PARCIAL", valorPago: 10 })).toBe(false);
+    expect(contaAcompanhaDocumento({ status: "PAGO_TOTAL", valorPago: 500 })).toBe(false);
+    expect(contaAcompanhaDocumento({ status: "CANCELADO", valorPago: 0 })).toBe(false);
+  });
+
+  it("os dias de aviso: os da empresa, ou o padrão de fábrica 30", () => {
+    expect(VEICULO_AVISO_DIAS_PADRAO).toBe(30);
+    expect(diasAvisoVeiculo(45)).toBe(45);
+    expect(diasAvisoVeiculo(null)).toBe(30);
+    expect(diasAvisoVeiculo(-1)).toBe(30);
+    expect(avisoDoVencimento("2026-12-01", 30, "2026-12-08")).toBe("vencido");
+    expect(avisoDoVencimento("2027-01-07", 30, "2026-12-08")).toBe("vencendo");
+    expect(avisoDoVencimento("2027-01-08", 30, "2026-12-08")).toBeNull();
+    expect(avisoDoVencimento("2027-01-20", 45, "2026-12-08")).toBe("vencendo");
+    expect(rotuloVencendo(45)).toBe("Vence em 45 dias");
+  });
+
+  it("Pendências: o item dos documentos do veículo, com o escopo da frota e o destino do sino", () => {
+    expect(PENDENCIAS.documentosVencendo.escopo).toBe("veiculos");
+    const d: any = { documentosVencendo: 1, documentoVencendoVeiculoId: "v1" };
+    expect(itemPendencia("documentosVencendo", d)).toMatchObject({ rotulo: "Documentos de veículo vencendo", valor: 1, href: "/veiculos/v1/editar?aba=documentos" });
+    expect(itemPendencia("documentosVencendo", { ...d, documentosVencendo: 3, documentoVencendoVeiculoId: null }).href).toBe("/veiculos?aviso=documentos&status=todos");
+    const escopoSem: any = { veiculos: false };
+    expect(painelDePendencias(d, escopoSem)).toEqual([]);
+  });
+});
+
+describe.skipIf(!URL_PG)("a despesa vira conta a pagar (PostgreSQL real)", () => {
+  let prisma: any;
+  const sessaoDe = (empresaId: string) => ({ user: { id: `u-${empresaId}`, empresaId, name: "Ana", role: "ADMIN", permissoes: permissoesTotais() } });
+
+  async function salvar(empresaId: string, id: string, documentos: any[]) {
+    sessao.atual = sessaoDe(empresaId);
+    const mod = await import("@/app/api/veiculos/[id]/route");
+    const body = { placa: id === "v1" ? "ABC1D23" : "XYZ9K88", modelo: "Strada", documentos };
+    const res = await mod.PUT(new NextRequest(`http://localhost/api/veiculos/${id}`, { method: "PUT", body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
+    return { status: res.status, json: await res.json().catch(() => null) };
+  }
+  // Os documentos são regravados juntos (o mesmo instante): a ordem é a do tipo
+  const ORDEM = ["IPVA", "SEGURO", "CNH_MOTORISTA"];
+  const docs = async (veiculoId: string) => (await prisma.veiculoDocumento.findMany({ where: { veiculoId } }))
+    .sort((a: any, b: any) => ORDEM.indexOf(a.tipo) - ORDEM.indexOf(b.tipo));
+
+  beforeAll(async () => {
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=8`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+    process.env.DATABASE_URL = url;
+    (globalThis as any).prisma = undefined;
+    vi.resetModules();
+    ({ prisma } = await import("@/lib/prisma"));
+
+    for (const e of ["e1", "e2"]) {
+      await prisma.empresa.create({ data: { id: e, nome: `Clima Fictícia ${e}`, cnpj: e === "e1" ? "12345678000190" : "12345678000270", email: `${e}@ficticio.test` } });
+      await prisma.usuario.create({ data: { id: `u-${e}`, empresaId: e, nome: "Ana", email: `ana-${e}@ficticio.test`, senha: "x" } });
+    }
+    // A empresa e2 não usa o Financeiro: o documento só avisa, nenhuma conta nasce
+    await prisma.empresaModulo.create({ data: { empresaId: "e2", modulo: "financeiro", ativo: false } });
+    await prisma.configuracao.create({ data: { empresaId: "e2", veiculoAvisoDias: 45 } });
+    await prisma.veiculo.create({ data: { id: "v1", empresaId: "e1", placa: "ABC1D23", modelo: "Strada" } });
+    await prisma.veiculo.create({ data: { id: "v2", empresaId: "e2", placa: "XYZ9K88", modelo: "Strada" } });
+  });
+
+  afterAll(async () => {
+    await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
+    await prisma?.$disconnect();
+  });
+
+  it("com valor e vencimento nasce a conta a pagar; sem valor, nada", async () => {
+    const r = await salvar("e1", "v1", [
+      { tipo: "IPVA", nome: "IPVA 2027", dataVencimento: "2027-01-20", valor: "1.234,56" },
+      { tipo: "SEGURO", nome: "Apólice", dataVencimento: "2027-03-01", valor: "" },
+      { tipo: "CNH_MOTORISTA", nome: "CNH", dataVencimento: "2027-03-01", valor: "99" },
+    ]);
+    expect(r.status).toBe(200);
+    expect(r.json.despesas).toEqual({ criadas: 1, atualizadas: 0 });
+    const [ipva, seguro, cnh] = await docs("v1");
+    expect(Number(ipva.valor)).toBe(1234.56);
+    expect(ipva.contaPagarId).toBeTruthy();
+    expect(seguro.contaPagarId).toBeNull();
+    expect(cnh.valor).toBeNull();
+    const conta = await prisma.contaPagar.findUnique({ where: { id: ipva.contaPagarId } });
+    expect(conta).toMatchObject({ empresaId: "e1", fornecedor: "IPVA", descricao: "IPVA 2027 · veículo ABC1D23 Strada", status: "PENDENTE" });
+    expect(conta.numero).toMatch(/^CP-/);
+    expect(Number(conta.valorTotal)).toBe(1234.56);
+    expect(Number(conta.saldoRestante)).toBe(1234.56);
+  });
+
+  it("salvar de novo não duplica; mudar o valor ou o vencimento acompanha a conta em aberto", async () => {
+    const [ipva] = await docs("v1");
+    const contaId = ipva.contaPagarId;
+    const igual = await salvar("e1", "v1", [{ tipo: "IPVA", nome: "IPVA 2027", dataVencimento: "2027-01-20", valor: "1234.56", contaPagarId: contaId }]);
+    expect(igual.json.despesas).toEqual({ criadas: 0, atualizadas: 0 });
+    const mudou = await salvar("e1", "v1", [{ tipo: "IPVA", nome: "IPVA 2027", dataVencimento: "2027-02-10", valor: "1300", contaPagarId: contaId }]);
+    expect(mudou.json.despesas).toEqual({ criadas: 0, atualizadas: 1 });
+    expect(await prisma.contaPagar.count({ where: { empresaId: "e1" } })).toBe(1);
+    const conta = await prisma.contaPagar.findUnique({ where: { id: contaId } });
+    expect(Number(conta.valorTotal)).toBe(1300);
+    expect(conta.dataVencimento.toISOString().slice(0, 10)).toBe("2027-02-10");
+    expect((await docs("v1"))[0].contaPagarId).toBe(contaId);
+  });
+
+  it("conta paga ou cancelada: o documento não mexe mais nela nem gera outra", async () => {
+    const [ipva] = await docs("v1");
+    await prisma.contaPagar.update({ where: { id: ipva.contaPagarId }, data: { status: "CANCELADO" } });
+    const r = await salvar("e1", "v1", [{ tipo: "IPVA", nome: "IPVA 2027", dataVencimento: "2027-02-10", valor: "999", contaPagarId: ipva.contaPagarId }]);
+    expect(r.json.despesas).toEqual({ criadas: 0, atualizadas: 0 });
+    expect(Number((await prisma.contaPagar.findUnique({ where: { id: ipva.contaPagarId } })).valorTotal)).toBe(1300);
+    expect(await prisma.contaPagar.count({ where: { empresaId: "e1" } })).toBe(1);
+  });
+
+  it("a tela não liga o documento à conta de outro veículo ou empresa", async () => {
+    const outra = await prisma.contaPagar.create({ data: { empresaId: "e1", numero: "CP-X-1", fornecedor: "F", descricao: "Outra", valorTotal: 10, saldoRestante: 10 } });
+    await salvar("e1", "v1", [{ tipo: "SEGURO", nome: "Apólice 2027", dataVencimento: "2027-05-01", valor: "800", contaPagarId: outra.id }]);
+    const [seguro] = await docs("v1");
+    expect(seguro.contaPagarId).not.toBe(outra.id);
+    expect(Number((await prisma.contaPagar.findUnique({ where: { id: outra.id } })).valorTotal)).toBe(10);
+  });
+
+  it("empresa sem o Financeiro: o documento guarda o valor, nenhuma conta nasce", async () => {
+    const r = await salvar("e2", "v2", [{ tipo: "IPVA", nome: "IPVA 2027", dataVencimento: "2027-01-20", valor: "500" }]);
+    expect(r.status).toBe(200);
+    expect(r.json.despesas).toEqual({ criadas: 0, atualizadas: 0 });
+    expect(await prisma.contaPagar.count({ where: { empresaId: "e2" } })).toBe(0);
+  });
+
+  it("o aviso usa os dias da empresa (e2: 45; e1: o padrão 30)", async () => {
+    const { contarAlertasVeiculos } = await import("@/lib/veiculo-server");
+    const daqui = (dias: number) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + dias); return d.toISOString().slice(0, 10); };
+    await salvar("e2", "v2", [{ tipo: "IPVA", nome: "IPVA", dataVencimento: daqui(40), valor: "" }]);
+    await salvar("e1", "v1", [{ tipo: "IPVA", nome: "IPVA", dataVencimento: daqui(40), valor: "" }]);
+    const e2 = await contarAlertasVeiculos("e2");
+    const e1 = await contarAlertasVeiculos("e1");
+    expect(e2).toMatchObject({ documentosVencendo: 1, documentoVencendoVeiculoId: "v2", diasAvisoVeiculo: 45 });
+    expect(e1).toMatchObject({ documentosVencendo: 0, diasAvisoVeiculo: 30 });
+  });
+});

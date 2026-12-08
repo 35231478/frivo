@@ -88,6 +88,8 @@ describe("catálogo do painel", () => {
       osSemTecnico: "osSemTecnico", osAtrasadas: "prazos", atividadesEsquecidas: "atividadesEsquecidas", impedimentosAbertos: "impedimentos", visitasNaoConcluidas: "impedimentos", comentariosCampo: "comentariosCampo",
       // A34: as ocorrências que a pessoa trata (escopo próprio, pelo tipo que ela trata)
       ocorrenciasComigo: "ocorrencias",
+      // Varredura operacional, PR 6: os documentos e as despesas do veículo, para quem vê a frota
+      documentosVencendo: "veiculos",
       pmocsVencendo: "pmoc", pmocOsAtrasadas: "pmoc", ocorrenciasNovas: "pmoc", obrasAtrasadas: "projetos", medicoesAEmitir: "medicoesObra", medicoesAguardando: "medicoesObra",
       // Projetos O-3 (PR C): os avisos de custo da obra, para quem vê o custo
       osObraSemMaterial: "custoObra", notasSemObra: "custoObra", obrasCustoAcima: "custoObra",

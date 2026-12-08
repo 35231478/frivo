@@ -20,6 +20,7 @@ import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { ROTULO_MATERIAIS_A_CONFERIR, URL_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { ROTULO_PENDENCIA_AVISO_CHEGADA } from "@/lib/os/aviso-chegada";
+import { hrefDocumentosVencendo } from "@/lib/alertas/destinos-sino";
 
 /** R5: a lista das OS com orçamento a fazer (o filtro da lista de OS) */
 export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FAZER}&periodo=todos`;
@@ -27,7 +28,7 @@ export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FA
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio";
+export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "veiculo";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -39,6 +40,8 @@ export interface DadosPendencias {
   visitasNaoConcluidas?: number; naoConcluidaOsId?: string | null;
   comentariosCampo: number; comentarioCampoOsId: string | null;
   pmocsVencendo: number;
+  /** Varredura operacional, PR 6: veículos com documento ou despesa vencida ou vencendo (e o veículo, quando é um só) */
+  documentosVencendo?: number; documentoVencendoVeiculoId?: string | null;
   /** PMOC PR C (C3): o laudo da qualidade do ar vencendo e vencido, e o mais urgente de cada (o local e o cliente) */
   laudosVencendo?: number; laudosVencidos?: number;
   laudoVencendo?: AvisoDoLaudo | null; laudoVencido?: AvisoDoLaudo | null;
@@ -204,6 +207,12 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "Colaboradores sem notificações no celular", tom: "atencao", icone: "semNotificacao", escopo: "semNotificacoes",
     valor: (d) => d.foraDoNumero?.semNotificacoes ?? 0,
     href: (d) => umOuLista(d.foraDoNumero?.semNotificacoes ?? 0, d.foraDoNumero?.semNotificacaoTecnicoId ?? null, (id) => `/colaboradores/${id}/editar`, "/colaboradores?aviso=sem_notificacoes"),
+  },
+  documentosVencendo: {
+    // Varredura operacional, PR 6: documento ou despesa do veículo (seguro, IPVA, licenciamento) vencido ou vencendo nos
+    // dias de aviso da empresa (o mesmo número do sino). Um veículo: a ficha dele, aba Documentos; mais: a frota no aviso
+    area: "operacao", rotulo: "Documentos de veículo vencendo", tom: "atencao", icone: "veiculo", escopo: "veiculos",
+    valor: (d) => d.documentosVencendo ?? 0, href: (d) => hrefDocumentosVencendo(d.documentosVencendo, d.documentoVencendoVeiculoId),
   },
   pmocsVencendo: {
     area: "operacao", rotulo: "PMOC perto de expirar", tom: "atencao", icone: "pmoc", escopo: "pmoc",
