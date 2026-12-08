@@ -29,7 +29,8 @@ export interface PainelCliente {
   /** Sem cliente: os cadastros com o mesmo telefone (para quem pode vincular) */
   candidatos: Candidato[];
   /** As OS do cliente (para quem vê OS) */
-  ordens: null | { emAberto: number; recentes: { id: string; numero: string; status: string; descricao: string; criadoEm: string }[] };
+  /** QA-54: cada uma com a DATA PREVISTA (`previsaoConclusao`, a agenda), não a de criação */
+  ordens: null | { emAberto: number; recentes: { id: string; numero: string; status: string; descricao: string; prevista: string | null }[] };
 }
 
 const conversaDoPainel = (empresaId: string, id: string) =>
@@ -55,10 +56,13 @@ export async function painelDoCliente(empresaId: string, p: PapelAtendimento, pe
       prisma.ordemServico.count({ where: { empresaId, clienteId: cl.id, status: { in: [...OS_EM_ABERTO] } } }),
       prisma.ordemServico.findMany({
         where: { empresaId, clienteId: cl.id }, orderBy: { criadoEm: "desc" }, take: OS_RECENTES,
-        select: { id: true, numero: true, status: true, descricao: true, criadoEm: true },
+        select: { id: true, numero: true, status: true, descricao: true, previsaoConclusao: true },
       }),
     ]);
-    ordens = { emAberto, recentes: recentes.map((o) => ({ ...o, descricao: o.descricao.slice(0, 120), criadoEm: o.criadoEm.toISOString() })) };
+    ordens = {
+      emAberto,
+      recentes: recentes.map((o) => ({ id: o.id, numero: o.numero, status: o.status, descricao: o.descricao.slice(0, 120), prevista: o.previsaoConclusao?.toISOString() ?? null })),
+    };
   }
   return {
     acoes,

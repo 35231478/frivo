@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { formatarData, LABELS_PRIORIDADE, LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS } from "@/lib/utils";
-import { MAX_MIDIAS_NA_OS } from "@/lib/whatsapp/os";
+import { MAX_MIDIAS_NA_OS, dataDaOsNaConversa } from "@/lib/whatsapp/os";
 import type { MidiaTela, OpcoesOs, PainelOs, VinculoTela } from "@/lib/whatsapp/os-server";
 
 const Titulo = ({ children }: { children: React.ReactNode }) => (
@@ -101,7 +101,10 @@ export function PainelOsDaConversa({ conversaId, clienteId, aoMudar }: {
                 <span className="block text-xs text-ink-muted truncate">{v.descricao}</span>
               </Link>
               <span className="mt-1 flex items-center justify-between gap-2">
-                <span className="text-[11px] text-ink-subtle">{COMO[v.como] ?? v.como} · {formatarData(v.criadoEm, "dd/MM/yyyy")}</span>
+                {/* QA-54: na OS, a data prevista (a agenda); no orçamento, o dia em que foi criado daqui */}
+                <span className="text-[11px] text-ink-subtle" title={`Ligada à conversa em ${formatarData(v.criadoEm, "dd/MM/yyyy")}`} data-data-vinculo>
+                  {COMO[v.como] ?? v.como} · {v.tipo === "os" ? dataDaOsNaConversa(v.prevista) : formatarData(v.criadoEm, "dd/MM/yyyy")}
+                </span>
                 <span className="flex items-center gap-1">
                   {v.tipo === "os" && acoes.anexar && (
                     <button type="button" className="p-1 rounded text-ink-muted hover:text-ink hover:bg-surface-alt" title="Anexar arquivos da conversa" aria-label="Anexar arquivos da conversa"
@@ -254,7 +257,7 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
                 <option value="">{opcoes.osDoCliente.length ? "Escolha a OS" : "Nenhuma OS do cliente para vincular"}</option>
                 {opcoes.osDoCliente.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {`${o.chamado ?? `OS ${o.numero}`} · ${LABELS_STATUS_OS[o.status] ?? o.status} · ${formatarData(o.criadoEm, "dd/MM/yyyy")} · ${o.descricao.slice(0, 60)}`}
+                    {`${o.chamado ?? `OS ${o.numero}`} · ${LABELS_STATUS_OS[o.status] ?? o.status} · ${dataDaOsNaConversa(o.prevista)} · ${o.descricao.slice(0, 60)}`}
                   </option>
                 ))}
               </Select>

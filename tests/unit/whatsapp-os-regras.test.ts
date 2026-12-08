@@ -6,7 +6,7 @@
  *  - as origens de Solicitação (portal/QR e WhatsApp) e o filtro de origem da lista de OS.
  */
 import { describe, expect, it } from "vitest";
-import { acoesDeOs, descricaoSugerida, midiaParaOs, nomeDoAnexo, textoEvento, type PermissoesOs } from "@/lib/whatsapp/os";
+import { acoesDeOs, dataDaOsNaConversa, descricaoSugerida, midiaParaOs, nomeDoAnexo, textoEvento, type PermissoesOs } from "@/lib/whatsapp/os";
 import { ehOrigemSolicitacao, ehSolicitacaoPendente, SOLICITACAO_PENDENTE, URL_SOLICITACOES, whereOrigemOs } from "@/lib/solicitacoes";
 import { LABELS_ORIGEM_OS } from "@/lib/utils";
 
@@ -99,6 +99,13 @@ describe("O nome do anexo e a descrição sugerida", () => {
     ];
     expect(descricaoSugerida(msgs, desde, 40)).toBe("b".repeat(30));
     expect(descricaoSugerida([], desde)).toBe("");
+  });
+
+  it("QA-54: a OS na conversa mostra a data prevista (dia de Brasília), não a de criação", () => {
+    expect(dataDaOsNaConversa("2027-11-15T15:00:00.000Z")).toBe("Prevista 15/11/2027");
+    // 01:00 UTC ainda é o dia anterior em Brasília
+    expect(dataDaOsNaConversa("2027-11-16T01:00:00.000Z")).toBe("Prevista 15/11/2027");
+    expect(dataDaOsNaConversa(null)).toBe("Sem data prevista");
   });
 
   it("as linhas na conversa", () => {

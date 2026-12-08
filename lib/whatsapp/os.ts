@@ -9,6 +9,7 @@
  *  - Cada ligação vira uma linha na conversa, e a conversa aparece na OS.
  */
 import { TAMANHO_MAX_ANEXO, TIPOS_ANEXO } from "@/lib/anexos";
+import { formatarData } from "@/lib/utils";
 import type { PapelAtendimento } from "./atendimento";
 
 /** O que a pessoa pode com OS e orçamentos (módulos Ordens e Orçamentos) */
@@ -45,6 +46,13 @@ export type AcoesDeOs = ReturnType<typeof acoesDeOs>;
 
 /** Sem cliente vinculado, a OS não tem dono: a frase para a tela */
 export const MSG_SEM_CLIENTE = "Vincule a conversa a um cliente para abrir OS ou orçamento.";
+
+/**
+ * QA-54: a data que a OS mostra na conversa é a DATA PREVISTA (a agenda: quando o serviço está marcado), não a de
+ * criação. Sem data prevista, diz isso.
+ */
+export const dataDaOsNaConversa = (prevista: string | Date | null | undefined) =>
+  prevista ? `Prevista ${formatarData(prevista, "dd/MM/yyyy")}` : "Sem data prevista";
 
 /** Quantos arquivos da conversa entram numa OS de uma vez */
 export const MAX_MIDIAS_NA_OS = 10;
