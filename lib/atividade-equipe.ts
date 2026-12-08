@@ -56,8 +56,11 @@ export function nomeComEspecialidades(t: TecnicoComEspecialidades, mostrar = tru
   return esp ? `${t.nome} — ${esp}` : t.nome;
 }
 
-/** "Equipe Alfa" — sem repetir quando o nome já começa com "Equipe" ("Equipe Equipe Alfa") */
-export const rotuloEquipe = (nome: string) => (/^equipe\b/i.test(nome.trim()) ? nome.trim() : `Equipe ${nome}`);
+/**
+ * "Equipe Alfa", sem repetir quando o nome já começa com "Equipe" ("Equipe Equipe Alfa"). Um lugar só para essa regra:
+ * toda tela e todo texto de servidor que escreve "Equipe <nome>" passa por aqui (QA-45).
+ */
+export const rotuloEquipe = (nome: string) => (/^equipe\b/i.test(nome.trim()) ? nome.trim() : `Equipe ${nome.trim()}`);
 
 /**
  * "Equipe Alfa: João (responsável), Maria, Pedro" · "João" · null. Com `especialidades` (Configurações › Impressão
