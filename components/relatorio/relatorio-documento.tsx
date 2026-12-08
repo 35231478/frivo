@@ -10,6 +10,8 @@ import { BlocosEquipamentos, SecaoAdicionais, SecaoFotosServico } from "@/compon
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
 import { nomesTecnicosAtividade, textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { FotosRelatorio, SEM_QUEBRA } from "@/components/relatorio/fotos-relatorio";
+import { ExecutadoPor } from "@/components/relatorio/executado-por";
+import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 
 /** `arquivoCheio`: a foto já apontada para a rota do link (lib/relatorio-os/foto-link › linkarRespostas) */
 interface Resposta { id?: string; resposta: string | null; arquivoUrl: string | null; arquivoCheio?: string | null; campo: { label: string; tipo: string } }
@@ -53,6 +55,8 @@ export interface RelatorioDocumentoProps {
   adicionais?: AdicionalRelatorio[];
   /** Fotos do serviço (app) que não são de um equipamento atendido */
   fotosServico?: FotoRelatorio[];
+  /** DOC-34: quem executou (lib/relatorio-os/executado-por-server › executadoPorDoRelatorio) */
+  executadoPor?: ExecutorRelatorio[];
 }
 
 function n(v: unknown): number { return typeof v === "number" ? v : Number(v ?? 0); }
@@ -67,7 +71,14 @@ function enderecoStr(e: any): string {
   return p.join(" — ");
 }
 
-export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, blocos, adicionais = [], fotosServico = [] }: RelatorioDocumentoProps) {
+export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, blocos, adicionais = [], fotosServico = [], executadoPor = [] }: RelatorioDocumentoProps) {
+  const rt = rtDoRelatorio(os);
+  // a foto já apontada para a rota do link (arquivoCheio) ou a imagem embutida
+  const ehFoto = (r: Resposta) => !!r.arquivoCheio || ehImagem(r.arquivoUrl);
+  const cards = os.atividades
+    .map((a) => ({ a, fotos: a.respostas.filter(ehFoto), textos: a.respostas.filter((r) => !ehFoto(r) && (r.resposta ?? "").trim()) }))
+    // DOC-33: com os blocos de equipamento, o card sem texto, resumo nem foto (ex.: "Limpeza química" vazio) não sai
+    .filter((c) => !blocos || c.textos.length > 0 || !!(c.a.resumo ?? "").trim() || c.fotos.length > 0);
   // Todos os técnicos das atividades (responsáveis e membros das equipes)
   const equipe = [...new Set(os.atividades.flatMap((a) => nomesTecnicosAtividade(a)))];
   const tipos = [...new Set(os.atividades.map((a) => a.tipoOs?.nome).filter(Boolean))] as string[];
@@ -104,8 +115,9 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
       <h2 className="text-center text-base font-bold tracking-wide text-ink my-5">{TITULO_RELATORIO[relatorio.tipo] ?? "RELATÓRIO"}</h2>
 
       {/* DADOS DO CONTRATO / CLIENTE */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 py-4 border-y border-surface-border">
-        <div className="md:col-span-2 flex items-start gap-3">
+      {/* DOC-35: metade da largura para contrato/PMOC e RT (em 1/3, "Resp. técnico" e o nome do plano quebravam) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4 border-y border-surface-border" data-cliente-contrato>
+        <div className="flex items-start gap-3">
           {os.cliente.logo && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={os.cliente.logo} alt={os.cliente.nome} className="w-14 h-14 object-contain rounded border border-surface-border" />
@@ -140,23 +152,21 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
       <SecaoAdicionais adicionais={adicionais} fotos interna={false} />
       <SecaoFotosServico fotos={fotosServico} />
 
-      {/* RELATÓRIO TÉCNICO */}
-      <div className="py-4 border-b border-surface-border">
+      {/* RELATÓRIO TÉCNICO — DOC-33: com os blocos de equipamento, só o card que tem o que mostrar (texto, resumo
+          ou foto), e sem a equipe, que já está em Execução. Sem nenhum card, a seção não sai. */}
+      {cards.length > 0 || !blocos ? (
+      <div className="py-4 border-b border-surface-border" data-secao-relatorio-tecnico>
         <p className="text-xs uppercase tracking-wider text-ink-muted mb-3">Relatório técnico</p>
         {os.atividades.length === 0 && <p className="text-sm text-ink-subtle italic">Sem atividades registradas.</p>}
         <div className="space-y-4">
-          {os.atividades.map((a) => {
-            // a foto já apontada para a rota do link (arquivoCheio) ou a imagem embutida
-            const ehFoto = (r: Resposta) => !!r.arquivoCheio || ehImagem(r.arquivoUrl);
-            const fotos = a.respostas.filter(ehFoto);
-            const textos = a.respostas.filter((r) => !ehFoto(r) && (r.resposta ?? "").trim());
+          {cards.map(({ a, fotos, textos }) => {
             // Sem `break-inside: avoid` na atividade inteira (com fotos passa de uma página): o cabeçalho e as linhas de fotos é que não se partem
             return (
               <div key={a.id} className="border border-surface-border rounded-lg p-3">
                 <div className="flex items-center justify-between gap-2 mb-2" style={SEM_QUEBRA}>
                   <p className="font-semibold text-ink">{a.titulo}</p>
                   {/* DOC-32: quando foi feita (as horas do app), nunca a data em que a atividade foi criada */}
-                  <p className="text-xs text-ink-muted" data-quando-feita>{[textoQuandoFeita(horasReais(a)), textoTecnicosAtividade(a)].filter(Boolean).join(" · ")}</p>
+                  <p className="text-xs text-ink-muted" data-quando-feita>{[textoQuandoFeita(horasReais(a)), blocos ? null : textoTecnicosAtividade(a)].filter(Boolean).join(" · ")}</p>
                 </div>
                 {textos.length > 0 && (
                   <div className="space-y-1 text-sm">
@@ -177,6 +187,7 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
           })}
         </div>
       </div>
+      ) : null}
 
       {/* FINANCEIRO */}
       {n(relatorio.valorFinanceiro) > 0 && (
@@ -196,7 +207,10 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
         </div>
       )}
 
-      {/* RODAPÉ / ASSINATURA */}
+      {/* DOC-34: quem executou, com a assinatura do cadastro, como no relatório da OS */}
+      <ExecutadoPor executores={executadoPor} />
+
+      {/* RODAPÉ / ASSINATURA (sem RT, sem a linha "Responsável técnico" sem nome) */}
       <div className="pt-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
         <div>
           {relatorio.assinaturaUrl ? (
@@ -209,11 +223,11 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
                 {relatorio.assinadoEm && <p className="text-xs text-ink-muted">Aprovado em {formatarData(relatorio.assinadoEm, "dd/MM/yyyy 'às' HH:mm")}</p>}
               </div>
             </div>
-          ) : (
+          ) : rt ? (
             <div className="mt-10 border-t border-ink/40 pt-1 text-sm text-center">
-              <AssinaturaRt rt={rtDoRelatorio(os)} />
+              <AssinaturaRt rt={rt} />
             </div>
-          )}
+          ) : null}
         </div>
         <div className="text-right text-xs text-ink-subtle">
           <p>Emitido em {formatarData(relatorio.criadoEm, "dd/MM/yyyy 'às' HH:mm")}</p>
