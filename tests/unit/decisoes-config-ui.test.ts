@@ -201,7 +201,9 @@ describe("D12: cancelar conta a pagar avulsa pede o motivo", () => {
   const abrir = async () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
     await montar(createElement(ContaPagarAcoes, { conta }));
-    await clicar("[data-cancelar-conta]");
+    // FIN-34: "Cancelar conta" fica no ⋮ da ficha
+    await clicar("[data-mais-acoes-conta]");
+    await clicar('[data-menu-acoes] [data-item="cancelar"]');
   };
 
   it("abre o modal com o campo Motivo; sem motivo, nada é chamado e a mensagem aparece", async () => {
