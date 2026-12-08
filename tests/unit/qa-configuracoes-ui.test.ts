@@ -91,7 +91,7 @@ describe("QA-20: seletor de cliente acessível", () => {
     const { ClienteCombobox } = await import("@/components/ui/cliente-combobox");
     await montar(createElement(ClienteCombobox, { value: "", onChange: () => {} }));
     const busca = $("input[role='combobox']") as HTMLInputElement;
-    expect(busca.getAttribute("aria-label")).toBe("Buscar cliente");
+    expect(busca.getAttribute("aria-label")).toBe("Pesquisar cliente");
     await act(async () => { busca.focus(); busca.dispatchEvent(new FocusEvent("focusin", { bubbles: true })); });
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(busca.getAttribute("aria-expanded")).toBe("true");

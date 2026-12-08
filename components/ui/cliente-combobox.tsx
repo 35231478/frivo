@@ -117,7 +117,7 @@ export function ClienteCombobox({ value, onChange, initialLabel, error }: Props)
             onChange={(e) => { setBusca(e.target.value); setAberto(true); }}
             onFocus={() => setAberto(true)}
             onKeyDown={(e) => { if (e.key === "Escape") setAberto(false); }}
-            role="combobox" aria-label="Buscar cliente" aria-autocomplete="list" aria-expanded={aberto} aria-controls={aberto ? idLista : undefined}
+            role="combobox" aria-label="Pesquisar cliente" aria-autocomplete="list" aria-expanded={aberto} aria-controls={aberto ? idLista : undefined}
             placeholder="Digite 2+ letras para buscar o cliente…"
             className="w-full text-sm text-ink placeholder:text-ink-subtle focus:outline-none"
           />
