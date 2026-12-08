@@ -105,7 +105,12 @@ const ESTADOS_BR = [
   "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG",
   "PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO",
 ];
-const DICA_ENDERECO_PRINCIPAL = "O endereço de cobrança, que vai na nota fiscal. A consulta do CNPJ preenche os campos vazios; o CEP completa a rua, o bairro e a cidade.";
+/** QA-28: a frase da chave "Portal ativo" conforme a chave está */
+export const textoPortalAtivo = (ligado: boolean) => ligado
+  ? "Ligado: os contatos com acesso liberado abaixo entram no portal."
+  : "Desligado: nenhum contato deste cliente acessa o portal, nem os que têm acesso liberado.";
+
+const DICA_ENDERECO_PRINCIPAL ="O endereço de cobrança, que vai na nota fiscal. A consulta do CNPJ preenche os campos vazios; o CEP completa a rua, o bairro e a cidade.";
 const DICA_LOCAIS = "Onde o serviço acontece: cada local tem seus equipamentos, OS, contratos e PMOC. O Principal é o padrão das telas.";
 
 // Mapeia cada campo à aba onde ele está: o ponto vermelho da aba e o "abre a aba sozinha" (ERRO NO CAMPO)
@@ -781,7 +786,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           <fieldset disabled={consulta} className="min-w-0 space-y-4">
           <ToggleSwitch
             label="Portal ativo"
-            description="Desligado, nenhum contato deste cliente acessa o portal."
+            // QA-28: a frase acompanha a chave (era fixa e, ligada ao liberar um contato, continuava dizendo "Desligado")
+            description={textoPortalAtivo(portalAtivo)}
             checked={portalAtivo}
             onChange={setPortalAtivo}
           />
