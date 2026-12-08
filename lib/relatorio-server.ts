@@ -262,7 +262,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
   });
 
   return {
-    empresa: os.empresa, os, atividade, equipamentos: blocos, adicionais, fotosServico, numero: rel?.numero ?? "RELATÓRIO",
+    empresa: os.empresa, os, atividade, equipamentos: blocos, adicionais, fotosServico, numero: rel?.numero ?? os.numero, // DOC-70: sem relatório registrado, o número da OS (nunca a palavra "RELATÓRIO")
     conteudo,
     /** O código impresso no PDF e no rodapé do link: confere que o papel é o mesmo documento do link */
     verificacao: { codigo: codigoVerificacao(atividade.tokenRelatorio) },
