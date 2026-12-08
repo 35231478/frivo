@@ -39,7 +39,7 @@ export function NotasDaOsParaOrcamento({ osId, numeroOs }: { osId: string; numer
 
   return (
     <aside className="card-padded space-y-4 text-sm" data-notas-da-os={osId} aria-label={`O que foi visto na ${rotuloDaOs(numeroOs)}`}>
-      <h3 className="section-title">O que foi visto na OS {numeroOs}</h3>
+      <h3 className="section-title">O que foi visto na {rotuloDaOs(numeroOs)}</h3>
       {erro && <p role="alert" className="text-atrasado-texto">{erro}</p>}
       {!erro && !notas && <p className="flex items-center gap-2 text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>}
       {notas && <ConteudoNotas notas={notas} />}

@@ -47,7 +47,7 @@ export function GerarOs({ orcamentoId, codigo, itens, os, podeCriar, podeVer }: 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-os-do-orcamento={os.id}>
         <ClipboardList className="w-4 h-4 text-acento shrink-0" aria-hidden />
         <p className="text-sm text-ink">
-          {os.gerada ? "OS gerada a partir deste orçamento:" : "Orçamento vinculado à OS"} <strong className="font-mono">{os.numero}</strong>
+          {os.gerada ? "OS gerada a partir deste orçamento:" : "Orçamento vinculado à"} <strong className="font-mono">{os.gerada ? os.numero : rotuloDaOs(os.numero)}</strong>
         </p>
         {podeVer && (
           <Link href={`/ordens/${os.id}`} className="btn-secondary inline-flex items-center gap-1.5 text-sm sm:ml-auto" data-abrir-os>

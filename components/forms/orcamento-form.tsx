@@ -698,7 +698,7 @@ export function OrcamentoForm({
       {mode === "novo" && osOrigem && (
         <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-da-os={osOrigem.id}>
           <ClipboardList className="w-4 h-4 text-acento shrink-0" aria-hidden />
-          Orçamento da OS {osOrigem.numero}. Ao criar, o orçamento a fazer da OS é fechado.
+          Orçamento da {rotuloDaOs(osOrigem.numero)}. Ao criar, o orçamento a fazer da OS é fechado.
         </p>
       )}
 
