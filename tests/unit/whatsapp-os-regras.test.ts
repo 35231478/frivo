@@ -6,7 +6,7 @@
  *  - as origens de Solicitação (portal/QR e WhatsApp) e o filtro de origem da lista de OS.
  */
 import { describe, expect, it } from "vitest";
-import { acoesDeOs, descricaoSugerida, midiaParaOs, nomeDoAnexo, textoEvento, type PermissoesOs } from "@/lib/whatsapp/os";
+import { DESCRICAO_MIN, FOLGA_ABERTURA_MS, acoesDeOs, descricaoSugerida, faltaNoFormulario, midiaParaOs, nomeDoAnexo, textoEvento, type PermissoesOs } from "@/lib/whatsapp/os";
 import { ehOrigemSolicitacao, ehSolicitacaoPendente, SOLICITACAO_PENDENTE, URL_SOLICITACOES, whereOrigemOs } from "@/lib/solicitacoes";
 import { LABELS_ORIGEM_OS } from "@/lib/utils";
 
@@ -87,15 +87,40 @@ describe("O nome do anexo e a descrição sugerida", () => {
       { direcao: "INTERNA", texto: "Ana assumiu", enviadaEm: new Date("2027-04-08T10:03:30Z") },
       { direcao: "ENTRADA", texto: null, enviadaEm: new Date("2027-04-08T10:04:00Z") },
       { direcao: "ENTRADA", texto: "  Pinga água também  ", enviadaEm: new Date("2027-04-08T10:05:00Z") },
-    ];
+    ].map((m) => ({ ...m, criadoEm: m.enviadaEm }));
     expect(descricaoSugerida(msgs, desde)).toBe("O ar da sala parou\nPinga água também");
+  });
+
+  it("QA-55: conta pela hora em que a mensagem chegou ao sistema, não pela hora do celular", () => {
+    const desde = new Date("2027-04-08T10:00:00.500Z");
+    const msgs = [
+      // A que abriu: escrita às 07:58 num celular sem sinal, chegou às 10:00:00.200 (gravada antes da abertura)
+      { direcao: "ENTRADA", texto: "O ar parou", enviadaEm: new Date("2027-04-08T07:58:00Z"), criadoEm: new Date("2027-04-08T10:00:00.200Z") },
+      // Do atendimento anterior: chegou ontem
+      { direcao: "ENTRADA", texto: "Obrigado", enviadaEm: new Date("2027-04-07T18:00:00Z"), criadoEm: new Date("2027-04-07T18:00:01Z") },
+      { direcao: "ENTRADA", texto: "É na recepção", enviadaEm: new Date("2027-04-08T10:01:00Z"), criadoEm: new Date("2027-04-08T10:01:01Z") },
+    ];
+    expect(descricaoSugerida(msgs, desde)).toBe("O ar parou\nÉ na recepção");
+    // A folga é curta: o que chegou mais de um minuto antes da abertura é do atendimento anterior
+    expect(descricaoSugerida([{ ...msgs[0], criadoEm: new Date(desde.getTime() - FOLGA_ABERTURA_MS - 1) }], desde)).toBe("");
+  });
+
+  it("QA-55: o que falta para confirmar, ao lado do botão", () => {
+    expect(faltaNoFormulario("abrir", { descricao: " Ar ", osId: "", midias: 0 })).toBe("Falta descrever o pedido (pelo menos 5 caracteres).");
+    expect(faltaNoFormulario("abrir", { descricao: "Ar parou", osId: "", midias: 0 })).toBeNull();
+    expect(faltaNoFormulario("reclamacao", { descricao: "", osId: "", midias: 0 })).toBe("Falta contar a reclamação (pelo menos 5 caracteres).");
+    expect(faltaNoFormulario("vincular", { descricao: "", osId: "", midias: 0 })).toBe("Falta escolher a OS.");
+    expect(faltaNoFormulario("vincular", { descricao: "", osId: "os1", midias: 0 })).toBeNull();
+    expect(faltaNoFormulario("anexar", { descricao: "", osId: "", midias: 0 })).toBe("Falta escolher pelo menos um arquivo da conversa.");
+    expect(faltaNoFormulario("anexar", { descricao: "", osId: "", midias: 2 })).toBeNull();
+    expect(DESCRICAO_MIN).toBe(5);
   });
 
   it("texto longo demais: fica o mais recente", () => {
     const desde = new Date(0);
     const msgs = [
-      { direcao: "ENTRADA", texto: "a".repeat(30), enviadaEm: new Date(1000) },
-      { direcao: "ENTRADA", texto: "b".repeat(30), enviadaEm: new Date(2000) },
+      { direcao: "ENTRADA", texto: "a".repeat(30), enviadaEm: new Date(1000), criadoEm: new Date(1000) },
+      { direcao: "ENTRADA", texto: "b".repeat(30), enviadaEm: new Date(2000), criadoEm: new Date(2000) },
     ];
     expect(descricaoSugerida(msgs, desde, 40)).toBe("b".repeat(30));
     expect(descricaoSugerida([], desde)).toBe("");

@@ -156,6 +156,7 @@ export default async function ContasReceberPage({
         q: sp.q ?? "", card: sp.card === "A_RECEBER" ? "A_VENCER" : sp.card ?? "", clienteId: sp.clienteId ?? "", categoria: sp.categoria ?? "",
         forma: sp.forma ?? "", banco: sp.banco ?? "", valorMin: sp.valorMin ?? "", valorMax: sp.valorMax ?? "",
         vencDe: sp.vencDe ?? "", vencAte: sp.vencAte ?? "", status: sp.status ?? "", conta: sp.conta ?? "", cancelados: sp.cancelados ?? "",
+        aviso: sp.aviso ?? "",
       }}
     />
   );

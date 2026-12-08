@@ -14,9 +14,11 @@ import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { anoBR, chaveDiaCivil, diaCivilDeChave, diaDoMesCivil, mesBR } from "@/lib/fuso";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { AbasLink } from "@/components/ui/tabs";
-import { lerPeriodo } from "@/lib/periodo";
+import { lerPeriodo, periodoTela, type PeriodoTela } from "@/lib/periodo";
+import { FluxoPeriodo } from "@/components/financeiro/fluxo-periodo";
+import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import {
-  ABAS_FLUXO, abaFluxoCaixa, hrefFluxoCaixa, previstoDaConta, saldoPrevisto, semanaDoMes,
+  ABAS_FLUXO, abaFluxoCaixa, hrefFluxoCaixa, mesDoFluxo, previstoDaConta, saldoPrevisto, semanaDoMes,
   type AbaFluxo, type Realizado, type SaidaPrevista,
 } from "@/lib/financeiro/fluxo-caixa";
 import { aPagarPrevistoNoPeriodo, realizadoNoPeriodo } from "@/lib/financeiro/fluxo-caixa-server";
@@ -28,7 +30,7 @@ export const metadata: Metadata = { title: "Fluxo de caixa" };
 // auditoria 05/12, D6 (F12): a ajuda de cada aba diz o que a aba soma de verdade (Previsto e Realizado)
 const AJUDA = "Contas a receber do mês escolhido, pela data de vencimento. Previsto no mês: o valor das contas, sem as perdas e sem o saldo renegociado. Recebido: o que já entrou dessas contas, em qualquer data. O dinheiro que entrou e saiu no mês fica na aba Realizado.";
 // R6 (teste de campo 05/12): com o a pagar, para quem vê contas a pagar (sem a permissão, a ajuda de cima)
-const AJUDA_COM_PAGAR = "Contas a receber e a pagar do mês escolhido, pela data de vencimento. Previsto no mês: o valor das contas a receber, sem as perdas e sem o saldo renegociado. Recebido: o que já entrou dessas contas, em qualquer data. A pagar: o que falta pagar das contas em aberto, inclusive as pagas em parte. Canceladas ficam fora. Saldo previsto: A receber e Atrasado menos A pagar. O dinheiro que entrou e saiu no mês fica na aba Realizado.";
+const AJUDA_COM_PAGAR = "Contas a receber e a pagar do mês escolhido, pela data de vencimento. Previsto no mês: o valor das contas a receber, sem as perdas e sem o saldo renegociado. Recebido: o que já entrou dessas contas, em qualquer data. A pagar: o que falta pagar das contas em aberto, inclusive as pagas em parte. Canceladas ficam fora. Saldo previsto: A receber, Atrasado e A faturar menos A pagar. O dinheiro que entrou e saiu no mês fica na aba Realizado.";
 const AJUDA_REALIZADO = "O dinheiro que entrou e saiu no mês escolhido, pela data de cada recebimento e de cada pagamento, inclusive os parciais. Estorno e conta cancelada ficam fora. Saldo do período: entradas menos saídas.";
 
 export default async function FluxoCaixaPage({
@@ -42,22 +44,22 @@ export default async function FluxoCaixaPage({
   const empresaId = session!.user!.empresaId;
 
   const agora = new Date();
-  const mes = Number(sp.mes) || mesBR(agora);
-  const ano = Number(sp.ano) || anoBR(agora);
+  // FIN-15: `mes=AAAA-MM` do seletor de período (os links antigos, `mes=N&ano=AAAA`, continuam valendo)
+  const { mes, ano } = mesDoFluxo(sp, { mes: mesBR(agora), ano: anoBR(agora) });
   const aba = abaFluxoCaixa(sp.aba);
   const chaveMes = (a: number, m: number) => `${a}-${String(m).padStart(2, "0")}`;
+  // O mês da casa (lib/periodo): dias de Brasília
+  const periodoTelaMes = periodoTela(lerPeriodo({ mes: chaveMes(ano, mes) }, agora));
   // R6: o a pagar do Previsto só para quem vê contas a pagar (a mesma permissão da lista de contas a pagar)
   const podeVerPagar = pode(session!.user!.permissoes, "financeiro", "visualizar", session!.user!.role);
 
   if (aba === "realizado") {
-    // O mês da casa (lib/periodo): dias de Brasília. Mês ou ano fora da faixa: o mês corrente, como no Previsto
-    const valido = mes >= 1 && mes <= 12 && ano >= 2000 && ano <= 2100;
-    const periodo = lerPeriodo(valido ? { mes: chaveMes(ano, mes) } : {}, agora);
+    const periodo = lerPeriodo({ mes: chaveMes(ano, mes) }, agora);
     const realizado = await realizadoNoPeriodo(empresaId, periodo);
     return (
       <div className="space-y-6">
-        <Cabecalho aba={aba} mes={mes} ano={ano} />
-        <AbaRealizado r={realizado} titulo={valido ? `${nomeMes(mes)}/${ano}` : periodo.rotulo} />
+        <Cabecalho aba={aba} mes={mes} ano={ano} periodo={periodoTelaMes} />
+        <AbaRealizado r={realizado} titulo={`${nomeMes(mes)}/${ano}`} />
       </div>
     );
   }
@@ -100,7 +102,8 @@ export default async function FluxoCaixaPage({
   const totalRecebidoMes = contasMes.reduce((acc, c) => acc + recebidoDaConta(c), 0);
   const totalAReceberMes = contasMes.filter((c) => c.status === "A_RECEBER" || c.status === "PREVISTO").reduce((acc, c) => acc + saldoDaConta(c), 0);
   const totalAtrasadoMes = contasMes.filter((c) => c.status === "ATRASADO").reduce((acc, c) => acc + saldoDaConta(c), 0);
-  const saldoMes = aPagar ? saldoPrevisto({ aReceber: totalAReceberMes, atrasado: totalAtrasadoMes, aPagar: aPagar.total }) : 0;
+  // FIN-10: a mesma regra do Saldo previsto do Painel financeiro (com o a faturar do mês)
+  const saldoMes = aPagar ? saldoPrevisto({ aReceber: totalAReceberMes, atrasado: totalAtrasadoMes, aFaturar: totalAFaturarMes, aPagar: aPagar.total }) : 0;
 
   const cards = [
     { label: "Previsto no mês", valor: totalPrevistoMes, cor: "text-ink", bg: "bg-surface-page" },
@@ -114,7 +117,7 @@ export default async function FluxoCaixaPage({
       },
       {
         label: "Saldo previsto", valor: saldoMes, cor: saldoMes < 0 ? "text-atrasado-texto" : "text-ink", bg: "bg-surface-page",
-        dica: "O que falta receber no mês (A receber e Atrasado) menos o que falta pagar (A pagar).",
+        dica: "O que falta receber no mês (A receber e Atrasado) mais o a faturar, menos o que falta pagar (A pagar). É a mesma conta do Painel financeiro.",
       },
     ] : []),
     {
@@ -170,7 +173,7 @@ export default async function FluxoCaixaPage({
 
   return (
     <div className="space-y-6">
-      <Cabecalho aba={aba} mes={mes} ano={ano} comPagar={!!aPagar} />
+      <Cabecalho aba={aba} mes={mes} ano={ano} periodo={periodoTelaMes} comPagar={!!aPagar} />
 
       <div className={cn("grid gap-4", aPagar ? "grid-cols-2 md:grid-cols-4" : "grid-cols-2 md:grid-cols-3 xl:grid-cols-6")}>
         {cards.map((c) => (
@@ -215,7 +218,8 @@ export default async function FluxoCaixaPage({
               <div key={i.orcamentoId} className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-surface-alt/60" data-item-a-faturar={i.orcamentoId}>
                 <Link href={`/orcamentos/${i.orcamentoId}`} className="min-w-0 flex-1">
                   <p className="text-sm text-ink font-medium truncate">{i.clienteNome}</p>
-                  <p className="text-xs text-ink-muted truncate">{i.codigo} · {i.nome} · {i.origemMes === "OS" ? `previsão da ${rotuloDaOs(i.osNumero ?? "")}` : "sem previsão de OS: mês corrente"}</p>
+                  {/* FIN-17: sem OS, nada (o mês corrente está na ⓘ do card "A faturar") */}
+                  <p className="text-xs text-ink-muted truncate">{i.codigo} · {i.nome}{i.origemMes === "OS" && ` · previsão da ${rotuloDaOs(i.osNumero ?? "")}`}</p>
                 </Link>
                 {/* O cliente exige o pedido dele: a fatura espera (1 clique para informar) */}
                 <EtiquetaPedido situacao={pedidosAFaturar.get(i.orcamentoId)} alvo={{ orcamentoIds: [i.orcamentoId] }} />
@@ -260,7 +264,8 @@ export default async function FluxoCaixaPage({
                   </div>
                   <div className="divide-y divide-surface-border border border-surface-border rounded-lg">
                     {linhas.map(({ c, p }) => p ? <LinhaAPagar key={`p-${p.id}`} p={p} agora={agora} /> : c && (
-                      <div key={c.id} className="flex items-center justify-between px-3 py-2.5">
+                      // FIN-16: a conta a receber abre na lista, como a conta a pagar abre a ficha dela
+                      <Link key={c.id} href={hrefContaReceber(c.id)} className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-surface-alt/60" data-previsto-receber={c.id}>
                         <div className="min-w-0">
                           <p className="text-sm text-ink font-medium truncate">{c.cliente.nomeFantasia ?? c.cliente.nome}</p>
                           <p className="text-xs text-ink-muted">{c.numero} · venc. {formatarData(c.dataVencimento)}</p>
@@ -268,9 +273,9 @@ export default async function FluxoCaixaPage({
                         <div className="flex items-center gap-3 shrink-0">
                           {/* FIN-02: o mesmo selo da lista de contas a receber ("A vencer", "Vence hoje", "Vencido 3 dias") */}
                           {(() => { const sv = statusVisualReceber(c.status, c.dataVencimento, agora); return <span className={cn("badge-base", sv.classe)} data-status-receber>{sv.label}</span>; })()}
-                          <span className="font-semibold text-ink">{formatarMoeda(Number(c.valor))}</span>
+                          <span className="font-semibold text-ink tabular-nums">{formatarMoeda(Number(c.valor))}</span>
                         </div>
-                      </div>
+                      </Link>
                     ))}
                   </div>
                 </div>
@@ -282,8 +287,6 @@ export default async function FluxoCaixaPage({
     </div>
   );
 }
-
-const CAMPO = "bg-white border border-surface-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10";
 
 /** Uma conta a pagar no Previsto: pelo que falta pagar, com o status da lista e da ficha; abre a ficha */
 function LinhaAPagar({ p, agora }: { p: SaidaPrevista; agora: Date }) {
@@ -304,7 +307,7 @@ function LinhaAPagar({ p, agora }: { p: SaidaPrevista; agora: Date }) {
 }
 
 /** Título com a ajuda da aba, o mês escolhido (fica ao trocar de aba) e as abas Previsto / Realizado */
-function Cabecalho({ aba, mes, ano, comPagar = false }: { aba: AbaFluxo; mes: number; ano: number; comPagar?: boolean }) {
+function Cabecalho({ aba, mes, ano, periodo, comPagar = false }: { aba: AbaFluxo; mes: number; ano: number; periodo: PeriodoTela; comPagar?: boolean }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -316,15 +319,8 @@ function Cabecalho({ aba, mes, ano, comPagar = false }: { aba: AbaFluxo; mes: nu
               ? <Dica texto={AJUDA_COM_PAGAR} rotulo="Fluxo de caixa" lado="direita" />
               : <Dica texto={AJUDA} rotulo="Fluxo de caixa" lado="direita" />}</h1>
         </div>
-        <form method="get" className="flex items-center gap-2">
-          {aba === "realizado" && <input type="hidden" name="aba" value="realizado" />}
-          <select name="mes" defaultValue={mes} className={CAMPO}>
-            {MESES_PT.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-          </select>
-          <input name="ano" type="number" defaultValue={ano} className={cn("w-24", CAMPO)} />
-          <button type="submit" className="bg-primary-500 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-primary-600 transition-all shadow-sm">Ver</button>
-        </form>
       </div>
+      <FluxoPeriodo periodo={periodo} aba={aba} />
       <AbasLink rotulo="Fluxo de caixa" active={aba} tabs={ABAS_FLUXO.map((a) => ({ id: a.id, label: a.label, href: hrefFluxoCaixa(a.id, mes, ano) }))} />
     </div>
   );

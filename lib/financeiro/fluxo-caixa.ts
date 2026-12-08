@@ -20,9 +20,22 @@ export const ABAS_FLUXO: readonly { id: AbaFluxo; label: string }[] = [
 /** A aba da URL: só "realizado" muda; qualquer outro valor (ou nenhum) é o Previsto de sempre */
 export const abaFluxoCaixa = (v: unknown): AbaFluxo => (v === "realizado" ? "realizado" : "previsto");
 
-/** Link da tela numa aba, guardando o mês escolhido (o Previsto fica sem `aba`, como os links antigos) */
+/**
+ * Link da tela numa aba, guardando o mês escolhido (o Previsto fica sem `aba`). FIN-15: o mês vai como `mes=AAAA-MM`,
+ * o formato do seletor de período das outras telas (lib/periodo).
+ */
 export function hrefFluxoCaixa(aba: AbaFluxo, mes: number, ano: number) {
-  return `/financeiro/fluxo-caixa?${aba === "realizado" ? "aba=realizado&" : ""}mes=${mes}&ano=${ano}`;
+  return `/financeiro/fluxo-caixa?${aba === "realizado" ? "aba=realizado&" : ""}mes=${ano}-${String(mes).padStart(2, "0")}`;
+}
+
+/**
+ * O mês da tela: `mes=AAAA-MM` (o seletor de período) ou, nos links antigos, `mes=N&ano=AAAA`. Mês ou ano fora da
+ * faixa: o mês corrente (`atual`).
+ */
+export function mesDoFluxo(sp: { mes?: string; ano?: string }, atual: { mes: number; ano: number }): { mes: number; ano: number } {
+  const novo = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(sp.mes ?? "");
+  const [ano, mes] = novo ? [Number(novo[1]), Number(novo[2])] : [Number(sp.ano) || atual.ano, Number(sp.mes) || atual.mes];
+  return mes >= 1 && mes <= 12 && ano >= 2000 && ano <= 2100 ? { mes, ano } : atual;
 }
 
 /**
@@ -106,9 +119,13 @@ export function montarAPagarPrevisto(contas: ContaPagarPrevisto[], dias: DiasPer
   return { contas: lista, total: reais(lista.reduce((s, c) => s + cent(c.valor), 0)) };
 }
 
-/** Saldo previsto do mês: o que falta receber (A receber e Atrasado) menos o que falta pagar (A pagar) */
-export const saldoPrevisto = (v: { aReceber: number; atrasado: number; aPagar: number }) =>
-  reais(cent(v.aReceber) + cent(v.atrasado) - cent(v.aPagar));
+/**
+ * Saldo previsto do mês: o que falta receber (A receber e Atrasado) mais o a faturar (orçamentos aprovados ainda sem
+ * conta, no mês da previsão) menos o que falta pagar (A pagar). FIN-10: a mesma regra no Painel financeiro e no Fluxo
+ * de caixa (antes, o painel somava o a faturar e o fluxo não: dois "Saldo previsto" diferentes para o mesmo mês).
+ */
+export const saldoPrevisto = (v: { aReceber: number; atrasado: number; aFaturar: number; aPagar: number }) =>
+  reais(cent(v.aReceber) + cent(v.atrasado) + cent(v.aFaturar) - cent(v.aPagar));
 
 // ── Realizado ──────────────────────────────────────────────────────────────────────────────
 

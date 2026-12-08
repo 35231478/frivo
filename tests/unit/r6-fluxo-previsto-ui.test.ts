@@ -146,7 +146,7 @@ describe("R6: Previsto com o a pagar (quem vê contas a pagar)", () => {
   it("a ajuda diz o que a aba soma (a receber e a pagar, saldo previsto)", async () => {
     entrar(permissoesTotais());
     await abrir();
-    expect(ajuda()).toBe("Contas a receber e a pagar do mês escolhido, pela data de vencimento. Previsto no mês: o valor das contas a receber, sem as perdas e sem o saldo renegociado. Recebido: o que já entrou dessas contas, em qualquer data. A pagar: o que falta pagar das contas em aberto, inclusive as pagas em parte. Canceladas ficam fora. Saldo previsto: A receber e Atrasado menos A pagar. O dinheiro que entrou e saiu no mês fica na aba Realizado.");
+    expect(ajuda()).toBe("Contas a receber e a pagar do mês escolhido, pela data de vencimento. Previsto no mês: o valor das contas a receber, sem as perdas e sem o saldo renegociado. Recebido: o que já entrou dessas contas, em qualquer data. A pagar: o que falta pagar das contas em aberto, inclusive as pagas em parte. Canceladas ficam fora. Saldo previsto: A receber, Atrasado e A faturar menos A pagar. O dinheiro que entrou e saiu no mês fica na aba Realizado.");
   });
 });
 
