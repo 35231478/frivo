@@ -8,7 +8,7 @@
  *  - códigos que o Inter ainda não tinha na emissão (nosso número, linha digitável) entram agora.
  */
 import { prisma } from "@/lib/prisma";
-import { consultarBoletoInter } from "@/lib/inter-api";
+import { carregarConfigInter, consultarBoletoInter } from "@/lib/inter-api";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 import { codigosDaConsulta, conferenciaDaSituacao, dataDoPagamento, situacaoDaConsulta, type Conferencia } from "@/lib/financeiro/boleto-situacao";
 
@@ -75,22 +75,59 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
   return { conferencia, situacaoBanco, mudou };
 }
 
-/** Confere os boletos ainda em aberto de uma empresa, dos mais antigos aos mais novos */
-export async function conferirBoletosEmAberto(empresaId: string, limite = 200) {
-  const contas = await prisma.contaReceber.findMany({
-    where: { empresaId, boletoStatus: "EMITIDO", boletoId: { not: null }, excluidaEm: null },
-    select: { id: true },
-    orderBy: [{ boletoEmitidoEm: "asc" }, { id: "asc" }],
-    take: limite,
-  });
-  let pagos = 0, cancelados = 0, erros = 0;
-  for (const c of contas) {
-    try {
-      const r = await conferirBoletoDaConta(empresaId, c.id);
-      if (r.conferencia === null) erros++;
-      else if (r.mudou && r.conferencia === "PAGO") pagos++;
-      else if (r.mudou && (r.conferencia === "CANCELADO" || r.conferencia === "VENCIDO")) cancelados++;
-    } catch { erros++; }
+const LOTE = 100;
+
+/**
+ * Confere os boletos ainda em aberto de uma empresa, dos mais antigos aos mais novos, em lotes (o que
+ * continua em aberto não é visto de novo na mesma rodada). Para em `limite` boletos ou no `prazo`
+ * (Date.now() máximo); `completo` diz se chegou ao fim.
+ */
+export async function conferirBoletosEmAberto(empresaId: string, o: { limite?: number; prazo?: number } = {}) {
+  const limite = o.limite ?? 200;
+  let total = 0, pagos = 0, cancelados = 0, erros = 0;
+  // Os já vistos nesta rodada ficam de fora (os que seguem em aberto continuam EMITIDO)
+  const vistos: string[] = [];
+  let completo = false;
+  while (total < limite && (!o.prazo || Date.now() < o.prazo)) {
+    const lote: { id: string }[] = await prisma.contaReceber.findMany({
+      where: { empresaId, boletoStatus: "EMITIDO", boletoId: { not: null }, excluidaEm: null, ...(vistos.length ? { id: { notIn: vistos } } : {}) },
+      select: { id: true },
+      orderBy: [{ boletoEmitidoEm: { sort: "asc", nulls: "first" } }, { id: "asc" }],
+      take: Math.min(LOTE, limite - total),
+    });
+    if (!lote.length) { completo = true; break; }
+    for (const c of lote) {
+      if (o.prazo && Date.now() >= o.prazo) break;
+      total++;
+      vistos.push(c.id);
+      try {
+        const r = await conferirBoletoDaConta(empresaId, c.id);
+        if (r.conferencia === null) erros++;
+        else if (r.mudou && r.conferencia === "PAGO") pagos++;
+        else if (r.mudou && (r.conferencia === "CANCELADO" || r.conferencia === "VENCIDO")) cancelados++;
+      } catch { erros++; }
+    }
   }
-  return { total: contas.length, pagos, cancelados, erros };
+  return { total, pagos, cancelados, erros, completo };
+}
+
+/**
+ * Conferência automática (cron diário): todas as empresas com o Inter ligado e completo. Cobre o aviso
+ * de pagamento que não chegou (webhook fora do ar, URL errada, banco sem reenviar). Cada empresa com a
+ * própria credencial; uma empresa com erro não para as outras.
+ */
+export async function conferirBoletosDeTodasEmpresas(prazo = Date.now() + 240_000) {
+  const integracoes = await prisma.integracaoInter.findMany({ where: { ativo: true }, select: { empresaId: true }, orderBy: { empresaId: "asc" } });
+  const empresas: Record<string, Awaited<ReturnType<typeof conferirBoletosEmAberto>> | { erro: string }> = {};
+  for (const { empresaId } of integracoes) {
+    if (Date.now() >= prazo) { empresas[empresaId] = { erro: "sem tempo nesta rodada" }; continue; }
+    try {
+      const { ativo } = await carregarConfigInter(empresaId);
+      if (!ativo) continue;
+      empresas[empresaId] = await conferirBoletosEmAberto(empresaId, { limite: 2000, prazo });
+    } catch (e) {
+      empresas[empresaId] = { erro: (e as Error)?.message || "erro" };
+    }
+  }
+  return empresas;
 }
