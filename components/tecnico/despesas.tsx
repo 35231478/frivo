@@ -12,7 +12,8 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { BotaoDitar, BotaoFoto, Miniatura } from "@/components/tecnico/captura";
+import { BotaoDitar, Miniatura } from "@/components/tecnico/captura";
+import { BotaoCamera, type PassoFoto } from "@/components/tecnico/camera-sequencia";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -341,6 +342,8 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
   const [pagamento, setPagamento] = useState<Pagamento | null>(corrigir?.pagamento ?? null);
   const [descricao, setDescricao] = useState(corrigir?.descricao ?? "");
   const [foto, setFoto] = useState<string | null>(null);
+  // P-20: o botão do cupom abre a câmera do app (a galeria é o atalho dentro dela; sem câmera ao vivo, o botão de foto)
+  const passosCupom = (): PassoFoto[] => [{ chave: "cupom", rotulo: "Foto do cupom", onFoto: (d) => setFoto(d) }];
   const [gravando, setGravando] = useState(false);
   // ERRO NO CAMPO: o valor só acusa depois que a pessoa sai do campo (nunca enquanto digita pela 1ª vez)
   const [saiuDoValor, setSaiuDoValor] = useState(false);
@@ -445,9 +448,9 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
               <div className="flex items-center gap-3" data-foto-ja-enviada>
                 {corrigir.fotoLocal ? <Miniatura src={corrigir.fotoLocal} alt="foto do cupom" pendente />
                   : corrigir.id ? <CupomEnviado despesaId={corrigir.id} /> : null}
-                <BotaoFoto onde="despesa" rotulo="Trocar foto" onFoto={setFoto} />
+                <BotaoCamera sobreModal onde="despesa" rotulo="Trocar foto" titulo="Despesa" passos={passosCupom} />
               </div>
-            ) : <BotaoFoto grande onde="despesa" rotulo={politica.exigeFoto ? "Foto do cupom" : "Foto do cupom (opcional)"} onFoto={setFoto} />}
+            ) : <BotaoCamera grande sobreModal onde="despesa" rotulo={politica.exigeFoto ? "Foto do cupom" : "Foto do cupom (opcional)"} titulo="Despesa" passos={passosCupom} />}
         </div>
         {avisoLimite && <p className="rounded-card bg-surface-alt p-3 text-sm text-ink" role="status" data-aviso-limite>{avisoLimite}</p>}
         <button type="button" disabled={!pronta || gravando} onClick={lancar} data-salvar-despesa
