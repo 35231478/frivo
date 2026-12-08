@@ -351,7 +351,7 @@ Situação conferida em 08/12.
 | Opções de e-mail que nada lê | financeiro-portais-relatorios.md seção 6 (PROP-E2) | E-mail transacional | Publicado (#495, D5) |
 | Um e-mail só na conclusão ("OS concluída" e envio do relatório) | financeiro-portais-relatorios.md (PROP-E1) | Relatório ao cliente | Decisão D2 |
 | Categorias financeiras, centros de custo e comissões | financeiro-portais-relatorios.md seção 6 | grupo Comercial e financeiro | Nada a mudar |
-| "by Termofrio" fixo no login, no rodapé do menu, na abertura do app e no rodapé institucional | app R3, operacional P-03, financeiro POR-10 | componentes | PR #505 aberto |
+| "by Termofrio" fixo no login, no rodapé do menu, na abertura do app e no rodapé institucional | app R3, operacional P-03, financeiro POR-10 | componentes | Publicado (#505) |
 
 ### 7.1 Prazos de aviso: combinado com a sessão Escritório
 
