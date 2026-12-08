@@ -685,7 +685,7 @@ export class MotorSync {
         await this.banco.gravar(CHAVE_ENVIADOS, comEnviados(await this.banco.ler<string[]>(CHAVE_ENVIADOS), pedidosFotos));
         await this.banco.limparEnviadas(SEM_OS, pedidoEm, "fotosVeiculo");
       }
-      if (!semOs.has("despesa") && !semOs.has("despesaEditar") && !semOs.has("despesaExcluir")) continue;
+      if (!semOs.has("despesa") && !semOs.has("despesaEditar") && !semOs.has("despesaExcluir") && !semOs.has("despesaReenviar")) continue;
       const r = await this.baixarLista("despesas", "/api/tecnico/despesas");
       if (!r.doAparelho) await this.banco.limparEnviadas(SEM_OS, pedidoEm);
     }

@@ -13,7 +13,7 @@ import { escopoDaSessao } from "@/lib/tecnico/escopo";
 import { prisma } from "@/lib/prisma";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { validarDataUrl } from "@/lib/anexos-server";
-import { chaveHojeBR, diaCivilDeChave, chaveDiaCivil, periodoDiaCivil } from "@/lib/fuso";
+import { chaveDiaBR, chaveHojeBR, diaCivilDeChave, chaveDiaCivil, horaBR, periodoDiaCivil } from "@/lib/fuso";
 import { ligarAoReembolso, configDaEmpresa, type ReembolsoDaAprovacao } from "@/lib/reembolso/servidor";
 import { MSG_EXIGE_FOTO, MSG_EXIGE_OS, textoPrevisao, type QuandoTipo } from "@/lib/reembolso/config";
 import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
@@ -22,7 +22,7 @@ import { tecnicoDoUsuario } from "@/lib/tecnico/escopo";
 import { agendarPush, notificarDespesa, URL_DESPESAS_APP, URL_DESPESAS_ESCRITORIO } from "@/lib/push/eventos";
 import type { Ator, ContextoExecucao } from "@/lib/execucao/contexto";
 import {
-  categoriaFinanceiraDe, dataDespesaValida, lerMapa, MSG_DESPESA_DECIDIDA_CORRIGIR, MSG_DESPESA_DE_OUTRO, MSG_DESPESA_EXCLUIDA,
+  categoriaFinanceiraDe, dataDespesaValida, detalhesDoReenvio, lerMapa, MSG_DESPESA_DECIDIDA_CORRIGIR, MSG_REENVIO_APROVADA, MSG_REENVIO_SEM_MUDANCA, MSG_REENVIO_SO_RECUSADA, MSG_DESPESA_DE_OUTRO, MSG_DESPESA_EXCLUIDA,
   MSG_DESPESAS_DESLIGADAS, MSG_DESPESAS_DESLIGADAS_CORRIGIR, MSG_JA_DECIDIDA, MSG_SEM_COLABORADOR, mudancasDaDespesa, NOME_CATEGORIA, resumoDaDespesa,
   situacaoDespesa, type CategoriaDespesa, type DadosDespesa, type DespesaTela, type EdicaoDespesa, type MapaCategorias, type Pagamento, type StatusDespesa,
 } from "@/lib/tecnico/despesas";
@@ -155,6 +155,60 @@ export async function editarDespesa(ator: Ator, d: EdicaoDespesa, hoje: string =
     if (!count) return erro(409, MSG_DESPESA_DECIDIDA_CORRIGIR);
     if (d.foto && d.foto !== fotoAtual) await tx.despesaCampoFoto.upsert({ where: { despesaId: atual.id }, create: { despesaId: atual.id, conteudo: d.foto }, update: { conteudo: d.foto } });
     await tx.despesaCampoHistorico.create({ data: { empresaId: ator.empresaId, despesaId: atual.id, clientId: d.clientId, tecnicoId, usuarioId: ator.usuarioId, acao: "EDITADA", detalhes: mudancas.join(" · ") } });
+    return { ok: true as const, status: 200, dados: { id: atual.id, mudou: true } };
+  });
+}
+
+/**
+ * P-23 (varredura g4-23) — CORRIGIR E REENVIAR a despesa que o escritório recusou: os mesmos campos da correção (a foto
+ * só se trocou). Só a do colaborador da sessão, só a RECUSADA e só com alguma mudança. Ela volta a PENDENTE, como uma
+ * nova (sem o motivo, quem e quando da recusa: o escritório decide de novo pela tela de sempre). A recusa anterior e o
+ * que mudou ficam no histórico (a mesma "correção" que o escritório já lê). A fila pode mandar o reenvio de novo: já
+ * pendente, vale a regra da correção (nada mudou = ok, sem trilha nova). A aprovada nunca volta.
+ */
+export async function reenviarDespesa(ator: Ator, d: EdicaoDespesa, hoje: string = chaveHojeBR()): Promise<Resultado<{ id: string; mudou: boolean }>> {
+  if (await lancamentoDesligado(ator.empresaId)) return erro(403, MSG_DESPESAS_DESLIGADAS_CORRIGIR);
+  const tecnicoId = await colaboradorDoAtor(ator);
+  if (!tecnicoId) return erro(403, MSG_SEM_COLABORADOR);
+  const atual = await prisma.despesaCampo.findUnique({
+    where: { empresaId_clientId: { empresaId: ator.empresaId, clientId: d.clientId } },
+    select: { ...SELECT_COMPARAR, motivoRecusa: true, decididoPorId: true, decididoEm: true },
+  });
+  if (!atual) {
+    const ex = await prisma.despesaCampoHistorico.findFirst({ where: { empresaId: ator.empresaId, clientId: d.clientId, acao: "EXCLUIDA", tecnicoId }, select: { id: true } });
+    return erro(404, ex ? MSG_DESPESA_EXCLUIDA : "Despesa não encontrada.");
+  }
+  if (atual.tecnicoId !== tecnicoId) return erro(403, MSG_DESPESA_DE_OUTRO);
+  // Reenvio repetido pela fila (já está pendente): a correção de sempre — o que já vale não muda, nada novo na trilha
+  if (atual.status === "PENDENTE") return editarDespesa(ator, d, hoje);
+  if (atual.status === "APROVADA") return erro(409, MSG_REENVIO_APROVADA);
+  if (atual.status !== "RECUSADA") return erro(409, MSG_REENVIO_SO_RECUSADA);
+  const invalida = dataDespesaValida(d.data, hoje);
+  // O dia que já estava (mesmo antigo) continua valendo; mudar, só para dentro da janela
+  if (invalida && d.data !== chaveDiaCivil(atual.data)) return erro(422, invalida);
+  if (d.foto) {
+    const v = validarDataUrl(d.foto, "cupom.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_CUPOM, mensagemTipo: "Envie a foto do cupom (JPG, PNG, WEBP ou HEIC)." });
+    if (!v.ok) return erro(400, v.erro);
+  }
+  const depois = { categoria: d.categoria, valor: d.valor, data: d.data, pagamento: d.pagamento, descricao: (d.descricao ?? "").trim() || null };
+  const fotoAtual = d.foto ? (await prisma.despesaCampoFoto.findUnique({ where: { despesaId: atual.id }, select: { conteudo: true } }))?.conteudo ?? null : null;
+  const mudancas = mudancasDaDespesa(comparavel(atual), depois, !!d.foto && d.foto !== fotoAtual);
+  if (!mudancas.length) return erro(422, MSG_REENVIO_SEM_MUDANCA);
+  const quem = atual.decididoPorId ? await prisma.usuario.findFirst({ where: { id: atual.decididoPorId, empresaId: ator.empresaId }, select: { nome: true } }) : null;
+  const em = atual.decididoEm ? `${chaveDiaBR(atual.decididoEm).split("-").reverse().join("/")} ${horaBR(atual.decididoEm)}` : null;
+  const detalhes = detalhesDoReenvio({ motivo: atual.motivoRecusa, por: quem?.nome ?? null, em }, mudancas);
+  return prisma.$transaction(async (tx) => {
+    // A trava é a linha RECUSADA: dois reenvios ao mesmo tempo, só o primeiro passa
+    const { count } = await tx.despesaCampo.updateMany({
+      where: { id: atual.id, empresaId: ator.empresaId, status: "RECUSADA" },
+      data: {
+        categoria: depois.categoria, valor: depois.valor, data: diaCivilDeChave(depois.data)!, pagamento: depois.pagamento, descricao: depois.descricao,
+        status: "PENDENTE", motivoRecusa: null, decididoPorId: null, decididoEm: null,
+      },
+    });
+    if (!count) return erro(409, MSG_REENVIO_SO_RECUSADA);
+    if (d.foto && d.foto !== fotoAtual) await tx.despesaCampoFoto.upsert({ where: { despesaId: atual.id }, create: { despesaId: atual.id, conteudo: d.foto }, update: { conteudo: d.foto } });
+    await tx.despesaCampoHistorico.create({ data: { empresaId: ator.empresaId, despesaId: atual.id, clientId: d.clientId, tecnicoId, usuarioId: ator.usuarioId, acao: "EDITADA", detalhes } });
     return { ok: true as const, status: 200, dados: { id: atual.id, mudou: true } };
   });
 }
