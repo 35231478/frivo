@@ -17,6 +17,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { EquipamentoAtivoBotao } from "@/components/equipamentos/equipamento-ativo-botao";
 import { TipoIcone } from "@/components/equipamentos/tipo-equipamento";
 import { GarantiaSelo, SituacaoSelo, StatusSelo } from "@/components/equipamentos/selos";
+import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
 import type { FiltrosListagem, OrdemListagem } from "@/lib/equipamento-listagem";
 import { FILTROS_SITUACAO, ROTULO_FILTRO_SITUACAO } from "@/lib/equipamento/situacao-filtro";
 import type { SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
@@ -219,7 +220,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
             valor={f.garantia} onChange={(v) => navegar({ garantia: v || null })}
             vazio="Garantia: todas"
             opcoes={[
-              { value: "vigente", label: "Em garantia" }, { value: "vencendo", label: "Vencendo (≤30d)" },
+              { value: "vigente", label: "Em garantia" }, { value: "vencendo", label: `Vencendo (≤${f.avisoGarantiaDias ?? DIAS_AVISO_GARANTIA}d)` },
               { value: "vencida", label: "Vencida" }, { value: "sem", label: "Sem garantia" },
             ]}
           />
@@ -284,7 +285,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
               {itens.map((e) => (
                 <div key={e.id} className="flex items-stretch">
                   {massa && <div className="pl-3 pt-4"><CheckboxLinha id={e.id} rotulo={descricaoEquipamento(e)} /></div>}
-                  <div className="min-w-0 flex-1"><LinhaMobile e={e} /></div>
+                  <div className="min-w-0 flex-1"><LinhaMobile e={e} avisoDias={f.avisoGarantiaDias} /></div>
                 </div>
               ))}
             </div>
@@ -292,7 +293,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
             <div className="hidden md:block">
               {visao === "lista"
                 ? <Tabela itens={itens} f={f} onOrdenar={ordenar} onFiltrar={navegar} podeEditar={podeEditar} massa={massa} />
-                : <Cards itens={itens} massa={massa} />}
+                : <Cards itens={itens} massa={massa} avisoDias={f.avisoGarantiaDias} />}
             </div>
           </>
         )}
@@ -364,7 +365,7 @@ function Tabela({
                 <button type="button" onClick={() => onFiltrar({ cliente: e.clienteId, unidade: e.unidadeId, setor: null })} className={cn(filtro, PLANILHA.apagado, "shrink min-w-0")} title={`Filtrar por ${e.unidade}`}>{e.unidade}</button>
               </span>
             ),
-            garantia: <GarantiaSelo fim={e.garantiaAte} compacto />,
+            garantia: <GarantiaSelo fim={e.garantiaAte} compacto avisoDias={f.avisoGarantiaDias} />,
             ultimo: e.ultimoAtendimento
               ? <span className={PLANILHA.data} title={haQuanto(e.ultimoAtendimento) ?? undefined}>{formatarData(e.ultimoAtendimento)}</span>
               : <span className="text-ink-subtle">—</span>,
@@ -408,7 +409,7 @@ function AcoesLinha({ e, podeEditar }: { e: EquipLinha; podeEditar: boolean }) {
 }
 
 /* ───────── Celular ───────── */
-function LinhaMobile({ e }: { e: EquipLinha }) {
+function LinhaMobile({ e, avisoDias }: { e: EquipLinha; avisoDias?: number }) {
   return (
     <Link href={`/equipamentos/${e.id}`} className={cn("flex items-start gap-3 p-3 active:bg-surface-alt", !e.ativo && "opacity-60")}>
       <Miniatura e={e} />
@@ -424,7 +425,7 @@ function LinhaMobile({ e }: { e: EquipLinha }) {
         <p className="text-xs text-ink-subtle truncate">{e.cliente} › {e.unidade}</p>
         <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
           <SituacaoSelo situacao={e.situacao} />
-          {e.garantiaAte && <GarantiaSelo fim={e.garantiaAte} compacto />}
+          {e.garantiaAte && <GarantiaSelo fim={e.garantiaAte} compacto avisoDias={avisoDias} />}
           {!e.ativo && <StatusSelo ativo={false} />}
           {e.ultimoAtendimento && (
             <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted"><CalendarCheck className="w-3 h-3" />{formatarData(e.ultimoAtendimento)}</span>
@@ -436,7 +437,7 @@ function LinhaMobile({ e }: { e: EquipLinha }) {
 }
 
 /* ───────── Cards (desktop, alternativo) ───────── */
-function Cards({ itens, massa }: { itens: EquipLinha[]; massa: boolean }) {
+function Cards({ itens, massa, avisoDias }: { itens: EquipLinha[]; massa: boolean; avisoDias?: number }) {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
       {itens.map((e) => (
@@ -459,7 +460,7 @@ function Cards({ itens, massa }: { itens: EquipLinha[]; massa: boolean }) {
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
               <SituacaoSelo situacao={e.situacao} />
-              <GarantiaSelo fim={e.garantiaAte} compacto />
+              <GarantiaSelo fim={e.garantiaAte} compacto avisoDias={avisoDias} />
               <StatusSelo ativo={e.ativo} />
             </div>
             <p className="text-xs text-ink-muted truncate flex items-center gap-1.5 pt-2 border-t border-surface-border/70">

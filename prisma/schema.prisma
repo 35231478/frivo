@@ -983,6 +983,14 @@ model Configuracao {
   /// A34: o portal do cliente aceita "Registrar reclamação" (vira ocorrência do tipo Reclamação)
   ocorrenciasPortalReclamacao     Boolean  @default(true) @map("ocorrencias_portal_reclamacao")
 
+  /// Varredura operacional, GER-05 (proposta 5.4): os prazos de aviso da empresa (lib/prazos-aviso). Padrão de fábrica 30.
+  /// Garantia do equipamento "vencendo" quando o fim está nos próximos N dias (selo, lista, filtro e painel inicial)
+  garantiaEquipamentoAvisoDias Int @default(30) @map("garantia_equipamento_aviso_dias")
+  /// Painel inicial: as medições fora da faixa dos últimos N dias
+  foraDaFaixaDias              Int @default(30) @map("fora_da_faixa_dias")
+  /// Obra entregue: "Garantia a vencer" quando o fim da garantia está nos próximos N dias (alertas e ficha do cliente)
+  garantiaObraAvisoDias        Int @default(30) @map("garantia_obra_aviso_dias")
+
   empresa                 Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   checklistDiarioTemplate ChecklistTemplate? @relation(fields: [checklistDiarioTemplateId], references: [id], onDelete: SetNull)
 

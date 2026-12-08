@@ -90,8 +90,11 @@ describe("N8: indicadores do painel inicial com o filtro que a lista aceita", ()
     expect(html).toContain(`nos próximos ${DIAS_AVISO_GARANTIA} dias`);
     const { readFileSync } = await import("node:fs");
     const dados = readFileSync(new URL("../../lib/dashboard/dados.ts", import.meta.url), "utf8");
-    expect(dados).toContain("hojeDiaCivil(agora, DIAS_AVISO_GARANTIA)");
+    // GER-05: a janela é a da empresa (prazosAvisoDaEmpresa), a mesma da lista; o padrão de fábrica segue 30
+    expect(dados).toContain("hojeDiaCivil(agora, prazos.garantiaEquipamento)");
     expect(dados).not.toMatch(/garantiaAte: \{ gte: hoje, lte: em60 \}/);
+    const lista = readFileSync(new URL("../../app/(dashboard)/equipamentos/page.tsx", import.meta.url), "utf8");
+    expect(lista).toContain(`prazoAviso("garantiaEquipamento", config?.garantiaEquipamentoAvisoDias)`);
   });
 
   it("Frota: Em manutenção, Documentos vencendo (regra do sino) e Revisões chegando", () => {

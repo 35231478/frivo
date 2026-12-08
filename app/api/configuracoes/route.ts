@@ -250,6 +250,8 @@ export async function PUT(req: NextRequest) {
     ocorrenciasLembreteOrcarDias: _ocLemOrcar, ocorrenciasLembreteEnviadoDias: _ocLemEnv, ocorrenciasLembreteAprovadoDias: _ocLemAprov,
     ocorrenciasLembreteRecusadoDias: _ocLemRecus, ocorrenciasComissaoIndicacao: _ocComissao,
     ocorrenciasPortalAtencao: _ocPortalAtencao, ocorrenciasPortalReclamacao: _ocPortalReclamacao,
+    // GER-05 — prazos de aviso (garantia, fora da faixa, garantia da obra): rota própria (/api/configuracoes/prazos-aviso)
+    garantiaEquipamentoAvisoDias: _prazoGarEq, foraDaFaixaDias: _prazoFaixa, garantiaObraAvisoDias: _prazoGarObra,
     // A16 — regras do tipo do equipamento no cadastro em campo: rota própria (/api/configuracoes/tipo-equipamento); a tela geral não sobrescreve
     appTipoEquipamentoRegras: _tipoEqRegras,
     ...entrada
