@@ -55,6 +55,17 @@ export function etapaInicial(q: QuadroEquipamento, etapas: readonly DefEtapa[] =
   return "checklist";
 }
 
+/**
+ * P-07: a etapa das fotos que faltam (o atalho do "Antes de concluir" abre o equipamento nela): no automático, "Fotos";
+ * em abas, "Antes" se falta foto de antes, senão "Depois"; na vistoria, "Fotos". Null = o tipo não tem etapa de foto.
+ */
+export function etapaDasFotos(etapas: readonly DefEtapa[], faltaAntes: boolean): EtapaEquipamento | null {
+  const tem = (id: EtapaEquipamento) => etapas.some((e) => e.id === id);
+  if (tem("antesDepois")) return "antesDepois";
+  if (tem("antes") && tem("depois")) return faltaAntes ? "antes" : "depois";
+  return tem("fotos") ? "fotos" : null;
+}
+
 /** O visto de cada etapa: Antes, Depois e Fotos com foto; as Fotos do automático com antes E depois; o Checklist quando nada falta. */
 export function etapasFeitas(q: QuadroEquipamento): Record<EtapaEquipamento, boolean> {
   return {

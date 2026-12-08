@@ -151,6 +151,21 @@ describe("documento: hierarquia do item (DOM)", () => {
     const td = [...d.querySelectorAll("tbody tr")].find((tr) => tr.textContent?.includes("Limpeza de Filtro"))!.querySelector("td")!;
     expect(partes(td)).toEqual([["nome", "Limpeza de Filtro"], ["descricao", "Higienização completa do filtro e bandeja"], ["obs", "Aparelhos do 2º andar"]]);
   });
+
+  it("QA-18: contratante com o fantasia igual à razão social aparece uma vez; diferente, as duas linhas", async () => {
+    const { PropostaDocumento } = await import("@/components/orcamento/proposta-documento");
+    const render = (c: Record<string, unknown>) => {
+      const d = document.createElement("div");
+      d.innerHTML = renderToStaticMarkup(createElement(PropostaDocumento as any, {
+        orcamento: { ...orcamento, tipo: "PROPOSTA_CONTRATO", equipamentosCobertos: [] }, empresa, cliente: { ...cliente, ...c }, responsavelTecnico: null, equipamentos: [],
+      }));
+      return d;
+    };
+    const igual = render({ nome: "Colégio Novo Horizonte", nomeFantasia: "Colégio Novo Horizonte" });
+    expect(igual.querySelector("[data-contratante-razao]")).toBeNull();
+    const outro = render({ nome: "Educação Horizonte Ltda", nomeFantasia: "Colégio Novo Horizonte" });
+    expect(outro.querySelector("[data-contratante-razao]")!.textContent).toBe("Educação Horizonte Ltda");
+  });
 });
 
 describe("construtor: escolher do catálogo grava 'Nome — descrição' (o que o documento separa)", () => {

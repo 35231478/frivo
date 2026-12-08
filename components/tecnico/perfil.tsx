@@ -4,7 +4,7 @@ import { confirmar } from "@/components/ui/avisos";
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import { MSG_ENTRAR_DE_NOVO, URL_ENTRAR_DE_NOVO } from "@/lib/acesso/sem-sessao";
-import { AlertTriangle, Bell, ChevronRight, ClipboardCheck, Landmark, ListChecks, LogIn, LogOut, MapPin, MapPinOff, Navigation, PenLine, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
+import { AlertTriangle, Bell, ClipboardCheck, Landmark, ListChecks, LogIn, LogOut, MapPin, MapPinOff, Navigation, PenLine, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { DetalhesLocalizacao } from "@/components/tecnico/indicador-localizacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -114,6 +114,7 @@ export const ROTULO_OPERACAO: Record<string, string> = {
   primeiroAcesso: "Primeiro acesso",
   recado: "Recado para a próxima equipe",
   fotosVeiculo: "Fotos do veículo",
+  minhaAssinatura: "Minha assinatura",
 };
 
 const TITULO_SECAO: Record<SecaoPerfil, string> = {
@@ -121,15 +122,15 @@ const TITULO_SECAO: Record<SecaoPerfil, string> = {
   localizacao: "Localização", acesso: "Primeiro acesso",
 };
 const abrir = (sec: SecaoPerfil) => irPara({ ver: "perfil", sec });
-/** O ponto de cor do estado do aparelho na faixa do Perfil (a cor é só do estado) */
+/** O ponto de cor do estado do aparelho no painel da Sincronização (a cor é só do estado) */
 const PONTO_SYNC: Record<EstadoSync["situacao"], string> = {
   offline: "bg-previsto", sincronizando: "bg-acento", pendente: "bg-ink-subtle", erro: "bg-atrasado", sessao: "bg-atrasado", sincronizado: "bg-success-600", recusado: "bg-atrasado",
 };
 
 /**
- * PERFIL do técnico: no alto, uma faixa só (foto, nome, cargo e o estado do aparelho); depois as linhas, em grupos —
- * Meu dinheiro (Comissões, Despesas, Dados de pagamento), Meu trabalho (Contagem de estoque, só para quem conta) e
- * Conta (Meus dados, Avisos, App de rota) — e o Sair, separado, no fim. Cada linha tem o mesmo desenho (ícone, rótulo,
+ * PERFIL do técnico: no alto, uma faixa só (foto, nome e cargo; o estado do aparelho fica no ícone do topo, P-24);
+ * depois as linhas, em grupos — Meu dinheiro (Comissões, Despesas, Dados de pagamento), Meu trabalho (Contagem de
+ * estoque, só para quem conta) e Conta (Meus dados, Avisos, App de rota, Sincronização) — e o Sair, separado, no fim. Cada linha tem o mesmo desenho (ícone, rótulo,
  * valor curto à direita, seta) e abre a tela dela, com o voltar no alto: nada abre e fecha dentro da lista. O que a
  * empresa não usa (Loja de Módulos e App do colaborador) não aparece.
  * O checklist do veículo NÃO está aqui: ele é só a trava do Meu dia (aparece no dia devido, é obrigatório e some
@@ -225,7 +226,6 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
   const despesas = useDespesasConhecidas({ baixar: true });
   const push = useEstadoPush();
   const nomeRota = useNomeAppRota();
-  const r = rotuloSync(estado);
   const cargo = perfilInicial.perfilNome || perfilInicial.cargo;
   const pendenteDespesas = despesas ? totalPendente(despesas) : 0;
   const primeiroAcesso = usePrimeiroAcessoNoPerfil();
@@ -235,8 +235,9 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
 
   return (
     <div className="space-y-5" data-vista="perfil">
-      {/* A faixa do alto: quem é e o estado do aparelho. Tocar abre a Sincronização (o que subiu e o que não subiu) */}
-      <button type="button" onClick={() => abrir("sincronizacao")} className={cn(CARTAO, "w-full p-4 flex items-center gap-3 text-left active:bg-surface-alt touch-target")} data-faixa-perfil>
+      {/* A faixa do alto: quem é. P-24 (g4-28): sem o estado do aparelho, que o ícone do topo já mostra; a
+          Sincronização abre pela linha dela, em Conta */}
+      <section className={cn(CARTAO, "w-full p-4 flex items-center gap-3")} data-faixa-perfil>
         <span className="shrink-0" data-avatar-perfil data-com-foto={avatar ? "" : undefined}><AvatarTecnico nome={usuario.nome} fotoUrl={avatar} size={56} /></span>
         <span className="min-w-0 flex-1 space-y-1">
           <span className="block text-lg font-bold text-ink leading-tight truncate">{usuario.nome}</span>
@@ -245,15 +246,8 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
             {cargo && <span className="shrink-0 font-semibold text-ink" data-cargo>{cargo}</span>}
             {usuario.empresaNome && <span className="min-w-0 truncate" data-empresa>{usuario.empresaNome}</span>}
           </span>
-          {/* O estado do aparelho: ponto de cor e rótulo em texto simples (sem pílula; regra 3) */}
-          <span className="flex items-center gap-1.5 min-w-0 text-xs font-semibold text-ink" data-estado-aparelho={estado.situacao}>
-            <span className={cn("w-2 h-2 shrink-0 rounded-full", PONTO_SYNC[estado.situacao])} aria-hidden data-ponto-estado />
-            <span className="truncate">{r.texto}</span>
-            {estado.situacao === "sincronizado" && estado.ultimoSync && <span className="shrink-0 font-normal text-ink-muted" data-hora-sync>{horaBR(estado.ultimoSync)}</span>}
-          </span>
         </span>
-        <ChevronRight className="w-5 h-5 shrink-0 text-ink-subtle" aria-hidden />
-      </button>
+      </section>
 
       <GrupoApp titulo="Meu dinheiro" data-grupo-perfil="dinheiro">
         {comissao?.ativo && (
@@ -289,6 +283,8 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
           <LinhaApp Icone={rastreio.leitura === "sem-permissao" ? MapPinOff : MapPin} rotulo="Localização" tom={rastreio.leitura === "sem-permissao" ? "alerta" : "normal"}
             valor={rastreio.leitura === "sem-permissao" ? "Bloqueada" : "Compartilhada"} onClick={() => abrir("localizacao")} data-linha-perfil="localizacao" />
         )}
+        {/* P-24 (g4-28): o que subiu e o que não subiu. Sem valor: o estado fica só no ícone do topo */}
+        <LinhaApp Icone={RefreshCw} rotulo="Sincronização" onClick={() => abrir("sincronizacao")} data-linha-perfil="sincronizacao" />
       </GrupoApp>
 
       <button type="button" onClick={sair} data-sair
@@ -337,7 +333,9 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
     });
   }, [motor, estado.versao, config.exibirDadosCliente]);
 
-  const r = rotuloSync(comChecklistDoVeiculo(estado, checklist));
+  // P-24: o estado do painel (ponto, rótulo e detalhe) conta o checklist do veículo, como o ícone do topo
+  const doAparelho = comChecklistDoVeiculo(estado, checklist);
+  const r = rotuloSync(doAparelho);
   const recusadas = fila.filter((o) => o.estado === "erro");
   const aEnviar = fila.filter((o) => o.estado === "pendente");
   const esperando = pendentesAgrupados(aEnviar, osDe);
@@ -358,12 +356,12 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-ink">Este aparelho</h2>
           {/* A18: o mesmo ponto e rótulo da faixa do Perfil, sem pílula */}
-          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink" data-estado-sync-painel={estado.situacao}>
-            <span className={cn("w-2 h-2 shrink-0 rounded-full", PONTO_SYNC[estado.situacao])} aria-hidden />{textoDoPainel(estado.situacao, r.texto, estado.ultimoSync)}
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink" data-estado-sync-painel={doAparelho.situacao}>
+            <span className={cn("w-2 h-2 shrink-0 rounded-full", PONTO_SYNC[doAparelho.situacao])} aria-hidden />{textoDoPainel(doAparelho.situacao, r.texto, doAparelho.ultimoSync)}
           </span>
         </div>
         {/* g4-32: sincronizado = uma linha só ("Sincronizado às 17:52"); nos outros estados, o porquê. O plural certo */}
-        {estado.situacao !== "sincronizado" && <p className="text-sm text-ink-muted" data-detalhe-sync>{r.detalhe}.</p>}
+        {doAparelho.situacao !== "sincronizado" && <p className="text-sm text-ink-muted" data-detalhe-sync>{r.detalhe}.</p>}
         {totalAEnviar > 0 && <p className="text-sm text-ink" data-total-a-enviar>{totalAEnviar === 1 ? "1 gravação a enviar." : `${totalAEnviar} gravações a enviar.`}</p>}
         {/* A19 (auditoria 05/12): o que está esperando, com o último erro (5xx, prazo…), em vez de só a contagem */}
         {(esperando.length > 0 || checklist.pendentes > 0) && (

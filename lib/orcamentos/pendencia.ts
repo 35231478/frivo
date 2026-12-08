@@ -12,6 +12,7 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { formatarData } from "@/lib/utils";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export const ORIGENS_PENDENCIA = ["CONCLUSAO", "TECNICO"] as const;
 export type OrigemPendencia = (typeof ORIGENS_PENDENCIA)[number];
@@ -86,7 +87,7 @@ export function textoDaOrigem(o: { origem: string; tecnico?: string | null; tipo
 /** A descrição com que o orçamento da vistoria já nasce: os equipamentos da OS, um por linha (pode editar) */
 export function descricaoDosEquipamentos(numeroOs: string, equipamentos: { titulo: string; detalhe: string | null }[]): string | null {
   if (!equipamentos.length) return null;
-  return [`Equipamentos da OS ${numeroOs}:`, ...equipamentos.map((e) => `- ${e.titulo}${e.detalhe ? ` (${e.detalhe})` : ""}`)].join("\n");
+  return [`Equipamentos da ${rotuloDaOs(numeroOs)}:`, ...equipamentos.map((e) => `- ${e.titulo}${e.detalhe ? ` (${e.detalhe})` : ""}`)].join("\n");
 }
 
 /* ───────── dispensar ───────── */

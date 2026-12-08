@@ -274,6 +274,17 @@ describe("a foto do cadastro: 'Adicionar foto' quando não há", () => {
     expect(texto($("[data-foto-no-aparelho]"))).toBe("No aparelho, sem envio");
   });
 
+  it("P-06: a foto da ficha segue 'Foto somente pela câmera' — desligada (padrão), galeria; ligada, só a câmera", async () => {
+    ajustar = comFicha({ foto: null });
+    await abrirFicha();
+    expect($("[data-ficha-sem-foto] [data-foto-input]")!.getAttribute("capture")).toBeNull();
+    act(() => root.unmount()); caixa.remove(); root = undefined as unknown as Root;
+    config = { ...CONFIG_APP_PADRAO, fotoSomenteCamera: true };
+    await abrirFicha();
+    expect($("[data-ficha-sem-foto] [data-foto-input]")!.getAttribute("capture")).toBe("environment");
+    expect($("[data-ficha-sem-foto] [data-foto-input]")!.getAttribute("data-somente-camera")).toBe("true");
+  });
+
   it("'Permitir cadastrar equipamento em campo' desligado: sem o botão (só a falta da foto)", async () => {
     config = { ...CONFIG_APP_PADRAO, cadastrarEquipamento: false };
     ajustar = comFicha({ foto: null });

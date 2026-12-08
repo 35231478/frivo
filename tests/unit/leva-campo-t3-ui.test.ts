@@ -12,6 +12,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync } from "@/lib/tecnico/offline/motor";
 import type { RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import type { ConfigApp } from "@/lib/tecnico/config-app";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const imagem = vi.hoisted(() => ({
@@ -157,11 +158,11 @@ async function gravadas(tipo: string): Promise<any[]> {
   return [...(await banco.fila()), ...enviadas].filter((o: any) => o.tipo === tipo && !vistas.has(o.id) && vistas.add(o.id));
 }
 
-async function abrirOs(equipamentoId?: string) {
+async function abrirOs(equipamentoId?: string, config?: ConfigApp) {
   const { ProvedorTecnico } = await import("@/components/tecnico/contexto");
   const { VistaOs } = await import("@/components/tecnico/execucao");
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  await act(async () => { root.render(createElement(ProvedorTecnico, { usuario: USUARIO, motorPronto: motor, children: createElement(VistaOs, { atividadeId: "aA", equipamentoId }) })); });
+  await act(async () => { root.render(createElement(ProvedorTecnico, { usuario: USUARIO, motorPronto: motor, ...(config && { config }), children: createElement(VistaOs, { atividadeId: "aA", equipamentoId }) })); });
   await esperarAte(() => !!$("[data-vista]"), "OS carregada");
   await esperar();
 }
@@ -269,6 +270,24 @@ describe("(11) 'Ler etiqueta ou QR': QR da Frivo, código de barras/nº de séri
     expect($("[data-scanner-falso-caixa]")!.getAttribute("data-titulo")).toBe("Ler etiqueta ou QR");
     expect(texto($("[data-leitor-fotografar]"))).toBe("Fotografar a etiqueta");
     expect($("[data-leitor-fotografar]")!.className).not.toMatch(/dashed/);
+    // P-06: a foto da etiqueta segue 'Foto somente pela câmera' (desligada, padrão de fábrica: a galeria vale)
+    expect($("[data-leitor-foto-input]")!.getAttribute("capture")).toBeNull();
+  });
+
+  it("P-06: com 'Foto somente pela câmera', a etiqueta é só pela câmera; o arquivo antigo é recusado e nada é lido", async () => {
+    const { CONFIG_APP_PADRAO } = await import("@/lib/tecnico/config-app");
+    await abrirOs(undefined, { ...CONFIG_APP_PADRAO, fotoSomenteCamera: true });
+    await clicar($("[data-ler-etiqueta]"));
+    const input = $("[data-leitor-foto-input]")!;
+    expect(input.getAttribute("capture")).toBe("environment");
+    expect(input.getAttribute("data-somente-camera")).toBe("true");
+    await act(async () => {
+      Object.defineProperty(input, "files", { configurable: true, value: [new File([new Uint8Array([1, 2, 3])], "velha.jpg", { type: "image/jpeg", lastModified: Date.now() - 3 * 3_600_000 })] });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await esperar();
+    expect($("[data-leitor-lendo]")).toBeNull();
+    expect($("[data-leitor-fotografar]")).toBeTruthy(); // continua no leitor
   });
 
   it("QR de equipamento do cliente fora da OS: oferece 'Vincular a esta OS' (nada é gravado antes do toque) e vincula pelo QR", async () => {

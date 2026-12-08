@@ -13,6 +13,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { formatarData, LABELS_PRIORIDADE, LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS } from "@/lib/utils";
 import { MAX_MIDIAS_NA_OS, dataDaOsNaConversa, faltaNoFormulario } from "@/lib/whatsapp/os";
 import type { MidiaTela, OpcoesOs, PainelOs, VinculoTela } from "@/lib/whatsapp/os-server";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 const Titulo = ({ children }: { children: React.ReactNode }) => (
   <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">{children}</h3>
@@ -93,7 +94,7 @@ export function PainelOsDaConversa({ conversaId, clienteId, aoMudar }: {
             <li key={v.id} className="rounded-lg border border-surface-border px-2.5 py-2" data-vinculo={v.tipo} data-vinculo-numero={v.numero}>
               <Link href={v.tipo === "os" ? `/ordens/${v.alvoId}` : `/orcamentos/${v.alvoId}`} className="block hover:underline">
                 <span className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-ink">{v.tipo === "os" ? (v.chamado ?? `OS ${v.numero}`) : `Orçamento ${v.numero}`}</span>
+                  <span className="text-sm font-medium text-ink">{v.tipo === "os" ? (v.chamado ?? rotuloDaOs(v.numero)) : `Orçamento ${v.numero}`}</span>
                   {v.tipo === "os"
                     ? <StatusPill tom={TOM_ESTAGIO_OS[v.status] ?? "previsto"} tamanho="sm">{LABELS_STATUS_OS[v.status] ?? v.status}</StatusPill>
                     : <StatusPill tom="previsto" tamanho="sm">{LABELS_STATUS_ORCAMENTO[v.status] ?? v.status}</StatusPill>}
@@ -116,7 +117,7 @@ export function PainelOsDaConversa({ conversaId, clienteId, aoMudar }: {
                     <button type="button" className="p-1 rounded text-ink-muted hover:text-ink hover:bg-surface-alt" title="Desvincular" aria-label="Desvincular"
                       disabled={enviando === v.id} data-desvincular-vinculo={v.id}
                       onClick={async () => {
-                        const nome = v.tipo === "os" ? (v.chamado ?? `OS ${v.numero}`) : `o orçamento ${v.numero}`;
+                        const nome = v.tipo === "os" ? (v.chamado ?? rotuloDaOs(v.numero)) : `o orçamento ${v.numero}`;
                         const ok = await confirmar({ titulo: "Desvincular", mensagem: `A conversa deixa de ficar ligada a ${nome}. Nada é apagado.`, confirmarTexto: "Desvincular" });
                         if (ok) await enviar(v.id, { acao: "desvincular", vinculoId: v.id }, () => "Desvinculado.");
                       }}>
@@ -194,7 +195,7 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
   const titulo = tipo === "abrir" ? "Abrir OS" : tipo === "vincular" ? "Vincular a uma OS" : tipo === "reclamacao" ? "Registrar como reclamação" : "Anexar arquivos da conversa";
   // Abrir OS e reclamação: endereço, equipamento e descrição
   const comLocal = tipo === "abrir" || tipo === "reclamacao";
-  const alvo = form?.tipo === "anexar" ? (form.vinculo.chamado ?? `OS ${form.vinculo.numero}`) : null;
+  const alvo = form?.tipo === "anexar" ? (form.vinculo.chamado ?? rotuloDaOs(form.vinculo.numero)) : null;
   // QA-55: o botão bloqueado diz o que falta (uma frase só, ao lado do botão)
   const falta = tipo && opcoes ? faltaNoFormulario(tipo, { descricao, osId, midias: midias.length }) : null;
 
@@ -259,7 +260,7 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
                 <option value="">{opcoes.osDoCliente.length ? "Escolha a OS" : "Nenhuma OS do cliente para vincular"}</option>
                 {opcoes.osDoCliente.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {`${o.chamado ?? `OS ${o.numero}`} · ${LABELS_STATUS_OS[o.status] ?? o.status} · ${dataDaOsNaConversa(o.prevista)} · ${o.descricao.slice(0, 60)}`}
+                    {`${o.chamado ?? rotuloDaOs(o.numero)} ·${LABELS_STATUS_OS[o.status] ?? o.status} · ${dataDaOsNaConversa(o.prevista)} · ${o.descricao.slice(0, 60)}`}
                   </option>
                 ))}
               </Select>
