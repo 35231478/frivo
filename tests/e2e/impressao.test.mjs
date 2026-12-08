@@ -1,7 +1,7 @@
 // Regressão de impressão (docs/varredura/qa.md). Só leitura: nada é gravado.
 // QA-58: a folha de etiquetas de QR Code, impressa em A4, precisa trazer TODAS as etiquetas escolhidas (o painel
-// em volta corta a página na altura da tela) e não pode imprimir o menu inferior do celular. Marcado `todo`
-// enquanto o defeito está aberto; quando a correção entrar, tire o `todo`.
+// em volta corta a página na altura da tela) e não pode imprimir o menu inferior do celular. Corrigido na regra
+// de impressão da própria tela (app/(dashboard)/qrcodes/imprimir/imprimir-client.tsx).
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { abrir, motivoParaPular, prisma, BASE, ADMIN_DEMO } from "./ambiente.mjs";
@@ -12,13 +12,14 @@ before(async () => { pular = await motivoParaPular(); });
 /** Páginas de um PDF: conta os objetos /Type /Page (não /Pages) */
 const paginas = (pdf) => (pdf.toString("latin1").match(/\/Type\s*\/Page(?!s)/g) ?? []).length;
 
-test("QA-58: etiquetas de QR impressas em A4 saem todas, sem o menu do celular", { todo: "QA-58 aberto (Operacional)" }, async (t) => {
+test("QA-58: etiquetas de QR impressas em A4 saem todas, sem o menu do celular", async (t) => {
   if (pular) return t.skip(pular);
   const db = await prisma();
   let ids;
   try {
     const usuario = await db.usuario.findFirst({ where: { email: ADMIN_DEMO }, select: { empresaId: true } });
-    ids = (await db.qrcode.findMany({ where: { empresaId: usuario.empresaId }, select: { id: true }, take: 30 })).map((q) => q.id);
+    // só as não canceladas: a tela não imprime etiqueta cancelada, e a conta de páginas parte de quantas saem
+    ids = (await db.qrcode.findMany({ where: { empresaId: usuario.empresaId, canceladoEm: null }, select: { id: true }, take: 30 })).map((q) => q.id);
   } finally { await db.$disconnect(); }
   if (ids.length < 20) return t.skip("a demonstração tem menos de 20 QR Codes");
 
