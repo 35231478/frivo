@@ -16,6 +16,7 @@ import {
   type MaterialDocumento, type MaterialOrcamentoEntrada, type OpcoesDocumentoOrcamento, type OsVinculadaComLink,
 } from "@/lib/orcamentos/documento-opcoes";
 import { formatarQtd } from "@/lib/estoque/regras";
+import { registroRt } from "@/lib/rt/registro";
 
 export interface ItemDoc {
   /** Presentes quando o documento vem do banco (a edição da linha no detalhe do orçamento usa) */
@@ -89,7 +90,7 @@ export interface OrcamentoDocumentoProps {
     naoIncluso?: string | null;
     normas?: string[] | null;
     artNumero?: string | null;
-    responsavelTecnico?: { nome: string; crea?: string | null } | null;
+    responsavelTecnico?: { nome: string; crea?: string | null; formacao?: string | null } | null;
     unidade?: UnidadePara | null;
     contatoCliente?: ContatoPara | null;
     criadoEm: Date | string;
@@ -373,7 +374,8 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
             <div data-rt-documento>
               <Rotulo>Responsável técnico</Rotulo>
               <p className="text-sm print:text-xs font-semibold text-ink">{rt.nome}</p>
-              {rt.crea && <p className="text-sm print:text-xs text-ink-muted">CREA {rt.crea}</p>}
+              {rt.formacao && <p className="text-sm print:text-xs text-ink-muted" data-rt-formacao>{rt.formacao}</p>}
+              {rt.crea && <p className="text-sm print:text-xs text-ink-muted">{registroRt(rt.crea)}</p>}
               <p className="text-sm print:text-xs text-ink-muted" data-art>{textoArt(orcamento.artNumero)}</p>
             </div>
           )}
