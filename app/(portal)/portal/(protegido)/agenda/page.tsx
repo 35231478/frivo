@@ -4,6 +4,7 @@ import { requirePortalSession, exigePermissao } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { formatarData, formatarDataHora } from "@/lib/utils";
 import { hojeDiaCivil } from "@/lib/fuso";
+import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
 import { textoTecnicosDaOs, type TecnicosAtividadeInfo } from "@/lib/atividade-equipe";
 import { CalendarDays, CheckCircle2 } from "lucide-react";
 import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
@@ -56,10 +57,11 @@ export default async function PortalAgenda(props: { searchParams?: Promise<Recor
       orderBy: { dataConclusao: "desc" }, take: LIMITE_HISTORICO,
     }),
   ]);
-  // PC-17: na lista da Agenda, só o nome de quem atende (as especialidades, quando a empresa mostra, ficam no detalhe
-  // do chamado: aqui a linha é "o quê, onde, quem, quando")
+  // PJ4.2 (decisão 8): as especialidades seguem a MESMA configuração da empresa em todos os documentos.
+  // PC-17: a linha leva os nomes separados por vírgula, sem travessão e sem o número colado ao local.
+  const mostrar = await mostrarEspecialidades(user.empresaId);
   const quemAtende = (o: { responsavel: { nome: string } | null; atividades: TecnicosAtividadeInfo[] }) =>
-    textoTecnicosDaOs(o.atividades, false) ?? o.responsavel?.nome ?? null;
+    textoTecnicosDaOs(o.atividades, mostrar) ?? o.responsavel?.nome ?? null;
 
   // O mesmo título e o mesmo número da OS do Início, dos Chamados e do equipamento (lib/portal/inicio)
   const linha = (o: { id: string; numero: string; chamadoNumero: string | null; descricao: string; tipoProblema: { nome: string } | null; unidade: { nome: string } | null; atividades: ({ tipoOs: { nome: string } | null } & TecnicosAtividadeInfo)[] } & Parameters<typeof quemAtende>[0], direita: React.ReactNode) => (

@@ -3,7 +3,7 @@
  *  - PC-19: o filtro de local (?local=) em Documentos e na Agenda; um local de outro cliente na URL é ignorado;
  *  - PC-16: o relatório mostra o serviço e o local (não "REL-1 · Relatório de Manutenção");
  *  - PC-15: "vence em 12 dias", sem "(s)";
- *  - PC-17: na Agenda, o técnico sem as especialidades e a atrasada sem "era ... — a reagendar".
+ *  - PC-17: na Agenda, a atrasada sem "era ... — a reagendar"; as especialidades seguem a configuração da empresa (PJ4.2).
  *
  *   PG_TESTE_URL="postgresql://..." npx vitest run tests/unit/portal-varredura-documentos-pg
  */
@@ -65,7 +65,6 @@ describe.skipIf(!URL_PG)("Varredura do portal: Documentos e Agenda (PostgreSQL r
     ] });
     await prisma.tipoOs.create({ data: { id: "toPrev", empresaId: "e1", nome: "Manutenção preventiva" } });
     await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "Rafael Souza", cpf: "1", telefone: "62999990000", especialidades: ["Refrigeração", "Elétrica"] } });
-    // A empresa mostra as especialidades (o padrão): mesmo assim, a linha da Agenda leva só o nome
 
     const os = (id: string, numero: string, unidadeId: string, extra: Record<string, unknown>) => prisma.ordemServico.create({ data: {
       id, numero, empresaId: "e1", clienteId: "c1", criadoPorId: "u1", unidadeId, descricao: "Serviço", prioridade: "NORMAL", ...extra,
@@ -122,12 +121,15 @@ describe.skipIf(!URL_PG)("Varredura do portal: Documentos e Agenda (PostgreSQL r
     expect(alheio).not.toContain("Loja do outro");
   });
 
-  it("Agenda: o filtro de local; o técnico sem especialidades; a atrasada sem 'era ... — a reagendar'", async () => {
+  it("Agenda: o filtro de local; as especialidades conforme a configuração; a atrasada sem 'era ... — a reagendar'", async () => {
     entrar();
     const todas = await agenda();
     for (const n of ["OS-203", "OS-204", "OS-205"]) expect(todas).toContain(n);
     expect(todas).toContain("Rafael Souza");
-    expect(todas).not.toContain("Refrigeração");
+    // PJ4.2 (decisão 8): a empresa mostra as especialidades (o padrão), e a Agenda também; desligada, só o nome
+    expect(todas).toContain("Refrigeração");
+    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", mostrarEspecialidadesTecnico: false }, update: { mostrarEspecialidadesTecnico: false } });
+    expect(await agenda()).not.toContain("Refrigeração");
     expect(todas).not.toMatch(/era \d{2}\/\d{2}\/\d{4}/);
     expect(todas).toMatch(/Prevista \d{2}\/\d{2}\/\d{4}/);
     expect(todas).not.toMatch(/OS-20\d · /);
