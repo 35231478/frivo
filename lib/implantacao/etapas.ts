@@ -53,7 +53,8 @@ export interface ItemEtapa {
 
 export interface Etapa {
   id: EtapaId;
-  numero: number;
+  /** Só as obrigatórias têm número (QA-12); a opcional, null */
+  numero: number | null;
   titulo: string;
   /** Uma linha: o que fazer nesta etapa */
   descricao: string;
@@ -121,7 +122,7 @@ const DEFINICOES = [
   },
   {
     // Opcional: quem vem do Field Control (ou de outro sistema) com a foto de cada equipamento num link
-    id: "fotosEquipamentos", titulo: "Fotos dos equipamentos", descricao: "Opcional: a foto de cada equipamento, por uma planilha com o nº de série e o link da foto.",
+    id: "fotosEquipamentos", titulo: "Fotos dos equipamentos", descricao: "A foto de cada equipamento, por uma planilha com o nº de série e o link da foto.",
     modulos: ["equipamentos"], opcional: true, planilhaFotos: true,
     feita: (c) => (c.equipamentosComFoto ?? 0) > 0,
     itens: (c) => [{ rotulo: "Equipamentos com foto", valor: c.equipamentosComFoto ?? 0 }, { rotulo: "Equipamentos", valor: c.equipamentos }],
@@ -174,10 +175,12 @@ export const concluida = (e: Pick<Etapa, "feita" | "dispensada">) => e.feita || 
 export function montarEtapas(c: Contagens, temModulo: (m: string) => boolean, dispensadas: readonly string[] = []): Etapa[] {
   return (DEFINICOES as readonly DefinicaoEtapa[])
     .filter((d) => !d.modulos || d.modulos.some(temModulo))
-    .map((d, i) => {
+    .map((d, i, lista) => {
       const feita = d.feita(c);
+      // QA-12: só as obrigatórias são numeradas ("0 de 7 etapas" e a lista vão até 7); a opcional fica sem número
+      const numero = d.opcional ? null : lista.slice(0, i + 1).filter((x) => !x.opcional).length;
       return {
-        id: d.id as EtapaId, numero: i + 1, titulo: d.titulo, descricao: d.descricao, feita,
+        id: d.id as EtapaId, numero, titulo: d.titulo, descricao: d.descricao, feita,
         // Feita de verdade vence a marcação: "dispensada" é só para o que ainda não existe
         dispensada: !feita && dispensadas.includes(d.id),
         itens: d.itens(c, temModulo),

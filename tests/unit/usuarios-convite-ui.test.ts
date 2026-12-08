@@ -65,6 +65,25 @@ describe("Usuários: o mesmo componente de convite", () => {
     expect(chamadas).toEqual([]);
     expect((navigator.clipboard.writeText as any).mock.calls[0][0]).toBe(LINK);
   });
+
+  it("QA-03: o e-mail não saiu (empresa sem e-mail): diz \"Convite criado\" e \"E-mail não enviado\", e copiar o link vem primeiro", async () => {
+    const inicial = { email: "nina@ficticio.test", temLogin: true, acessoAtivo: true, role: "OPERADOR", situacao: "CONVITE_ENVIADO", podeConvidar: true,
+      convite: { enviadoEm: "2026-12-03T15:00:00.000Z", enviadoPor: "Ana Fictícia", expiraEm: "2026-12-06T15:00:00.000Z", emailEnviado: false } };
+    await montar({ usuario: { id: "u9", nome: "Nina Fictícia", email: "nina@ficticio.test" }, inicial,
+      linkInicial: { link: LINK, expiraEm: inicial.convite.expiraEm, emailEnviado: false, erroEmail: "E-mail não configurado ou inativo" } });
+    expect($("[data-acesso-situacao]")?.textContent).toBe("Convite criado");
+    expect($("[data-acesso-email-falhou]")?.textContent).toBe("E-mail não enviado");
+    const acoes = [...document.body.querySelectorAll("[data-acesso-convite] button")].map((b) =>
+      ["copiar", "whatsapp", "convidar", "cancelar"].find((a) => b.hasAttribute(`data-acesso-${a}`))).filter(Boolean);
+    expect(acoes).toEqual(["copiar", "whatsapp", "convidar", "cancelar"]);
+  });
+
+  it("convite valendo, mas só o link (sem e-mail): o rótulo também é \"Convite criado\"", async () => {
+    const { rotuloDaSituacao } = await import("@/lib/acesso/convite-estado");
+    expect(rotuloDaSituacao({ situacao: "CONVITE_ENVIADO", convite: { emailEnviado: false } })).toBe("Convite criado");
+    expect(rotuloDaSituacao({ situacao: "CONVITE_ENVIADO", convite: { emailEnviado: true } })).toBe("Convite enviado");
+    expect(rotuloDaSituacao({ situacao: "CONVITE_EXPIRADO", convite: { emailEnviado: false } })).toBe("Convite expirado");
+  });
 });
 
 describe("um jeito só de convidar (código)", () => {

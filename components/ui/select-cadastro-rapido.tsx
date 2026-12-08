@@ -184,6 +184,10 @@ export function SelectCadastroRapido({
   const [busca, setBusca] = useState("");
   const [modal, setModal] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const botaoRef = useRef<HTMLButtonElement>(null);
+  // QA-20: lista com papéis de combobox/listbox/option e a opção em foco andando pelo teclado (↑ ↓ Enter Esc)
+  const idLista = `lista-${useId()}`;
+  const [ativo, setAtivo] = useState(-1);
 
   useEffect(() => {
     function onDoc(e: MouseEvent) { if (ref.current && !ref.current.contains(e.target as Node)) setAberto(false); }
@@ -204,6 +208,21 @@ export function SelectCadastroRapido({
   function abrirCadastro() {
     setAberto(false);
     setModal(true);
+  }
+
+  const fecharLista = (devolverFoco = false) => { setAberto(false); setBusca(""); setAtivo(-1); if (devolverFoco) botaoRef.current?.focus(); };
+  const escolher = (v: string) => { onChange(v); fecharLista(true); };
+  function teclado(e: React.KeyboardEvent) {
+    if (disabled) return;
+    if (!aberto) {
+      if (e.key === "ArrowDown") { e.preventDefault(); setAberto(true); setAtivo(0); }
+      return;
+    }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fecharLista(true); return; }
+    if (e.key === "Tab") { fecharLista(); return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); setAtivo((i) => Math.min(i + 1, filtradas.length - 1)); return; }
+    if (e.key === "ArrowUp") { e.preventDefault(); setAtivo((i) => Math.max(i - 1, 0)); return; }
+    if (e.key === "Enter" && ativo >= 0 && filtradas[ativo]) { e.preventDefault(); escolher(filtradas[ativo].value); }
   }
 
   // ── Estado vazio inteligente ──
@@ -229,12 +248,13 @@ export function SelectCadastroRapido({
   // Com edição no contexto, o seletor divide a linha com o lápis; sem ela, o DOM é o de sempre
   const comLapis = podeEditar && !!selecionada && !disabled;
   const seletor = (
-    <div ref={ref} className={cn("relative", edicao ? "flex-1 min-w-0" : className)}>
+    <div ref={ref} className={cn("relative", edicao ? "flex-1 min-w-0" : className)} onKeyDown={teclado}>
       <button
-        type="button" id={id}
+        ref={botaoRef} type="button" id={id}
         disabled={disabled}
+        role="combobox" aria-expanded={aberto && !disabled} aria-haspopup="listbox" aria-controls={aberto ? idLista : undefined}
         aria-invalid={erro || undefined} aria-describedby={campo?.descricaoId}
-        onClick={() => setAberto((v) => !v)}
+        onClick={() => (aberto ? fecharLista() : setAberto(true))}
         className={cn(
           "w-full flex items-center justify-between gap-2 bg-white border rounded-lg px-3 py-2.5 text-sm text-left transition-all",
           "focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10",
@@ -258,21 +278,25 @@ export function SelectCadastroRapido({
             <div className="p-2 border-b border-surface-border relative">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-subtle pointer-events-none" />
               <input
-                autoFocus value={busca} onChange={(e) => setBusca(e.target.value)}
-                placeholder={`Pesquisar ${entidade.singular}…`}
+                autoFocus value={busca} onChange={(e) => { setBusca(e.target.value); setAtivo(0); }}
+                placeholder={`Pesquisar ${entidade.singular}…`} aria-label={`Pesquisar ${entidade.singular}`}
+                role="searchbox" aria-controls={idLista} aria-activedescendant={ativo >= 0 && filtradas[ativo] ? `${idLista}-${ativo}` : undefined}
                 className="w-full bg-surface-alt rounded-md pl-8 pr-2 py-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none"
               />
             </div>
           )}
-          <div className="max-h-60 overflow-y-auto">
+          <div className="max-h-60 overflow-y-auto" role="listbox" id={idLista} aria-label={entidade.singular}>
             {filtradas.length === 0 && (
               <p className="px-3 py-3 text-xs text-ink-subtle italic">Nenhum resultado{busca ? ` para “${busca}”` : ""}.</p>
             )}
-            {filtradas.map((o) => (
+            {filtradas.map((o, i) => (
               <button
-                key={o.value} type="button"
-                onClick={() => { onChange(o.value); setAberto(false); setBusca(""); }}
+                key={o.value} type="button" role="option" id={`${idLista}-${i}`} aria-selected={o.value === value}
+                data-opcao-ativa={i === ativo || undefined}
+                onMouseEnter={() => setAtivo(i)}
+                onClick={() => escolher(o.value)}
                 className={cn("w-full flex items-center gap-2 text-left px-3 py-2.5 text-sm hover:bg-primary-50 border-b border-surface-border/60 last:border-0",
+                  i === ativo && "bg-primary-50",
                   o.value === value ? "bg-primary-50 text-primary-700 font-medium" : "text-ink")}
               >
                 <span className="flex-1 min-w-0 truncate">

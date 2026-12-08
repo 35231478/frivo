@@ -59,6 +59,8 @@ describe.skipIf(!URL_PG)("Decimal não atravessa para o cliente nas páginas do 
       { id: "e2", nome: "Outra Fictícia", cnpj: "98765432000110", email: "e2@x.com" },
     ] });
     await prisma.configuracao.create({ data: { empresaId: "e1", issAliquota: 5 } });
+    // "Leads do site" nasce desligado (QA-06): ligado aqui para a varredura abrir a tela
+    await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "leadsSite", ativo: true } });
     await prisma.usuario.createMany({ data: [
       { id: "u1", empresaId: "e1", nome: "Ana", email: "u1@x.com", senha: "x", role: "ADMIN" },
       { id: "u2", empresaId: "e2", nome: "Beto", email: "u2@x.com", senha: "x", role: "ADMIN" },

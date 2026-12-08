@@ -163,9 +163,20 @@ describe("Nova empresa (tela do super admin)", () => {
     await montar(createElement(EmpresasAdmin, { inicial: [] }), permissoesTotais(), "SUPER_ADMIN");
     await preencher();
     await clicar($("[data-confirmar-nova-empresa]"));
-    expect($("[data-erro-nova-empresa]")!.textContent).toContain("já é login de outro usuário");
+    // QA-13: o erro vai para o campo dele (o e-mail de login)
+    expect($("[data-campo-nome='admin.email'] [data-erro-campo]")!.textContent).toContain("já é login de outro usuário");
     expect($("[data-form-nova-empresa]")).toBeTruthy();
     expect($("[data-empresa-criada]")).toBeNull();
+  });
+
+  it("QA-13: campos inválidos: todos os erros de uma vez, cada um no seu campo, sem ir ao servidor", async () => {
+    const { EmpresasAdmin } = await import("@/components/admin/empresas-admin");
+    await montar(createElement(EmpresasAdmin, { inicial: [] }), permissoesTotais(), "SUPER_ADMIN");
+    await clicar($("[data-nova-empresa]"));
+    await clicar($("[data-confirmar-nova-empresa]"));
+    expect(chamadas.filter((c) => c.metodo === "POST")).toEqual([]);
+    const comErro = [...document.querySelectorAll("[data-campo-com-erro]")].map((el) => el.getAttribute("data-campo-nome"));
+    expect(comErro).toEqual(["razaoSocial", "cnpj", "email", "admin.nome", "admin.email", "admin.senha"]);
   });
 });
 

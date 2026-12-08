@@ -99,7 +99,7 @@ const base = {
 };
 async function menu(conta: Record<string, unknown> = {}) {
   const { ContaReceberAcoes } = await import("@/components/financeiro/conta-receber-acoes");
-  await montar(createElement(ContaReceberAcoes, { conta: { ...base, ...conta } as any, clientes: [], onDetalhes: vi.fn() }));
+  await montar(createElement(ContaReceberAcoes, { conta: { ...base, ...conta } as any, onDetalhes: vi.fn() }));
   await clicar($("[data-acao=menu]"));
 }
 const itemMenu = (id: string) => $(`[data-menu-acoes] [data-item="${id}"]`);
@@ -182,11 +182,13 @@ describe("lista, celular e gaveta", () => {
 
   it("coluna 'Em aberto (R$)': saldo na parcial (com selo Parcial), igual ao valor sem baixa, — na cancelada; total em aberto; cartão do celular", async () => {
     const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
-    await montar(createElement(ContasReceberView, props([
+    const p = props([
       { valorRecebido: 400 },
       { id: "cr2", numero: "CR-2026-0042/2", valor: 500, lancamentoId: "l1", parcelaNumero: 2, parcelaTotal: 3 },
       { id: "cr3", numero: "CR-2026-0050", valor: 80, status: "CANCELADO" },
-    ]) as any));
+    ]);
+    // a linha "Total do filtro … em aberto" só aparece com filtro além do período (sem filtro, repetia o rodapé)
+    await montar(createElement(ContasReceberView, { ...p, filtros: { ...p.filtros, clienteId: "c1" } } as any));
     const aberto = (id: string) => txt($(`[data-linha-conta=${id}] [data-em-aberto]`));
     expect([aberto("cr1"), aberto("cr2"), aberto("cr3")]).toEqual(["600,00", "500,00", "—"]);
     expect($("[data-linha-conta=cr1] [data-selo-parcial]")).not.toBeNull();
