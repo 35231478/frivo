@@ -20,7 +20,13 @@ export const ROTULO_DESPESA_VEICULO: Record<TipoDocComDespesa, string> = { SEGUR
 export const VEICULO_AVISO_DIAS_PADRAO = 30;
 export const VEICULO_AVISO_DIAS_MAX = 365;
 
-export const tipoTemDespesa = (tipo: string | null | undefined): tipo is TipoDocComDespesa =>
+/** O que a rota própria (/api/configuracoes/veiculos) aceita: inteiro de 0 a 365 */
+export const veiculoAvisoDiasSchema = z.object({
+  avisoDias: z.number({ invalid_type_error: "Informe os dias em número." }).int("Informe os dias em número inteiro.")
+    .min(0, "Os dias não podem ser negativos.").max(VEICULO_AVISO_DIAS_MAX, `No máximo ${VEICULO_AVISO_DIAS_MAX} dias.`),
+}).strict();
+
+export const tipoTemDespesa =(tipo: string | null | undefined): tipo is TipoDocComDespesa =>
   (TIPOS_DOC_COM_DESPESA as readonly string[]).includes(tipo ?? "");
 
 /** Os dias de aviso da empresa (vazio ou fora da faixa = o padrão de fábrica) */

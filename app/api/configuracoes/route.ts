@@ -252,6 +252,8 @@ export async function PUT(req: NextRequest) {
     ocorrenciasPortalAtencao: _ocPortalAtencao, ocorrenciasPortalReclamacao: _ocPortalReclamacao,
     // A16 — regras do tipo do equipamento no cadastro em campo: rota própria (/api/configuracoes/tipo-equipamento); a tela geral não sobrescreve
     appTipoEquipamentoRegras: _tipoEqRegras,
+    // PR 6 (VE-18): os dias de aviso do veículo têm rota própria (/api/configuracoes/veiculos); a tela geral não sobrescreve
+    veiculoAvisoDias: _veiculoAvisoDias,
     ...entrada
   } = semCampoMorto(body);
   const parsed = configuracaoSchema.safeParse(entrada);

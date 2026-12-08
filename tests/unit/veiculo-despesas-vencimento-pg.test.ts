@@ -189,4 +189,29 @@ describe.skipIf(!URL_PG)("a despesa vira conta a pagar (PostgreSQL real)", () =>
     expect(e2).toMatchObject({ documentosVencendo: 1, documentoVencendoVeiculoId: "v2", diasAvisoVeiculo: 45 });
     expect(e1).toMatchObject({ documentosVencendo: 0, diasAvisoVeiculo: 30 });
   });
+
+  it("os dias de aviso têm rota própria; a tela geral de Configurações devolve tudo e não os sobrescreve", async () => {
+    sessao.atual = sessaoDe("e2");
+    const veiculos = await import("@/app/api/configuracoes/veiculos/route");
+    const geral = await import("@/app/api/configuracoes/route");
+    const req = (url: string, metodo: string, corpo?: unknown) =>
+      new NextRequest(`http://localhost${url}`, { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+    expect(await (await veiculos.GET()).json()).toEqual({ avisoDias: 45 });
+    // a tela geral lê a configuração inteira e manda de volta (com o veiculoAvisoDias), até com outro valor
+    const lida = await (await geral.GET()).json();
+    expect(lida.veiculoAvisoDias).toBe(45);
+    const r = await geral.PUT(req("/api/configuracoes", "PUT", { ...lida, veiculoAvisoDias: 10 }));
+    expect(r.status, JSON.stringify(await r.clone().json())).toBe(200);
+    expect((await prisma.configuracao.findUnique({ where: { empresaId: "e2" } })).veiculoAvisoDias).toBe(45);
+    // a rota própria grava e valida
+    expect((await veiculos.PUT(req("/api/configuracoes/veiculos", "PUT", { avisoDias: 60 }))).status).toBe(200);
+    expect((await prisma.configuracao.findUnique({ where: { empresaId: "e2" } })).veiculoAvisoDias).toBe(60);
+    for (const ruim of [{ avisoDias: -1 }, { avisoDias: 366 }, { avisoDias: 2.5 }, { avisoDias: "30" }, { avisoDias: 30, outro: 1 }, null]) {
+      expect((await veiculos.PUT(req("/api/configuracoes/veiculos", "PUT", ruim))).status).toBe(400);
+    }
+    expect((await prisma.configuracao.findUnique({ where: { empresaId: "e2" } })).veiculoAvisoDias).toBe(60);
+    // empresa sem configuração: o padrão de fábrica; gravar cria
+    sessao.atual = sessaoDe("e1");
+    expect(await (await veiculos.GET()).json()).toEqual({ avisoDias: VEICULO_AVISO_DIAS_PADRAO });
+  });
 });
