@@ -1,7 +1,7 @@
 /**
  * CHEGADA PELO GPS (segunda rodada do app, item 5) — regras PURAS (aparelho, servidor e testes).
  *
- * Com "Rastrear localização dos técnicos" ligado na empresa (e o módulo Mapa da equipe), o app compara a posição do
+ * Com a "Localização do técnico" em "Só na chegada" ou "Acompanhar no mapa" (P-01, lib/tecnico/localizacao-modo), o app compara a posição do
  * aparelho com o local de cada OS de HOJE que ainda espera o "Cheguei". Dentro do raio da empresa (padrão de fábrica
  * 150 m; 0 = sem a pergunta), pergunta "Chegou a <unidade>?" com "Registrar chegada" e "Agora não". "Registrar
  * chegada" é o MESMO "Cheguei" do card (lib/tecnico/aviso-cliente, op avisoCliente): um jeito só de registrar.
