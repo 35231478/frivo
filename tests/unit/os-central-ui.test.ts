@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 /**
  * Central da OS — a tela de detalhe num DOM de verdade:
- *  - cabeçalho: status automático (pelos fatos), barra Aberta→…→Faturada, cliente/local, previsão
- *    no DIA certo (fuso de Brasília), números-chave (atividades, equipamentos, valor, pagamento);
+ *  - cabeçalho (ficha da OS, parte 1 do redesenho): a situação numa frase (status pelos fatos, atraso à parte), a
+ *    trilha mínima Aberta→…→Faturada, cliente/local, prazo no DIA certo (fuso de Brasília), a próxima ação de quem
+ *    olha e o "Também falta"; o ajuste à mão e o cancelar no menu "Mais" (os 4 números-chave saíram);
  *  - 5 abas (Atividades virou um PAINEL sempre visível ao lado), links antigos (?aba=prazos/orcamentos/…)
  *    caem na aba que as absorveu, as etapas com prazo vivem no Resumo; "O que falta" leva à aba (ou ao painel) onde se resolve;
  *  - ajuste manual discreto (sem Cancelar, Concluir só com permissão), aviso quando diverge dos
@@ -66,6 +67,11 @@ const texto = (sel: string) => ($(sel)?.textContent ?? "").replace(/\s+/g, " ").
 /** O cartão "Datas" do Resumo: { rótulo: valor } */
 const datasDoResumo = () => Object.fromEntries($$("[data-cartao='datas'] dt").map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]));
 const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+/** O menu "Mais" abre num portal (fora da caixa): procura no documento */
+const doMenu = (sel: string) => document.querySelector(sel) as HTMLElement | null;
+const abrirMais = () => clicar($("[data-mais-acoes]"));
+const frase = () => texto("[data-frase-situacao]");
+const trilha = () => $$("[data-trilha-os] [data-etapa]").map((i) => [i.getAttribute("data-etapa"), i.getAttribute("data-estado")]);
 const abaAtiva = () => $("[data-aba][aria-current='true'], [data-aba][aria-current='page']")?.getAttribute("data-aba");
 async function escolher(el: Element | null, v: string) {
   expect(el).toBeTruthy();
@@ -111,38 +117,34 @@ const fixture = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe("cabeçalho-resumo da OS", () => {
-  it("status pelos FATOS, barra de progresso, cliente/local, previsão no dia certo e números-chave", async () => {
+  it("a situação numa frase (status pelos FATOS, atraso à parte), trilha mínima, cliente/local, prazo no dia certo; sem os números-chave", async () => {
     await montar(fixture());
     expect($("[data-cabecalho-os] h1")?.textContent).toBe("OS-2026-0301");
-    // gravado AGENDADA, mas há atividade em andamento: mostra Em execução (sem ajuste manual)
+    // gravado AGENDADA, mas há atividade em andamento: diz Em execução (sem ajuste manual)
     expect($("[data-status-os]")?.getAttribute("data-status-os")).toBe("EM_ANDAMENTO");
-    expect(texto("[data-status-os]")).toBe("Em execução");
+    expect(frase()).toBe("Em execução · 1 de 2 visitas concluídas · atrasada 2 dias"); // a cancelada não conta
+    expect($("[data-atraso-os]")?.className).toContain("text-atrasado-texto");
     expect($("[data-status-manual]")).toBeNull();
-    expect($$("[data-barra-progresso] [data-etapa]").map((li) => [li.getAttribute("data-etapa"), li.getAttribute("data-estado")])).toEqual([
-      ["ABERTA", "feito"], ["AGENDADA", "feito"], ["EM_ANDAMENTO", "atual"], ["CONCLUIDA", "futuro"], ["FATURADA", "futuro"],
-    ]);
+    expect(trilha()).toEqual([["ABERTA", "feito"], ["AGENDADA", "feito"], ["EM_ANDAMENTO", "atual"], ["CONCLUIDA", "futuro"], ["FATURADA", "futuro"]]);
     expect(texto("[data-cliente-os]")).toBe("Hospital Santa Clara");
     expect(texto("[data-cabecalho-os]")).toContain("Bloco B — Florianópolis/SC");
     expect(texto("[data-cabecalho-os]")).toContain("Ana Gestora");
-    // 28/10 (e não 27/10, o erro do fuso) e atrasada 2 dias em 30/10
-    expect(texto("[data-prazo-os]")).toMatch(/^Prazo 28\/10\/2026\s*Atrasada 2 dias$/);
+    expect(texto("[data-cabecalho-os]")).toContain("Alta"); // prioridade que informa
+    // 28/10 (e não 27/10, o erro do fuso); o atraso está na frase
+    expect(texto("[data-prazo-os]")).toBe("Prazo 28/10/2026");
     expect($("[data-prazo-os]")?.getAttribute("data-prazo-os")).toBe("ATRASADO");
-    expect(texto("[data-numero='atividades']")).toContain("1 de 2 concluídas"); // cancelada não conta
-    expect(texto("[data-numero='equipamentos']")).toContain("3");
-    expect(texto("[data-numero='valor']")).toMatch(/R\$\s?1\.200,00 · R\$\s?0,00/);
-    // Leva F: ao rolar, só a LINHA DA OS fica presa (desktop), com fundo sólido, encostada no topo da área que rola
-    // (o topo negativo desconta o respiro da página, sem fresta por cima); a barra de andamento e os números rolam
+    // saíram: os 4 números-chave, a barra de etapas com texto e a linha de ajuste à mão
+    expect([$("[data-numeros-chave]"), $("[data-barra-progresso]"), $("[data-numero]")]).toEqual([null, null, null]);
+    // em execução, nada a decidir: "Acompanhar" para quem opera; o resto em "Também falta" (o atraso da OS já está na frase)
+    expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("acompanhar");
+    expect(texto("[data-abrir-tambem-falta]")).toBe("Também falta (2)");
+    await clicar($("[data-abrir-tambem-falta]"));
+    expect($$("[data-tambem-falta-item]").map((b) => b.getAttribute("data-tambem-falta-item"))).toEqual(["atividade-atrasada", "sla-atrasado"]);
+    // Leva F: ao rolar, o topo fica preso (desktop), com fundo sólido, encostado no topo da área que rola
     const presa = $("[data-cabecalho-os]")!;
     expect(presa.className.split(/\s+/)).toEqual(expect.arrayContaining(["md:sticky", "md:-top-6", "z-20", "bg-surface-page", "border-b"]));
     expect(presa.className).not.toMatch(/bg-surface-page\/|backdrop-blur|(^|\s)sticky/);
-    expect([presa.querySelector("[data-numeros-chave]"), presa.querySelector("[data-barra-progresso]")]).toEqual([null, null]);
-    const andamento = $("[data-cabecalho-os-andamento]")!;
-    expect(andamento.className).not.toMatch(/sticky/);
-    expect([!!andamento.querySelector("[data-numeros-chave]"), !!andamento.querySelector("[data-barra-progresso]")]).toEqual([true, true]);
-    // a linha presa e o resto são irmãos no corpo da OS: a linha continua presa enquanto a página inteira rola
-    expect(presa.parentElement).toBe(andamento.parentElement);
     expect(presa.parentElement?.hasAttribute("data-os-central")).toBe(true);
-    expect($("[data-pagamento]")?.getAttribute("data-pagamento")).toBe("PREVISTO");
   });
 
   it("PRAZO × DATA PREVISTA (1): prevista para 28/10 (já passou), mas com prazo 05/11 — NÃO está atrasada; o Resumo mostra as duas datas", async () => {
@@ -156,7 +158,8 @@ describe("cabeçalho-resumo da OS", () => {
 
   it("PRAZO × DATA PREVISTA (2): prevista para 05/11 (ainda vem), mas o prazo era 28/10 — ATRASADA 2 dias em 30/10", async () => {
     await montar(fixture({ previsaoConclusao: "2026-11-05T00:00:00.000Z", prazoExecucao: "2026-10-28T00:00:00.000Z", prazos: [], atividades: [atividade("a1", { dataAgendada: "2026-11-02T13:00:00Z" })] }));
-    expect(texto("[data-prazo-os]")).toMatch(/^Prazo 28\/10\/2026\s*Atrasada 2 dias$/);
+    expect(texto("[data-prazo-os]")).toBe("Prazo 28/10/2026");
+    expect(texto("[data-atraso-os]")).toBe("· atrasada 2 dias");
     expect(texto("[data-pendencia-os='os-atrasada']")).toContain("Prazo da OS vencido (atrasado 2 dias)");
     expect(datasDoResumo()).toMatchObject({ "Data prevista": "05/11/2026", Prazo: "28/10/2026" });
   });
@@ -165,7 +168,7 @@ describe("cabeçalho-resumo da OS", () => {
     await montar(fixture({ prazos: [], atrasoJustificadoMotivo: "CLIENTE_AUSENTE", atrasoJustificadoObs: "Portaria fechada", atrasoJustificadoEm: "2026-10-29T15:00:00.000Z", atrasoJustificadoPor: { id: "u1", nome: "Ana Gestora" } }));
     expect(texto("[data-selo-justificado]")).toBe("Atraso justificado: cliente ausente");
     expect($("[data-selo-justificado]")?.getAttribute("data-selo-justificado")).toBe("CLIENTE_AUSENTE");
-    expect(texto("[data-prazo-os]")).toMatch(/^Prazo 28\/10\/2026\s*Atrasada 2 dias$/); // justificar não esconde o atraso
+    expect(texto("[data-atraso-os]")).toBe("· atrasada 2 dias"); // justificar não esconde o atraso
     expect($$("[data-pendencia-os]").map((b) => b.getAttribute("data-pendencia-os"))).toContain("os-atrasada");
     // o cartão Prazos mostra quem justificou
     expect(texto("[data-cartao='prazos'] [data-motivo-atraso]")).toBe("Cliente ausente");
@@ -187,15 +190,21 @@ describe("cabeçalho-resumo da OS", () => {
       medicoes: [{ id: "m1", numero: "MED-1", status: "APROVADA", valorTotal: 1200, criadoEm: "2026-10-29T13:00:00Z", tokenPublico: "t", contasReceber: [{ status: "RECEBIDO", dataVencimento: "2026-10-29T00:00:00Z", valor: 1200 }] }],
     }));
     expect($("[data-status-os]")?.getAttribute("data-status-os")).toBe("FATURADA");
-    expect($$("[data-barra-progresso] [data-estado='feito']")).toHaveLength(4);
-    expect($("[data-pagamento]")?.getAttribute("data-pagamento")).toBe("PAGO");
-    expect(texto("[data-numero='valor']")).toMatch(/R\$\s?1\.200,00 · R\$\s?1\.200,00/);
+    expect(trilha().map(([, e]) => e)).toEqual(["feito", "feito", "feito", "feito", "feito"]);
+    // quem vê o financeiro lê a situação do pagamento na frase
+    expect(frase()).toBe("Faturada em 29/10 · pago");
+    // faturada e paga: nenhum botão em destaque; o que ainda falta (a etapa atrasada da fixture) fica em "Também falta"
+    expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("");
+    expect($("[data-acao-principal]")).toBeNull();
+    await clicar($("[data-abrir-tambem-falta]"));
+    expect(Array.from(document.querySelectorAll("[data-tambem-falta-item]")).map((x) => x.getAttribute("data-tambem-falta-item"))).toEqual(["sla-atrasado"]);
   });
 
   it("ajuste manual atrás dos fatos: a barra mostra o ajustado (Aberta) e avisa", async () => {
     await montar(fixture({ status: "ABERTA", statusManual: true }));
     expect($("[data-status-os]")?.getAttribute("data-status-os")).toBe("ABERTA");
-    expect($("[data-barra-progresso] [data-estado='atual']")?.getAttribute("data-etapa")).toBe("ABERTA");
+    expect($("[data-trilha-os] [data-estado='atual']")?.getAttribute("data-etapa")).toBe("ABERTA");
+    expect(frase()).toContain("Aberta · ajustado à mão");
     expect($("[data-aviso-manual]")).toBeTruthy();
   });
 
@@ -210,13 +219,20 @@ describe("cabeçalho-resumo da OS", () => {
     await esperar();
     expect($("[data-status-os]")?.getAttribute("data-status-os")).toBe("CONCLUIDA");
     expect($("[data-pendencia-os='faturar']")).toBeTruthy();
+    // concluída: quem fatura vê "Faturar" no topo
+    expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("faturar");
   });
 
-  it("cancelada: faixa no lugar da barra e sem ajuste de status", async () => {
-    await montar(fixture({ status: "CANCELADA" }));
-    expect($("[data-barra-progresso]")).toBeNull();
-    expect(texto("[data-cabecalho-os-andamento]")).toContain("OS cancelada: fora das listas padrão e da agenda.");
-    expect($("[data-ajustar-status]")).toBeNull();
+  it("cancelada: a frase diz, sem trilha; Reabrir é a ação; o Mais não oferece ajuste nem cancelar", async () => {
+    await montar(fixture({ status: "CANCELADA", historico: [{ id: "h9", acao: "OS cancelada", detalhes: "cliente desistiu", criadoEm: "2026-10-29T13:00:00Z", usuario: { nome: "Ana Gestora" } }] }));
+    expect($("[data-trilha-os]")).toBeNull();
+    expect(frase()).toBe("Cancelada em 29/10 por Ana Gestora · cliente desistiu");
+    expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("reabrir");
+    expect(texto("[data-acao-principal='reabrir']")).toContain("Reabrir");
+    // nada a fazer numa OS cancelada além de reabrir: o "Mais" nem aparece (sem ajuste de status, sem cancelar)
+    expect($("[data-mais-acoes]")).toBeNull();
+    expect(doMenu("[data-ajustar-status]")).toBeNull();
+    expect(doMenu("[data-mais-cancelar]")).toBeNull();
     expect($("[data-cartao='o-que-falta'] [data-pendencia-os]")).toBeNull();
   });
 });
@@ -244,9 +260,11 @@ describe("abas consolidadas, o painel de Atividades e O que falta", () => {
     expect(abaAtiva()).toBe("resumo");
     expect(rolagens).toEqual(["painel"]);
     expect($("[data-painel-atividades]")!.hasAttribute("data-destacado")).toBe(true);
-    await clicar($("[data-numero='pagamento']"));
-    expect(abaAtiva()).toBe("financeiro");
-    await clicar($("[data-numero='valor']"));
+    // "Também falta" no topo leva ao mesmo lugar que o "O que falta"
+    await clicar($("[data-abrir-tambem-falta]"));
+    await clicar($("[data-tambem-falta-item='sla-atrasado']"));
+    expect(abaAtiva()).toBe("resumo");
+    await clicar($("[data-aba='comercial']"));
     expect(abaAtiva()).toBe("comercial");
     expect($("[data-secao-orcamentos]")).toBeTruthy();
     expect($("[data-secao-itens]")).toBeTruthy();
@@ -342,9 +360,9 @@ describe("abas consolidadas, o painel de Atividades e O que falta", () => {
     expect($("button[title='Excluir atividade']")).toBeNull();
   });
 
-  it("os números-chave do cabeçalho (Atividades, Equipamentos) levam ao painel, sem trocar de aba", async () => {
+  it("a próxima ação \"Acompanhar\" leva ao painel, sem trocar de aba", async () => {
     await montar(fixture(), "financeiro");
-    await clicar($("[data-numero='atividades']"));
+    await clicar($("[data-acao-principal='acompanhar']"));
     expect(abaAtiva()).toBe("financeiro");
     expect(rolagens).toEqual(["painel"]);
     expect($("[data-painel-atividades]")!.hasAttribute("data-destacado")).toBe(true);
@@ -369,8 +387,11 @@ describe("status: ajuste manual discreto, aviso de divergência e volta ao autom
     p.ordens = { ...p.ordens, concluir: false };
     respostas["PUT /api/ordens/os1"] = { status: 200, corpo: { id: "os1", status: "PAUSADA", statusManual: true } };
     await montar(fixture(), undefined, p);
-    expect(texto("[data-ajustar-status]")).toBe("Status automático (Em execução) — ajustar à mão");
-    await clicar($("[data-ajustar-status]"));
+    // o ajuste à mão está no "Mais", com o automático de agora como dica
+    expect($("[data-ajustar-status]")).toBeNull();
+    await abrirMais();
+    expect(doMenu("[data-ajustar-status]")?.textContent).toBe("Ajustar o status à mãoautomático: Em execução");
+    await clicar(doMenu("[data-ajustar-status]"));
     const opcoes = [...($<HTMLSelectElement>("[data-painel-ajuste] select")!.options)].map((o) => o.value);
     expect(opcoes).not.toContain("CANCELADA");
     expect(opcoes).not.toContain("CONCLUIDA");
@@ -380,7 +401,7 @@ describe("status: ajuste manual discreto, aviso de divergência e volta ao autom
     await clicar($("[data-aplicar-ajuste]"));
     expect(chamadas.filter((c) => c.metodo === "PUT")).toEqual([{ url: "/api/ordens/os1", metodo: "PUT", corpo: { status: "PAUSADA" } }]);
     expect($("[data-status-manual]")).toBeTruthy();
-    expect(texto("[data-status-os]")).toBe("Pausada");
+    expect(frase()).toMatch(/^Pausada · ajustado à mão/);
     // Pausada ≠ fatos (Em execução)? Pausada é estágio Em execução, mas o gravado não corresponde → avisa
     expect($("[data-aviso-manual]")).toBeTruthy();
   });
@@ -391,7 +412,7 @@ describe("status: ajuste manual discreto, aviso de divergência e volta ao autom
       status: "AGUARDANDO_PECA", statusManual: true,
       historico: [{ id: "h2", acao: "Status ajustado manualmente", detalhes: "EM_ANDAMENTO → AGUARDANDO_PECA", criadoEm: "2026-10-29T18:30:00Z", usuario: { nome: "Carla Souza" } }],
     }));
-    expect(texto("[data-status-os]")).toBe("Aguardando Peça");
+    expect(frase()).toBe("Aguardando Peça · ajustado à mão por Carla Souza · atrasada 2 dias");
     expect($("[data-status-manual]")).toBeTruthy();
     const aviso = texto("[data-aviso-manual]");
     expect(aviso).toContain("Aguardando Peça");
@@ -401,7 +422,7 @@ describe("status: ajuste manual discreto, aviso de divergência e volta ao autom
     expect(chamadas.filter((c) => c.metodo === "PUT").map((c) => c.corpo)).toEqual([{ voltarAutomatico: true }]);
     expect($("[data-aviso-manual]")).toBeNull();
     expect($("[data-status-manual]")).toBeNull();
-    expect(texto("[data-status-os]")).toBe("Em execução");
+    expect(frase()).toMatch(/^Em execução/);
     expect(nav.refresh).toHaveBeenCalled();
   });
 
@@ -409,8 +430,9 @@ describe("status: ajuste manual discreto, aviso de divergência e volta ao autom
     respostas["PUT /api/ordens/os1"] = { status: 200, corpo: { id: "os1", status: "EM_ANDAMENTO", statusManual: false } };
     await montar(fixture({ status: "EM_ANDAMENTO", statusManual: true }));
     expect($("[data-aviso-manual]")).toBeNull();
-    expect(texto("[data-ajustar-status]")).toBe("Status em ajuste manual — mudar");
-    await clicar($("[data-ajustar-status]"));
+    await abrirMais();
+    expect(doMenu("[data-ajustar-status]")?.textContent).toBe("Ajustar o status à mãoem ajuste manual");
+    await clicar(doMenu("[data-ajustar-status]"));
     await clicar($("[data-painel-voltar-automatico]"));
     expect(chamadas.filter((c) => c.metodo === "PUT").map((c) => c.corpo)).toEqual([{ voltarAutomatico: true }]);
     expect($("[data-status-manual]")).toBeNull();
@@ -419,7 +441,8 @@ describe("status: ajuste manual discreto, aviso de divergência e volta ao autom
   it("erro do servidor no ajuste não muda nada na tela", async () => {
     respostas["PUT /api/ordens/os1"] = { status: 422, corpo: { erro: "Trava" } };
     await montar(fixture());
-    await clicar($("[data-ajustar-status]"));
+    await abrirMais();
+    await clicar(doMenu("[data-ajustar-status]"));
     await escolher($("[data-painel-ajuste] select"), "CONCLUIDA");
     await clicar($("[data-aplicar-ajuste]"));
     expect($("[data-status-manual]")).toBeNull();
@@ -430,7 +453,9 @@ describe("status: ajuste manual discreto, aviso de divergência e volta ao autom
     const p = permissoesTotais() as any;
     p.ordens = { ...p.ordens, editar: false };
     await montar(fixture({ status: "PAUSADA", statusManual: true }), undefined, p);
-    expect($("[data-ajustar-status]")).toBeNull();
+    await abrirMais();
+    expect(doMenu("[data-ajustar-status]")).toBeNull();
+    expect(doMenu("[data-editar-os-abrir]")).toBeNull();
     expect($("a[href='/ordens/os1/editar']")).toBeNull();
     expect($("[data-aviso-manual]")).toBeTruthy();
     expect($("[data-voltar-automatico]")).toBeNull();
@@ -469,5 +494,41 @@ describe("OS gerada de um orçamento (Gerar OS)", () => {
     act(() => root.unmount()); caixa.remove();
     await montar(fixture({ orcamentoOrigem: null }));
     expect($("[data-orcamento-origem]")).toBeNull();
+  });
+});
+
+describe("QA-24 / QA-31: quem abriu o chamado e por onde", () => {
+  const historicoAbertura = (acao: string, nome: string) => [
+    { id: "h0", acao, detalhes: `CHM-1 — ${nome}`, criadoEm: "2026-10-20T12:59:00Z", usuario: { nome: "Ana Gestora" } },
+    // horas depois: linha própria (não vira consequência da abertura)
+    { id: "h1", acao: "Status automático", detalhes: "ABERTA → AGENDADA", criadoEm: "2026-10-20T16:00:00Z", usuario: { nome: "Ana Gestora" } },
+  ];
+  const aberturaDoHistorico = () => $$("[data-historico-item]").find((li) => /Chamado aberto/.test(li.textContent ?? ""))?.textContent?.replace(/\s+/g, " ") ?? "";
+
+  it("chamado pelo QR: etiqueta \"Chamado pelo QR\", Aberta por quem pediu e o histórico com o solicitante", async () => {
+    await montar(fixture({ origem: "PORTAL_CLIENTE", canalAbertura: "QR_CODE", solicitanteNome: "Ana Ribeiro", historico: historicoAbertura("Chamado aberto via QR Code", "Ana Ribeiro") }));
+    expect(texto("[data-origem-chamado]")).toBe("Chamado pelo QR");
+    expect(texto("[data-aberta-por]")).toBe("Ana Ribeiro (QR Code)");
+    expect(aberturaDoHistorico()).toContain("Ana Ribeiro (QR Code)");
+    expect(aberturaDoHistorico()).not.toContain("Ana Gestora");
+    // os registros da equipe continuam com quem fez
+    expect(texto("[data-cartao='historico']")).toContain("Ana Gestora");
+  });
+
+  it("chamado do portal: \"Chamado do portal\" e Aberta pelo contato; chamado antigo sem o canal usa o contato de origem", async () => {
+    await montar(fixture({ origem: "PORTAL_CLIENTE", canalAbertura: "PORTAL", solicitanteNome: "Júlia Prado", historico: historicoAbertura("Chamado aberto pelo portal", "Júlia Prado") }));
+    expect(texto("[data-origem-chamado]")).toBe("Chamado do portal");
+    expect(texto("[data-aberta-por]")).toBe("Júlia Prado (portal)");
+    expect(aberturaDoHistorico()).toContain("Júlia Prado (portal)");
+    act(() => root.unmount()); caixa.remove();
+    await montar(fixture({ origem: "PORTAL_CLIENTE", contatoOrigem: { nome: "Júlia Prado" } }));
+    expect(texto("[data-origem-chamado]")).toBe("Chamado do portal");
+    expect(texto("[data-aberta-por]")).toBe("Júlia Prado (portal)");
+  });
+
+  it("OS aberta pela equipe: sem etiqueta de chamado e Aberta por quem abriu, como antes", async () => {
+    await montar(fixture());
+    expect($("[data-origem-chamado]")).toBeNull();
+    expect(texto("[data-aberta-por]")).toBe("Ana Gestora");
   });
 });

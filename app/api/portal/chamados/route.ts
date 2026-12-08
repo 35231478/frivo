@@ -17,6 +17,7 @@ import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-
 import { PRIORIDADE_DA_URGENCIA, pedeMotivo } from "@/lib/portal/chamado-urgencia";
 import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
 import { temModulo } from "@/lib/modulos/servidor";
+import { ACAO_CHAMADO_PORTAL } from "@/lib/os/quem-abriu";
 
 
 export async function POST(req: NextRequest) {
@@ -117,6 +118,9 @@ export async function POST(req: NextRequest) {
       criadoPorId: gestor.id,
       status: "AGUARDANDO_ATENDIMENTO",
       origem: "PORTAL_CLIENTE",
+      // QA-24: quem pediu e por onde (o gestor acima é só o dono técnico do registro)
+      canalAbertura: "PORTAL",
+      solicitanteNome: sessao.user.name?.trim() || null,
       // É daqui que o prazo de atendimento do contrato conta (os limites são fixados no aceite,
       // quando a equipe define o contrato e a prioridade — lib/atendimento/prazo-server.ts)
       chamadoAbertoEm: new Date(),
@@ -133,7 +137,7 @@ export async function POST(req: NextRequest) {
   // O escritório recebe o push "Chamado novo do portal" (depois da resposta)
   agendarPush(() => notificarSolicitacaoPortal(empresaId, os.id));
   await prisma.osHistorico.create({
-    data: { ordemServicoId: os.id, usuarioId: gestor.id, acao: "Chamado aberto pelo portal", detalhes: `${os.chamadoNumero} — ${sessao.user.name ?? "cliente"}` },
+    data: { ordemServicoId: os.id, usuarioId: gestor.id, acao: ACAO_CHAMADO_PORTAL, detalhes: `${os.chamadoNumero} — ${sessao.user.name ?? "cliente"}` },
   });
 
   if (gate === "EMERGENCIA") {

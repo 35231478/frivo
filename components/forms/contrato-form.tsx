@@ -143,8 +143,12 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
   // O-5 (PR D): a sugestão da obra entregue abre o contrato novo com os locais dos equipamentos e a obra de origem
   const unidadeIdsParam = isEditing || !clienteIdParam ? [] : idsDaUrl(searchParams.get("unidadeIds"));
   const origemObra = isEditing ? null : origemObraDaUrl(searchParams.get("origemObra"));
-  // ?aba=planos (o atalho do relatório de manutenções) abre direto na aba dos planos, quando ela existe
-  const [aba, setAba] = useState<AbaContrato>(() => (searchParams.get("aba") === "planos" && planosManutencao ? "planos" : "contrato"));
+  // ?aba=planos (o atalho do relatório de manutenções) abre direto na aba dos planos, quando ela existe; ?aba=rt (o
+  // "Escolher a ART" da visualização) abre na aba do responsável técnico, onde fica o campo da ART
+  const [aba, setAba] = useState<AbaContrato>(() => {
+    const pedida = searchParams.get("aba");
+    return pedida === "planos" && planosManutencao ? "planos" : pedida === "rt" ? "rt" : "contrato";
+  });
   const [maisOpcoes, setMaisOpcoes] = useState(false);
 
   const [clientes, setClientes] = useState<ClienteItem[]>([]);
