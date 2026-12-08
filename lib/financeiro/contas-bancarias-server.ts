@@ -11,15 +11,21 @@ import { descriptografar } from "@/lib/crypto";
 import { situacaoDoCertificadoPem } from "@/lib/financeiro/certificado-banco";
 import type { TomStatus } from "@/components/ui/status-pill";
 
-export interface SituacaoBoletoConta { tom: TomStatus; texto: string; codigo: "LIGADA" | "VENCENDO" | "VENCIDO" | "DESLIGADA" }
+export interface SituacaoBoletoConta { tom: TomStatus; texto: string; codigo: "LIGADA" | "VENCENDO" | "VENCIDO" | "ERRO" | "DESLIGADA"; causa?: string }
 
-/** A situação do boleto de uma conta pela integração ligada a ela (null = a conta não emite boleto) */
-export function situacaoBoletoDaIntegracao(integ: { ativo: boolean; certificado: string | null } | null, agora: Date = new Date()): SituacaoBoletoConta | null {
+/**
+ * A situação do boleto de uma conta pela integração ligada a ela (null = a conta não emite boleto). Ordem: desligada,
+ * certificado vencido, com erro (a última conversa com o banco falhou, com a causa), certificado vencendo, ligada.
+ */
+export function situacaoBoletoDaIntegracao(
+  integ: { ativo: boolean; certificado: string | null; ultimoErro?: string | null } | null, agora: Date = new Date(),
+): SituacaoBoletoConta | null {
   if (!integ) return null;
   if (!integ.ativo) return { codigo: "DESLIGADA", tom: "previsto", texto: "Desligada" };
   let cert: ReturnType<typeof situacaoDoCertificadoPem> = null;
-  try { cert = situacaoDoCertificadoPem(descriptografar(integ.certificado)); } catch { cert = null; }
+  try { cert = situacaoDoCertificadoPem(descriptografar(integ.certificado), agora); } catch { cert = null; }
   if (cert?.vencido) return { codigo: "VENCIDO", tom: "atrasado", texto: "Certificado vencido" };
+  if (integ.ultimoErro) return { codigo: "ERRO", tom: "atrasado", texto: "Com erro", causa: integ.ultimoErro };
   if (cert?.vencendo) return { codigo: "VENCENDO", tom: "atencao", texto: cert.dias === 0 ? "Certificado vence hoje" : `Certificado vence em ${cert.dias} ${cert.dias === 1 ? "dia" : "dias"}` };
   return { codigo: "LIGADA", tom: "ok", texto: "Ligada" };
 }
@@ -58,7 +64,7 @@ export async function dadosDasContas(empresaId: string, contas: ContaSaldo[]): P
     recebidoPorConta(empresaId, contas),
     prisma.contaReceber.groupBy({ by: ["contaBancariaId"], where: { empresaId, contaBancariaId: { in: ids } }, _count: { _all: true } }),
     prisma.contaReceberRecebimento.groupBy({ by: ["contaBancariaId"], where: { empresaId, contaBancariaId: { in: ids } }, _count: { _all: true } }),
-    prisma.integracaoInter.findMany({ where: { empresaId, contaBancariaId: { in: ids } }, select: { contaBancariaId: true, ativo: true, certificado: true } }),
+    prisma.integracaoInter.findMany({ where: { empresaId, contaBancariaId: { in: ids } }, select: { contaBancariaId: true, ativo: true, certificado: true, ultimoErro: true } }),
   ]);
   const contar = (gs: { contaBancariaId: string | null; _count: { _all: number } }[]) => new Map(gs.map((g) => [g.contaBancariaId!, g._count._all]));
   const nCobrancas = contar(cobrancas), nRecebimentos = contar(recebimentos);

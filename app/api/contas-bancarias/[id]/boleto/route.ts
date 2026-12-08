@@ -40,7 +40,7 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
     where: { empresaId },
     create: { empresaId, contaBancariaId: id },
     update: { contaBancariaId: id },
-    select: { ativo: true, certificado: true },
+    select: { ativo: true, certificado: true, ultimoErro: true },
   });
   return NextResponse.json({ ok: true, boleto: situacaoBoletoDaIntegracao(integ) });
 }

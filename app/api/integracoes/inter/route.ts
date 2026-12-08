@@ -6,6 +6,9 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { criptografar, descriptografar } from "@/lib/crypto";
 import { chaveDoCertificado, motivoCertificadoRecusado, situacaoDoCertificadoPem, textoCertificadoBanco } from "@/lib/financeiro/certificado-banco";
 import { configurarWebhookInter, testarConexaoInter } from "@/lib/inter-api";
+import { bancoDaConta } from "@/lib/financeiro/bancos";
+import { situacaoBoletoDaIntegracao } from "@/lib/financeiro/contas-bancarias-server";
+import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 
 const schema = z.object({
   ativo: z.boolean().optional(),
@@ -27,7 +30,11 @@ export async function GET() {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user.empresaId;
 
-  const reg = await prisma.integracaoInter.findUnique({ where: { empresaId } });
+  const [reg, contas] = await Promise.all([
+    prisma.integracaoInter.findUnique({ where: { empresaId } }),
+    // As contas ativas da empresa (um cartão por conta na tela): a padrão primeiro
+    prisma.contaBancaria.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, banco: true, codigoBanco: true }, orderBy: [{ padrao: "desc" }, { nome: "asc" }] }),
+  ]);
   // A validade sai do próprio certificado (o arquivo nunca volta para a tela)
   let cert: ReturnType<typeof situacaoDoCertificadoPem> = null;
   try { cert = situacaoDoCertificadoPem(descriptografar(reg?.certificado ?? null)); } catch { cert = null; }
@@ -46,6 +53,12 @@ export async function GET() {
     // O segredo do webhook NUNCA volta na leitura (quem o tem consegue "baixar" boletos).
     // A URL completa só aparece uma vez, na resposta do PUT que a (re)gera.
     temWebhookSecret: !!reg?.webhookSecret,
+    // Tela de integração bancária: a conta em que o boleto cai, a situação, o último aviso e o último erro
+    contaBancariaId: reg?.contaBancariaId ?? null,
+    situacao: situacaoBoletoDaIntegracao(reg ?? null),
+    ultimoAviso: reg?.ultimoAvisoEm ? { em: reg.ultimoAvisoEm.toISOString(), texto: reg.ultimoAvisoTexto } : null,
+    ultimoErro: reg?.ultimoErro ? { em: reg.ultimoErroEm?.toISOString() ?? null, texto: reg.ultimoErro } : null,
+    contas: contas.map((c) => ({ id: c.id, nome: c.nome, banco: bancoDaConta(c), codigoBanco: c.codigoBanco })),
   });
 }
 
@@ -126,6 +139,9 @@ export async function PUT(req: NextRequest) {
 export async function POST() {
   const guard = await exigirPermissao("configuracoes", "gerenciar");
   if (guard.erro) return guard.resposta;
-  const resultado = await testarConexaoInter(guard.session.user.empresaId);
+  const empresaId = guard.session.user.empresaId;
+  const resultado = await testarConexaoInter(empresaId);
+  // A tela mostra "Com erro" com a causa até o próximo teste (ou conferência) dar certo
+  await registrarConversaComBanco(empresaId, resultado.ok ? null : resultado.erro ?? "falha desconhecida");
   return NextResponse.json(resultado);
 }

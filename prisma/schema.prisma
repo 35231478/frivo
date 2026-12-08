@@ -1005,6 +1005,12 @@ model IntegracaoInter {
   pixChave      String?       @map("pix_chave")
   /// A conta bancária da empresa em que o boleto cai (cadastro de contas bancárias › Emite boleto)
   contaBancariaId String?     @unique @map("conta_bancaria_id")
+  /// Último aviso de pagamento que o banco mandou (webhook) e o que ele foi ("boleto pago CR-939")
+  ultimoAvisoEm    DateTime?  @map("ultimo_aviso_em")
+  ultimoAvisoTexto String?    @map("ultimo_aviso_texto")
+  /// Última falha ao falar com o banco (teste de conexão ou conferência), com a causa; some no próximo sucesso
+  ultimoErro       String?    @map("ultimo_erro") @db.Text
+  ultimoErroEm     DateTime?  @map("ultimo_erro_em")
   criadoEm      DateTime      @default(now()) @map("criado_em")
   atualizadoEm  DateTime      @updatedAt @map("atualizado_em")
 
