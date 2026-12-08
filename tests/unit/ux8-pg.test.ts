@@ -164,22 +164,21 @@ describe.skipIf(!URL_PG)("UX-8 — consistência miúda (PostgreSQL real)", () =
     expect(html).toContain("Visita que ficou para trás");
     expect(html).toContain("a reagendar");
 
-    // Rodada 3 (PR 1): no Início, a OS (aqui um chamado, sem tipo de visita) mostra o estado "A reagendar" com a data
+    // Painel (direção A, #607): no Início, "Em andamento" responde quando o técnico vem: "A reagendar" (a data fica na Agenda)
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
     html = renderToStaticMarkup(await Inicio());
     expect(html).toContain("Visita que ficou para trás");
     expect(html).toContain("A reagendar");
-    expect(html).toMatch(/Visita \d{2}\/\d{2}\/\d{4}/);
 
     // Na lista de chamados, a "Agendada" mostra a data DA VISITA e o estado de que ficou para trás
     const { default: Chamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
     html = renderToStaticMarkup(await Chamados());
     expect(html).toContain("A reagendar");
 
-    // Com uma visita FUTURA, volta a ser "Agendada" e a agenda não tem bloco de atraso para ela
+    // Com uma visita FUTURA, o Início diz quando o técnico vem e a agenda não tem bloco de atraso para ela
     await prisma.ordemServico.update({ where: { id: osId }, data: { previsaoConclusao: amanha } });
     html = renderToStaticMarkup(await Inicio());
-    expect(html).toContain("Agendada");
+    expect(html).toMatch(/Técnico vem \d{2}\/\d{2}/);
     expect(html).not.toContain("A reagendar");
     html = renderToStaticMarkup(await Agenda());
     expect(html).not.toContain("Visitas a reagendar");

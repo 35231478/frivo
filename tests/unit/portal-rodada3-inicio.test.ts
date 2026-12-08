@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estadoParaOCliente, itensAguardando, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, temHoraMarcada, visitaDaOs, type DadosAguardando } from "@/lib/portal/inicio";
+import { JANELA_VISITAS_DIAS, emAndamento, estadoParaOCliente, itensAguardando, quandoOTecnicoVem, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, temHoraMarcada, visitaDaOs, type DadosAguardando } from "@/lib/portal/inicio";
 import { dataDaLinha } from "@/components/portal/linha-os-portal";
 
 const os = (o: Partial<Parameters<typeof naturezaDaOs>[0]>) => ({ origem: "MANUAL", periodoRecorrencia: null, temExecucaoPmoc: false, tipoOsIds: [], ...o });
@@ -131,5 +131,51 @@ describe("Aguardando você", () => {
     });
     const textos = itens.flatMap((i) => [i.principal, ...i.apoio, i.acao ?? ""]);
     for (const t of textos) expect(t).not.toMatch(/[·—–]/);
+  });
+});
+
+describe("Em andamento (painel, direção A, #607)", () => {
+  const hoje = "2026-12-08";
+  const os = (id: string, natureza: "chamado" | "visita", extra: Partial<{ status: string; visita: string | null; visitaHora: string | null; visitaPassou: boolean; aberto: string }> = {}) => ({
+    id, natureza, status: "AGENDADA", visita: null as string | null, visitaHora: null as string | null, visitaPassou: false, aberto: "2026-12-01", ...extra,
+  });
+
+  it("os chamados sempre; as visitas só nos próximos 7 dias, a em execução e a que ficou para trás; nada encerrado", () => {
+    const lista = [
+      os("ch-sem-dia", "chamado", { status: "AGUARDANDO_ATENDIMENTO" }),
+      os("ch-longe", "chamado", { visita: "2026-12-30" }),
+      os("vi-7", "visita", { visita: "2026-12-15" }),
+      os("vi-8", "visita", { visita: "2026-12-16" }),
+      os("vi-exec", "visita", { status: "EM_ANDAMENTO", visita: "2026-12-08" }),
+      os("vi-passou", "visita", { visita: "2026-12-01", visitaPassou: true }),
+      os("ch-fim", "chamado", { status: "CONCLUIDA" }),
+    ];
+    const ids = emAndamento(lista, hoje, true).map((o) => o.id);
+    expect(JANELA_VISITAS_DIAS).toBe(7);
+    expect(ids).toEqual(["vi-exec", "vi-passou", "vi-7", "ch-longe", "ch-sem-dia"]);
+    // quem só abre chamados não vê a programação
+    expect(emAndamento(lista, hoje, false).map((o) => o.id)).toEqual(["ch-longe", "ch-sem-dia"]);
+  });
+
+  it("no mesmo dia, a hora marcada vem antes da visita sem hora", () => {
+    const ids = emAndamento([
+      os("sem-hora", "visita", { visita: "2026-12-09" }),
+      os("16h", "chamado", { visita: "2026-12-09", visitaHora: "16:00" }),
+      os("9h", "chamado", { visita: "2026-12-09", visitaHora: "09:00" }),
+    ], hoje, true).map((o) => o.id);
+    expect(ids).toEqual(["9h", "16h", "sem-hora"]);
+  });
+
+  it("quando o técnico vem, em palavras (hoje, amanhã, o dia; a hora só quando marcada)", () => {
+    const q = (extra: Parameters<typeof os>[2]) => quandoOTecnicoVem(os("x", "chamado", extra), hoje).rotulo;
+    expect(q({ status: "EM_ANDAMENTO", visita: hoje })).toBe("Técnico no local");
+    expect(q({ status: "AGUARDANDO_PECA" })).toBe("Aguardando peça");
+    expect(q({ visita: "2026-12-01", visitaPassou: true })).toBe("A reagendar");
+    expect(q({ visita: hoje, visitaHora: "14:00" })).toBe("Técnico vem hoje, 14:00");
+    expect(q({ visita: "2026-12-09" })).toBe("Técnico vem amanhã");
+    expect(q({ visita: "2026-12-12", visitaHora: "09:30" })).toBe("Técnico vem 12/12, 09:30");
+    expect(q({ visita: "2027-01-02" })).toBe("Técnico vem 02/01");
+    expect(q({ status: "AGUARDANDO_ATENDIMENTO" })).toBe("Aguardando agendamento");
+    expect(quandoOTecnicoVem(os("x", "chamado", { status: "EM_ANDAMENTO" }), hoje).tom).toBe("andamento");
   });
 });

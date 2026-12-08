@@ -23,8 +23,12 @@ export function dataDaLinha(os: Pick<OsDoPortal, "status" | "visita" | "visitaHo
   return os.natureza === "chamado" ? { rotulo: "Abertura", valor: dia(os.aberto) } : null;
 }
 
-export function ConteudoLinhaOs({ os }: { os: OsDoPortal }) {
-  const data = dataDaLinha(os);
+/**
+ * `quando` (Início, "Em andamento"): a resposta de quando o técnico vem, em palavras, no lugar do estado e da data
+ * (lib/portal/inicio, quandoOTecnicoVem).
+ */
+export function ConteudoLinhaOs({ os, quando }: { os: OsDoPortal; quando?: { tom: OsDoPortal["estado"]["tom"]; rotulo: string } }) {
+  const data = quando ? null : dataDaLinha(os);
   return (
     <div className="min-w-0 flex-1">
       <div className="flex items-start justify-between gap-3">
@@ -37,7 +41,9 @@ export function ConteudoLinhaOs({ os }: { os: OsDoPortal }) {
         </p>
       )}
       <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
-        <PontoEstado tom={os.estado.tom} rotulo={os.estado.rotulo} data-estado-os={os.status} />
+        {quando
+          ? <PontoEstado tom={quando.tom} rotulo={quando.rotulo} data-estado-os={os.status} data-quando-os />
+          : <PontoEstado tom={os.estado.tom} rotulo={os.estado.rotulo} data-estado-os={os.status} />}
         {data && (
           <span className={cn("tabular-nums", os.visitaPassou ? "text-atencao-texto font-medium" : "text-ink-muted")} data-data-os>
             {data.rotulo} {data.valor}
@@ -49,11 +55,11 @@ export function ConteudoLinhaOs({ os }: { os: OsDoPortal }) {
 }
 
 /** A linha com o link para o chamado (dentro de uma lista com divisórias) */
-export function LinhaOsPortal({ os }: { os: OsDoPortal }) {
+export function LinhaOsPortal({ os, quando }: { os: OsDoPortal; quando?: { tom: OsDoPortal["estado"]["tom"]; rotulo: string } }) {
   return (
     <Link href={`/portal/chamados/${os.id}`} className="flex px-5 py-3 border-b border-surface-linha last:border-0 hover:bg-surface-page transition-colors"
       data-linha-os={os.natureza} data-chamado-portal={os.id}>
-      <ConteudoLinhaOs os={os} />
+      <ConteudoLinhaOs os={os} quando={quando} />
     </Link>
   );
 }

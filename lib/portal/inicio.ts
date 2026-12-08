@@ -4,7 +4,7 @@
  *    recorrente de contrato). Cada OS é uma das duas, nunca as duas: não aparece duas vezes no Início;
  *  - o TÍTULO: o tipo de serviço, o local e o equipamento; o número da OS fica secundário;
  *  - o ESTADO para o cliente: ponto de cor e rótulo (docs/padrao-visual-app-tecnico.md, regra 3);
- *  - "Aguardando você": o que pede uma ação do cliente, uma linha por item.
+ *  - "Precisa de você": o que pede uma ação do cliente, uma linha por item.
  * Nada fixo por empresa: os tipos de OS de visita vêm da configuração da própria empresa (contrato e PMOC).
  */
 import { ehPreventivaDoCronograma } from "@/lib/pmoc-ocorrencias-auto";
@@ -151,7 +151,55 @@ export function ordenarVisitas<T extends Pick<OsDoPortal, "status" | "visita" | 
   return [...visitas].sort((a, b) => peso(a) - peso(b) || (a.visita ?? "").localeCompare(b.visita ?? ""));
 }
 
-/* ───────── "Aguardando você" ───────── */
+/* ───────── "Em andamento": quando o técnico vem ───────── */
+
+/** Painel (direção A, #607): as visitas programadas entram no Início só nos próximos dias; o resto fica na Agenda */
+export const JANELA_VISITAS_DIAS = 7;
+
+/** Dias entre dois dias civis ("AAAA-MM-DD"): positivo quando `dia` vem depois de `hoje` */
+function diasEntre(hoje: string, dia: string): number {
+  const ms = (c: string) => { const [a, m, d] = c.slice(0, 10).split("-").map(Number); return Date.UTC(a, m - 1, d); };
+  return Math.round((ms(dia) - ms(hoje)) / 86_400_000);
+}
+
+/**
+ * "Em andamento" do Início (direção A, #607): os chamados abertos e as visitas programadas dos próximos
+ * JANELA_VISITAS_DIAS dias, numa lista só. A visita em execução e a que ficou para trás entram sempre. A ordem é a de
+ * quando o técnico vem: no local, a reagendar, as marcadas pela data e hora, por último o que ainda não tem dia.
+ * `verVisitas` = a permissão de ver OS (quem só abre chamados não vê a programação).
+ */
+export function emAndamento<T extends Pick<OsDoPortal, "natureza" | "status" | "visita" | "visitaHora" | "visitaPassou" | "aberto">>(
+  oss: readonly T[], hoje: string, verVisitas: boolean,
+): T[] {
+  const entra = (o: T) => {
+    if (STATUS_ENCERRADOS.has(o.status)) return false;
+    if (o.natureza === "chamado") return true;
+    if (!verVisitas) return false;
+    return EM_EXECUCAO.has(o.status) || o.visitaPassou || (!!o.visita && diasEntre(hoje, o.visita) <= JANELA_VISITAS_DIAS);
+  };
+  const peso = (o: T) => (EM_EXECUCAO.has(o.status) ? 0 : o.visitaPassou ? 1 : o.visita ? 2 : 3);
+  const quando = (o: T) => (o.visita ? `${o.visita} ${o.visitaHora ?? "99:99"}` : o.aberto);
+  return oss.filter(entra).sort((a, b) => peso(a) - peso(b) || quando(a).localeCompare(quando(b)));
+}
+
+/**
+ * A resposta de "quando o técnico vem", em palavras, no lugar do estado e da data:
+ * "Técnico no local", "Técnico vem hoje, 14:00", "Técnico vem amanhã", "Técnico vem 12/12, 09:00", "A reagendar",
+ * "Aguardando peça", "Aguardando agendamento".
+ */
+export function quandoOTecnicoVem(o: Pick<OsDoPortal, "status" | "visita" | "visitaHora" | "visitaPassou">, hoje: string): { tom: TomLinha; rotulo: string } {
+  if (o.status === "EM_ANDAMENTO") return { tom: "andamento", rotulo: "Técnico no local" };
+  if (EM_EXECUCAO.has(o.status)) return { tom: "andamento", rotulo: ROTULO_STATUS[o.status] ?? o.status };
+  if (o.visitaPassou && o.visita) return { tom: "andamento", rotulo: "A reagendar" };
+  if (o.visita) {
+    const d = diasEntre(hoje, o.visita);
+    const quando = d === 0 ? "hoje" : d === 1 ? "amanhã" : o.visita.slice(5, 10).split("-").reverse().join("/");
+    return { tom: "a-fazer", rotulo: `Técnico vem ${quando}${o.visitaHora ? `, ${o.visitaHora}` : ""}` };
+  }
+  return { tom: "a-fazer", rotulo: "Aguardando agendamento" };
+}
+
+/* ───────── "Precisa de você" ───────── */
 
 export type TipoAguardando = "orcamento" | "fatura-aprovar" | "faturas" | "confirmar" | "pedido" | "contrato";
 

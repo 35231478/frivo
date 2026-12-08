@@ -5,10 +5,10 @@ import type { ItemAguardando } from "@/lib/portal/inicio";
 
 /**
  * O primeiro bloco do Início do portal (rodada 3, PR 1): o que pede uma ação do cliente, uma linha por item, com o
- * link da ação à direita. Sem item, o bloco não aparece. O título é o pedido do Edione (04/12); o "você" é exceção
- * registrada no ratchet de despoluição (tests/unit/despoluicao-baseline.json).
+ * link da ação à direita. Sem item, o bloco não aparece. O título é o da direção A do painel, aprovada pelo Edione
+ * (#607, 08/12); o "você" é exceção registrada no ratchet de despoluição (tests/unit/despoluicao-baseline.json).
  */
-export const TITULO_AGUARDANDO = "Aguardando você";
+export const TITULO_AGUARDANDO = "Precisa de você";
 
 function Conteudo({ item }: { item: ItemAguardando }) {
   return (
