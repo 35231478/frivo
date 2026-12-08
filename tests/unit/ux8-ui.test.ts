@@ -200,6 +200,33 @@ describe("Nova OS: competência e tipo de OS sem sair do formulário", () => {
     expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/tipos-os")?.corpo).toEqual({ nome: "Instalação" });
     expect(botaoTipo().textContent).toContain("Instalação"); // já fica escolhido
   });
+
+  it("QA-44: nada de 'Obrigatório' antes de tentar salvar; o local único vem escolhido", async () => {
+    window.history.replaceState(null, "", "/ordens/nova?clienteId=c1&descricao=Visita");
+    await montarNova();
+    const local = () => $("[data-campo-nome='unidadeId']")?.textContent ?? "";
+    expect(local()).toContain("Matriz");
+    expect(caixa.textContent).not.toContain("Obrigatório");
+    // escolher alguém também não faz aparecer nada de "Obrigatório"
+    await clicar($("[data-busca-executor] > button"));
+    await clicar($("[data-opcao-colaborador='t1']"));
+    expect(caixa.textContent).not.toContain("Obrigatório");
+    // a criação leva o local único
+    respostas["POST /api/ordens"] = { status: 201, corpo: { id: "os9" } };
+    await clicar($$("button").find((b) => b.textContent?.trim() === "Abrir ordem de serviço"));
+    expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/ordens")?.corpo.unidadeId).toBe("un1");
+  });
+
+  it("QA-44: com dois locais nenhum vem escolhido; sem ninguém, a falta só acusa ao salvar", async () => {
+    window.history.replaceState(null, "", "/ordens/nova?clienteId=c1&descricao=Visita");
+    respostas["/api/unidades"] = { status: 200, corpo: [{ id: "un1", nome: "Matriz" }, { id: "un2", nome: "Filial" }] };
+    await montarNova();
+    expect($("[data-campo-nome='unidadeId']")?.textContent).not.toMatch(/Matriz|Filial/);
+    expect($("[data-campo-nome='execucao'] [data-erro-campo]")).toBeNull();
+    await clicar($$("button").find((b) => b.textContent?.trim() === "Abrir ordem de serviço"));
+    expect($("[data-campo-nome='execucao'] [data-erro-campo]")?.textContent).toContain("Escolha quem executa");
+    expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/ordens")).toBe(false);
+  });
 });
 
 /* ───────── G1: InputData ───────── */

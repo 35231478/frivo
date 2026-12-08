@@ -198,11 +198,14 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
         </ul>
       )}
 
-      <p className="text-[11px] text-ink-subtle">
-        {valor.tecnicoIds.length > 1
-          ? "Todos podem executar e concluir a atividade; o responsável responde por ela."
-          : tipoOsId ? "Apenas colaboradores com competência neste tipo de OS." : "Obrigatório: escolha uma equipe ou um ou mais colaboradores."}
-      </p>
+      {/* QA-44: nada de "Obrigatório" antes de tentar salvar (o asterisco do rótulo diz isso; a falta acusa no campo ao salvar) */}
+      {(valor.tecnicoIds.length > 1 || tipoOsId) && (
+        <p className="text-[11px] text-ink-subtle" data-dica-quem-executa>
+          {valor.tecnicoIds.length > 1
+            ? "Todos podem executar e concluir a atividade; o responsável responde por ela."
+            : "Apenas colaboradores com competência neste tipo de OS."}
+        </p>
+      )}
       {ocultosCompetencia > 0 && (
         <div data-ocultos-competencia className="text-[11px] text-ink-muted space-y-1.5">
           <p>
