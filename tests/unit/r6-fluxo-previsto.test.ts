@@ -83,10 +83,11 @@ describe("R6: montarAPagarPrevisto", () => {
 });
 
 describe("R6: saldo previsto e semanas", () => {
-  it("saldo previsto = A receber + Atrasado − A pagar (em centavos; pode ficar negativo)", () => {
-    expect(saldoPrevisto({ aReceber: 1000, atrasado: 300, aPagar: 800.5 })).toBe(499.5);
-    expect(saldoPrevisto({ aReceber: 0.1, atrasado: 0.2, aPagar: 0 })).toBe(0.3);
-    expect(saldoPrevisto({ aReceber: 100, atrasado: 0, aPagar: 250 })).toBe(-150);
+  it("saldo previsto = A receber + Atrasado + A faturar − A pagar (em centavos; pode ficar negativo; FIN-10)", () => {
+    expect(saldoPrevisto({ aReceber: 1000, atrasado: 300, aFaturar: 0, aPagar: 800.5 })).toBe(499.5);
+    expect(saldoPrevisto({ aReceber: 0.1, atrasado: 0.2, aFaturar: 0, aPagar: 0 })).toBe(0.3);
+    expect(saldoPrevisto({ aReceber: 100, atrasado: 0, aFaturar: 0, aPagar: 250 })).toBe(-150);
+    expect(saldoPrevisto({ aReceber: 100, atrasado: 50, aFaturar: 5630, aPagar: 250 })).toBe(5530);
   });
 
   it("semana do mês: 1 a 7 = 1, 8 a 14 = 2, 15 a 21 = 3, 22 a 28 = 4, 29 em diante = 5", () => {
@@ -99,7 +100,9 @@ describe("R6: um jeito só", () => {
     const src = ler("app/(dashboard)/financeiro/fluxo-caixa/page.tsx");
     expect(src).not.toMatch(/Math\.min\(4, Math\.floor/);
     expect(src).toMatch(/const semana = semanaDoMes\(dia\)/);
-    expect(src).toMatch(/saldoPrevisto\(\{ aReceber: totalAReceberMes, atrasado: totalAtrasadoMes, aPagar: aPagar\.total \}\)/);
+    expect(src).toMatch(/saldoPrevisto\(\{ aReceber: totalAReceberMes, atrasado: totalAtrasadoMes, aFaturar: totalAFaturarMes, aPagar: aPagar\.total \}\)/);
+    // FIN-10: o Painel financeiro usa a mesma função (o mesmo Saldo previsto nas duas telas)
+    expect(ler("lib/financeiro-server.ts")).toMatch(/saldoPrevisto: saldoPrevisto\(\{ aReceber: contasAReceberMes, atrasado: 0, aFaturar: faturar\.valor, aPagar: totalAPagarMes \}\)/);
     expect(src).toMatch(/const podeVerPagar = pode\(session!\.user!\.permissoes, "financeiro", "visualizar", session!\.user!\.role\)/);
     expect(src).toMatch(/podeVerPagar \? aPagarPrevistoNoPeriodo\(empresaId, periodoMes\) : null/);
     // o status da conta a pagar é o mesmo da lista e da ficha
