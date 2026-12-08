@@ -3,6 +3,7 @@
  * cabeçalho e da linha da OS. Rótulo e número, sem frase; a cor só diz o estado.
  */
 import { partesBR } from "@/lib/fuso";
+import { corPermitidaTipoOs } from "@/lib/os/cor-tipo-os";
 import type { EstadoCartao } from "@/lib/tecnico/chegada";
 
 const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -112,8 +113,12 @@ export function textoPrazoApp(p: { dia: string; situacao: "NO_PRAZO" | "VENCE_HO
   return `Prazo ${dia}/${mes}`;
 }
 
-/** A cor do tipo de OS vem do cadastro (texto livre no banco): só hexadecimal vira cor na tela */
-export const corDoTipo = (cor: string | null | undefined) => (cor && /^#[0-9a-f]{3}([0-9a-f]{3})?([0-9a-f]{2})?$/i.test(cor.trim()) ? cor.trim() : null);
+/**
+ * A cor do tipo de OS vem do cadastro (texto livre no banco): só hexadecimal vira cor na tela. P-14: verde, vermelho e
+ * âmbar são do estado; o tipo antigo numa dessas cores aparece na cor da paleta que o UPDATE vai gravar
+ * (lib/os/cor-tipo-os › corPermitidaTipoOs).
+ */
+export const corDoTipo = (cor: string | null | undefined) => corPermitidaTipoOs(cor);
 
 /**
  * T1 (14) — a identidade da OS, igual na linha do Meu dia/Agenda e no topo da OS:
