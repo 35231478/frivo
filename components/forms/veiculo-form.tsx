@@ -28,6 +28,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { mostrarOpcaoInativo } from "@/lib/cadastros/regras-arquivar";
 import { proximaRevisaoAposManutencao } from "@/lib/veiculos/revisao";
+import { DICA_RESPONSAVEL_DO_VEICULO } from "@/lib/veiculos/responsavel-padrao";
 
 type Aba = "identificacao" | "responsavel" | "documentos" | "manutencoes" | "checklists";
 
@@ -368,7 +369,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
 
         <Bloco numero={3} titulo="Responsável e equipe" descricao="Quem dirige e a qual equipe o veículo pertence." opcional>
           <FormGrid>
-            <FormField label="Colaborador / motorista responsável">{seletorResponsavel}</FormField>
+            <FormField label="Colaborador / motorista responsável" dica={DICA_RESPONSAVEL_DO_VEICULO}>{seletorResponsavel}</FormField>
             <FormField label="Equipe vinculada">{seletorEquipe}</FormField>
           </FormGrid>
           <FormField label="Quilometragem atual">
@@ -488,7 +489,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           <div className={cn("space-y-8", aba !== "responsavel" && "hidden")}>
             <FormSection title="Responsável e equipe">
               <FormGrid>
-                <FormField label="Colaborador / motorista responsável">{seletorResponsavel}</FormField>
+                <FormField label="Colaborador / motorista responsável" dica={DICA_RESPONSAVEL_DO_VEICULO}>{seletorResponsavel}</FormField>
                 <FormField label="Equipe vinculada">{seletorEquipe}</FormField>
               </FormGrid>
               <FormField label="Quilometragem atual">

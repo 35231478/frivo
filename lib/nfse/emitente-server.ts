@@ -136,7 +136,7 @@ export async function salvarEmitente(p: {
     throw new ErroFiscal("Produção ainda não está liberada neste servidor. Mantenha em homologação.");
   }
   if (!lido && fiscal?.certificadoId && fiscal.ambiente !== p.dados.ambiente) {
-    throw new ErroFiscal(`Para mudar para ${LABEL_AMBIENTE[p.dados.ambiente].toLowerCase()}, envie o certificado de novo (cada ambiente do PlugNotas tem o seu cadastro).`);
+    throw new ErroFiscal(`Para mudar para ${LABEL_AMBIENTE[p.dados.ambiente].toLowerCase()}, envie o certificado de novo (cada ambiente do emissor de NFS-e tem o seu cadastro).`);
   }
 
   // 3) Credencial da prefeitura: a digitada agora (cifrada antes de gravar) > remover > a guardada
@@ -173,7 +173,7 @@ export async function salvarEmitente(p: {
   const pendencias = pendenciasEmitente(empresaAtual, dados, !!lido || !!fiscal?.certificadoId);
   if (pendencias.length) {
     await prisma.empresaFiscal.update({ where: { empresaId: p.empresaId }, data: { status: "PENDENTE" } });
-    return { sincronizado: false as const, pendencias, mensagem: "Dados salvos. Ainda falta preencher o que está na lista para cadastrar no PlugNotas." };
+    return { sincronizado: false as const, pendencias, mensagem: "Dados salvos. Para cadastrar no emissor de NFS-e, falta o que aparece em cima, na situação." };
   }
 
   // 6) PlugNotas: certificado (se veio) → emitente (cadastra ou atualiza)
@@ -197,7 +197,7 @@ export async function salvarEmitente(p: {
     });
     return {
       sincronizado: true as const, pendencias: [],
-      mensagem: `Emitente ${acao} no PlugNotas (${LABEL_AMBIENTE[ambiente].toLowerCase()}).`,
+      mensagem: `Empresa ${acao === "cadastrado" ? "cadastrada" : "atualizada"} no emissor de NFS-e (${LABEL_AMBIENTE[ambiente].toLowerCase()}).`,
     };
   } catch (e) {
     if (!(e instanceof ErroPlugNotas)) throw e;
@@ -209,7 +209,7 @@ export async function salvarEmitente(p: {
 /** "Testar conexão": o emitente existe no PlugNotas e o certificado lá está válido? */
 export async function testarEmitente(empresaId: string) {
   const { fiscal } = await carregarTudo(empresaId);
-  if (!fiscal?.emitenteCnpj || !fiscal.emitenteAmbiente) throw new ErroFiscal("Salve os dados fiscais e o certificado primeiro: o emitente ainda não foi cadastrado no PlugNotas.");
+  if (!fiscal?.emitenteCnpj || !fiscal.emitenteAmbiente) throw new ErroFiscal("Salve os dados fiscais e o certificado primeiro: a empresa ainda não foi cadastrada no emissor de NFS-e.");
   const ambiente = fiscal.emitenteAmbiente as Ambiente;
   const nomeAmb = LABEL_AMBIENTE[ambiente].toLowerCase();
   let ok = false, mensagem: string;
@@ -217,7 +217,7 @@ export async function testarEmitente(empresaId: string) {
   try {
     const emp = await consultarEmpresa(ambiente, fiscal.emitenteCnpj);
     if (!emp) {
-      mensagem = `A empresa ${formatarCpfCnpj(fiscal.emitenteCnpj)} não está cadastrada no PlugNotas (${nomeAmb}). Salve os dados fiscais de novo.`;
+      mensagem = `A empresa ${formatarCpfCnpj(fiscal.emitenteCnpj)} não está cadastrada no emissor de NFS-e (${nomeAmb}). Salve os dados fiscais de novo.`;
     } else {
       if (fiscal.certificadoId) validoAte = (await consultarCertificado(ambiente, fiscal.certificadoId)).vencimento ?? validoAte;
       const sit = situacaoCertificado(validoAte ?? null);
@@ -225,7 +225,7 @@ export async function testarEmitente(empresaId: string) {
         mensagem = `O certificado venceu em ${formatarData(validoAte!)}: renove o A1 e envie o novo.`;
       } else {
         ok = true;
-        mensagem = `Conexão OK: emitente ${formatarCpfCnpj(fiscal.emitenteCnpj)} ativo no PlugNotas (${nomeAmb})`
+        mensagem = `Conexão OK: empresa ${formatarCpfCnpj(fiscal.emitenteCnpj)} ativa no emissor de NFS-e (${nomeAmb})`
           + (validoAte ? `; certificado válido até ${formatarData(validoAte)}${sit?.vencendo ? ` (faltam ${sit.dias} dias: providencie a renovação)` : ""}.` : ".");
       }
     }

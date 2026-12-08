@@ -115,7 +115,8 @@ describe("ficha do colaborador", () => {
     expect(document.body.textContent).not.toContain("Tipos de OS que este colaborador pode executar");
     const form = fonte("components/forms/colaborador-form.tsx");
     expect(form).toContain('dica="Tipos de OS que este colaborador executa. Só eles são sugeridos ao criar a OS."');
-    expect(form).toContain('dica="Vem preenchido na OS que este colaborador executa. Dá para trocar na OS."');
+    // QA-57: a dica do veículo padrão vem de lib/veiculos/responsavel-padrao (explica a diferença do responsável do veículo)
+    expect(form).toContain("dica={DICA_VEICULO_PADRAO}");
     expect(form).not.toContain("Opcional — puxado automaticamente");
     expect(form).toContain('<FormSection title="Acesso ao app" dica=');
     expect(fonte("components/forms/acesso-app-colaborador.tsx")).not.toContain("Dá a este colaborador um login");
