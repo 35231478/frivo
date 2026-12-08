@@ -83,7 +83,7 @@ const BASE: EmitenteTela = {
 const ATIVO: EmitenteTela = {
   ...BASE,
   dados: { ...BASE.dados, regimeTributario: "SIMPLES_NACIONAL", codigoMunicipio: "3550308", municipioNome: "São Paulo", municipioUf: "SP", inscricaoMunicipal: "12345678" },
-  status: "ATIVO", statusLabel: "Emitente ativo no PlugNotas",
+  status: "ATIVO", statusLabel: "Ativa no emissor de NFS-e",
   emitente: { cnpj: "12345678000190", ambiente: "HOMOLOGACAO", sincronizadoEm: "2026-10-28T13:00:00.000Z" },
   certificado: { titular: "CLIMA TOTAL LTDA", cnpj: "12345678000190", validoAte: "2027-05-10T12:00:00.000Z", enviadoEm: "2026-10-28T13:00:00.000Z", dias: 194, vencido: false, vencendo: false },
   pendencias: [],
@@ -104,11 +104,21 @@ describe("situação do emitente", () => {
     expect(txt($("[data-status-emitente]"))).toBe("Não configurado");
     expect($("[data-status-emitente]")!.getAttribute("data-tom")).toBe("previsto");
     expect(txt($("[data-ambiente]"))).toBe("Homologação (testes)");
-    expect($("[data-aviso-homologacao]")).toBeTruthy();
-    expect([...caixa.querySelectorAll("[data-pendencias] li")].map(txt)).toEqual(["Inscrição municipal", "Certificado digital A1 (.pfx) e a senha"]);
+    // FIN-80: a homologação fica na pílula e na (i) do Ambiente, sem faixa no meio da tela
+    expect($("[data-aviso-homologacao]")).toBeNull();
+    expect(dica("Ambiente")).toContain("Passe para produção depois de validar a emissão");
+    // FIN-82: o que falta numa linha só, dentro da situação; sem "Ainda não cadastrado" e "Não enviado" repetindo a pílula
+    expect([...caixa.querySelectorAll("[data-pendencias] [data-pendencia]")].map(txt)).toEqual(["Inscrição municipal", "; Certificado digital A1 (.pfx) e a senha"]);
+    expect(txt($("[data-pendencias]"))).toBe("Falta para cadastrar no emissor: Inscrição municipal; Certificado digital A1 (.pfx) e a senha.");
+    expect($("[data-situacao-emitente] [data-pendencias]")).toBeTruthy();
+    // FIN-83: Testar desabilitado, com o motivo na (i)
     expect($<HTMLButtonElement>("[data-testar-conexao]")!.disabled).toBe(true);
-    expect(txt($("[data-certificado]"))).toBe("Não enviado");
-    expect(txt($("[data-emitente]"))).toBe("Ainda não cadastrado");
+    expect(dica("Testar conexão")).toBe("Disponível depois de salvar os dados fiscais com a empresa cadastrada no emissor de NFS-e.");
+    expect($("[data-certificado]")).toBeNull();
+    expect($("[data-emitente]")).toBeNull();
+    // FIN-81: sem o nome do fornecedor na tela, e o botão é só "Salvar"
+    expect(txt(caixa)).not.toContain("PlugNotas");
+    expect(txt($("[data-salvar-fiscal]"))).toBe("Salvar");
     expect(txt($("[data-endereco-empresa]"))).toContain("Rua das Flores, 100, Centro · São Paulo/SP · 01001-000");
   });
 
@@ -125,7 +135,7 @@ describe("situação do emitente", () => {
     await montar({ ...ATIVO, certificado: { ...ATIVO.certificado!, dias: 12, vencendo: true } });
     expect(txt($("[data-certificado]"))).toContain("Válido até 10/05/2027 — faltam 12 dias");
     act(() => root.unmount()); caixa.remove();
-    await montar({ ...ATIVO, status: "ERRO", statusLabel: "Erro no PlugNotas", ultimoErro: "Senha não confere", certificado: { ...ATIVO.certificado!, dias: -3, vencido: true } });
+    await montar({ ...ATIVO, status: "ERRO", statusLabel: "Erro no emissor de NFS-e", ultimoErro: "Senha não confere", certificado: { ...ATIVO.certificado!, dias: -3, vencido: true } });
     expect(txt($("[data-certificado]"))).toContain("Vencido em 10/05/2027");
     expect(txt($("[data-ultimo-erro]"))).toBe("Senha não confere");
     expect($("[data-status-emitente]")!.getAttribute("data-tom")).toBe("atrasado");
@@ -133,7 +143,6 @@ describe("situação do emitente", () => {
 
   it("produção: aviso de homologação some e o tom muda", async () => {
     await montar({ ...ATIVO, dados: { ...ATIVO.dados, ambiente: "PRODUCAO" }, ambientesDisponiveis: { HOMOLOGACAO: true, PRODUCAO: true } });
-    expect($("[data-aviso-homologacao]")).toBeNull();
     expect(txt($("[data-ambiente]"))).toBe("Produção");
     expect($<HTMLInputElement>('[data-ambiente-opcao="PRODUCAO"]')!.disabled).toBe(false);
   });
@@ -165,7 +174,7 @@ describe("formulário", () => {
   });
 
   it("senha só com arquivo; sem senha não envia; salvar manda multipart com tudo e limpa a senha", async () => {
-    respostas["POST /api/fiscal/emitente"] = { status: 200, corpo: { sincronizado: true, mensagem: "Emitente cadastrado no PlugNotas (homologação (testes)).", emitente: ATIVO } };
+    respostas["POST /api/fiscal/emitente"] = { status: 200, corpo: { sincronizado: true, mensagem: "Empresa cadastrada no emissor de NFS-e (homologação (testes)).", emitente: ATIVO } };
     await montar(BASE);
     expect($<HTMLInputElement>('[name="senhaCertificado"]')!.disabled).toBe(true);
     await digitar($('[name="inscricaoMunicipal"]'), "12345678");
@@ -191,24 +200,24 @@ describe("formulário", () => {
     expect($<HTMLInputElement>('[name="senhaCertificado"]')!.value).toBe("");
     expect($<HTMLInputElement>('[name="senhaCertificado"]')!.disabled).toBe(true);
     // Leva 8C: o sucesso do cadastro no PlugNotas é só toast — a tela guarda aviso e erro
-    expect(avisos.toasts).toEqual(["Emitente cadastrado no PlugNotas (homologação (testes))."]);
+    expect(avisos.toasts).toEqual(["Empresa cadastrada no emissor de NFS-e (homologação (testes))."]);
     expect($('[data-mensagem="ok"]')).toBeNull();
-    expect(txt($("[data-status-emitente]"))).toBe("Emitente ativo no PlugNotas");
+    expect(txt($("[data-status-emitente]"))).toBe("Ativa no emissor de NFS-e");
   });
 
   it("MEI não manda regime especial; sem arquivo não manda certificado nem senha; pendências e erro do PlugNotas aparecem", async () => {
-    respostas["POST /api/fiscal/emitente"] = { status: 200, corpo: { sincronizado: false, pendencias: ["Inscrição municipal"], mensagem: "Dados salvos. Ainda falta preencher o que está na lista para cadastrar no PlugNotas.", emitente: { ...BASE, pendencias: ["Inscrição municipal"] } } };
+    respostas["POST /api/fiscal/emitente"] = { status: 200, corpo: { sincronizado: false, pendencias: ["Inscrição municipal"], mensagem: "Dados salvos. Para cadastrar no emissor de NFS-e, falta o que aparece em cima, na situação.", emitente: { ...BASE, pendencias: ["Inscrição municipal"] } } };
     await montar({ ...BASE, dados: { ...BASE.dados, regimeEspecial: "COOPERATIVA" } });
     await escolher($('[name="regimeTributario"]'), "MEI");
     await clicar($("[data-salvar-fiscal]"));
     const corpo = chamadas.find((c) => c.metodo === "POST")!.corpo!;
     expect([corpo.get("regimeEspecial"), corpo.has("certificado"), corpo.has("senha")]).toEqual(["", false, false]);
-    expect(txt($('[data-mensagem="aviso"]'))).toBe("Dados salvos. Ainda falta preencher o que está na lista para cadastrar no PlugNotas.");
-    expect([...caixa.querySelectorAll("[data-pendencias] li")].map(txt)).toEqual(["Inscrição municipal"]);
-    respostas["POST /api/fiscal/emitente"] = { status: 502, corpo: { sincronizado: false, erro: "O PlugNotas recusou o certificado: a senha não confere.", mensagem: "O PlugNotas recusou o certificado: a senha não confere.", emitente: { ...BASE, status: "ERRO", statusLabel: "Erro no PlugNotas" } } };
+    expect(txt($('[data-mensagem="aviso"]'))).toBe("Dados salvos. Para cadastrar no emissor de NFS-e, falta o que aparece em cima, na situação.");
+    expect(txt($("[data-pendencias]"))).toBe("Falta para cadastrar no emissor: Inscrição municipal.");
+    respostas["POST /api/fiscal/emitente"] = { status: 502, corpo: { sincronizado: false, erro: "O emissor de NFS-e recusou o certificado: a senha não confere.", mensagem: "O emissor de NFS-e recusou o certificado: a senha não confere.", emitente: { ...BASE, status: "ERRO", statusLabel: "Erro no emissor de NFS-e" } } };
     await clicar($("[data-salvar-fiscal]"));
-    expect(txt($('[data-mensagem="erro"]'))).toBe("O PlugNotas recusou o certificado: a senha não confere.");
-    expect(txt($("[data-status-emitente]"))).toBe("Erro no PlugNotas");
+    expect(txt($('[data-mensagem="erro"]'))).toBe("O emissor de NFS-e recusou o certificado: a senha não confere.");
+    expect(txt($("[data-status-emitente]"))).toBe("Erro no emissor de NFS-e");
     respostas["POST /api/fiscal/emitente"] = { status: 400, corpo: { erro: "Senha do certificado incorreta." } };
     await clicar($("[data-salvar-fiscal]"));
     expect(txt($('[data-mensagem="erro"]'))).toBe("Senha do certificado incorreta.");
@@ -223,8 +232,8 @@ describe("formulário", () => {
     expect(dica("Arquivo do certificado (.pfx ou .p12)")).toBe("Arquivo do certificado digital A1, com extensão .pfx ou .p12.");
     expect($("[data-area-certificado]")!.getAttribute("aria-description")).toBe("Arquivo do certificado digital A1, com extensão .pfx ou .p12.");
     // Os avisos de segurança continuam VISÍVEIS na tela (não vão para a dica)
-    expect(txt(caixa)).toContain("Arquivo e senha são validados e enviados diretamente ao PlugNotas por conexão segura (HTTPS). O Frivo não armazena o arquivo nem a senha.");
-    expect(txt(caixa)).toContain("Enviada ao PlugNotas por conexão segura (HTTPS) e armazenada criptografada. Não é exibida novamente.");
+    expect(txt($("[data-seguranca-certificado]"))).toBe("Enviados por conexão segura direto ao emissor de NFS-e. O Frivo não guarda o arquivo nem a senha.");
+    expect(txt($("[data-seguranca-prefeitura]"))).toBe("Enviada por conexão segura e guardada criptografada. Não aparece de novo.");
     const area = $("[data-area-certificado]")!;
     expect([area.getAttribute("role"), area.getAttribute("tabindex")]).toEqual(["button", "0"]);
     expect(txt(area)).toBe("Arraste o certificado aqui ou clique para escolher");
@@ -373,9 +382,9 @@ describe("formulário", () => {
     expect(chamadas.map((c) => `${c.metodo} ${c.url}`)).toEqual(["POST /api/fiscal/emitente/testar"]);
     expect(txt($('[data-mensagem="ok"]'))).toBe("Conexão OK: emitente ativo");
     expect(txt($("[data-ultimo-teste]"))).toContain("Conexão OK: emitente ativo");
-    respostas["POST /api/fiscal/emitente/testar"] = { status: 502, corpo: { ok: false, mensagem: "O certificado venceu", emitente: { ...ATIVO, status: "ERRO", statusLabel: "Erro no PlugNotas" } } };
+    respostas["POST /api/fiscal/emitente/testar"] = { status: 502, corpo: { ok: false, mensagem: "O certificado venceu", emitente: { ...ATIVO, status: "ERRO", statusLabel: "Erro no emissor de NFS-e" } } };
     await clicar($("[data-testar-conexao]"));
     expect(txt($('[data-mensagem="erro"]'))).toBe("O certificado venceu");
-    expect(txt($("[data-status-emitente]"))).toBe("Erro no PlugNotas");
+    expect(txt($("[data-status-emitente]"))).toBe("Erro no emissor de NFS-e");
   });
 });

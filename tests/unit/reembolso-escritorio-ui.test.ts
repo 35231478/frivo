@@ -18,7 +18,20 @@ import { chaveHojeBR } from "@/lib/fuso";
 import { diaDoReembolso, REEMBOLSO_PADRAO } from "@/lib/reembolso/config";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }), usePathname: () => "/financeiro/despesas-campo", useSearchParams: () => new URLSearchParams() }));
+// A URL de verdade da tela: router.replace muda os parâmetros e a tela relê (os filtros vivem na URL, FIN-90)
+const nav = vi.hoisted(() => {
+  const subs = new Set<() => void>();
+  const estado = { sp: new URLSearchParams() };
+  const ir = (url: string) => { estado.sp = new URLSearchParams(url.split("?")[1] ?? ""); subs.forEach((f) => f()); };
+  return { estado, subs, ir };
+});
+vi.mock("next/navigation", async () => {
+  const React = await import("react");
+  return {
+    useRouter: () => ({ refresh: vi.fn(), push: nav.ir, replace: nav.ir }), usePathname: () => "/financeiro/despesas-campo",
+    useSearchParams: () => React.useSyncExternalStore((f: () => void) => { nav.subs.add(f); return () => { nav.subs.delete(f); }; }, () => nav.estado.sp),
+  };
+});
 vi.mock("next/link", async () => {
   const React = await import("react");
   return { default: ({ href, children, ...resto }: any) => React.createElement("a", { href, ...resto }, children) };
@@ -34,15 +47,24 @@ let root: Root | undefined; let caixa: HTMLDivElement | undefined;
 let pedidos: { url: string; metodo: string; corpo: any }[];
 let respostas: Record<string, { status: number; corpo: unknown }>;
 let lista: any[];
+/** Os números dos cards (FIN-90), como a rota devolve */
+function situacoesDe(l: any[]) {
+  const s = (f: (d: any) => boolean) => ({ q: l.filter(f).length, v: l.filter(f).reduce((a, d) => a + d.valor, 0) });
+  return {
+    PENDENTE: s((d) => d.status === "PENDENTE"), APROVADA: s((d) => d.status === "APROVADA"), RECUSADA: s((d) => d.status === "RECUSADA"), TODAS: s(() => true),
+    aReembolsar: l.filter((d) => d.status === "PENDENTE" && d.pagamento === "PROPRIO").reduce((a, d) => a + d.valor, 0),
+  };
+}
 
 beforeEach(() => {
   pedidos = []; respostas = {}; lista = [];
+  nav.estado.sp = new URLSearchParams();
   avisos.toast.mockClear?.();
   vi.stubGlobal("fetch", vi.fn(async (entrada: RequestInfo | URL, init?: RequestInit) => {
     const u = String(entrada); const metodo = init?.method ?? "GET";
     pedidos.push({ url: u, metodo, corpo: init?.body ? JSON.parse(String(init.body)) : undefined });
     const r = respostas[`${metodo} ${u}`]
-      ?? (metodo === "GET" && u.startsWith("/api/despesas-campo?") ? { status: 200, corpo: { despesas: lista } } : undefined)
+      ?? (metodo === "GET" && u.startsWith("/api/despesas-campo?") ? { status: 200, corpo: { despesas: lista, total: lista.length, qtdExcluidas: 0, situacoes: situacoesDe(lista) } } : undefined)
       ?? (u === "/api/despesas-campo/categorias" ? { status: 200, corpo: CATS } : undefined)
       ?? (u === "/api/tecnicos" ? { status: 200, corpo: [{ id: "t1", nome: "Ana Lima" }, { id: "t2", nome: "Bruno Reis" }] } : undefined)
       ?? { status: 200, corpo: {} };
@@ -108,23 +130,41 @@ describe("Despesas de campo: filtros, contexto e sinais", () => {
     await abrirDespesas();
     expect(ultimaLista()).toBe("/api/despesas-campo?status=PENDENTE");
     expect(texto($("[data-vazio]"))).toBe("Nenhuma despesa esperando aprovação.");
-    expect($$("[data-filtro-colaborador] option").map((o) => o.textContent)).toEqual(["Todos os colaboradores", "Ana Lima", "Bruno Reis"]);
-    await escolher("[data-filtro-colaborador]", "t1");
+    // FIN-90: a barra das outras listas — período (padrão: todo o período), número da OS e "Mais filtros"
+    expect(texto($("[data-periodo-rotulo-tela]"))).toBe("Data da despesa");
+    expect(texto($("[data-mes-rotulo]"))).toBe("Todo o período");
+    expect($("[data-filtro-colaborador]")).toBeNull(); // os controles soltos de antes saíram
+    // o colaborador é uma escolha com busca (BuscaSelect, com teste próprio): aqui, pela URL
+    await act(async () => { nav.ir("/financeiro/despesas-campo?colaborador=t1"); });
+    await esperar();
     expect(ultimaLista()).toBe("/api/despesas-campo?status=PENDENTE&colaborador=t1");
-    await digitar("[data-filtro-os]", " R1 ");
+    await digitar('[data-filtro="os"]', " R1 ");
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); }); // a busca espera a digitação parar
+    await esperar();
     expect(ultimaLista()).toBe("/api/despesas-campo?status=PENDENTE&colaborador=t1&os=R1");
-    await digitar('[aria-label="De"]', "01/11/2026");
-    await digitar('[aria-label="Até"]', "30/11/2026");
-    await escolher("[data-filtro-categoria]", "ESTACIONAMENTO");
-    await escolher("[data-filtro-sinal]", "com");
-    expect(ultimaLista()).toBe("/api/despesas-campo?status=PENDENTE&colaborador=t1&os=R1&de=2026-11-01&ate=2026-11-30&categoria=ESTACIONAMENTO&sinal=com");
+    // período personalizado na barra de período
+    await clicar("[data-periodo-menu]");
+    await clicar("[data-alternar-periodo]");
+    await digitar('[data-intervalo] [aria-label="De"]', "01/11/2026");
+    await digitar('[data-intervalo] [aria-label="Até"]', "30/11/2026");
+    await clicar("[data-aplicar-intervalo]");
+    // categoria e alerta (FIN-93: "Todas / Com alerta / Sem alerta") no "Mais filtros"
+    await clicar("[data-mais-filtros]");
+    await clicar('[data-filtro-opcao="categoria"]');
+    await escolher('select[data-filtro="categoria"]', "ESTACIONAMENTO");
+    await clicar("[data-mais-filtros]");
+    await clicar('[data-filtro-opcao="sinal"]');
+    expect($$('select[data-filtro="sinal"] option').map((o) => o.textContent)).toEqual(["Todas", "Com alerta", "Sem alerta"]);
+    await escolher('select[data-filtro="sinal"]', "com");
+    expect(ultimaLista()).toBe("/api/despesas-campo?status=PENDENTE&colaborador=t1&os=R1&categoria=ESTACIONAMENTO&sinal=com&de=2026-11-01&ate=2026-11-30");
     expect(texto($("[data-vazio]"))).toBe("Nenhuma despesa com estes filtros.");
+    // "Limpar filtros" tira os filtros e a busca; o período fica (é navegação, o padrão das listas)
     await clicar("[data-limpar-filtros]");
-    expect(ultimaLista()).toBe("/api/despesas-campo?status=PENDENTE");
-    expect($("[data-limpar-filtros]")).toBeNull();
-    // a aba de situação continua mandando
-    await clicar('[data-filtro="APROVADA"]');
-    expect(ultimaLista()).toBe("/api/despesas-campo?status=APROVADA");
+    expect(ultimaLista()).toBe("/api/despesas-campo?status=PENDENTE&de=2026-11-01&ate=2026-11-30");
+    expect($<HTMLButtonElement>("[data-limpar-filtros]")!.disabled).toBe(true);
+    // a situação (cards) continua mandando
+    await clicar('[data-card="APROVADA"]');
+    expect(ultimaLista()).toBe("/api/despesas-campo?status=APROVADA&de=2026-11-01&ate=2026-11-30");
   });
 
   it("a linha traz o contexto (equipe, cliente/cidade, momento) e os sinais; a com sinal não entra na marcação em massa", async () => {
@@ -144,10 +184,11 @@ describe("Despesas de campo: filtros, contexto e sinais", () => {
     // a marcação: a com sinal fica desligada e diz por quê
     const c1 = $<HTMLInputElement>("[data-marcar=d1]")!, c2 = $<HTMLInputElement>("[data-marcar=d2]")!;
     expect([c1.disabled, c2.disabled]).toEqual([false, true]);
-    expect(c2.getAttribute("aria-label")).toBe("Com sinal de atenção: decida esta sozinha");
-    expect(texto($("[data-barra-massa]"))).toBe("Marcar as 1 sem sinal de atenção");
-    // o resumo continua contando todas as pendentes
-    expect(texto($("[data-resumo]"))).toBe("2 a aprovar · R$ 133,00 · R$ 133,00 de reembolso");
+    expect(c2.getAttribute("aria-label")).toBe("Com alerta: decida esta sozinha");
+    expect(texto($("[data-barra-massa]"))).toBe("Marcar as 1 sem alerta");
+    // o card "A aprovar" continua contando todas as pendentes
+    expect(texto($("[data-card=PENDENTE] [data-card-valor]"))).toBe("R$ 133,00");
+    expect(texto($("[data-card=PENDENTE] [data-card-qtd]"))).toBe("2 despesas · R$ 133,00 de reembolso");
   });
 
   it("sem dados de pagamento: a linha avisa que a conta nasce incompleta; sem foto, o Cupom fica desligado", async () => {
@@ -446,7 +487,8 @@ describe("alvos de toque de 44 px nas telas do reembolso", () => {
   it("lista: filtros, marcar, barra de massa, Detalhes, Cupom, Aprovar, Recusar e Antecipar", async () => {
     lista = [D(), APROVADA()];
     await abrirDespesas({ podeAnteciparReembolso: true });
-    for (const s of ["[data-filtro-colaborador]", "[data-filtro-os]", "[data-filtro-categoria]", "[data-filtro-sinal]", "[data-ver-detalhes]", "[data-ver-cupom]", "[data-aprovar]", "[data-recusar]", "[data-antecipar]", "[data-abrir-politica]"])
+    // FIN-90: os filtros agora são a barra comum das listas (BarraFiltros/BarraPeriodo), com o tamanho dela
+    for (const s of ["[data-ver-detalhes]", "[data-ver-cupom]", "[data-aprovar]", "[data-recusar]", "[data-antecipar]"])
       expect(alvo44($(s)), s).toBe(true);
     expect(alvo44($("[data-marcar=d1]")!.closest("label")), "marcar").toBe(true);
     expect(alvo44($("[data-marcar-todas]")!.closest("label")), "marcar todas").toBe(true);
