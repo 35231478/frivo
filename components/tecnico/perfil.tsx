@@ -307,7 +307,7 @@ function TelaAvisos() {
       </section>
     );
   }
-  // O porquê da faixa do Meu dia (exigido pela empresa, como instalar no iPhone, onde liberar) fica aqui
+  // Exigido pela empresa, como instalar no iPhone e onde liberar (P-02: o cartão do Meu dia saiu; o passo a passo fica aqui)
   return <div className={PILHA}><PorqueDosAvisos /><NotificacoesAparelho modo="app" /></div>;
 }
 
