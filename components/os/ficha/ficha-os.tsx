@@ -10,15 +10,14 @@
 import Link from "next/link";
 import { FileText, MapPin, User } from "lucide-react";
 import { Card, CardTitulo } from "@/components/ui/card";
-import { StatusPill, TOM_PRAZO } from "@/components/ui/status-pill";
 import { EditarNoContexto } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { ObraDaOsInfo } from "@/components/projetos/obra-da-os";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { formatarDataHora } from "@/lib/utils";
-import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
-import { prazoEfetivo } from "@/lib/os/prazo-execucao";
+import { formatarDiaCivil } from "@/lib/os/prazos";
+import { LinhaOrigem, LinhaPrazoDaOs, LinhaResponsavel } from "@/components/os/ficha/dados-ficha";
 import { quemAbriu } from "@/lib/os/quem-abriu";
 import type { CentralOs } from "@/lib/os/central";
 
@@ -30,7 +29,6 @@ export function FichaOs({ os, central, onAtualizado }: {
 }) {
   const { pode } = usePermissoes();
   const { tem: temModulo } = useModulos(); // PMOC desligado: o nome do plano fica (é da OS), o link não
-  const prazo = prazoEfetivo(os);
   const abriu = quemAbriu(os);
 
   return (
@@ -58,7 +56,9 @@ export function FichaOs({ os, central, onAtualizado }: {
           )}
           {/* Projetos (O-1, PR B): a OS de uma obra mostra a obra e a etapa (com o link) e a quantidade executada */}
           {os.obra && <Info rotulo="Obra"><ObraDaOsInfo osId={os.id} obra={os.obra} fechada={os.status === "CANCELADA"} /></Info>}
-          <Info rotulo="Responsável">{os.responsavel?.nome ?? "—"}</Info>
+          {/* parte 2: quem responde (o da OS ou o das atividades) e de onde a OS veio, que estavam soltos embaixo do cabeçalho */}
+          <LinhaResponsavel os={os} />
+          <LinhaOrigem os={os} />
         </dl>
         <dl className="space-y-2 text-sm mt-4 pt-4 border-t border-surface-linha" data-cartao="datas">
           <Info rotulo="Aberta">
@@ -66,15 +66,8 @@ export function FichaOs({ os, central, onAtualizado }: {
             <span data-ficha-aberta>{formatarDataHora(os.criadoEm)}{abriu && <> por <span data-aberta-por>{abriu}</span></>}</span>
           </Info>
           <Info rotulo="Data prevista">{formatarDiaCivil(os.previsaoConclusao)}</Info>
-          {/* o prazo de execução: o próprio ou, sem ele, o dia previsto (lib/os/prazo-execucao.ts) */}
-          <Info rotulo="Prazo">
-            <span className="flex flex-wrap items-center gap-1.5" data-ficha-prazo={central.prazoOs.situacao}>
-              <span data-dia>{formatarDiaCivil(prazo)}</span>
-              {prazo && central.prazoOs.situacao !== "SEM_PRAZO" && (
-                <StatusPill tom={TOM_PRAZO[central.prazoOs.situacao] ?? "previsto"} tamanho="sm">{textoPrazo(central.prazoOs)}</StatusPill>
-              )}
-            </span>
-          </Info>
+          {/* o prazo de execução (o próprio ou, sem ele, o dia previsto) com a situação, o atraso justificado e o prazo do contrato */}
+          <LinhaPrazoDaOs os={os} central={central} />
           {os.dataInicio && <Info rotulo="Início">{formatarDataHora(os.dataInicio)}</Info>}
           {os.dataConclusao && <Info rotulo="Conclusão">{formatarDataHora(os.dataConclusao)}</Info>}
         </dl>

@@ -16,7 +16,7 @@ import { produtosForaDaSeparacao, resumoSeparacao } from "@/lib/estoque/separaca
 import { useModulos } from "@/components/providers/modulos-provider";
 import { OsFotosAnexos } from "@/components/os/os-fotos-anexos";
 import { OsAdicionais } from "@/components/os/os-adicionais";
-import { OsAceite } from "@/components/os/os-aceite";
+import { AceiteNaOs, useAceiteOs } from "@/components/os/os-aceite";
 import { OsPendenciaOrcamento } from "@/components/os/os-pendencia-orcamento";
 import { CabecalhoFicha } from "@/components/os/ficha/cabecalho-ficha";
 import type { DestinoAcao } from "@/lib/os/ficha/proxima-acao";
@@ -81,6 +81,9 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
     const autor = autorDoRegistro(h.acao, h.usuario?.nome, os);
     return autor === (h.usuario?.nome ?? null) ? h : { ...h, usuario: { ...h.usuario, nome: autor } };
   }), [os]);
+  // O aceite do cliente: um só estado para o botão do topo, o Mais e a prova no fim do atendimento
+  const pedidoAceite = useAceiteOs({ osId: os.id, statusOs: os.status,
+    aoMudar: (aceite) => setOs((prev: any) => (JSON.stringify(prev.aceite ?? null) === JSON.stringify(aceite) ? prev : { ...prev, aceite })) });
   const central = useMemo(() => centralDaOs({ ...os, prazosSla: os.prazos ?? [], materiais: materiaisOs, exigirPrestacaoMaterial: !!os.exigirPrestacaoMaterial, semFinanceiro: !temFinanceiro }), [os, materiaisOs, temFinanceiro]);
 
   // O atendimento (o antigo painel de Atividades): a tela rola até ele e o destaca quando algo aponta para lá
@@ -248,6 +251,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
         onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))}
         gerarMedicao={{ pode: podeGerarMedicao, carregando: gerandoMedicao, executar: gerarMedicao }}
         nfse={{ pode: podeNfse, abrir: () => { setAbrirNfse(true); abrirSecao("financeiro"); } }}
+        pedidoAceite={pedidoAceite}
       />
 
       {erroAcao && (
@@ -264,13 +268,12 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
           {/* Pedido da sessão App: o "Cheguei" que não avisou o cliente (lib/os/aviso-chegada), até o "Ciente" */}
           <AvisoChegadaOs osId={os.id} clienteId={os.cliente?.id} avisos={os.avisosChegada ?? []} />
 
-          {/* O ATENDIMENTO NA FRENTE (parte 2): as visitas, com os equipamentos atendidos. A confirmação do cliente fecha o bloco. */}
+          {/* O ATENDIMENTO NA FRENTE (parte 2): as visitas, com os equipamentos atendidos */}
           <AtendimentoOs ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => abrirSecao("relatorios")}
             rodape={
-              /* Aceite do cliente: "aguardando confirmação" (enviar o link, colher a assinatura) ou a prova de quem confirmou */
-              <OsAceite osId={os.id} numero={os.numero} cliente={os.cliente?.nomeFantasia ?? os.cliente?.nome ?? ""} statusOs={os.status}
-                financeiro={{ faturada: central.status.exibido === "FATURADA", pagamento: central.pagamento, semFinanceiro: !temFinanceiro, nadaACobrar: !!os.nadaACobrar }}
-                aoMudar={(aceite) => setOs((prev: any) => (JSON.stringify(prev.aceite ?? null) === JSON.stringify(aceite) ? prev : { ...prev, aceite }))} />
+              /* Aceite do cliente: a prova de quem confirmou fecha o atendimento. Aguardando, sem faixa: o status está na frase
+                 do topo e enviar, copiar o link e colher a assinatura estão no botão "Pedir a confirmação do cliente" ou no Mais */
+              <AceiteNaOs controle={pedidoAceite} numero={os.numero} cliente={os.cliente?.nomeFantasia ?? os.cliente?.nome ?? ""} />
             } />
 
           {/* Serviços adicionais pedidos na visita: os das visitas que já começaram aparecem no equipamento, dentro do

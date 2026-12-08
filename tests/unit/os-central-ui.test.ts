@@ -23,6 +23,14 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: () => {}, back: () => {} }),
   usePathname: () => "/ordens/os1", useSearchParams: () => new URLSearchParams(),
 }));
+// canvas de assinatura não existe no happy-dom (o quadro em si é testado em os-aceite-ui)
+vi.mock("react-signature-canvas", async () => {
+  const React = await import("react");
+  return { default: React.forwardRef((p: any, ref: any) => {
+    React.useImperativeHandle(ref, () => ({ isEmpty: () => true, clear: () => {}, getCanvas: () => ({ toDataURL: () => "" }), toData: () => [] }));
+    return React.createElement("canvas", { ...p.canvasProps });
+  }) };
+});
 
 let root: Root;
 let caixa: HTMLDivElement;
@@ -135,10 +143,13 @@ describe("cabeçalho-resumo da OS", () => {
     expect(trilha()).toEqual([["ABERTA", "feito"], ["AGENDADA", "feito"], ["EM_ANDAMENTO", "atual"], ["CONCLUIDA", "futuro"], ["FATURADA", "futuro"]]);
     expect(texto("[data-cliente-os]")).toBe("Hospital Santa Clara");
     expect(texto("[data-cabecalho-os]")).toContain("Bloco B — Florianópolis/SC");
-    expect(texto("[data-cabecalho-os]")).toContain("Ana Gestora");
     expect(texto("[data-cabecalho-os]")).toContain("Alta"); // prioridade que informa
+    // a linha solta embaixo do cabeçalho (responsável, prazo, selos) saiu: é da ficha (cartão Cliente e local / Datas)
+    expect($("[data-cabecalho-os] [data-responsavel-cabecalho]")).toBeNull();
+    expect($("[data-cabecalho-os] [data-prazo-os]")).toBeNull();
+    expect(texto("[data-cartao='informacoes'] [data-responsavel-cabecalho]")).toContain("Ana Gestora");
     // 28/10 (e não 27/10, o erro do fuso); o atraso está na frase
-    expect(texto("[data-prazo-os]")).toBe("Prazo 28/10/2026");
+    expect(texto("[data-cartao='datas'] [data-prazo-os] [data-dia]")).toBe("28/10/2026");
     expect($("[data-prazo-os]")?.getAttribute("data-prazo-os")).toBe("ATRASADO");
     // saíram: os 4 números-chave, a barra de etapas com texto e a linha de ajuste à mão
     expect([$("[data-numeros-chave]"), $("[data-barra-progresso]"), $("[data-numero]")]).toEqual([null, null, null]);
@@ -157,7 +168,8 @@ describe("cabeçalho-resumo da OS", () => {
   it("PRAZO × DATA PREVISTA (1): prevista para 28/10 (já passou), mas com prazo 05/11 — NÃO está atrasada; a ficha mostra as duas datas", async () => {
     await montar(fixture({ prazoExecucao: "2026-11-05T00:00:00.000Z", prazos: [], atividades: [atividade("a1", { dataAgendada: "2026-11-02T13:00:00Z" })] }));
     expect($("[data-prazo-os]")?.getAttribute("data-prazo-os")).toBe("NO_PRAZO");
-    expect(texto("[data-prazo-os]")).toMatch(/^Prazo 05\/11\/2026/);
+    expect(texto("[data-prazo-os] [data-dia]")).toBe("05/11/2026");
+    expect($("[data-atraso-os]")).toBeNull();
     expect(alertaDaSecao("prazos")).toBe(false);
     expect(datasDoResumo()).toMatchObject({ "Data prevista": "28/10/2026", Prazo: "05/11/2026" });
     await abrirSecao("prazos");
@@ -166,17 +178,18 @@ describe("cabeçalho-resumo da OS", () => {
 
   it("PRAZO × DATA PREVISTA (2): prevista para 05/11 (ainda vem), mas o prazo era 28/10 — ATRASADA 2 dias em 30/10", async () => {
     await montar(fixture({ previsaoConclusao: "2026-11-05T00:00:00.000Z", prazoExecucao: "2026-10-28T00:00:00.000Z", prazos: [], atividades: [atividade("a1", { dataAgendada: "2026-11-02T13:00:00Z" })] }));
-    expect(texto("[data-prazo-os]")).toBe("Prazo 28/10/2026");
+    expect(texto("[data-prazo-os] [data-dia]")).toBe("28/10/2026");
     expect(texto("[data-atraso-os]")).toBe("· atrasada 2 dias");
     expect(resumoDaSecao("prazos")).toBe("Prazo da OS: atrasada 2 dias");
     expect(alertaDaSecao("prazos")).toBe(true);
     expect(datasDoResumo()).toMatchObject({ "Data prevista": "05/11/2026", Prazo: "28/10/2026" });
   });
 
-  it("ATRASO JUSTIFICADO: o cabeçalho ganha o selo com o motivo, e a OS continua aparecendo atrasada; sem justificativa, sem selo", async () => {
+  it("ATRASO JUSTIFICADO: a ficha ganha o selo com o motivo, e a OS continua aparecendo atrasada; sem justificativa, sem selo", async () => {
     await montar(fixture({ prazos: [], atrasoJustificadoMotivo: "CLIENTE_AUSENTE", atrasoJustificadoObs: "Portaria fechada", atrasoJustificadoEm: "2026-10-29T15:00:00.000Z", atrasoJustificadoPor: { id: "u1", nome: "Ana Gestora" } }));
     expect(texto("[data-selo-justificado]")).toBe("Atraso justificado: cliente ausente");
     expect($("[data-selo-justificado]")?.getAttribute("data-selo-justificado")).toBe("CLIENTE_AUSENTE");
+    expect($("[data-selo-justificado]")?.closest("[data-prazo-os]")).toBeTruthy();
     expect(texto("[data-atraso-os]")).toBe("· atrasada 2 dias"); // justificar não esconde o atraso
     expect(alertaDaSecao("prazos")).toBe(true);
     // o cartão Prazos (seção Prazos e etapas) mostra quem justificou
@@ -187,8 +200,8 @@ describe("cabeçalho-resumo da OS", () => {
 
   it("OS antiga (sem prazo próprio): o prazo é o dia previsto, como sempre", async () => {
     await montar(fixture({ prazos: [] }));
-    // atrasada e NÃO justificada: nada de selo de justificativa no cabeçalho
-    expect(texto("[data-cabecalho-os]")).not.toContain("Atraso justificado");
+    // atrasada e NÃO justificada: nada de selo de justificativa
+    expect($("[data-selo-justificado]")).toBeNull();
     expect(datasDoResumo()).toMatchObject({ "Data prevista": "28/10/2026", Prazo: "28/10/2026" });
     expect($("[data-prazo-os]")?.getAttribute("data-prazo-os")).toBe("ATRASADO");
   });
@@ -630,13 +643,71 @@ describe("atendimento na frente (ficha da OS, parte 2)", () => {
   });
 });
 
+describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
+  const concluida = (extra: Record<string, unknown> = {}) => fixture({
+    status: "CONCLUIDA", prazos: [], previsaoConclusao: null, aceite: { situacao: "PENDENTE" },
+    atividades: [atividade("a1", { status: "CONCLUIDA", equipamentos: [{ feito: true }] })], ...extra,
+  });
+  const aguardando = { status: 200, corpo: { estado: "AGUARDANDO", statusOs: "CONCLUIDA", caminhoPublico: "/aceite/tk1",
+    aceite: { situacao: "PENDENTE", nome: null, confirmadoEm: null, metodo: null, ressalva: null, enviadoEm: "2026-10-29T13:00:00Z", enviadoCanal: "WHATSAPP", enviadoPara: "(48) 99999-0000" } } };
+  const copiados: string[] = [];
+  beforeEach(() => {
+    copiados.length = 0;
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t: string) => { copiados.push(t); } }, configurable: true });
+    respostas["GET /api/ordens/os1/aceite"] = aguardando;
+    respostas["GET /api/ordens/os1/atividades/a1/atendimento"] = { status: 200, corpo: { bloqueada: true, equipamentos: [] } };
+  });
+
+  it("aguardando: nada de faixa âmbar; o botão 'Pedir a confirmação do cliente' envia, e a seta tem copiar o link e colher a assinatura", async () => {
+    const { montarPermissoes } = await import("@/lib/permissoes");
+    respostas["POST /api/ordens/os1/aceite/enviar"] = { status: 200, corpo: { canal: "EMAIL", publicUrl: "https://x/aceite/tk1", emailEnviado: true, emailPara: "a@b.c" } };
+    // quem opera e não fatura: a confirmação é a ação do momento
+    await montar(concluida(), undefined, montarPermissoes({ ordens: ["visualizar", "editar", "concluir"] }));
+    expect($("[data-aceite-titulo]")).toBeNull();
+    expect($("[data-acoes-aceite]")).toBeNull();
+    expect(frase()).toContain("aguardando o cliente confirmar");
+    expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("pedir-aceite");
+    await clicar($("[data-acao-principal='pedir-aceite'] [data-enviar-aceite]"));
+    expect(chamadas.find((c) => c.metodo === "POST")).toMatchObject({ url: "/api/ordens/os1/aceite/enviar" });
+    await clicar($("[data-mais-aceite]"));
+    expect(doMenu("[data-mais-enviar-aceite]")?.textContent).toContain("Último pedido em 29/10/2026");
+    await clicar(doMenu("[data-mais-copiar-aceite]"));
+    expect(copiados).toEqual([`${window.location.origin}/aceite/tk1`]);
+    await clicar($("[data-mais-aceite]"));
+    await clicar(doMenu("[data-mais-colher-aceite]"));
+    expect(document.querySelector("[role='dialog']")?.textContent).toContain("Aceite do cliente");
+  });
+
+  it("quando a ação do momento é outra (Faturar), enviar, copiar e colher ficam no Mais", async () => {
+    await montar(concluida());
+    expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("faturar");
+    expect($("[data-aceite-titulo]")).toBeNull();
+    await abrirMais();
+    expect(["[data-mais-enviar-aceite]", "[data-mais-copiar-aceite]", "[data-mais-colher-aceite]"].map((x) => !!doMenu(x))).toEqual([true, true, true]);
+    await clicar(doMenu("[data-mais-copiar-aceite]"));
+    expect(copiados).toHaveLength(1);
+  });
+
+  it("quem só visualiza não tem as ações; confirmado, a prova fecha o atendimento", async () => {
+    const { montarPermissoes } = await import("@/lib/permissoes");
+    await montar(concluida(), undefined, montarPermissoes({ ordens: ["visualizar"] }));
+    expect($("[data-enviar-aceite]")).toBeNull();
+    expect($("[data-mais-acoes]")).toBeNull();
+    act(() => root.unmount()); caixa.remove();
+    respostas["GET /api/ordens/os1/aceite"] = { status: 200, corpo: { estado: "CONFIRMADO", statusOs: "CONCLUIDA", caminhoPublico: null,
+      aceite: { situacao: "CONFIRMADO", nome: "Marina Alves", confirmadoEm: "2026-10-29T14:44:00Z", metodo: "ASSINATURA_LOCAL", ressalva: null, vistoEm: "2026-10-29T15:00:00Z" } } };
+    await montar(concluida({ aceite: { situacao: "CONFIRMADO" } }));
+    expect($("[data-rodape-atendimento] [data-aceite-os='CONFIRMADO']")).toBeTruthy();
+  });
+});
+
 describe("OS gerada de um orçamento (Gerar OS)", () => {
-  it("o cabeçalho mostra o orçamento de origem com link; OS comum não mostra", async () => {
+  it("a ficha (cartão Cliente e local) mostra o orçamento de origem com link; OS comum não mostra", async () => {
     await montar(fixture({ orcamentoOrigem: { id: "orc1", codigo: "ORC-0007" } }));
     const pilula = $<HTMLAnchorElement>("[data-orcamento-origem]")!;
     expect(pilula.getAttribute("href")).toBe("/orcamentos/orc1");
     expect(pilula.textContent?.replace(/\s+/g, " ").trim()).toBe("Do orçamento ORC-0007");
-    expect(pilula.closest("[data-cabecalho-os]")).not.toBeNull();
+    expect(pilula.closest("[data-cartao='informacoes'] [data-origem-os]")).not.toBeNull();
     act(() => root.unmount()); caixa.remove();
     await montar(fixture({ orcamentoOrigem: null }));
     expect($("[data-orcamento-origem]")).toBeNull();
