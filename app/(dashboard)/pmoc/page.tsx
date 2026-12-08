@@ -15,6 +15,7 @@ import { contarOsPmocAtrasadas, numerosDosPlanos } from "@/lib/pmoc-cumprimento-
 import { textoPercentual } from "@/lib/pmoc-cumprimento";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_PMOC, ORDEM_PADRAO_PMOC } from "@/lib/listas/ordenacao";
+import { ALVO_TOQUE, ENTRE_ALVOS } from "@/lib/listas/alvo-toque";
 import {
   BuscaUrl, ConteudoUrl, FiltroCheckUrl, FiltroSelectUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl,
 } from "@/components/listagem/lista-url";
@@ -63,9 +64,9 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
 
   const local = (u: { nome: string; cidade: string | null; estado: string | null }) => [u.nome, [u.cidade, u.estado].filter(Boolean).join("/")].filter(Boolean).join(" — ");
   const acoes = (p: (typeof pmocs)[number]) => (
-    <div className="flex items-center justify-end gap-0.5">
+    <div className={cn("flex items-center justify-end", ENTRE_ALVOS)}>
       <Link href={`/pmoc/${p.id}`} title={podeEditar ? "Editar" : "Visualizar"} aria-label={podeEditar ? "Editar" : "Visualizar"}
-        className="p-1.5 rounded-md text-ink-muted hover:text-primary-600 hover:bg-surface-alt"><Pencil className="w-4 h-4" aria-hidden /></Link>
+        className={cn(ALVO_TOQUE, "p-1.5 rounded-md text-ink-muted hover:text-primary-600 hover:bg-surface-alt")}><Pencil className="w-4 h-4" aria-hidden /></Link>
       <PmocCopiarBotao id={p.id} />
       <InativarRegistro url={`/api/pmocs/${p.id}`} modulo="pmoc" acaoReativar="editar" ativo={p.ativo} nome={p.nome} entidade="PMOC" comMotivo={false} />
     </div>
