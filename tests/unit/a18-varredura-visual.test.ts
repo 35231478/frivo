@@ -112,15 +112,13 @@ describe("o estado e a cor do tipo", () => {
     await act(async () => { root!.render(el); });
   };
 
-  it("'Em andamento': azul do acento (varredura g2-10) e o ponto pulsa; 'Pausada': cinza, com o motivo, sem pulsar", async () => {
+  it("'Em andamento': verde e o ponto pulsa; 'Pausada': cinza, com o motivo, sem pulsar", async () => {
     const { PontoEstado } = await import("@/components/tecnico/estado-linha");
     await montar(createElement("div", null,
       createElement(PontoEstado, { tom: "em-curso", rotulo: "Em andamento", pulsa: true, "data-caso": "andamento" }),
       createElement(PontoEstado, { tom: "neutra", rotulo: "Pausada", detalhe: "Almoço", "data-caso": "pausada" })));
     const andamento = document.querySelector("[data-caso=andamento]")!;
-    expect(andamento.className).toContain("text-acento");
-    expect(andamento.className).not.toContain("success");
-    expect(andamento.querySelector("[data-ponto-estado]")!.className).toContain("bg-acento");
+    expect(andamento.className).toContain("text-success-700");
     expect(andamento.querySelector("[data-ponto-estado]")!.className).toContain("ponto-pulsando");
     const pausada = document.querySelector("[data-caso=pausada]")!;
     expect(pausada.className).toContain("text-ink-muted");

@@ -486,7 +486,7 @@ Substitui o que acima diz o contrário.
 
   | Estado | Ponto | Rótulo |
   |---|---|---|
-  | Em andamento (cronômetro correndo) | azul (`acento`), pulsando (`.ponto-pulsando`; parado com "reduzir movimento") — g2-10: o mesmo azul do chip da lista; verde só para feito e Normal | Em andamento |
+  | Em andamento (cronômetro correndo) | verde, pulsando (`.ponto-pulsando`; parado com "reduzir movimento"). O mesmo ponto aparece no escritório e no portal (A19), por isso a cor fica como está; o azul do g2-10 virou pedido | Em andamento |
   | Pausada | cinza | Pausada (o motivo e há quanto tempo ficam na faixa: "Pausada há 26 min · motivo") |
   | Não concluída (visita encerrada sem concluir) | cinza | Não concluída (a faixa: "Não concluída: motivo. Aguardando reagendamento.") |
   | No local | cinza | No local |
