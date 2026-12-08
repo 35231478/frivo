@@ -188,6 +188,15 @@ describe("pronto-janeiro-3: Cliente › Portal", () => {
     ]);
     expect([...caixa.querySelectorAll("[data-situacao-portal]")].map((e) => texto(e))).toEqual(["Acesso ativo", "Aguardando 1º acesso"]);
   });
+  it("PC-23: o último acesso aparece para quem já entrou; aberto o acesso, o painel não repete outra situação", async () => {
+    await montarLista([
+      { id: "ct1", nome: "Paula", email: "p@x.test", temAcesso: true, trocarSenha: false, ultimoAcesso: "2026-12-05T13:00:00.000Z" },
+      { id: "ct2", nome: "Rafael", email: "r@x.test", temAcesso: true, trocarSenha: true },
+    ]);
+    expect([...caixa.querySelectorAll("[data-ultimo-acesso-portal]")].map((e) => texto(e))).toEqual(["Último acesso 05/12/2026"]);
+    await clicar(botao("Gerenciar acesso ao portal"));
+    expect(texto(caixa).match(/Acesso ativo/g)).toHaveLength(1);
+  });
   it("revogar que falha mostra o motivo (antes: nada acontecia)", async () => {
     await montarAcesso(true);
     respostas[`DELETE ${URL_ACESSO}`] = { status: 403, corpo: { erro: "Sem permissão para editar clientes." } };

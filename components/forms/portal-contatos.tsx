@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { cn } from "@/lib/utils";
+import { cn, formatarData } from "@/lib/utils";
 import { PortalAcessoContato } from "@/components/forms/portal-acesso-contato";
 import { AtalhoCadastrarContatos } from "@/components/forms/atalho-contatos";
 import { Loader2, UserCircle, Mail, Headset } from "lucide-react";
@@ -16,6 +16,8 @@ interface Contato {
   permissoes?: Record<string, boolean> | null;
   /** Ainda não criou a própria senha (1º acesso pendente) */
   trocarSenha?: boolean;
+  /** A última entrada no portal (PC-23: o escritório vê quem usa o acesso) */
+  ultimoAcesso?: string | null;
 }
 
 /**
@@ -84,6 +86,11 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-ink flex items-center gap-1.5"><UserCircle className="w-4 h-4 text-primary-600" /> {c.nome}</p>
                 <p className="text-xs text-ink-muted flex items-center gap-1"><Mail className="w-3 h-3" /> {c.email || "sem e-mail"}</p>
+                {temAcesso && !aguardando && (
+                  <p className="text-xs text-ink-muted" data-ultimo-acesso-portal>
+                    {c.ultimoAcesso ? `Último acesso ${formatarData(c.ultimoAcesso)}` : "Ainda não entrou"}
+                  </p>
+                )}
               </div>
               <span
                 className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full", aguardando ? "bg-atencao-claro text-atencao-texto" : temAcesso ? "bg-success-50 text-success-700" : "bg-surface-linha text-ink-muted")}

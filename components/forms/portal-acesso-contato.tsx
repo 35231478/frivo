@@ -125,8 +125,8 @@ export function PortalAcessoContato({
     <div className="mt-2 border border-primary-200 bg-primary-50/30 rounded-lg p-3 space-y-3">
       <div className="flex items-center justify-between">
         <p className="text-xs font-bold text-primary-700 flex items-center gap-1.5">
+          {/* PC-23: a situação (Acesso ativo / Aguardando 1º acesso) fica só no selo do contato, por fora: aqui ela contradizia */}
           <KeyRound className="w-3.5 h-3.5" /> Acesso ao portal
-          {temAcesso && <span className="text-[10px] bg-success-50 text-success-700 px-1.5 py-0.5 rounded">Acesso ativo</span>}
         </p>
         <button type="button" onClick={() => setAberto(false)} className="text-xs text-ink-muted hover:text-ink min-h-[44px] min-w-[44px] -my-3 px-2" data-fechar-acesso>Fechar</button>
       </div>
