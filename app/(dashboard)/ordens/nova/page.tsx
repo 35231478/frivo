@@ -273,7 +273,7 @@ export default function NovaOrdemPage() {
             <Inbox className="w-4 h-4 shrink-0 mt-0.5" />
             <p>
               Solicitação <strong>{solicitacao.numero}</strong>, preenchida pelo cliente. Defina a <strong>data e a hora</strong> do atendimento:
-              ao salvar, a OS passa para <strong>Agendada</strong> e entra no calendário.
+              ao salvar, a OS passa para <strong>Agendada</strong> e entra na agenda.
             </p>
           </div>
         )}
@@ -306,7 +306,7 @@ export default function NovaOrdemPage() {
             {clienteId && <AlertaPerdasCliente clienteId={clienteId} perdas={perdas12m} className="mt-2" />}
           </FormField>
           <FormGrid>
-            <FormField label="Endereço do cliente" name="unidadeId" valor={form.unidadeId}>
+            <FormField label="Local" name="unidadeId" valor={form.unidadeId}>
               <SelectCadastroRapido
                 value={form.unidadeId}
                 onChange={(v) => setForm((f) => ({ ...f, unidadeId: v }))}
@@ -362,7 +362,7 @@ export default function NovaOrdemPage() {
               </FormField>
             ) : (
               // Data e hora da 1ª atividade (é ela que aparece no calendário)
-              <FormField label="Agendar para" name="agendarPara" valor={agendarPara} dica="Opcional. Data da primeira atividade, exibida no calendário. A hora também é opcional: sem ela, a OS fica sem horário.">
+              <FormField label="Agendar para" name="agendarPara" valor={agendarPara} dica="Opcional. Data da primeira atividade, exibida na agenda. A hora também é opcional: sem ela, a OS fica sem horário.">
                 <InputDataHora aria-label="Agendar para" value={agendarPara} permiteSemHorario semHorario={agendarSemHorario}
                   onChange={(iso, sem) => { setAgendarPara(iso); setAgendarSemHorario(!!sem); }} onProblema={aoProblemaHora} />
               </FormField>
@@ -405,7 +405,7 @@ export default function NovaOrdemPage() {
                     onChange={setEquipamentoId}
                     opcoes={equipamentos.filter((e) => !form.unidadeId || (e.unidade?.id ?? e.unidadeId) === form.unidadeId).map(opcaoEquip)}
                     entidade={EQUIPAMENTO.entidade}
-                    contexto={form.unidadeId ? "neste endereço" : "para este cliente"}
+                    contexto={form.unidadeId ? "neste local" : "para este cliente"}
                     placeholder="Opcional — o cliente não vinculou"
                     campos={EQUIPAMENTO.campos(form.unidadeId ? undefined : unidades.map(UNIDADE.opcao))}
                     permissao={EQUIPAMENTO.permissao}
@@ -464,7 +464,7 @@ export default function NovaOrdemPage() {
               </Button>
               {avisoSemCliente && !clienteId && (
                 <p id="aviso-sem-cliente" role="alert" data-aviso-sem-cliente className="mt-2 text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">
-                  Selecione o <strong>cliente</strong> antes: os equipamentos vêm dos endereços dele.
+                  Selecione o <strong>cliente</strong> antes: os equipamentos vêm dos locais dele.
                 </p>
               )}
             </div>

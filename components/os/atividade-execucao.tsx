@@ -342,7 +342,7 @@ function ListaEquipamentos({ clienteId, unidadeId, jaVinculados, onFechar, onVin
     <div className="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" data-lista-equipamentos>
       <div className="bg-white w-full sm:max-w-md sm:rounded-card rounded-t-card overflow-hidden max-h-[85vh] flex flex-col">
         <div className="flex items-center justify-between px-4 py-3 border-b border-surface-linha">
-          <span className="text-sm font-semibold text-ink">Equipamentos {unidadeId ? "da unidade" : "do cliente"}</span>
+          <span className="text-sm font-semibold text-ink">Equipamentos {unidadeId ? "do local" : "do cliente"}</span>
           <button onClick={onFechar} className="text-ink-muted hover:text-ink" aria-label="Fechar"><X className="w-5 h-5" /></button>
         </div>
         <div className="flex-1 overflow-y-auto p-3">
