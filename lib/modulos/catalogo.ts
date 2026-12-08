@@ -321,6 +321,16 @@ const OPCIONAIS: ModuloCatalogo[] = [
     rotas: ["/atendimento", "/api/atendimento", "/configuracoes/whatsapp", "/api/configuracoes/whatsapp"],
     permissoes: [["atendimento"]],
   },
+
+  // ── Licitações (fase 1): o quadro e o cartão de cada licitação. Nasce DESLIGADO; anda sozinho (sem vocabulário de
+  // ramo) e pode ser vendido a quem não usa o resto do Frivo. A permissão é "licitacao" (ver lib/permissoes).
+  {
+    id: "licitacoes", nome: "Licitações", icone: "Gavel", categoria: "comercial", gateAtivo: true, padraoDesligado: true,
+    descricao: "O quadro das licitações: etapas, sessão, responsável, edital e o resultado com o motivo.",
+    aoDesligar: "As licitações cadastradas ficam guardadas; o quadro some do menu até religar.",
+    rotas: ["/licitacoes", "/api/licitacoes"],
+    permissoes: [["licitacao"]],
+  },
 ];
 
 export const MODULOS_CATALOGO: ModuloCatalogo[] = [...NUCLEO, ...OPCIONAIS];

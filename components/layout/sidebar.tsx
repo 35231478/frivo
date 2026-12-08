@@ -16,7 +16,7 @@ import type { Session } from "next-auth";
 import { Stamp, AlertTriangle,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, QrCode, MapPinned,
-  Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins,
+  Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   ChevronLeft, MoreVertical, LogOut, Package, FileBadge,
   CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, MessageCircle, MessagesSquare,
 } from "lucide-react";
@@ -117,6 +117,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/contratos", icone: FileText, label: "Contratos" },
           { href: "/contratos/reajustes", icone: TrendingUp, label: "Reajustes", modulo: "contratos", acao: "editar" },
           { href: "/leads-site", icone: Globe, label: "Leads do site" },
+          // Licitações, fase 1: o quadro dos editais; só com o módulo ligado (rotaDesligada)
+          { href: "/licitacoes", icone: Gavel, label: "Licitações" },
         ],
       },
       {
