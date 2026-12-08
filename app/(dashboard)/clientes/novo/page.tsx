@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Novo cliente" };
 
 export default async function NovoClientePage() {
   const session = await auth();
-  // Sem permissão de criar: volta para a listagem (o botão "Novo cliente" já fica oculto).
-  if (!pode(session?.user?.permissoes, "clientes", "criar", session?.user?.role)) redirect("/clientes");
+  // Sem permissão de criar: "Sem permissão", como as outras telas (QA-20: antes voltava calado para a lista)
+  if (!pode(session?.user?.permissoes, "clientes", "criar", session?.user?.role)) redirect("/sem-permissao");
   return <ProtegerSaida><ClienteForm /></ProtegerSaida>;
 }

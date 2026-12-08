@@ -575,11 +575,12 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
     expect(t).toContain("Caixa (104) · R$ 214,03 · vence 10/05/2022");
     expect(h).toContain('data-centro-custo="ccObra"');
     expect(t).toContain("Forma de pagamento Boleto");
-    // sem boleto: diz onde colar; conta da NF: link para a nota
+    // FIN-35: sem boleto, sem o card ("Adicionar boleto" fica no ⋮ das ações); conta da NF: link para a nota
     const id = await nota1();
     await lancarApi(id, { itens: escolhas(id) });
     const daNf = await detalheConta(contasDa(id)[0].id);
-    expect(daNf).toContain("data-sem-boleto");
+    expect(daNf).not.toContain("data-boleto-conta");
+    expect(daNf).not.toContain("data-sem-boleto");
     expect(daNf).toMatch(new RegExp(`<a (?=[^>]*data-nota-origem)(?=[^>]*href="/estoque/notas/${id}")`));
     logar(permissoesTotais(), "e2");
     await expect(detalheConta(c.id)).rejects.toThrow("NEXT_NOT_FOUND");
@@ -591,7 +592,8 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
     await lancarApi(id, { itens: escolhas(id), financeiro: { centroCustoId: "ccFrota" } });
     // A lista abre no mês corrente (padrão da casa): estas contas vencem em nov/dez → todo o período
     const h = await listaContas({ periodo: "todos" });
-    expect(h).toContain('data-centro-custo="ccObra"');
+    // FIN-30: a coluna Centro de custo nasce oculta (volta pelo menu Colunas); o filtro por centro continua abaixo
+    expect(h).not.toContain('data-centro-custo="ccObra"');
     expect(h.match(/data-tem-boleto/g)).toHaveLength(1);
     expect(h).toMatch(/<a [^>]*data-detalhe-conta="[^"]+"[^>]*>|<a [^>]*href="\/financeiro\/contas-pagar\/[^"]+"[^>]*data-detalhe-conta/);
     expect(h).toMatch(/<a (?=[^>]*data-detalhe-conta)(?=[^>]*href="\/financeiro\/contas-pagar\/[^"]+")/);

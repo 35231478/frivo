@@ -11,7 +11,7 @@ import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/compon
 import { RequisitosSenha } from "@/components/auth/requisitos-senha";
 import { problemaSenha } from "@/lib/acesso/senha";
 import {
-  ROTULO_SITUACAO, VALIDADE_CONVITE_HORAS, mensagemDoConvite, type EstadoConvite, type SituacaoAcesso,
+  VALIDADE_CONVITE_HORAS, rotuloDaSituacao, mensagemDoConvite, type EstadoConvite, type SituacaoAcesso,
 } from "@/lib/acesso/convite-estado";
 import { formatarDataHora, whatsappLink } from "@/lib/utils";
 
@@ -190,6 +190,8 @@ export function AcessoPorConvite({
   };
 
   const ocupado = acao !== null;
+  // QA-03: o e-mail não saiu: o caminho que funciona (copiar o link / WhatsApp) vem primeiro e em destaque
+  const emailFalhou = s === "CONVITE_ENVIADO" && !!memoria?.erroEmail;
   // ATIVO que nunca entrou (login antigo, com senha do gestor): também dá para mandar o convite
   const podeConvidar = !semEmail && estado.podeConvidar && s !== "BLOQUEADO";
 
@@ -198,7 +200,10 @@ export function AcessoPorConvite({
     <div ref={erros.ref} className="space-y-4" data-acesso-convite data-sem-aviso data-situacao={s}>
       {/* A situação */}
       <div className="rounded-lg border border-surface-border bg-white p-4 space-y-2">
-        <StatusPill tom={TOM[s]} data-acesso-situacao={s}>{ROTULO_SITUACAO[s]}</StatusPill>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusPill tom={TOM[s]} data-acesso-situacao={s}>{rotuloDaSituacao(estado)}</StatusPill>
+          {emailFalhou && <StatusPill tom="atencao" data-acesso-email-falhou>E-mail não enviado</StatusPill>}
+        </div>
         <p className="text-sm text-ink-muted" data-acesso-detalhe>{detalhe[s]}</p>
         {s === "CONVITE_ENVIADO" && memoria?.erroEmail && (
           <p className="text-xs text-atencao-texto flex items-start gap-1.5"><AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" /> O e-mail não saiu ({memoria.erroEmail.replace(/\.$/, "")}). Copie o link ou envie pelo WhatsApp.</p>
@@ -223,20 +228,25 @@ export function AcessoPorConvite({
 
       {/* As ações da situação */}
       <div className="flex flex-wrap gap-2">
-        {podeConvidar && (
+        {podeConvidar && !emailFalhou && (
           <Button type="button" onClick={() => convidar("email", "convidar")} loading={acao === "convidar"} disabled={ocupado} data-acesso-convidar>
             {comConvite ? <><RefreshCw className="w-4 h-4" /> Reenviar convite</> : <><Mail className="w-4 h-4" /> Enviar convite</>}
           </Button>
         )}
         {podeConvidar && (
           <>
-            <Button type="button" variant="secondary" onClick={copiar} loading={acao === "link"} disabled={ocupado} data-acesso-copiar>
+            <Button type="button" variant={emailFalhou ? "primary" : "secondary"} onClick={copiar} loading={acao === "link"} disabled={ocupado} data-acesso-copiar>
               <Copy className="w-4 h-4" /> {copiado ? "Link copiado" : "Copiar link do convite"}
             </Button>
             <Button type="button" variant="secondary" onClick={whatsapp} loading={acao === "whatsapp"} disabled={ocupado} data-acesso-whatsapp>
               <MessageCircle className="w-4 h-4" /> Enviar pelo WhatsApp
             </Button>
           </>
+        )}
+        {podeConvidar && emailFalhou && (
+          <Button type="button" variant="secondary" onClick={() => convidar("email", "convidar")} loading={acao === "convidar"} disabled={ocupado} data-acesso-convidar>
+            <RefreshCw className="w-4 h-4" /> Reenviar convite
+          </Button>
         )}
         {comConvite && (
           <Button type="button" variant="ghost" onClick={cancelar} loading={acao === "cancelar"} disabled={ocupado} data-acesso-cancelar>

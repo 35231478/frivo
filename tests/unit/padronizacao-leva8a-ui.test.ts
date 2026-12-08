@@ -68,21 +68,29 @@ const itensDoMenu = () => [...document.querySelectorAll("[data-menu-acoes] [data
 const semNbsp = (t: string) => t.replace(/ /g, " ");
 
 const SO_VE = montarPermissoes({ financeiro: ["visualizar"] });
+/** FIN-34: na ficha, pagar é o botão com texto; o resto fica no ⋮ ("Mais ações"), que este helper abre. */
+const maisAcoes = async () => { await clicar($("[data-mais-acoes-conta]")); return itensDoMenu(); };
+const itemDoMenu = (id: string) => doc(`[data-menu-acoes] [data-item="${id}"]`);
 
 describe("o que mexe em dinheiro só aparece para quem pode", () => {
   it("na ficha: quem só visualiza vê o histórico, e mais nada", async () => {
     await montar(SO_VE);
-    expect($("[data-historico-pagamentos]")).not.toBeNull();
     expect($("[data-registrar-pagamento]")).toBeNull();
-    expect($("[data-editar-conta]")).toBeNull();
-    expect($("[data-cancelar-conta]")).toBeNull();
+    expect(await maisAcoes()).toEqual(["historico"]);
   });
 
-  it("na ficha: com Financeiro › fluxo de caixa, os três aparecem", async () => {
+  it("na ficha: com Financeiro › fluxo de caixa, pagar é o botão com texto e o resto vai no ⋮", async () => {
     await montar(permissoesTotais());
-    expect($("[data-registrar-pagamento]")).not.toBeNull();
-    expect($("[data-editar-conta]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1/editar");
-    expect($("[data-cancelar-conta]")).not.toBeNull();
+    expect(txt($("[data-registrar-pagamento]"))).toBe("Registrar pagamento");
+    // FIN-34: o ⋮ da ficha é o mesmo da lista, sem "Ver detalhes" (já está nela) nem pagar (é o botão)
+    expect(await maisAcoes()).toEqual(["historico", "editar", "tornar-recorrente", "cancelar"]);
+    expect(itemDoMenu("editar")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1/editar");
+  });
+
+  it("na ficha sem boleto: 'Adicionar boleto' no ⋮ leva ao campo do boleto na edição (FIN-35)", async () => {
+    await montar(permissoesTotais(), { conta: { ...CONTA, semBoleto: true } });
+    expect(await maisAcoes()).toEqual(["historico", "editar", "adicionar-boleto", "tornar-recorrente", "cancelar"]);
+    expect(itemDoMenu("adicionar-boleto")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1/editar#boleto");
   });
 
   it("no ⋮ da lista: quem só visualiza vê ver detalhes e histórico, sem pagar/editar/cancelar", async () => {
@@ -101,8 +109,8 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
   it("conta já paga: nem com permissão aparece pagar ou editar (só o histórico)", async () => {
     await montar(permissoesTotais(), { conta: { ...CONTA, status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 } });
     expect($("[data-registrar-pagamento]")).toBeNull();
-    expect($("[data-editar-conta]")).toBeNull();
-    expect($("[data-historico-pagamentos]")).not.toBeNull();
+    // paga: o estorno é de quem pode mexer (D10), e repetir o lançamento continua valendo
+    expect(await maisAcoes()).toEqual(["historico", "estornar", "tornar-recorrente"]);
   });
 });
 
@@ -110,7 +118,7 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
 // O erro do servidor fica no próprio modal, não em toast.
 describe("cancelar: pede o motivo e respeita a resposta do servidor", () => {
   const abrirEDigitar = async (motivo: string) => {
-    await clicar($("[data-cancelar-conta]"));
+    await maisAcoes(); await clicar(itemDoMenu("cancelar"));
     const campo = doc<HTMLTextAreaElement>("textarea[data-motivo-cancelamento]")!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(campo, motivo);
@@ -150,7 +158,7 @@ describe("cancelar: pede o motivo e respeita a resposta do servidor", () => {
 
   it("o modal pergunta; o que acontece (fica no histórico; o que foi pago não é desfeito) fica na (i) (FIN-09b)", async () => {
     await montar(permissoesTotais());
-    await clicar($("[data-cancelar-conta]"));
+    await maisAcoes(); await clicar(itemDoMenu("cancelar"));
     expect(txt(doc("[data-cancelar-conta-avulsa]"))).toContain("Cancelar a conta CP-2026-0118?");
     const t = document.body.textContent ?? "";
     expect(t).toContain("fica no histórico como cancelada");
@@ -164,7 +172,8 @@ describe("registrar pagamento", () => {
     await montar(permissoesTotais());
     await clicar($("[data-registrar-pagamento]"));
   };
-  const botao = (texto: string) => [...document.querySelectorAll("button")].find((b) => txt(b).includes(texto))!;
+  // o botão do modal (o da ficha, ao lado do ⋮, tem o mesmo texto)
+  const botao = (texto: string) => [...doc("[role='dialog']")!.querySelectorAll("button")].find((b) => txt(b).includes(texto))!;
 
   it("parcial: toast com o valor e o saldo que fica", async () => {
     await abrir();

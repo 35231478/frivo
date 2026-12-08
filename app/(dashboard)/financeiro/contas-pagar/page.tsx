@@ -27,10 +27,6 @@ export default async function ContasPagarPage({
 
   const agora = new Date();
   const hoje = hojeDiaCivil(agora); // vencimento é dia civil: vencida só depois do dia de Brasília
-  await prisma.contaPagar.updateMany({
-    where: { empresaId, status: "PENDENTE", dataVencimento: { lt: hoje } },
-    data: { status: "VENCIDO" },
-  });
 
   // Período (padrão da casa) pelo VENCIMENTO: mês com ‹ ›, intervalo ou todo o período — na URL.
   // O filtro roda no BANCO e a lista é paginada (UX-4).
@@ -47,7 +43,17 @@ export default async function ContasPagarPage({
       _sum: { [CAMPO_CARD_PAGAR[card]]: true }, _count: true,
     });
 
-  const [total, agFiltrado, agAberto, aggCards, categorias, fornecedores, centros] = await Promise.all([
+  // FIN-23: marcar as vencidas não segura mais a leitura (ia antes, em fila): a lista e os cards já tratam a
+  // PENDENTE de vencimento passado como vencida (condCardPeriodoPagar, statusVisualPagar). Só o filtro de status
+  // "Vencido"/"Em aberto" lê o status gravado: com ele, a marca vem antes, como era.
+  const marcarVencidas = () => prisma.contaPagar.updateMany({
+    where: { empresaId, status: "PENDENTE", dataVencimento: { lt: hoje } },
+    data: { status: "VENCIDO" },
+  });
+  const statusGravado = sp.status === "VENCIDO" || sp.status === "PENDENTE";
+  if (statusGravado) await marcarVencidas();
+  const [, total, agFiltrado, agAberto, aggCards, categorias, fornecedores, centros] = await Promise.all([
+    statusGravado ? null : marcarVencidas(),
     prisma.contaPagar.count({ where }),
     prisma.contaPagar.aggregate({ where, _sum: { valorTotal: true } }),
     prisma.contaPagar.aggregate({ where: { AND: [where, { status: { in: ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] } }] }, _sum: { saldoRestante: true } }),
@@ -94,7 +100,7 @@ export default async function ContasPagarPage({
       periodo={periodoTela(periodo)}
       filtros={{
         fornecedor: sp.fornecedor ?? "", card: sp.card ?? "", status: sp.status ?? "", fornecedorId: sp.fornecedorId ?? "",
-        categoria: sp.categoria ?? "", centro: sp.centro ?? "", origem: sp.origem ?? "",
+        categoria: sp.categoria ?? "", centro: sp.centro ?? "", origem: sp.origem ?? "", cancelados: sp.cancelados ?? "",
       }}
       categorias={categorias} centros={centros} fornecedores={fornecedores}
       total={total} pagina={pagina} porPagina={porPagina}
