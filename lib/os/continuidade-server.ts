@@ -28,6 +28,11 @@ export interface AnteriorRetrato {
   recado: string | null;
   recadoPor: string | null;
   recadoEm: string | null;
+  /**
+   * Só no retrato do app (g2-59): quem fez foi só quem está com o aparelho (o técnico da sessão, sem mais ninguém).
+   * Ausente (escritório ou retrato antigo guardado no aparelho) = não se sabe.
+   */
+  souEu?: boolean;
 }
 
 export interface PendenteRetrato {
@@ -87,8 +92,21 @@ export async function continuidadeDaOs(empresaId: string, osId: string, foraDe?:
   };
 }
 
-/** O recado de uma atividade como as telas mostram */
-export interface RecadoRetrato { recado: string | null; recadoPor: string | null; recadoEm: string | null }
+/** O recado de uma atividade como as telas mostram. `souEu` (só no retrato do app, g2-59): quem deixou é o usuário da sessão */
+export interface RecadoRetrato { recado: string | null; recadoPor: string | null; recadoEm: string | null; souEu?: boolean }
+
+/** Quem está com o aparelho (a sessão do app): o usuário e o técnico ligado a ele */
+export interface QuemPede { usuarioId: string; tecnicoId: string | null }
+
+/**
+ * g2-59: a atividade foi feita só por `tecnicoId` (o responsável e a equipe da atividade, sem mais ninguém)? Sem técnico
+ * na sessão ou atividade sem técnico (só a equipe): não.
+ */
+export function feitaSoPor(a: { tecnicoId: string | null; tecnicosEquipe: { tecnicoId: string }[] }, tecnicoId: string | null): boolean {
+  if (!tecnicoId) return false;
+  const ids = new Set([a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x));
+  return ids.size === 1 && ids.has(tecnicoId);
+}
 
 /**
  * Item 15 (A26 no app): um equipamento da OS que já conta em OUTRA atividade dela — o selo da lista do app ("Feito em
@@ -130,9 +148,10 @@ export async function feitosParaRetrato(empresaId: string, osId: string, ativida
 /**
  * O que o app leva da continuidade, no retrato da atividade (vale sem sinal): a anterior (a ligada a esta, senão a
  * última concluída da OS), o recado que esta atividade deixa, a conversa da OS (null = desligada na empresa) e, item 15,
- * onde os equipamentos da OS já contam fora dela (`feitos`).
+ * onde os equipamentos da OS já contam fora dela (`feitos`). Com `eu` (a sessão do app), g2-59: `souEu` na anterior e
+ * no recado diz se foi quem está com o aparelho (o app não oferece "Falar com quem atendeu" para falar consigo mesmo).
  */
-export async function continuidadeParaRetrato(empresaId: string, osId: string, atividadeId: string):
+export async function continuidadeParaRetrato(empresaId: string, osId: string, atividadeId: string, eu?: QuemPede):
   Promise<{ anterior: AnteriorRetrato | null; recado: RecadoRetrato; conversaOs: { chave: string; somenteLeitura: boolean } | null; feitos: FeitoRetrato[] }> {
   const [c, e, propria, feitos] = await Promise.all([
     continuidadeDaOs(empresaId, osId, atividadeId),
@@ -140,12 +159,19 @@ export async function continuidadeParaRetrato(empresaId: string, osId: string, a
     prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: { recadoProxima: true, recadoProximaPorId: true, recadoProximaEm: true } }),
     feitosParaRetrato(empresaId, osId, atividadeId),
   ]);
-  const nomes = await nomesDeUsuarios(empresaId, [propria?.recadoProximaPorId ?? null]);
+  const [nomes, quemFez] = await Promise.all([
+    nomesDeUsuarios(empresaId, [propria?.recadoProximaPorId ?? null]),
+    eu && c?.anterior
+      ? prisma.atividadeOs.findFirst({ where: { id: c.anterior.id, empresaId }, select: { tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } } })
+      : Promise.resolve(null),
+  ]);
   return {
-    anterior: c?.anterior ?? null,
+    anterior: c?.anterior ? { ...c.anterior, ...(eu && { souEu: !!quemFez && feitaSoPor(quemFez, eu.tecnicoId) }) } : null,
     recado: {
       recado: propria?.recadoProxima ?? null, recadoPor: propria?.recadoProximaPorId ? nomes.get(propria.recadoProximaPorId) ?? null : null,
       recadoEm: propria?.recadoProximaEm?.toISOString() ?? null,
+      // sem recado, nada a dizer (o retrato fica como era)
+      ...(eu && propria?.recadoProximaPorId && { souEu: propria.recadoProximaPorId === eu.usuarioId }),
     },
     conversaOs: e?.ativa ? { chave: `os:${osId}`, somenteLeitura: e.somenteLeitura } : null,
     feitos,

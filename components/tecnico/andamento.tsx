@@ -27,9 +27,10 @@ export function inicioLocal(iniciadaEm: string | null | undefined, fila: Operaca
 }
 
 /**
- * Faixa de aviso: um toque abre a OS (no Meu dia). A18 (varredura): o tempo passou do limite é aviso de TEMPO — o
- * âmbar do prazo, claro como as outras faixas; sem o fundo chapado, a sombra, o ícone de enfeite e a seta (a faixa
- * inteira é o toque).
+ * Faixa de aviso da OS em andamento há muito tempo (outro dia, expediente encerrado ou passou do limite); com `onAbrir`,
+ * a faixa inteira é o toque. Varredura g1-02: o aviso neutro do padrão (fundo cinza claro, texto escuro), o mesmo da
+ * linha do Meu dia (AvisosDoDia) para os mesmos motivos. O âmbar fica só para o prazo e a "Atenção" do checklist (A18):
+ * a OS longa não é perigo nem prazo, e o tempo já vai no estado da linha.
  */
 export function FaixaAndamento({ s, titulo, onAbrir, className }: { s: SituacaoAndamento; titulo?: string; onAbrir?: () => void; className?: string }) {
   const texto = textoAlerta(s);
@@ -40,7 +41,7 @@ export function FaixaAndamento({ s, titulo, onAbrir, className }: { s: SituacaoA
       <span className="block text-sm font-semibold">{texto}</span>
     </span>
   );
-  const classe = cn("w-full text-left rounded-card border border-atencao/30 bg-atencao-claro text-atencao-texto px-4 py-3 flex items-center gap-3", className);
+  const classe = cn("w-full text-left rounded-card border border-surface-border bg-surface-alt text-ink px-4 py-3 flex items-center gap-3", className);
   return onAbrir
     ? <button type="button" onClick={onAbrir} className={cn(classe, "touch-target")} data-aviso-andamento={s.alerta}>{corpo}</button>
     : <div role="status" className={classe} data-aviso-andamento={s.alerta}>{corpo}</div>;
