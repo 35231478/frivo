@@ -1,7 +1,8 @@
 "use client";
 
-import { CHAVE_MENU_ANTIGA, chaveMenuLateral, estadoMenu, LARGURA_MENU_AUTOMATICO, lerPreferenciaMenu, preferenciaDoClique, type PreferenciaMenu } from "@/lib/layout/menu-lateral";
-import { useState, useEffect } from "react";
+import { CHAVE_MENU_ANTIGA, chaveMenuLateral, COOKIE_MENU_LATERAL, ESPERA_ABRIR_MENU, ESPERA_FECHAR_MENU, estadoMenuDoPainel, fixacaoDoClique, lerFixacaoMenu, valorCookieMenu, type FixacaoMenu } from "@/lib/layout/menu-lateral";
+import { useState, useEffect, useRef } from "react";
+import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -16,7 +17,7 @@ import { Stamp, AlertTriangle,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, QrCode, MapPinned,
   Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins,
-  PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge,
+  ChevronLeft, MoreVertical, LogOut, Package, FileBadge,
   CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, MessageCircle, MessagesSquare,
 } from "lucide-react";
 
@@ -239,18 +240,31 @@ interface SidebarProps {
   session: Session;
   variant?: "desktop" | "mobile";
   avatarUrl?: string | null;
+  /** A escolha do menu que o servidor leu do cookie (o layout usa o padrão "solto" quando não há). Sem ela: aberto */
+  fixacaoInicial?: FixacaoMenu;
 }
 
-export function Sidebar({ session, variant = "desktop", avatarUrl }: SidebarProps) {
+/** Guarda a escolha no navegador (vale para a tela) e no cookie (para o servidor desenhar igual na próxima página) */
+function guardarFixacao(usuarioId: string, fixacao: FixacaoMenu, noNavegador: boolean) {
+  try { if (noNavegador) localStorage.setItem(chaveMenuLateral(usuarioId), fixacao); } catch { /* sem armazenamento */ }
+  try { document.cookie = `${COOKIE_MENU_LATERAL}=${valorCookieMenu(usuarioId, fixacao)}; path=/; max-age=31536000; samesite=lax`; } catch { /* sem cookie */ }
+}
+
+export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicial = "fixo" }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const usuario = session.user;
 
-  // Recolher/expandir (apenas desktop): a escolha FIXA e fica lembrada por usuário; sem escolha, o mouse expande
-  // temporariamente o menu recolhido (lib/layout/menu-lateral)
-  const [preferencia, setPreferencia] = useState<PreferenciaMenu>(null);
-  const [largura, setLargura] = useState(LARGURA_MENU_AUTOMATICO);
+  // Desktop: o menu abre com o mouse (ou o teclado) e fecha ao sair; o botão da borda FIXA aberto, lembrado por
+  // usuário (lib/layout/menu-lateral › estadoMenuDoPainel)
+  const [fixacao, setFixacao] = useState<FixacaoMenu>(fixacaoInicial);
   const [hover, setHover] = useState(false);
+  const esperaHover = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoverDepois = (v: boolean) => {
+    if (esperaHover.current) clearTimeout(esperaHover.current);
+    esperaHover.current = setTimeout(() => setHover(v), v ? ESPERA_ABRIR_MENU : ESPERA_FECHAR_MENU);
+  };
+  useEffect(() => () => { if (esperaHover.current) clearTimeout(esperaHover.current); }, []);
   const [montado, setMontado] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
 
@@ -259,8 +273,12 @@ export function Sidebar({ session, variant = "desktop", avatarUrl }: SidebarProp
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      try { setPreferencia(lerPreferenciaMenu(localStorage.getItem(chaveMenuLateral(usuario.id)), localStorage.getItem(CHAVE_MENU_ANTIGA))); } catch { /* sem armazenamento */ }
-      setLargura(window.innerWidth);
+      // A escolha do navegador manda; sem ela, a que veio do servidor. O cookie fica igual, para a próxima página
+      let guardada: FixacaoMenu | null = null;
+      try { guardada = lerFixacaoMenu(localStorage.getItem(chaveMenuLateral(usuario.id)), localStorage.getItem(CHAVE_MENU_ANTIGA)); } catch { /* sem armazenamento */ }
+      const efetiva = guardada ?? fixacaoInicial;
+      setFixacao(efetiva);
+      if (variant === "desktop") guardarFixacao(usuario.id, efetiva, false);
       const m = localStorage.getItem(MODULO_KEY);
       if (m === "financeiro" || m === "operacional") setModulo(m);
     }
@@ -278,16 +296,14 @@ export function Sidebar({ session, variant = "desktop", avatarUrl }: SidebarProp
     if (montado) { try { localStorage.setItem(MODULO_KEY, modulo); } catch {} }
   }, [modulo, montado]);
 
-  useEffect(() => {
-    const onResize = () => setLargura(window.innerWidth);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-  const estado = estadoMenu({ preferencia, largura, hover });
-  const toggleRecolher = () => {
-    const nova = preferenciaDoClique(estado);
-    setPreferencia(nova); setHover(false);
-    try { localStorage.setItem(chaveMenuLateral(usuario.id), nova); } catch { /* sem armazenamento */ }
+  const estado = estadoMenuDoPainel({ fixacao, hover });
+  const alternarFixacao = () => {
+    const nova = fixacaoDoClique(fixacao);
+    setFixacao(nova);
+    // soltou com o mouse em cima: continua aberto até o mouse sair (não some debaixo do cursor)
+    if (esperaHover.current) clearTimeout(esperaHover.current);
+    setHover(nova === "solto");
+    guardarFixacao(usuario.id, nova, true);
   };
 
   // Recolhido = só ícones; aberto pelo mouse = largo por cima da página (o espaço reservado continua estreito)
@@ -387,42 +403,44 @@ export function Sidebar({ session, variant = "desktop", avatarUrl }: SidebarProp
   return (
     <div
       className={cn(variant === "mobile" ? "contents" : cn("hidden lg:block relative shrink-0", montado && "transition-[width] duration-200 ease-in-out", estado.recolhido ? "lg:w-16" : "lg:w-[280px]"))}
-      onMouseEnter={variant === "desktop" ? () => setHover(true) : undefined}
-      onMouseLeave={variant === "desktop" ? () => setHover(false) : undefined}
+      onMouseEnter={variant === "desktop" ? () => hoverDepois(true) : undefined}
+      onMouseLeave={variant === "desktop" ? () => hoverDepois(false) : undefined}
+      // Teclado: navegar com Tab pelos itens abre o menu; sair dele (foco fora) fecha
+      onFocus={variant === "desktop" ? () => hoverDepois(true) : undefined}
+      onBlur={variant === "desktop" ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hoverDepois(false); } : undefined}
       data-menu-lateral={variant === "desktop" ? (flutuando ? "hover" : colapsada ? "recolhido" : "aberto") : undefined}
-      data-menu-preferencia={variant === "desktop" ? preferencia ?? "automatico" : undefined}
+      data-menu-preferencia={variant === "desktop" ? fixacao : undefined}
     >
     <aside
       aria-label="Menu principal"
       className={cn(
         "flex flex-col bg-white text-ink border-r border-surface-border shrink-0",
         montado && "transition-[width] duration-200 ease-in-out",
-        variant === "mobile" ? "w-72 h-full" : cn("h-full", colapsada ? "w-16" : "w-[280px]", flutuando && "absolute inset-y-0 left-0 z-40 shadow-elevated"),
+        variant === "mobile" ? "w-72 h-full" : cn("h-full relative", colapsada ? "w-16" : "w-[280px]", flutuando && "absolute inset-y-0 left-0 z-40 shadow-elevated"),
       )}
     >
-      {/* Toggle recolher/expandir (desktop) */}
+      {/* Fixar/soltar (desktop): botão redondo na borda do menu, na altura do perfil */}
       {variant === "desktop" && (
-        <div className={cn("flex items-center px-3 pt-3", colapsada ? "justify-center" : "justify-end")}>
-          <button
-            onClick={toggleRecolher}
-            title={estado.recolhido ? "Fixar o menu aberto" : "Recolher menu"}
-            aria-label={estado.recolhido ? "Fixar o menu aberto" : "Recolher menu"}
-            data-alternar-menu
-            className="p-1.5 rounded-lg text-ink-muted hover:bg-surface-page hover:text-ink transition-colors"
-          >
-            {estado.recolhido ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={alternarFixacao}
+          title={fixacao === "fixo" ? "Soltar o menu (abre ao passar o mouse)" : "Fixar o menu aberto"}
+          aria-label={fixacao === "fixo" ? "Soltar o menu" : "Fixar o menu aberto"}
+          data-alternar-menu
+          className="absolute -right-3 top-[30px] z-50 w-6 h-6 rounded-full bg-white border border-surface-border shadow-card flex items-center justify-center text-ink-muted hover:text-acento hover:border-acento focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento/40 transition-colors"
+        >
+          {fixacao === "fixo" ? <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2.5} /> : <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.5} />}
+        </button>
       )}
 
       {/* Perfil do usuário */}
-      <div className="px-3 pt-2 pb-3 border-b border-surface-linha relative">
+      <div className="px-3 pt-3 pb-3 border-b border-surface-linha relative">
         <button
           onClick={() => setMenuAberto((v) => !v)}
           aria-haspopup="menu" aria-expanded={menuAberto}
           className={cn("flex items-center w-full rounded-lg p-2 hover:bg-surface-page transition-colors", colapsada ? "justify-center" : "gap-3")}
         >
-          <Avatar image={avatarUrl ?? usuario.image} name={usuario.name} />
+          <AvatarTecnico nome={usuario.name} fotoUrl={avatarUrl ?? usuario.image} size={36} title="" />
           {!colapsada && (<>
             <span className="flex-1 min-w-0 text-left">
               <span className="block text-sm font-medium text-ink truncate">{usuario.name ?? "Usuário"}</span>
@@ -652,19 +670,6 @@ function SeletorBotao({ ativo, ativoBg, onClick, icone: Icone, label, colapsada 
   );
 }
 
-function Avatar({ image, name }: { image?: string | null; name?: string | null }) {
-  const iniciais =
-    name?.split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase() ?? "??";
-  if (image) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={image} alt={name ?? "Usuário"} className="w-9 h-9 rounded-full object-cover shrink-0" />;
-  }
-  return (
-    <span className="w-9 h-9 rounded-full bg-acento-claro text-acento flex items-center justify-center font-display text-xs font-semibold shrink-0">
-      {iniciais}
-    </span>
-  );
-}
 
 /** A34: o número ao lado do item (ex.: as ocorrências abertas); 0 não aparece */
 function ContadorMenu({ valor }: { valor: number }) {

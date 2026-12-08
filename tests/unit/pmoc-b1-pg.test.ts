@@ -187,6 +187,35 @@ describe.skipIf(!URL_PG)("PMOC B-1 (PostgreSQL real)", () => {
     expect(await prisma.pmoc.findUnique({ where: { id }, select: { tecnicoPadraoId: true } })).toEqual({ tecnicoPadraoId: null }); // nada gravado
   });
 
+  it("QA-35: item com \"O do plano\" num tipo que a equipe do plano não atende é recusado NA HORA, no próprio item", async () => {
+    const id = await rascunho(["q1"]);
+    // A equipe Norte atende Manutenção Preventiva (Lia e Beto), mas ninguém dela tem Limpeza química
+    expect((await chamar("plano", "PUT", { id, corpo: corpo({ equipePadraoId: "eqNorte" }) })).status).toBe(200);
+    const recusado = await chamar("cronograma", "POST", { id, corpo: item({ tipoOsId: "toQuimica" }) });
+    expect(recusado.status).toBe(400);
+    expect(recusado.json.campos.executor).toBe("Quem executa o plano não atende este tipo de OS: escolha quem executa este item. A equipe não tem colaboradores ativos com competência neste tipo de OS. Adicione colaboradores à equipe.");
+    expect(await prisma.pmocCronograma.count({ where: { pmocId: id } })).toBe(0); // nada gravado
+    // No tipo que a equipe atende, ou com quem tem a competência escolhido no item, passa
+    const preventiva = await novoItem(id);
+    await novoItem(id, { tipoOsId: "toQuimica", tecnicoId: "tRita" });
+    // Editar o item da preventiva para Limpeza química sem mandar o executor (fica "O do plano"): recusado também
+    const edicao = await chamar("item", "PUT", { id, itemId: preventiva, corpo: item({ tipoOsId: "toQuimica" }) });
+    expect(edicao.status).toBe(400);
+    expect(edicao.json.campos.executor).toContain("Quem executa o plano não atende este tipo de OS");
+    // E a identificação do plano continua salvando (o erro não aparece mais só lá, depois)
+    expect((await chamar("plano", "PUT", { id, corpo: corpo({ equipePadraoId: "eqNorte" }) })).status).toBe(200);
+  });
+
+  it("QA-35: o seletor do item lista só as equipes com alguém competente no tipo de OS (como os técnicos)", async () => {
+    const nomes = async (query: string) => (await chamar("equipes", "GET", { query })).json.map((e: any) => e.nome);
+    expect(await nomes("resumo=1")).toEqual(["Norte", "Sem aptos"]);
+    expect(await nomes("resumo=1&tipoOsId=toMensal")).toEqual(["Norte"]);
+    expect(await nomes("resumo=1&tipoOsId=toQuimica")).toEqual([]);
+    // Tipo de outra empresa não abre nada
+    como(permissoesTotais(), "e2");
+    expect(await nomes("resumo=1&tipoOsId=toMensal")).toEqual([]);
+  });
+
   it("o sino e as Pendências: a OS do PMOC sem técnico conta só do mês corrente para trás", async () => {
     const { whereOsSemTecnico } = await import("@/lib/os/sem-tecnico");
     const id = await rascunho(["q1"]);

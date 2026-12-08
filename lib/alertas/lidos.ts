@@ -5,9 +5,10 @@
  * situação — "3 etapas vencidas" — que só some quando alguém resolve). Agora o toque marca o aviso como
  * LIDO e o número do sino cai na hora; o aviso continua na lista, apagado, até sumir de verdade.
  *
- * Um jeito só para todos os avisos: o lido vale enquanto o aviso for o MESMO (a assinatura: a contagem e o
- * registro mais recente, quando há) e só no DIA em que foi lido (fuso de Brasília). Chegou um novo (a
- * contagem ou o registro mudou) ou virou o dia com o aviso ainda de pé: volta a contar.
+ * Um jeito só para todos os avisos: o lido vale enquanto não chegar nada NOVO (a assinatura: a contagem e o
+ * registro mais recente, quando há) e só no DIA em que foi lido (fuso de Brasília). Chegou um novo (a contagem
+ * subiu, ou outro registro ficou como o mais recente) ou virou o dia com o aviso ainda de pé: volta a contar.
+ * Resolver parte (a contagem cai) não desfaz o lido (lidoCobre).
  *
  * Guardado por usuário em preferencias_usuario (chave `sino:lidos`): vale em qualquer aparelho.
  */
@@ -69,9 +70,22 @@ export function lerLidos(guardado: unknown, hoje: string): LidosDoSino {
   return lidos;
 }
 
+/**
+ * O lido ainda cobre o aviso de agora? Só um aviso NOVO volta a contar: a contagem subiu, ou ficou igual mas o
+ * registro mais recente é outro (um resolvido e outro chegado). Contagem que CAIU (a pessoa abriu e resolveu parte,
+ * ex.: leu 1 das 2 mensagens) continua lida — antes voltava a contar, e o toque parecia não marcar nada.
+ */
+export function lidoCobre(assinaturaLida: string, assinaturaAgora: string): boolean {
+  if (assinaturaLida === assinaturaAgora) return true;
+  const partes = (a: string) => { const i = a.indexOf(":"); return { n: Number(a.slice(0, i)), id: a.slice(i + 1) }; };
+  const lida = partes(assinaturaLida), agora = partes(assinaturaAgora);
+  if (!Number.isFinite(lida.n) || !Number.isFinite(agora.n)) return false;
+  return agora.n < lida.n;
+}
+
 export const estaLido = (lidos: LidosDoSino, d: DadosDoSino, campo: AvisoDoNumero, hoje: string) => {
   const e = lidos[campo];
-  return !!e && e.dia === hoje && e.assinatura === assinaturaDoAviso(d, campo);
+  return !!e && e.dia === hoje && lidoCobre(e.assinatura, assinaturaDoAviso(d, campo));
 };
 
 /** Marca o aviso como lido hoje (devolve o novo guardado, já sem o de outros dias) */

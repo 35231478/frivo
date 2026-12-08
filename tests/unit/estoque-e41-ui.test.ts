@@ -83,6 +83,8 @@ describe("E4.1 — tela de separação da OS", () => {
     // Auditoria 05/12, E6: montada sem permissões (o almoxarife), o número da OS fica sem link
     expect(txt($("[data-os-sem-link]"))).toBe("OS-2026-9264");
     expect($("[data-link-os]")).toBeNull();
+    // QA-46: o título sem o "·" solto
+    expect(txt($("h1"))).toBe("Separar material da OS-2026-9264");
     expect($$("[data-tabela-separacao] [data-material-sep]").map((l) => [l.getAttribute("data-situacao-material"), txt(l.querySelector("[data-necessario]")), txt(l.querySelector("[data-separado]")), txt(l.querySelector("[data-saldo]"))]))
       .toEqual([["pendente", "5 m", "0", "10"], ["pendente", "1 un", "0", "0"], ["parcial", "2 un", "1", "3"]]);
     expect(alvo("mTubo")!.value).toBe("5");

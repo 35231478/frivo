@@ -25,7 +25,7 @@ export async function marcarEnviada(medicaoId: string): Promise<boolean> {
 export async function aprovarMedicao(medicaoId: string, assinatura?: Assinatura) {
   const m = await prisma.medicao.findUnique({
     where: { id: medicaoId },
-    select: { status: true, contratoId: true, mes: true, ano: true, cliente: { select: { exigePcAntesNf: true, diaFaturamento: true } } },
+    select: { id: true, status: true, contratoId: true, mes: true, ano: true, cliente: { select: { exigePcAntesNf: true, diaFaturamento: true } } },
   });
   if (!m || m.status !== "AGUARDANDO_APROVACAO") return null;
   // Pedido do cliente: "Aguardando PC" só se alguma OS/orçamento da fatura ainda espera o pedido (lib/pedido-cliente)

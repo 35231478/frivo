@@ -1,7 +1,8 @@
 import { auth } from "@/lib/auth";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
-import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { COOKIE_MENU_LATERAL, fixacaoDoCookie } from "@/lib/layout/menu-lateral";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { MobileShell } from "@/components/layout/mobile-shell";
@@ -21,6 +22,7 @@ import { ehDonoDoFrivo } from "@/lib/anotacoes/dono";
 import { AnotacoesCarregador } from "@/components/anotacoes/carregador";
 import { SincronizarAcesso } from "@/components/acesso/sincronizar-acesso";
 import { nomeDaEmpresa } from "@/lib/empresa/nome";
+import { fotoDoUsuarioPorEndereco } from "@/lib/usuario/foto-server";
 import { ROTA_OCORRENCIAS, rotasDesligadasPorConfiguracao } from "@/lib/navegacao/rotas-por-configuracao";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { contarAlteracoesPendentes } from "@/lib/equipamento/alteracoes-campo-server";
@@ -54,8 +56,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const tiposOcorrencia = tiposQuePodeTratar(session.user.permissoes as Permissoes, session.user.role);
   // A24/A30: o número de Equipamentos › Conferir cadastro (as alterações feitas em campo a conferir), só para quem decide
   const confereCadastro = pode(session.user.permissoes, "equipamentos", "editar", session.user.role);
-  const [dbUser, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir] = await Promise.all([
-    prisma.usuario.findUnique({ where: { id: session.user.id }, select: { avatar: true } }),
+  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir] = await Promise.all([
+    fotoDoUsuarioPorEndereco(session.user.empresaId, session.user.id).catch(() => null),
     modulosDesligados(session.user.empresaId),
     nomeDaEmpresa(session.user.empresaId),
     rotasDesligadasPorConfiguracao(session.user.empresaId),
@@ -64,7 +66,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
   ]);
   const contadores: Record<string, number> = rotasDesligadas.includes(ROTA_OCORRENCIAS) ? {} : { [ROTA_OCORRENCIAS]: ocorrenciasAbertas };
   if (alteracoesAConferir > 0) contadores[ROTA_CONFERIR_CADASTRO] = alteracoesAConferir;
-  const avatarUrl = dbUser?.avatar ?? null;
   // O nome da empresa no menu e no cabeçalho vem do cadastro (lib/empresa/nome), não do token do login:
   // renomear em Configurações › Empresa aparece na próxima navegação, e empresa sem nome fantasia mostra a razão social
   const sessao = { ...session, user: { ...session.user, empresaNome: empresaNome || session.user.empresaNome } };
@@ -81,7 +82,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <SincronizarPush />
           <SplashScreen />
           <RecarregarAoVoltar />
-          <Sidebar session={sessao} avatarUrl={avatarUrl} />
+          <Sidebar session={sessao} avatarUrl={avatarUrl} fixacaoInicial={fixacaoDoCookie((await cookies()).get(COOKIE_MENU_LATERAL)?.value, session.user.id)} />
           <MobileShell session={sessao} avatarUrl={avatarUrl} />
           <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
             <Header session={sessao} avatarUrl={avatarUrl} />

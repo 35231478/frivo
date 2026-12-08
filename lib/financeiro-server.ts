@@ -1,5 +1,5 @@
 import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
-import { Prisma } from "@prisma/client";
+import { Prisma, type StatusContaReceber } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { faturamentoDaOrigem, orcamentoJaFaturado, travarParaFaturar } from "@/lib/faturamento-os";
 import { aFaturar, chaveMesBR } from "@/lib/financeiro/a-faturar";
@@ -84,6 +84,101 @@ async function absorverPrevisoes(tx: Db, m: { empresaId: string; numero: string 
   }
 }
 
+/** Situações em que a conta não acompanha mais a medição */
+const CONTA_FECHADA = ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] as const;
+
+type MedicaoParaConta = {
+  id: string; empresaId: string; clienteId: string; numero: string; tipo: string; mes: number | null; ano: number | null;
+  dataVencimento: Date | null; cliente: { cpfCnpj: string | null } | null;
+};
+
+/**
+ * QA-33: medição do cliente com MAIS DE UM contrato na competência. Cada contrato fica com a sua conta,
+ * com a parte dele: a mensalidade (linha "Contrato N — ..."), os serviços e materiais das OS dele. O que
+ * não é de nenhum contrato (orçamentos da fatura única) vai na conta do primeiro. Os valores seguem a
+ * proporção do bruto, para a soma das contas ser o valor a cobrar da medição (desconto e retenções inclusos).
+ * Contrato da medição sem conta: nasce a dele; se a competência já tem outra conta (lançada à parte), a parte
+ * dele vai numa conta própria, sem a competência, com um aviso para conferir. null = medição de um contrato só.
+ */
+async function repartirPorContrato(
+  tx: Prisma.TransactionClient, m: MedicaoParaConta, alvo: { status: StatusContaReceber; valor: number }, previsoes: { id: string }[],
+) {
+  if (!m.mes || !m.ano || (m.tipo !== "MENSAL_FIXO" && m.tipo !== "FATURA_UNICA")) return null;
+  const { mes, ano } = m;
+  const itens = await tx.medicaoItem.findMany({
+    where: { medicaoId: m.id },
+    select: { descricao: true, valorTotal: true, ordemServico: { select: { contratoId: true } }, osItem: { select: { ordemServico: { select: { contratoId: true } } } } },
+    orderBy: { ordem: "asc" },
+  });
+  const contratos = await tx.contrato.findMany({
+    where: { empresaId: m.empresaId, clienteId: m.clienteId },
+    select: { id: true, numero: true, periodicidade: true, nfseReferencia: true, descricaoNFSe: true },
+  });
+  const ligadas = await tx.contaReceber.findMany({ where: { medicaoId: m.id, excluidaEm: null }, orderBy: { criadoEm: "asc" } });
+  const porNumero = new Map(contratos.map((c) => [c.numero, c]));
+  const doTexto = (descricao: string) => porNumero.get(/^Contrato (.+?) — /.exec(descricao)?.[1] ?? "")?.id ?? null;
+
+  // Os contratos da medição: os das contas ligadas a ela e os das linhas de mensalidade, nessa ordem
+  const daMedicao: string[] = [];
+  for (const id of [...ligadas.map((c) => c.contratoId), ...itens.map((i) => doTexto(i.descricao))]) if (id && !daMedicao.includes(id)) daMedicao.push(id);
+  if (daMedicao.length < 2) return null;
+
+  const bruto = new Map(daMedicao.map((id) => [id, 0]));
+  let semContrato = 0;
+  for (const it of itens) {
+    const id = doTexto(it.descricao) ?? it.ordemServico?.contratoId ?? it.osItem?.ordemServico.contratoId ?? null;
+    if (id && bruto.has(id)) bruto.set(id, bruto.get(id)! + Number(it.valorTotal));
+    else semContrato += Number(it.valorTotal);
+  }
+  bruto.set(daMedicao[0], bruto.get(daMedicao[0])! + semContrato);
+  const base = [...bruto.values()].reduce((s, v) => s + v, 0);
+  if (base <= 0) return null;
+
+  // A conta de cada contrato: a ligada pelo contrato, ou a avulsa que leva a descrição da cobrança dele
+  const mm = String(mes).padStart(2, "0");
+  const alvos: { conta: { id: string; numero: string; status: string; dataVencimento: Date | null }; parte: number }[] = [];
+  let distribuido = 0;
+  for (const [i, id] of daMedicao.entries()) {
+    const ct = contratos.find((c) => c.id === id)!;
+    const descricao = descricaoDaCobranca(ct, ano, mes);
+    const parte = i === daMedicao.length - 1
+      ? Math.round((alvo.valor - distribuido) * 100) / 100
+      : Math.round((alvo.valor * bruto.get(id)!) / base * 100) / 100;
+    distribuido += parte;
+    let conta = ligadas.find((c) => c.contratoId === id) ?? ligadas.find((c) => !c.contratoId && c.descricao === descricao);
+    if (!conta) {
+      const ocupada = await tx.contaReceber.findFirst({ where: { contratoId: id, refAno: ano, refMes: mes }, select: { numero: true, status: true } });
+      conta = await tx.contaReceber.create({
+        data: {
+          empresaId: m.empresaId, clienteId: m.clienteId, medicaoId: m.id, descricao, valor: parte, status: alvo.status,
+          dataVencimento: m.dataVencimento, categoria: "Contrato", clienteCnpj: m.cliente?.cpfCnpj ?? null,
+          ...(ocupada
+            ? { numero: await proximoNumeroContaReceber(m.empresaId, tx) }
+            : { contratoId: id, refAno: ano, refMes: mes, numero: `${ct.numero}/${ano}${mm}` }),
+        },
+      });
+      if (ocupada) {
+        await tx.contaReceberEvento.create({
+          data: {
+            empresaId: m.empresaId, contaReceberId: conta.id, tipo: "CRIADA",
+            detalhe: ocupada.status === "CANCELADO"
+              ? `Parte do contrato ${ct.numero} na medição ${m.numero}. A conta ${ocupada.numero} desta competência (${mm}/${ano}) estava cancelada.`
+              : `Parte do contrato ${ct.numero} na medição ${m.numero}. A competência ${mm}/${ano} deste contrato já tem a conta ${ocupada.numero}: confira se não é cobrança em dobro.`,
+          },
+        });
+      }
+    }
+    alvos.push({ conta, parte });
+  }
+
+  for (const { conta, parte } of alvos) {
+    if ((CONTA_FECHADA as readonly string[]).includes(conta.status)) continue;
+    await tx.contaReceber.update({ where: { id: conta.id }, data: { status: alvo.status, valor: parte, dataVencimento: m.dataVencimento ?? conta.dataVencimento } });
+  }
+  await absorverPrevisoes(tx, m, alvos[0].conta, previsoes);
+  return tx.contaReceber.findUnique({ where: { id: alvos[0].conta.id } });
+}
+
 async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
   await tx.$queryRaw`SELECT id FROM medicoes WHERE id = ${medicaoId} FOR UPDATE`;
   const medicao = await tx.medicao.findUnique({
@@ -121,6 +216,11 @@ async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
     if (status === "A_RECEBER") await tx.contaReceber.updateMany({ where: { lancamentoId: parcelada.id, status: "PREVISTO" }, data: { status: "A_RECEBER" } });
     if (Number(parcelada.valor) !== valor) await reajustarParcelas(tx, { empresaId: medicao.empresaId, lancamentoId: parcelada.id, novoTotal: valor, motivo: `Valor da ${rotuloMedicao(medicao).replace(/^\S/, (c) => c.toLowerCase())}` });
     return parcelada;
+  }
+  // QA-33: cliente com mais de um contrato na medição — cada contrato na conta dele, nunca tudo na conta de um só
+  if (!medicao.contratoId) {
+    const repartida = await repartirPorContrato(tx, medicao, { status, valor }, previsoes);
+    if (repartida) return repartida;
   }
   if (vinculadas.length > 0) {
     for (const c of vinculadas) {

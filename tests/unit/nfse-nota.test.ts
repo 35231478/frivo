@@ -190,7 +190,8 @@ describe("agrupamento: uma nota por código", () => {
     expect(d).not.toMatch(/ /);
     expect(discriminacaoPadrao({ itens: [{ item: item("a", 10, srv("x")), desconto: 0 }] }, { medicaoNumero: "MED-7" })).toBe("Item a — R$ 10,00 | Ref.: Medição MED-7");
     expect(discriminacaoPadrao({ itens: [{ item: item("a", 10, srv("x")), desconto: 0 }] }, { medicaoNumero: "MED-7", osNumeros: [] })).toBe("Item a — R$ 10,00 | Ref.: Medição MED-7");
-    expect(agruparNotas([item("a", 10, srv("x"))], 0, o, ctx)[0].discriminacao).toBe("Item a — R$ 10,00 | Ref.: Medição MED-1 · OS OS-9");
+    // QA-17: o número que já tem "OS-" não ganha outro "OS"
+    expect(agruparNotas([item("a", 10, srv("x"))], 0, o, ctx)[0].discriminacao).toBe("Item a — R$ 10,00 | Ref.: Medição MED-1 · OS-9");
   });
 });
 

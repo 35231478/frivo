@@ -115,7 +115,50 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
     andamento: cartao((l) => !!l.execucao && ["PENDENTE", "AGUARDANDO"].includes(l.execucao.situacao)),
     atencao: cartao((l) => !!l.execucao && ["FALHA", "PENDENCIA"].includes(l.execucao.situacao)),
   };
-  return { ano, mes, linhas, resumo };
+  return { ano, mes, linhas, resumo, manuais: await contratosManuaisDoMes(empresaId, ano, mes) };
+}
+
+/**
+ * QA-40: os contratos ativos SEM faturamento automático que cobram nesta competência. Eles são cobrados pelo
+ * "Gerar medições do mês"; a tela mostra cada um com a medição que já o cobra, a conta já lançada, ou "Falta gerar".
+ */
+export type ContratoManualDoMes = {
+  contratoId: string; contratoNumero: string; cliente: string; valor: number;
+  medicao: null | { id: string; numero: string; status: string };
+  conta: null | { id: string; numero: string };
+};
+
+export async function contratosManuaisDoMes(empresaId: string, ano: number, mes: number): Promise<ContratoManualDoMes[]> {
+  const contratos = (await prisma.contrato.findMany({
+    where: { empresaId, status: "ATIVO", faturamentoAutomatico: false },
+    select: { id: true, numero: true, valorMensal: true, periodicidade: true, dataInicio: true, dataFim: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+    orderBy: { numero: "asc" },
+  })).filter((c) => valorMensalDe(c) > 0 && contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c.periodicidade)));
+  if (!contratos.length) return [];
+  const ids = contratos.map((c) => c.id);
+  const viva = { status: { not: "CANCELADA" as const } };
+  const [diretas, contas] = await Promise.all([
+    prisma.medicao.findMany({
+      where: { empresaId, contratoId: { in: ids }, ano, mes, tipo: { in: ["MENSAL_FIXO", "FATURA_UNICA"] }, ...viva },
+      select: { id: true, numero: true, status: true, contratoId: true }, orderBy: { criadoEm: "asc" },
+    }),
+    prisma.contaReceber.findMany({
+      where: { empresaId, contratoId: { in: ids }, refAno: ano, refMes: mes, excluidaEm: null, status: { not: "CANCELADO" } },
+      select: { id: true, numero: true, status: true, contratoId: true, medicao: { select: { id: true, numero: true, status: true } } },
+      orderBy: { criadoEm: "asc" },
+    }),
+  ]);
+  return contratos.map((c) => {
+    const conta = contas.find((x) => x.contratoId === c.id);
+    const pelaConta = conta?.medicao && conta.medicao.status !== "CANCELADA" ? conta.medicao : null;
+    const medicao = diretas.find((m) => m.contratoId === c.id) ?? pelaConta;
+    return {
+      contratoId: c.id, contratoNumero: c.numero, cliente: c.cliente.nomeFantasia ?? c.cliente.nome, valor: valorMensalDe(c),
+      medicao: medicao ? { id: medicao.id, numero: medicao.numero, status: medicao.status } : null,
+      // Conta lançada sem medição (recebida direto ou lançada à mão): já está cobrado
+      conta: !medicao && conta && conta.status !== "PREVISTO" ? { id: conta.id, numero: conta.numero } : null,
+    };
+  });
 }
 
 /** Sino: execuções que pedem alguém (falhou 3× ou pendência) — de qualquer competência */

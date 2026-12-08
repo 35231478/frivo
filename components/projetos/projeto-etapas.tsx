@@ -22,6 +22,7 @@ import {
 } from "@/lib/projetos/regras";
 import type { EtapaTela, ModeloTela, OpcoesProjeto, ProjetoTela } from "@/lib/projetos/servidor";
 import { BarraAvanco } from "@/components/projetos/barra-avanco";
+import { rotuloEquipe } from "@/lib/atividade-equipe";
 
 const numTexto = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
 
@@ -60,7 +61,7 @@ export function ProjetoEtapas({ projeto, opcoes, podeEditar }: { projeto: Projet
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }
 
-  const quem = (e: EtapaTela) => e.tecnicoNome ?? (e.equipeNome ? `Equipe ${e.equipeNome}` : "Sem técnico ou equipe");
+  const quem = (e: EtapaTela) => e.tecnicoNome ?? (e.equipeNome ? rotuloEquipe(e.equipeNome) :"Sem técnico ou equipe");
   const qtd = (e: EtapaTela) => (e.quantidadePrevista === null ? null : `${numTexto(e.quantidadePrevista)}${e.unidadeQuantidade ? ` ${e.unidadeQuantidade}` : ""}`);
 
   return (
