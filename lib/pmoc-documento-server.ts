@@ -18,6 +18,7 @@ import { lerBytes } from "@/lib/arquivos/servidor";
 import { arquivoDaArtDoPlano } from "@/lib/arts/art-server";
 import { laudoAtual } from "@/lib/pmoc-laudos";
 import { diasAvisoLaudo } from "@/lib/pmoc-laudos-server";
+import { pdfPeloConteudo, versaoDoConteudo } from "@/lib/pdf-pelo-conteudo";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -212,26 +213,42 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   };
 }
 
-/** O PDF do documento do plano (null = plano não existe para esta referência) */
-export async function gerarDocumento(ref: ReferenciaDoPlano, agora: Date = new Date(), origem?: string | null): Promise<(DocumentoPdf & { carregado: DocumentoCarregado }) | null> {
+/** Muda quando o layout do PDF do documento muda (a versão guardada deixa de valer) */
+const GERADOR_DOCUMENTO = "pmoc-documento-1";
+
+/**
+ * O PDF do documento do plano (null = plano não existe para esta referência). DOC-83: guardado pelo conteúdo
+ * (lib/pdf-pelo-conteudo): a mesma versão do modelo e da ART não gera o PDF de novo; `versao` vira o ETag.
+ */
+export async function gerarDocumento(ref: ReferenciaDoPlano, agora: Date = new Date(), origem?: string | null): Promise<(DocumentoPdf & { versao: string; carregado: DocumentoCarregado }) | null> {
   const c = await carregarDocumento(ref, agora, origem);
   if (!c) return null;
-  return { ...(await gerarPdfDocumento(montarDocumento(c.dados), c.art)), carregado: c };
+  const modelo = montarDocumento(c.dados);
+  const versao = versaoDoConteudo(GERADOR_DOCUMENTO, { modelo, art: c.art?.nome ?? null }, [c.art?.bytes]);
+  return { ...(await pdfPeloConteudo(versao, () => gerarPdfDocumento(modelo, c.art))), versao, carregado: c };
 }
 
 /** O nome do arquivo só com letras sem acento, para o navegador que não lê o nome em UTF-8 */
 export const nomeAscii = (nome: string) => nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2012-\u2015]/g, "-").replace(/[^\x20-\x7e]|["\\]/g, "_");
 
-/** Resposta HTTP com o PDF (inline = abre no navegador; senão, baixa) */
-export function respostaPdf(pdf: Pick<DocumentoPdf, "bytes" | "nomeArquivo">, inline: boolean): Response {
+/**
+ * Resposta HTTP com o PDF (inline = abre no navegador; senão, baixa). DOC-83: com a `versao` (o conteúdo) e o `pedido`,
+ * a versão vai como ETag e o navegador confere a cada abertura ("no-cache"): já tem esta versão, recebe 304 sem o
+ * arquivo. Sem versão, como antes: nada fica no navegador.
+ */
+export function respostaPdf(pdf: Pick<DocumentoPdf, "bytes" | "nomeArquivo"> & { versao?: string }, inline: boolean, pedido?: Request): Response {
+  const etag = pdf.versao && pedido ? `"${pdf.versao}"` : null;
+  const cache: Record<string, string> = etag ? { "Cache-Control": "private, no-cache", ETag: etag } : { "Cache-Control": "private, no-store" };
+  const comuns: Record<string, string> = { ...cache,"X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow" };
+  if (etag && pedido!.headers.get("if-none-match")?.split(",").map((x) => x.trim()).includes(etag)) {
+    return new Response(null, { status: 304, headers: comuns });
+  }
   return new Response(Buffer.from(pdf.bytes), {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Length": String(pdf.bytes.length),
       "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${nomeAscii(pdf.nomeArquivo)}"; filename*=UTF-8''${encodeURIComponent(pdf.nomeArquivo)}`,
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-      "X-Robots-Tag": "noindex, nofollow",
+      ...comuns,
     },
   });
 }

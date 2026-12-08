@@ -1,12 +1,13 @@
 /**
  * PMOC C4 — o relatório mensal: lê o plano (o mesmo carregamento do documento) e os atendimentos das OS do mês, e
- * devolve o PDF. Gerado na hora: não grava nada.
+ * devolve o PDF. Não grava nada; o PDF da mesma versão do conteúdo fica na memória do servidor (DOC-83).
  */
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
 import { carregarDocumento, type DocumentoCarregado, type ReferenciaDoPlano } from "@/lib/pmoc-documento-server";
 import { competenciaValida, montarRelatorioMensal, type AtendimentoDoMes, type RelatorioMensal } from "@/lib/pmoc-relatorio-mensal";
 import { gerarPdfRelatorioMensal, type RelatorioMensalPdf } from "@/lib/pmoc-relatorio-mensal-pdf";
+import { pdfPeloConteudo, versaoDoConteudo } from "@/lib/pdf-pelo-conteudo";
 
 /** Quando o técnico atendeu cada equipamento nas OS do mês (a atividade cancelada não conta) */
 async function atendimentosDasOs(osIds: string[]): Promise<AtendimentoDoMes[]> {
@@ -31,8 +32,11 @@ async function atendimentosDasOs(osIds: string[]): Promise<AtendimentoDoMes[]> {
   return [...porChave.values()];
 }
 
+/** Muda quando o layout do PDF do relatório mensal muda (a versão guardada deixa de valer) */
+const GERADOR_RELATORIO_MENSAL = "pmoc-relatorio-mensal-1";
+
 export type ResultadoRelatorio =
-  | { ok: true; pdf: RelatorioMensalPdf; modelo: RelatorioMensal; carregado: DocumentoCarregado }
+  | { ok: true; pdf: RelatorioMensalPdf & { versao: string }; modelo: RelatorioMensal; carregado: DocumentoCarregado }
   | { ok: false; motivo: "PLANO" | "MES" };
 
 /** O relatório do mês `mes` ("AAAA-MM") do plano: PLANO = não existe para esta referência; MES = mês sem relatório */
@@ -42,5 +46,8 @@ export async function gerarRelatorioMensal(ref: ReferenciaDoPlano, mes: unknown,
   if (!competenciaValida(mes, carregado.dados.pmoc, chaveDiaBR(agora))) return { ok: false, motivo: "MES" };
   const osIds = [...new Set(carregado.dados.estado.execucoes.filter((x) => x.periodo === mes && x.os).map((x) => x.os!.id))];
   const modelo = montarRelatorioMensal(carregado.dados, mes, await atendimentosDasOs(osIds));
-  return { ok: true, pdf: await gerarPdfRelatorioMensal(modelo), modelo, carregado };
+  // DOC-83: guardado pelo conteúdo (lib/pdf-pelo-conteudo); a versão vira o ETag da resposta
+  const versao = versaoDoConteudo(GERADOR_RELATORIO_MENSAL, modelo);
+  const pdf = await pdfPeloConteudo(versao, () => gerarPdfRelatorioMensal(modelo));
+  return { ok: true, pdf: { ...pdf, versao }, modelo, carregado };
 }

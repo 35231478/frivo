@@ -680,9 +680,13 @@ export async function mostrarEspecialidades(empresaId: string): Promise<boolean>
 
 const SELECT_REL = { numero: true, observacao: true, assinaturaUrl: true, assinadoPor: true, assinadoEm: true } as const;
 
-/** Versão interna (logado): OS da empresa da sessão + o relatório geral dela, se já existir. */
-export async function relatorioInterno(osId: string, empresaId: string) {
-  const os = await carregarOsParaRelatorio(osId, empresaId);
+/**
+ * Versão interna (logado): OS da empresa da sessão + o relatório geral dela, se já existir. `fotos: "referencia"`
+ * (DOC-23: a impressão interna e a página do aceite): as fotos vêm sem o arquivo e a página aponta cada uma para a rota
+ * de foto dela.
+ */
+export async function relatorioInterno(osId: string, empresaId: string, op: { fotos?: CargaFotos } = {}) {
+  const os = await carregarOsParaRelatorio(osId, empresaId, op);
   if (!os) return null;
   const rel = await prisma.relatorioOs.findFirst({ where: { ordemServicoId: osId, empresaId, escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, select: SELECT_REL });
   return { empresaId, dados: montarRelatorioOs(os, rel, { especialidades: await mostrarEspecialidades(empresaId) }) };

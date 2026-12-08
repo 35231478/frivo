@@ -291,7 +291,8 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
           )}
           {osDoc.length > 0 && (
             <div className="flex justify-between gap-3" data-os-documento>
-              <dt className="text-ink-muted">OS</dt>
+              {/* DOC-11: o número já começa com "OS-": o rótulo por extenso, sem o "OS OS-1180" */}
+              <dt className="text-ink-muted">{osDoc.length > 1 ? "Ordens de serviço" : "Ordem de serviço"}</dt>
               <dd className="font-medium text-ink font-mono text-right [overflow-wrap:anywhere]">
                 {/* Com a versão do cliente da OS: o número é link (no PDF também — o navegador grava o endereço completo) */}
                 {osDoc.map((os, i) => (
