@@ -42,7 +42,7 @@ export function BoletoAcoes({ boletoUrl, codigoBarras, pix, semBoleto }: { bolet
       )}
       {codigoBarras && botaoCopiar(codigoBarras, "Copiar código")}
       {/* O Pix do próprio boleto (o banco baixa o boleto pelo Pix também) */}
-      {pix && <span className="inline-flex" data-pix-boleto>{botaoCopiar(pix, "Copiar Pix")}</span>}
+      {pix && <span className="inline-flex" data-pix-boleto>{botaoCopiar(pix, "Copiar código Pix")}</span>}
     </div>
   );
 }
