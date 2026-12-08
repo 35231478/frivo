@@ -307,9 +307,9 @@ const OPCIONAIS: ModuloCatalogo[] = [
     id: "leadsSite", nome: "Leads do site", icone: "Globe", categoria: "comercial", gateAtivo: true, padraoDesligado: true,
     descricao: "A lista dos pedidos que chegam pela calculadora de BTU do site da empresa.",
     aoDesligar: "Os leads já recebidos continuam nos Orçamentos; só a lista e o aviso no sino somem.",
-    // A permissão é a de ver orçamentos (o lead é um orçamento); Orçamentos vem antes no catálogo, então
-    // `moduloDaPermissao("orcamentos")` continua respondendo "orcamentos"
-    rotas: ["/leads-site"], permissoes: [["orcamentos", "visualizar"]], dependeDe: ["orcamentos"],
+    // Sem permissão própria: a tela pede "Orçamentos › Ver" (o lead é um orçamento), e esse par é do módulo
+    // Orçamentos. Desligado, quem barra é a rota; reivindicar o par faria dois opcionais disputarem o mesmo.
+    rotas: ["/leads-site"], permissoes: [], dependeDe: ["orcamentos"],
   },
 
   // ── Atendimento WhatsApp (Fase 1): vendido à parte, nasce DESLIGADO para todas as empresas. O webhook da Meta

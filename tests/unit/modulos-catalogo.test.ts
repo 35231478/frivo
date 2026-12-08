@@ -254,7 +254,8 @@ describe("O catálogo é coerente com o resto do sistema", () => {
     // A exceção única, de propósito: o Portal do cliente (PR 10) não reivindica permissão da EQUIPE — o contato tem as
     // dele, e o gate age pelo layout protegido e pela guarda de cada rota de /api/portal (tests/unit/modulos-portal)
     // O gate deles é pela rota: a permissão que usam é do núcleo (a OS, a equipe) ou do contato do cliente
-    const SEM_PERMISSAO_DA_EQUIPE = ["portal", "app-tecnico", "mapa"];
+    // Leads do site (QA-06) também: a tela pede "Orçamentos › Ver", par que é do módulo Orçamentos
+    const SEM_PERMISSAO_DA_EQUIPE = ["portal", "app-tecnico", "mapa", "leadsSite"];
     for (const id of MODULOS_COM_GATE) {
       const m = moduloCatalogo(id)!;
       expect(m.rotas?.length, id).toBeGreaterThan(0);
