@@ -21,7 +21,7 @@ import {
   MessageCircle, MessageSquare, Mail, FileText, CheckCircle2, Eye, Settings, Download, Ban, Pencil, Trash2, Receipt, ExternalLink, Split,
   TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw, CalendarClock,
 } from "lucide-react";
-import { ROTULO_BOLETO } from "@/lib/financeiro/boleto-situacao";
+import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
 
 /** O que a conferência no banco achou, em uma frase */
 const TEXTO_CONFERENCIA = {
@@ -829,6 +829,9 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
   return (
     <div className="space-y-4">
       <Erro texto={erro} />
+      {erro.startsWith(PREFIXO_FALTAS_PAGADOR) && (
+        <Link href={`/clientes/${conta.clienteId}/editar`} className="inline-flex text-sm font-medium text-acento hover:text-acento-hover" data-completar-cadastro>Completar cadastro do cliente</Link>
+      )}
       <div className="bg-surface-alt rounded-lg p-3 text-sm">
         <p className="font-semibold text-ink">{conta.clienteNome}</p>
         <p className="text-ink-muted">Valor: <strong className="text-success-700">{formatarMoeda(saldoDaConta(conta))}</strong>{(conta.valorRecebido ?? 0) > 0 && <span> (o que falta receber)</span>}</p>
