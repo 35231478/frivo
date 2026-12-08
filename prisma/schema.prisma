@@ -2530,8 +2530,9 @@ model TipoOs {
   /// conclui), OPCIONAL (mostra sem travar) ou NAO_USA (não mostra). Texto validado em lib/tecnico/materiais-concluir.ts.
   /// Tipo novo: OBRIGATORIO com a aba Materiais, NAO_USA sem ela. Vazio (só antes do SQL de preenchimento) = OPCIONAL
   materiaisAoConcluir String? @map("materiais_ao_concluir")
-  /// R5 (teste de campo 05/12): "Ao concluir, pedir orçamento". Só true pede (abre "Orçamento a fazer" sempre que
-  /// a OS conclui); vazio e false não pedem. A regra é lib/orcamentos/pendencia › pedeOrcamento.
+  /// R5 (teste de campo 05/12): "Ao concluir, pedir orçamento". Vazio = o padrão do tipo: pede quando o tipo
+  /// NÃO exige equipamento (o serviço sem equipamento: vistoria, visita técnica, orçamento); true/false = escolha
+  /// da empresa. A regra é lib/orcamentos/pendencia › pedeOrcamento (nenhum dado antigo foi alterado).
   pedirOrcamento    Boolean? @map("pedir_orcamento")
   /// Item 4 (2ª rodada do app): "Acompanhado por" no Concluir do app — SUGERIDO (já vem com quem acompanhou a última
   /// visita na unidade, senão o contato do cliente; o técnico confirma num toque), EM_BRANCO (vem vazio) ou NAO_USA
