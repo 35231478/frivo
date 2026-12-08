@@ -65,7 +65,7 @@ export function PassoMateriais({ x, mp, registrar }: { x: ExecucaoTela; mp: Mate
   const [leitor, setLeitor] = useState(false);
   const [aberto, setAberto] = useState<MaterialTela | "novo" | null>(null);
   const catalogo = useCatalogo(mostraPassoMateriais(modo) && !x.bloqueada);
-  const nomeEquip = (id: string | null) => (id ? x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? "Equipamento" : "Geral da atividade");
+  const nomeEquip = (id: string | null) => (id ? x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? "Equipamento" : "Geral da OS"); // g2-20: um nome só
   if (!mostraPassoMateriais(modo)) return null;
 
   const invalida = linhas.some((l) => !qtdOk(lerQtd(l.texto)));
@@ -172,8 +172,9 @@ export function PassoMateriais({ x, mp, registrar }: { x: ExecucaoTela; mp: Mate
       {estado !== "sem-material" && !x.bloqueada && (
         <div className={BARRA_DIVIDIDA} data-acrescentar-material>
           {/* Confirmado: "Adicionar" abre o modal de sempre (escolhe o equipamento); a confirmar: entra na lista */}
+          {/* g2-43: o mesmo rótulo e ícone da aba Materiais ("Adicionar material"); o "Ler código" fica (a aba não lê) */}
           <button type="button" onClick={() => (estado === "confirmado" ? setAberto("novo") : setBusca(true))} data-buscar-material className={ACAO_BARRA}>
-            <Search className="w-5 h-5 text-primary-700" aria-hidden /> Pesquisar
+            <Plus className="w-5 h-5 text-primary-700" aria-hidden /> Adicionar material
           </button>
           <button type="button" onClick={() => setLeitor(true)} data-ler-codigo-material className={ACAO_BARRA}>
             <ScanLine className="w-5 h-5 text-primary-700" aria-hidden /> Ler código
@@ -183,10 +184,13 @@ export function PassoMateriais({ x, mp, registrar }: { x: ExecucaoTela; mp: Mate
 
       {estado === "a-confirmar" && !x.bloqueada && (
         <div className="space-y-2">
-          <button type="button" onClick={confirmar} disabled={gravando || invalida || !linhas.length} data-lancar-material-padrao data-confirmar-previsto
-            className="w-full rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold disabled:opacity-50 touch-target">
-            Confirmar o previsto{linhas.length ? ` (${linhas.length})` : ""}
-          </button>
+          {/* g2-42: sem nada previsto (nem acrescentado), o botão não aparece (antes, desabilitado sem explicação) */}
+          {linhas.length > 0 && (
+            <button type="button" onClick={confirmar} disabled={gravando || invalida} data-lancar-material-padrao data-confirmar-previsto
+              className="w-full rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold disabled:opacity-50 touch-target">
+              Confirmar o previsto ({linhas.length})
+            </button>
+          )}
           <button type="button" onClick={() => void semMaterial(true)} data-nao-usei-material
             className="w-full rounded-card border border-surface-border bg-white text-ink min-h-[48px] py-2.5 text-base font-semibold touch-target">
             Não usei material

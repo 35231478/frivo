@@ -174,7 +174,8 @@ describe("regras da identidade nas telas varridas", () => {
     // Item 17: a BarraEstado da lista de equipamentos saiu — o estado é o chip do cartão (cor = significado)
     expect(ler("components/tecnico/estado-linha.tsx")).not.toMatch(/BarraEstado|data-barra-status/);
     expect(casos.map(([, f]) => f).filter((f) => /<BarraEstado\b/.test(ler(f)))).toEqual([]);
-    expect(ler("components/tecnico/cartao-equipamento.tsx")).toMatch(/data-chip-estado=\{estado\}/);
+    // g2-01: o atendido com pendência mostra no chip o que falta ("pendente")
+    expect(ler("components/tecnico/cartao-equipamento.tsx")).toMatch(/data-chip-estado=\{pendente \? "pendente" : estado\}/);
     expect(ler("docs/design-system.md")).toMatch(/A lista de equipamentos da OS não tem mais barra/);
     expect(ler("docs/padrao-visual-app-tecnico.md")).toMatch(/Exceção \(item 17, pedido do Edione\): no cartão do equipamento o estado é um chip/);
     // A18: a cor do TIPO de OS é a barra fina da linha do Meu dia — uma definição só (BarraTipo), a mesma largura,

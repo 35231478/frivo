@@ -177,7 +177,7 @@ export function CabecalhoOs({ os, central, acoes, onAba, onAtualizado }: {
       {status.exibido === "CANCELADA" ? (
         <div role="status" className="flex items-center gap-2 text-sm text-atrasado-texto bg-atrasado-claro rounded-lg px-3 py-2.5">
           <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-          OS inativada (cancelada): fora das listas padrão e do calendário. Use “Reabrir” para voltar a trabalhar nela.
+          OS cancelada: fora das listas padrão e da agenda. Use “Reabrir” para voltar a trabalhar nela.
         </div>
       ) : (
         <BarraProgresso atual={status.exibido} />

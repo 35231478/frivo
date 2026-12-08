@@ -84,9 +84,9 @@ describe("OS cancelada não é 'concluída'", () => {
   it("cancelada: faixa de atenção que manda falar com o escritório; concluída: a de sempre", () => {
     expect(faixaSomenteLeitura("CANCELADA")).toEqual({ texto: MSG_CANCELADA, tom: "atencao" });
     expect(faixaSomenteLeitura("CANCELADA", 3)).toEqual({ texto: MSG_CANCELADA, tom: "atencao" });
-    expect(MSG_CANCELADA).toBe("Atividade cancelada pelo escritório. Só leitura: se precisar voltar a ela, fale com o escritório.");
+    expect(MSG_CANCELADA).toBe("Cancelada pelo escritório."); // g2-53
     expect(faixaSomenteLeitura("CONCLUIDA")).toEqual({ texto: "Atividade concluída. Só leitura.", tom: "ok" });
-    expect(faixaSomenteLeitura("CONCLUIDA", 2)).toEqual({ texto: "Atividade concluída no aparelho (a enviar). Só leitura.", tom: "ok" });
+    expect(faixaSomenteLeitura("CONCLUIDA", 2)).toEqual({ texto: "Atividade concluída no celular (a enviar). Só leitura.", tom: "ok" }); // g2-19
   });
 });
 

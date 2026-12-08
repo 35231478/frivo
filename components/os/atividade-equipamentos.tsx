@@ -233,7 +233,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
       {mostraAdd && clienteId && temEquipamentos && (
         <div className="border border-frivo-200 bg-frivo-50/30 rounded-lg p-3 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-frivo-800">Equipamentos {unidadeId ? "deste endereço" : "do cliente"}</span>
+            <span className="text-xs font-semibold text-frivo-800">Equipamentos {unidadeId ? "deste local" : "do cliente"}</span>
             <button onClick={() => { setMostraAdd(false); setSelecionados(new Set()); }} className="text-ink-muted hover:text-ink" aria-label="Fechar"><X className="w-4 h-4" /></button>
           </div>
           <SeletorEquipamentos
@@ -263,7 +263,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
         aberto={novoEquip}
         onFechar={() => setNovoEquip(false)}
         titulo="Novo equipamento"
-        contexto={unidadeId ? "neste endereço da OS" : "para este cliente"}
+        contexto={unidadeId ? "no local da OS" : "para este cliente"}
         campos={EQUIPAMENTO.campos(unidadeId ? undefined : unidadesCliente ?? [])}
         linkCadastroCompleto={EQUIPAMENTO.link}
         criar={async (v) => {

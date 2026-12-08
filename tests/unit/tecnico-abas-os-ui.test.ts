@@ -254,7 +254,7 @@ describe("lista de equipamentos: um cartão por equipamento, por bloco, com o ch
     // sem bloco cadastrado: um grupo só, "Sem bloco", com o progresso do bloco (a mesma conta do contador da aba)
     const grupos = $$("[data-painel='equipamentos'] [data-grupo-bloco]");
     expect(grupos).toHaveLength(1);
-    expect(texto(grupos[0].querySelector("[data-rotulo-bloco]"))).toBe("SEM BLOCO · 0 de 3");
+    expect(texto(grupos[0].querySelector("[data-rotulo-bloco]"))).toBe("Sem setor · 0 de 3"); // g2-12
     expect(grupos[0].querySelector("[data-rotulo-bloco]")!.className).toMatch(/\bsticky\b/);
     const lista = grupos[0].querySelector("[data-lista-equipamentos]")!;
     expect(lista.tagName).toBe("UL");

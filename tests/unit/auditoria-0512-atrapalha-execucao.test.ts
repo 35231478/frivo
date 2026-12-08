@@ -99,18 +99,19 @@ describe("A23: legenda depois de concluir sem sinal", () => {
 describe("A26: a faixa diz quem concluiu", () => {
   it("concluída neste aparelho: 'no aparelho (a enviar)'; por outro técnico com o que era daqui recusado: o motivo real", () => {
     const daqui = origemDaConclusao([naFila({ tipo: "concluir", dados: {} }), naFila({ tipo: "aceite", dados: {} })], "aA");
-    expect(faixaSomenteLeitura("CONCLUIDA", 2, daqui)).toEqual({ texto: "Atividade concluída no aparelho (a enviar). Só leitura.", tom: "ok" });
+    // g2-19: "celular" no lugar de "aparelho"
+    expect(faixaSomenteLeitura("CONCLUIDA", 2, daqui)).toEqual({ texto: "Atividade concluída no celular (a enviar). Só leitura.", tom: "ok" });
     const deOutro = origemDaConclusao([naFila({ tipo: "resposta", dados: {} }, "erro"), naFila({ tipo: "foto", dados: {} }, "erro"), naFila({ tipo: "foto", atividadeId: "aX", dados: {} }, "erro")], "aA");
     expect(deOutro).toEqual({ concluiuAqui: false, recusadas: 2 });
     const f = faixaSomenteLeitura("CONCLUIDA", 2, deOutro);
     expect(f.tom).toBe("atencao");
-    expect(f.texto).toBe("Atividade concluída por outro técnico ou pelo escritório. 2 gravações deste aparelho não entraram: veja em Perfil › Sincronização.");
-    expect(f.texto).not.toContain("no aparelho (a enviar)");
+    expect(f.texto).toBe("Atividade concluída por outro técnico ou pelo escritório. 2 gravações deste celular não entraram: veja em Perfil › Sincronização.");
+    expect(f.texto).not.toContain("no celular (a enviar)");
     // ainda subindo (nada recusado ainda): não diz que foi este aparelho que concluiu
-    expect(faixaSomenteLeitura("CONCLUIDA", 1, origemDaConclusao([naFila({ tipo: "resposta", dados: {} })], "aA")).texto).toBe("Atividade concluída. Só leitura. 1 gravação deste aparelho a enviar.");
+    expect(faixaSomenteLeitura("CONCLUIDA", 1, origemDaConclusao([naFila({ tipo: "resposta", dados: {} })], "aA")).texto).toBe("Atividade concluída. Só leitura. 1 gravação deste celular a enviar.");
     expect(faixaSomenteLeitura("CONCLUIDA", 0, origemDaConclusao([], "aA")).texto).toBe("Atividade concluída. Só leitura.");
     // sem a origem (quem chama sem fila): como antes
-    expect(faixaSomenteLeitura("CONCLUIDA", 1).texto).toBe("Atividade concluída no aparelho (a enviar). Só leitura.");
+    expect(faixaSomenteLeitura("CONCLUIDA", 1).texto).toBe("Atividade concluída no celular (a enviar). Só leitura.");
   });
 });
 

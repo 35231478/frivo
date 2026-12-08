@@ -141,12 +141,12 @@ describe("com equipamento a fazer: “Faltam N”", () => {
     expect(titulo()).toBe("Faltam 2");
     expect($("[data-faltam-ao-concluir]")!.getAttribute("data-faltam-ao-concluir")).toBe("2");
     expect(pendentes()).toEqual(["Sala 103: a-fazer", "Sala 001: a-fazer"]);
-    expect($$("[data-faltam-ao-concluir] [data-rotulo-bloco]").map(texto)).toEqual(["BLOCO A", "BLOCO B"]);
+    expect($$("[data-faltam-ao-concluir] [data-rotulo-bloco]").map(texto)).toEqual(["Bloco A", "Bloco B"]); // g2-12: sem maiúsculas
     expect(texto($("[data-ficam-nao-atendidos]"))).toBe("Ficam como não atendidos");
     // O porquê no (i), sem parágrafo de instrução
     expect($("[data-faltam-ao-concluir] button[aria-label*='Equipamentos a fazer']")).toBeTruthy();
     expect($$("[data-faltam-ao-concluir] p").length).toBe(1);
-    expect(texto($("[data-seguir-para-concluir]"))).toBe("Seguir para concluir");
+    expect(texto($("[data-seguir-para-concluir]"))).toBe("Continuar"); // g2-39
     expect(texto($("[data-voltar-faltam]"))).toBe("Voltar");
     // Ainda não é o Concluir
     expect($("[data-confirmar-conclusao]")).toBeNull();
@@ -167,14 +167,16 @@ describe("com equipamento a fazer: “Faltam N”", () => {
     expect($("[data-confirmar-conclusao]")).toBeNull();
     expect(await fila()).toEqual([]);
   });
-  it("Seguir abre o Concluir de sempre (2 atendidos · 2 não atendidos) e conclui pela fila, sem sinal", async () => {
+  it("Continuar abre o Concluir de sempre (2 atendidos · 2 não atendidos) e conclui pela fila, sem sinal", async () => {
     await abrir(retrato());
     await concluirPeloMenu();
     await clicar($("[data-seguir-para-concluir]"));
     await esperarAte(() => !!$("[data-confirmar-conclusao]"), "Concluir");
     expect($("[data-faltam-ao-concluir]")).toBeNull();
     expect(titulo()).toBe("Concluir atividade");
-    expect(texto($("[data-numeros-conclusao]"))).toMatch(/^2 atendidos · 2 não atendidos/);
+    // g2-45: a contagem é a primeira linha do resumo (a linha de números à parte saiu)
+    expect($("[data-numeros-conclusao]")).toBeNull();
+    expect(($("[data-resumo-escritorio] textarea") as HTMLTextAreaElement).value.split("\n")[0]).toBe("2 equipamentos atendidos · 2 não atendidos");
     await clicar($("[data-confirmar-conclusao]"));
     await esperarAte(() => !$("[data-confirmar-conclusao]"), "concluído");
     expect((await fila()).map((o) => o.tipo)).toEqual(["concluir"]);

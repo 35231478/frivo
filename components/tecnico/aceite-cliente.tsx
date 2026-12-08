@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, PenLine, Send } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { Modal } from "@/components/ui/modal";
@@ -13,6 +13,13 @@ import { nomeParaAceite } from "@/lib/tecnico/acompanhante";
 import { aceiteNoApp, aceitesParaRefazer, MSG_ASSINATURA_JA_SUBIU, recadoDoPedido, rotuloDaOs, textoDoAceite, type AceiteLocal } from "@/lib/os/aceite";
 import type { ExecucaoTela, NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import type { PedidoDeAceite } from "@/lib/os/aceite-server";
+
+/** g2-50: o (i) e os avisos curtos */
+export const DICA_ACEITE = "Tem alguém do cliente no local? Peça a assinatura. Se não, envie o link para ele confirmar.";
+export const MSG_ACEITE_SEM_SINAL = "Sem sinal: envie o link depois.";
+export const MSG_ACEITE_SEM_CANAL = "Cliente sem WhatsApp ou e-mail. Fica pendente no portal.";
+/** g2-49: o botão enquanto as gravações desta OS sobem (o link sai sozinho depois) */
+export const ROTULO_ENVIANDO_GRAVACOES = "Enviando gravações…";
 
 /**
  * Aceite do cliente no app do técnico, depois de concluir a atividade que fecha a OS. Dois caminhos:
@@ -31,10 +38,20 @@ export function AceiteNaOs({ r, x, aEnviar, registrar, fila = [] }: {
   const [assinando, setAssinando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [pedido, setPedido] = useState<string | null>(null);
+  // g2-49: o toque com gravações ainda subindo fica esperando a fila desta OS esvaziar (a aba já aberta no toque)
+  const [aguardandoFila, setAguardandoFila] = useState(false);
+  const abaEsperando = useRef<ReturnType<typeof abaPendente> | null>(null);
   const situacao = aceiteNoApp({ atividadeConcluida: x.atividade.status === "CONCLUIDA", retrato: r.aceite, aceiteLocal: x.aceiteLocal });
+  const semSinal = estado.situacao === "offline" || (typeof navigator !== "undefined" && navigator.onLine === false);
+  useEffect(() => {
+    if (!aguardandoFila || aEnviar > 0 || semSinal) return;
+    const aba = abaEsperando.current;
+    abaEsperando.current = null;
+    setAguardandoFila(false);
+    if (aba) void pedirLink(aba);
+  }, [aguardandoFila, aEnviar, semSinal]); // eslint-disable-line react-hooks/exhaustive-deps
   if (situacao === "NAO_OFERECE") return null;
 
-  const semSinal = estado.situacao === "offline" || (typeof navigator !== "undefined" && navigator.onLine === false);
   const cliente = (config.exibirDadosCliente && r.cartao.cliente) || x.atividade.titulo;
   const refazivel = situacao === "COLHIDO_NO_APARELHO" && aceitesParaRefazer(fila, x.atividade.id).length > 0;
 
@@ -48,7 +65,8 @@ export function AceiteNaOs({ r, x, aEnviar, registrar, fila = [] }: {
     catch { return MSG_SEM_ESPACO; }
     setAssinando(false);
     // C5 (auditoria 05/12): um nome só — "Confirmação do cliente" (sem "Aceite" no app do técnico)
-    toast(semSinal ? "Confirmação guardada no aparelho: sobe quando houver sinal." : "Confirmação do cliente registrada.");
+    // g2-19: "celular" (o "aparelho" se confundia com o de ar)
+    toast(semSinal ? "Confirmação guardada no celular: sobe quando houver sinal." : "Confirmação do cliente registrada.");
     return null;
   }
 
@@ -83,10 +101,16 @@ export function AceiteNaOs({ r, x, aEnviar, registrar, fila = [] }: {
   }
 
   async function enviarLink() {
-    if (semSinal) { toast("Sem sinal: a confirmação já fica pendente no portal do cliente. Envie o link quando o sinal voltar.", "info"); return; }
-    if (aEnviar > 0) { toast("Aguarde as gravações desta OS subirem e toque de novo.", "info"); return; }
-    setEnviando(true);
+    if (semSinal) { toast(MSG_ACEITE_SEM_SINAL, "info"); return; }
     const aba = abaPendente(); // abre já no toque: depois de esperar o servidor, o navegador bloquearia
+    // g2-49: com gravações desta OS ainda subindo, o app espera a fila esvaziar e gera o link sozinho (antes, pedia
+    // para o técnico esperar e tocar de novo)
+    if (aEnviar > 0) { abaEsperando.current = aba; setAguardandoFila(true); return; }
+    await pedirLink(aba);
+  }
+
+  async function pedirLink(aba: ReturnType<typeof abaPendente>) {
+    setEnviando(true);
     try {
       const res = await fetch(`/api/ordens/${x.os.id}/aceite/enviar`, { method: "POST" });
       const d: PedidoDeAceite & { erro?: string } = await res.json().catch(() => ({}));
@@ -94,7 +118,7 @@ export function AceiteNaOs({ r, x, aEnviar, registrar, fila = [] }: {
       if (d.whatsappUrl) aba.ir(d.whatsappUrl); else aba.fechar();
       const recado = d.whatsappUrl || d.emailEnviado
         ? recadoDoPedido({ whatsapp: !!d.whatsappUrl, emailEnviado: d.emailEnviado, emailPara: d.emailPara, erroEmail: d.erroEmail })
-        : { tipo: "info" as const, texto: "O cliente não tem WhatsApp nem e-mail liberado para o app. A confirmação fica pendente no portal; avise o escritório." };
+        : { tipo: "info" as const, texto: MSG_ACEITE_SEM_CANAL };
       toast(recado.texto, recado.tipo);
       setPedido(recado.texto);
     } catch { aba.fechar(); toast("Erro de conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
@@ -102,19 +126,20 @@ export function AceiteNaOs({ r, x, aEnviar, registrar, fila = [] }: {
 
   return (
     <>
-      <section className="rounded-card bg-white border-2 border-primary-200 p-3 space-y-3" data-aceite-app="OFERECE">
+      {/* g2-50: o cartão padrão (antes, a moldura dupla border-2 primary-200); o porquê fica no (i) */}
+      <section className="rounded-card bg-white border border-surface-border p-3 space-y-3" data-aceite-app="OFERECE">
         <div>
           <h2 className="text-base font-bold text-ink inline-flex items-center gap-1.5">Confirmação do cliente
-            <Dica rotulo="Confirmação do cliente" texto="Tem alguém do cliente no local? Peça a assinatura. Se não, envie o link para ele confirmar." /></h2>
+            <Dica rotulo="Confirmação do cliente" texto={DICA_ACEITE} /></h2>
         </div>
         <div className="grid gap-2">
           <button type="button" onClick={() => setAssinando(true)} data-aceite-assinar
             className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold inline-flex items-center justify-center gap-2 touch-target">
             <PenLine className="w-5 h-5" aria-hidden /> Cliente assina agora
           </button>
-          <button type="button" onClick={enviarLink} disabled={enviando} data-aceite-enviar
+          <button type="button" onClick={enviarLink} disabled={enviando || aguardandoFila} data-aceite-enviar data-aguardando-fila={aguardandoFila || undefined}
             className="w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target disabled:opacity-60">
-            <Send className="w-5 h-5" aria-hidden /> {enviando ? "Enviando…" : "Enviar link ao cliente"}
+            <Send className="w-5 h-5" aria-hidden /> {aguardandoFila ? ROTULO_ENVIANDO_GRAVACOES : enviando ? "Enviando…" : "Enviar link ao cliente"}
           </button>
         </div>
         {pedido && <p role="status" className="text-xs text-ink-muted" data-aceite-pedido>{pedido}</p>}

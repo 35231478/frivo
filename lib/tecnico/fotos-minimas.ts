@@ -135,9 +135,19 @@ export function textoRegra(r: FotosMinimas): string {
 export const TITULO_AVISO_FOTOS = "Faltam fotos";
 export const ROTULO_SEGUIR_SEM_FOTO = "Seguir sem foto";
 export const ROTULO_CONCLUIR_MESMO_ASSIM = "Concluir mesmo assim";
-export const DICA_FOTOS_MINIMAS = (r: FotosMinimas) =>
-  `O tipo desta OS pede ${textoRegra(r)}. Sem elas, o equipamento não conta como concluído e o relatório ao cliente sai sem a foto. Toque na sala para tirar.`;
-export const DICA_SEM_PERMISSAO_FOTOS = "Para concluir sem as fotos, peça a quem tem a permissão “Concluir sem as fotos mínimas”.";
+/** g2-38: o pedido do tipo em frase curta: "1 foto de antes e 1 de depois" */
+export function textoPedidoFotos(r: FotosMinimas): string {
+  const fotos = (n: number) => (n === 1 ? "1 foto" : `${n} fotos`);
+  const antes = r.antes ? `${fotos(r.antes)} de antes` : null;
+  const depois = r.depois ? `${antes ? r.depois : fotos(r.depois)} de depois` : null;
+  return [antes, depois].filter(Boolean).join(" e ");
+}
+/** g2-38: o (i) curto (antes, a explicação inteira com "Toque na sala para tirar") */
+export const DICA_FOTOS_MINIMAS = (r: FotosMinimas) => `Este tipo de OS pede ${textoPedidoFotos(r)}.`;
+/** g2-38: quem não tem a permissão lê no mesmo (i) por que não há "Concluir mesmo assim" */
+export const DICA_SEM_PERMISSAO_FOTOS = "Concluir sem elas pede a permissão “Concluir sem as fotos mínimas”.";
+/** g2-38: o botão principal de quem não pode pular as fotos — abre a primeira sala que falta */
+export const ROTULO_TIRAR_AS_FOTOS = "Tirar as fotos";
 
 /** Recusa do servidor: quem não tem a permissão e chegou com sala sem foto (a fila não conclui) */
 export function msgSemPermissaoFotos(salas: readonly { sala: string }[]): string {
