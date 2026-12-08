@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/avisos";
+import { Dica } from "@/components/ui/dica";
 import { SomenteLeitura } from "@/components/config/permissao-config";
 import { cn } from "@/lib/utils";
 import {
@@ -70,11 +71,11 @@ export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigE
 
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="space-y-2 min-w-0">
-            <h3 className="section-title">Mensagem</h3>
+            <h3 className="section-title flex items-center gap-1.5">Mensagem <Dica texto={'Toque num campo para inserir. A linha com um campo vazio não sai: sem localização, a linha "Local" some. O assunto do e-mail fica em Modelos de e-mail.'} rotulo="Mensagem" lado="direita" /></h3>
             <Textarea ref={campo} value={mensagem} onChange={(e) => { setMensagem(e.target.value); setErro(null); }} rows={9} maxLength={MAX_MENSAGEM}
               aria-label="Mensagem do envio" data-mensagem-envio />
             <div>
-              <p className="text-xs text-ink-muted mb-1.5">Campos automáticos (toque para inserir):</p>
+              <p className="text-xs text-ink-muted mb-1.5">Campos automáticos</p>
               <div className="flex flex-wrap gap-1.5">
                 {CAMPOS_MENSAGEM.map((c) => (
                   <button key={c.campo} type="button" onClick={() => inserir(c.campo)} data-campo={c.campo}
@@ -82,12 +83,10 @@ export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigE
                 ))}
               </div>
             </div>
-            <p className="text-xs text-ink-muted">Linha com campo vazio não sai (sem localização, a linha "Local" some).</p>
           </div>
           <div className="space-y-2 min-w-0">
             <h3 className="section-title">Prévia</h3>
             <div className="rounded-lg border border-surface-border bg-surface-page p-3 text-sm text-ink whitespace-pre-wrap break-words" data-previa-mensagem>{previa}</div>
-            <p className="text-xs text-ink-muted">O assunto do e-mail fica em Modelos de e-mail.</p>
           </div>
         </section>
       </fieldset>
