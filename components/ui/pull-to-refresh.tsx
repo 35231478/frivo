@@ -63,7 +63,7 @@ export function PullToRefresh({ scrollTargetId }: { scrollTargetId: string }) {
 
   return (
     <div
-      className="lg:hidden absolute top-0 inset-x-0 z-20 flex items-center justify-center pointer-events-none"
+      className="lg:hidden print:hidden absolute top-0 inset-x-0 z-20 flex items-center justify-center pointer-events-none"
       style={{ height: dist, opacity: Math.min(1, dist / LIMITE) }}
     >
       <div className="mt-2 bg-white border border-surface-border rounded-full p-2 shadow-card">

@@ -2,7 +2,7 @@
  * "Exportar dados da empresa (backup portátil)" — as regras puras:
  *  - o CSV (BOM, `;`, CRLF, aspas só quando precisa) volta IGUAL pelo leitor da importação;
  *  - datas, números e rótulos no formato brasileiro;
- *  - o catálogo: 19 arquivos numerados, cada um numa parte, os da Implantação com a entidade da importação;
+ *  - o catálogo: 21 arquivos numerados, cada um numa parte, os da Implantação com a entidade da importação;
  *  - o LEIA-ME, o nome do .zip, quem pode exportar e a situação de cada exportação;
  *  - os lotes (cursor por id) e o CSV em pedaços;
  *  - o zip em streaming é um zip de verdade (o zipfile do Python confere o CRC), com nome em UTF-8, arquivo
@@ -112,15 +112,15 @@ describe("o CSV", () => {
 });
 
 describe("o catálogo do pacote", () => {
-  it("19 arquivos numerados em ordem, nomes únicos, cada um numa parte", () => {
-    expect(ARQUIVOS).toHaveLength(19);
+  it("21 arquivos numerados em ordem, nomes únicos, cada um numa parte", () => {
+    expect(ARQUIVOS).toHaveLength(21);
     ARQUIVOS.forEach((a, i) => expect(a.nome).toMatch(new RegExp(`^${String(i + 1).padStart(2, "0")}-[a-z-]+\\.csv$`)));
-    expect(new Set(ARQUIVOS.map((a) => a.id)).size).toBe(19);
+    expect(new Set(ARQUIVOS.map((a) => a.id)).size).toBe(21);
     expect(PARTES).toEqual(["tudo", "cadastros", "operacao", "financeiro"]);
     expect(arquivosDaParte("tudo")).toEqual(ARQUIVOS);
     const soma = (["cadastros", "operacao", "financeiro"] as const).reduce((s, p) => s + arquivosDaParte(p).length, 0);
-    expect(soma).toBe(19);
-    expect(arquivosDaParte("financeiro").map((a) => a.id)).toEqual(["contas_receber", "contas_pagar"]);
+    expect(soma).toBe(21);
+    expect(arquivosDaParte("financeiro").map((a) => a.id)).toEqual(["contas_receber", "contas_pagar", "medicoes", "nfse"]);
     expect(arquivosDaParte("operacao").map((a) => a.id)).toEqual(["os", "os_itens", "os_atividades", "orcamentos", "orcamentos_itens"]);
     expect(ehParte("cadastros")).toBe(true);
     expect(ehParte("../x")).toBe(false);

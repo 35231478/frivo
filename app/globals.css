@@ -19,6 +19,10 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+  /* No papel o fundo é branco: o cinza da tela aparecia numa faixa acima do conteúdo (QA-58) */
+  @media print {
+    html, body { background-color: theme("colors.surface.DEFAULT") !important; }
+  }
 
   /* Títulos na fonte de destaque (Archivo 600/700) */
   h1, h2 {
