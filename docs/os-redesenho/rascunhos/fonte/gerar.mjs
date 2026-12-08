@@ -28,6 +28,7 @@ const P = {
   lapis: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
   chave: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
   dinheiro: '<circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 18V6"/>',
+  sino: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   caixa: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
 };
 const ic = (n, cls = "ico") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
@@ -46,7 +47,7 @@ const MOMENTOS = {
   4: "OS grande de contrato",
 };
 
-function pagina({ arquivo, dir, momento, nota, numero, corpo, depois = "" }) {
+function pagina({ arquivo, dir, momento, nota, numero, corpo, depois = "", sino = 0, trilhaTopo = "" }) {
   const nav = Object.entries(DIRECOES).map(([d, nome]) => `<a class="${d === dir ? "on" : ""}" href="${d}-${momento ?? 1}.html">${nome}</a>`).join(' <span class="sep">|</span> ');
   const navM = Object.entries(MOMENTOS).map(([m, nome]) => `<a class="${String(m) === String(momento) ? "on" : ""}" href="${dir}-${m}.html">${m}. ${nome}</a>`).join(' <span class="sep">·</span> ');
   const html = `<!DOCTYPE html>
@@ -66,7 +67,7 @@ function pagina({ arquivo, dir, momento, nota, numero, corpo, depois = "" }) {
     <div class="grupo">&nbsp;</div><a class="item">Configurações</a>
   </nav>
   <div class="principal">
-    <header class="topo"><span class="trilha">Clima Total › Ordens de serviço › <b>${numero}</b></span><span class="busca">Pesquisar…</span></header>
+    <header class="topo"><span class="trilha">${trilhaTopo || `Clima Total › Ordens de serviço › <b>${numero}</b>`}</span><span class="topo-dir"><span class="sino-btn" aria-label="Avisos">${ic("sino")}${sino ? `<span class="cont">${sino}</span>` : ""}</span><span class="busca">Pesquisar…</span></span></header>
     <header class="cel-topo"><span>${ic("voltar")}</span><b>Ordem de serviço</b><span>${ic("mais")}</span></header>
     <main class="conteudo">${corpo}</main>
     <nav class="cel-nav"><span><i></i>Início</span><span class="on"><i></i>OS</span><span><i></i>Agenda</span><span><i></i>Clientes</span><span><i></i>Mais</span></nav>
@@ -94,7 +95,7 @@ const fotos = (n, rot = ["Antes", "Antes", "Depois", "Depois", "Antes", "Depois"
   Array.from({ length: Math.min(n, 5) }, (_, i) => `<span class="foto ${tam} f${(i % 6) + 1}" data-r="${rot[i % rot.length]}"></span>`).join("") +
   (n > 5 ? `<span class="foto ${tam} mais">+${n - 5}</span>` : "");
 
-const trilha = (feitos) => `<span class="trilha5" title="Aberta › Agendada › Em execução › Concluída › Faturada">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < feitos ? "f" : i === feitos ? "a" : ""}"></i>`).join("")}</span>`;
+const trilha = (feitos) => `<span class="trilha5" title="Aberta › Agendada › Em execução › Concluída › Conferida › Faturada">${[0, 1, 2, 3, 4, 5].map((i) => `<i class="${i < feitos ? "f" : i === feitos ? "a" : ""}"></i>`).join("")}</span>`;
 
 // ---------------------------------------------------------------- peças comuns às direções
 function cabecalho({ os, prioridade, frase, sub, etapa, rotEtapa, prox, tambem, conversa = 0, menuAberto = false, semPrioridade = false }) {
@@ -186,7 +187,7 @@ const CHIP = {
 // ================================================================= DIREÇÃO A: Ficha do atendimento
 function a1() {
   const prox = `<button class="btn prim grande">${ic("agenda")} Agendar visita</button>`;
-  const corpo = cabecalho({ os: OSP, prioridade: "Alta", frase: `<span class="ponto" style="background:var(--prev)"></span> Aberta há 2 h, sem visita marcada`, sub: "prazo sex, 11/12", etapa: 0, rotEtapa: "1 de 5 · Aberta", prox }) + `
+  const corpo = cabecalho({ os: OSP, prioridade: "Alta", frase: `<span class="ponto" style="background:var(--prev)"></span> Aberta há 2 h, sem visita marcada`, sub: "prazo sex, 11/12", etapa: 0, rotEtapa: "1 de 6 · Aberta", prox }) + `
   <div class="grade-a">
     <div class="coluna">
       <section class="card p pedido" data-o-que-pediram>
@@ -237,7 +238,7 @@ function visitaExecucao() {
 
 function a2({ menuAberto = false } = {}) {
   const prox = `<button class="btn prim grande">Decidir 1 adicional</button>`;
-  const corpo = cabecalho({ os: OSP, prioridade: "Alta", frase: `<span class="ponto vivo"></span> Em execução há 1h12`, sub: "Rafael Souza no Consultório 2", etapa: 2, rotEtapa: "3 de 5 · Em execução", prox, conversa: 1, menuAberto }) + `
+  const corpo = cabecalho({ os: OSP, prioridade: "Alta", frase: `<span class="ponto vivo"></span> Em execução há 1h12`, sub: "Rafael Souza no Consultório 2", etapa: 2, rotEtapa: "3 de 6 · Em execução", prox, conversa: 1, menuAberto }) + `
   <div class="grade-a">
     <div class="coluna">
       ${visitaExecucao()}
@@ -255,7 +256,7 @@ function a2({ menuAberto = false } = {}) {
   pagina({ arquivo: menuAberto ? "a-2-mais-acoes.html" : "a-2.html", dir: "a", momento: 2, nota: menuAberto ? "Menu Mais aberto" : "", numero: OSP.numero, corpo });
 }
 
-function visitaConcluida({ semValores = false } = {}) {
+function visitaConcluida({ semValores = false, material = "" } = {}) {
   return `
       <section class="card visita" data-visita>
         <div class="vcab">
@@ -266,7 +267,7 @@ function visitaConcluida({ semValores = false } = {}) {
         <div class="vcorpo">
           ${eq({ nome: "Consultório 2", sub: "Split hi-wall 12.000 BTU · Midea · QR-0231", chip: CHIP.feito,
             corpo: `<div class="fotos">${fotos(6, undefined, "g")}</div><div class="relato">“Dreno obstruído por limo. Desobstruí a linha e limpei a bandeja. Completei a carga de fluido refrigerante (0,8 kg de R-410A). Sucção 118 psi, insuflamento a 12 °C.”<div class="quem">Rafael Souza, 11:02</div>
-            <div class="linhas"><span class="chk-ok">${ic("ok")} Checklist 10 de 10</span><span>Material: <b>R-410A 0,8 kg · mangueira de dreno 1,5 m</b></span><span>Adicional: <b>troca do capacitor 35 µF</b>${semValores ? "" : " · cobrar R$ 180,00"}</span></div></div>` })}
+            <div class="linhas"><span class="chk-ok">${ic("ok")} Checklist 10 de 10</span><span>Material: <b>R-410A 0,8 kg · mangueira de dreno 1,5 m</b>${material}</span><span>Adicional: <b>troca do capacitor 35 µF</b>${semValores ? "" : " · cobrar R$ 180,00"}</span></div></div>` })}
           ${eq({ nome: "Recepção", sub: "Split piso-teto 36.000 BTU · Carrier · QR-0228", chip: CHIP.feito,
             corpo: `<div class="fotos">${fotos(4, ["Antes", "Depois"], "g")}</div><div class="relato">“O ruído vinha da hélice da evaporadora, que estava solta. Fixei a hélice e lubrifiquei o motor. Filtros lavados.”<div class="quem">Rafael Souza, 11:40</div>
             <div class="linhas"><span class="chk-ok">${ic("ok")} Checklist 8 de 8</span></div></div>` })}
@@ -282,23 +283,23 @@ function visitaConcluida({ semValores = false } = {}) {
 function a3({ conversa = false, semFinanceiro = false, itensAbertos = false } = {}) {
   const prox = semFinanceiro ? "" : `<div style="display:flex;gap:0"><button class="btn prim grande" style="border-radius:10px 0 0 10px">${ic("dinheiro")} Faturar R$ 1.180,00</button><button class="btn prim grande" style="border-radius:0 10px 10px 0;border-left:1px solid #0B5566;padding:0 10px" aria-label="Escolher à vista ou parcelado">${ic("baixo")}</button></div>`;
   const frase = semFinanceiro
-    ? `<span class="ponto" style="background:var(--ok)"></span> Concluída em qua, 09/12 · cliente confirmou`
-    : `<span class="ponto" style="background:var(--ok)"></span> Concluída em qua, 09/12 · cliente confirmou · falta faturar`;
+    ? `<span class="ponto" style="background:var(--ok)"></span> Concluída em qua, 09/12 · conferida`
+    : `<span class="ponto" style="background:var(--ok)"></span> Concluída em qua, 09/12 · conferida por Carla · falta faturar`;
   const itens = itensAbertos ? `
       <section class="card" data-itens-aberto>
         <div class="secao" style="border-bottom:1px solid var(--borda)"><span class="t">Itens e valores</span><span class="r">4 itens · executados</span><a href="#" class="peq">${ic("somar")} Adicionar item</a><span class="seta">${ic("baixo")}</span></div>
         <div style="padding:6px 12px 12px;overflow:auto"><table class="tabela"><thead><tr><th>Item</th><th class="dir">Qtd</th><th class="dir">Unit. (R$)</th><th class="dir">Total (R$)</th><th></th></tr></thead><tbody>
           <tr><td>Manutenção corretiva — split até 36.000 BTU<div class="peq muted">Serviço · executado</div></td><td class="dir">1</td><td class="dir">650,00</td><td class="dir">650,00</td><td>${CHIP.feito}</td></tr>
           <tr><td>Troca do capacitor 35 µF<div class="peq muted">Adicional pedido na visita · cobrar</div></td><td class="dir">1</td><td class="dir">180,00</td><td class="dir">180,00</td><td>${CHIP.feito}</td></tr>
-          <tr><td>Fluido refrigerante R-410A<div class="peq muted">Material de campo · conferido por Juliana</div></td><td class="dir">0,8 kg</td><td class="dir">350,00</td><td class="dir">280,00</td><td>${CHIP.feito}</td></tr>
-          <tr><td>Mangueira de dreno 1/2"<div class="peq muted">Material de campo · conferido por Juliana</div></td><td class="dir">1,5 m</td><td class="dir">46,67</td><td class="dir">70,00</td><td>${CHIP.feito}</td></tr>
+          <tr><td>Fluido refrigerante R-410A<div class="peq muted">Material de campo · conferido por Carla</div></td><td class="dir">0,8 kg</td><td class="dir">350,00</td><td class="dir">280,00</td><td>${CHIP.feito}</td></tr>
+          <tr><td>Mangueira de dreno 1/2"<div class="peq muted">Material de campo · conferido por Carla</div></td><td class="dir">1,5 m</td><td class="dir">46,67</td><td class="dir">70,00</td><td>${CHIP.feito}</td></tr>
           <tr><td><b>Total</b></td><td></td><td></td><td class="dir"><b>1.180,00</b></td><td></td></tr>
         </tbody></table></div>
       </section>` : "";
   const lista = semFinanceiro
-    ? [["Materiais e compras", "2 usados em campo · conferidos"], ["Relatório, fotos e anexos", "10 fotos · relatório enviado e aberto"]]
-    : [["Itens e valores", "4 itens · R$ 1.180,00"], ["Materiais e compras", "2 usados em campo · conferidos"], ["Relatório, fotos e anexos", "10 fotos · relatório enviado e aberto"]];
-  const corpo = cabecalho({ os: OSP, prioridade: "Alta", frase, etapa: 3, rotEtapa: "4 de 5 · Concluída", prox, tambem: semFinanceiro ? "" : `Depois: emitir a NFS-e`, conversa: 0 }) + `
+    ? [["Materiais e compras", "2 usados em campo · conferidos por Carla"], ["Relatório, fotos e anexos", "10 fotos · relatório enviado e aberto"]]
+    : [["Itens e valores", "4 itens · R$ 1.180,00"], ["Materiais e compras", "2 usados em campo · conferidos por Carla"], ["Relatório, fotos e anexos", "10 fotos · relatório enviado e aberto"]];
+  const corpo = cabecalho({ os: OSP, prioridade: "Alta", frase, etapa: 5, rotEtapa: "5 de 6 · Conferida", prox, tambem: semFinanceiro ? "" : `Depois: emitir a NFS-e`, conversa: 0 }) + `
   <div class="grade-a">
     <div class="coluna">
       ${visitaConcluida({ semValores: semFinanceiro })}
@@ -346,7 +347,7 @@ function a3({ conversa = false, semFinanceiro = false, itensAbertos = false } = 
 function a4() {
   const prox = `<button class="btn prim grande">Decidir 2 adicionais</button>`;
   const mini = (n, sub, chip, f) => `<div class="eq-mini"><span class="n">${n}<small>${sub}</small></span>${f ? `<span class="peq muted">${ic("foto")} ${f}</span>` : ""}${chip}</div>`;
-  const corpo = cabecalho({ os: OSG, prioridade: "", frase: `<span class="ponto vivo"></span> Em execução · visita 2 de 3 agora`, sub: "25 de 42 equipamentos feitos · PMOC até 18/12", etapa: 2, rotEtapa: "3 de 5 · Em execução", prox, tambem: `Também falta (2): <a href="#">ver</a>`, conversa: 3 }) + `
+  const corpo = cabecalho({ os: OSG, prioridade: "", frase: `<span class="ponto vivo"></span> Em execução · visita 2 de 3 agora`, sub: "25 de 42 equipamentos feitos · PMOC até 18/12", etapa: 2, rotEtapa: "3 de 6 · Em execução", prox, tambem: `Também falta (2): <a href="#">ver</a>`, conversa: 3 }) + `
   <div class="grade-a">
     <div class="coluna">
       <section class="card p" data-precisa>
@@ -419,7 +420,7 @@ function b(m) {
   const os = m === 4 ? OSG : OSP;
   let estado, prox, tl, lat;
   if (m === 1) {
-    estado = { frase: `<span class="ponto" style="background:var(--prev)"></span> Aberta há 2 h, sem visita marcada`, sub: "prazo sex, 11/12", etapa: 0, rot: "1 de 5 · Aberta" };
+    estado = { frase: `<span class="ponto" style="background:var(--prev)"></span> Aberta há 2 h, sem visita marcada`, sub: "prazo sex, 11/12", etapa: 0, rot: "1 de 6 · Aberta" };
     prox = `<button class="btn prim grande">${ic("agenda")} Agendar visita</button>`;
     tl = `
       ${ev({ cls: "agora", quando: "Agora", titulo: "Próximo passo: agendar a visita", corpo: `<div class="card p"><div class="agendar"><div class="campo"><label>Dia</label><div class="in">qua, 09/12</div></div><div class="campo"><label>Hora</label><div class="in">08:30</div></div><div class="campo"><label>Quem executa</label><div class="in">Rafael Souza ${ic("baixo")}</div></div><button class="btn prim">Agendar</button></div><div class="sugestoes">Rafael Souza já atendeu este cliente 4 vezes · livre qua 09/12 08:00</div></div>` })}
@@ -430,7 +431,7 @@ function b(m) {
       ${ev({ cls: "feito", quando: "09:10 · Marina Alves pelo WhatsApp", titulo: "Pedido do cliente", corpo: `<div class="card p" style="font-size:13.5px">${OSP.pedido}</div>` })}`;
     lat = lateralB(valores({ linhas: `<p class="muted" style="margin:0;font-size:13.5px">Nenhum valor ainda. <a href="#">Adicionar item</a></p>` }));
   } else if (m === 2) {
-    estado = { frase: `<span class="ponto vivo"></span> Em execução há 1h12`, sub: "Rafael Souza no Consultório 2", etapa: 2, rot: "3 de 5 · Em execução" };
+    estado = { frase: `<span class="ponto vivo"></span> Em execução há 1h12`, sub: "Rafael Souza no Consultório 2", etapa: 2, rot: "3 de 6 · Em execução" };
     prox = `<button class="btn prim grande">Decidir 1 adicional</button>`;
     tl = `
       ${ev({ cls: "agora", quando: "Agora · 09:31", titulo: "Rafael pediu um adicional: troca do capacitor 35 µF", corpo: `<div class="decidir" style="margin:0"><div class="fotos">${fotos(2, ["Antes"])}</div><div class="txt">Preço de tabela R$ 180,00<small>Consultório 2 · Split hi-wall 12.000 BTU</small></div><button class="btn ok">Cobrar</button><button class="btn">Não cobrar</button></div>` })}
@@ -443,11 +444,12 @@ function b(m) {
       ${ev({ cls: "feito", quando: "09:14 · Juliana Rocha", titulo: "OS aberta a partir do WhatsApp de Marina Alves" })}`;
     lat = lateralB(valores({ linhas: `<div class="linha"><span>Orçado</span><span>R$ 650,00</span></div><div class="linha"><span>Executado</span><span>R$ 0,00</span></div>` }));
   } else if (m === 3) {
-    estado = { frase: `<span class="ponto" style="background:var(--ok)"></span> Concluída em qua, 09/12 · falta faturar`, sub: "", etapa: 3, rot: "4 de 5 · Concluída" };
+    estado = { frase: `<span class="ponto" style="background:var(--ok)"></span> Concluída em qua, 09/12 · conferida · falta faturar`, sub: "", etapa: 5, rot: "5 de 6 · Conferida" };
     prox = `<button class="btn prim grande">${ic("dinheiro")} Faturar R$ 1.180,00</button>`;
     tl = `
       ${ev({ cls: "agora", quando: "Agora", titulo: "Próximo passo: faturar R$ 1.180,00", corpo: `<div class="peq muted">serviço 650,00 · adicional 180,00 · material 350,00 · <a href="#">ver itens</a></div>` })}
       <div class="dia">Qua, 09/12</div>
+      ${ev({ cls: "feito", quando: "14:20 · Carla Menezes", titulo: "Conferência aprovada · 2 materiais e 1 adicional, sem correção" })}
       ${ev({ cls: "feito", quando: "12:03 · sistema", titulo: "Cliente abriu o relatório" })}
       ${ev({ cls: "feito", quando: "11:50 · automático", titulo: "Relatório enviado por e-mail a Marina Alves" })}
       ${ev({ cls: "feito", quando: "11:44 · Marina Alves", titulo: "Cliente confirmou o serviço, com assinatura · avaliação 5 de 5", corpo: assinatura })}
@@ -462,7 +464,7 @@ function b(m) {
       ${ev({ cls: "feito", quando: "09:14 · Juliana Rocha", titulo: "OS aberta a partir do WhatsApp" })}`;
     lat = lateralB(valores({ linhas: `<div class="linha"><span>Orçado</span><span>R$ 650,00</span></div><div class="linha"><span>Executado</span><span>R$ 1.180,00</span></div><div class="linha total"><span>Faturado</span><span>R$ 0,00</span></div>` }));
   } else {
-    estado = { frase: `<span class="ponto vivo"></span> Em execução · visita 2 de 3 agora`, sub: "25 de 42 equipamentos feitos", etapa: 2, rot: "3 de 5 · Em execução" };
+    estado = { frase: `<span class="ponto vivo"></span> Em execução · visita 2 de 3 agora`, sub: "25 de 42 equipamentos feitos", etapa: 2, rot: "3 de 6 · Em execução" };
     prox = `<button class="btn prim grande">Decidir 2 adicionais</button>`;
     tl = `
       ${ev({ cls: "agora", quando: "Agora", titulo: "2 adicionais esperando decisão · 1 equipamento parado", corpo: `<div class="decidir" style="margin:0 0 8px"><div class="txt"><b>Fancoil FC-07:</b> troca do motor do ventilador<small>sugerido R$ 1.450,00</small></div><button class="btn ok">Cobrar</button><button class="btn">Não cobrar</button></div><div class="decidir" style="margin:0"><div class="txt"><b>UTI 2:</b> troca do isolamento térmico (4 m)<small>sugerido R$ 320,00</small></div><button class="btn ok">Cobrar</button><button class="btn">Não cobrar</button></div>` })}
@@ -482,6 +484,120 @@ function b(m) {
 }
 
 // ================================================================= DIREÇÃO C: Tela por momento
+
+// ================================================================= A-3 por papel: a mesma OS concluída, ainda a conferir
+// Juliana Rocha é a encarregada (perfil Supervisor, sem o financeiro); Carla Menezes é a auxiliar administrativa
+// (confere e fatura). Rafael Souza lançou o material em campo; nada foi conferido ainda.
+const FRASE_A_CONFERIR = `<span class="ponto" style="background:var(--ok)"></span> Concluída em qua, 09/12 · cliente confirmou · a conferir`;
+const lateralSemValores = () => fichaPequena([["Responsável", "Juliana Rocha"], ["Prazo", "sex, 11/12 · cumprido"]]);
+
+function a3Encarregado() {
+  const prox = `<div class="com-quem">${ic("pessoa")}<div><b>Com Carla Menezes para conferir</b><small>na fila "A conferir" desde 11:46</small></div></div>`;
+  const corpo = cabecalho({ os: OSP, prioridade: "Alta", frase: FRASE_A_CONFERIR, etapa: 4, rotEtapa: "4 de 6 · Concluída", prox }) + `
+  <div class="grade-a">
+    <div class="coluna">
+      ${visitaConcluida({ semValores: true, material: ` <span class="pill prev">a conferir</span>` })}
+      ${secoes([["Materiais e compras", "2 usados em campo · com Carla para conferir"], ["Relatório, fotos e anexos", "10 fotos · relatório enviado e aberto"]])}
+    </div>
+    <aside class="lateral depois">${lateralSemValores()}</aside>
+  </div>`;
+  pagina({ arquivo: "a-3-encarregado.html", dir: "a", momento: 3, nota: "Vista pela encarregada (Juliana): a parte técnica está fechada, nada a fazer", numero: OSP.numero, corpo });
+}
+
+function painelConferir() {
+  const linha = ({ item, origem, qtd, unit, total, estado, acoes = "", editar = false }) => `
+        <tr${editar ? ' class="editando"' : ""}><td><b>${item}</b><div class="peq muted">${origem}</div>${estado ? `<div style="margin-top:4px">${estado}</div>` : ""}</td>
+          <td class="dir">${editar ? `<span class="in-mini">${qtd}</span>` : qtd}</td>
+          <td class="dir">${editar ? `<span class="in-mini">${unit}</span><div class="peq muted">da tabela</div>` : unit}</td>
+          <td class="dir">${total}</td>
+          <td class="acoes-linha">${acoes}</td></tr>`;
+  const aprovado = `<span class="pill ok">${ic("ok")} Aprovado</span>`;
+  const aprovarCorrigir = `<button class="btn peq">${ic("ok")} Aprovar</button><button class="btn peq fant">${ic("lapis")} Corrigir</button>`;
+  return `
+      <section class="card conf" data-conferir>
+        <div class="conf-cab">
+          <div><h3>Conferir o que foi lançado em campo</h3>
+          <div class="peq muted">Rafael Souza lançou na visita de qua, 09/12. Aprove ou corrija aqui: nada precisa ser digitado de novo.</div></div>
+          <span class="pill at">2 para olhar</span>
+        </div>
+        <div style="overflow:auto"><table class="tabela">
+          <thead><tr><th>Lançado</th><th class="dir">Qtd</th><th class="dir">Unit. (R$)</th><th class="dir">Total (R$)</th><th></th></tr></thead>
+          <tbody>
+          ${linha({ item: "Manutenção corretiva — split até 36.000 BTU", origem: "Serviço do orçamento · executado", qtd: "1", unit: "650,00", total: "650,00", acoes: aprovado })}
+          ${linha({ item: "Troca do capacitor 35 µF", origem: "Adicional pedido em campo · Juliana decidiu cobrar às 10:24", qtd: "1", unit: "180,00", total: "180,00", acoes: aprovado })}
+          ${linha({ item: "Fluido refrigerante R-410A", origem: "Material de campo · do estoque da Strada ABC-1D23", qtd: "0,8 kg", unit: "350,00", total: "280,00",
+            estado: `<span class="pill at">Separado 1,0 kg · sobra de 0,2 kg a devolver</span>`, acoes: aprovarCorrigir })}
+          ${linha({ item: "Mangueira de dreno 1/2\"", origem: "Material de campo · fora do previsto do serviço", qtd: "1,5 m", unit: "46,67", total: "70,00",
+            estado: `<span class="pill at">Fora do previsto</span>`, editar: true, acoes: `<button class="btn peq ok">Salvar</button><button class="btn peq fant">Cancelar</button>` })}
+          </tbody>
+        </table></div>
+        <div class="conf-pe">
+          <div class="peq muted">2 linhas já vêm aprovadas (como orçado ou já decididas). A sobra de R-410A volta ao estoque do veículo ao aprovar.</div>
+          <div class="conf-tot"><span class="muted">A cobrar</span> <b>R$ 1.180,00</b></div>
+          <div class="conf-botoes"><button class="btn prim grande">${ic("ok")} Aprovar a conferência</button><button class="btn">Aprovar e abrir a próxima (6)</button></div>
+        </div>
+      </section>`;
+}
+
+function a3Auxiliar({ conferindo = false } = {}) {
+  const prox = conferindo ? "" : `<button class="btn prim grande">${ic("ok")} Conferir materiais</button>`;
+  const corpo = cabecalho({ os: OSP, prioridade: "Alta", frase: FRASE_A_CONFERIR, etapa: 4, rotEtapa: "4 de 6 · Concluída", prox, tambem: conferindo ? "" : "Depois: faturar R$ 1.180,00" }) + `
+  <div class="grade-a">
+    <div class="coluna">
+      ${conferindo ? painelConferir() : ""}
+      ${visitaConcluida({ material: conferindo ? "" : ` <span class="pill prev">a conferir</span>` })}
+      ${secoes([["Itens e valores", "4 itens · R$ 1.180,00 · 2 a conferir"], ["Materiais e compras", "2 usados em campo · sobra de 0,2 kg a devolver"], ["Relatório, fotos e anexos", "10 fotos · relatório enviado e aberto"]])}
+    </div>
+    <aside class="lateral depois">
+      ${fichaPequena([["Responsável", "Juliana Rocha"], ["Prazo", "sex, 11/12 · cumprido"]])}
+      ${valores({ linhas: `
+        <div class="linha"><span>Orçado</span><span>R$ 650,00</span></div>
+        <div class="linha"><span>Executado</span><span>R$ 1.180,00</span></div>
+        <div class="regua"><i style="width:100%;background:var(--acento)"></i></div>
+        <div class="linha muted"><span>serviço 650 · adicional 180 · material 350</span><span></span></div>
+        <div class="linha"><span>A conferir</span><span>R$ 350,00</span></div>
+        <div class="linha total"><span>Faturado</span><span>R$ 0,00</span></div>` })}
+    </aside>
+  </div>`;
+  pagina({ arquivo: conferindo ? "a-3-auxiliar-conferir.html" : "a-3-auxiliar.html", dir: "a", momento: 3, sino: 11,
+    nota: conferindo ? "Vista pela auxiliar (Carla): o painel Conferir aberto" : "Vista pela auxiliar (Carla): a próxima ação é dela", numero: OSP.numero, corpo });
+}
+
+// ================================================================= A fila de quem confere e fatura (Pendências e sino)
+function filaConferir() {
+  const linha = (num, cliente, quando, tec, lancado, destaque) => `
+      <div class="fila-l"><div class="fl-os"><b>${num}</b><span class="muted">${cliente}</span></div>
+        <div class="fl-q peq"><span>${quando}</span><span class="muted">${tec}</span></div>
+        <div class="fl-l peq">${lancado}</div>
+        <div class="fl-d">${destaque}</div>
+        <button class="btn peq">Conferir</button></div>`;
+  const corpo = `
+  <section class="pend-cab"><h1 class="num" style="margin:0">Pendências</h1><span class="muted">Carla Menezes · o que é seu para fazer</span></section>
+  <div class="filas">
+    <div class="card p fila-n on"><span class="t">A conferir</span><b>7</b><span class="peq muted">a mais antiga: ter, 08/12 às 16:20</span></div>
+    <div class="card p fila-n"><span class="t">A faturar</span><b>4</b><span class="peq muted">R$ 6.840,00 conferidos</span></div>
+    <div class="card p fila-n"><span class="t">Cobrança vencida</span><b>2</b><span class="peq muted">R$ 1.310,00</span></div>
+  </div>
+  <section class="card fila" data-fila>
+    <div class="fila-t"><h3>A conferir <span class="muted">· 7 OS concluídas</span></h3><span class="peq muted">Mais antigas primeiro</span></div>
+    ${linha("OS-2026-0411", "Padaria Pão de Mel", "ter, 08/12 às 16:20", "Bia Reis", "1 material", `<span class="pill atr">Estoque negativo</span>`)}
+    ${linha("OS-2026-0415", "Escritório Contábil Moraes", "hoje às 09:10", "Lucas Prado", "Sem material", `<span class="pill at">Não usei material</span>`)}
+    ${linha("OS-2026-0409", "Academia Corpo em Forma", "hoje às 10:32", "Rafael Souza", "3 materiais", `<span class="pill neutro">Dentro do previsto</span>`)}
+    ${linha("OS-2026-0418", "Clínica Odontológica Sorriso Pleno", "hoje às 11:46", "Rafael Souza", "2 materiais · 1 adicional", `<span class="pill at">Fora do previsto</span>`)}
+    ${linha("OS-2026-0420", "Condomínio Edifício Ipê", "hoje às 14:05", "Equipe Norte", "1 adicional", `<span class="pill neutro">Dentro do previsto</span>`)}
+    <div class="fila-mais peq muted">e mais 2 · <a href="#">ver todas na lista de OS</a></div>
+  </section>`;
+  const sino = `
+  <div class="sino-pop" data-sino>
+    <div class="g">Para você</div>
+    <div class="i"><span>A conferir</span><b>7</b></div>
+    <div class="i"><span>A faturar</span><b>4</b></div>
+    <div class="i"><span>Cobrança vencida</span><b>2</b></div>
+    <hr><div class="i peq"><a href="#">Ver todas as pendências</a></div>
+  </div>`;
+  pagina({ arquivo: "fila-a-conferir.html", dir: "a", momento: 3, sino: 13, nota: "Pendências e sino de quem confere e fatura", numero: "", trilhaTopo: "Clima Total › <b>Pendências</b>", corpo, depois: sino });
+}
+
 function passos(atual) {
   const nomes = [["Aberta", "pedido registrado"], ["Agendar", "quem e quando"], ["Executar", "visita no local"], ["Conferir", "antes de cobrar"], ["Faturar", "cobrança"]];
   return `<div class="passos">${nomes.map(([n, s], i) => `<div class="${i < atual ? "feito" : i === atual ? "agora" : ""}"><b>${n}</b>${s}</div>`).join("")}</div>`;
@@ -559,13 +675,13 @@ function indice() {
 <p>Leitura recomendada: <a href="../proposta.md">proposta.md</a> e <a href="../diagnostico.md">diagnostico.md</a>.</p>
 ${Object.entries(DIRECOES).map(([d, nome]) => `<div class="dir"><h2>Direção ${nome}${d === "a" ? ' <span class="pill ok">recomendada</span>' : ""}</h2><table><thead><tr><th>Página</th><th>Momento</th><th>Prints</th></tr></thead><tbody>
 ${Object.entries(MOMENTOS).map(([m, nome]) => linha(`${d}-${m}.html`, nome)).join("")}
-${d === "a" ? [linha("a-2-mais-acoes.html", "Em execução · menu Mais aberto"), linha("a-3-conversa.html", "Concluída · gaveta Conversa e histórico"), linha("a-3-itens-abertos.html", "Concluída · seção Itens e valores aberta"), linha("a-3-sem-financeiro.html", "Concluída · pessoa sem permissão de ver o financeiro")].join("") : ""}
+${d === "a" ? [linha("a-2-mais-acoes.html", "Em execução · menu Mais aberto"), linha("a-3-conversa.html", "Concluída · gaveta Conversa e histórico"), linha("a-3-itens-abertos.html", "Concluída · seção Itens e valores aberta"), linha("a-3-sem-financeiro.html", "Concluída · pessoa sem permissão de ver o financeiro"), linha("a-3-encarregado.html", "Concluída, a conferir · vista pela encarregada (opera)"), linha("a-3-auxiliar.html", "Concluída, a conferir · vista pela auxiliar (confere e fatura)"), linha("a-3-auxiliar-conferir.html", "Concluída, a conferir · painel Conferir aberto"), linha("fila-a-conferir.html", "Pendências e sino: as filas A conferir e A faturar")].join("") : ""}
 </tbody></table></div>`).join("")}
 </div></body></html>`;
   writeFileSync(join(SAIDA, "index.html"), html);
 }
 
-a1(); a2(); a2({ menuAberto: true }); a3(); a3({ conversa: true }); a3({ semFinanceiro: true }); a3({ itensAbertos: true }); a4();
+a1(); a2(); a2({ menuAberto: true }); a3(); a3({ conversa: true }); a3({ semFinanceiro: true }); a3({ itensAbertos: true }); a3Encarregado(); a3Auxiliar(); a3Auxiliar({ conferindo: true }); filaConferir(); a4();
 [1, 2, 3, 4].forEach(b); [1, 2, 3, 4].forEach(c);
 indice();
 console.log("rascunhos gerados em", SAIDA);

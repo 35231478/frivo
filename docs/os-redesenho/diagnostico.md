@@ -44,6 +44,7 @@ A última coluna diz **para onde vai** na direção recomendada (direção A, "F
 | COB | Seção recolhida "Cobrança" (fatura, medição, nota, contas a receber) |
 | DOC | Seção recolhida "Relatório, fotos e anexos" |
 | CONV | Gaveta "Conversa e histórico" (botão no cabeçalho com o número de não lidas) |
+| CONF | Painel "Conferir": o que o técnico lançou em campo (material, quantidade, preço, adicional), pronto para aprovar ou corrigir. Abre pela próxima ação de quem confere |
 | EXEC | Tela de execução da atividade (`/ordens/[id]/atividades/[id]/executar`), que continua para quem lança pelo escritório |
 
 ## 3. Inventário completo
@@ -143,14 +144,14 @@ Campos por equipamento: checklist (OK, Atenção, N.A., medição com faixa espe
 | Orçamentos do comercial | Contagem, "Vincular existente" (painel com a lista do cliente), "Criar orçamento" (gaveta com o construtor), lista com código, status, nome, datas, R$, "Remover da OS" | Sempre ("Nenhum orçamento vinculado a esta OS.") | V | ITENS (linha "Orçamentos", só quando há); "Vincular orçamento" e "Criar orçamento" em MAIS |
 | Itens da OS | Total (serviços e peças), Executado; linhas com quantidade, unitário, total, etiquetas (do orçamento, material de campo, valor manual, peça de serviço), "Marcar executado" e "Desmarcar", lápis de edição (motivo da alteração de preço), "Materiais deste item", excluir, cadeado com o motivo da trava | Sempre ("Nenhum item na OS.") | D, R (totais repetem o Financeiro) | ITENS (tabela única de itens) e VAL (os totais) |
 | Novo item | "Serviço do catálogo", "Produto do catálogo", "Linha livre" | `ordens.editar`, OS não travada | D | ITENS ("Adicionar item"); com a OS sem itens, ação discreta em VAL |
-| Material de campo a conferir | Linhas com quantidade e preço, "Remover da cobrança", "Confirmar" | Há material de campo a conferir | | ITENS (no topo da tabela) e "Também falta" |
+| Material de campo a conferir | Linhas com quantidade e preço, "Remover da cobrança", "Confirmar" | Há material de campo a conferir | | CONF (junto com a quantidade, no mesmo painel); depois, a linha fica em ITENS |
 | Materiais do contrato | Texto da regra (junto na fatura, à parte, incluso); "Faturar materiais" | OS de contrato com regra | X | COB |
 
 ### 3.8 Aba Materiais & Compras
 
 | Bloco | O que mostra ou faz | Quando aparece | Marcas | Vai para |
 |---|---|---|---|---|
-| Conferência de materiais | "Materiais a conferir", destaques (Não usei material, Fora do previsto, Estoque negativo), "Aprovar conferência"; ou "Materiais conferidos por…" | OS na fila de conferência | | MAT e "Também falta" |
+| Conferência de materiais | "Materiais a conferir", destaques (Não usei material, Fora do previsto, Estoque negativo), "Aprovar conferência"; ou "Materiais conferidos por…" | OS na fila de conferência | | CONF (painel "Conferir", aberto pela próxima ação de quem confere); depois, "conferido por…" em MAT |
 | Material da OS (separação) | Situação (a separar, parcial, separado, consumo a informar, sobra a devolver, contas prestadas), "Separar material", "Ver separação", "Devolver material", "Informar consumo", "Desfazer", produtos fora da separação; vazio "Esta OS não tem material nos itens: nada a separar." | Sempre | V | MAT (some quando não há material; separação e consumo pendentes entram no "Também falta") |
 | Materiais usados em campo | O que o técnico lançou, por quem, quando, veículo; "Corrigir", "Estornar" | Há lançamento | D | AT (resumo "Material usado" no equipamento) e MAT (corrigir e estornar) |
 | Compras | "Solicitar compra de material", lista de pedidos; vazio "Nenhum pedido de compra para este registro." | Sempre | V | MAT (só quando há pedido) e MAIS ("Solicitar compra") |
@@ -234,11 +235,51 @@ Achados que não são de desenho e ficam registrados aqui para a sessão que cui
 4. **Colher a assinatura** aceita quem tem `ordens.concluir` no servidor (`lib/os/aceite.ts:159`), mas a tela só oferece para `ordens.editar`.
 5. **A "assinatura" do formulário** é só o nome digitado; a imagem da assinatura existe só no aceite.
 
-## 6. Conclusão
+## 6. Conferir e faturar: quem faz o quê, o que já existe e o que falta
+
+Contexto do Edione (08/12): na Termofrio, três papéis usam a OS.
+
+| Papel | O que faz | Onde |
+|---|---|---|
+| Encarregado (supervisor) | Cuida da agenda, vê os chamados, abre e organiza as OS e fecha a parte técnica | Escritório, tela da OS |
+| Técnicos | Executam (corretiva, troca de peça) e lançam em campo: relato, checklist, fotos, material, adicional | App do técnico |
+| Auxiliar administrativo | Confere os materiais e as peças usados e a parte financeira da OS, para cobrar o cliente. **Hoje lança tudo à mão** | Escritório, tela da OS |
+
+A pergunta do Edione: o auxiliar deveria ser avisado quando a OS é concluída? A resposta está na proposta (seção 3.9). Aqui fica o levantamento do que o Frivo já tem.
+
+### 6.1 O que já existe e está ligado de verdade
+
+| Peça | O que faz | Quem vê ou faz | Onde |
+|---|---|---|---|
+| Fila "Materiais a conferir" (A17) | Lista as OS concluídas **com destaque**: "Não usei material" num tipo que usa, lançado fora do previsto além da tolerância, estoque negativo. Aprovação em lote | Permissão `ordens.conferirMateriais` | `/ordens/conferir-materiais`, menu "Conferir materiais" (`components/layout/sidebar.tsx`), regras em `lib/materiais/regras.ts`, servidor em `lib/materiais/conferencia-server.ts` |
+| Bloco "Conferência de materiais" na aba Materiais | Os destaques da OS e "Aprovar conferência"; depois, "Materiais conferidos por…" | Ver: `ordens.visualizar`. Aprovar: `ordens.conferirMateriais` | `components/os/conferencia-materiais-os.tsx` |
+| Ligar e desligar a fila | Liga ou desliga a conferência e define a tolerância (%) | Configurações | `components/forms/configuracoes-client.tsx`; padrão: ligada |
+| Contagem em Pendências e no sino | "Materiais a conferir" (área Operação) | Quem tem `ordens.conferirMateriais` | `lib/alertas/pendencias.ts`, `lib/alertas/sino.ts` |
+| Filtro na lista de OS | Chip "Materiais a conferir" (`/ordens?conferencia=materiais`) | Quem vê a lista | `components/ordens/ordens-lista-client.tsx` |
+| Material de campo a conferir (PJ4.2) | O material que o técnico lançou só entra na cobrança depois de confirmado: "Confirmar" ou "Remover da cobrança", com quantidade e preço | Pendência e sino: `ordens.editar` | Aba Comercial (`components/os/material-campo-conferir.tsx`), regra em `lib/contratos/materiais-campo.ts`, pendência "Material de campo a conferir" (área Financeiro) |
+| "O que falta: Faturar" | "Faturar a OS", "Gerar a medição…" ou "Marcar os itens executados…" | Quem abre a OS | `lib/os/central.ts` |
+| Portão da prestação de contas (E4.3) | Com "Exigir prestação de contas de material" ligado, só fatura com o material separado 100% prestado contas | Configurações | `app/api/ordens/[id]/faturar/route.ts` |
+| Aviso de aceite | Notificação no celular quando o cliente confirma (`ACEITE`) | Quem escolheu receber | `lib/push/tipos.ts` |
+
+O que isso quer dizer: **o Frivo já tem o começo do "A conferir"**. O técnico lança em campo, o escritório confere e aprova, e há contagem em Pendências e no sino. O auxiliar não precisaria redigitar nada que o técnico já lançou.
+
+### 6.2 O que falta ou não conversa entre si
+
+1. **Duas conferências separadas, com permissões e abas diferentes.** A quantidade (A17) fica na aba Materiais e pede `ordens.conferirMateriais`. O preço (PJ4.2) fica na aba Comercial, e a pendência e o sino usam `ordens.editar`. Quem confere uma OS precisa passar por duas abas e por duas filas, com nomes parecidos ("Materiais a conferir" e "Material de campo a conferir").
+2. **A fila A17 só pega OS com destaque.** Uma OS concluída com material dentro do previsto não entra na fila. Para o auxiliar que confere **toda** OS antes de cobrar, isso não basta: falta "todas as concluídas ainda não conferidas".
+3. **Não há fila "A faturar".** Pendências e sino não contam as OS conferidas que esperam faturamento. A lista de OS filtra por etapa (Concluída), mas não por "conferida e não faturada". O auxiliar descobre o que faturar abrindo OS uma a uma.
+4. **Faturar não espera a conferência.** O botão "Faturar" só respeita o portão da prestação de contas (E4.3). Uma OS com material ainda não conferido pode ser faturada.
+5. **Os perfis prontos não batem com os papéis.** O perfil Supervisor tem `ordens.conferirMateriais`, então hoje a fila cai no encarregado. O perfil Financeiro (o mais perto do auxiliar administrativo) só tem `ordens.visualizar`: não aprova conferência, não corrige material e não decide adicional. O perfil Auxiliar é o ajudante de campo, não o auxiliar do escritório (`lib/permissoes.ts`).
+6. **A tela da OS não olha para quem está vendo.** O "O que falta" é igual para todos. O encarregado vê "Faturar a OS" como pendência dele, e o auxiliar vê pendências de agenda que não são dele.
+7. **"A conferir" não é uma etapa visível.** A trilha vai de Concluída direto a Faturada. A conferência aparece só como um bloco dentro da aba Materiais.
+8. **Não há aviso de OS concluída para o escritório.** Os avisos no celular cobrem OS nova, reagendada, cancelada, comentário, aceite e outros, mas não a conclusão. Isso está certo: o pedido do Edione é atendido pela fila com contagem, não por um aviso a cada OS (proposta, seção 3.9).
+
+## 7. Conclusão
 
 A tela tem funções demais **à vista ao mesmo tempo**, e não funções demais. Quase tudo é útil em algum momento; o problema é que tudo disputa o mesmo espaço em todos os momentos. O redesenho não precisa tirar nenhuma função. Precisa:
 
 1. dizer a situação uma vez, numa frase;
-2. mostrar uma ação por vez;
+2. mostrar uma ação por vez, a de quem está olhando (o encarregado opera, o auxiliar confere e fatura);
 3. trazer o atendimento (equipamentos, fotos, checklist, relato) para a frente;
-4. esconder o que está vazio e o que é exceção, sem apagar.
+4. esconder o que está vazio e o que é exceção, sem apagar;
+5. juntar as duas conferências que já existem numa etapa só, "A conferir", com fila e contagem, antes de "A faturar" (seção 6).

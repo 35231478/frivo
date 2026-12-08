@@ -332,3 +332,67 @@ h1, h2, h3, .display { font-family: "Archivo", "Inter", sans-serif; }
 .lateral .secao { flex-wrap: wrap; padding: 13px 18px; }
 .lateral .secao .t { min-width: 0; flex: 1; }
 .lateral .secao .r { flex-basis: 100%; order: 3; }
+
+/* Papéis do escritório: quem não tem a próxima ação vê com quem ela está */
+.topo-dir { display: flex; align-items: center; gap: 14px; }
+.sino-btn { position: relative; display: inline-flex; color: var(--muted); }
+.sino-btn .cont { position: absolute; top: -6px; right: -9px; background: var(--atr); color: #fff; border-radius: 999px; font-size: 10.5px; font-weight: 700; padding: 0 5px; line-height: 16px; }
+.com-quem { display: flex; gap: 10px; align-items: center; border: 1px dashed var(--borda-campo); border-radius: var(--raio-p); padding: 8px 14px; background: var(--fundo); font-size: 13.5px; color: var(--muted); }
+.com-quem b { display: block; color: var(--ink); font-weight: 600; }
+.com-quem small { font-size: 12px; }
+.barra-acao .com-quem { flex: 1; }
+
+/* Painel Conferir: o que o técnico lançou, pronto para aprovar ou corrigir */
+.conf { border-color: #E9D5B0; box-shadow: 0 0 0 3px #FBF0E0; margin-bottom: 16px; }
+.conf-cab { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 16px 20px 10px; }
+.conf-cab h3 { margin: 0 0 3px; font: 600 16px Archivo; }
+.conf .tabela td { vertical-align: middle; }
+.conf .tabela td:first-child { padding-left: 20px; }
+.conf .acoes-linha { white-space: nowrap; text-align: right; padding-right: 16px; }
+.conf .acoes-linha .btn { margin-left: 4px; }
+.conf tr.editando td { background: #FFFBF4; }
+.in-mini { display: inline-block; min-width: 64px; border: 1px solid var(--acento); border-radius: 8px; padding: 4px 8px; background: #fff; box-shadow: 0 0 0 3px var(--acento-claro); text-align: right; }
+.conf-pe { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 20px 18px; }
+.conf-pe > .peq { flex: 1 1 260px; }
+.conf-tot { font-size: 14px; }
+.conf-tot b { font: 700 18px Archivo; margin-left: 6px; }
+.conf-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Pendências: as filas de quem confere e fatura */
+.pend-cab { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin: 20px 0 14px; }
+.filas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.fila-n { display: flex; flex-direction: column; gap: 2px; }
+.fila-n .t { font-size: 13px; font-weight: 600; color: var(--muted); }
+.fila-n b { font: 700 28px Archivo; }
+.fila-n.on { border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento-claro); }
+.fila { margin-top: 16px; }
+.fila-t { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 20px; border-bottom: 1px solid var(--borda); }
+.fila-t h3 { margin: 0; font: 600 15px Archivo; }
+.fila-l { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--linha); }
+.fl-os, .fl-q { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fl-os .muted { font-size: 13px; }
+.fila-mais { padding: 12px 20px; }
+.sino-pop { position: fixed; top: 64px; right: 300px; width: 260px; background: #fff; border: 1px solid var(--borda); border-radius: 12px; box-shadow: 0 12px 32px rgba(16,24,40,.14); padding: 8px; z-index: 20; font-size: 14px; }
+.sino-pop .g { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; padding: 6px 10px; }
+.sino-pop .i { display: flex; justify-content: space-between; padding: 8px 10px; border-radius: 8px; }
+.sino-pop .i:hover { background: var(--fundo); }
+.sino-pop hr { border: 0; border-top: 1px solid var(--linha); margin: 6px 0; }
+@media (max-width: 760px) {
+  .conf-cab { padding: 14px 14px 8px; }
+  .conf .tabela td:first-child { padding-left: 14px; }
+  .conf .tabela thead { display: none; }
+  .conf .tabela tr { display: grid; grid-template-columns: repeat(3, auto) 1fr; gap: 2px 12px; padding: 10px 14px; border-bottom: 1px solid var(--linha); }
+  .conf .tabela td { border: 0; padding: 0; }
+  .conf .tabela td:first-child { grid-column: 1 / -1; padding: 0 0 4px; }
+  .conf .acoes-linha { text-align: right; padding-right: 0; }
+  .conf-pe { padding: 12px 14px 16px; }
+  .conf-botoes, .conf-botoes .btn { width: 100%; justify-content: center; }
+  .filas { grid-template-columns: 1fr 1fr; }
+  .fila-l { grid-template-columns: 1fr auto; gap: 4px 10px; padding: 12px 14px; }
+  .fila-l .fl-q, .fila-l .fl-l { grid-column: 1; }
+  .fila-l .fl-d { grid-column: 1; }
+  .fila-l .btn { grid-column: 2; grid-row: 1; }
+  .fila-t { padding: 12px 14px; }
+  .sino-pop { display: none; }
+  .eq.aceite-linha { grid-template-columns: 1fr; }
+}

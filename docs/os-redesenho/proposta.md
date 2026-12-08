@@ -10,6 +10,8 @@ Fase 1: só proposta e rascunhos. Nenhum código de produto muda até o Edione e
 
 Hoje a tela mostra **tudo ao mesmo tempo**. A proposta é mostrar **o que importa agora**: em que pé está a OS (uma frase), o que foi feito (o atendimento, com fotos e o relato do técnico, sem clique) e o que fazer agora (um botão). O resto continua lá, a um clique.
 
+**Uma tela só para os dois papéis do escritório.** O que muda entre o encarregado (opera: agenda, acompanha, fecha a parte técnica) e o auxiliar administrativo (confere e fatura) é **só o botão em destaque**: ele depende do momento da OS e da permissão de quem olha. Quem não tem a próxima ação vê com quem ela está. A OS concluída passa por uma etapa clara, **A conferir**, antes de **A faturar**, e o auxiliar aprova ou corrige o que o técnico lançou em campo, sem redigitar (seção 3.9).
+
 ## 2. As três perguntas
 
 Quem abre uma OS no escritório quer saber, em 3 segundos:
@@ -18,7 +20,7 @@ Quem abre uma OS no escritório quer saber, em 3 segundos:
 |---|---|---|
 | Em que pé está? | O status aparece até 8 vezes, em selos, trilha, cartões, faixas e no "O que falta" | Uma frase só, no topo: "Concluída em qua, 09/12 · cliente confirmou · falta faturar" |
 | O que foi feito? | Escondido: abrir a atividade, ir para "Executar" (outra página), abrir o equipamento | Na frente: cada equipamento com o relato do técnico, o checklist, o material e as fotos |
-| O que eu faço agora? | Até 4 botões no cabeçalho, mais 3 na faixa do aceite, mais a lista "O que falta" | Um botão em destaque ("Faturar R$ 1.180,00"); o resto no menu "Mais" e em "Também falta" |
+| O que eu faço agora? | Até 4 botões no cabeçalho, mais 3 na faixa do aceite, mais a lista "O que falta", iguais para todos | Um botão em destaque, o de quem está olhando: "Conferir materiais" para o auxiliar; para a encarregada, "Com Carla Menezes para conferir". O resto no menu "Mais" e em "Também falta" |
 
 ## 3. Regras que valem para as três direções
 
@@ -26,7 +28,7 @@ As três direções abaixo são **formas diferentes de arrumar a tela**. As regr
 
 ### 3.1 A situação, dita uma vez
 
-Uma frase no topo junta status, prazo, aceite e o que está acontecendo. Ao lado, uma trilha mínima de 5 traços (Aberta, Agendada, Em execução, Concluída, Faturada) sem texto repetido.
+Uma frase no topo junta status, prazo, aceite e o que está acontecendo. Ao lado, uma trilha mínima de 6 traços (Aberta, Agendada, Em execução, Concluída, Conferida, Faturada) sem texto repetido. A empresa que desliga a conferência vê 5 traços, como hoje.
 
 | Situação da OS | Frase |
 |---|---|
@@ -35,7 +37,8 @@ Uma frase no topo junta status, prazo, aceite e o que está acontecendo. Ao lado
 | A caminho | "Rafael Souza a caminho · saiu às 08:05" |
 | Em execução | "Em execução há 1h12 · Rafael Souza no Consultório 2" (o ponto pulsante de hoje continua) |
 | Pausada | "Pausada há 40 min · aguardando peça" |
-| Concluída | "Concluída em qua, 09/12 · aguardando o cliente confirmar" ou "· cliente confirmou · falta faturar" |
+| Concluída | "Concluída em qua, 09/12 · aguardando o cliente confirmar" ou "· cliente confirmou · a conferir" |
+| Conferida | "Concluída em qua, 09/12 · conferida por Carla · falta faturar" |
 | Faturada | "Faturada em 10/12 · vence em 09/01" ou "· pago em 05/01" |
 | Atrasada | a frase da situação e, no fim, "· atrasada 2 dias" em vermelho |
 | Cancelada | "Cancelada em 10/12 por Juliana Rocha · cliente desistiu" |
@@ -45,7 +48,7 @@ A prioridade só aparece quando é Alta, Urgente ou Crítico. "Normal" não info
 
 ### 3.2 Uma próxima ação
 
-Um botão só, à direita da frase. Ele vem da mesma lista que hoje alimenta o "O que falta" (`lib/os/central.ts`), na ordem de prioridade abaixo. As demais pendências ficam em "Também falta (n)", logo embaixo do botão.
+Um botão só, à direita da frase. Ele vem da mesma lista que hoje alimenta o "O que falta" (`lib/os/central.ts`), na ordem de prioridade abaixo, **filtrada pela permissão de quem olha** (a tabela por papel está na seção 3.9). As demais pendências ficam em "Também falta (n)", logo embaixo do botão.
 
 | Quando | Botão |
 |---|---|
@@ -54,8 +57,9 @@ Um botão só, à direita da frase. Ele vem da mesma lista que hoje alimenta o "
 | Adicional pedido pelo técnico, a decidir | Decidir n adicionais |
 | Material separado sem consumo, e a empresa trava a conclusão | Informar o consumo |
 | Concluída, sem o cliente ter recebido o pedido de confirmação | Pedir a confirmação do cliente |
-| Concluída, nada pendente, OS avulsa | Faturar R$ … (com à vista ou parcelado no próprio botão) |
-| Concluída, nada pendente, OS de contrato | Gerar medição |
+| Concluída, o que o técnico lançou ainda não conferido | Conferir materiais |
+| Conferida, OS avulsa | Faturar R$ … (com à vista ou parcelado no próprio botão) |
+| Conferida, OS de contrato | Gerar medição |
 | Faturada, cobrança vencida | Cobrar o cliente |
 | Cancelada | Reabrir |
 | Nada para o escritório fazer (agendada, em execução sem pedido) | Nenhum botão em destaque. A frase diz o que está acontecendo |
@@ -95,6 +99,38 @@ O menu "Mais" junta o que é exceção ou pouco usado (rascunho `a-2-mais-acoes.
 
 A mesma ordem, numa coluna: a frase, o botão da próxima ação logo abaixo (largura toda), o atendimento, depois a ficha e os valores. A conversa vira um botão pequeno no topo.
 
+
+### 3.9 Dois papéis, uma tela: conferir antes de faturar
+
+Na Termofrio, o **encarregado** cuida da agenda, abre e organiza as OS e fecha a parte técnica. Os **técnicos** executam e lançam em campo. O **auxiliar administrativo** confere os materiais e as peças usados e a parte financeira, para cobrar o cliente; hoje ele lança tudo à mão. O diagnóstico (seção 6) mostra que o Frivo já tem metade disso, mas espalhado em duas conferências, duas abas e duas filas.
+
+**A próxima ação depende do momento e de quem olha:**
+
+| Momento da OS | Quem opera (encarregado) | Quem confere e fatura (auxiliar) | A mesma pessoa (empresa pequena) |
+|---|---|---|---|
+| Aberta, sem visita | Agendar visita | nenhum botão; a frase basta | Agendar visita |
+| Agendada, em execução | Acompanhar (ou a decisão pendente: "Decidir 1 adicional") | nenhum botão | Acompanhar |
+| Técnico terminou, falta algo técnico | Pedir a confirmação do cliente, decidir adicional, concluir | nenhum botão | o mesmo do encarregado |
+| Concluída, a conferir | "Com Carla Menezes para conferir" (selo, não botão) | **Conferir materiais** | **Conferir e faturar** (um passo só) |
+| Conferida, a faturar | "Com Carla Menezes para faturar" | **Faturar R$ 1.180,00** ou **Gerar medição** | Faturar |
+| Faturada, cobrança vencida | nenhum botão | Cobrar o cliente | Cobrar o cliente |
+
+Quem é quem não é um cargo fixo no sistema: é a **permissão**. Opera quem pode editar e concluir a OS (`ordens.editar`, `ordens.concluir`). Confere quem tem a permissão de conferir (hoje `ordens.conferirMateriais`, "Conferir materiais do campo"; a proposta é ampliar o nome para "Conferir a OS para cobrar"). Fatura quem tem `financeiro.medicoes`. O selo "Com … para conferir" mostra o nome de quem tem a permissão; se houver mais de uma pessoa, mostra "Com o administrativo para conferir".
+
+**A etapa A conferir.** Concluída a OS, ela entra na etapa A conferir e na fila de quem confere. "Conferir materiais" abre, no topo da coluna do atendimento, o painel **Conferir** (`a-3-auxiliar-conferir.html`). Ele junta numa lista só o que hoje está em duas abas:
+
+- a quantidade (a conferência do A17: "Não usei material", fora do previsto, estoque negativo, sobra a devolver);
+- o preço do material de campo (a confirmação do PJ4.2);
+- o adicional já decidido e o serviço executado.
+
+Cada linha já vem preenchida com o que o técnico lançou e o preço da tabela. O que bate com o orçado ou já foi decidido vem aprovado. O resto tem **Aprovar** ou **Corrigir** (quantidade e preço editáveis na própria linha). Embaixo: "A cobrar R$ 1.180,00", **Aprovar a conferência** e "Aprovar e abrir a próxima (6)". Ninguém redigita. As fotos e o relato do técnico continuam logo abaixo, para tirar a dúvida sem sair da tela.
+
+**Empresa pequena, a mesma pessoa.** Quando quem confere também fatura, a etapa não vira um passo a mais: o botão é **Conferir e faturar**, o painel abre com "Aprovar e faturar R$ 1.180,00" no fim, e, se nada precisa de olhar (tudo como orçado), é um clique só. A trilha registra os dois passos, e o histórico guarda quem conferiu.
+
+**A fila, não um aviso por OS.** A pergunta do Edione ("o auxiliar deveria ser avisado quando a OS é concluída?"): **sim, mas por uma fila com contagem, não por uma notificação a cada OS**. Um aviso por OS vira barulho num dia de 20 conclusões, some no meio dos outros e não diz o que já foi feito. A fila **A conferir (7)** e a fila **A faturar (4) · R$ 6.840,00** aparecem em Pendências e no sino de quem tem a permissão (`fila-a-conferir.html`). O número só baixa quando a OS é conferida ou faturada, então o auxiliar sabe a qualquer hora quanto falta. Quem não confere não vê essas filas. Se a empresa quiser, um **resumo por dia** no celular ("7 a conferir, 4 a faturar"), desligado por padrão.
+
+**O que já existe e é reaproveitado:** a fila e a aprovação do A17 (`lib/materiais/conferencia-server.ts`, `/ordens/conferir-materiais`), a confirmação do material de campo do PJ4.2 (`components/os/material-campo-conferir.tsx`), a contagem em Pendências e no sino (`lib/alertas/pendencias.ts`, `lib/alertas/sino.ts`), a chave de ligar e a tolerância em Configurações e a permissão `ordens.conferirMateriais`. **O que é novo:** o painel único, a fila A faturar, as OS sem destaque também entrarem na fila (quando a empresa quer conferir todas), "Faturar" esperar a conferência e a próxima ação olhar a permissão.
+
 ## 4. As três direções
 
 ### Direção A: Ficha do atendimento (recomendada)
@@ -109,6 +145,20 @@ A mesma ordem, numa coluna: a frase, o botão da próxima ação logo abaixo (la
 | OS grande de contrato (42 equipamentos, 3 visitas) | `a-4.html` | "Precisa de você": os 3 equipamentos com problema e os 2 adicionais; depois a régua das visitas e a lista por bloco com filtro |
 
 Extras: `a-2-mais-acoes.html` (menu aberto), `a-3-conversa.html` (gaveta), `a-3-itens-abertos.html` (a seção de itens aberta), `a-3-sem-financeiro.html` (sem permissão de ver valores).
+
+**A mesma OS concluída, vista pelos dois papéis** (antes da conferência):
+
+| Quem olha | Rascunho | O que muda |
+|---|---|---|
+| Encarregada (Juliana Rocha, perfil Supervisor, sem o financeiro) | `a-3-encarregado.html` | No lugar do botão, o selo "Com Carla Menezes para conferir · na fila desde 11:46". Sem valores. O material aparece como "a conferir" |
+| Auxiliar administrativa (Carla Menezes) | `a-3-auxiliar.html` | O botão **Conferir materiais**, com "Depois: faturar R$ 1.180,00". Os valores, com "A conferir R$ 350,00". O sino com a contagem |
+| Auxiliar, conferindo | `a-3-auxiliar-conferir.html` | O painel Conferir no topo: 2 linhas já aprovadas, R-410A com a sobra a devolver, a mangueira sendo corrigida na própria linha |
+| Auxiliar, depois de conferir | `a-3.html` | "Conferida por Carla · falta faturar" e **Faturar R$ 1.180,00** |
+| A fila de quem confere | `fila-a-conferir.html` | Pendências com "A conferir 7", "A faturar 4 · R$ 6.840,00", a lista mais antiga primeiro e o sino aberto |
+
+![Vista pela encarregada](prints/a-3-encarregado-1366.png)
+
+![Vista pela auxiliar, conferindo](prints/a-3-auxiliar-conferir-1366.png)
 
 - **A favor:** cada coisa fica sempre no mesmo lugar, em qualquer situação da OS. Quem usa todo dia aprende uma vez. Funciona da OS de 1 equipamento à de 60. É a que mais reaproveita o que já existe (o cartão de equipamento do app, o selo ao vivo, os adicionais, as gavetas de hoje).
 - **Contra:** a OS grande pede uma lista longa. Por isso ela abre com "Precisa de você" e um filtro, e os blocos já feitos vêm recolhidos.
@@ -152,7 +202,7 @@ O resto fica em abas embaixo (Atendimento, Itens e valores, Materiais, Documento
 
 **Direção A, a Ficha do atendimento**, com duas ideias das outras:
 
-1. **Da direção C, a conferência antes de faturar.** Quando ainda falta algo para faturar (material a conferir, adicional sem decisão, cliente sem confirmar), o botão "Faturar" abre a lista de conferência de `c-3.html` em vez de faturar direto. Com tudo certo, fatura em um clique.
+1. **Da direção C, a conferência antes de faturar**, agora como etapa própria: A conferir, com o painel Conferir e a fila de quem tem a permissão (seção 3.9). Na empresa pequena, vira "Conferir e faturar" num passo só.
 2. **Da direção B, os filtros no histórico.** A aba Histórico da gaveta ganha os filtros Atendimento, Valores e Sistema.
 
 Por quê: a OS é aberta dezenas de vezes por dia pelas mesmas pessoas. O que mais ajuda quem repete uma tarefa é **cada coisa ficar sempre no mesmo lugar**. A direção A é a única em que a frase, o botão, o atendimento, a ficha e os valores não mudam de lugar em nenhum momento da OS. Também é a que mais reaproveita o que o Frivo já tem, então chega mais rápido e com menos risco.
@@ -181,14 +231,19 @@ O Frivo atende empresas diferentes. O que varia fica em configuração, com um p
 | O que | Padrão de fábrica | Quem muda | Onde |
 |---|---|---|---|
 | Seções que aparecem | Todas as que têm conteúdo | Automático pelos módulos (sem Estoque, "Materiais e compras" mostra só o usado em campo; sem Financeiro, somem "Valores" e "Cobrança") | Loja de módulos, como hoje |
-| Passos da trilha | Aberta, Agendada, Em execução, Concluída, Faturada | Empresa que não fatura pelo Frivo esconde "Faturada" | Configurações › Ordens de serviço |
+| Passos da trilha | Aberta, Agendada, Em execução, Concluída, Conferida, Faturada | Empresa que não fatura pelo Frivo esconde "Faturada"; empresa que desliga a conferência esconde "Conferida" | Configurações › Ordens de serviço |
 | Ordem da próxima ação | A da tabela 3.2 | Empresa que exige a confirmação do cliente antes de faturar põe o aceite antes do "Faturar" | Configurações › Ordens de serviço |
-| Conferência antes de faturar | Ligada só quando falta algo | Empresa pode exigir sempre | Configurações › Ordens de serviço |
+| Etapa A conferir | Ligada (a chave "Conferir materiais" que já existe, com a tolerância) | Desligada: a OS concluída vai direto para A faturar, como hoje | Configurações › Ordens de serviço |
+| Quais OS passam pela conferência | Todas as concluídas com algo a cobrar | Só as com destaque (o A17 de hoje) | Configurações › Ordens de serviço |
+| Faturar espera a conferência | Sim, com a etapa ligada | Não (fatura e confere depois) | Configurações › Ordens de serviço |
+| Quem confere e quem fatura | Quem tem a permissão de conferir e quem tem `financeiro.medicoes` | Por perfil, em Equipes. Sugestão: um perfil pronto "Administrativo" (ver OS, conferir, faturar, contas a receber; sem agenda). Hoje o Supervisor confere e o Financeiro não, o contrário do caso da Termofrio | Equipes › Perfis |
+| Resumo do dia para quem confere | Desligado | "7 a conferir, 4 a faturar" uma vez por dia | Equipes › App do colaborador |
 | Conversa entre as equipes | Ligada | Como hoje | Equipes › App do colaborador |
 
 A permissão vale como hoje e o servidor continua recusando o que a pessoa não pode fazer:
 
 - quem só visualiza a OS vê a tela sem o botão de ação e sem "Mais" (só "Ver relatório" e "Imprimir");
+- quem não tem a próxima ação vê com quem ela está ("Com Carla Menezes para conferir"), não um botão que o servidor vai recusar;
 - quem não vê o financeiro não vê nenhum valor, em nenhum lugar da tela;
 - quem não vê o custo de compra continua sem receber o custo dos materiais;
 - quem não edita vê "Cobrar" e "Não cobrar" como o selo da decisão, sem botão.
@@ -206,17 +261,20 @@ Em partes pequenas, cada uma em produção sem quebrar a anterior:
 1. **Cabeçalho novo**: a frase, a trilha mínima, o botão da próxima ação, "Também falta", "Conversa e histórico" e "Mais". Saem os 4 cartões, a linha de ajuste e as faixas que repetem o status.
 2. **Atendimento na frente**: o cartão da visita com os equipamentos, relato, checklist, material, adicionais e fotos. Sai a coluna lateral de Atividades.
 3. **Ficha, valores e seções recolhidas**: no lugar das 5 abas. Os links antigos (`?aba=financeiro`, `?aba=comercial`…) abrem a seção certa.
-4. **Gaveta de conversa e histórico** e a conferência antes de faturar.
-5. **Celular** e a OS grande (filtro, "Precisa de você", blocos recolhidos).
+4. **Gaveta de conversa e histórico.**
+5. **Conferir antes de faturar**: o painel Conferir (juntando a conferência do A17 e a do PJ4.2), a etapa A conferir na trilha, a fila A faturar em Pendências e no sino, a próxima ação por permissão e o perfil "Administrativo". Pode vir antes da parte 4, se o Edione quiser tirar logo o auxiliar da digitação.
+6. **Celular** e a OS grande (filtro, "Precisa de você", blocos recolhidos).
 
 Os achados do diagnóstico (seção 5: "Gerar medição" em três lugares com regras diferentes, "Executar" sem conferir permissão, a assinatura no formulário) entram na parte 1 ou vão para a sessão que cuida da OS agora.
 
 ## 9. Para o Edione decidir
 
 1. Qual direção: A (recomendada), B ou C.
-2. Faturar sempre passa pela lista de conferência, ou só quando falta algo?
-3. A confirmação do cliente vem antes de faturar (o padrão hoje é poder faturar sem ela)?
-4. No celular do escritório, o atendimento vem antes da ficha (como nos rascunhos) ou a ficha primeiro?
+2. Na Termofrio, toda OS concluída passa pela conferência do auxiliar, ou só as que têm material ou adicional?
+3. Faturar espera a conferência (o padrão proposto), ou o auxiliar pode faturar e conferir depois?
+4. O auxiliar recebe só a fila com contagem (o proposto), ou também um resumo por dia no celular?
+5. A confirmação do cliente vem antes de faturar (o padrão hoje é poder faturar sem ela)?
+6. No celular do escritório, o atendimento vem antes da ficha (como nos rascunhos) ou a ficha primeiro?
 
 ## 10. O que vale aproveitar do Field Control
 
