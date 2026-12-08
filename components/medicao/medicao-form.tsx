@@ -275,6 +275,7 @@ export function MedicaoForm({
                 <p className="mt-1 text-xs text-atencao-texto" data-competencia-ja-cobrada>
                   {jaCobrada.tipo === "conta" ? "Este mês do contrato já foi cobrado na conta" : "Este mês do contrato já está na medição"}{" "}
                   <a href={jaCobrada.tipo === "conta" ? hrefContaReceber(jaCobrada.id) : `/financeiro/medicoes/${jaCobrada.id}`} className="font-semibold hover:underline">{jaCobrada.numero}</a>.
+                  {" "}Para cobrar um serviço a mais neste mês, use o tipo Adicional.
                 </p>
               )}
             </FormField>
@@ -341,7 +342,9 @@ export function MedicaoForm({
 
       <div className="flex justify-end gap-2 pb-4">
         <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
-        <Button type="submit" loading={salvando}>{mode === "novo" ? "Criar medição" : "Salvar alterações"}</Button>
+        <Button type="submit" loading={salvando} disabled={!!jaCobrada} title={jaCobrada ? "Este mês do contrato já está cobrado" : undefined}>
+          {mode === "novo" ? "Criar medição" : "Salvar alterações"}
+        </Button>
       </div>
     </form>
   );

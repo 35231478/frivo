@@ -247,6 +247,23 @@ describe("receber, cancelar, excluir", () => {
     expect(avisos.toast).toHaveBeenCalledWith("CR-2026-0042 recebida.", "sucesso");
   });
 
+  it("QA-63: Confirmar e Cancelar ficam num rodapé fixo no fim do diálogo que rola (no celular o botão principal não some abaixo da dobra)", async () => {
+    await menu();
+    await clicar(itemMenu("receber"));
+    const m = $("[data-informar-recebimento]")!;
+    const rodape = m.querySelector("[data-rodape-recebimento]")!;
+    expect(rodape).not.toBeNull();
+    expect(rodape.className).toMatch(/\bsticky\b/);
+    expect(rodape.className).toMatch(/\bbottom-0\b/);
+    expect(rodape.className).toMatch(/\bbg-white\b/); // o formulário rola por baixo sem vazar
+    expect(rodape.querySelector("[data-confirmar-recebimento]")).not.toBeNull();
+    expect([...rodape.querySelectorAll("button")].map((b) => txt(b))).toContain("Cancelar");
+    // é o último elemento do formulário: nada fica escondido atrás dele no fim da rolagem
+    expect(m.lastElementChild).toBe(rodape);
+    // e o painel do Modal é quem rola (o sticky prende nele)
+    expect(m.closest("[data-painel-modal]")!.className).toMatch(/overflow-y-auto/);
+  });
+
   it("cancelar exige motivo (sem chamar o servidor); com motivo, PUT CANCELADO", async () => {
     await menu();
     await clicar(itemMenu("cancelar"));

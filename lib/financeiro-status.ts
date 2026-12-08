@@ -5,6 +5,11 @@ import { diasAteDiaCivil } from "@/lib/fuso";
  * Deriva o rótulo/cor a partir do status armazenado + data de vencimento.
  */
 
+/** FIN-12: `?aviso=pendente` na lista de contas a receber, o alerta "Vencidas sem aviso" do Painel financeiro */
+export const AVISO_PENDENTE = "pendente";
+/** Dias de atraso a partir dos quais a conta vencida sem aviso ao cliente vira alerta (lib/listas/filtros) */
+export const DIAS_SEM_AVISO = 3;
+
 export interface StatusVisual {
   chave: "PREVISTO" | "A_VENCER" | "VENCE_HOJE" | "VENCIDO" | "PAGO" | "CANCELADO" | "PARCIAL" | "PARCELADO" | "PERDA" | "RENEGOCIADO";
   label: string;
