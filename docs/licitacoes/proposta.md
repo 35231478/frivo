@@ -1,6 +1,6 @@
 # Módulo de Licitações: proposta (fase 1, só desenho)
 
-Para o Edione. 08/12/2026. Nenhum código de produto foi escrito ou alterado. Este documento, os rascunhos de tela e os prints ficam em `docs/licitacoes/`.
+Para o Edione. 08/12/2026. **Aprovada em 08/12, com três ajustes: ver "Decisões tomadas em 08/12" no fim.** Nenhum código de produto foi escrito ou alterado nesta fase. Este documento, os rascunhos de tela e os prints ficam em `docs/licitacoes/`.
 
 **A ideia em uma frase:** um módulo que acha o edital, diz o que ele exige, mostra o que a empresa já tem e o que falta, calcula o preço a partir do custo real, controla os prazos e, quando a empresa ganha, já cria o contrato e as OS.
 
@@ -162,7 +162,7 @@ Telas: `rascunhos/radar.html`, `rascunhos/perfil.html`, `rascunhos/edital.html`.
 ### C2. Documentos e atestados (habilitação)
 
 - **Cofre da empresa:** contrato social, certidões (federal, estadual, municipal, FGTS, trabalhista, falência), CREA, balanços, alvarás, certificado digital. Cada um tem arquivo, emissão, validade e responsável pela renovação. O sino avisa 15 dias antes (prazo configurável).
-  - *Fase 3, se a fonte permitir:* botão "Emitir" com o link oficial de cada certidão. A emissão automática só entra se houver API oficial; sem robô em site da Receita.
+  - **Certidões manuais (decidido em 08/12):** cada tipo de certidão tem o botão **Emitir**, que abre o site oficial certo. A pessoa baixa, anexa e informa a validade; o sistema avisa antes de vencer. Os endereços da certidão estadual e da municipal são configurados por empresa, porque mudam por UF e por cidade. Sem Serpro e sem emissão automática por enquanto; o tipo de certidão já guarda a forma de emissão ("manual" hoje), para ligar uma fonte automática depois sem mudar a tela.
 - **Acervo de atestados:** cada atestado guarda emissor, período, serviço, **quantidades** (aparelhos, TR, m², metros de duto), CAT/ART ligada e arquivo. Com o Frivo completo, o atestado nasce de um contrato, de uma obra (com as quantidades medidas) ou de uma ART. O sistema sugere: "Contrato Hospital Fictício terminou há 30 dias, 84 aparelhos. Pedir atestado?"
 - **Checklist por edital:** gerado da leitura. Cada exigência casa com um documento do cofre ou com uma soma de atestados, e mostra uma de quatro situações:
   - **No cofre**;
@@ -198,8 +198,15 @@ Tela: `rascunhos/preco.html`.
 - **Cartão:** número, órgão, valor, a próxima data e o andamento dos documentos.
 - **Datas críticas com responsável:** esclarecimento, impugnação, visita, envio da proposta, sessão, prazo de recurso e documentos vencendo antes da sessão. Tudo entra na Agenda e no sino. O prazo de recurso é calculado em dias úteis.
 - **Resultado:** posição, valor vencedor, quem ganhou e **motivo** da perda (preço, documento, atestado, desistência). Daí sai um relatório simples: quanto se disputou, quanto se ganhou e por que se perdeu.
-- **Ganhou, com o Frivo completo:** um botão "Criar contrato" abre o contrato preenchido. O órgão vira cliente, os Locais vêm do edital e entram vigência, valor mensal, reajuste e garantia. Conforme o caso, o botão cria também o **PMOC** (com o RT e a ART) ou a **Obra** (com a planilha ganha como itens), e as **OS preventivas** pela periodicidade. A pessoa confere tudo antes de salvar.
-- **Ganhou, sem o Frivo:** o cartão fica como "Ganha", com o contrato em arquivo, a vigência e um aviso de vencimento do contrato.
+- **Ganhou, com o Frivo completo (decidido em 08/12):** ao marcar Ganha, a pessoa **escolhe o que nasce dali**:
+  - contrato de manutenção, com PMOC quando couber;
+  - obra, com a planilha ganha como itens;
+  - serviço avulso, como orçamento aprovado e OS;
+  - fornecimento;
+  - nada por enquanto.
+
+  O órgão vira cliente se ainda não for. O sistema **só preenche**; a pessoa confere e salva.
+- **Ganhou, sem o Frivo:** o cartão fica como "Ganha", com o arquivo do contrato, a vigência e os prazos com aviso.
 
 Tela: `rascunhos/quadro.html`.
 
@@ -282,7 +289,7 @@ Uma seção nova "Licitações" na matriz de `lib/permissoes.ts`:
 
 ### D5. Quando o módulo roda sozinho, sem o Frivo
 
-**Recomendação:** é o mesmo Frivo, com um **plano "Só Licitações"**. A empresa nova se cadastra e só o módulo de Licitações fica ligado. O sistema de módulos por empresa (`EmpresaModulo`) já faz isso. O menu mostra só Licitações, Pendências e Configurações. Não é outro sistema, nem outro banco, nem outro login.
+**Decidido em 08/12:** não é um sistema à parte. É o **mesmo módulo**, que pode ser vendido e usado sozinho por quem não usa o Frivo, sem contratar o resto (o "plano Só Licitações"). A empresa nova se cadastra e só o módulo de Licitações fica ligado. O sistema de módulos por empresa (`EmpresaModulo`) já faz isso. O menu mostra só Licitações, Pendências e Configurações. Não é outro sistema, nem outro banco, nem outro login.
 
 | Parte | Com o Frivo completo | Sozinho |
 |---|---|---|
@@ -352,3 +359,32 @@ A ordem prioriza o que dá resultado antes, e não a ordem das "quatro dores". P
 11. **BDI e tributos.** Recomendo modelos de BDI por empresa, com as alíquotas do regime **confirmadas pelo contador da Termofrio** antes da fase 4. O sistema não "calcula imposto"; ele usa o percentual que a empresa informa.
 12. **Obras civis da construtora.** A construtora é outra empresa (outro CNPJ) no Frivo ou a mesma? Recomendo **outra empresa no Frivo**, com o módulo ligado, porque cada CNPJ tem seus atestados, certidões e balanços.
 13. **Material para medir.** Peço 10 editais recentes que a Termofrio disputou (ganhos e perdidos), em PDF, para medir a leitura por IA e o custo antes de começar a fase 2. Servem só para teste e não entram em nenhum banco.
+
+---
+
+## Decisões tomadas em 08/12
+
+O Edione aprovou as recomendações da seção F, com três ajustes.
+
+| Nº | Decisão | Como ficou |
+|---|---|---|
+| 1 | Ordem das fases | Como recomendado: fase 1 é Quadro, prazos e Documentos da empresa |
+| 2 | Nome e endereço | Como recomendado: módulo "Licitações", em `/licitacoes`; os testes que proibiam o nome são ajustados na fase 1 |
+| 3 | Cofre de documentos | Como recomendado: "Documentos da empresa", da empresa e não do módulo |
+| 4 | Fontes automáticas | Como recomendado: PNCP e Compras.gov.br; Sistema S e município pequeno à mão |
+| 5 | Leitura por IA | Como recomendado: só ao clicar em Interessa, com teto mensal |
+| 6 | Modelo de IA | Como recomendado: medir com os 10 editais reais antes de fechar |
+| 7 | Ganhou | **Ajustado:** genérico. A pessoa escolhe o que nasce: contrato de manutenção (com PMOC quando couber), obra, serviço avulso (orçamento aprovado e OS), fornecimento ou nada por enquanto. O sistema só preenche; a pessoa confere e salva. No modo sozinho fica o cartão Ganha com o arquivo e os prazos |
+| 8 | Custo e margem | Como recomendado: dono, gerente e financeiro |
+| 9 | Venda separada | **Confirmado nas palavras dele:** não é sistema à parte; é o mesmo módulo, vendido a quem não usa o Frivo e usado sozinho. Vale a regra das pontes e nada de vocabulário de climatização dentro do módulo |
+| — | Certidões | **Ajustado:** manuais por enquanto. Botão Emitir abre o site oficial (federal, FGTS e CNDT fixos; estadual e municipal configuráveis por empresa); a pessoa anexa e informa a validade; o sistema avisa antes de vencer. Sem Serpro e sem emissão automática agora, com o desenho pronto para ligar depois |
+| 10 a 12 | Preço do módulo, BDI, construtora | Como recomendado; o preço é decidido depois da fase 3 e as alíquotas são confirmadas com o contador antes da fase 4 |
+| 13 | Editais para medir | O Edione vai mandar os 10 editais antes da fase 2 |
+
+**Fase 1, como vai ser feita:**
+- PRs pequenos a partir da `master`.
+- Módulo **desligado de fábrica**.
+- SQL só aditivo, em `prisma/sql`.
+- Criar, editar e excluir completos, em 1366 e 390.
+- Permissões da tabela D3.
+- Isolamento por empresa em toda rota.
