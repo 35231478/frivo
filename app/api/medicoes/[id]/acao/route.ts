@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { registrarPedido } from "@/lib/pedido-cliente/server";
 import { acaoMedicaoSchema } from "@/lib/validations";
 import { buildMedicaoPublicUrl } from "@/lib/medicao-helpers";
-import { desfazerContasDaMedicao } from "@/lib/financeiro-server";
+import { ErroCobrancaMedicao, desfazerContasDaMedicao } from "@/lib/financeiro-server";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
 import { motivoNaoEnviar, motivoNaoRegistrarPagamento } from "@/lib/faturamento/fatura";
 import { z } from "zod";
@@ -81,7 +81,12 @@ export async function POST(req: NextRequest, { params }: Params) {
         return NextResponse.json({ erro: "Medição não está aguardando aprovação" }, { status: 400 });
       }
       // Atômico (b): o 2º "Aprovar" simultâneo não passa daqui; a conta nasce uma vez só (núcleo único, D2 no vencimento)
-      const aprovada = await aprovarMedicao(id);
+      // QA-49/50: sem conta a receber, nada é aprovado e o motivo volta para a tela
+      const aprovada = await aprovarMedicao(id).catch((e) => {
+        if (e instanceof ErroCobrancaMedicao) return { erro: e.message };
+        throw e;
+      });
+      if (aprovada && "erro" in aprovada) return NextResponse.json({ erro: aprovada.erro }, { status: 409 });
       if (!aprovada) return NextResponse.json({ erro: "Medição não está aguardando aprovação" }, { status: 409 });
       return NextResponse.json({ ok: true, status: aprovada.status });
     }
@@ -156,6 +161,11 @@ export async function POST(req: NextRequest, { params }: Params) {
       if (travadas.length) {
         const r = travadas[0];
         return NextResponse.json({ erro: `${travadas.map((c) => c.numero).join(", ")} foi renegociada: informe o recebimento na renegociação${r.renegociadaEm ? ` (${r.renegociadaEm.numero})` : ""}. Quitada ela, a fatura fica paga.` }, { status: 409 });
+      }
+      // QA-49: sem nenhuma cobrança (conta ou parcela) a medição não fica paga: o dinheiro não teria onde entrar
+      const cobrancas = await prisma.contaReceber.count({ where: { ...cobrancasDaMedicao(id), excluidaEm: null, status: { not: "CANCELADO" } } });
+      if (!cobrancas) {
+        return NextResponse.json({ erro: "Esta medição não tem conta a receber: o recebimento não teria onde entrar. Cancele a medição e lance de novo." }, { status: 409 });
       }
       const dataPg = a.dataPagamento ? new Date(a.dataPagamento) : new Date();
       // D7 atômico: só marca paga se, neste instante, a aprovação já passou (outra aba pode ter cancelado)

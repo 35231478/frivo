@@ -6,9 +6,9 @@ import { aFaturar, chaveMesBR } from "@/lib/financeiro/a-faturar";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { diaCivilPassou, hojeDiaCivil, inicioMesDiaCivil, partesBR } from "@/lib/fuso";
 import { calcularVencimento } from "@/lib/medicao-helpers";
-import { condCardPeriodoPagar } from "@/lib/listas/filtros";
+import { condCardPeriodoPagar, condVencidaSemAviso } from "@/lib/listas/filtros";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
-import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
+import { saldoPrevisto, STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 import { linhasMedicaoCompleta, rotuloMedicao } from "@/lib/faturamento/fatura";
 import { cancelarParcelas, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { proximoNumero } from "@/lib/numeracao-server";
@@ -37,8 +37,28 @@ export async function gerarContaReceberDaMedicao(medicaoId: string) {
     return await prisma.$transaction((tx) => contaDaMedicao(tx, medicaoId), { timeout: 20_000 });
   } catch (e) {
     if (!ehDuplicada(e)) throw e;
-    return prisma.contaReceber.findFirst({ where: { medicaoId, status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" } });
+    // A corrida de dois "Aprovar": a conta do outro já existe. Sem ela, o P2002 era outra coisa: falha alto (QA-49)
+    const conta = await prisma.contaReceber.findFirst({ where: { medicaoId, status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" } });
+    if (!conta) throw new ErroCobrancaMedicao(MSG_SEM_CONTA);
+    return conta;
   }
+}
+
+/**
+ * QA-49/QA-50: a medição não ganhou a sua conta a receber. Antes, o erro era engolido e a medição seguia aprovada e
+ * "paga" sem dinheiro nenhum no caixa; agora a aprovação para, e a mensagem diz por quê.
+ */
+export class ErroCobrancaMedicao extends Error {}
+const MSG_SEM_CONTA = "A conta a receber desta medição não foi criada. Nada foi aprovado: confira a competência do contrato e tente de novo.";
+
+/**
+ * A cobrança da medição dentro da transação de quem a aprova (aprovar e criar a conta são uma coisa só: se a conta
+ * não nasce, a aprovação também não acontece).
+ */
+export async function cobrarMedicaoNaTransacao(tx: Prisma.TransactionClient, medicaoId: string) {
+  const conta = await contaDaMedicao(tx, medicaoId);
+  if (!conta) throw new ErroCobrancaMedicao(MSG_SEM_CONTA);
+  return conta;
 }
 
 /** Valor que a conta da medição cobra: valor da nota (líquido de desconto) − retenções marcadas */
@@ -240,9 +260,13 @@ async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
   const jaRecebida = await tx.contaReceber.findFirst({ where: { medicaoId } });
   if (jaRecebida) return jaRecebida;
 
+  // QA-49: só a cobrança da competência (Mensal fixo, Fatura única) ocupa o mês do contrato. A Adicional é um serviço
+  // a mais: nem adota a previsão da mensalidade nem leva o mês (refMes/refAno), senão bate na conta da mensalidade
+  const daCompetencia = !!(medicao.contratoId && medicao.mes && medicao.ano && medicao.tipo !== "ADICIONAL");
+
   // Medição mensal de contrato sem conta ligada ainda: ADOTA a previsão da competência
   // (contrato + mês/ano) em vez de criar uma segunda conta para o mesmo mês.
-  if (medicao.contratoId && medicao.mes && medicao.ano) {
+  if (daCompetencia && medicao.contratoId && medicao.mes && medicao.ano) {
     const previsao = await tx.contaReceber.findFirst({
       where: { contratoId: medicao.contratoId, refAno: medicao.ano, refMes: medicao.mes, status: "PREVISTO", medicaoId: null },
     });
@@ -273,16 +297,33 @@ async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
     return conta;
   }
 
+  // A competência já ocupada por outra conta (QA-50: a mensalidade já cobrada): a medição cobraria o mês em dobro.
+  // Conta viva = recusa alto. Conta cancelada ou excluída = a medição cobra numa conta sem o mês (o índice único do
+  // banco não deixa duas contas na mesma competência), com o registro do porquê.
+  let ocupaMes = daCompetencia;
+  let canceladaAntes: string | null = null;
+  if (daCompetencia) {
+    const ocupada = await tx.contaReceber.findFirst({
+      where: { contratoId: medicao.contratoId!, refAno: medicao.ano!, refMes: medicao.mes! },
+      select: { numero: true, status: true, excluidaEm: true, contrato: { select: { numero: true } } },
+    });
+    if (ocupada && ocupada.status !== "CANCELADO" && !ocupada.excluidaEm) {
+      const competencia = `${String(medicao.mes).padStart(2, "0")}/${medicao.ano}`;
+      throw new ErroCobrancaMedicao(`A competência ${competencia} do contrato ${ocupada.contrato?.numero ?? ""} já foi cobrada na conta ${ocupada.numero}. Nada foi aprovado: cancele esta medição ou, para cobrar um serviço a mais, faça uma medição Adicional.`);
+    }
+    if (ocupada) { ocupaMes = false; canceladaAntes = ocupada.numero; }
+  }
+
   const numero = await proximoNumeroContaReceber(medicao.empresaId, tx);
 
-  return tx.contaReceber.create({
+  const criada = await tx.contaReceber.create({
     data: {
       empresaId: medicao.empresaId,
       clienteId: medicao.clienteId,
       medicaoId: medicao.id,
       contratoId: medicao.contratoId ?? null,
-      refMes: medicao.contratoId ? medicao.mes : null,
-      refAno: medicao.contratoId ? medicao.ano : null,
+      refMes: ocupaMes ? medicao.mes : null,
+      refAno: ocupaMes ? medicao.ano : null,
       numero,
       descricao: medicao.descricao || `Medição ${medicao.numero}`,
       valor,
@@ -291,6 +332,15 @@ async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
       clienteCnpj: medicao.cliente?.cpfCnpj ?? null,
     },
   });
+  if (canceladaAntes) {
+    await tx.contaReceberEvento.create({
+      data: {
+        empresaId: medicao.empresaId, contaReceberId: criada.id, tipo: "CRIADA",
+        detalhe: `Cobrança da ${rotuloMedicao(medicao).replace(/^\S/, (c) => c.toLowerCase())}. A conta ${canceladaAntes} desta competência (${String(medicao.mes).padStart(2, "0")}/${medicao.ano}) estava cancelada.`,
+      },
+    });
+  }
+  return criada;
 }
 
 /**
@@ -885,7 +935,6 @@ export async function resumoFinanceiro(empresaId: string) {
   const fimMes = new Date(inicioMesDiaCivil(agora, 1).getTime() - 1);
   const hojeIni = hojeDiaCivil(agora);
   const hojeFim = new Date(hojeDiaCivil(agora, 1).getTime() - 1);
-  const tresDias = hojeDiaCivil(agora, -3);
 
   // Marca contas vencidas (receber e pagar)
   await marcarContasReceberVencidas(empresaId);
@@ -915,27 +964,25 @@ export async function resumoFinanceiro(empresaId: string) {
     prisma.contaPagar.count({ where: { empresaId, status: { in: naoPago }, dataVencimento: { gte: hojeIni, lte: hojeFim } } }),
   ]);
 
-  // Vencidas há +3 dias sem notificação (receber)
-  const semNotificacao = await prisma.contaReceber.count({
-    where: { empresaId, status: "ATRASADO", dataVencimento: { lt: tresDias }, notificacaoEnviadaEm: null },
-  });
-
-  // Série de 6 meses (entradas recebidas x saídas pagas)
-  const meses: { mes: string; ref: string; entradas: number; saidas: number }[] = [];
-  for (let i = 5; i >= 0; i--) {
-    const ini = inicioMesDiaCivil(agora, -i);
-    const fim = new Date(inicioMesDiaCivil(agora, -i + 1).getTime() - 1);
-    const [ent, sai] = await Promise.all([
-      recebidoNoPeriodo(empresaId, { gte: ini, lte: fim }),
-      prisma.pagamentoContaPagar.aggregate({ where: { contaPagar: { empresaId }, dataPagamento: { gte: ini, lte: fim }, ...PAGAMENTO_VALENDO }, _sum: { valor: true } }),
-    ]);
-    meses.push({
-      mes: formatarData(ini, "MMM"),
-      ref: formatarData(ini, "yyyy-MM"), // o ano e o nome completo no gráfico (lib/financeiro/grafico-meses)
-      entradas: ent.valor,
-      saidas: Number(sai._sum.valor ?? 0),
-    });
-  }
+  // Série de 6 meses (entradas recebidas x saídas pagas): FIN-14, os 6 meses de uma vez (antes, um mês por vez),
+  // junto com as vencidas sem aviso (FIN-12: a mesma condição do filtro da lista que o alerta abre)
+  const [semNotificacao, meses] = await Promise.all([
+    prisma.contaReceber.count({ where: { empresaId, excluidaEm: null, ...condVencidaSemAviso(agora) } }),
+    Promise.all([5, 4, 3, 2, 1, 0].map(async (i) => {
+      const ini = inicioMesDiaCivil(agora, -i);
+      const fim = new Date(inicioMesDiaCivil(agora, -i + 1).getTime() - 1);
+      const [ent, sai] = await Promise.all([
+        recebidoNoPeriodo(empresaId, { gte: ini, lte: fim }),
+        prisma.pagamentoContaPagar.aggregate({ where: { contaPagar: { empresaId }, dataPagamento: { gte: ini, lte: fim }, ...PAGAMENTO_VALENDO }, _sum: { valor: true } }),
+      ]);
+      return {
+        mes: formatarData(ini, "MMM"),
+        ref: formatarData(ini, "yyyy-MM"), // o ano e o nome completo no gráfico (lib/financeiro/grafico-meses)
+        entradas: ent.valor,
+        saidas: Number(sai._sum.valor ?? 0),
+      };
+    })),
+  ]);
 
   const num = (v: any) => Number(v ?? 0);
   // Opção A (P3): os orçamentos aprovados "a faturar" do mês (sem conta desde a P2) entram na previsão
@@ -957,7 +1004,8 @@ export async function resumoFinanceiro(empresaId: string) {
     vencidoReceber: { valor: saldoDoAgregado(vencidoReceber), qtd: vencidoReceber._count },
     aPagarMes: { valor: totalAPagarMes, qtd: aPagarMesAgg._count },
     pagasVencidas: { valor: num(pagasVencidas._sum?.saldoRestante), qtd: pagasVencidas._count },
-    saldoPrevisto: totalAReceberMes - totalAPagarMes,
+    // FIN-10: a mesma regra do Saldo previsto do Fluxo de caixa (lib/financeiro/fluxo-caixa)
+    saldoPrevisto: saldoPrevisto({ aReceber: contasAReceberMes, atrasado: 0, aFaturar: faturar.valor, aPagar: totalAPagarMes }),
     meses,
     alertas: {
       vencemHoje: vencemHojeReceber + vencemHojePagar,
