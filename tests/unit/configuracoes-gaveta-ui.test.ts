@@ -146,6 +146,22 @@ describe("abas e cartões", () => {
   it("?secao negada: aviso com o nome do item", async () => {
     await montar({ secaoNegada: "usuarios" });
     expect($("[data-secao-negada]")?.textContent).toContain("(Usuários)");
+    expect($("[data-motivo='perfil']")).not.toBeNull();
+    expect($("[data-motivo='modulo']")).toBeNull();
+  });
+
+  it("QA-53: o que falta é o módulo, não o perfil: diz Módulo desligado e leva a Módulos", async () => {
+    await montar({ secaoNegada: "whatsapp", moduloDesligado: { nome: "Atendimento", hrefModulos: "/configuracoes?secao=modulos" } });
+    const aviso = $("[data-secao-negada]")!;
+    expect(aviso.textContent).toContain("Módulo desligado: Atendimento");
+    expect(aviso.textContent).not.toContain("Seu perfil");
+    expect($("[data-atalho-modulos]")?.getAttribute("href")).toBe("/configuracoes?secao=modulos");
+  });
+
+  it("QA-53: sem acesso a Módulos, avisa sem o atalho", async () => {
+    await montar({ secaoNegada: "whatsapp", moduloDesligado: { nome: "Atendimento", hrefModulos: null } });
+    expect($("[data-motivo='modulo']")).not.toBeNull();
+    expect($("[data-atalho-modulos]")).toBeNull();
   });
 });
 

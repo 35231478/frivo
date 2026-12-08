@@ -61,7 +61,7 @@ export function InstallBanner() {
   if (!visivel) return null;
 
   return (
-    <div className="lg:hidden flex items-center gap-3 bg-acento-claro text-ink border-b border-surface-border px-4 py-2.5">
+    <div className="lg:hidden print:hidden flex items-center gap-3 bg-acento-claro text-ink border-b border-surface-border px-4 py-2.5">
       <span className="text-sm flex-1 inline-flex items-center gap-2"><Smartphone className="w-4 h-4 text-acento shrink-0" aria-hidden /> Instale o Frivo no seu celular</span>
       <button
         type="button"

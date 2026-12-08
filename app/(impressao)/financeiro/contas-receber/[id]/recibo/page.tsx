@@ -4,10 +4,10 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { CabecalhoEmpresa } from "@/components/relatorio/cabecalho-relatorio";
+import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { BotaoImprimir } from "@/components/compras/botao-imprimir";
 import { formatarCpfCnpj, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
-import { hrefContaReceber, origemComLink, valorPorExtenso } from "@/lib/financeiro/conta-receber-gestao";
+import { descricaoSemPagador, hrefContaReceber, origemComLink, valorPorExtenso } from "@/lib/financeiro/conta-receber-gestao";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { auth } from "@/lib/auth";
 import { metadataImpressaoRecibo } from "@/lib/impressao/titulo-arquivo-server";
@@ -73,27 +73,32 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
       <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:min-h-0 print:bg-white print:py-0">
         <div className="print-hide max-w-3xl mx-auto mb-3 px-3 sm:px-0">{voltar}</div>
         <div className="max-w-3xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-recibo={conta.numero}>
-          <CabecalhoEmpresa empresa={empresa} titulo="Recibo" numero={conta.numero} />
+          {/* DOC-61/09: o cabeçalho único dos documentos (título em caixa alta, número com o rótulo e a data de emissão) */}
+          <CabecalhoDocumento empresa={empresa} rotulo="Recibo" numero={conta.numero} titulo="Recibo" />
           <div className="py-8 space-y-6 text-ink">
             <p className="text-right text-2xl font-bold" data-recibo-valor>{formatarMoeda(valor)}</p>
             <p className="text-base leading-relaxed" data-recibo-texto>
               Recebemos de <strong>{pagador}</strong>{doc ? `, CPF/CNPJ ${formatarCpfCnpj(doc)},` : ","} a importância de{" "}
-              <strong>{formatarMoeda(valor)}</strong> ({valorPorExtenso(valor)}), referente a {conta.descricao}
+              {/* DOC-62: "referente a: {descrição}", sem repetir o pagador no fim da descrição */}
+              <strong>{formatarMoeda(valor)}</strong> ({valorPorExtenso(valor)}), referente a: {descricaoSemPagador(conta.descricao, [pagador, conta.cliente.nome])}
               {origem ? ` (${origem.rotulo})` : ""}.
             </p>
-            <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            {/* DOC-60: sem a conta bancária (o nome é interno: "Conta principal") */}
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
               <div><dt className="text-ink-muted">Data do recebimento</dt><dd className="font-medium">{formatarData(recebidoEm)}</dd></div>
               <div><dt className="text-ink-muted">Forma de pagamento</dt><dd className="font-medium">{conta.formaPagamento ? LABELS_FORMA_PAGAMENTO[conta.formaPagamento] : "—"}</dd></div>
-              <div><dt className="text-ink-muted">Conta</dt><dd className="font-medium">{conta.contaBancaria?.nome ?? conta.banco ?? "—"}</dd></div>
             </dl>
             <p className="text-sm">Para clareza, firmamos o presente recibo.</p>
             <p className="text-sm">{cidade}{formatarData(recebidoEm, "dd 'de' MMMM 'de' yyyy")}.</p>
-            <div className="pt-12 flex flex-col items-center text-sm">
+            {/* DOC-61: quem assina o recibo é a razão social */}
+            <div className="pt-12 flex flex-col items-center text-sm" data-recibo-assinatura>
               <div className="w-72 max-w-full border-t border-ink" />
-              <p className="font-semibold mt-1">{empresa.nomeFantasia ?? empresa.nome}</p>
+              <p className="font-semibold mt-1">{empresa.nome}</p>
               <p className="text-ink-muted">CNPJ {formatarCpfCnpj(empresa.cnpj)}</p>
             </div>
           </div>
+          {/* DOC-61/09: o rodapé único dos documentos */}
+          <div data-recibo-rodape><RodapeDocumento empresa={empresa}>Recibo Nº {conta.numero}</RodapeDocumento></div>
         </div>
         <BotaoImprimir />
       </div>

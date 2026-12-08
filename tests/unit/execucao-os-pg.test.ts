@@ -322,7 +322,7 @@ describe.skipIf(!URL_PG)("execução da OS por equipamento (PostgreSQL real)", (
     expect(b.resumoChecklist).toEqual({ ok: 2, atencao: 1, naoSeAplica: 0, medicoes: 0 });
     expect(b.fotos.map((f) => [f.url, f.legenda])).toEqual([[FOTO_PNG, "Limpeza dos filtros"], [FOTO_PNG, "Medição de corrente do compressor"]]);
     expect(b.observacoes).toEqual(["Dreno parcialmente obstruído — limpo."]);
-    expect(dados.resultado.texto).toBe("Concluída · 1 de 3 equipamentos atendido · 1 de 2 atividades concluída");
+    expect(dados.resultado.texto).toBe("1 de 3 equipamentos atendido · 1 de 2 atividades concluída");
     expect(dados.equipamentos.some((x) => x.id === "eqI")).toBe(false); // nunca "todos os da unidade"
 
     // Relatórios gerados na conclusão (link antigo: geral e por atividade) — também só o atendido

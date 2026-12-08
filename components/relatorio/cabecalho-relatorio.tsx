@@ -1,4 +1,4 @@
-import { formatarCpfCnpj, formatarTelefone , comparaNatural } from "@/lib/utils";
+import { formatarCpfCnpj, comparaNatural } from "@/lib/utils";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import type { PmocDaOs, RtRelatorio } from "@/lib/pmoc-rt-relatorio";
 import { rotuloDocumento } from "@/lib/documento";
@@ -58,37 +58,7 @@ export function enderecoStr(e: { endereco?: string | null; numero?: string | nul
   return p.join(" — ");
 }
 
-export function CabecalhoEmpresa({ empresa, titulo, numero, subtitulo }: { empresa: EmpresaInfo; titulo: string; numero: string; subtitulo?: string }) {
-  return (
-    <>
-      <div className="flex items-start justify-between gap-6 pb-5 border-b-2 border-primary-500">
-        <div className="flex items-start gap-4 flex-1 min-w-0">
-          {empresa.logo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={empresa.logo} alt={empresa.nome} className="w-20 h-20 object-contain rounded-lg border border-surface-border" />
-          ) : (
-            <div className="w-20 h-20 rounded-lg bg-acento flex items-center justify-center text-white font-display text-2xl font-bold">
-              {empresa.nome.slice(0, 2).toUpperCase()}
-            </div>
-          )}
-          <div className="min-w-0">
-            <h1 className="text-lg font-bold text-ink">{empresa.nomeFantasia ?? empresa.nome}</h1>
-            <p className="text-xs text-ink-muted">CNPJ {formatarCpfCnpj(empresa.cnpj)}</p>
-            {enderecoStr(empresa) && <p className="text-xs text-ink-muted mt-0.5">{enderecoStr(empresa)}</p>}
-            <p className="text-xs text-ink-muted mt-0.5">
-              {empresa.telefone && `Tel: ${formatarTelefone(empresa.telefone)}`}{empresa.email && ` · ${empresa.email}`}
-            </p>
-          </div>
-        </div>
-        <div className="text-right shrink-0">
-          <p className="font-mono text-xl font-bold text-primary-600">{numero}</p>
-          {subtitulo && <p className="text-xs text-ink-muted">{subtitulo}</p>}
-        </div>
-      </div>
-      <h2 className="text-center text-base font-bold tracking-wide text-ink my-5">{titulo}</h2>
-    </>
-  );
-}
+// DOC-09: o cabeçalho e o rodapé dos documentos são os únicos de components/documento/timbre-empresa
 
 /**
  * Cliente (com o rótulo CPF ou CNPJ conforme o caso) e contrato/RT. `localizacao` (R4, relatório da atividade): a

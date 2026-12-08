@@ -101,20 +101,23 @@ describe("Perfil novo (PR B): faixa, grupos e linhas que abrem a sua tela", () =
   const linha = (id: string) => $(`[data-linha-perfil='${id}']`);
   const valor = (id: string) => texto(linha(id)?.querySelector("[data-valor-linha]") ?? null);
 
-  it("faixa do alto: a mesma foto (ou as iniciais), com nome, função e empresa (por peso, sem '·') e o estado do aparelho", async () => {
+  it("faixa do alto: a mesma foto (ou as iniciais), com nome, função e empresa (por peso, sem '·'); o estado do aparelho fica só no topo (P-24)", async () => {
     await abrirApp(usuario({ avatar: FOTO }), "?ver=perfil");
     expect($("[data-avatar-perfil] img")!.getAttribute("src")).toBe(FOTO);
     const faixa = $("[data-faixa-perfil]")!;
-    expect(texto(faixa)).toContain("João Silva");
+    expect(texto(faixa)).toBe("João SilvaTécnicoClima Total");
     expect(texto($("[data-cargo-perfil] [data-cargo]"))).toBe("Técnico");
     expect(texto($("[data-cargo-perfil] [data-empresa]"))).toBe("Clima Total");
     expect(texto(faixa)).not.toContain("·");
-    expect($("[data-estado-aparelho]")!.getAttribute("data-estado-aparelho")).toBeTruthy();
-    // Estado sem pílula: ponto de cor e rótulo em texto simples
-    expect($("[data-estado-aparelho]")!.className).not.toMatch(/rounded-full|\bbg-/);
-    expect($("[data-estado-aparelho] [data-ponto-estado]")).toBeTruthy();
+    // P-24 (g4-28): sem ponto, rótulo nem hora da sincronização na faixa; o ícone do topo mostra o mesmo estado
+    expect($("[data-estado-aparelho]")).toBeNull();
+    expect(faixa.querySelector("[data-ponto-estado]")).toBeNull();
+    expect($("[data-hora-sync]")).toBeNull();
+    expect($("[data-topo-app] [data-sync]")!.getAttribute("data-sync")).toBeTruthy();
     expect(texto(faixa)).not.toContain("joao@clima.com"); // o e-mail de login fica em Meus dados
-    expect(faixa.className).toContain("touch-target");
+    // A faixa não é mais botão (não abre nada): a Sincronização tem a linha dela
+    expect(faixa.tagName).toBe("SECTION");
+    expect(faixa.querySelector("button, a, svg")).toBeNull();
     act(() => root.unmount()); document.body.innerHTML = "";
     await abrirApp(usuario(), "?ver=perfil");
     expect($("[data-avatar-perfil] img")).toBeNull();
@@ -127,7 +130,7 @@ describe("Perfil novo (PR B): faixa, grupos e linhas que abrem a sua tela", () =
     // Avisos tem a linha dela sempre, mesmo sem push neste teste (aí a tela explica)
     expect(grupos()).toEqual([
       ["Meu dinheiro", ["Despesas", "Dados de pagamento"]],
-      ["Conta", ["Meus dados", "Minha assinatura", "Avisos", "App de rota"]],
+      ["Conta", ["Meus dados", "Minha assinatura", "Avisos", "App de rota", "Sincronização"]],
     ]);
     expect(texto()).not.toMatch(/checklist/i);
     expect(texto()).not.toContain("Meu trabalho");
@@ -178,17 +181,20 @@ describe("Perfil novo (PR B): faixa, grupos e linhas que abrem a sua tela", () =
     }));
     await abrirApp(usuario(), "?ver=perfil");
     await esperarAte(() => !!valor("avisos"), "estado dos avisos neste aparelho");
-    expect(grupos().find(([g]) => g === "Conta")![1]).toEqual(["Meus dados", "Minha assinatura", "Avisos", "App de rota"]);
+    expect(grupos().find(([g]) => g === "Conta")![1]).toEqual(["Meus dados", "Minha assinatura", "Avisos", "App de rota", "Sincronização"]);
     expect(["Ligados", "Desligados", "Bloqueados", "Instalar o app", "Sem suporte"]).toContain(valor("avisos"));
     await clicar(linha("avisos"));
     expect(window.location.search).toBe("?ver=perfil&sec=avisos");
     expect(texto($("[data-topo-subtela] h1"))).toBe("Avisos");
   });
 
-  it("tocar na faixa abre a Sincronização (com voltar para o Perfil)", async () => {
+  it("P-24: a linha Sincronização (em Conta, sem valor) abre a Sincronização (com voltar para o Perfil)", async () => {
     await abrirApp(usuario(), "?ver=perfil");
-    await clicar($("[data-faixa-perfil]"));
+    expect(texto(linha("sincronizacao"))).toBe("Sincronização");
+    expect(linha("sincronizacao")!.querySelector("[data-valor-linha]")).toBeNull();
+    await clicar(linha("sincronizacao"));
     expect(window.location.search).toBe("?ver=perfil&sec=sincronizacao");
+    expect(texto($("[data-topo-subtela] h1"))).toBe("Sincronização");
     expect($("[data-painel-sync]")).toBeTruthy();
     await clicar($("[data-voltar-subtela]"));
     expect($("[data-faixa-perfil]")).toBeTruthy();

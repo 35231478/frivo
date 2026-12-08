@@ -28,6 +28,7 @@ import { MSG_MOTIVO, FILTRO_ORCAMENTO_A_FAZER, camposDoPedidoDoTecnico } from "@
 import { fimDoDiaUtil } from "@/lib/atendimento/prazo";
 import { escopoDoSino } from "@/lib/alertas/sino";
 import { whereOrdens } from "@/lib/listas/filtros";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
@@ -208,7 +209,7 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
     expect(p.prazoEm.toISOString()).toBe(fimDoDiaUtil(p.criadoEm, 2).toISOString());
     // e-mail: a gestora (ADMIN) e a vendedora (Orçamentos › Criar); nunca quem só vê OS, o técnico, o inativo ou a outra empresa
     expect(h.emails.map((e) => e.para).sort()).toEqual(["ana@x.test", "bia@x.test"]);
-    expect(h.emails[0].assunto).toBe(`Orçamento a fazer: OS ${vistoria.numero} · Hospital Santa Luzia`);
+    expect(h.emails[0].assunto).toBe(`Orçamento a fazer: ${rotuloDaOs(vistoria.numero)} · Hospital Santa Luzia`);
     expect(h.emails[0].html).toContain(`/ordens/${vistoria.os}`);
     expect(p.avisoEm).not.toBeNull();
   });
@@ -391,7 +392,7 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
     const r1 = await srv.processarAvisosPendencias(depois);
     expect(r1.vencidas).toBe(1); // só a do técnico continua aberta
     expect(h.emails.map((e) => e.para).sort()).toEqual(["ana@x.test", "bia@x.test"]);
-    expect(h.emails[0].assunto).toMatch(/^Prazo vencido: orçamento da OS /);
+    expect(h.emails[0].assunto).toMatch(/^Prazo vencido: orçamento da OS-\d+ · /); // QA-17: sem "OS OS-"
     h.emails = [];
     expect(await srv.processarAvisosPendencias(depois)).toEqual({ novas: 0, vencidas: 0 });
     expect(h.emails).toHaveLength(0);

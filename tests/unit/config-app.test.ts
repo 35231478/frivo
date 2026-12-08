@@ -28,6 +28,7 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
       umDispositivo: true,
       cadastrarEquipamento: true, // cadastro de equipamento em campo: nasce LIGADO
       desvincularEquipamento: true, // T5: desvincular da OS o equipamento vinculado em campo: nasce LIGADO
+      anteriorOutrasOs: true, // P-08: o "Atendimento anterior" procura também em outras OS da unidade: nasce LIGADO
       avisarCliente: true, // "A caminho" / "Cheguei": nasce LIGADO
       oQueLevar: true, // "O que levar" (materiais previstos): nasce LIGADO
       rastrearLocalizacao: false, // mapa dos técnicos: dado sensível, nasce DESLIGADO
@@ -59,9 +60,9 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
     });
   });
 
-  it("SELECT_CONFIG_APP cobre exatamente as 24 colunas app* (+ a regra das notificações, a do primeiro acesso e os locais da externa)", () => {
+  it("SELECT_CONFIG_APP cobre exatamente as 25 colunas app* (+ a regra das notificações, a do primeiro acesso e os locais da externa)", () => {
     expect(Object.keys(SELECT_CONFIG_APP).sort()).toEqual([
-      "appAlertaAndamentoHoras", "appAvisarCliente", "appCadastrarEquipamento", "appConclusaoObrigatoria", "appCorrigirEquipamento", "appDesvincularEquipamento", "appEsconderValores", "appExibirContatosCliente", "appExibirDadosCliente",
+      "appAlertaAndamentoHoras", "appAnteriorOutrasOs", "appAvisarCliente", "appCadastrarEquipamento", "appConclusaoObrigatoria", "appCorrigirEquipamento", "appDesvincularEquipamento", "appEsconderValores", "appExibirContatosCliente", "appExibirDadosCliente",
       "appExigirLocalizacao", "appFotoSomenteCamera", "appFotosGeraisLimite", "appLancarDespesas", "appLocaisExterna", "appMarcaDagua", "appMarcaDaguaCoordenadas",
       "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appMedirUso", "appOQueLevar", "appOsSimultaneas", "appPerguntarPresentes", "appPrimeiroAcesso", "appPushRegras", "appRaioChegadaM", "appRastrearLocalizacao", "appSituacaoEquipamento", "appUmDispositivo",
     ]);
@@ -95,8 +96,9 @@ describe("normalizarConfigApp", () => {
 
 describe("configAppParaPayload (ida e volta)", () => {
   it("round-trip: payload normalizado volta ao mesmo ConfigApp", () => {
-    const c: ConfigApp = { ...CONFIG_APP_PADRAO, esconderValores: false, fotoSomenteCamera: true, marcaDaguaEndereco: true };
+    const c: ConfigApp = { ...CONFIG_APP_PADRAO, esconderValores: false, fotoSomenteCamera: true, marcaDaguaEndereco: true, anteriorOutrasOs: false };
     const payload = configAppParaPayload(c);
+    expect(payload.appAnteriorOutrasOs).toBe(false); // P-08: a empresa que desliga continua desligada na volta
     expect(payload.appEsconderValores).toBe(false);
     expect(payload.appFotoSomenteCamera).toBe(true);
     expect(payload.appMarcaDaguaEndereco).toBe(true);

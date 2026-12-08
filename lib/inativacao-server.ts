@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { orcamentoJaFaturado } from "@/lib/faturamento-os";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 import { avisosInativarCliente, avisosInativarContato, avisosInativarEndereco, bloqueioInativarEndereco } from "@/lib/cadastros/regras-arquivar";
 
 /**
@@ -79,7 +80,7 @@ export async function impactoOrcamento(id: string, empresaId: string): Promise<I
   const osAtivas = o.ordensServico.map((v) => v.ordemServico).filter((os) => os.status !== "CANCELADA");
   if (o.status === "APROVADO" && osAtivas.length) {
     return {
-      bloqueio: `Este orçamento foi aprovado e está em execução na(s) OS ${lista(osAtivas.map((os) => os.chamadoNumero ?? os.numero))}. Desvincule o orçamento na aba Orçamentos da OS (ou cancele a OS) antes de cancelá-lo.`,
+      bloqueio: `Este orçamento foi aprovado e está em execução na(s) ${lista(osAtivas.map((os) => rotuloDaOs(os.chamadoNumero ?? os.numero)))}. Desvincule o orçamento na aba Orçamentos da OS (ou cancele a OS) antes de cancelá-lo.`,
       avisos,
     };
   }
@@ -87,7 +88,7 @@ export async function impactoOrcamento(id: string, empresaId: string): Promise<I
   if (o.status === "APROVADO") avisos.push(`O cliente já aprovou este orçamento${o.assinadoEm ? ` em ${formatarData(o.assinadoEm)}` : ""}. Ao cancelar, o link público passa a mostrar "cancelado".`);
   else if (o.status === "ENVIADO") avisos.push(`Ele já foi enviado ao cliente: o link público passa a mostrar "cancelado" e os lembretes automáticos param.`);
   if (previstas.length) avisos.push(`A previsão ${lista(previstas.map((c) => `${c.numero} (${formatarMoeda(Number(c.valor))})`))} no Contas a Receber é cancelada junto.`);
-  if (osAtivas.length) avisos.push(`Está vinculado à(s) OS ${lista(osAtivas.map((os) => os.chamadoNumero ?? os.numero))}. O vínculo é mantido (aparece como cancelado na OS).`);
+  if (osAtivas.length) avisos.push(`Está vinculado à(s) ${lista(osAtivas.map((os) => rotuloDaOs(os.chamadoNumero ?? os.numero)))}. O vínculo é mantido (aparece como cancelado na OS).`);
   if (o.pedidosCompra.length) avisos.push(`Tem ${plural(o.pedidosCompra.length, "pedido de compra", "pedidos de compra")} vinculado(s) (${lista(o.pedidosCompra.map((p) => p.numero))}) — eles não são cancelados automaticamente.`);
   return { bloqueio: null, avisos, previstasACancelar: previstas.map((c) => c.id) };
 }

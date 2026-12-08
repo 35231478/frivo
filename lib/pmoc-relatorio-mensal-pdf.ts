@@ -55,7 +55,7 @@ function rosto(d: Desenho, r: RelatorioMensal, logo: PDFImage | null) {
     d.escrever(rotulo.toUpperCase(), cx + 10, d.y + 36, { tamanho: 7, fonte: d.negrito, cor: C.apoio });
   });
   d.y += 66;
-  d.paragrafo(r.resumoMes, { tamanho: 10, depois: 4 });
+  // DOC-84: os números do mês já estão nos cartões; fica só o acumulado do plano
   d.paragrafo(r.resumoAcumulado, { tamanho: 9, cor: C.apoio, depois: 4 });
 }
 
@@ -66,10 +66,10 @@ function manutencoes(d: Desenho, r: RelatorioMensal) {
     d.paragrafo("O cronograma não previu manutenção neste mês.", { cor: C.apoio });
     return;
   }
-  d.paragrafo("Cada linha é um equipamento numa manutenção do cronograma. A situação é a registrada até a emissão deste relatório.", { tamanho: 9, cor: C.apoio, depois: 6 });
+  d.y += 2; // DOC-84: sem a frase que explica a tabela
   d.tabela(
     [{ titulo: "Data", largura: 62 }, { titulo: "Equipamento", largura: 170, negrito: true }, { titulo: "Serviço", largura: 120 }, { titulo: "OS", largura: 60 },
-      { titulo: "Situação", largura: 130 }, { titulo: "Atendimento e observação", largura: d.util - 542 }],
+      { titulo: "Situação", largura: 130 }, { titulo: "Técnico e observação", largura: d.util - 542 }],
     r.manutencoes.map((m) => [m.data, m.equipamento, m.servico, m.os, m.situacao, m.atendimento || "—"]),
     { links: r.manutencoes.map((m) => [null, null, null, m.osHref]) },
   );

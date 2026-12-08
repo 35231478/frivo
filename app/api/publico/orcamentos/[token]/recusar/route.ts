@@ -8,7 +8,7 @@ import { avisarResponsavel, registrarEvento } from "@/lib/orcamentos/ciclo-serve
 
 const recusaSchema = z.object({
   nome: z.string().trim().min(3, "Informe seu nome.").max(120),
-  motivo: z.string().trim().min(MOTIVO_RECUSA_MIN, "Conte o motivo da recusa.").max(MOTIVO_RECUSA_MAX, "Motivo muito longo."),
+  motivo: z.string().trim().min(MOTIVO_RECUSA_MIN, "Informe o motivo da recusa.").max(MOTIVO_RECUSA_MAX, "Motivo muito longo."),
 });
 
 /**
