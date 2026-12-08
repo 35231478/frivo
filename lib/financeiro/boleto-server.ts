@@ -127,9 +127,10 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
   return { conta: emitida, email };
 }
 
-const SELECAO_EMITIDA = { id: true, boletoId: true, boletoNossoNumero: true, boletoCodigoBarras: true, boletoLinhaDigitavel: true, boletoEmitidoEm: true, boletoVencimento: true } as const;
+const SELECAO_EMITIDA = { id: true, boletoId: true, boletoNossoNumero: true, boletoCodigoBarras: true, boletoLinhaDigitavel: true, boletoPixCopiaECola: true, boletoEmitidoEm: true, boletoVencimento: true } as const;
 const dadosDoBoletoEmitido = (b: BoletoEmitido, vencimento: string) => ({
   boletoId: b.codigoSolicitacao, boletoNossoNumero: b.nossoNumero, boletoCodigoBarras: b.codigoBarras, boletoLinhaDigitavel: b.linhaDigitavel,
+  boletoPixCopiaECola: b.pixCopiaECola,
   boletoStatus: "EMITIDO" as const, boletoEmitidoEm: new Date(), boletoVencimento: new Date(vencimento),
 });
 
@@ -201,8 +202,9 @@ export async function alterarVencimentoDoBoleto(empresaId: string, contaId: stri
         status: statusReceberPeloVencimento(conta.status, nova),
         ...(codigos?.linhaDigitavel ? { boletoLinhaDigitavel: codigos.linhaDigitavel } : {}),
         ...(codigos?.codigoBarras ? { boletoCodigoBarras: codigos.codigoBarras } : {}),
+        ...(codigos?.pixCopiaECola ? { boletoPixCopiaECola: codigos.pixCopiaECola } : {}),
       },
-      select: { id: true, status: true, dataVencimento: true, boletoVencimento: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true },
+      select: { id: true, status: true, dataVencimento: true, boletoVencimento: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true },
     });
     await registrarEventoCR({
       empresaId, contaReceberId: contaId, tipo: "BOLETO_VENCIMENTO",
