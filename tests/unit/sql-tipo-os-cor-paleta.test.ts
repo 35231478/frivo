@@ -127,8 +127,10 @@ describe.skipIf(!URL)("SQL P-14: cor do tipo de OS na paleta (PostgreSQL real)",
       WHERE (to_jsonb(t) - 'cor') IS DISTINCT FROM (to_jsonb(c) - 'cor')`)).toBe("0");
     expect(sql(`SELECT count(*) FROM "tipos_os"`)).toBe(String(esperado.size));
     expect(sql(`SELECT "cor" FROM "tipos_os" WHERE "id" IN ('fInst', 'fVis', 'fPet') ORDER BY "id"`)).toBe("#3b82f6\n#0E7490\n#8b5cf6");
+    // quantas vezes cada uma entrou (o #00ffff está na grade e nas avulsas)
     for (const c of ["red", "", "#12", "#5a8060", "#00ffff"]) {
-      expect(sql(`SELECT count(*) FROM "tipos_os" WHERE "empresa_id" = 'e2' AND "cor" = '${c}'`), c).toBe("1");
+      const vezes = [...GRADE, ...AVULSAS].filter((x) => x === c).length;
+      expect(sql(`SELECT count(*) FROM "tipos_os" WHERE "empresa_id" = 'e2' AND "cor" = '${c}'`), c).toBe(String(vezes));
     }
   });
 
