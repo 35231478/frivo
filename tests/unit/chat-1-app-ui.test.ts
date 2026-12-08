@@ -10,7 +10,8 @@
  *    em laço;
  *  - o contador do Chat na barra vem de `naoLidas` do tempo real (sem baixar a conversa, que marcaria como lida);
  *  - sem sinal: a conversa guardada no aparelho, com o aviso; escrever vai para a fila;
- *  - a etiqueta abre a execução da OS ("Abrir a OS"); dentro da OS, "Abrir no Chat" leva à conversa;
+ *  - a etiqueta abre a execução da OS ("Abrir a OS"); dentro da OS, o "Comentários" leva à conversa já filtrada na OS
+ *    (P-09) e o voltar volta para a OS;
  *  - nada de "você"; lerVista/urlDaVista com ver=chat (o endereço do push).
  */
 import "fake-indexeddb/auto";
@@ -202,7 +203,8 @@ async function abrirVistas(endereco: string, config = CONFIG_APP_PADRAO) {
   function Vistas() {
     const v = useVista();
     if (!v) return null;
-    if (v.ver === "chat") return createElement(VistaChat);
+    // Como na casca do app (app-tecnico.tsx): a conversa, a atividade de origem e o "aberto pelo Comentários" (P-09)
+    if (v.ver === "chat") return createElement(VistaChat, { key: `${v.c ?? ""}${v.daOs ? "|os" : ""}`, c: v.c, a: v.a, daOs: v.daOs });
     if (v.ver === "os") return createElement(VistaOs, { key: v.a, atividadeId: v.a, equipamentoId: v.e });
     if (v.ver === "perfil") return createElement(PerfilTecnico, { perfilInicial: {} as never });
     return createElement("div", { "data-vista": v.ver });
@@ -428,9 +430,9 @@ describe("a recusa da OS que não é dele (o print do Zé em Perfil › Sincroni
     await motor.registrar([{ tipo: "resposta", atividadeId: "aA", equipamentoId: "eqA", itemId: "i2", dados: { status: "OK" } }] as NovaOperacao[]);
     const { irPara } = await import("@/components/tecnico/contexto");
     await act(async () => { irPara({ ver: "perfil" }); });
-    // PR B: a Sincronização é uma tela do Perfil — abre pela faixa do alto (o estado do aparelho)
-    await esperarAte(() => !!$("[data-faixa-perfil]"), "Perfil");
-    await clicar($("[data-faixa-perfil]"));
+    // PR B: a Sincronização é uma tela do Perfil — P-24: abre pela linha Sincronização, em Conta
+    await esperarAte(() => !!$("[data-linha-perfil='sincronizacao']"), "Perfil");
+    await clicar($("[data-linha-perfil='sincronizacao']"));
     await esperarAte(() => !!$("[data-recusadas]"), "Perfil › Sincronização");
     const painel = $("[data-recusadas]")!;
     // (a) ninguém do escritório recusou: foi regra do sistema
@@ -562,28 +564,42 @@ describe("a etiqueta e a execução da OS", () => {
   it("D3: escrever na OS agendada (com o Cheguei) NÃO inicia a atividade: a mensagem não é serviço", async () => {
     statusDaA = "AGENDADA";
     await abrirVistas("/tecnico?ver=os&a=aA");
-    // agendada, com o "Cheguei" de hoje: a OS abre e o serviço não começou (os comentários, pelo ícone do topo)
+    // agendada, com o "Cheguei" de hoje: a OS abre e o serviço não começou (os comentários, pelo ícone do topo, que
+    // P-09 abre no Chat já na conversa da OS)
     await esperarAte(() => !!$("[data-abrir-comentarios]"), "ícone");
     await clicar($("[data-abrir-comentarios]"));
-    await esperarAte(() => !!$("[data-novo-comentario]"), "campo");
-    await digitar($("[data-novo-comentario]") as HTMLTextAreaElement, "Chego às 14h.");
-    await clicar($("[data-enviar-comentario]"));
+    await esperarAte(() => !!$("[data-texto-mensagem]") && marcada()[0] === "osA", "campo, na OS");
+    await escrever("Chego às 14h.");
     await esperarAte(() => enviadas.some((o) => o.tipo === "comentario"), "a mensagem subiu");
     expect(enviadas.map((o) => o.tipo)).toEqual(["comentario"]);
+    expect(enviadas[0].atividadeId).toBe("aA");
   });
 
-  it("dentro da OS: 'Abrir no Chat' leva à conversa Escritório", async () => {
+  it("dentro da OS: o 'Comentários' (P-09: no lugar da folha) leva à conversa Escritório já filtrada na OS; o X mostra a conversa inteira; o voltar volta para a OS", async () => {
     await abrirVistas("/tecnico?ver=os&a=aA");
     await esperarAte(() => !!$("[data-abrir-comentarios]"), "ícone");
+    expect($("[data-barra-interna] [data-abrir-comentarios]")!.className).toContain("touch-target");
     await clicar($("[data-abrir-comentarios]"));
-    await esperarAte(() => !!$("[data-abrir-chat]"), "link");
-    expect(texto($("[data-abrir-chat]"))).toBe("Abrir o Chat"); // g2-56: abre a conversa com o escritório, não uma desta OS
-    expect($("[data-abrir-chat]")!.className).toContain("touch-target");
-    await clicar($("[data-abrir-chat]"));
     // varredura do chat: a conversa, mesmo com a lista; A29: com a atividade de origem (a OS dela já vem escolhida)
-    expect(window.location.search).toBe("?ver=chat&c=principal&a=aA");
-    await esperarAte(() => $$("[data-mensagem]").length === 5, "conversa");
+    expect(window.location.search).toBe("?ver=chat&c=principal&a=aA&daOs=1");
+    await esperarAte(() => !!$("[data-filtro-os]") && $$("[data-mensagem]").length === 2, "conversa da OS");
+    expect($("[data-filtro-os]")!.getAttribute("data-filtro-os")).toBe("osA");
+    expect(texto($("[data-filtro-os-rotulo]"))).toBe("OS-1 · Hospital Central");
+    expect($$("[data-mensagem]").map((b) => b.getAttribute("data-mensagem"))).toEqual(["m1", "m2"]);
     await esperarAte(() => marcada()[0] === "osA", "a OS de origem escolhida");
+    await clicar($("[data-limpar-filtro-os]"));
+    expect($$("[data-mensagem]")).toHaveLength(5);
+    expect($("[data-voltar-os-chat]")!.getAttribute("aria-label")).toBe("Voltar para a OS");
+    await clicar($("[data-voltar-os-chat]"));
+    await esperarAte(() => window.location.search === "?ver=os&a=aA" && !!$("[data-abrir-comentarios]"), "de volta na OS");
+  });
+
+  it("aberto pelo Chat da barra (sem o 'Comentários'), a conversa não vem filtrada e o voltar continua indo para as conversas", async () => {
+    await abrirVistas("/tecnico?ver=chat&c=principal&a=aA");
+    await esperarAte(() => $$("[data-mensagem]").length === 5, "conversa");
+    expect($("[data-filtro-os]")).toBeNull();
+    expect($("[data-voltar-os-chat]")).toBeNull();
+    expect($("[data-voltar-conversas]")!.getAttribute("aria-label")).toBe("Voltar para as conversas");
   });
 });
 
@@ -632,6 +648,21 @@ describe("lerVista / urlDaVista", () => {
     expect(urlDaVista({ ver: "chat" })).toBe("/tecnico?ver=chat");
     expect(urlDaVista({ ver: "chat" })).toBe(urlConversaApp());
     expect(lerVista(new URL(`http://x${urlDaVista({ ver: "chat" })}`).search)).toEqual({ ver: "chat" });
+  });
+  it("P-09: o Chat aberto pelo 'Comentários' (daOs) vai e volta pelo endereço; sem a atividade de origem, não vale", async () => {
+    const { lerVista, urlDaVista } = await import("@/components/tecnico/contexto");
+    const v = { ver: "chat", c: "principal", a: "aA", daOs: true } as const;
+    expect(urlDaVista(v)).toBe("/tecnico?ver=chat&c=principal&a=aA&daOs=1");
+    expect(lerVista("?ver=chat&c=principal&a=aA&daOs=1")).toEqual(v);
+    expect(lerVista("?ver=chat&c=principal&daOs=1")).toEqual({ ver: "chat", c: "principal" });
+    expect(urlDaVista({ ver: "chat", c: "principal", a: "aA" })).toBe("/tecnico?ver=chat&c=principal&a=aA");
+  });
+  it("P-09: o voltar da conversa da OS — para o equipamento ou para a OS de onde veio; sem nada embaixo, a OS", async () => {
+    const { voltarDaConversaDaOs } = await import("@/components/tecnico/chat");
+    expect(voltarDaConversaDaOs("/tecnico?ver=os&a=aA&e=eq1", "aA")).toEqual({ rotulo: "Voltar para o equipamento", vista: { ver: "os", a: "aA", e: "eq1" } });
+    expect(voltarDaConversaDaOs("/tecnico?ver=os&a=aA", "aA")).toEqual({ rotulo: "Voltar para a OS", vista: { ver: "os", a: "aA", e: null } });
+    expect(voltarDaConversaDaOs(undefined, "aA")).toEqual({ rotulo: "Voltar para a OS", vista: { ver: "os", a: "aA" } });
+    expect(voltarDaConversaDaOs("/tecnico", "aA")).toEqual({ rotulo: "Voltar para a OS", vista: { ver: "os", a: "aA" } });
   });
 });
 
@@ -808,13 +839,11 @@ describe("A21: várias fotos de uma vez (app)", () => {
     expect(enviadas.filter((o) => o.tipo === "comentario").map((o) => o.dados.foto)).toEqual(["data:image/jpeg;base64,F-1.jpg", "data:image/jpeg;base64,F-qr.jpg", "data:image/jpeg;base64,F-3.jpg"]);
   });
 
-  it("\"Foto somente pela câmera\" na empresa: o chat não oferece a galeria (o botão vai direto à câmera)", async () => {
+  it("P-06: \"Foto somente pela câmera\" na empresa: o anexo do chat segue com a galeria (é documento)", async () => {
     await abrirVistas("/tecnico?ver=chat", { ...CONFIG_APP_PADRAO, fotoSomenteCamera: true });
     await esperarAte(() => marcada().length === 1, "seletor");
-    expect($("[data-input-foto]")).toBeNull();
-    const clique = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
+    expect($("[data-input-foto]")).toBeTruthy();
     await clicar($("[data-anexar-foto]"));
-    expect($("[data-menu-acoes]")).toBeNull();
-    expect(clique.mock.contexts[0]).toBe($("[data-input-camera]"));
+    expect($$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"))).toEqual(["camera", "galeria"]);
   });
 });

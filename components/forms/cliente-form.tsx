@@ -105,7 +105,7 @@ const ESTADOS_BR = [
   "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG",
   "PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO",
 ];
-const DICA_ENDERECO_PRINCIPAL = "O endereço de cobrança, que vai na nota fiscal. A consulta do CNPJ preenche os campos vazios; o CEP completa a rua, o bairro e a cidade.";
+const DICA_ENDERECO_PRINCIPAL ="O endereço de cobrança, que vai na nota fiscal. A consulta do CNPJ preenche os campos vazios; o CEP completa a rua, o bairro e a cidade.";
 const DICA_LOCAIS = "Onde o serviço acontece: cada local tem seus equipamentos, OS, contratos e PMOC. O Principal é o padrão das telas.";
 
 // Mapeia cada campo à aba onde ele está: o ponto vermelho da aba e o "abre a aba sozinha" (ERRO NO CAMPO)
@@ -163,12 +163,26 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chegouCriado]);
 
+  // QA-26: "Cadastrar contatos" (abas Portal e Comunicação) leva à parte de contatos. Na consulta a ficha é só leitura:
+  // o atalho é um link para a edição já em Dados gerais › Contatos; na edição, troca a aba e rola até lá.
+  const linkContatos = consulta ? `/clientes/${initialData!.id}/editar?aba=geral#contatos` : undefined;
+  const irParaContatos = () => {
+    setAba("geral");
+    requestAnimationFrame(() => document.getElementById("contatos")?.scrollIntoView({ block: "start" }));
+  };
+  useEffect(() => {
+    if (!consulta && typeof window !== "undefined" && window.location.hash === "#contatos") irParaContatos();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Tabela de preços (em Dados gerais). O perfil de faturamento (tipo/dia/condição e canais de
   // cobrança) saiu da UI do cliente: as colunas ficam no banco e são preservadas na edição porque
   // não entram mais no payload. A configuração de faturamento vive em cada contrato.
   const [tabelaPrecoId, setTabelaPrecoId] = useState<string>(initialData?.tabelaPrecoId ?? "");
   const tabelasPreco = useCadastro("tabelas-preco");
   const tabelaInativa = tabelasPreco.itens.find((t) => t.id === tabelaPrecoId && t.ativo === false) ?? null;
+  // CLI-07: a chave "Portal ativo" saiu (o acesso é pelo convite de cada contato). O valor só serve ao aviso de
+  // cadastro antigo com o portal desligado; liberar um acesso ou enviar um convite liga o portal do cliente.
   const [portalAtivo, setPortalAtivo] = useState<boolean>(initialData?.portalAtivo ?? false);
   const [prefsEmail] = useState({
     emailReceberBoletos: initialData?.emailReceberBoletos ?? true,
@@ -306,7 +320,6 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     const payload: any = {
       ...data,
       tabelaPrecoId: tabelaPrecoId || null,
-      portalAtivo,
       // A Origem não é editável no formulário; preserva o valor já cadastrado (a edição zeraria o campo se ele
       // não viesse no payload). O Segmento voltou ao formulário (decisão de 07/12) e vem em `data`.
       origem: initialData?.origem ?? null,
@@ -557,6 +570,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           </div>
         </FormSection>
 
+        <div id="contatos" className="scroll-mt-24" data-secao-contatos>
         <FormSection title="Contatos" icon={<Users className="w-3.5 h-3.5" />}>
           {isEditing ? (
             <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
@@ -566,6 +580,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
             <ContatosLocal contatos={contatosNovos} onChange={setContatosNovos} />
           )}
         </FormSection>
+        </div>
 
         {/* Informações fiscais — recolhida por padrão: só abre quem vai emitir nota */}
         <div className="space-y-4">
@@ -713,6 +728,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           {isEditing ? (
             <UnidadesManager clienteId={initialData!.id} unidadesIniciais={initialData!.unidades ?? []} inativosIniciais={initialData!.unidadesInativas ?? []}
               somenteLeitura={!pode("clientes", "editar")}
+              contatos={(initialData!.contatosCliente ?? []).map((c) => ({ id: c.id, nome: c.nome }))}
+              razaoSocialCliente={tipoPessoa === "FISICA" ? null : watch("nome")}
               laudos={temModulo("pmoc") && pode("pmoc", "visualizar") ? { podeRegistrar: pode("pmoc", "criar"), podeExcluir: pode("pmoc", "excluir"), podeEditar: pode("pmoc", "editar"), abrir: laudosIniciais } : null}
               enderecoCliente={{ endereco: watch("endereco"), numero: watch("numero"), complemento: watch("complemento"), bairro: watch("bairro"), cidade: watch("cidade"), estado: watch("estado"), cep: watch("cep"), telefone: initialData!.telefone }}
               onLocais={setEnderecosLocais}
@@ -757,7 +774,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       {isEditing && (
         <Painel ativo={aba === "comunicacao"} id="comunicacao">
           <FormSection title="Preferências de comunicação" icon={<Send className="w-3.5 h-3.5" />} dica="Quais contatos recebem cada tipo de comunicação e por qual canal. Os contatos ficam na aba Dados.">
-            <fieldset disabled={consulta} className="min-w-0"><ComunicacaoPreferencias clienteId={initialData!.id} ativo={aba === "comunicacao"} onGerenciar={() => setAba("geral")} /></fieldset>
+            <fieldset disabled={consulta} className="min-w-0"><ComunicacaoPreferencias clienteId={initialData!.id} ativo={aba === "comunicacao"} onGerenciar={irParaContatos} linkContatos={linkContatos} /></fieldset>
           </FormSection>
         </Painel>
       )}
@@ -771,7 +788,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       </Painel>
 
       <Painel ativo={aba === "portal"} id="portal">
-        <FormSection title="Portal do cliente" icon={<Globe className="w-3.5 h-3.5" />} dica="Acesso individual por contato: senha provisória, redefinição e revogação.">
+        <FormSection title="Portal do cliente" icon={<Globe className="w-3.5 h-3.5" />} dica="Acesso individual por contato: convite por e-mail, senha provisória e revogação. Sem contato com acesso, ninguém deste cliente entra no portal.">
           {!temModulo("portal") ? (
             // Loja de Módulos: o módulo desligado guarda tudo (chave e acessos de cada contato) e volta igual ao religar
             <p className="text-sm text-ink-muted border border-dashed border-surface-border rounded-card p-4" data-portal-desligado-ficha>
@@ -779,13 +796,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
             </p>
           ) : (
           <fieldset disabled={consulta} className="min-w-0 space-y-4">
-          <ToggleSwitch
-            label="Portal ativo"
-            description="Desligado, nenhum contato deste cliente acessa o portal."
-            checked={portalAtivo}
-            onChange={setPortalAtivo}
-          />
-          {isEditing && <PortalContatos clienteId={initialData!.id} ativo={aba === "portal"} onGerenciar={() => setAba("geral")} onAcessoLiberado={() => setPortalAtivo(true)} />}
+          {isEditing && !portalAtivo && initialData?.contatosCliente?.some((c) => c.temAcesso) && (
+            <p className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/30 rounded-card px-3 py-2" data-portal-legado-desligado>
+              Portal desligado (cadastro antigo). Salvar o acesso de um contato ou enviar o convite religa.
+            </p>
+          )}
+          {isEditing && <PortalContatos clienteId={initialData!.id} ativo={aba === "portal"} onGerenciar={irParaContatos} linkContatos={linkContatos} onAcessoLiberado={() => setPortalAtivo(true)} />}
           </fieldset>
           )}
         </FormSection>

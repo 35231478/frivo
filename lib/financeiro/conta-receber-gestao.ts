@@ -106,6 +106,8 @@ export const motivoNaoRecibo = (c: ContaGestao): string | null =>
  *  - boleto emitido: o banco já tem valor e vencimento (cancele o boleto para mudar);
  *  - nota fiscal emitida: o valor é o da nota.
  */
+export const MSG_VENCIMENTO_BOLETO = "Boleto emitido: mude o vencimento na janela do boleto.";
+
 export function travasDaConta(c: ContaGestao): { valor: string | null; vencimento: string | null } {
   if (c.status === "PARCELADO") return { valor: MSG_PARCELADA, vencimento: MSG_PARCELADA };
   if (c.status === "PERDA") return { valor: MSG_PERDA, vencimento: MSG_PERDA };
@@ -115,8 +117,8 @@ export function travasDaConta(c: ContaGestao): { valor: string | null; venciment
     return { valor: m, vencimento: m };
   }
   if (boletoAtivo(c.boletoStatus)) {
-    const m = "Boleto emitido: cancele o boleto para mudar.";
-    return { valor: m, vencimento: m };
+    // O vencimento muda no banco, pela janela do boleto; o valor só cancelando o boleto
+    return { valor: "Boleto emitido: cancele o boleto para mudar.", vencimento: MSG_VENCIMENTO_BOLETO };
   }
   if (temRecebimento(c)) return { valor: "Já tem recebimento: o valor não muda.", vencimento: null };
   if (c.lancamentoId) return { valor: "Parcela: o valor vem do parcelamento.", vencimento: null };
@@ -166,12 +168,28 @@ export function descreverAlteracoes(antes: AlteracaoConta, depois: AlteracaoCont
 
 export const ROTULO_EVENTO_CR: Record<string, string> = {
   CRIADA: "Criada", EDITADA: "Editada", RECEBIDA: "Recebimento informado", CANCELADA: "Cancelada", EXCLUIDA: "Excluída",
-  BOLETO_EMITIDO: "Boleto emitido", BOLETO_CANCELADO: "Boleto cancelado", COBRANCA_ENVIADA: "Cobrança enviada",
+  BOLETO_EMITIDO: "Boleto emitido", BOLETO_CANCELADO: "Boleto cancelado", BOLETO_VENCIMENTO: "Vencimento do boleto alterado", COBRANCA_ENVIADA: "Cobrança enviada",
   FATURADA: "Faturada", REABERTA: "Voltou a ser previsão", RETENCOES: "Retenções",
   PARCELADA: "Parcelada", RECEBIMENTO_PARCIAL: "Recebimento parcial", REAJUSTADA: "Parcelas reajustadas",
   PERDA: "Marcada como perda", PERDA_REVERTIDA: "Perda revertida", ESTORNADA: "Recebimento estornado",
   RENEGOCIADA: "Renegociada", RENEGOCIACAO: "Renegociação", RENEGOCIACAO_DESFEITA: "Renegociação desfeita",
 };
+
+/**
+ * DOC-62: a descrição no recibo sem o nome do pagador no fim ("Contrato de manutenção — Clínica Vitta" vira
+ * "Contrato de manutenção"): o recibo já diz de quem recebeu. Só tira quando o nome é o fim exato, depois de "—", "-"
+ * ou "·"; a descrição que é só o nome fica como está.
+ */
+export function descricaoSemPagador(descricao: string, nomes: (string | null | undefined)[]): string {
+  const d = descricao.trim();
+  for (const nome of nomes) {
+    const n = (nome ?? "").trim();
+    if (!n) continue;
+    const m = d.match(/^(.*\S)\s*[—–·-]\s*(.+)$/);
+    if (m && m[2].trim().toLocaleLowerCase("pt-BR") === n.toLocaleLowerCase("pt-BR")) return m[1];
+  }
+  return d;
+}
 
 /** Valor por extenso (reais e centavos) para o recibo. Até 999.999.999,99. */
 export function valorPorExtenso(valor: number): string {

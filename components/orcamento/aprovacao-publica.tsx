@@ -68,7 +68,7 @@ export function AprovacaoPublica({ token, onRecusar }: { token: string; onRecusa
       <div className="bg-white border border-surface-border rounded-card p-6 text-center shadow-card" data-resposta-publica>
         <h3 className="font-display text-ink text-xl font-bold mb-2">Responder esta proposta</h3>
         <p className="text-ink-muted text-sm mb-4">
-          Aprove com sua assinatura digital ou, se não for seguir, recuse e conte o motivo.
+          Para aprovar, assine abaixo. Para recusar, informe o motivo.
         </p>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
           <button

@@ -68,3 +68,31 @@ export function lerFormaPagamento(texto: string | null | undefined): EscolhaPaga
   // Texto livre (de antes da lista, ou digitado em "Outro")
   return { opcao: OPCAO_OUTRO, parcelas: PARCELAS_PADRAO, outro: t };
 }
+
+/** As formas em que um recebimento é registrado (o enum FormaPagamento do financeiro) */
+export type FormaRecebimento = "BOLETO" | "PIX" | "TRANSFERENCIA" | "DINHEIRO" | "CARTAO" | "CHEQUE";
+
+/** Opção do orçamento → forma do recebimento. As que não dizem o meio (à vista, 30 dias, conforme contrato) ficam de fora */
+const RECEBIMENTO_DA_OPCAO: Record<string, FormaRecebimento> = {
+  PIX: "PIX", BOLETO_A_VISTA: "BOLETO", PARCELADO_BOLETO: "BOLETO", TRANSFERENCIA: "TRANSFERENCIA",
+  CARTAO_CREDITO: "CARTAO", CARTAO_PARCELADO: "CARTAO",
+};
+
+/** Texto livre ("Outro"): a palavra do meio de pagamento, quando é UMA só ("PIX na entrega" = PIX; "PIX ou boleto" = nenhuma) */
+const PALAVRAS: [FormaRecebimento, RegExp][] = [
+  ["PIX", /\bpix\b/], ["BOLETO", /\bboletos?\b/], ["TRANSFERENCIA", /\b(transferencia|ted|doc)\b/],
+  ["CARTAO", /\bcartao\b|\bcartoes\b/], ["DINHEIRO", /\b(dinheiro|especie)\b/], ["CHEQUE", /\bcheques?\b/],
+];
+
+/**
+ * QA-65: a forma do RECEBIMENTO que a forma de pagamento do orçamento indica (PIX, boleto, cartão...). null quando o
+ * texto não diz o meio ("À vista", "30/60/90 dias") ou diz mais de um: aí quem informa o recebimento escolhe.
+ */
+export function formaRecebimentoDoOrcamento(texto: string | null | undefined): FormaRecebimento | null {
+  const e = lerFormaPagamento(texto);
+  if (!e.opcao) return null;
+  if (e.opcao !== OPCAO_OUTRO) return RECEBIMENTO_DA_OPCAO[e.opcao] ?? null;
+  const t = e.outro.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const achadas = PALAVRAS.filter(([, re]) => re.test(t)).map(([f]) => f);
+  return achadas.length === 1 ? achadas[0] : null;
+}

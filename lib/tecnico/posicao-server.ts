@@ -17,6 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { temModulo } from "@/lib/modulos/servidor";
+import { rastreiaLocalizacao } from "@/lib/tecnico/localizacao-modo";
 import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
 import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { maisNova, type EnvioPosicoes, type OsNoMapa, type RespostaMapa, type TecnicoNoMapa } from "@/lib/tecnico/posicao";
@@ -38,7 +39,8 @@ export async function registrarPosicoes(
   envio: EnvioPosicoes, agora: Date = new Date(),
 ): Promise<ResultadoPosicao> {
   const config = await carregarConfigApp(ator.empresaId);
-  if (!config.rastrearLocalizacao || !(await temModulo(ator.empresaId, "mapa"))) return { rastreio: false, gravada: false };
+  // P-01: só no "Acompanhar no mapa" (rastrear ligado e o módulo Mapa)
+  if (!rastreiaLocalizacao(config, config.rastrearLocalizacao && (await temModulo(ator.empresaId, "mapa")))) return { rastreio: false, gravada: false };
 
   const leitura = maisNova(envio.posicoes);
   if (!leitura) return { rastreio: true, gravada: false };
@@ -105,7 +107,7 @@ export async function posicoesDoMapa(empresaId: string, agora: Date = new Date()
   const geradoEm = agora.toISOString();
   const config = await carregarConfigApp(empresaId);
   // Mapa desligado: a rota e a página já barram; aqui é a última linha (nenhuma posição sai)
-  if (!config.rastrearLocalizacao || !(await temModulo(empresaId, "mapa"))) return { rastreio: false, tecnicos: [], geradoEm };
+  if (!rastreiaLocalizacao(config, config.rastrearLocalizacao && (await temModulo(empresaId, "mapa")))) return { rastreio: false, tecnicos: [], geradoEm };
 
   const tecnicos = await prisma.tecnico.findMany({
     where: { empresaId, ativo: true, tipoEquipe: "CAMPO" },

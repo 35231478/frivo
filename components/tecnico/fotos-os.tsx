@@ -1,31 +1,33 @@
 "use client";
 
 /**
- * T2 (5 e 20): as fotos gerais da OS no app. Na aba Fotos, a câmera do rodapé abre a câmera em sequência (várias, com
- * o contador das fotos gerais e "Concluir"); "Da galeria" escolhe várias. Cada foto ENTRA NA HORA na fila como "Geral da OS", sem legenda:
+ * T2 (5 e 20): as fotos gerais da OS no app. Na aba Fotos, a câmera do rodapé e o "Tirar foto" da aba abrem a câmera em
+ * sequência (várias, com o contador das fotos gerais e "Concluir"); P-20 (g2-21): a galeria fica DENTRO da câmera (o
+ * atalho ao lado do disparo, onde `podeGaleria` deixa). Cada foto ENTRA NA HORA na fila como "Geral da OS", sem legenda:
  * fechar a classificação sem mexer não perde nada. Só depois, uma vez para o lote, aparece a classificação, já com
  * "Geral da OS" escolhido e a legenda opcional. O limite de fotos gerais por OS é da empresa (padrão 60).
  */
 import { useEffect, useRef, useState } from "react";
-import { Images, Loader2 } from "lucide-react";
+import { Camera, Loader2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { Miniatura, processarFoto, type MarcaFoto } from "@/components/tecnico/captura";
 import { CameraSequencia, cameraAoVivoDisponivel } from "@/components/tecnico/camera-sequencia";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { useTecnico } from "@/components/tecnico/contexto";
-import { fotoTiradaAgora, MSG_SO_CAMERA } from "@/lib/tecnico/camera";
+import { fotoTiradaAgora, MSG_GALERIA_SO_GERAL, MSG_SO_CAMERA, podeGaleria } from "@/lib/tecnico/camera";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
-import { LEGENDA_MAX, MSG_LEGENDA, REFERENCIA_GERAL } from "@/lib/os/galeria";
+import { LEGENDA_MAX, MSG_LEGENDA, ORIGEM_GALERIA, REFERENCIA_GERAL } from "@/lib/os/galeria";
 import { legendaAceita, operacaoDaClassificacao, operacoesDasFotos, type FotoDoLote } from "@/lib/tecnico/fotos-os";
 import { FOTOS_GERAIS_PADRAO, fotosGeraisNaOs, msgLimiteFotosGerais, vagasFotosGerais } from "@/lib/tecnico/fotos-gerais";
 import type { ConfigApp } from "@/lib/tecnico/config-app";
 import type { ExecucaoTela, FotoServicoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 
 const BARRA = "flex rounded-card border border-surface-border bg-white overflow-hidden divide-x divide-surface-border";
-// Rótulo curto numa linha só (a 390 px, "Escolher da galeria" quebrava em duas ao lado de "Tirar foto")
+// Rótulo curto numa linha só
 const ACAO = "flex-1 min-w-0 min-h-[52px] px-2 py-3 text-base font-semibold text-ink whitespace-nowrap inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target disabled:opacity-50";
-const ROTULO_GALERIA = "Da galeria";
+/** P-20: o botão único da aba Fotos (o mesmo rótulo do botão de foto do app) */
+export const ROTULO_TIRAR_FOTO = "Tirar foto";
 const MSG_LER = "Não foi possível ler a foto. Tente de novo.";
 
 /**
@@ -50,8 +52,9 @@ export type FotosGerais = ReturnType<typeof useFotosGerais>;
 /**
  * As fotos gerais da OS: a conta do limite, a câmera em sequência, a galeria e a classificação do lote. `registrar` põe
  * na fila (MotorSync): sem sinal, as fotos ficam no aparelho e sobem depois; a tela as mostra na hora.
- * Pedido (20): UM botão de câmera na tela — o do rodapé da OS (T1); na aba Fotos, ele chama `tirar` daqui. `telas` (a
- * câmera, os campos de arquivo e a classificação) vai fora da aba, porque a câmera abre pelo rodapé.
+ * Na aba Fotos, a câmera da barra da OS (T1) chama `tirar` daqui; P-20: o botão da aba chama `tirarNaAba` (a mesma
+ * câmera; sem câmera ao vivo, o seletor do aparelho, que oferece câmera e galeria). `telas` (a câmera, os campos de
+ * arquivo e a classificação) vai fora da aba, porque a câmera também abre pela barra.
  */
 export function useFotosGerais({ x, marca, registrar }: { x: ExecucaoTela; marca: MarcaFoto; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
   const { config } = useTecnico();
@@ -59,6 +62,8 @@ export function useFotosGerais({ x, marca, registrar }: { x: ExecucaoTela; marca
   const usadas = fotosGeraisNaOs(x.fotosServico ?? [], x.fotosGeraisOutras);
   const vagas = vagasFotosGerais(limite, usadas);
   const aviso = msgLimiteFotosGerais(limite);
+  // P-06: as fotos gerais da OS aceitam a galeria sempre, mesmo com "Foto somente pela câmera" (`podeGaleria`)
+  const galeria = podeGaleria(config, "geralOs");
   const inputCamera = useRef<HTMLInputElement>(null);
   const inputGaleria = useRef<HTMLInputElement>(null);
   const [aoVivo, setAoVivo] = useState(false);
@@ -89,7 +94,7 @@ export function useFotosGerais({ x, marca, registrar }: { x: ExecucaoTela; marca
       for (const f of cabem) {
         // Pela câmera, mas o arquivo é antigo (o aparelho abriu a galeria): é foto da galeria — se a empresa deixa
         const antiga = !daGaleria && !fotoTiradaAgora(f);
-        if (antiga && config.fotoSomenteCamera) { setErro(MSG_SO_CAMERA); continue; }
+        if (antiga && !galeria) { setErro(MSG_SO_CAMERA); continue; }
         lidas.push(await lerFoto(f, config, marca, daGaleria || antiga));
       }
       await entrar(lidas);
@@ -108,20 +113,28 @@ export function useFotosGerais({ x, marca, registrar }: { x: ExecucaoTela; marca
     if (aoVivo) { void pedirMovimento(); setCamera({ usadas }); } // foto em pé: o sensor é pedido dentro do toque
     else inputCamera.current?.click();
   };
-  const escolherDaGaleria = () => inputGaleria.current?.click();
+  /**
+   * P-20 (g2-21): o botão único da aba Fotos. Com câmera ao vivo, a câmera do app (a galeria é o atalho dentro dela).
+   * Sem ela, o seletor do aparelho sem `capture` (câmera ou galeria, várias): a foto de agora entra como da câmera e o
+   * arquivo antigo como da galeria (`ler`, a mesma conta da câmera do sistema).
+   */
+  const tirarNaAba = () => {
+    if (lendo || !vagas) return;
+    if (aoVivo) tirar();
+    else (galeria ? inputGaleria : inputCamera).current?.click();
+  };
   const fecharClassificacao = () => { setClassificar(false); setLote([]); };
   const doLote = (x.fotosServico ?? []).filter((f) => f.clientId && lote.includes(f.clientId));
-  const galeria = !config.fotoSomenteCamera;
 
   const telas = (
     <>
       <input ref={inputCamera} type="file" accept="image/*" capture="environment" className="hidden" data-foto-os-camera-input onChange={aoEscolher(false)} />
       {galeria && (
-        <input ref={inputGaleria} type="file" accept="image/*" multiple className="hidden" data-foto-os-galeria-input onChange={aoEscolher(true)} />
+        <input ref={inputGaleria} type="file" accept="image/*" multiple className="hidden" data-foto-os-escolher-input onChange={aoEscolher(false)} />
       )}
       {camera && (
-        <CameraSequencia titulo={`OS ${x.os.numero}`} marca={marca} limite={{ usadas: camera.usadas, max: limite, aviso }}
-          passos={[{ chave: "geral", rotulo: "Fotos gerais", varias: true, onFoto: (dataUrl) => entrar([{ id: novoClientId(), dataUrl }]) }]}
+        <CameraSequencia onde="geralOs" titulo={`OS ${x.os.numero}`} marca={marca} limite={{ usadas: camera.usadas, max: limite, aviso }}
+          passos={[{ chave: "geral", rotulo: "Fotos gerais", varias: true, onFoto: (dataUrl, origem) => entrar([{ id: novoClientId(), dataUrl, ...origem }]) }]}
           onFechar={() => { setCamera(null); setClassificar(true); }} />
       )}
       {classificar && doLote.length > 0 && (
@@ -129,27 +142,24 @@ export function useFotosGerais({ x, marca, registrar }: { x: ExecucaoTela; marca
       )}
     </>
   );
-  return { limite, usadas, vagas, aviso, lendo, erro, galeria, tirar, escolherDaGaleria, telas };
+  return { limite, usadas, vagas, aviso, lendo, erro, galeria, tirar, tirarNaAba, telas };
 }
 
 /** g2-23: quantas fotos gerais ainda cabem, só quando faltam 2 ou menos para o limite ("" = longe do limite) */
 export const textoRestamFotos = (vagas: number) => (vagas <= 0 || vagas > 2 ? "" : vagas === 1 ? "Resta 1 foto" : `Restam ${vagas} fotos`);
 
 /**
- * Na aba Fotos: "Da galeria" e o contador das fotos gerais (a câmera é a do rodapé). No limite, o aviso no lugar do
- * contador e a galeria desligada.
+ * Na aba Fotos: P-20 (g2-21), UM botão, "Tirar foto", que abre a câmera (a galeria fica dentro dela), e o contador das
+ * fotos gerais. No limite, o aviso no lugar do contador e o botão desligado.
  */
 export function FotosGeraisOs({ g }: { g: FotosGerais }) {
   return (
     <div className="space-y-1">
-      {g.galeria && (
-        <div className={BARRA} data-botoes-foto-os>
-          <button type="button" disabled={g.lendo || !g.vagas} onClick={g.escolherDaGaleria} className={ACAO} data-foto-os-galeria
-            aria-label="Escolher fotos da galeria">
-            {g.lendo ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden /> : <Images className="w-5 h-5 text-primary-700" aria-hidden />} {ROTULO_GALERIA}
-          </button>
-        </div>
-      )}
+      <div className={BARRA} data-botoes-foto-os>
+        <button type="button" disabled={g.lendo || !g.vagas} onClick={g.tirarNaAba} className={ACAO} data-foto-os-camera>
+          {g.lendo ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden /> : <Camera className="w-5 h-5 text-primary-700" aria-hidden />} {ROTULO_TIRAR_FOTO}
+        </button>
+      </div>
       {!g.vagas ? (
         <p className="text-sm font-semibold text-ink" role="status" data-limite-gerais>{g.aviso}</p>
       ) : (
@@ -172,7 +182,10 @@ function ModalClassificarFotos({ x, fotos, registrar, onFechar }: {
   const [legenda, setLegenda] = useState("");
   const [tentou, setTentou] = useState(false);
   const [gravando, setGravando] = useState(false);
+  const { config } = useTecnico();
   const n = fotos.length;
+  // P-06: com "Foto somente pela câmera", a foto da galeria fica em Geral da OS (não vira foto do equipamento)
+  const soGeral = !podeGaleria(config, "equipamento") && fotos.some((f) => f.origem === ORIGEM_GALERIA);
   async function pronto() {
     if (!legendaAceita(legenda)) { setTentou(true); return; }
     const op = operacaoDaClassificacao(x.atividade.id, fotos, referencia, legenda);
@@ -198,10 +211,11 @@ function ModalClassificarFotos({ x, fotos, registrar, onFechar }: {
           <select value={referencia} onChange={(e) => setReferencia(e.target.value)} aria-label="A que as fotos se referem" data-referencia
             className="w-full rounded-card border border-surface-border bg-white px-3 py-3 text-base">
             <option value={REFERENCIA_GERAL}>Geral da OS</option>
-            {x.equipamentos.map((e) => (
+            {!soGeral && x.equipamentos.map((e) => (
               <option key={e.equipamento.id} value={e.equipamento.id}>{rotuloDaOpcao(e.equipamento)}</option>
             ))}
           </select>
+          {soGeral && x.equipamentos.length > 0 && <span className="block text-sm text-ink-muted" data-galeria-so-geral>{MSG_GALERIA_SO_GERAL}</span>}
         </label>
         <label className="block space-y-1">
           <span className="text-sm font-semibold text-ink">Legenda (opcional)</span>

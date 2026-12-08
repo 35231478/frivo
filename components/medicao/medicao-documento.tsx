@@ -3,6 +3,8 @@ import {
   LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, LABELS_TIPO_MEDICAO, nomeMes, cn,
 } from "@/lib/utils";
 import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
+import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
+import { rotuloDocumento } from "@/lib/documento";
 
 interface ItemDoc {
   descricao: string;
@@ -94,32 +96,14 @@ export function MedicaoDocumento({ medicao, empresa, cliente }: MedicaoDocumento
 
   return (
     <div className="bg-white">
-      {/* Cabeçalho */}
-      {/* No celular, empresa em cima e número embaixo (lado a lado, os dados da empresa viravam colunas de uma palavra) */}
-      <div className="flex flex-col sm:flex-row items-start justify-between gap-4 sm:gap-6 pb-6 border-b-2 border-primary-500" data-cabecalho-medicao>
-        <div className="flex items-start gap-4 flex-1 min-w-0">
-          {/* Sem logo, só o nome: nada de quadrado com as iniciais */}
-          {empresa.logo && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={empresa.logo} alt={empresa.nome} className="w-20 h-20 object-contain rounded-lg border border-surface-border" data-logo-empresa />
-          )}
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold text-ink">{empresa.nomeFantasia ?? empresa.nome}</h1>
-            <p className="text-xs text-ink-muted">CNPJ {formatarCpfCnpj(empresa.cnpj)}</p>
-            {endereco(empresa) && <p className="text-xs text-ink-muted mt-0.5">{endereco(empresa)}</p>}
-            <p className="text-xs text-ink-muted mt-0.5">
-              {empresa.telefone && `Tel: ${formatarTelefone(empresa.telefone)}`}
-              {empresa.email && ` · ${empresa.email}`}
-            </p>
-          </div>
-        </div>
-        <div className="sm:text-right shrink-0" data-identificacao-documento>
-          <p className="text-xs uppercase tracking-wider text-ink-muted">{medicao.avulsa ? "Fatura" : "Medição"}</p>
-          <p className="text-2xl font-bold tabular-nums text-primary-600" data-numero-medicao>{medicao.avulsa ? numeroFatura(medicao.numero) : medicao.numero}</p>
+      {/* Cabeçalho — DOC-09: o único dos documentos. Sem logo, só o nome: nada de quadrado com as iniciais */}
+      <div data-cabecalho-medicao>
+        <CabecalhoDocumento empresa={empresa} semIniciais rotulo={medicao.avulsa ? "Fatura" : "Medição"} numero={medicao.avulsa ? numeroFatura(medicao.numero) : medicao.numero}
+          titulo={medicao.avulsa ? "Fatura" : "Medição de serviços"} emitidoEm={medicao.criadoEm} atributosNumero={{ "data-numero-medicao": true }}>
           <span className={cn("mt-2 inline-flex", CLASSE_STATUS_MEDICAO[medicao.status])}>
             {rotuloStatusMedicao(medicao, LABELS_STATUS_MEDICAO)}
           </span>
-        </div>
+        </CabecalhoDocumento>
       </div>
 
       {/* Referência */}
@@ -136,10 +120,6 @@ export function MedicaoDocumento({ medicao, empresa, cliente }: MedicaoDocumento
               <span className="font-medium text-ink">{nomeMes(medicao.mes)}/{medicao.ano}</span>
             </div>
           )}
-          <div className="flex justify-between gap-3">
-            <span className="text-ink-muted">Emissão:</span>
-            <span className="font-medium text-ink">{formatarData(medicao.criadoEm)}</span>
-          </div>
           {medicao.dataVencimento && (
             <div className="flex justify-between gap-3">
               <span className="text-ink-muted">Vencimento:</span>
@@ -160,7 +140,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente }: MedicaoDocumento
         <p className="text-xs uppercase tracking-wider text-ink-muted mb-2">Cliente</p>
         <p className="font-semibold text-ink">{cliente.nomeFantasia ?? cliente.nome}</p>
         {cliente.nomeFantasia && <p className="text-xs text-ink-muted">{cliente.nome}</p>}
-        <p className="text-sm text-ink-muted">CPF/CNPJ {formatarCpfCnpj(cliente.cpfCnpj)}</p>
+        <p className="text-sm text-ink-muted" data-documento-cliente>{rotuloDocumento(cliente.cpfCnpj)} {formatarCpfCnpj(cliente.cpfCnpj)}</p>
         {endereco(cliente) && <p className="text-sm text-ink-muted mt-1">{endereco(cliente)}</p>}
         <p className="text-sm text-ink-muted">
           {cliente.telefone && formatarTelefone(cliente.telefone)}
@@ -201,19 +181,22 @@ export function MedicaoDocumento({ medicao, empresa, cliente }: MedicaoDocumento
 
       {/* Totais */}
       <div className="py-5 border-t-2 border-primary-500 flex justify-end">
-        <div className="w-full md:w-96 space-y-2">
-          <div className="flex justify-between text-sm">
-            <span className="text-ink-muted">Valor bruto</span>
-            <span className="tabular-nums text-ink">{formatarMoeda(n(medicao.valorTotal))}</span>
-          </div>
+        <div className="w-full md:w-96 space-y-2" data-totais-medicao>
+          {/* DOC-55: sem desconto, uma linha só ("Total"); bruto e líquido só quando há o que descontar */}
           {desconto > 0 && (
-            <div className="flex justify-between text-sm">
-              <span className="text-ink-muted">Desconto</span>
-              <span className="tabular-nums text-atrasado">- {formatarMoeda(desconto)}</span>
-            </div>
+            <>
+              <div className="flex justify-between text-sm">
+                <span className="text-ink-muted">Valor bruto</span>
+                <span className="tabular-nums text-ink">{formatarMoeda(n(medicao.valorTotal))}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-ink-muted">Desconto</span>
+                <span className="tabular-nums text-atrasado">- {formatarMoeda(desconto)}</span>
+              </div>
+            </>
           )}
-          <div className="flex justify-between pt-2 border-t-2 border-success-500/40">
-            <span className="text-sm font-bold uppercase tracking-wider text-ink-muted">Valor líquido</span>
+          <div className={desconto > 0 ? "flex justify-between pt-2 border-t-2 border-success-500/40" : "flex justify-between"}>
+            <span className="text-sm font-bold uppercase tracking-wider text-ink-muted">{desconto > 0 ? "Valor líquido" : "Total"}</span>
             <span className="text-2xl font-bold tabular-nums text-success-700">{formatarMoeda(n(medicao.valorLiquido))}</span>
           </div>
         </div>
@@ -246,13 +229,8 @@ export function MedicaoDocumento({ medicao, empresa, cliente }: MedicaoDocumento
         </div>
       )}
 
-      <div className="mt-6 pt-4 border-t border-surface-border text-center text-xs text-ink-subtle">
-        <p>
-          {empresa.nomeFantasia ?? empresa.nome} · CNPJ {formatarCpfCnpj(empresa.cnpj)}
-          {empresa.telefone && ` · ${formatarTelefone(empresa.telefone)}`}
-        </p>
-        <p className="mt-1">Documento eletrônico — Frivo</p>
-      </div>
+      {/* DOC-09: o rodapé único */}
+      <RodapeDocumento empresa={empresa}>Documento eletrônico · Frivo</RodapeDocumento>
     </div>
   );
 }

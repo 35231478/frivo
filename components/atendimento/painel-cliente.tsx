@@ -8,7 +8,9 @@ import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
 import { SelectCadastroRapido, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE } from "@/components/cadastro-rapido/definicoes";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { formatarData, LABELS_STATUS_OS } from "@/lib/utils";
+import { LABELS_STATUS_OS } from "@/lib/utils";
+import { dataDaOsNaConversa } from "@/lib/whatsapp/os";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 import type { PainelCliente, PedidoVinculo } from "@/lib/whatsapp/cliente-server";
 
 const Titulo = ({ children }: { children: React.ReactNode }) => (
@@ -157,11 +159,12 @@ export function PainelDoCliente({ conversaId, clienteId, aoMudar }: {
                 <li key={o.id}>
                   <Link href={`/ordens/${o.id}`} className="block rounded-lg border border-surface-border px-2.5 py-2 hover:bg-surface-alt" data-os={o.numero}>
                     <span className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium text-ink">OS {o.numero}</span>
+                      <span className="text-sm font-medium text-ink">{rotuloDaOs(o.numero)}</span>
                       <StatusPill tom={TOM_ESTAGIO_OS[o.status] ?? "previsto"} tamanho="sm">{LABELS_STATUS_OS[o.status] ?? o.status}</StatusPill>
                     </span>
                     <span className="block text-xs text-ink-muted truncate">{o.descricao}</span>
-                    <span className="block text-[11px] text-ink-subtle">{formatarData(o.criadoEm, "dd/MM/yyyy")}</span>
+                    {/* QA-54: a data prevista (a agenda), não a de criação */}
+                    <span className="block text-[11px] text-ink-subtle" data-data-os>{dataDaOsNaConversa(o.prevista)}</span>
                   </Link>
                 </li>
               ))}

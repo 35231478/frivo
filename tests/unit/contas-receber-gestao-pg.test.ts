@@ -152,7 +152,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
   it("travas: boleto emitido trava valor e vencimento; nota fiscal trava o valor; recebida trava os dois", async () => {
     const comBoleto = await conta({ boletoStatus: "EMITIDO", boletoId: "b1" });
     expect((await item("PUT", comBoleto.id, { valor: 999 })).status).toBe(409);
-    expect((await item("PUT", comBoleto.id, { dataVencimento: "2026-12-30" })).json.erro).toBe("Boleto emitido: cancele o boleto para mudar.");
+    expect((await item("PUT", comBoleto.id, { dataVencimento: "2026-12-30" })).json.erro).toBe("Boleto emitido: mude o vencimento na janela do boleto.");
     expect((await item("PUT", comBoleto.id, { valor: 1234.56, dataVencimento: "2026-11-20", observacao: "ok" })).status).toBe(200); // os mesmos valores passam
     const comNota = await conta();
     await prisma.notaFiscal.create({ data: { empresaId: "e1", clienteId: "c1", contaReceberId: comNota.id, origem: "MEDICAO", ambiente: "HOMOLOGACAO", status: "CONCLUIDO", grupo: "g", valorServicos: 1234.56, discriminacao: "x", tomadorCpfCnpj: "11222333000181", tomadorNome: "H" } });
@@ -312,10 +312,23 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
     const recebida = await conta({ status: "RECEBIDO", valor: 1500, dataRecebimento: new Date("2026-11-18T15:00:00Z"), formaPagamento: "PIX", contaBancariaId: "cb1", descricao: "Troca de compressor" });
     const html = renderToStaticMarkup(await Recibo({ params: Promise.resolve({ id: recebida.id }) }));
     const texto = html.replace(/<style>[^<]*<\/style>/, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
-    expect(texto).toContain("Recebemos de Hospital Santa Luzia, CPF/CNPJ 11.222.333/0001-81, a importância de R$ 1.500,00 (mil e quinhentos reais), referente a Troca de compressor.");
+    expect(texto).toContain("Recebemos de Hospital Santa Luzia, CPF/CNPJ 11.222.333/0001-81, a importância de R$ 1.500,00 (mil e quinhentos reais), referente a: Troca de compressor.");
     expect(texto).toContain("18/11/2026");
-    expect(texto).toContain("Inter PJ");
+    // DOC-60: o nome interno da conta bancária não sai no recibo do cliente
+    expect(texto).not.toContain("Inter PJ");
+    expect(html).not.toContain(">Conta<");
     expect(texto).toContain("São Paulo/SP, 18 de novembro de 2026.");
+    // DOC-61: o cabeçalho e o rodapé dos outros documentos; a assinatura com a razão social
+    expect(html).toMatch(/>RECIBO</);
+    expect(texto).toContain(`Nº ${recebida.numero}`);
+    expect(texto).toMatch(/Emitido em \d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}/);
+    const empresa = await prisma.empresa.findUniqueOrThrow({ where: { id: recebida.empresaId } });
+    expect(html).toMatch(new RegExp(`data-recibo-assinatura[\\s\\S]*?>${empresa.nome.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}<`));
+    expect(html).toContain("data-recibo-rodape");
+    // DOC-62: a descrição que termina com o nome do pagador não o repete
+    const doContrato = await conta({ status: "RECEBIDO", valor: 900, dataRecebimento: new Date("2026-11-18T15:00:00Z"), descricao: "Contrato de manutenção — Hospital Santa Luzia" });
+    const t2 = renderToStaticMarkup(await Recibo({ params: Promise.resolve({ id: doContrato.id }) })).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    expect(t2).toContain("referente a: Contrato de manutenção.");
     const aberta = await conta();
     expect(renderToStaticMarkup(await Recibo({ params: Promise.resolve({ id: aberta.id }) }))).toContain("data-recibo-indisponivel");
     logar(montarPermissoes({ financeiro: ["visualizar"] }));

@@ -13,7 +13,7 @@ import { escopoDaSessao } from "@/lib/tecnico/escopo";
 import { prisma } from "@/lib/prisma";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { validarDataUrl } from "@/lib/anexos-server";
-import { chaveHojeBR, diaCivilDeChave, chaveDiaCivil, periodoDiaCivil } from "@/lib/fuso";
+import { chaveDiaBR, chaveHojeBR, diaCivilDeChave, chaveDiaCivil, horaBR, periodoDiaCivil } from "@/lib/fuso";
 import { ligarAoReembolso, configDaEmpresa, type ReembolsoDaAprovacao } from "@/lib/reembolso/servidor";
 import { MSG_EXIGE_FOTO, MSG_EXIGE_OS, textoPrevisao, type QuandoTipo } from "@/lib/reembolso/config";
 import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
@@ -22,7 +22,7 @@ import { tecnicoDoUsuario } from "@/lib/tecnico/escopo";
 import { agendarPush, notificarDespesa, URL_DESPESAS_APP, URL_DESPESAS_ESCRITORIO } from "@/lib/push/eventos";
 import type { Ator, ContextoExecucao } from "@/lib/execucao/contexto";
 import {
-  categoriaFinanceiraDe, dataDespesaValida, lerMapa, MSG_DESPESA_DECIDIDA_CORRIGIR, MSG_DESPESA_DE_OUTRO, MSG_DESPESA_EXCLUIDA,
+  categoriaFinanceiraDe, dataDespesaValida, detalhesDoReenvio, lerMapa, MSG_DESPESA_DECIDIDA_CORRIGIR, MSG_REENVIO_APROVADA, MSG_REENVIO_SEM_MUDANCA, MSG_REENVIO_SO_RECUSADA, MSG_DESPESA_DE_OUTRO, MSG_DESPESA_EXCLUIDA,
   MSG_DESPESAS_DESLIGADAS, MSG_DESPESAS_DESLIGADAS_CORRIGIR, MSG_JA_DECIDIDA, MSG_SEM_COLABORADOR, mudancasDaDespesa, NOME_CATEGORIA, resumoDaDespesa,
   situacaoDespesa, type CategoriaDespesa, type DadosDespesa, type DespesaTela, type EdicaoDespesa, type MapaCategorias, type Pagamento, type StatusDespesa,
 } from "@/lib/tecnico/despesas";
@@ -159,6 +159,60 @@ export async function editarDespesa(ator: Ator, d: EdicaoDespesa, hoje: string =
   });
 }
 
+/**
+ * P-23 (varredura g4-23) — CORRIGIR E REENVIAR a despesa que o escritório recusou: os mesmos campos da correção (a foto
+ * só se trocou). Só a do colaborador da sessão, só a RECUSADA e só com alguma mudança. Ela volta a PENDENTE, como uma
+ * nova (sem o motivo, quem e quando da recusa: o escritório decide de novo pela tela de sempre). A recusa anterior e o
+ * que mudou ficam no histórico (a mesma "correção" que o escritório já lê). A fila pode mandar o reenvio de novo: já
+ * pendente, vale a regra da correção (nada mudou = ok, sem trilha nova). A aprovada nunca volta.
+ */
+export async function reenviarDespesa(ator: Ator, d: EdicaoDespesa, hoje: string = chaveHojeBR()): Promise<Resultado<{ id: string; mudou: boolean }>> {
+  if (await lancamentoDesligado(ator.empresaId)) return erro(403, MSG_DESPESAS_DESLIGADAS_CORRIGIR);
+  const tecnicoId = await colaboradorDoAtor(ator);
+  if (!tecnicoId) return erro(403, MSG_SEM_COLABORADOR);
+  const atual = await prisma.despesaCampo.findUnique({
+    where: { empresaId_clientId: { empresaId: ator.empresaId, clientId: d.clientId } },
+    select: { ...SELECT_COMPARAR, motivoRecusa: true, decididoPorId: true, decididoEm: true },
+  });
+  if (!atual) {
+    const ex = await prisma.despesaCampoHistorico.findFirst({ where: { empresaId: ator.empresaId, clientId: d.clientId, acao: "EXCLUIDA", tecnicoId }, select: { id: true } });
+    return erro(404, ex ? MSG_DESPESA_EXCLUIDA : "Despesa não encontrada.");
+  }
+  if (atual.tecnicoId !== tecnicoId) return erro(403, MSG_DESPESA_DE_OUTRO);
+  // Reenvio repetido pela fila (já está pendente): a correção de sempre — o que já vale não muda, nada novo na trilha
+  if (atual.status === "PENDENTE") return editarDespesa(ator, d, hoje);
+  if (atual.status === "APROVADA") return erro(409, MSG_REENVIO_APROVADA);
+  if (atual.status !== "RECUSADA") return erro(409, MSG_REENVIO_SO_RECUSADA);
+  const invalida = dataDespesaValida(d.data, hoje);
+  // O dia que já estava (mesmo antigo) continua valendo; mudar, só para dentro da janela
+  if (invalida && d.data !== chaveDiaCivil(atual.data)) return erro(422, invalida);
+  if (d.foto) {
+    const v = validarDataUrl(d.foto, "cupom.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_CUPOM, mensagemTipo: "Envie a foto do cupom (JPG, PNG, WEBP ou HEIC)." });
+    if (!v.ok) return erro(400, v.erro);
+  }
+  const depois = { categoria: d.categoria, valor: d.valor, data: d.data, pagamento: d.pagamento, descricao: (d.descricao ?? "").trim() || null };
+  const fotoAtual = d.foto ? (await prisma.despesaCampoFoto.findUnique({ where: { despesaId: atual.id }, select: { conteudo: true } }))?.conteudo ?? null : null;
+  const mudancas = mudancasDaDespesa(comparavel(atual), depois, !!d.foto && d.foto !== fotoAtual);
+  if (!mudancas.length) return erro(422, MSG_REENVIO_SEM_MUDANCA);
+  const quem = atual.decididoPorId ? await prisma.usuario.findFirst({ where: { id: atual.decididoPorId, empresaId: ator.empresaId }, select: { nome: true } }) : null;
+  const em = atual.decididoEm ? `${chaveDiaBR(atual.decididoEm).split("-").reverse().join("/")} ${horaBR(atual.decididoEm)}` : null;
+  const detalhes = detalhesDoReenvio({ motivo: atual.motivoRecusa, por: quem?.nome ?? null, em }, mudancas);
+  return prisma.$transaction(async (tx) => {
+    // A trava é a linha RECUSADA: dois reenvios ao mesmo tempo, só o primeiro passa
+    const { count } = await tx.despesaCampo.updateMany({
+      where: { id: atual.id, empresaId: ator.empresaId, status: "RECUSADA" },
+      data: {
+        categoria: depois.categoria, valor: depois.valor, data: diaCivilDeChave(depois.data)!, pagamento: depois.pagamento, descricao: depois.descricao,
+        status: "PENDENTE", motivoRecusa: null, decididoPorId: null, decididoEm: null,
+      },
+    });
+    if (!count) return erro(409, MSG_REENVIO_SO_RECUSADA);
+    if (d.foto && d.foto !== fotoAtual) await tx.despesaCampoFoto.upsert({ where: { despesaId: atual.id }, create: { despesaId: atual.id, conteudo: d.foto }, update: { conteudo: d.foto } });
+    await tx.despesaCampoHistorico.create({ data: { empresaId: ator.empresaId, despesaId: atual.id, clientId: d.clientId, tecnicoId, usuarioId: ator.usuarioId, acao: "EDITADA", detalhes } });
+    return { ok: true as const, status: 200, dados: { id: atual.id, mudou: true } };
+  });
+}
+
 /** Exclui a despesa (a do colaborador, ainda não decidida). Reenviada: ok. A trilha guarda o que ela era. */
 export async function excluirDespesa(ator: Ator, clientId: string): Promise<Resultado<{ excluida: true }>> {
   const achou = await despesaParaCorrigir(ator, clientId);
@@ -242,18 +296,74 @@ export interface FiltrosDespesas {
   comSinal?: boolean;
   /** Calcula o contexto e os sinais (a tela do escritório) */
   contexto?: boolean;
+  /** FIN-92: a página pedida (sem: as 500 mais recentes, como antes) */
+  skip?: number; take?: number;
+}
+
+/** O where da lista, sem a situação e sem o "com alerta" (que sai do contexto calculado) */
+function whereDespesas(empresaId: string, f: FiltrosDespesas): Prisma.DespesaCampoWhereInput {
+  const periodo = periodoDiaCivil(f.de, f.ate);
+  const osBusca = (f.os ?? "").trim();
+  return {
+    empresaId, ...(f.osId && { ordemServicoId: f.osId }),
+    ...(f.tecnicoId && { tecnicoId: f.tecnicoId }), ...(f.categoria && { categoria: f.categoria }), ...(periodo && { data: periodo }),
+    ...(osBusca && { ordemServico: { OR: [{ numero: { contains: osBusca, mode: "insensitive" as const } }, { chamadoNumero: { contains: osBusca, mode: "insensitive" as const } }] } }),
+  };
+}
+const comStatus = (w: Prisma.DespesaCampoWhereInput, s?: StatusDespesa | "TODAS"): Prisma.DespesaCampoWhereInput =>
+  s && s !== "TODAS" ? { ...w, status: s } : w;
+
+/** O "com alerta" sai do contexto calculado de cada despesa: com ele ligado, a lista é montada inteira até este teto e paginada aqui */
+export const LIMITE_COM_ALERTA = 2000;
+
+/** Quantas e quanto em cada situação, com os mesmos filtros da lista (menos a situação); `aReembolsar`: as a aprovar pagas do bolso */
+export interface SituacoesDespesas { PENDENTE: { q: number; v: number }; APROVADA: { q: number; v: number }; RECUSADA: { q: number; v: number }; TODAS: { q: number; v: number }; aReembolsar: number }
+
+function somarSituacoes(l: { status: string; pagamento: string; q: number; v: number }[]): SituacoesDespesas {
+  const r: SituacoesDespesas = { PENDENTE: { q: 0, v: 0 }, APROVADA: { q: 0, v: 0 }, RECUSADA: { q: 0, v: 0 }, TODAS: { q: 0, v: 0 }, aReembolsar: 0 };
+  const cent = (n: number) => Math.round(n * 100);
+  for (const x of l) {
+    for (const k of [x.status, "TODAS"] as const) {
+      const alvo = r[k as keyof Omit<SituacoesDespesas, "aReembolsar">];
+      if (!alvo) continue;
+      alvo.q += x.q; alvo.v = (cent(alvo.v) + cent(x.v)) / 100;
+    }
+    if (x.status === "PENDENTE" && x.pagamento === "PROPRIO") r.aReembolsar = (cent(r.aReembolsar) + cent(x.v)) / 100;
+  }
+  return r;
+}
+
+/**
+ * FIN-92: a lista do escritório paginada no servidor (antes parava em 500, sem aviso), com o total e os números de cada
+ * situação para os cards (FIN-90), todos com os mesmos filtros. O "com alerta" depende do contexto de cada despesa:
+ * ligado, a conta é feita sobre as até LIMITE_COM_ALERTA mais recentes.
+ */
+export async function paginaDespesas(empresaId: string, f: FiltrosDespesas, pagina: number, por: number) {
+  const skip = Math.max(0, (pagina - 1) * por);
+  if (f.comSinal !== undefined) {
+    const todas = await listarDespesas(empresaId, { ...f, status: "TODAS", contexto: true, take: LIMITE_COM_ALERTA });
+    const daSituacao = f.status && f.status !== "TODAS" ? todas.filter((d) => d.status === f.status) : todas;
+    return {
+      despesas: daSituacao.slice(skip, skip + por), total: daSituacao.length,
+      situacoes: somarSituacoes(todas.map((d) => ({ status: d.status, pagamento: d.pagamento, q: 1, v: d.valor }))),
+    };
+  }
+  const w = whereDespesas(empresaId, f);
+  const [despesas, total, grupos] = await Promise.all([
+    listarDespesas(empresaId, { ...f, skip, take: por }),
+    prisma.despesaCampo.count({ where: comStatus(w, f.status) }),
+    prisma.despesaCampo.groupBy({ by: ["status", "pagamento"], where: w, _count: { _all: true }, _sum: { valor: true } }),
+  ]);
+  return {
+    despesas, total,
+    situacoes: somarSituacoes(grupos.map((g) => ({ status: g.status, pagamento: g.pagamento, q: g._count._all, v: Number(g._sum.valor ?? 0) }))),
+  };
 }
 
 export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {}): Promise<DespesaEscritorio[]> {
-  const periodo = periodoDiaCivil(f.de, f.ate);
-  const osBusca = (f.os ?? "").trim();
   const l = await prisma.despesaCampo.findMany({
-    where: {
-      empresaId, ...(f.status && f.status !== "TODAS" && { status: f.status }), ...(f.osId && { ordemServicoId: f.osId }),
-      ...(f.tecnicoId && { tecnicoId: f.tecnicoId }), ...(f.categoria && { categoria: f.categoria }), ...(periodo && { data: periodo }),
-      ...(osBusca && { ordemServico: { OR: [{ numero: { contains: osBusca, mode: "insensitive" as const } }, { chamadoNumero: { contains: osBusca, mode: "insensitive" as const } }] } }),
-    },
-    orderBy: [{ data: "desc" }, { criadoEm: "desc" }], take: 500,
+    where: comStatus(whereDespesas(empresaId, f), f.status),
+    orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], skip: f.skip, take: f.take ?? 500,
     select: {
       id: true, categoria: true, valor: true, data: true, pagamento: true, descricao: true, status: true, motivoRecusa: true, decididoPorId: true, decididoEm: true, criadoEm: true,
       antecipadaEm: true, antecipacaoMotivo: true,
@@ -285,6 +395,11 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
   });
   if (f.comSinal === undefined) return linhas;
   return linhas.filter((d) => (d.contexto?.sinais.length ?? 0) > 0 === f.comSinal);
+}
+
+/** Quantas o colaborador excluiu pelo app nos últimos 90 dias (o número do filtro "Excluídas pelo colaborador") */
+export async function contarExcluidas(empresaId: string): Promise<number> {
+  return prisma.despesaCampoHistorico.count({ where: { empresaId, acao: "EXCLUIDA", criadoEm: { gte: new Date(Date.now() - 90 * 86_400_000) } } });
 }
 
 /** D7 — as excluídas pelo colaborador nos últimos 90 dias (a trilha), da mais recente */

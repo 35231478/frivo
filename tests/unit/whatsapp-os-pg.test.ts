@@ -136,7 +136,7 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — da conversa para a OS (Postgr
     await prisma.equipamento.create({ data: { id: "eqSede", empresaId: "e1", unidadeId: "unSede", nome: "Split recepção", tipo: "AR_CONDICIONADO_SPLIT", marca: "Marca Fictícia", modelo: "MF-12" } });
     await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "Técnico Fictício", cpf: "52998224725", telefone: "62999990000" } });
     // OS do Alfa que já existem
-    await prisma.ordemServico.create({ data: { id: "osAlfa1", empresaId: "e1", numero: "OS-0001", clienteId: "clAlfa", criadoPorId: "uDona", descricao: "Preventiva da sede", status: "AGENDADA" } });
+    await prisma.ordemServico.create({ data: { id: "osAlfa1", empresaId: "e1", numero: "OS-0001", clienteId: "clAlfa", criadoPorId: "uDona", descricao: "Preventiva da sede", status: "AGENDADA", previsaoConclusao: new Date("2027-11-15T15:00:00Z") } });
     await prisma.ordemServico.create({ data: { id: "osAlfa2", empresaId: "e1", numero: "OS-0002", clienteId: "clAlfa", criadoPorId: "uDona", descricao: "Troca de capacitor", status: "ABERTA" } });
     await prisma.ordemServico.create({ data: { id: "osBeta", empresaId: "e1", numero: "OS-0003", clienteId: "clBeta", criadoPorId: "uDona", descricao: "Do Beta", status: "ABERTA" } });
 
@@ -171,6 +171,10 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — da conversa para a OS (Postgr
       expect(r.json.unidades.map((u: any) => u.id)).toEqual(["unSede", "unLoja"]);
       expect(r.json.equipamentos.map((e: any) => e.id)).toEqual(["eqSede"]);
       expect(r.json.osDoCliente.map((o: any) => o.id).sort()).toEqual(["osAlfa1", "osAlfa2"]);
+      // QA-54: a data que vai para a tela é a prevista (a agenda), não a de criação
+      expect(r.json.osDoCliente.find((o: any) => o.id === "osAlfa1").prevista).toBe("2027-11-15T15:00:00.000Z");
+      expect(r.json.osDoCliente.find((o: any) => o.id === "osAlfa2").prevista).toBeNull();
+      expect(r.json.osDoCliente[0]).not.toHaveProperty("criadoEm");
       expect(r.json.midias.map((m: any) => m.id).sort()).toEqual(["cv1-foto", "cv1-pdf"]);
       expect(r.json.midias.find((m: any) => m.id === "cv1-pdf").nome).toBe("nota-do-aparelho.pdf");
       expect(r.json.descricao).toBe("O ar da recepção parou de gelar\nEstá pingando água também");
@@ -322,7 +326,9 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — da conversa para a OS (Postgr
       const r = await acao("cv2", { acao: "vincular", ordemServicoId: "osAlfa1" });
       expect(r.status).toBe(200);
       expect(r.json.painel.vinculos.some((v: any) => v.alvoId === "osAlfa1" && v.como === "VINCULOU")).toBe(true);
-      expect((await eventos("cv2")).at(-1)).toBe("Bia Souza vinculou a conversa à OS OS-0001");
+      // QA-54: o vínculo leva a data prevista da OS
+      expect(r.json.painel.vinculos.find((v: any) => v.alvoId === "osAlfa1").prevista).toBe("2027-11-15T15:00:00.000Z");
+      expect((await eventos("cv2")).at(-1)).toBe("Bia Souza vinculou a conversa à OS-0001");
     });
 
     it("OS de outro cliente ou já vinculada: recusada", async () => {
@@ -336,7 +342,7 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — da conversa para a OS (Postgr
       expect(r.status).toBe(200);
       expect(await prisma.osAnexo.count({ where: { ordemServicoId: "osAlfa2" } })).toBe(antes + 1);
       expect(await prisma.osHistorico.findFirst({ where: { ordemServicoId: "osAlfa2", acao: "Conversa do WhatsApp vinculada" } })).toBeTruthy();
-      expect((await eventos("cv2")).at(-1)).toBe("Ana Lima vinculou a conversa à OS OS-0002 com 1 arquivo da conversa");
+      expect((await eventos("cv2")).at(-1)).toBe("Ana Lima vinculou a conversa à OS-0002 com 1 arquivo da conversa");
     });
 
     it("anexar numa OS ligada; o vínculo de outra conversa não serve", async () => {
@@ -346,7 +352,7 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — da conversa para a OS (Postgr
       const r = await acao("cv2", { acao: "anexar", vinculoId: v.id, midias: ["cv2-pdf"] });
       expect(r.status).toBe(200);
       expect(await prisma.osAnexo.count({ where: { ordemServicoId: "osAlfa1", nome: "nota-do-aparelho.pdf" } })).toBe(1);
-      expect((await eventos("cv2")).at(-1)).toBe("Ana Lima anexou 1 arquivo da conversa à OS OS-0001");
+      expect((await eventos("cv2")).at(-1)).toBe("Ana Lima anexou 1 arquivo da conversa à OS-0001");
       expect((await acao("cv1", { acao: "anexar", vinculoId: v.id, midias: ["cv1-pdf"] })).status).toBe(404);
       comoBia();
       expect((await acao("cv2", { acao: "anexar", vinculoId: v.id, midias: ["cv2-pdf"] })).status).toBe(403);
@@ -375,7 +381,7 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — da conversa para a OS (Postgr
       expect(r.json.painel.vinculos.some((x: any) => x.alvoId === "osAlfa2")).toBe(false);
       expect(await prisma.ordemServico.findUnique({ where: { id: "osAlfa2" } })).toBeTruthy();
       expect(await prisma.osAnexo.count({ where: { ordemServicoId: "osAlfa2" } })).toBe(anexos);
-      expect((await eventos("cv2")).at(-1)).toBe("Ana Lima desvinculou a OS OS-0002");
+      expect((await eventos("cv2")).at(-1)).toBe("Ana Lima desvinculou a OS-0002");
       expect((await acao("cv2", { acao: "desvincular", vinculoId: v.id })).status).toBe(404);
     });
   });

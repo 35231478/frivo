@@ -94,13 +94,8 @@ export default async function OrcamentoPublicoPage({
           {aprovado && (
             <div className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-5 py-4 flex items-center gap-3">
               <CheckCircle2 className="w-6 h-6 shrink-0" />
-              <div>
-                <p className="font-bold">Orçamento aprovado.</p>
-                <p className="text-sm">
-                  Aprovado por {orcamento.assinadoPor} em{" "}
-                  {formatarData(orcamento.assinadoEm, "dd/MM/yyyy 'às' HH:mm")}.
-                </p>
-              </div>
+              {/* DOC-52: banner curto; quem aprovou e quando já estão no bloco de aprovação do documento */}
+              <p className="font-bold" data-aviso-aprovado>Orçamento aprovado.</p>
             </div>
           )}
 
@@ -108,11 +103,10 @@ export default async function OrcamentoPublicoPage({
             <div className="bg-surface-alt border border-surface-border text-ink rounded-card px-5 py-4 flex items-center gap-3" data-aviso-recusado>
               <XCircle className="w-6 h-6 shrink-0 text-atrasado" aria-hidden />
               <div>
-                <p className="font-bold">Proposta recusada</p>
+                {/* DOC-53: tom de documento ("Proposta recusada em dd/mm."), sem o "Obrigado pelo retorno. Se mudar de ideia…" */}
+                <p className="font-bold">Proposta recusada{orcamento.recusadoEm ? ` em ${formatarData(orcamento.recusadoEm, "dd/MM/yyyy")}` : ""}.</p>
                 <p className="text-sm text-ink-muted">
-                  {orcamento.recusadoPor ? `Recusada por ${orcamento.recusadoPor}` : "Recusada"}
-                  {orcamento.recusadoEm && ` em ${formatarData(orcamento.recusadoEm, "dd/MM/yyyy 'às' HH:mm")}`}.
-                  {" "}Obrigado pelo retorno. Se mudar de ideia, fale com a empresa para uma nova proposta.
+                  {orcamento.recusadoPor && `Recusada por ${orcamento.recusadoPor}. `}Para uma nova proposta, fale com a empresa.
                 </p>
               </div>
             </div>

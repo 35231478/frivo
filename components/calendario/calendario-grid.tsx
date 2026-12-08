@@ -26,6 +26,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { GavetaOsCalendario, diaDoCartao } from "@/components/calendario/gaveta-os";
 import { ROTULO_SEM_HORARIO, textoDaHora } from "@/lib/calendario/grid";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export interface CardOs {
   /** Chave única do card (OS + dia): uma OS com visitas em dias diferentes gera um card por dia. */
@@ -128,8 +129,9 @@ function dataCurta(dateKey: string) {
 /** Cards visíveis no dia recolhido (o resto vai para o "+N mais" — nada some). */
 const MAX_CARDS_MES = 3;
 const MAX_CARDS_SEMANA = 10;
-/** Altura padrão do quadrado do dia (px) e limites da alça de redimensionar. */
-const ALTURA_MES = 120;
+/** Altura padrão do quadrado do dia (px) e limites da alça de redimensionar. Compacto (Edione, 07/12): o mês
+ *  inteiro cabe numa tela de 1366x768 com 3 OS por dia. */
+const ALTURA_MES = 92;
 const ALTURA_SEMANA = 360;
 const ALTURA_MAX = 900;
 /** Tamanho "expandido rápido": cabe tudo (com rolagem se passar de 70% da tela). */
@@ -227,7 +229,7 @@ export function CalendarioGrid({
         const err = await res.json().catch(() => ({}));
         throw new Error(err.erro ?? "Não foi possível reagendar a OS.");
       }
-      toast(`OS ${card.numero} movida para ${dataCurta(destino)}.`);
+      toast(`${rotuloDaOs(card.numero)} movida para ${dataCurta(destino)}.`);
       router.refresh();
     } catch (err: any) {
       // Reverte
@@ -241,12 +243,12 @@ export function CalendarioGrid({
   }
 
   return (
-    <div className="p-2 md:p-3" data-arrastando={arrastando ? "" : undefined}>
+    <div className="p-2" data-arrastando={arrastando ? "" : undefined}>
       <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={aoIniciarArrasto} onDragEnd={aoTerminarArrasto}>
         {/* Sem overflow-hidden: o dia expandido cresce POR CIMA dos vizinhos sem mexer na grade */}
         <div className="grid grid-cols-7 gap-px bg-surface-border rounded-lg md:min-w-[680px]">
           {DIAS_SEMANA.map((d, i) => (
-            <div key={d} className={cn("bg-surface-alt text-center py-2 text-[10px] md:text-xs font-semibold text-ink-muted uppercase tracking-wider", i === 0 && "rounded-tl-lg", i === 6 && "rounded-tr-lg")}>{d}</div>
+            <div key={d} className={cn("bg-surface-alt text-center py-1 text-[10px] md:text-xs font-semibold text-ink-muted uppercase tracking-wider", i === 0 && "rounded-tl-lg", i === 6 && "rounded-tr-lg")}>{d}</div>
           ))}
 
           {celulas.map((cel) => (
@@ -304,7 +306,7 @@ export function CalendarioGrid({
           dateKey={criarDia}
           opcoes={opcoes}
           onClose={() => setCriarDia(null)}
-          onCriada={(numero) => { toast(`OS ${numero} criada em ${dataCurta(criarDia)}.`); router.refresh(); }}
+          onCriada={(numero) => { toast(`${rotuloDaOs(numero)} criada em ${dataCurta(criarDia)}.`); router.refresh(); }}
         />
       )}
 
@@ -340,7 +342,7 @@ function Celula({
   });
 
   if (!cel.inMonth) {
-    return <div className="min-h-[56px] md:min-h-[120px] bg-surface-page" />;
+    return <div className="min-h-[56px] md:min-h-[92px] bg-surface-page" />;
   }
 
   // As OS que batem com o filtro vêm primeiro (as esmaecidas não "roubam" as vagas visíveis)
@@ -426,7 +428,7 @@ function Celula({
           data-conteudo-dia={cel.dateKey}
           style={estiloConteudo}
           className={cn(
-            "p-1.5 flex flex-col transition-colors",
+            "p-1 flex flex-col transition-colors",
             expandido
               ? "absolute inset-x-0 top-0 bg-white shadow-2xl ring-1 ring-primary-300 rounded-b-md"
               : "relative",
@@ -437,7 +439,7 @@ function Celula({
           <div className="flex items-center justify-between gap-1 shrink-0">
             <div
               className={cn(
-                "text-xs font-semibold w-6 h-6 flex items-center justify-center rounded-full",
+                "text-xs font-semibold w-5 h-5 flex items-center justify-center rounded-full",
                 cel.isToday ? "bg-primary-500 text-white anim-hoje-pulso" : "text-ink",
               )}
               {...(cel.isToday ? { "data-hoje": "", "aria-current": "date" as const } : {})}
@@ -445,6 +447,17 @@ function Celula({
               {cel.dayNum}
             </div>
             <div className="flex items-center">
+              {/* Rede de segurança: o que não coube fica SEMPRE indicado e a um clique (na linha do dia, sem ocupar uma linha) */}
+              {extra > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onVerMais(); }}
+                  data-ver-mais-dia
+                  className="text-[11px] font-semibold text-primary-600 hover:text-primary-700 px-1 rounded hover:bg-primary-50 transition-colors"
+                >
+                  +{extra} mais
+                </button>
+              )}
               {(expandido || cards.length > maxCards) && (
                 <button
                   type="button"
@@ -468,22 +481,11 @@ function Celula({
             </div>
           </div>
 
-          <div className={cn("space-y-1 mt-1 min-h-0", expandido && "flex-1 overflow-y-auto pr-0.5")}>
+          <div className={cn("space-y-0.5 mt-0.5 min-h-0", expandido && "flex-1 overflow-y-auto pr-0.5")}>
             {visiveis.map((card) => (
               <CardArrastavel key={card.chave} card={card} fromDay={cel.dateKey} dimmed={dimmedIds?.has(card.chave) ?? false} podeArrastar={podeArrastar} onNavegar={onNavegar} onHover={onHover} onSairHover={onSairHover} />
             ))}
           </div>
-
-          {/* Rede de segurança: o que não coube fica SEMPRE indicado e a um clique */}
-          {extra > 0 && (
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); onVerMais(); }}
-              className="mt-1 w-full text-left text-[11px] font-semibold text-primary-600 hover:text-primary-700 px-1.5 py-0.5 rounded hover:bg-primary-50 transition-colors shrink-0"
-            >
-              +{extra} mais
-            </button>
-          )}
 
           {/* Alça para esticar só este dia */}
           <div
@@ -555,7 +557,7 @@ function CardVisual({ card, className }: { card: CardOs; className?: string }) {
   return (
     <div className={cn("flex items-stretch rounded-md overflow-hidden transition-colors", ESTILO_CARTAO, className)} data-cartao-os={grupoDoCard(card)}>
       <BarraStatus card={card} />
-      <div className="flex items-center gap-1.5 flex-1 min-w-0 pl-1.5 pr-1.5 py-1">
+      <div className="flex items-center gap-1.5 flex-1 min-w-0 pl-1.5 pr-1.5 py-0.5">
         {/* A hora em destaque; sem hora marcada, "sem horário" (nunca o meio-dia do gerador nem "--:--") */}
         <span className={cn("text-xs font-semibold tabular-nums shrink-0", estilo(card).hora, !card.hora && "text-[10px] font-medium italic")} data-hora-card data-sem-horario={card.hora ? undefined : ""}>{textoDaHora(card.hora)}</span>
         <span className="text-[11px] text-ink truncate flex-1 min-w-0" data-cliente-card>{card.clienteCurto}</span>

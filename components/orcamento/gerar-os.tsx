@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ClipboardList, ClipboardPlus, ExternalLink } from "lucide-react";
@@ -11,18 +11,26 @@ import { InputDataHora, MSG_HORA_INVALIDA } from "@/components/ui/input-data-hor
 import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { msgSemCompetencia, semCompetenciaNoTipo } from "@/components/os/seletor-tecnicos";
+import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
+import { TIPO_OS } from "@/components/cadastro-rapido/definicoes";
+import { Sugestao, useSugestoesAbertura } from "@/components/os/sugestao-abertura";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export interface OsDoOrcamento { id: string; numero: string; gerada: boolean }
 
 /**
  * Orçamento aprovado → OS (faturamento avulso, caminho inverso). Mostra a OS do orçamento quando
  * ela já existe (gerada ou vinculada) — nunca oferece gerar outra. Sem OS e com permissão de criar
- * OS, "Gerar OS" pede quem executa (e a data, opcional) e leva à OS criada.
+ * OS, "Gerar OS" pede o tipo de OS (QA-11, opcional, como na Nova OS), quem executa (e a data, opcional) e leva à
+ * OS criada.
  */
-export function GerarOs({ orcamentoId, codigo, itens, os, podeCriar, podeVer }: {
+export function GerarOs({ orcamentoId, codigo, clienteId, itens, os, podeCriar, podeVer }: {
   orcamentoId: string;
   codigo: string;
+  /** QA-11: a sugestão do tipo de OS vem do histórico do cliente, como na Nova OS */
+  clienteId?: string;
   /** Quantos serviços/produtos vão para a OS */
   itens: number;
   os: OsDoOrcamento | null;
@@ -40,13 +48,21 @@ export function GerarOs({ orcamentoId, codigo, itens, os, podeCriar, podeVer }: 
   const [erro, setErro] = useState("");
   const [gerando, setGerando] = useState(false);
   const opcoes = useOpcoesExecucao(aberto);
+  // QA-11: o tipo de OS decide checklist, fotos e materiais no app; o mesmo campo e a mesma sugestão da Nova OS
+  const [tiposOs, setTiposOs] = useState<{ id: string; nome: string; ativo?: boolean }[]>([]);
+  const [tipoOsId, setTipoOsId] = useState("");
+  const sugestoes = useSugestoesAbertura(aberto ? clienteId ?? "" : "");
+  useEffect(() => {
+    if (!aberto) return;
+    fetch("/api/tipos-os").then((r) => (r.ok ? r.json() : [])).then((d) => setTiposOs(Array.isArray(d) ? d : [])).catch(() => {});
+  }, [aberto]);
 
   if (os) {
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-os-do-orcamento={os.id}>
         <ClipboardList className="w-4 h-4 text-acento shrink-0" aria-hidden />
         <p className="text-sm text-ink">
-          {os.gerada ? "OS gerada a partir deste orçamento:" : "Orçamento vinculado à OS"} <strong className="font-mono">{os.numero}</strong>
+          {os.gerada ? "OS gerada a partir deste orçamento:" : "Orçamento vinculado à"} <strong className="font-mono">{os.gerada ? os.numero : rotuloDaOs(os.numero)}</strong>
         </p>
         {podeVer && (
           <Link href={`/ordens/${os.id}`} className="btn-secondary inline-flex items-center gap-1.5 text-sm sm:ml-auto" data-abrir-os>
@@ -60,16 +76,19 @@ export function GerarOs({ orcamentoId, codigo, itens, os, podeCriar, podeVer }: 
 
   async function gerar() {
     if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(MSG_SEM_EXECUTOR_TELA); return; }
+    // Como na Nova OS (QA-36): quem não tem a competência no tipo escolhido trava aqui, antes do servidor
+    const bloqueiam = semCompetenciaNoTipo(execucao, opcoes.tecnicos, tipoOsId);
+    if (bloqueiam.length) { setFaltaExecutor(true); setErro(msgSemCompetencia(bloqueiam.map((t) => t.nome))); return; }
     if (horaRuim) { setErro(horaRuim); return; }
     setErro(""); setGerando(true);
     try {
       const r = await fetch(`/api/orcamentos/${orcamentoId}/gerar-os`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ execucao: { dataAgendada: agendarPara || null, semHorario: !!agendarPara && semHorario, ...corpoExecucao(execucao) } }),
+        body: JSON.stringify({ execucao: { tipoOsId: tipoOsId || null, dataAgendada: agendarPara || null, semHorario: !!agendarPara && semHorario, ...corpoExecucao(execucao) } }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.os) { setErro(d.erro ?? "Não foi possível gerar a OS."); return; }
-      toast(d.jaExistia ? `Este orçamento já tem a OS ${d.os.numero}.` : `OS ${d.os.numero} gerada.`, d.jaExistia ? "info" : "sucesso");
+      toast(d.jaExistia ? `Este orçamento já tem a ${rotuloDaOs(d.os.numero)}.` : `${rotuloDaOs(d.os.numero)} gerada.`, d.jaExistia ? "info" : "sucesso");
       setAberto(false);
       router.push(`/ordens/${d.os.id}`);
     } catch { setErro("Sem conexão. Tente novamente."); } finally { setGerando(false); }
@@ -94,8 +113,27 @@ export function GerarOs({ orcamentoId, codigo, itens, os, podeCriar, podeVer }: 
             <Dica rotulo="Itens copiados" lado="direita"
               texto="Os itens entram na OS como não executados, com os preços do orçamento. Descontos e ISS continuam registrados no orçamento." />
           </p>
+          <FormField label="Tipo de OS" dica="Opcional. Decide o checklist, as fotos e os materiais no app, e filtra quem executa pela competência no tipo de serviço.">
+            <div data-tipo-os-gerar>
+              <SelectCadastroRapido
+                value={tipoOsId} onChange={setTipoOsId}
+                opcoes={tiposOs.filter((t) => t.ativo !== false).map((t) => ({ value: t.id, label: t.nome }))}
+                entidade={TIPO_OS.entidade} placeholder="Sem tipo definido"
+                campos={TIPO_OS.campos} campoBusca="nome" permissao={TIPO_OS.permissao} linkCadastroCompleto={TIPO_OS.link}
+                criar={async (v) => {
+                  const t = await TIPO_OS.criar(v);
+                  setTiposOs((l) => [...l, { id: t.id, nome: t.nome, ativo: true }]);
+                  return { value: t.id, label: t.nome };
+                }}
+              />
+            </div>
+            {sugestoes.tipoOs && (
+              <Sugestao oQue="tipo" atributo="tipo" nome={sugestoes.tipoOs.nome} vezes={sugestoes.tipoOs.vezes}
+                escondida={!!tipoOsId} onUsar={() => setTipoOsId(sugestoes.tipoOs!.id)} />
+            )}
+          </FormField>
           <FormField label="Quem executa" required>
-            <SeletorExecucao opcoes={opcoes} tipoOsId="" valor={execucao}
+            <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={execucao}
               onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro(""); } }} erro={faltaExecutor} />
           </FormField>
           <FormField label="Agendar para" dica="Opcional. Data da primeira atividade, exibida no calendário. A hora também é opcional: sem ela, a OS fica sem horário.">

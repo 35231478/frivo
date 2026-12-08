@@ -10,6 +10,7 @@ import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { CHAVE_SEPARADO, limparSeparados, marcarSeparado, origensDosMateriais, separadosDoDia, textoSeparados, type SeparadoGuardado } from "@/lib/tecnico/separei";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { situacaoDoCartao } from "@/lib/tecnico/chegada";
+import { DESDES_FRENTE, chaveDoTrecho } from "@/lib/tecnico/agenda";
 import { oQueLevarNoDia, quantidadeComUnidade, resumoDoQueLevar, type MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
 
 /** A lista: o material à esquerda, quantidade e unidade à direita (o que o técnico confere ao carregar). */
@@ -89,13 +90,16 @@ export function VistaOQueLevar({ dia }: { dia?: string }) {
   useEffect(() => {
     let vivo = true;
     const banco = motor?.banco;
-    void Promise.all([banco?.ler<ListaGuardada>("meuDia") ?? null, banco?.ler<ListaGuardada>("agenda") ?? null, banco?.fila() ?? []]).then(([meuDia, agenda, fila]) => {
+    // P-13: aberta de um dia do "Ver mais 14 dias", a lista é a do trecho guardado (agenda:+14, agenda:+28…)
+    const trechos = dia && banco ? Promise.all(DESDES_FRENTE.map((desde) => banco.ler<ListaGuardada>(chaveDoTrecho({ tipo: "frente", desde })).catch(() => null))) : [];
+    void Promise.all([banco?.ler<ListaGuardada>("meuDia") ?? null, banco?.ler<ListaGuardada>("agenda") ?? null, banco?.fila() ?? [], trechos]).then(([meuDia, agenda, fila, mais]) => {
       if (!vivo) return;
       const hoje = meuDia?.dados?.dia ?? chaveDiaBR(new Date());
       const alvo = dia ?? hoje;
       // A10 (auditoria 05/12): aberta pela Agenda (com `dia`), a lista é a do dia DA AGENDA — a mesma do card tocado,
       // também quando o dia é hoje. Sem `dia` (o card do Meu dia), a do Meu dia
-      const daAgenda = dia ? agenda?.dados?.dias?.find((x) => x.dia === alvo)?.atividades : undefined;
+      const doDia = (l: ListaGuardada | null) => l?.dados?.dias?.find((x) => x.dia === alvo)?.atividades;
+      const daAgenda = dia ? doDia(agenda) ?? mais.map(doDia).find(Boolean) : undefined;
       const cartoes = daAgenda
         ?? (alvo === hoje && meuDia?.dados ? [...(meuDia.dados.anteriores ?? []), ...(meuDia.dados.atividades ?? [])] : []);
       setLido({ dia: alvo, cartoes, fila, hoje: alvo === hoje });

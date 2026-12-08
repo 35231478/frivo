@@ -415,6 +415,7 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     case "despesa":
     case "despesaEditar":
     case "despesaExcluir":
+    case "despesaReenviar":
       // A despesa não muda a execução: aparece em "Minhas despesas" (lida da fila e do servidor)
       return x;
 
@@ -428,6 +429,10 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
 
     case "fotosVeiculo":
       // Fotos do veículo pelo app: do cadastro do veículo (sempre sem OS): nenhuma execução muda
+      return x;
+
+    case "minhaAssinatura":
+      // P-25: a assinatura do colaborador (Perfil, sempre sem OS): nenhuma execução muda; a tela lê da fila
       return x;
 
     case "fotoOsRemover":

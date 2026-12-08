@@ -48,7 +48,8 @@ async function montar() {
 describe("ISS por município (tela)", () => {
   it("vazia explica o padrão; incluir manda a regra; erro do servidor aparece e o formulário fica", async () => {
     await montar();
-    expect(txt($("[data-sem-municipios]"))).toContain("todas as notas usam o cadastro de cada serviço");
+    // FIN-80: o vazio é curto; o que vale sem cidade na tabela está na (i)
+    expect(txt($("[data-sem-municipios]"))).toBe("Nenhuma cidade na tabela.");
     await clicar($("[data-incluir-municipio]"));
     await digitar($("[data-campo-cidade]"), "Campinas");
     await escolher($("[data-campo-uf]"), "SP");

@@ -82,9 +82,10 @@ export function useMedirRodape() {
 /* ═════════════════════════ topo ═════════════════════════ */
 
 /**
- * T1 (1): a Rota só antes de iniciar (na OS em andamento ela some da barra); o resto do topo vale sempre.
+ * A Rota no topo antes de iniciar e com a OS em andamento (P-19: depois de iniciar ela continua; o técnico sai para buscar
+ * peça e volta). Concluída ou cancelada, não. O endereço escondido pela empresa segue a regra de "Exibir dados do cliente".
  */
-export const rotaNoTopo = (status: string) => status === "AGENDADA";
+export const rotaNoTopo = (status: string) => status === "AGENDADA" || status === "EM_ANDAMENTO";
 
 /** g2-06/g2-07: dois textos que dizem o mesmo (sem caixa, acento, pontuação e espaços) */
 export function mesmoTexto(a: string | null | undefined, b: string | null | undefined): boolean {
@@ -95,13 +96,14 @@ export function mesmoTexto(a: string | null | undefined, b: string | null | unde
 /**
  * Topo da OS (T1, itens 1, 14 e 19): a barra fina fixa (voltar, título ao rolar, sincronização e o chat da OS); a
  * identidade da OS — o tipo com a cor dele, a localização inteira, o cliente e os equipamentos —; o estado, o prazo e
- * o nº da OS; o que fazer, inteiro; e as ações de um toque (Rota antes de iniciar, Ligar, WhatsApp). "Detalhes" é um
+ * o nº da OS; o que fazer, inteiro; e as ações de um toque (Rota, Ligar, WhatsApp). "Detalhes" é um
  * ícone pequeno ao lado do tipo.
  */
 export const ESTADO_NAO_CONCLUIDA = { tom: "neutra", rotulo: "Não concluída", pulsa: false } as const;
 
-export function TopoOs({ r, x, agora, registrar, previa, acoes }: {
-  r: RetratoAtividade; x: ExecucaoTela; agora: number; registrar: Registrar; previa: boolean;
+export function TopoOs({ r, x, agora, previa, acoes }: {
+  /** `registrar` ficou sem uso no topo (P-09: o "Comentários" abre o Chat, que grava pela fila dele) */
+  r: RetratoAtividade; x: ExecucaoTela; agora: number; registrar?: Registrar; previa: boolean;
   /** A18: a câmera rápida e o "Mais ações" na barra fina (o rodapé fica com o botão principal na largura toda) */
   acoes?: React.ReactNode;
 }) {
@@ -129,7 +131,7 @@ export function TopoOs({ r, x, agora, registrar, previa, acoes }: {
   return (
     <header className="-mx-4 -mt-4 px-4 pt-3 pb-3 bg-white border-b border-surface-border space-y-2" data-topo-os>
       <BarraInterna voltar={{ rotulo: "Meu dia", onClick: () => voltarPara({ ver: "dia" }) }} titulo={tituloDaBarra(id.tipo, c.osNumero)} data-voltar-os
-        direita={<>{acoes}<BotaoComentarios x={x} registrar={registrar} className="w-11 h-11" /></>} />
+        direita={<>{acoes}<BotaoComentarios x={x} className="w-11 h-11" /></>} />
       <div className="flex items-start gap-1">
         {/* A18: a cor do tipo de OS é a barra fina ao lado da identidade (não mais o ponto) */}
         <div className="min-w-0 flex-1 flex gap-3">
@@ -160,7 +162,7 @@ export function TopoOs({ r, x, agora, registrar, previa, acoes }: {
           <p className="text-base text-ink whitespace-pre-line break-words" data-descricao>{oQueFazer}</p>
         </section>
       )}
-      {/* Rota (só antes de iniciar), Ligar e WhatsApp: uma barra só, dividida (como os atalhos do Meu dia). g2-08: cada
+      {/* Rota (antes de iniciar e em andamento), Ligar e WhatsApp: uma barra só, dividida (como os atalhos do Meu dia). g2-08: cada
           ação com a largura de um terço, alinhadas à esquerda */}
       {nAcoes > 0 && (
         <nav className={cn(BARRA_ACOES_OS, nAcoes === 1 ? "w-1/3" : nAcoes === 2 ? "w-2/3" : "w-full")} aria-label="Contato e rota" data-acoes-topo>
@@ -430,7 +432,7 @@ export const LISTA_MENU_OS = "rounded-card border border-surface-border bg-white
 /**
  * O conteúdo do "Mais ações": pausar, "Precisa de orçamento", despesa da OS e, por ÚLTIMO, concluir (quando o botão
  * principal é outro). Item 14 (D3): o Concluir fica no fim — o que encerra a visita não é o primeiro toque do menu; com
- * equipamento a fazer, ele abre antes o "Faltam N" (components/tecnico/faltam-ao-concluir).
+ * algo faltando, ele abre a folha "Antes de concluir" (P-07, components/tecnico/faltam-ao-concluir).
  */
 export function MenuOs({ r, x, registrar, fechar, concluir, orcamento = false }: {
   r: RetratoAtividade; x: ExecucaoTela; registrar: Registrar; fechar: () => void;

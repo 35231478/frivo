@@ -335,6 +335,21 @@ describe("QR Codes (impressão)", () => {
     expect(dica("Imprimir QR Codes")).toContain("tamanho real");
   });
 
+  // QA-58: 30 etiquetas saíam 9 (1 folha) e o menu de baixo do celular saía impresso por cima. O painel do
+  // dashboard é h-screen + overflow-hidden e rola no <main id="conteudo-scroll">; a regra de impressão da tela
+  // precisa soltar essas caixas e esconder a navegação. (O happy-dom não aplica @media print: o e2e
+  // tests/e2e/impressao.test.mjs gera o PDF de verdade e conta as folhas.)
+  it("QA-58: no papel, o painel em volta solta a altura da tela e a navegação some", async () => {
+    await abrir(30);
+    const css = txt($("style")).replace(/\s+/g, " ");
+    const print = css.slice(css.indexOf("@media print"));
+    expect(print).toMatch(/aside, header, nav, \[role="dialog"\] \{ display: none !important; \}/);
+    for (const sel of ["#conteudo-scroll", "div:has(> #conteudo-scroll)", "div:has(> div > #conteudo-scroll)"]) expect(print).toContain(sel);
+    expect(print).toMatch(/display: block !important; height: auto !important; max-height: none !important; overflow: visible !important;/);
+    // as etiquetas não partem no meio entre duas folhas
+    expect($$("[data-etiqueta]").every((e) => (e as HTMLElement).style.breakInside === "avoid")).toBe(true);
+  });
+
   it("as opções mudam a etiqueta: tamanho e dados", async () => {
     await abrir(1);
     const img = () => $<HTMLImageElement>("[data-etiqueta] img")!;
@@ -456,7 +471,7 @@ describe("Equipamentos", () => {
   const item = (id: string, extra: Record<string, unknown> = {}) => ({
     id, nome: "Split da recepção", temNome: true, marca: "LG", modelo: "S4-W12", numeroSerie: "SN-1", patrimonio: "AC-01", tipo: "AR_CONDICIONADO_SPLIT", tipoLabel: "Split",
     capacidade: "12000 BTU/h", setor: "Térreo", ambiente: "Recepção", garantiaAte: null, ativo: true, qrcodeId: null, foto: null, clienteId: "c1", cliente: "Hospital Santa Clara",
-    unidadeId: "un1", unidade: "Matriz", ultimoAtendimento: null, ...extra,
+    unidadeId: "un1", unidade: "Matriz", ultimoAtendimento: null, situacao: null, ...extra,
   });
   const FILTROS = { q: "", cliente: "", unidade: "", setor: "", tipos: [], status: "ativo", garantia: "", qr: "", fluido: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50 };
   async function abrirLista(permissoes: Permissoes, itens = [item("eq1"), item("eq2", { ativo: false, qrcodeId: "q1" })]) {
@@ -464,7 +479,7 @@ describe("Equipamentos", () => {
     const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
     // a página do servidor monta a lista dentro da seleção em massa (quem pode editar ganha as caixas)
     await montar(createElement(SelecaoMassaProvider, { entidade: "equipamentos", idsPagina: itens.map((i) => i.id), total: itens.length, children: createElement(EquipamentosListaClient, {
-      itens, total: itens.length, filtros: FILTROS as any, opcoes: { clientes: [], unidades: [], setores: [], fluidos: [], tipos: [] }, resumo: { ativos: 1, vencendo: 0, vencidas: 0, semQr: 1 },
+      itens, total: itens.length, filtros: FILTROS as any, opcoes: { clientes: [], unidades: [], setores: [], fluidos: [], tipos: [] }, resumo: { ativos: 1, vencendo: 0, vencidas: 0, semQr: 1, parados: 0, emAtencao: 0 }, usaSituacao: true,
     }) }), permissoes);
   }
   const acoes = (id: string) => $(`tr[data-equipamento="${id}"] [data-acoes-equipamento]`)!;

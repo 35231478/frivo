@@ -9,6 +9,8 @@
  *  - Cada ligação vira uma linha na conversa, e a conversa aparece na OS.
  */
 import { TAMANHO_MAX_ANEXO, TIPOS_ANEXO } from "@/lib/anexos";
+import { formatarData } from "@/lib/utils";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 import type { PapelAtendimento } from "./atendimento";
 
 /** O que a pessoa pode com OS e orçamentos (módulos Ordens e Orçamentos) */
@@ -45,6 +47,13 @@ export type AcoesDeOs = ReturnType<typeof acoesDeOs>;
 
 /** Sem cliente vinculado, a OS não tem dono: a frase para a tela */
 export const MSG_SEM_CLIENTE = "Vincule a conversa a um cliente para abrir OS ou orçamento.";
+
+/**
+ * QA-54: a data que a OS mostra na conversa é a DATA PREVISTA (a agenda: quando o serviço está marcado), não a de
+ * criação. Sem data prevista, diz isso.
+ */
+export const dataDaOsNaConversa = (prevista: string | Date | null | undefined) =>
+  prevista ? `Prevista ${formatarData(prevista, "dd/MM/yyyy")}` : "Sem data prevista";
 
 /** Quantos arquivos da conversa entram numa OS de uma vez */
 export const MAX_MIDIAS_NA_OS = 10;
@@ -113,9 +122,9 @@ export function faltaNoFormulario(tipo: FormularioDaConversa, v: { descricao: st
 /** As linhas na conversa */
 export const textoEvento = {
   abriu: (quem: string, chamado: string, anexos: number) => `${quem} abriu a solicitação ${chamado}${sufixoAnexos(anexos)}`,
-  vinculou: (quem: string, os: string, anexos: number) => `${quem} vinculou a conversa à OS ${os}${sufixoAnexos(anexos)}`,
-  anexou: (quem: string, os: string, anexos: number) => `${quem} anexou ${anexos === 1 ? "1 arquivo" : `${anexos} arquivos`} da conversa à OS ${os}`,
-  desvinculouOs: (quem: string, os: string) => `${quem} desvinculou a OS ${os}`,
+  vinculou: (quem: string, os: string, anexos: number) => `${quem} vinculou a conversa à ${rotuloDaOs(os)}${sufixoAnexos(anexos)}`,
+  anexou: (quem: string, os: string, anexos: number) => `${quem} anexou ${anexos === 1 ? "1 arquivo" : `${anexos} arquivos`} da conversa à ${rotuloDaOs(os)}`,
+  desvinculouOs: (quem: string, os: string) => `${quem} desvinculou a ${rotuloDaOs(os)}`,
   criouOrcamento: (quem: string, codigo: string) => `${quem} criou o orçamento ${codigo}`,
   desvinculouOrcamento: (quem: string, codigo: string) => `${quem} desvinculou o orçamento ${codigo}`,
   /** A34: a reclamação registrada daqui vai para Ocorrências */

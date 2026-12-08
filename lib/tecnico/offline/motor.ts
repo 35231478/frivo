@@ -49,7 +49,8 @@ export const DIAS_FAXINA = 3;
 export const RETRATO_RECENTE_MS = 10 * 60_000;
 /** g1-07: o catálogo de materiais (só para lançar sem sinal) é rebaixado uma vez por dia */
 export const CATALOGO_RECENTE_MS = 24 * 3_600_000;
-export type ChaveLista = "meuDia" | "agenda" | "catalogo" | "despesas" | "conversas" | `conversas:${string}`;
+/** P-13: `agenda:+14`, `agenda:-7`… são os trechos "Ver mais 14 dias" e "Dias anteriores" (lib/tecnico/agenda) */
+export type ChaveLista = "meuDia" | "agenda" | `agenda:${string}` | "catalogo" | "despesas" | "conversas" | `conversas:${string}`;
 export type ListaBaixada<T> = { dados: T | null; baixadoEm: number | null; doAparelho: boolean; erro?: string };
 /**
  * N5/N6/N11 — no banco do aparelho: as gravações que SAÍRAM num envio sem resposta certa (rede caiu, prazo, erro do
@@ -685,7 +686,9 @@ export class MotorSync {
         await this.banco.gravar(CHAVE_ENVIADOS, comEnviados(await this.banco.ler<string[]>(CHAVE_ENVIADOS), pedidosFotos));
         await this.banco.limparEnviadas(SEM_OS, pedidoEm, "fotosVeiculo");
       }
-      if (!semOs.has("despesa") && !semOs.has("despesaEditar") && !semOs.has("despesaExcluir")) continue;
+      // P-25: a assinatura confirmada sai da fila (a tela "Minha assinatura" passa a mostrá-la como a gravada)
+      if (semOs.has("minhaAssinatura")) await this.banco.limparEnviadas(SEM_OS, pedidoEm, "minhaAssinatura");
+      if (!semOs.has("despesa") && !semOs.has("despesaEditar") && !semOs.has("despesaExcluir") && !semOs.has("despesaReenviar")) continue;
       const r = await this.baixarLista("despesas", "/api/tecnico/despesas");
       if (!r.doAparelho) await this.banco.limparEnviadas(SEM_OS, pedidoEm);
     }

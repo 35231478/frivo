@@ -6,7 +6,7 @@
  *  - as origens de Solicitação (portal/QR e WhatsApp) e o filtro de origem da lista de OS.
  */
 import { describe, expect, it } from "vitest";
-import { DESCRICAO_MIN, FOLGA_ABERTURA_MS, acoesDeOs, descricaoSugerida, faltaNoFormulario, midiaParaOs, nomeDoAnexo, textoEvento, type PermissoesOs } from "@/lib/whatsapp/os";
+import { DESCRICAO_MIN, FOLGA_ABERTURA_MS, acoesDeOs, dataDaOsNaConversa, descricaoSugerida, faltaNoFormulario, midiaParaOs, nomeDoAnexo, textoEvento, type PermissoesOs } from "@/lib/whatsapp/os";
 import { ehOrigemSolicitacao, ehSolicitacaoPendente, SOLICITACAO_PENDENTE, URL_SOLICITACOES, whereOrigemOs } from "@/lib/solicitacoes";
 import { LABELS_ORIGEM_OS } from "@/lib/utils";
 
@@ -126,10 +126,17 @@ describe("O nome do anexo e a descrição sugerida", () => {
     expect(descricaoSugerida([], desde)).toBe("");
   });
 
+  it("QA-54: a OS na conversa mostra a data prevista (dia de Brasília), não a de criação", () => {
+    expect(dataDaOsNaConversa("2027-11-15T15:00:00.000Z")).toBe("Prevista 15/11/2027");
+    // 01:00 UTC ainda é o dia anterior em Brasília
+    expect(dataDaOsNaConversa("2027-11-16T01:00:00.000Z")).toBe("Prevista 15/11/2027");
+    expect(dataDaOsNaConversa(null)).toBe("Sem data prevista");
+  });
+
   it("as linhas na conversa", () => {
     expect(textoEvento.abriu("Ana", "CH-0007", 2)).toBe("Ana abriu a solicitação CH-0007 com 2 arquivos da conversa");
-    expect(textoEvento.vinculou("Ana", "OS-12", 0)).toBe("Ana vinculou a conversa à OS OS-12");
-    expect(textoEvento.anexou("Ana", "OS-12", 1)).toBe("Ana anexou 1 arquivo da conversa à OS OS-12");
+    expect(textoEvento.vinculou("Ana", "OS-12", 0)).toBe("Ana vinculou a conversa à OS-12");
+    expect(textoEvento.anexou("Ana", "OS-12", 1)).toBe("Ana anexou 1 arquivo da conversa à OS-12");
     expect(textoEvento.criouOrcamento("Ana", "ORC-0003")).toBe("Ana criou o orçamento ORC-0003");
   });
 });

@@ -135,7 +135,8 @@ export interface RelatorioOsDados {
    * atendido saem dentro do bloco dele.
    */
   fotosServico: FotoRelatorio[];
-  tempos: { atividade: string; status: string; inicio: Date | null; duracaoMin: number | null }[];
+  /** DOC-24: `real` = início e fim registrados pelo app; senão, o agendado e a duração prevista */
+  tempos: { atividade: string; status: string; inicio: Date | null; fim: Date | null; duracaoMin: number | null; real: boolean }[];
   /** D1: as pausas do técnico — SÓ a versão interna mostra (o cliente nunca vê almoço nem impedimento) */
   pausas: { atividade: string; motivo: string; impedimento: boolean; inicio: Date; fim: Date | null; naoConcluida: boolean; observacao: string | null }[];
   observacoes: string[];
@@ -162,6 +163,8 @@ type Atividade = {
   /** D1: pausas do técnico (opcional: chamadas antigas/testes sem o include) */
   pausas?: { motivo: string; impedimento: boolean; inicio: Date; fim: Date | null; naoConcluida: boolean; observacao: string | null }[];
   id: string; titulo: string; status: string; criadoEm: Date; dataAgendada: Date | null; duracaoMin: number | null;
+  /** DOC-24: a visita real (o app grava ao iniciar e ao concluir); vazio em atividade antiga */
+  iniciadaEm?: Date | null; concluidaEm?: Date | null;
   observacao: string | null; relatorioTexto?: string | null; resumo: string | null;
   tipoOs?: { nome: string } | null; tecnico?: { nome: string; especialidades?: string[] } | null; equipe?: { nome: string } | null;
   tecnicosEquipe?: { tecnico: { nome: string; especialidades?: string[] } }[];
@@ -445,8 +448,8 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
   // respostas do formulário geral ("Campo: valor"), que já sai na seção do formulário.
   const relatos = ativs.map((a) => textoDoTecnico(a)).filter(Boolean); // R4: o texto do técnico por uma função só
   const situacao = LABELS_STATUS_OS[os.status] ?? os.status;
+  // DOC-21: a situação já está no cabeçalho ("Situação: Concluída"); o resultado começa pelos números
   const partes = [
-    `${situacao}`,
     total ? `${blocos.length} de ${total} equipamento${total === 1 ? "" : "s"} atendido${blocos.length === 1 ? "" : "s"}` : null,
     ativs.length ? `${concluidas} de ${ativs.length} atividade${ativs.length === 1 ? "" : "s"} concluída${concluidas === 1 ? "" : "s"}` : null,
   ].filter(Boolean);
@@ -502,7 +505,12 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
       fotos: ativs.flatMap((a) => fotosDe(a.respostas, "ra")),
     },
     fotosServico,
-    tempos: ativs.map((a) => ({ atividade: a.titulo, status: a.status, inicio: a.dataAgendada ?? a.criadoEm, duracaoMin: a.duracaoMin })),
+    tempos: ativs.map((a) => a.iniciadaEm
+      ? {
+          atividade: a.titulo, status: a.status, inicio: a.iniciadaEm, fim: a.concluidaEm ?? null, real: true,
+          duracaoMin: a.concluidaEm ? Math.max(0, Math.round((a.concluidaEm.getTime() - a.iniciadaEm.getTime()) / 60_000)) : null,
+        }
+      : { atividade: a.titulo, status: a.status, inicio: a.dataAgendada ?? a.criadoEm, fim: null, duracaoMin: a.duracaoMin, real: false }),
     pausas: ativs.flatMap((a) => (a.pausas ?? []).map((p) => ({ atividade: a.titulo, motivo: p.motivo, impedimento: p.impedimento, inicio: p.inicio, fim: p.fim, naoConcluida: p.naoConcluida, observacao: p.observacao }))),
     observacoes: [os.observacoes, relatorio?.observacao].map((x) => (x ?? "").trim()).filter((x, i, arr) => x && arr.indexOf(x) === i),
     // Só o aceite CONFIRMADO entra no relatório (o pendente não é prova de nada)
@@ -672,9 +680,13 @@ export async function mostrarEspecialidades(empresaId: string): Promise<boolean>
 
 const SELECT_REL = { numero: true, observacao: true, assinaturaUrl: true, assinadoPor: true, assinadoEm: true } as const;
 
-/** Versão interna (logado): OS da empresa da sessão + o relatório geral dela, se já existir. */
-export async function relatorioInterno(osId: string, empresaId: string) {
-  const os = await carregarOsParaRelatorio(osId, empresaId);
+/**
+ * Versão interna (logado): OS da empresa da sessão + o relatório geral dela, se já existir. `fotos: "referencia"`
+ * (DOC-23: a impressão interna e a página do aceite): as fotos vêm sem o arquivo e a página aponta cada uma para a rota
+ * de foto dela.
+ */
+export async function relatorioInterno(osId: string, empresaId: string, op: { fotos?: CargaFotos } = {}) {
+  const os = await carregarOsParaRelatorio(osId, empresaId, op);
   if (!os) return null;
   const rel = await prisma.relatorioOs.findFirst({ where: { ordemServicoId: osId, empresaId, escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, select: SELECT_REL });
   return { empresaId, dados: montarRelatorioOs(os, rel, { especialidades: await mostrarEspecialidades(empresaId) }) };

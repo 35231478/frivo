@@ -117,6 +117,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/contratos", icone: FileText, label: "Contratos" },
           { href: "/contratos/reajustes", icone: TrendingUp, label: "Reajustes", modulo: "contratos", acao: "editar" },
           { href: "/leads-site", icone: Globe, label: "Leads do site" },
+          // Licitações, fase 1: certidões e documentos da empresa com validade; só com o módulo ligado (rotaDesligada)
+          { href: "/documentos-empresa", icone: FileBadge, label: "Documentos da empresa" },
         ],
       },
       {
@@ -414,7 +416,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
     <aside
       aria-label="Menu principal"
       className={cn(
-        "flex flex-col bg-white text-ink border-r border-surface-border shrink-0",
+        "flex flex-col bg-white text-ink border-r border-surface-border shrink-0 print:hidden",
         montado && "transition-[width] duration-200 ease-in-out",
         variant === "mobile" ? "w-72 h-full" : cn("h-full relative", colapsada ? "w-16" : "w-[280px]", flutuando && "absolute inset-y-0 left-0 z-40 shadow-elevated"),
       )}

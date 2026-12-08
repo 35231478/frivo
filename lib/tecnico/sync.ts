@@ -76,11 +76,12 @@ import { escreverNoSetor } from "@/lib/chat/setores-servidor";
 import { escreverNaConversaOsPelaAtividade } from "@/lib/chat/conversa-os-servidor";
 import { restaurarLegendaFoto, editarLegendaFoto } from "@/lib/os/legenda-foto-server";
 import { LEGENDA_MAX } from "@/lib/os/galeria";
-import { editarDespesa, excluirDespesa, lancarDespesa } from "@/lib/execucao/despesas";
+import { editarDespesa, excluirDespesa, lancarDespesa, reenviarDespesa } from "@/lib/execucao/despesas";
 import { registroPrimeiroAcessoSchema } from "@/lib/tecnico/primeiro-acesso";
 import { registrarPrimeiroAcesso } from "@/lib/tecnico/primeiro-acesso-server";
 import { fotosVeiculoSchema } from "@/lib/veiculos/pedido-fotos";
 import { atenderPedidoFotos } from "@/lib/veiculos/pedido-fotos-server";
+import { gravarMinhaAssinaturaDaFila, minhaAssinaturaOpSchema } from "@/lib/tecnico/assinatura-tecnico";
 
 export const MAX_OPERACOES = 100;
 /** Quanto tempo a marca de "já aplicada" fica guardada (reenvio depois disso é raríssimo) */
@@ -160,6 +161,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   // D7: corrigir ou excluir a despesa que o escritório ainda não decidiu (vai na mesma fila da despesa, atrás dela)
   z.object({ ...base, tipo: z.literal("despesaEditar"), dados: despesaEdicaoSchema }).strict(),
   z.object({ ...base, tipo: z.literal("despesaExcluir"), dados: despesaExclusaoSchema }).strict(),
+  // P-23: corrigir e reenviar a despesa que o escritório recusou (os campos da correção; volta a "a decidir")
+  z.object({ ...base, tipo: z.literal("despesaReenviar"), dados: despesaEdicaoSchema }).strict(),
   // D1: pausar (motivo da lista da empresa), retomar e encerrar a visita como "Não concluída — precisa voltar".
   // `clientId` da pausa gerado no aparelho: reenviar não cria outra pausa; retomar/encerrar apontam para ele
   z.object({ ...base, tipo: z.literal("pausar"), dados: pausarSchema.strict() }).strict(),
@@ -184,6 +187,9 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   // Fotos do veículo pelo app: as fotos pedidas pelo escritório ("Pedir fotos ao responsável") — sempre sem OS; o
   // servidor substitui no cadastro do veículo só os ângulos enviados e marca o pedido atendido
   z.object({ ...base, tipo: z.literal("fotosVeiculo"), dados: fotosVeiculoSchema }).strict(),
+  // P-25 (g4-35): "Minha assinatura" do Perfil (e do primeiro acesso), feita com ou sem sinal — sempre sem OS; a mesma
+  // gravação do PUT /api/tecnico/assinatura (lib/tecnico/assinatura-tecnico)
+  z.object({ ...base, tipo: z.literal("minhaAssinatura"), dados: minhaAssinaturaOpSchema }).strict(),
 ]);
 export type Operacao = z.infer<typeof operacaoSchema>;
 export const loteSchema = z.object({
@@ -211,6 +217,7 @@ export interface OpcoesLote {
 
 export const MSG_SEM_PERMISSAO_ACEITE = "Sem permissão para registrar o aceite do cliente.";
 export const MSG_SEM_PERMISSAO_JUSTIFICAR = "Sem permissão para concluir sem equipamento: fale com o escritório.";
+export const MSG_ASSINATURA_NAO_E_DE_OS = "A sua assinatura não é de uma OS.";
 
 /**
  * N9: o que a gravação atrasada era, na recusa ("Atividade concluída por Ana às 14:32: o serviço extra não entra
@@ -265,11 +272,17 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
   if (op.tipo === "fotosVeiculo") {
     return op.atividadeId === SEM_OS ? atenderPedidoFotos(ator, op.dados) : { ok: false, status: 400, erro: "As fotos do veículo não são de uma OS." };
   }
+  // P-25: a assinatura do colaborador é do cadastro dele, nunca de uma OS (só a do próprio usuário da sessão)
+  if (op.tipo === "minhaAssinatura") {
+    return op.atividadeId === SEM_OS ? gravarMinhaAssinaturaDaFila(ator, op.dados) : { ok: false, status: 400, erro: MSG_ASSINATURA_NAO_E_DE_OS };
+  }
   // Despesa fora de OS: não há atividade a conferir (o servidor só aceita a do próprio colaborador)
   if (op.tipo === "despesa" && op.atividadeId === SEM_OS) return lancarDespesa(ator, op.dados, null, undefined, { em: op.em, agoraAparelho: lote.agoraAparelho });
   // D7: a despesa já existe (com ou sem OS): a regra é só "a sua, ainda não decidida" — não depende da atividade
   if (op.tipo === "despesaEditar") return editarDespesa(ator, op.dados);
   if (op.tipo === "despesaExcluir") return excluirDespesa(ator, op.dados.clientId);
+  // P-23: o reenvio da recusada — também só "a sua" (a regra é a da despesa, não da atividade)
+  if (op.tipo === "despesaReenviar") return reenviarDespesa(ator, op.dados);
   // CHAT-1: mensagem SEM OS ("chego em 10 minutos"): só na conversa do técnico com o escritório
   // CHAT-2: a conversa do encarregado (quem pode escrever para quem é conferido lá; sem OS também)
   if (op.tipo === "comentario" && op.dados.canal === "ENCARREGADO" && op.atividadeId === SEM_OS) return escreverNoEncarregado(ator, null, op.dados);

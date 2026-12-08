@@ -7,7 +7,7 @@ import { confirmar } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
 import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { dataHoraMarca } from "@/lib/fuso";
-import { fotoTiradaAgora, MSG_SO_CAMERA } from "@/lib/tecnico/camera";
+import { fotoTiradaAgora, MSG_SO_CAMERA, podeGaleria, type OndeFoto } from "@/lib/tecnico/camera";
 
 /* ───────── Foto: câmera do celular, comprimida no aparelho (~200–400 KB) ───────── */
 
@@ -41,19 +41,25 @@ export async function processarFoto(arquivo: Blob, config: ConfigApp, marca: Mar
   return aplicarMarcaDagua(dataUrl, await montarLinhasMarca(config, marca, quando ?? undefined), qualidade);
 }
 
-export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, desabilitado, className, marca, icone: Icone = Camera, soCamera }: {
-  /** Sem `onFoto` (só `aoEscolher`), a foto só é lida (ex.: etiqueta): não passa pela redução nem pela marca d'água (g3-27) */
-  onFoto?: (dataUrl: string) => void | Promise<void>; rotulo?: string; grande?: boolean; desabilitado?: boolean; className?: string;
+/** A foto veio da galeria (arquivo antigo): a data em que foi tirada (EXIF, senão a do arquivo) */
+export interface OrigemFoto { galeria: { tiradaEm: string | null } }
+
+export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, desabilitado, className, marca, icone: Icone = Camera, onde }: {
+  /**
+   * Sem `onFoto` (só `aoEscolher`), a foto só é lida (ex.: etiqueta): não passa pela redução nem pela marca d'água (g3-27).
+   * `origem`: a foto veio da galeria (só quando a galeria é aceita aqui)
+   */
+  onFoto?: (dataUrl: string, origem?: OrigemFoto) => void | Promise<void>; rotulo?: string; grande?: boolean; desabilitado?: boolean; className?: string;
   /** O arquivo ORIGINAL, assim que é escolhido (antes da marca d'água e da localização): a leitura da etiqueta começa já */
   aoEscolher?: (arquivo: File) => void;
   /** Dados da OS para a marca d'água (quando ligada na empresa) */
   marca?: MarcaFoto;
   icone?: typeof Camera;
-  /** T2 (20): só pela câmera, qualquer que seja a configuração da empresa (fotos do equipamento) */
-  soCamera?: boolean;
+  /** P-06: onde é a foto; `podeGaleria` (lib/tecnico/camera) decide se a galeria vale aqui */
+  onde: OndeFoto;
 }) {
-  const { config: daEmpresa } = useTecnico();
-  const config = soCamera ? { ...daEmpresa, fotoSomenteCamera: true } : daEmpresa;
+  const { config } = useTecnico();
+  const soCamera = !podeGaleria(config, onde);
   const ref = useRef<HTMLInputElement>(null);
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -65,20 +71,26 @@ export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, d
         {lendo ? <Loader2 className="w-5 h-5 animate-spin" /> : <Icone className="w-5 h-5" />} {rotulo}
       </button>
       {erro && <p className="text-xs text-atrasado mt-1" role="alert" data-erro-foto>{erro}</p>}
-      {/* "Foto somente pela câmera" ligado: capture=environment força a câmera e tira a galeria no
-          celular. Desligado: sem capture, o aparelho deixa escolher da galeria também. */}
-      <input ref={ref} type="file" accept="image/*" capture={config.fotoSomenteCamera ? "environment" : undefined} className="hidden" data-foto-input data-somente-camera={config.fotoSomenteCamera || undefined} onChange={async (e) => {
+      {/* Só pela câmera ("Foto somente pela câmera" ligado onde ela vale): capture=environment força a câmera e tira a
+          galeria no celular. Galeria liberada: sem capture, o aparelho deixa escolher da galeria também. */}
+      <input ref={ref} type="file" accept="image/*" capture={soCamera ? "environment" : undefined} className="hidden" data-foto-input data-somente-camera={soCamera || undefined} onChange={async (e) => {
         const f = e.target.files?.[0];
         e.target.value = "";
         if (!f) return;
-        // "Foto somente pela câmera": arquivo antigo (galeria/pasta) é recusado — nada é gravado
-        if (config.fotoSomenteCamera && !fotoTiradaAgora(f)) { setErro(MSG_SO_CAMERA); return; }
+        // Só pela câmera: arquivo antigo (galeria/pasta) é recusado — nada é gravado
+        if (soCamera && !fotoTiradaAgora(f)) { setErro(MSG_SO_CAMERA); return; }
         setErro(null);
         aoEscolher?.(f);
         if (!onFoto) return;
         setLendo(true);
         try {
-          await onFoto(await processarFoto(f, config, marca));
+          // P-06: da galeria (arquivo antigo, onde a galeria vale), a marca d'água leva a data em que a foto foi tirada
+          if (fotoTiradaAgora(f)) await onFoto(await processarFoto(f, config, marca));
+          else {
+            const { dataOriginalDaFoto } = await import("@/lib/tecnico/foto-app");
+            const quando = await dataOriginalDaFoto(f);
+            await onFoto(await processarFoto(f, config, marca, quando), { galeria: { tiradaEm: quando ? quando.toISOString() : null } });
+          }
         } catch {
           setErro("Não foi possível ler a foto. Tente de novo.");
         } finally { setLendo(false); }

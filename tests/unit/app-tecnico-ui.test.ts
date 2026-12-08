@@ -910,15 +910,17 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     expect($("[data-modal-atencao] [data-miniatura]")).toBeNull();
   });
 
-  it("permissões · com a chave desligada, a foto do EQUIPAMENTO segue só pela câmera (T2, item 20: a galeria fica na aba Fotos da OS); regra pura da data do arquivo", async () => {
+  it("permissões · P-06: com a chave desligada (padrão de fábrica), a foto do EQUIPAMENTO aceita a galeria; regra pura da data do arquivo", async () => {
     await offline("eqA", cfg({ fotoSomenteCamera: false }));
     const campo = () => $("[data-secao=antes] input[data-foto-input]");
-    expect(campo()!.getAttribute("capture")).toBe("environment");
+    expect(campo()!.getAttribute("capture")).toBeNull();
+    expect(campo()!.hasAttribute("data-somente-camera")).toBe(false);
     await fotoAntiga(campo());
-    expect($("[data-secao=antes] [data-erro-foto]")).not.toBeNull();
-    expect($$("[data-secao=antes] [data-miniatura]")).toEqual([]);
+    expect($("[data-secao=antes] [data-erro-foto]")).toBeNull();
+    await esperarAte(() => $$("[data-secao=antes] [data-miniatura]").length === 1, "foto da galeria aceita");
     await foto(campo());
-    await esperarAte(() => $$("[data-secao=antes] [data-miniatura]").length === 1, "foto da câmera aceita");
+    await esperarAte(() => $$("[data-secao=antes] [data-miniatura]").length === 2, "foto da câmera aceita");
+    expect((await fila()).filter((o) => o.tipo === "foto").map((o: any) => o.dados.momento)).toEqual(["ANTES", "ANTES"]);
     const { fotoTiradaAgora, TOLERANCIA_CAMERA_MS } = await import("@/lib/tecnico/camera");
     const agora = 1_800_000_000_000;
     expect(fotoTiradaAgora({ lastModified: agora - 1000 }, agora)).toBe(true);
@@ -1230,19 +1232,24 @@ describe("App do colaborador: o que o técnico vê e pode fazer (por empresa)", 
 
   it("Foto somente pela câmera: LIGADO força capture=environment; DESLIGADO libera a galeria", async () => {
     const { BotaoFoto } = await import("@/components/tecnico/captura");
-    await montar(createElement(BotaoFoto, { onFoto() {} }), cfg({ fotoSomenteCamera: true }));
+    await montar(createElement(BotaoFoto, { onde: "equipamento", onFoto() {} }), cfg({ fotoSomenteCamera: true }));
     expect($("[data-foto-input]")!.getAttribute("capture")).toBe("environment");
     expect($("[data-foto-input]")!.getAttribute("data-somente-camera")).toBe("true");
     if (root) act(() => root.unmount()); caixa?.remove();
-    await montar(createElement(BotaoFoto, { onFoto() {} }), cfg({ fotoSomenteCamera: false }));
+    await montar(createElement(BotaoFoto, { onde: "equipamento", onFoto() {} }), cfg({ fotoSomenteCamera: false }));
     expect($("[data-foto-input]")!.getAttribute("capture")).toBeNull();
+    // P-06: o cupom da despesa é documento: galeria mesmo com a chave ligada
+    if (root) act(() => root.unmount()); caixa?.remove();
+    await montar(createElement(BotaoFoto, { onde: "despesa", onFoto() {} }), cfg({ fotoSomenteCamera: true }));
+    expect($("[data-foto-input]")!.getAttribute("capture")).toBeNull();
+    expect($("[data-foto-input]")!.hasAttribute("data-somente-camera")).toBe(false);
   });
 
   it("Marca d'água LIGADA: carimba data/hora + OS + endereço; DESLIGADA não carimba", async () => {
     const { BotaoFoto } = await import("@/components/tecnico/captura");
     const { aplicarMarcaDagua } = await import("@/lib/imagem-cliente");
     (aplicarMarcaDagua as any).mockClear();
-    await montar(createElement(BotaoFoto, { onFoto() {}, marca: { osNumero: "OS-aA", endereco: "Av. Paulista, 1000" } }), cfg({ marcaDagua: true, marcaDaguaOs: true, marcaDaguaEndereco: true }));
+    await montar(createElement(BotaoFoto, { onde: "equipamento", onFoto() {}, marca: { osNumero: "OS-aA", endereco: "Av. Paulista, 1000" } }), cfg({ marcaDagua: true, marcaDaguaOs: true, marcaDaguaEndereco: true }));
     await foto($("[data-foto-input]"));
     expect(aplicarMarcaDagua).toHaveBeenCalledTimes(1);
     const linhas = (aplicarMarcaDagua as any).mock.calls[0][1] as string[];
@@ -1252,7 +1259,7 @@ describe("App do colaborador: o que o técnico vê e pode fazer (por empresa)", 
     if (root) act(() => root.unmount()); caixa?.remove();
 
     (aplicarMarcaDagua as any).mockClear();
-    await montar(createElement(BotaoFoto, { onFoto() {}, marca: { osNumero: "OS-aA" } }), cfg({ marcaDagua: false }));
+    await montar(createElement(BotaoFoto, { onde: "equipamento", onFoto() {}, marca: { osNumero: "OS-aA" } }), cfg({ marcaDagua: false }));
     await foto($("[data-foto-input]"));
     expect(aplicarMarcaDagua).not.toHaveBeenCalled();
   });
@@ -1498,7 +1505,7 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     expect(texto($("[data-aba=equipamentos] [data-atendidos]"))).toBe("0 de 2");
   });
 
-  it("(1) a Rota só antes de iniciar; em andamento ela sai da barra; 'Detalhes' é um ícone pequeno", async () => {
+  it("(1) e P-19: a Rota antes de iniciar e também em andamento (antes ela saía da barra); 'Detalhes' é um ícone pequeno", async () => {
     await abrirOs("aA");
     expect($("[data-topo-os] [data-rota]")).not.toBeNull(); // agendada (chegou, ainda não iniciou no servidor)
     const det = $("[data-topo-os] [data-abrir-detalhes]")!;
@@ -1507,8 +1514,10 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     act(() => root.unmount()); caixa.remove();
     ajustarRetrato = (r) => ({ ...r, execucao: { ...r.execucao, atividade: { ...r.execucao.atividade, status: "EM_ANDAMENTO" } } }) as RetratoAtividade;
     await abrirOs("aB");
-    expect($("[data-topo-os] [data-rota]")).toBeNull();
-    expect([...$$("[data-topo-os] [data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Ligar"]);
+    expect($("[data-topo-os] [data-rota]")!.getAttribute("href")).toContain("google.com/maps/dir/");
+    expect([...$$("[data-topo-os] [data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Rota", "Ligar"]);
+    // g2-08: cada ação com a largura de um terço (duas ações, dois terços)
+    expect($("[data-topo-os] [data-acoes-topo]")!.className).toContain("w-2/3");
   });
 
   it("(19) a barra fina do topo: voltar ao Meu dia, o chat da OS e, depois de rolar, 'Tipo de OS · OS-0000'", async () => {

@@ -2,12 +2,13 @@
 
 import { registrarVoltar } from "@/components/ui/camadas";
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Camera, Loader2, SkipForward, X } from "lucide-react";
+import { AlertCircle, Camera, Images, Loader2, SkipForward, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toqueLeve } from "@/lib/haptico";
 import { toast } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
-import { BotaoFoto, processarFoto, type MarcaFoto } from "@/components/tecnico/captura";
+import { BotaoFoto, processarFoto, type MarcaFoto, type OrigemFoto } from "@/components/tecnico/captura";
+import { podeGaleria, type OndeFoto } from "@/lib/tecnico/camera";
 import { abrirCamera, causaSemCamera, pararCamera } from "@/lib/qr/leitor";
 import { TelaCheia } from "@/components/tecnico/tela-cheia";
 import { Obturador } from "@/components/tecnico/obturador";
@@ -18,7 +19,12 @@ import { anguloDaTela, giroEfetivo, pedirMovimento, quadroEmPe, useGiroDoAparelh
  * passo e tira quantas fotos o técnico quiser, sem voltar à tela a cada uma; ele segue com "Próxima" ou "Concluir".
  * Sem `varias` (a foto pedida de um item), a câmera segue sozinha para o passo seguinte depois de uma foto.
  */
-export interface PassoFoto { chave: string; rotulo: string; onFoto: (dataUrl: string) => void | Promise<void>; varias?: boolean }
+export interface PassoFoto {
+  chave: string; rotulo: string;
+  /** `origem`: a foto veio da galeria (P-06: onde a galeria vale), com a data em que foi tirada */
+  onFoto: (dataUrl: string, origem?: OrigemFoto) => void | Promise<void>;
+  varias?: boolean;
+}
 
 /**
  * T2 (5): o que a câmera faz depois de uma foto guardada — fica no passo (`varias`), segue para o próximo ou fecha
@@ -53,8 +59,18 @@ const paraBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((ok, falha) =>
  * e toca "Concluir" (T2, leva de campo 05/12). Cada foto passa pelo MESMO caminho de toda foto do app (`processarFoto`). Se a câmera
  * ao vivo não abrir (bloqueada, sem câmera, navegador antigo), a câmera do sistema assume, sem perder a foto.
  */
-export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
+export function CameraSequencia({ passos, titulo, marca, onFechar, limite, onde, aoEscolherGaleria, sobreModal }: {
   passos: PassoFoto[]; titulo: string; marca?: MarcaFoto;
+  /** P-06: onde é a foto; com a galeria aceita aqui (`podeGaleria`), a câmera mostra o botão da galeria */
+  onde: OndeFoto;
+  /**
+   * P-20: quem abriu a câmera tem o caminho próprio da galeria (o chat: a fila de fotos com a leitura do QR): o atalho
+   * entrega os arquivos escolhidos, como vieram, e quem abriu fecha a câmera. Sem isso, a foto da galeria entra no
+   * passo, como a da câmera.
+   */
+  aoEscolherGaleria?: (arquivos: File[]) => void;
+  /** P-20: aberta de dentro de um modal (o cupom da despesa): a câmera fica acima dele (a camada da foto em tela cheia) */
+  sobreModal?: boolean;
   /** `completou`: a última foto da sequência foi tirada (não fechou no X) */
   onFechar: (completou: boolean) => void;
   /**
@@ -102,9 +118,12 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
     return () => { cancelado = true; pararCamera(stream); };
   }, []);
 
-  async function guardar(dataUrl: string) {
+  const galeria = podeGaleria(config, onde);
+  const inputGaleria = useRef<HTMLInputElement>(null);
+
+  async function guardar(dataUrl: string, origem?: OrigemFoto) {
     if (cheia) return;
-    await passo.onFoto(dataUrl);
+    await passo.onFoto(dataUrl, origem);
     setTotal((n) => n + 1);
     const depois = depoisDaFoto(passos, i);
     if (depois === "fecha") onFechar(true);
@@ -124,9 +143,31 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
     } finally { setSalvando(false); }
   }
 
+  /**
+   * P-06: fotos escolhidas da galeria, no passo atual (várias só no passo de várias; até o limite, nas fotos gerais).
+   * Cada uma passa pelo mesmo caminho da foto da câmera, com a marca d'água na data em que foi tirada.
+   */
+  async function daGaleria(arquivos: File[]) {
+    if (!arquivos.length || salvando) return;
+    const vagas = limite ? Math.max(0, limite.max - contagem) : arquivos.length;
+    const lote = arquivos.slice(0, passo.varias ? vagas : Math.min(1, vagas));
+    if (limite && lote.length < arquivos.length) toast(limite.aviso);
+    if (!lote.length) return;
+    setSalvando(true);
+    try {
+      const { dataOriginalDaFoto } = await import("@/lib/tecnico/foto-app");
+      for (const f of lote) {
+        const quando = await dataOriginalDaFoto(f);
+        await guardar(await processarFoto(f, config, marca, quando), { galeria: { tiradaEm: quando ? quando.toISOString() : null } });
+      }
+    } catch {
+      toast("Não foi possível ler a foto. Tente de novo.", "erro");
+    } finally { setSalvando(false); }
+  }
+
   return (
     <TelaCheia>
-    <div className="fixed inset-0 z-[60] h-[calc(100dvh+var(--tec-fundo,0px))] bg-black text-white flex flex-col" role="dialog" aria-modal="true" aria-label={`Câmera: ${passo.rotulo}`} data-camera-sequencia data-fase={fase} data-passo={passo.chave}>
+    <div className={cn("fixed inset-0 h-[calc(100dvh+var(--tec-fundo,0px))] bg-black text-white flex flex-col", sobreModal ? "z-[75]" : "z-[60]")} role="dialog" aria-modal="true" aria-label={`Câmera: ${passo.rotulo}`} data-camera-sequencia data-fase={fase} data-passo={passo.chave}>
       <div className="flex items-center gap-2 pl-1 pr-3 pt-[var(--area-segura-topo)]">
         <button type="button" onClick={() => onFechar(false)} aria-label="Fechar a câmera" data-fechar-camera className="inline-flex items-center justify-center touch-target"><X className="w-6 h-6" /></button>
         <div className="min-w-0 flex-1">
@@ -144,7 +185,7 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
         {fase === "sem-camera" && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center" data-sequencia-sem-camera>
             <p role="alert" className="text-sm text-white/90 inline-flex items-start gap-2 text-left"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {motivo}</p>
-            <div className="w-full max-w-xs text-ink"><BotaoFoto grande soCamera rotulo="Usar a câmera do celular" marca={marca} onFoto={guardar} desabilitado={cheia} className="bg-white" /></div>
+            <div className="w-full max-w-xs text-ink"><BotaoFoto grande onde={onde} rotulo="Usar a câmera do celular" marca={marca} onFoto={guardar} desabilitado={cheia} className="bg-white" /></div>
           </div>
         )}
       </div>
@@ -155,11 +196,26 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
         <p className="bg-black px-4 pt-3 text-center text-sm font-semibold" data-limite-camera role="status">{limite.aviso}</p>
       )}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-3 pt-3 pb-[calc(1rem+var(--area-segura-baixo))] bg-black">
-        {/* T2 (20): a foto do equipamento é só pela câmera (sem galeria aqui); na câmera que junta várias fotos, a
-            contagem do passo fica à esquerda */}
-        {passo.varias && noPasso > 0 ? (
-          <span className="justify-self-start text-sm font-semibold tabular-nums px-2" data-fotos-passo role="status">{textoFotos(noPasso)}</span>
-        ) : <span />}
+        {/* P-06: à esquerda, a galeria (só onde ela vale: `podeGaleria`) e, na câmera que junta várias fotos, a
+            contagem do passo */}
+        <div className="justify-self-start flex items-center gap-1 min-w-0">
+          {galeria && (
+            <>
+              <button type="button" onClick={() => inputGaleria.current?.click()} disabled={salvando || cheia} aria-label="Escolher da galeria" data-camera-galeria
+                className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/15 touch-target disabled:opacity-40">
+                <Images className="w-6 h-6" aria-hidden />
+              </button>
+              <input ref={inputGaleria} type="file" accept="image/*" multiple={!!passo.varias} className="hidden" data-camera-galeria-input
+                onChange={(e) => {
+                  const arquivos = Array.from(e.target.files ?? []); e.target.value = "";
+                  if (aoEscolherGaleria) { if (arquivos.length) aoEscolherGaleria(arquivos); } else void daGaleria(arquivos);
+                }} />
+            </>
+          )}
+          {passo.varias && noPasso > 0 && (
+            <span className="text-sm font-semibold tabular-nums px-2" data-fotos-passo role="status">{textoFotos(noPasso)}</span>
+          )}
+        </div>
         <Obturador onClick={disparar} desabilitado={fase !== "pronta" || salvando || cheia} rotulo={`Fotografar: ${passo.rotulo}`} salvando={salvando} data-disparar />
         {!ultimo ? (
           // Passo com fotos tiradas: "Próxima"; sem foto ainda: "Pular"
@@ -184,8 +240,14 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
  * fotografar em sequência a partir deste toque. Sem câmera ao vivo no aparelho, é o botão de sempre
  * (câmera do sistema), só para o primeiro passo.
  */
-export function BotaoCamera({ rotulo, titulo, passos, marca, className, aoCompletar, rotuloAcessivel }: {
+export function BotaoCamera({ rotulo, titulo, passos, marca, className, aoCompletar, rotuloAcessivel, onde = "equipamento", grande, sobreModal }: {
   rotulo: string; titulo: string; passos: () => PassoFoto[]; marca?: MarcaFoto; className?: string;
+  /** O mesmo tamanho do BotaoFoto `grande` (a largura toda) */
+  grande?: boolean;
+  /** P-20: o botão está dentro de um modal (o cupom da despesa): a câmera abre acima dele */
+  sobreModal?: boolean;
+  /** P-06: as fotos de serviço do equipamento (a galeria segue a chave "Foto somente pela câmera") */
+  onde?: OndeFoto;
   /** Depois da última foto da sequência (o guia segue para o próximo passo) */
   aoCompletar?: () => void;
   /** A1: o nome lido pelo leitor de tela quando o rótulo visível é curto ("Antes" na câmera do rodapé) */
@@ -194,15 +256,16 @@ export function BotaoCamera({ rotulo, titulo, passos, marca, className, aoComple
   const [aberta, setAberta] = useState<PassoFoto[] | null>(null);
   const [aoVivo, setAoVivo] = useState(false);
   useEffect(() => { setAoVivo(cameraAoVivoDisponivel()); }, []);
-  if (!aoVivo) return <BotaoFoto soCamera rotulo={rotulo} marca={marca} onFoto={async (d) => { await passos()[0]?.onFoto(d); aoCompletar?.(); }} className={className} />;
+  if (!aoVivo) return <BotaoFoto onde={onde} rotulo={rotulo} marca={marca} grande={grande} onFoto={async (d, o) => { await passos()[0]?.onFoto(d, o); aoCompletar?.(); }} className={className} />;
   return (
     <>
       <button type="button" onClick={() => { void pedirMovimento(); setAberta(passos()); }} data-botao-camera aria-label={rotuloAcessivel}
         // g3-50: o mesmo desenho do BotaoFoto (components/tecnico/captura): borda e letra azuis
-        className={cn("inline-flex items-center justify-center gap-2 rounded-card border border-primary-300 bg-white text-primary-700 font-semibold touch-target active:bg-primary-50 px-3 py-2 text-sm", className)}>
+        className={cn("inline-flex items-center justify-center gap-2 rounded-card border border-primary-300 bg-white text-primary-700 font-semibold touch-target active:bg-primary-50",
+          grande ? "px-4 py-4 text-base w-full" : "px-3 py-2 text-sm", className)}>
         <Camera className="w-5 h-5" /> {rotulo}
       </button>
-      {aberta && aberta.length > 0 && <CameraSequencia passos={aberta} titulo={titulo} marca={marca} onFechar={(completou) => { setAberta(null); if (completou) aoCompletar?.(); }} />}
+      {aberta && aberta.length > 0 && <CameraSequencia onde={onde} sobreModal={sobreModal} passos={aberta} titulo={titulo} marca={marca} onFechar={(completou) => { setAberta(null); if (completou) aoCompletar?.(); }} />}
     </>
   );
 }

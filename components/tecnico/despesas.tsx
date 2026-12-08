@@ -12,12 +12,13 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { BotaoDitar, BotaoFoto, Miniatura } from "@/components/tecnico/captura";
+import { BotaoDitar, Miniatura } from "@/components/tecnico/captura";
+import { BotaoCamera, type PassoFoto } from "@/components/tecnico/camera-sequencia";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { chaveHojeBR } from "@/lib/fuso";
 import {
-  CATEGORIAS_DESPESA, dataDespesaValida, DESCRICAO_MAX, lerValor, NOME_CATEGORIA, PAGAMENTOS, podeCorrigirDespesa, ROTULO_DESPESAS_SO_LEITURA, ROTULO_SITUACAO, SEM_OS, VALOR_MAX,
+  CATEGORIAS_DESPESA, dataDespesaValida, DESCRICAO_MAX, lerValor, NOME_CATEGORIA, PAGAMENTOS, podeCorrigirDespesa, podeReenviarDespesa, ROTULO_DESPESAS_SO_LEITURA, ROTULO_SITUACAO, SEM_OS, VALOR_MAX,
   type CategoriaDespesa, type DadosDespesa, type DespesaTela, type EdicaoDespesa, type Pagamento, type SituacaoDespesa,
   faltaNaDespesa, textoFaltaDespesa,
 } from "@/lib/tecnico/despesas";
@@ -42,7 +43,7 @@ export function osParaDespesa(lista: { atividades?: CartaoTela[]; anteriores?: C
 
 /** A dica de "Minhas despesas" (o "?" do topo) */
 /** g4-25 e g4-27: curta; os 90 dias da lista ficam aqui, e não no vazio */
-export const DICA_DESPESAS = "O escritório aprova. Do seu bolso: vira reembolso. Da empresa: fica registrada. Até a decisão, dá para corrigir ou excluir. A lista mostra os últimos 90 dias.";
+export const DICA_DESPESAS = "O escritório aprova. Do seu bolso: vira reembolso. Da empresa: fica registrada. Até a decisão, dá para corrigir ou excluir. Recusada: dá para corrigir e reenviar. A lista mostra os últimos 90 dias.";
 /** N2: com o lançamento desligado, a dica diz o que a tela ainda mostra */
 export const DICA_DESPESAS_SO_LEITURA = "A empresa desligou o lançamento de despesas pelo app. Aqui ficam as já lançadas, com a aprovação do escritório e o reembolso.";
 
@@ -78,10 +79,11 @@ export function despesasDoAparelho(fila: OperacaoFila[], servidor: DespesaTela[]
 export function minhasDespesas(fila: OperacaoFila[], servidor: DespesaTela[]): DespesaTela[] {
   let lista = [...despesasDoAparelho(fila, servidor), ...servidor];
   for (const o of [...fila].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))) {
-    if (o.tipo !== "despesaEditar" && o.tipo !== "despesaExcluir") continue;
+    if (o.tipo !== "despesaEditar" && o.tipo !== "despesaExcluir" && o.tipo !== "despesaReenviar") continue;
     const alvo = o.dados.clientId;
     if (o.estado === "erro") {
-      const erro = `${o.tipo === "despesaExcluir" ? "Exclusão" : "Correção"} não enviada: ${o.erro ?? "recusada pelo servidor."}`;
+      const erro = o.tipo === "despesaReenviar" ? `Reenvio não enviado: ${o.erro ?? "recusado pelo servidor."}`
+        : `${o.tipo === "despesaExcluir" ? "Exclusão" : "Correção"} não enviada: ${o.erro ?? "recusada pelo servidor."}`;
       lista = lista.map((d) => (d.clientId === alvo ? { ...d, erroCorrecao: erro } : d));
       continue;
     }
@@ -89,9 +91,13 @@ export function minhasDespesas(fila: OperacaoFila[], servidor: DespesaTela[]): D
     const noAparelho = o.estado !== "enviada";
     if (o.tipo === "despesaExcluir") { lista = lista.filter((d) => d.clientId !== alvo); continue; }
     const e = o.dados;
+    // P-23: o reenvio ainda no aparelho já vale como "a decidir" na tela (o motivo da recusa sai da linha; o servidor
+    // guarda a recusa no histórico). Enviado, vale a situação que o servidor mandar (o escritório pode recusar de novo)
+    const reenvio = o.tipo === "despesaReenviar";
     lista = lista.map((d) => (d.clientId !== alvo ? d : {
       ...d, categoria: e.categoria, valor: e.valor, data: e.data, pagamento: e.pagamento, descricao: (e.descricao ?? "").trim() || null,
-      ...(e.foto && { fotoLocal: e.foto }), ...(noAparelho && { corrigidaNoAparelho: true }),
+      ...(e.foto && { fotoLocal: e.foto }),
+      ...(noAparelho && (reenvio ? { reenviadaNoAparelho: true, situacao: "PENDENTE" as const, motivoRecusa: null } : { corrigidaNoAparelho: true })),
     }));
   }
   return lista;
@@ -150,6 +156,8 @@ export function VistaDespesas() {
   const [fila, setFila] = useState<OperacaoFila[]>([]);
   const [lancando, setLancando] = useState(false);
   const [corrigindo, setCorrigindo] = useState<DespesaTela | null>(null);
+  // P-23: a recusada aberta para corrigir e reenviar
+  const [reenviando, setReenviando] = useState<DespesaTela | null>(null);
   // g4-26: a lista do servidor é buscada ao abrir e de novo só quando uma despesa (lançada, corrigida ou excluída) sobe —
   // antes, a cada mudança da fila (2 idas iguais já na abertura)
   const [recarga, setRecarga] = useState(0);
@@ -245,11 +253,23 @@ export function VistaDespesas() {
                 <p className="flex flex-wrap gap-x-3 text-sm">
                   <PontoEstado tom={TOM_SITUACAO[sit]} rotulo={d.erroEnvio ? "Não enviada" : d.pendente ? "No aparelho" : ROTULO_SITUACAO[d.situacao]} data-situacao-despesa={sit} />
                   {d.corrigidaNoAparelho && !d.erroCorrecao && <span className="text-ink-muted" data-correcao-no-aparelho>Correção no aparelho</span>}
+                  {d.reenviadaNoAparelho && !d.erroCorrecao && <span className="text-ink-muted" data-reenvio-no-aparelho>Reenvio no aparelho</span>}
                 </p>
                 {d.erroEnvio && <p className="text-sm text-atrasado-texto" data-erro-envio>{d.erroEnvio}</p>}
                 {d.situacao === "RECUSADA" && d.motivoRecusa && <p className="text-sm text-atrasado-texto" data-motivo-recusa>Motivo: {d.motivoRecusa}</p>}
-                {/* g4-23: a recusada diz o que fazer: falar com o escritório (a conversa principal) */}
-                {d.situacao === "RECUSADA" && !d.erroEnvio && (
+                {/* P-23 (varredura g4-23): a recusada se corrige e reenvia pelo app (o mesmo formulário, preenchido), ao lado
+                    do "Falar com o escritório" (a conversa principal), na barra dividida das ações da despesa */}
+                {podeReenviarDespesa(d, !soLeitura) ? (
+                  <div className={cn(BARRA_DIVIDIDA, "mt-2")} data-acoes-recusada>
+                    <button type="button" onClick={() => setReenviando(d)} data-reenviar-despesa={d.clientId} className={cn(ACAO_DESPESA, "text-primary-700")}>
+                      <Pencil className="w-4 h-4" aria-hidden /> Corrigir e reenviar
+                    </button>
+                    <button type="button" onClick={() => irPara({ ver: "chat", c: "principal" })} data-falar-escritorio-despesa={d.clientId} className={ACAO_DESPESA}>
+                      Falar com o escritório
+                    </button>
+                  </div>
+                ) : d.situacao === "RECUSADA" && !d.erroEnvio && (
+                  // g4-23: só leitura (lançamento desligado) ou reenvio parado na fila: falar com o escritório continua
                   <button type="button" onClick={() => irPara({ ver: "chat", c: "principal" })} data-falar-escritorio-despesa={d.clientId}
                     className="text-sm font-semibold text-primary-700 underline underline-offset-2 touch-target">Falar com o escritório</button>
                 )}
@@ -277,6 +297,7 @@ export function VistaDespesas() {
       )}
       {lancando && <ModalDespesa onFechar={() => setLancando(false)} />}
       {corrigindo && <ModalDespesa corrigir={corrigindo} onFechar={() => setCorrigindo(null)} />}
+      {reenviando && <ModalDespesa corrigir={reenviando} reenviar onFechar={() => setReenviando(null)} />}
     </div>
   );
 }
@@ -328,8 +349,10 @@ const valorParaCampo = (v: number) => v.toLocaleString("pt-BR", { minimumFractio
  * aparelho. REEMBOLSO: acima do limite da categoria, avisa (não bloqueia); "exige OS" bloqueia a despesa fora de OS.
  * D7 — `corrigir`: a mesma tela, preenchida, para corrigir a despesa que o escritório ainda não decidiu (a foto já
  * enviada vale; trocar é opcional). O dia antigo que já estava continua valendo.
+ * P-23 — `reenviar` (com `corrigir`): a recusada, com o motivo no alto; salvar reenvia ao escritório (volta a "a decidir")
+ * e só depois de mudar alguma coisa.
  */
-export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { atividadeId?: string; osNumero?: string; corrigir?: DespesaTela; onFechar: () => void }) {
+export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFechar }: { atividadeId?: string; osNumero?: string; corrigir?: DespesaTela; reenviar?: boolean; onFechar: () => void }) {
   const { motor, config } = useTecnico();
   const politica = config.politicaDespesas;
   // REEMBOLSO: as despesas que o aparelho já conhece (a cópia guardada + a fila), para o limite do dia
@@ -341,6 +364,8 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
   const [pagamento, setPagamento] = useState<Pagamento | null>(corrigir?.pagamento ?? null);
   const [descricao, setDescricao] = useState(corrigir?.descricao ?? "");
   const [foto, setFoto] = useState<string | null>(null);
+  // P-20: o botão do cupom abre a câmera do app (a galeria é o atalho dentro dela; sem câmera ao vivo, o botão de foto)
+  const passosCupom = (): PassoFoto[] => [{ chave: "cupom", rotulo: "Foto do cupom", onFoto: (d) => setFoto(d) }];
   const [gravando, setGravando] = useState(false);
   // ERRO NO CAMPO: o valor só acusa depois que a pessoa sai do campo (nunca enquanto digita pela 1ª vez)
   const [saiuDoValor, setSaiuDoValor] = useState(false);
@@ -369,9 +394,10 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
       const semSinal = typeof navigator !== "undefined" && !navigator.onLine;
       if (corrigir) {
         const dados: EdicaoDespesa = { clientId: corrigir.clientId, categoria: categoria!, valor: n, data, pagamento: pagamento!, descricao: descricao.trim(), ...(foto && { foto }) };
-        await motor.registrar([{ tipo: "despesaEditar", atividadeId: corrigir.atividadeFila ?? SEM_OS, dados }]);
+        await motor.registrar([{ tipo: reenviar ? "despesaReenviar" : "despesaEditar", atividadeId: corrigir.atividadeFila ?? SEM_OS, dados }]);
         // g4-25: curto (o indicador do topo já mostra o que espera o sinal)
-        toast(semSinal ? "Correção guardada." : "Despesa corrigida.");
+        if (reenviar) toast(semSinal ? "Reenvio guardado." : "Despesa reenviada.");
+        else toast(semSinal ? "Correção guardada." : "Despesa corrigida.");
       } else {
         const dados: DadosDespesa = { clientId: novoClientId(), categoria: categoria!, valor: n, data, pagamento: pagamento!, ...(foto && { foto }), ...(descricao.trim() && { descricao: descricao.trim() }) };
         await motor.registrar([{ tipo: "despesa", atividadeId: atividadeId ?? SEM_OS, dados }]);
@@ -401,8 +427,10 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
 
   return (
     // g4-17: folha de baixo, como as outras do app
-    <Modal aberto folha titulo={corrigir ? "Corrigir despesa" : osNumero ? `Despesa · ${osNumero}` : "Lançar despesa"} onFechar={onFechar}>
-      <div className="space-y-4" data-modal-despesa>
+    <Modal aberto folha titulo={reenviar ? "Corrigir e reenviar" : corrigir ? "Corrigir despesa" : osNumero ? `Despesa · ${osNumero}` : "Lançar despesa"} onFechar={onFechar}>
+      <div className="space-y-4" data-modal-despesa data-reenvio={reenviar || undefined}>
+        {/* P-23: o porquê da recusa, à vista enquanto corrige */}
+        {reenviar && corrigir?.motivoRecusa && <p className="rounded-card bg-surface-alt p-3 text-sm text-ink" data-motivo-reenvio>Motivo da recusa: {corrigir.motivoRecusa}</p>}
         {/* g4-18: o rótulo "Tipo" (o que falta diz "tipo") e os tipos em linha que quebra: Valor, Dia e Foto sobem na tela */}
         <div className="space-y-1.5">
           <p className="text-sm font-medium text-ink" id="tipo-despesa" data-rotulo-tipo>Tipo</p>
@@ -445,13 +473,13 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
               <div className="flex items-center gap-3" data-foto-ja-enviada>
                 {corrigir.fotoLocal ? <Miniatura src={corrigir.fotoLocal} alt="foto do cupom" pendente />
                   : corrigir.id ? <CupomEnviado despesaId={corrigir.id} /> : null}
-                <BotaoFoto rotulo="Trocar foto" onFoto={setFoto} />
+                <BotaoCamera sobreModal onde="despesa" rotulo="Trocar foto" titulo="Despesa" passos={passosCupom} />
               </div>
-            ) : <BotaoFoto grande rotulo={politica.exigeFoto ? "Foto do cupom" : "Foto do cupom (opcional)"} onFoto={setFoto} />}
+            ) : <BotaoCamera grande sobreModal onde="despesa" rotulo={politica.exigeFoto ? "Foto do cupom" : "Foto do cupom (opcional)"} titulo="Despesa" passos={passosCupom} />}
         </div>
         {avisoLimite && <p className="rounded-card bg-surface-alt p-3 text-sm text-ink" role="status" data-aviso-limite>{avisoLimite}</p>}
         <button type="button" disabled={!pronta || gravando} onClick={lancar} data-salvar-despesa
-          className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-40 touch-target">{corrigir ? "Salvar correção" : "Lançar"}</button>
+          className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-40 touch-target">{reenviar ? "Reenviar" : corrigir ? "Salvar correção" : "Lançar"}</button>
         {!pronta && falta.length > 0 && <p className="text-sm text-ink-muted text-center" data-falta-despesa>{textoFaltaDespesa(falta)}</p>}
       </div>
     </Modal>

@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { relatorioInterno } from "@/lib/relatorio-os/dados";
+import { linkarDocumento } from "@/lib/relatorio-os/foto-link";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { executadoPorDaOs } from "@/lib/relatorio-os/executado-por-server";
@@ -29,8 +30,10 @@ export default async function RelatorioOsInternoPage({ params, searchParams }: {
   if (!pode(u.permissoes, "ordens", "visualizar", u.role)) redirect("/sem-permissao");
   // PJ4.2 — "Ver só os próprios": a OS de outra pessoa não existe para quem tem a marca (o mesmo 404 da OS)
   if (!(await noEscopo(u, "ordem", id))) notFound();
-  const r = await relatorioInterno(id, u.empresaId);
+  // DOC-23: as fotos não vão dentro do HTML; cada uma aponta para a rota de foto da OS, já no tamanho de impressão
+  const r = await relatorioInterno(id, u.empresaId, { fotos: "referencia" });
   if (!r) notFound();
+  const dados = linkarDocumento(r.dados, { base: `/api/ordens/${encodeURIComponent(id)}/relatorio-foto` }, true);
   const versao = sp.versao === "cliente" ? "cliente" : "interna";
   const [config, geral, executadoPor] = await Promise.all([
     getConfigRelatorio(u.empresaId),
@@ -48,7 +51,7 @@ export default async function RelatorioOsInternoPage({ params, searchParams }: {
         <FotosNaImpressao />
         <BarraRelatorioOs osId={id} versao={versao} linkCliente={geral ? `/relatorio/os/${geral.tokenPublico}` : null} />
         <div className="max-w-4xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
-          <RelatorioOsDocumento dados={r.dados} config={config} versao={versao} executadoPor={executadoPor} />
+          <RelatorioOsDocumento dados={dados} config={config} versao={versao} executadoPor={executadoPor} />
         </div>
       </div>
     </>
