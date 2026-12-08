@@ -21,6 +21,7 @@ import { LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, situacaoLaudo, textoSituacaoLaud
 import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, resumoDoCumprimento, type SituacaoExecucao } from "@/lib/pmoc-cumprimento";
 import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj } from "@/lib/utils";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
+import { registroRt } from "@/lib/pmoc-rt-relatorio";
 
 /* ───────── o que entra ───────── */
 
@@ -392,10 +393,9 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
     ...(txt(o.os) ? { os: txt(o.os), osHref: hrefDaOs(d, o.osId) } : {}),
   }));
 
+  // DOC-80: sem texto explicativo no corpo do documento ("Quando dois serviços coincidem…", "As datas que cairiam em
+  // sábado…", "As datas são as previstas…"); ficam só as legendas das siglas. O campo segue no modelo, vazio
   const observacoes: string[] = [];
-  if (itensAtivos.length > 1) observacoes.push("Quando dois serviços coincidem no mesmo equipamento e no mesmo mês, é executado o de maior intervalo, que inclui a rotina do serviço mais frequente.");
-  if (itensAtivos.some((i) => i.fimSemana !== "MANTER")) observacoes.push("As datas que cairiam em sábado ou domingo já estão ajustadas para o dia útil definido em cada serviço. Feriados não são considerados.");
-  if (itensAtivos.length) observacoes.push("As datas são as previstas no plano; a execução é registrada na ordem de serviço de cada manutenção.");
 
   const endereco = enderecoDoc(d.unidade);
   const cliente = txt(d.cliente.nomeFantasia) && txt(d.cliente.nomeFantasia) !== txt(d.cliente.nome) ? `${txt(d.cliente.nomeFantasia)} (${txt(d.cliente.nome)})` : txt(d.cliente.nome);
@@ -422,14 +422,15 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
         { rotulo: "Endereço", valor: endereco || "—" },
       ] },
       { grupo: "Plano", campos: [
+        // DOC-81: a vigência uma vez só (a linha "Situação" repetia a data de fim)
         { rotulo: "Vigência", valor: vigencia },
-        { rotulo: "Situação", valor: status === "VIGENTE" && s.diasParaExpirar !== null ? `Vigente — expira em ${dataBR(d.pmoc.dataExpiracao)}` : status === "EXPIRADO" ? `Expirado em ${dataBR(d.pmoc.dataExpiracao)}` : statusRotulo },
         { rotulo: "Equipamentos cobertos", valor: String(ativos.length) },
         { rotulo: "Empresa responsável", valor: d.empresa.nome },
       ] },
       { grupo: "Responsabilidade técnica", campos: [
         { rotulo: "Responsável Técnico", valor: txt(d.pmoc.rtNome) || "Não informado" },
-        { rotulo: "Registro (CREA/CFT/CRT)", valor: txt(d.pmoc.rtCrea) || "Não informado" },
+        // DOC-82: "Registro" com o conselho na frente ("CREA GO-…"), como nos outros documentos
+        { rotulo: "Registro", valor: registroRt(d.pmoc.rtCrea) || "Não informado" },
         { rotulo: "ART nº", valor: txt(d.pmoc.artNumero) || "Não informada" },
       ] },
     ],
