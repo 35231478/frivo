@@ -72,7 +72,7 @@ import { AcompanhanteNaConclusao } from "@/components/tecnico/acompanhante-concl
 import {
   acompanhanteDaConclusao, escolhaAoAbrir, guardarRascunhoAcompanhante, lerRascunhoAcompanhante, type DadosAcompanhante, type EscolhaAcompanhante,
 } from "@/lib/tecnico/acompanhante";
-import { PassoMateriais, linhasIniciais } from "@/components/tecnico/materiais-concluir";
+import { PassoMateriais, linhasIniciais, opsDeMaterial, type MaterialPendente } from "@/components/tecnico/materiais-concluir";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import { modoMateriais, previstosQueTravam, travaMateriais } from "@/lib/tecnico/materiais-concluir";
 import { AbasOs, BuscaEquipamentos, CabecalhoSecao, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
@@ -895,7 +895,7 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
               onRemover={podeMexerNaTela(f) ? () => registrar([{ tipo: "adicionalFotoRemover", atividadeId, dados: f.clientId ? { clientId: f.clientId } : { id: f.id! } }]) : undefined} />)}
             {fotosNovas.map((d, i) => <Miniatura key={`n${i}`} src={d} alt={`foto nova ${i + 1}`} pendente onRemover={() => setFotosNovas((l) => l.filter((_, j) => j !== i))} />)}
           </div>
-          <BotaoFoto rotulo="Foto do serviço extra" marca={{ osNumero: x.os.numero, endereco: r.cartao.endereco }} onFoto={(d) => setFotosNovas((l) => [...l, d])} />
+          <BotaoFoto onde="servicoExtra" rotulo="Foto do serviço extra" marca={{ osNumero: x.os.numero, endereco: r.cartao.endereco }} onFoto={(d) => setFotosNovas((l) => [...l, d])} />
         </div>
         <button type="button" disabled={descricao.trim().length < 3} onClick={salvar} data-salvar-adicional className="w-full rounded-card bg-acento text-white py-4 text-base font-bold disabled:opacity-40 touch-target">
           {a ? "Salvar" : "Adicionar"}
@@ -1020,6 +1020,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   // QA-22: no Opcional, o material previsto pede "Confirmar o previsto" ou "Não usei material" (a mesma conta do servidor)
   const previstos = useMemo(() => previstosQueTravam(x.atividade.tipoOs, linhasIniciais(x, materialPadrao).length), [x, materialPadrao]);
   const travaMat = registrar ? travaMateriais({ modo: modoMateriais(x.atividade.tipoOs), materiais: (x.materiais ?? []).length, semMaterial: !!x.semMaterial, previstos }) : null;
+  // QA-64: o material que o técnico pôs na lista e não lançou é gravado junto da conclusão (antes, sumia sem aviso)
+  const [matPendente, setMatPendente] = useState<MaterialPendente>({ linhas: [], invalida: false });
   // Item 15 (A26): equipamento não atendido fica para outra equipe — o recado (opcional) vai pela fila, antes do concluir
   const pedeRecado = !!registrar && pedeRecadoNoConcluir(x);
   const [recado, setRecado] = useState("");
@@ -1100,7 +1102,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           {!suspeito && tempo?.inicio && (
             <p className="text-sm text-ink-muted tabular-nums" data-resumo-conclusao data-horarios-conclusao>{textoHorariosConclusao(horariosDaConclusao(tempo.inicio, abertoEm))}</p>
           )}
-          {registrar && <PassoMateriais x={x} mp={materialPadrao} registrar={registrar} />}
+          {registrar && <PassoMateriais x={x} mp={materialPadrao} registrar={registrar} onPendente={setMatPendente} />}
           {/* A17: o passo Materiais obrigatório trava com a mesma regra do servidor. g2-41: a frase colada ao passo (antes,
               no rodapé, longe dele) */}
           {travaMat && <p className="-mt-2 text-sm font-semibold text-ink" role="status" data-trava-materiais>{MSG_TRAVA_MATERIAIS_NO_PASSO}</p>}
@@ -1150,7 +1152,13 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           <AcompanhanteNaConclusao a={x.acompanhante} valor={acompanhante} onChange={setAcompanhante} />
           <OrcamentoNaConclusao x={x} valor={orcamento} onChange={setOrcamento} />
           {pedeRecado && <CampoRecado valor={recado} onChange={setRecado} />}
-          <button type="button" disabled={trava || faltaResumo || faltaTermino || quantidadeInvalida || !!travaMat} onClick={async () => {
+          <button type="button" disabled={trava || faltaResumo || faltaTermino || quantidadeInvalida || !!travaMat || matPendente.invalida} onClick={async () => {
+            // QA-64: o material da lista ainda não lançado entra na fila antes da conclusão, como o "Lançar material"
+            const opsMat = registrar ? opsDeMaterial(x.atividade.id, matPendente.linhas) : [];
+            if (opsMat.length) {
+              await registrar!(opsMat);
+              toast(opsMat.length === 1 ? "Material lançado." : `${opsMat.length} materiais lançados.`);
+            }
             // Item 15 (A26): o recado entra na fila antes da conclusão (recusado, não segura o concluir: NAO_TRAVAM)
             const opsRecado = pedeRecado ? opsDoRecado(x.atividade.id, recado) : [];
             if (opsRecado.length) await registrar!(opsRecado);
