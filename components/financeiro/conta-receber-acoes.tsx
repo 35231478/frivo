@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
@@ -79,8 +80,8 @@ export const SEM_PERMISSAO_PERDAS = "Sem permissão: Financeiro › Perdas (peç
  * Ações da conta a receber num menu ⋮ só (o que o status permite; o que não pode aparece apagado com ⓘ
  * dizendo por quê). As regras são as mesmas do servidor: lib/financeiro/conta-receber-gestao.
  */
-export function ContaReceberAcoes({ conta, categorias = [], clientes = [], onDetalhes }: {
-  conta: ContaAcoes; categorias?: Categoria[]; clientes?: { id: string; nome: string }[]; onDetalhes: () => void;
+export function ContaReceberAcoes({ conta, categorias = [], onDetalhes }: {
+  conta: ContaAcoes; categorias?: Categoria[]; onDetalhes: () => void;
 }) {
   const router = useRouter();
   const { pode } = usePermissoes();
@@ -209,7 +210,7 @@ export function ContaReceberAcoes({ conta, categorias = [], clientes = [], onDet
         <ParcelarConta conta={conta} onPronto={pronto} onCancelar={fechar} />
       </Modal>
       <Modal aberto={modal === "editar"} onFechar={fechar} titulo={`Editar ${conta.numero}`} tamanho="lg">
-        <EditarCobranca conta={conta} categorias={categorias} clientes={clientes} onPronto={pronto} onCancelar={fechar}
+        <EditarCobranca conta={conta} categorias={categorias} onPronto={pronto} onCancelar={fechar}
           emPerda={emPerda} naoPerda={naoPerda} podePerdas={podePerdas}
           onMarcarPerda={() => setModal("perda")} onReverterPerda={() => setModal("reverterPerda")} />
       </Modal>
@@ -261,8 +262,8 @@ async function enviar(url: string, method: string, corpo: unknown): Promise<stri
   } catch { return "Sem conexão. Tente novamente."; }
 }
 
-function EditarCobranca({ conta, categorias, clientes, onPronto, onCancelar, emPerda, naoPerda, podePerdas, onMarcarPerda, onReverterPerda }: {
-  conta: ContaAcoes; categorias: Categoria[]; clientes: { id: string; nome: string }[]; onPronto: () => void; onCancelar: () => void;
+function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoPerda, podePerdas, onMarcarPerda, onReverterPerda }: {
+  conta: ContaAcoes; categorias: Categoria[]; onPronto: () => void; onCancelar: () => void;
   /** Perda (ação dentro da edição): o estado atual, o motivo de não poder marcar (ou null) e os gatilhos */
   emPerda: boolean; naoPerda: string | null; podePerdas: boolean; onMarcarPerda: () => void; onReverterPerda: () => void;
 }) {
@@ -295,7 +296,7 @@ function EditarCobranca({ conta, categorias, clientes, onPronto, onCancelar, emP
       ...(!travas.vencimento && { dataVencimento: vencimento || null }),
       formaPagamento: forma || null,
       observacao: observacao.trim() || null,
-      ...(clienteId !== conta.clienteId && { clienteId }),
+      ...(clienteId && clienteId !== conta.clienteId && { clienteId }),
       // Vínculos por ID, só se mudaram (editar outra coisa não apaga o texto antigo de quem não tem vínculo)
       ...(categoriaId !== (conta.categoriaId ?? "") && { categoriaId: categoriaId || null }),
       ...(centroCustoId !== (conta.centroCustoId ?? "") && { centroCustoId: centroCustoId || null }),
@@ -315,10 +316,8 @@ function EditarCobranca({ conta, categorias, clientes, onPronto, onCancelar, emP
           {naoTrocarCliente
             ? <p className="text-sm text-ink py-2" data-cliente-leitura>{conta.clienteNome}</p>
             : (
-              <Select value={clienteId} onChange={(e) => setClienteId(e.target.value)} aria-label="Cliente" data-cliente-select>
-                {!clientes.some((c) => c.id === conta.clienteId) && <option value={conta.clienteId}>{conta.clienteNome}</option>}
-                {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-              </Select>
+              // FIN-23: pesquisa no cadastro (a lista não carrega mais todos os clientes para cada linha)
+              <div data-cliente-select><ClienteCombobox value={clienteId} onChange={(id) => setClienteId(id)} initialLabel={conta.clienteNome} /></div>
             )}
         </FormField>
         <FormField label="Origem">

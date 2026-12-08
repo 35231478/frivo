@@ -44,6 +44,20 @@ export async function GET(req: NextRequest) {
   if (projetoId) where.projetoId = projetoId;
   if (sp.get("compradorId")) where.compradorId = sp.get("compradorId");
 
+  // FIN-36: a conta a pagar só precisa do número dos pedidos do fornecedor escolhido que não foram
+  // cancelados (?resumo=1&fornecedorId=…), não da lista inteira com itens, OS e obra.
+  if (sp.get("resumo") === "1") {
+    const fornecedorId = sp.get("fornecedorId");
+    if (!fornecedorId) return NextResponse.json([]);
+    const resumo = await prisma.pedidoCompraInterno.findMany({
+      where: { ...where, fornecedorId, ...(status ? {} : { status: { not: "CANCELADO" } }) },
+      select: { id: true, numero: true },
+      orderBy: { criadoEm: "desc" },
+      take: 50,
+    });
+    return NextResponse.json(resumo);
+  }
+
   const pedidos = await prisma.pedidoCompraInterno.findMany({
     where,
     include: {

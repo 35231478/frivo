@@ -9,7 +9,7 @@ import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
-import { LABEL_SITUACAO_MATERIAL } from "@/lib/estoque/separacao";
+import { LABEL_SITUACAO_MATERIAL, ROTULO_CONTAS_PRESTADAS, tituloTelaMaterial } from "@/lib/estoque/separacao";
 import type { MaterialSeparacaoTela, SeparacaoDaOs } from "@/lib/estoque/separacao-server";
 import { TOM_SITUACAO_MATERIAL } from "@/components/os/os-separacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -90,7 +90,7 @@ export function DevolucaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
           <div className="min-w-0">
             <h1 className="page-title flex flex-wrap items-center gap-2">
               {/* auditoria 05/12, E6: sem Ordens › visualizar, o número fica sem link para a OS */}
-              Devolver material · {podeVerOs
+              {tituloTelaMaterial("Devolver")} {podeVerOs
                 ? <Link href={`/ordens/${os.id}?aba=materiais`} className="text-primary-600 hover:underline" data-link-os>{os.chamadoNumero ?? os.numero}</Link>
                 : <span data-os-sem-link>{os.chamadoNumero ?? os.numero}</span>}
             </h1>
@@ -104,7 +104,7 @@ export function DevolucaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
               <Dica rotulo="OS cancelada" texto="A OS foi cancelada com material separado: nada vai ser executado. Devolver libera o estoque que estava reservado para ela." />
             </span>
           )}
-          {resumo.prestado && <StatusPill tom="ok" data-prestado>Material prestado contas</StatusPill>}
+          {resumo.prestado && <StatusPill tom="ok" data-prestado>{ROTULO_CONTAS_PRESTADAS}</StatusPill>}
           {!cancelada && resumo.aDevolver > 0 && <StatusPill tom="atencao" data-resumo-devolucao>{resumo.aDevolver} {resumo.aDevolver === 1 ? "sobra a devolver" : "sobras a devolver"}</StatusPill>}
         </div>
       </div>

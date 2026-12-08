@@ -10,7 +10,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { arred, formatarQtd } from "@/lib/estoque/regras";
 import {
-  aDevolver as aDevolverDe, LABEL_SITUACAO_MATERIAL, LABEL_SITUACAO_SEPARACAO, resumoSeparacao, situacaoDoMaterial,
+  aDevolver as aDevolverDe, LABEL_SITUACAO_MATERIAL, LABEL_SITUACAO_SEPARACAO, resumoSeparacao, ROTULO_CONTAS_PRESTADAS, situacaoDoMaterial,
   type EstadoSeparacao, type MaterialSeparavel, type ProdutoForaDaSeparacao, type ResumoSeparacao, type SituacaoMaterial, type SituacaoSeparacao,
 } from "@/lib/estoque/separacao";
 import { ProdutosForaSeparacao } from "@/components/estoque/produtos-fora-separacao";
@@ -157,8 +157,8 @@ export function OsSeparacao({ osId, materiais: iniciais, resumo: resumoInicial, 
           {temEstoque && resumo.aDevolver > 0 && <StatusPill tom={cancelada ? "atrasado" : "atencao"} data-pendentes-devolucao={resumo.aDevolver}>{cancelada ? "OS cancelada · liberar reserva" : resumo.aDevolver === 1 ? "1 sobra a devolver" : `${resumo.aDevolver} sobras a devolver`}</StatusPill>}
           {temEstoque && resumo.prestado && (
             <span className="inline-flex items-center gap-1">
-              <StatusPill tom="ok" data-prestado>Material prestado contas</StatusPill>
-              <Dica rotulo="Material prestado contas" texto="Todo material separado teve o consumo informado e a sobra devolvida ao estoque: nada pendente para faturar." />
+              <StatusPill tom="ok" data-prestado>{ROTULO_CONTAS_PRESTADAS}</StatusPill>
+              <Dica rotulo={ROTULO_CONTAS_PRESTADAS} texto="Todo material separado teve o consumo informado e a sobra devolvida ao estoque: nada pendente para faturar." />
             </span>
           )}
           {temEstoque && resumo.prestacaoPendente && (

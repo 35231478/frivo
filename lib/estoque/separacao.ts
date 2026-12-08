@@ -71,6 +71,10 @@ export type SituacaoMaterial = "sem-produto" | "pendente" | "parcial" | "separad
 export const LABEL_SITUACAO_MATERIAL: Record<SituacaoMaterial, string> = {
   "sem-produto": "Sem produto no cadastro", pendente: "A separar", parcial: "Separado em parte", separado: "Separado", consumido: "Consumido", devolvido: "Devolvido",
 };
+/** QA-46: o selo do material da OS com todo consumo informado e nenhuma sobra pendente (aba Materiais e tela Devolver) */
+export const ROTULO_CONTAS_PRESTADAS = "Contas prestadas";
+/** QA-46: o título das telas de separação e devolução, "Separar material da OS-1234" (sem o "·" solto) */
+export const tituloTelaMaterial = (acao: "Separar" | "Devolver") => `${acao} material da`;
 export function situacaoDoMaterial(m: MaterialSeparavel): SituacaoMaterial {
   if (m.estadoSeparacao === "CONSUMIDO") return "consumido";
   if (m.estadoSeparacao === "DEVOLVIDO") return "devolvido";

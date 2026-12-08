@@ -156,6 +156,9 @@ describe.skipIf(!URL_PG)("Leva I.2 — grupo D (PostgreSQL real)", () => {
     expect(await prisma.veiculo.count({ where: { AND: [{ empresaId: "e1" }, whereAviso("doc_vencendo")!] } })).toBe(1);
 
     // leads do site: o mais recente das últimas 24h
+    // ("Leads do site" nasce desligado, QA-06: ligado para a empresa que recebe os leads)
+    await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "leadsSite", ativo: true } });
+    (await import("@/lib/modulos/servidor")).esquecerModulos("e1");
     await prisma.cliente.create({ data: { id: "cl", empresaId: "e1", nome: "Maria Silva", cpfCnpj: "1" } });
     await prisma.orcamento.createMany({ data: [
       { id: "oVelho", empresaId: "e1", codigo: "ORC-1", clienteId: "cl", nome: "Lead do site — antigo", criadoPorId: "u1", tokenPublico: "tk-velho", criadoEm: new Date(Date.now() - 3 * 86_400_000) },

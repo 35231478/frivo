@@ -13,7 +13,7 @@
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/modulos-comercial-pg
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { URL_PG, bancoDeTeste, chamarRota, contar, desligar, logarComo, religarTudo } from "../util/modulos-pg";
+import { URL_PG, bancoDeTeste, chamarRota, contar, desligar, ligar, logarComo, religarTudo } from "../util/modulos-pg";
 import { permissoesTotais } from "@/lib/permissoes";
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
@@ -162,6 +162,9 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Orçamentos e Contratos (PostgreS
       const quem = { id: "uAdmin", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais() };
       const entrada = { empresaId: "e1", usuarioId: "uAdmin", escopo: { orcamentos: true } as any, filtroTecnico: {} as any, quem: quem as any };
       // (os dois testes acima deixaram um lead de hoje e uma proposta aprovada que ninguém abriu)
+      // QA-06: o lead só avisa com o módulo "Leads do site" (nasce desligado)
+      expect(((await contarSino(entrada)) as any).leadsSite).toBe(0);
+      await ligar(prisma, "e1", "leadsSite");
       const ligado = (await contarSino(entrada)) as any;
       expect(ligado.leadsSite).toBeGreaterThanOrEqual(1);
       expect(ligado.orcamentosRespondidos).toBeGreaterThanOrEqual(1);
@@ -169,6 +172,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Orçamentos e Contratos (PostgreS
       const off = (await contarSino(entrada)) as any;
       expect([off.leadsSite, off.orcamentosRespondidos]).toEqual([0, 0]);
       await religarTudo(prisma);
+      await ligar(prisma, "e1", "leadsSite");
       const volta = (await contarSino(entrada)) as any;
       expect([volta.leadsSite, volta.orcamentosRespondidos]).toEqual([ligado.leadsSite, ligado.orcamentosRespondidos]);
     });

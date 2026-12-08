@@ -3,7 +3,6 @@
 import { toast } from "@/components/ui/avisos";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { formatarMoeda, formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -11,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
-import { DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2 } from "lucide-react";
+import { DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode } from "lucide-react";
 import { ROTULO_JUROS_MULTA, jurosMultaDoPagamento, motivoNaoEstornarPagamento, motivoTextoInvalido, textoDoEstorno } from "@/lib/financeiro/pagamento-pagar";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -29,6 +28,8 @@ interface Conta {
   recorrenciaId?: string | null;
   descricao?: string;
   dataVencimento?: string | null;
+  /** Detalhe da conta sem boleto (e editável): "Adicionar boleto" no ⋮ leva à edição, onde se cola a linha */
+  semBoleto?: boolean;
 }
 
 /**
@@ -49,52 +50,43 @@ export function ContaPagarAcoes({ conta, menu }: { conta: Conta; menu?: boolean 
   // D12 (05/12): cancelar pede o motivo, que fica na conta. Conta que se repete: também até onde vai o cancelamento
   const cancelar = () => setModal("cancelar");
 
+  // O mesmo menu na lista (com "Ver detalhes" e "Registrar pagamento") e no detalhe da conta (FIN-34: lá o
+  // pagamento é o botão com texto ao lado do ⋮, e o resto fica no ⋮)
+  const itens = (f: () => void) => (
+    <>
+      {menu && <ItemMenu icone={Eye} href={`/financeiro/contas-pagar/${conta.id}`} id="detalhes">Ver detalhes</ItemMenu>}
+      {menu && podeMexer && !finalizada && <ItemMenu icone={DollarSign} onClick={() => { f(); setModal("pagar"); }} id="pagar">Registrar pagamento</ItemMenu>}
+      <ItemMenu icone={History} onClick={() => { f(); setModal("historico"); }} id="historico">Histórico de pagamentos</ItemMenu>
+      {podeEstornar && <ItemMenu icone={Undo2} onClick={() => { f(); setModal("estornar"); }} id="estornar">Estornar pagamento</ItemMenu>}
+      {podeMexer && !finalizada && <ItemMenu icone={Pencil} href={`/financeiro/contas-pagar/${conta.id}/editar`} id="editar">Editar</ItemMenu>}
+      {podeMexer && conta.semBoleto && <ItemMenu icone={Barcode} href={`/financeiro/contas-pagar/${conta.id}/editar#boleto`} id="adicionar-boleto">Adicionar boleto</ItemMenu>}
+      {/* Despesa que se repete: a conta avulsa vira a primeira ocorrência (sem recriar nada) */}
+      {podeMexer && !conta.recorrenciaId && conta.status !== "CANCELADO" && (
+        <ItemMenu icone={Repeat} onClick={() => { f(); setModal("recorrente"); }} id="tornar-recorrente">Repetir esta conta</ItemMenu>
+      )}
+      {/* Paga não cancela (o servidor também recusa): o dinheiro já saiu */}
+      {podeMexer && !finalizada && (
+        <>
+          <SeparadorMenu />
+          <ItemMenu icone={Ban} onClick={() => { f(); cancelar(); }} perigo id="cancelar">Cancelar conta</ItemMenu>
+        </>
+      )}
+    </>
+  );
+
   return (
     <>
       {menu ? (
         <div className="flex items-center justify-end">
-          <MenuAcoes rotulo={`Ações da conta ${conta.numero}`}>
-            {(f) => (
-              <>
-                <ItemMenu icone={Eye} href={`/financeiro/contas-pagar/${conta.id}`} id="detalhes">Ver detalhes</ItemMenu>
-                {podeMexer && !finalizada && <ItemMenu icone={DollarSign} onClick={() => { f(); setModal("pagar"); }} id="pagar">Registrar pagamento</ItemMenu>}
-                <ItemMenu icone={History} onClick={() => { f(); setModal("historico"); }} id="historico">Histórico de pagamentos</ItemMenu>
-                {podeEstornar && <ItemMenu icone={Undo2} onClick={() => { f(); setModal("estornar"); }} id="estornar">Estornar pagamento</ItemMenu>}
-                {podeMexer && !finalizada && <ItemMenu icone={Pencil} href={`/financeiro/contas-pagar/${conta.id}/editar`} id="editar">Editar</ItemMenu>}
-                {/* Despesa que se repete: a conta avulsa vira a primeira ocorrência (sem recriar nada) */}
-                {podeMexer && !conta.recorrenciaId && conta.status !== "CANCELADO" && (
-                  <ItemMenu icone={Repeat} onClick={() => { f(); setModal("recorrente"); }} id="tornar-recorrente">Repetir esta conta</ItemMenu>
-                )}
-                {/* Paga não cancela (o servidor também recusa): o dinheiro já saiu */}
-                {podeMexer && !finalizada && (
-                  <>
-                    <SeparadorMenu />
-                    <ItemMenu icone={Ban} onClick={() => { f(); cancelar(); }} perigo id="cancelar">Cancelar conta</ItemMenu>
-                  </>
-                )}
-              </>
-            )}
-          </MenuAcoes>
+          <MenuAcoes rotulo={`Ações da conta ${conta.numero}`}>{itens}</MenuAcoes>
         </div>
       ) : (
-      <div className="flex items-center justify-end gap-0.5" data-acoes-conta>
-        {podeMexer && !finalizada && (
-          <button type="button" title="Registrar pagamento" aria-label="Registrar pagamento" onClick={() => setModal("pagar")} data-registrar-pagamento className="p-1.5 rounded text-ok-texto hover:bg-surface-alt"><DollarSign className="w-4 h-4" /></button>
-        )}
-        <button type="button" title="Histórico de pagamentos" aria-label="Histórico de pagamentos" onClick={() => setModal("historico")} data-historico-pagamentos className="p-1.5 rounded text-ink-muted hover:bg-surface-alt"><History className="w-4 h-4" /></button>
-        {podeEstornar && (
-          <button type="button" title="Estornar pagamento" aria-label="Estornar pagamento" onClick={() => setModal("estornar")} data-estornar-pagamento className="p-1.5 rounded text-ink-muted hover:bg-surface-alt"><Undo2 className="w-4 h-4" /></button>
-        )}
-        {podeMexer && !finalizada && (
-          <Link href={`/financeiro/contas-pagar/${conta.id}/editar`} title="Editar" aria-label="Editar conta" data-editar-conta className="p-1.5 rounded text-primary-600 hover:bg-surface-alt"><Pencil className="w-4 h-4" /></Link>
-        )}
-        {podeMexer && !conta.recorrenciaId && conta.status !== "CANCELADO" && (
-          <button type="button" title="Repetir esta conta" aria-label="Repetir esta conta" onClick={() => setModal("recorrente")} data-tornar-recorrente className="p-1.5 rounded text-ink-muted hover:bg-surface-alt"><Repeat className="w-4 h-4" /></button>
-        )}
-        {podeMexer && !finalizada && (
-          <button type="button" title="Cancelar conta" aria-label="Cancelar conta" onClick={cancelar} data-cancelar-conta className="p-1.5 rounded text-atrasado hover:bg-atrasado-claro"><Ban className="w-4 h-4" /></button>
-        )}
-      </div>
+        <div className="flex items-center justify-end gap-1.5" data-acoes-conta>
+          {podeMexer && !finalizada && (
+            <Button size="sm" onClick={() => setModal("pagar")} data-registrar-pagamento><DollarSign className="w-4 h-4" /> Registrar pagamento</Button>
+          )}
+          <MenuAcoes rotulo={`Mais ações da conta ${conta.numero}`} dadosGatilho={{ "data-mais-acoes-conta": "" }}>{itens}</MenuAcoes>
+        </div>
       )}
 
       <Modal aberto={modal === "pagar"} onFechar={fechar} titulo={`Pagamento — ${conta.numero}`} tamanho="lg">

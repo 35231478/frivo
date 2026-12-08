@@ -19,8 +19,11 @@ export async function POST(req: NextRequest) {
   if (g.erro) return g.erro;
   const parsed = novaEmpresaSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
+    // QA-13: todos os erros de uma vez, cada um no seu campo ("erro" continua sendo o primeiro)
     const primeira = parsed.error.issues[0];
-    return NextResponse.json({ erro: primeira?.message ?? "Dados inválidos.", campo: primeira?.path.join(".") ?? null }, { status: 400 });
+    const campos: Record<string, string> = {};
+    for (const i of parsed.error.issues) { const k = i.path.join("."); if (k && !campos[k]) campos[k] = i.message; }
+    return NextResponse.json({ erro: primeira?.message ?? "Dados inválidos.", campo: primeira?.path.join(".") ?? null, campos }, { status: 400 });
   }
   const r = await criarEmpresa(parsed.data);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });

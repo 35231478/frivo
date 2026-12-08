@@ -10,7 +10,7 @@ import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { arred, formatarQtd } from "@/lib/estoque/regras";
-import { avisoSaldoSeparacao, LABEL_SITUACAO_MATERIAL, LABEL_SITUACAO_SEPARACAO, type ResumoSeparacao } from "@/lib/estoque/separacao";
+import { avisoSaldoSeparacao, LABEL_SITUACAO_MATERIAL, LABEL_SITUACAO_SEPARACAO, tituloTelaMaterial, type ResumoSeparacao } from "@/lib/estoque/separacao";
 import type { MaterialSeparacaoTela, SeparacaoDaOs } from "@/lib/estoque/separacao-server";
 import { TOM_SITUACAO_MATERIAL, TOM_SITUACAO_SEPARACAO } from "@/components/os/os-separacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -108,7 +108,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
           <div className="min-w-0">
             <h1 className="page-title flex flex-wrap items-center gap-2">
               {/* auditoria 05/12, E6: o almoxarife (só Estoque › separar) vê o número sem link para a OS */}
-              Separar material · {podeVerOs
+              {tituloTelaMaterial("Separar")} {podeVerOs
                 ? <Link href={`/ordens/${os.id}?aba=materiais`} className="text-primary-600 hover:underline" data-link-os>{os.chamadoNumero ?? os.numero}</Link>
                 : <span data-os-sem-link>{os.chamadoNumero ?? os.numero}</span>}
             </h1>
