@@ -10,7 +10,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AssinaturaDoCliente } from "@/components/os/aceite-assinatura";
 import { Estrelas } from "@/components/os/estrelas";
 import { formatarDataHora } from "@/lib/utils";
-import { ROTULO_ESTADO, notaDoAceite, provaDoAceite, recadoDoPedido, rotuloDaOs, rotuloDoAceite, temRessalva, textoDoAceite, textoDoCanal, type AceiteLocal, type EstadoAceite } from "@/lib/os/aceite";
+import { ROTULO_ESTADO, notaDoAceite, provaDoAceite, recadoDoPedido, rotuloDaOs, rotuloDoAceite, temRessalva, textoAguardandoAceite, textoDoAceite, textoDoCanal, type AceiteLocal, type EstadoAceite } from "@/lib/os/aceite";
 import { atualizarSino } from "@/lib/ui/sino";
 import type { AceiteDaOs, PedidoDeAceite } from "@/lib/os/aceite-server";
 
@@ -22,8 +22,10 @@ interface Resposta { estado: EstadoAceite; statusOs: string; aceite: AceiteDaOs 
  * assinatura na hora. Confirmado, mostra a prova: quem, quando, como e de onde — e a RESSALVA do
  * cliente, quando há. Abrir a OS (quem tem "OS › Editar") dá a confirmação por vista: sai do sino.
  */
-export function OsAceite({ osId, numero, cliente, statusOs, aoMudar }: {
+export function OsAceite({ osId, numero, cliente, statusOs, financeiro, aoMudar }: {
   osId: string; numero: string; cliente: string; statusOs: string;
+  /** QA-67: o financeiro da OS (faturada, paga, sem módulo) para a frase do "aguardando" */
+  financeiro?: Omit<Parameters<typeof textoAguardandoAceite>[0], "semRegistro">;
   /** Avisa a tela da OS (o selo do cabeçalho e o "o que falta" acompanham) */
   aoMudar?: (aceite: { situacao: string; nome: string | null; confirmadoEm: string | null; metodo: string | null; ressalva: string | null } | null) => void;
 }) {
@@ -132,7 +134,7 @@ export function OsAceite({ osId, numero, cliente, statusOs, aoMudar }: {
         <div className="min-w-0 flex-1 space-y-0.5">
           <p className="text-sm font-semibold text-atencao-texto" data-aceite-titulo>{semRegistro ? "Sem confirmação do cliente" : ROTULO_ESTADO.AGUARDANDO}</p>
           <p className="text-sm text-ink">
-            {semRegistro ? "OS concluída antes do aceite existir. Dá para pedir a confirmação agora." : "A OS está concluída e pode ser faturada. Falta o cliente confirmar o recebimento."}
+            {textoAguardandoAceite({ semRegistro, ...financeiro })}
           </p>
           {aceite?.enviadoEm && (
             <p className="text-xs text-ink-muted" data-aceite-envio>

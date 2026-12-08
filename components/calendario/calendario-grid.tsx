@@ -26,6 +26,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { GavetaOsCalendario, diaDoCartao } from "@/components/calendario/gaveta-os";
 import { ROTULO_SEM_HORARIO, textoDaHora } from "@/lib/calendario/grid";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export interface CardOs {
   /** Chave única do card (OS + dia): uma OS com visitas em dias diferentes gera um card por dia. */
@@ -227,7 +228,7 @@ export function CalendarioGrid({
         const err = await res.json().catch(() => ({}));
         throw new Error(err.erro ?? "Não foi possível reagendar a OS.");
       }
-      toast(`OS ${card.numero} movida para ${dataCurta(destino)}.`);
+      toast(`${rotuloDaOs(card.numero)} movida para ${dataCurta(destino)}.`);
       router.refresh();
     } catch (err: any) {
       // Reverte
@@ -304,7 +305,7 @@ export function CalendarioGrid({
           dateKey={criarDia}
           opcoes={opcoes}
           onClose={() => setCriarDia(null)}
-          onCriada={(numero) => { toast(`OS ${numero} criada em ${dataCurta(criarDia)}.`); router.refresh(); }}
+          onCriada={(numero) => { toast(`${rotuloDaOs(numero)} criada em ${dataCurta(criarDia)}.`); router.refresh(); }}
         />
       )}
 
