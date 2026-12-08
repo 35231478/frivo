@@ -67,10 +67,10 @@ function CamposUnidadeExterna({ form, set, daUnidade, proprioId, atual }: {
         </FormField>
         {!ligada && (
           <FormGrid cols={2}>
-            <FormField label="Marca da externa"><Input aria-label="Marca da externa" value={form.externaMarca} onChange={(e) => set("externaMarca", e.target.value)} maxLength={80} /></FormField>
+            <FormField label="Marca da externa"><Input aria-label="Marca da externa" caixa="nome" value={form.externaMarca} onChange={(e) => set("externaMarca", e.target.value)} maxLength={80} /></FormField>
             <FormField label="Modelo da externa"><Input aria-label="Modelo da externa" value={form.externaModelo} onChange={(e) => set("externaModelo", e.target.value)} maxLength={120} /></FormField>
             <FormField label="Nº de série da externa"><Input aria-label="Nº de série da externa" value={form.externaNumeroSerie} onChange={(e) => set("externaNumeroSerie", e.target.value)} maxLength={80} /></FormField>
-            <FormField label="Local da externa"><Input aria-label="Local da externa" value={form.externaLocal} onChange={(e) => set("externaLocal", e.target.value)} maxLength={120} placeholder="Ex: Telhado, Fachada" /></FormField>
+            <FormField label="Local da externa"><Input aria-label="Local da externa" caixa="endereco" value={form.externaLocal} onChange={(e) => set("externaLocal", e.target.value)} maxLength={120} placeholder="Ex: Telhado, Fachada" /></FormField>
           </FormGrid>
         )}
       </div>
@@ -469,7 +469,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
           </FormField>
           <FormGrid>
             <FormField label="Marca" required>
-              <Input aria-label="Marca" value={form.marca} onChange={(e) => set("marca", e.target.value)} placeholder="Ex: LG, Carrier, Daikin" />
+              <Input aria-label="Marca" caixa="nome" value={form.marca} onChange={(e) => set("marca", e.target.value)} placeholder="Ex: LG, Carrier, Daikin" />
             </FormField>
             <FormField label="Modelo" required>
               <Input aria-label="Modelo" value={form.modelo} onChange={(e) => set("modelo", e.target.value)} placeholder="Como está na etiqueta" />
@@ -509,11 +509,11 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
           <Opcionais rotulo="Ambiente (recomendado)">
             <FormGrid>
               <FormField label="Ambiente / sala" dica="Sala ou ambiente de instalação, exibido na lista de equipamentos e no relatório da OS. Ex.: Recepção, Sala 201, CPD.">
-                <Input aria-label="Ambiente" value={form.localizacao} onChange={(e) => set("localizacao", e.target.value)} placeholder="Ex: Recepção" list="sugestoes-ambiente-novo" />
+                <Input aria-label="Ambiente" caixa="endereco" value={form.localizacao} onChange={(e) => set("localizacao", e.target.value)} placeholder="Ex: Recepção" list="sugestoes-ambiente-novo" />
                 <datalist id="sugestoes-ambiente-novo">{sugestoesLocal.ambientes.map((v) => <option key={v} value={v} />)}</datalist>
               </FormField>
               <FormField label="Setor" dica="Andar, bloco ou área dentro do endereço.">
-                <Input aria-label="Setor" value={form.setor} onChange={(e) => set("setor", e.target.value)} placeholder="Ex: 2º andar" list="sugestoes-setor-novo" />
+                <Input aria-label="Setor" caixa="endereco" value={form.setor} onChange={(e) => set("setor", e.target.value)} placeholder="Ex: 2º andar" list="sugestoes-setor-novo" />
                 <datalist id="sugestoes-setor-novo">{sugestoesLocal.setores.map((v) => <option key={v} value={v} />)}</datalist>
               </FormField>
             </FormGrid>

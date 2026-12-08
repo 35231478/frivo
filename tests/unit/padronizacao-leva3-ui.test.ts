@@ -96,7 +96,7 @@ beforeAll(async () => {
   await import("@/components/ui/avisos");
   for (const m of [
     () => import("@/components/providers/permissoes-provider"), () => import("@/components/config/telas/formularios"), () => import("@/components/config/checklist-templates-client"),
-    () => import("@/components/config/padronizacao-client"), () => import("@/components/config/email-config-client"), () => import("@/components/config/email-templates-client"),
+    () => import("@/components/config/email-config-client"), () => import("@/components/config/email-templates-client"),
     () => import("@/components/config/qr-config-client"), () => import("@/components/config/inter-config-client"), () => import("@/components/forms/configuracoes-client"),
   ]) await m();
 }, 120_000);
@@ -339,63 +339,8 @@ describe("Checklists de veículo", () => {
   });
 });
 
-/* ═════════ Padronização de digitação ═════════ */
-describe("Padronização de digitação", () => {
-  const PLANO = {
-    totalCampos: 3, totalRegistros: 2, amostraLimitada: false,
-    porEntidade: [{ entidade: "cliente", rotulo: "Clientes", registros: 2, campos: 3 }],
-    amostra: [{ rotulo: "Cliente", campo: "Nome", de: "HOSPITAL SANTA CLARA", para: "Hospital Santa Clara" }, { rotulo: "Cliente", campo: "E-mail", de: "ADM@X.COM", para: "adm@x.com" }],
-  };
-  async function abrir(podeAplicar: boolean) {
-    const { PadronizacaoClient } = await import("@/components/config/padronizacao-client");
-    await montar(createElement(PadronizacaoClient, { podeAplicar }), podeAplicar ? GERENCIA : SO_VE);
-  }
-
-  it("sem a permissão: nem a prévia é oferecida (a rota recusa as duas) — só o aviso de somente leitura", async () => {
-    await abrir(false);
-    expect($("[data-prever]")).toBeNull();
-    expect($("[data-aplicar]")).toBeNull();
-    expect(somenteLeitura()).toEqual([SOMENTE_LEITURA]);
-    expect(chamadas).toEqual([]);
-  });
-
-  it("prévia no padrão de lista; aplicar pede a confirmação própria, manda o POST e avisa", async () => {
-    await abrir(true);
-    expect($("[data-aplicar]")).toBeNull(); // só depois da prévia com mudanças
-    respostas["GET /api/configuracoes/padronizacao"] = { status: 200, corpo: PLANO };
-    await clicar($("[data-prever]"));
-    expect(txt($("[data-resumo-previa]"))).toContain("3 campos em 2 registros mudariam. Nada foi gravado ainda.");
-    expect($("[data-tabela-pro='config-padronizacao']")).not.toBeNull();
-    expect($$("[data-tabela-pro='config-padronizacao'] tbody tr")).toHaveLength(2);
-    expect($$("[data-cartoes] li")).toHaveLength(2);
-    expect(gravacoes()).toEqual([]);
-    await clicar($("[data-aplicar]"));
-    expect(txt($("h3", confirmacao()!))).toBe("Aplicar a padronização?");
-    expect(txt($("p", confirmacao()!))).toBe("Grava 3 campos em 2 registros. Não dá para desfazer em lote.");
-    await clicar($("[data-confirmar-nao]"));
-    expect(gravacoes()).toEqual([]);
-    respostas["POST /api/configuracoes/padronizacao"] = { status: 200, corpo: { totalCampos: 3, totalRegistros: 2, porEntidade: PLANO.porEntidade } };
-    await clicar($("[data-aplicar]"));
-    await clicar($("[data-confirmar-sim]"));
-    expect(gravacoes()).toEqual([{ url: "/api/configuracoes/padronizacao", metodo: "POST", corpo: null }]);
-    expect(await toasts()).toEqual([["Padronização aplicada: 3 campos em 2 registros.", "sucesso"]]);
-    expect(txt($("[data-resultado-padronizacao]"))).toContain("Padronização aplicada: 3 campos em 2 registros.");
-    expect($("[data-aplicar]")).toBeNull();
-  });
-
-  it("servidor recusa o aplicar: o motivo aparece e a prévia continua (nada foi gravado)", async () => {
-    await abrir(true);
-    respostas["GET /api/configuracoes/padronizacao"] = { status: 200, corpo: PLANO };
-    await clicar($("[data-prever]"));
-    respostas["POST /api/configuracoes/padronizacao"] = { status: 403, corpo: { erro: "Sem permissão" } };
-    await clicar($("[data-aplicar]"));
-    await clicar($("[data-confirmar-sim]"));
-    expect(txt($("[data-erro-padronizacao]"))).toBe("Sem permissão");
-    expect(await toasts()).toEqual([["Sem permissão", "erro"]]);
-    expect($("[data-resultado-padronizacao]")).toBeNull();
-    expect($("[data-resumo-previa]")).not.toBeNull();
-  });
-});
+/* Padronização de digitação: a ferramenta de limpeza dos dados antigos saiu das Configurações (anotação do Edione,
+   08/12). A correção é na hora, ao sair do campo: tests/unit/corrigir-digitacao.test.ts */
 
 /* ═════════ E-mail transacional ═════════ */
 describe("E-mail transacional", () => {
@@ -636,7 +581,7 @@ describe("Dados da empresa", () => {
 describe("as telas da leva, no código", () => {
   const TELAS_CLIENTE = [
     "components/config/telas/formularios.tsx", "components/config/checklist-templates-client.tsx", "components/config/numeracao-client.tsx",
-    "components/config/padronizacao-client.tsx", "components/config/email-config-client.tsx", "components/config/email-templates-client.tsx",
+    "components/config/email-config-client.tsx", "components/config/email-templates-client.tsx",
     "components/config/qr-config-client.tsx", "components/config/inter-config-client.tsx", "components/config/orcamento-padroes-client.tsx",
     "components/config/impressao-os-client.tsx", "components/forms/configuracoes-client.tsx",
   ];
@@ -648,8 +593,8 @@ describe("as telas da leva, no código", () => {
     expect(src).not.toMatch(/\b(window\.)?(alert|confirm)\(/);
   });
 
-  it("as três telas de lista usam a tabela padrão (nada de <table> própria)", () => {
-    for (const f of ["components/config/telas/formularios.tsx", "components/config/numeracao-client.tsx", "components/config/padronizacao-client.tsx", "components/config/checklist-templates-client.tsx"]) {
+  it("as telas de lista usam a tabela padrão (nada de <table> própria)", () => {
+    for (const f of ["components/config/telas/formularios.tsx", "components/config/numeracao-client.tsx", "components/config/checklist-templates-client.tsx"]) {
       const src = fonte(f);
       expect(src, f).toContain("<TabelaPro");
       expect(src, f).not.toMatch(/<table\b/);

@@ -34,6 +34,8 @@ const configuracaoSchema = z.object({
   clienteArtObrigatorio: z.boolean().optional(),
   clienteExigirUnidade: z.boolean().optional(),
   clienteExigirDocumento: z.boolean().optional(),
+  // 08/12: corrigir maiúsculas e minúsculas ao digitar (nome, cidade, endereço) — ligada de fábrica
+  corrigirDigitacao: z.boolean().optional(),
   osExigirFoto: z.boolean().optional(),
   osPermitirSemContrato: z.boolean().optional(),
   // A19: o "Em andamento" ao vivo nas telas do escritório

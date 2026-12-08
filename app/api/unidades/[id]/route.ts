@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
@@ -51,7 +52,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   // PJ4.2 (decisão 12): "Atualizar também o endereço principal?" — só com o "sim" (a tela pergunta)
   const { atualizarEnderecoCliente, ...dados } = body && typeof body === "object" ? body : {} as Record<string, unknown>;
-  const parsed = unidadeSchema.safeParse(dados);
+  const parsed = await comCorrecaoDaEmpresa(empresaId, () => unidadeSchema.safeParse(dados));
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
@@ -92,7 +93,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const reativado = await prisma.unidade.update({ where: { id }, data: { ativo: true } });
     return NextResponse.json(reativado);
   }
-  const parsed = unidadeContextoSchema.safeParse(body);
+  const parsed = await comCorrecaoDaEmpresa(empresaId, () => unidadeContextoSchema.safeParse(body));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
   const dados = dadosParciais(parsed.data);
   if (!Object.keys(dados).length) return NextResponse.json({ erro: "Nada para alterar." }, { status: 400 });

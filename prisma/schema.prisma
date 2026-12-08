@@ -730,6 +730,9 @@ model Configuracao {
   // Regras de cadastro
   clienteExigirUnidade   Boolean @default(false) @map("cliente_exigir_unidade")
   clienteExigirDocumento Boolean @default(true) @map("cliente_exigir_documento")
+  /// 08/12: corrige maiúsculas e minúsculas ao sair do campo e ao gravar (nome, cidade, endereço; texto todo em CAPS ou
+  /// todo minúsculo). Ligada de fábrica; desligada, só apara espaços. Ver lib/texto/normalizar.ts e lib/texto/correcao-server.ts
+  corrigirDigitacao      Boolean @default(true) @map("corrigir_digitacao")
 
   // Ordens de serviço
   osExigirFoto              Boolean @default(false) @map("os_exigir_foto")

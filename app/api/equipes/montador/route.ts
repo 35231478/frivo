@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 import { corDado } from "@/lib/ui/tokens";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -36,7 +37,8 @@ export async function POST(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
 
-  const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
+  const corpo = await req.json().catch(() => null);
+  const parsed = await comCorrecaoDaEmpresa(empresaId, () => corpoSchema.safeParse(corpo));
   if (!parsed.success) {
     const msg = parsed.error.issues.find((i) => i.path.includes("nome"))?.message ?? "Dados inválidos.";
     return NextResponse.json({ erro: msg }, { status: 400 });
