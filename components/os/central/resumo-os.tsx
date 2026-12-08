@@ -20,6 +20,7 @@ import { AtrasoJustificado } from "@/components/os/central/atraso-justificado";
 import { PrazoDeAtendimento } from "@/components/os/central/prazo-atendimento";
 import { ObraDaOsInfo } from "@/components/projetos/obra-da-os";
 import { PrevistoExecutado } from "@/components/os/central/previsto-executado";
+import { AvisoChegadaOs } from "@/components/os/central/aviso-chegada";
 
 function Cartao({ titulo, icone, children, dado, className }: {
   titulo: string; icone: React.ComponentType<{ className?: string }>; children: React.ReactNode; dado?: string; className?: string;
@@ -46,6 +47,8 @@ export function ResumoOs({ os, central, onAba, onAtualizado }: {
   // quando a COLUNA das abas tem espaço (.os-pares, container query em app/globals.css) — não pela largura da tela.
   return (
     <div className="space-y-5" data-resumo-os>
+        {/* Pedido da sessão App: o "Cheguei" que não avisou o cliente (lib/os/aviso-chegada), até o "Ciente" */}
+        <AvisoChegadaOs osId={os.id} clienteId={os.cliente?.id} avisos={os.avisosChegada ?? []} />
         <Cartao titulo="O que falta" icone={ListChecks} dado="o-que-falta">
           {central.falta.length === 0 ? (
             <p className="flex items-center gap-2 text-sm text-ok-texto" data-nada-pendente><CheckCircle2 className="w-4 h-4 text-ok" aria-hidden="true" /> Nada pendente nesta OS.</p>

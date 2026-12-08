@@ -86,6 +86,9 @@ export interface EscopoDoSino {
   /** Leva 05/12 (R2): cliente sem contato marcado para receber relatório, com OS concluída esperando o envio — quem
    * envia o relatório (OS › Enviar relatório ao cliente); só no painel */
   relatorioSemContato: boolean;
+  /** Pedido da sessão App: o "Cheguei" que não avisou o cliente por algo que o escritório resolve (lib/os/aviso-chegada) —
+   * quem vê OS, nunca o técnico; só no painel */
+  avisosChegada: boolean;
 }
 
 export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): EscopoDoSino {
@@ -128,5 +131,6 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     whatsapp: daEmpresa && (p("atendimento", "atender") || p("atendimento", "verTodas")),
     orcamentosAFazer: daEmpresa && p("orcamentos", "criar"),
     relatorioSemContato: daEmpresa && p("ordens", "enviarRelatorio"),
+    avisosChegada: daEmpresa && verOrdens,
   };
 }
