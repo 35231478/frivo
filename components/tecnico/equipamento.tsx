@@ -30,7 +30,7 @@ import { etapaDasFotos, etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResp
 import { antesDepoisAutomatico, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { GruposAntesDepois } from "@/components/tecnico/fotos-antes-depois";
 import {
-  ROTULO_GRUPO, ROTULO_INICIAR_LIMPEZA, ROTULO_LIMPEZA_INICIADA, ROTULO_PASSO_CAMERA, ROTULO_TIRAR_FOTO_ANTES, botaoDoPasso, contarAoAbrir, fotosDoGrupo,
+  ROTULO_GRUPO, rotuloIniciarPasso, rotuloPassoIniciado, ROTULO_PASSO_CAMERA, ROTULO_TIRAR_FOTO_ANTES, botaoDoPasso, contarAoAbrir, fotosDoGrupo,
   momentoDaCamera, operacaoMoverFoto,
 } from "@/lib/tecnico/camera-antes-depois";
 import { horaBR } from "@/lib/fuso";
@@ -555,7 +555,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           <GruposAntesDepois fotos={e.fotos} onMover={so ? undefined : moverFoto} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
           {e.limpezaIniciadaEm && (
             <p className="flex gap-x-2 text-sm" data-limpeza-iniciada>
-              <span className="text-ink-muted">{ROTULO_LIMPEZA_INICIADA}</span>{" "}<span className="font-semibold text-ink tabular-nums">{horaBR(e.limpezaIniciadaEm)}</span>
+              <span className="text-ink-muted">{rotuloPassoIniciado(x.atividade.tipoOs)}</span>{" "}<span className="font-semibold text-ink tabular-nums">{horaBR(e.limpezaIniciadaEm)}</span>
             </p>
           )}
         </div>
@@ -643,7 +643,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       ) : etapa === "antesDepois" && !so && botaoPasso === "iniciar-limpeza" ? (
         <button type="button" onClick={() => void iniciarLimpeza()} data-iniciar-limpeza
           className="w-full rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target">
-          {ROTULO_INICIAR_LIMPEZA}
+          {rotuloIniciarPasso(x.atividade.tipoOs)}
         </button>
       ) : seguinteEtapa && (
         <button type="button" onClick={() => irParaEtapa(seguinteEtapa)} data-avancar-etapa={seguinteEtapa}
