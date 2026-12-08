@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Power, PowerOff, Lock, ShoppingCart, Truck, Package, Building2, Thermometer, QrCode, FileBadge, Calculator, FileText,
-  Wallet, BadgeDollarSign, Trophy, UserPlus, FileSignature, FolderOutput, Headset, BarChart3, Smartphone, MapPinned, MessageCircle,
+  Wallet, BadgeDollarSign, Trophy, UserPlus, FileSignature, FolderOutput, Headset, BarChart3, Smartphone, MapPinned, MessageCircle, Globe,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -24,7 +24,7 @@ export interface ModuloLinha {
 
 const ICONES: Record<string, typeof Truck> = {
   Truck, ShoppingCart, Package, Building2, Thermometer, QrCode, FileBadge, Calculator, FileText, Wallet, BadgeDollarSign,
-  Trophy, UserPlus, FileSignature, FolderOutput, Headset, BarChart3, Smartphone, MapPinned, MessageCircle,
+  Trophy, UserPlus, FileSignature, FolderOutput, Headset, BarChart3, Smartphone, MapPinned, MessageCircle, Globe,
 };
 
 /** As áreas da Loja, na ordem em que aparecem (a categoria do catálogo; só agrupa, não muda acesso) */

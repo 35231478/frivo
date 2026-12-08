@@ -92,6 +92,18 @@ export async function desligar(prisma: any, empresaId: string, ...modulos: strin
   (await import("@/lib/modulos/servidor")).esquecerModulos(empresaId);
 }
 
+/** Liga (linha ativo = true): o que os módulos de padrão desligado (WhatsApp, Leads do site) precisam para aparecer. */
+export async function ligar(prisma: any, empresaId: string, ...modulos: string[]) {
+  for (const modulo of modulos) {
+    await prisma.empresaModulo.upsert({
+      where: { empresaId_modulo: { empresaId, modulo } },
+      create: { empresaId, modulo, ativo: true },
+      update: { ativo: true },
+    });
+  }
+  (await import("@/lib/modulos/servidor")).esquecerModulos(empresaId);
+}
+
 /** Volta tudo a "ligado" (apaga as linhas: ausência = ligado) — para o afterEach. */
 export async function religarTudo(prisma: any) {
   await prisma.empresaModulo.deleteMany({});
