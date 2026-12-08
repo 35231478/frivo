@@ -101,7 +101,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
     it("sem nenhuma linha, a empresa tem todos os módulos — é o estado de produção hoje", async () => {
       expect(await linhas()).toHaveLength(0);
       // …menos o Atendimento WhatsApp, vendido à parte, que nasce DESLIGADO (só liga com a linha)
-      expect([...(await mod.modulosDesligados("e1"))]).toEqual(["whatsapp"]);
+      expect([...(await mod.modulosDesligados("e1"))].sort()).toEqual(["leadsSite", "whatsapp"]); // os que nascem desligados
       for (const id of ["veiculos", "compras", "estoque", "financeiro"]) {
         expect(await mod.temModulo("e1", id), id).toBe(true);
       }
@@ -374,7 +374,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
       ] });
       mod.esquecerModulos();
       // a lista é o que o layout manda ao menu: núcleo ali seria o menu do Frivo sumindo
-      expect([...(await mod.modulosDesligados("e1"))].sort()).toEqual(["veiculos", "whatsapp"]);
+      expect([...(await mod.modulosDesligados("e1"))].sort()).toEqual(["leadsSite", "veiculos", "whatsapp"]);
       expect(await mod.temModulo("e1", "ordens")).toBe(true);
     });
 
@@ -383,13 +383,13 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
       await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "equipamentos", ativo: false } });
       mod.esquecerModulos();
       const efetivo = await mod.modulosDesligados("e1");
-      expect([...efetivo].sort()).toEqual(["equipamentos", "pmoc", "qrcodes", "whatsapp"]); // o WhatsApp nasce desligado
+      expect([...efetivo].sort()).toEqual(["equipamentos", "leadsSite", "pmoc", "qrcodes", "whatsapp"]); // Leads do site e WhatsApp nascem desligados
       expect(await mod.temModulo("e1", "pmoc")).toBe(false);
       expect(await mod.empresasComModulo(["e1", "e2"], "pmoc")).toEqual(["e2"]); // as rotinas pulam também
       const estado = await mod.estadoDosModulos("e1", ["equipamentos", "pmoc", "qrcodes", "estoque"]);
       expect(Object.fromEntries(estado.map((m) => [m.id, m.ativo]))).toEqual({ equipamentos: false, pmoc: false, qrcodes: false, estoque: true });
-      // a outra empresa não sente nada (só o padrão: o WhatsApp nasce desligado)
-      expect([...(await mod.modulosDesligados("e2"))]).toEqual(["whatsapp"]);
+      // a outra empresa não sente nada (só o padrão: Leads do site e WhatsApp nascem desligados)
+      expect([...(await mod.modulosDesligados("e2"))].sort()).toEqual(["leadsSite", "whatsapp"]);
       // ligar o PMOC sem a base continua recusado
       expect((await mod.definirModulo("e1", "pmoc", true, "uAdmin")).ok).toBe(false);
       // religar a base: o PMOC volta (nunca teve linha); nada foi gravado para ele
@@ -419,8 +419,9 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
       expect(antes.status).toBe(200);
       // a tela oferece os módulos COM GATE, na ordem do catálogo (a lista cresce a cada leva)
       const { MODULOS_COM_GATE } = await import("@/lib/modulos/catalogo");
-      // todos ligados (ausência = ligado), menos o Atendimento WhatsApp, que nasce desligado
-      expect(antes.json.modulos.map((m: any) => [m.id, m.ativo])).toEqual(MODULOS_COM_GATE.map((id) => [id, id !== "whatsapp"]));
+      // todos ligados (ausência = ligado), menos os que nascem desligados (Leads do site e Atendimento WhatsApp)
+      const { MODULOS_PADRAO_DESLIGADO } = await import("@/lib/modulos/catalogo");
+      expect(antes.json.modulos.map((m: any) => [m.id, m.ativo])).toEqual(MODULOS_COM_GATE.map((id) => [id, !MODULOS_PADRAO_DESLIGADO.includes(id)]));
       expect(MODULOS_COM_GATE.slice(0, 2)).toEqual(["veiculos", "compras"]); // o piloto abre a lista
 
       const r = await definir("veiculos", false);
