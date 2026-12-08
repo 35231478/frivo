@@ -52,21 +52,26 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
   ]);
   // "Desempenho" só aparece no app para quem participa (o colaborador ligado a este login está num perfil)
   // Checklist de veículo obrigatório (o "porteiro"): só para quem faz checklist de veículo; o app decide o dia
-  const porteiro = pode(u.permissoes, "veiculos", "checklist", u.role) ? await resumoPorteiro(u.empresaId, tecnico?.id).catch(() => null) : null;
-  const qrcodes = await temModulo(u.empresaId, "qrcodes");
-  // Perfil do app: o que a empresa não usa (Loja de Módulos) não aparece
-  const estoque = await temModulo(u.empresaId, "estoque");
-  // Loja de Módulos: com o Mapa da equipe desligado o app nem pede o GPS (a posição também não seria gravada)
-  const comMapa = await temModulo(u.empresaId, "mapa");
-  // Loja de Módulos: com o Desempenho desligado, a aba some do app (o participante continua cadastrado)
-  const noDesempenho = !!tecnico && (await temModulo(u.empresaId, "desempenho")) && (await prisma.desempenhoParticipante.count({ where: { tecnicoId: tecnico.id, empresaId: u.empresaId } })) > 0;
+  // Velocidade (g1-08): as leituras que não dependem umas das outras saem juntas (antes, uma esperava a outra)
+  const [porteiro, qrcodes, estoque, comMapa, noDesempenho, primeiroAcesso] = await Promise.all([
+    pode(u.permissoes, "veiculos", "checklist", u.role) ? resumoPorteiro(u.empresaId, tecnico?.id).catch(() => null) : null,
+    temModulo(u.empresaId, "qrcodes"),
+    // Perfil do app: o que a empresa não usa (Loja de Módulos) não aparece
+    temModulo(u.empresaId, "estoque"),
+    // Loja de Módulos: com o Mapa da equipe desligado o app nem pede o GPS (a posição também não seria gravada)
+    temModulo(u.empresaId, "mapa"),
+    // Loja de Módulos: com o Desempenho desligado, a aba some do app (o participante continua cadastrado)
+    tecnico
+      ? Promise.all([temModulo(u.empresaId, "desempenho"), prisma.desempenhoParticipante.count({ where: { tecnicoId: tecnico.id, empresaId: u.empresaId } })]).then(([ligado, n]) => ligado && n > 0)
+      : false,
+    // A13: o primeiro acesso guiado (só as marcas do que já foi feito; o guia decide no aparelho). Desligado pela
+    // empresa: nada é lido e o guia não existe. Erro na leitura: sem o guia nesta abertura (nunca trava o app)
+    configApp.primeiroAcesso.ativo
+      ? situacaoPrimeiroAcesso({ empresaId: u.empresaId, usuarioId: u.id, tecnicoId: tecnico?.id ?? null, trocarSenha: u.trocarSenha === true, config: configApp }).catch(() => null)
+      : null,
+  ]);
   // Foto de perfil: a de "Meus dados"; sem ela, a do cadastro do colaborador; sem nenhuma, o app mostra as iniciais
   const avatar = db?.avatar || colaborador?.avatar || null;
-  // A13: o primeiro acesso guiado (só as marcas do que já foi feito; o guia decide no aparelho). Desligado pela
-  // empresa: nada é lido e o guia não existe. Erro na leitura: sem o guia nesta abertura (nunca trava o app)
-  const primeiroAcesso = configApp.primeiroAcesso.ativo
-    ? await situacaoPrimeiroAcesso({ empresaId: u.empresaId, usuarioId: u.id, tecnicoId: tecnico?.id ?? null, trocarSenha: u.trocarSenha === true, config: configApp }).catch(() => null)
-    : null;
   return (
     <AuthSessionProvider session={session}>
       {/* Fora do layout do painel: as permissões da tela (ex.: "concluir sem equipamento") vêm daqui */}

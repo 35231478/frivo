@@ -16,14 +16,19 @@ import { BotaoFoto, Miniatura, ObservacaoVoz } from "@/components/tecnico/captur
 import { irPara, useAtividade, useRestaurarRolagem, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
-import { LeitorEtiqueta, TITULO_LEITOR, type AbrirCadastro } from "@/components/tecnico/leitor-etiqueta";
+import type { AbrirCadastro } from "@/components/tecnico/leitor-etiqueta";
+import { TITULO_LEITOR } from "@/lib/tecnico/leitor-etiqueta";
+import dynamic from "next/dynamic";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import { AceiteNaOs } from "@/components/tecnico/aceite-cliente";
 import { EnviarRelatorio } from "@/components/tecnico/relatorio-cliente";
 import { ProximaParada } from "@/components/tecnico/proxima-parada";
-import { CameraRapida, useRapida } from "@/components/tecnico/camera-rapida";
+import { useRapida } from "@/components/tecnico/use-rapida";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
-import { ConferenciaRapida } from "@/components/tecnico/conferencia-rapida";
+// Velocidade: a câmera rápida, a conferência e o leitor (com a biblioteca de QR) só carregam quando o técnico os abre
+const CameraRapida = dynamic(() => import("@/components/tecnico/camera-rapida").then((m) => m.CameraRapida), { ssr: false });
+const ConferenciaRapida = dynamic(() => import("@/components/tecnico/conferencia-rapida").then((m) => m.ConferenciaRapida), { ssr: false });
+const LeitorEtiqueta = dynamic(() => import("@/components/tecnico/leitor-etiqueta").then((m) => m.LeitorEtiqueta), { ssr: false });
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
 import { SeloGarantia } from "@/components/tecnico/garantia";
@@ -641,7 +646,8 @@ function IncluirPeloQr({ r, x, equipamentoId, registrar, feito }: {
           <p className="text-sm text-ink-muted">{[u.tipo?.nome, u.tag && `TAG ${u.tag}`, u.local].filter(Boolean).join(" · ")}</p>
           {feito && <SeloFeito f={feito} className="block" />}
         </div>
-        <p className="text-sm text-ink">{x.os.numero} · {x.atividade.titulo}</p>
+        {/* QA-43: a OS sem título não deixa o ponto sobrando ("OS-1274 · "): vai o tipo, como na barra; sem os dois, só o nº */}
+        <p className="text-sm text-ink" data-incluir-os>{[x.os.numero, (x.atividade.titulo || x.atividade.tipoOs?.nome || "").trim()].filter(Boolean).join(" · ")}</p>
         <button type="button" onClick={incluirAgora} disabled={gravando} data-confirmar-incluir data-refazer={feito ? "" : undefined}
           className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-60 touch-target">{feito ? "Atender de novo (refazer)" : "Incluir e abrir"}</button>
         <button type="button" onClick={fechar} className="w-full rounded-card border border-surface-border bg-white py-3 font-semibold text-ink touch-target">Agora não</button>

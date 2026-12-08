@@ -7,9 +7,9 @@ import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
-import { useRapida } from "@/components/tecnico/camera-rapida";
+import { useRapida } from "@/components/tecnico/use-rapida";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
-import { srcFoto } from "@/components/tecnico/fotos-equipamento";
+import { srcMiniatura } from "@/components/tecnico/fotos-equipamento";
 import { SeletorEquipamento } from "@/components/tecnico/cartao-equipamento";
 import {
   MOTIVO_A_IDENTIFICAR, agrupar, contarMomentos, identificar, legendaAutomatica, operacoesDoGrupo,
@@ -205,7 +205,7 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
                     <ul className="flex gap-2 overflow-x-auto" aria-label={`Fotos de ${nome}`}>
                       {fotos.slice(0, 8).map((f, i) => (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <li key={f.clientId ?? i} className="shrink-0"><img src={srcFoto(f)} alt={legendaAutomatica(nome, f.momento ?? "ANTES")} className="w-14 h-14 rounded-lg object-cover" /></li>
+                        <li key={f.clientId ?? i} className="shrink-0"><img src={srcMiniatura(f)} alt={legendaAutomatica(nome, f.momento ?? "ANTES")} width={56} height={56} loading="lazy" decoding="async" className="w-14 h-14 rounded-lg object-cover" /></li>
                       ))}
                     </ul>
                   )}

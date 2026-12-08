@@ -19,7 +19,7 @@ import { contadorDoDia, dataCurtaBR, dataCurtaDaChave, estadoDaLinha, identidade
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
 import { RegistroAviso, useAcoesDeChegada, useAgora, useWhatsappAviso } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
-import type { MotorSync } from "@/lib/tecnico/offline/motor";
+import { CATALOGO_RECENTE_MS, RETRATO_RECENTE_MS, type MotorSync } from "@/lib/tecnico/offline/motor";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { guardadoDoRetrato, situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
 import { BotaoQrEquipamento } from "@/components/tecnico/qr-equipamento";
@@ -57,8 +57,11 @@ export function SeloPrazo({ prazo, status, agora }: { prazo?: string | null; sta
 }
 
 /** Situação que o técnico vê: a do servidor, ou a que ele já gravou no aparelho (iniciar/concluir ainda a enviar). */
-export function situacaoLocal(c: CartaoTela, fila: OperacaoFila[]) {
-  const { status, aEnviar } = situacaoDoCartao(c, fila);
+/** A cópia da OS guardada no aparelho e quando a lista foi baixada: a mesma leitura da linha (LinhaOs) */
+export interface LeituraDoAparelho { guardados?: Map<string, Guardado>; listaEm?: number | null }
+
+export function situacaoLocal(c: CartaoTela, fila: OperacaoFila[], op: LeituraDoAparelho = {}) {
+  const { status, aEnviar } = situacaoDoCartao(c, fila, { guardado: op.guardados?.get(c.atividadeId), listaEm: op.listaEm });
   return { status, aEnviar };
 }
 
@@ -398,14 +401,16 @@ export function barraDoDia(atividades: CartaoTela[], fila: OperacaoFila[], guard
  * Varredura g1-03: `anteriores` (as "Começadas antes", em andamento de outro dia) entram no contador — a lista mostra
  * as duas, e o "3 OS" contava só as de hoje. A "próxima" continua sendo só das de hoje.
  */
-export function resumoDoDia(atividades: CartaoTela[], fila: OperacaoFila[], anteriores: CartaoTela[] = []) {
+export function resumoDoDia(atividades: CartaoTela[], fila: OperacaoFila[], anteriores: CartaoTela[] = [], op: LeituraDoAparelho = {}) {
   const todas = [...anteriores, ...atividades];
   const total = todas.length;
-  const concluidas = todas.filter((c) => situacaoLocal(c, fila).status === "CONCLUIDA").length;
+  // QA-41: a mesma leitura da linha (a fila e a cópia da OS guardada depois da lista). Antes, a conclusão que já tinha
+  // subido (fora da fila a enviar) só contava aqui depois de "Atualizar", e a próxima continuava na OS concluída
+  const concluidas = todas.filter((c) => situacaoLocal(c, fila, op).status === "CONCLUIDA").length;
   // C4 (auditoria 05/12): a cancelada (a cópia do aparelho já diz CANCELADA) também não é a "próxima" — como na
   // "Próxima parada" (lib/tecnico/conclusao-os). Varredura g1-04 (tirar a próxima com outra OS em andamento) vira
   // proposta: tiraria o "Cheguei" da linha da próxima OS, um passo a mais para quem deixou uma OS em andamento
-  const proxima = atividades.find((c) => !["CONCLUIDA", "CANCELADA"].includes(situacaoLocal(c, fila).status))?.atividadeId ?? null;
+  const proxima = atividades.find((c) => !["CONCLUIDA", "CANCELADA"].includes(situacaoLocal(c, fila, op).status))?.atividadeId ?? null;
   return { total, concluidas, proxima };
 }
 
@@ -454,11 +459,13 @@ export function MeuDia() {
     // Chegada pelo GPS: a lista nova está guardada no aparelho (a pergunta "Chegou a…?" relê na hora)
     if (!x.doAparelho) window.dispatchEvent(new Event(EVENTO_DIA_GUARDADO));
     // Deixa cada OS do dia pronta para abrir sem sinal
-    if (!x.doAparelho && x.dados) void motor.prepararSemSinal([...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId));
+    // (g1-07: a OS guardada há poucos minutos não é rebaixada a cada volta ao app; abrir a OS busca a cópia nova)
+    if (!x.doAparelho && x.dados) void motor.prepararSemSinal([...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId), { recenteMs: RETRATO_RECENTE_MS });
     // A20 (auditoria 05/12): com o dia fresco do servidor, sai do aparelho o que já subiu de OS fora do dia e da Agenda
     if (!x.doAparelho && x.dados) void faxinaDoAparelho(motor, [...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId));
     // …e o catálogo de materiais, para lançar o material usado sem sinal (só quem grava a execução)
-    if (!x.doAparelho && x.dados?.atividades.length && usuario.podeGravar) void motor.baixarLista("catalogo", "/api/tecnico/catalogo");
+    // (g1-07: uma vez por dia; a tela de materiais busca o atual quando abre)
+    if (!x.doAparelho && x.dados?.atividades.length && usuario.podeGravar) void motor.listaRecente("catalogo", "/api/tecnico/catalogo", CATALOGO_RECENTE_MS);
   }, [motor, capturarPosicao, usuario.podeGravar]);
   useEffect(() => { void carregar(); }, [carregar]);
   useAtualizarAoVoltar(carregar);
@@ -466,7 +473,7 @@ export function MeuDia() {
   const d = r?.dados;
   const guardados = useGuardados([...(d?.anteriores ?? []), ...(d?.atividades ?? [])].map((c) => c.atividadeId));
   const comentarios = useComentariosNovos([...(d?.anteriores ?? []), ...(d?.atividades ?? [])]);
-  const resumo = resumoDoDia(d?.atividades ?? [], fila, d?.anteriores ?? []);
+  const resumo = resumoDoDia(d?.atividades ?? [], fila, d?.anteriores ?? [], { guardados, listaEm: r?.baixadoEm });
   const contador = d && d.tecnico ? contadorDoDia(resumo.total, resumo.concluidas) : null;
   const barra = barraDoDia(d?.atividades ?? [], fila, guardados, r?.baixadoEm ?? null);
   const pct = Math.round(barra.fracao * 100);
@@ -610,7 +617,7 @@ export function Agenda() {
       )}
       {d?.dias.map((g) => {
         const n = nomeDia(g.dia);
-        const proxima = resumoDoDia(g.atividades, fila).proxima;
+        const proxima = resumoDoDia(g.atividades, fila, [], { guardados, listaEm: r?.baixadoEm }).proxima;
         return (
           <section key={g.dia} className="space-y-1.5">
             {/* O dia, separado pelo peso (sem "·"): "Hoje" "Sex, 4 dez" à esquerda e o contador à direita */}

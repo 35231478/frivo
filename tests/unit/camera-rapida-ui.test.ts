@@ -17,6 +17,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { readFileSync } from "node:fs";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync } from "@/lib/tecnico/offline/motor";
 import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
@@ -248,7 +249,11 @@ describe("atalho grande e câmera em rajada", () => {
 
   it("alvos de toque: disparo grande, antes/depois, próximo, pronto e fechar com 44 px ou mais", async () => {
     await abrirCamera();
-    expect($("[data-rapida-disparo]")!.className).toContain("w-[76px]");
+    // g3-47: o mesmo obturador da câmera do equipamento (80 px, aro branco, ícone da câmera)
+    const disparo = $("[data-rapida-disparo]")!;
+    expect(disparo.className).toContain("w-20 h-20");
+    expect(disparo.hasAttribute("data-obturador")).toBe(true);
+    expect(disparo.querySelector("svg")).toBeTruthy();
     for (const el of [$("[data-rapida-pronto]")!, $("[data-rapida-proximo]")!, $("[aria-label='Fechar a câmera']")!, ...$$("[data-rapida-momento] button")]) expect(el.className).toContain("touch-target");
   });
 
@@ -640,5 +645,16 @@ describe("atalho no Meu dia", () => {
     await esperarAte(() => !!$("[data-camera-rapida]"), "câmera aberta");
     expect(window.location.search).toBe("?ver=os&a=aA"); // sem o &cam=1: voltar não reabre a câmera
     expect($("[data-vista]")!.getAttribute("data-vista")).toBe("os");
+  });
+});
+
+/* g3-47: as duas câmeras ao vivo do app com um obturador só */
+describe("um obturador só (g3-47)", () => {
+  it("a câmera do equipamento e a rápida usam o mesmo Obturador; nenhuma desenha o próprio disparo", () => {
+    for (const arquivo of ["camera-sequencia", "camera-rapida"]) {
+      const fonte = readFileSync(`components/tecnico/${arquivo}.tsx`, "utf8");
+      expect(fonte, arquivo).toContain("<Obturador ");
+      expect(fonte, arquivo).not.toContain("border-4 border-white");
+    }
   });
 });
