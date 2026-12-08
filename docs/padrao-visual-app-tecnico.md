@@ -216,8 +216,10 @@ Substitui o que acima diz o contrário.
 
 - O tipo de OS diz quantas fotos de antes e de depois cada equipamento atendido precisa (padrão de fábrica 1 e 1; 0
   desliga). Só no tipo com antes e depois (a vistoria não tem).
-- **Contador**: abaixo do mínimo, o equipamento não conta como concluído (a barra, o "N de M" da aba, o do bloco e o
-  chip, que fica "Em andamento"). Na lista, o rótulo é o que falta ("Sem foto de antes").
+- **Contador** (P-18, aprovada 08/12; antes, abaixo do mínimo o equipamento não contava e o técnico via "0 de 5"): o
+  "N de M" da aba e o do bloco contam o atendido e completo mesmo abaixo do mínimo; embaixo do contador, em texto escuro,
+  "Sem as fotos mínimas: Sala 102 e Sala 103". O chip não vira "Feito": o rótulo é o que falta ("Sem foto de antes").
+  A trava do Concluir não muda.
 - **Próximo do equipamento**: abaixo do mínimo, abre a folha "Faltam fotos" com a contagem ("2 salas"), o (i) com o
   porquê e os cartões das salas sem foto (os mesmos da lista da OS), com o que falta embaixo. A sala aberta leva às
   fotos dela; as outras abrem o equipamento. Embaixo, "Seguir sem foto" (neutro).
