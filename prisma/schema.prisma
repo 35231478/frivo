@@ -941,6 +941,9 @@ model Configuracao {
   /// true = todos com veículo padrão; false = só os de checklistDiarioTecnicos
   checklistDiarioTodos      Boolean  @default(true) @map("checklist_diario_todos")
   checklistDiarioTecnicos   String[] @default([]) @map("checklist_diario_tecnicos")
+  /// QA-56: dia civil (Brasília) em que o checklist obrigatório foi ligado (a última vez); o Diário só cobra dali em
+  /// diante. Vazio = sem limite (ligado antes desta coluna existir). SQL: prisma/sql/2027-05-05_checklist_diario_desde.sql
+  checklistDiarioDesde      DateTime? @db.Date @map("checklist_diario_desde")
 
   /// Implantação: etapas marcadas "Não se aplica / fazer depois" (contam como concluídas; podem ser reabertas).
   /// Ids de lib/implantacao/etapas (ex.: "contratos"). SQL: prisma/sql/2027-01-29_implantacao_dispensadas.sql
