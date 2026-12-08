@@ -79,7 +79,7 @@ describe("fotos de lado: classificar", () => {
   });
 
   it("o que é certo fica fora", () => {
-    const fora = (l: Partial<Linha>, a = an(900, 1600)) => classificar(linha(l), a, PERIODO);
+    const fora = (l: Partial<Linha>, a: Parameters<typeof classificar>[1] = an(900, 1600)) => classificar(linha(l), a, PERIODO);
     expect(fora({ tabela: "os_anexos", atividadeId: null }).motivo).toBe("enviada pelo escritório");
     expect(fora({ tabela: "os_anexos", origem: "GALERIA" }).motivo).toBe("da galeria do celular (já sai em pé)");
     expect(fora({ tabela: "os_comentarios_fotos", origem: "ESCRITORIO" }).motivo).toBe("enviada pelo escritório");
