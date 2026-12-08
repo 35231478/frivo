@@ -203,7 +203,7 @@ describe("LEIA-ME, nome do zip, permissão e situação", () => {
 
   it("o menu: o item só aparece ao administrador (o cookie não basta: a rota confere de novo)", () => {
     const item = itemConfig("exportar-dados")!;
-    expect(item).toMatchObject({ aba: "conta", soAdmin: true, label: "Exportar dados" });
+    expect(item).toMatchObject({ aba: "empresa", soAdmin: true, label: "Exportar dados" });
     const tudo = permissoesTotais();
     expect(podeVerItemConfig(item, tudo, "ADMIN")).toBe(true);
     expect(podeVerItemConfig(item, tudo, "SUPER_ADMIN")).toBe(true);

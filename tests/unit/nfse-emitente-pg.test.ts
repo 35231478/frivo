@@ -392,7 +392,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
 
   it("Configurações e a página: o cartão e a tela só com Financeiro › Fiscal", async () => {
     const item = itemConfig("dados-fiscais")!;
-    expect(item).toMatchObject({ aba: "financeiras", href: "/configuracoes/dados-fiscais", modulo: "financeiro", acao: "fiscal" });
+    expect(item).toMatchObject({ aba: "comercial", href: "/configuracoes/dados-fiscais", modulo: "financeiro", acao: "fiscal" }); // D12: Comercial e financeiro
     expect(podeVerItemConfig(item, FISCAL)).toBe(true);
     expect(podeVerItemConfig(item, montarPermissoes({ financeiro: ["visualizar", "fluxoCaixa"] }))).toBe(false);
     expect(podeVerItemConfig(item, montarPermissoes({}), "ADMIN")).toBe(true);

@@ -25,7 +25,7 @@ export async function TelaExportarDados() {
         title="Exportar dados"
         description="Cópia dos dados da empresa em planilhas"
         dica={DICA_EXPORTAR}
-        backHref="/configuracoes?aba=conta"
+        backHref="/configuracoes?aba=empresa"
       />
       {admin ? (
         <ExportarDadosClient

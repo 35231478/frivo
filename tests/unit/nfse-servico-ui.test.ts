@@ -460,7 +460,7 @@ describe("ISS por município: legenda e atalho na seção fiscal", () => {
     expect(bloco("Tributação").contains(legenda())).toBe(true);
     expect(texto(legenda()!.querySelector("span"))).toBe("Alíquota e ISS retido: a cidade cadastrada em ISS por município prevalece.");
     expect(texto(atalho())).toBe("ISS por município");
-    expect(atalho()!.getAttribute("href")).toBe("/configuracoes?aba=financeiras&secao=dados-fiscais#iss-municipios");
+    expect(atalho()!.getAttribute("href")).toBe("/configuracoes?aba=comercial&secao=dados-fiscais#iss-municipios");
     // em outra aba: o serviço aberto (e o que já foi digitado) não se perde
     expect(atalho()!.getAttribute("target")).toBe("_blank");
     expect(atalho()!.getAttribute("rel")).toContain("noopener");

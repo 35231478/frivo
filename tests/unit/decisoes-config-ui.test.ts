@@ -98,13 +98,13 @@ describe("D2/D3: cartões das Configurações", () => {
   const visiveis = (p: Permissoes) => ITENS_CONFIGURACOES.filter((i) => podeVerItemConfig(i, p, "OPERADOR")).map((i) => i.id);
   const painel = async (p: Permissoes) => {
     const { PainelConfiguracoes } = await import("@/components/config/painel-configuracoes");
-    await montar(createElement(PainelConfiguracoes as any, { visiveis: visiveis(p), abaInicial: "conta", secaoAberta: null, secaoNegada: null }), p);
+    await montar(createElement(PainelConfiguracoes as any, { visiveis: visiveis(p), abaInicial: "pessoas", secaoAberta: null, secaoNegada: null }), p);
   };
   const cartoes = () => $$("[data-cartao-config]").map((c) => c.getAttribute("data-cartao-config"));
 
   it("D2: quem só visualiza não vê o cartão Usuários (a lista da API exige gerenciar)", async () => {
     await painel(montarPermissoes({ configuracoes: ["visualizar"] }));
-    expect(cartoes()).toContain("empresa");
+    expect(cartoes()).toContain("perfis");
     expect(cartoes()).not.toContain("usuarios");
   });
   it("D2: quem gerencia vê o cartão Usuários", async () => {
@@ -113,7 +113,7 @@ describe("D2/D3: cartões das Configurações", () => {
   });
   it("D3: o cartão de Categorias de produto não promete cobrança", async () => {
     const { PainelConfiguracoes } = await import("@/components/config/painel-configuracoes");
-    await montar(createElement(PainelConfiguracoes as any, { visiveis: ["categorias-produto"], abaInicial: "operacionais", secaoAberta: null, secaoNegada: null }));
+    await montar(createElement(PainelConfiguracoes as any, { visiveis: ["categorias-produto"], abaInicial: "operacao", secaoAberta: null, secaoNegada: null }));
     const cartao = $("[data-cartao-config='categorias-produto']");
     expect(texto(cartao)).toContain("Grupos de produtos para listas, filtros e contagens");
     expect(texto(cartao)).not.toMatch(/cobrança/i);
