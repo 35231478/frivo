@@ -251,7 +251,7 @@ export function InterConfigClient() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-ink">Client Secret</p>
                   {trocandoSecret || !temSecret
-                    ? <Input type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} placeholder={temSecret ? "Novo Client Secret" : "Client Secret"} className="mt-1.5" aria-label="Client Secret" />
+                    ? <Input type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} placeholder={temSecret ? "Digite o novo" : "Cole o segredo do banco"} className="mt-1.5" aria-label="Client Secret" />
                     : <p className="text-xs text-ink-muted">Salvo. Não é mostrado.</p>}
                 </div>
                 {temSecret && podeEditar && !trocandoSecret && <Button type="button" variant="secondary" onClick={() => setTrocandoSecret(true)} data-trocar-secret>Trocar</Button>}
@@ -364,10 +364,10 @@ export function InterConfigClient() {
         </section>
       ))}
 
-      <p className="text-xs text-ink-muted" data-nota-integracao>
-        Segredos nunca voltam para a tela depois de salvos. Quem configura o banco (Configurações › Gerenciar) não é quem
-        emite boleto (Financeiro › Contas a receber).
-      </p>
+      <div className="text-xs text-ink-muted space-y-0.5" data-nota-integracao>
+        <p>Segredos nunca voltam para a tela depois de salvos.</p>
+        <p>Quem configura o banco (Configurações › Gerenciar) não é quem emite boleto (Financeiro › Contas a receber).</p>
+      </div>
     </div>
   );
 }
