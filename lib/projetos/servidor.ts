@@ -11,8 +11,8 @@ import { decodificarDataUrl } from "@/lib/anexos-server";
 import {
   avancoEtapa, avancoObra, dataBR, dataISO, diferencasDaEtapa, diferencasDoProjeto, diferencasDoRecebimento, efeitosDaSituacao, etapasDoModelo, etapasParaModelo,
   hojeISO, labelSituacao, labelTipoDocumento, LABEL_FREQUENCIA, MODELO_PADRAO, MSG_MODELO_EXISTE, MSG_SEM_ETAPAS, MSG_TECNICO_E_EQUIPE,
-  MSG_TRANSICAO_INVALIDA, NOME_MODELO_PADRAO, paraData, podeIrPara, SEM_EXECUCAO, textoPercentual,
-  type EtapaInput, type ExecucaoEtapa, type Frequencia, type ProjetoInput, type RecebimentoInput, type Situacao, type TipoDocumento,
+  MSG_TRANSICAO_INVALIDA, NOME_MODELO_PADRAO, paraData, MSG_ORCAMENTO_NAO_APROVADO, MSG_ORCAMENTO_NAO_ENCONTRADO, MSG_ORCAMENTO_OUTRO_CLIENTE, msgOrcamentoJaTemObra, podeIrPara, SEM_EXECUCAO, textoPercentual,
+  type EtapaInput, type ExecucaoEtapa, type Frequencia, type ProjetoInput, type ProjetoNovoInput,type RecebimentoInput, type Situacao, type TipoDocumento,
 } from "@/lib/projetos/regras";
 import { garantiaDaObra, MSG_PENDENCIAS_ABERTAS, textoGarantiaMeses } from "@/lib/projetos/entrega";
 
@@ -87,15 +87,36 @@ const dadosDoProjeto = (d: ProjetoInput) => ({
   dataInicio: paraData(d.dataInicio), dataFim: paraData(d.dataFim), valorFechado: d.valorFechado,
 });
 
-export async function criarProjeto(empresaId: string, d: ProjetoInput, quem: QuemFez): Promise<{ id: string; numero: string }> {
+/**
+ * PRJ-09: a obra que nasce do orçamento. O orçamento é desta empresa, comum, aprovado e do mesmo cliente, e ainda
+ * não gerou outra obra ativa. Devolve o código do orçamento para a trilha.
+ */
+export async function validarOrcamentoDaObra(empresaId: string, d: Pick<ProjetoNovoInput, "orcamentoId" | "clienteId">): Promise<string | null> {
+  if (!d.orcamentoId) return null;
+  const [orc, obra] = await Promise.all([
+    prisma.orcamento.findFirst({ where: { id: d.orcamentoId, empresaId }, select: { codigo: true, tipo: true, status: true, clienteId: true } }),
+    prisma.projeto.findFirst({ where: { empresaId, orcamentoId: d.orcamentoId, ativo: true }, select: { numero: true } }),
+  ]);
+  if (!orc) throw new ErroProjeto(null, MSG_ORCAMENTO_NAO_ENCONTRADO, 404);
+  if (orc.tipo !== "COMUM" || orc.status !== "APROVADO") throw new ErroProjeto(null, MSG_ORCAMENTO_NAO_APROVADO, 409);
+  if (orc.clienteId !== d.clienteId) throw new ErroProjeto("clienteId", MSG_ORCAMENTO_OUTRO_CLIENTE);
+  if (obra) throw new ErroProjeto(null, msgOrcamentoJaTemObra(obra.numero), 409);
+  return orc.codigo;
+}
+
+export async function criarProjeto(empresaId: string, d: ProjetoNovoInput, quem: QuemFez): Promise<{ id: string; numero: string }> {
   await validarVinculosProjeto(empresaId, d);
+  const codigoOrcamento = await validarOrcamentoDaObra(empresaId, d);
   return prisma.$transaction(async (tx) => {
     const numero = await proximoNumero(tx, empresaId, "projeto");
     const p = await tx.projeto.create({
-      data: { empresaId, numero, criadoPorId: quem.usuarioId, situacao: "EM_ORCAMENTO", situacaoEm: new Date(), ...dadosDoProjeto(d) },
+      data: {
+        empresaId, numero, criadoPorId: quem.usuarioId, situacao: "EM_ORCAMENTO", situacaoEm: new Date(), ...dadosDoProjeto(d),
+        orcamentoId: codigoOrcamento ? d.orcamentoId : null,
+      },
       select: { id: true, numero: true },
     });
-    await registrar(tx, empresaId, p.id, quem, "CRIOU", `${numero} — ${d.titulo}`);
+    await registrar(tx, empresaId, p.id, quem, "CRIOU", `${numero} — ${d.titulo}${codigoOrcamento ? `, do orçamento ${codigoOrcamento}` : ""}`);
     return p;
   });
 }

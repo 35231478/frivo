@@ -185,8 +185,13 @@ export const reordenarSchema = z.object({ ordem: z.array(z.string().min(1)).min(
 export const MSG_TITULO = "Informe o título.";
 export const MSG_CLIENTE = "Escolha o cliente.";
 export const MSG_VALOR = "Valor inválido.";
+/** PRJ-09: a obra que nasce do orçamento aprovado (Gerar obra) */
+export const MSG_ORCAMENTO_NAO_ENCONTRADO = "Orçamento não encontrado.";
+export const MSG_ORCAMENTO_NAO_APROVADO = "Só orçamento aprovado gera obra.";
+export const MSG_ORCAMENTO_OUTRO_CLIENTE = "O orçamento é de outro cliente.";
+export const msgOrcamentoJaTemObra = (numero: string) => `Este orçamento já gerou a obra ${numero}.`;
 
-export const projetoSchema = z.object({
+const camposDoProjeto = z.object({
   titulo: z.string().trim().min(1, MSG_TITULO).max(160, "Até 160 caracteres."),
   descricao: textoOpcional(4000),
   clienteId: z.string({ required_error: MSG_CLIENTE }).trim().min(1, MSG_CLIENTE),
@@ -196,9 +201,14 @@ export const projetoSchema = z.object({
   dataFim: diaOpcional,
   valorFechado: z.union([z.literal(""), z.null(), z.undefined(), z.coerce.number({ invalid_type_error: MSG_VALOR }).min(0, MSG_VALOR).max(999_999_999_999, MSG_VALOR)])
     .transform((v) => (v === "" || v === undefined || v === null ? null : Math.round(v * 100) / 100)),
-}).superRefine((d, ctx) => {
-  if (d.dataInicio && d.dataFim && d.dataFim < d.dataInicio) ctx.addIssue({ code: "custom", path: ["dataFim"], message: MSG_FIM_ANTES });
 });
+const fimDepoisDoInicio = (d: { dataInicio: string | null; dataFim: string | null }, ctx: z.RefinementCtx) => {
+  if (d.dataInicio && d.dataFim && d.dataFim < d.dataInicio) ctx.addIssue({ code: "custom", path: ["dataFim"], message: MSG_FIM_ANTES });
+};
+export const projetoSchema = camposDoProjeto.superRefine(fimDepoisDoInicio);
+/** Ao criar: os mesmos campos e o orçamento aprovado de onde a obra nasce (PRJ-09; a edição não muda a origem) */
+export const projetoNovoSchema = camposDoProjeto.extend({ orcamentoId: idOpcional }).superRefine(fimDepoisDoInicio);
+export type ProjetoNovoInput = z.infer<typeof projetoNovoSchema>;
 /**
  * O cadastro da obra é o MÍNIMO (obra criada em dois minutos): título, cliente, local, responsável, período e valor
  * fechado (a descrição só ao editar). A forma de recebimento fica na aba Financeiro, depois de criada; os dias de
