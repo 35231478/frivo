@@ -16,6 +16,7 @@ import { responsavelDoCabecalho } from "@/lib/os/responsavel-cabecalho";
 import { motivoDaTrava, situacaoDaOs } from "@/lib/edicao-contexto";
 import { entradaDaSituacao, fraseDaSituacao, trilhaMinima, type TomSituacao } from "@/lib/os/ficha/situacao";
 import { proximaAcao, type DestinoAcao, type ProximaAcao } from "@/lib/os/ficha/proxima-acao";
+import { destinoDaPendencia } from "@/lib/os/abas";
 import { useAgoraNoNavegador } from "@/lib/ui/use-agora";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -197,7 +198,7 @@ export function CabecalhoFicha({ os, central, onIr, onConversa, onAtualizado, ge
           {(acao || tambem.length > 0) && (
             <div className="flex flex-col items-stretch sm:items-end gap-1 w-full sm:w-auto" data-proxima-acao={acao?.tipo ?? ""}>
               {acao && <BotaoDaAcao acao={acao} os={os} onIr={onIr} gerarMedicao={gerarMedicao} />}
-              {tambem.length > 0 && <TambemFalta itens={tambem} onIr={(aba) => onIr(aba === "atividades" ? { tipo: "painel" } : { tipo: "aba", aba })} />}
+              {tambem.length > 0 && <TambemFalta itens={tambem} onIr={(p) => onIr(destinoDoTambemFalta(p))} />}
             </div>
           )}
         </div>
@@ -305,7 +306,14 @@ function BotaoDaAcao({ acao, os, onIr, gerarMedicao }: {
 }
 
 /** "Também falta (n)": as outras pendências, um clique de distância */
-function TambemFalta({ itens, onIr }: { itens: { chave: string; texto: string; aba: string; nivel: string }[]; onIr: (aba: string) => void }) {
+/** Cada pendência leva ao seu lugar na ficha (lib/os/abas): o atendimento, uma seção ou um bloco */
+function destinoDoTambemFalta(p: { chave: string; aba: string }): DestinoAcao {
+  const d = destinoDaPendencia(p);
+  if (d.tipo === "painel" || d.tipo === "bloco") return d;
+  return { tipo: "aba", aba: d.tipo === "secao" ? d.secao : "resumo" };
+}
+
+function TambemFalta({ itens, onIr }: { itens: { chave: string; texto: string; aba: string; nivel: string }[]; onIr: (p: { chave: string; aba: string }) => void }) {
   const [aberto, setAberto] = useState(false);
   return (
     <div className="relative text-right" data-tambem-falta={itens.length}>
@@ -317,7 +325,7 @@ function TambemFalta({ itens, onIr }: { itens: { chave: string; texto: string; a
         <ul className="absolute right-0 top-full mt-1 z-30 w-72 bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left">
           {itens.map((p) => (
             <li key={p.chave}>
-              <button type="button" onClick={() => { setAberto(false); onIr(p.aba); }} data-tambem-falta-item={p.chave}
+              <button type="button" onClick={() => { setAberto(false); onIr(p); }} data-tambem-falta-item={p.chave}
                 className={cn("w-full px-3 py-2 text-sm text-left hover:bg-surface-page", p.nivel === "alerta" ? "text-atrasado-texto" : "text-ink")}>
                 {p.texto}
               </button>

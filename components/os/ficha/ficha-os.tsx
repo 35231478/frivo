@@ -1,0 +1,103 @@
+"use client";
+
+/**
+ * FICHA DA OS, parte 3 — a coluna da direita: a ficha (quem, onde, quando) e a descrição do pedido.
+ *
+ * Junta o que o Resumo tinha em dois cartões, "Cliente e local" e "Datas", num cartão só, estreito, que
+ * fica ao lado do atendimento. O lápis do cliente e do local continua o mesmo (corrige o CADASTRO e vale
+ * com a OS fechada: a trava é das linhas, não do cadastro).
+ */
+import Link from "next/link";
+import { FileText, MapPin, User } from "lucide-react";
+import { Card, CardTitulo } from "@/components/ui/card";
+import { StatusPill, TOM_PRAZO } from "@/components/ui/status-pill";
+import { EditarNoContexto } from "@/components/ui/select-cadastro-rapido";
+import { CLIENTE, UNIDADE } from "@/components/cadastro-rapido/definicoes";
+import { ObraDaOsInfo } from "@/components/projetos/obra-da-os";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
+import { formatarDataHora } from "@/lib/utils";
+import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
+import { prazoEfetivo } from "@/lib/os/prazo-execucao";
+import type { CentralOs } from "@/lib/os/central";
+
+export function FichaOs({ os, central, onAtualizado }: {
+  os: any;
+  central: Pick<CentralOs, "prazoOs">;
+  /** O cadastro do cliente ou do local foi corrigido daqui: a tela acompanha */
+  onAtualizado?: (parcial: any) => void;
+}) {
+  const { pode } = usePermissoes();
+  const { tem: temModulo } = useModulos(); // PMOC desligado: o nome do plano fica (é da OS), o link não
+  const prazo = prazoEfetivo(os);
+
+  return (
+    <div className="space-y-5" data-ficha-os>
+      <Card as="section" data-cartao="informacoes">
+        <CardTitulo icone={User}>Ficha</CardTitulo>
+        <dl className="space-y-2 text-sm">
+          <Info rotulo="Cliente" acao={<EditarNoContexto id={os.cliente.id} rotulo="Editar o cadastro do cliente" edicao={CLIENTE.edicao()} />}>
+            {os.cliente.nomeFantasia ?? os.cliente.nome}
+          </Info>
+          {os.unidade && (
+            <Info rotulo="Local" acao={<EditarNoContexto id={os.unidade.id} rotulo="Editar o cadastro do local"
+              edicao={UNIDADE.edicao<{ id: string; nome: string; cidade?: string | null; estado?: string | null }>(os.cliente.id, (u) => onAtualizado?.({ unidade: { ...os.unidade, nome: u.nome, cidade: u.cidade ?? null, estado: u.estado ?? null } }))} />}>
+              <span className="flex items-start gap-1 min-w-0"><MapPin className="w-3.5 h-3.5 mt-0.5 text-ink-subtle shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{os.unidade.nome}{os.unidade.cidade ? ` — ${os.unidade.cidade}/${os.unidade.estado}` : ""}</span></span>
+            </Info>
+          )}
+          {os.contrato && <Info rotulo="Contrato"><span className="font-mono">{os.contrato.numero}</span></Info>}
+          {/* OS gerada pelo cronograma de um PMOC: atalho para o plano (só vira link para quem vê o módulo) */}
+          {os.pmoc && (
+            <Info rotulo="PMOC">
+              {pode("pmoc", "visualizar") && temModulo("pmoc")
+                ? <Link href={`/pmoc/${os.pmoc.id}?aba=cronograma`} data-pmoc-da-os className="text-acento hover:underline">{os.pmoc.nome}</Link>
+                : <span data-pmoc-da-os>{os.pmoc.nome}</span>}
+            </Info>
+          )}
+          {/* Projetos (O-1, PR B): a OS de uma obra mostra a obra e a etapa (com o link) e a quantidade executada */}
+          {os.obra && <Info rotulo="Obra"><ObraDaOsInfo osId={os.id} obra={os.obra} fechada={os.status === "CANCELADA"} /></Info>}
+          <Info rotulo="Responsável">{os.responsavel?.nome ?? "—"}</Info>
+        </dl>
+        <dl className="space-y-2 text-sm mt-4 pt-4 border-t border-surface-linha" data-cartao="datas">
+          <Info rotulo="Aberta">
+            <span data-ficha-aberta>{formatarDataHora(os.criadoEm)}{os.criadoPor ? ` por ${os.criadoPor.nome}` : ""}</span>
+          </Info>
+          <Info rotulo="Data prevista">{formatarDiaCivil(os.previsaoConclusao)}</Info>
+          {/* o prazo de execução: o próprio ou, sem ele, o dia previsto (lib/os/prazo-execucao.ts) */}
+          <Info rotulo="Prazo">
+            <span className="flex flex-wrap items-center gap-1.5" data-ficha-prazo={central.prazoOs.situacao}>
+              <span data-dia>{formatarDiaCivil(prazo)}</span>
+              {prazo && central.prazoOs.situacao !== "SEM_PRAZO" && (
+                <StatusPill tom={TOM_PRAZO[central.prazoOs.situacao] ?? "previsto"} tamanho="sm">{textoPrazo(central.prazoOs)}</StatusPill>
+              )}
+            </span>
+          </Info>
+          {os.dataInicio && <Info rotulo="Início">{formatarDataHora(os.dataInicio)}</Info>}
+          {os.dataConclusao && <Info rotulo="Conclusão">{formatarDataHora(os.dataConclusao)}</Info>}
+        </dl>
+      </Card>
+
+      <Card as="section" data-cartao="descricao">
+        <CardTitulo icone={FileText}>Descrição</CardTitulo>
+        <p className="text-sm text-ink whitespace-pre-wrap break-words">{os.descricao}</p>
+        {os.observacoes && (
+          <>
+            <h4 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mt-4 mb-1">Observações</h4>
+            <p className="text-sm text-ink-muted whitespace-pre-wrap break-words">{os.observacoes}</p>
+          </>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function Info({ rotulo, children, acao }: { rotulo: string; children: React.ReactNode; acao?: React.ReactNode }) {
+  return (
+    <div className="flex gap-2 items-start">
+      <dt className="text-ink-muted w-24 shrink-0">{rotulo}</dt>
+      <dd className="text-ink min-w-0 flex-1 break-words">{children}</dd>
+      {/* -my-1.5: o lápis não aumenta a altura da linha */}
+      {acao && <dd className="shrink-0 -my-1.5">{acao}</dd>}
+    </div>
+  );
+}

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { estagioAutomatico, estagioDoStatus, resumoStatus, statusCorresponde, statusDoEstagio } from "@/lib/os/status";
 import { chaveDiaCivil, formatarDiaCivil, prazoVencido, situacaoPrazo, textoPrazo } from "@/lib/os/prazos";
 import { centralDaOs, situacaoPagamento, type OsCentralEntrada } from "@/lib/os/central";
-import { abaValida, ABAS_OS } from "@/components/os/os-detalhe";
+import { SECOES_OS, destinoDoLink } from "@/lib/os/abas";
 
 const at = (status: string, extra: Record<string, unknown> = {}) =>
   ({ id: `a${Math.random()}`, titulo: "Preventiva", status, dataAgendada: null, prazo: null, tecnico: { nome: "João" }, equipamentos: [], ...extra });
@@ -173,11 +173,11 @@ describe("central da OS (números-chave, pagamento, o que falta)", () => {
   });
 });
 
-describe("abas da central", () => {
-  it("são 5 (Atividades virou painel); os links antigos (?aba=prazos, formularios, orcamentos…) abrem a aba que as absorveu", () => {
-    expect(ABAS_OS).toEqual(["resumo", "comercial", "materiais", "financeiro", "relatorios"]);
-    // atividades/formulários abrem o Resumo (e rolam até o painel — lib/os/abas); prazos (etapas com prazo) mora no Resumo
-    expect([undefined, "geral", "historico", "prazos", "formularios", "atividades", "orcamentos", "orcamento", "compras", "anexos", "financeiro", "xyz"].map(abaValida))
-      .toEqual(["resumo", "resumo", "resumo", "resumo", "resumo", "resumo", "comercial", "comercial", "materiais", "relatorios", "financeiro", "resumo"]);
+describe("seções da ficha (eram as abas da central)", () => {
+  it("são 6 seções; os links antigos (?aba=prazos, formularios, orcamentos…) abrem a seção que as absorveu", () => {
+    expect(SECOES_OS).toEqual(["comercial", "materiais", "financeiro", "relatorios", "prazos", "historico"]);
+    // resumo e geral: o topo da OS; atividades e formulários: o atendimento (lib/os/abas)
+    expect([undefined, "resumo", "geral", "historico", "prazos", "formularios", "atividades", "orcamentos", "orcamento", "compras", "anexos", "financeiro", "xyz"].map((a) => destinoDoLink(a).secao))
+      .toEqual([null, null, null, "historico", "prazos", null, null, "comercial", "comercial", "materiais", "relatorios", "financeiro", null]);
   });
 });
