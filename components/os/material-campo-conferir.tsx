@@ -16,7 +16,7 @@ const num = (v: unknown) => Number(v ?? 0) || 0;
 
 /**
  * Leva I.2 — "Material de campo a conferir" (Comercial › Itens da OS): o que o técnico lançou no app e virou item
- * cobrado ("Cobrado à parte"). Confirmar (com o preço e a quantidade ajustáveis) ou Excluir da cobrança. Sem a
+ * cobrado ("Cobrado à parte"). Confirmar (com o preço e a quantidade ajustáveis) ou Remover da cobrança. Sem a
  * permissão de editar a OS (ou já faturada), só a lista.
  */
 export function MaterialCampoConferir({ osId, itens, podeConferir, onConferido }: {
@@ -54,7 +54,7 @@ function Linha({ osId, item, podeConferir, onConferido }: { osId: string; item: 
       if (!v.ok) { setErro(v.erro); return; }
     }
     if (acao === "remover" && !(await confirmar({
-      titulo: "Excluir da cobrança?", mensagem: `${item.descricao} sai da cobrança desta OS. O uso em campo e o estoque ficam como estão.`, perigo: true, confirmarTexto: "Excluir",
+      titulo: "Remover da cobrança?", mensagem: `${item.descricao} sai da cobrança desta OS. O uso em campo e o estoque ficam como estão.`, perigo: true, confirmarTexto: "Remover",
     }))) return;
     setEnviando(acao);
     const res = await fetch(`/api/ordens/${osId}/orcamento/${item.id}/conferir-campo`, {
@@ -99,7 +99,7 @@ function Linha({ osId, item, podeConferir, onConferido }: { osId: string; item: 
       {podeConferir && (
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="secondary" size="sm" onClick={() => conferir("remover")} loading={enviando === "remover"} disabled={!!enviando} data-campo-remover>
-            <Trash2 className="w-3.5 h-3.5" aria-hidden /> Excluir da cobrança
+            <Trash2 className="w-3.5 h-3.5" aria-hidden /> Remover da cobrança
           </Button>
           <Button type="button" size="sm" onClick={() => conferir("confirmar")} loading={enviando === "confirmar"} disabled={!!enviando} data-campo-confirmar>
             <Check className="w-3.5 h-3.5" aria-hidden /> Confirmar

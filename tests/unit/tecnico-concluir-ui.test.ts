@@ -171,9 +171,9 @@ describe("tela Concluir", () => {
     expect(texto(p)).toContain("14:00");
     expect(texto(p)).toContain("Cliente Seguinte");
     expect(texto(p)).toContain("OS-aB");
-    // g2-54: caixa de frase, sem pino, botão secundário padrão (sem a borda dupla)
-    expect(texto(p.querySelector("[data-rotulo-proxima-parada]"))).toBe("Próxima parada");
-    expect(p.querySelector("[data-rotulo-proxima-parada]")!.className).not.toContain("uppercase");
+    // g2-54 (com o g1-54 publicado): título de grupo em caixa de frase, sem pino, botão secundário padrão (sem a borda dupla)
+    expect(texto(p.querySelector("h2"))).toBe("Próxima parada");
+    expect(p.querySelector("h2")!.className).not.toContain("uppercase");
     expect($("[data-ir-proxima-parada]")!.className).not.toContain("border-2");
     expect(p.querySelector("svg")).toBeNull();
     await clicar($("[data-ir-proxima-parada]"));

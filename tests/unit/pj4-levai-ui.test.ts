@@ -174,11 +174,11 @@ describe("F07/F12 material de campo a conferir", () => {
     await montar(createElement(MaterialCampoConferir, { osId: "os1", itens: [CAP], podeConferir: true, onConferido }));
     return onConferido;
   }
-  it("F12: Excluir da cobrança pergunta; sem confirmar, nada vai ao servidor", async () => {
+  it("F12: Remover da cobrança pergunta; sem confirmar, nada vai ao servidor", async () => {
     await montarConferir();
     avisos.confirmar.mockImplementation(async () => false);
     await clicar($("[data-campo-remover]"));
-    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Excluir da cobrança?", confirmarTexto: "Excluir", perigo: true }));
+    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Remover da cobrança?", confirmarTexto: "Remover", perigo: true }));
     expect(chamadas.filter((c) => c.metodo === "POST")).toEqual([]);
     avisos.confirmar.mockImplementation(async () => true);
     responder = () => ({ status: 200, corpo: { ok: true, item: null } });

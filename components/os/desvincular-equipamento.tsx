@@ -36,7 +36,7 @@ export function PerguntaDesvincularOs({ e, existe, outros, onFechar, onEscolher 
   };
   const respostasDe = (q: EquipamentoTela) => ({ respostas: q.respostas, formulario: q.formulario }) as unknown as Parameters<typeof conflitoAoMover>[0];
   return (
-    <Modal aberto tamanho="sm" titulo={mover ? "Mover para" : "Desvincular desta OS?"} onFechar={onFechar}>
+    <Modal aberto tamanho="sm" titulo={mover ? "Mover para" : "Remover desta OS?"} onFechar={onFechar}>
       <div className="space-y-2" data-pergunta-desvincular-os={e.equipamento.id}>
         {!mover ? (
           <>
@@ -45,7 +45,7 @@ export function PerguntaDesvincularOs({ e, existe, outros, onFechar, onEscolher 
               <ArrowLeftRight className="w-4 h-4 text-ink-muted" /> Mover para outro equipamento
             </button>
             <button type="button" className={cn(ITEM, "text-atrasado")} disabled={gravando} onClick={() => void escolher({ modo: "apagar" })} data-desvincular-apagar>
-              <Trash2 className="w-4 h-4" /> Desvincular e apagar
+              <Trash2 className="w-4 h-4" /> Remover com os registros
             </button>
             <button type="button" className={ITEM} onClick={onFechar} data-voltar-desvincular>
               <ChevronLeft className="w-4 h-4 text-ink-muted" /> Voltar
@@ -82,7 +82,7 @@ export function RemovidosDaAtividade({ removidos, podeRecuperar, onRecuperar }: 
   if (!removidos.length) return null;
   return (
     <div className="space-y-1.5" data-removidos-atividade>
-      <p className="text-xs font-semibold text-ink-muted">Apagados ao desvincular</p>
+      <p className="text-xs font-semibold text-ink-muted">Removidos com os registros</p>
       {removidos.map((r) => (
         <div key={r.id} className="bg-surface-page border border-surface-linha rounded-lg px-2.5 py-2 flex items-center justify-between gap-2" data-removido={r.id}>
           <div className="min-w-0">

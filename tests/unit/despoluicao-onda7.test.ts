@@ -1,6 +1,6 @@
 /**
  * Despoluição — Onda 7 (vocabulário + shell): o que a onda garante além do ratchet.
- *  - glossário aplicado nos rótulos: Excluir (nunca Remover), Pesquisar (nunca Buscar), Novo <entidade> para criar,
+ *  - glossário aplicado nos rótulos: Pesquisar (nunca Buscar), Novo <entidade> para criar,
  *    Salvar no diálogo de edição, "Em aberto" como status não pago, "Anexos" para arquivos anexados na OS/cliente;
  *  - chip de ícone do cabeçalho neutro em todo o app (nenhum bg-primary-50/bg-acento-claro no padrão do chip);
  *  - saudação do dashboard por hora do dia, sem "Olá, …!"; rótulos do shell em caixa de frase.
@@ -25,10 +25,13 @@ const UI = [...arquivos("components"), ...arquivos("app")];
 const semComentarios = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 describe("glossário nos rótulos", () => {
-  it("nenhum 'Remover' nem 'Buscar' (com maiúscula: rótulo) no código de UI", () => {
+  // "Remover" saiu desta lista: o vocabulário aprovado em 07/12/2026 (docs/vocabulario.md) usa "Remover" para
+  // desvincular e "Excluir" só para apagar. A regra de cada termo é conferida por grupo de telas
+  // (tests/unit/vocabulario-ordens.test.ts e os próximos).
+  it("nenhum 'Buscar' (com maiúscula: rótulo) no código de UI", () => {
     const sobras = UI.flatMap((f) => {
       const src = semComentarios(ler(f));
-      return [...src.matchAll(/\b(Remover|Buscar)\b/g)].map((m) => `${f}: ${m[1]}`);
+      return [...src.matchAll(/\bBuscar\b/g)].map((m) => `${f}: ${m[0]}`);
     });
     expect(sobras).toEqual([]);
   });
