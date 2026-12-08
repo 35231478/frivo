@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
 import { lerPaginacao, um, type ParamsUrl } from "@/lib/listagem";
 import { CAMPOS_ETIQUETA, TIPOS_INTERNOS } from "@/lib/equipamento/alteracoes-campo";
+import { lerFiltroSituacao, type FiltroSituacao } from "@/lib/equipamento/situacao-filtro";
 export { TAMANHOS_PAGINA } from "@/lib/listagem";
 
 /**
@@ -27,6 +28,8 @@ export interface FiltrosListagem {
   semExterna: boolean;
   /** A24/A30: sem nº de série, sem marca ou modelo, ou com dado da etiqueta alterado em campo ainda a conferir */
   etiquetaAConfirmar: boolean;
+  /** Anotação do Edione: situação atual Parado, Atenção ou as duas (lib/equipamento/situacao-atual) */
+  situacao: FiltroSituacao | "";
   ordem: OrdemListagem;
   dir: "asc" | "desc";
   pagina: number;
@@ -51,6 +54,7 @@ export function lerFiltros(sp: ParamsUrl): FiltrosListagem {
     fluido: um(sp.fluido),
     semExterna: um(sp.semExterna) === "1",
     etiquetaAConfirmar: um(sp.etiqueta) === "1",
+    situacao: lerFiltroSituacao(um(sp.situacao)),
     ordem: ORDENS_VALIDAS.includes(ordem) ? ordem : "nome",
     dir: um(sp.dir) === "desc" ? "desc" : "asc",
     ...lerPaginacao(sp),
@@ -86,13 +90,17 @@ function whereGarantia(g: FiltrosListagem["garantia"]): Prisma.EquipamentoWhereI
 /**
  * Monta o `where`. `ignorar` permite reaproveitar o escopo sem um filtro
  * (ex.: contadores de garantia calculados sem o próprio filtro de garantia).
+ * `idsSituacao`: os equipamentos na situação filtrada, já resolvidos no servidor (lib/equipamento/situacao-atual ›
+ * whereListaEquipamentos). Com o filtro de situação e sem os ids, nada volta (nunca a lista inteira).
  */
 export function montarWhere(
   empresaId: string,
   f: FiltrosListagem,
   ignorar: Partial<Record<"garantia" | "status", boolean>> = {},
+  idsSituacao?: string[],
 ): Prisma.EquipamentoWhereInput {
   const and: Prisma.EquipamentoWhereInput[] = [{ empresaId }];
+  if (f.situacao) and.push({ id: { in: idsSituacao ?? [] } });
 
   if (!ignorar.status && f.status !== "todos") and.push({ ativo: f.status === "ativo" });
   if (f.cliente) and.push({ unidade: { clienteId: f.cliente } });
