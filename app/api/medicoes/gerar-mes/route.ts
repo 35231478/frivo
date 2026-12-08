@@ -3,7 +3,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { anoBR, mesBR } from "@/lib/fuso";
 import { contratoCobraNaCompetencia, passoCobranca } from "@/lib/financeiro/contrato-previsao";
-import { cobrancaDoContrato, gerarMedicaoDeContratos } from "@/lib/faturamento/medicao-contrato-server";
+import { cobrancaDoContrato, contaLancadaDoContrato, gerarMedicaoDeContratos } from "@/lib/faturamento/medicao-contrato-server";
 
 /**
  * Gera as medições mensais de todos os clientes com contrato ativo.
@@ -52,6 +52,8 @@ export async function POST(req: NextRequest) {
   let criadas = 0;
   let ignoradas = 0;
   const resultado: { cliente: string; numero?: string; status: string }[] = [];
+  // QA-32: contrato cuja mensalidade já está numa conta lançada sem medição — não entra de novo; a tela aponta a conta
+  const jaCobrados: { contrato: string; conta: { id: string; numero: string } }[] = [];
 
   for (const [clienteId, contratosDoCliente] of porCliente) {
     const cliente = contratosDoCliente[0].cliente;
@@ -65,7 +67,12 @@ export async function POST(req: NextRequest) {
     });
     const pendentes: typeof contratosDoCliente = [];
     if (!doCliente) {
-      for (const ct of contratosDoCliente) if (!(await cobrancaDoContrato(prisma, ct.id, ano, mes))) pendentes.push(ct);
+      for (const ct of contratosDoCliente) {
+        if (await cobrancaDoContrato(prisma, ct.id, ano, mes)) continue;
+        const conta = await contaLancadaDoContrato(prisma, ct.id, ano, mes);
+        if (conta) { jaCobrados.push({ contrato: ct.numero, conta: { id: conta.id, numero: conta.numero } }); continue; }
+        pendentes.push(ct);
+      }
     }
     if (!pendentes.length) {
       ignoradas++;
@@ -79,12 +86,17 @@ export async function POST(req: NextRequest) {
       resultado.push({ cliente: nome, numero: r.medicao.numero, status: "criada" });
     } else {
       ignoradas++;
+      // Conta lançada no meio-tempo (conferida de novo sob a trava): também é "já cobrado", com a conta
+      if (r.status === "conta-lancada") {
+        const ct = pendentes.find((c) => c.id === r.conta.contratoId);
+        jaCobrados.push({ contrato: ct?.numero ?? "", conta: { id: r.conta.id, numero: r.conta.numero } });
+      }
       resultado.push({
         cliente: nome,
-        status: r.status === "sem-itens" ? "sem valor de contrato" : r.status === "ja-cobrado" ? "já existe" : "item já faturado em outra medição — gere de novo",
+        status: r.status === "sem-itens" ? "sem valor de contrato" : r.status === "ja-cobrado" || r.status === "conta-lancada" ? "já existe" : "item já faturado em outra medição — gere de novo",
       });
     }
   }
 
-  return NextResponse.json({ ok: true, mes, ano, criadas, ignoradas, foraDaVigencia, semCobrancaNoMes, peloAutomatico, resultado });
+  return NextResponse.json({ ok: true, mes, ano, criadas, ignoradas, foraDaVigencia, semCobrancaNoMes, peloAutomatico, jaCobrados, resultado });
 }

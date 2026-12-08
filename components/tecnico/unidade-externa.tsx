@@ -240,7 +240,7 @@ function DaEvaporadora({ e, lista, x, registrar, endereco, pode }: { e: Equipame
 
       {(pode.ligar || comDados) && (
         <section className="space-y-2" data-externa-acoes>
-          <BotaoFoto rotulo="Ler etiqueta" marca={marca} onFoto={() => undefined} aoEscolher={(f) => void lerEtiquetaDoArquivo(f)} className="w-full min-h-[52px] text-base" />
+          <BotaoFoto rotulo="Ler etiqueta" aoEscolher={(f) => void lerEtiquetaDoArquivo(f)} className="w-full min-h-[52px] text-base" />
           <StatusLeitura leitura={leitura} onLerDeNovo={leitura?.tipo === "aviso" && imagem.current ? () => { void lerEtiqueta(); } : undefined} />
           {pode.ligar && !e.ligadaAId && candidatas.length > 0 && !escolher && (
             <button type="button" onClick={() => setEscolher(true)} data-escolher-condensadora className={BOTAO}>Escolher da lista</button>

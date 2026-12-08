@@ -12,7 +12,7 @@
 import { prisma } from "@/lib/prisma";
 import { partesBR } from "@/lib/fuso";
 import { enviarBoleto, enviarMedicao } from "@/lib/email";
-import { cobrancaDoContrato, gerarMedicaoDeContratos } from "@/lib/faturamento/medicao-contrato-server";
+import { cobrancaDoContrato, contaLancadaDoContrato, gerarMedicaoDeContratos } from "@/lib/faturamento/medicao-contrato-server";
 import { MSG_ROTINA_MATERIAIS } from "@/lib/contratos/materiais-campo";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
 import {
@@ -58,8 +58,12 @@ async function avancar(ex: Execucao): Promise<boolean> {
         await encerrar(ex.id, "CANCELADA", ct.status !== "ATIVO" ? `O contrato não está ativo (${ct.status}).` : "O faturamento automático foi desligado no contrato.");
         return false;
       }
+      // QA-32: a mensalidade já está numa conta lançada sem medição (recebida direto ou lançada à mão): não cobra de novo
+      const conta = await contaLancadaDoContrato(prisma, ct.id, ano, mes);
+      if (conta) { await encerrar(ex.id, "CANCELADA", `Já cobrado na conta ${conta.numero}.`); return false; }
       const r = await gerarMedicaoDeContratos({ empresaId: ct.empresaId, cliente: ct.cliente, contratos: [ct], ano, mes, porContrato: true });
       if (r.status === "sem-itens") { await encerrar(ex.id, "CANCELADA", "O contrato está sem valor de cobrança."); return false; }
+      if (r.status === "conta-lancada") { await encerrar(ex.id, "CANCELADA", `Já cobrado na conta ${r.conta.numero}.`); return false; }
       if (r.status === "item-faturado") throw new Error("Uma OS do contrato entrou em outra medição enquanto esta era montada.");
       if (r.status === "ja-cobrado" && r.medicao.contratoId !== ct.id) {
         await encerrar(ex.id, "CANCELADA", `Cobrado à mão na medição ${r.medicao.numero}, junto com outros contratos do cliente.`);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Receipt, Plus, Loader2, Pencil, Trash2 } from "lucide-react";
 import { BARRA_DIVIDIDA, CARTAO, TopoSubtela } from "@/components/tecnico/grade";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
@@ -150,6 +150,10 @@ export function VistaDespesas() {
   const [fila, setFila] = useState<OperacaoFila[]>([]);
   const [lancando, setLancando] = useState(false);
   const [corrigindo, setCorrigindo] = useState<DespesaTela | null>(null);
+  // g4-26: a lista do servidor é buscada ao abrir e de novo só quando uma despesa (lançada, corrigida ou excluída) sobe —
+  // antes, a cada mudança da fila (2 idas iguais já na abertura)
+  const [recarga, setRecarga] = useState(0);
+  const despesasVistas = useRef<{ noAparelho: number; enviadas: number } | null>(null);
   useEffect(() => {
     if (!motor) return;
     let vivo = true;
@@ -158,8 +162,18 @@ export function VistaDespesas() {
       setServidor(r.dados?.despesas ?? []); setAviso(r.dados?.aviso ?? null);
     });
     return () => { vivo = false; };
+  }, [motor, recarga]);
+  useEffect(() => {
+    motor?.banco.fila().then((f) => {
+      setFila(f);
+      // Subiu (a despesa sem OS sai da fila ao subir; a da OS fica como enviada) ou foi descartada: a lista muda
+      const daDespesa = f.filter((o) => o.tipo.startsWith("despesa"));
+      const agora = { noAparelho: daDespesa.filter((o) => o.estado !== "enviada").length, enviadas: daDespesa.filter((o) => o.estado === "enviada").length };
+      const antes = despesasVistas.current;
+      if (antes && (agora.noAparelho < antes.noAparelho || agora.enviadas > antes.enviadas)) setRecarga((n) => n + 1);
+      despesasVistas.current = agora;
+    });
   }, [motor, estado.versao]);
-  useEffect(() => { motor?.banco.fila().then(setFila); }, [motor, estado.versao]);
   const lista = useMemo(() => minhasDespesas(fila, servidor ?? []), [fila, servidor]);
   // N2 (decisão do Edione): lançamento desligado = só leitura (vê situação, aprovação e reembolso; sem Lançar, Corrigir e Excluir)
   const soLeitura = !config.lancarDespesas;

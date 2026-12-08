@@ -37,6 +37,23 @@ export async function cobrancaDoContrato(db: Db, contratoId: string, ano: number
 }
 
 /**
+ * QA-32: a conta a receber da competência já lançada FORA de medição — a previsão recebida direto (o cliente pagou
+ * adiantado) ou a conta lançada à mão. Em aberto ou recebida, a mensalidade já está cobrada: nenhuma medição cobra de
+ * novo. Não conta a previsão ainda prevista (é ela que a medição vai cobrar), a cancelada nem a excluída. A conta ligada
+ * a uma medição cancelada volta a valer sozinha (a medição viva, essa a `cobrancaDoContrato` já enxerga).
+ */
+export async function contaLancadaDoContrato(db: Db, contratoId: string, ano: number, mes: number) {
+  return db.contaReceber.findFirst({
+    where: {
+      contratoId, refAno: ano, refMes: mes, excluidaEm: null, status: { notIn: ["PREVISTO", "CANCELADO"] },
+      OR: [{ medicaoId: null }, { medicao: { status: "CANCELADA" } }],
+    },
+    select: { id: true, numero: true, status: true, contratoId: true },
+    orderBy: { criadoEm: "asc" },
+  });
+}
+
+/**
  * D2: vencimento da medição. Ligada a UM contrato: a regra do contrato (dia de faturamento do
  * contrato; sem ele, o do cliente — a mesma da previsão). Sem contrato (ou várias): o dia do cliente.
  */
@@ -62,6 +79,8 @@ export type ResultadoMedicaoContrato =
   | { status: "criada"; medicao: { id: string; numero: string } }
   | { status: "sem-itens" }
   | { status: "ja-cobrado"; medicao: { id: string; numero: string; status: string; contratoId: string | null } }
+  /** QA-32: a mensalidade já está numa conta lançada sem medição (previsão recebida direto ou conta à mão) */
+  | { status: "conta-lancada"; conta: { id: string; numero: string; status: string; contratoId: string | null } }
   | { status: "item-faturado" };
 
 /**
@@ -168,6 +187,8 @@ export async function gerarMedicaoDeContratos(o: {
     for (const ct of o.contratos) {
       const ja = await cobrancaDoContrato(tx, ct.id, ano, mes);
       if (ja) return { status: "ja-cobrado", medicao: ja };
+      const conta = await contaLancadaDoContrato(tx, ct.id, ano, mes);
+      if (conta) return { status: "conta-lancada", conta };
     }
     // Trava (a/c): OS e orçamentos desta fatura TRANCADOS; se outro caminho faturou algum deles
     // enquanto a lista era montada, fica para a próxima rodada (nada sai em dobro)
