@@ -20,6 +20,8 @@ export interface ProjetoFormDados {
   id?: string;
   titulo: string; descricao: string | null; clienteId: string; clienteNome?: string | null; unidadeId: string | null; responsavelId: string | null;
   dataInicio: string | null; dataFim: string | null; valorFechado: number | null;
+  /** PRJ-09: a obra que nasce do orçamento aprovado (só ao criar) */
+  orcamentoId?: string | null;
 }
 const VAZIO: ProjetoFormDados = {
   titulo: "", descricao: null, clienteId: "", unidadeId: null, responsavelId: null, dataInicio: null, dataFim: null,
@@ -70,6 +72,7 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
       const corpo = {
         titulo: f.titulo, descricao: f.descricao || null, clienteId: f.clienteId, unidadeId: f.unidadeId, responsavelId: f.responsavelId,
         dataInicio: f.dataInicio, dataFim: f.dataFim, valorFechado: valor,
+        ...(!editando && f.orcamentoId ? { orcamentoId: f.orcamentoId } : {}),
       };
       const res = await fetch(editando ? `/api/projetos/${inicial!.id}` : "/api/projetos", {
         method: editando ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
