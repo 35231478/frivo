@@ -66,13 +66,14 @@ describe("prioridade 1: o que mexe em dinheiro só aparece para quem pode", () =
     const src = ler(ACOES);
     expect(src).toContain('import { usePermissoes } from "@/components/providers/permissoes-provider";');
     expect(src).toContain('const podeMexer = usePermissoes().pode("financeiro", "fluxoCaixa");');
-    // os itens do ⋮ e os botões da ficha, todos atrás da permissão: pagar, editar e cancelar
-    // (3 + 3) mais "Repetir lançamento" no menu e na ficha (2). Eram 9 enquanto existia o atalho
-    // "ver a despesa recorrente": a recorrência passou a morar dentro da conta, não há tela à parte.
-    expect(src.match(/\{podeMexer &&/g) ?? []).toHaveLength(8);
+    // FIN-34: a ficha e a lista usam o MESMO ⋮; na ficha, pagar é o botão com texto ao lado dele.
+    // Atrás da permissão: pagar no ⋮ da lista (com `menu &&` na frente), editar, adicionar boleto,
+    // repetir lançamento, cancelar e o botão de pagar da ficha.
+    expect(src.match(/\{podeMexer &&/g) ?? []).toHaveLength(5);
+    expect(src).toContain("{menu && podeMexer && !finalizada && <ItemMenu icone={DollarSign}");
     // histórico e "ver detalhes" são leitura: continuam para quem só visualiza
     expect(src).toMatch(/<ItemMenu icone=\{Eye\}/);
-    expect(src).toMatch(/data-historico-pagamentos/);
+    expect(src).toMatch(/<ItemMenu icone=\{History\} onClick=\{\(\) => \{ f\(\); setModal\("historico"\); \}\} id="historico">/);
   });
 
   it("o botão de criar conta na lista também depende da permissão (e não leva a um beco sem saída)", () => {

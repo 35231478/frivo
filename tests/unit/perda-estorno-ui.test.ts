@@ -46,6 +46,8 @@ beforeEach(() => {
   nav.refresh.mockClear(); avisos.toast.mockClear();
   respostas = {
     "GET /api/cadastros/contas-bancarias": { status: 200, corpo: [{ id: "cb1", nome: "Inter PJ", ativo: true }] },
+    // Editar troca o cliente pelo campo com busca da casa, que busca a lista ao abrir
+    "GET /api/clientes": { status: 200, corpo: [] },
     "POST /api/contas-receber/": { status: 200, corpo: { ok: true } },
   };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
@@ -93,7 +95,7 @@ const base = {
 };
 async function menu(conta: Record<string, unknown> = {}, permissoes?: Permissoes) {
   const { ContaReceberAcoes } = await import("@/components/financeiro/conta-receber-acoes");
-  await montar(createElement(ContaReceberAcoes, { conta: { ...base, ...conta } as any, clientes: [], onDetalhes: vi.fn() }), permissoes);
+  await montar(createElement(ContaReceberAcoes, { conta: { ...base, ...conta } as any, onDetalhes: vi.fn() }), permissoes);
   await clicar($("[data-acao=menu]"));
 }
 const itemMenu = (id: string) => $(`[data-menu-acoes] [data-item="${id}"]`);

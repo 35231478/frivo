@@ -74,6 +74,8 @@ export interface FiltrosReceber {
   status: string;
   /** ?conta=<id>: abre a conta direto na gaveta de detalhes (links do orçamento/medição/OS) */
   conta?: string;
+  /** "Mostrar cancelados" ligado (conta como filtro além do período) */
+  cancelados?: string;
 }
 
 type CardKey = "VENCIDO" | "VENCE_HOJE" | "A_VENCER" | "RECEBIDO" | "PERDA" | "TOTAL";
@@ -108,7 +110,7 @@ function ContasReceberCorpo({
   const [detalheId, setDetalheId] = useState<string | null>(filtros.conta || null);
   const fecharDetalhe = () => { setDetalheId(null); if (filtros.conta) navegar({ conta: null }); };
   const acoes = (c: ContaView) => (
-    <ContaReceberAcoes conta={{ ...c, interAtivo }} categorias={categorias} clientes={clientes} onDetalhes={() => setDetalheId(c.id)} />
+    <ContaReceberAcoes conta={{ ...c, interAtivo }} categorias={categorias} onDetalhes={() => setDetalheId(c.id)} />
   );
   // Seleção de linhas (caixa em toda cobrança): pinta a linha, soma no painel do rodapé e abre a barra
   // flutuante — "Ações em lote" (quem pode cobrar) e, para quem tem Financeiro › Perdas, "Renegociar"
@@ -140,11 +142,16 @@ function ContasReceberCorpo({
     window.location.href = `/api/contas-receber/exportar${window.location.search}`;
   }
 
-  // Nada no período: oferece todo o período (busca de uma conta antiga, link de outra tela)
+  // FIN-21: o "Total do filtro" do rodapé só quando há filtro além do período (senão repete o card "Total")
+  const comFiltro = temFiltroAlemDoPeriodo(filtros);
+  // Nada no período: com um card ligado, diz qual e oferece tirá-lo (FIN-22); sem card, oferece todo o período
+  const noPeriodo = periodo.tipo === "todos" ? "" : ` em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`;
   const Vazio = () => (
     <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
-      <p className="text-sm font-medium text-ink">{periodo.tipo === "todos" ? "Nenhuma cobrança encontrada" : `Nenhuma cobrança em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`}</p>
-      {periodo.tipo !== "todos" && (
+      <p className="text-sm font-medium text-ink">{card && VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}` : periodo.tipo === "todos" ? "Nenhuma cobrança encontrada" : `Nenhuma cobrança${noPeriodo}`}</p>
+      {card ? (
+        <button type="button" onClick={() => navegar({ card: null })} className="text-sm text-primary-600 hover:underline" data-tirar-card>Tirar filtro</button>
+      ) : periodo.tipo !== "todos" && (
         <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button>
       )}
     </div>
@@ -282,10 +289,10 @@ function ContasReceberCorpo({
               colunas={[
                 { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro,
                 { id: "vencimento", titulo: "Vencimento", largura: 96 },
-                { id: "numero", titulo: "Nº", largura: 136, classe: "truncate" },
+                { id: "numero", titulo: "Nº", largura: 112, classe: "truncate" },
                 { id: "cliente", titulo: "Cliente", largura: 220, obrigatoria: true },
                 { id: "descricao", titulo: "Descrição" },
-                { id: "categoria", titulo: "Categoria", largura: 160 },
+                { id: "categoria", titulo: "Categoria", largura: 160, oculta: true },
                 { id: "situacao", titulo: "Situação", largura: 128 },
                 { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
                 { id: "emAberto", titulo: "Em aberto (R$)", alinhar: "direita", largura: 120 },
@@ -338,20 +345,22 @@ function ContasReceberCorpo({
           )}
         </div>
 
-        <PainelTotais unidade={["cobrança", "cobranças"]} abertoInicial={false} lembrarComo="totais-receber"
+        {comStatus.length > 0 && <PainelTotais unidade={["cobrança", "cobranças"]} abertoInicial={false} lembrarComo="totais-receber"
           periodo={{
             rotulo: periodo.rotulo, subtitulo: periodo.tipo === "todos" ? "Todo o período" : periodo.rotulo,
             total: linhaTotal("TOTAL", resumo.TOTAL),
             linhas: CHAVES_RECEBER.filter((k) => k !== "TOTAL").map((k) => linhaTotal(k, resumo[k])),
           }}
           selecao={{ n: selecionados.size, naPagina: selecionadas.length, total: linhaTotal("TOTAL", totaisSelecao.TOTAL), linhas: CHAVES_RECEBER.filter((k) => k !== "TOTAL").map((k) => linhaTotal(k, totaisSelecao[k])) }}
-        />
+        />}
         <div className="px-3 py-2 border-t border-surface-border bg-surface-alt/40 space-y-1.5">
           <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="cobranças" />
-          <p className="text-[13px] text-ink-muted" data-total-filtrado>
-            Total do filtro: <strong className="text-ink">{formatarMoeda(totalFiltrado)}</strong>
-            {abertoFiltrado != null && <> · em aberto: <strong className="text-ink" data-aberto-filtrado>{formatarMoeda(abertoFiltrado)}</strong></>}
-          </p>
+          {comFiltro && comStatus.length > 0 && (
+            <p className="text-[13px] text-ink-muted" data-total-filtrado>
+              Total do filtro: <strong className="text-ink">{formatarMoeda(totalFiltrado)}</strong>
+              {abertoFiltrado != null && <> · em aberto: <strong className="text-ink" data-aberto-filtrado>{formatarMoeda(abertoFiltrado)}</strong></>}
+            </p>
+          )}
         </div>
       </div>
       {/* Com a barra flutuante na tela, um respiro no fim para o painel de totais rolar acima dela */}
@@ -396,6 +405,17 @@ const ROTULO_TOTAL: Record<string, { rotulo: string; cor?: string }> = {
   TOTAL: { rotulo: "Total" },
 };
 const linhaTotal = (chave: string, s: { v: number; q: number }): LinhaTotal => ({ chave, ...ROTULO_TOTAL[chave], v: s.v, q: s.q });
+
+/** FIN-22: a lista vazia com um card ligado diz qual */
+const VAZIO_CARD: Record<string, string> = {
+  VENCIDO: "Nenhuma conta vencida", VENCE_HOJE: "Nenhuma conta vence hoje", A_VENCER: "Nenhuma conta a vencer",
+  RECEBIDO: "Nenhuma conta recebida", PERDA: "Nenhuma perda", TOTAL: "Nenhuma conta",
+};
+
+/** FIN-21: algum filtro além do período (busca, card, painel "Mais filtros") */
+export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card", "clienteId", "categoria", "forma", "banco", "valorMin", "valorMax", "status", "cancelados"]): boolean {
+  return chaves.some((k) => !!(f as Record<string, unknown>)[k]);
+}
 
 const LABEL_CHAVE: Record<string, string> = { PREVISTO: "Previsto", A_VENCER: "A vencer", VENCE_HOJE: "Vence hoje", VENCIDO: "Vencido", PARCIAL: "Recebido em parte", PAGO: "Recebido", PERDA: "Perda", RENEGOCIADO: "Renegociada", CANCELADO: "Cancelado" };
 

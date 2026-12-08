@@ -68,7 +68,13 @@ const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelect
 const clicar = async (el: Element | null) => { expect(el).not.toBeNull(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 const txt = (el: Element | null) => (el?.textContent ?? "").replace(/ | /g, " ").replace(/\s+/g, " ").trim();
 const semNbsp = (t: string) => t.replace(/ | /g, " ");
-const botao = (texto: string) => [...document.querySelectorAll("button")].find((b) => txt(b).includes(texto))!;
+// Com o modal aberto, o botão é o do modal (no detalhe, "Registrar pagamento" também é o botão ao lado do ⋮)
+const botao = (texto: string) => [...(document.querySelector("[role='dialog']") ?? document).querySelectorAll("button")].find((b) => txt(b).includes(texto))!;
+// FIN-34: no detalhe, o que não é pagar fica no ⋮ ("Mais ações"); abre e devolve o item
+const naFicha = async (id: string) => {
+  if (!document.querySelector("[data-menu-acoes]")) await clicar($("[data-mais-acoes-conta]"));
+  return $(`[data-menu-acoes] [data-item="${id}"]`);
+};
 const itensDoMenu = () => [...document.querySelectorAll("[data-menu-acoes] [data-item]")].map((e) => e.getAttribute("data-item"));
 async function digitar(el: HTMLInputElement | HTMLTextAreaElement, v: string) {
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -138,18 +144,18 @@ describe("D11: pagamento acima do saldo", () => {
 describe("D10: quem vê o estorno", () => {
   it("na ficha: conta quitada com Fluxo de caixa tem o botão; só visualizar, não", async () => {
     await montar(permissoesTotais(), { conta: QUITADA });
-    expect($("[data-estornar-pagamento]")).not.toBeNull();
+    expect(await naFicha("estornar")).not.toBeNull();
     act(() => root.unmount()); caixa.remove();
     await montar(SO_VE, { conta: QUITADA });
-    expect($("[data-estornar-pagamento]")).toBeNull();
+    expect(await naFicha("estornar")).toBeNull();
   });
 
   it("sem pagamento ou cancelada: não aparece", async () => {
     await montar(permissoesTotais());
-    expect($("[data-estornar-pagamento]")).toBeNull();
+    expect(await naFicha("estornar")).toBeNull();
     act(() => root.unmount()); caixa.remove();
     await montar(permissoesTotais(), { conta: { ...CONTA, valorPago: 400, saldoRestante: 600, status: "CANCELADO" } });
-    expect($("[data-estornar-pagamento]")).toBeNull();
+    expect(await naFicha("estornar")).toBeNull();
   });
 
   it("no ⋮ da lista: quitada mostra 'estornar' logo depois do histórico; parcial também", async () => {
@@ -167,7 +173,7 @@ describe("D10: o modal de estorno", () => {
   const abrir = async () => {
     respostas["GET /api/contas-pagar/cp1/pagamentos"] = { status: 200, corpo: PAGAMENTOS };
     await montar(permissoesTotais(), { conta: QUITADA });
-    await clicar($("[data-estornar-pagamento]"));
+    await clicar(await naFicha("estornar"));
   };
 
   it("lista só os pagamentos que valem, com os juros de cada um; com dois, nenhum vem escolhido", async () => {
@@ -214,7 +220,7 @@ describe("D10 e D11: o histórico de pagamentos", () => {
   it("o estornado aparece riscado com quem, quando e o motivo; o pagamento com juros diz quanto", async () => {
     respostas["GET /api/contas-pagar/cp1/pagamentos"] = { status: 200, corpo: PAGAMENTOS };
     await montar(SO_VE, { conta: QUITADA });
-    await clicar($("[data-historico-pagamentos]"));
+    await clicar(await naFicha("historico"));
     const est = $("[data-pagamento=p1]")!;
     expect(est.querySelector(".line-through")).not.toBeNull();
     expect(txt(est.querySelector("[data-estornado]"))).toBe("Estornado em 06/11/2026 às 10:30 por Ana Souza. Motivo: Lançado em dobro");

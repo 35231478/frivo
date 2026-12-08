@@ -91,7 +91,7 @@ const base = {
 };
 async function menu(conta: Record<string, unknown> = {}, permissoes?: Permissoes) {
   const { ContaReceberAcoes } = await import("@/components/financeiro/conta-receber-acoes");
-  await montar(createElement(ContaReceberAcoes, { conta: { ...base, ...conta } as any, clientes: [], onDetalhes: vi.fn() }), permissoes);
+  await montar(createElement(ContaReceberAcoes, { conta: { ...base, ...conta } as any, onDetalhes: vi.fn() }), permissoes);
   await clicar($("[data-acao=menu]"));
 }
 const itemMenu = (id: string) => $(`[data-menu-acoes] [data-item="${id}"]`);

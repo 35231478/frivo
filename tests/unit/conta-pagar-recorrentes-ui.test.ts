@@ -148,6 +148,28 @@ describe("Nova conta a pagar: 'Repetir lançamento?'", () => {
     expect($("[data-valor-estimado]")).toBeTruthy();
   });
 
+  it("FIN-36: o pedido de compra só aparece com o fornecedor escolhido, e busca só os dele (resumo)", async () => {
+    respostas["GET /api/pedidos-compra"] = { status: 200, corpo: [{ id: "pc1", numero: "PC-2026-0007" }] };
+    await form();
+    // sem fornecedor, não busca pedido nenhum e não mostra o campo
+    expect(enviados("GET", "/api/pedidos-compra")).toHaveLength(0);
+    expect(texto()).not.toContain("Vincular a pedido de compra");
+    await escolherNaBusca($("[data-seletor-cadastro='fornecedores']"), "f1");
+    await esperar();
+    const [busca] = enviados("GET", "/api/pedidos-compra");
+    expect(busca.url).toBe("/api/pedidos-compra?resumo=1&fornecedorId=f1");
+    expect(texto()).toContain("Vincular a pedido de compra");
+    expect(texto()).toContain("PC-2026-0007");
+  });
+
+  it("FIN-36: fornecedor sem pedido aberto não mostra o campo", async () => {
+    await form();
+    await escolherNaBusca($("[data-seletor-cadastro='fornecedores']"), "f1");
+    await esperar();
+    expect(enviados("GET", "/api/pedidos-compra")).toHaveLength(1);
+    expect(texto()).not.toContain("Vincular a pedido de compra");
+  });
+
   it("a prévia mostra, antes de salvar, as contas que vão nascer", async () => {
     await form();
     await clicar("[data-toggle-recorrente] input");

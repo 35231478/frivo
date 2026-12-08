@@ -78,10 +78,21 @@ export function ContaPagarForm({ initialData }: { initialData?: any }) {
   // Conta antiga cujo fornecedor (texto) não casou com nenhum cadastro: mostra o texto e pede a escolha
   const textoAntigo = isEditing && !initialData?.fornecedorId && initialData?.fornecedor ? String(initialData.fornecedor) : null;
 
+  // FIN-36: só os pedidos do fornecedor escolhido, sem os cancelados, e só o número
   useEffect(() => {
-    if (isEditing) return;
-    fetch("/api/pedidos-compra").then((r) => r.json()).then((d) => setPedidos(Array.isArray(d) ? d : [])).catch(() => {});
-  }, [isEditing]);
+    if (isEditing || !form.fornecedorId) { setPedidos([]); return; }
+    let vivo = true;
+    fetch(`/api/pedidos-compra?resumo=1&fornecedorId=${encodeURIComponent(form.fornecedorId)}`)
+      .then((r) => r.json())
+      .then((d) => { if (vivo) setPedidos(Array.isArray(d) ? d : []); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [isEditing, form.fornecedorId]);
+  // Trocou o fornecedor: o pedido escolhido era do outro
+  useEffect(() => {
+    if (!isEditing && form.pedidoCompraId && !pedidos.some((p) => p.id === form.pedidoCompraId)) upd("pedidoCompraId", "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedidos]);
 
   // Colaboradores só quando a pessoa escolhe o favorecido colaborador (salário, pró-labore)
   useEffect(() => {
@@ -268,7 +279,7 @@ export function ContaPagarForm({ initialData }: { initialData?: any }) {
           {!recorrente && (
             <FormGrid>
               <FormField label="Banco do fornecedor"><Input value={form.banco} onChange={(e) => upd("banco", e.target.value)} /></FormField>
-              {!isEditing && (
+              {!isEditing && pedidos.length > 0 && (
                 <FormField label="Vincular a pedido de compra" hint="Opcional">
                   <Select value={form.pedidoCompraId} onChange={(e) => upd("pedidoCompraId", e.target.value)}>
                     <option value="">Nenhum</option>
@@ -280,8 +291,11 @@ export function ContaPagarForm({ initialData }: { initialData?: any }) {
           )}
           {/* Boleto é de UMA conta: cada ocorrência cola o seu quando o boleto chega */}
           {!recorrente && (
-            <CampoBoleto valor={form.boleto} onChange={(v) => upd("boleto", v)} name="boleto"
-              valorParcela={Number(form.valorTotal) > 0 ? Number(form.valorTotal) : null} vencimentoParcela={form.dataVencimento || null} />
+            // id: o "Adicionar boleto" do detalhe da conta abre a edição aqui (#boleto)
+            <div id="boleto" className="scroll-mt-20">
+              <CampoBoleto valor={form.boleto} onChange={(v) => upd("boleto", v)} name="boleto"
+                valorParcela={Number(form.valorTotal) > 0 ? Number(form.valorTotal) : null} vencimentoParcela={form.dataVencimento || null} />
+            </div>
           )}
           <FormField label="Observação"><Textarea value={form.observacao} onChange={(e) => upd("observacao", e.target.value)} rows={2} /></FormField>
         </FormSection>
