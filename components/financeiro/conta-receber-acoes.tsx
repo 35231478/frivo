@@ -461,7 +461,9 @@ function InformarRecebimento({ conta, onPronto, onCancelar }: { conta: ContaAcoe
         <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio="Não informada" onChange={setContaBancariaId} nome="contaBancariaId" />
       </FormField>
       <FormField label="Comentário" dica="Fica na linha do tempo da conta."><Textarea value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} maxLength={500} /></FormField>
-      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+      {/* QA-63: rodapé fixo no fim do diálogo que rola. No celular o formulário passa da altura da tela, e o botão
+          principal ficava abaixo da dobra sem pista. -mx-5/-mb-5 encostam o rodapé nas bordas do miolo (p-5) do Modal */}
+      <div className="sticky bottom-0 z-10 -mx-5 -mb-5 px-5 py-3 bg-white border-t border-surface-border flex flex-col-reverse sm:flex-row sm:justify-end gap-2" data-rodape-recebimento>
         <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Cancelar</Button>
         <Button loading={salvando} onClick={confirmarBaixa} disabled={!!invalido} data-confirmar-recebimento><CheckCircle2 className="w-4 h-4" /> {parcial ? "Confirmar recebimento parcial" : "Confirmar recebimento"}</Button>
       </div>

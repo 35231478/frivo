@@ -15,7 +15,7 @@ import { Select } from "@/components/ui/select";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
-import { SIGLAS_DIAS, NOMES_DIAS, MSG_PORTEIRO_SEM_MODELO, type ConfigChecklistDiario } from "@/lib/checklist-diario/regras";
+import { SIGLAS_DIAS, NOMES_DIAS, MSG_PORTEIRO_SEM_MODELO, dataDaChave, type ConfigChecklistDiario } from "@/lib/checklist-diario/regras";
 
 export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGerenciar, sugestaoPadrao, podeUsarResponsavel }: {
   inicial: ConfigChecklistDiario;
@@ -29,6 +29,7 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
 }) {
   const router = useRouter();
   const [c, setC] = useState<ConfigChecklistDiario>(inicial);
+  const [gravadoAtivo, setGravadoAtivo] = useState(inicial.ativo);
   const [salvando, setSalvando] = useState(false);
   const [sugestao, setSugestao] = useState<SugestaoPadrao>(sugestaoPadrao);
   const [usando, setUsando] = useState(false);
@@ -53,10 +54,13 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
     if (c.ativo && !c.templateId) { setErro(MSG_PORTEIRO_SEM_MODELO); return; }
     setSalvando(true);
     try {
-      const r = await fetch("/api/checklist-diario/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c) });
+      // O "desde" (dia em que a regra foi ligada) é do sistema: não vai na gravação
+      const { desde: _desde, ...editavel } = c;
+      const r = await fetch("/api/checklist-diario/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(editavel) });
       const d = await r.json().catch(() => null);
       if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar."); return; }
       setC(d);
+      setGravadoAtivo(!!d.ativo);
       toast(d.ativo ? "Checklist obrigatório no app ligado." : "Configuração salva.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -76,6 +80,14 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
       <div data-diario-ativo>
         <ToggleSwitch label="Exigir o checklist do veículo ao abrir o app" checked={c.ativo} disabled={bloqueado} onChange={(v) => muda({ ativo: v })}
           description={c.ativo ? "Ligado: nos dias escolhidos, o app abre direto no checklist." : "Desligado: o app abre como sempre."} />
+        {/* QA-56: a cobrança do histórico começa no dia em que a regra foi ligada */}
+        {c.ativo && (!gravadoAtivo || c.desde) && (
+          <p className="mt-1 text-xs text-ink-muted" data-diario-desde>
+            {gravadoAtivo && c.desde
+              ? `Ligado em ${dataDaChave(c.desde)}. O histórico cobra a partir desse dia.`
+              : "O histórico cobra a partir do dia em que a regra for salva ligada."}
+          </p>
+        )}
       </div>
 
       <fieldset className="space-y-2" disabled={bloqueado}>

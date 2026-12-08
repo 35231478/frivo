@@ -21,7 +21,7 @@ import { chaveHojeBR } from "@/lib/fuso";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import {
-  AJUDA_ESCOPO, ESCOPOS, ROTULO_ESCOPO, corpoDaRecorrencia, formRecorrenciaInicial, validarRegra,
+  AJUDA_ESCOPO, ESCOPOS, ROTULO_ESCOPO, corpoDaRecorrencia, formRecorrenciaDoVencimento, formRecorrenciaInicial, validarRegra,
   type EscopoEdicao,
 } from "@/lib/financeiro/conta-pagar-recorrencia";
 
@@ -271,7 +271,7 @@ export function ContaPagarForm({ initialData }: { initialData?: any }) {
               <Input type="number" step="0.01" className={PLANILHA.numero} value={form.valorTotal} onChange={(e) => upd("valorTotal", e.target.value)} placeholder="0,00" />
             </FormField>
             {/* Na recorrente o vencimento vem do dia da regra, não de uma data só */}
-            {!recorrente && <FormField label="Vencimento"><InputData value={form.dataVencimento} onChange={(v) => upd("dataVencimento", v)} /></FormField>}
+            {!recorrente && <FormField label="Vencimento"><InputData value={form.dataVencimento} onChange={(v) => upd("dataVencimento", v)} aria-label="Vencimento" /></FormField>}
             <FormField label="Forma de pagamento">
               <Select value={form.formaPagamento} onChange={(e) => upd("formaPagamento", e.target.value)}>
                 <option value="">Selecione…</option>
@@ -308,7 +308,11 @@ export function ContaPagarForm({ initialData }: { initialData?: any }) {
         {!isEditing && (
           <FormSection title="Repetir">
             <label className="flex items-center gap-2 cursor-pointer" data-toggle-recorrente>
-              <input type="checkbox" className="shrink-0" checked={recorrente} onChange={(e) => setRecorrente(e.target.checked)} />
+              <input type="checkbox" className="shrink-0" checked={recorrente} onChange={(e) => {
+                // QA-51: ao ligar, a regra parte do vencimento digitado (1º vencimento e dia do mês), não de hoje
+                if (e.target.checked) setRec(formRecorrenciaDoVencimento(hojeBR(), form.dataVencimento));
+                setRecorrente(e.target.checked);
+              }} />
               <span className="text-sm font-medium text-ink inline-flex items-center gap-1.5">
                 <Repeat className="w-4 h-4 text-primary-600" /> Repetir esta conta
                 <Dica texto={AJUDA_REPETIR} rotulo="Repetir esta conta" />

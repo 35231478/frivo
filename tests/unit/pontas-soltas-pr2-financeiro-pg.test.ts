@@ -25,7 +25,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error("404"); } }));
+vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error("404"); }, useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 
 const entrar = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => {
   sessao.atual = { user: { id: empresaId === "e1" ? "u1" : "u2", name: "Ana", email: "ana@x.com", empresaId, role: "OPERADOR", permissoes, tecnicoId: null } };
@@ -158,7 +158,7 @@ describe.skipIf(!URL_PG)("Pontas soltas PR 2 — Financeiro (PostgreSQL real)", 
         expect(h).not.toContain('href="/financeiro/contas-receber');
         // Os três de contas a receber e o Saldo previsto, que não tem lista própria (N9, pontas soltas PR 3)
         expect(h.match(/data-card-sem-link/g)).toHaveLength(4);
-        for (const t of ["A receber este mês", "Recebido este mês", "Vencido (a receber)"]) {
+        for (const t of ["A receber este mês", "Recebido este mês", "Vencido a receber"]) {
           expect(h).toMatch(new RegExp(`data-card-financeiro="${t.replace(/[()]/g, "\\$&")}"><div class="[^"]*" data-card-sem-link`));
         }
         expect(h).toContain('href="/financeiro/contas-pagar?card=VENCIDO&amp;periodo=todos"');

@@ -32,7 +32,7 @@ const RAIZ = path.resolve(__dirname, "../..");
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("@/lib/email", () => ({ enviarConfirmacaoPagamento: vi.fn(async () => {}) }));
-vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error("404"); } }));
+vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error("404"); }, useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 const logar = (empresaId = "e1") => {
   sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uB", name: "Ana", email: "ana@x.com", empresaId, role: "OPERADOR", permissoes: permissoesTotais(), tecnicoId: null } };
 };
@@ -279,7 +279,9 @@ describe.skipIf(!URL_PG)("Faturamento — Opção A ligada: P2 + P3 (PostgreSQL 
       expect(card).toMatch(/R\$\s?3\.800,00/);
       expect(card.replace(/<[^>]+>/g, "")).toMatch(/inclui R\$\s?2\.800,00 a faturar · 1 orçamento/);
       expect(card).toContain("data-dica");
-      expect(h).toContain("Receber (com a faturar) − Pagar (em aberto)");
+      // FIN-11: o saldo previsto só no card (a fórmula na ⓘ dele), não repetido nos alertas
+      expect(h).not.toContain("Receber (com a faturar) − Pagar (em aberto)");
+      expect(h).not.toContain("Saldo previsto do mês");
 
       const { default: Fluxo } = await import("@/app/(dashboard)/financeiro/fluxo-caixa/page");
       const f = renderToStaticMarkup(await Fluxo({ searchParams: Promise.resolve({ mes: "11", ano: "2026" }) }));
@@ -288,7 +290,8 @@ describe.skipIf(!URL_PG)("Faturamento — Opção A ligada: P2 + P3 (PostgreSQL 
       expect(valorCard).toMatch(/R\$\s?2\.800,00/);
       expect(f).toContain('data-serie-a-faturar="2800"');
       expect(f).toMatch(/data-item-a-faturar="[^"]+"/);
-      expect(f.replace(/<[^>]+>/g, " ")).toContain("sem previsão de OS: mês corrente");
+      // FIN-17: sem OS, a linha não traz o jargão "sem previsão de OS: mês corrente"
+      expect(f.replace(/<[^>]+>/g, " ")).not.toContain("sem previsão de OS");
     } finally { logar(); }
   });
 });

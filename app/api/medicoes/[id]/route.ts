@@ -10,6 +10,7 @@ import { calcularTotaisMedicao } from "@/lib/medicao-helpers";
 import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
 import { precosAnterioresDaMedicao, registrarPrecoDeTabelaNaFatura, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { itensDaMedicaoParaTrava } from "@/lib/precos/trava-tabela";
+import { competenciaJaCobrada } from "@/lib/faturamento/medicao-contrato-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -62,6 +63,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
       validarRefsEmpresa("orcamento", data.itens.map((i) => i.orcamentoId), empresaId, "Orçamento"),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  // QA-50: a edição também não leva a medição para um mês do contrato que já está cobrado (a própria não conta)
+  if (data.contratoId) {
+    const ct = await prisma.contrato.findFirst({ where: { id: data.contratoId, empresaId }, select: { id: true } });
+    if (!ct) return NextResponse.json({ erro: "Contrato inválido" }, { status: 400 });
+  }
+  const jaCobrada = await competenciaJaCobrada(prisma, data, id);
+  if (jaCobrada) return NextResponse.json({ erro: jaCobrada.erro, competenciaJaCobrada: true }, { status: 409 });
   // Preço de tabela travado (a mesma regra do orçamento e da OS): o preço já gravado na medição não pede de novo
   const trava = await verificarPrecoDeTabela({
     user: session.user!, empresaId, clienteId: data.clienteId, itens: itensDaMedicaoParaTrava(data.itens),

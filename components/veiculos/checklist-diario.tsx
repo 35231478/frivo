@@ -15,7 +15,7 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { InputData } from "@/components/ui/input-data";
 import { Dica } from "@/components/ui/dica";
 import { horaBR } from "@/lib/fuso";
-import { ROTULO_SITUACAO_HISTORICO, hojeBR, somarDias, type LinhaHistorico, type SituacaoHistorico } from "@/lib/checklist-diario/regras";
+import { ROTULO_SITUACAO_HISTORICO, dataDaChave, hojeBR, somarDias, type LinhaHistorico, type SituacaoHistorico } from "@/lib/checklist-diario/regras";
 import { PainelDoChecklist } from "@/components/veiculos/checklists-preenchidos";
 
 const ESTILO: Record<SituacaoHistorico, { classe: string; Icone: typeof CheckCircle2 }> = {
@@ -77,7 +77,7 @@ export function ChecklistDiario({ colaboradores }: { colaboradores: { id: string
   const { de, ate } = periodoDiario(sp);
   const setDe = (v: string) => navegar({ de: v, aba: "diario" });
   const setAte = (v: string) => navegar({ ate: v, aba: "diario" });
-  const [dados, setDados] = useState<{ ativo: boolean; linhas: LinhaHistorico[] } | null>(null);
+  const [dados, setDados] = useState<{ ativo: boolean; desde: string | null; linhas: LinhaHistorico[] } | null>(null);
   const [erro, setErro] = useState("");
   const [aberto, setAberto] = useState<{ id: string; modo: "ver" | "editar" } | null>(null);
 
@@ -87,7 +87,7 @@ export function ChecklistDiario({ colaboradores }: { colaboradores: { id: string
       const r = await fetch(`/api/checklist-diario?de=${de}&ate=${ate}`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
       if (!r.ok) { setErro(d?.erro ?? "Não foi possível carregar o histórico."); return; }
-      setDados({ ativo: !!d.ativo, linhas: d.linhas ?? [] });
+      setDados({ ativo: !!d.ativo, desde: typeof d.desde === "string" ? d.desde : null, linhas: d.linhas ?? [] });
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, [de, ate]);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -102,6 +102,10 @@ export function ChecklistDiario({ colaboradores }: { colaboradores: { id: string
       </div>
       {dados && !dados.ativo && (
         <p className="rounded-lg bg-surface-alt px-3 py-2 text-sm text-ink-muted" data-diario-desligado>O checklist obrigatório no app está desligado. Ligue em Configurações › Checklists de veículo.</p>
+      )}
+      {/* QA-56: o período começa antes de a regra ser ligada: os dias anteriores não são cobrados */}
+      {dados?.ativo && dados.desde && de < dados.desde && (
+        <p className="text-xs text-ink-muted" data-diario-desde>Checklist obrigatório ligado em {dataDaChave(dados.desde)}: os dias anteriores não são cobrados.</p>
       )}
       {erro && <p role="alert" className="rounded-lg bg-atrasado-claro px-3 py-2 text-sm text-atrasado-texto">{erro}</p>}
       {dados && !linhas.length && <p className="py-8 text-center text-sm text-ink-muted" data-diario-vazio>Nada no período.</p>}
