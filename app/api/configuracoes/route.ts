@@ -106,6 +106,8 @@ const configuracaoSchema = z.object({
   // Portal: confirmar os serviços pendentes antes de abrir chamado novo (a saída de emergência existe sempre)
   portalAceiteObrigatorio: z.boolean().optional(),
   aceitePedirAvaliacao: z.boolean().optional(),
+  // R14: "Confirmar recebimento" no link do relatório (nasce ligada; o interruptor da tela é da sessão de Configurações)
+  relatorioConfirmarRecebimento: z.boolean().optional(),
   // Rodada 3 (PR 3): dias depois do fim do mês de competência em que a preventiva do PMOC ainda conta como em dia
   preventivaToleranciaDias: z.preprocess(
     (v) => (v === "" || v == null ? undefined : Number(v)),
