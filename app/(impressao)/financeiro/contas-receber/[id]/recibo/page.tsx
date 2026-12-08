@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { CabecalhoEmpresa } from "@/components/relatorio/cabecalho-relatorio";
+import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { BotaoImprimir } from "@/components/compras/botao-imprimir";
 import { formatarCpfCnpj, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { descricaoSemPagador, hrefContaReceber, origemComLink, valorPorExtenso } from "@/lib/financeiro/conta-receber-gestao";
@@ -73,9 +73,8 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
       <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:min-h-0 print:bg-white print:py-0">
         <div className="print-hide max-w-3xl mx-auto mb-3 px-3 sm:px-0">{voltar}</div>
         <div className="max-w-3xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-recibo={conta.numero}>
-          {/* DOC-61: o cabeçalho dos outros documentos (título em caixa alta, número com o rótulo e a data de emissão) */}
-          <CabecalhoEmpresa empresa={empresa} titulo="RECIBO" numero={`Nº ${conta.numero}`}
-            subtitulo={`Emitido em ${formatarData(new Date(), "dd/MM/yyyy 'às' HH:mm")}`} />
+          {/* DOC-61/09: o cabeçalho único dos documentos (título em caixa alta, número com o rótulo e a data de emissão) */}
+          <CabecalhoDocumento empresa={empresa} rotulo="Recibo" numero={conta.numero} titulo="Recibo" />
           <div className="py-8 space-y-6 text-ink">
             <p className="text-right text-2xl font-bold" data-recibo-valor>{formatarMoeda(valor)}</p>
             <p className="text-base leading-relaxed" data-recibo-texto>
@@ -98,10 +97,8 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
               <p className="text-ink-muted">CNPJ {formatarCpfCnpj(empresa.cnpj)}</p>
             </div>
           </div>
-          {/* DOC-61: o rodapé dos outros documentos */}
-          <footer className="pt-4 border-t border-surface-border text-center text-xs text-ink-subtle" data-recibo-rodape>
-            Recibo Nº {conta.numero} · {empresa.nome} · CNPJ {formatarCpfCnpj(empresa.cnpj)}
-          </footer>
+          {/* DOC-61/09: o rodapé único dos documentos */}
+          <div data-recibo-rodape><RodapeDocumento empresa={empresa}>Recibo Nº {conta.numero}</RodapeDocumento></div>
         </div>
         <BotaoImprimir />
       </div>
