@@ -182,8 +182,12 @@ describe.skipIf(!URL_PG)("QA rodada 3: medição de contratos, vencimento e fatu
     em("2027-02-08T15:00:00.000Z");
     await gerar(2, 2027);
     const m = await medicaoDo("c5", 2027, 2);
-    expect((await busca(2)).json.jaCobrado).toEqual({ id: m.id, numero: m.numero });
+    expect((await busca(2)).json.jaCobrado).toEqual({ tipo: "medicao", id: m.id, numero: m.numero });
     em("2026-12-08T15:00:00.000Z");
+    // Conta da competência lançada sem medição (a previsão recebida adiantada): avisa a conta (QA-32)
+    const prev = await previsao(ct.id, 2027, 3);
+    await prisma.contaReceber.update({ where: { id: prev.id }, data: { status: "RECEBIDO" } });
+    expect((await busca(3)).json.jaCobrado).toEqual({ tipo: "conta", id: prev.id, numero: prev.numero });
     // Contrato de outra empresa / inexistente: 404
     expect((await chamar("medicoes/mensalidade", "GET", {}, undefined, "?contratoId=nao-existe&ano=2027&mes=2")).status).toBe(404);
   });

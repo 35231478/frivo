@@ -62,10 +62,17 @@ describe("Nova medição: a mensalidade do contrato vinculado", () => {
     expect(descricoes()).toEqual(["Contrato CT-45 — mensalidade"]);
   });
   it("o mês do contrato já está numa medição: avisa com o link", async () => {
-    mensalidade = { linha: { descricao: "Contrato CT-45 — mensalidade", valor: 1500, servicoId: null }, jaCobrado: { id: "med2", numero: "MED-2" } };
+    mensalidade = { linha: { descricao: "Contrato CT-45 — mensalidade", valor: 1500, servicoId: null }, jaCobrado: { tipo: "medicao", id: "med2", numero: "MED-2" } };
     await montar();
     const aviso = caixa.querySelector("[data-competencia-ja-cobrada]")!;
     expect(aviso.textContent).toContain("Este mês do contrato já está na medição MED-2.");
     expect(aviso.querySelector("a")!.getAttribute("href")).toBe("/financeiro/medicoes/med2");
+  });
+  it("o mês do contrato já foi cobrado numa conta lançada sem medição: avisa com o link da conta (QA-32)", async () => {
+    mensalidade = { linha: { descricao: "Contrato CT-45 — mensalidade", valor: 1500, servicoId: null }, jaCobrado: { tipo: "conta", id: "cr939", numero: "CR-939" } };
+    await montar();
+    const aviso = caixa.querySelector("[data-competencia-ja-cobrada]")!;
+    expect(aviso.textContent).toContain("Este mês do contrato já foi cobrado na conta CR-939.");
+    expect(aviso.querySelector("a")!.getAttribute("href")).toBe("/financeiro/contas-receber?conta=cr939");
   });
 });

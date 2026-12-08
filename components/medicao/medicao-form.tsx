@@ -17,6 +17,7 @@ import { AlertCircle } from "lucide-react";
 import { itensComPrecoDeTabelaAlterado, marcarItensDaTabela, MOTIVO_MIN } from "@/lib/precos/trava-tabela";
 import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/preco-tabela-tela";
 import { anoBR, mesBR } from "@/lib/fuso";
+import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 
 interface ClienteOpt {
   id: string;
@@ -125,7 +126,7 @@ export function MedicaoForm({
   // QA-40: Mensal fixo com contrato vinculado já traz a mensalidade do contrato na competência (a linha some ou
   // muda junto com o contrato, o tipo e o mês) e avisa se a competência já tem medição
   const mensalidadeId = useRef<string | null>(null);
-  const [jaCobrada, setJaCobrada] = useState<{ id: string; numero: string } | null>(null);
+  const [jaCobrada, setJaCobrada] = useState<{ tipo: "medicao" | "conta"; id: string; numero: string } | null>(null);
   useEffect(() => {
     // O id da linha é lido agora: o setServicos roda depois, quando a ref já pode ter mudado
     const anterior = mensalidadeId.current;
@@ -272,8 +273,8 @@ export function MedicaoForm({
                 options={contratos.map((c) => ({ value: c.id, label: c.numero }))} />
               {jaCobrada && (
                 <p className="mt-1 text-xs text-atencao-texto" data-competencia-ja-cobrada>
-                  Este mês do contrato já está na medição{" "}
-                  <a href={`/financeiro/medicoes/${jaCobrada.id}`} className="font-semibold hover:underline">{jaCobrada.numero}</a>.
+                  {jaCobrada.tipo === "conta" ? "Este mês do contrato já foi cobrado na conta" : "Este mês do contrato já está na medição"}{" "}
+                  <a href={jaCobrada.tipo === "conta" ? hrefContaReceber(jaCobrada.id) : `/financeiro/medicoes/${jaCobrada.id}`} className="font-semibold hover:underline">{jaCobrada.numero}</a>.
                 </p>
               )}
             </FormField>
