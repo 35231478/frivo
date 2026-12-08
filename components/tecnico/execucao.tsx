@@ -82,7 +82,7 @@ import { unidadeNaTela } from "@/lib/tecnico/unidade-externa";
 import { BlocoAtendimentoAnterior, CampoRecado, RecusasDeVinculo, SeloFeito } from "@/components/tecnico/continuidade";
 import { conflitosDaFila, feitosPorEquipamento, opsDoRecado, pedeRecadoNoConcluir, precisamRefazer, textoSelo, type FeitoRetrato } from "@/lib/tecnico/continuidade";
 import { listaSalas, regraDeFotos, salasSemFotos, textoFaltaFotos } from "@/lib/tecnico/fotos-minimas";
-import { TITULO_ANTES_DE_CONCLUIR, TITULO_FALTA_PARA_CONCLUIR, pedeFolhaAntes, pendentesAoConcluir, travaAntes, type AntesDeConcluir } from "@/lib/tecnico/faltam-ao-concluir";
+import { TITULO_ANTES_DE_CONCLUIR, TITULO_FALTA_PARA_CONCLUIR, opsMarcarNaoAtendidos, pedeFolhaAntes, pendentesAoConcluir, travaAntes, type AntesDeConcluir } from "@/lib/tecnico/faltam-ao-concluir";
 import { FolhaAntesDeConcluir } from "@/components/tecnico/faltam-ao-concluir";
 
 /** g2-26: o extra avaliado pelo escritório, só leitura */
@@ -1061,6 +1061,9 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
         <FolhaAntesDeConcluir antes={antes} incompletos={c.semEquipamento ? [] : pendenciasNaTela(x, c.pendencias)} naoAtendidos={naoAtendidos}
           regraFotos={regraFotos} salasSemFoto={semFotos} qrDe={qrDe} onIr={irAoEquipamento}
           onMateriais={() => { setEtapa("concluir"); setIrMateriais(true); }} onSeguir={() => setEtapa("concluir")} onVoltar={onFechar}
+          // P-21 (g2-39): os a fazer viram não atendidos, com o motivo, pela fila (a gravação do "Não atendido" de cada
+          // um). A folha recalcula: sem mais nada, segue para o Concluir (com o recado para a próxima equipe)
+          onMarcarNaoAtendidos={registrar ? () => registrar(opsMarcarNaoAtendidos(x.atividade.id, naoAtendidos)) : undefined}
           semEquipamento={antes.semEquipamento ? (
               <div className="space-y-3" data-trava-sem-equipamento>
                 {/* A22: o que o técnico pode fazer agora (a mensagem do servidor é a do escritório) */}
