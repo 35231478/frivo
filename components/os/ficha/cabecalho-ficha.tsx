@@ -13,6 +13,7 @@ import { estadoDoAceite } from "@/lib/os/aceite";
 import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
 import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, rotuloResponsabilidadeAtraso } from "@/lib/os/prazo-execucao";
 import { responsavelDoCabecalho } from "@/lib/os/responsavel-cabecalho";
+import { rotuloOrigemChamado } from "@/lib/os/quem-abriu";
 import { motivoDaTrava, situacaoDaOs } from "@/lib/edicao-contexto";
 import { entradaDaSituacao, fraseDaSituacao, trilhaMinima, type TomSituacao } from "@/lib/os/ficha/situacao";
 import { proximaAcao, type DestinoAcao, type ProximaAcao } from "@/lib/os/ficha/proxima-acao";
@@ -230,7 +231,8 @@ export function CabecalhoFicha({ os, central, onIr, onConversa, onAtualizado, ge
             </StatusPill>
           )}
           <EtiquetaPedido situacao={os.pedidoClienteSituacao} alvo={{ osIds: [os.id] }} />
-          {os.origem === "PORTAL_CLIENTE" && <span className="inline-flex items-center gap-1" data-origem-portal><FileBarChart className="w-3 h-3" aria-hidden /> Chamado do portal</span>}
+          {/* QA-31: o chamado pelo QR tem etiqueta própria (lib/os/quem-abriu); o do portal continua "Chamado do portal" */}
+          {os.origem === "PORTAL_CLIENTE" && <span className="inline-flex items-center gap-1" data-origem-portal data-origem-chamado={os.canalAbertura ?? "PORTAL"}><FileBarChart className="w-3 h-3" aria-hidden /> {rotuloOrigemChamado(os)}</span>}
           {os.origem === "WHATSAPP" && <span className="inline-flex items-center gap-1" data-origem-whatsapp><MessageCircle className="w-3 h-3" aria-hidden /> Chamado do WhatsApp</span>}
           {(os.conversasWhatsapp ?? []).map((c: { id: string; titulo: string }) => (
             <Link key={c.id} href={`/atendimento?c=${encodeURIComponent(c.id)}`} data-conversa-os={c.id} className="inline-flex items-center gap-1 text-acento hover:underline">
