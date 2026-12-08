@@ -93,7 +93,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
       fotosRotulos,
       placa,
       responsavelId: responsavelId || null,
-      equipeId: equipeId || null,
+      // Anotação do Edione (varredura operacional, PR 6): a tela do veículo não escolhe mais a equipe (o vínculo é no
+      // cadastro da equipe); sem o campo no pedido, a equipe gravada fica como está
+      ...(equipeId !== undefined && { equipeId: equipeId || null }),
       proximaRevisaoData: proximaRevisaoData ? new Date(proximaRevisaoData) : null,
       seguroVencimento: seguroVencimento ? new Date(seguroVencimento) : null,
       documentos: {
