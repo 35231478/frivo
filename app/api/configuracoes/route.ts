@@ -235,6 +235,8 @@ export async function PUT(req: NextRequest) {
     comissaoVencimentoTipo: _comVencTipo, comissaoVencimentoDia: _comVencDia,
     // COM-1.2 — "Renovação também gera": também da rota própria (/api/comissoes)
     comissaoRenovacaoGera: _comRenov,
+    // Boleto — multa e juros da empresa: rota própria (/api/configuracoes/boleto); a tela geral não sobrescreve
+    boletoMultaPercentual: _bolMulta, boletoJurosMesPercentual: _bolJuros,
     // Leva J — "Mostrar especialidades do técnico": rota própria (/api/configuracoes/impressao-os); a tela geral não sobrescreve
     mostrarEspecialidadesTecnico: _espTec,
     // R4: o padrão da higienização no relatório da atividade: rota própria (/api/configuracoes/impressao-os); a tela geral não sobrescreve
