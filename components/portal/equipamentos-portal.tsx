@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { partesNovas, partesSemRepetir } from "@/lib/publico/local";
 import Link from "next/link";
 import { AlertTriangle, CalendarClock, CheckCircle2, ChevronRight, CircleDashed, Snowflake } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -108,7 +109,7 @@ function linha(e: EquipamentoPortal, hoje: string): LinhaPro {
     href: href(e),
     atributos: { "data-equipamento-portal": e.id },
     // O texto inteiro no tooltip (o que aparece pode estar abreviado ou quebrado em 2 linhas)
-    titulos: { nome: e.nome, local: [e.local, e.setor].filter(Boolean).join(" › "), tipo: e.tipo, marca: e.marca ?? undefined },
+    titulos: { nome: e.nome, local: partesSemRepetir([e.local, e.setor]).join(" › "), tipo: e.tipo, marca: e.marca ?? undefined },
     celulas: {
       foto: <FotoEquipamento src={e.foto} nome={e.nome} />,
       nome: (
@@ -122,7 +123,7 @@ function linha(e: EquipamentoPortal, hoje: string): LinhaPro {
       local: (
         <div className="min-w-0">
           <p className={cn("leading-snug", DUAS_LINHAS)} data-local-equipamento>{local}</p>
-          {e.setor && <p className="text-xs text-ink-muted truncate">{e.setor}</p>}
+          {e.setor && partesNovas([e.local], [e.setor]).length > 0 && <p className="text-xs text-ink-muted truncate">{e.setor}</p>}
         </div>
       ),
       tipo: <span className={cn("leading-snug", DUAS_LINHAS)} data-tipo-equipamento>{tipo}</span>,

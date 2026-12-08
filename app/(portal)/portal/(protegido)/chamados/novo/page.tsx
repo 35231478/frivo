@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { partesNovas } from "@/lib/publico/local";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession } from "@/lib/portal-server";
@@ -46,7 +47,7 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
       <ChamadoForm
         confirmacoesPendentes={bloqueado ? pendencias.length : 0}
         unidades={unidades}
-        equipamentos={equipamentos.map((e) => { const onde = [e.setor, e.localizacao].filter(Boolean).join(" · "); return { id: e.id, unidadeId: e.unidadeId, nome: `${nomeDoEquipamento(e)}${onde ? ` (${onde})` : ""}` }; })}
+        equipamentos={equipamentos.map((e) => { const onde = partesNovas([nomeDoEquipamento(e)], [e.setor, e.localizacao]).join(" · "); return { id: e.id, unidadeId: e.unidadeId, nome: `${nomeDoEquipamento(e)}${onde ? ` (${onde})` : ""}` }; })}
         inicial={escolhido ? { unidadeId: escolhido.unidadeId, equipamentoId: escolhido.id } : undefined}
         tiposProblema={tipos}
         motivos={motivos}

@@ -15,7 +15,7 @@ import { carregarGaleria } from "@/lib/os/galeria-server";
 import { pedidoDasOs } from "@/lib/pedido-cliente/server";
 import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
 import { pode } from "@/lib/permissoes";
-import { osJaFaturada } from "@/lib/faturamento-os";
+import { itensFaturaveisDaOs, osJaFaturada } from "@/lib/faturamento-os";
 import { osTemNotaEmitida } from "@/lib/os/trava-edicao-server";
 import { faturamentoDaOs } from "@/lib/faturamento/faturar-server";
 import { competenciasDosAtrasos } from "@/lib/os/prazo-execucao";
@@ -144,6 +144,11 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   // P5: OS avulsa pode ser faturada em partes — total, faturado, saldo e as faturas (uma medição de contrato cobre tudo)
   const faturamentoOs = !os.contrato ? await faturamentoDaOs(os.id) : null;
   const faturamento = faturamentoOs && !faturamentoOs.outra ? { total: faturamentoOs.total, faturado: faturamentoOs.faturado, saldo: faturamentoOs.saldo, faturas: faturamentoOs.faturas } : null;
+  // QA-04: OS concluída sem nada a cobrar (nenhum item executado nem adicional "Cobrar" com preço; a de contrato de
+  // R$ 0, por exemplo): a tela não oferece "Gerar medição" nem "Emitir NFS-e", que a rota recusaria ("Nada a faturar")
+  const nadaACobrar = os.status === "CONCLUIDA" && !fatura && (
+    faturamento ? faturamento.total <= 0 && faturamento.faturas.length === 0
+      : !!os.contrato && (await itensFaturaveisDaOs(os.id).then(({ itens, adicionais }) => itens.length === 0 && adicionais.length === 0)));
   // E4.2: a amarra da empresa (a central mostra "não conclui sem isso" quando ligada)
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { osExigirPrestacaoMaterial: true, orcamentoCobrancaMateriais: true, conversaOsAtiva: true, osAndamentoAoVivo: true } });
   // A19: o "Em andamento" ao vivo no cabeçalho (a atividade correndo sem pausa; chave da empresa, padrão ligada)
@@ -175,7 +180,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const conversasWhatsapp = await conversasDaOs(u, empresaId, os.id).catch(() => []);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, fatura, faturamento, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, fatura, faturamento, nadaACobrar, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
     aoVivoDesde,

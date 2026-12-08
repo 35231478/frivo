@@ -3,13 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { aprovacaoRelatorioSchema } from "@/lib/validations";
 import { criarMedicaoDeRelatorio } from "@/lib/financeiro-server";
 import { temModulo } from "@/lib/modulos/servidor";
+import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const parsed = aprovacaoRelatorioSchema.safeParse(await req.json());
-  if (!parsed.success) {
-    return NextResponse.json({ erro: "Dados de aprovação inválidos", detalhes: parsed.error.flatten() }, { status: 400 });
-  }
+  const parsed = aprovacaoRelatorioSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return erroValidacaoPublica(parsed.error, "Dados de aprovação inválidos");
 
   const relatorio = await prisma.relatorioOs.findUnique({ where: { tokenPublico: token } });
   if (!relatorio) return NextResponse.json({ erro: "Relatório não encontrado" }, { status: 404 });
