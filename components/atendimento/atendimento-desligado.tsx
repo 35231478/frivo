@@ -12,7 +12,7 @@ export function AtendimentoDesligado({ nomeModulo, hrefModulos }: { nomeModulo: 
       <MessageCircle className="w-8 h-8 text-ink-muted" aria-hidden />
       <p className="text-base font-semibold text-ink">Módulo desligado: {nomeModulo}</p>
       <p className="text-sm text-ink-muted max-w-md">
-        Com o módulo ligado, as conversas do WhatsApp da empresa chegam aqui. As conversas já recebidas continuam guardadas.
+        Ligado, as conversas do WhatsApp da empresa chegam aqui. As já recebidas ficam guardadas.
       </p>
       {hrefModulos ? (
         <Link href={hrefModulos} className="btn-primary inline-flex items-center justify-center min-h-[44px] sm:min-h-0" data-atalho-modulos>
