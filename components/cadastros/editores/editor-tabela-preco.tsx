@@ -17,6 +17,8 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Dica } from "@/components/ui/dica";
 import { CADASTROS } from "@/lib/cadastros/registro";
 import { DesfazerReajuste, ModalReajuste, type LoteResumo } from "@/components/cadastros/editores/reajuste-tabela";
+import { ClientesDaTabela } from "@/components/cadastros/editores/clientes-da-tabela";
+import { assinaturaClientes, type ClienteDaTabela } from "@/lib/precos/clientes-tabela";
 
 interface CatalogoItem { id: string; nome: string; valorPadrao: number; kind: "SERVICO" | "PRODUTO"; codigo?: string | number | null }
 interface ItemEdit {
@@ -79,9 +81,36 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
   const [ultimoLote, setUltimoLote] = useState<LoteResumo | null>(null);
   const [recarga, setRecarga] = useState(0);
   const sujo = itensOk && assinatura(itens) !== carregados;
-  // PJ4.2 (decisão 16): fechar com mudança não salva (nome, descrição ou os preços) pergunta antes
+
+  // Os clientes da tabela (pedido de 07/12): escolhidos aqui, gravados junto com o Salvar. Ver pede ver clientes;
+  // mudar pede editar a tabela e editar clientes (a rota confere de novo)
+  const podeEditarTabela = !reqEditar || reqEditar.some(([m, a]) => pode(m, a));
+  const podeVerClientes = pode("clientes", "visualizar");
+  const podeEditarClientes = podeVerClientes && podeEditarTabela && pode("clientes", "editar");
+  const [clientes, setClientes] = useState<ClienteDaTabela[]>([]);
+  const [clientesCarregados, setClientesCarregados] = useState("");
+  const [clientesOk, setClientesOk] = useState(false);
+  const [criada, setCriada] = useState<string | null>(null);
+  const [carregandoClientes, setCarregandoClientes] = useState(false);
+  const mudouClientes = clientesOk && assinaturaClientes(clientes) !== clientesCarregados;
+
+  // PJ4.2 (decisão 16): fechar com mudança não salva (nome, descrição, os preços ou os clientes) pergunta antes
   const mudouCabecalho = nome !== (item?.nome ?? "") || descricao !== ((item?.descricao as string | null) ?? "");
-  const fechar = useFecharComPergunta(aberto && (sujo || mudouCabecalho), onFechar);
+  const fechar = useFecharComPergunta(aberto && (sujo || mudouCabecalho || mudouClientes), onFechar);
+
+  useEffect(() => {
+    if (!aberto) return;
+    setClientes([]); setClientesCarregados(""); setClientesOk(!item); setCriada(null);
+    if (!item || !podeVerClientes) return;
+    let cancelado = false;
+    setCarregandoClientes(true);
+    fetch(`/api/cadastros/tabelas-preco/${item.id}/clientes`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => { if (cancelado) return; const cs: ClienteDaTabela[] = Array.isArray(d?.clientes) ? d.clientes : []; setClientes(cs); setClientesCarregados(assinaturaClientes(cs)); setClientesOk(true); })
+      .catch(() => { if (!cancelado) setErro("Não foi possível carregar os clientes da tabela."); })
+      .finally(() => { if (!cancelado) setCarregandoClientes(false); });
+    return () => { cancelado = true; };
+  }, [aberto, item, podeVerClientes]);
 
   useEffect(() => {
     if (!aberto) return;
@@ -143,7 +172,8 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
     if (!nome.trim()) { setErro("Informe o nome da tabela."); return; }
     if (!itensOk) { setErro("Os itens da tabela não carregaram: feche e abra de novo antes de salvar."); return; }
     setSalvando(true); setErro("");
-    const r = await salvarCadastro("tabelas-preco", item?.id ?? null, {
+    // `criada`: a tabela nova já foi gravada numa tentativa em que os clientes falharam; salvar de novo edita ela
+    const r = await salvarCadastro("tabelas-preco", item?.id ?? criada, {
       // precosBloqueados/bloqueado vão sempre falsos: a trava agora é a regra do sistema + a permissão do perfil
       nome: nome.trim(), descricao: descricao.trim() || null, precosBloqueados: false,
       itens: itens.map((i) => ({
@@ -155,14 +185,24 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
         bloqueado: false,
       })),
     });
+    if (!r.ok) { setSalvando(false); setErro(r.erro); return; }
+    // Os clientes depois da tabela (a tabela nova só tem id agora). Falhou: a tabela ficou salva e o editor
+    // continua aberto com a lista, para tentar de novo
+    if (podeEditarClientes && clientesOk && (mudouClientes || (!item && clientes.length))) {
+      const tabelaId = (r.item as { id: string }).id;
+      if (!item) setCriada(tabelaId);
+      const rc = await fetch(`/api/cadastros/tabelas-preco/${tabelaId}/clientes`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clienteIds: clientes.map((c) => c.id) }),
+      }).then(async (x) => ({ ok: x.ok, d: await x.json().catch(() => null) })).catch(() => ({ ok: false, d: null }));
+      if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os clientes não: ${rc.d?.erro ?? "erro de conexão"}. Salve de novo.`); return; }
+    }
     setSalvando(false);
-    if (!r.ok) { setErro(r.erro); return; }
     onSalvo(r.item);
   }
 
   return (
     <Drawer
-      aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={sujo || mudouCabecalho}
+      aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={sujo || mudouCabecalho || mudouClientes}
       titulo={item ? `Editar ${item.nome}` : "Nova tabela de preços"}
       largura="w-full sm:w-[62vw] sm:min-w-[560px] sm:max-w-[940px]"
       rodape={<>
@@ -176,6 +216,10 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
 
         <FormField label="Nome" required><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Contrato, Belma" maxLength={120} /></FormField>
         <FormField label="Descrição"><Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={2} /></FormField>
+
+        {podeVerClientes && (
+          <ClientesDaTabela tabelaId={item?.id ?? criada} clientes={clientes} onMudar={setClientes} podeEditar={podeEditarClientes && clientesOk} carregando={carregandoClientes} />
+        )}
 
         <div>
           <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
