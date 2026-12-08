@@ -16,11 +16,13 @@ import { BotaoLancamentos } from "@/components/folha/botao-lancamentos";
 import { contagemColaboradores, filtrarFolha } from "@/lib/folha/lista";
 import { saldoDosLancamentos, valorHoraExtraSugerido } from "@/lib/folha/lancamentos";
 import { PLANILHA } from "@/lib/planilha";
-import { AlertTriangle, BadgeDollarSign, Clock, FileSpreadsheet, Info, Percent, Settings2, Users } from "lucide-react";
+import { AlertTriangle, BadgeDollarSign, Clock, FileSpreadsheet, Percent, Settings2, Users } from "lucide-react";
 
 export const metadata: Metadata = { title: "Custo de pessoal" };
 
-const AJUDA = "O custo de cada colaborador no mês: remuneração, adicionais e horas extras, mais encargos e benefícios pelos percentuais de Encargos. Os dados vêm do cadastro do colaborador — a planilha importada preenche os mesmos campos. Os lançamentos do mês (hora extra, bônus e desconto) entram na conta de quem recebeu. \"Fechar o mês\" guarda a foto do custo: reajuste depois não muda mês fechado, e os lançamentos dele travam. Em \"Outro mês\", fecha um mês passado; mês futuro não fecha.";
+// FIN-100: o aviso de "ferramenta de gestão" mora aqui, na (i) do título, e não numa faixa no meio da tela
+const AJUDA = "O custo de cada colaborador no mês: remuneração, adicionais e horas extras, mais encargos e benefícios pelos percentuais de Encargos. Os dados vêm do cadastro do colaborador; a planilha importada preenche os mesmos campos. Os lançamentos do mês (hora extra, bônus e desconto) entram na conta de quem recebeu. \"Fechar mês\" guarda a foto do custo: reajuste depois não muda mês fechado, e os lançamentos dele travam. Em \"Fechar outro mês\", no menu ao lado, fecha um mês passado; mês futuro não fecha. "
+  + `${AVISO_GESTAO} Confira os percentuais de encargos com o contador.`;
 
 /**
  * Custo de Pessoal (gestão de folha). Gate: "Financeiro › Custo de pessoal" — o middleware só exige
@@ -47,6 +49,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
   const remuneracao = soma((l) => l.custo.remuneracao);
   const comDados = linhas.filter((l) => !l.semDados);
   const pendentes = linhas.filter((l) => l.semDados);
+  const semDadosNoMes = comDados.length === 0;
   const tecnicos = comDados.filter((l) => FUNCOES_CUSTO_HORA.includes(l.tipo));
   const custoHoraTecnico = tecnicos.length ? soma((l) => (FUNCOES_CUSTO_HORA.includes(l.tipo) ? l.custo.total : 0)) / tecnicos.reduce((s, l) => s + l.custo.horasMes, 0) : 0;
 
@@ -78,15 +81,32 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
           <Link href="/financeiro/custo-pessoal/importar" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-acao="importar-planilha">
             <FileSpreadsheet className="w-4 h-4" /> Importar planilha
           </Link>
-          <FecharMes competencia={competencia} rotulo={rotuloCompetencia(competencia, true)} jaFechado={fechadoAtual} />
+          <FecharMes competencia={competencia} rotulo={rotuloCompetencia(competencia, true)} jaFechado={fechadoAtual} semDados={semDadosNoMes} />
         </div>
       </div>
 
-      <div className="flex gap-2 rounded-lg border border-atencao/20 bg-atencao-claro px-3 py-2.5 text-xs sm:text-sm text-atencao-texto" data-aviso-gestao>
-        <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
-        <p>{AVISO_GESTAO} Os percentuais de encargos devem ser conferidos com o contador.</p>
-      </div>
-
+      {semDadosNoMes ? (
+        // FIN-101: o mês sem dados é um vazio só (antes: 4 indicadores em zero, gráfico tracejado e dois "Sem dados.")
+        <section className="rounded-card bg-white border border-surface-border px-6 py-10 text-center space-y-3" data-vazio-custo>
+          <Users className="w-8 h-8 mx-auto text-ink-subtle" aria-hidden />
+          <p className="text-sm font-medium text-ink">
+            {linhas.length ? "Nenhum colaborador com salário ou dados de folha." : "Nenhum colaborador ativo."}
+          </p>
+          <p className="text-sm text-ink-muted">
+            {linhas.length ? "Preencha os salários na ficha de cada um ou importe uma planilha para ver o custo do mês." : "Cadastre os colaboradores ou importe uma planilha para ver o custo do mês."}
+          </p>
+          <div className="flex flex-wrap justify-center gap-2 pt-1">
+            <Link href={pendentes[0] ? `/financeiro/custo-pessoal/colaborador/${pendentes[0].id}` : "/colaboradores/novo"}
+              className="btn-primary inline-flex items-center gap-1.5 text-sm" data-acao="preencher-salarios">
+              <BadgeDollarSign className="w-4 h-4" aria-hidden /> {linhas.length ? "Preencher salários" : "Cadastrar colaborador"}
+            </Link>
+            <Link href="/financeiro/custo-pessoal/importar" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-acao="importar-vazio">
+              <FileSpreadsheet className="w-4 h-4" aria-hidden /> Importar planilha
+            </Link>
+          </div>
+        </section>
+      ) : (
+      <>
       {/* Indicadores */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Indicador titulo="Folha do mês (com encargos)" valor={formatarMoeda(total)} detalhe={`${plural(comDados.length, "colaborador", "colaboradores")} com dados`} icone={BadgeDollarSign} />
@@ -141,6 +161,8 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
         <Distribuicao titulo="Por função / cargo" itens={porFuncao} total={total} />
         <Distribuicao titulo="Por equipe" itens={porEquipe} total={total} />
       </div>
+      </>
+      )}
 
       {/* Por colaborador — tabela da casa: colunas escolhíveis, cartões no celular; busca no padrão das listas */}
       <ListaUrl chave="custo-pessoal" paramBusca="q" qAtual={busca}>
@@ -206,18 +228,20 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
               </>
             }
             colunas={[
-              // A numeração (1, 2, 3…) da lista mostrada: coluna de serviço, sempre visível e presa com o nome ao rolar
+              // A numeração (1, 2, 3…) da lista mostrada (anotação do dono, 30/11): coluna de serviço, sempre visível e presa
+              // com o nome ao rolar. FIN-102: colunas mais estreitas, para em 1366 caberem todas, até "Lançamentos". Tirar a
+              // numeração fica como proposta ao Edione (foi pedido dele).
               { id: "n", titulo: "Número da linha", semTitulo: true, fixa: true, largura: 44, alinhar: "direita" },
-              { id: "nome", titulo: "Colaborador", minimo: 200, obrigatoria: true, classe: "truncate" },
-              { id: "contrato", titulo: "Contrato", largura: 130 },
-              { id: "base", titulo: "Base", alinhar: "direita", largura: 110 },
-              { id: "adicionais", titulo: "Adicionais, HE e bônus", alinhar: "direita", largura: 172 },
-              { id: "encargos", titulo: "Encargos", alinhar: "direita", largura: 110 },
-              { id: "beneficios", titulo: "Benefícios", alinhar: "direita", largura: 110 },
-              { id: "descontos", titulo: "Descontos", alinhar: "direita", largura: 110, oculta: true },
+              { id: "nome", titulo: "Colaborador", minimo: 180, obrigatoria: true, classe: "truncate" },
+              { id: "contrato", titulo: "Contrato", largura: 84 },
+              { id: "base", titulo: "Base", alinhar: "direita", largura: 108 },
+              { id: "adicionais", titulo: "Adicionais", dica: "Adicionais, horas extras e bônus do mês", alinhar: "direita", largura: 112 },
+              { id: "encargos", titulo: "Encargos", alinhar: "direita", largura: 108 },
+              { id: "beneficios", titulo: "Benefícios", alinhar: "direita", largura: 108 },
+              { id: "descontos", titulo: "Descontos", alinhar: "direita", largura: 104, oculta: true },
               { id: "total", titulo: "Custo total", alinhar: "direita", largura: 120, obrigatoria: true },
-              { id: "hora", titulo: "Custo-hora", alinhar: "direita", largura: 110 },
-              { id: "lancamentos", titulo: "Lançamentos do mês", largura: 160 },
+              { id: "hora", titulo: "Custo-hora", alinhar: "direita", largura: 100 },
+              { id: "lancamentos", titulo: "Lançamentos", dica: "Lançamentos do mês: hora extra, bônus e desconto", largura: 120 },
             ]}
             linhas={naLista.map((l, i) => ({
               id: l.id,
