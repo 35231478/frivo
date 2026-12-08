@@ -24,6 +24,13 @@ const DIA = 86_400_000;
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
+// Salvar a integração completa registra o aviso de pagamento no banco: aqui nunca sai para a rede (no CI a
+// chamada ao Inter ficava sem resposta e o teste estourava os 90 s)
+const registroNoBanco = vi.hoisted(() => ({ urls: [] as string[] }));
+vi.mock("@/lib/inter-api", async (orig) => ({
+  ...(await orig<typeof import("@/lib/inter-api")>()),
+  configurarWebhookInter: vi.fn(async (_empresaId: string, url: string) => { registroNoBanco.urls.push(url); }),
+}));
 
 /** Hoje: 15/11/2026 em Brasília */
 const AGORA = new Date("2026-11-15T15:00:00.000Z");
@@ -148,6 +155,7 @@ describe.skipIf(!URL_PG)("Certificado do banco — rotas e painel (PostgreSQL re
     expect(r.json.erro).toBe("A chave privada não é a deste certificado: envie o par gerado junto no banco.");
 
     expect((await salvar({ ativo: true, clientId: "id", clientSecret: "s", certificado: a.cert, chavePrivada: a.chave })).status).toBe(200);
+    expect(registroNoBanco.urls).toHaveLength(1);
     // Só a chave de outro par, depois: recusa (confere com o certificado salvo)
     expect((await salvar({ chavePrivada: b.chave })).json.erro).toBe("A chave privada não é a deste certificado: envie o par gerado junto no banco.");
 
