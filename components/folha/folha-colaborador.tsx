@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Info, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
+import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -13,6 +14,7 @@ import {
   ADICIONAIS, ADICIONAL_LABEL, AVISO_GESTAO, REGIMES, REGIME_LABEL, calcularCusto, horasDoMes,
   type Adicional, type ItemEncargo, type Regime,
 } from "@/lib/folha/calculo";
+import { nomeModelo } from "@/lib/folha/nome-modelo";
 import { lerValor } from "@/lib/folha/validacao";
 import { formatarMoeda } from "@/lib/utils";
 
@@ -33,7 +35,16 @@ type Estado = Record<CampoValor, string> & {
   descontosDescricao: string; observacoes: string;
 };
 
-const paraTexto = (v: unknown) => (v == null ? "" : String(v).replace(".", ","));
+/**
+ * FIN-100 e FIN-107: o aviso de "ferramenta de gestão" e as dicas que ficavam embaixo dos campos (onde mudar os
+ * percentuais, como entram as horas e as horas extras) moram na (i) do resumo, e não em faixa ou rodapé de campo.
+ */
+const AJUDA_CUSTO = "Os encargos usam os percentuais do modelo escolhido (Financeiro › Custo de pessoal › Encargos). "
+  + "As horas pagas no mês dão o custo-hora (CLT de 44 horas por semana = 220 horas). "
+  + "As horas extras daqui são uma estimativa mensal digitada à mão; as do mês entram em Lançamentos do mês. "
+  + AVISO_GESTAO;
+
+const paraTexto =(v: unknown) => (v == null ? "" : String(v).replace(".", ","));
 const valorNum = (s: string) => { const v = lerValor(s); return v == null || Number.isNaN(v) ? null : v; };
 
 export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
@@ -131,11 +142,6 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
 
   return (
     <div className="space-y-6" data-secao="folha">
-      <div className="flex gap-2 rounded-lg border border-atencao/20 bg-atencao-claro px-3 py-2.5 text-xs text-atencao-texto">
-        <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
-        <p>{AVISO_GESTAO}</p>
-      </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-6 items-start">
         <div className="space-y-8 min-w-0">
           <FormSection title="Contrato e salário">
@@ -145,14 +151,14 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
                   {REGIMES.map((r) => <option key={r} value={r}>{REGIME_LABEL[r]}</option>)}
                 </Select>
               </FormField>
-              <FormField label="Modelo de encargos" hint="Percentuais em Financeiro → Custo de pessoal → Encargos">
+              <FormField label="Modelo de encargos">
                 <Select value={e.modeloEncargosId} aria-label="Modelo de encargos" onChange={(ev) => set("modeloEncargosId", ev.target.value)}>
-                  <option value="">Padrão do tipo{padrao ? `: ${padrao.nome}` : ""}</option>
+                  <option value="">Padrão do tipo{padrao ? `: ${nomeModelo(padrao.nome)}` : ""}</option>
                   {opcoesModelo.filter((o) => !o.avulso).map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
                 </Select>
                 {escolhido && !escolhido.ativo && (
                   <p className="text-xs text-atencao-texto mt-1" data-aviso-modelo-inativo>
-                    “{escolhido.nome}” está inativo: o custo está sendo calculado pelo padrão{padrao ? ` (“${padrao.nome}”)` : ""}. Escolha outro modelo ou reative-o.
+                    “{nomeModelo(escolhido.nome)}” está inativo: o custo está sendo calculado pelo padrão{padrao ? ` (“${nomeModelo(padrao.nome)}”)` : ""}. Escolha outro modelo ou reative-o.
                   </p>
                 )}
               </FormField>
@@ -161,12 +167,12 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
               <FormGrid cols={3}>
                 {campo("valorDiaria", "Valor da diária", { prefixo: "R$" })}
                 {campo("diasMes", "Dias no mês", { placeholder: "22" })}
-                {campo("horasMes", "Horas no mês", { placeholder: String(horasDoMes({ regime: "DIARISTA", diasMes: valorNum(e.diasMes) })), hint: "Para o custo-hora" })}
+                {campo("horasMes", "Horas no mês", { placeholder: String(horasDoMes({ regime: "DIARISTA", diasMes: valorNum(e.diasMes) })) })}
               </FormGrid>
             ) : (
               <FormGrid>
                 {campo("salario", e.regime === "CLT" ? "Salário-base mensal" : "Valor mensal (base)", { prefixo: "R$" })}
-                {campo("horasMes", "Horas pagas no mês", { placeholder: "220", hint: "Para o custo-hora (CLT 44h/semana = 220h)" })}
+                {campo("horasMes", "Horas pagas no mês", { placeholder: "220" })}
               </FormGrid>
             )}
           </FormSection>
@@ -184,7 +190,7 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
             {e.adicionalTipo === "INSALUBRIDADE" && (
               <p className="text-xs text-ink-muted -mt-2">Insalubridade sobre o salário mínimo: informe o valor fixo em R$.</p>
             )}
-            <FormGrid>{campo("horasExtrasValor", "Horas extras (estimativa mensal)", { prefixo: "R$", hint: "Manual por enquanto (sem integração com ponto)" })}</FormGrid>
+            <FormGrid>{campo("horasExtrasValor", "Horas extras (estimativa mensal)", { prefixo: "R$" })}</FormGrid>
           </FormSection>
 
           <FormSection title="Benefícios (custo mensal da empresa)">
@@ -217,7 +223,9 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
         </div>
 
         <aside className="lg:sticky lg:top-4 rounded-card border border-surface-border bg-surface-alt/60 p-4 text-sm space-y-1.5" data-resumo-custo>
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">Custo mensal estimado</p>
+          <p className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
+            Custo mensal estimado <Dica rotulo="Custo mensal estimado" lado="esquerda" texto={AJUDA_CUSTO} />
+          </p>
           {linhaResumo(diarista ? "Base (diárias)" : "Salário/base", custo.base)}
           {custo.adicional > 0 && linhaResumo(ADICIONAL_LABEL[e.adicionalTipo], custo.adicional)}
           {custo.horasExtras > 0 && linhaResumo("Horas extras", custo.horasExtras)}
@@ -231,7 +239,7 @@ export function FolhaColaborador({ colaboradorId }: { colaboradorId: string }) {
           </div>
           {modelo && custo.encargosItens.length > 0 && (
             <details className="pt-2 text-xs text-ink-muted">
-              <summary className="cursor-pointer">Encargos: {modelo.nome}</summary>
+              <summary className="cursor-pointer">Encargos: {nomeModelo(modelo.nome)}</summary>
               <ul className="mt-1 space-y-0.5">
                 {custo.encargosItens.map((i) => <li key={i.nome} className="flex justify-between gap-2"><span>{i.nome} ({i.percentual.toLocaleString("pt-BR")}%)</span><span className="tabular-nums">{formatarMoeda(i.valor)}</span></li>)}
               </ul>
