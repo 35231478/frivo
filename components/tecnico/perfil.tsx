@@ -114,6 +114,7 @@ export const ROTULO_OPERACAO: Record<string, string> = {
   primeiroAcesso: "Primeiro acesso",
   recado: "Recado para a próxima equipe",
   fotosVeiculo: "Fotos do veículo",
+  minhaAssinatura: "Minha assinatura",
 };
 
 const TITULO_SECAO: Record<SecaoPerfil, string> = {
