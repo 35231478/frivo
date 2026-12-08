@@ -198,6 +198,49 @@ describe("Atendimento anterior", () => {
       expect($("[data-atendimento-anterior]")).toBeNull();
     }
   });
+
+  it("P-08: a anterior de OUTRA OS da unidade leva o número dela no cartão e no detalhe, com o recado; sem 'Falar com quem atendeu' (a conversa é desta OS)", async () => {
+    continuidade = comAnterior({ anterior: { ...ANTERIOR, outraOs: "OS-0907", souEu: false } });
+    await abrir();
+    expect($("[data-atendimento-anterior]")!.getAttribute("data-atendimento-anterior")).toBe("anterior");
+    // o número e quem fez, separados por peso (o número em negrito, na frente)
+    const quem = $("[data-quem-anterior]")!;
+    expect([...quem.children].map((s) => texto(s))).toEqual(["OS-0907", "Equipe B"]);
+    expect(quem.firstElementChild!.hasAttribute("data-outra-os")).toBe(true);
+    expect(quem.firstElementChild!.className).toContain("font-semibold");
+    expect(texto($("[data-quem-anterior]"))).not.toContain("·");
+    expect(texto($("[data-texto-anterior]"))).toBe("Recado: Falta o Split Copa; chave com o zelador");
+    await clicar($("[data-abrir-anterior]"));
+    const d = $("[data-detalhe-anterior]")!;
+    expect(texto(d.querySelector("[data-os-anterior] p"))).toBe("OS");
+    expect(texto(d.querySelector("[data-os-anterior] div"))).toBe("OS-0907");
+    // o número vem antes da atividade
+    expect(d.querySelector("[data-os-anterior]")!.nextElementSibling!.hasAttribute("data-atividade-anterior")).toBe(true);
+    expect(texto(d.querySelector("[data-atividade-anterior] div"))).toBe("Preventiva de novembro");
+    expect(texto(d.querySelector("[data-recado-anterior]"))).toContain("Recado para a próxima equipe, Beto Lima");
+    expect($("[data-falar-com-quem-atendeu]")).toBeNull();
+    // a anterior da MESMA OS (sem o campo): sem número e com o botão, como antes
+    if (root) act(() => root!.unmount()); caixa.remove(); document.body.innerHTML = "";
+    continuidade = comAnterior();
+    await abrir();
+    expect($("[data-outra-os]")).toBeNull();
+    await clicar($("[data-abrir-anterior]"));
+    expect($("[data-os-anterior]")).toBeNull();
+    expect($("[data-falar-com-quem-atendeu]")).toBeTruthy();
+  });
+
+  it("P-08: com o recado da visita anterior desta atividade, a linha de cima é a da visita (sem o número da outra OS) e o botão da conversa fica", async () => {
+    continuidade = comAnterior({
+      anterior: { ...ANTERIOR, outraOs: "OS-0907" },
+      recado: { recado: "Voltar com a escada grande", recadoPor: "Ana Souza", recadoEm: "2026-12-06T13:00:00.000Z" },
+    });
+    await abrir();
+    expect(texto($("[data-quem-anterior]"))).toBe("Ana Souza");
+    expect($("[data-outra-os]")).toBeNull();
+    await clicar($("[data-abrir-anterior]"));
+    expect(texto($("[data-os-anterior] div"))).toBe("OS-0907");
+    expect($("[data-falar-com-quem-atendeu]")).toBeTruthy();
+  });
 });
 
 describe("o equipamento já feito em outra atividade da OS", () => {

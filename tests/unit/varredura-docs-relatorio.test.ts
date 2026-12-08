@@ -39,7 +39,8 @@ const base = (mudar: Partial<RelatorioDocumentoProps> = {}): RelatorioDocumentoP
 const html = (p: RelatorioDocumentoProps) => renderToStaticMarkup(createElement(RelatorioDocumento, p));
 const secaoTecnica = (h: string) => {
   const i = h.indexOf("data-secao-relatorio-tecnico");
-  return i < 0 ? "" : h.slice(i, h.indexOf("Emitido em"));
+  // até o rodapé (DOC-09: o "Emitido em" agora está no cabeçalho, antes da seção)
+  return i < 0 ? "" : h.slice(i, h.indexOf("data-rodape-documento", i));
 };
 
 describe("DOC-33: cards de atividade com os blocos de equipamento", () => {

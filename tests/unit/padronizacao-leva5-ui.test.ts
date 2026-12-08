@@ -394,7 +394,7 @@ describe("Leva 5 — calendário: permissão nos botões que gravam", () => {
     await clicar($('[data-opcao-equipe="eq1"]') ?? botao("Equipe Azul"));
     await digitar($("textarea"), "Limpeza dos filtros");
     await clicar(botao("Criar OS"));
-    expect(await toasts()).toEqual([["OS OS-900 criada em 17/11/2026.", "sucesso"]]);
+    expect(await toasts()).toEqual([["OS-900 criada em 17/11/2026.", "sucesso"]]);
   });
 
   it("a sugestão também aparece no diálogo do calendário, e com histórico fino não aparece", async () => {

@@ -1,6 +1,9 @@
 import { formatarData, nomeMes, TITULO_RELATORIO } from "@/lib/utils";
-import { AssinaturaRt, CabecalhoEmpresa, DadosClienteContrato, EquipamentosTabela, type EmpresaInfo, type ClienteInfo, type ContratoInfo, type EquipamentoInfo } from "./cabecalho-relatorio";
+import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
+import { AssinaturaRt, DadosClienteContrato, EquipamentosTabela, type EmpresaInfo, type ClienteInfo, type ContratoInfo, type EquipamentoInfo } from "./cabecalho-relatorio";
 import { SecaoAtividade, type AtividadeSecao } from "./secao-atividade";
+import { BlocosEquipamentos, SecaoAdicionais, SecaoFotosServico } from "./relatorio-os-documento";
+import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
 import { nomesTecnicosAtividade, textoTecnicosDaOs } from "@/lib/atividade-equipe";
 import { rtDoRelatorio, type PmocDaOs } from "@/lib/pmoc-rt-relatorio";
 import { horasReais, minutosRegistrados, textoPeriodoExecucao } from "@/lib/relatorio-os/horas";
@@ -10,9 +13,16 @@ export interface RelatorioGeralDocumentoProps {
   empresa: EmpresaInfo;
   os: { numero: string; criadoEm: Date | string; dataConclusao?: Date | string | null; observacoes?: string | null; cliente: ClienteInfo; contrato?: ContratoInfo | null; pmoc?: PmocDaOs | null; unidade?: { nome: string } | null; atividades: AtividadeSecao[] };
   equipamentos: EquipamentoInfo[];
+  /**
+   * DOC-40: os blocos dos equipamentos ATENDIDOS (checklist, fotos de antes e depois, observação), como no relatório do
+   * link; sem eles, a tabela simples. Os adicionais e as fotos do serviço vêm junto.
+   */
+  blocos?: BlocoEquipamento[] | null;
+  adicionais?: AdicionalRelatorio[];
+  fotosServico?: FotoRelatorio[];
 }
 
-export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos }: RelatorioGeralDocumentoProps) {
+export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos, blocos, adicionais = [], fotosServico = [] }: RelatorioGeralDocumentoProps) {
   // Todos os técnicos das atividades (responsáveis e membros das equipes)
   const tecnicos = [...new Set(os.atividades.flatMap((a) => nomesTecnicosAtividade(a)))];
   // PJ4.2 (decisão 8): com as especialidades, quando a empresa mostra (o carregador já as tirou se não mostra)
@@ -28,7 +38,9 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos }
   return (
     <div className="bg-white text-ink">
       {/* PÁGINA 1 — CAPA / RESUMO */}
-      <CabecalhoEmpresa empresa={empresa} titulo={TITULO_RELATORIO[relatorio.tipo] ?? "RELATÓRIO DE MANUTENÇÃO"} numero={relatorio.numero} subtitulo={`Ref.: ${nomeMes(relatorio.mesReferencia)}/${relatorio.anoReferencia}`} />
+      <CabecalhoDocumento empresa={empresa} rotulo="Relatório" numero={relatorio.numero} titulo={TITULO_RELATORIO[relatorio.tipo] ?? "Relatório de manutenção"} emitidoEm={relatorio.criadoEm}>
+        <p className="text-xs text-ink-muted">Ref.: {nomeMes(relatorio.mesReferencia)}/{relatorio.anoReferencia}</p>
+      </CabecalhoDocumento>
 
       <DadosClienteContrato cliente={os.cliente} contrato={os.contrato} pmoc={os.pmoc} />
 
@@ -51,7 +63,9 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos }
         </div>
       </div>
 
-      <EquipamentosTabela equipamentos={equipamentos} unidadeNome={os.unidade?.nome} />
+      {blocos ? <BlocosEquipamentos blocos={blocos} /> : <EquipamentosTabela equipamentos={equipamentos} unidadeNome={os.unidade?.nome} />}
+      <SecaoAdicionais adicionais={adicionais} fotos interna={false} />
+      <SecaoFotosServico fotos={fotosServico} />
 
       {/* UMA SEÇÃO POR ATIVIDADE — DOC-43: sem quebra de página forçada (uma folha por atividade gastava papel) */}
       {os.atividades.map((a, i) => (
@@ -89,11 +103,12 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos }
             <p className="text-xs text-ink-subtle">Cliente</p>
           </div>
         </div>
-
-        <p className="text-right text-xs text-ink-subtle mt-8">
-          Conclusão: {os.dataConclusao ? formatarData(os.dataConclusao, "dd/MM/yyyy 'às' HH:mm") : "—"} · {empresa.nomeFantasia ?? empresa.nome} · Frivo
-        </p>
       </div>
+
+      {/* DOC-09: o rodapé único */}
+      <RodapeDocumento empresa={empresa}>
+        Conclusão: {os.dataConclusao ? formatarData(os.dataConclusao, "dd/MM/yyyy 'às' HH:mm") : "—"} · Documento eletrônico · Frivo
+      </RodapeDocumento>
     </div>
   );
 }
