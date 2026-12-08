@@ -208,7 +208,8 @@ describe("T2 (13): as abas vêm do tipo de OS", () => {
     expect($("[data-avancar-etapa=checklist]")).toBeTruthy();
     await clicar($("[data-avancar-etapa=checklist]"));
     // a observação do equipamento fecha o checklist (a última etapa); não há "Continuar"
-    expect(texto($("[data-painel-etapa=checklist]"))).toContain("Observação do equipamento");
+    // g3-12: um rótulo só ("Observação (opcional)"), sem o título "Observação do equipamento" em cima
+    expect(texto($("[data-painel-etapa=checklist] [data-secao=observacao-equipamento] label"))).toBe("Observação (opcional)");
     expect($("[data-avancar-etapa]")).toBeNull();
     // sem a aba Materiais no tipo, o ⋯ não oferece materiais do equipamento
     await clicar($("[data-mais-acoes-equipamento]"));
@@ -228,13 +229,13 @@ describe("T2 (13): as abas vêm do tipo de OS", () => {
     tipoOs = { ...HIGIENIZACAO, etapasEquipamento: "ANTES_DEPOIS_ABAS" };
     await abrir();
     expect($$("[data-etapa]").map((b) => b.getAttribute("data-etapa"))).toEqual(["antes", "checklist", "depois"]);
-    expect(texto($("[data-painel-etapa=depois]"))).toContain("Observação do equipamento");
+    expect(texto($("[data-painel-etapa=depois] [data-secao=observacao-equipamento] label"))).toBe("Observação (opcional)");
     act(() => root!.unmount()); root = null; caixa.remove();
     // A1: o padrão de fábrica é o antes e depois automático (uma câmera; a observação fica no fim do checklist)
     tipoOs = HIGIENIZACAO;
     await abrir();
     expect($$("[data-etapa]").map((b) => b.getAttribute("data-etapa"))).toEqual(["antesDepois", "checklist"]);
-    expect(texto($("[data-painel-etapa=checklist]"))).toContain("Observação do equipamento");
+    expect(texto($("[data-painel-etapa=checklist] [data-secao=observacao-equipamento] label"))).toBe("Observação (opcional)");
     act(() => root!.unmount()); root = null; caixa.remove();
     tipoOs = null;
     await abrir(null);

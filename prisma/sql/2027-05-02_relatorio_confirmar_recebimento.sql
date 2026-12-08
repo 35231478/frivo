@@ -1,0 +1,21 @@
+-- R14 (aprovado pelo Edione em 07/12): "CONFIRMAR RECEBIMENTO" NO LINK DO RELATÓRIO que o cliente recebe.
+--
+--   "configuracoes"."relatorio_confirmar_recebimento"  BOOLEAN NOT NULL DEFAULT true. Ligada, o link do relatório da
+--                                                      atividade mostra o botão enquanto o aceite da OS concluída está
+--                                                      pendente. Desligada, o botão some (o link de confirmação de
+--                                                      sempre continua). Por empresa; nasce LIGADA, como foi aprovado.
+--
+-- Não há tabela nova: a confirmação grava no aceite que já existe ("os_aceites", docs/os-aceite-cliente.md).
+--
+-- ADITIVO e IDEMPOTENTE (pode rodar mais de uma vez). Nenhum UPDATE, nenhum DELETE, nenhum INSERT, nenhum enum.
+-- As empresas que já existem ficam com a opção ligada pelo DEFAULT da coluna. Não usa `prisma migrate`.
+--
+-- Conferência ANTES (a coluna ainda não existe: dá 0):
+--   SELECT count(*) FROM information_schema.columns WHERE table_name = 'configuracoes' AND column_name = 'relatorio_confirmar_recebimento';
+--
+-- Conferência DEPOIS (todas ligadas):
+--   SELECT relatorio_confirmar_recebimento, count(*) FROM configuracoes GROUP BY 1;
+--
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/sql/2027-05-02_relatorio_confirmar_recebimento.sql
+
+ALTER TABLE "configuracoes" ADD COLUMN IF NOT EXISTS "relatorio_confirmar_recebimento" BOOLEAN NOT NULL DEFAULT true;

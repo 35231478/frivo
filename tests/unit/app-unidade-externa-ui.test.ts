@@ -258,7 +258,8 @@ describe("a evaporadora, sem sinal", () => {
     // o formulário volta ao cadastro (nada mudou nele) e a sugestão fica à parte
     expect($<HTMLInputElement>("[data-externa-local]")!.value).toBe("");
     expect($<HTMLButtonElement>("[data-salvar-externa]")!.disabled).toBe(true);
-    expect(texto($("[data-externa-sugerida] p"))).toBe("SugestãoA conferir");
+    expect(texto($("[data-externa-sugerida] p"))).toBe("Sugestão enviada, aguardando o escritório");
+    expect($("[data-externa-sugerida] p")!.className).not.toMatch(/atencao/);
     expect($$("[data-externa-sugerida] [data-sugerido]").map((l) => texto(l))).toEqual(["Tensão: 220 V", "Local: Telhado"]);
   });
 

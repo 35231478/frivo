@@ -120,7 +120,7 @@ describe("D8: copiar o link do rascunho só copia", () => {
     } finally {
       if (href) Object.defineProperty(window, "location", href);
     }
-    expect(chamadas).toEqual([{ url: "/api/medicoes/m1/acao", metodo: "POST", corpo: { acao: "ENVIAR" } }]);
+    expect(chamadas).toEqual([{ url: "/api/medicoes/m1/acao", metodo: "POST", corpo: { acao: "ENVIAR", canal: "email" } }]);
     expect(avisos.lista).toEqual([["Medição enviada para aprovação.", "sucesso"]]);
   });
 });
@@ -166,6 +166,14 @@ describe("D9: excluir o rascunho", () => {
     expect(txt(caixa)).toContain("Esta medição já tem nota fiscal. Cancele em vez de excluir.");
     expect(avisos.lista).toEqual([]);
     expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it("FIN-45: o rascunho que se exclui mostra só Excluir (sem Cancelar ao lado); os botões de envio sem abreviação", async () => {
+    await montar({ status: "RASCUNHO" });
+    expect($("[data-excluir-medicao]")).not.toBeNull();
+    expect($("[data-cancelar-medicao]")).toBeNull();
+    expect(txt($("[data-enviar-email]"))).toBe("Enviar por e-mail");
+    expect(txt($("[data-enviar-whatsapp]"))).toBe("Enviar por WhatsApp");
   });
 
   it("só no rascunho, e só para quem tem Financeiro › medições", async () => {

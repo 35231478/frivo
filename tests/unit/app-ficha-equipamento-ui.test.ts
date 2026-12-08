@@ -182,8 +182,11 @@ describe("a ficha completa, sem sinal (o retrato da OS do dia)", () => {
     ajustar = comEquip({ garantiaAte: `${ANO + 2}-01-01T00:00:00.000Z` });
     await abrirFicha();
     const l = Object.fromEntries(linhas("[data-ficha-tecnicos]"));
-    expect(l).toMatchObject({ fluido: "R-410A", tensao: "220 V", potencia: "falta", fase: "Monofásico", corrente: "5 A", fabricacao: "2017", instalacao: "falta", serie: "SER-A" });
-    expect($$('[data-ficha-tecnicos] [data-falta]').map((x) => x.getAttribute("data-ficha-linha"))).toEqual(["potencia", "instalacao"]);
+    // g3-33: só as preenchidas e, no fim, UMA linha com o que falta
+    expect(l).toMatchObject({ fluido: "R-410A", tensao: "220 V", fase: "Monofásico", corrente: "5 A", fabricacao: "2017", serie: "SER-A", falta: "potência, instalação" });
+    expect([l.potencia, l.instalacao]).toEqual([undefined, undefined]);
+    expect(linhas("[data-ficha-tecnicos]").at(-1)![0]).toBe("falta");
+    expect($('[data-ficha-tecnicos] [data-ficha-linha="falta"]')!.getAttribute("data-faltam")).toBe("potencia instalacao");
     expect(l.garantia).toBeUndefined();
     expect($("[data-ficha-selos] [data-garantia]")).toBeTruthy();
     // a série está preenchida: sem "Ler etiqueta"
@@ -193,7 +196,8 @@ describe("a ficha completa, sem sinal (o retrato da OS do dia)", () => {
   it("série que falta: 'Ler etiqueta' abre o leitor único; com a OS concluída (só leitura), não aparece", async () => {
     ajustar = comEquip({ numeroSerie: null });
     await abrirFicha();
-    expect(Object.fromEntries(linhas("[data-ficha-tecnicos]")).serie).toBe("falta");
+    expect(Object.fromEntries(linhas("[data-ficha-tecnicos]")).serie).toBeUndefined();
+    expect(Object.fromEntries(linhas("[data-ficha-tecnicos]")).falta).toMatch(/^nº de série(, |$)/);
     await clicar($("[data-ficha-ler-etiqueta]"));
     expect($("[data-scanner-falso-caixa]")).toBeTruthy();
     act(() => root.unmount()); caixa.remove(); root = undefined as unknown as Root;
@@ -211,6 +215,11 @@ describe("a ficha completa, sem sinal (o retrato da OS do dia)", () => {
     await clicar($("[data-ficha-abrir-externa]"));
     expect($('[data-ficha-leitura="cond1"]')).toBeTruthy();
     expect(texto($("[data-ficha-sala]"))).toBe("Telhado");
+    // g3-32: a condensadora É a unidade externa: a seção mostra as evaporadoras ligadas a ela
+    expect(texto($("[data-ficha-externa] h3"))).toBe("Evaporadoras ligadas");
+    expect($("[data-ficha-sem-externa]")).toBeNull();
+    expect($$("[data-ficha-evaporadora]").map((l) => l.getAttribute("data-ficha-evaporadora"))).toEqual(["eqA"]);
+    expect(texto($('[data-ficha-evaporadora="eqA"] p'))).toBe("Sala 1");
     await clicar($("[data-voltar-tela-interna]"));
     expect($('[data-ficha-leitura="eqA"]')).toBeTruthy();
     // sem a condensadora no aparelho: o bloco diz que existe e o botão não aparece

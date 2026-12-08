@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
-import { ITEM_MENU_OS } from "@/components/tecnico/os-moldura";
+import { ITEM_MENU_OS, PartesDoEquipamento } from "@/components/tecnico/os-moldura";
+import { linhaDoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { semTravessao } from "@/lib/tecnico/linha-os";
 import {
   MOTIVO_TEXTO, destinosParaMover, msgSoResponsavel, nadaLancado, oQueExiste, podeDesvincular, textoOQueExiste,
@@ -148,15 +149,16 @@ export function ModalDesvincular({ x, e, colegas, onFechar, onEscolher }: {
                 <button type="button" disabled={gravando || conflito} data-destino-mover={d.equipamento.id}
                   onClick={() => void escolher({ equipamentoId: e.equipamento.id, modo: "mover", destinoId: d.equipamento.id })}
                   className="w-full text-left px-4 py-3 min-h-[56px] flex items-center gap-3 active:bg-surface-alt disabled:opacity-50 touch-target">
-                  <span className="min-w-0 flex-1 leading-snug">
-                    <span className="block text-base font-semibold text-ink truncate">{semTravessao(d.equipamento.titulo)}</span>
-                    {(d.equipamento.tag || d.equipamento.local) && (
-                      <span className="flex flex-wrap gap-x-3 text-sm text-ink-muted">
-                        {d.equipamento.tag && <span className="font-semibold text-ink">TAG {d.equipamento.tag}</span>}
-                        {d.equipamento.local && <span className="min-w-0 truncate">{d.equipamento.local}</span>}
+                  {/* g3-53: a linha padrão do equipamento (a sala em destaque; o bloco, o tipo, a marca e a TAG embaixo) */}
+                  {(() => {
+                    const l = linhaDoEquipamento(d.equipamento);
+                    return (
+                      <span className="min-w-0 flex-1 leading-snug">
+                        <span className="block text-base font-semibold text-ink truncate">{l.sala}</span>
+                        <span className="block text-sm text-ink-muted break-words"><PartesDoEquipamento l={l} classeTag="text-ink" /></span>
                       </span>
-                    )}
-                  </span>
+                    );
+                  })()}
                   {conflito && <span className="shrink-0 text-sm text-ink-muted" data-conflito-mover>Mesmos itens</span>}
                 </button>
               </li>

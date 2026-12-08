@@ -3,7 +3,7 @@ import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import {
-  cn, formatarData, formatarMoeda, nomeMes,
+  cn, formatarMoeda, nomeMes,
   LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, LABELS_TIPO_MEDICAO,
 } from "@/lib/utils";
 import Link from "next/link";
@@ -89,7 +89,7 @@ export default async function MedicoesPage({
             href="/financeiro/medicoes/nova"
             className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow"
           >
-            <Plus className="w-4 h-4" /> Nova Medição
+            <Plus className="w-4 h-4" /> Nova medição
           </Link>
         </div>
       </div>
@@ -132,7 +132,7 @@ export default async function MedicoesPage({
                             {etiqueta(m)}
                             <span>{m.avulsa ? "Avulsa" : LABELS_TIPO_MEDICAO[m.tipo]}</span>
                             {obras.get(m.id) && <span className="text-acento font-medium" data-obra-medicao={obras.get(m.id)!.numero}>Obra {obras.get(m.id)!.numero}</span>}
-                            <span>· {m.mes ? `${nomeMes(m.mes)}/${m.ano}` : formatarData(m.criadoEm)}</span>
+                            {m.mes && <span>· {nomeMes(m.mes)}/{m.ano}</span>}
                           </div>
                         </Link>
                       </li>
@@ -145,7 +145,7 @@ export default async function MedicoesPage({
                 { id: "cliente", titulo: "Cliente", obrigatoria: true },
                 { id: "tipo", titulo: "Tipo", largura: 128 },
                 { id: "referencia", titulo: "Referência", largura: 120 },
-                { id: "status", titulo: "Status", largura: 144 },
+                { id: "status", titulo: "Situação", largura: 144 },
                 { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
               ]}
               linhas={medicoes.map((m) => {
@@ -170,7 +170,7 @@ export default async function MedicoesPage({
                         ? <Link href={o.href} className="text-xs text-acento hover:underline font-medium" data-obra-medicao={o.numero}>Obra {o.numero}</Link>
                         : <span className="text-xs text-ink-muted" data-obra-medicao={o.numero}>Obra {o.numero}</span>}</span>;
                     })(),
-                    referencia: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{m.mes ? `${nomeMes(m.mes)}/${m.ano}` : formatarData(m.criadoEm)}</span>,
+                    referencia: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{m.mes ? `${nomeMes(m.mes)}/${m.ano}` : "—"}</span>,
                     status: <span className="inline-flex flex-wrap items-center gap-1"><span className={CLASSE_STATUS_MEDICAO[m.status]}>{rotuloStatusMedicao(m, LABELS_STATUS_MEDICAO)}</span>{etiqueta(m)}</span>,
                     valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(Number(m.valorLiquido))}</span>,
                   },

@@ -6,6 +6,8 @@ import { metadataDoLinkComprido } from "@/lib/relatorio-envio/metadata-server";
 import { linkarDocumento, linkarRespostas, refFoto, urlFoto } from "@/lib/relatorio-os/foto-link";
 import { quemAtendeu } from "@/lib/relatorio-os/quem-atendeu";
 import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
+import { confirmacaoNoRelatorio } from "@/lib/relatorio-os/confirmar-recebimento-server";
+import { ConfirmarRecebimento } from "@/components/relatorio/confirmar-recebimento";
 
 export const dynamic = "force-dynamic";
 /** A prévia do link (R2): a empresa assinante, o serviço, o local e a data; sem o token certo, nada */
@@ -30,7 +32,11 @@ export default async function RelatorioAtividadePage({
   const atividade = { ...dados.atividade, respostas: linkarRespostas(dados.atividade.respostas, link) };
   // R1 "Executado por" (versão do cliente; vazio quando a empresa desligou em Impressão da OS). Anotação 07/12: os
   // mesmos executores dão o "Quem atendeu", que sai mesmo com o "Executado por" desligado
-  const executores = await executadoPorDaAtividade(dados.atividade.id, dados.atividade.empresaId);
+  const [executores, confirmacao] = await Promise.all([
+    executadoPorDaAtividade(dados.atividade.id, dados.atividade.empresaId),
+    // R14: "Confirmar recebimento" enquanto o aceite da OS concluída está pendente (o mesmo aceite da OS)
+    confirmacaoNoRelatorio(os.id, dados.atividade.empresaId),
+  ]);
   const executadoPor = await executadoPorConforme(dados.atividade.empresaId, "cliente", async () => executores);
   const quem = {
     pessoas: quemAtendeu(executores, dados.atividade.tecnicoId),
@@ -48,6 +54,7 @@ export default async function RelatorioAtividadePage({
           <AtividadeDocumento empresa={empresa} os={os} atividade={atividade} equipamentos={equipamentos} adicionais={adicionais} fotosServico={fotosServico} numero={numero}
             materiais={dados.materiais} aceite={dados.aceite} executadoPor={executadoPor} conteudo={dados.conteudo} verificacao={dados.verificacao} quemAtendeu={quem} />
         </div>
+        {confirmacao && <ConfirmarRecebimento {...confirmacao} />}
         {/* R4: a entrada para o portal do cliente que já existe (só com o módulo ligado e o portal liberado ao cliente) */}
         <AcoesRelatorioAtividade pdf={pdf} portal={dados.portal ? "/portal" : null} />
       </div>

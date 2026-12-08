@@ -169,10 +169,10 @@ describe("Resumo discreto das retenções (faturamento)", () => {
   it("medição antiga (nada gravado) com serviço que retém: avisa que não foi aplicada; parcial também avisa", () => {
     montarResumo({ sugestao: COM_ISS });
     expect(limpo($("[data-resumo-retencoes] p").textContent)).toContain("Líquido a receber R$ 2.800,00");
-    expect($("[data-nao-aplicadas]").textContent).toBe("Serviço com ISS retido não aplicado. Confira em Editar.");
+    expect($("[data-nao-aplicadas]").textContent).toBe("Serviço com ISS retido não aplicado. Confira em Retenções.");
     act(() => root.unmount()); caixa.remove();
     montarResumo({ sugestao: { retencoes: {}, parciais: ["iss", "ir"], aliquotas: { iss: 5 } } });
-    expect($("[data-parciais]").textContent).toBe("Só parte dos serviços retém ISS retido, IR. Confira em Editar.");
+    expect($("[data-parciais]").textContent).toBe("Só parte dos serviços retém ISS retido, IR. Confira em Retenções.");
   });
 
   it("com produto (fora da nota): retenção sobre a nota, mas o líquido a receber é o da medição inteira", () => {
