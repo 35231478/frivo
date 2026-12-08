@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { AlertCircle, Check, Copy, ExternalLink, Mail, MessageCircle, UserPlus } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -9,6 +8,7 @@ import { toast } from "@/components/ui/avisos";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { TextoTecnicoConferir } from "@/components/os/texto-tecnico-conferir";
 import { copiarTexto } from "@/lib/ui/copiar";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { Destinatario, ResultadoEnvio } from "@/lib/relatorio-envio/server";
 
 interface Conferencia {
@@ -32,6 +32,9 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
   const [resultados, setResultados] = useState<ResultadoEnvio[]>([]);
   // R4: o texto do técnico corrigido aqui recarrega a prévia
   const [versaoPrevia, setVersaoPrevia] = useState(0);
+  // QA-23: marcou o contato na outra aba, "Já marquei, atualizar" relê quem recebe
+  const [versaoDados, setVersaoDados] = useState(0);
+  const podeEditarCliente = usePermissoes().pode("clientes", "editar");
 
   useEffect(() => {
     let vivo = true;
@@ -43,7 +46,7 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
       setMarcados(new Set((d as Conferencia).destinatarios.filter((x) => x.canais.includes("EMAIL")).map((x) => x.contatoId)));
     }).catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
-  }, [url]);
+  }, [url, versaoDados]);
 
   async function pedir(corpo: object) {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
@@ -100,7 +103,9 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
   const porEmail = dados?.destinatarios.filter((d) => d.canais.includes("EMAIL")) ?? [];
   const porWhatsapp = dados?.destinatarios.filter((d) => d.canais.includes("WHATSAPP")) ?? [];
   const semCanal = dados?.destinatarios.filter((d) => !d.canais.length) ?? [];
-  const linkComunicacao = dados ? `/clientes/${dados.clienteId}?aba=comunicacao` : "#";
+  // QA-23: quem edita clientes vai direto à aba Comunicação EM EDIÇÃO (na ficha em consulta a aba é só leitura e
+  // não dava para marcar); abre em outra aba do navegador para esta conferência continuar aqui
+  const linkComunicacao = dados ? `/clientes/${dados.clienteId}${podeEditarCliente ? "/editar" : ""}?aba=comunicacao` : "#";
 
   return (
     <Modal aberto onFechar={onFechar} titulo="Conferir e enviar" tamanho="xl" folha>
@@ -132,9 +137,15 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
               {dados.destinatarios.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-surface-border p-3 text-sm text-ink-muted space-y-2" data-sem-destinatario>
                   <p>{dados.clienteNome} não tem contato marcado para receber relatório.</p>
-                  <Link href={linkComunicacao} className="inline-flex items-center gap-1 font-medium text-primary-600 hover:text-primary-700" data-marcar-contato>
-                    <UserPlus className="w-4 h-4" aria-hidden /> Marcar na aba Comunicação
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <a href={linkComunicacao} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary-600 hover:text-primary-700" data-marcar-contato>
+                      <UserPlus className="w-4 h-4" aria-hidden /> {podeEditarCliente ? "Marcar contato do cliente" : "Ver contatos do cliente"} <ExternalLink className="w-3 h-3" aria-hidden />
+                    </a>
+                    <button type="button" onClick={() => setVersaoDados((v) => v + 1)} className="font-medium text-primary-600 hover:text-primary-700" data-recarregar-destinatarios>
+                      Já marquei, atualizar
+                    </button>
+                  </div>
+                  {!podeEditarCliente && <p className="text-xs" data-sem-permissao-cliente>Para marcar, peça a quem edita clientes.</p>}
                 </div>
               ) : (
                 <>
@@ -170,7 +181,7 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
                   )}
                   {semCanal.length > 0 && (
                     <p className="text-xs text-ink-muted" data-sem-canal>
-                      Sem e-mail ou WhatsApp para o canal marcado: {semCanal.map((d) => d.nome).join(", ")}. <Link href={linkComunicacao} className="text-primary-600 hover:text-primary-700">Ajustar no cliente</Link>
+                      Sem e-mail ou WhatsApp para o canal marcado: {semCanal.map((d) => d.nome).join(", ")}. <a href={linkComunicacao} target="_blank" rel="noopener noreferrer" className="text-primary-600 hover:text-primary-700">Ajustar no cliente</a>
                     </p>
                   )}
                 </>

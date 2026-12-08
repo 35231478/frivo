@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { partesNovas } from "@/lib/publico/local";
 import { modeloDistinto, nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { acento, corDado, status } from "@/lib/ui/tokens";
 import { notFound } from "next/navigation";
@@ -164,7 +165,8 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
         }
       : null,
     localizacao: cfg.mostrarLocalizacao
-      ? { unidade: equip.unidade?.nome ?? null, local: [equip.setor, equip.localizacao].filter(Boolean).join(" · ") || null }
+      // QA-30: cada nome uma vez ("Matriz · Recepção", não "Matriz · Recepção · Recepção")
+      ? { unidade: equip.unidade?.nome ?? null, local: partesNovas([equip.unidade?.nome], [equip.setor, equip.localizacao]).join(" · ") || null }
       : null,
     historico: historico.map((o) => ({
       id: o.id,

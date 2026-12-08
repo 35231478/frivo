@@ -171,7 +171,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     // Renegociada: nada de receber, cobrar, estornar, perda, cancelar, parcelar, renegociar de novo
     const rec = await receber(a.id, { valor: 10, data: "2026-11-15" });
     expect([rec.status, rec.json.erro]).toEqual([409, "Conta renegociada: receba pelas parcelas da renegociação."]);
-    expect(await chamar("contas-receber/[id]/boleto", "POST", { id: b.id }, { vencimento: "2026-12-01" })).toMatchObject({ status: 400, json: { erro: "Conta renegociada: cobre pelas cobranças da renegociação." } });
+    expect(await chamar("contas-receber/[id]/boleto", "POST", { id: b.id }, { vencimento: "2026-12-01" })).toMatchObject({ status: 400, json: { erro: "Conta renegociada: cobre pelas contas novas da renegociação." } });
     const rid = (await prisma.contaReceberRecebimento.findFirst({ where: { contaReceberId: a.id } })).id;
     expect(await chamar("contas-receber/[id]/recebimentos/estornar", "POST", { id: a.id }, { recebimentoId: rid, motivo: "Errado" })).toMatchObject({ status: 409, json: { erro: "Conta renegociada: desfaça a renegociação antes de estornar." } });
     expect(await chamar("contas-receber/[id]/perda", "POST", { id: b.id }, { motivo: "Faliu" })).toMatchObject({ status: 409, json: { erro: "Conta renegociada: marque a perda nas parcelas da renegociação." } });
@@ -194,7 +194,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     const prevista = await prisma.contaReceber.create({ data: { empresaId: "e1", clienteId: "c1", numero: `CR-2026-9${seq()}`, descricao: "Prevista", valor: 90, status: "PREVISTO" } });
     const vista = (valor: number) => [{ vencimento: "2026-12-20", valor }];
 
-    expect(await renegociar({ contaIds: [ok.id, outroCliente.id], parcelas: vista(500) })).toMatchObject({ status: 409, json: { erro: "Escolha cobranças do mesmo cliente." } });
+    expect(await renegociar({ contaIds: [ok.id, outroCliente.id], parcelas: vista(500) })).toMatchObject({ status: 409, json: { erro: "Escolha contas do mesmo cliente." } });
     expect(await renegociar({ contaIds: [ok.id, comBoleto.id], parcelas: vista(450) })).toMatchObject({ status: 409, json: { erro: `${comBoleto.numero}: Cancele o boleto antes: o cliente ainda consegue pagá-lo.` } });
     expect(await renegociar({ contaIds: [emPerda.id], parcelas: vista(120) })).toMatchObject({ status: 409, json: { erro: `${emPerda.numero}: Conta em perda: reverta a perda antes.` } });
     expect(await renegociar({ contaIds: [recebida.id], parcelas: vista(80) })).toMatchObject({ status: 409, json: { erro: `${recebida.numero}: Conta recebida não se renegocia.` } });

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
+import { FormField, FormGrid } from "@/components/ui/form-field";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { AlertCircle } from "lucide-react";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
@@ -48,9 +48,9 @@ export function CobrancaForm() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ clienteId, descricao, categoriaId: categoriaId || null, valor: Number(valor), dataVencimento: vencimento || null, formaPagamento: forma || null, contaBancariaId: contaBancariaId || null, centroCustoId: centroCustoId || null, observacao: obs || null, ...(parcelado && { parcelas: plano }) }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível criar a cobrança."); return; }
-      // Sucesso é toast (padrão da casa); o erro de validação fica na tela
-      toast(parcelado ? "Cobrança criada em parcelas." : "Cobrança criada.");
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível criar a conta a receber."); return; }
+      // Sucesso é toast (padrão da casa); o erro de validação fica na tela. FIN-01: o objeto é "conta a receber"
+      toast(parcelado ? "Conta a receber criada em parcelas." : "Conta a receber criada.");
       router.push("/financeiro/contas-receber");
       router.refresh();
     } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
@@ -60,7 +60,8 @@ export function CobrancaForm() {
     <div className="space-y-5">
       {erro && <div className="flex items-center gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3"><AlertCircle className="w-4 h-4 shrink-0" /> {erro}</div>}
       <div className="bg-white rounded-card shadow-card border border-surface-border p-5 sm:p-6 space-y-8">
-        <FormSection title="Cobrança">
+        {/* FIN-24: sem o cabeçalho de seção que envolvia o formulário inteiro (o título da página já diz) */}
+        <div className="space-y-5" data-form-conta-receber>
           <FormField label="Cliente" required>
             <ClienteCombobox value={clienteId} onChange={setClienteId} />
           </FormField>
@@ -82,7 +83,7 @@ export function CobrancaForm() {
           </FormGrid>
           <div className="space-y-1.5">
             <p className="text-sm font-medium text-ink flex items-center gap-1" id="rotulo-condicao">
-              Condição <Dica rotulo="Condição" texto="Parcelado: cada parcela vira uma cobrança, com vencimento e boleto próprios." />
+              Condição <Dica rotulo="Condição" texto="Parcelado: cada parcela vira uma conta a receber, com vencimento e boleto próprios." />
             </p>
             <div className="inline-flex rounded-lg border border-surface-border p-0.5 bg-surface-alt" role="radiogroup" aria-labelledby="rotulo-condicao" data-condicao>
               {([["vista", "À vista"], ["parcelado", "Parcelado"]] as const).map(([k, rotulo]) => (
@@ -107,11 +108,11 @@ export function CobrancaForm() {
             </FormField>
           </FormGrid>
           <FormField label="Observação"><Textarea value={obs} onChange={(e) => setObs(e.target.value)} rows={2} /></FormField>
-        </FormSection>
+        </div>
       </div>
       <div className="flex justify-end gap-3">
         <Button variant="secondary" onClick={() => router.back()}>Cancelar</Button>
-        <Button loading={salvando} onClick={salvar}>Criar cobrança</Button>
+        <Button loading={salvando} onClick={salvar}>Criar conta a receber</Button>
       </div>
     </div>
   );

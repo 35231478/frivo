@@ -96,6 +96,7 @@ describe("UX-6: formulário do QR", () => {
     await montarQr();
     await clicar($("[data-abrir-chamado]"));
     await digitar(campo("Seu nome")!, "Visitante");
+    await digitar(campo("Telefone / WhatsApp")!, "(62) 99999-0000"); // QA-25: ao menos um contato
     await digitar(campo("Descreva o problema")!, "Painel apitando sem parar");
 
     // Anexa uma foto (reduzirImagem mockada) e o thumbnail aparece
@@ -117,6 +118,21 @@ describe("UX-6: formulário do QR", () => {
     expect($("[data-confirmacao-qr]")!.textContent).toContain("entra em contato");
     await clicar($("[data-copiar-protocolo]"));
     expect(escreveu).toEqual(["CHM-2026-0042"]);
+  });
+});
+
+describe("QA-25: o chamado pelo QR pede ao menos um contato", () => {
+  it("sem e-mail e sem telefone, não envia e diz o que falta; a dica aparece antes dos campos", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 201, json: async () => ({ chamadoNumero: "CHM-1" }) }));
+    vi.stubGlobal("fetch", fetchMock);
+    await montarQr();
+    await clicar($("[data-abrir-chamado]"));
+    expect($("[data-dica-contato]")!.textContent).toBe("Informe ao menos um contato: e-mail ou telefone.");
+    await digitar(campo("Seu nome")!, "Visitante");
+    await digitar(campo("Descreva o problema")!, "Painel apitando sem parar");
+    await clicar($$('[data-form-qr] button[type="submit"]').at(0));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect($("[data-form-qr]")!.textContent).toContain("Informe um e-mail ou um telefone para a equipe responder.");
   });
 });
 

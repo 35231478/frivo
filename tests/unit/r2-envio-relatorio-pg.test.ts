@@ -197,7 +197,7 @@ describe.skipIf(!URL_PG)("Envio do relatório ao cliente (PostgreSQL real)", () 
       expect(r.json).toMatchObject({ concluida: true, clienteId: "c1", clienteNome: "Hospital Fictício", recebeEmail: true, emailAtivo: true });
       expect(r.json.linkRelatorio).toMatch(/^\/relatorio\/atividade\/os\d+a1\?t=[A-Za-z0-9_-]{43}$/);
       expect(r.json.mensagem).toBe([
-        "Olá, Jorge Lima.", "Segue o relatório do serviço de Clima Total.", "OS OS-1001 · Manutenção Preventiva",
+        "Olá, Jorge Lima.", "Segue o relatório do serviço de Clima Total.", "OS-1001 · Manutenção Preventiva" /* QA-17: sem "OS OS-" */,
         "Local: Bloco B", "Equipamentos atendidos: 1", `${ORIGEM}/r/…`,
       ].join("\n"));
     });

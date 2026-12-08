@@ -32,7 +32,8 @@ export function CampoBoleto({ valor, onChange, valorParcela, vencimentoParcela, 
 
   return (
     <div className="space-y-1" data-campo-boleto={name}>
-      {!compacto && <span className="text-xs font-semibold text-ink">{rotulo}</span>}
+      {/* FIN-37: o mesmo rótulo do FormField (os outros campos do formulário) */}
+      {!compacto && <span className="text-sm font-medium text-ink">{rotulo}</span>}
       <div className="relative">
         <Barcode className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2" />
         <Input value={valor} onChange={(e) => onChange(e.target.value)} inputMode="numeric" autoComplete="off" spellCheck={false}

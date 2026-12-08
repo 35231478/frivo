@@ -1,16 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import { hojeDiaCivil } from "@/lib/fuso";
+import { STATUS_EM_ABERTO, type StatusFinanceiroCalc } from "@/lib/clientes/status-financeiro-regra";
 
 /**
  * Status financeiro calculado dinamicamente a partir das contas a receber
  * vinculadas ao cliente. É um conceito de exibição (3 estados) e NÃO se confunde
  * com o enum `StatusFinanceiro` do banco (que permanece apenas como cache).
+ * A regra pura (o que é "em aberto" e o filtro do banco) fica em lib/clientes/status-financeiro-regra.
  */
-export type StatusFinanceiroCalc = "SEM_HISTORICO" | "ADIMPLENTE" | "INADIMPLENTE";
-
-// Uma parcela é considerada "em aberto" (não paga) quando seu status não é
-// RECEBIDO (paga) nem CANCELADO (não será cobrada).
-const STATUS_EM_ABERTO = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
+export type { StatusFinanceiroCalc };
+export { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
 
 export const LABELS_STATUS_FINANCEIRO_CALC: Record<StatusFinanceiroCalc, string> = {
   SEM_HISTORICO: "Sem histórico financeiro",

@@ -70,7 +70,8 @@ describe.skipIf(!URL_PG)("UX-6 — chamado do QR com foto e origem identificada 
     );
     return { status: res.status, json: await res.json() };
   };
-  const base = { tipo: "CHAMADO", nome: "Visitante", descricao: "Equipamento pingando muito na recepção" };
+  // QA-25: o anônimo informa ao menos um contato (aqui, o telefone)
+  const base = { tipo: "CHAMADO", nome: "Visitante", telefone: "(62) 99999-0000", descricao: "Equipamento pingando muito na recepção" };
 
   it("C2: chamado anônimo COM foto cria a OS com o anexo (validado pelo conteúdo)", async () => {
     const r = await chamar({ ...base, fotos: [foto()] });
@@ -103,6 +104,23 @@ describe.skipIf(!URL_PG)("UX-6 — chamado do QR com foto e origem identificada 
 
     const desconhecido = await chamar({ ...base, email: "ninguem@x.com" }, "10.1.1.5");
     expect((await prisma.ordemServico.findFirst({ where: { chamadoNumero: desconhecido.json.chamadoNumero } })).contatoOrigemId).toBeNull();
+  });
+
+  it("QA-25: anônimo sem e-mail e sem telefone é recusado sem criar OS; o logado no portal não precisa digitar contato", async () => {
+    const antes = await prisma.ordemServico.count();
+    const sem = await chamar({ tipo: "CHAMADO", nome: "Visitante", descricao: "Equipamento pingando muito na recepção" }, "10.1.1.7");
+    expect(sem.status).toBe(400);
+    expect(sem.json).toEqual({ erro: "Informe um e-mail ou um telefone para a equipe responder." });
+    expect(await prisma.ordemServico.count()).toBe(antes);
+    // QA-19: a resposta pública não traz o detalhe do zod
+    const invalido = await chamar({ tipo: "CHAMADO", nome: "V", telefone: "1", descricao: "x" }, "10.1.1.8");
+    expect(invalido.status).toBe(400);
+    expect(Object.keys(invalido.json)).toEqual(["erro"]);
+    sessaoPortal.atual = { user: { id: "ct1", empresaId: "e1", clienteId: "c1", permissoes: { abrirChamados: true } } };
+    try {
+      const logado = await chamar({ tipo: "CHAMADO", nome: "Maria", descricao: "Equipamento pingando muito na recepção" }, "10.1.1.9");
+      expect(logado.status).toBe(201);
+    } finally { sessaoPortal.atual = null; }
   });
 
   it("Y17: contato LOGADO do mesmo cliente segue identificado pela sessão (não pelo e-mail digitado)", async () => {
