@@ -53,6 +53,14 @@ describe("a linha do equipamento", () => {
     expect(linhaDoEquipamento(info("a", { ambiente: "Sala", titulo: "Split Sala 2", descricao: "Split" }) as never).nome).toBe("Split Sala 2");
   });
 
+  it("QA-16 — sala igual ao bloco no cadastro: o texto grande é o equipamento, não o bloco repetido", () => {
+    const l = linhaDoEquipamento(info("a", { setor: "Recepção", ambiente: "recepção" }) as never);
+    expect(l.sala).toBe("Split Hi-Wall, 12.000 BTU/h");
+    expect(l.bloco).toBe("Recepção");
+    expect(textoDaLinha(l)).toBe("Recepção · Springer");
+    expect(textoDaLinha(l, { semBloco: true })).toBe("Springer");
+  });
+
   it("retrato antigo (sem setor e ambiente separados): lê o local 'sala · bloco'", () => {
     expect(salaEBloco({ titulo: "x", descricao: "x", tag: null, local: "Sala 3 · Bloco C", marca: null } as never)).toEqual({ sala: "Sala 3", bloco: "Bloco C" });
   });
@@ -79,13 +87,15 @@ describe("a ordem e os grupos", () => {
   it("item 17: sempre agrupada por bloco (ordem natural); o grupo 'Sem bloco' no fim, ou o único quando não há bloco", () => {
     const g = gruposPorBloco(lista);
     expect(g.map((x) => [x.bloco, x.itens.map((e) => e.equipamento.id)])).toEqual([["Bloco A", ["a1"]], ["Bloco B", ["b2", "b10"]], [null, ["copa"]]]);
-    expect(ROTULO_SEM_BLOCO).toBe("Sem bloco");
+    // Varredura g2-12: "Sem setor", o nome combinado no padrão visual (e o da lista da unidade)
+    expect(ROTULO_SEM_BLOCO).toBe("Sem setor");
     // um bloco só continua agrupado (o cabeçalho com o progresso aparece igual), em ordem natural (Sala 2 antes de 10)
     expect(gruposPorBloco([lista[0], lista[2]]).map((x) => [x.bloco, x.itens.map((e) => e.equipamento.id)])).toEqual([["Bloco B", ["b2", "b10"]]]);
     // a empresa que não usa bloco: um grupo só, "Sem bloco"
     expect(gruposPorBloco([lista[1]]).map((x) => x.bloco)).toEqual([null]);
-    expect(cabecalhoDoBloco("Bloco ADM", 2, 6)).toBe("BLOCO ADM · 2 de 6");
-    expect(cabecalhoDoBloco(null, 0, 3)).toBe("SEM BLOCO · 0 de 3");
+    // g2-12: sem maiúsculas gritadas
+    expect(cabecalhoDoBloco("Bloco ADM", 2, 6)).toBe("Bloco ADM · 2 de 6");
+    expect(cabecalhoDoBloco(null, 0, 3)).toBe("Sem setor · 0 de 3");
   });
 
   it("no último, 'Concluir atividade' só quando não sobra outro a fazer (o pulado faz voltar à lista)", () => {

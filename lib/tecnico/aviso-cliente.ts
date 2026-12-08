@@ -34,8 +34,6 @@ export type AvisoCliente = z.infer<typeof avisoClienteSchema>;
 
 /** Quanto o toque pode demorar para chegar ao servidor e o aviso ainda fazer sentido para o cliente */
 export const JANELA_AVISO_MS = 5 * 60_000;
-/** O toast do toque sem sinal (varredura g1-20): o prazo dito em minutos, a janela acima */
-export const MSG_AVISO_SEM_SINAL = `Sem sinal. O aviso ao cliente sai se o sinal voltar em ${JANELA_AVISO_MS / 60_000} min.`;
 
 /** O texto do botão */
 export const ROTULO_EVENTO: Record<EventoAviso, string> = { A_CAMINHO: "A caminho", CHEGOU: "Cheguei" };
@@ -167,15 +165,15 @@ export function rotuloAviso(evento: EventoAviso, a: AvisoTela, agora: number = D
   // Ainda no aparelho (ou o servidor acabou de receber): dentro da janela o aviso ainda sai. Varredura g1-19: só o horário
   // (o indicador do topo já conta o que está a enviar; antes o mesmo pendente aparecia 3 vezes)
   if ((a.status === null || a.status === "PENDENTE") && agora - Date.parse(a.em) <= JANELA_AVISO_MS) return montar(hora, "espera");
-  if (a.status === "SEM_DESTINO") return montar(`${hora} · sem e-mail para avisar`, "neutro");
-  if (a.status === "INDISPONIVEL") return montar(`${hora} · e-mail não enviado`, "neutro");
-  return montar(`${hora} · aviso não enviado`, "neutro");
+  // QA-07: o aviso não saiu (sem e-mail, e-mail da empresa, sinal): o técnico vê só o horário registrado; o motivo é
+  // do escritório e fica no histórico da OS ("cliente não avisado", com o motivo)
+  return montar(`registrado às ${hora}`, "neutro");
 }
 
-/** O recado ao técnico quando a gravação sobe (só o que ele precisa saber; nada do cliente). */
+export const RECADO_HORARIO_REGISTRADO = "Horário registrado.";
+
+/** O recado ao técnico quando a gravação sobe (só o que ele precisa saber; nada do cliente). QA-07: a falha do aviso não é com ele */
 export function recadoAviso(evento: EventoAviso, status: StatusAviso): string {
   if (status === "ENVIADO") return evento === "A_CAMINHO" ? "Cliente avisado: técnico a caminho." : "Cliente avisado: técnico no local.";
-  if (status === "ATRASADO") return "Horário registrado. O aviso não foi enviado: faltou sinal na hora do toque.";
-  if (status === "SEM_DESTINO") return "Horário registrado. O cliente não tem e-mail para receber o aviso.";
-  return "Horário registrado. O e-mail de aviso não pôde ser enviado.";
+  return RECADO_HORARIO_REGISTRADO;
 }

@@ -10,6 +10,7 @@
 import { ehCalculada, grandezaDoItem } from "@/lib/checklist/faixas";
 import { listaCurta, type FaltasEquipamento, type ItemExecucao } from "@/lib/execucao/pendencias";
 import { rotuloFaltaSituacao } from "@/lib/tecnico/situacao-equipamento";
+import { faltaFotos, type FotosMinimas } from "@/lib/tecnico/fotos-minimas";
 
 export interface PendenciaDoItem {
   chave: string;
@@ -88,4 +89,18 @@ export function contagemDoEquipamento(e: EquipamentoParaContar): ContagemEquipam
   const total = conta.length + (e.formulario?.obrigatorioConcluir || e.faltas.formulario ? 1 : 0) + (e.faltas.situacao ? 1 : 0);
   const faltam = pendencias.length;
   return { total: Math.max(total, faltam), prontos: Math.max(0, total - faltam), faltam, pendencias };
+}
+
+/**
+ * QA-01: o progresso do topo do equipamento com as fotos mínimas do tipo de OS (lib/tecnico/fotos-minimas): cada lado
+ * pedido (antes, depois) é um passo a mais. `pronto` = nada faltando, nem foto — a barra só fica cheia e verde aí, como
+ * o contador da OS (que já não conta o equipamento sem as fotos). Sem regra, igual à contagem dos itens.
+ */
+export function progressoComFotos(
+  c: Pick<ContagemEquipamento, "total" | "prontos">, e: { completo: boolean; fotos: readonly { itemId?: string | null; momento?: string | null }[] }, regra: FotosMinimas | null,
+): { total: number; prontos: number; pronto: boolean } {
+  const falta = faltaFotos(e.fotos, regra);
+  const lados = regra ? (["antes", "depois"] as const).filter((l) => regra[l] > 0) : [];
+  const ladosOk = lados.filter((l) => !falta || falta[l].tem >= falta[l].minimo).length;
+  return { total: c.total + lados.length, prontos: c.prontos + ladosOk, pronto: e.completo && !falta };
 }

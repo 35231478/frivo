@@ -82,7 +82,7 @@ export function BlocoAtendimentoAnterior({ r, x }: { r: Pick<RetratoAtividade, "
         </span>
         <ChevronRight className="w-5 h-5 shrink-0 self-center text-ink-subtle" aria-hidden />
       </button>
-      {b.conversa && <BotaoConversaOs conversa={b.conversa} atividadeId={x.atividade.id} className="border-t border-surface-border" />}
+      {/* g2-59: "Falar com quem atendeu" só no detalhe (aparecia no cartão e de novo no detalhe) */}
       {aberto && (
         <Modal aberto titulo="Atendimento anterior" onFechar={() => setAberto(false)} folha>
           <div className="space-y-4" data-detalhe-anterior>

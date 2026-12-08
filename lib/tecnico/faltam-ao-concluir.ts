@@ -33,6 +33,7 @@ export function pendentesAoConcluir(x: Pick<ExecucaoTela, "equipamentos" | "conc
 export const tituloFaltamAoConcluir = (n: number) => textoFaltam(n);
 
 export const ROTULO_FICAM_NAO_ATENDIDOS = "Ficam como não atendidos";
-export const ROTULO_SEGUIR_PARA_CONCLUIR = "Seguir para concluir";
-export const DICA_FALTAM_AO_CONCLUIR =
-  "Estes equipamentos da OS ainda estão a fazer. Concluindo agora, eles entram no resumo e no relatório como não atendidos. Toque num deles para abrir.";
+/** g2-39: "Continuar" (antes, "Seguir para concluir") */
+export const ROTULO_SEGUIR_PARA_CONCLUIR = "Continuar";
+/** g2-39: o (i) curto; tocar num deles abre o equipamento (o cartão já é um botão) */
+export const DICA_FALTAM_AO_CONCLUIR = "Entram no relatório como não atendidos. Toque num deles para abrir.";

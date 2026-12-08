@@ -118,6 +118,8 @@ describe("abas da OS", () => {
     await abrir();
     expect($$("[data-abas-os] [role=tab]").map((t) => t.dataset.aba)).toEqual(["equipamentos", "materiais", "fotos", "extras"]);
     expect($$("[data-contador-aba]").map((c) => texto(c))).toEqual(["0 de 2", "1", "0", "0"]);
+    // QA-15: a aba conta só as fotos gerais da OS (as do equipamento ficam no equipamento) e diz isso no nome
+    expect(texto(aba("fotos")).replace(/\s*\d+$/, "")).toBe("Fotos gerais");
     expect(aba("equipamentos")!.getAttribute("aria-selected")).toBe("true");
     expect(["equipamentos", "materiais", "fotos", "extras"].filter(visivel)).toEqual(["equipamentos"]);
     for (const t of $$("[data-abas-os] [role=tab]")) expect(t.className).toContain("touch-target");
@@ -254,7 +256,7 @@ describe("lista de equipamentos: um cartão por equipamento, por bloco, com o ch
     // sem bloco cadastrado: um grupo só, "Sem bloco", com o progresso do bloco (a mesma conta do contador da aba)
     const grupos = $$("[data-painel='equipamentos'] [data-grupo-bloco]");
     expect(grupos).toHaveLength(1);
-    expect(texto(grupos[0].querySelector("[data-rotulo-bloco]"))).toBe("SEM BLOCO · 0 de 3");
+    expect(texto(grupos[0].querySelector("[data-rotulo-bloco]"))).toBe("Sem setor · 0 de 3"); // g2-12
     expect(grupos[0].querySelector("[data-rotulo-bloco]")!.className).toMatch(/\bsticky\b/);
     const lista = grupos[0].querySelector("[data-lista-equipamentos]")!;
     expect(lista.tagName).toBe("UL");

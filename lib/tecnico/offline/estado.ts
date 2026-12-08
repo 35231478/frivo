@@ -517,11 +517,20 @@ export function equipamentosAFazer(x: Pick<ExecucaoTela, "equipamentos">): Equip
  * completo; não havendo, um anterior que foi atendido mas ficou incompleto; senão nenhum (volta à OS).
  * A15: o marcado como não atendido não é "a fazer" (o técnico já decidiu): fica fora do "próximo".
  * A18: a lista é a da tela — por bloco e sala (lib/tecnico/equipamento-na-lista › ordemNoApp).
+ *
+ * Varredura g2-03: o Próximo aponta primeiro para o que ainda NÃO foi atendido. O atendido com pendência (falta item)
+ * continua "a fazer" (a regra de aFazer e do "Faltam N" não muda), mas não passa à frente de um intocado. Na OS (sem
+ * `atualId`), ele fica para a trava do Concluir, que lista o que falta em cada um; no equipamento, como antes, o
+ * Próximo ainda leva a ele quando não sobra outro.
  */
 export function proximoEquipamento(x: ExecucaoTela, atualId: string | null): string | null {
   const lista = ordemNoApp(x.equipamentos);
   const i = atualId ? lista.findIndex((e) => e.equipamento.id === atualId) : -1;
-  const depois = lista.slice(i + 1).find(aFazer);
+  const seguintes = lista.slice(i + 1);
+  const naoAtendidoAinda = seguintes.find((e) => aFazer(e) && !e.feito);
+  if (naoAtendidoAinda) return naoAtendidoAinda.equipamento.id;
+  if (!atualId) return null;
+  const depois = seguintes.find(aFazer);
   if (depois) return depois.equipamento.id;
   return lista.slice(0, Math.max(i, 0)).find((e) => e.feito && !e.completo)?.equipamento.id ?? null;
 }

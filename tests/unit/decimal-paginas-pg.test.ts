@@ -250,14 +250,14 @@ describe.skipIf(!URL_PG)("Decimal não atravessa para o cliente nas páginas do 
     ["clientes/page"], ["clientes/[id]/page", { id: "c1" }], ["clientes/[id]/editar/page", { id: "c1" }], ["clientes/novo/page"],
     ["equipamentos/page"], ["equipamentos/[id]/page", { id: "eq1" }], ["equipamentos/[id]/editar/page", { id: "eq1" }], ["equipamentos/novo/page"],
     ["colaboradores/page"], ["colaboradores/[id]/editar/page", { id: "t1" }], ["colaboradores/novo/page"],
-    ["equipes/novo/page"], ["equipes/app-colaborador/page"],
+    ["equipes/novo/page"],
     ["veiculos/page"], ["veiculos/[id]/editar/page", { id: "v1" }], ["veiculos/novo/page"], ["veiculos/checklist/page"],
     ["arts/page"], ["pmoc/page"], ["pmoc/novo/page"], ["qrcodes/page"], ["leads-site/page"], ["admissoes/page"],
     ["documentacao-equipe/page"], ["documentacao-equipe/novo/page"],
     ["desempenho/page"], ["desempenho/colaborador/[id]/page", { id: "t1" }], ["desempenho/configuracao/page"], ["desempenho/fechamento/page"], ["desempenho/premiacoes/page"], ["desempenho/revisao/page"],
     ["configuracoes/page"],
     ...["servicos", "produtos", "tabelas-preco", "kits-material", "orcamento", "dados-fiscais", "categorias-produto", "tipos-os", "tipos-equipamento",
-      "usuarios", "perfis", "cargos", "prazos", "numeracao", "categorias-financeiras", "centros-custo"].map((secao): [string, Record<string, string>, Record<string, string>] => ["configuracoes/page", {}, { secao }]),
+      "usuarios", "perfis", "cargos", "prazos", "numeracao", "categorias-financeiras", "centros-custo", "app-colaborador"].map((secao): [string, Record<string, string>, Record<string, string>] => ["configuracoes/page", {}, { secao }]),
   ];
 
   async function varrer(lista: typeof PAGINAS) {

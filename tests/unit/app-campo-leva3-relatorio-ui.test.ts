@@ -76,7 +76,8 @@ describe("app: mandar o relatório ao cliente", () => {
     montar(retrato(), tela(), 2);
     expect(q("[data-enviar-relatorio]")!.getAttribute("data-enviar-relatorio")).toBe("aguardando");
     const b = q("[data-relatorio-aguardando]") as HTMLButtonElement;
-    expect(b.textContent!.trim()).toBe("Aguardando sinal");
+    expect(b.textContent).toBe(" Aguardando sinal"); // g4-45 (o ícone antes, sem texto)
+    expect(q("[data-enviar-relatorio]")!.className).not.toMatch(/rounded-card|border/); // g2-51: sem o cartão em volta
     expect(b.disabled).toBe(true);
     expect(q("[data-whatsapp-relatorio]")).toBeNull();
     expect(q("[data-pdf-relatorio]")).toBeNull();

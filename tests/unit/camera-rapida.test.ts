@@ -9,7 +9,7 @@ import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it, vi } from "vitest";
 import {
-  INTERVALO_GRUPO_MS, MOTIVO_A_IDENTIFICAR, agrupar, comGrupoSalvo, contarMomentos, identificar, legendaAutomatica, legendaGeral, operacoesDoGrupo, pareceEtiqueta,
+  INTERVALO_GRUPO_MS, MOTIVO_A_IDENTIFICAR, agrupar, comGrupoSalvo, contarMomentos, identificar, legendaAutomatica, LEGENDA_GERAL, operacoesDoGrupo, pareceEtiqueta,
   resumoMomentos, semFotos, separarEm, type FotoRapida, type SessaoRapida,
 } from "@/lib/tecnico/camera-rapida";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
@@ -119,9 +119,9 @@ describe("3. o grupo vira as gravações que o app já tem", () => {
     expect(ops.every(valida)).toBe(true);
   });
 
-  it("geral da OS: 'fotoOs' sem equipamento, com a legenda automática", () => {
+  it("geral da OS: 'fotoOs' sem equipamento e sem legenda (QA-21: antes e depois só valem para equipamento)", () => {
     const ops = operacoesDoGrupo("at1", fotos, { tipo: "geral" }, true);
-    expect(ops.map((o) => (o as any).dados.legenda)).toEqual(["Câmera rápida — antes", "Câmera rápida — depois"]);
+    expect(ops.map((o) => (o as any).dados.legenda)).toEqual([null, null]);
     expect(ops.every((o) => o.tipo === "fotoOs" && (o as any).dados.equipamentoId === null)).toBe(true);
     expect(ops.map((o) => (o as any).dados.clientId)).toEqual(fotos.map((f) => f.id)); // o id do aparelho: reenviar não duplica
     expect(ops.every(valida)).toBe(true);
@@ -131,7 +131,7 @@ describe("3. o grupo vira as gravações que o app já tem", () => {
   it("legenda automática = equipamento + antes/depois; contagem por momento", () => {
     expect(legendaAutomatica("Split Sala 12", "ANTES")).toBe("Split Sala 12 — antes");
     expect(legendaAutomatica("  ", "DEPOIS")).toBe("Equipamento — depois");
-    expect(legendaGeral("DEPOIS")).toBe("Câmera rápida — depois");
+    expect(LEGENDA_GERAL).toBeNull();
     expect(contarMomentos(fotos)).toEqual({ antes: 1, depois: 1 });
     expect(resumoMomentos({ antes: 3, depois: 0 })).toBe("3 antes");
     expect(resumoMomentos({ antes: 3, depois: 2 })).toBe("3 antes · 2 depois");

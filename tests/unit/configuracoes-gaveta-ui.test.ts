@@ -63,27 +63,78 @@ const tecla = async (key: string) => { await act(async () => { document.dispatch
 const cartoes = () => $$("[data-cartao-config]").map((c) => c.getAttribute("data-cartao-config"));
 
 describe("abas e cartões", () => {
-  it("3 abas; cada uma mostra os seus cartões; trocar de aba não vai ao servidor e a URL acompanha", async () => {
+  const grupos = () => $$("[role='tab']").map((t) => [t.querySelector("[data-rotulo-grupo]")?.textContent, t.getAttribute("aria-selected")]);
+
+  it("D12: 5 grupos; cada um mostra os seus cartões; trocar de grupo não vai ao servidor e a URL acompanha", async () => {
     const replaceState = vi.spyOn(window.history, "replaceState");
     await montar({});
-    expect($$("[role='tab']").map((t) => [t.textContent, t.getAttribute("aria-selected")])).toEqual([["Operacionais", "true"], ["Financeiras", "false"], ["Conta", "false"]]);
-    expect(cartoes()).toEqual(["tipos-os", "formularios", "prazos", "impressao-os", "tipos-equipamento", "servicos", "produtos", "tabelas-preco"]);
-    await clicar($("[data-aba-config='financeiras']"));
+    expect(grupos()).toEqual([["Empresa", "true"], ["Pessoas e acesso", "false"], ["Operação", "false"], ["Comercial e financeiro", "false"], ["Clientes e comunicação", "false"]]);
+    expect(cartoes()).toEqual(["empresa"]);
+    await clicar($("[data-aba-config='operacao']"));
+    expect(cartoes()).toEqual(["tipos-os", "preferencias", "formularios", "prazos", "impressao-os", "tipos-equipamento", "servicos", "produtos", "tabelas-preco"]);
+    expect(replaceState).toHaveBeenLastCalledWith(null, "", "/configuracoes?aba=operacao");
+    await clicar($("[data-aba-config='comercial']"));
     expect(cartoes()).toEqual(["categorias-financeiras", "centros-custo", "banco-inter"]);
-    expect(replaceState).toHaveBeenLastCalledWith(null, "", "/configuracoes?aba=financeiras");
-    await clicar($("[data-aba-config='conta']"));
-    expect(cartoes()).toEqual(["empresa", "preferencias", "usuarios", "perfis", "cargos", "email", "portal", "qr-code"]);
+    await clicar($("[data-aba-config='pessoas']"));
+    expect(cartoes()).toEqual(["usuarios", "perfis", "cargos"]);
+    await clicar($("[data-aba-config='clientes']"));
+    expect(cartoes()).toEqual(["portal", "qr-code", "email"]);
     expect(nav.push).not.toHaveBeenCalled();
     // Cada cartão também é um link de verdade (abrir em nova aba leva à mesma gaveta)
-    expect($("[data-cartao-config='usuarios']")?.getAttribute("href")).toBe("/configuracoes?aba=conta&secao=usuarios");
-    expect($("[data-cartao-config='usuarios']")?.getAttribute("aria-haspopup")).toBe("dialog");
+    expect($("[data-cartao-config='portal']")?.getAttribute("href")).toBe("/configuracoes?aba=clientes&secao=portal");
+    expect($("[data-cartao-config='portal']")?.getAttribute("aria-haspopup")).toBe("dialog");
     replaceState.mockRestore();
   });
 
-  it("aba inicial pela URL; só os cartões liberados para o perfil", async () => {
-    await montar({ abaInicial: "conta", visiveis: ["usuarios", "tipos-os"] });
-    expect($$("[role='tab']").map((t) => t.textContent)).toEqual(["Operacionais", "Conta"]);
+  it("grupo inicial pela URL; só os grupos e cartões liberados para o perfil", async () => {
+    await montar({ abaInicial: "pessoas", visiveis: ["usuarios", "tipos-os"] });
+    expect(grupos().map((g) => g[0])).toEqual(["Pessoas e acesso", "Operação"]);
     expect(cartoes()).toEqual(["usuarios"]);
+  });
+
+  it("celular: a lista de grupos aparece até escolher um; 'Todos os grupos' volta à lista", async () => {
+    await montar({});
+    const lista = () => $("[data-grupos-config]")!.className;
+    const painel = () => $("[data-secao-config]")!.className;
+    expect(lista()).not.toContain("hidden");
+    expect(painel()).toContain("hidden lg:block");
+    await clicar($("[data-aba-config='operacao']"));
+    expect(lista()).toContain("hidden lg:flex");
+    expect(painel()).not.toContain("hidden");
+    await clicar($("[data-voltar-grupos]"));
+    expect(lista()).not.toContain("hidden");
+  });
+
+  it("avançado fica fechado no grupo e abre no 'Mostrar avançado'", async () => {
+    await montar({ visiveis: ["empresa", "numeracao", "exportar-dados"], abaInicial: "empresa" });
+    expect(cartoes()).toEqual(["empresa"]);
+    const botao = $("[data-mostrar-avancado='empresa']")!;
+    expect(botao.textContent).toContain("Mostrar avançado (2)");
+    await clicar(botao);
+    expect(cartoes()).toEqual(["empresa", "numeracao", "exportar-dados"]);
+    expect(botao.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("busca: acha em todos os grupos (avançado incluído), mostra o grupo de cada achado e limpa", async () => {
+    await montar({ visiveis: [...TODOS, "numeracao"] });
+    const campo = $<HTMLInputElement>("[data-busca-config]")!;
+    const digitar = async (v: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, v);
+        campo.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await esperar();
+    };
+    await digitar("aliquota");
+    expect(cartoes()).toEqual(["preferencias"]);
+    expect($("[data-grupo-do-achado]")!.textContent).toBe("Operação");
+    expect($("[role='tablist']")).toBeNull();
+    await digitar("numero");
+    expect(cartoes()).toContain("numeracao");
+    await digitar("xyzzy");
+    expect($("[data-busca-vazia]")).toBeTruthy();
+    await clicar($("[data-limpar-busca-config]"));
+    expect($("[role='tablist']")).toBeTruthy();
   });
 
   it("perfil sem nenhuma configuração: aviso, sem abas", async () => {
@@ -100,11 +151,11 @@ describe("abas e cartões", () => {
 
 describe("gaveta com a tela completa", () => {
   it("clicar abre a gaveta na hora (carregando) e pede a URL do item; a tela do servidor aparece dentro dela", async () => {
-    const render = await montar({});
+    const render = await montar({ abaInicial: "operacao" });
     const cartao = $("[data-cartao-config='tipos-os']")!;
     cartao.focus();
     await clicar(cartao);
-    expect(nav.push).toHaveBeenCalledWith("/configuracoes?aba=operacionais&secao=tipos-os", { scroll: false });
+    expect(nav.push).toHaveBeenCalledWith("/configuracoes?aba=operacao&secao=tipos-os", { scroll: false });
     const dialogo = $("[role='dialog']")!;
     expect(dialogo).toBeTruthy();
     expect(dialogo.getAttribute("aria-modal")).toBe("true");
@@ -114,7 +165,7 @@ describe("gaveta com a tela completa", () => {
     expect(document.body.style.overflow).toBe("hidden");
 
     // O servidor responde com a tela do item
-    await render({ secaoAberta: "tipos-os", abaInicial: "operacionais", children: createElement(TelaExemplo) });
+    await render({ secaoAberta: "tipos-os", abaInicial: "operacao", children: createElement(TelaExemplo) });
     expect($("[data-gaveta-config='tipos-os'] [data-tela-exemplo]")).toBeTruthy();
     expect($("[data-carregando-config]")).toBeNull();
     // O "voltar" da página fica escondido dentro da gaveta (quem fecha é a gaveta)
@@ -123,31 +174,31 @@ describe("gaveta com a tela completa", () => {
   });
 
   it("Esc fecha: volta aos cartões, limpa a URL (aba do item) e devolve o foco ao cartão", async () => {
-    const render = await montar({});
+    const render = await montar({ abaInicial: "operacao" });
     const cartao = $("[data-cartao-config='servicos']")!;
     cartao.focus();
     await clicar(cartao);
-    await render({ secaoAberta: "servicos", abaInicial: "operacionais", children: createElement(TelaExemplo) });
+    await render({ secaoAberta: "servicos", abaInicial: "operacao", children: createElement(TelaExemplo) });
     await tecla("Escape");
-    expect(nav.replace).toHaveBeenCalledWith("/configuracoes?aba=operacionais", { scroll: false });
-    await render({ secaoAberta: null, abaInicial: "operacionais", children: null });
+    expect(nav.replace).toHaveBeenCalledWith("/configuracoes?aba=operacao", { scroll: false });
+    await render({ secaoAberta: null, abaInicial: "operacao", children: null });
     await act(async () => { await new Promise((r) => setTimeout(r, 350)); }); // animação de saída
     expect($("[role='dialog']")).toBeNull();
     expect(document.activeElement).toBe($("[data-cartao-config='servicos']"));
     expect(document.body.style.overflow).toBe("");
-    expect(cartoes().length).toBe(8);
+    expect(cartoes().length).toBe(9);
   });
 
   it("deeplink/refresh: a gaveta já abre com a tela; o botão Fechar também volta aos cartões", async () => {
-    await montar({ secaoAberta: "email-templates", abaInicial: "conta", children: createElement(TelaExemplo) });
+    await montar({ secaoAberta: "email-templates", abaInicial: "clientes", children: createElement(TelaExemplo) });
     expect($("[role='dialog']")?.textContent).toContain("Modelos de e-mail");
-    expect($("[data-aba-config='conta']")?.getAttribute("aria-selected")).toBe("true");
+    expect($("[data-aba-config='clientes']")?.getAttribute("aria-selected")).toBe("true");
     await clicar($("[role='dialog'] button[aria-label='Fechar']"));
-    expect(nav.replace).toHaveBeenCalledWith("/configuracoes?aba=conta", { scroll: false });
+    expect(nav.replace).toHaveBeenCalledWith("/configuracoes?aba=clientes", { scroll: false });
   });
 
   it("modal DENTRO da gaveta: Esc fecha só o modal; o segundo Esc fecha a gaveta", async () => {
-    await montar({ secaoAberta: "tipos-os", abaInicial: "operacionais", children: createElement(TelaExemplo) });
+    await montar({ secaoAberta: "tipos-os", abaInicial: "operacao", children: createElement(TelaExemplo) });
     await clicar([...document.querySelectorAll("button")].find((b) => b.textContent === "Novo tipo"));
     expect($$("[role='dialog']").length).toBe(2);
     await tecla("Escape");
@@ -155,11 +206,11 @@ describe("gaveta com a tela completa", () => {
     expect(nav.replace).not.toHaveBeenCalled();
     expect(document.body.style.overflow).toBe("hidden"); // a gaveta continua aberta: página segue travada
     await tecla("Escape");
-    expect(nav.replace).toHaveBeenCalledWith("/configuracoes?aba=operacionais", { scroll: false });
+    expect(nav.replace).toHaveBeenCalledWith("/configuracoes?aba=operacao", { scroll: false });
   });
 
   it("Tab não sai da gaveta (foco preso)", async () => {
-    await montar({ secaoAberta: "tipos-os", abaInicial: "operacionais", children: createElement(TelaExemplo) });
+    await montar({ secaoAberta: "tipos-os", abaInicial: "operacao", children: createElement(TelaExemplo) });
     const dialogo = $("[role='dialog']")!;
     const focaveis = [...dialogo.querySelectorAll<HTMLElement>("a[href], button")];
     const ultimo = focaveis[focaveis.length - 1];
@@ -173,7 +224,7 @@ describe("gaveta com a tela completa", () => {
   });
 
   it("clicar com Ctrl (nova aba) não abre a gaveta aqui: deixa o navegador seguir o link", async () => {
-    await montar({});
+    await montar({ abaInicial: "operacao" });
     const ev = new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
     await act(async () => { $("[data-cartao-config='prazos']")!.dispatchEvent(ev); });
     expect(nav.push).not.toHaveBeenCalled();

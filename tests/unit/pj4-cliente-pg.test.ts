@@ -160,7 +160,7 @@ describe.skipIf(!URL_PG)("pj4 — ficha do cliente (PostgreSQL real)", () => {
     logar();
     await prisma.configuracao.create({ data: { empresaId: "e1", clienteExigirUnidade: true } });
     const sem = await criarCliente({ tipoPessoa: "JURIDICA", nome: "Sem endereço", cpfCnpj: "44.444.444/0001-91" });
-    expect([sem.status, sem.json.erro]).toEqual([400, "Preencha o endereço principal ou adicione um local de atendimento (configuração da empresa)."]);
+    expect([sem.status, sem.json.erro]).toEqual([400, "Preencha o endereço principal ou adicione um local (configuração da empresa)."]);
     expect(await prisma.cliente.count({ where: { nome: "Sem endereço" } })).toBe(0);
     const com = await criarCliente({ tipoPessoa: "JURIDICA", nome: "Com endereço", cpfCnpj: "44.444.444/0001-91", endereco: "Rua A", cidade: "Goiânia" });
     expect(com.status).toBe(201);

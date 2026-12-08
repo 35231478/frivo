@@ -56,11 +56,17 @@ export function andamentoEquipamentos(comecados: number, completos: number): str
 }
 /** Item 16 (2ª rodada): o completo abaixo das fotos mínimas do tipo de OS (`fotosFaltam`) não conta como completo */
 export function contarAndamento(equipamentos: readonly { feito: boolean; completo: boolean; respostas?: Record<string, unknown>; fotos?: readonly unknown[]; fotosFaltam?: unknown }[]) {
-  let comecados = 0, completos = 0;
+  let comecados = 0, completos = 0, comPendencia = 0;
   for (const e of equipamentos) {
     const tocado = e.feito || Object.keys(e.respostas ?? {}).length > 0 || (e.fotos?.length ?? 0) > 0;
     if (tocado) comecados++;
     if (tocado && e.completo && !e.fotosFaltam) completos++;
+    // g2-02: o ATENDIDO que ainda não conta (falta item ou foto mínima) — a regra do "completo" não muda; o número
+    // explica o "0 de 5" logo abaixo do contador
+    else if (e.feito) comPendencia++;
   }
-  return { comecados, completos };
+  return { comecados, completos, comPendencia };
 }
+
+/** g2-02: "1 atendido com pendência" (vazio = nenhum) */
+export const textoComPendencia = (n: number) => (n <= 0 ? "" : n === 1 ? "1 atendido com pendência" : `${n} atendidos com pendência`);

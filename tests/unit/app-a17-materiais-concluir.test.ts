@@ -12,7 +12,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MSG_TRAVA_MATERIAIS, estadoDoPasso, maisMenos, materiaisAoConcluirPadrao, modoMateriais, mostraPassoMateriais, passoDaUnidade, previstoAoConcluir,
-  semMaterialSchema, textoSemMaterial, travaMateriais, unidadeContinua,
+  previstosQueTravam, semMaterialSchema, textoSemMaterial, travaMateriais, unidadeContinua,
 } from "@/lib/tecnico/materiais-concluir";
 import { produtoDoCodigo, aplicarMaterial, materialSchema, type ProdutoCatalogo } from "@/lib/tecnico/materiais";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
@@ -50,8 +50,20 @@ describe("a trava da conclusão nos três modos", () => {
     expect(travaMateriais({ modo: "OBRIGATORIO", materiais: 2, semMaterial: false })).toBeNull();
     expect(travaMateriais({ modo: "OBRIGATORIO", materiais: 0, semMaterial: true })).toBeNull();
   });
-  it("Opcional e Não usa: nunca travam", () => {
+  it("Opcional sem material previsto e Não usa: não travam", () => {
     for (const modo of ["OPCIONAL", "NAO_USA"] as const) expect(travaMateriais({ modo, materiais: 0, semMaterial: false })).toBeNull();
+    expect(travaMateriais({ modo: "NAO_USA", materiais: 0, semMaterial: false, previstos: 3 })).toBeNull();
+  });
+  it("QA-22 — Opcional com material previsto: trava até confirmar ou 'Não usei material'", () => {
+    expect(travaMateriais({ modo: "OPCIONAL", materiais: 0, semMaterial: false, previstos: 1 })).toBe(MSG_TRAVA_MATERIAIS);
+    expect(travaMateriais({ modo: "OPCIONAL", materiais: 1, semMaterial: false, previstos: 1 })).toBeNull();
+    expect(travaMateriais({ modo: "OPCIONAL", materiais: 0, semMaterial: true, previstos: 1 })).toBeNull();
+  });
+  it("QA-22 — o previsto só conta com 'Opcional' gravado no tipo; sem valor gravado ninguém passa a travar", () => {
+    expect(previstosQueTravam({ materiaisAoConcluir: "OPCIONAL" }, 2)).toBe(2);
+    expect(previstosQueTravam({ materiaisAoConcluir: null }, 2)).toBe(0);
+    expect(previstosQueTravam(null, 2)).toBe(0);
+    expect(previstosQueTravam({ materiaisAoConcluir: "OBRIGATORIO" }, 2)).toBe(0);
   });
   it("o estado do passo: material prevalece sobre a marca", () => {
     expect(estadoDoPasso({ materiais: 0, semMaterial: false })).toBe("a-confirmar");

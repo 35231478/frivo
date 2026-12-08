@@ -24,17 +24,18 @@ import { SituacaoDoEquipamento, useGravarSituacao, type CaixaProblema } from "@/
 import {
   MSG_LEMBRETE_FOTO_PROBLEMA, REGRAS_SITUACAO_RETRATO_ANTIGO, ehFotoProblema, lembrarFotoProblema, situacaoDoTudoNormal,
 } from "@/lib/tecnico/situacao-equipamento";
-import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
+import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, LISTA_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
 import { destinoDoProximo, linhaDoEquipamento, ordemNoApp, textoDaLinha, textoPosicao } from "@/lib/tecnico/equipamento-na-lista";
 import { etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
 import { antesDepoisAutomatico, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { GruposAntesDepois } from "@/components/tecnico/fotos-antes-depois";
 import {
-  ROTULO_GRUPO, ROTULO_INICIAR_LIMPEZA, ROTULO_LIMPEZA_INICIADA, ROTULO_PASSO_CAMERA, contarAoAbrir, momentoDaCamera, mostrarIniciarLimpeza, operacaoMoverFoto,
+  ROTULO_GRUPO, ROTULO_INICIAR_LIMPEZA, ROTULO_LIMPEZA_INICIADA, ROTULO_PASSO_CAMERA, ROTULO_TIRAR_FOTO_ANTES, botaoDoPasso, contarAoAbrir, fotosDoGrupo,
+  momentoDaCamera, operacaoMoverFoto,
 } from "@/lib/tecnico/camera-antes-depois";
 import { horaBR } from "@/lib/fuso";
 import { avisoFotosAntesDepois } from "@/lib/tecnico/fotos-os";
-import { ROTULO_SEGUIR_SEM_FOTO, TITULO_AVISO_FOTOS, faltaFotos, regraDeFotos, salasSemFotos, textoFaltaFotos, type SalaSemFoto } from "@/lib/tecnico/fotos-minimas";
+import { ROTULO_SEGUIR_SEM_FOTO, TITULO_AVISO_FOTOS, faltaFotos, regraDeFotos, salasSemFotos, semReavaliar, textoFaltaFotos, type SalaSemFoto } from "@/lib/tecnico/fotos-minimas";
 import { AvisoFotosMinimas } from "@/components/tecnico/fotos-minimas";
 import { TEXTO_TOM } from "@/components/tecnico/estado-linha";
 import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, type PassoFoto } from "@/components/tecnico/camera-sequencia";
@@ -56,11 +57,13 @@ import { avisoColega } from "@/lib/tecnico/autoria";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDICAO_GRANDE, UNIDADES_SUGERIDAS, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
 import { listaCurta, progressoDoChecklist, ROTULO_STATUS, type StatusItem } from "@/lib/execucao/pendencias";
-import { contagemDoEquipamento, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
+import { contagemDoEquipamento, progressoComFotos, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
 import type { EquipamentoInfo, EquipamentoTela, ExecucaoTela, FotoTela, ItemTela, NovaOperacao, OperacaoFila, RespostaTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 /** O que o "N de M" do topo conta (o mesmo número do "Faltam N" do rodapé) */
 export const DICA_PROGRESSO_EQUIPAMENTO = "Itens prontos: com resposta e, quando pedidas, a foto e a observação.";
+/** QA-01: com fotos mínimas no tipo de OS, as fotos de antes e de depois contam como passos */
+export const DICA_PROGRESSO_COM_FOTOS = "Itens prontos e as fotos de antes e de depois que o tipo de OS pede.";
 
 const srcAudio = (r?: RespostaTela) => (r?.audioLocal ? r.audioLocal : r?.audioId ? `/api/checklist-respostas/${r.audioId}/audio` : null);
 /** Item 9 (A33): o áudio do "O que está acontecendo" — o do aparelho (ainda na fila) ou o do servidor */
@@ -199,12 +202,16 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // de "Iniciar limpeza", ou de volta ao equipamento que já tinha fotos (o que havia quando a tela abriu), é DEPOIS
   const automatico = antesDepoisAutomatico(perfil);
   const [aoAbrir] = useState(() => contarAoAbrir(e.fotos));
-  const passoCamera = { limpezaIniciada: !!e.limpezaIniciadaEm, aoAbrir };
-  const momentoCamera = momentoDaCamera(passoCamera);
   // T2 (20): sem foto de antes ou de depois — aviso que não trava, no botão de concluir. Item 16 (2ª rodada): com as
   // fotos mínimas do tipo de OS, o texto é o do mínimo (e o Próximo abre o aviso com as salas); sem regra, como antes
   const regraFotos = regraDeFotos(x.atividade.tipoOs);
   const faltaAqui = faltaFotos(e.fotos, regraFotos);
+  // QA-01: o mínimo de antes do tipo de OS entra no passo — faltando, a câmera fica em Antes e o botão do passo é
+  // "Tirar foto de antes" (a atividade concluída não é reavaliada: lib/tecnico/fotos-minimas › semReavaliar)
+  const regraAgora = semReavaliar(x.atividade.status) ? null : regraFotos;
+  const passoCamera = { limpezaIniciada: !!e.limpezaIniciadaEm, aoAbrir, antesAgora: fotosDoGrupo(e.fotos, "ANTES").length, antesMinimo: regraAgora?.antes ?? 0 };
+  const momentoCamera = momentoDaCamera(passoCamera);
+  const botaoPasso = botaoDoPasso(passoCamera);
   const avisoFotos = regraFotos ? (faltaAqui ? textoFaltaFotos(faltaAqui) : null) : avisoFotosAntesDepois(perfil, e.fotos);
   const [salasAviso, setSalasAviso] = useState<SalaSemFoto<EquipamentoTela>[] | null>(null);
   const quadro = { fotosAntes: fotosDe(null, "ANTES").length, fotosDepois: fotosDe(null, "DEPOIS").length, fotosGerais: fotosDe(null, null).length, respondidos: feitos, completo: e.completo };
@@ -231,6 +238,9 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
 
   // T1: UMA conta do que falta (o topo "N de M", o banner e o "Faltam N" do rodapé dizem o mesmo número)
   const contagem = useMemo(() => contagemDoEquipamento(e), [e]);
+  // QA-01: o progresso do topo conta também as fotos mínimas (um passo por lado pedido). Antes, "20 de 20" e a barra
+  // cheia e verde num equipamento sem foto de antes, que a OS não contava como feito
+  const progresso = progressoComFotos(contagem, e, regraAgora);
   // Y8: cada pendência do banner vira um botão que PULA ao item (as faltas guardam o TEXTO do item)
   const pendencias = useMemo(() => {
     const idDoTexto = (t: string) => e.itens.find((i) => i.texto === t)?.id ?? null;
@@ -459,12 +469,13 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         )}
         <div className="flex items-center gap-2 pt-1">
           <div className="h-2.5 flex-1 rounded-full bg-surface-linha overflow-hidden">
-            <div className={cn("h-full rounded-full transition-all", e.completo ? "bg-success-500" : "bg-primary-500")} style={{ width: `${contagem.total ? (contagem.prontos / contagem.total) * 100 : 0}%` }} />
+            <div className={cn("h-full rounded-full transition-all", progresso.pronto ? "bg-success-500" : "bg-primary-500")} data-barra-progresso={progresso.pronto ? "pronto" : undefined}
+              style={{ width: `${progresso.total ? (progresso.prontos / progresso.total) * 100 : 0}%` }} />
           </div>
           {/* A18 (varredura): o número dos itens fica na dica — dois "N de M" juntos (a posição e os itens) confundiam, e o
               que falta já está no rodapé ("Faltam 3") */}
-          <span className="sr-only" data-progresso>{contagem.prontos} de {contagem.total}</span>
-          <Dica rotulo="Progresso" texto={`${contagem.prontos} de ${contagem.total}. ${DICA_PROGRESSO_EQUIPAMENTO}`} lado="direita" />
+          <span className="sr-only" data-progresso>{progresso.prontos} de {progresso.total}</span>
+          <Dica rotulo="Progresso" texto={`${progresso.prontos} de ${progresso.total}. ${regraAgora ? DICA_PROGRESSO_COM_FOTOS : DICA_PROGRESSO_EQUIPAMENTO}`} lado="direita" />
         </div>
         {/* COM-2B: completou o relatório → a comissão dele aparece na hora (o servidor confirma no envio) */}
         {(() => {
@@ -619,7 +630,14 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
 
       {/* A1: o passo "Iniciar limpeza" fecha as fotos de antes (as próximas vão para Depois) e segue para o checklist.
           A18 (varredura): sem a seta (o botão já é a ação) */}
-      {etapa === "antesDepois" && !so && mostrarIniciarLimpeza(passoCamera) ? (
+      {/* QA-01: faltando a foto de antes que o tipo de OS pede, o passo é tirá-la (antes, "Iniciar limpeza" aceitava sem
+          foto e a câmera passava a só tirar Depois) */}
+      {etapa === "antesDepois" && !so && botaoPasso === "foto-antes" ? (
+        <span className="block" data-tirar-foto-antes>
+          <BotaoCamera rotulo={ROTULO_TIRAR_FOTO_ANTES} titulo={e.equipamento.titulo} marca={marca} passos={passosCamera}
+            className="w-full min-h-[52px] py-3 text-base" />
+        </span>
+      ) : etapa === "antesDepois" && !so && botaoPasso === "iniciar-limpeza" ? (
         <button type="button" onClick={() => void iniciarLimpeza()} data-iniciar-limpeza
           className="w-full rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target">
           {ROTULO_INICIAR_LIMPEZA}
@@ -675,7 +693,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
 
       {menu && (
         <Modal aberto folha titulo="Mais ações" onFechar={() => setMenu(false)}>
-          <div className="space-y-2" data-menu-equipamento>
+          <div className={LISTA_MENU_OS} data-menu-equipamento>
             {/* T2 (13): o tipo de OS sem a aba Materiais (vistoria) também não oferece materiais por equipamento */}
             {perfil.abaMateriais && (
               <button type="button" onClick={() => { setMenu(false); setMateriais(true); }} data-abrir-materiais-equipamento className={ITEM_MENU_OS}>

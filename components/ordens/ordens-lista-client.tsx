@@ -278,7 +278,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                   className={chip(naLista("status", v))}>{l}</button>
               ))}
               {!get("status") && (
-                <span className="text-[11px] text-ink-muted ml-1" title="OS inativadas ficam ocultas; marque “Cancelada” para vê-las">
+                <span className="text-[11px] text-ink-muted ml-1" title="OS canceladas ficam ocultas; marque “Cancelada” para vê-las">
                   (canceladas ocultas)
                 </span>
               )}

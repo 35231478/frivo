@@ -268,7 +268,7 @@ describe("implantação (etapas)", () => {
     expect(destaqueNoPainel(true, pronto)).toBe(false);
     expect(destaqueNoPainel(true, null)).toBe(false);
     const item = itemConfig("implantacao")!;
-    expect(item).toMatchObject({ aba: "conta", modulo: "configuracoes", acao: "gerenciar" });
+    expect(item).toMatchObject({ aba: "empresa", modulo: "configuracoes", acao: "gerenciar" });
     expect(podeVerItemConfig(item, montarPermissoes({ configuracoes: ["visualizar"] }), "OPERADOR")).toBe(false);
     expect(podeVerItemConfig(item, montarPermissoes({ configuracoes: ["visualizar", "gerenciar"] }), "OPERADOR")).toBe(true);
   });
@@ -374,8 +374,8 @@ describe("tela: Implantação", () => {
     expect($$("[data-etapa]").map((e) => `${e.dataset.etapa}:${e.dataset.etapaFeita}`)).toEqual(["empresa:nao", "clientes:sim", "equipamentos:sim", "fotosEquipamentos:nao", "estoque:sim", "colaboradores:sim", "veiculos:sim", "contratos:sim"]);
     expect($("[data-etapa='clientes']")!.textContent).toMatch(/Clientes10.*Unidades12.*Contatos8/);
     expect($("[data-etapa='empresa'] [data-item-etapa='Logo']")!.textContent).toMatch(/Logofalta/);
-    expect($("[data-etapa='empresa'] [data-item-etapa='Logo'] a")!.getAttribute("href")).toBe("/configuracoes?aba=conta&secao=empresa");
-    expect($("[data-etapa='empresa'] [data-item-etapa='Tipos de OS'] a")!.getAttribute("href")).toBe("/configuracoes?aba=operacionais&secao=tipos-os");
+    expect($("[data-etapa='empresa'] [data-item-etapa='Logo'] a")!.getAttribute("href")).toBe("/configuracoes?aba=empresa&secao=empresa");
+    expect($("[data-etapa='empresa'] [data-item-etapa='Tipos de OS'] a")!.getAttribute("href")).toBe("/configuracoes?aba=operacao&secao=tipos-os");
     // Clientes: UM botão (abre a família inteira) e o modelo de cada planilha
     expect($$("[data-etapa='clientes'] [data-importar]").map((b) => b.dataset.importar)).toEqual(["clientes"]);
     expect($$("[data-etapa='clientes'] [data-modelo]").map((a) => a.getAttribute("href"))).toEqual(["/api/importacao/clientes/modelo?formato=xlsx", "/api/importacao/unidades/modelo?formato=xlsx", "/api/importacao/contatos/modelo?formato=xlsx"]);
@@ -423,7 +423,7 @@ describe("tela: Implantação", () => {
     await render(createElement(DestaqueImplantacao, { progresso: progresso(montarEtapas({ ...CHEIO, equipamentos: 0, veiculos: 0 }, () => true)) }));
     const a = $("[data-implantacao-destaque]")!;
     expect(a.dataset.implantacaoDestaque).toBe("71");
-    expect(a.getAttribute("href")).toBe("/configuracoes?aba=conta&secao=implantacao");
+    expect(a.getAttribute("href")).toBe("/configuracoes?aba=empresa&secao=implantacao");
     expect(a.textContent).toMatch(/Implantação: 5 de 7 etapas.*Próxima: Equipamentos.*71%/);
   });
 });

@@ -850,7 +850,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         // (com a aba, Obrigatório; sem ela, Não usa), gravado ao salvar (lib/cadastros/especificos › tiposOs)
         key: "materiaisAoConcluir", label: "Materiais ao concluir", tipo: "select", grupo: GRUPO_APP_TIPO_OS,
         opcoes: [{ value: "", label: "Padrão pela aba Materiais" }, ...MODOS_MATERIAIS.map((v) => ({ value: v, label: ROTULO_MODO_MATERIAIS[v] }))],
-        ajuda: "Obrigatório: para concluir no app, o técnico confirma o material usado (a lista vem pronta com o previsto) ou toca em Não usei material. Opcional: o passo aparece, sem travar. Não usa: o passo não aparece. Padrão: Obrigatório com a aba Materiais, Não usa sem ela.",
+        ajuda: "Obrigatório: para concluir no app, o técnico confirma o material usado (a lista vem pronta com o previsto) ou toca em Não usei material. Opcional: o passo aparece e só trava quando há material previsto. Não usa: o passo não aparece. Padrão: Obrigatório com a aba Materiais, Não usa sem ela.",
       },
       {
         // Item 4 (2ª rodada do app): "Acompanhado por" no Concluir (lib/tecnico/acompanhante)

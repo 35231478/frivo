@@ -20,7 +20,7 @@ export async function TelaModulos() {
         title="Módulos"
         description="O que esta empresa usa do Frivo"
         dica="Desligar um módulo tira as telas dele do menu e recusa as ações, para todo mundo da empresa — é uma decisão da empresa, não uma permissão de usuário. Nada é apagado: religando, tudo volta como estava. O núcleo (clientes, OS, agenda, equipe e configurações) não desliga."
-        backHref="/configuracoes?aba=conta"
+        backHref="/configuracoes?aba=empresa"
       />
       <ModulosClient
         inicial={modulos.map((m) => ({ ...m, alteradoEm: m.alteradoEm ? m.alteradoEm.toISOString() : null }))}

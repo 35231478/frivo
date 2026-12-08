@@ -225,7 +225,7 @@ describe("A tela que explica a porta fechada", () => {
     expect(texto()).toContain("Frota");
     expect(texto()).toContain("desligado");
     expect(texto()).not.toContain("Sem permissão");
-    expect(hrefs()).toContain("/configuracoes?aba=conta&secao=modulos");
+    expect(hrefs()).toContain("/configuracoes?aba=empresa&secao=modulos");
 
     act(() => raiz.unmount());
     caixa.remove();

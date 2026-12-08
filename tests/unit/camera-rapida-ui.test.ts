@@ -307,9 +307,12 @@ describe("etiqueta QR fotografada: o grupo vai sozinho para o equipamento", () =
     expect(invalidas).toEqual([]);
     const card = organizadas()[0];
     expect(texto(card.querySelector("[data-grupo-nome]"))).toBe("Split Sala 1");
-    expect(texto(card)).toContain("4 fotos · 3 antes · 1 depois · pela etiqueta QR");
+    // g2-66: "4 fotos: 3 de antes e 1 de depois"; g2-63: cartão neutro, sem o verde e sem ícone
+    expect(texto(card.querySelector("[data-grupo-fotos]"))).toBe("4 fotos: 3 de antes e 1 de depois · pela etiqueta QR");
+    expect(card.className).not.toMatch(/success/);
+    expect([...card.querySelectorAll("svg")].every((s) => !!s.closest("button"))).toBe(true); // só os ícones dos botões
     expect(pendentes()).toEqual([]);
-    expect(texto($("[data-fechar-conferencia]"))).toBe("Concluído");
+    expect(texto($("[data-fechar-conferencia]"))).toBe("Fechar"); // g2-65
   });
 
   it("etiqueta de equipamento da unidade que ainda NÃO está na OS: vincula e põe as fotos, nessa ordem", async () => {
@@ -369,9 +372,12 @@ describe("sem etiqueta legível: a identificar — o técnico resolve, o app nã
     const g = pendentes()[0];
     expect(g.getAttribute("data-motivo")).toBe("sem-qr");
     expect(texto(g.querySelector("[data-grupo-motivo]"))).toBe("Sem QR legível nas fotos.");
-    expect(texto(g)).toContain("3 fotos · 3 antes");
+    expect(texto(g.querySelector("[data-grupo-fotos]"))).toBe("3 fotos de antes"); // g2-66
     for (const sel of ["[data-escolher-equipamento]", "[data-etiquetar]", "[data-grupo-geral]", "[data-descartar-grupo]"]) expect(g.querySelector(sel)!.className, sel).toContain("touch-target");
     expect(texto($("[data-fechar-conferencia]"))).toBe("Resolver depois");
+    // g2-62: "Resolver depois" é secundário (um principal só: "Escolher o equipamento"); sem o ícone no título
+    expect($("[data-fechar-conferencia]")!.className).not.toContain("bg-primary-600");
+    expect([...$("[data-conferencia-pendentes] h3")!.querySelectorAll("svg")].every((s) => !!s.closest("[data-dica]"))).toBe(true);
     expect(organizadas()).toEqual([]);
   });
 
@@ -396,12 +402,12 @@ describe("sem etiqueta legível: a identificar — o técnico resolve, o app nã
     expect(invalidas).toEqual([]);
   });
 
-  it("'Geral da OS': vai para Fotos do serviço, sem equipamento, com a legenda automática", async () => {
+  it("'Geral da OS': vai para Fotos do serviço, sem equipamento e sem legenda (QA-21)", async () => {
     await fotografarSemQr(2);
     await clicar(pendentes()[0].querySelector("[data-grupo-geral]"));
     await esperarAte(() => organizadas().length === 1, "grupo organizado");
     const fotos = await gravadas("fotoOs");
-    expect(fotos.map((o) => [o.dados.equipamentoId, o.dados.legenda])).toEqual([[null, "Câmera rápida — antes"], [null, "Câmera rápida — antes"]]);
+    expect(fotos.map((o) => [o.dados.equipamentoId, o.dados.legenda])).toEqual([[null, null], [null, null]]);
     expect(await gravadas("foto")).toEqual([]);
     expect(texto(organizadas()[0].querySelector("[data-grupo-nome]"))).toBe("Geral da OS");
     expect(invalidas).toEqual([]);
@@ -543,7 +549,7 @@ describe("OFFLINE total", () => {
     for (const f of antes) expect(await guarda().imagem(f.id)).toMatch(/^data:image\/jpeg/);
     await clicar($("[data-conferir-fotos]"));
     await esperarAte(() => pendentes().length === 2, "os dois grupos");
-    expect(pendentes().map((g) => texto(g).match(/\d+ fotos? · [^S]+/)?.[0].trim())).toEqual(["2 fotos · 2 antes", "1 foto · 1 depois"]);
+    expect(pendentes().map((g) => texto(g.querySelector("[data-grupo-fotos]")))).toEqual(["2 fotos de antes", "1 foto de depois"]); // g2-66
     // E resolve sem sinal mesmo: vai para a fila
     await clicar(pendentes()[0].querySelector("[data-escolher-equipamento]"));
     await clicar($("[data-opcao-equipamento='eqA']"));

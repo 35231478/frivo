@@ -109,7 +109,12 @@ describe("Quadro de assinatura do cliente (aceite no local)", () => {
   it("diz DE QUAL serviço se trata e o que fica registrado, antes de qualquer assinatura", async () => {
     await abrir();
     expect(texto($("[data-resumo-aceite]"))).toBe("Confirmo que o serviço foi realizado: OS-123 · Hospital Santa Clara.");
-    expect(texto($("[data-aviso-registro]"))).toBe("Ficam registrados o nome, a assinatura, a data e a hora. A confirmação entra no relatório da OS.");
+    // QA (excesso na tela): o que fica registrado está no (i) ao lado de "Assinatura"; sem frase solta embaixo do quadro
+    const aviso = $("[data-aviso-registro]")!;
+    expect(texto(aviso)).toBe("Assinatura");
+    const id = aviso.querySelector("button")!.getAttribute("aria-describedby")!;
+    expect(texto(document.getElementById(id))).toBe("Ficam registrados o nome, a assinatura, a data e a hora. A confirmação entra no relatório da OS.");
+    expect(document.body.textContent).not.toContain("Assine com o dedo, dentro do quadro.");
     expect($("canvas[aria-label='Quadro de assinatura']")).toBeTruthy();
     expect($("[data-erro-aceite]")).toBeNull();
   });
@@ -373,7 +378,7 @@ describe("Aceite no app do técnico (depois de concluir)", () => {
     await digitar(NOME, "João Pereira da Silva");
     await clicar($("[data-confirmar-aceite]"));
     expect(ops).toHaveLength(1);
-    expect(ditos).toEqual([["Confirmação guardada no aparelho: sobe quando houver sinal.", "sucesso"]]);
+    expect(ditos).toEqual([["Confirmação guardada no celular: sobe quando houver sinal.", "sucesso"]]); // g2-19
   });
 
   it("aparelho sem espaço: a assinatura não some calada — o quadro continua aberto com o motivo; dado do cliente oculto não aparece no resumo", async () => {
@@ -400,11 +405,11 @@ describe("Aceite no app do técnico (depois de concluir)", () => {
     expect(ops).toEqual([]);
   });
 
-  it("o envio precisa de sinal e da fila vazia: sem sinal ou com gravações a subir, não chama o servidor e explica", async () => {
+  it("o envio precisa de sinal e da fila vazia: sem sinal, explica; com gravações a subir, espera a fila e gera o link sozinho", async () => {
     tecnico.valor = { config: { exibirDadosCliente: true }, estado: { situacao: "offline" } };
     await abrir();
     await clicar($("[data-aceite-enviar]"));
-    expect(ditos).toEqual([["Sem sinal: a confirmação já fica pendente no portal do cliente. Envie o link quando o sinal voltar.", "info"]]);
+    expect(ditos).toEqual([["Sem sinal: envie o link depois.", "info"]]); // g2-50
     tecnico.valor = { config: { exibirDadosCliente: true }, estado: { situacao: "online" } };
     Object.defineProperty(navigator, "onLine", { value: false, configurable: true }); // o navegador já sabe que caiu
     await abrir(); ditos.length = 0;
@@ -413,17 +418,29 @@ describe("Aceite no app do técnico (depois de concluir)", () => {
     Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
     await abrir(PENDENTE, tela(), 2); ditos.length = 0; // a conclusão ainda não subiu: o servidor recusaria
     await clicar($("[data-aceite-enviar]"));
-    expect(ditos).toEqual([["Aguarde as gravações desta OS subirem e toque de novo.", "info"]]);
+    // g2-49: sem pedir para tocar de novo — o botão diz que as gravações estão subindo e o servidor ainda não é chamado
+    expect(ditos).toEqual([]);
     expect(escritas()).toEqual([]);
-    expect(window.open).not.toHaveBeenCalled();
+    expect(texto($("[data-aceite-enviar]"))).toBe("Enviando gravações…");
+    expect(($("[data-aceite-enviar]") as HTMLButtonElement).disabled).toBe(true);
+    expect(window.open).toHaveBeenCalledTimes(1); // a aba abre no toque (depois o navegador bloquearia)
     expect($("[data-aceite-pedido]")).toBeNull();
+    // a fila desta OS esvaziou: o link sai sozinho, na aba aberta no toque
+    respostas[ENVIAR] = { status: 200, corpo: { publicUrl: "https://app/l", mensagem: "Olá!", canal: "WHATSAPP_EMAIL", whatsappUrl: "https://wa.me/5511966665555?text=x", emailEnviado: false, emailPara: null, erroEmail: null } };
+    const { AceiteNaOs } = await import("@/components/tecnico/aceite-cliente");
+    await act(async () => { root.render(createElement(AceiteNaOs, { r: retrato(PENDENTE), x: tela(), aEnviar: 0, registrar: async () => {} })); });
+    await esperar();
+    expect(escritas()).toEqual([{ url: "/api/ordens/os1/aceite/enviar", metodo: "POST", corpo: undefined }]);
+    expect(aba.location.href).toBe("https://wa.me/5511966665555?text=x");
+    expect(window.open).toHaveBeenCalledTimes(1);
+    expect(texto($("[data-aceite-enviar]"))).toBe("Enviar link ao cliente");
   });
 
   it("contato do cliente não liberado para o app (sem WhatsApp nem e-mail): avisa o técnico; a recusa do servidor vira aviso de erro", async () => {
     respostas[ENVIAR] = { status: 200, corpo: { publicUrl: "https://app/l", mensagem: "Olá!", canal: "LINK", whatsappUrl: null, emailEnviado: false, emailPara: null, erroEmail: "x" } };
     await abrir();
     await clicar($("[data-aceite-enviar]"));
-    const semCanal = "O cliente não tem WhatsApp nem e-mail liberado para o app. A confirmação fica pendente no portal; avise o escritório.";
+    const semCanal = "Cliente sem WhatsApp ou e-mail. Fica pendente no portal."; // g2-50
     expect(ditos).toEqual([[semCanal, "info"]]);
     expect(texto($("[data-aceite-pedido]"))).toBe(semCanal);
     expect(aba.close).toHaveBeenCalledTimes(1);

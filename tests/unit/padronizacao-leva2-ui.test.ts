@@ -340,14 +340,14 @@ describe("referência: unidade, equipamento e contato", () => {
     if ($("[data-editar-no-contexto]")) await clicar($("[data-editar-no-contexto]"));
   }
 
-  it("unidade: 'Editando o cadastro da unidade', nome e endereço; PATCH só do que mudou; a tela recebe a unidade nova", async () => {
+  it("local (a unidade): 'Editando o cadastro do local', nome e endereço; PATCH só do que mudou; a tela recebe o local novo", async () => {
     const UN = { id: "un1", nome: "Matriz", cep: "01310-100", logradouro: "Av. Paulista", numero: "1000", complemento: null, bairro: null, cidade: "São Paulo", estado: "SP", clienteId: "c1" };
     respostas["GET /api/unidades/un1"] = { status: 200, corpo: UN };
     respostas["PATCH /api/unidades/un1"] = { status: 200, corpo: { ...UN, numero: "1578", bairro: "Bela Vista" } };
     const { UNIDADE } = await import("@/components/cadastro-rapido/definicoes");
     const aoSalvar = vi.fn();
     await abrir(UNIDADE.edicao("c1", aoSalvar), "un1");
-    expect(tituloDoPainel()).toBe("Editando o cadastro da unidade");
+    expect(tituloDoPainel()).toBe("Editando o cadastro do local");
     expect($("[data-faixa-edicao]", painel()!)!.getAttribute("data-faixa-edicao")).toBe("referencia");
     expect(rotulosDosCampos()).toEqual(["Nome do local", "CEP", "Endereço", "Número", "Complemento", "Bairro", "Cidade", "UF"]);
     expect([campo("Nome do local")!.value, campo("Número")!.value, (campo("UF") as unknown as HTMLSelectElement).value]).toEqual(["Matriz", "1000", "SP"]);
@@ -357,7 +357,7 @@ describe("referência: unidade, equipamento e contato", () => {
     await salvar();
     expect(gravacoes()).toEqual([{ url: "/api/unidades/un1", metodo: "PATCH", corpo: { numero: "1578", bairro: "Bela Vista" } }]);
     expect(aoSalvar).toHaveBeenCalledWith(expect.objectContaining({ id: "un1", numero: "1578" }));
-    expect(await toasts()).toEqual(["Unidade atualizada."]);
+    expect(await toasts()).toEqual(["Local atualizado."]);
     desmontar();
     // unidade é endereço do cliente: quem só vê clientes não edita
     await abrir(UNIDADE.edicao("c1", aoSalvar), "un1", SO_OPERA);
@@ -729,7 +729,7 @@ describe("central da OS: cliente e local (referência)", () => {
     await montar(createElement(ResumoOs, { os: OS, central, onAba: () => {} }));
     const cartao = $("[data-cartao='informacoes']")!;
     const lapis = $$("[data-editar-no-contexto]", cartao) as HTMLButtonElement[];
-    expect(lapis.map((b) => [b.getAttribute("aria-label"), b.disabled])).toEqual([["Editar o cadastro do cliente", false], ["Editar o cadastro da unidade", false]]);
+    expect(lapis.map((b) => [b.getAttribute("aria-label"), b.disabled])).toEqual([["Editar o cadastro do cliente", false], ["Editar o cadastro do local", false]]);
     respostas["GET /api/clientes/c1"] = { status: 200, corpo: { id: "c1", telefone: "1", celular: null, email: null } };
     await clicar(lapis[0]);
     expect(tituloDoPainel()).toBe("Editando o cadastro do cliente");
@@ -742,7 +742,7 @@ describe("central da OS: cliente e local (referência)", () => {
     respostas["PATCH /api/unidades/un1"] = { status: 200, corpo: { id: "un1", nome: "Matriz — Bloco B", cidade: "São Paulo", estado: "SP" } };
     await montar(createElement(ResumoOs, { os: OS, central, onAba: () => {}, onAtualizado: aoAtualizar }));
     await clicar($$("[data-editar-no-contexto]", $("[data-cartao='informacoes']")!)[1]);
-    expect(tituloDoPainel()).toBe("Editando o cadastro da unidade");
+    expect(tituloDoPainel()).toBe("Editando o cadastro do local");
     await digitar(campo("Nome do local"), "Matriz — Bloco B");
     await salvar();
     expect(aoAtualizar).toHaveBeenCalledWith({ unidade: { id: "un1", nome: "Matriz — Bloco B", cidade: "São Paulo", estado: "SP" } });

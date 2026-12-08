@@ -35,19 +35,42 @@ export const contarAoAbrir = (fotos: readonly Pick<FotoTela, "itemId" | "momento
   ({ antes: fotosDoGrupo(fotos, "ANTES").length, depois: fotosDoGrupo(fotos, "DEPOIS").length });
 
 /**
+ * O passo da câmera. `antesAgora` e `antesMinimo` (QA-01): as fotos de antes que o equipamento tem e o mínimo do tipo de
+ * OS (lib/tecnico/fotos-minimas; 0 ou ausente = sem mínimo, como antes).
+ */
+export interface PassoCamera { limpezaIniciada: boolean; aoAbrir: AoAbrir; antesAgora?: number; antesMinimo?: number }
+
+/** QA-01: o equipamento ainda não tem as fotos de antes que o tipo de OS pede */
+export const faltaFotoAntes = (p: PassoCamera) => (p.antesMinimo ?? 0) > (p.antesAgora ?? 0);
+
+/**
  * Para qual grupo vai a PRÓXIMA foto da câmera do equipamento:
+ *  - QA-01: faltando as fotos de antes que o tipo de OS pede: ANTES, em qualquer passo (antes, "Iniciar limpeza" sem
+ *    foto de antes deixava a câmera só em Depois, e o Concluir travava sem saída visível);
  *  - "Iniciar limpeza" já tocado (neste aparelho ou em outro): DEPOIS;
  *  - a tela abriu com fotos de antes ou de depois (voltou ao equipamento): DEPOIS;
  *  - senão (a primeira passagem, ainda antes da limpeza): ANTES — também a segunda sequência da mesma visita.
  */
-export function momentoDaCamera(p: { limpezaIniciada: boolean; aoAbrir: AoAbrir }): MomentoFoto {
+export function momentoDaCamera(p: PassoCamera): MomentoFoto {
+  if (faltaFotoAntes(p)) return "ANTES";
   if (p.limpezaIniciada) return "DEPOIS";
   if (p.aoAbrir.antes > 0 || p.aoAbrir.depois > 0) return "DEPOIS";
   return "ANTES";
 }
 
-/** "Iniciar limpeza" aparece enquanto a câmera ainda manda para ANTES (depois do toque, ou de volta ao equipamento, some) */
-export const mostrarIniciarLimpeza = (p: { limpezaIniciada: boolean; aoAbrir: AoAbrir }) => momentoDaCamera(p) === "ANTES";
+/** "Iniciar limpeza" aparece na primeira passagem, antes do toque (depois do toque, ou de volta ao equipamento, some) */
+export const mostrarIniciarLimpeza = (p: PassoCamera) => !p.limpezaIniciada && p.aoAbrir.antes === 0 && p.aoAbrir.depois === 0;
+
+/**
+ * QA-01: o botão do passo na aba Antes e depois. Faltando a foto de antes, "Tirar foto de antes" (abre a câmera em Antes)
+ * no lugar de "Iniciar limpeza", que só aparece com o antes feito. As abas continuam livres: o passo guia, não trava.
+ */
+export type BotaoDoPasso = "foto-antes" | "iniciar-limpeza" | null;
+export function botaoDoPasso(p: PassoCamera): BotaoDoPasso {
+  if (faltaFotoAntes(p)) return "foto-antes";
+  return mostrarIniciarLimpeza(p) ? "iniciar-limpeza" : null;
+}
+export const ROTULO_TIRAR_FOTO_ANTES = "Tirar foto de antes";
 
 /** A foto (do aparelho ou do servidor) pelo id que a fila entende */
 export const refFoto = (f: Pick<FotoTela, "id" | "clientId">) => (f.clientId ? { clientId: f.clientId } : { id: f.id! });
