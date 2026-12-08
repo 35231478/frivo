@@ -12,7 +12,7 @@
     "e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.mjs\"",
     "despoluicao:baseline": "DESPOLUICAO_BASELINE=atualizar vitest run tests/unit/despoluicao-ratchet.test.ts",
     "prints:vendas": "node scripts/vendas/gerar-prints.mjs",
-    "typecheck": "node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit",
+    "typecheck": "node --max-old-space-size=10240 node_modules/typescript/bin/tsc --noEmit",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
