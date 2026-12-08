@@ -332,7 +332,9 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
     });
   }, [motor, estado.versao, config.exibirDadosCliente]);
 
-  const r = rotuloSync(comChecklistDoVeiculo(estado, checklist));
+  // P-24: o estado do painel (ponto, rótulo e detalhe) conta o checklist do veículo, como o ícone do topo
+  const doAparelho = comChecklistDoVeiculo(estado, checklist);
+  const r = rotuloSync(doAparelho);
   const recusadas = fila.filter((o) => o.estado === "erro");
   const aEnviar = fila.filter((o) => o.estado === "pendente");
   const esperando = pendentesAgrupados(aEnviar, osDe);
@@ -353,12 +355,12 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-ink">Este aparelho</h2>
           {/* A18: o mesmo ponto e rótulo da faixa do Perfil, sem pílula */}
-          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink" data-estado-sync-painel={estado.situacao}>
-            <span className={cn("w-2 h-2 shrink-0 rounded-full", PONTO_SYNC[estado.situacao])} aria-hidden />{textoDoPainel(estado.situacao, r.texto, estado.ultimoSync)}
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink" data-estado-sync-painel={doAparelho.situacao}>
+            <span className={cn("w-2 h-2 shrink-0 rounded-full", PONTO_SYNC[doAparelho.situacao])} aria-hidden />{textoDoPainel(doAparelho.situacao, r.texto, doAparelho.ultimoSync)}
           </span>
         </div>
         {/* g4-32: sincronizado = uma linha só ("Sincronizado às 17:52"); nos outros estados, o porquê. O plural certo */}
-        {estado.situacao !== "sincronizado" && <p className="text-sm text-ink-muted" data-detalhe-sync>{r.detalhe}.</p>}
+        {doAparelho.situacao !== "sincronizado" && <p className="text-sm text-ink-muted" data-detalhe-sync>{r.detalhe}.</p>}
         {totalAEnviar > 0 && <p className="text-sm text-ink" data-total-a-enviar>{totalAEnviar === 1 ? "1 gravação a enviar." : `${totalAEnviar} gravações a enviar.`}</p>}
         {/* A19 (auditoria 05/12): o que está esperando, com o último erro (5xx, prazo…), em vez de só a contagem */}
         {(esperando.length > 0 || checklist.pendentes > 0) && (
