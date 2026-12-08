@@ -168,7 +168,7 @@ describe.skipIf(!URL_PG)("rota do PDF da atividade (PostgreSQL real)", () => {
     const res = await pdf("a1", await token("a1"));
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/pdf");
-    expect(res.headers.get("content-disposition")).toBe(`attachment; filename="relatorio.pdf"; filename*=UTF-8''${encodeURIComponent("Relatório RELATÓRIO - OS-4471.pdf")}`);
+    expect(res.headers.get("content-disposition")).toBe(`attachment; filename="relatorio.pdf"; filename*=UTF-8''${encodeURIComponent("Relatório OS-4471.pdf")}`); // DOC-70: sem relatório registrado, o número da OS
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect(bytes.length).toBeLessThanOrEqual(LIMITE_REPASSAR_BYTES);
