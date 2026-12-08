@@ -6,9 +6,9 @@ import { aFaturar, chaveMesBR } from "@/lib/financeiro/a-faturar";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { diaCivilPassou, hojeDiaCivil, inicioMesDiaCivil, partesBR } from "@/lib/fuso";
 import { calcularVencimento } from "@/lib/medicao-helpers";
-import { condCardPeriodoPagar } from "@/lib/listas/filtros";
+import { condCardPeriodoPagar, condVencidaSemAviso } from "@/lib/listas/filtros";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
-import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
+import { saldoPrevisto, STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 import { linhasMedicaoCompleta, rotuloMedicao } from "@/lib/faturamento/fatura";
 import { cancelarParcelas, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { proximoNumero } from "@/lib/numeracao-server";
@@ -885,7 +885,6 @@ export async function resumoFinanceiro(empresaId: string) {
   const fimMes = new Date(inicioMesDiaCivil(agora, 1).getTime() - 1);
   const hojeIni = hojeDiaCivil(agora);
   const hojeFim = new Date(hojeDiaCivil(agora, 1).getTime() - 1);
-  const tresDias = hojeDiaCivil(agora, -3);
 
   // Marca contas vencidas (receber e pagar)
   await marcarContasReceberVencidas(empresaId);
@@ -915,27 +914,25 @@ export async function resumoFinanceiro(empresaId: string) {
     prisma.contaPagar.count({ where: { empresaId, status: { in: naoPago }, dataVencimento: { gte: hojeIni, lte: hojeFim } } }),
   ]);
 
-  // Vencidas há +3 dias sem notificação (receber)
-  const semNotificacao = await prisma.contaReceber.count({
-    where: { empresaId, status: "ATRASADO", dataVencimento: { lt: tresDias }, notificacaoEnviadaEm: null },
-  });
-
-  // Série de 6 meses (entradas recebidas x saídas pagas)
-  const meses: { mes: string; ref: string; entradas: number; saidas: number }[] = [];
-  for (let i = 5; i >= 0; i--) {
-    const ini = inicioMesDiaCivil(agora, -i);
-    const fim = new Date(inicioMesDiaCivil(agora, -i + 1).getTime() - 1);
-    const [ent, sai] = await Promise.all([
-      recebidoNoPeriodo(empresaId, { gte: ini, lte: fim }),
-      prisma.pagamentoContaPagar.aggregate({ where: { contaPagar: { empresaId }, dataPagamento: { gte: ini, lte: fim }, ...PAGAMENTO_VALENDO }, _sum: { valor: true } }),
-    ]);
-    meses.push({
-      mes: formatarData(ini, "MMM"),
-      ref: formatarData(ini, "yyyy-MM"), // o ano e o nome completo no gráfico (lib/financeiro/grafico-meses)
-      entradas: ent.valor,
-      saidas: Number(sai._sum.valor ?? 0),
-    });
-  }
+  // Série de 6 meses (entradas recebidas x saídas pagas): FIN-14, os 6 meses de uma vez (antes, um mês por vez),
+  // junto com as vencidas sem aviso (FIN-12: a mesma condição do filtro da lista que o alerta abre)
+  const [semNotificacao, meses] = await Promise.all([
+    prisma.contaReceber.count({ where: { empresaId, excluidaEm: null, ...condVencidaSemAviso(agora) } }),
+    Promise.all([5, 4, 3, 2, 1, 0].map(async (i) => {
+      const ini = inicioMesDiaCivil(agora, -i);
+      const fim = new Date(inicioMesDiaCivil(agora, -i + 1).getTime() - 1);
+      const [ent, sai] = await Promise.all([
+        recebidoNoPeriodo(empresaId, { gte: ini, lte: fim }),
+        prisma.pagamentoContaPagar.aggregate({ where: { contaPagar: { empresaId }, dataPagamento: { gte: ini, lte: fim }, ...PAGAMENTO_VALENDO }, _sum: { valor: true } }),
+      ]);
+      return {
+        mes: formatarData(ini, "MMM"),
+        ref: formatarData(ini, "yyyy-MM"), // o ano e o nome completo no gráfico (lib/financeiro/grafico-meses)
+        entradas: ent.valor,
+        saidas: Number(sai._sum.valor ?? 0),
+      };
+    })),
+  ]);
 
   const num = (v: any) => Number(v ?? 0);
   // Opção A (P3): os orçamentos aprovados "a faturar" do mês (sem conta desde a P2) entram na previsão
@@ -957,7 +954,8 @@ export async function resumoFinanceiro(empresaId: string) {
     vencidoReceber: { valor: saldoDoAgregado(vencidoReceber), qtd: vencidoReceber._count },
     aPagarMes: { valor: totalAPagarMes, qtd: aPagarMesAgg._count },
     pagasVencidas: { valor: num(pagasVencidas._sum?.saldoRestante), qtd: pagasVencidas._count },
-    saldoPrevisto: totalAReceberMes - totalAPagarMes,
+    // FIN-10: a mesma regra do Saldo previsto do Fluxo de caixa (lib/financeiro/fluxo-caixa)
+    saldoPrevisto: saldoPrevisto({ aReceber: contasAReceberMes, atrasado: 0, aFaturar: faturar.valor, aPagar: totalAPagarMes }),
     meses,
     alertas: {
       vencemHoje: vencemHojeReceber + vencemHojePagar,
