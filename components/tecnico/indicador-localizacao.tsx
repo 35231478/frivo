@@ -4,6 +4,7 @@ import { MapPin, MapPinOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { horaBR } from "@/lib/fuso";
+import { raioNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import {
   localizacaoNoTopo, ROTULO_FAIXA_LOCALIZACAO, ROTULO_ICONE_LOCALIZACAO, ROTULO_ICONE_LOCALIZACAO_BLOQUEADA,
 } from "@/lib/tecnico/localizacao-topo";
@@ -64,9 +65,9 @@ export function DetalhesLocalizacao() {
       <p className="text-ink-muted">A leitura só acontece com o app aberto. Com o app fechado, nada é lido.</p>
       <p className="text-ink-muted" data-quando-le>Quando: ao abrir, no “Cheguei”, ao iniciar e concluir a OS e a cada 5 minutos.</p>
       {/* Chegada pelo GPS (segunda rodada, item 5): o que mais a posição faz, dito aqui (e não no meio da tela) */}
-      {config.raioChegadaM > 0 && (
+      {raioNoAparelho(config) > 0 && (
         <p className="text-ink-muted" data-lgpd-chegada>
-          Chegada: a até {config.raioChegadaM} m do local de uma OS de hoje, o app pergunta se você chegou. A comparação fica no aparelho.
+          Chegada: a até {raioNoAparelho(config)} m do local de uma OS de hoje, o app pergunta se você chegou. A comparação fica no aparelho.
           Na primeira chegada a um local sem posição no cadastro, a posição do aparelho passa a ser a do local.
         </p>
       )}
