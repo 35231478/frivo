@@ -326,7 +326,7 @@ function CartaoWhatsapp({ c }: { c: ConversaCaixa }) {
         </div>
         <div className="flex items-start gap-1.5" data-dono>
           <UserRound className="w-3.5 h-3.5 shrink-0 mt-px" />
-          <span>{c.atendenteNome ? (c.minha ? "Com você" : `Com ${c.atendenteNome}`) : "Sem atendente"}</span>
+          <span>{c.atendenteNome ? (c.minha ? "Comigo" : `Com ${c.atendenteNome}`) : "Sem atendente"}</span>
         </div>
       </dl>
       <div className="mt-3">

@@ -202,9 +202,9 @@ describe("CAL-12 e CAL-13: textos curtos", () => {
     for (const m of [MSG_OS_INATIVADA, MSG_SEM_PERMISSAO_EDITAR]) expect(m.length).toBeLessThan(70);
   });
 
-  it("cartão do WhatsApp: \"Sem atendente\", \"Com você\" e \"Com <nome>\"", () => {
+  it("cartão do WhatsApp: \"Sem atendente\", \"Comigo\" e \"Com <nome>\"", () => {
     const g = fonte("components/calendario/solicitacoes-gaveta.tsx");
-    expect(g).toContain('c.minha ? "Com você" : `Com ${c.atendenteNome}`) : "Sem atendente"');
-    expect(g).not.toMatch(/Sem dono|é sua/);
+    expect(g).toContain('c.minha ? "Comigo" : `Com ${c.atendenteNome}`) : "Sem atendente"');
+    expect(g).not.toMatch(/Sem dono|é sua|Com você/);
   });
 });
