@@ -13,7 +13,8 @@ describe("boleto na fatura", () => {
 
   it("a tela da fatura só oferece emitir com o banco ligado e a permissão de contas a receber", () => {
     const s = readFileSync(path.resolve(__dirname, "../../components/medicao/medicao-acoes.tsx"), "utf8");
-    expect(s).toContain('const emiteNoBanco = !!bancoAtivo && podeMexer && pode("financeiro", "contasReceber")');
+    expect(s).toContain('const podeEmitirBoleto = usePermissoes().pode("financeiro", "contasReceber");');
+    expect(s).toContain("const emiteNoBanco = !!bancoAtivo && podeMexer && podeEmitirBoleto;");
     expect(s).toContain("data-emitir-boleto-fatura");
     const p = readFileSync(path.resolve(__dirname, "../../app/(dashboard)/financeiro/medicoes/[id]/page.tsx"), "utf8");
     expect(p).toContain("bancoAtivo={!!integracaoInter?.ativo}");

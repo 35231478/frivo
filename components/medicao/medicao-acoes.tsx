@@ -59,10 +59,10 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
   // é leitura e continua para quem só consulta.
-  const { pode } = usePermissoes();
-  const podeMexer = pode("financeiro", "medicoes");
+  const podeMexer = usePermissoes().pode("financeiro", "medicoes");
   // Emitir no banco: a permissão do "Emitir boleto" da conta a receber
-  const emiteNoBanco = !!bancoAtivo && podeMexer && pode("financeiro", "contasReceber");
+  const podeEmitirBoleto = usePermissoes().pode("financeiro", "contasReceber");
+  const emiteNoBanco = !!bancoAtivo && podeMexer && podeEmitirBoleto;
   const doc = avulsa ? "Fatura" : "Medição";
   const [carregando, setCarregando] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tipo: "ok" | "erro"; msg: string } | null>(null);
