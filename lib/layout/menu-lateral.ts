@@ -37,6 +37,48 @@ export function estadoMenu(p: { preferencia: PreferenciaMenu; largura: number; h
 
 /**
  * O clique no botão: recolhido (inclusive aberto só pelo mouse) → fixa ABERTO; aberto → fixa FECHADO (e o mouse
- * deixa de abrir).
+ * deixa de abrir). Regra do portal do cliente (components/portal/portal-shell).
  */
 export const preferenciaDoClique = (estado: EstadoMenu): Exclude<PreferenciaMenu, null> => (estado.recolhido ? "aberto" : "fechado");
+
+/**
+ * O MENU DO PAINEL (anotação do Edione, 07/12): abre sozinho quando o mouse passa e fecha quando sai; o botão FIXA
+ * aberto, e clicar de novo solta (volta a abrir só com o mouse). Vale em qualquer largura de tela. A escolha fica
+ * lembrada por usuário, na mesma chave de antes: quem tinha fixado aberto continua fixo; o resto começa solto.
+ */
+export type FixacaoMenu = "fixo" | "solto";
+
+/** A escolha guardada no navegador; null = a pessoa nunca escolheu (vale o padrão, FIXACAO_PADRAO) */
+export function lerFixacaoMenu(valor: string | null, antiga: string | null = null): FixacaoMenu | null {
+  if (valor === "fixo" || valor === "aberto") return "fixo";
+  if (valor === "solto" || valor === "fechado") return "solto";
+  if (antiga === "0") return "fixo";
+  if (antiga === "1") return "solto";
+  return null;
+}
+
+/** O padrão de quem nunca escolheu: abre com o mouse */
+export const FIXACAO_PADRAO: FixacaoMenu = "solto";
+
+/**
+ * A mesma escolha num cookie, só para o SERVIDOR já desenhar o menu certo (sem abrir e fechar ao carregar a página).
+ * Vale só para o usuário que a gravou (o mesmo navegador pode ter outra pessoa logada depois).
+ */
+export const COOKIE_MENU_LATERAL = "frivo-menu-lateral";
+export const valorCookieMenu = (usuarioId: string, fixacao: FixacaoMenu) => `${usuarioId}:${fixacao}`;
+export function fixacaoDoCookie(valor: string | null | undefined, usuarioId: string): FixacaoMenu {
+  const [id, f] = (valor ?? "").split(":");
+  return id === usuarioId && (f === "fixo" || f === "solto") ? f : FIXACAO_PADRAO;
+}
+
+/** Fixo: sempre largo. Solto: só ícones, e largo por cima da página enquanto o mouse (ou o teclado) está nele */
+export function estadoMenuDoPainel(p: { fixacao: FixacaoMenu; hover: boolean }): EstadoMenu {
+  if (p.fixacao === "fixo") return { recolhido: false, expandidoPorHover: false };
+  return { recolhido: true, expandidoPorHover: p.hover };
+}
+
+export const fixacaoDoClique = (atual: FixacaoMenu): FixacaoMenu => (atual === "fixo" ? "solto" : "fixo");
+
+/** Esperas do mouse (ms): abrir depois de um instante (passar por cima a caminho da página não abre) e fechar sem piscar */
+export const ESPERA_ABRIR_MENU = 120;
+export const ESPERA_FECHAR_MENU = 250;
