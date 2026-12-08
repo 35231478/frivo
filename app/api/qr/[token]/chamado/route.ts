@@ -12,6 +12,7 @@ import { z } from "zod";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { criarComArquivo, prepararAnexos } from "@/lib/arquivos/servidor";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
+import { ACAO_CHAMADO_QR, ACAO_ORCAMENTO_QR } from "@/lib/os/quem-abriu";
 
 type Params = { params: Promise<{ token: string }> };
 
@@ -136,6 +137,9 @@ export async function POST(req: NextRequest, { params }: Params) {
       criadoPorId: gestor.id,
       status: "AGUARDANDO_ATENDIMENTO",
       origem: "PORTAL_CLIENTE",
+      // QA-24/QA-31: quem pediu e por onde (o gestor acima é só o dono técnico do registro)
+      canalAbertura: "QR_CODE",
+      solicitanteNome: d.nome.trim(),
       // Chamado de atendimento: é daqui que o prazo do contrato conta. Pedido de orçamento não é
       // chamado de atendimento — não tem prazo de comparecer nem de resolver.
       chamadoAbertoEm: d.tipo === "ORCAMENTO" ? null : new Date(),
@@ -147,7 +151,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   }));
 
   await prisma.osHistorico.create({
-    data: { ordemServicoId: os.id, usuarioId: gestor.id, acao: d.tipo === "ORCAMENTO" ? "Orçamento solicitado via QR Code" : "Chamado aberto via QR Code", detalhes: `${os.chamadoNumero} — ${d.nome}` },
+    data: { ordemServicoId: os.id, usuarioId: gestor.id, acao: d.tipo === "ORCAMENTO" ? ACAO_ORCAMENTO_QR : ACAO_CHAMADO_QR, detalhes: `${os.chamadoNumero} — ${d.nome}` },
   });
 
   // PMOC: o chamado (não o pedido de orçamento) de equipamento coberto por plano vigente vira ocorrência do plano

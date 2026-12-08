@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
-import Link from "next/link";
+// CAL-01: todo link desta página é de período ou de visão e leva os filtros escolhidos depois do carregamento
+import { LinkPeriodo as Link } from "@/components/calendario/link-periodo";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Dica } from "@/components/ui/dica";

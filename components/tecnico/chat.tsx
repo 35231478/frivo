@@ -13,13 +13,15 @@ import { useAreaVisivel } from "@/components/tecnico/use-area-visivel";
 import { useOrigemFotosChat } from "@/components/tecnico/fotos-chat";
 import { posicaoDaTelaChat } from "@/lib/tecnico/area-visivel";
 import { URL_NOVIDADES_APP } from "@/lib/chat/novidades-cliente";
-import { juntarComFila, osDaResposta, refDaCitada, rotuloDaOpcao } from "@/lib/chat/regras";
+import { juntarComFila, osDaResposta, refDaCitada, rotuloDaOpcao, rotuloDoFiltroOs, type FiltroOs } from "@/lib/chat/regras";
 import { lerQrDaFoto } from "@/lib/qr/leitor";
 import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
-import { irPara, urlDaVista, useTecnico } from "@/components/tecnico/contexto";
+import { irPara, lerVista, urlDaVista, useTecnico, voltarPara, type Vista } from "@/components/tecnico/contexto";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
-import { comentarioSchema, type ComentarioTela } from "@/lib/tecnico/comentarios";
+import { chaveVisto, comentarioSchema, type ComentarioTela } from "@/lib/tecnico/comentarios";
+import { pilhaDoEstado } from "@/lib/tecnico/historico-app";
+import { BotaoDitar } from "@/components/tecnico/captura";
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { AvatarConversa } from "@/components/tecnico/imagem-conversa";
 import { IDENTIDADE_PADRAO, placeholderDaConversa, rotuloEscritorio } from "@/lib/chat/identidade";
@@ -54,7 +56,9 @@ export function textoDaCarga(c: Pick<Carga, "dados" | "baixadoEm" | "erro">, sem
 }
 type AtividadeGuardada = { atividadeId: string; osId: string; osNumero: string; cliente: string };
 type QrGuardado = { equipamentoId: string; valor: (lido: string) => boolean };
-export const MSG_SEM_ATIVIDADE_NA_OS = "Sem atividade sua nesta OS neste aparelho: o escritório corrige o equipamento.";
+/** P-09: sem a conversa no aparelho, o Chat aberto pelo "Comentários" mostra as mensagens que vieram com a OS */
+export const MSG_SO_A_OS_GUARDADA = "Sem sinal: as mensagens desta OS da última sincronização.";
+export const MSG_SEM_ATIVIDADE_NA_OS ="Sem atividade sua nesta OS neste aparelho: o escritório corrige o equipamento.";
 
 // O contador da barra inferior mora em chat-nao-lidas (a barra carrega sempre; esta tela, só ao abrir o Chat)
 import { SeloNaoLidas } from "@/components/tecnico/chat-nao-lidas";
@@ -86,6 +90,16 @@ function colocarListaAtras(chave: ChaveConversa) {
   veioDaLista = true;
 }
 
+/**
+ * P-09: a conversa aberta pelo "Comentários" da OS (ou do equipamento) volta para onde estava. `de` = o endereço da
+ * vista logo abaixo no histórico (sem ele, aberta por um link: a OS).
+ */
+export function voltarDaConversaDaOs(de: string | undefined, a: string): { rotulo: string; vista: Vista } {
+  const vista = de ? lerVista(de.includes("?") ? de.slice(de.indexOf("?")) : "") : null;
+  if (vista?.ver === "os") return { rotulo: vista.e ? "Voltar para o equipamento" : "Voltar para a OS", vista };
+  return { rotulo: "Voltar para a OS", vista: { ver: "os", a } };
+}
+
 /** A lista guardada no aparelho (sem ela, null) */
 async function listaGuardada(motor: NonNullable<ReturnType<typeof useTecnico>["motor"]>): Promise<ConversaDoApp[] | null> {
   const g = await motor.banco.ler<{ dados: unknown }>(CHAVE_LISTA_CONVERSAS).catch(() => null);
@@ -97,7 +111,8 @@ async function listaGuardada(motor: NonNullable<ReturnType<typeof useTecnico>["m
  * balão). CHAT-2: com encarregado (ou, para o líder, com equipe), a tela abre na lista curta das conversas; sem eles, a
  * tela de sempre — direto na conversa com o escritório.
  */
-export function VistaChat({ c, a }: { c?: ChaveConversa; /** A29: a atividade de onde o chat foi aberto */ a?: string }) {
+export function VistaChat({ c, a, daOs }: { c?: ChaveConversa; /** A29: a atividade de onde o chat foi aberto */ a?: string;
+  /** P-09: aberto pelo "Comentários" da OS: já filtrado na OS de origem, e o voltar volta para ela */ daOs?: boolean }) {
   const { motor } = useTecnico();
   // undefined = ainda lendo; null = sem lista (só a principal)
   const [lista, setLista] = useState<ConversaDoApp[] | null | undefined>(undefined);
@@ -122,7 +137,7 @@ export function VistaChat({ c, a }: { c?: ChaveConversa; /** A29: a atividade de
     if (precisaRecarregar(antes, r.marca)) void carregarLista();
   }, !!motor && !c && temLista(lista));
 
-  if (c) return <ConversaAberta chave={c} comVoltar origem={a} />;
+  if (c) return <ConversaAberta chave={c} comVoltar origem={a} daOs={!!daOs && !!a && c === "principal"} />;
   if (lista === undefined) return <div className="fixed inset-x-0 mx-auto max-w-2xl" data-vista="chat" data-chat-carregando aria-busy />;
   // Sem lista guardada: a de sempre; se a conversa trouxer outras, o "voltar" mostra a lista (já baixada com ela)
   if (!temLista(lista)) return <ConversaAberta chave="principal" aoVoltar={setLista} origem={a} />;
@@ -199,8 +214,14 @@ function DicaDaConversa({ chave, rotulo }: { chave: ChaveConversa; rotulo: strin
  * pela fila do aparelho (com ou sem sinal); sem sinal, a conversa guardada no aparelho. CHAT-2: a mesma tela serve a
  * conversa do encarregado (a fila separa as mensagens de cada conversa; nenhuma aparece na outra).
  */
-function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem }: { chave: ChaveConversa; comVoltar?: boolean; aoVoltar?: (lista: ConversaDoApp[]) => void; origem?: string }) {
+function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem, daOs = false }: { chave: ChaveConversa; comVoltar?: boolean; aoVoltar?: (lista: ConversaDoApp[]) => void; origem?: string; daOs?: boolean }) {
   const { motor, estado, usuario, config } = useTecnico();
+  // P-09: aberta pelo "Comentários" da OS — o voltar volta para a OS ou o equipamento (o de baixo no histórico)
+  const [voltarOs] = useState(() => (daOs && origem ? voltarDaConversaDaOs(pilhaDoEstado(window.history.state).at(-1), origem) : null));
+  // P-09: as mensagens da OS guardadas com ela no aparelho (o que a folha "Comentários" mostrava sem sinal), para quando
+  // a conversa nunca foi baixada; e o "visto" da OS de antes desta visita (o destaque dos novos e o contador do topo)
+  const [daOsGuardada, setDaOsGuardada] = useState<ComentarioTela[] | null>(null);
+  const [vistoAntes, setVistoAntes] = useState<string | null | undefined>(undefined);
   const [carga, setCarga] = useState<Carga | null>(null);
   const [atualizando, setAtualizando] = useState(false);
   const [fila, setFila] = useState<OperacaoFila[]>([]);
@@ -261,13 +282,30 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem }: { chave:
     return () => { vivo = false; };
   }, [motor, estado.versao, chave]);
 
+  // P-09: a OS de origem guardada no aparelho — as mensagens dela (sem a conversa baixada) e o "visto" de antes
+  useEffect(() => {
+    if (!motor || !daOs || !origem) return;
+    let vivo = true;
+    void motor.banco.retrato(origem).then(async (g) => {
+      if (!vivo || !g) return;
+      const c = g.retrato.cartao;
+      const os = { id: c.osId, numero: c.osNumero, cliente: config.exibirDadosCliente ? c.cliente : "" };
+      setDaOsGuardada((g.retrato.execucao.comentarios ?? []).filter((m) => !m.pendente).map((m) => ({ ...m, os: m.os ?? os })));
+      const v = await motor.banco.ler<string>(chaveVisto(c.osId)).catch(() => null);
+      if (vivo) setVistoAntes((atual) => (atual === undefined ? v ?? null : atual));
+    }, () => { /* banco fechado: fica sem */ });
+    return () => { vivo = false; };
+  }, [motor, daOs, origem, estado.versao, config.exibirDadosCliente]);
+
   const dados = useMemo(() => (carga?.dados ? semCliente(carga.dados, config.exibirDadosCliente) : null), [carga, config.exibirDadosCliente]);
   const osDoDia = useMemo(() => dados?.osDoDia ?? [], [dados]);
   const atividades = useMemo(() => {
     const daConversa = (dados?.atividadesDasOs ?? []).flatMap((o) => (o.atividadeId ? [{ atividadeId: o.atividadeId, osId: o.osId, osNumero: o.numero, cliente: o.cliente }] : []));
     return mapaDeAtividades(osDoDia, [...daConversa, ...(config.exibirDadosCliente ? guardadas : guardadas.map((g) => ({ ...g, cliente: "" })))]);
   }, [dados, osDoDia, guardadas, config.exibirDadosCliente]);
-  const servidor = useMemo(() => dados?.mensagens ?? [], [dados]);
+  // P-09: sem a conversa (nem guardada), as mensagens da OS de origem que vieram com ela
+  const soDaOsGuardada = !!carga && !carga.dados && !!daOsGuardada;
+  const servidor = useMemo(() => dados?.mensagens ?? (soDaOsGuardada ? daOsGuardada! : []), [dados, soDaOsGuardada, daOsGuardada]);
   const equipamentos = useMemo(() => dados?.equipamentosDasOs ?? {}, [dados]);
   const daFila = useMemo(() => mensagensDaFila(fila, atividades, usuario.nome, equipamentos), [fila, atividades, usuario.nome, equipamentos]);
 
@@ -284,17 +322,31 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem }: { chave:
     if (confirmadas.length) { for (const id of confirmadas) pedidas.current.add(id); void carregar(); }
   }, [daFila, fila, servidor, carregar]);
 
+  // A29: aberto de dentro de uma OS, ela já vem escolhida (até o técnico trocar)
+  const daOrigem = useMemo(() => osDaOrigem(origem, osDoDia, atividades), [origem, osDoDia, atividades]);
+  const osVista = daOs ? daOrigem?.id ?? daOsGuardada?.[0]?.os?.id ?? null : null;
+
   const mensagens = useMemo(() => {
     const ids = new Set(daFila.map((m) => m.clientId));
     // CHAT-1.1: a correção do equipamento da foto que ainda está na fila já vale na tela
-    return aplicarCorrecoesDaFila(juntarComFila(servidor, [...daFila, ...sumidas.map((s) => s.m).filter((m) => !ids.has(m.clientId))]), fila, equipamentos);
-  }, [servidor, daFila, sumidas, fila, equipamentos]);
+    const todas = aplicarCorrecoesDaFila(juntarComFila(servidor, [...daFila, ...sumidas.map((s) => s.m).filter((m) => !ids.has(m.clientId))]), fila, equipamentos);
+    // P-09: aberta pelo "Comentários", o que chegou na OS depois do último "visto" fica destacado nesta visita (como na folha)
+    if (!osVista || vistoAntes === undefined) return todas;
+    return todas.map((m) => (m.os?.id === osVista && !m.meu && !m.pendente && (!vistoAntes || m.criadoEm > vistoAntes) ? { ...m, novo: true } : m));
+  }, [servidor, daFila, sumidas, fila, equipamentos, osVista, vistoAntes]);
+
+  // P-09: o "visto" da OS avança para a mais recente dela (o contador do "Comentários" e o aviso do Meu dia). Só depois
+  // de ler o de antes (senão a gravação ganha a corrida e o destaque some antes de aparecer)
+  const ultimaDaOs = useMemo(() => (osVista ? mensagens.filter((m) => m.os?.id === osVista && !m.pendente).reduce<string | null>((u, m) => (!u || m.criadoEm > u ? m.criadoEm : u), null) : null), [mensagens, osVista]);
+  useEffect(() => {
+    if (motor && osVista && ultimaDaOs && vistoAntes !== undefined && (!vistoAntes || ultimaDaOs > vistoAntes)) void motor.banco.gravar(chaveVisto(osVista), ultimaDaOs).catch(() => {});
+  }, [motor, osVista, ultimaDaOs, vistoAntes]);
 
   // D2: o estado real de cada OS (o do servidor com o que a fila ainda não subiu: pausou sem sinal = "Pausada")
   const osDoDiaReal = useMemo(() => estadoComFila(osDoDia, fila), [osDoDia, fila]);
-  // A29: aberto de dentro de uma OS, ela já vem escolhida (até o técnico trocar)
-  const daOrigem = useMemo(() => osDaOrigem(origem, osDoDia, atividades), [origem, osDoDia, atividades]);
   const opcoes = useMemo(() => opcoesDoSeletor(osDoDiaReal, herdada, atividades, daOrigem), [osDoDiaReal, herdada, atividades, daOrigem]);
+  // P-09: a conversa entra filtrada na OS de origem (a faixa "OS-… · local" com o X para ver a conversa inteira)
+  const filtroInicial = useMemo<FiltroOs | null>(() => (daOs && daOrigem ? { id: daOrigem.id, rotulo: rotuloDaOpcao(daOrigem.id, opcoes) ?? rotuloDoFiltroOs(daOrigem) } : null), [daOs, daOrigem, opcoes]);
   const osEscolhida = osDoSeletor(escolha === undefined && daOrigem ? daOrigem.id : escolha, dados?.osPadrao, opcoes);
   const origemFotos = useOrigemFotosChat(numeroDaOs(osEscolhida, opcoes));
 
@@ -425,14 +477,16 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem }: { chave:
   const voltar = comVoltar || temLista(dados?.conversas);
   // D8: aberta pelo push ou por um link (sem a lista atrás): quando a conversa mostra que há lista, ela entra atrás
   const temListaAtras = temLista(dados?.conversas);
-  useEffect(() => { if (comVoltar && !veioDaLista && temListaAtras) colocarListaAtras(chave); }, [comVoltar, temListaAtras, chave]);
+  // P-09: aberta pelo "Comentários" da OS, atrás dela fica a OS (o voltar volta para lá), não a lista
+  useEffect(() => { if (comVoltar && !voltarOs && !veioDaLista && temListaAtras) colocarListaAtras(chave); }, [comVoltar, voltarOs, temListaAtras, chave]);
 
   return (
     <div className="fixed inset-x-0 z-20 mx-auto flex max-w-2xl flex-col bg-surface-page" data-vista="chat" data-chat-conversa data-teclado={area.teclado || undefined}
       style={posicaoDaTelaChat(area)}>
       <header className={cn("flex items-center gap-2.5 border-b border-surface-border bg-white py-2 pr-4", voltar ? "pl-2" : "pl-4")}>
         {voltar && (
-          <button type="button" onClick={() => (aoVoltar && dados?.conversas ? aoVoltar(dados.conversas) : voltarParaLista())} aria-label="Voltar para as conversas" title="Conversas" data-voltar-conversas
+          <button type="button" onClick={() => (voltarOs ? voltarPara(voltarOs.vista) : aoVoltar && dados?.conversas ? aoVoltar(dados.conversas) : voltarParaLista())}
+            aria-label={voltarOs?.rotulo ?? "Voltar para as conversas"} title={voltarOs?.rotulo ?? "Conversas"} {...(voltarOs ? { "data-voltar-os-chat": "" } : { "data-voltar-conversas": "" })}
             className="shrink-0 rounded-full w-11 h-11 -mr-1.5 inline-flex items-center justify-center text-ink-muted hover:bg-surface-alt touch-target">
             <ChevronLeft className="w-5 h-5" aria-hidden />
           </button>
@@ -449,12 +503,13 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem }: { chave:
       </header>
       {carga?.doAparelho && (
         <div className="px-4 pt-2 bg-surface-page">
-          <AvisoGuardado texto={textoDaCarga(carga, semSinal)} />
+          <AvisoGuardado texto={soDaOsGuardada && !carga.erro ? MSG_SO_A_OS_GUARDADA : textoDaCarga(carga, semSinal)} />
         </div>
       )}
       {/* A grade do app: a mesma margem lateral (16 px) das outras telas na lista e no campo de escrever (no escritório, a conversa segue compacta) */}
       <ConversaChat className="flex-1 [&_[data-mensagens]]:px-4 [&_[data-escrever]]:px-4" mensagens={mensagens} carregando={!carga} mostrarOs
-        semTextoVazio={!!carga?.doAparelho && !carga.dados} abrirOs={abrirOs} podeAbrirOs={(osId) => !!atividadeDaOs(osId, osDoDia, atividades)}
+        semTextoVazio={!!carga?.doAparelho && !carga.dados && !soDaOsGuardada} abrirOs={abrirOs}
+        filtroInicial={filtroInicial} ditar={(t, mudar) => <BotaoDitar valor={t} onChange={mudar} rotulo="mensagem" />} podeAbrirOs={(osId) => !!atividadeDaOs(osId, osDoDia, atividades)}
         avisos={avisos} somenteLeitura={dados?.somenteLeitura ? MSG_SETOR_INATIVO : null}
         podeEscrever={usuario.podeGravar} semPermissao={MSG_CHAT_SEM_PERMISSAO}
         onEnviar={enviar} urlFoto={urlFotoApp} onTentarDeNovo={() => { void motor?.tentarDeNovo(); }} placeholder={placeholder} rotuloEscritorio={rotuloEscritorio(conversa)}

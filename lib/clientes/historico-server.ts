@@ -18,6 +18,7 @@ import { formatarMoeda, LABELS_STATUS_CONTRATO } from "@/lib/utils";
 import { ROTULO_SITUACAO_PORTAL } from "@/lib/pedido-cliente/lembretes";
 import { LIMITE_HISTORICO, paginaDoHistorico, ROTULO_NOTA, type EventoCliente } from "./historico";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { nomeDoSolicitante, tituloAberturaCliente } from "@/lib/os/quem-abriu";
 
 export interface OpcoesHistorico {
   comFinanceiro: boolean; porFonte?: number; limite?: number;
@@ -76,7 +77,7 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
     : {};
 
   const [oss, aceites, orcs, eventosOrc, pedidos, lembretes, contratos, statusContrato, envios, notas, medicoes, recebimentos, cobrancas] = await Promise.all([
-    !comOs ? [] : prisma.ordemServico.findMany({ where: comEscopo<Prisma.OrdemServicoWhereInput>({ ...doCliente, ...ateEm("criadoEm") }, eo), orderBy: desc, take, select: { id: true, numero: true, criadoEm: true, dataConclusao: true, origem: true, descricao: true, criadoPor: { select: { nome: true } } } }),
+    !comOs ? [] : prisma.ordemServico.findMany({ where: comEscopo<Prisma.OrdemServicoWhereInput>({ ...doCliente, ...ateEm("criadoEm") }, eo), orderBy: desc, take, select: { id: true, numero: true, criadoEm: true, dataConclusao: true, origem: true, canalAbertura: true, solicitanteNome: true, contatoOrigem: { select: { nome: true } }, descricao: true, criadoPor: { select: { nome: true } } } }),
     !comOs ? [] : prisma.osAceite.findMany({ where: { empresaId, ordemServico: comEscopo<Prisma.OrdemServicoWhereInput>({ clienteId }, eo), confirmadoEm: { not: null, ...faixa } }, orderBy: { confirmadoEm: "desc" }, take, select: { id: true, confirmadoEm: true, avaliacao: true, ordemServico: { select: { id: true, numero: true } } } }),
     !comOrc ? [] : prisma.orcamento.findMany({ where: comEscopo<Prisma.OrcamentoWhereInput>({ ...doCliente, ...ateEm("criadoEm") }, eorc), orderBy: desc, take, select: { id: true, codigo: true, nome: true, criadoEm: true, criadoPor: { select: { nome: true } } } }),
     !comOrc ? [] : prisma.orcamentoEvento.findMany({
@@ -107,8 +108,11 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
   for (const x of oss) {
     const href = `/ordens/${x.id}`;
     const os = rotuloDaOs(x.numero); // QA-17: "OS-1288", nunca "OS OS-1288"
-    ev.push(x.origem === "PORTAL_CLIENTE"
-      ? { id: `os-criada-${x.id}`, tipo: "portal", titulo: `Cliente abriu a ${os} pelo portal`, detalhe: x.descricao, quando: x.criadoEm, href }
+    // QA-24/QA-31: pelo QR ou pelo portal (o título já diz o canal) e o nome de quem pediu, quando se sabe;
+    // nunca o gestor gravado como criadoPor (lib/os/quem-abriu)
+    const doCliente = tituloAberturaCliente(os, x);
+    ev.push(doCliente
+      ? { id: `os-criada-${x.id}`, tipo: "portal", titulo: doCliente, detalhe: x.descricao, quando: x.criadoEm, href, autor: nomeDoSolicitante(x) ?? undefined }
       : x.origem === "WHATSAPP"
       ? { id: `os-criada-${x.id}`, tipo: "os", titulo: `${os} aberta pelo WhatsApp`, detalhe: x.descricao, quando: x.criadoEm, href, autor: x.criadoPor?.nome }
       : { id: `os-criada-${x.id}`, tipo: "os", titulo: `${os} criada`, detalhe: x.descricao, quando: x.criadoEm, href, autor: x.criadoPor?.nome });
