@@ -106,8 +106,9 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
     !comOs ? [] : prisma.ordemServico.findMany({
       where: comEscopo<Prisma.OrdemServicoWhereInput>({ ...doCliente, ...(faixaPagina && { criadoEm: faixaPagina }), ...noPeriodoOs }, eo), orderBy: desc, take,
       select: {
-        id: true, numero: true, criadoEm: true, dataConclusao: true, origem: true, canalAbertura: true, solicitanteNome: true,
-        contatoOrigem: { select: { nome: true } }, descricao: true, dataInicio: true, criadoPor: { select: { nome: true } },
+        id: true, numero: true, criadoEm: true, dataConclusao: true, origem: true,
+        canalAbertura: true, solicitanteNome: true, contatoOrigem: { select: { nome: true } },
+        descricao: true, dataInicio: true, criadoPor: { select: { nome: true } },
         atividades: { where: { status: { not: "CANCELADA" }, dataAgendada: { not: null } }, orderBy: { dataAgendada: "asc" }, take: 1, select: { dataAgendada: true } },
       },
     }),
