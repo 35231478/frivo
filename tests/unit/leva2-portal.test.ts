@@ -249,15 +249,15 @@ describe.skipIf(!URL_PG)("Leva 2 — portal e público (PostgreSQL real)", () =>
 
     comoContato({}); // nenhuma permissão
     expect(((await PortalAgenda()) as any).type).toBe(SemAcesso);
-    expect(((await PortalChamados()) as any).type).toBe(SemAcesso);
+    expect(((await PortalChamados({})) as any).type).toBe(SemAcesso);
 
     comoContato({ abrirChamados: true }); // abre chamados mas não vê a agenda
     expect(((await PortalAgenda()) as any).type).toBe(SemAcesso);
-    expect(((await PortalChamados()) as any).type).not.toBe(SemAcesso);
+    expect(((await PortalChamados({})) as any).type).not.toBe(SemAcesso);
 
     comoContato({ verOS: true });
     expect(((await PortalAgenda()) as any).type).not.toBe(SemAcesso);
-    expect(((await PortalChamados()) as any).type).not.toBe(SemAcesso);
+    expect(((await PortalChamados({})) as any).type).not.toBe(SemAcesso);
   });
 
   // ═══════════════ I13 — detalhe do chamado sem material interno ═══════════════
@@ -353,6 +353,48 @@ describe.skipIf(!URL_PG)("Leva 2 — portal e público (PostgreSQL real)", () =>
     for (let i = 0; i < 15; i++) await registrarTentativa("CHAMADO_PUBLICO", { usuarioId: "ct1" });
     const r = await chamar("portal/chamados", "POST", {}, { descricao: "Chamado legítimo de verdade" });
     expect(r.status).toBe(429);
+    await limparTentativas();
+  });
+
+  it("PC-01/PC-02: o local do chamado é o do equipamento; local trocado ou equipamento inativo é 400 no campo", async () => {
+    await limparTentativas();
+    comoContato({ abrirChamados: true });
+    // Segundo local do mesmo cliente, com um equipamento ativo e outro inativo
+    await prisma.unidade.create({ data: { id: "un1b", empresaId: "e1", clienteId: "c1", nome: "Filial" } });
+    await prisma.equipamento.createMany({ data: [
+      { id: "eqB", empresaId: "e1", unidadeId: "un1b", tipo: "AR_CONDICIONADO_SPLIT", marca: "LG", modelo: "Dual" },
+      { id: "eqInativo", empresaId: "e1", unidadeId: "un1b", tipo: "AR_CONDICIONADO_SPLIT", marca: "LG", modelo: "Velho", ativo: false },
+    ] });
+
+    // Só o equipamento: o local vem dele
+    const so = await chamar("portal/chamados", "POST", {}, { equipamentoId: "eqB", descricao: "Split da filial pingando" });
+    expect(so.status).toBe(201);
+    expect((await prisma.ordemServico.findUnique({ where: { id: so.json.id }, select: { unidadeId: true } }))!.unidadeId).toBe("un1b");
+
+    // Local de um, equipamento de outro: recusado no campo do equipamento, nada é gravado
+    const antes = await prisma.ordemServico.count({ where: { empresaId: "e1" } });
+    const trocado = await chamar("portal/chamados", "POST", {}, { unidadeId: "un1", equipamentoId: "eqB", descricao: "Local e equipamento diferentes" });
+    expect(trocado.status).toBe(400);
+    expect(trocado.json.campos?.equipamentoId).toMatch(/outro local/);
+    const inativo = await chamar("portal/chamados", "POST", {}, { equipamentoId: "eqInativo", descricao: "Equipamento desativado" });
+    expect(inativo.status).toBe(400);
+    expect(await prisma.ordemServico.count({ where: { empresaId: "e1" } })).toBe(antes);
+    await limparTentativas();
+  });
+
+  it("PC-04: o limite do chamado do portal é por contato (o IP do escritório do cliente não trava os outros) e o erro não conta", async () => {
+    await limparTentativas();
+    const { registrarTentativa } = await import("@/lib/acesso/limite");
+    // O mesmo IP já estourou (outros contatos, ou o QR público da recepção): o contato logado abre do mesmo jeito
+    for (let i = 0; i < 10; i++) await registrarTentativa("CHAMADO_PUBLICO", { ip: "200.1.1.1" });
+    comoContato({ abrirChamados: true });
+    const r = await chamar("portal/chamados", "POST", {}, { descricao: "Do mesmo escritório" }, { "x-forwarded-for": "200.1.1.1" });
+    expect(r.status).toBe(201);
+    // Envio recusado na validação não gasta a vez
+    const total = () => prisma.tentativaAcesso.count({ where: { tipo: "CHAMADO_PUBLICO" } });
+    const n = await total();
+    expect((await chamar("portal/chamados", "POST", {}, { descricao: "x" })).status).toBe(400);
+    expect(await total()).toBe(n);
     await limparTentativas();
   });
 
