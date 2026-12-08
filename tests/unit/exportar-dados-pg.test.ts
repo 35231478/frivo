@@ -133,6 +133,8 @@ describe.skipIf(!URL_PG)("Exportar dados da empresa — PostgreSQL real", () => 
       await prisma.contaReceber.create({ data: { id: `${e}-cr`, empresaId: e, clienteId: cliente.id, contratoId: contrato.id, numero: `CR-${letra}`, descricao: `Receita ${M}`, valor: 1250.5, status: "A_RECEBER", dataVencimento: new Date("2026-03-10T12:00:00Z") } });
       await prisma.contaReceber.create({ data: { id: `${e}-cr-excluida`, empresaId: e, clienteId: cliente.id, numero: `CR-EXC-${letra}`, descricao: `EXCLUIDA ${M}`, valor: 1, status: "A_RECEBER", excluidaEm: new Date() } });
       await prisma.contaPagar.create({ data: { id: `${e}-cp`, empresaId: e, numero: `CP-${letra}`, fornecedor: `Fornecedor ${M}`, descricao: `Despesa ${M}`, valorTotal: 80, valorPago: 30, saldoRestante: 50, status: "PAGO_PARCIAL" } });
+      await prisma.medicao.create({ data: { id: `${e}-med`, empresaId: e, clienteId: cliente.id, contratoId: contrato.id, numero: `MED-${letra}`, mes: 3, ano: 2026, descricao: `Medição ${M}`, valorTotal: 900, valorLiquido: 900, status: "APROVADA", tokenPublico: `med-${e}` } });
+      await prisma.notaFiscal.create({ data: { id: `${e}-nf`, empresaId: e, medicaoId: `${e}-med`, clienteId: cliente.id, origem: "MEDICAO", ambiente: "HOMOLOGACAO", status: "CONCLUIDO", grupo: "SERVICO", valorServicos: 900, discriminacao: `Serviço ${M}`, tomadorCpfCnpj: "11222333000181", tomadorNome: `Tomador ${M}`, numero: `NF-${letra}` } });
     }
     // Quem NÃO pode exportar, na empresa A
     await prisma.usuario.create({ data: { id: "e1-op", empresaId: "e1", nome: "Operador", email: "op@ficticio.test", senha: "x", role: "OPERADOR" } });
@@ -153,7 +155,7 @@ describe.skipIf(!URL_PG)("Exportar dados da empresa — PostgreSQL real", () => 
       ({ res, arquivos } = await baixarTudo());
     });
 
-    it("é um zip válido com o LEIA-ME e os 19 arquivos, na ordem", async () => {
+    it("é um zip válido com o LEIA-ME e os 21 arquivos, na ordem", async () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toBe("application/zip");
       expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="frivo-dados-refrigeracao-empresa-a-ficticia-\d{4}-\d{2}-\d{2}\.zip"$/);
@@ -256,6 +258,15 @@ describe.skipIf(!URL_PG)("Exportar dados da empresa — PostgreSQL real", () => 
       expect(p).toMatchObject({ numero: "CP-A", fornecedor: "Fornecedor EMPRESA-A", valor: "80,00", valor_pago: "30,00", saldo: "50,00", id_sistema: "e1-cp" });
     });
 
+    it("medições e NFS-e da empresa", () => {
+      const ms = comoObjetos(arquivos["20-medicoes.csv"]);
+      expect(ms).toHaveLength(1);
+      expect(ms[0]).toMatchObject({ numero: "MED-A", contrato: "CT-EMPRESA-A", referencia: "03/2026", valor_total: "900,00", valor_liquido: "900,00", id_sistema: "e1-med" });
+      const ns = comoObjetos(arquivos["21-nfse.csv"]);
+      expect(ns).toHaveLength(1);
+      expect(ns[0]).toMatchObject({ numero: "NF-A", situacao: "Autorizada", ambiente: "Homologação (testes)", tomador: "Tomador EMPRESA-A", medicao: "MED-A", valor_servicos: "900,00", id_sistema: "e1-nf" });
+    });
+
     it("o LEIA-ME: empresa, data, quem gerou e o que cada arquivo tem", () => {
       const l = arquivos["LEIA-ME.txt"];
       expect(l).toContain("Empresa: Refrigeração EMPRESA-A (fictícia) (CNPJ 11.222.333/0001-81)");
@@ -279,7 +290,7 @@ describe.skipIf(!URL_PG)("Exportar dados da empresa — PostgreSQL real", () => 
     logar("e1-admin", "e1");
     const { res, arquivos } = await baixarTudo("financeiro");
     expect(res.headers.get("content-disposition")).toContain("-financeiro-");
-    expect(Object.keys(arquivos)).toEqual(["LEIA-ME.txt", "18-contas-receber.csv", "19-contas-pagar.csv"]);
+    expect(Object.keys(arquivos)).toEqual(["LEIA-ME.txt", "18-contas-receber.csv", "19-contas-pagar.csv", "20-medicoes.csv", "21-nfse.csv"]);
     expect((await baixar("tudo-e-mais")).status).toBe(400);
   });
 
