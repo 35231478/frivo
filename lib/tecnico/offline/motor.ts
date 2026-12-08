@@ -45,6 +45,12 @@ export const PRAZO_ENVIO_MS = 90_000;
 export const PRAZO_LEITURA_MS = 30_000;
 /** A20 — com quantos dias o que já subiu (e a cópia da OS fora do dia e da Agenda) sai do aparelho */
 export const DIAS_FAXINA = 3;
+/** g1-07: a OS guardada há menos que isto não é rebaixada a cada volta ao app (abrir a OS sempre busca a nova) */
+export const RETRATO_RECENTE_MS = 10 * 60_000;
+/** g1-07: o catálogo de materiais (só para lançar sem sinal) é rebaixado uma vez por dia */
+export const CATALOGO_RECENTE_MS = 24 * 3_600_000;
+export type ChaveLista = "meuDia" | "agenda" | "catalogo" | "despesas" | "conversas" | `conversas:${string}`;
+export type ListaBaixada<T> = { dados: T | null; baixadoEm: number | null; doAparelho: boolean; erro?: string };
 /**
  * N5/N6/N11 — no banco do aparelho: as gravações que SAÍRAM num envio sem resposta certa (rede caiu, prazo, erro do
  * servidor): o servidor pode tê-las aplicado. Ficam aqui até um envio seguinte trazer o resultado delas.
@@ -186,6 +192,15 @@ export class MotorSync {
   private marcaEnvio = 0;
   /** CHAVE_ENVIOS_INCERTOS, lida uma vez do aparelho e mantida aqui */
   private incertos: Promise<Set<string>> | null = null;
+  /** Velocidade (g1-06): os pedidos de leitura em curso — o segundo pedido igual recebe a mesma resposta, sem outra ida */
+  private leiturasEmCurso = new Map<string, Promise<unknown>>();
+  private umaSoVez<T>(chave: string, fazer: () => Promise<T>): Promise<T> {
+    const emCurso = this.leiturasEmCurso.get(chave) as Promise<T> | undefined;
+    if (emCurso) return emCurso;
+    const p = fazer().finally(() => { this.leiturasEmCurso.delete(chave); });
+    this.leiturasEmCurso.set(chave, p);
+    return p;
+  }
   /** A tela liga aqui para mostrar o que o servidor tem a dizer sobre uma gravação que subiu (só aviso) */
   aoAvisar: ((texto: string) => void) | null = null;
   /** Avisado a cada gravação que entra na fila (o rastreio lê a posição nos momentos-chave) */
@@ -430,7 +445,10 @@ export class MotorSync {
   }
 
   /* ── baixar ── */
-  async baixarRetrato(atividadeId: string): Promise<RetratoAtividade | null> {
+  baixarRetrato(atividadeId: string): Promise<RetratoAtividade | null> {
+    return this.umaSoVez(`retrato ${atividadeId}`, () => this.baixarRetratoAgora(atividadeId));
+  }
+  private async baixarRetratoAgora(atividadeId: string): Promise<RetratoAtividade | null> {
     if (!this.online()) { this.publicar(); return null; }
     const pedidoEm = this.agora();
     try {
@@ -454,10 +472,29 @@ export class MotorSync {
    * `cabecalhos`: fixos, ou calculados a partir da lista que já está guardada (D9: os ids que o aparelho tinha hoje) —
    * a mesma leitura do começo, sem uma ida a mais ao banco do aparelho antes de pedir.
    */
-  async baixarLista<T>(
-    chave: "meuDia" | "agenda" | "catalogo" | "despesas" | "conversas" | `conversas:${string}`, url: string,
+  baixarLista<T>(
+    chave: ChaveLista, url: string,
     cabecalhos?: Record<string, string> | ((guardada: T | null) => Record<string, string> | undefined),
-  ): Promise<{ dados: T | null; baixadoEm: number | null; doAparelho: boolean; erro?: string }> {
+  ): Promise<ListaBaixada<T>> {
+    // g1-06: o guia do primeiro acesso, o Meu dia e o porteiro pediam o mesmo dia ao mesmo tempo (2 a 3 idas iguais)
+    return this.umaSoVez(`lista ${chave} ${url}`, () => this.baixarListaAgora<T>(chave, url, cabecalhos));
+  }
+
+  /**
+   * g1-07: a lista guardada há menos de `idadeMs` vale (sem ida ao servidor); mais velha, ou nenhuma, baixa de novo.
+   * Para o que muda pouco e só serve sem sinal (o catálogo de materiais).
+   */
+  async listaRecente<T>(chave: ChaveLista, url: string, idadeMs: number): Promise<ListaBaixada<T>> {
+    const guardada = await this.banco.ler<{ dados: T; baixadoEm: number }>(chave).catch(() => null);
+    const idade = guardada ? this.agora() - guardada.baixadoEm : Infinity;
+    if (guardada && idade >= 0 && idade < idadeMs) return { dados: guardada.dados, baixadoEm: guardada.baixadoEm, doAparelho: true };
+    return this.baixarLista<T>(chave, url);
+  }
+
+  private async baixarListaAgora<T>(
+    chave: ChaveLista, url: string,
+    cabecalhos?: Record<string, string> | ((guardada: T | null) => Record<string, string> | undefined),
+  ): Promise<ListaBaixada<T>> {
     // O banco do aparelho fechado (sessão encerrada, a tela saindo): sem a cópia guardada — nunca uma rejeição solta
     const guardada = await this.banco.ler<{ dados: T; baixadoEm: number }>(chave).catch(() => null);
     // C2/C3: o servidor respondeu com erro — vai junto com a cópia guardada (a tela diz o motivo, não "Sem sinal")
@@ -480,9 +517,21 @@ export class MotorSync {
     return { dados: guardada?.dados ?? null, baixadoEm: guardada?.baixadoEm ?? null, doAparelho: true, ...(erro && { erro }) };
   }
 
-  /** Deixa no aparelho o retrato de cada atividade (para abrir sem sinal), 2 por vez. */
-  async prepararSemSinal(atividadeIds: string[]) {
-    const fila = [...new Set(atividadeIds)];
+  /**
+   * Deixa no aparelho o retrato de cada atividade (para abrir sem sinal), 2 por vez. g1-07: com `recenteMs`, pula a OS
+   * guardada há menos que isso (cada volta ao app rebaixava todas). Abrir a OS sempre busca a cópia nova (contexto).
+   */
+  async prepararSemSinal(atividadeIds: string[], { recenteMs = 0 }: { recenteMs?: number } = {}) {
+    let ids = [...new Set(atividadeIds)];
+    if (recenteMs > 0) {
+      const agora = Date.now(); // o mesmo relógio de `salvoEm` (banco do aparelho)
+      const guardados = await Promise.all(ids.map((id) => this.banco.retrato(id).catch(() => null)));
+      ids = ids.filter((_, i) => {
+        const idade = guardados[i] ? agora - guardados[i]!.salvoEm : Infinity;
+        return !(idade >= 0 && idade < recenteMs);
+      });
+    }
+    const fila = ids;
     const trabalhar = async () => { for (let id = fila.shift(); id; id = fila.shift()) await this.baixarRetrato(id); };
     await Promise.all([trabalhar(), trabalhar()]);
   }

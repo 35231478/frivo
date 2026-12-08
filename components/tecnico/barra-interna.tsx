@@ -10,7 +10,7 @@
  * `--tec-topo`); a tela desenha a barra ali (portal), com os dados e as ações dela. Fora da casca (ex.: testes de uma
  * tela sozinha), a barra fica no alto da própria tela.
  */
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -37,6 +37,21 @@ export function partesDoTitulo(titulo: string): string[] {
   return i > 0 ? [titulo.slice(0, i), titulo.slice(i)] : [titulo];
 }
 
+/** O menor espaço que vale para o tipo ("Lim…"); com menos, a barra mostra só o nº da OS (QA-43) */
+export const MIN_TIPO_PX = 40;
+/** A largura do " · " (o separador que sai junto com o tipo) */
+const PONTO_PX = 12;
+
+/**
+ * QA-43: no equipamento, com o ícone de localização e o "Mais ações" na barra, o tipo era cortado até sumir e a barra
+ * mostrava " · OS-1274". Com menos de MIN_TIPO_PX para o tipo, sai o tipo e o ponto: fica "OS-1274". `largura` é o meio
+ * da barra; `fim`, o pedaço final como está desenhado (com o ponto, se o tipo aparece). Sem medida (0), o tipo fica.
+ */
+export function cabeOTipo(largura: number, fim: number, comPonto: boolean): boolean {
+  if (!largura) return true;
+  return largura - fim - (comPonto ? 0 : PONTO_PX) >= MIN_TIPO_PX;
+}
+
 /** A partir de quanto rolado o meio da barra mostra o título (o topo da tela, com o tipo em letra grande, já saiu) */
 export const ROLAGEM_TITULO = 64;
 
@@ -59,6 +74,22 @@ export function BarraInterna({ voltar, titulo, direita, tituloFixo, ...dados }: 
 } & Record<`data-${string}`, string | boolean | undefined>) {
   const lugar = useContext(LugarDaBarra);
   const rolou = useRolou() || !!tituloFixo;
+  const partes = partesDoTitulo(titulo);
+  const meio = useRef<HTMLParagraphElement>(null);
+  const fim = useRef<HTMLSpanElement>(null);
+  const [cabe, setCabe] = useState(true);
+  useEffect(() => {
+    const p = meio.current;
+    if (!p || partes.length < 2) return;
+    // O pedaço final é lido a cada medida (sem o tipo, ele é outro elemento)
+    const medir = () => setCabe((antes) => cabeOTipo(p.clientWidth, fim.current?.offsetWidth ?? 0, antes));
+    medir();
+    if (typeof ResizeObserver === "undefined") return;
+    const ob = new ResizeObserver(medir);
+    ob.observe(p);
+    return () => ob.disconnect();
+  }, [titulo, partes.length]);
+  const pedacos = partes.length > 1 && !cabe ? [partes[1].replace(/^ · /, "")] : partes;
   const conteudo = (
     <div className="flex items-center gap-1 h-12 px-1 max-w-2xl mx-auto" data-barra-interna>
       <button type="button" onClick={voltar.onClick} aria-label={`Voltar para ${voltar.rotulo}`} title={voltar.rotulo}
@@ -67,9 +98,11 @@ export function BarraInterna({ voltar, titulo, direita, tituloFixo, ...dados }: 
       </button>
       {/* Varredura g1-24: a 390 px, "Manutenção Preventiva · OS-DEMO-V1" cortava no tipo e o nº da OS nunca aparecia. O
           corte cai no tipo (antes do último "·"); o nº da OS fica sempre à vista */}
-      <p className={cn("min-w-0 flex-1 flex justify-center text-sm font-semibold text-ink whitespace-nowrap transition-opacity", rolou ? "opacity-100" : "opacity-0")}
-        aria-hidden={!rolou} data-titulo-barra data-visivel={rolou || undefined} title={titulo}>
-        {partesDoTitulo(titulo).map((p, i) => <span key={i} className={i === 0 ? "min-w-0 truncate" : "shrink-0 whitespace-pre"}>{p}</span>)}
+      <p ref={meio} className={cn("min-w-0 flex-1 flex justify-center text-sm font-semibold text-ink whitespace-nowrap transition-opacity", rolou ? "opacity-100" : "opacity-0")}
+        aria-hidden={!rolou} data-titulo-barra data-visivel={rolou || undefined} data-sem-tipo={pedacos.length < partes.length || undefined} title={titulo}>
+        {pedacos.map((p, i) => (
+          <span key={i} ref={i === pedacos.length - 1 ? fim : undefined} className={i === 0 ? "min-w-0 truncate" : "shrink-0 whitespace-pre"}>{p}</span>
+        ))}
       </p>
       {lugar && <IndicadorLocalizacao />}
       {lugar && <IndicadorSync estado={lugar.estado} onClick={lugar.onSync} compacto />}

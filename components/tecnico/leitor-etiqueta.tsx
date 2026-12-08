@@ -13,7 +13,7 @@ import { MSG_SEM_SINAL_ETIQUETA, ROTULO_LER_DE_NOVO } from "@/lib/tecnico/etique
 import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
 import { respostaDoScan, textoDoScan, MSG_SCAN_ENVIAR } from "@/lib/tecnico/resposta-scan";
 import {
-  MSG_NAO_ENCONTRADO, MSG_OUTRO_CLIENTE, MSG_OUTRO_LOCAL, avisoDoServidor, ehQrFrivo, podeGravarSerie, porEtiqueta, porSerie, textoCandidatos,
+  MSG_NAO_ENCONTRADO, MSG_OUTRO_CLIENTE, MSG_OUTRO_LOCAL, TITULO_LEITOR, avisoDoServidor, ehQrFrivo, podeGravarSerie, porEtiqueta, porSerie, textoCandidatos,
   type AvisoServidor,
 } from "@/lib/tecnico/leitor-etiqueta";
 import { detalheNaLista, subtituloCandidato, tituloNaLista } from "@/lib/tecnico/lista-unidade";
@@ -23,7 +23,7 @@ const semSinal = () => typeof navigator !== "undefined" && !navigator.onLine;
 const SECUNDARIO = "w-full rounded-card border border-surface-border bg-white text-ink min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target";
 const PRIMARIO = "w-full rounded-card bg-primary-600 text-white min-h-[52px] py-3 text-base font-bold touch-target disabled:opacity-40";
 
-export const TITULO_LEITOR = "Ler etiqueta ou QR";
+export { TITULO_LEITOR };
 const ROTULO_MANUAL = "Ou digite o código do QR ou o nº de série";
 const MSG_NAO_LEU = "Não deu para ler a etiqueta.";
 const msgSemSerie = (serie: string) => `Etiqueta com nº de série ${serie}; o cadastro está sem série.`;

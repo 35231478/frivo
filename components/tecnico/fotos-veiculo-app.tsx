@@ -13,7 +13,10 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, Check } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
-import { CameraSequencia, type PassoFoto } from "@/components/tecnico/camera-sequencia";
+import type { PassoFoto } from "@/components/tecnico/camera-sequencia";
+import dynamic from "next/dynamic";
+// Velocidade (g1-09): a câmera só carrega quando o técnico toca para fotografar o veículo
+const CameraSequencia = dynamic(() => import("@/components/tecnico/camera-sequencia").then((m) => m.CameraSequencia), { ssr: false });
 import { CARTAO, LEGENDA, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { cn } from "@/lib/utils";
 import { SEM_OS } from "@/lib/tecnico/despesas";

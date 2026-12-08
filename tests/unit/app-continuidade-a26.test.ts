@@ -13,7 +13,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ondeJaConta } from "@/lib/os/continuidade";
 import {
-  blocoAnterior, conflitosDaFila, dataCurta, feitosPorEquipamento, opsDoRecado, pedeRecadoNoConcluir, precisamRefazer, rotuloConversaOs, textoConflito, textoSelo,
+  atendeuSoEu, blocoAnterior, conflitosDaFila, dataCurta, feitosPorEquipamento, opsDoRecado, pedeRecadoNoConcluir, precisamRefazer, rotuloConversaOs, textoConflito, textoSelo,
   type ContinuidadeRetrato,
 } from "@/lib/tecnico/continuidade";
 import { NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
@@ -91,6 +91,25 @@ describe("textos e regras do aparelho", () => {
     expect(blocoAnterior(c({ anterior: null, recado: visita }), x("CONCLUIDA"))).toBeNull();
     expect(blocoAnterior(c({ anterior: null, recado: visita }), x("AGENDADA", { motivo: "Falta de peça", em: "2026-12-06T12:00:00.000Z" }))).toBeNull();
     expect(blocoAnterior(c({ recado: visita }), x("CONCLUIDA"))!.visita).toBeNull();
+  });
+
+  it("g2-59: sem 'Falar com quem atendeu' quando tudo o que o bloco mostra foi do próprio técnico; campo ausente = como antes", () => {
+    const anterior = { id: "A", titulo: "Preventiva", concluidaEm: "2026-12-05T18:00:00.000Z", executores: "Carlos", resumo: null, recado: null, recadoPor: null, recadoEm: null };
+    const semRecado = { recado: null, recadoPor: null, recadoEm: null };
+    const conversaOs = { chave: "os:osA", somenteLeitura: false };
+    const x = (status = "AGENDADA") => ({ atividade: { id: "aB", titulo: "Retorno", status, tipoOs: null }, naoConcluida: null });
+    const conversa = (c: Partial<ContinuidadeRetrato>) => blocoAnterior({ anterior: null, recado: semRecado, conversaOs, ...c }, x())!.conversa;
+    expect(conversa({ anterior: { ...anterior, souEu: true } })).toBeNull();
+    expect(conversa({ anterior: { ...anterior, souEu: false } })).not.toBeNull();
+    expect(conversa({ anterior })).not.toBeNull(); // retrato antigo guardado no aparelho
+    const visita = { recado: "Voltar com a escada", recadoPor: "Carlos", recadoEm: "2026-12-06T12:00:00.000Z" };
+    expect(conversa({ recado: { ...visita, souEu: true } })).toBeNull();
+    expect(conversa({ anterior: { ...anterior, souEu: true }, recado: { ...visita, souEu: true } })).toBeNull();
+    // um dos dois de outra pessoa (ou sem saber): há com quem falar
+    expect(conversa({ anterior: { ...anterior, souEu: true }, recado: { ...visita, souEu: false } })).not.toBeNull();
+    expect(conversa({ anterior: { ...anterior, souEu: false }, recado: { ...visita, souEu: true } })).not.toBeNull();
+    expect(conversa({ anterior: { ...anterior, souEu: true }, recado: visita })).not.toBeNull();
+    expect([atendeuSoEu(null, null), atendeuSoEu({ souEu: true }, null), atendeuSoEu({}, null)]).toEqual([false, true, false]);
   });
 
   it("o recado pela fila: vazio não vai; o Concluir pede com equipamento não atendido", () => {

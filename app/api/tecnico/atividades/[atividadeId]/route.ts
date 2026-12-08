@@ -121,16 +121,19 @@ export async function GET(_: NextRequest, { params }: Params) {
     })(),
     separadoDaOsParaUso(empresaId, cartao.osId),
   ]);
-  // B10 (auditoria 05/12): a visita encerrada como "Não concluída" (esperando nova data do escritório) vem do servidor
-  const naoConcluida = await naoConcluidaParaRetrato(atividadeId);
-  // N8/N10: quem mexe no quê (o sinal `podeMexer`, sem o id do autor) e o colega que mexeu no equipamento depois
-  const autoria = await autoriaParaRetrato(execucao, { empresaId, usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId });
-  // N6: os equipamentos desta OS que quem está com o aparelho cadastrou em campo (ele pode desfazer antes de concluir)
-  const meusCadastros = await cadastradosEmCampoPor(empresaId, cartao.osId, guard.session.user.id, execucao.equipamentos.map((q) => q.equipamento.id));
-  // T5: quem pode tirar cada equipamento da OS (vinculado em campo por ele, colegas com registros nele) e se ele é o responsável
-  const desvincular = config.desvincularEquipamento
-    ? await desvinculoParaRetrato(empresaId, cartao.osId, atividadeId, guard.session.user.id, escopo.tecnicoId)
-    : null;
+  // Velocidade (g2-73): as quatro leituras abaixo não dependem umas das outras e saem juntas
+  const [naoConcluida, autoria, meusCadastros, desvincular] = await Promise.all([
+    // B10 (auditoria 05/12): a visita encerrada como "Não concluída" (esperando nova data do escritório) vem do servidor
+    naoConcluidaParaRetrato(atividadeId),
+    // N8/N10: quem mexe no quê (o sinal `podeMexer`, sem o id do autor) e o colega que mexeu no equipamento depois
+    autoriaParaRetrato(execucao, { empresaId, usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId }),
+    // N6: os equipamentos desta OS que quem está com o aparelho cadastrou em campo (ele pode desfazer antes de concluir)
+    cadastradosEmCampoPor(empresaId, cartao.osId, guard.session.user.id, execucao.equipamentos.map((q) => q.equipamento.id)),
+    // T5: quem pode tirar cada equipamento da OS (vinculado em campo por ele, colegas com registros nele) e se ele é o responsável
+    config.desvincularEquipamento
+      ? desvinculoParaRetrato(empresaId, cartao.osId, atividadeId, guard.session.user.id, escopo.tecnicoId)
+      : null,
+  ]);
   // Item 12 (A30+A31): as fotos da unidade externa (só os endereços da rota do app) dos equipamentos da OS e da unidade
   // A24/A30: e os dados da externa sugeridos em campo, ainda a conferir (a empresa no "só sugere"): o app mostra à parte
   const idsExterna = [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)];
@@ -203,8 +206,9 @@ export async function GET(_: NextRequest, { params }: Params) {
     // de cada equipamento da OS e da unidade: o app monta a lista pronta ao concluir, sem sinal também
     materialPadrao: await materialPadraoParaRetrato(empresaId, cartao.osId, [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)]),
     // A26: a continuidade (a atividade anterior da OS: quem fez, o resumo e o "Recado para a próxima equipe") e a
-    // conversa da OS (ligada na empresa e se ainda aceita mensagem; a chave abre em /api/tecnico/conversas?c=)
-    continuidade: await continuidadeParaRetrato(empresaId, cartao.osId, atividadeId),
+    // conversa da OS (ligada na empresa e se ainda aceita mensagem; a chave abre em /api/tecnico/conversas?c=). g2-59:
+    // `souEu` diz se a anterior (ou o recado) foi de quem está com o aparelho
+    continuidade: await continuidadeParaRetrato(empresaId, cartao.osId, atividadeId, { usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId }),
     // Item 7 (2ª rodada): a ficha de cada equipamento DA OS (cadastro, selos, histórico), guardada no aparelho. O
     // histórico só com Equipamentos › Visualizar; o valor das peças só sem "Esconder valores". Falhou: a OS abre sem ela
     fichas: await fichasParaRetrato(empresaId, atividadeId, execucao.equipamentos.map((q) => q.equipamento.id), config, { permissoes, role }).catch(() => null),
