@@ -13,6 +13,7 @@ import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { ROTULO_DESTAQUE, type TipoDestaque } from "@/lib/materiais/regras";
 import type { ItemFila, SituacaoFila } from "@/lib/materiais/conferencia-server";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 const TOM_DESTAQUE: Record<TipoDestaque, TomStatus> = { ESTOQUE_NEGATIVO: "atrasado", FORA_DO_PREVISTO: "atencao", SEM_MATERIAL: "previsto" };
 const qtdUn = (q: number, u: string) => `${formatarQtd(q)} ${u}`;
@@ -155,7 +156,7 @@ function CartaoOs({ item: i, situacao, marcada, podeCorrigir, onMarcar, onAprova
   return (
     <li className="card p-4 space-y-3" data-os-conferencia={i.id}>
       <div className="flex flex-wrap items-start gap-3">
-        {situacao === "pendentes" && <input type="checkbox" className="mt-1" checked={marcada} onChange={onMarcar} aria-label={`Selecionar OS ${i.numero}`} data-marcar-os />}
+        {situacao === "pendentes" && <input type="checkbox" className="mt-1" checked={marcada} onChange={onMarcar} aria-label={`Selecionar ${rotuloDaOs(i.numero)}`} data-marcar-os />}
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-ink">
             <Link href={`/ordens/${i.id}`} className="hover:text-primary-600">{i.numero}</Link>

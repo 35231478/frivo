@@ -3,15 +3,21 @@
  * fila, recalculados por lib/tecnico/offline/estado):
  *  - N conta os equipamentos a fazer com a MESMA regra do "Próximo equipamento" (estado › aFazer), na ordem da lista;
  *  - o marcado como não atendido e o atendido completo ficam de fora; o mexido sem o "atendido" entra;
- *  - sem a folha: OS só para leitura, OS dispensada de equipamento e Concluir que já trava (a trava lista o que falta);
+ *  - fora da lista: OS só para leitura, OS dispensada de equipamento e nenhum atendido (a trava sem equipamento);
+ *  - P-07: com o atendido incompleto (a trava), os a fazer entram na mesma folha ("Antes de concluir"); o incompleto não
+ *    se repete entre eles (está em "Falta para concluir");
  *  - com as fotos mínimas (item 16): as duas listas nunca se cruzam (aqui, quem não foi atendido; lá, só atendido);
- *  - o título "Faltam N" é o mesmo texto do resto do app.
+ *  - P-07: as contas da folha (o que abre a folha, o que trava, o botão de seguir), as mesmas regras de antes.
  */
 import { describe, expect, it } from "vitest";
-import { DICA_FALTAM_AO_CONCLUIR, ROTULO_SEGUIR_PARA_CONCLUIR, pendentesAoConcluir, tituloFaltamAoConcluir } from "@/lib/tecnico/faltam-ao-concluir";
+import {
+  DICA_FALTAM_AO_CONCLUIR, ROTULO_SEGUIR_PARA_CONCLUIR, TITULO_ANTES_DE_CONCLUIR, pedeFolhaAntes, pendentesAoConcluir, seguirDaFolha, soFotosTravam, travaAntes,
+  type AntesDeConcluir,
+} from "@/lib/tecnico/faltam-ao-concluir";
 import { aFazer, equipamentosAFazer, proximoEquipamento, recalcular, sobraAFazer } from "@/lib/tecnico/offline/estado";
 import { regraDeFotos, salasSemFotos } from "@/lib/tecnico/fotos-minimas";
 import { textoFaltam } from "@/lib/tecnico/contagem-equipamento";
+import { ETAPAS_ANTES_DEPOIS_AUTO, ETAPAS_EQUIPAMENTO, ETAPAS_VISTORIA, etapaDasFotos } from "@/lib/tecnico/etapas-equipamento";
 import { estadoDoEquipamento } from "@/lib/tecnico/estado-do-equipamento";
 import type { EquipamentoTela, ExecucaoTela, FotoTela, ItemTela } from "@/lib/tecnico/offline/tipos";
 
@@ -64,10 +70,11 @@ describe("quem conta no Faltam N", () => {
     expect(chip("e101")).toBe("feito");
     expect(chip("e103")).toBe("nao-atendido");
   });
-  it("o título: 'Faltam N' ('Falta 1'), o mesmo texto do resto do app; seguir e o (i) curtos", () => {
-    expect(tituloFaltamAoConcluir(3)).toBe("Faltam 3");
-    expect(tituloFaltamAoConcluir(1)).toBe("Falta 1");
-    expect(tituloFaltamAoConcluir(3)).toBe(textoFaltam(3));
+  it("P-07: o título é 'Antes de concluir' (antes, 'Faltam N'); seguir e o (i) curtos", () => {
+    expect(TITULO_ANTES_DE_CONCLUIR).toBe("Antes de concluir");
+    // O "Faltam N" continua o texto do resto do app (lista da OS e rodapé do equipamento)
+    expect(textoFaltam(3)).toBe("Faltam 3");
+    expect(textoFaltam(1)).toBe("Falta 1");
     // g2-39
     expect(ROTULO_SEGUIR_PARA_CONCLUIR).toBe("Continuar");
     expect(DICA_FALTAM_AO_CONCLUIR).toBe("Entram no relatório como não atendidos. Toque num deles para abrir.");
@@ -84,11 +91,12 @@ describe("quando a folha não aparece (o Concluir abre direto)", () => {
       expect(pendentesAoConcluir(tela(aFazer2, { dispensaEquipamento: { motivo, texto: "Dispensada" } })), motivo).toEqual([]);
     }
   });
-  it("o Concluir já trava: atendido incompleto (a trava lista o que falta) ou nenhum atendido (a trava sem equipamento)", () => {
+  it("P-07: atendido incompleto (a trava) — os a fazer entram na mesma folha, sem repetir o incompleto; nenhum atendido (a trava sem equipamento): vazio", () => {
     const incompleto = tela([equip("e101", "Sala 101", { itens: [ITEM] }), equip("e102", "Sala 102", { feito: false })]);
     expect(incompleto.conclusao.ok).toBe(false);
     expect(incompleto.conclusao.pendencias.map((p) => p.equipamentoId)).toEqual(["e101"]);
-    expect(pendentesAoConcluir(incompleto)).toEqual([]);
+    expect(ids(equipamentosAFazer(incompleto))).toEqual(["e101", "e102"]);
+    expect(ids(pendentesAoConcluir(incompleto))).toEqual(["e102"]);
     const nenhum = tela([equip("e101", "Sala 101", { feito: false }), equip("e102", "Sala 102", { feito: false })]);
     expect(nenhum.conclusao.semEquipamento).toBe(true);
     expect(pendentesAoConcluir(nenhum)).toEqual([]);
@@ -120,5 +128,40 @@ describe("com as fotos mínimas do item 16: duas folhas, nunca a mesma lista", (
       { atividade: { id: "a1", titulo: "Higienização", status: "EM_ANDAMENTO", tipoOs: HIG } });
     expect(pendentesAoConcluir(so)).toEqual([]);
     expect(salasSemFotos(so.equipamentos, regraDeFotos(HIG)).map((s) => s.equipamentoId)).toEqual(["e102"]);
+  });
+});
+
+describe("P-07: as contas da folha 'Antes de concluir' (as regras de antes, juntas)", () => {
+  const nada: AntesDeConcluir = { incompletos: 0, semEquipamento: false, naoAtendidos: 0, fotos: 0, materiais: false, podePularFotos: false };
+  const com = (o: Partial<AntesDeConcluir>): AntesDeConcluir => ({ ...nada, ...o });
+  it("abre com equipamento, a fazer ou foto faltando; só o material a confirmar não abre (o passo já é o Concluir)", () => {
+    expect(pedeFolhaAntes(nada)).toBe(false);
+    expect(pedeFolhaAntes(com({ materiais: true }))).toBe(false);
+    for (const o of [{ incompletos: 1 }, { semEquipamento: true }, { naoAtendidos: 2 }, { fotos: 1 }]) expect(pedeFolhaAntes(com(o)), JSON.stringify(o)).toBe(true);
+  });
+  it("o que trava: o incompleto e o sem equipamento para todos; as fotos só sem a permissão; o a fazer e o material não", () => {
+    expect(travaAntes(com({ incompletos: 1, podePularFotos: true }))).toBe(true);
+    expect(travaAntes(com({ semEquipamento: true, podePularFotos: true }))).toBe(true);
+    expect(travaAntes(com({ fotos: 2 }))).toBe(true);
+    expect(travaAntes(com({ fotos: 2, podePularFotos: true }))).toBe(false);
+    expect(travaAntes(com({ naoAtendidos: 3, materiais: true }))).toBe(false);
+  });
+  it("o botão de seguir: 'Concluir mesmo assim' só com a permissão; 'Continuar' com só o aviso; nenhum quando trava", () => {
+    expect(seguirDaFolha(com({ fotos: 1, naoAtendidos: 1, podePularFotos: true }))).toBe("mesmo-assim");
+    expect(seguirDaFolha(com({ fotos: 1, naoAtendidos: 1 }))).toBeNull();
+    expect(seguirDaFolha(com({ naoAtendidos: 1 }))).toBe("continuar");
+    expect(seguirDaFolha(com({ naoAtendidos: 1, incompletos: 1, podePularFotos: true }))).toBeNull();
+    expect(seguirDaFolha(com({ fotos: 1, incompletos: 1, podePularFotos: true }))).toBeNull();
+    // "Tirar as fotos" (g2-38): só quando as fotos são o que trava
+    expect(soFotosTravam(com({ fotos: 1 }))).toBe(true);
+    expect(soFotosTravam(com({ fotos: 1, podePularFotos: true }))).toBe(false);
+    expect(soFotosTravam(com({ fotos: 1, incompletos: 1 }))).toBe(false);
+  });
+  it("o atalho das fotos abre na etapa da foto: em abas, Antes (faltando) ou Depois; no automático e na vistoria, Fotos", () => {
+    expect(etapaDasFotos(ETAPAS_EQUIPAMENTO, true)).toBe("antes");
+    expect(etapaDasFotos(ETAPAS_EQUIPAMENTO, false)).toBe("depois");
+    expect(etapaDasFotos(ETAPAS_ANTES_DEPOIS_AUTO, true)).toBe("antesDepois");
+    expect(etapaDasFotos(ETAPAS_VISTORIA, false)).toBe("fotos");
+    expect(etapaDasFotos([], true)).toBeNull();
   });
 });

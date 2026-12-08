@@ -43,32 +43,44 @@ export async function dadosRelatorioMensalContrato(medicaoId: string): Promise<R
   });
   if (!med?.contratoId || !med.mes || !med.ano) return null;
 
-  const contrato = await prisma.contrato.findUnique({
-    where: { id: med.contratoId },
-    select: { numero: true, valorMensal: true },
-  });
-  if (!contrato) return null;
-
   const inicioMes = new Date(med.ano, med.mes - 1, 1);
   const fimMes = new Date(med.ano, med.mes, 0, 23, 59, 59, 999);
 
-  const oss = await prisma.ordemServico.findMany({
-    where: { empresaId: med.empresaId, contratoId: med.contratoId, status: "CONCLUIDA", dataConclusao: { gte: inicioMes, lte: fimMes } },
-    orderBy: { dataConclusao: "asc" },
-    include: {
-      itensOrcamento: { where: { executado: true }, orderBy: { id: "asc" } },
-      servicosAdicionais: { orderBy: { criadoEm: "asc" } },
-      relatorios: {
-        where: { escopo: { in: ["GERAL", "MEDICAO_COMPLETA"] } },
-        orderBy: { criadoEm: "desc" },
-        select: { tokenPublico: true },
-        take: 1,
+  // DOC-44: o contrato, as OS do mês e a próxima manutenção não dependem uma da outra: em paralelo
+  const [contrato, oss, proxima] = await Promise.all([
+    prisma.contrato.findFirst({
+      where: { id: med.contratoId, empresaId: med.empresaId },
+      select: { numero: true, valorMensal: true },
+    }),
+    prisma.ordemServico.findMany({
+      where: { empresaId: med.empresaId, contratoId: med.contratoId, status: "CONCLUIDA", dataConclusao: { gte: inicioMes, lte: fimMes } },
+      orderBy: { dataConclusao: "asc" },
+      include: {
+        itensOrcamento: { where: { executado: true }, orderBy: { id: "asc" } },
+        servicosAdicionais: { orderBy: { criadoEm: "asc" } },
+        relatorios: {
+          where: { escopo: { in: ["GERAL", "MEDICAO_COMPLETA"] } },
+          orderBy: { criadoEm: "desc" },
+          select: { tokenPublico: true },
+          take: 1,
+        },
+        atividades: {
+          select: { equipamentos: { select: { equipamento: { select: { nome: true, marca: true, modelo: true } } } } },
+        },
       },
-      atividades: {
-        select: { equipamentos: { select: { equipamento: { select: { nome: true, marca: true, modelo: true } } } } },
+    }),
+    // Próxima manutenção do contrato pelos agendamentos (D1)
+    prisma.atividadeOs.findFirst({
+      where: {
+        ordemServico: { empresaId: med.empresaId, contratoId: med.contratoId, status: { in: ["AGENDADA", "EM_ANDAMENTO"] } },
+        status: "AGENDADA",
+        dataAgendada: { gte: new Date() },
       },
-    },
-  });
+      orderBy: { dataAgendada: "asc" },
+      select: { dataAgendada: true, tipoOs: { select: { nome: true } } },
+    }),
+  ]);
+  if (!contrato) return null;
 
   const ossDoMes: ResumoOsDoMes[] = oss.map((os) => {
     const equipamentos = Array.from(new Set(
@@ -100,17 +112,6 @@ export async function dadosRelatorioMensalContrato(medicaoId: string): Promise<R
       linhas,
       relatorioToken: os.relatorios[0]?.tokenPublico ?? null,
     };
-  });
-
-  // Próxima manutenção do contrato pelos agendamentos (D1)
-  const proxima = await prisma.atividadeOs.findFirst({
-    where: {
-      ordemServico: { contratoId: med.contratoId, status: { in: ["AGENDADA", "EM_ANDAMENTO"] } },
-      status: "AGENDADA",
-      dataAgendada: { gte: new Date() },
-    },
-    orderBy: { dataAgendada: "asc" },
-    select: { dataAgendada: true, tipoOs: { select: { nome: true } } },
   });
 
   return {
