@@ -11,6 +11,7 @@ import {
 } from "@/lib/utils";
 import { FileText, Wrench, Clock } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
+import { useState } from "react";
 import { useModulos } from "@/components/providers/modulos-provider";
 
 export interface PropostaState {
@@ -55,6 +56,9 @@ const VIGENCIAS = [6, 12, 24, 36];
 
 export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, equipamentos }: PropostaCamposProps) {
   const temEquipamentos = useModulos().tem("equipamentos");
+  // Termos de referência saiu de Configurações (Edione, 07/12): o bloco só aparece na proposta antiga que já tem termo.
+  // Fica aberto enquanto a tela estiver montada, mesmo se o texto for apagado durante a edição.
+  const [mostrarTermo] = useState(() => !!proposta.termoReferencia?.trim());
   const dataFim = calcularDataFimContrato(
     proposta.dataInicioContrato || null,
     proposta.vigenciaMeses ? Number(proposta.vigenciaMeses) : null,
@@ -140,8 +144,8 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
         </FormSection>
       </div>
 
-      {/* Termo de referência */}
-      <div className="card-padded">
+      {/* Termo de referência: só na proposta antiga que já tem */}
+      {mostrarTermo && <div className="card-padded" data-termo-referencia>
         <FormSection title="Termo de referência">
           <FormField label="Carregar de um template">
             {/* Ação de carregar (copia o texto): sempre escolha nova, só termos ativos */}
@@ -160,7 +164,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
               placeholder="Ex.: A CONTRATADA prestará serviços de manutenção preventiva para {{cliente_nome}}, no valor mensal de {{valor_mensal}}..." />
           </FormField>
         </FormSection>
-      </div>
+      </div>}
 
       {/* Escopo */}
       <div className="card-padded">

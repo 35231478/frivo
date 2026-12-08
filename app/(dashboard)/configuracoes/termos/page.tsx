@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { hrefAbaConfig } from "@/lib/navegacao/configuracoes";
 
-/** Link antigo: abre a mesma tela na gaveta da página de Configurações. */
+/** Link antigo: Termos de referência saiu do menu (Edione, 07/12); leva à aba onde ficava. */
 export default function Page() {
-  redirect(hrefSecaoConfig("termos"));
+  redirect(hrefAbaConfig("operacionais"));
 }

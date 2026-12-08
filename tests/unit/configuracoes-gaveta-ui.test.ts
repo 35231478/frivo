@@ -30,7 +30,7 @@ beforeAll(async () => { await import("@/components/config/painel-configuracoes")
 beforeEach(() => { nav.push.mockClear(); nav.replace.mockClear(); });
 afterEach(() => { act(() => root?.unmount()); caixa?.remove(); document.body.innerHTML = ""; document.body.style.overflow = ""; });
 
-const TODOS = ["tipos-os", "formularios", "termos", "prazos", "impressao-os", "tipos-equipamento", "servicos", "produtos", "tabelas-preco",
+const TODOS = ["tipos-os", "formularios", "prazos", "impressao-os", "tipos-equipamento", "servicos", "produtos", "tabelas-preco",
   "categorias-financeiras", "centros-custo", "banco-inter", "empresa", "preferencias", "usuarios", "perfis", "cargos", "email", "email-templates", "portal", "qr-code"];
 
 /** Tela "de verdade" de exemplo: um CRUD com um modal de edição (como os cadastros) */
@@ -67,7 +67,7 @@ describe("abas e cartões", () => {
     const replaceState = vi.spyOn(window.history, "replaceState");
     await montar({});
     expect($$("[role='tab']").map((t) => [t.textContent, t.getAttribute("aria-selected")])).toEqual([["Operacionais", "true"], ["Financeiras", "false"], ["Conta", "false"]]);
-    expect(cartoes()).toEqual(["tipos-os", "formularios", "prazos", "impressao-os", "termos", "tipos-equipamento", "servicos", "produtos", "tabelas-preco"]);
+    expect(cartoes()).toEqual(["tipos-os", "formularios", "prazos", "impressao-os", "tipos-equipamento", "servicos", "produtos", "tabelas-preco"]);
     await clicar($("[data-aba-config='financeiras']"));
     expect(cartoes()).toEqual(["categorias-financeiras", "centros-custo", "banco-inter"]);
     expect(replaceState).toHaveBeenLastCalledWith(null, "", "/configuracoes?aba=financeiras");
@@ -135,7 +135,7 @@ describe("gaveta com a tela completa", () => {
     expect($("[role='dialog']")).toBeNull();
     expect(document.activeElement).toBe($("[data-cartao-config='servicos']"));
     expect(document.body.style.overflow).toBe("");
-    expect(cartoes().length).toBe(9);
+    expect(cartoes().length).toBe(8);
   });
 
   it("deeplink/refresh: a gaveta já abre com a tela; o botão Fechar também volta aos cartões", async () => {
@@ -175,7 +175,7 @@ describe("gaveta com a tela completa", () => {
   it("clicar com Ctrl (nova aba) não abre a gaveta aqui: deixa o navegador seguir o link", async () => {
     await montar({});
     const ev = new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
-    await act(async () => { $("[data-cartao-config='termos']")!.dispatchEvent(ev); });
+    await act(async () => { $("[data-cartao-config='prazos']")!.dispatchEvent(ev); });
     expect(nav.push).not.toHaveBeenCalled();
     expect($("[role='dialog']")).toBeNull();
   });
