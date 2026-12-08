@@ -134,15 +134,18 @@ describe("o que o botão mostra depois do toque", () => {
     expect(rotuloAviso("CHEGOU", a("ENVIADO"), T + MIN).texto).toBe("Cheguei · avisado às 14:02");
   });
 
-  it("ainda no aparelho: dentro da janela só o horário (o indicador do topo conta o que está a enviar); passou da janela, 'aviso não enviado'", () => {
+  it("ainda no aparelho: dentro da janela só o horário (o indicador do topo conta o que está a enviar); passou da janela, 'registrado às'", () => {
     expect(rotuloAviso("A_CAMINHO", a(null), T + MIN)).toMatchObject({ detalhe: "14:02", texto: "A caminho · 14:02", tom: "espera" });
-    expect(rotuloAviso("A_CAMINHO", a(null), T + JANELA_AVISO_MS + 1)).toMatchObject({ detalhe: "14:02 · aviso não enviado", tom: "neutro" });
+    expect(rotuloAviso("A_CAMINHO", a(null), T + JANELA_AVISO_MS + 1)).toMatchObject({ detalhe: "registrado às 14:02", tom: "neutro" });
   });
 
-  it("o servidor registrou mas não avisou: diz o motivo em poucas palavras — nunca um dado do cliente", () => {
-    expect(rotuloAviso("A_CAMINHO", a("ATRASADO"), T).detalhe).toBe("14:02 · aviso não enviado");
-    expect(rotuloAviso("CHEGOU", a("SEM_DESTINO"), T).detalhe).toBe("14:02 · sem e-mail para avisar");
-    expect(rotuloAviso("CHEGOU", a("INDISPONIVEL"), T).detalhe).toBe("14:02 · e-mail não enviado");
+  it("QA-07: o servidor registrou mas não avisou: o técnico vê só o horário registrado (o motivo é do escritório) — nunca um dado do cliente", () => {
+    for (const s of ["ATRASADO", "SEM_DESTINO", "INDISPONIVEL"] as StatusAviso[]) {
+      expect(rotuloAviso("CHEGOU", a(s), T)).toMatchObject({ detalhe: "registrado às 14:02", texto: "Cheguei · registrado às 14:02", tom: "neutro" });
+      expect(recadoAviso("CHEGOU", s)).toBe("Horário registrado.");
+      expect(recadoAviso("A_CAMINHO", s)).toBe("Horário registrado.");
+    }
+    expect(recadoAviso("CHEGOU", "ENVIADO")).toBe("Cliente avisado: técnico no local.");
     for (const s of ["ENVIADO", "ATRASADO", "SEM_DESTINO", "INDISPONIVEL", "PENDENTE"] as StatusAviso[]) {
       for (const e of EVENTOS_AVISO) {
         expect(rotuloAviso(e, a(s), T).texto).not.toMatch(/@/);

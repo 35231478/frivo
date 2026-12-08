@@ -78,7 +78,7 @@ describe("o portão do middleware: a regra estrutural", () => {
   it("todo item do menu em que \"a ação basta sozinha\" deixa passar quem só tem a ação", () => {
     const soAcao = itensDoMenu.filter((i) => i.somenteAcao);
     expect(soAcao.map((i) => i.href).sort()).toEqual([
-      "/admissoes", "/documentacao-equipe", "/equipes/app-colaborador", "/estoque/devolucao", "/estoque/separacao",
+      "/admissoes", "/documentacao-equipe", "/estoque/devolucao", "/estoque/separacao",
       "/ordens/cumprimento",
     ]);
     for (const i of soAcao) {
@@ -109,7 +109,7 @@ describe("o portão do middleware: a regra estrutural", () => {
       ["app/(dashboard)/admissoes/page.tsx", 'if (!pode(user.permissoes, "admissao", "gerenciar", user.role)) redirect("/sem-permissao");'],
       ["app/(dashboard)/documentacao-equipe/page.tsx", 'if (!pode(user.permissoes, "documentos", "enviar", user.role)) redirect("/sem-permissao");'],
       ["app/(dashboard)/documentacao-equipe/novo/page.tsx", 'if (!pode(user.permissoes, "documentos", "enviar", user.role)) redirect("/sem-permissao");'],
-      ["app/(dashboard)/equipes/app-colaborador/page.tsx", 'if (!pode(u.permissoes, "configuracoes", "gerenciar", u.role)) redirect("/sem-permissao");'],
+      // D12: o App do colaborador abre na gaveta de Configurações, que confere "Configurações › Gerenciar" (o item pede)
       ["app/(dashboard)/estoque/separacao/page.tsx", 'if (!pode(u.permissoes, "estoque", "separar", u.role)) redirect("/sem-permissao");'],
       ["app/(dashboard)/estoque/devolucao/page.tsx", 'if (!pode(u.permissoes, "estoque", "separar", u.role)) redirect("/sem-permissao");'],
       ["app/(dashboard)/configuracoes/page.tsx", 'if (visiveis.length === 0) redirect("/sem-permissao");'],

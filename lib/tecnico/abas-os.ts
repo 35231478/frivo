@@ -9,7 +9,8 @@ export type AbaOs = "equipamentos" | "materiais" | "fotos" | "extras";
 export const ABAS_OS: readonly { id: AbaOs; rotulo: string }[] = [
   { id: "equipamentos", rotulo: "Equipamentos" },
   { id: "materiais", rotulo: "Materiais" },
-  { id: "fotos", rotulo: "Fotos" },
+  // QA-15: a aba conta só as fotos gerais da OS (as dos equipamentos ficam em cada um); o resumo da conclusão conta todas
+  { id: "fotos", rotulo: "Fotos gerais" },
   { id: "extras", rotulo: "Extras" },
 ];
 export const ehAbaOs = (v: unknown): v is AbaOs => ABAS_OS.some((a) => a.id === v);

@@ -140,7 +140,7 @@ export async function POST(req: NextRequest) {
   // "Exigir endereço" da empresa vale também aqui, não só na tela: o endereço principal ou um local
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { clienteExigirUnidade: true } });
   if (cfg?.clienteExigirUnidade && locais.length === 0)
-    return erroNoCampo("endereco", "Preencha o endereço principal ou adicione um local de atendimento (configuração da empresa).");
+    return erroNoCampo("endereco", "Preencha o endereço principal ou adicione um local (configuração da empresa).");
 
   const cliente = await prisma.cliente.create({
     data: {

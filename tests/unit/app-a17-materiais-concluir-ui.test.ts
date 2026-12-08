@@ -51,7 +51,7 @@ const equip = (id: string, titulo: string, feito = true) => ({
   vinculoId: `v-${id}`, feito, observacao: null, itens: [], respostas: {}, fotos: [], formulario: null, faltas: vazio, completo: feito,
   equipamento: { id, titulo, descricao: "Split", fabricante: "LG", tag: null, numeroSerie: null, local: null, unidade: "Matriz", ativo: true, tipo: null, garantiaAte: null },
 });
-const retrato = (o: { modo?: ModoMateriais | null; materiais?: unknown[]; semMaterial?: unknown } = {}): RetratoAtividade => {
+const retrato = (o: { modo?: ModoMateriais | null; materiais?: unknown[]; semMaterial?: unknown; semPrevisto?: boolean } = {}): RetratoAtividade => {
   const tipoOs = { id: "t1", nome: "Preventiva", cor: "#3b82f6", ...(o.modo !== null && { materiaisAoConcluir: o.modo ?? "OBRIGATORIO" }) };
   return {
     cartao: {
@@ -65,7 +65,7 @@ const retrato = (o: { modo?: ModoMateriais | null; materiais?: unknown[]; semMat
       dispensaEquipamento: { motivo: "TIPO", texto: "Não exige." },
       conclusao: { ok: true, semEquipamento: false, pendencias: [], atendidos: 1, naoAtendidos: 0, mensagem: null, dispensa: null },
     },
-    equipamentosUnidade: [], checklistsPorTipo: {}, cadastro: null, avisoCliente: null, geradoEm: new Date().toISOString(), materialPadrao: MP,
+    equipamentosUnidade: [], checklistsPorTipo: {}, cadastro: null, avisoCliente: null, geradoEm: new Date().toISOString(), materialPadrao: o.semPrevisto ? null : MP,
   } as unknown as RetratoAtividade;
 };
 const fetchApp = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
@@ -268,8 +268,8 @@ describe("o saldo do veículo (só com o controle ligado: o catálogo traz o sal
 });
 
 describe("os outros modos", () => {
-  it("Opcional: o passo aparece, sem travar", async () => {
-    await abrir(retrato({ modo: "OPCIONAL" }));
+  it("Opcional sem material previsto: o passo aparece, sem travar", async () => {
+    await abrir(retrato({ modo: "OPCIONAL", semPrevisto: true }));
     await abrirConcluir();
     expect(passo()).toBe("a-confirmar");
     expect(texto($("[data-rotulo-modo]"))).toBe("Opcional");
@@ -277,6 +277,18 @@ describe("os outros modos", () => {
     expect(concluirDesligado()).toBe(false);
     await clicar($("[data-confirmar-conclusao]"));
     expect((await fila()).map((o) => o.tipo)).toEqual(["concluir"]);
+  });
+  it("QA-22 — Opcional com material previsto: pede Confirmar o previsto ou Não usei material antes de concluir", async () => {
+    await abrir(retrato({ modo: "OPCIONAL" }));
+    await abrirConcluir();
+    expect(passo()).toBe("a-confirmar");
+    expect(texto($("[data-rotulo-modo]"))).toBe("Obrigatório");
+    expect($("[data-trava-materiais]")).not.toBeNull();
+    expect(concluirDesligado()).toBe(true);
+    await clicar($("[data-nao-usei-material]"));
+    await esperarAte(() => passo() === "sem-material", "o passo marcado");
+    expect($("[data-trava-materiais]")).toBeNull();
+    expect(concluirDesligado()).toBe(false);
   });
   it("tipo sem o valor gravado (antes do preenchimento): Opcional", async () => {
     await abrir(retrato({ modo: null }));

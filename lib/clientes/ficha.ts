@@ -8,7 +8,7 @@
  * Função pura: a página carrega o cliente (lib/clientes/ficha-server) e a tela só desenha o que sai daqui.
  */
 import { ROTULO_MODO_PEDIDO, modoDoCliente } from "@/lib/pedido-cliente/regra";
-import { formatarCpfCnpj, formatarTelefone } from "@/lib/utils";
+import { formatarCpfCnpj, formatarTelefone, LABELS_SEGMENTO } from "@/lib/utils";
 import { enderecoPrincipalEmUmaLinha } from "@/lib/clientes/endereco-principal";
 
 export interface LinhaFicha { rotulo: string; valor: string }
@@ -24,10 +24,10 @@ export interface ClienteDaFicha {
   inscricaoSuframa?: string | null;
   indicadorInscricaoEstadual?: string | null;
   optanteSimples?: boolean | null;
+  segmento?: string | null;
   tabelaPreco?: { nome: string; ativo?: boolean | null } | null;
   emailsFaturamento?: string[] | null;
   whatsappFaturamento?: string | null;
-  boletoUnicoMensal?: boolean | null;
   exigePcAntesNf?: boolean | null;
   exigePedidoExecutar?: boolean | null;
   comprasNome?: string | null;
@@ -61,10 +61,10 @@ function linhas(pares: [string, string | null | undefined][]): LinhaFicha[] {
 /** As seções de "Dados" (Identificação, Endereço principal, Fiscal, Comercial, Cobrança) — uma seção vazia some. */
 export function secoesDaFicha(c: ClienteDaFicha): SecaoFicha[] {
   const pf = c.tipoPessoa === "FISICA";
+  // "Boleto único mensal" saiu da tela do cliente (decisão de 07/12): a coluna fica, a ficha não mostra
   const prefs = [
-    c.boletoUnicoMensal ? "Boleto único mensal" : "",
-    // Pedido do cliente (lib/pedido-cliente/regra): o modo, quando exige
-    c.exigePcAntesNf ? `Exige pedido do cliente ${ROTULO_MODO_PEDIDO[modoDoCliente(c)].toLowerCase()}` : "",
+    // Pedido de compra do cliente (lib/pedido-cliente/regra): o modo, quando exige
+    c.exigePcAntesNf ? `Exige pedido de compra ${ROTULO_MODO_PEDIDO[modoDoCliente(c)].toLowerCase()}` : "",
     c.agrupaAdicionais ? "Agrupa adicionais na fatura" : "",
   ].filter(Boolean).join(" · ");
   const secoes: SecaoFicha[] = [
@@ -83,6 +83,7 @@ export function secoesDaFicha(c: ClienteDaFicha): SecaoFicha[] {
       ["Inscrição SUFRAMA", c.inscricaoSuframa],
     ]) },
     { id: "comercial", titulo: "Comercial", linhas: linhas([
+      ["Segmento", c.segmento ? LABELS_SEGMENTO[c.segmento] ?? c.segmento : ""],
       ["Tabela de preços", c.tabelaPreco ? `${c.tabelaPreco.nome}${c.tabelaPreco.ativo === false ? " (inativa: valem os preços do catálogo)" : ""}` : "Preços do catálogo"],
     ]) },
     { id: "cobranca", titulo: "Cobrança e faturamento", linhas: linhas([

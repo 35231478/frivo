@@ -118,6 +118,8 @@ describe("abas da OS", () => {
     await abrir();
     expect($$("[data-abas-os] [role=tab]").map((t) => t.dataset.aba)).toEqual(["equipamentos", "materiais", "fotos", "extras"]);
     expect($$("[data-contador-aba]").map((c) => texto(c))).toEqual(["0 de 2", "1", "0", "0"]);
+    // QA-15: a aba conta só as fotos gerais da OS (as do equipamento ficam no equipamento) e diz isso no nome
+    expect(texto(aba("fotos")).replace(/\s*\d+$/, "")).toBe("Fotos gerais");
     expect(aba("equipamentos")!.getAttribute("aria-selected")).toBe("true");
     expect(["equipamentos", "materiais", "fotos", "extras"].filter(visivel)).toEqual(["equipamentos"]);
     for (const t of $$("[data-abas-os] [role=tab]")) expect(t.className).toContain("touch-target");

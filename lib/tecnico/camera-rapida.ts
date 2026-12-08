@@ -135,13 +135,16 @@ export function resumoMomentos(c: { antes: number; depois: number }): string {
 
 /** A legenda que o técnico NÃO precisa escrever: equipamento + antes/depois */
 export const legendaAutomatica = (equipamento: string, momento: Momento) => `${equipamento.trim() || "Equipamento"} — ${ROTULO_MOMENTO[momento]}`;
-/** Foto que não é de um equipamento: vai para "Fotos do serviço", como Geral da OS */
-export const legendaGeral = (momento: Momento) => `Câmera rápida — ${ROTULO_MOMENTO[momento]}`;
+/**
+ * Foto que não é de um equipamento: vai para "Fotos do serviço", como Geral da OS. QA-21: sem legenda (antes saía
+ * "Câmera rápida — antes", mas antes e depois só valem para equipamento); o escritório a vê nas fotos gerais
+ */
+export const LEGENDA_GERAL = null;
 
 /**
  * As gravações de um grupo, nas operações que o app já tem (mesma fila, mesmas regras do servidor):
  *  - equipamento: `vincular` (só se ele ainda não está na OS) + uma `foto` por imagem, com antes/depois;
- *  - geral: uma `fotoOs` por imagem, sem equipamento, com a legenda automática.
+ *  - geral: uma `fotoOs` por imagem, sem equipamento e sem legenda (QA-21).
  * O `clientId` de cada foto é o id dela no aparelho: reenviar não duplica.
  */
 export function operacoesDoGrupo(
@@ -149,7 +152,7 @@ export function operacoesDoGrupo(
 ): NovaOperacao[] {
   if (!fotos.length) return [];
   if (destino.tipo === "geral") {
-    return fotos.map((f) => ({ tipo: "fotoOs", atividadeId, dados: { dataUrl: f.dataUrl, equipamentoId: null, legenda: legendaGeral(f.momento), clientId: f.id } }));
+    return fotos.map((f) => ({ tipo: "fotoOs", atividadeId, dados: { dataUrl: f.dataUrl, equipamentoId: null, legenda: LEGENDA_GERAL, clientId: f.id } }));
   }
   const { equipamentoId } = destino;
   return [

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 /**
  * Seção "Cobrança e faturamento" no cadastro de cliente (aba Dados gerais): e-mails de cobrança
- * (tags), WhatsApp de cobrança e as preferências (boleto único mensal, exige PC antes da NF, agrupa
- * adicionais). O campo de e-mails confirma com Enter/vírgula e remove pelo "x" do chip.
+ * (tags), WhatsApp de cobrança, o pedido de compra e a preferência "Agrupa adicionais". O campo de e-mails
+ * confirma com Enter/vírgula e remove pelo "x" do chip. "Boleto único mensal" e "Reembolsa as despesas de
+ * campo" saíram da tela (decisão de 07/12); as colunas ficam e a edição não as envia.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -54,9 +55,10 @@ describe("Cobrança e faturamento no cadastro de cliente", () => {
     expect(c).toContain("Cobrança e faturamento");
     expect(c).toContain("E-mails de cobrança");
     expect(c).toContain("WhatsApp de cobrança");
-    expect(c).toContain("Boleto único mensal");
-    expect(c).toContain("Exige pedido do cliente"); // Leva PC-1: o seletor de 3 opções (Não | Para faturar | Para executar e faturar)
+    expect(c).toContain("Exige pedido de compra");
     expect(c).toContain("Agrupa adicionais na fatura");
+    expect(c).not.toContain("Boleto único mensal");
+    expect(c).not.toContain("Reembolsa as despesas de campo");
     expect($("[data-emails-input] input[type='email']")).toBeTruthy();
     expect($('input[name="whatsappFaturamento"]')).toBeTruthy();
   });
@@ -91,31 +93,32 @@ describe("Cobrança e faturamento no cadastro de cliente", () => {
       const id = s.getAttribute("aria-labelledby");
       return id ? (document.getElementById(id)?.textContent ?? "").includes(txt) : false;
     });
-    const boleto = porRotulo("Boleto único mensal");
-    expect(boleto).toBeTruthy();
-    expect(boleto!.getAttribute("aria-checked")).toBe("false");
-    await clicar(boleto);
-    expect(boleto!.getAttribute("aria-checked")).toBe("true");
+    const agrupa = porRotulo("Agrupa adicionais na fatura");
+    expect(agrupa).toBeTruthy();
+    expect(agrupa!.getAttribute("aria-checked")).toBe("false");
+    await clicar(agrupa);
+    expect(agrupa!.getAttribute("aria-checked")).toBe("true");
   });
 });
 
-describe("Pedido do cliente na ficha (Leva PC-1)", () => {
-  async function escolher(el: Element | null, v: string) {
-    expect(el).toBeTruthy();
-    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("change", { bubbles: true })); });
-    await flush();
-  }
-  it("um seletor com as 3 opções (no lugar do interruptor antigo); o contato de compras só quando exige", async () => {
+describe("Pedido de compra na edição (anotação do Edione, 06/12)", () => {
+  it("a caixa \"Exige pedido de compra\"; marcada, abre Para faturar ou Para executar e faturar e o contato de compras", async () => {
     await montar();
-    const sel = $<HTMLSelectElement>("[data-modo-pedido]")!;
-    expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["NAO", "Não"], ["FATURAR", "Para faturar"], ["EXECUTAR", "Para executar e faturar"]]);
-    expect(sel.value).toBe("NAO");
-    expect(corpo()).not.toContain("Exige pedido de compra antes da NF");
+    const caixaPedido = $<HTMLInputElement>("[data-exige-pedido]")!;
+    expect(caixaPedido.type).toBe("checkbox");
+    expect(caixaPedido.checked).toBe(false);
+    expect($("[data-modo-pedido]")).toBeNull();
     expect($("[data-contato-compras]")).toBeNull();
-    await escolher(sel, "FATURAR");
-    expect($("[data-contato-compras]")).not.toBeNull();
+    await clicar(caixaPedido);
+    const opcoes = $$("[data-modo-pedido] [role='radio']");
+    expect(opcoes.map((o) => [o.getAttribute("data-modo"), o.textContent])).toEqual([["FATURAR", "Para faturar"], ["EXECUTAR", "Para executar e faturar"]]);
+    // marcar começa no mais leve: Para faturar
+    expect(opcoes.map((o) => o.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    await clicar(opcoes[1]);
+    expect($("[data-modo='EXECUTAR']")!.getAttribute("aria-checked")).toBe("true");
     expect($$("[data-contato-compras] input").map((i) => i.getAttribute("name"))).toEqual(["comprasNome", "comprasEmail", "comprasTelefone"]);
-    await escolher(sel, "NAO");
+    await clicar($("[data-exige-pedido]"));
+    expect($("[data-modo-pedido]")).toBeNull();
     expect($("[data-contato-compras]")).toBeNull();
   });
 });
