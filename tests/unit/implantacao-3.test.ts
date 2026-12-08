@@ -236,7 +236,8 @@ const CHEIO: Contagens = { dadosEmpresa: true, logo: true, tiposOs: 3, usuarios:
 describe("implantação (etapas)", () => {
   it("as 7 etapas na ordem (+ a opcional de fotos, que não conta); tudo vazio = 0% e a próxima é a 1ª", () => {
     const e = montarEtapas(VAZIO, () => true);
-    expect(e.map((x) => `${x.numero}.${x.id}`)).toEqual(["1.empresa", "2.clientes", "3.equipamentos", "4.fotosEquipamentos", "5.estoque", "6.colaboradores", "7.veiculos", "8.contratos"]);
+    // QA-12: só as que contam têm número (o cabeçalho diz "0 de 7"); a opcional de fotos fica sem
+    expect(e.map((x) => `${x.numero ?? "-"}.${x.id}`)).toEqual(["1.empresa", "2.clientes", "3.equipamentos", "-.fotosEquipamentos", "4.estoque", "5.colaboradores", "6.veiculos", "7.contratos"]);
     expect(e.filter((x) => x.opcional).map((x) => x.id)).toEqual(["fotosEquipamentos"]);
     expect(progresso(e)).toMatchObject({ feitas: 0, total: 7, pct: 0, completa: false });
     expect(progresso(e).proxima?.id).toBe("empresa");
@@ -257,7 +258,7 @@ describe("implantação (etapas)", () => {
     const so = montarEtapas(VAZIO, (m) => m !== "contratos").find((x) => x.id === "contratos")!;
     expect(so.itens.map((i) => i.rotulo)).toEqual(["Planos PMOC"]);
     expect(so.href).toBe("/pmoc");
-    expect(montarEtapas(VAZIO, (m) => m !== "veiculos").map((x) => x.numero)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(montarEtapas(VAZIO, (m) => m !== "veiculos").map((x) => x.numero)).toEqual([1, 2, 3, null, 4, 5, 6]);
   });
   it("destaque no painel: só quem configura a empresa e só abaixo de 100%; o cartão pede Configurações › Gerenciar", () => {
     const meio = progresso(montarEtapas(VAZIO, () => true));

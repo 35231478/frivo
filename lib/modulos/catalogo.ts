@@ -180,7 +180,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
     // "/orcamento/<token>" (a proposta que o cliente recebeu) e "/calculadora" ficam catalogadas, mas NÃO são
     // barradas: a proposta já enviada continua aprovável, e o lead do site/calculadora é recebido e guardado
     // (decisões de produto 2 e 3). O que o módulo off impede é criar e mexer na proposta pelo escritório.
-    rotas: ["/orcamentos", "/leads-site", "/orcamento", "/calculadora", "/api/orcamentos", "/configuracoes/orcamento", "/configuracoes/termos", "/api/termo-templates"],
+    rotas: ["/orcamentos", "/orcamento", "/calculadora", "/api/orcamentos", "/configuracoes/orcamento", "/configuracoes/termos", "/api/termo-templates"],
     // SÓ as ações da proposta. "Ver custo", "Alterar preço de tabela" e "Trocar vendedor" são do RBAC de
     // Orçamentos, mas a OS, a medição, o estoque e o contrato também as usam: ficam fora, valendo sempre.
     permissoes: [["orcamentos", "visualizar"], ["orcamentos", "criar"], ["orcamentos", "editar"], ["orcamentos", "aprovar"], ["orcamentos", "excluir"], ["orcamentos", "verSoProprios"]],
@@ -298,6 +298,18 @@ const OPCIONAIS: ModuloCatalogo[] = [
     // Só "Ver": "Relatórios › Exportar" é também o EXPORTAR DAS LISTAS (ações em massa), que é do núcleo e
     // não pode cair com este módulo. O PDF do cumprimento é barrado pela rota (`exigirModuloNaApi`).
     rotas: ["/ordens/cumprimento", "/api/relatorios"], permissoes: [["relatorios", "visualizar"]],
+  },
+
+  // ── Leads do site (QA-06): a tela dos leads da calculadora de BTU. Só serve à empresa que tem a calculadora no site
+  // dela (hoje, a que a env TERMOFRIO_EMPRESA_ID aponta), então nasce DESLIGADO: para as outras era uma tela sempre vazia.
+  // A calculadora (/calculadora) e o recebimento do lead não passam por aqui: o lead continua sendo guardado.
+  {
+    id: "leadsSite", nome: "Leads do site", icone: "Globe", categoria: "comercial", gateAtivo: true, padraoDesligado: true,
+    descricao: "A lista dos pedidos que chegam pela calculadora de BTU do site da empresa.",
+    aoDesligar: "Os leads já recebidos continuam nos Orçamentos; só a lista e o aviso no sino somem.",
+    // A permissão é a de ver orçamentos (o lead é um orçamento); Orçamentos vem antes no catálogo, então
+    // `moduloDaPermissao("orcamentos")` continua respondendo "orcamentos"
+    rotas: ["/leads-site"], permissoes: [["orcamentos", "visualizar"]], dependeDe: ["orcamentos"],
   },
 
   // ── Atendimento WhatsApp (Fase 1): vendido à parte, nasce DESLIGADO para todas as empresas. O webhook da Meta

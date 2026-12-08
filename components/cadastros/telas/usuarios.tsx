@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, KeyRound, ShieldCheck } from "lucide-react";
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
 import { ModalAcessoUsuario, criarEditorUsuario } from "@/components/cadastros/editores/editor-usuario";
-import { ROTULO_SITUACAO, type EstadoConvite } from "@/lib/acesso/convite-estado";
+import { ROTULO_SITUACAO, rotuloDaSituacao, type EstadoConvite } from "@/lib/acesso/convite-estado";
 import { StatusPill } from "@/components/ui/status-pill";
 import { formatarData } from "@/lib/utils";
 
@@ -60,7 +60,7 @@ export function UsuariosTela({ usuarioAtualId, emailsTecnicos = [] }: { usuarioA
           if (col === "ultimoAcesso") {
             if (u.ultimoAcesso) return formatarData(u.ultimoAcesso);
             const a = u.acesso as EstadoConvite | undefined;
-            if (a?.situacao === "CONVITE_ENVIADO") return <span className="flex flex-col items-start gap-0.5" data-situacao-acesso={a.situacao}><StatusPill tom="acento" tamanho="sm">{ROTULO_SITUACAO[a.situacao]}</StatusPill>{a.convite && <span className="text-[11px] text-ink-muted">expira {formatarData(a.convite.expiraEm, "dd/MM 'às' HH:mm")}</span>}</span>;
+            if (a?.situacao === "CONVITE_ENVIADO") return <span className="flex flex-col items-start gap-0.5" data-situacao-acesso={a.situacao}><StatusPill tom="acento" tamanho="sm">{rotuloDaSituacao(a)}</StatusPill>{a.convite && <span className="text-[11px] text-ink-muted">expira {formatarData(a.convite.expiraEm, "dd/MM 'às' HH:mm")}</span>}</span>;
             if (a?.situacao === "CONVITE_EXPIRADO") return <span data-situacao-acesso={a.situacao}><StatusPill tom="atencao" tamanho="sm">{ROTULO_SITUACAO[a.situacao]}</StatusPill></span>;
             if (a?.situacao === "SEM_ACESSO") return <span data-situacao-acesso={a.situacao}><StatusPill tom="previsto" tamanho="sm">Convite cancelado</StatusPill></span>;
             return <span className="text-xs text-atencao-texto">Ainda não entrou</span>;

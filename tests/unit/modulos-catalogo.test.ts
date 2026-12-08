@@ -53,17 +53,21 @@ describe("Ausência de linha = módulo ligado", () => {
   });
 
   it("a exceção: o Atendimento WhatsApp nasce DESLIGADO (vendido à parte) — sem linha, sem estado lido, fora", () => {
-    expect(MODULOS_PADRAO_DESLIGADO).toEqual(["whatsapp"]);
+    // QA-06: "Leads do site" também (só serve à empresa que tem a calculadora no site)
+    expect(MODULOS_PADRAO_DESLIGADO).toEqual(["leadsSite", "whatsapp"]);
+    expect(empresaTemModulo(null, "leadsSite")).toBe(false);
     expect(empresaTemModulo(null, "whatsapp")).toBe(false);
     expect(empresaTemModulo(undefined, "whatsapp")).toBe(false);
     // o estado padrão (tabela vazia, ou o banco fora do ar) é ele fora e todo o resto dentro
-    expect([...ESTADO_PADRAO]).toEqual(["whatsapp"]);
-    for (const m of MODULOS_CATALOGO) expect(empresaTemModulo(ESTADO_PADRAO, m.id), m.id).toBe(m.id !== "whatsapp");
-    expect(desligadosDasLinhas([])).toEqual(new Set(["whatsapp"]));
+    expect([...ESTADO_PADRAO]).toEqual(["leadsSite", "whatsapp"]);
+    for (const m of MODULOS_CATALOGO) expect(empresaTemModulo(ESTADO_PADRAO, m.id), m.id).toBe(m.id !== "whatsapp" && m.id !== "leadsSite");
+    expect(desligadosDasLinhas([])).toEqual(new Set(["leadsSite", "whatsapp"]));
     // só uma linha ativo = true liga; a linha desligada mantém fora; os outros seguem a regra de sempre
-    expect(desligadosDasLinhas([{ modulo: "whatsapp", ativo: true }])).toEqual(new Set());
-    expect(desligadosDasLinhas([{ modulo: "whatsapp", ativo: false }, { modulo: "veiculos", ativo: false }])).toEqual(new Set(["whatsapp", "veiculos"]));
-    expect(desligadosDasLinhas([{ modulo: "ordens", ativo: false }, { modulo: "whatsapp", ativo: true }])).toEqual(new Set());
+    expect(desligadosDasLinhas([{ modulo: "whatsapp", ativo: true }, { modulo: "leadsSite", ativo: true }])).toEqual(new Set());
+    expect(desligadosDasLinhas([{ modulo: "whatsapp", ativo: true }])).toEqual(new Set(["leadsSite"]));
+    expect(desligadosDasLinhas([{ modulo: "whatsapp", ativo: false }, { modulo: "veiculos", ativo: false }])).toEqual(new Set(["leadsSite", "whatsapp", "veiculos"]));
+    expect(desligadosDasLinhas([{ modulo: "ordens", ativo: false }, { modulo: "whatsapp", ativo: true }, { modulo: "leadsSite", ativo: true }])).toEqual(new Set());
+    expect(ligadoSemLinha("leadsSite")).toBe(false);
     expect(ligadoSemLinha("whatsapp")).toBe(false);
     expect(ligadoSemLinha("veiculos")).toBe(true);
   });
@@ -132,7 +136,7 @@ describe("A migração é módulo a módulo", () => {
     // + Financeiro (PR 7); + NFS-e e Custo de pessoal (PR 8); + App do colaborador e Mapa da equipe (PR 9); + Portal do cliente (PR 10)
     // (o Atendimento WhatsApp nasce com gate, padrão desligado)
     expect([...MODULOS_COM_GATE].sort()).toEqual([
-      "admissao", "app-tecnico", "compras", "contratos", "desempenho", "documentacao-equipe", "documentos", "equipamentos", "estoque", "financeiro", "fiscal", "folha", "mapa", "orcamentos", "pmoc", "portal", "projetos", "qrcodes", "relatorios", "veiculos", "whatsapp",
+      "admissao", "app-tecnico", "compras", "contratos", "desempenho", "documentacao-equipe", "documentos", "equipamentos", "estoque", "financeiro", "fiscal", "folha", "leadsSite", "mapa", "orcamentos", "pmoc", "portal", "projetos", "qrcodes", "relatorios", "veiculos", "whatsapp",
     ]);
   });
 

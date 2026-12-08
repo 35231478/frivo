@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Search, ChevronDown, X } from "lucide-react";
 
@@ -42,6 +42,8 @@ export function ClienteCombobox({ value, onChange, initialLabel, error }: Props)
   const [aberto, setAberto] = useState(false);
   const [selecionadoLabel, setSelecionadoLabel] = useState(initialLabel ?? "");
   const ref = useRef<HTMLDivElement>(null);
+  // QA-20: papéis de combobox/listbox/option e rótulo na busca, para teclado e leitor de tela
+  const idLista = `clientes-${useId()}`;
 
   useEffect(() => {
     fetch("/api/clientes").then((r) => r.json()).then(setClientes).catch(() => {});
@@ -88,7 +90,7 @@ export function ClienteCombobox({ value, onChange, initialLabel, error }: Props)
     <div ref={ref} className="relative">
       {value && selecionadoLabel && !aberto ? (
         <button
-          type="button"
+          type="button" aria-haspopup="listbox" aria-expanded={false} aria-label={`Cliente: ${selecionadoLabel}. Trocar`}
           onClick={() => { setAberto(true); setBusca(""); }}
           className={cn(
             "w-full flex items-center justify-between gap-2 bg-white border rounded-lg px-3 py-2.5 text-sm text-left transition-all",
@@ -102,7 +104,7 @@ export function ClienteCombobox({ value, onChange, initialLabel, error }: Props)
             <span className="truncate text-ink">{selecionadoLabel}</span>
           </span>
           <span className="flex items-center gap-1 shrink-0">
-            <span onClick={(e) => { e.stopPropagation(); limpar(); }} className="p-0.5 text-ink-muted hover:text-atrasado"><X className="w-4 h-4" /></span>
+            <span role="button" tabIndex={-1} aria-label="Limpar cliente" onClick={(e) => { e.stopPropagation(); limpar(); }} className="p-0.5 text-ink-muted hover:text-atrasado"><X className="w-4 h-4" /></span>
             <ChevronDown className="w-4 h-4 text-ink-muted" />
           </span>
         </button>
@@ -114,6 +116,8 @@ export function ClienteCombobox({ value, onChange, initialLabel, error }: Props)
             value={busca}
             onChange={(e) => { setBusca(e.target.value); setAberto(true); }}
             onFocus={() => setAberto(true)}
+            onKeyDown={(e) => { if (e.key === "Escape") setAberto(false); }}
+            role="combobox" aria-label="Buscar cliente" aria-autocomplete="list" aria-expanded={aberto} aria-controls={aberto ? idLista : undefined}
             placeholder="Digite 2+ letras para buscar o cliente…"
             className="w-full text-sm text-ink placeholder:text-ink-subtle focus:outline-none"
           />
@@ -121,7 +125,7 @@ export function ClienteCombobox({ value, onChange, initialLabel, error }: Props)
       )}
 
       {aberto && (
-        <div className="absolute z-30 mt-1 w-full bg-white border border-surface-border rounded-lg shadow-lg max-h-72 overflow-y-auto">
+        <div className="absolute z-30 mt-1 w-full bg-white border border-surface-border rounded-lg shadow-lg max-h-72 overflow-y-auto" role="listbox" id={idLista} aria-label="Clientes">
           {filtrados.length === 0 ? (
             <p className="px-3 py-3 text-sm text-ink-subtle">
               {termo.length >= 2 ? "Nenhum cliente encontrado." : "Digite 2+ letras para buscar."}
@@ -132,7 +136,7 @@ export function ClienteCombobox({ value, onChange, initialLabel, error }: Props)
               return (
                 <button
                   key={c.id}
-                  type="button"
+                  type="button" role="option" aria-selected={c.id === value}
                   onClick={() => selecionar(c)}
                   className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-alt transition-colors"
                 >
