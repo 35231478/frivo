@@ -112,6 +112,8 @@ describe("catálogo do painel", () => {
       conferenciaMateriais: "conferenciaMateriais",
       // Pedido da sessão App: o "Cheguei" que não avisou o cliente (quem vê OS)
       avisosChegada: "avisosChegada",
+      // Anotação do Edione: equipamento com dado alterado em campo, a conferir (quem confere o cadastro)
+      cadastrosAConferir: "cadastrosAConferir",
     });
   });
 });
