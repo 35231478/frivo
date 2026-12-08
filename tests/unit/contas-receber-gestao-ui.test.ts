@@ -49,6 +49,8 @@ beforeEach(() => {
     "GET /api/cadastros/contas-bancarias": { status: 200, corpo: [{ id: "cb1", nome: "Inter PJ", ativo: true }, { id: "cb2", nome: "Itaú movimento", ativo: true }] },
     "GET /api/cadastros/centros-custo": { status: 200, corpo: [{ id: "cc1", nome: "Obra Shopping Norte", ativo: true }] },
     "GET /api/cadastros/categorias-financeiras": { status: 200, corpo: [] },
+    // FIN-23: a troca de cliente pesquisa no cadastro (ClienteCombobox), não numa lista vinda da página
+    "GET /api/clientes": { status: 200, corpo: CLIENTES },
     "PUT /api/contas-receber/": { status: 200, corpo: { ok: true } },
     "DELETE /api/contas-receber/": { status: 200, corpo: { ok: true } },
   };
@@ -90,6 +92,15 @@ async function escolher(el: Element | null | undefined, v: string) {
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("change", { bubbles: true })); });
   await esperar();
 }
+/** O campo de cliente com pesquisa: abre (o nome atual vira a busca) e clica no outro */
+async function trocarCliente(nome: string) {
+  const campo = $("[data-cliente-select]")!;
+  expect(campo).not.toBeNull();
+  await clicar(campo.querySelector("button"));
+  const opcao = [...campo.querySelectorAll("button")].find((b) => (b.textContent ?? "").includes(nome));
+  expect(opcao, `opção ${nome}`).toBeTruthy();
+  await clicar(opcao!);
+}
 const enviados = (metodo: string) => chamadas.filter((c) => c.metodo === metodo);
 
 const base = {
@@ -102,7 +113,7 @@ const CLIENTES = [{ id: "c1", nome: "Hospital Santa Luzia" }, { id: "c2", nome: 
 async function menu(conta: Record<string, unknown> = {}) {
   const { ContaReceberAcoes } = await import("@/components/financeiro/conta-receber-acoes");
   const onDetalhes = vi.fn();
-  await montar(createElement(ContaReceberAcoes, { conta: { ...base, ...conta } as any, clientes: CLIENTES, onDetalhes }));
+  await montar(createElement(ContaReceberAcoes, { conta: { ...base, ...conta } as any, onDetalhes }));
   await clicar($("[data-acao=menu]"));
   return onDetalhes;
 }
@@ -174,7 +185,7 @@ describe("edição completa", () => {
     await escolher(form.querySelector('[data-seletor-cadastro="contas-bancarias"]'), "cb1");
     await escolher(form.querySelector('[data-seletor-cadastro="centros-custo"]'), "cc1");
     await escolher(form.querySelector('select[aria-label="Forma de pagamento"]'), "PIX");
-    await escolher($("[data-cliente-select]"), "c2");
+    await trocarCliente("Padaria Pão Dourado");
     await clicar($("[data-salvar-conta]"));
     const [put] = enviados("PUT");
     expect(put.url).toBe("/api/contas-receber/cr1");
@@ -424,7 +435,13 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     const tabela = $("[data-tabela-receber] table[data-tabela-planilha]")!;
     expect(tabela.className).toContain("text-[13px]");
     expect(tabela.className).toContain("table-fixed"); // colunas cabem na tela: Valor nunca some para a direita
-    expect($$("[data-tabela-receber] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Nº", "Cliente", "Descrição", "Categoria", "Situação", "Valor (R$)", "Em aberto (R$)", "Ações"]);
+    // FIN-30: Categoria nasce oculta (a pessoa liga em "Colunas"); o resto cabe sem cortar Valor
+    expect($$("[data-tabela-receber] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Nº", "Cliente", "Descrição", "Situação", "Valor (R$)", "Em aberto (R$)", "Ações"]);
+    expect($("[data-linha-conta=cr2] [data-categoria]")).toBeNull();
+    // ligada pela pessoa no menu Colunas, a Categoria volta
+    await clicar(document.querySelector("[data-tabela-receber] [data-colunas-menu]"));
+    await clicar(document.querySelector('[data-coluna-opcao="categoria"]'));
+    expect($$("[data-tabela-receber] th").map(txt)).toContain("Categoria");
     const linha = $("[data-linha-conta=cr2]")!;
     expect(linha.className).toContain("border-surface-linha");
     expect(linha.querySelector("[data-numero-conta]")!.className).toContain("font-mono");
