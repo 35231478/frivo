@@ -5,6 +5,7 @@ import { Pencil, Eye } from "lucide-react";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { VisualizacaoRapidaCliente } from "@/components/clientes/visualizacao-rapida";
+import { AcoesLinha } from "@/components/ui/acoes-linha";
 
 /**
  * Ações da linha de cliente na lista, no padrão das outras listas: ícones discretos na própria linha
@@ -29,13 +30,14 @@ export function ClienteAcoes({ id, nome, ativo = true }: { id: string; nome?: st
   const alvo = nome ?? "cliente";
 
   const btn = "p-1.5 rounded text-ink-muted hover:text-primary-600 hover:bg-primary-50 transition-colors disabled:opacity-50";
+  // QA-62: no celular os três ícones viram um ⋮ só (AcoesLinha), com 44 px por ação
   return (
-    <span className="inline-flex items-center justify-end gap-0.5" data-acoes-cliente={id}>
+    <AcoesLinha rotulo={alvo} data-acoes-cliente={id}>
       <VisualizacaoRapidaCliente id={id} nome={alvo} />
       <Link href={fichaHref} aria-label={`${podeEditar ? "Editar" : "Ver"} ${alvo}`} title={podeEditar ? "Editar" : "Ver"} className={btn} data-abrir-cliente>
         {podeEditar ? <Pencil className="w-4 h-4" aria-hidden /> : <Eye className="w-4 h-4" aria-hidden />}
       </Link>
       <InativarRegistro url={`/api/clientes/${id}`} modulo="clientes" acaoReativar="editar" ativo={ativo} nome={nome ?? ""} entidade="cliente" comMotivo={false} />
-    </span>
+    </AcoesLinha>
   );
 }

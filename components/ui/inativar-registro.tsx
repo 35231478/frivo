@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Ban, Loader2, RotateCcw, AlertTriangle, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ALVO_CELULAR } from "@/lib/ui/alvo-toque";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -131,7 +132,7 @@ export function InativarRegistro({
       {variante === "oculto" ? null : variante === "icone" ? (
         <button
           type="button" title={`${rotulo} ${entidade}`} aria-label={`${rotulo} ${entidade}`} onClick={abrir}
-          className={cn("p-1.5 rounded-md text-ink-muted hover:bg-surface-alt", ativo ? "hover:text-atrasado" : "hover:text-ok")}
+          className={cn("p-1.5 rounded-md text-ink-muted hover:bg-surface-alt", ALVO_CELULAR, ativo ? "hover:text-atrasado" : "hover:text-ok")}
           data-inativar-registro={ativo ? "inativar" : "reativar"} {...atributos}
         >
           <Icone className="w-4 h-4" aria-hidden />

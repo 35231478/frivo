@@ -149,6 +149,25 @@ Situação conferida em 08/12.
 | Tirar do menu "Conferir materiais", "Conferir cadastro" e "ARTs" | operacional 4.1 | Espera os PRs da sessão Escritório |
 | `feminino: true` em "conta bancária"; setor igual ao ambiente não repetido | financeiro FIN-39b, DOC-11 | Pequenos, entram no PR de componentes |
 | Paleta de cor do tipo de OS sem verde, vermelho e âmbar | app R6 | Entra no C-04 (um sentido por cor) |
+| Alvos de 44 px no celular; ações da linha num menu único | qa QA-62 | PR desta sessão (ver 4.2) |
+
+### 4.2 QA-62: alvos de toque no celular
+
+O que muda nos componentes compartilhados (abaixo de 640 px; no computador fica igual):
+
+- **Caixa de marcar da linha e "selecionar a página"** (`listagem/selecao-linhas`, `acoes-massa/selecao`): caixa de 20 px dentro de um `<label>` de 44 px, que marca e desmarca. A altura da linha não muda.
+- **⋮ de ações** (`ui/menu-acoes`) e cada item do menu: 44 px.
+- **Ícone de Inativar/Reativar** (`ui/inativar-registro`): 44 px.
+- **Campo de data** (`ui/input-data`):
+  - o botão do calendário ocupa a ponta direita do campo (44 px de largura × a altura do campo);
+  - mês anterior/seguinte com 44 px;
+  - dias com 44 px de altura.
+- **Seletor de mês** (`desempenho/comum`): 44 px.
+- **`ui/acoes-linha` (novo):** os ícones de ação da linha. No computador ficam lado a lado, com 4 px entre eles. No celular viram um ⋮ de 44 px, que abre uma folha embaixo da tela com as mesmas ações, uma por linha de 44 px, cada uma com o nome tirado do `title` do ícone.
+  - Já usam: a lista de clientes (`clientes/cliente-acoes`) e todos os cadastros das Configurações (`cadastros/cadastro-padrao`).
+  - Para adotar numa tela: trocar o `<span className="inline-flex ...">` dos ícones por `<AcoesLinha rotulo={nome}>` e manter os ícones com `title`.
+  - Candidatos das outras sessões: `veiculos-lista-client` (Operacional), `veiculos/checklists-preenchidos` (Operacional), `compras/notas-lista` (Financeiro), `pmoc/page` (Operacional).
+- **`lib/ui/alvo-toque`** (novo): `ALVO_CELULAR` dá 44 px a qualquer ícone no celular, com uma classe só.
 
 ## 5. PRs propostos, na ordem
 

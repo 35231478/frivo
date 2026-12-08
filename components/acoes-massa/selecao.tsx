@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/ui/alvo-toque";
 import { ENTIDADE, MAX_SELECAO, podeAcao, podeExportar, type AcaoItem, type Entidade } from "@/lib/acoes-massa/acoes";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SelecionadosProvider } from "@/components/listagem/selecao-linhas";
@@ -125,20 +126,21 @@ export function SelecaoMassaProvider({ entidade, idsPagina, total, children }: {
   return <SelecaoCtx.Provider value={value}><SelecionadosProvider selecionados={selecionados}>{children}</SelecionadosProvider></SelecaoCtx.Provider>;
 }
 
-const clsCheckbox = "w-4 h-4 rounded border-surface-border accent-acento cursor-pointer align-middle";
+const clsCheckbox = CAIXA_MARCAR;
 
-/** Checkbox de uma linha. Não deixa o clique "vazar" para o link/linha clicável. */
+/** Checkbox de uma linha. Não deixa o clique "vazar" para o link/linha clicável.
+ *  No celular a área de toque é de 44 px (o <label> em volta marca e desmarca), sem mudar a altura da linha. */
 export function CheckboxLinha({ id, rotulo, className }: { id: string; rotulo?: string; className?: string }) {
   const { selecionados, alternar } = useSelecaoMassa();
   return (
-    <span className={cn("inline-flex items-center justify-center p-1 -m-1", className)} onClick={(e) => e.stopPropagation()}>
+    <label className={cn(AREA_CAIXA_MARCAR, className)} onClick={(e) => e.stopPropagation()} data-area-selecao>
       <input
         type="checkbox" className={clsCheckbox} checked={selecionados.has(id)} data-selecao-linha={id}
         aria-label={rotulo ? `Selecionar ${rotulo}` : "Selecionar"}
         onChange={(e) => alternar(id, e.target.checked)}
         onClick={(e) => e.stopPropagation()}
       />
-    </span>
+    </label>
   );
 }
 
@@ -151,11 +153,13 @@ export function CheckboxPagina({ className }: { className?: string }) {
   useEffect(() => { if (ref.current) ref.current.indeterminate = marcados > 0 && !todos; }, [marcados, todos]);
   if (idsPagina.length === 0) return null;
   return (
-    <input
-      ref={ref} type="checkbox" className={cn(clsCheckbox, className)} checked={todos} data-selecao-pagina
-      aria-label={todos ? "Desmarcar todos desta página" : "Selecionar todos desta página"}
-      title={todos ? "Desmarcar todos desta página" : `Selecionar os ${idsPagina.length} desta página`}
-      onChange={(e) => alternarPagina(e.target.checked)}
-    />
+    <label className={AREA_CAIXA_MARCAR} data-area-selecao>
+      <input
+        ref={ref} type="checkbox" className={cn(clsCheckbox, className)} checked={todos} data-selecao-pagina
+        aria-label={todos ? "Desmarcar todos desta página" : "Selecionar todos desta página"}
+        title={todos ? "Desmarcar todos desta página" : `Selecionar os ${idsPagina.length} desta página`}
+        onChange={(e) => alternarPagina(e.target.checked)}
+      />
+    </label>
   );
 }

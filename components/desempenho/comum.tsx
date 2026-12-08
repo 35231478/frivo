@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ALVO_CELULAR } from "@/lib/ui/alvo-toque";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
 import { competenciaAnterior, competenciaSeguinte, formatarEscore, rotuloCompetencia } from "@/lib/desempenho/regras";
@@ -52,7 +53,7 @@ export function CabecalhoDesempenho({ ativa, pode, aRevisar, acoes }: { ativa: A
 /** Mês anterior / seguinte. `max` = último mês que dá para abrir (o corrente). */
 export function SeletorDeMes({ mes, aoMudar, max }: { mes: string; aoMudar: (mes: string) => void; max?: string }) {
   const noFim = !!max && mes >= max;
-  const botao = "p-1.5 rounded-md text-ink-muted hover:text-ink hover:bg-surface-alt disabled:opacity-40 disabled:hover:bg-transparent";
+  const botao = cn("p-1.5 rounded-md text-ink-muted hover:text-ink hover:bg-surface-alt disabled:opacity-40 disabled:hover:bg-transparent", ALVO_CELULAR);
   return (
     <div className="inline-flex items-center gap-1 rounded-lg border border-surface-border bg-white px-1 py-1" data-seletor-mes={mes}>
       <button type="button" className={botao} onClick={() => aoMudar(competenciaAnterior(mes))} aria-label="Mês anterior" data-mes-anterior><ChevronLeft className="w-4 h-4" /></button>
