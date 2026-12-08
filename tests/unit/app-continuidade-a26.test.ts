@@ -112,6 +112,20 @@ describe("textos e regras do aparelho", () => {
     expect([atendeuSoEu(null, null), atendeuSoEu({ souEu: true }, null), atendeuSoEu({}, null)]).toEqual([false, true, false]);
   });
 
+  it("P-08: a anterior de outra OS leva o número dela; a conversa é a desta OS, então só fica com o recado da visita desta atividade", () => {
+    const anterior = { id: "A", titulo: "Preventiva", concluidaEm: "2026-12-05T18:00:00.000Z", executores: "Ana Lima", resumo: "Limpeza feita.", recado: "Trocar o capacitor", recadoPor: "Ana Lima", recadoEm: "2026-12-05T18:00:00.000Z" };
+    const semRecado = { recado: null, recadoPor: null, recadoEm: null };
+    const conversaOs = { chave: "os:osB", somenteLeitura: false };
+    const x = { atividade: { id: "aB", titulo: "Retorno", status: "AGENDADA", tipoOs: null }, naoConcluida: null };
+    const b = blocoAnterior({ anterior: { ...anterior, outraOs: "OS-0907", souEu: false }, recado: semRecado, conversaOs }, x)!;
+    expect(b).toMatchObject({ outraOs: "OS-0907", quem: "Ana Lima", quando: anterior.concluidaEm, texto: { rotulo: "Recado", valor: "Trocar o capacitor" }, conversa: null, visita: null });
+    // a mesma OS (sem o campo, como o retrato antigo): sem número e com a conversa, como antes
+    expect(blocoAnterior({ anterior, recado: semRecado, conversaOs }, x)).toMatchObject({ outraOs: null, conversa: { chave: "os:osB", somenteLeitura: false } });
+    // com o recado da visita anterior desta atividade (de outra pessoa): a conversa desta OS volta a fazer sentido
+    const visita = { recado: "Voltar com a escada", recadoPor: "Caio Reis", recadoEm: "2026-12-06T12:00:00.000Z", souEu: false };
+    expect(blocoAnterior({ anterior: { ...anterior, outraOs: "OS-0907" }, recado: visita, conversaOs }, x)).toMatchObject({ outraOs: "OS-0907", quem: "Caio Reis", conversa: { chave: "os:osB" } });
+  });
+
   it("o recado pela fila: vazio não vai; o Concluir pede com equipamento não atendido", () => {
     expect(opsDoRecado("a1", "   ")).toEqual([]);
     expect(opsDoRecado("a1", "  Levar escada  ")).toEqual([{ tipo: "recado", atividadeId: "a1", dados: { texto: "Levar escada" } }]);
