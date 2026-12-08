@@ -34,6 +34,17 @@ export const salaDoEquipamento = (e: Pick<EquipamentoComSala, "localizacao" | "s
 /** O bloco (o setor) quando a sala é outra coisa; null quando não há ou quando o setor já é a "sala" */
 export const blocoDoEquipamento = (e: Pick<EquipamentoComSala, "localizacao" | "setor">): string | null => (limpo(e.localizacao) && limpo(e.setor)) || null;
 
+/**
+ * QA-16: "Bloco A · Sala 3", o setor e a sala juntos para mostrar. Quando o cadastro repetiu o mesmo local nos dois
+ * campos ("Bloco novo" e "Bloco novo"), ele vai uma vez. Sem nenhum dos dois: null. Um lugar só para essa junção.
+ */
+export function setorESala(e: Pick<EquipamentoComSala, "localizacao" | "setor">, separador = " · "): string | null {
+  const setor = limpo(e.setor);
+  const sala = limpo(e.localizacao);
+  const mesmo = !!setor && !!sala && setor.toLocaleLowerCase("pt-BR") === sala.toLocaleLowerCase("pt-BR");
+  return (mesmo ? [setor] : [setor, sala]).filter(Boolean).join(separador) || null;
+}
+
 /** "Split 9.000" (o que é, curto) */
 export function equipamentoCurto(e: EquipamentoComSala): string {
   const temTipo = !!(e.tipoEquipamento?.nome || e.tipo);

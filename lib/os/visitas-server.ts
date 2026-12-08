@@ -16,6 +16,7 @@ import { agendarPush, notificarReagendamento } from "@/lib/push/eventos";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { avisosDeHojePorAtividade } from "@/lib/execucao/aviso-cliente";
 import { estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
+import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import {
   MINIMO_PARA_PLANEJAR, POR_DIA_SUGERIDO, diaUtil, incluirDia, moverEquipamentos, moverVisita, numerarVisitas, ordemDoEquipamento, pendentesEmOrdem,
   planejarVisitas, progressoDasVisitas, resumoDoPlano, sobras, tirarDia, ultimaVisita, visitaPendente,
@@ -46,7 +47,7 @@ const SELECT_ATIVIDADE = {
 type Atividade = Prisma.AtividadeOsGetPayload<{ select: typeof SELECT_ATIVIDADE }>;
 
 const rotulo = (e: Atividade["equipamentos"][number]["equipamento"]) => [e.patrimonio, e.nome || `${e.marca} ${e.modelo}`.trim()].filter(Boolean).join(" · ");
-const local = (e: Atividade["equipamentos"][number]["equipamento"]) => [e.setor, e.localizacao].filter(Boolean).join(" · ") || null;
+const local = (e: Atividade["equipamentos"][number]["equipamento"]) => setorESala(e);
 const equipamentosDaTela = (a: Atividade): VisitaTela["equipamentos"] => a.equipamentos
   .map((v) => ({ id: v.equipamentoId, rotulo: rotulo(v.equipamento), local: local(v.equipamento), feito: v.feito, ordem: ordemDoEquipamento(v.equipamento) }));
 const executorDe = (a: Atividade): ExecutorDoPlano | null => {
