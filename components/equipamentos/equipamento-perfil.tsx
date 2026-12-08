@@ -25,6 +25,7 @@ import { status } from "@/lib/ui/tokens";
 import { UnidadeExternaLigacao } from "@/components/equipamentos/unidade-externa-ligacao";
 import { ehUnidadeExterna } from "@/lib/equipamento-externa";
 import { ehUnidadeInterna } from "@/lib/equipamento/alteracoes-campo";
+import { setorESala } from "@/lib/equipamento/rotulo-sala";
 
 interface Indicadores {
   ultimoAtendimento: string | null;
@@ -139,7 +140,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
     p.set("unidadeId", e.unidadeId);
     p.set("equipamentoId", e.id);
     const ident = [titulo, e.numeroSerie && `S/N ${e.numeroSerie}`, e.patrimonio && `TAG ${e.patrimonio}`].filter(Boolean).join(" · ");
-    const local = [e.setor, e.localizacao].filter(Boolean).join(" · ");
+    const local = setorESala(e) ?? "";
     p.set("descricao", `Atendimento ao equipamento ${ident}${local ? ` (${local})` : ""}.`);
     return `/ordens/nova?${p.toString()}`;
   })();

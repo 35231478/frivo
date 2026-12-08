@@ -6,7 +6,7 @@
  *    mensagem que SEMPRE aponta a saída (foto do QR ou código digitado);
  *  - nada aqui usa a rede.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -16,6 +16,8 @@ import {
 import { imagemLisa, imagemQr } from "./qr-exemplo";
 
 afterEach(() => { vi.unstubAllGlobals(); delete (globalThis as any).BarcodeDetector; });
+// O jsQR desce sob demanda (R1): aqui ele já está carregado, como depois de a câmera abrir
+beforeAll(async () => { await (await import("@/lib/qr/leitor")).carregarLeitorQr(); });
 
 const ler = (i: { dados: Uint8ClampedArray; largura: number; altura: number }, completo = false) => lerQrDosPixels(i.dados, i.largura, i.altura, completo);
 
@@ -155,8 +157,9 @@ describe("câmera: pedir do jeito certo e explicar quando não abre", () => {
 describe("leitura local: funciona sem sinal", () => {
   it("o motor não usa a rede: nenhum fetch, XMLHttpRequest, WebSocket ou import remoto no código", () => {
     const fonte = fs.readFileSync(path.resolve(__dirname, "../../lib/qr/leitor.ts"), "utf8").split("\n").filter((l) => !l.trim().startsWith("*") && !l.trim().startsWith("//")).join("\n");
-    expect(fonte).not.toMatch(/\bfetch\(|XMLHttpRequest|WebSocket|https?:\/\/|import\(/);
-    // E a biblioteca é uma dependência do próprio app (vai no pacote), não um script de fora
+    expect(fonte).not.toMatch(/\bfetch\(|XMLHttpRequest|WebSocket|https?:\/\/|import\((?!["']jsqr["']\))/);
+    // E a biblioteca é uma dependência do próprio app, não um script de fora: o import("jsqr") (R1, só quando vai ler)
+    // vira um arquivo do próprio app, que o service worker guarda com os outros (public/sw.js, precache)
     const pacote = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"));
     expect(pacote.dependencies.jsqr).toBe("1.4.0");
   });

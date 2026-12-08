@@ -67,6 +67,7 @@ const APARELHOS = [
 
 beforeAll(async () => { await import("@/components/push/notificacoes-aparelho"); }, 120_000);
 beforeEach(async () => {
+  (await import("@/lib/push")).esquecerChaveDoServidor(); // a chave fica guardada na página; cada teste troca a do servidor
   chamadas.length = 0;
   nav.permissao = "default"; nav.pedir = "granted"; nav.inscricao = null; nav.inscrever.mockClear(); nav.cancelar.mockClear();
   try { localStorage.clear(); } catch { /* */ }
