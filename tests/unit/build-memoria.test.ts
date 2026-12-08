@@ -64,9 +64,9 @@ describe("next.config: tipos e lint no next build", () => {
     const ci = ler(".github/workflows/ci.yml");
     expect(ci).toMatch(/- run: npm run typecheck/);
     expect(ci).toMatch(/needs: \[typecheck, testes, build\]/);
-    // O typecheck é o tsc inteiro, sem emitir nada; com heap de 6 GB: o padrão do Node (~4 GB) já não basta para o projeto
+    // O typecheck é o tsc inteiro, sem emitir nada; com heap de 10 GB: o projeto passou de 6 GB no tsc (o runner tem 16 GB)
     const tc = JSON.parse(ler("package.json")).scripts.typecheck as string;
     expect(tc).toMatch(/(^|\/)tsc --noEmit$/);
-    expect(tc).toMatch(/--max-old-space-size=6144/);
+    expect(tc).toMatch(/--max-old-space-size=10240/);
   });
 });

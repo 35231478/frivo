@@ -392,4 +392,13 @@ describe("Sino: prazo de atendimento vencendo e estourado", () => {
     expect(link(ESTOURADO)).toBeNull();
     expect(link(VENCENDO)).toBeNull();
   });
+
+  it("QA-66: o leitor de tela ouve \"Alertas, 51 novos\" (não só o número); aberto/fechado anunciado", async () => {
+    await sino({ atendimentosAtraso: 51, total: 51 }, OS);
+    const botao = caixa.querySelector("[data-botao-sino]")!;
+    expect(botao.getAttribute("aria-label")).toBe("Alertas, 51 novos");
+    expect(botao.getAttribute("aria-expanded")).toBe("true");
+    const { rotuloDoSino } = await import("@/lib/ui/sino");
+    expect([rotuloDoSino(0), rotuloDoSino(1), rotuloDoSino(120)]).toEqual(["Alertas", "Alertas, 1 novo", "Alertas, 120 novos"]);
+  });
 });
