@@ -428,9 +428,9 @@ describe("a recusa da OS que não é dele (o print do Zé em Perfil › Sincroni
     await motor.registrar([{ tipo: "resposta", atividadeId: "aA", equipamentoId: "eqA", itemId: "i2", dados: { status: "OK" } }] as NovaOperacao[]);
     const { irPara } = await import("@/components/tecnico/contexto");
     await act(async () => { irPara({ ver: "perfil" }); });
-    // PR B: a Sincronização é uma tela do Perfil — abre pela faixa do alto (o estado do aparelho)
-    await esperarAte(() => !!$("[data-faixa-perfil]"), "Perfil");
-    await clicar($("[data-faixa-perfil]"));
+    // PR B: a Sincronização é uma tela do Perfil — P-24: abre pela linha Sincronização, em Conta
+    await esperarAte(() => !!$("[data-linha-perfil='sincronizacao']"), "Perfil");
+    await clicar($("[data-linha-perfil='sincronizacao']"));
     await esperarAte(() => !!$("[data-recusadas]"), "Perfil › Sincronização");
     const painel = $("[data-recusadas]")!;
     // (a) ninguém do escritório recusou: foi regra do sistema
@@ -808,13 +808,11 @@ describe("A21: várias fotos de uma vez (app)", () => {
     expect(enviadas.filter((o) => o.tipo === "comentario").map((o) => o.dados.foto)).toEqual(["data:image/jpeg;base64,F-1.jpg", "data:image/jpeg;base64,F-qr.jpg", "data:image/jpeg;base64,F-3.jpg"]);
   });
 
-  it("\"Foto somente pela câmera\" na empresa: o chat não oferece a galeria (o botão vai direto à câmera)", async () => {
+  it("P-06: \"Foto somente pela câmera\" na empresa: o anexo do chat segue com a galeria (é documento)", async () => {
     await abrirVistas("/tecnico?ver=chat", { ...CONFIG_APP_PADRAO, fotoSomenteCamera: true });
     await esperarAte(() => marcada().length === 1, "seletor");
-    expect($("[data-input-foto]")).toBeNull();
-    const clique = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
+    expect($("[data-input-foto]")).toBeTruthy();
     await clicar($("[data-anexar-foto]"));
-    expect($("[data-menu-acoes]")).toBeNull();
-    expect(clique.mock.contexts[0]).toBe($("[data-input-camera]"));
+    expect($$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"))).toEqual(["camera", "galeria"]);
   });
 });

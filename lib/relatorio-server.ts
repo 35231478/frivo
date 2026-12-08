@@ -22,6 +22,7 @@ import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { higienizacaoSalva } from "@/lib/relatorio-os/modelos";
 import { montarConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
 import { comFotoCadastro } from "@/lib/relatorio-os/foto-cadastro";
+import { linkarDocumento, linkarRespostas } from "@/lib/relatorio-os/foto-link";
 import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 import { temModulo } from "@/lib/modulos/servidor";
 import { partesBR } from "@/lib/fuso";
@@ -183,6 +184,20 @@ export async function carregarRelatorioPorToken(token: string, op: { fotos?: Car
 }
 
 /**
+ * O relatório pelo token público com as fotos POR REFERÊNCIA, já apontadas para a rota de foto do link
+ * (/relatorio/<token>/foto/<ref>): a miniatura na tela; com `impressao`, a do tamanho de impressão. Nenhuma foto vai
+ * dentro do HTML. Usado pelo link do relatório, pela impressão dele e pelos relatórios da medição (DOC-40, 44).
+ */
+export async function carregarRelatorioComFotosPeloLink(token: string, impressao = false) {
+  const dados = await carregarRelatorioPorToken(token, { fotos: "referencia" });
+  if (!dados) return null;
+  const link = { base: `/relatorio/${encodeURIComponent(token)}/foto` };
+  const { blocos, adicionais, fotosServico } = linkarDocumento({ blocos: dados.blocos, adicionais: dados.adicionais, fotosServico: dados.fotosServico }, link, impressao);
+  const os = { ...dados.os, atividades: dados.os.atividades.map((a) => ({ ...a, respostas: linkarRespostas(a.respostas, link, impressao) })) };
+  return { ...dados, os, blocos, adicionais, fotosServico };
+}
+
+/**
  * Relatório PÚBLICO de uma atividade (/relatorio/atividade/<id>?t=<token>). Procura SÓ pelo token
  * (o segredo) e depois confere o id: sem token, token errado e id inexistente dão o mesmo `null`
  * (→ a mesma 404), e o trabalho no banco não depende do id — trocar o id não revela nada.
@@ -262,7 +277,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
   });
 
   return {
-    empresa: os.empresa, os, atividade, equipamentos: blocos, adicionais, fotosServico, numero: rel?.numero ?? "RELATÓRIO",
+    empresa: os.empresa, os, atividade, equipamentos: blocos, adicionais, fotosServico, numero: rel?.numero ?? os.numero, // DOC-70: sem relatório registrado, o número da OS (nunca a palavra "RELATÓRIO")
     conteudo,
     /** O código impresso no PDF e no rodapé do link: confere que o papel é o mesmo documento do link */
     verificacao: { codigo: codigoVerificacao(atividade.tokenRelatorio) },

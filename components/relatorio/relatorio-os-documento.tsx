@@ -1,13 +1,13 @@
 import { AlertTriangle, BadgeCheck, CalendarClock, Camera, ClipboardCheck, Lock, MapPin, Mic, Sparkles, Truck, Users } from "lucide-react";
 import { duracaoCurta } from "@/lib/pausas/regras";
-import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarTelefone } from "@/lib/utils";
+import { cn, formatarCpfCnpj, formatarData, formatarDataHora } from "@/lib/utils";
 import { textoFaixa } from "@/lib/checklist/faixas";
 import { enderecoStr } from "@/components/relatorio/cabecalho-relatorio";
 import { mostraSecao, type ConfigRelatorioOs, type SecaoRelatorioId, type VersaoRelatorio } from "@/lib/relatorio-os/config";
 import type { AdicionalRelatorio, BlocoEquipamento, ChecklistTipoRelatorio, FotoRelatorio, GrupoChecklist, RelatorioOsDados } from "@/lib/relatorio-os/dados";
 import { ROTULO_COBRANCA } from "@/lib/execucao/adicional";
 import { ROTULO_STATUS, type StatusItem } from "@/lib/execucao/pendencias";
-import { provaDoAceite, rotuloDaOs, textoDoAceite } from "@/lib/os/aceite";
+import { provaDoAceite, textoDoAceite } from "@/lib/os/aceite";
 import { Estrelas } from "@/components/os/estrelas";
 import { FotosRelatorio, PRESO_AO_SEGUINTE, SEM_QUEBRA } from "@/components/relatorio/fotos-relatorio";
 import { TITULO_FOTOS_GERAIS } from "@/lib/relatorio-os/fotos";
@@ -17,6 +17,7 @@ import { rotuloDocumento } from "@/lib/documento";
 import { ROTULO_SITUACAO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { identificacaoEquipamento, tituloDoEquipamento } from "@/lib/relatorio-os/conteudo-atividade";
 import { MiniaturaEquipamento } from "@/components/relatorio/miniatura-equipamento";
+import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 
 /**
  * Relatório da OS — layout por equipamento. Mesmo componente para as duas versões:
@@ -29,41 +30,26 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
   const mostraBlocos = (ve("equipamentos") || ve("fotos")) && d.equipamentos.length > 0;
   const geralChecklist = ve("checklistGeral") ? d.geral.checklist : [];
   const geralFotos = ve("checklistGeral") && ve("fotos") ? d.geral.fotos : [];
+  // DOC-20: linha para assinar só de quem existe e ainda não assinou. Sem RT, sem a linha do RT;
+  // com aceite registrado ou aprovação assinada no relatório, sem a linha em branco do cliente.
+  const linhaRt = d.assinaturas.responsavel;
+  const clienteJaAssinou = !!d.aceite || d.assinaturas.coletadas.some((a) => a.rotulo === "Aprovação do cliente");
+  const linhaCliente = !clienteJaAssinou;
 
   return (
     <article className="bg-white text-ink text-sm" data-relatorio-os data-versao={versao}>
       {/* ── Cabeçalho (sempre) ── */}
-      <header className="pb-4 border-b-2 border-primary-500" data-secao="cabecalho">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0">
-            {d.empresa.logo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={d.empresa.logo} alt={d.empresa.nome} className="w-16 h-16 object-contain rounded-lg border border-surface-border shrink-0" />
-            ) : (
-              <div className="w-16 h-16 rounded-lg bg-acento flex items-center justify-center text-white font-display text-xl font-bold shrink-0">
-                {d.empresa.nome.slice(0, 2).toUpperCase()}
-              </div>
-            )}
-            <div className="min-w-0">
-              <p className="text-base font-bold text-ink">{d.empresa.nomeFantasia ?? d.empresa.nome}</p>
-              <p className="text-xs text-ink-muted">CNPJ {formatarCpfCnpj(d.empresa.cnpj)}</p>
-              {enderecoStr(d.empresa) && <p className="text-xs text-ink-muted">{enderecoStr(d.empresa)}</p>}
-              <p className="text-xs text-ink-muted">{[d.empresa.telefone && `Tel: ${formatarTelefone(d.empresa.telefone)}`, d.empresa.email].filter(Boolean).join(" · ")}</p>
-            </div>
-          </div>
-          <div className="sm:text-right shrink-0">
-            <p className="text-[11px] uppercase tracking-wider text-ink-muted">Ordem de serviço</p>
-            <p className="font-mono text-xl font-bold text-primary-600" data-numero-os>{d.numeroOs}</p>
-            {d.numeroRelatorio && <p className="text-xs text-ink-muted">Relatório {d.numeroRelatorio}</p>}
-            {versao === "interna" && (
-              <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider bg-ink text-white px-2 py-0.5 rounded" data-marca-interna>
-                <Lock className="w-3 h-3" /> Versão interna
-              </p>
-            )}
-          </div>
-        </div>
-        <h1 className="text-center text-base font-bold tracking-wide text-ink mt-4">RELATÓRIO DE ATENDIMENTO</h1>
-        <dl className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
+      {/* DOC-09: o cabeçalho único dos documentos */}
+      <header className="pb-4 border-b border-surface-border" data-secao="cabecalho">
+        <CabecalhoDocumento empresa={d.empresa} rotulo="Ordem de serviço" numero={d.numeroOs} titulo="Relatório de atendimento" atributosNumero={{ "data-numero-os": true }}>
+          {d.numeroRelatorio && <p className="text-xs text-ink-muted">Relatório {d.numeroRelatorio}</p>}
+          {versao === "interna" && (
+            <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider bg-ink text-white px-2 py-0.5 rounded" data-marca-interna>
+              <Lock className="w-3 h-3" /> Versão interna
+            </p>
+          )}
+        </CabecalhoDocumento>
+        <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
           <Dado rotulo="Tipo" valor={d.tipos.join(", ") || "—"} />
           <Dado rotulo="Situação" valor={d.situacao} destaque={d.status === "CONCLUIDA" ? "ok" : d.status === "CANCELADA" ? "erro" : undefined} />
           <Dado rotulo="Abertura" valor={formatarData(d.datas.abertura)} />
@@ -172,13 +158,15 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
         <section className="mt-5" data-secao="tempos">
           <Titulo icone={<CalendarClock className="w-3.5 h-3.5" />}>Horários e duração</Titulo>
           <table className="w-full text-xs">
-            <thead><tr className="text-left text-ink-muted border-b border-surface-border"><th className="py-1 pr-2 font-semibold">Atividade</th><th className="py-1 pr-2 font-semibold">Início</th><th className="py-1 font-semibold text-right">Duração</th></tr></thead>
+            <thead><tr className="text-left text-ink-muted border-b border-surface-border"><th className="py-1 pr-2 font-semibold">Atividade</th><th className="py-1 pr-2 font-semibold">Início</th><th className="py-1 pr-2 font-semibold">Fim</th><th className="py-1 font-semibold text-right">Duração</th></tr></thead>
             <tbody>
+              {/* DOC-24: a visita real quando o app registrou; senão o agendado, com o rótulo dizendo isso */}
               {d.tempos.map((t, i) => (
-                <tr key={i} className="border-b border-surface-border/60">
+                <tr key={i} className="border-b border-surface-border/60" data-tempo={t.real ? "real" : "agendado"}>
                   <td className="py-1 pr-2">{t.atividade}</td>
-                  <td className="py-1 pr-2 whitespace-nowrap">{t.inicio ? formatarDataHora(t.inicio) : "—"}</td>
-                  <td className="py-1 text-right whitespace-nowrap">{duracao(t.duracaoMin)}</td>
+                  <td className="py-1 pr-2 whitespace-nowrap">{t.inicio ? formatarDataHora(t.inicio) : "—"}{!t.real && t.inicio && <span className="text-ink-subtle"> (agendado)</span>}</td>
+                  <td className="py-1 pr-2 whitespace-nowrap">{t.fim ? formatarDataHora(t.fim) : "—"}</td>
+                  <td className="py-1 text-right whitespace-nowrap">{duracao(t.duracaoMin)}{!t.real && t.duracaoMin ? <span className="text-ink-subtle"> (prevista)</span> : null}</td>
                 </tr>
               ))}
             </tbody>
@@ -242,7 +230,7 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
       )}
 
       {/* ── Assinaturas ── */}
-      {ve("assinaturas") && (
+      {ve("assinaturas") && (d.assinaturas.coletadas.length > 0 || linhaRt || linhaCliente) && (
         <section className="mt-8" style={{ breakInside: "avoid" }} data-secao="assinaturas">
           <Titulo>Assinaturas</Titulo>
           {d.assinaturas.coletadas.length > 0 && (
@@ -260,26 +248,29 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
               ))}
             </div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-10 mt-10">
-            <div className="border-t border-ink/40 pt-1 text-center text-xs">
-              <p className="text-ink" data-assinatura-rt>{d.assinaturas.responsavel?.nome ?? "Responsável técnico"}</p>
-              {d.assinaturas.responsavel?.registro && <p className="text-ink-subtle">{d.assinaturas.responsavel.registro}</p>}
+          {(linhaRt || linhaCliente) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-10 mt-10">
+              {linhaRt && (
+                <div className="border-t border-ink/40 pt-1 text-center text-xs">
+                  <p className="text-ink" data-assinatura-rt>{linhaRt.nome}</p>
+                  {linhaRt.registro && <p className="text-ink-subtle">{linhaRt.registro}</p>}
+                </div>
+              )}
+              {linhaCliente && (
+                <div className="border-t border-ink/40 pt-1 text-center text-xs" data-assinatura-cliente-linha>
+                  <p className="text-ink">{d.assinaturas.clienteNome}</p>
+                  <p className="text-ink-subtle">Cliente</p>
+                </div>
+              )}
             </div>
-            <div className="border-t border-ink/40 pt-1 text-center text-xs">
-              <p className="text-ink">{d.assinaturas.clienteNome}</p>
-              <p className="text-ink-subtle">Cliente</p>
-            </div>
-          </div>
+          )}
         </section>
       )}
 
       {/* ── R1: Executado por (assinatura de cada técnico, congelada na conclusão) ── */}
       {ve("executadoPor") && <ExecutadoPor executores={executadoPor} />}
 
-      <footer className="mt-8 pt-3 border-t border-surface-border text-[11px] text-ink-subtle flex flex-wrap justify-between gap-2">
-        <span>{d.empresa.nomeFantasia ?? d.empresa.nome} · {rotuloDaOs(d.numeroOs)}</span>
-        <span>{versao === "interna" ? "Versão interna — não enviar ao cliente" : "Documento eletrônico"} · Frivo</span>
-      </footer>
+      <RodapeDocumento empresa={d.empresa}>{versao === "interna" ? "Versão interna — não enviar ao cliente" : "Documento eletrônico"} · Frivo</RodapeDocumento>
     </article>
   );
 }

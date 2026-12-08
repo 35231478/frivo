@@ -108,7 +108,7 @@ describe("resposta no link público", () => {
     expect($("[role=alert]")?.textContent).toContain("Informe seu nome.");
     await digitar($("[data-recusa-nome]"), "  Juliana Ramos ");
     await clicar($("[data-confirmar-recusa]"));
-    expect($("[role=alert]")?.textContent).toContain("Conte o motivo");
+    expect($("[role=alert]")?.textContent).toContain("Informe o motivo da recusa");
     expect(chamadas).toHaveLength(0);
     // Motivo rápido marca e preenche o campo (dá para editar depois)
     await clicar($("[data-motivo-rapido='Prazo não atende']"));
@@ -190,7 +190,12 @@ describe("envio rastreável (tela do orçamento)", () => {
   });
 
   it("retornos sem envio: sem WhatsApp cadastrado, sem e-mail, erro do servidor, erro do Resend", async () => {
+    // QA-18: enviado só pelo link (nunca por e-mail) o botão diz "Enviar por e-mail"; depois de um e-mail, "Reenviar"
     await montar({ etapa: "VISUALIZADO" });
+    expect($("[data-enviar-email]")?.textContent).toContain("Enviar por e-mail");
+    expect($("[data-enviar-email]")?.textContent).not.toContain("Reenviar");
+    act(() => root.unmount());
+    await montar({ etapa: "VISUALIZADO", jaEnviadoPorEmail: true });
     expect($("[data-enviar-email]")?.textContent).toContain("Reenviar por e-mail");
     respostas[ENVIAR] = { status: 200, corpo: { whatsappUrl: null } };
     await clicar($("[data-enviar-whatsapp]"));
@@ -227,7 +232,7 @@ describe("envio rastreável (tela do orçamento)", () => {
     expect($("[data-voltar-rascunho]")).toBeTruthy();
     expect($("[data-marcar-recusado]")).toBeNull();
     act(() => root.unmount());
-    await montar({ status: "REPROVADO" }); // sem etapa: deriva do status
+    await montar({ status: "REPROVADO", jaEnviadoPorEmail: true }); // sem etapa: deriva do status
     expect($("[data-enviar-email]")?.textContent).toContain("Reenviar");
     expect($("[data-voltar-rascunho]")).toBeTruthy();
     expect($("[data-marcar-recusado]")).toBeNull();

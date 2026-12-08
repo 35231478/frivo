@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, ChevronDown, ClipboardCheck } from "lucide-react";
 import { relatorioInterno } from "@/lib/relatorio-os/dados";
+import { linkarDocumento } from "@/lib/relatorio-os/foto-link";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { executadoPorDaOs } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
@@ -10,8 +11,7 @@ import { AceitePublico } from "@/components/os/aceite-publico";
 import { FrivoLogo } from "@/components/layout/frivo-logo";
 import { getPortalSession } from "@/lib/auth-portal";
 import { aceitePorToken, pedeAvaliacao } from "@/lib/os/aceite-server";
-import { Estrelas } from "@/components/os/estrelas";
-import { notaDoAceite, provaDoAceite, rotuloDaOs, temRessalva, textoDoAceite } from "@/lib/os/aceite";
+import { rotuloDaOs, temRessalva } from "@/lib/os/aceite";
 import { formatarData } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -27,9 +27,10 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
   const aceite = await aceitePorToken(token);
   if (!aceite) notFound();
   const os = aceite.ordemServico;
-  const r = await relatorioInterno(os.id, aceite.empresaId);
+  // DOC-23: as fotos não vão dentro do HTML; cada uma aponta para /relatorio/aceite/<token>/foto/<ref> (miniatura; a cheia no toque)
+  const r = await relatorioInterno(os.id, aceite.empresaId, { fotos: "referencia" });
   if (!r) notFound();
-  const { dados } = r;
+  const dados = linkarDocumento(r.dados, { base: `/relatorio/aceite/${encodeURIComponent(token)}/foto` });
   const [config, executadoPor] = await Promise.all([getConfigRelatorio(aceite.empresaId), executadoPorDaOs(os.id, aceite.empresaId)]);
   const empresaNome = dados.empresa.nomeFantasia ?? dados.empresa.nome;
   // Quem está logado no portal DESTE cliente já vem com o nome e ganha o caminho de volta
@@ -38,7 +39,6 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
 
   const confirmado = aceite.situacao === "CONFIRMADO";
   const comRessalva = temRessalva(aceite);
-  const nota = notaDoAceite(aceite);
   const disponivel = !confirmado && os.status === "CONCLUIDA";
   const numero = rotuloDaOs(os.numero);
   const servico = dados.tipos.join(", ") || "Atendimento";
@@ -71,22 +71,12 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
             {confirmado ? (
               <div className="bg-ok-claro border border-ok/20 rounded-lg px-4 py-3 flex items-start gap-2" data-aceite-confirmado={comRessalva ? "RESSALVA" : "SIMPLES"}>
                 <CheckCircle2 className="w-5 h-5 text-ok-texto shrink-0 mt-0.5" aria-hidden />
+                {/* DOC-22: quem, quando, IP, ressalva e estrelas já estão em "Aceite do cliente", no documento abaixo */}
                 <div>
-                  <p className="text-sm font-semibold text-ok-texto">{comRessalva ? "Serviço confirmado, com ressalva" : "Serviço confirmado"}</p>
-                  <p className="text-sm text-ink">{textoDoAceite(aceite)}</p>
-                  <p className="text-xs text-ink-muted">{provaDoAceite({ metodo: aceite.metodo, ip: aceite.ip, colhidoPor: aceite.colhidoPor?.nome })}</p>
-                  {comRessalva && (
-                    <p className="text-sm text-ink mt-2 whitespace-pre-wrap break-words" data-aceite-ressalva-registrada>
-                      <strong>Ressalva registrada:</strong> {aceite.ressalva}
-                      <span className="block text-xs text-ink-muted mt-1">{empresaNome} foi avisada.</span>
-                    </p>
-                  )}
-                  {nota && (
-                    <div className="mt-2 space-y-0.5" data-aceite-avaliacao-registrada={nota}>
-                      <p className="text-sm text-ink flex items-center gap-2 flex-wrap"><strong>Avaliação registrada:</strong> <Estrelas nota={nota} /></p>
-                      {aceite.avaliacaoComentario && <p className="text-sm text-ink whitespace-pre-wrap break-words">{aceite.avaliacaoComentario}</p>}
-                    </div>
-                  )}
+                  <p className="text-sm font-semibold text-ok-texto" data-aceite-confirmado-titulo>
+                    {comRessalva ? "Serviço confirmado, com ressalva," : "Serviço confirmado"}{aceite.confirmadoEm ? ` em ${formatarData(aceite.confirmadoEm)}` : ""}.
+                  </p>
+                  {comRessalva && <p className="text-xs text-ink-muted" data-aceite-ressalva-registrada>{empresaNome} foi avisada.</p>}
                 </div>
               </div>
             ) : disponivel ? (

@@ -57,7 +57,7 @@ function useFilaEEnviados() {
 function CameraDoPedido({ angulos, titulo, onFim }: { angulos: AnguloVeiculo[]; titulo: string; onFim: (fotos: FotosPorAngulo) => void }) {
   const fotos = useRef<FotosPorAngulo>({});
   const passos: PassoFoto[] = passosDoPedido(angulos).map((p) => ({ chave: p.chave, rotulo: p.rotulo, onFoto: (d) => { fotos.current[p.chave] = d; } }));
-  return <CameraSequencia passos={passos} titulo={titulo} onFechar={() => onFim({ ...fotos.current })} />;
+  return <CameraSequencia onde="veiculo" passos={passos} titulo={titulo} onFechar={() => onFim({ ...fotos.current })} />;
 }
 
 /** Meu dia: uma faixa por pedido aberto (o que já está na fila ou subiu não aparece) */

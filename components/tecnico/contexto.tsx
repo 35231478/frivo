@@ -149,6 +149,11 @@ export function useTecnico() {
   return c;
 }
 
+/** P-25: o mesmo contexto, ou null fora do ProvedorTecnico (a tela que também funciona sem a fila do aparelho) */
+export function useTecnicoOpcional() {
+  return useContext(Ctx);
+}
+
 /* ───────── Vistas (uma página só: abre sem sinal; a vista vem da query) ───────── */
 
 export type Vista =
@@ -168,7 +173,8 @@ export type Vista =
   | { ver: "os"; a: string; e?: string | null; /** Abre já na câmera rápida (atalho do Meu dia) */ cam?: boolean;
       /** QR lido no Meu dia: equipamento da unidade que o técnico pode incluir nesta atividade (pergunta antes) */ inc?: string | null;
       /** Concluiu o último equipamento: a OS abre já na confirmação da conclusão */ fim?: boolean;
-      /** Acabou de chegar: a OS segue para o primeiro equipamento a fazer */ primeiro?: boolean }
+      /** Acabou de chegar: a OS segue para o primeiro equipamento a fazer */ primeiro?: boolean;
+      /** P-07: o atalho das fotos do "Antes de concluir" — o equipamento abre já na etapa das fotos */ fotos?: boolean }
   /** Ficha do equipamento pelo QR lido (o que não está em nenhuma OS do técnico hoje) */
   | { ver: "equipamento"; q: string };
 
@@ -182,7 +188,7 @@ export function lerVista(search: string): Vista {
   const q = new URLSearchParams(search);
   const ver = q.get("ver");
   const a = q.get("a");
-  if (ver === "os" && a) return { ver: "os", a, e: q.get("e"), ...(q.get("cam") === "1" && { cam: true }), ...(q.get("inc") && { inc: q.get("inc") }), ...(q.get("fim") === "1" && { fim: true }), ...(q.get("primeiro") === "1" && { primeiro: true }) };
+  if (ver === "os" && a) return { ver: "os", a, e: q.get("e"), ...(q.get("cam") === "1" && { cam: true }), ...(q.get("inc") && { inc: q.get("inc") }), ...(q.get("fim") === "1" && { fim: true }), ...(q.get("primeiro") === "1" && { primeiro: true }), ...(q.get("fotos") === "1" && { fotos: true }) };
   const qr = q.get("q");
   if (ver === "equipamento" && qr) return { ver: "equipamento", q: qr };
   const sec = q.get("sec");
@@ -199,7 +205,7 @@ export function lerVista(search: string): Vista {
 
 export function urlDaVista(v: Vista): string {
   if (v.ver === "dia") return "/tecnico";
-  if (v.ver === "os") return `/tecnico?ver=os&a=${encodeURIComponent(v.a)}${v.e ? `&e=${encodeURIComponent(v.e)}` : ""}${v.cam ? "&cam=1" : ""}${v.inc ? `&inc=${encodeURIComponent(v.inc)}` : ""}${v.fim ? "&fim=1" : ""}${v.primeiro ? "&primeiro=1" : ""}`;
+  if (v.ver === "os") return `/tecnico?ver=os&a=${encodeURIComponent(v.a)}${v.e ? `&e=${encodeURIComponent(v.e)}` : ""}${v.cam ? "&cam=1" : ""}${v.inc ? `&inc=${encodeURIComponent(v.inc)}` : ""}${v.fim ? "&fim=1" : ""}${v.primeiro ? "&primeiro=1" : ""}${v.fotos ? "&fotos=1" : ""}`;
   if (v.ver === "equipamento") return `/tecnico?ver=equipamento&q=${encodeURIComponent(v.q)}`;
   if (v.ver === "perfil" && v.sec) return `/tecnico?ver=perfil&sec=${v.sec}`;
   if (v.ver === "levar") return `/tecnico?ver=levar${v.dia ? `&dia=${v.dia}` : ""}`;

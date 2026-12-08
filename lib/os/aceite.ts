@@ -16,6 +16,7 @@ import { z } from "zod";
 import { relogioBR } from "@/lib/fuso";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { saudacao } from "@/lib/mensagens/saudacao";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export const SITUACOES_ACEITE = ["PENDENTE", "CONFIRMADO"] as const;
 export type SituacaoAceite = (typeof SITUACOES_ACEITE)[number];
@@ -103,6 +104,33 @@ export function estadoDoAceite(statusOs: string, aceite: Pick<AceiteResumo, "sit
 export const ROTULO_ESTADO: Record<Exclude<EstadoAceite, "NAO_SE_APLICA">, string> = {
   AGUARDANDO: "Aguardando confirmação do cliente", CONFIRMADO: "Confirmada pelo cliente",
 };
+
+/** O que falta na OS aguardando o aceite: sempre a confirmação do cliente */
+export const FALTA_CONFIRMAR = "Falta o cliente confirmar o recebimento.";
+/** A OS concluída antes de existir o aceite (sem pedido registrado) */
+export const TEXTO_SEM_REGISTRO = "OS concluída antes do aceite existir. Dá para pedir a confirmação agora.";
+
+/**
+ * QA-67: a frase do cartão "Aguardando confirmação do cliente" acompanha o financeiro da OS.
+ * Faturada e paga não diz mais "pode ser faturada"; a empresa sem o módulo Financeiro (ou a OS sem
+ * nada a cobrar) não lê sobre faturar.
+ */
+export function textoAguardandoAceite(d: {
+  semRegistro?: boolean;
+  /** A OS já entrou numa medição ou fatura válida (estágio "Faturada") */
+  faturada?: boolean;
+  /** Situação das contas a receber da OS (lib/os/central › situacaoPagamento) */
+  pagamento?: string | null;
+  /** Módulo Financeiro desligado na Loja de Módulos */
+  semFinanceiro?: boolean;
+  /** Nada a cobrar (coberto pelo contrato, valor zero) */
+  nadaACobrar?: boolean;
+}): string {
+  if (d.semRegistro) return TEXTO_SEM_REGISTRO;
+  if (d.semFinanceiro || (d.nadaACobrar && !d.faturada)) return `A OS está concluída. ${FALTA_CONFIRMAR}`;
+  if (d.faturada) return d.pagamento === "PAGO" ? `Faturada e paga. ${FALTA_CONFIRMAR}` : `A OS está faturada. ${FALTA_CONFIRMAR}`;
+  return `A OS está concluída e pode ser faturada. ${FALTA_CONFIRMAR}`;
+}
 
 /** A nota do cliente, quando ele avaliou (1 a 5; só existe no aceite confirmado) — senão null */
 export function notaDoAceite(a: Pick<AceiteResumo, "situacao" | "avaliacao"> | null | undefined): number | null {
@@ -212,8 +240,8 @@ export const caminhoPublicoAceite = (token: string) => `/relatorio/aceite/${enco
 export function mensagemPedido(d: { contato?: string | null; numeroOs: string; empresa: string; url: string }): string {
   return `${saudacao(d.contato)} Concluímos o serviço da ${rotuloDaOs(d.numeroOs)}.\n\nVeja o relatório do que foi feito e confirme o recebimento:\n${d.url}\n\n${d.empresa}`;
 }
-/** "OS-123" fica como está; número puro ganha o "OS" na frente */
-export const rotuloDaOs = (numero: string) => (/^\s*os\b/i.test(numero) ? numero.trim() : `OS ${numero.trim()}`);
+/** "OS-123" fica como está; número puro ganha o "OS" na frente (QA-17: a regra mora em lib/os/rotulo) */
+export { rotuloDaOs };
 
 export const ACAO_PEDIDO = "Confirmação do cliente pedida";
 export const ACAO_ACEITE = "Serviço confirmado pelo cliente";

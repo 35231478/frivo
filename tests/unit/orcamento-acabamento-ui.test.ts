@@ -140,7 +140,11 @@ describe("documento: planilha, total, Para: e dados para pagamento", () => {
     expect(v.className).toContain("text-primary-700");
     expect(v.className).not.toMatch(/text-2xl|text-3xl|success/);
     expect(v.parentElement!.className).toContain("bg-primary-50");
-    expect(texto(d.querySelector("[data-totais-documento]"))).toContain("Total serviçosR$ 1.050,00Total produtosR$ 105,00Total geralR$ 1.155,00");
+    // DOC-51: o quadro final é só o total geral; cada grupo fecha com o seu subtotal logo acima
+    expect(texto(d.querySelector("[data-totais-documento]"))).toContain("Total geralR$ 1.155,00");
+    expect(texto(d.querySelector("[data-totais-documento]"))).not.toContain("Total serviços");
+    expect(texto(d.querySelector("[data-subtotais-grupo='serviços']"))).toContain("R$ 1.050,00");
+    expect(texto(d.querySelector("[data-subtotais-grupo='produtos']"))).toContain("R$ 105,00");
   });
 
   it("Para: razão social em destaque; CNPJ · IE na mesma linha; A/C com contato; local com endereço — alinhados", async () => {
