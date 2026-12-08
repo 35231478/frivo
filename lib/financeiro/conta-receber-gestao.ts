@@ -173,6 +173,22 @@ export const ROTULO_EVENTO_CR: Record<string, string> = {
   RENEGOCIADA: "Renegociada", RENEGOCIACAO: "Renegociação", RENEGOCIACAO_DESFEITA: "Renegociação desfeita",
 };
 
+/**
+ * DOC-62: a descrição no recibo sem o nome do pagador no fim ("Contrato de manutenção — Clínica Vitta" vira
+ * "Contrato de manutenção"): o recibo já diz de quem recebeu. Só tira quando o nome é o fim exato, depois de "—", "-"
+ * ou "·"; a descrição que é só o nome fica como está.
+ */
+export function descricaoSemPagador(descricao: string, nomes: (string | null | undefined)[]): string {
+  const d = descricao.trim();
+  for (const nome of nomes) {
+    const n = (nome ?? "").trim();
+    if (!n) continue;
+    const m = d.match(/^(.*\S)\s*[—–·-]\s*(.+)$/);
+    if (m && m[2].trim().toLocaleLowerCase("pt-BR") === n.toLocaleLowerCase("pt-BR")) return m[1];
+  }
+  return d;
+}
+
 /** Valor por extenso (reais e centavos) para o recibo. Até 999.999.999,99. */
 export function valorPorExtenso(valor: number): string {
   const U = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze",

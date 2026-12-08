@@ -44,6 +44,9 @@ next-env.d.ts
 .DS_Store
 Thumbs.db
 
+# Fotos de lado (scripts/fotos-de-lado): a pasta de cada execução tem fotos de clientes e o manifesto
+/fotos-de-lado-saida/
+
 # Logs locais de debug
 *.start-out.log
 *.start-err.log

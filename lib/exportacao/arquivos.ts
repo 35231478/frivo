@@ -73,7 +73,7 @@ export type ArquivoId =
   | "clientes" | "unidades" | "contatos" | "equipamentos" | "fornecedores" | "servicos" | "produtos" | "estoque" | "colaboradores" | "veiculos"
   | "contratos" | "pmocs"
   | "os" | "os_itens" | "os_atividades" | "orcamentos" | "orcamentos_itens"
-  | "contas_receber" | "contas_pagar";
+  | "contas_receber" | "contas_pagar" | "medicoes" | "nfse";
 
 export interface DefArquivo {
   id: ArquivoId;
@@ -106,13 +106,15 @@ export const ARQUIVOS: readonly DefArquivo[] = [
   { id: "orcamentos_itens", nome: "17-orcamentos-itens.csv", parte: "operacao", descricao: "Itens de cada orçamento (serviços e produtos, quantidade, valores)." },
   { id: "contas_receber", nome: "18-contas-receber.csv", parte: "financeiro", descricao: "Contas a receber (cliente, vencimento, valor, recebido, situação)." },
   { id: "contas_pagar", nome: "19-contas-pagar.csv", parte: "financeiro", descricao: "Contas a pagar (fornecedor, vencimento, valor, pago, situação)." },
+  { id: "medicoes", nome: "20-medicoes.csv", parte: "financeiro", descricao: "Medições e faturas (cliente, contrato, referência, situação, valores, retenções, datas)." },
+  { id: "nfse", nome: "21-nfse.csv", parte: "financeiro", descricao: "Notas fiscais de serviço (número, situação, tomador, valores, ISS, medição ou OS de origem)." },
 ];
 
 /** Os arquivos de uma parte ("tudo" = todos, na ordem). */
 export const arquivosDaParte = (p: Parte) => ARQUIVOS.filter((a) => p === "tudo" || a.parte === p);
 
 /** Os arquivos que não têm planilha de importação (colunas próprias; os outros usam as colunas da importação). */
-export type ArquivoProprio = "os" | "os_itens" | "os_atividades" | "orcamentos" | "orcamentos_itens" | "contas_receber" | "contas_pagar";
+export type ArquivoProprio = "os" | "os_itens" | "os_atividades" | "orcamentos" | "orcamentos_itens" | "contas_receber" | "contas_pagar" | "medicoes" | "nfse";
 export const COLUNAS: Record<ArquivoProprio, readonly string[]> = {
   os: ["numero", "cliente_cnpj_cpf", "cliente", "unidade", "contrato", "orcamento_origem", "descricao", "prioridade", "situacao", "origem", "responsavel",
     "previsao_conclusao", "prazo_execucao", "data_inicio", "data_conclusao", "total_servicos", "total_produtos", "total", "observacoes", "criada_em", "id_sistema"],
@@ -125,6 +127,10 @@ export const COLUNAS: Record<ArquivoProprio, readonly string[]> = {
     "parcela", "categoria", "referencia", "contrato", "orcamento", "observacao", "criada_em", "id_sistema"],
   contas_pagar: ["numero", "fornecedor", "fornecedor_cnpj", "descricao", "valor", "valor_pago", "saldo", "situacao", "vencimento", "pago_em", "forma_pagamento",
     "referencia", "observacao", "criada_em", "id_sistema"],
+  medicoes: ["numero", "cliente_cnpj_cpf", "cliente", "contrato", "tipo", "referencia", "descricao", "situacao", "valor_total", "desconto", "retencoes",
+    "valor_liquido", "vencimento", "enviada_em", "aprovada_em", "paga_em", "nf_numero", "observacao", "criada_em", "id_sistema"],
+  nfse: ["numero", "situacao", "ambiente", "tomador_cnpj_cpf", "tomador", "medicao", "os_numero", "codigo_lc116", "aliquota_iss", "iss_retido",
+    "valor_servicos", "valor_desconto", "discriminacao", "codigo_verificacao", "autorizada_em", "motivo", "criada_em", "id_sistema"],
 };
 
 /* ───────── o LEIA-ME ───────── */
