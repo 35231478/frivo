@@ -803,6 +803,42 @@ describe("WhatsApp: sem integração de envio, um toque abre a conversa com a me
     expect(document.body.innerHTML).not.toContain("96666");
   });
 
+  // P-04 (g4-47): "Avisar o cliente" e "Exibir contatos do cliente" são chaves independentes. Com os contatos escondidos,
+  // "A caminho" e "Cheguei" continuam no card e no rodapé da OS e o aviso sai pelo Frivo (o servidor manda o e-mail);
+  // o número do cliente não chega ao técnico, e o toque manual do WhatsApp não aparece
+  it("P-04: contatos escondidos — 'A caminho' e 'Cheguei' no card e na OS, o aviso sai pelo Frivo, sem número e sem WhatsApp", async () => {
+    const semContatos = { ...CONFIG_APP_PADRAO, exibirContatosCliente: false };
+    expect(semContatos.avisarCliente).toBe(true);
+    // O retrato que o servidor manda com os contatos escondidos: o nome da empresa, sem o número (avisoParaRetrato)
+    ajustar = (r) => ({ ...r, avisoCliente: { empresa: "Clima Total", whatsapp: null } });
+    servidor.status.aB = "AGENDADA"; // a outra OS do dia, ainda antes de chegar (para o rodapé da OS)
+    await abrirMeuDia(semContatos);
+    expect(acoes()).toEqual(["Como chegar", "Cheguei", "A caminho"]);
+    await clicar(botao("A_CAMINHO"));
+    await esperarAte(() => registro("A_CAMINHO")?.dataset.avisoFeito === "ENVIADO", "avisado pelo Frivo");
+    expect(dito("A_CAMINHO")).toBe("A caminho · avisado às 12:00");
+    expect(avisosEnviados().map((o) => [o.atividadeId, o.dados.evento])).toEqual([["aA", "A_CAMINHO"]]);
+    expect(link()).toBeNull();
+    // A OS aberta antes de chegar (outra do dia): o rodapé tem os dois toques também
+    await reabrir(semContatos, "/tecnico?ver=os&a=aB");
+    await esperarAte(() => vista() === "os-antes-de-chegar", "OS antes de chegar");
+    expect(acoesRodape()).toEqual(["Cheguei", "A caminho"]);
+    await clicar(botaoRodape("CHEGOU"));
+    await esperarAte(() => vista() === "os", "entrou na OS");
+    await abrirDetalhes();
+    await esperarAte(() => registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "chegada avisada pelo Frivo");
+    expect(link()).toBeNull();
+    expect(document.body.innerHTML).not.toMatch(/96666|wa\.me/);
+  });
+
+  it("P-04: com as duas chaves ligadas, nada muda — o aviso pelo Frivo e o toque manual do WhatsApp", async () => {
+    await abrirMeuDia({ ...CONFIG_APP_PADRAO, avisarCliente: true, exibirContatosCliente: true });
+    expect(acoes()).toEqual(["Como chegar", "Cheguei", "A caminho"]);
+    await clicar(botao("A_CAMINHO"));
+    await esperarAte(() => registro("A_CAMINHO")?.dataset.avisoFeito === "ENVIADO" && !!link(), "avisado e com o WhatsApp");
+    expect(link()!.href.startsWith("https://wa.me/5511966665555?text=")).toBe(true);
+  });
+
   it("cliente sem WhatsApp no cadastro: sem o toque; o e-mail segue normal", async () => {
     ajustar = (r) => ({ ...r, avisoCliente: { empresa: "Clima Total", whatsapp: null } });
     await abrirMeuDia();

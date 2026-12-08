@@ -127,7 +127,11 @@ export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null;
   return { chegar, aCaminho, tocando, futuro };
 }
 
-/** O link que abre o WhatsApp do técnico com a mensagem pronta (o sistema não envia WhatsApp sozinho). */
+/**
+ * O link que abre o WhatsApp do técnico com a mensagem pronta (o sistema não envia WhatsApp sozinho). P-04: só este toque
+ * manual depende de "Exibir contatos do cliente" (ele mostra o número); "A caminho" e "Cheguei" dependem só de "Avisar o
+ * cliente", e o aviso pelo Frivo sai com os contatos escondidos também.
+ */
 export function useWhatsappAviso(aviso: { empresa: string; whatsapp: string | null } | null | undefined, evento: EventoAviso | null): string | null {
   const { config } = useTecnico();
   if (!evento || !aviso || !config.avisarCliente || !config.exibirContatosCliente) return null;
