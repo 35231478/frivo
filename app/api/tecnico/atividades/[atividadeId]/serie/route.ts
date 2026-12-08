@@ -3,6 +3,8 @@ import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-serve
 import { atorDaSessao, carregarContexto } from "@/lib/execucao/contexto";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { MSG_CADASTRO_DESLIGADO } from "@/lib/tecnico/cadastro-equipamento";
+import { MSG_CADASTRO_SEM_PERMISSAO, permissaoEquipamento } from "@/lib/tecnico/permissao-equipamento";
+import type { Permissoes } from "@/lib/permissoes";
 import { equipamentosComSerie } from "@/lib/execucao/cadastro-campo";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 
@@ -28,6 +30,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (!ctx.ok) return ctx.resposta;
   const config = await carregarConfigApp(ctx.empresaId);
   if (!config.cadastrarEquipamento) return NextResponse.json({ erro: MSG_CADASTRO_DESLIGADO }, { status: 403 });
+  // P-05: o cadastro em campo é de quem tem "Equipamentos › Criar"
+  if (!permissaoEquipamento(guard.session.user.permissoes as Permissoes, guard.session.user.role).criar) return NextResponse.json({ erro: MSG_CADASTRO_SEM_PERMISSAO }, { status: 403 });
 
   const { searchParams } = new URL(req.url);
   const achados = await equipamentosComSerie(ctx.empresaId, searchParams.get("numero") ?? "", searchParams.get("ignorar") ?? "");

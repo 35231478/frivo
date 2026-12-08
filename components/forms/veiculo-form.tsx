@@ -29,6 +29,7 @@ import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { mostrarOpcaoInativo } from "@/lib/cadastros/regras-arquivar";
 import { proximaRevisaoAposManutencao } from "@/lib/veiculos/revisao";
 import { DICA_RESPONSAVEL_DO_VEICULO } from "@/lib/veiculos/responsavel-padrao";
+import { equipesDoMotorista, type EquipeResumo } from "@/lib/veiculos/equipe-do-motorista";
 
 type Aba = "identificacao" | "responsavel" | "documentos" | "manutencoes" | "checklists";
 
@@ -97,7 +98,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
     status: initialData?.status ?? "ATIVO",
     observacoes: initialData?.observacoes ?? "",
     responsavelId: initialData?.responsavelId ?? "",
-    equipeId: initialData?.equipeId ?? "",
+    // sem equipeId: a tela não grava a equipe (o vínculo é no cadastro da equipe; o servidor mantém o gravado)
     quilometragemAtual: initialData?.quilometragemAtual?.toString() ?? "",
     proximaRevisaoKm: initialData?.proximaRevisaoKm?.toString() ?? "",
     proximaRevisaoData: initialData?.proximaRevisaoData ? String(initialData.proximaRevisaoData).slice(0, 10) : "",
@@ -115,17 +116,13 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   const docIdx = useRef<number | null>(null);
 
   const [colaboradores, setColaboradores] = useState<Opt[]>([]);
-  const [equipes, setEquipes] = useState<Opt[]>([]);
+  const [equipes, setEquipes] = useState<EquipeResumo[]>([]);
   const [manutencoes, setManutencoes] = useState<any[]>(initialData?.manutencoes ?? []);
 
   useEffect(() => {
     fetch("/api/tecnicos").then((r) => r.json()).then((d) => setColaboradores(Array.isArray(d) ? d : [])).catch(() => {});
-    // Só equipes ativas; a já vinculada continua aparecendo mesmo se tiver sido inativada
-    const vinculada = initialData?.equipeId;
-    fetch("/api/equipes").then((r) => r.json()).then((d) => setEquipes(Array.isArray(d)
-      ? d.filter((e: any) => e.status === "ATIVA" || e.id === vinculada)
-        .map((e: any) => ({ id: e.id, nome: e.status === "ATIVA" ? e.nome : `${e.nome} (inativa)` }))
-      : [])).catch(() => {});
+    // As equipes ativas com líder e membros: a Equipe do veículo é a do motorista (só leitura)
+    fetch("/api/equipes?resumo=1").then((r) => r.json()).then((d) => setEquipes(Array.isArray(d) ? d : [])).catch(() => {});
   }, []);
 
   /** Dados conferidos do CRLV → campos do cadastro (só os que a pessoa manteve preenchidos). */
@@ -224,22 +221,21 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       {form.responsavelId && podeAbrirColaborador && <LinkDoCadastro href={`/colaboradores/${form.responsavelId}/editar`} nome={colaboradores.find((c) => c.id === form.responsavelId)?.nome} tipo="colaborador" />}
     </div>
   );
-  const seletorEquipe = (
-    <div data-equipe-veiculo={form.equipeId}>
-      <SelectCadastroRapido
-        value={form.equipeId} onChange={(v) => upd("equipeId", v)} placeholder="Sem equipe" disabled={somenteLeitura}
-        textoDesabilitado={equipes.find((e) => e.id === form.equipeId)?.nome ?? "Sem equipe"}
-        opcoes={equipes.length ? [{ value: "", label: "Sem equipe" }, ...equipes.map((e) => ({ value: e.id, label: e.nome }))] : []}
-        entidade={EQUIPE.entidade} campos={EQUIPE.campos} campoBusca="nome" permissao={EQUIPE.permissao} linkCadastroCompleto={EQUIPE.link}
-        criar={async (v) => {
-          const e = await EQUIPE.criar(v);
-          setEquipes((l) => [...l, { id: e.id, nome: e.nome }].sort(porNome));
-          toast("Equipe cadastrada.");
-          return { value: e.id, label: e.nome };
-        }}
-      />
-      {form.equipeId && podeAbrirEquipe && <LinkDoCadastro href={`/equipes/${form.equipeId}/editar`} nome={equipes.find((e) => e.id === form.equipeId)?.nome} tipo="equipe" />}
-    </div>
+  // Anotação do Edione (varredura operacional, PR 6): a Equipe só aparece se o motorista tem equipe, e é só leitura
+  // (muda no cadastro da equipe; lib/veiculos/equipe-do-motorista)
+  const equipesMotorista = equipesDoMotorista(equipes, form.responsavelId);
+  const campoEquipe = equipesMotorista.length > 0 && (
+    <FormField label={equipesMotorista.length > 1 ? "Equipes do motorista" : "Equipe do motorista"} dica="Muda no cadastro da equipe.">
+      <div className="flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink" data-equipe-veiculo={equipesMotorista.map((e) => e.id).join(",")}>
+        {equipesMotorista.map((e) => (
+          <span key={e.id} className="inline-flex flex-col" data-equipe-motorista={e.id}>
+            <span className="font-medium">{e.nome}</span>
+            {/* o nome abre o cadastro da equipe em outra aba (Leva I), para quem pode abrir */}
+            {podeAbrirEquipe && <LinkDoCadastro href={`/equipes/${e.id}/editar`} nome="Abrir a equipe" tipo="equipe" />}
+          </span>
+        ))}
+      </div>
+    </FormField>
   );
 
   const seletorCombustivel = (
@@ -367,10 +363,10 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           <FotosVeiculo fotos={fotos} rotulos={fotosRotulos} onChange={mudarFotos} />
         </Bloco>
 
-        <Bloco numero={3} titulo="Responsável e equipe" descricao="Quem dirige e a qual equipe o veículo pertence." opcional>
+        <Bloco numero={3} titulo="Responsável e equipe" descricao="Quem dirige. A equipe vem do motorista." opcional>
           <FormGrid>
             <FormField label="Colaborador / motorista responsável" dica={DICA_RESPONSAVEL_DO_VEICULO}>{seletorResponsavel}</FormField>
-            <FormField label="Equipe vinculada">{seletorEquipe}</FormField>
+            {campoEquipe}
           </FormGrid>
           <FormField label="Quilometragem atual">
             <Input type="number" value={form.quilometragemAtual} onChange={(e) => upd("quilometragemAtual", e.target.value)} placeholder="0" className="sm:max-w-xs" />
@@ -490,7 +486,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
             <FormSection title="Responsável e equipe">
               <FormGrid>
                 <FormField label="Colaborador / motorista responsável" dica={DICA_RESPONSAVEL_DO_VEICULO}>{seletorResponsavel}</FormField>
-                <FormField label="Equipe vinculada">{seletorEquipe}</FormField>
+                {campoEquipe}
               </FormGrid>
               <FormField label="Quilometragem atual">
                 <Input type="number" value={form.quilometragemAtual} onChange={(e) => upd("quilometragemAtual", e.target.value)} placeholder="0" />
