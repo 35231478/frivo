@@ -12,6 +12,7 @@ import {
   hrefContrato, hrefMedicao, hrefObra, hrefOrcamento, hrefOs, ROTULO_EVENTO_CR, ROTULO_ORIGEM, type OrigemConta,
 } from "@/lib/financeiro/conta-receber-gestao";
 import { abrirPdfBoleto } from "@/components/financeiro/conta-receber-acoes";
+import { ROTULO_BOLETO } from "@/lib/financeiro/boleto-situacao";
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
 import { ORIGEM_RECEBIMENTO } from "@/lib/financeiro/perda-estorno";
 import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
@@ -69,7 +70,7 @@ export interface DetalheConta {
 }
 
 
-const STATUS_BOLETO: Record<string, string> = { PENDENTE: "Pendente", EMITIDO: "Emitido", PAGO: "Pago", CANCELADO: "Cancelado", VENCIDO: "Vencido" };
+const STATUS_BOLETO: Record<string, string> = ROTULO_BOLETO;
 
 /** Gaveta "Ver detalhes": origem com links, itens, recebimento, documentos (boleto, NFS-e) e a linha do tempo. */
 export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta }: {
