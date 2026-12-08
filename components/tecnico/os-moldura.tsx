@@ -431,7 +431,7 @@ export const LISTA_MENU_OS = "rounded-card border border-surface-border bg-white
 /**
  * O conteúdo do "Mais ações": pausar, "Precisa de orçamento", despesa da OS e, por ÚLTIMO, concluir (quando o botão
  * principal é outro). Item 14 (D3): o Concluir fica no fim — o que encerra a visita não é o primeiro toque do menu; com
- * equipamento a fazer, ele abre antes o "Faltam N" (components/tecnico/faltam-ao-concluir).
+ * algo faltando, ele abre a folha "Antes de concluir" (P-07, components/tecnico/faltam-ao-concluir).
  */
 export function MenuOs({ r, x, registrar, fechar, concluir, orcamento = false }: {
   r: RetratoAtividade; x: ExecucaoTela; registrar: Registrar; fechar: () => void;

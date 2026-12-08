@@ -7,6 +7,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { OrcamentoForm } from "@/components/forms/orcamento-form";
 import { NotasDaOsParaOrcamento } from "@/components/os/os-notas-para-orcamento";
 import type { DadosNovoOrcamento } from "@/lib/orcamentos/form-dados";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 /**
  * "Criar orçamento" SEM sair da OS: abre o construtor de verdade do módulo comercial
@@ -66,7 +67,7 @@ export function OsNovoOrcamento({ osId, numeroOs, onCriado, origem = false }: {
         className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shadow-sm">
         <Plus className="w-4 h-4" /> Criar orçamento
       </button>
-      <Drawer aberto={aberto} onFechar={fechar} titulo={origem ? `Novo orçamento da OS ${numeroOs}` : `Novo orçamento — ${numeroOs}`}
+      <Drawer aberto={aberto} onFechar={fechar} titulo={origem ? `Novo orçamento da ${rotuloDaOs(numeroOs)}` : `Novo orçamento — ${numeroOs}`}
         largura={origem ? "w-full sm:w-[94vw] sm:max-w-[1480px]" : "w-full sm:w-[88vw] sm:max-w-[1180px]"}>
         <div data-gaveta-orcamento={origem ? "origem" : ""}>
           {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">{erro}</p>}

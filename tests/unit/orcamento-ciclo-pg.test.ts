@@ -281,7 +281,7 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
 
     it("validações: nome e motivo obrigatórios, motivo até 1000; não recusa aprovado/rascunho; vencido = 410", async () => {
       const o = await criar();
-      expect(await recusar(o.tokenPublico, { motivo: "ab" })).toMatchObject({ status: 400, json: { erro: "Conte o motivo da recusa." } });
+      expect(await recusar(o.tokenPublico, { motivo: "ab" })).toMatchObject({ status: 400, json: { erro: "Informe o motivo da recusa." } });
       expect(await recusar(o.tokenPublico, { nome: "J" })).toMatchObject({ status: 400, json: { erro: "Informe seu nome." } });
       expect((await recusar(o.tokenPublico, { motivo: "x".repeat(1001) })).status).toBe(400);
       expect((await recusar(o.tokenPublico, { motivo: "x".repeat(1000) })).status).toBe(200);
@@ -501,7 +501,8 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       const rec = await criar({ status: "REPROVADO", recusadoPor: "Juliana Ramos", recusadoEm: new Date("2026-10-20T13:30:00Z") });
       let h = await pagina(rec.tokenPublico);
       expect(h).toContain("data-aviso-recusado");
-      expect(texto(h)).toContain("Recusada por Juliana Ramos em 20/10/2026 às 10:30");
+      // DOC-53: quando e quem, numa frase cada, e o que fazer a seguir
+      expect(texto(h)).toContain("Proposta recusada em 20/10/2026. Recusada por Juliana Ramos. Para uma nova proposta, fale com a empresa.");
       expect(h).not.toContain("data-abrir-aprovacao");
       h = await pagina((await criar({ validadeEm: ONTEM })).tokenPublico);
       expect(texto(h)).toContain("Orçamento vencido"); // (leva 3) o mesmo termo do card "Vencidos"

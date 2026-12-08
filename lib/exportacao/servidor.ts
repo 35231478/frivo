@@ -16,9 +16,11 @@ import type { OpcaoRef } from "@/lib/importacao/motor";
 import { carregarExportacao } from "@/lib/importacao/servidor";
 import {
   LABELS_FORMA_PAGAMENTO, LABELS_ORIGEM_OS, LABELS_PRIORIDADE, LABELS_STATUS_CONTA_RECEBER, LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS,
-  LABELS_TIPO_ORCAMENTO,
+  LABELS_STATUS_MEDICAO, LABELS_TIPO_MEDICAO, LABELS_TIPO_ORCAMENTO,
 } from "@/lib/utils";
 import { LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-status";
+import { LABEL_STATUS_NOTA } from "@/lib/nfse/nota";
+import { LABEL_AMBIENTE } from "@/lib/nfse/regras";
 import type { ArquivoStream } from "@/lib/zip-stream";
 import {
   arquivosDaParte, BOM, COLUNAS, dia, dinheiro, instante, leiaMe, linhaCsv, numero, rotulo, simNao,
@@ -279,6 +281,41 @@ function contasPagar(empresaId: string, conta: Contagem) {
   ])), conta);
 }
 
+// QA-61: medições e notas fiscais também saem no pacote
+function medicoes(empresaId: string, conta: Contagem) {
+  const lotes = emLotes((depoisDe, take) => prisma.medicao.findMany({
+    where: { empresaId, ...depois(depoisDe) }, orderBy: porId, take,
+    select: {
+      id: true, numero: true, tipo: true, mes: true, ano: true, descricao: true, status: true, valorTotal: true, descontoValor: true, valorRetencoes: true,
+      valorLiquido: true, dataVencimento: true, dataEnvio: true, dataAprovacao: true, dataPagamento: true, nfNumero: true, observacao: true, criadoEm: true,
+      cliente: { select: { cpfCnpj: true, nome: true } }, contrato: { select: { numero: true } },
+    },
+  }));
+  return csvEmPedacos(COLUNAS.medicoes, mapear(lotes, (ms) => ms.map((m) => [
+    m.numero, m.cliente?.cpfCnpj ?? "", m.cliente?.nome ?? "", m.contrato?.numero ?? "", rotulo(LABELS_TIPO_MEDICAO, m.tipo), referencia(m.mes, m.ano),
+    m.descricao ?? "", rotulo(LABELS_STATUS_MEDICAO, m.status), dinheiro(n(m.valorTotal)), dinheiro(n(m.descontoValor)), dinheiro(n(m.valorRetencoes)),
+    dinheiro(n(m.valorLiquido)), dia(m.dataVencimento), dia(m.dataEnvio), dia(m.dataAprovacao), dia(m.dataPagamento), m.nfNumero ?? "", m.observacao ?? "",
+    instante(m.criadoEm), m.id,
+  ])), conta);
+}
+
+function notasFiscais(empresaId: string, conta: Contagem) {
+  const lotes = emLotes((depoisDe, take) => prisma.notaFiscal.findMany({
+    where: { empresaId, ...depois(depoisDe) }, orderBy: porId, take,
+    select: {
+      id: true, numero: true, status: true, ambiente: true, tomadorCpfCnpj: true, tomadorNome: true, codigoLc116: true, aliquotaIss: true, issRetido: true,
+      valorServicos: true, valorDesconto: true, discriminacao: true, codigoVerificacao: true, autorizadaEm: true, motivo: true, criadoEm: true,
+      medicao: { select: { numero: true } }, ordemServico: { select: { numero: true } },
+    },
+  }));
+  return csvEmPedacos(COLUNAS.nfse, mapear(lotes, (ns) => ns.map((x) => [
+    x.numero ?? "", rotulo(LABEL_STATUS_NOTA, x.status), rotulo(LABEL_AMBIENTE, x.ambiente), x.tomadorCpfCnpj, x.tomadorNome, x.medicao?.numero ?? "",
+    x.ordemServico?.numero ?? "", x.codigoLc116 ?? "", x.aliquotaIss == null ? "" : numero(n(x.aliquotaIss), 2), simNao(x.issRetido),
+    dinheiro(n(x.valorServicos)), dinheiro(n(x.valorDesconto)), x.discriminacao, x.codigoVerificacao ?? "", instante(x.autorizadaEm), x.motivo ?? "",
+    instante(x.criadoEm), x.id,
+  ])), conta);
+}
+
 /* ───────── o pacote ───────── */
 
 const PROPRIOS: Record<ArquivoProprio, (empresaId: string, conta: Contagem) => AsyncIterable<Uint8Array>> = {
@@ -289,6 +326,8 @@ const PROPRIOS: Record<ArquivoProprio, (empresaId: string, conta: Contagem) => A
   orcamentos_itens: (empresaId, conta) => csvEmPedacos(COLUNAS.orcamentos_itens, itensOrcamentoLotes(empresaId), conta),
   contas_receber: contasReceber,
   contas_pagar: contasPagar,
+  medicoes,
+  nfse: notasFiscais,
 };
 
 /** O conteúdo de um arquivo do pacote, em pedaços. */

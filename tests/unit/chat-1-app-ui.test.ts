@@ -430,9 +430,9 @@ describe("a recusa da OS que não é dele (o print do Zé em Perfil › Sincroni
     await motor.registrar([{ tipo: "resposta", atividadeId: "aA", equipamentoId: "eqA", itemId: "i2", dados: { status: "OK" } }] as NovaOperacao[]);
     const { irPara } = await import("@/components/tecnico/contexto");
     await act(async () => { irPara({ ver: "perfil" }); });
-    // PR B: a Sincronização é uma tela do Perfil — abre pela faixa do alto (o estado do aparelho)
-    await esperarAte(() => !!$("[data-faixa-perfil]"), "Perfil");
-    await clicar($("[data-faixa-perfil]"));
+    // PR B: a Sincronização é uma tela do Perfil — P-24: abre pela linha Sincronização, em Conta
+    await esperarAte(() => !!$("[data-linha-perfil='sincronizacao']"), "Perfil");
+    await clicar($("[data-linha-perfil='sincronizacao']"));
     await esperarAte(() => !!$("[data-recusadas]"), "Perfil › Sincronização");
     const painel = $("[data-recusadas]")!;
     // (a) ninguém do escritório recusou: foi regra do sistema

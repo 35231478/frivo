@@ -129,8 +129,8 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
     expect(r.headers.get("content-disposition")).toMatch(/^attachment; filename="PMOC 2027 - Clinica - relatorio 2027-02\.pdf"/);
     const texto = await textoDoPdf(r.bytes!);
     for (const t of [
-      "Relatório mensal do PMOC", "Fevereiro de 2027", "Clínica Boa Saúde (fictícia)", "Em fevereiro de 2027, 2 manutenções no cronograma: 2 realizadas (100% das que já venceram).",
-      os["2027-02"].numero, "Atendido em 25/02/2027 por Rita Campos (fictícia)", "Bandeja com corrosão leve.", "Bandeja com corrosão leve",
+      "Relatório mensal do PMOC", "Fevereiro de 2027", "Clínica Boa Saúde (fictícia)", "Acumulado do plano até",
+      os["2027-02"].numero, "Rita Campos (fictícia)", "Bandeja com corrosão leve.", "Bandeja com corrosão leve",
       "3. Pendências de meses anteriores", os["2027-01"].numero, "Não realizada: OS cancelada", os["2026-12"].numero, "Atrasada",
     ]) expect(texto, t).toContain(t);
     // a OS de origem de cada ocorrência (a da corretiva quando não há outra; a registrada à mão fica sem)
@@ -141,7 +141,7 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
     ]);
     expect(texto).not.toContain("Não deveria aparecer");
     const nov = await textoDoPdf((await chamar("relatorio", "GET", { id, query: "mes=2026-11" })).bytes!);
-    expect(nov).toContain("Atendido em 25/11/2026");
+    expect(nov).toContain("Realizada"); // DOC-84: quem atendeu, sem a data repetida
     expect(nov).not.toContain("26/11/2026"); // a marcação desfeita do q2 não vira atendimento
     expect((await chamar("relatorio", "GET", { id, query: "mes=2027-02&inline=1" })).headers.get("content-disposition")).toMatch(/^inline;/);
 
@@ -170,7 +170,7 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
     expect(publico).toMatchObject({ status: 200, tipo: "application/pdf" });
     expect(publico.headers.get("content-disposition")).toMatch(/^inline;/);
     expect(publico.headers.get("x-robots-tag")).toBe("noindex, nofollow");
-    expect(await textoDoPdf(publico.bytes!)).toContain("Atendido em 25/02/2027 por Rita Campos (fictícia)");
+    expect(await textoDoPdf(publico.bytes!)).toContain("Rita Campos (fictícia)");
     // mês que ainda não começou, mês fora da vigência e token errado: indisponível
     for (const [token, mes] of [[tokenPublico, "2027-04"], [tokenPublico, "2026-10"], [tokenPublico, "abc"], ["x".repeat(32), "2027-02"], ["curto", "2027-02"]])
       expect(await chamar("publico", "GET", { token, mes }), `${token} ${mes}`).toMatchObject({ status: 404, texto: "Relatório indisponível. Peça um novo link a quem enviou." });

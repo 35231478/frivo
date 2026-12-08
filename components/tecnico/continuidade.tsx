@@ -73,7 +73,13 @@ export function BlocoAtendimentoAnterior({ r, x }: { r: Pick<RetratoAtividade, "
             <span className={TITULO_CARTAO}>Atendimento anterior</span>
             {b.quando && <span className="shrink-0 text-sm text-ink-muted tabular-nums" data-quando-anterior>{dataCurta(b.quando)}</span>}
           </span>
-          {b.quem && <span className="block text-sm text-ink-muted truncate" data-quem-anterior>{b.quem}</span>}
+          {/* P-08: a anterior de outra OS leva o número dela na frente de quem fez (separados por peso, sem "·") */}
+          {(b.quem || (b.outraOs && !b.visita)) && (
+            <span className="flex gap-2 min-w-0 text-sm text-ink-muted" data-quem-anterior>
+              {b.outraOs && !b.visita && <span className="shrink-0 font-semibold text-ink tabular-nums" data-outra-os>{b.outraOs}</span>}
+              {b.quem && <span className="min-w-0 truncate">{b.quem}</span>}
+            </span>
+          )}
           {b.texto && (
             <span className="block text-sm text-ink line-clamp-2 break-words" data-texto-anterior={b.texto.rotulo}>
               <span className="font-semibold">{b.texto.rotulo}:</span> {b.texto.valor}
@@ -94,6 +100,7 @@ export function BlocoAtendimentoAnterior({ r, x }: { r: Pick<RetratoAtividade, "
             )}
             {a && (
               <>
+                {a.outraOs && <Campo rotulo="OS" data-os-anterior>{a.outraOs}</Campo>}
                 <Campo rotulo="Atividade" data-atividade-anterior>{semTravessao(a.titulo)}</Campo>
                 {(a.executores || a.concluidaEm) && (
                   <Campo rotulo="Quem fez" data-executores-anterior>

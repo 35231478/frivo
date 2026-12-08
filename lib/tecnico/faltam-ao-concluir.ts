@@ -1,39 +1,78 @@
 /**
- * Item 14 (D3, 2ª rodada do app) — "FALTAM N" ao concluir pelo menu. "Concluir atividade" é o último item do "Mais
- * ações" (⋯) da OS; com equipamento ainda a fazer, o toque abre antes uma folha curta: o título "Faltam N", a lista dos
- * equipamentos a fazer (cada um um atalho para ele) e "Seguir para concluir" / "Voltar". Sem pendência, vai direto ao
- * Concluir de sempre (ModalConcluir). Um caminho só: a folha só decide se o Concluir abre agora.
+ * P-07 (varredura do app, g2-37) — "ANTES DE CONCLUIR": uma folha só com tudo o que falta ao tocar em Concluir. Antes
+ * eram folhas em sequência ("Falta 1" › "Continuar" › "Faltam fotos") e o bloqueio só aparecia no fim. Agora o Concluir
+ * (components/tecnico/execucao › ModalConcluir) abre primeiro esta lista, com um atalho em cada item:
+ *  - Falta para concluir: o atendido com pendência (a trava de sempre, lib/execucao/pendencias) ou nenhum atendido (a
+ *    trava sem equipamento, com a justificativa de quem pode concluir OS); o atalho abre o equipamento;
+ *  - Ficam como não atendidos: os equipamentos a fazer ainda não atendidos (só aviso, como antes); o atalho abre o
+ *    equipamento;
+ *  - Faltam fotos: os atendidos abaixo das fotos mínimas do tipo de OS (item 16); o atalho abre o equipamento já na
+ *    etapa das fotos;
+ *  - Materiais: o passo Materiais ainda a confirmar (A17); o atalho abre o passo, no próprio Concluir.
  *
- * Regra pura, no aparelho (sem sinal também: retrato + fila, lib/tecnico/offline/estado):
- *  - N conta os equipamentos A FAZER com a mesma regra do "Próximo equipamento" (estado › aFazer): nem atendido e
- *    completo, nem marcado como não atendido (o técnico já decidiu);
- *  - não aparece quando o Concluir já trava (atendido incompleto ou nenhum atendido): o Concluir abre com a trava, que
- *    já lista o que falta — duas folhas seguidas dizendo a mesma coisa, não;
- *  - não aparece com a OS dispensada de equipamento (o tipo não exige, sem tipo, sem o módulo, recorrente sem
- *    equipamento ou justificada): equipamento não é obrigatório, então nada "falta";
- *  - OS só para leitura, pausada (pausa ou impedimento) ou encerrada como não concluída: o menu nem tem o Concluir
- *    (components/tecnico/execucao › concluirNoMenu), e a regra também devolve vazio para a só leitura.
+ * As regras de sempre, só juntas numa folha (nada novo trava nem deixa de travar):
+ *  - o atendido com pendência e o "nenhum atendido" sem justificativa travam para todos;
+ *  - as fotos travam para quem não tem a permissão "Concluir sem as fotos mínimas"; quem tem vê "Concluir mesmo assim";
+ *  - o a fazer só avisa: "Continuar" para todos;
+ *  - o material a confirmar trava no passo Materiais, como antes (sozinho, nem abre a folha: o passo já é o Concluir).
  *
- * A ordem com as fotos mínimas (item 16): primeiro "Faltam N" (os que ficariam sem atender), depois o Concluir, que
- * tem o "Faltam fotos" dos ATENDIDOS abaixo do mínimo (com a permissão para concluir sem elas). As duas listas nunca se
- * cruzam: aqui só entra quem não foi atendido (com o Concluir liberado, todo atendido está completo); lá, só atendido.
+ * Regra pura, no aparelho (sem sinal também: retrato + fila, lib/tecnico/offline/estado).
  */
 import { equipamentosAFazer } from "@/lib/tecnico/offline/estado";
-import { textoFaltam } from "@/lib/tecnico/contagem-equipamento";
 import type { EquipamentoTela, ExecucaoTela } from "@/lib/tecnico/offline/tipos";
 
-/** Os equipamentos que pedem o "Faltam N" antes do Concluir (vazio = o Concluir abre direto) */
+/**
+ * Os equipamentos a fazer que ficariam como NÃO ATENDIDOS: a regra do "Próximo equipamento" (estado › aFazer), sem o
+ * atendido com pendência (esse está em "Falta para concluir"). Vazio com a OS só para leitura, dispensada de
+ * equipamento (o tipo não exige, sem tipo, sem o módulo, recorrente sem equipamento ou justificada: nada "falta") ou
+ * sem nenhum atendido (a trava sem equipamento já diz o que fazer).
+ */
 export function pendentesAoConcluir(x: Pick<ExecucaoTela, "equipamentos" | "conclusao" | "bloqueada" | "dispensaEquipamento">): EquipamentoTela[] {
-  if (x.bloqueada || x.dispensaEquipamento) return [];
-  if (!x.conclusao.ok) return [];
-  return equipamentosAFazer(x);
+  if (x.bloqueada || x.dispensaEquipamento || x.conclusao.semEquipamento) return [];
+  return equipamentosAFazer(x).filter((e) => !e.feito);
 }
 
-/** O título da folha: "Faltam 3" ("Falta 1"), o mesmo texto do "Faltam N" do resto do app */
-export const tituloFaltamAoConcluir = (n: number) => textoFaltam(n);
+export interface AntesDeConcluir {
+  /** Atendidos com pendência (os ids da trava, na ordem dela) */
+  incompletos: number;
+  /** Nenhum atendido e sem a justificativa */
+  semEquipamento: boolean;
+  /** A fazer, que ficam como não atendidos */
+  naoAtendidos: number;
+  /** Salas atendidas sem as fotos mínimas */
+  fotos: number;
+  /** O passo Materiais a confirmar */
+  materiais: boolean;
+  podePularFotos: boolean;
+}
 
+/** A folha abre? Só o material a confirmar não abre (o passo Materiais já está no Concluir) */
+export const pedeFolhaAntes = (a: AntesDeConcluir) => a.incompletos > 0 || a.semEquipamento || a.naoAtendidos > 0 || a.fotos > 0;
+
+/** O que segura a conclusão para quem está com o aparelho (sem saída na folha) */
+export const travaAntes = (a: AntesDeConcluir) => a.incompletos > 0 || a.semEquipamento || (a.fotos > 0 && !a.podePularFotos);
+
+/**
+ * O botão de seguir da folha: "Concluir mesmo assim" (fotos faltando, com a permissão), "Continuar" (só o aviso dos
+ * não atendidos) ou nenhum (algo trava; o material a confirmar se resolve no passo, pelo atalho)
+ */
+export function seguirDaFolha(a: AntesDeConcluir): "mesmo-assim" | "continuar" | null {
+  if (travaAntes(a)) return null;
+  if (a.fotos > 0) return "mesmo-assim";
+  return a.naoAtendidos > 0 ? "continuar" : null;
+}
+
+/** "Tirar as fotos" (g2-38) é o botão principal quando só as fotos travam (sem a permissão) */
+export const soFotosTravam = (a: AntesDeConcluir) => a.fotos > 0 && !a.podePularFotos && !a.incompletos && !a.semEquipamento;
+
+export const TITULO_ANTES_DE_CONCLUIR = "Antes de concluir";
+/** g2-40: o título da trava (antes, "Ainda não dá para concluir:" em vermelho) */
+export const TITULO_FALTA_PARA_CONCLUIR = "Falta para concluir";
 export const ROTULO_FICAM_NAO_ATENDIDOS = "Ficam como não atendidos";
 /** g2-39: "Continuar" (antes, "Seguir para concluir") */
 export const ROTULO_SEGUIR_PARA_CONCLUIR = "Continuar";
 /** g2-39: o (i) curto; tocar num deles abre o equipamento (o cartão já é um botão) */
 export const DICA_FALTAM_AO_CONCLUIR = "Entram no relatório como não atendidos. Toque num deles para abrir.";
+export const TITULO_MATERIAIS_ANTES = "Materiais";
+/** O atalho do material a confirmar: abre o passo Materiais do Concluir */
+export const ROTULO_ATALHO_MATERIAIS = "Confirmar os materiais";
