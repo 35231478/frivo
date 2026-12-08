@@ -39,7 +39,7 @@ import { alturaResponsavelTecnico, desenharResponsavelTecnico } from "@/lib/pdf/
 import { linhasContrato, responsavelTecnico, type ContratoDaOs } from "@/lib/relatorio-os/responsavel-tecnico";
 import type { PmocDaOs } from "@/lib/pmoc-rt-relatorio";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
-import { identificacaoEquipamento, tituloDoEquipamento, type ConteudoAtividade, type LinhaResumo } from "@/lib/relatorio-os/conteudo-atividade";
+import { identificacaoEquipamento, resumoTemEncontrado, tituloDoEquipamento, type ConteudoAtividade, type LinhaResumo } from "@/lib/relatorio-os/conteudo-atividade";
 import { ROTULO_TEMPO_EM_SERVICO, textoHora, textoTempoEmServico } from "@/lib/relatorio-os/horas";
 import { rotuloComum, textoItensComuns } from "@/lib/relatorio-os/checklist-comum";
 import { ROTULO_SITUACAO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
@@ -118,7 +118,9 @@ export function resultadoItem(it: BlocoEquipamento["checklistTipo"][number]["ite
 }
 
 /** Nome do arquivo baixado: "Relatório REL-12 - OS-1301.pdf" */
-export const nomeArquivoRelatorio = (numero: string, osNumero: string) => `Relatório ${numero} - ${osNumero}.pdf`.replace(/[\\/:*?"<>|]/g, "-");
+/** DOC-70: sem relatório registrado o número é o da OS, e ele não se repete ("Relatório OS-1180", não "… OS-1180 - OS-1180") */
+export const tituloArquivoRelatorio = (numero: string, osNumero: string) => (numero === osNumero ? `Relatório ${numero}` : `Relatório ${numero} - ${osNumero}`);
+export const nomeArquivoRelatorio = (numero: string, osNumero: string) => `${tituloArquivoRelatorio(numero, osNumero)}.pdf`.replace(/[\\/:*?"<>|]/g, "-");
 
 /* ───────── Fotos: reduzir, escolher (teto + divisão justa) e embutir ───────── */
 
@@ -245,6 +247,15 @@ function faixasEquipamento(d: Desenho, fotos: FotoPdf[]) {
 /** O título do documento: pelo tipo de serviço (R4); sem o conteúdo, o de antes */
 const tituloPdf = (x: DadosRelatorioAtividadePdf) => x.conteudo?.titulo ?? "Relatório de atividade";
 
+/**
+ * DOC-72: quantas colunas na grade da capa: 3 ou 4, a que deixa menos vagas na última linha; no empate, 4 (com 10
+ * campos, 3 colunas deixavam um campo sozinho numa 4ª linha; 4 colunas fecham em 4 + 4 + 2)
+ */
+export function colunasDaCapa(n: number): 3 | 4 {
+  const vagas = (c: number) => (c - (n % c)) % c;
+  return vagas(3) < vagas(4) ? 3 : 4;
+}
+
 /** R4: os campos da capa. Cliente com o documento rotulado (CPF ou CNPJ), o LOCAL atendido e só as horas reais */
 function camposCapa(x: DadosRelatorioAtividadePdf, c: ConteudoAtividade): { rotulo: string; valor: string }[] {
   const h = c.horas;
@@ -270,7 +281,9 @@ function capa(d: Desenho, x: DadosRelatorioAtividadePdf) {
   d.paragrafo([e.nomeFantasia || e.nome, e.cnpj && `CNPJ ${e.cnpj}`, e.telefone, e.email].filter(Boolean).join(" · "), { tamanho: 9, cor: C.apoio, depois: 10 });
   if (x.conteudo) {
     // R15: o contrato (e o plano PMOC, a ART e o RT) junto dos dados da visita, como na página
-    d.campos([...camposCapa(x, x.conteudo), ...linhasContrato(x.os)], { colunas: 3 });
+    // DOC-72: 3 ou 4 colunas, a que deixa a última linha mais cheia (em 3, com 10 campos, o "Fim" sobrava sozinho)
+    const campos = [...camposCapa(x, x.conteudo), ...linhasContrato(x.os)];
+    d.campos(campos, { colunas: colunasDaCapa(campos.length) });
     return;
   }
   d.campos([
@@ -417,9 +430,11 @@ function resumoTopo(d: Desenho, c: ConteudoAtividade, n: number): boolean {
   d.y += 6;
   const sit = c.mostrarSituacao;
   const agrupado = c.grupos.some((g) => g.setor);
-  const pesos = [0.22, 0.95, 1.25, ...(sit ? [0.55] : []), 1.6];
+  // DOC-72: sem a coluna "Encontrado e o que precisa" quando nenhuma linha tem texto
+  const comEncontrado = resumoTemEncontrado(c.linhas);
+  const pesos = [0.22, 0.95, 1.25, ...(sit ? [0.55] : []), ...(comEncontrado ? [1.6] : [])];
   const soma = pesos.reduce((s, p) => s + p, 0);
-  const titulos = ["Nº", "Sala / ambiente", "Equipamento", ...(sit ? ["Situação"] : []), "Encontrado e o que precisa"];
+  const titulos = ["Nº", "Sala / ambiente", "Equipamento", ...(sit ? ["Situação"] : []), ...(comEncontrado ? ["Encontrado e o que precisa"] : [])];
   const colunas = titulos.map((t, i) => ({ titulo: t, largura: (d.util * pesos[i]) / soma, negrito: i <= 1 }));
   for (const g of c.grupos) {
     if (agrupado) {
@@ -433,7 +448,7 @@ function resumoTopo(d: Desenho, c: ConteudoAtividade, n: number): boolean {
       [l.sala ?? "Ambiente não informado", !agrupado && l.setor, l.qr].filter(Boolean).join("\n"),
       semDelta(l.equipamento),
       ...(sit ? [l.situacao ? ROTULO_SITUACAO[l.situacao] : ""] : []),
-      celulaEncontrado(l),
+      ...(comEncontrado ? [celulaEncontrado(l)] : []),
     ]), { tamanho: TAM_TABELA });
   }
   return true;
@@ -500,7 +515,7 @@ function verificacaoPdf(d: Desenho, v: NonNullable<DadosRelatorioAtividadePdf["v
 /** O relatório da atividade em PDF. */
 export async function gerarRelatorioAtividadePdf(x: DadosRelatorioAtividadePdf, op: OpcoesPdfAtividade = {}): Promise<{ bytes: Uint8Array; nomeArquivo: string; fotos: ContagemFotos }> {
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`Relatório ${x.numero} - ${x.os.numero}`);
+  pdf.setTitle(tituloArquivoRelatorio(x.numero, x.os.numero));
   pdf.setProducer("Frivo");
   const normal = await pdf.embedFont(StandardFonts.Helvetica);
   const negrito = await pdf.embedFont(StandardFonts.HelveticaBold);

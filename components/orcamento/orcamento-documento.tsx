@@ -313,34 +313,26 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
       <section className="py-5 border-b border-surface-border">
         <Rotulo>Objeto da proposta</Rotulo>
         <p className="text-base print:text-[13px] font-semibold text-ink">{orcamento.nome}</p>
-        {orcamento.descricao && <p className="text-sm print:text-xs text-ink whitespace-pre-wrap mt-2">{orcamento.descricao}</p>}
+        {/* DOC-50: a descrição igual ao nome não sai duas vezes */}
+        {orcamento.descricao && orcamento.descricao.trim().toLocaleLowerCase("pt-BR") !== orcamento.nome.trim().toLocaleLowerCase("pt-BR") && (
+          <p className="text-sm print:text-xs text-ink whitespace-pre-wrap mt-2" data-descricao-objeto>{orcamento.descricao}</p>
+        )}
       </section>
 
       {orcamento.servicos.length > 0 && (
-        <TabelaGrupo titulo="Serviços" rotulo="serviços" tipoCatalogo="servico" itens={orcamento.servicos} grupo={grupoServicos} edicao={edicao} opcoes={opcoes} regraMateriais={orcamento.cobrancaMateriais} />
+        <TabelaGrupo titulo="Serviços" rotulo="serviços" tipoCatalogo="servico" itens={orcamento.servicos} grupo={grupoServicos} edicao={edicao} opcoes={opcoes} regraMateriais={orcamento.cobrancaMateriais} unico={orcamento.produtos.length === 0} />
       )}
 
       {orcamento.produtos.length > 0 && (
         <div className="border-t border-surface-border">
-          <TabelaGrupo titulo="Produtos" rotulo="produtos" tipoCatalogo="produto" itens={orcamento.produtos} grupo={grupoProdutos} edicao={edicao} />
+          <TabelaGrupo titulo="Produtos" rotulo="produtos" tipoCatalogo="produto" itens={orcamento.produtos} grupo={grupoProdutos} edicao={edicao} unico={orcamento.servicos.length === 0} />
         </div>
       )}
 
       {/* Totais */}
       <section className="py-4 border-t-2 border-primary-500 flex justify-end break-inside-avoid" data-totais-documento>
         <div className="w-full md:w-80 space-y-1.5 text-sm print:text-xs">
-          {orcamento.servicos.length > 0 && orcamento.produtos.length > 0 && (
-            <>
-              <div className="flex justify-between px-3">
-                <span className="text-ink-muted">Total serviços</span>
-                <span className="text-ink tabular-nums">{formatarMoeda(grupoServicos.total)}</span>
-              </div>
-              <div className="flex justify-between px-3">
-                <span className="text-ink-muted">Total produtos</span>
-                <span className="text-ink tabular-nums">{formatarMoeda(grupoProdutos.total)}</span>
-              </div>
-            </>
-          )}
+          {/* DOC-51: sem "Total serviços / Total produtos" aqui: cada grupo já fecha com o seu subtotal logo acima */}
           {/* Destacado e sóbrio: fundo leve da identidade, valor no tom primário (nada de verde gigante) */}
           <div className="flex justify-between items-center gap-3 rounded-md bg-primary-50 px-3 py-2 print:[print-color-adjust:exact]">
             <span className="text-xs font-bold uppercase tracking-wider text-primary-700">Total geral</span>
@@ -360,7 +352,8 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
         <section className="py-5 border-t border-surface-border break-inside-avoid" data-condicoes-documento>
           <Rotulo>Condições</Rotulo>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm print:text-xs">
-            {condicoes.map((c) => (
+            {/* DOC-51: a validade não se repete aqui; ela já está no cabeçalho ("Válido até") */}
+            {condicoes.filter((c) => c.chave !== "validade").map((c) => (
               <div key={c.chave} {...{ [`data-${c.chave}`]: "" }}>
                 <dt className="text-ink-muted">{c.rotulo}</dt>
                 <dd className="font-medium text-ink">{c.valor}</dd>
@@ -506,7 +499,8 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
       {/* Aprovação registrada pela equipe ("Cliente aprovou" por telefone, WhatsApp...): sem assinatura nem CPF */}
       {orcamento.status === "APROVADO" && !orcamento.assinaturaUrl && orcamento.assinadoPor && (
         <section className="py-5 border-t-2 border-success-500 break-inside-avoid" data-aprovacao-equipe>
-          <p className="text-xs uppercase tracking-wider text-success-700 mb-2 font-bold">Aprovação registrada pela equipe</p>
+          {/* DOC-52: "registrada pela equipe" é detalhe interno; ao cliente, só "Aprovação" com quem e quando */}
+          <p className="text-xs uppercase tracking-wider text-success-700 mb-2 font-bold">Aprovação</p>
           <div className="space-y-1 text-sm">
             <div>
               <span className="text-ink-muted">Aprovado por:</span>{" "}
@@ -569,8 +563,10 @@ interface GrupoDoc {
  * é cortada ao meio; os subtotais ficam FORA da tabela (num tfoot o navegador repetiria o
  * "Subtotal" em toda página) e não se separam da última linha.
  */
-function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao, opcoes, regraMateriais }: {
+function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao, opcoes, regraMateriais, unico = false }: {
   titulo: string; rotulo: string; tipoCatalogo: "servico" | "produto"; itens: ItemDoc[]; grupo: GrupoDoc; edicao?: { orcamentoId: string; faturado: boolean; status: string; naTabela?: string[] };
+  /** DOC-51: o único grupo do orçamento, sem desconto nem ISS, não repete o subtotal (é o próprio total geral) */
+  unico?: boolean;
   /** Só nos serviços: os materiais de cada um, conforme as opções do documento */
   opcoes?: OpcoesDocumentoOrcamento;
   /** "Orçamento E2": a regra de cobrança dos materiais do orçamento ("A_PARTE" = já são linhas com valor) */
@@ -628,7 +624,7 @@ function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao, opcoe
           </tbody>
         </table>
       </div>
-      <dl className="mt-1 ml-auto w-full sm:w-80 text-[13px] print:text-[11px] break-inside-avoid break-before-avoid" data-subtotais-grupo={rotulo}>
+      {!(unico && !mostrarTotal) && <dl className="mt-1 ml-auto w-full sm:w-80 text-[13px] print:text-[11px] break-inside-avoid break-before-avoid" data-subtotais-grupo={rotulo}>
         <div className="flex justify-between gap-3 px-2 py-1">
           <dt className="font-semibold text-ink-muted">Subtotal {rotulo}</dt>
           <dd className="font-bold text-ink tabular-nums">{formatarMoeda(grupo.subtotal)}</dd>
@@ -651,7 +647,7 @@ function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao, opcoe
             <dd className="font-bold text-ink tabular-nums">{formatarMoeda(grupo.total)}</dd>
           </div>
         )}
-      </dl>
+      </dl>}
     </section>
   );
 }
