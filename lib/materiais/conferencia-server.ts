@@ -68,15 +68,65 @@ export async function filaConferencia(
   if (!cfg.ligada) return null;
   const situacao = op.situacao ?? "pendentes";
   const pagina = Math.max(1, Math.floor(op.pagina ?? 1));
-  // O filtro do banco traz os candidatos; o "sem material" sem previsto (equipamento fora da faixa, nenhum atendido)
-  // sai na montagem. Pendentes: as mais antigas primeiro; conferidas: as mais recentes. Teto de leitura por consulta
-  const where = ondeDaFila(empresaId, quem, situacao, op.busca);
-  const ordem: Prisma.OrdemServicoOrderByWithRelationInput[] = [{ dataConclusao: situacao === "pendentes" ? "asc" : "desc" }, { id: "asc" }];
-  const candidatos = await prisma.ordemServico.findMany({ where, orderBy: ordem, select: { id: true }, take: LIMITE_LEITURA_FILA });
-  const montados = await montarItens(empresaId, candidatos.map((c) => c.id), cfg.toleranciaPct);
-  const naFila = candidatos.map((c) => montados.get(c.id)).filter((x): x is ItemFila => !!x);
+  // Os ids na ordem da fila; só a página pedida é montada (lançado, previsto e destaques)
+  const ids = await idsNaFila(empresaId, quem, situacao, op.busca);
   const inicio = (pagina - 1) * POR_PAGINA_CONFERENCIA;
-  return { itens: naFila.slice(inicio, inicio + POR_PAGINA_CONFERENCIA), total: naFila.length, pagina, porPagina: POR_PAGINA_CONFERENCIA, toleranciaPct: cfg.toleranciaPct };
+  const daPagina = ids.slice(inicio, inicio + POR_PAGINA_CONFERENCIA);
+  const montados = await montarItens(empresaId, daPagina, cfg.toleranciaPct);
+  const itens = daPagina.map((id) => montados.get(id)).filter((x): x is ItemFila => !!x);
+  return { itens, total: ids.length, pagina, porPagina: POR_PAGINA_CONFERENCIA, toleranciaPct: cfg.toleranciaPct };
+}
+
+/** Sem material lançado, a OS só entra quando o material era esperado: tipo que usa e (Obrigatório ou previsto) */
+const materialEsperado = (modos: ReturnType<typeof modoMateriais>[], temPrevisto: boolean) =>
+  modos.some(mostraPassoMateriais) && (modos.includes("OBRIGATORIO") || temPrevisto);
+
+/**
+ * OS DA FILA, a regra única (a fila, o filtro "Materiais a conferir" da lista de OS, o aviso na OS e o contador do
+ * painel de Pendências): o filtro do banco traz os candidatos; a OS sem material lançado só fica quando o material
+ * era esperado (o previsto é lido só para essas). Pendentes: as mais antigas primeiro; conferidas: as mais recentes.
+ * Teto de leitura por consulta.
+ */
+async function idsNaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, busca?: string, osId?: string): Promise<string[]> {
+  const ordem: Prisma.OrdemServicoOrderByWithRelationInput[] = [{ dataConclusao: situacao === "pendentes" ? "asc" : "desc" }, { id: "asc" }];
+  const candidatos = await prisma.ordemServico.findMany({
+    where: { ...ondeDaFila(empresaId, quem, situacao, busca), ...(osId && { id: osId }) }, orderBy: ordem, take: LIMITE_LEITURA_FILA,
+    select: {
+      id: true,
+      _count: { select: { materiaisCampo: { where: { removidoEm: null } } } },
+      atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { materiaisAoConcluir: true } } } },
+    },
+  });
+  const modosDa = (c: (typeof candidatos)[number]) => c.atividades.map((a) => modoMateriais(a.tipoOs));
+  // Só a OS sem material lançado, num tipo que usa e não Obrigatório, depende do previsto
+  const semLancado = candidatos.filter((c) => !c._count.materiaisCampo && !materialEsperado(modosDa(c), false) && materialEsperado(modosDa(c), true));
+  const previstos = semLancado.length ? await previstoDasOs(empresaId, semLancado.map((c) => c.id), { soAtendidos: true }) : new Map();
+  return candidatos
+    .filter((c) => c._count.materiaisCampo > 0 || materialEsperado(modosDa(c), (previstos.get(c.id)?.itens.length ?? 0) > 0))
+    .map((c) => c.id);
+}
+
+/** As OS que esperam a conferência, no escopo de quem vê (o filtro da lista de OS e o contador). `null` = fila desligada */
+export async function osPendentesConferencia(empresaId: string, quem: QuemVe): Promise<string[] | null> {
+  const cfg = await configConferencia(empresaId);
+  return cfg.ligada ? idsNaFila(empresaId, quem, "pendentes") : null;
+}
+
+export type SituacaoConferenciaOs = "pendente" | "conferida";
+/**
+ * A conferência de UMA OS (o aviso "Materiais a conferir" na aba Materiais da OS): a mesma regra da fila. `null` =
+ * a fila está desligada, a OS não entra na fila (sem material e nada esperado) ou está fora do escopo de quem vê.
+ */
+export async function conferenciaDaOs(empresaId: string, quem: QuemVe, osId: string): Promise<{ situacao: SituacaoConferenciaOs; item: ItemFila } | null> {
+  const cfg = await configConferencia(empresaId);
+  if (!cfg.ligada) return null;
+  for (const situacao of ["pendentes", "conferidas"] as const) {
+    const [id] = await idsNaFila(empresaId, quem, situacao, undefined, osId);
+    if (!id) continue;
+    const item = (await montarItens(empresaId, [id], cfg.toleranciaPct)).get(id);
+    return item ? { situacao: situacao === "pendentes" ? "pendente" : "conferida", item } : null;
+  }
+  return null;
 }
 
 /** Monta os itens; OS sem material e sem material esperado fica de fora do mapa */
@@ -115,7 +165,7 @@ async function montarItens(empresaId: string, osIds: string[], toleranciaPct: nu
     const tipoUsa = modos.some(mostraPassoMateriais);
     const previstosOs = previstos.get(o.id)?.itens ?? [];
     // Sem material: só entra quando era esperado (tipo Obrigatório, ou previsto pelo material do serviço)
-    if (!lancadas.length && !(tipoUsa && (modos.includes("OBRIGATORIO") || previstosOs.length))) continue;
+    if (!lancadas.length && !materialEsperado(modos, previstosOs.length > 0)) continue;
     const lancados: LinhaLancada[] = lancadas.map((m) => ({
       id: m.id, produtoId: m.produtoId, descricao: m.descricao, unidade: m.unidade, quantidade: arred(Number(m.quantidade)),
       tecnico: m.criadoPorId ? nome.get(m.criadoPorId) ?? null : null, corrigido: !!m.corrigidoEm,
@@ -138,8 +188,7 @@ async function montarItens(empresaId: string, osIds: string[], toleranciaPct: nu
 
 /** Quantas OS esperam conferência (o número do sino/menu). Fila desligada: 0 */
 export async function contarPendentesConferencia(empresaId: string, quem: QuemVe): Promise<number> {
-  const r = await filaConferencia(empresaId, quem, { situacao: "pendentes" });
-  return r?.total ?? 0;
+  return (await osPendentesConferencia(empresaId, quem))?.length ?? 0;
 }
 
 export class ErroConferencia extends Error { constructor(readonly status: number, msg: string) { super(msg); } }

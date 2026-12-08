@@ -64,7 +64,8 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
         id: o.id, numero: o.numero, chamadoNumero: o.chamadoNumero, origem: o.origem,
         cliente: o.cliente.nomeFantasia ?? o.cliente.nome, clienteLogo: o.cliente.logo ?? null,
         unidade: o.unidade?.nome ?? null, responsavel: o.responsavel?.nome ?? null, atividades: o.atividades.length,
-        tecnicos: tecnicos.map((t: any) => ({ id: t.id, nome: t.nome, avatar: t.avatar ?? null })),
+        // a foto agora vai como endereço (varredura Ordens): compara só se tem foto; o endereço é conferido à parte
+        tecnicos: tecnicos.map((t: any) => ({ id: t.id, nome: t.nome, avatar: t.avatar ? "foto" : null })),
         status: o.status,
         estagio: resumoStatus({ status: o.status, statusManual: o.statusManual, previsaoConclusao: o.previsaoConclusao, atividades: o.atividades, medicoes: o.medicaoItens.map((m: any) => m.medicao) }).exibido,
         prioridade: o.prioridade, criadoEm: o.criadoEm.toISOString(), previsaoConclusao: o.previsaoConclusao ? o.previsaoConclusao.toISOString() : null,
@@ -162,7 +163,11 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
       const novo = await lista.carregarListaOs("e1", sp, AGORA);
       const antigo = await listaAntiga("e1", sp);
       // O pedido do cliente (PC-1) chegou depois: esta empresa não exige pedido, então nada disso aparece
-      const { opcoes, resumoPedido, semAgendamento, materialConferir, orcamentoAFazer, ...semOpcoes } = novo;
+      const { opcoes, resumoPedido, semAgendamento, materialConferir, orcamentoAFazer, materiaisAConferir, ...semOpcoes } = novo;
+      expect(materiaisAConferir).toBeNull(); // varredura Ordens: sem quem vê, o filtro "Materiais a conferir" não aparece
+      // varredura Ordens: a coluna Tipo de OS e a equipe cadastrada (campos novos, testes próprios em varredura-ordens-pg)
+      expect(semOpcoes.linhas.every((l) => Array.isArray(l.tipos) && Array.isArray(l.equipes)), JSON.stringify(sp)).toBe(true);
+      expect(semOpcoes.linhas.every((l) => l.tecnicos.every((t) => t.avatar === null || t.avatar.startsWith(`/api/tecnicos/${t.id}/avatar?v=`))), JSON.stringify(sp)).toBe(true);
       expect(materialConferir).toBe(0); // PJ4.2 (item 17): a contagem do filtro "Material de campo a conferir" (nenhum aqui)
       expect(orcamentoAFazer).toBe(0); // R5: a contagem do filtro "Orçamento a fazer" (nenhuma pendência aqui)
       expect(resumoPedido).toBeNull();
@@ -176,7 +181,8 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
       expect(semOpcoes.linhas.every((l) => "obra" in l && l.obra === null), JSON.stringify(sp)).toBe(true);
       // A19: o início do andamento ao vivo (campo novo de cada linha, fora do carregamento antigo; a regra tem teste próprio)
       expect(semOpcoes.linhas.every((l) => "aoVivoDesde" in l), JSON.stringify(sp)).toBe(true);
-      const semNovos = { ...semOpcoes, linhas: semOpcoes.linhas.map(({ pedidoCliente: _p, vendedor: _v, pausa: _pa, obra: _o, aoVivoDesde: _av, ...l }) => l) };
+      const semNovos = { ...semOpcoes, linhas: semOpcoes.linhas.map(({ pedidoCliente: _p, vendedor: _v, pausa: _pa, obra: _o, aoVivoDesde: _av, tipos: _t, equipes: _e, ...l }) =>
+        ({ ...l, tecnicos: l.tecnicos.map((t) => ({ ...t, avatar: t.avatar ? "foto" : null })) })) };
       expect(semNovos, JSON.stringify(sp)).toEqual(antigo);
     }
     // o cenário cobre o que importa: equipe com técnico repetido, técnicos em ordem pt-BR, faturada, sem atividade, outra empresa fora
@@ -193,7 +199,8 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
     // A contagem por onda e os ms são medidos no servidor de verdade (PR: antes/depois); aqui, a forma do código:
     // duas esperas em paralelo e nenhum `include` (cada relação aninhada era uma ida em fila)
     const fonte = (await import("node:fs")).readFileSync(path.join(RAIZ, "lib/os/lista-server.ts"), "utf8");
-    expect(fonte.match(/await Promise\.all\(\[/g)).toHaveLength(2);
+    // a terceira junta os vendedores (que já eram lidos depois da 2ª onda) e as fotos, em paralelo: nenhuma ida a mais em fila
+    expect(fonte.match(/await Promise\.all\(\[/g)).toHaveLength(3);
     expect(fonte).not.toMatch(/include:/);
   });
 

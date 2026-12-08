@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, Crown, Loader2, Plus, Search, Users, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Loader2, Plus, Search, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -9,7 +9,8 @@ import { CadastroRapidoModal, usePodeCriar } from "@/components/ui/select-cadast
 import { TECNICO } from "@/components/cadastro-rapido/definicoes";
 import { toast } from "@/components/ui/avisos";
 
-export interface TecnicoOpcao { id: string; nome: string; competencias?: { id: string }[] }
+/** `avatar`: o endereço da foto (lib/colaborador/foto-server), quando a lista traz */
+export interface TecnicoOpcao { id: string; nome: string; competencias?: { id: string }[]; avatar?: string | null }
 export interface EquipeOpcao { id: string; nome: string; cor: string; liderId: string | null; membroIds: string[] }
 /**
  * `equipeId` é a 1ª equipe; A9: `equipeIds` lista TODAS as escolhidas (ausente = só a `equipeId`). A atividade vai para
@@ -179,13 +180,17 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
               <li key={id} data-tecnico-chip={id} data-responsavel={resp || undefined}
                 className={cn("inline-flex items-center gap-1.5 pl-1 pr-1.5 py-1 rounded-full border text-sm",
                   !apto ? "border-atrasado/40 bg-atrasado-claro text-atrasado-texto" : resp ? "border-atencao/40 bg-atencao-claro text-ink" : "border-surface-border bg-white text-ink")}>
-                <AvatarTecnico nome={t?.nome ?? "?"} size={22} />
-                <span className="max-w-[160px] truncate">{t?.nome ?? "Técnico"}</span>
-                <button type="button" onClick={() => onChange({ ...valor, responsavelId: id })} title={resp ? "Responsável" : "Tornar responsável"}
-                  aria-label={resp ? `${t?.nome} é o responsável` : `Tornar ${t?.nome} responsável`}
-                  className={cn("p-0.5 rounded", resp ? "text-atencao" : "text-ink-subtle hover:text-atencao")}>
-                  <Crown className="w-3.5 h-3.5" />
-                </button>
+                <AvatarTecnico nome={t?.nome ?? "?"} fotoUrl={t?.avatar} size={22} />
+                <span className="break-words" title={t?.nome}>{t?.nome ?? "Técnico"}</span>
+                {/* O responsável: selo de texto; com mais de um escolhido, os outros podem passar a ser */}
+                {resp
+                  ? valor.tecnicoIds.length > 1 && <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-atencao/15 text-atencao-texto" data-selo-responsavel>Responsável</span>
+                  : (
+                    <button type="button" onClick={() => onChange({ ...valor, responsavelId: id })} aria-label={`Tornar ${t?.nome} responsável`} data-tornar-responsavel
+                      className="text-[11px] font-medium px-1.5 py-0.5 rounded text-ink-muted hover:text-ink hover:bg-surface-alt">
+                      Tornar responsável
+                    </button>
+                  )}
                 <button type="button" onClick={() => remover(id)} title="Excluir" aria-label={`Excluir ${t?.nome}`} className="p-0.5 rounded text-ink-subtle hover:text-atrasado"><X className="w-3.5 h-3.5" /></button>
               </li>
             );
@@ -195,7 +200,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
 
       <p className="text-[11px] text-ink-subtle">
         {valor.tecnicoIds.length > 1
-          ? <>A <Crown className="inline w-3 h-3 text-atencao" /> marca o responsável; todos podem executar e concluir a atividade.</>
+          ? "Todos podem executar e concluir a atividade; o responsável responde por ela."
           : tipoOsId ? "Apenas colaboradores com competência neste tipo de OS." : "Obrigatório: escolha uma equipe ou um ou mais colaboradores."}
       </p>
       {ocultosCompetencia > 0 && (

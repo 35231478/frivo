@@ -9,6 +9,8 @@ import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { idsPorAtendimento } from "@/lib/atendimento/prazo-server";
 import { FILTRO_CONFERIR_PEDIDO } from "@/lib/pedido-cliente/where";
 import { osEmConferencia } from "@/lib/pedido-cliente/portal-server";
+import { FILTRO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
+import { osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { whereOrdens } from "./filtros";
 
 type SP = Parameters<typeof whereOrdens>[1];
@@ -22,6 +24,10 @@ export async function whereOrdensDaLista(empresaId: string, sp: SP, agora: Date 
   const where = whereOrdens(empresaId, sp, agora, filtro ? await idsPorAtendimento(empresaId, filtro, agora) : null);
   // PC-2: "Pedido recebido — conferir" (o sino e o push levam para cá quando há mais de uma OS)
   const comPedido = sp.pedido === FILTRO_CONFERIR_PEDIDO ? { AND: [where, { id: { in: await osEmConferencia(empresaId) } }] } : where;
+  // "Materiais a conferir": as OS da fila de conferência, a regra única (lib/materiais/conferencia-server)
+  const comConferencia = sp.conferencia === FILTRO_MATERIAIS_A_CONFERIR
+    ? { AND: [comPedido, { id: { in: (await osPendentesConferencia(empresaId, quem ?? {})) ?? [] } }] }
+    : comPedido;
   // COM-1: "Ver só os próprios" (sem a marca, o where fica igual)
-  return comEscopo(comPedido, filtroOrdens(quem));
+  return comEscopo(comConferencia, filtroOrdens(quem));
 }

@@ -12,6 +12,7 @@ import { OsRelatorios } from "@/components/os/os-relatorios";
 import { ComprasSecao } from "@/components/compras/compras-secao";
 import { OsSeparacao, materiaisDaOs } from "@/components/os/os-separacao";
 import { MateriaisCampo } from "@/components/os/materiais-campo";
+import { ConferenciaMateriaisOs } from "@/components/os/conferencia-materiais-os";
 import { ComentariosOs, ConversaEntreEquipes } from "@/components/os/comentarios-os";
 import { resumoSeparacao } from "@/lib/estoque/separacao";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -51,6 +52,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
   const [gerandoMedicao, setGerandoMedicao] = useState(false);
   const [abrirNfse, setAbrirNfse] = useState(false);
   const [erroAcao, setErroAcao] = useState("");
+  // Corrigir ou estornar um material do campo muda os destaques da conferência: o aviso relê
+  const [versaoMateriais, setVersaoMateriais] = useState(0);
   const { pode } = usePermissoes();
   // os.prazos = etapas com prazo, por modelo (só id/status: o Resumo conta as atrasadas)
   // E4.1/E4.2: a separação e o consumo de material (estado por material do snapshot) — o badge da aba conta o que falta
@@ -188,6 +191,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
 
                 {ativa === "materiais" && (
                   <div className="space-y-6">
+                    {/* A conferência dos materiais desta OS (a regra da fila): aviso, destaques e aprovar */}
+                    <ConferenciaMateriaisOs osId={os.id} versao={versaoMateriais} onAprovada={() => router.refresh()} />
                     {/* E4.1: o que já foi separado (parcial/total), por quem, e o gancho da prestação de contas */}
                     <OsSeparacao
                       osId={os.id} materiais={materiaisOs} resumo={separacao} podeSeparar={pode("estoque", "separar")} temEstoque={temEstoque}
@@ -195,7 +200,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
                       cancelada={os.status === "CANCELADA"} exigirPrestacao={!!os.exigirPrestacaoMaterial} onMudou={() => router.refresh()}
                     />
                     {/* App do técnico: o que foi lançado em campo (o escritório corrige ou estorna, com registro) */}
-                    <MateriaisCampo osId={os.id} podeCorrigir={pode("ordens", "editar")} onMudou={() => router.refresh()} />
+                    <MateriaisCampo osId={os.id} podeCorrigir={pode("ordens", "editar")} onMudou={() => { setVersaoMateriais((v) => v + 1); router.refresh(); }} />
                     <div className="border-t border-surface-linha pt-6" data-secao-compras>
                       <ComprasSecao ordemServicoId={os.id} />
                     </div>

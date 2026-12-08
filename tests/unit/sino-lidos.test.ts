@@ -91,6 +91,8 @@ describe("os avisos do número", () => {
       artsVencidas: null, artsVencendo: null,
       // R2: cliente sem contato para receber relatório fica no painel, fora do número
       relatorioSemContato: null,
+      // Materiais a conferir fica no painel, fora do número
+      conferenciaMateriais: null,
     });
   });
 });
