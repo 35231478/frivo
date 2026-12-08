@@ -46,6 +46,16 @@ export async function escopoDoRelatorio(token: unknown): Promise<EscopoFotoLink 
   return r ? { empresaId: r.empresaId, ordemServicoId: r.ordemServicoId, atividadeId: null } : null;
 }
 
+/**
+ * DOC-23 — link do aceite (/relatorio/aceite/<token>): a página mostra o relatório da OS do aceite, então a OS toda, na
+ * empresa do aceite. Token fora do formato ou inexistente: null.
+ */
+export async function escopoDoAceite(token: unknown): Promise<EscopoFotoLink | null> {
+  if (typeof token !== "string" || !token || token.length > 200) return null;
+  const a = await prisma.osAceite.findUnique({ where: { token }, select: { empresaId: true, ordemServicoId: true } });
+  return a ? { empresaId: a.empresaId, ordemServicoId: a.ordemServicoId, atividadeId: null } : null;
+}
+
 /** A atividade da foto tem de ser do escopo (e, na OS inteira, não cancelada) */
 const ondeAtividade = (e: EscopoFotoLink) => ({
   empresaId: e.empresaId, ordemServicoId: e.ordemServicoId,

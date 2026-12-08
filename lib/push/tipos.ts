@@ -14,6 +14,7 @@ import { chaveDiaCivil, ehDiaCivil, horaBR } from "@/lib/fuso";
 import { ehNotaBaixa } from "@/lib/alertas/sino";
 import { ligadoComRegra, regraPara, type RegrasApp } from "@/lib/push/regras-app";
 import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export type TipoPush =
   | "OS_NOVA" | "OS_REAGENDADA" | "OS_CANCELADA" | "ATIVIDADE_ESQUECIDA" | "OS_COMENTARIO" | "ACEITE"
@@ -268,7 +269,7 @@ export function msgRespostaOrcamento(a: { id: string; codigo: string; cliente?: 
 }
 
 export function msgImpedimento(a: { osNumero: string; tecnico?: string | null; motivo: string; observacao?: string | null; osId: string }): MensagemPush {
-  return { titulo: `Atividade pausada: ${curto(a.motivo, 60)}`, corpo: juntar(`OS ${a.osNumero}`, a.tecnico, a.observacao ? curto(a.observacao, 80) : null), url: urlOs(a.osId), tag: `impedimento-${a.osId}`, acao: "Ver a OS" };
+  return { titulo: `Atividade pausada: ${curto(a.motivo, 60)}`, corpo: juntar(rotuloDaOs(a.osNumero), a.tecnico, a.observacao ? curto(a.observacao, 80) : null), url: urlOs(a.osId), tag: `impedimento-${a.osId}`, acao: "Ver a OS" };
 }
 
 /** A34: a ocorrência aberta, escalonada ou parada na etapa (o porquê vem em `motivo`) */
@@ -278,7 +279,7 @@ export function msgOcorrencia(a: { id: string; motivo: string; tipo: string; tit
 
 export function msgEstoqueNegativo(a: { produto: string; saldo: number; unidade?: string | null; osNumero?: string | null }): MensagemPush {
   const saldo = `${a.saldo.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}${a.unidade ? ` ${a.unidade}` : ""}`;
-  return { titulo: "Saldo negativo por uso em campo", corpo: juntar(a.produto, `saldo ${saldo}`, a.osNumero ? `OS ${a.osNumero}` : null), url: "/estoque?situacao=negativo", tag: "estoque-negativo", acao: "Ver estoque" };
+  return { titulo: "Saldo negativo por uso em campo", corpo: juntar(a.produto, `saldo ${saldo}`, a.osNumero ? rotuloDaOs(a.osNumero) : null), url: "/estoque?situacao=negativo", tag: "estoque-negativo", acao: "Ver estoque" };
 }
 
 export function msgPedidoRecebido(a: { pedidoId: string; numero: string; cliente?: string | null; itens: number; url: string }): MensagemPush {

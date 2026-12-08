@@ -165,14 +165,14 @@ describe("Perfil: cada linha tem o seu endereço", () => {
 
 /* ───────── o Perfil por empresa (Loja de Módulos, permissão, configuração) ───────── */
 describe("Perfil: o que a empresa não usa não aparece", () => {
-  it("tudo ligado: Comissões, Despesas, Dados de pagamento · Contagem de estoque (quem conta) · Meus dados, Minha assinatura, Avisos, App de rota", async () => {
+  it("tudo ligado: Comissões, Despesas, Dados de pagamento · Contagem de estoque (quem conta) · Meus dados, Minha assinatura, Avisos, App de rota, Sincronização", async () => {
     comissao = { ativo: true, totais: { prevista: 30, liberada: 105, paga: 250 } };
     await abrirPerfil();
     await esperar();
     expect(grupos()).toEqual([
       ["dinheiro", ["Comissões", "Despesas", "Dados de pagamento"]],
       ["trabalho", ["Contagem de estoque"]],
-      ["conta", ["Meus dados", "Minha assinatura", "Avisos", "App de rota"]],
+      ["conta", ["Meus dados", "Minha assinatura", "Avisos", "App de rota", "Sincronização"]],
     ]);
     // A receber = prevista + liberada (a paga fica no extrato); o mesmo número do card do Meu dia
     expect(valor("comissoes")).toMatch(/^R\$\s135,00\s?a receber$/);
@@ -187,7 +187,7 @@ describe("Perfil: o que a empresa não usa não aparece", () => {
     await abrirPerfil({ usuario: { estoque: false } });
     expect(grupos()).toEqual([
       ["dinheiro", ["Despesas", "Dados de pagamento"]],
-      ["conta", ["Meus dados", "Minha assinatura", "Avisos", "App de rota"]],
+      ["conta", ["Meus dados", "Minha assinatura", "Avisos", "App de rota", "Sincronização"]],
     ]);
     expect($("[data-grupo-perfil='trabalho']")).toBeNull();
     expect(texto(caixa)).not.toContain("Meu trabalho");
@@ -213,7 +213,7 @@ describe("Perfil: o que a empresa não usa não aparece", () => {
   it("o envio do checklist recusado pelo servidor: o motivo fica em Sincronização (não some com a linha)", async () => {
     await abrirPerfil({ erroChecklist: "Veículo inativo." });
     expect($("[data-erro-envio-checklist]")).toBeNull(); // não na lista do Perfil
-    await clicar($("[data-faixa-perfil]"));
+    await clicar($("[data-linha-perfil='sincronizacao']")); // P-24: pela linha Sincronização (a faixa não abre mais)
     expect(texto($("[data-erro-envio-checklist]"))).toBe("Checklist do veículo: Veículo inativo.");
     expect($("[data-erro-envio-checklist]")!.getAttribute("role")).toBe("alert");
   });

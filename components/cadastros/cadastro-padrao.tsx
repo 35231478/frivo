@@ -17,6 +17,7 @@ import { ComboboxCodigo } from "@/components/ui/combobox-codigo";
 import { Drawer } from "@/components/ui/drawer";
 import { useFecharComPergunta } from "@/components/ui/fechar-com-pergunta";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
+import { AcoesLinha } from "@/components/ui/acoes-linha";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
@@ -201,8 +202,9 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }
   const vazio = qUrl.trim()
     ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} encontrad${def.feminino ? "a" : "o"}`
     : aba === "inativos" ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} inativ${def.feminino ? "a" : "o"}.` : `Nenhum${def.feminino ? "a" : ""} ${def.singular} cadastrad${def.feminino ? "a" : "o"}.`;
+  // QA-62: no celular as ações viram um ⋮ só (AcoesLinha), com 44 px por ação
   const acoes = (item: Item) => (
-    <div className="flex items-center justify-end gap-1">
+    <AcoesLinha rotulo={item.nome}>
       {acoesLinha?.(item, () => void carregar())}
       {podeCad("editar") && (
         <button type="button" onClick={() => setEditando(item)} className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded" title={`Editar ${item.nome}`} aria-label={`Editar ${item.nome}`}>
@@ -218,7 +220,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }
           aoConcluir={() => void carregar()}
         />
       )}
-    </div>
+    </AcoesLinha>
   );
   // Clique na linha: VISUALIZAÇÃO (cadastros com `visualizarAoAbrir`, para todos que veem a lista) ou o mesmo editor do
   // lápis (quem não pode editar não recebe: a linha fica só leitura)

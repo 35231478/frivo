@@ -168,7 +168,7 @@ describe("dispensar", () => {
 
 describe("Criar orçamento (a gaveta da OS de origem)", () => {
   it("abre o construtor com a OS de origem e a descrição; ao lado, o que o técnico escreveu e as fotos", async () => {
-    respostas["GET /api/orcamentos/form-dados?origemOsId=os1"] = { status: 200, corpo: { clientes: [], catalogoServicos: [], catalogoProdutos: [], osOrigem: { id: "os1", numero: "OS-2027-0042" }, descricaoInicial: "Equipamentos da OS OS-2027-0042:\n- Split Sala 1" } };
+    respostas["GET /api/orcamentos/form-dados?origemOsId=os1"] = { status: 200, corpo: { clientes: [], catalogoServicos: [], catalogoProdutos: [], osOrigem: { id: "os1", numero: "OS-2027-0042" }, descricaoInicial: "Equipamentos da OS-2027-0042:\n- Split Sala 1" } };
     respostas["GET /api/ordens/os1/pendencia-orcamento?painel=1"] = { status: 200, corpo: {
       atividades: [{ id: "a1", titulo: "Vistoria", tipo: "Vistoria", tecnico: "João Silva", concluidaEm: "2027-04-15T13:00:00.000Z", observacao: "Cliente quer trocar o split.", resumo: null, pedidoOrcamento: "Compressor com ruído", equipamentos: [{ equipamento: "Split Sala 1", observacao: "Gabinete trincado" }] }],
       atencao: [{ item: "Ruído do compressor", observacao: "Alto", equipamento: "Split Sala 1" }],
@@ -183,7 +183,7 @@ describe("Criar orçamento (a gaveta da OS de origem)", () => {
     expect(form.props.osOrigem).toEqual({ id: "os1", numero: "OS-2027-0042" });
     expect(form.props.embutido.osId).toBe("os1");
     const notas = $("[data-notas-da-os='os1']")!;
-    expect(notas.textContent).toContain("O que foi visto na OS OS-2027-0042");
+    expect(notas.textContent).toContain("O que foi visto na OS-2027-0042"); // QA-17: sem "OS OS-"
     expect(notas.querySelector("[data-pedido-tecnico]")?.textContent).toBe("Precisa de orçamento. Compressor com ruído");
     expect(notas.querySelector("[data-nota-observacao]")?.textContent).toBe("Cliente quer trocar o split.");
     expect(notas.textContent).toContain("Split Sala 1: Gabinete trincado");
