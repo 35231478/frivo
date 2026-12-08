@@ -188,6 +188,10 @@ Substitui o que acima diz o contrário.
   áudio; o campo começa com 2 linhas e cresce com o texto, sem alça) e, embaixo, as miniaturas e o botão
   "Foto do problema" (a mesma câmera do equipamento). Em Normal a caixa some (o texto gravado fica guardado). O que
   já estava gravado sem situação continua à vista.
+- P-10 (g3-11, aprovada 08/12): uma caixa de texto só. Em Atenção ou Parado, só "O que está acontecendo" (a
+  "Observação (opcional)" sai); em Normal ou sem situação, só a observação. Com a observação já escrita e o "O que está
+  acontecendo" vazio, a caixa única traz a observação e grava nela (ela já conta como a descrição). Quem já escreveu nas
+  duas vê as duas. Regra: `caixasDeTexto`.
 - Foto do problema opcional: no Concluir/Próximo, um lembrete só por equipamento, "Sem foto do problema. Tirar
   agora?" (Tirar foto / Seguir sem foto). Obrigatória pela empresa: o botão diz "Foto do problema (pedida)" e entra no
   "Faltam N", sem lembrete.
