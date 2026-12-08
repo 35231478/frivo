@@ -152,7 +152,9 @@ describe("o ⓘ e o vocabulário", () => {
     const src = ler(LISTA);
     expect(src).toMatch(/^const AJUDA = /m);
     expect(src).toContain("<Dica texto={AJUDA}");
-    const ajuda = src.match(/^const AJUDA = "(.*)";$/m)![1];
+    // FIN-100: o aviso de gestão (antes uma faixa solta na página) entra no fim do ⓘ: `"…" + `${AVISO_GESTAO} …``
+    const ajuda = src.match(/^const AJUDA = "((?:[^"\\]|\\.)*)"/m)![1];
+    expect(src).toMatch(/^const AJUDA = "(?:[^"\\]|\\.)*"\s*\+\s*`\$\{AVISO_GESTAO\}/m);
     expect(ajuda).toMatch(/encargos/i);
     expect(ajuda).toMatch(/Encargos/); // aponta a tela dos percentuais
     expect(ajuda).toMatch(/mês fechado/i);

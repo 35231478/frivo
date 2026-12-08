@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { Dica } from "@/components/ui/dica";
 import { FormField } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { Input } from "@/components/ui/input";
@@ -136,9 +137,9 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
 
   return (
     <div className="space-y-4" data-lancamentos-do-mes={colaboradorId}>
-      <p className="text-sm text-ink-muted">
-        Folha de <strong className="text-ink">{rotuloCompetencia(estado.competencia, true)}</strong> · {nome}.
-        Hora extra e bônus entram na remuneração (com encargos); o desconto reduz o custo do mês.
+      <p className="flex items-center gap-1 text-sm text-ink-muted">
+        <span>Folha de <strong className="text-ink">{rotuloCompetencia(estado.competencia, true)}</strong> · {nome}</span>
+        <Dica rotulo="Lançamentos do mês" texto="Hora extra e bônus entram na remuneração, com encargos. O desconto reduz o custo do mês." />
       </p>
 
       {estado.aberta ? (

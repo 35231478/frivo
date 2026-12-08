@@ -81,6 +81,26 @@ describe("a lista Por colaborador (página real)", () => {
     expect(texto(html)).toContain("Nenhum colaborador com essa busca.");
     expect(html).not.toContain("data-tabela-custo-pessoal");
   });
+
+  it("FIN-101/104: mês sem ninguém com dados é um vazio só, com as duas saídas; 'Fechar mês' desligado", async () => {
+    const { folhaAtual } = await import("@/lib/folha/server");
+    const semDados = LINHAS.map((l) => ({ ...l, semDados: true }));
+    vi.mocked(folhaAtual).mockResolvedValueOnce({ linhas: semDados, modelos: [] } as any);
+    const html = await pagina();
+    expect(html).toContain("data-vazio-custo");
+    expect(texto(html)).toContain("Nenhum colaborador com salário ou dados de folha.");
+    // "Preencher salários" leva direto ao primeiro pendente; "Importar planilha" à importação
+    const link = (acao: string) => html.match(new RegExp(`<a[^>]*data-acao="${acao}"[^>]*>`))?.[0] ?? "";
+    expect(link("preencher-salarios")).toContain('href="/financeiro/custo-pessoal/colaborador/t1"');
+    expect(link("importar-vazio")).toContain('href="/financeiro/custo-pessoal/importar"');
+    // nada da página de zeros: sem indicadores, gráfico nem distribuições
+    expect(texto(html)).not.toContain("Folha do mês (com encargos)");
+    expect(texto(html)).not.toContain("Por função / cargo");
+    // a lista fica: é por ela que se chega a cada colaborador para preencher
+    expect(html).toContain("data-tabela-custo-pessoal");
+    expect(html).toContain('data-linha="t3"');
+    expect(html).toMatch(/data-acao="fechar-mes"[^>]*disabled=""|disabled=""[^>]*data-acao="fechar-mes"/);
+  });
 });
 
 describe("regras puras", () => {
