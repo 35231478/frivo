@@ -152,7 +152,7 @@ Não precisa de SQL: os dados já existem (OS, atividades com dia e hora, relat�
 | Histórico do acesso | Não há registro de quem liberou, revogou ou mudou permissões. | |
 | Autogestão | Não existe. No portal, a pessoa só muda a própria senha. | |
 | Avisos | Não há tela de avisos no portal. E-mail e WhatsApp saem pela preferência de cada contato por assunto (Ordens, Orçamentos, Financeiro), não pelo local. "A caminho" e "Cheguei" vão para quem abriu o chamado e para o contato de Ordens. | `lib/email.ts`, `lib/execucao/aviso-cliente.ts` |
-| Quem abriu o chamado | `OrdemServico.contatoOrigemId`, preenchido pelo portal, pelo QR com a pessoa logada ou com e-mail conhecido, e pelo WhatsApp. O escritório vê em Solicitações, não no detalhe da OS. No QR sem login, nome e telefone vão como texto dentro da descrição. | `app/api/qr/[token]/chamado/route.ts` |
+| Quem abriu o chamado | `OrdemServico.contatoOrigemId`, preenchido pelo portal, pelo QR com a pessoa logada ou com e-mail conhecido, e pelo WhatsApp. Com o QA-24 e o QA-31 (já na master), a OS também guarda o canal (`canalAbertura`) e o nome de quem pediu (`solicitanteNome`), e a central da OS mostra "Aberta por Ana (QR Code)". O telefone do QR sem login continua só no texto da descrição. | `lib/os/quem-abriu.ts`, `app/api/qr/[token]/chamado/route.ts` |
 | Aprovar orçamento | Não tem permissão própria. Quem vê valores vê todos os orçamentos enviados; os outros, só os endereçados a eles. A aprovação é pela página pública do orçamento (link com token), com nome e CPF digitados, e não guarda qual contato aprovou. | `dashboard/page.tsx`, `api/publico/orcamentos/[token]/aprovar` |
 | Aprovar fatura | `aprovarMedicoes` decide se o botão aparece. A aprovação é pela página pública (link com token). | `financeiro/page.tsx`, `api/publico/medicoes/[token]/aprovar` |
 | O que tem local no banco | OS, orçamento, equipamento, PMOC, laudo e obra têm `unidadeId`. O relatório tem local pela OS. A fatura (medição) e a conta a receber são do cliente ou do contrato, sem local. | |
@@ -237,9 +237,10 @@ O Administrador não muda as permissões. Elas são as que a empresa definiu.
 
 ### (h) Cada chamado guarda quem abriu
 
-- **Já guarda** no portal, no QR com a pessoa conhecida e no WhatsApp (`contatoOrigemId`).
-- **Falta 1, no escritório:** mostrar "Aberto por Paula Teixeira, pelo portal" no detalhe da OS.
-- **Falta 2, no QR sem login:** gravar o nome e o telefone digitados em campos próprios (`solicitanteNome`, `solicitanteContato`), e não como texto na descrição. O registro antigo continua como está, sem UPDATE.
+- **Já guarda:**
+  - qual contato abriu, no portal, no QR com a pessoa conhecida e no WhatsApp (`contatoOrigemId`);
+  - o canal e o nome de quem pediu (`canalAbertura`, `solicitanteNome`), com o QA-24 e o QA-31. A central da OS mostra "Aberta por Ana (QR Code)".
+- **Falta só o telefone do QR sem login** num campo próprio (`solicitanteContato`), para o escritório retornar sem abrir a descrição. O registro antigo continua como está, sem UPDATE.
 
 ### (i) O filtro de local em todas as rotas e PDFs
 
@@ -274,7 +275,7 @@ O Administrador não muda as permissões. Elas são as que a empresa definiu.
 | Nova `contato_cliente_locais` (`empresa_id`, `contato_id`, `unidade_id`) | Os locais de cada Usuário de local |
 | `clientes`: `portal_limite_acessos` (nulo = padrão), `portal_autogestao` (padrão falso), `portal_permissoes_local` (JSON) | Limite, autogestão, permissões do Usuário de local |
 | Nova `acessos_portal_eventos` (`empresa_id`, `cliente_id`, `contato_id`, ação, quem fez, quando) | Histórico do acesso |
-| `ordens_servico`: `solicitante_nome`, `solicitante_contato` | Chamado pelo QR sem login |
+| `ordens_servico`: `solicitante_contato` (o `solicitante_nome` já veio com o QA-24) | Chamado pelo QR sem login |
 | `orcamentos`: `aprovado_por_contato_id` | Quem aprovou pelo portal |
 
 - Tudo com `empresa_id` e consultado com `empresaId` e `clienteId` da sessão.
@@ -301,4 +302,4 @@ O Administrador não muda as permissões. Elas são as que a empresa definiu.
 3. **Escritório:** a aba Portal com papel, locais, limite, bloqueio, Administrador, autogestão e histórico.
 4. **Convite** do Administrador, por e-mail e WhatsApp, sobre o convite do #579, sem senha provisória.
 5. **Pessoas no portal,** para o Administrador com autogestão.
-6. **Avisos por local,** "Aberto por" no escritório, o QR sem login e "quem aprovou" no orçamento.
+6. **Avisos por local,** o telefone do QR sem login e "quem aprovou" no orçamento.
