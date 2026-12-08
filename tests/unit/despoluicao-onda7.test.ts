@@ -71,10 +71,10 @@ describe("shell", () => {
     const neutros = UI.filter((f) => /className="p-2(?:\.5)? bg-surface-alt rounded-(?:lg|card)[^"]*"><\w+ className="[^"]*text-ink-muted[^"]*"/.test(ler(f)));
     expect(neutros.length).toBeGreaterThanOrEqual(25);
   });
-  it("saudação do dashboard por hora do dia; rótulos do shell em caixa de frase", () => {
+  it("painel sem saudação (anotação do Edione, 07/12); rótulos do shell em caixa de frase", () => {
     const dash = ler("app/(dashboard)/dashboard/page.tsx");
-    expect(dash).toMatch(/hora < 12 \? "Bom dia" : hora < 18 \? "Boa tarde" : "Boa noite"/);
-    expect(dash).not.toMatch(/Olá/);
+    expect(dash).not.toMatch(/Bom dia|Boa tarde|Boa noite|Olá/);
+    expect(dash).toContain("data-painel-titulo>Painel</h1>");
     for (const f of ["components/layout/header.tsx", "components/layout/sidebar.tsx"]) {
       expect(ler(f), f).not.toMatch(/"(?:Ordens de Serviço|Leads do Site|Checklists de Veículo|Contas Bancárias|Tipos de Equipamento|Tabelas de Preços|Custo de Pessoal)"/);
     }
