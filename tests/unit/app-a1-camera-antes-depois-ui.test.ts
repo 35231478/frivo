@@ -161,6 +161,7 @@ describe("uma câmera por equipamento; o grupo vem do passo", () => {
   });
 
   it("'Iniciar limpeza' grava na fila (sem sinal), segue para o checklist e as próximas fotos vão para Depois", async () => {
+    tipoOs = { id: "t1", nome: "Higienização", cor: "#3b82f6" }; // QA-60: com tipo de OS, o passo diz limpeza
     await abrir();
     await disparar();
     expect(texto($("[data-iniciar-limpeza]"))).toBe("Iniciar limpeza");
@@ -194,10 +195,23 @@ describe("uma câmera por equipamento; o grupo vem do passo", () => {
   });
 
   it("'Iniciar limpeza' tocado em outro aparelho (veio no retrato): Depois, com o horário", async () => {
+    tipoOs = { id: "t1", nome: "Higienização", cor: "#3b82f6" };
     limpezaEqA = "2026-11-12T14:20:00.000Z";
     await abrir();
     expect(camera()!.getAttribute("data-camera-equipamento")).toBe("DEPOIS");
     expect(texto($("[data-limpeza-iniciada]"))).toBe("Limpeza iniciada 11:20");
+  });
+
+  it("QA-60: OS sem tipo, o mesmo passo diz 'Iniciar atendimento' e grava igual; depois, 'Atendimento iniciado'", async () => {
+    await abrir();
+    await disparar();
+    expect(texto($("[data-iniciar-limpeza]"))).toBe("Iniciar atendimento");
+    await clicar($("[data-iniciar-limpeza]"));
+    expect((await fila()).filter((o: any) => o.tipo === "iniciarLimpeza")).toHaveLength(1);
+    await esperarAte(() => camera()?.getAttribute("data-camera-equipamento") === "DEPOIS", "câmera em Depois");
+    await clicar($("[data-etapa='antesDepois']"));
+    expect(texto($("[data-limpeza-iniciada]"))).toBe("Atendimento iniciado 12:00");
+    expect(document.body.textContent).not.toMatch(/limpeza/i);
   });
 });
 
