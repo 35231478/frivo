@@ -14,7 +14,7 @@ import { OsSeparacao, materiaisDaOs } from "@/components/os/os-separacao";
 import { MateriaisCampo } from "@/components/os/materiais-campo";
 import { ConferenciaMateriaisOs } from "@/components/os/conferencia-materiais-os";
 import { ComentariosOs, ConversaEntreEquipes } from "@/components/os/comentarios-os";
-import { resumoSeparacao } from "@/lib/estoque/separacao";
+import { produtosForaDaSeparacao, resumoSeparacao } from "@/lib/estoque/separacao";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { OsInativarBotao } from "@/components/os/os-inativar";
 import { OsFotosAnexos } from "@/components/os/os-fotos-anexos";
@@ -59,6 +59,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
   // E4.1/E4.2: a separação e o consumo de material (estado por material do snapshot) — o badge da aba conta o que falta
   const materiaisOs = useMemo(() => materiaisDaOs(os.itensOrcamento ?? []), [os.itensOrcamento]);
   const separacao = useMemo(() => resumoSeparacao(materiaisOs, os.status === "CANCELADA"), [materiaisOs, os.status]);
+  // QA-38: produto do catálogo como item (fora de serviço) não entra na separação; a aba Materiais diz isso
+  const produtosFora = useMemo(() => produtosForaDaSeparacao(os.itensOrcamento ?? []), [os.itensOrcamento]);
   // Loja de Módulos: a OS é do núcleo e continua inteira; o que é do Estoque (separar, reservar,
   // devolver) some quando a empresa não usa o módulo. O material consumido FICA: é custo da OS.
   const modulos = useModulos();
@@ -197,6 +199,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
                     {/* E4.1: o que já foi separado (parcial/total), por quem, e o gancho da prestação de contas */}
                     <OsSeparacao
                       osId={os.id} materiais={materiaisOs} resumo={separacao} podeSeparar={pode("estoque", "separar")} temEstoque={temEstoque}
+                      produtosFora={produtosFora} onIrComercial={() => irPara("comercial")}
                       podeConsumir={pode("ordens", "editar") || pode("ordens", "concluir")} finalizada={os.status === "CONCLUIDA" || os.status === "CANCELADA" || !!os.fatura}
                       cancelada={os.status === "CANCELADA"} exigirPrestacao={!!os.exigirPrestacaoMaterial} onMudou={() => router.refresh()}
                     />
