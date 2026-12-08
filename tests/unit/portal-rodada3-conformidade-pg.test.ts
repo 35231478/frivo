@@ -261,7 +261,7 @@ describe.skipIf(!URL_PG)("rodada 3 (PR 3): conformidade do PMOC e relatório men
     comHoje();
     logar();
     const Documentos = (await import("@/app/(portal)/portal/(protegido)/documentos/page")).default;
-    const html = renderToStaticMarkup(await Documentos());
+    const html = renderToStaticMarkup(await Documentos({}));
     expect(html).toContain('action="/api/portal/contratos/ct1/relatorio-mensal"');
     expect(html).not.toContain("/api/portal/contratos/ct2/");
     expect(html).toMatch(/<option value="2026-12"[^>]*>Dezembro de 2026<\/option><option value="2026-11"[^>]*>Novembro de 2026</);
