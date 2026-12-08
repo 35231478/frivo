@@ -43,7 +43,7 @@ describe("Gerar medições do mês", () => {
   it("contratos fora da vigência: quantos, quais (até 3) e a ⓘ explica — fora de qualquer botão", async () => {
     resposta = { ok: true, criadas: 2, ignoradas: 1, foraDaVigencia: ["CT-1", "CT-2", "CT-3", "CT-4"], resultado: [] };
     await gerar();
-    expect(caixa.textContent).toContain("2 criada(s), 1 ignorada(s).");
+    expect(caixa.textContent).toContain("2 criadas, 1 ignorada."); // FIN-09: plural calculado, sem "(s)"
     const linha = caixa.querySelector("[data-fora-vigencia]")!;
     expect(linha.textContent).toContain("4 contratos fora da vigência: CT-1, CT-2, CT-3…");
     const dica = linha.querySelector<HTMLButtonElement>('button[aria-label*="Fora da vigência"]')!;

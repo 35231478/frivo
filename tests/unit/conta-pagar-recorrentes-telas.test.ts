@@ -181,7 +181,7 @@ describe("guardas das telas da despesa recorrente", () => {
     expect(view).toContain("data-selo-recorrente");
     expect(view).toContain("data-selo-estimado");
     // o filtro de origem ganhou a despesa recorrente, e o servidor é quem filtra
-    expect(view).toContain('<option value="RECORRENTE">Despesa recorrente</option>');
+    expect(view).toContain('<option value="RECORRENTE">Recorrente</option>');
     expect(ler("lib/listas/filtros.ts")).toContain('sp.origem === "RECORRENTE") where.recorrenciaId = { not: null }');
     // "Manual" passa a excluir as recorrentes (senão elas apareceriam como manuais)
     expect(ler("lib/listas/filtros.ts")).toMatch(/origem === "MANUAL"[^\n]*recorrenciaId = null/);

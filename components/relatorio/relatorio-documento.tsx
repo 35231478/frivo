@@ -1,7 +1,9 @@
 import {
-  formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda, formatarTelefone,
+  formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone,
   nomeMes, TITULO_RELATORIO,
 } from "@/lib/utils";
+import { horasReais, textoQuandoFeita } from "@/lib/relatorio-os/horas";
+import type { Intervalo } from "@/lib/pausas/regras";
 import { AssinaturaRt, EquipamentosTabela, LinhasContratoRt, type EquipamentoInfo } from "@/components/relatorio/cabecalho-relatorio";
 import { rtDoRelatorio, type PmocDaOs } from "@/lib/pmoc-rt-relatorio";
 import { BlocosEquipamentos, SecaoAdicionais, SecaoFotosServico } from "@/components/relatorio/relatorio-os-documento";
@@ -13,6 +15,9 @@ import { FotosRelatorio, SEM_QUEBRA } from "@/components/relatorio/fotos-relator
 interface Resposta { id?: string; resposta: string | null; arquivoUrl: string | null; arquivoCheio?: string | null; campo: { label: string; tipo: string } }
 interface Atividade {
   id: string; titulo: string; criadoEm: Date | string; resumo: string | null;
+  /** As horas reais que o app gravou (lib/relatorio-os/horas); sem elas, o dia agendado */
+  iniciadaEm?: Date | string | null; concluidaEm?: Date | string | null; dataAgendada?: Date | string | null;
+  avisosCliente?: { evento: string; registradoEm: Date | string }[]; pausas?: Intervalo[];
   tecnico?: { nome: string } | null; tipoOs?: { nome: string } | null; respostas: Resposta[];
   tecnicosEquipe?: { tecnico: { nome: string } }[]; equipe?: { nome: string } | null;
 }
@@ -150,7 +155,8 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
               <div key={a.id} className="border border-surface-border rounded-lg p-3">
                 <div className="flex items-center justify-between gap-2 mb-2" style={SEM_QUEBRA}>
                   <p className="font-semibold text-ink">{a.titulo}</p>
-                  <p className="text-xs text-ink-muted">{formatarDataHora(a.criadoEm)}{textoTecnicosAtividade(a) ? ` · ${textoTecnicosAtividade(a)}` : ""}</p>
+                  {/* DOC-32: quando foi feita (as horas do app), nunca a data em que a atividade foi criada */}
+                  <p className="text-xs text-ink-muted" data-quando-feita>{[textoQuandoFeita(horasReais(a)), textoTecnicosAtividade(a)].filter(Boolean).join(" · ")}</p>
                 </div>
                 {textos.length > 0 && (
                   <div className="space-y-1 text-sm">

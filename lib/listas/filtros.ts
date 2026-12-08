@@ -6,6 +6,7 @@
 
 import { whereOrigemOs } from "@/lib/solicitacoes";
 import { variantesDocumento } from "@/lib/listagem";
+import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
 import { hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
@@ -122,11 +123,18 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   return where;
 }
 
-/** Clientes: o status financeiro é calculado (não é coluna), então volta à parte para filtrar depois. */
+/**
+ * Clientes. O status financeiro é calculado (não é coluna), e o filtro vai para o banco pelas contas a receber
+ * (lib/status-financeiro: a mesma regra do selo), sem ler todos os clientes (varredura VEL-07). A tela oferece só
+ * "Só inadimplentes" (anotação do Edione: o status aparece só como aviso de inadimplente); ?status= dos links antigos
+ * continua valendo.
+ */
 export function whereClientes(empresaId: string, sp: SP) {
-  const statusFiltro = (["SEM_HISTORICO", "ADIMPLENTE", "INADIMPLENTE"] as const).find((s) => s === sp.status);
-  // Por padrão lista apenas ativos; com "Mostrar inativos" inclui os inativos também.
-  const where: any = { empresaId, ...(sp.inativos === "1" ? {} : { ativo: true }) };
+  const statusFiltro = sp.inadimplentes === "1" ? "INADIMPLENTE" as const
+    : (["SEM_HISTORICO", "ADIMPLENTE", "INADIMPLENTE"] as const).find((s) => s === sp.status);
+  // Por padrão lista só os ativos; "Mostrar inativos" mostra só os inativos (anotação do Edione)
+  const where: any = { empresaId, ativo: sp.inativos !== "1" };
+  if (statusFiltro) Object.assign(where, whereStatusFinanceiroCliente(statusFiltro));
   if (sp.busca) {
     where.OR = [
       { nome: { contains: sp.busca, mode: "insensitive" } },
@@ -137,7 +145,7 @@ export function whereClientes(empresaId: string, sp: SP) {
     ];
   }
   if (sp.segmento) where.segmento = sp.segmento;
-  return { where, statusFiltro };
+  return { where };
 }
 
 /** Status gravado antigo na URL → etapa do ciclo (links antigos continuam funcionando) */

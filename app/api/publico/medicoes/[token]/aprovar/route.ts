@@ -2,16 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { aprovacaoMedicaoSchema } from "@/lib/validations";
 import { aprovarMedicao } from "@/lib/faturamento/aprovar-medicao-server";
+import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const parsed = aprovacaoMedicaoSchema.safeParse(await req.json());
-  if (!parsed.success) {
-    return NextResponse.json(
-      { erro: "Dados de aprovação inválidos", detalhes: parsed.error.flatten() },
-      { status: 400 }
-    );
-  }
+  const parsed = aprovacaoMedicaoSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return erroValidacaoPublica(parsed.error, "Dados de aprovação inválidos");
 
   const medicao = await prisma.medicao.findUnique({
     where: { tokenPublico: token },

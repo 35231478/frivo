@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Fornecedores" };
 export default function FornecedoresPage() {
   return (
     <div>
-      <PageHeader title="Fornecedores" description="Quem a empresa paga: ligado às contas a pagar" backHref="/financeiro/contas-pagar" />
+      <PageHeader title="Fornecedores" dica="Quem a empresa paga: cada conta a pagar se liga a um fornecedor."backHref="/financeiro/contas-pagar" />
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
         <FornecedoresTela />
       </div>
