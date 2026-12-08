@@ -7,7 +7,7 @@
  * fim (as páginas do PDF dela, ou a imagem numa página); se o total passar do limite de resposta da
  * hospedagem, o documento sai sem o arquivo e diz que a ART segue em arquivo separado.
  */
-import { PDFDocument, StandardFonts, type PDFImage, type RGB } from "pdf-lib";
+import { PDFDocument, StandardFonts, type PDFFont, type PDFImage, type RGB } from "pdf-lib";
 import { acento, status } from "@/lib/ui/tokens";
 import { identificarTipo } from "@/lib/anexos";
 import { rotuloMes, type ModeloDocumento } from "@/lib/pmoc-documento";
@@ -62,22 +62,34 @@ export async function embutirLogo(doc: PDFDocument, logo: string | null): Promis
 
 function capa(d: Desenho, m: ModeloDocumento, logo: PDFImage | null) {
   d.novaPagina();
-  // Faixa do topo, por cima do cabeçalho corrido
-  d.caixa(0, 0, d.largura, 190, C.acento);
-  let x = MARGEM;
+  // DOC-09: o timbre dos outros documentos (logo e empresa à esquerda; à direita o documento e "Emitido em"; o filete na
+  // cor da casa e o título no centro, em caixa alta), no lugar da faixa colorida cheia. Cobre o cabeçalho corrido.
+  d.caixa(0, 0, d.largura, 44, C.branco);
+  const topo = 34, direita = 130;
+  let x = MARGEM, alturaTimbre = 0;
   if (logo) {
-    const escala = Math.min(120 / logo.width, 48 / logo.height);
+    const escala = Math.min(110 / logo.width, 56 / logo.height);
     const w = logo.width * escala, h = logo.height * escala;
-    d.caixa(MARGEM, 34, w + 16, h + 16, C.branco);
-    d.pagina.drawImage(logo, { x: MARGEM + 8, y: d.altura - 42 - h, width: w, height: h });
-    x = MARGEM + w + 30;
+    d.pagina.drawImage(logo, { x: MARGEM, y: d.altura - topo - h, width: w, height: h });
+    x = MARGEM + w + 14;
+    alturaTimbre = h;
   }
-  d.escrever(d.caber(m.empresa.nome, d.largura - x - MARGEM, 13, d.negrito), x, 44, { tamanho: 13, fonte: d.negrito, cor: C.branco });
-  m.empresa.linhas.slice(0, 2).forEach((l, i) => d.escrever(d.caber(l, d.largura - x - MARGEM, 8.5), x, 62 + i * 12, { tamanho: 8.5, cor: C.branco }));
-  d.escrever("PMOC", MARGEM, 116, { tamanho: 34, fonte: d.negrito, cor: C.branco });
-  d.escrever("Plano de Manutenção, Operação e Controle", MARGEM, 158, { tamanho: 12, cor: C.branco });
+  const largura = d.largura - x - MARGEM - direita;
+  d.escrever(d.caber(m.empresa.nome, largura, 13, d.negrito), x, topo, { tamanho: 13, fonte: d.negrito });
+  const linhas = m.empresa.linhas.slice(0, 3);
+  linhas.forEach((l, i) => d.escrever(d.caber(l, largura, 8), x, topo + 19 + i * 11, { tamanho: 8, cor: C.apoio }));
+  alturaTimbre = Math.max(alturaTimbre, 19 + linhas.length * 11);
+  const aDireita = (texto: string, y: number, tamanho: number, op: { fonte?: PDFFont; cor?: RGB } = {}) =>
+    d.escrever(texto, d.largura - MARGEM - (op.fonte ?? d.normal).widthOfTextAtSize(d.limpo(texto), tamanho), y, { tamanho, ...op });
+  aDireita("DOCUMENTO", topo, 7.5, { cor: C.apoio });
+  aDireita("PMOC", topo + 11, 18, { fonte: d.negrito, cor: C.acento });
+  aDireita(`Emitido em ${d.m.geradoEm}`, topo + 34, 8, { cor: C.apoio });
+  const filete = topo + Math.max(alturaTimbre, 46) + 12;
+  d.reta(MARGEM, filete, d.largura - MARGEM, filete, C.acento, 1.5);
+  const titulo = "PLANO DE MANUTENÇÃO, OPERAÇÃO E CONTROLE";
+  d.escrever(titulo, (d.largura - d.negrito.widthOfTextAtSize(d.limpo(titulo), 12)) / 2, filete + 18, { tamanho: 12, fonte: d.negrito });
 
-  d.y = 226;
+  d.y = filete + 56;
   d.paragrafo(m.nome, { tamanho: 20, fonte: d.negrito, entrelinha: 26, depois: 6 });
   // Situação: pílula com a cor do status
   const tom = m.status === "VIGENTE" ? { f: C.okClaro, l: C.ok } : m.status === "EXPIRADO" ? { f: C.atrasadoClaro, l: C.atrasado } : { f: C.previstoClaro, l: C.previsto };
