@@ -53,7 +53,8 @@ export function ContaPagarForm({ initialData }: { initialData?: any }) {
   const [form, setForm] = useState({
     fornecedorId: initialData?.fornecedorId ?? "",
     descricao: initialData?.descricao ?? "",
-    valorTotal: initialData?.valorTotal != null ? String(initialData.valorTotal) : "",
+    // FIN-37: na edição o valor vem com as duas casas ("2900.00"), como o "0,00" da criação
+    valorTotal: initialData?.valorTotal != null ? Number(initialData.valorTotal).toFixed(2) : "",
     dataVencimento: initialData?.dataVencimento ? String(initialData.dataVencimento).slice(0, 10) : "",
     formaPagamento: initialData?.formaPagamento ?? "",
     banco: initialData?.banco ?? "",
@@ -231,9 +232,11 @@ export function ContaPagarForm({ initialData }: { initialData?: any }) {
           <FormField label="Fornecedor" required>
             {/* Só ativos para nova escolha; o fornecedor atual segue visível mesmo inativo (“(inativo)”) */}
             <SeletorCadastro entidade="fornecedores" valor={form.fornecedorId} vazio={textoAntigo ? "Escolha o fornecedor…" : "Selecione o fornecedor…"} editavel onChange={(v) => upd("fornecedorId", v)} />
+            {/* FIN-38: o aviso curto; o nome que veio da conta antiga vai na (i) */}
             {textoAntigo && !form.fornecedorId && (
-              <p className="text-xs text-atencao-texto mt-1" data-fornecedor-antigo>
-                Fornecedor antigo: “{textoAntigo}”{initialData?.fornecedorCnpj ? ` (${initialData.fornecedorCnpj})` : ""} — sem cadastro. Escolha o fornecedor para ligar esta conta.
+              <p className="text-xs text-atencao-texto mt-1 inline-flex items-center gap-1" data-fornecedor-antigo>
+                Sem cadastro: escolha o fornecedor
+                <Dica rotulo="Fornecedor da conta antiga" texto={`A conta veio com “${textoAntigo}”${initialData?.fornecedorCnpj ? ` (${initialData.fornecedorCnpj})` : ""}, que não está nos fornecedores cadastrados.`} />
               </p>
             )}
             {/* Fornecedor novo? "+ Novo fornecedor…" no próprio seletor cria sem sair da tela */}
@@ -303,12 +306,12 @@ export function ContaPagarForm({ initialData }: { initialData?: any }) {
         {/* A REPETIÇÃO mora dentro da conta: ligando aqui, a conta passa a se repetir sozinha.
             Só na conta nova — a que já existe se repete pela ficha dela ("Tornar recorrente"). */}
         {!isEditing && (
-          <FormSection title="Repetição">
+          <FormSection title="Repetir">
             <label className="flex items-center gap-2 cursor-pointer" data-toggle-recorrente>
               <input type="checkbox" className="shrink-0" checked={recorrente} onChange={(e) => setRecorrente(e.target.checked)} />
               <span className="text-sm font-medium text-ink inline-flex items-center gap-1.5">
-                <Repeat className="w-4 h-4 text-primary-600" /> Repetir lançamento?
-                <Dica texto={AJUDA_REPETIR} rotulo="Repetir lançamento" />
+                <Repeat className="w-4 h-4 text-primary-600" /> Repetir esta conta
+                <Dica texto={AJUDA_REPETIR} rotulo="Repetir esta conta" />
               </span>
             </label>
             {recorrente && (

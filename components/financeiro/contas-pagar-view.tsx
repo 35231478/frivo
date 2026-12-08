@@ -227,7 +227,7 @@ function ContasPagarCorpo({
             <select {...sel("origem")} aria-label="Origem">
               <option value="">Todas</option>
               <option value="MANUAL">Manual</option>
-              <option value="RECORRENTE">Despesa recorrente</option>
+              <option value="RECORRENTE">Recorrente</option>
               <option value="PEDIDO">Pedido de compra</option>
               <option value="NF">Nota de compra (NF)</option>
             </select>

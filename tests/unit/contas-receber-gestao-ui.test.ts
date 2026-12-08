@@ -381,8 +381,8 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect($("[data-card=PERDA]")).toBeNull();
     expect($("[data-link-perdas]")).toBeNull();
     const vencidos = $("[data-card=VENCIDO]")!;
-    expect(txt(vencidos)).toMatch(/^Vencidos.*R\$\s?400,00.*1 cobrança$/);
-    expect(txt($("[data-card=TOTAL]"))).toMatch(/Total do período.*R\$\s?2\.500,00.*5 cobranças$/);
+    expect(txt(vencidos)).toMatch(/^Vencidos.*R\$\s?400,00.*1 conta$/);
+    expect(txt($("[data-card=TOTAL]"))).toMatch(/Total do período.*R\$\s?2\.500,00.*5 contas$/);
     // ⓘ fora do botão do card (botão dentro de botão quebra a hidratação — React #418)
     expect($("[data-card=A_VENCER] [data-dica]")).toBeNull();
     expect($("[data-card-caixa=A_VENCER] [data-dica]")).not.toBeNull();

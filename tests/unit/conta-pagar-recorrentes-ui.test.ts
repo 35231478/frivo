@@ -115,7 +115,7 @@ async function montar(el: React.ReactElement, permissoes: Permissoes = permissoe
 
 /* ───────── Nova conta a pagar: o toggle ───────── */
 
-describe("Nova conta a pagar: 'Repetir lançamento?'", () => {
+describe("Nova conta a pagar: 'Repetir esta conta'", () => {
   const form = async (initialData?: object) => {
     const { ContaPagarForm } = await import("@/components/financeiro/conta-pagar-form");
     await montar(createElement(ContaPagarForm, { initialData }));
@@ -405,21 +405,24 @@ describe("Repetir o lançamento de uma conta que já existe", () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
     await montar(createElement(ContaPagarAcoes, { conta, menu: true }));
     await clicar("button[aria-label^='Ações']");
-    expect(texto($("[role=menu]") ?? document.body)).toContain("Repetir lançamento");
+    // FIN-39: um nome só, "Repetir esta conta" (sem "lançamento", sem interrogação)
+    expect(texto($("[role=menu]") ?? document.body)).toContain("Repetir esta conta");
 
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await montar(createElement(ContaPagarAcoes, { conta: { ...conta, recorrenciaId: "r1" }, menu: true }));
     await clicar("button[aria-label^='Ações']");
     // a que já se repete não oferece de novo, e não há tela de regras para onde mandar
-    expect(texto($("[role=menu]") ?? document.body)).not.toContain("Repetir lançamento");
+    expect(texto($("[role=menu]") ?? document.body)).not.toContain("Repetir esta conta");
   });
 
   it("a conta não é recriada: o diálogo diz isso e a rota recebe a regra", async () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
     await montar(createElement(ContaPagarAcoes, { conta, menu: true }));
     await clicar("button[aria-label^='Ações']");
-    await clicarBotao("Repetir lançamento");
-    expect(texto($("[data-aviso-tornar]"))).toContain("mesmo número, mesmos pagamentos, mesmo histórico");
+    await clicarBotao("Repetir esta conta");
+    // FIN-09b: a frase curta à vista; "mesmo número, mesmos pagamentos…" na (i), que fica no DOM fechada
+    expect(texto($("[data-aviso-tornar]"))).toContain("As próximas nascem a partir da conta");
+    expect(document.body.textContent).toContain("mesmo número, mesmos pagamentos, mesmo histórico");
     // a descrição e o valor da conta já viajam com ela (a prévia mostra os dois)
     await clicar("[data-abrir-previa]");
     const primeira = texto($("[data-previa-linha]"));
@@ -438,7 +441,7 @@ describe("Repetir o lançamento de uma conta que já existe", () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
     await montar(createElement(ContaPagarAcoes, { conta, menu: true }), { financeiro: { visualizar: true } } as Permissoes);
     await clicar("button[aria-label^='Ações']");
-    expect(texto($("[role=menu]") ?? document.body)).not.toContain("Repetir lançamento");
+    expect(texto($("[role=menu]") ?? document.body)).not.toContain("Repetir esta conta");
   });
 
   it("cancelar uma conta que se repete pergunta ATÉ ONDE, e 'esta e as próximas' encerra a repetição", async () => {

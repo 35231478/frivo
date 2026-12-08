@@ -132,7 +132,7 @@ describe("toda gravação confirma por toast", () => {
     // com alcance "esta e as próximas", que diz quantas ocorrências foram junto
     expect(ler(FORM)).toMatch(/: salva\?\.numero \? `Conta \$\{salva\.numero\} \$\{fim\}\.`/);
     expect(ler(FORM)).toMatch(/A regra e \$\{outras\} \$\{plural\} em aberto acompanharam\./);
-    expect(ler(COBRANCA_FORM)).toMatch(/toast\(parcelado \? "Cobrança criada em parcelas\." : "Cobrança criada\."\)/);
+    expect(ler(COBRANCA_FORM)).toMatch(/toast\(parcelado \? "Conta a receber criada em parcelas\." : "Conta a receber criada\."\)/);
   });
 });
 

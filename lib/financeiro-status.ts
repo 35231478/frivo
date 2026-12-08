@@ -15,7 +15,8 @@ export interface StatusVisual {
 
 const CLASSES: Record<string, string> = {
   PREVISTO: "bg-primary-50 text-primary-700",
-  A_VENCER: "bg-success-50 text-success-700",
+  // FIN-03: em aberto no prazo é neutro; o verde fica só para a conta quitada (PAGO), que se distingue de longe
+  A_VENCER: "bg-surface-alt text-ink ring-1 ring-inset ring-surface-border",
   VENCE_HOJE: "bg-atencao-claro text-atencao-texto",
   VENCIDO: "bg-atrasado-claro text-atrasado-texto",
   PAGO: "bg-success-100 text-success-700",

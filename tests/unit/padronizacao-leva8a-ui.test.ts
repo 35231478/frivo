@@ -156,10 +156,11 @@ describe("cancelar: pede o motivo e respeita a resposta do servidor", () => {
     expect(nav.refresh).toHaveBeenCalled();
   });
 
-  it("o modal diz o que acontece (fica no histórico; o que foi pago não é desfeito)", async () => {
+  it("o modal pergunta; o que acontece (fica no histórico; o que foi pago não é desfeito) fica na (i) (FIN-09b)", async () => {
     await montar(permissoesTotais());
     await maisAcoes(); await clicar(itemDoMenu("cancelar"));
-    const t = txt(doc("[data-cancelar-conta-avulsa]"));
+    expect(txt(doc("[data-cancelar-conta-avulsa]"))).toContain("Cancelar a conta CP-2026-0118?");
+    const t = document.body.textContent ?? "";
     expect(t).toContain("fica no histórico como cancelada");
     expect(t).toContain("O que já foi pago não é desfeito");
     expect(avisos.confirmar).not.toHaveBeenCalled();

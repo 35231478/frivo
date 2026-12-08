@@ -65,7 +65,7 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
   const invEnc = marcadas.length ? motivoEncargosInvalidos(saldo, enc) : null;
   const planoFinal: ParcelaPlano[] = parcelado ? plano : [{ vencimento, valor: total }];
   const invPlano = parcelado ? motivoPlano : motivoPlanoRenegociacao(total, planoFinal);
-  const invalido = !marcadas.length ? "Escolha pelo menos uma cobrança." : invEnc ?? invPlano;
+  const invalido = !marcadas.length ? "Escolha pelo menos uma conta." : invEnc ?? invPlano;
 
   const alternar = (id: string) => setEscolhidas((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
@@ -97,19 +97,19 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
     <div className="space-y-4" data-renegociar>
       {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-conta>{erro}</div>}
       <p className="text-sm text-ink-muted">
-        <strong className="text-ink">{clienteNome}</strong> · escolha as cobranças. Só o que falta de cada uma entra.
-        {" "}<Dica rotulo="Renegociar" texto="As cobranças escolhidas viram uma conta nova (à vista ou parcelada) e ficam como “Renegociada”. O que já foi recebido nelas continua recebido. Juros e multa são receita financeira; o desconto é desconto concedido — não entram no faturamento." />
+        <strong className="text-ink">{clienteNome}</strong> · escolha as contas. Só o que falta de cada uma entra.
+        {" "}<Dica rotulo="Renegociar" texto="As contas escolhidas viram uma conta nova (à vista ou parcelada) e ficam como “Renegociada”. O que já foi recebido nelas continua recebido. Juros e multa são receita financeira; o desconto é desconto concedido — não entram no faturamento." />
       </p>
 
-      {lista === null ? <p className="text-sm text-ink-muted" data-carregando-renegociaveis>Carregando cobranças…</p> : lista.length === 0 ? (
-        <p className="text-sm text-ink-muted" data-sem-renegociaveis>Nenhuma cobrança em aberto deste cliente.</p>
+      {lista === null ? <p className="text-sm text-ink-muted" data-carregando-renegociaveis>Carregando contas…</p> : lista.length === 0 ? (
+        <p className="text-sm text-ink-muted" data-sem-renegociaveis>Nenhuma conta em aberto deste cliente.</p>
       ) : (
         <div className="border border-surface-border rounded-lg overflow-hidden max-h-64 overflow-y-auto">
           <table className={cn(PLANILHA.tabela, "table-fixed")} data-tabela-renegociaveis>
             <thead className="sticky top-0">
               <tr className={PLANILHA.cabecalho}>
                 <th scope="col" className={cn(PLANILHA.th, "w-8")}><span className="sr-only">Escolher</span></th>
-                <th scope="col" className={cn(PLANILHA.th, "text-left")}>Cobrança</th>
+                <th scope="col" className={cn(PLANILHA.th, "text-left")}>Conta</th>
                 <th scope="col" className={cn(PLANILHA.th, "text-left w-[5.5rem] hidden sm:table-cell")}>Vencimento</th>
                 <th scope="col" className={cn(PLANILHA.th, "text-right w-[6.5rem] hidden sm:table-cell")}>Recebido (R$)</th>
                 <th scope="col" className={cn(PLANILHA.th, "text-right w-[6.5rem]")}>Falta (R$)</th>
@@ -144,7 +144,7 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
       <FormGrid>
         <FormField label="Desconto (R$)"><Input type="number" step="0.01" min="0" value={desconto} onChange={(e) => setDesconto(e.target.value)} placeholder="0,00" aria-label="Desconto" /></FormField>
         <dl className="bg-surface-alt rounded-lg p-3 text-sm space-y-0.5 self-end" data-resumo-renegociacao>
-          {linhaResumo(`Saldo de ${marcadas.length} ${marcadas.length === 1 ? "cobrança" : "cobranças"}`, saldo, "", false, "saldo")}
+          {linhaResumo(`Saldo de ${marcadas.length} ${marcadas.length === 1 ? "conta" : "contas"}`, saldo, "", false, "saldo")}
           {enc.juros > 0 && linhaResumo("Juros", enc.juros, "+ ", false, "juros")}
           {enc.multa > 0 && linhaResumo("Multa", enc.multa, "+ ", false, "multa")}
           {enc.desconto > 0 && linhaResumo("Desconto", enc.desconto, "− ", false, "desconto")}
@@ -166,13 +166,13 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
       {parcelado
         ? (total > 0 && marcadas.length
           ? <EditorParcelas total={total} primeiroVencimento={vencimento} onChange={(p, m) => { setPlano(p); setMotivoPlano(m); }} />
-          : <p className="text-sm text-ink-muted" data-parcelar-sem-valor>Escolha as cobranças para dividir o total.</p>)
+          : <p className="text-sm text-ink-muted" data-parcelar-sem-valor>Escolha as contas para dividir o total.</p>)
         : <FormGrid><FormField label="Vencimento" required><InputData value={vencimento} onChange={setVencimento} aria-label="Vencimento" /></FormField></FormGrid>}
 
       <FormGrid>
         <FormField label="Forma de pagamento">
           <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label="Forma de pagamento">
-            <option value="">A mesma das cobranças</option>
+            <option value="">A mesma das contas</option>
             {Object.entries(LABELS_FORMA_PAGAMENTO).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </Select>
         </FormField>

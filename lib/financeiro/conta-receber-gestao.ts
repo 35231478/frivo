@@ -120,7 +120,7 @@ export function travasDaConta(c: ContaGestao): { valor: string | null; venciment
   }
   if (temRecebimento(c)) return { valor: "Já tem recebimento: o valor não muda.", vencimento: null };
   if (c.lancamentoId) return { valor: "Parcela: o valor vem do parcelamento.", vencimento: null };
-  if (c.renegociacao) return { valor: "Renegociação: o valor vem das cobranças renegociadas.", vencimento: null };
+  if (c.renegociacao) return { valor: "Renegociação: o valor vem das contas renegociadas.", vencimento: null };
   return { valor: temDocumentoFiscal(c.notas) ? "Valor da nota fiscal emitida." : null, vencimento: null };
 }
 
@@ -132,7 +132,7 @@ export function motivoNaoTrocarCliente(c: ContaGestao): string | null {
   if (temDocumentoFiscal(c.notas)) return "Nota fiscal emitida para este cliente.";
   if (c.status === "PERDA") return MSG_PERDA;
   if (c.status === "RENEGOCIADO") return MSG_RENEGOCIADA;
-  if (c.renegociacao) return "O cliente vem das cobranças renegociadas.";
+  if (c.renegociacao) return "O cliente vem das contas renegociadas.";
   if (quitada(c.status)) return c.status === "RECEBIDO" ? "Conta recebida." : "Conta cancelada.";
   return null;
 }
