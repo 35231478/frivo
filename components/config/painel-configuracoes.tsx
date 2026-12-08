@@ -131,8 +131,8 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
             enterKeyHint="search"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar configuração"
-            aria-label="Buscar configuração"
+            placeholder="Pesquisar configuração"
+            aria-label="Pesquisar configuração"
             data-busca-config
             className="pl-9 pr-9"
           />
