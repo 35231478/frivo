@@ -42,6 +42,7 @@ describe("as telas de agendar do escritório não oferecem mais o dia sem horár
   it.each(TELAS)("%s: sem permiteSemHorario e com a hora padrão da empresa", (f) => {
     const src = ler(f);
     expect(src).not.toMatch(/permiteSemHorario/);
-    expect(src).toContain("useHoraPadraoAgenda()");
+    // Com ou sem o "ativo" (a modal só busca a hora quando abre)
+    expect(src).toMatch(/useHoraPadraoAgenda\((aberto)?\)/);
   });
 });
