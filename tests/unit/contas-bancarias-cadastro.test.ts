@@ -63,7 +63,7 @@ describe("Contas bancárias — gaveta e tela", () => {
     expect(motivoExcluirNaTela(null)).toBeNull();
     expect(motivoExcluirNaTela({ movimentos: 0, boleto: null })).toBeNull();
     expect(motivoExcluirNaTela({ movimentos: 3, boleto: null })).toMatch(/^Excluir bloqueado: há cobranças ou recebimentos nesta conta\. Inative/);
-    expect(motivoExcluirNaTela({ movimentos: 0, boleto: { texto: "Ligada" } })).toMatch(/desligue “Emite boleto” antes/);
+    expect(motivoExcluirNaTela({ movimentos: 0, boleto: { texto: "Ligada" } })).toMatch(/o boleto cai nesta conta\. Desligue “Emite boleto” antes/);
   });
 
   it("a gaveta: banco da lista com busca, Emite boleto só para quem configura o banco e só Inter; segredo nenhum", () => {
@@ -77,7 +77,7 @@ describe("Contas bancárias — gaveta e tela", () => {
 
   it("a tela: situação do boleto, saldo e o total das ativas; a cobrança nova vem com a conta padrão", () => {
     const tela = ler("components/cadastros/telas/contas-bancarias.tsx");
-    expect(tela).toMatch(/col === "boleto"\) return c\.boleto \? <StatusPill tom=\{c\.boleto\.tom\}/);
+    expect(tela).toMatch(/col === "boleto"\) return c\.boleto \? <StatusPill tom=\{c\.boleto\.tom\} tamanho="sm" className="whitespace-normal">/);
     expect(tela).toMatch(/Saldo das contas ativas/);
     expect(ler("app/(dashboard)/financeiro/contas-receber/nova/page.tsx")).toMatch(/<CobrancaForm contaPadraoId=\{await contaPadraoDaEmpresa\(u\.empresaId\)\} \/>/);
     expect(ler("components/financeiro/cobranca-form.tsx")).toMatch(/useState\(contaPadraoId \?\? ""\)/);

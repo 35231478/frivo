@@ -828,7 +828,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ],
     colunas: [
       { key: "nome", label: "Conta", ordenar: "nome" }, { key: "banco", label: "Banco", ordenar: "codigoBanco" },
-      { key: "agconta", label: "Agência / conta" }, { key: "boleto", label: "Boleto" }, { key: "saldo", label: "Saldo" },
+      { key: "agconta", label: "Agência / conta" }, { key: "boleto", label: "Boleto", larga: true }, { key: "saldo", label: "Saldo", formato: "moeda" },
     ],
     // Nome único na empresa (sem diferença de maiúsculas), uma padrão por empresa e o nome do banco pelo código: em
     // especificos.ts. "banco" (texto livre) segue aceito para quem grava pela API; com o código, vira o nome da lista.

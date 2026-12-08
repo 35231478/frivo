@@ -60,7 +60,7 @@ export function ContasBancariasTela({ saldoAtivas }: { saldoAtivas: number }) {
         );
         if (col === "banco") return bancoDaConta({ codigoBanco: c.codigoBanco as string | null, banco: c.banco as string | null }) || "—";
         if (col === "agconta") return [c.agencia, c.conta].filter(Boolean).join(" / ") || "—";
-        if (col === "boleto") return c.boleto ? <StatusPill tom={c.boleto.tom} tamanho="sm">{c.boleto.texto}</StatusPill> : <span className="text-ink-muted">Não emite</span>;
+        if (col === "boleto") return c.boleto ? <StatusPill tom={c.boleto.tom} tamanho="sm" className="whitespace-normal">{c.boleto.texto}</StatusPill> : <span className="text-ink-muted">Não emite</span>;
         if (col === "saldo") return <span className="tabular-nums whitespace-nowrap">{typeof c.saldo === "number" ? formatarMoeda(c.saldo) : "—"}</span>;
         return undefined;
       }}

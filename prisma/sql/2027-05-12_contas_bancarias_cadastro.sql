@@ -20,7 +20,7 @@ ALTER TABLE "contas_bancarias" ADD COLUMN IF NOT EXISTS "padrao" BOOLEAN NOT NUL
 ALTER TABLE "integracoes_inter" ADD COLUMN IF NOT EXISTS "conta_bancaria_id" TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS "integracoes_inter_conta_bancaria_id_key" ON "integracoes_inter"("conta_bancaria_id");
 DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'integracoes_inter_conta_bancaria_id_fkey') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'integracoes_inter_conta_bancaria_id_fkey' AND conrelid = '"integracoes_inter"'::regclass) THEN
     ALTER TABLE "integracoes_inter" ADD CONSTRAINT "integracoes_inter_conta_bancaria_id_fkey"
       FOREIGN KEY ("conta_bancaria_id") REFERENCES "contas_bancarias"("id") ON DELETE SET NULL ON UPDATE CASCADE;
   END IF;
