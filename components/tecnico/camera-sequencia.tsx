@@ -10,6 +10,7 @@ import { useTecnico } from "@/components/tecnico/contexto";
 import { BotaoFoto, processarFoto, type MarcaFoto } from "@/components/tecnico/captura";
 import { abrirCamera, causaSemCamera, pararCamera } from "@/lib/qr/leitor";
 import { TelaCheia } from "@/components/tecnico/tela-cheia";
+import { Obturador } from "@/components/tecnico/obturador";
 import { anguloDaTela, giroEfetivo, pedirMovimento, quadroEmPe, useGiroDoAparelho } from "@/lib/tecnico/orientacao-foto";
 
 /**
@@ -159,10 +160,7 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
         {passo.varias && noPasso > 0 ? (
           <span className="justify-self-start text-sm font-semibold tabular-nums px-2" data-fotos-passo role="status">{textoFotos(noPasso)}</span>
         ) : <span />}
-        <button type="button" onClick={disparar} disabled={fase !== "pronta" || salvando || cheia} aria-label={`Fotografar: ${passo.rotulo}`} data-disparar
-          className="w-20 h-20 rounded-full border-4 border-white bg-white/20 active:bg-white/40 disabled:opacity-40 inline-flex items-center justify-center">
-          {salvando ? <Loader2 className="w-7 h-7 animate-spin" /> : <Camera className="w-7 h-7" />}
-        </button>
+        <Obturador onClick={disparar} desabilitado={fase !== "pronta" || salvando || cheia} rotulo={`Fotografar: ${passo.rotulo}`} salvando={salvando} data-disparar />
         {!ultimo ? (
           // Passo com fotos tiradas: "Próxima"; sem foto ainda: "Pular"
           <button type="button" onClick={avancar} data-pular-passo data-proximo-passo={noPasso > 0 || undefined} className={cn("justify-self-end inline-flex items-center gap-1 text-sm font-semibold touch-target px-2")}>
