@@ -10,28 +10,15 @@ import { useTecnico } from "@/components/tecnico/contexto";
 import { BotaoFoto, processarFoto, type MarcaFoto } from "@/components/tecnico/captura";
 import { abrirCamera, causaSemCamera, lerQrDaFoto, lerQrDoCanvas, pararCamera } from "@/lib/qr/leitor";
 import { TelaCheia } from "@/components/tecnico/tela-cheia";
+import { Obturador } from "@/components/tecnico/obturador";
 import { dataUrlParaArquivo } from "@/lib/imagem-cliente";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
-import { EVENTO_RAPIDA, guardaDo } from "@/lib/tecnico/offline/rapida";
-import { SESSAO_VAZIA, agrupar, identificar, type Momento, type SessaoRapida } from "@/lib/tecnico/camera-rapida";
+import { agrupar, identificar, type Momento } from "@/lib/tecnico/camera-rapida";
 import { anguloDaTela, giroEfetivo, quadroEmPe, useGiroDoAparelho } from "@/lib/tecnico/orientacao-foto";
 
-/** A guarda da câmera rápida desta atividade (fotos ainda sem equipamento), relida a cada mudança. */
-export function useRapida(atividadeId: string) {
-  const { motor } = useTecnico();
-  const guarda = useMemo(() => (motor ? guardaDo(motor.banco) : null), [motor]);
-  const [sessao, setSessao] = useState<SessaoRapida>(SESSAO_VAZIA);
-  const [carregada, setCarregada] = useState(false);
-  useEffect(() => {
-    if (!guarda) return;
-    let vivo = true;
-    const ler = () => { void guarda.sessao(atividadeId).then((s) => { if (vivo) { setSessao(s); setCarregada(true); } }); };
-    ler();
-    window.addEventListener(EVENTO_RAPIDA, ler);
-    return () => { vivo = false; window.removeEventListener(EVENTO_RAPIDA, ler); };
-  }, [guarda, atividadeId]);
-  return { guarda, sessao, carregada };
-}
+// A guarda da sessão mora em use-rapida (a tela da OS lê sempre; esta câmera só carrega ao abrir)
+import { useRapida } from "@/components/tecnico/use-rapida";
+export { useRapida };
 
 interface Miniatura { id: string; src: string; estado: "processando" | "pronta" | "falhou"; qr: boolean }
 
@@ -212,10 +199,8 @@ export function CameraRapida({ atividadeId, marca, resolverQr, nomeDoEquipamento
                 className={cn("rounded-full px-3 text-sm font-semibold touch-target", momento === m.id ? "bg-white text-ink" : "text-white")}>{m.rotulo}</button>
             ))}
           </div>
-          <button type="button" onClick={disparar} disabled={fase !== "pronta"} aria-label={`Fotografar (${momento === "ANTES" ? "antes" : "depois"})`} data-rapida-disparo
-            className="w-[76px] h-[76px] rounded-full border-4 border-white flex items-center justify-center disabled:opacity-40 active:scale-95 transition-transform">
-            <span className="w-[60px] h-[60px] rounded-full bg-white" />
-          </button>
+          {/* g3-47: o mesmo obturador da câmera do equipamento */}
+          <Obturador onClick={disparar} desabilitado={fase !== "pronta"} rotulo={`Fotografar (${momento === "ANTES" ? "antes" : "depois"})`} data-rapida-disparo />
           <button type="button" onClick={pronto} disabled={saindo} data-rapida-pronto
             className="justify-self-end rounded-full bg-white text-ink px-4 text-sm font-bold inline-flex items-center gap-1.5 touch-target disabled:opacity-70">
             {/* g3-47: a mesma palavra da câmera do equipamento */}

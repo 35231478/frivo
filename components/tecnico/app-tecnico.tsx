@@ -20,15 +20,13 @@ import { FaixaLocalizacao, IndicadorLocalizacao } from "@/components/tecnico/ind
 import { ProvedorTecnico, irPara, useTecnico, useVista, voltarPara, type UsuarioApp, type Vista } from "@/components/tecnico/contexto";
 import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { Agenda, MeuDia } from "@/components/tecnico/meu-dia";
-import { VistaOs } from "@/components/tecnico/execucao";
+import dynamic from "next/dynamic";
 import { HostSimultaneas } from "@/components/tecnico/simultaneas";
 import { HostChegada } from "@/components/tecnico/chegada-gps";
 import { VistaFichaEquipamento } from "@/components/tecnico/qr-equipamento";
 import { VistaDespesas } from "@/components/tecnico/despesas";
 import { VistaOQueLevar } from "@/components/tecnico/o-que-levar";
-import { PerfilTecnico } from "@/components/tecnico/perfil";
-import { DesempenhoTecnico } from "@/components/tecnico/desempenho";
-import { SeloNaoLidas, useNaoLidasChat, VistaChat } from "@/components/tecnico/chat";
+import { SeloNaoLidas, useNaoLidasChat } from "@/components/tecnico/chat-nao-lidas";
 import { useAreaVisivel } from "@/components/tecnico/use-area-visivel";
 import { BloqueioLocalizacao, useLocalizacaoObrigatoria } from "@/components/tecnico/localizacao-gate";
 import type { PerfilClient } from "@/components/perfil/perfil-client";
@@ -41,6 +39,19 @@ import { GuiaPrimeiroAcesso, ProvedorPrimeiroAcesso, usePrimeiroAcesso } from "@
 import { guiaAbre, type PrimeiroAcessoServidor } from "@/lib/tecnico/primeiro-acesso";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
+
+/**
+ * Velocidade (varredura g1-09): as vistas que não são o Meu dia nem a Agenda carregam só quando abrem. A tela da OS
+ * (com câmeras, conferência e leitor), o Chat, o Perfil e o Desempenho saem do JS da primeira abertura. Sem sinal
+ * continua abrindo: o app instalado já guarda todos os pedaços do build (o service worker pré-carrega os chunks).
+ */
+function CarregandoVista() {
+  return <div className="flex justify-center py-16" data-vista-carregando aria-busy><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" aria-hidden /></div>;
+}
+const VistaOs = dynamic(() => import("@/components/tecnico/execucao").then((m) => m.VistaOs), { ssr: false, loading: CarregandoVista });
+const VistaChat = dynamic(() => import("@/components/tecnico/chat").then((m) => m.VistaChat), { ssr: false, loading: CarregandoVista });
+const PerfilTecnico = dynamic(() => import("@/components/tecnico/perfil").then((m) => m.PerfilTecnico), { ssr: false, loading: CarregandoVista });
+const DesempenhoTecnico = dynamic(() => import("@/components/tecnico/desempenho").then((m) => m.DesempenhoTecnico), { ssr: false, loading: CarregandoVista });
 
 const NAV = [
   { ver: "dia" as const, rotulo: "Meu dia", Icone: Sun },

@@ -230,7 +230,8 @@ describe("Perfil: o que a empresa não usa não aparece", () => {
 
   it("a página do app manda o que a Loja de Módulos libera (Estoque); nada de checklist para o Perfil", () => {
     const p = ler("app/tecnico/page.tsx");
-    expect(p).toContain('const estoque = await temModulo(u.empresaId, "estoque");');
+    // (g1-08: lida junto com as outras, num Promise.all só)
+    expect(p).toMatch(/\[porteiro, qrcodes, estoque, comMapa, noDesempenho, primeiroAcesso\] = await Promise\.all\(\[[\s\S]*?temModulo\(u\.empresaId, "estoque"\)/);
     expect(p).not.toContain("checklistVeiculo");
   });
 });
