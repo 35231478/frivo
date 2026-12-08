@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
-import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
+import { contatoDoCliente } from "@/lib/clientes/local-server";
 import { prisma } from "@/lib/prisma";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { dadosParciais, unidadeContextoSchema, unidadeSchema } from "@/lib/validations";
@@ -59,6 +60,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   // Não permite reatribuir a unidade a outro cliente nesta rota (evita mover entre clientes/tenants)
   const { clienteId: _clienteId, ...dadosAtualizacao } = parsed.data;
+  // Locais (07/12): o contato responsável é um contato ativo deste cliente
+  if (dadosAtualizacao.contatoResponsavelId && !(await contatoDoCliente(dadosAtualizacao.contatoResponsavelId, existente.clienteId, empresaId)))
+    return erroNoCampo("contatoResponsavelId", "Escolha um contato deste cliente.");
   const atualizado = await prisma.$transaction(async (tx) => {
     // Chegada pelo GPS: o escritório mudou a posição — a origem "chegada pelo app" (quem/quando) deixa de valer
     const u = await tx.unidade.update({ where: { id }, data: { ...dadosAtualizacao, ...origemAoEditarPosicao(existente, dadosAtualizacao) } });

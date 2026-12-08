@@ -38,7 +38,7 @@ export default async function PortalFinanceiro() {
       where: { empresaId: user.empresaId, clienteId: user.clienteId, status: { in: [...STATUS_CONTA_PORTAL] } },
       select: {
         id: true, numero: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, status: true,
-        boletoStatus: true, boletoPdfUrl: true, boletoUrl: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true,
+        boletoId: true, boletoStatus: true, boletoPdfUrl: true, boletoUrl: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true,
         medicao: { select: { boletoUrl: true, boletoCodigoBarras: true } },
       },
       orderBy: { dataVencimento: "asc" },

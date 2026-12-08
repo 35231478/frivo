@@ -1644,6 +1644,8 @@ model ContatoCliente {
   whatsappConversas       WhatsappConversa[]
   /// Leva 05/12 (R2): os relatórios enviados a este contato
   relatoriosRecebidos     RelatorioEnvio[]
+  /// Locais (07/12): os locais em que este contato é o responsável
+  locaisResponsavel       Unidade[]                @relation("UnidadeContatoResponsavel")
 
   @@index([clienteId])
   @@index([empresaId])
@@ -1722,6 +1724,13 @@ model Unidade {
   posicaoPrecisaoM       Float?    @map("posicao_precisao_m")
   telefone     String?
   observacoes  String?
+  /// Locais (anotação do Edione, 07/12): CNPJ do local (filial), com a consulta preenchendo razão social, fantasia e
+  /// endereço vazio; o nome dado ao local não muda. Tudo opcional.
+  cnpj         String?
+  razaoSocial  String?  @map("razao_social")
+  nomeFantasia String?  @map("nome_fantasia")
+  /// O contato do cliente responsável por este local (um dos contatos do cliente); vazio = nenhum
+  contatoResponsavelId String? @map("contato_responsavel_id")
   /// Pedido do cliente nesta unidade: NAO | FATURAR | EXECUTAR; nulo = como o cliente (lib/pedido-cliente/regra)
   exigePedido  String?  @map("exige_pedido")
   ativo        Boolean  @default(true)
@@ -1730,6 +1739,7 @@ model Unidade {
 
   empresa       Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   cliente       Cliente           @relation(fields: [clienteId], references: [id])
+  contatoResponsavel ContatoCliente? @relation("UnidadeContatoResponsavel", fields: [contatoResponsavelId], references: [id], onDelete: SetNull)
   equipamentos  Equipamento[]
   contratos     ContratoUnidade[]
   ordensServico OrdemServico[]
@@ -2672,7 +2682,13 @@ model OrdemServico {
   /// esta OS sem equipamento atendido (quem/quando no histórico). null = trava normal.
   semEquipamentoMotivo     String?            @map("sem_equipamento_motivo")
   origem                   OrigemOS           @default(MANUAL)
-  periodoRecorrencia       String?            @map("periodo_recorrencia")
+  /// QA-24/QA-31: por onde o cliente abriu o chamado (lib/os/abertura.ts): "QR_CODE" (página pública do QR) ou
+  /// "PORTAL" (portal do cliente). Nulo = aberta pela equipe, ou chamado anterior a este campo.
+  canalAbertura            String?            @map("canal_abertura")
+  /// QA-24: o nome de quem pediu (o contato logado ou o nome digitado na página do QR). O criadoPor continua sendo o
+  /// usuário dono técnico do registro; a tela mostra "Aberta por Ana (QR Code)".
+  solicitanteNome          String?            @map("solicitante_nome")
+  periodoRecorrencia      String?            @map("periodo_recorrencia")
   chamadoNumero            String?            @map("chamado_numero")
   contatoOrigemId          String?            @map("contato_origem_id")
   equipamentoId            String?            @map("equipamento_id")

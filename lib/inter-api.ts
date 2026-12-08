@@ -220,6 +220,19 @@ export async function cancelarBoletoInter(empresaId: string, codigoSolicitacao: 
   if (r.status !== 200 && r.status !== 204) throw new Error(`Falha ao cancelar boleto (${r.status}): ${detalheErro(r.json)}`);
 }
 
+/**
+ * Muda o vencimento de uma cobrança ainda não paga, sem cancelar e emitir outra: Cobrança v3,
+ * PATCH .../cobrancas/{codigoSolicitacao} (changelog do Inter de 18/05/2026). O vencimento entra no
+ * código de barras (fator de vencimento): quem chama lê de novo os códigos na consulta.
+ */
+export async function alterarVencimentoBoletoInter(empresaId: string, codigoSolicitacao: string, dataVencimento: string): Promise<void> {
+  const { config } = await carregarConfigInter(empresaId);
+  if (!config) throw new Error("Integração não configurada.");
+  const token = await obterToken(empresaId, config);
+  const r = await requisicao(config, `/cobranca/v3/cobrancas/${codigoSolicitacao}`, { method: "PATCH", token, body: { dataVencimento } });
+  if (r.status !== 200 && r.status !== 204) throw new Error(`Falha ao alterar o vencimento (${r.status}): ${detalheErro(r.json)}`);
+}
+
 /** Baixa o PDF do boleto em base64 (data URL). */
 export async function baixarPdfBoletoInter(empresaId: string, codigoSolicitacao: string): Promise<string> {
   const { config } = await carregarConfigInter(empresaId);

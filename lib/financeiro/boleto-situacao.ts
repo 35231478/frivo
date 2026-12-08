@@ -55,6 +55,15 @@ export const ROTULO_BOLETO: Record<BoletoStatus, string> = {
   VENCIDO: "Vencido",
 };
 
+/** A segunda via do boleto no portal (o PDF vem do banco na hora) */
+export const urlPdfPortal = (contaId: string) => `/api/portal/boletos/${contaId}/pdf`;
+
+/** O PDF que o banco devolve como data URL (data:application/pdf;base64,...) em bytes */
+export function pdfDoDataUrl(dataUrl: string): Buffer {
+  const base64 = dataUrl.startsWith("data:") ? dataUrl.slice(dataUrl.indexOf(",") + 1) : dataUrl;
+  return Buffer.from(base64, "base64");
+}
+
 /** O cliente só pode receber (portal, e-mail, WhatsApp) o código de um boleto que ainda vale */
 export const boletoValeParaPagar = (status: string | null | undefined) => status === "EMITIDO";
 
@@ -63,11 +72,16 @@ export const boletoValeParaPagar = (status: string | null | undefined) => status
  * link/código registrado (na conta ou na fatura). Boleto cancelado, vencido ou pago no banco: nenhum.
  */
 export function boletoParaOCliente(c: {
+  id?: string; boletoId?: string | null;
   boletoStatus: string | null; boletoPdfUrl: string | null; boletoUrl: string | null; boletoLinhaDigitavel: string | null; boletoCodigoBarras: string | null;
   medicao?: { boletoUrl: string | null; boletoCodigoBarras: string | null } | null;
 }): { url: string | null; codigo: string | null } {
   if (c.boletoStatus && !boletoValeParaPagar(c.boletoStatus)) return { url: null, codigo: null };
-  if (c.boletoStatus) return { url: c.boletoPdfUrl ?? c.boletoUrl ?? null, codigo: c.boletoLinhaDigitavel ?? c.boletoCodigoBarras ?? null };
+  if (c.boletoStatus) {
+    // Boleto do banco: o PDF vem do banco na hora, pela rota do portal (a segunda via)
+    const doBanco = c.id && c.boletoId ? urlPdfPortal(c.id) : null;
+    return { url: c.boletoPdfUrl ?? c.boletoUrl ?? doBanco, codigo: c.boletoLinhaDigitavel ?? c.boletoCodigoBarras ?? null };
+  }
   return {
     url: c.boletoPdfUrl ?? c.boletoUrl ?? c.medicao?.boletoUrl ?? null,
     codigo: c.boletoLinhaDigitavel ?? c.boletoCodigoBarras ?? c.medicao?.boletoCodigoBarras ?? null,
