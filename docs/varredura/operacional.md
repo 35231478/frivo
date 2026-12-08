@@ -299,7 +299,7 @@ Os critérios são estes:
   - **Problema:** textos longos de só leitura e de OS inativada (`gaveta-os.tsx:28-29`).
 - **CAL-13** · 2 · Baixa · CORRIGIR
   - **Problema:** "Sem dono: ninguém respondeu ainda" e "Em atendimento: é sua".
-  - **Correção:** "Sem atendente" e "Com você".
+  - **Correção:** "Sem atendente" e "Comigo".
 
 **Pendências, mapa e projetos**
 - **PEN-02** · 5 · Baixa · CORRIGIR
