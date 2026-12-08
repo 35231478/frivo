@@ -307,7 +307,8 @@ function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparaca
         )}
       </section>
       <section className="card p-4 space-y-2" data-bloco-pendencias>
-        <h2 className="text-sm font-semibold text-ink">Pendências</h2>
+        {/* PRJ-07: "Pendências" fica só para a lista da Entrega; aqui é o que falta no cadastro da obra */}
+        <h2 className="text-sm font-semibold text-ink">Cadastro a completar</h2>
         {pend.length ? (
           <ul className="space-y-1">
             {pend.map((t) => (
@@ -316,7 +317,7 @@ function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparaca
               </li>
             ))}
           </ul>
-        ) : <p className="text-sm text-ink-muted" data-sem-pendencias>Nenhuma</p>}
+        ) : <p className="text-sm text-ink-muted" data-sem-pendencias>Cadastro completo</p>}
       </section>
       <section className="card p-4 lg:col-span-2 space-y-2" data-bloco-proximas>
         <h2 className="text-sm font-semibold text-ink">Próximas OS</h2>

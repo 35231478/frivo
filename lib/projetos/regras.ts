@@ -46,7 +46,7 @@ export const LABEL_SITUACAO: Record<Situacao, string> = {
 /** O tom do selo (components/ui/status-pill › TomStatus) */
 export const TOM_SITUACAO: Record<Situacao, "previsto" | "acento" | "atencao" | "ok" | "ok-solido" | "atrasado"> = {
   EM_ORCAMENTO: "previsto", APROVADO: "acento", EM_EXECUCAO: "acento", PAUSADO: "atencao",
-  ENTREGUE: "ok", ENCERRADO: "ok-solido", CANCELADO: "atrasado",
+  ENTREGUE: "ok", ENCERRADO: "ok-solido", CANCELADO: "previsto",
 };
 export const ehSituacao = (s: unknown): s is Situacao => typeof s === "string" && (SITUACOES as readonly string[]).includes(s);
 export const labelSituacao = (s: string) => (ehSituacao(s) ? LABEL_SITUACAO[s] : s);
@@ -363,9 +363,18 @@ export function whereProjetos(empresaId: string, f: FiltrosProjetos, hoje: strin
   return { empresaId, ...(f.inativos ? {} : { ativo: true }), ...(and.length ? { AND: and } : {}) };
 }
 
-export function mensagemListaVazia(f: FiltrosProjetos, podeCriar: boolean): string {
-  const filtrou = f.busca || f.situacao || f.responsavel || f.de || f.ate || f.atrasadas;
-  if (filtrou) return "Nenhum projeto com estes filtros.";
+/** PRJ-03: o teto da aba OS da obra (as mais recentes; a tela avisa quando chega nele) */
+export const LIMITE_OS_DA_OBRA = 500;
+
+/** O rótulo da opção que junta aprovado, em execução e pausado (não confunde com "Em execução") */
+export const ROTULO_EM_ANDAMENTO = "Em andamento (aprovado, em execução ou pausado)";
+
+/** Algum filtro ligado; `outrosFiltros`: os que a página aplica fora do where (medição, alerta). Inativos não conta. */
+export const filtrouProjetos = (f: FiltrosProjetos, outrosFiltros = false) =>
+  !!(f.busca || f.situacao || f.responsavel || f.de || f.ate || f.atrasadas || outrosFiltros);
+
+export function mensagemListaVazia(f: FiltrosProjetos, podeCriar: boolean, outrosFiltros = false): string {
+  if (filtrouProjetos(f, outrosFiltros)) return "Nenhum projeto com estes filtros.";
   return podeCriar ? "Cadastre o primeiro projeto em Novo projeto." : "Nenhum projeto cadastrado.";
 }
 
