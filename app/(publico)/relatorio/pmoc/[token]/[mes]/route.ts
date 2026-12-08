@@ -9,12 +9,13 @@ const indisponivel = () => new Response("Relatório indisponível. Peça um novo
 /**
  * PMOC C4 — link público do relatório mensal (o que vai ao cliente, ao lado do link do documento). Mesmas regras do
  * documento: token longo e aleatório, e só abre com o plano publicado e ativo. O mês tem de ser da vigência e já ter
- * começado; o relatório é gerado na hora, com o que está registrado quando o cliente abre.
+ * começado; o relatório sai com o que está registrado quando o cliente abre (o PDF da mesma versão do conteúdo não é
+ * gerado de novo: DOC-83).
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ token: string; mes: string }> }) {
   const { token, mes } = await params;
   if (!/^[A-Za-z0-9_-]{20,80}$/.test(token)) return indisponivel();
   const r = await gerarRelatorioMensal({ tokenPublico: token }, mes, new Date(), new URL(req.url).origin);
   if (!r.ok || !r.carregado.ativo || r.carregado.status !== "PUBLICADO") return indisponivel();
-  return respostaPdf(r.pdf, true);
+  return respostaPdf(r.pdf, true, req); // DOC-83: com o ETag da versão, quem já tem o arquivo recebe 304
 }
