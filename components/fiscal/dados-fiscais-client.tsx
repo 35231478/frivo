@@ -2,8 +2,9 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, FileKey2, FileUp, FlaskConical, Info, Landmark, Loader2, MapPin, PlugZap, Save, ShieldCheck, X, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileKey2, FileUp, FlaskConical, Landmark, Loader2, MapPin, PlugZap, Save, ShieldCheck, X, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FormField, FormSection } from "@/components/ui/form-field";
@@ -123,26 +124,35 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
           <StatusPill tom={e.dados.ambiente === "PRODUCAO" ? "atrasado" : "atencao"} data-ambiente={e.dados.ambiente}>
             <FlaskConical className="w-3 h-3" /> {LABEL_AMBIENTE[e.dados.ambiente]}
           </StatusPill>
-          <Button variant="secondary" size="sm" className="sm:ml-auto" onClick={testar} disabled={!e.emitente || !!ocupado} loading={ocupado === "testar"} data-testar-conexao>
-            <PlugZap className="w-4 h-4" /> Testar conexão
-          </Button>
+          <span className="sm:ml-auto inline-flex items-center gap-1">
+            {/* FIN-83: sem a empresa cadastrada no emissor não há o que testar; o motivo fica na (i) */}
+            {!e.emitente && <Dica rotulo="Testar conexão" texto="Disponível depois de salvar os dados fiscais com a empresa cadastrada no emissor de NFS-e." />}
+            <Button variant="secondary" size="sm" onClick={testar} disabled={!e.emitente || !!ocupado} loading={ocupado === "testar"} data-testar-conexao>
+              <PlugZap className="w-4 h-4" /> Testar conexão
+            </Button>
+          </span>
         </div>
-        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
-          <div><dt className="text-xs text-ink-muted">Emitente no PlugNotas</dt>
-            <dd className="text-ink" data-emitente>{e.emitente ? `${formatarCpfCnpj(e.emitente.cnpj)} · ${LABEL_AMBIENTE[e.emitente.ambiente]}` : "Ainda não cadastrado"}</dd>
-            {e.emitente?.sincronizadoEm && <dd className="text-xs text-ink-subtle">atualizado em {formatarDataHora(e.emitente.sincronizadoEm)}</dd>}
-          </div>
-          <div><dt className="text-xs text-ink-muted">Certificado digital A1</dt>
-            {c ? (
-              <dd data-certificado className={cn("text-ink", c.vencido && "text-atrasado-texto", c.vencendo && "text-atencao-texto")}>
-                {c.titular ?? "—"}{c.cnpj && <span className="text-ink-muted"> · {formatarCpfCnpj(c.cnpj)}</span>}
-                <span className="block text-xs">
-                  {c.validoAte ? (c.vencido ? `Vencido em ${formatarData(c.validoAte)}` : `Válido até ${formatarData(c.validoAte)}${c.vencendo ? ` — faltam ${c.dias} dias` : ""}`) : "Validade não informada"}
-                </span>
-              </dd>
-            ) : <dd className="text-ink" data-certificado>Não enviado</dd>}
-          </div>
-        </dl>
+        {/* FIN-82: a situação já está nas pílulas; aqui só o que há de concreto (a empresa no emissor e o certificado) */}
+        {(e.emitente || c) && (
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+            {e.emitente && (
+              <div><dt className="text-xs text-ink-muted">Cadastrada no emissor</dt>
+                <dd className="text-ink" data-emitente>{formatarCpfCnpj(e.emitente.cnpj)} · {LABEL_AMBIENTE[e.emitente.ambiente]}</dd>
+                {e.emitente.sincronizadoEm && <dd className="text-xs text-ink-subtle">atualizado em {formatarDataHora(e.emitente.sincronizadoEm)}</dd>}
+              </div>
+            )}
+            {c && (
+              <div><dt className="text-xs text-ink-muted">Certificado digital A1</dt>
+                <dd data-certificado className={cn("text-ink", c.vencido && "text-atrasado-texto", c.vencendo && "text-atencao-texto")}>
+                  {c.titular ?? "—"}{c.cnpj && <span className="text-ink-muted"> · {formatarCpfCnpj(c.cnpj)}</span>}
+                  <span className="block text-xs">
+                    {c.validoAte ? (c.vencido ? `Vencido em ${formatarData(c.validoAte)}` : `Válido até ${formatarData(c.validoAte)}${c.vencendo ? ` — faltam ${c.dias} dias` : ""}`) : "Validade não informada"}
+                  </span>
+                </dd>
+              </div>
+            )}
+          </dl>
+        )}
         {e.ultimoTeste && (
           <p className={cn("text-xs flex items-start gap-1.5", e.ultimoTeste.ok ? "text-ok-texto" : "text-atrasado-texto")} data-ultimo-teste={e.ultimoTeste.ok ? "ok" : "erro"}>
             {e.ultimoTeste.ok ? <CheckCircle2 className="w-3.5 h-3.5 mt-px shrink-0" /> : <XCircle className="w-3.5 h-3.5 mt-px shrink-0" />}
@@ -152,23 +162,16 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
         {e.status === "ERRO" && e.ultimoErro && !e.ultimoTeste?.mensagem?.includes(e.ultimoErro) && (
           <p className="text-xs text-atrasado-texto flex items-start gap-1.5" data-ultimo-erro><XCircle className="w-3.5 h-3.5 mt-px shrink-0" /> {e.ultimoErro}</p>
         )}
+        {/* FIN-82: o que falta numa linha só, dentro da situação (inclui o que é de Dados da empresa, que não tem campo aqui) */}
+        {e.pendencias.length > 0 && (
+          <p className="text-xs text-atencao-texto flex items-start gap-1.5" data-pendencias>
+            <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" />
+            <span>Falta para cadastrar no emissor: {e.pendencias.map((p, i) => <span key={p} data-pendencia>{i > 0 && "; "}{p}</span>)}.</span>
+          </p>
+        )}
       </div>
 
       <AvisoPlugNotas webhook={e.webhook} onAtualizar={(webhook) => setE((s) => ({ ...s, webhook }))} />
-
-      {e.dados.ambiente === "HOMOLOGACAO" && (
-        <p className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2 flex items-start gap-1.5" data-aviso-homologacao>
-          <Info className="w-3.5 h-3.5 mt-px shrink-0" />
-          Ambiente de homologação: cadastro e notas sem valor fiscal. Passe para produção após validar a emissão.
-        </p>
-      )}
-
-      {e.pendencias.length > 0 && (
-        <div className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" data-pendencias>
-          <p className="font-semibold flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> Pendências para o cadastro no PlugNotas:</p>
-          <ul className="mt-1 list-disc pl-5 space-y-0.5 text-xs">{e.pendencias.map((p) => <li key={p}>{p}</li>)}</ul>
-        </div>
-      )}
 
       <FormSection title="Tributação" icon={<ShieldCheck className="w-4 h-4" />}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -215,8 +218,8 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
         </Button>
       </FormSection>
 
-      <FormSection title="Ambiente" icon={<FlaskConical className="w-4 h-4" />} dica="Homologação é o ambiente de testes do PlugNotas, sem valor fiscal. Produção emite notas válidas perante a prefeitura.">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Ambiente do PlugNotas">
+      <FormSection title="Ambiente" icon={<FlaskConical className="w-4 h-4" />} dica="Homologação é o ambiente de testes do emissor de NFS-e: cadastro e notas sem valor fiscal. Passe para produção depois de validar a emissão. Produção emite notas válidas perante a prefeitura.">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Ambiente do emissor de NFS-e">
           {(["HOMOLOGACAO", "PRODUCAO"] as Ambiente[]).map((a) => {
             const bloqueado = a === "PRODUCAO" && !producaoLiberada;
             return (
@@ -225,7 +228,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
                 <span>
                   <span className="font-medium text-ink">{LABEL_AMBIENTE[a]}</span>
                   <span className="block text-xs text-ink-muted">
-                    {a === "HOMOLOGACAO" ? "Padrão. Testes sem valor fiscal." : bloqueado ? "Não liberada neste servidor." : "Notas com valor fiscal."}
+                    {a === "HOMOLOGACAO" ? "Padrão. Testes sem valor fiscal." : bloqueado ? "Disponível depois de validar a emissão." : "Notas com valor fiscal."}
                   </span>
                 </span>
               </label>
@@ -261,8 +264,9 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
               placeholder={e.prefeitura?.temSenha ? "Armazenada. Digite para alterar" : "Opcional"} />
           </FormField>
         </div>
-        <p className="text-xs text-ink-muted flex items-start gap-1.5"><ShieldCheck className="w-3.5 h-3.5 mt-px shrink-0 text-ok" />
-          Enviada ao PlugNotas por conexão segura (HTTPS) e armazenada criptografada. Não é exibida novamente.</p>
+        {/* Princípio 7: o aviso de segurança fica visível; FIN-80/81: numa linha curta, sem o nome do fornecedor */}
+        <p className="text-xs text-ink-muted flex items-start gap-1.5" data-seguranca-prefeitura><ShieldCheck className="w-3.5 h-3.5 mt-px shrink-0 text-ok" />
+          Enviada por conexão segura e guardada criptografada. Não aparece de novo.</p>
       </FormSection>
 
       <FormSection title="Certificado digital A1" icon={<FileKey2 className="w-4 h-4" />}>
@@ -304,8 +308,8 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
             <Input type="password" value={senha} onChange={(ev) => { setSenha(ev.target.value); setMsg(null); }} autoComplete="new-password" disabled={!arquivo} placeholder={arquivo ? "" : "Selecione o arquivo antes"} name="senhaCertificado" />
           </FormField>
         </div>
-        <p className="text-xs text-ink-muted flex items-start gap-1.5"><ShieldCheck className="w-3.5 h-3.5 mt-px shrink-0 text-ok" />
-          Arquivo e senha são validados e enviados diretamente ao PlugNotas por conexão segura (HTTPS). O Frivo não armazena o arquivo nem a senha.</p>
+        <p className="text-xs text-ink-muted flex items-start gap-1.5" data-seguranca-certificado><ShieldCheck className="w-3.5 h-3.5 mt-px shrink-0 text-ok" />
+          Enviados por conexão segura direto ao emissor de NFS-e. O Frivo não guarda o arquivo nem a senha.</p>
       </FormSection>
 
       {msg && (
@@ -313,9 +317,9 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
           className={cn("text-sm font-medium", msg.tipo === "ok" ? "text-ok-texto" : msg.tipo === "aviso" ? "text-atencao-texto" : "text-atrasado")}>{msg.texto}</p>
       )}
       <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2">
-        {ocupado === "salvar" && <p className="text-xs text-ink-muted sm:mr-auto flex items-center gap-1"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Validando e enviando ao PlugNotas…</p>}
+        {ocupado === "salvar" && <p className="text-xs text-ink-muted sm:mr-auto flex items-center gap-1"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Conferindo e enviando ao emissor de NFS-e…</p>}
         <Button onClick={salvar} disabled={!!ocupado} loading={ocupado === "salvar"} data-salvar-fiscal>
-          <Save className="w-4 h-4" /> Salvar e cadastrar no PlugNotas
+          <Save className="w-4 h-4" /> Salvar
         </Button>
       </div>
     </div>

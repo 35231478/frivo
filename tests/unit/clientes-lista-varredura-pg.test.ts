@@ -89,7 +89,8 @@ describe.skipIf(!URL_PG)("lista de clientes (PostgreSQL real)", () => {
     await prisma.ordemServico.create({ data: { empresaId: "e1", numero: "OS-1", clienteId: "cA", criadoPorId: "u1", descricao: "Preventiva", status: "AGENDADA" } });
     await prisma.ordemServico.create({ data: { empresaId: "e1", numero: "OS-2", clienteId: "cA", criadoPorId: "u1", descricao: "Corretiva", status: "CONCLUIDA" } });
     logar();
-  });
+    // `prisma db push` + os imports da página passam de 10 s no CI: o mesmo teto dos outros testes PostgreSQL
+  }, 180_000);
 
   afterAll(async () => {
     await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
