@@ -73,7 +73,7 @@ describe("correção T3: a OS do defeito (15 equipamentos, 11 sem série, 8 ELGI
     expect(res.daLocalizacao.map((e) => e.id)).toEqual(["l2", "l1"]); // Auditório, Sala 20
     expect(res.serie).toBeNull();
     expect(textoCandidatos(res.daOs.length, "os")).toBe("8 equipamentos deste modelo nesta OS");
-    expect(textoCandidatos(res.daLocalizacao.length, "localizacao")).toBe("2 equipamentos deste modelo nesta localização, fora da OS");
+    expect(textoCandidatos(res.daLocalizacao.length, "localizacao")).toBe("2 equipamentos deste modelo nesta unidade, fora da OS");
     expect(textoCandidatos(1, "os")).toBe("1 equipamento deste modelo nesta OS");
   });
 
@@ -106,7 +106,7 @@ describe("correção T3: a OS do defeito (15 equipamentos, 11 sem série, 8 ELGI
   it("'não encontrado' só quando NADA da localização combina", () => {
     expect(porEtiqueta(r, daOs, { marca: "Elgin", modelo: "HEFI09B2FB" })).toEqual({ tipo: "naoAchou", serie: null });
     expect(porEtiqueta(r, daOs, { marca: "Fujitsu", modelo: "ASBG12", numero_serie: "FJ-1" })).toEqual({ tipo: "naoAchou", serie: "FJ-1" });
-    expect(MSG_NAO_ENCONTRADO).toMatch(/localização/);
+    expect(MSG_NAO_ENCONTRADO).toBe("Nenhum equipamento desta unidade combina com a etiqueta.");
   });
 });
 

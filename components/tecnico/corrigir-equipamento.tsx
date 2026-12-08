@@ -6,6 +6,7 @@ import { Dica } from "@/components/ui/dica";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
+import { ToqueNaCamada, useFecharComRascunho } from "@/components/tecnico/fechar-com-rascunho";
 import { UNIDADES_CAPACIDADE, montarCapacidade } from "@/lib/tecnico/cadastro-equipamento";
 import { ordenarPorUso, type CadastroLocal } from "@/lib/tecnico/tipo-sugestao";
 import { chaveComparacao, grafiaExistente } from "@/lib/texto/comparar";
@@ -20,8 +21,9 @@ const rotulo = "text-sm font-semibold text-ink";
 const semSinal = () => typeof navigator !== "undefined" && !navigator.onLine;
 
 const DICA: Record<ModoNaFolha, string> = {
-  CONFERENCIA: "A correção vale na hora no cadastro, também sem sinal, e o escritório confere em Equipamentos › Conferir cadastro, podendo voltar ao anterior. Unidade, PMOC, contrato e QR ficam com o escritório.",
-  SUGERE: "A correção vai como sugestão: o cadastro só muda quando o escritório aplicar, em Equipamentos › Conferir cadastro. Unidade, PMOC, contrato e QR ficam com o escritório.",
+  // g3-43: curto, sem o caminho das telas do escritório
+  CONFERENCIA: "Vale na hora, também sem sinal; o escritório confere. Unidade, PMOC, contrato e QR: só o escritório.",
+  SUGERE: "Vai como sugestão; o escritório aplica. Unidade, PMOC, contrato e QR: só o escritório.",
 };
 
 /** Os valores do formulário (a capacidade separada em número e unidade, como no cadastro em campo) */
@@ -102,6 +104,12 @@ export function FolhaCorrigirEquipamento({ e, x, r, registrar, onFechar, onOutro
   // O tipo de hoje fora da lista (ex.: um tipo desativado): continua aparecendo como está
   const tipoForaDaLista = !!atuais.tipoEquipamentoId && !tiposNaLista.some((t) => t.tipoEquipamentoId === atuais.tipoEquipamentoId);
 
+  // g3-02/g3-03: com correção não salva, o X, o toque fora e o "Outro dado" perguntam antes (a pergunta do voltar do aparelho)
+  const { fechar, marcarToque, podeDescartar } = useFecharComRascunho(!!correcao, onFechar);
+  const outroDado = async () => { if (await podeDescartar()) onOutroDado(); };
+  const comTipo = tiposNaLista.length > 0 || tipoForaDaLista;
+  const dica = <Dica rotulo="Corrigir o cadastro" texto={DICA[modo]} lado="esquerda" />;
+
   async function salvar() {
     if (!correcao) return;
     setSalvando(true);
@@ -109,20 +117,24 @@ export function FolhaCorrigirEquipamento({ e, x, r, registrar, onFechar, onOutro
       await registrar([{ tipo: "corrigirEquipamento", atividadeId: x.atividade.id, equipamentoId: e.id, dados: correcao, ...(modo === "CONFERENCIA" && { correcaoNaTela: true }) } as NovaOperacao]);
       const offline = semSinal();
       toast(modo === "CONFERENCIA"
-        ? (offline ? "Correção guardada no aparelho: sobe sozinha quando houver sinal." : "Cadastro corrigido.")
-        : (offline ? "Sugestão guardada no aparelho: sobe sozinha quando houver sinal." : "Sugestão enviada ao escritório."));
+        ? (offline ? "Correção guardada no aparelho: sobe quando houver sinal." : "Cadastro corrigido.")
+        : (offline ? "Sugestão guardada no aparelho: sobe quando houver sinal." : "Sugestão enviada ao escritório."));
       onFechar();
     } catch { setSalvando(false); }
   }
 
-  return (
-    <Modal aberto folha titulo="Corrigir o cadastro" onFechar={onFechar}>
+  const folha = (
+    <Modal aberto folha titulo="Corrigir o cadastro" onFechar={fechar}>
       <div className="space-y-4" data-folha-corrigir={modo}>
-        <p className="flex justify-end -mb-2"><Dica rotulo="Corrigir o cadastro" texto={DICA[modo]} lado="esquerda" /></p>
+        {/* g3-21: o (i) ao lado do primeiro rótulo (sozinho numa linha só quando a folha não tem o Tipo) */}
+        {!comTipo && <p className="flex justify-end -mb-2">{dica}</p>}
 
-        {(tiposNaLista.length > 0 || tipoForaDaLista) && (
+        {comTipo && (
           <div className="space-y-1" data-corrigir-campo="tipoEquipamentoId">
-            <label htmlFor={`corrigir-tipo-${e.id}`} className={rotulo}>Tipo</label>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor={`corrigir-tipo-${e.id}`} className={rotulo}>Tipo</label>
+              {dica}
+            </div>
             <select id={`corrigir-tipo-${e.id}`} value={f.tipoEquipamentoId} onChange={muda("tipoEquipamentoId")} data-corrigir-tipo className={campo}>
               {!f.tipoEquipamentoId && <option value="">Escolha…</option>}
               {tipoForaDaLista && <option value={atuais.tipoEquipamentoId!}>{e.tipo?.nome ?? "Tipo atual"}</option>}
@@ -172,7 +184,7 @@ export function FolhaCorrigirEquipamento({ e, x, r, registrar, onFechar, onOutro
           <input value={f.numeroSerie} onChange={muda("numeroSerie")} maxLength={80} aria-label="Número de série" data-corrigir-serie autoCapitalize="characters" className={campo} />
         </label>
 
-        <button type="button" onClick={onOutroDado} data-corrigir-outro-dado
+        <button type="button" onClick={() => void outroDado()} data-corrigir-outro-dado
           className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 text-sm font-semibold text-primary-700 touch-target">
           <MessageSquare className="w-4 h-4" aria-hidden /> Outro dado: escrever ao escritório
         </button>
@@ -184,4 +196,5 @@ export function FolhaCorrigirEquipamento({ e, x, r, registrar, onFechar, onOutro
       </div>
     </Modal>
   );
+  return <ToqueNaCamada onToque={marcarToque}>{folha}</ToqueNaCamada>;
 }

@@ -76,7 +76,8 @@ async function resumoDoPeriodo(empresaId: string, f: ReturnType<typeof lerFiltro
     emitidas,
     falha: de(GRUPOS_SITUACAO.falha.status),
     canceladas: de(GRUPOS_SITUACAO.canceladas.status),
-    total: { q: grupos.reduce((a, g) => a + g._count._all, 0), v: emitidas.v },
+    // O total é o emitido: valor e quantidade na mesma base (antes a quantidade contava também as com falha)
+    total: emitidas,
   };
 }
 

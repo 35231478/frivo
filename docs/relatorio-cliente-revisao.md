@@ -8,7 +8,7 @@ A revisão saiu em dois PRs:
 - **PR B** (R12, R13, R15, R16, R18): o que falta, com o produto aplicado vindo de `produtos.fabricante/registro`
   (seção "PR B" no fim deste documento).
 
-O aceite do cliente pelo link (R14) continua de fora (aguarda a decisão do dono).
+O aceite do cliente pelo link (R14) foi aprovado em 07/12 e entrou depois: o botão "Confirmar recebimento" no link do relatório, que grava no aceite da OS (docs/os-aceite-cliente.md, seção "No link do relatório").
 
 A página e o PDF mostram o mesmo conteúdo, montado uma vez em `lib/relatorio-os/conteudo-atividade.ts`. A versão do
 gerador do PDF guardado subiu (`rel-cliente-1`), então os PDFs antigos são refeitos na próxima vez que alguém pede.

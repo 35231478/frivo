@@ -203,17 +203,8 @@ export function MedicaoForm({
     <form onSubmit={salvar} className="space-y-6">
       <PageHeader
         title={mode === "novo" ? "Nova medição" : `Editar ${inicial?.numero ?? "medição"}`}
-        description={mode === "novo" ? "Crie uma medição para faturamento" : "Edite os dados desta medição"}
         dica={mode === "novo" ? AJUDA_NOVA : AJUDA_EDITAR}
         backHref={mode === "novo" ? "/financeiro/medicoes" : `/financeiro/medicoes/${inicial?.id}`}
-        actions={
-          <>
-            <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
-            <Button type="submit" loading={salvando} variant="primary">
-              {mode === "novo" ? "Criar medição" : "Salvar alterações"}
-            </Button>
-          </>
-        }
       />
 
       {erro && (
@@ -294,17 +285,17 @@ export function MedicaoForm({
           <div className="border-t border-surface-border pt-4 space-y-2 max-w-sm ml-auto">
             <div className="flex justify-between text-sm">
               <span className="text-ink-muted">Valor bruto</span>
-              <span className="font-mono text-ink">{formatarMoeda(valorTotal)}</span>
+              <span className="tabular-nums text-ink">{formatarMoeda(valorTotal)}</span>
             </div>
             {desconto > 0 && (
               <div className="flex justify-between text-sm">
                 <span className="text-ink-muted">Desconto</span>
-                <span className="font-mono text-atrasado">- {formatarMoeda(desconto)}</span>
+                <span className="tabular-nums text-atrasado">- {formatarMoeda(desconto)}</span>
               </div>
             )}
             <div className="flex justify-between pt-2 border-t-2 border-success-500/40">
               <span className="text-sm font-bold uppercase tracking-wider text-ink-muted">Valor líquido</span>
-              <span className="text-xl font-bold text-success-700">{formatarMoeda(valorLiquido)}</span>
+              <span className="text-xl font-bold tabular-nums text-success-700">{formatarMoeda(valorLiquido)}</span>
             </div>
           </div>
         </FormSection>

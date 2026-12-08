@@ -131,6 +131,22 @@ por técnico: quantas OS avaliadas, a média (duas casas) e quantas de cada nota
 
 Ainda não há tela para isso: é a base do módulo de Desempenho.
 
+## No link do relatório (R14)
+
+O link do relatório da atividade que o cliente recebe (`/r/<código>` e `/relatorio/atividade/<id>?t=...`) mostra, no
+fim da página, **Confirmar recebimento**. O toque abre o mesmo formulário da página de confirmação: nome, ressalva e
+avaliação (quando a empresa pede). A confirmação grava **no aceite da OS**, pela mesma rota pública, então quem
+confirmou, quando, o IP e o "Pelo link" aparecem no cartão do aceite da OS, no histórico, no sino e no relatório.
+
+- Aparece só com a OS **concluída** e o aceite **pendente**. O relatório de uma visita no meio da OS não pede
+  confirmação; depois de confirmado, o botão some e o documento mostra o aceite.
+- A página **não cria** aceite: OS concluída antes do aceite existir não vira pendência só porque o link foi aberto.
+- Não sai na impressão nem no PDF.
+- Opção por empresa `configuracoes.relatorio_confirmar_recebimento`, que nasce **ligada**
+  (`prisma/sql/2027-05-02_relatorio_confirmar_recebimento.sql`). A API de Configurações já aceita o campo; o
+  interruptor na tela de Configurações é da sessão de Configurações.
+- Código: `lib/relatorio-os/confirmar-recebimento-server.ts` e `components/relatorio/confirmar-recebimento.tsx`.
+
 ## No portal do cliente
 
 - **Início** e **Novo chamado** mostram, em destaque, as confirmações pendentes:

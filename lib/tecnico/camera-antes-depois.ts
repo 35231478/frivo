@@ -19,7 +19,7 @@ export type MomentoFoto = "ANTES" | "DEPOIS";
 export const MOMENTOS: readonly MomentoFoto[] = ["ANTES", "DEPOIS"];
 export const ROTULO_GRUPO: Record<MomentoFoto, string> = { ANTES: "Antes", DEPOIS: "Depois" };
 /** O passo da câmera (o mesmo rótulo das abas "em abas" e da legenda do sistema) */
-export const ROTULO_PASSO_CAMERA: Record<MomentoFoto, string> = { ANTES: "Foto antes do serviço", DEPOIS: "Foto depois do serviço" };
+export const ROTULO_PASSO_CAMERA: Record<MomentoFoto, string> = { ANTES: "Foto antes", DEPOIS: "Foto depois" };
 export const ROTULO_INICIAR_LIMPEZA = "Iniciar limpeza";
 export const ROTULO_LIMPEZA_INICIADA = "Limpeza iniciada";
 export const outroMomento = (m: MomentoFoto): MomentoFoto => (m === "ANTES" ? "DEPOIS" : "ANTES");
