@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, BarChart3, Calculator, CalendarDays, Check, ChevronDown, ClipboardList, Eye, FileBadge, FileSignature, Building2, FileText, LayoutDashboard, MessageCircle, Package, QrCode, Search, Settings, ShoppingCart, Thermometer, Trophy, Truck, UserPlus, Users, UsersRound, Wallet, type LucideIcon } from "lucide-react";
+import { AlertTriangle, BarChart3, Gavel, Calculator, CalendarDays, Check, ChevronDown, ClipboardList, Eye, FileBadge, FileSignature, Building2, FileText, LayoutDashboard, MessageCircle, Package, QrCode, Search, Settings, ShoppingCart, Thermometer, Trophy, Truck, UserPlus, Users, UsersRound, Wallet, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +18,7 @@ import { corDado } from "@/lib/ui/tokens";
 
 /** Ícone de cada módulo (lib/permissoes.ts guarda só o nome: é um arquivo puro, sem a biblioteca). */
 const ICONES: Record<IconeModulo, LucideIcon> = {
-  ClipboardList, Trophy, Users, Thermometer, CalendarDays, QrCode, Package, ShoppingCart, Calculator, FileText, Wallet, UsersRound, Truck, Settings, BarChart3, LayoutDashboard, FileBadge, UserPlus, FileSignature, MessageCircle, Building2, AlertTriangle,
+  ClipboardList, Trophy, Users, Thermometer, CalendarDays, QrCode, Package, ShoppingCart, Calculator, FileText, Wallet, UsersRound, Truck, Settings, BarChart3, LayoutDashboard, FileBadge, UserPlus, FileSignature, MessageCircle, Building2, AlertTriangle, Gavel,
 };
 
 const TIPOS = ["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "TECNICO", "AUXILIAR", "PERSONALIZADO"];

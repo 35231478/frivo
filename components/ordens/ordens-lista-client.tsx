@@ -1,6 +1,6 @@
 "use client";
 
-import { textoPausada } from "@/lib/pausas/regras";
+import { TextoPausada } from "@/components/os/texto-pausada";
 import { DICA_SEM_AGENDAMENTO, FILTRO_SEM_AGENDAMENTO } from "@/lib/listas/filtros";
 import { FILTRO_SEM_TECNICO } from "@/lib/os/sem-tecnico";
 import { ALERTAS_ATENDIMENTO, ROTULO_FILTRO_ATENDIMENTO } from "@/lib/atendimento/prazo";
@@ -111,7 +111,7 @@ function StatusDaOs({ os }: { os: OrdemView }) {
         ? <AndamentoAoVivo desde={os.aoVivoDesde} className="text-xs whitespace-nowrap" data-estagio={os.estagio} />
         : <StatusPill tom={TOM_ESTAGIO_OS[os.estagio] ?? "previsto"} tamanho="sm" data-estagio={os.estagio}>{ROTULO_ESTAGIO[os.estagio] ?? os.estagio}</StatusPill>}
       {selo && <span className={cn(selo, "text-[11px] px-2")}>{os.prazoTexto}</span>}
-      {os.pausa && <StatusPill tom={os.pausa.impedimento ? "atrasado" : "atencao"} tamanho="sm" data-pausa-lista={os.pausa.impedimento ? "impedimento" : "intervalo"}>{textoPausada(os.pausa, new Date())}</StatusPill>}
+      {os.pausa && <StatusPill tom={os.pausa.impedimento ? "atrasado" : "atencao"} tamanho="sm" data-pausa-lista={os.pausa.impedimento ? "impedimento" : "intervalo"}><TextoPausada pausa={os.pausa} /></StatusPill>}
       {os.atrasoJustificado && <span className="pill-previsto text-[11px] px-2" data-atraso-justificado title={`Atraso justificado: ${os.atrasoJustificado}`}>Justificado</span>}
       <EtiquetaPedido situacao={os.pedidoCliente} alvo={{ osIds: [os.id] }} />
     </span>

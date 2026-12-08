@@ -688,7 +688,7 @@ export class MotorSync {
       }
       // P-25: a assinatura confirmada sai da fila (a tela "Minha assinatura" passa a mostrá-la como a gravada)
       if (semOs.has("minhaAssinatura")) await this.banco.limparEnviadas(SEM_OS, pedidoEm, "minhaAssinatura");
-      if (!semOs.has("despesa") && !semOs.has("despesaEditar") && !semOs.has("despesaExcluir")) continue;
+      if (!semOs.has("despesa") && !semOs.has("despesaEditar") && !semOs.has("despesaExcluir") && !semOs.has("despesaReenviar")) continue;
       const r = await this.baixarLista("despesas", "/api/tecnico/despesas");
       if (!r.doAparelho) await this.banco.limparEnviadas(SEM_OS, pedidoEm);
     }

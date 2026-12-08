@@ -7,6 +7,7 @@ import { toast } from "@/components/ui/avisos";
 import { ScannerQR } from "@/components/os/scanner-qr";
 import { processarFoto } from "@/components/tecnico/captura";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
 import { imagemParaLeitura, type InicialCadastro } from "@/components/tecnico/cadastro-equipamento";
 import { lerImagemDaEtiqueta } from "@/lib/tecnico/offline/etiqueta-guardada";
 import { MSG_SEM_SINAL_ETIQUETA, ROTULO_LER_DE_NOVO } from "@/lib/tecnico/etiqueta-sem-sinal";
@@ -79,7 +80,9 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
   onFechar: () => void;
   onCadastrar: (o: AbrirCadastro) => void;
 }) {
-  const { motor, config } = useTecnico();
+  const { motor, config, usuario } = useTecnico();
+  // P-05: gravar a série é do cadastro em campo (a empresa liga e o perfil tem Equipamentos › Criar)
+  const cadastroLigado = cadastroNoAparelho(config, usuario);
   const atividadeId = x.atividade.id;
   const [fase, setFase] = useState<Fase>({ tipo: "scanner" });
   const fotoRef = useRef<HTMLInputElement>(null);
@@ -97,7 +100,7 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
    * no cadastro" (nunca grava sozinho). Senão: o da OS abre; o da localização, escolhido na lista, já vincula.
    */
   function irAoEquipamento(e: EquipamentoInfo, naOs: boolean, via: "qr" | "serie", valor: string, serie: string | null, escolhido: boolean) {
-    const gravar = config.cadastrarEquipamento && podeGravarSerie(e, serie);
+    const gravar = cadastroLigado && podeGravarSerie(e, serie);
     if (naOs && !gravar) { abrirNaOs(e); return; }
     if (!naOs && escolhido && !gravar) { void vincular(e as EquipamentoUnidade, via, valor); return; }
     setFase({ tipo: "achado", equipamento: e, naOs, via, valor, serie });
@@ -247,7 +250,7 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
 
   if (fase.tipo === "achado") {
     const e = fase.equipamento;
-    const serie = config.cadastrarEquipamento && fase.serie && podeGravarSerie(e, fase.serie) ? fase.serie : null;
+    const serie = cadastroLigado && fase.serie && podeGravarSerie(e, fase.serie) ? fase.serie : null;
     return (
       <Modal aberto titulo={fase.naOs ? "Equipamento desta OS" : "Equipamento desta unidade"} onFechar={onFechar}>
         <div className="space-y-4" data-leitor-resultado={fase.naOs ? "naOs" : "daUnidade"}>

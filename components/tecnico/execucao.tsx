@@ -14,6 +14,7 @@ import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { BotaoFoto, Miniatura, ObservacaoVoz } from "@/components/tecnico/captura";
 import { irPara, useAtividade, useRestaurarRolagem, useTecnico, voltarPara } from "@/components/tecnico/contexto";
+import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
 import type { AbrirCadastro } from "@/components/tecnico/leitor-etiqueta";
@@ -82,7 +83,7 @@ import { unidadeNaTela } from "@/lib/tecnico/unidade-externa";
 import { BlocoAtendimentoAnterior, CampoRecado, RecusasDeVinculo, SeloFeito } from "@/components/tecnico/continuidade";
 import { conflitosDaFila, feitosPorEquipamento, opsDoRecado, pedeRecadoNoConcluir, precisamRefazer, textoSelo, type FeitoRetrato } from "@/lib/tecnico/continuidade";
 import { listaSalas, regraDeFotos, salasSemFotos, textoFaltaFotos } from "@/lib/tecnico/fotos-minimas";
-import { TITULO_ANTES_DE_CONCLUIR, TITULO_FALTA_PARA_CONCLUIR, pedeFolhaAntes, pendentesAoConcluir, travaAntes, type AntesDeConcluir } from "@/lib/tecnico/faltam-ao-concluir";
+import { TITULO_ANTES_DE_CONCLUIR, TITULO_FALTA_PARA_CONCLUIR, opsMarcarNaoAtendidos, pedeFolhaAntes, pendentesAoConcluir, travaAntes, type AntesDeConcluir } from "@/lib/tecnico/faltam-ao-concluir";
 import { FolhaAntesDeConcluir } from "@/components/tecnico/faltam-ao-concluir";
 
 /** g2-26: o extra avaliado pelo escritório, só leitura */
@@ -200,7 +201,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const comissoes = useMemo(() => comissoesDaTela(x.equipamentos, r.comissao), [x.equipamentos, r.comissao]);
   const c = r.cartao;
   const atividadeId = x.atividade.id;
-  const { motor, config } = useTecnico();
+  const { motor, config, usuario } = useTecnico();
   const agora = useAgora(); // o selo de prazo é calculado na hora (o retrato fica guardado no aparelho)
   // Antes do "Cheguei", tudo é só leitura (a execução abre com ele)
   const so = x.bloqueada || previa;
@@ -214,7 +215,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // Retrato antigo (guardado no aparelho antes desta versão) não traz `modulos`: tudo ligado
   const temEquipamentos = r.modulos?.equipamentos !== false;
   const temQr = r.modulos?.qrcodes !== false;
-  const podeCadastrar = !so && config.cadastrarEquipamento && !!r.cadastro;
+  // P-05: e o perfil com "Equipamentos › Criar" (sem ela, o cadastro em campo some)
+  const podeCadastrar = !so && cadastroNoAparelho(config, usuario) && !!r.cadastro;
   const [adicional, setAdicional] = useState<AdicionalTela | "novo" | null>(null);
   const [concluir, setConcluir] = useState(false);
   // As abas da OS (a aberta volta a mesma ao sair do equipamento) e a busca das OS grandes
@@ -662,7 +664,7 @@ const srcFotoServico = (osId: string, f: FotoServicoTela) => f.local ?? `/api/or
  * T2 (5 e 20): a foto primeiro (câmera em sequência ou galeria, várias), entrando na hora como "Geral da OS"; a
  * classificação do lote depois, opcional (components/tecnico/fotos-os).
  */
-function FotosServico({ r, x, so, gerais, registrar }: { r: RetratoAtividade; x: ExecucaoTela; so: boolean; /** As fotos gerais (a câmera é a do rodapé) */ gerais: FotosGerais; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
+function FotosServico({ r, x, so, gerais, registrar }: { r: RetratoAtividade; x: ExecucaoTela; so: boolean; /** As fotos gerais (P-20: o "Tirar foto" da aba e a câmera da barra abrem a mesma câmera) */ gerais: FotosGerais; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
   const fotos = x.fotosServico ?? [];
   const nomeRef = (id: string | null) => {
     if (!id) return "Geral da OS";
@@ -1063,6 +1065,9 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
         <FolhaAntesDeConcluir antes={antes} incompletos={c.semEquipamento ? [] : pendenciasNaTela(x, c.pendencias)} naoAtendidos={naoAtendidos}
           regraFotos={regraFotos} salasSemFoto={semFotos} qrDe={qrDe} onIr={irAoEquipamento}
           onMateriais={() => { setEtapa("concluir"); setIrMateriais(true); }} onSeguir={() => setEtapa("concluir")} onVoltar={onFechar}
+          // P-21 (g2-39): os a fazer viram não atendidos, com o motivo, pela fila (a gravação do "Não atendido" de cada
+          // um). A folha recalcula: sem mais nada, segue para o Concluir (com o recado para a próxima equipe)
+          onMarcarNaoAtendidos={registrar ? () => registrar(opsMarcarNaoAtendidos(x.atividade.id, naoAtendidos)) : undefined}
           semEquipamento={antes.semEquipamento ? (
               <div className="space-y-3" data-trava-sem-equipamento>
                 {/* A22: o que o técnico pode fazer agora (a mensagem do servidor é a do escritório) */}

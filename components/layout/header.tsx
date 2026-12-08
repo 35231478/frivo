@@ -119,6 +119,8 @@ const ROTULOS_ROTA: Record<string, string> = {
   integracoes: "Integrações",
   inter: "Banco Inter",
   "leads-site": "Leads do site",
+  "documentos-empresa": "Documentos da empresa",
+  licitacoes: "Licitações",
   qrcodes: "QR Codes",
   "qr-code": "QR Code",
   relatorio: "Relatório",
