@@ -99,6 +99,8 @@ describe.skipIf(!URL)("SQL P-16: um tipo só, Split Hi-Wall (parede) (PostgreSQL
         ('fm1', 'e1', 'h1', 'Fábrica corretiva', 1, true, 'mh1', now()),
         ('j1', 'e2', 's2', 'Do split', 1, true, NULL, now()), ('g1', 'e2', 'h2', 'Do hi-wall', 1, true, NULL, now()),
         ('k1', 'e3', 's3', 'Do ar-cond', 1, true, NULL, now());
+      INSERT INTO "tipos_os" ("id", "empresa_id", "nome") VALUES ('to1', 'e1', 'Preventiva'), ('to2', 'e1', 'Corretiva');
+      INSERT INTO "formulario_templates" ("id", "empresa_id", "nome") VALUES ('form1', 'e1', 'Relatório split'), ('form2', 'e1', 'Relatório hi-wall');
       INSERT INTO "form_type_mappings" ("id", "empresa_id", "tipo_equipamento_id", "tipo_os_id", "formulario_template_id", "obrigatorio_concluir", "atualizado_em") VALUES
         ('fm-s1', 'e1', 's1', 'to1', 'form1', true, now()), ('fm-s1b', 'e1', 's1b', 'to2', 'form2', false, now());
       INSERT INTO "pmoc_cronogramas" ("id", "pmoc_id", "tipo_equipamento_id", "tipo_os_id", "data_inicio", "dia_execucao", "atualizado_em") VALUES

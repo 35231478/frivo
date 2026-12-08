@@ -80,7 +80,9 @@ describe("os SQL da P-16 (aplicados à mão)", () => {
   });
 
   it("o aplicar: transação, uma empresa por vez, sem apagar nada", () => {
-    const sql = semComentario(APLICAR);
+    // as tabelas temporárias do próprio script somem no COMMIT (ON COMMIT DROP); fora isso, nada é apagado
+    const sql = semComentario(APLICAR).replace(/ON COMMIT DROP/g, "");
+    expect(sql.match(/CREATE TEMP TABLE/g)?.length).toBe(3);
     expect(sql).toMatch(/^\s*BEGIN;/m);
     expect(sql).toMatch(/^\s*COMMIT;/m);
     expect(sql).toContain(":'empresa_id'");
