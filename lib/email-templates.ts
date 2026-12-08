@@ -3,6 +3,7 @@
  * Gmail/Outlook). Puro — sem dependências de Node. As cores vêm dos tokens do sistema de design.
  */
 import { acento, neutro } from "@/lib/ui/tokens";
+import { rotuloDaOs } from "@/lib/os/aceite";
 
 export interface DefTemplate {
   tipo: string;
@@ -176,7 +177,16 @@ export function textoPrazo(dias: number): string {
 }
 
 export function substituirVariaveis(texto: string, vars: Record<string, string>): string {
-  return texto.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_, k) => vars[k] ?? "");
+  return semOsDobrado(texto, vars).replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_, k) => vars[k] ?? "");
+}
+
+/**
+ * QA-17: o número que já é "OS-1226" não ganha outro "OS " do modelo. "Confirme o serviço da OS {{numero_os}}" e a
+ * mensagem "OS {{numero_os}} · …" (inclusive os modelos que a empresa já gravou) saem "da OS-1226", não "da OS OS-1226".
+ */
+function semOsDobrado(texto: string, vars: Record<string, string>): string {
+  const n = (vars.numero_os ?? "").trim();
+  return n && rotuloDaOs(n) === n ? texto.replace(/\bOS(?:\s|&nbsp;)+((?:<[a-z]+>)?\{\{\s*numero_os\s*\}\})/gi, "$1") : texto;
 }
 
 /**
@@ -185,7 +195,7 @@ export function substituirVariaveis(texto: string, vars: Record<string, string>)
  * não é HTML: usa `substituirVariaveis`.
  */
 export function substituirVariaveisHtml(texto: string, vars: Record<string, string>): string {
-  return texto.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_, k: string) => {
+  return semOsDobrado(texto, vars).replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_, k: string) => {
     const v = vars[k] ?? "";
     return VARIAVEIS_HTML.has(k.toLowerCase()) ? v : escaparHtml(v);
   });

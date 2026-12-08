@@ -16,7 +16,7 @@ export function SincronizarBoletos() {
       const res = await fetch("/api/inter/sincronizar", { method: "POST" });
       const d = await res.json();
       if (res.ok) {
-        setMsg(`${d.pagos} pago(s), ${d.cancelados} cancelado(s) de ${d.total}.`);
+        setMsg(`${d.total} ${d.total === 1 ? "boleto conferido" : "boletos conferidos"}: ${d.pagos} ${d.pagos === 1 ? "pago" : "pagos"}, ${d.cancelados} ${d.cancelados === 1 ? "cancelado" : "cancelados"}.`);
         router.refresh();
       } else setMsg(d.erro ?? "Erro ao sincronizar.");
     } catch { setMsg("Erro de conexão."); } finally { setCarregando(false); }

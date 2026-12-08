@@ -75,15 +75,13 @@ export default async function MedicoesPage({
   return (
     <ListaUrl chave="medicoes" paramBusca="busca" qAtual={busca}>
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      {/* FIN-05/FIN-08: o mesmo cabeçalho de lista de Contas a receber (sem contador) e quebra de linha no celular */}
+      <div className="flex items-center justify-between gap-3 flex-wrap" data-cabecalho-medicoes>
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-primary-50 rounded-lg">
-            <FileBarChart className="w-5 h-5 text-primary-600" />
-          </div>
+          <div className="p-2 bg-surface-alt rounded-lg"><FileBarChart className="w-5 h-5 text-ink-muted" /></div>
           <h1 className="page-title">Medições</h1>
-          <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full">{total}</span>
         </div>
-        <div className="flex items-center gap-2 relative">
+        <div className="flex flex-wrap items-center gap-2 relative">
           <GerarMedicoesMes />
           <Link
             href="/financeiro/medicoes/nova"

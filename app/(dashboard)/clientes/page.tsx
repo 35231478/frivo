@@ -7,15 +7,14 @@ import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { whereClientes } from "@/lib/listas/filtros";
 import { formatarCpfCnpj, cn, LABELS_SEGMENTO } from "@/lib/utils";
-import {
-  calcularStatusFinanceiroEmLote, LABELS_STATUS_FINANCEIRO_CALC, COR_STATUS_FINANCEIRO_CALC,
-  type StatusFinanceiroCalc,
-} from "@/lib/status-financeiro";
+import { calcularStatusFinanceiroEmLote, COR_STATUS_FINANCEIRO_CALC } from "@/lib/status-financeiro";
 import { Prisma } from "@prisma/client";
 import Link from "next/link";
 import { filtroOrdens, ordemSemVolumeDosOutros } from "@/lib/escopo/proprios";
-import { Users, Plus, FileCheck, Star } from "lucide-react";
+import { Users, Plus, FileCheck, Phone, MessageCircle } from "lucide-react";
 import { ClienteAcoes } from "@/components/clientes/cliente-acoes";
+import { CopiarDocumento } from "@/components/clientes/copiar-documento";
+import { telefoneDaLista, type TelefoneDaLista } from "@/lib/clientes/lista";
 import { ImportarClientes } from "@/components/clientes/importar-clientes";
 import { BaixarPlanilha } from "@/components/importacao/baixar-planilha";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
@@ -33,7 +32,7 @@ export default async function ClientesPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const { busca = "", status = "", segmento = "", inativos = "" } = sp;
+  const { busca = "", status = "", segmento = "", inativos = "", inadimplentes = "" } = sp;
   const session = await auth();
   const empresaId = session!.user!.empresaId;
   const podeCriar = pode(session!.user!.permissoes, "clientes", "criar", session!.user!.role);
@@ -42,42 +41,25 @@ export default async function ClientesPage({
   // COM-1.1: com "Ver só os próprios" em OS, ordenar pela contagem de OS revelaria o volume dos outros: vale o padrão
   const orderBy = ordemPrisma(ordemSemVolumeDosOutros(session!.user, lerOrdem(sp, ORDEM_CLIENTES)), ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES) as Prisma.ClienteOrderByWithRelationInput[];
 
-  // O status financeiro é calculado (não é mais coluna filtrável no banco): vem à parte.
-  const { where, statusFiltro } = whereClientes(empresaId, { busca, status, segmento, inativos });
+  // "Só inadimplentes" (e o status financeiro dos links antigos) filtra no banco: a lista não lê todos os clientes
+  // para calcular um por um. "Mostrar inativos" mostra só os inativos.
+  const { where } = whereClientes(empresaId, { busca, status, segmento, inativos, inadimplentes });
 
   const incluir = {
     // COM-1.1: com "Ver só os próprios", a contagem de OS é só a das OS da pessoa (nada que revele o volume dos outros)
-    _count: { select: { unidades: true, ordensServico: { where: filtroOrdens(session!.user) }, contratos: { where: { status: "ATIVO" } } } },
-    responsavelTecnico: { select: { nome: true } },
+    // CLI-09: a contagem de locais é só a dos ativos (a mesma que a ficha mostra)
+    _count: { select: { unidades: { where: { ativo: true } }, ordensServico: { where: filtroOrdens(session!.user) }, contratos: { where: { status: "ATIVO" } } } },
+    // O contato principal (ou o primeiro ativo): o telefone da coluna "Telefone"
+    contatosCliente: { where: { ativo: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }], take: 1, select: { nome: true, telefone: true, whatsapp: true } },
   } satisfies Prisma.ClienteInclude;
 
-  type ClienteRow = Prisma.ClienteGetPayload<{ include: typeof incluir }>;
-  let clientes: ClienteRow[] = [];
-  let total = 0;
-  let pagina = 1;
-  let statusFinanceiroMap: Record<string, StatusFinanceiroCalc> = {};
-
-  if (statusFiltro) {
-    // Filtro por status calculado: avalia todos os clientes que batem nos demais
-    // filtros, calcula o status real e pagina sobre o subconjunto resultante.
-    const todos = await prisma.cliente.findMany({ where, select: { id: true }, orderBy });
-    statusFinanceiroMap = await calcularStatusFinanceiroEmLote(empresaId, todos.map((c) => c.id));
-    const idsFiltrados = todos
-      .filter((c) => (statusFinanceiroMap[c.id] ?? "SEM_HISTORICO") === statusFiltro)
-      .map((c) => c.id);
-    total = idsFiltrados.length;
-    pagina = paginaValida(paginaPedida, porPagina, total);
-    const { skip, take } = janela(pagina, porPagina);
-    const idsPagina = idsFiltrados.slice(skip, skip + take);
-    clientes = idsPagina.length
-      ? await prisma.cliente.findMany({ where: { id: { in: idsPagina } }, include: incluir, orderBy })
-      : [];
-  } else {
-    total = await prisma.cliente.count({ where });
-    pagina = paginaValida(paginaPedida, porPagina, total);
-    clientes = total ? await prisma.cliente.findMany({ where, include: incluir, orderBy, ...janela(pagina, porPagina) }) : [];
-    statusFinanceiroMap = await calcularStatusFinanceiroEmLote(empresaId, clientes.map((c) => c.id));
-  }
+  const total = await prisma.cliente.count({ where });
+  const pagina = paginaValida(paginaPedida, porPagina, total);
+  const clientes = total ? await prisma.cliente.findMany({ where, include: incluir, orderBy, ...janela(pagina, porPagina) }) : [];
+  // O status financeiro vira só o aviso de inadimplente ao lado do nome (calculado só para a página)
+  const statusFinanceiroMap = await calcularStatusFinanceiroEmLote(empresaId, clientes.map((c) => c.id));
+  const inadimplente = (id: string) => statusFinanceiroMap[id] === "INADIMPLENTE";
+  const telefones = new Map(clientes.map((c) => [c.id, telefoneDaLista(c.contatosCliente[0], c)]));
   // Satisfação = média das notas do aceite das OS de cada cliente (lib/clientes/satisfacao), só da página
   // PJ4.2 (decisão 14): com "Ver só os próprios" em OS, só as OS da pessoa
   const satisfacao = await satisfacaoDosClientes(empresaId, clientes.map((c) => c.id), session!.user);
@@ -117,8 +99,8 @@ export default async function ClientesPage({
           <div className="flex-1 min-w-[220px]">
             <BuscaUrl lista="clientes" placeholder="Pesquisar por nome, fantasia ou CPF/CNPJ" rotulo="Pesquisar clientes" />
           </div>
-          <FiltroSelectUrl param="status" vazio="Status financeiro" opcoes={Object.entries(LABELS_STATUS_FINANCEIRO_CALC).map(([value, label]) => ({ value, label }))} />
           <FiltroSelectUrl param="segmento" vazio="Segmento" opcoes={Object.entries(LABELS_SEGMENTO).map(([value, label]) => ({ value, label }))} />
+          <FiltroCheckUrl param="inadimplentes" rotulo="Só inadimplentes" />
           <FiltroCheckUrl param="inativos" rotulo="Mostrar inativos" />
         </div>
 
@@ -128,22 +110,31 @@ export default async function ClientesPage({
             <p className="text-sm font-medium text-ink">Nenhum cliente encontrado</p>
             {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
             <LimparBuscaUrl />
+            {/* CLI-10: sem cliente nenhum (nem busca, nem filtro), o próximo passo fica ali mesmo */}
+            {podeCriar && !busca && !segmento && !status && !inativos && !inadimplentes && (
+              <Link href="/clientes/novo" data-vazio-novo-cliente className="mt-2 inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
+                <Plus className="w-4 h-4" aria-hidden /> Novo cliente
+              </Link>
+            )}
           </div>
         ) : (
         <>
         {/* Celular: um cartão por cliente */}
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {clientes.map((c) => {
-            const sf = statusFinanceiroMap[c.id] ?? "SEM_HISTORICO";
+            const fone = telefones.get(c.id);
             return (
               <li key={c.id} data-cartao={c.id} className={cn("flex items-start gap-3 px-4 py-3", !c.ativo && "opacity-60")}>
                 {massa && <span className="pt-0.5"><CheckboxLinha id={c.id} rotulo={c.nomeFantasia ?? c.nome} /></span>}
                 <div className="min-w-0 flex-1">
                   <Link href={`/clientes/${c.id}`} className="font-semibold text-ink hover:text-primary-600 block truncate">{c.nomeFantasia ?? c.nome}</Link>
                   <p className="text-xs text-ink-muted truncate">{formatarCpfCnpj(c.cpfCnpj)}{c.segmento ? ` · ${LABELS_SEGMENTO[c.segmento] ?? c.segmento}` : ""}</p>
+                  {fone && <p className="mt-0.5 text-xs"><LinkTelefone fone={fone} /></p>}
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className={cn("font-semibold px-2 py-0.5 rounded-full", COR_STATUS_FINANCEIRO_CALC[sf])}>{LABELS_STATUS_FINANCEIRO_CALC[sf]}</span>
-                    <span className="text-ink-subtle">{c._count.unidades} {c._count.unidades === 1 ? "endereço" : "endereços"} · {c._count.ordensServico} OS</span>
+                    {inadimplente(c.id) && <SeloInadimplente />}
+                    <span className="text-ink-subtle">
+                      {c._count.unidades} {c._count.unidades === 1 ? "local" : "locais"} · <Link href={`/ordens?clienteId=${c.id}`} className="hover:text-primary-600 hover:underline" data-os-cliente>{c._count.ordensServico} OS</Link>
+                    </span>
                     {!c.ativo && <span className="font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
                   </div>
                 </div>
@@ -158,20 +149,19 @@ export default async function ClientesPage({
           colunas={[
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
             { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 220 },
-            { id: "documento", titulo: "CPF/CNPJ", largura: 152, ordenar: "documento" },
-            // Fora do padrão (continuam em "Colunas"): o Segmento saiu do formulário do cliente e só chega pela
-            // importação de planilha. A Satisfação é a média das notas do aceite das OS (calculada, por isso sem
-            // ordenar pela coluna); o campo de estrelas digitado à mão saiu da tela.
+            { id: "documento", titulo: "CPF/CNPJ", largura: 178, ordenar: "documento" },
+            { id: "telefone", titulo: "Telefone", largura: 156 },
+            // Fora do padrão (continuam em "Colunas"). A Satisfação é a média das notas do aceite das OS (calculada,
+            // por isso sem ordenar pela coluna); o campo de estrelas digitado à mão saiu da tela.
             { id: "segmento", titulo: "Segmento", largura: 140, ordenar: "segmento", classe: "truncate", oculta: true },
             { id: "satisfacao", titulo: "Satisfação", largura: 110, oculta: true },
-            { id: "unidades", titulo: "Endereços", largura: 116, alinhar: "centro", ordenar: "unidades" },
+            { id: "unidades", titulo: "Locais", largura: 96, alinhar: "centro", ordenar: "unidades" },
             { id: "os", titulo: "OS", largura: 60, alinhar: "centro", ordenar: "os" },
-            { id: "status", titulo: "Status financeiro", largura: 148 },
-            { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 80, alinhar: "direita", classe: "py-0.5" },
+            { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 112, alinhar: "direita", classe: "py-0.5" },
           ]}
           linhas={clientes.map((c) => {
             const nome = c.nomeFantasia ?? c.nome;
-            const sf = statusFinanceiroMap[c.id] ?? "SEM_HISTORICO";
+            const fone = telefones.get(c.id);
             return {
               id: c.id, atributos: { "data-cliente": c.id }, classe: c.ativo ? undefined : "opacity-60", href: `/clientes/${c.id}`, // a ficha em consulta; "Editar" é ação dela (e o lápis da linha)
               // A razão social (quando há fantasia) aparece inteira ao passar o mouse
@@ -182,6 +172,7 @@ export default async function ClientesPage({
                   <span className="flex items-center gap-2 min-w-0">
                     <Link href={`/clientes/${c.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{nome}</Link>
                     {!c.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
+                    {inadimplente(c.id) && <SeloInadimplente />}
                     {c._count.contratos > 0 && (
                       <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-ok-claro text-ok-texto px-2 py-0.5 rounded-full whitespace-nowrap" title="Tem contrato ativo">
                         <FileCheck className="w-2.5 h-2.5" aria-hidden /> Contrato
@@ -189,12 +180,13 @@ export default async function ClientesPage({
                     )}
                   </span>
                 ),
-                documento: <span className={cn(PLANILHA.apagado, "whitespace-nowrap tabular-nums")}>{formatarCpfCnpj(c.cpfCnpj)}</span>,
+                documento: <CopiarDocumento documento={c.cpfCnpj} className={cn(PLANILHA.apagado, "inline-flex items-center gap-1 min-w-0")} />,
+                telefone: fone ? <LinkTelefone fone={fone} /> : null,
                 segmento: c.segmento ? <span className={PLANILHA.apagado}>{LABELS_SEGMENTO[c.segmento] ?? c.segmento}</span> : <span className="text-ink-subtle">—</span>,
                 satisfacao: <SatisfacaoCelula resumo={satisfacao.get(c.id)} />,
                 unidades: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{c._count.unidades}</span>,
-                os: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{c._count.ordensServico}</span>,
-                status: <span className={cn("text-[10px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap", COR_STATUS_FINANCEIRO_CALC[sf])}>{LABELS_STATUS_FINANCEIRO_CALC[sf]}</span>,
+                // O número abre as OS do cliente (a lista de OS já filtrada)
+                os: <Link href={`/ordens?clienteId=${c.id}`} className={cn(PLANILHA.apagado, "tabular-nums hover:text-primary-600 hover:underline")} title={`Ver as OS de ${nome}`} data-os-cliente>{c._count.ordensServico}</Link>,
                 acoes: <ClienteAcoes id={c.id} nome={nome} ativo={c.ativo} />,
               },
             };
@@ -211,5 +203,29 @@ export default async function ClientesPage({
     </ListaUrl>
     <BarraAcoesMassa />
     </SelecaoMassaProvider>
+  );
+}
+
+/** O status financeiro na lista é só o aviso: aparece quando há parcela vencida em aberto */
+function SeloInadimplente() {
+  return (
+    <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap", COR_STATUS_FINANCEIRO_CALC.INADIMPLENTE)} title="Tem parcela vencida em aberto" data-inadimplente>
+      Inadimplente
+    </span>
+  );
+}
+
+/** O telefone abre o WhatsApp (celular ou WhatsApp do contato) ou a ligação (fixo) */
+function LinkTelefone({ fone }: { fone: TelefoneDaLista }) {
+  const Icone = fone.whatsapp ? MessageCircle : Phone;
+  const acao = fone.whatsapp ? "Abrir o WhatsApp" : "Ligar";
+  return (
+    <a
+      href={fone.href} target={fone.whatsapp ? "_blank" : undefined} rel={fone.whatsapp ? "noopener noreferrer" : undefined}
+      className="inline-flex items-center gap-1 text-ink-muted hover:text-primary-600 hover:underline whitespace-nowrap tabular-nums"
+      title={fone.contato ? `${acao} · ${fone.contato}` : acao} data-telefone-cliente={fone.whatsapp ? "whatsapp" : "ligar"}
+    >
+      <Icone className="w-3.5 h-3.5 shrink-0" aria-hidden /> {fone.texto}
+    </a>
   );
 }

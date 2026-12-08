@@ -1,4 +1,4 @@
-# QA de ponta a ponta — rodadas 1 e 2
+# QA de ponta a ponta — rodadas 1 a 3
 
 Sessão de QA (5ª da varredura). O sistema foi usado como alguém de outra empresa que nunca o viu: cada tela clicada e os fluxos feitos até o fim, conferindo no banco o que chegou.
 
@@ -6,8 +6,8 @@ Os achados das quatro sessões de área (app.md e app-g1 a g4, operacional.md, f
 
 ## Ambiente
 
-- **Código:** master f0b2caff, em build de produção (`next build` + `next start`).
-- **Depois do teste:** entraram na master os PRs #477, #485, #486 e #487. O diff deles não toca nenhuma tela ou mensagem desta lista.
+- **Código:** rodadas 1 e 2 na master f0b2caff; rodada 3 na master 256ab349, com o reteste do QA-01 e do QA-16 refeito na f56161da. Sempre em build de produção (`next build` + `next start`).
+- **Depois do teste das rodadas 1 e 2:** entraram na master os PRs #477, #485, #486 e #487. O diff deles não toca nenhuma tela ou mensagem desta lista.
 - **Banco:** PostgreSQL local `frivo_qa`, com schema por `prisma db push` e dados do `scripts/vendas/seed-demo.ts`.
   - Empresa A: Polar Climatização, demonstração.
   - Empresa B: Gelo Sul, criada do zero pela tela /admin/empresas.
@@ -32,9 +32,17 @@ Os achados das quatro sessões de área (app.md e app-g1 a g4, operacional.md, f
 
 ## Resumo
 
+**Rodada 3 (master 256ab349):**
+- **Crítico:** 1, QA-32. Gerar medições do mês cobra de novo a mensalidade de um contrato cuja conta da competência já existe sem medição (recebida direto da previsão, ou lançada à mão). Reproduzido do zero com o CT-45. Não é falha de segurança nem perda de dado no servidor, então fica com a sessão dona (Financeiro), sem PR de correção desta sessão.
+- **Alto:** 1 novo (QA-33). Reteste: QA-01, g2-01/g2-02 e DOC-32/DOC-41 resolvidos (QA-01 na f56161da).
+- **Médio:** 7 (QA-34 a QA-40). **Baixo:** 8 (QA-41 a QA-48).
+- **Fluxos fechados nesta rodada:** (a), (c) até a medição aprovada, o fim do (b), o fim do (e) e o fim do (h).
+- **Telas que mudaram hoje:** todas passam (Configurações, lista de OS com Tipo e foto, conferência de materiais na OS, Confirmar recebimento no link do relatório, fotos do veículo pelo app).
+- **Isolamento:** a página pública do QR da Gelo Sul, aberta logada na Polar, mostra só o cartão público.
+
+**Rodadas 1 e 2:**
 - **Crítico:** nenhum.
   - Isolamento entre empresas e permissões por perfil foram testados por URL direta e pela API (seção "Isolamento e permissões"). Nenhuma rota devolveu nem alterou dado de outra empresa.
-  - Por isso esta rodada não tem PR de correção.
 - **Alto:** 1 novo (QA-01). Mais 2 Altos de área reconfirmados (g2-01/g2-02 e DOC-32).
 - **Médio:** 14 (10 na rodada 1, 4 na rodada 2). **Baixo:** 16 (12 + 4).
 - **Fluxos testados até o fim:**
@@ -44,11 +52,7 @@ Os achados das quatro sessões de área (app.md e app-g1 a g4, operacional.md, f
   - (h) até a primeira tela de uma empresa nova;
   - (d) chamado pelo QR e pelo portal até a OS (rodada 2);
   - (e) até a entrada no estoque: nota de compra, produtos, estoque e conta a pagar (rodada 2).
-- **Ficam para a rodada 3:**
-  - (a) e (c);
-  - em (e), separação, uso na OS e devolução: a demonstração não tem OS com material de estoque, então é preciso montar uma pela edição de itens;
-  - o fim do (b): relatório, faturamento e recebimento;
-  - o fim do (h): a primeira OS concluída da Gelo Sul.
+- **O que ainda não foi feito:** a fatura e o recebimento da medição de contrato do fluxo (c). A MED-2 parou em PC_RECEBIDO para não somar teste em cima do QA-32.
 
 ## Defeitos
 
@@ -91,6 +95,30 @@ Os achados das quatro sessões de área (app.md e app-g1 a g4, operacional.md, f
 | QA-30 | Baixo | Página pública do QR (/qr/[token]) e portal › Abrir chamado | Abrir o QR de um equipamento; abrir o seletor de equipamento do portal. | O QR mostra "Matriz · Recepção · Recepção" e duas linhas com a mesma data ("Próxima prevista 10/12/2026" e "Próxima manutenção 10/12/2026"). O portal lista "Split laboratório (Laboratório · Laboratório)". Mesmo padrão de QA-16. | O local uma vez; a próxima manutenção uma vez. | qa-fluxo-d-portal-chamado.jpg | Financeiro (portais e páginas públicas) |
 | QA-31 | Baixo | Cabeçalho da OS | Chamado aberto pelo QR. | A etiqueta diz "Chamado do portal" (o QR grava origem PORTAL_CLIENTE; não existe origem QR). O histórico diz "via QR Code". | A etiqueta segue o histórico ("Chamado pelo QR"). | qa-24-chamado-aberta-por.jpg | Operacional |
 
+## Defeitos — rodada 3
+
+Testados na master 256ab349 (build de produção), com o mesmo banco de demonstração das rodadas 1 e 2.
+
+| Código | Sev. | Tela / rota | Passos | O que acontece | O que deveria | Print | Dono |
+|---|---|---|---|---|---|---|---|
+| QA-32 | **Crítico** | Financeiro › Medições › Gerar medições do mês | 1) Contrato CT-45 (R$ 1.500/mês) gera as previsões CT-45/202612, CT-45/202701… 2) Em Contas a receber, "Informar recebimento" na previsão CT-45/202701 (o cliente pagou adiantado). 3) Gerar medições de janeiro/2027. | A MED-8 cobra de novo a mensalidade de janeiro do CT-45 (R$ 1.500), já recebida. Ao ser aprovada, a conta vira R$ 3.600 com o mês pago dentro. O mesmo vale para conta lançada sem medição: o CT-41 de dezembro (CR-942, A_RECEBER, ref. 12/2026) entrou de novo na MED-2. `cobrancaDoContrato` (lib/faturamento/medicao-contrato-server.ts:25) só enxerga medição ou previsão **com** `medicaoId`. | O contrato com conta da competência já lançada, recebida ou em aberto, não entra de novo. A tela diz "já cobrado" e aponta a conta. | qa-32-med2-cobra-mes-ja-cobrado.jpg, qa-32-jan-recebida-e-cobrada-de-novo.jpg | Financeiro |
+| QA-33 | Alto | Medição mensal de cliente com 2 contratos | Cliente com CT-41 e CT-45. Gerar medições de dezembro e aprovar a MED-2 pelo link. | A conta a receber da MED-2 (R$ 3.600 = CT-45 1.500 + CT-41 2.100) fica com o número **CT-45/202612** e `contrato_id` do CT-45. O CT-41 some da conta do contrato dele, e o CT-45 aparece com R$ 3.600 no mês. | Uma conta por contrato, ou uma conta do cliente sem número de um contrato só, com as duas competências ligadas. | — | Financeiro |
+| QA-34 | Médio | Medição gerada (/financeiro/medicoes/[id]) | Gerar medições de dezembro em 08/12/2026. | MED-2 com emissão 08/12/2026 e **vencimento 01/12/2026**: nasce vencida. A previsão CT-45/202612, que vencia 05/12 (dia do contrato), passa para 01/12 (dia do cliente), porque a medição tem 2 contratos. | Vencimento nunca antes da emissão. Com contratos diferentes, a regra fica visível antes de gerar. | — | Financeiro |
+| QA-35 | Médio | PMOC › Cronograma › Novo item; depois Identificação › Salvar | Equipe Preventiva sem ninguém com a competência "Manutenção preventiva". Criar o item com Tipo = Manutenção preventiva e "Quem executa" = o do plano. | O diálogo esconde os técnicos sem a competência, mas oferece as equipes e "O do plano" mesmo sem nenhum competente, e salva. O erro só aparece depois, em outra aba: Salvar a identificação (RT, ART) dá 400 "A equipe não tem colaboradores ativos com competência neste tipo de OS…". | O diálogo do item recusa (ou avisa) na hora, com o mesmo filtro dos técnicos. | qa-35-pmoc-equipe-sem-competencia.jpg | Operacional |
+| QA-36 | Médio | Nova OS (/ordens/nova) | Escolher Equipe Preventiva e Tipo = Limpeza química. Abrir a OS. | 400 "Sem competência neste tipo de OS: Rafael Moura, Diego Santana". O atalho "Habilitar a competência num colaborador…" lista só os outros 5, nunca os dois que bloqueiam. A mesma mensagem aparece 3 vezes. | O atalho começa pelos nomes do erro. Uma mensagem só. | — | Operacional |
+| QA-37 | Médio | Banco de demonstração (scripts/vendas/seed-demo.ts) | Abrir a OS-1226 (Limpeza química, executada por Rafael) ou publicar um PMOC de Manutenção preventiva com qualquer equipe. | Nenhum colaborador da Polar tem competência alguma, mas a demo já tem OS desses tipos executadas por eles. Nova OS e PMOC da demo travam até alguém marcar competências à mão. | A demo nasce com as competências que as OS dela já usam. | — | Configurações (demo) |
+| QA-38 | Médio | OS › Comercial › Produto do catálogo → Estoque › Separação | Pôr "VALVULA DE SERVICO 1/4 FLANGE" ×4 como produto do catálogo na OS-1275. Abrir a separação. | "Esta OS não tem material nos itens. Nada a separar." O estoque não reserva nem baixa: só o material **dentro de um serviço** entra na separação (lib/estoque/separacao-server.ts lê `osMaterial`). Com o mesmo produto como material de um serviço, separação, consumo e devolução funcionam. | O produto do catálogo na OS entra na separação, ou a tela diz por que não e oferece pôr como material. | qa-38-produto-fora-da-separacao.jpg | Operacional |
+| QA-39 | Médio | Novo colaborador › Dados profissionais | Desligar "Usa o app de campo" (vem ligado) sem ter escolhido perfil. | O "Perfil de acesso" passa sozinho para **Financeiro** (o primeiro Supervisor/Financeiro da empresa), e o colaborador é salvo com acesso ao financeiro. | Sem perfil até o administrador escolher. Ou sugerir o de menor acesso, com destaque. | qa-39-perfil-financeiro-sozinho.jpg | Configurações |
+| QA-40 | Médio | Financeiro › Faturamento de contratos; Nova medição | Contrato sem faturamento automático. Procurar onde faturar o mês. | "Faturamento de contratos" diz "Nenhum contrato com faturamento automático" e não aponta "Gerar medições do mês". Em "Nova medição", Mensal fixo + contrato vinculado não traz a mensalidade (0 itens, "Adicione ao menos um serviço ou produto"). | A tela de faturamento mostra também os contratos manuais do mês com o botão de gerar. O contrato vinculado preenche a mensalidade. | — | Financeiro |
+| QA-41 | Baixo | App › Meu dia › Próxima parada | Concluir a OS-1271 sem sinal no mesmo aparelho. Voltar para Meu dia. | "Próxima parada" continua apontando a OS-1271 (concluída) até tocar em Atualizar. | Some assim que a conclusão entra na fila. | — | App |
+| QA-42 | Baixo | Resumo da OS-1271 × relatório | Comparar os horários. | O resumo da OS diz Início 21:44; o relatório diz Chegada/Início 21:41. | O mesmo horário nos dois. | — | App |
+| QA-43 | Baixo | App › equipamento da OS | Abrir um equipamento. | O cabeçalho é " · OS-1274": o título antes do ponto vem vazio (OS sem descrição curta). | Sem o ponto quando não há título. | — | App |
+| QA-44 | Baixo | Nova OS | Abrir a tela; escolher um cliente com um só local; escolher quem executa. | "Obrigatório: escolha uma equipe ou um ou mais colaboradores." aparece antes de qualquer toque e continua depois de escolher. Local fica "Selecione" mesmo com um só local. | Erro só depois de tentar salvar. O local único vem escolhido. | — | Operacional |
+| QA-45 | Baixo | PMOC, cronograma e OS | Abrir o seletor "Quem executa". | "Equipe Equipe Preventiva" (o nome da equipe já começa por "Equipe"), como no OS do dia de operacional.md. O cabeçalho da OS-1275 diz "Sem responsável" com "Rafael Moura (resp.)" na atividade. | Nome uma vez; o responsável da atividade aparece no cabeçalho. | qa-35-pmoc-equipe-sem-competencia.jpg | Operacional |
+| QA-46 | Baixo | Separação e devolução (/estoque/separacao/[os], /estoque/devolucao/[os]) | Abrir as telas. | Título "Separar material ·" e "Devolver material ·" com ponto sobrando; coluna "DISPONÍVEL" duas vezes; "Material prestado contas". | Sem ponto; cabeçalho uma vez; "Contas prestadas". | r3-devolucao.jpg | Operacional |
+| QA-47 | Baixo | Financeiro (vários) | Gerar medições; ver contas a receber e a lista de medições. | Painel "Gerar medições mensais" com mês e ano sem rótulo; "6 criada(s), 0 ignorada(s)"; categoria "Contrato (sem cadastro)" nas previsões de contrato; a lista de medições mostra "Fatura 1" na coluna NÚMERO da MED-1. | Rótulos, plural certo, categoria do contrato e o número da medição. | — | Financeiro |
+| QA-48 | Baixo | App › primeiro acesso; colaborador | Primeiro acesso do Tiago; salvar um colaborador. | O contador começa "1 de 8" e vira "1 de 6" no passo seguinte. "Salvar alterações" do colaborador volta para a lista sem nenhuma mensagem. Na OS, "1 materiais". | Um total só; "Colaborador salvo."; "1 material". | — | App / Configurações / Operacional |
+
 ## Reconfirmados (já estavam nos documentos de área e continuam na master testada)
 
 | Item | Onde estava | O que foi visto agora |
@@ -100,18 +128,44 @@ Os achados das quatro sessões de área (app.md e app-g1 a g4, operacional.md, f
 | OS-35 (três "Gerar medição") | operacional.md | Continua. Na OS de R$ 0 piora com QA-04. |
 | g1-42 / POR-10 ("by Termofrio") | app-g1.md, financeiro-portais-relatorios.md | Também no rodapé do menu do escritório da Gelo Sul ("frivo by Termofrio"). |
 
+## Reteste na master atual (rodada 3)
+
+Os Altos que as sessões donas corrigiram depois do PR da rodada 2. Primeiro na master 256ab349; depois que o PR da correção do QA-01 entrou, refeito na master f56161da, também em build de produção:
+
+| Item | Situação | O que foi visto |
+|---|---|---|
+| QA-01 (Alto) | **Resolvido na f56161da** | Na 256ab349 continuava: OS-1274 nova (Limpeza química), "Iniciar limpeza" ativo com 0 fotos de antes e, depois do toque, só a câmera de "Depois". Na f56161da (commit bfbc04b6), o Split sala 8 da mesma OS, sem foto, mostra "Tirar foto de antes" no lugar de "Iniciar limpeza", e a câmera fica em "Antes". |
+| g2-01 / g2-02 (Alta) | Resolvido | OS-1226 mostra "3 de 3" e cada equipamento "Feito". |
+| DOC-32 / DOC-41 | Resolvido | Relatório da OS-1226: data 07/12/2026, chegada/início 21:14, fim 21:30 (a execução real). |
+| QA-16 ("Bloco novo › Bloco novo") | Resolvido no app, continua no escritório | Na f56161da o app mostra "Bloco novo · Split Hi-Wall…". A lista de equipamentos do PMOC (/pmoc/[id], aba Equipamentos AVAC) ainda diz "Bloco novo › Bloco novo". |
+| QA-17 ("OS OS-1271") | Continua | Na descrição da fatura e da conta a receber CR-950. |
+
+## Telas que mudaram hoje
+
+| Tela | Resultado | Conferido no banco |
+|---|---|---|
+| Confirmar recebimento no link do relatório | Passa. O botão só aparece com o aceite pendente (OS-1271 sim, OS-1226 não). Nome vazio dá "Informe o nome completo de quem confirma.". Depois de confirmar, o relatório diz "confirmou pelo link em 08/12/2026 às 00:11", e o cartão da OS no escritório também. | `os_aceites`: CONFIRMADO, "Sra. Helena Coordenadora", REMOTO, nota 4. Print r3-confirmar-recebimento.jpg. |
+| Pedir fotos do veículo pelo app | Passa. "Pedir fotos ao responsável" no PLR0A01 → "Pedido enviado ao app do responsável." e "Fotos pedidas a Rafael Moura em 08/12" com "Cancelar pedido". No Meu dia do Rafael: faixa "Fotos do veículo PLR0A01 · Frente, traseira e laterais · Fotografar"; 4 fotos → "Fotos do veículo guardadas. Sobem sozinhas." | Pedido com `atendido_em`; `veiculos.fotos` com 4 fotos (FRENTE, TRASEIRA, LATERAL_ESQUERDA, LATERAL_DIREITA); 1 operação `fotosVeiculo` na fila de sync. Print r3-fotos-veiculo-app.jpg. |
+| Lista de OS com Tipo e foto | Passa. Colunas Número/Cliente/Status/Tipo de OS/Responsável/Abertura/Prevista/Prioridade/Equipe, sem rolagem horizontal. Filtro rápido "Materiais a conferir 1" → OS-1226; busca sem resultado → "Nada combina com “zzzzqa”" com Limpar filtros; Pendências mostra "Materiais a conferir 1". | Print r3-lista-os-tipo.jpg. |
+| Conferência de materiais dentro da OS | Passa. OS-1226 › Materiais & Compras: "Materiais a conferir · Aprovar conferência" → "Materiais conferidos por Marina Duarte em 08/12/2026 às 00:14". Aprova sem diálogo de confirmação (um toque). | `materiais_conferidos_em` gravado; estoque sem mudança (a demo não tem estoque no veículo). |
+| Configurações | Passa. 35 rotas: carga no desktop e no celular e cliques no desktop, sem erro. Único controle sem efeito: "Ativos (0)". Portal do cliente salva ("Portal do cliente salvo."). "Termos de referência" saiu do menu de Configurações. | — |
+
 ## Fluxos de ponta a ponta
 
 | Fluxo | Resultado | Conferido no banco |
 |---|---|---|
 | (b) Orçamento → aprovação por link → OS → agenda → execução no app → conclusão → aceite | Passa, com QA-01, QA-11 e QA-15 a QA-18 no caminho. | **ORC-2418** (R$ 952,40, PIX) ficou ENVIADO ao copiar o link e APROVADO pelo link público no celular (nome, CPF, assinatura). A segunda aprovação foi bloqueada. **OS-1271** foi gerada e agendada para a Equipe Preventiva. **OS-1226:** atividade e OS CONCLUIDA; 12 fotos (3 antes, 3 depois, 6 de itens); material "Produto para limpeza química" 2,000; aceite CONFIRMADO por "João Síndico" com assinatura. Prints qa-fluxo-b-*.jpg. |
-| (b) fim: relatório → faturamento → recebimento | Rodada 2. O envio do relatório parou em QA-23, e a medição da OS de contrato R$ 0 em QA-04. | — |
+| (b) fim: relatório → faturamento → recebimento | Passa na rodada 3. O cliente confirmou o recebimento pelo link (ver "Telas que mudaram hoje"), a OS foi faturada e a conta, recebida. | **OS-1271:** "Faturar" → "Gera a fatura de R$ 952,40, já liberada para a nota fiscal" → Fatura 1 e **CR-950** PREVISTO R$ 952,40. "Informar recebimento" pelo menu ⋮ → CR-950 RECEBIDO, R$ 952,40 recebidos em 08/12/2026. A NFS-e não sai porque o ambiente não tem a empresa ativa no PlugNotas (não é defeito). |
 | (f) Usuários, perfis, isolamento | Passa (ver abaixo). Teve QA-03 e QA-06. | — |
 | (g) Sem internet: chegar, foto, concluir, fechar o app, reabrir sem sinal, sincronizar | Passa: nada perdido, nada duplicado. | **Sem sinal:** a fila ficou com 4 gravações ("1 gravação…" e depois "4"), e o app reaberto sem sinal mostrou "Atividade concluída no aparelho (a enviar)". **Ao voltar o sinal:** 4 POST /api/tecnico/sync com 200; a recarga não reenviou nada. **sync_operacoes:** 4 linhas (avisoCliente, iniciar, fotoOs, concluir). **os_anexos:** 1 foto, 1 client_id. **Atividade e OS-1271:** CONCLUIDA. Prints qa-fluxo-g-*.jpg. |
 | (h) Empresa nova do zero | Criada pela tela, administrador entra, usuários criados. A primeira OS concluída fica para a rodada 3. | Teve QA-03, QA-05, QA-12 e QA-13. |
+| (h) fim: Gelo Sul até a primeira OS concluída | Passa, com QA-39, QA-43, QA-44 e QA-48. | **Técnico:** Tiago Rocha criado pela tela, perfil Técnico, competência Manutenção Preventiva; convite por "Copiar link do convite" → /definir-senha → app, primeiro acesso em 6 passos. **OS-1** (a numeração começa em 1 na empresa nova) para o Mercado Litoral, equipamento GS-001: Cheguei, foto antes, Iniciar, foto depois, situação Normal, "Não usei material", Concluir → **CONCLUIDA**. Print r3-gelo-sul-os1-concluida.jpg. |
+| (a) Cliente novo → local → equipamento → QR (Gelo Sul) | Passa. | **Cliente** Mercado Litoral (CNPJ 11.444.777/0001-61): o endereço principal virou o local "Principal". **Equipamento** Split 12.000 BTU/h, TAG GS-001, ambiente Açougue. **QR:** QR-1 e QR-2 gerados, QR-1 vinculado pela lista. A página pública do QR, aberta por anônimo, por Marina (Polar) e por Bruno (Gelo Sul), só mostra "Histórico completo no sistema (equipe)" ao Bruno. Print r3-qr-outra-empresa.jpg. |
+| (c) Contrato → PMOC → OS recorrente → medição → fatura | Passa até a aprovação da medição, com **QA-32 (Crítico)**, QA-33 a QA-35, QA-37, QA-40, QA-45 e QA-47. | **CT-45** (Colégio Novo Horizonte, R$ 1.500/mês) gera as previsões mensais. **PMOC** criado pelo botão do contrato (cliente, contrato e local já vêm escolhidos); publicar exige RT, registro e ART (ART cadastrada ali mesmo). **12 OS** (OS-1275 a OS-1286), uma por mês, 2 equipamentos cada, ligadas ao CT-45; sábado/domingo vão para segunda (15/05/2027 → 17/05, 15/08/2027 → 16/08). **Gerar medições de dezembro:** 6 medições; MED-2 enviada por e-mail e aprovada pelo link no celular (nome, CPF, assinatura) → PC_RECEBIDO; a conta foi para R$ 3.600. Print r3-pmoc-publicado.jpg. |
 | (d) Chamado pelo QR → OS | Passa, com QA-24, QA-25, QA-30 e QA-31. | O protocolo **CHM-1** virou a **OS-1272** (AGUARDANDO_ATENDIMENTO), com 1 ocorrência (o equipamento é do PMOC). Aparece em "Solicitações pendentes" no Dashboard e na lista de chamados do portal do cliente. Prints qa-25-qr-protocolo.jpg e qa-fluxo-d-portal-lista.jpg. |
 | (d) Portal do cliente → chamado → OS | Passa, com QA-24 e QA-26 a QA-28 no caminho do acesso. | **Contato:** criado pela tela e com o portal liberado; senha provisória e troca obrigatória no 1º acesso. **Chamado:** o vazio é recusado ("Descreva o problema com mais detalhes"); **CHM-2** virou a **OS-1273**, com `contato_origem_id` do contato e a linha do tempo no portal (aberto → aceito → agendado → …). Print qa-fluxo-d-portal-chamado.jpg. |
 | (e) Nota de compra → produtos → estoque → conta a pagar | Passa até a entrada no estoque. | **Validação:** a NF emitida para outro CNPJ é recusada com mensagem clara. **NF 4800:** importada, os 2 produtos foram criados pela nota, e o status foi para LANCADA. **Estoque:** 2 ENTRADA (1 UN R404A, 6 PC válvula). **Conta a pagar:** CP-637 de R$ 1.453,00 (igual ao total da NF). Separação, uso e devolução ficam para a rodada 3: /estoque/separacao e /estoque/devolucao estão vazias na demonstração. Print qa-fluxo-e-nota-importada.jpg. |
+| (e) fim: separação → uso na OS → devolução | Passa, com QA-38 e QA-46. | A válvula (saldo 6) entra como material de um serviço na OS-1275, ×4. **Separação:** RESERVA −4, saldo 2, material SEPARADO. **Consumo** de 2 na aba Materiais: "1 sobra a devolver". **Devolução:** DEVOLUCAO +2, "Material prestado contas". Saldo final 4 = 6 − 2 usados; movimentos ENTRADA 6, RESERVA −4, RESERVA +2, SAIDA −2, DEVOLUCAO +2. Print r3-devolucao.jpg. |
 
 ## Isolamento e permissões (sem achado Crítico)
 
@@ -155,6 +209,14 @@ A regra do produto: o desenho explica, não o parágrafo; sem emoji; sem tom de 
 - /desempenho/configuracao (Configurações; o Modo TV tem hint solto, já em configuracoes.md:833);
 - /equipamentos/novo e /veiculos/novo (Operacional).
 
+**Rodada 3:**
+- **Contrato novo (Financeiro):** cada rádio de "Serviços avulsos" e "Materiais usados nas OS" vem com uma frase embaixo ("Cada OS gera a própria medição de adicional (padrão).", "O material conferido entra na fatura mensal do contrato, em linhas próprias, somado à mensalidade."…), mais "Sem serviço padrão, a nota da mensalidade fica pendente até alguém escolher o serviço." A escolha cabe num (i) por grupo.
+- **PMOC (Operacional):** "Opcional. Vazio: as OS nascem sem técnico, como antes. Cada item do cronograma pode trocar." e "Uma OS por execução e por local. No mesmo mês, vale o item de maior intervalo." O "como antes" fala de uma versão que o usuário novo nunca viu.
+- **Novo equipamento (Operacional):** quatro frases antes do primeiro campo ("Cinco campos obrigatórios; os demais podem ser preenchidos depois.", "Fotografe a etiqueta e o equipamento: a IA lê marca, modelo…", "Até 5 imagens… As fotos são otimizadas automaticamente.") e "Faltam 5 campo(s) obrigatório(s)." no rodapé. O contador "Obrigatórios 0/5" já diz o mesmo.
+- **Veículo › editar (Operacional):** o parágrafo longo sobre privacidade do CRLV e envio das fotos para leitura automática fica aberto no meio do formulário.
+- **Detalhe da OS (Operacional):** "2 equipamentos numa atividade só. Não cabe num dia? Divida em visitas diárias, sem criar outra OS." fica sempre visível; "A conversa é interna: o cliente não vê." aparece duas vezes (Conversa e Conversa entre as equipes), como na rodada 1.
+- **Separação (Operacional):** "1 material falta separar. Confirmar reserva o material no estoque." repete o que o botão "Confirmar separação" e a coluna Situação já dizem.
+
 ## Varredura automática: o que mais saiu
 
 - **Mobile 390:** nenhuma das 150 rotas tem rolagem horizontal. O único HTTP de erro é o 403 do Atendimento (QA-08).
@@ -164,8 +226,8 @@ A regra do produto: o desenho explica, não o parágrafo; sem emoji; sem tom de 
 
 ## Multiempresa
 
-1. **Vale para qualquer empresa?** Sim. Todos os testes foram repetidos numa segunda empresa criada do zero pela tela.
-2. **Algo fixo da Termofrio?** QA-06 (Leads do site só servem à TERMOFRIO_EMPRESA_ID). O "by Termofrio" aparece no menu de outra empresa (reconfirmado).
-3. **Isolamento por empresaId?** Testado por URL, API de leitura e API de gravação, com IDs da outra empresa. Nenhum vazamento.
-4. **Empresa nova sem configurar?** QA-03, QA-05, QA-07, QA-08, QA-12 e QA-13 só aparecem nela (sem e-mail, sem WhatsApp, implantação aberta).
+1. **Vale para qualquer empresa?** Sim. Todos os testes foram repetidos numa segunda empresa criada do zero pela tela. Na rodada 3 a Gelo Sul fez o fluxo (a) e chegou à primeira OS concluída só pelas telas.
+2. **Algo fixo da Termofrio?** QA-06 (Leads do site só servem à TERMOFRIO_EMPRESA_ID). O "by Termofrio" aparece no menu de outra empresa e na tela de criar senha do técnico da Gelo Sul (reconfirmado).
+3. **Isolamento por empresaId?** Testado por URL, API de leitura e API de gravação, com IDs da outra empresa. Nenhum vazamento. Rodada 3: a página pública do QR da Gelo Sul, aberta logada na Polar, não mostra o link de histórico da equipe; a numeração de OS começa em OS-1 na empresa nova.
+4. **Empresa nova sem configurar?** QA-03, QA-05, QA-07, QA-08, QA-12 e QA-13 só aparecem nela (sem e-mail, sem WhatsApp, implantação aberta). Rodada 3: QA-39 (perfil Financeiro escolhido sozinho) aparece em qualquer empresa sem perfil Supervisor; QA-37 é só da demonstração.
 5. **Dados existentes?** Este PR é só documento e prints. Não muda código nem banco.

@@ -7,7 +7,7 @@ import { mostraSecao, type ConfigRelatorioOs, type SecaoRelatorioId, type Versao
 import type { AdicionalRelatorio, BlocoEquipamento, ChecklistTipoRelatorio, FotoRelatorio, GrupoChecklist, RelatorioOsDados } from "@/lib/relatorio-os/dados";
 import { ROTULO_COBRANCA } from "@/lib/execucao/adicional";
 import { ROTULO_STATUS, type StatusItem } from "@/lib/execucao/pendencias";
-import { provaDoAceite, textoDoAceite } from "@/lib/os/aceite";
+import { provaDoAceite, rotuloDaOs, textoDoAceite } from "@/lib/os/aceite";
 import { Estrelas } from "@/components/os/estrelas";
 import { FotosRelatorio, PRESO_AO_SEGUINTE, SEM_QUEBRA } from "@/components/relatorio/fotos-relatorio";
 import { TITULO_FOTOS_GERAIS } from "@/lib/relatorio-os/fotos";
@@ -277,7 +277,7 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
       {ve("executadoPor") && <ExecutadoPor executores={executadoPor} />}
 
       <footer className="mt-8 pt-3 border-t border-surface-border text-[11px] text-ink-subtle flex flex-wrap justify-between gap-2">
-        <span>{d.empresa.nomeFantasia ?? d.empresa.nome} · OS {d.numeroOs}</span>
+        <span>{d.empresa.nomeFantasia ?? d.empresa.nome} · {rotuloDaOs(d.numeroOs)}</span>
         <span>{versao === "interna" ? "Versão interna — não enviar ao cliente" : "Documento eletrônico"} · Frivo</span>
       </footer>
     </article>

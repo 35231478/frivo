@@ -124,7 +124,7 @@ describe("Contas a Receber", () => {
     await telaCR();
     expect($("[data-barra-selecao]")).toBeNull();
     await marcar("[data-tabela-receber]", ["cr1", "cr2"]);
-    expect(txt($("[data-barra-contagem]"))).toBe("2 cobranças · falta R$ 1.500,00");
+    expect(txt($("[data-barra-contagem]"))).toBe("2 contas · falta R$ 1.500,00");
     expect($("[data-menu-lote]")).toBeNull();
     await clicar($("[data-acoes-lote]"));
     expect($$("[data-menu-lote] [data-acao-lote]").map((b) => [b.getAttribute("data-acao-lote"), txt(b)])).toEqual([
@@ -145,7 +145,7 @@ describe("Contas a Receber", () => {
     await telaCR();
     await marcar("[data-tabela-receber]", ["cr1", "cr2", "cr3", "cr4", "cr5"]);
     await abrirAcao("baixar");
-    expect(txt($('[role="dialog"] h3'))).toBe("Dar como recebido — 5 cobranças");
+    expect(txt($('[role="dialog"] h3'))).toBe("Dar como recebido — 5 contas");
     expect($("[data-form-lote=baixar]")).not.toBeNull();
     expect(txt($("[data-resumo-lote] > p"))).toBe("4 serão baixadas (R$ 2.000,10), 1 ignorada (1 já foi recebida)");
     expect($$("[data-resumo-lote] [data-ignorada]").map((l) => txt(l))).toEqual(["CR-3 Esta conta já foi recebida."]);
@@ -196,7 +196,9 @@ describe("Contas a Receber", () => {
     await telaCR();
     await marcar("[data-tabela-receber]", ["cr1", "cr3", "cr4"]);
     await abrirAcao("cancelar");
-    expect(txt($("[data-form-lote=cancelar] > p"))).toContain("é cancelamento, não exclusão");
+    // FIN-09b: a frase diz o que acontece; "é cancelamento, não exclusão" fica na (i), presente no DOM fechada
+    expect(txt($("[data-form-lote=cancelar] > p"))).toContain("saem dos valores a receber");
+    expect(document.body.textContent).toContain("é cancelamento, não exclusão");
     expect(txt($("[data-resumo-lote] > p"))).toBe("1 será cancelada, 2 ignoradas (1 recebida não pode ser cancelada · 1 já tem recebimento parcial: não pode ser cancelada)");
     await clicar($("[data-confirmar-lote]"));
     expect(txt($("[data-erro-lote]"))).toBe("Informe o motivo do cancelamento.");
