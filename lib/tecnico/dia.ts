@@ -202,10 +202,13 @@ export async function meuDia(empresaId: string, tecnicoId: string, agora = new D
   };
 }
 
-/** Agenda: hoje e os próximos dias, agrupados por dia (em ordem de horário dentro do dia). */
-export async function agenda(empresaId: string, tecnicoId: string, dias = 14, agora = new Date()) {
-  const inicio = inicioHojeBR(agora);
-  const fim = inicioHojeBR(agora, dias);
+/**
+ * Agenda: hoje e os próximos dias, agrupados por dia (em ordem de horário dentro do dia). P-13: `desde` desloca o
+ * começo (14 = o "Ver mais 14 dias"; -7 = os "Dias anteriores"); quem limita o período é a rota (lib/tecnico/agenda).
+ */
+export async function agenda(empresaId: string, tecnicoId: string, dias = 14, agora = new Date(), desde = 0) {
+  const inicio = inicioHojeBR(agora, desde);
+  const fim = inicioHojeBR(agora, desde + dias);
   const atividades = await prisma.atividadeOs.findMany({
     where: { empresaId, ...ATIVA_NO_APP, dataAgendada: { gte: inicio, lt: fim }, ...atividadesDoTecnico(tecnicoId) },
     select: SELECT_CARTAO,

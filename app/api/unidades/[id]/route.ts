@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
+import { contatoDoCliente } from "@/lib/clientes/local-server";
 import { prisma } from "@/lib/prisma";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { dadosParciais, unidadeContextoSchema, unidadeSchema } from "@/lib/validations";
@@ -61,6 +62,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { clienteId: _clienteId, ...semCliente } = parsed.data;
   // O código IBGE da cidade vai junto com o endereço (lista nacional de municípios)
   const dadosAtualizacao = await comCodigoIbge(semCliente, existente);
+  // Locais (07/12): o contato responsável é um contato ativo deste cliente
+  if (dadosAtualizacao.contatoResponsavelId && !(await contatoDoCliente(dadosAtualizacao.contatoResponsavelId, existente.clienteId, empresaId)))
+    return erroNoCampo("contatoResponsavelId", "Escolha um contato deste cliente.");
   const atualizado = await prisma.$transaction(async (tx) => {
     // Chegada pelo GPS: o escritório mudou a posição — a origem "chegada pelo app" (quem/quando) deixa de valer
     const u = await tx.unidade.update({ where: { id }, data: { ...dadosAtualizacao, ...origemAoEditarPosicao(existente, dadosAtualizacao) } });

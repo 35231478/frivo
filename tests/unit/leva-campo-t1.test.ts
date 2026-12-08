@@ -93,9 +93,11 @@ describe("T1 (3): localização vira ícone no topo; a faixa só volta com probl
 describe("T1 (14): a identidade da OS — tipo com a cor do cadastro, o local inteiro, o cliente e os equipamentos", () => {
   const base = { tipoOs: { nome: "Preventiva", cor: "#16a34a" }, titulo: "Manutenção mensal", cliente: "Secretaria de Educação", unidade: "Colegio Estadual Professor Joao Batista de Oliveira", endereco: "Rua A, 10", equipamentos: 3 };
   it("1ª linha o tipo (sem tipo, o título); 2ª o local inteiro; 3ª o cliente e a quantidade", () => {
+    // P-14: o verde do cadastro (#16a34a) é cor de estado no app; sai na cor do de-para (Petróleo). Cor permitida, como está.
     expect(identidadeDaOs(base, { verDados: true })).toEqual({
-      tipo: "Preventiva", cor: "#16a34a", local: "Colegio Estadual Professor Joao Batista de Oliveira", cliente: "Secretaria de Educação", equip: "3 equip.",
+      tipo: "Preventiva", cor: "#0E7490", local: "Colegio Estadual Professor Joao Batista de Oliveira", cliente: "Secretaria de Educação", equip: "3 equip.",
     });
+    expect(identidadeDaOs({ ...base, tipoOs: { nome: "Preventiva", cor: "#6D28D9" } }, { verDados: true }).cor).toBe("#6D28D9");
     expect(identidadeDaOs({ ...base, tipoOs: null }, { verDados: true }).tipo).toBe("Manutenção mensal");
   });
   it("sem unidade, o endereço é o local; cliente igual ao local não repete; sem os dados do cliente, nem local nem cliente", () => {
@@ -119,10 +121,11 @@ describe("T1 (defeito): o prazo escrito de um jeito só", () => {
   });
 });
 
-describe("T1 (1): a Rota só antes de começar", () => {
-  it("agendada tem Rota; em andamento, concluída ou cancelada, não", () => {
+describe("T1 (1) e P-19: a Rota antes de começar e com a OS em andamento", () => {
+  it("agendada e em andamento têm Rota; concluída ou cancelada, não", () => {
     expect(rotaNoTopo("AGENDADA")).toBe(true);
-    for (const s of ["EM_ANDAMENTO", "CONCLUIDA", "CANCELADA"]) expect(rotaNoTopo(s), s).toBe(false);
+    expect(rotaNoTopo("EM_ANDAMENTO")).toBe(true);
+    for (const s of ["CONCLUIDA", "CANCELADA"]) expect(rotaNoTopo(s), s).toBe(false);
   });
 });
 

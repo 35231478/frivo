@@ -662,7 +662,7 @@ const srcFotoServico = (osId: string, f: FotoServicoTela) => f.local ?? `/api/or
  * T2 (5 e 20): a foto primeiro (câmera em sequência ou galeria, várias), entrando na hora como "Geral da OS"; a
  * classificação do lote depois, opcional (components/tecnico/fotos-os).
  */
-function FotosServico({ r, x, so, gerais, registrar }: { r: RetratoAtividade; x: ExecucaoTela; so: boolean; /** As fotos gerais (a câmera é a do rodapé) */ gerais: FotosGerais; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
+function FotosServico({ r, x, so, gerais, registrar }: { r: RetratoAtividade; x: ExecucaoTela; so: boolean; /** As fotos gerais (P-20: o "Tirar foto" da aba e a câmera da barra abrem a mesma câmera) */ gerais: FotosGerais; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
   const fotos = x.fotosServico ?? [];
   const nomeRef = (id: string | null) => {
     if (!id) return "Geral da OS";
@@ -941,6 +941,8 @@ export const MSG_IDENTIFICAR_FOTOS = "Fotos sem equipamento: identifique antes d
 export const textoFotosSemEquipamento = (n: number) => (n === 1 ? "1 foto sem equipamento." : `${n} fotos sem equipamento.`);
 /** g2-44: o erro do resumo obrigatório (antes, "Preencha o resumo da conclusão para concluir a atividade.") */
 export const MSG_FALTA_RESUMO = "Escreva o resumo.";
+/** P-03: a marcação da revisão do resumo ("Conclusão obrigatória" ligada na empresa) */
+export const ROTULO_REVISEI_RESUMO = "Revisei o resumo";
 /** g2-41: a trava de materiais colada ao passo (o "Materiais:" do começo é o próprio passo, logo acima) */
 export const MSG_TRAVA_MATERIAIS_NO_PASSO = "Confirme os materiais ou toque em Não usei material.";
 /** g2-45: "17:15–17:56 · 41 min" (antes, "Início 17:15 · Término 17:56 (agora) · 41 min") */
@@ -974,17 +976,25 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const chaveRascunho = `${RASCUNHO_RESUMO}${x.atividade.id}`;
   const [editado, setEditado] = useState<string | null>(() => lerRascunhoResumo(chaveRascunho));
   const resumo = editado ?? automatico;
+  const { config } = useTecnico();
+  // P-03: "Conclusão obrigatória" (Configuracao.appConclusaoObrigatoria) = o técnico revisa o resumo que o app escreveu.
+  // Ligada, o botão só conclui com "Revisei o resumo" marcado ou com o texto editado por ele. Vale o texto revisado: se
+  // o resumo do app mudar depois (ex.: material lançado no passo acima), marca de novo. O texto que ele já tinha editado
+  // (rascunho guardado no aparelho) conta como revisado. Tudo no aparelho, sem sinal também.
+  const exigeRevisao = config.conclusaoObrigatoria;
+  const [revisado, setRevisado] = useState<string | null>(() => editado);
   const setResumo = (t: string) => {
     const proprio = t === automatico ? null : t;
     setEditado(proprio);
+    setRevisado(t);
     guardarRascunhoResumo(chaveRascunho, proprio);
   };
-  const [verTudo, setVerTudo] = useState(false);
+  // P-03: com a revisão exigida, o resumo abre inteiro (sem "Ver tudo")
+  const [verTudo, setVerTudo] = useState(exigeRevisao);
   const pedeQuantidade = !!obra && obra.quantidadePrevista != null && obra.quantidadePrevista > 0;
   const [quantidade, setQuantidade] = useState(() => (pedeQuantidade && obra?.quantidadeExecutada != null ? String(obra.quantidadeExecutada).replace(".", ",") : ""));
   const quantidadeObra = pedeQuantidade ? lerQuantidadeObra(quantidade) : null;
   const quantidadeInvalida = quantidadeObra !== null && Number.isNaN(quantidadeObra);
-  const { config } = useTecnico();
   const c = x.conclusao;
   // Tempo suspeito (esqueceu de concluir): sugere a última gravação como término; o técnico confirma ou corrige
   const [abertoEm] = useState(() => Date.now());
@@ -996,8 +1006,9 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const outroOk = !!outroEm && terminoValido(outroEm, tempo?.inicio ?? null, abertoEm);
   const terminoEm = !suspeito || escolha === "agora" ? undefined : escolha === "sugerido" ? sugerido?.toISOString() : outroOk ? outroEm!.toISOString() : undefined;
   const faltaTermino = suspeito && escolha === "outro" && !outroOk;
-  // "Campo de conclusão obrigatório": sem o resumo, não conclui
-  const faltaResumo = config.conclusaoObrigatoria && !resumo.trim();
+  // "Campo de conclusão obrigatório": sem o resumo, não conclui (o servidor confere de novo); P-03: sem a revisão, também não
+  const faltaResumo = exigeRevisao && !resumo.trim();
+  const faltaRevisao = exigeRevisao && !faltaResumo && revisado !== resumo;
   const [orcamento, setOrcamento] = useState(() => escolhaInicial(x));
   // Item 4 (2ª rodada): "Acompanhado por" — a sugestão do retrato (sem sinal também) ou o que o técnico já fez aqui
   const [acompanhante, setAcompanhanteNaTela] = useState(() => escolhaAoAbrir(x.acompanhante, lerRascunhoAcompanhante(x.atividade.id)));
@@ -1117,6 +1128,14 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
             )}
           </div>
           {faltaResumo && <p className="text-xs text-ink-muted" data-falta-resumo>{MSG_FALTA_RESUMO}</p>}
+          {/* P-03: a empresa exige a revisão do resumo: um toque, colado ao resumo */}
+          {exigeRevisao && !faltaResumo && (
+            <label className="flex items-center gap-3 rounded-card border border-surface-border bg-white px-4 py-3 min-h-[56px] touch-target" data-revisar-resumo={faltaRevisao ? "falta" : "ok"}>
+              <input type="checkbox" checked={!faltaRevisao} onChange={(e) => setRevisado(e.target.checked ? resumo : null)} data-marcar-revisado
+                className="w-5 h-5 accent-primary-600" />
+              <span className="text-base font-semibold text-ink">{ROTULO_REVISEI_RESUMO}</span>
+            </label>
+          )}
           {pedeQuantidade && (
             <div className="space-y-1" data-quantidade-obra>
               <label htmlFor="quantidade-obra" className="block text-sm font-semibold text-ink">Quantidade executada ({obra!.unidade ? `${obra!.unidade}, ` : ""}opcional)</label>
@@ -1152,7 +1171,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           <AcompanhanteNaConclusao a={x.acompanhante} valor={acompanhante} onChange={setAcompanhante} />
           <OrcamentoNaConclusao x={x} valor={orcamento} onChange={setOrcamento} />
           {pedeRecado && <CampoRecado valor={recado} onChange={setRecado} />}
-          <button type="button" disabled={trava || faltaResumo || faltaTermino || quantidadeInvalida || !!travaMat || matPendente.invalida} onClick={async () => {
+          <button type="button" disabled={trava || faltaResumo || faltaRevisao || faltaTermino || quantidadeInvalida || !!travaMat || matPendente.invalida} onClick={async () => {
             // QA-64: o material da lista ainda não lançado entra na fila antes da conclusão, como o "Lançar material"
             const opsMat = registrar ? opsDeMaterial(x.atividade.id, matPendente.linhas) : [];
             if (opsMat.length) {

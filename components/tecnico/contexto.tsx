@@ -11,6 +11,7 @@ import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico
 import { CONFIG_APP_PADRAO, type ConfigApp } from "@/lib/tecnico/config-app";
 import { MSG_SEM_ESPACO, protegerArmazenamento, type Armazenamento } from "@/lib/tecnico/offline/armazenamento";
 import { Rastreio, motivoDaOperacao, type EstadoRastreio } from "@/lib/tecnico/offline/rastreio";
+import { modoNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import { lerGuardadas } from "@/lib/tecnico/offline/etiqueta-guardada";
 import type { MotivoPosicao } from "@/lib/tecnico/posicao";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -98,9 +99,11 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
   // e o que tinha ficado guardado no aparelho é apagado.
   const [rastreio, setRastreio] = useState<EstadoRastreio | null>(null);
   const rastreador = useRef<Rastreio | null>(null);
+  // P-01: só no "Acompanhar no mapa" (a página já desligou o rastrear sem o módulo Mapa)
+  const acompanhar = modoNoAparelho(config) === "ACOMPANHAR";
   useEffect(() => {
     if (!motor) return;
-    if (!config.rastrearLocalizacao) { void Rastreio.esquecer(motor.banco); return; }
+    if (!acompanhar) { void Rastreio.esquecer(motor.banco); return; }
     const r = criarRastreio ? criarRastreio(motor) : new Rastreio(motor.banco);
     rastreador.current = r;
     const sair = r.assinar(setRastreio);
@@ -109,7 +112,7 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
     motor.aoSincronizar = () => { void r.capturar("SINCRONIZACAO"); };
     r.ligar();
     return () => { sair(); r.parar(); motor.aoRegistrar = null; motor.aoSincronizar = null; rastreador.current = null; setRastreio(null); };
-  }, [motor, config.rastrearLocalizacao, criarRastreio]);
+  }, [motor, acompanhar, criarRastreio]);
   const capturarPosicao = useCallback((motivo: MotivoPosicao) => { void rastreador.current?.capturar(motivo); }, []);
   // A23: as fotos de etiqueta guardadas sem leitura (cadastro salvo sem sinal) são lidas quando há sinal: ao abrir, quando
   // o sinal volta, quando o app volta para a frente e a cada minuto. Com o cadastro em campo desligado, nada é lido
@@ -161,7 +164,8 @@ export type Vista =
   /** CHAT-1: a conversa com o Escritório (uma só; cada mensagem leva a OS dela) — o push abre /tecnico?ver=chat */
   /** CHAT-2: `c` = a conversa aberta (sem ela: a lista curta, ou a principal quando só há ela) */
   /** A29: `a` = a atividade de onde o chat foi aberto (a OS dela já vem escolhida no seletor) */
-  | { ver: "chat"; c?: ChaveConversa; a?: string }
+  /** P-09: `daOs` = aberto pelo "Comentários" da OS ou do equipamento: já filtrado na OS, e o voltar volta para lá */
+  | { ver: "chat"; c?: ChaveConversa; a?: string; daOs?: boolean }
   | { ver: "os"; a: string; e?: string | null; /** Abre já na câmera rápida (atalho do Meu dia) */ cam?: boolean;
       /** QR lido no Meu dia: equipamento da unidade que o técnico pode incluir nesta atividade (pergunta antes) */ inc?: string | null;
       /** Concluiu o último equipamento: a OS abre já na confirmação da conclusão */ fim?: boolean;
@@ -189,7 +193,7 @@ export function lerVista(search: string): Vista {
   // O endereço antigo (…&os=<osId>, de antes da conversa por pessoa) abre a mesma conversa
   if (ver === "chat") {
     const origem = q.get("a");
-    return { ver: "chat", ...(q.get("c") && { c: lerChaveConversa(q.get("c")) }), ...(origem && { a: origem }) };
+    return { ver: "chat", ...(q.get("c") && { c: lerChaveConversa(q.get("c")) }), ...(origem && { a: origem }), ...(origem && q.get("daOs") === "1" && { daOs: true }) };
   }
   if (ver === "agenda" || ver === "perfil" || ver === "desempenho" || ver === "despesas") return { ver };
   return { ver: "dia" };
@@ -201,7 +205,7 @@ export function urlDaVista(v: Vista): string {
   if (v.ver === "equipamento") return `/tecnico?ver=equipamento&q=${encodeURIComponent(v.q)}`;
   if (v.ver === "perfil" && v.sec) return `/tecnico?ver=perfil&sec=${v.sec}`;
   if (v.ver === "levar") return `/tecnico?ver=levar${v.dia ? `&dia=${v.dia}` : ""}`;
-  if (v.ver === "chat") return `${urlConversaApp(null, v.c)}${v.a ? `&a=${encodeURIComponent(v.a)}` : ""}`;
+  if (v.ver === "chat") return `${urlConversaApp(null, v.c)}${v.a ? `&a=${encodeURIComponent(v.a)}${v.daOs ? "&daOs=1" : ""}` : ""}`;
   return `/tecnico?ver=${v.ver}`;
 }
 

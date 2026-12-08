@@ -6,7 +6,8 @@
  *  - APROVAR "do próprio bolso": gera a conta a pagar de REEMBOLSO ao colaborador (favorecido = o colaborador), na
  *    categoria financeira ligada à categoria da despesa;
  *  - APROVAR "pela empresa" (cartão ou dinheiro da empresa): só registra — o custo fica na OS;
- *  - RECUSAR: com o motivo, obrigatório (o colaborador vê no app).
+ *  - RECUSAR: com o motivo, obrigatório (o colaborador vê no app). P-23: o colaborador corrige e reenvia pelo app; a
+ *    despesa volta a "a decidir" e a recusa anterior fica no histórico.
  * O técnico vê só as despesas DELE (nunca custo da OS).
  */
 import { z } from "zod";
@@ -109,6 +110,27 @@ export function resumoDaDespesa(d: CamposComparados): string {
 export const podeCorrigirDespesa = (d: Pick<DespesaTela, "situacao" | "erroEnvio">, lancamentoLigado = true) =>
   lancamentoLigado && d.situacao === "PENDENTE" && !d.erroEnvio;
 
+/* ───────── P-23 (varredura g4-23): corrigir e reenviar a despesa RECUSADA ───────── */
+
+export const MSG_REENVIO_SO_RECUSADA = "Só a despesa recusada pode ser reenviada.";
+export const MSG_REENVIO_APROVADA = "O escritório já aprovou esta despesa: não dá para reenviar.";
+export const MSG_REENVIO_SEM_MUDANCA = "Corrija a despesa antes de reenviar.";
+/**
+ * P-23 — o técnico pode corrigir e reenviar? Só a dele que o escritório RECUSOU (e que não ficou com um envio ou uma
+ * correção parada na fila). Com "lançar despesas" desligado, não (a lista fica só para leitura, como na correção).
+ */
+export const podeReenviarDespesa = (d: Pick<DespesaTela, "situacao" | "erroEnvio" | "erroCorrecao">, lancamentoLigado = true) =>
+  lancamentoLigado && d.situacao === "RECUSADA" && !d.erroEnvio && !d.erroCorrecao;
+/**
+ * P-23 — a trilha do reenvio (vai para o histórico da despesa, a mesma "correção" que o escritório já lê): a recusa
+ * anterior (quem, quando e o motivo, que assim não se perde) e o que mudou.
+ */
+export function detalhesDoReenvio(recusa: { motivo: string | null; por: string | null; em: string | null }, mudancas: readonly string[]): string {
+  const quem = [recusa.por, recusa.em].filter(Boolean).join(", ");
+  const motivo = (recusa.motivo ?? "").trim();
+  return [`Reenviada depois da recusa${quem ? ` (${quem})` : ""}${motivo ? `: “${motivo}”` : ""}`, ...mudancas].join(" · ");
+}
+
 /** O dia da despesa vale? Não pode ser no futuro nem mais antiga que DIAS_MAX_ATRAS (dias civis em Brasília). */
 export function dataDespesaValida(dia: string, hoje: string): string | null {
   if (!DIA.test(dia) || Number.isNaN(Date.parse(`${dia}T12:00:00Z`))) return "Data inválida.";
@@ -188,6 +210,8 @@ export interface DespesaTela {
   atividadeFila?: string;
   /** D7 — correção/exclusão ainda no aparelho */
   corrigidaNoAparelho?: boolean;
+  /** P-23 — a recusada corrigida e reenviada, ainda no aparelho (vale como "a decidir" na tela) */
+  reenviadaNoAparelho?: boolean;
   /** D7 — a correção ou exclusão que o servidor recusou (ex.: o escritório já tinha decidido) */
   erroCorrecao?: string | null;
   /** REEMBOLSO — "Reembolso previsto para 05/04 (com o salário)" / "… antecipado para …" / "Reembolsado em …" */
