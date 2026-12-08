@@ -20,9 +20,9 @@ const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v.s
  * local, tipo, marca, capacidade, série, última e próxima manutenção e a situação. Sem QR gerado na tela: o QR que vale
  * é o da etiqueta que o escritório emite (aqui aparece só o código da etiqueta, quando existe).
  */
-export default async function PortalEquipamentos({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function PortalEquipamentos(props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const sessao = await requirePortalSession();
-  const sp = (await searchParams) ?? {};
+  const sp = (await props?.searchParams) ?? {};
   const inicial: FiltroEquipamentos = { q: texto(sp.q), local: texto(sp.local), tipo: texto(sp.tipo), situacao: texto(sp.situacao), agrupar: texto(sp.agrupar) };
   if (!exigePermissao(sessao, "verEquipamentos")) return <SemAcesso />;
   // Loja de Módulos: Equipamentos desligado na empresa = a seção não está disponível
