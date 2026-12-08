@@ -39,6 +39,9 @@ let respostaFicha: (valor: string) => { status: number; corpo: unknown } = () =>
 let status: Record<string, string> = {};
 let avisos: Record<string, any> = {};
 let materiaisServidor: Record<string, any[]> = {};
+/** QA-43: o título da atividade no retrato ("" = OS sem descrição curta) e o tipo de OS */
+let tituloAtividade = "Preventiva";
+let tipoOsAtividade: { id: string; nome: string } | null = null;
 
 const info = (id: string, titulo: string) => ({ id, titulo, descricao: titulo, fabricante: "Daikin", tag: `TAG-${id}`, numeroSerie: null, local: "Sala", unidade: "Matriz", ativo: true, tipo: { id: "te1", nome: "Split" } });
 const UNIDADE = [
@@ -59,7 +62,7 @@ function retrato(id: string): RetratoAtividade {
   return {
     cartao: cartao(id),
     execucao: {
-      atividade: { id, titulo: "Preventiva", status: status[id], tipoOs: null }, os: { id: `os-${id}`, numero: `OS-${id}`, status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
+      atividade: { id, titulo: tituloAtividade, status: status[id], tipoOs: tipoOsAtividade }, os: { id: `os-${id}`, numero: `OS-${id}`, status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
       bloqueada: status[id] === "CONCLUIDA", adicionais: [], avisos: { ...avisos[id] }, materiais: materiaisServidor[id] ?? [],
       equipamentos: VINCULOS[id].map((e) => ({ vinculoId: `v-${e}`, feito: false, observacao: null, equipamento: info(e, UNIDADE.find((u) => u.id === e)!.titulo), itens: [], respostas: {}, fotos: [], formulario: null, faltas: vazio, completo: false })),
       conclusao: { ok: false, semEquipamento: false, pendencias: [], atendidos: 0, naoAtendidos: 0, mensagem: null },
@@ -109,6 +112,7 @@ beforeEach(async () => {
   (globalThis as any).indexedDB = new IDBFactory();
   online = true; enviadas = []; fichas = []; ditos.length = 0; leitura.valor = "";
   status = { aA: "EM_ANDAMENTO", aG: "AGENDADA" }; avisos = {}; materiaisServidor = {};
+  tituloAtividade = "Preventiva"; tipoOsAtividade = null;
   VINCULOS.aA = ["eqA"]; VINCULOS.aG = ["eqC"];
   respostaFicha = () => ({ status: 404, corpo: { erro: "QR Code não reconhecido." } });
   vi.stubGlobal("fetch", fetchFalso);
@@ -222,6 +226,22 @@ describe("Ler QR do equipamento (Meu dia)", () => {
     await esperarAte(() => !$("[data-incluir-qr]"), "fechou");
     expect(url()).toBe("?ver=os&a=aA");
     expect(await naFila("vincular")).toHaveLength(0);
+  });
+  it("QA-43: OS sem título — a pergunta mostra o tipo de OS (sem tipo, só o nº), nunca 'OS-aA · ' com o ponto solto", async () => {
+    tituloAtividade = ""; tipoOsAtividade = { id: "to1", nome: "Limpeza química" };
+    await abrirMeuDia();
+    await lerQr("QR-B");
+    await esperarAte(() => !!$("[data-incluir-qr]"), "pergunta de incluir");
+    expect(texto($("[data-incluir-os]"))).toBe("OS-aA · Limpeza química");
+    await clicar([...$$("button")].find((b) => texto(b) === "Agora não"));
+    await esperarAte(() => !$("[data-incluir-qr]"), "fechou");
+  });
+  it("QA-43: OS sem título e sem tipo — só o nº da OS", async () => {
+    tituloAtividade = "";
+    await abrirMeuDia();
+    await lerQr("QR-B");
+    await esperarAte(() => !!$("[data-incluir-qr]"), "pergunta de incluir");
+    expect(texto($("[data-incluir-os]"))).toBe("OS-aA");
   });
   it("'Incluir e abrir': grava o vínculo com origem QR (vai para o histórico da OS) e abre o equipamento", async () => {
     await abrirMeuDia();

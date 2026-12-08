@@ -63,18 +63,39 @@ describe("BotaoDitar", () => {
   it("dita em pt-BR e SOMA ao que já estava escrito; o 2º toque para de ouvir", async () => {
     await campoComDitar("Cliente pediu");
     const botao = $("[data-ditar]")!;
-    expect(texto(botao)).toBe("Ditar");
+    // g2-47: só o ícone do microfone (sem a palavra), redondo, 44 px de toque; o nome vai no aria-label
+    expect(texto(botao)).toBe("");
+    expect(botao.querySelector("svg")).toBeTruthy();
+    expect(botao.className).toContain("touch-target");
+    expect(botao.className).toContain("w-11 h-11");
     expect(botao.getAttribute("aria-label")).toBe("Ditar: comentário");
+    expect($("[data-ouvindo]")).toBeNull();
     await clicar(botao);
     const r = ReconhecedorFalso.ultimo!;
     expect([r.lang, r.ativo]).toEqual(["pt-BR", true]);
-    expect(texto($("[data-ditar]"))).toBe("Ouvindo… toque para parar");
+    // ouvindo: o microfone em vermelho, pulsando, e "Ouvindo" curto ao lado (sem "toque para parar")
+    expect(texto($("[data-ditar]"))).toBe("");
+    expect($("[data-ditar]")!.className).toContain("bg-atrasado");
+    expect($("[data-ditar]")!.className).toContain("animate-pulse");
+    expect(texto($("[data-ouvindo]"))).toBe("Ouvindo");
+    expect($("[data-ditar]")!.getAttribute("aria-label")).toBe("Parar de ouvir");
     expect($("[data-ditar]")!.getAttribute("aria-pressed")).toBe("true");
     await agir(() => r.falar("retorno ", "na sexta"));
     expect(campo().value).toBe("Cliente pediu retorno na sexta");
     await clicar($("[data-ditar]"));
     expect(r.ativo).toBe(false);
-    expect(texto($("[data-ditar]"))).toBe("Ditar");
+    expect($("[data-ouvindo]")).toBeNull();
+    expect($("[data-ditar]")!.getAttribute("aria-label")).toBe("Ditar: comentário");
+    expect($("[data-ditar]")!.className).not.toContain("bg-atrasado");
+  });
+
+  it("g2-47: nenhum Ditar escreve a palavra no botão (todos os usos passam pelo mesmo BotaoMicrofone)", () => {
+    const fonte = readFileSync("components/tecnico/captura.tsx", "utf8");
+    expect(fonte).not.toContain("toque para parar");
+    expect(fonte.match(/<BotaoMicrofone /g)).toHaveLength(2); // BotaoDitar e ObservacaoVoz
+    for (const arquivo of ["comentarios", "pausa", "despesas", "porteiro", "continuidade", "precisa-orcamento", "execucao", "equipamento", "situacao-equipamento"]) {
+      expect(readFileSync(`components/tecnico/${arquivo}.tsx`, "utf8"), arquivo).not.toMatch(/>\s*Ditar\s*</);
+    }
   });
 
   it("respeita o limite do campo", async () => {
@@ -110,6 +131,9 @@ describe("ObservacaoVoz (o mesmo ditado)", () => {
     const { ObservacaoVoz } = await import("@/components/tecnico/captura");
     const onSalvar = vi.fn();
     await act(async () => { root.render(createElement(ObservacaoVoz, { valor: "", onSalvar, rotulo: "Observação" })); });
+    // g2-47: o mesmo ícone do BotaoDitar, com o nome do campo no aria-label
+    expect(texto($("[data-ditar]"))).toBe("");
+    expect($("[data-ditar]")!.getAttribute("aria-label")).toBe("Ditar: Observação");
     await clicar($("[data-ditar]"));
     await agir(() => ReconhecedorFalso.ultimo!.falar("dreno entupido"));
     expect($<HTMLTextAreaElement>("[data-observacao-voz] textarea")!.value).toBe("dreno entupido");
