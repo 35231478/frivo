@@ -319,17 +319,31 @@ describe("câmera ao vivo no equipamento", () => {
     expect($("[data-secao=antes] input[data-foto-input]")).toBeTruthy();
   });
 
-  it("T2 (20): a câmera do equipamento nunca oferece a galeria, qualquer que seja a configuração da empresa", async () => {
+  it("P-06: a câmera do equipamento oferece a galeria com a chave desligada (padrão) e não oferece com 'Foto somente pela câmera'", async () => {
     await abrirEquipamento();
     await clicar(botao("Foto antes"));
     await cameraPronta();
-    expect(texto(camera()!)).not.toContain("Galeria");
+    const galeria = $("[data-camera-galeria]")!;
+    expect(galeria.getAttribute("aria-label")).toBe("Escolher da galeria");
+    expect(galeria.className).toContain("touch-target");
+    // No passo de várias fotos (Antes), escolhe várias de uma vez; cada uma entra no passo, como a da câmera
+    const input = $<HTMLInputElement>("[data-camera-galeria-input]")!;
+    expect(input.multiple).toBe(true);
+    expect(input.hasAttribute("capture")).toBe(false);
+    await act(async () => {
+      Object.defineProperty(input, "files", { configurable: true, value: [1, 2].map((k) => new File([new Uint8Array([k])], `g${k}.jpg`, { type: "image/jpeg", lastModified: MEIO_DIA - 86_400_000 })) });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await esperarAte(() => texto($("[data-fotos-passo]")) === "2 fotos", "2 fotos no passo");
+    expect(await fotosNaFila()).toEqual([{ itemId: null, momento: "ANTES", eq: "eqA" }, { itemId: null, momento: "ANTES", eq: "eqA" }]);
+    expect(camera()).toBeTruthy(); // a câmera continua aberta no passo
     await clicar($("[data-fechar-camera]"));
     act(() => root!.unmount()); root = null; caixa.remove();
     await abrirEquipamento("eqA", { ...CONFIG_APP_PADRAO, fotoSomenteCamera: true });
     await clicar(botao("Foto antes"));
     await cameraPronta();
-    expect(texto(camera()!)).not.toContain("Galeria");
+    expect($("[data-camera-galeria]")).toBeNull();
+    expect($("[data-camera-galeria-input]")).toBeNull();
   });
 
   it("os alvos da câmera são grandes (disparo 80 px; fechar e pular ≥ 44 px)", async () => {

@@ -37,7 +37,7 @@ import { fecharPausaAoConcluir } from "@/lib/pausas/servidor";
 import { equipamentosDaOs } from "@/lib/os/galeria-server";
 import { limparLegenda, MSG_EQUIPAMENTO_FORA, MSG_LEGENDA, nomeArquivoFoto, ORIGEM_GALERIA } from "@/lib/os/galeria";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
-import { MSG_SO_CAMERA } from "@/lib/tecnico/camera";
+import { MSG_SO_CAMERA, podeGaleria } from "@/lib/tecnico/camera";
 import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
 import { FOTOS_GERAIS_MAX, msgLimiteFotosGerais } from "@/lib/tecnico/fotos-gerais";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_MEDICAO_GRANDE, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
@@ -371,8 +371,9 @@ export async function adicionarFotoOs(ctx: ContextoExecucao, d: z.infer<typeof f
   }
   const legenda = limparLegenda(d.legenda ?? "");
   const config = await carregarConfigApp(ctx.empresaId);
-  // T2 (20): a empresa desligou a galeria ("Foto somente pela câmera"): a foto da galeria que chegar é recusada
-  if (d.origem === ORIGEM_GALERIA && config.fotoSomenteCamera) return erro(400, MSG_SO_CAMERA);
+  // T2 (20) e P-06: a foto da galeria é recusada só onde a regra do app (`podeGaleria`) manda só a câmera: a do
+  // equipamento com "Foto somente pela câmera" ligado. A foto geral da OS aceita a galeria sempre
+  if (d.origem === ORIGEM_GALERIA && !podeGaleria(config, d.equipamentoId ? "equipamento" : "geralOs")) return erro(400, MSG_SO_CAMERA);
   // T2: o limite de fotos GERAIS por OS (da empresa); a foto do equipamento não conta
   if (!d.equipamentoId && (await contarFotosGerais(osId)) >= config.fotosGeraisLimite) return erro(400, msgRecusaGeral(config.fotosGeraisLimite));
   let referencia = "Geral da OS";
