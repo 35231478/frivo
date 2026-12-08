@@ -194,7 +194,7 @@ export default async function OrcamentoDetalhePage({
       {orcamento.tipo === "COMUM" && (orcamento.status === "APROVADO" || osDoOrcamento) && (
         <div className="card-padded" data-secao-gerar-os>
           <GerarOs
-            orcamentoId={orcamento.id} codigo={orcamento.codigo} os={osDoOrcamento}
+            orcamentoId={orcamento.id} codigo={orcamento.codigo} clienteId={orcamento.clienteId} os={osDoOrcamento}
             itens={orcamento.servicos.length + orcamento.produtos.length}
             podeCriar={pode(u.permissoes, "ordens", "criar", u.role)} podeVer={pode(u.permissoes, "ordens", "visualizar", u.role)}
           />
