@@ -24,7 +24,7 @@ describe("caixasDeTexto: uma caixa só", () => {
   });
 
   it("Atenção e Parado: só o que está acontecendo, gravando em `necessidade`", () => {
-    for (const situacao of ["COM_RESTRICAO", "PARADO"]) {
+    for (const situacao of ["COM_RESTRICAO", "PARADO"] as const) {
       expect(caixasDeTexto(e({ situacao }), false)).toEqual({ oQueAcontece: "necessidade", observacao: false });
       expect(caixasDeTexto(e({ situacao, necessidade: "compressor não parte" }), false)).toEqual({ oQueAcontece: "necessidade", observacao: false });
     }
