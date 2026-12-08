@@ -13,6 +13,8 @@ export interface AdicionalOs {
   id: string; descricao: string; statusCobranca: StatusCobranca; valor?: number | string | null; criadoEm: string | Date;
   atividade: { titulo: string }; equipamento: { nome: string | null; marca: string; modelo: string; patrimonio: string | null } | null;
   criadoPor: { nome: string } | null; fotos: { id: string }[];
+  /** Ficha da OS (parte 2): a visita e o equipamento do pedido (o adicional aparece no próprio equipamento) */
+  atividadeId?: string | null; equipamentoId?: string | null;
 }
 
 const COR: Record<StatusCobranca, string> = {
@@ -25,7 +27,11 @@ const COR: Record<StatusCobranca, string> = {
  * Serviços ADICIONAIS pedidos na visita (registrados pelo técnico no app), em destaque na OS para o
  * escritório decidir a cobrança. A cobrança em si (orçamento/fatura) é a Etapa 3.
  */
-export function OsAdicionais({ osId, adicionais }: { osId: string; adicionais: AdicionalOs[] }) {
+export function OsAdicionais({ osId, adicionais, embutido }: {
+  osId: string; adicionais: AdicionalOs[];
+  /** Ficha da OS (parte 2): dentro do equipamento da visita, sem o título do bloco (mesmas ações e permissões) */
+  embutido?: boolean;
+}) {
   const { pode, role, permissoes } = usePermissoes();
   const decide = pode("ordens", "editar") && !ehTecnicoPuro(role, permissoes);
   const [lista, setLista] = useState(adicionais);
@@ -68,10 +74,10 @@ export function OsAdicionais({ osId, adicionais }: { osId: string; adicionais: A
   }
 
   return (
-    <section className="rounded-card border border-acento/30 bg-acento-claro/60 p-5 space-y-3" data-os-adicionais>
+    <section className={embutido ? "rounded-lg border border-acento/30 bg-acento-claro/60 p-3 space-y-2" : "rounded-card border border-acento/30 bg-acento-claro/60 p-5 space-y-3"} data-os-adicionais={embutido ? "equipamento" : ""}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-sm font-semibold text-acento-hover inline-flex items-center gap-1.5">
-          <Sparkles className="w-4 h-4" /> Serviços adicionais pedidos na visita ({lista.length})
+        <h2 className={embutido ? "text-xs font-semibold text-acento-hover inline-flex items-center gap-1.5" : "font-display text-sm font-semibold text-acento-hover inline-flex items-center gap-1.5"}>
+          <Sparkles className="w-4 h-4" /> {embutido ? `Adiciona${lista.length > 1 ? "is" : "l"} pedido${lista.length > 1 ? "s" : ""} aqui (${lista.length})` : `Serviços adicionais pedidos na visita (${lista.length})`}
         </h2>
         {aAvaliar > 0 && <span className="text-xs font-semibold rounded-full bg-atencao-claro text-atencao-texto px-2 py-0.5" data-a-avaliar>{aAvaliar} a avaliar para cobrança</span>}
       </div>

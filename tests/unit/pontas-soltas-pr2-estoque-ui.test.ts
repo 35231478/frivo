@@ -132,7 +132,8 @@ const VEICULO = {
 };
 async function abrirVeiculo(permissoes: Permissoes) {
   respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "Carlos Dias" }] };
-  respostas["GET /api/equipes"] = { status: 200, corpo: [{ id: "eq1", nome: "Equipe Norte", status: "ATIVA" }] };
+  // anotação do Edione (PR 6): a equipe do veículo é a do motorista (t1 é membro da Equipe Norte)
+  respostas["GET /api/equipes?resumo=1"] = { status: 200, corpo: [{ id: "eq1", nome: "Equipe Norte", liderId: null, membroIds: ["t1"] }] };
   const { VeiculoForm } = await import("@/components/forms/veiculo-form");
   await montar(createElement(VeiculoForm, { initialData: VEICULO, abaInicial: "manutencoes" }), permissoes);
 }

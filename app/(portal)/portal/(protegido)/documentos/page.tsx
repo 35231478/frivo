@@ -13,24 +13,45 @@ import { PmocDoPortal } from "@/components/portal/pmoc-portal";
 import { modulosDoPortal } from "@/lib/portal/modulos-server";
 import { RelatorioMensalContratos } from "@/components/portal/relatorio-mensal-contrato";
 import { mesesDoRelatorioDoContrato } from "@/lib/contratos/relatorio-mensal-server";
+import { diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
+import { servicoParaOCliente } from "@/lib/portal/inicio";
+import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
+
+const LIMITE_RELATORIOS = 100;
+
+/** PC-15: "vence hoje", "vence amanhã", "vence em 12 dias" (o fim do contrato é um dia civil) */
+function textoDoVencimento(dias: number): string {
+  if (dias <= 0) return "vence hoje";
+  if (dias === 1) return "vence amanhã";
+  return `vence em ${dias} dias`;
+}
 
 export const metadata: Metadata = { title: "Portal — Documentos" };
 export const dynamic = "force-dynamic";
 
-export default async function PortalDocumentos() {
+export default async function PortalDocumentos(props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const sessao = await requirePortalSession();
   if (!exigePermissao(sessao, "verDocumentos")) return <SemAcesso />;
   const { user } = sessao;
   const agora = new Date();
-  const em30 = new Date(agora.getTime() + 30 * 864e5);
+  const hoje = hojeDiaCivil(agora);
+  const em30 = hojeDiaCivil(agora, 30);
   // Loja de Módulos: a seção do módulo desligado some (Contratos leva as ARTs; PMOC, o plano e os laudos)
   const modulos = await modulosDoPortal(user.empresaId);
+  // PC-19: o filtro de local (só um local do próprio cliente vale; outro valor na URL é ignorado)
+  const locais = await prisma.unidade.findMany({ where: { empresaId: user.empresaId, clienteId: user.clienteId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } });
+  const pedido = (await props?.searchParams)?.local;
+  const local = typeof pedido === "string" && locais.some((l) => l.id === pedido) ? pedido : "";
 
-  const [relatorios, contratos, planos] = await Promise.all([
+  const [relatorios, contratos, planosTodos] = await Promise.all([
     prisma.relatorioOs.findMany({
-      where: { empresaId: user.empresaId, ordemServico: { clienteId: user.clienteId }, escopo: { in: ["GERAL", "MEDICAO_COMPLETA"] } },
-      select: { id: true, numero: true, tipo: true, mesReferencia: true, anoReferencia: true, tokenPublico: true, criadoEm: true },
-      orderBy: { criadoEm: "desc" }, take: 100,
+      where: { empresaId: user.empresaId, ordemServico: { clienteId: user.clienteId, unidadeId: local || undefined }, escopo: { in: ["GERAL", "MEDICAO_COMPLETA"] } },
+      select: {
+        id: true, numero: true, tipo: true, mesReferencia: true, anoReferencia: true, tokenPublico: true, criadoEm: true,
+        // PC-16: o serviço e o local da OS, para o cliente saber de que visita é o relatório
+        ordemServico: { select: { descricao: true, unidade: { select: { nome: true } }, tipoProblema: { select: { nome: true } }, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } } } } },
+      },
+      orderBy: { criadoEm: "desc" }, take: LIMITE_RELATORIOS,
     }),
     !modulos.contratos ? Promise.resolve([]) : prisma.contrato.findMany({
       where: { empresaId: user.empresaId, clienteId: user.clienteId },
@@ -43,30 +64,49 @@ export default async function PortalDocumentos() {
 
   const arts = contratos.filter((c) => c.artNumero);
   // Decisão 4 do PR C: os laudos dos locais sem plano no portal
-  const locaisSemPlano = modulos.pmoc ? await laudosSemPlanoDoPortal(user.empresaId, user.clienteId, planos.map((p) => p.unidadeId), agora) : [];
+  const locaisSemPlanoTodos = modulos.pmoc ? await laudosSemPlanoDoPortal(user.empresaId, user.clienteId, planosTodos.map((p) => p.unidadeId), agora) : [];
+  // O PMOC é por local: com o filtro, só o do local escolhido
+  const planos = local ? planosTodos.filter((p) => p.unidadeId === local) : planosTodos;
+  const locaisSemPlano = local ? locaisSemPlanoTodos.filter((l) => l.unidadeId === local) : locaisSemPlanoTodos;
+  const nomeDoLocal = locais.find((l) => l.id === local)?.nome;
 
   return (
     <div className="space-y-6">
-      <PortalTitulo titulo="Documentos" />
+      <PortalTitulo titulo="Documentos" acoes={<FiltroLocalPortal locais={locais} valor={local} />} />
 
       {/* Alertas de vencimento */}
-      {contratos.filter((c) => c.dataFim && c.dataFim >= agora && c.dataFim <= em30).map((c) => {
-        const dias = Math.ceil(((c.dataFim as Date).getTime() - agora.getTime()) / 864e5);
-        return <div key={c.id} className="bg-atencao-claro text-atencao-texto text-sm rounded-lg px-4 py-2.5 flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" aria-hidden /> Contrato {c.numero} vence em {dias} dia(s).</div>;
-      })}
+      {contratos.filter((c) => c.dataFim && c.dataFim >= hoje && c.dataFim <= em30).map((c) => (
+        <div key={c.id} className="bg-atencao-claro text-atencao-texto text-sm rounded-lg px-4 py-2.5 flex items-center gap-2" data-contrato-vencendo>
+          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden /> Contrato {c.numero} {textoDoVencimento(diasAteDiaCivil(c.dataFim, agora) ?? 0)}.
+        </div>
+      ))}
 
       {modulos.pmoc && (planos.length > 0 || locaisSemPlano.length > 0) && <PmocDoPortal planos={planos} locaisSemPlano={locaisSemPlano} />}
 
       <PortalSecao titulo="Relatórios" apoio={relatorios.length || undefined} corpo="lista" data-documentos-relatorios>
-        {relatorios.length === 0 ? <PortalVazio compacto icone={FileText} titulo="Nenhum relatório disponível" /> : relatorios.map((r) => (
-          <PortalLinha
-            key={r.id} href={`/relatorio/os/${r.tokenPublico}`} externo
-            // C1: rótulo leigo — "Medição" é jargão interno; para o cliente é a fatura do mês
-            principal={r.tipo === "MEDICAO" ? `Fatura de ${mesMinusculo(r.mesReferencia)}/${r.anoReferencia}` : `${r.numero} · ${LABELS_TIPO_RELATORIO[r.tipo] ?? r.tipo}`}
-            apoio={r.tipo === "MEDICAO" ? `${r.numero} · ${formatarData(r.criadoEm)}` : `${mesMinusculo(r.mesReferencia)}/${r.anoReferencia} · ${formatarData(r.criadoEm)}`}
-            direita={<ExternalLink className="w-4 h-4 text-ink-subtle" aria-hidden />}
-          />
-        ))}
+        {relatorios.length === 0 ? <PortalVazio compacto icone={FileText} titulo={nomeDoLocal ? `Nenhum relatório de ${nomeDoLocal}` : "Nenhum relatório disponível"} /> : relatorios.map((r) => {
+          const os = r.ordemServico;
+          // PC-16: o título é o serviço (o mesmo dos Chamados); o número, o local e o dia ficam de apoio, sem "·"
+          const servico = os ? servicoParaOCliente({ tipos: os.atividades.map((a) => a.tipoOs?.nome), tipoProblema: os.tipoProblema?.nome, descricao: os.descricao }) : null;
+          return (
+            <PortalLinha
+              key={r.id} href={`/relatorio/os/${r.tokenPublico}`} externo data-relatorio-portal={r.numero}
+              // C1: rótulo leigo — "Medição" é jargão interno; para o cliente é a fatura do mês
+              principal={r.tipo === "MEDICAO" ? `Fatura de ${mesMinusculo(r.mesReferencia)}/${r.anoReferencia}` : servico ?? (LABELS_TIPO_RELATORIO[r.tipo] ?? r.tipo)}
+              apoio={
+                <span className="flex gap-x-3 truncate">
+                  <span className="font-mono">{r.numero}</span>
+                  {r.tipo !== "MEDICAO" && !local && os?.unidade && <span className="truncate">{os.unidade.nome}</span>}
+                  <span className="tabular-nums">{formatarData(r.criadoEm)}</span>
+                </span>
+              }
+              direita={<ExternalLink className="w-4 h-4 text-ink-subtle" aria-hidden />}
+            />
+          );
+        })}
+        {relatorios.length >= LIMITE_RELATORIOS && (
+          <p className="px-5 py-2.5 border-t border-surface-linha text-xs text-ink-muted" data-relatorios-limite>Mostrando os {LIMITE_RELATORIOS} relatórios mais recentes.</p>
+        )}
       </PortalSecao>
 
       {/* Rodada 3 (PR 3): o relatório mensal do contrato para o fiscal (o contrato encerrado mantém os meses da vigência) */}

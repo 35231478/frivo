@@ -1075,7 +1075,7 @@ describe("ficha do veículo: manutenções, seletores e aba Checklists", () => {
   async function abrir(permissoes: Permissoes, somenteLeitura = false) {
     const { VeiculoForm } = await import("@/components/forms/veiculo-form");
     respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João" }] };
-    respostas["GET /api/equipes"] = { status: 200, corpo: [{ id: "eqA", nome: "Alfa", status: "ATIVA" }] };
+    respostas["GET /api/equipes?resumo=1"] = { status: 200, corpo: [{ id: "eqA", nome: "Alfa", liderId: null, membroIds: ["t1"] }, { id: "eqB", nome: "Beta", liderId: "t9", membroIds: [] }] };
     respostas["GET /api/checklists"] = { status: 200, corpo: [] };
     await montar(createElement(VeiculoForm, { initialData: INICIAL, somenteLeitura }), permissoes);
   }
@@ -1149,32 +1149,43 @@ describe("ficha do veículo: manutenções, seletores e aba Checklists", () => {
     expect(nav.push).toHaveBeenCalledWith("/veiculos");
   });
 
-  it("responsável e equipe: escolher e cadastrar na hora (só com Equipes › gerenciar); o escolhido abre o cadastro em outra aba (Leva I: sem editar no contexto)", async () => {
-    respostas["POST /api/equipes"] = { status: 201, corpo: { id: "eqN", nome: "Equipe Sul" } };
+  it("responsável: escolher na hora; o escolhido abre o cadastro em outra aba (Leva I: sem editar no contexto)", async () => {
     await abrir(TUDO);
     await aba("Responsável");
-    const resp = $("[data-responsavel-veiculo]")!, equipe = $("[data-equipe-veiculo]")!;
+    const resp = $("[data-responsavel-veiculo]")!;
     expect(resp.getAttribute("data-responsavel-veiculo")).toBe("t1");
     // Leva I: o nome do escolhido é um link para o cadastro, em outra aba — sem o "editar no contexto"
     expect($('button[aria-label="Editar o colaborador selecionado"]', resp)).toBeNull();
     const link = $('[data-link-cadastro="colaborador"]', resp) as HTMLAnchorElement;
     expect([link.getAttribute("href"), link.getAttribute("target")]).toEqual(["/colaboradores/t1/editar", "_blank"]);
-    expect($('[data-link-cadastro="equipe"]', equipe)).toBeNull(); // nada escolhido
-    await clicar($("button", equipe));
-    expect($$(".max-h-60 button", equipe).map(txt)).toEqual(["Sem equipe", "Alfa"]);
-    await clicar(botao("Nova equipe", equipe));
-    await digitar(campo("Nome da equipe"), "Equipe Sul");
-    await clicar(botao("SalvarSalvar e selecionar", dialogo()));
-    expect(gravacoes()).toEqual([{ url: "/api/equipes", metodo: "POST", corpo: { nome: "Equipe Sul" } }]);
-    expect(await toasts()).toEqual([["Equipe cadastrada.", "sucesso"]]);
-    expect(equipe.getAttribute("data-equipe-veiculo")).toBe("eqN");
-    expect(($('[data-link-cadastro="equipe"]', equipe) as HTMLAnchorElement).getAttribute("href")).toBe("/equipes/eqN/editar");
+  });
+
+  it("anotação do Edione (PR 6): a Equipe é a do motorista, só leitura; some quando ele não tem equipe; salvar não grava a equipe", async () => {
+    await abrir(TUDO);
+    await aba("Responsável");
+    const equipe = $("[data-equipe-veiculo]")!;
+    expect(equipe.getAttribute("data-equipe-veiculo")).toBe("eqA");
+    expect($$("[data-equipe-motorista] > span", equipe).map(txt)).toEqual(["Alfa"]);
+    expect(($('[data-equipe-motorista="eqA"] [data-link-cadastro="equipe"]', equipe) as HTMLAnchorElement).getAttribute("href")).toBe("/equipes/eqA/editar");
+    expect($$("button, select, input", equipe)).toEqual([]); // nada para escolher (só leitura)
+    respostas["PUT /api/veiculos/v1"] = { status: 200, corpo: { id: "v1" } };
+    await clicar($("[data-salvar-veiculo]"));
+    expect(gravacoes()[0].corpo).not.toHaveProperty("equipeId");
     act(() => root.unmount()); caixa.remove();
 
+    // sem Equipes › gerenciar: o nome, sem link
     await abrir(V(["visualizar", "gerenciar"]));
     await aba("Responsável");
-    await clicar($("button", $("[data-equipe-veiculo]")!));
-    expect(botao("Nova equipe", $("[data-equipe-veiculo]")!)).toBeNull();
+    expect(txt($('[data-equipe-motorista="eqA"]'))).toBe("Alfa");
+    expect($('[data-link-cadastro="equipe"]')).toBeNull();
+    act(() => root.unmount()); caixa.remove();
+
+    // motorista sem equipe: o campo some
+    respostas["GET /api/equipes?resumo=1"] = { status: 200, corpo: [{ id: "eqB", nome: "Beta", liderId: "t9", membroIds: [] }] };
+    const { VeiculoForm } = await import("@/components/forms/veiculo-form");
+    await montar(createElement(VeiculoForm, { initialData: INICIAL }), TUDO);
+    await aba("Responsável");
+    expect($("[data-equipe-veiculo]")).toBeNull();
   });
 });
 

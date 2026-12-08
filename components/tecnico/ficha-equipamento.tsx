@@ -18,6 +18,7 @@ import { LinhaAtendimento } from "@/components/tecnico/qr-equipamento";
 import { ScannerQR } from "@/components/os/scanner-qr";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useTecnico } from "@/components/tecnico/contexto";
+import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
 import { MSG_QR_SEM_SINAL, ROTULO_COLAR_QR, ROTULO_SEM_QR, msgQrColado, podeColarQr, semQrNoAparelho, urlColarQr } from "@/lib/tecnico/qr-na-ficha";
 import { linhaDoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { ehUnidadeExterna } from "@/lib/equipamento-externa";
@@ -59,7 +60,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
   x?: ExecucaoTela; r?: RetratoAtividade; registrar?: (ops: NovaOperacao[]) => Promise<void>; endereco?: string | null;
   onFechar: () => void;
 }) {
-  const { config, motor } = useTecnico();
+  const { config, usuario, motor } = useTecnico();
   const { pode } = usePermissoes();
   // A ficha da condensadora abre por cima da do equipamento (o voltar volta para ela)
   const [pilha, setPilha] = useState<string[]>([e.id]);
@@ -92,7 +93,8 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
   // antigo: a conversa
   const podeCorrigir = !!x && !!registrar && r?.correcao !== null;
   const folhaCorrigir = podeGravar && !!r?.correcao && atual.marca !== undefined;
-  const cadastroEmCampo = config.cadastrarEquipamento && r?.modulos?.equipamentos !== false;
+  // P-05: a foto do cadastro e a etiqueta são do cadastro em campo (a empresa liga e o perfil tem Equipamentos › Criar)
+  const cadastroEmCampo = cadastroNoAparelho(config, usuario) && r?.modulos?.equipamentos !== false;
   const podeFoto = podeGravar && cadastroEmCampo && !!ficha;
   const podeLerEtiqueta = podeGravar && !!r && cadastroEmCampo && faltando(tecnicos).includes("serie");
   // P-11 (g3-35): "Sem QR" e, com a permissão de vincular QR no escritório, "Colar etiqueta QR" (precisa de sinal)

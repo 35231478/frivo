@@ -3,16 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  Ban, Building2, CalendarClock, ChevronDown, ChevronLeft, FileBarChart, FileSignature, FileText, Lock, MessageCircle, MoreHorizontal,
-  Pencil, Receipt, Send, SlidersHorizontal, User,
+  Ban, Building2, ChevronDown, ChevronLeft, FileBarChart, FileText, Lock, MessageCircle, MoreHorizontal,
+  Copy, PenLine, Pencil, Receipt, Send, SlidersHorizontal,
 } from "lucide-react";
 import { cn, LABELS_PRIORIDADE, LABELS_STATUS_OS } from "@/lib/utils";
 import { ROTULO_ESTAGIO } from "@/lib/os/status";
 import type { CentralOs } from "@/lib/os/central";
 import { estadoDoAceite } from "@/lib/os/aceite";
-import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
-import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, rotuloResponsabilidadeAtraso } from "@/lib/os/prazo-execucao";
-import { responsavelDoCabecalho } from "@/lib/os/responsavel-cabecalho";
+import { prazoEfetivo } from "@/lib/os/prazo-execucao";
 import { motivoDaTrava, situacaoDaOs } from "@/lib/edicao-contexto";
 import { entradaDaSituacao, fraseDaSituacao, trilhaMinima, type TomSituacao } from "@/lib/os/ficha/situacao";
 import { proximaAcao, type DestinoAcao, type ProximaAcao } from "@/lib/os/ficha/proxima-acao";
@@ -20,13 +18,12 @@ import { useAgoraNoNavegador } from "@/lib/ui/use-agora";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { Button } from "@/components/ui/button";
-import { StatusPill, TOM_PRAZO, TOM_PRIORIDADE } from "@/components/ui/status-pill";
+import { StatusPill, TOM_PRIORIDADE } from "@/components/ui/status-pill";
 import { MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
-import { SeloDeAtendimento } from "@/components/os/central/prazo-atendimento";
-import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { EditarOs } from "@/components/os/central/editar-os";
 import { OsInativarBotao } from "@/components/os/os-inativar";
 import { BotaoFaturar } from "@/components/faturamento/botao-faturar";
+import { textoDoUltimoPedido, type ControleAceite } from "@/components/os/os-aceite";
 import { AvisoStatusManual, PainelAjusteStatus } from "@/components/os/ficha/status-manual";
 
 /**
@@ -45,7 +42,7 @@ const PONTO: Record<TomSituacao, string> = {
   previsto: "bg-previsto", acento: "bg-acento", vivo: "bg-ok", atencao: "bg-atencao", ok: "bg-ok", atrasado: "bg-atrasado",
 };
 
-export function CabecalhoFicha({ os, central, onIr, onConversa, onAtualizado, gerarMedicao, nfse }: {
+export function CabecalhoFicha({ os, central, onIr, onConversa, onAtualizado, gerarMedicao, nfse, pedidoAceite }: {
   os: any;
   central: CentralOs;
   /** Levar ao painel, a uma aba ou a um bloco da tela */
@@ -56,6 +53,8 @@ export function CabecalhoFicha({ os, central, onIr, onConversa, onAtualizado, ge
   gerarMedicao: { pode: boolean; carregando: boolean; executar: () => void };
   /** Emitir a NFS-e (abre na aba Financeiro) */
   nfse: { pode: boolean; abrir: () => void };
+  /** O aceite do cliente (components/os/os-aceite): enviar, copiar o link e colher a assinatura ficam no botão ou no Mais */
+  pedidoAceite?: ControleAceite;
 }) {
   const { pode } = usePermissoes();
   const modulos = useModulos();
@@ -91,7 +90,6 @@ export function CabecalhoFicha({ os, central, onIr, onConversa, onAtualizado, ge
 
   const cliente = os.cliente?.nomeFantasia ?? os.cliente?.nome;
   const local = os.unidade ? [os.unidade.nome, os.unidade.cidade && `${os.unidade.cidade}/${os.unidade.estado}`].filter(Boolean).join(" — ") : null;
-  const resp = responsavelDoCabecalho(os);
   const vivo = situacao.tom === "vivo";
 
   // O "Mais": o que não é a ação do momento, sempre no mesmo lugar
@@ -106,6 +104,8 @@ export function CabecalhoFicha({ os, central, onIr, onConversa, onAtualizado, ge
     saldo: !!saldoAFaturar,
     fatura: !!(ultimaFatura && podeVerFatura),
     cancelar: !cancelada && pode("ordens", "excluir"),
+    // a confirmação do cliente: no botão com seta quando é a ação do momento; senão, aqui
+    aceite: !!pedidoAceite?.pedir && acao?.tipo !== "pedir-aceite",
   };
   const temMais = Object.values(itensMais).some(Boolean);
 
@@ -149,13 +149,14 @@ export function CabecalhoFicha({ os, central, onIr, onConversa, onAtualizado, ge
                     {itensMais.saldo && <ItemMenu icone={FileText} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "financeiro" }); }} dados={{ "data-mais-faturar-saldo": "" }}>Faturar o saldo</ItemMenu>}
                     {itensMais.gerarMedicao && <ItemMenu icone={FileBarChart} onClick={() => { fechar(); gerarMedicao.executar(); }} dados={{ "data-mais-gerar-medicao": "" }}>Gerar medição</ItemMenu>}
                     {itensMais.nfse && <ItemMenu icone={Send} onClick={() => { fechar(); nfse.abrir(); }} dados={{ "data-acao": "emitir-nfse-os" }}>Emitir NFS-e</ItemMenu>}
+                    {itensMais.aceite && pedidoAceite && <AcoesDoAceite controle={pedidoAceite} fechar={fechar} />}
                     {itensMais.fatura && (
                       <Link href={`/financeiro/faturas/${ultimaFatura.id}`} role="menuitem" data-abrir-fatura={ultimaFatura.id}
                         className="flex items-center gap-2 px-3 py-2 text-sm text-ink hover:bg-surface-page">
                         <Receipt className="w-4 h-4 text-ink-muted" aria-hidden /> Ver a fatura
                       </Link>
                     )}
-                    {(itensMais.ajustar || itensMais.cancelar) && (itensMais.editar || itensMais.saldo || itensMais.gerarMedicao || itensMais.nfse || itensMais.fatura) && <SeparadorMenu />}
+                    {(itensMais.ajustar || itensMais.cancelar) && (itensMais.editar || itensMais.saldo || itensMais.gerarMedicao || itensMais.nfse || itensMais.aceite || itensMais.fatura) && <SeparadorMenu />}
                     {itensMais.ajustar && (
                       <ItemMenu icone={SlidersHorizontal} onClick={() => { fechar(); setAjustando(true); }} dados={{ "data-ajustar-status": "" }}
                         dica={status.manual ? "em ajuste manual" : `automático: ${ROTULO_ESTAGIO[status.automatico]}`}>
@@ -196,57 +197,14 @@ export function CabecalhoFicha({ os, central, onIr, onConversa, onAtualizado, ge
           </div>
           {(acao || tambem.length > 0) && (
             <div className="flex flex-col items-stretch sm:items-end gap-1 w-full sm:w-auto" data-proxima-acao={acao?.tipo ?? ""}>
-              {acao && <BotaoDaAcao acao={acao} os={os} onIr={onIr} gerarMedicao={gerarMedicao} />}
-              {tambem.length > 0 && <TambemFalta itens={tambem} onIr={(aba) => onIr(aba === "atividades" ? { tipo: "painel" } : { tipo: "aba", aba })} />}
+              {acao && <BotaoDaAcao acao={acao} os={os} onIr={onIr} gerarMedicao={gerarMedicao} pedidoAceite={pedidoAceite} />}
+              {tambem.length > 0 && <TambemFalta itens={tambem} pedidoAceite={pedidoAceite} onIr={(aba) => onIr(aba === "atividades" ? { tipo: "painel" } : { tipo: "aba", aba })} />}
             </div>
           )}
         </div>
 
-        {/* Linha 3, discreta: quem responde, o prazo e os selos que informam (origem, pedido, atendimento do contrato) */}
-        <p className="text-xs text-ink-muted mt-2 sm:pl-10 flex items-center gap-x-3 gap-y-1 flex-wrap">
-          <span className="inline-flex items-center gap-1" data-responsavel-cabecalho={resp.origem}>
-            <User className="w-3.5 h-3.5 text-ink-subtle" aria-hidden="true" />
-            {resp.origem === "NENHUM" ? "Sem responsável" : (
-              <>
-                <span className="text-ink">{resp.nomes.slice(0, 2).join(", ")}{resp.nomes.length > 2 ? ` +${resp.nomes.length - 2}` : ""}</span>
-                {resp.origem === "ATIVIDADE" && <span>{resp.nomes.length > 1 ? "(resp. das atividades)" : "(resp. da atividade)"}</span>}
-              </>
-            )}
-          </span>
-          {prazoEfetivo(os) && (
-            <span className="inline-flex items-center gap-1" data-prazo-os={prazoOs.situacao}>
-              <CalendarClock className="w-3.5 h-3.5 text-ink-subtle" aria-hidden="true" /> Prazo {formatarDiaCivil(prazoEfetivo(os))}
-              {/* "vence hoje", "no prazo", "cumprido": só quando a frase ainda não falou do prazo (o atraso ou o "prazo hoje") */}
-              {prazoOs.situacao !== "SEM_PRAZO" && prazoOs.situacao !== "ATRASADO" && !situacao.detalhes.some((d) => d.startsWith("prazo ")) && (
-                <StatusPill tom={TOM_PRAZO[prazoOs.situacao] ?? "previsto"} tamanho="sm" className="ml-1">{textoPrazo(prazoOs, true)}</StatusPill>
-              )}
-            </span>
-          )}
-          <SeloDeAtendimento os={os} />
-          {atrasoJustificado(os) && (
-            <StatusPill tom="previsto" tamanho="sm" data-selo-justificado={os.atrasoJustificadoMotivo} data-selo-responsavel={os.atrasoResponsavel || undefined}>
-              Atraso justificado{rotuloMotivoAtraso(os.atrasoJustificadoMotivo) ? `: ${rotuloMotivoAtraso(os.atrasoJustificadoMotivo).toLowerCase()}` : ""}
-              {rotuloResponsabilidadeAtraso(os.atrasoResponsavel) ? ` · ${rotuloResponsabilidadeAtraso(os.atrasoResponsavel).toLowerCase()}` : ""}
-            </StatusPill>
-          )}
-          <EtiquetaPedido situacao={os.pedidoClienteSituacao} alvo={{ osIds: [os.id] }} />
-          {os.origem === "PORTAL_CLIENTE" && <span className="inline-flex items-center gap-1" data-origem-portal><FileBarChart className="w-3 h-3" aria-hidden /> Chamado do portal</span>}
-          {os.origem === "WHATSAPP" && <span className="inline-flex items-center gap-1" data-origem-whatsapp><MessageCircle className="w-3 h-3" aria-hidden /> Chamado do WhatsApp</span>}
-          {(os.conversasWhatsapp ?? []).map((c: { id: string; titulo: string }) => (
-            <Link key={c.id} href={`/atendimento?c=${encodeURIComponent(c.id)}`} data-conversa-os={c.id} className="inline-flex items-center gap-1 text-acento hover:underline">
-              <MessageCircle className="w-3 h-3" aria-hidden="true" /> Conversa com {c.titulo}
-            </Link>
-          ))}
-          {os.orcamentoOrigem && (modulos.tem("orcamentos") ? (
-            <Link href={`/orcamentos/${os.orcamentoOrigem.id}`} data-orcamento-origem={os.orcamentoOrigem.id} className="inline-flex items-center gap-1 text-acento hover:underline">
-              <FileSignature className="w-3 h-3" aria-hidden="true" /> Do orçamento {os.orcamentoOrigem.codigo}
-            </Link>
-          ) : (
-            <span data-orcamento-origem={os.orcamentoOrigem.id} className="inline-flex items-center gap-1">
-              <FileSignature className="w-3 h-3" aria-hidden="true" /> Do orçamento {os.orcamentoOrigem.codigo}
-            </span>
-          ))}
-        </p>
+        {/* Um envio da confirmação do cliente que falhou: o motivo fica perto do botão */}
+        {pedidoAceite?.erro && <p role="alert" className="mt-2 sm:pl-10 text-sm text-atrasado-texto break-all" data-erro-aceite-os>{pedidoAceite.erro}</p>}
       </header>
 
       <div data-cabecalho-os-andamento className="space-y-3 empty:hidden">
@@ -277,10 +235,26 @@ function ItemMenu({ children, icone: Icone, onClick, desabilitado, titulo, perig
 }
 
 /** O botão da próxima ação: faturar e reabrir usam os botões de sempre (com a confirmação deles); o resto leva ao lugar */
-function BotaoDaAcao({ acao, os, onIr, gerarMedicao }: {
+function BotaoDaAcao({ acao, os, onIr, gerarMedicao, pedidoAceite }: {
   acao: ProximaAcao; os: any; onIr: (d: DestinoAcao) => void; gerarMedicao: { carregando: boolean; executar: () => void };
+  pedidoAceite?: ControleAceite;
 }) {
   const { pode } = usePermissoes();
+  // Pedir a confirmação: o clique envia ao cliente (e-mail e WhatsApp); a seta tem copiar o link e colher a assinatura
+  if (acao.tipo === "pedir-aceite" && pedidoAceite?.pedir) {
+    return (
+      <div className="inline-flex items-stretch self-stretch sm:self-auto" data-acao-principal="pedir-aceite">
+        <Button type="button" onClick={pedidoAceite.enviar} loading={pedidoAceite.enviando} className="rounded-r-none flex-1" data-enviar-aceite>
+          <Send className="w-4 h-4" aria-hidden /> {acao.rotulo}
+        </Button>
+        <MenuAcoes rotulo="Outras formas de pedir a confirmação" largura="w-72" dadosGatilho={{ "data-mais-aceite": "" }}
+          classeGatilho="inline-flex items-center px-2.5 rounded-r-lg rounded-l-none bg-acento text-white hover:bg-acento-hover border-l border-white/30"
+          gatilho={<ChevronDown className="w-4 h-4" aria-hidden />}>
+          {(fechar) => <AcoesDoAceite controle={pedidoAceite} fechar={fechar} />}
+        </MenuAcoes>
+      </div>
+    );
+  }
   if (acao.tipo === "faturar") {
     return (
       <div data-acao-principal="faturar">
@@ -304,8 +278,27 @@ function BotaoDaAcao({ acao, os, onIr, gerarMedicao }: {
   );
 }
 
+/** As três formas de pedir a confirmação do cliente (na seta do botão ou no Mais) e quando foi o último pedido */
+function AcoesDoAceite({ controle, fechar }: { controle: ControleAceite; fechar: () => void }) {
+  const ultimo = textoDoUltimoPedido(controle.aceite);
+  return (
+    <>
+      <ItemMenu icone={Send} onClick={() => { fechar(); void controle.enviar(); }} dados={{ "data-mais-enviar-aceite": "" }}
+        dica={ultimo ?? "por e-mail e WhatsApp, com o link"}>
+        {controle.semRegistro ? "Pedir a confirmação do cliente" : "Enviar ao cliente para confirmar"}
+      </ItemMenu>
+      {!controle.semRegistro && (
+        <>
+          <ItemMenu icone={Copy} onClick={() => { fechar(); void controle.copiar(); }} dados={{ "data-mais-copiar-aceite": "" }}>Copiar o link da confirmação</ItemMenu>
+          <ItemMenu icone={PenLine} onClick={() => { fechar(); controle.colher(); }} dados={{ "data-mais-colher-aceite": "" }}>Colher a assinatura na hora</ItemMenu>
+        </>
+      )}
+    </>
+  );
+}
+
 /** "Também falta (n)": as outras pendências, um clique de distância */
-function TambemFalta({ itens, onIr }: { itens: { chave: string; texto: string; aba: string; nivel: string }[]; onIr: (aba: string) => void }) {
+function TambemFalta({ itens, onIr, pedidoAceite }: { itens: { chave: string; texto: string; aba: string; nivel: string }[]; onIr: (aba: string) => void; pedidoAceite?: ControleAceite }) {
   const [aberto, setAberto] = useState(false);
   return (
     <div className="relative text-right" data-tambem-falta={itens.length}>
@@ -315,7 +308,17 @@ function TambemFalta({ itens, onIr }: { itens: { chave: string; texto: string; a
       </button>
       {aberto && (
         <ul className="absolute right-0 top-full mt-1 z-30 w-72 bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left">
-          {itens.map((p) => (
+          {itens.map((p) => p.chave === "aceite" && pedidoAceite?.pedir ? (
+            // a confirmação do cliente não tem mais faixa na tela: as ações vêm aqui mesmo
+            <li key={p.chave} className="px-3 py-2" data-tambem-falta-item={p.chave}>
+              <p className="text-sm text-ink">{p.texto}</p>
+              <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold">
+                <button type="button" className="text-acento hover:underline" onClick={() => { setAberto(false); void pedidoAceite.enviar(); }} data-tambem-enviar-aceite>Enviar ao cliente</button>
+                {!pedidoAceite.semRegistro && <button type="button" className="text-acento hover:underline" onClick={() => { setAberto(false); void pedidoAceite.copiar(); }} data-tambem-copiar-aceite>Copiar link</button>}
+                {!pedidoAceite.semRegistro && <button type="button" className="text-acento hover:underline" onClick={() => { setAberto(false); pedidoAceite.colher(); }} data-tambem-colher-aceite>Colher assinatura</button>}
+              </span>
+            </li>
+          ) : (
             <li key={p.chave}>
               <button type="button" onClick={() => { setAberto(false); onIr(p.aba); }} data-tambem-falta-item={p.chave}
                 className={cn("w-full px-3 py-2 text-sm text-left hover:bg-surface-page", p.nivel === "alerta" ? "text-atrasado-texto" : "text-ink")}>
