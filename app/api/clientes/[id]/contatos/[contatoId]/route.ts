@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { contatoClienteSchema, contatoContextoSchema, dadosParciais } from "@/lib/validations";
 import { contatoSeguro } from "@/lib/contato-cliente";
 import { emailDePortalEmUso, MSG_EMAIL_PORTAL_EM_USO } from "@/lib/acesso/email-unico";
+import { erroNoCampo } from "@/lib/forms/erros-server";
+import { contatoRepetido, mensagemContatoRepetido, type DadosContato } from "@/lib/clientes/contato-repetido";
 
 type Params = { params: Promise<{ id: string; contatoId: string }> };
 
@@ -15,6 +17,13 @@ type Params = { params: Promise<{ id: string; contatoId: string }> };
 async function emailDoPortalRecusado(c: { id: string; email: string | null; senha: string | null }, novo: string | null | undefined) {
   if (!c.senha || !novo || novo.trim().toLowerCase() === (c.email ?? "").trim().toLowerCase()) return null;
   return (await emailDePortalEmUso(novo, c.id)) ? NextResponse.json({ erro: MSG_EMAIL_PORTAL_EM_USO }, { status: 409 }) : null;
+}
+
+/** QA-27: a edição que deixaria este contato igual a outro do mesmo cliente (nome e e-mail, ou nome e telefone) */
+async function repeteOutro(clienteId: string, empresaId: string, contatoId: string, dados: DadosContato) {
+  const existentes = await prisma.contatoCliente.findMany({ where: { clienteId, empresaId }, select: { id: true, nome: true, email: true, telefone: true, whatsapp: true, ativo: true } });
+  const r = contatoRepetido(dados, existentes, contatoId);
+  return r ? erroNoCampo(r.campo === "e-mail" ? "email" : "telefone", mensagemContatoRepetido(r), 409) : null;
 }
 
 export async function PUT(req: NextRequest, { params }: Params) {
@@ -38,6 +47,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   const erroPortal = await emailDoPortalRecusado(existente, parsed.data.email);
   if (erroPortal) return erroPortal;
+  const repetido = await repeteOutro(id, empresaId, contatoId, parsed.data);
+  if (repetido) return repetido;
 
   const atualizado = await prisma.contatoCliente.update({
     where: { id: contatoId },
@@ -60,7 +71,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const { id, contatoId } = await params;
   const empresaId = session.user!.empresaId;
 
-  const existente = await prisma.contatoCliente.findFirst({ where: { id: contatoId, clienteId: id, empresaId }, select: { id: true, email: true, senha: true } });
+  const existente = await prisma.contatoCliente.findFirst({ where: { id: contatoId, clienteId: id, empresaId }, select: { id: true, nome: true, email: true, telefone: true, whatsapp: true, senha: true } });
   if (!existente) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
 
   const body = await req.json().catch(() => null);
@@ -75,6 +86,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (!Object.keys(dados).length) return NextResponse.json({ erro: "Nada para alterar." }, { status: 400 });
   const erroPortal = await emailDoPortalRecusado(existente, (dados as { email?: string | null }).email);
   if (erroPortal) return erroPortal;
+  // QA-27: só o que mudou vem no corpo; a comparação é com o contato inteiro depois da mudança
+  const { nome, email, telefone, whatsapp } = existente;
+  const repetido = await repeteOutro(id, empresaId, contatoId, { nome, email, telefone, whatsapp, ...(dados as DadosContato) });
+  if (repetido) return repetido;
   const atualizado = await prisma.contatoCliente.update({ where: { id: contatoId }, data: dados });
   return NextResponse.json(contatoSeguro(atualizado));
 }

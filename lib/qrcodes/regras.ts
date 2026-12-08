@@ -70,19 +70,30 @@ export async function cancelarQrcode(id: string, ctx: ContextoItem): Promise<Res
   return ok(nomeEquip ? `${nomeEquip} ficou sem etiqueta` : undefined);
 }
 
+/** A etiqueta já é de outro equipamento (o mesmo texto da rota do escritório que vincula um QR existente) */
+export const MSG_QR_JA_VINCULADO = "Este QR Code já está vinculado.";
+
 /**
  * Vincula a etiqueta ao equipamento (ou solta, com `equipamentoId` null). Equipamento de outra empresa = inválido;
  * equipamento que já tem outra etiqueta = recusa. Cancelada nunca é vinculada (nem "desvinculada": não tem vínculo).
+ * `soAvulsa` (P-11, o app do técnico): só pega a etiqueta que não é de outro equipamento — nunca tira o QR de um
+ * equipamento para pôr em outro (a gravação também é condicional: duas leituras ao mesmo tempo, uma ganha).
  */
-export async function vincularQrcode(id: string, equipamentoId: string | null, ctx: ContextoItem): Promise<ResultadoItem> {
-  const q = await prisma.qrcode.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { codigo: true, canceladoEm: true } });
+export async function vincularQrcode(id: string, equipamentoId: string | null, ctx: ContextoItem, opts: { soAvulsa?: boolean } = {}): Promise<ResultadoItem> {
+  const q = await prisma.qrcode.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { codigo: true, canceladoEm: true, equipamentoId: true } });
   if (!q) return NAO_ENCONTRADO;
   if (q.canceladoEm) return falha("bloqueado", MSG_QR_CANCELADO(q.codigo));
+  const soAvulsa = !!opts.soAvulsa && !!equipamentoId;
+  if (soAvulsa && q.equipamentoId && q.equipamentoId !== equipamentoId) return falha("invalido", MSG_QR_JA_VINCULADO);
   if (equipamentoId) {
     const equip = await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId: ctx.empresaId }, select: { qrcode: { select: { id: true } } } });
     if (!equip) return falha("invalido", "Equipamento inválido");
     if (equip.qrcode && equip.qrcode.id !== id) return falha("invalido", "Este equipamento já possui um QR Code vinculado.");
   }
-  await prisma.qrcode.updateMany({ where: { id, empresaId: ctx.empresaId, canceladoEm: null }, data: { equipamentoId } });
+  const { count } = await prisma.qrcode.updateMany({
+    where: { id, empresaId: ctx.empresaId, canceladoEm: null, ...(soAvulsa && { OR: [{ equipamentoId: null }, { equipamentoId }] }) },
+    data: { equipamentoId },
+  });
+  if (soAvulsa && !count) return falha("invalido", MSG_QR_JA_VINCULADO);
   return ok();
 }

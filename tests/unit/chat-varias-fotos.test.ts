@@ -271,11 +271,11 @@ describe("o app: a configuração da empresa decide", () => {
     expect(o.conferir!(arquivo("velha.jpg", Date.parse("2026-01-01T12:00:00Z")))).toBeNull();
   });
 
-  it("\"Foto somente pela câmera\": sem galeria, e o arquivo antigo da câmera do sistema é recusado", async () => {
+  it("P-06: com \"Foto somente pela câmera\", o anexo do chat segue com a galeria (é documento) e o arquivo antigo não é recusado", async () => {
     config.fotoSomenteCamera = true;
     const o = await origem(null);
-    expect(o.galeria).toBe(false);
-    expect(o.conferir!(arquivo("velha.jpg", Date.parse("2026-01-01T12:00:00Z")))).toMatch(/só aceita foto tirada na hora/);
+    expect(o.galeria).toBe(true);
+    expect(o.conferir!(arquivo("velha.jpg", Date.parse("2026-01-01T12:00:00Z")))).toBeNull();
     expect(o.conferir!(arquivo("agora.jpg"))).toBeNull();
     expect($("[data-camera-sequencia]")!.getAttribute("data-titulo")).toBe("Chat");
   });

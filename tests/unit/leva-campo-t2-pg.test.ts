@@ -244,13 +244,17 @@ describe.skipIf(!URL_PG)("T2 — fotos, checklist e abas por tipo de OS (Postgre
     const app = await doApp("aV");
     expect(app.json.execucao.fotosServico.find((f: any) => f.clientId === "t2-galeria-0001")).toMatchObject({ origem: "GALERIA", tiradaEm: tirada });
 
-    // "Foto somente pela câmera" (a galeria desligada na empresa): a foto da galeria que chegar é recusada
+    // "Foto somente pela câmera" ligado: P-06 — a foto GERAL da galeria entra (as fotos gerais da OS aceitam a galeria
+    // sempre); a da galeria já com equipamento é recusada (a foto do equipamento é só pela câmera)
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appFotoSomenteCamera: true } });
     try {
-      const [recusada] = await sync([op("aV", "fotoOs", { dados: { dataUrl: img, equipamentoId: null, clientId: "t2-galeria-0002", origem: "GALERIA", tiradaEm: tirada } })]);
+      const [geral] = await sync([op("aV", "fotoOs", { dados: { dataUrl: img, equipamentoId: null, clientId: "t2-galeria-0002", origem: "GALERIA", tiradaEm: tirada } })]);
+      expect(geral).toMatchObject({ ok: true });
+      expect(await prisma.osAnexo.findFirst({ where: { clientId: "t2-galeria-0002" }, select: { origem: true, equipamentoId: true } })).toEqual({ origem: "GALERIA", equipamentoId: null });
+      const [recusada] = await sync([op("aV", "fotoOs", { dados: { dataUrl: img, equipamentoId: "eq1", clientId: "t2-galeria-0003", origem: "GALERIA", tiradaEm: tirada } })]);
       expect(recusada).toMatchObject({ ok: false, status: 400 });
-      expect(recusada.erro).toContain("Fotos da galeria ficam bloqueadas");
-      expect(await prisma.osAnexo.count({ where: { clientId: "t2-galeria-0002" } })).toBe(0);
+      expect(recusada.erro).toBe("A empresa só aceita foto tirada na hora, pela câmera. Fotos da galeria ficam bloqueadas.");
+      expect(await prisma.osAnexo.count({ where: { clientId: "t2-galeria-0003" } })).toBe(0);
       // a da câmera segue
       expect((await sync([op("aV", "fotoOs", { dados: { dataUrl: img, equipamentoId: null, clientId: "t2-camera-0002" } })]))[0]).toMatchObject({ ok: true });
     } finally {
