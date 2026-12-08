@@ -19,7 +19,7 @@ import { contadorDoDia, dataCurtaBR, dataCurtaDaChave, estadoDaLinha, identidade
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
 import { RegistroAviso, useAcoesDeChegada, useAgora, useWhatsappAviso } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
-import type { MotorSync } from "@/lib/tecnico/offline/motor";
+import { CATALOGO_RECENTE_MS, RETRATO_RECENTE_MS, type MotorSync } from "@/lib/tecnico/offline/motor";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { guardadoDoRetrato, situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
 import { BotaoQrEquipamento } from "@/components/tecnico/qr-equipamento";
@@ -454,11 +454,13 @@ export function MeuDia() {
     // Chegada pelo GPS: a lista nova está guardada no aparelho (a pergunta "Chegou a…?" relê na hora)
     if (!x.doAparelho) window.dispatchEvent(new Event(EVENTO_DIA_GUARDADO));
     // Deixa cada OS do dia pronta para abrir sem sinal
-    if (!x.doAparelho && x.dados) void motor.prepararSemSinal([...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId));
+    // (g1-07: a OS guardada há poucos minutos não é rebaixada a cada volta ao app; abrir a OS busca a cópia nova)
+    if (!x.doAparelho && x.dados) void motor.prepararSemSinal([...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId), { recenteMs: RETRATO_RECENTE_MS });
     // A20 (auditoria 05/12): com o dia fresco do servidor, sai do aparelho o que já subiu de OS fora do dia e da Agenda
     if (!x.doAparelho && x.dados) void faxinaDoAparelho(motor, [...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId));
     // …e o catálogo de materiais, para lançar o material usado sem sinal (só quem grava a execução)
-    if (!x.doAparelho && x.dados?.atividades.length && usuario.podeGravar) void motor.baixarLista("catalogo", "/api/tecnico/catalogo");
+    // (g1-07: uma vez por dia; a tela de materiais busca o atual quando abre)
+    if (!x.doAparelho && x.dados?.atividades.length && usuario.podeGravar) void motor.listaRecente("catalogo", "/api/tecnico/catalogo", CATALOGO_RECENTE_MS);
   }, [motor, capturarPosicao, usuario.podeGravar]);
   useEffect(() => { void carregar(); }, [carregar]);
   useAtualizarAoVoltar(carregar);

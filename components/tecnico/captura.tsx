@@ -42,7 +42,8 @@ export async function processarFoto(arquivo: Blob, config: ConfigApp, marca: Mar
 }
 
 export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, desabilitado, className, marca, icone: Icone = Camera, soCamera }: {
-  onFoto: (dataUrl: string) => void | Promise<void>; rotulo?: string; grande?: boolean; desabilitado?: boolean; className?: string;
+  /** Sem `onFoto` (só `aoEscolher`), a foto só é lida (ex.: etiqueta): não passa pela redução nem pela marca d'água (g3-27) */
+  onFoto?: (dataUrl: string) => void | Promise<void>; rotulo?: string; grande?: boolean; desabilitado?: boolean; className?: string;
   /** O arquivo ORIGINAL, assim que é escolhido (antes da marca d'água e da localização): a leitura da etiqueta começa já */
   aoEscolher?: (arquivo: File) => void;
   /** Dados da OS para a marca d'água (quando ligada na empresa) */
@@ -72,8 +73,10 @@ export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, d
         if (!f) return;
         // "Foto somente pela câmera": arquivo antigo (galeria/pasta) é recusado — nada é gravado
         if (config.fotoSomenteCamera && !fotoTiradaAgora(f)) { setErro(MSG_SO_CAMERA); return; }
-        setLendo(true); setErro(null);
+        setErro(null);
         aoEscolher?.(f);
+        if (!onFoto) return;
+        setLendo(true);
         try {
           await onFoto(await processarFoto(f, config, marca));
         } catch {
@@ -95,7 +98,7 @@ export function Miniatura({ src, alt, pendente, onRemover, jaConfirma }: {
   return (
     <div className="relative w-20 h-20 shrink-0" data-miniatura>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={alt} className="w-20 h-20 rounded-lg object-cover border border-surface-border bg-surface-alt" />
+      <img src={src} alt={alt} width={80} height={80} loading="lazy" decoding="async" className="w-20 h-20 rounded-lg object-cover border border-surface-border bg-surface-alt" />
       {pendente && <span className="absolute bottom-1 left-1 rounded bg-black/80 px-1 text-[10px] font-semibold text-white">no aparelho</span>}
       {onRemover && (
         // Y10: "Excluir" (não "Tirar", que soa como fotografar) e alvo de toque ≥44px (hitbox invisível)

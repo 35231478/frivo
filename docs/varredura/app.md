@@ -3,6 +3,13 @@
 O objetivo é um app vendável, que um técnico de outra empresa usa sozinho, sem cara de IA. A varredura cobre o app
 inteiro: `components/tecnico/*`, as rotas do app, o chat, o modo offline e o que o app gera para o cliente.
 
+## Situação em 08/12
+
+- **Corrigido:** todos os achados CORRIGE que cabiam no app, nos PRs da tabela "O que foi feito" no fim.
+- **Espera o Edione:** as 25 propostas da seção "Propostas", em uma linha cada.
+- **Espera outra sessão:** os pedidos da seção "Pedidos para as outras sessões" (telas e bibliotecas comuns ao
+  escritório).
+
 ## Como foi feito
 
 - **Código:** a master `213f472`, num build de produção (`next build` + `next start`). A velocidade foi medida no
@@ -117,20 +124,69 @@ sem sinal também abre.
 Os componentes compartilhados com o escritório (`components/ui`, `layout`, navegação e `lib` comum) só a sessão
 Configurações+Velocidade altera.
 
+Todos continuam abertos em 08/12 (conferido na master `f56161da`).
+
 | # | Para | O quê | Achado |
 |---|---|---|---|
 | R1 | Configurações+Velocidade | `lib/qr/leitor.ts` importa o jsQR no topo, e isso põe cerca de 45 kB em toda tela que usa a câmera. Pedido: carregar o jsQR só na primeira leitura (`await import("jsqr")`) | g2-71, g3-46 |
-| R2 | Configurações+Velocidade | `lib/push`: `chaveDoServidor()` guarda a chave na memória e junta pedidos iguais em curso | g1-05, g4-41 |
-| R3 | Configurações+Velocidade | Login (`/login`): tirar o "by Termofrio" fixo e usar o nome da empresa ou só "Frivo" | g1-42 |
-| R4 | Configurações+Velocidade | `components/ui/button` usado no porteiro do app foge do botão do app. Pedido: confirmar se o app deve ter o seu ou se o `ui` ganha a variante do app | g1-41 |
+| R2 | Configurações+Velocidade | `lib/push`: `chaveDoServidor()` guarda a chave na memória e junta pedidos iguais em curso. Hoje `/api/push/chave` sai 2 a 3 vezes por abertura | g1-05, g4-41 |
+| R3 | Configurações+Velocidade | Login: "© {ano} Frivo" sem o "by Termofrio", só o logo e "Entrar", a legenda do "Manter conectado" e o aviso de outro aparelho em neutro. `/offline`: "Sem sinal", sem o parágrafo | g1-42 a 46 |
+| R4 | Configurações+Velocidade | Porteiro do app: `ui/Button`, `ui/Textarea` e `ItensChecklist` fogem do desenho do app. Decidir se o app tem os seus ou se o `ui` ganha a variante do app | g1-41 |
 | R5 | Configurações (tela do App do colaborador) | Juntar na tela as decisões das propostas P-01 a P-06, se aprovadas | P-01 a P-06 |
 | R6 | Escritório (Tipos de OS) | A cor livre do tipo de OS deixa usar verde, vermelho e âmbar, que no app querem dizer Normal, Parado e Atenção | g1-16, g2-11 |
 | R7 | Escritório e Relatórios | "Girar foto" no visualizador de fotos da OS e no relatório (P-12) | foto de lado |
-| R8 | Relatórios/PDFs | O relatório PDF usa "Precisa:" onde o app diz "O que está acontecendo" | g2-46 |
+| R8 | Relatórios/PDFs | O relatório PDF e o resumo pré-preenchido usam "Precisa:" onde o app diz "O que está acontecendo" (`lib/relatorio-os`) | g2-46 |
+| R9 | Configurações+Velocidade | `components/ui`: (i) no título da folha (`modal`) e aviso com "Desfazer" (`avisos`) | g2-27, g2-64 |
+| R10 | Configurações+Velocidade | "Em andamento" na mesma cor no ponto do topo e no chip da lista (`PontoEstado`, usado também no escritório e no portal) | g2-10 |
+| R11 | Configurações+Velocidade | `components/os/scanner-qr.tsx` (comum ao escritório): textos e botões do leitor | g3-37, g3-38 |
+| R12 | Escritório | `lib/tecnico/ficha-equipamento` (a Visão geral do escritório também usa): linhas da ficha; a ficha pelo QR igual à completa, em leitura | g3-23, g3-36 |
+| R13 | Configurações+Velocidade | Sessão: recarregar a sessão ao voltar ao app (`SessionProvider`), para permissão nova valer sem sair e entrar; e os itens comuns do g4 | g4-01 (resto), g4-06, 11, 13, 39 a 43 |
+| R14 | Configurações+Velocidade | Notificação no celular quando o escritório pede fotos do veículo (tipo novo em `lib/push`) | fotos do veículo |
+| R15 | Escritório (sino de alertas) | Mostrar como pendência da OS o aviso ao cliente que não saiu, com o motivo | QA-07 |
 
-## Propostas (mudam configuração ou fluxo: só com a aprovação do Edione)
+## Propostas que esperam o Edione
 
-Cada proposta traz o que muda, o padrão de fábrica sugerido e como fica a Termofrio. Nenhuma tem código.
+Nenhuma tem código. Cada uma muda configuração ou o jeito de trabalhar, por isso espera a aprovação. As que mexem em
+dado existente (P-14 e P-16) saem com SQL separado, para aprovar à parte.
+
+**Configurações do app**
+
+| # | O que muda | Achado |
+|---|---|---|
+| P-01 | Localização: uma escolha só (Não usar / Só na chegada / Acompanhar no mapa) no lugar de quatro chaves. O app só pede a localização quando ela é usada | g1-28, g1-29, g4-46 |
+| P-02 | "Instalar" e "Notificações" só no primeiro acesso; sai o cartão Primeiros dias do Meu dia | g1-30 |
+| P-03 | Tirar da tela as chaves que ninguém muda; marca d'água numa escolha só; decidir se "Conclusão obrigatória" sai ou vira "revisar o resumo" | g1-31, g2-74 a 76, g4-48 |
+| P-04 | "A caminho" e "Cheguei" sem depender de "Mostrar contatos do cliente" | g4-47 |
+| P-05 | Cadastrar e corrigir equipamento pelo app seguem a permissão do perfil. Antes, conferir se os perfis dos técnicos da Termofrio têm "criar" e "editar" equipamento | g4-03 a 05 |
+| P-06 | "Foto somente pela câmera" vale para todas as fotos de serviço; galeria só no cupom e no chat | g3-44 |
+
+**Jeito de trabalhar no app**
+
+| # | O que muda | Achado |
+|---|---|---|
+| P-07 | Concluir com coisa faltando: uma folha só, "Antes de concluir", com a lista e o atalho para cada item | g2-37 |
+| P-08 | Atendimento anterior procurado também em outras OS da mesma unidade, nos últimos 90 dias | g2-60 |
+| P-09 | "Comentários" da OS abre o Chat da OS; sai a folha repetida | g4-15 |
+| P-10 | Equipamento em Atenção ou Parado: uma caixa de texto só | g3-11 |
+| P-11 | Colar etiqueta QR num equipamento já cadastrado, pela ficha | g3-35 |
+| P-12 | "Girar foto" no visualizador do escritório e do app, para as fotos antigas de lado | foto de lado |
+| P-13 | Agenda com os dias anteriores e "Ver mais 14 dias" | g1-15 |
+| P-14 | Cor do tipo de OS sem verde, vermelho e âmbar. Muda tipos já cadastrados: SQL separado | g1-16, g2-11 |
+| P-15 | "OK" do checklist: cinza escuro (só Atenção e Parado com cor) ou continuar verde | g3-08 |
+| P-16 | Um tipo só, "Split Hi-Wall (parede)", no lugar de "Split" e "Split Hi-Wall". Move equipamentos: SQL separado | g3-05 |
+| P-17 | Com uma OS em andamento, a seguinte deixa de aparecer como "próxima" (e perde o "Cheguei" enquanto isso) | g1-04 |
+| P-18 | O contador "N de M" conta o equipamento atendido mesmo com foto faltando; a pendência aparece embaixo | g2-02 |
+| P-19 | O botão "Rota" continua no topo depois de iniciar a OS | g2-08 |
+| P-20 | Aba Fotos com "Tirar foto" ao lado de "Da galeria" (hoje a câmera fica só no ícone do topo) | g2-21 |
+| P-21 | No Concluir, um botão que marca os que faltam como "não atendidos" e já grava a observação | g2-39 |
+| P-22 | Checklist de fábrica para o tipo "Condensadora" (hoje ela abre sem checklist) | g3-06 |
+| P-23 | Corrigir e reenviar pelo app a despesa recusada (hoje só "Falar com o escritório") | g4-23 |
+| P-24 | Tirar do cartão do Perfil o estado da sincronização, que o ícone do topo já mostra | g4-28 |
+| P-25 | Assinatura feita sem sinal fica guardada e sobe sozinha (hoje o app pede para tentar de novo com sinal) | g4-35 |
+
+## Detalhe das propostas P-01 a P-16
+
+Cada uma traz o que muda, o padrão de fábrica sugerido e como fica a Termofrio.
 
 ### Configurações do app
 
@@ -284,17 +340,23 @@ Cada proposta traz o que muda, o padrão de fábrica sugerido e como fica a Term
 - **Antes do SQL:** conferir na produção da Termofrio quantos equipamentos e checklists estão em cada um. O SQL sai
   num PR próprio.
 
-## Plano dos PRs de correção (CORRIGE)
+## O que foi feito
 
 Um PR por grupo de telas, cada um com prints antes e depois, testes e a seção Multiempresa. Nenhum muda o jeito de
-trabalhar. O que pede componente compartilhado vira pedido (R1 a R4).
+trabalhar. O que pede componente compartilhado virou pedido (R1 a R15); o que muda regra ou fluxo virou proposta.
 
 | PR | O quê | Achados |
 |---|---|---|
-| Foto em pé | A câmera do app grava a foto na posição em que o celular estava (prioridade alta do Edione) | foto de lado |
-| Fotos do veículo | "Pedir fotos ao responsável", pedido do Edione de 07/12 | |
-| Entrada e dia | Linguagem, poluição e pontas soltas do g1 | g1 (CORRIGE) |
-| OS e Concluir | O estado do equipamento à vista, contadores, textos, folhas | g2 (CORRIGE) |
-| Equipamento | Folhas que perdem o digitado, textos, consistência | g3 (CORRIGE) |
-| Chat, despesas, perfil e fila | Permissão sem sair e entrar, assinatura sem sinal, fila com nomes certos, despesa sem saída | g4 (CORRIGE) |
-| Velocidade | Vistas carregadas só ao abrir, pedidos repetidos, miniaturas e lazy | g1-05 a g1-09, g2-67, g2-71 a g2-73, g3-27, g3-45, g3-46, g4-14, g4-26 |
+| 35231478/frivo#473 | Foto em pé: a câmera do app grava a foto na posição em que o celular estava | foto de lado |
+| 35231478/frivo#475 | "Pedir fotos ao responsável" (fotos do veículo pelo app) | pedido de 07/12 |
+| 35231478/frivo#483 | Entrada e dia | g1 (CORRIGE) |
+| 35231478/frivo#484 | OS e Concluir | g2 (CORRIGE) |
+| 35231478/frivo#477 | Equipamento | g3 (CORRIGE) |
+| 35231478/frivo#476 | Chat, despesas, perfil e fila | g4 (CORRIGE) |
+| 35231478/frivo#499, 35231478/frivo#501 | Defeitos da sessão QA para o app | QA-01, 02, 07, 14, 15, 16, 21, 22; g2-01, g2-02 |
+| Velocidade (este PR) | Vistas e câmeras carregadas só ao abrir, pedidos iguais juntados, volta ao app sem rebaixar tudo, consultas do servidor juntas, miniaturas | g1-06 a 09, g2-67, g2-71 a 73, g3-27, g3-45, g4-14, g4-26 |
+| Restos | Faixa de andamento neutra na OS, Ditar como ícone, "Falar com quem atendeu" escondido quando foi o próprio técnico, obturador único | g1-02, g2-47, g2-59, g3-47 |
+
+**Fora do app, como pedido:** g1-05 (R2) e g3-46 (R1).
+**Já resolvido antes:** g1-23 (o ramo morto do indicador saiu no g4-34) e g2-72 (as escutas de novidades do chat
+viraram um laço só no CHAT-1; o que sobra são as respostas do próprio laço, uma imediata e uma de espera).
