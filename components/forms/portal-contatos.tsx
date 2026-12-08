@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { PortalAcessoContato } from "@/components/forms/portal-acesso-contato";
-import { Loader2, UserCircle, Mail, ArrowRight, Headset } from "lucide-react";
+import { AtalhoCadastrarContatos } from "@/components/forms/atalho-contatos";
+import { Loader2, UserCircle, Mail, Headset } from "lucide-react";
 
 interface Contato {
   id: string;
@@ -21,8 +22,10 @@ interface Contato {
  * Aba Portal: lista todos os contatos do cliente e, para cada um, permite conceder,
  * revelar, redefinir e revogar o acesso ao portal (reutiliza PortalAcessoContato).
  */
-export function PortalContatos({ clienteId, ativo, onGerenciar, onAcessoLiberado }: {
+export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, onAcessoLiberado }: {
   clienteId: string; ativo: boolean; onGerenciar: () => void;
+  /** QA-26: na ficha em consulta, o "Cadastrar contatos" é um link para a edição (components/forms/atalho-contatos) */
+  linkContatos?: string;
   /** O servidor liga o portal do cliente ao liberar um contato: a chave "Portal ativo" da ficha acompanha */
   onAcessoLiberado?: () => void;
 }) {
@@ -61,9 +64,7 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, onAcessoLiberado
       <div className="text-center py-8 border border-dashed border-surface-border rounded-card">
         <Headset className="w-6 h-6 text-ink-subtle mx-auto mb-2" />
         <p className="text-sm text-ink-muted">Nenhum contato cadastrado para conceder acesso.</p>
-        <button type="button" onClick={onGerenciar} className="inline-flex items-center gap-1 text-sm text-primary-600 hover:text-primary-700 mt-1">
-          Cadastrar contatos <ArrowRight className="w-3.5 h-3.5" />
-        </button>
+        <AtalhoCadastrarContatos onGerenciar={onGerenciar} linkContatos={linkContatos} />
       </div>
     );
   }
