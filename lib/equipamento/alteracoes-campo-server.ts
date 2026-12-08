@@ -19,6 +19,7 @@ import { tiposParaCadastro } from "@/lib/execucao/cadastro-campo";
 import { conhecimentoParaRetrato } from "@/lib/execucao/tipo-sugestao-server";
 import type { CadastroCampo } from "@/lib/tecnico/cadastro-equipamento";
 import type { CorrecaoRetrato } from "@/lib/tecnico/offline/tipos";
+import { modoCorrecaoEfetivo } from "@/lib/tecnico/permissao-equipamento";
 import {
   acoesDaAlteracao, conferirDecisao, gruposMesmoModelo, MSG_CORRECAO_DESLIGADA, MSG_JA_DECIDIDA, mudancasDaCorrecao, rotuloCampo,
   situacaoDaAcao, valorDaDecisao, valorLimpo, LISTA_CAMPOS_CORRIGIVEIS,
@@ -52,10 +53,14 @@ function tituloDoEquipamento(e: { nome?: string | null; marca: string; modelo: s
  * App (fila): o técnico corrige dados do equipamento vinculado à atividade (o contexto já conferiu o vínculo).
  * Devolve as mudanças e se foram gravadas (`aplicada`) ou ficaram como sugestão.
  */
-export async function corrigirEquipamentoEmCampo(ctx: ContextoExecucao, equipamentoId: string, d: CorrecaoEquipamento): Promise<ResultadoAcao<{ equipamentoId: string; modo: ModoCorrecao; aplicada: boolean; mudancas: Mudanca[] }>> {
+export async function corrigirEquipamentoEmCampo(
+  ctx: ContextoExecucao, equipamentoId: string, d: CorrecaoEquipamento,
+  /** P-05: tem "Equipamentos › Editar" (ausente = sim). Sem ela, "com conferência" vira "só sugere" */
+  permissao: { podeEditarEquipamento?: boolean } = {},
+): Promise<ResultadoAcao<{ equipamentoId: string; modo: ModoCorrecao; aplicada: boolean; mudancas: Mudanca[] }>> {
   const { empresaId, usuarioId } = ctx;
   if (!(await temModulo(empresaId, "equipamentos"))) return { ok: false, status: 403, erro: MSG_MODULO_DESLIGADO("equipamentos") };
-  const modo = (await carregarConfigApp(empresaId)).corrigirEquipamento;
+  const modo = modoCorrecaoEfetivo((await carregarConfigApp(empresaId)).corrigirEquipamento, permissao.podeEditarEquipamento ?? true);
   if (modo === "NAO") return { ok: false, status: 403, erro: MSG_CORRECAO_DESLIGADA };
 
   const eq = await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId }, select: { id: true, nome: true, ...SELECT_CAMPOS } });
