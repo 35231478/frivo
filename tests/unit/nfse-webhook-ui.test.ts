@@ -90,19 +90,20 @@ describe("Dados fiscais › Aviso automático do PlugNotas", () => {
     expect([situacao(), txt($("[data-situacao-webhook]"))]).toEqual(["desligado", "Desligado"]);
     expect(botao().disabled).toBe(true);
     expect(txt(botao())).toBe("Ligar aviso automático");
-    expect(txt($("[data-webhook-sem-emitente]"))).toBe("Disponível após salvar os dados fiscais (cadastro da empresa no PlugNotas).");
     expect($("[data-webhook-gerado]")).toBeNull();
-    // Princípio 7: a explicação do aviso fica no ⓘ do título, não num parágrafo
+    // Princípio 7 e FIN-80: a explicação e o "disponível depois de salvar" ficam no ⓘ do título, não num parágrafo
     const b = $('[data-aviso-plugnotas] [data-dica]')!;
-    expect(b.getAttribute("aria-label")).toBe("Ajuda: Aviso automático do PlugNotas");
-    expect(document.getElementById(b.getAttribute("aria-describedby")!)!.textContent).toContain("o PlugNotas notifica o Frivo e a situação da nota é atualizada na hora");
-    expect(txt($("[data-aviso-plugnotas]"))).not.toContain("o PlugNotas notifica o Frivo");
+    expect(b.getAttribute("aria-label")).toBe("Ajuda: Aviso automático do emissor");
+    const textoDica = document.getElementById(b.getAttribute("aria-describedby")!)!.textContent;
+    expect(textoDica).toContain("o emissor de NFS-e avisa o Frivo e a situação da nota é atualizada na hora");
+    expect(textoDica).toContain("Disponível depois de salvar os dados fiscais com a empresa cadastrada no emissor.");
+    expect(txt($("[data-aviso-plugnotas]"))).toBe("Aviso automático do emissorDesligado Ligar aviso automático");
   });
 
   it("ligar: POST sem confirmação; a URL aparece UMA vez com Copiar; cadastrado lá = ligado + toast", async () => {
     respostas["POST /api/fiscal/webhook"] = { status: 200, corpo: { url: URL_NOVA, registrado: true, erro: null, webhook: { ...LIGADO, recebidoEm: null } } };
     await tela(DESLIGADO);
-    expect($("[data-webhook-sem-emitente]")).toBeNull();
+    expect(botao().disabled).toBe(false);
     await clicar(botao());
     expect(avisos.perguntas).toEqual([]);
     expect(chamadas).toEqual([{ url: "/api/fiscal/webhook", metodo: "POST" }]);
@@ -112,7 +113,7 @@ describe("Dados fiscais › Aviso automático do PlugNotas", () => {
     expect(txt($("[data-webhook-recebido]"))).toBe("Nenhum ainda");
     expect(txt($("[data-webhook-gerado]"))).toContain("Homologação (testes)");
     expect($("[data-webhook-registrado]")).toBeNull(); // com a URL na tela, a frase "não é mostrada de novo" fica para depois
-    expect(avisos.toasts).toEqual([["Aviso automático ligado no PlugNotas.", "sucesso"]]);
+    expect(avisos.toasts).toEqual([["Aviso automático ligado no emissor de NFS-e.", "sucesso"]]);
     expect(txt(botao())).toBe("Gerar nova URL");
     await clicar($("[data-copiar-webhook]"));
     expect(area.escrito).toEqual([URL_NOVA]);
@@ -126,7 +127,7 @@ describe("Dados fiscais › Aviso automático do PlugNotas", () => {
     await tela(LIGADO);
     expect(situacao()).toBe("ligado");
     expect($("[data-webhook-url]")).toBeNull();
-    expect(txt($("[data-webhook-registrado]"))).toMatch(/^Cadastrado no PlugNotas em \d\d\/\d\d\/2026.*Por segurança, a URL não é exibida novamente\.$/);
+    expect(txt($("[data-webhook-registrado]"))).toMatch(/^Cadastrado no emissor em \d\d\/\d\d\/2026.*Por segurança, a URL não aparece de novo\.$/);
     expect(txt($("[data-webhook-recebido]"))).toMatch(/^29\/10\/2026/);
   });
 
@@ -135,8 +136,8 @@ describe("Dados fiscais › Aviso automático do PlugNotas", () => {
     respostas["POST /api/fiscal/webhook"] = { status: 200, corpo: { url: URL_NOVA, registrado: false, erro: pendente.erro, webhook: pendente } };
     await tela(DESLIGADO);
     await clicar(botao());
-    expect([situacao(), txt($("[data-situacao-webhook]"))]).toEqual(["pendente", "Cadastro pendente no PlugNotas"]);
-    expect(txt($("[data-webhook-erro]"))).toBe("O PlugNotas recusou o cadastro automático: URL não aceita: ••• A URL continua válida no Frivo: cadastre-a no painel do PlugNotas (Webhook da empresa) ou gere uma nova.");
+    expect([situacao(), txt($("[data-situacao-webhook]"))]).toEqual(["pendente", "Cadastro pendente no emissor"]);
+    expect(txt($("[data-webhook-erro]"))).toBe("O emissor recusou o cadastro automático: URL não aceita: ••• A URL continua válida no Frivo: cadastre-a no painel do emissor (PlugNotas, Webhook da empresa) ou gere uma nova.");
     expect(txt($("[data-webhook-url] code"))).toBe(URL_NOVA);
     expect(avisos.toasts).toEqual([]);
   });
@@ -156,10 +157,10 @@ describe("Dados fiscais › Aviso automático do PlugNotas", () => {
   });
 
   it("erro da API (ex.: sem permissão / emitente sumiu) e sem conexão: aviso na tela, nada muda", async () => {
-    respostas["POST /api/fiscal/webhook"] = { status: 409, corpo: { erro: "Cadastre a empresa no PlugNotas (salve os Dados fiscais) antes de ligar o aviso automático." } };
+    respostas["POST /api/fiscal/webhook"] = { status: 409, corpo: { erro: "Salve os Dados fiscais com a empresa cadastrada no emissor de NFS-e antes de ligar o aviso automático." } };
     await tela(DESLIGADO);
     await clicar(botao());
-    expect(txt($("[data-webhook-falha]"))).toBe("Cadastre a empresa no PlugNotas (salve os Dados fiscais) antes de ligar o aviso automático.");
+    expect(txt($("[data-webhook-falha]"))).toBe("Salve os Dados fiscais com a empresa cadastrada no emissor de NFS-e antes de ligar o aviso automático.");
     expect($("[data-webhook-falha]")!.getAttribute("role")).toBe("alert");
     expect([situacao(), $("[data-webhook-url]")]).toEqual(["desligado", null]);
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("rede"); }));
