@@ -136,10 +136,11 @@ describe("SelecaoLinhasProvider + TabelaPro", () => {
     await clicar($("[data-selecao-linha=a]"));
     expect(marcados()).toEqual(["a"]);
     expect(aoClicarLinha).not.toHaveBeenCalled();
-    // O clique na borda da caixa (a área de toque em volta do input) também não abre a linha
+    // O clique na borda da caixa (a área de toque de 44 px em volta do input, QA-62) marca e desmarca
+    // como a própria caixa, e também não abre a linha
     await clicar($("[data-selecao-linha=a]")!.parentElement);
     expect(aoClicarLinha).not.toHaveBeenCalled();
-    expect(marcados()).toEqual(["a"]);
+    expect(marcados()).toEqual([]);
   });
 
   it("com a seleção em massa (SelecaoMassaProvider) a TabelaPro pinta a linha do mesmo jeito", async () => {

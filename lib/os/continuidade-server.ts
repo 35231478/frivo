@@ -33,6 +33,47 @@ export interface AnteriorRetrato {
    * Ausente (escritório ou retrato antigo guardado no aparelho) = não se sabe.
    */
   souEu?: boolean;
+  /** Só no retrato do app (P-08): o número da OUTRA OS de onde veio a anterior. Ausente = a mesma OS */
+  outraOs?: string;
+}
+
+/** P-08: até quantos dias para trás o "Atendimento anterior" do app procura em outras OS da mesma unidade */
+export const DIAS_ANTERIOR_OUTRAS_OS = 90;
+
+/**
+ * P-08 (só o app): a última atividade CONCLUÍDA de OUTRA OS da mesma unidade (OS sem unidade: o mesmo cliente, também
+ * sem unidade), com algum dos equipamentos desta OS (os vinculados às atividades dela e o principal), concluída nos
+ * `DIAS_ANTERIOR_OUTRAS_OS` dias antes desta atividade (antes de agora, se ela não foi concluída). Nenhuma: null.
+ */
+export async function anteriorDeOutraOs(empresaId: string, osId: string, atividadeId: string, agora = new Date()): Promise<AnteriorRetrato | null> {
+  const [os, propria, vinculos] = await Promise.all([
+    prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { clienteId: true, unidadeId: true, equipamentoId: true } }),
+    prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: { concluidaEm: true } }),
+    prisma.atividadeEquipamento.findMany({ where: { atividade: { ordemServicoId: osId, empresaId } }, select: { equipamentoId: true } }),
+  ]);
+  if (!os) return null;
+  const ids = [...new Set([os.equipamentoId, ...vinculos.map((v) => v.equipamentoId)].filter((x): x is string => !!x))];
+  if (!ids.length) return null;
+  const ate = propria?.concluidaEm && propria.concluidaEm < agora ? propria.concluidaEm : agora;
+  const a = await prisma.atividadeOs.findFirst({
+    where: {
+      empresaId, status: "CONCLUIDA", ordemServicoId: { not: osId },
+      concluidaEm: { gte: new Date(ate.getTime() - DIAS_ANTERIOR_OUTRAS_OS * 86_400_000), lt: ate },
+      ordemServico: os.unidadeId ? { empresaId, unidadeId: os.unidadeId } : { empresaId, clienteId: os.clienteId, unidadeId: null },
+      equipamentos: { some: { equipamentoId: { in: ids } } },
+    },
+    orderBy: [{ concluidaEm: "desc" }, { id: "asc" }],
+    select: { ...SELECT_ATIVIDADE, ordemServico: { select: { numero: true } } },
+  });
+  if (!a) return null;
+  const nomes = await nomesDeUsuarios(empresaId, [a.recadoProximaPorId]);
+  return {
+    id: a.id, titulo: a.titulo, concluidaEm: a.concluidaEm?.toISOString() ?? null,
+    executores: textoTecnicosAtividade(a), resumo: a.resumo?.trim() || null,
+    recado: a.recadoProxima, recadoPor: a.recadoProximaPorId ? nomes.get(a.recadoProximaPorId) ?? null : null,
+    recadoEm: a.recadoProximaEm?.toISOString() ?? null,
+    outraOs: a.ordemServico.numero,
+  };
 }
 
 export interface PendenteRetrato {
@@ -150,8 +191,10 @@ export async function feitosParaRetrato(empresaId: string, osId: string, ativida
  * última concluída da OS), o recado que esta atividade deixa, a conversa da OS (null = desligada na empresa) e, item 15,
  * onde os equipamentos da OS já contam fora dela (`feitos`). Com `eu` (a sessão do app), g2-59: `souEu` na anterior e
  * no recado diz se foi quem está com o aparelho (o app não oferece "Falar com quem atendeu" para falar consigo mesmo).
+ * P-08: com `outrasOs` (a opção da empresa, ligada de fábrica) e a OS sem anterior própria, a anterior vem de outra OS
+ * da mesma unidade (anteriorDeOutraOs), com `outraOs`. O escritório (continuidadeDaOs) continua só com a mesma OS.
  */
-export async function continuidadeParaRetrato(empresaId: string, osId: string, atividadeId: string, eu?: QuemPede):
+export async function continuidadeParaRetrato(empresaId: string, osId: string, atividadeId: string, eu?: QuemPede, opcoes: { outrasOs?: boolean } = {}):
   Promise<{ anterior: AnteriorRetrato | null; recado: RecadoRetrato; conversaOs: { chave: string; somenteLeitura: boolean } | null; feitos: FeitoRetrato[] }> {
   const [c, e, propria, feitos] = await Promise.all([
     continuidadeDaOs(empresaId, osId, atividadeId),
@@ -159,14 +202,15 @@ export async function continuidadeParaRetrato(empresaId: string, osId: string, a
     prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: { recadoProxima: true, recadoProximaPorId: true, recadoProximaEm: true } }),
     feitosParaRetrato(empresaId, osId, atividadeId),
   ]);
+  const anterior = c?.anterior ?? (c && opcoes.outrasOs ? await anteriorDeOutraOs(empresaId, osId, atividadeId) : null);
   const [nomes, quemFez] = await Promise.all([
     nomesDeUsuarios(empresaId, [propria?.recadoProximaPorId ?? null]),
-    eu && c?.anterior
-      ? prisma.atividadeOs.findFirst({ where: { id: c.anterior.id, empresaId }, select: { tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } } })
+    eu && anterior
+      ? prisma.atividadeOs.findFirst({ where: { id: anterior.id, empresaId }, select: { tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } } })
       : Promise.resolve(null),
   ]);
   return {
-    anterior: c?.anterior ? { ...c.anterior, ...(eu && { souEu: !!quemFez && feitaSoPor(quemFez, eu.tecnicoId) }) } : null,
+    anterior: anterior ? { ...anterior, ...(eu && { souEu: !!quemFez && feitaSoPor(quemFez, eu.tecnicoId) }) } : null,
     recado: {
       recado: propria?.recadoProxima ?? null, recadoPor: propria?.recadoProximaPorId ? nomes.get(propria.recadoProximaPorId) ?? null : null,
       recadoEm: propria?.recadoProximaEm?.toISOString() ?? null,
