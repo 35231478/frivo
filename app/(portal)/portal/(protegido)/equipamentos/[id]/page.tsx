@@ -82,7 +82,7 @@ export default async function PortalEquipamento({ params }: { params: Promise<{ 
             { rotulo: "Capacidade", valor: e.capacidade },
             { rotulo: "Nº de série", valor: e.numeroSerie },
             { rotulo: "TAG", valor: e.tag },
-            { rotulo: "Fluido", valor: e.fluido },
+            { rotulo: "Fluido refrigerante", valor: e.fluido },
             { rotulo: "Tensão", valor: e.tensao },
             { rotulo: "Instalação", valor: e.instalacao ? diaBR(e.instalacao) : null },
             { rotulo: "Garantia até", valor: e.garantiaAte ? diaBR(e.garantiaAte) : null },

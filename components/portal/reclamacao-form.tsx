@@ -52,9 +52,9 @@ export function ReclamacaoForm({ unidades, equipamentos, inicial }: { unidades: 
       <form ref={erros.ref} onSubmit={enviar} className="space-y-4 bg-white rounded-card border border-surface-border p-5" noValidate data-reclamacao-form>
         <ResumoDeErros className="py-2 px-3" />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <FormField label="Endereço / unidade" name="unidadeId" valor={unidadeId}>
+          <FormField label="Local" name="unidadeId" valor={unidadeId}>
             <BuscaSelect
-              rotulo="Endereço / unidade" atributos={{ "data-unidade": "" }} placeholder="Selecione (opcional)"
+              rotulo="Local" atributos={{ "data-unidade": "" }} placeholder="Selecione (opcional)"
               value={unidadeId} onChange={(v) => { setUnidadeId(v); setEquipamentoId(""); }}
               options={unidades.map((u) => ({ value: u.id, label: u.nome }))}
             />

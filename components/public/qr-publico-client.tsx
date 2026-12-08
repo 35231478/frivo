@@ -73,7 +73,7 @@ export function QrPublicoClient({ dados }: { dados: Dados }) {
           <section className="bg-white rounded-card border border-surface-border shadow-sm p-5">
             <div className="flex items-center gap-2 mb-2 text-ink">
               <MapPin className="w-4 h-4 text-primary-600" />
-              <h2 className="font-semibold">Localização</h2>
+              <h2 className="font-semibold">Local</h2>
             </div>
             <p className="text-sm text-ink-muted">
               {[dados.localizacao.unidade, dados.localizacao.local].filter(Boolean).join(" · ")}
