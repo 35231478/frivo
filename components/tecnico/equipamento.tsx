@@ -26,11 +26,11 @@ import {
 } from "@/lib/tecnico/situacao-equipamento";
 import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, LISTA_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
 import { destinoDoProximo, linhaDoEquipamento, ordemNoApp, textoDaLinha, textoPosicao } from "@/lib/tecnico/equipamento-na-lista";
-import { etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
+import { etapaDasFotos, etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
 import { antesDepoisAutomatico, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { GruposAntesDepois } from "@/components/tecnico/fotos-antes-depois";
 import {
-  ROTULO_GRUPO, ROTULO_INICIAR_LIMPEZA, ROTULO_LIMPEZA_INICIADA, ROTULO_PASSO_CAMERA, ROTULO_TIRAR_FOTO_ANTES, botaoDoPasso, contarAoAbrir, fotosDoGrupo,
+  ROTULO_GRUPO, rotuloIniciarPasso, rotuloPassoIniciado, ROTULO_PASSO_CAMERA, ROTULO_TIRAR_FOTO_ANTES, botaoDoPasso, contarAoAbrir, fotosDoGrupo,
   momentoDaCamera, operacaoMoverFoto,
 } from "@/lib/tecnico/camera-antes-depois";
 import { horaBR } from "@/lib/fuso";
@@ -123,6 +123,8 @@ interface Props {
   /** N6: o retrato e a fila desta atividade (desfazer o próprio cadastro em campo); ausentes = sem a ação */
   r?: RetratoAtividade;
   fila?: OperacaoFila[];
+  /** P-07: veio do atalho das fotos do "Antes de concluir": abre na etapa das fotos (lib/tecnico/etapas-equipamento) */
+  abrirNasFotos?: boolean;
 }
 
 /**
@@ -131,7 +133,7 @@ interface Props {
  * vira "Atenção" com a foto a um toque) › Depois (fotos e observação). "Concluir e ir para o próximo" fica sempre
  * embaixo; materiais do equipamento e "não atendido" ficam no ⋯. Tudo grava no aparelho.
  */
-export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeLegenda: podeLegendaDaOs, daUnidade, ultimoToque = null, r, fila }: Props) {
+export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeLegenda: podeLegendaDaOs, daUnidade, ultimoToque = null, r, fila, abrirNasFotos = false }: Props) {
   const atividadeId = x.atividade.id;
   const equipamentoId = e.equipamento.id;
   const { motor, config } = useTecnico();
@@ -215,7 +217,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const avisoFotos = regraFotos ? (faltaAqui ? textoFaltaFotos(faltaAqui) : null) : avisoFotosAntesDepois(perfil, e.fotos);
   const [salasAviso, setSalasAviso] = useState<SalaSemFoto<EquipamentoTela>[] | null>(null);
   const quadro = { fotosAntes: fotosDe(null, "ANTES").length, fotosDepois: fotosDe(null, "DEPOIS").length, fotosGerais: fotosDe(null, null).length, respondidos: feitos, completo: e.completo };
-  const [etapa, setEtapa] = useState<EtapaEquipamento>(() => etapaInicial(quadro, etapas));
+  const [etapa, setEtapa] = useState<EtapaEquipamento>(() =>
+    (abrirNasFotos ? etapaDasFotos(etapas, !!faltaAqui && faltaAqui.antes.tem < faltaAqui.antes.minimo) : null) ?? etapaInicial(quadro, etapas));
   const feitasEtapas = etapasFeitas(quadro);
   const seguinteEtapa = proximaEtapa(etapa, etapas);
   const irParaEtapa = (et: EtapaEquipamento) => { setEtapa(et); topo.current?.scrollIntoView?.({ behavior: "smooth" }); };
@@ -556,7 +559,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           <GruposAntesDepois fotos={e.fotos} onMover={so ? undefined : moverFoto} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
           {e.limpezaIniciadaEm && (
             <p className="flex gap-x-2 text-sm" data-limpeza-iniciada>
-              <span className="text-ink-muted">{ROTULO_LIMPEZA_INICIADA}</span>{" "}<span className="font-semibold text-ink tabular-nums">{horaBR(e.limpezaIniciadaEm)}</span>
+              <span className="text-ink-muted">{rotuloPassoIniciado(x.atividade.tipoOs)}</span>{" "}<span className="font-semibold text-ink tabular-nums">{horaBR(e.limpezaIniciadaEm)}</span>
             </p>
           )}
         </div>
@@ -644,7 +647,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       ) : etapa === "antesDepois" && !so && botaoPasso === "iniciar-limpeza" ? (
         <button type="button" onClick={() => void iniciarLimpeza()} data-iniciar-limpeza
           className="w-full rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target">
-          {ROTULO_INICIAR_LIMPEZA}
+          {rotuloIniciarPasso(x.atividade.tipoOs)}
         </button>
       ) : seguinteEtapa && (
         <button type="button" onClick={() => irParaEtapa(seguinteEtapa)} data-avancar-etapa={seguinteEtapa}

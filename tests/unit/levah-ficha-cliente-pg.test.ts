@@ -122,11 +122,11 @@ describe.skipIf(!URL_PG)("Leva H — ficha do cliente (PostgreSQL real)", () => 
       "portal | Cliente abriu o orçamento ORC-1",
       "orcamento | Orçamento ORC-1 enviado por e-mail",
       "orcamento | Orçamento ORC-1 criado",
-      "portal | Cliente abriu a OS OS-2 pelo portal",
+      "portal | Cliente abriu a OS-2 pelo portal",
       "comunicacao | E-mail enviado: Relatório da OS-1",
-      "portal | Cliente confirmou o serviço da OS OS-1",
-      "os | OS OS-1 concluída",
-      "os | OS OS-1 criada",
+      "portal | Cliente confirmou o serviço da OS-1",
+      "os | OS-1 concluída",
+      "os | OS-1 criada",
       "nota | Ligação",
     ]);
     const por = (id: string) => evs.find((e) => e.id === id)!;
@@ -173,7 +173,7 @@ describe.skipIf(!URL_PG)("Leva H — ficha do cliente (PostgreSQL real)", () => 
     }
     expect(um.filter((e) => e.id.startsWith("os-criada-")).length).toBe(2);
     // o aceite NÃO confirmado da OS-2 nunca ocupa a vaga: só o confirmado da OS-1 aparece
-    expect(um.filter((e) => e.titulo.startsWith("Cliente confirmou")).map((e) => e.titulo)).toEqual(["Cliente confirmou o serviço da OS OS-1"]);
+    expect(um.filter((e) => e.titulo.startsWith("Cliente confirmou")).map((e) => e.titulo)).toEqual(["Cliente confirmou o serviço da OS-1"]);
   });
 
   it("API: quem vê clientes vê o histórico; o financeiro só com contas a receber ou faturas", async () => {
@@ -275,7 +275,7 @@ describe.skipIf(!URL_PG)("Leva H — ficha do cliente (PostgreSQL real)", () => 
       "Pedido do cliente PC-3 registrado",
       "Orçamento ORC-3 aprovado",
       "Orçamento ORC-3 criado",
-      "OS OS-3 criada",
+      "OS-3 criada",
     ]);
     // o que não é de OS nem de orçamento continua (notas, contratos, documentação)
     expect(titulos).toContain("Ligação");
@@ -284,7 +284,7 @@ describe.skipIf(!URL_PG)("Leva H — ficha do cliente (PostgreSQL real)", () => 
     // sem a marca (ou ADMIN): vê tudo, inclusive as da Vera
     logar(montarPermissoes({ clientes: ["visualizar"], ordens: ["visualizar"], orcamentos: ["visualizar"] }), "OPERADOR", "e1", "u3");
     const todos: string[] = (await historicoApi("c1")).json.eventos.map((e: any) => e.titulo);
-    expect(todos).toEqual(expect.arrayContaining(["OS OS-1 criada", "OS OS-3 criada", "Orçamento ORC-1 criado", "Pedido PC-77 recusado na conferência", "Pedido do cliente PC-3 registrado"]));
+    expect(todos).toEqual(expect.arrayContaining(["OS-1 criada", "OS-3 criada", "Orçamento ORC-1 criado", "Pedido PC-77 recusado na conferência", "Pedido do cliente PC-3 registrado"]));
     logar();
   });
 });

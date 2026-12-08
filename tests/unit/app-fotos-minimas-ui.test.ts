@@ -180,6 +180,8 @@ describe("o Concluir com sala sem foto", () => {
     await abrir(retrato());
     await abrirConcluir();
     expect($("[data-confirmar-conclusao]")).toBeNull();
+    // P-07: as fotos entram na folha "Antes de concluir" (uma só)
+    expect(texto($("[role=dialog] h3"))).toBe("Antes de concluir");
     expect(texto($("[data-titulo-aviso-fotos]"))).toBe("Faltam fotos");
     expect(salasDoAviso()).toEqual(["Sala 102: Sem foto de antes", "Sala 103: Sem foto de antes e de depois"]);
     expect($("[data-concluir-mesmo-assim]")).toBeNull();
@@ -188,7 +190,7 @@ describe("o Concluir com sala sem foto", () => {
     expect($("[data-tirar-as-fotos]")!.className).toContain("bg-primary-600");
     expect($("[data-sem-permissao-fotos]")).toBeNull();
     expect($("[data-aviso-fotos-minimas] button[aria-label*='Fotos mínimas']")).toBeTruthy();
-    await clicar($("[data-voltar-fotos]"));
+    await clicar($("[data-voltar-antes]"));
     expect($("[data-aviso-fotos-minimas]")).toBeNull();
     expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
   });

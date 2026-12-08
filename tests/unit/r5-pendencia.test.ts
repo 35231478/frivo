@@ -111,7 +111,7 @@ describe("a situação da pendência", () => {
 
   it("a descrição do orçamento já nasce com os equipamentos da OS (sem equipamento: vazia)", () => {
     expect(descricaoDosEquipamentos("OS-2027-0042", [{ titulo: "Split Sala 1", detalhe: "Daikin · TAG 12" }, { titulo: "Cassete Recepção", detalhe: null }]))
-      .toBe("Equipamentos da OS OS-2027-0042:\n- Split Sala 1 (Daikin · TAG 12)\n- Cassete Recepção");
+      .toBe("Equipamentos da OS-2027-0042:\n- Split Sala 1 (Daikin · TAG 12)\n- Cassete Recepção");
     expect(descricaoDosEquipamentos("OS-1", [])).toBeNull();
   });
 

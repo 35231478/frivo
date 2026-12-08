@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { EditarOs, type VisitaDaGaveta } from "@/components/os/central/editar-os";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { CardOs } from "@/components/calendario/calendario-grid";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 /**
  * CLIQUE NO CARTÃO → A GAVETA "EDITAR OS", sem sair do calendário.
@@ -77,7 +78,7 @@ export function GavetaOsCalendario({ card, onFechar, onReagendado }: {
     <>
       {/* Enquanto a OS não chegou (ou se não veio): a gaveta já abre, com o aviso dentro */}
       <Drawer
-        aberto={!os} onFechar={onFechar} titulo={`OS ${card.numero}`}
+        aberto={!os} onFechar={onFechar} titulo={rotuloDaOs(card.numero)}
         rodape={<div className="flex items-center justify-between gap-2 w-full">{abrirCompleta}<Button variant="secondary" onClick={onFechar}>Fechar</Button></div>}
       >
         {erro
