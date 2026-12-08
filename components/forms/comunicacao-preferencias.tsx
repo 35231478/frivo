@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { cn, SECOES_COMUNICACAO, LABELS_CANAL_COMUNICACAO } from "@/lib/utils";
-import { UserCircle, Loader2, ArrowRight, Check, AlertCircle, Send } from "lucide-react";
+import { UserCircle, Loader2, Check, AlertCircle, Send } from "lucide-react";
+import { AtalhoCadastrarContatos } from "@/components/forms/atalho-contatos";
 
 interface Contato {
   id: string;
@@ -24,7 +25,11 @@ const vazio = (): Selecao => ({ ORDENS: {}, ORCAMENTOS: {}, FINANCEIRO: {} });
  * Financeiro), cada uma listando os contatos cadastrados com checkbox + canal.
  * Persiste automaticamente via PUT /api/clientes/[id]/comunicacao.
  */
-export function ComunicacaoPreferencias({ clienteId, ativo, onGerenciar }: { clienteId: string; ativo: boolean; onGerenciar: () => void }) {
+export function ComunicacaoPreferencias({ clienteId, ativo, onGerenciar, linkContatos }: {
+  clienteId: string; ativo: boolean; onGerenciar: () => void;
+  /** QA-26: na ficha em consulta, o "Cadastrar contatos" é um link para a edição (components/forms/atalho-contatos) */
+  linkContatos?: string;
+}) {
   const [contatos, setContatos] = useState<Contato[] | null>(null);
   const [sel, setSel] = useState<Selecao>(vazio());
   const [status, setStatus] = useState<"idle" | "salvando" | "salvo" | "erro">("idle");
@@ -90,9 +95,7 @@ export function ComunicacaoPreferencias({ clienteId, ativo, onGerenciar }: { cli
       <div className="text-center py-8 border border-dashed border-surface-border rounded-card">
         <Send className="w-6 h-6 text-ink-subtle mx-auto mb-2" />
         <p className="text-sm text-ink-muted">Nenhum contato cadastrado ainda.</p>
-        <button type="button" onClick={onGerenciar} className="inline-flex items-center gap-1 text-sm text-primary-600 hover:text-primary-700 mt-1">
-          Cadastrar contatos <ArrowRight className="w-3.5 h-3.5" />
-        </button>
+        <AtalhoCadastrarContatos onGerenciar={onGerenciar} linkContatos={linkContatos} />
       </div>
     );
   }
