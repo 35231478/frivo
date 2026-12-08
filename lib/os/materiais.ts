@@ -13,6 +13,9 @@ import { pecasDosMateriais, valorDaLinha, type CobrancaMateriais, type MaterialO
 
 export type TipoItemOs = "SERVICO" | "PRODUTO";
 
+/** QA-48: "1 material" / "3 materiais" (o selo do item na aba Comercial dizia "1 materiais") */
+export const textoQtdMateriais = (n: number) => (n === 1 ? "1 material" : `${n.toLocaleString("pt-BR")} materiais`);
+
 export interface EntradaItemOs {
   tipo?: TipoItemOs | null;
   servicoId?: string | null;

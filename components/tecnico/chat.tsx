@@ -25,9 +25,9 @@ import { AvatarConversa } from "@/components/tecnico/imagem-conversa";
 import { IDENTIDADE_PADRAO, placeholderDaConversa, rotuloEscritorio } from "@/lib/chat/identidade";
 import { membroDaChave, MSG_SETOR_INATIVO, NOME_ENCARREGADO, setorDaChave, textoDoAviso, type ChaveConversa, type ConversaDoApp } from "@/lib/chat/canais";
 import {
-  aplicarCorrecoesDaFila, atividadeDaOs, atividadeDoEnvio, estadoComFila, osDaOrigem, numeroDaOs, CHAVE_LISTA_CONVERSAS, chaveNoAparelho, confirmadasForaDaConversa, conversaValida, destinoDoEnvio, dicaNaoLidas,
+  aplicarCorrecoesDaFila, atividadeDaOs, atividadeDoEnvio, estadoComFila, osDaOrigem, numeroDaOs, CHAVE_LISTA_CONVERSAS, chaveNoAparelho, confirmadasForaDaConversa, conversaValida, destinoDoEnvio,
   filaDaConversa, iniciais, listaValida, mapaDeAtividades, mensagemPendenteNaFila, mensagensDaFila, mensagensSumidas, MSG_CONVERSA_SEM_SINAL, MSG_MENSAGEM_JA_FOI, opcoesDoSeletor, osDoSeletor, placeholderEncarregado,
-  precisaRecarregar, rotuloNaoLidas, semCliente, temLista, URL_LISTA_CONVERSAS, urlDaConversa, urlFotoApp,
+  precisaRecarregar, semCliente, temLista, URL_LISTA_CONVERSAS, urlDaConversa, urlFotoApp,
   type OsEtiqueta, type RespostaConversa,
 } from "@/lib/tecnico/chat";
 
@@ -56,27 +56,10 @@ type AtividadeGuardada = { atividadeId: string; osId: string; osNumero: string; 
 type QrGuardado = { equipamentoId: string; valor: (lido: string) => boolean };
 export const MSG_SEM_ATIVIDADE_NA_OS = "Sem atividade sua nesta OS neste aparelho: o escritório corrige o equipamento.";
 
-/**
- * O contador do item "Chat" da barra inferior: o que o escritório mandou e o técnico não leu. Vem do tempo real (o
- * mesmo laço que a conversa assina), em qualquer vista — sem baixar a conversa, que marcaria como lida.
- */
-export function useNaoLidasChat(): number {
-  const { motor } = useTecnico();
-  const [n, setN] = useState(0);
-  useNovidades(URL_NOVIDADES_APP, (r) => { if (typeof r.naoLidas === "number") setN(r.naoLidas); }, !!motor);
-  return n;
-}
-
-/** O selo do contador (barra inferior). `texto`: na linha da lista de conversas, só o número em negrito (sem pílula) */
-export function SeloNaoLidas({ n, className, texto }: { n: number; className?: string; texto?: boolean }) {
-  const r = rotuloNaoLidas(n);
-  if (!r) return null;
-  if (texto) return <span className={cn("shrink-0 text-base font-bold text-acento tabular-nums", className)} aria-label={dicaNaoLidas(n)} title={dicaNaoLidas(n)} data-nao-lidas={n}>{r}</span>;
-  return (
-    <span className={cn("min-w-5 h-5 px-1.5 rounded-full bg-acento text-white text-[11px] font-bold leading-5 text-center", className)}
-      aria-label={dicaNaoLidas(n)} title={dicaNaoLidas(n)} data-nao-lidas={n}>{r}</span>
-  );
-}
+// O contador da barra inferior mora em chat-nao-lidas (a barra carrega sempre; esta tela, só ao abrir o Chat)
+import { SeloNaoLidas } from "@/components/tecnico/chat-nao-lidas";
+export { SeloNaoLidas };
+export { useNaoLidasChat } from "@/components/tecnico/chat-nao-lidas";
 
 function AvisoGuardado({ texto }: { texto: string }) {
   return (
@@ -157,7 +140,8 @@ function AvatarDaConversa({ c, className }: { c: Pick<ConversaDoApp, "chave" | "
     <span className={base} aria-hidden data-avatar-conversa={c.imagem ? "imagem" : "iniciais"}>
       {c.imagem
         // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={c.imagem} alt="" className="w-full h-full object-cover" />
+        // g4-14: 40 px na lista; o navegador só baixa quando aparece e decodifica fora da rolagem
+        ? <img src={c.imagem} alt="" width={40} height={40} loading="lazy" decoding="async" className="w-full h-full object-cover" />
         : <span className="text-sm font-bold">{iniciais(c.nome)}</span>}
     </span>
   );

@@ -4,6 +4,10 @@ import { acento } from "@/lib/ui/tokens";
 interface FrivoLogoProps {
   className?: string;
   size?: "sm" | "md" | "lg";
+  /**
+   * O "by Termofrio" embaixo do nome. Só no site institucional do produto (quem passa explicitamente): dentro do sistema
+   * a tela é de outra empresa, e a assinatura parecia dizer que ela é da Termofrio (QA, "by Termofrio" no menu).
+   */
   showSubtitle?: boolean;
   variant?: "light" | "dark";
 }
@@ -17,7 +21,7 @@ const sizes = {
 export function FrivoLogo({
   className,
   size = "md",
-  showSubtitle = true,
+  showSubtitle = false,
   variant = "light",
 }: FrivoLogoProps) {
   const s = sizes[size];

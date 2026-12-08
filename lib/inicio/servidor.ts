@@ -5,6 +5,9 @@
  */
 import { prisma } from "@/lib/prisma";
 import { modulosDesligados } from "@/lib/modulos/servidor";
+import { pode } from "@/lib/permissoes";
+import { carregarImplantacao } from "@/lib/implantacao/servidor";
+import { HREF_IMPLANTACAO } from "@/lib/implantacao/etapas";
 import {
   CHAVE_PREFERENCIA_INICIO, CONTEXTOS_INICIO, PADRAO_EMPRESA, aplicarPreferenciaInicio, contextoDoUsuario, lerPreferenciaInicio,
   opcoesVisiveis, resolverTelaInicial, rotaDeSempre, rotuloTelaInicial,
@@ -48,10 +51,25 @@ export async function resolverTelaInicialDoUsuario(u: UsuarioDaSessao): Promise<
  */
 export async function rotaInicialDoUsuario(u: UsuarioDaSessao): Promise<string> {
   try {
-    return (await resolverTelaInicialDoUsuario(u)).rota;
+    const tela = await resolverTelaInicialDoUsuario(u);
+    if (tela.origem !== "usuario" && tela.contexto === "escritorio" && (await implantacaoPrimeiro(u))) return HREF_IMPLANTACAO;
+    return tela.rota;
   } catch {
     return rotaDeSempre(u);
   }
+}
+
+/**
+ * QA-05: empresa que está começando entra na Implantação, não numa agenda vazia. Vale só para quem configura a empresa
+ * (Configurações › Gerenciar), sem tela inicial própria escolhida, enquanto a implantação não terminou E a empresa
+ * ainda não abriu nenhuma OS — a empresa que já trabalha no Frivo continua abrindo onde sempre abriu.
+ */
+export async function implantacaoPrimeiro(u: UsuarioDaSessao): Promise<boolean> {
+  if (!pode(u.permissoes, "configuracoes", "gerenciar", u.role ?? undefined)) return false;
+  const jaTemOs = await prisma.ordemServico.findFirst({ where: { empresaId: u.empresaId }, select: { id: true } });
+  if (jaTemOs) return false;
+  const { progresso } = await carregarImplantacao(u.empresaId);
+  return !progresso.completa;
 }
 
 /* ───────── a preferência pessoal (GET/PUT /api/preferencias/inicio) ───────── */

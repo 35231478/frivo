@@ -8,6 +8,7 @@ import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { CadastroRapidoModal, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
 import { TECNICO } from "@/components/cadastro-rapido/definicoes";
 import { toast } from "@/components/ui/avisos";
+import { CampoCtx, useCampo } from "@/components/ui/campo-contexto";
 
 /** `avatar`: o endereço da foto (lib/colaborador/foto-server), quando a lista traz */
 export interface TecnicoOpcao { id: string; nome: string; competencias?: { id: string }[]; avatar?: string | null }
@@ -66,6 +67,16 @@ export function valorDaEquipe(eq: EquipeOpcao, tecnicos: TecnicoOpcao[], tipoOsI
   const resp = eq.liderId && aptos.includes(eq.liderId) ? eq.liderId : aptos[0] ?? null;
   return { tecnicoIds: aptos, responsavelId: resp, equipeId: eq.id };
 }
+
+/** QA-36: quem está na atividade sem a competência no tipo de OS (os que travam o salvar), na ordem da escolha */
+export function semCompetenciaNoTipo(v: Pick<ValorTecnicos, "tecnicoIds">, tecnicos: TecnicoOpcao[], tipoOsId?: string): TecnicoOpcao[] {
+  if (!tipoOsId) return [];
+  const porId = new Map(tecnicos.map((t) => [t.id, t]));
+  return v.tecnicoIds.map((id) => porId.get(id)).filter((t): t is TecnicoOpcao => !!t && !(t.competencias ?? []).some((c) => c.id === tipoOsId));
+}
+
+/** QA-36: a mensagem única de quem não tem a competência (no seletor ao escolher; no campo ao tentar salvar) */
+export const msgSemCompetencia = (nomes: string[]) => `Sem competência neste tipo de OS: ${nomes.join(", ")}. Remova ou troque o tipo de OS.`;
 
 /** Valor inicial a partir de uma atividade já salva (responsável + demais + equipe). */
 export function valorDaAtividade(a: any): ValorTecnicos {
@@ -149,9 +160,17 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
   // Membros das equipes escolhidas que ficaram de fora por falta de competência
   const foraDaEquipe = [...new Set(equipesSel.flatMap((e) => [e.liderId, ...e.membroIds].filter(Boolean) as string[]))]
     .filter((m) => porId.has(m) && !temCompetencia(m) && !valor.tecnicoIds.includes(m));
-  const semCompetencia = valor.tecnicoIds.filter((id) => !temCompetencia(id));
+  const semCompetencia = semCompetenciaNoTipo(valor, tecnicos, tipoOsId);
   // Quem não aparece por falta de competência no tipo de OS (para não parecer que "não há técnicos")
-  const ocultosCompetencia = tipoOsId ? tecnicos.filter((t) => !temCompetencia(t.id) && !valor.tecnicoIds.includes(t.id)).length : 0;
+  const ocultos = tipoOsId ? tecnicos.filter((t) => !temCompetencia(t.id) && !valor.tecnicoIds.includes(t.id)) : [];
+  const ocultosCompetencia = ocultos.length;
+  // QA-36: o atalho de habilitar começa por quem trava a atividade (escolhido e sem a competência), depois os ocultos
+  const opcoesHabilitar = [
+    ...semCompetencia.map((t) => ({ value: t.id, label: `${t.nome} (nesta atividade)` })),
+    ...ocultos.map((t) => ({ value: t.id, label: t.nome })),
+  ];
+  // QA-36: com o campo já acusando o erro (ao salvar), a mensagem fica só lá; aqui ela aparece ao escolher
+  const campoComErro = !!useCampo()?.invalido;
 
   return (
     <div className="space-y-2.5" data-seletor-tecnicos>
@@ -206,21 +225,26 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
             : "Apenas colaboradores com competência neste tipo de OS."}
         </p>
       )}
-      {ocultosCompetencia > 0 && (
+      {opcoesHabilitar.length > 0 && (
         <div data-ocultos-competencia className="text-[11px] text-ink-muted space-y-1.5">
-          <p>
-            {ocultosCompetencia} colaborador{ocultosCompetencia > 1 ? "es" : ""} sem competência neste tipo de OS não aparece{ocultosCompetencia > 1 ? "m" : ""} na lista —
-            habilite em <a href="/colaboradores" target="_blank" rel="noreferrer" className="font-semibold text-primary-600 hover:underline">Colaboradores › Competências</a> ou deixe o tipo de OS em branco.
-          </p>
-          {/* Y6: saída INLINE — habilita a competência sem abandonar o formulário (quem pode gerenciar colaboradores) */}
+          {ocultosCompetencia > 0 && (
+            <p>
+              {ocultosCompetencia} colaborador{ocultosCompetencia > 1 ? "es" : ""} sem competência neste tipo de OS não aparece{ocultosCompetencia > 1 ? "m" : ""} na lista.
+              Habilite em <a href="/colaboradores" target="_blank" rel="noreferrer" className="font-semibold text-primary-600 hover:underline">Colaboradores › Competências</a> ou deixe o tipo de OS em branco.
+            </p>
+          )}
+          {/* Y6: saída INLINE — habilita a competência sem abandonar o formulário (quem pode gerenciar colaboradores).
+              Fora do contexto do campo: o erro de "quem executa" não pinta este atalho de vermelho */}
           {podeGerenciar && onCompetencia && (
-            <BuscaSelect
-              rotulo="Habilitar competência neste tipo de OS" atributos={{ "data-habilitar-competencia": "" }}
-              value="" disabled={habilitando} onChange={(v) => void habilitarCompetencia(v)}
-              placeholder={habilitando ? "Habilitando…" : "＋ Habilitar a competência num colaborador…"}
-              className="[&>button]:border-dashed [&>button]:border-primary-300 [&>button]:text-primary-700 [&>button]:text-xs [&>button]:font-semibold"
-              options={tecnicos.filter((t) => !temCompetencia(t.id) && !valor.tecnicoIds.includes(t.id)).map((t) => ({ value: t.id, label: t.nome }))}
-            />
+            <CampoCtx.Provider value={null}>
+              <BuscaSelect
+                rotulo="Habilitar competência neste tipo de OS" atributos={{ "data-habilitar-competencia": "" }}
+                value="" disabled={habilitando} onChange={(v) => void habilitarCompetencia(v)}
+                placeholder={habilitando ? "Habilitando…" : "＋ Habilitar a competência num colaborador…"}
+                className="[&>button]:border-dashed [&>button]:border-primary-300 [&>button]:text-primary-700 [&>button]:text-xs [&>button]:font-semibold"
+                options={opcoesHabilitar}
+              />
+            </CampoCtx.Provider>
           )}
         </div>
       )}
@@ -230,10 +254,10 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
           Ficaram de fora por não ter competência neste tipo de OS: {foraDaEquipe.map((id) => porId.get(id)?.nome).join(", ")}.
         </p>
       )}
-      {semCompetencia.length > 0 && (
-        <p className="flex items-start gap-1.5 text-xs text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-2.5 py-1.5">
+      {semCompetencia.length > 0 && !campoComErro && (
+        <p data-sem-competencia className="flex items-start gap-1.5 text-xs text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-2.5 py-1.5">
           <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-          Sem competência neste tipo de OS: {semCompetencia.map((id) => porId.get(id)?.nome).join(", ")}. Remova ou troque o tipo de OS.
+          {msgSemCompetencia(semCompetencia.map((t) => t.nome))}
         </p>
       )}
     </div>

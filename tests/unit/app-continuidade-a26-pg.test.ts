@@ -178,6 +178,36 @@ describe.skipIf(!URL_PG)("Item 15 (A26 no app): retrato com os feitos e o recado
     expect(outra.ok).toBe(false);
   });
 
+  it("g2-59: o retrato diz se a anterior e o recado foram de quem está com o aparelho (souEu); o escritório não recebe o campo", async () => {
+    const c = await cenario();
+    // a Ana volta à OS: a anterior (a Preventiva) foi só dela
+    const aAna2 = `aAna2-${n}`;
+    await prisma.atividadeOs.create({ data: {
+      id: aAna2, empresaId: "e1", ordemServicoId: c.os, titulo: "Retorno da Ana", tipoOsId: "tpCorr", tecnicoId: "tAna", status: "AGENDADA",
+      dataAgendada: horas(2), criadoEm: horas(-1), tecnicosEquipe: { create: [{ tecnicoId: "tAna" }] },
+      recadoProxima: "Voltar com a escada", recadoProximaPorId: "uAna", recadoProximaEm: horas(-0.5),
+    } });
+    comoTec("ana");
+    const daAna = (await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: aAna2 })).json.continuidade;
+    expect(daAna.anterior).toMatchObject({ id: c.aAna, souEu: true });
+    expect(daAna.recado).toMatchObject({ recado: "Voltar com a escada", recadoPor: "Ana Lima", souEu: true });
+    // o Beto vê a mesma anterior: não foi ele
+    comoTec("beto");
+    const doBeto = (await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: c.aBeto })).json.continuidade;
+    expect(doBeto.anterior).toMatchObject({ id: c.aAna, souEu: false });
+    expect(doBeto.recado).toEqual({ recado: null, recadoPor: null, recadoEm: null }); // sem recado: sem o campo
+    // a anterior feita com mais alguém (o Caio na equipe): há com quem falar, mesmo para a Ana
+    await prisma.atividadeTecnico.create({ data: { atividadeId: c.aAna, tecnicoId: "tCaio" } });
+    comoTec("ana");
+    expect((await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: aAna2 })).json.continuidade.anterior.souEu).toBe(false);
+    // o recado deixado pelo Beto na atividade da Ana: não é dela
+    await prisma.atividadeOs.update({ where: { id: aAna2 }, data: { recadoProximaPorId: "uBeto" } });
+    expect((await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: aAna2 })).json.continuidade.recado.souEu).toBe(false);
+    // o escritório (continuidadeDaOs) segue sem o campo
+    const { continuidadeDaOs } = await import("@/lib/os/continuidade-server");
+    expect((await continuidadeDaOs("e1", c.os, aAna2))!.anterior).not.toHaveProperty("souEu");
+  });
+
   it("na visita encerrada como não concluída, o recado vai junto (antes) e as duas entram", async () => {
     const c = await cenario();
     await prisma.atividadeOs.update({ where: { id: c.aBeto }, data: { status: "EM_ANDAMENTO", iniciadaEm: horas(-1) } });

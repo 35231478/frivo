@@ -17,6 +17,7 @@ import { ORIGEM_RECEBIMENTO } from "@/lib/financeiro/perda-estorno";
 import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
 import { useModulos } from "@/components/providers/modulos-provider";
 import type { FaturamentoOrigem } from "@/lib/faturamento/fatura";
+import { rotuloDaOs } from "@/lib/os/aceite";
 
 /** O que GET /api/contas-receber/[id] devolve (datas em texto). */
 export interface DetalheConta {
@@ -128,7 +129,7 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta }:
                 {d.medicao?.relatorios.map((r) => <span key={r.id} className="text-xs px-2 py-1 rounded-full bg-surface-alt text-ink-muted">Relatório {r.numero}</span>)}
                 {d.contrato && <Vinculo href={hrefContrato(d.contrato.id)}>Contrato {d.contrato.numero}</Vinculo>}
                 {d.projeto && <Vinculo href={hrefObra(d.projeto.id)}>Obra {d.projeto.numero} {d.projeto.titulo}</Vinculo>}
-                {d.ordens.map((o) => <Vinculo key={o.id} href={hrefOs(o.id)}>OS {o.numero}</Vinculo>)}
+                {d.ordens.map((o) => <Vinculo key={o.id} href={hrefOs(o.id)}>{rotuloDaOs(o.numero)}</Vinculo>)}
               </div>
             </Secao>
 

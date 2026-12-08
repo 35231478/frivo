@@ -12,6 +12,7 @@
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/tela-inicial-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { HREF_IMPLANTACAO } from "@/lib/implantacao/etapas";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
@@ -77,6 +78,12 @@ describe.skipIf(!URL_PG)("tela inicial (PostgreSQL real)", () => {
       { id: "e2", nome: "Clima Modelo (fictícia)", cnpj: "22222222000191", email: "e2@ficticio.test" },
     ] });
     await prisma.usuario.createMany({ data: Object.entries(USUARIOS).map(([id, u]) => ({ id, empresaId: u.empresaId, nome: id, email: `${id}@ficticio.test`, senha: "x", role: u.role })) });
+    // As duas empresas já trabalham no Frivo (têm OS): a Implantação não passa na frente (QA-05, no fim do arquivo)
+    for (const e of ["e1", "e2"]) {
+      await prisma.cliente.create({ data: { id: `c-${e}`, empresaId: e, nome: "Cliente Fictício", cpfCnpj: `cpf-${e}` } });
+      await prisma.unidade.create({ data: { id: `un-${e}`, empresaId: e, clienteId: `c-${e}`, nome: "Principal" } });
+      await prisma.ordemServico.create({ data: { id: `os-${e}`, empresaId: e, numero: "OS-1", clienteId: `c-${e}`, unidadeId: `un-${e}`, criadoPorId: `admin${e.slice(1)}`, descricao: "Manutenção" } });
+    }
   }, 120_000);
   afterAll(async () => {
     await prisma?.$disconnect();
@@ -95,6 +102,23 @@ describe.skipIf(!URL_PG)("tela inicial (PostgreSQL real)", () => {
       como("oper1"); expect(await inicio()).toBe("/calendario");
       como("semcal1"); expect(await inicio()).toBe("/dashboard");
       como("tec1"); expect(await inicio()).toBe("/tecnico");
+    });
+
+    it("QA-05: empresa começando (sem OS, implantação aberta) leva quem configura à Implantação; os outros e a escolha pessoal seguem", async () => {
+      await prisma.ordemServico.delete({ where: { id: "os-e1" } });
+      try {
+        como("admin1"); expect(await inicio()).toBe(HREF_IMPLANTACAO);
+        // quem não configura a empresa não tem o que fazer na Implantação: a tela inicial de sempre
+        como("oper1"); expect(await inicio()).toBe("/calendario");
+        como("tec1"); expect(await inicio()).toBe("/tecnico");
+        // a escolha pessoal vale mais
+        await prisma.preferenciaUsuario.create({ data: { usuarioId: "admin1", chave: "inicio", valor: { escritorio: "ordens" } } });
+        como("admin1"); expect(await inicio()).toBe("/ordens");
+        // a outra empresa (com OS) não muda
+        como("admin2"); expect(await inicio()).toBe("/calendario");
+      } finally {
+        await prisma.ordemServico.create({ data: { id: "os-e1", empresaId: "e1", numero: "OS-1", clienteId: "c-e1", unidadeId: "un-e1", criadoPorId: "admin1", descricao: "Manutenção" } });
+      }
     });
 
     it("a escolha de uma empresa não vale na outra (multiempresa)", async () => {

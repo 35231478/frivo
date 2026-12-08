@@ -319,7 +319,7 @@ describe.skipIf(!URL_PG)("Faturamento parcial (PostgreSQL real)", () => {
     expect(r).toMatchObject({ status: 201, json: { parcial: { percentual: 25, valor: 100, saldoRestante: 300 } } });
     const m = await medicao(r.json.id);
     expect(m.itens.map((i: any) => [i.descricao, Number(i.valorTotal), i.ordemServicoId])).toEqual([["Limpeza — parcial 25%", 75, os.id], ["Serviço adicional — Troca de capacitor — parcial 25%", 25, os.id]]);
-    expect(m.descricao).toBe(`Parcial 25% — OS ${os.numero} — Limpeza geral`);
+    expect(m.descricao).toBe(`Parcial 25% — ${os.numero} — Limpeza geral`); // QA-17: "OS-…", sem o "OS" dobrado
     const fOs = await fat.faturamentoDaOs(os.id);
     expect(fOs).toMatchObject({ total: 400, faturado: 100, saldo: 300 });
     const hist = await prisma.osHistorico.findFirst({ where: { ordemServicoId: os.id, acao: "OS faturada" } });

@@ -614,6 +614,12 @@ describe("Configuração do Desempenho", () => {
     await abrir(cfg({ tvToken: "tok-abc" }));
     expect(($("[data-link-tv]") as HTMLInputElement).value).toBe(`${window.location.origin}/relatorio/desempenho/tok-abc`);
     expect($("[data-abrir-tv]")?.getAttribute("href")).toBe(`${window.location.origin}/relatorio/desempenho/tok-abc`);
+    // QA-10: trocar o link pergunta antes (a TV com o link atual sai do ar); "não" não troca nada
+    avisos.responder = false;
+    await clicar("[data-trocar-link]");
+    expect(avisos.confirmacoes.at(-1)).toMatchObject({ titulo: "Trocar o link da TV", mensagem: expect.stringContaining("A TV que usa o link atual vai parar") });
+    expect(pedidos.filter((p) => p.url === "/api/desempenho/tv").map((p) => p.metodo)).toEqual(["POST"]);
+    avisos.responder = true;
     await clicar("[data-trocar-link]");
     await clicar("[data-desligar-tv]");
     expect(pedidos.filter((p) => p.url === "/api/desempenho/tv").map((p) => p.metodo)).toEqual(["POST", "POST", "DELETE"]);

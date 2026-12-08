@@ -8,7 +8,7 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 
 type Params = { params: Promise<{ id: string; itemId: string }> };
 
-const itemDoPlano = (pmocId: string, itemId: string) => prisma.pmocCronograma.findFirst({ where: { id: itemId, pmocId, ativo: true }, select: { id: true, fimSemana: true, _count: { select: { execucoes: true } } } });
+const itemDoPlano = (pmocId: string, itemId: string) => prisma.pmocCronograma.findFirst({ where: { id: itemId, pmocId, ativo: true }, select: { id: true, fimSemana: true, tecnicoId: true, equipeId: true, _count: { select: { execucoes: true } } } });
 const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Item do cronograma não encontrado" }, { status: 404 });
 
 /** Edita um item. As OS que passarem a faltar são geradas; mudar datas das já geradas é o "Reagendar atividades". */
@@ -26,7 +26,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
   const invalido = await validarItem(pmoc!, empresaId, parsed.data);
   if (invalido) return NextResponse.json({ erro: invalido }, { status: 400 });
-  const executorInvalido = await validarExecutorDoItem(empresaId, parsed.data);
+  const executorInvalido = await validarExecutorDoItem(empresaId, parsed.data, pmoc, atual);
   if (executorInvalido) return executorInvalido;
 
   await prisma.pmocCronograma.update({ where: { id: itemId }, data: dadosDoItem(parsed.data, atual.fimSemana) });

@@ -17,6 +17,7 @@ import { CLIENTE, UNIDADE, EQUIPAMENTO, TIPO_OS } from "@/components/cadastro-ra
 import type { OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
 import { Inbox, Link2, Lock, Wrench, X } from "lucide-react";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, aplicarExecutor, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { msgSemCompetencia, semCompetenciaNoTipo } from "@/components/os/seletor-tecnicos";
 import { Sugestao, useSugestoesAbertura } from "@/components/os/sugestao-abertura";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { GavetaEquipamentos } from "@/components/os/gaveta-equipamentos";
@@ -243,7 +244,16 @@ export default function NovaOrdemPage() {
     if (!clienteId) faltando.clienteId = "Selecione o cliente.";
     if (horaRuim) faltando.agendarPara = horaRuim;
     if (!temExecutor(execucao)) { setFaltaExecutor(true); faltando.execucao = MSG_SEM_EXECUTOR_TELA; }
+    // QA-36: quem está na atividade sem a competência no tipo trava aqui mesmo (antes ia ao servidor e voltava 400)
+    const bloqueiam = semCompetenciaNoTipo(execucao, opcoesExecucao.tecnicos, tipoOsId);
+    if (bloqueiam.length) faltando.execucao = msgSemCompetencia(bloqueiam.map((t) => t.nome));
     if (!form.descricao.trim()) faltando.descricao = "Descreva o serviço ou problema.";
+    // Só este erro: a mensagem fica no campo, uma vez (a faixa do topo com um erro só repetiria o mesmo texto)
+    if (bloqueiam.length && Object.keys(faltando).length === 1) {
+      erros.definirCampo("execucao", faltando.execucao);
+      raizRef.current?.querySelector('[data-campo-nome="execucao"]')?.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
     if (!erros.validar(faltando)) return;
     setSalvando(true);
     try {
@@ -520,7 +530,10 @@ export default function NovaOrdemPage() {
               </FormField>
             </FormGrid>
           )}
-          <FormField label="Equipe ou colaboradores" required name="execucao" valor={temExecutor(execucao)}>
+          {/* O valor muda com as pessoas, o tipo de OS e a competência habilitada pelo atalho: qualquer troca tira o erro
+              do campo (QA-36) */}
+          <FormField label="Equipe ou colaboradores" required name="execucao"
+            valor={`${tipoDoFiltro}|${execucao.tecnicoIds.join(",")}|${semCompetenciaNoTipo(execucao, opcoesExecucao.tecnicos, tipoDoFiltro).length}`}>
             <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={solicitacao ? "" : tipoOsId} valor={execucao} onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} erro={faltaExecutor} />
             {sugestoes.executor && execSugerido && (
               <Sugestao oQue="executor" atributo="executor" nome={sugestoes.executor.nome} vezes={sugestoes.executor.vezes}

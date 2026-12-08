@@ -11,15 +11,21 @@ export type CategoriaExibida =
   /** Conta antiga cujo nome não casou com nenhuma categoria na migração: só o texto */
   | { id: null; nome: string; cor: string; ativo: true; semCadastro: true };
 
+/** Nome comparável: sem acento, sem caixa, sem o "s" do plural ("Contratos" = "contrato") */
+const chaveNome = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase().replace(/s$/, "");
+
 /**
  * O que mostrar: a categoria LIGADA (nome e cor atuais — renomear a categoria não desliga a conta);
- * sem vínculo, o texto antigo gravado na conta; sem nada, null.
+ * sem vínculo, a categoria cadastrada com o mesmo nome do texto gravado (QA-47: a previsão do contrato grava
+ * "Contrato"); sem ela, o texto antigo gravado na conta; sem nada, null.
  */
 export function categoriaDaConta(
   conta: { categoriaId?: string | null; categoria?: string | null },
   categorias: readonly CategoriaFinanceiraOpcao[],
 ): CategoriaExibida | null {
-  const cat = conta.categoriaId ? categorias.find((c) => c.id === conta.categoriaId) : undefined;
+  const cat = conta.categoriaId
+    ? categorias.find((c) => c.id === conta.categoriaId)
+    : conta.categoria ? categorias.find((c) => c.ativo && chaveNome(c.nome) === chaveNome(conta.categoria!)) : undefined;
   if (cat) return { id: cat.id, nome: cat.nome, cor: cat.cor || COR_SEM_CATEGORIA, ativo: cat.ativo, semCadastro: false };
   if (conta.categoria) return { id: null, nome: conta.categoria, cor: COR_SEM_CATEGORIA, ativo: true, semCadastro: true };
   return null;

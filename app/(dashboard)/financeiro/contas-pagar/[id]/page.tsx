@@ -93,6 +93,8 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
                 valorPago: Number(conta.valorPago), saldoRestante: Number(conta.saldoRestante), status: conta.status,
                 recorrenciaId: conta.recorrenciaId, descricao: conta.descricao,
                 dataVencimento: conta.dataVencimento ? conta.dataVencimento.toISOString() : null,
+                // Paga ou cancelada não se edita (a mesma regra da edição): sem o "Adicionar boleto"
+                semBoleto: !conta.linhaDigitavel && !motivoNaoEditarContaPagar(conta),
               }} />
             </div>
           </div>
@@ -102,7 +104,8 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
       <ReembolsoDaConta tecnico={conta.tecnico} tipo={conta.reembolsoTipo} destino={(conta.pagamentoDestino ?? null) as DestinoPagamento | null}
         pendentes={conta.dadosPagamentoPendentes} mostrarInteiro={podeVerDadosPagamento(session!.user!.permissoes, session!.user!.role)} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      {/* FIN-35: sem boleto, sem o card (o "Adicionar boleto" fica no ⋮ das ações) */}
+      <div className={conta.linhaDigitavel ? "grid grid-cols-1 lg:grid-cols-2 gap-4" : ""}>
         <div className="card p-4 sm:p-5">
           <p className="text-sm font-semibold text-ink mb-1">Dados da conta</p>
           <dl className="divide-y divide-surface-border">
@@ -140,9 +143,9 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
           </dl>
         </div>
 
-        <div className="card p-4 sm:p-5 space-y-3" data-boleto-conta>
+        {conta.linhaDigitavel && <div className="card p-4 sm:p-5 space-y-3" data-boleto-conta>
           <p className="text-sm font-semibold text-ink flex items-center gap-2"><Barcode className="w-4 h-4 text-primary-600" /> Boleto</p>
-          {conta.linhaDigitavel ? (
+          {conta.linhaDigitavel && (
             <>
               <div>
                 <p className="text-[11px] uppercase tracking-wider font-semibold text-ink-muted">Linha digitável</p>
@@ -168,15 +171,8 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
                 </p>
               )}
             </>
-          ) : (
-            <p className="text-sm text-ink-muted" data-sem-boleto>
-              {/* Paga ou cancelada não se edita (a mesma regra da edição): só o "Sem boleto", sem o convite */}
-              {motivoNaoEditarContaPagar(conta) ? "Sem boleto." : (
-                <>Sem boleto. Cole a linha digitável na <Link href={`/financeiro/contas-pagar/${conta.id}/editar`} className="font-semibold text-primary-600 hover:underline" data-colar-boleto>edição da conta</Link> para tê-la aqui na hora de pagar.</>
-              )}
-            </p>
           )}
-        </div>
+        </div>}
       </div>
 
       <div className="card overflow-hidden">

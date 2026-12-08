@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ChevronRight, Download, Minus } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Download, Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -126,7 +126,7 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                 <span className={cn("order-1 w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0",
                   e.feita ? "bg-success-50 text-success-700 border border-success-200"
                     : proxima ? "bg-acento text-white" : "bg-surface-alt text-ink-muted border border-surface-border")} aria-hidden>
-                  {e.feita ? <Check className="w-4 h-4" /> : e.dispensada ? <Minus className="w-4 h-4" /> : e.numero}
+                  {e.feita ? <Check className="w-4 h-4" /> : e.dispensada ? <Minus className="w-4 h-4" /> : e.numero ?? <Plus className="w-4 h-4" />}
                 </span>
                 <button type="button" onClick={() => alternar(e.id)} aria-expanded={aberta} aria-controls={`etapa-${e.id}`}
                   className="order-2 min-w-0 flex-1 text-left group" data-abrir-etapa={e.id}>

@@ -472,6 +472,11 @@ function ModoTv({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
     const ok = await confirmar({ titulo: "Desligar o modo TV", mensagem: "O link para de funcionar e a tela da empresa deixa de mostrar o ranking.", confirmarTexto: "Desligar", perigo: true });
     if (ok) await fazer("DELETE", "Modo TV desligado.");
   };
+  // QA-10: o link antigo para na hora e não tem desfazer (a TV que usa ele sai do ar): pergunta antes
+  const trocar = async () => {
+    const ok = await confirmar({ titulo: "Trocar o link da TV", mensagem: "A TV que usa o link atual vai parar de mostrar o ranking até receber o link novo.", confirmarTexto: "Trocar link", perigo: true });
+    if (ok) await fazer("POST", "Link novo gerado: o anterior parou de funcionar.");
+  };
   const copiar = async () => { try { await navigator.clipboard.writeText(link); setCopiado(true); } catch { setErro("Não foi possível copiar. Selecione o link e copie."); } };
 
   return (
@@ -492,7 +497,7 @@ function ModoTv({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
               <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-acento px-3 py-1.5 rounded-lg border border-surface-border hover:bg-acento-claro" data-abrir-tv>
                 <ExternalLink className="w-3.5 h-3.5" /> Abrir a tela
               </a>
-              <Button type="button" size="sm" variant="secondary" loading={ocupado} onClick={() => fazer("POST", "Link novo gerado: o anterior parou de funcionar.")} data-trocar-link>Trocar link</Button>
+              <Button type="button" size="sm" variant="secondary" loading={ocupado} onClick={() => void trocar()} data-trocar-link>Trocar link</Button>
               <Button type="button" size="sm" variant="ghost" disabled={ocupado} onClick={() => void desligar()} data-desligar-tv>Desligar</Button>
             </div>
           </>

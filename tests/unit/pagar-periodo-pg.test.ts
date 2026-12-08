@@ -14,7 +14,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { permissoesTotais } from "@/lib/permissoes";
+import { NextRequest } from "next/server";
+import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_pagar_periodo_${process.pid}`;
@@ -165,5 +166,32 @@ describe.skipIf(!URL_PG)("Contas a Pagar — período e cards (PostgreSQL real)"
     expect(h).toContain('href="/financeiro/contas-pagar?card=VENCIDO&amp;periodo=todos"');
     const lista = await tela({ card: "VENCIDO", periodo: "todos" });
     expect(valores(lista)).toEqual([100, 400, 1000]); // a de outubro também
+  });
+
+  it("FIN-32: exportar leva o FILTRO da tela (período, card, fornecedor), não só a página; só da empresa", async () => {
+    const { GET } = await import("@/app/api/contas-pagar/exportar/route");
+    const csv = async (qs: string) => (await (await GET(new NextRequest(`http://localhost/api/contas-pagar/exportar${qs}`))).text()).replace(/^﻿/, "").trim().split("\n");
+    const linhas = async (qs: string) => (await csv(qs)).length - 1;
+    const todas = await csv("");
+    expect(todas[0]).toBe('"Número";"Fornecedor";"CNPJ/CPF";"Descrição";"Categoria";"Centro de custo";"Vencimento";"Valor";"Situação";"Pago";"Em aberto"');
+    expect(todas.length - 1).toBe(6); // o mês, sem a cancelada (igual à lista)
+    expect(await linhas("?cancelados=1")).toBe(7);
+    expect(await linhas("?card=VENCIDO")).toBe(2);
+    expect(await linhas("?fornecedorId=f2")).toBe(1);
+    expect(await linhas("?periodo=todos")).toBe(10); // a de outra empresa nunca entra
+    const parcial = todas.find((l) => l.includes('"Conta 1000"'))!;
+    expect(parcial).toContain('"Elétrica Central";"33444555000166"');
+    expect(parcial).toContain('"12/11/2026";"1000"');
+    expect(parcial.endsWith('"600";"400"')).toBe(true); // pago e o que falta
+    expect(todas.join("\n")).not.toContain("Alheio");
+  });
+
+  it("FIN-32: exportar pede a mesma permissão de ver a lista", async () => {
+    const { GET } = await import("@/app/api/contas-pagar/exportar/route");
+    const antes = sessao.atual;
+    sessao.atual = { user: { ...antes.user, permissoes: montarPermissoes({ ordens: ["visualizar"] }) } };
+    try {
+      expect((await GET(new NextRequest("http://localhost/api/contas-pagar/exportar"))).status).toBe(403);
+    } finally { sessao.atual = antes; }
   });
 });

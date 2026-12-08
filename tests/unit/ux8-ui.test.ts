@@ -227,6 +227,39 @@ describe("Nova OS: competência e tipo de OS sem sair do formulário", () => {
     expect($("[data-campo-nome='execucao'] [data-erro-campo]")?.textContent).toContain("Escolha quem executa");
     expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/ordens")).toBe(false);
   });
+
+  it("QA-36: o atalho começa por quem trava a atividade; ao salvar a mensagem aparece uma vez e nada vai ao servidor", async () => {
+    respostas["POST /api/tecnicos/t2/competencias"] = { status: 200, corpo: { ok: true } };
+    await montarNova();
+    // Maria entra sem tipo de OS; depois o tipo Preventiva, em que ela não tem a competência
+    await clicar($("[data-busca-executor] > button"));
+    await clicar($("[data-opcao-colaborador='t2']"));
+    await escolherTipo("Preventiva");
+    const textoDaTela = () => caixa.textContent ?? "";
+    const vezes = () => textoDaTela().split("Sem competência neste tipo de OS: Maria Souza").length - 1;
+    expect($("[data-sem-competencia]")?.textContent).toContain("Maria Souza");
+    expect(vezes()).toBe(1);
+    // o atalho existe mesmo sem ninguém oculto e a primeira opção é quem trava
+    const habilitar = $("[data-habilitar-competencia]");
+    expect(opcoesDaBusca(await abrirBusca(habilitar, "habilitar competência"))[0]).toBe("Maria Souza (nesta atividade)");
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+
+    // Salvar: trava na tela, sem POST; a mensagem fica no campo e só lá (nem faixa do topo, nem o aviso do seletor)
+    await clicar($$("button").find((b) => b.textContent?.trim() === "Abrir ordem de serviço"));
+    expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/ordens")).toBe(false);
+    expect($("[data-campo-nome='execucao'] [data-erro-campo]")?.textContent).toContain("Maria Souza");
+    expect($("[data-sem-competencia]")).toBeNull();
+    expect($("[data-resumo-erros]")).toBeNull();
+    expect(vezes()).toBe(1);
+    // o erro do campo não pinta o veículo nem o atalho de vermelho
+    expect($("[data-campo-veiculo] [aria-invalid='true'], [data-habilitar-competencia] [aria-invalid='true']")).toBeNull();
+
+    // Habilitar pelo atalho: o erro sai e a atividade fica apta
+    await escolherNaBusca($("[data-habilitar-competencia]"), "t2");
+    expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/tecnicos/t2/competencias")?.corpo).toEqual({ tipoOsId: "to1" });
+    expect(vezes()).toBe(0);
+    expect($("[data-campo-nome='execucao'] [data-erro-campo]")).toBeNull();
+  });
 });
 
 /* ───────── G1: InputData ───────── */

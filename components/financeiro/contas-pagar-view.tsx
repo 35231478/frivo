@@ -11,7 +11,7 @@ import { ContaPagarAcoes } from "@/components/financeiro/conta-pagar-acoes";
 import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import {
-  Upload, AlertTriangle, CalendarClock, CheckCircle2, Search, SlidersHorizontal, Plus, Barcode, Loader2, Sigma,
+  Upload, AlertTriangle, CalendarClock, CheckCircle2, Search, SlidersHorizontal, Plus, Barcode, Loader2, Sigma, Download,
   FileText, ShoppingCart, Receipt, Repeat, X,
 } from "lucide-react";
 import { BarraPeriodo, CardResumo, GradeCards, type PeriodoTela } from "@/components/listagem/periodo-cards";
@@ -22,6 +22,7 @@ import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-totais";
 import { CHAVES_PAGAR, totaisPagar } from "@/lib/listagem/totais-selecao";
+import { temFiltroAlemDoPeriodo } from "@/components/financeiro/contas-receber-view";
 import { rotuloCompetencia } from "@/lib/financeiro/conta-pagar-recorrencia";
 
 /** Uma conta a pagar já pronta para a tela (números em vez de Decimal, datas em texto) */
@@ -52,6 +53,8 @@ export type ResumoPagar = Record<CardKey, { v: number; q: number }>;
 export interface FiltrosPagar {
   /** busca (fornecedor, descrição ou número) */
   fornecedor: string; card: string; status: string; fornecedorId: string; categoria: string; centro: string; origem: string;
+  /** "Mostrar cancelados" ligado (conta como filtro além do período) */
+  cancelados?: string;
 }
 
 /**
@@ -101,11 +104,20 @@ function ContasPagarCorpo({
     }} menu />
   );
 
-  // Nada no período: oferece todo o período (conta antiga, link de outra tela)
+  // FIN-33: o "Total do filtro" do rodapé só quando há filtro além do período (senão repete o card "Total")
+  const comFiltro = temFiltroAlemDoPeriodo(filtros, ["fornecedor", "card", "status", "fornecedorId", "categoria", "centro", "origem", "cancelados"]);
+  /** Exporta o FILTRO inteiro (FIN-32: o servidor monta o CSV com o mesmo where da tela) */
+  function exportar() {
+    window.location.href = `/api/contas-pagar/exportar${window.location.search}`;
+  }
+  // Nada no período: com um card ligado, diz qual e oferece tirá-lo; sem card, oferece todo o período
+  const noPeriodo = periodo.tipo === "todos" ? "" : ` em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`;
   const Vazio = () => (
     <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
-      <p className="text-sm font-medium text-ink">{periodo.tipo === "todos" ? "Nenhuma conta a pagar encontrada" : `Nenhuma conta a pagar em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`}</p>
-      {periodo.tipo !== "todos" && (
+      <p className="text-sm font-medium text-ink">{card && VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}` : periodo.tipo === "todos" ? "Nenhuma conta a pagar encontrada" : `Nenhuma conta a pagar${noPeriodo}`}</p>
+      {card ? (
+        <button type="button" onClick={() => navegar({ card: null })} className="text-sm text-primary-600 hover:underline" data-tirar-card>Tirar filtro</button>
+      ) : periodo.tipo !== "todos" && (
         <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button>
       )}
     </div>
@@ -171,6 +183,7 @@ function ContasPagarCorpo({
           <h1 className="page-title">Contas a pagar</h1>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
+          <button type="button" onClick={exportar} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors" data-exportar-pagar><Download className="w-4 h-4" /> Exportar</button>
           {podeImportarNf && (
             <Link href="/estoque/notas?de=contas-pagar" data-lancar-nf className="inline-flex items-center gap-2 bg-white border border-surface-border hover:border-primary-300 hover:bg-primary-50/40 text-ink px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm">
               <FileText className="w-4 h-4 text-primary-600" /> Lançar a partir de NF
@@ -269,11 +282,11 @@ function ContasPagarCorpo({
               colunas={[
                 { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" },
                 { id: "vencimento", titulo: "Vencimento", largura: 96 },
-                { id: "numero", titulo: "Nº/Doc", largura: 120, classe: "truncate" },
+                { id: "numero", titulo: "Nº/Doc", largura: 104, classe: "truncate" },
                 { id: "fornecedor", titulo: "Fornecedor", largura: 220, obrigatoria: true },
                 { id: "descricao", titulo: "Descrição" },
                 { id: "categoria", titulo: "Categoria", largura: 144 },
-                { id: "centro", titulo: "Centro de custo", largura: 128, classe: "truncate" },
+                { id: "centro", titulo: "Centro de custo", largura: 128, classe: "truncate", oculta: true },
                 { id: "situacao", titulo: "Situação", largura: 128 },
                 { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
                 { id: "acoes", titulo: "Ações", fixa: true, largura: 40, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
@@ -326,21 +339,23 @@ function ContasPagarCorpo({
           )}
         </div>
 
-        <PainelTotais unidade={["conta", "contas"]}
+        {comStatus.length > 0 && <PainelTotais unidade={["conta", "contas"]}
           periodo={{
             rotulo: periodo.rotulo, subtitulo: periodo.tipo === "todos" ? "Todo o período" : periodo.rotulo,
             total: linhaTotal("TOTAL", resumo.TOTAL),
             linhas: CHAVES_PAGAR.filter((k) => k !== "TOTAL").map((k) => linhaTotal(k, resumo[k])),
           }}
           selecao={{ n: selecionados.size, naPagina: selecionadas.length, total: linhaTotal("TOTAL", totaisSelecao.TOTAL), linhas: CHAVES_PAGAR.filter((k) => k !== "TOTAL").map((k) => linhaTotal(k, totaisSelecao[k])) }}
-        />
+        />}
         <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40 space-y-2">
           <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="contas" />
-          <p className="text-sm text-ink-muted" data-total-filtrado>
-            Total do filtro: <strong className="text-ink">{formatarMoeda(totalFiltrado)}</strong>{" "}
-            <span className="mx-1 text-ink-subtle">·</span>{" "}
-            Em aberto: <strong className="text-ink" data-total-aberto>{formatarMoeda(totalAberto)}</strong>
-          </p>
+          {comFiltro && comStatus.length > 0 && (
+            <p className="text-sm text-ink-muted" data-total-filtrado>
+              Total do filtro: <strong className="text-ink">{formatarMoeda(totalFiltrado)}</strong>{" "}
+              <span className="mx-1 text-ink-subtle">·</span>{" "}
+              Em aberto: <strong className="text-ink" data-total-aberto>{formatarMoeda(totalAberto)}</strong>
+            </p>
+          )}
         </div>
       </div>
       {/* Com a barra flutuante na tela, um respiro no fim para o painel de totais rolar acima dela */}
@@ -364,6 +379,12 @@ function ContasPagarCorpo({
   );
 }
 
+
+/** A lista vazia com um card ligado diz qual */
+const VAZIO_CARD: Record<string, string> = {
+  VENCIDO: "Nenhuma conta vencida", VENCE_HOJE: "Nenhuma conta vence hoje", A_VENCER: "Nenhuma conta a vencer",
+  PAGO: "Nenhuma conta paga", TOTAL: "Nenhuma conta a pagar",
+};
 
 /** Uma linha do painel de totais com o rótulo e a cor do card correspondente */
 const ROTULO_TOTAL: Record<string, { rotulo: string; cor?: string }> = {

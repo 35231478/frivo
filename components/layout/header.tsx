@@ -25,6 +25,7 @@ import type { GrupoSituacao } from "@/lib/nfse/central";
 import { temPaginaNoPainel } from "@/lib/navegacao/paginas-painel";
 import { gruposDaBusca } from "@/lib/busca/global";
 import { BuscaGlobal } from "@/components/layout/busca-global";
+import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 
 /**
  * A resposta de /api/alertas: a contagem do sino (lib/alertas/sino-server), sem as contas do dia (só o painel).
@@ -187,6 +188,9 @@ export function Header({ session, avatarUrl }: HeaderProps) {
   // O TOQUE num aviso: fecha o sino, marca o aviso como lido (o número cai na hora) e vai para o destino.
   // A marca é gravada no servidor (/api/alertas/lidos, com keepalive: a navegação não a corta).
   const lidos = new Set(alertas?.lidos ?? []);
+  // A marca em curso: o sino só relê depois dela gravada. Sem isso, a tela de destino pedia a contagem (EVENTO_SINO)
+  // antes de a marca chegar ao banco, e o número voltava como se o toque não tivesse marcado nada
+  const marcando = useRef<Promise<unknown>>(Promise.resolve());
   const toque = (campo: AvisoDoNumero | null) => ({
     lido: !!campo && lidos.has(campo),
     onClick: () => {
@@ -196,7 +200,8 @@ export function Header({ session, avatarUrl }: HeaderProps) {
       if (valor <= 0) return;
       const assinatura = assinaturaDoAviso(alertas, campo);
       setAlertas((a) => (a ? { ...a, total: Math.max(0, a.total - valor), lidos: [...(a.lidos ?? []), campo] } : a));
-      fetch("/api/alertas/lidos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ campo, assinatura }), keepalive: true }).catch(() => {});
+      const anterior = marcando.current;
+      marcando.current = anterior.then(() => fetch("/api/alertas/lidos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ campo, assinatura }), keepalive: true })).catch(() => {});
     },
   });
 
@@ -206,7 +211,7 @@ export function Header({ session, avatarUrl }: HeaderProps) {
   useEffect(() => {
     let ativo = true;
     const carregar = () =>
-      fetch("/api/alertas")
+      marcando.current.then(() => fetch("/api/alertas"))
         .then((r) => r.json())
         .then((d) => { if (ativo) setAlertas(d); })
         .catch(() => {});
@@ -232,13 +237,6 @@ export function Header({ session, avatarUrl }: HeaderProps) {
   const total = alertas?.total ?? 0;
   // A lista aparece enquanto houver aviso de pé, mesmo já lido (o lido fica apagado)
   const totalGeral = alertas?.totalGeral ?? total;
-  const iniciais =
-    usuario.name
-      ?.split(" ")
-      .map((n) => n[0])
-      .slice(0, 2)
-      .join("")
-      .toUpperCase() ?? "??";
 
   return (
     <header className="bg-white border-b border-surface-border px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shrink-0">
@@ -384,14 +382,7 @@ export function Header({ session, avatarUrl }: HeaderProps) {
             <p className="text-sm font-semibold text-ink leading-tight">{usuario.name}</p>
             <p className="text-xs text-ink-muted leading-tight">{usuario.email}</p>
           </div>
-          {avatarUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={avatarUrl} alt={usuario.name ?? "Usuário"} className="w-9 h-9 rounded-full object-cover" />
-          ) : (
-            <div className="w-9 h-9 rounded-full bg-acento-claro text-acento flex items-center justify-center font-display text-xs font-semibold">
-              {iniciais}
-            </div>
-          )}
+          <AvatarTecnico nome={usuario.name} fotoUrl={avatarUrl} size={36} title="" />
           <button
             onClick={() => signOut({ callbackUrl: "/login" })}
             className="text-ink-muted hover:text-atrasado hover:bg-atrasado-claro transition-colors p-2 rounded-lg"

@@ -77,8 +77,19 @@ export function blocoAnterior(c: ContinuidadeRetrato | null | undefined, x: Pick
     quem: visita ? visita.recadoPor : anterior!.executores,
     quando: visita ? visita.recadoEm : anterior!.concluidaEm,
     texto: recado ? { rotulo: "Recado", valor: recado } : anterior?.resumo ? { rotulo: "Resumo", valor: anterior.resumo } : null,
-    conversa: c.conversaOs ? { chave: lerChaveConversa(c.conversaOs.chave), somenteLeitura: c.conversaOs.somenteLeitura } : null,
+    conversa: c.conversaOs && !atendeuSoEu(anterior, visita)
+      ? { chave: lerChaveConversa(c.conversaOs.chave), somenteLeitura: c.conversaOs.somenteLeitura } : null,
   };
+}
+
+/**
+ * g2-59: o que o bloco mostra (a anterior e o recado da visita anterior) foi todo de quem está com o aparelho? Então
+ * não há com quem falar: sem o "Falar com quem atendeu". `souEu` ausente (retrato antigo guardado no aparelho) = não
+ * se sabe, e o botão aparece como antes.
+ */
+export function atendeuSoEu(anterior: Pick<AnteriorRetrato, "souEu"> | null, visita: Pick<RecadoRetrato, "souEu"> | null): boolean {
+  if (!anterior && !visita) return false;
+  return (!anterior || anterior.souEu === true) && (!visita || visita.souEu === true);
 }
 
 /** O botão da conversa da OS: com ela só para leitura, não convida a escrever */

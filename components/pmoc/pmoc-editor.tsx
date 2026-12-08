@@ -39,6 +39,7 @@ import { PmocHistorico } from "@/components/pmoc/pmoc-historico";
 import { PmocOcorrencias } from "@/components/pmoc/pmoc-ocorrencias";
 import { DESCRICAO_PADRAO_PMOC, contarCobertos, errosPublicacao, hojeISO, pmocSchema, serializarPmoc, situacaoNoPlano, situacaoPmoc } from "@/lib/pmoc";
 import { avisoDoPlano, bloqueioEnvio, textoAviso, vigenciaEncerradaEm, type ConfigPmoc, type TipoAviso } from "@/lib/pmoc-avisos";
+import { rotuloEquipe } from "@/lib/atividade-equipe";
 
 const serializar = (d: any) => serializarPmoc<PmocDados>(d);
 
@@ -205,7 +206,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   }, [form.clienteId, temContratos]);
   const opcoesExecutor = useOpcoesExecutor(null, !somenteLeitura);
   const executorAtual = inicial?.tecnicoPadrao ? { valor: `t:${inicial.tecnicoPadrao.id}`, nome: inicial.tecnicoPadrao.nome }
-    : inicial?.equipePadrao ? { valor: `e:${inicial.equipePadrao.id}`, nome: `Equipe ${inicial.equipePadrao.nome}` } : null;
+    : inicial?.equipePadrao ? { valor: `e:${inicial.equipePadrao.id}`, nome: rotuloEquipe(inicial.equipePadrao.nome) } : null;
   // B2: depois de inativar, voltar para rascunho ou encurtar, o impacto nas OS futuras (e o cancelamento em lote)
   const [futuras, setFuturas] = useState<{ contexto: ContextoFuturas; apos?: string | null } | null>(null);
   // O cabeçalho: a ação que está no menu "Mais" e abre o diálogo dela

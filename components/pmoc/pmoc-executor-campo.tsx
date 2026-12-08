@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Select } from "@/components/ui/select";
+import { rotuloEquipe } from "@/lib/atividade-equipe";
 
 /**
  * PMOC B-1 — o campo "Quem executa as OS": um técnico OU uma equipe, numa lista só (um jeito só de escolher). Usado no
@@ -16,7 +17,10 @@ export const decodificarExecutor = (v: string) => ({
   equipeId: v.startsWith("e:") ? v.slice(2) : null,
 });
 
-/** Técnicos ativos (com competência no tipo de OS, quando dado) e equipes ativas */
+/**
+ * Técnicos ativos e equipes ativas; com o tipo de OS, só os técnicos com a competência e só as equipes com alguém que a
+ * tenha (QA-35: antes as equipes vinham todas e o erro só aparecia em outra aba)
+ */
 export function useOpcoesExecutor(tipoOsId?: string | null, ligado = true): OpcoesExecutor & { carregando: boolean } {
   const [o, setO] = useState<OpcoesExecutor>({ tecnicos: [], equipes: [] });
   const [carregando, setCarregando] = useState(ligado);
@@ -27,7 +31,7 @@ export function useOpcoesExecutor(tipoOsId?: string | null, ligado = true): Opco
     const lista = (r: Response) => (r.ok ? r.json() : []);
     Promise.all([
       fetch(`/api/tecnicos${tipoOsId ? `?tipoOsId=${encodeURIComponent(tipoOsId)}` : ""}`).then(lista).catch(() => []),
-      fetch("/api/equipes?resumo=1").then(lista).catch(() => []),
+      fetch(`/api/equipes?resumo=1${tipoOsId ? `&tipoOsId=${encodeURIComponent(tipoOsId)}` : ""}`).then(lista).catch(() => []),
     ]).then(([t, e]) => {
       if (!vivo) return;
       const nomes = (l: unknown) => (Array.isArray(l) ? l.map((x: { id: string; nome: string }) => ({ id: x.id, nome: x.nome })) : []);
@@ -55,7 +59,7 @@ export function CampoExecutor({ valor, onChange, opcoes, vazio, disabled, rotulo
       )}
       {opcoes.equipes.length > 0 && (
         <optgroup label="Equipe">
-          {opcoes.equipes.map((e) => <option key={e.id} value={`e:${e.id}`}>Equipe {e.nome}</option>)}
+          {opcoes.equipes.map((e) => <option key={e.id} value={`e:${e.id}`}>{rotuloEquipe(e.nome)}</option>)}
         </optgroup>
       )}
     </Select>

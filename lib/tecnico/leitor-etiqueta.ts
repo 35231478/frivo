@@ -125,6 +125,9 @@ export function avisoDoServidor(d: { doCliente?: { titulo: string; local: string
   return n > 0 ? { tipo: "outroCliente", n } : null;
 }
 
+/** O nome do leitor único (botão da OS e título da tela do leitor) */
+export const TITULO_LEITOR = "Ler etiqueta ou QR";
+
 export const MSG_OUTRO_LOCAL = "Este nº de série já é de um equipamento deste cliente em outro local.";
 export const MSG_OUTRO_CLIENTE = "Este nº de série é de um equipamento de outro cliente.";
 export const MSG_NAO_ENCONTRADO = "Nenhum equipamento desta unidade combina com a etiqueta.";

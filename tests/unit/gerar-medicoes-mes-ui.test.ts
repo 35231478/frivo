@@ -67,6 +67,15 @@ describe("Gerar medições do mês", () => {
     await gerar();
     expect(caixa.querySelector("[data-fora-vigencia]")).toBeNull();
   });
+  it("QA-47/QA-34: mês e ano com rótulo; a regra do vencimento na ⓘ, antes de gerar", async () => {
+    const { GerarMedicoesMes } = await import("@/components/medicao/gerar-medicoes-mes");
+    await act(async () => root.render(createElement(GerarMedicoesMes)));
+    await act(async () => { [...caixa.querySelectorAll("button")].find((b) => b.textContent?.includes("Gerar medições do mês"))!.click(); });
+    expect(caixa.querySelector("[data-gerar-mes]")!.closest("label")!.textContent).toContain("Mês");
+    expect(caixa.querySelector("[data-gerar-ano]")!.closest("label")!.textContent).toContain("Ano");
+    const dica = caixa.querySelector<HTMLButtonElement>('[data-regra-vencimento] button[aria-label*="Vencimento"]')!;
+    expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toContain("o vencimento mais tarde entre eles");
+  });
   it("PR3-A: contratos sem cobrança neste mês e os do faturamento automático aparecem, cada um com a sua ⓘ", async () => {
     resposta = { ok: true, criadas: 1, ignoradas: 0, foraDaVigencia: [], semCobrancaNoMes: ["CT-T1", "CT-T2"], peloAutomatico: ["CT-A"], resultado: [] };
     await gerar();
@@ -85,5 +94,18 @@ describe("Gerar medições do mês", () => {
     await gerar();
     expect(caixa.querySelector("[data-sem-cobranca-mes]")).toBeNull();
     expect(caixa.querySelector("[data-pelo-automatico]")).toBeNull();
+  });
+  it("QA-32: contrato com a conta do mês já lançada aparece como Já cobrado, com o link da conta", async () => {
+    resposta = { ok: true, criadas: 0, ignoradas: 1, foraDaVigencia: [], jaCobrados: [{ contrato: "CT-45", conta: { id: "cr1", numero: "CT-45/202701" } }], resultado: [] };
+    await gerar();
+    const bloco = caixa.querySelector("[data-ja-cobrados]")!;
+    expect(bloco.textContent).toContain("Já cobrado");
+    expect(bloco.querySelector("[data-ja-cobrado='CT-45']")!.textContent).toBe("CT-45: conta CT-45/202701");
+    expect(bloco.querySelector("[data-conta-ja-cobrada]")!.getAttribute("href")).toBe("/financeiro/contas-receber?conta=cr1&periodo=todos");
+    act(() => root.unmount());
+    root = createRoot(caixa);
+    resposta = { ok: true, criadas: 1, ignoradas: 0, foraDaVigencia: [], resultado: [] };
+    await gerar();
+    expect(caixa.querySelector("[data-ja-cobrados]")).toBeNull();
   });
 });

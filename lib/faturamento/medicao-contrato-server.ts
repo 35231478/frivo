@@ -17,6 +17,8 @@ import { proximoNumero } from "@/lib/numeracao-server";
 import { materiaisConferidosDoContrato, travarMateriais } from "@/lib/contratos/materiais-campo-server";
 import { linhaDoMaterial, materialTemCaminhoProprio } from "@/lib/contratos/materiais-campo";
 import { agrupaAdicionaisNaFatura } from "@/lib/faturamento/agrupa-adicionais";
+import { rotuloDaOs } from "@/lib/os/aceite";
+import { hojeDiaCivil } from "@/lib/fuso";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 export type ContratoComCliente = Contrato & { cliente: Cliente };
@@ -36,16 +38,49 @@ export async function cobrancaDoContrato(db: Db, contratoId: string, ano: number
   return previsao?.medicao ?? null;
 }
 
+/** QA-34: a cobrança nunca vence antes do dia em que é gerada ou aprovada */
+export function naoAntesDeHoje(vencimento: Date, agora: Date = new Date()): Date {
+  const hoje = hojeDiaCivil(agora);
+  return vencimento < hoje ? hoje : vencimento;
+}
+
 /**
- * D2: vencimento da medição. Ligada a UM contrato: a regra do contrato (dia de faturamento do
- * contrato; sem ele, o do cliente — a mesma da previsão). Sem contrato (ou várias): o dia do cliente.
+ * QA-32: a conta a receber da competência já lançada FORA de medição — a previsão recebida direto (o cliente pagou
+ * adiantado) ou a conta lançada à mão. Em aberto ou recebida, a mensalidade já está cobrada: nenhuma medição cobra de
+ * novo. Não conta a previsão ainda prevista (é ela que a medição vai cobrar), a cancelada nem a excluída. A conta ligada
+ * a uma medição cancelada volta a valer sozinha (a medição viva, essa a `cobrancaDoContrato` já enxerga).
  */
-export async function vencimentoDaMedicao(db: Db, m: { contratoId: string | null; mes: number | null; ano: number | null; cliente: { diaFaturamento: number } }) {
-  if (m.contratoId && m.mes && m.ano) {
-    const c = await db.contrato.findUnique({ where: { id: m.contratoId } });
-    if (c) return vencimentoDaCompetencia(c, m.ano, m.mes, m.cliente.diaFaturamento);
-  }
-  return calcularVencimento(m.cliente.diaFaturamento, m.mes, m.ano);
+export async function contaLancadaDoContrato(db: Db, contratoId: string, ano: number, mes: number) {
+  return db.contaReceber.findFirst({
+    where: {
+      contratoId, refAno: ano, refMes: mes, excluidaEm: null, status: { notIn: ["PREVISTO", "CANCELADO"] },
+      OR: [{ medicaoId: null }, { medicao: { status: "CANCELADA" } }],
+    },
+    select: { id: true, numero: true, status: true, contratoId: true },
+    orderBy: { criadoEm: "asc" },
+  });
+}
+
+/**
+ * D2 + QA-34: vencimento da cobrança da competência. Um contrato: a regra dele (a mesma da previsão).
+ * Vários (medição do cliente): o vencimento mais tarde entre os contratos, para nenhuma previsão passar
+ * a vencer antes do que vencia. Sem contrato: o dia do cliente. Nunca antes de hoje.
+ */
+export function vencimentoDosContratos(
+  contratos: Parameters<typeof vencimentoDaCompetencia>[0][], ano: number | null, mes: number | null, diaCliente: number, agora: Date = new Date(),
+): Date {
+  const datas = ano && mes ? contratos.map((c) => vencimentoDaCompetencia(c, ano, mes, diaCliente).getTime()) : [];
+  const vencimento = datas.length ? new Date(Math.max(...datas)) : calcularVencimento(diaCliente, mes, ano);
+  return naoAntesDeHoje(vencimento, agora);
+}
+
+/** Vencimento da medição na aprovação: os contratos dela (o da medição, ou os das previsões ligadas) pela regra acima */
+export async function vencimentoDaMedicao(db: Db, m: { id: string; contratoId: string | null; mes: number | null; ano: number | null; cliente: { diaFaturamento: number } }) {
+  const ids = m.contratoId
+    ? [m.contratoId]
+    : [...new Set((await db.contaReceber.findMany({ where: { medicaoId: m.id, contratoId: { not: null } }, select: { contratoId: true } })).map((c) => c.contratoId!))];
+  const contratos = ids.length ? await db.contrato.findMany({ where: { id: { in: ids } } }) : [];
+  return vencimentoDosContratos(contratos, m.ano, m.mes, m.cliente.diaFaturamento);
 }
 
 /** Próximo número MED-N pelo contador da empresa, sob trava até o fim da transação */
@@ -62,6 +97,8 @@ export type ResultadoMedicaoContrato =
   | { status: "criada"; medicao: { id: string; numero: string } }
   | { status: "sem-itens" }
   | { status: "ja-cobrado"; medicao: { id: string; numero: string; status: string; contratoId: string | null } }
+  /** QA-32: a mensalidade já está numa conta lançada sem medição (previsão recebida direto ou conta à mão) */
+  | { status: "conta-lancada"; conta: { id: string; numero: string; status: string; contratoId: string | null } }
   | { status: "item-faturado" };
 
 /**
@@ -109,13 +146,13 @@ export async function gerarMedicaoDeContratos(o: {
       const { itens: execucao, adicionais } = await itensFaturaveisDaOs(os.id, { semMaterialCampo: materialTemCaminhoProprio(ct.materiaisCampo) });
       for (const it of execucao) {
         itens.push({
-          tipo: "SERVICO", descricao: `OS ${os.numero} — ${it.descricao}`, quantidade: Number(it.quantidade),
+          tipo: "SERVICO", descricao: `${rotuloDaOs(os.numero)} — ${it.descricao}`, quantidade: Number(it.quantidade),
           valorUnitario: Number(it.valorUnitario), valorTotal: Number(it.valorTotal), ordemServicoId: os.id, ordem: ordem++,
         });
       }
       for (const a of adicionais) {
         itens.push({
-          tipo: "SERVICO", descricao: `OS ${os.numero} — Serviço adicional: ${a.descricao}`, quantidade: 1,
+          tipo: "SERVICO", descricao: `${rotuloDaOs(os.numero)} — Serviço adicional: ${a.descricao}`, quantidade: 1,
           valorUnitario: Number(a.valor), valorTotal: Number(a.valor), ordemServicoId: os.id, ordem: ordem++,
         });
       }
@@ -152,7 +189,7 @@ export async function gerarMedicaoDeContratos(o: {
 
   const valorTotal = itens.reduce((acc, it) => acc + it.valorTotal, 0);
   const unico = !faturaUnica && o.contratos.length === 1 ? o.contratos[0] : null;
-  const vencimento = unico ? vencimentoDaCompetencia(unico, ano, mes, cliente.diaFaturamento) : calcularVencimento(cliente.diaFaturamento, mes, ano);
+  const vencimento = vencimentoDosContratos(unico ? [unico] : o.contratos.filter((c) => valorMensalDe(c) > 0), ano, mes, cliente.diaFaturamento);
   // Retenções herdadas dos serviços dos itens — a mesma regra do "Faturar" (sem serviço = sem retenção)
   const linhasRet = itens.map((it) => ({ ...it, contratoId: contratoDaLinha.get(it.ordem) ?? null }));
   const ret = await retencoesHerdadas(empresaId, { valorTotal, valorLiquido: valorTotal, linhas: linhasRet }, { clienteId: cliente.id, contratoId: o.contratos.length === 1 ? o.contratos[0].id : null });
@@ -168,6 +205,8 @@ export async function gerarMedicaoDeContratos(o: {
     for (const ct of o.contratos) {
       const ja = await cobrancaDoContrato(tx, ct.id, ano, mes);
       if (ja) return { status: "ja-cobrado", medicao: ja };
+      const conta = await contaLancadaDoContrato(tx, ct.id, ano, mes);
+      if (conta) return { status: "conta-lancada", conta };
     }
     // Trava (a/c): OS e orçamentos desta fatura TRANCADOS; se outro caminho faturou algum deles
     // enquanto a lista era montada, fica para a próxima rodada (nada sai em dobro)
