@@ -641,7 +641,8 @@ function IncluirPeloQr({ r, x, equipamentoId, registrar, feito }: {
           <p className="text-sm text-ink-muted">{[u.tipo?.nome, u.tag && `TAG ${u.tag}`, u.local].filter(Boolean).join(" · ")}</p>
           {feito && <SeloFeito f={feito} className="block" />}
         </div>
-        <p className="text-sm text-ink">{x.os.numero} · {x.atividade.titulo}</p>
+        {/* QA-43: a OS sem título não deixa o ponto sobrando ("OS-1274 · "): vai o tipo, como na barra; sem os dois, só o nº */}
+        <p className="text-sm text-ink" data-incluir-os>{[x.os.numero, (x.atividade.titulo || x.atividade.tipoOs?.nome || "").trim()].filter(Boolean).join(" · ")}</p>
         <button type="button" onClick={incluirAgora} disabled={gravando} data-confirmar-incluir data-refazer={feito ? "" : undefined}
           className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-60 touch-target">{feito ? "Atender de novo (refazer)" : "Incluir e abrir"}</button>
         <button type="button" onClick={fechar} className="w-full rounded-card border border-surface-border bg-white py-3 font-semibold text-ink touch-target">Agora não</button>

@@ -11,10 +11,19 @@ import type { Jornada } from "@/lib/atendimento/prazo";
 /** O que o aparelho sabe para avisar (vem da lista do dia ou do retrato) */
 export interface DadosAndamento { limiteHoras: number; jornada: Jornada }
 
-/** O início que vale no aparelho: o "iniciar" ainda na fila (hora do toque) ou o que o servidor mandou. */
+/**
+ * O início que vale no aparelho: o que o servidor mandou ou, sem ele, o primeiro toque na fila que começa a atividade.
+ * QA-42: como no servidor (lib/execucao/aviso-cliente), o "Cheguei" também começa a atividade, na hora do toque. Antes
+ * só o "Iniciar" contava, e o resumo escrito sem sinal dizia 21:44 enquanto o relatório dizia 21:41 (o "Cheguei").
+ */
 export function inicioLocal(iniciadaEm: string | null | undefined, fila: OperacaoFila[], atividadeId: string): string | null {
-  const op = fila.find((o) => o.atividadeId === atividadeId && o.tipo === "iniciar");
-  return iniciadaEm ?? op?.em ?? op?.criadoEm ?? null;
+  if (iniciadaEm) return iniciadaEm;
+  const toques = fila
+    .filter((o) => o.atividadeId === atividadeId && (o.tipo === "iniciar" || (o.tipo === "avisoCliente" && o.dados.evento === "CHEGOU")))
+    .map((o) => o.em ?? o.criadoEm)
+    .filter((t): t is string => !!t && Number.isFinite(Date.parse(t)))
+    .sort((a, b) => Date.parse(a) - Date.parse(b));
+  return toques[0] ?? null;
 }
 
 /**

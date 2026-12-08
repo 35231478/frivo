@@ -170,20 +170,26 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
     return () => { vivo = false; };
   }, [motor, ativo, estado.versao, leitura]);
 
+  // QA-48: cada marcação junta na ÚLTIMA versão guardada (não na da tela que chamou). Antes, o passo que terminava
+  // logo depois de o guia fixar o total ("1 de 8") gravava por cima a cópia antiga, sem o total, e o contador
+  // recomeçava ("1 de 6")
+  const ultimo = useRef<GuardadoPrimeiroAcesso | null>(null);
+  ultimo.current = guardado;
   const marcar = useCallback(async (m: Partial<GuardadoPrimeiroAcesso>) => {
-    const novo = { ...(guardado ?? {}), ...m };
+    const novo = { ...(ultimo.current ?? {}), ...m };
+    ultimo.current = novo;
     setGuardado(novo);
     await motor?.banco.gravar(CHAVE_PRIMEIRO_ACESSO, novo).catch(() => {});
-  }, [guardado, motor]);
+  }, [motor]);
 
   const dispensar = useCallback(async (item: ItemPrimeiroAcesso) => {
-    await marcar({ dispensados: [...new Set([...(guardado?.dispensados ?? []), item])] });
+    await marcar({ dispensados: [...new Set([...(ultimo.current?.dispensados ?? []), item])] });
     // Um jeito só: o "Agora não" das notificações e da instalação vale também para o cartão dos primeiros dias
     if ((item === "notificacoes" || item === "instalar") && motor) {
       const d = await motor.banco.ler<GuardadoPrimeirosDias>(CHAVE_PRIMEIROS_DIAS).catch(() => null);
       await motor.banco.gravar(CHAVE_PRIMEIROS_DIAS, { ...(d ?? { desde: Date.now() }), dispensado: true }).catch(() => {});
     }
-  }, [guardado, marcar, motor]);
+  }, [marcar, motor]);
 
   const adiar = useCallback((item: ItemPrimeiroAcesso) => setAdiados((a) => [...new Set([...a, item])]), []);
 
