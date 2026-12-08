@@ -153,6 +153,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
 
       {/* Aceite do cliente: "aguardando confirmação" (enviar o link, colher a assinatura) ou a prova de quem confirmou */}
       <OsAceite osId={os.id} numero={os.numero} cliente={os.cliente?.nomeFantasia ?? os.cliente?.nome ?? ""} statusOs={os.status}
+        financeiro={{ faturada: central.status.exibido === "FATURADA", pagamento: central.pagamento, semFinanceiro: !temFinanceiro, nadaACobrar: !!os.nadaACobrar }}
         aoMudar={(aceite) => setOs((prev: any) => (JSON.stringify(prev.aceite ?? null) === JSON.stringify(aceite) ? prev : { ...prev, aceite }))} />
 
       {/* Serviços adicionais pedidos na visita: decisão de cobrança à vista em qualquer aba */}

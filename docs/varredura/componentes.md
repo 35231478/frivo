@@ -149,7 +149,40 @@ Situação conferida em 08/12.
 | Tirar do menu "Conferir materiais", "Conferir cadastro" e "ARTs" | operacional 4.1 | Espera os PRs da sessão Escritório |
 | `feminino: true` em "conta bancária"; setor igual ao ambiente não repetido | financeiro FIN-39b, DOC-11 | Pequenos, entram no PR de componentes |
 | Paleta de cor do tipo de OS sem verde, vermelho e âmbar | app R6 | Entra no C-04 (um sentido por cor) |
-| Impressão de dentro do painel: soltar o contêiner `h-screen overflow-hidden` e o `main` que rola, e esconder o menu de baixo do celular | QA-58 (financeiro, 08/12) | Resolvido só em `/qrcodes/imprimir`, na regra `@media print` da própria tela. `app/(dashboard)/layout.tsx` e `mobile-bottom-nav.tsx` não mudaram. Proposta para esta sessão: levar a regra para o layout (`print:block print:h-auto print:overflow-visible` nas duas caixas e no `main`, `print:hidden` no menu de baixo). Assim, qualquer tela do painel impressa sai inteira; aí a regra local pode sair. |
+| Impressão de qualquer tela do painel: todas as folhas, sem o menu inferior | qa QA-58; proposta do financeiro (08/12) | PR desta sessão (casca do painel; ver 4.1). O financeiro já resolveu em `/qrcodes/imprimir` com a regra `@media print` da própria tela; com a casca solta, essa regra pode sair, mas não conflita se ficar |
+| Alvos de 44 px no celular; ações da linha num menu único | qa QA-62 | Parte operacional já na master (`lib/listas/alvo-toque`); componentes compartilhados neste PR (ver 4.2) |
+
+### 4.1 QA-58: divisão do trabalho com a sessão Financeiro
+
+Para os dois PRs não mexerem no mesmo lugar:
+
+- **Esta sessão (casca do painel, PR "QA-58: impressão solta a casca"):**
+  - `app/(dashboard)/layout.tsx`: no print, o contêiner `h-screen overflow-hidden`, a coluna `overflow-hidden` e o `<main>` com rolagem viram fluxo normal;
+  - menu inferior do celular, gaveta do menu, cabeçalho, menu lateral, faixa "Instale o Frivo" e "puxe para atualizar" com `print:hidden`;
+  - fundo branco no papel (`app/globals.css`).
+  - Resultado nas 30 etiquetas de 5 × 5 cm: 3 folhas, 30 de 30, sem o menu, do celular e do computador.
+- **Sessão Financeiro (etiquetas):** tudo dentro de `app/(dashboard)/qrcodes/imprimir/`. Exemplos: quantas etiquetas cabem por folha, a 3ª coluna encostada na margem direita, quebra de folha. O `@media print` da própria tela (que já solta `html, body, main`) pode ficar como está: não conflita com a casca.
+
+### 4.2 QA-62: alvos de toque no celular
+
+Um jeito só com a parte operacional (já na master): tudo usa `lib/listas/alvo-toque`. `ALVO_TOQUE` dá 44 px abaixo de md (768 px) e volta ao compacto de md em diante; `ENTRE_ALVOS` separa ícones vizinhos.
+
+O que muda nos componentes compartilhados (abaixo de md; no computador fica igual):
+
+- **Caixa de marcar da linha e "selecionar a página"** (`listagem/selecao-linhas`, `acoes-massa/selecao`): caixa de 20 px dentro de um `<label>` de 44 px, que marca e desmarca. A altura da linha não muda.
+- **⋮ de ações** (`ui/menu-acoes`) e cada item do menu: 44 px.
+- **Ícone de Inativar/Reativar** (`ui/inativar-registro`): 44 px.
+- **Campo de data** (`ui/input-data`):
+  - o botão do calendário ocupa a ponta direita do campo (44 px de largura × a altura do campo);
+  - mês anterior/seguinte com 44 px;
+  - dias com 44 px de altura.
+- **Seletor de mês** (`desempenho/comum`): 44 px.
+- **`ui/acoes-linha` (novo):** os ícones de ação da linha. No computador ficam lado a lado, com 4 px entre eles. No celular viram um ⋮ de 44 px, que abre uma folha embaixo da tela com as mesmas ações, uma por linha de 44 px, cada uma com o nome tirado do `title` do ícone.
+  - Já usam: todos os cadastros das Configurações (`cadastros/cadastro-padrao`).
+  - A lista de clientes é da sessão Operacional e ficou com os ícones de 44 px lado a lado (`ALVO_TOQUE` + `ENTRE_ALVOS`), como está na master.
+  - Para adotar numa tela: trocar o `<span className="inline-flex ...">` dos ícones por `<AcoesLinha rotulo={nome}>` e manter os ícones com `title`.
+  - Candidatos das outras sessões: `clientes/cliente-acoes`, `veiculos-lista-client`, `veiculos/checklists-preenchidos`, `pmoc/page` (Operacional); `compras/notas-lista` (Financeiro).
+- **`lib/listas/alvo-toque`**: ganhou `CAIXA_MARCAR` e `AREA_CAIXA_MARCAR` (a caixa de marcar e a área dela).
 
 ## 5. PRs propostos, na ordem
 

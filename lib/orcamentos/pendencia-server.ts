@@ -26,6 +26,7 @@ import {
   DIAS_PENDENCIA_PADRAO, WHERE_OS_ORCAMENTO_A_FAZER, estadoDaPendencia, pedeOrcamento, textoDaOrigem, textoDoPrazo,
   whereAtividadePedeOrcamento, type IndicadorVistorias, type OrigemPendencia,
 } from "@/lib/orcamentos/pendencia";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 const DIA_MS = 86_400_000;
 /** O aviso da pendência nova sai até estes dias depois de nascer (a rotina diária não manda aviso velho) */
@@ -283,10 +284,10 @@ export async function avisarPendencia(pendenciaId: string, etapa: "NOVA" | "VENC
   const origem = textoDaOrigem({ origem: p.origem, tecnico: p.atividade?.tecnico?.nome ?? null, tipos });
   const pedido = p.atividade?.precisaOrcamentoObs?.trim();
   const corpo = etapa === "NOVA"
-    ? `<p>Orçamento a fazer na OS <strong>${esc(numero)}</strong>: <strong>${esc(cliente)}</strong>${esc(local)}.</p><p>${esc(origem)}</p>${pedido ? `<p>O técnico escreveu: “${esc(pedido)}”</p>` : ""}<p>Prazo: ${esc(textoDoPrazo(p.prazoEm))}.</p>`
-    : `<p>O prazo do orçamento da OS <strong>${esc(numero)}</strong> (<strong>${esc(cliente)}</strong>${esc(local)}) venceu ${esc(textoDoPrazo(p.prazoEm).replace("até ", "em "))}.</p><p>Crie o orçamento pela OS ou dispense com o motivo.</p>`;
+    ? `<p>Orçamento a fazer na <strong>${esc(rotuloDaOs(numero))}</strong>: <strong>${esc(cliente)}</strong>${esc(local)}.</p><p>${esc(origem)}</p>${pedido ? `<p>O técnico escreveu: “${esc(pedido)}”</p>` : ""}<p>Prazo: ${esc(textoDoPrazo(p.prazoEm))}.</p>`
+    : `<p>O prazo do orçamento da <strong>${esc(rotuloDaOs(numero))}</strong> (<strong>${esc(cliente)}</strong>${esc(local)}) venceu ${esc(textoDoPrazo(p.prazoEm).replace("até ", "em "))}.</p><p>Crie o orçamento pela OS ou dispense com o motivo.</p>`;
   const html = montarEmailHtml({ empresa: { ...os.empresa, nome: os.empresa.nomeFantasia ?? os.empresa.nome }, corpoHtml: corpo, botaoLabel: "Abrir a OS", botaoUrl: `${baseUrl()}/ordens/${os.id}` });
-  const assunto = etapa === "NOVA" ? `Orçamento a fazer: OS ${numero} · ${cliente}` : `Prazo vencido: orçamento da OS ${numero} · ${cliente}`;
+  const assunto = etapa === "NOVA" ? `Orçamento a fazer: ${rotuloDaOs(numero)} · ${cliente}` : `Prazo vencido: orçamento da ${rotuloDaOs(numero)} · ${cliente}`;
   let enviados = 0;
   for (const d of destinos) {
     const r = await enviarEmailInterno(p.empresaId, d.email, assunto, html).catch(() => ({ ok: false }));

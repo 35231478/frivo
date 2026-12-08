@@ -207,8 +207,9 @@ export async function GET(_: NextRequest, { params }: Params) {
     materialPadrao: await materialPadraoParaRetrato(empresaId, cartao.osId, [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)]),
     // A26: a continuidade (a atividade anterior da OS: quem fez, o resumo e o "Recado para a próxima equipe") e a
     // conversa da OS (ligada na empresa e se ainda aceita mensagem; a chave abre em /api/tecnico/conversas?c=). g2-59:
-    // `souEu` diz se a anterior (ou o recado) foi de quem está com o aparelho
-    continuidade: await continuidadeParaRetrato(empresaId, cartao.osId, atividadeId, { usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId }),
+    // `souEu` diz se a anterior (ou o recado) foi de quem está com o aparelho. P-08: sem anterior na OS, a de outra OS
+    // da mesma unidade (90 dias, mesmos equipamentos), se a empresa não desligou
+    continuidade: await continuidadeParaRetrato(empresaId, cartao.osId, atividadeId, { usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId }, { outrasOs: config.anteriorOutrasOs }),
     // Item 7 (2ª rodada): a ficha de cada equipamento DA OS (cadastro, selos, histórico), guardada no aparelho. O
     // histórico só com Equipamentos › Visualizar; o valor das peças só sem "Esconder valores". Falhou: a OS abre sem ela
     fichas: await fichasParaRetrato(empresaId, atividadeId, execucao.equipamentos.map((q) => q.equipamento.id), config, { permissoes, role }).catch(() => null),
