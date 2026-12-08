@@ -125,7 +125,12 @@ export async function enviarConvitePortal(
   c: { id: string; nome: string; email: string; senha: string; empresaId: string },
   baseUrl: string,
 ): Promise<{ ok: boolean; erro?: string }> {
-  const token = gerarTokenSenhaPortal({ id: c.id, senha: c.senha }, Date.now(), true);
+  // O convite nunca derruba quem chama (liberar o acesso continua valendo): sem o segredo do link, só não envia
+  let token: string;
+  try { token = gerarTokenSenhaPortal({ id: c.id, senha: c.senha }, Date.now(), true); } catch (e) {
+    console.warn(`[portal] convite não enviado (contato ${c.id}): ${e instanceof Error ? e.message : e}`);
+    return { ok: false, erro: "Link do convite indisponível no servidor." };
+  }
   const link = `${baseUrl.replace(/\/$/, "")}/portal/definir-senha?token=${encodeURIComponent(token)}`;
   const r = await enviarEmail(c.empresaId, {
     tipo: "PORTAL_CONVITE", para: c.email,
