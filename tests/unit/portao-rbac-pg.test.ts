@@ -227,21 +227,25 @@ describe.skipIf(!URL_PG)("O portão com contas não-administradoras (PostgreSQL 
     expect(html).toContain("Tipos de OS");
     expect(html, "o cartão do RH continua só para o RH").not.toContain("Admissão digital");
     como(permissoesTotais());
-    expect(await paginaConfig({ aba: "conta" })).toContain("Admissão digital");
+    expect(await paginaConfig({ aba: "pessoas" })).toContain("Admissão digital");
   });
 
   /* ───────────────────────── app do colaborador ───────────────────────── */
 
-  it("App do colaborador: \"Configurações › Gerenciar\" basta — sem \"Equipes › Visualizar\"", async () => {
+  it("App do colaborador (D12: na gaveta de Configurações › Pessoas e acesso): \"Configurações › Gerenciar\" basta — sem \"Equipes › Visualizar\"", async () => {
     const { default: Pagina } = await import("@/app/(dashboard)/equipes/app-colaborador/page");
+    const { default: Config } = await import("@/app/(dashboard)/configuracoes/page");
+    const props = async () => ((await Config({ searchParams: Promise.resolve({ secao: "app-colaborador" }) })) as any).props;
     como(montarPermissoes({ configuracoes: ["gerenciar"] }));
     expect(barrado("/equipes/app-colaborador"), "antes o portão pedia Equipes › Visualizar").toBe(false);
     expect(barrado("/equipes"), "a lista de equipes continua fora do alcance dele").toBe(true);
-    expect(await Pagina()).toBeTruthy();
+    // O endereço antigo abre a gaveta; a página de Configurações confere a permissão do item
+    expect(() => Pagina()).toThrow("NEXT_REDIRECT /configuracoes?aba=pessoas&secao=app-colaborador");
+    expect(await props()).toMatchObject({ secaoAberta: "app-colaborador", secaoNegada: null });
 
     SO_EQUIPES();
     expect(barrado("/equipes/app-colaborador")).toBe(false);
-    await expect(Pagina()).rejects.toThrow("NEXT_REDIRECT /sem-permissao");
+    expect(await props()).toMatchObject({ secaoAberta: null, secaoNegada: "app-colaborador" });
   });
 
   /* ───────────────────────── novo envio pelo atalho ───────────────────────── */

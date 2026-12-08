@@ -127,7 +127,7 @@ const OPERACIONAL: Secao[] = [
           // Documentos dos colaboradores saindo para o cliente: permissão própria ("Documentos › Enviar ao cliente")
           { href: "/documentacao-equipe", icone: FolderOutput, label: "Documentação da equipe", modulo: "documentos", acao: "enviar", somenteAcao: true },
           { href: "/desempenho", icone: Trophy, label: "Desempenho" },
-          { href: "/equipes/app-colaborador", icone: Smartphone, label: "App do colaborador", modulo: "configuracoes", acao: "gerenciar", somenteAcao: true },
+          // D12: o App do colaborador saiu daqui; fica em Configurações › Pessoas e acesso (o link antigo abre a gaveta)
         ],
       },
       {

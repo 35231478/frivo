@@ -92,7 +92,7 @@ describe("menu", () => {
   it("'Equipes' saiu do menu; as telas do grupo continuam (Colaboradores, Desempenho, App do colaborador)", () => {
     const src = fonte("components/layout/sidebar.tsx");
     expect(src).not.toMatch(/href: "\/equipes",/);
-    for (const href of ["/colaboradores", "/desempenho", "/equipes/app-colaborador", "/documentacao-equipe"]) expect(src).toContain(`href: "${href}"`);
+    for (const href of ["/colaboradores", "/desempenho", "/documentacao-equipe"]) expect(src).toContain(`href: "${href}"`);
   });
 
   it("o endereço antigo do montador abre Colaboradores com a gaveta; a ficha e a lista de equipes continuam existindo", async () => {

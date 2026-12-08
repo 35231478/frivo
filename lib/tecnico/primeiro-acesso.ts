@@ -311,4 +311,15 @@ export interface GuardadoPrimeiroAcesso {
   camera?: number;
   /** Recomendados com "Agora não" no guia */
   dispensados?: string[];
+  /** QA-14: o total do "N de M" do guia, fixado na primeira vez que o guia teve passos neste aparelho */
+  totalGuia?: number;
+}
+
+/**
+ * QA-14: o "N de M" do guia. O total é o guardado no aparelho (fixado na primeira abertura) e só cresce se aparecer
+ * passo novo (a empresa ligou um item): não muda entre as telas nem ao reabrir o app. N avança com o que sai da lista.
+ */
+export function contadorDoGuia(totalGuardado: number | undefined, restantes: number): { n: number; total: number } {
+  const total = Math.max(totalGuardado ?? 0, restantes);
+  return { n: total - restantes + 1, total };
 }

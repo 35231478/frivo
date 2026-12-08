@@ -4,7 +4,7 @@
  *
  *  - O tipo de OS diz o passo "Materiais" do Concluir (tipos_os.materiais_ao_concluir, configuração de cada empresa):
  *      OBRIGATORIO: sem material confirmado nem "Não usei material", a atividade não conclui;
- *      OPCIONAL:    o passo aparece, mas não trava;
+ *      OPCIONAL:    o passo aparece; só trava com material previsto (QA-22: o previsto pede uma das duas respostas);
  *      NAO_USA:     o passo não aparece.
  *    Tipo novo: OBRIGATORIO com a aba Materiais, NAO_USA sem ela. Sem valor gravado (OS sem tipo, ou o tipo antes do
  *    SQL de preenchimento): OPCIONAL — ninguém passa a ser travado sem a empresa ter o padrão gravado.
@@ -45,13 +45,24 @@ export function estadoDoPasso(x: { materiais: number; semMaterial: boolean }): E
 export const MSG_TRAVA_MATERIAIS = "Materiais: confirme o que usou ou toque em Não usei material.";
 
 /**
- * A TRAVA da conclusão (aparelho e servidor): só o modo OBRIGATORIO trava, e só sem material lançado (ativo) e sem o
- * "Não usei material". null = pode concluir.
+ * A TRAVA da conclusão (aparelho e servidor), só sem material lançado (ativo) e sem o "Não usei material":
+ *  - OBRIGATORIO: sempre;
+ *  - OPCIONAL: QA-22, só com material PREVISTO (`previstos`: as linhas de previstoAoConcluir, por previstosQueTravam):
+ *    o previsto não fica sem resposta, pede "Confirmar o previsto" ou "Não usei material". Sem previsto, não trava.
+ * null = pode concluir.
  */
-export function travaMateriais(x: { modo: ModoMateriais; materiais: number; semMaterial: boolean }): string | null {
-  if (x.modo !== "OBRIGATORIO") return null;
+export function travaMateriais(x: { modo: ModoMateriais; materiais: number; semMaterial: boolean; previstos?: number }): string | null {
+  const trava = x.modo === "OBRIGATORIO" || (x.modo === "OPCIONAL" && (x.previstos ?? 0) > 0);
+  if (!trava) return null;
   return estadoDoPasso(x) === "a-confirmar" ? MSG_TRAVA_MATERIAIS : null;
 }
+
+/**
+ * QA-22: quantas linhas previstas contam para a trava. Só o tipo com "Opcional" GRAVADO: sem valor (OS sem tipo, ou o
+ * tipo antes do preenchimento) continua sem travar ninguém, como no A17.
+ */
+export const previstosQueTravam = (tipo: { materiaisAoConcluir?: unknown } | null | undefined, previstos: number) =>
+  (tipo?.materiaisAoConcluir === "OPCIONAL" ? previstos : 0);
 
 /** "Não usei material" (marca ou desmarca), na fila do aparelho */
 export const semMaterialSchema = z.object({ marcar: z.boolean() }).strict();

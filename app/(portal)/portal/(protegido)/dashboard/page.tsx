@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { partesSemRepetir } from "@/lib/publico/local";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, getPortalBranding, STATUS_CONTA_PORTAL } from "@/lib/portal-server";
 import { formatarData, nomeMes } from "@/lib/utils";
@@ -174,7 +175,7 @@ export default async function PortalDashboard() {
               {atencao.slice(0, 4).map((e) => (
                 <PortalLinha key={e.id} href={`/portal/equipamentos/${e.id}`} principal={e.nome}
                   apoio={<>
-                    <span className="flex flex-wrap gap-x-3">{[e.local, e.setor].filter(Boolean).map((t) => <span key={t}>{t}</span>)}</span>
+                    <span className="flex flex-wrap gap-x-3">{partesSemRepetir([e.local, e.setor]).map((t) => <span key={t}>{t}</span>)}</span>
                     {/* a situação embaixo do nome (no celular, à direita ela espremia o nome) */}
                     <span className="mt-1.5 block"><Situacao e={e} hoje={hojeBR} tamanho="sm" /></span>
                   </>} />

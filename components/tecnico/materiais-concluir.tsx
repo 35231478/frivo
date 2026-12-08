@@ -24,7 +24,7 @@ import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { arred } from "@/lib/estoque/regras";
 import { buscarNoCatalogo, produtoDoCodigo, QTD_MAX, textoQuantidade, type MaterialTela, type ProdutoCatalogo } from "@/lib/tecnico/materiais";
 import {
-  ROTULO_MODO_MATERIAIS, estadoDoPasso, maisMenos, modoMateriais, mostraPassoMateriais, passoDaUnidade, previstoAoConcluir, textoSemMaterial,
+  ROTULO_MODO_MATERIAIS, estadoDoPasso, maisMenos, modoMateriais, mostraPassoMateriais, passoDaUnidade, previstoAoConcluir, previstosQueTravam, textoSemMaterial,
   type LinhaPrevista,
 } from "@/lib/tecnico/materiais-concluir";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
@@ -60,6 +60,7 @@ export function PassoMateriais({ x, mp, registrar }: { x: ExecucaoTela; mp: Mate
   const lancados = x.materiais ?? [];
   const estado = estadoDoPasso({ materiais: lancados.length, semMaterial: !!x.semMaterial });
   const [linhas, setLinhas] = useState<LinhaPasso[]>(() => linhasIniciais(x, mp));
+  const previstoInicial = useMemo(() => previstosQueTravam(x.atividade.tipoOs, linhasIniciais(x, mp).length) > 0, [x, mp]);
   const [gravando, setGravando] = useState(false);
   const [busca, setBusca] = useState(false);
   const [leitor, setLeitor] = useState(false);
@@ -110,7 +111,8 @@ export function PassoMateriais({ x, mp, registrar }: { x: ExecucaoTela; mp: Mate
       <div className="flex items-baseline justify-between gap-2 px-1">
         <h3 className="text-base font-bold text-ink">Materiais</h3>
         {estado === "a-confirmar"
-          ? <span className="text-sm text-ink-muted" data-rotulo-modo>{ROTULO_MODO_MATERIAIS[modo]}</span>
+          // QA-22: no Opcional com material previsto o passo pede resposta: não diz "Opcional"
+          ? <span className="text-sm text-ink-muted" data-rotulo-modo>{ROTULO_MODO_MATERIAIS[modo === "OPCIONAL" && previstoInicial ? "OBRIGATORIO" : modo]}</span>
           : <span className="text-sm font-semibold text-success-700" data-materiais-ok>Confirmado</span>}
       </div>
 

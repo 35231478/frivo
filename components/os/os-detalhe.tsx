@@ -117,12 +117,13 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
           url={`/api/ordens/${os.id}/faturar`} origem="OS" fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} compacto
           podeFaturar={os.status === "CONCLUIDA" && pode("financeiro", "medicoes")} podeVer={pode("financeiro", "visualizar")}
         />
-      ) : os.status === "CONCLUIDA" && pode("financeiro", "medicoes") && (
+      ) : os.status === "CONCLUIDA" && !os.nadaACobrar && pode("financeiro", "medicoes") && (
         <Button variant="outline" onClick={gerarMedicao} loading={gerandoMedicao}>
           <FileBarChart className="w-4 h-4" /> Gerar medição
         </Button>
       )}
-      {os.status === "CONCLUIDA" && temFinanceiro && modulos.tem("fiscal") && pode("financeiro", "fiscal") && (
+      {/* QA-04: sem nada a cobrar, não há nota a emitir */}
+      {os.status === "CONCLUIDA" && !os.nadaACobrar && temFinanceiro && modulos.tem("fiscal") && pode("financeiro", "fiscal") && (
         <Button variant="outline" onClick={() => { setAbrirNfse(true); irPara("financeiro"); }} data-acao="emitir-nfse-os">
           <Send className="w-4 h-4" /> Emitir NFS-e
         </Button>
@@ -208,13 +209,13 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
                 )}
 
                 {ativa === "financeiro" && (
-                  <OsFinanceiro osId={os.id} temContrato={!!os.contrato} concluida={os.status === "CONCLUIDA"} fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} medicoes={os.medicoes} itensOrcamento={os.itensOrcamento} contasReceber={os.contasReceber ?? []} abrirNfse={abrirNfse} onAbriuNfse={() => setAbrirNfse(false)} onAba={irPara} pedidoCliente={os.pedidoClienteSituacao ?? null} />
+                  <OsFinanceiro osId={os.id} temContrato={!!os.contrato} concluida={os.status === "CONCLUIDA"} fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} nadaACobrar={!!os.nadaACobrar} medicoes={os.medicoes} itensOrcamento={os.itensOrcamento} contasReceber={os.contasReceber ?? []} abrirNfse={abrirNfse} onAbriuNfse={() => setAbrirNfse(false)} onAba={irPara} pedidoCliente={os.pedidoClienteSituacao ?? null} />
                 )}
                 {ativa === "financeiro" && temFinanceiro && pode("financeiro", "visualizar") && <div className="mt-6"><DespesasCampoOs osId={os.id} /></div>}
 
                 {ativa === "relatorios" && (
                   <div className="space-y-8">
-                    <section data-secao-relatorios><OsRelatorios osId={os.id} /></section>
+                    <section data-secao-relatorios><OsRelatorios osId={os.id} nadaACobrar={!!os.nadaACobrar} /></section>
                     {/* Fotos & anexos em LARGURA TOTAL, embaixo dos relatórios: por equipamento + Geral + Documentos */}
                     <section data-secao-anexos className="border-t border-surface-linha pt-6">
                       <OsFotosAnexos osId={os.id} galeria={os.galeria ?? { equipamentos: [], fotos: [], documentos: [] }}

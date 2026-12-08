@@ -67,9 +67,9 @@ import { AcompanhanteNaConclusao } from "@/components/tecnico/acompanhante-concl
 import {
   acompanhanteDaConclusao, escolhaAoAbrir, guardarRascunhoAcompanhante, lerRascunhoAcompanhante, type DadosAcompanhante, type EscolhaAcompanhante,
 } from "@/lib/tecnico/acompanhante";
-import { PassoMateriais } from "@/components/tecnico/materiais-concluir";
+import { PassoMateriais, linhasIniciais } from "@/components/tecnico/materiais-concluir";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
-import { modoMateriais, travaMateriais } from "@/lib/tecnico/materiais-concluir";
+import { modoMateriais, previstosQueTravam, travaMateriais } from "@/lib/tecnico/materiais-concluir";
 import { AbasOs, BuscaEquipamentos, CabecalhoSecao, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
 import { abasDaOs, abaValida, contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
@@ -1027,7 +1027,9 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const [pulouFotos, setPulouFotos] = useState(false);
   const avisarFotos = liberada && !!regraFotos && semFotos.length > 0 && !pulouFotos;
   // A17: o passo Materiais (Obrigatório: material confirmado ou "Não usei material"); sem a fila (registrar), não há passo
-  const travaMat = registrar ? travaMateriais({ modo: modoMateriais(x.atividade.tipoOs), materiais: (x.materiais ?? []).length, semMaterial: !!x.semMaterial }) : null;
+  // QA-22: no Opcional, o material previsto pede "Confirmar o previsto" ou "Não usei material" (a mesma conta do servidor)
+  const previstos = useMemo(() => previstosQueTravam(x.atividade.tipoOs, linhasIniciais(x, materialPadrao).length), [x, materialPadrao]);
+  const travaMat = registrar ? travaMateriais({ modo: modoMateriais(x.atividade.tipoOs), materiais: (x.materiais ?? []).length, semMaterial: !!x.semMaterial, previstos }) : null;
   // Item 15 (A26): equipamento não atendido fica para outra equipe — o recado (opcional) vai pela fila, antes do concluir
   const pedeRecado = !!registrar && pedeRecadoNoConcluir(x);
   const [recado, setRecado] = useState("");

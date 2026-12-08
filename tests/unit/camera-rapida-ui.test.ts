@@ -402,12 +402,12 @@ describe("sem etiqueta legível: a identificar — o técnico resolve, o app nã
     expect(invalidas).toEqual([]);
   });
 
-  it("'Geral da OS': vai para Fotos do serviço, sem equipamento, com a legenda automática", async () => {
+  it("'Geral da OS': vai para Fotos do serviço, sem equipamento e sem legenda (QA-21)", async () => {
     await fotografarSemQr(2);
     await clicar(pendentes()[0].querySelector("[data-grupo-geral]"));
     await esperarAte(() => organizadas().length === 1, "grupo organizado");
     const fotos = await gravadas("fotoOs");
-    expect(fotos.map((o) => [o.dados.equipamentoId, o.dados.legenda])).toEqual([[null, "Câmera rápida — antes"], [null, "Câmera rápida — antes"]]);
+    expect(fotos.map((o) => [o.dados.equipamentoId, o.dados.legenda])).toEqual([[null, null], [null, null]]);
     expect(await gravadas("foto")).toEqual([]);
     expect(texto(organizadas()[0].querySelector("[data-grupo-nome]"))).toBe("Geral da OS");
     expect(invalidas).toEqual([]);
