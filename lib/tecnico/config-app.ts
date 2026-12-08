@@ -46,7 +46,7 @@ export interface ConfigApp {
   marcaDaguaEndereco: boolean;
   /** Marca d'água inclui as coordenadas (GPS do aparelho) */
   marcaDaguaCoordenadas: boolean;
-  /** Exige localização ativa (GPS) para usar o app */
+  /** Exige localização ativa (GPS) para usar o app. P-01: só vale no "Acompanhar no mapa" (lib/tecnico/localizacao-modo) */
   exigirLocalizacao: boolean;
   /** Foto somente pela câmera (bloqueia a galeria) */
   fotoSomenteCamera: boolean;
@@ -75,7 +75,8 @@ export interface ConfigApp {
    */
   rastrearLocalizacao: boolean;
   /**
-   * Chegada pelo GPS: o raio (m) em que o app pergunta "Chegou a <unidade>?" — só com `rastrearLocalizacao` ligado.
+   * Chegada pelo GPS: o raio (m) em que o app pergunta "Chegou a <unidade>?". P-01: com o rastrear desligado (ou sem o
+   * Mapa), raio maior que zero é a escolha "Só na chegada" (lib/tecnico/localizacao-modo).
    * 0 = sem a pergunta; 30 a 1000 (lib/tecnico/chegada-gps). Padrão de fábrica 150
    */
   raioChegadaM: number;

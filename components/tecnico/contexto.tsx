@@ -11,6 +11,7 @@ import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico
 import { CONFIG_APP_PADRAO, type ConfigApp } from "@/lib/tecnico/config-app";
 import { MSG_SEM_ESPACO, protegerArmazenamento, type Armazenamento } from "@/lib/tecnico/offline/armazenamento";
 import { Rastreio, motivoDaOperacao, type EstadoRastreio } from "@/lib/tecnico/offline/rastreio";
+import { modoNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import { lerGuardadas } from "@/lib/tecnico/offline/etiqueta-guardada";
 import type { MotivoPosicao } from "@/lib/tecnico/posicao";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -98,9 +99,11 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
   // e o que tinha ficado guardado no aparelho é apagado.
   const [rastreio, setRastreio] = useState<EstadoRastreio | null>(null);
   const rastreador = useRef<Rastreio | null>(null);
+  // P-01: só no "Acompanhar no mapa" (a página já desligou o rastrear sem o módulo Mapa)
+  const acompanhar = modoNoAparelho(config) === "ACOMPANHAR";
   useEffect(() => {
     if (!motor) return;
-    if (!config.rastrearLocalizacao) { void Rastreio.esquecer(motor.banco); return; }
+    if (!acompanhar) { void Rastreio.esquecer(motor.banco); return; }
     const r = criarRastreio ? criarRastreio(motor) : new Rastreio(motor.banco);
     rastreador.current = r;
     const sair = r.assinar(setRastreio);
@@ -109,7 +112,7 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
     motor.aoSincronizar = () => { void r.capturar("SINCRONIZACAO"); };
     r.ligar();
     return () => { sair(); r.parar(); motor.aoRegistrar = null; motor.aoSincronizar = null; rastreador.current = null; setRastreio(null); };
-  }, [motor, config.rastrearLocalizacao, criarRastreio]);
+  }, [motor, acompanhar, criarRastreio]);
   const capturarPosicao = useCallback((motivo: MotivoPosicao) => { void rastreador.current?.capturar(motivo); }, []);
   // A23: as fotos de etiqueta guardadas sem leitura (cadastro salvo sem sinal) são lidas quando há sinal: ao abrir, quando
   // o sinal volta, quando o app volta para a frente e a cada minuto. Com o cadastro em campo desligado, nada é lido
