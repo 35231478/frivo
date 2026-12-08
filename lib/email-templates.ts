@@ -18,7 +18,7 @@ export interface DefTemplate {
 export const VARIAVEIS_DISPONIVEIS = [
   "cliente_nome", "cliente_cnpj", "valor", "vencimento", "dias_para_vencer", "dias_em_atraso",
   "descricao", "numero_os", "numero_orcamento", "numero_contrato",
-  "link_boleto", "link_documento", "link_orcamento",
+  "link_boleto", "linha_digitavel", "link_documento", "link_orcamento",
   "empresa_nome", "empresa_telefone", "empresa_email", "empresa_site",
   "mes_referencia", "data_aprovacao",
   "usuario_nome", "link_definir_senha", "validade_convite", "validade_link",
@@ -53,7 +53,7 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "ART_ESCRITORIO", nome: "Aviso da ART ao escritório", assunto: "ART {{art_numero}} — {{cliente_nome}}: {{mensagem_escritorio}}",
     corpo: "<p><strong>{{mensagem_escritorio}}</strong></p><p>ART <strong>{{art_numero}}</strong> (término {{art_termino}}) — {{cliente_nome}}.</p>{{dados_art}}" },
   { tipo: "BOLETO_EMITIDO", nome: "Boleto Emitido", assunto: "Boleto de {{descricao}} — vencimento {{vencimento}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>O boleto de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence em <strong>{{vencimento}}</strong>.</p><p>O boleto está no botão abaixo.</p>`,
+    corpo: `${SAUDACAO("cliente_nome")}<p>O boleto de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence em <strong>{{vencimento}}</strong>.</p><p>Linha digitável:</p><p style="font-family:monospace;word-break:break-all">{{linha_digitavel}}</p>`,
     botaoLabel: "Baixar boleto", botaoVar: "link_boleto" },
   { tipo: "LEMBRETE_VENCIMENTO", nome: "Lembrete de Vencimento", assunto: "Lembrete: cobrança vence {{prazo_vencimento}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence <strong>{{prazo_vencimento}}</strong> ({{vencimento}}).</p><p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,

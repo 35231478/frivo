@@ -5,7 +5,9 @@
  * emitem dois boletos — o segundo espera e encontra o boleto do primeiro.
  */
 import { prisma } from "@/lib/prisma";
-import { emitirBoletoInter, carregarConfigInter } from "@/lib/inter-api";
+import { emitirBoletoInter, carregarConfigInter, alterarVencimentoBoletoInter, consultarBoletoInter } from "@/lib/inter-api";
+import { codigosDaConsulta } from "@/lib/financeiro/boleto-situacao";
+import { statusReceberPeloVencimento } from "@/lib/financeiro-server";
 import { enviarBoleto, type ResultadoEmail } from "@/lib/email";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
@@ -104,4 +106,58 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
 
   const email: ResultadoEmail = await enviarBoleto(contaId).catch((e) => ({ ok: false, erro: (e as Error)?.message ?? "Erro no envio." }));
   return { conta: emitida, email };
+}
+
+/** Por que o vencimento do boleto NÃO pode mudar (null = pode). `vencimento` = AAAA-MM-DD */
+export function motivoNaoAlterarVencimento(c: { status: string; boletoId?: string | null; boletoStatus?: string | null; boletoVencimento?: Date | string | null }, vencimento: string, hoje: string): string | null {
+  if (!c.boletoId || c.boletoStatus !== "EMITIDO") return "Só boleto emitido e em aberto muda de vencimento.";
+  if (c.status !== "A_RECEBER" && c.status !== "ATRASADO") return "Conta recebida, cancelada ou fora de cobrança.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(vencimento) || Number.isNaN(new Date(`${vencimento}T12:00:00Z`).getTime())) return "Vencimento inválido.";
+  if (vencimento < hoje) return "O vencimento novo não pode ser antes de hoje.";
+  if (c.boletoVencimento && chaveDiaCivil(c.boletoVencimento) === vencimento) return "O boleto já vence nesse dia.";
+  return null;
+}
+
+/**
+ * Muda o vencimento do boleto no banco (sem cancelar e emitir outro). A conta fica trancada enquanto o
+ * banco responde; o vencimento da conta acompanha (e o A vencer/Vencida dela), e os códigos são lidos
+ * de novo (o vencimento entra no código de barras). Erros: ErroBoleto.
+ */
+export async function alterarVencimentoDoBoleto(empresaId: string, contaId: string, vencimento: string, usuarioId: string | null) {
+  return prisma.$transaction(async (tx) => {
+    const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contas_receber WHERE id = ${contaId} AND empresa_id = ${empresaId} FOR UPDATE`;
+    if (!trava) throw new ErroBoleto("Conta não encontrada", 404);
+    const conta = await tx.contaReceber.findFirst({ where: { id: contaId, empresaId, excluidaEm: null } });
+    if (!conta) throw new ErroBoleto("Conta não encontrada", 404);
+    const motivo = motivoNaoAlterarVencimento(conta, vencimento, chaveHojeBR());
+    if (motivo) throw new ErroBoleto(motivo);
+
+    try {
+      await alterarVencimentoBoletoInter(empresaId, conta.boletoId!, vencimento);
+    } catch (e) {
+      throw new ErroBoleto((e as Error)?.message || "O banco recusou a alteração.", 502);
+    }
+    // Códigos novos (o vencimento entra no código de barras); banco sem resposta: ficam os de antes até a conferência
+    let codigos: ReturnType<typeof codigosDaConsulta> | null = null;
+    try { codigos = codigosDaConsulta(await consultarBoletoInter(empresaId, conta.boletoId!)); } catch { /* segue */ }
+
+    const nova = new Date(`${vencimento}T00:00:00.000Z`);
+    const antes = conta.boletoVencimento ?? conta.dataVencimento;
+    const atualizada = await tx.contaReceber.update({
+      where: { id: contaId },
+      data: {
+        boletoVencimento: nova,
+        dataVencimento: nova,
+        status: statusReceberPeloVencimento(conta.status, nova),
+        ...(codigos?.linhaDigitavel ? { boletoLinhaDigitavel: codigos.linhaDigitavel } : {}),
+        ...(codigos?.codigoBarras ? { boletoCodigoBarras: codigos.codigoBarras } : {}),
+      },
+      select: { id: true, status: true, dataVencimento: true, boletoVencimento: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true },
+    });
+    await registrarEventoCR({
+      empresaId, contaReceberId: contaId, tipo: "BOLETO_VENCIMENTO",
+      detalhe: `${antes ? `de ${formatarData(antes)} ` : ""}para ${formatarData(vencimento)}`, usuarioId,
+    }, tx);
+    return atualizada;
+  }, { timeout: 45_000, maxWait: 45_000 });
 }
