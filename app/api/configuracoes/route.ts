@@ -254,6 +254,8 @@ export async function PUT(req: NextRequest) {
     garantiaEquipamentoAvisoDias: _prazoGarEq, foraDaFaixaDias: _prazoFaixa, garantiaObraAvisoDias: _prazoGarObra,
     // A16 — regras do tipo do equipamento no cadastro em campo: rota própria (/api/configuracoes/tipo-equipamento); a tela geral não sobrescreve
     appTipoEquipamentoRegras: _tipoEqRegras,
+    // Agenda (Edione, 07/12): a hora padrão do agendamento tem rota própria (/api/configuracoes/agenda); a tela geral não sobrescreve
+    agendaHoraPadrao: _agendaHora,
     ...entrada
   } = semCampoMorto(body);
   const parsed = configuracaoSchema.safeParse(entrada);
