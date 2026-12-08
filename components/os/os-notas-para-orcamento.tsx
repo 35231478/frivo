@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Camera, ClipboardCheck, Loader2, MessageSquareText } from "lucide-react";
 import { formatarDataHora } from "@/lib/utils";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 /** O que GET /api/ordens/[id]/pendencia-orcamento?painel=1 devolve (lib/orcamentos/pendencia-server › notasDaOsParaOrcamento) */
 export interface NotasDaOs {
@@ -37,7 +38,7 @@ export function NotasDaOsParaOrcamento({ osId, numeroOs }: { osId: string; numer
   }, [osId]);
 
   return (
-    <aside className="card-padded space-y-4 text-sm" data-notas-da-os={osId} aria-label={`O que foi visto na OS ${numeroOs}`}>
+    <aside className="card-padded space-y-4 text-sm" data-notas-da-os={osId} aria-label={`O que foi visto na ${rotuloDaOs(numeroOs)}`}>
       <h3 className="section-title">O que foi visto na OS {numeroOs}</h3>
       {erro && <p role="alert" className="text-atrasado-texto">{erro}</p>}
       {!erro && !notas && <p className="flex items-center gap-2 text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>}

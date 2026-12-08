@@ -43,6 +43,7 @@ import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
 import {
   FormaPagamentoCampo, GARANTIAS_PECAS_SUGERIDAS, GARANTIAS_SERVICO_SUGERIDAS, NaoInclusoCampo, NormasCampo,
 } from "@/components/orcamento/campos-corporativos";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 interface ClienteOpt {
   id: string;
@@ -751,7 +752,7 @@ export function OrcamentoForm({
             <div data-destinatario>
               <FormGrid cols={2}>
                 <FormField label="Unidade (endereço do “Para:”)" dica={osOrigem
-                  ? `O endereço onde a OS ${osOrigem.numero} foi feita. O orçamento que nasce da OS é para o mesmo local.`
+                  ? `O endereço onde a ${rotuloDaOs(osOrigem.numero)} foi feita. O orçamento que nasce da OS é para o mesmo local.`
                   : "Endereço exibido no campo “Para:” do documento. Em branco, é usado o endereço do cadastro do cliente."}>
                   <div className="flex items-center gap-1.5" data-campo-com-edicao="unidade">
                     <div className="flex-1 min-w-0">

@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { textoQuantidade, usoDoProduto } from "@/lib/estoque/unidade-uso";
 import { movimentar } from "@/lib/estoque/servidor";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 import { arred, situacaoEstoque, type Situacao } from "@/lib/estoque/regras";
 import { aDevolver, faltaSeparar, pendenteDevolucao, planoSeparacao, precisaSeparar, produtosForaDaSeparacao, resumoSeparacao, situacaoDoMaterial, type EstadoSeparacao, type MaterialSeparavel, type ProdutoForaDaSeparacao, type SituacaoMaterial } from "@/lib/estoque/separacao";
 
@@ -199,7 +200,7 @@ export async function separarNaTransacao(tx: Prisma.TransactionClient, empresaId
       if (plano.delta !== 0) {
         const r = await movimentar({
           empresaId, produtoId: m.produtoId!, operacao: plano.delta < 0 ? "RESERVA" : "ESTORNO_RESERVA", valor: Math.abs(plano.delta), usuarioId, refId: osId,
-          observacao: `${plano.delta < 0 ? "Separação" : "Separação desfeita"} — OS ${os.chamadoNumero ?? os.numero} · ${m.descricao}`,
+          observacao: `${plano.delta < 0 ? "Separação" : "Separação desfeita"} — ${rotuloDaOs(os.chamadoNumero ?? os.numero)} · ${m.descricao}`,
         }, tx);
         movimentos++;
         if (r.aviso) avisos.push(`${m.descricao}: ${r.aviso}`);

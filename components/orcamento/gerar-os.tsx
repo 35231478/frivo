@@ -12,6 +12,7 @@ import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export interface OsDoOrcamento { id: string; numero: string; gerada: boolean }
 
@@ -69,7 +70,7 @@ export function GerarOs({ orcamentoId, codigo, itens, os, podeCriar, podeVer }: 
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.os) { setErro(d.erro ?? "Não foi possível gerar a OS."); return; }
-      toast(d.jaExistia ? `Este orçamento já tem a OS ${d.os.numero}.` : `OS ${d.os.numero} gerada.`, d.jaExistia ? "info" : "sucesso");
+      toast(d.jaExistia ? `Este orçamento já tem a ${rotuloDaOs(d.os.numero)}.` : `${rotuloDaOs(d.os.numero)} gerada.`, d.jaExistia ? "info" : "sucesso");
       setAberto(false);
       router.push(`/ordens/${d.os.id}`);
     } catch { setErro("Sem conexão. Tente novamente."); } finally { setGerando(false); }
