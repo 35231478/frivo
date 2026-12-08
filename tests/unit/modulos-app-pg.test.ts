@@ -61,9 +61,10 @@ const paginaTecnico = async () => {
   const Pagina = (await import("@/app/tecnico/page")).default;
   return renderToStaticMarkup(await Pagina({ searchParams: Promise.resolve({}) }));
 };
+// D12: o App do colaborador abre na gaveta de Configurações › Pessoas e acesso
 const paginaAppColaborador = async () => {
-  const Pagina = (await import("@/app/(dashboard)/equipes/app-colaborador/page")).default;
-  return renderToStaticMarkup(await Pagina());
+  const { TelaAppColaborador } = await import("@/components/config/telas/app-colaborador");
+  return renderToStaticMarkup(await TelaAppColaborador());
 };
 
 /** As rotas do app que o técnico chama ao abrir: todas barradas com o App desligado */

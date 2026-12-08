@@ -1,5 +1,5 @@
 /**
- * Configurações numa página só: 3 abas com cartões; cada cartão abre a tela COMPLETA do item numa
+ * Configurações numa página só: 5 grupos com cartões e a busca (D12); cada cartão abre a tela COMPLETA do item numa
  * gaveta (?aba=…&secao=…). O menu lateral tem só "Configurações" (sem submenu) e todas as rotas
  * antigas continuam levando ao lugar certo (redirecionam para a gaveta do item).
  */
@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PRESETS, montarPermissoes, permissoesTotais, permissoesVazias, type Permissoes } from "@/lib/permissoes";
 import {
-  ITENS_CONFIGURACOES, SECOES_CONFIGURACOES, hrefAbaConfig, hrefSecaoConfig, itemConfig, secoesVisiveis,
+  ITENS_CONFIGURACOES, SECOES_CONFIGURACOES, grupoDaUrl, hrefAbaConfig, hrefSecaoConfig, itemCasaComBusca, itemConfig, secoesVisiveis,
 } from "@/lib/navegacao/configuracoes";
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
@@ -51,32 +51,36 @@ async function destinoDoRedirect(href: string) {
   return null;
 }
 
-describe("estrutura: 3 abas com cartões; cada item tem id, tela e a rota antiga", () => {
-  it("abas Operacionais, Financeiras e Conta, com os subgrupos", () => {
-    expect(SECOES_CONFIGURACOES.map((s) => s.curto)).toEqual(["Operacionais", "Financeiras", "Conta"]);
-    const sub = (id: string) => SECOES_CONFIGURACOES.find((s) => s.id === id)!.subgrupos.map((g) => [g.titulo, g.itens.map((i) => i.label)]);
-    expect(sub("operacionais")).toEqual([
-      ["Ordens de serviço", ["Tipos de OS", "Formulários", "Motivos de pausa", "Etapas com prazo", "Impressão da OS", "Envio do relatório", "Ocorrências", "Horário comercial"]], // R2: Envio do relatório; A34: Ocorrências
-      ["Comercial", ["Orçamentos e propostas", "Comissões", "Termos de referência"]], // COM-1: o card das regras de comissão; termos ao lado da proposta
-      ["Catálogo", ["Tipos de equipamento", "Serviços", "Produtos", "Categorias de produto", "Kits de material", "Tabelas de preços"]],
+describe("estrutura: 5 grupos com cartões; cada item tem id, tela e a rota antiga", () => {
+  it("D12: Empresa, Pessoas e acesso, Operação, Comercial e financeiro, Clientes e comunicação", () => {
+    expect(SECOES_CONFIGURACOES.map((s) => s.label)).toEqual(["Empresa", "Pessoas e acesso", "Operação", "Comercial e financeiro", "Clientes e comunicação"]);
+    const sub = (id: string) => SECOES_CONFIGURACOES.find((s) => s.id === id)!.subgrupos.map((g) => [g.titulo, !!g.avancado, g.itens.map((i) => i.label)]);
+    expect(sub("empresa")).toEqual([
+      ["", false, ["Implantação", "Dados da empresa", "Módulos", "Horário comercial", "Tela inicial"]],
+      // O que quase ninguém muda fica atrás de "Mostrar avançado"
+      ["Avançado", true, ["Numeração de documentos", "Padronização de digitação", "Exportar dados"]],
     ]);
-    // REEMBOLSO: o subgrupo "Despesas de campo" (política e "Quando reembolsar") entra entre Classificação e Integrações
-    expect(sub("financeiras")).toEqual([["Classificação", ["Categorias financeiras", "Centros de custo"]], ["Despesas de campo", ["Despesas de campo e reembolso"]], ["Integrações", ["Banco Inter"]], ["Fiscal", ["Dados fiscais (NFS-e)"]]]);
-    expect(sub("conta")).toEqual([
-      // "Módulos" entrou na Loja de Módulos (fase 1): é o que a EMPRESA usa do Frivo — decisão da
-      // empresa, não permissão de usuário —, atrás de "Configurações › Gerenciar"
-      // "Implantação" (levas 3 e 4 da implantação) abre o grupo: o passo a passo de quem está começando,
-      // atrás da mesma permissão dos Módulos (Configurações › Gerenciar)
-      // "Exportar dados" (backup portátil) fecha o grupo: só o administrador vê (soAdmin; a rota confere o papel no banco)
-      ["Empresa", ["Implantação", "Dados da empresa", "Preferências", "Tela inicial", "Numeração de documentos", "Módulos", "Exportar dados"]],
-      // "Admissão digital" entrou aqui na leva da admissão: é configuração de pessoas (contrato,
-      // documentos pedidos e orientações do link), atrás da permissão "Admissão digital › gerenciar"
-      // "Modelos de documento" entrou ao lado da Admissão digital: também é configuração de pessoas
-      // (o texto dos papéis que a empresa entrega), atrás de "Documentos do colaborador › gerenciar"
-      ["Acesso e pessoas", ["Usuários", "Perfis de acesso", "Cargos", "Admissão digital", "Modelos de documento"]],
-      ["Integrações", ["E-mail transacional", "Portal do cliente", "QR Code", "WhatsApp"]],
-      ["Manutenção de dados", ["Padronização de digitação"]],
+    // O App do colaborador saiu de Equipes e entrou aqui
+    expect(sub("pessoas")).toEqual([["", false, ["Usuários", "Perfis de acesso", "Cargos", "App do colaborador", "Admissão digital", "Modelos de documento"]]]);
+    expect(sub("operacao")).toEqual([
+      ["Ordens de serviço", false, ["Tipos de OS", "Preferências", "Formulários", "Motivos de pausa", "Etapas com prazo", "Ocorrências", "Impressão da OS", "Envio do relatório"]],
+      ["Catálogo", false, ["Tipos de equipamento", "Serviços", "Produtos", "Categorias de produto", "Kits de material", "Tabelas de preços"]],
     ]);
+    expect(sub("comercial")).toEqual([
+      ["Comercial", false, ["Orçamentos e propostas", "Comissões", "Termos de referência"]],
+      ["Financeiro", false, ["Categorias financeiras", "Centros de custo", "Despesas de campo e reembolso", "Dados fiscais (NFS-e)", "Banco Inter"]],
+    ]);
+    expect(sub("clientes")).toEqual([["", false, ["Portal do cliente", "QR Code", "E-mail transacional", "WhatsApp"]]]);
+  });
+
+  it("busca: acha o cartão pelo rótulo, pela linha de ajuda e pelas opções de dentro, sem acento e sem caixa", () => {
+    const achar = (q: string) => ITENS_CONFIGURACOES.filter((i) => itemCasaComBusca(i, q)).map((i) => i.id);
+    expect(achar("ISS")).toEqual(expect.arrayContaining(["preferencias", "dados-fiscais"]));
+    expect(achar("marca d'agua")).toEqual(["app-colaborador"]);
+    expect(achar("RAIO")).toEqual(["app-colaborador"]);
+    expect(achar("tipos de os")).toContain("tipos-os");
+    expect(achar("")).toHaveLength(ITENS_CONFIGURACOES.length);
+    expect(achar("xyzzy")).toEqual([]);
   });
 
   it("nenhum item de antes sumiu; ids únicos; cada um tem a tela completa para a gaveta", async () => {
@@ -85,13 +89,16 @@ describe("estrutura: 3 abas com cartões; cada item tem id, tela e a rota antiga
     const ids = ITENS_CONFIGURACOES.map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(temTelaConfig(id), id).toBe(true);
-    expect(itemConfig("email-templates")).toMatchObject({ aba: "conta", label: "Modelos de e-mail" }); // sem cartão: abre pelo link do E-mail
+    expect(itemConfig("email-templates")).toMatchObject({ aba: "clientes", label: "Modelos de e-mail" }); // sem cartão: abre pelo link do E-mail
   }, 60_000);
 
-  it("deeplinks: a aba e a gaveta do item ficam na URL", () => {
-    expect(hrefAbaConfig("financeiras")).toBe("/configuracoes?aba=financeiras");
-    expect(hrefSecaoConfig("tipos-os")).toBe("/configuracoes?aba=operacionais&secao=tipos-os");
-    expect(hrefSecaoConfig("usuarios")).toBe("/configuracoes?aba=conta&secao=usuarios");
+  it("deeplinks: o grupo e a gaveta do item ficam na URL; as abas de antes viram o grupo novo", () => {
+    expect(hrefAbaConfig("comercial")).toBe("/configuracoes?aba=comercial");
+    expect(hrefSecaoConfig("tipos-os")).toBe("/configuracoes?aba=operacao&secao=tipos-os");
+    expect(hrefSecaoConfig("usuarios")).toBe("/configuracoes?aba=pessoas&secao=usuarios");
+    expect(hrefSecaoConfig("app-colaborador")).toBe("/configuracoes?aba=pessoas&secao=app-colaborador");
+    expect([grupoDaUrl("operacionais"), grupoDaUrl("financeiras"), grupoDaUrl("conta"), grupoDaUrl("clientes"), grupoDaUrl("xyz")])
+      .toEqual(["operacao", "comercial", "empresa", "clientes", null]);
     expect(hrefSecaoConfig("nao-existe")).toBe("/configuracoes");
   });
 });
@@ -106,9 +113,9 @@ describe("links antigos continuam levando ao lugar certo", () => {
   }, 60_000);
 
   it("rotas antigas das abas e o antigo 'Formulários por tipo'", async () => {
-    expect(await destinoDoRedirect("/configuracoes/operacionais")).toBe("/configuracoes?aba=operacionais");
-    expect(await destinoDoRedirect("/configuracoes/financeiras")).toBe("/configuracoes?aba=financeiras");
-    expect(await destinoDoRedirect("/configuracoes/conta")).toBe("/configuracoes?aba=conta");
+    expect(await destinoDoRedirect("/configuracoes/operacionais")).toBe("/configuracoes?aba=operacao");
+    expect(await destinoDoRedirect("/configuracoes/financeiras")).toBe("/configuracoes?aba=comercial");
+    expect(await destinoDoRedirect("/configuracoes/conta")).toBe("/configuracoes?aba=empresa");
     expect(await destinoDoRedirect("/configuracoes/formularios-por-tipo")).toBe(hrefSecaoConfig("tipos-equipamento"));
   });
 
@@ -140,13 +147,15 @@ describe("página /configuracoes: aba, gaveta e permissão conferida no servidor
 
   it("?secao=… abre a tela daquele item na gaveta, na aba dele (refresh reabre)", async () => {
     const el = await pagina({ aba: "conta", secao: "tipos-os" });
-    expect(el.props).toMatchObject({ abaInicial: "operacionais", secaoAberta: "tipos-os", secaoNegada: null });
+    expect(el.props).toMatchObject({ abaInicial: "operacao", secaoAberta: "tipos-os", secaoNegada: null });
     expect(isValidElement(el.props.children)).toBe(true);
     expect(el.props.children.props).toEqual({ id: "tipos-os" });
   });
 
   it("?aba=… só escolhe a aba; aba inválida cai na primeira", async () => {
-    expect((await pagina({ aba: "financeiras" })).props.abaInicial).toBe("financeiras");
+    expect((await pagina({ aba: "comercial" })).props.abaInicial).toBe("comercial");
+    // Link antigo (antes do D12): a aba vira o grupo novo
+    expect((await pagina({ aba: "financeiras" })).props.abaInicial).toBe("comercial");
     expect((await pagina({ aba: "xyz" })).props.abaInicial).toBeNull();
   });
 
@@ -168,15 +177,15 @@ describe("página /configuracoes: aba, gaveta e permissão conferida no servidor
 });
 
 describe("permissão (quem não pode não vê o item nem a aba)", () => {
-  it("administrador vê as 3 abas completas", () => {
-    expect(secoesVisiveis(permissoesTotais(), "ADMIN").map((s) => s.id)).toEqual(["operacionais", "financeiras", "conta"]);
+  it("administrador vê os 5 grupos", () => {
+    expect(secoesVisiveis(permissoesTotais(), "ADMIN").map((s) => s.id)).toEqual(["empresa", "pessoas", "operacao", "comercial", "clientes"]);
   });
   it("sem 'Configurações › visualizar' (ex.: técnico) não vê nenhuma", () => {
     expect(secoesVisiveis(PRESETS.TECNICO, "TECNICO")).toEqual([]);
     expect(secoesVisiveis(montarPermissoes({ financeiro: ["visualizar"] }))).toEqual([]);
   });
-  it("com 'Configurações › visualizar' vê as 3 (mesma regra das rotas de antes)", () => {
-    expect(secoesVisiveis(montarPermissoes({ configuracoes: ["visualizar"] })).map((x) => x.id)).toEqual(["operacionais", "financeiras", "conta"]);
+  it("com 'Configurações › visualizar' vê os 5 (mesma regra das rotas de antes)", () => {
+    expect(secoesVisiveis(montarPermissoes({ configuracoes: ["visualizar"] })).map((x) => x.id)).toEqual(["empresa", "pessoas", "operacao", "comercial", "clientes"]);
   });
 });
 
