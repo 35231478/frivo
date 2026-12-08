@@ -3,13 +3,14 @@
  * Item 14 (D3, 2ª rodada do app) — "CONCLUIR ATIVIDADE" NO FIM DO MENU e o "FALTAM N", na tela, com o banco do aparelho
  * e o motor reais (sem sinal: tudo calculado no aparelho a partir do retrato + fila):
  *  - o Concluir é o último item do "Mais ações" (⋯);
- *  - com equipamento a fazer: a folha "Faltam N" (título, lista curta por bloco com os chips, (i), Seguir e Voltar), sem
- *    gravar nada; o atalho abre o equipamento; Voltar fecha; Seguir abre o Concluir de sempre e conclui pela fila;
+ *  - com equipamento a fazer: a folha (P-07: "Antes de concluir"; antes, "Faltam N") com a lista curta por bloco com os
+ *    chips, (i), Continuar e Voltar, sem gravar nada; o atalho abre o equipamento; Voltar fecha; Continuar abre o
+ *    Concluir de sempre e conclui pela fila;
  *  - sem pendência: o Concluir direto (o botão principal e o menu nas outras abas);
- *  - respeita: OS dispensada de equipamento (direto), Concluir que já trava (a trava, sem o Faltam N), pausa (sem o
- *    Concluir no menu) e só leitura (sem o menu de execução);
- *  - com as fotos mínimas (item 16): primeiro o Faltam N (os a fazer), depois o Faltam fotos (os atendidos), nunca a
- *    mesma lista duas vezes.
+ *  - respeita: OS dispensada de equipamento (direto), Concluir que já trava (P-07: a trava e os a fazer na mesma
+ *    folha, sem Continuar), pausa (sem o Concluir no menu) e só leitura (sem o menu de execução);
+ *  - com as fotos mínimas (item 16): P-07, os a fazer e o Faltam fotos (os atendidos) na mesma folha, nunca a mesma
+ *    lista duas vezes.
  */
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
@@ -138,7 +139,7 @@ describe("com equipamento a fazer: “Faltam N”", () => {
     await abrir(retrato());
     await concluirPeloMenu();
     await esperarAte(() => !!$("[data-faltam-ao-concluir]"), "Faltam N");
-    expect(titulo()).toBe("Faltam 2");
+    expect(titulo()).toBe("Antes de concluir"); // P-07 (antes, "Faltam 2")
     expect($("[data-faltam-ao-concluir]")!.getAttribute("data-faltam-ao-concluir")).toBe("2");
     expect(pendentes()).toEqual(["Sala 103: a-fazer", "Sala 001: a-fazer"]);
     expect($$("[data-faltam-ao-concluir] [data-rotulo-bloco]").map(texto)).toEqual(["Bloco A", "Bloco B"]); // g2-12: sem maiúsculas
@@ -147,7 +148,9 @@ describe("com equipamento a fazer: “Faltam N”", () => {
     expect($("[data-faltam-ao-concluir] button[aria-label*='Equipamentos a fazer']")).toBeTruthy();
     expect($$("[data-faltam-ao-concluir] p").length).toBe(1);
     expect(texto($("[data-seguir-para-concluir]"))).toBe("Continuar"); // g2-39
-    expect(texto($("[data-voltar-faltam]"))).toBe("Voltar");
+    expect(texto($("[data-voltar-antes]"))).toBe("Voltar");
+    // P-07: só o aviso (sem fotos nem equipamento incompleto): nada de "Concluir mesmo assim"
+    expect($("[data-concluir-mesmo-assim]")).toBeNull();
     // Ainda não é o Concluir
     expect($("[data-confirmar-conclusao]")).toBeNull();
     expect(await fila()).toEqual([]);
@@ -162,7 +165,7 @@ describe("com equipamento a fazer: “Faltam N”", () => {
   it("Voltar fecha sem abrir o Concluir", async () => {
     await abrir(retrato());
     await concluirPeloMenu();
-    await clicar($("[data-voltar-faltam]"));
+    await clicar($("[data-voltar-antes]"));
     expect($("[data-faltam-ao-concluir]")).toBeNull();
     expect($("[data-confirmar-conclusao]")).toBeNull();
     expect(await fila()).toEqual([]);
@@ -185,7 +188,8 @@ describe("com equipamento a fazer: “Faltam N”", () => {
     await abrir(retrato({ naoAtendida104: true }));
     await concluirPeloMenu();
     await esperarAte(() => !!$("[data-faltam-ao-concluir]"), "Falta 1");
-    expect(titulo()).toBe("Falta 1");
+    expect(titulo()).toBe("Antes de concluir");
+    expect($("[data-faltam-ao-concluir]")!.getAttribute("data-faltam-ao-concluir")).toBe("1");
     expect(pendentes()).toEqual(["Sala 103: a-fazer"]);
   });
   it("nas outras abas (o principal some) o menu leva ao mesmo Faltam N", async () => {
@@ -194,7 +198,8 @@ describe("com equipamento a fazer: “Faltam N”", () => {
     expect($("[data-acao-principal]")).toBeNull();
     await concluirPeloMenu();
     await esperarAte(() => !!$("[data-faltam-ao-concluir]"), "Faltam N");
-    expect(titulo()).toBe("Faltam 2");
+    expect(titulo()).toBe("Antes de concluir");
+    expect($("[data-faltam-ao-concluir]")!.getAttribute("data-faltam-ao-concluir")).toBe("2");
   });
 });
 
@@ -220,13 +225,18 @@ describe("respeita o que já existe", () => {
     await esperarAte(() => !!$("[data-confirmar-conclusao]"), "Concluir");
     expect($("[data-faltam-ao-concluir]")).toBeNull();
   });
-  it("o Concluir já trava (atendido incompleto): a trava de sempre, sem o Faltam N antes", async () => {
+  it("o Concluir já trava (atendido incompleto): P-07, a trava e os a fazer na mesma folha, sem Continuar", async () => {
     await abrir(retrato({ incompleta101: true }));
     await concluirPeloMenu();
     await esperarAte(() => !!$("[data-pendencias]"), "trava");
-    expect($("[data-faltam-ao-concluir]")).toBeNull();
-    expect(titulo()).toBe("Concluir atividade");
+    expect($$("[role=dialog]")).toHaveLength(1);
+    expect(titulo()).toBe("Antes de concluir");
     expect($$("[data-pendencia-concluir]").map((c) => c.getAttribute("data-pendencia-concluir"))).toEqual(["e101"]);
+    // O incompleto não se repete entre os a fazer
+    expect(pendentes()).toEqual(["Sala 103: a-fazer", "Sala 001: a-fazer"]);
+    expect($("[data-seguir-para-concluir]")).toBeNull();
+    expect($("[data-concluir-mesmo-assim]")).toBeNull();
+    expect($("[data-confirmar-conclusao]")).toBeNull();
   });
   it("pausada (impedimento): o menu não tem o Concluir (o principal é Retomar)", async () => {
     await abrir(retrato({ pausada: true }));
@@ -242,21 +252,19 @@ describe("respeita o que já existe", () => {
   });
 });
 
-describe("com as fotos mínimas (item 16): a ordem das folhas", () => {
-  it("primeiro Faltam N (os a fazer), depois Faltam fotos (os atendidos): nunca a mesma lista", async () => {
+describe("com as fotos mínimas (item 16): P-07, uma folha só", () => {
+  it("os a fazer e o Faltam fotos (os atendidos) na mesma folha: nunca a mesma lista", async () => {
     await abrir(retrato({ fotosMinimas: { antes: 1, depois: 1 }, semFoto102: true }));
     await concluirPeloMenu();
     await esperarAte(() => !!$("[data-faltam-ao-concluir]"), "Faltam N");
-    expect(titulo()).toBe("Faltam 2");
+    expect($$("[role=dialog]")).toHaveLength(1);
+    expect(titulo()).toBe("Antes de concluir");
     expect(pendentes()).toEqual(["Sala 103: a-fazer", "Sala 001: a-fazer"]);
-    expect($("[data-aviso-fotos-minimas]")).toBeNull();
-    await clicar($("[data-seguir-para-concluir]"));
-    await esperarAte(() => !!$("[data-aviso-fotos-minimas]"), "Faltam fotos");
     const salasFotos = $$("[data-aviso-fotos-minimas] [data-sala-sem-foto]").map((c) => c.getAttribute("data-sala-sem-foto"));
     expect(salasFotos).toEqual(["e102"]);
-    expect($("[data-faltam-ao-concluir]")).toBeNull();
-    // Técnico sem a permissão de concluir sem as fotos: o Faltam fotos segura, como no item 16
+    // Técnico sem a permissão de concluir sem as fotos: as fotos seguram, como no item 16 (nem Continuar)
     expect($("[data-concluir-mesmo-assim]")).toBeNull();
+    expect($("[data-seguir-para-concluir]")).toBeNull();
     expect(await fila()).toEqual([]);
   });
   it("só faltam fotos (nada a fazer): só o Faltam fotos, sem o Faltam N", async () => {
@@ -265,11 +273,12 @@ describe("com as fotos mínimas (item 16): a ordem das folhas", () => {
     await esperarAte(() => !!$("[data-aviso-fotos-minimas]"), "Faltam fotos");
     expect($("[data-faltam-ao-concluir]")).toBeNull();
   });
-  it("Supervisor: Faltam N › Seguir › Faltam fotos › Concluir mesmo assim › conclui", async () => {
+  it("Supervisor: Antes de concluir (a fazer e fotos) › Concluir mesmo assim › conclui", async () => {
     await abrir(retrato({ fotosMinimas: { antes: 1, depois: 1 }, semFoto102: true }), { role: "OPERADOR", permissoes: PRESETS.SUPERVISOR });
     await concluirPeloMenu();
-    await clicar($("[data-seguir-para-concluir]"));
-    await esperarAte(() => !!$("[data-concluir-mesmo-assim]"), "Faltam fotos");
+    await esperarAte(() => !!$("[data-concluir-mesmo-assim]"), "Antes de concluir");
+    expect($("[data-seguir-para-concluir]")).toBeNull();
+    expect(pendentes()).toEqual(["Sala 103: a-fazer", "Sala 001: a-fazer"]);
     await clicar($("[data-concluir-mesmo-assim]"));
     await esperarAte(() => !!$("[data-confirmar-conclusao]"), "resumo");
     await clicar($("[data-confirmar-conclusao]"));

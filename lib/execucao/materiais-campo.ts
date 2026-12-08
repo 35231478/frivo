@@ -33,6 +33,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { controlaEstoqueDoVeiculo } from "@/lib/estoque/estoque-veiculo";
 // N10: a regra única de quem mexe no que lançou — no material, SEM o líder (só quem lançou: a regra conferida na auditoria)
 import { podeMexerNoQueLancou } from "@/lib/tecnico/autoria";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 type Resultado<T> = { ok: true; status: number; dados: T } | { ok: false; status: number; erro: string };
 const ok = <T>(dados: T, status = 200): Resultado<T> => ({ ok: true, status, dados });
@@ -69,7 +70,7 @@ async function acertarEstoque(tx: Prisma.TransactionClient, l: Linha, novaQtd: n
   const produto = await tx.produto.findFirst({ where: { id: l.produtoId, empresaId: l.empresaId }, select: { controlaEstoque: true } });
   if (!produto?.controlaEstoque) return acerto;
   const base = { empresaId: l.empresaId, produtoId: l.produtoId, usuarioId, refId: l.ordemServicoId, localId: l.veiculoId };
-  const obs = `Uso em campo — OS ${osNumero} · ${l.descricao}`;
+  const obs = `Uso em campo — ${rotuloDaOs(osNumero)} · ${l.descricao}`;
   const lancar = async (operacao: "SAIDA" | "ESTORNO_SAIDA" | "RESERVA" | "ESTORNO_RESERVA", valor: number) => {
     if (!(Math.abs(valor) > 0)) return null;
     const r = await movimentar({ ...base, operacao, valor: Math.abs(valor), observacao: obs }, tx);

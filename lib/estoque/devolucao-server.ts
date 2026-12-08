@@ -5,6 +5,7 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { osJaFaturada } from "@/lib/faturamento-os";
 import { aDevolver, planoDesfazerDevolucao, planoDevolucao, textoPortaoPrestacao } from "@/lib/estoque/separacao";
 import { ErroSeparacao, paraSeparavel, separacaoDaOs, type SeparacaoDaOs } from "@/lib/estoque/separacao-server";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 /**
  * Estoque E4.3 — devolução da sobra de material, lado do banco: a fila "A devolver" (OS com sobra pendente, ou cancelada
@@ -84,7 +85,7 @@ export async function devolverMateriais(empresaId: string, osId: string, usuario
     for (const m of [...materiais].sort((a, b) => (a.produtoId ?? "").localeCompare(b.produtoId ?? "") || a.id.localeCompare(b.id))) {
       const plano = planoDevolucao(paraSeparavel(m), cancelada);
       if (!plano.ok) throw new ErroSeparacao(`${m.descricao}: ${plano.erro}`);
-      const r = await movimentar({ empresaId, produtoId: m.produtoId!, operacao: "DEVOLUCAO", valor: plano.quantidade, usuarioId, refId: osId, observacao: `Devolução — OS ${numero} · ${m.descricao}${cancelada ? " (OS cancelada)" : ""}` }, tx);
+      const r = await movimentar({ empresaId, produtoId: m.produtoId!, operacao: "DEVOLUCAO", valor: plano.quantidade, usuarioId, refId: osId, observacao: `Devolução — ${rotuloDaOs(numero)} · ${m.descricao}${cancelada ? " (OS cancelada)" : ""}` }, tx);
       movimentos++;
       if (r.aviso) avisos.push(`${m.descricao}: ${r.aviso}`);
       await tx.osMaterial.update({ where: { id: m.id }, data: { quantidadeDevolvida: plano.quantidadeDevolvida, estadoSeparacao: "DEVOLVIDO", devolvidoEm: agora, devolvidoPorId: usuarioId } });
@@ -108,7 +109,7 @@ export async function desfazerDevolucao(empresaId: string, osId: string, usuario
     if (!m) throw new ErroSeparacao("Material não pertence a esta OS.");
     const plano = planoDesfazerDevolucao(paraSeparavel(m));
     if (!plano.ok) throw new ErroSeparacao(`${m.descricao}: ${plano.erro}`);
-    const r = await movimentar({ empresaId, produtoId: m.produtoId!, operacao: "ESTORNO_DEVOLUCAO", valor: plano.quantidade, usuarioId, refId: osId, observacao: `Devolução desfeita — OS ${os.chamadoNumero ?? os.numero} · ${m.descricao}` }, tx);
+    const r = await movimentar({ empresaId, produtoId: m.produtoId!, operacao: "ESTORNO_DEVOLUCAO", valor: plano.quantidade, usuarioId, refId: osId, observacao: `Devolução desfeita — ${rotuloDaOs(os.chamadoNumero ?? os.numero)} · ${m.descricao}` }, tx);
     await tx.osMaterial.update({ where: { id: m.id }, data: { quantidadeDevolvida: 0, estadoSeparacao: plano.estado, devolvidoEm: null, devolvidoPorId: null } });
     await tx.osHistorico.create({ data: { ordemServicoId: osId, usuarioId, acao: "Devolução de material desfeita", detalhes: `${m.descricao}: ${formatarQtd(plano.quantidade)} ${m.unidade}` } });
     return { avisos: r.aviso ? [`${m.descricao}: ${r.aviso}`] : [], movimentos: 1 };

@@ -1,5 +1,5 @@
 import {
-  formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone,
+  formatarCpfCnpj, formatarData, formatarMoeda,
   nomeMes, TITULO_RELATORIO,
 } from "@/lib/utils";
 import { horasReais, textoQuandoFeita } from "@/lib/relatorio-os/horas";
@@ -12,6 +12,8 @@ import { nomesTecnicosAtividade, textoTecnicosAtividade } from "@/lib/atividade-
 import { FotosRelatorio, SEM_QUEBRA } from "@/components/relatorio/fotos-relatorio";
 import { ExecutadoPor } from "@/components/relatorio/executado-por";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
+import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
+import { rotuloDocumento } from "@/lib/documento";
 
 /** `arquivoCheio`: a foto já apontada para a rota do link (lib/relatorio-os/foto-link › linkarRespostas) */
 interface Resposta { id?: string; resposta: string | null; arquivoUrl: string | null; arquivoCheio?: string | null; campo: { label: string; tipo: string } }
@@ -85,34 +87,11 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
 
   return (
     <div className="bg-white text-ink">
-      {/* CABEÇALHO */}
-      <div className="flex items-start justify-between gap-6 pb-5 border-b-2 border-primary-500">
-        <div className="flex items-start gap-4 flex-1 min-w-0">
-          {empresa.logo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={empresa.logo} alt={empresa.nome} className="w-20 h-20 object-contain rounded-lg border border-surface-border" />
-          ) : (
-            <div className="w-20 h-20 rounded-lg bg-acento flex items-center justify-center text-white font-display text-2xl font-bold">
-              {empresa.nome.slice(0, 2).toUpperCase()}
-            </div>
-          )}
-          <div className="min-w-0">
-            <h1 className="text-lg font-bold text-ink">{empresa.nomeFantasia ?? empresa.nome}</h1>
-            <p className="text-xs text-ink-muted">CNPJ {formatarCpfCnpj(empresa.cnpj)}</p>
-            {enderecoStr(empresa) && <p className="text-xs text-ink-muted mt-0.5">{enderecoStr(empresa)}</p>}
-            <p className="text-xs text-ink-muted mt-0.5">
-              {empresa.telefone && `Tel: ${formatarTelefone(empresa.telefone)}`}{empresa.email && ` · ${empresa.email}`}
-            </p>
-          </div>
-        </div>
-        <div className="text-right shrink-0">
-          <p className="font-mono text-xl font-bold text-primary-600">{relatorio.numero}</p>
-          <p className="text-xs text-ink-muted">Ref.: {nomeMes(relatorio.mesReferencia)}/{relatorio.anoReferencia}</p>
-          {/* Sem a etiqueta de situação ("Rascunho"): é interna; o aprovado tem a faixa própria na página */}
-        </div>
-      </div>
-
-      <h2 className="text-center text-base font-bold tracking-wide text-ink my-5">{TITULO_RELATORIO[relatorio.tipo] ?? "RELATÓRIO"}</h2>
+      {/* CABEÇALHO — DOC-09: o único dos documentos. Sem a etiqueta de situação ("Rascunho"): é interna; o aprovado
+          tem a faixa própria na página */}
+      <CabecalhoDocumento empresa={empresa} rotulo="Relatório" numero={relatorio.numero} titulo={TITULO_RELATORIO[relatorio.tipo] ?? "Relatório"} emitidoEm={relatorio.criadoEm}>
+        <p className="text-xs text-ink-muted">Ref.: {nomeMes(relatorio.mesReferencia)}/{relatorio.anoReferencia}</p>
+      </CabecalhoDocumento>
 
       {/* DADOS DO CONTRATO / CLIENTE */}
       {/* DOC-35: metade da largura para contrato/PMOC e RT (em 1/3, "Resp. técnico" e o nome do plano quebravam) */}
@@ -125,7 +104,7 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
           <div>
             <p className="text-xs uppercase tracking-wider text-ink-muted">Cliente</p>
             <p className="font-semibold text-ink">{os.cliente.nomeFantasia ?? os.cliente.nome}</p>
-            <p className="text-sm text-ink-muted">CPF/CNPJ {formatarCpfCnpj(os.cliente.cpfCnpj)}</p>
+            <p className="text-sm text-ink-muted" data-documento-cliente>{rotuloDocumento(os.cliente.cpfCnpj)} {formatarCpfCnpj(os.cliente.cpfCnpj)}</p>
             {enderecoStr(os.cliente) && <p className="text-sm text-ink-muted">{enderecoStr(os.cliente)}</p>}
           </div>
         </div>
@@ -210,7 +189,7 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
       {/* DOC-34: quem executou, com a assinatura do cadastro, como no relatório da OS */}
       <ExecutadoPor executores={executadoPor} />
 
-      {/* RODAPÉ / ASSINATURA (sem RT, sem a linha "Responsável técnico" sem nome) */}
+      {/* ASSINATURA (sem RT, sem a linha "Responsável técnico" sem nome) */}
       <div className="pt-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
         <div>
           {relatorio.assinaturaUrl ? (
@@ -229,11 +208,10 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
             </div>
           ) : null}
         </div>
-        <div className="text-right text-xs text-ink-subtle">
-          <p>Emitido em {formatarData(relatorio.criadoEm, "dd/MM/yyyy 'às' HH:mm")}</p>
-          <p className="mt-1">{empresa.nomeFantasia ?? empresa.nome} · Documento eletrônico — Frivo</p>
-        </div>
       </div>
+
+      {/* DOC-09: o rodapé único (a emissão já está no cabeçalho) */}
+      <RodapeDocumento empresa={empresa}>Documento eletrônico · Frivo</RodapeDocumento>
     </div>
   );
 }

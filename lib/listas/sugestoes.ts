@@ -15,6 +15,7 @@ import { dataBR, lerFiltrosPmoc, wherePmoc } from "@/lib/pmoc";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 /** Quantos candidatos o banco devolve antes de ranquear (os 5 melhores saem daqui) */
 const CANDIDATOS = 50;
@@ -52,7 +53,7 @@ export const SUGESTOES: Record<string, DefSugestao> = {
     buscar: async (empresaId, q, ctx) => (await p.ordemServico.findMany({
       where: comEscopo(whereOrdens(empresaId, { busca: q, ...(ctx?.todoPeriodo ? { periodo: "todos" } : {}) }), filtroOrdens(ctx?.quem)), select: { id: true, numero: true, cliente: { select: { nome: true } } },
       orderBy: [{ criadoEm: "desc" }, { id: "asc" }], take: CANDIDATOS,
-    })).map((o: any) => ({ id: o.id, rotulo: `OS ${o.numero}`, detalhe: o.cliente?.nome ?? null, href: `/ordens/${o.id}` })),
+    })).map((o: any) => ({ id: o.id, rotulo: rotuloDaOs(o.numero), detalhe: o.cliente?.nome ?? null, href: `/ordens/${o.id}` })),
   },
   orcamentos: {
     modulo: "orcamentos",
