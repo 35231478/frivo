@@ -92,13 +92,14 @@ export function AssinaturaDoCliente({ resumo, aoConfirmar, aoCancelar, pedirAval
           className="mt-1 w-full bg-white border border-surface-border rounded-lg px-3 py-3 text-base text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10" />
       </label>
       <div>
-        <div className="flex items-center justify-between mb-1">
+        {/* flex-wrap: em 390 px, com o (i), os botões descem inteiros para a linha de baixo em vez de quebrar o texto */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 mb-1">
           {/* QA (excesso na tela): o que fica registrado vai para o (i), não em frase solta embaixo */}
           <span className="text-sm font-semibold text-ink inline-flex items-center gap-1" data-aviso-registro>
             Assinatura
             <Dica rotulo="O que fica registrado" lado="esquerda" texto={TEXTO_REGISTRO_ACEITE} />
           </span>
-          <span className="inline-flex items-center gap-3">
+          <span className="inline-flex items-center gap-3 whitespace-nowrap ml-auto">
             {telaCheia && (
               <button type="button" onClick={abrirTelaCheia} disabled={enviando} className="text-sm font-semibold text-primary-700 inline-flex items-center gap-1 min-h-[44px]" data-assinar-tela-cheia>
                 <Maximize2 className="w-4 h-4" aria-hidden /> Assinar em tela cheia
