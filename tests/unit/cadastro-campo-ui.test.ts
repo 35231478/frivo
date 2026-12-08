@@ -238,6 +238,8 @@ describe("formulário enxuto", () => {
     const dica = modal()!.querySelector("[data-dica]")!;
     expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toBe("Fica nesta unidade, já vinculado a esta OS.");
     expect(texto(modal())).not.toContain("Fica nesta unidade");
+    // g3-21: esse (i) fica ao lado do Tipo (o primeiro rótulo), não sozinho numa linha no topo
+    expect(dica.closest("[data-campo-tipo]")).toBeTruthy();
     for (const sel of ["[data-salvar-equipamento]", "[data-ler-qr-cadastro]"]) expect($(sel)!.className).toContain("touch-target");
     // (o (i) tem o alvo de 44 px dele, invisível em volta do ícone: components/ui/dica)
     expect($$("[data-modal-cadastro-equipamento] button:not([data-dica])").filter((b) => !b.className.includes("touch-target"))).toEqual([]);
@@ -346,9 +348,10 @@ describe("SEM SINAL", () => {
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
     await digitar($("[data-serie]"), " serie-da-unidade-7 ");
     const aviso = $("[data-serie-repetida]")!;
-    expect(texto(aviso)).toContain("Este nº de série já existe. Confira se não é o mesmo equipamento.");
+    // g3-41: uma linha só
+    expect(texto(aviso.querySelector("p"))).toBe("Nº de série já cadastrado: confira se não é o mesmo equipamento.");
     expect(texto(aviso)).toContain("Split do auditório — Auditório");
-    expect(texto(aviso)).toContain("Apenas um aviso: é possível salvar assim mesmo.");
+    expect(texto(aviso)).not.toContain("Apenas um aviso");
     expect(texto($("[data-serie-sem-sinal]"))).toBe(MSG_SEM_SINAL_SERIE);
     expect(($("[data-salvar-equipamento]") as HTMLButtonElement).disabled).toBe(false); // só aviso: nunca trava
     await salvar();
@@ -511,7 +514,10 @@ describe("COM sinal", () => {
 describe("QR Code no cadastro", () => {
   it("sem etiqueta: diz que o número é gerado ao salvar (nada de QR vai na gravação)", async () => {
     await abrirCadastro();
-    expect(texto($("[data-qr-cadastro]"))).toContain("Sem etiqueta? O número do QR é gerado ao salvar.");
+    // g3-39/g3-40: rótulo "QR", botão "Ler QR" e a explicação no (i), não no meio da tela
+    expect(texto($("[data-qr-cadastro]"))).toBe("QR Ler QR");
+    await clicar($("[data-qr-cadastro] [aria-label='Ajuda: QR']"));
+    expect(texto()).toContain("Sem etiqueta? O número do QR é gerado ao salvar.");
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
     await salvar();
     expect("qrLido" in (await cadastrosNaFila())[0].dados).toBe(false);
@@ -601,6 +607,37 @@ describe("T1 (19): o cadastro aberto pela OS é tela cheia com a barra fina", ()
     expect($("[data-tela-interna]")).toBeNull();
     expect(modal()).toBeNull();
     expect($("[data-vista]")).toBeTruthy();
+  });
+
+  it("g3-01: com campo digitado ou foto, a seta voltar pergunta 'Sair sem salvar?' antes de descartar", async () => {
+    const pergunta = vi.fn(() => false);
+    vi.stubGlobal("confirm", pergunta);
+    // sem nada preenchido: fecha direto (o teste de cima); com a marca digitada, pergunta
+    await abrirCadastro();
+    await digitar(modal()!.querySelector("[aria-label='Marca']"), "Marca Fria");
+    await clicar($("[data-voltar-tela-interna]"));
+    expect(pergunta).toHaveBeenCalledTimes(1);
+    expect(pergunta).toHaveBeenCalledWith("As alterações deste formulário ainda não foram salvas.");
+    // "Continuar editando": a tela fica com o digitado
+    expect(modal()).toBeTruthy();
+    expect(modal()!.querySelector<HTMLInputElement>("[aria-label='Marca']")!.value).toBe("Marca Fria");
+    // "Sair sem salvar": volta à OS e nada vai para a fila
+    pergunta.mockReturnValue(true);
+    await clicar($("[data-voltar-tela-interna]"));
+    expect(pergunta).toHaveBeenCalledTimes(2);
+    expect($("[data-tela-interna]")).toBeNull();
+    expect($("[data-vista]")).toBeTruthy();
+    expect(await cadastrosNaFila()).toEqual([]);
+
+    // só a foto do equipamento, sem nada digitado: pergunta também
+    pergunta.mockReturnValue(false);
+    await abrirDaLista();
+    await clicar($("[data-cadastrar-equipamento]"));
+    await fotografar(secao("Foto do equipamento"), "equipamento.jpg");
+    expect(secao("Foto do equipamento")!.querySelector("[data-miniatura]")).toBeTruthy();
+    await clicar($("[data-voltar-tela-interna]"));
+    expect(pergunta).toHaveBeenCalledTimes(3);
+    expect(modal()).toBeTruthy();
   });
 
   it("como o modal: o Esc fecha só a tela do cadastro", async () => {

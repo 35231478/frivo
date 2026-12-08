@@ -117,24 +117,28 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, soAtencao }:
           <h1 className="page-title">Faturamento de contratos</h1>
           <Dica rotulo="Faturamento de contratos" texto="Os contratos com “Faturamento automático” ligado. Todo dia de manhã a rotina cria a medição no dia de faturamento e segue para a aprovação. Se algo falhar, ela tenta de novo nos 2 dias seguintes e depois avisa no sino." />
         </div>
-        <Link href="/financeiro/medicoes" className="text-sm text-ink-muted hover:text-ink">Ver medições</Link>
+        <Link href="/financeiro/medicoes" className="btn-secondary" data-ver-medicoes>Ver medições</Link>
       </div>
 
       <BarraPeriodo rotulo="Competência" periodo={periodo} navegar={navegar} somenteMes dica="Pela competência: o mês de referência da cobrança." />
-      <GradeCards colunas={4}>
+      {/* Nenhum contrato automático: os 4 cards seriam zeros acima do vazio */}
+      {resumo.contratos.q > 0 && <GradeCards colunas={4}>
         <CardResumo id="contratos" rotulo="Contratos automáticos" icone={FileSignature} cor="text-ink" v={resumo.contratos.v} q={resumo.contratos.q} unidade={["contrato", "contratos"]} />
         <CardResumo id="concluidas" rotulo="Concluídas" icone={CheckCircle2} cor="text-ok" v={resumo.concluidas.v} q={resumo.concluidas.q} unidade={["contrato", "contratos"]} />
         <CardResumo id="andamento" rotulo="Em andamento" icone={Hourglass} cor="text-atencao" v={resumo.andamento.v} q={resumo.andamento.q} unidade={["contrato", "contratos"]}
           dica="Na fila para a próxima rodada ou esperando alguém (o cliente aprovar, o pedido de compra)." />
         <CardResumo id="atencao" rotulo="Com pendência" icone={AlertTriangle} cor="text-atrasado" v={resumo.atencao.v} q={resumo.atencao.q} unidade={["contrato", "contratos"]}
           ativo={soAtencao} onClick={() => navegar({ atencao: soAtencao ? null : "1" })} />
-      </GradeCards>
+      </GradeCards>}
 
       {visiveis.length === 0 ? (
         <div className="card flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
           <CalendarClock className="w-6 h-6 text-ink-subtle" />
-          <p className="text-sm font-medium text-ink">{soAtencao ? "Nada parado neste mês" : "Nenhum contrato com faturamento automático"}</p>
-          {!soAtencao && <p className="text-xs text-ink-muted max-w-sm">Ligue “Faturamento automático” no contrato (aba Contrato › Valores e faturamento).</p>}
+          <p className="text-sm font-medium text-ink inline-flex items-center gap-1">
+            {soAtencao ? "Nada parado neste mês" : "Nenhum contrato com faturamento automático"}
+            {!soAtencao && <Dica rotulo="Como ligar" texto="Ligue “Faturamento automático” no contrato (aba Contrato › Valores e faturamento)." />}
+          </p>
+          {!soAtencao && <Link href="/contratos" className="btn-secondary mt-1" data-abrir-contratos>Abrir contratos</Link>}
         </div>
       ) : (
         <section className="card overflow-hidden" data-faturamento-lista>

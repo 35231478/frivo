@@ -198,6 +198,33 @@ describe("a folha do Corrigir", () => {
     // sem instrução na tela: a explicação fica no (i)
     expect($("[data-folha-corrigir] [aria-label*='Corrigir o cadastro']")).toBeTruthy();
   });
+
+  it("g3-02: sem mudança, o X fecha direto; com mudança, o X e o toque fora perguntam 'Sair sem salvar?' antes de descartar", async () => {
+    const pergunta = vi.fn(() => false);
+    vi.stubGlobal("confirm", pergunta);
+    await abrirCorrigir();
+    const xDaFolha = () => $("[data-folha-corrigir]")!.closest("[data-modal]")!.querySelector<HTMLElement>('button[aria-label="Fechar"]');
+    await clicar(xDaFolha());
+    expect(pergunta).not.toHaveBeenCalled();
+    expect($("[data-folha-corrigir]")).toBeNull();
+
+    await clicar($("[data-ficha-corrigir]"));
+    await digitar($("[data-corrigir-marca]"), "Marca Fria Pro");
+    await clicar(xDaFolha());
+    expect(pergunta).toHaveBeenCalledTimes(1);
+    expect(pergunta).toHaveBeenCalledWith("As alterações deste formulário ainda não foram salvas.");
+    expect($<HTMLInputElement>("[data-corrigir-marca]")!.value).toBe("Marca Fria Pro");
+    await clicar($("[data-folha-corrigir]")!.closest("[data-modal]")!.querySelector(":scope > div.absolute"));
+    expect(pergunta).toHaveBeenCalledTimes(2);
+    expect($<HTMLInputElement>("[data-corrigir-marca]")!.value).toBe("Marca Fria Pro");
+    // "Sair sem salvar": fecha, nada vai para a fila e a folha reabre com o cadastro
+    pergunta.mockReturnValue(true);
+    await clicar(xDaFolha());
+    expect($("[data-folha-corrigir]")).toBeNull();
+    expect(await filaCorrecoes()).toEqual([]);
+    await clicar($("[data-ficha-corrigir]"));
+    expect($<HTMLInputElement>("[data-corrigir-marca]")!.value).toBe("Marca Fria");
+  });
 });
 
 describe("com conferência: vale na hora, sem sinal", () => {
@@ -300,6 +327,24 @@ describe("desligado, retrato antigo e outro dado", () => {
   it("'Outro dado' abre a conversa da OS com a mensagem já começada", async () => {
     await abrirCorrigir();
     await clicar($("[data-corrigir-outro-dado]"));
+    expect($("[data-folha-corrigir]")).toBeNull();
+    expect($<HTMLTextAreaElement>("[data-novo-comentario]")!.value).toBe("Corrigir o cadastro de Sala 1 (QR-1): ");
+  });
+
+  it("g3-03: 'Outro dado' com correção digitada pergunta antes; 'Continuar editando' fica com o digitado", async () => {
+    const pergunta = vi.fn(() => false);
+    vi.stubGlobal("confirm", pergunta);
+    await abrirCorrigir();
+    await digitar($("[data-corrigir-marca]"), "Marca Fria Pro");
+    await clicar($("[data-corrigir-outro-dado]"));
+    expect(pergunta).toHaveBeenCalledTimes(1);
+    expect(pergunta).toHaveBeenCalledWith("As alterações deste formulário ainda não foram salvas.");
+    expect($("[data-novo-comentario]")).toBeNull();
+    expect($<HTMLInputElement>("[data-corrigir-marca]")!.value).toBe("Marca Fria Pro");
+    // "Sair sem salvar": segue para a conversa
+    pergunta.mockReturnValue(true);
+    await clicar($("[data-corrigir-outro-dado]"));
+    expect(pergunta).toHaveBeenCalledTimes(2);
     expect($("[data-folha-corrigir]")).toBeNull();
     expect($<HTMLTextAreaElement>("[data-novo-comentario]")!.value).toBe("Corrigir o cadastro de Sala 1 (QR-1): ");
   });

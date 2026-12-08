@@ -67,6 +67,11 @@ export interface MedicaoDocumentoProps {
   };
 }
 
+/** Só o que o documento mostra da empresa e do cliente (a ficha não lê a linha inteira) */
+const ENDERECO = { endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } as const;
+export const SELECT_EMPRESA_DOCUMENTO = { nome: true, nomeFantasia: true, cnpj: true, email: true, telefone: true, logo: true, ...ENDERECO } as const;
+export const SELECT_CLIENTE_DOCUMENTO = { nome: true, nomeFantasia: true, cpfCnpj: true, email: true, telefone: true, ...ENDERECO } as const;
+
 function n(v: unknown): number {
   return typeof v === "number" ? v : Number(v ?? 0);
 }
@@ -90,15 +95,13 @@ export function MedicaoDocumento({ medicao, empresa, cliente }: MedicaoDocumento
   return (
     <div className="bg-white">
       {/* Cabeçalho */}
-      <div className="flex items-start justify-between gap-6 pb-6 border-b-2 border-primary-500">
+      {/* No celular, empresa em cima e número embaixo (lado a lado, os dados da empresa viravam colunas de uma palavra) */}
+      <div className="flex flex-col sm:flex-row items-start justify-between gap-4 sm:gap-6 pb-6 border-b-2 border-primary-500" data-cabecalho-medicao>
         <div className="flex items-start gap-4 flex-1 min-w-0">
-          {empresa.logo ? (
+          {/* Sem logo, só o nome: nada de quadrado com as iniciais */}
+          {empresa.logo && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={empresa.logo} alt={empresa.nome} className="w-20 h-20 object-contain rounded-lg border border-surface-border" />
-          ) : (
-            <div className="w-20 h-20 rounded-lg bg-acento flex items-center justify-center text-white font-display text-2xl font-bold">
-              {empresa.nome.slice(0, 2).toUpperCase()}
-            </div>
+            <img src={empresa.logo} alt={empresa.nome} className="w-20 h-20 object-contain rounded-lg border border-surface-border" data-logo-empresa />
           )}
           <div className="min-w-0">
             <h1 className="text-xl font-bold text-ink">{empresa.nomeFantasia ?? empresa.nome}</h1>
@@ -110,9 +113,9 @@ export function MedicaoDocumento({ medicao, empresa, cliente }: MedicaoDocumento
             </p>
           </div>
         </div>
-        <div className="text-right shrink-0">
+        <div className="sm:text-right shrink-0" data-identificacao-documento>
           <p className="text-xs uppercase tracking-wider text-ink-muted">{medicao.avulsa ? "Fatura" : "Medição"}</p>
-          <p className="font-mono text-2xl font-bold text-primary-600">{medicao.avulsa ? numeroFatura(medicao.numero) : medicao.numero}</p>
+          <p className="text-2xl font-bold tabular-nums text-primary-600" data-numero-medicao>{medicao.avulsa ? numeroFatura(medicao.numero) : medicao.numero}</p>
           <span className={cn("mt-2 inline-flex", CLASSE_STATUS_MEDICAO[medicao.status])}>
             {rotuloStatusMedicao(medicao, LABELS_STATUS_MEDICAO)}
           </span>
@@ -168,7 +171,9 @@ export function MedicaoDocumento({ medicao, empresa, cliente }: MedicaoDocumento
       {/* Itens */}
       <div className="py-5">
         <p className="text-xs uppercase tracking-wider text-ink-muted mb-3">Itens</p>
-        <table className="w-full text-sm">
+        {/* A tabela rola dentro do bloco no celular, sem alargar a página */}
+        <div className="overflow-x-auto" data-itens-rolagem>
+        <table className="w-full min-w-[30rem] text-sm">
           <thead>
             <tr className="bg-surface-alt border-b border-surface-border">
               <th className="text-left px-3 py-2 font-semibold text-ink-muted text-xs uppercase">Descrição</th>
@@ -184,13 +189,14 @@ export function MedicaoDocumento({ medicao, empresa, cliente }: MedicaoDocumento
                   {it.descricao}
                   {it.observacao && <p className="text-xs text-ink-muted italic">{it.observacao}</p>}
                 </td>
-                <td className="px-3 py-2.5 text-right text-ink-muted">{n(it.quantidade)}</td>
-                <td className="px-3 py-2.5 text-right text-ink-muted">{formatarMoeda(n(it.valorUnitario))}</td>
-                <td className="px-3 py-2.5 text-right font-semibold text-ink">{formatarMoeda(n(it.valorTotal))}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums text-ink-muted">{n(it.quantidade)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums text-ink-muted">{formatarMoeda(n(it.valorUnitario))}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums font-semibold text-ink">{formatarMoeda(n(it.valorTotal))}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Totais */}
@@ -198,17 +204,17 @@ export function MedicaoDocumento({ medicao, empresa, cliente }: MedicaoDocumento
         <div className="w-full md:w-96 space-y-2">
           <div className="flex justify-between text-sm">
             <span className="text-ink-muted">Valor bruto</span>
-            <span className="font-mono text-ink">{formatarMoeda(n(medicao.valorTotal))}</span>
+            <span className="tabular-nums text-ink">{formatarMoeda(n(medicao.valorTotal))}</span>
           </div>
           {desconto > 0 && (
             <div className="flex justify-between text-sm">
               <span className="text-ink-muted">Desconto</span>
-              <span className="font-mono text-atrasado">- {formatarMoeda(desconto)}</span>
+              <span className="tabular-nums text-atrasado">- {formatarMoeda(desconto)}</span>
             </div>
           )}
           <div className="flex justify-between pt-2 border-t-2 border-success-500/40">
             <span className="text-sm font-bold uppercase tracking-wider text-ink-muted">Valor líquido</span>
-            <span className="text-2xl font-bold text-success-700">{formatarMoeda(n(medicao.valorLiquido))}</span>
+            <span className="text-2xl font-bold tabular-nums text-success-700">{formatarMoeda(n(medicao.valorLiquido))}</span>
           </div>
         </div>
       </div>

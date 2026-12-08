@@ -764,7 +764,7 @@ function ListaUnidade({ r, x, feitos = new Map(), onFechar, onVincular, onCadast
       <div className="space-y-3" data-lista-unidade>
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" />
-          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar por sala, TAG, QR ou bloco" aria-label="Pesquisar equipamento"
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Sala, TAG, QR ou bloco" aria-label="Pesquisar equipamento"
             className="w-full rounded-card border border-surface-border pl-9 pr-3 py-3 text-base" />
         </div>
         {!lista.length && <p className="text-sm text-ink-muted">Nenhum outro equipamento ativo nesta unidade.</p>}

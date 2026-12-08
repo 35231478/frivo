@@ -222,14 +222,18 @@ describe("⋯ do equipamento", () => {
     await clicar($("[data-mais-acoes-equipamento]"));
     // Item 12 + A24/A30: os dados da unidade externa seguem a correção do cadastro da empresa (de fábrica: com
     // conferência), sem pedir "Equipamentos › Editar" — o item "Unidade externa" aparece (só com os dados)
-    expect($$("[data-menu-equipamento] button").map((b) => texto(b))).toEqual(["Materiais deste equipamento", "Marcar como não atendido", "Unidade externa"]);
+    expect($$("[data-menu-equipamento] button").map((b) => texto(b))).toEqual(["Materiais deste equipamento", "Não atendido", "Unidade externa"]);
     for (const b of $$("[data-menu-equipamento] button")) expect(b.className).toContain("touch-target");
     await clicar($("[data-abrir-materiais-equipamento]"));
     expect($("[data-materiais='eqA'] [data-novo-material]")).toBeTruthy();
     await clicar($("[role=dialog] button[aria-label*='echar']"));
     await clicar($("[data-mais-acoes-equipamento]"));
     await clicar($("[data-nao-atendido]"));
-    expect(texto($("[role=dialog]"))).toContain("Informe o motivo");
+    // g3-20: sem "Informe o motivo para marcar." (o asterisco do Motivo já diz); g3-21: o (i) ao lado do rótulo Motivo
+    expect(texto($("[role=dialog]"))).not.toContain("Informe o motivo");
+    const rotuloMotivo = $("[data-modal-nao-atendido] label")!;
+    expect(texto(rotuloMotivo)).toBe("Motivo*");
+    expect(rotuloMotivo.parentElement!.querySelector("[data-dica]")!.getAttribute("aria-label")).toBe("Ajuda: Não atendido");
     // A15/A16 (auditoria 05/12): sem motivo não marca; o motivo e a marcação vão numa gravação só
     expect($<HTMLButtonElement>("[data-confirmar-nao-atendido]")!.disabled).toBe(true);
     const motivo = $<HTMLTextAreaElement>("[data-modal-nao-atendido] textarea")!;

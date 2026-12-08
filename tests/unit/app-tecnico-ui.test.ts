@@ -781,13 +781,33 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     expect((await fila()).map((o) => [o.tipo, (o as any).dados?.status ?? null])).toEqual([["iniciar", null], ["tudoOk", null], ["resposta", "NAO_SE_APLICA"], ["resposta", "OK"]]);
   });
 
+  it("g3-04 · Atenção com o texto digitado: o X pergunta 'Sair sem salvar?' antes de perder o texto", async () => {
+    await offline("eqA");
+    await clicar($("[data-item=i2] [data-chip=ATENCAO]"));
+    await digitar($("[data-modal-atencao] textarea"), "Bandeja com lodo");
+    const xDaFolha = () => $("[data-modal-atencao]")!.closest("[role=dialog]")!.querySelector<HTMLElement>("button[aria-label='Fechar']");
+    // sem host de avisos, cai no confirm do navegador: "Continuar editando" fica com o texto
+    const pergunta = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await clicar(xDaFolha());
+    expect(pergunta).toHaveBeenCalledTimes(1);
+    expect(pergunta).toHaveBeenCalledWith("As alterações deste formulário ainda não foram salvas.");
+    expect($<HTMLTextAreaElement>("[data-modal-atencao] textarea")!.value).toBe("Bandeja com lodo");
+    // "Sair sem salvar": fecha e o item não muda
+    await clicar(xDaFolha());
+    await esperarAte(() => !$("[data-modal-atencao]"), "modal fechado");
+    expect(pergunta).toHaveBeenCalledTimes(2);
+    expect($("[data-item=i2] [data-chip=ATENCAO]")!.getAttribute("aria-pressed")).toBe("false");
+    pergunta.mockRestore();
+  });
+
   it("3 · Atenção exige prova: diz o que falta (foto, depois observação); a foto leva a marca d'água da OS; sem a foto o equipamento não conclui", async () => {
     const { aplicarMarcaDagua } = await import("@/lib/imagem-cliente");
     (aplicarMarcaDagua as any).mockClear();
     await offline("eqA", cfg({ marcaDaguaEndereco: true }));
     await clicar($("[data-item=i2] [data-chip=ATENCAO]"));
     const falta = () => $("[data-falta-atencao]")?.textContent ?? null;
-    expect(falta()).toBe("Para marcar Atenção: pelo menos 1 foto e a observação.");
+    expect(falta()).toBe("Para marcar Atenção: 1 foto e o que está acontecendo."); // g3-10: o nome da Situação
+    expect($("[data-modal-atencao] textarea")!.getAttribute("aria-label")).toBe("O que está acontecendo");
     await digitar($("[data-modal-atencao] textarea"), "Bandeja com lodo");
     await esperarAte(() => falta() === "Falta a foto do problema.", "pede a foto");
     expect($("[data-salvar-atencao]")!.hasAttribute("disabled")).toBe(true);

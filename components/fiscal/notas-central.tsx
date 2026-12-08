@@ -7,7 +7,7 @@ import { PARAMS_PERIODO } from "@/lib/periodo";
 import { FILTRO_SEM_NOTA } from "@/lib/nfse/nota";
 import {
   AlertTriangle, Ban, CheckCircle2, Download, ExternalLink, Eye, FileText,
-  Loader2, RefreshCw, RotateCcw, Search, Send, Sigma, XCircle, FileClock,
+  Loader2, RefreshCw, RotateCcw, Search, Send, XCircle, FileClock,
 } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
@@ -117,16 +117,16 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
       />
 
       {/* Cards do período (e do ambiente escolhido) */}
-      <GradeCards colunas={6}>
-        <CardResumo id="aberto" rotulo="Em aberto" icone={FileClock} cor="text-previsto-texto" q={resumo.aberto.q} v={resumo.aberto.v}
+      {/* "Total emitido" saiu: repetia o valor de "Emitidas" (o total continua no painel do rodapé). O primeiro
+          card conta medições, não notas: diz isso no nome */}
+      <GradeCards colunas={5}>
+        <CardResumo id="aberto" rotulo="Medições sem nota" icone={FileClock} cor="text-previsto-texto" q={resumo.aberto.q} v={resumo.aberto.v}
           unidade={["medição", "medições"]}
           dica="Medições aprovadas no período (pedido de compra recebido) ainda sem NFS-e." href={hrefMedicoesEmAberto(searchParams, filtros.periodo.mes)} />
         <CardResumo id="transmissao" rotulo="Em transmissão" icone={Send} cor="text-atencao-texto" q={resumo.transmissao.q} v={resumo.transmissao.v} {...cardSituacao("transmissao")} />
         <CardResumo id="emitidas" rotulo="Emitidas" icone={CheckCircle2} cor="text-ok-texto" q={resumo.emitidas.q} v={resumo.emitidas.v} {...cardSituacao("emitidas")} />
         <CardResumo id="falha" rotulo="Com falha" icone={XCircle} cor="text-atrasado-texto" q={resumo.falha.q} v={resumo.falha.v} {...cardSituacao("falha")} />
         <CardResumo id="canceladas" rotulo="Canceladas" icone={Ban} cor="text-ink-muted" q={resumo.canceladas.q} v={resumo.canceladas.v} {...cardSituacao("canceladas")} />
-        <CardResumo id="total" rotulo="Total emitido" icone={Sigma} cor="text-primary-600" v={resumo.total.v}
-          legenda={`${resumo.total.q} ${resumo.total.q === 1 ? "nota" : "notas"} no período`} dica="Soma dos serviços das notas autorizadas no período." />
       </GradeCards>
 
       <div className="card overflow-hidden">
