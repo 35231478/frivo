@@ -14,7 +14,7 @@ import { filtroDoCliente } from "@/lib/precos/catalogo-cliente";
 import { partesItemDocumento } from "@/lib/orcamentos/proposta";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
-import { unitarioParaEdicao } from "@/lib/os/materiais";
+import { textoQtdMateriais, unitarioParaEdicao } from "@/lib/os/materiais";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { itensComPrecoDeTabelaAlterado } from "@/lib/precos/trava-tabela";
@@ -271,7 +271,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
                   {derivada && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-acento-claro text-acento" data-peca-de={nomeDoServico.get(i.material?.osItemId ?? "") ?? ""}>Peça · {nomeDoServico.get(i.material?.osItemId ?? "") ?? "serviço"}</span>}
                   {doOrcamento && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted">Do orçamento</span>}
                   {i.materialCampoId && <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded", i.conferirCampo ? "bg-atencao-claro text-atencao-texto" : "bg-surface-alt text-ink-muted")} data-item-campo={i.conferirCampo ? "conferir" : "conferido"}>{ETIQUETA_CAMPO}{i.conferirCampo ? " · a conferir" : ""}</span>}
-                  {!!i.materiais?.length && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted" data-com-materiais>{i.materiais.length} materiais · ajuste {formatarMoeda(num(i.ajusteMateriais))}</span>}
+                  {!!i.materiais?.length && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted" data-com-materiais>{textoQtdMateriais(i.materiais.length)} · ajuste {formatarMoeda(num(i.ajusteMateriais))}</span>}
                   {i.valorManual && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-atencao-claro text-atencao-texto">Valor manual</span>}
                 </div>
                 <div className="mt-1 sm:mt-0 flex flex-wrap items-center gap-x-4 gap-y-1 sm:justify-end shrink-0">
