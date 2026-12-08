@@ -15,6 +15,8 @@ import { AcoesEnvio } from "@/components/orcamento/acoes-envio";
 import { OpcoesDocumento } from "@/components/orcamento/opcoes-documento";
 import { motivoOpcoesTravadas } from "@/lib/orcamentos/documento-opcoes";
 import { ConverterContrato } from "@/components/orcamento/converter-contrato";
+import { GerarObra } from "@/components/orcamento/gerar-obra";
+import { obraDoOrcamentoNaTela } from "@/lib/projetos/obra-do-orcamento-server";
 import { ComprasSecao } from "@/components/compras/compras-secao";
 import { AnexosProposta } from "@/components/orcamento/anexos-proposta";
 import { CicloOrcamento } from "@/components/orcamento/ciclo-orcamento";
@@ -107,6 +109,7 @@ export default async function OrcamentoDetalhePage({
     ? await faturamentoDoOrcamento(orcamento.id, empresaId) : null;
   const temFaturas = !!faturamento && (faturamento.faturas.length > 0 || !!faturamento.outra);
   const faturaExistente = faturamento?.outra ?? null;
+  const obraDoOrcamento = await obraDoOrcamentoNaTela(empresaId, orcamento, u);
   const equipamentos = ehProposta && orcamento.equipamentosCobertos.length
     ? (await prisma.equipamento.findMany({
         where: { id: { in: orcamento.equipamentosCobertos }, empresaId },
@@ -197,6 +200,21 @@ export default async function OrcamentoDetalhePage({
             orcamentoId={orcamento.id} codigo={orcamento.codigo} clienteId={orcamento.clienteId} os={osDoOrcamento}
             itens={orcamento.servicos.length + orcamento.produtos.length}
             podeCriar={pode(u.permissoes, "ordens", "criar", u.role)} podeVer={pode(u.permissoes, "ordens", "visualizar", u.role)}
+          />
+        </div>
+      )}
+
+      {/* PRJ-09: orçamento aprovado → obra, já preenchida (só com o módulo Projetos) */}
+      {obraDoOrcamento.mostrar && (
+        <div className="card-padded" data-secao-gerar-obra>
+          <GerarObra
+            obra={obraDoOrcamento.obra} usuarios={obraDoOrcamento.usuarios}
+            podeCriar={obraDoOrcamento.podeCriar} podeVer={pode(u.permissoes, "projetos", "visualizar", u.role)}
+            inicial={{
+              titulo: orcamento.nome ?? "", descricao: null, clienteId: orcamento.clienteId,
+              clienteNome: orcamento.cliente.nomeFantasia || orcamento.cliente.nome, unidadeId: orcamento.unidadeId,
+              responsavelId: null, dataInicio: null, dataFim: null, valorFechado: Number(orcamento.totalGeral), orcamentoId: orcamento.id,
+            }}
           />
         </div>
       )}
