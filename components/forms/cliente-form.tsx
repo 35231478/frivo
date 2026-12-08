@@ -97,7 +97,7 @@ interface ClienteFormProps {
   conversasWhatsapp?: ConversaDoCliente[];
 }
 
-const IDS_ABAS = ["geral", "enderecos", "historico", "atendimento", "comunicacao", "portal", "documentos"];
+const IDS_ABAS = ["geral", "enderecos", "atendimento", "portal", "documentos", "historico", "comunicacao"];
 /** Links antigos (?aba=relacionamento): a aba virou o Histórico automático */
 const ABA_ANTIGA: Record<string, string> = { relacionamento: "historico" };
 
@@ -376,19 +376,19 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
   const qtdAnexos = isEditing ? (initialData!.anexos?.length ?? 0) : anexosNovos.length;
 
-  // Leva H: Dados · Locais · Histórico · Atendimento · Comunicação · Portal · Anexos. O que só existe depois
-  // de salvar (histórico, atendimento, comunicação) não aparece no cliente novo. O id "enderecos" fica (?aba= dos
-  // links antigos); o rótulo segue o vocabulário (docs/vocabulario.md).
+  // Anotação do Edione: Dados · Locais · Atendimento · Portal · Anexos · Histórico · Comunicação (Histórico e
+  // Comunicação entre as últimas). O que só existe depois de salvar (atendimento, histórico, comunicação) não aparece
+  // no cliente novo. O id "enderecos" fica (?aba= dos links antigos); o rótulo segue o vocabulário (docs/vocabulario.md).
   const ABAS = [
     { id: "geral", label: "Dados", icone: FileText },
     { id: "enderecos", label: "Locais", icone: MapPin },
-    ...(isEditing ? [
-      { id: "historico", label: "Histórico", icone: History },
-      { id: "atendimento", label: "Atendimento", icone: ClipboardList },
-      { id: "comunicacao", label: "Comunicação", icone: Send },
-    ] : []),
+    ...(isEditing ? [{ id: "atendimento", label: "Atendimento", icone: ClipboardList }] : []),
     { id: "portal", label: "Portal", icone: Headset },
     { id: "documentos", label: "Anexos", icone: Paperclip, badge: qtdAnexos },
+    ...(isEditing ? [
+      { id: "historico", label: "Histórico", icone: History },
+      { id: "comunicacao", label: "Comunicação", icone: Send },
+    ] : []),
   ];
 
   const salvar = handleSubmit((d) => onSubmit(d, false), onError);

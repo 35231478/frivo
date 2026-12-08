@@ -3,7 +3,7 @@
  * Leva H — Ficha do cliente profissional, na tela:
  *  - cabeçalho: voltar, nome e só os sinais que importam; "Inadimplente" só com atraso (link só para quem vê o
  *    contas a receber); o botão único "Novo ▾" na consulta; na edição, só Cancelar / Salvar;
- *  - abas Dados · Locais · Histórico · Atendimento · Comunicação · Portal · Anexos (links antigos de
+ *  - abas Dados · Locais · Atendimento · Portal · Anexos · Histórico · Comunicação (links antigos de
  *    "Relacionamento" abrem o Histórico);
  *  - histórico automático: carrega ao abrir a aba, filtra por tipo, agrupa por mês, diz quando não há nada;
  *  - endereço principal: o Consultar do CNPJ preenche só os campos vazios; o CEP completo busca a rua;
@@ -200,6 +200,33 @@ describe("abas e histórico automático", () => {
     rotas["GET /api/clientes/cl1/historico"] = { status: 500, corpo: {} };
     await montar({ initialData: CLIENTE, consulta: true, abaInicial: "historico" });
     expect($("[data-historico-erro]")).toBeTruthy();
+  });
+
+  it("período (anotação do Edione): De e Até refazem a busca; vazio no período mantém o filtro; Limpar volta ao todo", async () => {
+    rotas["GET /api/clientes/cl1/historico"] = { corpo: { eventos: EVENTOS } };
+    rotas["GET /api/clientes/cl1/historico?periodoDe=2026-12-01"] = { corpo: { eventos: [] } };
+    rotas["GET /api/clientes/cl1/historico?periodoDe=2026-11-01&periodoAte=2026-11-30"] = { corpo: { eventos: [EVENTOS[0]], maisAntigos: true, proximo: "2026-11-20T12:00:00.000Z" } };
+    await montar({ initialData: CLIENTE, consulta: true, abaInicial: "historico" });
+    expect($("[data-periodo-historico]")).toBeTruthy();
+    expect($("[data-periodo-limpar]")).toBeNull();
+
+    await digitar($("[data-periodo-de]"), "2026-12-01");
+    expect(chamadas.at(-1)!.url).toBe("/api/clientes/cl1/historico?periodoDe=2026-12-01");
+    expect(txt($("[data-historico-vazio-periodo]"))).toBe("Nada registrado neste período.");
+    expect($("[data-historico-vazio]")).toBeNull();
+    expect($("[data-periodo-historico]")).toBeTruthy();
+
+    await digitar($("[data-periodo-de]"), "2026-11-01");
+    await digitar($("[data-periodo-ate]"), "2026-11-30");
+    expect(chamadas.at(-1)!.url).toBe("/api/clientes/cl1/historico?periodoDe=2026-11-01&periodoAte=2026-11-30");
+    expect($$("[data-evento]").length).toBe(1);
+    // "Carregar mais" continua dentro do período
+    await clicar($("[data-carregar-mais]"));
+    expect(chamadas.at(-1)!.url).toBe("/api/clientes/cl1/historico?periodoDe=2026-11-01&periodoAte=2026-11-30&ate=2026-11-20T12%3A00%3A00.000Z");
+
+    await clicar($("[data-periodo-limpar]"));
+    expect(chamadas.at(-1)!.url).toBe("/api/clientes/cl1/historico");
+    expect($$("[data-evento]").length).toBe(4);
   });
 
   it("sem \"Registrar interação\" nem a aba Relacionamento", async () => {
