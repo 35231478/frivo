@@ -37,7 +37,9 @@ export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario", "fotosVei
 // a condensadora saiu do cliente, 5 fotos já no cadastro) — é do cadastro, não segura o serviço
 // Fotos do veículo pelo app: recusadas (ex.: o escritório cancelou o pedido, o veículo passou a outro responsável),
 // não seguram nada — são do cadastro do veículo, sempre sem OS (a despesa sem OS e o primeiro acesso seguem)
-export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "etiquetaLida", "corrigirEquipamento", "recado", "ligarExterna", "fotoExterna", "fotosVeiculo"]);
+// P-25 (g4-35): "Minha assinatura" recusada (ex.: o usuário não está ligado a um colaborador) também não — é do cadastro
+// do colaborador, sempre sem OS: a despesa sem OS, o primeiro acesso e as fotos do veículo que vierem depois seguem
+export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "etiquetaLida", "corrigirEquipamento", "recado", "ligarExterna", "fotoExterna", "fotosVeiculo", "minhaAssinatura"]);
 
 /**
  * Decisão D3 (varredura do chat) — o que NÃO marca o início de uma atividade agendada: "A caminho" e "Cheguei" (como
