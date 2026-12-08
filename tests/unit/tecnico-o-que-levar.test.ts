@@ -159,9 +159,9 @@ describe("O que levar — como o técnico lê", () => {
   });
 
   it("resumo do dia: singular e plural", () => {
-    expect(resumoDoQueLevar(1, 1)).toBe("1 material para 1 OS");
-    expect(resumoDoQueLevar(5, 3)).toBe("5 materiais para 3 OS");
-    expect(resumoDoQueLevar(2, 1)).toBe("2 materiais para 1 OS");
+    expect(resumoDoQueLevar(1, 1)).toBe("1 material · 1 OS");
+    expect(resumoDoQueLevar(5, 3)).toBe("5 materiais · 3 OS");
+    expect(resumoDoQueLevar(2, 1)).toBe("2 materiais · 1 OS");
   });
 });
 

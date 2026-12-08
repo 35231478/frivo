@@ -81,7 +81,7 @@ describe("as OS que podem perguntar", () => {
     expect(nomeDoLocalChegada(c("a"))).toBe("Loja Centro");
     expect(nomeDoLocalChegada(c("a", { unidade: null, local: { nome: "Galpão 3" } }))).toBe("Galpão 3");
     expect(nomeDoLocalChegada(c("a", { unidade: " ", local: null }))).toBe("Hospital");
-    expect(tituloChegada("Loja Centro")).toBe("Chegou a Loja Centro?");
+    expect(tituloChegada("Loja Centro")).toBe("Chegou em Loja Centro?");
   });
   it("'Agora não' vale para a atividade NAQUELE dia; o de ontem cai sozinho", () => {
     const r = recusar({ velha: "2026-11-11" }, "a1", "2026-11-12");

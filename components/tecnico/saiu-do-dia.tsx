@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarX2, Smartphone, X } from "lucide-react";
+import { X } from "lucide-react";
+import { Dica } from "@/components/ui/dica";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { horaBR } from "@/lib/fuso";
 import {
-  CHAVE_SAIDAS, dispensarSaida, juntarSaidas, textoOutroAparelho, textoSaida, type FaixasSaida, type SaidaDoDia,
+  CHAVE_SAIDAS, dicaOutroAparelho, dispensarSaida, juntarSaidas, textoOutroAparelho, textoSaida, type FaixasSaida, type SaidaDoDia,
 } from "@/lib/tecnico/saiu-do-dia";
 
 /**
@@ -37,8 +38,8 @@ export function FaixasSaiuDoDia({ hoje, novas }: { hoje: string; novas: SaidaDoD
   return (
     <div className="space-y-2" data-saiu-do-dia>
       {g.itens.map((s) => (
-        <div key={s.atividadeId} role="status" className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 flex items-center gap-3" data-saida={s.atividadeId} data-motivo-saida={s.motivo}>
-          <CalendarX2 className="w-5 h-5 text-ink-muted shrink-0" aria-hidden />
+        // Varredura g1-57: sem o ícone de enfeite (o X do "Entendi" é do botão)
+        <div key={s.atividadeId} role="status" className="rounded-card bg-surface-alt border border-surface-border pl-4 pr-1 py-1 flex items-center gap-3" data-saida={s.atividadeId} data-motivo-saida={s.motivo}>
           <p className="flex-1 min-w-0 text-sm font-semibold text-ink">{textoSaida(s)}</p>
           <button type="button" onClick={() => void entendi(s.atividadeId)} data-entendi-saida
             className="min-h-[44px] px-3 text-sm font-semibold text-ink inline-flex items-center gap-1 shrink-0"><X className="w-4 h-4" aria-hidden /> Entendi</button>
@@ -66,15 +67,15 @@ export function AvisoOutroAparelho({ outro }: { outro: { pendentes: number; em: 
     setVisto(outro!.em);
     await motor?.banco.gravar(CHAVE_VISTO, outro!.em).catch(() => {});
   }
+  const quando = (iso: string) => `${new Date(iso).toDateString() === new Date().toDateString() ? "hoje" : new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })} às ${horaBR(iso)}`;
+  // Varredura g1-57: aviso neutro (é informação, não falha), sem ícone e curto; o resto no (i)
   return (
-    <div role="alert" className="rounded-card bg-atrasado-claro border border-atrasado/30 p-3 space-y-2" data-outro-aparelho={outro.pendentes}>
-      <p className="flex items-start gap-2 text-sm text-atrasado-texto font-semibold">
-        <Smartphone className="w-5 h-5 shrink-0" aria-hidden />
-        <span>{textoOutroAparelho(outro, (iso) => `${new Date(iso).toDateString() === new Date().toDateString() ? "hoje" : new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })} às ${horaBR(iso)}`)}</span>
+    <div role="alert" className="rounded-card bg-surface-alt border border-surface-border pl-4 pr-1 py-1 flex items-center gap-2" data-outro-aparelho={outro.pendentes}>
+      <p className="flex-1 min-w-0 text-sm font-semibold text-ink" data-texto-outro-aparelho>
+        {textoOutroAparelho(outro)}{" "}
+        <Dica rotulo="Outro aparelho" lado="esquerda" texto={dicaOutroAparelho(outro, quando)} className="align-middle" />
       </p>
-      <div className="flex justify-end">
-        <button type="button" onClick={() => void entendi()} data-entendi-outro-aparelho className="min-h-[44px] px-3 text-sm font-semibold text-ink">Entendi</button>
-      </div>
+      <button type="button" onClick={() => void entendi()} data-entendi-outro-aparelho className="shrink-0 min-h-[44px] px-3 text-sm font-semibold text-ink inline-flex items-center gap-1"><X className="w-4 h-4" aria-hidden /> Entendi</button>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, RefreshCw, Trophy } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
@@ -41,14 +41,14 @@ export function DesempenhoTecnico() {
       if (!vivo) return;
       if (!r.ok || !d) { setErro("Não foi possível carregar o desempenho."); return; }
       setDados(d);
-    }).catch(() => { if (vivo) setErro("Sem conexão. O desempenho aparece quando o sinal voltar."); });
+    }).catch(() => { if (vivo) setErro("Sem sinal. O desempenho aparece quando o sinal voltar."); });
     return () => { vivo = false; };
   }, [mes, tentativa]);
 
   return (
     <div className="space-y-4" data-desempenho-tecnico data-mes={mes}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold text-ink leading-tight flex items-center gap-2"><Trophy className="w-5 h-5 text-acento" aria-hidden /> Desempenho</h1>
+        <h1 className="text-2xl font-bold text-ink leading-tight">Desempenho</h1>
         <SeletorDeMes mes={mes} aoMudar={setMes} max={mesAtual} />
       </div>
       {erro ? (
@@ -63,7 +63,7 @@ export function DesempenhoTecnico() {
         : !dados ? <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>
         : !dados.ficha ? (
           <p className="rounded-card border border-surface-border bg-white text-sm text-ink-muted px-4 py-8 text-center" data-nao-participa>
-            Sem desempenho para mostrar em {rotuloCompetencia(mes)}. Fale com o escritório se isso parecer errado.
+            Sem desempenho em {rotuloCompetencia(mes)}.
           </p>
         ) : <Ficha ficha={dados.ficha} />}
     </div>
@@ -92,7 +92,14 @@ function Ficha({ ficha }: { ficha: FichaDoColaborador }) {
           <SeloFaixa faixa={linha.faixa} escore={linha.escore} atingiuMeta={linha.atingiuMeta} />
         </div>
         <BarraEscore escore={linha.escore} meta={regra.metaMinima} className="[&_[data-escore]]:hidden" />
-        <p className="text-xs text-ink-muted">Meta mínima: {regra.metaMinima}% · {regra.faixas.map((f) => `${f.nome} ${f.minimo}%`).join(" · ")}</p>
+        {/* Varredura g1-56: a meta e as faixas em lista, uma por linha (antes, uma corrente de "·") */}
+        <ul className="text-xs text-ink-muted divide-y divide-surface-border" data-faixas-desempenho>
+          {[{ nome: "Meta mínima", minimo: regra.metaMinima }, ...regra.faixas].map((f) => (
+            <li key={f.nome} className="flex items-baseline justify-between gap-3 py-1" data-faixa-desempenho={f.nome}>
+              <span>{f.nome}</span><span className="font-semibold text-ink tabular-nums">{f.minimo}%</span>
+            </li>
+          ))}
+        </ul>
         <div className="grid grid-cols-2 gap-3 pt-1">
           <div className="rounded-lg bg-surface-alt px-3 py-2">
             <p className="text-xs text-ink-muted">Posição no perfil {ficha.perfil.nome}</p>

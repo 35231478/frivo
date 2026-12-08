@@ -22,7 +22,7 @@ import { registrarVoltar } from "@/components/ui/camadas";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { cn } from "@/lib/utils";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
-import { CARTAO, GrupoApp, PILHA, TITULO_TELA, TopoSubtela } from "@/components/tecnico/grade";
+import { BOTAO_PRINCIPAL, BOTAO_SECUNDARIO, CARTAO, GrupoApp, PILHA, TITULO_TELA, TopoSubtela } from "@/components/tecnico/grade";
 import { MinhaAssinatura } from "@/components/tecnico/minha-assinatura";
 import { DadosPagamentoApp } from "@/components/tecnico/dados-pagamento-app";
 import { leituraDoAparelho } from "@/components/tecnico/simultaneas";
@@ -37,7 +37,7 @@ import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import {
   AVISO_MIN, CHAVE_PRIMEIRO_ACESSO, PORQUE_PASSO, PRIMEIRO_ACESSO_VAZIO, REGRAS_PRIMEIRO_ACESSO_PADRAO, ROTULO_ITEM, ROTULO_SITUACAO, TITULO_PASSO,
-  linhasLgpd, listaPrimeiroAcesso, mensagemAoEscritorio, passosDoGuia, resumoDoPerfil, situacaoDaPermissao, situacaoDasNotificacoes, textoLgpd, versaoLgpd,
+  linhasLgpd, listaPrimeiroAcesso, mensagemAoEscritorio, MSG_SEM_PIX, passosDoGuia, resumoDoPerfil, situacaoDaPermissao, situacaoDasNotificacoes, textoLgpd, versaoLgpd,
   type EntradaLgpd, type GuardadoPrimeiroAcesso, type ItemNaLista, type ItemPrimeiroAcesso, type PrimeiroAcessoServidor, type RegrasPrimeiroAcesso,
   type SituacaoItem,
 } from "@/lib/tecnico/primeiro-acesso";
@@ -192,12 +192,16 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
   }), [usuario.empresaNome, config, srv.pixAplica, regras.textoLgpd]);
   const versao = useMemo(() => versaoLgpd(textoLgpd(entradaLgpd)), [entradaLgpd]);
 
-  const registrar = useCallback(async (r: { item: "DADOS" | "PIX" | "LGPD"; resultado: "CONFERIDO" | "AVISOU" | "CIENTE"; versao?: string; texto?: string }) => {
+  const registrar = useCallback(async (r: {
+    item: "DADOS" | "PIX" | "LGPD"; resultado: "CONFERIDO" | "AVISOU" | "CIENTE"; versao?: string; texto?: string;
+    /** O recado pronto (sem o "Conferi... e preciso de correção:" na frente): o do Pix sem dados (MSG_SEM_PIX) */
+    mensagem?: string;
+  }) => {
     if (!motor) return MSG_SEM_ESPACO;
     try {
       await motor.registrar([
         // "Avisar o escritório": a mensagem vai na conversa do técnico com o escritório (sem OS), pela fila de sempre
-        ...(r.resultado === "AVISOU" && r.item !== "LGPD" ? [{ tipo: "comentario" as const, atividadeId: SEM_OS, dados: { clientId: novoClientId(), texto: mensagemAoEscritorio(r.item, r.texto ?? "") } }] : []),
+        ...(r.resultado === "AVISOU" && r.item !== "LGPD" ? [{ tipo: "comentario" as const, atividadeId: SEM_OS, dados: { clientId: novoClientId(), texto: r.mensagem ?? mensagemAoEscritorio(r.item, r.texto ?? "") } }] : []),
         { tipo: "primeiroAcesso" as const, atividadeId: SEM_OS, dados: { clientId: novoClientId(), item: r.item, resultado: r.resultado, ...(r.versao && { versao: r.versao }), ...(r.texto && { texto: r.texto }) } },
       ]);
     } catch {
@@ -251,8 +255,6 @@ const ICONE: Record<ItemPrimeiroAcesso, LucideIcon> = {
 /** Os passos que precisam do servidor na hora (sem sinal, o obrigatório pode ficar para depois) */
 const PRECISA_DE_SINAL: ReadonlySet<ItemPrimeiroAcesso> = new Set(["dados", "assinatura", "pix", "foto", "notificacoes"]);
 
-const BOTAO_PRINCIPAL = "w-full rounded-card bg-acento text-white min-h-[48px] py-3 text-base font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50 touch-target";
-const BOTAO_SECUNDARIO = "w-full rounded-card border border-surface-border bg-white text-ink min-h-[48px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 touch-target";
 const BOTAO_DISCRETO = "w-full min-h-[44px] text-sm font-semibold text-ink-muted inline-flex items-center justify-center touch-target";
 
 function useOnline(): boolean {
@@ -296,7 +298,7 @@ export function GuiaPrimeiroAcesso({ rodape }: { rodape?: React.ReactNode }) {
       </div>
       <h1 className={cn(TITULO_TELA, "flex items-center gap-2")} data-titulo-passo>
         {TITULO_PASSO[atual.item]}
-        <Dica texto={PORQUE_PASSO[atual.item]} rotulo={TITULO_PASSO[atual.item]} lado="esquerda" />
+        <Dica texto={porqueDoPasso(atual.item, atual.situacao)} rotulo={TITULO_PASSO[atual.item]} lado="esquerda" />
       </h1>
       <PassoPrimeiroAcesso key={atual.item} item={atual.item} situacao={atual.situacao} aoFalhar={() => setFalhou(atual.item)} />
       {atual.modo === "RECOMENDADO" && (
@@ -390,11 +392,11 @@ function PassoConferir({ item, situacao, aoFalhar }: { item: "DADOS" | "PIX"; si
     return () => { vivo = false; };
   }, [item, tentativa]);
 
-  async function gravar(resultado: "CONFERIDO" | "AVISOU") {
+  async function gravar(resultado: "CONFERIDO" | "AVISOU", pronto?: string) {
     if (!pa) return;
-    if (resultado === "AVISOU" && texto.trim().length < AVISO_MIN) { setMsg("Escreva o que precisa ser corrigido."); return; }
+    if (resultado === "AVISOU" && !pronto && texto.trim().length < AVISO_MIN) { setMsg("Escreva o que precisa ser corrigido."); return; }
     setGravando(true); setMsg(null);
-    const e = await pa.registrar({ item, resultado, ...(resultado === "AVISOU" && { texto: texto.trim() }) });
+    const e = await pa.registrar({ item, resultado, ...(resultado === "AVISOU" && (pronto ? { texto: pronto, mensagem: pronto } : { texto: texto.trim() })) });
     setGravando(false);
     if (e) { setMsg(e); return; }
     setAvisando(false); setTexto("");
@@ -429,7 +431,12 @@ function PassoConferir({ item, situacao, aoFalhar }: { item: "DADOS" | "PIX"; si
           {!semDadosPix && (
             <button type="button" onClick={() => void gravar("CONFERIDO")} disabled={gravando} className={BOTAO_PRINCIPAL} data-esta-certo>Está tudo certo</button>
           )}
-          <button type="button" onClick={() => setAvisando(true)} className={semDadosPix ? BOTAO_PRINCIPAL : BOTAO_SECUNDARIO} data-avisar-escritorio>Avisar o escritório</button>
+          {/* Varredura g1-33: sem dados de Pix, o recado já é sabido: envia na hora, sem o campo para digitar */}
+          <button type="button" onClick={() => (semDadosPix ? void gravar("AVISOU", MSG_SEM_PIX) : setAvisando(true))} disabled={gravando}
+            className={semDadosPix ? BOTAO_PRINCIPAL : BOTAO_SECUNDARIO} data-avisar-escritorio>
+            {semDadosPix && gravando && <Loader2 className="w-5 h-5 animate-spin" aria-hidden />}
+            Avisar o escritório
+          </button>
         </div>
       )}
       {avisando && (
@@ -454,7 +461,8 @@ function PassoConferir({ item, situacao, aoFalhar }: { item: "DADOS" | "PIX"; si
 function PassoSenha({ situacao }: { situacao: SituacaoItem }) {
   return (
     <div className={PILHA} data-passo-senha>
-      {situacao === "feito" ? <Feito texto="Senha própria em uso" /> : <p className="text-sm font-semibold text-atencao-texto">Troca da senha pendente</p>}
+      {/* Varredura g1-35: a situação "falta" neutra, como nos outros passos (âmbar é só prazo e Atenção) */}
+      {situacao === "feito" ? <Feito texto="Senha própria em uso" /> : <p className="text-sm font-semibold text-ink" data-senha-pendente>Troca da senha pendente</p>}
       <button type="button" onClick={() => irPara({ ver: "perfil", sec: "dados" })} className={BOTAO_SECUNDARIO} data-trocar-senha>Trocar a senha em Meus dados</button>
     </div>
   );
@@ -567,15 +575,24 @@ function PassoNotificacoes({ aoFalhar }: { aoFalhar?: () => void }) {
   );
 }
 
-/** Instalar na tela inicial: o pedido do navegador quando ele oferece; no iPhone, o caminho do Safari (na ajuda) */
+/** Como instalar neste aparelho: no iPhone, o caminho do Safari; nos outros, o menu do navegador */
+const comoInstalar = () => (iphone() ? TEXTO_PASSO["instalar-iphone"] : "No menu do navegador (os três pontos), toque em Instalar app ou Adicionar à tela inicial.");
+
+/**
+ * O (i) do título do passo: o porquê. Varredura g1-34: no Instalar ainda não feito, o "como instalar" vai junto, no
+ * mesmo (i) (antes era um segundo (i) na linha da situação).
+ */
+function porqueDoPasso(item: ItemPrimeiroAcesso, situacao: SituacaoItem): string {
+  return item === "instalar" && situacao !== "feito" ? `${PORQUE_PASSO.instalar} ${comoInstalar()}` : PORQUE_PASSO[item];
+}
+
+/** Instalar na tela inicial: o pedido do navegador quando ele oferece; o caminho (Safari ou menu) no (i) do título */
 function PassoInstalar({ situacao }: { situacao: SituacaoItem }) {
   const pa = usePrimeiroAcesso();
   if (!pa) return null;
-  const noIphone = iphone();
   return (
     <div className={PILHA} data-passo-instalar>
-      <LinhaSituacao rotulo="Tela inicial" situacao={situacao} texto={situacao === "feito" ? "Instalado" : "Não instalado"}
-        dica={situacao !== "feito" ? { rotulo: "Como instalar", texto: noIphone ? TEXTO_PASSO["instalar-iphone"] : "No menu do navegador (os três pontos), toque em Instalar app ou Adicionar à tela inicial." } : null} />
+      <LinhaSituacao rotulo="Tela inicial" situacao={situacao} texto={situacao === "feito" ? "Instalado" : "Não instalado"} />
       {situacao !== "feito" && pa.instalar && <button type="button" onClick={() => void pa.instalar?.()} className={BOTAO_PRINCIPAL} data-instalar-app>Instalar</button>}
     </div>
   );
@@ -647,7 +664,7 @@ export function TopoPrimeiroAcesso({ onVoltar }: { onVoltar: () => void }) {
   if (!pa || !aberto) return <TopoSubtela voltar="Perfil" onVoltar={onVoltar} titulo={ROTULO_SECAO_PERFIL} />;
   return (
     <TopoSubtela voltar={ROTULO_SECAO_PERFIL} onVoltar={() => pa.abrirPasso(null)} titulo={TITULO_PASSO[aberto]}
-      extra={<Dica texto={PORQUE_PASSO[aberto]} rotulo={TITULO_PASSO[aberto]} lado="esquerda" />} />
+      extra={<Dica texto={porqueDoPasso(aberto, pa.lista?.find((i) => i.item === aberto)?.situacao ?? "falta")} rotulo={TITULO_PASSO[aberto]} lado="esquerda" />} />
   );
 }
 const ROTULO_SECAO_PERFIL = "Primeiro acesso";

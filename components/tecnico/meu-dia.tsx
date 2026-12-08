@@ -23,10 +23,12 @@ import type { MotorSync } from "@/lib/tecnico/offline/motor";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { guardadoDoRetrato, situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
 import { BotaoQrEquipamento } from "@/components/tecnico/qr-equipamento";
-import { AvisosDoDia, type DadosAndamento } from "@/components/tecnico/andamento";
+import { AvisosDoDia, andamentoDoCartao, type DadosAndamento } from "@/components/tecnico/andamento";
+import { duracaoTexto } from "@/lib/tecnico/andamento";
 import { useComentariosNovos } from "@/components/tecnico/comentarios";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
 import { CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
+import { Dica } from "@/components/ui/dica";
 import { chaveDiaBR, diaCivilDeChave, diasAteDiaCivil, horaBR } from "@/lib/fuso";
 import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
 import { EVENTO_DIA_GUARDADO } from "@/lib/tecnico/chegada-gps";
@@ -76,7 +78,8 @@ export function DetalhesServico({ c, seVazio }: { c: CartaoTela; /** Texto quand
     <div className="space-y-3" data-detalhes-servico>
       {descricao && (
         <div>
-          <h4 className={titulo}>{c.chamado ? "O que o cliente pediu" : "Descrição do serviço"}</h4>
+          {/* Varredura g1-10: os mesmos rótulos da tela da OS (os-moldura): "Problema relatado" / "O que fazer" */}
+          <h4 className={titulo}>{c.chamado ? "Problema relatado" : "O que fazer"}</h4>
           <p className="text-sm text-ink whitespace-pre-line break-words" data-descricao>{descricao}</p>
         </div>
       )}
@@ -100,13 +103,13 @@ const ROTULO_DETALHE = "text-xs font-semibold text-ink-muted";
  * local (unidade e endereço), o contato (ligar) e os equipamentos (nome, TAG e ambiente; do retrato guardado no
  * aparelho — sem ele, a contagem). Respeita "Exibir dados do cliente" e "Exibir contatos do cliente".
  */
-export function DetalhesNaLinha({ c, equipamentos }: { c: CartaoTela; equipamentos?: { id: string; titulo: string; tag: string | null; local: string | null }[] }) {
+export function DetalhesNaLinha({ c, equipamentos }: { c: CartaoTela; equipamentos?: Guardado["listaEquipamentos"] }) {
   const { config } = useTecnico();
   const verDados = config.exibirDadosCliente;
   const tel = config.exibirContatosCliente ? linkTelefone(c.telefone) : null;
   return (
     <div className="pl-[76px] pr-4 pb-3 space-y-3 text-sm" data-detalhes-linha={c.atividadeId}>
-      <DetalhesServico c={c} seVazio="Sem descrição nem orientação do escritório" />
+      <DetalhesServico c={c} seVazio="Sem descrição" />
       {verDados && (c.unidade || c.endereco) && (
         <section data-detalhe-local>
           <h4 className={ROTULO_DETALHE}>Local</h4>
@@ -124,11 +127,12 @@ export function DetalhesNaLinha({ c, equipamentos }: { c: CartaoTela; equipament
         <section data-detalhe-equipamentos>
           <h4 className={ROTULO_DETALHE}>Equipamentos</h4>
           {equipamentos?.length
-            ? <ul className="space-y-0.5">{equipamentos.map((e) => (
-              <li key={e.id} className="flex flex-wrap gap-x-2 text-ink" data-equip-linha-detalhe={e.id}>
-                <span className="break-words">{semTravessao(e.titulo)}</span>
-                {e.tag && <>{" "}<span className="font-semibold">TAG {e.tag}</span></>}
-                {e.local && <>{" "}<span className="text-ink-muted">{e.local}</span></>}
+            // Varredura g1-12: a mesma linha da lista da OS (lib/tecnico/equipamento-na-lista): a sala e, embaixo, o tipo, a
+            // marca e o QR (sem QR, a TAG), sem repetir a sala
+            ? <ul className="space-y-1">{equipamentos.map((e) => (
+              <li key={e.id} className="text-ink leading-snug" data-equip-linha-detalhe={e.id}>
+                <span className="block font-semibold break-words" data-sala-detalhe>{e.sala}</span>
+                {e.curto && <span className="block text-ink-muted break-words" data-ident-detalhe>{e.curto}</span>}
               </li>
             ))}</ul>
             : <p className="text-ink">{textoEquipamentos(c.equipamentos)}</p>}
@@ -144,16 +148,20 @@ export function DetalhesNaLinha({ c, equipamentos }: { c: CartaoTela; equipament
  * "Cheguei"). A PRÓXIMA OS se destaca pelo peso do texto e traz o "Cheguei" (a ação principal, a única na cor do
  * Frivo) e o "A caminho" ao lado — a mesma ordem do rodapé da OS (C1, auditoria 05/12).
  */
-export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoisDeChegar, comentariosNovos = 0 }: {
+export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoisDeChegar, comentariosNovos = 0, andamento }: {
   c: CartaoTela; fila: OperacaoFila[]; mostrarDia?: boolean; /** A primeira OS do dia ainda por concluir */ proxima?: boolean;
   depoisDeChegar?: { e?: string | null; inc?: string | null }; comentariosNovos?: number;
   guardado?: Guardado | null; listaEm?: number | null;
+  /** Varredura g1-01: o limite da empresa — a OS esquecida em andamento mostra há quanto tempo no estado ("há 5 h") */
+  andamento?: DadosAndamento | null;
 }) {
   const { config } = useTecnico();
   const agora = useAgora();
-  const { status, aEnviar, estado, entra, aCaminho, chegou } = situacaoDoCartao(c, fila, { guardado, listaEm, agora });
+  const { status, estado, entra, aCaminho, chegou } = situacaoDoCartao(c, fila, { guardado, listaEm, agora });
   const { chegar, aCaminho: aCaminhoAgora, tocando, futuro } = useAcoesDeChegada(c, depoisDeChegar);
   const pausa = status === "EM_ANDAMENTO" ? pausaDoCartao(c.atividadeId, c.pausa, fila) : null;
+  const esquecida = !pausa ? andamentoDoCartao(c, fila, andamento, agora) : null;
+  const tempoEsquecida = esquecida?.alerta ? `há ${duracaoTexto(esquecida.minutos)}` : null;
   const est = estadoDaLinha({ estado, status, pausada: !!pausa, prazo: c.prazo, agora });
   const prazo = prazoParaOTecnico({ statusAtividade: status, prazo: c.prazo }, new Date(agora));
   // "Exibir dados do cliente" desligado: sem nome, unidade, endereço nem rota (lib/tecnico/cartao)
@@ -182,7 +190,7 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
   if (materiais) extras.push({ chave: "materiais", texto: materiais === 1 ? "1 material" : `${materiais} materiais`, dados: { "data-materiais-cartao": materiais } });
   // (na próxima OS, o porquê inteiro fica junto do "Cheguei", logo abaixo; no dia futuro não há "Cheguei": fica aqui)
   if (c.aguardandoPedido && !entra && (!proxima || futuro)) extras.push({ chave: "pedido", texto: "Aguardando pedido", forte: true, dados: { "data-linha-aguardando-pedido": 1 } });
-  if (aEnviar > 0) extras.push({ chave: "enviar", texto: `${aEnviar} a enviar`, dados: { "data-a-enviar": aEnviar } });
+  // Varredura g1-19: o "N a enviar" saiu da linha (o indicador do topo já conta o que está no aparelho)
   if (comentariosNovos > 0) extras.push({ chave: "coment", texto: comentariosNovos === 1 ? "1 comentário novo" : `${comentariosNovos} comentários novos`, forte: true, dados: { "data-cartao-comentarios": comentariosNovos } });
   // Os ícones de ação ficam no canto de cima, ao lado do nome e do endereço; as linhas de baixo usam a largura toda
   const icones = 1 + (entra && !encerrada ? 1 : 0) + (rota || (semEndereco && !encerrada) ? 1 : 0);
@@ -209,8 +217,8 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
             {/* O estado com o ponto (A18: verde pulsando só com o cronômetro correndo; pausada em cinza, com o motivo),
                 o prazo e a urgência na MESMA linha; o nº da OS à direita, discreto, e é ele que desce quando não cabe */}
             <span className="flex flex-wrap items-baseline gap-x-3 text-xs" data-estado-linha>
-              <PontoEstado tom={est.tom} rotulo={est.rotulo} pulsa={est.pulsa} detalhe={pausa?.motivo} className="whitespace-nowrap self-center" data-status={status}
-                data-pausa-linha={pausa?.motivo} />
+              <PontoEstado tom={est.tom} rotulo={est.rotulo} pulsa={est.pulsa} detalhe={pausa?.motivo ?? tempoEsquecida} className="whitespace-nowrap self-center" data-status={status}
+                data-pausa-linha={pausa?.motivo} data-tempo-andamento={tempoEsquecida ?? undefined} />
               {extras.map((x) => <span key={x.chave} className={cn("whitespace-nowrap", x.forte ? "font-semibold" : "", x.classe ?? (x.forte ? "text-ink" : "text-ink-muted"))} {...x.dados}>{x.texto}</span>)}
               <span className="ml-auto shrink-0 text-ink-subtle tabular-nums" data-os-linha>{c.osNumero}</span>
             </span>
@@ -293,6 +301,16 @@ function useGuardados(ids: string[]): Map<string, Guardado> {
   return guardados;
 }
 
+/** Varredura g1-50: o porquê do "não está ligado a um técnico ativo" (o único aviso das listas), no (i) */
+export const PORQUE_SEM_TECNICO = "O app liga o login ao técnico pelo mesmo e-mail no cadastro de Colaboradores. O escritório confere esse cadastro.";
+function AvisoDaLista({ aviso, ...dados }: { aviso: string } & Record<`data-${string}`, string | boolean | undefined>) {
+  return (
+    <p className="rounded-card bg-surface-alt border border-surface-border p-4 text-sm text-ink" {...dados}>
+      {aviso}{" "}<Dica rotulo="Por quê" lado="esquerda" texto={PORQUE_SEM_TECNICO} />
+    </p>
+  );
+}
+
 interface RespostaMeuDia {
   tecnico: { id: string; nome: string } | null; aviso?: string; dia: string | null; atividades: CartaoTela[]; anteriores: CartaoTela[];
   /** Atividade esquecida em andamento: limite da empresa e jornada (ausente em listas antigas) */
@@ -304,7 +322,11 @@ interface RespostaMeuDia {
   /** Fotos do veículo pelo app: os pedidos abertos do escritório ("Pedir fotos ao responsável"); ausente em listas antigas */
   pedidosFotos?: PedidoFotosApp[];
 }
-interface RespostaAgenda { tecnico: { id: string; nome: string } | null; aviso?: string; dias: { dia: string; atividades: CartaoTela[] }[] }
+interface RespostaAgenda {
+  tecnico: { id: string; nome: string } | null; aviso?: string; dias: { dia: string; atividades: CartaoTela[] }[];
+  /** Varredura g1-13: as em andamento de outro dia, as mesmas "Começadas antes" do Meu dia (ausente em listas antigas) */
+  anteriores?: CartaoTela[];
+}
 
 function useFila() {
   const { motor, estado } = useTecnico();
@@ -371,12 +393,18 @@ export function barraDoDia(atividades: CartaoTela[], fila: OperacaoFila[], guard
   return completa ? dia : { ...dia, mostrar: false };
 }
 
-/** Resumo do dia para o cabeçalho: quantas OS e quantas já concluídas (contando o que ele gravou no aparelho). */
-export function resumoDoDia(atividades: CartaoTela[], fila: OperacaoFila[]) {
-  const total = atividades.length;
-  const concluidas = atividades.filter((c) => situacaoLocal(c, fila).status === "CONCLUIDA").length;
+/**
+ * Resumo do dia para o cabeçalho: quantas OS e quantas já concluídas (contando o que ele gravou no aparelho).
+ * Varredura g1-03: `anteriores` (as "Começadas antes", em andamento de outro dia) entram no contador — a lista mostra
+ * as duas, e o "3 OS" contava só as de hoje. A "próxima" continua sendo só das de hoje.
+ */
+export function resumoDoDia(atividades: CartaoTela[], fila: OperacaoFila[], anteriores: CartaoTela[] = []) {
+  const todas = [...anteriores, ...atividades];
+  const total = todas.length;
+  const concluidas = todas.filter((c) => situacaoLocal(c, fila).status === "CONCLUIDA").length;
   // C4 (auditoria 05/12): a cancelada (a cópia do aparelho já diz CANCELADA) também não é a "próxima" — como na
-  // "Próxima parada" (lib/tecnico/conclusao-os)
+  // "Próxima parada" (lib/tecnico/conclusao-os). Varredura g1-04 (tirar a próxima com outra OS em andamento) vira
+  // proposta: tiraria o "Cheguei" da linha da próxima OS, um passo a mais para quem deixou uma OS em andamento
   const proxima = atividades.find((c) => !["CONCLUIDA", "CANCELADA"].includes(situacaoLocal(c, fila).status))?.atividadeId ?? null;
   return { total, concluidas, proxima };
 }
@@ -438,7 +466,7 @@ export function MeuDia() {
   const d = r?.dados;
   const guardados = useGuardados([...(d?.anteriores ?? []), ...(d?.atividades ?? [])].map((c) => c.atividadeId));
   const comentarios = useComentariosNovos([...(d?.anteriores ?? []), ...(d?.atividades ?? [])]);
-  const resumo = resumoDoDia(d?.atividades ?? [], fila);
+  const resumo = resumoDoDia(d?.atividades ?? [], fila, d?.anteriores ?? []);
   const contador = d && d.tecnico ? contadorDoDia(resumo.total, resumo.concluidas) : null;
   const barra = barraDoDia(d?.atividades ?? [], fila, guardados, r?.baixadoEm ?? null);
   const pct = Math.round(barra.fracao * 100);
@@ -453,12 +481,11 @@ export function MeuDia() {
           <h1 className="text-xl font-bold text-ink leading-tight" data-data-dia>{dataCurtaBR()}</h1>
           {contador && <p className="text-sm font-semibold text-ink tabular-nums" data-resumo-dia>{contador}</p>}
         </div>
+        {/* Varredura g1-03/g1-18: só a barra (o "%" ao lado media outra coisa que o contador), na cor do Frivo como a do
+            primeiro acesso (o verde é de Normal/feito) */}
         {barra.mostrar && (
-          <div className="flex items-center gap-2">
-            <div className="h-1.5 flex-1 rounded-full bg-surface-linha overflow-hidden" role="progressbar" aria-label="Andamento das OS de hoje" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} data-progresso-dia={pct}>
-              <div className="h-full bg-success-600 rounded-full transition-all" style={{ width: `${pct}%` }} />
-            </div>
-            <span className="shrink-0 text-xs font-semibold text-ink-muted tabular-nums" data-progresso-dia-numero>{pct}%</span>
+          <div className="h-1.5 rounded-full bg-surface-linha overflow-hidden" role="progressbar" aria-label="Andamento das OS de hoje" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} data-progresso-dia={pct}>
+            <div className="h-full bg-acento rounded-full transition-all" style={{ width: `${pct}%` }} />
           </div>
         )}
         <AvisoAparelho baixadoEm={r?.baixadoEm ?? null} doAparelho={r?.doAparelho} onAtualizar={carregar} atualizando={atualizando} />
@@ -466,7 +493,7 @@ export function MeuDia() {
 
       {!r && <div className={cn(CARTAO, "h-72 animate-pulse")} data-carregando aria-busy="true" />}
       {r && !d && <SemNadaGuardado oQue="o seu dia" erro={r.erro} semSinal={motor?.atual.situacao === "offline"} onTentar={carregar} atualizando={atualizando} />}
-      {d?.aviso && <p className="rounded-card bg-surface-alt border border-surface-border p-4 text-sm text-ink" data-aviso>{d.aviso}</p>}
+      {d?.aviso && <AvisoDaLista aviso={d.aviso} data-aviso />}
 
       {/* D11: o outro aparelho ainda tem gravação sem enviar · D9: o que o escritório tirou do dia (até "Entendi") */}
       {d && d.tecnico && <AvisoOutroAparelho outro={r?.doAparelho ? null : d.outroAparelho} />}
@@ -475,7 +502,7 @@ export function MeuDia() {
       {/* D8: nos primeiros dias neste aparelho, o cartão único "Instale o app e ative as notificações" */}
       {d && d.tecnico && <CartaoPrimeirosDias />}
 
-      {/* Atividade esquecida em andamento: um toque abre a OS para concluir */}
+      {/* Atividade esquecida em andamento: uma linha só (com uma OS, o toque abre a OS para concluir) */}
       {d && <AvisosDoDia cartoes={[...d.anteriores, ...d.atividades]} fila={fila} andamento={d.andamento} />}
 
       {/* Os atalhos do dia, numa linha (cada um some com a opção da empresa desligada):
@@ -498,7 +525,7 @@ export function MeuDia() {
         <section className="space-y-1.5">
           <h2 className={TITULO_GRUPO}>Começadas antes</h2>
           <ul className={LISTA_OS}>
-            {d.anteriores.map((c) => <LinhaOs key={c.atividadeId} c={c} fila={fila} mostrarDia guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} comentariosNovos={comentarios.get(c.atividadeId)} />)}
+            {d.anteriores.map((c) => <LinhaOs key={c.atividadeId} c={c} fila={fila} mostrarDia guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} comentariosNovos={comentarios.get(c.atividadeId)} andamento={d.andamento} />)}
           </ul>
         </section>
       )}
@@ -506,7 +533,7 @@ export function MeuDia() {
         <section className="space-y-1.5">
           {d.anteriores.length > 0 && <h2 className={TITULO_GRUPO}>Hoje</h2>}
           <ul className={LISTA_OS}>
-            {d.atividades.map((c) => <LinhaOs key={c.atividadeId} c={c} fila={fila} proxima={c.atividadeId === resumo.proxima} guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} comentariosNovos={comentarios.get(c.atividadeId)} />)}
+            {d.atividades.map((c) => <LinhaOs key={c.atividadeId} c={c} fila={fila} proxima={c.atividadeId === resumo.proxima} guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} comentariosNovos={comentarios.get(c.atividadeId)} andamento={d.andamento} />)}
           </ul>
         </section>
       )}
@@ -548,8 +575,9 @@ export function Agenda() {
   // A9 (auditoria 05/12): os mesmos gatilhos do Meu dia — a Agenda não ficava com a lista velha quando o sinal voltava
   useAtualizarAoVoltar(carregar);
   const d = r?.dados;
-  const guardados = useGuardados((d?.dias ?? []).flatMap((g) => g.atividades.map((c) => c.atividadeId)));
-  const comentarios = useComentariosNovos((d?.dias ?? []).flatMap((g) => g.atividades));
+  const anteriores = d?.anteriores ?? [];
+  const guardados = useGuardados([...anteriores, ...(d?.dias ?? []).flatMap((g) => g.atividades)].map((c) => c.atividadeId));
+  const comentarios = useComentariosNovos([...anteriores, ...(d?.dias ?? []).flatMap((g) => g.atividades)]);
   useRestaurarRolagem(!!r);
   return (
     <div className="space-y-3" data-vista="agenda">
@@ -563,9 +591,22 @@ export function Agenda() {
       {!r && <div className={cn(CARTAO, "h-72 animate-pulse")} data-carregando aria-busy="true" />}
       {/* A9: sem sinal (ou erro do servidor) e nada guardado — antes, a tela ficava em branco */}
       {r && !d && <SemNadaGuardado oQue="a sua agenda" erro={r.erro} semSinal={motor?.atual.situacao === "offline"} onTentar={carregar} atualizando={atualizando} />}
-      {d?.aviso && <p className="rounded-card bg-surface-alt border border-surface-border p-4 text-sm text-ink">{d.aviso}</p>}
-      {d && d.tecnico && !d.dias.length && (
-        <p className={cn(CARTAO, "px-4 py-3 min-h-[56px] flex items-center text-sm font-semibold text-ink")} data-agenda-vazia>Nenhuma OS nos próximos 14 dias</p>
+      {d?.aviso && <AvisoDaLista aviso={d.aviso} data-aviso-agenda />}
+      {/* Varredura g1-13: as em andamento de outro dia, no topo — o mesmo grupo do Meu dia (antes sumiam da Agenda) */}
+      {anteriores.length > 0 && (
+        <section className="space-y-1.5" data-agenda-anteriores>
+          <h2 className={cn(TITULO_GRUPO, "flex items-baseline gap-2")}>
+            <span>Começadas antes</span>
+            <span className="ml-auto tabular-nums" data-contador-dia>{anteriores.length} OS</span>
+          </h2>
+          <ul className={LISTA_OS}>
+            {anteriores.map((c) => <LinhaOs key={c.atividadeId} c={c} fila={fila} mostrarDia guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} comentariosNovos={comentarios.get(c.atividadeId)} />)}
+          </ul>
+        </section>
+      )}
+      {/* Varredura g1-14: o cabeçalho já diz "Agenda" e "14 dias" */}
+      {d && d.tecnico && !d.dias.length && !anteriores.length && (
+        <p className={cn(CARTAO, "px-4 py-3 min-h-[56px] flex items-center text-sm font-semibold text-ink")} data-agenda-vazia>Nenhuma OS agendada</p>
       )}
       {d?.dias.map((g) => {
         const n = nomeDia(g.dia);

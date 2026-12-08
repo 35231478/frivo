@@ -80,6 +80,21 @@ export function textoAlerta(s: SituacaoAndamento): string | null {
   return `Em andamento há ${duracaoTexto(s.minutos)}.`;
 }
 
+/**
+ * Varredura g1-01 (07/12): no Meu dia, UMA linha acima das listas no lugar de um cartão por OS (a OS já está na lista,
+ * com o tempo no estado da linha). "2 OS em andamento de outro dia", "Expediente encerrado: 1 OS em andamento",
+ * "1 OS em andamento há mais de 4 h"; motivos diferentes juntos: "3 OS em andamento há muito tempo". Sem alerta: null.
+ */
+export function textoAvisoDoDia(motivos: readonly MotivoAlerta[], limite: number): string | null {
+  const n = motivos.length;
+  if (!n) return null;
+  const um = motivos.every((m) => m === motivos[0]) ? motivos[0] : null;
+  if (um === "outro-dia") return `${n} OS em andamento de outro dia`;
+  if (um === "fim-do-dia") return `Expediente encerrado: ${n} OS em andamento`;
+  if (um === "limite") return `${n} OS em andamento há mais de ${limiteHoras(limite)} h`;
+  return `${n} OS em andamento há muito tempo`;
+}
+
 /* ───────── conclusão com tempo suspeito ───────── */
 
 /** Concluir agora é suspeito? Passou do limite de horas desde o início, ou virou o dia. */

@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { CARTAO } from "@/components/tecnico/grade";
 import { appInstalado, ativarNesteAparelho, estadoDoAparelho, type EstadoPush } from "@/lib/push";
-import { CHAVE_PRIMEIROS_DIAS, passoPrimeirosDias, TEXTO_PASSO, type GuardadoPrimeirosDias, type PassoPrimeirosDias } from "@/lib/tecnico/primeiros-dias";
+import { Dica } from "@/components/ui/dica";
+import { CHAVE_PRIMEIROS_DIAS, passoPrimeirosDias, PORQUE_PASSO, TEXTO_PASSO, type GuardadoPrimeirosDias, type PassoPrimeirosDias } from "@/lib/tecnico/primeiros-dias";
 import { temObrigatorio } from "@/lib/push/regras-app";
 
 interface EventoInstalar extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> }
@@ -122,7 +123,12 @@ export function PorqueDosAvisos() {
   return (
     <section className={cn(CARTAO, "p-4 space-y-1")} data-avisos-porque={passo ?? "exigido"}>
       {exigido && <p className="text-sm font-semibold text-ink" data-avisos-exigido>Exigido pela empresa</p>}
-      {passo && <p className="text-sm text-ink-muted" data-avisos-passo>{TEXTO_PASSO[passo]}</p>}
+      {passo && (
+        <p className="text-sm text-ink-muted" data-avisos-passo>
+          {TEXTO_PASSO[passo]}
+          {PORQUE_PASSO[passo] && <>{" "}<Dica rotulo="Por quê" texto={PORQUE_PASSO[passo]!} /></>}
+        </p>
+      )}
     </section>
   );
 }
