@@ -46,7 +46,8 @@ const COR_FREQ: Record<string, string> = {
 const FILTROS = ["busca", "status", "frequencia", "vigenciaInicio", "vigenciaFim", "valorMin", "valorMax", "clienteId", "cancelados"];
 
 /** Princípio 7: o que a tela mostra fica no ⓘ do título, não num parágrafo acima da lista. */
-const ajuda = (dias: number) => `Contratos de manutenção: o valor é o de CADA cobrança, e o valor por ano segue a frequência. Ativos são os contratos com status Ativo ou Em renovação. Vencido é o contrato ativo com o fim da vigência já passado: ele continua ativo e não encerra sozinho. Vencidos e vencendo em ${dias} dias (o aviso da empresa) aparecem destacados; a renovação é pelo botão Renovar do contrato. O reajuste anual é decidido em Contratos › Reajustes a aplicar.`;
+// Os dias de aviso da empresa aparecem no atalho "Vencendo" do resumo (resumo.diasAviso); aqui o texto é fixo
+const AJUDA = "Contratos de manutenção: o valor é o de CADA cobrança, e o valor por ano segue a frequência. Ativos são os contratos com status Ativo ou Em renovação. Vencido é o contrato ativo com o fim da vigência já passado: ele continua ativo e não encerra sozinho. Vencidos e os que vencem dentro dos dias de aviso da empresa aparecem destacados; a renovação é pelo botão Renovar do contrato. O reajuste anual é decidido em Contratos › Reajustes a aplicar.";
 
 export function ContratosListaClient({ contratos, total, pagina, porPagina, somaMensalFiltrada, resumo, opcoesClientes }: {
   contratos: ContratoView[]; total: number; pagina: number; porPagina: number; somaMensalFiltrada: number; resumo: Resumo; opcoesClientes: OpcaoBusca[];
@@ -108,7 +109,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-surface-alt rounded-lg"><FileText className="w-5 h-5 text-ink-muted" aria-hidden /></div>
-          <h1 className="page-title flex items-center gap-1.5">Contratos <Dica texto={ajuda(resumo.diasAviso)} rotulo="Contratos" lado="direita" /></h1>
+          <h1 className="page-title flex items-center gap-1.5">Contratos <Dica texto={AJUDA} rotulo="Contratos" lado="direita" /></h1>
           <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full">{total}</span>
         </div>
         <div className="flex items-center gap-2">
