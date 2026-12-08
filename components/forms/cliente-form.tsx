@@ -727,6 +727,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           {isEditing ? (
             <UnidadesManager clienteId={initialData!.id} unidadesIniciais={initialData!.unidades ?? []} inativosIniciais={initialData!.unidadesInativas ?? []}
               somenteLeitura={!pode("clientes", "editar")}
+              contatos={(initialData!.contatosCliente ?? []).map((c) => ({ id: c.id, nome: c.nome }))}
+              razaoSocialCliente={tipoPessoa === "FISICA" ? null : watch("nome")}
               laudos={temModulo("pmoc") && pode("pmoc", "visualizar") ? { podeRegistrar: pode("pmoc", "criar"), podeExcluir: pode("pmoc", "excluir"), podeEditar: pode("pmoc", "editar"), abrir: laudosIniciais } : null}
               enderecoCliente={{ endereco: watch("endereco"), numero: watch("numero"), complemento: watch("complemento"), bairro: watch("bairro"), cidade: watch("cidade"), estado: watch("estado"), cep: watch("cep"), telefone: initialData!.telefone }}
               onLocais={setEnderecosLocais}

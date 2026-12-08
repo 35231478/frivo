@@ -1636,6 +1636,8 @@ model ContatoCliente {
   whatsappConversas       WhatsappConversa[]
   /// Leva 05/12 (R2): os relatórios enviados a este contato
   relatoriosRecebidos     RelatorioEnvio[]
+  /// Locais (07/12): os locais em que este contato é o responsável
+  locaisResponsavel       Unidade[]                @relation("UnidadeContatoResponsavel")
 
   @@index([clienteId])
   @@index([empresaId])
@@ -1714,6 +1716,13 @@ model Unidade {
   posicaoPrecisaoM       Float?    @map("posicao_precisao_m")
   telefone     String?
   observacoes  String?
+  /// Locais (anotação do Edione, 07/12): CNPJ do local (filial), com a consulta preenchendo razão social, fantasia e
+  /// endereço vazio; o nome dado ao local não muda. Tudo opcional.
+  cnpj         String?
+  razaoSocial  String?  @map("razao_social")
+  nomeFantasia String?  @map("nome_fantasia")
+  /// O contato do cliente responsável por este local (um dos contatos do cliente); vazio = nenhum
+  contatoResponsavelId String? @map("contato_responsavel_id")
   /// Pedido do cliente nesta unidade: NAO | FATURAR | EXECUTAR; nulo = como o cliente (lib/pedido-cliente/regra)
   exigePedido  String?  @map("exige_pedido")
   ativo        Boolean  @default(true)
@@ -1722,6 +1731,7 @@ model Unidade {
 
   empresa       Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   cliente       Cliente           @relation(fields: [clienteId], references: [id])
+  contatoResponsavel ContatoCliente? @relation("UnidadeContatoResponsavel", fields: [contatoResponsavelId], references: [id], onDelete: SetNull)
   equipamentos  Equipamento[]
   contratos     ContratoUnidade[]
   ordensServico OrdemServico[]
