@@ -27,7 +27,7 @@ export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: ()
   async function confirmar() {
     setErro("");
     if (nome.trim().length < 3) return setErro("Informe seu nome.");
-    if (motivo.trim().length < MOTIVO_RECUSA_MIN) return setErro("Conte o motivo da recusa (pode escolher um abaixo).");
+    if (motivo.trim().length < MOTIVO_RECUSA_MIN) return setErro("Informe o motivo da recusa (ou escolha um abaixo).");
     setEnviando(true);
     try {
       const res = await fetch(`/api/publico/orcamentos/${token}/recusar`, {

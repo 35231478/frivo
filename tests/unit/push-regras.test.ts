@@ -116,7 +116,9 @@ describe("os textos", () => {
     expect(msgDespesa({ situacao: "APROVADA" }, "/d").titulo).toBe("Despesa aprovada");
     expect(msgSolicitacaoPortal({ osId: "o1", osNumero: "CH-9", cliente: "X", descricao: "Pinga água" })).toMatchObject({ titulo: "Chamado novo do portal: CH-9", url: "/ordens/o1" });
     expect(msgRespostaOrcamento({ id: "or1", codigo: "ORC-7", aprovado: false })).toMatchObject({ titulo: "Orçamento recusado: ORC-7", url: "/orcamentos/or1" });
-    expect(msgEstoqueNegativo({ produto: "Gás R-410A", saldo: -1.5, unidade: "kg", osNumero: "OS-1" }).corpo).toBe("Gás R-410A · saldo -1,5 kg · OS OS-1");
+    expect(msgEstoqueNegativo({ produto: "Gás R-410A", saldo: -1.5, unidade: "kg", osNumero: "OS-1" }).corpo).toBe("Gás R-410A · saldo -1,5 kg · OS-1");
+    // QA-17: o número puro ganha o "OS"
+    expect(msgEstoqueNegativo({ produto: "Gás R-410A", saldo: -1.5, unidade: "kg", osNumero: "1288" }).corpo).toBe("Gás R-410A · saldo -1,5 kg · OS 1288");
   });
   it("texto longo é cortado; sem data, 'sem data marcada'", () => {
     expect(msgComentario({ osNumero: "1", texto: "a".repeat(300) }, "/x", "c").corpo).toHaveLength(110);

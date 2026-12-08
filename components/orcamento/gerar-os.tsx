@@ -12,6 +12,7 @@ import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export interface OsDoOrcamento { id: string; numero: string; gerada: boolean }
 
@@ -46,7 +47,7 @@ export function GerarOs({ orcamentoId, codigo, itens, os, podeCriar, podeVer }: 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-os-do-orcamento={os.id}>
         <ClipboardList className="w-4 h-4 text-acento shrink-0" aria-hidden />
         <p className="text-sm text-ink">
-          {os.gerada ? "OS gerada a partir deste orçamento:" : "Orçamento vinculado à OS"} <strong className="font-mono">{os.numero}</strong>
+          {os.gerada ? "OS gerada a partir deste orçamento:" : "Orçamento vinculado à"} <strong className="font-mono">{os.gerada ? os.numero : rotuloDaOs(os.numero)}</strong>
         </p>
         {podeVer && (
           <Link href={`/ordens/${os.id}`} className="btn-secondary inline-flex items-center gap-1.5 text-sm sm:ml-auto" data-abrir-os>
@@ -69,7 +70,7 @@ export function GerarOs({ orcamentoId, codigo, itens, os, podeCriar, podeVer }: 
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.os) { setErro(d.erro ?? "Não foi possível gerar a OS."); return; }
-      toast(d.jaExistia ? `Este orçamento já tem a OS ${d.os.numero}.` : `OS ${d.os.numero} gerada.`, d.jaExistia ? "info" : "sucesso");
+      toast(d.jaExistia ? `Este orçamento já tem a ${rotuloDaOs(d.os.numero)}.` : `${rotuloDaOs(d.os.numero)} gerada.`, d.jaExistia ? "info" : "sucesso");
       setAberto(false);
       router.push(`/ordens/${d.os.id}`);
     } catch { setErro("Sem conexão. Tente novamente."); } finally { setGerando(false); }

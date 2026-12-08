@@ -74,7 +74,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <AuthSessionProvider session={sessao}>
       <PermissoesProvider role={session.user.role} permissoes={session.user.permissoes} usuarioId={session.user.id} empresaId={session.user.empresaId}>
        <ModulosProvider desligados={[...desligados]} rotasDesligadas={rotasDesligadas} contadores={contadores}>
-        <div className="flex h-screen overflow-hidden bg-surface-page">
+        {/* Impressão (QA-58): a casca de tela cheia (h-screen + overflow-hidden) e a rolagem do <main> cortavam o
+            papel na 1ª folha; no print tudo vira fluxo normal e as barras de navegação somem */}
+        <div className="flex h-screen overflow-hidden bg-surface-page print:block print:h-auto print:overflow-visible print:bg-white">
           <Avisos />
           {/* Papel e permissões vêm do cadastro a cada requisição; este mantém o cookie (que o portão
               do middleware lê) igual a eles — conceder ou retirar acesso vale sem sair e entrar */}
@@ -84,12 +86,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <RecarregarAoVoltar />
           <Sidebar session={sessao} avatarUrl={avatarUrl} fixacaoInicial={fixacaoDoCookie((await cookies()).get(COOKIE_MENU_LATERAL)?.value, session.user.id)} />
           <MobileShell session={sessao} avatarUrl={avatarUrl} />
-          <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+          <div className="flex flex-col flex-1 min-w-0 overflow-hidden print:block print:overflow-visible">
             <Header session={sessao} avatarUrl={avatarUrl} />
             <InstallBanner />
             {/* lg:pb: o fim da página reserva o espaço do botão "Anotar" quando a ferramenta do dono está montada
                 (--folga-anotacoes; sem ela, os 1.5rem de sempre): o rodapé do formulário rola até acima dele */}
-            <main id="conteudo-scroll" className="relative flex-1 overflow-y-auto scroller-mobile p-4 sm:p-6 pb-24 lg:pb-[max(1.5rem,var(--folga-anotacoes,0px))]">
+            <main id="conteudo-scroll" className="relative flex-1 overflow-y-auto scroller-mobile p-4 sm:p-6 pb-24 lg:pb-[max(1.5rem,var(--folga-anotacoes,0px))] print:block print:h-auto print:overflow-visible print:p-0">
               <PullToRefresh scrollTargetId="conteudo-scroll" />
               {children}
             </main>

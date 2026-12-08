@@ -222,7 +222,7 @@ describe("montagem do relatório por equipamento", () => {
   it("resultado, cabeçalho, cliente/local, equipe e veículo", async () => {
     const d = montarRelatorioOs(await osCarregada(), { numero: "REL-1", observacao: "Sem pendências.", assinaturaUrl: null, assinadoPor: null, assinadoEm: null });
     expect(d.resultado).toEqual({
-      texto: "Concluída · 2 de 3 equipamentos atendidos · 1 de 1 atividade concluída. Limpeza de filtros e verificação elétrica.",
+      texto: "2 de 3 equipamentos atendidos · 1 de 1 atividade concluída. Limpeza de filtros e verificação elétrica.",
       atendidos: 2, totalEquipamentos: 3, atividades: 1, concluidas: 1,
     });
     expect([d.numeroOs, d.numeroRelatorio, d.tipos, d.situacao, d.solicitacao]).toEqual(["OS-2026-0042", "REL-1", ["Preventiva"], "Concluída", "Manutenção preventiva mensal"]);
@@ -230,7 +230,16 @@ describe("montagem do relatório por equipamento", () => {
     expect(d.equipe).toEqual([{ atividade: "Preventiva mensal", tecnicos: "Equipe Alfa: João Silva (responsável), Maria Souza", veiculo: "ABC1D23 — Fiat Strada" }]);
     expect(d.observacoes).toEqual(["Cliente pediu retorno em 30 dias.", "Sem pendências."]);
     expect(d.envio).toEqual({ email: "fin@hosp.com", whatsapp: null });
-    expect(d.tempos).toEqual([{ atividade: "Preventiva mensal", status: "CONCLUIDA", inicio: new Date("2026-10-02T12:30:00Z"), duracaoMin: 95 }]);
+    expect(d.tempos).toEqual([{ atividade: "Preventiva mensal", status: "CONCLUIDA", inicio: new Date("2026-10-02T12:30:00Z"), fim: null, duracaoMin: 95, real: false }]);
+  });
+
+  it("DOC-24: com a visita registrada pelo app, os horários são o início e o fim reais, e a duração sai deles", async () => {
+    const os = await osCarregada();
+    (os.atividades[0] as any).iniciadaEm = new Date("2026-10-02T16:25:00Z");
+    (os.atividades[0] as any).concluidaEm = new Date("2026-10-02T18:50:00Z");
+    expect(montarRelatorioOs(os, null).tempos).toEqual([{
+      atividade: "Preventiva mensal", status: "CONCLUIDA", inicio: new Date("2026-10-02T16:25:00Z"), fim: new Date("2026-10-02T18:50:00Z"), duracaoMin: 145, real: true,
+    }]);
   });
 
   it("assinatura replicada nos equipamentos conta uma vez; aprovação do cliente entra com nome e data", async () => {
@@ -251,18 +260,20 @@ describe("montagem do relatório por equipamento", () => {
     const d = montarRelatorioOs(await osCarregada(), null);
     expect(d.equipamentos.map((b) => b.id)).toEqual(["eqC"]);
     expect(d.naoAtendidos).toEqual([]);
-    expect(d.resultado.texto.startsWith("Concluída · 1 de 1 equipamento atendido · ")).toBe(true);
+    expect(d.resultado.texto.startsWith("1 de 1 equipamento atendido · ")).toBe(true);
     T("ordemServico")[0].equipamentoId = null;
     const v = montarRelatorioOs(await osCarregada(), null);
     expect([v.equipamentos, v.resultado.totalEquipamentos]).toEqual([[], 0]);
-    expect(v.resultado.texto).toBe("Concluída · 1 de 1 atividade concluída. Limpeza de filtros e verificação elétrica.");
+    expect(v.resultado.texto).toBe("1 de 1 atividade concluída. Limpeza de filtros e verificação elétrica.");
   });
 
   it("resultado usa o relato do técnico, nunca o despejo automático das respostas (resumo)", async () => {
     const d = montarRelatorioOs(await osCarregada(), null);
     expect(d.resultado.texto).not.toContain("Foto anexada");
     T("atividadeOs")[0].observacao = null;
-    expect(montarRelatorioOs(await osCarregada(), null).resultado.texto).toBe("Concluída · 2 de 3 equipamentos atendidos · 1 de 1 atividade concluída");
+    expect(montarRelatorioOs(await osCarregada(), null).resultado.texto).toBe("2 de 3 equipamentos atendidos · 1 de 1 atividade concluída");
+    // DOC-21: a situação sai só no cabeçalho, não repetida no resultado
+    expect(montarRelatorioOs(await osCarregada(), null).resultado.texto).not.toMatch(/^Concluída/);
   });
 
   it("equipe cujo nome já começa com 'Equipe' não repete a palavra", async () => {

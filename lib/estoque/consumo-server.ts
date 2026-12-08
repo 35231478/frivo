@@ -5,6 +5,7 @@ import { medicaoValida } from "@/lib/os/status";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { planoConsumo, planoDesfazerConsumo } from "@/lib/estoque/separacao";
 import { ErroSeparacao, paraSeparavel, separacaoDaOs, type SeparacaoDaOs } from "@/lib/estoque/separacao-server";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 /**
  * Estoque E4.2 — consumo de material da OS, lado do banco: informar o consumo (baixa definitiva no razão da E1, sem
@@ -45,11 +46,11 @@ export async function consumirMateriais(empresaId: string, osId: string, usuario
       const plano = planoConsumo(paraSeparavel(m), alvoDe.get(m.id)!);
       if (!plano.ok) throw new ErroSeparacao(`${m.descricao}: ${plano.erro}`);
       if (plano.estorno > 0) {
-        await movimentar({ empresaId, produtoId: m.produtoId!, operacao: "ESTORNO_RESERVA", valor: plano.estorno, usuarioId, refId: osId, observacao: `Consumo — OS ${numero} · ${m.descricao} (reserva convertida em saída)` }, tx);
+        await movimentar({ empresaId, produtoId: m.produtoId!, operacao: "ESTORNO_RESERVA", valor: plano.estorno, usuarioId, refId: osId, observacao: `Consumo — ${rotuloDaOs(numero)} · ${m.descricao} (reserva convertida em saída)` }, tx);
         movimentos++;
       }
       if (plano.saida > 0) {
-        const r = await movimentar({ empresaId, produtoId: m.produtoId!, operacao: "SAIDA", valor: plano.saida, usuarioId, refId: osId, observacao: `Consumo — OS ${numero} · ${m.descricao}` }, tx);
+        const r = await movimentar({ empresaId, produtoId: m.produtoId!, operacao: "SAIDA", valor: plano.saida, usuarioId, refId: osId, observacao: `Consumo — ${rotuloDaOs(numero)} · ${m.descricao}` }, tx);
         movimentos++;
         if (r.aviso) avisos.push(`${m.descricao}: ${r.aviso}`);
       }
@@ -88,9 +89,9 @@ export async function desfazerConsumo(empresaId: string, osId: string, usuarioId
     const numero = os.chamadoNumero ?? os.numero;
     const avisos: string[] = [];
     let movimentos = 0;
-    if (plano.estornoSaida > 0) { await movimentar({ empresaId, produtoId: m.produtoId!, operacao: "ESTORNO_SAIDA", valor: plano.estornoSaida, usuarioId, refId: osId, observacao: `Consumo desfeito — OS ${numero} · ${m.descricao}` }, tx); movimentos++; }
+    if (plano.estornoSaida > 0) { await movimentar({ empresaId, produtoId: m.produtoId!, operacao: "ESTORNO_SAIDA", valor: plano.estornoSaida, usuarioId, refId: osId, observacao: `Consumo desfeito — ${rotuloDaOs(numero)} · ${m.descricao}` }, tx); movimentos++; }
     if (plano.reserva > 0) {
-      const r = await movimentar({ empresaId, produtoId: m.produtoId!, operacao: "RESERVA", valor: plano.reserva, usuarioId, refId: osId, observacao: `Consumo desfeito — OS ${numero} · ${m.descricao} (volta à reserva)` }, tx);
+      const r = await movimentar({ empresaId, produtoId: m.produtoId!, operacao: "RESERVA", valor: plano.reserva, usuarioId, refId: osId, observacao: `Consumo desfeito — ${rotuloDaOs(numero)} · ${m.descricao} (volta à reserva)` }, tx);
       movimentos++;
       if (r.aviso) avisos.push(`${m.descricao}: ${r.aviso}`);
     }
