@@ -73,7 +73,7 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
   return (
     <div className="space-y-2" data-sem-aviso>
       <p className="text-xs text-ink-muted mb-1">
-        Acesso de cada contato ao portal. A senha provisória aparece uma vez, para repassar.
+        Acesso de cada contato ao portal. Ao liberar, o convite segue por e-mail; a senha provisória aparece uma vez.
       </p>
       {contatos.map((c) => {
         const temAcesso = !!c.temAcesso;

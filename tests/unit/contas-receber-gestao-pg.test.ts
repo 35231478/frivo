@@ -152,7 +152,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
   it("travas: boleto emitido trava valor e vencimento; nota fiscal trava o valor; recebida trava os dois", async () => {
     const comBoleto = await conta({ boletoStatus: "EMITIDO", boletoId: "b1" });
     expect((await item("PUT", comBoleto.id, { valor: 999 })).status).toBe(409);
-    expect((await item("PUT", comBoleto.id, { dataVencimento: "2026-12-30" })).json.erro).toBe("Boleto emitido: cancele o boleto para mudar.");
+    expect((await item("PUT", comBoleto.id, { dataVencimento: "2026-12-30" })).json.erro).toBe("Boleto emitido: mude o vencimento na janela do boleto.");
     expect((await item("PUT", comBoleto.id, { valor: 1234.56, dataVencimento: "2026-11-20", observacao: "ok" })).status).toBe(200); // os mesmos valores passam
     const comNota = await conta();
     await prisma.notaFiscal.create({ data: { empresaId: "e1", clienteId: "c1", contaReceberId: comNota.id, origem: "MEDICAO", ambiente: "HOMOLOGACAO", status: "CONCLUIDO", grupo: "g", valorServicos: 1234.56, discriminacao: "x", tomadorCpfCnpj: "11222333000181", tomadorNome: "H" } });

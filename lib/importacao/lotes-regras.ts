@@ -117,6 +117,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   internas: "unidades internas ligadas",
   // A24/A30: o equipamento com dado alterado em campo (lista Conferir cadastro) não é apagado pelo desfazer
   alteracoesCampo: "dados alterados em campo",
+  // Locais do cliente: o contato responsável por um local não é apagado pelo desfazer
+  locaisResponsavel: "locais em que é o responsável",
   // A17: o produto carregado no veículo ("Carregado" do "O que levar") não é apagado pelo desfazer
   transferencias: "carregados no veículo",
   // Fotos do veículo pelo app: o veículo (e o colaborador) com pedido de fotos não é apagado pelo desfazer

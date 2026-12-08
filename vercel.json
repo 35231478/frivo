@@ -28,6 +28,10 @@
       "schedule": "47 11 * * *"
     },
     {
+      "path": "/api/cron/conferir-boletos",
+      "schedule": "13 12 * * *"
+    },
+    {
       "path": "/api/cron/ocorrencias",
       "schedule": "37 11 * * *"
     }
