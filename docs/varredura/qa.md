@@ -1,4 +1,4 @@
-# QA de ponta a ponta — rodada 1
+# QA de ponta a ponta — rodadas 1 e 2
 
 Sessão de QA (5ª da varredura). O sistema foi usado como alguém de outra empresa que nunca o viu: cada tela clicada e os fluxos feitos até o fim, conferindo no banco o que chegou.
 
@@ -30,19 +30,25 @@ Os achados das quatro sessões de área (app.md e app-g1 a g4, operacional.md, f
 - **Médio:** confunde ou exige contorno.
 - **Baixo:** acabamento.
 
-## Resumo da rodada
+## Resumo
 
 - **Crítico:** nenhum.
   - Isolamento entre empresas e permissões por perfil foram testados por URL direta e pela API (seção "Isolamento e permissões"). Nenhuma rota devolveu nem alterou dado de outra empresa.
   - Por isso esta rodada não tem PR de correção.
 - **Alto:** 1 novo (QA-01). Mais 2 Altos de área reconfirmados (g2-01/g2-02 e DOC-32).
-- **Médio:** 10. **Baixo:** 12.
+- **Médio:** 14 (10 na rodada 1, 4 na rodada 2). **Baixo:** 16 (12 + 4).
 - **Fluxos testados até o fim:**
   - (b) orçamento, aprovação por link, OS, agenda, execução no app, conclusão e aceite do cliente;
   - (f) usuários, perfis e isolamento;
   - (g) execução sem internet;
-  - (h) até a primeira tela de uma empresa nova.
-- **Ficam para a rodada 2:** (a), (c), (d), (e), o fim do (b) (relatório, faturamento, recebimento) e o fim do (h) (primeira OS concluída da Gelo Sul).
+  - (h) até a primeira tela de uma empresa nova;
+  - (d) chamado pelo QR e pelo portal até a OS (rodada 2);
+  - (e) até a entrada no estoque: nota de compra, produtos, estoque e conta a pagar (rodada 2).
+- **Ficam para a rodada 3:**
+  - (a) e (c);
+  - em (e), separação, uso na OS e devolução: a demonstração não tem OS com material de estoque, então é preciso montar uma pela edição de itens;
+  - o fim do (b): relatório, faturamento e recebimento;
+  - o fim do (h): a primeira OS concluída da Gelo Sul.
 
 ## Defeitos
 
@@ -72,6 +78,19 @@ Os achados das quatro sessões de área (app.md e app-g1 a g4, operacional.md, f
 | QA-22 | Baixo | App › Concluir atividade | Concluir a OS-1271 sem resumo e sem tocar em "Confirmar o previsto / Não usei material". | Conclui sem perguntar nada dos materiais previstos (1 item). O tipo de OS diz que o material é opcional, mas o previsto fica sem resposta. | Com material previsto, pedir confirmação de uma das duas opções. | qa-fluxo-g-concluida-offline.jpg | App |
 | QA-23 | Baixo | Relatório › envio ao cliente | OS-1226 concluída, cliente sem contato marcado para relatório. | O envio é bloqueado com a orientação "Marcar na aba Comunicação", sem levar lá. | Botão que abre o contato do cliente nessa aba. | — | Financeiro |
 
+## Defeitos — rodada 2
+
+| Código | Sev. | Tela / rota | Passos | O que acontece | O que deveria | Print | Dono |
+|---|---|---|---|---|---|---|---|
+| QA-24 | Médio | OS aberta por chamado (/ordens/[id]) | Abrir chamado pelo QR (/qr/[token]) e outro pelo portal do cliente. Abrir as OS no escritório. | As duas OS mostram "Aberta por Marina Duarte", e o histórico diz "Marina Duarte — Chamado aberto via QR Code". `criado_por_id` é o primeiro gestor da empresa (app/api/qr/[token]/chamado/route.ts:103-145), mesmo quando o chamado do portal traz o `contato_origem_id`. O registro de quem abriu fica errado. | "Aberta por Ana (QR Code)" / "Aberta por Júlia (portal)". O gestor só como dono técnico do registro, sem aparecer como autor. | qa-24-chamado-aberta-por.jpg | Operacional |
+| QA-25 | Médio | Página pública do QR › Abrir chamado | Preencher só nome e descrição e enviar. | Aceita sem e-mail e sem telefone. A confirmação diz "A equipe recebe a solicitação e entra em contato pelos dados informados", mas nenhum dado de contato foi informado. | Pedir ao menos um contato (e-mail ou telefone), ou trocar a frase quando não houver. | qa-25-qr-protocolo.jpg | Financeiro (portais e páginas públicas) |
+| QA-26 | Médio | /clientes/[id] (consulta) › abas Portal e Comunicação | Cliente sem contato (Clínica Vitta). Abrir a aba Portal ou Comunicação. | O estado vazio "Nenhum contato cadastrado… Cadastrar contatos" tem o botão desativado, porque está dentro do `fieldset disabled` da consulta (components/forms/cliente-form.tsx:737 e :758). Nada diz que é preciso ir em Editar. O mesmo beco aparece no envio do relatório (QA-23, "Marcar na aba Comunicação"). | O botão leva à edição do cliente já na parte de contatos. | — | Operacional |
+| QA-27 | Médio | /clientes/[id]/editar › Contatos | Adicionar o contato "Júlia", com e-mail julia.vitta@…, e salvar. Repetir com os mesmos dados. | Grava dois contatos iguais (mesmo nome e mesmo e-mail) no mesmo cliente, sem aviso. A aba Portal passa a oferecer "Dar acesso ao portal" para os dois, com o mesmo e-mail de login. | Avisar ou recusar o contato repetido (mesmo e-mail no mesmo cliente). | — | Operacional |
+| QA-28 | Baixo | /clientes/[id]/editar › Portal | Liberar o acesso de um contato. | O contato fica "Aguardando 1º acesso" e o login no portal funciona, mas o cabeçalho continua "Desligado, nenhum contato deste cliente acessa o portal" até recarregar a página. | O cabeçalho atualiza junto. | qa-28-portal-desligado-apos-liberar.jpg | Operacional |
+| QA-29 | Baixo | Cadastro de contato | Salvar o nome "Júlia Compras QA". | Grava "Júlia Compras Qa": a capitalização automática desfaz siglas. | Manter maiúsculas que o usuário digitou (ou só capitalizar o que veio todo em minúsculas). | — | Operacional |
+| QA-30 | Baixo | Página pública do QR (/qr/[token]) e portal › Abrir chamado | Abrir o QR de um equipamento; abrir o seletor de equipamento do portal. | O QR mostra "Matriz · Recepção · Recepção" e duas linhas com a mesma data ("Próxima prevista 10/12/2026" e "Próxima manutenção 10/12/2026"). O portal lista "Split laboratório (Laboratório · Laboratório)". Mesmo padrão de QA-16. | O local uma vez; a próxima manutenção uma vez. | qa-fluxo-d-portal-chamado.jpg | Financeiro (portais e páginas públicas) |
+| QA-31 | Baixo | Cabeçalho da OS | Chamado aberto pelo QR. | A etiqueta diz "Chamado do portal" (o QR grava origem PORTAL_CLIENTE; não existe origem QR). O histórico diz "via QR Code". | A etiqueta segue o histórico ("Chamado pelo QR"). | qa-24-chamado-aberta-por.jpg | Operacional |
+
 ## Reconfirmados (já estavam nos documentos de área e continuam na master testada)
 
 | Item | Onde estava | O que foi visto agora |
@@ -89,7 +108,10 @@ Os achados das quatro sessões de área (app.md e app-g1 a g4, operacional.md, f
 | (b) fim: relatório → faturamento → recebimento | Rodada 2. O envio do relatório parou em QA-23, e a medição da OS de contrato R$ 0 em QA-04. | — |
 | (f) Usuários, perfis, isolamento | Passa (ver abaixo). Teve QA-03 e QA-06. | — |
 | (g) Sem internet: chegar, foto, concluir, fechar o app, reabrir sem sinal, sincronizar | Passa: nada perdido, nada duplicado. | **Sem sinal:** a fila ficou com 4 gravações ("1 gravação…" e depois "4"), e o app reaberto sem sinal mostrou "Atividade concluída no aparelho (a enviar)". **Ao voltar o sinal:** 4 POST /api/tecnico/sync com 200; a recarga não reenviou nada. **sync_operacoes:** 4 linhas (avisoCliente, iniciar, fotoOs, concluir). **os_anexos:** 1 foto, 1 client_id. **Atividade e OS-1271:** CONCLUIDA. Prints qa-fluxo-g-*.jpg. |
-| (h) Empresa nova do zero | Criada pela tela, administrador entra, usuários criados. A primeira OS concluída fica para a rodada 2. | Teve QA-03, QA-05, QA-12 e QA-13. |
+| (h) Empresa nova do zero | Criada pela tela, administrador entra, usuários criados. A primeira OS concluída fica para a rodada 3. | Teve QA-03, QA-05, QA-12 e QA-13. |
+| (d) Chamado pelo QR → OS | Passa, com QA-24, QA-25, QA-30 e QA-31. | O protocolo **CHM-1** virou a **OS-1272** (AGUARDANDO_ATENDIMENTO), com 1 ocorrência (o equipamento é do PMOC). Aparece em "Solicitações pendentes" no Dashboard e na lista de chamados do portal do cliente. Prints qa-25-qr-protocolo.jpg e qa-fluxo-d-portal-lista.jpg. |
+| (d) Portal do cliente → chamado → OS | Passa, com QA-24 e QA-26 a QA-28 no caminho do acesso. | **Contato:** criado pela tela e com o portal liberado; senha provisória e troca obrigatória no 1º acesso. **Chamado:** o vazio é recusado ("Descreva o problema com mais detalhes"); **CHM-2** virou a **OS-1273**, com `contato_origem_id` do contato e a linha do tempo no portal (aberto → aceito → agendado → …). Print qa-fluxo-d-portal-chamado.jpg. |
+| (e) Nota de compra → produtos → estoque → conta a pagar | Passa até a entrada no estoque. | **Validação:** a NF emitida para outro CNPJ é recusada com mensagem clara. **NF 4800:** importada, os 2 produtos foram criados pela nota, e o status foi para LANCADA. **Estoque:** 2 ENTRADA (1 UN R404A, 6 PC válvula). **Conta a pagar:** CP-637 de R$ 1.453,00 (igual ao total da NF). Separação, uso e devolução ficam para a rodada 3: /estoque/separacao e /estoque/devolucao estão vazias na demonstração. Print qa-fluxo-e-nota-importada.jpg. |
 
 ## Isolamento e permissões (sem achado Crítico)
 
