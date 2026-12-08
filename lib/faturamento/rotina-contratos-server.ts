@@ -15,6 +15,7 @@ import { enviarBoleto, enviarMedicao } from "@/lib/email";
 import { cobrancaDoContrato, contaLancadaDoContrato, gerarMedicaoDeContratos } from "@/lib/faturamento/medicao-contrato-server";
 import { MSG_ROTINA_MATERIAIS } from "@/lib/contratos/materiais-campo";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
+import { ErroCobrancaMedicao } from "@/lib/financeiro-server";
 import {
   aposFalha, competenciaDevida, emailDesligado, etapaAposAprovacao, etapaAposNf, LEASE_MS, medicaoComNf, medicaoJaAprovada,
   mensagemDeErro, textoPendenciaNfse,
@@ -101,7 +102,13 @@ async function avancar(ex: Execucao): Promise<boolean> {
     if (ct.aprovacaoAutomatica) {
       // D4: o contrato aprova sozinho (sem esperar o cliente)
       if (m.status === "RASCUNHO") await marcarEnviada(m.id);
-      const r = await aprovarMedicao(m.id);
+      // QA-49/50: sem a conta a receber, nada é aprovado: vira pendência com o motivo (não tenta de novo sozinha)
+      const r = await aprovarMedicao(m.id).catch(async (e) => {
+        if (!(e instanceof ErroCobrancaMedicao)) throw e;
+        await pendencia(ex, e.message);
+        return "pendencia" as const;
+      });
+      if (r === "pendencia") return false;
       if (!r) {
         const agora = await prisma.medicao.findUnique({ where: { id: m.id }, select: { status: true } });
         if (!agora || !medicaoJaAprovada(agora.status)) throw new Error(`A medição ${m.numero} não pôde ser aprovada (está como ${agora?.status ?? "apagada"}).`);

@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  abaFluxoCaixa, hrefFluxoCaixa, montarRealizado, previstoDaConta, totaisDoRealizado,
+  abaFluxoCaixa, hrefFluxoCaixa, mesDoFluxo, montarRealizado, previstoDaConta, totaisDoRealizado,
   type PagamentoCaixa, type RecebidaAntigaCaixa, type RecebimentoCaixa,
 } from "@/lib/financeiro/fluxo-caixa";
 import { motivoNaoFecharMes, MSG_COMPETENCIA_INVALIDA, MSG_MES_FUTURO } from "@/lib/folha/fechamento";
@@ -34,9 +34,18 @@ describe("D6: a aba fica na URL", () => {
     expect(abaFluxoCaixa("realizado")).toBe("realizado");
     for (const v of [undefined, "", "previsto", "REALIZADO", "qualquer", ["realizado"]]) expect(abaFluxoCaixa(v)).toBe("previsto");
   });
-  it("o link de cada aba guarda o mês escolhido; o Previsto fica sem aba (os links antigos continuam iguais)", () => {
-    expect(hrefFluxoCaixa("realizado", 12, 2026)).toBe("/financeiro/fluxo-caixa?aba=realizado&mes=12&ano=2026");
-    expect(hrefFluxoCaixa("previsto", 3, 2027)).toBe("/financeiro/fluxo-caixa?mes=3&ano=2027");
+  it("o link de cada aba guarda o mês escolhido (mes=AAAA-MM, FIN-15); o Previsto fica sem aba", () => {
+    expect(hrefFluxoCaixa("realizado", 12, 2026)).toBe("/financeiro/fluxo-caixa?aba=realizado&mes=2026-12");
+    expect(hrefFluxoCaixa("previsto", 3, 2027)).toBe("/financeiro/fluxo-caixa?mes=2027-03");
+  });
+  it("FIN-15: o mês da tela vem do seletor (mes=AAAA-MM) ou dos links antigos (mes=N&ano=AAAA); fora da faixa, o atual", () => {
+    const atual = { mes: 12, ano: 2026 };
+    expect(mesDoFluxo({ mes: "2027-03" }, atual)).toEqual({ mes: 3, ano: 2027 });
+    expect(mesDoFluxo({ mes: "3", ano: "2027" }, atual)).toEqual({ mes: 3, ano: 2027 });
+    expect(mesDoFluxo({}, atual)).toEqual(atual);
+    expect(mesDoFluxo({ mes: "13", ano: "2027" }, atual)).toEqual(atual);
+    expect(mesDoFluxo({ mes: "2027-13" }, atual)).toEqual(atual);
+    expect(mesDoFluxo({ mes: "5", ano: "1800" }, atual)).toEqual(atual);
   });
 });
 

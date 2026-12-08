@@ -3,24 +3,24 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  CONFIG_DIARIO_PADRAO, chaveValida, colaboradorObrigado, decidirGravacao, diaAceito, diaDaSemana, diaExigeChecklist, diasValidos,
+  CONFIG_DIARIO_PADRAO, chaveValida, colaboradorObrigado, dataDaChave, decidirGravacao, desdeAoSalvar, diaAceito, diaDaSemana, diaExigeChecklist, diasValidos,
   horarioDoToque, hojeBR, linhasDoHistorico, normalizarConfigDiario, porteiroAberto, situacaoNoHistorico, somarDias, veiculoEmUso,
   type ResumoPorteiro, type RegistroHistorico,
 } from "@/lib/checklist-diario/regras";
 
-const LIGADO = { ativo: true, dias: [1, 2, 3, 4, 5], templateId: "tpl", todos: true, tecnicos: [] };
+const LIGADO = { ativo: true, dias: [1, 2, 3, 4, 5], templateId: "tpl", todos: true, tecnicos: [] as string[], desde: null as string | null };
 // 2027-01-04 = segunda; 2027-01-09 = sábado; 2027-01-10 = domingo
 const SEG = "2027-01-04", SAB = "2027-01-09", DOM = "2027-01-10";
 
 describe("configuração", () => {
   it("padrão: desligado, segunda a sexta, todos, sem modelo", () => {
-    expect(CONFIG_DIARIO_PADRAO).toEqual({ ativo: false, dias: [1, 2, 3, 4, 5], templateId: null, todos: true, tecnicos: [] });
+    expect(CONFIG_DIARIO_PADRAO).toEqual({ ativo: false, dias: [1, 2, 3, 4, 5], templateId: null, todos: true, tecnicos: [], desde: null });
     expect(normalizarConfigDiario(null)).toEqual(CONFIG_DIARIO_PADRAO);
     expect(normalizarConfigDiario(null).dias).not.toBe(CONFIG_DIARIO_PADRAO.dias); // cópia, não a mesma lista
   });
   it("lê as colunas: só `true` liga; dias válidos sem repetir; todos só desliga com false", () => {
     expect(normalizarConfigDiario({ checklistDiarioAtivo: true, checklistDiarioDias: [5, 1, 1, 9, -1], checklistDiarioTemplateId: "t", checklistDiarioTodos: false, checklistDiarioTecnicos: ["a", "a", ""] }))
-      .toEqual({ ativo: true, dias: [1, 5], templateId: "t", todos: false, tecnicos: ["a"] });
+      .toEqual({ ativo: true, dias: [1, 5], templateId: "t", todos: false, tecnicos: ["a"], desde: null });
     expect(normalizarConfigDiario({ checklistDiarioAtivo: null, checklistDiarioTodos: null, checklistDiarioTemplateId: "" })).toMatchObject({ ativo: false, todos: true, templateId: null, dias: [1, 2, 3, 4, 5] });
     expect(diasValidos([6, 0, 3.5, "2", null])).toEqual([0, 2, 6]);
     expect(diasValidos(undefined)).toEqual([]);
@@ -155,5 +155,32 @@ describe("histórico do gestor", () => {
   it("opção desligada: só o que foi registrado (nada de 'Sem registro')", () => {
     const linhas = linhasDoHistorico({ config: { ...LIGADO, ativo: false }, obrigados: OBRIGADOS, de: SEG, ate: SEG, hoje: "2027-01-20", registros: [] });
     expect(linhas).toEqual([]);
+  });
+
+  it("QA-56: ligada na quarta, a segunda e a terça não viram 'Sem registro'; o que foi registrado antes aparece", () => {
+    const QUA = somarDias(SEG, 2);
+    const linhas = linhasDoHistorico({
+      config: { ...LIGADO, desde: QUA }, obrigados: OBRIGADOS, de: SEG, ate: somarDias(SEG, 3), hoje: somarDias(SEG, 3),
+      registros: [reg("a", "Ana", SEG)],
+    });
+    expect(linhas.map((l) => [l.dia, l.nome, l.situacao])).toEqual([
+      ["2027-01-07", "Ana", "PENDENTE"], ["2027-01-07", "Bruno", "PENDENTE"],
+      ["2027-01-06", "Ana", "SEM_REGISTRO"], ["2027-01-06", "Bruno", "SEM_REGISTRO"],
+      ["2027-01-04", "Ana", "FEITO"],
+    ]);
+    expect(diaExigeChecklist({ ...LIGADO, desde: QUA }, somarDias(SEG, 1))).toBe(false);
+    expect(diaExigeChecklist({ ...LIGADO, desde: QUA }, QUA)).toBe(true);
+    expect(diaExigeChecklist({ ...LIGADO, desde: null }, SEG)).toBe(true); // sem o dia guardado: sem limite (como antes)
+  });
+
+  it("QA-56: o dia em que a regra começa a cobrar, ao salvar", () => {
+    expect(desdeAoSalvar({ ativo: false, desde: null }, true, SEG)).toBe(SEG); // ligou hoje
+    expect(desdeAoSalvar({ ativo: false, desde: "2026-12-01" }, true, SEG)).toBe(SEG); // religou: conta de novo
+    expect(desdeAoSalvar({ ativo: true, desde: "2026-12-01" }, true, SEG)).toBe("2026-12-01"); // mudou dias ou modelo: mantém
+    expect(desdeAoSalvar({ ativo: true, desde: null }, true, SEG)).toBeNull(); // ligada antes da coluna: sem limite
+    expect(desdeAoSalvar({ ativo: true, desde: "2026-12-01" }, false, SEG)).toBe("2026-12-01"); // desligou: guarda
+    expect(normalizarConfigDiario({ checklistDiarioAtivo: true, checklistDiarioDesde: new Date("2026-12-08T00:00:00Z") }).desde).toBe("2026-12-08");
+    expect(normalizarConfigDiario({ checklistDiarioDesde: "lixo" }).desde).toBeNull();
+    expect(dataDaChave("2026-12-08")).toBe("08/12/2026");
   });
 });

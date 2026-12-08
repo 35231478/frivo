@@ -65,8 +65,8 @@ describe("D6: abas do Fluxo de caixa", () => {
     const previsto = $("[data-aba='previsto']")!, realizado = $("[data-aba='realizado']")!;
     expect([txt(previsto), txt(realizado)]).toEqual(["Previsto", "Realizado"]);
     expect(previsto.tagName).toBe("A");
-    expect(previsto.getAttribute("href")).toBe("/financeiro/fluxo-caixa?mes=11&ano=2026");
-    expect(realizado.getAttribute("href")).toBe("/financeiro/fluxo-caixa?aba=realizado&mes=11&ano=2026");
+    expect(previsto.getAttribute("href")).toBe("/financeiro/fluxo-caixa?mes=2026-11");
+    expect(realizado.getAttribute("href")).toBe("/financeiro/fluxo-caixa?aba=realizado&mes=2026-11");
     expect(realizado.getAttribute("aria-current")).toBe("page");
     expect(previsto.getAttribute("aria-current")).toBeNull();
     // a mesma aparência das abas da casa
