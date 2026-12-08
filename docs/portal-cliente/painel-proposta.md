@@ -1,6 +1,6 @@
 # Portal do cliente: painel inicial e acessos por local (proposta)
 
-Proposta para decidir. Não tem código: depois da aprovação, cada parte vira um PR pequeno.
+Proposta aprovada pelo Edione em 08/12/2026, com todas as decisões como recomendado (Parte 3). Cada parte vira um PR pequeno, um verde antes do próximo.
 
 - Parte 1: o painel inicial (Início), com duas direções e rascunhos estáticos a 1366 e a 390.
 - Parte 2: acessos por local. Mostra o que existe hoje e o desenho dos itens (a) a (j).
@@ -283,19 +283,27 @@ O Administrador não muda as permissões. Elas são as que a empresa definiu.
 
 ---
 
-## Parte 3. Decisões pedidas e ordem dos PRs
+## Parte 3. Decisões e ordem dos PRs
 
-### Decisões
+### Decisões (Edione, 08/12/2026)
 
-1. **Painel:** direção A (recomendada) ou B?
-2. **Usuário de local com mais de um local:** permitir? Recomendo que sim, com um local como padrão.
-3. **Convite pendente reserva a vaga até vencer?** Recomendo que sim, pelas 72 horas do convite (#579).
-4. **Um Administrador por cliente?** Recomendo que sim, com a troca feita pela empresa.
-5. **Usuário de local aprova orçamento do local?** Recomendo que não por padrão, com a empresa podendo ligar por cliente.
-6. **Senha provisória:** fica só como plano B do escritório, com o convite como padrão?
-7. **Relatório mensal do contrato:** fica fora para o Usuário de local quando o contrato cobre outros locais?
+| # | Pergunta | Decisão |
+|---|---|---|
+| 1 | Painel | Direção A (uma lista), com o filtro "Todos os locais" para quem tem dois locais ou mais. |
+| 2 | Usuário de local com mais de um local | Pode, com um local como padrão. |
+| 3 | Convite pendente reserva a vaga | Sim, pelas 72 horas do convite (#579). |
+| 4 | Administrador | Um por cliente. A troca é feita pela empresa. |
+| 5 | Usuário de local aprova orçamento do local | Não, por padrão. A empresa liga por cliente. |
+| 6 | Senha provisória | O convite é o padrão. A senha provisória fica só como plano B do escritório. |
+| 7 | Relatório mensal do contrato | Fica fora para o Usuário de local quando o contrato cobre outros locais. |
+| | Limite padrão | Um acesso por local mais o Administrador, ajustável por cliente. |
 
-### Ordem dos PRs (depois das decisões)
+Regras da construção:
+- PRs pequenos, um verde antes do próximo.
+- SQL só aditivo.
+- Nada muda para os clientes atuais até alguém receber um papel.
+
+### Ordem dos PRs
 
 1. **Painel inicial, PR 1 e PR 2** (Parte 1). Não depende do resto.
 2. **Escopo por local:** SQL aditivo, `escopoDoContato` em todas as rotas e PDFs, e o teste de cerca. Para os clientes atuais nada muda, porque ninguém tem papel.
