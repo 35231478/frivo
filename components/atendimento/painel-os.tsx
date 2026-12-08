@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { formatarData, LABELS_PRIORIDADE, LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS } from "@/lib/utils";
-import { MAX_MIDIAS_NA_OS, dataDaOsNaConversa } from "@/lib/whatsapp/os";
+import { MAX_MIDIAS_NA_OS, dataDaOsNaConversa, faltaNoFormulario } from "@/lib/whatsapp/os";
 import type { MidiaTela, OpcoesOs, PainelOs, VinculoTela } from "@/lib/whatsapp/os-server";
 
 const Titulo = ({ children }: { children: React.ReactNode }) => (
@@ -195,7 +195,8 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
   // Abrir OS e reclamação: endereço, equipamento e descrição
   const comLocal = tipo === "abrir" || tipo === "reclamacao";
   const alvo = form?.tipo === "anexar" ? (form.vinculo.chamado ?? `OS ${form.vinculo.numero}`) : null;
-  const curta = descricao.trim().length < 5;
+  // QA-55: o botão bloqueado diz o que falta (uma frase só, ao lado do botão)
+  const falta = tipo && opcoes ? faltaNoFormulario(tipo, { descricao, osId, midias: midias.length }) : null;
 
   async function confirmar() {
     if (!form) return;
@@ -212,7 +213,6 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
     }
   }
 
-  const pode = comLocal ? !curta : tipo === "vincular" ? !!osId : midias.length > 0;
   return (
     <Modal aberto={!!form} onFechar={aoFechar} titulo={titulo} tamanho="lg">
       <div className="space-y-4" data-modal-os={tipo ?? undefined}>
@@ -246,7 +246,9 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
                 </FormField>
               )}
             </div>
-            <FormField label="Descrição" hint="Veio do que o cliente escreveu neste atendimento. Ajuste se precisar." error={descricao && curta ? (tipo === "abrir" ? "Descreva o pedido (mín. 5 caracteres)." : "Conte a reclamação (mín. 5 caracteres).") : undefined}>
+            <FormField label="Descrição" hint={opcoes.descricao
+              ? "Veio do que o cliente escreveu neste atendimento. Ajuste se precisar."
+              : "O cliente não escreveu texto neste atendimento."}>
               <Textarea value={descricao} onChange={(e) => setDescricao(e.target.value.slice(0, 2000))} rows={5} data-campo="descricao" />
             </FormField>
           </>)}
@@ -269,9 +271,10 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
           {tipo !== "reclamacao" && <EscolherMidias midias={opcoes.midias} escolhidas={midias} aoMudar={setMidias} />}
         </>)}
 
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {falta && <p className="mr-auto text-xs text-ink-muted" data-falta-os>{falta}</p>}
           <Button variant="secondary" onClick={aoFechar}>Cancelar</Button>
-          <Button disabled={!opcoes || !pode} loading={enviando} onClick={() => void confirmar()} data-confirmar-os>
+          <Button disabled={!opcoes || !!falta} loading={enviando} onClick={() => void confirmar()} data-confirmar-os>
             {tipo === "abrir" ? "Abrir OS" : tipo === "vincular" ? "Vincular" : tipo === "reclamacao" ? "Registrar" : "Anexar"}
           </Button>
         </div>

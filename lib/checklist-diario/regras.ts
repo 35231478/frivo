@@ -24,9 +24,17 @@ export interface ConfigChecklistDiario {
   /** true = todos com veículo padrão; false = só os de `tecnicos` */
   todos: boolean;
   tecnicos: string[];
+  /**
+   * QA-56: o dia (AAAA-MM-DD, Brasília) em que a regra foi ligada (a última vez). O histórico não cobra antes dele.
+   * null = sem limite (ligada antes de o sistema guardar esse dia).
+   */
+  desde: string | null;
 }
 
-export const CONFIG_DIARIO_PADRAO: ConfigChecklistDiario = { ativo: false, dias: [1, 2, 3, 4, 5], templateId: null, todos: true, tecnicos: [] };
+/** O que a tela de Configurações grava; o `desde` é do sistema (o dia em que a regra foi ligada) */
+export type ConfigDiarioEditavel = Omit<ConfigChecklistDiario, "desde">;
+
+export const CONFIG_DIARIO_PADRAO: ConfigChecklistDiario = { ativo: false, dias: [1, 2, 3, 4, 5], templateId: null, todos: true, tecnicos: [], desde: null };
 
 export const NOMES_DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"] as const;
 export const SIGLAS_DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;
@@ -40,19 +48,34 @@ export function diasValidos(dias: readonly unknown[] | null | undefined): number
 export function normalizarConfigDiario(row: {
   checklistDiarioAtivo?: boolean | null; checklistDiarioDias?: readonly number[] | null; checklistDiarioTemplateId?: string | null;
   checklistDiarioTodos?: boolean | null; checklistDiarioTecnicos?: readonly string[] | null;
+  checklistDiarioDesde?: Date | string | null;
 } | null | undefined): ConfigChecklistDiario {
   if (!row) return { ...CONFIG_DIARIO_PADRAO, dias: [...CONFIG_DIARIO_PADRAO.dias] };
+  const desde = row.checklistDiarioDesde instanceof Date ? row.checklistDiarioDesde.toISOString().slice(0, 10) : row.checklistDiarioDesde ?? null;
   return {
     ativo: row.checklistDiarioAtivo === true,
     dias: diasValidos(row.checklistDiarioDias ?? CONFIG_DIARIO_PADRAO.dias),
     templateId: row.checklistDiarioTemplateId || null,
     todos: row.checklistDiarioTodos !== false,
     tecnicos: [...new Set((row.checklistDiarioTecnicos ?? []).filter(Boolean))],
+    desde: chaveValida(desde) ? desde : null,
   };
+}
+
+/**
+ * QA-56: o dia em que a regra começa a cobrar, ao salvar. Ligar (estava desligada) = hoje; continuar ligada = o que
+ * já estava (vazio fica vazio); desligar = mantém (não cobra nada enquanto desligada).
+ */
+export function desdeAoSalvar(antes: { ativo: boolean; desde: string | null }, ativoAgora: boolean, hoje: string): string | null {
+  if (ativoAgora && !antes.ativo) return hoje;
+  return antes.desde;
 }
 
 const CHAVE = /^\d{4}-\d{2}-\d{2}$/;
 export const chaveValida = (chave: unknown): chave is string => typeof chave === "string" && CHAVE.test(chave) && !Number.isNaN(Date.parse(`${chave}T12:00:00Z`));
+
+/** "AAAA-MM-DD" → "DD/MM/AAAA" */
+export const dataDaChave = (chave: string) => `${chave.slice(8, 10)}/${chave.slice(5, 7)}/${chave.slice(0, 4)}`;
 
 /** Dia da semana (0 = domingo) de uma chave "AAAA-MM-DD" (dia civil; o meio-dia evita qualquer fuso) */
 export function diaDaSemana(chave: string): number {
@@ -69,8 +92,12 @@ export function somarDias(chave: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** O dia exige checklist? Opção ligada, com modelo, e o dia da semana está entre os escolhidos */
-export function diaExigeChecklist(config: ConfigChecklistDiario, chave: string): boolean {
+/**
+ * O dia exige checklist? Opção ligada, com modelo, o dia da semana está entre os escolhidos e o dia não é anterior ao
+ * dia em que a regra foi ligada (QA-56).
+ */
+export function diaExigeChecklist(config: Pick<ConfigChecklistDiario, "ativo" | "templateId" | "dias"> & { desde?: string | null }, chave: string): boolean {
+  if (config.desde && chave < config.desde) return false;
   return config.ativo && !!config.templateId && config.dias.includes(diaDaSemana(chave));
 }
 

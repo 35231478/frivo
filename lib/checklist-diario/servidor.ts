@@ -14,9 +14,9 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { diaCivilDeChave } from "@/lib/fuso";
 import { itemGeraAlerta, statusPelosAlertas, type ItemDoModelo } from "@/lib/veiculos/checklist";
 import {
-  colaboradorObrigado, correcaoNoPrazo, decidirGravacao, diaAceito, hojeBR, horarioDoToque, linhasDoHistorico, MSG_CORRECAO_FORA_DO_DIA, MSG_CORRECAO_INATIVADO,
+  colaboradorObrigado, correcaoNoPrazo, decidirGravacao, desdeAoSalvar, diaAceito, hojeBR, horarioDoToque, linhasDoHistorico, MSG_CORRECAO_FORA_DO_DIA, MSG_CORRECAO_INATIVADO,
   mudancasDoChecklist, normalizarConfigDiario, veiculoEmUso,
-  type ConfigChecklistDiario, type LinhaHistorico, type ResumoPorteiro, type SituacaoDiario,
+  type ConfigChecklistDiario, type ConfigDiarioEditavel, type LinhaHistorico, type ResumoPorteiro, type SituacaoDiario,
 } from "@/lib/checklist-diario/regras";
 import type { EnvioDiario, RespostaEnvioDiario } from "@/lib/checklist-diario/envio";
 import { fotosPedidasNoChecklist, pedidosFotosDoTecnico } from "@/lib/veiculos/pedido-fotos-server";
@@ -25,6 +25,7 @@ type Db = Prisma.TransactionClient | typeof prisma;
 
 export const SELECT_CONFIG_DIARIO = {
   checklistDiarioAtivo: true, checklistDiarioDias: true, checklistDiarioTemplateId: true, checklistDiarioTodos: true, checklistDiarioTecnicos: true,
+  checklistDiarioDesde: true,
 } as const satisfies Prisma.ConfiguracaoSelect;
 
 export const chaveDoDia = (d: Date) => d.toISOString().slice(0, 10);
@@ -272,8 +273,11 @@ export async function historicoDiario(empresaId: string, de: string, ate: string
   return { config, hoje, linhas };
 }
 
-/** Salva a configuração da empresa: modelo e colaboradores precisam ser dela; ligar exige modelo ativo */
-export async function salvarConfigDiario(empresaId: string, c: ConfigChecklistDiario): Promise<ConfigChecklistDiario> {
+/**
+ * Salva a configuração da empresa: modelo e colaboradores precisam ser dela; ligar exige modelo ativo. Ligar (estava
+ * desligada) grava o dia de hoje como o início da cobrança (QA-56).
+ */
+export async function salvarConfigDiario(empresaId: string, c: ConfigDiarioEditavel, agora: Date = new Date()): Promise<ConfigChecklistDiario> {
   if (c.templateId && !(await prisma.checklistTemplate.count({ where: { id: c.templateId, empresaId, ativo: true } }))) {
     throw new ErroEnvioDiario("Modelo de checklist inválido.");
   }
@@ -282,9 +286,10 @@ export async function salvarConfigDiario(empresaId: string, c: ConfigChecklistDi
   const tecnicos = c.tecnicos.length ? (await prisma.tecnico.findMany({ where: { id: { in: c.tecnicos }, empresaId }, select: { id: true } })).map((t) => t.id) : [];
   if (tecnicos.length !== c.tecnicos.length) throw new ErroEnvioDiario("Colaborador inválido.");
   if (c.ativo && !c.todos && !tecnicos.length) throw new ErroEnvioDiario("Escolha ao menos um colaborador (ou marque todos com veículo padrão).");
+  const desde = desdeAoSalvar(await carregarConfigDiario(empresaId), c.ativo, hojeBR(agora));
   const data = {
     checklistDiarioAtivo: c.ativo, checklistDiarioDias: c.dias, checklistDiarioTemplateId: c.templateId,
-    checklistDiarioTodos: c.todos, checklistDiarioTecnicos: tecnicos,
+    checklistDiarioTodos: c.todos, checklistDiarioTecnicos: tecnicos, checklistDiarioDesde: desde ? diaCivilDeChave(desde) : null,
   };
   const row = await prisma.configuracao.upsert({ where: { empresaId }, create: { empresaId, ...data }, update: data, select: SELECT_CONFIG_DIARIO });
   return normalizarConfigDiario(row);

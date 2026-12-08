@@ -26,7 +26,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error("404"); } }));
+vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error("404"); }, useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 
 const entrar = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => {
   sessao.atual = { user: { id: empresaId === "e1" ? "u1" : "u2", name: "Ana Souza", email: "ana@x.com", empresaId, role: "OPERADOR", permissoes, tecnicoId: null } };
@@ -149,8 +149,13 @@ describe.skipIf(!URL_PG)("Decisões 05/12, caixa (PostgreSQL real)", () => {
       expect([soma("ENTRADA"), soma("SAIDA")]).toEqual([550, 320]);
       expect((h.match(/data-parcial/g) ?? []).length).toBe(2);
       expect(h).toMatch(/data-aba="realizado" aria-current="page"/);
-      expect(h).toContain('href="/financeiro/fluxo-caixa?mes=12&amp;ano=2026"');
-      expect(h).toContain('<input type="hidden" name="aba" value="realizado"/>');
+      expect(h).toContain('href="/financeiro/fluxo-caixa?mes=2026-12"');
+      // FIN-15: o mês no seletor ‹ mês › das outras telas (sem o select, o campo de ano e o "Ver")
+      expect(h).toMatch(/data-mes-rotulo="true">[^<]*2026</);
+      expect(h).not.toContain('name="aba"');
+      expect(h).not.toContain(">Ver</button>");
+      // o link novo (mes=AAAA-MM) abre o mesmo mês
+      expect(card(await pagina({ aba: "realizado", mes: "2026-12" }), "Entradas")).toBe("R$ 550,00");
       expect(h).not.toContain("7.777");
       expect(h).not.toContain("3.333");
       expect(h).not.toContain("Previsto no mês");
@@ -160,7 +165,7 @@ describe.skipIf(!URL_PG)("Decisões 05/12, caixa (PostgreSQL real)", () => {
       const h = await pagina({ mes: "12", ano: "2026" });
       expect(card(h, "Previsto no mês")).toBe("R$ 800,00");
       expect(h).toMatch(/data-aba="previsto" aria-current="page"/);
-      expect(h).toContain('href="/financeiro/fluxo-caixa?aba=realizado&amp;mes=12&amp;ano=2026"');
+      expect(h).toContain('href="/financeiro/fluxo-caixa?aba=realizado&amp;mes=2026-12"');
       expect(h).not.toContain('data-card-fluxo="Entradas"');
       expect(h).not.toContain('name="aba"');
     });

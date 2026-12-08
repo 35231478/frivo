@@ -32,7 +32,7 @@ vi.mock("@/lib/inter-api", () => ({
   cancelarBoletoInter: vi.fn(async () => ({})),
   consultarBoletoInter: vi.fn(async () => ({ cobranca: { situacao: "A_RECEBER" } })),
 }));
-vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error("404"); } }));
+vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error("404"); }, useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 
 /** Ana (e1) com tudo; Beto (e2) com tudo; Caio (e1) com Contas a Receber mas SEM Financeiro › Perdas */
 const logar = (empresaId = "e1", semPerdas = false) => {

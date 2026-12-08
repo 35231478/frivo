@@ -185,7 +185,7 @@ export async function opcoesOs(ctx: ContextoOs, id: string): Promise<OpcoesOs | 
     prisma.whatsappMensagem.findMany({
       where: { conversaId: c.id, empresaId: ctx.empresaId, direcao: { in: ["ENTRADA", "SAIDA"] } },
       orderBy: { enviadaEm: "desc" }, take: 300,
-      select: { id: true, direcao: true, tipo: true, texto: true, enviadaEm: true, midiaSituacao: true, midiaMime: true, midiaNome: true, midiaTamanho: true },
+      select: { id: true, direcao: true, tipo: true, texto: true, enviadaEm: true, criadoEm: true, midiaSituacao: true, midiaMime: true, midiaNome: true, midiaTamanho: true },
     }),
   ]);
   return {

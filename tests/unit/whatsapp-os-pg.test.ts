@@ -180,6 +180,32 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — da conversa para a OS (Postgr
       expect(r.json.descricao).toBe("O ar da recepção parou de gelar\nEstá pingando água também");
     });
 
+    it("QA-55: pelo webhook, a mensagem que abre e a que reabre o atendimento entram na descrição; a do atendimento anterior não", async () => {
+      const { lerAviso } = await import("@/lib/whatsapp/aviso");
+      const { gravarAviso } = await import("@/lib/whatsapp/receber-server");
+      const telefone = "5562933330055";
+      const chegou = async (wamid: string, texto: string, segundosAtras: number) => {
+        const aviso = lerAviso({ object: "whatsapp_business_account", entry: [{ id: "W", changes: [{ field: "messages", value: {
+          metadata: { phone_number_id: "300000000000021" }, contacts: [{ wa_id: telefone, profile: { name: "Cliente Fictício" } }],
+          messages: [{ id: wamid, from: telefone, timestamp: String(Math.floor(Date.now() / 1000) - segundosAtras), type: "text", text: { body: texto } }],
+        } }] }] });
+        await gravarAviso(aviso, { contaId: conta.e1 });
+      };
+      // A 1ª mensagem cria a conversa: a hora do celular vem antes da hora de abertura
+      await chegou("wamid.qa55.1", "O split da sala não liga", 30);
+      const c = await prisma.whatsappConversa.findFirstOrThrow({ where: { telefone } });
+      expect((await prisma.whatsappMensagem.findFirstOrThrow({ where: { wamid: "wamid.qa55.1" } })).enviadaEm.getTime()).toBeLessThan(c.abertaEm.getTime());
+      expect((await opcoes(c.id)).json.descricao).toBe("O split da sala não liga");
+
+      // Atendimento encerrado ontem; o cliente escreve hoje, de um celular que estava sem sinal havia 2 horas: reabre
+      const ontem = new Date(Date.now() - 86_400_000);
+      await prisma.whatsappMensagem.updateMany({ where: { conversaId: c.id }, data: { criadoEm: ontem } });
+      await prisma.whatsappConversa.update({ where: { id: c.id }, data: { abertaEm: ontem, situacao: "ENCERRADA", encerradaEm: ontem } });
+      await chegou("wamid.qa55.2", "Agora é a cozinha", 2 * 3600);
+      expect((await prisma.whatsappConversa.findUniqueOrThrow({ where: { id: c.id } })).situacao).toBe("ABERTA");
+      expect((await opcoes(c.id)).json.descricao).toBe("Agora é a cozinha");
+    });
+
     it("sem cliente: não abre nem vincula, com o motivo", async () => {
       const r = await painel("cvSem");
       expect(r.json.acoes).toMatchObject({ abrir: false, vincular: false, criarOrcamento: false });
