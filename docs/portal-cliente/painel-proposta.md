@@ -146,8 +146,8 @@ Não precisa de SQL: os dados já existem (OS, atividades com dia e hora, relat�
 | Permissões | Nove chaves por pessoa: ver OS, abrir chamados, documentos, equipamentos, financeiro, boletos, aprovar medições, ver valores, pedido de compra. A empresa marca na ficha. | `lib/utils.ts` (PERMISSOES_PORTAL) |
 | O que a pessoa vê | Tudo filtra por cliente. Quem só abre chamados vê só os chamados que abriu (#581). Nenhuma consulta filtra pelos locais da pessoa. | `lib/portal-server.ts` (escopoDasOs) |
 | Filtro de local | Chamados (#581), Equipamentos (#583), Documentos e Agenda (#600). É um filtro de tela e não restringe o que a pessoa pode ver. | |
-| Limite de acessos | Não existe. Por cliente só existe "Portal ativo". | `Cliente.portalAtivo` |
-| Liberar o acesso | O escritório gera uma senha provisória, que aparece uma vez para repassar. No 1º acesso, a pessoa troca a senha. | `acesso-portal/route.ts`, `lib/portal/senha-provisoria.ts` |
+| Limite de acessos | Não existe. Por cliente só existe "Portal ativo", e a chave sai da tela com o #579 (o portal liga ao liberar o primeiro acesso). | `Cliente.portalAtivo` |
+| Liberar o acesso | O escritório gera uma senha provisória, que aparece uma vez para repassar. No 1º acesso, a pessoa troca a senha. Com o #579, liberar também manda por e-mail o convite com o link para criar a senha (vale 72 horas). | `acesso-portal/route.ts`, `lib/portal/senha-provisoria.ts`, #579 |
 | Tirar o acesso | O escritório revoga: senha apagada e permissões guardadas. A sessão cai na hora, porque é conferida a cada leitura. | `acesso-portal/route.ts` (DELETE), `lib/sessao-portal.ts` |
 | Histórico do acesso | Não há registro de quem liberou, revogou ou mudou permissões. | |
 | Autogestão | Não existe. No portal, a pessoa só muda a própria senha. | |
@@ -178,10 +178,11 @@ Quem já tem acesso hoje fica sem papel gravado. O sistema trata essa pessoa com
 
 ### (c) O convite
 
-- **Quem convida:** o escritório, ou o Administrador com a autogestão ligada.
+- **Quem convida:** o escritório (já existe no #579, por e-mail), ou o Administrador com a autogestão ligada.
 - **O que se informa:** nome, e-mail ou WhatsApp e o local.
-- **O link:** assinado, vale 7 dias e só uma vez. É o mesmo mecanismo do "Esqueci minha senha" (`lib/portal/recuperacao.ts`), com outra marca.
-  - Leva a `/portal/convite`, onde a pessoa cria a própria senha. É a tela de nova senha (PC-21, #605), com o nome do cliente no topo.
+- **O link:** é o convite do #579, assinado, de uso único, com validade de 72 horas (a mesma do convite de usuário interno). Usa o mecanismo do "Esqueci minha senha" (`lib/portal/recuperacao.ts`), com a marca de convite.
+  - Leva à tela de nova senha, onde a pessoa cria a própria senha. Com o #605, o link vencido avisa ao abrir.
+  - O que falta é o convite sem senha provisória: hoje o link vale para quem já tem uma senha gravada (a provisória). Para o convite feito pelo Administrador, o acesso nasce só com o convite, e a senha é criada pelo link.
   - Link vencido ou usado: a tela avisa ao abrir e oferece "Pedir novo convite", que avisa quem convidou.
 - **Por e-mail:** sai pelo sistema.
 - **Por WhatsApp:** como nos outros avisos, abre o WhatsApp de quem convida com a mensagem pronta. Ela começa pela saudação padrão ("Olá, Rui."). O sistema não envia WhatsApp sozinho.
@@ -287,7 +288,7 @@ O Administrador não muda as permissões. Elas são as que a empresa definiu.
 
 1. **Painel:** direção A (recomendada) ou B?
 2. **Usuário de local com mais de um local:** permitir? Recomendo que sim, com um local como padrão.
-3. **Convite pendente reserva a vaga até vencer?** Recomendo que sim, com validade de 7 dias.
+3. **Convite pendente reserva a vaga até vencer?** Recomendo que sim, pelas 72 horas do convite (#579).
 4. **Um Administrador por cliente?** Recomendo que sim, com a troca feita pela empresa.
 5. **Usuário de local aprova orçamento do local?** Recomendo que não por padrão, com a empresa podendo ligar por cliente.
 6. **Senha provisória:** fica só como plano B do escritório, com o convite como padrão?
@@ -298,6 +299,6 @@ O Administrador não muda as permissões. Elas são as que a empresa definiu.
 1. **Painel inicial, PR 1 e PR 2** (Parte 1). Não depende do resto.
 2. **Escopo por local:** SQL aditivo, `escopoDoContato` em todas as rotas e PDFs, e o teste de cerca. Para os clientes atuais nada muda, porque ninguém tem papel.
 3. **Escritório:** a aba Portal com papel, locais, limite, bloqueio, Administrador, autogestão e histórico.
-4. **Convite** por e-mail e WhatsApp, com a tela `/portal/convite`.
+4. **Convite** do Administrador, por e-mail e WhatsApp, sobre o convite do #579, sem senha provisória.
 5. **Pessoas no portal,** para o Administrador com autogestão.
 6. **Avisos por local,** "Aberto por" no escritório, o QR sem login e "quem aprovou" no orçamento.
