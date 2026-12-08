@@ -192,9 +192,12 @@ describe("tela Concluir", () => {
 });
 
 describe("tela Concluir: resumo obrigatório na empresa", () => {
-  it("o resumo do app vale como resumo: conclui sem digitar; apagado, trava como antes", async () => {
+  // P-03: a chave passou a exigir a REVISÃO do resumo do app: sem digitar, um toque em "Revisei o resumo" libera
+  it("o resumo do app vale como resumo: conclui sem digitar, depois de 'Revisei o resumo'; apagado, trava como antes", async () => {
     await abrir("", { ...CONFIG_APP_PADRAO, conclusaoObrigatoria: true });
     await clicar($("[data-concluir-atividade]"));
+    expect(($("[data-confirmar-conclusao]") as HTMLButtonElement).disabled).toBe(true);
+    await clicar($("[data-marcar-revisado]"));
     expect(($("[data-confirmar-conclusao]") as HTMLButtonElement).disabled).toBe(false);
     await escrever(area(), "");
     expect(($("[data-confirmar-conclusao]") as HTMLButtonElement).disabled).toBe(true);
