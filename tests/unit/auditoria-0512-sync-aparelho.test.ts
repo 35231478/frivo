@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 /**
  * Auditoria 05/12 (pontas soltas do app do técnico) — o que o aparelho guarda e o que a Sincronização mostra:
- *  - A8: o checklist do veículo (fila própria) entra no indicador do topo, na faixa do Perfil e no "Sair com
- *    gravações"; a recusa some no próximo envio que sobe e com o "Entendi";
+ *  - A8: o checklist do veículo (fila própria) entra no indicador do topo, na Sincronização e no "Sair com
+ *    gravações" (P-24: a faixa do Perfil não mostra mais o estado); a recusa some no próximo envio que sobe e com o "Entendi";
  *  - A19: a Sincronização lista o que espera para subir (juntando por OS e tipo) com o último erro;
  *  - A20: a faxina tira do aparelho o que já subiu de OS fora do dia e da Agenda (nunca o que ainda não subiu).
  * Dados fictícios.
@@ -106,16 +106,34 @@ async function abrirPerfil({ url = "/tecnico?ver=perfil", fila = [] as OperacaoF
 }
 
 describe("A8: o Perfil conta o checklist do veículo", () => {
-  it("a faixa não diz 'Sincronizado' com o checklist ainda no aparelho; o 'Sair' avisa contando o checklist", async () => {
+  it("P-24: a faixa não mostra o estado (fica no ícone do topo); o 'Sair' avisa contando o checklist; a Sincronização diz '1 a enviar'", async () => {
     const avisos = await import("@/components/ui/avisos");
     const conf = vi.spyOn(avisos, "confirmar").mockResolvedValue(false);
     await abrirPerfil({ pendentesChecklist: 1 });
-    expect($("[data-estado-aparelho]")!.getAttribute("data-estado-aparelho")).toBe("pendente");
-    expect(texto($("[data-estado-aparelho]"))).toBe("1 a enviar");
+    expect($("[data-estado-aparelho]")).toBeNull();
+    expect(texto($("[data-faixa-perfil]"))).not.toMatch(/Sincronizado|a enviar/);
     await clicar($("[data-sair]"));
     expect(conf).toHaveBeenCalledTimes(1);
     expect((conf.mock.calls[0][0] as any).mensagem).toContain("Há 1 gravação no aparelho");
     expect(signOut).not.toHaveBeenCalled();
+    await clicar($("[data-linha-perfil='sincronizacao']"));
+    expect($("[data-estado-sync-painel]")!.getAttribute("data-estado-sync-painel")).toBe("pendente");
+    expect(texto($("[data-estado-sync-painel]"))).toBe("1 a enviar");
+  });
+
+  it("P-24: o ícone do topo conta o checklist no aparelho (é o único lugar do estado fora da Sincronização)", async () => {
+    const { IndicadorSync } = await import("@/components/tecnico/indicador-sync");
+    caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+    await act(async () => { root!.render(createElement(IndicadorSync, { estado: comChecklistDoVeiculo(E(), { pendentes: 1, erro: null }) })); });
+    expect($("[data-sync]")!.getAttribute("data-sync")).toBe("pendente");
+    expect($("[data-sync]")!.getAttribute("aria-label")).toBe("1 a enviar. Envia sozinho em instantes.");
+    expect(texto($("[data-sync]"))).toBe("1");
+    // O topo e a barra das telas internas recebem o estado JÁ com o checklist (estadoApp)
+    const { readFileSync } = await import("node:fs");
+    const app = readFileSync("components/tecnico/app-tecnico.tsx", "utf8");
+    expect(app).toContain("const estadoApp = comChecklistDoVeiculo(estado, checklist);");
+    expect(app).toContain("<IndicadorSync estado={estadoApp} onClick={abrirSincronizacao} compacto />");
+    expect(app).toContain("estado: estadoApp, onSync: abrirSincronizacao");
   });
 
   it("recusado: na Sincronização, o motivo, o 'Entendi' e o checklist na lista do que espera", async () => {

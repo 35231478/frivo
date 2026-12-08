@@ -9,9 +9,10 @@
 import { dataBR } from "@/lib/pmoc";
 import { chaveDiaBR } from "@/lib/fuso";
 import { formatarCpfCnpj } from "@/lib/utils";
+import { registroRt } from "@/lib/pmoc-rt-relatorio";
 import { LABELS_GRAVIDADE, ROTULO_GERAL, textoDaSituacao, type GravidadeOcorrencia } from "@/lib/pmoc-ocorrencias";
 import {
-  ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, resumoDoCumprimento, textoPercentual, type ExecucaoClassificada,
+  ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, type ExecucaoClassificada,
 } from "@/lib/pmoc-cumprimento";
 import { descricaoEquipamento, enderecoDoc, hrefDaOs, mesesDoPlano, type CampoDoc, type DadosDocumento } from "@/lib/pmoc-documento";
 
@@ -96,6 +97,19 @@ export function fraseDoMes(mes: string, n: RelatorioMensal["numeros"]): string {
   return `${quando}, ${plural(n.previstas, "manutenção", "manutenções")} no cronograma: ${lista}${pct}.`;
 }
 
+/**
+ * DOC-84: o acumulado numa frase só, "Acumulado do plano até 30/11/2026: 16 de 16 (100%)", com o que falta quando
+ * falta ("; 1 atrasada"). Antes: "Desde o início do plano. Até 30/11/2026: 16 de 16 manutenções devidas realizadas…"
+ */
+export function fraseAcumulado(c: { devidas: number; realizadas: number; percentual: number | null; atrasadas: number; naoRealizadas: number }, ateDataBR: string): string {
+  if (!c.devidas) return `Acumulado do plano até ${ateDataBR}: nenhuma manutenção venceu ainda.`;
+  const falta = [
+    c.atrasadas ? plural(c.atrasadas, "atrasada", "atrasadas") : "",
+    c.naoRealizadas ? plural(c.naoRealizadas, "não realizada", "não realizadas") : "",
+  ].filter(Boolean);
+  return `Acumulado do plano até ${ateDataBR}: ${c.realizadas} de ${c.devidas} (${c.percentual}%)${falta.length ? `; ${falta.join(" e ")}` : ""}.`;
+}
+
 export function nomeArquivoRelatorio(nomePlano: string, mes: string): string {
   const limpo = nomePlano.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100) || "plano";
   return `${/^pmoc\b/i.test(limpo) ? limpo : `PMOC ${limpo}`} - relatorio ${mes}.pdf`;
@@ -119,7 +133,8 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
   const atendimento = new Map(atendimentos.map((a) => [`${a.osId}|${a.equipamentoId}`, a]));
   const manutencoes: LinhaManutencaoMes[] = doMes.execucoes.map((x) => {
     const a = x.osId ? atendimento.get(`${x.osId}|${x.equipamentoId}`) : undefined;
-    const feito = x.situacao === "REALIZADA" && a?.feitoEm ? [`Atendido em ${dataBR(chaveDiaBR(a.feitoEm))}`, txt(a.tecnico) ? `por ${txt(a.tecnico)}` : ""].filter(Boolean).join(" ") : "";
+    // DOC-84: quem atendeu e a observação, sem a data (a coluna Data já tem o dia)
+    const feito = x.situacao === "REALIZADA" ? txt(a?.tecnico) : "";
     return {
       data: dataBR(x.dia), equipamento: rotulo(x.equipamentoId), servico: servico.get(x.cronogramaId) ?? "Serviço", os: x.osNumero ?? "—", osHref: hrefDaOs(d, x.osId), situacao: situacao(x),
       atendimento: [feito, txt(a?.observacao)].filter(Boolean).join(". "),
@@ -166,12 +181,13 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
       { rotulo: "Endereço", valor: enderecoDoc(d.unidade) || "—" },
       { rotulo: "Plano", valor: d.pmoc.nome },
       { rotulo: "Vigência", valor: expirou ? `${vigenciaTexto} (encerrada)` : vigenciaTexto },
-      { rotulo: "Responsável Técnico", valor: [txt(d.pmoc.rtNome) || "Não informado", txt(d.pmoc.rtCrea)].filter(Boolean).join(" — ") },
+      // DOC-82: o registro com o conselho na frente ("Paula Rezende · CREA GO-…"), como nos outros documentos
+      { rotulo: "Responsável Técnico", valor: [txt(d.pmoc.rtNome) || "Não informado", registroRt(d.pmoc.rtCrea)].filter(Boolean).join(" · ") },
       { rotulo: "ART nº", valor: txt(d.pmoc.artNumero) || "Não informada" },
     ],
     vigenciaEncerrada: expirou ? `Vigência encerrada em ${dataBR(d.pmoc.dataExpiracao)}: este plano não está mais em vigor.` : null,
     numeros, resumoMes: fraseDoMes(mes, numeros),
-    resumoAcumulado: `Desde o início do plano. ${resumoDoCumprimento(acumulado.total, dataBR(ate))}`,
+    resumoAcumulado: fraseAcumulado(acumulado.total, dataBR(ate)),
     manutencoes,
     ocorrencias: ocorrencias.filter((o) => o.data >= inicioMes && o.data <= fim).map(linhaOcorrencia),
     ocorrenciasAbertas: ocorrencias.filter((o) => o.data < inicioMes && o.situacao !== "RESOLVIDA").map(linhaOcorrencia),

@@ -61,6 +61,11 @@ export interface ConfigApp {
   /** T5: o técnico desvincula da OS o equipamento vinculado em campo (desligado: a ação some e o servidor recusa) */
   desvincularEquipamento: boolean;
   /**
+   * P-08: o "Atendimento anterior" procura também em outras OS da mesma unidade (últimos 90 dias, com algum dos mesmos
+   * equipamentos) quando a OS não tem anterior própria. Desligado: só a mesma OS, como antes
+   */
+  anteriorOutrasOs: boolean;
+  /**
    * A24/A30: "O técnico corrige dados do equipamento" (lib/equipamento/alteracoes-campo): com conferência do escritório
    * (padrão de fábrica), só sugere ou não (o app não oferece e o servidor recusa)
    */
@@ -132,6 +137,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   umDispositivo: true,
   cadastrarEquipamento: true,
   desvincularEquipamento: true,
+  anteriorOutrasOs: true,
   corrigirEquipamento: MODO_CORRECAO_PADRAO,
   avisarCliente: true,
   oQueLevar: true,
@@ -165,6 +171,7 @@ export interface ConfiguracaoApp {
   appUmDispositivo: boolean;
   appCadastrarEquipamento: boolean;
   appDesvincularEquipamento: boolean;
+  appAnteriorOutrasOs: boolean;
   appCorrigirEquipamento: string;
   appAvisarCliente: boolean;
   appOQueLevar: boolean;
@@ -203,6 +210,7 @@ export const SELECT_CONFIG_APP = {
   appUmDispositivo: true,
   appCadastrarEquipamento: true,
   appDesvincularEquipamento: true,
+  appAnteriorOutrasOs: true,
   appCorrigirEquipamento: true,
   appAvisarCliente: true,
   appOQueLevar: true,
@@ -236,6 +244,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appUmDispositivo: c.umDispositivo,
     appCadastrarEquipamento: c.cadastrarEquipamento,
     appDesvincularEquipamento: c.desvincularEquipamento,
+    appAnteriorOutrasOs: c.anteriorOutrasOs,
     appCorrigirEquipamento: modoCorrecao(c.corrigirEquipamento),
     appAvisarCliente: c.avisarCliente,
     appOQueLevar: c.oQueLevar,
@@ -278,6 +287,7 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     umDispositivo: ou(row.appUmDispositivo, CONFIG_APP_PADRAO.umDispositivo),
     cadastrarEquipamento: ou(row.appCadastrarEquipamento, CONFIG_APP_PADRAO.cadastrarEquipamento),
     desvincularEquipamento: ou(row.appDesvincularEquipamento, CONFIG_APP_PADRAO.desvincularEquipamento),
+    anteriorOutrasOs: ou(row.appAnteriorOutrasOs, CONFIG_APP_PADRAO.anteriorOutrasOs),
     corrigirEquipamento: modoCorrecao(row.appCorrigirEquipamento),
     avisarCliente: ou(row.appAvisarCliente, CONFIG_APP_PADRAO.avisarCliente),
     oQueLevar: ou(row.appOQueLevar, CONFIG_APP_PADRAO.oQueLevar),

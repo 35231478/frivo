@@ -296,6 +296,54 @@ describe("os outros modos", () => {
     expect($("[data-passo-materiais]")!.getAttribute("data-modo-materiais")).toBe("OPCIONAL");
     expect(concluirDesligado()).toBe(false);
   });
+  it("QA-64 — Opcional sem previsto: o material acrescentado e não lançado entra junto da conclusão", async () => {
+    await abrir(retrato({ modo: "OPCIONAL", semPrevisto: true }));
+    await abrirConcluir();
+    await clicar($("[data-buscar-material]"));
+    await esperarAte(() => !!$("[data-busca-catalogo]"), "a busca");
+    await digitar($("[data-busca-material]"), "cabo");
+    await clicar($("[data-produto='pCabo']"));
+    await clicar(linha("geral|pCabo").querySelector("[data-mais-material]"));
+    expect(qtd("geral|pCabo")).toBe("1");
+    // o botão diz o que faz: o item foi acrescentado, não previsto
+    expect(texto($("[data-lancar-material-padrao]"))).toBe("Lançar material (1)");
+    expect(concluirDesligado()).toBe(false);
+    // sem tocar em "Lançar material": antes, o cabo sumia e só o "concluir" subia
+    await clicar($("[data-confirmar-conclusao]"));
+    const f = await fila();
+    expect(f.map((o) => o.tipo)).toEqual(["material", "concluir"]);
+    expect(f[0].dados).toMatchObject({ produtoId: "pCabo", equipamentoId: null, quantidade: 1, unidade: "m", descricao: "Cabo PP 3x2,5" });
+  });
+  it("QA-64 — quantidade inválida na linha acrescentada: o Concluir espera a correção", async () => {
+    await abrir(retrato({ modo: "OPCIONAL", semPrevisto: true }));
+    await abrirConcluir();
+    await clicar($("[data-ler-codigo-material]"));
+    await esperarAte(() => !!$("[data-linha-material-padrao='geral|pCabo']"), "o cabo lido pelo código");
+    await digitar(linha("geral|pCabo").querySelector("[data-qtd-material-padrao]") as HTMLInputElement, "0");
+    expect(concluirDesligado()).toBe(true);
+    await clicar($("[data-confirmar-conclusao]"));
+    expect(await fila()).toEqual([]);
+    await digitar(linha("geral|pCabo").querySelector("[data-qtd-material-padrao]") as HTMLInputElement, "2");
+    expect(concluirDesligado()).toBe(false);
+    await clicar($("[data-confirmar-conclusao]"));
+    expect((await fila()).map((o) => `${o.tipo}:${o.dados.produtoId ?? ""}:${o.dados.quantidade ?? ""}`)).toEqual(["material:pCabo:2", "concluir::"]);
+  });
+  it("QA-64 — sem trava (tipo sem o valor gravado): o previsto sem toque não é lançado; o que o técnico mudou, sim", async () => {
+    await abrir(retrato({ modo: null }));
+    await abrirConcluir();
+    expect(texto($("[data-confirmar-previsto]"))).toBe("Confirmar o previsto (2)");
+    await clicar(linha("eq9|pGas").querySelector("[data-mais-material]"));
+    expect(qtd("eq9|pGas")).toBe("1");
+    await clicar($("[data-confirmar-conclusao]"));
+    const f = await fila();
+    expect(f.map((o) => `${o.tipo}:${o.dados.equipamentoId ?? ""}:${o.dados.produtoId ?? ""}:${o.dados.quantidade ?? ""}`)).toEqual(["material:eq9:pGas:1", "concluir:::"]);
+  });
+  it("QA-64 — sem trava e sem mexer na lista: conclui como antes, sem material", async () => {
+    await abrir(retrato({ modo: null }));
+    await abrirConcluir();
+    await clicar($("[data-confirmar-conclusao]"));
+    expect((await fila()).map((o) => o.tipo)).toEqual(["concluir"]);
+  });
   it("Não usa: o passo não aparece e não trava", async () => {
     await abrir(retrato({ modo: "NAO_USA" }));
     await abrirConcluir();
