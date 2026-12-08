@@ -894,6 +894,10 @@ model Configuracao {
   /// do mês seguinte; padrão 5) | DIA_FIXO (o dia N do mês seguinte; além do fim do mês = o último dia)
   comissaoVencimentoTipo  String  @default("DIA_UTIL") @map("comissao_vencimento_tipo")
   comissaoVencimentoDia   Int     @default(5) @map("comissao_vencimento_dia")
+  /// Boleto: a multa por atraso (%) e os juros ao mês (%) que a empresa cobra. Padrão de fábrica 2 e 1.
+  /// Na emissão, só quem tem Financeiro › "Mudar multa e juros do boleto" usa outros valores.
+  boletoMultaPercentual   Decimal @default(2) @map("boleto_multa_percentual") @db.Decimal(5, 2)
+  boletoJurosMesPercentual Decimal @default(1) @map("boleto_juros_mes_percentual") @db.Decimal(5, 2)
   /// COM-1.2 — a renovação do contrato abre um ciclo novo de comissão (padrão: não — só o fechamento gera)
   comissaoRenovacaoGera   Boolean @default(false) @map("comissao_renovacao_gera")
 

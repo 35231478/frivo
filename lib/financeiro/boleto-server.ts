@@ -14,6 +14,7 @@ import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { ENCARGOS_FABRICA, encargosDaEmissao, type Encargos } from "@/lib/financeiro/boleto-encargos";
 
 export class ErroBoleto extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -37,8 +38,17 @@ export interface OpcoesBoleto {
   vencimento?: string;
   mensagem?: string;
   descontoValor?: number;
+  /** Diferentes do padrão da empresa: só com podeMudarEncargos (Financeiro › "Mudar multa e juros do boleto") */
   multaPercentual?: number;
   jurosPercentualMes?: number;
+  podeMudarEncargos?: boolean;
+}
+
+/** A multa e os juros que a empresa cobra (sem configuração: o padrão de fábrica) */
+export async function encargosDaEmpresa(empresaId: string): Promise<Encargos> {
+  const c = await prisma.configuracao.findUnique({ where: { empresaId }, select: { boletoMultaPercentual: true, boletoJurosMesPercentual: true } });
+  if (!c) return { ...ENCARGOS_FABRICA };
+  return { multaPercentual: Number(c.boletoMultaPercentual), jurosPercentualMes: Number(c.boletoJurosMesPercentual) };
 }
 
 /**
@@ -51,6 +61,9 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
   // Certificado vencido: o banco recusaria a conexão com um erro técnico; aqui a causa e o caminho
   const cert = situacaoDoCertificadoPem(config?.certificado);
   if (cert?.vencido) throw new ErroBoleto(`O certificado do Banco Inter venceu em ${formatarData(cert.validoAte)}: envie o novo em Configurações › Banco Inter.`);
+  // Multa e juros: os da empresa; outros valores só para quem pode mudar
+  const enc = encargosDaEmissao(await encargosDaEmpresa(empresaId), { multaPercentual: o.multaPercentual, jurosPercentualMes: o.jurosPercentualMes }, o.podeMudarEncargos ?? false);
+  if (!enc.ok) throw new ErroBoleto(enc.erro, enc.status);
 
   // O boleto que o banco já emitiu nesta chamada (se a gravação daqui falhar depois, ele não pode ficar órfão)
   const noBanco: { emitido: { boleto: BoletoEmitido; vencimento: string } | null } = { emitido: null };
@@ -78,8 +91,8 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
         dataVencimento: vencimento,
         mensagem: o.mensagem,
         descontoValor: o.descontoValor,
-        multaPercentual: o.multaPercentual ?? 2,
-        jurosPercentualMes: o.jurosPercentualMes ?? 1,
+        multaPercentual: enc.encargos.multaPercentual,
+        jurosPercentualMes: enc.encargos.jurosPercentualMes,
         pagador: {
           nome: cli.nomeFantasia ?? cli.nome,
           cpfCnpj: conta.clienteCnpj ?? cli.cpfCnpj,

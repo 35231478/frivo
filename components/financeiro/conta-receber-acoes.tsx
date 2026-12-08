@@ -22,6 +22,7 @@ import {
   TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw, CalendarClock,
 } from "lucide-react";
 import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
+import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
 
 /** O que a conferência no banco achou, em uma frase */
 const TEXTO_CONFERENCIA = {
@@ -808,17 +809,28 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
   const [vencimento, setVencimento] = useState(conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : chaveHojeBR(7));
   const [mensagem, setMensagem] = useState("");
   const [desconto, setDesconto] = useState("");
-  const [multa, setMulta] = useState("2");
-  const [juros, setJuros] = useState("1");
+  // Multa e juros: o padrão da empresa; quem tem a permissão muda nesta emissão
+  const podeMudarEncargos = usePermissoes().pode("financeiro", "encargosBoleto");
+  const [padrao, setPadrao] = useState<Encargos | null>(null);
+  const [multa, setMulta] = useState("");
+  const [juros, setJuros] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
+  useEffect(() => {
+    fetch("/api/configuracoes/boleto").then((r) => (r.ok ? r.json() : null)).then((d: Encargos | null) => {
+      const e = d ?? ENCARGOS_FABRICA;
+      setPadrao(e); setMulta(String(e.multaPercentual)); setJuros(String(e.jurosPercentualMes));
+    }).catch(() => setPadrao(ENCARGOS_FABRICA));
+  }, []);
+
   async function emitir() {
     setErro(""); setSalvando(true);
+    const encargos = podeMudarEncargos ? { multaPercentual: multa ? Number(multa) : undefined, jurosPercentualMes: juros ? Number(juros) : undefined } : {};
     try {
       const res = await fetch(`/api/contas-receber/${conta.id}/boleto`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ vencimento, mensagem: mensagem || undefined, descontoValor: desconto ? Number(desconto) : undefined, multaPercentual: multa ? Number(multa) : undefined, jurosPercentualMes: juros ? Number(juros) : undefined }),
+        body: JSON.stringify({ vencimento, mensagem: mensagem || undefined, descontoValor: desconto ? Number(desconto) : undefined, ...encargos }),
       });
       if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao emitir boleto."); return; }
       const d = await res.json();
@@ -840,10 +852,14 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
         <FormField label="Vencimento"><InputData value={vencimento} onChange={(v) => setVencimento(v)} /></FormField>
         <FormField label="Desconto (R$)" hint="Opcional"><Input type="number" step="0.01" value={desconto} onChange={(e) => setDesconto(e.target.value)} placeholder="0,00" /></FormField>
       </FormGrid>
-      <FormGrid>
-        <FormField label="Multa por atraso (%)"><Input type="number" step="0.01" value={multa} onChange={(e) => setMulta(e.target.value)} /></FormField>
-        <FormField label="Juros ao mês (%)"><Input type="number" step="0.01" value={juros} onChange={(e) => setJuros(e.target.value)} /></FormField>
-      </FormGrid>
+      {podeMudarEncargos ? (
+        <FormGrid>
+          <FormField label="Multa por atraso (%)"><Input type="number" step="0.01" value={multa} onChange={(e) => setMulta(e.target.value)} data-multa-emissao /></FormField>
+          <FormField label="Juros ao mês (%)"><Input type="number" step="0.01" value={juros} onChange={(e) => setJuros(e.target.value)} data-juros-emissao /></FormField>
+        </FormGrid>
+      ) : padrao && (
+        <p className="text-sm text-ink-muted" data-encargos-padrao>{textoEncargos(padrao)}, o padrão da empresa.</p>
+      )}
       <FormField label="Mensagem / instrução"><Textarea value={mensagem} onChange={(e) => setMensagem(e.target.value)} rows={2} placeholder="Instrução que aparece no boleto" /></FormField>
       <div className="flex justify-end gap-2">
         <Button loading={salvando} onClick={emitir}><FileText className="w-4 h-4" /> Emitir Boleto</Button>
