@@ -923,7 +923,7 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
         {conta.email && <Button variant="secondary" onClick={() => { window.location.href = `mailto:${conta.email}?subject=${encodeURIComponent(`Boleto — ${conta.numero}`)}&body=${encodeURIComponent(msgBoleto)}`; }}><Mail className="w-4 h-4" /> E-mail</Button>}
         {conta.boletoStatus === "EMITIDO" && novoVenc === null && (
           <Button variant="secondary" onClick={() => setNovoVenc(conta.boletoVencimento ? chaveDiaCivil(conta.boletoVencimento) : chaveHojeBR(7))} data-alterar-vencimento>
-            <CalendarClock className="w-4 h-4" /> Alterar vencimento
+            <CalendarClock className="w-4 h-4" /> Editar vencimento
           </Button>
         )}
         {conta.boletoStatus === "EMITIDO" && <Button variant="secondary" loading={cancelando} onClick={cancelar} className="text-atrasado"><Ban className="w-4 h-4" /> Cancelar boleto</Button>}
@@ -936,7 +936,7 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
           </FormField>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => { setNovoVenc(null); setErroVenc(""); }} disabled={alterando}>Voltar</Button>
-            <Button loading={alterando} onClick={alterarVencimento} data-salvar-vencimento>Alterar no banco</Button>
+            <Button loading={alterando} onClick={alterarVencimento} data-salvar-vencimento>Salvar no banco</Button>
           </div>
         </div>
       )}
