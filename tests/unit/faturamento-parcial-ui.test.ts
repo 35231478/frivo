@@ -79,7 +79,8 @@ describe("Bloco de faturamento (P5)", () => {
     montar();
     expect($("[data-secao-faturamento]")!.getAttribute("data-status-faturamento")).toBe("A_FATURAR");
     expect(txt($("[data-pill-faturamento]"))).toBe("A faturar");
-    expect(txt($("[data-resumo-faturamento]"))).toMatch(/^A faturar R\$\s?1\.000,00/);
+    // QA-18: a pílula diz "A faturar"; o texto ao lado só o valor (sem "A faturar | A faturar")
+    expect(txt($("[data-resumo-faturamento]"))).toMatch(/^Total R\$\s?1\.000,00/);
     expect($("[data-secao-faturamento] [data-dica]")).not.toBeNull();
     expect($("[data-faturar-parcelas]")).not.toBeNull();
     expect(txt($("[data-faturar-parcial]"))).toBe("Faturar parcial");
@@ -91,7 +92,7 @@ describe("Bloco de faturamento (P5)", () => {
     montar({ faturamento: PARCIAL });
     expect($("[data-secao-faturamento]")!.getAttribute("data-status-faturamento")).toBe("PARCIAL");
     expect(txt($("[data-pill-faturamento]"))).toBe("Parcialmente faturado");
-    expect(txt($("[data-resumo-faturamento]"))).toMatch(/^Faturado R\$\s?400,00 de R\$\s?1\.000,00 · a faturar R\$\s?600,00/);
+    expect(txt($("[data-resumo-faturamento]"))).toMatch(/^R\$\s?400,00 de R\$\s?1\.000,00 · a faturar R\$\s?600,00/);
     const linhas = $$("[data-historico-faturas] [data-fatura]");
     expect(linhas).toHaveLength(1);
     expect(linhas[0].getAttribute("data-fatura-parcial")).toBe("1");
@@ -109,7 +110,9 @@ describe("Bloco de faturamento (P5)", () => {
   it("faturado: pílula \"Faturado\", duas faturas no histórico, sem botões; sem ver o Financeiro, sem \"Abrir\"", () => {
     montar({ faturamento: FATURADO, podeVer: false });
     expect(txt($("[data-pill-faturamento]"))).toBe("Faturado");
-    expect(txt($("[data-resumo-faturamento]"))).toMatch(/^Faturado R\$\s?1\.000,00 de R\$\s?1\.000,00$/);
+    // QA-18: "Faturado" uma vez só (na pílula)
+    expect(txt($("[data-resumo-faturamento]"))).toMatch(/^Total R\$\s?1\.000,00$/);
+    expect(txt($("[data-secao-faturamento] .flex")).match(/Faturado/g)).toHaveLength(1);
     expect($$("[data-historico-faturas] [data-fatura]").map((l) => txt(l.querySelector("[data-rotulo-fatura]")))).toEqual(["Fatura 2026-0012", "Fatura 2026-0015"]);
     expect($$("[data-historico-faturas] [data-tom]").map(txt)).toEqual(["Pago", "Pedido recebido"]);
     expect($("[data-faturar]")).toBeNull();
@@ -224,7 +227,7 @@ describe("FaturasDaVenda (telas de detalhe: fatura e gaveta)", () => {
   it("resumo + histórico; destaca a fatura atual (sem link \"Abrir\" nela) e as outras com link", () => {
     montarVenda({ atualId: "m1" });
     expect(txt($("[data-faturas-da-venda] [data-pill-faturamento]"))).toBe("Faturado");
-    expect(txt($("[data-resumo-faturamento]"))).toMatch(/^Faturado R\$\s?1\.000,00 de R\$\s?1\.000,00/);
+    expect(txt($("[data-resumo-faturamento]"))).toMatch(/^Total R\$\s?1\.000,00/);
     const atual = $("[data-fatura=m1]")!, outra = $("[data-fatura=m2]")!;
     expect(atual.getAttribute("aria-current")).toBe("true");
     expect(txt(atual.querySelector("[data-fatura-atual]"))).toBe("Esta venda");

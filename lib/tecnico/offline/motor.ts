@@ -685,6 +685,8 @@ export class MotorSync {
         await this.banco.gravar(CHAVE_ENVIADOS, comEnviados(await this.banco.ler<string[]>(CHAVE_ENVIADOS), pedidosFotos));
         await this.banco.limparEnviadas(SEM_OS, pedidoEm, "fotosVeiculo");
       }
+      // P-25: a assinatura confirmada sai da fila (a tela "Minha assinatura" passa a mostrá-la como a gravada)
+      if (semOs.has("minhaAssinatura")) await this.banco.limparEnviadas(SEM_OS, pedidoEm, "minhaAssinatura");
       if (!semOs.has("despesa") && !semOs.has("despesaEditar") && !semOs.has("despesaExcluir")) continue;
       const r = await this.baixarLista("despesas", "/api/tecnico/despesas");
       if (!r.doAparelho) await this.banco.limparEnviadas(SEM_OS, pedidoEm);
