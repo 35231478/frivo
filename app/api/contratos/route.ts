@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { faltaPermissaoAutomacao } from "@/lib/contratos/automacao";
+import { semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
 import { contratoSchema } from "@/lib/validations";
 import { contratoGeraFinanceiro, gerarPrevisaoContratoContasReceber } from "@/lib/financeiro-server";
 
@@ -70,7 +71,8 @@ export async function POST(req: NextRequest) {
 
   const contrato = await prisma.contrato.create({
     data: {
-      ...resto,
+      // CT-08: renovação automática e alertas por contrato não existem (as colunas ficam com o padrão do banco)
+      ...semCamposSemRotina(resto),
       empresaId,
       dataInicio: new Date(dataInicio),
       dataFim: dataFim ? new Date(dataFim) : null,

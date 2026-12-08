@@ -52,6 +52,7 @@ import { papelNoAtendimento } from "@/lib/whatsapp/atendimento";
 import { contarOrcamentosAFazer, SEM_ORCAMENTOS_A_FAZER } from "@/lib/orcamentos/pendencia-server";
 import { SEM_RELATORIOS_SEM_CONTATO, contarRelatoriosSemContato } from "@/lib/relatorio-envio/server";
 import { contarAvisosChegada, SEM_AVISOS_CHEGADA } from "@/lib/os/aviso-chegada-server";
+import { contarContratosVencendo, SEM_CONTRATOS_VENCENDO } from "@/lib/contratos/renovacao-server";
 
 export interface EntradaSino {
   empresaId: string;
@@ -145,6 +146,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     painel && e.conferenciaMateriais && quem ? osPendentesConferencia(empresaId, quem).then((l) => l ?? []) : [],
     // Licitações, fase 1: o documento da empresa vencendo nos dias de aviso dela, e vencido (só com o módulo ligado)
     painel && e.documentosEmpresa && empresaTemModulo(desligados, "documentosEmpresa") ? contarAvisosDocumentos(empresaId, agora) : {},
+    // Proposta 5.4: o contrato com o fim da vigência nos dias de aviso da empresa, para quem renova (Contratos › Editar)
+    painel && e.reajustes && temContratos ? contarContratosVencendo(empresaId, agora) : SEM_CONTRATOS_VENCENDO,
   ] as const);
 
   const [contagensDoSino, whatsapp, soNoPainel] = await Promise.all([Promise.all([
@@ -228,7 +231,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.pmoc && temPmoc ? contarOcorrenciasNovas(empresaId) : Promise.resolve(SEM_OCORRENCIAS_NOVAS),
   ]), contarWhatsapp(), contarSoNoPainel()]);
   const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas] = contagensDoSino;
-  const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia, documentosEmpresa] = soNoPainel;
+  const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia, documentosEmpresa, contratosVencendo] = soNoPainel;
   const [pedidosAguardando, pedidosAtrasados, pedidosConferir] = pedidos;
 
   const verOrdens = e.prazos, verCompras = e.comprasPendentes;
@@ -313,6 +316,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       ...conferenciaMateriais,
       ...avisosChegada,
       ...documentosEmpresa,
+      ...contratosVencendo,
     },
   };
 }

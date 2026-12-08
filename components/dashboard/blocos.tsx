@@ -171,8 +171,9 @@ export function BlocoComercial({ d }: { d: DadosBloco["comercial"] }) {
       <GradeKpi colunas={2} valores>
         {d.contratosAtivos !== null && <Kpi rotulo="Contratos ativos" valor={d.contratosAtivos} icone={FileText} tom="info" href="/contratos" detalhe="ativo ou em renovação" />}
         {d.contratosVencendo !== null && (
-          <Kpi rotulo="Vencendo em 60 dias" valor={d.contratosVencendo} icone={CalendarRange} tom={d.contratosVencendo ? "atencao" : "ok"}
-            href="/contratos/relatorio" detalhe={d.contratosVencendo ? "renovar ou encerrar" : "nenhum vencendo"} />
+          // Proposta 5.4: os dias de aviso da empresa; o link abre a lista no filtro Vencendo (o mesmo número)
+          <Kpi rotulo={`Vencendo em ${d.contratoAvisoDias} dias`} valor={d.contratosVencendo} icone={CalendarRange} tom={d.contratosVencendo ? "atencao" : "ok"}
+            href="/contratos?status=VENCENDO" detalhe={d.contratosVencendo ? "renovar ou encerrar" : "nenhum vencendo"} />
         )}
         {/* D14: a mesma regra do card "Vencidos" da lista; o link abre a lista já no filtro Vencido */}
         {d.contratosVencidos !== null && (

@@ -27,7 +27,8 @@ interface ContratoView {
   dataInicio: string; dataFim: string | null; status: string; vencido: boolean; vencendo: boolean;
   proximaOs: { id: string; numero: string; status: string; previsaoConclusao: string | null } | null;
 }
-interface Resumo { ativos: number; valorMensalTotal: number; valorAnualTotal: number; vencendo: number; vencidos: number }
+/** `diasAviso`: os dias de aviso do fim da vigência da empresa (Configurações › contratoAvisoDias) */
+interface Resumo { ativos: number; valorMensalTotal: number; valorAnualTotal: number; vencendo: number; vencidos: number; diasAviso: number }
 
 const LABELS_STATUS: Record<string, string> = {
   ATIVO: "Ativo", SUSPENSO: "Suspenso", EM_RENOVACAO: "Em renovação", ENCERRADO: "Encerrado", CANCELADO: "Cancelado", VENCIDO: "Vencido", AGUARDANDO_ASSINATURA: "Aguardando assinatura",
@@ -45,7 +46,7 @@ const COR_FREQ: Record<string, string> = {
 const FILTROS = ["busca", "status", "frequencia", "vigenciaInicio", "vigenciaFim", "valorMin", "valorMax", "clienteId", "cancelados"];
 
 /** Princípio 7: o que a tela mostra fica no ⓘ do título, não num parágrafo acima da lista. */
-const AJUDA = "Contratos de manutenção: o valor é o de CADA cobrança, e o valor por ano segue a frequência. Ativos são os contratos com status Ativo ou Em renovação. Vencido é o contrato ativo com o fim da vigência já passado: ele continua ativo e não encerra sozinho. Vencidos e vencendo em 30 dias aparecem destacados. O reajuste anual é decidido em Contratos › Reajustes a aplicar.";
+const ajuda = (dias: number) => `Contratos de manutenção: o valor é o de CADA cobrança, e o valor por ano segue a frequência. Ativos são os contratos com status Ativo ou Em renovação. Vencido é o contrato ativo com o fim da vigência já passado: ele continua ativo e não encerra sozinho. Vencidos e vencendo em ${dias} dias (o aviso da empresa) aparecem destacados; a renovação é pelo botão Renovar do contrato. O reajuste anual é decidido em Contratos › Reajustes a aplicar.`;
 
 export function ContratosListaClient({ contratos, total, pagina, porPagina, somaMensalFiltrada, resumo, opcoesClientes }: {
   contratos: ContratoView[]; total: number; pagina: number; porPagina: number; somaMensalFiltrada: number; resumo: Resumo; opcoesClientes: OpcaoBusca[];
@@ -98,7 +99,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
     { label: "Contratos ativos", valor: String(resumo.ativos), Icone: FileText, ...neutro },
     { label: "Valor mensal total", valor: formatarMoeda(resumo.valorMensalTotal), Icone: Wallet, ...neutro },
     { label: "Valor anual total", valor: formatarMoeda(resumo.valorAnualTotal), Icone: BarChart3, ...neutro },
-    { label: "Vencendo em 30 dias", valor: String(resumo.vencendo), Icone: CalendarClock, ...(resumo.vencendo > 0 ? { cor: "text-atencao-texto", icone: "text-atencao-texto", bg: "bg-atencao-claro" } : neutro) },
+    { label: `Vencendo em ${resumo.diasAviso} dias`, valor: String(resumo.vencendo), Icone: CalendarClock, ...(resumo.vencendo > 0 ? { cor: "text-atencao-texto", icone: "text-atencao-texto", bg: "bg-atencao-claro" } : neutro) },
     { label: "Vencidos", valor: String(resumo.vencidos), Icone: AlertTriangle, ...(resumo.vencidos > 0 ? { cor: "text-atrasado-texto", icone: "text-atrasado-texto", bg: "bg-atrasado-claro" } : neutro) },
   ];
 
@@ -107,7 +108,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-surface-alt rounded-lg"><FileText className="w-5 h-5 text-ink-muted" aria-hidden /></div>
-          <h1 className="page-title flex items-center gap-1.5">Contratos <Dica texto={AJUDA} rotulo="Contratos" lado="direita" /></h1>
+          <h1 className="page-title flex items-center gap-1.5">Contratos <Dica texto={ajuda(resumo.diasAviso)} rotulo="Contratos" lado="direita" /></h1>
           <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full">{total}</span>
         </div>
         <div className="flex items-center gap-2">
@@ -146,11 +147,12 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             <select value={get("status")} onChange={(e) => setParams({ status: e.target.value || null })} className="bg-white border border-surface-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10">
               <option value="">Todos status</option>
               <option value="ATIVO">Ativo</option>
+              <option value="AGUARDANDO_ASSINATURA">Aguardando assinatura</option>
               <option value="SUSPENSO">Suspenso</option>
               <option value="EM_RENOVACAO">Em renovação</option>
               <option value="ENCERRADO">Encerrado</option>
               <option value="CANCELADO">Cancelado</option>
-              <option value="VENCENDO">Vencendo (30d)</option>
+              <option value="VENCENDO">Vencendo ({resumo.diasAviso}d)</option>
               <option value="VENCIDO">Vencido</option>
             </select>
             <select value={get("frequencia")} onChange={(e) => setParams({ frequencia: e.target.value || null })} className="bg-white border border-surface-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10">
