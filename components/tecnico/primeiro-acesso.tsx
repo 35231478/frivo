@@ -29,7 +29,6 @@ import { leituraDoAparelho } from "@/components/tecnico/simultaneas";
 import { redimensionar } from "@/components/perfil/perfil-client";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { permissaoLocalizacao, posicaoAtual } from "@/lib/tecnico/geo";
-import { abrirCamera, causaSemCamera, pararCamera } from "@/lib/qr/leitor";
 import { appInstalado, ativarNesteAparelho, estadoDoAparelho, type EstadoPush } from "@/lib/push";
 import { CHAVE_PRIMEIROS_DIAS, TEXTO_PASSO, type GuardadoPrimeirosDias } from "@/lib/tecnico/primeiros-dias";
 import { SEM_OS } from "@/lib/tecnico/despesas";
@@ -505,6 +504,8 @@ function PassoPermissao({ tipo, situacao }: { tipo: "localizacao" | "camera"; si
       if (!ok && (await permissaoLocalizacao()) === "granted") ok = true; // permitiu, mas o GPS ainda não achou posição
       if (!ok) setMotivo("Localização não permitida neste aparelho.");
     } else {
+      // Velocidade (g1-09): o módulo da câmera (com o leitor de QR) só carrega aqui, no toque, e não na abertura do app
+      const { abrirCamera, causaSemCamera, pararCamera } = await import("@/lib/qr/leitor");
       try { pararCamera(await abrirCamera()); ok = true; } catch (e) { setMotivo(causaSemCamera(e)); }
     }
     if (ok) { await pa.marcar(tipo === "localizacao" ? { localizacao: Date.now() } : { camera: Date.now() }); toast(tipo === "localizacao" ? "Localização permitida." : "Câmera permitida."); }

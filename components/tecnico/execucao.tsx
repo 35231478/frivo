@@ -16,14 +16,19 @@ import { BotaoFoto, Miniatura, ObservacaoVoz } from "@/components/tecnico/captur
 import { irPara, useAtividade, useRestaurarRolagem, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
-import { LeitorEtiqueta, TITULO_LEITOR, type AbrirCadastro } from "@/components/tecnico/leitor-etiqueta";
+import type { AbrirCadastro } from "@/components/tecnico/leitor-etiqueta";
+import { TITULO_LEITOR } from "@/lib/tecnico/leitor-etiqueta";
+import dynamic from "next/dynamic";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import { AceiteNaOs } from "@/components/tecnico/aceite-cliente";
 import { EnviarRelatorio } from "@/components/tecnico/relatorio-cliente";
 import { ProximaParada } from "@/components/tecnico/proxima-parada";
-import { CameraRapida, useRapida } from "@/components/tecnico/camera-rapida";
+import { useRapida } from "@/components/tecnico/use-rapida";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
-import { ConferenciaRapida } from "@/components/tecnico/conferencia-rapida";
+// Velocidade: a câmera rápida, a conferência e o leitor (com a biblioteca de QR) só carregam quando o técnico os abre
+const CameraRapida = dynamic(() => import("@/components/tecnico/camera-rapida").then((m) => m.CameraRapida), { ssr: false });
+const ConferenciaRapida = dynamic(() => import("@/components/tecnico/conferencia-rapida").then((m) => m.ConferenciaRapida), { ssr: false });
+const LeitorEtiqueta = dynamic(() => import("@/components/tecnico/leitor-etiqueta").then((m) => m.LeitorEtiqueta), { ssr: false });
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
 import { SeloGarantia } from "@/components/tecnico/garantia";

@@ -6,7 +6,9 @@ import { AlertTriangle, CheckCircle2, Loader2, QrCode, RefreshCw, WifiOff } from
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { cn, formatarData } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
-import { ScannerQR } from "@/components/os/scanner-qr";
+import dynamic from "next/dynamic";
+// Velocidade (g1-09): o leitor de QR (com a biblioteca jsQR) só carrega quando o técnico toca em "Ler QR"
+const ScannerQR = dynamic(() => import("@/components/os/scanner-qr").then((m) => m.ScannerQR), { ssr: false });
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
 import { destinoDoQr, MSG_FICHA_SEM_SINAL, type AtendimentoFicha, type AtividadeDoDia, type DestinoQr, type FichaEquipamento } from "@/lib/tecnico/qr-campo";
