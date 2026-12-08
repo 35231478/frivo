@@ -79,6 +79,8 @@ export default async function OrcamentoDetalhePage({
     take: 50,
     select: { id: true, tipo: true, detalhe: true, ip: true, criadoEm: true, usuario: { select: { nome: true } } },
   });
+  // QA-18: "Reenviar por e-mail" só depois de um envio por e-mail (copiar o link ou o WhatsApp não contam)
+  const jaEnviadoPorEmail = (await prisma.orcamentoEvento.count({ where: { orcamentoId: id, empresaId, tipo: "ENVIADO_EMAIL" } })) > 0;
 
   // auditoria 05/12, O3: editar (e o "Editar" das ações) só com "Orçamentos › Editar", a mesma exigência da API
   const podeEditar = orcamento.status === "RASCUNHO" && pode(session!.user!.permissoes, "orcamentos", "editar", session!.user!.role);
@@ -154,6 +156,7 @@ export default async function OrcamentoDetalhePage({
           status={orcamento.status}
           podeEditar={podeEditar}
           etapa={etapaCiclo(orcamento)}
+          jaEnviadoPorEmail={jaEnviadoPorEmail}
         />
         {/* Leva D: o que o cliente vê no link, na impressão e no PDF (materiais dentro do serviço, com/sem valores) */}
         {/* "Orçamento E2": com "Cobrado à parte" os materiais já são linhas com valor — a lista não se aplica */}
