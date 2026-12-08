@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
   const invalido = await validarItem(pmoc!, empresaId, parsed.data);
   if (invalido) return NextResponse.json({ erro: invalido }, { status: 400 });
-  const executorInvalido = await validarExecutorDoItem(empresaId, parsed.data);
+  const executorInvalido = await validarExecutorDoItem(empresaId, parsed.data, pmoc);
   if (executorInvalido) return executorInvalido;
 
   await prisma.pmocCronograma.create({ data: { pmocId: id, ...dadosDoItem(parsed.data) } });

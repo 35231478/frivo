@@ -17,11 +17,11 @@ export const atorDoCronograma = (session: Session): AtorCronograma => ({
   podeCancelarOs: pode(session.user!.permissoes as Permissoes, "ordens", "excluir", session.user!.role),
 });
 
-interface PlanoDoItem { id: string; dataExpiracao: Date }
+interface PlanoDoItem { id: string; dataExpiracao: Date; tecnicoPadraoId?: string | null; equipePadraoId?: string | null }
 
 /** O plano existe nesta empresa e aceita edição (inativo não aceita). */
 export async function planoEditavel(id: string, empresaId: string): Promise<{ pmoc?: PlanoDoItem; erro?: NextResponse }> {
-  const pmoc = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, dataExpiracao: true } });
+  const pmoc = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, dataExpiracao: true, tecnicoPadraoId: true, equipePadraoId: true } });
   if (!pmoc) return { erro: NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 }) };
   if (!pmoc.ativo) return { erro: NextResponse.json({ erro: "PMOC inativo: reative antes de editar." }, { status: 409 }) };
   return { pmoc };
@@ -52,10 +52,31 @@ export const dadosDoItem = (d: ItemCronogramaInput, atual?: FimSemana) => ({
   ...(d.tecnicoId !== undefined || d.equipeId !== undefined ? { tecnicoId: d.tecnicoId ?? null, equipeId: d.equipeId ?? null } : {}),
 });
 
-/** PMOC B-1: o técnico ou a equipe do item (com o tipo de OS dele); o erro cai no campo da tela */
-export async function validarExecutorDoItem(empresaId: string, d: ItemCronogramaInput): Promise<NextResponse | null> {
+/** O começo do erro quando o item usa "O do plano" e o executor do plano não serve para o tipo de OS do item */
+export const MSG_PLANO_SEM_COMPETENCIA = "Quem executa o plano não atende este tipo de OS: escolha quem executa este item.";
+
+/**
+ * PMOC B-1: o técnico ou a equipe do item (com o tipo de OS dele); o erro cai no campo da tela.
+ * QA-35: com "O do plano", confere o executor do plano no tipo de OS deste item, na hora de salvar o item (antes o erro
+ * só aparecia depois, ao salvar a identificação do plano). `atual`: o que o item já tem gravado (edição sem o campo).
+ */
+export async function validarExecutorDoItem(
+  empresaId: string, d: ItemCronogramaInput, plano?: PlanoDoItem, atual?: { tecnicoId: string | null; equipeId: string | null },
+): Promise<NextResponse | null> {
+  const campos = { tecnico: "executor", equipe: "executor" };
+  const veio = d.tecnicoId !== undefined || d.equipeId !== undefined;
+  const doItem = veio ? { tecnicoId: d.tecnicoId ?? null, equipeId: d.equipeId ?? null } : { tecnicoId: atual?.tecnicoId ?? null, equipeId: atual?.equipeId ?? null };
   try {
-    await validarExecutor(empresaId, { tecnicoId: d.tecnicoId ?? null, equipeId: d.equipeId ?? null }, d.tipoOsId, { tecnico: "executor", equipe: "executor" });
+    if (doItem.tecnicoId || doItem.equipeId || !plano) {
+      await validarExecutor(empresaId, doItem, d.tipoOsId, campos);
+      return null;
+    }
+    const doPlano = { tecnicoId: plano.tecnicoPadraoId ?? null, equipeId: plano.equipePadraoId ?? null };
+    if (!doPlano.tecnicoId && !doPlano.equipeId) return null; // o plano não tem executor: a OS nasce para atribuir
+    try { await validarExecutor(empresaId, doPlano, d.tipoOsId, campos); } catch (e) {
+      if (e instanceof ErroPmoc) throw new ErroPmoc(`${MSG_PLANO_SEM_COMPETENCIA} ${e.message}`, e.status, campos.equipe);
+      throw e;
+    }
     return null;
   } catch (e) {
     if (e instanceof ErroPmoc) return respostaErroPmoc(e);

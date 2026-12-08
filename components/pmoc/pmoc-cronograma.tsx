@@ -397,7 +397,7 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
               {FINS_DE_SEMANA.map((v) => <option key={v} value={v}>{LABELS_TRATAMENTO_FIM_SEMANA[v]}</option>)}
             </Select>
           </FormField>
-          <FormField label="Quem executa" name="executor" hint="As OS deste item já nascem com ele. Só os técnicos com competência neste tipo de OS aparecem.">
+          <FormField label="Quem executa" name="executor" hint="As OS deste item já nascem com ele. Só aparecem os técnicos com competência neste tipo de OS e as equipes com alguém que a tenha.">
             <CampoExecutor rotulo="Quem executa" valor={f.executor} onChange={(v) => set("executor", v)} opcoes={opcoesExecutor} atual={executorAtual}
               vazio={dados.executorPlano ? `O do plano (${dados.executorPlano})` : "O do plano (ninguém: atribuir na OS)"} />
           </FormField>

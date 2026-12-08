@@ -17,8 +17,11 @@ export async function GET(req: NextRequest) {
 
   // ?resumo=1: só o necessário para o seletor da OS (sem avatares em base64)
   if (resumo) {
+    // QA-35: com ?tipoOsId=, só as equipes com ao menos um colaborador ativo com a competência no tipo (o mesmo filtro
+    // dos técnicos; a regra de quem entra é lib/pmoc-executor › composicaoDaEquipe)
+    const tipoOsId = req.nextUrl.searchParams.get("tipoOsId");
     const equipes = await prisma.equipe.findMany({
-      where: { empresaId, status: "ATIVA" },
+      where: { empresaId, status: "ATIVA", ...(tipoOsId ? { membros: { some: { ativo: true, competencias: { some: { id: tipoOsId, empresaId } } } } } : {}) },
       select: { id: true, nome: true, cor: true, liderId: true, membros: { where: { ativo: true }, select: { id: true } } },
       orderBy: { nome: "asc" },
     });
