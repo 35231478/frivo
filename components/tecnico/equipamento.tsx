@@ -757,7 +757,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         </Modal>
       )}
 
-      {sequencia && <CameraSequencia passos={sequencia} titulo={e.equipamento.titulo} marca={marca} onFechar={(completou) => { setSequencia(null); if (completou) rolarAteMedicaoVazia(); }} />}
+      {sequencia && <CameraSequencia onde="equipamento" passos={sequencia} titulo={e.equipamento.titulo} marca={marca} onFechar={(completou) => { setSequencia(null); if (completou) rolarAteMedicaoVazia(); }} />}
 
       {atencao && (
         <ModalAtencao item={atencao} r={e.respostas[atencao.id]} fotos={fotosDe(atencao.id, null)} marca={marca}
@@ -1032,7 +1032,7 @@ function ModalAtencao({ item, r, fotos, marca, onFechar, onFoto, onRemoverFoto, 
           <div className="flex flex-wrap gap-2">
             {fotos.map((f, i) => <MiniaturaFotoEquip key={f.clientId ?? f.id ?? i} f={f} i={i} onRemover={() => onRemoverFoto(f)} />)}
           </div>
-          <BotaoFoto grande soCamera rotulo={fotos.length ? "Mais uma foto" : "Tirar foto"} marca={marca} onFoto={onFoto} />
+          <BotaoFoto grande onde="equipamento" rotulo={fotos.length ? "Mais uma foto" : "Tirar foto"} marca={marca} onFoto={onFoto} />
         </div>
         {/* g3-10: o mesmo nome da Situação ("O que está acontecendo") */}
         <ObservacaoVoz rotulo="O que está acontecendo" obrigatoria valor={obs} onSalvar={setObs} aoDigitar={setObs} audio={srcAudio(r)} onAudio={onAudio}

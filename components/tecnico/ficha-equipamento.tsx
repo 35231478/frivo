@@ -275,7 +275,7 @@ function FotoDoCadastro({ servidor, conhecida, local, sala, podeAdicionar, onFot
     // g3-31: sem foto, uma linha (o quadro 4:3 só com foto): o nome do equipamento fica na primeira dobra
     <div className={cn(CARTAO, "min-h-[56px] flex items-center justify-between gap-3 px-3 py-2")} data-ficha-sem-foto={falhou ? "nao-baixada" : "sem-foto"}>
       <p className="flex items-center gap-2 text-sm text-ink-muted min-w-0"><ImageOff className="w-5 h-5 shrink-0 text-ink-subtle" aria-hidden />{falhou ? "Foto não baixada neste aparelho" : "Sem foto no cadastro"}</p>
-      {podeAdicionar && !falhou && <BotaoFoto soCamera rotulo="Adicionar foto" marca={marca} onFoto={onFoto} />}
+      {podeAdicionar && !falhou && <BotaoFoto onde="ficha" rotulo="Adicionar foto" marca={marca} onFoto={onFoto} />}
     </div>
   );
 }

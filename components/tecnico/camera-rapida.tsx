@@ -174,7 +174,7 @@ export function CameraRapida({ atividadeId, marca, resolverQr, nomeDoEquipamento
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center" data-rapida-sem-camera>
             <p role="alert" className="text-sm text-white/90 inline-flex items-start gap-2 text-left"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {motivo}</p>
             {/* g3-48: o mesmo botão da câmera do equipamento, sem a frase de instrução */}
-            <div className="w-full max-w-xs text-ink"><BotaoFoto grande soCamera rotulo="Usar a câmera do celular" marca={marca} onFoto={aoFotoDoSistema} className="bg-white" /></div>
+            <div className="w-full max-w-xs text-ink"><BotaoFoto grande onde="equipamento" rotulo="Usar a câmera do celular" marca={marca} onFoto={aoFotoDoSistema} className="bg-white" /></div>
           </div>
         )}
       </div>
