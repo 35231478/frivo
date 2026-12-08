@@ -214,7 +214,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
 }
 
 /** Muda quando o layout do PDF do documento muda (a versão guardada deixa de valer) */
-const GERADOR_DOCUMENTO = "pmoc-documento-1";
+const GERADOR_DOCUMENTO = "pmoc-documento-2"; // 2: a capa com o timbre dos outros documentos (DOC-09)
 
 /**
  * O PDF do documento do plano (null = plano não existe para esta referência). DOC-83: guardado pelo conteúdo

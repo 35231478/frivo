@@ -1,5 +1,6 @@
 import { formatarData, nomeMes, TITULO_RELATORIO } from "@/lib/utils";
-import { AssinaturaRt, CabecalhoEmpresa, DadosClienteContrato, EquipamentosTabela, type EmpresaInfo, type ClienteInfo, type ContratoInfo, type EquipamentoInfo } from "./cabecalho-relatorio";
+import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
+import { AssinaturaRt, DadosClienteContrato, EquipamentosTabela, type EmpresaInfo, type ClienteInfo, type ContratoInfo, type EquipamentoInfo } from "./cabecalho-relatorio";
 import { SecaoAtividade, type AtividadeSecao } from "./secao-atividade";
 import { BlocosEquipamentos, SecaoAdicionais, SecaoFotosServico } from "./relatorio-os-documento";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
@@ -37,7 +38,9 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos, 
   return (
     <div className="bg-white text-ink">
       {/* PÁGINA 1 — CAPA / RESUMO */}
-      <CabecalhoEmpresa empresa={empresa} titulo={TITULO_RELATORIO[relatorio.tipo] ?? "RELATÓRIO DE MANUTENÇÃO"} numero={relatorio.numero} subtitulo={`Ref.: ${nomeMes(relatorio.mesReferencia)}/${relatorio.anoReferencia}`} />
+      <CabecalhoDocumento empresa={empresa} rotulo="Relatório" numero={relatorio.numero} titulo={TITULO_RELATORIO[relatorio.tipo] ?? "Relatório de manutenção"} emitidoEm={relatorio.criadoEm}>
+        <p className="text-xs text-ink-muted">Ref.: {nomeMes(relatorio.mesReferencia)}/{relatorio.anoReferencia}</p>
+      </CabecalhoDocumento>
 
       <DadosClienteContrato cliente={os.cliente} contrato={os.contrato} pmoc={os.pmoc} />
 
@@ -100,11 +103,12 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos, 
             <p className="text-xs text-ink-subtle">Cliente</p>
           </div>
         </div>
-
-        <p className="text-right text-xs text-ink-subtle mt-8">
-          Conclusão: {os.dataConclusao ? formatarData(os.dataConclusao, "dd/MM/yyyy 'às' HH:mm") : "—"} · {empresa.nomeFantasia ?? empresa.nome} · Frivo
-        </p>
       </div>
+
+      {/* DOC-09: o rodapé único */}
+      <RodapeDocumento empresa={empresa}>
+        Conclusão: {os.dataConclusao ? formatarData(os.dataConclusao, "dd/MM/yyyy 'às' HH:mm") : "—"} · Documento eletrônico · Frivo
+      </RodapeDocumento>
     </div>
   );
 }

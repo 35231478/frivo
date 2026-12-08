@@ -1,5 +1,5 @@
 import { MarcaCancelado } from "@/components/orcamento/marca-cancelado";
-import { TimbreEmpresa } from "@/components/documento/timbre-empresa";
+import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { EditarLinhaOrcamento } from "@/components/orcamento/editar-linha-orcamento";
 import { formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone, cn } from "@/lib/utils";
 import { calcularOrcamento, versaoCliente, type EntradaCalculo, type TipoDesconto } from "@/lib/orcamentos/calculo";
@@ -8,7 +8,7 @@ import { CLASSE_ETAPA, LABELS_ETAPA, etapaCiclo } from "@/lib/orcamentos/ciclo";
 import { linhasDadosBancarios } from "@/lib/orcamentos/dados-bancarios";
 import {
   quantidadesAlinhadas, valorSemMoeda,
-  destinatarioOrcamento, linhasCondicoes, linhasNaoIncluso, normasDoDocumento, numeroFormalOrcamento, partesItemDocumento, textoArt, timbreEmpresa,
+  destinatarioOrcamento, linhasCondicoes, linhasNaoIncluso, normasDoDocumento, numeroFormalOrcamento, partesItemDocumento, textoArt,
   type ContatoPara, type UnidadePara,
 } from "@/lib/orcamentos/proposta";
 import {
@@ -214,7 +214,6 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
     ? { itens: vc.produtos, subtotal: vc.subtotalProdutos, desconto: vc.descontoProdutos, total: vc.totalProdutos }
     : { itens: orcamento.produtos.map((p) => ({ quantidade: n(p.quantidade), valorUnitario: n(p.valorUnitario), valorTotal: n(p.valorTotal) })), subtotal: t.subtotalProdutos, desconto: t.descontoProdutos, total: t.totalProdutos };
 
-  const timbre = timbreEmpresa(empresa, FORMATOS);
   const para = destinatarioOrcamento(cliente, orcamento.unidade, orcamento.contatoCliente, FORMATOS);
   const condicoes = linhasCondicoes({
     prazoExecucao: orcamento.prazoExecucao, formaPagamento: orcamento.formaPagamento,
@@ -235,17 +234,15 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
     <div className="bg-white text-ink print:text-[12px]" data-documento-orcamento={versao}>
       <MarcaCancelado status={orcamento.status} />
       {/* Timbre: logo, razão social, CNPJ/IE/IM, endereço e contatos — do cadastro da empresa */}
-      <TimbreEmpresa empresa={empresa}>
-        <div className="sm:text-right shrink-0" data-numero-orcamento>
-          <p className="text-xs uppercase tracking-wider text-ink-muted">Orçamento Nº</p>
-          <p className="font-mono text-2xl font-bold text-primary-600 tabular-nums">{numeroFormalOrcamento(orcamento.codigo)}</p>
-          {versao === "interna" && (
-            <span className={cn("mt-2 inline-flex", CLASSE_ETAPA[etapaCiclo(orcamento)])} data-etapa-documento>
-              {LABELS_ETAPA[etapaCiclo(orcamento)]}
-            </span>
-          )}
-        </div>
-      </TimbreEmpresa>
+      {/* DOC-09: o cabeçalho único dos documentos (rótulo e número, "Emitido em" e o título no centro) */}
+      <CabecalhoDocumento empresa={empresa} rotulo="Orçamento" numero={numeroFormalOrcamento(orcamento.codigo)} titulo="Proposta comercial"
+        emitidoEm={orcamento.criadoEm} atributosNumero={{ "data-numero-orcamento": true }}>
+        {versao === "interna" && (
+          <span className={cn("mt-2 inline-flex", CLASSE_ETAPA[etapaCiclo(orcamento)])} data-etapa-documento>
+            {LABELS_ETAPA[etapaCiclo(orcamento)]}
+          </span>
+        )}
+      </CabecalhoDocumento>
 
       {/* Para: (cliente destinatário) + datas */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-5 py-5 border-b border-surface-border break-inside-avoid">
@@ -279,10 +276,6 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
           )}
         </div>
         <dl className="text-sm print:text-xs space-y-1 md:border-l md:border-surface-border md:pl-5">
-          <div className="flex justify-between gap-3">
-            <dt className="text-ink-muted">Emissão</dt>
-            <dd className="font-medium text-ink">{formatarData(orcamento.criadoEm)}</dd>
-          </div>
           {orcamento.validadeEm && (
             <div className="flex justify-between gap-3" data-validade-documento>
               <dt className="text-ink-muted">Válido até</dt>
@@ -516,14 +509,8 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
         </section>
       )}
 
-      {/* Rodapé */}
-      <footer className="mt-6 pt-4 border-t border-surface-border text-center text-xs text-ink-subtle break-inside-avoid">
-        <p>
-          {timbre.titulo} · {timbre.documentos}
-          {empresa.telefone && ` · ${formatarTelefone(empresa.telefone)}`}
-        </p>
-        <p className="mt-1">Orçamento Nº {numeroFormalOrcamento(orcamento.codigo)} · documento gerado em {formatarData(new Date(), "dd/MM/yyyy 'às' HH:mm")}</p>
-      </footer>
+      {/* DOC-09: o rodapé único */}
+      <RodapeDocumento empresa={empresa}>Orçamento Nº {numeroFormalOrcamento(orcamento.codigo)}</RodapeDocumento>
     </div>
   );
 }
