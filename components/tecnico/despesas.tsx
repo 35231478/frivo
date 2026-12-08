@@ -445,9 +445,9 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
               <div className="flex items-center gap-3" data-foto-ja-enviada>
                 {corrigir.fotoLocal ? <Miniatura src={corrigir.fotoLocal} alt="foto do cupom" pendente />
                   : corrigir.id ? <CupomEnviado despesaId={corrigir.id} /> : null}
-                <BotaoFoto rotulo="Trocar foto" onFoto={setFoto} />
+                <BotaoFoto onde="despesa" rotulo="Trocar foto" onFoto={setFoto} />
               </div>
-            ) : <BotaoFoto grande rotulo={politica.exigeFoto ? "Foto do cupom" : "Foto do cupom (opcional)"} onFoto={setFoto} />}
+            ) : <BotaoFoto grande onde="despesa" rotulo={politica.exigeFoto ? "Foto do cupom" : "Foto do cupom (opcional)"} onFoto={setFoto} />}
         </div>
         {avisoLimite && <p className="rounded-card bg-surface-alt p-3 text-sm text-ink" role="status" data-aviso-limite>{avisoLimite}</p>}
         <button type="button" disabled={!pronta || gravando} onClick={lancar} data-salvar-despesa

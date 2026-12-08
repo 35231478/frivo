@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MSG_SO_QUEM_TIROU_MOVE, ROTULO_INICIAR_LIMPEZA, contarAoAbrir, fotoMomentoSchema, fotosDoGrupo, momentoDaCamera, mostrarIniciarLimpeza, operacaoMoverFoto,
-  rotuloMover,
+  rotuloIniciarPasso, rotuloMover, rotuloPassoIniciado,
 } from "@/lib/tecnico/camera-antes-depois";
 import {
   ETAPAS_ANTES_DEPOIS_AUTO, ETAPAS_EQUIPAMENTO, ETAPAS_VISTORIA, etapaInicial, etapasDoTipo, etapasFeitas,
@@ -54,6 +54,13 @@ describe("qual grupo recebe a foto da câmera do equipamento", () => {
     expect(ROTULO_INICIAR_LIMPEZA).toBe("Iniciar limpeza");
     expect(rotuloMover("DEPOIS")).toBe("Mover para Depois");
     expect(rotuloMover("ANTES")).toBe("Mover para Antes");
+  });
+  it("QA-60: a OS sem tipo não diz limpeza (Iniciar atendimento / Atendimento iniciado); com tipo, como antes", () => {
+    expect(rotuloIniciarPasso(null)).toBe("Iniciar atendimento");
+    expect(rotuloPassoIniciado(null)).toBe("Atendimento iniciado");
+    expect(rotuloIniciarPasso(undefined)).toBe("Iniciar atendimento");
+    expect(rotuloIniciarPasso({ id: "t1", nome: "Preventiva" })).toBe("Iniciar limpeza");
+    expect(rotuloPassoIniciado({ id: "t1", nome: "Preventiva" })).toBe("Limpeza iniciada");
   });
 });
 

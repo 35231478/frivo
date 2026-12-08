@@ -17,6 +17,7 @@ import {
   type AvisoServidor,
 } from "@/lib/tecnico/leitor-etiqueta";
 import { detalheNaLista, subtituloCandidato, tituloNaLista } from "@/lib/tecnico/lista-unidade";
+import { fotoTiradaAgora, MSG_SO_CAMERA, podeGaleria } from "@/lib/tecnico/camera";
 import type { EquipamentoInfo, EquipamentoUnidade, ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const semSinal = () => typeof navigator !== "undefined" && !navigator.onLine;
@@ -83,6 +84,8 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
   const [fase, setFase] = useState<Fase>({ tipo: "scanner" });
   const fotoRef = useRef<HTMLInputElement>(null);
   const fotoLida = useRef<FotoLida | null>(null);
+  // P-06: a foto da etiqueta segue a chave "Foto somente pela câmera" (desligada: a galeria vale)
+  const soCamera = !podeGaleria(config, "etiqueta");
 
   function abrirNaOs(e: EquipamentoInfo) {
     onFechar();
@@ -155,6 +158,7 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
     const arquivo = ev.target.files?.[0];
     ev.target.value = "";
     if (!arquivo) return;
+    if (soCamera && !fotoTiradaAgora(arquivo)) { toast(MSG_SO_CAMERA, "erro"); return; }
     setFase({ tipo: "lendo" });
     const foto = processarFoto(arquivo, config, { osNumero: x.os.numero, endereco }).catch(() => null);
     const codigos = await import("@/lib/qr/leitor").then(({ lerCodigosDaFoto }) => lerCodigosDaFoto(arquivo)).catch(() => ({ qr: null, barras: [] as string[] }));
@@ -223,7 +227,7 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
       <ScannerQR titulo={TITULO_LEITOR} barras rotuloManual={ROTULO_MANUAL} onFechar={onFechar} onLer={(v) => { void aoLer(v); }}
         extra={(
           <>
-            <input ref={fotoRef} type="file" accept="image/*" capture="environment" onChange={aoFotografar} className="hidden" aria-label="Foto da etiqueta" data-leitor-foto-input />
+            <input ref={fotoRef} type="file" accept="image/*" capture={soCamera ? "environment" : undefined} data-somente-camera={soCamera || undefined} onChange={aoFotografar} className="hidden" aria-label="Foto da etiqueta" data-leitor-foto-input />
             <button type="button" onClick={() => fotoRef.current?.click()} data-leitor-fotografar
               className="w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target">
               <Camera className="w-5 h-5" /> Fotografar a etiqueta

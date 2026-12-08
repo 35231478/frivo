@@ -427,7 +427,7 @@ describe("D15 — o voltar fecha só a camada de cima", () => {
   it("CÂMERA EM SEQUÊNCIA: o voltar fecha a câmera (como o X: sem completar)", async () => {
     const { CameraSequencia } = await import("@/components/tecnico/camera-sequencia");
     const fechou = vi.fn();
-    await montar(createElement(CameraSequencia, { passos: [{ chave: "a", rotulo: "Antes", onFoto: () => {} }], titulo: "Fotos", onFechar: fechou }));
+    await montar(createElement(CameraSequencia, { onde: "equipamento", passos: [{ chave: "a", rotulo: "Antes", onFoto: () => {} }], titulo: "Fotos", onFechar: fechou }));
     await voltar();
     expect(fechou).toHaveBeenCalledWith(false);
   });
