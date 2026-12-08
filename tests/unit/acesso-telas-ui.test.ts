@@ -70,8 +70,9 @@ describe("/sem-permissao confere no cadastro de onde a pessoa veio", () => {
     await montar(await paginaSemPermissao({ de: "/admissoes" }));
     expect(caixa!.querySelector("[data-liberando-acesso]")?.textContent).toContain("Atualizando o seu acesso");
     await esperar();
-    expect(fetchMock).toHaveBeenCalledWith("/api/auth/session", expect.objectContaining({ cache: "no-store" }));
-    expect(substituir).toHaveBeenCalledWith("/admissoes");
+    // a rota regrava o cookie e volta ao endereço na mesma resposta (sem buscar a sessão antes de navegar)
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(substituir).toHaveBeenCalledWith("/api/acesso/renovar?de=%2Fadmissoes");
   });
 
   it("o cadastro também não libera: a recusa de sempre, sem tentar nada", async () => {
@@ -113,13 +114,12 @@ describe("LiberarAcesso: uma tentativa por endereço, nunca um laço", () => {
     expect(caixa!.querySelector("[data-recusa]")).not.toBeNull();
   });
 
-  it("sem conexão: a recusa (não fica girando)", async () => {
+  it("a primeira tentativa vai pela rota que regrava o cookie e guarda a hora (a volta para cá mostra a recusa)", async () => {
     const { LiberarAcesso } = await import("@/components/acesso/liberar-acesso");
-    fetchMock.mockRejectedValueOnce(new Error("offline"));
-    await montar(createElement(LiberarAcesso, { destino: "/admissoes", children: createElement("p", { "data-recusa": true }, "Sem permissão") }));
+    await montar(createElement(LiberarAcesso, { destino: "/admissoes?aba=2", children: createElement("p", { "data-recusa": true }, "Sem permissão") }));
     await esperar();
-    expect(substituir).not.toHaveBeenCalled();
-    expect(caixa!.querySelector("[data-recusa]")).not.toBeNull();
+    expect(substituir).toHaveBeenCalledWith("/api/acesso/renovar?de=%2Fadmissoes%3Faba%3D2");
+    expect(Number(sessionStorage.getItem("frivo:liberar-acesso:/admissoes?aba=2"))).toBeGreaterThan(0);
   });
 });
 
