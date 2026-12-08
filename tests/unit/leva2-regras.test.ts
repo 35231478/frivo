@@ -196,16 +196,26 @@ describe("ficha do cliente em consulta", () => {
   it("pessoa física usa CPF, nome completo e apelido; fiscal e cobrança aparecem quando preenchidos", () => {
     const secoes = secoesDaFicha({
       tipoPessoa: "FISICA", nome: "João da Silva", cpfCnpj: "52998224725", optanteSimples: false, inscricaoMunicipal: "  123  ",
-      tabelaPreco: { nome: "VIP", ativo: false }, emailsFaturamento: ["fin@x.com", " ", "b@x.com"], boletoUnicoMensal: true, exigePcAntesNf: true,
+      tabelaPreco: { nome: "VIP", ativo: false }, emailsFaturamento: ["fin@x.com", " ", "b@x.com"], exigePcAntesNf: true, segmento: "SAUDE",
     });
     const linha = (id: string) => secoes.find((s) => s.id === id)!.linhas;
     expect(linha("identificacao").map((l) => l.rotulo)).toEqual(["Tipo", "CPF", "Nome completo"]);
     expect(linha("fiscal")).toEqual([{ rotulo: "Simples Nacional", valor: "Não optante" }, { rotulo: "Inscrição municipal", valor: "123" }]);
-    expect(linha("comercial")[0].valor).toBe("VIP (inativa: valem os preços do catálogo)");
+    expect(linha("comercial")).toEqual([
+      { rotulo: "Segmento", valor: "Saúde" },
+      { rotulo: "Tabela de preços", valor: "VIP (inativa: valem os preços do catálogo)" },
+    ]);
     expect(linha("cobranca")).toEqual([
       { rotulo: "E-mails de cobrança", valor: "fin@x.com, b@x.com" },
-      { rotulo: "Preferências", valor: "Boleto único mensal · Exige pedido do cliente para faturar" },
+      { rotulo: "Preferências", valor: "Exige pedido de compra para faturar" },
     ]);
+  });
+
+  it("o Boleto único mensal gravado não aparece na ficha (saiu da tela em 07/12; a coluna fica)", () => {
+    const secoes = secoesDaFicha({ nome: "Cliente", boletoUnicoMensal: true, agrupaAdicionais: true } as Parameters<typeof secoesDaFicha>[0]);
+    const tudo = JSON.stringify(secoes);
+    expect(tudo).not.toContain("Boleto");
+    expect(secoes.find((s) => s.id === "cobranca")!.linhas).toEqual([{ rotulo: "Preferências", valor: "Agrupa adicionais na fatura" }]);
   });
 
   it("endereço numa linha, contatos com os meios na ordem de uso, principal primeiro", () => {

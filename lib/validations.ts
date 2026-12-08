@@ -127,7 +127,8 @@ export const clienteSchema = z.object({
   ).default(null),
   inscricaoMunicipal: z.string().optional(),
   inscricaoSuframa: z.string().optional(),
-  segmento: z.nativeEnum(Segmento).optional().nullable(),
+  // O seletor da tela manda "" para "Sem segmento"
+  segmento: z.preprocess((v) => (v === "" ? null : v), z.nativeEnum(Segmento).optional().nullable()),
   origem: z.nativeEnum(OrigemCliente).optional().nullable(),
   statusFinanceiro: z.nativeEnum(StatusFinanceiro).default(StatusFinanceiro.ADIMPLENTE),
   ativo: z.boolean().default(true),
@@ -151,7 +152,8 @@ export const clienteSchema = z.object({
   // principal (lib/cliente/cobranca-destino.ts). As preferências de cobrança alimentam o faturamento.
   emailsFaturamento: z.array(z.string().trim().email()).default([]),
   whatsappFaturamento: z.string().optional(),
-  boletoUnicoMensal: z.boolean().default(false),
+  // Saiu da tela do cliente (decisão de 07/12): sem o campo, a edição não toca no valor gravado (a coluna fica)
+  boletoUnicoMensal: z.boolean().optional(),
   // Pedido do cliente (lib/pedido-cliente/regra): exigePcAntesNf = "Para faturar"; com exigePedidoExecutar, "Para
   // executar e faturar" (sem o primeiro, o segundo não vale). Contato de compras: quem emite o pedido.
   exigePcAntesNf: z.boolean().default(false),
