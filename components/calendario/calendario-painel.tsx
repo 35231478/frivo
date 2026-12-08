@@ -15,7 +15,12 @@ import { SlidersHorizontal, Filter, X, ChevronDown, Check } from "lucide-react";
 interface TecnicoOpc extends OpcaoBusca { avatar?: string | null }
 /** A unidade sabe de que cliente é: o seletor só oferece as do cliente escolhido. */
 interface UnidadeOpc extends OpcaoBusca { clienteId: string }
-interface Opcoes { clientes: OpcaoBusca[]; tiposOs: OpcaoBusca[]; tecnicos: TecnicoOpc[]; unidades: UnidadeOpc[]; projetos?: OpcaoBusca[] }
+/** CAL-02: clientes e locais são os das OS do período (mais o filtrado); a Nova OS lê a lista inteira ao abrir */
+interface Opcoes {
+  clientes: OpcaoBusca[]; tiposOs: OpcaoBusca[]; tecnicos: TecnicoOpc[]; unidades: UnidadeOpc[]; projetos?: OpcaoBusca[];
+  /** CAL-03: o cadastro dos tipos, para a Nova OS não buscar de novo */
+  tiposCadastro?: { id: string; nome: string; ativo?: boolean; descricao?: string | null; cor?: string | null }[];
+}
 
 const selectCls = "w-full bg-white border border-surface-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all";
 
