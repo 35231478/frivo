@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Car } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BuscaSelect } from "@/components/ui/busca-select";
+import { CampoCtx } from "@/components/ui/campo-contexto";
 import { rotuloVeiculo, sufixoStatusVeiculo, sugerirVeiculo, type VeiculoResumo } from "@/lib/veiculo-sugestao";
 import { useModulos } from "@/components/providers/modulos-provider";
 import {
@@ -131,12 +132,15 @@ export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro }: {
       {temFrota && (
       <div data-seletor-veiculo>
         <label className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted mb-1"><Car className="w-3.5 h-3.5" /> Veículo</label>
-        {/* Frota cresce: o seletor com busca da casa (digitar filtra placa e modelo) */}
-        <BuscaSelect
-          rotulo="Veículo" value={valor.veiculoId ?? ""} onChange={(v) => onChange({ ...valor, veiculoId: v || null })}
-          placeholder="Sem veículo" atributos={{ "data-campo-veiculo": "" }}
-          options={listaVeiculos.map((v) => ({ value: v.id, label: `${rotuloVeiculo(v)}${sufixoStatusVeiculo(v.status)}` }))}
-        />
+        {/* Frota cresce: o seletor com busca da casa (digitar filtra placa e modelo). Fora do contexto do campo "quem
+            executa": o erro dele não pinta o veículo de vermelho (QA-36) */}
+        <CampoCtx.Provider value={null}>
+          <BuscaSelect
+            rotulo="Veículo" value={valor.veiculoId ?? ""} onChange={(v) => onChange({ ...valor, veiculoId: v || null })}
+            placeholder="Sem veículo" atributos={{ "data-campo-veiculo": "" }}
+            options={listaVeiculos.map((v) => ({ value: v.id, label: `${rotuloVeiculo(v)}${sufixoStatusVeiculo(v.status)}` }))}
+          />
+        </CampoCtx.Provider>
         <p className="text-[11px] text-ink-subtle mt-1" data-origem-veiculo>
           {origem}
           {veiculoSel && valor.veiculoId !== sugestao.veiculoId && sugestao.veiculoId && (
