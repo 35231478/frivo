@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, ChevronDown, ClipboardCheck } from "lucide-react";
 import { relatorioInterno } from "@/lib/relatorio-os/dados";
+import { linkarDocumento } from "@/lib/relatorio-os/foto-link";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { executadoPorDaOs } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
@@ -27,9 +28,10 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
   const aceite = await aceitePorToken(token);
   if (!aceite) notFound();
   const os = aceite.ordemServico;
-  const r = await relatorioInterno(os.id, aceite.empresaId);
+  // DOC-23: as fotos não vão dentro do HTML; cada uma aponta para /relatorio/aceite/<token>/foto/<ref> (miniatura; a cheia no toque)
+  const r = await relatorioInterno(os.id, aceite.empresaId, { fotos: "referencia" });
   if (!r) notFound();
-  const { dados } = r;
+  const dados = linkarDocumento(r.dados, { base: `/relatorio/aceite/${encodeURIComponent(token)}/foto` });
   const [config, executadoPor] = await Promise.all([getConfigRelatorio(aceite.empresaId), executadoPorDaOs(os.id, aceite.empresaId)]);
   const empresaNome = dados.empresa.nomeFantasia ?? dados.empresa.nome;
   // Quem está logado no portal DESTE cliente já vem com o nome e ganha o caminho de volta

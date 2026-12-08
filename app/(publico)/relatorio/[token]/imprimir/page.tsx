@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
-import { carregarRelatorioPorToken } from "@/lib/relatorio-server";
-import { linkarDocumento, linkarRespostas } from "@/lib/relatorio-os/foto-link";
+import { carregarRelatorioComFotosPeloLink } from "@/lib/relatorio-server";
 import { RelatorioDocumento } from "@/components/relatorio/relatorio-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 import { metadataImpressaoRelatorio } from "@/lib/impressao/titulo-arquivo-server";
@@ -14,12 +13,9 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 export default async function ImprimirRelatorioPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   // As fotos vêm pela rota de foto do link, já no tamanho de impressão (não dentro do HTML)
-  const dados = await carregarRelatorioPorToken(token, { fotos: "referencia" });
+  const dados = await carregarRelatorioComFotosPeloLink(token, true);
   if (!dados) notFound();
-  const link = { base: `/relatorio/${encodeURIComponent(token)}/foto` };
-  const { relatorio, empresa, equipamentos } = dados;
-  const { blocos, adicionais, fotosServico } = linkarDocumento({ blocos: dados.blocos, adicionais: dados.adicionais, fotosServico: dados.fotosServico }, link, true);
-  const os = { ...dados.os, atividades: dados.os.atividades.map((a) => ({ ...a, respostas: linkarRespostas(a.respostas, link, true) })) };
+  const { relatorio, empresa, equipamentos, os, blocos, adicionais, fotosServico } = dados;
 
   return (
     <>

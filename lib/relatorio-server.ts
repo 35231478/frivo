@@ -22,6 +22,7 @@ import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { higienizacaoSalva } from "@/lib/relatorio-os/modelos";
 import { montarConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
 import { comFotoCadastro } from "@/lib/relatorio-os/foto-cadastro";
+import { linkarDocumento, linkarRespostas } from "@/lib/relatorio-os/foto-link";
 import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 import { temModulo } from "@/lib/modulos/servidor";
 import { partesBR } from "@/lib/fuso";
@@ -180,6 +181,20 @@ export async function carregarRelatorioPorToken(token: string, op: { fotos?: Car
   const { blocos, equipamentosAtendidos: equipamentos, fotosServico } = blocosAtendidos(ativs, os.unidade?.nome ?? null, daAtividade ? null : os.equipamento, os.status === "CONCLUIDA");
 
   return { relatorio, empresa: relatorio.empresa, os, equipamentos, blocos, adicionais: adicionaisDe(ativs), fotosServico };
+}
+
+/**
+ * O relatório pelo token público com as fotos POR REFERÊNCIA, já apontadas para a rota de foto do link
+ * (/relatorio/<token>/foto/<ref>): a miniatura na tela; com `impressao`, a do tamanho de impressão. Nenhuma foto vai
+ * dentro do HTML. Usado pelo link do relatório, pela impressão dele e pelos relatórios da medição (DOC-40, 44).
+ */
+export async function carregarRelatorioComFotosPeloLink(token: string, impressao = false) {
+  const dados = await carregarRelatorioPorToken(token, { fotos: "referencia" });
+  if (!dados) return null;
+  const link = { base: `/relatorio/${encodeURIComponent(token)}/foto` };
+  const { blocos, adicionais, fotosServico } = linkarDocumento({ blocos: dados.blocos, adicionais: dados.adicionais, fotosServico: dados.fotosServico }, link, impressao);
+  const os = { ...dados.os, atividades: dados.os.atividades.map((a) => ({ ...a, respostas: linkarRespostas(a.respostas, link, impressao) })) };
+  return { ...dados, os, blocos, adicionais, fotosServico };
 }
 
 /**
