@@ -474,6 +474,8 @@ model Empresa {
   bairro               String?
   cidade               String?
   estado               String?
+  /// Código IBGE da cidade (lista "municipios"), gravado ao salvar a partir da cidade e da UF
+  codigoIbge           String?  @map("codigo_ibge") @db.VarChar(7)
   cep                  String?
   latitude             Float?
   longitude            Float?
@@ -1518,6 +1520,8 @@ model Cliente {
   bairro                     String?
   cidade                     String?
   estado                     String?
+  /// Código IBGE da cidade (lista "municipios"), gravado ao salvar a partir da cidade e da UF
+  codigoIbge                 String?          @map("codigo_ibge") @db.VarChar(7)
   cep                        String?
   observacoes                String?
   ativo                      Boolean          @default(true)
@@ -1702,6 +1706,8 @@ model Unidade {
   bairro       String?
   cidade       String?
   estado       String?
+  /// Código IBGE da cidade (lista "municipios"), gravado ao salvar a partir da cidade e da UF
+  codigoIbge   String?  @map("codigo_ibge") @db.VarChar(7)
   cep          String?
   latitude     Float?
   longitude    Float?
@@ -9110,6 +9116,21 @@ model ProjetoCapituloPadrao {
 
   @@index([empresaId, ordem])
   @@map("projeto_capitulos_padrao")
+}
+
+/// Lista nacional de municípios (IBGE): dado de REFERÊNCIA, global (não é de empresa). É dela que sai a cidade em todo
+/// lugar que pede cidade (endereço da empresa, do cliente e do local; regra de ISS), e o código IBGE gravado com ela.
+/// Carga em prisma/sql/2027-05-06_municipios_ibge_carga.sql. Regras em lib/municipios/.
+model Municipio {
+  /// 7 dígitos (os 2 primeiros são o estado)
+  codigoIbge String @id @map("codigo_ibge") @db.VarChar(7)
+  nome       String
+  uf         String @db.VarChar(2)
+  /// O nome sem acento e em minúsculas (normalizarNome): a busca e o casamento com a cidade digitada
+  nomeBusca  String @map("nome_busca")
+
+  @@unique([uf, nomeBusca])
+  @@map("municipios")
 }
 
 /// ISS por município (anotações 01/12, B): a regra fiscal da cidade onde o serviço é PRESTADO, por empresa, no modelo

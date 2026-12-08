@@ -13,6 +13,7 @@ import { Plus, Pencil, Trash2, X, Check, MapPin } from "lucide-react";
 import { enderecoEmUmaLinha } from "@/lib/clientes/ficha";
 import { enderecoDoCep } from "@/lib/cep";
 import { CampoCep } from "@/components/ui/campo-cep";
+import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 
 import { cn, comparaNatural } from "@/lib/utils";
 
@@ -178,8 +179,9 @@ export function UnidadesLocal({ unidades, onChange, principalNoCadastro = false 
           </FormField>
         </FormGrid>
         <FormGrid cols={3}>
+          {/* A cidade sai da lista nacional de municípios (IBGE); escolher sem UF preenche a UF também */}
           <FormField label="Cidade" className="sm:col-span-2">
-            <Input value={form.cidade} onChange={(e) => updateField("cidade", e.target.value)} caixa="cidade" />
+            <CampoMunicipio cidade={form.cidade} uf={form.estado} onChange={({ cidade, uf }) => setForm((f) => ({ ...f, cidade, estado: uf }))} />
           </FormField>
           <FormField label="UF">
             <Select value={form.estado} onChange={(e) => updateField("estado", e.target.value)} placeholder="UF">

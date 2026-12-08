@@ -6,6 +6,7 @@ import { dadosParciais, unidadeContextoSchema, unidadeSchema } from "@/lib/valid
 import { impactoEndereco } from "@/lib/inativacao-server";
 import { enderecoDoLocal, enderecoDoLocalMudou, enderecosIguais } from "@/lib/clientes/endereco-principal";
 import { origemAoEditarPosicao } from "@/lib/tecnico/chegada-gps";
+import { comCodigoIbge } from "@/lib/municipios/municipios-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -57,7 +58,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   // Não permite reatribuir a unidade a outro cliente nesta rota (evita mover entre clientes/tenants)
-  const { clienteId: _clienteId, ...dadosAtualizacao } = parsed.data;
+  const { clienteId: _clienteId, ...semCliente } = parsed.data;
+  // O código IBGE da cidade vai junto com o endereço (lista nacional de municípios)
+  const dadosAtualizacao = await comCodigoIbge(semCliente, existente);
   const atualizado = await prisma.$transaction(async (tx) => {
     // Chegada pelo GPS: o escritório mudou a posição — a origem "chegada pelo app" (quem/quando) deixa de valer
     const u = await tx.unidade.update({ where: { id }, data: { ...dadosAtualizacao, ...origemAoEditarPosicao(existente, dadosAtualizacao) } });
@@ -65,7 +68,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // EXATAMENTE o endereço de antes do local (nunca sincroniza sozinho; as OS já criadas não mudam)
     if (atualizarEnderecoCliente === true && existente.principal && enderecoDoLocalMudou(existente, u)) {
       const cliente = await tx.cliente.findFirst({ where: { id: existente.clienteId, empresaId } });
-      if (cliente && enderecosIguais(existente, cliente)) await tx.cliente.update({ where: { id: cliente.id }, data: enderecoDoLocal(u) });
+      if (cliente && enderecosIguais(existente, cliente)) await tx.cliente.update({ where: { id: cliente.id }, data: { ...enderecoDoLocal(u), codigoIbge: u.codigoIbge } });
     }
     return u;
   });
@@ -83,7 +86,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = guard.session.user!.empresaId;
 
-  const existente = await prisma.unidade.findFirst({ where: { id, empresaId }, select: { id: true } });
+  const existente = await prisma.unidade.findFirst({ where: { id, empresaId }, select: { id: true, cidade: true, estado: true } });
   if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
 
   const body = await req.json().catch(() => null);
@@ -96,7 +99,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
   const dados = dadosParciais(parsed.data);
   if (!Object.keys(dados).length) return NextResponse.json({ erro: "Nada para alterar." }, { status: 400 });
-  const atualizado = await prisma.unidade.update({ where: { id }, data: dados });
+  // Mudou a cidade ou a UF: o código IBGE acompanha (o que não veio é o que está gravado)
+  const atualizado = await prisma.unidade.update({ where: { id }, data: await comCodigoIbge(dados, existente) });
   return NextResponse.json(atualizado);
 }
 

@@ -9,6 +9,7 @@ import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { validarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { clienteSchema } from "@/lib/validations";
 import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zod";
+import { comCodigoIbge } from "@/lib/municipios/municipios-server";
 import { z } from "zod";
 
 const unidadeInlineSchema = z.object({
@@ -142,14 +143,16 @@ export async function POST(req: NextRequest) {
   if (cfg?.clienteExigirUnidade && locais.length === 0)
     return erroNoCampo("endereco", "Preencha o endereço principal ou adicione um local (configuração da empresa).");
 
+  // O código IBGE da cidade vai junto com cada endereço (lista nacional de municípios)
+  const [dadosCliente, locaisComCodigo] = await Promise.all([comCodigoIbge(resto), Promise.all(locais.map((u) => comCodigoIbge(u)))]);
   const cliente = await prisma.cliente.create({
     data: {
-      ...resto,
+      ...dadosCliente,
       empresaId,
       responsavelTecnicoId: responsavelTecnicoId || null,
-      unidades: locais.length > 0
+      unidades: locaisComCodigo.length > 0
         ? {
-            create: locais.map((u) => ({
+            create: locaisComCodigo.map((u) => ({
               ...u,
               empresaId,
               latitude: u.latitude ?? null,
