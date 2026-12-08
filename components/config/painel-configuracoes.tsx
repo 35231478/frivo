@@ -19,6 +19,8 @@ interface Props {
   secaoAberta: string | null;
   /** ?secao=… pedido mas não liberado para o perfil (ou inexistente) */
   secaoNegada?: string | null;
+  /** QA-53: o perfil libera o item negado, mas o módulo dele está desligado (com o atalho para Módulos, se puder) */
+  moduloDesligado?: { nome: string; hrefModulos: string | null } | null;
   /** A tela completa do item aberto (renderizada no servidor) */
   children?: ReactNode;
 }
@@ -28,7 +30,7 @@ interface Props {
  * busca no topo, que acha o cartão pelo rótulo de qualquer opção de dentro dele. Clicar num cartão abre a tela
  * COMPLETA do item numa gaveta lateral. A URL acompanha (?aba=…&secao=…): refresh e links reabrem a mesma gaveta.
  */
-export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNegada, children }: Props) {
+export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNegada, moduloDesligado, children }: Props) {
   const router = useRouter();
   const pode = new Set(visiveis);
   const abas = SECOES_CONFIGURACOES
@@ -112,8 +114,17 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
       </div>
 
       {secaoNegada && (
-        <div role="alert" className="rounded-card border border-atencao/30 bg-atencao-claro px-4 py-3 text-sm text-atencao-texto" data-secao-negada>
-          Seu perfil de acesso não libera esta configuração{itemConfig(secaoNegada) ? ` (${itemConfig(secaoNegada)!.label})` : ""}.
+        <div role="alert" className="rounded-card border border-atencao/30 bg-atencao-claro px-4 py-3 text-sm text-atencao-texto flex flex-wrap items-center gap-x-3 gap-y-1" data-secao-negada>
+          {moduloDesligado ? (<>
+            <span data-motivo="modulo">Módulo desligado: {moduloDesligado.nome}{itemConfig(secaoNegada) ? ` (${itemConfig(secaoNegada)!.label})` : ""}.</span>
+            {moduloDesligado.hrefModulos && (
+              <Link href={moduloDesligado.hrefModulos} className="font-semibold underline underline-offset-2 min-h-[44px] sm:min-h-0 inline-flex items-center" data-atalho-modulos>
+                Ligar em Módulos
+              </Link>
+            )}
+          </>) : (
+            <span data-motivo="perfil">Seu perfil de acesso não libera esta configuração{itemConfig(secaoNegada) ? ` (${itemConfig(secaoNegada)!.label})` : ""}.</span>
+          )}
         </div>
       )}
 

@@ -48,6 +48,13 @@ export function ExportarDadosClient({ inicial }: { inicial: ExportacaoLinha[] })
   const vigia = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => () => { if (vigia.current) clearInterval(vigia.current); }, []);
+  // QA-61: a janela de salvar do navegador tira o foco da página; ao voltar, a lista é relida do servidor
+  useEffect(() => {
+    const aoVoltar = () => { if (document.visibilityState === "visible") void carregar(); };
+    window.addEventListener("focus", aoVoltar);
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => { window.removeEventListener("focus", aoVoltar); document.removeEventListener("visibilitychange", aoVoltar); };
+  }, []);
 
   async function carregar(): Promise<ExportacaoLinha[] | null> {
     try {
@@ -81,6 +88,8 @@ export function ExportarDadosClient({ inicial }: { inicial: ExportacaoLinha[] })
         else if (situacao === "falhou") toast(nova?.erro || "A exportação não terminou. Tente de novo ou baixe por parte.", "erro");
         else if (naoComecou) toast(MSG_NAO_COMECOU, "erro");
         else toast(MSG_DEMOROU, "erro");
+        // Relê uma última vez: a lista fica com o resultado final mesmo se a conferida acima já não o trouxe
+        void carregar();
       }
     }, INTERVALO_MS);
   }

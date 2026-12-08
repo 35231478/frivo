@@ -16,6 +16,12 @@ const withPWA = withPWAInit({
   workboxOptions: {
     runtimeCaching: [
       {
+        // QA-61: a exportação de dados nunca passa por cache — o .zip é a cópia dos dados da empresa (não fica no
+        // navegador) e a lista "Últimas exportações" precisa vir do servidor, não de uma resposta guardada
+        urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/api/configuracoes/exportar-dados"),
+        handler: "NetworkOnly",
+      },
+      {
         // App do técnico: UMA página (Meu dia/Agenda/Perfil/OS são vistas dela, escolhidas pela query).
         // ignoreSearch: sem sinal, qualquer /tecnico?… abre a cópia guardada; os dados vêm do aparelho.
         urlPattern: ({ request, url }: { request: Request; url: URL }) => request.mode === "navigate" && url.pathname === "/tecnico",
