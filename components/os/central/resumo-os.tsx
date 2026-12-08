@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, CheckCircle2, ChevronRight, Clock, FileText, History, ListChecks, MapPin, User } from "lucide-react";
+import { CalendarClock, ChevronRight, Clock, FileText, History, MapPin, User } from "lucide-react";
 import { OsPrazos } from "@/components/os/os-prazos";
 import { Dica } from "@/components/ui/dica";
 import { resumirHistorico } from "@/lib/os/historico";
@@ -22,6 +22,7 @@ import { PrazoDeAtendimento } from "@/components/os/central/prazo-atendimento";
 import { ObraDaOsInfo } from "@/components/projetos/obra-da-os";
 import { PrevistoExecutado } from "@/components/os/central/previsto-executado";
 import { AvisoChegadaOs } from "@/components/os/central/aviso-chegada";
+import { LinhaOrigem, LinhaPrazoDaOs, LinhaResponsavel } from "@/components/os/ficha/dados-ficha";
 
 function Cartao({ titulo, icone, children, dado, className }: {
   titulo: string; icone: React.ComponentType<{ className?: string }>; children: React.ReactNode; dado?: string; className?: string;
@@ -54,24 +55,7 @@ export function ResumoOs({ os, central, onAba, onAtualizado }: {
     <div className="space-y-5" data-resumo-os>
         {/* Pedido da sessão App: o "Cheguei" que não avisou o cliente (lib/os/aviso-chegada), até o "Ciente" */}
         <AvisoChegadaOs osId={os.id} clienteId={os.cliente?.id} avisos={os.avisosChegada ?? []} />
-        <Cartao titulo="O que falta" icone={ListChecks} dado="o-que-falta">
-          {central.falta.length === 0 ? (
-            <p className="flex items-center gap-2 text-sm text-ok-texto" data-nada-pendente><CheckCircle2 className="w-4 h-4 text-ok" aria-hidden="true" /> Nada pendente nesta OS.</p>
-          ) : (
-            <ul className="space-y-2">
-              {central.falta.map((p) => (
-                <li key={p.chave}>
-                  <button type="button" onClick={() => onAba(p.aba)} data-pendencia-os={p.chave}
-                    className={cn("w-full flex items-center gap-2.5 text-left text-sm rounded-lg px-3 py-2.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-acento",
-                      p.nivel === "alerta" ? "bg-atrasado-claro text-atrasado-texto hover:brightness-[0.98]" : "bg-surface-page text-ink hover:bg-acento-claro")}>
-                    {p.nivel === "alerta" ? <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" /> : <ChevronRight className="w-4 h-4 shrink-0 text-acento" aria-hidden="true" />}
-                    <span className="flex-1">{p.texto}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Cartao>
+        {/* O "O que falta" saiu: o cabeçalho tem a próxima ação e o "Também falta", cada item levando ao lugar certo */}
 
         <div className="os-pares">
           <Cartao titulo="Cliente e local" icone={User} dado="informacoes">
@@ -98,7 +82,9 @@ export function ResumoOs({ os, central, onAba, onAtualizado }: {
               )}
               {/* Projetos (O-1, PR B): a OS de uma obra mostra a obra e a etapa (com o link) e a quantidade executada */}
               {os.obra && <Info rotulo="Obra"><ObraDaOsInfo osId={os.id} obra={os.obra} fechada={os.status === "CANCELADA"} /></Info>}
-              <Info rotulo="Responsável">{os.responsavel?.nome ?? "—"}</Info>
+              {/* quem responde, o prazo e a origem estavam soltos embaixo do cabeçalho: são da ficha */}
+              <LinhaResponsavel os={os} />
+              <LinhaOrigem os={os} />
               {quemAbriu(os) && <Info rotulo="Aberta por"><span data-aberta-por>{quemAbriu(os)}</span></Info>}
             </dl>
           </Cartao>
@@ -107,7 +93,7 @@ export function ResumoOs({ os, central, onAba, onAtualizado }: {
               <Info rotulo="Abertura">{formatarDataHora(os.criadoEm)}</Info>
               <Info rotulo="Data prevista">{formatarDiaCivil(os.previsaoConclusao)}</Info>
               {/* o prazo de execução: o próprio ou, sem ele, o dia previsto (lib/os/prazo-execucao.ts) */}
-              <Info rotulo="Prazo">{formatarDiaCivil(prazoEfetivo(os))}</Info>
+              <LinhaPrazoDaOs os={os} central={central} />
               {os.dataInicio && <Info rotulo="Início">{formatarDataHora(os.dataInicio)}</Info>}
               {os.dataConclusao && <Info rotulo="Conclusão">{formatarDataHora(os.dataConclusao)}</Info>}
             </dl>
