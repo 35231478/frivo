@@ -87,10 +87,11 @@ describe("o modelo do relatório", () => {
     const r = montarRelatorioMensal(dados(EXECUCOES), "2027-02", ATENDIMENTOS);
     expect([r.mesTitulo, r.numeros]).toEqual(["Fevereiro de 2027", { previstas: 2, realizadas: 2, atrasadas: 0, naoRealizadas: 0, aVencer: 0, percentual: "100%" }]);
     expect(r.resumoMes).toBe("Em fevereiro de 2027, 2 manutenções no cronograma: 2 realizadas (100% das que já venceram).");
-    expect(r.resumoAcumulado).toBe("Desde o início do plano. Até 28/02/2027: 3 de 6 manutenções devidas realizadas (50%); 1 atrasada e 2 não realizadas.");
+    // DOC-84: o acumulado numa frase só; na tabela, quem atendeu e a observação, sem repetir a data
+    expect(r.resumoAcumulado).toBe("Acumulado do plano até 28/02/2027: 3 de 6 (50%); 1 atrasada e 2 não realizadas.");
     expect(r.manutencoes).toEqual([
-      { data: "25/02/2027", equipamento: "AC-001 · Split q1", servico: "Manutenção Preventiva", os: "OS-14", osHref: null, situacao: "Realizada", atendimento: "Atendido em 25/02/2027 por Rita Campos (fictícia). Filtro trocado; dreno desobstruído." },
-      { data: "25/02/2027", equipamento: "AC-002 · Split consultório", servico: "Manutenção Preventiva", os: "OS-14", osHref: null, situacao: "Realizada", atendimento: "Atendido em 25/02/2027 por Rita Campos (fictícia)" },
+      { data: "25/02/2027", equipamento: "AC-001 · Split q1", servico: "Manutenção Preventiva", os: "OS-14", osHref: null, situacao: "Realizada", atendimento: "Rita Campos (fictícia). Filtro trocado; dreno desobstruído." },
+      { data: "25/02/2027", equipamento: "AC-002 · Split consultório", servico: "Manutenção Preventiva", os: "OS-14", osHref: null, situacao: "Realizada", atendimento: "Rita Campos (fictícia)" },
     ]);
     expect(r.pendenciasAnteriores).toEqual([
       { data: "25/12/2026", equipamento: "AC-002 · Split consultório", servico: "Manutenção Preventiva", os: "OS-12", osHref: null, situacao: "Atrasada" },
@@ -108,7 +109,7 @@ describe("o modelo do relatório", () => {
     ]);
     expect(dez.pendenciasAnteriores).toEqual([]);
     // o acumulado de dezembro não olha janeiro e fevereiro (que já venceram, mas são depois)
-    expect(dez.resumoAcumulado).toBe("Desde o início do plano. Até 31/12/2026: 1 de 2 manutenções devidas realizadas (50%); 1 atrasada.");
+    expect(dez.resumoAcumulado).toBe("Acumulado do plano até 31/12/2026: 1 de 2 (50%); 1 atrasada.");
     // atendimento com data numa OS que segue atrasada para este equipamento (ex.: marcado numa visita que não vale): não diz "Atendido"
     const incoerente = montarRelatorioMensal(dados(EXECUCOES), "2026-12", [{ osId: "d", equipamentoId: "q2", feitoEm: "2026-12-20T15:00:00.000Z", tecnico: "Rita", observacao: null }]);
     expect(incoerente.manutencoes[1]).toMatchObject({ situacao: "Atrasada", atendimento: "" });
@@ -117,7 +118,7 @@ describe("o modelo do relatório", () => {
       { previstas: 2, realizadas: 0, atrasadas: 0, naoRealizadas: 0, aVencer: 2, percentual: "—" },
       "Em março de 2027, 2 manutenções no cronograma: 2 ainda por vencer.",
     ]);
-    expect(mar.resumoAcumulado).toMatch(/^Desde o início do plano\. Até 15\/03\/2027: 3 de 6/);
+    expect(mar.resumoAcumulado).toMatch(/^Acumulado do plano até 15\/03\/2027: 3 de 6/);
   });
 
   it("um mês sem nada no cronograma; o cancelado antes da data não conta como previsto", () => {
@@ -148,7 +149,7 @@ describe("o modelo do relatório", () => {
     expect(r.vigenciaEncerrada).toBe("Vigência encerrada em 28/02/2027: este plano não está mais em vigor.");
     expect(Object.fromEntries(r.identificacao.map((c) => [c.rotulo, c.valor]))).toEqual({
       "Cliente": "Clínica Boa Saúde (fictícia)", "CNPJ/CPF": "11.222.333/0001-81", "Local": "Sede Centro", "Endereço": "Goiânia/GO",
-      "Plano": "PMOC 2027 — Clínica (fictícia)", "Vigência": "12/11/2026 a 28/02/2027 (encerrada)", "Responsável Técnico": "Eng. Paula Rezende (fictícia) — CREA-GO 000000", "ART nº": "ART-0000-FICT",
+      "Plano": "PMOC 2027 — Clínica (fictícia)", "Vigência": "12/11/2026 a 28/02/2027 (encerrada)", "Responsável Técnico": "Eng. Paula Rezende (fictícia) · CREA-GO 000000", "ART nº": "ART-0000-FICT",
     });
     expect(montarRelatorioMensal(dados(EXECUCOES), "2027-02").vigenciaEncerrada).toBeNull();
   });
@@ -161,11 +162,15 @@ describe("o PDF do relatório", () => {
     const texto = await textoDoPdf(pdf.bytes);
     for (const t of [
       "Relatório mensal do PMOC", "Fevereiro de 2027", "Ventura Climatização (fictícia)", "CNPJ 04.252.011/0001-10", "O MÊS EM NÚMEROS", "PREVISTAS", "REALIZADAS", "ATRASADAS", "CUMPRIDO", "100%",
-      "Em fevereiro de 2027, 2 manutenções no cronograma: 2 realizadas (100% das que já venceram).",
-      "1. Manutenções de fevereiro de 2027", "ATENDIMENTO E OBSERVAÇÃO", "OS-14", "Atendido em 25/02/2027 por Rita Campos (fictícia).", "Filtro trocado; dreno desobstruído.",
+      "Acumulado do plano até 28/02/2027: 3 de 6 (50%)",
+      "1. Manutenções de fevereiro de 2027", "TÉCNICO E OBSERVAÇÃO", "OS-14", "Rita Campos (fictícia). Filtro trocado; dreno",
       "2. Ocorrências", "Ruído anormal no compressor", "OS-77", "3. Pendências de meses anteriores", "OS-12", "Não realizada: OS cancelada",
       "Emitido em 15/03/2027", "Página 1 de",
     ]) expect(texto, t).toContain(t);
+    // DOC-84: a frase do mês (que repetia os cartões) e a explicação da tabela não vão mais no PDF
+    expect(texto).not.toContain("Em fevereiro de 2027, 2 manutenções");
+    expect(texto).not.toContain("Cada linha é um equipamento");
+    expect(texto).not.toContain("Atendido em");
     expect(pdf.nomeArquivo).toBe("PMOC 2027 — Clínica (fictícia) - relatorio 2027-02.pdf");
     expect(pdf.bytes.length).toBeLessThan(60_000);
   });

@@ -146,7 +146,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 3 (PR B): relatório ao cliente (Po
       expect(res.headers.get("cache-control")).toBe("private, no-store");
       expect(res.headers.get("x-robots-tag")).toBe("noindex");
       expect(res.headers.get("referrer-policy")).toBe("no-referrer");
-      expect(res.headers.get("content-disposition")).toBe(`attachment; filename="relatorio.pdf"; filename*=UTF-8''${encodeURIComponent("Relatório RELATÓRIO - OS-1301.pdf")}`);
+      expect(res.headers.get("content-disposition")).toBe(`attachment; filename="relatorio.pdf"; filename*=UTF-8''${encodeURIComponent("Relatório OS-1301.pdf")}`); // DOC-70: sem relatório registrado, o número da OS
       const bytes = new Uint8Array(await res.arrayBuffer());
       expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe("%PDF-");
       const t = await textoDoPdf(bytes);

@@ -75,6 +75,9 @@ export {
   agruparResumo, encontradoNoEquipamento, identificacaoEquipamento, tituloDoEquipamento, type GrupoResumo, type LinhaResumo,
 } from "@/lib/relatorio-os/resumo-equipamentos";
 
+/** DOC-72: alguma linha do resumo tem o que o técnico encontrou ou o que o equipamento precisa (sem nenhuma, a coluna não sai) */
+export const resumoTemEncontrado = (linhas: LinhaResumo[]) => linhas.some((l) => l.encontrado.length > 0 || !!l.precisa);
+
 export interface ConteudoAtividade {
   titulo: string;
   modelo: { id: ModeloRelatorioId; nome: string; antesDepois: boolean } | null;
