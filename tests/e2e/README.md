@@ -42,4 +42,5 @@ Sem Playwright ou sem servidor, cada teste é pulado e diz por quê.
 | Arquivo | Teste | Grava no banco? |
 |---|---|---|
 | `telas.test.mjs` | Lista de OS com "Tipo de OS" e sem rolagem horizontal em 390 px; menu ⋮ de contas a receber abre com "Informar recebimento"; QR público mostra o histórico da equipe só para quem é da empresa. | Não |
-| `medicao-mes-ja-cobrado.test.mjs` | QA-32: "Gerar medições do mês" não cobra de novo o mês do contrato que já tem conta sem medição. Marcado `todo` enquanto o defeito está aberto; quando a correção entrar, tire o `todo`. | Sim, em 03/2029, e desfaz no fim |
+| `medicao-mes-ja-cobrado.test.mjs` | QA-32 (corrigido): "Gerar medições do mês" não cobra de novo o mês do contrato que já tem conta sem medição, nos dois casos (recebida direto da previsão; lançada à mão, a receber). QA-49 (`todo` enquanto aberto): medição adicional do contrato, aprovada num mês que já tem conta, ganha a sua conta a receber. | Sim, em 03, 04 e 05/2029, e desfaz no fim |
+| `impressao.test.mjs` | QA-58 (`todo` enquanto aberto): a folha de 30 etiquetas de QR Code impressa em A4 sai inteira (pelo menos 3 folhas) e sem o menu inferior do celular. | Não |
