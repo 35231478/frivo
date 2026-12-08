@@ -255,14 +255,14 @@ export async function aprovarConferencia(empresaId: string, quem: QuemVe & { id:
 /**
  * Parte 5 — o PORTÃO da conferência para Faturar e Gerar medição da OS (o mesmo molde do portão da prestação de
  * contas, lib/estoque/devolucao-server). Com a etapa ligada e "Faturar espera a conferência", a OS que está na fila e
- * ainda não foi conferida é recusada (422). `null` = segue. A medição do contrato montada na tela de medições não
+ * ainda não foi conferida é recusada (422) — se foi concluída a partir de `conferencia_desde`. `null` = segue. A medição do contrato montada na tela de medições não
  * passa por aqui, como no portão da prestação.
  */
 export async function respostaPortaoConferencia(empresaId: string, quem: QuemVe, osId: string) {
   const cfg = await configConferencia(empresaId);
   if (!cfg.ligada || !cfg.faturarEspera) return null;
   const daOs = await conferenciaDaOs(empresaId, quem, osId);
-  if (!faturarEsperaConferencia(cfg, situacaoConferir(daOs?.situacao))) return null;
+  if (!faturarEsperaConferencia(cfg, situacaoConferir(daOs?.situacao), daOs?.item.concluidaEm, cfg.desde)) return null;
   return NextResponse.json({ erro: MSG_FATURAR_ESPERA_CONFERENCIA, conferencia: "A_CONFERIR" }, { status: 422 });
 }
 

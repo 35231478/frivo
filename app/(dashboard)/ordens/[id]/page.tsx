@@ -28,7 +28,7 @@ import { avisosChegadaDaOs } from "@/lib/os/aviso-chegada-server";
 import { semDecimal } from "@/lib/decimal";
 import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { configConferencia, conferenciaDaOs, conferentesDaEmpresa } from "@/lib/materiais/conferencia-server";
-import { situacaoConferir } from "@/lib/os/conferencia";
+import { faturarEsperaConferencia, situacaoConferir } from "@/lib/os/conferencia";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
@@ -174,7 +174,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
     const naFila = await conferenciaDaOs(empresaId, u, os.id);
     const situacao = situacaoConferir(naFila?.situacao ?? null);
     return {
-      ligada: true, espera: etapa.faturarEspera, situacao,
+      // "Faturar espera" vale para esta OS só se ela foi concluída a partir de quando a etapa passou a valer
+      ligada: true, espera: faturarEsperaConferencia(etapa, situacao, naFila?.item.concluidaEm, etapa.desde), situacao,
       conferentes: situacao === "A_CONFERIR" ? await conferentesDaEmpresa(empresaId) : [],
     };
   })().catch(() => null);

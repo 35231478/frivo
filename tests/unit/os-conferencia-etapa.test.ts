@@ -45,14 +45,21 @@ describe("quem entra no modo TODAS", () => {
 });
 
 describe("o portão de Faturar e Gerar medição", () => {
+  const DESDE = "2026-12-01T12:00:00Z";
+  const DEPOIS = "2026-12-05T15:00:00Z";
   it("a OS a conferir espera, com a etapa ligada e 'Faturar espera' ligado", () => {
-    expect(faturarEsperaConferencia(ETAPA_CONFERIR_PADRAO, "A_CONFERIR")).toBe(true);
-    expect(faturarEsperaConferencia(ETAPA_CONFERIR_PADRAO, "CONFERIDA")).toBe(false);
-    expect(faturarEsperaConferencia(ETAPA_CONFERIR_PADRAO, "NAO_SE_APLICA")).toBe(false);
+    expect(faturarEsperaConferencia(ETAPA_CONFERIR_PADRAO, "A_CONFERIR", DEPOIS, DESDE)).toBe(true);
+    expect(faturarEsperaConferencia(ETAPA_CONFERIR_PADRAO, "CONFERIDA", DEPOIS, DESDE)).toBe(false);
+    expect(faturarEsperaConferencia(ETAPA_CONFERIR_PADRAO, "NAO_SE_APLICA", DEPOIS, DESDE)).toBe(false);
   });
   it("fatura e confere depois, ou etapa desligada: não espera", () => {
-    expect(faturarEsperaConferencia({ ...ETAPA_CONFERIR_PADRAO, faturarEspera: false }, "A_CONFERIR")).toBe(false);
-    expect(faturarEsperaConferencia({ ...ETAPA_CONFERIR_PADRAO, ligada: false }, "A_CONFERIR")).toBe(false);
+    expect(faturarEsperaConferencia({ ...ETAPA_CONFERIR_PADRAO, faturarEspera: false }, "A_CONFERIR", DEPOIS, DESDE)).toBe(false);
+    expect(faturarEsperaConferencia({ ...ETAPA_CONFERIR_PADRAO, ligada: false }, "A_CONFERIR", DEPOIS, DESDE)).toBe(false);
+  });
+  it("a OS concluída antes de a etapa valer (a fila antiga do A17) segue na fila, mas fatura como antes", () => {
+    expect(faturarEsperaConferencia(ETAPA_CONFERIR_PADRAO, "A_CONFERIR", "2026-11-20T15:00:00Z", DESDE)).toBe(false);
+    expect(faturarEsperaConferencia(ETAPA_CONFERIR_PADRAO, "A_CONFERIR", DESDE, DESDE)).toBe(true);
+    expect(faturarEsperaConferencia(ETAPA_CONFERIR_PADRAO, "A_CONFERIR", null, DESDE)).toBe(false);
   });
   it("a situação vem da fila do servidor", () => {
     expect([situacaoConferir("pendente"), situacaoConferir("conferida"), situacaoConferir(null)]).toEqual(["A_CONFERIR", "CONFERIDA", "NAO_SE_APLICA"]);

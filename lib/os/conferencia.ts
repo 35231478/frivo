@@ -66,9 +66,16 @@ export function situacaoConferir(daFila: "pendente" | "conferida" | null | undef
   return daFila === "pendente" ? "A_CONFERIR" : daFila === "conferida" ? "CONFERIDA" : "NAO_SE_APLICA";
 }
 
-/** O portão de Faturar e Gerar medição: com a etapa ligada e "Faturar espera" ligado, a OS a conferir não fatura */
-export function faturarEsperaConferencia(etapa: EtapaConferir, situacao: SituacaoConferir): boolean {
-  return etapa.ligada && etapa.faturarEspera && situacao === "A_CONFERIR";
+/**
+ * O portão de Faturar e Gerar medição: com a etapa ligada e "Faturar espera" ligado, a OS a conferir não fatura.
+ * Só vale para a OS concluída a partir de `desde` (a hora em que a etapa passou a valer na empresa): a OS antiga que
+ * já estava na fila do A17 sem conferir continua na fila, mas fatura como antes — o deploy não trava o que já existia.
+ */
+export function faturarEsperaConferencia(
+  etapa: EtapaConferir, situacao: SituacaoConferir, concluidaEm: Date | string | null | undefined, desde: Date | string,
+): boolean {
+  if (!etapa.ligada || !etapa.faturarEspera || situacao !== "A_CONFERIR" || !concluidaEm) return false;
+  return new Date(concluidaEm).getTime() >= new Date(desde).getTime();
 }
 export const MSG_FATURAR_ESPERA_CONFERENCIA =
   "Falta conferir a OS: quem tem a permissão Conferir materiais confere o material e os valores antes de faturar.";

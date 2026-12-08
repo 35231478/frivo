@@ -31,6 +31,8 @@ Faturar e Gerar medição recusam a OS a conferir com 422 e a mensagem "Falta co
 | `POST /api/ordens/[id]/materiais-campo/faturar` | Espera a conferência |
 | `POST /api/medicoes` (medição do contrato montada na tela de Medições) | Não espera, como o portão da prestação de contas |
 
+A espera só vale para a OS concluída a partir de `conferencia_desde`. A OS concluída antes, que já estava na fila do A17 sem conferir, continua na fila para conferir, mas fatura como antes. Assim o deploy não trava o que já existia.
+
 A OS fora do escopo de quem fatura ("ver só os próprios") também não entra na fila para essa pessoa. A fila e o portão usam a mesma regra (`conferenciaDaOs`).
 
 ## Configuração (Configurações › Preferências, com "Conferir materiais das OS concluídas" ligado)
@@ -74,8 +76,14 @@ São só três colunas novas em `configuracoes`, com padrão. É aditivo e idemp
 
 `depois-aguardando-*.png` foi tirado antes de a OS-1225 ganhar o item. Sem nada a cobrar, ela não passa pela conferência: a trilha fica com 5 passos e a ação é pedir a confirmação do cliente, como na parte 3. Depois do item, a mesma OS é a dos prints "a conferir".
 
+## Sobra da parte 3: o "Anotar" sobre o "Ver relatório"
+
+Com a parte 3 na master, o "Ver relatório" do rodapé do atendimento não passa mais debaixo do botão "Anotar" em 1366. O link fica entre x=882 e 972 e o botão entre x=1260 e 1350, sobre a coluna da Ficha. O print do coordenador era da tela da parte 2, quando o atendimento ia até a borda direita. Medido em `sobra-anotar-ver-relatorio-1366.png`, com a Marina como dona só no banco local. O "Anotar" é arrastável e só aparece para o dono.
+
 ## Testes
 
 - `tests/unit/os-conferencia-etapa.test.ts`: a configuração, quem entra na fila, o portão, "com quem está", a trilha, o "o que falta", a próxima ação por permissão e a frase.
 - `tests/unit/os-central-ui.test.ts` (parte 5a): o botão, o selo, a trilha "4 de 6" e "5 de 6" e a empresa sem a etapa.
 - `tests/unit/sql-os-conferencia-etapa.test.ts`: o SQL no PostgreSQL real.
+- `tests/unit/faturar-avulso-pg.test.ts` (parte 5a): o portão no PostgreSQL real. A rota recusa com 422 antes de conferir e fatura depois. A OS concluída antes de a etapa valer fatura, e com "Faturar espera" desligado também.
+- Testes de faturamento que já existiam (`faturar-avulso-pg`, `faturamento-parcial-pg`, `leva5-contrato`, `projetos-medicoes-contas-pg` e `estoque-e5-coerencia-pg`): as empresas deles agora dizem "fatura sem esperar a conferência". Eles verificam o faturamento, não a conferência, e o que conferem não mudou.
