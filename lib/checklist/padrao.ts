@@ -125,6 +125,29 @@ export const TIPOS_PADRAO_E1: TipoPadrao[] = [
 /** Os 8 tipos pré-cadastrados, com o checklist atual (medições como número + unidade). */
 export const TIPOS_PADRAO: TipoPadrao[] = TIPOS_PADRAO_E1.map((t) => ({ ...t, itens: comMedicoes(t.itens) }));
 
+/* ───────── P-22 (g3-06): a Condensadora (unidade externa de split / ar-condicionado) ─────────
+ * Os itens-base que valem para a unidade externa (os mesmos textos e opções dos outros tipos) e três específicos dela.
+ * Fora de TIPOS_PADRAO_E1/TIPOS_PADRAO, que espelham os SQLs das etapas 1 e 2: o SQL dela é o próprio
+ * (prisma/sql/2027-05-06_app_checklist_condensadora.sql, que os testes conferem item a item). */
+const C = {
+  ventilador: { texto: "Motor do ventilador e hélice (estado, folga e fixação)" },
+  gabinete: { texto: "Gabinete e dreno da unidade externa (estado, corrosão e escoamento)" },
+  eletrica: { texto: "Conexões elétricas, contatora e capacitor: aperto e estado" },
+} satisfies Record<string, ItemChecklistPadrao>;
+
+/** A Condensadora: limpeza, ventilador e hélice, gabinete e dreno, fixação e vibração, elétrica e capacitor, gás,
+ * pressões e correntes (medição: número + unidade; sem medição, "Não se aplica"), isolamento e teste. */
+export const TIPO_PADRAO_CONDENSADORA: TipoPadrao = {
+  chave: "CONDENSADORA", nome: "Condensadora",
+  itens: comMedicoes([B.condensadora, C.ventilador, C.gabinete, B.fixacao, B.ruido, C.eletrica, B.gas, B.pressao, B.corrente, B.isolamento, B.teste]),
+};
+
+/**
+ * Todos os tipos de fábrica com checklist: os 8 das etapas 1 e 2 e a Condensadora (P-22). O "Usar checklist sugerido"
+ * do escritório (checklistSugerido, abaixo) ainda lê só os 8: trocar para esta lista é pedido à sessão do escritório.
+ */
+export const TIPOS_DE_FABRICA: TipoPadrao[] = [...TIPOS_PADRAO, TIPO_PADRAO_CONDENSADORA];
+
 /** Checklist sugerido para um tipo: o do tipo padrão (pela chave do enum) ou os itens-base. */
 export function checklistSugerido(chaveEnum: string | null | undefined): ItemChecklistPadrao[] {
   return TIPOS_PADRAO.find((t) => t.chave === chaveEnum)?.itens ?? ITENS_BASE;
