@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
+import { contatoRepetido, mensagemContatoRepetido } from "@/lib/clientes/contato-repetido";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -40,6 +41,11 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
+
+  // QA-27: o mesmo contato (nome e e-mail, ou nome e telefone) não entra duas vezes no mesmo cliente
+  const existentes = await prisma.contatoCliente.findMany({ where: { clienteId: id, empresaId }, select: { id: true, nome: true, email: true, telefone: true, whatsapp: true, ativo: true } });
+  const repetido = contatoRepetido(parsed.data, existentes);
+  if (repetido) return erroNoCampo(repetido.campo === "e-mail" ? "email" : "telefone", mensagemContatoRepetido(repetido), 409);
 
   const contato = await prisma.contatoCliente.create({
     data: { ...parsed.data, empresaId, clienteId: id },

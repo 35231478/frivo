@@ -13,7 +13,7 @@ import { pode } from "@/lib/permissoes";
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { ROTA_INICIO } from "@/lib/inicio/rota";
-import { EVENTO_SINO } from "@/lib/ui/sino";
+import { EVENTO_SINO, rotuloDoSino } from "@/lib/ui/sino";
 import type { ContagemSino } from "@/lib/alertas/sino-server";
 import { avisoDoItem, escopoDoItem, itemPendencia, type IdPendencia } from "@/lib/alertas/pendencias";
 import { assinaturaDoAviso, type AvisoDoNumero } from "@/lib/alertas/lidos";
@@ -290,11 +290,11 @@ export function Header({ session, avatarUrl }: HeaderProps) {
           <button
             onClick={() => setSinoAberto((v) => !v)}
             className="relative p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt transition-colors"
-            title="Alertas"
+            title="Alertas" aria-label={rotuloDoSino(total)} aria-haspopup="true" aria-expanded={sinoAberto} data-botao-sino
           >
-            <Bell className="w-5 h-5" />
+            <Bell className="w-5 h-5" aria-hidden />
             {total > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-atrasado text-white text-[10px] font-semibold tabular-nums rounded-full ring-2 ring-white flex items-center justify-center">
+              <span aria-hidden className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-atrasado text-white text-[10px] font-semibold tabular-nums rounded-full ring-2 ring-white flex items-center justify-center">
                 {total > 99 ? "99+" : total}
               </span>
             )}

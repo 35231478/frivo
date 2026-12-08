@@ -141,6 +141,11 @@ export function useTecnico() {
   return c;
 }
 
+/** P-25: o mesmo contexto, ou null fora do ProvedorTecnico (a tela que também funciona sem a fila do aparelho) */
+export function useTecnicoOpcional() {
+  return useContext(Ctx);
+}
+
 /* ───────── Vistas (uma página só: abre sem sinal; a vista vem da query) ───────── */
 
 export type Vista =
