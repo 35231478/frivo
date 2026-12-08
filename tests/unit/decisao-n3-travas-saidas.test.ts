@@ -114,8 +114,9 @@ describe("N3 — trava do checklist do veículo: Sincronização e Sair", () => 
 });
 
 describe("N3 — trava da localização obrigatória: Sincronização e Sair", () => {
+  // P-01: o "exigir" só trava no "Acompanhar no mapa" (rastrear ligado; a página já desligou sem o Mapa)
   it("a trava oferece as duas saídas; o indicador do topo (e o botão) abrem a Sincronização por cima da trava", async () => {
-    await abrirApp({ config: { exigirLocalizacao: true } });
+    await abrirApp({ config: { exigirLocalizacao: true, rastrearLocalizacao: true } });
     expect($("[data-bloqueio-localizacao]")!.getAttribute("data-estado")).toBe("sem-suporte");
     expect(saidas()).toEqual(["Sincronização", "Sair"]);
     // o indicador do topo: antes, a vista mudava mas a trava continuava na frente
@@ -133,7 +134,7 @@ describe("N3 — trava da localização obrigatória: Sincronização e Sair", (
     const banco = await BancoTecnico.abrir("uT");
     await banco.enfileirar({ id: "op1", tipo: "comentario", atividadeId: "sem-os", em: new Date(MEIO_DIA).toISOString(), dados: { clientId: "m1", texto: "Chego em 10 minutos" }, criadoEm: new Date(MEIO_DIA).toISOString(), estado: "pendente", tentativas: 0 } as any);
     banco.fechar();
-    await abrirApp({ config: { exigirLocalizacao: true } });
+    await abrirApp({ config: { exigirLocalizacao: true, rastrearLocalizacao: true } });
     await clicar($("[data-trava-sair]"));
     await ate(() => !!$("[data-confirmacao]"), "a pergunta");
     expect(texto($("[data-confirmacao]"))).toContain("Sair com gravações no aparelho?");
