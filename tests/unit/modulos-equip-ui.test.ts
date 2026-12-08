@@ -186,10 +186,12 @@ describe("QR Codes desligado na ficha: somem os botões, fica o código já grav
     indicadores: { ultimoAtendimento: null, proxima: null, totalAtendimentos: 0 },
   };
 
-  it("COM o módulo: 'Etiqueta QR' e o atalho da aba QR Code estão na ficha", async () => {
+  it("COM o módulo: o botão único 'QR Code' (EQP-01) e o atalho do cartão estão na ficha", async () => {
     const { EquipamentoPerfil } = await import("@/components/equipamentos/equipamento-perfil");
     await montar(createElement(EquipamentoPerfil as any, props), []);
-    expect(tela()).toContain("Etiqueta QR");
+    expect(document.querySelector('[data-qr-botao="botao"]')).toBeTruthy();
+    expect(document.querySelector('[data-qr-botao="link"]')).toBeTruthy();
+    expect(tela()).not.toContain("Etiqueta QR"); // os pontos antigos viraram o botão
     expect(tela()).toContain("QR-10001");
   });
 
@@ -198,9 +200,8 @@ describe("QR Codes desligado na ficha: somem os botões, fica o código já grav
     const el = createElement(EquipamentoPerfil as any, props);
     await montar(el, []);
     await remontar(el, ["qrcodes"]);
-    expect(tela()).not.toContain("Etiqueta QR");
+    expect(document.querySelector("[data-qr-botao]")).toBeNull();
     expect(tela()).not.toContain("Gerar QR");
-    expect(tela()).not.toContain("Gerenciar");
     // desligar não apaga: o QR gerado continua no banco e na ficha
     expect(tela()).toContain("QR-10001");
     expect(tela()).toContain("Split da UTI"); // o resto da ficha fica
