@@ -239,7 +239,7 @@ export function Header({ session, avatarUrl }: HeaderProps) {
   const totalGeral = alertas?.totalGeral ?? total;
 
   return (
-    <header className="bg-white border-b border-surface-border px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shrink-0">
+    <header className="bg-white border-b border-surface-border px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shrink-0 print:hidden">
       {/* Hamburguer (mobile) */}
       <button
         type="button"

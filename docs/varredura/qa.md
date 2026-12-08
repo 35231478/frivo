@@ -1,4 +1,4 @@
-# QA de ponta a ponta — rodadas 1 a 4
+# QA de ponta a ponta — rodadas 1 a 5
 
 Sessão de QA (5ª da varredura). O sistema foi usado como alguém de outra empresa que nunca o viu: cada tela clicada e os fluxos feitos até o fim, conferindo no banco o que chegou.
 
@@ -6,11 +6,13 @@ Os achados das quatro sessões de área (app.md e app-g1 a g4, operacional.md, f
 
 ## Ambiente
 
-- **Código:** rodadas 1 e 2 na master f0b2caff; rodada 3 na master 256ab349, com o reteste do QA-01 e do QA-16 refeito na f56161da. Rodada 4 na master 3e4a38fe; QA-49, QA-50 e QA-58 conferidos de novo na a879c43d (a master no fim da rodada). Sempre em build de produção (`next build` + `next start`).
+- **Código:** rodadas 1 e 2 na master f0b2caff; rodada 3 na master 256ab349, com o reteste do QA-01 e do QA-16 refeito na f56161da. Rodada 4 na master 3e4a38fe; QA-49, QA-50 e QA-58 conferidos de novo na a879c43d (a master no fim da rodada). Rodada 5 na master dd8a1c56, que continuou a mesma até o fim da rodada. Sempre em build de produção (`next build` + `next start`).
 - **Depois do teste das rodadas 1 e 2:** entraram na master os PRs #477, #485, #486 e #487. O diff deles não toca nenhuma tela ou mensagem desta lista.
 - **Banco:** PostgreSQL local `frivo_qa`, com schema por `prisma db push` e dados do `scripts/vendas/seed-demo.ts`.
   - Empresa A: Polar Climatização, demonstração.
   - Empresa B: Gelo Sul, criada do zero pela tela /admin/empresas.
+  - Empresa C (rodada 5): Brisa Norte, criada do zero pela mesma tela, para o reteste do primeiro acesso.
+  - Rodada 5: os SQL aditivos `prisma/sql/2027-05-04_aviso_chegada_ciente.sql` e `2027-05-05_checklist_diario_desde.sql` aplicados no banco local. O UPDATE em arquivo separado (`_antigos`) não foi aplicado.
   - Nenhum banco de produção e nenhum dado real.
 - **Telas:** 1366x768 (desktop) e 390x844 (iPhone 13, com área segura emulada top 47 / bottom 34).
   - O WebKit não está instalado no ambiente, então o mobile rodou em Chromium com a emulação do aparelho.
@@ -31,6 +33,16 @@ Os achados das quatro sessões de área (app.md e app-g1 a g4, operacional.md, f
 - **Baixo:** acabamento.
 
 ## Resumo
+
+**Rodada 5 (master dd8a1c56): QA CONCLUÍDA.**
+- **Reteste dos PRs publicados desde a rodada 4:** resolvidos QA-49, QA-50, QA-33, QA-34, QA-40, QA-47, QA-51, QA-52, QA-55, QA-56, QA-63, QA-03, QA-05, QA-06, QA-10, QA-12, QA-13, QA-20, o aviso de chegada (#529), os clientes na tabela de preços (#514), o menu, avatar e sino (#510) e o "by Termofrio" no menu.
+  - Continuam em parte: QA-17 (certo na fatura e na conta, mas "OS OS-1288" na busca global, no histórico do cliente e nos avisos push) e QA-18.
+  - QA-58 e QA-62 continuam: as correções ainda não estão na master.
+- **Regressão:** os fluxos (b) e (c) passam de ponta a ponta, do orçamento ao caixa e do contrato ao recebimento da medição. As correções de hoje não quebraram nada no caminho.
+- **Crítico:** nenhum novo. **Alto:** nenhum novo.
+- **Médio:** 1 novo, QA-64: material acrescentado no Concluir atividade some sem aviso. **Baixo:** 3 novos (QA-65, QA-66, QA-67).
+- **e2e:** QA-49 sai do `todo`; QA-50, QA-63, QA-51 e QA-20 entram como testes de verdade; QA-58 continua `todo`.
+- **Fechamento:** "O que ficou sem cobertura" e "Quadro final", no fim do documento.
 
 **Rodada 4 (master 3e4a38fe; QA-49, QA-50 e QA-58 conferidos de novo na a879c43d):**
 - **Reteste:** QA-32 (os dois casos), QA-36, QA-39, QA-41, QA-43, QA-23, QA-25 e DOC-32 resolvidos. QA-42 continua, com outro sintoma. QA-04 continua em parte.
@@ -158,6 +170,17 @@ Testados na master 3e4a38fe (build de produção), com o mesmo banco de demonstr
 
 **Reconfirmado na rodada 4:** QA-33. O detalhe da conta CT-45/202703 (R$ 1.500) lista os itens da MED-20 inteira (CT-45 1.500 + CT-41 2.100). A correção (#522) entrou na master depois deste teste; o reteste fica para a rodada 5.
 
+## Defeitos — rodada 5
+
+Testados na master dd8a1c56 (build de produção), no mesmo banco de demonstração.
+
+| Código | Sev. | Tela / rota | Passos | O que acontece | O que deveria | Print | Dono |
+|---|---|---|---|---|---|---|---|
+| QA-64 | Médio | App › Concluir atividade › Materiais (tipo de OS com materiais "Opcional") | OS-1288 (do ORC-2419, sem tipo). Concluir atividade → "Adicionar material" → Suporte para condensadora 500 mm (1 par) → resumo → "Concluir atividade", sem tocar em "Confirmar o previsto (1)". | A atividade conclui e o material some: nada em `atividade_materiais` nem em `os_materiais`, e a aba Materiais fica 0. A lista mostrava o item com quantidade. O botão que grava diz "Confirmar o previsto", embora o item tenha sido acrescentado e não previsto. Concluir não avisa. | Concluir grava as linhas da lista, ou pergunta "Lançar 1 material antes de concluir?". O botão diz "Lançar material (1)". | qa-r5-qa64-material-acrescentado.jpg | App |
+| QA-65 | Baixo | Fatura da OS › Informar recebimento | ORC-2419 aprovado com forma de pagamento PIX → OS-1288 → Faturar → Fatura 40 → Informar recebimento. | A forma de pagamento vem "Boleto". | Vem a forma do orçamento aprovado (PIX). | — | Financeiro |
+| QA-66 | Baixo | Cabeçalho do escritório › sino (todas as telas) | Botão do sino com leitor de tela (nome acessível). | O nome é só o contador ("51"). O `title="Alertas"` não entra, porque o botão tem texto (components/layout/header.tsx). | aria-label "Alertas, 51 novos". | — | Configurações (layout) |
+| QA-67 | Baixo | OS › cartão de situação | OS-1288 faturada (Fatura 40) e paga. | O cartão continua "A OS está concluída e pode ser faturada. Falta o cliente confirmar o recebimento." | "Faturada e paga. Falta o cliente confirmar o recebimento." | — | Operacional |
+
 ## Reconfirmados (já estavam nos documentos de área e continuam na master testada)
 
 | Item | Onde estava | O que foi visto agora |
@@ -196,6 +219,47 @@ O que as sessões donas publicaram dos defeitos desta sessão. Testado na master
 | QA-23 | **Resolvido** | "Marcar contato do cliente" leva a /clientes/[id]/editar?aba=comunicacao, com "Já marquei, atualizar". Print qa-r4-qa23-marcar-contato.jpg. |
 | QA-25 | **Resolvido** | O QR público exige e-mail ou telefone. Print qa-r4-qa25-contato-obrigatorio.jpg. |
 | DOC-32 | **Resolvido** | Relatório público da OS-1226: 07/12 das 21:14 às 21:30. |
+
+## Reteste na master atual (rodada 5)
+
+O que as sessões donas publicaram depois da rodada 4. Testado na master dd8a1c56, em build de produção.
+
+| Item | PR | Situação | O que foi visto |
+|---|---|---|---|
+| QA-49 | #531 | **Resolvido** | O e2e passa: a medição Adicional aprovada num mês que já tem conta ganha a sua conta (05/2029). |
+| QA-50 | #531 | **Resolvido** | e2e novo. Mensal fixo de 06/2029, mês já cobrado: 409 "já foi cobrada". A Adicional do mesmo mês: 201. Nenhum Mensal fixo nasce. |
+| QA-33 | #522 | **Resolvido** | MED-34 (Colégio, 04/2027) aprovada → CT-45/202704 R$ 1.500 e CT-41/202704 R$ 2.100, cada conta no seu contrato. |
+| QA-34 | #522 | **Resolvido** | MED-2 cancelada e dezembro gerado de novo: "1 criada, 5 ignoradas · Já cobrado: CT-41 via CR-942". A MED-39 tem só o CT-45, com vencimento 08/12/2026 (antes saía 01/12, antes da geração), e a conta aprovada também. Print qa-r5-qa34-med39.jpg. |
+| QA-40 | #522 | **Resolvido** | Faturamento de contratos lista os contratos manuais com a medição ou "Já cobrado: CR-942". A Nova medição já traz a mensalidade. |
+| QA-47 | #522 | **Resolvido** | O painel de gerar tem "Mês" e "Ano" com rótulo e responde "5 criadas, 0 ignoradas.". A lista mostra a MED-1. |
+| QA-17 | #522 | **Continua em parte** | A Fatura 40 e a CR-952, novas, dizem "OS-1288 — …" (certo). A busca global ainda mostra "OS OS-1288" (`lib/listas/sugestoes.ts:55`). O mesmo `OS ${numero}` está no histórico do cliente (`lib/clientes/historico-server.ts:111-113`) e nos avisos push (`lib/push/tipos.ts:271,281`). CR-950 e MED-1, antigas, ficam como estavam. Print qa-r5-qa17-busca-global.jpg. |
+| QA-51 | #535 | **Resolvido** | Vencimento 15/12/2026 digitado e "Repetir esta conta" ligado: 1º vencimento 15/12/2026, "Cobrar sempre no 15º dia". e2e novo. |
+| QA-63 | #535 | **Resolvido** | Em 390 px o rodapé do diálogo é fixo: "Confirmar recebimento" e "Cancelar" ficam à vista sem rolar. e2e novo. Print qa-r5-qa63-rodape-fixo.jpg. |
+| QA-52 | #535 (dizia que não reproduzia) | **Resolvido** | Baixa parcial de R$ 500 na CP-635 (R$ 1.260): a linha muda na hora para "Pago parcial 1.260,00 falta 760,00". No banco, PAGO_PARCIAL 500. |
+| QA-56 | #532 | **Resolvido** | Regra desligada e religada pela tela: "Ligado em 08/12/2026. O histórico cobra a partir desse dia." A aba Diário diz "ligado em 08/12/2026: os dias anteriores não são cobrados" e lista só 08/12. Na empresa que ligou antes desta versão, a data fica vazia (sem limite) até alguém salvar a regra de novo ou o UPDATE `_antigos` rodar. Print qa-r5-qa56-diario-desde.jpg. |
+| QA-55 | #533 | **Resolvido** | Mensagem nova pelo webhook ("…sala 14 está pingando…") → Abrir OS: a descrição vem com o texto. Com só "Ar", o botão bloqueia e diz "Falta descrever o pedido (pelo menos 5 caracteres)". Print qa-r5-qa55-descricao.jpg. |
+| Aviso de chegada | #529 | **Resolvido** | OS-1288, A caminho e Cheguei, empresa sem e-mail. O histórico diz "cliente não avisado — e-mail da empresa não configurado". A OS mostra o aviso com "Configurar o e-mail da empresa" e "Ciente", e Pendências tem "Cliente não avisado da chegada". "Ciente" tira o aviso, e a contagem cai de 4 para 3. Print qa-r5-529-aviso-chegada.jpg. |
+| Clientes na tabela de preços | #514 | **Resolvido** | Tabela nova "QA r5 Tabela academias": "Clientes desta tabela" adiciona a Academia Movimento, e no banco o cliente fica com a tabela. |
+| Menu, avatar e sino | #510 | **Resolvido** | Menu recolhido com 64 px. O mouse abre 280 px por cima, sem mover o conteúdo, e o menu fecha ao sair. "Fixar o menu aberto" empurra o conteúdo e continua fixo depois de recarregar; "Soltar o menu" volta. A foto enviada no Perfil aparece no menu e no cabeçalho (/api/perfil/avatar). No sino, abrir "Respostas de orçamentos (4)" baixa o contador de 51 para 47. Achado à parte: QA-66. Print qa-r5-510-avatar.jpg. |
+| QA-03 | #505 | **Resolvido** | Brisa Norte, empresa nova sem e-mail, cria o usuário Caio: "Convite criado" e "E-mail não enviado"; "Copiar link do convite" vem primeiro, com WhatsApp ao lado. Resta a linha "Enviado em 08/12/2026 às 07:11", que ainda diz "Enviado". Print qa-r5-qa03-convite-criado.jpg. |
+| QA-05 | #505 | **Resolvido** | A Ana, administradora da Brisa Norte, troca a senha no 1º acesso e cai em Configurações › Implantação. Print qa-r5-qa05-implantacao.jpg. |
+| QA-06 | #505 | **Resolvido** | Na Brisa Norte não há "Leads do site" no menu, e /leads-site leva a "Leads do site está desligado". |
+| QA-10 | #505 | **Resolvido** | "Trocar link" pede confirmação ("A TV que usa o link atual vai parar…"), e Cancelar mantém o link. |
+| QA-12 | #505 | **Resolvido** | "0 de 7 etapas" e a lista de 1 a 7. "Fotos dos equipamentos" fica sem número, com "Opcional" uma vez. |
+| QA-13 | #505 | **Resolvido** | Nova empresa com 6 campos errados: "6 campos para corrigir", cada campo com a sua mensagem, e nenhum POST ao servidor. Print qa-r5-qa13-erros.jpg. |
+| QA-20 | #505 | **Resolvido** | Seletor de cliente: combobox com listbox e busca "Pesquisar cliente"; ↓ e Enter escolhem, e o foco volta ao botão. O Financeiro da Gelo Sul em /clientes/novo vê "Sem permissão". e2e novo. |
+| "by Termofrio" no menu | #505 | **Resolvido** | O menu da Brisa Norte mostra só "frivo". |
+| QA-58 | — | **Continua** | A correção ainda não está na master: nenhum commit depois da dd8a1c56. O e2e `todo` ainda reproduz ("30 etiquetas couberam em 1 página"). |
+| QA-62 | — | **Continua** | A correção ainda não está na master. |
+| QA-11 | — | **Continua** | Visto no fluxo (b): "Gerar OS" do ORC-2419 pede quem executa, veículo e data, mas não o tipo, e a OS nasce "Atendimento", sem tipo. |
+| QA-18 | — | **Continua em parte** | O ORC-2419 faturado mostra "Faturado \| Faturado" (o rótulo repetido). |
+
+## Rodada 5: regressão de ponta a ponta
+
+| Fluxo | Resultado | O que foi feito e conferido |
+|---|---|---|
+| (b) Orçamento → aprovação pelo link → OS → app → faturamento → recebimento → caixa | **Passa.** No caminho: QA-64, QA-65 e QA-67 novos; QA-11 e QA-18 continuam. | **ORC-2419** criado pela tela: Academia Movimento; Limpeza química de serpentina R$ 320 e Suporte para condensadora R$ 102,40; PIX. "Copiar link" e aprovação no celular por "Júlia Campos Teste" (nome, CPF e assinatura com o dedo). **Gerar OS** para Rafael Moura (o veículo PLR0A01 vem sozinho), 09/12 às 09:00 → **OS-1288**. **App do Rafael** (data trazida para hoje no banco, para poder iniciar): "A caminho" pede para pausar a OS-1274, que estava em andamento ("Almoço/intervalo"); "Cheguei" põe a OS em andamento; Concluir com resumo deixa a OS Concluída, com "2 itens marcados como executados". **Faturar** → Fatura 40 de R$ 422,40 e **CR-952** PREVISTO, vencimento 01/01/2027. **Informar recebimento** no celular (PIX) → Fatura "Pago", CR-952 RECEBIDO R$ 422,40, OS "Faturada · Pago". **Fluxo de caixa › Realizado** de dezembro: "08/12/2026 · CR-952 · OS-1288 — … Entrada R$ 422,40". Print qa-r5-fluxo-b-caixa-realizado.jpg. |
+| (c) Contrato → PMOC → OS recorrentes → medição → aprovação → NF → recebimento | **Passa.** Nenhum achado novo. | **CT-46** criado pela tela (Academia, R$ 800/mês, dia 10) → previsões CT-46/202612 em diante, R$ 800, dia 10. **PMOC** pelo botão do contrato (cliente, contrato e unidade já escolhidos), com 3 equipamentos, item mensal de Manutenção preventiva no dia 15, RT e ART nova (o número de uma ART já usada no Colégio é recusado: "Este número já está cadastrado"). **Publicar** → "Vigente até 30/11/2027" e **12 OS** (OS-1289 a OS-1300); sábado e domingo vão para segunda (15/05/2027 → 17/05, 15/08/2027 → 16/08). **Gerar medições** de dezembro: "1 criada, 6 ignoradas · Já cobrado: CT-41 via CR-942" → **MED-41** R$ 800, vencimento 10/12, ligada à CT-46/202612. No rascunho, "Copiar link" só copia, sem enviar (regra D8), e o WhatsApp avisa "Cliente sem WhatsApp de faturamento cadastrado. Nada foi enviado."; "Enviar por e-mail" põe em Aguardando aprovação → aprovada pelo link no celular → "Pedido recebido". **NF** NF-QA-R5-41 → conta "A vencer". **Recebimento** PIX → MED-41 PAGO e CT-46/202612 RECEBIDO R$ 800, sem segunda conta no mês: o QA-32 não voltou. Prints qa-r5-fluxo-c-pmoc-publicado.jpg e qa-r5-fluxo-c-med41-pago.jpg. |
 
 ## Rodada 4: o que foi exercitado
 
@@ -325,14 +389,60 @@ A regra do produto: o desenho explica, não o parágrafo; sem emoji; sem tom de 
 
 ## Multiempresa
 
-1. **Vale para qualquer empresa?** Sim. Todos os testes foram repetidos numa segunda empresa criada do zero pela tela. Na rodada 3 a Gelo Sul fez o fluxo (a) e chegou à primeira OS concluída só pelas telas. Na rodada 4 o reteste do QA-41 (conclusão sem sinal) foi feito na Gelo Sul, e QA-49, QA-50 e QA-58 não dependem de dado da demo: qualquer contrato com conta na competência e qualquer lista de QR maior que uma tela.
-2. **Algo fixo da Termofrio?** QA-06 (Leads do site só servem à TERMOFRIO_EMPRESA_ID). O "by Termofrio" aparece no menu de outra empresa e na tela de criar senha do técnico da Gelo Sul (reconfirmado). Rodada 4: nada novo. A homologação da NFS-e e o webhook do WhatsApp usam os dados da empresa logada.
+1. **Vale para qualquer empresa?** Sim. Todos os testes foram repetidos numa segunda empresa criada do zero pela tela. Na rodada 5, uma terceira empresa (Brisa Norte), criada do zero pela tela, serviu ao reteste do primeiro acesso (QA-03, QA-05, QA-06, QA-12, QA-13), e o Financeiro da Gelo Sul ao do QA-20. QA-64 a QA-67 não dependem de dado da demonstração. Na rodada 3 a Gelo Sul fez o fluxo (a) e chegou à primeira OS concluída só pelas telas. Na rodada 4 o reteste do QA-41 (conclusão sem sinal) foi feito na Gelo Sul, e QA-49, QA-50 e QA-58 não dependem de dado da demo: qualquer contrato com conta na competência e qualquer lista de QR maior que uma tela.
+2. **Algo fixo da Termofrio?** QA-06 (Leads do site só servem à TERMOFRIO_EMPRESA_ID). O "by Termofrio" aparece no menu de outra empresa e na tela de criar senha do técnico da Gelo Sul (reconfirmado). Rodada 4: nada novo. Rodada 5: os dois resolvidos no #505, conferidos na Brisa Norte; nada novo. A homologação da NFS-e e o webhook do WhatsApp usam os dados da empresa logada.
 3. **Isolamento por empresaId?** Testado por URL, API de leitura e API de gravação, com IDs da outra empresa. Nenhum vazamento.
    - Rodada 3: a página pública do QR da Gelo Sul, aberta logada na Polar, não mostra o link de histórico da equipe; a numeração de OS começa em OS-1 na empresa nova.
    - Rodada 4: o zip de "Exportar dados" da Polar não tem nenhum registro da Gelo Sul (busca por nomes e e-mails dela nos 19 CSVs), e o webhook do WhatsApp achou o cliente só na empresa dona do número configurado.
-4. **Empresa nova sem configurar?** QA-03, QA-05, QA-07, QA-08, QA-12 e QA-13 só aparecem nela (sem e-mail, sem WhatsApp, implantação aberta). Rodada 3: QA-39 (perfil Financeiro escolhido sozinho) aparece em qualquer empresa sem perfil Supervisor; QA-37 é só da demonstração. Rodada 4: QA-53 aparece em toda empresa com o Atendimento desligado, que é o padrão de empresa nova; QA-56 aparece no dia em que alguém liga o checklist diário.
+4. **Empresa nova sem configurar?** QA-03, QA-05, QA-07, QA-08, QA-12 e QA-13 só aparecem nela (sem e-mail, sem WhatsApp, implantação aberta). Rodada 3: QA-39 (perfil Financeiro escolhido sozinho) aparece em qualquer empresa sem perfil Supervisor; QA-37 é só da demonstração. Rodada 4: QA-53 aparece em toda empresa com o Atendimento desligado, que é o padrão de empresa nova; QA-56 aparece no dia em que alguém liga o checklist diário. Rodada 5: QA-03, QA-05, QA-12 e QA-13 resolvidos na Brisa Norte. QA-07 e QA-08 não foram retestados.
 5. **Dados existentes?** Este PR é só documento e prints. Não muda código nem banco. O QA-49 e o QA-50 já podem ter deixado medições "pagas" sem conta em quem usa medição adicional com contrato. A consulta abaixo acha esses casos, para a dona do Financeiro avaliar, e não foi rodada em produção:
    ```sql
    select m.numero, m.status, m.tipo, m.mes, m.ano from medicoes m
    where m.status not in ('RASCUNHO','AGUARDANDO_APROVACAO','CANCELADA') and not exists (select 1 from contas_receber c where c.medicao_id = m.id);
    ```
+   Rodada 5: o #531 já impede caso novo de QA-49 e de QA-50. A consulta continua valendo para o que ficou de antes. QA-17: as descrições antigas ("OS OS-…") ficam como estão; só o texto novo sai certo. QA-56: empresa que ligou o checklist diário antes da coluna nova fica com a data vazia, ou seja, cobra sem limite, até salvar a regra de novo ou rodar o UPDATE `_antigos`, que não foi aplicado aqui.
+
+## O que ficou sem cobertura (rodadas 1 a 5) e por quê
+
+- **Banco Inter** (boleto registrado, PIX de cobrança, conciliação): o ambiente não tem credencial nem internet. Boleto e recebimento foram só os registros à mão ("Registrar boleto gerado", "Informar recebimento").
+- **NFS-e no PlugNotas:** só a pré-validação, que mostra a empresa não ativa como emitente, o CPF/CNPJ e o CEP do cliente e o código LC 116 do serviço. Emitir de verdade precisa da conta e da internet.
+- **WhatsApp real (Meta) e e-mail real (SMTP):** o webhook de entrada foi simulado, com a assinatura local. Nenhuma mensagem nem e-mail sai: as empresas não têm e-mail configurado e não há internet. Foi testado só o caminho "não enviado" e o que a tela oferece no lugar (copiar link, WhatsApp manual).
+- **Notificações push no celular:** não há servidor de push nem aparelho. Os textos (`lib/push/tipos.ts`) só foram lidos (QA-17).
+- **Safari/iOS e WebKit:** o WebKit não está instalado. O celular foi Chromium com a emulação do iPhone 13 e a área segura, com câmera e GPS falsos.
+- **Tarefas agendadas** (faturamento automático de contrato, lembretes, expiração automática de PMOC e ART): dependem do agendador, que não roda aqui, e esta sessão não agenda tarefas. Só o efeito de quem abre a tela foi visto.
+- **Portal do parceiro:** não existe no sistema.
+- **Obras e projetos (/projetos/[id]) e pedidos de compra (/compras/pedidos/[id]):** a demonstração não tem registro. As listas abriram, mas o detalhe dá 404 por falta de dado, e nenhum fluxo foi feito.
+- **Admissões, Mapa, Anotações, Documentação da equipe, Instalar app:** só a carga da varredura automática (abre, sem erro e sem rolagem horizontal, nas duas telas). Nenhum fluxo feito até o fim.
+- **Volume:** a demonstração tem dezenas de registros por tela. Listas com milhares de linhas (paginação, exportação grande, tempo de resposta) não foram medidas.
+- **Produção:** por regra, nada foi testado em banco de produção nem com dado real.
+
+## Quadro final (rodadas 1 a 5)
+
+Por gravidade, contando os códigos QA-01 a QA-67 desta sessão (os "Reconfirmados" dos documentos de área ficam fora).
+- **Resolvido:** só o que foi retestado e passou numa das rodadas.
+- **Continua:** todo o resto, inclusive quando a master já cita o código num comentário de correção. Esses estão na última coluna, para a próxima conferência.
+
+| Gravidade | Achados | Resolvidos (retestados) | Continuam | Dos que continuam: correção citada no código, sem reteste |
+|---|---|---|---|---|
+| Crítico | 2 | 2 (QA-32, QA-49) | 0 | — |
+| Alto | 4 | 3 (QA-01, QA-33, QA-50) | 1 (QA-58, correção ainda fora da master) | — |
+| Médio | 29 | 12 (QA-03, 05, 06, 10, 25, 34, 36, 39, 40, 51, 55, 56) | 17 (QA-02, 04 em parte, 07, 08, 09, 11, 24, 26, 27, 35, 37, 38, 53, 57, 59, 62, 64) | 4 (QA-02, 07, 35, 38) |
+| Baixo | 32 | 9 (QA-12, 13, 20, 23, 41, 43, 47, 52, 63) | 23 (QA-14, 15, 16 em parte, 17 em parte, 18 em parte, 19, 21, 22, 28, 29, 30, 31, 42, 44, 45, 46, 48, 54, 60, 61, 65, 66, 67) | 9 (QA-14, 15, 19, 21, 22, 30, 45, 46, 48) |
+| **Total** | **67** | **26** | **41** | **13** |
+
+**QA CONCLUÍDA.**
+- A rodada 5 não achou Crítico nem Alto novo.
+- Os dois Críticos da sessão (QA-32 e QA-49) estão resolvidos e cobertos por e2e.
+- Dos Altos, só o QA-58 continua, e a correção dele está em andamento.
+
+**Top 10 do que continua aberto:**
+1. **QA-58 (Alto, Operacional):** a folha de etiquetas de QR impressa sai em 1 página. A correção está em andamento, e o e2e `todo` vai dizer quando ela entrar.
+2. **QA-64 (Médio, App):** material acrescentado no Concluir atividade some sem aviso.
+3. **QA-62 (Médio):** alvos de toque pequenos no escritório em 390 px. A correção está em andamento.
+4. **QA-59 (Médio):** a comissão do colaborador sem login some do fechamento.
+5. **QA-57 (Médio, Operacional):** o veículo padrão do checklist e o responsável do veículo são dois vínculos, e nenhuma tela explica.
+6. **QA-11 (Médio, Operacional):** "Gerar OS" do orçamento não pergunta o tipo, e o tipo decide checklist, fotos e materiais.
+7. **QA-53 (Médio, Configurações):** com o Atendimento desligado, o cartão do WhatsApp culpa o perfil.
+8. **QA-17 (Baixo):** "OS OS-…" na busca global, no histórico do cliente e nos avisos push.
+9. **QA-61 (Baixo, Configurações):** Exportar dados sem medições nem NFS-e.
+10. **QA-65 e QA-67 (Baixo):** a forma de pagamento do orçamento não chega ao recebimento, e o cartão da OS paga ainda diz "pode ser faturada".
