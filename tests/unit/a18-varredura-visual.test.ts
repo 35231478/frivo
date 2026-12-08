@@ -53,6 +53,14 @@ describe("a linha do equipamento", () => {
     expect(linhaDoEquipamento(info("a", { ambiente: "Sala", titulo: "Split Sala 2", descricao: "Split" }) as never).nome).toBe("Split Sala 2");
   });
 
+  it("QA-16 — sala igual ao bloco no cadastro: o texto grande é o equipamento, não o bloco repetido", () => {
+    const l = linhaDoEquipamento(info("a", { setor: "Recepção", ambiente: "recepção" }) as never);
+    expect(l.sala).toBe("Split Hi-Wall, 12.000 BTU/h");
+    expect(l.bloco).toBe("Recepção");
+    expect(textoDaLinha(l)).toBe("Recepção · Springer");
+    expect(textoDaLinha(l, { semBloco: true })).toBe("Springer");
+  });
+
   it("retrato antigo (sem setor e ambiente separados): lê o local 'sala · bloco'", () => {
     expect(salaEBloco({ titulo: "x", descricao: "x", tag: null, local: "Sala 3 · Bloco C", marca: null } as never)).toEqual({ sala: "Sala 3", bloco: "Bloco C" });
   });

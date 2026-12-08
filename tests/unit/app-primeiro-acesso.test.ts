@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ITENS_CONFIGURAVEIS, ITENS_PRIMEIRO_ACESSO, PORQUE_PASSO, REGRAS_PRIMEIRO_ACESSO_PADRAO, ROTULO_ITEM, TITULO_PASSO,
-  guiaAbre, linhasLgpd, listaPrimeiroAcesso, lerRegrasPrimeiroAcesso, mensagemAoEscritorio, passosDoGuia, registroPrimeiroAcessoSchema,
+  contadorDoGuia, guiaAbre, linhasLgpd, listaPrimeiroAcesso, lerRegrasPrimeiroAcesso, mensagemAoEscritorio, passosDoGuia, registroPrimeiroAcessoSchema,
   regrasNoPadrao, regrasPrimeiroAcessoSchema, resumoDoPerfil, situacaoDaPermissao, situacaoDasNotificacoes, textoLgpd, versaoLgpd,
   type EntradaLgpd, type ItemNaLista, type ItemPrimeiroAcesso, type RegrasPrimeiroAcesso, type SituacaoItem,
 } from "@/lib/tecnico/primeiro-acesso";
@@ -118,6 +118,16 @@ describe("passosDoGuia: só o que falta", () => {
     const l = lista({ dados: "falta", foto: "falta", instalar: "falta" });
     expect(passosDoGuia(l, { dispensados: ["foto", "dados"] }).map((i) => i.item)).toEqual(["dados", "instalar"]);
     expect(passosDoGuia(l, { adiados: ["dados"] }).map((i) => i.item)).toEqual(["instalar", "foto"]);
+  });
+});
+
+describe("QA-14: contadorDoGuia (o total guardado não muda no meio)", () => {
+  it("primeira abertura: o total é o que falta; depois, o guardado; só cresce com passo novo", () => {
+    expect(contadorDoGuia(undefined, 7)).toEqual({ n: 1, total: 7 });
+    expect(contadorDoGuia(7, 6)).toEqual({ n: 2, total: 7 });
+    expect(contadorDoGuia(7, 5)).toEqual({ n: 3, total: 7 });
+    expect(contadorDoGuia(7, 1)).toEqual({ n: 7, total: 7 });
+    expect(contadorDoGuia(3, 4)).toEqual({ n: 1, total: 4 });
   });
 });
 

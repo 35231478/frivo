@@ -4,12 +4,16 @@ import { useRef, useState } from "react";
 import SignatureCanvas from "react-signature-canvas";
 import { AlertCircle, CheckCircle2, Eraser, Maximize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import { neutro } from "@/lib/ui/tokens";
 import { AvaliacaoDoCliente } from "@/components/os/avaliacao-cliente";
 import { escalarTracos, exportarAssinatura, useAssinaturaPreservada, type Tamanho, type Traco } from "@/lib/assinatura-quadro";
 import { AssinaturaTelaCheia } from "@/components/os/assinatura-tela-cheia";
 import { MSG_ASSINATURA, MSG_NOME, NOME_MAX, NOME_MIN, aceiteLocalSchema, type AceiteLocal } from "@/lib/os/aceite";
+
+/** O que fica registrado no aceite no local (no (i) ao lado de "Assinatura") */
+export const TEXTO_REGISTRO_ACEITE = "Ficam registrados o nome, a assinatura, a data e a hora. A confirmação entra no relatório da OS.";
 
 /**
  * Aceite NO LOCAL: o responsável do cliente informa o nome e assina no quadro, na tela de quem está
@@ -89,7 +93,11 @@ export function AssinaturaDoCliente({ resumo, aoConfirmar, aoCancelar, pedirAval
       </label>
       <div>
         <div className="flex items-center justify-between mb-1">
-          <span className="text-sm font-semibold text-ink">Assinatura</span>
+          {/* QA (excesso na tela): o que fica registrado vai para o (i), não em frase solta embaixo */}
+          <span className="text-sm font-semibold text-ink inline-flex items-center gap-1" data-aviso-registro>
+            Assinatura
+            <Dica rotulo="O que fica registrado" lado="esquerda" texto={TEXTO_REGISTRO_ACEITE} />
+          </span>
           <span className="inline-flex items-center gap-3">
             {telaCheia && (
               <button type="button" onClick={abrirTelaCheia} disabled={enviando} className="text-sm font-semibold text-primary-700 inline-flex items-center gap-1 min-h-[44px]" data-assinar-tela-cheia>
@@ -104,14 +112,9 @@ export function AssinaturaDoCliente({ resumo, aoConfirmar, aoCancelar, pedirAval
         <div className="bg-surface-alt border-2 border-dashed border-surface-border rounded-lg overflow-hidden touch-none">
           <SignatureCanvas ref={quadro} clearOnResize={false} penColor={neutro.texto} canvasProps={{ className: "w-full h-44 bg-white", "aria-label": "Quadro de assinatura" } as React.CanvasHTMLAttributes<HTMLCanvasElement>} />
         </div>
-        <p className="text-xs text-ink-subtle mt-1">Assine com o dedo, dentro do quadro.</p>
       </div>
       {cheia !== false && <AssinaturaTelaCheia inicial={cheia} aoUsar={usarDaTelaCheia} aoVoltar={() => setCheia(false)} />}
       {pedirAvaliacao && <AvaliacaoDoCliente nota={nota} comentario={comentario} aoMudarNota={setNota} aoMudarComentario={setComentario} desabilitado={enviando} />}
-      <p className="text-xs text-ink-muted" data-aviso-registro>
-        <span>Ficam registrados o nome, a assinatura, a data e a hora. </span>
-        <span>A confirmação entra no relatório da OS.</span>
-      </p>
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" variant="secondary" onClick={aoCancelar} disabled={enviando} className="py-3">Cancelar</Button>
         <Button type="button" variant="success" onClick={confirmar} loading={enviando} className="py-3" data-confirmar-aceite>
