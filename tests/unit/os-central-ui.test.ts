@@ -468,10 +468,10 @@ describe("prazo da atividade", () => {
     await montar(fixture()); // a lista está no painel, em qualquer aba
     const cartoes = $$("[data-prazo-atividade]");
     expect(cartoes).toHaveLength(1);
-    // abre o cartão da a2 e clica em editar
-    const cabecalhoA2 = $$("button").find((b) => b.textContent?.includes("Atividade a2"));
-    await clicar(cabecalhoA2);
-    await clicar($("button[title='Editar atividade']"));
+    // abre o cartão da a2 (a visita que já começou abre sozinha: parte 2 da ficha) e clica em editar nele
+    const cabecalhoA2 = $("[data-abrir-atividade='a2']");
+    if (cabecalhoA2?.getAttribute("aria-expanded") !== "true") await clicar(cabecalhoA2);
+    await clicar($("[data-atividade='a2'] button[title='Editar atividade']"));
     const campo = $<HTMLInputElement>("input[aria-label='Prazo da atividade']");
     expect(campo?.value).toBe("27/10/2026");
     await digitar(campo, "04112026");
@@ -481,6 +481,85 @@ describe("prazo da atividade", () => {
     expect(put?.corpo.prazo).toBe("2026-11-04");
     expect(nav.refresh).toHaveBeenCalled();
     expect($$("[data-prazo-atividade]").map((c) => c.getAttribute("data-prazo-atividade"))).toEqual(["NO_PRAZO"]);
+  });
+});
+
+describe("atendimento na frente (ficha da OS, parte 2)", () => {
+  const linha = (over: Record<string, unknown> = {}) => ({
+    vinculoId: "v1", equipamentoId: "e1", sala: "Recepção", linha: "Split 12.000 · Midea · TAG 7", estado: "feito", rotuloEstado: "Feito",
+    relato: { texto: "Limpeza completa, sem vazamento.", quem: "Lucas Pereira", quando: "2026-10-29T14:46:00Z" }, necessidade: null,
+    checklist: { total: 2, respondidos: 2, atencao: ["Dreno obstruído"], texto: "1 em atenção: dreno obstruído",
+      itens: [{ id: "i1", texto: "Filtros limpos", resposta: "OK", status: "OK", observacao: null }, { id: "i2", texto: "Dreno", resposta: "Atenção", status: "ATENCAO", observacao: "Dreno obstruído" }] },
+    ...over,
+  });
+  const adicional = (id: string, atividadeId: string, equipamentoId: string | null) => ({
+    id, descricao: `Adicional ${id}`, statusCobranca: "A_AVALIAR", valor: null, criadoEm: "2026-10-29T13:00:00Z", atividade: { titulo: "Atividade" },
+    equipamento: null, criadoPor: { nome: "Lucas Pereira" }, fotos: [], atividadeId, equipamentoId,
+  });
+
+  it("as visitas ficam antes das abas e sem a coluna lateral; as que começaram abrem com o atendimento", async () => {
+    respostas["GET /api/ordens/os1/atividades/a1/atendimento"] = { status: 200, corpo: { bloqueada: true, equipamentos: [linha()] } };
+    respostas["GET /api/ordens/os1/atividades/a2/atendimento"] = { status: 200, corpo: { bloqueada: false, equipamentos: [] } };
+    await montar(fixture());
+    const atendimento = $("[data-atendimento-os]")!;
+    const abas = $("[data-colunas-os]")!;
+    expect(atendimento.compareDocumentPosition(abas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(abas.querySelector("[data-painel-atividades]")).toBeNull();
+    // concluída e em execução abrem; a cancelada não
+    expect($("[data-abrir-atividade='a1']")?.getAttribute("aria-expanded")).toBe("true");
+    expect($("[data-abrir-atividade='a2']")?.getAttribute("aria-expanded")).toBe("true");
+    expect($("[data-abrir-atividade='a3']")?.getAttribute("aria-expanded")).toBe("false");
+    const eq = $("[data-atendimento-visita='a1'] [data-equipamento-visita='e1']")!;
+    expect(eq.querySelector("[data-sala-equip]")?.textContent).toBe("Recepção");
+    expect(eq.querySelector("[data-ident-equip]")?.textContent).toBe("Split 12.000 · Midea · TAG 7");
+    expect(eq.querySelector("[data-chip-estado]")?.getAttribute("data-chip-estado")).toBe("feito");
+    expect(eq.querySelector("[data-relato]")?.textContent).toContain("“Limpeza completa, sem vazamento.”");
+    expect(eq.querySelector("[data-relato-quem]")?.textContent).toContain("Lucas Pereira");
+    // o checklist resumido abre as respostas
+    expect(eq.querySelector("[data-checklist-resumo]")?.textContent).toBe("1 em atenção: dreno obstruído");
+    expect(eq.querySelector("[data-checklist-respostas]")).toBeNull();
+    await clicar(eq.querySelector("[data-abrir-checklist]"));
+    expect(Array.from(eq.querySelectorAll("[data-item-checklist]")).map((x) => x.getAttribute("data-item-checklist"))).toEqual(["OK", "ATENCAO"]);
+    // a lista de equipamentos (adicionar, tirar, editar) continua, recolhida na visita que já começou
+    expect($("[data-atividade='a1'] [data-lista-equipamentos-visita]")?.hasAttribute("open")).toBe(false);
+  });
+
+  it("o adicional aparece no equipamento da visita, com Cobrar e Não cobrar; o de visita agendada fica no bloco da OS", async () => {
+    respostas["GET /api/ordens/os1/atividades/a1/atendimento"] = { status: 200, corpo: { bloqueada: true, equipamentos: [linha()] } };
+    respostas["GET /api/ordens/os1/atividades/a2/atendimento"] = { status: 200, corpo: { bloqueada: false, equipamentos: [] } };
+    respostas["PATCH /api/ordens/os1/servicos-adicionais/ad1"] = { status: 200, corpo: {} };
+    await montar(fixture({
+      atividades: [
+        atividade("a1", { status: "CONCLUIDA" }), atividade("a2", { status: "EM_ANDAMENTO" }), atividade("a4", { status: "AGENDADA" }),
+      ],
+      servicosAdicionais: [adicional("ad1", "a1", "e1"), adicional("ad2", "a2", null), adicional("ad3", "a4", null)],
+    }));
+    // no equipamento
+    const noEquip = $("[data-equipamento-visita='e1'] [data-adicional-os='ad1']")!;
+    expect(noEquip).toBeTruthy();
+    await clicar(noEquip.querySelector("[data-cobranca='NAO_COBRAR']"));
+    expect(chamadas.find((c) => c.metodo === "PATCH")).toMatchObject({ url: "/api/ordens/os1/servicos-adicionais/ad1", corpo: { statusCobranca: "NAO_COBRAR" } });
+    // sem equipamento, na visita em execução: no fim da visita
+    expect($("[data-atendimento-visita='a2'] [data-adicional-os='ad2']")).toBeTruthy();
+    // visita agendada: no bloco da OS, fora do atendimento; nenhum aparece duas vezes
+    expect($("[data-os-adicionais=''] [data-adicional-os='ad3']")).toBeTruthy();
+    expect($$("[data-adicional-os]").map((x) => x.getAttribute("data-adicional-os")).sort()).toEqual(["ad1", "ad2", "ad3"]);
+  });
+
+  it("a visita concluída mostra o relatório no rodapé; 'Ver relatório' abre a aba Relatórios & Anexos", async () => {
+    respostas["GET /api/ordens/os1/atividades/a1/atendimento"] = { status: 200, corpo: { bloqueada: true, equipamentos: [] } };
+    await montar(fixture());
+    expect($("[data-atendimento-visita='a1'] [data-relatorio-visita]")).toBeTruthy();
+    expect($("[data-atendimento-visita='a2'] [data-relatorio-visita]")).toBeNull();
+    await clicar($("[data-atendimento-visita='a1'] [data-ver-relatorio-visita]"));
+    expect(abaAtiva()).toBe("relatorios");
+  });
+
+  it("sem conseguir carregar, avisa na visita (o resto da tela segue)", async () => {
+    respostas["GET /api/ordens/os1/atividades/a1/atendimento"] = { status: 500, corpo: { erro: "x" } };
+    await montar(fixture());
+    expect($("[data-atendimento-visita='a1'] [data-erro-atendimento]")).toBeTruthy();
+    expect($("[data-frase-situacao]")).toBeTruthy();
   });
 });
 

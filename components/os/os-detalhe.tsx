@@ -22,7 +22,7 @@ import { OsPendenciaOrcamento } from "@/components/os/os-pendencia-orcamento";
 import { CabecalhoFicha } from "@/components/os/ficha/cabecalho-ficha";
 import type { DestinoAcao } from "@/lib/os/ficha/proxima-acao";
 import { ResumoOs } from "@/components/os/central/resumo-os";
-import { PainelAtividades } from "@/components/os/central/painel-atividades";
+import { AtendimentoOs, visitaComAtendimento } from "@/components/os/ficha/atendimento";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { centralDaOs } from "@/lib/os/central";
@@ -144,24 +144,28 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
         </div>
       )}
 
-      {/* Aceite do cliente: "aguardando confirmação" (enviar o link, colher a assinatura) ou a prova de quem confirmou */}
-      <OsAceite osId={os.id} numero={os.numero} cliente={os.cliente?.nomeFantasia ?? os.cliente?.nome ?? ""} statusOs={os.status}
-        financeiro={{ faturada: central.status.exibido === "FATURADA", pagamento: central.pagamento, semFinanceiro: !temFinanceiro, nadaACobrar: !!os.nadaACobrar }}
-        aoMudar={(aceite) => setOs((prev: any) => (JSON.stringify(prev.aceite ?? null) === JSON.stringify(aceite) ? prev : { ...prev, aceite }))} />
+      {/* Ficha da OS (parte 2): o ATENDIMENTO NA FRENTE — as visitas, com os equipamentos atendidos, antes das abas
+          (era o painel de Atividades na coluna lateral). A confirmação do cliente fecha o atendimento. */}
+      <AtendimentoOs ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")}
+        rodape={
+          /* Aceite do cliente: "aguardando confirmação" (enviar o link, colher a assinatura) ou a prova de quem confirmou */
+          <OsAceite osId={os.id} numero={os.numero} cliente={os.cliente?.nomeFantasia ?? os.cliente?.nome ?? ""} statusOs={os.status}
+            financeiro={{ faturada: central.status.exibido === "FATURADA", pagamento: central.pagamento, semFinanceiro: !temFinanceiro, nadaACobrar: !!os.nadaACobrar }}
+            aoMudar={(aceite) => setOs((prev: any) => (JSON.stringify(prev.aceite ?? null) === JSON.stringify(aceite) ? prev : { ...prev, aceite }))} />
+        } />
 
-      {/* Serviços adicionais pedidos na visita: decisão de cobrança à vista em qualquer aba */}
-      <OsAdicionais osId={os.id} adicionais={os.servicosAdicionais ?? []} />
+      {/* Serviços adicionais pedidos na visita: os das visitas que já começaram aparecem no equipamento, dentro do
+          atendimento; aqui ficam os das outras (decisão de cobrança à vista em qualquer aba) */}
+      <OsAdicionais osId={os.id} adicionais={(os.servicosAdicionais ?? []).filter((x: any) => !(os.atividades ?? []).some((a: any) => a.id === x.atividadeId && visitaComAtendimento(a)))} />
 
       {/* R5: orçamento a fazer (a vistoria concluída ou o pedido do técnico) e os orçamentos que nasceram desta OS */}
       <OsPendenciaOrcamento osId={os.id} numero={os.chamadoNumero ?? os.numero} statusOs={os.status} sinal={os.orcamentos?.length ?? 0} />
 
-      {/* DUAS COLUNAS quando há espaço de verdade: as abas à esquerda, o painel de Atividades sempre visível à
-          direita. Quem decide é a largura DISPONÍVEL (container query em app/globals.css › .os-central), não a da
-          tela: com o menu lateral aberto, 1280–1366 px empilham (abas e, embaixo, o painel); com o menu recolhido
-          ou numa tela larga, o painel vai para o lado. Nunca espreme as abas. */}
+      {/* As abas (a coluna lateral de Atividades virou o atendimento, acima). A ficha e os valores entram ao lado na
+          parte 3; .os-central/.os-colunas ficam para ela (app/globals.css). */}
       <div className="os-central">
       <div className="os-colunas" data-colunas-os>
-        <div className="os-abas bg-white rounded-card border border-surface-border shadow-card min-w-0">
+        <div className="os-abas bg-white rounded-card border border-surface-border shadow-card min-w-0 col-span-full">
           <Tabs tabs={tabs} active={aba} onChange={irPara}>
             {(ativa) => (
               <div className="px-4 pb-5 sm:px-6 sm:pb-6">
@@ -225,9 +229,6 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
           </Tabs>
         </div>
 
-        {/* O painel: a mesma lista de atividades de antes (criar, editar, excluir, status, executar, equipamentos,
-            formulário) e o plano de visitas da OS em campanha — agora sempre à vista */}
-        <PainelAtividades ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} />
       </div>
       </div>
     </div>
