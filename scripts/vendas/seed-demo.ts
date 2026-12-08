@@ -145,6 +145,11 @@ async function main() {
   }
   const tiposOs = new Map<ChaveTipoOs, string>();
   for (const t of TIPOS_OS) tiposOs.set(t.chave, (await prisma.tipoOs.create({ data: { empresaId, nome: t.nome, cor: t.cor, exigeEquipamento: t.exigeEquipamento } })).id);
+  // QA-37: as competências que as OS da demo usam. Os técnicos de campo executam os cinco tipos (OS e PMOC com
+  // qualquer equipe); sem isso, Nova OS e o PMOC da demo travavam até alguém marcar competências à mão
+  for (const t of campo) {
+    await prisma.tecnico.update({ where: { id: t.id }, data: { competencias: { connect: [...tiposOs.values()].map((id) => ({ id })) } } });
+  }
 
   /* ── clientes, unidades, equipamentos e QR ── */
   let qrSeq = 2101;
