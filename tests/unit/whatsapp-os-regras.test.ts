@@ -135,8 +135,8 @@ describe("O nome do anexo e a descrição sugerida", () => {
 
   it("as linhas na conversa", () => {
     expect(textoEvento.abriu("Ana", "CH-0007", 2)).toBe("Ana abriu a solicitação CH-0007 com 2 arquivos da conversa");
-    expect(textoEvento.vinculou("Ana", "OS-12", 0)).toBe("Ana vinculou a conversa à OS OS-12");
-    expect(textoEvento.anexou("Ana", "OS-12", 1)).toBe("Ana anexou 1 arquivo da conversa à OS OS-12");
+    expect(textoEvento.vinculou("Ana", "OS-12", 0)).toBe("Ana vinculou a conversa à OS-12");
+    expect(textoEvento.anexou("Ana", "OS-12", 1)).toBe("Ana anexou 1 arquivo da conversa à OS-12");
     expect(textoEvento.criouOrcamento("Ana", "ORC-0003")).toBe("Ana criou o orçamento ORC-0003");
   });
 });

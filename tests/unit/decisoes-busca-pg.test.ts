@@ -131,7 +131,7 @@ describe.skipIf(!URL_PG)("D1 — busca do topo (PostgreSQL real)", () => {
       ["clientes", "Clientes"], ["ordens", "Ordens de serviço"], ["equipamentos", "Equipamentos"], ["orcamentos", "Orçamentos"],
     ]);
     const itens = json.grupos.flatMap((g: any) => g.itens.map((i: any) => ({ ...i, grupo: g.id })));
-    expect(itens.find((i: any) => i.id === "osTec")).toEqual({ id: "osTec", rotulo: "OS OS-osTec", detalhe: "Polar Refrigeração Fictícia", href: "/ordens/osTec", grupo: "ordens" });
+    expect(itens.find((i: any) => i.id === "osTec")).toEqual({ id: "osTec", rotulo: "OS-osTec", /* QA-17: sem "OS OS-" */ detalhe: "Polar Refrigeração Fictícia", href: "/ordens/osTec", grupo: "ordens" });
     for (const i of itens) {
       expect(i.rotulo).toBeTruthy();
       expect(i.href).toBe(`/${i.grupo}/${i.id}`);

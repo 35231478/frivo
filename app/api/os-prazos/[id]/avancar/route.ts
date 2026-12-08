@@ -3,6 +3,7 @@ import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { aplicarVariaveis, whatsappLink } from "@/lib/utils";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       };
       const texto = proxima.mensagem
         ? aplicarVariaveis(proxima.mensagem, vars)
-        : `Nova etapa "${proxima.nome}" iniciada na OS ${prazo.ordemServico.numero}. ${vars.link}`;
+        : `Nova etapa "${proxima.nome}" iniciada na ${rotuloDaOs(prazo.ordemServico.numero)}. ${vars.link}`;
 
       const telefone =
         proxima.responsavel === "CLIENTE" ? cliente.celular :

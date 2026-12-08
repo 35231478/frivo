@@ -16,6 +16,7 @@ import { z } from "zod";
 import { relogioBR } from "@/lib/fuso";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { saudacao } from "@/lib/mensagens/saudacao";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export const SITUACOES_ACEITE = ["PENDENTE", "CONFIRMADO"] as const;
 export type SituacaoAceite = (typeof SITUACOES_ACEITE)[number];
@@ -239,8 +240,8 @@ export const caminhoPublicoAceite = (token: string) => `/relatorio/aceite/${enco
 export function mensagemPedido(d: { contato?: string | null; numeroOs: string; empresa: string; url: string }): string {
   return `${saudacao(d.contato)} Concluímos o serviço da ${rotuloDaOs(d.numeroOs)}.\n\nVeja o relatório do que foi feito e confirme o recebimento:\n${d.url}\n\n${d.empresa}`;
 }
-/** "OS-123" fica como está; número puro ganha o "OS" na frente */
-export const rotuloDaOs = (numero: string) => (/^\s*os\b/i.test(numero) ? numero.trim() : `OS ${numero.trim()}`);
+/** "OS-123" fica como está; número puro ganha o "OS" na frente (QA-17: a regra mora em lib/os/rotulo) */
+export { rotuloDaOs };
 
 export const ACAO_PEDIDO = "Confirmação do cliente pedida";
 export const ACAO_ACEITE = "Serviço confirmado pelo cliente";
