@@ -23,7 +23,7 @@ export default async function FaturamentoContratosPage({ searchParams }: { searc
   return (
     <FaturamentoContratosView
       periodo={periodoTela(periodo)}
-      linhas={dados.linhas} resumo={dados.resumo} soAtencao={sp.atencao === "1"}
+      linhas={dados.linhas} resumo={dados.resumo} manuais={dados.manuais} competencia={{ ano, mes }} soAtencao={sp.atencao === "1"}
     />
   );
 }

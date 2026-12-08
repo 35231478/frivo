@@ -177,4 +177,32 @@ describe("Faturamento de contratos", () => {
     await montar();
     expect($("[data-cards]")).not.toBeNull();
   });
+  it("QA-40: contratos sem faturamento automático do mês — medição, conta já lançada ou Falta gerar, e o Gerar medições no mês da tela", async () => {
+    const ZERO: ResumoFaturamentoContratos = { contratos: { q: 0, v: 0 }, concluidas: { q: 0, v: 0 }, andamento: { q: 0, v: 0 }, atencao: { q: 0, v: 0 } };
+    const manuais = [
+      { contratoId: "m1", contratoNumero: "CT-45", cliente: "Colégio", valor: 1500, medicao: null, conta: null },
+      { contratoId: "m2", contratoNumero: "CT-41", cliente: "Colégio", valor: 2100, medicao: { id: "med2", numero: "MED-2", status: "RASCUNHO" }, conta: null },
+      { contratoId: "m3", contratoNumero: "CT-38", cliente: "Clínica", valor: 2450, medicao: null, conta: { id: "cr939", numero: "CR-939" } },
+    ];
+    const { FaturamentoContratosView } = await import("@/components/financeiro/faturamento-contratos-view");
+    await act(async () => root.render(createElement(FaturamentoContratosView, { periodo: PERIODO, linhas: [], resumo: ZERO, soAtencao: false, manuais, competencia: { ano: 2026, mes: 11 } })));
+    // Sem automático: o vazio "Nenhum contrato com faturamento automático" não aparece em cima da lista dos manuais
+    expect($("[data-lista-vazia]")).toBeNull();
+    const secao = $("[data-contratos-manuais]")!;
+    expect(secao.querySelector("[data-faltam-gerar]")!.textContent).toBe("1 falta gerar");
+    expect($('[data-contrato-manual="m1"] [data-falta-gerar]')!.textContent).toBe("Falta gerar");
+    expect($('[data-contrato-manual="m2"] [data-manual-medicao]')!.getAttribute("href")).toBe("/financeiro/medicoes/med2");
+    expect($('[data-contrato-manual="m2"]')!.textContent).toContain("MED-2 · Rascunho");
+    expect($('[data-contrato-manual="m3"] [data-manual-conta]')!.textContent).toBe("Já cobrado: CR-939");
+    expect($('[data-contrato-manual="m3"] [data-manual-conta]')!.getAttribute("href")).toBe("/financeiro/contas-receber?conta=cr939&periodo=todos");
+    // O Gerar medições abre no mês da tela
+    await act(async () => { [...secao.querySelectorAll("button")].find((b) => b.textContent?.includes("Gerar medições do mês"))!.click(); });
+    expect(secao.querySelector<HTMLSelectElement>("[data-gerar-mes]")!.value).toBe("11");
+    expect(secao.querySelector<HTMLInputElement>("[data-gerar-ano]")!.value).toBe("2026");
+    // No filtro "Com pendência", a lista dos manuais não aparece
+    act(() => root.unmount());
+    root = createRoot(caixa);
+    await act(async () => root.render(createElement(FaturamentoContratosView, { periodo: PERIODO, linhas: [], resumo: ZERO, soAtencao: true, manuais, competencia: { ano: 2026, mes: 11 } })));
+    expect($("[data-contratos-manuais]")).toBeNull();
+  });
 });
