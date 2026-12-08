@@ -3,8 +3,20 @@ import { cn, formatarData } from "@/lib/utils";
 import {
   situacaoGarantia, LABELS_SITUACAO_GARANTIA, COR_SITUACAO_GARANTIA,
 } from "@/lib/equipamento-garantia";
+import { ROTULO_SITUACAO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
+import { StatusPill } from "@/components/ui/status-pill";
 
 const ICONE_GARANTIA = { vigente: ShieldCheck, vencendo: ShieldAlert, vencida: ShieldX } as const;
+
+/** Selo da situação atual com defeito (Parado ou Atenção, lib/equipamento/situacao-atual); Normal não leva selo */
+export function SituacaoSelo({ situacao, className }: { situacao: SituacaoEquipamento | null | undefined; className?: string }) {
+  if (situacao !== "PARADO" && situacao !== "COM_RESTRICAO") return null;
+  return (
+    <StatusPill tom={situacao === "PARADO" ? "atrasado" : "atencao"} tamanho="sm" data-situacao-equipamento={situacao} className={className}>
+      {ROTULO_SITUACAO[situacao]}
+    </StatusPill>
+  );
+}
 
 /** Selo Ativo/Inativo. */
 export function StatusSelo({ ativo, className }: { ativo: boolean; className?: string }) {

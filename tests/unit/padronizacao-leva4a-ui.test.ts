@@ -471,7 +471,7 @@ describe("Equipamentos", () => {
   const item = (id: string, extra: Record<string, unknown> = {}) => ({
     id, nome: "Split da recepção", temNome: true, marca: "LG", modelo: "S4-W12", numeroSerie: "SN-1", patrimonio: "AC-01", tipo: "AR_CONDICIONADO_SPLIT", tipoLabel: "Split",
     capacidade: "12000 BTU/h", setor: "Térreo", ambiente: "Recepção", garantiaAte: null, ativo: true, qrcodeId: null, foto: null, clienteId: "c1", cliente: "Hospital Santa Clara",
-    unidadeId: "un1", unidade: "Matriz", ultimoAtendimento: null, ...extra,
+    unidadeId: "un1", unidade: "Matriz", ultimoAtendimento: null, situacao: null, ...extra,
   });
   const FILTROS = { q: "", cliente: "", unidade: "", setor: "", tipos: [], status: "ativo", garantia: "", qr: "", fluido: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50 };
   async function abrirLista(permissoes: Permissoes, itens = [item("eq1"), item("eq2", { ativo: false, qrcodeId: "q1" })]) {
@@ -479,7 +479,7 @@ describe("Equipamentos", () => {
     const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
     // a página do servidor monta a lista dentro da seleção em massa (quem pode editar ganha as caixas)
     await montar(createElement(SelecaoMassaProvider, { entidade: "equipamentos", idsPagina: itens.map((i) => i.id), total: itens.length, children: createElement(EquipamentosListaClient, {
-      itens, total: itens.length, filtros: FILTROS as any, opcoes: { clientes: [], unidades: [], setores: [], fluidos: [], tipos: [] }, resumo: { ativos: 1, vencendo: 0, vencidas: 0, semQr: 1 },
+      itens, total: itens.length, filtros: FILTROS as any, opcoes: { clientes: [], unidades: [], setores: [], fluidos: [], tipos: [] }, resumo: { ativos: 1, vencendo: 0, vencidas: 0, semQr: 1, parados: 0, emAtencao: 0 }, usaSituacao: true,
     }) }), permissoes);
   }
   const acoes = (id: string) => $(`tr[data-equipamento="${id}"] [data-acoes-equipamento]`)!;

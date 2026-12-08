@@ -21,6 +21,7 @@ import {
 import { anoBR, mesBR } from "@/lib/fuso";
 import { regrasAtendimentoSchema } from "@/lib/atendimento/prazo";
 import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zod";
+import { cnpjValido, formatarDocumento } from "@/lib/documento";
 
 const valorOpcional = z.preprocess(
   (v) =>
@@ -182,7 +183,8 @@ export const clienteSchema = z.object({
     (v) => (v === "" || v == null ? null : v),
     z.string().nullable()
   ).default(null),
-  portalAtivo: z.boolean().default(false),
+  // CLI-07: "Portal ativo" saiu do cadastro do cliente (o acesso é pelo convite de cada contato). A edição do
+  // cadastro não grava mais a coluna; quem a liga é liberar o acesso ou enviar o convite (acesso-portal).
 });
 
 export const unidadeSchema = z.object({
@@ -203,6 +205,13 @@ export const unidadeSchema = z.object({
   observacoes: z.string().optional().transform(caixaLivre),
   // Pedido do cliente nesta unidade (lib/pedido-cliente/regra): vazio = como o cliente
   exigePedido: z.preprocess((v) => (v === "" ? null : v), z.enum(["NAO", "FATURAR", "EXECUTAR"]).nullish()),
+  // Locais (07/12): CNPJ do local (filial), opcional; gravado com a máscara. Razão social e fantasia vêm da consulta.
+  cnpj: z.preprocess((v) => (typeof v === "string" && !v.trim() ? null : v), z.string().nullish()
+    .refine((v) => !v || cnpjValido(v), "CNPJ inválido").transform((v) => (v ? formatarDocumento(v) : v))),
+  razaoSocial: z.preprocess((v) => (v === "" ? null : v), z.string().trim().nullish()),
+  nomeFantasia: z.preprocess((v) => (v === "" ? null : v), z.string().trim().nullish()),
+  // O contato do cliente responsável pelo local (a rota confere que é do mesmo cliente); vazio = nenhum
+  contatoResponsavelId: z.preprocess((v) => (v === "" ? null : v), z.string().nullish()),
 });
 
 /** Tipo de equipamento (cadastro de configuração / cadastro rápido). */

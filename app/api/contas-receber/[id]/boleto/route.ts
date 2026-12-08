@@ -4,7 +4,7 @@ import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { cancelarBoletoInter } from "@/lib/inter-api";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
-import { emitirBoletoDaConta, ErroBoleto } from "@/lib/financeiro/boleto-server";
+import { alterarVencimentoDoBoleto, emitirBoletoDaConta, ErroBoleto } from "@/lib/financeiro/boleto-server";
 import { conferirBoletoDaConta } from "@/lib/financeiro/boleto-conferir-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -34,6 +34,24 @@ export async function POST(req: NextRequest, { params }: Params) {
   } catch (e) {
     if (e instanceof ErroBoleto) return NextResponse.json({ erro: e.message }, { status: e.status });
     return NextResponse.json({ erro: (e as Error)?.message ?? "Erro ao emitir boleto." }, { status: 502 });
+  }
+}
+
+const vencimentoSchema = z.object({ vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vencimento inválido") });
+
+/** Muda o vencimento do boleto no banco, sem cancelar e emitir outro. */
+export async function PATCH(req: NextRequest, { params }: Params) {
+  const guard = await exigirPermissao("financeiro", "contasReceber");
+  if (guard.erro) return guard.resposta;
+  const { id } = await params;
+  const parsed = vencimentoSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) return NextResponse.json({ erro: "Vencimento inválido." }, { status: 400 });
+  try {
+    const conta = await alterarVencimentoDoBoleto(guard.session.user.empresaId, id, parsed.data.vencimento, guard.session.user.id);
+    return NextResponse.json(conta);
+  } catch (e) {
+    if (e instanceof ErroBoleto) return NextResponse.json({ erro: e.message }, { status: e.status });
+    return NextResponse.json({ erro: (e as Error)?.message ?? "Erro ao alterar o vencimento." }, { status: 502 });
   }
 }
 

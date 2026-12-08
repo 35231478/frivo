@@ -205,7 +205,7 @@ describe("edição completa", () => {
     expect($<HTMLAnchorElement>("[data-origem-leitura] a")!.getAttribute("href")).toBe("/orcamentos/o1");
     expect($<HTMLInputElement>('input[aria-label="Valor"]')!.disabled).toBe(true);
     expect(txt($("[data-trava-valor]"))).toBe("Boleto emitido: cancele o boleto para mudar.");
-    expect(txt($("[data-trava-vencimento]"))).toBe("Boleto emitido: cancele o boleto para mudar.");
+    expect(txt($("[data-trava-vencimento]"))).toBe("Boleto emitido: mude o vencimento na janela do boleto.");
     await clicar($("[data-salvar-conta]"));
     const [put] = enviados("PUT");
     expect(put.corpo).not.toHaveProperty("valor");
