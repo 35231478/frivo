@@ -55,6 +55,41 @@ export function textoDuracao(min: number | null): string | null {
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 
+/**
+ * DOC-32 (QA 07/12): quando a atividade foi feita, para o cabeçalho do card do relatório da OS. Nunca a data em
+ * que a atividade foi criada: "07/12/2026, das 21:14 às 21:30"; só com o início, "07/12/2026, início às 21:14";
+ * só com o "Cheguei", "07/12/2026, chegada às 21:10". Sem hora real, o agendado dito como agendado
+ * ("Agendada para 04/12/2026"), nunca como se fosse a execução; sem nada, null.
+ */
+export function textoQuandoFeita(h: Pick<HorasReais, "dia" | "chegada" | "inicio" | "fim">): string | null {
+  if (!h.dia) return null;
+  const dia = formatarData(h.dia);
+  if (h.inicio && h.fim) return `${dia}, das ${textoHora(h.inicio, h.dia)} às ${textoHora(h.fim, h.dia)}`;
+  if (h.inicio) return `${dia}, início às ${textoHora(h.inicio, h.dia)}`;
+  if (h.chegada) return `${dia}, chegada às ${textoHora(h.chegada, h.dia)}`;
+  return `Agendada para ${dia}`;
+}
+
+/**
+ * DOC-41 (QA 07/12): o período de execução de várias atividades, do primeiro dia com hora REAL (início ou chegada)
+ * ao último (o fim real, quando há). "07/12/2026" num dia só; "04/12/2026 a 07/12/2026" em vários. Sem nenhuma hora
+ * real, null: o agendado não é execução.
+ */
+export function textoPeriodoExecucao(hs: Pick<HorasReais, "chegada" | "inicio" | "fim">[]): string | null {
+  const reais = hs.filter((h) => h.inicio || h.chegada);
+  if (!reais.length) return null;
+  const ini = reais.map((h) => (h.inicio ?? h.chegada)!.getTime());
+  const fim = reais.map((h) => (h.fim ?? h.inicio ?? h.chegada)!.getTime());
+  const a = formatarData(new Date(Math.min(...ini))), b = formatarData(new Date(Math.max(...fim)));
+  return a === b ? a : `${a} a ${b}`;
+}
+
+/** DOC-41: as horas registradas no app (sem as pausas), somadas; nenhuma registrada: null (a duração planejada não vale) */
+export function minutosRegistrados(hs: Pick<HorasReais, "duracaoMin">[]): number | null {
+  const regs = hs.map((h) => h.duracaoMin).filter((m): m is number => m !== null);
+  return regs.length ? regs.reduce((s, m) => s + m, 0) : null;
+}
+
 /** O rótulo do tempo trabalhado (o mesmo na página, no PDF e no texto das horas) */
 export const ROTULO_TEMPO_EM_SERVICO = "Tempo em serviço";
 

@@ -99,8 +99,8 @@ export function QrPublicoClient({ dados }: { dados: Dados }) {
           </section>
         )}
 
-        {/* Próxima manutenção */}
-        {dados.proxima && (
+        {/* Próxima manutenção (QA-30: a data que o cartão do PMOC já mostra não sai de novo) */}
+        {dados.proxima && dados.proxima.data !== dados.pmoc?.proxima && (
           <section className="bg-white rounded-card border border-surface-border shadow-sm p-5">
             <div className="flex items-center gap-2 mb-2 text-ink">
               <CalendarClock className="w-4 h-4 text-primary-600" />
@@ -205,6 +205,9 @@ function Info({ termo, valor }: { termo: string; valor: string }) {
 
 interface FotoQr { nome: string; tipo: string; tamanho: number; conteudo: string }
 
+/** QA-25: a mesma frase da rota (app/api/qr/[token]/chamado) */
+const SEM_CONTATO = "Informe um e-mail ou um telefone para a equipe responder.";
+
 function FormularioSolicitacao({ tipo, token, onFechar }: { tipo: "CHAMADO" | "ORCAMENTO"; token: string; onFechar: () => void }) {
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
@@ -236,6 +239,8 @@ function FormularioSolicitacao({ tipo, token, onFechar }: { tipo: "CHAMADO" | "O
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
+    // QA-25: a confirmação promete o contato "pelos dados informados": ao menos um dado de contato
+    if (!email.trim() && !telefone.trim()) { setErro(SEM_CONTATO); return; }
     setErro(""); setEnviando(true);
     try {
       const res = await fetch(`/api/qr/${token}/chamado`, {
@@ -295,6 +300,7 @@ function FormularioSolicitacao({ tipo, token, onFechar }: { tipo: "CHAMADO" | "O
           Seu nome <span className="text-atrasado">*</span>
           <input className={inputCls} placeholder="Como podemos te chamar" value={nome} onChange={(e) => setNome(e.target.value)} required />
         </label>
+        <p className="text-xs text-ink-muted -mb-1" data-dica-contato>Informe ao menos um contato: e-mail ou telefone.</p>
         <label className={labelCls}>
           E-mail
           <input className={inputCls} type="email" inputMode="email" autoComplete="email" placeholder="voce@empresa.com.br" value={email} onChange={(e) => setEmail(e.target.value)} />

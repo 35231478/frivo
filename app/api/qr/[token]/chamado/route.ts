@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
 import { prisma } from "@/lib/prisma";
 import { qrUtilizavel } from "@/lib/qrcode-server";
 import { proximoNumeroOs } from "@/lib/os-server";
@@ -58,10 +58,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   );
   if (!cfg.paginaPublicaAtiva) return NextResponse.json({ erro: "Página pública desativada." }, { status: 403 });
 
-  const parsed = chamadoSchema.safeParse(await req.json());
-  if (!parsed.success) {
-    return erroDeValidacao(parsed.error);
-  }
+  // QA-19: rota pública responde só a frase (sem o detalhe do zod)
+  const parsed = chamadoSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return erroValidacaoPublica(parsed.error, "Confira os dados do chamado.");
   const d = parsed.data;
 
   // "Somente logado": vale o contato do portal DA MESMA EMPRESA e DO MESMO CLIENTE do equipamento
@@ -87,6 +86,12 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
   } else if (!cfg.botaoChamado || (cfg.chamadoSomenteLogado && !logado)) {
     return NextResponse.json({ erro: "Abertura de chamado pública não está disponível." }, { status: 403 });
+  }
+
+  // QA-25: anônimo informa ao menos um contato (a confirmação diz que a equipe responde "pelos dados informados");
+  // o contato logado no portal já é conhecido
+  if (!logado && !d.email?.trim() && !d.telefone?.trim()) {
+    return NextResponse.json({ erro: "Informe um e-mail ou um telefone para a equipe responder." }, { status: 400 });
   }
 
   // Fotos (C2): só imagens, conferidas pelo CONTEÚDO — igual ao chamado do portal logado

@@ -6,6 +6,7 @@ import { diaCivilPassou } from "@/lib/fuso";
 import { ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { avisarResponsavel, registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { comissoesNaAprovacao } from "@/lib/comissoes/servidor";
+import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
 
 /**
  * Aceite digital no link público: nome, CPF e assinatura de quem aprova, com data/hora, IP e
@@ -18,12 +19,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const body = await req.json().catch(() => null);
 
   const parsed = aprovacaoPublicaSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { erro: "Dados de aprovação inválidos", detalhes: parsed.error.flatten() },
-      { status: 400 }
-    );
-  }
+  if (!parsed.success) return erroValidacaoPublica(parsed.error, "Dados de aprovação inválidos");
 
   const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token } });
   if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });

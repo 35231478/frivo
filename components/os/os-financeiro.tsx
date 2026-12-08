@@ -30,7 +30,7 @@ interface MedicaoResumo { id: string; numero: string; status: string; valorTotal
  * liberada) e abre a emissão da NFS-e. OS de contrato: entra numa medição oficial ("Gerar medição").
  * A antiga "medição interna" (OsMedicao) saiu: nunca virava conta a receber.
  */
-export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento, medicoes: iniciais, itensOrcamento, contasReceber = [], abrirNfse, onAbriuNfse, onAba, pedidoCliente = null }: {
+export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento, nadaACobrar, medicoes: iniciais, itensOrcamento, contasReceber = [], abrirNfse, onAbriuNfse, onAba, pedidoCliente = null }: {
   /** O pedido do cliente desta OS (a etiqueta ao lado do Faturar); null = o cliente não exige */
   pedidoCliente?: PedidoDaLinha | null;
   osId: string; temContrato?: boolean; medicoes: MedicaoResumo[]; itensOrcamento: any[];
@@ -40,6 +40,8 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
   fatura?: FaturaExistente | null;
   /** P5: total, faturado, saldo e as faturas da OS avulsa (pode ser faturada em partes) */
   faturamento?: FaturamentoOrigem | null;
+  /** QA-04: concluída sem nada a cobrar (nenhum item executado nem adicional "Cobrar" com preço) */
+  nadaACobrar?: boolean;
   /** Contas a receber da OS (medição ou orçamento ligado) — o outro lado do vínculo da conta */
   contasReceber?: ContaVinculada[];
   /** Botão "Emitir NFS-e" do cabeçalho: abre a emissão ao chegar na aba */
@@ -140,6 +142,16 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
       {/* Ação única: itens executados + adicionais "Cobrar" viram UMA fatura/medição (trava no servidor) */}
       {!temFinanceiro ? (
         <p className="text-xs text-ink-muted" data-financeiro-desligado>O módulo Financeiro está desligado: a OS não gera medição nem fatura.</p>
+      ) : temContrato && nadaACobrar ? (
+        // QA-04: a OS de contrato sem nada a cobrar (de R$ 0) não gera medição: a rota recusaria
+        <p className="text-sm text-ink-muted" data-nada-a-cobrar-contrato>
+          Nada a cobrar nesta OS: nenhum item executado nem serviço adicional &quot;Cobrar&quot; com preço. O atendimento fica coberto pelo contrato.{" "}
+          {onAba && (
+            <button type="button" onClick={() => onAba("comercial")} className="font-semibold text-primary-600 hover:underline" data-ir-comercial>
+              Ver os itens (aba Comercial)
+            </button>
+          )}
+        </p>
       ) : temContrato ? (
         <Button type="button" onClick={gerarMedicao} loading={gerando}>
           <Receipt className="w-4 h-4" /> Gerar medição (itens executados + adicionais)

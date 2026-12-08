@@ -7,6 +7,7 @@ import { linkRelatorioAtividade } from "@/lib/relatorio-atividade-link";
 import { comNumero } from "@/lib/numeracao-server";
 import { contarEquipamentosAtendidos } from "@/lib/relatorio-os/dados";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { horasReais, textoPeriodoExecucao, textoQuandoFeita } from "@/lib/relatorio-os/horas";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -36,6 +37,9 @@ export async function GET(_: NextRequest, { params }: Params) {
           tecnicosEquipe: { select: { tecnico: { select: { nome: true } } }, orderBy: { criadoEm: "asc" } },
           respostas: { include: { campo: { select: { label: true, tipo: true } } } },
           equipamentos: { select: { feito: true, equipamento: { select: { id: true } } } },
+          // DOC-32/41: as horas reais da visita (o "Cheguei" e as pausas), as mesmas do relatório
+          avisosCliente: { where: { evento: "CHEGOU" }, orderBy: { registradoEm: "asc" }, select: { evento: true, registradoEm: true } },
+          pausas: { orderBy: { inicio: "asc" }, select: { inicio: true, fim: true } },
         },
       },
       relatorios: { orderBy: { criadoEm: "desc" } },
@@ -66,6 +70,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   for (const a of anexosFoto) somar(a.atividadeId);
 
   const tecnicos = new Set<string>();
+  const horasDe: ReturnType<typeof horasReais>[] = [];
   let totalFotos = 0;
   const atividades = os.atividades.map((a) => {
     nomesTecnicosAtividade(a).forEach((n) => tecnicos.add(n));
@@ -75,16 +80,16 @@ export async function GET(_: NextRequest, { params }: Params) {
     const base = (a.observacao || a.resumo || "").trim();
     const primeira = a.respostas.find((r) => (r.resposta ?? "").trim());
     const resumo = base ? base.slice(0, 150) : primeira ? `${primeira.campo.label}: ${primeira.resposta}`.slice(0, 150) : "";
+    // DOC-32/41 (QA 07/12): quando foi feita e quanto tempo levou, pelo app; nunca a criação nem a duração planejada
+    const h = horasReais(a);
+    horasDe.push(h);
     return {
-      id: a.id, titulo: a.titulo, status: a.status, criadoEm: a.criadoEm, duracaoMin: a.duracaoMin,
+      id: a.id, titulo: a.titulo, status: a.status, quando: textoQuandoFeita(h), tempoMin: h.duracaoMin,
       tipoOsNome: a.tipoOs?.nome ?? null, tipoOsCor: a.tipoOs?.cor ?? null, tecnicoNome: textoTecnicosAtividade(a),
       resumo, fotos, respostas: respostasPreenchidas, foraDaFaixa: foraDaFaixa.get(a.id) ?? 0, linkRelatorio: linkRelatorioAtividade(a),
     };
   });
 
-  const datas = os.atividades.map((a) => new Date(a.criadoEm).getTime());
-  const periodoInicio = datas.length ? new Date(Math.min(...datas)) : null;
-  const periodoFim = datas.length ? new Date(Math.max(...datas)) : null;
 
   return NextResponse.json({
     relatorios: os.relatorios,
@@ -94,8 +99,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       totalTecnicos: tecnicos.size,
       totalFotos,
       totalEquipamentos: equipamentos,
-      periodoInicio,
-      periodoFim,
+      periodo: textoPeriodoExecucao(horasDe),
       atividades,
     },
   });
