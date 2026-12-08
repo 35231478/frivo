@@ -161,6 +161,29 @@ describe("Atendimento anterior", () => {
     expect($("[data-falar-com-quem-atendeu]")).toBeNull();
   });
 
+  it("g2-59: quem atendeu foi o próprio técnico: o detalhe abre sem 'Falar com quem atendeu'; souEu falso ou ausente (retrato antigo): o botão fica", async () => {
+    continuidade = comAnterior({ anterior: { ...ANTERIOR, souEu: true } });
+    await abrir();
+    expect($("[data-atendimento-anterior]")).toBeTruthy();
+    await clicar($("[data-abrir-anterior]"));
+    expect(texto($("[data-detalhe-anterior] [data-atividade-anterior]"))).toContain("Preventiva de novembro");
+    expect($("[data-falar-com-quem-atendeu]")).toBeNull();
+    // o recado da visita anterior desta atividade, deixado por mim: também sem o botão
+    for (const [c, botao] of [
+      [comAnterior({ anterior: null, recado: { recado: "Voltar com a escada", recadoPor: "Carlos", recadoEm: "2026-12-06T13:00:00.000Z", souEu: true } }), false],
+      // a anterior foi minha, mas o recado da visita é de outra pessoa: há com quem falar
+      [comAnterior({ anterior: { ...ANTERIOR, souEu: true }, recado: { recado: "Voltar com a escada", recadoPor: "Ana Souza", recadoEm: "2026-12-06T13:00:00.000Z", souEu: false } }), true],
+      [comAnterior({ anterior: { ...ANTERIOR, souEu: false } }), true],
+      [comAnterior(), true], // retrato antigo, sem o campo: como antes
+    ] as const) {
+      if (root) act(() => root!.unmount()); caixa.remove(); document.body.innerHTML = "";
+      continuidade = c;
+      await abrir();
+      await clicar($("[data-abrir-anterior]"));
+      expect(!!$("[data-falar-com-quem-atendeu]")).toBe(botao);
+    }
+  });
+
   it("a mesma atividade reagendada traz o recado da visita anterior dela; sem anterior e sem recado (ou retrato antigo): sem bloco", async () => {
     continuidade = comAnterior({ anterior: null, recado: { recado: "Voltar com a escada grande", recadoPor: "Ana Souza", recadoEm: "2026-12-06T13:00:00.000Z" } });
     await abrir();

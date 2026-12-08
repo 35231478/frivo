@@ -182,11 +182,30 @@ describe("aviso de atividade esquecida em andamento", () => {
     expect(texto($("[data-aviso-andamento]"))).toBe("Expediente encerrado: 1 OS em andamento");
     expect(texto($("[data-cartao=aA] [data-status]"))).toBe("Em andamento há 2 h 5 min");
   });
-  it("na OS: a faixa fica no topo; começou em outro dia", async () => {
+  it("na OS: a faixa fica no topo; começou em outro dia; neutra como a linha do Meu dia (g1-02)", async () => {
     iniciadas.aA = new Date(br("2026-11-11 16:00")).toISOString();
     await abrirOs();
-    expect($("[data-vista='os'] [data-aviso-andamento='outro-dia']")).toBeTruthy();
+    const f = $("[data-vista='os'] [data-aviso-andamento='outro-dia']");
+    expect(f).toBeTruthy();
     expect(texto($("[data-aviso-andamento]"))).toBe("Começou em outro dia e continua em andamento.");
+    // Varredura g1-02: o âmbar é só do prazo e da Atenção do checklist; a OS longa é aviso neutro
+    expect(f!.className).toContain("bg-surface-alt");
+    expect(f!.className).toContain("border-surface-border");
+    expect(f!.className).toContain("text-ink");
+    expect(f!.className).not.toContain("atencao");
+  });
+  it("na OS: passou do limite e expediente encerrado também neutros (um jeito só para os três motivos)", async () => {
+    const { FaixaAndamento } = await import("@/components/tecnico/andamento");
+    for (const alerta of ["limite", "fim-do-dia"] as const) {
+      if (root) act(() => root.unmount());
+      caixa?.remove(); document.body.innerHTML = "";
+      caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+      await act(async () => { root.render(createElement(FaixaAndamento, { s: { alerta, minutos: 330 } })); });
+      const f = $(`[data-aviso-andamento='${alerta}']`)!;
+      expect(f.getAttribute("role")).toBe("status");
+      expect(f.className).toContain("bg-surface-alt");
+      expect(f.className).not.toContain("atencao");
+    }
   });
   it("sem sinal também: a OS iniciada no aparelho (ainda na fila) conta pela hora do toque", async () => {
     status.aA = "AGENDADA"; iniciadas.aA = null;
