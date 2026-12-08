@@ -16,7 +16,12 @@ function mascararCpf(v: string): string {
   return `${n.slice(0, 3)}.${n.slice(3, 6)}.${n.slice(6, 9)}-${n.slice(9)}`;
 }
 
-export function AprovacaoMedicao({ token }: { token: string }) {
+/**
+ * `documento`: como a tela chama o que se aprova. A página pública da medição diz "medição"; o portal do cliente
+ * chama de Fatura (PC-20, docs/vocabulario.md).
+ */
+export function AprovacaoMedicao({ token, documento = "medicao" }: { token: string; documento?: "medicao" | "fatura" }) {
+  const nomeDoc = documento === "fatura" ? "fatura" : "medição";
   const router = useRouter();
   const sigRef = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(sigRef);
@@ -56,14 +61,14 @@ export function AprovacaoMedicao({ token }: { token: string }) {
   if (!aberto) {
     return (
       <div className="bg-white border border-surface-border rounded-card p-6 text-center shadow-card">
-        <h3 className="font-display text-ink text-xl font-bold mb-2">Aprovar esta medição</h3>
+        <h3 className="font-display text-ink text-xl font-bold mb-2">Aprovar esta {nomeDoc}</h3>
         <p className="text-ink-muted text-sm mb-4">A aprovação leva o seu nome, CPF e assinatura.</p>
         <button
           type="button"
           onClick={() => setAberto(true)}
           className="inline-flex items-center gap-2 bg-acento text-white hover:bg-acento-hover font-bold px-6 py-3 rounded-lg transition-colors"
         >
-          <PenLine className="w-5 h-5" /> Aprovar medição
+          <PenLine className="w-5 h-5" /> Aprovar {nomeDoc}
         </button>
       </div>
     );

@@ -195,7 +195,7 @@ describe.skipIf(!URL_PG)("portal do cliente profissional — equipamentos (Postg
   it("as páginas: lista e detalhe sem QR; 'Abrir chamado' com o equipamento; blocos pela permissão", async () => {
     logar();
     const Lista = (await import("@/app/(portal)/portal/(protegido)/equipamentos/page")).default;
-    const lista = renderToStaticMarkup(await Lista());
+    const lista = renderToStaticMarkup(await Lista({}));
     expect(lista).toContain("Split Recepção");
     expect(lista).not.toMatch(/data:image|<canvas|qrcode/i);
     expect(lista).toContain("EQ-0042");

@@ -101,7 +101,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
     it("sem nenhuma linha, a empresa tem todos os módulos — é o estado de produção hoje", async () => {
       expect(await linhas()).toHaveLength(0);
       // …menos o Atendimento WhatsApp, vendido à parte, que nasce DESLIGADO (só liga com a linha)
-      expect([...(await mod.modulosDesligados("e1"))].sort()).toEqual(["documentosEmpresa", "leadsSite", "whatsapp"]); // os que nascem desligados
+      expect([...(await mod.modulosDesligados("e1"))].sort()).toEqual(["documentosEmpresa", "leadsSite", "licitacoes", "whatsapp"]); // os que nascem desligados
       for (const id of ["veiculos", "compras", "estoque", "financeiro"]) {
         expect(await mod.temModulo("e1", id), id).toBe(true);
       }
@@ -374,7 +374,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
       ] });
       mod.esquecerModulos();
       // a lista é o que o layout manda ao menu: núcleo ali seria o menu do Frivo sumindo
-      expect([...(await mod.modulosDesligados("e1"))].sort()).toEqual(["documentosEmpresa", "leadsSite", "veiculos", "whatsapp"]);
+      expect([...(await mod.modulosDesligados("e1"))].sort()).toEqual(["documentosEmpresa", "leadsSite", "licitacoes", "veiculos", "whatsapp"]);
       expect(await mod.temModulo("e1", "ordens")).toBe(true);
     });
 
@@ -383,13 +383,13 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
       await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "equipamentos", ativo: false } });
       mod.esquecerModulos();
       const efetivo = await mod.modulosDesligados("e1");
-      expect([...efetivo].sort()).toEqual(["documentosEmpresa", "equipamentos", "leadsSite", "pmoc", "qrcodes", "whatsapp"]); // Documentos da empresa, Leads do site e WhatsApp nascem desligados
+      expect([...efetivo].sort()).toEqual(["documentosEmpresa", "equipamentos", "leadsSite", "licitacoes", "pmoc", "qrcodes", "whatsapp"]); // Documentos da empresa, Leads do site, WhatsApp e Licitações nascem desligados
       expect(await mod.temModulo("e1", "pmoc")).toBe(false);
       expect(await mod.empresasComModulo(["e1", "e2"], "pmoc")).toEqual(["e2"]); // as rotinas pulam também
       const estado = await mod.estadoDosModulos("e1", ["equipamentos", "pmoc", "qrcodes", "estoque"]);
       expect(Object.fromEntries(estado.map((m) => [m.id, m.ativo]))).toEqual({ equipamentos: false, pmoc: false, qrcodes: false, estoque: true });
       // a outra empresa não sente nada (só o padrão: Leads do site e WhatsApp nascem desligados)
-      expect([...(await mod.modulosDesligados("e2"))].sort()).toEqual(["documentosEmpresa", "leadsSite", "whatsapp"]);
+      expect([...(await mod.modulosDesligados("e2"))].sort()).toEqual(["documentosEmpresa", "leadsSite", "licitacoes", "whatsapp"]);
       // ligar o PMOC sem a base continua recusado
       expect((await mod.definirModulo("e1", "pmoc", true, "uAdmin")).ok).toBe(false);
       // religar a base: o PMOC volta (nunca teve linha); nada foi gravado para ele
