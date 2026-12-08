@@ -105,11 +105,6 @@ const ESTADOS_BR = [
   "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG",
   "PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO",
 ];
-/** QA-28: a frase da chave "Portal ativo" conforme a chave está */
-export const textoPortalAtivo = (ligado: boolean) => ligado
-  ? "Ligado: os contatos com acesso liberado abaixo entram no portal."
-  : "Desligado: nenhum contato deste cliente acessa o portal, nem os que têm acesso liberado.";
-
 const DICA_ENDERECO_PRINCIPAL ="O endereço de cobrança, que vai na nota fiscal. A consulta do CNPJ preenche os campos vazios; o CEP completa a rua, o bairro e a cidade.";
 const DICA_LOCAIS = "Onde o serviço acontece: cada local tem seus equipamentos, OS, contratos e PMOC. O Principal é o padrão das telas.";
 
@@ -186,6 +181,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const [tabelaPrecoId, setTabelaPrecoId] = useState<string>(initialData?.tabelaPrecoId ?? "");
   const tabelasPreco = useCadastro("tabelas-preco");
   const tabelaInativa = tabelasPreco.itens.find((t) => t.id === tabelaPrecoId && t.ativo === false) ?? null;
+  // CLI-07: a chave "Portal ativo" saiu (o acesso é pelo convite de cada contato). O valor só serve ao aviso de
+  // cadastro antigo com o portal desligado; liberar um acesso ou enviar um convite liga o portal do cliente.
   const [portalAtivo, setPortalAtivo] = useState<boolean>(initialData?.portalAtivo ?? false);
   const [prefsEmail] = useState({
     emailReceberBoletos: initialData?.emailReceberBoletos ?? true,
@@ -323,7 +320,6 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     const payload: any = {
       ...data,
       tabelaPrecoId: tabelaPrecoId || null,
-      portalAtivo,
       // A Origem não é editável no formulário; preserva o valor já cadastrado (a edição zeraria o campo se ele
       // não viesse no payload). O Segmento voltou ao formulário (decisão de 07/12) e vem em `data`.
       origem: initialData?.origem ?? null,
@@ -790,7 +786,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       </Painel>
 
       <Painel ativo={aba === "portal"} id="portal">
-        <FormSection title="Portal do cliente" icon={<Globe className="w-3.5 h-3.5" />} dica="Acesso individual por contato: senha provisória, redefinição e revogação.">
+        <FormSection title="Portal do cliente" icon={<Globe className="w-3.5 h-3.5" />} dica="Acesso individual por contato: convite por e-mail, senha provisória e revogação. Sem contato com acesso, ninguém deste cliente entra no portal.">
           {!temModulo("portal") ? (
             // Loja de Módulos: o módulo desligado guarda tudo (chave e acessos de cada contato) e volta igual ao religar
             <p className="text-sm text-ink-muted border border-dashed border-surface-border rounded-card p-4" data-portal-desligado-ficha>
@@ -798,14 +794,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
             </p>
           ) : (
           <fieldset disabled={consulta} className="min-w-0 space-y-4">
-          <ToggleSwitch
-            label="Portal ativo"
-            // QA-28: a frase acompanha a chave (era fixa e, ligada ao liberar um contato, continuava dizendo "Desligado")
-            description={textoPortalAtivo(portalAtivo)}
-            checked={portalAtivo}
-            onChange={setPortalAtivo}
-          />
-          {isEditing && <PortalContatos clienteId={initialData!.id} ativo={aba === "portal"} onGerenciar={irParaContatos} linkContatos={linkContatos}onAcessoLiberado={() => setPortalAtivo(true)} />}
+          {isEditing && !portalAtivo && initialData?.contatosCliente?.some((c) => c.temAcesso) && (
+            <p className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/30 rounded-card px-3 py-2" data-portal-legado-desligado>
+              Portal desligado (cadastro antigo). Salvar o acesso de um contato ou enviar o convite religa.
+            </p>
+          )}
+          {isEditing && <PortalContatos clienteId={initialData!.id} ativo={aba === "portal"} onGerenciar={irParaContatos} linkContatos={linkContatos} onAcessoLiberado={() => setPortalAtivo(true)} />}
           </fieldset>
           )}
         </FormSection>

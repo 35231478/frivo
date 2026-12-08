@@ -182,7 +182,8 @@ export const clienteSchema = z.object({
     (v) => (v === "" || v == null ? null : v),
     z.string().nullable()
   ).default(null),
-  portalAtivo: z.boolean().default(false),
+  // CLI-07: "Portal ativo" saiu do cadastro do cliente (o acesso é pelo convite de cada contato). A edição do
+  // cadastro não grava mais a coluna; quem a liga é liberar o acesso ou enviar o convite (acesso-portal).
 });
 
 export const unidadeSchema = z.object({
