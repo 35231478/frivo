@@ -106,8 +106,8 @@ export const SECOES: SecaoDef[] = [
       // previsto (lucro e margem) da obra — na tela e no servidor. Nenhum perfil existente ganha: o dono liga.
       // medicoes (O-4): o plano de recebimento e a forma de faturamento da obra (e, no PR B, emitir medição) — mexe no
       // contas a receber. Nenhum perfil existente ganha: o dono liga.
-      { id: "projetos", label: "Projetos / obras", icone: "Building2", acoes: ["visualizar", "criar", "editar", "excluir", "verCusto", "medicoes"] },
-      { id: "calendario", label: "Calendário", icone: "CalendarDays", acoes: ["visualizar"] },
+      { id: "projetos", label: "Obras", icone: "Building2", acoes: ["visualizar", "criar", "editar", "excluir", "verCusto", "medicoes"] },
+      { id: "calendario", label: "Agenda", icone: "CalendarDays", acoes: ["visualizar"] },
       { id: "qrcodes", label: "QR Codes", icone: "QrCode", acoes: ["visualizar", "gerenciar"] },
       // Estoque: ver saldos/extrato; gerenciar = lançar entrada, ajuste e inventário
       // contar (ESTOQUE-CONTAGEM): ser escolhido para contar e contar pelo celular, às cegas (não vê saldo nem custo);
@@ -180,7 +180,7 @@ export const SECOES: SecaoDef[] = [
 
 /** Todos os módulos achatados (inclui "dashboard", sempre visualizável). */
 export const MODULOS: ModuloDef[] = [
-  { id: "dashboard", label: "Dashboard", icone: "LayoutDashboard", acoes: ["visualizar"] },
+  { id: "dashboard", label: "Painel", icone: "LayoutDashboard", acoes: ["visualizar"] },
   ...SECOES.flatMap((s) => s.modulos),
 ];
 const MODULOS_POR_ID = new Set(MODULOS.map((m) => m.id));

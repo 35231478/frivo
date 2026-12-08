@@ -114,7 +114,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
         <ToggleGroup title="O que o colaborador enxerga do cliente">
           <ToggleSwitch
             label="Exibir dados do cliente no app"
-            dica="Desligado: o app não mostra o nome, o endereço nem a descrição do cliente — só a OS, o tipo e os equipamentos."
+            dica="Desligado: o app não mostra o nome, o local nem a descrição do cliente — só a OS, o tipo e os equipamentos."
             checked={cfg.exibirDadosCliente} onChange={set("exibirDadosCliente")}
           />
           <ToggleSwitch
@@ -149,7 +149,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
                 <Check className="w-4 h-4 text-ok" /> Data e hora <span className="text-xs text-ink-subtle">(sempre)</span>
               </div>
               <ToggleSwitch label="Identificador da OS" checked={cfg.marcaDaguaOs} onChange={set("marcaDaguaOs")} />
-              <ToggleSwitch label="Endereço" checked={cfg.marcaDaguaEndereco} onChange={set("marcaDaguaEndereco")} />
+              <ToggleSwitch label="Local" checked={cfg.marcaDaguaEndereco} onChange={set("marcaDaguaEndereco")} />
               <ToggleSwitch
                 label="Coordenadas"
                 dica="Grava a localização (GPS) do aparelho no momento da foto. O aparelho pede a permissão de localização."
@@ -187,7 +187,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
           />
           <ToggleSwitch
             label="Permitir cadastrar equipamento em campo"
-            dica="Ligado: na OS, o colaborador cadastra o equipamento que falta na unidade. Desligado: só vincula os existentes."
+            dica="Ligado: na OS, o colaborador cadastra o equipamento que falta no local. Desligado: só vincula os existentes."
             checked={cfg.cadastrarEquipamento} onChange={set("cadastrarEquipamento")}
           />
           <ToggleSwitch
