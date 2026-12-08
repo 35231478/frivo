@@ -76,7 +76,7 @@ import { escreverNoSetor } from "@/lib/chat/setores-servidor";
 import { escreverNaConversaOsPelaAtividade } from "@/lib/chat/conversa-os-servidor";
 import { restaurarLegendaFoto, editarLegendaFoto } from "@/lib/os/legenda-foto-server";
 import { LEGENDA_MAX } from "@/lib/os/galeria";
-import { editarDespesa, excluirDespesa, lancarDespesa } from "@/lib/execucao/despesas";
+import { editarDespesa, excluirDespesa, lancarDespesa, reenviarDespesa } from "@/lib/execucao/despesas";
 import { registroPrimeiroAcessoSchema } from "@/lib/tecnico/primeiro-acesso";
 import { registrarPrimeiroAcesso } from "@/lib/tecnico/primeiro-acesso-server";
 import { fotosVeiculoSchema } from "@/lib/veiculos/pedido-fotos";
@@ -161,6 +161,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   // D7: corrigir ou excluir a despesa que o escritório ainda não decidiu (vai na mesma fila da despesa, atrás dela)
   z.object({ ...base, tipo: z.literal("despesaEditar"), dados: despesaEdicaoSchema }).strict(),
   z.object({ ...base, tipo: z.literal("despesaExcluir"), dados: despesaExclusaoSchema }).strict(),
+  // P-23: corrigir e reenviar a despesa que o escritório recusou (os campos da correção; volta a "a decidir")
+  z.object({ ...base, tipo: z.literal("despesaReenviar"), dados: despesaEdicaoSchema }).strict(),
   // D1: pausar (motivo da lista da empresa), retomar e encerrar a visita como "Não concluída — precisa voltar".
   // `clientId` da pausa gerado no aparelho: reenviar não cria outra pausa; retomar/encerrar apontam para ele
   z.object({ ...base, tipo: z.literal("pausar"), dados: pausarSchema.strict() }).strict(),
@@ -279,6 +281,8 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
   // D7: a despesa já existe (com ou sem OS): a regra é só "a sua, ainda não decidida" — não depende da atividade
   if (op.tipo === "despesaEditar") return editarDespesa(ator, op.dados);
   if (op.tipo === "despesaExcluir") return excluirDespesa(ator, op.dados.clientId);
+  // P-23: o reenvio da recusada — também só "a sua" (a regra é a da despesa, não da atividade)
+  if (op.tipo === "despesaReenviar") return reenviarDespesa(ator, op.dados);
   // CHAT-1: mensagem SEM OS ("chego em 10 minutos"): só na conversa do técnico com o escritório
   // CHAT-2: a conversa do encarregado (quem pode escrever para quem é conferido lá; sem OS também)
   if (op.tipo === "comentario" && op.dados.canal === "ENCARREGADO" && op.atividadeId === SEM_OS) return escreverNoEncarregado(ator, null, op.dados);

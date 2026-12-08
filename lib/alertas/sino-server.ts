@@ -32,6 +32,7 @@ import { contarAvisosPmoc } from "@/lib/pmoc-avisos-server";
 import { contarOsPmocAtrasadas } from "@/lib/pmoc-cumprimento-server";
 import { contarAvisosLaudo, contarLocaisSemLaudo, SEM_LAUDOS, SEM_LOCAIS_SEM_LAUDO } from "@/lib/pmoc-laudos-server";
 import { contarAvisosArt, SEM_ARTS } from "@/lib/arts/art-server";
+import { contarAvisosDocumentos } from "@/lib/documentos-empresa/servidor";
 import { contarOcorrenciasNovas, SEM_OCORRENCIAS_NOVAS } from "@/lib/pmoc-ocorrencias-auto-server";
 import { SEM_AVISOS_DE_ACEITE, avisosDeAceite } from "@/lib/os/aceite-server";
 import { contarAdmissoesAssinadas } from "@/lib/admissao/admissao-server";
@@ -143,6 +144,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     painel && e.relatorioSemContato ? contarRelatoriosSemContato(empresaId, agora, eo) : SEM_RELATORIOS_SEM_CONTATO,
     // Materiais a conferir: as OS da fila de conferência ainda não conferidas, no escopo de quem vê
     painel && e.conferenciaMateriais && quem ? osPendentesConferencia(empresaId, quem).then((l) => l ?? []) : [],
+    // Licitações, fase 1: o documento da empresa vencendo nos dias de aviso dela, e vencido (só com o módulo ligado)
+    painel && e.documentosEmpresa && empresaTemModulo(desligados, "documentosEmpresa") ? contarAvisosDocumentos(empresaId, agora) : {},
   ] as const);
 
   const [contagensDoSino, whatsapp, soNoPainel] = await Promise.all([Promise.all([
@@ -226,7 +229,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.pmoc && temPmoc ? contarOcorrenciasNovas(empresaId) : Promise.resolve(SEM_OCORRENCIAS_NOVAS),
   ]), contarWhatsapp(), contarSoNoPainel()]);
   const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas] = contagensDoSino;
-  const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia] = soNoPainel;
+  const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia, documentosEmpresa] = soNoPainel;
   const [pedidosAguardando, pedidosAtrasados, pedidosConferir] = pedidos;
 
   const verOrdens = e.prazos, verCompras = e.comprasPendentes;
@@ -310,6 +313,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       ...relatorioSemContato,
       ...conferenciaMateriais,
       ...avisosChegada,
+      ...documentosEmpresa,
     },
   };
 }

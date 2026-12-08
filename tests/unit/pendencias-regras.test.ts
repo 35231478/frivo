@@ -106,6 +106,8 @@ describe("catálogo do painel", () => {
       semNotificacoes: "semNotificacoes",
       // Anotações 01/12 (D): as ARTs vencendo/vencidas (quem vê Clientes)
       artsVencidas: "arts", artsVencendo: "arts",
+      // Licitações, fase 1: os documentos da empresa vencidos/vencendo (quem vê Documentos da empresa)
+      documentosEmpresaVencidos: "documentosEmpresa", documentosEmpresaVencendo: "documentosEmpresa",
       // R2: cliente sem contato para receber relatório (quem envia o relatório ao cliente)
       relatorioSemContato: "relatorioSemContato",
       // Materiais a conferir (a fila da conferência): quem confere os materiais
