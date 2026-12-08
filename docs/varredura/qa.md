@@ -6,7 +6,7 @@ Os achados das quatro sessões de área (app.md e app-g1 a g4, operacional.md, f
 
 ## Ambiente
 
-- **Código:** rodadas 1 e 2 na master f0b2caff; rodada 3 na master 256ab349. Sempre em build de produção (`next build` + `next start`).
+- **Código:** rodadas 1 e 2 na master f0b2caff; rodada 3 na master 256ab349, com o reteste do QA-01 e do QA-16 refeito na f56161da. Sempre em build de produção (`next build` + `next start`).
 - **Depois do teste das rodadas 1 e 2:** entraram na master os PRs #477, #485, #486 e #487. O diff deles não toca nenhuma tela ou mensagem desta lista.
 - **Banco:** PostgreSQL local `frivo_qa`, com schema por `prisma db push` e dados do `scripts/vendas/seed-demo.ts`.
   - Empresa A: Polar Climatização, demonstração.
@@ -34,7 +34,7 @@ Os achados das quatro sessões de área (app.md e app-g1 a g4, operacional.md, f
 
 **Rodada 3 (master 256ab349):**
 - **Crítico:** 1, QA-32. Gerar medições do mês cobra de novo a mensalidade de um contrato cuja conta da competência já existe sem medição (recebida direto da previsão, ou lançada à mão). Reproduzido do zero com o CT-45. Não é falha de segurança nem perda de dado no servidor, então fica com a sessão dona (Financeiro), sem PR de correção desta sessão.
-- **Alto:** 1 novo (QA-33). Reteste: QA-01 continua; g2-01/g2-02 e DOC-32/DOC-41 resolvidos.
+- **Alto:** 1 novo (QA-33). Reteste: QA-01, g2-01/g2-02 e DOC-32/DOC-41 resolvidos (QA-01 na f56161da).
 - **Médio:** 7 (QA-34 a QA-40). **Baixo:** 8 (QA-41 a QA-48).
 - **Fluxos fechados nesta rodada:** (a), (c) até a medição aprovada, o fim do (b), o fim do (e) e o fim do (h).
 - **Telas que mudaram hoje:** todas passam (Configurações, lista de OS com Tipo e foto, conferência de materiais na OS, Confirmar recebimento no link do relatório, fotos do veículo pelo app).
@@ -130,14 +130,14 @@ Testados na master 256ab349 (build de produção), com o mesmo banco de demonstr
 
 ## Reteste na master atual (rodada 3)
 
-Os Altos que as sessões donas corrigiram depois do PR da rodada 2, refeitos na master 256ab349:
+Os Altos que as sessões donas corrigiram depois do PR da rodada 2. Primeiro na master 256ab349; depois que o PR da correção do QA-01 entrou, refeito na master f56161da, também em build de produção:
 
 | Item | Situação | O que foi visto |
 |---|---|---|
-| QA-01 (Alto) | **Continua** | OS-1274 nova (Limpeza química, Split sala 7 e 8): "Iniciar limpeza" fica ativo com 0 fotos de antes; depois do toque a câmera só oferece "Depois". A regra está em `mostrarIniciarLimpeza` (lib/tecnico/camera-antes-depois.ts), que olha só o momento da câmera, não a contagem de antes. Na Gelo Sul (Manutenção Preventiva com fotos), o mesmo botão aparece com "Falta 1". |
+| QA-01 (Alto) | **Resolvido na f56161da** | Na 256ab349 continuava: OS-1274 nova (Limpeza química), "Iniciar limpeza" ativo com 0 fotos de antes e, depois do toque, só a câmera de "Depois". Na f56161da (commit bfbc04b6), o Split sala 8 da mesma OS, sem foto, mostra "Tirar foto de antes" no lugar de "Iniciar limpeza", e a câmera fica em "Antes". |
 | g2-01 / g2-02 (Alta) | Resolvido | OS-1226 mostra "3 de 3" e cada equipamento "Feito". |
 | DOC-32 / DOC-41 | Resolvido | Relatório da OS-1226: data 07/12/2026, chegada/início 21:14, fim 21:30 (a execução real). |
-| QA-16 ("Bloco novo › Bloco novo") | Continua | No app e na lista de equipamentos do PMOC novo. |
+| QA-16 ("Bloco novo › Bloco novo") | Resolvido no app, continua no escritório | Na f56161da o app mostra "Bloco novo · Split Hi-Wall…". A lista de equipamentos do PMOC (/pmoc/[id], aba Equipamentos AVAC) ainda diz "Bloco novo › Bloco novo". |
 | QA-17 ("OS OS-1271") | Continua | Na descrição da fatura e da conta a receber CR-950. |
 
 ## Telas que mudaram hoje
