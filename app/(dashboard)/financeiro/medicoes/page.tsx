@@ -13,7 +13,7 @@ import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
-import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
+import { rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { FiltrosMedicoes } from "@/components/financeiro/medicoes-filtros";
@@ -118,7 +118,7 @@ export default async function MedicoesPage({
                       <li key={m.id} data-cartao={m.id} className="px-4 py-3">
                         <Link href={m.avulsa ? `/financeiro/faturas/${m.id}` : `/financeiro/medicoes/${m.id}`} className="block min-w-0">
                           <div className="flex items-start justify-between gap-2">
-                            <p className={cn(PLANILHA.codigo, "text-primary-600")}>{m.avulsa ? `Fatura ${numeroFatura(m.numero)}` : m.numero}</p>
+                            <p className={cn(PLANILHA.codigo, "text-primary-600")}>{m.numero}</p>
                             <p className="font-semibold text-ink tabular-nums shrink-0">{formatarMoeda(Number(m.valorLiquido))}</p>
                           </div>
                           <div className="flex items-center gap-2 mt-1 min-w-0">
@@ -128,7 +128,7 @@ export default async function MedicoesPage({
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-xs text-ink-muted">
                             <span className={CLASSE_STATUS_MEDICAO[m.status]}>{rotuloStatusMedicao(m, LABELS_STATUS_MEDICAO)}</span>
                             {etiqueta(m)}
-                            <span>{m.avulsa ? "Avulsa" : LABELS_TIPO_MEDICAO[m.tipo]}</span>
+                            <span>{m.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[m.tipo]}</span>
                             {obras.get(m.id) && <span className="text-acento font-medium" data-obra-medicao={obras.get(m.id)!.numero}>Obra {obras.get(m.id)!.numero}</span>}
                             {m.mes && <span>· {nomeMes(m.mes)}/{m.ano}</span>}
                           </div>
@@ -153,7 +153,7 @@ export default async function MedicoesPage({
                   atributos: { "data-linha-medicao": m.id }, href: m.avulsa ? `/financeiro/faturas/${m.id}` : `/financeiro/medicoes/${m.id}`,
                   titulos: { cliente },
                   celulas: {
-                    numero: <Link href={m.avulsa ? `/financeiro/faturas/${m.id}` : `/financeiro/medicoes/${m.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{m.avulsa ? `Fatura ${numeroFatura(m.numero)}` : m.numero}</Link>,
+                    numero: <Link href={m.avulsa ? `/financeiro/faturas/${m.id}` : `/financeiro/medicoes/${m.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{m.numero}</Link>,
                     cliente: (
                       <div className="flex items-center gap-2 min-w-0">
                         <AvatarCliente nome={cliente} logoUrl={m.cliente.logo} size={24} />
@@ -162,7 +162,7 @@ export default async function MedicoesPage({
                     ),
                     tipo: (() => {
                       const o = obras.get(m.id);
-                      const tipo = <span className={PLANILHA.apagado}>{m.avulsa ? "Avulsa" : LABELS_TIPO_MEDICAO[m.tipo]}</span>;
+                      const tipo = <span className={PLANILHA.apagado}>{m.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[m.tipo]}</span>;
                       if (!o) return tipo;
                       return <span className="inline-flex flex-col">{tipo}{verObras
                         ? <Link href={o.href} className="text-xs text-acento hover:underline font-medium" data-obra-medicao={o.numero}>Obra {o.numero}</Link>

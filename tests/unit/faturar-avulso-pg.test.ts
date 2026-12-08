@@ -300,7 +300,7 @@ describe.skipIf(!URL_PG)("Faturar (avulso) + retenções herdadas do serviço (P
     const m = await medicao(r.json.id);
     expect(Number(m.valorLiquido)).toBe(420);
     expect(m.itens.map((i: any) => i.descricao)).toEqual(["Limpeza", "Serviço adicional — Troca de capacitor"]);
-    expect(m.descricao).toBe(`OS ${os.numero} — Limpeza geral`);
+    expect(m.descricao).toBe(`${os.numero} — Limpeza geral`); // QA-17: "OS-…", sem o "OS" dobrado
 
     const contrato = await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c1", numero: `CT-${seq()}`, tipo: "MANUTENCAO_PREVENTIVA", valorMensal: 1000, dataInicio: new Date() } });
     const osC = await novaOs({ contratoId: contrato.id });

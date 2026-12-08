@@ -11,12 +11,13 @@ import { anoBR, mesBR } from "@/lib/fuso";
 import { Dica } from "@/components/ui/dica";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 
-export function GerarMedicoesMes() {
+/** `competencia`: o mês que já vem escolhido (Faturamento de contratos abre no mês da tela); sem ela, o mês corrente */
+export function GerarMedicoesMes({ competencia }: { competencia?: { ano: number; mes: number } } = {}) {
   const router = useRouter();
   const agora = new Date();
   const [aberto, setAberto] = useState(false);
-  const [mes, setMes] = useState(mesBR(agora));
-  const [ano, setAno] = useState(anoBR(agora));
+  const [mes, setMes] = useState(competencia?.mes ?? mesBR(agora));
+  const [ano, setAno] = useState(competencia?.ano ?? anoBR(agora));
   const [gerando, setGerando] = useState(false);
   const [resultado, setResultado] = useState<{
     criadas: number; ignoradas: number; foraDaVigencia: string[]; semCobrancaNoMes: string[]; peloAutomatico: string[];
@@ -66,14 +67,21 @@ export function GerarMedicoesMes() {
           <X className="w-4 h-4" />
         </button>
       </div>
-      <p className="text-xs text-ink-muted">
-        Gera medições para os clientes com contrato ativo e vigente no mês, respeitando o perfil de faturamento.
+      <p className="text-xs text-ink-muted flex items-start gap-1" data-regra-vencimento>
+        <span>Gera medições para os clientes com contrato ativo e vigente no mês, respeitando o perfil de faturamento.</span>
+        <Dica rotulo="Vencimento" lado="esquerda" texto="Cada medição vence pela regra do contrato. Cliente com mais de um contrato recebe uma medição só, com o vencimento mais tarde entre eles. Vencimento que já passou fica para o dia em que a medição é gerada." />
       </p>
       <div className="grid grid-cols-2 gap-2">
-        <Select value={String(mes)} onChange={(e) => setMes(Number(e.target.value))}>
-          {MESES_PT.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-        </Select>
-        <Input type="number" value={ano} onChange={(e) => setAno(Number(e.target.value) || anoBR(agora))} />
+        <label className="block space-y-1">
+          <span className="text-xs font-semibold text-ink">Mês</span>
+          <Select value={String(mes)} onChange={(e) => setMes(Number(e.target.value))} data-gerar-mes>
+            {MESES_PT.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
+          </Select>
+        </label>
+        <label className="block space-y-1">
+          <span className="text-xs font-semibold text-ink">Ano</span>
+          <Input type="number" value={ano} onChange={(e) => setAno(Number(e.target.value) || anoBR(agora))} data-gerar-ano />
+        </label>
       </div>
 
       {erro && (

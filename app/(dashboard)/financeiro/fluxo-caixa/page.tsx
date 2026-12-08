@@ -21,6 +21,7 @@ import {
 } from "@/lib/financeiro/fluxo-caixa";
 import { aPagarPrevistoNoPeriodo, realizadoNoPeriodo } from "@/lib/financeiro/fluxo-caixa-server";
 import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
+import { rotuloDaOs } from "@/lib/os/aceite";
 
 export const metadata: Metadata = { title: "Fluxo de caixa" };
 
@@ -214,7 +215,7 @@ export default async function FluxoCaixaPage({
               <div key={i.orcamentoId} className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-surface-alt/60" data-item-a-faturar={i.orcamentoId}>
                 <Link href={`/orcamentos/${i.orcamentoId}`} className="min-w-0 flex-1">
                   <p className="text-sm text-ink font-medium truncate">{i.clienteNome}</p>
-                  <p className="text-xs text-ink-muted truncate">{i.codigo} · {i.nome} · {i.origemMes === "OS" ? `previsão da OS ${i.osNumero}` : "sem previsão de OS: mês corrente"}</p>
+                  <p className="text-xs text-ink-muted truncate">{i.codigo} · {i.nome} · {i.origemMes === "OS" ? `previsão da ${rotuloDaOs(i.osNumero ?? "")}` : "sem previsão de OS: mês corrente"}</p>
                 </Link>
                 {/* O cliente exige o pedido dele: a fatura espera (1 clique para informar) */}
                 <EtiquetaPedido situacao={pedidosAFaturar.get(i.orcamentoId)} alvo={{ orcamentoIds: [i.orcamentoId] }} />

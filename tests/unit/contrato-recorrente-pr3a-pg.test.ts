@@ -141,7 +141,8 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     expect([nov.json.criadas, nov.json.semCobrancaNoMes, nov.json.peloAutomatico]).toEqual([1, [t.numero], []]);
     const [medM] = await medicoesDo(m.id);
     expect([medM.descricao, Number(medM.valorTotal), medM.itens.map((i: any) => [i.descricao, Number(i.valorTotal)]), ymd(medM.dataVencimento)])
-      .toEqual(["Medição mensal 11/2026", 1000, [[`Contrato ${m.numero} — mensalidade`, 1000]], "2026-11-10"]);
+      // QA-34: gerada em 15/11, depois do dia 10: vence no dia em que é gerada, nunca antes
+      .toEqual(["Medição mensal 11/2026", 1000, [[`Contrato ${m.numero} — mensalidade`, 1000]], "2026-11-15"]);
     expect(medM.numero).toBe("MED-1");
     // Dezembro: os dois cobram; a do trimestral descreve o período
     const dez = await chamar("medicoes/gerar-mes", "POST", {}, { mes: 12, ano: 2026 });
@@ -203,7 +204,8 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     expect((await chamar("medicoes/gerar-mes", "POST", {}, { mes: 11, ano: 2026 })).status).toBe(200);
     const [my] = await medicoesDo(y.id);
     const [mz] = await medicoesDo(z.id);
-    expect([ymd(my.dataVencimento), ymd(mz.dataVencimento)]).toEqual(["2026-11-20", "2026-11-10"]);
+    // QA-34: o dia 10 do cliente já passou (gerada em 15/11): a medição vence no dia em que é gerada, nunca antes
+    expect([ymd(my.dataVencimento), ymd(mz.dataVencimento)]).toEqual(["2026-11-20", "2026-11-15"]);
     // A previsão também: sem dia no contrato, vence no dia do cliente (não no dia 1)
     expect((await previsoes(z.id)).slice(0, 2).map((c: any) => ymd(c.dataVencimento))).toEqual(["2026-11-10", "2026-12-10"]);
     expect((await previsoes(y.id)).slice(0, 2).map((c: any) => ymd(c.dataVencimento))).toEqual(["2026-11-20", "2026-12-20"]);
@@ -294,7 +296,8 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     const ap = await chamar("publico/medicoes/[token]/aprovar", "POST", { token: mb.tokenPublico }, { nome: "Carlos Cliente", cpf: "123.456.789-09", assinaturaUrl: "data:image/png;base64,AAAAAAAAAAAAAAAA" });
     expect([ap.status, ap.json.status]).toEqual([200, "PC_RECEBIDO"]);
     const aprovada = await prisma.medicao.findUnique({ where: { id: mb.id } });
-    expect([ymd(aprovada.dataVencimento), aprovada.assinadoPor, aprovada.assinadoCpf]).toEqual(["2026-11-20", "Carlos Cliente", "12345678909"]);
+    // QA-34: aprovada em 27/11, depois do dia 20 do contrato: vence no dia da aprovação, nunca antes
+    expect([ymd(aprovada.dataVencimento), aprovada.assinadoPor, aprovada.assinadoCpf]).toEqual(["2026-11-27", "Carlos Cliente", "12345678909"]);
     em("2026-11-28T11:23:00.000Z");
     await rodar();
     expect((await execucao(b.id, 2026, 11)).situacao).toBe("CONCLUIDA");

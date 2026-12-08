@@ -67,6 +67,15 @@ describe("Gerar medições do mês", () => {
     await gerar();
     expect(caixa.querySelector("[data-fora-vigencia]")).toBeNull();
   });
+  it("QA-47/QA-34: mês e ano com rótulo; a regra do vencimento na ⓘ, antes de gerar", async () => {
+    const { GerarMedicoesMes } = await import("@/components/medicao/gerar-medicoes-mes");
+    await act(async () => root.render(createElement(GerarMedicoesMes)));
+    await act(async () => { [...caixa.querySelectorAll("button")].find((b) => b.textContent?.includes("Gerar medições do mês"))!.click(); });
+    expect(caixa.querySelector("[data-gerar-mes]")!.closest("label")!.textContent).toContain("Mês");
+    expect(caixa.querySelector("[data-gerar-ano]")!.closest("label")!.textContent).toContain("Ano");
+    const dica = caixa.querySelector<HTMLButtonElement>('[data-regra-vencimento] button[aria-label*="Vencimento"]')!;
+    expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toContain("o vencimento mais tarde entre eles");
+  });
   it("PR3-A: contratos sem cobrança neste mês e os do faturamento automático aparecem, cada um com a sua ⓘ", async () => {
     resposta = { ok: true, criadas: 1, ignoradas: 0, foraDaVigencia: [], semCobrancaNoMes: ["CT-T1", "CT-T2"], peloAutomatico: ["CT-A"], resultado: [] };
     await gerar();
