@@ -124,13 +124,20 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
     fetch("/api/veiculos?resumo=1").then((r) => (r.ok ? r.json() : [])).then((d) => setVeiculos(Array.isArray(d) ? d : [])).catch(() => {});
   }, []);
 
-  // Ao marcar/desmarcar "Usa o app de campo", sugere um perfil compatível (se nenhum estiver escolhido)
+  // Ao marcar "Usa o app de campo" sem perfil escolhido, sugere o Técnico (o de menor acesso). Ao desmarcar, NUNCA
+  // escolhe perfil sozinho (QA-39: caía no primeiro Supervisor/Financeiro e o colaborador era salvo com acesso ao
+  // financeiro): fica "Sem perfil" até o administrador escolher, e a sugestão do Técnico, se ainda for a mesma, sai.
+  const perfilSugerido = useRef<string | null>(null);
   function escolherCampo(novo: boolean) {
     setCampo(novo);
+    if (!novo) {
+      if (perfilAcessoId && perfilAcessoId === perfilSugerido.current) setPerfilAcessoId("");
+      perfilSugerido.current = null;
+      return;
+    }
     if (perfilAcessoId) return;
-    const alvo = novo ? ["TECNICO"] : ["SUPERVISOR", "FINANCEIRO"];
-    const sugestao = perfis.find((p) => p.ativo !== false && alvo.includes(String(p.tipo)));
-    if (sugestao) setPerfilAcessoId(sugestao.id);
+    const sugestao = perfis.find((p) => p.ativo !== false && String(p.tipo) === "TECNICO");
+    if (sugestao) { setPerfilAcessoId(sugestao.id); perfilSugerido.current = sugestao.id; }
   }
 
   const dataIso = (v: any) => (v ? chaveDiaCivil(v) : "");
@@ -228,6 +235,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao salvar colaborador."); return; }
       // Salvou, com aviso (e-mail repetido entre colaboradores, login do painel que não mudou): o toast vai junto
       const salvo = await res.json().catch(() => ({}));
+      // QA-48: voltava para a lista calado
+      toast(isEditing ? "Colaborador salvo." : "Colaborador cadastrado.");
       for (const aviso of Array.isArray(salvo?.avisos) ? salvo.avisos : []) toast(String(aviso), "info");
       router.push("/colaboradores");
       router.refresh();
@@ -393,7 +402,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
                   />
                 </FormField>
                 <FormField label="Perfil de acesso" hint="Permissões no sistema (Configurações › Perfis)" name="perfilAcessoId" valor={perfilAcessoId}>
-                  <SeletorCadastro entidade="perfis-acesso" itens={perfis} valor={perfilAcessoId} vazio="Sem perfil" onChange={setPerfilAcessoId} />
+                  <SeletorCadastro entidade="perfis-acesso" itens={perfis} valor={perfilAcessoId} vazio="Sem perfil" onChange={(v) => { perfilSugerido.current = null; setPerfilAcessoId(v); }} />
                 </FormField>
               </FormGrid>
               {temFrota && (
