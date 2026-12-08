@@ -108,7 +108,8 @@ function cronograma(d: Desenho, m: ModeloDocumento, numero: number) {
     d.paragrafo("Este plano ainda não tem cronograma cadastrado.", { cor: C.apoio });
     return;
   }
-  d.paragrafo(`Serviços previstos, a quem se aplicam e a periodicidade de cada um. ${m.totalExecucoes} execuções previstas na vigência do plano.`, { tamanho: 9, cor: C.apoio, depois: 6 });
+  // DOC-80: o número, sem a frase que explica a tabela
+  d.paragrafo(`${m.totalExecucoes} execuções previstas na vigência do plano.`, { tamanho: 9, cor: C.apoio, depois: 6 });
   d.tabela(
     [{ titulo: "Cód.", largura: 46, negrito: true }, { titulo: "Serviço", largura: 170 }, { titulo: "Aplica-se a", largura: 176 }, { titulo: "Equip.", largura: 48, direita: true },
       { titulo: "Periodicidade", largura: 90 }, { titulo: "Dia", largura: 34, direita: true }, { titulo: "Fim de semana", largura: 134 }, { titulo: "Início", largura: 59.9 }],
@@ -198,7 +199,7 @@ function cumprimento(d: Desenho, m: ModeloDocumento, numero: number) {
     d.paragrafo("O plano ainda não gerou ordens de serviço: o acompanhamento começa quando ele for publicado.", { cor: C.apoio });
     return;
   }
-  d.paragrafo(`${c.resumo} Cumprido = manutenções realizadas ÷ manutenções que já venceram.`, { tamanho: 9, cor: C.apoio, depois: 6 });
+  d.paragrafo(c.resumo, { tamanho: 9, cor: C.apoio, depois: 6 }); // DOC-80: sem a fórmula do "Cumprido"
   if (c.meses.length) {
     const colEquip = 186, colPct = 44, altura = 22;
     for (let inicio = 0; inicio < c.meses.length; inicio += MESES_POR_TABELA) {
@@ -254,8 +255,7 @@ function cumprimento(d: Desenho, m: ModeloDocumento, numero: number) {
       d.escrever(rotulo, x + w + 5, d.y + 2.5, { tamanho: 8, cor: C.texto });
       x += w + d.normal.widthOfTextAtSize(rotulo, 8) + 22;
     }
-    d.y += 24;
-    if (c.linhas.some((l) => l.celulas.some((x) => x?.href))) d.paragrafo("A manutenção realizada abre o relatório completo da OS dela (fotos de antes e depois, medições, checklist e assinatura).", { tamanho: 8, cor: C.apoio, depois: 4 });
+    d.y += 24; // DOC-80: sem a frase que explica o link da manutenção realizada (o link continua)
   }
 
   d.garantir(40);
@@ -269,6 +269,9 @@ function cumprimento(d: Desenho, m: ModeloDocumento, numero: number) {
   );
 }
 
+/** DOC-81: o mínimo de itens da lista de atividades que passa para a folha seguinte */
+export const ITENS_NA_QUEBRA = 3;
+
 function planejamento(d: Desenho, m: ModeloDocumento, numero: number) {
   d.novaPagina();
   d.secao(numero, "Planejamento das atividades");
@@ -276,7 +279,7 @@ function planejamento(d: Desenho, m: ModeloDocumento, numero: number) {
     d.paragrafo("Nenhum equipamento ativo no plano.", { cor: C.apoio });
     return;
   }
-  d.paragrafo("Atividades de manutenção, operação e controle de cada tipo de equipamento coberto. As atividades são executadas e registradas na ordem de serviço de cada manutenção, com a periodicidade do cronograma.", { tamanho: 9, cor: C.apoio, depois: 8 });
+  d.y += 2; // DOC-80: sem o parágrafo que explica a seção
   for (const p of m.planejamento) {
     d.garantir(46);
     d.caixa(MARGEM, d.y, d.util, 20, C.acentoClaro);
@@ -285,9 +288,12 @@ function planejamento(d: Desenho, m: ModeloDocumento, numero: number) {
     d.escrever(n, d.largura - MARGEM - 8 - d.normal.widthOfTextAtSize(n, 8.5), d.y + 6, { tamanho: 8.5, cor: cor(acento.hover) });
     d.y += 28;
     if (!p.atividades.length && !p.formularios.length) d.paragrafo("Checklist deste tipo de equipamento ainda não cadastrado.", { tamanho: 9, cor: C.apoio, x: MARGEM + 8, depois: 4 });
+    const alturas = p.atividades.map((a) => d.linhas(a, d.util - 34, 9).length * 12.5 + 3);
     p.atividades.forEach((a, i) => {
       const linhas = d.linhas(a, d.util - 34, 9);
-      d.garantir(linhas.length * 12.5 + 3);
+      // DOC-81: a lista não deixa menos de 3 itens sozinhos no topo da folha seguinte: os 3 últimos descem juntos
+      const inicioDoFim = Math.max(0, p.atividades.length - ITENS_NA_QUEBRA);
+      d.garantir(i === inicioDoFim ? alturas.slice(i).reduce((s, h) => s + h, 0) : alturas[i]);
       d.escrever(`${i + 1}.`, MARGEM + 8, d.y, { tamanho: 9, cor: C.apoio });
       linhas.forEach((l, k) => d.escrever(l, MARGEM + 28, d.y + k * 12.5, { tamanho: 9 }));
       d.y += linhas.length * 12.5 + 3;
@@ -331,6 +337,11 @@ function laudos(d: Desenho, m: ModeloDocumento, numero: number) {
   if (!m.laudos.length) return;
   d.y += 14;
   d.secao(numero, "Qualidade do ar interior");
+  // DOC-81: sem nenhum laudo, uma linha (não uma tabela de travessões)
+  if (m.laudos.every((l) => l.coleta === "—" && l.validade === "—")) {
+    d.paragrafo("Nenhum laudo registrado.", { cor: C.apoio });
+    return;
+  }
   d.paragrafo("Último laudo da análise da qualidade do ar interior de cada local do plano (Resolução RE nº 09/2003 da Anvisa), com a situação na data de emissão deste documento.", { tamanho: 9, cor: C.apoio, depois: 6 });
   d.tabela(
     [{ titulo: "Local", largura: 104, negrito: true }, { titulo: "Coleta", largura: 58 }, { titulo: "Laboratório", largura: d.util - 396 }, { titulo: "Validade", largura: 58 },

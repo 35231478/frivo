@@ -74,10 +74,11 @@ describe("documento do PMOC: identificação, RT, ART e texto", () => {
     expect(campo(m, "Local")).toBe("Matriz");
     expect(campo(m, "Endereço")).toBe("Rua das Flores, 250 — Bloco B — Centro — São Paulo/SP — 01000-000");
     expect(campo(m, "Vigência")).toBe("12/11/2026 a 11/11/2027");
-    expect(campo(m, "Situação")).toBe("Vigente — expira em 11/11/2027");
+    expect(campo(m, "Situação")).toBeUndefined(); // DOC-81: a vigência já diz até quando (antes: "Vigente — expira em 11/11/2027")
     expect(campo(m, "Equipamentos cobertos")).toBe("2");
     expect(campo(m, "Responsável Técnico")).toBe("Eng. Roberto Mendes");
-    expect(campo(m, "Registro (CREA/CFT/CRT)")).toBe("5012345-D/SP");
+    expect(campo(m, "Registro")).toBe("CREA 5012345-D/SP"); // DOC-82: o conselho na frente, como nos outros documentos
+    expect(campo(m, "Situação")).toBeUndefined(); // DOC-81: a vigência uma vez só
     expect(campo(m, "ART nº")).toBe("28027230241234567");
     expect(m.rt).toEqual({ nome: "Eng. Roberto Mendes", crea: "5012345-D/SP" });
     expect(m.nomeArquivo).toBe("PMOC 2027 — Hospital Santa Clara.pdf");
@@ -87,7 +88,7 @@ describe("documento do PMOC: identificação, RT, ART e texto", () => {
     expect(montarDocumento(dados({ geradoEm: new Date("2027-11-11T15:00:00Z") }))).toMatchObject({ status: "VIGENTE" }); // o dia da expiração ainda vale
     const expirado = montarDocumento(dados({ geradoEm: new Date("2027-11-12T15:00:00Z") }));
     expect(expirado).toMatchObject({ status: "EXPIRADO", statusRotulo: "Expirado" });
-    expect(campo(expirado, "Situação")).toBe("Expirado em 11/11/2027");
+    expect(campo(expirado, "Situação")).toBeUndefined(); // DOC-81: sem a linha; o status continua no modelo (acima)
     expect(montarDocumento(dados({ pmoc: { status: "RASCUNHO" } }))).toMatchObject({ status: "RASCUNHO", statusRotulo: "Rascunho" });
     expect(montarDocumento(dados({ pmoc: { ativo: false } }))).toMatchObject({ status: "INATIVO", statusRotulo: "Inativo" });
   });
@@ -115,7 +116,7 @@ describe("documento do PMOC: identificação, RT, ART e texto", () => {
 
   it("sem RT, CREA ou ART (rascunho em montagem): o documento sai e diz que não foi informado", () => {
     const m = montarDocumento(dados({ pmoc: { status: "RASCUNHO", rtNome: null, rtCrea: " ", artNumero: null } }));
-    expect([campo(m, "Responsável Técnico"), campo(m, "Registro (CREA/CFT/CRT)"), campo(m, "ART nº")]).toEqual(["Não informado", "Não informado", "Não informada"]);
+    expect([campo(m, "Responsável Técnico"), campo(m, "Registro"), campo(m, "ART nº")]).toEqual(["Não informado", "Não informado", "Não informada"]);
   });
 });
 
@@ -157,7 +158,7 @@ describe("documento do PMOC: o cronograma reflete a substituição e o fim de se
     // Nenhuma OS "fantasma": 12 execuções por equipamento (e não 14), uma por mês
     expect(m.totalExecucoes).toBe(24);
     expect(linha(m, "AC-001").celulas.every((c) => c !== null)).toBe(true);
-    expect(m.observacoes[0]).toBe("Quando dois serviços coincidem no mesmo equipamento e no mesmo mês, é executado o de maior intervalo, que inclui a rotina do serviço mais frequente.");
+    expect(m.observacoes).toEqual([]); // DOC-80: sem texto explicativo no corpo do documento
   });
 
   it("é o MESMO resultado das regras que geram as OS: a química só num equipamento tira a leve só dele", () => {
@@ -192,8 +193,8 @@ describe("documento do PMOC: o cronograma reflete a substituição e o fim de se
     const fev = montarDocumento(dados({ itens0: [item("iLeve", { dataInicio: "2027-02-01", diaExecucao: 28, fimSemana: "POSTERGAR" })], equipamentos: [equip("q1")], pmoc: { dataInicio: "2027-02-01", dataExpiracao: "2027-03-20" } }));
     expect(fev.meses).toEqual(["2027-02"]);
     expect(fev.cronograma[0].celulas).toEqual([{ codigo: "MP", data: "01/03", iso: "2027-03-01" }]);
-    expect(fev.observacoes).toContain("As datas que cairiam em sábado ou domingo já estão ajustadas para o dia útil definido em cada serviço. Feriados não são considerados.");
-    expect(montarDocumento(dados({ itens0: [LEVE] })).observacoes.some((o) => /sábado ou domingo/.test(o))).toBe(false); // tudo em "manter": sem a observação
+    // DOC-80: a data já sai ajustada; a frase que explicava o ajuste não vai mais no documento
+    expect(fev.observacoes).toEqual([]);
   });
 
   it("é o PLANO, não a agenda: o documento é o mesmo antes e depois de as OS existirem, no início ou no fim da vigência", () => {
