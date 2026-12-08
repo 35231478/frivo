@@ -105,10 +105,11 @@ function capitalizar(palavra: string): string {
 function tokenNome(token: string, primeiro: boolean): string {
   const [, antes, nucleo, depois] = /^([^\p{L}\p{N}]*)([\s\S]*?)([^\p{L}\p{N}]*)$/u.exec(token)!;
   if (!nucleo) return token;
-  return antes + nucleoNome(nucleo, primeiro) + depois;
+  return antes + nucleoNome(nucleo, primeiro, antes.includes("(")) + depois;
 }
 
-function nucleoNome(token: string, primeiro: boolean): string {
+/** `aparte`: palavra entre parênteses ("Ana S. (financeiro)") é nota e fica em minúsculas, menos sigla ("(QA)") */
+function nucleoNome(token: string, primeiro: boolean, aparte = false): string {
   // Palavra com número fica como veio ("12000", "Bloco 2B"); o gás refrigerante vai em maiúsculas ("r-410a" → "R-410A")
   if (/\d/.test(token)) return GAS_REFRIGERANTE.test(token) ? token.toLocaleUpperCase("pt-BR") : token;
   const alto = token.toLocaleUpperCase("pt-BR");
@@ -132,6 +133,7 @@ function nucleoNome(token: string, primeiro: boolean): string {
   const tratamento = TRATAMENTOS.get(alto);
   if (tratamento) return tratamento;
   if (!VOGAL.test(token) || /^X{0,3}(IX|IV|V?I{0,3})$/.test(alto)) return alto;
+  if (aparte) return baixo;
 
   // Palavra comum: capitaliza por sub-partes separadas por hífen (ex.: "ana-maria" → "Ana-Maria")
   return token.split("-").map(capitalizar).join("-");

@@ -51,6 +51,13 @@ describe("a regra: conserta CAPS e minúsculo, não reescreve o que foi digitado
     expect(padronizarNome("Loja do iPhone")).toBe("Loja do iPhone");
   });
 
+  it("palavra entre parênteses é nota e fica em minúsculas, menos sigla (antes \"(QA)\" virava \"(qa)\")", () => {
+    expect(padronizarNome("Ana S. (financeiro)")).toBe("Ana S. (financeiro)");
+    expect(padronizarNome("CLÍNICA ALFA (FICTÍCIA)")).toBe("Clínica Alfa (fictícia)");
+    expect(padronizarNome("Júlia (QA)")).toBe("Júlia (QA)");
+    expect(padronizarNome("SPLIT (VRF)")).toBe("Split (VRF)");
+  });
+
   it("texto misto com palavra comum em CAPS ou embaralhada é consertado", () => {
     expect(padronizarNome("GERENTE de COMPRAS")).toBe("Gerente de Compras");
     expect(padronizarNome("Ana DE Souza")).toBe("Ana de Souza");
