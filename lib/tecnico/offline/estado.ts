@@ -431,6 +431,10 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       // Fotos do veículo pelo app: do cadastro do veículo (sempre sem OS): nenhuma execução muda
       return x;
 
+    case "minhaAssinatura":
+      // P-25: a assinatura do colaborador (Perfil, sempre sem OS): nenhuma execução muda; a tela lê da fila
+      return x;
+
     case "fotoOsRemover":
       return { ...x, fotosServico: (x.fotosServico ?? []).filter((f) => !((op.dados.clientId && f.clientId === op.dados.clientId) || (op.dados.id && f.id === op.dados.id))) };
 
