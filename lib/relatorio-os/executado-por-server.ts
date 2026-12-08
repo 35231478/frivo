@@ -73,6 +73,16 @@ export async function executadoPorDoToken(token: string): Promise<ExecutorRelato
 }
 
 /**
+ * DOC-34: o relatório do link (/relatorio/<token>): quem executou a atividade do relatório, ou a OS toda. Segue a
+ * configuração "Executado por" da versão do cliente, como o relatório da atividade.
+ */
+export async function executadoPorDoRelatorio(rel: { empresaId: string; ordemServicoId: string; escopo?: string | null; atividadeId?: string | null }): Promise<ExecutorRelatorio[]> {
+  return executadoPorConforme(rel.empresaId, "cliente", () => rel.escopo === "ATIVIDADE" && rel.atividadeId
+    ? executadoPorDaAtividade(rel.atividadeId, rel.empresaId)
+    : executadoPorDaOs(rel.ordemServicoId, rel.empresaId));
+}
+
+/**
  * Para a página/PDF que não recebe a configuração (relatório da atividade, versão do cliente): a lista, ou vazia
  * quando a empresa desligou "Executado por" em Configurações › Impressão da OS (ou o deixou só interno).
  */

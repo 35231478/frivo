@@ -185,7 +185,7 @@ describe("o porteiro no app", () => {
     await clicar($("[data-nav='perfil']"));
     await ate(() => !!$("[data-faixa-perfil]"), "Perfil");
     expect($("[data-erro-envio-checklist]")).toBeNull(); // nada de checklist na lista do Perfil
-    await clicar($("[data-faixa-perfil]"));
+    await clicar($("[data-linha-perfil='sincronizacao']")); // P-24: pela linha Sincronização (a faixa não abre mais)
     await ate(() => !!$("[data-erro-envio-checklist]"), "aviso em Sincronização");
     expect($("[data-erro-envio-checklist]")!.textContent).toContain("Veículo não encontrado.");
   });

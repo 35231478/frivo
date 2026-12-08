@@ -169,6 +169,8 @@ describe("O documento — materiais dentro do serviço e a OS como link", () => 
     const links = [...d.querySelectorAll("[data-os-documento] a")] as HTMLAnchorElement[];
     expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("target")])).toEqual([["OS-8901", "/relatorio/os/5ff6ddb2-d03c-4865-b40a-1d433ddcc5d0", "_blank"]]);
     expect(t(d.querySelector("[data-os-documento] dd"))).toBe("OS-8901, OS-8902");
+    // DOC-11: o rótulo por extenso (o número já começa com "OS-")
+    expect(t(d.querySelector("[data-os-documento] dt"))).toBe("Ordens de serviço");
   });
 });
 

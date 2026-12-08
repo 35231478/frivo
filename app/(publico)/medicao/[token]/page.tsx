@@ -4,10 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { MedicaoDocumento } from "@/components/medicao/medicao-documento";
 import { MedicaoEnvio } from "@/components/medicao/medicao-envio";
 import { AprovacaoMedicao } from "@/components/medicao/aprovacao-medicao";
-import { RelatorioGeralDocumento } from "@/components/relatorio/relatorio-geral-documento";
-import { RelatorioMensalContratoResumo } from "@/components/medicao/relatorio-mensal-contrato";
-import { carregarRelatorioPorToken } from "@/lib/relatorio-server";
-import { dadosRelatorioMensalContrato } from "@/lib/relatorio-mensal-contrato";
+import { RelatoriosDaMedicaoSecoes } from "@/components/medicao/relatorios-da-medicao";
+import { relatoriosDaMedicao } from "@/lib/medicao-relatorios-server";
 import { FrivoLogo } from "@/components/layout/frivo-logo";
 import { LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, formatarData, cn } from "@/lib/utils";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
@@ -41,22 +39,13 @@ export default async function MedicaoPublicaPage({ params }: { params: Promise<{
   const aguardando = medicao.status === "AGUARDANDO_APROVACAO";
   const jaAprovada = !!medicao.assinaturaUrl;
 
-  // Documento integrado: anexa o relatório consolidado quando há um relatório vinculado
-  const relVinculado = await prisma.relatorioOs.findFirst({
-    where: { medicaoId: medicao.id, escopo: "MEDICAO_COMPLETA" },
-    select: { tokenPublico: true },
-  });
-  const consolidado = relVinculado ? await carregarRelatorioPorToken(relVinculado.tokenPublico) : null;
-
-  // D1 — medição mensal de contrato vira o RELATÓRIO MENSAL CONSOLIDADO: resumo das OS do
-  // período + próxima manutenção + os relatórios completos do mês (preventiva com fotos)
-  const mensal = medicao.contratoId ? await dadosRelatorioMensalContrato(medicao.id) : null;
-  const relatoriosDoMes = mensal
-    ? (await Promise.all(mensal.relatoriosDoMes.map((t) => carregarRelatorioPorToken(t)))).filter((r): r is NonNullable<typeof r> => !!r)
-    : [];
-
-  const emailDestino = await emailCobranca(medicao.cliente);
-  const whatsappDestino = await whatsappCobranca(medicao.cliente);
+  // Documento integrado: o relatório consolidado e, na medição mensal de contrato (D1), o resumo do período e os
+  // relatórios do mês. DOC-44: tudo em paralelo, com as fotos por referência (lib/medicao-relatorios-server)
+  const [relatorios, emailDestino, whatsappDestino] = await Promise.all([
+    relatoriosDaMedicao(medicao),
+    emailCobranca(medicao.cliente),
+    whatsappCobranca(medicao.cliente),
+  ]);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -94,29 +83,7 @@ export default async function MedicaoPublicaPage({ params }: { params: Promise<{
             <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} />
           </div>
 
-          {consolidado && (
-            <div className="bg-white rounded-card shadow-card p-6 md:p-10">
-              <p className="text-xs uppercase tracking-wider text-ink-muted mb-4 pb-2 border-b border-surface-border">Relatório técnico completo</p>
-              <RelatorioGeralDocumento
-                relatorio={consolidado.relatorio}
-                empresa={consolidado.empresa}
-                os={consolidado.os}
-                equipamentos={consolidado.equipamentos}
-              />
-            </div>
-          )}
-
-          {mensal && (
-            <div className="bg-white rounded-card shadow-card p-6 md:p-10">
-              <RelatorioMensalContratoResumo dados={mensal} />
-            </div>
-          )}
-          {relatoriosDoMes.map((r, i) => (
-            <div key={i} className="bg-white rounded-card shadow-card p-6 md:p-10">
-              <p className="text-xs uppercase tracking-wider text-ink-muted mb-4 pb-2 border-b border-surface-border">Relatório técnico do período</p>
-              <RelatorioGeralDocumento relatorio={r.relatorio} empresa={r.empresa} os={r.os} equipamentos={r.equipamentos} />
-            </div>
-          ))}
+          <RelatoriosDaMedicaoSecoes dados={relatorios} classeCartao="bg-white rounded-card shadow-card p-6 md:p-10" />
 
           {aguardando && !jaAprovada && <AprovacaoMedicao token={token} />}
           {medicao.status === "RASCUNHO" && (

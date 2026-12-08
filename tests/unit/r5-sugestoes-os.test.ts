@@ -97,7 +97,7 @@ describe("o nome do orçamento que nasce da OS", () => {
       .toBe("Troca de bandeja de condensado +1 · Split sala de reunião — Bom Preço");
     expect(nomeDoOrcamentoDaOs({ itens: [{ nome: "Troca de capacitor" }], equipamentos: ["A", "B"], cliente: "Bom Preço", numeroOs: "OS-1" }))
       .toBe("Troca de capacitor · 2 equipamentos — Bom Preço");
-    expect(nomeDoOrcamentoDaOs({ itens: [], equipamentos: [], cliente: "Bom Preço", numeroOs: "OS-2024-0002" })).toBe("Orçamento da OS OS-2024-0002 — Bom Preço");
+    expect(nomeDoOrcamentoDaOs({ itens: [], equipamentos: [], cliente: "Bom Preço", numeroOs: "OS-2024-0002" })).toBe("Orçamento da OS-2024-0002 — Bom Preço");
     expect(nomeDoOrcamentoDaOs({ itens: [{ nome: "x".repeat(200) }], equipamentos: [], cliente: null, numeroOs: "OS-1" }).length).toBeLessThanOrEqual(120);
   });
 });

@@ -58,6 +58,8 @@ const configuracaoSchema = z.object({
   appUmDispositivo: z.boolean().optional(),
   appCadastrarEquipamento: z.boolean().optional(),
   appDesvincularEquipamento: z.boolean().optional(),
+  // P-08: o "Atendimento anterior" do app procura também em outras OS da mesma unidade
+  appAnteriorOutrasOs: z.boolean().optional(),
   // A24/A30: "O técnico corrige dados do equipamento"
   appCorrigirEquipamento: z.enum(MODOS_CORRECAO).optional(),
   appAvisarCliente: z.boolean().optional(),

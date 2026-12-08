@@ -15,5 +15,5 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   if (!/^[A-Za-z0-9_-]{20,80}$/.test(token)) return indisponivel();
   const pdf = await gerarDocumento({ tokenPublico: token }, new Date(), new URL(req.url).origin);
   if (!pdf || !pdf.carregado.ativo || pdf.carregado.status !== "PUBLICADO") return indisponivel();
-  return respostaPdf(pdf, true);
+  return respostaPdf(pdf, true, req); // DOC-83: com o ETag da versão, quem já tem o arquivo recebe 304
 }

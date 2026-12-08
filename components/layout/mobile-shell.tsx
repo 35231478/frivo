@@ -61,7 +61,7 @@ export function MobileShell({ session, avatarUrl }: { session: Session; avatarUr
   }, [aberto]);
 
   return (
-    <div className="lg:hidden">
+    <div className="lg:hidden print:hidden">
       {/* Overlay */}
       <div
         onClick={() => setAberto(false)}

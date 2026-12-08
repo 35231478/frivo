@@ -97,7 +97,7 @@ describe.skipIf(!URL_PG)("pj4 — ficha do cliente (PostgreSQL real)", () => {
 
   it("H02: cada módulo entra com a sua permissão (OS leva o aceite e os e-mails das OS)", async () => {
     const os = await titulos({ ordens: ["visualizar"] });
-    expect(os).toEqual(expect.arrayContaining(["OS OS-1 criada", "Cliente confirmou o serviço da OS OS-1", "E-mail enviado: Relatório da OS-1"]));
+    expect(os).toEqual(expect.arrayContaining(["OS-1 criada", "Cliente confirmou o serviço da OS-1", "E-mail enviado: Relatório da OS-1"]));
     expect(os.some((t) => /ORC-|CT-|Documentação/.test(t))).toBe(false);
     const orc = await titulos({ orcamentos: ["visualizar"] });
     expect(orc).toEqual(expect.arrayContaining(["Orçamento ORC-1 criado", "Cliente abriu o orçamento ORC-1"]));
