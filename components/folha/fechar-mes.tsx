@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, CalendarDays, Loader2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
+import { Dica } from "@/components/ui/dica";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Select } from "@/components/ui/select";
@@ -40,11 +42,15 @@ async function fecharNoServidor(competencia: string, rotulo: string, jaFechado: 
   }
 }
 
+/** FIN-104: sem nenhum colaborador com salário, fechar congelaria o mês em zero */
+export const MOTIVO_SEM_DADOS = "Nenhum colaborador tem salário ou dados de folha. Preencha antes de fechar: a foto do mês sairia zerada.";
+
 /**
  * Grava (ou refaz) a foto do custo de pessoal do mês: o histórico não muda com reajustes futuros.
- * O botão principal fecha o mês atual; "Outro mês" (D13, auditoria 05/12) fecha qualquer mês passado. Mês futuro não.
+ * O botão principal fecha o mês atual; "Fechar outro mês" (D13, auditoria 05/12; FIN-103: no menu ⋮, para não parecer
+ * trocar o mês da tela) fecha qualquer mês passado. Mês futuro não. Sem dados (FIN-104), os dois ficam desligados.
  */
-export function FecharMes({ competencia, rotulo, jaFechado }: { competencia: string; rotulo: string; jaFechado: boolean }) {
+export function FecharMes({ competencia, rotulo, jaFechado, semDados = false }: { competencia: string; rotulo: string; jaFechado: boolean; semDados?: boolean }) {
   const router = useRouter();
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null); // só erro: o sucesso é toast
@@ -65,14 +71,20 @@ export function FecharMes({ competencia, rotulo, jaFechado }: { competencia: str
   return (
     <div className="flex items-center gap-2">
       {msg && <span className="text-xs text-atrasado" role="alert" data-erro-fechar>{msg.texto}</span>}
-      <button type="button" onClick={() => setOutro(true)} data-acao="fechar-outro-mes" className="btn-secondary inline-flex items-center gap-1.5 text-sm">
-        <CalendarDays className="w-4 h-4" /> Outro mês
-      </button>
-      <button type="button" onClick={fechar} disabled={enviando} data-acao="fechar-mes"
-        className="btn-primary inline-flex items-center gap-1.5 text-sm disabled:opacity-60">
+      <button type="button" onClick={fechar} disabled={enviando || semDados} data-acao="fechar-mes"
+        className="btn-primary inline-flex items-center gap-1.5 text-sm disabled:opacity-60 disabled:cursor-not-allowed">
         {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
         {jaFechado ? "Refazer fechamento" : "Fechar mês"}
       </button>
+      {semDados && <Dica rotulo="Fechar mês" texto={MOTIVO_SEM_DADOS} lado="esquerda" />}
+      <MenuAcoes rotulo="Mais ações do fechamento" dadosGatilho={{ "data-menu-fechamento": "" }}>
+        {(fecharMenu) => (
+          <ItemMenu id="fechar-outro-mes" icone={CalendarDays} desabilitado={semDados} motivo={semDados ? MOTIVO_SEM_DADOS : null}
+            onClick={() => { fecharMenu(); setOutro(true); }}>
+            Fechar outro mês
+          </ItemMenu>
+        )}
+      </MenuAcoes>
       {outro && <FecharOutroMes atual={competencia} aoFechar={() => setOutro(false)} aoFeito={() => { setOutro(false); router.refresh(); }} />}
     </div>
   );

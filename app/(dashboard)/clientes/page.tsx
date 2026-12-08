@@ -19,6 +19,7 @@ import { ImportarClientes } from "@/components/clientes/importar-clientes";
 import { BaixarPlanilha } from "@/components/importacao/baixar-planilha";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES } from "@/lib/listas/ordenacao";
+import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 import { BuscaUrl, ConteudoUrl, FiltroCheckUrl, FiltroSelectUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { PLANILHA } from "@/lib/planilha";
 import { satisfacaoDosClientes } from "@/lib/clientes/satisfacao-server";
@@ -222,7 +223,8 @@ function LinkTelefone({ fone }: { fone: TelefoneDaLista }) {
   return (
     <a
       href={fone.href} target={fone.whatsapp ? "_blank" : undefined} rel={fone.whatsapp ? "noopener noreferrer" : undefined}
-      className="inline-flex items-center gap-1 text-ink-muted hover:text-primary-600 hover:underline whitespace-nowrap tabular-nums"
+      // QA-62: no celular, 44 px de altura para o toque (lib/listas/alvo-toque)
+      className={cn(ALVO_TOQUE, "justify-start gap-1 text-ink-muted hover:text-primary-600 hover:underline whitespace-nowrap tabular-nums")}
       title={fone.contato ? `${acao} · ${fone.contato}` : acao} data-telefone-cliente={fone.whatsapp ? "whatsapp" : "ligar"}
     >
       <Icone className="w-3.5 h-3.5 shrink-0" aria-hidden /> {fone.texto}
