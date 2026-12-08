@@ -8,7 +8,7 @@ import { AcoesLote } from "@/components/financeiro/acoes-lote";
 import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { motivoSelecaoInvalida } from "@/lib/financeiro/renegociacao";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
-import { statusVisualReceber } from "@/lib/financeiro-status";
+import { AVISO_PENDENTE, DIAS_SEM_AVISO, statusVisualReceber } from "@/lib/financeiro-status";
 import { ContaReceberAcoes } from "@/components/financeiro/conta-receber-acoes";
 import { ContaReceberDetalhes } from "@/components/financeiro/conta-receber-detalhes";
 import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
@@ -76,6 +76,8 @@ export interface FiltrosReceber {
   conta?: string;
   /** "Mostrar cancelados" ligado (conta como filtro além do período) */
   cancelados?: string;
+  /** FIN-12: "pendente" = só as vencidas há mais de DIAS_SEM_AVISO dias sem aviso ao cliente (alerta do painel) */
+  aviso?: string;
 }
 
 type CardKey = "VENCIDO" | "VENCE_HOJE" | "A_VENCER" | "RECEBIDO" | "PERDA" | "TOTAL";
@@ -225,6 +227,12 @@ function ContasReceberCorpo({
                 </button>
               ))}
             </div>
+          ) },
+          { id: "aviso", label: "Aviso ao cliente", params: ["aviso"], render: () => (
+            <select value={filtros.aviso ?? ""} onChange={(e) => navegar({ aviso: e.target.value || null })} className={inputFiltro(filtros.aviso ?? "")} aria-label="Aviso ao cliente" data-filtro="aviso">
+              <option value="">Todas</option>
+              <option value={AVISO_PENDENTE}>Vencidas há mais de {DIAS_SEM_AVISO} dias, sem aviso</option>
+            </select>
           ) },
           filtroCancelados(navegar),
         ]}
@@ -415,7 +423,7 @@ const VAZIO_CARD: Record<string, string> = {
 };
 
 /** FIN-21: algum filtro além do período (busca, card, painel "Mais filtros") */
-export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card", "clienteId", "categoria", "forma", "banco", "valorMin", "valorMax", "status", "cancelados"]): boolean {
+export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card", "clienteId", "categoria", "forma", "banco", "valorMin", "valorMax", "status", "cancelados", "aviso"]): boolean {
   return chaves.some((k) => !!(f as Record<string, unknown>)[k]);
 }
 
