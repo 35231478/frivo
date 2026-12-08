@@ -1,7 +1,7 @@
 "use client";
 
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import { AlertCircle } from "lucide-react";
 import { itensComPrecoDeTabelaAlterado, marcarItensDaTabela, MOTIVO_MIN } from "@/lib/precos/trava-tabela";
 import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/preco-tabela-tela";
 import { anoBR, mesBR } from "@/lib/fuso";
+import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 
 interface ClienteOpt {
   id: string;
@@ -121,6 +122,37 @@ export function MedicaoForm({
       .then((data) => setContratos(Array.isArray(data) ? data : []))
       .catch(() => setContratos([]));
   }, [clienteId]);
+
+  // QA-40: Mensal fixo com contrato vinculado já traz a mensalidade do contrato na competência (a linha some ou
+  // muda junto com o contrato, o tipo e o mês) e avisa se a competência já tem medição
+  const mensalidadeId = useRef<string | null>(null);
+  const [jaCobrada, setJaCobrada] = useState<{ tipo: "medicao" | "conta"; id: string; numero: string } | null>(null);
+  useEffect(() => {
+    // O id da linha é lido agora: o setServicos roda depois, quando a ref já pode ter mudado
+    const anterior = mensalidadeId.current;
+    const tirar = (prev: ItemTabela[]) => prev.filter((s) => s.id !== anterior);
+    if (mode !== "novo" || tipo !== "MENSAL_FIXO" || !contratoId) {
+      if (anterior) { setServicos(tirar); mensalidadeId.current = null; }
+      setJaCobrada(null);
+      return;
+    }
+    let vivo = true;
+    fetch(`/api/medicoes/mensalidade?contratoId=${encodeURIComponent(contratoId)}&ano=${ano}&mes=${mes}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!vivo || !d) return;
+        setJaCobrada(d.jaCobrado ?? null);
+        setServicos((prev) => {
+          const sem = tirar(prev);
+          if (!d.linha) { mensalidadeId.current = null; return sem; }
+          const id = mensalidadeId.current ?? novoId();
+          mensalidadeId.current = id;
+          return [{ id, catalogoId: d.linha.servicoId ?? null, descricao: d.linha.descricao, quantidade: 1, valorUnitario: d.linha.valor }, ...sem];
+        });
+      })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [mode, tipo, contratoId, mes, ano]);
 
   const valorTotal = useMemo(() => {
     const all = [...servicos, ...produtos];
@@ -239,6 +271,12 @@ export function MedicaoForm({
             <FormField label="Contrato vinculado" hint="Opcional — contratos do cliente selecionado">
               <BuscaSelect value={contratoId} onChange={setContratoId} rotulo="Contrato vinculado" placeholder="Nenhum"
                 options={contratos.map((c) => ({ value: c.id, label: c.numero }))} />
+              {jaCobrada && (
+                <p className="mt-1 text-xs text-atencao-texto" data-competencia-ja-cobrada>
+                  {jaCobrada.tipo === "conta" ? "Este mês do contrato já foi cobrado na conta" : "Este mês do contrato já está na medição"}{" "}
+                  <a href={jaCobrada.tipo === "conta" ? hrefContaReceber(jaCobrada.id) : `/financeiro/medicoes/${jaCobrada.id}`} className="font-semibold hover:underline">{jaCobrada.numero}</a>.
+                </p>
+              )}
             </FormField>
           </FormGrid>
           <FormGrid cols={2}>

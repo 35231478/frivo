@@ -2,6 +2,7 @@ import { TimbreEmpresa } from "@/components/documento/timbre-empresa";
 import { cn, formatarCpfCnpj, formatarData, formatarTelefone } from "@/lib/utils";
 import { quantidadesAlinhadas, type EmpresaTimbre } from "@/lib/orcamentos/proposta";
 import type { Origem } from "@/lib/compras/pedido";
+import { rotuloDaOs } from "@/lib/os/aceite";
 
 export interface DadosDocumentoPedido {
   numero: string;
@@ -29,7 +30,7 @@ export function PedidoCompraDocumento({ pedido, empresa }: { pedido: DadosDocume
   const qtds = quantidadesAlinhadas(pedido.itens.map((i) => i.quantidade));
   const { origem } = pedido;
   const origemTxt = origem.os
-    ? `OS ${origem.os.numero}${origem.orcamento ? ` (orçamento ${origem.orcamento.codigo})` : ""}`
+    ? `${rotuloDaOs(origem.os.numero)}${origem.orcamento ? ` (orçamento ${origem.orcamento.codigo})` : ""}`
     : origem.orcamento ? `Orçamento ${origem.orcamento.codigo}` : origem.obra ? `Obra ${origem.obra.numero}` : `Avulso${pedido.motivo ? ` — ${pedido.motivo}` : ""}`;
   const f = pedido.fornecedor;
   const contatoResposta = [

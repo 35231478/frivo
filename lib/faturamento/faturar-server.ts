@@ -24,6 +24,7 @@ import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { travaFaturarOrcamento, travaFaturarOs } from "@/lib/pedido-cliente/server";
 import { travaFaturarCampoDaOs } from "@/lib/os/material-campo-cobranca-server";
+import { rotuloDaOs } from "@/lib/os/aceite";
 import {
   faturaDaOs, faturaDoOrcamento, faturaParcial, motivoNaoFaturarOrcamento, motivoNaoFaturarOs, numeroFatura, percentualDoTotal,
   rotuloParcial, validarParcial, vencimentoAvulso, type Fatura, type PedidoParcial,
@@ -212,7 +213,7 @@ export async function faturarOs(p: { empresaId: string; usuarioId: string; osId:
   const titulo = (os.descricao ?? "").split("\n")[0].trim();
   return criarFatura({
     empresaId: p.empresaId, usuarioId: p.usuarioId, clienteId: os.clienteId, vendedorId: os.vendedorId ?? os.orcamentoOrigem?.vendedorId ?? null, diaFaturamento: os.cliente.diaFaturamento,
-    descricao: `OS ${os.numero}${titulo ? ` — ${titulo}` : ""}`.slice(0, 300), fatura, origem: { osId: os.id }, pcNumero: os.pedidoCliente?.numero ?? null,
+    descricao: `${rotuloDaOs(os.numero)}${titulo ? ` — ${titulo}` : ""}`.slice(0, 300), fatura, origem: { osId: os.id }, pcNumero: os.pedidoCliente?.numero ?? null,
     parcelamento: p.parcelamento, parcial: p.parcial,
     registrar: (tx, _numero, detalhe) => tx.osHistorico.create({
       data: { ordemServicoId: os.id, usuarioId: p.usuarioId, acao: "OS faturada", detalhes: detalhe },

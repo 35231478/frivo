@@ -18,6 +18,7 @@ import { STATUS_FINAIS_OS } from "@/lib/os/prazo-execucao";
 import { executorDoItem } from "@/lib/pmoc-executor";
 import { composicaoParaGerar, dadosDaComposicao } from "@/lib/pmoc-executor-server";
 import { cobertoPeloPlano, dataBR, dataISO, hojeISO } from "@/lib/pmoc";
+import { rotuloEquipe } from "@/lib/atividade-equipe";
 import {
   descricaoDaOs, equipamentoNoItem, equipamentosSemCronograma, execucaoPendente, execucoesDesejadas, periodoDaOs, planejarCronograma,
   nomeComPmoc, resumirPlano, soCriar, type EstadoCronograma, type ExecucaoExistente, type ItemCronograma, type MotivoSemGerar, type OsDaExecucao,
@@ -407,7 +408,7 @@ async function nomeDoExecutorPlano(e: { tecnicoPadraoId: string | null; equipePa
   if (e.tecnicoPadraoId) return (await prisma.tecnico.findUnique({ where: { id: e.tecnicoPadraoId }, select: { nome: true } }))?.nome ?? null;
   if (e.equipePadraoId) {
     const eq = await prisma.equipe.findUnique({ where: { id: e.equipePadraoId }, select: { nome: true } });
-    return eq ? `Equipe ${eq.nome}` : null;
+    return eq ? rotuloEquipe(eq.nome) : null;
   }
   return null;
 }
