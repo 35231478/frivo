@@ -13,7 +13,7 @@ export const ROTULO_SEM_QR = "Sem QR";
 export const ROTULO_COLAR_QR = "Colar etiqueta QR";
 /** O mesmo texto das outras ações do app que precisam de sinal (ex.: Minha assinatura) */
 export const MSG_QR_SEM_SINAL = "Sem sinal. Tente de novo quando o sinal voltar.";
-export const msgQrColado = (codigo: string) => `QR ${codigo} ligado ao equipamento.`;
+export const msgQrColado = (codigo: string) => `Etiqueta ${codigo} ligada ao equipamento.`;
 
 /** O endereço da gravação no servidor */
 export const urlColarQr = (equipamentoId: string) => `/api/tecnico/equipamentos/${encodeURIComponent(equipamentoId)}/qr`;

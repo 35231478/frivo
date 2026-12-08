@@ -57,7 +57,7 @@ describe("textos e endereço", () => {
     expect(MSG_QR_SEM_SINAL).toBe("Sem sinal. Tente de novo quando o sinal voltar.");
     // o mesmo texto de outra ação do app que precisa de sinal (Minha assinatura)
     expect(ler("components/tecnico/minha-assinatura.tsx")).toContain(`MSG_SEM_SINAL_ASSINATURA = "${MSG_QR_SEM_SINAL}"`);
-    expect(msgQrColado("QR-0077")).toBe("QR QR-0077 ligado ao equipamento.");
+    expect(msgQrColado("QR-0077")).toBe("Etiqueta QR-0077 ligada ao equipamento.");
     expect(urlColarQr("eq 1")).toBe("/api/tecnico/equipamentos/eq%201/qr");
   });
 });
