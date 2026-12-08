@@ -106,7 +106,10 @@ describe("QA-17: 'OS OS-1226' e '0 resposta(s)'", () => {
   });
 
   it("o rodapé do relatório da OS e o contador de respostas", () => {
-    expect(ler("components/relatorio/relatorio-os-documento.tsx")).toContain("{rotuloDaOs(d.numeroOs)}");
+    // DOC-09: o número da OS só no cabeçalho único, sob o rótulo "Ordem de serviço Nº" (nada de "OS OS-1226")
+    const doc = ler("components/relatorio/relatorio-os-documento.tsx");
+    expect(doc).toContain('rotulo="Ordem de serviço" numero={d.numeroOs}');
+    expect(doc).not.toMatch(/OS \{d\.numeroOs\}/);
     const tela = ler("components/os/os-relatorios.tsx");
     expect(tela).not.toContain("resposta(s)");
     expect(tela).toContain('{a.respostas > 0 && <span className="flex items-center gap-1" data-respostas-atividade>');

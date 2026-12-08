@@ -554,7 +554,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
           <span className={rotulo}>Etiqueta do equipamento</span>
           {fotoEtiqueta
             ? <Miniatura src={fotoEtiqueta} alt="foto da etiqueta" pendente onRemover={() => { setFotoEtiqueta(null); esquecerEtiqueta("equipamento"); }} />
-            : <BotaoFoto grande rotulo="Fotografar a etiqueta" marca={marcaFoto} onFoto={setFotoEtiqueta} aoEscolher={lerEtiquetaDoArquivo} />}
+            : <BotaoFoto grande onde="etiqueta" rotulo="Fotografar a etiqueta" marca={marcaFoto} onFoto={setFotoEtiqueta} aoEscolher={lerEtiquetaDoArquivo} />}
           <StatusLeitura leitura={leituras.equipamento} onLerDeNovo={leituras.equipamento?.tipo === "aviso" && imagens.current.equipamento ? () => { void lerEtiqueta("equipamento"); } : undefined} />
         </div>
 
@@ -618,7 +618,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
           <span className={rotulo}>Foto do equipamento</span>
           {fotoEquip
             ? <Miniatura src={fotoEquip} alt="foto do equipamento" pendente onRemover={() => { setFotoEquip(null); setFotoTipo(null); }} />
-            : <BotaoFoto grande rotulo="Fotografar o equipamento" marca={marcaFoto} onFoto={setFotoEquip} aoEscolher={conhecimento?.regras.fotoDoAparelho ? lerTipoDaFoto : undefined} />}
+            : <BotaoFoto grande onde="cadastro" rotulo="Fotografar o equipamento" marca={marcaFoto} onFoto={setFotoEquip} aoEscolher={conhecimento?.regras.fotoDoAparelho ? lerTipoDaFoto : undefined} />}
         </div>
 
         {/* T3 (17): a unidade externa — opcional, recolhida; some quando o equipamento JÁ É a externa */}
@@ -645,7 +645,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
                     <div className="space-y-2">
                       {fotoExterna
                         ? <Miniatura src={fotoExterna} alt="foto da etiqueta da unidade externa" pendente onRemover={() => { setFotoExterna(null); esquecerEtiqueta("externa"); }} />
-                        : <BotaoFoto rotulo="Fotografar a etiqueta da externa" marca={marcaFoto} onFoto={setFotoExterna} aoEscolher={(f) => lerEtiquetaDoArquivo(f, "externa")} className={BOTAO_SECUNDARIO} />}
+                        : <BotaoFoto onde="etiqueta" rotulo="Fotografar a etiqueta da externa" marca={marcaFoto} onFoto={setFotoExterna} aoEscolher={(f) => lerEtiquetaDoArquivo(f, "externa")} className={BOTAO_SECUNDARIO} />}
                       <StatusLeitura leitura={leituras.externa} onLerDeNovo={leituras.externa?.tipo === "aviso" && imagens.current.externa ? () => { void lerEtiqueta("externa"); } : undefined} />
                     </div>
                     {externaJaCadastrada && (

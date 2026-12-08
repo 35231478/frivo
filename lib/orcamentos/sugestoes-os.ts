@@ -24,6 +24,7 @@
  */
 
 import { NOME_MAX, cortarTexto } from "@/lib/orcamentos/nome";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export type FonteTrecho = "PEDIDO" | "ATENCAO" | "EQUIPAMENTO" | "RELATO";
 export interface TrechoDaOs { fonte: FonteTrecho; texto: string; equipamentoId?: string | null }
@@ -244,7 +245,7 @@ export function sugerirItensDaOs(e: {
  */
 export function nomeDoOrcamentoDaOs(c: { itens: readonly Pick<ItemSugeridoDaOs, "nome">[]; equipamentos: readonly string[]; cliente: string | null; numeroOs: string }): string {
   const [primeiro, ...resto] = c.itens;
-  const oQue = primeiro ? `${primeiro.nome.trim()}${resto.length ? ` +${resto.length}` : ""}` : `Orçamento da OS ${c.numeroOs}`;
+  const oQue = primeiro ? `${primeiro.nome.trim()}${resto.length ? ` +${resto.length}` : ""}` : `Orçamento da ${rotuloDaOs(c.numeroOs)}`;
   const onde = c.equipamentos.length === 1 ? c.equipamentos[0].trim() : c.equipamentos.length > 1 ? `${c.equipamentos.length} equipamentos` : "";
   const cliente = (c.cliente ?? "").trim();
   return cortarTexto(`${[oQue, onde].filter(Boolean).join(" · ")}${cliente ? ` — ${cliente}` : ""}`, NOME_MAX);

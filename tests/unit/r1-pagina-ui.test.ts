@@ -64,9 +64,22 @@ describe("célula em retrato preenchida", () => {
       expect(img.parentElement!.className).toContain("aspect-[3/4]");
       expect(img.parentElement!.className).toContain("bg-surface-alt");
     }
-    // 3 por linha no celular, 4 a partir do tablet
-    for (const f of $$("[data-faixa]")) expect(f.className).toContain("grid grid-cols-3 sm:grid-cols-4");
+    // 3 por linha no celular, 4 a partir do tablet (uma grade só para todas as faixas: DOC-05)
+    for (const f of $$("[data-fotos] > div")) expect(f.className).toContain("grid grid-cols-3 sm:grid-cols-4");
     expect(el.innerHTML).not.toMatch(/#[0-9a-f]{3,6}\b/i); // nenhuma cor escrita à mão
+  });
+
+  it("DOC-06: a foto deitada vai na célula 4:3, preenchida (sem as faixas cinzas em cima e embaixo)", () => {
+    montar(createElement(BlocoEquip, { b: bloco({ fotos: [foto("x1", null, "Dreno")] }), checklist: true, fotos: true }));
+    const img = $<HTMLImageElement>("[data-fotos] img")!;
+    expect(img.parentElement!.className).toContain("aspect-[3/4]");
+    Object.defineProperty(img, "naturalWidth", { value: 1600 });
+    Object.defineProperty(img, "naturalHeight", { value: 900 });
+    act(() => { img.dispatchEvent(new Event("load")); });
+    expect(img.getAttribute("data-deitada")).toBe("true");
+    expect(img.parentElement!.className).toContain("aspect-[4/3]");
+    expect(img.parentElement!.className).not.toContain("aspect-[3/4]");
+    expect(img.className).toContain("object-cover");
   });
 
   it("o mesmo componente nas fotos do serviço, dos adicionais e do formulário da atividade", () => {
@@ -109,7 +122,8 @@ describe("quebra de página que o Safari respeita", () => {
   it("na impressão, fotos em LINHAS de 4, cada linha um bloco (não grade) que não se parte", () => {
     estatico(createElement(BlocoEquip, { b: bloco(), checklist: true, fotos: true }));
     const linhas = $$("[data-linha-fotos]");
-    expect(linhas.map((l) => $$("figure", l).length)).toEqual([4, 3, 1]); // antes 4, depois 3, outras 1
+    // DOC-05: as faixas seguem nas mesmas linhas (antes 4 | depois 3 + outras 1), sem uma linha meio vazia por faixa
+    expect(linhas.map((l) => $$("figure", l).length)).toEqual([4, 4]);
     for (const l of linhas) {
       expect(l.tagName).toBe("DIV");
       expect(naoParte(l)).toBe(true);
@@ -148,13 +162,18 @@ describe("quebra de página que o Safari respeita", () => {
     expect($("[data-inicio-equipamento]")).toBeNull();
   });
 
-  it("o título da faixa nunca sozinho: vai no bloco da primeira linha dela", () => {
+  it("DOC-05: o título da faixa nunca sozinho: vai em cima da primeira foto dela, no mesmo bloco que não se parte", () => {
     estatico(createElement(BlocoEquip, { b: bloco(), checklist: true, fotos: true }));
     for (const t of $$("[data-titulo-faixa]")) {
-      const p = t.parentElement!;
-      expect(p.parentElement!.hasAttribute("data-linha-fotos")).toBe(true);
-      expect(estilo(p)).toContain("break-after:avoid");
+      const figura = t.closest("figure")!;
+      expect(figura.getAttribute("data-faixa")).toBeTruthy();
+      expect(naoParte(figura.closest("[data-linha-fotos]")!)).toBe(true);
     }
+    // a segunda linha começa com "Depois do serviço" e termina com "Outras fotos", cada título na sua primeira foto
+    const segunda = $$("[data-linha-fotos]")[1];
+    expect($$("figure", segunda).map((f) => f.getAttribute("data-faixa"))).toEqual(["depois", null, null, "outras"]);
+    // as células sem título guardam a mesma altura (as fotos da linha alinhadas)
+    expect($$("figure > p", segunda).every((p) => p.className.includes("h-7"))).toBe(true);
   });
 });
 
@@ -198,7 +217,7 @@ describe("galeria em tela cheia", () => {
     const linhas = $$("[data-secao='fotosServico'] [data-linha-fotos]");
     expect(linhas).toHaveLength(10);
     expect(linhas.every((l) => l.querySelectorAll("figure").length === 6 && naoParte(l))).toBe(true);
-    expect($("[data-secao='fotosServico'] [data-faixa]")!.className).toContain("grid grid-cols-4 sm:grid-cols-6");
+    expect($("[data-secao='fotosServico'] [data-fotos] > div")!.className).toContain("grid grid-cols-4 sm:grid-cols-6");
     expect($$("[data-secao='fotosServico'] figure")[0].className).toContain("print:w-[calc((100%-1.875rem)/6)]");
     expect($$("[data-secao='fotosServico'] figcaption")).toHaveLength(0);
     // a miniatura leve na grade; a foto cheia só ao ampliar

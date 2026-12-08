@@ -785,6 +785,9 @@ model Configuracao {
   /// Execução (T5, leva de campo 05/12): o técnico desvincula da OS o equipamento que ele (ou a equipe) vinculou em
   /// campo. O previsto pelo escritório nunca sai pelo app. Desligado = o "Desvincular" some e o servidor recusa
   appDesvincularEquipamento Boolean @default(true) @map("app_desvincular_equipamento")
+  /// Execução (P-08): o "Atendimento anterior" da OS procura também em outras OS da mesma unidade, nos últimos 90 dias,
+  /// com algum dos mesmos equipamentos (quando a OS não tem anterior própria). Desligado = só a mesma OS, como antes
+  appAnteriorOutrasOs      Boolean @default(true) @map("app_anterior_outras_os")
   /// A24/A30: "O técnico corrige dados do equipamento" (lib/equipamento/alteracoes-campo): CONFERENCIA = grava na hora e o
   /// escritório confere em Equipamentos › Conferir cadastro (padrão de fábrica); SUGERE = só sugere, o escritório aplica;
   /// NAO = o app não oferece e o servidor recusa
