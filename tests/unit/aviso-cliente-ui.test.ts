@@ -639,6 +639,8 @@ describe("a EXECUÇÃO só abre depois do 'Cheguei' — por nenhum outro caminho
     await clicar(botaoRodape("CHEGOU"));
     await esperarAte(() => vista() === "os", "entrou na OS");
     expect(EXECUCAO).toContain($("[data-acao-principal]")!.getAttribute("data-acao-principal"));
+    // P-19: depois de iniciar, a mesma Rota continua no topo (antes ela sumia)
+    expect(texto($("[data-acoes-topo] [data-rota]"))).toBe("Rota");
   });
 
   it("'A caminho' pelo rodapé da OS: avisa o cliente e o principal vira 'Cheguei'", async () => {
