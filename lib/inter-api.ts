@@ -213,7 +213,8 @@ export async function cancelarBoletoInter(empresaId: string, codigoSolicitacao: 
   const { config } = await carregarConfigInter(empresaId);
   if (!config) throw new Error("Integração não configurada.");
   const token = await obterToken(empresaId, config);
-  const r = await requisicao(config, `/cobranca/v3/cobrancas/${codigoSolicitacao}/cancelamento`, {
+  // Cobrança v3: POST .../cobrancas/{codigoSolicitacao}/cancelar (changelog do Inter de 18/05/2026)
+  const r = await requisicao(config, `/cobranca/v3/cobrancas/${codigoSolicitacao}/cancelar`, {
     method: "POST", token, body: { motivoCancelamento: motivo },
   });
   if (r.status !== 200 && r.status !== 204) throw new Error(`Falha ao cancelar boleto (${r.status}): ${detalheErro(r.json)}`);

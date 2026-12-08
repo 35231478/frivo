@@ -28,6 +28,8 @@ interface MedicaoAcoesProps {
   avulsa?: boolean;
   /** D9: por que este rascunho não pode ser excluído (conta ou nota gerada); null = pode */
   motivoNaoExcluir?: string | null;
+  /** QA-65: a forma que o "Informar recebimento" já traz (a da conta, senão a do orçamento aprovado); null = Boleto */
+  formaSugerida?: string | null;
 }
 
 type Painel = "PC" | "NF" | "BOLETO" | "PAGAMENTO" | null;
@@ -43,7 +45,7 @@ const FEITO = (acao: string, doc: string): string => ({
   CANCELAR: `${doc} cancelada.`,
 }[acao] ?? "Pronto.");
 
-export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, motivoNaoExcluir }: MedicaoAcoesProps) {
+export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, motivoNaoExcluir, formaSugerida }: MedicaoAcoesProps) {
   const router = useRouter();
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
@@ -60,7 +62,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
   const [boletoUrl, setBoletoUrl] = useState("");
   const [boletoCodigo, setBoletoCodigo] = useState("");
   const [dataPagamento, setDataPagamento] = useState(chaveHojeBR());
-  const [formaPagamento, setFormaPagamento] = useState("BOLETO");
+  const [formaPagamento, setFormaPagamento] = useState(formaSugerida && formaSugerida in LABELS_FORMA_PAGAMENTO ? formaSugerida : "BOLETO");
 
   // O caminho no link (igual no servidor e no navegador, sem erro de hidratação); o endereço completo só ao copiar
   const caminhoPublico = `/medicao/${tokenPublico}`;

@@ -19,8 +19,17 @@ import {
 } from "@/lib/financeiro/conta-receber-gestao";
 import {
   MessageCircle, MessageSquare, Mail, FileText, CheckCircle2, Eye, Settings, Download, Ban, Pencil, Trash2, Receipt, ExternalLink, Split,
-  TrendingDown, RotateCcw, Undo2, Handshake, Unlink,
+  TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw,
 } from "lucide-react";
+import { ROTULO_BOLETO } from "@/lib/financeiro/boleto-situacao";
+
+/** O que a conferência no banco achou, em uma frase */
+const TEXTO_CONFERENCIA = {
+  PAGO: "Pago no banco: a conta foi baixada.",
+  CANCELADO: "Cancelado no banco.",
+  VENCIDO: "Vencido no banco: emita outro boleto.",
+  EM_ABERTO: "Em aberto no banco: ainda não foi pago.",
+} as const;
 import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { motivoNaoRenegociar, motivoTextoDesfazer } from "@/lib/financeiro/renegociacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -851,7 +860,19 @@ export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor"
 function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; boleto: { linhaDigitavel: string | null; codigoBarras: string | null }; onAlterado: () => void }) {
   const [baixando, setBaixando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
-  const linha = boleto.linhaDigitavel ?? boleto.codigoBarras ?? "—";
+  const [conferindo, setConferindo] = useState(false);
+  const linha = boleto.linhaDigitavel ?? boleto.codigoBarras ?? "Ainda em emissão no banco. Use Conferir no banco.";
+
+  async function conferir() {
+    setConferindo(true);
+    try {
+      const res = await fetch(`/api/contas-receber/${conta.id}/boleto/situacao`, { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { toast(d.erro ?? "Não foi possível consultar o banco.", "erro"); return; }
+      toast(TEXTO_CONFERENCIA[d.conferencia as keyof typeof TEXTO_CONFERENCIA] ?? `Situação no banco: ${d.situacaoBanco ?? "sem informação"}.`, d.conferencia === "PAGO" ? "sucesso" : "info");
+      if (d.mudou) onAlterado();
+    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setConferindo(false); }
+  }
 
   async function baixarPdf() {
     setBaixando(true);
@@ -872,12 +893,17 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
 
   return (
     <div className="space-y-4">
+      <p className="text-sm text-ink-muted" data-situacao-boleto>
+        {conta.boletoStatus ? ROTULO_BOLETO[conta.boletoStatus as keyof typeof ROTULO_BOLETO] ?? conta.boletoStatus : "Emitido"}
+        {conta.boletoVencimento && <> · vence {formatarData(conta.boletoVencimento)}</>}
+      </p>
       <div>
         <p className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-1">Linha digitável</p>
         <div className="bg-surface-alt rounded-lg p-3 font-mono text-sm text-ink break-all">{linha}</div>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" loading={baixando} onClick={baixarPdf}><Download className="w-4 h-4" /> Baixar PDF</Button>
+        <Button variant="secondary" loading={conferindo} onClick={conferir} data-conferir-boleto><RefreshCw className="w-4 h-4" /> Conferir no banco</Button>
         {conta.whatsapp && <Button variant="secondary" onClick={() => window.open(whatsappLink(conta.whatsapp, msgBoleto), "_blank")}><MessageCircle className="w-4 h-4" /> WhatsApp</Button>}
         {conta.email && <Button variant="secondary" onClick={() => { window.location.href = `mailto:${conta.email}?subject=${encodeURIComponent(`Boleto — ${conta.numero}`)}&body=${encodeURIComponent(msgBoleto)}`; }}><Mail className="w-4 h-4" /> E-mail</Button>}
         {conta.boletoStatus === "EMITIDO" && <Button variant="secondary" loading={cancelando} onClick={cancelar} className="text-atrasado"><Ban className="w-4 h-4" /> Cancelar boleto</Button>}
