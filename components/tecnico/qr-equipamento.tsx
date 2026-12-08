@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BotaoVoltar } from "@/components/tecnico/grade";
-import { AlertTriangle, CheckCircle2, ClipboardList, HardDrive, Loader2, QrCode, RefreshCw, WifiOff } from "lucide-react";
+import { BotaoVoltar, CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
+import { AlertTriangle, CheckCircle2, Loader2, QrCode, RefreshCw, WifiOff } from "lucide-react";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { cn, formatarData } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
@@ -112,10 +112,12 @@ const ROTULO_STATUS: Record<string, string> = { CONCLUIDA: "Concluída", EM_ANDA
 
 function Ficha({ f }: { f: FichaEquipamento }) {
   const q = f.equipamento;
+  // g3-36: o tipo só quando o nome não o traz ("Split" acima de "Split Sala 301" repetia)
+  const tipo = q.tipo && !(q.titulo ?? "").toLowerCase().includes(q.tipo.toLowerCase()) ? q.tipo : null;
   return (
     <>
       <header className="bg-white rounded-card border border-surface-border p-4 space-y-1.5" data-ficha={q.id}>
-        <p className="text-sm font-semibold text-ink-muted inline-flex items-center gap-1.5"><HardDrive className="w-4 h-4" /> {q.tipo ?? "Equipamento"}</p>
+        {tipo && <p className="text-sm font-semibold text-ink-muted" data-ficha-tipo>{tipo}</p>}
         <h1 className="text-xl font-bold text-ink leading-tight">{q.titulo}</h1>
         <p className="text-sm text-ink-muted">{[q.fabricante, q.tag && `TAG ${q.tag}`, q.numeroSerie && `Série ${q.numeroSerie}`].filter(Boolean).join(" · ")}</p>
         {(q.cliente || q.unidade || q.local) && <p className="text-sm text-ink" data-ficha-local>{[q.cliente, q.unidade, q.local].filter(Boolean).join(" · ")}</p>}
@@ -127,9 +129,10 @@ function Ficha({ f }: { f: FichaEquipamento }) {
         )}
         <p className="text-xs text-ink-muted pt-1" data-fora-das-os>Fora das suas OS de hoje.</p>
       </header>
+      {/* g3-36: o mesmo título e o mesmo vazio da ficha aberta na OS */}
       <section className="space-y-2" data-ficha-historico>
-        <h2 className="text-base font-bold text-ink inline-flex items-center gap-1.5"><ClipboardList className="w-4 h-4 text-ink-muted" /> Histórico</h2>
-        {!f.historico.length && <p className="rounded-card bg-white border border-surface-border p-4 text-sm text-ink-muted">Nenhum atendimento registrado.</p>}
+        <h2 className={TITULO_GRUPO}>Últimos atendimentos</h2>
+        {!f.historico.length && <p className={cn(CARTAO, "p-3 text-sm text-ink-muted")}>Nenhum atendimento anterior.</p>}
         <ul className="space-y-2">
           {f.historico.map((h) => <LinhaAtendimento key={h.chave} h={h} />)}
         </ul>

@@ -131,7 +131,8 @@ export function GruposAntesDepois({ fotos, onMover, onRemover, onLegenda }: {
             aria-label={`Fotos ${ROTULO_GRUPO[m].toLowerCase()}`}
             className={cn("-mx-2 px-2 py-1 space-y-1 rounded-card transition-colors", arrasto && "bg-surface-alt", arrasto && alvo === m && alvo !== arrasto.de && "bg-primary-50 ring-2 ring-primary-400")}>
             <h2 className="text-sm font-bold text-ink flex items-baseline gap-2">
-              {ROTULO_GRUPO[m]}{" "}<span className="font-semibold text-ink-muted tabular-nums" data-contagem-grupo={m}>{doGrupo.length}</span>
+              {/* g3-51: com 0, só o título (o "Sem fotos" logo abaixo já diz); o número só quando há foto */}
+              {ROTULO_GRUPO[m]}{doGrupo.length > 0 && <>{" "}<span className="font-semibold text-ink-muted tabular-nums" data-contagem-grupo={m}>{doGrupo.length}</span></>}
             </h2>
             {doGrupo.length
               ? <FotosDoEquipamento fotos={doGrupo} onRemover={onRemover} onLegenda={onLegenda} sobreFoto={sobreFoto(m)} />

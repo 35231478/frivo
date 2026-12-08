@@ -162,7 +162,7 @@ describe("câmera ao vivo no equipamento", () => {
     await clicar(botao("Foto antes"));
     await cameraPronta();
     expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-    expect(texto($("[data-rotulo-passo]"))).toBe("Foto antes do serviço");
+    expect(texto($("[data-rotulo-passo]"))).toBe("Foto antes");
     expect($("[data-contagem-passo]")).toBeNull(); // um passo só
     expect($("[data-pular-passo]")).toBeNull();
     await disparar();
@@ -180,7 +180,7 @@ describe("câmera ao vivo no equipamento", () => {
     await cameraPronta();
     for (let k = 0; k < 3; k++) await disparar();
     expect(camera()).toBeTruthy();
-    expect(texto($("[data-rotulo-passo]"))).toBe("Foto antes do serviço");
+    expect(texto($("[data-rotulo-passo]"))).toBe("Foto antes");
     expect(texto($("[data-fotos-passo]"))).toBe("3 fotos");
     expect(await fotosNaFila()).toEqual([1, 2, 3].map(() => ({ itemId: null, momento: "ANTES", eq: "eqA" })));
     await clicar($("[data-concluir-camera]"));
@@ -200,7 +200,7 @@ describe("câmera ao vivo no equipamento", () => {
     expect(texto($("[data-rotulo-passo]"))).toBe("Limpeza da serpentina evaporadora");
     expect(texto($("[data-contagem-passo]"))).toBe("2 de 3");
     await disparar();
-    expect(texto($("[data-rotulo-passo]"))).toBe("Foto depois do serviço");
+    expect(texto($("[data-rotulo-passo]"))).toBe("Foto depois");
     expect($("[data-pular-passo]")).toBeNull(); // a última não tem "Pular"
     rolou = [];
     await disparar();
@@ -235,7 +235,7 @@ describe("câmera ao vivo no equipamento", () => {
     expect(texto($("[data-rotulo-passo]"))).toBe("Limpeza dos filtros de ar");
     expect(texto($("[data-contagem-passo]"))).toBe("1 de 2");
     await disparar();
-    expect(texto($("[data-rotulo-passo]"))).toBe("Foto depois do serviço");
+    expect(texto($("[data-rotulo-passo]"))).toBe("Foto depois");
   });
 
   it("TUDO OK sem foto pedida faltando: só marca, a câmera não abre", async () => {

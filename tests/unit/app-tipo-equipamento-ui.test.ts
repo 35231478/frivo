@@ -352,7 +352,9 @@ describe("empresa que desliga, ou retrato antigo: como sempre foi", () => {
       await abrirCadastro();
       expect([...$("[data-tipo]")!.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Escolha…", "Split Hi-Wall", "Cassete", "Condensadora", "Piso-Teto", "Câmara fria"]);
       expect($("[data-sugestoes-tipo]")).toBeNull();
-      expect($("[data-campo-tipo] [data-dica]")).toBeNull();
+      // g3-21: o (i) do Tipo é o único da tela (o do topo saiu); sem a sugestão, só o texto do cadastro, sem o do tipo
+      const dica = $("[data-campo-tipo] [data-dica]")!;
+      expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toBe("Fica nesta unidade, já vinculado a esta OS.");
       await digitar($("[data-marca]"), "LG");
       await digitar($("[data-modelo]"), "S4W12JA3AA");
       expect(tipoNaTela()).toBe("");

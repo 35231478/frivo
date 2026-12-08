@@ -30,13 +30,25 @@ export interface ContagemEquipamento {
 }
 
 type EquipamentoParaContar = {
-  itens: readonly Pick<ItemExecucao, "texto" | "ativo" | "tipoResposta" | "grandeza">[];
+  itens: readonly (Pick<ItemExecucao, "texto" | "ativo" | "tipoResposta" | "grandeza"> & Partial<Pick<ItemExecucao, "id" | "pedirFoto">>)[];
   faltas: FaltasEquipamento;
+  /** g3-19: as fotos do equipamento (o item sem resposta que pede foto e ainda não tem: a foto aparece já junto) */
+  fotos?: readonly { itemId: string | null }[];
   formulario?: { obrigatorioConcluir: boolean } | null;
 };
 
 /** "Faltam 2" / "Falta 1" — o mesmo texto na lista da OS e no rodapé do equipamento */
 export const textoFaltam = (n: number) => (n === 1 ? "Falta 1" : `Faltam ${n}`);
+
+/**
+ * Varredura do app (g3-18, g3-19): a linha do "Ver o que falta" — só o nome do item quando falta a resposta; o que mais
+ * o item pede vem junto já na primeira vez ("Responder e foto: Dreno"), para a foto pedida não aparecer só no fim.
+ */
+export function rotuloDoItem(t: string, m: { resposta: boolean; foto: boolean; observacao: boolean }): string {
+  const extras = [m.foto && "foto", m.observacao && "observação"].filter((x): x is string => !!x);
+  if (m.resposta) return extras.length ? `Responder${extras.length === 2 ? ", foto e observação" : ` e ${extras[0]}`}: ${t}` : t;
+  return `${extras.length === 2 ? "Foto e observação" : extras[0] === "foto" ? "Foto" : "Observação"}: ${t}`;
+}
 
 export function contagemDoEquipamento(e: EquipamentoParaContar): ContagemEquipamento {
   const conta = e.itens.filter((it) => it.ativo && !ehCalculada(grandezaDoItem(it)));
@@ -50,7 +62,12 @@ export function contagemDoEquipamento(e: EquipamentoParaContar): ContagemEquipam
     m[k] = true;
     porItem.set(t, m);
   };
-  e.faltas.semResposta.forEach((t) => marcar(t, "resposta"));
+  e.faltas.semResposta.forEach((t) => {
+    marcar(t, "resposta");
+    // g3-19: as faltas só cobram a foto depois da resposta; a linha já avisa que o item pede foto
+    const it = conta.find((i) => i.texto === t);
+    if (it?.pedirFoto && e.fotos && !e.fotos.some((f) => f.itemId === it.id)) marcar(t, "foto");
+  });
   e.faltas.semFoto.forEach((t) => marcar(t, "foto"));
   e.faltas.semObservacao.forEach((t) => marcar(t, "observacao"));
 
@@ -60,7 +77,7 @@ export function contagemDoEquipamento(e: EquipamentoParaContar): ContagemEquipam
     .map(([t, m]) => ({
       chave: `i:${t}`,
       item: t,
-      rotulo: m.resposta ? `Responder: ${t}` : m.foto && m.observacao ? `Foto e observação: ${t}` : m.foto ? `Foto: ${t}` : `Observação: ${t}`,
+      rotulo: rotuloDoItem(t, m),
     }));
   if (e.faltas.formulario) {
     pendencias.push({ chave: "form", item: null, rotulo: `Formulário “${e.faltas.formulario.nome}”: ${listaCurta(e.faltas.formulario.campos)}` });

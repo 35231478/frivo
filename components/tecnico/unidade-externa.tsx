@@ -27,7 +27,6 @@ import { CamposDaExterna } from "@/components/tecnico/campos-externa";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { guardarEtiqueta, lerImagemDaEtiqueta, type LeituraImagem } from "@/lib/tecnico/offline/etiqueta-guardada";
 import { MSG_LIDO_ETIQUETA, MSG_NADA_LIDO_ETIQUETA, MSG_NAO_LEU_ETIQUETA, MSG_SEM_SINAL_ETIQUETA } from "@/lib/tecnico/etiqueta-sem-sinal";
-import { ROTULO_SITUACAO } from "@/lib/equipamento/alteracoes-campo";
 import { equipamentoBateBusca } from "@/lib/tecnico/abas-os";
 import { detalheNaLista, subtituloCandidato, tituloNaLista } from "@/lib/tecnico/lista-unidade";
 import { condensadorasParaLigar, ehUnidadeExterna, internasLigadas } from "@/lib/equipamento-externa";
@@ -241,10 +240,10 @@ function DaEvaporadora({ e, lista, x, registrar, endereco, pode }: { e: Equipame
 
       {(pode.ligar || comDados) && (
         <section className="space-y-2" data-externa-acoes>
-          <BotaoFoto rotulo="Ler etiqueta da condensadora" marca={marca} onFoto={() => undefined} aoEscolher={(f) => void lerEtiquetaDoArquivo(f)} className="w-full min-h-[52px] text-base" />
+          <BotaoFoto rotulo="Ler etiqueta" marca={marca} onFoto={() => undefined} aoEscolher={(f) => void lerEtiquetaDoArquivo(f)} className="w-full min-h-[52px] text-base" />
           <StatusLeitura leitura={leitura} onLerDeNovo={leitura?.tipo === "aviso" && imagem.current ? () => { void lerEtiqueta(); } : undefined} />
           {pode.ligar && !e.ligadaAId && candidatas.length > 0 && !escolher && (
-            <button type="button" onClick={() => setEscolher(true)} data-escolher-condensadora className={BOTAO}>Escolher condensadora cadastrada</button>
+            <button type="button" onClick={() => setEscolher(true)} data-escolher-condensadora className={BOTAO}>Escolher da lista</button>
           )}
         </section>
       )}
@@ -268,9 +267,12 @@ function DaEvaporadora({ e, lista, x, registrar, endereco, pode }: { e: Equipame
             ))}
             {!filtradas.length && <li className="px-3 py-3 text-sm text-ink-muted">Nenhuma condensadora encontrada.</li>}
           </ul>
-          <button type="button" onClick={() => { setEscolher(false); setBusca(""); }} className={BOTAO}>Fechar a lista</button>
+          <button type="button" onClick={() => { setEscolher(false); setBusca(""); }} className={BOTAO}>Fechar</button>
         </section>
       )}
+
+      {/* g3-29: as fotos antes dos dados — o "Salvar" fica no fim e é só dos dados (as fotos já sobem ao tirar) */}
+      {pode.ligar && <FotosDaExterna dono={ligada ?? e} donoId={e.ligadaAId ?? e.id} marca={marca} gravar={gravar} />}
 
       {comDados && (
         <section className="space-y-2" data-externa-dados>
@@ -278,10 +280,8 @@ function DaEvaporadora({ e, lista, x, registrar, endereco, pode }: { e: Equipame
           {/* A24/A30 (só sugere): o que o técnico sugeriu e o escritório ainda não conferiu; o cadastro não mudou */}
           {sugerida.length > 0 && (
             <div className={cn(CARTAO, "p-3 space-y-1.5")} data-externa-sugerida>
-              <p className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="rounded-full bg-atencao-claro text-atencao-texto px-2 py-0.5 font-medium">Sugestão</span>
-                <span className="text-ink-muted">{ROTULO_SITUACAO.PENDENTE}</span>
-              </p>
+              {/* g3-28: texto neutro (o âmbar é Atenção) */}
+              <p className="text-sm text-ink-muted">Sugestão enviada, aguardando o escritório</p>
               <ul className="space-y-0.5">
                 {sugerida.map((l) => <li key={l.campo} className="text-sm text-ink break-words" data-sugerido={l.campo}><span className="text-ink-muted">{l.rotulo}:</span> {l.valor}</li>)}
               </ul>
@@ -295,8 +295,6 @@ function DaEvaporadora({ e, lista, x, registrar, endereco, pode }: { e: Equipame
           </div>
         </section>
       )}
-
-      {pode.ligar && <FotosDaExterna dono={ligada ?? e} donoId={e.ligadaAId ?? e.id} marca={marca} gravar={gravar} />}
     </div>
   );
 }
