@@ -57,7 +57,7 @@ export function AprovacaoRelatorio({ token }: { token: string }) {
     return (
       <div className="bg-white border border-surface-border rounded-card p-6 text-center shadow-card">
         <h3 className="font-display text-ink text-xl font-bold mb-2">Aprovar este relatório</h3>
-        <p className="text-ink-muted text-sm mb-4">Confirme a aprovação digitalmente com sua assinatura.</p>
+        <p className="text-ink-muted text-sm mb-4">A aprovação leva o seu nome, CPF e assinatura.</p>
         <button type="button" onClick={() => setAberto(true)}
           className="inline-flex items-center gap-2 bg-acento text-white hover:bg-acento-hover font-bold px-6 py-3 rounded-lg transition-colors">
           <PenLine className="w-5 h-5" /> Aprovar relatório
@@ -70,7 +70,7 @@ export function AprovacaoRelatorio({ token }: { token: string }) {
     <div className="bg-white border border-acento/40 rounded-card p-6 space-y-4 shadow-card">
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-bold text-ink flex items-center gap-2"><CheckCircle2 className="w-5 h-5 text-success-600" /> Confirmar aprovação</h3>
-        <button type="button" onClick={() => setAberto(false)} className="text-xs text-ink-muted hover:text-ink">cancelar</button>
+        <button type="button" onClick={() => setAberto(false)} className="text-xs text-ink-muted hover:text-ink">Cancelar</button>
       </div>
       {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /> {erro}</div>}
       <div className="space-y-3">

@@ -137,7 +137,7 @@ describe("N3 — trava da localização obrigatória: Sincronização e Sair", (
     await clicar($("[data-trava-sair]"));
     await ate(() => !!$("[data-confirmacao]"), "a pergunta");
     expect(texto($("[data-confirmacao]"))).toContain("Sair com gravações no aparelho?");
-    expect(texto($("[data-confirmacao]"))).toContain("Há 1 gravação(ões) no aparelho");
+    expect(texto($("[data-confirmacao]"))).toContain("Há 1 gravação no aparelho");
     await clicar($("[data-confirmar-nao]"));
     expect(signOut).not.toHaveBeenCalled();
     await clicar($("[data-trava-sair]"));

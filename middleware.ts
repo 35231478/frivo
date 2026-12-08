@@ -4,7 +4,7 @@ import type { NextFetchEvent, NextRequest } from "next/server";
 import { authConfig } from "@/auth.config";
 import { destinoSemPermissao, portaoBarra } from "@/lib/permissoes";
 import { apagarCookiesDaSessao, loginAposEncerrar, semCookieDaSessao } from "@/lib/acesso/cookie-sessao";
-import { destinoModoTecnico, emModoTecnico } from "@/lib/tecnico/modo";
+import { destinoModoTecnicoComRetorno, emModoTecnico } from "@/lib/tecnico/modo";
 import { ROTA_INICIO } from "@/lib/inicio/rota";
 import { MSG_SESSAO_EXPIRADA_API, semSessao } from "@/lib/acesso/sem-sessao";
 import { MENSAGEM_TROCA_PENDENTE, decisaoDaTroca, trocaPendente } from "@/lib/acesso/troca-obrigatoria";
@@ -62,6 +62,17 @@ const rotasPublicas = [
 // Públicas por caminho EXATO: a home de vendas ("/" como prefixo liberaria o sistema inteiro).
 const rotasPublicasExatas = ["/"];
 
+/**
+ * Todo redirecionamento daqui depende do COOKIE da sessão (logado ou não, técnico ou não, com acesso ou não): não pode
+ * ficar guardado. O Safari (WebKit, o do iPhone) reaproveitava o 307 de um endereço: quem ganhou acesso depois do
+ * login era levado de volta pelo redirecionamento antigo mesmo com o cookie já regravado.
+ */
+function redirecionar(url: URL): NextResponse {
+  const res = NextResponse.redirect(url);
+  res.headers.set("Cache-Control", "no-store");
+  return res;
+}
+
 const portao = auth(function middleware(req: NextRequest & { auth: any }) {
   const { pathname } = req.nextUrl;
 
@@ -74,14 +85,14 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
     const loginUrl = new URL("/login", req.url);
     loginUrl.searchParams.set("callbackUrl", pathname);
     if (sem.motivo) loginUrl.searchParams.set("motivo", sem.motivo);
-    return NextResponse.redirect(loginUrl);
+    return redirecionar(loginUrl);
   }
 
   // Quem já está logado não vê o login nem a home de vendas: vai direto para o trabalho (o login aberto
   // por /sessao-encerrada nem chega aqui: ver o export abaixo). A tela inicial (empresa + preferência da
   // pessoa) é decidida no servidor, em /inicio (lib/inicio) — o Edge não lê o banco.
   if (req.auth && (pathname === "/login" || pathname === "/")) {
-    return NextResponse.redirect(new URL(ROTA_INICIO, req.url));
+    return redirecionar(new URL(ROTA_INICIO, req.url));
   }
 
   // Troca de senha no 1º acesso: com a senha definida por outra pessoa e ainda não trocada, só a tela
@@ -89,7 +100,7 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
   if (req.auth && !ehRotaPublica) {
     const troca = decisaoDaTroca(pathname, req.auth.user);
     if (troca?.tipo === "api") return NextResponse.json({ erro: MENSAGEM_TROCA_PENDENTE }, { status: 403 });
-    if (troca) return NextResponse.redirect(new URL(troca.destino, req.url));
+    if (troca) return redirecionar(new URL(troca.destino, req.url));
     // Troca pendente num caminho liberado (a tela ou a rota da troca): nada mais decide aqui. O modo
     // técnico mandaria a tela de troca para o app, e o app de volta para a troca (ciclo).
     if (trocaPendente(req.auth.user)) return NextResponse.next();
@@ -98,8 +109,10 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
   // Modo técnico: o técnico puro fica no app de campo (Meu dia · Agenda · Perfil); o resto do
   // sistema leva para "Meu dia" (link antigo de execução abre a mesma atividade no app)
   if (req.auth && !ehRotaPublica && emModoTecnico(req.auth.user)) {
-    const destino = destinoModoTecnico(pathname);
-    if (destino) return NextResponse.redirect(new URL(destino, req.url));
+    // O endereço pedido vai junto (`de`): se o acesso ao escritório foi concedido depois do login, o cookie daqui
+    // ainda é o antigo — o app confere a sessão de agora e devolve a pessoa ao endereço (como /sem-permissao)
+    const destino = destinoModoTecnicoComRetorno(pathname, req.nextUrl.search);
+    if (destino) return redirecionar(new URL(destino, req.url));
   }
 
   // Controle de acesso por perfil: se a rota exige um módulo e o usuário não pode entrar nele
@@ -111,7 +124,7 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
   if (req.auth && !ehRotaPublica) {
     const user = req.auth.user;
     if (portaoBarra(pathname, user?.permissoes, user?.role)) {
-      return NextResponse.redirect(new URL(destinoSemPermissao(pathname), req.url));
+      return redirecionar(new URL(destinoSemPermissao(pathname), req.url));
     }
   }
 

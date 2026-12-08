@@ -387,14 +387,21 @@ describe("enviar", () => {
     await act(async () => { await motor.aguardar(); });
     await esperarAte(() => balao("Chego em dez")?.getAttribute("data-estado") === "enviada", "reenviada na OS-2");
     expect(enviadas.filter((o) => o.tipo === "comentario" && o.dados.texto === "Chego em dez minutos.").map((o) => o.atividadeId)).toEqual(["aA", "aB"]);
+    // g4-09: descartar pergunta antes; "Voltar" mantém a mensagem (e a fila)
+    const pergunta = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     await clicar(balao("Mensagem errada")!.querySelector("[data-descartar]"));
+    expect(pergunta).toHaveBeenCalledWith("Ela não chegou ao escritório.");
+    expect(balao("Mensagem errada")?.getAttribute("data-estado")).toBe("falhou");
+    expect((await comentariosNaFila()).some((o) => o.dados.texto === "Mensagem errada.")).toBe(true);
+    await clicar(balao("Mensagem errada")!.querySelector("[data-descartar]"));
+    pergunta.mockRestore();
     await esperarAte(() => !balao("Mensagem errada"), "descartada");
     expect((await comentariosNaFila()).some((o) => o.dados.texto === "Mensagem errada.")).toBe(false);
   });
 });
 
 describe("a recusa da OS que não é dele (o print do Zé em Perfil › Sincronização)", () => {
-  it("o porquê no balão; a mensagem recusada NÃO segura o serviço da OS; Perfil: \"Não enviadas\", \"Mensagem do chat · OS · começo\"", async () => {
+  it("o porquê no balão; a mensagem recusada NÃO segura o serviço da OS; Perfil: \"Não enviadas\", \"Mensagem do chat — OS\" e o começo", async () => {
     await abrirVistas("/tecnico?ver=chat");
     await esperarAte(() => marcada().length === 1, "seletor");
     recusar = "Esta atividade não está atribuída a você. Fale com o escritório."; recusarStatus = 403;
@@ -403,7 +410,7 @@ describe("a recusa da OS que não é dele (o print do Zé em Perfil › Sincroni
     await esperarAte(() => balao("Opa, chego")?.getAttribute("data-estado") === "falhou", "falhou");
     const b = balao("Opa, chego")!;
     // (d) o motivo ali mesmo, sem "você", e as três saídas
-    expect(texto(b.querySelector("[data-motivo-recusa]"))).toBe("Esta OS não está atribuída a este técnico. Envie sem OS ou troque a OS.");
+    expect(texto(b.querySelector("[data-motivo-recusa]"))).toBe("Esta OS não é sua.");
     expect(["[data-enviar-sem-os]", "[data-trocar-os]", "[data-descartar]"].map((s) => !!b.querySelector(s))).toEqual([true, true, true]);
     // a OS da mensagem fica guardada no aparelho (para dizer qual é), mas NÃO sobe (o servidor recusa campo a mais)
     expect((await comentariosNaFila())[0]).toMatchObject({ osNumero: "OS-1", estado: "erro" });
@@ -428,12 +435,14 @@ describe("a recusa da OS que não é dele (o print do Zé em Perfil › Sincroni
     const painel = $("[data-recusadas]")!;
     // (a) ninguém do escritório recusou: foi regra do sistema
     expect(texto(painel.querySelector("[data-titulo-recusadas]"))).toBe("Não enviadas");
-    expect(texto(painel)).toContain("O sistema não aceitou estas gravações.");
+    expect(texto(painel)).toContain("Não aceitas pelo sistema."); // g4-32: curto
     expect(texto(painel)).not.toMatch(/pelo escritório/i);
     // (b) qual mensagem é
     const item = painel.querySelector("[data-recusada='comentario']")!;
-    expect(texto(item.querySelector("[data-rotulo-recusada]"))).toBe("Mensagem do chat · OS-1 · “Opa, chego às dez com a escada.”");
-    expect(texto(item.querySelector("[data-motivo-recusada]"))).toBe("Esta OS não está atribuída a este técnico. Envie sem OS ou troque a OS.");
+    // g4-12: duas linhas, sem a corrente com "·"
+    expect(texto(item.querySelector("[data-rotulo-recusada]"))).toBe("Mensagem do chat — OS-1");
+    expect(texto(item.querySelector("[data-trecho-recusada]"))).toBe("“Opa, chego às dez com a escada.”");
+    expect(texto(item.querySelector("[data-motivo-recusada]"))).toBe("Esta OS não é sua.");
     // (c) nada de "as próximas esperam esta", nem "Descartar todas desta OS"
     expect(texto(item)).not.toContain("esperam esta");
     expect(item.querySelector("[data-descartar-da-os]")).toBeNull();
