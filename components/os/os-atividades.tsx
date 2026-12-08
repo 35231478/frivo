@@ -21,6 +21,7 @@ import { InputData } from "@/components/ui/input-data";
 import { ConcluirSemEquipamento } from "@/components/os/concluir-sem-equipamento";
 import { atividadeEncerrada, chaveDiaCivil, situacaoPrazo, textoPrazo } from "@/lib/os/prazos";
 import { InputDataHora, MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
+import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { numerarVisitas } from "@/lib/os/visitas";
 import { observacaoCurta, ordenarParaPainel } from "@/lib/os/painel-atividades";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
@@ -60,6 +61,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   atendimento?: (a: any) => ReactNode;
 }) {
   const [atividades, setAtividades] = useState(iniciais);
+  // Agenda (anotação do Edione, 07/12): o dia escolhido já traz a hora padrão da empresa
+  const horaPadrao = useHoraPadraoAgenda();
   const [expandido, setExpandido] = useState<Set<string>>(() =>
     new Set(atendimento ? iniciais.filter((a: any) => a.status === "EM_ANDAMENTO" || a.status === "CONCLUIDA").map((a: any) => a.id) : []));
   const [mostraForm, setMostraForm] = useState(false);
@@ -235,7 +238,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       </FormField>
       <FormGrid>
         <FormField label="Data/hora agendada">
-          <InputDataHora value={form.dataAgendada} onChange={(iso) => setForm((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada"
+          <InputDataHora value={form.dataAgendada} onChange={(iso) => setForm((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada" horaPadrao={horaPadrao}
             onProblema={(p) => { setHoraRuimNova(p); if (!p) setErroForm((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
         </FormField>
         <FormField label="Prazo da atividade" hint="Até quando deve estar pronta">
@@ -445,7 +448,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
           </FormField>
           <FormGrid>
             <FormField label="Data/hora agendada">
-              <InputDataHora value={formEdicao.dataAgendada} onChange={(iso) => setFormEdicao((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada"
+              <InputDataHora value={formEdicao.dataAgendada} onChange={(iso) => setFormEdicao((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada" horaPadrao={horaPadrao}
                 onProblema={(p) => { setHoraRuimEdicao(p); if (!p) setErroModal((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
             </FormField>
             <FormField label="Prazo da atividade" hint="Até quando deve estar pronta">
