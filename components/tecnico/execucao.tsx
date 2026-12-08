@@ -14,6 +14,7 @@ import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { BotaoFoto, Miniatura, ObservacaoVoz } from "@/components/tecnico/captura";
 import { irPara, useAtividade, useRestaurarRolagem, useTecnico, voltarPara } from "@/components/tecnico/contexto";
+import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
 import type { AbrirCadastro } from "@/components/tecnico/leitor-etiqueta";
@@ -200,7 +201,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const comissoes = useMemo(() => comissoesDaTela(x.equipamentos, r.comissao), [x.equipamentos, r.comissao]);
   const c = r.cartao;
   const atividadeId = x.atividade.id;
-  const { motor, config } = useTecnico();
+  const { motor, config, usuario } = useTecnico();
   const agora = useAgora(); // o selo de prazo é calculado na hora (o retrato fica guardado no aparelho)
   // Antes do "Cheguei", tudo é só leitura (a execução abre com ele)
   const so = x.bloqueada || previa;
@@ -214,7 +215,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // Retrato antigo (guardado no aparelho antes desta versão) não traz `modulos`: tudo ligado
   const temEquipamentos = r.modulos?.equipamentos !== false;
   const temQr = r.modulos?.qrcodes !== false;
-  const podeCadastrar = !so && config.cadastrarEquipamento && !!r.cadastro;
+  // P-05: e o perfil com "Equipamentos › Criar" (sem ela, o cadastro em campo some)
+  const podeCadastrar = !so && cadastroNoAparelho(config, usuario) && !!r.cadastro;
   const [adicional, setAdicional] = useState<AdicionalTela | "novo" | null>(null);
   const [concluir, setConcluir] = useState(false);
   // As abas da OS (a aberta volta a mesma ao sair do equipamento) e a busca das OS grandes
