@@ -49,5 +49,6 @@ A troca entra junto com o PR de cada grupo de telas. Menu, layout e componentes 
 | Painel, agenda e obras | No PR do grupo |
 | Estoque, veículos e ocorrências | No PR do grupo |
 | Colaboradores e equipes | No PR do grupo |
-| Menu e layout ("Dashboard", "Calendário", "Projetos") | Pedido à sessão Configurações |
+| Menu, navegação do celular, trilha, módulos, permissões, tela inicial e numeração | Feito pela sessão Configurações (`tests/unit/vocabulario-unico.test.ts`) |
+| Componentes comuns (`components/ui`: texto padrão de inativar e do seletor com cadastro rápido) | Pedido à sessão Configurações |
 | App do colaborador | Pedido à sessão do app |

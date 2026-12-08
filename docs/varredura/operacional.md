@@ -1012,7 +1012,7 @@ Cada proposta diz o que muda para quem usa. Nenhuma tem código; esperam a decis
 
 | Pedido | Onde | Origem |
 |---|---|---|
-| Menu e trilha com o vocabulário aprovado (`docs/vocabulario.md`): "Obra" no lugar de "Projetos", "Agenda" no lugar de "Calendário", "Painel" no lugar de "Dashboard" | `components/layout/sidebar.tsx`, `mobile-bottom-nav.tsx`, `header.tsx` | GER-01, GER-02, 5.1 |
+| Menu e trilha com o vocabulário aprovado (`docs/vocabulario.md`): "Obras", "Agenda", "Painel". Feito pela sessão Configurações em 08/12 | `components/layout/sidebar.tsx`, `mobile-bottom-nav.tsx`, `header.tsx` | GER-01, GER-02, 5.1 |
 | Componentes comuns com o vocabulário: "Inativar" só para tirar das listas; o texto padrão de `InativarRegistro` e de `select-cadastro-rapido` segue o termo de cada tela | `components/ui` | 5.1 |
 | App do colaborador com o vocabulário (Local, Remover, Fluido refrigerante), na sessão do app | `app/(tecnico)`, `lib/tecnico` | 5.1 |
 | Variante do `PageHeader` sem "voltar", com contador e selo | `components/ui/page-header.tsx` | GER-03, VIS-01, CM-02, ES-11 |
