@@ -48,21 +48,21 @@
 | PC-15 | Baixa | Documentos | "Contrato CT-41 vence em 12 dia(s)." | #600 |
 | PC-16 | Média | Documentos, Relatórios | A linha mostra "REL-906 · Relatório de Manutenção / novembro/2026", sem o serviço e o local. Não há filtro, e a lista para em 100 sem aviso. | #600 |
 | PC-17 | Média | Agenda | Cada visita traz o técnico com todas as especialidades, separadas por travessão. A atrasada diz "era 12/11 — a reagendar". É texto demais para quem quer saber quando o técnico vem. | #600 |
-| PC-18 | Média | Agenda e Início | "Próximas visitas" é uma lista no Início (só visitas programadas, com hora) e outra na Agenda (mistura chamados, deixa de fora a visita em execução, sem hora). | Proposta do painel |
+| PC-18 | Média | Agenda e Início | "Próximas visitas" é uma lista no Início (só visitas programadas, com hora) e outra na Agenda (mistura chamados, deixa de fora a visita em execução, sem hora). | #607 (proposta) |
 | PC-19 | Média | Agenda e Documentos | Cliente com três locais: não há filtro de local. | #600 |
 | PC-20 | Baixa | Faturas | O portal chama de Fatura, mas o botão diz "Aprovar esta medição" e "Aprovar medição". | #600 |
 | PC-21 | Média | Definir senha (link do e-mail) | Abrir `/portal/definir-senha` com link vencido ou inválido: o formulário aparece e o erro só vem depois de digitar e enviar as duas senhas. | #605 |
 | PC-22 | Baixa | Convite (mensagem do escritório) | A mensagem de acesso começa com "Prezado(a)". | #605 |
 | PC-23 | Baixa | Escritório, ficha do cliente, aba Portal | O mesmo contato aparece como "Aguardando 1º acesso" por fora e "Acesso ativo" por dentro. O último acesso não aparece. | #605 |
 | PC-24 | Baixa | Agenda | As listas param em 50 (próximas e atrasadas) e 30 (histórico) sem aviso. | #600 |
-| PC-25 | Baixa | Início | O subtítulo repete o nome do cliente, que já está no topo. | Proposta do painel |
+| PC-25 | Baixa | Início | O subtítulo repete o nome do cliente, que já está no topo. | #607 (proposta) |
 | PC-26 | Média | Equipamentos | Filtrar por local e pesquisar, abrir um equipamento e voltar: os filtros somem. | #583 |
 
 ## 2. Observações (sem correção aqui)
 
 - **O1:** a página pública de confirmação do serviço mostra a marca Frivo no topo. A página pública é de outra sessão.
-- **O2:** não existe tela de Avisos no portal. Os avisos saem por e-mail e WhatsApp, pela preferência de cada contato (Ordens, Orçamentos, Financeiro), e não por local. O "A caminho" do técnico aparece na linha do tempo do chamado. Fica para a proposta de acessos por local.
-- **O3:** o contato só com "Abrir chamados" continua vendo as confirmações de serviço pendentes do cliente inteiro. É de propósito: quando a empresa exige a confirmação antes de um chamado novo, a trava vale para o cliente todo, e esconder a pendência deixaria a pessoa travada sem saber por quê. A proposta de acessos por local decide isso.
+- **O2:** não existe tela de Avisos no portal. Os avisos saem por e-mail e WhatsApp, pela preferência de cada contato (Ordens, Orçamentos, Financeiro), e não por local. O "A caminho" do técnico aparece na linha do tempo do chamado. Desenho no #607, item (g).
+- **O3:** o contato só com "Abrir chamados" continua vendo as confirmações de serviço pendentes do cliente inteiro. É de propósito: quando a empresa exige a confirmação antes de um chamado novo, a trava vale para o cliente todo, e esconder a pendência deixaria a pessoa travada sem saber por quê. O #607, item (g), propõe que o Usuário de local veja só as do local dele.
 - **O4:** os chamados abertos antes da correção do PC-01 continuam sem local (no banco de teste, CHM-2 e CHM-4). Não há UPDATE: o escritório completa na OS, se quiser.
 
 ## 3. O que foi conferido e está certo
