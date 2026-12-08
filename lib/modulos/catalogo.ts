@@ -77,13 +77,13 @@ export interface ModuloCatalogo {
 
 const NUCLEO: ModuloCatalogo[] = [
   {
-    id: "dashboard", nome: "Dashboard", icone: "LayoutDashboard", categoria: "operacao", nucleo: true,
+    id: "dashboard", nome: "Painel", icone: "LayoutDashboard", categoria: "operacao", nucleo: true,
     descricao: "A visão do dia da empresa.",
     rotas: ["/dashboard"], permissoes: [["dashboard"]],
   },
   {
     id: "clientes", nome: "Clientes", icone: "Users", categoria: "operacao", nucleo: true,
-    descricao: "A carteira de clientes, unidades e contatos — tudo no sistema se pendura nela.",
+    descricao: "A carteira de clientes, locais e contatos — tudo no sistema se pendura nela.",
     rotas: ["/clientes", "/arts"], permissoes: [["clientes"]],
   },
   {
@@ -92,7 +92,7 @@ const NUCLEO: ModuloCatalogo[] = [
     rotas: ["/ordens", "/prazos", "/conversas"], permissoes: [["ordens"]],
   },
   {
-    id: "calendario", nome: "Calendário", icone: "CalendarDays", categoria: "operacao", nucleo: true,
+    id: "calendario", nome: "Agenda", icone: "CalendarDays", categoria: "operacao", nucleo: true,
     descricao: "A agenda das atividades da OS — não é um módulo à parte, é a OS no tempo.",
     rotas: ["/calendario"], permissoes: [["calendario"]],
   },
@@ -168,8 +168,8 @@ const OPCIONAIS: ModuloCatalogo[] = [
     rotas: ["/estoque", "/api/estoque"], permissoes: [["estoque"]],
   },
   {
-    id: "projetos", nome: "Projetos / obras", icone: "Building2", categoria: "operacao", gateAtivo: true,
-    descricao: "A obra com etapas, OS geradas no calendário, avanço físico e documentos.",
+    id: "projetos", nome: "Obras", icone: "Building2", categoria: "operacao", gateAtivo: true,
+    descricao: "A obra com etapas, OS geradas na agenda, avanço físico e documentos.",
     aoDesligar: "As obras e o que foi lançado nelas ficam guardados e voltam ao religar.",
     rotas: ["/projetos", "/api/projetos"], permissoes: [["projetos"]],
   },

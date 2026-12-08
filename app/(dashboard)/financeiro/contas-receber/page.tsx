@@ -40,7 +40,7 @@ export default async function ContasReceberPage({
   // FIN-23: marcar as vencidas não segura mais a leitura (ia antes, em fila). A lista, os cards e os filtros já
   // tratam a A_RECEBER de vencimento passado como vencida (condStatusVisualReceber, statusVisualReceber); a marca
   // no banco é para as outras telas. PREVISTO não vira ATRASADO (C6/F5): regra única em marcarContasReceberVencidas.
-  const [, total, somaFiltrada, abertoAgg, aggCards, clientes, categorias, integracao] = await Promise.all([
+  const [, total, somaFiltrada, abertoAgg, aggCards, clientes, categorias, integracao, empresa] = await Promise.all([
     marcarContasReceberVencidas(empresaId),
     prisma.contaReceber.count({ where }),
     // A renegociada não soma de novo (o saldo dela está nas cobranças da renegociação, que estão na lista)
@@ -55,6 +55,8 @@ export default async function ContasReceberPage({
     // o SeletorCadastro só oferece as ativas para nova escolha
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
     prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
+    // Quem cobra e a chave PIX, na mensagem de cobrança pelo WhatsApp
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } }),
   ]);
 
   const pagina = paginaValida(paginaPedida, porPagina, total);
@@ -142,6 +144,7 @@ export default async function ContasReceberPage({
       clientes={clientes.map((c) => ({ id: c.id, nome: c.nomeFantasia ?? c.nome }))}
       categorias={categorias}
       interAtivo={!!integracao?.ativo}
+      remetente={empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave } : undefined}
       resumo={resumo}
       total={total}
       totalFiltrado={Number(somaFiltrada._sum.valor ?? 0)}

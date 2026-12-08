@@ -577,7 +577,7 @@ describe("a etiqueta e a execução da OS", () => {
     await esperarAte(() => !!$("[data-abrir-comentarios]"), "ícone");
     await clicar($("[data-abrir-comentarios]"));
     await esperarAte(() => !!$("[data-abrir-chat]"), "link");
-    expect(texto($("[data-abrir-chat]"))).toBe("Abrir no Chat");
+    expect(texto($("[data-abrir-chat]"))).toBe("Abrir o Chat"); // g2-56: abre a conversa com o escritório, não uma desta OS
     expect($("[data-abrir-chat]")!.className).toContain("touch-target");
     await clicar($("[data-abrir-chat]"));
     // varredura do chat: a conversa, mesmo com a lista; A29: com a atividade de origem (a OS dela já vem escolhida)

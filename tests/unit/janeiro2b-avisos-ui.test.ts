@@ -121,9 +121,9 @@ describe("D9: Saiu do seu dia", () => {
     banco.dados.set("saiuDoDia", { dia: "2027-01-10", itens: [s("a9", "OS-2609", "outro-tecnico")] });
     await montar(createElement(FaixasSaiuDoDia, { hoje: "2027-01-10", novas: [s("a2", "OS-2602", "cancelada"), s("a3", "OS-2603", "reagendada", "2027-01-12")] }));
     expect($$("[data-saida]").map((e) => e.textContent)).toEqual([
-      "Saiu do seu dia: OS-2609 (passou para outro técnico) Entendi",
-      "Saiu do seu dia: OS-2602 (cancelada pelo escritório) Entendi",
-      "Saiu do seu dia: OS-2603 (reagendada pelo escritório para 12/01) Entendi",
+      "OS-2609 passou para outro técnico Entendi",
+      "OS-2602 cancelada Entendi",
+      "OS-2603 reagendada para 12/01 Entendi",
     ]);
     expect($$("[data-entendi-saida]").every((b) => b.className.includes("min-h-[44px]"))).toBe(true);
     await clicar($("[data-saida='a2'] [data-entendi-saida]"));
@@ -145,9 +145,15 @@ describe("D11: o outro aparelho tem gravação sem enviar", () => {
     const { AvisoOutroAparelho } = await import("@/components/tecnico/saiu-do-dia");
     const o1 = { pendentes: 3, em: "2027-01-10T13:42:00.000Z", umAparelho: true };
     await montar(createElement(AvisoOutroAparelho, { outro: o1 }));
-    expect($("[data-outro-aparelho]")!.textContent).toContain("O outro aparelho tem 3 gravações que ainda não subiram");
-    expect($("[data-outro-aparelho]")!.textContent).toContain("este aparelho sai");
+    // Varredura g1-57: aviso neutro e curto; quando e "este aparelho sai" no (i)
+    expect($("[data-texto-outro-aparelho]")!.textContent!.trim()).toBe("3 gravações ficaram no outro aparelho. Entre no app nele com sinal.");
+    const dica = $("[data-outro-aparelho] [data-dica]")!;
+    expect(dica.getAttribute("aria-label")).toBe("Ajuda: Outro aparelho");
+    expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent)
+      .toMatch(/^Última notícia dele: (hoje|10\/01) às 10:42\. Com sinal, ele envia sozinho\. Ao entrar lá, este aparelho sai\.$/);
     expect($("[data-outro-aparelho]")!.getAttribute("role")).toBe("alert");
+    expect($("[data-outro-aparelho]")!.className).toContain("bg-surface-alt");
+    expect($("[data-outro-aparelho] svg.lucide-smartphone")).toBeNull();
     await clicar($("[data-entendi-outro-aparelho]"));
     expect($("[data-outro-aparelho]")).toBeNull();
     await desmontar();
@@ -155,7 +161,7 @@ describe("D11: o outro aparelho tem gravação sem enviar", () => {
     expect($("[data-outro-aparelho]")).toBeNull();
     await desmontar();
     await montar(createElement(AvisoOutroAparelho, { outro: { ...o1, pendentes: 1, em: "2027-01-10T15:00:00.000Z" } }));
-    expect($("[data-outro-aparelho]")!.textContent).toContain("1 gravação que ainda não subiu");
+    expect($("[data-texto-outro-aparelho]")!.textContent!.trim()).toBe("1 gravação ficou no outro aparelho. Entre no app nele com sinal.");
     await desmontar();
     await montar(createElement(AvisoOutroAparelho, { outro: null }));
     expect($("[data-outro-aparelho]")).toBeNull();

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { fotoDoColaborador } from "@/lib/colaborador/foto-server";
 import { respostaFoto } from "@/lib/anexos-server";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 
@@ -16,8 +16,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
 
-  const t = await prisma.tecnico.findFirst({ where: { id, empresaId }, select: { avatar: true } });
-  const foto = t?.avatar;
+  // A da ficha ou, sem ela, a foto de perfil do login com o mesmo e-mail (lib/colaborador/foto-server)
+  const foto = await fotoDoColaborador(empresaId, id);
   if (!foto) return NextResponse.json({ erro: "Sem foto" }, { status: 404 });
 
   // O tipo sai dos BYTES e só imagem é servida (nosniff + sandbox); valor antigo

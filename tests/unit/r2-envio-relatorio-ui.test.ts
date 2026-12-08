@@ -70,7 +70,7 @@ describe("Configurações › Envio do relatório", () => {
     await tela();
     expect(($('[data-modo="CONFERIR"] input') as HTMLInputElement).checked).toBe(true);
     expect($('[data-modo="CONFERIR"]')!.textContent).toContain("(padrão)");
-    expect($$("[data-campo]").map((b) => b.textContent)).toEqual(["Contato", "Serviço", "Equipamentos", "Localização", "OS", "Link", "Empresa"]);
+    expect($$("[data-campo]").map((b) => b.textContent)).toEqual(["Contato", "Serviço", "Equipamentos", "Local", "OS", "Link", "Empresa"]);
     expect($("[data-previa-mensagem]")!.textContent).toContain("Olá, Mariana.");
     expect($("[data-previa-mensagem]")!.textContent).toContain("https://exemplo.com.br/r/aB3dE5fG7hJ9");
     await clicar($('[data-modo="AUTOMATICO"] input'));

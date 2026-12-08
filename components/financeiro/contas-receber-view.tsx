@@ -94,13 +94,15 @@ export function ContasReceberView(props: PropsReceber) {
 interface PropsReceber {
   contas: ContaView[]; clientes: Opcao[]; categorias: { id: string; nome: string; cor: string; ativo: boolean }[];
   interAtivo: boolean; resumo: ResumoReceber; total: number; totalFiltrado: number;
+  /** Quem cobra e a chave PIX: vão na mensagem de cobrança */
+  remetente?: { empresa: string; pix: string | null };
   /** O que falta receber no filtro (abertas, pelo saldo) */
   abertoFiltrado?: number;
   pagina: number; porPagina: number; filtros: FiltrosReceber; periodo: PeriodoTela;
 }
 
 function ContasReceberCorpo({
-  contas, clientes, categorias, interAtivo, resumo, total, totalFiltrado, abertoFiltrado, pagina, porPagina, filtros, periodo,
+  contas, clientes, categorias, interAtivo, remetente, resumo, total, totalFiltrado, abertoFiltrado, pagina, porPagina, filtros, periodo,
 }: PropsReceber) {
   const { pode } = usePermissoes();
   const podeCobrar = pode("financeiro", "contasReceber");
@@ -110,7 +112,7 @@ function ContasReceberCorpo({
   const [detalheId, setDetalheId] = useState<string | null>(filtros.conta || null);
   const fecharDetalhe = () => { setDetalheId(null); if (filtros.conta) navegar({ conta: null }); };
   const acoes = (c: ContaView) => (
-    <ContaReceberAcoes conta={{ ...c, interAtivo }} categorias={categorias} onDetalhes={() => setDetalheId(c.id)} />
+    <ContaReceberAcoes conta={{ ...c, interAtivo, remetente }} categorias={categorias} onDetalhes={() => setDetalheId(c.id)} />
   );
   // Seleção de linhas (caixa em toda cobrança): pinta a linha, soma no painel do rodapé e abre a barra
   // flutuante — "Ações em lote" (quem pode cobrar) e, para quem tem Financeiro › Perdas, "Renegociar"

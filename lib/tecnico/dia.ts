@@ -216,6 +216,25 @@ export async function agenda(empresaId: string, tecnicoId: string, dias = 14, ag
   return [...porDia.keys()].sort().map((dia) => ({ dia, atividades: ordenarDoDia(porDia.get(dia)!) }));
 }
 
+/**
+ * Varredura g1-13 (07/12): as "Começadas antes" da Agenda — em andamento, marcadas para antes de hoje ou sem data (as
+ * mesmas do grupo do Meu dia que a Agenda não mostra em nenhum dia; a marcada para um dia da Agenda já está nele).
+ */
+export async function comecadasAntes(empresaId: string, tecnicoId: string, agora = new Date()) {
+  const atividades = await prisma.atividadeOs.findMany({
+    where: {
+      AND: [
+        { empresaId, ...ATIVA_NO_APP, status: "EM_ANDAMENTO" },
+        atividadesDoTecnico(tecnicoId),
+        { OR: [{ dataAgendada: { lt: inicioHojeBR(agora) } }, { dataAgendada: null }] },
+      ],
+    },
+    select: SELECT_CARTAO,
+    take: 100,
+  });
+  return ordenarDoDia(await comAvisosDeHoje(await cartoesDe(atividades), agora));
+}
+
 /** O cartão de UMA atividade (cabeçalho da execução no app). */
 export async function cartaoDaAtividade(empresaId: string, atividadeId: string, filtro: Prisma.AtividadeOsWhereInput = {}) {
   const a = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId, ...filtro }, select: SELECT_CARTAO });

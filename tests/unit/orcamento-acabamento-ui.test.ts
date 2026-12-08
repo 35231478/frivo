@@ -164,7 +164,7 @@ describe("documento: planilha, total, Para: e dados para pagamento", () => {
       return d;
     };
     let d = render({ ...cliente, email: "geral@hsc.com.br", endereco: "Rua A", numero: "10", cidade: "BH", estado: "MG" });
-    expect([...d.querySelectorAll("[data-para] dt")].map((dt) => dt.textContent)).toEqual(["Contato", "Endereço"]);
+    expect([...d.querySelectorAll("[data-para] dt")].map((dt) => dt.textContent)).toEqual(["Contato", "Local"]);
     expect(d.querySelector("[data-para-ac]")).toBeNull();
     d = render({ nome: "Fulano", cpfCnpj: "12345678909" });
     expect(d.querySelector("[data-para] dl")).toBeNull();

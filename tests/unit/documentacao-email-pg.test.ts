@@ -106,9 +106,10 @@ describe.skipIf(!URL_PG)("E-mail da documentação da equipe (envio real, Resend
     expect(resend.enviados[0].replyTo).toBe("atendimento@climatotal.com");
   });
 
-  it("quem não passa \"responder para\" continua como antes (os outros envios da casa)", async () => {
+  it("quem não passa \"responder para\": a resposta vai para o e-mail da empresa, nunca para o remetente do sistema (Varredura EML-02)", async () => {
     await enviarEmail("e1", { tipo: "DOCUMENTACAO_EQUIPE", para: "rh@shopping.com", variaveis: VARIAVEIS });
-    expect(resend.enviados[0].replyTo).toBeUndefined();
+    const empresa = await prisma.empresa.findUnique({ where: { id: "e1" }, select: { email: true } });
+    expect(resend.enviados[0].replyTo).toBe(empresa?.email ?? undefined);
   });
 
   it("o corpo é editável por empresa: o modelo salvo substitui o padrão", async () => {

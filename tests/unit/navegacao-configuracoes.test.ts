@@ -31,10 +31,10 @@ const raiz = path.join(__dirname, "../../app/(dashboard)");
 const arquivoDaRota = (href: string) => path.join(raiz, href.split("#")[0], "page.tsx");
 const cartoes = SECOES_CONFIGURACOES.flatMap((s) => s.subgrupos.flatMap((g) => g.itens));
 
-/** Os itens que Configurações já tinha (nenhum pode sumir) */
+/** Os itens que Configurações já tinha (nenhum pode sumir; Termos de referência saiu por decisão de 07/12) */
 const ANTES = [
   "/configuracoes/tipos-os", "/configuracoes/tipos-equipamento", "/configuracoes/formularios", "/configuracoes/servicos",
-  "/configuracoes/produtos", "/configuracoes/tabelas-preco", "/configuracoes/termos", "/configuracoes/prazos",
+  "/configuracoes/produtos", "/configuracoes/tabelas-preco", "/configuracoes/prazos",
   "/configuracoes/financeiro/categorias", "/configuracoes/perfis", "/configuracoes/usuarios",
   "/configuracoes/cargos", "/configuracoes/email", "/configuracoes/portal", "/configuracoes/qr-code",
   "/configuracoes/impressao-os", "/configuracoes/financeiro/centros-custo", "/configuracoes/categorias-produto", "/configuracoes/kits-material",
@@ -57,7 +57,7 @@ describe("estrutura: 3 abas com cartões; cada item tem id, tela e a rota antiga
     const sub = (id: string) => SECOES_CONFIGURACOES.find((s) => s.id === id)!.subgrupos.map((g) => [g.titulo, g.itens.map((i) => i.label)]);
     expect(sub("operacionais")).toEqual([
       ["Ordens de serviço", ["Tipos de OS", "Formulários", "Motivos de pausa", "Etapas com prazo", "Impressão da OS", "Envio do relatório", "Ocorrências", "Horário comercial"]], // R2: Envio do relatório; A34: Ocorrências
-      ["Comercial", ["Orçamentos e propostas", "Comissões", "Termos de referência"]], // COM-1: o card das regras de comissão; termos ao lado da proposta
+      ["Comercial", ["Orçamentos e propostas", "Comissões"]], // COM-1: o card das regras de comissão; Termos de referência saiu do menu (07/12)
       ["Catálogo", ["Tipos de equipamento", "Serviços", "Produtos", "Categorias de produto", "Kits de material", "Tabelas de preços"]],
     ]);
     // REEMBOLSO: o subgrupo "Despesas de campo" (política e "Quando reembolsar") entra entre Classificação e Integrações
@@ -110,6 +110,8 @@ describe("links antigos continuam levando ao lugar certo", () => {
     expect(await destinoDoRedirect("/configuracoes/financeiras")).toBe("/configuracoes?aba=financeiras");
     expect(await destinoDoRedirect("/configuracoes/conta")).toBe("/configuracoes?aba=conta");
     expect(await destinoDoRedirect("/configuracoes/formularios-por-tipo")).toBe(hrefSecaoConfig("tipos-equipamento"));
+    // Termos de referência saiu do menu (07/12): o link antigo leva à aba onde ficava
+    expect(await destinoDoRedirect("/configuracoes/termos")).toBe("/configuracoes?aba=operacionais");
   });
 
   it("nenhuma rota antiga ficou com tela própria (só redireciona — a tela mora em components/config/telas)", () => {
@@ -203,7 +205,7 @@ describe("menu lateral: Configurações é um item único, sem submenu", () => {
   it("em Configurações o item fica ativo e o menu continua no módulo (sem trocar para outro 'mundo')", async () => {
     const h = await menu(permissoesTotais(), "ADMIN", "/configuracoes");
     expect(h).toMatch(/aria-current="page"[^>]*data-acao="rodape-configuracoes"|data-acao="rodape-configuracoes"[^>]*aria-current="page"/);
-    expect(h).toContain(">Dashboard<"); // o menu do módulo continua (não vira um menu de configurações)
+    expect(h).toContain(">Painel<"); // o menu do módulo continua (não vira um menu de configurações)
   });
 
   it("quem não pode ver nenhuma configuração não vê o item", async () => {

@@ -36,8 +36,8 @@ export interface OpcaoTelaInicial {
 /** O CATÁLOGO das telas que podem abrir primeiro — um lugar só (tela da empresa, Perfil, rota e testes leem daqui). */
 export const OPCOES_TELA_INICIAL: Record<ContextoInicio, readonly OpcaoTelaInicial[]> = {
   escritorio: [
-    { id: "calendario", rotulo: "Calendário", descricao: "A agenda das OS e visitas", rota: "/calendario", permissao: ["calendario", "visualizar"], modulo: "calendario" },
-    { id: "dashboard", rotulo: "Dashboard", descricao: "Os números e os blocos do dia", rota: "/dashboard", modulo: "dashboard" },
+    { id: "calendario", rotulo: "Agenda", descricao: "As OS e visitas no tempo", rota: "/calendario", permissao: ["calendario", "visualizar"], modulo: "calendario" },
+    { id: "dashboard", rotulo: "Painel", descricao: "Os números e os blocos do dia", rota: "/dashboard", modulo: "dashboard" },
     { id: "pendencias", rotulo: "Pendências", descricao: "O que precisa de ação hoje", rota: "/pendencias" },
     { id: "ordens", rotulo: "Ordens de serviço", descricao: "A lista de OS", rota: "/ordens", permissao: ["ordens", "visualizar"], modulo: "ordens" },
     { id: "estoque", rotulo: "Estoque", descricao: "Saldos e extrato do material", rota: "/estoque", permissao: ["estoque", "visualizar"], modulo: "estoque" },

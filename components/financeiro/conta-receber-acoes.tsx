@@ -35,6 +35,7 @@ import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { InputData } from "@/components/ui/input-data";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { Dica } from "@/components/ui/dica";
+import { mensagemCobranca } from "@/lib/financeiro/mensagem-cobranca";
 
 export interface ContaAcoes {
   id: string; numero: string; descricao: string; categoriaId?: string | null; categoria?: string | null; valor: number;
@@ -52,6 +53,8 @@ export interface ContaAcoes {
   /** Status das notas fiscais ligadas (só o status importa para as regras) */
   notas?: { status: string }[];
   interAtivo: boolean;
+  /** Quem cobra e como pagar sem boleto: vão na mensagem de cobrança */
+  remetente?: { empresa: string; pix: string | null };
   boletoStatus: string | null;
   boletoEmitidoEm: string | null;
   boletoVencimento: string | null;
@@ -108,7 +111,11 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes }: {
   const saldo = saldoDaConta(conta);
   const venc = conta.dataVencimento ? formatarData(conta.dataVencimento) : "—";
   // A cobrança é do que falta (a parte já paga não se cobra de novo)
-  const msg = `Prezado(a) ${conta.clienteNome}, lembramos que há uma pendência financeira no valor de ${formatarMoeda(saldo || conta.valor)} com vencimento em ${venc}. Entre em contato para regularização.`;
+  const msg = mensagemCobranca({
+    cliente: conta.clienteNome, descricao: conta.descricao, valor: formatarMoeda(saldo || conta.valor), vencimento: venc,
+    linhaDigitavel: boletoEmitido ? boleto.linhaDigitavel : null, pix: conta.remetente?.pix, empresa: conta.remetente?.empresa,
+    vencida: conta.status === "ATRASADO",
+  });
 
   async function registrarCobranca(canal: "whatsapp" | "email") {
     try { await fetch(`/api/contas-receber/${conta.id}/notificar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal }) }); } catch {}

@@ -29,7 +29,7 @@ Fora daqui: app do técnico, Operacional do escritório, Configurações e os co
 
 ## 1. Resumo
 
-Cerca de 250 achados nos três levantamentos (87 no Financeiro, 68 nos documentos e páginas públicas, 89 no portal e nas mensagens). Aqui estão reunidos em 161 itens, juntando os parecidos, e 38 propostas.
+Cerca de 250 achados nos três levantamentos (87 no Financeiro, 68 nos documentos e páginas públicas, 89 no portal e nas mensagens). Aqui estão reunidos em 161 itens, juntando os parecidos, e 39 propostas (a PROP-E5 entrou com o PR de e-mails).
 
 **Os mais graves:**
 1. **Dinheiro e datas errados para o cliente:**
@@ -804,6 +804,7 @@ Cada proposta diz o que muda para quem usa. Nenhuma tem código; esperam a decis
 - **PROP-E2, modelos e opções sem efeito:** os modelos de lembrete de vencimento, cobrança em atraso e assinatura de contrato aparecem no editor e nada os envia. As opções `notifLembreteVencimento`, `notifCobrancaVencida`, `notifOsAberta`, `notifContratoAssinatura`, `notifMedicaoGerada` e `diasLembreteVencimento` aparecem em Configurações › E-mail e nada as lê. Decidir entre ligar os envios ou tirar modelos e opções. As opções da tela ficam com a sessão Configurações.
 - **PROP-E3, acesso ao portal por e-mail:** e-mail automático "Acesso ao portal do cliente" com o link para criar a senha, em modelo editável. Hoje o acesso vai à mão, por mailto ou WhatsApp, com a senha provisória escrita na mensagem.
 - **PROP-E4, confirmação do chamado:** e-mail "Chamado recebido" com o número quando o cliente abre um chamado pelo portal, pela opção "OS aberta" que já existe.
+- **PROP-E5, uma saudação só:** hoje convivem duas. "Olá, {nome}." nos modelos de e-mail e no aceite; "Prezado(a) {nome}," / "Prezados," no orçamento, no PMOC, no acesso ao portal, no pedido ao fornecedor e nos avisos de pedido de compra. A segunda é uma decisão anterior (despoluição, lote B, e leva I.2: "mensagens ao cliente/fornecedor começam formais"), por isso o PR de e-mails não mexeu nela. Decidir entre manter as duas (formal para documento comercial, "Olá" para aviso) ou uma só; com uma só, o "(a)" sai de todas.
 
 ### 5.5 Página do fornecedor
 - **PROP-F1, nome do documento:** "Solicitação de cotação" para o que vai ao fornecedor sem preço. "Pedido de compra" fica só com o documento do cliente no portal.

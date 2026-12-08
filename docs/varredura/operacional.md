@@ -887,8 +887,8 @@ Fonte: tabela `anotacoes_internas`. Entram nos PRs como decididos.
 | 3 | Lista de clientes: visualização rápida, telefone abre o WhatsApp, CNPJ copia, status financeiro só como aviso de inadimplente, número de OS abre as OS do cliente, "Mostrar inativos" mostra só os inativos | |
 | 3 | Ficha e edição do cliente: "Exige pedido de compra" com Para faturar ou Para executar e faturar; "Reembolsa as despesas de campo" sai da tela (coluna fica); texto do CEP; aba Comunicação e Histórico organizada, entre as últimas, com filtro pela data de agendamento; convite de acesso ao portal no bloco do e-mail de login | |
 | 3 | Localizações: CNPJ com consulta (razão social, fantasia e endereço, sem trocar o nome dado), contato responsável, copiar endereço, compartilhar, abrir no mapa, nome da principal com a razão social | |
-| 3, 4 | "Agrupa adicionais na fatura" e "Boleto único mensal" saem do cliente e vão para o faturamento do contrato | SQL aditivo e UPDATE em arquivo separado; ver seção 4.2 |
-| 3 | Tabela de preços sai do cadastro do cliente e fica só na tela de Tabelas de preços | Ver seção 4.2 |
+| 3 | "Boleto único mensal" sai da tela do cliente (a coluna fica, sem UPDATE); "Agrupa adicionais na fatura" fica no cliente por enquanto | Decidido em 07/12; ver seção 4.2 |
+| 3 | Tabela de preços: a seleção fica no cliente até a tela de Tabelas de preços escolher os clientes | Decidido em 07/12; pedido na seção 6 |
 | 4 | ART cadastrada no contrato e no PMOC, com os dados lidos de um lugar só | Tirar "ARTs" do menu é pedido; uso nos PDFs e no portal é pedido à sessão Relatórios |
 | 5 | Painel sem saudação e sem texto, com indicadores objetivos | |
 | 5 | Agendar exige horário, com sugestão de horário padrão configurável; as OS sem horário ficam no grupo "A definir horário", sem UPDATE | |
@@ -899,15 +899,29 @@ Fonte: tabela `anotacoes_internas`. Entram nos PRs como decididos.
 
 ### 4.2 Conflitos e dependências
 
-- **Usuários na lista de colaboradores:** a lista mostra só o cadastro de colaboradores. Um login sem colaborador já não aparece. Na Termofrio há dois cadastros de colaborador com o nome do Edione: um inativo, com o e-mail do login de administrador, e um ativo, criado em 03/12, com login de técnico e sem cargo. Falta a regra que separa usuário de colaborador.
-- **Boleto único mensal:** nenhuma regra do sistema lê esse campo. Levado ao contrato, seria uma opção que não faz nada. A anotação original sugere retirar.
-- **Agrupa adicionais na fatura:** o faturamento (`lib/faturamento/medicao-contrato-server.ts`, área Financeiro) lê do cliente. Levar ao contrato pede a troca dessa leitura, combinada com a sessão Financeiro.
-- **Tabela de preços:** a tela de Tabelas de preços (Configurações) não escolhe clientes. A seleção sai do cliente só depois que essa tela tiver a escolha.
+- **Usuários na lista de colaboradores (decidido 07/12):** a regra fica como está: a lista mostra só o cadastro de colaboradores, e um login sem colaborador não aparece. Os dois cadastros de colaborador com o nome do Edione são dado dele: o código não esconde nem altera. A decisão de inativar um deles é do Edione.
+- **Boleto único mensal (decidido 07/12):** nenhuma regra lê o campo. Sai só da tela do cliente (PR 3); a coluna fica, sem UPDATE.
+- **Agrupa adicionais na fatura (decidido 07/12):** fica no cliente por enquanto. A troca da leitura no faturamento é combinada com a sessão Financeiro.
+- **Tabela de preços (decidido 07/12):** a seleção fica no cliente até a tela de Tabelas de preços escolher os clientes (pedido à sessão Configurações, seção 6).
 - **Horário padrão da agenda e dias de aviso do veículo:** a coluna e o padrão de fábrica entram aqui; o campo na tela de Configurações é pedido.
+- **Foto do colaborador (PR 2):** a causa não era o avatar. A foto de perfil (Meu perfil e o primeiro acesso do app) é gravada no login, e as telas liam só a foto da ficha do colaborador. A regra agora é uma só (`lib/colaborador/foto-server.ts`): a foto da ficha ou, sem ela, a de perfil do login com o mesmo e-mail na empresa. O avatar compartilhado já mostra a foto quando recebe o endereço. O calendário passa a usar a mesma regra no PR 5.
+- **Duas conferências de material na lista de OS (OS-36):** o filtro novo "Materiais a conferir" (o que o técnico usou, conferido pelo operacional) fica ao lado do "Material de campo a conferir" (o preço do material para a cobrança, PJ4.2). Os dois aparecem só com algo pendente e para quem pode conferir. Juntar os dois continua na proposta 5.2.
+- **Página "Conferir materiais":** continua no endereço de sempre (favoritos e links antigos funcionam) até a sessão Configurações tirar o item do menu (seção 6). A aprovação em lote segue nela.
 
 ## 5. Propostas para aprovar (passo 3, sem código)
 
 Cada proposta diz o que muda para quem usa. Nenhuma tem código; esperam a decisão.
+
+**Aprovadas pelo Edione em 07/12, 20:21.** Entram em PR dentro dos grupos; nada apaga dado, e UPDATE, se precisar, vai em arquivo separado. As que não estão nesta lista continuam esperando.
+
+| Proposta | Decisão |
+|---|---|
+| 5.1 Vocabulário | Local, Obra, Agenda, Painel, Fluido refrigerante; Excluir só para apagar, Inativar para tirar das listas, Remover para desvincular, Cancelar para OS e orçamento. Registrado em `docs/vocabulario.md`. "App do colaborador" e "Etiqueta" continuam esperando. |
+| 5.4 CT-03, CT-07, CT-08 | Renovação nunca automática: o sistema avisa antes do fim da vigência e o usuário clica em Renovar, já com o reajuste. "Aguardando assinatura" passa a funcionar. Os prazos de aviso viram configuração da empresa, com o padrão de hoje. |
+| 5.4 OR-07 e PRJ-09 | Orçamento aprovado vira contrato ou obra, já preenchido. |
+| 5.6 ES-5, CT-3, CT-4 | Ajuste e Inventário viram um só; custo sempre pelo custo médio; vários depósitos fica para depois do lançamento. |
+| 5.3 CLI-04, CLI-07 | O Segmento volta ao formulário do cliente; o interruptor "Portal ativo" sai (o acesso é pelo convite). |
+| 5.7 COL-13 | Colaborador com um telefone só e a chave "É WhatsApp". O cadastro de colaborador de teste do Edione fica como está. |
 
 ### 5.1 Vocabulário único (decidir uma vez, valer para tudo)
 - **Lugar do cliente:** "Local", no lugar de Endereço, Unidade e Local de atendimento.
@@ -998,7 +1012,9 @@ Cada proposta diz o que muda para quem usa. Nenhuma tem código; esperam a decis
 
 | Pedido | Onde | Origem |
 |---|---|---|
-| Menu: "Projetos" ou "Obra" conforme a decisão 5.1; "Agenda" e "Painel" | `components/layout/sidebar.tsx`, `mobile-bottom-nav.tsx` | GER-01, GER-02 |
+| Menu e trilha com o vocabulário aprovado (`docs/vocabulario.md`): "Obras", "Agenda", "Painel". Feito pela sessão Configurações em 08/12 | `components/layout/sidebar.tsx`, `mobile-bottom-nav.tsx`, `header.tsx` | GER-01, GER-02, 5.1 |
+| Componentes comuns com o vocabulário: "Inativar" só para tirar das listas; o texto padrão de `InativarRegistro` e de `select-cadastro-rapido` segue o termo de cada tela | `components/ui` | 5.1 |
+| App do colaborador com o vocabulário (Local, Remover, Fluido refrigerante), na sessão do app | `app/(tecnico)`, `lib/tecnico` | 5.1 |
 | Variante do `PageHeader` sem "voltar", com contador e selo | `components/ui/page-header.tsx` | GER-03, VIS-01, CM-02, ES-11 |
 | Um `Kpi` só | `components/ui/kpi.tsx` e `components/dashboard/ui.tsx` | DSH-08 |
 | Contagens do sino em paralelo | `lib/alertas/sino-server.ts` | PEN-01 |
@@ -1010,14 +1026,16 @@ Cada proposta diz o que muda para quem usa. Nenhuma tem código; esperam a decis
 | Um mapa de tom para o status do contrato | `lib/utils.ts` | CM-04 |
 | Uma estrutura de lista (busca, filtros, paginação) | `components/listagem` | VIS-05 |
 | Componente de segmento (botões de opção) | `components/ui` | ES-13 |
-| Prazos de aviso configuráveis, se a proposta 5.4 for aprovada | Configurações | CT-03, GER-05, VE-18 |
+| Prazos de aviso configuráveis (proposta 5.4 aprovada em 07/12): o campo na tela de Configurações | Configurações | CT-03, GER-05, VE-18 |
 | Configuração do PMOC em Configurações, se aprovada | Configurações | PM-10 |
 | "frivo by Termofrio" no rodapé do menu | `components/layout/frivo-logo.tsx` | P-03 |
 | Trilha sem cortar nomes quando há espaço | `components/layout/header.tsx` | P-02 |
 | "Frivo IA" e "Anotar" sem cobrir o conteúdo | layout | P-01 |
 | Título da página sem ficar sob os botões do cabeçalho em 390 (ex.: Colaboradores) | `components/ui/page-header.tsx` | P-04 |
 | Tirar do menu "Conferir materiais", "Conferir cadastro" e "ARTs" quando os PRs 2, 3 e 4 levarem cada um para dentro da tela | `sidebar.tsx`, `header.tsx` | 4.1 |
-| Avatar compartilhado mostrando a foto do colaborador e a cor ou foto da equipe | `components/ui/avatar-tecnico.tsx`, `avatar-stack.tsx` | 4.1 |
+| Avatar compartilhado com a cor da equipe (a foto do colaborador já aparece: a fonte foi corrigida no PR 2) | `components/ui/avatar-tecnico.tsx`, `avatar-stack.tsx` | 4.1 |
+| Total da lista em um lugar só (hoje na pílula do título, na barra e na paginação), igual em todas as listas | `components/listagem`, `page-header.tsx` | OS-11 |
+| Etiqueta do pedido recebido pelo portal sem o travessão antes de "conferir", igual no filtro e na etiqueta (sessão Financeiro+Portais) | `lib/pedido-cliente/lembretes.ts` | OS-14 |
 | Escolha dos clientes na tela de Tabelas de preços | `components/cadastros/editores/editor-tabela-preco.tsx` | 4.2 |
 | Campo "Horário padrão ao agendar" e "Avisar despesas do veículo com X dias" em Configurações | Configurações | 4.1 |
 | Dados da ART do contrato e do PMOC nos PDFs e no portal (sessão Relatórios) | PDFs, portal | 4.1 |

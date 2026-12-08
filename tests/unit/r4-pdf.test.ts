@@ -71,9 +71,9 @@ describe("PDF do relatório de vistoria", () => {
   it("título, documento, localização, horas reais, resumo organizado, conclusão, observação do técnico e verificação", async () => {
     const r = await gerarRelatorioAtividadePdf(dados());
     const t = await textoDoPdf(r.bytes);
-    for (const s of ["RELATÓRIO DE VISTORIA", "Relatório de vistoria REL-31", "CNPJ", "45.723.174/0001-10", "LOCALIZAÇÃO", "Av. da Localização",
+    for (const s of ["RELATÓRIO DE VISTORIA", "Relatório de vistoria REL-31", "CNPJ", "45.723.174/0001-10", "LOCAL", "Av. da Localização",
       "CHEGADA", "09:02", "INÍCIO", "09:10", "FIM", "11:40", "TEMPO EM SERVIÇO", "2 h 30 min",
-      "1. Resumo", "2 equipamentos vistoriados · 1 em atenção · 1 parado", "Atendidos 2 de 5 equipamentos da localização",
+      "1. Resumo", "2 equipamentos vistoriados · 1 em atenção · 1 parado", "Atendidos 2 de 5 equipamentos do local",
       "Nº", "SALA / AMBIENTE", "EQUIPAMENTO", "SITUAÇÃO", "ENCONTRADO E O QUE PRECISA", "Parado", "Atenção", "entupido", "Precisa: Troca do compressor",
       // o cabeçalho do bloco: o número da tabela e a sala (a identificação e a situação ficam só na tabela)
       "Sala 1", "Split sala 1 · Agratto",

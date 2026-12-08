@@ -249,23 +249,24 @@ describe("OS: o modal de inativar é o botão padrão", () => {
   it("inativar: o bloqueio da medição aparece antes e trava; sem bloqueio, DELETE com o motivo", async () => {
     respostas["GET /api/ordens/os1/impacto"] = { status: 200, corpo: { bloqueio: "Esta OS já está na medição MED-1 (financeiro). Cancele ou remova a OS da medição antes de inativá-la.", avisos: [] } };
     await abrir({});
-    await clicar(botao("Inativar"));
-    expect(txt(dialogo())).toContain("Inativar OS OS-0101?");
+    // Vocabulário (docs/vocabulario.md): para OS o verbo é "Cancelar"
+    await clicar(botao("Cancelar"));
+    expect(txt(dialogo())).toContain("Cancelar a OS-0101?");
     expect(txt($("[data-bloqueio]"))).toContain("já está na medição MED-1");
-    expect((botao("Sim, inativar", dialogo()!) as HTMLButtonElement).disabled).toBe(true);
+    expect((botao("Sim, cancelar", dialogo()!) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => root?.unmount()); caixa.remove(); document.body.innerHTML = "";
 
     const alterado = vi.fn();
     respostas["GET /api/ordens/os1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: [] } };
     respostas["DELETE /api/ordens/os1"] = { status: 200, corpo: { ok: true, status: "CANCELADA" } };
     await abrir({ onAlterado: alterado });
-    await clicar(botao("Inativar"));
-    expect(txt(dialogo())).toContain("Tem certeza? A OS fica Cancelada e sai das listas e do calendário; nada é apagado e pode ser reaberta depois.");
+    await clicar(botao("Cancelar"));
+    expect(txt(dialogo())).toContain("Tem certeza? A OS fica Cancelada e sai das listas e da agenda; nada é apagado e pode ser reaberta depois.");
     await digitar($("textarea", dialogo()!) as HTMLTextAreaElement, "Aberta em duplicidade");
-    await clicar(botao("Sim, inativar", dialogo()!));
+    await clicar(botao("Sim, cancelar", dialogo()!));
     expect(gravacoes()).toEqual([{ url: "/api/ordens/os1", metodo: "DELETE", corpo: { motivo: "Aberta em duplicidade" } }]);
     expect(alterado).toHaveBeenCalledWith("CANCELADA");
-    expect(await toasts()).toEqual([["OS inativada.", "sucesso"]]);
+    expect(await toasts()).toEqual([["OS cancelada.", "sucesso"]]);
     expect(nav.refresh).toHaveBeenCalled();
   });
 
@@ -274,7 +275,7 @@ describe("OS: o modal de inativar é o botão padrão", () => {
     respostas["PUT /api/ordens/os1"] = { status: 200, corpo: { id: "os1", status: "ABERTA" } };
     await abrir({ status: "CANCELADA", onAlterado: alterado }, montarPermissoes({ ordens: ["visualizar", "editar"] }));
     await clicar(botao("Reabrir"));
-    expect(txt(dialogo())).toContain("Reabrir OS OS-0101?");
+    expect(txt(dialogo())).toContain("Reabrir a OS-0101?");
     await clicar(botao("Reabrir", dialogo()!));
     expect(chamadas).toEqual([{ url: "/api/ordens/os1", metodo: "PUT", corpo: { status: "ABERTA" } }]);
     expect(alterado).toHaveBeenCalledWith("ABERTA");
@@ -297,8 +298,8 @@ describe("OS: o modal de inativar é o botão padrão", () => {
     const fechou = vi.fn();
     respostas["GET /api/ordens/os1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: [] } };
     await abrir({ variante: "oculto", abrirAoMontar: true, onFechar: fechou });
-    expect(botao("Inativar")).toBeNull();
-    expect(txt(dialogo())).toContain("Inativar OS OS-0101?");
+    expect(botao("Cancelar")).toBeNull();
+    expect(txt(dialogo())).toContain("Cancelar a OS-0101?");
     await clicar(botao("Voltar", dialogo()!));
     expect(dialogo()).toBeNull();
     expect(fechou).toHaveBeenCalledTimes(1);

@@ -15,6 +15,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { DICA_FILTRO_MATERIAL, FILTRO_MATERIAL_CONFERIR, ROTULO_FILTRO_MATERIAL } from "@/lib/contratos/materiais-campo";
 import { DICA_FILTRO_ORCAMENTO, FILTRO_ORCAMENTO_A_FAZER, ROTULO_FILTRO_ORCAMENTO } from "@/lib/orcamentos/pendencia";
+import { DICA_MATERIAIS_A_CONFERIR, FILTRO_MATERIAIS_A_CONFERIR, ROTULO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { Dica } from "@/components/ui/dica";
 import { cn, formatarData, LABELS_STATUS_OS, LABELS_PRIORIDADE, LABELS_ORIGEM_OS } from "@/lib/utils";
 import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
@@ -44,6 +45,10 @@ interface OrdemView {
   /** A19: desde quando há atividade correndo (sem pausa); null = nada correndo ou a chave da empresa desligada */
   aoVivoDesde?: string | null;
   tecnicos: TecnicoView[];
+  /** Os tipos das atividades da OS, sem repetir */
+  tipos?: string[];
+  /** As equipes cadastradas que atendem a OS (nome e cor) */
+  equipes?: { id: string; nome: string; cor: string }[];
   status: string; prioridade: string; criadoEm: string; previsaoConclusao: string | null;
   /** O estágio da OS (o mesmo da barra de andamento): Aberta › Agendada › Em execução › Concluída › Faturada, ou Cancelada */
   estagio: EstagioOs;
@@ -61,6 +66,19 @@ const SeloObra = ({ obra }: { obra: { numero: string; titulo: string } }) => (
   <span className="ml-2 inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted whitespace-nowrap" title={`${obra.numero} ${obra.titulo}`} data-selo-obra={obra.numero}>{obra.numero}</span>
 );
 
+/** A equipe da OS (a cor e o nome da equipe cadastrada); mais de uma: a primeira e "+N", todas no título */
+function EquipesDaOs({ equipes }: { equipes: { id: string; nome: string; cor: string }[] }) {
+  if (!equipes.length) return null;
+  const [primeira, ...outras] = equipes;
+  return (
+    <span className="inline-flex items-center gap-1 min-w-0 text-xs text-ink-muted" title={equipes.map((e) => e.nome).join(", ")} data-equipes-os={equipes.length}>
+      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: primeira.cor }} aria-hidden="true" />
+      <span className="truncate">{primeira.nome}</span>
+      {outras.length > 0 && <span className="shrink-0 font-semibold">+{outras.length}</span>}
+    </span>
+  );
+}
+
 const CLASSE_PRIORIDADE: Record<string, string> = {
   BAIXA: "badge-prioridade-baixa", NORMAL: "badge-prioridade-normal", ALTA: "badge-prioridade-alta",
   URGENTE: "badge-prioridade-urgente", CRITICO: "badge-prioridade-critico",
@@ -68,9 +86,11 @@ const CLASSE_PRIORIDADE: Record<string, string> = {
 
 /** Os filtros do painel "Mais filtros" (o período e a busca ficam fora) */
 const PARAMS_FILTROS_OS = ["status", "prioridade", "prazo", "atendimento", "origem", "clienteId", "responsavelId", "tecnico", "tipoOsId", "contratoId", "numero", "projetoId"];
+/** Os filtros rápidos que recortam a lista (o "Sem agendamento" troca o período e tem o seu próprio vazio) */
+const PARAMS_RAPIDOS_OS = ["pedido", "material", "conferencia", "orcamento"];
 
 /** Princípio 7: o que a lista mostra fica no ⓘ do título, não num parágrafo acima da tabela. */
-const AJUDA = "Todas as OS do período escolhido: o período olha a data agendada ou de execução das atividades e a data prevista (não a abertura). OS sem data nenhuma ficam em Sem agendamento. A coluna Status mostra o estágio da OS (o mesmo da barra de andamento) e avisa quando ela vence hoje ou atrasou. Prevista é o dia marcado para o serviço; o prazo de conclusão (coluna escondida por padrão, em Colunas) é um compromisso à parte e, quando a OS não tem um próprio, vale a data prevista. A linha inteira abre a OS. OS canceladas ficam fora até o filtro de status pedir.";
+const AJUDA = "As OS do período, pela data agendada ou de execução das atividades e pela data prevista. OS sem data ficam em Sem agendamento. Status é o estágio da OS e avisa quando vence hoje ou atrasou. Canceladas ficam fora até o filtro de status pedir.";
 
 /** A situação do prazo que merece destaque na lista: só o que pede ação (o resto não ganha selo) */
 const SELO_PRAZO: Record<string, string> = { ATRASADO: "pill-atrasado", VENCE_HOJE: "pill-atencao" };
@@ -111,9 +131,11 @@ function PrazoDaOs({ os, compacto }: { os: OrdemView; compacto?: boolean }) {
     : <span className={cn(PLANILHA.data, PLANILHA.apagado, "whitespace-nowrap")} data-prazo-herdado title={TITULO_PRAZO_HERDADO}>{data}</span>;
 }
 
-export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, periodo, resumoPedido = null, semAgendamento = 0, materialConferir = 0, orcamentoAFazer = 0 }: {
+export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, periodo, resumoPedido = null, semAgendamento = 0, materialConferir = 0, orcamentoAFazer = 0, materiaisAConferir = null }: {
   /** PJ4.2 (item 17): quantas OS têm material de campo a conferir (o filtro rápido) */
   materialConferir?: number;
+  /** Quantas OS esperam a conferência dos materiais (o filtro rápido); null = a pessoa não confere ou a empresa desligou */
+  materiaisAConferir?: number | null;
   /** R5: quantas OS têm orçamento a fazer (o filtro rápido) */
   orcamentoAFazer?: number;
   ordens: OrdemView[]; total: number; pagina: number; porPagina: number; opcoes: Opcoes; periodo: PeriodoTela;
@@ -132,6 +154,8 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   const sortAtual = get("sort") || "criadoEm";
   const dirAtual = (get("dir") || "desc") as "asc" | "desc";
   const filtrosAtivos = [...PARAMS_FILTROS_OS, "busca"].filter((k) => get(k) !== "").length;
+  // os filtros rápidos (Aguardando pedido, Materiais a conferir...): o vazio também oferece tirá-los
+  const rapidosAtivos = PARAMS_RAPIDOS_OS.filter((k) => get(k) !== "").length;
   // "Sem agendamento": a OS não tem data, então o período não vale — a barra (e os atalhos ← → T) saem de cena
   const semAgenda = get("agenda") === FILTRO_SEM_AGENDAMENTO;
 
@@ -186,9 +210,9 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   }
 
   /** Zera os filtros do painel e a busca (o período fica: é navegação) */
-  function limparFiltros() {
+  function limparFiltros(comRapidos = false) {
     setBuscaLocal("");
-    setParams(Object.fromEntries([...PARAMS_FILTROS_OS, "busca"].map((k) => [k, null])));
+    setParams(Object.fromEntries([...PARAMS_FILTROS_OS, "busca", ...(comRapidos ? PARAMS_RAPIDOS_OS : [])].map((k) => [k, null])));
   }
 
   const exportUrl = `/api/ordens/export${sp.toString() ? `?${sp.toString()}` : ""}`;
@@ -230,6 +254,10 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
         ] : []),
           // Leva I: o período olha a data agendada; a OS sem data aparece aqui, para não se perder
           { param: "agenda", valor: FILTRO_SEM_AGENDAMENTO, rotulo: "Sem agendamento", quantidade: semAgendamento, dica: DICA_SEM_AGENDAMENTO },
+          // A conferência dos materiais (a mesma fila da conferência): o painel de Pendências traz para cá; só aparece
+          // para quem confere, com algo a conferir (ou o filtro ligado)
+          ...(materiaisAConferir != null && (materiaisAConferir > 0 || sp.get("conferencia") === FILTRO_MATERIAIS_A_CONFERIR)
+            ? [{ param: "conferencia", valor: FILTRO_MATERIAIS_A_CONFERIR, rotulo: ROTULO_MATERIAIS_A_CONFERIR, quantidade: materiaisAConferir, dica: DICA_MATERIAIS_A_CONFERIR }] : []),
           // PJ4.2 (item 17): o sino e o painel de pendências trazem para cá; só aparece com algo a conferir (ou o filtro ligado)
           ...(materialConferir > 0 || sp.get("material") === FILTRO_MATERIAL_CONFERIR ? [{ param: "material", valor: FILTRO_MATERIAL_CONFERIR, rotulo: ROTULO_FILTRO_MATERIAL, quantidade: materialConferir, dica: DICA_FILTRO_MATERIAL }] : []),
           // R5: o sino e o painel de pendências trazem para cá; só aparece com orçamento a fazer (ou o filtro ligado)
@@ -250,7 +278,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                   className={chip(naLista("status", v))}>{l}</button>
               ))}
               {!get("status") && (
-                <span className="text-[11px] text-ink-muted ml-1" title="OS inativadas ficam ocultas; marque “Cancelada” para vê-las">
+                <span className="text-[11px] text-ink-muted ml-1" title="OS canceladas ficam ocultas; marque “Cancelada” para vê-las">
                   (canceladas ocultas)
                 </span>
               )}
@@ -292,7 +320,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               {opcoes.tiposOs.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           ) },
-          { id: "numero", label: "Número da OS", params: ["numero"], render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="OS-2026-..." rotulo="Número da OS" /> },
+          { id: "numero", label: "Número da OS", params: ["numero"], render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="Número ou parte dele" rotulo="Número da OS" /> },
           { id: "origem", label: "Origem", params: ["origem"], render: () => (
             <select value={get("origem")} onChange={(e) => setParams({ origem: e.target.value || null })} className={inputFiltro(get("origem"))} aria-label="Origem">
               <option value="">Todas</option>
@@ -315,8 +343,14 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
         {ordens.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
             <p className="text-sm font-medium text-ink">Nenhuma OS encontrada</p>
-            <p className="text-xs text-ink-muted">{buscaLocal ? `Nada combina com “${buscaLocal}”.` : "Nenhuma OS com os filtros aplicados."}</p>
-            {filtrosAtivos > 0 && <button type="button" onClick={limparFiltros} className="text-sm font-medium text-acento hover:underline">Limpar filtros</button>}
+            {/* Com busca ou filtro: o caminho é ajustar; sem nada: o período está vazio e o caminho é criar */}
+            {filtrosAtivos + rapidosAtivos > 0 ? (<>
+              <p className="text-xs text-ink-muted">{buscaLocal ? `Nada combina com “${buscaLocal}”.` : "Ajuste a busca ou os filtros."}</p>
+              <button type="button" onClick={() => limparFiltros(true)} className="text-sm font-medium text-acento hover:underline" data-limpar-vazio>Limpar filtros</button>
+            </>) : (<>
+              <p className="text-xs text-ink-muted">{semAgenda ? "Toda OS tem data agendada ou prevista." : periodo.tipo === "todos" ? "Nenhuma OS cadastrada." : `Nenhuma OS no período (${periodo.rotulo}).`}</p>
+              {pode("ordens", "criar") && <Link href="/ordens/nova" className="btn-primary mt-1" data-nova-os-vazio><Plus className="w-4 h-4" /> Nova OS</Link>}
+            </>)}
           </div>
         ) : (<>
           {/* Celular: a lista vira cartões (não há tabela na tela pequena). No desktop, só a tabela (a visão em cartões saiu) */}
@@ -340,9 +374,11 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                   <StatusDaOs os={os} />
                   <span className={CLASSE_PRIORIDADE[os.prioridade]}>{LABELS_PRIORIDADE[os.prioridade]}</span>
                 </div>
-                <div className="flex items-center gap-2 mt-2">
+                {!!os.tipos?.length && <p className="text-xs text-ink-muted mt-1" data-tipo-os-lista>{os.tipos.join(", ")}</p>}
+                <div className="flex items-center gap-2 mt-2 min-w-0">
                   <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">Equipe:</span>
                   <AvatarStack tecnicos={os.tecnicos} size={28} />
+                  <EquipesDaOs equipes={os.equipes ?? []} />
                 </div>
                 <p className="text-[11px] text-ink-muted mt-2 tabular-nums">Aberta {formatarData(os.criadoEm)}{os.previsaoConclusao ? ` · Prevista ${formatarDiaCivil(os.previsaoConclusao)}` : ""}</p>
                 {os.prazoProprio && <p className="text-[11px] mt-1"><PrazoDaOs os={os} compacto /></p>}
@@ -360,7 +396,11 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               { id: "cliente", titulo: "Cliente", ordenar: "cliente", obrigatoria: true },
               // O estágio (e o aviso de prazo) logo depois do cliente: é o que se olha primeiro
               { id: "status", titulo: "Status", largura: 232, ordenar: "status" },
-              { id: "tecnico", titulo: "Técnico", largura: 140, classe: "truncate" },
+              // O tipo das atividades da OS (mais de um: separados por vírgula, inteiros no título)
+              { id: "tipo", titulo: "Tipo de OS", largura: 150, classe: "truncate" },
+              // O responsável pela OS no escritório (quem executa está na coluna Equipe); o id fica "tecnico" para não
+              // perder as colunas que cada pessoa já escolheu
+              { id: "tecnico", titulo: "Responsável", largura: 140, classe: "truncate" },
               // COM-1: quem vendeu (escondida por padrão; liga em "Colunas")
               { id: "vendedor", titulo: "Vendedor", largura: 140, oculta: true, classe: "truncate" },
               { id: "abertura", titulo: "Abertura", largura: 96, ordenar: "criadoEm" },
@@ -368,13 +408,13 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               // Escondida por padrão: quase sempre é a própria data prevista (quem liga em Colunas vê a diferença explicada)
               { id: "prazo", titulo: "Prazo", largura: 96, oculta: true },
               { id: "prioridade", titulo: "Prioridade", largura: 104, ordenar: "prioridade" },
-              { id: "equipe", titulo: "Equipe", largura: 128, alinhar: "direita" },
+              { id: "equipe", titulo: "Equipe", largura: 200, alinhar: "direita" },
               { id: "acoes", titulo: "Ações", fixa: true, largura: 40, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={ordens.map((os) => ({
               id: os.id,
               href: `/ordens/${os.id}`,
-              titulos: { cliente: os.cliente, tecnico: os.responsavel ?? undefined },
+              titulos: { cliente: os.cliente, tecnico: os.responsavel ?? undefined, tipo: os.tipos?.join(", ") || undefined },
               celulas: {
                 sel: massa ? <CheckboxLinha id={os.id} rotulo={os.chamadoNumero ?? os.numero} /> : null,
                 numero: (
@@ -391,6 +431,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                     <span className={cn(PLANILHA.nome, "truncate")}>{os.cliente}</span>
                   </div>
                 ),
+                tipo: <span className={PLANILHA.apagado} data-tipo-os-lista>{os.tipos?.join(", ") || "—"}</span>,
                 tecnico: <span className={PLANILHA.apagado}>{os.responsavel ?? "—"}</span>,
                 vendedor: <span className={PLANILHA.apagado} data-vendedor-os>{os.vendedor ?? "—"}</span>,
                 abertura: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(os.criadoEm)}</span>,
@@ -398,7 +439,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                 prazo: <PrazoDaOs os={os} />,
                 status: <StatusDaOs os={os} />,
                 prioridade: <span className={CLASSE_PRIORIDADE[os.prioridade]}>{LABELS_PRIORIDADE[os.prioridade]}</span>,
-                equipe: <div className="flex justify-end"><AvatarStack tecnicos={os.tecnicos} size={24} /></div>,
+                equipe: <div className="flex items-center justify-end gap-2 min-w-0"><EquipesDaOs equipes={os.equipes ?? []} /><AvatarStack tecnicos={os.tecnicos} size={24} /></div>,
                 acoes: <OsInativarBotao osId={os.id} numero={os.chamadoNumero ?? os.numero} status={os.status} variante="icone" />,
               },
             }))}

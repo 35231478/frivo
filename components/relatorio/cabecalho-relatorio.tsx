@@ -112,7 +112,7 @@ export function DadosClienteContrato({ cliente, contrato, pmoc, localizacao }: {
           {localizacao ? (
             (localizacao.nome || localizacao.endereco) && (
               <div className="mt-2" data-localizacao>
-                <p className="text-xs uppercase tracking-wider text-ink-muted">Localização</p>
+                <p className="text-xs uppercase tracking-wider text-ink-muted">Local</p>
                 {localizacao.nome && <p className="text-sm font-semibold text-ink">{localizacao.nome}</p>}
                 {localizacao.endereco && <p className="text-sm text-ink-muted">{localizacao.endereco}</p>}
               </div>

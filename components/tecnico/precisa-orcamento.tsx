@@ -21,7 +21,11 @@ import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 type Registrar = (ops: NovaOperacao[]) => Promise<void>;
 const semSinal = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
-export const MSG_ORCAMENTO_SEM_SINAL = "Sem sinal agora: o pedido de orçamento ficou no aparelho e sobe sozinho quando o sinal voltar.";
+/** g2-48: o toast curto (antes, "Marcado: a OS precisa de orçamento. O escritório vai ver.") */
+export const MSG_ORCAMENTO_MARCADO = "Precisa de orçamento: marcado.";
+export const MSG_ORCAMENTO_DESMARCADO = "Pedido de orçamento desmarcado.";
+/** Sem sinal, vai no mesmo toast (g2-19: sem "aparelho") */
+export const MSG_ORCAMENTO_SEM_SINAL = "Sobe quando houver sinal.";
 
 /** O aviso discreto do tipo de OS que já pede orçamento ao concluir */
 export function AvisoOrcamentoAoConcluir({ className }: { className?: string }) {
@@ -73,8 +77,10 @@ function ModalPrecisaOrcamento({ x, registrar, onFechar }: { x: ExecucaoTela; re
     setGravando(true);
     try {
       await registrar([{ tipo: "precisaOrcamento", atividadeId: x.atividade.id, dados: d }]);
-      toast(d.marcado ? "Marcado: a OS precisa de orçamento. O escritório vai ver." : "Pedido de orçamento desmarcado.");
-      if (semSinal()) toast(MSG_ORCAMENTO_SEM_SINAL, "info");
+      // g2-48: um toast só (antes, dois seguidos sem sinal)
+      const msg = d.marcado ? MSG_ORCAMENTO_MARCADO : MSG_ORCAMENTO_DESMARCADO;
+      if (semSinal()) toast(`${msg} ${MSG_ORCAMENTO_SEM_SINAL}`, "info");
+      else toast(msg);
       onFechar();
     } finally { setGravando(false); }
   }

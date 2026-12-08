@@ -26,6 +26,11 @@ export const LEGENDA = "text-xs text-ink-muted";
  * gritadas — o peso separa (docs/padrao-visual-app-tecnico.md)
  */
 export const TITULO_GRUPO = "px-1 text-sm font-semibold text-ink-muted";
+/** Os botões de largura inteira do app: o principal (acento) e o secundário (contorno) — os do primeiro acesso */
+export const BOTAO_PRINCIPAL = "w-full rounded-card bg-acento text-white min-h-[48px] py-3 text-base font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50 touch-target";
+export const BOTAO_SECUNDARIO = "w-full rounded-card border border-surface-border bg-white text-ink min-h-[48px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 touch-target";
+/** O campo de texto do app (o mesmo do "Avisar o escritório" do primeiro acesso) */
+export const CAMPO_TEXTO = "w-full rounded-lg border border-surface-border bg-white px-3 py-2 text-base text-ink focus:outline-none focus:ring-2 focus:ring-acento";
 /** Nome de cliente, endereço e descrição de equipamento: no máximo 2 linhas, com reticências */
 export const DUAS_LINHAS = "line-clamp-2 break-words";
 /**

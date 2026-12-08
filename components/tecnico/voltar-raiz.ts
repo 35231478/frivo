@@ -1,7 +1,7 @@
 "use client";
 /**
  * D15 — o voltar do Android NUNCA sai do app sem querer. Na raiz (o Meu dia), o primeiro voltar só avisa
- * "Toque em voltar de novo para sair do app"; um segundo voltar em até 2,5 s sai. Fora da raiz, o voltar volta de vista
+ * "Voltar de novo para sair"; um segundo voltar em até 2,5 s sai. Fora da raiz, o voltar volta de vista
  * (e, com uma camada aberta — modal, câmera, gaveta, seletor —, fecha só a camada: components/ui/camadas).
  *
  * Como: o app guarda embaixo de tudo uma BASE (/tecnico) e, por cima dela, a RAIZ (/tecnico, a "sentinela"). Abrir o
@@ -14,7 +14,8 @@ import { toast } from "@/components/ui/avisos";
 import { CHAVE_DE } from "@/lib/tecnico/historico-app";
 
 export const JANELA_SAIR_MS = 2500;
-export const TEXTO_SAIR = "Toque em voltar de novo para sair do app";
+/** Varredura g1-49: curto */
+export const TEXTO_SAIR = "Voltar de novo para sair";
 export const RAIZ_APP = "/tecnico";
 const CHAVE_PRONTA = "frivo:voltar-raiz";
 /** A2: no estado de cada entrada de vista, o endereço da vista logo abaixo dela no histórico (o "voltar" da tela usa) */

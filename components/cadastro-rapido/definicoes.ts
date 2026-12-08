@@ -134,10 +134,10 @@ export const CONTATO = {
   },
 };
 
-/* ───────── Unidade (endereço do cliente) ───────── */
+/* ───────── Local do cliente (a tabela é "unidades"; o texto é "Local", docs/vocabulario.md) ───────── */
 export const UNIDADE = {
-  entidade: { singular: "unidade", plural: "unidades", feminino: true },
-  // Unidade é endereço do cliente: quem edita o cliente pode criar.
+  entidade: { singular: "local", plural: "locais" },
+  // O local é do cliente: quem edita o cliente pode criar.
   permissao: { modulo: "clientes", acao: "editar" } as PermissaoCriar,
   link: (clienteId: string) => `/clientes/${clienteId}/editar`,
   campos: [
@@ -150,7 +150,7 @@ export const UNIDADE = {
   ] as CampoRapido[],
   /** Cria a unidade (POST /api/unidades). A 1ª do cliente vira a principal. */
   criar(clienteId: string, v: Record<string, string>, principal = false) {
-    return postar("/api/unidades", { ...v, clienteId, principal }, "Erro ao cadastrar a unidade.");
+    return postar("/api/unidades", { ...v, clienteId, principal }, "Erro ao cadastrar o local.");
   },
   opcao(u: { id: string; nome: string; cidade?: string | null }): OpcaoCadastro {
     return { value: u.id, label: u.nome, descricao: u.cidade ?? undefined };
@@ -168,11 +168,11 @@ export const UNIDADE = {
   ] as CampoRapido[],
   edicao<T extends { id: string; nome: string; cidade?: string | null }>(clienteId: string, aoSalvar: (u: T) => void): EdicaoDoSelecionado {
     return {
-      escopo: "referencia", alvo: "da unidade", campos: UNIDADE.camposEdicao, permissao: UNIDADE.permissao,
-      linkCadastroCompleto: clienteId ? UNIDADE.link(clienteId) : undefined, mensagemSucesso: "Unidade atualizada.",
-      valores: async (id) => valoresDe(await ler(`/api/unidades/${id}`, "Não foi possível carregar a unidade."), UNIDADE.camposEdicao),
+      escopo: "referencia", alvo: "do local", campos: UNIDADE.camposEdicao, permissao: UNIDADE.permissao,
+      linkCadastroCompleto: clienteId ? UNIDADE.link(clienteId) : undefined, mensagemSucesso: "Local atualizado.",
+      valores: async (id) => valoresDe(await ler(`/api/unidades/${id}`, "Não foi possível carregar o local."), UNIDADE.camposEdicao),
       async salvar(id, v, alterados) {
-        const u = await alterar<T>(`/api/unidades/${id}`, soOQueMudou(v, alterados), "Erro ao salvar a unidade.");
+        const u = await alterar<T>(`/api/unidades/${id}`, soOQueMudou(v, alterados), "Erro ao salvar o local.");
         aoSalvar(u);
         return UNIDADE.opcao(u);
       },
@@ -330,7 +330,7 @@ export const EQUIPAMENTO = {
   /** `unidades` só é pedido quando o contexto não define a unidade (ex.: OS sem endereço). */
   campos(unidades?: OpcaoCadastro[]): CampoRapido[] {
     return [
-      ...(unidades ? [{ nome: "unidadeId", label: "Unidade / endereço", tipo: "select", obrigatorio: true,
+      ...(unidades ? [{ nome: "unidadeId", label: "Local", tipo: "select", obrigatorio: true,
         opcoes: unidades.map((u) => ({ value: u.value, label: u.label })) } as CampoRapido] : []),
       { nome: "tipo", label: "Tipo", tipo: "select", obrigatorio: true, placeholder: "Selecione o tipo",
         opcoes: Object.entries(LABELS_TIPO_EQUIPAMENTO).map(([value, label]) => ({ value, label })) },

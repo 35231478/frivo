@@ -97,8 +97,9 @@ export async function enviarRecuperacaoPortal(email: string, baseUrl: string): P
     if (!(await temModulo(c.empresaId, "portal"))) continue;
     const link = `${baseUrl.replace(/\/$/, "")}/portal/definir-senha?token=${encodeURIComponent(gerarTokenSenhaPortal({ id: c.id, senha: c.senha! }))}`;
     const r = await enviarEmail(c.empresaId, {
-      tipo: "RECUPERACAO_SENHA", para: c.email!,
-      variaveis: { usuario_nome: c.nome, link_definir_senha: link, validade_link: `${VALIDADE_RECUPERACAO_PORTAL_MIN} minutos` },
+      // Modelo próprio do portal (o contato do cliente não usa "o sistema"), com a mesma unidade da tela: "1 hora"
+      tipo: "PORTAL_RECUPERACAO_SENHA", para: c.email!,
+      variaveis: { usuario_nome: c.nome, link_definir_senha: link, validade_link: VALIDADE_RECUPERACAO_PORTAL_MIN === 60 ? "1 hora" : `${VALIDADE_RECUPERACAO_PORTAL_MIN} minutos` },
       referenciaId: c.id, referenciaTipo: "CONTATO_CLIENTE",
     }).catch((e: unknown) => ({ ok: false, erro: e instanceof Error ? e.message : "Erro no envio." }));
     if (r.ok) enviados++;

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronRight, Minus, Package, Plus, Search, Trash2 } from "lucide-react";
+import { Check, ChevronRight, Minus, Plus, Search, Trash2 } from "lucide-react";
 import { maisMenos, passoDaUnidade } from "@/lib/tecnico/materiais-concluir";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
-import { Dica } from "@/components/ui/dica";
+import { CabecalhoSecao } from "@/components/tecnico/abas-os";
+import { rotuloCurtoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { lerNumero } from "@/components/tecnico/equipamento";
@@ -29,6 +30,9 @@ export function useCatalogo(ativo: boolean) {
   return produtos;
 }
 
+/** g2-25: o (i) dos materiais, curto (o resto a tela já mostra: a busca, o saldo, a quantidade) */
+export const DICA_MATERIAIS = "Passou do saldo, lança assim mesmo e o escritório é avisado. O separado para esta OS é abatido.";
+
 /**
  * MATERIAIS USADOS — um lugar só, na OS e em cada equipamento. Com `equipamentoId`, mostra e lança os
  * daquele equipamento; sem, todos da atividade. O técnico corrige ou tira o que ELE lançou, com a atividade aberta.
@@ -44,11 +48,10 @@ export function MateriaisUsados({ x, registrar, equipamentoId, nomeEquipamento }
   const [aberto, setAberto] = useState<MaterialTela | "novo" | null>(null);
   return (
     <section className="space-y-2" data-materiais={equipamentoId ?? "atividade"}>
-      <h2 className="text-base font-bold text-ink inline-flex items-center gap-1.5">
-        <Package className="w-4 h-4 text-ink-muted" /> Materiais usados
-        {lista.length > 0 && <span className="text-sm font-semibold text-ink-muted tabular-nums" data-contagem-materiais>{lista.length}</span>}
-        <Dica rotulo="Materiais usados" texto="Busque no catálogo e informe a quantidade. Aparece o saldo disponível; passou dele, lança assim mesmo e o escritório é avisado. O separado para esta OS é abatido da separação. Funciona sem sinal." />
-      </h2>
+      {/* g2-24: o cabeçalho das abas (sem o ícone de enfeite, o (i) à direita); g2-25: o (i) curto */}
+      <CabecalhoSecao titulo="Materiais usados" dica={DICA_MATERIAIS}
+        contagem={lista.length > 0 && <span data-contagem-materiais>{lista.length}</span>} />
+
       {lista.length > 0 && (
         <ul className="rounded-card border border-surface-border bg-white divide-y divide-surface-border">
           {lista.map((m) => {
@@ -60,7 +63,7 @@ export function MateriaisUsados({ x, registrar, equipamentoId, nomeEquipamento }
                   className="w-full text-left px-3 py-3 flex items-center gap-3 disabled:cursor-default active:bg-surface-alt touch-target">
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold text-ink truncate">{m.descricao}</span>
-                    <span className="block text-xs text-ink-muted truncate">{[equip, m.doCliente && "Do cliente", !m.meu && m.criadoPor, m.pendente && "no aparelho"].filter(Boolean).join(" · ")}</span>
+                    <span className="block text-xs text-ink-muted truncate">{[equip, m.doCliente && "Do cliente", !m.meu && m.criadoPor, m.pendente && "no celular"].filter(Boolean).join(" · ")}</span>
                   </span>
                   <span className="text-base font-bold text-ink tabular-nums shrink-0" data-qtd>{textoQuantidade(m.quantidade, m.unidade)}</span>
                   {pode && <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" />}
@@ -96,7 +99,8 @@ export function BotaoDoCliente({ ativo, onTrocar, chave, compacto = false }: { a
   );
 }
 
-const rotuloEquip = (e: ExecucaoTela["equipamentos"][number]["equipamento"]) => [e.titulo, e.tag && `TAG ${e.tag}`, e.local].filter(Boolean).join(" — ");
+/** g2-14: o mesmo rótulo do serviço extra e das fotos ("Split Sala 101 · VR-01") */
+const rotuloEquip = rotuloCurtoEquipamento;
 
 /**
  * D5 — o saldo para este uso: o do catálogo guardado + o separado para esta OS − o que o aparelho lançou deste produto e
@@ -240,7 +244,7 @@ export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: 
                 <span className="text-sm font-semibold text-ink">Equipamento</span>
                 <select value={equip} onChange={(e) => setEquip(e.target.value)} aria-label="Equipamento do material" data-equipamento-material
                   className="w-full rounded-card border border-surface-border bg-white px-3 py-3 text-base">
-                  <option value="">Geral da atividade</option>
+                  <option value="">Geral da OS</option>
                   {x.equipamentos.map((e) => <option key={e.equipamento.id} value={e.equipamento.id}>{rotuloEquip(e.equipamento)}</option>)}
                 </select>
               </label>

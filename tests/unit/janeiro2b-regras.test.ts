@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { avisoSemSaldo, disponivelParaUso, separadoParaUso, textoSaldo, type SeparacaoCandidata } from "@/lib/tecnico/materiais";
-import { contarAndamento, resumoEquipamentos } from "@/lib/tecnico/topo-os";
+import { contarAndamento, resumoEquipamentos, textoComPendencia } from "@/lib/tecnico/topo-os";
 import { operacaoSchema } from "@/lib/tecnico/sync";
 import { aplicar } from "@/lib/tecnico/offline/estado";
 
@@ -55,8 +55,14 @@ describe("D14: começados × completos", () => {
     ({ feito: !!o.feito, respostas: Object.fromEntries(Array.from({ length: o.respostas ?? 0 }, (_, i) => [`i${i}`, { status: "OK" }])), fotos: Array.from({ length: o.fotos ?? 0 }, () => ({})), completo: !!o.completo }) as any;
   it("começado = mexeu (feito, resposta ou foto); completo = mexeu e está completo", () => {
     expect(contarAndamento([eq({ respostas: 1 }), eq({}), eq({ fotos: 1 }), eq({ feito: true, completo: true }), eq({ completo: true })]))
-      .toEqual({ comecados: 3, completos: 1 });
-    expect(contarAndamento([])).toEqual({ comecados: 0, completos: 0 });
+      .toEqual({ comecados: 3, completos: 1, comPendencia: 0 });
+    expect(contarAndamento([])).toEqual({ comecados: 0, completos: 0, comPendencia: 0 });
+    // Varredura g2-02: o atendido que ainda não é completo conta à parte (o "N de M" continua só com o completo)
+    expect(contarAndamento([eq({ feito: true }), eq({ feito: true, completo: true }), eq({ respostas: 1 })]))
+      .toEqual({ comecados: 3, completos: 1, comPendencia: 1 });
+    expect(textoComPendencia(0)).toBe("");
+    expect(textoComPendencia(1)).toBe("1 atendido com pendência");
+    expect(textoComPendencia(3)).toBe("3 atendidos com pendência");
   });
   it("o texto", () => {
     expect(resumoEquipamentos(2, 1, 0)).toBe("2 equipamentos · 1 começado · 0 completos");
@@ -194,11 +200,12 @@ describe("D9 e D11: os avisos do Meu dia (regras)", async () => {
     expect(m.motivoDaSaida({ ...base, mudouPorMim: true })).toBeNull();
     expect(m.motivoDaSaida({ ...base, noMeuDia: true })).toBeNull();
     const s = (motivo: any, novaData: string | null = null) => m.textoSaida({ atividadeId: "a", osNumero: "OS-2603", motivo, novaData });
-    expect(s("cancelada")).toBe("Saiu do seu dia: OS-2603 (cancelada pelo escritório)");
-    expect(s("reagendada", "2027-01-12")).toBe("Saiu do seu dia: OS-2603 (reagendada pelo escritório para 12/01)");
-    expect(s("reagendada")).toBe("Saiu do seu dia: OS-2603 (reagendada pelo escritório, ainda sem data)");
-    expect(s("outro-tecnico")).toBe("Saiu do seu dia: OS-2603 (passou para outro técnico)");
-    expect(s("retirada")).toBe("Saiu do seu dia: OS-2603 (retirada do seu dia pelo escritório)");
+    // Varredura g1-57: sem o parêntese
+    expect(s("cancelada")).toBe("OS-2603 cancelada");
+    expect(s("reagendada", "2027-01-12")).toBe("OS-2603 reagendada para 12/01");
+    expect(s("reagendada")).toBe("OS-2603 reagendada, sem data");
+    expect(s("outro-tecnico")).toBe("OS-2603 passou para outro técnico");
+    expect(s("retirada")).toBe("OS-2603 retirada do seu dia");
   });
   it("D9: as faixas guardadas: junta sem repetir; outro dia zera; Entendi tira só aquela", () => {
     const s1 = { atividadeId: "a1", osNumero: "OS-1", motivo: "cancelada" as const, novaData: null };
@@ -225,7 +232,10 @@ describe("D9 e D11: os avisos do Meu dia (regras)", async () => {
   });
   it("D11: o texto, com e sem 'um aparelho só'", () => {
     const h = () => "hoje às 10:42";
-    expect(m.textoOutroAparelho({ pendentes: 1, em: "x", umAparelho: true }, h)).toBe("O outro aparelho tem 1 gravação que ainda não subiu (última notícia dele: hoje às 10:42). Para não perder: abra o app nele com sinal e entre de novo; ele envia sozinho (ao entrar lá, este aparelho sai).");
-    expect(m.textoOutroAparelho({ pendentes: 3, em: "x", umAparelho: false }, h)).toBe("O outro aparelho tem 3 gravações que ainda não subiram (última notícia dele: hoje às 10:42). Para não perder: abra o app nele com sinal; ele envia sozinho.");
+    // Varredura g1-57: duas frases curtas no aviso; quando e o resto no (i)
+    expect(m.textoOutroAparelho({ pendentes: 1, umAparelho: true })).toBe("1 gravação ficou no outro aparelho. Entre no app nele com sinal.");
+    expect(m.textoOutroAparelho({ pendentes: 3, umAparelho: false })).toBe("3 gravações ficaram no outro aparelho. Abra o app nele com sinal.");
+    expect(m.dicaOutroAparelho({ em: "x", umAparelho: true }, h)).toBe("Última notícia dele: hoje às 10:42. Com sinal, ele envia sozinho. Ao entrar lá, este aparelho sai.");
+    expect(m.dicaOutroAparelho({ em: "x", umAparelho: false }, h)).toBe("Última notícia dele: hoje às 10:42. Com sinal, ele envia sozinho.");
   });
 });

@@ -13,7 +13,7 @@ import { permissaoLocalizacao, posicaoAtual } from "@/lib/tecnico/geo";
 import { leituraServeParaLocal, type PosicaoLocal } from "@/lib/tecnico/chegada-gps";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { chaveDiaBR } from "@/lib/fuso";
-import { EVENTOS_AVISO, avisoDoDia, ehDiaFuturo, linkWhatsappAviso, rotuloAviso, type AvisoTela, type EventoAviso, type TomAviso } from "@/lib/tecnico/aviso-cliente";
+import { EVENTOS_AVISO, MSG_AVISO_SEM_SINAL, avisoDoDia, ehDiaFuturo, linkWhatsappAviso, rotuloAviso, type AvisoTela, type EventoAviso, type TomAviso } from "@/lib/tecnico/aviso-cliente";
 import type { ExecucaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const TOM: Record<TomAviso, string> = {
@@ -22,7 +22,8 @@ const TOM: Record<TomAviso, string> = {
   espera: "bg-surface-alt border-surface-border text-ink",
   neutro: "bg-surface-alt border-surface-border text-ink-muted",
 };
-const NO_WHATSAPP: Record<EventoAviso, string> = { A_CAMINHO: "a caminho", CHEGOU: "chegada" };
+/** g2-61: o botão diz o que avisa (antes, "Avisar pelo WhatsApp (a caminho)") */
+export const ROTULO_AVISAR_WHATSAPP: Record<EventoAviso, string> = { A_CAMINHO: "Avisar que estou a caminho", CHEGOU: "Avisar que cheguei" };
 
 // O relógio da tela é um só para o sistema inteiro (lib/ui/use-agora.ts); quem já importava daqui continua funcionando
 export { useAgora };
@@ -48,7 +49,8 @@ export function useToqueAviso(atividadeId: string) {
     setTocando(evento);
     try {
       await motor.registrar([{ tipo: "avisoCliente", atividadeId, dados: { evento, ...(longe && { longe }), ...(posicaoLocal && { posicaoLocal }) } }]);
-      if (semSinal && config.avisarCliente) toast("Horário registrado no aparelho. Sem sinal, o aviso só sai se ele voltar logo.", "info");
+      // Varredura g1-20: o "ele" sem referente e o "logo" vago (a janela é de JANELA_AVISO_MS)
+      if (semSinal && config.avisarCliente) toast(MSG_AVISO_SEM_SINAL, "info");
       return true;
     } catch {
       // O aparelho não guardou (sem espaço, armazenamento bloqueado): o botão volta a valer
@@ -181,7 +183,7 @@ export function ChegadaNaOs({ r, x }: { r: RetratoAtividade; x: ExecucaoTela }) 
       {whatsapp && (
         <a href={whatsapp} target="_blank" rel="noopener noreferrer" data-aviso-whatsapp={ultimo}
           className="w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target">
-          <MessageCircle className="w-5 h-5" /> Avisar pelo WhatsApp ({NO_WHATSAPP[ultimo!]})
+          <MessageCircle className="w-5 h-5" /> {ROTULO_AVISAR_WHATSAPP[ultimo!]}
         </a>
       )}
     </section>

@@ -126,7 +126,7 @@ describe("resumo no topo", () => {
     expect(textoContagem({ atendidos: 1, emAtencao: 0, parados: 1 })).toBe("1 equipamento atendido · 1 parado");
     expect(textoContagem({ atendidos: 3, emAtencao: 1, parados: 1 })).toBe("3 equipamentos atendidos · 1 em atenção · 1 parado");
     expect(textoContagem({ atendidos: 0, emAtencao: 0, parados: 0 })).toBe("");
-    expect(textoEscopo(3, 10)).toBe("Atendidos 3 de 10 equipamentos da localização");
+    expect(textoEscopo(3, 10)).toBe("Atendidos 3 de 10 equipamentos do local");
     expect(textoEscopo(3, null)).toBeNull();
     expect(situacaoValida("PARADO")).toBe("PARADO");
     expect(situacaoValida("quebrado")).toBeNull();
@@ -134,7 +134,7 @@ describe("resumo no topo", () => {
   it("a tabela por equipamento: sala, equipamento, situação (Normal/Atenção/Parado), o que precisa; com defeito primeiro", () => {
     const c = montarConteudoAtividade(entrada());
     expect(c.contagem).toBe("3 equipamentos vistoriados · 1 em atenção · 1 parado");
-    expect(c.escopo).toBe("Atendidos 3 de 10 equipamentos da localização");
+    expect(c.escopo).toBe("Atendidos 3 de 10 equipamentos do local");
     expect(c.linhas.map((l) => [l.sala, l.equipamento, l.situacao, l.precisa])).toEqual([
       ["Sala 2", "Split 2 · Agratto", "PARADO", "Troca do compressor"], ["Sala 3", "Split 3 · Agratto", "COM_RESTRICAO", null], ["Sala 1", "Split 1 · Agratto", "FUNCIONANDO", null],
     ]);

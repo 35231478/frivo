@@ -19,7 +19,7 @@ export async function TelaModulos() {
       <PageHeader
         title="Módulos"
         description="O que esta empresa usa do Frivo"
-        dica="Desligar um módulo tira as telas dele do menu e recusa as ações, para todo mundo da empresa — é uma decisão da empresa, não uma permissão de usuário. Nada é apagado: religando, tudo volta como estava. O núcleo (clientes, OS, calendário, equipe e configurações) não desliga."
+        dica="Desligar um módulo tira as telas dele do menu e recusa as ações, para todo mundo da empresa — é uma decisão da empresa, não uma permissão de usuário. Nada é apagado: religando, tudo volta como estava. O núcleo (clientes, OS, agenda, equipe e configurações) não desliga."
         backHref="/configuracoes?aba=conta"
       />
       <ModulosClient

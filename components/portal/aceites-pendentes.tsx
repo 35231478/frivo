@@ -14,7 +14,7 @@ export function AceitesPendentes({ pendencias, obrigatorio = false }: { pendenci
       <div>
         <h2 className="text-base font-bold text-atencao-texto flex items-center gap-2"><ClipboardCheck className="w-5 h-5" aria-hidden /> {tituloDasPendencias(pendencias.length)}</h2>
         <p className="text-sm text-ink mt-0.5" data-aceites-texto>
-          {obrigatorio ? "Confirme os serviços abaixo antes de abrir um novo chamado." : "Leva menos de um minuto: veja o relatório e confirme o recebimento."}
+          {obrigatorio ? "Confirme os serviços abaixo antes de abrir um novo chamado." : "Veja o relatório e confirme o recebimento."}
         </p>
       </div>
       <ul className="space-y-2">

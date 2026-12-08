@@ -151,13 +151,19 @@ const abrirDetalhes = async () => { if (!$("[data-detalhes-os]")) await clicar($
 
 /* ═════════════════════ atividade esquecida ═════════════════════ */
 describe("aviso de atividade esquecida em andamento", () => {
-  it("Meu dia: em andamento há mais do limite → faixa com a OS; a agendada não; um toque abre a OS", async () => {
+  it("Meu dia: em andamento há mais do limite → UMA linha neutra acima da lista e o tempo no estado da linha; a agendada não; um toque abre a OS", async () => {
     await abrirApp();
     await esperarAte(() => $$("[data-cartao]").length === 2, "cards");
+    // Varredura g1-01/g1-02: uma linha só, neutra (antes, um cartão âmbar por OS que repetia a lista)
     const f = $$("[data-aviso-andamento]");
     expect(f).toHaveLength(1);
     expect(f[0].getAttribute("data-aviso-andamento")).toBe("limite");
-    expect([...f[0].querySelectorAll("span span")].map((e) => texto(e))).toEqual(["OS-aA · Hospital Santa Luzia", "Em andamento há 5 h 30 min."]);
+    expect(texto(f[0])).toBe("1 OS em andamento há mais de 4 h");
+    expect(f[0].className).toContain("bg-surface-alt");
+    expect(f[0].className).not.toContain("atencao");
+    expect($("[data-cartao=aA] [data-tempo-andamento]")!.getAttribute("data-tempo-andamento")).toBe("há 5 h 30 min");
+    expect(texto($("[data-cartao=aA] [data-status]"))).toBe("Em andamento há 5 h 30 min");
+    expect($("[data-cartao=aB] [data-tempo-andamento]")).toBeNull();
     await clicar(f[0]);
     await esperarAte(() => window.location.search === "?ver=os&a=aA", "abriu a OS");
   });
@@ -173,7 +179,8 @@ describe("aviso de atividade esquecida em andamento", () => {
     await abrirApp();
     await esperarAte(() => !!$("[data-aviso-andamento]"), "faixa");
     expect($("[data-aviso-andamento]")!.getAttribute("data-aviso-andamento")).toBe("fim-do-dia");
-    expect(texto($("[data-aviso-andamento]"))).toContain("Expediente encerrado. Em andamento há 2 h 5 min.");
+    expect(texto($("[data-aviso-andamento]"))).toBe("Expediente encerrado: 1 OS em andamento");
+    expect(texto($("[data-cartao=aA] [data-status]"))).toBe("Em andamento há 2 h 5 min");
   });
   it("na OS: a faixa fica no topo; começou em outro dia", async () => {
     iniciadas.aA = new Date(br("2026-11-11 16:00")).toISOString();
@@ -192,7 +199,8 @@ describe("aviso de atividade esquecida em andamento", () => {
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await abrirApp();
     await esperarAte(() => !!$("[data-aviso-andamento='limite']"), "faixa a partir do toque no aparelho");
-    expect(texto($("[data-aviso-andamento]"))).toContain("Em andamento há 4 h 30 min.");
+    expect(texto($("[data-aviso-andamento]"))).toBe("1 OS em andamento há mais de 4 h");
+    expect(texto($("[data-cartao=aA] [data-status]"))).toBe("Em andamento há 4 h 30 min");
   });
 });
 
@@ -204,7 +212,7 @@ describe("concluir com tempo suspeito", () => {
     await esperarAte(() => !!$("[data-termino]"), "bloco do término");
     expect($('[data-opcao-termino="sugerido"]')!.getAttribute("aria-checked")).toBe("true");
     expect(texto($('[data-opcao-termino="sugerido"]'))).toBe("11:40 · última gravação");
-    expect(texto($('[data-opcao-termino="agora"]'))).toBe("15:00 · agora");
+    expect(texto($('[data-opcao-termino="agora"]'))).toBe("15:00"); // g2-45: sem o "· agora"
     await clicar($("[data-confirmar-conclusao]"));
     const [c] = await gravadas("concluir");
     expect(c.dados).toEqual({ terminoEm: new Date(br(`${HOJE} 11:40`)).toISOString(), resumo: RESUMO_AUTOMATICO });
@@ -274,9 +282,10 @@ describe("topo da OS: o que fazer", () => {
     expect([...t.querySelectorAll("[data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Ligar", "WhatsApp"]);
     expect(t.querySelector("[data-abrir-detalhes]")!.getAttribute("aria-label")).toBe("Detalhes da OS");
     expect(texto(t.querySelector("[data-prioridade-topo]"))).toBe("Urgente");
-    // D14 (janeiro 2): começados × completos — "1 de 1" com a barra; o resumo inteiro no rótulo acessível
-    const prog = $("[data-resumo-equipamentos]")!;
-    expect(prog.getAttribute("aria-label")).toBe("1 equipamento · 1 começado · 1 completo");
+    // D14 (janeiro 2): começados × completos — "1 de 1". Varredura g2-05: um contador só, o da aba (a barra saiu); sem
+    // atendido com pendência, nenhuma linha a mais
+    expect($("[role=progressbar]")).toBeNull();
+    expect($("[data-com-pendencia]")).toBeNull();
     expect(texto($("[data-atendidos]"))).toBe("1 de 1");
     // O dado de escritório e o endereço NÃO estão no topo; estão em "Detalhes"
     expect(texto(t)).not.toContain("Ana Escritório");
@@ -285,7 +294,8 @@ describe("topo da OS: o que fazer", () => {
     await abrirDetalhes();
     // sem travessão (docs/padrao-visual-app-tecnico.md): a vírgula separa a rua da cidade
     expect(texto($("[data-detalhes-os] [data-endereco-topo]"))).toBe("Av. Paulista, 1000, São Paulo/SP");
-    expect(texto($("[data-detalhes-os] [data-problema-completo]"))).toBe("Ar da recepção pingando no balcão.");
+    // g2-07: o (i) não repete o "Problema relatado", que já está inteiro no topo
+    expect($("[data-detalhes-os] [data-problema-completo]")).toBeNull();
   });
   // T1 (defeito "O que fazer" cortado): antes, 2 linhas com reticências e o toque abria "Detalhes"; agora o texto
   // inteiro já está no topo (e "Detalhes" continua no ícone)

@@ -128,6 +128,7 @@ describe("Atendimento anterior", () => {
     expect(texto(t)).toContain("Falta o Split Copa; chave com o zelador");
     expect(t.className).toContain("line-clamp-2");
     expect(texto(b)).not.toContain("Limpeza de 3 splits"); // o resumo só no detalhe (há recado)
+    expect(b.querySelector("[data-falar-com-quem-atendeu]")).toBeNull(); // g2-59: só no detalhe
     // sem emoji e sem borda tracejada
     expect(b.outerHTML).not.toMatch(/border-dashed/);
     expect(texto(b)).not.toMatch(/\p{Extended_Pictographic}/u);
