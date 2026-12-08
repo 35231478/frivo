@@ -1,13 +1,13 @@
 import { AlertTriangle, BadgeCheck, CalendarClock, Camera, ClipboardCheck, Lock, MapPin, Mic, Sparkles, Truck, Users } from "lucide-react";
 import { duracaoCurta } from "@/lib/pausas/regras";
-import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarTelefone } from "@/lib/utils";
+import { cn, formatarCpfCnpj, formatarData, formatarDataHora } from "@/lib/utils";
 import { textoFaixa } from "@/lib/checklist/faixas";
 import { enderecoStr } from "@/components/relatorio/cabecalho-relatorio";
 import { mostraSecao, type ConfigRelatorioOs, type SecaoRelatorioId, type VersaoRelatorio } from "@/lib/relatorio-os/config";
 import type { AdicionalRelatorio, BlocoEquipamento, ChecklistTipoRelatorio, FotoRelatorio, GrupoChecklist, RelatorioOsDados } from "@/lib/relatorio-os/dados";
 import { ROTULO_COBRANCA } from "@/lib/execucao/adicional";
 import { ROTULO_STATUS, type StatusItem } from "@/lib/execucao/pendencias";
-import { provaDoAceite, rotuloDaOs, textoDoAceite } from "@/lib/os/aceite";
+import { provaDoAceite, textoDoAceite } from "@/lib/os/aceite";
 import { Estrelas } from "@/components/os/estrelas";
 import { FotosRelatorio, PRESO_AO_SEGUINTE, SEM_QUEBRA } from "@/components/relatorio/fotos-relatorio";
 import { TITULO_FOTOS_GERAIS } from "@/lib/relatorio-os/fotos";
@@ -17,6 +17,7 @@ import { rotuloDocumento } from "@/lib/documento";
 import { ROTULO_SITUACAO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { identificacaoEquipamento, tituloDoEquipamento } from "@/lib/relatorio-os/conteudo-atividade";
 import { MiniaturaEquipamento } from "@/components/relatorio/miniatura-equipamento";
+import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 
 /**
  * Relatório da OS — layout por equipamento. Mesmo componente para as duas versões:
@@ -38,37 +39,17 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
   return (
     <article className="bg-white text-ink text-sm" data-relatorio-os data-versao={versao}>
       {/* ── Cabeçalho (sempre) ── */}
-      <header className="pb-4 border-b-2 border-primary-500" data-secao="cabecalho">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0">
-            {d.empresa.logo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={d.empresa.logo} alt={d.empresa.nome} className="w-16 h-16 object-contain rounded-lg border border-surface-border shrink-0" />
-            ) : (
-              <div className="w-16 h-16 rounded-lg bg-acento flex items-center justify-center text-white font-display text-xl font-bold shrink-0">
-                {d.empresa.nome.slice(0, 2).toUpperCase()}
-              </div>
-            )}
-            <div className="min-w-0">
-              <p className="text-base font-bold text-ink">{d.empresa.nomeFantasia ?? d.empresa.nome}</p>
-              <p className="text-xs text-ink-muted">CNPJ {formatarCpfCnpj(d.empresa.cnpj)}</p>
-              {enderecoStr(d.empresa) && <p className="text-xs text-ink-muted">{enderecoStr(d.empresa)}</p>}
-              <p className="text-xs text-ink-muted">{[d.empresa.telefone && `Tel: ${formatarTelefone(d.empresa.telefone)}`, d.empresa.email].filter(Boolean).join(" · ")}</p>
-            </div>
-          </div>
-          <div className="sm:text-right shrink-0">
-            <p className="text-[11px] uppercase tracking-wider text-ink-muted">Ordem de serviço</p>
-            <p className="font-mono text-xl font-bold text-primary-600" data-numero-os>{d.numeroOs}</p>
-            {d.numeroRelatorio && <p className="text-xs text-ink-muted">Relatório {d.numeroRelatorio}</p>}
-            {versao === "interna" && (
-              <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider bg-ink text-white px-2 py-0.5 rounded" data-marca-interna>
-                <Lock className="w-3 h-3" /> Versão interna
-              </p>
-            )}
-          </div>
-        </div>
-        <h1 className="text-center text-base font-bold tracking-wide text-ink mt-4">RELATÓRIO DE ATENDIMENTO</h1>
-        <dl className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
+      {/* DOC-09: o cabeçalho único dos documentos */}
+      <header className="pb-4 border-b border-surface-border" data-secao="cabecalho">
+        <CabecalhoDocumento empresa={d.empresa} rotulo="Ordem de serviço" numero={d.numeroOs} titulo="Relatório de atendimento" atributosNumero={{ "data-numero-os": true }}>
+          {d.numeroRelatorio && <p className="text-xs text-ink-muted">Relatório {d.numeroRelatorio}</p>}
+          {versao === "interna" && (
+            <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider bg-ink text-white px-2 py-0.5 rounded" data-marca-interna>
+              <Lock className="w-3 h-3" /> Versão interna
+            </p>
+          )}
+        </CabecalhoDocumento>
+        <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
           <Dado rotulo="Tipo" valor={d.tipos.join(", ") || "—"} />
           <Dado rotulo="Situação" valor={d.situacao} destaque={d.status === "CONCLUIDA" ? "ok" : d.status === "CANCELADA" ? "erro" : undefined} />
           <Dado rotulo="Abertura" valor={formatarData(d.datas.abertura)} />
@@ -289,10 +270,7 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
       {/* ── R1: Executado por (assinatura de cada técnico, congelada na conclusão) ── */}
       {ve("executadoPor") && <ExecutadoPor executores={executadoPor} />}
 
-      <footer className="mt-8 pt-3 border-t border-surface-border text-[11px] text-ink-subtle flex flex-wrap justify-between gap-2">
-        <span>{d.empresa.nomeFantasia ?? d.empresa.nome} · {rotuloDaOs(d.numeroOs)}</span>
-        <span>{versao === "interna" ? "Versão interna — não enviar ao cliente" : "Documento eletrônico"} · Frivo</span>
-      </footer>
+      <RodapeDocumento empresa={d.empresa}>{versao === "interna" ? "Versão interna — não enviar ao cliente" : "Documento eletrônico"} · Frivo</RodapeDocumento>
     </article>
   );
 }

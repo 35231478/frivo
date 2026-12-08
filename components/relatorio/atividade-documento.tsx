@@ -2,7 +2,8 @@ import { formatarData } from "@/lib/utils";
 
 /** "2", "1,5", "0,25" */
 const quantidadeTexto = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
-import { CabecalhoEmpresa, DadosClienteContrato, type EmpresaInfo, type ClienteInfo, type ContratoInfo } from "./cabecalho-relatorio";
+import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
+import { DadosClienteContrato, type EmpresaInfo, type ClienteInfo, type ContratoInfo } from "./cabecalho-relatorio";
 import type { PmocDaOs } from "@/lib/pmoc-rt-relatorio";
 import { SecaoAtividade, type AtividadeSecao } from "./secao-atividade";
 import { EtiquetaSituacao, SecaoAdicionais, SecaoFotosServico } from "./relatorio-os-documento";
@@ -260,7 +261,8 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
   const blocos = montado?.blocos ?? equipamentos;
   return (
     <div className="bg-white text-ink">
-      <CabecalhoEmpresa empresa={empresa} titulo={conteudo.titulo.toLocaleUpperCase("pt-BR")} numero={numero} subtitulo={`Emitido em ${formatarData(new Date(), "dd/MM/yyyy")}`} />
+      {/* DOC-09: o cabeçalho único. DOC-70: sem relatório registrado, o número é o da OS (e o rótulo também) */}
+      <CabecalhoDocumento empresa={empresa} rotulo={/^OS-/i.test(numero) ? "Ordem de serviço" : "Relatório"} numero={numero} titulo={conteudo.titulo} />
 
       <DadosClienteContrato cliente={os.cliente} contrato={os.contrato} pmoc={os.pmoc} localizacao={conteudo.localizacao} />
 
@@ -300,8 +302,9 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
         })} />
       </div>
 
+      {aceite && (
       <div className="pt-10 grid grid-cols-1 gap-8 md:grid-cols-2">
-        {aceite && (
+        {(
           <div className="text-sm text-center" data-aceite-atividade>
             {aceite.assinatura && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -313,10 +316,11 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
             </div>
           </div>
         )}
-        <div className="text-right text-xs text-ink-subtle self-end md:col-start-2">
-          <p>{empresa.nomeFantasia ?? empresa.nome} · Documento eletrônico — Frivo</p>
-        </div>
       </div>
+      )}
+
+      {/* DOC-09: o rodapé único */}
+      <RodapeDocumento empresa={empresa}>Documento eletrônico · Frivo</RodapeDocumento>
     </div>
   );
 }

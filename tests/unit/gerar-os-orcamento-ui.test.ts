@@ -120,7 +120,7 @@ describe("orçamento aprovado sem OS", () => {
     expect(posts()).toHaveLength(1);
     expect(posts()[0].url).toBe("/api/orcamentos/orc1/gerar-os");
     expect(posts()[0].corpo.execucao).toMatchObject({ equipeId: "eq1", tecnicoIds: ["t1"], dataAgendada: null });
-    expect(avisos.toast).toHaveBeenCalledWith("OS OS-2026-0042 gerada.", "sucesso");
+    expect(avisos.toast).toHaveBeenCalledWith("OS-2026-0042 gerada.", "sucesso"); // QA-17: sem "OS OS-"
     expect(nav.push).toHaveBeenCalledWith("/ordens/osNova");
   });
 
@@ -129,7 +129,7 @@ describe("orçamento aprovado sem OS", () => {
     await montar();
     await abrirEEscolherEquipe();
     await clicar($("[data-confirmar-gerar-os]"));
-    expect(avisos.toast).toHaveBeenCalledWith("Este orçamento já tem a OS OS-2026-0010.", "info");
+    expect(avisos.toast).toHaveBeenCalledWith("Este orçamento já tem a OS-2026-0010.", "info");
     expect(nav.push).toHaveBeenCalledWith("/ordens/osVelha");
   });
 
@@ -155,7 +155,7 @@ describe("orçamento que já tem OS", () => {
 
   it("vinculada (criada de dentro da OS): diz que está vinculado; sem ver OS, sem o link", async () => {
     await montar({ os: { id: "os9", numero: "OS-2026-0009", gerada: false }, podeVer: false });
-    expect(txt($("[data-os-do-orcamento]"))).toContain("Orçamento vinculado à OS OS-2026-0009");
+    expect(txt($("[data-os-do-orcamento]"))).toContain("Orçamento vinculado à OS-2026-0009");
     expect($("[data-abrir-os]")).toBeNull();
     expect($("[data-gerar-os]")).toBeNull();
   });

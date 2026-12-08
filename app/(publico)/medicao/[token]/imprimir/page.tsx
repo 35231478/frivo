@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { MedicaoDocumento } from "@/components/medicao/medicao-documento";
-import { RelatorioGeralDocumento } from "@/components/relatorio/relatorio-geral-documento";
-import { carregarRelatorioPorToken } from "@/lib/relatorio-server";
+import { RelatoriosDaMedicaoSecoes } from "@/components/medicao/relatorios-da-medicao";
+import { relatoriosDaMedicao } from "@/lib/medicao-relatorios-server";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 import { metadataImpressaoMedicao } from "@/lib/impressao/titulo-arquivo-server";
 
@@ -21,11 +21,9 @@ export default async function ImprimirMedicaoPage({ params }: { params: Promise<
   });
   if (!medicao) notFound();
 
-  const relVinculado = await prisma.relatorioOs.findFirst({
-    where: { medicaoId: medicao.id, escopo: "MEDICAO_COMPLETA" },
-    select: { tokenPublico: true },
-  });
-  const consolidado = relVinculado ? await carregarRelatorioPorToken(relVinculado.tokenPublico) : null;
+  // DOC-42: as mesmas seções da página (consolidado, resumo mensal e relatórios do mês), com as fotos por referência
+  // no tamanho de impressão (DOC-44)
+  const relatorios = await relatoriosDaMedicao(medicao, true);
 
   return (
     <>
@@ -37,11 +35,8 @@ export default async function ImprimirMedicaoPage({ params }: { params: Promise<
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
           <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} />
         </div>
-        {consolidado && (
-          <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" style={{ breakBefore: "page" }}>
-            <RelatorioGeralDocumento relatorio={consolidado.relatorio} empresa={consolidado.empresa} os={consolidado.os} equipamentos={consolidado.equipamentos} />
-          </div>
-        )}
+        <RelatoriosDaMedicaoSecoes dados={relatorios} impressao
+          classeCartao="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" />
         <AutoPrint />
       </div>
     </>

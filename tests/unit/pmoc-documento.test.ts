@@ -273,7 +273,7 @@ describe("documento do PMOC: o PDF", () => {
   it("traz tudo o que o documento diz: identificação, RT/CREA, ART, base normativa, equipamentos, cronograma e planejamento", async () => {
     const texto = await textoDoPdf((await gerarPdfDocumento(montarDocumento(dados()))).bytes);
     for (const trecho of [
-      "Plano de Manutenção, Operação e Controle", "PMOC 2027 — Hospital Santa Clara", "Vigente · 12/11/2026 a 11/11/2027",
+      "PLANO DE MANUTENÇÃO, OPERAÇÃO E CONTROLE", "Emitido em 12/11/2026", "PMOC 2027 — Hospital Santa Clara", "Vigente · 12/11/2026 a 11/11/2027",
       "Hospital Santa Clara (Hospital Santa Clara Ltda)", "11.222.333/0001-81", "Eng. Roberto Mendes", "5012345-D/SP", "28027230241234567",
       "1. Apresentação e base normativa", "2. Equipamentos cobertos", "3. Cronograma de manutenção", "4. Planejado × executado", "5. Planejamento das atividades",
       "AC-001", "48.000 BTU/h", "36.000 BTU/h", "Matriz · Térreo · Recepção", "Limpeza Química", "Manter na data original",

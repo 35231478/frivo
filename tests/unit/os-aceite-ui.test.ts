@@ -161,11 +161,11 @@ describe("Aceite na OS (escritório)", () => {
   const AGUARDANDO = { estado: "AGUARDANDO", statusOs: "CONCLUIDA", aceite: pendente(), caminhoPublico: "/relatorio/aceite/tok123" };
   const confirmado = (extra: Record<string, unknown> = {}) => ({ estado: "CONFIRMADO", statusOs: "CONCLUIDA", caminhoPublico: "/relatorio/aceite/tok123", aceite: pendente({ situacao: "CONFIRMADO", metodo: "REMOTO", nome: "Roberto Almeida", ip: "200.150.10.5", confirmadoEm: "2026-11-12T15:00:00.000Z", ...extra }) });
   const mudancas: unknown[] = [];
-  async function abrir(permissoes: Permissoes = permissoesTotais(), statusOs = "CONCLUIDA") {
+  async function abrir(permissoes: Permissoes = permissoesTotais(), statusOs = "CONCLUIDA", financeiro?: Record<string, unknown>) {
     mudancas.length = 0;
     const { OsAceite } = await import("@/components/os/os-aceite");
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
-    await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(OsAceite, { osId: "os1", numero: "OS-123", cliente: "Hospital Santa Clara", statusOs, aoMudar: (a: unknown) => { mudancas.push(a); } }) }));
+    await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(OsAceite, { osId: "os1", numero: "OS-123", cliente: "Hospital Santa Clara", statusOs, financeiro, aoMudar: (a: unknown) => { mudancas.push(a); } }) }));
   }
   const soVer = montarPermissoes({ ordens: ["visualizar", "concluir"] });
 
@@ -178,6 +178,21 @@ describe("Aceite na OS (escritório)", () => {
     expect($$("[data-acoes-aceite] button").map((b) => texto(b))).toEqual(["Enviar ao cliente", "Copiar link", "Colher assinatura"]);
     expect($("[data-aceite-envio]")).toBeNull(); // ainda não foi pedido
     expect(mudancas).toEqual([{ situacao: "PENDENTE", nome: null, confirmadoEm: null, metodo: null, ressalva: null }]);
+  });
+
+  it("QA-67: a frase acompanha o financeiro da OS (faturada e paga, faturada, sem o módulo Financeiro)", async () => {
+    respostas[G] = { status: 200, corpo: AGUARDANDO };
+    await abrir(permissoesTotais(), "CONCLUIDA", { faturada: true, pagamento: "PAGO" });
+    const frase = () => texto($("[data-aceite-os='AGUARDANDO']"));
+    expect(frase()).toContain("Faturada e paga. Falta o cliente confirmar o recebimento.");
+    expect(frase()).not.toContain("pode ser faturada");
+    await abrir(permissoesTotais(), "CONCLUIDA", { faturada: true, pagamento: "A_RECEBER" });
+    expect(frase()).toContain("A OS está faturada. Falta o cliente confirmar o recebimento.");
+    await abrir(permissoesTotais(), "CONCLUIDA", { faturada: false, semFinanceiro: true });
+    expect(frase()).toContain("A OS está concluída. Falta o cliente confirmar o recebimento.");
+    expect(frase()).not.toContain("faturad");
+    // Os botões do aceite são os mesmos em todos os casos
+    expect($$("[data-acoes-aceite] button").map((b) => texto(b))).toEqual(["Enviar ao cliente", "Copiar link", "Colher assinatura"]);
   });
 
   it("quem só visualiza vê a situação, sem nenhum botão; OS que não concluiu não mostra nada", async () => {

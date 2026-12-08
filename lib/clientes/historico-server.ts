@@ -17,6 +17,7 @@ import { comEscopo } from "@/lib/escopo/proprios";
 import { formatarMoeda, LABELS_STATUS_CONTRATO } from "@/lib/utils";
 import { ROTULO_SITUACAO_PORTAL } from "@/lib/pedido-cliente/lembretes";
 import { LIMITE_HISTORICO, paginaDoHistorico, ROTULO_NOTA, type EventoCliente } from "./historico";
+import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export interface OpcoesHistorico {
   comFinanceiro: boolean; porFonte?: number; limite?: number;
@@ -105,15 +106,16 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
   const ev: EventoCliente[] = [];
   for (const x of oss) {
     const href = `/ordens/${x.id}`;
+    const os = rotuloDaOs(x.numero); // QA-17: "OS-1288", nunca "OS OS-1288"
     ev.push(x.origem === "PORTAL_CLIENTE"
-      ? { id: `os-criada-${x.id}`, tipo: "portal", titulo: `Cliente abriu a OS ${x.numero} pelo portal`, detalhe: x.descricao, quando: x.criadoEm, href }
+      ? { id: `os-criada-${x.id}`, tipo: "portal", titulo: `Cliente abriu a ${os} pelo portal`, detalhe: x.descricao, quando: x.criadoEm, href }
       : x.origem === "WHATSAPP"
-      ? { id: `os-criada-${x.id}`, tipo: "os", titulo: `OS ${x.numero} aberta pelo WhatsApp`, detalhe: x.descricao, quando: x.criadoEm, href, autor: x.criadoPor?.nome }
-      : { id: `os-criada-${x.id}`, tipo: "os", titulo: `OS ${x.numero} criada`, detalhe: x.descricao, quando: x.criadoEm, href, autor: x.criadoPor?.nome });
-    if (x.dataConclusao) ev.push({ id: `os-concluida-${x.id}`, tipo: "os", titulo: `OS ${x.numero} concluída`, quando: x.dataConclusao, href });
+      ? { id: `os-criada-${x.id}`, tipo: "os", titulo: `${os} aberta pelo WhatsApp`, detalhe: x.descricao, quando: x.criadoEm, href, autor: x.criadoPor?.nome }
+      : { id: `os-criada-${x.id}`, tipo: "os", titulo: `${os} criada`, detalhe: x.descricao, quando: x.criadoEm, href, autor: x.criadoPor?.nome });
+    if (x.dataConclusao) ev.push({ id: `os-concluida-${x.id}`, tipo: "os", titulo: `${os} concluída`, quando: x.dataConclusao, href });
   }
   for (const a of aceites) {
-    ev.push({ id: `os-aceite-${a.id}`, tipo: "portal", titulo: `Cliente confirmou o serviço da OS ${a.ordemServico.numero}`, detalhe: a.avaliacao ? `Avaliação: ${a.avaliacao} de 5` : null, quando: a.confirmadoEm!, href: `/ordens/${a.ordemServico.id}` });
+    ev.push({ id: `os-aceite-${a.id}`, tipo: "portal", titulo: `Cliente confirmou o serviço da ${rotuloDaOs(a.ordemServico.numero)}`, detalhe: a.avaliacao ? `Avaliação: ${a.avaliacao} de 5` : null, quando: a.confirmadoEm!, href: `/ordens/${a.ordemServico.id}` });
   }
   for (const x of orcs) ev.push({ id: `orc-criado-${x.id}`, tipo: "orcamento", titulo: `Orçamento ${x.codigo} criado`, detalhe: x.nome, quando: x.criadoEm, href: `/orcamentos/${x.id}`, autor: x.criadoPor?.nome });
   for (const e of eventosOrc) {

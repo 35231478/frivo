@@ -58,10 +58,11 @@ describe("documento do orçamento (tela, link público e PDF)", () => {
   };
   const texto = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 
-  it("OS vinculada: a linha 'OS' no cabeçalho, ao lado de Emissão e Válido até, só com o número (sem link)", async () => {
+  it("OS vinculada: a linha da OS no cabeçalho, ao lado de Emissão e Válido até, só com o número (sem link)", async () => {
     const d = await montar({ ordensServico: [os("OS-760", "2026-11-20T10:00:00Z"), os("OS-753", "2026-11-02T10:00:00Z"), os("OS-999", "2026-11-01T10:00:00Z", "e2")] });
     const linha = d.querySelector("[data-os-documento]")!;
-    expect([texto(linha.querySelector("dt")), texto(linha.querySelector("dd"))]).toEqual(["OS", "OS-753, OS-760"]);
+    // DOC-11: o rótulo por extenso, no plural com mais de uma OS
+    expect([texto(linha.querySelector("dt")), texto(linha.querySelector("dd"))]).toEqual(["Ordens de serviço", "OS-753, OS-760"]);
     expect(linha.querySelector("a")).toBeNull(); // link para o cliente fica para depois (exige link público com token)
     // mesmo quadro das datas do documento
     expect(linha.parentElement!.querySelector("[data-validade-documento]")).toBeTruthy();

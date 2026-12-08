@@ -142,7 +142,7 @@ describe("push do impedimento", () => {
   it("a mensagem diz o motivo, a OS e quem; só o escritório (com OS) recebe; almoço não manda", async () => {
     const { msgImpedimento, TIPOS_PUSH } = await import("@/lib/push/tipos");
     expect(msgImpedimento({ osNumero: "OS-12", tecnico: "João", motivo: "Falta de peça/material", observacao: "peça amanhã", osId: "os1" }))
-      .toEqual({ titulo: "Atividade pausada: Falta de peça/material", corpo: "OS OS-12 · João · peça amanhã", url: "/ordens/os1", tag: "impedimento-os1", acao: "Ver a OS" });
+      .toEqual({ titulo: "Atividade pausada: Falta de peça/material", corpo: "OS-12 · João · peça amanhã", url: "/ordens/os1", tag: "impedimento-os1", acao: "Ver a OS" });
     const def = TIPOS_PUSH.find((d) => d.id === "IMPEDIMENTO")!;
     const { permissoesTotais, PRESETS } = await import("@/lib/permissoes");
     expect(def.podeReceber({ permissoes: permissoesTotais(), role: "ADMIN", restrito: false })).toBe(true);

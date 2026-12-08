@@ -8,6 +8,7 @@ import Link from "next/link";
 import { Loader2, MoreVertical } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
+import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 import { posicaoFlutuante, type PosicaoFlutuante } from "@/lib/ui/flutuante";
 
 const ALTURA_MENU = 300;
@@ -56,7 +57,7 @@ export function MenuAcoes({ children, ocupado, largura = "w-60", rotulo = "Mais 
   return (
     <>
       <button ref={botao} type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} aria-label={rotulo} title={rotulo}
-        className={gatilho ? classeGatilho : "p-1.5 rounded text-ink-muted hover:text-primary-600"} data-acao="menu" {...dadosGatilho}>
+        className={gatilho ? classeGatilho : cn("p-1.5 rounded text-ink-muted hover:text-primary-600", ALVO_TOQUE)} data-acao="menu" {...dadosGatilho}>
         {ocupado ? <Loader2 className="w-4 h-4 animate-spin" /> : gatilho ?? <MoreVertical className="w-4 h-4" />}
       </button>
       {aberto && pos && createPortal(
@@ -82,7 +83,7 @@ export function ItemMenu({ icone: Icone, children, onClick, href, novaAba, desab
   desabilitado?: boolean; motivo?: string | null; perigo?: boolean; id: string; className?: string;
 }) {
   // Desabilitado vence tudo: vira texto (sem link nem clique) com o motivo na dica
-  const cls = cn("flex items-center gap-2 w-full px-3 py-2 text-sm", className, desabilitado ? "text-ink-subtle cursor-not-allowed" : perigo ? "text-atrasado hover:bg-atrasado-claro" : "text-ink hover:bg-surface-alt");
+  const cls = cn("flex items-center gap-2 w-full px-3 py-2 max-md:min-h-11 text-sm", className, desabilitado ? "text-ink-subtle cursor-not-allowed" : perigo ? "text-atrasado hover:bg-atrasado-claro" : "text-ink hover:bg-surface-alt");
   if (desabilitado) {
     return (
       <span role="menuitem" aria-disabled="true" title={motivo ?? undefined} className={cls} data-item={id} data-desabilitado="">
