@@ -120,7 +120,30 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ? contarOcorrenciasDoSino(empresaId, usuarioId).catch((err) => { console.error("[sino] ocorrências", err); return SEM_OCORRENCIAS_SINO; })
     : Promise.resolve(SEM_OCORRENCIAS_SINO);
 
-  const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas] = await Promise.all([
+  // Atendimento WhatsApp (PR 5): os alarmes das conversas que esta pessoa vê na tela de Atendimento (módulo ligado)
+  const contarWhatsapp = async () => (e.whatsapp && empresaTemModulo(desligados, "whatsapp")
+    ? contarAlarmesWhatsapp(empresaId, papelNoAtendimento({ id: usuarioId, permissoes: quem?.permissoes ?? null, role: quem?.role }), agora)
+    : SEM_ALARMES_WHATSAPP);
+  // Só o painel, fora do número do sino. PEN-01: estas contagens rodavam uma depois da outra, depois de todas as
+  // do sino; agora começam junto com elas
+  const contarSoNoPainel = () => Promise.all([
+    // PMOC B-2 (B5): as OS do PMOC atrasadas (a regra do documento e da lista)
+    painel && e.pmoc && temPmoc ? contarOsPmocAtrasadas(empresaId, agora) : { os: 0, planos: [] as string[] },
+    // Anotações 01/12 (D): a ART (ou o item da múltipla) vencendo nos dias de aviso da empresa, e vencida
+    painel && e.arts ? contarAvisosArt(empresaId, agora) : SEM_ARTS,
+    // Projetos (O-1, PR B): as obras atrasadas, só com o módulo ligado
+    painel && e.projetos && empresaTemModulo(desligados, "projetos") ? contarObrasAtrasadas(empresaId, agora) : { obras: 0, obraId: null },
+    // Projetos (O-4, PR C): medição a emitir e aguardando aprovação
+    painel && e.medicoesObra && empresaTemModulo(desligados, "projetos") ? contarMedicoesPendentes(empresaId, agora) : {},
+    // Projetos (O-3, PR C): os avisos de custo da obra, para quem vê o custo
+    painel && e.custoObra && empresaTemModulo(desligados, "projetos") ? contarAvisosDeCusto(empresaId, agora) : {},
+    // Leva 05/12 (R2): cliente sem contato marcado para receber relatório, com OS concluída esperando o envio
+    painel && e.relatorioSemContato ? contarRelatoriosSemContato(empresaId, agora, eo) : SEM_RELATORIOS_SEM_CONTATO,
+    // Materiais a conferir: as OS da fila de conferência ainda não conferidas, no escopo de quem vê
+    painel && e.conferenciaMateriais && quem ? osPendentesConferencia(empresaId, quem).then((l) => l ?? []) : [],
+  ] as const);
+
+  const [contagensDoSino, whatsapp, soNoPainel] = await Promise.all([Promise.all([
     e.prazos || e.comprasPendentes ? contarAlertasPrazos(empresaId, eo) : Promise.resolve(null),
     e.veiculos && temFrota ? contarAlertasVeiculos(empresaId) : Promise.resolve(null),
     e.boletos && temFinanceiro
@@ -199,12 +222,10 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.pmoc && temPmoc ? contarLocaisSemLaudo(empresaId, agora) : Promise.resolve(SEM_LOCAIS_SEM_LAUDO),
     // PMOC: ocorrência automática nova (o escritório ainda não mexeu) de gravidade Alta ou Crítica
     e.pmoc && temPmoc ? contarOcorrenciasNovas(empresaId) : Promise.resolve(SEM_OCORRENCIAS_NOVAS),
-  ]);
+  ]), contarWhatsapp(), contarSoNoPainel()]);
+  const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas] = contagensDoSino;
+  const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia] = soNoPainel;
   const [pedidosAguardando, pedidosAtrasados, pedidosConferir] = pedidos;
-  // Atendimento WhatsApp (PR 5): os alarmes das conversas que esta pessoa vê na tela de Atendimento (módulo ligado)
-  const whatsapp = e.whatsapp && empresaTemModulo(desligados, "whatsapp")
-    ? await contarAlarmesWhatsapp(empresaId, papelNoAtendimento({ id: usuarioId, permissoes: quem?.permissoes ?? null, role: quem?.role }), agora)
-    : SEM_ALARMES_WHATSAPP;
 
   const verOrdens = e.prazos, verCompras = e.comprasPendentes;
   const prazos = {
@@ -265,20 +286,6 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ...(await aFazer),
     ...(await ocorrenciasComigo),
   };
-  // PMOC B-2 (B5): as OS do PMOC atrasadas (a regra do documento e da lista) — só no painel, fora do número do sino
-  const pmocAtrasadas = painel && e.pmoc && temPmoc ? await contarOsPmocAtrasadas(empresaId, agora) : { os: 0, planos: [] as string[] };
-  // Projetos (O-1, PR B): as obras atrasadas — só no painel, fora do número do sino, e só com o módulo ligado
-  // Anotações 01/12 (D): a ART (ou o item da múltipla) vencendo nos dias de aviso da empresa, e vencida (só o painel)
-  const arts = painel && e.arts ? await contarAvisosArt(empresaId, agora) : SEM_ARTS;
-  const obrasAtrasadas = painel && e.projetos && empresaTemModulo(desligados, "projetos") ? await contarObrasAtrasadas(empresaId, agora) : { obras: 0, obraId: null };
-  // Projetos (O-4, PR C): medição a emitir e aguardando aprovação — só no painel, fora do número do sino
-  const medicoesObra = painel && e.medicoesObra && empresaTemModulo(desligados, "projetos") ? await contarMedicoesPendentes(empresaId, agora) : {};
-  // Projetos (O-3, PR C): os avisos de custo da obra — só no painel, fora do número do sino, para quem vê o custo
-  const custoObra = painel && e.custoObra && empresaTemModulo(desligados, "projetos") ? await contarAvisosDeCusto(empresaId, agora) : {};
-  // Leva 05/12 (R2): cliente sem contato marcado para receber relatório, com OS concluída esperando o envio (só o painel)
-  const relatorioSemContato = painel && e.relatorioSemContato ? await contarRelatoriosSemContato(empresaId, agora, eo) : SEM_RELATORIOS_SEM_CONTATO;
-  // Materiais a conferir: as OS da fila de conferência ainda não conferidas, no escopo de quem vê (só o painel)
-  const pendentesConferencia = painel && e.conferenciaMateriais && quem ? (await osPendentesConferencia(empresaId, quem)) ?? [] : [];
   const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
   // O total do sino (lidos ou não): os avisos de lib/alertas/lidos › AVISOS_DO_NUMERO; as contas do dia
   // ficam fora (são rotina de todo dia; o painel as mostra)
