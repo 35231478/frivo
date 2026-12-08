@@ -130,7 +130,7 @@ export function GavetaEquipamentos({ aberto, onFechar, clienteId, unidadeId, uni
             {semEndereco ? (
               // Equipamento fica num endereço: sem endereço, o cadastro rápido não teria onde pôr
               <p className="mt-1 text-sm text-ink-muted" data-sem-endereco>
-                Ele também não tem endereço: cadastre o endereço no campo <strong>Endereço do cliente</strong> e depois o equipamento —
+                Ele também não tem local: cadastre o local no campo <strong>Local</strong> e depois o equipamento,
                 ou abra a OS sem equipamento e vincule depois, na execução.
               </p>
             ) : (

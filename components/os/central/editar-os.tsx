@@ -49,11 +49,11 @@ export interface VisitaDaGaveta {
 
 /* Explicações de cada campo (vão para o ⓘ: o texto longo não fica solto na gaveta) */
 const DICA_RESPONSAVEL = "Quem responde pela OS no escritório. O cadastro de usuários fica em Configurações › Usuários (criar um dá acesso ao sistema). Técnico e equipe da visita se mudam no painel de Atividades da OS.";
-const DICA_DIA_VISITA = "O dia desta visita no calendário. Mudar aqui é o mesmo que arrastar o cartão; a data prevista da OS acompanha a última visita.";
+const DICA_DIA_VISITA = "O dia desta visita na agenda. Mudar aqui é o mesmo que arrastar o cartão; a data prevista da OS acompanha a última visita.";
 const DICA_DIA_OS = "O dia em que a OS está na agenda enquanto não tem visita agendada (a antiga \"Data prevista\"). Com visitas, ele acompanha a última visita.";
 const DICA_HORA = "O horário combinado com o cliente. Vazio = sem horário (a OS gerada pelo plano de manutenção ou pela obra só tem o dia). A sugestão só vale depois de clicar nela e salvar.";
 const DICA_PRAZO = "Até que dia a OS precisa estar concluída. Depois dele, a OS é sinalizada como atrasada. Vazio: vale o dia agendado. A sugestão vem da média das OS deste tipo já concluídas.";
-const DICA_AGENDA_PELAS_VISITAS = "Esta OS tem visitas agendadas: o dia dela acompanha a última visita. Mude pela visita (no calendário ou no painel de Atividades da OS).";
+const DICA_AGENDA_PELAS_VISITAS = "Esta OS tem visitas agendadas: o dia dela acompanha a última visita. Mude pela visita (na agenda ou no painel de Atividades da OS).";
 const DICA_AGENDA_ENCERRADA = "OS concluída ou cancelada não é reagendada.";
 const DICA_TIPO = "O tipo de serviço da visita (ou das atividades da OS). Muda no painel de Atividades da OS.";
 const DICA_PREVISTO = "Quantos equipamentos a OS deve atender. A OS gerada do orçamento já vem com o número dele (Configurações › Ordens de serviço). Diferente dos vinculados, a OS e o relatório avisam, como em \"Previstos 16, vinculados 15\". Vazio: não compara.";

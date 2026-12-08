@@ -138,7 +138,7 @@ describe("datas da Nova OS", () => {
     const dicaAgendar = agendar.querySelector("[data-dica]")!;
     expect(dicaAgendar.getAttribute("aria-label")).toBe("Ajuda: Agendar para");
     // Teste de campo 05/12 (R3): mudança intencional, a hora é opcional (sem ela, a OS nasce sem horário)
-    expect(document.getElementById(dicaAgendar.getAttribute("aria-describedby")!)!.textContent).toBe("Opcional. Data da primeira atividade, exibida no calendário. A hora também é opcional: sem ela, a OS fica sem horário.");
+    expect(document.getElementById(dicaAgendar.getAttribute("aria-describedby")!)!.textContent).toBe("Opcional. Data da primeira atividade, exibida na agenda. A hora também é opcional: sem ela, a OS fica sem horário.");
     expect(txt(agendar)).not.toContain("calendário");
 
     const prazo = campo("Prazo para finalizar")!;
@@ -452,7 +452,7 @@ describe("vincular equipamento pela gaveta", () => {
     await clicar($("[data-vincular-equipamento]"));
     const aviso = $("[data-aviso-sem-cliente]")!;
     expect(aviso.getAttribute("role")).toBe("alert");
-    expect(txt(aviso)).toBe("Selecione o cliente antes: os equipamentos vêm dos endereços dele.");
+    expect(txt(aviso)).toBe("Selecione o cliente antes: os equipamentos vêm dos locais dele.");
     expect($("[data-vincular-equipamento]")!.getAttribute("aria-describedby")).toBe(aviso.id);
     expect($d("[data-gaveta-equipamentos]")).toBeNull();
     expect(chamadas.some((c) => c.url.startsWith("/api/equipamentos"))).toBe(false);
@@ -571,7 +571,7 @@ describe("vincular equipamento pela gaveta", () => {
     await clicar($d("[data-confirmar-equipamentos]"));
     expect(escolhidosNaPagina()).toEqual(["eqA"]);
 
-    await escolherNoSelect("Endereço do cliente", "Anexo — Bloco B");
+    await escolherNoSelect("Local", "Anexo — Bloco B");
     expect(escolhidosNaPagina()).toEqual(["eqA"]);
     await escolherNoSelect("Cliente", "Padaria Pão Dourado");
     expect(escolhidosNaPagina()).toEqual([]);
@@ -606,7 +606,7 @@ describe("vincular equipamento pela gaveta", () => {
     await clicar($d("[data-cadastrar-equipamento]"));
     const campoModal = (rotulo: string) => [...document.querySelectorAll("label")]
       .find((l) => txt(l.querySelector("span")).replace(/\s*\*$/, "") === rotulo && l.querySelector("input, select"))!.querySelector("input, select")!;
-    await escolher(campoModal("Unidade / endereço"), "un2"); // sem endereço na OS: pergunta onde fica
+    await escolher(campoModal("Local"), "un2"); // sem local na OS: pergunta onde fica
     const tipo = campoModal("Tipo") as HTMLSelectElement;
     await escolher(tipo, [...tipo.options].find((o) => o.value)!.value);
     await digitar(campoModal("Marca"), "Midea");
@@ -627,7 +627,7 @@ describe("vincular equipamento pela gaveta", () => {
     respostas["/api/unidades"] = { status: 200, corpo: [] };
     await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
     await clicar($("[data-vincular-equipamento]"));
-    expect(txt($d("[data-gaveta-vazia] [data-sem-endereco]"))).toContain("cadastre o endereço");
+    expect(txt($d("[data-gaveta-vazia] [data-sem-endereco]"))).toContain("cadastre o local no campo Local");
     expect($d("[data-cadastrar-equipamento]")).toBeNull();
   });
 

@@ -74,7 +74,7 @@ export function ResumoOs({ os, central, onAba, onAtualizado }: {
                 {os.cliente.nomeFantasia ?? os.cliente.nome}
               </Info>
               {os.unidade && (
-                <Info rotulo="Endereço" acao={<EditarNoContexto id={os.unidade.id} rotulo="Editar o cadastro da unidade"
+                <Info rotulo="Local" acao={<EditarNoContexto id={os.unidade.id} rotulo="Editar o cadastro do local"
                   edicao={UNIDADE.edicao<{ id: string; nome: string; cidade?: string | null; estado?: string | null }>(os.cliente.id, (u) => onAtualizado?.({ unidade: { ...os.unidade, nome: u.nome, cidade: u.cidade ?? null, estado: u.estado ?? null } }))} />}>
                   <span className="flex items-start gap-1 min-w-0"><MapPin className="w-3.5 h-3.5 mt-0.5 text-ink-subtle shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{os.unidade.nome}{os.unidade.cidade ? ` — ${os.unidade.cidade}/${os.unidade.estado}` : ""}</span></span>
                 </Info>
