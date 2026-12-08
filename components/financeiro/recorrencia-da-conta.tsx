@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
+import { Dica } from "@/components/ui/dica";
 import { CamposRecorrencia } from "@/components/financeiro/campos-recorrencia";
 import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-cancelamento";
 import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
@@ -55,17 +56,18 @@ export function TornarRecorrente({ conta, onPronto, onCancelar }: {
   return (
     <div className="space-y-4" data-tornar-recorrente-form>
       {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-recorrencia>{erro}</div>}
-      <div className="text-sm text-ink-muted space-y-1" data-aviso-tornar>
-        <p>A conta <strong className="text-ink">{conta.numero}</strong> continua como está: mesmo número, mesmos pagamentos, mesmo histórico.</p>
-        <p>Ela passa a ser a primeira ocorrência; as próximas nascem a partir dela.</p>
-      </div>
+      {/* FIN-09b: uma frase; o detalhe fica na (i) */}
+      <p className="text-sm text-ink-muted" data-aviso-tornar>
+        As próximas nascem a partir da conta <strong className="text-ink">{conta.numero}</strong>.{" "}
+        <Dica rotulo="Repetir esta conta" texto="A conta continua como está: mesmo número, mesmos pagamentos, mesmo histórico. Ela passa a ser a primeira ocorrência." />
+      </p>
 
       <CamposRecorrencia valor={rec} onChange={setRec} anoBase={hojeBR().ano}
         descricao={conta.descricao} valorOcorrencia={conta.valorTotal} />
 
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar}>Cancelar</Button>
-        <Button loading={salvando} onClick={salvar} data-confirmar-recorrencia><Repeat className="w-4 h-4" /> Repetir lançamento</Button>
+        <Button loading={salvando} onClick={salvar} data-confirmar-recorrencia><Repeat className="w-4 h-4" /> Repetir esta conta</Button>
       </div>
     </div>
   );
@@ -137,7 +139,6 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
         ))}
       </div>
       <CampoMotivoCancelamento valor={motivo} onChange={setMotivo} />
-      <p className="text-xs text-ink-subtle">Nada é apagado: a conta fica no histórico como cancelada, e o que já foi pago continua registrado.</p>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar}>Voltar</Button>
         <Button loading={salvando} onClick={confirmar} variant="danger" data-confirmar-cancelar>Cancelar conta</Button>

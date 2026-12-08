@@ -95,15 +95,17 @@ describe("F20: um nome por coisa em contas a receber", () => {
     expect(view).not.toContain('PAGO: "Pago"');
   });
 
-  it("a coisa é \"cobrança\": botão, página nova, gaveta e a lista dizem o mesmo", () => {
+  it("a coisa é \"conta a receber\" (FIN-01): botão, página nova, gaveta e a lista dizem o mesmo", () => {
     const view = ler("components/financeiro/contas-receber-view.tsx");
-    expect(view).toContain("<Plus className=\"w-4 h-4\" /> Nova cobrança</Link>");
+    expect(view).toContain("<Plus className=\"w-4 h-4\" /> Nova conta</Link>");
+    // FIN-04: o botão de criar é o primário, como em Contas a pagar (verde é só para pago)
+    expect(view).not.toContain("bg-success-500 hover:bg-success-600 text-white");
     // nenhum texto diz "receita" (o atributo data-nova-receita é seletor de teste, não aparece na tela)
     expect(view.replace("data-nova-receita", "")).not.toMatch(/receitas?\b/i);
-    expect(view).toContain('unidade={["cobrança", "cobranças"]}');
+    expect(view).toContain('unidade={["conta", "contas"]}');
     const nova = ler("app/(dashboard)/financeiro/contas-receber/nova/page.tsx");
-    expect(nova).toContain('title="Nova cobrança"');
-    expect(ler("components/financeiro/conta-receber-detalhes.tsx")).toContain("`Cobrança ${d.numero}`");
+    expect(nova).toContain('title="Nova conta a receber"');
+    expect(ler("components/financeiro/conta-receber-detalhes.tsx")).toContain("`Conta a receber ${d.numero}`");
   });
 });
 

@@ -17,7 +17,7 @@ export default async function NovaContaPagarPage() {
 
   return (
     <div className="max-w-3xl mx-auto">
-      <PageHeader title="Nova conta a pagar" description="Registre uma despesa a pagar" dica={AJUDA} backHref="/financeiro/contas-pagar" />
+      <PageHeader title="Nova conta a pagar" dica={AJUDA} backHref="/financeiro/contas-pagar" />
       <ProtegerSaida><ContaPagarForm /></ProtegerSaida>
     </div>
   );

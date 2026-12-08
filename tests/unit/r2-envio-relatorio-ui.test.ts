@@ -104,7 +104,7 @@ describe("Configurações › Envio do relatório", () => {
 
 describe("aba Relatórios da OS: envio ao cliente", () => {
   const ATIVIDADE = (id: string, status: string) => ({
-    id, titulo: id === "a1" ? "Limpeza do split" : "Troca de filtro", status, criadoEm: "2026-10-20T13:00:00.000Z", duracaoMin: 60,
+    id, titulo: id === "a1" ? "Limpeza do split" : "Troca de filtro", status, quando: "20/10/2026, das 10:00 às 11:00", tempoMin: 60,
     tipoOsNome: null, tipoOsCor: null, tecnicoNome: "Bruno", resumo: "", fotos: 0, respostas: 2, linkRelatorio: link(id),
   });
   const ENVIO = (id: string, extra: Record<string, unknown>) => ({
@@ -121,7 +121,7 @@ describe("aba Relatórios da OS: envio ao cliente", () => {
   async function aba(permissoes: Permissoes, envios: unknown[] = []) {
     respostas["/api/ordens/os1/relatorios"] = { status: 200, corpo: {
       relatorios: [],
-      resumo: { statusOs: "CONCLUIDA", totalAtividades: 2, totalTecnicos: 1, totalFotos: 0, totalEquipamentos: 1, periodoInicio: null, periodoFim: null,
+      resumo: { statusOs: "CONCLUIDA", totalAtividades: 2, totalTecnicos: 1, totalFotos: 0, totalEquipamentos: 1, periodo: "20/10/2026",
         atividades: [ATIVIDADE("a1", "CONCLUIDA"), ATIVIDADE("a2", "EM_ANDAMENTO")] },
     } };
     respostas["GET /api/ordens/os1/envio-relatorio"] = { status: 200, corpo: { modo: "CONFERIR", atividades: { a1: { envios, linkCurto: null } } } };
@@ -200,7 +200,24 @@ describe("aba Relatórios da OS: envio ao cliente", () => {
     respostas["GET /api/ordens/os1/atividades/a1/envio-relatorio"] = { status: 200, corpo: CONFERENCIA([]) };
     await clicar($("[data-conferir-enviar]"));
     expect($("[data-sem-destinatario]")!.textContent).toContain("Hospital Fictício não tem contato marcado para receber relatório.");
+    // sem Clientes › editar: a ficha (só leitura) e quem pode marcar
     expect($("[data-marcar-contato]")!.getAttribute("href")).toBe("/clientes/c1?aba=comunicacao");
+    expect($("[data-sem-permissao-cliente]")).not.toBeNull();
+    act(() => root.unmount()); caixa.remove();
+
+    // QA-23: quem edita clientes vai à aba Comunicação EM EDIÇÃO, noutra aba; "Já marquei, atualizar" relê quem recebe
+    const p = comOrdens("visualizar", "enviarRelatorio"); (p as any).clientes = { visualizar: true, editar: true };
+    await aba(p);
+    await clicar($("[data-conferir-enviar]"));
+    const marcar = $("[data-marcar-contato]")!;
+    expect(marcar.getAttribute("href")).toBe("/clientes/c1/editar?aba=comunicacao");
+    expect(marcar.getAttribute("target")).toBe("_blank");
+    expect(marcar.textContent).toContain("Marcar contato do cliente");
+    expect($("[data-sem-permissao-cliente]")).toBeNull();
+    respostas["GET /api/ordens/os1/atividades/a1/envio-relatorio"] = { status: 200, corpo: CONFERENCIA([JORGE]) };
+    await clicar($("[data-recarregar-destinatarios]"));
+    expect($("[data-sem-destinatario]")).toBeNull();
+    expect($$("[data-destinatarios-email] [data-destinatario]").map((i) => i.getAttribute("data-destinatario"))).toEqual(["kJ"]);
     act(() => root.unmount()); caixa.remove();
     await aba(comOrdens("visualizar", "enviarRelatorio"));
     respostas["GET /api/ordens/os1/atividades/a1/envio-relatorio"] = { status: 200, corpo: { ...CONFERENCIA([JORGE]), emailAtivo: false } };

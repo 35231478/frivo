@@ -6,9 +6,9 @@ import { PageHeader } from "@/components/ui/page-header";
 import { CobrancaForm } from "@/components/financeiro/cobranca-form";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
-export const metadata: Metadata = { title: "Nova cobrança" };
+export const metadata: Metadata = { title: "Nova conta a receber" };
 
-const AJUDA = "Cobrança avulsa: o que não nasce de fatura de OS, orçamento ou contrato. Em parcelas, cada uma vira uma conta a receber com o seu vencimento. O boleto é emitido depois, na lista de Contas a receber.";
+const AJUDA = "Conta a receber avulsa: o que não nasce de fatura de OS, orçamento ou contrato. Em parcelas, cada uma vira uma conta a receber com o seu vencimento. O boleto é emitido depois, na lista de Contas a receber.";
 
 /** Criar cobrança é mexer em dinheiro: Financeiro › contas a receber (a mesma permissão da rota). */
 export default async function NovaCobrancaPage() {
@@ -17,7 +17,7 @@ export default async function NovaCobrancaPage() {
 
   return (
     <div className="max-w-3xl mx-auto">
-      <PageHeader title="Nova cobrança" description="Crie uma cobrança manual de conta a receber" dica={AJUDA} backHref="/financeiro/contas-receber" />
+      <PageHeader title="Nova conta a receber" dica={AJUDA} backHref="/financeiro/contas-receber" />
       <ProtegerSaida><CobrancaForm /></ProtegerSaida>
     </div>
   );

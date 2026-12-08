@@ -137,6 +137,7 @@ export function montarMensagem(modelo: string | null | undefined, dados: DadosMe
   const vars = dados as unknown as Record<string, string>;
   const linhas = modeloDaMensagem(modelo).replace(/\r\n?/g, "\n").split("\n").flatMap((linha) => {
     const campos = [...linha.matchAll(CAMPO)].map((m) => m[1]);
+    // "OS {{numero_os}}" com o número "OS-1226" sai "OS-1226" (QA-17, em substituirVariaveis)
     const texto = acabarLinha(substituirVariaveis(linha, vars));
     const camposVazios = campos.length > 0 && campos.every((c) => !(vars[c] ?? "").trim());
     if (camposVazios && (!texto || /:$/.test(texto))) return [];

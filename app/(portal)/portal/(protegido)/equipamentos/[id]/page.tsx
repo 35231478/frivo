@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { partesSemRepetir } from "@/lib/publico/local";
 import { notFound } from "next/navigation";
 import { ClipboardList, FileText, Headset, MessageSquareWarning, ShieldCheck } from "lucide-react";
 import { equipamentosQuePrecisamDeAtencao, reclamacaoNoPortal } from "@/lib/ocorrencias/portal-server";
@@ -48,7 +49,7 @@ export default async function PortalEquipamento({ params }: { params: Promise<{ 
       <PortalTitulo
         voltar={{ href: "/portal/equipamentos", rotulo: "Equipamentos" }}
         titulo={e.nome}
-        descricao={[e.local, e.setor].filter(Boolean).join(" · ")}
+        descricao={partesSemRepetir([e.local, e.setor]).join(" · ")}
         acoes={abrir ? (
           <>
             {reclamar && (

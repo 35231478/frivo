@@ -2,7 +2,7 @@
 /**
  * Decisões D7, D8 e D9 nas ações da ficha da medição, num DOM de verdade (happy-dom), API simulada.
  *
- *  - D7: aguardando aprovação, "Registrar pagamento" fica indisponível e a tela diz por quê; depois da
+ *  - D7: aguardando aprovação, "Informar recebimento" fica indisponível e a tela diz por quê; depois da
  *    aprovação (e na fatura avulsa) o botão abre o painel de pagamento como antes;
  *  - D8: no rascunho, "Copiar link" só copia: nenhuma chamada ao servidor, o aviso diz que segue em rascunho;
  *    enviar para aprovação continua pelos botões de envio;
@@ -72,7 +72,7 @@ describe("D7: pagamento só depois da aprovação", () => {
     expect(txt($("[data-motivo-pagamento]"))).toBe(MSG_PAGAMENTO_ANTES_DA_APROVACAO);
     await clicar(b);
     expect(chamadas).toEqual([]);
-    expect(txt(caixa)).not.toContain("Confirmar pagamento");
+    expect(txt(caixa)).not.toContain("Confirmar recebimento");
   });
 
   it("o rascunho nem oferece o pagamento", async () => {
@@ -91,7 +91,7 @@ describe("D7: pagamento só depois da aprovação", () => {
     }
     await montar({ status: "PC_RECEBIDO", avulsa: true });
     await clicar($("[data-registrar-pagamento]"));
-    const confirmar = [...caixa.querySelectorAll("button")].find((b) => txt(b).includes("Confirmar pagamento"))!;
+    const confirmar = [...caixa.querySelectorAll("button")].find((b) => txt(b).includes("Confirmar recebimento"))!;
     await clicar(confirmar);
     expect(chamadas.at(-1)).toMatchObject({ url: "/api/medicoes/m1/acao", metodo: "POST", corpo: { acao: "REGISTRAR_PAGAMENTO" } });
     expect(avisos.lista.at(-1)).toEqual(["Pagamento registrado: fatura quitada.", "sucesso"]);

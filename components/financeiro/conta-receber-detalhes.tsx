@@ -94,7 +94,7 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta }:
 
   const sv = d ? statusVisualReceber(d.status, d.dataVencimento) : null;
   return (
-    <Drawer aberto={!!id} onFechar={onFechar} titulo={d ? `Cobrança ${d.numero}` : "Cobrança"} largura="w-full sm:max-w-xl">
+    <Drawer aberto={!!id} onFechar={onFechar} titulo={d ? `Conta a receber ${d.numero}` : "Conta a receber"} largura="w-full sm:max-w-xl">
       <div className="space-y-5" data-detalhes-conta={id ?? ""}>
         {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
         {!d && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
@@ -139,7 +139,7 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta }:
               </Secao>
             )}
 
-            <Secao titulo="Cobrança">
+            <Secao titulo="Dados da conta">
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
                 <Linha rotulo="Vencimento" valor={d.dataVencimento ? formatarData(d.dataVencimento) : "—"} />
                 <Linha rotulo="Recebida em" valor={d.dataRecebimento ? formatarData(d.dataRecebimento) : "—"} />

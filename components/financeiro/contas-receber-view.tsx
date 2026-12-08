@@ -160,7 +160,7 @@ function ContasReceberCorpo({
     { key: "A_VENCER", rotulo: "A vencer", icone: Receipt, cor: "text-primary-600", dica: "Inclui as previsões (contratos e orçamentos aprovados). Pelo que falta receber." },
     { key: "RECEBIDO", rotulo: "Recebidos", icone: CheckCircle2, cor: "text-success-600" },
     // "Perdas" sai do topo (fica no botão do cabeçalho e no painel de totais): 5 cards, como no Conta Azul
-    { key: "TOTAL", rotulo: "Total do período", icone: Sigma, cor: "text-ink", dica: "Todas as cobranças do período, menos as canceladas. A renegociação não soma de novo: conta a cobrança original." },
+    { key: "TOTAL", rotulo: "Total do período", icone: Sigma, cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. A renegociação não soma de novo: entra a conta original." },
   ];
 
   return (
@@ -176,7 +176,7 @@ function ContasReceberCorpo({
           {interAtivo && <SincronizarBoletos />}
           <button onClick={exportar} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors"><Download className="w-4 h-4" /> Exportar</button>
           {/* UX-8 (G14): o botão segue a MESMA permissão do POST de criação — nunca leva a um 403 */}
-          {podeCobrar && <Link href="/financeiro/contas-receber/nova" data-nova-receita className="inline-flex items-center gap-1.5 bg-success-500 hover:bg-success-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm"><Plus className="w-4 h-4" /> Nova cobrança</Link>}
+          {podeCobrar && <Link href="/financeiro/contas-receber/nova" data-nova-receita className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow"><Plus className="w-4 h-4" /> Nova conta</Link>}
         </div>
       </div>
 
@@ -184,7 +184,7 @@ function ContasReceberCorpo({
       <BarraFiltros
         compacto
         periodo={<BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de vencimento." />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar cobranças" carregando={pendente} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar contas a receber" carregando={pendente} />}
         paramBusca="q" navegar={navegar}
         filtros={[
           { id: "clienteId", label: "Cliente", params: ["clienteId"], render: () => (
@@ -225,7 +225,7 @@ function ContasReceberCorpo({
       <GradeCards colunas={5}>
         {CARDS.map((c) => (
           <CardResumo key={c.key} id={c.key} rotulo={c.rotulo} icone={c.icone} cor={c.cor} dica={c.dica}
-            v={resumo[c.key].v} q={resumo[c.key].q} unidade={["cobrança", "cobranças"]}
+            v={resumo[c.key].v} q={resumo[c.key].q} unidade={["conta", "contas"]}
             ativo={card === c.key} onClick={() => navegar({ card: card === c.key ? null : c.key })} />
         ))}
       </GradeCards>
@@ -365,7 +365,7 @@ function ContasReceberCorpo({
         <div className="fixed inset-x-0 bottom-16 md:bottom-4 z-30 flex justify-center px-4 pointer-events-none" data-barra-selecao>
           <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-surface-border bg-white shadow-card-hover px-4 py-3 max-w-full">
             <span className="text-sm text-ink" data-barra-contagem>
-              <strong>{selecionadas.length}</strong> {selecionadas.length === 1 ? "cobrança" : "cobranças"} · falta <strong className="tabular-nums">{formatarMoeda(saldoEscolhidas)}</strong>
+              <strong>{selecionadas.length}</strong> {selecionadas.length === 1 ? "conta" : "contas"} · falta <strong className="tabular-nums">{formatarMoeda(saldoEscolhidas)}</strong>
             </span>
             {motivoEscolha && <span role="alert" className="text-xs text-atencao-texto" data-motivo-escolha>{motivoEscolha}</span>}
             <div className="flex flex-wrap items-center gap-2 ml-auto">
