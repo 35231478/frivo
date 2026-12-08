@@ -52,9 +52,9 @@ const CLIENTE: any = {
   logo: null, unidades: [], anexos: [], contatosCliente: [], interacoes: [], _count: { contratos: 1 },
 };
 
-// Leva H (mudança intencional): "Dados gerais" virou "Dados"; os locais de atendimento ganharam a aba
-// Endereços; "Relacionamento" (interações manuais + satisfação) virou o Histórico automático.
-const LABELS_ABAS = ["Dados", "Endereços", "Histórico", "Atendimento", "Comunicação", "Portal", "Anexos"];
+// Leva H (mudança intencional): "Dados gerais" virou "Dados"; os locais ganharam a aba própria (Locais, pelo
+// vocabulário de 07/12); "Relacionamento" (interações manuais + satisfação) virou o Histórico automático.
+const LABELS_ABAS = ["Dados", "Locais", "Histórico", "Atendimento", "Comunicação", "Portal", "Anexos"];
 
 describe("Abas do cliente", () => {
   it("as abas são exatamente as previstas, com Atendimento e Anexos por último", async () => {
@@ -82,8 +82,8 @@ describe("Abas do cliente", () => {
     // O endereço principal vem logo depois da identificação (o Consultar preenche os dois juntos)
     expect(headings.indexOf("Identificação")).toBeLessThan(headings.indexOf("Endereço principal"));
     expect(headings.indexOf("Endereço principal")).toBeLessThan(headings.indexOf("Contatos"));
-    // Os outros endereços (locais de atendimento) ficam na aba Endereços, não em Dados
-    expect(headings).toContain("Locais de atendimento");
+    // Os locais do cliente ficam na aba Locais, não em Dados
+    expect(headings).toContain("Locais");
     expect(caixa.querySelector('[data-aba="enderecos"]')).toBeTruthy();
   });
 
