@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { ErroTecnicos, MSG_SEM_EXECUTOR, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { meioDiaBR } from "@/lib/fuso";
+import { MSG_AGENDAR_SEM_HORARIO } from "@/lib/calendario/hora-padrao";
 
 /** 1ª atividade da OS — é nela que fica QUEM EXECUTA (obrigatório) e o veículo. */
 export const execucaoSchema = z.object({
@@ -16,8 +17,9 @@ export const execucaoSchema = z.object({
   tipoOsId: z.string().optional().nullable(),
   dataAgendada: z.string().optional().nullable(),
   /**
-   * Teste de campo 05/12: o dia foi escolhido SEM hora. A atividade nasce "sem horário" (o meio-dia de Brasília do
-   * dia, só para ter um instante; a tela mostra "sem horário"). Nunca se põe 08:00 sozinho.
+   * Agenda (anotação do Edione, 07/12): agendar exige horário. Um dia "sem horário" vindo da tela é recusado
+   * (MSG_AGENDAR_SEM_HORARIO); o campo da hora já vem com a hora padrão da empresa. As visitas que o cronograma do
+   * PMOC e a obra geram só pelo dia continuam "sem horário" (não passam por aqui) e ficam em "A definir horário".
    */
   semHorario: z.boolean().optional().nullable(),
   duracaoMin: z.number().int().positive().optional().nullable(),
@@ -55,6 +57,7 @@ export async function prepararExecucao(empresaId: string, exec: unknown): Promis
   if (tipoOsId && !tipoOs) return { erro: "Tipo de OS inválido." };
   const lida = parsed.data.dataAgendada ? new Date(parsed.data.dataAgendada) : null;
   if (lida && Number.isNaN(lida.getTime())) return { erro: "Data agendada inválida." };
+  if (lida && parsed.data.semHorario) return { erro: MSG_AGENDAR_SEM_HORARIO };
   const { dataAgendada, semHorario } = agendaDaAbertura(lida, parsed.data.semHorario);
   try {
     const tecnicos = await resolverTecnicos(empresaId, def, tipoOsId, { exigir: true });

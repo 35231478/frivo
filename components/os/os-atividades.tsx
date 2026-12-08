@@ -21,6 +21,7 @@ import { InputData } from "@/components/ui/input-data";
 import { ConcluirSemEquipamento } from "@/components/os/concluir-sem-equipamento";
 import { atividadeEncerrada, chaveDiaCivil, situacaoPrazo, textoPrazo } from "@/lib/os/prazos";
 import { InputDataHora, MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
+import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { numerarVisitas } from "@/lib/os/visitas";
 import { observacaoCurta, ordenarParaPainel } from "@/lib/os/painel-atividades";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
@@ -49,12 +50,21 @@ export const ATIVIDADES_MAX = 20;
  * (o formulário abre logo abaixo dele); sem isso, o botão fica no rodapé da lista, como sempre.
  * `antesDaLista`: o que vai entre o cabeçalho e a lista (o plano de visitas da OS em campanha).
  */
-export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista }: {
+export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento }: {
   osId: string; atividades: any[]; clienteId?: string; unidadeId?: string | null; onMudou?: () => void;
   novaNoTopo?: boolean; cabecalho?: (botaoNova: ReactNode) => ReactNode; antesDaLista?: ReactNode;
+  /**
+   * Ficha da OS (parte 2): o atendimento da visita (equipamentos, relato, checklist, fotos, adicionais, relatório) no
+   * topo do cartão aberto. Com ele, as visitas que já começaram abrem sozinhas e a lista de equipamentos (adicionar,
+   * tirar, editar) fica recolhida embaixo, aberta só na visita ainda agendada.
+   */
+  atendimento?: (a: any) => ReactNode;
 }) {
   const [atividades, setAtividades] = useState(iniciais);
-  const [expandido, setExpandido] = useState<Set<string>>(new Set());
+  // Agenda (anotação do Edione, 07/12): o dia escolhido já traz a hora padrão da empresa
+  const horaPadrao = useHoraPadraoAgenda();
+  const [expandido, setExpandido] = useState<Set<string>>(() =>
+    new Set(atendimento ? iniciais.filter((a: any) => a.status === "EM_ANDAMENTO" || a.status === "CONCLUIDA").map((a: any) => a.id) : []));
   const [mostraForm, setMostraForm] = useState(false);
   const [tiposOs, setTiposOs] = useState<any[]>([]);
   const [salvando, setSalvando] = useState(false);
@@ -228,7 +238,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       </FormField>
       <FormGrid>
         <FormField label="Data/hora agendada">
-          <InputDataHora value={form.dataAgendada} onChange={(iso) => setForm((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada"
+          <InputDataHora value={form.dataAgendada} onChange={(iso) => setForm((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada" horaPadrao={horaPadrao}
             onProblema={(p) => { setHoraRuimNova(p); if (!p) setErroForm((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
         </FormField>
         <FormField label="Prazo da atividade" hint="Até quando deve estar pronta">
@@ -339,6 +349,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
 
             {aberto && (
               <div className="border-t border-surface-linha p-3 space-y-3 bg-surface-page">
+                {atendimento?.(a)}
                 {a.observacao && <p className="text-sm text-ink-muted">{a.observacao}</p>}
                 {/* A9: quem estava (o que o app informou) e as horas de cada um; o escritório corrige */}
                 {a.status !== "CANCELADA" && <PresentesAtividade osId={osId} atividadeId={a.id} podeEditar={podeEditar} />}
@@ -377,6 +388,14 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                   </Link>
                 </div>
 
+                {atendimento ? (
+                  <details className="border-t border-surface-linha pt-3 group" open={a.status === "AGENDADA"} data-lista-equipamentos-visita>
+                    <summary className="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink select-none">Lista de equipamentos da visita (adicionar, tirar, editar)</summary>
+                    <div className="pt-3">
+                      <AtividadeEquipamentos osId={osId} atividadeId={a.id} clienteId={clienteId} unidadeId={unidadeId} />
+                    </div>
+                  </details>
+                ) : (
                 <div className="border-t border-surface-linha pt-3">
                   <AtividadeEquipamentos
                     osId={osId}
@@ -385,6 +404,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                     unidadeId={unidadeId}
                   />
                 </div>
+                )}
               </div>
             )}
           </div>
@@ -428,7 +448,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
           </FormField>
           <FormGrid>
             <FormField label="Data/hora agendada">
-              <InputDataHora value={formEdicao.dataAgendada} onChange={(iso) => setFormEdicao((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada"
+              <InputDataHora value={formEdicao.dataAgendada} onChange={(iso) => setFormEdicao((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada" horaPadrao={horaPadrao}
                 onProblema={(p) => { setHoraRuimEdicao(p); if (!p) setErroModal((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
             </FormField>
             <FormField label="Prazo da atividade" hint="Até quando deve estar pronta">

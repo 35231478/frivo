@@ -100,6 +100,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
         orderBy: { criadoEm: "asc" },
         select: {
           id: true, descricao: true, statusCobranca: true, valor: true, criadoEm: true, atividade: { select: { titulo: true } },
+          // Ficha da OS (parte 2): o adicional aparece no equipamento da visita
+          atividadeId: true, equipamentoId: true,
           equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true } }, criadoPor: { select: { nome: true } },
           fotos: { orderBy: { criadoEm: "asc" }, select: { id: true } },
         },
