@@ -5,12 +5,13 @@
  *    os ícones ficam lado a lado. As ações são montadas uma vez só, então o modal que uma delas abre não se perde.
  *  - A caixa de marcar da linha fica dentro de um <label> com área de 44 px no celular, e marca e desmarca por ela.
  *  - Os ícones e botões compartilhados (⋮ de ações, Inativar, calendário, mês anterior e seguinte) ganham 44 px no celular.
- * O happy-dom não aplica media query: o teste confere as classes `max-sm:` (o Tailwind as gera para < 640 px).
+ * Um jeito só com a parte operacional do QA-62: tudo usa lib/listas/alvo-toque (celular = abaixo de md, 768 px).
+ * O happy-dom não aplica media query: o teste confere as classes `max-md:` / `md:`.
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { ALVO_CELULAR, AREA_CAIXA_MARCAR } from "@/lib/ui/alvo-toque";
+import { ALVO_TOQUE, AREA_CAIXA_MARCAR } from "@/lib/listas/alvo-toque";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const rota = vi.hoisted(() => ({ caminho: "/clientes" }));
@@ -57,11 +58,11 @@ describe("AcoesLinha", () => {
     await montarAcoes();
     const acoes = $("[data-acoes-cliente='c1']")!;
     expect(acoes.dataset.acoesLinha).toBe("linha");
-    expect(acoes.className).toContain("max-sm:hidden");
+    expect(acoes.className).toContain("max-md:hidden");
     expect(acoes.className).toContain("gap-1");
     const gatilho = $("[data-abrir-acoes-linha]")!;
-    expect(gatilho.className).toContain("sm:hidden");
-    for (const c of ALVO_CELULAR.split(" ")) expect(gatilho.className).toContain(c);
+    expect(gatilho.className).toContain("md:hidden");
+    for (const c of ALVO_TOQUE.split(" ")) expect(gatilho.className).toContain(c);
     expect(gatilho.getAttribute("aria-label")).toBe("Ações de Hospital Central");
     expect(gatilho.getAttribute("aria-expanded")).toBe("false");
   });
@@ -73,8 +74,8 @@ describe("AcoesLinha", () => {
     expect(folha.dataset.acoesLinha).toBe("folha");
     expect(folha.getAttribute("role")).toBe("menu");
     expect(folha.className).toContain("acoes-linha-folha");
-    expect(folha.className).toContain("max-sm:fixed");
-    expect(folha.className).not.toContain("max-sm:hidden");
+    expect(folha.className).toContain("max-md:fixed");
+    expect(folha.className).not.toContain("max-md:hidden");
     expect(folha.textContent).toContain("Hospital Central");
     expect(folha.querySelector("[data-editar]")).not.toBeNull();
     expect(folha.querySelector("[data-inativar]")).not.toBeNull();
@@ -112,7 +113,7 @@ describe("caixa de marcar da linha", () => {
     expect(area.tagName).toBe("LABEL");
     for (const c of AREA_CAIXA_MARCAR.split(" ")) expect(area.className).toContain(c);
     const caixaMarcar = $("[data-selecao-linha='a']") as HTMLInputElement;
-    expect(caixaMarcar.className).toContain("max-sm:w-5");
+    expect(caixaMarcar.className).toContain("max-md:w-5");
     await clicar(area);
     expect(caixaMarcar.checked).toBe(true);
     await clicar(area);
@@ -125,14 +126,23 @@ describe("controles compartilhados com 44 px no celular", () => {
   it("⋮ de ações, Inativar, calendário e mês anterior/seguinte", async () => {
     const fs = await import("node:fs");
     const ler = (f: string) => fs.readFileSync(f, "utf8");
-    expect(ler("components/ui/menu-acoes.tsx")).toMatch(/"p-1\.5 rounded text-ink-muted hover:text-primary-600", ALVO_CELULAR/);
-    expect(ler("components/ui/menu-acoes.tsx")).toContain("max-sm:min-h-11");
-    expect(ler("components/ui/inativar-registro.tsx")).toMatch(/hover:bg-surface-alt", ALVO_CELULAR/);
+    expect(ler("components/ui/menu-acoes.tsx")).toMatch(/"p-1\.5 rounded text-ink-muted hover:text-primary-600", ALVO_TOQUE/);
+    expect(ler("components/ui/menu-acoes.tsx")).toContain("max-md:min-h-11");
+    expect(ler("components/ui/inativar-registro.tsx")).toMatch(/hover:bg-surface-alt", ALVO_TOQUE/);
     const data = ler("components/ui/input-data.tsx");
-    expect(data).toMatch(/aria-label="Abrir calendário"[\s\S]{0,1200}max-sm:w-11/);
-    expect(data).toMatch(/data-mes-anterior className=\{cn\([^)]*ALVO_CELULAR\)\}/);
-    expect(data).toMatch(/data-mes-seguinte className=\{cn\([^)]*ALVO_CELULAR\)\}/);
-    expect(data).toContain("max-sm:h-11");
-    expect(ler("components/desempenho/comum.tsx")).toMatch(/disabled:hover:bg-transparent", ALVO_CELULAR\)/);
+    expect(data).toMatch(/aria-label="Abrir calendário"[\s\S]{0,1200}max-md:w-11/);
+    expect(data).toMatch(/data-mes-anterior className=\{cn\([^)]*ALVO_TOQUE\)\}/);
+    expect(data).toMatch(/data-mes-seguinte className=\{cn\([^)]*ALVO_TOQUE\)\}/);
+    expect(data).toContain("max-md:h-11");
+    expect(ler("components/desempenho/comum.tsx")).toMatch(/disabled:hover:bg-transparent", ALVO_TOQUE\)/);
+  });
+
+  it("um jeito só: nenhum componente usa outra constante de alvo de toque", async () => {
+    const fs = await import("node:fs");
+    expect(fs.existsSync("lib/ui/alvo-toque.ts")).toBe(false);
+    for (const f of ["components/ui/acoes-linha.tsx", "components/ui/menu-acoes.tsx", "components/ui/inativar-registro.tsx", "components/ui/input-data.tsx",
+      "components/desempenho/comum.tsx", "components/listagem/selecao-linhas.tsx", "components/acoes-massa/selecao.tsx"]) {
+      expect(fs.readFileSync(f, "utf8"), f).toContain("@/lib/listas/alvo-toque");
+    }
   });
 });

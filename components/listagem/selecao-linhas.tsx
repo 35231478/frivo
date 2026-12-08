@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/ui/alvo-toque";
+import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/listas/alvo-toque";
 
 /**
  * Seleção de linhas numa lista — a parte que a `TabelaPro` e os cartões do celular precisam: QUAIS

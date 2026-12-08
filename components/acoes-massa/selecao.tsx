@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/ui/alvo-toque";
+import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/listas/alvo-toque";
 import { ENTIDADE, MAX_SELECAO, podeAcao, podeExportar, type AcaoItem, type Entidade } from "@/lib/acoes-massa/acoes";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SelecionadosProvider } from "@/components/listagem/selecao-linhas";

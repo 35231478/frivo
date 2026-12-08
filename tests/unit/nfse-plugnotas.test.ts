@@ -112,7 +112,7 @@ describe("certificado", () => {
   it("recusado (senha) ou sem id na resposta: erro em português, sem a senha", async () => {
     plug.estado.falhas["POST /certificado"] = { status: 400, corpo: { error: { message: "Senha do certificado incorreta" } } };
     const e = await erroDe(enviarCertificado("HOMOLOGACAO", PFX, "a.pfx", "SENHA-SECRETA"));
-    expect([e?.status, e?.message]).toEqual([422, "O PlugNotas recusou o certificado: a senha não confere."]);
+    expect([e?.status, e?.message]).toEqual([422, "O emissor de NFS-e recusou o certificado: a senha não confere."]);
     expect(e?.message).not.toContain("SENHA-SECRETA");
     plug.estado.falhas["POST /certificado"] = { status: 200, corpo: { message: "ok" } };
     expect((await erroDe(enviarCertificado("HOMOLOGACAO", PFX, "a.pfx", "x")))?.message).toBe("O PlugNotas recusou os dados (200).");

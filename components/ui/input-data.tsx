@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as KeyboardEventReact } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn, MESES_PT } from "@/lib/utils";
-import { ALVO_CELULAR } from "@/lib/ui/alvo-toque";
+import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 import { chaveDiaBR } from "@/lib/fuso";
 import { useCampo } from "@/components/ui/campo-contexto";
 
@@ -96,7 +96,7 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
           else { const i = brParaIso(t); if (i) aplicar(i); }
         }}
         className={cn(
-          "w-full bg-white border rounded-lg pl-3 pr-10 max-sm:pr-12 py-2 max-sm:py-2.5 text-sm text-ink focus:outline-none focus:ring-4 transition-all disabled:opacity-60",
+          "w-full bg-white border rounded-lg pl-3 pr-10 max-md:pr-12 py-2 max-md:py-2.5 text-sm text-ink focus:outline-none focus:ring-4 transition-all disabled:opacity-60",
           invalida ? "border-atrasado focus:border-atrasado focus:ring-atrasado/10" : "border-surface-campo focus:border-primary-500 focus:ring-primary-500/10",
         )}
       />
@@ -108,7 +108,7 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
           const el = nativo.current; if (!el) return; try { el.showPicker(); } catch { el.click(); }
         }}
         // No celular o botão ocupa a ponta direita do campo inteira (44 px de largura × a altura do campo)
-        className="absolute right-1 top-1/2 -translate-y-1/2 p-1.5 rounded text-ink-subtle hover:text-primary-600 disabled:opacity-50 max-sm:right-0 max-sm:top-0 max-sm:bottom-0 max-sm:translate-y-0 max-sm:w-11 max-sm:flex max-sm:items-center max-sm:justify-center"
+        className="absolute right-1 top-1/2 -translate-y-1/2 p-1.5 rounded text-ink-subtle hover:text-primary-600 disabled:opacity-50 max-md:right-0 max-md:top-0 max-md:bottom-0 max-md:translate-y-0 max-md:w-11 max-md:flex max-md:items-center max-md:justify-center"
       >
         <CalendarDays className="w-4 h-4" />
       </button>
@@ -198,12 +198,12 @@ function CalendarioDoMes({ valor, referencia, destaque, rotuloDestaque, rotulo, 
   return (
     <div
       ref={caixa} role="dialog" aria-label={rotulo ? `Escolher a data: ${rotulo}` : "Escolher a data"} data-calendario-popover
-      className="absolute right-0 top-full mt-1 z-50 w-72 max-sm:w-[20.5rem] max-sm:max-w-[calc(100vw-2rem)] rounded-lg border border-surface-border bg-white shadow-elevated p-3"
+      className="absolute right-0 top-full mt-1 z-50 w-72 max-md:w-[20.5rem] max-md:max-w-[calc(100vw-2rem)] rounded-lg border border-surface-border bg-white shadow-elevated p-3"
     >
       <div className="flex items-center justify-between gap-2 mb-2">
-        <button type="button" onClick={() => mudarMes(-1)} aria-label="Mês anterior" data-mes-anterior className={cn("p-1 rounded text-ink-muted hover:bg-surface-alt", ALVO_CELULAR)}><ChevronLeft className="w-4 h-4" aria-hidden /></button>
+        <button type="button" onClick={() => mudarMes(-1)} aria-label="Mês anterior" data-mes-anterior className={cn("p-1 rounded text-ink-muted hover:bg-surface-alt", ALVO_TOQUE)}><ChevronLeft className="w-4 h-4" aria-hidden /></button>
         <span className="text-sm font-semibold text-ink" aria-live="polite" data-mes-calendario>{titulo}</span>
-        <button type="button" onClick={() => mudarMes(1)} aria-label="Próximo mês" data-mes-seguinte className={cn("p-1 rounded text-ink-muted hover:bg-surface-alt", ALVO_CELULAR)}><ChevronRight className="w-4 h-4" aria-hidden /></button>
+        <button type="button" onClick={() => mudarMes(1)} aria-label="Próximo mês" data-mes-seguinte className={cn("p-1 rounded text-ink-muted hover:bg-surface-alt", ALVO_TOQUE)}><ChevronRight className="w-4 h-4" aria-hidden /></button>
       </div>
       <div role="grid" aria-label={titulo} onKeyDown={andar}>
         <div role="row" className="grid grid-cols-7 mb-1">
@@ -222,7 +222,7 @@ function CalendarioDoMes({ valor, referencia, destaque, rotuloDestaque, rotulo, 
                     aria-label={`${porExtenso(dia)}${marcado ? `, ${rotuloDestaque}` : ""}${dia === hoje ? ", hoje" : ""}`}
                     onClick={() => onEscolher(dia)}
                     className={cn(
-                      "w-full h-8 max-sm:h-11 rounded-md text-sm tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-acento",
+                      "w-full h-8 max-md:h-11 rounded-md text-sm tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-acento",
                       escolhido ? "bg-acento text-white font-semibold" : marcado ? "bg-acento-claro text-acento-hover font-semibold ring-1 ring-acento" : "hover:bg-surface-alt",
                       !escolhido && !marcado && (doMes ? "text-ink" : "text-ink-subtle"),
                       dia === hoje && !escolhido && "underline underline-offset-2",
