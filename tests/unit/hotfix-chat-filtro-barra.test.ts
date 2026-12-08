@@ -116,6 +116,35 @@ describe("1. na tela: escolher a OS embaixo é trocar de conversa", () => {
     expect(txt($("[data-filtro-os-rotulo]"))).toBe("OS-4475 · Colégio Estadual Doutor Henrique Santillo");
   });
 
+  it("P-09: o filtro de entrada liga quando chega; depois só o rótulo acompanha, e o X continua valendo", async () => {
+    await conversa("os5", { filtroInicial: null });
+    expect($("[data-filtro-os]")).toBeNull();
+    // chega a OS de origem (o rótulo de antes das OS do dia: o cliente)
+    await conversa("os5", { filtroInicial: { id: "os5", rotulo: "OS-4475 · Conselho" } });
+    expect($("[data-filtro-os]")!.getAttribute("data-filtro-os")).toBe("os5");
+    expect(txt($("[data-filtro-os-rotulo]"))).toBe("OS-4475 · Conselho");
+    expect(ids()).toEqual(["h1", "h3"]);
+    // chegaram as OS do dia: o rótulo com o local
+    await conversa("os5", { filtroInicial: { id: "os5", rotulo: "OS-4475 · Colégio Estadual Doutor Henrique Santillo" } });
+    expect(txt($("[data-filtro-os-rotulo]"))).toBe("OS-4475 · Colégio Estadual Doutor Henrique Santillo");
+    expect(ids()).toEqual(["h1", "h3"]);
+    // o técnico tirou o filtro: um rótulo novo da entrada não liga de novo
+    await clicar($("[data-limpar-filtro-os]"));
+    await conversa("os5", { filtroInicial: { id: "os5", rotulo: "OS-4475 · outro" } });
+    expect($("[data-filtro-os]")).toBeNull();
+    expect(ids()).toEqual(["h1", "h2", "h3"]);
+  });
+
+  it("P-09: o filtro de entrada não desfaz a troca para outra OS", async () => {
+    await conversa("os5", { filtroInicial: { id: "os5", rotulo: "OS-4475 · Conselho" } });
+    await conversa("os6", { filtroInicial: { id: "os5", rotulo: "OS-4475 · Conselho" } });
+    expect($("[data-filtro-os]")!.getAttribute("data-filtro-os")).toBe("os6");
+    await conversa("os6", { filtroInicial: { id: "os5", rotulo: "OS-4475 · Colégio Estadual Doutor Henrique Santillo" } });
+    expect($("[data-filtro-os]")!.getAttribute("data-filtro-os")).toBe("os6");
+    expect(txt($("[data-filtro-os-rotulo]"))).toBe("OS-4476 · Padaria Sol");
+    expect(ids()).toEqual(["h2"]);
+  });
+
   it("com o filtro ligado, o título preso mostra só a data (a OS está na faixa); sem filtro, data · OS · local", async () => {
     await conversa("os5");
     expect(txt($$("[data-titulo-trecho]")[0])).toBe("Hoje · OS-4475 · Colégio Estadual Doutor Henrique Santillo");
