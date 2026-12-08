@@ -1,5 +1,5 @@
 /**
- * O gráfico "Entradas × Saídas" do Dashboard financeiro — as regras puras (escala, rótulos, série).
+ * O gráfico "Entradas × Saídas" do Painel financeiro — as regras puras (escala, rótulos, série).
  *
  * O gráfico de antes tinha dois eixos sem dizer: as barras numa escala e a linha do "saldo acumulado"
  * noutra, centrada no meio da área (o "zero" da linha não era o zero das barras). Não tinha eixo nem

@@ -80,5 +80,5 @@ export function soRepeteSituacao(texto: string, situacao: SituacaoEquipamento | 
 /** O escopo: "Atendidos 3 de 11 equipamentos da localização" (só quando o total faz sentido) */
 export function textoEscopo(atendidos: number, totalDaLocalizacao: number | null): string | null {
   if (!totalDaLocalizacao || atendidos <= 0 || atendidos > totalDaLocalizacao) return null;
-  return `Atendidos ${atendidos} de ${plural(totalDaLocalizacao, "equipamento", "equipamentos")} da localização`;
+  return `Atendidos ${atendidos} de ${plural(totalDaLocalizacao, "equipamento", "equipamentos")} do local`;
 }

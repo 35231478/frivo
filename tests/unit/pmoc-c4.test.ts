@@ -147,7 +147,7 @@ describe("o modelo do relatório", () => {
     const r = montarRelatorioMensal(dados(EXECUCOES, { pmoc: { dataExpiracao: "2027-02-28" } }), "2027-02");
     expect(r.vigenciaEncerrada).toBe("Vigência encerrada em 28/02/2027: este plano não está mais em vigor.");
     expect(Object.fromEntries(r.identificacao.map((c) => [c.rotulo, c.valor]))).toEqual({
-      "Cliente": "Clínica Boa Saúde (fictícia)", "CNPJ/CPF": "11.222.333/0001-81", "Unidade": "Sede Centro", "Endereço": "Goiânia/GO",
+      "Cliente": "Clínica Boa Saúde (fictícia)", "CNPJ/CPF": "11.222.333/0001-81", "Local": "Sede Centro", "Endereço": "Goiânia/GO",
       "Plano": "PMOC 2027 — Clínica (fictícia)", "Vigência": "12/11/2026 a 28/02/2027 (encerrada)", "Responsável Técnico": "Eng. Paula Rezende (fictícia) — CREA-GO 000000", "ART nº": "ART-0000-FICT",
     });
     expect(montarRelatorioMensal(dados(EXECUCOES), "2027-02").vigenciaEncerrada).toBeNull();
