@@ -21,6 +21,8 @@ interface AcoesEnvioProps {
   podeEditar: boolean;
   /** Etapa do ciclo (lib/orcamentos/ciclo.ts): decide o que dá para fazer agora */
   etapa?: EtapaCiclo;
+  /** QA-18: já saiu por e-mail alguma vez (evento ENVIADO_EMAIL). Sem isso o botão diz "Enviar", não "Reenviar" */
+  jaEnviadoPorEmail?: boolean;
 }
 
 
@@ -29,7 +31,7 @@ interface AcoesEnvioProps {
  * tempo (e-mail pelo Resend da empresa ao contato A/C; WhatsApp; link). "Visualizado" vem quando o
  * cliente abre o link. Também: voltar para rascunho (corrigir e reenviar) e registrar recusa.
  */
-export function AcoesEnvio({ orcamentoId, tokenPublico, status, podeEditar, etapa }: AcoesEnvioProps) {
+export function AcoesEnvio({ orcamentoId, tokenPublico, status, podeEditar, etapa, jaEnviadoPorEmail = false }: AcoesEnvioProps) {
   const router = useRouter();
   const [carregando, setCarregando] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tipo: "ok" | "erro"; msg: string } | null>(null);
@@ -154,7 +156,7 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, podeEditar, etap
         {podeEnviar && (
           <>
             <Button variant="primary" onClick={() => enviar("EMAIL")} loading={carregando === "EMAIL"} data-enviar-email>
-              <Mail className="w-4 h-4" aria-hidden /> {e === "RASCUNHO" ? "Enviar por e-mail" : "Reenviar por e-mail"}
+              <Mail className="w-4 h-4" aria-hidden /> {e !== "RASCUNHO" && jaEnviadoPorEmail ? "Reenviar por e-mail" : "Enviar por e-mail"}
             </Button>
             <Button variant="secondary" onClick={() => enviar("WHATSAPP")} loading={carregando === "WHATSAPP"} data-enviar-whatsapp>
               <MessageCircle className="w-4 h-4" aria-hidden /> WhatsApp
