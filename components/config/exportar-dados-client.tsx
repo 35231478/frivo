@@ -103,7 +103,7 @@ export function ExportarDadosClient({ inicial }: { inicial: ExportacaoLinha[] })
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-ink">Pacote completo</p>
-            <p className="text-xs text-ink-muted mt-0.5">Cadastros, OS, orçamentos e financeiro, um CSV por planilha.</p>
+            <p className="text-xs text-ink-muted mt-0.5">Cadastros, OS, orçamentos, financeiro, medições e notas fiscais, um CSV por planilha.</p>
           </div>
         </div>
         <a
