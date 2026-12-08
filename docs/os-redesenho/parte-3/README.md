@@ -16,7 +16,8 @@ No celular, uma coluna só: o atendimento, a ficha e os valores, depois as seç�
 | Agendada, técnico a caminho (OS-1227) | `../parte-2/depois-agendada-1366.png`, `../parte-2/depois-agendada-390.png` | `depois-agendada-1366.png`, `depois-agendada-390.png` |
 | Em execução (OS-1226) | `../parte-2/depois-em-execucao-1366.png`, `../parte-2/depois-em-execucao-390.png` | `depois-em-execucao-1366.png`, `depois-em-execucao-390.png` |
 | Concluída, cliente confirmou (OS-1259) | `../parte-2/depois-concluida-1366.png`, `../parte-2/depois-concluida-390.png` | `depois-concluida-1366.png`, `depois-concluida-390.png` |
-| Concluída, com a seção Itens e valores aberta | | `depois-concluida-itens-1366.png`, `depois-concluida-itens-390.png` |
+| Concluída, aguardando o cliente confirmar (OS-1225) | `../parte-2/depois-aguardando-1366.png`, `../parte-2/depois-aguardando-390.png` | `depois-aguardando-1366.png`, `depois-aguardando-390.png` |
+| Concluída, com a seção Itens e valores aberta (`?aba=comercial`) | | `depois-concluida-itens-1366.png`, `depois-concluida-itens-390.png` |
 
 ## As seções
 
@@ -38,9 +39,9 @@ Conferido contra o inventário do diagnóstico (seções 3.3, 3.4 e 3.6).
 | Antes | Depois |
 |---|---|
 | As 5 abas | As 6 seções recolhidas |
-| Resumo › "O que falta" (lista com um clique para cada aba) | No cabeçalho: a próxima ação e o "Também falta (n)", cada item levando ao lugar certo. O prazo da OS vencido está na frase. A seção que tem pendência acende |
-| Resumo › Cliente e local (com o lápis do cliente e do local), Contrato, PMOC, Obra, Responsável, Aberta por | Ficha, à direita. O lápis é o mesmo |
-| Resumo › Datas (abertura, data prevista, prazo, início, conclusão) | Ficha, à direita. O prazo ganha a pílula da situação |
+| Resumo › "O que falta" (a parte 2 já o tirou) | No cabeçalho: a próxima ação e o "Também falta (n)", cada item levando ao lugar certo. O prazo da OS vencido está na frase. A seção que tem pendência acende |
+| Resumo › Cliente e local (com o lápis do cliente e do local), Contrato, PMOC, Obra, Responsável e Origem (portal, QR, WhatsApp, conversa, orçamento de origem, pedido do cliente), Aberta por | Ficha, à direita. O lápis é o mesmo. Responsável e Origem são as linhas que a parte 2 tirou de baixo do cabeçalho (`components/os/ficha/dados-ficha.tsx`) |
+| Resumo › Datas (abertura, data prevista, prazo com a pílula, atraso justificado e prazo do contrato, início, conclusão) | Ficha, à direita |
 | Resumo › Descrição e observações | Cartão Descrição, embaixo da ficha |
 | Resumo › Previsto x executado | Seção Itens e valores, no alto |
 | Resumo › Prazo de atendimento, Prazo de execução (com Justificar atraso), Etapas com prazo | Seção Prazos e etapas |
