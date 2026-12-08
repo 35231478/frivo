@@ -58,10 +58,12 @@ export function textoDuracao(min: number | null): string | null {
 /**
  * DOC-32 (QA 07/12): quando a atividade foi feita, para o cabeçalho do card do relatório da OS. Nunca a data em
  * que a atividade foi criada: "07/12/2026, das 21:14 às 21:30"; só com o início, "07/12/2026, início às 21:14";
- * só com o "Cheguei", "07/12/2026, chegada às 21:10". Sem hora real, o agendado dito como agendado
- * ("Agendada para 04/12/2026"), nunca como se fosse a execução; sem nada, null.
+ * só com o "Cheguei", "07/12/2026, chegada às 21:10"; concluída pelo escritório sem início no app,
+ * "07/12/2026, concluída às 13:08". Sem hora real, o agendado dito como agendado ("Agendada para 04/12/2026"), nunca
+ * como se fosse a execução; sem nada, null.
  */
 export function textoQuandoFeita(h: Pick<HorasReais, "dia" | "chegada" | "inicio" | "fim">): string | null {
+  if (h.fim && !h.inicio && !h.chegada) return `${formatarData(h.fim)}, concluída às ${formatarData(h.fim, "HH:mm")}`;
   if (!h.dia) return null;
   const dia = formatarData(h.dia);
   if (h.inicio && h.fim) return `${dia}, das ${textoHora(h.inicio, h.dia)} às ${textoHora(h.fim, h.dia)}`;
@@ -71,14 +73,14 @@ export function textoQuandoFeita(h: Pick<HorasReais, "dia" | "chegada" | "inicio
 }
 
 /**
- * DOC-41 (QA 07/12): o período de execução de várias atividades, do primeiro dia com hora REAL (início ou chegada)
- * ao último (o fim real, quando há). "07/12/2026" num dia só; "04/12/2026 a 07/12/2026" em vários. Sem nenhuma hora
- * real, null: o agendado não é execução.
+ * DOC-41 (QA 07/12): o período de execução de várias atividades, do primeiro dia com hora REAL (início, chegada ou,
+ * concluída pelo escritório, o fim) ao último. "07/12/2026" num dia só; "04/12/2026 a 07/12/2026" em vários. Sem
+ * nenhuma hora real, null: o agendado não é execução.
  */
 export function textoPeriodoExecucao(hs: Pick<HorasReais, "chegada" | "inicio" | "fim">[]): string | null {
-  const reais = hs.filter((h) => h.inicio || h.chegada);
+  const reais = hs.filter((h) => h.inicio || h.chegada || h.fim);
   if (!reais.length) return null;
-  const ini = reais.map((h) => (h.inicio ?? h.chegada)!.getTime());
+  const ini = reais.map((h) => (h.chegada ?? h.inicio ?? h.fim)!.getTime());
   const fim = reais.map((h) => (h.fim ?? h.inicio ?? h.chegada)!.getTime());
   const a = formatarData(new Date(Math.min(...ini))), b = formatarData(new Date(Math.max(...fim)));
   return a === b ? a : `${a} a ${b}`;

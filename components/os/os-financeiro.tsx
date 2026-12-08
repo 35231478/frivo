@@ -53,6 +53,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
   const { pode } = usePermissoes();
   // Loja de Módulos: Financeiro desligado = a aba mostra o histórico (medições, contas), sem faturar nem gerar medição
   const temFinanceiro = useModulos().tem("financeiro");
+  const semNadaACobrar = temFinanceiro && temContrato && !!nadaACobrar;
   const [medicoes] = useState(iniciais);
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState("");
@@ -103,7 +104,18 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
       )}
 
       {/* Medições oficiais em que a OS entrou */}
-      {medicoes.length === 0 ? (
+      {medicoes.length === 0 && semNadaACobrar ? (
+        // QA-04: a OS de contrato sem nada a cobrar (de R$ 0) não gera medição (a rota recusaria): diz isso no lugar
+        // do "ainda não entrou em nenhuma medição", que prometia uma medição que não vem
+        <p className="text-sm text-ink-muted text-center py-6" data-nada-a-cobrar-contrato>
+          Nada a cobrar nesta OS: nenhum item executado nem serviço adicional &quot;Cobrar&quot; com preço. O atendimento fica coberto pelo contrato.{" "}
+          {onAba && (
+            <button type="button" onClick={() => onAba("comercial")} className="font-semibold text-primary-600 hover:underline" data-ir-comercial>
+              Ver os itens (aba Comercial)
+            </button>
+          )}
+        </p>
+      ) : medicoes.length === 0 ? (
         <p className="text-sm text-ink-muted text-center py-6">{temContrato ? "Esta OS ainda não entrou em nenhuma medição." : "Esta OS ainda não foi faturada."}</p>
       ) : (
         <div className="space-y-3">
@@ -142,17 +154,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
       {/* Ação única: itens executados + adicionais "Cobrar" viram UMA fatura/medição (trava no servidor) */}
       {!temFinanceiro ? (
         <p className="text-xs text-ink-muted" data-financeiro-desligado>O módulo Financeiro está desligado: a OS não gera medição nem fatura.</p>
-      ) : temContrato && nadaACobrar ? (
-        // QA-04: a OS de contrato sem nada a cobrar (de R$ 0) não gera medição: a rota recusaria
-        <p className="text-sm text-ink-muted" data-nada-a-cobrar-contrato>
-          Nada a cobrar nesta OS: nenhum item executado nem serviço adicional &quot;Cobrar&quot; com preço. O atendimento fica coberto pelo contrato.{" "}
-          {onAba && (
-            <button type="button" onClick={() => onAba("comercial")} className="font-semibold text-primary-600 hover:underline" data-ir-comercial>
-              Ver os itens (aba Comercial)
-            </button>
-          )}
-        </p>
-      ) : temContrato ? (
+      ) : semNadaACobrar ? null : temContrato ? (
         <Button type="button" onClick={gerarMedicao} loading={gerando}>
           <Receipt className="w-4 h-4" /> Gerar medição (itens executados + adicionais)
         </Button>

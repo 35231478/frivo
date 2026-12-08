@@ -34,6 +34,8 @@ describe("DOC-32/DOC-41: a data é a da execução", () => {
   it("o texto do card: dia e horas reais; sem hora real, o agendado dito como agendado", () => {
     expect(textoQuandoFeita(horasReais(ATIV))).toBe("07/12/2026, das 21:14 às 21:30");
     expect(textoQuandoFeita(horasReais({ ...ATIV, concluidaEm: null }))).toBe("07/12/2026, início às 21:14");
+    // concluída pelo escritório (sem início no app): o dia e a hora em que foi concluída, nunca o agendado
+    expect(textoQuandoFeita(horasReais({ ...ATIV, iniciadaEm: null }))).toBe("07/12/2026, concluída às 21:30");
     expect(textoQuandoFeita(horasReais({ ...ATIV, iniciadaEm: null, concluidaEm: null }))).toBe("Agendada para 04/12/2026");
     expect(textoQuandoFeita(horasReais({ ...ATIV, iniciadaEm: null, concluidaEm: null, dataAgendada: null }))).toBeNull();
   });
@@ -42,6 +44,7 @@ describe("DOC-32/DOC-41: a data é a da execução", () => {
     const outra = { ...ATIV, iniciadaEm: "2026-12-10T12:00:00.000Z", concluidaEm: "2026-12-10T13:00:00.000Z" };
     expect(textoPeriodoExecucao([horasReais(ATIV)])).toBe("07/12/2026");
     expect(textoPeriodoExecucao([horasReais(ATIV), horasReais(outra)])).toBe("07/12/2026 a 10/12/2026");
+    expect(textoPeriodoExecucao([horasReais({ ...ATIV, iniciadaEm: null })])).toBe("07/12/2026");
     expect(textoPeriodoExecucao([horasReais({ ...ATIV, iniciadaEm: null, concluidaEm: null })])).toBeNull();
   });
 
