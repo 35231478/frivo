@@ -127,12 +127,12 @@ describe("mensagemErroPlugNotas", () => {
   it("token, senha, vencido, limite e fora do ar", () => {
     expect(mensagemErroPlugNotas(401, null)).toMatch(/token da integração \(PLUGNOTAS_API_TOKEN\) é inválido/);
     expect(mensagemErroPlugNotas(403, {})).toMatch(/recusou o acesso/);
-    expect(mensagemErroPlugNotas(400, { error: { message: "Senha do certificado inválida" } })).toBe("O PlugNotas recusou o certificado: a senha não confere.");
-    expect(mensagemErroPlugNotas(400, { error: { message: "Certificado: senha incorreta" } })).toBe("O PlugNotas recusou o certificado: a senha não confere.");
+    expect(mensagemErroPlugNotas(400, { error: { message: "Senha do certificado inválida" } })).toBe("O emissor de NFS-e recusou o certificado: a senha não confere.");
+    expect(mensagemErroPlugNotas(400, { error: { message: "Certificado: senha incorreta" } })).toBe("O emissor de NFS-e recusou o certificado: a senha não confere.");
     // senha da PREFEITURA (ou outra) não vira "certificado": segue o texto deles
     expect(mensagemErroPlugNotas(400, { error: { message: "Senha da prefeitura inválida" } })).toBe("Senha da prefeitura inválida");
-    expect(mensagemErroPlugNotas(400, { error: { message: "Certificado expirado" } })).toBe("O PlugNotas recusou o certificado: ele está vencido.");
-    expect(mensagemErroPlugNotas(400, { error: { message: "Certificado vencido em 2025" } })).toBe("O PlugNotas recusou o certificado: ele está vencido.");
+    expect(mensagemErroPlugNotas(400, { error: { message: "Certificado expirado" } })).toBe("O emissor de NFS-e recusou o certificado: ele está vencido.");
+    expect(mensagemErroPlugNotas(400, { error: { message: "Certificado vencido em 2025" } })).toBe("O emissor de NFS-e recusou o certificado: ele está vencido.");
     expect(mensagemErroPlugNotas(429, null)).toBe("O PlugNotas limitou as requisições agora. Tente de novo em alguns minutos.");
     expect(mensagemErroPlugNotas(503, null)).toBe("O PlugNotas está fora do ar ou com erro (503). Tente de novo mais tarde.");
     expect(mensagemErroPlugNotas(500, { error: { message: "x" } })).toBe("O PlugNotas está fora do ar ou com erro (500). Tente de novo mais tarde.");

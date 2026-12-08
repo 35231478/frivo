@@ -43,8 +43,8 @@ export type StatusEmitente = "NAO_CONFIGURADO" | "PENDENTE" | "ATIVO" | "ERRO";
 export const LABEL_STATUS: Record<StatusEmitente, string> = {
   NAO_CONFIGURADO: "Não configurado",
   PENDENTE: "Configuração incompleta",
-  ATIVO: "Emitente ativo no PlugNotas",
-  ERRO: "Erro no PlugNotas",
+  ATIVO: "Ativa no emissor de NFS-e",
+  ERRO: "Erro no emissor de NFS-e",
 };
 
 /** Avisar a renovação do certificado quando faltar até isto */
@@ -241,8 +241,8 @@ export function mensagemErroPlugNotas(status: number, corpo: unknown): string {
   const t = msg.toLowerCase();
   if (status === 401 || status === 403) return "O PlugNotas recusou o acesso: o token da integração (PLUGNOTAS_API_TOKEN) é inválido ou não tem permissão.";
   // só a senha DO CERTIFICADO vira a frase pronta; a da prefeitura (ou outra) segue com o texto deles
-  if (/senha/.test(t) && /certificad/.test(t)) return "O PlugNotas recusou o certificado: a senha não confere.";
-  if (/vencid|expirad/.test(t)) return "O PlugNotas recusou o certificado: ele está vencido.";
+  if (/senha/.test(t) && /certificad/.test(t)) return "O emissor de NFS-e recusou o certificado: a senha não confere.";
+  if (/vencid|expirad/.test(t)) return "O emissor de NFS-e recusou o certificado: ele está vencido.";
   if (status === 429) return "O PlugNotas limitou as requisições agora. Tente de novo em alguns minutos.";
   if (status >= 500) return `O PlugNotas está fora do ar ou com erro (${status}). Tente de novo mais tarde.`;
   const base = msg || `O PlugNotas recusou os dados (${status}).`;

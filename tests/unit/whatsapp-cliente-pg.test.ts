@@ -124,10 +124,10 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — o cliente da conversa (Postgr
     await prisma.contatoCliente.create({ data: { id: "kOmega", empresaId: "e1", clienteId: "clLivre", nome: "Paulo", whatsapp: "(62) 91234-0000" } });
     await prisma.cliente.create({ data: { id: "clOutra", empresaId: "e2", cpfCnpj: "99999999000199", nome: "Da Outra Empresa", celular: "(62) 95555-5555" } });
     // OS do Alfa: 2 em aberto, 1 concluída
-    const os = (n: string, status: string) => prisma.ordemServico.create({ data: { empresaId: "e1", numero: n, clienteId: "clAlfa", criadoPorId: "uDona", descricao: `Serviço ${n}`, status } });
+    const os = (n: string, status: string, previsaoConclusao: Date | null = null) => prisma.ordemServico.create({ data: { empresaId: "e1", numero: n, clienteId: "clAlfa", criadoPorId: "uDona", descricao: `Serviço ${n}`, status, previsaoConclusao } });
     await os("OS-1", "CONCLUIDA");
     await os("OS-2", "ABERTA");
-    await os("OS-3", "AGENDADA");
+    await os("OS-3", "AGENDADA", new Date("2027-11-15T15:00:00Z"));
   }, 180_000);
 
   beforeEach(() => comoAna());
@@ -192,6 +192,10 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — o cliente da conversa (Postgr
       });
       expect(r.json.cliente.documento).toBeTruthy();
       expect(r.json.ordens.recentes.map((o: any) => o.numero).sort()).toEqual(["OS-1", "OS-2", "OS-3"]);
+      // QA-54: a data que vai para a tela é a prevista (a agenda), não a de criação
+      expect(r.json.ordens.recentes.find((o: any) => o.numero === "OS-3").prevista).toBe("2027-11-15T15:00:00.000Z");
+      expect(r.json.ordens.recentes.find((o: any) => o.numero === "OS-2").prevista).toBeNull();
+      expect(r.json.ordens.recentes[0]).not.toHaveProperty("criadoEm");
     });
 
     it("sem ver clientes: só o nome; sem ver OS: sem OS; e nada de candidatos", async () => {
