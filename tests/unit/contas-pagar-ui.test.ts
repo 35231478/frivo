@@ -124,6 +124,16 @@ describe("período + cards do período", () => {
     await montarTela({ contas: [], total: 0, periodo: { tipo: "todos", mes: null, de: null, ate: null, rotulo: "Todo o período" } });
     expect($("[data-ver-todo-periodo]")).toBeNull();
   });
+
+  it("FIN-22: card ligado e nada nele: diz qual card, oferece tirar o filtro e some com o painel de totais vazio", async () => {
+    await montarTela({ contas: [], total: 0, totalFiltrado: 0, totalAberto: 0, filtros: { ...props().filtros, card: "VENCIDO" } });
+    expect(txt($("[data-tabela-pagar] [data-lista-vazia] p"))).toBe("Nenhuma conta vencida em novembro de 2026");
+    expect($("[data-tabela-pagar] [data-ver-todo-periodo]")).toBeNull();
+    expect($("[data-total-filtrado]")).toBeNull();
+    expect($("[data-painel-totais]")).toBeNull();
+    await clicar($("[data-tabela-pagar] [data-tirar-card]"));
+    expect(ultimaUrl()).toBe("/financeiro/contas-pagar");
+  });
 });
 
 describe("cara de planilha (desktop) e cartões (celular)", () => {
@@ -132,7 +142,8 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     const tabela = $("[data-tabela-pagar] table[data-tabela-planilha]")!;
     expect(tabela.className).toContain("text-[13px]");
     expect(tabela.className).toContain("table-fixed");
-    expect($$("[data-tabela-pagar] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Nº/Doc", "Fornecedor", "Descrição", "Categoria", "Centro de custo", "Situação", "Valor (R$)", "Ações"]);
+    // FIN-30: Centro de custo nasce oculto (a pessoa liga em "Colunas")
+    expect($$("[data-tabela-pagar] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Nº/Doc", "Fornecedor", "Descrição", "Categoria", "Situação", "Valor (R$)", "Ações"]);
     const l1 = $("[data-linha-conta=cp1]")!;
     expect(l1.className).toContain("border-surface-linha");
     expect(txt(l1)).toContain("20/11/2026");
@@ -142,8 +153,12 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     expect(v.className).toContain("tabular-nums");
     expect($<HTMLAnchorElement>("[data-detalhe-conta]", l1)!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1");
     expect($("[data-fornecedor]", l1)!.getAttribute("title")).toBe("Elétrica Central · 33.444.555/0001-66");
-    expect(txt($("[data-centro-custo]", l1))).toBe("Obra Shopping Norte");
     expect(txt($("[data-situacao]", l1))).toBe("A vencer");
+    // ligado pela pessoa no menu Colunas, o Centro de custo volta
+    expect($("[data-centro-custo]", l1)).toBeNull();
+    await clicar(document.querySelector("[data-tabela-pagar] [data-colunas-menu]"));
+    await clicar(document.querySelector('[data-coluna-opcao="centro"]'));
+    expect(txt($("[data-centro-custo]", $("[data-linha-conta=cp1]")!))).toBe("Obra Shopping Norte");
   });
 
   it("vencida e paga em parte: linha destacada, 'Vencido', o que falta embaixo do valor, NF com link e boleto", async () => {
@@ -196,8 +211,11 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     expect($<HTMLAnchorElement>("[data-menu-acoes] [data-item=editar]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1/editar");
   });
 
-  it("rodapé: total do filtro e o que está em aberto", async () => {
+  it("rodapé: total do filtro e o que está em aberto, só com filtro além do período (FIN-21)", async () => {
     await montarTela();
+    // sem filtro, a linha repetia o card "Total" e o painel de totais
+    expect($("[data-total-filtrado]")).toBeNull();
+    await montarTela({ filtros: { ...props().filtros, categoria: "cat1" } });
     expect(txt($("[data-total-filtrado]"))).toMatch(/^Total do filtro: R\$\s?99\.965,40 · Em aberto: R\$\s?99\.200,00$/);
   });
 });
@@ -292,5 +310,17 @@ describe("seleção de linhas + painel de totais (Total dos N selecionados)", ()
     await clicar(pagina);
     expect(painel().getAttribute("data-modo")).toBe("periodo");
     expect($$("[data-selecionada]")).toHaveLength(0);
+  });
+});
+
+describe("FIN-21: o que conta como filtro além do período", () => {
+  it("período sozinho não conta; busca, card e qualquer campo do painel contam", async () => {
+    const { temFiltroAlemDoPeriodo } = await import("@/components/financeiro/contas-receber-view");
+    expect(temFiltroAlemDoPeriodo({ q: "", card: "", clienteId: "", mes: "2026-10" })).toBe(false);
+    expect(temFiltroAlemDoPeriodo({ q: "nf 12" })).toBe(true);
+    expect(temFiltroAlemDoPeriodo({ cancelados: "1" })).toBe(true);
+    // a lista de chaves de Contas a pagar
+    expect(temFiltroAlemDoPeriodo({ centro: "cc1", q: "" }, ["fornecedor", "centro"])).toBe(true);
+    expect(temFiltroAlemDoPeriodo({ q: "x" }, ["fornecedor", "centro"])).toBe(false);
   });
 });
