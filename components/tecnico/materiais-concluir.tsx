@@ -11,7 +11,7 @@
  *  - não usei material: quem e quando, com "Desfazer".
  * Tudo vai pela fila do aparelho (sem sinal também).
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Minus, Plus, ScanLine, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
@@ -32,7 +32,9 @@ import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 
 type Registrar = (ops: NovaOperacao[]) => Promise<void>;
 /** Uma linha do passo antes de confirmar: a prevista (ou acrescentada) com o texto da quantidade e o "Do cliente" */
-type LinhaPasso = LinhaPrevista & { texto: string; doCliente: boolean };
+export type LinhaPasso = LinhaPrevista & { texto: string; doCliente: boolean };
+/** QA-64: o que o técnico pôs na lista e ainda não lançou; o Concluir grava antes de concluir */
+export interface MaterialPendente { linhas: LinhaPasso[]; invalida: boolean }
 
 const mostrarQtd = (n: number) => String(arred(n)).replace(".", ",");
 const lerQtd = (v: string) => lerNumero(v) ?? Number.NaN;
@@ -45,6 +47,36 @@ export function linhasIniciais(x: ExecucaoTela, mp: MaterialPadraoRetrato | null
   return previstoAoConcluir(mp, equips).map((l) => ({ ...l, texto: mostrarQtd(l.quantidade), doCliente: false }));
 }
 
+/**
+ * QA-64: as linhas que o técnico mexeu: acrescentou, ou mudou a quantidade ou o "Do cliente" de uma prevista. O previsto
+ * sem toque não conta (não é a resposta do técnico; onde ele trava, o Concluir já pede "Confirmar o previsto").
+ */
+export function linhasTocadas(linhas: readonly LinhaPasso[], iniciais: readonly LinhaPasso[]): LinhaPasso[] {
+  const antes = new Map(iniciais.map((l) => [l.chave, l]));
+  return linhas.filter((l) => {
+    const a = antes.get(l.chave);
+    return !a || a.texto !== l.texto || a.doCliente !== l.doCliente;
+  });
+}
+
+/** O lançamento de material de sempre, um por linha (com client_id; baixa no servidor conforme a empresa) */
+export const opsDeMaterial = (atividadeId: string, linhas: readonly LinhaPasso[]): NovaOperacao[] =>
+  linhas.map((l) => ({
+    tipo: "material" as const, atividadeId,
+    dados: {
+      clientId: novoClientId(), quantidade: arred(lerQtd(l.texto)), equipamentoId: l.equipamentoId, produtoId: l.produtoId,
+      descricao: l.nome.slice(0, 160), unidade: l.unidade.slice(0, 12), ...(l.doCliente && { doCliente: true }),
+    },
+  }));
+
+export const linhaInvalida = (l: LinhaPasso) => !qtdOk(lerQtd(l.texto));
+
+/** QA-64: com linha acrescentada, o botão lança material; só com o previsto, confirma o previsto */
+export const rotuloLancarLista = (linhas: readonly LinhaPasso[], iniciais: readonly LinhaPasso[]) => {
+  const chaves = new Set(iniciais.map((l) => l.chave));
+  return `${linhas.some((l) => !chaves.has(l.chave)) ? "Lançar material" : "Confirmar o previsto"} (${linhas.length})`;
+};
+
 /** Agrupado por equipamento, na ordem da lista (o geral da atividade por último) */
 function porEquipamento<T extends { equipamentoId: string | null }>(linhas: readonly T[], nome: (id: string | null) => string): { id: string | null; nome: string; linhas: T[] }[] {
   const grupos: { id: string | null; nome: string; linhas: T[] }[] = [];
@@ -55,11 +87,22 @@ function porEquipamento<T extends { equipamentoId: string | null }>(linhas: read
   return [...grupos.filter((g) => g.id !== null), ...grupos.filter((g) => g.id === null)];
 }
 
-export function PassoMateriais({ x, mp, registrar }: { x: ExecucaoTela; mp: MaterialPadraoRetrato | null | undefined; registrar: Registrar }) {
+export function PassoMateriais({ x, mp, registrar, onPendente }: {
+  x: ExecucaoTela; mp: MaterialPadraoRetrato | null | undefined; registrar: Registrar;
+  /** QA-64: o que está na lista e ainda não foi lançado (o Concluir grava antes de concluir) */
+  onPendente?: (p: MaterialPendente) => void;
+}) {
   const modo = modoMateriais(x.atividade.tipoOs);
   const lancados = x.materiais ?? [];
   const estado = estadoDoPasso({ materiais: lancados.length, semMaterial: !!x.semMaterial });
-  const [linhas, setLinhas] = useState<LinhaPasso[]>(() => linhasIniciais(x, mp));
+  const [iniciais] = useState<LinhaPasso[]>(() => linhasIniciais(x, mp));
+  const [linhas, setLinhas] = useState<LinhaPasso[]>(iniciais);
+  // QA-64: avisa o Concluir do que ficou na lista sem lançar (só no "a confirmar": lançado ou "Não usei" não deixa nada)
+  const tocadas = mostraPassoMateriais(modo) && estado === "a-confirmar" ? linhasTocadas(linhas, iniciais) : [];
+  const assinatura = JSON.stringify(tocadas.map((l) => [l.chave, l.texto, l.doCliente]));
+  useEffect(() => {
+    onPendente?.({ linhas: tocadas, invalida: tocadas.some(linhaInvalida) });
+  }, [assinatura]); // eslint-disable-line react-hooks/exhaustive-deps
   const previstoInicial = useMemo(() => previstosQueTravam(x.atividade.tipoOs, linhasIniciais(x, mp).length) > 0, [x, mp]);
   const [gravando, setGravando] = useState(false);
   const [busca, setBusca] = useState(false);
@@ -93,13 +136,7 @@ export function PassoMateriais({ x, mp, registrar }: { x: ExecucaoTela; mp: Mate
     if (!linhas.length || invalida) return;
     setGravando(true);
     try {
-      await registrar(linhas.map((l) => ({
-        tipo: "material" as const, atividadeId: x.atividade.id,
-        dados: {
-          clientId: novoClientId(), quantidade: arred(lerQtd(l.texto)), equipamentoId: l.equipamentoId, produtoId: l.produtoId,
-          descricao: l.nome.slice(0, 160), unidade: l.unidade.slice(0, 12), ...(l.doCliente && { doCliente: true }),
-        },
-      })));
+      await registrar(opsDeMaterial(x.atividade.id, linhas));
       toast(linhas.length === 1 ? "Material lançado." : `${linhas.length} materiais lançados.`);
     } finally { setGravando(false); }
   }
@@ -190,7 +227,7 @@ export function PassoMateriais({ x, mp, registrar }: { x: ExecucaoTela; mp: Mate
           {linhas.length > 0 && (
             <button type="button" onClick={confirmar} disabled={gravando || invalida} data-lancar-material-padrao data-confirmar-previsto
               className="w-full rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold disabled:opacity-50 touch-target">
-              Confirmar o previsto ({linhas.length})
+              {rotuloLancarLista(linhas, iniciais)}
             </button>
           )}
           <button type="button" onClick={() => void semMaterial(true)} data-nao-usei-material

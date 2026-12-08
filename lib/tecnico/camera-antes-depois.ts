@@ -22,6 +22,11 @@ export const ROTULO_GRUPO: Record<MomentoFoto, string> = { ANTES: "Antes", DEPOI
 export const ROTULO_PASSO_CAMERA: Record<MomentoFoto, string> = { ANTES: "Foto antes", DEPOIS: "Foto depois" };
 export const ROTULO_INICIAR_LIMPEZA = "Iniciar limpeza";
 export const ROTULO_LIMPEZA_INICIADA = "Limpeza iniciada";
+/** QA-60: a OS sem tipo não diz que é limpeza; o mesmo passo vira "Iniciar atendimento" */
+export const ROTULO_INICIAR_ATENDIMENTO = "Iniciar atendimento";
+export const ROTULO_ATENDIMENTO_INICIADO = "Atendimento iniciado";
+export const rotuloIniciarPasso = (tipoOs: unknown) => (tipoOs ? ROTULO_INICIAR_LIMPEZA : ROTULO_INICIAR_ATENDIMENTO);
+export const rotuloPassoIniciado = (tipoOs: unknown) => (tipoOs ? ROTULO_LIMPEZA_INICIADA : ROTULO_ATENDIMENTO_INICIADO);
 export const outroMomento = (m: MomentoFoto): MomentoFoto => (m === "ANTES" ? "DEPOIS" : "ANTES");
 export const rotuloMover = (para: MomentoFoto) => `Mover para ${ROTULO_GRUPO[para]}`;
 

@@ -149,7 +149,8 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
           <div className="mb-6">
             <p className="text-xs uppercase tracking-wider text-ink-muted mb-1">Contratante</p>
             <p className="font-semibold text-ink">{cliente.nomeFantasia ?? cliente.nome}</p>
-            {cliente.nomeFantasia && <p className="text-xs text-ink-muted">{cliente.nome}</p>}
+            {/* QA-18: a razão social embaixo só quando é outra (fantasia igual à razão: o nome uma vez) */}
+            {cliente.nomeFantasia && cliente.nomeFantasia.trim() !== cliente.nome.trim() && <p className="text-xs text-ink-muted" data-contratante-razao>{cliente.nome}</p>}
             <p className="text-sm text-ink-muted">CPF/CNPJ {formatarCpfCnpj(cliente.cpfCnpj)}</p>
             {endereco(cliente) && <p className="text-sm text-ink-muted">{endereco(cliente)}</p>}
             <p className="text-sm text-ink-muted">{cliente.telefone ? formatarTelefone(cliente.telefone) : ""}{cliente.email ? ` · ${cliente.email}` : ""}</p>
