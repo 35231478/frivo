@@ -24,7 +24,7 @@ import { SituacaoDoEquipamento, useGravarSituacao, type CaixaProblema } from "@/
 import {
   MSG_LEMBRETE_FOTO_PROBLEMA, REGRAS_SITUACAO_RETRATO_ANTIGO, ehFotoProblema, lembrarFotoProblema, situacaoDoTudoNormal,
 } from "@/lib/tecnico/situacao-equipamento";
-import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
+import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, LISTA_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
 import { destinoDoProximo, linhaDoEquipamento, ordemNoApp, textoDaLinha, textoPosicao } from "@/lib/tecnico/equipamento-na-lista";
 import { etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
 import { antesDepoisAutomatico, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
@@ -675,7 +675,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
 
       {menu && (
         <Modal aberto folha titulo="Mais ações" onFechar={() => setMenu(false)}>
-          <div className="space-y-2" data-menu-equipamento>
+          <div className={LISTA_MENU_OS} data-menu-equipamento>
             {/* T2 (13): o tipo de OS sem a aba Materiais (vistoria) também não oferece materiais por equipamento */}
             {perfil.abaMateriais && (
               <button type="button" onClick={() => { setMenu(false); setMateriais(true); }} data-abrir-materiais-equipamento className={ITEM_MENU_OS}>

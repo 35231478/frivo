@@ -264,18 +264,22 @@ describe("card ANTES de chegar: só se lê", () => {
     await clicar(corpo());
     expect(window.location.search).toBe("?ver=os&a=aA");
     await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
-    expect(texto($("[data-trava-chegada]"))).toBe("Toque em “Cheguei” para começar o atendimento.");
+    // g2-15: sem a frase "Toque em Cheguei..." (o botão Cheguei do rodapé já diz)
+    expect($("[data-trava-chegada]")).toBeNull();
+    expect($("[data-acao-principal=cheguei]")).not.toBeNull();
     expect(enviadas).toEqual([]);
   });
 
-  it("na prévia, Detalhes: o que o cliente pediu ao abrir o chamado e a orientação do escritório", async () => {
+  it("na prévia: o que o cliente pediu ao abrir o chamado no topo; em Detalhes, a orientação do escritório (g2-07: sem repetir o topo)", async () => {
     await abrirMeuDia();
     await clicar(corpo());
     await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
+    const topo = $("[data-topo-os] [data-problema]")!;
+    expect(texto(topo.querySelector("h2"))).toBe("Problema relatado");
+    expect(topo.querySelector("[data-descricao]")!.textContent).toBe(`${PEDIDO}\n\n${RODAPE}`);
     await abrirDetalhes();
     const d = $("[data-detalhes-os]")!;
-    expect(texto(d.querySelector("h3"))).toBe("Problema relatado");
-    expect(d.querySelector("[data-problema-completo]")!.textContent).toBe(`${PEDIDO}\n\n${RODAPE}`);
+    expect(d.querySelector("[data-problema-completo]")).toBeNull();
     expect(d.querySelector("[data-orientacao]")!.textContent).toBe(ORIENTACAO);
   });
 
@@ -285,8 +289,10 @@ describe("card ANTES de chegar: só se lê", () => {
       await abrirMeuDia();
       await clicar(corpo());
       await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
+      expect(texto($("[data-topo-os] [data-problema] h2"))).toBe("O que fazer");
+      expect(texto($("[data-topo-os] [data-problema] [data-descricao]"))).toBe("Trocar o compressor");
       await abrirDetalhes();
-      expect(texto($("[data-detalhes-os] h3"))).toBe("O que fazer");
+      expect($("[data-detalhes-os] [data-problema-completo]")).toBeNull();
       expect($("[data-detalhes-os] [data-orientacao]")).toBeNull();
       act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
       CARTOES.aA = { ...CARTOES.aA, descricao: "" };
@@ -312,8 +318,8 @@ describe("card ANTES de chegar: só se lê", () => {
     // PR5: o card abre a prévia; em Detalhes, o pedido e a orientação ficam, sem a identidade
     await clicar(corpo());
     await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
+    expect($("[data-topo-os] [data-problema] [data-descricao]")!.textContent).toBe(PEDIDO);
     await abrirDetalhes();
-    expect($("[data-detalhes-os] [data-problema-completo]")!.textContent).toBe(PEDIDO);
     expect($("[data-detalhes-os] [data-orientacao]")!.textContent).toBe(ORIENTACAO);
     for (const dado of ["Marta", "marta@", "97777", "Hospital Santa Luzia", "Av. Paulista"]) expect(texto(), dado).not.toContain(dado);
   });
@@ -326,8 +332,8 @@ describe("card ANTES de chegar: só se lê", () => {
     // PR5: a prévia da OS (do retrato guardado, com o rodapé) também tira a identidade
     await clicar(corpo());
     await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
+    expect($("[data-topo-os] [data-problema] [data-descricao]")!.textContent).toBe(PEDIDO);
     await abrirDetalhes();
-    expect($("[data-detalhes-os] [data-problema-completo]")!.textContent).toBe(PEDIDO);
     expect(texto()).not.toContain("Marta");
   });
 });
@@ -538,7 +544,8 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
     expect(registro("CHEGOU")!.dataset.avisoFeito).toBe("no-aparelho");
     expect(dito("CHEGOU")).toBe("Cheguei · 12:00");
     expect(toasts()).toEqual(["Sem sinal. O aviso ao cliente sai se o sinal voltar em 5 min."]);
-    expect(texto($("[data-a-enviar]"))).toContain("1 gravação desta OS no aparelho");
+    // g2-18: o "a enviar" é o ícone de sincronização da barra fina; a faixa que repetia saiu
+    expect($("[data-a-enviar]")).toBeNull();
     // a execução está aberta de verdade: dá para trabalhar (o botão principal já é o do serviço)
     expect($("[data-abrir-camera-rapida]")).not.toBeNull();
     expect(EXECUCAO).toContain($("[data-acao-principal]")!.getAttribute("data-acao-principal"));
@@ -620,7 +627,7 @@ describe("a EXECUÇÃO só abre depois do 'Cheguei' — por nenhum outro caminho
   it("link direto para a OS antes de chegar: a OS abre só para leitura; o rodapé tem 'Cheguei' (principal, abre a execução) e 'A caminho' discreto — a ordem do Meu dia (C1)", async () => {
     await abrirApp(undefined, "/tecnico?ver=os&a=aA");
     expect(vista()).toBe("os-antes-de-chegar");
-    expect(texto($("[data-trava-chegada]"))).toBe("Toque em “Cheguei” para começar o atendimento.");
+    expect($("[data-trava-chegada]")).toBeNull(); // g2-15: sem a frase; o botão "Cheguei" diz o que fazer
     for (const daExecucao of ["[data-abrir-camera-rapida]", "[data-concluir-atividade]", "[data-equip-linha]", "[data-novo-adicional]"]) expect($(daExecucao), daExecucao).toBeNull();
     expect($("[data-equip-previa]")).not.toBeNull(); // a lista de equipamentos se lê
     expect($("[data-acoes-topo] [data-rota]")).not.toBeNull(); // a rota, no topo
@@ -688,7 +695,9 @@ describe("a EXECUÇÃO só abre depois do 'Cheguei' — por nenhum outro caminho
     expect(acoes("aC")).toEqual(["Como chegar"]);
     await clicar(corpo("aC"));
     await esperarAte(() => vista() === "os", "abriu a OS");
-    expect(texto()).toContain("Atividade concluída");
+    // g2-52: sem a faixa da concluída; o estado do topo diz "Concluída"
+    expect(texto()).toContain("Concluída");
+    expect(document.querySelector("[data-somente-leitura-faixa]")).toBeNull();
   });
 
   it("'Cheguei' de ONTEM não vale hoje numa OS que segue agendada: o card volta a pedir (um toque por dia)", async () => {
@@ -777,7 +786,7 @@ describe("WhatsApp: sem integração de envio, um toque abre a conversa com a me
     await abrirDetalhes();
     await esperarAte(() => !!link(), "na OS");
     expect(mensagem()).toBe("Clima Total: nosso técnico chegou ao local.");
-    expect(texto(link())).toBe("Avisar pelo WhatsApp (chegada)");
+    expect(texto(link())).toBe("Avisar que cheguei"); // g2-61
     expect(link()!.className).toContain("touch-target");
   });
 

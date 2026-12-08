@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BARRA_DIVIDIDA, CARTAO } from "@/components/tecnico/grade";
 import { CAIXA_CARTAO, CartaoEquipamento, ListaPorBloco, MioloEquipamento } from "@/components/tecnico/cartao-equipamento";
-import { estadoDoEquipamento } from "@/lib/tecnico/estado-do-equipamento";
+import { estadoAoLadoDaFalta, estadoDoEquipamento, faltaNoAtendido, faltasEmLinhas } from "@/lib/tecnico/estado-do-equipamento";
 import { BarraInterna } from "@/components/tecnico/barra-interna";
 import { TelaInterna } from "@/components/tecnico/tela-interna";
 import { semTravessao, type TomLinha } from "@/lib/tecnico/linha-os";
 import { contagemDoEquipamento, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
-import { ListPlus, Loader2, Pencil, Plus, ScanLine, Search, Trash2, WifiOff, Camera } from "lucide-react";
+import { ListPlus, Loader2, Pencil, Plus, ScanLine, Search, Trash2, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -25,6 +25,7 @@ import { CameraRapida, useRapida } from "@/components/tecnico/camera-rapida";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { ConferenciaRapida } from "@/components/tecnico/conferencia-rapida";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
+import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { MSG_SEM_UNIDADE } from "@/lib/tecnico/cadastro-equipamento";
 import { alternarTodos } from "@/lib/tecnico/lista-unidade";
@@ -38,7 +39,7 @@ import { podeMexerNaTela, textoLancadoPor, ultimoToqueNoAparelho } from "@/lib/t
 import { novoClientId, travaAtividade } from "@/lib/tecnico/offline/motor";
 import { textoSemEquipamentoNoApp } from "@/lib/tecnico/sem-equipamento-app";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { textoFaltas, type PendenciaEquipamento } from "@/lib/execucao/pendencias";
+import { type PendenciaEquipamento } from "@/lib/execucao/pendencias";
 import { LEGENDA_MAX, limparLegenda, MSG_LEGENDA, ORIGEM_GALERIA } from "@/lib/os/galeria";
 import { LinhaDaGaleria } from "@/components/os/linha-da-galeria";
 import { FotosGeraisOs, useFotosGerais, type FotosGerais } from "@/components/tecnico/fotos-os";
@@ -47,9 +48,9 @@ import { Dica } from "@/components/ui/dica";
 import { InputHora } from "@/components/ui/input-hora";
 import { inicioLocal } from "@/components/tecnico/andamento";
 import { podePausar, useRetomar } from "@/components/tecnico/pausa";
-import { contarAndamento, resumoEquipamentos } from "@/lib/tecnico/topo-os";
+import { contarAndamento, resumoEquipamentos, textoComPendencia } from "@/lib/tecnico/topo-os";
 import {
-  RASCUNHO_RESUMO, guardarRascunhoResumo, horariosDaConclusao, lerRascunhoResumo, linhasDoResumo, linhasDoResumoAberto, numerosDaConclusao, resumoAutomatico, resumoLongo,
+  RASCUNHO_RESUMO, guardarRascunhoResumo, horariosDaConclusao, lerRascunhoResumo, linhasDoResumo, linhasDoResumoAberto, resumoAutomatico, resumoLongo,
 } from "@/lib/tecnico/conclusao-os";
 import { horarioNoDia, MSG_TERMINO_FORA, situacaoAndamento, sugerirTermino, tempoSuspeito, terminoValido, ultimaDe } from "@/lib/tecnico/andamento";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
@@ -58,7 +59,7 @@ import { ROTULO_SITUACAO_APP, comissoesDaTela } from "@/lib/tecnico/comissao";
 import { acaoPrincipalDaOs, faixaDaOs, rotuloConferir, type AcaoOs } from "@/lib/tecnico/acao-os";
 import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
 import { AcoesDaBarraOs, FaixaDaOs, FIM_SOBRE_O_RODAPE, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
-import { destinoDoProximo, ordemNoApp } from "@/lib/tecnico/equipamento-na-lista";
+import { destinoDoProximo, ordemNoApp, rotuloCurtoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { OrcamentoNaConclusao, escolhaInicial, orcamentoDaConclusao } from "@/components/tecnico/precisa-orcamento";
 import type { PrecisaOrcamento } from "@/lib/tecnico/precisa-orcamento";
 import { guardarDesmarcouOrcamento } from "@/lib/tecnico/orcamento-situacao";
@@ -69,16 +70,27 @@ import {
 import { PassoMateriais } from "@/components/tecnico/materiais-concluir";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import { modoMateriais, travaMateriais } from "@/lib/tecnico/materiais-concluir";
-import { AbasOs, BuscaEquipamentos, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
+import { AbasOs, BuscaEquipamentos, CabecalhoSecao, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
 import { abasDaOs, abaValida, contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { unidadeNaTela } from "@/lib/tecnico/unidade-externa";
 import { BlocoAtendimentoAnterior, CampoRecado, RecusasDeVinculo, SeloFeito } from "@/components/tecnico/continuidade";
 import { conflitosDaFila, feitosPorEquipamento, opsDoRecado, pedeRecadoNoConcluir, precisamRefazer, textoSelo, type FeitoRetrato } from "@/lib/tecnico/continuidade";
-import { DICA_SEM_PERMISSAO_FOTOS, ROTULO_CONCLUIR_MESMO_ASSIM, listaSalas, regraDeFotos, salasSemFotos, textoFaltaFotos } from "@/lib/tecnico/fotos-minimas";
+import { DICA_SEM_PERMISSAO_FOTOS, ROTULO_CONCLUIR_MESMO_ASSIM, ROTULO_TIRAR_AS_FOTOS, listaSalas, regraDeFotos, salasSemFotos, textoFaltaFotos } from "@/lib/tecnico/fotos-minimas";
 import { AvisoFotosMinimas } from "@/components/tecnico/fotos-minimas";
 import { pendentesAoConcluir } from "@/lib/tecnico/faltam-ao-concluir";
 import { FaltamAoConcluir } from "@/components/tecnico/faltam-ao-concluir";
+
+/** g2-26: o extra avaliado pelo escritório, só leitura */
+export const MSG_ADICIONAL_AVALIADO = "Avaliado pelo escritório. Só leitura.";
+
+/** g2-26: o estado do serviço extra na linha da aba Extras */
+export function textoEstadoAdicional(a: Pick<AdicionalTela, "pendente"> & Parameters<typeof adicionalAvaliado>[0]): string {
+  return a.pendente ? "No celular" : adicionalAvaliado(a) ? "Avaliado" : "Em avaliação";
+}
+
+/** g2-16: o toque num equipamento antes do "Cheguei" (a lista só se lê) */
+export const MSG_TOQUE_ANTES_DE_CHEGAR = "Toque em Cheguei para começar.";
 
 /** Ler QR Code, Da lista (ou Cadastrar): a barra dividida, a mesma das ações do topo da OS. */
 const BARRA_INCLUIR = BARRA_DIVIDIDA;
@@ -289,7 +301,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   useEffect(() => { if (faltamAberto && !faltamAoConcluir.length) setFaltamAberto(false); }, [faltamAberto, faltamAoConcluir.length]);
   function abrirConcluir() {
     // Foto sem equipamento não fica para trás: concluir espera a conferência
-    if (aConferir > 0) { toast("Antes de concluir, diga de qual equipamento são as fotos.", "info"); setConferindo(true); return; }
+    if (aConferir > 0) { toast(MSG_IDENTIFICAR_FOTOS, "info"); setConferindo(true); return; }
     if (faltamAoConcluir.length) { setFaltamAberto(true); return; }
     setConcluir(true);
   }
@@ -305,7 +317,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const concluirNoMenu = !so && !x.pausa && !x.naoConcluida && acao.tipo !== "concluir" ? abrirConcluir : null;
   // Item 23: "Precisa de orçamento" (ou o aviso do tipo de OS) com a OS aberta, depois de chegar
   const orcamentoNoMenu = !so;
-  const temMenu = !!concluirNoMenu || podePausar(x) || config.lancarDespesas || orcamentoNoMenu;
+  // g2-28: com a despesa como único item (agendada, concluída, cancelada), sem o "⋯": ela vira um link no fim da tela
+  const soDespesa = !concluirNoMenu && !podePausar(x) && !orcamentoNoMenu;
+  const temMenu = !soDespesa;
   // Item 17: o QR da etiqueta (o aparelho tem o da unidade) — na linha do cartão, no Próximo, no Concluir e na pesquisa
   const qrDe = (id: string) => r.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo ?? null;
   const destinoProximo = destinoDoProximo(x, proximo, qrDe);
@@ -315,19 +329,14 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // A busca (OS grandes) filtra a lista; a prévia não tem busca
   // T1 (10): os pendentes em cima, os concluídos descem para o fim
   const visiveis = ordemDaLista(previa || !busca.trim() ? x.equipamentos : x.equipamentos.filter((e) => equipamentoBateBusca(e.equipamento, busca, qrDe(e.equipamento.id))));
-  const progresso = (
-    <>
-          {x.equipamentos.length > 0 && (
-            <div className="flex items-center gap-2">
-              <div className="h-2 flex-1 rounded-full bg-surface-linha overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={x.equipamentos.length} aria-valuenow={andamentoEq.completos}
-                aria-label={resumoEquipamentos(x.equipamentos.length, andamentoEq.comecados, andamentoEq.completos)} data-resumo-equipamentos={`${andamentoEq.completos}/${x.equipamentos.length}`}>
-                <div className="h-full rounded-full bg-success-600 transition-all" style={{ width: `${(andamentoEq.completos / x.equipamentos.length) * 100}%` }} />
-              </div>
-              {/* A18 (varredura, texto repetido): o número "1 de 3" fica uma vez só — no rótulo da aba Equipamentos (e,
-                  antes de chegar, no título da lista); a barra não o repete */}
-            </div>
-          )}
-    </>
+  // g2-05: um contador só (o da aba; antes de chegar, o do título da lista) — a barra de progresso vazia saiu. g2-02: o
+  // "0 de 5" conta só o completo (a regra não muda); o atendido com pendência ganha a linha que explica o número (e o
+  // chip dele diz o que falta)
+  const progresso = andamentoEq.comPendencia > 0 && (
+    <p className="text-sm font-semibold text-ink" aria-label={resumoEquipamentos(x.equipamentos.length, andamentoEq.comecados, andamentoEq.completos)}
+      data-com-pendencia={andamentoEq.comPendencia}>
+      {textoComPendencia(andamentoEq.comPendencia)}
+    </p>
   );
   const listaEquipamentos = (
     <>
@@ -346,7 +355,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
               // Item 15 (A26): já feito (ou em aberto) em outra atividade da OS — o selo discreto
               const feito = feitos.get(e.equipamento.id);
               const corpo = (
-                <MioloEquipamento equipamento={e.equipamento} qr={qrDe(e.equipamento.id)} estado={estadoDoEquipamento(e)} extra={(garantia || com || feito) && (
+                <MioloEquipamento equipamento={e.equipamento} qr={qrDe(e.equipamento.id)} estado={estadoDoEquipamento(e)} falta={faltaNoAtendido(e)} extra={(garantia || com || feito) && (
                       <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
                         {feito && <SeloFeito f={feito} />}
                         <SeloGarantia fim={e.equipamento.garantiaAte} texto />
@@ -359,9 +368,10 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
                       </span>
                     )} />
               );
-              // Antes de chegar: a lista só se lê (o equipamento abre depois do "Cheguei")
+              // Antes de chegar: a lista só se lê (o equipamento abre depois do "Cheguei"). g2-16: o toque responde
               const conteudo = previa ? (
-                <div className={CAIXA_CARTAO} data-equip-previa={e.equipamento.id} data-tom={s.tom}>{corpo}</div>
+                <button type="button" onClick={() => { if (acao.tipo === "cheguei") toast(MSG_TOQUE_ANTES_DE_CHEGAR, "info"); }} className={cn(CAIXA_CARTAO, "min-h-[56px] touch-target")}
+                  data-equip-previa={e.equipamento.id} data-tom={s.tom}>{corpo}</button>
               ) : (
                 <button type="button" onClick={() => irPara({ ver: "os", a: atividadeId, e: e.equipamento.id })} data-equip-linha={e.equipamento.id} data-situacao={s.chave} data-tom={s.tom}
                   className={cn(CAIXA_CARTAO, "min-h-[56px] active:bg-surface-alt touch-target")}>
@@ -402,10 +412,11 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {/* A24: encerrada (por outra pessoa ou pelo escritório) com fotos da câmera rápida ainda sem equipamento: a
           conferência continua aberta, só para descartar — antes, o botão e a câmera sumiam e as fotos ficavam presas */}
       {x.bloqueada && !previa && aConferir > 0 && (
-        <div className="rounded-card border border-surface-border bg-surface-alt px-4 py-3 space-y-2 text-ink" data-conferir-encerrada>
-          <p className="text-sm">{aConferir === 1 ? "1 foto da câmera rápida ficou" : `${aConferir} fotos da câmera rápida ficaram`} sem equipamento. A atividade foi encerrada: dá para ver e descartar.</p>
-          <button type="button" onClick={() => setConferindo(true)} data-conferir-so-descartar
-            className="w-full rounded-card border border-surface-border bg-white min-h-[48px] py-2 text-base font-semibold text-ink touch-target">{rotuloConferir(aConferir)}</button>
+        // g2-70: uma linha curta com "Ver" ao lado (antes, a frase longa e o botão na largura toda)
+        <div className="rounded-card border border-surface-border bg-surface-alt px-4 py-2 flex items-center justify-between gap-3 text-ink" data-conferir-encerrada>
+          <p className="text-sm" data-texto-conferir-encerrada>{textoFotosSemEquipamento(aConferir)}</p>
+          <button type="button" onClick={() => setConferindo(true)} data-conferir-so-descartar aria-label={rotuloConferir(aConferir)}
+            className="shrink-0 px-3 text-sm font-semibold text-primary-700 touch-target">Ver</button>
         </div>
       )}
 
@@ -422,10 +433,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {previa ? (
         // Antes de chegar: só a lista, para ler (as abas e o que se grava abrem com o "Cheguei")
         <section className="space-y-2">
-          <div className="flex items-end justify-between gap-2">
-            <h2 className="text-lg font-bold text-ink">Equipamentos</h2>
-            {x.equipamentos.length > 0 && <span className="text-base font-semibold text-ink tabular-nums" data-atendidos>{andamentoEq.completos} de {x.equipamentos.length}</span>}
-          </div>
+          {/* g2-24: o mesmo cabeçalho das abas; antes de chegar não há aba, então o número fica aqui (um só) */}
+          <CabecalhoSecao titulo="Equipamentos"
+            contagem={x.equipamentos.length > 0 && <span data-atendidos>{andamentoEq.completos} de {x.equipamentos.length}</span>} />
           {progresso}
           {listaEquipamentos}
         </section>
@@ -467,7 +477,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
 
           <PainelOs id="extras" ativa={aba}>
             <section className="space-y-2" data-adicionais>
-              <h2 className="text-sm font-semibold text-ink-muted">Serviço extra</h2>
+              {/* g2-24: o mesmo cabeçalho das outras abas */}
+              <CabecalhoSecao titulo="Serviço extra" />
               {/* Uma linha por serviço extra (sem a caixa colorida, sem rótulo em maiúsculas nem pílula) */}
               {x.adicionais.length > 0 && (
                 <ul className={cn(CARTAO, "overflow-hidden divide-y divide-surface-border")}>
@@ -480,7 +491,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
                           <span className="block text-base font-semibold text-ink">{a.descricao}</span>
                           <span className="flex flex-wrap gap-x-3 text-sm text-ink-muted">
                             {/* C5 (auditoria 05/12): um nome só no app — "Serviço extra" (o título da seção); sem o rótulo "Adicional" */}
-                            <span>{a.pendente ? "no aparelho" : adicionalAvaliado(a) ? "escritório já avaliou" : "escritório avalia a cobrança"}</span>
+                            {/* g2-26: o estado curto; g2-19: "celular" (o "aparelho" se confundia com o de ar) */}
+                            <span data-estado-adicional>{textoEstadoAdicional(a)}</span>
                             <span>{eq?.titulo ?? "Sem equipamento"}</span>
                             {a.fotos.length > 0 && <span>{`${a.fotos.length} foto${a.fotos.length > 1 ? "s" : ""}`}</span>}
                             {/* N10: o de outro (e eu não sou o líder) só se consulta: diz quem lançou */}
@@ -500,6 +512,12 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
             </section>
           </PainelOs>
         </>
+      )}
+
+      {soDespesa && (
+        <div className="flex justify-center" data-despesa-rodape>
+          <BotaoLancarDespesa atividadeId={atividadeId} osNumero={x.os.numero} className="w-auto border-0 bg-transparent px-3 text-primary-700" />
+        </div>
       )}
 
       {/* O botão principal, na largura toda. A câmera rápida (à mão em qualquer ponto da OS: fotos com a etiqueta QR vão
@@ -641,7 +659,8 @@ function OpcaoTermino({ ativo, onClick, chave, children }: { ativo: boolean; onC
   );
 }
 
-const DICA_FOTOS_SERVICO = "Entram como “Geral da OS”; depois, se quiser, diga o equipamento e a legenda. As de antes/depois ficam no equipamento.";
+/** g2-22: o (i) das fotos gerais, curto */
+export const DICA_FOTOS_SERVICO = "Fotos sem equipamento. Antes e depois ficam no equipamento.";
 const srcFotoServico = (osId: string, f: FotoServicoTela) => f.local ?? `/api/ordens/${osId}/anexos/${f.id}?inline=1`;
 
 /**
@@ -655,7 +674,7 @@ function FotosServico({ r, x, so, gerais, registrar }: { r: RetratoAtividade; x:
   const nomeRef = (id: string | null) => {
     if (!id) return "Geral da OS";
     const e = x.equipamentos.find((q) => q.equipamento.id === id)?.equipamento;
-    return e ? [e.titulo, e.fabricante, e.tag && `TAG ${e.tag}`].filter(Boolean).join(" · ") : "Equipamento da OS";
+    return e ? rotuloCurtoEquipamento(e) : "Equipamento da OS"; // g2-14: o mesmo rótulo do extra e do material
   };
   async function remover(f: FotoServicoTela) {
     const ok = await confirmar({ titulo: "Excluir foto?", mensagem: `A foto “${f.legenda ?? "sem legenda"}” sai desta OS.`, perigo: true, confirmarTexto: "Excluir" });
@@ -679,9 +698,8 @@ function FotosServico({ r, x, so, gerais, registrar }: { r: RetratoAtividade; x:
   }
   return (
     <section className="space-y-2" data-fotos-servico>
-      <h2 className="text-base font-bold text-ink inline-flex items-center gap-1.5"><Camera className="w-4 h-4 text-ink-muted" /> Fotos do serviço
-        <Dica rotulo="Fotos do serviço" texto={DICA_FOTOS_SERVICO} />
-      </h2>
+      {/* g2-20/g2-22/g2-24: "Fotos gerais" (o nome das sem equipamento), sem o ícone de enfeite, o (i) curto à direita */}
+      <CabecalhoSecao titulo="Fotos gerais" dica={DICA_FOTOS_SERVICO} />
 
       {fotos.length > 0 && (
         <ul className="space-y-2">
@@ -819,9 +837,9 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
   const [equipamentoId, setEquipamentoId] = useState(a?.equipamentoId ?? "");
   const [fotosNovas, setFotosNovas] = useState<string[]>([]);
   const ref = a?.clientId ? { clientId: a.clientId } : a?.id ? { id: a.id } : null;
-  // G13: "Split Hi-Wall" 2× não diz qual é qual — a TAG e o local diferenciam no select
-  const rotuloEquip = (q: { titulo: string; tag?: string | null; local?: string | null }) =>
-    [q.titulo, [q.tag && `TAG ${q.tag}`, q.local].filter(Boolean).join(" · ")].filter(Boolean).join(" — ");
+  // G13: "Split Hi-Wall" 2× não diz qual é qual — a sala e a TAG diferenciam no select. g2-14: um rótulo só no app
+  // ("Split Sala 101 · VR-01"), sem "TAG", sem travessão e sem repetir a sala
+  const rotuloEquip = rotuloCurtoEquipamento;
   const opcoes = [
     ...x.equipamentos.map((e) => ({ id: e.equipamento.id, titulo: rotuloEquip(e.equipamento) })),
     ...r.equipamentosUnidade.filter((u) => !x.equipamentos.some((e) => e.equipamento.id === u.id)).map((u) => ({ id: u.id, titulo: rotuloEquip(u) })),
@@ -842,13 +860,13 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
         <div className="space-y-4" data-modal-adicional data-somente-leitura>
           {adicionalAvaliado(a) ? (
             <p className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 text-sm text-ink" data-adicional-avaliado>
-              O escritório já avaliou a cobrança deste serviço. Para alterar ou tirar, fale com o escritório.
+              {MSG_ADICIONAL_AVALIADO}
             </p>
           ) : (
             <p className="text-sm text-ink-muted" data-lancado-por>{textoLancadoPor(a.criadoPor) ?? "Lançado por outro técnico"}</p>
           )}
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-ink-muted">O que foi feito / pedido</p>
+            <p className="text-xs font-semibold text-ink-muted">Descrição</p>
             <p className="text-base text-ink whitespace-pre-line">{a.descricao}</p>
           </div>
           {eq && <p className="text-sm text-ink-muted">Equipamento: <span className="text-ink font-semibold">{eq.titulo}</span></p>}
@@ -865,8 +883,11 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
   return (
     <Modal aberto titulo={a ? "Serviço extra" : "Adicionar serviço extra"} onFechar={onFechar}>
       <div className="space-y-4" data-modal-adicional>
-        <p className="flex justify-end -mb-2"><Dica rotulo="Serviço extra" texto="Entra nesta OS e no relatório, sem criar outra OS. O escritório decide a cobrança." lado="esquerda" /></p>
-        <ObservacaoVoz rotulo="O que foi feito / pedido" obrigatoria valor={descricao} onSalvar={setDescricao} aoDigitar={setDescricao} placeholder="Ex.: troca do controle remoto da sala 2" />
+        {/* g2-27: o (i) na linha do campo, não sozinho numa linha; o rótulo sem barra */}
+        <div className="relative">
+          <span className="absolute right-0 top-0 z-[1]"><Dica rotulo="Serviço extra" texto="Entra nesta OS e no relatório, sem criar outra OS. O escritório decide a cobrança." lado="esquerda" /></span>
+          <ObservacaoVoz rotulo="Descrição" obrigatoria valor={descricao} onSalvar={setDescricao} aoDigitar={setDescricao} placeholder="Ex.: troca do controle remoto da sala 2" />
+        </div>
         <label className="block space-y-1">
           <span className="text-sm font-semibold text-ink">Equipamento (opcional)</span>
           <select value={equipamentoId} onChange={(e) => setEquipamentoId(e.target.value)} className="w-full rounded-card border border-surface-border bg-white px-3 py-3 text-base" aria-label="Equipamento do serviço extra">
@@ -884,7 +905,7 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
           <BotaoFoto rotulo="Foto do serviço extra" marca={{ osNumero: x.os.numero, endereco: r.cartao.endereco }} onFoto={(d) => setFotosNovas((l) => [...l, d])} />
         </div>
         <button type="button" disabled={descricao.trim().length < 3} onClick={salvar} data-salvar-adicional className="w-full rounded-card bg-acento text-white py-4 text-base font-bold disabled:opacity-40 touch-target">
-          {a ? "Salvar" : "Adicionar à OS"}
+          {a ? "Salvar" : "Adicionar"}
         </button>
         {a && ref && (
           // A25: tirar apaga o serviço e as fotos dele — confirma antes, como o material e a foto
@@ -919,7 +940,21 @@ export function lerQuantidadeObra(texto: string): number | null {
 }
 
 /** N13: o que o motivo da conclusão sem equipamento vira (dito ao técnico ao lado do campo) */
-export const MSG_MOTIVO_NA_FILA = `Mínimo de ${MOTIVO_MINIMO} caracteres. O motivo fica na OS e no histórico; sem sinal, vai na fila.`;
+// g2-69: só a regra (o resto do texto era o funcionamento da fila, que vale para tudo no app)
+export const MSG_MOTIVO_NA_FILA = `Mínimo de ${MOTIVO_MINIMO} caracteres.`;
+/** g2-68: o toast ao concluir com foto da câmera rápida sem equipamento (sem o tom de pedido) */
+export const MSG_IDENTIFICAR_FOTOS = "Fotos sem equipamento: identifique antes de concluir.";
+/** g2-70: a OS encerrada com foto da câmera rápida sem equipamento ("Ver" abre a conferência, só para descartar) */
+export const textoFotosSemEquipamento = (n: number) => (n === 1 ? "1 foto sem equipamento." : `${n} fotos sem equipamento.`);
+/** g2-44: o erro do resumo obrigatório (antes, "Preencha o resumo da conclusão para concluir a atividade.") */
+export const MSG_FALTA_RESUMO = "Escreva o resumo.";
+/** g2-41: a trava de materiais colada ao passo (o "Materiais:" do começo é o próprio passo, logo acima) */
+export const MSG_TRAVA_MATERIAIS_NO_PASSO = "Confirme os materiais ou toque em Não usei material.";
+/** g2-45: "17:15–17:56 · 41 min" (antes, "Início 17:15 · Término 17:56 (agora) · 41 min") */
+export const textoHorariosConclusao = (h: { inicio: string | null; termino: string; duracao: string | null }) =>
+  `${h.inicio ? `${h.inicio}–` : ""}${h.termino}${h.duracao ? ` · ${h.duracao}` : ""}`;
+/** g2-40: o título da trava do Concluir (antes, "Ainda não dá para concluir:" em vermelho) */
+export const TITULO_FALTA_PARA_CONCLUIR = "Falta para concluir";
 
 export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar, qrDe }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
@@ -1000,7 +1035,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
     <Modal aberto titulo="Concluir atividade" onFechar={onFechar} folha>
       {!liberada ? (
         <div className="space-y-3" data-pendencias>
-          <p className="text-sm font-semibold text-atrasado-texto">Ainda não dá para concluir:</p>
+          {/* g2-40: um título que diz o que é, em texto escuro (vermelho é erro; aqui é o que falta fazer) */}
+          <p className="text-base font-semibold text-ink" data-titulo-pendencias>{TITULO_FALTA_PARA_CONCLUIR}</p>
           {c.semEquipamento
             ? (
               <div className="space-y-3" data-trava-sem-equipamento>
@@ -1029,9 +1065,14 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               // Item 17: os mesmos cartões por bloco da lista da OS; o que falta em cada um, embaixo da linha curta
               <ListaPorBloco itens={pendenciasNaTela(x, c.pendencias)} noModal>
                 {({ equipamento, p, e }) => (
-                  <CartaoEquipamento equipamento={equipamento} qr={qrDe?.(p.equipamentoId)} estado={e ? estadoDoEquipamento(e) : null} data-pendencia-concluir={p.equipamentoId}
+                  <CartaoEquipamento equipamento={equipamento} qr={qrDe?.(p.equipamentoId)} estado={e ? estadoAoLadoDaFalta(e) : null} data-pendencia-concluir={p.equipamentoId}
                     onClick={() => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: p.equipamentoId }); }}
-                    extra={<span className="block text-sm font-semibold text-atrasado-texto" data-falta-concluir>{textoFaltas(p)}</span>} />
+                    extra={(
+                      // g2-40: um item por linha, embaixo do equipamento (antes, uma frase só em vermelho, separada por ";")
+                      <span className="block space-y-0.5" data-falta-concluir>
+                        {faltasEmLinhas(p).map((t) => <span key={t} className="block text-sm font-semibold text-ink" data-falta-item>{t}</span>)}
+                      </span>
+                    )} />
                 )}
               </ListaPorBloco>
             )}
@@ -1039,12 +1080,15 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
         </div>
       ) : avisarFotos ? (
         // Item 16 (2ª rodada): as salas sem as fotos mínimas, cada uma um atalho; seguir sem elas é da permissão
-        <AvisoFotosMinimas regra={regraFotos!} salas={semFotos} qrDe={qrDe} onIr={(id) => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: id }); }}>
+        <AvisoFotosMinimas regra={regraFotos!} salas={semFotos} qrDe={qrDe} onIr={(id) => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: id }); }}
+          dicaExtra={podePularFotos ? undefined : DICA_SEM_PERMISSAO_FOTOS}>
           {podePularFotos
             ? <button type="button" onClick={() => setPulouFotos(true)} data-concluir-mesmo-assim
               className="w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target">{ROTULO_CONCLUIR_MESMO_ASSIM}</button>
-            : <p className="text-sm text-ink-muted inline-flex items-center gap-1" data-sem-permissao-fotos>Sem permissão para concluir sem as fotos
-              <Dica rotulo="Concluir sem as fotos" texto={DICA_SEM_PERMISSAO_FOTOS} lado="esquerda" /></p>}
+            // g2-38: sem a permissão, o caminho é tirar as fotos — o botão principal abre a primeira sala que falta (antes,
+            // um texto cinza "Sem permissão para concluir sem as fotos" no lugar do botão; o porquê foi para o (i))
+            : <button type="button" onClick={() => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: semFotos[0].equipamentoId }); }} data-tirar-as-fotos
+              className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold active:bg-primary-700 touch-target">{ROTULO_TIRAR_AS_FOTOS}</button>}
           <button type="button" onClick={onFechar} data-voltar-fotos className="w-full rounded-card border border-surface-border py-3 font-semibold touch-target">Voltar</button>
         </AvisoFotosMinimas>
       ) : (
@@ -1062,17 +1106,18 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               <button type="button" onClick={() => setJustificado(null)} className="ml-2 underline font-semibold" data-trocar-motivo>Trocar</button>
             </div>
           )}
-          {/* O resumo em números e os horários: nada a digitar */}
-          <div className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 space-y-1" data-resumo-conclusao>
-            <p className="text-sm font-semibold text-ink" data-numeros-conclusao>{numerosDaConclusao(base).join(" · ")}</p>
-            {!suspeito && tempo?.inicio && (() => {
-              const h = horariosDaConclusao(tempo.inicio, abertoEm);
-              return <p className="text-sm text-ink-muted tabular-nums" data-horarios-conclusao>Início {h.inicio} · Término {h.termino} (agora){h.duracao ? ` · ${h.duracao}` : ""}</p>;
-            })()}
-          </div>
+          {/* g2-45: os horários numa linha só ("17:15–17:56 · 41 min"); a contagem saiu (o resumo logo abaixo já começa por
+              ela) */}
+          {!suspeito && tempo?.inicio && (
+            <p className="text-sm text-ink-muted tabular-nums" data-resumo-conclusao data-horarios-conclusao>{textoHorariosConclusao(horariosDaConclusao(tempo.inicio, abertoEm))}</p>
+          )}
           {registrar && <PassoMateriais x={x} mp={materialPadrao} registrar={registrar} />}
+          {/* A17: o passo Materiais obrigatório trava com a mesma regra do servidor. g2-41: a frase colada ao passo (antes,
+              no rodapé, longe dele) */}
+          {travaMat && <p className="-mt-2 text-sm font-semibold text-ink" role="status" data-trava-materiais>{MSG_TRAVA_MATERIAIS_NO_PASSO}</p>}
           <div data-resumo-escritorio data-resumo-editado={editado !== null || undefined} data-resumo-aberto={verTudo || undefined}>
-            <ObservacaoVoz rotulo={config.conclusaoObrigatoria ? "Resumo para o escritório (obrigatório)" : "Resumo para o escritório"} obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo}
+            {/* g2-44: "Resumo" e o asterisco (o "(obrigatório)" repetia o asterisco) */}
+            <ObservacaoVoz rotulo="Resumo" obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo}
               linhas={verTudo ? linhasDoResumoAberto(resumo) : linhasDoResumo(resumo)} />
             {/* Muitos equipamentos: o campo abre recolhido; "Ver tudo" mostra o resumo inteiro */}
             {resumoLongo(resumo) && (
@@ -1080,7 +1125,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
                 className="mt-1 text-sm font-semibold text-primary-700 min-h-[44px] touch-target">{verTudo ? "Recolher" : "Ver tudo"}</button>
             )}
           </div>
-          {faltaResumo && <p className="text-xs text-ink-muted" data-falta-resumo>Preencha o resumo da conclusão para concluir a atividade.</p>}
+          {faltaResumo && <p className="text-xs text-ink-muted" data-falta-resumo>{MSG_FALTA_RESUMO}</p>}
           {pedeQuantidade && (
             <div className="space-y-1" data-quantidade-obra>
               <label htmlFor="quantidade-obra" className="block text-sm font-semibold text-ink">Quantidade executada ({obra!.unidade ? `${obra!.unidade}, ` : ""}opcional)</label>
@@ -1102,7 +1147,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
                   {horaBR(sugerido)} <span className="font-normal text-ink-muted">· última gravação</span>
                 </OpcaoTermino>
               )}
-              <OpcaoTermino ativo={escolha === "agora"} onClick={() => setEscolha("agora")} chave="agora">{horaBR(abertoEm)} <span className="font-normal text-ink-muted">· agora</span></OpcaoTermino>
+              {/* g2-45: sem o "· agora" (a hora já é a de agora) */}
+              <OpcaoTermino ativo={escolha === "agora"} onClick={() => setEscolha("agora")} chave="agora">{horaBR(abertoEm)}</OpcaoTermino>
               <OpcaoTermino ativo={escolha === "outro"} onClick={() => setEscolha("outro")} chave="outro">Outro horário</OpcaoTermino>
               {escolha === "outro" && (
                 <div data-termino-outro>
@@ -1115,8 +1161,6 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           <AcompanhanteNaConclusao a={x.acompanhante} valor={acompanhante} onChange={setAcompanhante} />
           <OrcamentoNaConclusao x={x} valor={orcamento} onChange={setOrcamento} />
           {pedeRecado && <CampoRecado valor={recado} onChange={setRecado} />}
-          {/* A17: o passo Materiais obrigatório trava aqui com a mesma regra do servidor (é bloqueio: a frase fica) */}
-          {travaMat && <p className="text-sm font-semibold text-atrasado-texto" role="status" data-trava-materiais>{travaMat}</p>}
           <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida || !!travaMat} onClick={async () => {
             // Item 15 (A26): o recado entra na fila antes da conclusão (recusado, não segura o concluir: NAO_TRAVAM)
             const opsRecado = pedeRecado ? opsDoRecado(x.atividade.id, recado) : [];

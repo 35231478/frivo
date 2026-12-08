@@ -73,8 +73,18 @@ describe("app: pausar", () => {
     const opcoes = $$("[data-motivo-pausa]");
     expect(opcoes.map((b) => b.getAttribute("data-motivo-pausa"))).toEqual(["Falta de peça/material", "Almoço/intervalo", "Outro"]);
     expect(opcoes.every((b) => b.className.includes("min-h-[48px]"))).toBe(true);
-    expect($("[data-motivo-pausa='Almoço/intervalo']")!.textContent).toContain("Intervalo");
-    expect($("[data-motivo-pausa='Falta de peça/material']")!.textContent).toContain("Avisa o escritório");
+    // g2-30: sem "Avisa o escritório" em cada motivo — o sino marca os que avisam (o leitor de tela ouve o aviso)
+    expect($("[data-motivo-pausa='Almoço/intervalo']")!.textContent).toBe("Almoço/intervalo");
+    expect($("[data-motivo-pausa='Almoço/intervalo'] [data-avisa-escritorio]")).toBeNull();
+    expect($("[data-motivo-pausa='Almoço/intervalo']")!.getAttribute("aria-label")).toBe("Almoço/intervalo");
+    expect($("[data-motivo-pausa='Falta de peça/material']")!.textContent).toBe("Falta de peça/material");
+    expect($("[data-motivo-pausa='Falta de peça/material'] [data-avisa-escritorio]")).not.toBeNull();
+    expect($("[data-motivo-pausa='Falta de peça/material']")!.getAttribute("aria-label")).toBe("Falta de peça/material, avisa o escritório");
+    expect(document.body.textContent).not.toContain("Avisa o escritório");
+    // g2-31: o botão principal padrão (não mais preto), fixo no rodapé da folha (g2-29)
+    expect($("[data-confirmar-pausa]")!.className).toContain("bg-primary-600");
+    expect($("[data-confirmar-pausa]")!.className).not.toContain("bg-ink");
+    expect($("[data-rodape-pausar]")!.className).toContain("sticky bottom-0");
     expect(($("[data-confirmar-pausa]") as HTMLButtonElement).disabled).toBe(true);
     expect($("[data-falta-pausa]")!.textContent).toBe("Escolha o motivo da pausa.");
     await clicar($("[data-motivo-pausa='Falta de peça/material']"));
@@ -86,7 +96,9 @@ describe("app: pausar", () => {
     expect(ops).toHaveLength(1);
     expect(ops[0]).toMatchObject({ tipo: "pausar", atividadeId: "a1", dados: { motivoId: "m1", motivo: "Falta de peça/material", impedimento: true, observacao: "peça chega amanhã" } });
     expect(ops[0].dados.clientId).toMatch(/^[A-Za-z0-9_-]{8,}$/);
-    expect(avisos.toast).toHaveBeenCalledWith("Atividade pausada. O escritório vai ser avisado.");
+    // g2-33: um toast só, curto
+    expect(avisos.toast).toHaveBeenCalledWith("Atividade pausada.");
+    expect(avisos.toast).toHaveBeenCalledTimes(1);
     expect($("[data-modal-pausar]")).toBeNull(); // fechou
   });
 
@@ -108,7 +120,7 @@ describe("app: pausar", () => {
     await clicar($("[data-confirmar-pausa]"));
     const [ops] = registrar.mock.calls[0] as unknown as [any[]];
     expect(ops[0].dados).toMatchObject({ motivo: "Almoço/intervalo", impedimento: false, observacao: "Portão trancado" });
-    expect(ops[1]).toMatchObject({ tipo: "fotoOs", atividadeId: "a1", dados: { dataUrl: "data:image/jpeg;base64,Zm90bw==", equipamentoId: null, legenda: "Pausa — Almoço/intervalo" } });
+    expect(ops[1]).toMatchObject({ tipo: "fotoOs", atividadeId: "a1", dados: { dataUrl: "data:image/jpeg;base64,Zm90bw==", equipamentoId: null, legenda: "Pausa: Almoço/intervalo" } });
     expect(ops[1].dados.clientId).not.toBe(ops[0].dados.clientId);
     expect(avisos.toast).toHaveBeenCalledWith("Atividade pausada.");
   });
@@ -132,16 +144,18 @@ describe("app: pausar", () => {
 describe("app: pausada", () => {
   const pausa = (impedimento: boolean) => ({ clientId: "c9", motivo: impedimento ? "Falta de peça/material" : "Almoço/intervalo", impedimento, inicio: new Date(Date.now() - 125 * 60_000).toISOString(), observacao: "peça amanhã" });
 
-  it("faixa: motivo e há quanto tempo; Retomar grava; impedimento: 'O escritório foi avisado'", async () => {
+  it("faixa: motivo e há quanto tempo numa linha; Retomar grava; impedimento sem 'O escritório foi avisado'", async () => {
     const { FaixaPausa } = await import("@/components/tecnico/pausa");
     const registrar = vi.fn(async () => {});
     await montar(createElement(FaixaPausa, { x: tela({ pausa: pausa(true) }), registrar }));
-    // A18: sem travessão — "Pausada", o motivo e há quanto tempo, separados por peso (e cinza: a pausa não é alerta)
-    expect([...$("[data-texto-pausada]")!.children].map((s) => s.textContent)).toEqual(["Pausada", "Falta de peça/material", "há 2 h 5 min"]);
+    // g2-34: uma linha, o tempo junto do "Pausada" e depois o motivo (cinza: a pausa não é alerta)
+    expect([...$("[data-texto-pausada]")!.children].map((s) => s.textContent)).toEqual(["Pausada há 2 h 5 min", "Falta de peça/material"]);
+    expect($("[data-texto-pausada]")!.textContent).toBe("Pausada há 2 h 5 min · Falta de peça/material");
+    expect($("[data-encerrar-nao-concluida]")!.textContent).toBe(" Encerrar sem concluir");
     expect($("[data-pausada]")!.className).not.toMatch(/atencao|atrasado/);
     expect($("[data-observacao-pausa]")!.textContent).toBe("peça amanhã");
     expect($("[data-pausada]")!.getAttribute("data-pausada")).toBe("impedimento");
-    expect(document.body.textContent).toContain("O escritório foi avisado.");
+    expect(document.body.textContent).not.toContain("O escritório foi avisado.");
     await clicar($("[data-retomar]"));
     expect(registrar).toHaveBeenCalledWith([{ tipo: "retomar", atividadeId: "a1", dados: { pausaClientId: "c9" } }]);
   });
@@ -153,7 +167,9 @@ describe("app: pausada", () => {
     // Item 15 (A26): a pergunta virou o modal com o "Recado para a próxima equipe" (opcional) — antes, o confirmar
     await clicar($("[data-encerrar-nao-concluida]"));
     expect($("[data-modal-encerrar-visita]")).not.toBeNull();
-    expect(document.body.textContent).toContain("Encerrar a visita como não concluída?");
+    // g2-35: a pergunta curta
+    expect(document.body.textContent).toContain("Encerrar a visita sem concluir?");
+    expect($("[data-motivo-encerrar]")!.textContent).toBe("Falta de peça/material. O escritório reagenda.");
     expect($("[data-recado-proxima]")).not.toBeNull();
     await clicar($("[data-cancelar-encerrar]"));
     expect($("[data-modal-encerrar-visita]")).toBeNull();
@@ -168,10 +184,11 @@ describe("app: pausada", () => {
     expect(document.body.textContent).not.toContain("O escritório foi avisado.");
   });
 
-  it("encerrada como não concluída: a faixa diz que o escritório vai reagendar; sem pausa, nada", async () => {
+  it("encerrada como não concluída: a faixa diz o motivo e que aguarda reagendamento; sem pausa, nada", async () => {
     const { FaixaPausa } = await import("@/components/tecnico/pausa");
     await montar(createElement(FaixaPausa, { x: tela({ naoConcluida: { motivo: "Cliente ausente", em: new Date().toISOString() } }), registrar: vi.fn() }));
-    expect($("[data-visita-nao-concluida]")!.textContent).toBe("Visita encerrada como não concluída (Cliente ausente). O escritório vai reagendar.");
+    // g2-36
+    expect($("[data-visita-nao-concluida]")!.textContent).toBe("Não concluída: Cliente ausente. Aguardando reagendamento.");
     await act(async () => root?.unmount()); caixa?.remove();
     await montar(createElement(FaixaPausa, { x: tela(), registrar: vi.fn() }));
     expect(caixa!.innerHTML).toBe("");
@@ -185,10 +202,12 @@ describe("telas: onde a pausa aparece", () => {
     expect(mo).toContain("<FaixaPausa x={x} registrar={registrar} semRetomar />");
     expect(mo).toContain("{podePausar(x) && <BotaoPausar r={r} x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}");
     // PR C: o estado do topo vem da regra única da linha (estadoDaLinha → "Pausada"), com o ponto de cor e o rótulo
-    // A18: o motivo vai junto do "Pausada" (cinza) e o ponto só pulsa com o cronômetro correndo (est.pulsa)
+    // g2-34: o motivo fica só na faixa (o topo diz "Pausada"); o ponto só pulsa com o cronômetro correndo (est.pulsa)
+    // g2-36: a visita encerrada sem concluir diz "Não concluída" no topo (antes, "A fazer")
     expect(mo).toContain('const pausada = !!x.pausa && status === "EM_ANDAMENTO";');
-    expect(mo).toContain("estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? \"antes\", status, pausada, prazo: c.prazo, agora })");
-    expect(mo).toContain("<PontoEstado tom={est.tom} rotulo={est.rotulo} pulsa={est.pulsa} detalhe={pausada ? x.pausa?.motivo : null} className=\"self-center\" data-status={status} />");
+    expect(mo).toContain("const est = x.naoConcluida ? ESTADO_NAO_CONCLUIDA : estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? \"antes\", status, pausada, prazo: c.prazo, agora });");
+    expect(mo).toContain('export const ESTADO_NAO_CONCLUIDA = { tom: "neutra", rotulo: "Não concluída", pulsa: false } as const;');
+    expect(mo).toContain("<PontoEstado tom={est.tom} rotulo={est.rotulo} pulsa={est.pulsa} className=\"self-center\" data-status={status} />");
     const ex = lerArq("components/tecnico/execucao.tsx");
     expect(ex).toContain("const concluirNoMenu = !so && !x.pausa && !x.naoConcluida && acao.tipo !== \"concluir\" ? abrirConcluir : null;");
     const regras = lerArq("lib/tecnico/acao-os.ts");
