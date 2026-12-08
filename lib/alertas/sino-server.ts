@@ -21,7 +21,6 @@ import { contarComentariosNovos } from "@/lib/execucao/comentarios";
 import { contarDespesasPendentes } from "@/lib/execucao/despesas";
 import { contarAlertasPrazos } from "@/lib/prazo-server";
 import { contarAlertasVeiculos } from "@/lib/veiculo-server";
-import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
 import { hojeDiaCivil } from "@/lib/fuso";
 import { avisosNfse } from "@/lib/nfse/webhook-server";
 import { contarAtencaoFaturamento } from "@/lib/faturamento/painel-contratos-server";
@@ -76,8 +75,10 @@ export const SP_CONTAS_HOJE = { card: "VENCE_HOJE", periodo: "hoje" } as const;
 const SEM_NFSE = { nfseAutorizadas: 0, nfseAutorizadaMedicaoId: null, nfseRejeitadas: 0, nfseRejeitadaMedicaoId: null, nfseAguardando: 0, nfseAguardandoMedicaoId: null };
 const SEM_VEICULOS = {
   checklistPendente: 0, checklistsComAlertas: 0, checklistAlertaId: null, checklistAlertaVeiculoId: null, checklistNaoVaiUsar: 0,
-  documentosVencendo: 0, documentoVencendoVeiculoId: null, veiculosManutencao: 0, revisaoChegando: 0, diasAvisoVeiculo: VEICULO_AVISO_DIAS_PADRAO,
-} satisfies Awaited<ReturnType<typeof contarAlertasVeiculos>>;
+  documentosVencendo: 0, documentoVencendoVeiculoId: null, veiculosManutencao: 0, revisaoChegando: 0,
+} satisfies Omit<Awaited<ReturnType<typeof contarAlertasVeiculos>>, "diasAvisoVeiculo">;
+/** O sino leva as contagens; os dias de aviso são do bloco Frota do painel (lib/dashboard/dados › dadosFrota) */
+const semDiasAviso = ({ diasAvisoVeiculo: _dias, ...contagens }: Awaited<ReturnType<typeof contarAlertasVeiculos>>) => contagens;
 
 export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnico, quem, agora = new Date(), painel = false }: EntradaSino) {
   const eo = filtroOrdens(quem), ec = filtroOrcamentos(quem);
@@ -242,7 +243,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     atendimentoEstourado: verOrdens ? prazosBrutos?.atendimentoEstourado ?? 0 : 0,
     pedidosPendentes: verCompras ? prazosBrutos?.pedidosPendentes ?? 0 : 0,
   };
-  const veiculos = veiculosBrutos ?? SEM_VEICULOS;
+  const veiculos = veiculosBrutos ? semDiasAviso(veiculosBrutos) : SEM_VEICULOS;
   const [osSemTecnico, osSemTecnicoMaisAntiga] = semTecnico;
   const [orcamentosVencendo, orcamentoVencendoPrimeiro] = vencendo;
   const [orcamentosRespondidos, orcamentoRespondidoMaisRecente] = respondidos;
