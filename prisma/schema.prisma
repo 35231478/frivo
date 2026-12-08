@@ -9141,7 +9141,8 @@ model ProjetoCapituloPadrao {
 
 /// Lista nacional de municípios (IBGE): dado de REFERÊNCIA, global (não é de empresa). É dela que sai a cidade em todo
 /// lugar que pede cidade (endereço da empresa, do cliente e do local; regra de ISS), e o código IBGE gravado com ela.
-/// Carga em prisma/sql/2027-05-06_municipios_ibge_carga.sql. Regras em lib/municipios/.
+/// A lista vive no código (lib/municipios/lista-ibge.json); esta tabela o próprio sistema preenche a partir dela
+/// (garantirTabelaMunicipios: rotina diária /api/cron/municipios e primeiro uso do campo de cidade). Sem carga manual.
 model Municipio {
   /// 7 dígitos (os 2 primeiros são o estado)
   codigoIbge String @id @map("codigo_ibge") @db.VarChar(7)

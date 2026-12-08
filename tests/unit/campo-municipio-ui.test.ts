@@ -2,7 +2,7 @@
 /**
  * O campo de cidade da lista nacional (IBGE): com a UF, só as cidades dela; sem UF, todas com "/UF" e escolher
  * preenche a UF; a cidade gravada casa com a lista sem acento e sem caixa; cidade fora da lista aparece marcada;
- * sem a lista (carga não rodou) volta o texto livre; a lista é pedida uma vez só.
+ * sem a lista (sem rede) volta o texto livre; a lista é pedida uma vez só.
  * E as telas que pedem cidade usam ESTE campo (cliente, local, empresa, regra de ISS).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -90,7 +90,7 @@ describe("campo de cidade (lista nacional do IBGE)", () => {
     expect($("[data-estado]")?.textContent).toBe("|SP");
   });
 
-  it("sem a lista (a carga ainda não rodou): o texto livre de antes, e pede de novo na próxima tela", async () => {
+  it("sem a lista (sem rede): o texto livre de antes, e pede de novo na próxima tela", async () => {
     resposta = [];
     await montar({ cidade: "Campinas", uf: "SP" });
     const input = $<HTMLInputElement>("input[data-campo-cidade]");

@@ -1,12 +1,12 @@
 /**
  * Lista nacional de municípios (IBGE) — rotas reais, Prisma real, PostgreSQL real. Prova:
- *  - GET /api/municipios: a lista é GLOBAL (a mesma para as duas empresas), por UF ou inteira; UF inválida = 400;
- *    sem sessão = 401;
+ *  - GET /api/municipios: a lista é GLOBAL (a mesma para as duas empresas), por UF ou inteira, e vem do código (nunca
+ *    vazia, mesmo com a tabela vazia); o primeiro uso preenche a tabela; UF inválida = 400; sem sessão = 401;
+ *  - rotina /api/cron/municipios: só com o CRON_SECRET; completa a tabela sem repetir nada (idempotente);
  *  - todo endereço grava o código IBGE achado pela cidade + UF (com ou sem acento, outra caixa): cliente (criar e
  *    editar, e os locais criados junto), local (criar, editar inteiro e edição parcial), empresa; cidade fora da lista
  *    grava o endereço do mesmo jeito, sem código; editar só a UF refaz o código com a cidade que já estava;
- *  - regra de ISS: a cidade escolhida vira o nome oficial + o código; cidade fora da lista (com a lista da UF carregada)
- *    = 400 explicando; UF ainda sem lista (carga não rodou) = segue como antes, com o digitado;
+ *  - regra de ISS: a cidade escolhida vira o nome oficial + o código; cidade fora da lista = 400 explicando;
  *  - nenhuma regra de ISS nasce sozinha: a lista não cria regra nenhuma.
  *
  *   PG_TESTE_URL=postgresql://ci:ci@localhost:5432/ci npx vitest run tests/unit/municipios-pg
@@ -53,14 +53,7 @@ describe.skipIf(!URL_PG)("lista nacional de municípios (PostgreSQL real)", () =
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
 
-    // Um pedaço da lista (a carga de verdade tem 5.571): SP, GO e MG carregadas; RJ ainda sem lista
-    await prisma.municipio.createMany({ data: [
-      { codigoIbge: "3509502", nome: "Campinas", uf: "SP", nomeBusca: "campinas" },
-      { codigoIbge: "3550308", nome: "São Paulo", uf: "SP", nomeBusca: "sao paulo" },
-      { codigoIbge: "3549904", nome: "São José dos Campos", uf: "SP", nomeBusca: "sao jose dos campos" },
-      { codigoIbge: "5208707", nome: "Goiânia", uf: "GO", nomeBusca: "goiania" },
-      { codigoIbge: "3145455", nome: "Olhos-d'Água", uf: "MG", nomeBusca: "olhos d agua" },
-    ] });
+    // A tabela "municipios" nasce vazia (como em produção logo depois do SQL): ninguém carrega nada à mão
     await prisma.empresa.createMany({ data: [
       { id: "e1", nome: "Clima Exemplo", cnpj: "12.345.678/0001-90", email: "e@x.com", cidade: "Campinas", estado: "SP" },
       { id: "e2", nome: "Outra", cnpj: "98.765.432/0001-10", email: "o@x.com" },
@@ -77,26 +70,53 @@ describe.skipIf(!URL_PG)("lista nacional de municípios (PostgreSQL real)", () =
   });
 
   describe("GET /api/municipios", () => {
-    it("a lista é global: as duas empresas veem a mesma; por UF em ordem alfabética, ou inteira", async () => {
+    it("a lista vem do código, com a tabela ainda vazia; o primeiro uso preenche a tabela", async () => {
+      expect(await prisma.municipio.count()).toBe(0);
       logar("e1");
       const sp = await chamar("municipios", "GET", undefined, {}, "?uf=sp");
       expect(sp.status).toBe(200);
-      expect(sp.json.map((m: any) => m.nome)).toEqual(["Campinas", "São José dos Campos", "São Paulo"]);
-      expect(sp.json[0]).toEqual({ codigoIbge: "3509502", nome: "Campinas", uf: "SP" });
-      expect(sp.res.headers.get("cache-control")).toContain("max-age");
+      expect(sp.json).toHaveLength(645);
+      expect(await prisma.municipio.count()).toBe(5571);
+    });
+    it("a lista é global: as duas empresas veem a mesma; por UF em ordem alfabética, ou inteira", async () => {
+      logar("e1");
+      const sp = await chamar("municipios", "GET", undefined, {}, "?uf=SP");
+      const nomes = sp.json.map((m: any) => m.nome);
+      expect(nomes.slice(0, 3)).toEqual(["Adamantina", "Adolfo", "Aguaí"]);
+      expect(sp.json.find((m: any) => m.nome === "Campinas")).toEqual({ codigoIbge: "3509502", nome: "Campinas", uf: "SP" });
+      expect(sp.res.headers.get("cache-control")).toBe("private, max-age=86400");
       const todos = await chamar("municipios", "GET");
-      expect(todos.json).toHaveLength(5);
+      expect(todos.json).toHaveLength(5571);
       logar("e2");
       expect((await chamar("municipios", "GET", undefined, {}, "?uf=SP")).json).toEqual(sp.json);
     });
-    it("UF inválida = 400; UF sem lista = vazia e sem guardar no navegador; sem sessão = 401", async () => {
+    it("UF inválida = 400; sem sessão = 401", async () => {
       logar("e1");
       expect((await chamar("municipios", "GET", undefined, {}, "?uf=XX")).status).toBe(400);
-      const rj = await chamar("municipios", "GET", undefined, {}, "?uf=RJ");
-      expect(rj.json).toEqual([]);
-      expect(rj.res.headers.get("cache-control")).toBe("no-store");
       sessao.atual = null;
       expect((await chamar("municipios", "GET")).status).toBe(401);
+    });
+  });
+
+  describe("rotina /api/cron/municipios", () => {
+    const cron = async (authorization?: string) => {
+      const { GET } = await import("@/app/api/cron/municipios/route");
+      const res = await GET(new NextRequest("http://localhost/api/cron/municipios", { headers: authorization ? { authorization } : {} }));
+      return { status: res.status, json: await res.json() };
+    };
+    beforeAll(() => { process.env.CRON_SECRET = "segredo-do-cron-de-teste"; });
+    afterAll(() => { delete process.env.CRON_SECRET; });
+
+    it("sem o segredo (ou com outro) = 401, e não escreve nada", async () => {
+      await prisma.municipio.deleteMany({ where: { codigoIbge: { in: ["3304557", "3303302", "1100015"] } } });
+      expect((await cron()).status).toBe(401);
+      expect((await cron("Bearer outro")).status).toBe(401);
+      expect(await prisma.municipio.count()).toBe(5568);
+    });
+    it("com o segredo: completa só o que falta; de novo, não escreve nada", async () => {
+      expect(await cron("Bearer segredo-do-cron-de-teste")).toEqual({ status: 200, json: { ok: true, antes: 5568, inseridos: 3, total: 5571 } });
+      expect(await cron("Bearer segredo-do-cron-de-teste")).toEqual({ status: 200, json: { ok: true, antes: 5571, inseridos: 0, total: 5571 } });
+      expect((await prisma.municipio.findUnique({ where: { codigoIbge: "3304557" } })).nome).toBe("Rio de Janeiro");
     });
   });
 
@@ -183,12 +203,12 @@ describe.skipIf(!URL_PG)("lista nacional de municípios (PostgreSQL real)", () =
       expect(ed.status).toBe(400);
       expect((await prisma.issMunicipio.findUnique({ where: { id: ok.json.id } })).cidade).toBe("Goiânia");
     });
-    it("UF ainda sem lista (a carga não rodou) = segue como antes, com o digitado e sem código", async () => {
+    it("qualquer UF tem a lista (vem do código, não de carga): Niterói/RJ ganha o código", async () => {
       logar("e1");
-      const r = await chamar("fiscal/iss-municipios", "POST", regra("Niterói", "RJ"));
+      const r = await chamar("fiscal/iss-municipios", "POST", regra("niteroi", "RJ"));
       expect(r.status, JSON.stringify(r.json)).toBe(201);
       const g = await prisma.issMunicipio.findUnique({ where: { id: r.json.id } });
-      expect([g.cidade, g.codigoIbge]).toEqual(["Niterói", null]);
+      expect([g.cidade, g.codigoIbge]).toEqual(["Niterói", "3303302"]);
     });
   });
 });

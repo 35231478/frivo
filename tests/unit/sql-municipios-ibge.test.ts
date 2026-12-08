@@ -3,10 +3,11 @@
  * POR CIMA do banco como está (empresas, clientes, locais e regras de ISS já cadastrados):
  *  - 2027-05-06_municipios_ibge.sql: cria a tabela "municipios" (vazia) e a coluna opcional "codigo_ibge" em empresas,
  *    clientes e unidades — e mais nada; idempotente; igual ao que o Prisma espera (`prisma db push`);
- *  - 2027-05-06_municipios_ibge_carga.sql: só INSERT, 5.571 municípios, idempotente; o "nome_busca" de cada um é o
- *    normalizarNome do nome (o mesmo do sistema) — e o mesmo que o SQL do preenchimento calcula;
+ *  - a tabela, o próprio sistema preenche (garantirTabelaMunicipios, a partir de lib/municipios/lista-ibge.json): 5.571
+ *    municípios, idempotente; o "nome_busca" de cada um é o normalizarNome do nome — e o mesmo que o SQL do
+ *    preenchimento calcula. Não há carga manual;
  *  - 2027-05-06_municipios_ibge_preencher.sql: só grava o código onde ele está vazio e a cidade + UF estão na lista;
- *    não muda nome, UF nem nada mais; idempotente.
+ *    não muda nome, UF nem nada mais; idempotente; as consultas de conferência (casam / não casam) dão o esperado.
  *
  *   PG_TESTE_URL="postgresql://ci:ci@localhost:5432/ci" npx vitest run tests/unit/sql-municipios-ibge
  */
@@ -21,7 +22,6 @@ vi.setConfig({ testTimeout: 120_000 });
 const RAIZ = path.resolve(__dirname, "../..");
 const arq = (n: string) => path.join(RAIZ, "prisma/sql", n);
 const TABELA = arq("2027-05-06_municipios_ibge.sql");
-const CARGA = arq("2027-05-06_municipios_ibge_carga.sql");
 const PREENCHER = arq("2027-05-06_municipios_ibge_preencher.sql");
 const ISS = arq("2027-03-29_iss_municipios.sql");
 const SCHEMA = `teste_sql_mun_ibge_${process.pid}`;
@@ -114,8 +114,29 @@ describe.skipIf(!URL)("SQL de produção: lista nacional de municípios (Postgre
     });
   });
 
-  describe("2. a carga", () => {
-    beforeAll(() => { psql(["-f", CARGA]); }, 120_000);
+  describe("2. o próprio sistema preenche a tabela (sem carga manual)", () => {
+    let db: any;
+    const rodadas: { antes: number; inseridos: number; total: number }[] = [];
+    beforeAll(async () => {
+      const { PrismaClient } = await import("@prisma/client");
+      db = new PrismaClient({ datasourceUrl: `${URL}${URL!.includes("?") ? "&" : "?"}schema=${SCHEMA}` });
+      const { garantirTabelaMunicipios } = await import("@/lib/municipios/municipios-server");
+      rodadas.push(await garantirTabelaMunicipios(db), await garantirTabelaMunicipios(db));
+    }, 120_000);
+    afterAll(async () => { await db?.$disconnect(); });
+
+    it("a primeira rodada insere a lista inteira; a segunda só conta (idempotente)", () => {
+      expect(rodadas).toEqual([{ antes: 0, inseridos: 5571, total: 5571 }, { antes: 5571, inseridos: 0, total: 5571 }]);
+    });
+
+    it("tabela incompleta: insere só o que falta e não muda o que já está lá", async () => {
+      const { garantirTabelaMunicipios } = await import("@/lib/municipios/municipios-server");
+      sql(`DELETE FROM "municipios" WHERE "codigo_ibge" IN ('5208707', '5300108')`);
+      sql(`UPDATE "municipios" SET "nome" = 'Nome Mexido' WHERE "codigo_ibge" = '3550308'`);
+      expect(await garantirTabelaMunicipios(db)).toEqual({ antes: 5569, inseridos: 2, total: 5571 });
+      expect(sql(`SELECT "nome" FROM "municipios" WHERE "codigo_ibge" = '3550308'`)).toBe("Nome Mexido");
+      sql(`UPDATE "municipios" SET "nome" = 'São Paulo' WHERE "codigo_ibge" = '3550308'`);
+    });
 
     it("5.571 municípios: 7 dígitos, sem repetir, a UF bate com o código, o nome é único na UF", () => {
       expect(sql(`SELECT count(*) FROM "municipios"`)).toBe("5571");
@@ -143,15 +164,6 @@ describe.skipIf(!URL)("SQL de produção: lista nacional de municípios (Postgre
       expect(sql(`SELECT count(*) FROM "municipios" WHERE ${expr} <> "nome_busca"`)).toBe("0");
     });
 
-    it("é IDEMPOTENTE e só INSERE: rodar de novo não duplica nem muda nada", () => {
-      const antes = linhas("municipios");
-      psql(["-f", CARGA]);
-      expect(linhas("municipios")).toBe(antes);
-      const fonte = fs.readFileSync(CARGA, "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
-      expect(fonte).not.toMatch(/UPDATE |DELETE |DROP |TRUNCATE|ALTER |CREATE /);
-      expect(fonte.match(/INSERT INTO "municipios"/g)!.length).toBe(fonte.match(/ON CONFLICT \("codigo_ibge"\) DO NOTHING;/g)!.length);
-    });
-
     it("não mexeu nos cadastros", () => {
       for (const t of ["empresas", "clientes", "unidades"]) expect(sql(`SELECT count("codigo_ibge") FROM "${t}"`)).toBe("0");
       expect(linhas("iss_municipios")).toBe(antesLinhas.iss_municipios);
@@ -159,7 +171,27 @@ describe.skipIf(!URL)("SQL de produção: lista nacional de municípios (Postgre
   });
 
   describe("3. o preenchimento dos cadastros que já existem", () => {
-    beforeAll(() => { psql(["-f", PREENCHER]); }, 120_000);
+    /** A consulta comentada do arquivo (as linhas "-- " entre o começo e o fim dela), como o coordenador roda */
+    const consulta = (inicio: string, fim: string) => {
+      const l = fs.readFileSync(PREENCHER, "utf8").split("\n");
+      const a = l.findIndex((x) => x.startsWith(`-- ${inicio}`));
+      const b = l.findIndex((x, i) => i >= a && x.includes(fim));
+      return l.slice(a, b + 1).map((x) => x.replace(/^-- ?/, "")).join("\n");
+    };
+    const conferenciaB = () => sql(consulta("WITH enderecos AS (", "ORDER BY tabela;"));
+    let antesDoUpdate = "";
+    beforeAll(() => { antesDoUpdate = conferenciaB(); psql(["-f", PREENCHER]); }, 120_000);
+
+    it("conferência B: antes, quantos casam e quantos não casam; depois, os que casavam ficam com o código", () => {
+      // tabela | com cidade | já com código | casam | não casam
+      expect(antesDoUpdate).toBe(["clientes|5|0|3|2", "empresas|2|0|2|0", "iss_municipios|3|0|2|1", "unidades|3|0|2|1"].join("\n"));
+      expect(conferenciaB()).toBe(["clientes|5|3|0|2", "empresas|2|2|0|0", "iss_municipios|3|2|0|1", "unidades|3|2|0|1"].join("\n"));
+    });
+
+    it("conferência C: as cidades que não casam, para o dono corrigir", () => {
+      expect(sql(consulta("SELECT tabela, cidade, estado", "ORDER BY cadastros DESC")))
+        .toBe(["clientes|Cidade Que Não Existe|SP|1", "clientes|Goianía|SP|1", "unidades|Florínia|SP|1"].join("\n"));
+    });
 
     it("grava o código onde a cidade + UF estão na lista (com ou sem acento, outra caixa, espaço sobrando, UF minúscula)", () => {
       expect(linhas("empresas", `"id", "codigo_ibge"`)).toBe("(e1,5208707);(e2,3549904);(e3,)");

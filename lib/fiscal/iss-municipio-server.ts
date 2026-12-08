@@ -22,13 +22,13 @@ const SELECT_REGRA = {
 
 /**
  * A cidade da regra vem da lista nacional de municípios (IBGE): grava o nome oficial, a UF e o código. Cidade fora da
- * lista é recusada; com a lista ainda não carregada, vale o digitado (como antes).
+ * lista é recusada.
  */
 export async function regraComMunicipio(dados: Omit<RegraIssMunicipio, "id"> & { chave: string }) {
   const r = await cidadeNaLista({ cidade: dados.cidade, uf: dados.uf, codigoIbge: dados.codigoIbge });
   if (!r.ok) return r;
   const m = r.municipio;
-  return { ok: true as const, dados: m ? { ...dados, cidade: m.nome, uf: m.uf, codigoIbge: m.codigoIbge, chave: chaveMunicipio(m.nome, m.uf)! } : dados };
+  return { ok: true as const, dados: { ...dados, cidade: m.nome, uf: m.uf, codigoIbge: m.codigoIbge, chave: chaveMunicipio(m.nome, m.uf)! } };
 }
 
 export async function listarRegrasIss(empresaId: string): Promise<RegraIssMunicipio[]> {

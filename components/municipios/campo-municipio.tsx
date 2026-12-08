@@ -20,7 +20,7 @@ function carregarLista(): Promise<MunicipioLista[]> {
     .then((r) => (r.ok ? r.json() : []))
     .then((l: unknown) => (Array.isArray(l) ? (l as MunicipioLista[]).filter(municipioValido) : []))
     .catch(() => [])
-    .then((l) => { if (!l.length) listaNacional = null; return l; }); // vazia (sem carga, sem rede): tenta de novo depois
+    .then((l) => { if (!l.length) listaNacional = null; return l; }); // vazia (sem rede, erro no servidor): tenta de novo depois
   return listaNacional;
 }
 
@@ -34,7 +34,7 @@ const FORA = "__fora_da_lista";
  * municípios do IBGE. Com a UF escolhida, só as cidades dela; sem UF, todas ("Campinas/SP"), e escolher preenche a UF
  * também. O código IBGE é gravado pelo servidor a partir da cidade e da UF (lib/municipios/municipios-server.ts).
  * Cidade gravada antes da lista, com outra grafia, aparece marcada "fora da lista" até a pessoa escolher.
- * Sem a lista (carga ainda não rodou, sem rede), o campo volta a ser o texto livre de antes.
+ * Sem a lista (sem rede, erro no servidor), o campo volta a ser o texto livre de antes.
  */
 export function CampoMunicipio({ cidade: cidadeRecebida, uf: ufRecebida, onChange, nome = "cidade", id, atributos }: {
   cidade: string | null | undefined;
