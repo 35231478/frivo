@@ -52,13 +52,42 @@ export function situacaoDaConsulta(det: any): string {
 
 /** Dia do pagamento informado pelo banco (sem data válida: o reserva, por exemplo a do aviso ou hoje) */
 export function dataDoPagamento(det: any, reserva: Date): Date {
-  const bruto = det?.cobranca?.dataSituacao ?? det?.dataSituacao ?? null;
+  const bruto = det?.cobranca?.dataSituacao ?? det?.cobranca?.dataHoraSituacao ?? det?.dataSituacao ?? null;
   if (typeof bruto === "string" && /^\d{4}-\d{2}-\d{2}/.test(bruto)) {
     const d = new Date(bruto.length === 10 ? `${bruto}T12:00:00.000Z` : bruto);
     if (!Number.isNaN(d.getTime())) return d;
   }
   return reserva;
 }
+
+/**
+ * Quanto o banco recebeu de verdade (com juros e multa, ou com desconto). null = a consulta não trouxe o
+ * valor; aí a baixa fica pelo saldo da conta, como antes. Campo da Cobrança v3: `cobranca.valorTotalRecebido`
+ * (a confirmar no ensaio do sandbox; os outros nomes são reserva).
+ */
+export function valorRecebidoDaConsulta(det: any): number | null {
+  const c = det?.cobranca ?? det;
+  for (const v of [c?.valorTotalRecebido, c?.valorRecebido, det?.valorTotalRecebido]) {
+    const n = typeof v === "string" ? Number(v.replace(",", ".")) : typeof v === "number" ? v : NaN;
+    if (Number.isFinite(n) && n > 0) return Math.round(n * 100) / 100;
+  }
+  return null;
+}
+
+/**
+ * Como o dinheiro do boleto entra na conta: `valor` abate o saldo (sempre o saldo inteiro: boleto pago quita);
+ * o que veio a mais é juros e multa; o que veio a menos é desconto. Sem o valor do banco: só o saldo.
+ */
+export function partesDoRecebimento(saldo: number, recebido: number | null): { valor: number; jurosMulta: number; desconto: number } {
+  const cent = (n: number) => Math.round(n * 100);
+  if (recebido === null) return { valor: saldo, jurosMulta: 0, desconto: 0 };
+  const dif = cent(recebido) - cent(saldo);
+  return { valor: saldo, jurosMulta: dif > 0 ? dif / 100 : 0, desconto: dif < 0 ? -dif / 100 : 0 };
+}
+
+/** O dinheiro que entrou num recebimento: o valor que abateu a conta, mais juros e multa, menos desconto */
+export const dinheiroDoRecebimento = (r: { valor: unknown; jurosMulta?: unknown; desconto?: unknown }) =>
+  Math.round((Number(r.valor) + Number(r.jurosMulta ?? 0) - Number(r.desconto ?? 0)) * 100) / 100;
 
 /** Os códigos do boleto (o Inter emite em segundo plano: podem chegar só na consulta seguinte) */
 export function codigosDaConsulta(det: any): { nossoNumero: string | null; linhaDigitavel: string | null; codigoBarras: string | null } {

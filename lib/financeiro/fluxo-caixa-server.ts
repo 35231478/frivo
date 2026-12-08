@@ -10,6 +10,7 @@ import { faixasDiaOuInstante, type Periodo } from "@/lib/periodo";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import { montarAPagarPrevisto, montarRealizado, STATUS_PAGAR_EM_ABERTO, type APagarPrevisto, type Realizado } from "@/lib/financeiro/fluxo-caixa";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
+import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -47,7 +48,7 @@ export async function realizadoNoPeriodo(empresaId: string, periodo: Pick<Period
       // Estornado não entrou; conta cancelada ou excluída fica fora
       where: { empresaId, estornadoEm: null, contaReceber: { empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, ...naFaixa("data") },
       select: {
-        id: true, valor: true, data: true, estornadoEm: true,
+        id: true, valor: true, jurosMulta: true, desconto: true, data: true, estornadoEm: true,
         contaReceber: { select: { id: true, numero: true, descricao: true, valor: true, status: true, excluidaEm: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
       },
     }),
@@ -70,7 +71,8 @@ export async function realizadoNoPeriodo(empresaId: string, periodo: Pick<Period
   ]);
   return montarRealizado({
     recebimentos: recebimentos.map((r) => ({
-      id: r.id, valor: r.valor, data: r.data, estornadoEm: r.estornadoEm,
+      // O dinheiro que entrou: boleto pago com atraso traz juros e multa; com desconto, menos
+      id: r.id, valor: dinheiroDoRecebimento(r), data: r.data, estornadoEm: r.estornadoEm,
       conta: { ...r.contaReceber, nome: nomeCliente(r.contaReceber.cliente) },
     })),
     antigas: antigas.map((c) => ({ ...c, nome: nomeCliente(c.cliente) })),

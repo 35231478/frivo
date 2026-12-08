@@ -10,7 +10,28 @@
 import { prisma } from "@/lib/prisma";
 import { carregarConfigInter, consultarBoletoInter } from "@/lib/inter-api";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
-import { codigosDaConsulta, conferenciaDaSituacao, dataDoPagamento, situacaoDaConsulta, type Conferencia } from "@/lib/financeiro/boleto-situacao";
+import {
+  codigosDaConsulta, conferenciaDaSituacao, dataDoPagamento, partesDoRecebimento, situacaoDaConsulta, valorRecebidoDaConsulta, type Conferencia,
+} from "@/lib/financeiro/boleto-situacao";
+import { saldoDaConta } from "@/lib/financeiro/parcelas";
+
+/**
+ * A conta bancária onde o dinheiro do boleto do Inter entra: a cadastrada com o número da conta corrente da
+ * integração; sem ela, a única conta ativa do banco Inter. Nenhuma (ou mais de uma sem o número): null, e
+ * vale a conta bancária da própria conta a receber, como antes.
+ */
+export async function contaBancariaDoInter(empresaId: string): Promise<string | null> {
+  const so = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
+  const [integ, contas] = await Promise.all([
+    prisma.integracaoInter.findUnique({ where: { empresaId }, select: { contaCorrente: true } }),
+    prisma.contaBancaria.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, banco: true, conta: true } }),
+  ]);
+  const numero = so(integ?.contaCorrente);
+  const pelaConta = numero ? contas.filter((c) => so(c.conta) === numero) : [];
+  if (pelaConta.length === 1) return pelaConta[0].id;
+  const doInter = contas.filter((c) => /\binter\b/i.test(`${c.banco ?? ""} ${c.nome}`));
+  return doInter.length === 1 ? doInter[0].id : null;
+}
 
 export interface ResultadoConferencia {
   /** null = não deu para consultar o banco (fora do ar, sem integração, conta sem boleto) */
@@ -28,7 +49,10 @@ export interface ResultadoConferencia {
 export async function conferirBoletoDaConta(empresaId: string, contaId: string, reservaData = new Date()): Promise<ResultadoConferencia> {
   const conta = await prisma.contaReceber.findFirst({
     where: { id: contaId, empresaId, excluidaEm: null },
-    select: { id: true, status: true, boletoId: true, boletoStatus: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true },
+    select: {
+      id: true, status: true, valor: true, valorRecebido: true,
+      boletoId: true, boletoStatus: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true,
+    },
   });
   if (!conta?.boletoId) return { conferencia: null, situacaoBanco: null, mudou: false, erro: "Esta conta não tem boleto." };
 
@@ -58,9 +82,13 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
   if (conta.status === "CANCELADO") return { conferencia, situacaoBanco, mudou };
 
   if (conferencia === "PAGO" && conta.boletoStatus !== "PAGO") {
+    // O valor que o banco recebeu (com juros e multa, ou com desconto), no dia que ele informou, na conta do Inter
+    const partes = partesDoRecebimento(saldoDaConta(conta), valorRecebidoDaConsulta(det));
+    const contaBancariaId = await contaBancariaDoInter(empresaId);
     try {
       await prisma.$transaction((tx) => registrarRecebimento(tx, {
         empresaId, contaId: conta.id, data: dataDoPagamento(det, reservaData), formaPagamento: "BOLETO", origem: "BOLETO", boletoPago: true,
+        valor: partes.valor > 0 ? partes.valor : undefined, jurosMulta: partes.jurosMulta, desconto: partes.desconto, contaBancariaId,
       }), { timeout: 20_000 });
     } catch (e) {
       if (!(e instanceof ErroConta)) throw e;

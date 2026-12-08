@@ -2,7 +2,9 @@
  * Boleto do Inter — regras puras da situação no banco e do que o cliente vê no portal.
  */
 import { describe, expect, it } from "vitest";
-import { boletoParaOCliente, codigosDaConsulta, conferenciaDaSituacao, dataDoPagamento, situacaoDaConsulta } from "@/lib/financeiro/boleto-situacao";
+import {
+  boletoParaOCliente, codigosDaConsulta, conferenciaDaSituacao, dataDoPagamento, dinheiroDoRecebimento, partesDoRecebimento, situacaoDaConsulta, valorRecebidoDaConsulta,
+} from "@/lib/financeiro/boleto-situacao";
 
 describe("situação do Inter", () => {
   it("traduz a situação da Cobrança v3", () => {
@@ -24,6 +26,31 @@ describe("situação do Inter", () => {
 
   it("códigos: vazio vira null", () => {
     expect(codigosDaConsulta({ boleto: { nossoNumero: " 1 ", linhaDigitavel: "" } })).toEqual({ nossoNumero: "1", linhaDigitavel: null, codigoBarras: null });
+  });
+
+  it("data do pagamento: também a data e hora da situação", () => {
+    expect(dataDoPagamento({ cobranca: { dataHoraSituacao: "2026-11-12T10:00:00Z" } }, new Date()).toISOString().slice(0, 10)).toBe("2026-11-12");
+  });
+
+  it("valor recebido no banco: número ou texto; sem valor, null", () => {
+    expect(valorRecebidoDaConsulta({ cobranca: { valorTotalRecebido: 1021.5 } })).toBe(1021.5);
+    expect(valorRecebidoDaConsulta({ cobranca: { valorTotalRecebido: "480.00" } })).toBe(480);
+    expect(valorRecebidoDaConsulta({ cobranca: { valorTotalRecebido: 0 } })).toBeNull();
+    expect(valorRecebidoDaConsulta({ cobranca: {} })).toBeNull();
+  });
+
+  it("partes do recebimento: a conta quita pelo saldo; a mais é juros e multa, a menos é desconto", () => {
+    expect(partesDoRecebimento(1000, 1021.5)).toEqual({ valor: 1000, jurosMulta: 21.5, desconto: 0 });
+    expect(partesDoRecebimento(500, 480)).toEqual({ valor: 500, jurosMulta: 0, desconto: 20 });
+    expect(partesDoRecebimento(300, 300)).toEqual({ valor: 300, jurosMulta: 0, desconto: 0 });
+    expect(partesDoRecebimento(300, null)).toEqual({ valor: 300, jurosMulta: 0, desconto: 0 });
+    expect(partesDoRecebimento(0.3, 0.1)).toEqual({ valor: 0.3, jurosMulta: 0, desconto: 0.2 });
+  });
+
+  it("dinheiro do recebimento: valor + juros e multa - desconto", () => {
+    expect(dinheiroDoRecebimento({ valor: "1000", jurosMulta: "21.5", desconto: "0" })).toBe(1021.5);
+    expect(dinheiroDoRecebimento({ valor: 500, desconto: 20 })).toBe(480);
+    expect(dinheiroDoRecebimento({ valor: 100 })).toBe(100);
   });
 });
 

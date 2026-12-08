@@ -4731,6 +4731,10 @@ model ContaReceberRecebimento {
   empresaId       String          @map("empresa_id")
   contaReceberId  String          @map("conta_receber_id")
   valor           Decimal         @db.Decimal(12, 2)
+  /// Boleto pago depois do vencimento: juros e multa que o banco recebeu ALÉM do valor (não abatem a conta)
+  jurosMulta      Decimal         @default(0) @map("juros_multa") @db.Decimal(12, 2)
+  /// Boleto pago com desconto: o quanto o banco recebeu A MENOS do valor (a conta quita assim mesmo)
+  desconto        Decimal         @default(0) @db.Decimal(12, 2)
   /// Dia do recebimento (dia civil, meia-noite UTC — como data_recebimento)
   data            DateTime
   formaPagamento  FormaPagamento? @map("forma_pagamento")
