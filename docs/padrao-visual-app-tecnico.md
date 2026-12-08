@@ -79,7 +79,16 @@ gritadas.
   e o número de OS à direita ("2 OS").
 - Em cada dia, a primeira OS não concluída é a "próxima" (peso maior, "Cheguei" e "A caminho" na linha), como
   no Meu dia.
-- Sem OS: "Nenhuma OS nos próximos 14 dias".
+- Sem OS: "Nenhuma OS agendada" (varredura g1-14).
+- **Ver mais e dias anteriores** (P-13, varredura g1-15): no fim da lista, uma caixa com dois botões de texto,
+  "Ver mais 14 dias" e "Dias anteriores" (`BARRA_DIVIDIDA`).
+  - "Ver mais 14 dias" junta o trecho seguinte à lista e o cabeçalho passa a contar "28 dias". Vai até 12 semanas;
+    no fim, o botão some. Trecho sem OS: "Nenhuma OS de 22 dez a 4 jan", em cinza.
+  - "Dias anteriores" abre, depois da caixa, o grupo "Dias anteriores" com os 7 dias de antes, de ontem ("Ontem") para
+    trás, na mesma linha da Agenda, sem "Cheguei" e sem "O que levar". Sem OS: "Nenhuma OS nos 7 dias anteriores".
+  - Sem sinal, o trecho que já desceu abre do aparelho, com "Guardado no aparelho, atualizado às 14:20" em cinza.
+    O que nunca desceu mostra o aviso de sempre ("Sem sinal e nada guardado ainda", com "Tentar de novo").
+  - A Agenda abre sempre nos 14 dias: os trechos pedidos valem enquanto a tela está aberta.
 
 ## Tela da OS (PR C)
 
@@ -127,7 +136,7 @@ Substitui o que acima diz o contrário.
   - o "Meu dia" da barra de baixo volta à lista, que reabre na mesma rolagem;
   - o gesto de voltar segue o histórico do app;
   - sair com texto digitado e não gravado pergunta antes.
-- **Topo da OS**: Rota só antes de iniciar; Detalhes é um ícone; "O que fazer" aparece inteiro.
+- **Topo da OS**: Rota antes de iniciar e em andamento; Detalhes é um ícone; "O que fazer" aparece inteiro.
 - **Lista de equipamentos**: pendentes em cima, concluídos e não atendidos no fim; a barra com o número
   ("2 de 3").
 - **Rodapé da OS**: a câmera rápida fica no rodapé (não cobre linhas); "Próximo equipamento" só na aba
@@ -406,6 +415,12 @@ Substitui o que acima diz o contrário.
 - "Correção no aparelho" é um rótulo ao lado do estado. O motivo da recusa e os erros de envio continuam como
   frase (são erro).
 - Corrigir e Excluir numa barra só, dividida (`BARRA_DIVIDIDA`), com toque de 44 px.
+- Recusada (P-23): embaixo do motivo, a mesma barra dividida com "Corrigir e reenviar" e "Falar com o escritório".
+  - "Corrigir e reenviar" abre o mesmo formulário, preenchido, com o título "Corrigir e reenviar" e o motivo da
+    recusa no alto. O botão é "Reenviar" e só acende depois de mudar alguma coisa.
+  - Reenviada, a linha volta a "Aguardando aprovação". "Reenvio no aparelho" é um rótulo ao lado do estado, como
+    "Correção no aparelho".
+  - Só leitura (lançamento desligado): fica só o link "Falar com o escritório".
 
 ## Chat (PR D)
 
@@ -495,7 +510,9 @@ Substitui o que acima diz o contrário.
   Âmbar só para prazo e para "Atenção" do checklist. Aviso sem perigo fica neutro (fundo cinza claro, texto
   escuro); falha (erro, recusa, bloqueio) fica vermelha.
 - **Cor do tipo de OS**: uma barra fina à esquerda (`BarraTipo`, `components/tecnico/identidade-os.tsx`), no
-  lugar do ponto. Sem cor no cadastro, sem barra.
+  lugar do ponto. Sem cor no cadastro, sem barra. P-14: a cor nunca é verde, vermelha nem âmbar (são do estado):
+  paleta em `lib/os/cor-tipo-os.ts` (Azul, Petróleo, Marinho, Roxo, Fúcsia, Rosa, Cinza); o tipo antigo numa dessas
+  cores aparece na cor do de-para (verde → Petróleo, verde-água → Marinho, vermelho → Rosa, âmbar → Fúcsia).
 - **Varredura** em todas as telas do app:
   - nada de pílula: contagens e situações em texto ou com o ponto;
   - nada de seta em texto ("→", "›") nem de ícone de seta em botão de ação. A seta de voltar e o chevron das
