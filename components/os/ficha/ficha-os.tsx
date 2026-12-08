@@ -19,6 +19,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { formatarDataHora } from "@/lib/utils";
 import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
 import { prazoEfetivo } from "@/lib/os/prazo-execucao";
+import { quemAbriu } from "@/lib/os/quem-abriu";
 import type { CentralOs } from "@/lib/os/central";
 
 export function FichaOs({ os, central, onAtualizado }: {
@@ -30,6 +31,7 @@ export function FichaOs({ os, central, onAtualizado }: {
   const { pode } = usePermissoes();
   const { tem: temModulo } = useModulos(); // PMOC desligado: o nome do plano fica (é da OS), o link não
   const prazo = prazoEfetivo(os);
+  const abriu = quemAbriu(os);
 
   return (
     <div className="space-y-5" data-ficha-os>
@@ -60,7 +62,8 @@ export function FichaOs({ os, central, onAtualizado }: {
         </dl>
         <dl className="space-y-2 text-sm mt-4 pt-4 border-t border-surface-linha" data-cartao="datas">
           <Info rotulo="Aberta">
-            <span data-ficha-aberta>{formatarDataHora(os.criadoEm)}{os.criadoPor ? ` por ${os.criadoPor.nome}` : ""}</span>
+            {/* QA-24: no chamado aberto pelo cliente (QR, portal), "por" é quem pediu, não o gestor dono do registro */}
+            <span data-ficha-aberta>{formatarDataHora(os.criadoEm)}{abriu && <> por <span data-aberta-por>{abriu}</span></>}</span>
           </Info>
           <Info rotulo="Data prevista">{formatarDiaCivil(os.previsaoConclusao)}</Info>
           {/* o prazo de execução: o próprio ou, sem ele, o dia previsto (lib/os/prazo-execucao.ts) */}

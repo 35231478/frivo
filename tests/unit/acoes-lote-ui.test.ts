@@ -174,14 +174,14 @@ describe("Contas a Receber", () => {
     await marcar("[data-tabela-receber]", ["cr1", "cr3", "cr6", "cr7"]);
     await abrirAcao("vencimento");
     expect($<HTMLInputElement>("[data-modo-venc=data]")!.checked).toBe(true);
-    expect(txt($("[data-resumo-lote] > p"))).toBe("2 serão alteradas, 2 ignoradas (1 recebida · 1 boleto emitido: cancele o boleto para mudar)");
+    expect(txt($("[data-resumo-lote] > p"))).toBe("2 serão alteradas, 2 ignoradas (1 recebida · 1 boleto emitido: mude o vencimento na janela do boleto)");
     expect($<HTMLButtonElement>("[data-confirmar-lote]")!.disabled).toBe(false);
     await clicar($("[data-confirmar-lote]")); // sem a data: erro no modal, nada enviado
     expect(txt($("[data-erro-lote]"))).toBe("Informe a nova data de vencimento.");
     expect(posts()).toHaveLength(0);
     await clicar($("[data-modo-venc=dias]"));
     expect($<HTMLInputElement>("[data-dias-lote]")!.value).toBe("30");
-    expect(txt($("[data-resumo-lote] > p"))).toBe("1 será alterada, 3 ignoradas (1 recebida · 1 boleto emitido: cancele o boleto para mudar · 1 sem vencimento: escolha uma data única)");
+    expect(txt($("[data-resumo-lote] > p"))).toBe("1 será alterada, 3 ignoradas (1 recebida · 1 boleto emitido: mude o vencimento na janela do boleto · 1 sem vencimento: escolha uma data única)");
     await digitar($("[data-dias-lote]"), "0");
     await clicar($("[data-confirmar-lote]"));
     expect(txt($("[data-erro-lote]"))).toContain("Informe quantos dias");

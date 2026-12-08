@@ -25,7 +25,8 @@ import { numerarVisitas } from "@/lib/os/visitas";
 import { observacaoCurta, ordenarParaPainel } from "@/lib/os/painel-atividades";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ROTULO_ESTADO_ATIVIDADE, TOM_ESTADO_ATIVIDADE, estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
-import { pausaAberta, resumoTempo, textoPausada } from "@/lib/pausas/regras";
+import { pausaAberta, resumoTempo } from "@/lib/pausas/regras";
+import { TextoPausada } from "@/components/os/texto-pausada";
 import { CartaoContinuacao, LinhaDoTempoAtividades, RecadoAtividade, type EscolhaContinuacao } from "@/components/os/continuidade-atividades";
 import { PresentesAtividade } from "@/components/os/presentes-atividade";
 import { ausentes } from "@/lib/equipes/presentes";
@@ -309,7 +310,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                     {(() => {
                       const p = a.status === "EM_ANDAMENTO" ? pausaAberta<{ motivo: string; inicio: string; fim: string | null; impedimento: boolean }>(a.pausas ?? []) : null;
                       return p
-                        ? <StatusPill tom={p.impedimento ? "atrasado" : "atencao"} tamanho="sm" data-selo-atividade="PAUSADA" data-pausa-atividade={p.impedimento ? "impedimento" : "intervalo"}>{textoPausada(p, new Date())}</StatusPill>
+                        ? <StatusPill tom={p.impedimento ? "atrasado" : "atencao"} tamanho="sm" data-selo-atividade="PAUSADA" data-pausa-atividade={p.impedimento ? "impedimento" : "intervalo"}><TextoPausada pausa={p} /></StatusPill>
                         : <StatusPill tom={TOM_STATUS[estado] ?? "previsto"} tamanho="sm" data-selo-atividade={estado}>{ROTULO_ESTADO_ATIVIDADE[estado] ?? STATUS_LABELS[a.status]}</StatusPill>;
                     })()}
                     {/* D1: o tempo de execução sem as pausas (só o escritório vê) */}

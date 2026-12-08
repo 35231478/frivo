@@ -34,6 +34,7 @@ import { centralDaOs } from "@/lib/os/central";
 import { situacaoDaOs } from "@/lib/edicao-contexto";
 import { SECOES_OS, destinoDoLink, linkDaSecao, type SecaoOs } from "@/lib/os/abas";
 import { resumoDasSecoes } from "@/lib/os/ficha/secoes";
+import { autorDoRegistro } from "@/lib/os/quem-abriu";
 import { AlertTriangle } from "lucide-react";
 
 /** Quanto tempo o painel fica destacado depois de a tela rolar até ele */
@@ -75,6 +76,11 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
   const temFinanceiro = modulos.tem("financeiro");
   // Os valores (o cartão e o R$ nas linhas das seções): só para quem vê o financeiro
   const verValores = temFinanceiro && pode("financeiro", "visualizar");
+  // QA-24: nos registros da abertura feita pelo cliente (QR, portal), o autor é quem pediu, não o gestor dono do registro
+  const historico: any[] = useMemo(() => (os.historico ?? []).map((h: any) => {
+    const autor = autorDoRegistro(h.acao, h.usuario?.nome, os);
+    return autor === (h.usuario?.nome ?? null) ? h : { ...h, usuario: { ...h.usuario, nome: autor } };
+  }), [os]);
   const central = useMemo(() => centralDaOs({ ...os, prazosSla: os.prazos ?? [], materiais: materiaisOs, exigirPrestacaoMaterial: !!os.exigirPrestacaoMaterial, semFinanceiro: !temFinanceiro }), [os, materiaisOs, temFinanceiro]);
 
   // O atendimento (o antigo painel de Atividades): a tela rola até ele e o destaca quando algo aponta para lá
@@ -165,7 +171,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
     verValores, itens: os.itensOrcamento.length, orcamentosVinculados: os.orcamentos?.length ?? 0, orcado: central.valor.orcado,
     materiais: separacao, temEstoque, temFinanceiro, pagamento: central.pagamento, medicoes: os.medicoes.length,
     fotos: os.galeria?.fotos.length ?? 0, documentos: os.galeria?.documentos.length ?? 0,
-    prazoOs: central.prazoOs, historico: (os.historico ?? []).length, falta: central.falta,
+    prazoOs: central.prazoOs, historico: historico.length, falta: central.falta,
   });
 
   const conteudo: Record<SecaoOs, () => React.ReactNode> = {
@@ -228,7 +234,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
         {os.conversaOsAtiva !== false && <div className="border-t border-surface-linha pt-6"><ConversaEntreEquipes osId={os.id} podeResponder={pode("ordens", "editar")} /></div>}
         <section className="border-t border-surface-linha pt-6 min-w-0" data-cartao="historico">
           <h3 className="section-title mb-3">Histórico</h3>
-          <HistoricoOs historico={os.historico ?? []} />
+          <HistoricoOs historico={historico} />
         </section>
       </div>
     ),

@@ -187,14 +187,17 @@ async function main() {
   console.log(`OS criada: ${os.numero}`);
 
   // ======== TIPOS DE EQUIPAMENTO ========
+  // P-16 (08/12): o split de parede é um tipo só, o de fábrica ("Split Hi-Wall (parede)", chave AR_CONDICIONADO_SPLIT,
+  // o mesmo nome de LABELS_TIPO_EQUIPAMENTO). A semente não cria mais um "Split" personalizado ao lado dele.
+  await prisma.tipoEquipamentoCustom.create({ data: { empresaId: empresa.id, nome: "Split Hi-Wall (parede)", chaveEnum: "AR_CONDICIONADO_SPLIT" } });
   const tiposEquip = [
-    "Split", "Chiller", "VRF", "Fan Coil", "Torre de Resfriamento",
+    "Chiller", "VRF", "Fan Coil", "Torre de Resfriamento",
     "Condensadora", "Evaporadora", "Fancolete", "Cortina de Ar",
   ];
   for (const nome of tiposEquip) {
     await prisma.tipoEquipamentoCustom.create({ data: { empresaId: empresa.id, nome } });
   }
-  console.log(`Tipos de equipamento criados: ${tiposEquip.length}`);
+  console.log(`Tipos de equipamento criados: ${tiposEquip.length + 1}`);
 
   // ======== SERVIÇOS ========
   const servicos = [

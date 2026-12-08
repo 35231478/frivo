@@ -140,6 +140,11 @@ export const SECOES: SecaoDef[] = [
       // Sem "visualizar": entra quem tem qualquer uma (podeEntrarNoModulo). Perfil gravado antes não a tem (nenhum
       // UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre.
       { id: "atendimento", label: "Atendimento pelo WhatsApp", icone: "MessageCircle", acoes: ["atender", "verTodas", "gerenciar"] },
+      // DOCUMENTOS DA EMPRESA (Licitações, fase 1): o cofre de certidões, contrato social, balanços e alvarás com
+      // validade. O módulo da empresa "documentosEmpresa" nasce DESLIGADO. Perfil gravado antes não a tem (nenhum
+      // UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre; os perfis
+      // Supervisor e Financeiro novos nascem com as quatro (tabela D3 da proposta de Licitações).
+      { id: "documentosEmpresa", label: "Documentos da empresa", icone: "FileBadge", acoes: ["visualizar", "criar", "editar", "excluir"] },
     ],
   },
   {
@@ -332,6 +337,7 @@ const ROTA_MODULO: Record<string, string> = {
   compras: "compras",
   "leads-site": "orcamentos",   // leads do site são orçamentos (nome/WhatsApp/valores)
   atendimento: "atendimento",   // Atendimento WhatsApp: sem "visualizar" — entra quem tem alguma ação
+  "documentos-empresa": "documentosEmpresa",
 };
 
 /**
@@ -444,6 +450,7 @@ export const PRESETS: Record<string, Permissoes> = {
     veiculos: ["visualizar", "checklist", "gerenciar"],
     desempenho: ["visualizar"], // revisar penalidades concede-se explicitamente
     estoque: ["visualizar", "gerenciar", "separar"],
+    documentosEmpresa: ["visualizar", "criar", "editar", "excluir"],
     relatorios: ["visualizar", "exportar"],
   }),
   FINANCEIRO: montarPermissoes({
@@ -455,6 +462,7 @@ export const PRESETS: Record<string, Permissoes> = {
     financeiro: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "folha", "fiscal"],
     compras: ["visualizar", "gerenciar"],
     estoque: ["visualizar"],
+    documentosEmpresa: ["visualizar", "criar", "editar", "excluir"],
     relatorios: ["visualizar", "exportar"],
   }),
   TECNICO: montarPermissoes({

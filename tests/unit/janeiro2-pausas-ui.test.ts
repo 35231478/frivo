@@ -217,8 +217,10 @@ describe("telas: onde a pausa aparece", () => {
     expect(lerArq("components/tecnico/meu-dia.tsx")).toContain("pausaDoCartao(c.atividadeId, c.pausa, fila)");
   });
   it("escritório: OS e lista mostram 'Pausada — motivo — há X'; Pendências e sino; relatório só na versão interna", () => {
-    expect(lerArq("components/os/os-atividades.tsx")).toContain("{textoPausada(p, new Date())}");
+    // QA-09: o "há X" vem do relógio do navegador (components/os/texto-pausada), não de new Date() na renderização
+    expect(lerArq("components/os/os-atividades.tsx")).toContain("<TextoPausada pausa={p} />");
     expect(lerArq("components/ordens/ordens-lista-client.tsx")).toContain("{os.pausa && <StatusPill");
+    expect(lerArq("components/ordens/ordens-lista-client.tsx")).toContain("<TextoPausada pausa={os.pausa} />");
     const pend = lerArq("lib/alertas/pendencias.ts");
     expect(pend).toContain('rotulo: "Atividades pausadas por impedimento"');
     expect(pend).toContain('rotulo: "Visitas não concluídas (reagendar)"');
