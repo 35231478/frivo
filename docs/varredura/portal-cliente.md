@@ -45,16 +45,16 @@
 | PC-12 | Baixa | Equipamentos a 1366 | Com filtro, o contador aparece duas vezes (na barra e no rodapé). | #583 |
 | PC-13 | Baixa | Equipamentos | Com todos os equipamentos na mesma situação, aparece um único atalho "13 Em dia", igual ao total, e ele não filtra nada. | #583 |
 | PC-14 | Baixa | Detalhe do equipamento | O bloco "Ocorrências do PMOC" aparece vazio para cliente sem PMOC. | #583 |
-| PC-15 | Baixa | Documentos | "Contrato CT-41 vence em 12 dia(s)." | PR Documentos, Agenda e Faturas |
-| PC-16 | Média | Documentos, Relatórios | A linha mostra "REL-906 · Relatório de Manutenção / novembro/2026", sem o serviço e o local. Não há filtro, e a lista para em 100 sem aviso. | PR Documentos, Agenda e Faturas |
-| PC-17 | Média | Agenda | Cada visita traz o técnico com todas as especialidades, separadas por travessão. A atrasada diz "era 12/11 — a reagendar". É texto demais para quem quer saber quando o técnico vem. | PR Documentos, Agenda e Faturas |
+| PC-15 | Baixa | Documentos | "Contrato CT-41 vence em 12 dia(s)." | #600 |
+| PC-16 | Média | Documentos, Relatórios | A linha mostra "REL-906 · Relatório de Manutenção / novembro/2026", sem o serviço e o local. Não há filtro, e a lista para em 100 sem aviso. | #600 |
+| PC-17 | Média | Agenda | Cada visita traz o técnico com todas as especialidades, separadas por travessão. A atrasada diz "era 12/11 — a reagendar". É texto demais para quem quer saber quando o técnico vem. | #600 |
 | PC-18 | Média | Agenda e Início | "Próximas visitas" é uma lista no Início (só visitas programadas, com hora) e outra na Agenda (mistura chamados, deixa de fora a visita em execução, sem hora). | Proposta do painel |
-| PC-19 | Média | Agenda e Documentos | Cliente com três locais: não há filtro de local. | PR Documentos, Agenda e Faturas |
-| PC-20 | Baixa | Faturas | O portal chama de Fatura, mas o botão diz "Aprovar esta medição" e "Aprovar medição". | PR Documentos, Agenda e Faturas |
-| PC-21 | Média | Definir senha (link do e-mail) | Abrir `/portal/definir-senha` com link vencido ou inválido: o formulário aparece e o erro só vem depois de digitar e enviar as duas senhas. | PR Acesso |
-| PC-22 | Baixa | Convite (mensagem do escritório) | A mensagem de acesso começa com "Prezado(a)". | PR Acesso |
-| PC-23 | Baixa | Escritório, ficha do cliente, aba Portal | O mesmo contato aparece como "Aguardando 1º acesso" por fora e "Acesso ativo" por dentro. O último acesso não aparece. | PR Acesso |
-| PC-24 | Baixa | Agenda | As listas param em 50 (próximas e atrasadas) e 30 (histórico) sem aviso. | PR Documentos, Agenda e Faturas |
+| PC-19 | Média | Agenda e Documentos | Cliente com três locais: não há filtro de local. | #600 |
+| PC-20 | Baixa | Faturas | O portal chama de Fatura, mas o botão diz "Aprovar esta medição" e "Aprovar medição". | #600 |
+| PC-21 | Média | Definir senha (link do e-mail) | Abrir `/portal/definir-senha` com link vencido ou inválido: o formulário aparece e o erro só vem depois de digitar e enviar as duas senhas. | #605 |
+| PC-22 | Baixa | Convite (mensagem do escritório) | A mensagem de acesso começa com "Prezado(a)". | #605 |
+| PC-23 | Baixa | Escritório, ficha do cliente, aba Portal | O mesmo contato aparece como "Aguardando 1º acesso" por fora e "Acesso ativo" por dentro. O último acesso não aparece. | #605 |
+| PC-24 | Baixa | Agenda | As listas param em 50 (próximas e atrasadas) e 30 (histórico) sem aviso. | #600 |
 | PC-25 | Baixa | Início | O subtítulo repete o nome do cliente, que já está no topo. | Proposta do painel |
 | PC-26 | Média | Equipamentos | Filtrar por local e pesquisar, abrir um equipamento e voltar: os filtros somem. | #583 |
 
