@@ -447,4 +447,47 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
       expect(JSON.stringify(r)).not.toContain("base64");
     });
   });
+
+  describe("QA-57: usar o responsável do veículo como veículo padrão", () => {
+    const usar = () => chamar("veiculos/responsavel-como-padrao", "POST");
+    const padrao = async (id: string) => (await prisma.tecnico.findUnique({ where: { id }, select: { veiculoId: true } }))!.veiculoId;
+
+    it("preenche só quem não tem padrão e é responsável por um veículo em uso; não troca padrão escolhido; respeita empresa, permissão e Frota", async () => {
+      await prisma.tecnico.createMany({ data: [
+        { id: "t5", empresaId: "e1", nome: "Fábio", cpf: "57", telefone: "57" }, // responsável por dois veículos
+        { id: "t6", empresaId: "e1", nome: "Gil", cpf: "58", telefone: "58" }, // responsável só por veículo inativo
+        { id: "ty", empresaId: "e2", nome: "Ygor", cpf: "59", telefone: "59" }, // outra empresa
+      ] });
+      await prisma.veiculo.createMany({ data: [
+        { id: "v4", empresaId: "e1", placa: "QAA5A57", modelo: "Kangoo", responsavelId: "t4" }, // Edu, sem padrão
+        { id: "v5", empresaId: "e1", placa: "QAB5B57", modelo: "Kangoo", responsavelId: "t5" },
+        { id: "v6", empresaId: "e1", placa: "QAC5C57", modelo: "Kangoo", responsavelId: "t5" },
+        { id: "v7", empresaId: "e1", placa: "QAD5D57", modelo: "Kangoo", responsavelId: "t1" }, // Carlos já tem o v1
+        { id: "v8", empresaId: "e1", placa: "QAE5E57", modelo: "Kangoo", responsavelId: "t6", status: "INATIVO" },
+        { id: "vy", empresaId: "e2", placa: "QAF5F57", modelo: "Kangoo", responsavelId: "ty" },
+      ] });
+
+      // Editar o veículo padrão é editar o colaborador: sem Equipes › gerenciar, 403
+      logar(montarPermissoes({ veiculos: ["visualizar", "gerenciar"], configuracoes: ["visualizar", "gerenciar"] }), { role: "OPERADOR", tecnicoId: null, id: "g1" });
+      expect((await usar()).status).toBe(403);
+      expect(await padrao("t4")).toBeNull();
+
+      GESTOR();
+      await desligarFrota(async () => { expect((await usar()).status).toBe(403); });
+      const r = await usar();
+      expect(r.status).toBe(200);
+      expect(r.json.aplicados).toEqual(["Edu"]);
+      expect(r.json.sugestao).toEqual({ aplicar: [], variosVeiculos: [{ tecnicoId: "t5", nome: "Fábio", placas: ["QAB5B57", "QAC5C57"] }] });
+      expect(await padrao("t4")).toBe("v4");
+      expect(await padrao("t1")).toBe("v1");
+      expect(await padrao("t5")).toBeNull();
+      expect(await padrao("t6")).toBeNull();
+      expect(await padrao("ty")).toBeNull();
+      // De novo: nada a fazer
+      expect((await usar()).json.aplicados).toEqual([]);
+
+      await prisma.tecnico.update({ where: { id: "t4" }, data: { veiculoId: null } });
+      await prisma.tecnico.updateMany({ where: { id: { in: ["t5", "t6", "ty"] } }, data: { ativo: false } });
+    });
+  });
 });
