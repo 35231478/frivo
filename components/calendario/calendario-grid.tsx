@@ -20,7 +20,9 @@ import { CLIENTE, TIPO_OS } from "@/components/cadastro-rapido/definicoes";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { type OpcaoBusca } from "@/components/ui/busca-select";
 import { Repeat, MapPin, CalendarClock, Wrench, AlertTriangle, X, Plus, Check, Maximize2, Minimize2, GripHorizontal, Car, ListChecks , Building2 } from "lucide-react";
-import { deLocalBR, meioDiaBR } from "@/lib/fuso";
+import { deLocalBR } from "@/lib/fuso";
+import { GRUPO_A_DEFINIR_HORARIO, separarPorHorario } from "@/lib/calendario/hora-padrao";
+import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { GavetaOsCalendario, diaDoCartao } from "@/components/calendario/gaveta-os";
@@ -470,9 +472,22 @@ function Celula({
           </div>
 
           <div className={cn("space-y-1 mt-1 min-h-0", expandido && "flex-1 overflow-y-auto pr-0.5")}>
-            {visiveis.map((card) => (
-              <CardArrastavel key={card.chave} card={card} fromDay={cel.dateKey} dimmed={dimmedIds?.has(card.chave) ?? false} podeArrastar={podeArrastar} onNavegar={onNavegar} onHover={onHover} onSairHover={onSairHover} />
-            ))}
+            {/* Agenda (anotação do Edione, 07/12): as OS sem hora marcada ficam no grupo "A definir horário", no fim */}
+            {(() => {
+              const { comHora, aDefinir } = separarPorHorario(visiveis);
+              const cartao = (card: CardOs) => (
+                <CardArrastavel key={card.chave} card={card} fromDay={cel.dateKey} dimmed={dimmedIds?.has(card.chave) ?? false} podeArrastar={podeArrastar} onNavegar={onNavegar} onHover={onHover} onSairHover={onSairHover} />
+              );
+              return (
+                <>
+                  {comHora.map(cartao)}
+                  {aDefinir.length > 0 && (
+                    <p className="pt-0.5 px-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-muted" data-grupo-a-definir>{GRUPO_A_DEFINIR_HORARIO}</p>
+                  )}
+                  {aDefinir.map(cartao)}
+                </>
+              );
+            })()}
           </div>
 
           {/* Rede de segurança: o que não coube fica SEMPRE indicado e a um clique */}
@@ -696,9 +711,13 @@ function ModalDia({
         </div>
         <div className="overflow-y-auto p-3 space-y-2">
           {eventos.length === 0 && <p className="text-sm text-ink-subtle text-center py-6">Nenhuma OS neste dia.</p>}
-          {eventos.map((card) => (
+          {/* Agenda (anotação do Edione, 07/12): primeiro as com hora; depois o grupo "A definir horário" */}
+          {(() => { const { comHora, aDefinir } = separarPorHorario(eventos); return [...comHora, ...aDefinir]; })().map((card, i, todos) => (
+            <div key={card.chave} className="space-y-2">
+            {!card.hora && (i === 0 || !!todos[i - 1].hora) && (
+              <p className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted" data-grupo-a-definir>{GRUPO_A_DEFINIR_HORARIO}</p>
+            )}
             <button
-              key={card.chave}
               type="button"
               onClick={() => onNavegar(card)}
               className={cn("w-full flex items-stretch rounded-lg overflow-hidden text-left transition-colors", ESTILO_CARTAO, dimmedIds?.has(card.chave) && "opacity-40")}
@@ -724,6 +743,7 @@ function ModalDia({
                 <AvataresCard card={card} size={28} />
               </span>
             </button>
+            </div>
           ))}
         </div>
         {onCriar && (
@@ -762,10 +782,12 @@ function CriarOsModal({
   const opcoesExecucao = useOpcoesExecucao();
   const [execucao, setExecucao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
-  // Teste de campo 05/12: a hora começa vazia. Vazia = a OS nasce "sem horário" (só o dia); nada de 08:00 sozinho
-  const [hora, setHora] = useState("");
-  // O que está escrito no campo: vazio = sem horário; começado e incompleto = não cria (não é "sem horário")
-  const [textoHora, setTextoHora] = useState("");
+  // Agenda (anotação do Edione, 07/12): agendar exige horário. O campo começa com a hora padrão da empresa (que
+  // chega da configuração); depois que a pessoa mexe, vale o que ela pôs
+  const horaPadrao = useHoraPadraoAgenda();
+  const [hora, setHora] = useState(horaPadrao);
+  const mexeuNaHora = useRef(false);
+  useEffect(() => { if (!mexeuNaHora.current) setHora(horaPadrao); }, [horaPadrao]);
   const [faltaHora, setFaltaHora] = useState(false);
   const [prioridade, setPrioridade] = useState("NORMAL");
   const [descricao, setDescricao] = useState("");
@@ -782,13 +804,12 @@ function CriarOsModal({
     if (!clienteId) { setErro("Selecione o cliente."); return; }
     if (descricao.trim().length < 5) { setErro("Descreva o serviço (mínimo 5 caracteres)."); return; }
     if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(MSG_SEM_EXECUTOR_TELA); return; }
-    // Hora vazia = sem horário (só o dia). Hora começada ou que não existe NÃO vira 08:00 escondido: não cria
-    const semHorario = textoHora === "";
-    if (!semHorario && !horaValida(hora)) { setFaltaHora(true); setErro(MSG_HORA_INVALIDA); return; }
+    // A hora é obrigatória: vazia, começada ou que não existe não cria
+    if (!horaValida(hora)) { setFaltaHora(true); setErro(MSG_HORA_INVALIDA); return; }
     setSalvando(true);
     try {
-      // A hora escolhida é de Brasília (qualquer que seja o fuso do navegador); sem hora, o meio-dia do dia, marcado "sem horário"
-      const dataAgendada = (semHorario ? meioDiaBR(dateKey) : deLocalBR(`${dateKey}T${hora}`)!).toISOString();
+      // A hora escolhida é de Brasília (qualquer que seja o fuso do navegador)
+      const dataAgendada = deLocalBR(`${dateKey}T${hora}`)!.toISOString();
       // OS + atividade agendada (com quem executa e o veículo) numa única chamada — tudo ou nada
       const titulo = tiposOpcoes.find((t) => t.value === tipoOsId)?.label ?? "Atendimento agendado";
       const resOs = await fetch("/api/ordens", {
@@ -796,7 +817,7 @@ function CriarOsModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           clienteId, descricao: descricao.trim(), prioridade, previsaoConclusao: dateKey, // previsão é o dia
-          execucao: { titulo, tipoOsId: tipoOsId || null, dataAgendada, semHorario, ...corpoExecucao(execucao) },
+          execucao: { titulo, tipoOsId: tipoOsId || null, dataAgendada, ...corpoExecucao(execucao) },
         }),
       });
       if (!resOs.ok) {
@@ -876,12 +897,9 @@ function CriarOsModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-[11px] font-semibold text-ink-muted">Hora de agendamento</label>
-              <InputHora value={hora} invalido={faltaHora} aria-label="Hora de agendamento" onTexto={(t) => {
-                setTextoHora(t); if (t === "") { setFaltaHora(false); setErro((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }
-              }}
+              <label className="text-[11px] font-semibold text-ink-muted">Hora de agendamento *</label>
+              <InputHora value={hora} invalido={faltaHora} aria-label="Hora de agendamento" onTexto={() => { mexeuNaHora.current = true; }}
                 onChange={(h) => { setHora(h); if (horaValida(h)) { setFaltaHora(false); setErro((e) => (e === MSG_HORA_INVALIDA ? "" : e)); } }} />
-              {textoHora === "" && <p className="mt-1 text-[11px] text-ink-muted" data-sem-horario>Sem hora: a OS fica sem horário, só no dia.</p>}
             </div>
             <div>
               <label className="text-[11px] font-semibold text-ink-muted">Prioridade</label>
