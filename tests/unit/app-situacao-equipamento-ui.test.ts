@@ -189,7 +189,9 @@ describe("o seletor no fim do Checklist", () => {
     await esperarAte(() => campo.value === "troca do capacitor", "gravado");
     // o Ditar soma ao que já está escrito e grava ao terminar
     const ditar = bloco().querySelector<HTMLButtonElement>("[data-ditar]")!;
-    expect(texto(ditar)).toBe("Ditar");
+    // g2-47: só o ícone do microfone; o nome do campo vai no aria-label
+    expect(texto(ditar)).toBe("");
+    expect(ditar.getAttribute("aria-label")).toBe("Ditar: O que está acontecendo");
     await clicar(ditar);
     await act(async () => { ReconhecedorFalso.ultimo!.falar("e limpeza do dreno"); });
     await act(async () => { ReconhecedorFalso.ultimo!.stop(); });

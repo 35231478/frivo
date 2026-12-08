@@ -337,6 +337,7 @@ describe("câmera ao vivo no equipamento", () => {
     await clicar($("[data-tudo-ok]"));
     await cameraPronta();
     expect($("[data-disparar]")!.className).toContain("w-20 h-20");
+    expect($("[data-disparar]")!.hasAttribute("data-obturador")).toBe(true); // g3-47: o mesmo da câmera rápida
     expect($("[data-fechar-camera]")!.className).toContain("touch-target");
     expect($("[data-pular-passo]")!.className).toContain("touch-target");
   });

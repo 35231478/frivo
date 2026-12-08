@@ -42,7 +42,8 @@ export async function processarFoto(arquivo: Blob, config: ConfigApp, marca: Mar
 }
 
 export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, desabilitado, className, marca, icone: Icone = Camera, soCamera }: {
-  onFoto: (dataUrl: string) => void | Promise<void>; rotulo?: string; grande?: boolean; desabilitado?: boolean; className?: string;
+  /** Sem `onFoto` (só `aoEscolher`), a foto só é lida (ex.: etiqueta): não passa pela redução nem pela marca d'água (g3-27) */
+  onFoto?: (dataUrl: string) => void | Promise<void>; rotulo?: string; grande?: boolean; desabilitado?: boolean; className?: string;
   /** O arquivo ORIGINAL, assim que é escolhido (antes da marca d'água e da localização): a leitura da etiqueta começa já */
   aoEscolher?: (arquivo: File) => void;
   /** Dados da OS para a marca d'água (quando ligada na empresa) */
@@ -72,8 +73,10 @@ export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, d
         if (!f) return;
         // "Foto somente pela câmera": arquivo antigo (galeria/pasta) é recusado — nada é gravado
         if (config.fotoSomenteCamera && !fotoTiradaAgora(f)) { setErro(MSG_SO_CAMERA); return; }
-        setLendo(true); setErro(null);
+        setErro(null);
         aoEscolher?.(f);
+        if (!onFoto) return;
+        setLendo(true);
         try {
           await onFoto(await processarFoto(f, config, marca));
         } catch {
@@ -95,7 +98,7 @@ export function Miniatura({ src, alt, pendente, onRemover, jaConfirma }: {
   return (
     <div className="relative w-20 h-20 shrink-0" data-miniatura>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={alt} className="w-20 h-20 rounded-lg object-cover border border-surface-border bg-surface-alt" />
+      <img src={src} alt={alt} width={80} height={80} loading="lazy" decoding="async" className="w-20 h-20 rounded-lg object-cover border border-surface-border bg-surface-alt" />
       {pendente && <span className="absolute bottom-1 left-1 rounded bg-black/80 px-1 text-[10px] font-semibold text-white">no aparelho</span>}
       {onRemover && (
         // Y10: "Excluir" (não "Tirar", que soa como fotografar) e alvo de toque ≥44px (hitbox invisível)
@@ -172,14 +175,21 @@ export function useDitado({ texto, aoMudar, aoFim, desabilitado, semSinal = "Sem
   return { pode, ouvindo, alternar, aviso, setAviso, online, suportado: !!Ctor };
 }
 
-/** O botão "Ditar" (microfone), igual em todo o app; tocar de novo para de ouvir */
-function BotaoMicrofone({ ouvindo, alternar, compacto, rotulo }: { ouvindo: boolean; alternar: () => void; compacto?: boolean; rotulo?: string }) {
+/**
+ * O "Ditar" (microfone), igual em todo o app; tocar de novo para de ouvir. Varredura g2-47: só o ícone, redondo, com
+ * 44 px de toque (no Concluir eram três pílulas "Ditar" na mesma folha); o nome vai no aria-label. Ouvindo: o
+ * microfone fica vermelho e pulsa, com "Ouvindo" ao lado.
+ */
+function BotaoMicrofone({ ouvindo, alternar, rotulo }: { ouvindo: boolean; alternar: () => void; rotulo?: string }) {
   return (
-    <button type="button" onClick={alternar} data-ditar aria-label={ouvindo ? "Parar de ouvir" : rotulo ? `Ditar: ${rotulo}` : "Ditar"} aria-pressed={ouvindo}
-      className={cn("inline-flex items-center gap-1.5 rounded-full text-sm font-semibold touch-target shrink-0", compacto ? "px-3 py-1.5" : "px-4 py-2",
-        ouvindo ? "bg-atrasado text-white animate-pulse" : "bg-primary-50 text-primary-700 border border-primary-200")}>
-      <Mic className="w-4 h-4" aria-hidden /> {ouvindo ? "Ouvindo… toque para parar" : "Ditar"}
-    </button>
+    <span className="inline-flex items-center gap-2 shrink-0">
+      <button type="button" onClick={alternar} data-ditar aria-label={ouvindo ? "Parar de ouvir" : rotulo ? `Ditar: ${rotulo}` : "Ditar"} aria-pressed={ouvindo}
+        className={cn("inline-flex items-center justify-center w-11 h-11 rounded-full touch-target shrink-0",
+          ouvindo ? "bg-atrasado text-white animate-pulse" : "bg-primary-50 text-primary-700 border border-primary-200")}>
+        <Mic className="w-5 h-5" aria-hidden />
+      </button>
+      {ouvindo && <span className="text-sm font-semibold text-ink" data-ouvindo>Ouvindo</span>}
+    </span>
   );
 }
 
@@ -192,7 +202,7 @@ export function BotaoDitar({ valor, onChange, desabilitado, rotulo }: { valor: s
   if (!d.pode && !d.ouvindo) return null;
   return (
     <span className="inline-flex flex-col items-start gap-1" data-ditar-campo>
-      <BotaoMicrofone ouvindo={d.ouvindo} alternar={d.alternar} compacto rotulo={rotulo} />
+      <BotaoMicrofone ouvindo={d.ouvindo} alternar={d.alternar} rotulo={rotulo} />
       {d.aviso && <span className="text-xs text-ink-muted" role="status">{d.aviso}</span>}
     </span>
   );
@@ -282,7 +292,7 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
         data-cresce={crescer || undefined}
         className={cn("w-full rounded-card border border-surface-border px-3 py-2.5 text-base focus:outline-none focus:ring-4 focus:ring-primary-500/20 disabled:bg-surface-alt", crescer && "resize-none overflow-hidden")} />
       <div className="flex flex-wrap items-center gap-2">
-        {(ditar || ouvindo) && <BotaoMicrofone ouvindo={ouvindo} alternar={voz.alternar} />}
+        {(ditar || ouvindo) && <BotaoMicrofone ouvindo={ouvindo} alternar={voz.alternar} rotulo={rotulo} />}
         {gravar && !audio && (
           <button type="button" onClick={() => (gravando ? gravador.current?.parar() : iniciarGravacao())} data-gravar
             className={cn("inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold touch-target", gravando ? "bg-atrasado text-white" : "bg-white text-ink border border-surface-border")}>
