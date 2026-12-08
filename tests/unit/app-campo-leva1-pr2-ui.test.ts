@@ -296,9 +296,10 @@ describe("topo da OS: o que fazer", () => {
     expect(texto(t.querySelector("[data-problema] p"))).toBe("Ar da recepção pingando no balcão.");
     expect(t.querySelector("[data-ligar]")!.getAttribute("href")).toBe("tel:1133330000");
     expect(t.querySelector("[data-whatsapp-topo]")!.getAttribute("href")).toBe("https://wa.me/5511966665555");
-    // T1 (1): em andamento, sem Rota (ela é de antes de iniciar); "Detalhes" virou o ícone pequeno ao lado do tipo
-    expect(t.querySelector("[data-rota]")).toBeNull();
-    expect([...t.querySelectorAll("[data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Ligar", "WhatsApp"]);
+    // P-19: em andamento a Rota continua no topo (antes, T1 (1), sumia ao iniciar); "Detalhes" virou o ícone pequeno
+    // ao lado do tipo
+    expect(t.querySelector<HTMLAnchorElement>("[data-acoes-topo] [data-rota]")!.getAttribute("href")).toContain("google.com/maps/dir/");
+    expect([...t.querySelectorAll("[data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Rota", "Ligar", "WhatsApp"]);
     expect(t.querySelector("[data-abrir-detalhes]")!.getAttribute("aria-label")).toBe("Detalhes da OS");
     expect(texto(t.querySelector("[data-prioridade-topo]"))).toBe("Urgente");
     // D14 (janeiro 2): começados × completos — "1 de 1". Varredura g2-05: um contador só, o da aba (a barra saiu); sem
@@ -347,7 +348,6 @@ describe("topo da OS: o que fazer", () => {
   });
   it("retrato guardado de ANTES de a empresa esconder os contatos: a tela não mostra ligar nem WhatsApp mesmo assim", async () => {
     contatos = true; // o retrato (antigo) ainda traz telefone e WhatsApp
-    status.aA = "AGENDADA"; iniciadas.aA = null; // T1 (1): a Rota é de antes de iniciar
     await abrirOs({ exibirContatosCliente: false });
     const t = $("[data-topo-os]")!;
     expect(t.querySelector("[data-ligar]")).toBeNull();
