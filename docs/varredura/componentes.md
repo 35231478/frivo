@@ -149,6 +149,7 @@ Situação conferida em 08/12.
 | Tirar do menu "Conferir materiais", "Conferir cadastro" e "ARTs" | operacional 4.1 | Espera os PRs da sessão Escritório |
 | `feminino: true` em "conta bancária"; setor igual ao ambiente não repetido | financeiro FIN-39b, DOC-11 | Pequenos, entram no PR de componentes |
 | Paleta de cor do tipo de OS sem verde, vermelho e âmbar | app R6 | Entra no C-04 (um sentido por cor) |
+| Impressão de dentro do painel: soltar o contêiner `h-screen overflow-hidden` e o `main` que rola, e esconder o menu de baixo do celular | QA-58 (financeiro, 08/12) | Resolvido só em `/qrcodes/imprimir`, na regra `@media print` da própria tela. `app/(dashboard)/layout.tsx` e `mobile-bottom-nav.tsx` não mudaram. Proposta para esta sessão: levar a regra para o layout (`print:block print:h-auto print:overflow-visible` nas duas caixas e no `main`, `print:hidden` no menu de baixo). Assim, qualquer tela do painel impressa sai inteira; aí a regra local pode sair. |
 
 ## 5. PRs propostos, na ordem
 
