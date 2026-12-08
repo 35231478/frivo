@@ -187,6 +187,45 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
     });
   });
 
+  /* ───────── Varredura FIN-40 e FIN-41: o envio recusado deixa o rascunho como estava ───────── */
+
+  describe("FIN-40 e FIN-41: o envio confere tudo antes de mudar o status", () => {
+    it("sem o contato do canal escolhido: 400, nada sai e o rascunho continua rascunho", async () => {
+      await criar("m1");
+      // c1 tem e-mail e não tem WhatsApp
+      const r = await acao("m1", { acao: "ENVIAR", canal: "whatsapp" });
+      expect([r.status, r.json.erro]).toEqual([400, "Cliente sem WhatsApp de faturamento cadastrado. Nada foi enviado."]);
+      expect((await retrato("m1")).status).toBe("RASCUNHO");
+      const e = await acao("m1", { acao: "ENVIAR", canal: "email" });
+      expect(e.status).toBe(200);
+      expect(e.json.mailtoUrl).toContain("mailto:contas%40hsc.com");
+      expect((await retrato("m1")).status).toBe("AGUARDANDO_APROVACAO");
+    });
+
+    it("sem e-mail: 400 com a mesma regra", async () => {
+      await criar("m2", { clienteId: "c1" });
+      await prisma.cliente.update({ where: { id: "c1" }, data: { email: null } });
+      try {
+        const r = await acao("m2", { acao: "ENVIAR", canal: "email" });
+        expect([r.status, r.json.erro]).toEqual([400, "Cliente sem e-mail de faturamento cadastrado. Nada foi enviado."]);
+        expect((await retrato("m2")).status).toBe("RASCUNHO");
+      } finally {
+        await prisma.cliente.update({ where: { id: "c1" }, data: { email: "contas@hsc.com" } });
+      }
+    });
+
+    it("sem itens ou com valor zero: 400 e o rascunho fica", async () => {
+      await prisma.medicao.create({ data: { id: "vazia", empresaId: "e1", clienteId: "c1", numero: "MED-vazia", tipo: "MENSAL_FIXO", tokenPublico: "tok-vazia" } });
+      const r = await acao("vazia", { acao: "ENVIAR", canal: "email" });
+      expect([r.status, r.json.erro]).toEqual([400, "Inclua ao menos um item na medição antes de enviar."]);
+      expect((await retrato("vazia")).status).toBe("RASCUNHO");
+      await criar("zero", { valorTotal: 0, valorLiquido: 0 });
+      const z = await acao("zero", { acao: "ENVIAR", canal: "email" });
+      expect([z.status, z.json.erro]).toEqual([400, "A medição está com valor zero. Confira os itens e o desconto antes de enviar."]);
+      expect((await retrato("zero")).status).toBe("RASCUNHO");
+    });
+  });
+
   /* ───────── D9: excluir o rascunho ───────── */
 
   describe("D9: excluir rascunho sem conta e sem nota", () => {

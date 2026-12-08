@@ -55,6 +55,16 @@ export function motivoNaoRegistrarPagamento(m: { status: string }): string | nul
 }
 
 /**
+ * Por que o rascunho não pode ir para aprovação (null = pode): sem itens ou sem valor, o cliente
+ * receberia um documento de R$ 0,00. Vale para os três botões de envio.
+ */
+export function motivoNaoEnviar(m: { itens: number; valorLiquido: number }, doc = "medição"): string | null {
+  if (m.itens === 0) return `Inclua ao menos um item na ${doc} antes de enviar.`;
+  if (!(m.valorLiquido > 0)) return `A ${doc} está com valor zero. Confira os itens e o desconto antes de enviar.`;
+  return null;
+}
+
+/**
  * Vencimento da fatura avulsa: o próximo dia de faturamento do cliente a partir de hoje (nunca
  * nasce vencida). `hoje` e o resultado são dias civis (meia-noite UTC).
  */
