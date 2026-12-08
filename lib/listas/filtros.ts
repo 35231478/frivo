@@ -8,6 +8,7 @@ import { whereOrigemOs } from "@/lib/solicitacoes";
 import { variantesDocumento } from "@/lib/listagem";
 import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
 import { hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
+import { AVISO_PENDENTE, DIAS_SEM_AVISO } from "@/lib/financeiro-status";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
 import { wherePrazo } from "@/lib/os/prazo-execucao";
@@ -283,8 +284,18 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   if (!statusSel.includes("CANCELADO") && !mostrarCancelados(sp)) and.push({ status: { not: "CANCELADO" } });
   const card = condCardReceber(sp.card ?? "", agora);
   if (card) and.push(card);
+  if (sp.aviso === AVISO_PENDENTE) and.push(condVencidaSemAviso(agora));
   if (and.length) where.AND = and;
   return where;
+}
+
+export { AVISO_PENDENTE, DIAS_SEM_AVISO };
+/**
+ * A conta vencida há mais de DIAS_SEM_AVISO dias sem aviso ao cliente: o alerta do painel conta, e o filtro da lista
+ * mostra, as mesmas contas. A A_RECEBER de vencimento passado também entra (a lista a trata como vencida).
+ */
+export function condVencidaSemAviso(agora = new Date()) {
+  return { status: { in: ["A_RECEBER" as const, "ATRASADO" as const] }, dataVencimento: { lt: hojeDiaCivil(agora, -DIAS_SEM_AVISO) }, notificacaoEnviadaEm: null };
 }
 
 /* ───────── Contas a Receber: período + cards (padrão da casa) ───────── */

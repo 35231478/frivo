@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Download, Loader2, Mail, MessageCircle } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
+import { ALVO_TOQUE, ENTRE_ALVOS } from "@/lib/listas/alvo-toque";
 import { abaPendente, pedirEnvio, resultadoEmail, SEM_WHATSAPP, type CanalEnvio } from "@/components/orcamento/envio-proposta";
 
 interface Props {
@@ -17,7 +18,8 @@ interface Props {
   bloqueio?: string | null;
 }
 
-const botao = "inline-flex items-center justify-center w-8 h-8 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-primary-50 transition-colors disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-muted disabled:cursor-not-allowed";
+// QA-62: no celular, 44 px de área de toque (lib/listas/alvo-toque); de md em diante, 32 px
+const botao = cn(ALVO_TOQUE, "md:w-8 md:h-8 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-primary-50 transition-colors disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-muted disabled:cursor-not-allowed");
 
 /**
  * Ações rápidas de cada linha da lista de orçamentos: baixar o PDF (a impressão do documento do
@@ -55,7 +57,7 @@ export function AcoesLinhaOrcamento({ orcamentoId, codigo, tokenPublico, podeEnv
 
   const tituloEnvio = (acao: string) => bloqueio ?? `${acao} — ${codigo}`;
   return (
-    <div className="flex items-center gap-0.5" data-acoes-linha={orcamentoId}>
+    <div className={cn("flex items-center", ENTRE_ALVOS)} data-acoes-linha={orcamentoId}>
       <a
         href={`/orcamento/${tokenPublico}/imprimir`}
         target="_blank"

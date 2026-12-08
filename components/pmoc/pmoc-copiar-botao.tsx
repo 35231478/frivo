@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Copy, Loader2 } from "lucide-react";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { toast } from "@/components/ui/avisos";
+import { cn } from "@/lib/utils";
+import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 
 /** Cria a cópia e abre no editor (também pelo menu "Mais" do cabeçalho do plano) */
 export async function copiarPmoc(id: string, ir: (url: string) => void): Promise<void> {
@@ -31,7 +33,7 @@ export function PmocCopiarBotao({ id, variante = "icone" }: { id: string; varian
   const Icone = carregando ? Loader2 : Copy;
   return variante === "icone" ? (
     <button type="button" title="Criar cópia" aria-label="Criar cópia" onClick={copiar} disabled={carregando}
-      className="p-1.5 rounded-md text-ink-muted hover:text-primary-600 hover:bg-surface-alt disabled:opacity-50">
+      className={cn(ALVO_TOQUE, "p-1.5 rounded-md text-ink-muted hover:text-primary-600 hover:bg-surface-alt disabled:opacity-50")}>
       <Icone className={carregando ? "w-4 h-4 animate-spin" : "w-4 h-4"} />
     </button>
   ) : (

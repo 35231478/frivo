@@ -48,7 +48,10 @@ export interface VinculoTela {
   chamado: string | null;
   status: string;
   descricao: string;
+  /** Quando a conversa foi ligada */
   criadoEm: string;
+  /** QA-54: a DATA PREVISTA da OS (`previsaoConclusao`, a agenda); no orçamento, vazio */
+  prevista: string | null;
 }
 
 export interface PainelOs {
@@ -81,7 +84,7 @@ async function vinculosDa(ctx: ContextoOs, conversaId: string, acoes: AcoesDeOs)
     acoes.verOs
       ? prisma.whatsappVinculo.findMany({
           where: { empresaId: ctx.empresaId, conversaId, ordemServicoId: { not: null }, ordemServico: ctx.escopo.ordens },
-          select: { id: true, como: true, criadoEm: true, ordemServico: { select: { id: true, numero: true, chamadoNumero: true, status: true, descricao: true } } },
+          select: { id: true, como: true, criadoEm: true, ordemServico: { select: { id: true, numero: true, chamadoNumero: true, status: true, descricao: true, previsaoConclusao: true } } },
         })
       : Promise.resolve([]),
     acoes.verOrcamentos
@@ -95,10 +98,11 @@ async function vinculosDa(ctx: ContextoOs, conversaId: string, acoes: AcoesDeOs)
     ...oss.filter((v) => v.ordemServico).map((v) => ({
       id: v.id, tipo: "os" as const, como: v.como, alvoId: v.ordemServico!.id, numero: v.ordemServico!.numero, chamado: v.ordemServico!.chamadoNumero,
       status: v.ordemServico!.status, descricao: v.ordemServico!.descricao.slice(0, 120), criadoEm: v.criadoEm.toISOString(),
+      prevista: v.ordemServico!.previsaoConclusao?.toISOString() ?? null,
     })),
     ...orcs.filter((v) => v.orcamento).map((v) => ({
       id: v.id, tipo: "orcamento" as const, como: v.como, alvoId: v.orcamento!.id, numero: v.orcamento!.codigo, chamado: null,
-      status: v.orcamento!.status, descricao: v.orcamento!.nome.slice(0, 120), criadoEm: v.criadoEm.toISOString(),
+      status: v.orcamento!.status, descricao: v.orcamento!.nome.slice(0, 120), criadoEm: v.criadoEm.toISOString(), prevista: null,
     })),
   ].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
 }
@@ -149,7 +153,7 @@ export interface OpcoesOs {
   unidades: { id: string; nome: string; endereco: string }[];
   equipamentos: { id: string; nome: string; unidadeId: string }[];
   /** OS do cliente que ainda não estão ligadas à conversa (para "Vincular a uma OS") */
-  osDoCliente: { id: string; numero: string; chamado: string | null; status: string; descricao: string; criadoEm: string }[];
+  osDoCliente: { id: string; numero: string; chamado: string | null; status: string; descricao: string; prevista: string | null }[];
   midias: MidiaTela[];
   descricao: string;
 }
@@ -175,20 +179,22 @@ export async function opcoesOs(ctx: ContextoOs, id: string): Promise<OpcoesOs | 
       ? prisma.ordemServico.findMany({
           where: comEscopo({ empresaId: ctx.empresaId, clienteId, status: { not: "CANCELADA" }, whatsappVinculos: { none: { conversaId: c.id } } } as Prisma.OrdemServicoWhereInput, ctx.escopo.ordens),
           orderBy: { criadoEm: "desc" }, take: OS_NA_ESCOLHA,
-          select: { id: true, numero: true, chamadoNumero: true, status: true, descricao: true, criadoEm: true },
+          select: { id: true, numero: true, chamadoNumero: true, status: true, descricao: true, previsaoConclusao: true },
         })
       : Promise.resolve([]),
     prisma.whatsappMensagem.findMany({
       where: { conversaId: c.id, empresaId: ctx.empresaId, direcao: { in: ["ENTRADA", "SAIDA"] } },
       orderBy: { enviadaEm: "desc" }, take: 300,
-      select: { id: true, direcao: true, tipo: true, texto: true, enviadaEm: true, midiaSituacao: true, midiaMime: true, midiaNome: true, midiaTamanho: true },
+      select: { id: true, direcao: true, tipo: true, texto: true, enviadaEm: true, criadoEm: true, midiaSituacao: true, midiaMime: true, midiaNome: true, midiaTamanho: true },
     }),
   ]);
   return {
     cliente: c.cliente ? { id: c.cliente.id, nome: c.cliente.nomeFantasia?.trim() || c.cliente.nome } : null,
     unidades: unidades.map((u) => ({ id: u.id, nome: u.nome, endereco: [[u.logradouro, u.numero].filter(Boolean).join(", "), u.bairro, u.cidade].filter(Boolean).join(" — ") })),
     equipamentos: equipamentos.map((e) => ({ id: e.id, unidadeId: e.unidadeId, nome: nomeDoEquipamento(e) })),
-    osDoCliente: osDoCliente.map((o) => ({ ...o, chamado: o.chamadoNumero, descricao: o.descricao.slice(0, 120), criadoEm: o.criadoEm.toISOString() })),
+    osDoCliente: osDoCliente.map((o) => ({
+      id: o.id, numero: o.numero, chamado: o.chamadoNumero, status: o.status, descricao: o.descricao.slice(0, 120), prevista: o.previsaoConclusao?.toISOString() ?? null,
+    })),
     midias: msgs.filter(midiaParaOs).slice(0, MIDIAS_NA_TELA).map((m) => ({
       id: m.id, tipo: m.tipo, direcao: m.direcao, mime: m.midiaMime ?? "", tamanho: m.midiaTamanho ?? 0, enviadaEm: m.enviadaEm.toISOString(), url: urlMidia(m.id),
       nome: nomeDoAnexo(m, extensaoDoTipo(m.midiaMime ?? "")),

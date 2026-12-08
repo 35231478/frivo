@@ -43,6 +43,23 @@ export function modeloAplicado(modelos: ModeloResumo[], regime: Regime, escolhid
     ?? null;
 }
 
+/**
+ * FIN-105: quantos colaboradores ativos cada modelo atende, pela mesma regra do cálculo (modeloAplicado): conta o
+ * escolhido no colaborador e também quem cai no padrão do tipo de contrato sem vínculo explícito.
+ */
+export async function usoDosModelos(empresaId: string): Promise<Record<string, number>> {
+  const [modelos, colaboradores] = await Promise.all([
+    listarModelos(empresaId),
+    prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: { folha: { select: { regime: true, modeloEncargosId: true } } } }),
+  ]);
+  const uso: Record<string, number> = {};
+  for (const c of colaboradores) {
+    const m = modeloAplicado(modelos, (c.folha?.regime ?? "CLT") as Regime, c.folha?.modeloEncargosId);
+    if (m) uso[m.id] = (uso[m.id] ?? 0) + 1;
+  }
+  return uso;
+}
+
 const selectColaborador = {
   id: true, nome: true, tipo: true, salario: true, dataAdmissao: true, ativo: true,
   cargo: { select: { nome: true } },

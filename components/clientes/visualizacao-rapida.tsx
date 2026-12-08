@@ -7,7 +7,8 @@ import { Drawer } from "@/components/ui/drawer";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CopiarDocumento } from "@/components/clientes/copiar-documento";
 import { telefoneDaLista } from "@/lib/clientes/lista";
-import { formatarMoeda } from "@/lib/utils";
+import { cn, formatarMoeda } from "@/lib/utils";
+import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 
 interface ResumoCliente {
   id: string; nome: string; nomeFantasia: string | null; cpfCnpj: string | null; ativo: boolean;
@@ -49,7 +50,7 @@ export function VisualizacaoRapidaCliente({ id, nome }: { id: string; nome: stri
       <button
         type="button" onClick={() => setAberto(true)} data-visualizacao-rapida={id}
         aria-label={`Visualização rápida de ${nome}`} title="Visualização rápida"
-        className="p-1.5 rounded text-ink-muted hover:text-primary-600 hover:bg-primary-50 transition-colors"
+        className={cn(ALVO_TOQUE, "p-1.5 rounded text-ink-muted hover:text-primary-600 hover:bg-primary-50 transition-colors")}
       >
         <PanelRightOpen className="w-4 h-4" aria-hidden />
       </button>

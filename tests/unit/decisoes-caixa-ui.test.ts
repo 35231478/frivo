@@ -65,8 +65,8 @@ describe("D6: abas do Fluxo de caixa", () => {
     const previsto = $("[data-aba='previsto']")!, realizado = $("[data-aba='realizado']")!;
     expect([txt(previsto), txt(realizado)]).toEqual(["Previsto", "Realizado"]);
     expect(previsto.tagName).toBe("A");
-    expect(previsto.getAttribute("href")).toBe("/financeiro/fluxo-caixa?mes=11&ano=2026");
-    expect(realizado.getAttribute("href")).toBe("/financeiro/fluxo-caixa?aba=realizado&mes=11&ano=2026");
+    expect(previsto.getAttribute("href")).toBe("/financeiro/fluxo-caixa?mes=2026-11");
+    expect(realizado.getAttribute("href")).toBe("/financeiro/fluxo-caixa?aba=realizado&mes=2026-11");
     expect(realizado.getAttribute("aria-current")).toBe("page");
     expect(previsto.getAttribute("aria-current")).toBeNull();
     // a mesma aparência das abas da casa
@@ -79,9 +79,25 @@ describe("D13: fechar outro mês", () => {
   async function abrir() {
     const { FecharMes } = await import("@/components/folha/fechar-mes");
     await montar(createElement(FecharMes, { competencia: "2026-12", rotulo: "dezembro de 2026", jaFechado: false }));
-    await clicar($('[data-acao="fechar-outro-mes"]'));
+    // FIN-103: "Fechar outro mês" mora no menu ⋮ do fechamento (ao lado do botão parecia trocar o mês da tela)
+    expect($('[data-acao="fechar-outro-mes"]')).toBeNull();
+    await clicar($("[data-menu-fechamento]"));
+    await clicar($('[data-item="fechar-outro-mes"]'));
     expect($("[data-modal-outro-mes]")).toBeTruthy();
   }
+
+  it("FIN-104: sem nenhum colaborador com dados, o botão e o item do menu ficam desligados com o motivo", async () => {
+    const { FecharMes, MOTIVO_SEM_DADOS } = await import("@/components/folha/fechar-mes");
+    await montar(createElement(FecharMes, { competencia: "2026-12", rotulo: "dezembro de 2026", jaFechado: false, semDados: true }));
+    expect(($('[data-acao="fechar-mes"]') as HTMLButtonElement).disabled).toBe(true);
+    await clicar($("[data-menu-fechamento]"));
+    const item = $('[data-item="fechar-outro-mes"]')!;
+    expect(item.getAttribute("aria-disabled") === "true" || (item as HTMLButtonElement).disabled).toBe(true);
+    await clicar(item);
+    expect($("[data-modal-outro-mes]")).toBeNull();
+    expect(MOTIVO_SEM_DADOS).toContain("a foto do mês sairia zerada");
+    expect(chamadas).toEqual([]);
+  });
 
   it("começa no mês anterior; mês passado fecha com a pergunta de sempre e avisa por toast", async () => {
     await abrir();

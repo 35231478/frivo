@@ -149,7 +149,7 @@ Situação conferida em 08/12.
 | Tirar do menu "Conferir materiais", "Conferir cadastro" e "ARTs" | operacional 4.1 | Espera os PRs da sessão Escritório |
 | `feminino: true` em "conta bancária"; setor igual ao ambiente não repetido | financeiro FIN-39b, DOC-11 | Pequenos, entram no PR de componentes |
 | Paleta de cor do tipo de OS sem verde, vermelho e âmbar | app R6 | Entra no C-04 (um sentido por cor) |
-| Impressão de qualquer tela do painel: todas as folhas, sem o menu inferior | qa QA-58 | PR desta sessão (casca do painel; ver 4.1) |
+| Impressão de qualquer tela do painel: todas as folhas, sem o menu inferior | qa QA-58; proposta do financeiro (08/12) | PR desta sessão (casca do painel; ver 4.1). O financeiro já resolveu em `/qrcodes/imprimir` com a regra `@media print` da própria tela; com a casca solta, essa regra pode sair, mas não conflita se ficar |
 
 ### 4.1 QA-58: divisão do trabalho com a sessão Financeiro
 

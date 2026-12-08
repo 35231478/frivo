@@ -33,6 +33,8 @@ const SCHEMA = `teste_checklist_diario_${process.pid}`;
 const SQL_SCHEMA = `teste_checklist_diario_sql_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-01-28_checklist_diario.sql");
+// Os SQL que vieram depois e mexem nas mesmas colunas, na ordem de produção (QA-56: o dia em que a regra foi ligada)
+const DEPOIS = [path.join(RAIZ, "prisma/sql/2027-05-05_checklist_diario_desde.sql")];
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
@@ -144,6 +146,9 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
       CREATE TABLE "configuracoes" ("id" TEXT PRIMARY KEY, "empresa_id" TEXT NOT NULL, "app_um_dispositivo" BOOLEAN NOT NULL DEFAULT true);
       INSERT INTO "configuracoes" VALUES ('c1', 'e1', false);`], SQL_SCHEMA);
     for (let i = 0; i < 3; i++) psql(["-f", ARQUIVO], SQL_SCHEMA);
+    for (const f of DEPOIS) for (let i = 0; i < 3; i++) psql(["-f", f], SQL_SCHEMA);
+    // QA-56: a empresa que já existia fica sem o dia (sem limite, como antes)
+    expect(psql(["-c", `SELECT coalesce("checklist_diario_desde"::text, '-') FROM "configuracoes"`], SQL_SCHEMA)).toBe("-");
     // a empresa que já existia: desligada, segunda a sexta, todos, nada mais muda
     expect(psql(["-c", `SELECT "checklist_diario_ativo" || '|' || array_to_string("checklist_diario_dias", ',') || '|' || coalesce("checklist_diario_template_id", '-') || '|' || "checklist_diario_todos" || '|' || cardinality("checklist_diario_tecnicos") || '|' || "app_um_dispositivo" FROM "configuracoes"`], SQL_SCHEMA))
       .toBe("false|1,2,3,4,5|-|true|0|false");
@@ -334,7 +339,8 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
     GESTOR();
     const r = await chamar("checklist-diario/config", "PUT", corpo);
     expect(r.status).toBe(200);
-    expect(r.json).toEqual({ ativo: true, dias: [1, 3, 5], templateId: "tpl", todos: false, tecnicos: ["t1", "t3"] });
+    // já estava ligada (antes de o sistema guardar o dia): continua sem limite
+    expect(r.json).toEqual({ ativo: true, dias: [1, 3, 5], templateId: "tpl", todos: false, tecnicos: ["t1", "t3"], desde: null });
     expect((await chamar("checklist-diario/config", "GET")).json).toEqual(r.json);
     expect((await chamar("checklist-diario/config", "PUT", { ...corpo, templateId: "tpl-x" })).status).toBe(400);
     expect((await chamar("checklist-diario/config", "PUT", { ...corpo, tecnicos: ["tx"] })).status).toBe(400);
@@ -343,6 +349,12 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
     expect((await chamar("checklist-diario/config", "PUT", { ...corpo, tecnicos: [] })).status).toBe(400);
     // desligar não exige nada
     expect((await chamar("checklist-diario/config", "PUT", { ...corpo, ativo: false, templateId: null, tecnicos: [] })).status).toBe(200);
+    // QA-56: ligar de novo grava o dia de hoje; o "desde" não vem do corpo (a rota recusa campo estranho)
+    const { hojeBR } = await import("@/lib/checklist-diario/regras");
+    expect((await chamar("checklist-diario/config", "PUT", corpo)).json.desde).toBe(hojeBR());
+    expect((await chamar("checklist-diario/config", "PUT", { ...corpo, dias: [1] })).json.desde).toBe(hojeBR()); // mudar os dias mantém
+    expect((await chamar("checklist-diario/config", "PUT", { ...corpo, desde: "2020-01-01" })).status).toBe(400);
+    await config({ checklistDiarioAtivo: false, checklistDiarioDesde: null });
     // a outra empresa continua como estava
     GESTOR("e2");
     expect((await chamar("checklist-diario/config", "GET")).json).toMatchObject({ ativo: false, templateId: null });
@@ -433,6 +445,49 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
         observacaoGeral: "Tudo certo",
       });
       expect(JSON.stringify(r)).not.toContain("base64");
+    });
+  });
+
+  describe("QA-57: usar o responsável do veículo como veículo padrão", () => {
+    const usar = () => chamar("veiculos/responsavel-como-padrao", "POST");
+    const padrao = async (id: string) => (await prisma.tecnico.findUnique({ where: { id }, select: { veiculoId: true } }))!.veiculoId;
+
+    it("preenche só quem não tem padrão e é responsável por um veículo em uso; não troca padrão escolhido; respeita empresa, permissão e Frota", async () => {
+      await prisma.tecnico.createMany({ data: [
+        { id: "t5", empresaId: "e1", nome: "Fábio", cpf: "57", telefone: "57" }, // responsável por dois veículos
+        { id: "t6", empresaId: "e1", nome: "Gil", cpf: "58", telefone: "58" }, // responsável só por veículo inativo
+        { id: "ty", empresaId: "e2", nome: "Ygor", cpf: "59", telefone: "59" }, // outra empresa
+      ] });
+      await prisma.veiculo.createMany({ data: [
+        { id: "v4", empresaId: "e1", placa: "QAA5A57", modelo: "Kangoo", responsavelId: "t4" }, // Edu, sem padrão
+        { id: "v5", empresaId: "e1", placa: "QAB5B57", modelo: "Kangoo", responsavelId: "t5" },
+        { id: "v6", empresaId: "e1", placa: "QAC5C57", modelo: "Kangoo", responsavelId: "t5" },
+        { id: "v7", empresaId: "e1", placa: "QAD5D57", modelo: "Kangoo", responsavelId: "t1" }, // Carlos já tem o v1
+        { id: "v8", empresaId: "e1", placa: "QAE5E57", modelo: "Kangoo", responsavelId: "t6", status: "INATIVO" },
+        { id: "vy", empresaId: "e2", placa: "QAF5F57", modelo: "Kangoo", responsavelId: "ty" },
+      ] });
+
+      // Editar o veículo padrão é editar o colaborador: sem Equipes › gerenciar, 403
+      logar(montarPermissoes({ veiculos: ["visualizar", "gerenciar"], configuracoes: ["visualizar", "gerenciar"] }), { role: "OPERADOR", tecnicoId: null, id: "g1" });
+      expect((await usar()).status).toBe(403);
+      expect(await padrao("t4")).toBeNull();
+
+      GESTOR();
+      await desligarFrota(async () => { expect((await usar()).status).toBe(403); });
+      const r = await usar();
+      expect(r.status).toBe(200);
+      expect(r.json.aplicados).toEqual(["Edu"]);
+      expect(r.json.sugestao).toEqual({ aplicar: [], variosVeiculos: [{ tecnicoId: "t5", nome: "Fábio", placas: ["QAB5B57", "QAC5C57"] }] });
+      expect(await padrao("t4")).toBe("v4");
+      expect(await padrao("t1")).toBe("v1");
+      expect(await padrao("t5")).toBeNull();
+      expect(await padrao("t6")).toBeNull();
+      expect(await padrao("ty")).toBeNull();
+      // De novo: nada a fazer
+      expect((await usar()).json.aplicados).toEqual([]);
+
+      await prisma.tecnico.update({ where: { id: "t4" }, data: { veiculoId: null } });
+      await prisma.tecnico.updateMany({ where: { id: { in: ["t5", "t6", "ty"] } }, data: { ativo: false } });
     });
   });
 });

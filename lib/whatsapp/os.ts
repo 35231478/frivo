@@ -9,6 +9,7 @@
  *  - Cada ligação vira uma linha na conversa, e a conversa aparece na OS.
  */
 import { TAMANHO_MAX_ANEXO, TIPOS_ANEXO } from "@/lib/anexos";
+import { formatarData } from "@/lib/utils";
 import type { PapelAtendimento } from "./atendimento";
 
 /** O que a pessoa pode com OS e orçamentos (módulos Ordens e Orçamentos) */
@@ -46,6 +47,13 @@ export type AcoesDeOs = ReturnType<typeof acoesDeOs>;
 /** Sem cliente vinculado, a OS não tem dono: a frase para a tela */
 export const MSG_SEM_CLIENTE = "Vincule a conversa a um cliente para abrir OS ou orçamento.";
 
+/**
+ * QA-54: a data que a OS mostra na conversa é a DATA PREVISTA (a agenda: quando o serviço está marcado), não a de
+ * criação. Sem data prevista, diz isso.
+ */
+export const dataDaOsNaConversa = (prevista: string | Date | null | undefined) =>
+  prevista ? `Prevista ${formatarData(prevista, "dd/MM/yyyy")}` : "Sem data prevista";
+
 /** Quantos arquivos da conversa entram numa OS de uma vez */
 export const MAX_MIDIAS_NA_OS = 10;
 
@@ -64,10 +72,24 @@ export function nomeDoAnexo(m: { midiaNome: string | null; midiaMime: string | n
   return `whatsapp-foto-${d}.${extensao}`;
 }
 
-/** A descrição sugerida da OS: o que o cliente escreveu neste atendimento (as mais recentes), até `max` caracteres */
-export function descricaoSugerida(mensagens: { direcao: string; texto: string | null; enviadaEm: Date }[], desde: Date, max = 1500): string {
+/**
+ * QA-55: a mensagem que abre ou reabre o atendimento traz a hora do celular do cliente (`enviadaEm`, da Meta), que
+ * vem ANTES da hora de abertura gravada pelo servidor; e a que reabre é gravada um instante antes da reabertura.
+ * Por isso "neste atendimento" conta pela hora em que a mensagem chegou ao sistema (`criadoEm`), com esta folga.
+ */
+export const FOLGA_ABERTURA_MS = 60_000;
+
+/** O mínimo da descrição ao abrir OS ou registrar reclamação pela conversa (a tela e a API usam o mesmo) */
+export const DESCRICAO_MIN = 5;
+
+/**
+ * A descrição sugerida da OS: o que o cliente escreveu neste atendimento (as mais recentes, na ordem em que escreveu),
+ * até `max` caracteres
+ */
+export function descricaoSugerida(mensagens: { direcao: string; texto: string | null; enviadaEm: Date; criadoEm: Date }[], desde: Date, max = 1500): string {
+  const inicio = desde.getTime() - FOLGA_ABERTURA_MS;
   const textos = mensagens
-    .filter((m) => m.direcao === "ENTRADA" && m.enviadaEm >= desde && m.texto?.trim())
+    .filter((m) => m.direcao === "ENTRADA" && m.criadoEm.getTime() >= inicio && m.texto?.trim())
     .sort((a, b) => a.enviadaEm.getTime() - b.enviadaEm.getTime())
     .map((m) => m.texto!.trim());
   // Do fim para o começo: cabe o mais recente
@@ -80,6 +102,20 @@ export function descricaoSugerida(mensagens: { direcao: string; texto: string | 
     total += t.length + 1;
   }
   return saida.join("\n");
+}
+
+export type FormularioDaConversa = "abrir" | "reclamacao" | "vincular" | "anexar";
+
+/** QA-55: o que falta para confirmar o formulário da conversa (null = pode confirmar); a frase vai ao lado do botão */
+export function faltaNoFormulario(tipo: FormularioDaConversa, v: { descricao: string; osId: string; midias: number }): string | null {
+  if (tipo === "abrir" || tipo === "reclamacao") {
+    if (v.descricao.trim().length >= DESCRICAO_MIN) return null;
+    return tipo === "abrir"
+      ? `Falta descrever o pedido (pelo menos ${DESCRICAO_MIN} caracteres).`
+      : `Falta contar a reclamação (pelo menos ${DESCRICAO_MIN} caracteres).`;
+  }
+  if (tipo === "vincular") return v.osId ? null : "Falta escolher a OS.";
+  return v.midias > 0 ? null : "Falta escolher pelo menos um arquivo da conversa.";
 }
 
 /** As linhas na conversa */

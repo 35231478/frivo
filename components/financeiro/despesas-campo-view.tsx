@@ -1,16 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem-url";
 import Link from "next/link";
-import { AlertTriangle, Check, Clock3, FastForward, Image as ImageIcon, Info, Loader2, MapPin, Settings2, X } from "lucide-react";
+import { AlertTriangle, Ban, Check, CheckCircle2, Clock3, FastForward, Hourglass, Image as ImageIcon, Info, ListChecks, Loader2, MapPin, ScrollText, Tags, X } from "lucide-react";
 import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
+import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
+import { Paginacao } from "@/components/listagem/listagem-ui";
+import { lerPeriodo, periodoTela } from "@/lib/periodo";
+import { lerPaginacao, paramsDe } from "@/lib/listagem";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Drawer } from "@/components/ui/drawer";
 import { Select } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { InputData } from "@/components/ui/input-data";
 import { Lightbox } from "@/components/ui/lightbox";
@@ -19,19 +25,25 @@ import { toast } from "@/components/ui/avisos";
 import { atualizarSino } from "@/lib/ui/sino";
 import { chaveHojeBR } from "@/lib/fuso";
 import {
-  CATEGORIAS_DESPESA, PAGAMENTO_ESCRITORIO, resumoDespesas,
+  CATEGORIAS_DESPESA, PAGAMENTO_ESCRITORIO,
   type CategoriaDespesa, type MapaCategorias, type StatusDespesa,
 } from "@/lib/tecnico/despesas";
 import { semSinalDeAtencao } from "@/lib/reembolso/sinais";
 import { ROTULO_QUANDO, type QuandoTipo } from "@/lib/reembolso/config";
-import type { DespesaEscritorio, DespesaExcluida } from "@/lib/execucao/despesas";
+import type { DespesaEscritorio, DespesaExcluida, SituacoesDespesas } from "@/lib/execucao/despesas";
 
 type Filtro = StatusDespesa | "TODAS" | "EXCLUIDAS";
-const FILTROS: { id: Filtro; nome: string }[] = [
-  { id: "PENDENTE", nome: "A aprovar" }, { id: "APROVADA", nome: "Aprovadas" }, { id: "RECUSADA", nome: "Recusadas" }, { id: "TODAS", nome: "Todas" },
-  // D7: o colaborador exclui pelo app enquanto não houve decisão; aqui fica o que ela era
-  { id: "EXCLUIDAS", nome: "Excluídas pelo colaborador" },
+/** FIN-90: as situações viram os cards de cima (o padrão das listas do Financeiro), com a quantidade e o valor */
+const CARDS: { id: Exclude<Filtro, "EXCLUIDAS">; nome: string; icone: typeof Hourglass; cor: string }[] = [
+  { id: "PENDENTE", nome: "A aprovar", icone: Hourglass, cor: "text-atencao" },
+  { id: "APROVADA", nome: "Aprovadas", icone: CheckCircle2, cor: "text-ok" },
+  { id: "RECUSADA", nome: "Recusadas", icone: Ban, cor: "text-atrasado" },
+  { id: "TODAS", nome: "Todas", icone: ListChecks, cor: "text-primary-600" },
 ];
+// D7: o colaborador exclui pelo app enquanto não houve decisão; aqui fica o que ela era (filtro rápido ao lado de "Mais filtros")
+const FILTROS: Filtro[] = [...CARDS.map((c) => c.id), "EXCLUIDAS"];
+/** Os parâmetros que a lista manda para a rota (o resto da URL é da tela) */
+const PARAMS_CONSULTA = ["colaborador", "os", "categoria", "sinal", "mes", "periodo", "de", "ate", "ref", "pagina", "por"];
 const TOM: Record<StatusDespesa, TomStatus> = { PENDENTE: "atencao", APROVADA: "ok", RECUSADA: "atrasado" };
 const ROTULO: Record<StatusDespesa, string> = { PENDENTE: "A aprovar", APROVADA: "Aprovada", RECUSADA: "Recusada" };
 const TIPO_REEMBOLSO: Record<string, string> = { AGRUPADO: "com as outras do colaborador", ANTECIPADO: "antecipado", AVULSO: "conta própria" };
@@ -50,16 +62,20 @@ const podeAntecipar = (d: DespesaEscritorio) => d.status === "APROVADA" && d.pag
 export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false }: { podeDecidir: boolean; podeAnteciparReembolso?: boolean }) {
   // A situação e os filtros vão para a URL e são lembrados ao voltar (o mesmo das outras listas); padrão: a aprovar
   const { navegar } = useListagemUrl({ chave: "despesas-campo", qAtual: "" });
+  const sp = useSearchParams();
   const [situacao, setSituacao] = useFiltroUrl("situacao", navegar, { vazio: "PENDENTE" });
-  const [colaborador, setColaborador] = useFiltroUrl("colaborador", navegar);
-  const [osBusca, setOsBusca] = useFiltroUrl("os", navegar);
-  const [de, setDe] = useFiltroUrl("de", navegar);
-  const [ate, setAte] = useFiltroUrl("ate", navegar);
-  const [categoria, setCategoria] = useFiltroUrl("categoria", navegar);
-  const [sinal, setSinal] = useFiltroUrl("sinal", navegar);
-  const filtro: Filtro = FILTROS.some((f) => f.id === situacao) ? (situacao as Filtro) : "PENDENTE";
+  const filtro: Filtro = FILTROS.includes(situacao as Filtro) ? (situacao as Filtro) : "PENDENTE";
   const setFiltro = (f: Filtro) => setSituacao(f);
+  // FIN-90: o período é o da barra de período (dia da despesa; padrão: todo o período, para nada a aprovar ficar escondido)
+  const periodo = useMemo(() => periodoTela(lerPeriodo(paramsDe(sp), new Date(), { permitirTodos: true, padrao: "todos" })), [sp]);
+  const { pagina, porPagina } = lerPaginacao(paramsDe(sp));
+  const colaborador = sp.get("colaborador") ?? "";
+  const categoria = sp.get("categoria") ?? "";
+  const sinal = sp.get("sinal") ?? "";
   const [lista, setLista] = useState<DespesaEscritorio[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [situacoes, setSituacoes] = useState<SituacoesDespesas | null>(null);
+  const [qtdExcluidas, setQtdExcluidas] = useState(0);
   const [excluidas, setExcluidas] = useState<DespesaExcluida[]>([]);
   const [cats, setCats] = useState<Categorias | null>(null);
   const [colaboradores, setColaboradores] = useState<{ id: string; nome: string }[]>([]);
@@ -75,14 +91,9 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
 
   const consulta = useMemo(() => {
     const q = new URLSearchParams({ status: filtro });
-    if (colaborador) q.set("colaborador", colaborador);
-    if (osBusca.trim()) q.set("os", osBusca.trim());
-    if (de) q.set("de", de);
-    if (ate) q.set("ate", ate);
-    if (categoria) q.set("categoria", categoria);
-    if (sinal) q.set("sinal", sinal);
+    for (const k of PARAMS_CONSULTA) { const v = sp.get(k); if (v) q.set(k, v); }
     return q.toString();
-  }, [filtro, colaborador, osBusca, de, ate, categoria, sinal]);
+  }, [filtro, sp]);
 
   // Erro de leitura: mensagem e "Tentar de novo" (antes virava lista vazia, "Nenhuma despesa esperando aprovação")
   const [erroLista, setErroLista] = useState<string | null>(null);
@@ -93,6 +104,9 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
       const j = await r.json().catch(() => null);
       if (!r.ok || !j) { setErroLista((j && typeof j.erro === "string" && j.erro) || "Não foi possível carregar as despesas."); return; }
       setExcluidas(j.excluidas ?? []);
+      if (j.situacoes) setSituacoes(j.situacoes);
+      if (typeof j.qtdExcluidas === "number") setQtdExcluidas(j.qtdExcluidas);
+      setTotal(j.total ?? (j.despesas ?? []).length);
       setLista(j.despesas ?? []);
     } catch { setErroLista("Sem conexão. Tente de novo."); }
   }, [consulta]);
@@ -110,7 +124,6 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
   }, []);
   const decidiu = () => { setAberta(null); void carregar(); atualizarSino(); };
 
-  const resumo = resumoDespesas(lista ?? []);
   const elegiveis = (lista ?? []).filter((d) => d.status === "PENDENTE" && !comSinal(d));
   const marcar = (id: string, v: boolean) => setMarcadas((m) => { const n = new Set(m); if (v) n.add(id); else n.delete(id); return n; });
 
@@ -127,70 +140,76 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEmMassa(false); }
   }
 
-  const filtrosAtivos = !!(colaborador || osBusca || de || ate || categoria || sinal);
+  const filtrosAtivos = !!(colaborador || sp.get("os") || categoria || sinal || periodo.tipo !== "todos");
+  // FIN-90: a barra das outras listas (período, número da OS, Mais filtros) e as situações como cards
+  const filtrosMenu: FiltroDef[] = [
+    { id: "colaborador", label: "Colaborador", params: ["colaborador"], render: () => (
+      <FiltroBusca valor={colaborador} onChange={(v) => navegar({ colaborador: v || null })} rotulo="Colaborador" vazio="Todos" param="colaborador"
+        opcoes={colaboradores.map((c) => ({ value: c.id, label: c.nome }))} />
+    ) },
+    { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
+      <select value={categoria} onChange={(e) => navegar({ categoria: e.target.value || null })} aria-label="Categoria" className={inputFiltro(categoria)} data-filtro="categoria">
+        <option value="">Todas</option>
+        {CATEGORIAS_DESPESA.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+      </select>
+    ) },
+    // FIN-93: "Todas / Com alerta / Sem alerta"
+    { id: "sinal", label: "Alerta", params: ["sinal"], render: () => (
+      <select value={sinal} onChange={(e) => navegar({ sinal: e.target.value || null })} aria-label="Alerta" className={inputFiltro(sinal)} data-filtro="sinal">
+        <option value="">Todas</option>
+        <option value="com">Com alerta</option>
+        <option value="sem">Sem alerta</option>
+      </select>
+    ) },
+  ];
+  // A situação responde na hora (estado + URL, useFiltroUrl), também pelo filtro rápido e pelo "Limpar filtros" da barra
+  // (só a situação: pelo estado; junto com outros parâmetros, uma navegação só, e o estado segue a URL)
+  const navegarBarra = (m: Record<string, string | null>) => {
+    const { situacao: s, pagina: _pagina, ...resto } = m;
+    if (s !== undefined && !Object.keys(resto).length) setFiltro((s ?? "PENDENTE") as Filtro);
+    else navegar(m);
+  };
+  const rapidoExcluidas = { param: "situacao", valor: "EXCLUIDAS", rotulo: "Excluídas pelo colaborador", quantidade: qtdExcluidas, dica: "As que o colaborador excluiu pelo app antes da decisão, nos últimos 90 dias." };
   return (
-    <div data-tela="despesas-campo">
+    <div data-tela="despesas-campo" className="space-y-3">
       <PageHeader title="Despesas de campo" backHref="/financeiro"
-        dica="Despesas que os técnicos lançaram pelo app, com a foto do cupom. Aprovar a paga do bolso do colaborador põe o reembolso na conta a pagar dele (no dia de reembolso da empresa); a paga pela empresa fica registrada como custo da OS. Os sinais de atenção pedem um segundo olhar e tiram a despesa da aprovação em massa. Até a decisão, o colaborador pode corrigir ou excluir pelo app."
+        dica="Despesas que os técnicos lançaram pelo app, com a foto do cupom. Aprovar a paga do bolso do colaborador põe o reembolso na conta a pagar dele (no dia de reembolso da empresa); a paga pela empresa fica registrada como custo da OS. Os alertas pedem um segundo olhar e tiram a despesa da aprovação em massa. Até a decisão, o colaborador pode corrigir ou excluir pelo app."
+        // FIN-91 e FIN-93: os dois atalhos num ⋮ (no celular alargavam a página), cada um com o seu ícone
         actions={podeDecidir && (
-          <div className="flex gap-2">
-            <Link href="/configuracoes?aba=financeiras&secao=despesas-reembolso" className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg border border-surface-border bg-white text-sm font-semibold text-ink hover:bg-surface-page" data-abrir-politica>
-              <Settings2 className="w-4 h-4" /> Política e reembolso
-            </Link>
-            <Button variant="secondary" onClick={() => setMapaAberto(true)} data-abrir-mapa>
-              <Settings2 className="w-4 h-4" /> Categorias
-            </Button>
-          </div>
+          <MenuAcoes rotulo="Configurar despesas de campo" dadosGatilho={{ "data-menu-despesas": "" }}>
+            {() => (
+              <>
+                <ItemMenu id="politica" icone={ScrollText} href="/configuracoes?aba=financeiras&secao=despesas-reembolso">Política e reembolso</ItemMenu>
+                <ItemMenu id="categorias" icone={Tags} onClick={() => setMapaAberto(true)}>Categorias</ItemMenu>
+              </>
+            )}
+          </MenuAcoes>
         )} />
 
-      <div className="flex flex-wrap items-center gap-2 mb-3" role="tablist" aria-label="Situação">
-        {FILTROS.map((f) => (
-          <button key={f.id} type="button" role="tab" aria-selected={filtro === f.id} onClick={() => setFiltro(f.id)} data-filtro={f.id}
-            className={cn("rounded-full px-3.5 py-1.5 min-h-[44px] text-sm font-semibold border transition-colors",
-              filtro === f.id ? "bg-acento text-white border-acento" : "bg-white text-ink border-surface-border hover:bg-surface-page")}>
-            {f.nome}
-          </button>
-        ))}
-        {filtro === "PENDENTE" && lista && resumo.pendentes > 0 && (
-          <span className="ml-auto text-sm text-ink-muted" data-resumo>
-            {resumo.pendentes} a aprovar · {formatarMoeda(resumo.totalPendente)}
-            {resumo.aReembolsar > 0 && <> · <span className="font-semibold text-ink">{formatarMoeda(resumo.aReembolsar)} de reembolso</span></>}
-          </span>
-        )}
-      </div>
+      {filtro === "EXCLUIDAS" ? (
+        <BarraFiltros compacto busca={null} navegar={navegarBarra} rapidos={[rapidoExcluidas]} />
+      ) : (
+        <BarraFiltros compacto navegar={navegarBarra} filtros={filtrosMenu} paramBusca="os" rapidos={[rapidoExcluidas]}
+          periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos rotulo="Data da despesa" />}
+          busca={<FiltroTextoUrl param="os" navegar={navegar} placeholder="Nº da OS" rotulo="Número da OS" />} />
+      )}
 
-      {filtro !== "EXCLUIDAS" && (
-        <div className="flex flex-wrap items-end gap-2 mb-4" data-filtros-despesas>
-          <Select value={colaborador} onChange={(e) => setColaborador(e.target.value)} aria-label="Colaborador" className="min-h-[44px] w-48" data-filtro-colaborador>
-            <option value="">Todos os colaboradores</option>
-            {colaboradores.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-          </Select>
-          <Input value={osBusca} onChange={(e) => setOsBusca(e.target.value)} placeholder="Nº da OS" aria-label="Número da OS" className="min-h-[44px] w-32" data-filtro-os />
-          <InputData value={de} onChange={setDe} aria-label="De" />
-          <InputData value={ate} onChange={setAte} aria-label="Até" />
-          <Select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoria" className="min-h-[44px] w-44" data-filtro-categoria>
-            <option value="">Todas as categorias</option>
-            {CATEGORIAS_DESPESA.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-          </Select>
-          <Select value={sinal} onChange={(e) => setSinal(e.target.value)} aria-label="Sinal de atenção" className="min-h-[44px] w-48" data-filtro-sinal>
-            <option value="">Com ou sem sinal</option>
-            <option value="com">Com sinal de atenção</option>
-            <option value="sem">Sem sinal de atenção</option>
-          </Select>
-          {filtrosAtivos && (
-            <Button variant="ghost" onClick={() => { navegar({ colaborador: null, os: null, de: null, ate: null, categoria: null, sinal: null }); setColaborador(""); setOsBusca(""); setDe(""); setAte(""); setCategoria(""); setSinal(""); }} data-limpar-filtros>
-              Limpar filtros
-            </Button>
-          )}
-        </div>
+      {situacoes && (
+        <GradeCards colunas={4}>
+          {CARDS.map((c) => (
+            <CardResumo key={c.id} id={c.id} rotulo={c.nome} icone={c.icone} cor={c.cor} q={situacoes[c.id].q} v={situacoes[c.id].v} unidade={["despesa", "despesas"]}
+              legenda={c.id === "PENDENTE" && situacoes.aReembolsar > 0 ? `${situacoes.PENDENTE.q} ${situacoes.PENDENTE.q === 1 ? "despesa" : "despesas"} · ${formatarMoeda(situacoes.aReembolsar)} de reembolso` : undefined}
+              ativo={filtro === c.id} onClick={() => setFiltro(filtro === c.id && c.id !== "TODAS" ? "TODAS" : c.id)} />
+          ))}
+        </GradeCards>
       )}
 
       {podeDecidir && filtro === "PENDENTE" && elegiveis.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-surface-border bg-white px-3 py-2" data-barra-massa>
           <label className="flex items-center gap-2 text-sm min-h-[44px]">
-            <input type="checkbox" checked={marcadas.size > 0 && marcadas.size === elegiveis.length} aria-label="Marcar todas as sem sinal"
+            <input type="checkbox" checked={marcadas.size > 0 && marcadas.size === elegiveis.length} aria-label="Marcar todas as sem alerta"
               onChange={(e) => setMarcadas(e.target.checked ? new Set(elegiveis.map((d) => d.id)) : new Set())} data-marcar-todas />
-            {marcadas.size ? `${marcadas.size} ${marcadas.size === 1 ? "marcada" : "marcadas"}` : `Marcar as ${elegiveis.length} sem sinal de atenção`}
+            {marcadas.size ? `${marcadas.size} ${marcadas.size === 1 ? "marcada" : "marcadas"}` : `Marcar as ${elegiveis.length} sem alerta${total > (lista?.length ?? 0) ? " desta página" : ""}`}
           </label>
           {marcadas.size > 0 && (
             <div className="ml-auto flex gap-2">
@@ -235,7 +254,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
                 {podeDecidir && d.status === "PENDENTE" && (
                   <label className="-m-2.5 flex min-h-[44px] min-w-[44px] shrink-0 items-start justify-center pt-2.5" data-alvo-marcar>
                     <input type="checkbox" className="w-5 h-5" disabled={!elegivel} checked={marcadas.has(d.id)} onChange={(e) => marcar(d.id, e.target.checked)}
-                      aria-label={elegivel ? `Marcar a despesa de ${d.colaborador}` : "Com sinal de atenção: decida esta sozinha"} title={elegivel ? undefined : "Com sinal de atenção: decida esta sozinha"} data-marcar={d.id} />
+                      aria-label={elegivel ? `Marcar a despesa de ${d.colaborador}` : "Com alerta: decida esta sozinha"} title={elegivel ? undefined : "Com alerta: decida esta sozinha"} data-marcar={d.id} />
                   </label>
                 )}
                 <div className="flex-1 min-w-0 space-y-1">
@@ -307,6 +326,8 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
           })}
         </ul>
       )}
+      {/* FIN-92: paginada no servidor (antes parava em 500, sem aviso) */}
+      {lista && filtro !== "EXCLUIDAS" && <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo={total === 1 ? "despesa" : "despesas"} />}
 
       {aberta && (
         <DetalhesDespesa d={aberta} onFechar={() => setAberta(null)} onCupom={() => setCupom(aberta)} podeDecidir={podeDecidir}
@@ -359,7 +380,7 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onA
 
         {!!c?.sinais.length && (
           <section data-gaveta-sinais>
-            <h3 className="text-sm font-semibold text-ink mb-1">Sinais de atenção</h3>
+            <h3 className="text-sm font-semibold text-ink mb-1">Alertas</h3>
             <ul className="space-y-1">
               {c.sinais.map((x) => <li key={x.id} className="text-sm text-atencao-texto flex gap-1.5"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden /><span><strong>{x.texto}.</strong> {x.detalhe}</span></li>)}
             </ul>
