@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { textoQuantidade, usoDoProduto } from "@/lib/estoque/unidade-uso";
 import { movimentar } from "@/lib/estoque/servidor";
 import { arred, situacaoEstoque, type Situacao } from "@/lib/estoque/regras";
-import { aDevolver, faltaSeparar, pendenteDevolucao, planoSeparacao, precisaSeparar, resumoSeparacao, situacaoDoMaterial, type EstadoSeparacao, type MaterialSeparavel, type SituacaoMaterial } from "@/lib/estoque/separacao";
+import { aDevolver, faltaSeparar, pendenteDevolucao, planoSeparacao, precisaSeparar, produtosForaDaSeparacao, resumoSeparacao, situacaoDoMaterial, type EstadoSeparacao, type MaterialSeparavel, type ProdutoForaDaSeparacao, type SituacaoMaterial } from "@/lib/estoque/separacao";
 
 /**
  * Estoque E4.1 — separação de material da OS, lado do banco: a fila "A separar", os materiais de uma OS com o saldo
@@ -130,6 +130,8 @@ export interface SeparacaoDaOs {
   os: { id: string; numero: string; chamadoNumero: string | null; status: string; descricao: string; previsaoConclusao: string | null; cliente: string; unidade: string | null };
   materiais: MaterialSeparacaoTela[];
   resumo: ReturnType<typeof resumoSeparacao>;
+  /** QA-38: produtos do catálogo nos itens da OS, fora de um serviço (não entram na separação) */
+  produtosFora: ProdutoForaDaSeparacao[];
 }
 
 /** null = OS não é da empresa (a rota responde 404). */
@@ -140,10 +142,18 @@ export async function separacaoDaOs(empresaId: string, osId: string): Promise<Se
   });
   if (!os) return null;
   const cancelada = os.status === "CANCELADA";
-  const materiais = (await prisma.osMaterial.findMany({ where: { ordemServicoId: osId, quantidade: { gt: 0 } }, select: SELECT_MATERIAL })).sort(ordemMaterial).map((m) => materialParaTela(m, cancelada));
+  const [linhas, produtos] = await Promise.all([
+    prisma.osMaterial.findMany({ where: { ordemServicoId: osId, quantidade: { gt: 0 } }, select: SELECT_MATERIAL }),
+    prisma.osItemOrcamento.findMany({
+      where: { ordemServicoId: osId, tipo: "PRODUTO", produtoId: { not: null }, materialId: null, materialCampoId: null },
+      orderBy: [{ ordem: "asc" }, { id: "asc" }],
+      select: { id: true, tipo: true, produtoId: true, materialId: true, materialCampoId: true, descricao: true, quantidade: true, produto: { select: { controlaEstoque: true, unidade: true } } },
+    }),
+  ]);
+  const materiais = linhas.sort(ordemMaterial).map((m) => materialParaTela(m, cancelada));
   return {
     os: { id: os.id, numero: os.numero, chamadoNumero: os.chamadoNumero, status: os.status, descricao: os.descricao, previsaoConclusao: os.previsaoConclusao?.toISOString() ?? null, cliente: os.cliente.nomeFantasia || os.cliente.nome, unidade: os.unidade?.nome ?? null },
-    materiais, resumo: resumoSeparacao(materiais, cancelada),
+    materiais, resumo: resumoSeparacao(materiais, cancelada), produtosFora: produtosForaDaSeparacao(produtos),
   };
 }
 
