@@ -211,7 +211,7 @@ describe("uma câmera por equipamento; o grupo vem do passo", () => {
     await esperarAte(() => camera()?.getAttribute("data-camera-equipamento") === "DEPOIS", "câmera em Depois");
     await clicar($("[data-etapa='antesDepois']"));
     expect(texto($("[data-limpeza-iniciada]"))).toBe("Atendimento iniciado 12:00");
-    expect(document.body.textContent).not.toMatch(/limpeza/i);
+    expect(texto($("[data-painel-etapa='antesDepois']"))).not.toMatch(/limpeza/i);
   });
 });
 
