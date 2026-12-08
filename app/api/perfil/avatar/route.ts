@@ -2,7 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
-import { validarFoto } from "@/lib/anexos-server";
+import { respostaFoto, validarFoto } from "@/lib/anexos-server";
+import { fotoDoUsuario } from "@/lib/usuario/foto-server";
+
+/**
+ * A foto do próprio usuário logado, como imagem (menu lateral e cabeçalho): a do perfil ou, sem ela, a da ficha do
+ * colaborador com o mesmo e-mail (lib/usuario/foto-server). Só a da própria sessão; o tipo sai dos bytes.
+ */
+export async function GET() {
+  const session = await auth();
+  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  return respostaFoto(await fotoDoUsuario(session.user!.empresaId, session.user!.id));
+}
 
 // Recebe a imagem como data URL (jpg/png). O client já redimensiona p/ ~256px,
 // então o payload é pequeno; ainda assim limitamos por segurança (~700 KB base64).

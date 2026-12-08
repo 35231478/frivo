@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { posicaoFlutuante } from "@/lib/ui/flutuante";
 import { CAMADA, valorCamada, type Camada } from "@/lib/ui/camadas";
-import { chaveMenuLateral, estadoMenu, lerPreferenciaMenu, preferenciaDoClique } from "@/lib/layout/menu-lateral";
+import { chaveMenuLateral, estadoMenu, lerPreferenciaMenu, preferenciaDoClique, estadoMenuDoPainel, fixacaoDoClique, lerFixacaoMenu, ESPERA_ABRIR_MENU, ESPERA_FECHAR_MENU, FIXACAO_PADRAO, fixacaoDoCookie, valorCookieMenu } from "@/lib/layout/menu-lateral";
 import { devePerguntar, JANELA_DO_ENVIO_MS, linkSaiDaTela } from "@/lib/ui/sair-sem-salvar";
 import { buscarCep, consultarCep, enderecoDoCep, TEMPO_MAX_CEP_MS } from "@/lib/cep";
 import { FILTRO_SEM_AGENDAMENTO, whereOrdens, whereSemAgendamento } from "@/lib/listas/filtros";
@@ -96,8 +96,49 @@ describe("3. menu lateral", () => {
     expect(lerPreferenciaMenu(null, "0")).toBe("aberto");
     expect(lerPreferenciaMenu("lixo", null)).toBeNull();
     const s = ler("components/layout/sidebar.tsx");
-    expect(s).toContain("localStorage.setItem(chaveMenuLateral(usuario.id), nova)");
-    expect(s).toContain("onMouseEnter={variant === \"desktop\" ? () => setHover(true) : undefined}");
+    expect(s).toContain("localStorage.setItem(chaveMenuLateral(usuarioId), fixacao)");
+    expect(s).toContain("guardarFixacao(usuario.id, nova, true)");
+    expect(s).toContain("onMouseEnter={variant === \"desktop\" ? () => hoverDepois(true) : undefined}");
+  });
+});
+
+describe("3b. menu lateral do painel (anotação do Edione, 07/12): abre com o mouse, o botão fixa", () => {
+  it("solto: só ícones, e abre por cima enquanto o mouse (ou o teclado) está nele — em qualquer largura", () => {
+    expect(estadoMenuDoPainel({ fixacao: "solto", hover: false })).toEqual({ recolhido: true, expandidoPorHover: false });
+    expect(estadoMenuDoPainel({ fixacao: "solto", hover: true })).toEqual({ recolhido: true, expandidoPorHover: true });
+  });
+  it("fixo: sempre aberto, o mouse não muda nada", () => {
+    expect(estadoMenuDoPainel({ fixacao: "fixo", hover: false })).toEqual({ recolhido: false, expandidoPorHover: false });
+    expect(estadoMenuDoPainel({ fixacao: "fixo", hover: true })).toEqual({ recolhido: false, expandidoPorHover: false });
+  });
+  it("o botão alterna fixo ↔ solto", () => {
+    expect(fixacaoDoClique("solto")).toBe("fixo");
+    expect(fixacaoDoClique("fixo")).toBe("solto");
+  });
+  it("a escolha guardada continua valendo: quem tinha fixado aberto segue fixo; quem fechou fica solto; quem nunca escolheu, o padrão (solto)", () => {
+    expect(lerFixacaoMenu("aberto")).toBe("fixo");
+    expect(lerFixacaoMenu("fixo")).toBe("fixo");
+    expect(lerFixacaoMenu("fechado")).toBe("solto");
+    expect(lerFixacaoMenu(null)).toBeNull();
+    expect(lerFixacaoMenu("lixo")).toBeNull();
+    expect(lerFixacaoMenu(null, "0")).toBe("fixo");
+    expect(lerFixacaoMenu(null, "1")).toBe("solto");
+    expect(FIXACAO_PADRAO).toBe("solto");
+  });
+  it("o cookie (só para o servidor desenhar o menu certo ao carregar): vale só para quem o gravou", () => {
+    expect(fixacaoDoCookie(valorCookieMenu("u1", "fixo"), "u1")).toBe("fixo");
+    expect(fixacaoDoCookie(valorCookieMenu("u1", "fixo"), "u2")).toBe("solto");
+    expect(fixacaoDoCookie(undefined, "u1")).toBe("solto");
+    expect(fixacaoDoCookie("u1:lixo", "u1")).toBe("solto");
+    expect(ler("app/(dashboard)/layout.tsx")).toContain("fixacaoInicial={fixacaoDoCookie((await cookies()).get(COOKIE_MENU_LATERAL)?.value, session.user.id)}");
+  });
+  it("a tela: espera um instante para abrir e fechar, abre pelo teclado, e o botão redondo fica na borda", () => {
+    expect(ESPERA_ABRIR_MENU).toBeGreaterThan(0);
+    expect(ESPERA_FECHAR_MENU).toBeGreaterThan(ESPERA_ABRIR_MENU);
+    const s = ler("components/layout/sidebar.tsx");
+    expect(s).toContain("onFocus={variant === \"desktop\" ? () => hoverDepois(true) : undefined}");
+    expect(s).toMatch(/data-alternar-menu[\s\S]{0,40}className="absolute -right-3/);
+    expect(s).not.toMatch(/PanelLeft(Open|Close)/);
   });
 });
 

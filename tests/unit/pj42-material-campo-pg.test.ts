@@ -251,7 +251,7 @@ describe.skipIf(!URL_PG)("PJ4.2 — material de campo nas OS de contrato (Postgr
 
     const r = await gerar(ct);
     const ls = await linhas((r as any).medicao.id);
-    expect(ls.filter((l: any) => l.ordemServicoId === os1.osId).map((l: any) => [l.tipo, l.descricao])).toEqual([["SERVICO", `OS ${os1.numero} — Limpeza de evaporadora`]]);
+    expect(ls.filter((l: any) => l.ordemServicoId === os1.osId).map((l: any) => [l.tipo, l.descricao])).toEqual([["SERVICO", `${os1.numero} — Limpeza de evaporadora`]]);
     expect(ls.filter((l: any) => l.osItemId).map((l: any) => [l.tipo, l.osItemId, Number(l.valorTotal)])).toEqual([["PRODUTO", iA.id, 60]]);
     expect(ls.some((l: any) => l.descricao.includes("Capacitor") && l.tipo === "SERVICO")).toBe(false);
     const prox = await gerar(ct, M1);

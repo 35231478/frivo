@@ -22,6 +22,7 @@ import {
   planoDeGeracao, planoReagendar, type DiasDaObra, type EtapaParaGerar, type OsExistente, type OsPlanejada,
 } from "@/lib/projetos/geracao";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, validarVinculosEtapa, type QuemFez } from "@/lib/projetos/servidor";
+import { rotuloEquipe } from "@/lib/atividade-equipe";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -320,7 +321,7 @@ export async function osDaObra(empresaId: string, projetoId: string, agora = new
       vinculoId: l.id, origem: l.origem as "GERADA" | "VINCULADA", osId: os.id, numero: os.numero, status: os.status, dia,
       etapaId: l.etapaId, etapa: l.etapa?.nome ?? null, quantidadePrevista: l.etapa?.quantidadePrevista === null || l.etapa?.quantidadePrevista === undefined ? null : Number(l.etapa.quantidadePrevista),
       unidadeQuantidade: l.etapa?.unidadeQuantidade ?? null, quantidadeExecutada: l.quantidadeExecutada === null ? null : Number(l.quantidadeExecutada),
-      executor: a?.tecnico?.nome ?? (a?.equipe ? `Equipe ${a.equipe.nome}` : null), atrasada: atrasadas.has(os.id), futura: !!dia && dia >= hoje,
+      executor: a?.tecnico?.nome ?? (a?.equipe ? rotuloEquipe(a.equipe.nome) : null), atrasada: atrasadas.has(os.id), futura: !!dia && dia >= hoje,
     };
   }).sort((x, y) => (x.dia ?? "9999").localeCompare(y.dia ?? "9999") || x.numero.localeCompare(y.numero));
 }

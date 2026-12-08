@@ -25,6 +25,7 @@ import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { GavetaOsCalendario, diaDoCartao } from "@/components/calendario/gaveta-os";
 import { ROTULO_SEM_HORARIO, textoDaHora } from "@/lib/calendario/grid";
+import { rotuloEquipe } from "@/lib/atividade-equipe";
 
 export interface CardOs {
   /** Chave única do card (OS + dia): uma OS com visitas em dias diferentes gera um card por dia. */
@@ -608,7 +609,7 @@ function EquipeCard({ card }: { card: CardOs }) {
     <div className="pt-1.5 border-t border-surface-border space-y-1.5" data-equipe-card>
       {card.equipeNome && (
         <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: card.equipeCor ?? acento.DEFAULT }} />Equipe {card.equipeNome}
+          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: card.equipeCor ?? acento.DEFAULT }} />{rotuloEquipe(card.equipeNome)}
         </p>
       )}
       <ul className="space-y-1">
@@ -716,7 +717,7 @@ function ModalDia({
                     {card.unidade ? ` · ${card.unidade}` : ""}
                     {card.obra ? ` · ${card.obra}` : ""}
                     {card.atrasada ? " · Atrasada" : ""}
-                    {card.equipeNome ? ` · Equipe ${card.equipeNome}` : ""}
+                    {card.equipeNome ? ` · ${rotuloEquipe(card.equipeNome)}` : ""}
                   </span>
                 </span>
                 <AvataresCard card={card} size={28} />

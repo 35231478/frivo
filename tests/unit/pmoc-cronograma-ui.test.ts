@@ -166,13 +166,14 @@ describe("aba Cronograma: o item", () => {
   it("PMOC B-1 — 'Quem executa' no item: por padrão, o do plano (pelo nome); os técnicos vêm com competência no tipo de OS; a troca vai ao servidor", async () => {
     respostas[`GET ${URL_CRON}`].corpo = tela({ executorPlano: "Rita Campos (fictícia)" });
     respostas["GET /api/tecnicos?tipoOsId=to1"] = { status: 200, corpo: [{ id: "tLia", nome: "Lia Souza (fictícia)" }] };
-    respostas["GET /api/equipes?resumo=1"] = { status: 200, corpo: [{ id: "eqNorte", nome: "Norte" }] };
+    respostas["GET /api/equipes?resumo=1&tipoOsId=to1"] = { status: 200, corpo: [{ id: "eqNorte", nome: "Norte" }] };
     respostas[`PUT ${URL_CRON}/i1`] = { status: 200, corpo: { cronograma: tela(), gerado: null } };
     await abrirAba();
     await clicar($("[data-item-linha='i1'] button[title='Editar item'], [data-editar-item='i1'], button[aria-label='Editar item']"));
     const campo = $("select[aria-label='Quem executa']") as HTMLSelectElement;
     expect([...campo.querySelectorAll("option")].map((o) => [o.value, o.textContent])).toEqual([["", "O do plano (Rita Campos (fictícia))"], ["t:tLia", "Lia Souza (fictícia)"], ["e:eqNorte", "Equipe Norte"]]);
     expect(pedidos.some((p) => p.url === "/api/tecnicos?tipoOsId=to1")).toBe(true); // só os com competência no tipo do item
+    expect(pedidos.some((p) => p.url === "/api/equipes?resumo=1&tipoOsId=to1")).toBe(true); // QA-35: as equipes também
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(campo, "e:eqNorte"); campo.dispatchEvent(new Event("change", { bubbles: true })); });
     await esperar();
     await clicar($("[data-salvar-item]"));

@@ -13,7 +13,8 @@ import { Dica } from "@/components/ui/dica";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
 import { ROTULO_ETAPA, ROTULO_SITUACAO } from "@/lib/faturamento/rotina-contratos";
-import type { LinhaFaturamentoContrato, ResumoFaturamentoContratos } from "@/lib/faturamento/painel-contratos-server";
+import type { ContratoManualDoMes, LinhaFaturamentoContrato, ResumoFaturamentoContratos } from "@/lib/faturamento/painel-contratos-server";
+import { GerarMedicoesMes } from "@/components/medicao/gerar-medicoes-mes";
 
 const TOM_SITUACAO: Record<string, TomStatus> = {
   PENDENTE: "previsto", AGUARDANDO: "atencao", PENDENCIA: "atrasado", FALHA: "atrasado-solido", CONCLUIDA: "ok", CANCELADA: "previsto",
@@ -87,8 +88,55 @@ function BotaoTentar({ id, ocupado, onTentar }: { id: string; ocupado: boolean; 
  * "Faturamento de contratos": uma linha por contrato com faturamento automático no mês escolhido —
  * em que etapa está, a medição, a NF, o boleto e o erro (com "Tentar de novo").
  */
-export function FaturamentoContratosView({ periodo, linhas, resumo, soAtencao }: {
+/**
+ * QA-40: os contratos sem faturamento automático que cobram no mês, com o que já os cobra (medição ou conta) ou
+ * "Falta gerar" — e o "Gerar medições do mês" já no mês da tela.
+ */
+function ContratosManuais({ manuais, competencia }: { manuais: ContratoManualDoMes[]; competencia: { ano: number; mes: number } }) {
+  const faltam = manuais.filter((m) => !m.medicao && !m.conta).length;
+  return (
+    <section className="card" data-contratos-manuais>
+      <div className="flex items-center justify-between gap-3 flex-wrap px-4 py-3 border-b border-surface-border">
+        <h2 className="text-sm font-semibold text-ink inline-flex items-center gap-1">
+          Sem faturamento automático
+          <Dica rotulo="Sem faturamento automático" texto="Estes contratos são cobrados pelo “Gerar medições do mês”: uma medição por cliente, com os contratos dele." />
+        </h2>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-ink-muted" data-faltam-gerar>
+            {faltam === 0 ? "Todos já cobrados" : faltam === 1 ? "1 falta gerar" : `${faltam} faltam gerar`}
+          </span>
+          <div className="relative"><GerarMedicoesMes competencia={competencia} /></div>
+        </div>
+      </div>
+      <ul className="divide-y divide-surface-border">
+        {manuais.map((m) => (
+          <li key={m.contratoId} className="px-4 py-2.5 flex items-center justify-between gap-3 text-sm" data-contrato-manual={m.contratoId}>
+            <span className="min-w-0">
+              <span className="block font-medium text-ink truncate">{m.cliente}</span>
+              <Link href={`/contratos/${m.contratoId}`} className="text-[11px] text-ink-subtle hover:underline">{m.contratoNumero}</Link>
+            </span>
+            <span className="flex items-center gap-3 shrink-0">
+              <span className="font-semibold text-ink tabular-nums">{formatarMoeda(m.valor)}</span>
+              {m.medicao ? (
+                <Link href={`/financeiro/medicoes/${m.medicao.id}`} className="text-xs text-acento hover:underline" data-manual-medicao={m.medicao.id}>
+                  {m.medicao.numero} · {LABELS_STATUS_MEDICAO[m.medicao.status] ?? m.medicao.status}
+                </Link>
+              ) : m.conta ? (
+                <Link href={hrefConta(m.conta.id)} className="text-xs text-acento hover:underline" data-manual-conta={m.conta.id}>Já cobrado: {m.conta.numero}</Link>
+              ) : (
+                <StatusPill tom="atencao" tamanho="sm" data-falta-gerar>Falta gerar</StatusPill>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = [], competencia, soAtencao }: {
   periodo: PeriodoTela; linhas: LinhaFaturamentoContrato[]; resumo: ResumoFaturamentoContratos; soAtencao: boolean;
+  manuais?: ContratoManualDoMes[]; competencia?: { ano: number; mes: number };
 }) {
   const { navegar } = useListagemUrl({ chave: "faturamento-contratos", qAtual: "" });
   const router = useRouter();
@@ -115,7 +163,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, soAtencao }:
         <div className="flex items-center gap-3">
           <div className="p-2 bg-surface-alt rounded-lg"><CalendarClock className="w-5 h-5 text-ink-muted" /></div>
           <h1 className="page-title">Faturamento de contratos</h1>
-          <Dica rotulo="Faturamento de contratos" texto="Os contratos com “Faturamento automático” ligado. Todo dia de manhã a rotina cria a medição no dia de faturamento e segue para a aprovação. Se algo falhar, ela tenta de novo nos 2 dias seguintes e depois avisa no sino." />
+          <Dica rotulo="Faturamento de contratos" texto="Os contratos com “Faturamento automático” ligado. Todo dia de manhã a rotina cria a medição no dia de faturamento e segue para a aprovação. Se algo falhar, ela tenta de novo nos 2 dias seguintes e depois avisa no sino. Os contratos sem faturamento automático aparecem no fim, para gerar pelo “Gerar medições do mês”." />
         </div>
         <Link href="/financeiro/medicoes" className="btn-secondary" data-ver-medicoes>Ver medições</Link>
       </div>
@@ -131,7 +179,8 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, soAtencao }:
           ativo={soAtencao} onClick={() => navegar({ atencao: soAtencao ? null : "1" })} />
       </GradeCards>}
 
-      {visiveis.length === 0 ? (
+      {/* Sem automático, mas com contratos manuais no mês: a lista deles basta (sem o vazio acima dela) */}
+      {visiveis.length === 0 && !soAtencao && manuais.length > 0 ? null : visiveis.length === 0 ? (
         <div className="card flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
           <CalendarClock className="w-6 h-6 text-ink-subtle" />
           <p className="text-sm font-medium text-ink inline-flex items-center gap-1">
@@ -211,6 +260,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, soAtencao }:
           />
         </section>
       )}
+      {!soAtencao && manuais.length > 0 && competencia && <ContratosManuais manuais={manuais} competencia={competencia} />}
     </div>
   );
 }
