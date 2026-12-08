@@ -106,18 +106,41 @@ corrigir equipamento em campo hoje. O arquivo do g4 ainda os mostra como CORRIGE
 
 ## Velocidade (medida no build de produção)
 
-| Medida | Hoje |
-|---|---|
-| Primeira carga de JS da rota `/tecnico` | 514 kB (gzip), dos quais 169 kB são do próprio app num pedaço só (606 kB sem gzip) |
-| O que entra sempre, mesmo sem usar | todas as vistas (Chat, Despesas, Perfil, Desempenho, O que levar, ficha), câmera rápida, conferência, leitor de etiqueta, cadastro em campo, primeiro acesso e o leitor de QR (jsQR, cerca de 45 kB) |
-| JS baixado por tela (medido na demo) | Meu dia de 620 a 660 kB; OS de 607 a 782 kB; equipamento de 610 a 800 kB |
-| Pedidos repetidos na abertura | `/api/push/chave` 2x (5x em Avisos); `/api/tecnico/meu-dia` 2x (3x com o porteiro); `/api/tecnico/conversas/novidades` de 2 a 4x por tela (três escutas separadas); `/api/tecnico/despesas` 2x |
-| Volta ao app | baixa de novo o retrato de todas as OS e o catálogo, sem olhar se o aparelho já tem o recente |
-| Imagens | miniaturas de 80 px baixam a foto inteira (a rota já tem a versão mini); `<img>` sem `loading="lazy"` |
+Medido em 08/12 na demo, com o mesmo cenário antes (master `f56161da`) e depois (PR de velocidade). O JS por tela é a
+soma, em gzip, de todo arquivo de script que a tela baixa ao abrir direto pelo endereço, com o service worker desligado
+na medição, para nada vir do cache.
 
-Carregar uma vista só quando ela abre não quebra o uso sem sinal. O app instalado já guarda todos os pedaços do build
-(o service worker pré-carrega 139 dos 150 arquivos de `_next/static/chunks`), então uma vista aberta pela primeira vez
-sem sinal também abre.
+| Medida | Antes | Depois |
+|---|---|---|
+| Rota `/tecnico` no build (próprio da página / primeira carga) | 184 kB / 521 kB | 99,9 kB / 343 kB |
+| JS do Meu dia | 517 kB | 342 kB (-34%) |
+| JS da OS e do equipamento | 517 kB | 484 kB (-6%) |
+| JS do Chat | 517 kB | 418 kB (-19%) |
+| JS das Despesas | 517 kB | 342 kB (-34%) |
+| Pedidos ao abrir o Meu dia | `meu-dia` 2x | `meu-dia` 1x |
+| Pedidos ao abrir as Despesas | `despesas` 2x | `despesas` 1x |
+| Pedidos ao voltar ao app | 7: o dia, o catálogo, as 4 OS do dia e a chave de push | 2: o dia e a chave de push |
+| Pedidos na volta ao app, contando a abertura | 21 | 15 |
+| Miniaturas de foto | a foto inteira, sem `lazy` | a versão pequena (`?tam=mini`), com tamanho e `lazy` |
+
+**O que mudou:**
+
+- **Só ao abrir:** a OS, o Chat, o Perfil e o Desempenho (g1-09); dentro da OS, a câmera rápida, a conferência e o
+  leitor de etiqueta; a câmera das fotos do veículo, o leitor de QR do Meu dia e o teste de câmera do primeiro acesso
+  (g2-71).
+- **Pedidos iguais em curso viram um só** (g1-06): o guia, o Meu dia e o porteiro pediam o dia ao mesmo tempo.
+- **Volta ao app** (g1-07): a OS guardada há menos de 10 minutos não é baixada de novo (abrir a OS continua buscando a
+  cópia nova), e o catálogo de materiais é baixado uma vez por dia (a tela de materiais busca o atual quando abre).
+- **Servidor** (g1-08, g2-73): a página do app e o retrato da OS fazem as leituras independentes ao mesmo tempo.
+- **Despesas** (g4-26): a lista é buscada ao abrir e de novo só quando uma despesa sobe, não a cada mudança da fila.
+- **"Ler etiqueta" da condensadora** (g3-27): a foto só é lida, sem a redução e a marca d'água que eram jogadas fora.
+
+**O que ainda pesa e depende de pedido:** a biblioteca de QR (jsQR, 127 kB sem gzip) ainda entra na OS e no Chat,
+porque a câmera importa `lib/qr/leitor.ts`, que a traz no topo (R1). A chave de push sai 2 a 3 vezes por abertura (R2).
+
+Carregar uma parte só quando ela abre não quebra o uso sem sinal: o app instalado guarda todos os arquivos do build (o
+service worker pré-carrega os pedaços de `_next/static/chunks`), então uma tela aberta pela primeira vez sem sinal
+também abre.
 
 ## Pedidos para as outras sessões
 
