@@ -100,8 +100,9 @@ export function mesmoTexto(a: string | null | undefined, b: string | null | unde
  */
 export const ESTADO_NAO_CONCLUIDA = { tom: "neutra", rotulo: "Não concluída", pulsa: false } as const;
 
-export function TopoOs({ r, x, agora, registrar, previa, acoes }: {
-  r: RetratoAtividade; x: ExecucaoTela; agora: number; registrar: Registrar; previa: boolean;
+export function TopoOs({ r, x, agora, previa, acoes }: {
+  /** `registrar` ficou sem uso no topo (P-09: o "Comentários" abre o Chat, que grava pela fila dele) */
+  r: RetratoAtividade; x: ExecucaoTela; agora: number; registrar?: Registrar; previa: boolean;
   /** A18: a câmera rápida e o "Mais ações" na barra fina (o rodapé fica com o botão principal na largura toda) */
   acoes?: React.ReactNode;
 }) {
@@ -129,7 +130,7 @@ export function TopoOs({ r, x, agora, registrar, previa, acoes }: {
   return (
     <header className="-mx-4 -mt-4 px-4 pt-3 pb-3 bg-white border-b border-surface-border space-y-2" data-topo-os>
       <BarraInterna voltar={{ rotulo: "Meu dia", onClick: () => voltarPara({ ver: "dia" }) }} titulo={tituloDaBarra(id.tipo, c.osNumero)} data-voltar-os
-        direita={<>{acoes}<BotaoComentarios x={x} registrar={registrar} className="w-11 h-11" /></>} />
+        direita={<>{acoes}<BotaoComentarios x={x} className="w-11 h-11" /></>} />
       <div className="flex items-start gap-1">
         {/* A18: a cor do tipo de OS é a barra fina ao lado da identidade (não mais o ponto) */}
         <div className="min-w-0 flex-1 flex gap-3">

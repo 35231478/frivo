@@ -314,7 +314,7 @@ function Conteudo({ vista, perfilInicial, erroChecklist, pendentesChecklist, dis
     case "equipamento": return <VistaFichaEquipamento key={vista.q} valor={vista.q} />;
     case "despesas": return <VistaDespesas />;
     case "levar": return <VistaOQueLevar key={vista.dia ?? "hoje"} dia={vista.dia} />;
-    case "chat": return <VistaChat key={vista.c ?? ""} c={vista.c} a={vista.a} />;
+    case "chat": return <VistaChat key={`${vista.c ?? ""}${vista.daOs ? "|os" : ""}`} c={vista.c} a={vista.a} daOs={vista.daOs} />;
     default: return <MeuDia />;
   }
 }

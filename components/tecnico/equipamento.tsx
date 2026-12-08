@@ -428,7 +428,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           <button type="button" onClick={() => setMenu(true)} aria-label="Mais ações do equipamento" title="Mais ações" data-mais-acoes-equipamento className={cn(ICONE_BARRA, "text-ink")}>
             <MoreHorizontal className="w-6 h-6" aria-hidden />
           </button>
-          <BotaoComentarios x={x} registrar={registrar} className="w-11 h-11" />
+          <BotaoComentarios x={x} className="w-11 h-11" />
         </>} />
       {/* O topo sem cartão (docs/padrao-visual-app-tecnico.md, "Equipamento (PR D)"): o nome, a TAG e o ambiente na
           frente (vocabulário do ofício), cada dado no seu espaço (sem "·"); garantia e comissão em texto */}
