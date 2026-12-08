@@ -377,8 +377,8 @@ trabalhar. O que pede componente compartilhado virou pedido (R1 a R15); o que mu
 | 35231478/frivo#477 | Equipamento | g3 (CORRIGE) |
 | 35231478/frivo#476 | Chat, despesas, perfil e fila | g4 (CORRIGE) |
 | 35231478/frivo#499, 35231478/frivo#501 | Defeitos da sessão QA para o app | QA-01, 02, 07, 14, 15, 16, 21, 22; g2-01, g2-02 |
-| Velocidade (este PR) | Vistas e câmeras carregadas só ao abrir, pedidos iguais juntados, volta ao app sem rebaixar tudo, consultas do servidor juntas, miniaturas | g1-06 a 09, g2-67, g2-71 a 73, g3-27, g3-45, g4-14, g4-26 |
-| Restos | Faixa de andamento neutra na OS, Ditar como ícone, "Falar com quem atendeu" escondido quando foi o próprio técnico, obturador único | g1-02, g2-47, g2-59, g3-47 |
+| 35231478/frivo#507 | Vistas e câmeras carregadas só ao abrir, pedidos iguais juntados, volta ao app sem rebaixar tudo, consultas do servidor juntas, miniaturas | g1-06 a 09, g2-67, g2-71 a 73, g3-27, g3-45, g4-14, g4-26 |
+| 35231478/frivo#509 | Faixa de andamento neutra na OS, Ditar como ícone, "Falar com quem atendeu" escondido quando foi o próprio técnico, obturador único | g1-02, g2-47, g2-59, g3-47 |
 
 **Fora do app, como pedido:** g1-05 (R2) e g3-46 (R1).
 **Já resolvido antes:** g1-23 (o ramo morto do indicador saiu no g4-34) e g2-72 (as escutas de novidades do chat
