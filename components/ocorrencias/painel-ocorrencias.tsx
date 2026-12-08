@@ -11,6 +11,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { InputDataHora, MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
+import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
@@ -383,6 +384,7 @@ function ModalDispensar({ ids, aoFechar, aoMudar }: { ids: string[]; aoFechar: (
 function ModalCorretiva({ linhas, aoFechar, aoMudar }: { linhas: LinhaPainel[]; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void> }) {
   const [execucao, setExecucao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
   const [agendarPara, setAgendarPara] = useState("");
+  const horaPadrao = useHoraPadraoAgenda();
   const [horaRuim, setHoraRuim] = useState<string | null>(null);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
   const [erro, setErro] = useState("");
@@ -416,7 +418,7 @@ function ModalCorretiva({ linhas, aoFechar, aoMudar }: { linhas: LinhaPainel[]; 
             onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro(""); } }} erro={faltaExecutor} />
         </FormField>
         <FormField label="Agendar para" dica="Opcional. Data e hora da primeira atividade.">
-          <InputDataHora aria-label="Agendar para" value={agendarPara} onChange={setAgendarPara}
+          <InputDataHora aria-label="Agendar para" value={agendarPara} onChange={setAgendarPara} horaPadrao={horaPadrao}
             onProblema={(p) => { setHoraRuim(p); if (!p) setErro((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
         </FormField>
         {erro && <p role="alert" className="text-sm font-medium text-atrasado">{erro}</p>}

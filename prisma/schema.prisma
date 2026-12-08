@@ -731,6 +731,11 @@ model Configuracao {
   telaInicialEscritorio String @default("calendario") @map("tela_inicial_escritorio")
   telaInicialCampo      String @default("meu-dia") @map("tela_inicial_campo")
 
+  /// Agenda (anotação do Edione, 07/12): agendar exige horário; o campo da hora já vem com este (HH:mm de Brasília),
+  /// e a pessoa troca. Padrão de fábrica 08:00 (lib/calendario/hora-padrao). As OS antigas sem horário ficam no
+  /// grupo "A definir horário" do calendário (nada é regravado).
+  agendaHoraPadrao String @default("08:00") @map("agenda_hora_padrao")
+
   // Regras de cadastro
   clienteExigirUnidade   Boolean @default(false) @map("cliente_exigir_unidade")
   clienteExigirDocumento Boolean @default(true) @map("cliente_exigir_documento")
