@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Dica } from "@/components/ui/dica";
 import { DatabaseBackup, Download } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
@@ -106,7 +107,7 @@ export function ExportarDadosClient({ inicial }: { inicial: ExportacaoLinha[] })
           <Download className="w-4 h-4" aria-hidden /> Baixar tudo (.zip)
         </a>
         <div className="border-t border-surface-linha pt-3">
-          <p className="text-xs text-ink-muted mb-2">Empresa com muito histórico: baixar por parte.</p>
+          <p className="text-xs font-semibold text-ink-muted mb-2 flex items-center gap-1">Por parte <Dica texto="Para empresa com muito histórico, baixar uma parte de cada vez é mais rápido." rotulo="Baixar por parte" /></p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {PARTES.map((p) => (
               <a

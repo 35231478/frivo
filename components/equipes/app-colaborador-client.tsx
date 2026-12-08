@@ -304,13 +304,12 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
 
       {/* ========== Notificações no celular (definidas pela gestão) ========== */}
       <section className="bg-white rounded-card border border-surface-border p-4 sm:p-6" data-secao-notificacoes>
-        <div className="flex items-center gap-2 mb-1">
+        <div className="flex items-center gap-2 mb-3">
           <BellRing className="w-5 h-5 text-frivo-600" aria-hidden />
           <h2 className="text-lg font-semibold text-ink flex items-center gap-1.5">Notificações no celular
             <Dica rotulo="Notificações no celular" texto="Obrigatório: o colaborador vê ligado e travado (“Definido pela empresa”). Opcional: ele escolhe. Desligado: o aviso não existe para ninguém. Quem não recebe um obrigatório (nunca ativou, negou a permissão) aparece em Pendências e na ficha; o app mostra como ativar. Nada trava o trabalho." />
           </h2>
         </div>
-        <p className="text-sm text-ink-muted mb-3">Quem define os avisos do app é a empresa.</p>
         <ul className="divide-y divide-surface-border">
           {TIPOS_DO_APP.map((t) => (
             <li key={t} className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2" data-regra-aviso={t}>
