@@ -675,7 +675,7 @@ const srcFotoServico = (osId: string, f: FotoServicoTela) => f.local ?? `/api/or
  * T2 (5 e 20): a foto primeiro (câmera em sequência ou galeria, várias), entrando na hora como "Geral da OS"; a
  * classificação do lote depois, opcional (components/tecnico/fotos-os).
  */
-function FotosServico({ r, x, so, gerais, registrar }: { r: RetratoAtividade; x: ExecucaoTela; so: boolean; /** As fotos gerais (a câmera é a do rodapé) */ gerais: FotosGerais; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
+function FotosServico({ r, x, so, gerais, registrar }: { r: RetratoAtividade; x: ExecucaoTela; so: boolean; /** As fotos gerais (P-20: o "Tirar foto" da aba e a câmera da barra abrem a mesma câmera) */ gerais: FotosGerais; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
   const fotos = x.fotosServico ?? [];
   const nomeRef = (id: string | null) => {
     if (!id) return "Geral da OS";
