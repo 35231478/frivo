@@ -330,7 +330,8 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     try {
       await sync([toque("A_CAMINHO", a)]);
       expect(resend.enviados[0].subject).toBe("Clima Total — equipe a caminho");
-      expect(resend.enviados[0].html).toContain("Nossa equipe saiu para a OS OS-0042.");
+      // QA-17: "OS {{numero_os}}" com número que já traz "OS-" não sai dobrado
+      expect(resend.enviados[0].html).toContain("Nossa equipe saiu para a OS-0042.");
       await prisma.emailTemplate.update({ where: { empresaId_tipo: { empresaId: "e1", tipo: "TECNICO_A_CAMINHO" } }, data: { ativo: false } });
       const b = await atividade();
       const [r] = await sync([toque("A_CAMINHO", b)]);
