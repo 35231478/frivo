@@ -18,7 +18,7 @@ export interface DefTemplate {
 export const VARIAVEIS_DISPONIVEIS = [
   "cliente_nome", "cliente_cnpj", "valor", "vencimento", "dias_para_vencer", "dias_em_atraso",
   "descricao", "numero_os", "numero_orcamento", "numero_contrato",
-  "link_boleto", "link_documento", "link_orcamento",
+  "link_boleto", "linha_digitavel", "link_documento", "link_orcamento",
   "empresa_nome", "empresa_telefone", "empresa_email", "empresa_site",
   "mes_referencia", "data_aprovacao",
   "usuario_nome", "link_definir_senha", "validade_convite", "validade_link",
@@ -53,7 +53,7 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "ART_ESCRITORIO", nome: "Aviso da ART ao escritório", assunto: "ART {{art_numero}} — {{cliente_nome}}: {{mensagem_escritorio}}",
     corpo: "<p><strong>{{mensagem_escritorio}}</strong></p><p>ART <strong>{{art_numero}}</strong> (término {{art_termino}}) — {{cliente_nome}}.</p>{{dados_art}}" },
   { tipo: "BOLETO_EMITIDO", nome: "Boleto Emitido", assunto: "Boleto de {{descricao}} — vencimento {{vencimento}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>O boleto de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence em <strong>{{vencimento}}</strong>.</p><p>O boleto está no botão abaixo.</p>`,
+    corpo: `${SAUDACAO("cliente_nome")}<p>O boleto de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence em <strong>{{vencimento}}</strong>.</p><p>Linha digitável:</p><p style="font-family:monospace;word-break:break-all">{{linha_digitavel}}</p>`,
     botaoLabel: "Baixar boleto", botaoVar: "link_boleto" },
   { tipo: "LEMBRETE_VENCIMENTO", nome: "Lembrete de Vencimento", assunto: "Lembrete: cobrança vence {{prazo_vencimento}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence <strong>{{prazo_vencimento}}</strong> ({{vencimento}}).</p><p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,
@@ -141,6 +141,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "PORTAL_RECUPERACAO_SENHA", nome: "Nova senha do portal do cliente", assunto: "Nova senha do portal do cliente — {{empresa_nome}}",
     corpo: `${SAUDACAO("usuario_nome")}<p>Recebemos um pedido para criar uma nova senha do portal do cliente de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Se não foi você quem pediu, ignore este e-mail: a sua senha atual continua valendo.</p>`,
     botaoLabel: "Criar nova senha", botaoVar: "link_definir_senha" },
+  // CLI-07: o convite do PORTAL DO CLIENTE, mandado pela equipe ao liberar o acesso de um contato (lib/portal/recuperacao)
+  { tipo: "PORTAL_CONVITE", nome: "Convite do portal do cliente", assunto: "Acesso ao portal do cliente — {{empresa_nome}}",
+    corpo: `${SAUDACAO("usuario_nome")}<p>O acesso ao portal do cliente de <strong>{{empresa_nome}}</strong> está pronto. No portal ficam as ordens de serviço, os documentos e as faturas. Crie a sua senha pelo botão abaixo; o login é este e-mail.</p><p style="${APOIO}">O link vale por {{validade_convite}} e só pode ser usado uma vez. Se o prazo passar, use "Esqueci minha senha" na tela de entrada do portal. Se não esperava este convite, ignore este e-mail.</p>`,
+    botaoLabel: "Criar minha senha", botaoVar: "link_definir_senha" },
   // Compras: o Pedido de Compra (sem preços) vai ao contato do fornecedor para cotação
   { tipo: "PEDIDO_COMPRA", nome: "Pedido de Compra ao fornecedor", assunto: "Pedido de Compra {{numero_pedido}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("fornecedor_nome")}<p>Segue o Pedido de Compra <strong>{{numero_pedido}}</strong> para cotação{{prazo_necessario}}. Pedimos o preço, a validade da proposta e o prazo de entrega de cada item, em resposta a este e-mail.</p>`,

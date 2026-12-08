@@ -4,7 +4,8 @@ import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { cancelarBoletoInter } from "@/lib/inter-api";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
-import { emitirBoletoDaConta, ErroBoleto } from "@/lib/financeiro/boleto-server";
+import { alterarVencimentoDoBoleto, emitirBoletoDaConta, ErroBoleto } from "@/lib/financeiro/boleto-server";
+import { conferirBoletoDaConta } from "@/lib/financeiro/boleto-conferir-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -36,6 +37,24 @@ export async function POST(req: NextRequest, { params }: Params) {
   }
 }
 
+const vencimentoSchema = z.object({ vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vencimento inválido") });
+
+/** Muda o vencimento do boleto no banco, sem cancelar e emitir outro. */
+export async function PATCH(req: NextRequest, { params }: Params) {
+  const guard = await exigirPermissao("financeiro", "contasReceber");
+  if (guard.erro) return guard.resposta;
+  const { id } = await params;
+  const parsed = vencimentoSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) return NextResponse.json({ erro: "Vencimento inválido." }, { status: 400 });
+  try {
+    const conta = await alterarVencimentoDoBoleto(guard.session.user.empresaId, id, parsed.data.vencimento, guard.session.user.id);
+    return NextResponse.json(conta);
+  } catch (e) {
+    if (e instanceof ErroBoleto) return NextResponse.json({ erro: e.message }, { status: e.status });
+    return NextResponse.json({ erro: (e as Error)?.message ?? "Erro ao alterar o vencimento." }, { status: 502 });
+  }
+}
+
 export async function DELETE(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "contasReceber");
   if (guard.erro) return guard.resposta;
@@ -46,12 +65,18 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (!conta?.boletoId) return NextResponse.json({ erro: "Nenhum boleto para cancelar." }, { status: 400 });
   if (conta.boletoStatus === "PAGO") return NextResponse.json({ erro: "Boleto já pago não pode ser cancelado." }, { status: 400 });
 
+  if (conta.boletoStatus === "CANCELADO" || conta.boletoStatus === "VENCIDO") return NextResponse.json({ erro: "Este boleto já não vale no banco." }, { status: 400 });
+
   try {
     await cancelarBoletoInter(empresaId, conta.boletoId);
-    await prisma.contaReceber.update({ where: { id }, data: { boletoStatus: "CANCELADO" } });
-    await registrarEventoCR({ empresaId, contaReceberId: id, tipo: "BOLETO_CANCELADO", detalhe: "Banco Inter", usuarioId: guard.session.user.id });
-    return NextResponse.json({ ok: true });
   } catch (e: any) {
+    // O banco recusou: talvez já esteja pago, cancelado ou vencido lá. Confere e aplica o que o banco diz.
+    const r = await conferirBoletoDaConta(empresaId, id);
+    if (r.conferencia === "PAGO") return NextResponse.json({ erro: "O banco informa que este boleto já foi pago. A conta foi baixada." }, { status: 409 });
+    if (r.conferencia === "CANCELADO" || r.conferencia === "VENCIDO") return NextResponse.json({ ok: true, boletoStatus: r.conferencia });
     return NextResponse.json({ erro: e?.message ?? "Erro ao cancelar boleto." }, { status: 502 });
   }
+  await prisma.contaReceber.update({ where: { id }, data: { boletoStatus: "CANCELADO" } });
+  await registrarEventoCR({ empresaId, contaReceberId: id, tipo: "BOLETO_CANCELADO", detalhe: "Banco Inter", usuarioId: guard.session.user.id });
+  return NextResponse.json({ ok: true, boletoStatus: "CANCELADO" });
 }

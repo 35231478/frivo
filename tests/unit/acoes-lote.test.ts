@@ -32,7 +32,7 @@ describe("Contas a Receber — elegibilidade = regras da ação individual (cont
     expect(motivoLoteReceber("cancelar", cr({ valorRecebido: 300 }))).toBe("Já tem recebimento parcial: não pode ser cancelada.");
     // Boleto emitido: a baixa total pode; vencimento e cancelar não (o banco já tem o boleto)
     expect(motivoLoteReceber("baixar", cr({ boletoStatus: "EMITIDO" }))).toBeNull();
-    expect(motivoLoteReceber("vencimento", cr({ boletoStatus: "EMITIDO" }))).toBe("Boleto emitido: cancele o boleto para mudar.");
+    expect(motivoLoteReceber("vencimento", cr({ boletoStatus: "EMITIDO" }))).toBe("Boleto emitido: mude o vencimento na janela do boleto.");
     expect(motivoLoteReceber("cancelar", cr({ boletoStatus: "EMITIDO" }))).toBe("Cancele o boleto antes: o cliente ainda consegue pagá-lo.");
   });
   it("empurrar dias numa conta sem vencimento não dá (data única sim)", () => {

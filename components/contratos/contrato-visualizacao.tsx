@@ -5,6 +5,7 @@ import {
   History, MapPin, Paperclip, Pencil, Receipt, Repeat, StickyNote, Thermometer, Timer, TrendingUp,
 } from "lucide-react";
 import { FormSection } from "@/components/ui/form-field";
+import { AbrirArt } from "@/components/arts/abrir-art";
 import { StatusPill } from "@/components/ui/status-pill";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
@@ -329,7 +330,13 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
   );
 }
 
-function PainelRt({ contrato: c, art, veClientes }: ContratoVisualizacaoProps) {
+function PainelRt({ contrato: c, art, veClientes, podeEditar }: ContratoVisualizacaoProps) {
+  // Anotação do Edione (varredura operacional, PR 4): a ART se escolhe ou se cadastra na edição do contrato (aba RT)
+  const escolher = podeEditar && (
+    <Link href={`/contratos/${c.id}/editar?aba=rt`} className="text-sm font-medium text-acento hover:underline" data-escolher-art>
+      {art ? "Trocar a ART" : "Escolher ou cadastrar a ART"}
+    </Link>
+  );
   return (
     <>
       <Secao id="rt" titulo="Responsável técnico" icone={<HardHat className="w-3.5 h-3.5" />} linhas={[
@@ -340,18 +347,26 @@ function PainelRt({ contrato: c, art, veClientes }: ContratoVisualizacaoProps) {
       <FormSection title="ART" icon={<FileSignature className="w-3.5 h-3.5" />}>
         {art ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-art-contrato={art.id}>
+            {/* A ART abre na gaveta, sem sair do contrato (a mesma da tela de ARTs) */}
             {veClientes
-              ? <Link href={`/arts?art=${encodeURIComponent(art.id)}`} className="font-semibold text-acento hover:underline tabular-nums" data-link-art>ART {art.numero}</Link>
+              ? <AbrirArt artId={art.id} className="font-semibold text-acento hover:underline tabular-nums" data-link-art>ART {art.numero}</AbrirArt>
               : <span className="font-semibold text-ink tabular-nums">ART {art.numero}</span>}
             <StatusPill tom={art.tom} tamanho="sm">{art.situacao}</StatusPill>
             <span className="text-ink-muted">{art.detalhe}</span>
+            {escolher}
           </div>
         ) : c.artNumero ? (
-          <p className="text-sm text-ink" data-art-legado>
-            ART {c.artNumero} <span className="text-ink-muted">(digitado, sem cadastro{c.artVencimento ? ` · vence ${formatarData(c.artVencimento)}` : ""})</span>
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-sm text-ink" data-art-legado>
+              ART {c.artNumero} <span className="text-ink-muted">(digitado, sem cadastro{c.artVencimento ? ` · vence ${formatarData(c.artVencimento)}` : ""})</span>
+            </p>
+            {escolher}
+          </div>
         ) : (
-          <p className="text-sm text-ink-muted" data-sem-art>Nenhuma ART ligada a este contrato.</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-sm text-ink-muted" data-sem-art>Nenhuma ART ligada a este contrato.</p>
+            {escolher}
+          </div>
         )}
       </FormSection>
       <FormSection title="Contrato assinado e anexos" icon={<Paperclip className="w-3.5 h-3.5" />}>

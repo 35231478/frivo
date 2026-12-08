@@ -54,6 +54,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
       equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } },
       responsavel: { select: { id: true, nome: true } },
       criadoPor: { select: { id: true, nome: true } },
+      // QA-24: o contato do cliente que abriu o chamado ("Aberta por Júlia (portal)", lib/os/quem-abriu)
+      contatoOrigem: { select: { nome: true } },
       // Atraso justificado: quem marcou (o motivo e a data são colunas da própria OS)
       atrasoJustificadoPor: { select: { id: true, nome: true } },
       // Aceite do cliente: "concluída, aguardando confirmação" no cabeçalho e no que falta
