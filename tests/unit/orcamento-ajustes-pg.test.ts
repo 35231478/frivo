@@ -140,6 +140,8 @@ describe.skipIf(!URL_PG)("Orçamento: nome automático, condições e dados banc
     expect(h).toContain("data-condicoes-documento");
     expect(texto(h)).toContain("Prazo de execução dos serviços 5 dias úteis");
     expect(texto(h)).toContain("Forma de pagamento PIX à vista");
+    // DOC-51: a validade fica só no cabeçalho ("Válido até"), sem repetir em Condições
+    expect(texto(h)).not.toContain("Validade da proposta");
     expect(texto(h)).toContain("Banco Banco Inter (077) Agência 0001 Conta corrente 12345-6");
     expect(texto(h)).toContain("Titular Clima Total Ltda CNPJ 12.345.678/0001-90 Chave PIX 12.345.678/0001-90");
     // Duas colunas: conta à esquerda, favorecido à direita

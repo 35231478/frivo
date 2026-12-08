@@ -26,7 +26,7 @@ export function MobileBottomNav() {
   const itens = ITENS.filter((i) => pode(i.modulo));
 
   return (
-    <nav aria-label="Navegação principal" className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-surface-border safe-bottom">
+    <nav aria-label="Navegação principal" className="lg:hidden print:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-surface-border safe-bottom">
       <div className={cn("grid", itens.length === 4 ? "grid-cols-5" : itens.length === 3 ? "grid-cols-4" : itens.length === 2 ? "grid-cols-3" : "grid-cols-2")}>
         {itens.map(({ href, icone: Icone, label }) => {
           const ativo = pathname === href || pathname.startsWith(href + "/");

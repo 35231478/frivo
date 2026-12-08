@@ -29,6 +29,11 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
   const mostraBlocos = (ve("equipamentos") || ve("fotos")) && d.equipamentos.length > 0;
   const geralChecklist = ve("checklistGeral") ? d.geral.checklist : [];
   const geralFotos = ve("checklistGeral") && ve("fotos") ? d.geral.fotos : [];
+  // DOC-20: linha para assinar só de quem existe e ainda não assinou. Sem RT, sem a linha do RT;
+  // com aceite registrado ou aprovação assinada no relatório, sem a linha em branco do cliente.
+  const linhaRt = d.assinaturas.responsavel;
+  const clienteJaAssinou = !!d.aceite || d.assinaturas.coletadas.some((a) => a.rotulo === "Aprovação do cliente");
+  const linhaCliente = !clienteJaAssinou;
 
   return (
     <article className="bg-white text-ink text-sm" data-relatorio-os data-versao={versao}>
@@ -172,13 +177,15 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
         <section className="mt-5" data-secao="tempos">
           <Titulo icone={<CalendarClock className="w-3.5 h-3.5" />}>Horários e duração</Titulo>
           <table className="w-full text-xs">
-            <thead><tr className="text-left text-ink-muted border-b border-surface-border"><th className="py-1 pr-2 font-semibold">Atividade</th><th className="py-1 pr-2 font-semibold">Início</th><th className="py-1 font-semibold text-right">Duração</th></tr></thead>
+            <thead><tr className="text-left text-ink-muted border-b border-surface-border"><th className="py-1 pr-2 font-semibold">Atividade</th><th className="py-1 pr-2 font-semibold">Início</th><th className="py-1 pr-2 font-semibold">Fim</th><th className="py-1 font-semibold text-right">Duração</th></tr></thead>
             <tbody>
+              {/* DOC-24: a visita real quando o app registrou; senão o agendado, com o rótulo dizendo isso */}
               {d.tempos.map((t, i) => (
-                <tr key={i} className="border-b border-surface-border/60">
+                <tr key={i} className="border-b border-surface-border/60" data-tempo={t.real ? "real" : "agendado"}>
                   <td className="py-1 pr-2">{t.atividade}</td>
-                  <td className="py-1 pr-2 whitespace-nowrap">{t.inicio ? formatarDataHora(t.inicio) : "—"}</td>
-                  <td className="py-1 text-right whitespace-nowrap">{duracao(t.duracaoMin)}</td>
+                  <td className="py-1 pr-2 whitespace-nowrap">{t.inicio ? formatarDataHora(t.inicio) : "—"}{!t.real && t.inicio && <span className="text-ink-subtle"> (agendado)</span>}</td>
+                  <td className="py-1 pr-2 whitespace-nowrap">{t.fim ? formatarDataHora(t.fim) : "—"}</td>
+                  <td className="py-1 text-right whitespace-nowrap">{duracao(t.duracaoMin)}{!t.real && t.duracaoMin ? <span className="text-ink-subtle"> (prevista)</span> : null}</td>
                 </tr>
               ))}
             </tbody>
@@ -242,7 +249,7 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
       )}
 
       {/* ── Assinaturas ── */}
-      {ve("assinaturas") && (
+      {ve("assinaturas") && (d.assinaturas.coletadas.length > 0 || linhaRt || linhaCliente) && (
         <section className="mt-8" style={{ breakInside: "avoid" }} data-secao="assinaturas">
           <Titulo>Assinaturas</Titulo>
           {d.assinaturas.coletadas.length > 0 && (
@@ -260,16 +267,22 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
               ))}
             </div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-10 mt-10">
-            <div className="border-t border-ink/40 pt-1 text-center text-xs">
-              <p className="text-ink" data-assinatura-rt>{d.assinaturas.responsavel?.nome ?? "Responsável técnico"}</p>
-              {d.assinaturas.responsavel?.registro && <p className="text-ink-subtle">{d.assinaturas.responsavel.registro}</p>}
+          {(linhaRt || linhaCliente) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-10 mt-10">
+              {linhaRt && (
+                <div className="border-t border-ink/40 pt-1 text-center text-xs">
+                  <p className="text-ink" data-assinatura-rt>{linhaRt.nome}</p>
+                  {linhaRt.registro && <p className="text-ink-subtle">{linhaRt.registro}</p>}
+                </div>
+              )}
+              {linhaCliente && (
+                <div className="border-t border-ink/40 pt-1 text-center text-xs" data-assinatura-cliente-linha>
+                  <p className="text-ink">{d.assinaturas.clienteNome}</p>
+                  <p className="text-ink-subtle">Cliente</p>
+                </div>
+              )}
             </div>
-            <div className="border-t border-ink/40 pt-1 text-center text-xs">
-              <p className="text-ink">{d.assinaturas.clienteNome}</p>
-              <p className="text-ink-subtle">Cliente</p>
-            </div>
-          </div>
+          )}
         </section>
       )}
 

@@ -108,7 +108,7 @@ describe("resposta no link público", () => {
     expect($("[role=alert]")?.textContent).toContain("Informe seu nome.");
     await digitar($("[data-recusa-nome]"), "  Juliana Ramos ");
     await clicar($("[data-confirmar-recusa]"));
-    expect($("[role=alert]")?.textContent).toContain("Conte o motivo");
+    expect($("[role=alert]")?.textContent).toContain("Informe o motivo da recusa");
     expect(chamadas).toHaveLength(0);
     // Motivo rápido marca e preenche o campo (dá para editar depois)
     await clicar($("[data-motivo-rapido='Prazo não atende']"));
