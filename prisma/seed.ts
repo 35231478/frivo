@@ -6,6 +6,7 @@ import {
 import bcrypt from "bcryptjs";
 import { PRESETS, CORES_PERFIL } from "../lib/permissoes";
 import { proximoCodigoServico } from "../lib/cadastros/codigos";
+import { corDado } from "../lib/ui/tokens";
 
 const prisma = new PrismaClient();
 
@@ -85,13 +86,14 @@ async function main() {
   });
 
   // ======== TIPOS DE OS ========
+  // P-14: cores da paleta do tipo de OS (lib/os/cor-tipo-os), sem verde, vermelho e âmbar
   const tiposOs = [
-    { nome: "Manutenção Preventiva", descricao: "Manutenção programada periódica", cor: "#22c55e" },
-    { nome: "Manutenção Corretiva", descricao: "Reparo de falhas e defeitos", cor: "#ef4444" },
-    { nome: "Instalação", descricao: "Instalação de novos equipamentos", cor: "#3b82f6" },
-    { nome: "Vistoria", descricao: "Inspeção técnica do equipamento", cor: "#8b5cf6" },
-    { nome: "Limpeza", descricao: "Limpeza e higienização de equipamentos", cor: "#06b6d4" },
-    { nome: "Higienização", descricao: "Higienização completa com produto químico", cor: "#14b8a6" },
+    { nome: "Manutenção Preventiva", descricao: "Manutenção programada periódica", cor: corDado.azul },
+    { nome: "Manutenção Corretiva", descricao: "Reparo de falhas e defeitos", cor: corDado.rosa },
+    { nome: "Instalação", descricao: "Instalação de novos equipamentos", cor: corDado.azulForte },
+    { nome: "Vistoria", descricao: "Inspeção técnica do equipamento", cor: corDado.roxo },
+    { nome: "Limpeza", descricao: "Limpeza e higienização de equipamentos", cor: corDado.fucsia },
+    { nome: "Higienização", descricao: "Higienização completa com produto químico", cor: corDado.marinho },
   ];
 
   const tiposOsCriados: any[] = [];
@@ -185,14 +187,17 @@ async function main() {
   console.log(`OS criada: ${os.numero}`);
 
   // ======== TIPOS DE EQUIPAMENTO ========
+  // P-16 (08/12): o split de parede é um tipo só, o de fábrica ("Split Hi-Wall (parede)", chave AR_CONDICIONADO_SPLIT,
+  // o mesmo nome de LABELS_TIPO_EQUIPAMENTO). A semente não cria mais um "Split" personalizado ao lado dele.
+  await prisma.tipoEquipamentoCustom.create({ data: { empresaId: empresa.id, nome: "Split Hi-Wall (parede)", chaveEnum: "AR_CONDICIONADO_SPLIT" } });
   const tiposEquip = [
-    "Split", "Chiller", "VRF", "Fan Coil", "Torre de Resfriamento",
+    "Chiller", "VRF", "Fan Coil", "Torre de Resfriamento",
     "Condensadora", "Evaporadora", "Fancolete", "Cortina de Ar",
   ];
   for (const nome of tiposEquip) {
     await prisma.tipoEquipamentoCustom.create({ data: { empresaId: empresa.id, nome } });
   }
-  console.log(`Tipos de equipamento criados: ${tiposEquip.length}`);
+  console.log(`Tipos de equipamento criados: ${tiposEquip.length + 1}`);
 
   // ======== SERVIÇOS ========
   const servicos = [
