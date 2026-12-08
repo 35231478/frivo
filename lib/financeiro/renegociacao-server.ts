@@ -46,8 +46,8 @@ const dia = (v: string) => new Date(`${v}T00:00:00.000Z`);
  */
 export async function renegociar(tx: Tx, p: PedidoRenegociar) {
   const ids = [...new Set(p.contaIds)].sort();
-  if (!ids.length) throw new ErroConta(400, "Escolha pelo menos uma cobrança.");
-  if (ids.length > MAX_RENEGOCIAR) throw new ErroConta(400, `No máximo ${MAX_RENEGOCIAR} cobranças por renegociação.`);
+  if (!ids.length) throw new ErroConta(400, "Escolha pelo menos uma conta.");
+  if (ids.length > MAX_RENEGOCIAR) throw new ErroConta(400, `No máximo ${MAX_RENEGOCIAR} contas por renegociação.`);
   for (const id of ids) await travarConta(tx, id);
   const contas = await tx.contaReceber.findMany({ where: { id: { in: ids }, empresaId: p.empresaId }, orderBy: [{ numero: "asc" }] });
   if (contas.length !== ids.length) throw new ErroConta(404, "Conta não encontrada.");

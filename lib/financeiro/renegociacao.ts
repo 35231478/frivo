@@ -41,8 +41,8 @@ export function motivoNaoRenegociar(c: ContaRenegociavel): string | null {
 
 /** A escolha como um todo: pelo menos uma, todas do mesmo cliente, cada uma renegociável */
 export function motivoSelecaoInvalida(contas: (ContaRenegociavel & { numero: string; clienteId: string })[]): string | null {
-  if (!contas.length) return "Escolha pelo menos uma cobrança.";
-  if (new Set(contas.map((c) => c.clienteId)).size > 1) return "Escolha cobranças do mesmo cliente.";
+  if (!contas.length) return "Escolha pelo menos uma conta.";
+  if (new Set(contas.map((c) => c.clienteId)).size > 1) return "Escolha contas do mesmo cliente.";
   for (const c of contas) {
     const m = motivoNaoRenegociar(c);
     if (m) return `${c.numero}: ${m}`;

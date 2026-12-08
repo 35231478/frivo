@@ -16,7 +16,7 @@ export default async function ModelosEncargosPage() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-4">
-      <PageHeader title="Modelos de encargos" description="Percentuais por tipo de contrato, aplicados sobre salário + adicionais + horas extras" backHref="/financeiro/custo-pessoal" />
+      <PageHeader title="Modelos de encargos" dica="Percentuais por tipo de contrato, aplicados sobre salário + adicionais + horas extras."backHref="/financeiro/custo-pessoal" />
       <div className="flex gap-2 rounded-lg border border-atencao/20 bg-atencao-claro px-3 py-2.5 text-xs sm:text-sm text-atencao-texto">
         <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
         <p className="flex flex-wrap items-center gap-1">

@@ -19,7 +19,7 @@ export function ModelosEncargosTela() {
         );
         if (col === "regime") return `${REGIME_LABEL[m.regime as Regime] ?? m.regime}${m.padrao ? " · padrão" : ""}`;
         if (col === "total") return <span className="tabular-nums">{somaPercentuais((Array.isArray(m.itens) ? m.itens : []) as ItemEncargo[]).toLocaleString("pt-BR")}%</span>;
-        if (col === "uso") return m._count?.colaboradores ? `${m._count.colaboradores} colaborador(es)` : "—";
+        if (col === "uso") return m._count?.colaboradores ? `${m._count.colaboradores} ${m._count.colaboradores === 1 ? "colaborador" : "colaboradores"}` : "—";
         return undefined;
       }}
     />

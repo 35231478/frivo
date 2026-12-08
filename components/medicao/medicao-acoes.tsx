@@ -225,11 +225,11 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
         {podeMexer && status !== "RASCUNHO" && status !== "PAGO" && status !== "CANCELADA" && (
           motivoPagamento ? (
             <Button variant="success" disabled title={motivoPagamento} data-pagamento-indisponivel>
-              <DollarSign className="w-4 h-4" /> Registrar pagamento
+              <DollarSign className="w-4 h-4" /> Informar recebimento
             </Button>
           ) : (
             <Button variant="success" data-registrar-pagamento onClick={() => setPainel(painel === "PAGAMENTO" ? null : "PAGAMENTO")}>
-              <DollarSign className="w-4 h-4" /> Registrar pagamento
+              <DollarSign className="w-4 h-4" /> Informar recebimento
             </Button>
           )
         )}
@@ -321,9 +321,9 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
       {/* Painel: Pagamento */}
       {painel === "PAGAMENTO" && (
         <div className="border border-surface-border bg-surface-alt/60 rounded-lg p-4 space-y-3">
-          <h4 className="text-sm font-semibold text-ink">Registrar pagamento</h4>
+          <h4 className="text-sm font-semibold text-ink">Informar recebimento</h4>
           <FormGrid cols={2}>
-            <FormField label="Data do pagamento" required>
+            <FormField label="Data do recebimento" required>
               <InputData value={dataPagamento} onChange={(v) => setDataPagamento(v)} />
             </FormField>
             <FormField label="Forma de pagamento">
@@ -337,7 +337,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setPainel(null)}>Cancelar</Button>
             <Button variant="success" onClick={() => executar("REGISTRAR_PAGAMENTO", { dataPagamento, formaPagamento })} loading={carregando === "REGISTRAR_PAGAMENTO"}>
-              <Check className="w-4 h-4" /> Confirmar pagamento
+              <Check className="w-4 h-4" /> Confirmar recebimento
             </Button>
           </div>
         </div>

@@ -781,7 +781,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ...schemas({ nome: nome.max(120), descricao: textoOpcional(1000), comprimentoPadrao: numero(), valorMetroAdicional: numero(), itens: itensKitSchema }, { descricao: null, comprimentoPadrao: null, valorMetroAdicional: null, itens: [] }),
   },
   "contas-bancarias": {
-    entidade: "contas-bancarias", modelo: "contaBancaria", singular: "conta bancária", plural: "contas bancárias",
+    // FIN-39b: "Nova conta bancária", abas "Ativas/Inativas"
+    entidade: "contas-bancarias", modelo: "contaBancaria", singular: "conta bancária", plural: "contas bancárias", feminino: true,
     // Ler: quem usa o financeiro (a conta a receber escolhe onde o dinheiro entra); gravar: quem lança o
     // fluxo de caixa ou gerencia as configurações (igual ao fornecedor)
     modulo: "financeiro",
