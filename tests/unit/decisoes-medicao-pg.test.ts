@@ -146,12 +146,15 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
     });
 
     it("todo status depois da aprovação aceita o pagamento (inclui a fatura avulsa, que nasce aprovada)", async () => {
+      // A conta nasce na aprovação (QA-49: aprovada sem conta não recebe); aqui ela vem junto com a medição
       for (const status of ["APROVADA", "AGUARDANDO_PC", "PC_RECEBIDO", "NF_EMITIDA", "BOLETO_GERADO"]) {
         await criar(`m-${status}`, { status });
+        await contaDe(`cr-${status}`, `m-${status}`, "A_RECEBER");
         expect((await pagar(`m-${status}`)).status, status).toBe(200);
         expect((await prisma.medicao.findUnique({ where: { id: `m-${status}` } })).status, status).toBe("PAGO");
       }
       await criar("fat", { status: "PC_RECEBIDO", avulsa: true, tipo: "ADICIONAL", dataAprovacao: new Date() });
+      await contaDe("cr-fat", "fat", "A_RECEBER");
       expect((await pagar("fat")).status).toBe(200);
     });
 
