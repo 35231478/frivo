@@ -103,9 +103,12 @@ export function dentroDoRaio(pos: Leitura | null | undefined, local: Coord | nul
   return m - Math.min(precisao, raioM) <= raioM;
 }
 
-/** O título da pergunta (notificação e folha no app) */
-export const tituloChegada = (local: string) => `Chegou a ${local}?`;
-export const ACAO_REGISTRAR_CHEGADA = "Registrar chegada";
+/**
+ * O título da pergunta (notificação e folha no app). Varredura g1-58: "Chegou em <local>?" (sem o artigo que não
+ * concorda com todo nome) e a ação com a mesma palavra do botão da linha, "Cheguei".
+ */
+export const tituloChegada = (local: string) => `Chegou em ${local}?`;
+export const ACAO_REGISTRAR_CHEGADA = "Cheguei";
 export const ACAO_AGORA_NAO = "Agora não";
 
 /** O que a pergunta precisa de cada OS da lista (CartaoTela) */

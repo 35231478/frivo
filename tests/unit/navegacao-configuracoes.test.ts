@@ -203,7 +203,7 @@ describe("menu lateral: Configurações é um item único, sem submenu", () => {
   it("em Configurações o item fica ativo e o menu continua no módulo (sem trocar para outro 'mundo')", async () => {
     const h = await menu(permissoesTotais(), "ADMIN", "/configuracoes");
     expect(h).toMatch(/aria-current="page"[^>]*data-acao="rodape-configuracoes"|data-acao="rodape-configuracoes"[^>]*aria-current="page"/);
-    expect(h).toContain(">Dashboard<"); // o menu do módulo continua (não vira um menu de configurações)
+    expect(h).toContain(">Painel<"); // o menu do módulo continua (não vira um menu de configurações)
   });
 
   it("quem não pode ver nenhuma configuração não vê o item", async () => {

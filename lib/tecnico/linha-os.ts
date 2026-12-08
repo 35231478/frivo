@@ -52,7 +52,8 @@ export function estadoDaLinha(p: {
   const rotulo =
     p.estado === "concluida" ? "Concluída"
       : p.estado === "cancelada" ? "Cancelada"
-        : p.estado === "a-caminho" ? "Em deslocamento"
+        // Varredura g1-21: o nome do toque ("A caminho", no botão e no registro); o escritório continua com "Em deslocamento"
+        : p.estado === "a-caminho" ? "A caminho"
           : p.estado === "chegou" ? "No local"
             : p.estado === "em-andamento" ? (p.pausada ? "Pausada" : "Em andamento")
               : "A fazer";

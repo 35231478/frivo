@@ -4,7 +4,7 @@ import { TipoContato, TipoComunicacao, CanalComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { emailContatoPrincipal } from "@/lib/cliente/cobranca-destino";
-import { TEMPLATES_PADRAO, substituirVariaveis, montarEmailHtml, type DadosEmpresaEmail } from "@/lib/email-templates";
+import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, textoPrazo, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
 import { formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { diasAteDiaCivil } from "@/lib/fuso";
 
@@ -25,6 +25,24 @@ async function carregarConfig(empresaId: string) {
 export async function emailConfigAtiva(empresaId: string): Promise<boolean> {
   const c = await carregarConfig(empresaId);
   return !!c?.completo;
+}
+
+/** Altura do logo no e-mail (40 px) em dobro, para telas de alta densidade */
+const ALTURA_LOGO_EMAIL = 80;
+
+/**
+ * O logo do cadastro (data URL de até 2 MB) vira um PNG pequeno, anexo em linha (cid): a imagem `data:` o Gmail e o
+ * Outlook bloqueiam, e o e-mail ficava pesado. Ilegível ou sem logo: null (o e-mail sai só com o nome).
+ */
+export async function logoEmLinha(logo: string | null | undefined): Promise<Buffer | null> {
+  const m = logo ? /^data:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml);base64,([A-Za-z0-9+/=]+)$/i.exec(logo.trim()) : null;
+  if (!m) return null;
+  try {
+    const sharp = (await import("sharp")).default;
+    return await sharp(Buffer.from(m[1], "base64"), { failOn: "none" }).rotate().resize({ height: ALTURA_LOGO_EMAIL, withoutEnlargement: true }).png().toBuffer();
+  } catch {
+    return null;
+  }
 }
 
 /** Envia um e-mail usando um template (tipo) e registra no email_log. */
@@ -49,10 +67,14 @@ export async function enviarEmail(empresaId: string, p: {
   const destinos = (Array.isArray(p.para) ? p.para : [p.para]).map((e) => (e ?? "").trim()).filter(Boolean);
   if (!destinos.length) return { ok: false, erro: "Destinatário sem e-mail." };
 
-  const empresa = await prisma.empresa.findUnique({
-    where: { id: empresaId },
-    select: { nome: true, nomeFantasia: true, telefone: true, celular: true, email: true, site: true, logo: true, endereco: true, cidade: true, estado: true },
-  });
+  const [empresa, visual] = await Promise.all([
+    prisma.empresa.findUnique({
+      where: { id: empresaId },
+      select: { nome: true, nomeFantasia: true, telefone: true, celular: true, email: true, site: true, logo: true, endereco: true, cidade: true, estado: true },
+    }),
+    // A cor da empresa (a do portal) no cabeçalho e no botão, e o logo do portal quando houver (Varredura POR-12)
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { portalCorPrimaria: true, portalLogo: true } }),
+  ]);
   if (!empresa) return { ok: false, erro: "Empresa não encontrada." };
 
   const def = TEMPLATES_PADRAO.find((t) => t.tipo === p.tipo);
@@ -71,17 +93,24 @@ export async function enviarEmail(empresaId: string, p: {
   };
 
   const assunto = substituirVariaveis(assuntoBase, vars);
-  const corpoHtml = substituirVariaveis(corpoBase, vars);
+  const corpoHtml = substituirVariaveisHtml(corpoBase, vars);
   const botaoUrl = def?.botaoVar ? vars[def.botaoVar] : undefined;
   const dadosEmpresa: DadosEmpresaEmail = { nome: empresa.nomeFantasia ?? empresa.nome, telefone: empresa.telefone ?? empresa.celular, email: empresa.email, site: empresa.site, endereco: empresa.endereco, cidade: empresa.cidade, estado: empresa.estado, logo: empresa.logo };
-  const html = montarEmailHtml({ empresa: dadosEmpresa, corpoHtml, botaoLabel: botaoUrl ? def?.botaoLabel : undefined, botaoUrl: botaoUrl || undefined });
+  const logo = await logoEmLinha(visual?.portalLogo || empresa.logo);
+  const html = montarEmailHtml({ empresa: dadosEmpresa, corpoHtml, botaoLabel: botaoUrl ? def?.botaoLabel : undefined, botaoUrl: botaoUrl || undefined, cor: visual?.portalCorPrimaria, logoSrc: logo ? `cid:${CID_LOGO}` : null });
 
   let ok = true, erro: string | undefined;
   try {
     const resend = new Resend(cfg.apiKeyDecrypted!);
     const from = cfg.nomeRemetente ? `${cfg.nomeRemetente} <${cfg.remetente}>` : cfg.remetente!;
-    const replyTo = cfg.replyTo ?? (p.responderPara?.trim() || undefined);
-    const attachments = p.anexos?.length ? p.anexos.map((a) => ({ filename: a.nome, content: Buffer.from(a.conteudo) })) : undefined;
+    // A resposta do cliente vai para a empresa: o "Responder para" configurado; sem ele, o de quem chama (ex.: o
+    // comprador); sem os dois, o e-mail do cadastro da empresa. Nunca o remetente do sistema (Varredura EML-02)
+    const replyTo = cfg.replyTo ?? (p.responderPara?.trim() || empresa.email?.trim() || undefined);
+    const anexos = [
+      ...(p.anexos ?? []).map((a) => ({ filename: a.nome, content: Buffer.from(a.conteudo) })),
+      ...(logo ? [{ filename: "logo.png", content: logo, contentType: "image/png", contentId: CID_LOGO }] : []),
+    ];
+    const attachments = anexos.length ? anexos : undefined;
     const res = await resend.emails.send({ from, to: destinos.length === 1 ? destinos[0] : destinos, cc: p.cc?.length ? p.cc : undefined, replyTo, subject: assunto, html, attachments } as any);
     if ((res as any)?.error) { ok = false; erro = (res as any).error.message ?? "Erro no envio."; }
   } catch (e: any) { ok = false; erro = e?.message ?? "Erro no envio."; }
@@ -122,7 +151,7 @@ export async function enviarEmailTeste(empresaId: string, para: string): Promise
   if (!cfg?.completo) return { ok: false, erro: "Preencha API Key e remetente e ative os e-mails." };
   const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, telefone: true, email: true, site: true, logo: true, endereco: true, cidade: true, estado: true } });
   const dados: DadosEmpresaEmail = { nome: empresa?.nomeFantasia ?? empresa?.nome ?? "Frivo", telefone: empresa?.telefone, email: empresa?.email, site: empresa?.site, endereco: empresa?.endereco, cidade: empresa?.cidade, estado: empresa?.estado, logo: empresa?.logo };
-  const html = montarEmailHtml({ empresa: dados, corpoHtml: "<p>Este é um <strong>e-mail de teste</strong> do Frivo. Se você recebeu esta mensagem, sua configuração do Resend está funcionando! ✅</p>" });
+  const html = montarEmailHtml({ empresa: dados, corpoHtml: "<p>Este é um <strong>e-mail de teste</strong>. Se ele chegou, a configuração do Resend está funcionando.</p>" });
   try {
     const resend = new Resend(cfg.apiKeyDecrypted!);
     const from = cfg.nomeRemetente ? `${cfg.nomeRemetente} <${cfg.remetente}>` : cfg.remetente!;
@@ -251,10 +280,11 @@ export async function enviarLembreteVencimento(contaReceberId: string): Promise<
   const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   const dias = Math.max(0, diasAteDiaCivil(c.dataVencimento) ?? 0);
+  // "vence hoje", "amanhã", "em 3 dias" pronto para a frase; o número continua para os modelos editados pela empresa
   return enviarEmail(c.empresaId, {
     tipo: "LEMBRETE_VENCIMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
     // O que falta pagar (o boleto sai pelo saldo quando já houve recebimento parcial)
-    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_para_vencer: String(dias), descricao: c.descricao, link_boleto: c.boletoPdfUrl ?? "" },
+    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: c.descricao, link_boleto: c.boletoPdfUrl ?? c.boletoUrl ?? "" },
   });
 }
 
@@ -317,7 +347,7 @@ export async function enviarLembreteOrcamento(orcamentoId: string, tipo: TipoLem
   const dias = diasAteDiaCivil(o.validadeEm) ?? 0;
   return enviarEmail(o.empresaId, {
     tipo: TIPO_TPL_ORC[tipo], para: dest.para, cc: dest.cc, referenciaId: o.id, referenciaTipo: "Orcamento",
-    variaveis: { cliente_nome: o.cliente.nomeFantasia ?? o.cliente.nome, numero_orcamento: o.codigo, valor: formatarMoeda(Number(o.totalGeral)), dias_para_vencer: String(Math.max(0, dias)), data_aprovacao: o.assinadoEm ? formatarData(o.assinadoEm) : "", link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
+    variaveis: { cliente_nome: o.cliente.nomeFantasia ?? o.cliente.nome, numero_orcamento: o.codigo, valor: formatarMoeda(Number(o.totalGeral)), dias_para_vencer: String(Math.max(0, dias)), prazo_vencimento: textoPrazo(Math.max(0, dias)), data_aprovacao: o.assinadoEm ? formatarData(o.assinadoEm) : "", link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
   });
 }
 
@@ -326,13 +356,14 @@ export async function enviarLembreteOrcamento(orcamentoId: string, tipo: TipoLem
  * do PC (o fornecedor abre/imprime sem login e responde com preço, validade e prazo).
  */
 export async function enviarPedidoCompra(pedidoId: string): Promise<ResultadoEmail> {
-  const p = await prisma.pedidoCompraInterno.findUnique({ where: { id: pedidoId }, include: { fornecedor: { select: { nome: true, email: true } } } });
+  const p = await prisma.pedidoCompraInterno.findUnique({ where: { id: pedidoId }, include: { fornecedor: { select: { nome: true, email: true } }, comprador: { select: { email: true } } } });
   if (!p) return { ok: false, erro: "Pedido não encontrado." };
   const para = p.fornecedor?.email?.trim();
   if (!p.fornecedor) return { ok: false, erro: "Escolha o fornecedor do pedido." };
   if (!para) return { ok: false, erro: `O fornecedor ${p.fornecedor.nome} não tem e-mail no cadastro.` };
   const r = await enviarEmail(p.empresaId, {
-    tipo: "PEDIDO_COMPRA", para, referenciaId: p.id, referenciaTipo: "PedidoCompraInterno",
+    // A cotação volta para quem comprou (sem e-mail dele, o da empresa)
+    tipo: "PEDIDO_COMPRA", para, referenciaId: p.id, referenciaTipo: "PedidoCompraInterno", responderPara: p.comprador?.email,
     variaveis: {
       fornecedor_nome: p.fornecedor.nome, numero_pedido: p.numero,
       prazo_necessario: p.prazoNecessario ? ` (necessário até ${formatarData(p.prazoNecessario)})` : "",

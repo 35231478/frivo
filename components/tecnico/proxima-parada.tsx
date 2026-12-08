@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarCheck2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
+import { LinhasIdentidadeOs } from "@/components/tecnico/identidade-os";
+import { identidadeDaOs } from "@/lib/tecnico/linha-os";
 import { situacaoDoCartao } from "@/lib/tecnico/chegada";
 import { proximaParada } from "@/lib/tecnico/conclusao-os";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
@@ -15,9 +18,6 @@ interface MeuDiaGuardado { dados: { atividades: CartaoTela[]; anteriores: Cartao
  * o Meu dia já guardou no aparelho — sem sinal também. Botão de contorno: o principal da tela continua sendo o
  * aceite do cliente ou o relatório.
  */
-/** g2-54: o endereço do cartão vem com travessão ("Av. Paulista, 1000 — Bela Vista"); aqui, vírgula */
-export const enderecoSemTravessao = (endereco: string) => endereco.replace(/\s*—\s*/g, ", ");
-
 export function ProximaParada({ atividadeId }: { atividadeId: string }) {
   const { motor, config, estado } = useTecnico();
   const [dia, setDia] = useState<{ cartoes: CartaoTela[] | null; fila: OperacaoFila[] } | null>(null);
@@ -36,31 +36,31 @@ export function ProximaParada({ atividadeId }: { atividadeId: string }) {
   const c = proximaParada(cartoes, atividadeId, (q) => situacaoDoCartao(q, fila).status);
   if (!c) {
     return (
-      <section className="rounded-card bg-white border border-surface-border p-3 flex items-center gap-3" data-proxima-parada="nenhuma">
-        <CalendarCheck2 className="w-6 h-6 text-success-600 shrink-0" aria-hidden />
-        <p className="flex-1 min-w-0 text-sm text-ink"><span className="font-semibold">Nenhuma outra OS hoje.</span></p>
-        <button type="button" onClick={() => irPara({ ver: "dia" })} className="text-sm font-semibold text-primary-700 px-2 touch-target">Meu dia</button>
+      <section className={cn(CARTAO, "pl-4 pr-1 py-1 min-h-[56px] flex items-center gap-3")} data-proxima-parada="nenhuma">
+        <p className="flex-1 min-w-0 text-sm font-semibold text-ink">Nenhuma outra OS hoje.</p>
+        <button type="button" onClick={() => irPara({ ver: "dia" })} className="text-sm font-semibold text-primary-700 px-3 touch-target">Meu dia</button>
       </section>
     );
   }
-  // "Exibir dados do cliente" desligado: só o número e o título da OS
-  const verDados = config.exibirDadosCliente;
+  // Varredura g1-54: o título de grupo do app, sem ícones; a OS com a mesma identidade da linha do Meu dia (tipo, local e
+  // cliente, sem travessão — "Exibir dados do cliente" desligado: só o tipo); sem hora, nada no lugar dela
+  const id = identidadeDaOs(c, { verDados: config.exibirDadosCliente });
   return (
-    <section className="rounded-card bg-white border border-surface-border p-3 space-y-2" data-proxima-parada={c.atividadeId}>
-      {/* g2-54: o rótulo em caixa de frase; sem "—" quando não há hora; o endereço sem o pino; o botão secundário padrão */}
-      <p className="text-sm font-semibold text-ink-muted" data-rotulo-proxima-parada>Próxima parada</p>
-      <div className="flex items-start gap-3">
-        {c.hora && <span className="w-14 shrink-0 text-lg font-bold text-ink tabular-nums" data-hora-proxima-parada>{c.hora}</span>}
-        <span className="min-w-0">
-          <span className="block font-semibold text-ink truncate">{verDados && c.cliente ? c.cliente : c.titulo}</span>
-          <span className="block text-sm text-ink-muted truncate">{c.osNumero}{verDados && c.cliente ? ` · ${c.titulo}` : ""}</span>
-          {verDados && c.endereco && <span className="block text-sm text-ink-muted truncate" data-endereco-proxima-parada>{enderecoSemTravessao(c.endereco)}</span>}
-        </span>
+    <section className="space-y-1.5" data-proxima-parada={c.atividadeId}>
+      <h2 className={TITULO_GRUPO}>Próxima parada</h2>
+      <div className={cn(CARTAO, "p-3 space-y-3")}>
+        <div className="flex items-start gap-3">
+          {c.hora && <span className="w-12 shrink-0 text-base font-bold text-ink tabular-nums" data-hora-proxima>{c.hora}</span>}
+          <span className="min-w-0 flex-1">
+            <LinhasIdentidadeOs id={id} titulo={c.titulo} />
+            <span className="block text-xs text-ink-subtle tabular-nums" data-os-proxima>{c.osNumero}</span>
+          </span>
+        </div>
+        <button type="button" onClick={() => irPara({ ver: "os", a: c.atividadeId })} data-ir-proxima-parada
+          className="w-full rounded-card border border-surface-border bg-white text-ink min-h-[48px] py-3 text-base font-semibold inline-flex items-center justify-center active:bg-surface-alt touch-target">
+          Ir para a próxima
+        </button>
       </div>
-      <button type="button" onClick={() => irPara({ ver: "os", a: c.atividadeId })} data-ir-proxima-parada
-        className="w-full rounded-card border border-surface-border bg-white text-ink py-3 text-base font-semibold inline-flex items-center justify-center active:bg-surface-alt touch-target">
-        Ir para a próxima
-      </button>
     </section>
   );
 }

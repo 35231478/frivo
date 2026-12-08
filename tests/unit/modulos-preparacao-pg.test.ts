@@ -51,7 +51,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — preparação (PostgreSQL real)", 
       expect(r?.status).toBe(403);
       const corpo = await r!.json();
       expect(corpo.modulo).toBe("projetos");
-      expect(corpo.erro).toContain("Projetos");
+      expect(corpo.erro).toContain("Obras");
     });
 
     it("a empresa vizinha segue normal (multiempresa)", async () => {

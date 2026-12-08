@@ -37,7 +37,7 @@ describe("estado da linha: rótulo em texto e o tom da barra", () => {
 
   it("cada estado com o seu rótulo e tom (A18: verde e pulsando só com o cronômetro correndo; pausada e no local, cinza)", () => {
     expect(estadoDaLinha({ ...base, estado: "antes" })).toEqual({ tom: "a-fazer", rotulo: "A fazer", pulsa: false });
-    expect(estadoDaLinha({ ...base, estado: "a-caminho" })).toEqual({ tom: "deslocamento", rotulo: "Em deslocamento", pulsa: false });
+    expect(estadoDaLinha({ ...base, estado: "a-caminho" })).toEqual({ tom: "deslocamento", rotulo: "A caminho", pulsa: false });
     expect(estadoDaLinha({ ...base, estado: "chegou" })).toEqual({ tom: "neutra", rotulo: "No local", pulsa: false });
     expect(estadoDaLinha({ ...base, estado: "em-andamento", status: "EM_ANDAMENTO" })).toEqual({ tom: "em-curso", rotulo: "Em andamento", pulsa: true });
     expect(estadoDaLinha({ ...base, estado: "em-andamento", status: "EM_ANDAMENTO", pausada: true })).toEqual({ tom: "neutra", rotulo: "Pausada", pulsa: false });

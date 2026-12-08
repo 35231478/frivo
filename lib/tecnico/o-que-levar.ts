@@ -131,7 +131,7 @@ export function formatarQuantidade(n: number): string {
 /** "4 un" · "2,5 kg" */
 export const quantidadeComUnidade = (m: Pick<MaterialPrevisto, "quantidade" | "unidade">) => `${formatarQuantidade(m.quantidade)} ${m.unidade}`;
 
-/** O resumo do bloco do dia: "5 materiais para 3 OS" */
+/** O resumo do bloco do dia: "5 materiais · 3 OS" (varredura g1-52: rótulo e número, sem a frase "para") */
 export function resumoDoQueLevar(itens: number, os: number): string {
-  return `${itens === 1 ? "1 material" : `${itens} materiais`} para ${os === 1 ? "1 OS" : `${os} OS`}`;
+  return `${itens === 1 ? "1 material" : `${itens} materiais`} · ${os} OS`;
 }

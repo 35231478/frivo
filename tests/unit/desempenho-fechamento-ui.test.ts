@@ -342,7 +342,8 @@ describe("App do técnico: a vista Desempenho", () => {
     expect(reais($("[data-meu-bonus]"))).toBe("R$ 100,00");
     // A18: o porquê no (i) ao lado do rótulo, fora do meio da tela
     expect(textoDaDica($("[data-explica-bonus]"))).toBe("Projeção: muda até o escritório fechar o mês.");
-    expect(texto($("[data-resumo]"))).toContain("Meta mínima: 70% · Bronze 70% · Ouro 90%");
+    // Varredura g1-56: a meta e as faixas em lista, uma por linha (sem a corrente de "·")
+    expect($$("[data-resumo] [data-faixa-desempenho]").map((l) => texto(l))).toEqual(["Meta mínima70%", "Bronze70%", "Ouro90%"]);
     expect($("[data-premios-ganhos]")).toBeNull();
   });
 
@@ -389,7 +390,7 @@ describe("App do técnico: a vista Desempenho", () => {
 
   it("quem não participa, perfil sem regra e falha de conexão: mensagem clara, sem tela quebrada", async () => {
     await abrir({ participa: false, ficha: null });
-    expect(texto($("[data-nao-participa]"))).toContain("Sem desempenho para mostrar em novembro de 2026.");
+    expect(texto($("[data-nao-participa]"))).toBe("Sem desempenho em novembro de 2026.");
     act(() => root.unmount()); caixa.remove();
     await abrir({ participa: true, ficha: ficha({ regra: null }) });
     expect(texto($("[data-sem-regra]"))).toBe("O perfil Preventiva ainda não tem regra neste mês: não há escore.");
@@ -400,6 +401,6 @@ describe("App do técnico: a vista Desempenho", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
     const { DesempenhoTecnico } = await import("@/components/tecnico/desempenho");
     await montar(createElement(DesempenhoTecnico));
-    expect(texto($("[data-erro-desempenho]"))).toBe("Sem conexão. O desempenho aparece quando o sinal voltar.");
+    expect(texto($("[data-erro-desempenho]"))).toBe("Sem sinal. O desempenho aparece quando o sinal voltar.");
   });
 });

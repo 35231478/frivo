@@ -162,7 +162,7 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
     identificacao: [
       { rotulo: "Cliente", valor: cliente || "—" },
       { rotulo: "CNPJ/CPF", valor: txt(d.cliente.cpfCnpj) ? formatarCpfCnpj(txt(d.cliente.cpfCnpj)) : "—" },
-      { rotulo: "Unidade", valor: txt(d.unidade.nome) || "—" },
+      { rotulo: "Local", valor: txt(d.unidade.nome) || "—" },
       { rotulo: "Endereço", valor: enderecoDoc(d.unidade) || "—" },
       { rotulo: "Plano", valor: d.pmoc.nome },
       { rotulo: "Vigência", valor: expirou ? `${vigenciaTexto} (encerrada)` : vigenciaTexto },

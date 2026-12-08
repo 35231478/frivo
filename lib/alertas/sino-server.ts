@@ -7,6 +7,7 @@
  * em `foraDoNumero`, e só o painel os mostra.
  */
 import { contarMateriaisAConferir } from "@/lib/contratos/materiais-campo-server";
+import { osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { contarOcorrenciasDoSino, SEM_OCORRENCIAS_SINO } from "@/lib/ocorrencias/servidor";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
@@ -274,6 +275,9 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const custoObra = painel && e.custoObra && empresaTemModulo(desligados, "projetos") ? await contarAvisosDeCusto(empresaId, agora) : {};
   // Leva 05/12 (R2): cliente sem contato marcado para receber relatório, com OS concluída esperando o envio (só o painel)
   const relatorioSemContato = painel && e.relatorioSemContato ? await contarRelatoriosSemContato(empresaId, agora, eo) : SEM_RELATORIOS_SEM_CONTATO;
+  // Materiais a conferir: as OS da fila de conferência ainda não conferidas, no escopo de quem vê (só o painel)
+  const pendentesConferencia = painel && e.conferenciaMateriais && quem ? (await osPendentesConferencia(empresaId, quem)) ?? [] : [];
+  const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
   // O total do sino (lidos ou não): os avisos de lib/alertas/lidos › AVISOS_DO_NUMERO; as contas do dia
   // ficam fora (são rotina de todo dia; o painel as mostra)
   return {
@@ -289,6 +293,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       ...semLaudo,
       ...arts,
       ...relatorioSemContato,
+      ...conferenciaMateriais,
     },
   };
 }

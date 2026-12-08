@@ -151,13 +151,19 @@ const abrirDetalhes = async () => { if (!$("[data-detalhes-os]")) await clicar($
 
 /* ═════════════════════ atividade esquecida ═════════════════════ */
 describe("aviso de atividade esquecida em andamento", () => {
-  it("Meu dia: em andamento há mais do limite → faixa com a OS; a agendada não; um toque abre a OS", async () => {
+  it("Meu dia: em andamento há mais do limite → UMA linha neutra acima da lista e o tempo no estado da linha; a agendada não; um toque abre a OS", async () => {
     await abrirApp();
     await esperarAte(() => $$("[data-cartao]").length === 2, "cards");
+    // Varredura g1-01/g1-02: uma linha só, neutra (antes, um cartão âmbar por OS que repetia a lista)
     const f = $$("[data-aviso-andamento]");
     expect(f).toHaveLength(1);
     expect(f[0].getAttribute("data-aviso-andamento")).toBe("limite");
-    expect([...f[0].querySelectorAll("span span")].map((e) => texto(e))).toEqual(["OS-aA · Hospital Santa Luzia", "Em andamento há 5 h 30 min."]);
+    expect(texto(f[0])).toBe("1 OS em andamento há mais de 4 h");
+    expect(f[0].className).toContain("bg-surface-alt");
+    expect(f[0].className).not.toContain("atencao");
+    expect($("[data-cartao=aA] [data-tempo-andamento]")!.getAttribute("data-tempo-andamento")).toBe("há 5 h 30 min");
+    expect(texto($("[data-cartao=aA] [data-status]"))).toBe("Em andamento há 5 h 30 min");
+    expect($("[data-cartao=aB] [data-tempo-andamento]")).toBeNull();
     await clicar(f[0]);
     await esperarAte(() => window.location.search === "?ver=os&a=aA", "abriu a OS");
   });
@@ -173,7 +179,8 @@ describe("aviso de atividade esquecida em andamento", () => {
     await abrirApp();
     await esperarAte(() => !!$("[data-aviso-andamento]"), "faixa");
     expect($("[data-aviso-andamento]")!.getAttribute("data-aviso-andamento")).toBe("fim-do-dia");
-    expect(texto($("[data-aviso-andamento]"))).toContain("Expediente encerrado. Em andamento há 2 h 5 min.");
+    expect(texto($("[data-aviso-andamento]"))).toBe("Expediente encerrado: 1 OS em andamento");
+    expect(texto($("[data-cartao=aA] [data-status]"))).toBe("Em andamento há 2 h 5 min");
   });
   it("na OS: a faixa fica no topo; começou em outro dia", async () => {
     iniciadas.aA = new Date(br("2026-11-11 16:00")).toISOString();
@@ -192,7 +199,8 @@ describe("aviso de atividade esquecida em andamento", () => {
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await abrirApp();
     await esperarAte(() => !!$("[data-aviso-andamento='limite']"), "faixa a partir do toque no aparelho");
-    expect(texto($("[data-aviso-andamento]"))).toContain("Em andamento há 4 h 30 min.");
+    expect(texto($("[data-aviso-andamento]"))).toBe("1 OS em andamento há mais de 4 h");
+    expect(texto($("[data-cartao=aA] [data-status]"))).toBe("Em andamento há 4 h 30 min");
   });
 });
 

@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { irPara } from "@/components/tecnico/contexto";
 import { useAgora } from "@/lib/ui/use-agora";
 import { situacaoDoCartao } from "@/lib/tecnico/chegada";
-import { situacaoAndamento, textoAlerta, type SituacaoAndamento } from "@/lib/tecnico/andamento";
+import { situacaoAndamento, textoAlerta, textoAvisoDoDia, type SituacaoAndamento } from "@/lib/tecnico/andamento";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import type { Jornada } from "@/lib/atendimento/prazo";
 
@@ -37,21 +37,30 @@ export function FaixaAndamento({ s, titulo, onAbrir, className }: { s: SituacaoA
     : <div role="status" className={classe} data-aviso-andamento={s.alerta}>{corpo}</div>;
 }
 
-/** Meu dia: as atividades em andamento que pedem atenção (passaram do limite, fim do expediente ou outro dia). */
+/** A situação de UMA OS da lista (o mesmo cálculo da linha e do aviso do Meu dia) */
+export function andamentoDoCartao(c: CartaoTela, fila: OperacaoFila[], andamento: DadosAndamento | null | undefined, agora: number): SituacaoAndamento | null {
+  if (!andamento) return null;
+  const { status } = situacaoDoCartao(c, fila);
+  return situacaoAndamento({ status, inicio: inicioLocal(c.iniciadaEm, fila, c.atividadeId), agora, limiteHoras: andamento.limiteHoras, jornada: andamento.jornada });
+}
+
+/**
+ * Meu dia: as atividades em andamento que pedem atenção (passaram do limite, fim do expediente ou outro dia). Varredura
+ * g1-01/g1-02 (07/12): UMA linha neutra acima das listas (antes, um cartão âmbar por OS, que repetia a lista); o tempo de
+ * cada uma vai no estado da linha dela. Com uma OS só, o toque abre a OS.
+ */
 export function AvisosDoDia({ cartoes, fila, andamento }: { cartoes: CartaoTela[]; fila: OperacaoFila[]; andamento: DadosAndamento | null | undefined }) {
   const agora = useAgora();
   if (!andamento) return null;
   const lista = cartoes.flatMap((c) => {
-    const { status } = situacaoDoCartao(c, fila);
-    const s = situacaoAndamento({ status, inicio: inicioLocal(c.iniciadaEm, fila, c.atividadeId), agora, limiteHoras: andamento.limiteHoras, jornada: andamento.jornada });
-    return s.alerta ? [{ c, s }] : [];
+    const s = andamentoDoCartao(c, fila, andamento, agora);
+    return s?.alerta ? [{ c, alerta: s.alerta }] : [];
   });
-  if (!lista.length) return null;
-  return (
-    <section className="space-y-2" data-avisos-andamento>
-      {lista.map(({ c, s }) => (
-        <FaixaAndamento key={c.atividadeId} s={s} titulo={[c.osNumero, c.cliente || c.titulo].filter(Boolean).join(" · ")} onAbrir={() => irPara({ ver: "os", a: c.atividadeId })} />
-      ))}
-    </section>
-  );
+  const texto = textoAvisoDoDia(lista.map((x) => x.alerta), andamento.limiteHoras);
+  if (!texto) return null;
+  const motivo = lista.every((x) => x.alerta === lista[0].alerta) ? lista[0].alerta : "varios";
+  const classe = "w-full text-left rounded-card border border-surface-border bg-surface-alt text-ink px-4 py-2.5 min-h-[44px] flex items-center text-sm font-semibold";
+  return lista.length === 1
+    ? <button type="button" onClick={() => irPara({ ver: "os", a: lista[0].c.atividadeId })} className={cn(classe, "touch-target")} data-avisos-andamento data-aviso-andamento={motivo}>{texto}</button>
+    : <p role="status" className={classe} data-avisos-andamento data-aviso-andamento={motivo}>{texto}</p>;
 }

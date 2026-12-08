@@ -78,7 +78,11 @@ export function AppTecnico({ usuario, config, perfilInicial, porteiro = null, pr
 }
 
 /** B11 (auditoria 05/12): o texto da tela de quando o navegador não guarda dados no aparelho */
-export const MSG_SEM_ARMAZENAMENTO = "Este navegador não deixa o app guardar dados no aparelho (janela anônima ou privada?). Sem isso, o app não funciona. Abra o app instalado na tela inicial ou uma janela normal do navegador.";
+export const MSG_SEM_ARMAZENAMENTO = "Este navegador não guarda dados (janela anônima?). Abra o app instalado ou uma janela normal.";
+/** Varredura g1-47: a faixa de quando o banco não abre mas o app segue (só com sinal) */
+export const MSG_FAIXA_SEM_ARMAZENAMENTO = "Janela anônima: sem sinal, nada é gravado.";
+/** Varredura g1-48: o toast de quem clicou num link do escritório */
+export const MSG_AREA_ESCRITORIO = "Essa área é só do escritório.";
 
 /** B11: a saída quando o banco do aparelho não abre — em vez do "carregando" para sempre */
 function SemArmazenamento() {
@@ -86,7 +90,7 @@ function SemArmazenamento() {
     <div className="flex flex-col items-center text-center gap-3 py-16 px-4" data-sem-armazenamento>
       <h2 className="text-lg font-bold text-ink">Não dá para usar o app neste navegador</h2>
       <p className="text-base text-ink-muted max-w-sm">{MSG_SEM_ARMAZENAMENTO}</p>
-      <button type="button" onClick={() => window.location.reload()} className="mt-1 w-full max-w-sm rounded-card bg-primary-600 text-white py-3 text-base font-semibold touch-target">
+      <button type="button" onClick={() => window.location.reload()} className="mt-1 w-full max-w-sm rounded-card bg-acento text-white py-3 text-base font-semibold touch-target">
         Tentar de novo
       </button>
       <button type="button" onClick={() => void signOut({ callbackUrl: "/login" })} className="w-full max-w-sm rounded-card border border-surface-border bg-white text-ink py-3 text-base font-semibold touch-target">
@@ -101,7 +105,10 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   // D15: o voltar do Android fecha só a camada de cima, volta de vista e, no Meu dia, pede o segundo toque para sair
   useVoltarDoApp();
   const vista = useVista();
-  const ativa = vista?.ver === "os" || vista?.ver === "equipamento" ? "dia" : vista?.ver === "levar" ? (vista.dia ? "agenda" : "dia") : vista?.ver === "despesas" ? "perfil" : vista?.ver;
+  // Varredura g1-52/g1-55: o endereço de uma vista desligada para este técnico troca para o Meu dia (sem empilhar)
+  const desligada = vistaDesligada(vista, { desempenho: usuario.desempenho, oQueLevar: config.oQueLevar });
+  useEffect(() => { if (desligada) irPara({ ver: "dia" }, true); }, [desligada]);
+  const ativa =vista?.ver === "os" || vista?.ver === "equipamento" ? "dia" : vista?.ver === "levar" ? (vista.dia ? "agenda" : "dia") : vista?.ver === "despesas" ? "perfil" : vista?.ver;
   // "Exigir localização ativa": sem GPS, o app fica travado (libera sozinho quando a posição volta)
   const loc = useLocalizacaoObrigatoria(config.exigirLocalizacao);
   const travadoLoc = config.exigirLocalizacao && loc.estado !== "ok";
@@ -136,7 +143,8 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   const area = useAreaVisivel();
   const topo = useRef<HTMLElement>(null);
   const barra = useRef<HTMLElement>(null);
-  const semBarra = travadoPorteiro || travadoGuia || area.teclado;
+  // Varredura g1-26: a trava da localização também tira a barra de baixo (as abas não faziam nada sob ela)
+  const semBarra = travadoLoc || travadoPorteiro || travadoGuia || area.teclado;
   // T1 (19): a OS (e o equipamento e o checklist dentro dela) é tela interna: a barra fina no lugar do cabeçalho
   const interna = vista?.ver === "os" && !travadoLoc && !travadoPorteiro && !travadoGuia && !(semBanco && !motor);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -171,7 +179,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get("aviso") !== "restrito") return;
-    toast("Área do escritório. Este é o app do técnico.", "info");
+    toast(MSG_AREA_ESCRITORIO, "info");
     url.searchParams.delete("aviso");
     url.searchParams.delete("de");
     window.history.replaceState(null, "", url.pathname + (url.search || "") + url.hash);
@@ -213,7 +221,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
         {/* T1 (3): a faixa da localização só volta com problema (permissão negada, GPS sem posição), em qualquer tela */}
         <FaixaLocalizacao />
       </header>
-      {semBanco && motor && <p className="bg-atrasado text-white text-sm px-4 py-2">Este navegador não guarda dados no aparelho (modo anônimo?). Sem sinal, nada pode ser gravado.</p>}
+      {semBanco && motor && <p className="bg-atrasado text-white text-sm px-4 py-2" data-faixa-sem-armazenamento>{MSG_FAIXA_SEM_ARMAZENAMENTO}</p>}
       {/* O fim da página fica acima da barra inferior, qualquer que seja a altura dela (safe area do aparelho) */}
       <main className="max-w-2xl mx-auto px-4 pt-4" style={{ paddingBottom: "calc(var(--tec-barra, 6rem) + 1rem)" }}>
         {/* N3 (decisão do Edione): com a trava na frente, Perfil › Sincronização abre por cima dela (o indicador do topo
@@ -274,9 +282,19 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   );
 }
 
+/**
+ * Varredura g1-52/g1-55: a vista que este técnico não tem — Desempenho sem participar, "O que levar" desligado na
+ * empresa — aberta pelo endereço: volta ao Meu dia (antes abria uma tela sem aba ativa, com o aviso de desligado).
+ */
+export function vistaDesligada(vista: Vista | null, p: { desempenho?: boolean; oQueLevar: boolean }): boolean {
+  return (vista?.ver === "desempenho" && !p.desempenho) || (vista?.ver === "levar" && !p.oQueLevar);
+}
+
 function Conteudo({ vista, perfilInicial, erroChecklist, pendentesChecklist, dispensarErroChecklist }: {
   vista: Vista; perfilInicial: PerfilInicial; erroChecklist: string | null; pendentesChecklist: number; dispensarErroChecklist: () => void;
 }) {
+  const { usuario, config } = useTecnico();
+  if (vistaDesligada(vista, { desempenho: usuario.desempenho, oQueLevar: config.oQueLevar })) return <MeuDia />;
   switch (vista.ver) {
     case "agenda": return <Agenda />;
     case "perfil": return <PerfilTecnico key={vista.sec ?? "perfil"} perfilInicial={perfilInicial} erroChecklist={erroChecklist} pendentesChecklist={pendentesChecklist} dispensarErroChecklist={dispensarErroChecklist} />;

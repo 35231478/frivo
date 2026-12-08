@@ -106,6 +106,8 @@ describe("catálogo do painel", () => {
       artsVencidas: "arts", artsVencendo: "arts",
       // R2: cliente sem contato para receber relatório (quem envia o relatório ao cliente)
       relatorioSemContato: "relatorioSemContato",
+      // Materiais a conferir (a fila da conferência): quem confere os materiais
+      conferenciaMateriais: "conferenciaMateriais",
     });
   });
 });

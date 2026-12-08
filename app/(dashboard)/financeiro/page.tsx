@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
-export const metadata: Metadata = { title: "Dashboard financeiro" };
+export const metadata: Metadata = { title: "Painel financeiro" };
 
 /** "1 conta" / "3 contas": o plural escrito do manifesto, nunca a forma abreviada entre parênteses. */
 const plural = (n: number, um: string, muitos: string) => `${n} ${n === 1 ? um : muitos}`;
@@ -46,7 +46,7 @@ export default async function FinanceiroDashboardPage() {
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <div className="p-2 bg-surface-alt rounded-lg"><Wallet className="w-5 h-5 text-ink-muted" /></div>
-        <h1 className="page-title flex items-center gap-1.5">Dashboard financeiro <Dica texto={AJUDA} rotulo="Dashboard financeiro" lado="direita" /></h1>
+        <h1 className="page-title flex items-center gap-1.5">Painel financeiro <Dica texto={AJUDA} rotulo="Painel financeiro" lado="direita" /></h1>
       </div>
 
       {/* Cards do mês */}

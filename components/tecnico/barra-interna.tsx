@@ -31,6 +31,12 @@ export function tituloDaBarra(tipo: string | null | undefined, osNumero: string)
   return t ? `${t} · ${osNumero}` : osNumero;
 }
 
+/** O título em duas partes: o que pode ser cortado (o tipo) e o fim que fica sempre inteiro (" · OS-0412") */
+export function partesDoTitulo(titulo: string): string[] {
+  const i = titulo.lastIndexOf(" · ");
+  return i > 0 ? [titulo.slice(0, i), titulo.slice(i)] : [titulo];
+}
+
 /** A partir de quanto rolado o meio da barra mostra o título (o topo da tela, com o tipo em letra grande, já saiu) */
 export const ROLAGEM_TITULO = 64;
 
@@ -59,8 +65,12 @@ export function BarraInterna({ voltar, titulo, direita, tituloFixo, ...dados }: 
         className="shrink-0 inline-flex items-center justify-center rounded-full text-primary-700 active:bg-surface-alt touch-target" data-voltar-barra {...dados}>
         <ArrowLeft className="w-6 h-6" aria-hidden />
       </button>
-      <p className={cn("min-w-0 flex-1 truncate text-center text-sm font-semibold text-ink transition-opacity", rolou ? "opacity-100" : "opacity-0")}
-        aria-hidden={!rolou} data-titulo-barra data-visivel={rolou || undefined}>{titulo}</p>
+      {/* Varredura g1-24: a 390 px, "Manutenção Preventiva · OS-DEMO-V1" cortava no tipo e o nº da OS nunca aparecia. O
+          corte cai no tipo (antes do último "·"); o nº da OS fica sempre à vista */}
+      <p className={cn("min-w-0 flex-1 flex justify-center text-sm font-semibold text-ink whitespace-nowrap transition-opacity", rolou ? "opacity-100" : "opacity-0")}
+        aria-hidden={!rolou} data-titulo-barra data-visivel={rolou || undefined} title={titulo}>
+        {partesDoTitulo(titulo).map((p, i) => <span key={i} className={i === 0 ? "min-w-0 truncate" : "shrink-0 whitespace-pre"}>{p}</span>)}
+      </p>
       {lugar && <IndicadorLocalizacao />}
       {lugar && <IndicadorSync estado={lugar.estado} onClick={lugar.onSync} compacto />}
       {direita}

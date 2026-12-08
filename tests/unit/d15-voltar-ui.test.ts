@@ -507,7 +507,7 @@ describe("D15 — a raiz do app nunca sai sem querer", () => {
     await montar(createElement(App));
     expect(h.entradas.map((e) => e.state && Object.keys(e.state).filter((k) => k.startsWith("frivo")))).toEqual([["frivoBase"], ["frivoRaiz"]]);
     await voltar();
-    expect(texto($("[data-toasts]"))).toContain("Toque em voltar de novo para sair do app");
+    expect(texto($("[data-toasts]"))).toContain("Voltar de novo para sair");
     expect(h.saiu).toBe(false);
     expect(h.state.frivoRaiz).toBe(true); // a raiz voltou: o app continua no Meu dia
     await voltar();

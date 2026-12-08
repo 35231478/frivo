@@ -353,8 +353,9 @@ describe("'A caminho': opcional — avisa e some, deixando o 'Cheguei'", () => {
     expect(dito("A_CAMINHO")).toBe("A caminho · avisado às 12:00");
     expect([...registro("A_CAMINHO")!.querySelectorAll("span > span")].map((x) => texto(x))).toEqual(["A caminho", "avisado às 12:00"]);
     expect(registro("A_CAMINHO")!.tagName).toBe("P"); // registro, não botão
-    // o estado fala a língua do gestor ("Em deslocamento", tom próprio, na barra e no rótulo); o registro continua "A caminho" (o nome do toque)
-    expect(texto(card()!.querySelector("[data-status]"))).toBe("Em deslocamento");
+    // Varredura g1-21: o estado usa o nome do toque ("A caminho", o mesmo do botão e do registro), com o tom próprio do
+    // deslocamento; o escritório continua dizendo "Em deslocamento"
+    expect(texto(card()!.querySelector("[data-status]"))).toBe("A caminho");
     expect(card()!.querySelector("[data-status]")!.className).toContain("text-deslocamento-texto");
     // A18: o tom no ponto ao lado do rótulo (a barra da linha passou a ser a cor do tipo de OS)
     expect(card()!.querySelector("[data-status] [data-ponto-estado]")!.className).toContain("bg-deslocamento");
@@ -404,8 +405,8 @@ describe("'A caminho': opcional — avisa e some, deixando o 'Cheguei'", () => {
     const [op] = await naFila();
     expect(op).toMatchObject({ tipo: "avisoCliente", em: new Date(MEIO_DIA).toISOString(), dados: { evento: "A_CAMINHO" }, estado: "pendente" });
     expect(registro("A_CAMINHO")!.dataset.avisoFeito).toBe("no-aparelho");
-    expect(dito("A_CAMINHO")).toBe("A caminho · 12:00 · aviso a enviar");
-    expect(toasts()).toEqual(["Sem sinal: aviso pendente."]); // g2-61
+    expect(dito("A_CAMINHO")).toBe("A caminho · 12:00");
+    expect(toasts()).toEqual(["Sem sinal. O aviso ao cliente sai se o sinal voltar em 5 min."]);
     expect(acoes()).toEqual(["Como chegar", "Cheguei"]);
   });
 
@@ -432,7 +433,7 @@ describe("'A caminho': opcional — avisa e some, deixando o 'Cheguei'", () => {
     await voltarOSinal();
     await esperarAte(() => registro("A_CAMINHO")?.dataset.avisoFeito === "ATRASADO", "registrado sem aviso");
     expect(servidor.avisos.aA.A_CAMINHO).toEqual({ em: new Date(MEIO_DIA).toISOString(), status: "ATRASADO" });
-    expect(dito("A_CAMINHO")).toBe("A caminho · 12:00 · sem aviso (sem sinal)");
+    expect(dito("A_CAMINHO")).toBe("A caminho · 12:00 · aviso não enviado");
     expect(recados).toEqual(["Horário registrado. O aviso não foi enviado: faltou sinal na hora do toque."]);
     expect(await naFila()).toHaveLength(0);
   });
@@ -541,8 +542,8 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
     const [op] = await naFila();
     expect(op).toMatchObject({ tipo: "avisoCliente", atividadeId: "aA", em: new Date(MEIO_DIA).toISOString(), dados: { evento: "CHEGOU" }, estado: "pendente" });
     expect(registro("CHEGOU")!.dataset.avisoFeito).toBe("no-aparelho");
-    expect(dito("CHEGOU")).toBe("Cheguei · 12:00 · aviso a enviar");
-    expect(toasts()).toEqual(["Sem sinal: aviso pendente."]); // g2-61
+    expect(dito("CHEGOU")).toBe("Cheguei · 12:00");
+    expect(toasts()).toEqual(["Sem sinal. O aviso ao cliente sai se o sinal voltar em 5 min."]);
     // g2-18: o "a enviar" é o ícone de sincronização da barra fina; a faixa que repetia saiu
     expect($("[data-a-enviar]")).toBeNull();
     // a execução está aberta de verdade: dá para trabalhar (o botão principal já é o do serviço)
@@ -577,7 +578,7 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
     await voltarOSinal();
     await esperarAte(() => registro("CHEGOU")?.dataset.avisoFeito === "ATRASADO", "registrado sem aviso");
     expect(servidor.avisos.aA.CHEGOU).toEqual({ em: new Date(MEIO_DIA).toISOString(), status: "ATRASADO" });
-    expect(dito("CHEGOU")).toBe("Cheguei · 12:00 · sem aviso (sem sinal)");
+    expect(dito("CHEGOU")).toBe("Cheguei · 12:00 · aviso não enviado");
     expect(recados).toEqual(["Horário registrado. O aviso não foi enviado: faltou sinal na hora do toque."]);
     expect(vista()).toBe("os");
   });
@@ -593,7 +594,7 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
     await esperarAte(() => $$("[data-cartao]").length === 3, "Meu dia do aparelho");
     expect(estado()).toBe("chegou");
     expect(botao("CHEGOU")).toBeNull();
-    expect(dito("CHEGOU")).toBe("Cheguei · 12:00 · aviso a enviar");
+    expect(dito("CHEGOU")).toBe("Cheguei · 12:00");
     await clicar(corpo());
     await esperarAte(() => vista() === "os", "abriu a OS");
     expect(await naFila()).toHaveLength(1);
@@ -602,7 +603,7 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
     await reabrir(undefined, "/tecnico?ver=os&a=aA");
     expect(vista()).toBe("os");
     await abrirDetalhes();
-    expect(dito("CHEGOU")).toBe("Cheguei · 12:00 · sem aviso (sem sinal)");
+    expect(dito("CHEGOU")).toBe("Cheguei · 12:00 · aviso não enviado");
   });
 
   it("a chegada já subiu e o sinal caiu de novo (lista antiga no aparelho): o card sabe pela OS guardada que o técnico chegou", async () => {

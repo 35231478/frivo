@@ -24,7 +24,7 @@ export const SECOES_RELATORIO = [
   { id: "resultado", label: "Resultado do atendimento", dica: "Linha de resumo no topo: situação, equipamentos atendidos e o que foi feito." },
   // A25: seção nova; quem salva sem ela (a tela aberta antes da atualização) fica com o padrão
   { id: "previstoVinculado", label: "Previstos e vinculados", dica: "Aviso no topo quando os equipamentos previstos na OS são diferentes dos vinculados, como em \"Previstos 16, vinculados 15\". OS sem previsto não mostra.", opcional: true },
-  { id: "clienteLocal", label: "Cliente e local", dica: "Cliente, documento, endereço e o local (unidade) atendido." },
+  { id: "clienteLocal", label: "Cliente e local", dica: "Cliente, documento, endereço e o local atendido." },
   { id: "equipe", label: "Equipe, técnicos e veículo", dica: "Quem executou e o veículo usado em cada atividade." },
   { id: "equipamentos", label: "Equipamentos atendidos", dica: "Um bloco por equipamento: local, equipamento + TAG e o checklist daquele equipamento." },
   { id: "fotos", label: "Fotos da execução", dica: "As fotos tiradas na visita: do checklist (antes/depois e dos itens) e as fotos do serviço com legenda." },

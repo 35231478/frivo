@@ -50,12 +50,6 @@ describe("g2-01: o chip diz o que falta no atendido", () => {
     expect(estadoAoLadoDaFalta(equip("n", "Sala 9", { observacao: "trancada" }))).toBe("nao-atendido");
   });
 
-  it("g2-54: o endereço da próxima parada sem travessão", async () => {
-    const { enderecoSemTravessao } = await import("@/components/tecnico/proxima-parada");
-    expect(enderecoSemTravessao("Av. Paulista, 1000 — Bela Vista, São Paulo/SP")).toBe("Av. Paulista, 1000, Bela Vista, São Paulo/SP");
-    expect(enderecoSemTravessao("Rua Exemplo, 1")).toBe("Rua Exemplo, 1");
-  });
-
   let root: Root | undefined; let caixa: HTMLDivElement | undefined;
   afterEach(() => { if (root) act(() => root!.unmount()); caixa?.remove(); root = undefined; });
 
@@ -161,7 +155,6 @@ describe("Concluir (g2-40, g2-45, g2-68, g2-70, g2-48)", () => {
     const s = await import("@/lib/tecnico/somente-leitura");
     expect(s.MSG_CANCELADA).toBe("Cancelada pelo escritório.");
     const v = await import("@/components/tecnico/aviso-cliente");
-    expect(v.MSG_AVISO_PENDENTE).toBe("Sem sinal: aviso pendente.");
     expect(v.ROTULO_AVISAR_WHATSAPP).toEqual({ A_CAMINHO: "Avisar que estou a caminho", CHEGOU: "Avisar que cheguei" });
   });
   it("g2-48: um toast só no orçamento", async () => {

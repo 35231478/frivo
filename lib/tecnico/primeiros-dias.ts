@@ -36,9 +36,21 @@ export function passoPrimeirosDias(p: {
   return "ativar";
 }
 
+/**
+ * Varredura g1-32: o passo em uma frase curta; o porquê fica no (i) (PORQUE_PASSO). O do iPhone é o caminho do Safari
+ * (também o (i) "Como instalar" do primeiro acesso).
+ */
 export const TEXTO_PASSO: Record<PassoPrimeirosDias, string> = {
   "instalar-iphone": "No Safari, toque em Compartilhar (o quadrado com a seta) › Adicionar à Tela de Início. Depois abra o Frivo pelo ícone e ative as notificações aqui.",
-  instalar: "Instale o Frivo na tela de início: abre mais rápido e funciona melhor sem sinal. Depois, ative as notificações.",
-  ativar: "Falta ativar as notificações: você fica sabendo na hora de OS nova, reagendada ou de recado do escritório.",
-  bloqueado: "As notificações estão bloqueadas neste aparelho. Libere nas configurações do celular (Notificações › Frivo).",
+  instalar: "Instale o app na tela de início.",
+  ativar: "Ative as notificações.",
+  bloqueado: "Notificações bloqueadas: libere em Ajustes › Notificações › Frivo.",
+};
+
+/** O porquê de cada passo, no (i) ao lado dele (o bloqueado já diz onde liberar: sem (i)) */
+export const PORQUE_PASSO: Record<PassoPrimeirosDias, string | null> = {
+  "instalar-iphone": "No iPhone, só o app instalado recebe notificações.",
+  instalar: "Instalado, o app abre mais rápido e funciona melhor sem sinal.",
+  ativar: "Você fica sabendo na hora de OS nova, reagendada ou de recado do escritório.",
+  bloqueado: null,
 };
