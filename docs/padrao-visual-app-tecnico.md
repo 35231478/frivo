@@ -495,7 +495,9 @@ Substitui o que acima diz o contrário.
   Âmbar só para prazo e para "Atenção" do checklist. Aviso sem perigo fica neutro (fundo cinza claro, texto
   escuro); falha (erro, recusa, bloqueio) fica vermelha.
 - **Cor do tipo de OS**: uma barra fina à esquerda (`BarraTipo`, `components/tecnico/identidade-os.tsx`), no
-  lugar do ponto. Sem cor no cadastro, sem barra.
+  lugar do ponto. Sem cor no cadastro, sem barra. P-14: a cor nunca é verde, vermelha nem âmbar (são do estado):
+  paleta em `lib/os/cor-tipo-os.ts` (Azul, Petróleo, Marinho, Roxo, Fúcsia, Rosa, Cinza); o tipo antigo numa dessas
+  cores aparece na cor do de-para (verde → Petróleo, verde-água → Marinho, vermelho → Rosa, âmbar → Fúcsia).
 - **Varredura** em todas as telas do app:
   - nada de pílula: contagens e situações em texto ou com o ponto;
   - nada de seta em texto ("→", "›") nem de ícone de seta em botão de ação. A seta de voltar e o chevron das
