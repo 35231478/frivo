@@ -32,6 +32,10 @@ import { CartaoContinuacao, LinhaDoTempoAtividades, RecadoAtividade, type Escolh
 import { PresentesAtividade } from "@/components/os/presentes-atividade";
 import { ausentes } from "@/lib/equipes/presentes";
 import { visitasAbertasDeInicio } from "@/lib/os/ficha/os-grande";
+import { toast } from "@/components/ui/avisos";
+import { ModalConcluirComRetorno, buscarOfertaRetorno, textoRetornoCombinado } from "@/components/retornos/concluir-com-retorno";
+import type { OfertaRetorno } from "@/lib/retornos/ao-concluir";
+import type { ProximaManutencao } from "@/lib/retornos/regras";
 
 /**
  * O estado da atividade: o mesmo rótulo e o mesmo tom em toda a OS (lista, plano de visitas, calendário).
@@ -79,6 +83,9 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   const [erroStatus, setErroStatus] = useState("");
   /** Atividade que a trava de equipamento barrou (oferece "concluir sem equipamento — justificar") */
   const [travadaSemEquip, setTravadaSemEquip] = useState<string | null>(null);
+  /** RP2: a atividade que pergunta a próxima manutenção antes de concluir */
+  const [concluirComRetorno, setConcluirComRetorno] = useState<{ atividadeId: string; oferta: OfertaRetorno } | null>(null);
+  const [concluindoRetorno, setConcluindoRetorno] = useState(false);
   const [form, setForm] = useState({ titulo: "", tipoOsId: "", dataAgendada: "", prazo: "", duracaoMin: "", observacao: "" });
   // Quem executa (equipe e/ou colaboradores; responsável = tecnicoId) + veículo da atividade
   const opcoesExecucao = useOpcoesExecucao();
@@ -198,14 +205,28 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     } catch { setErroForm("Erro de conexão."); } finally { setSalvando(false); }
   }
 
-  async function alterarStatusAtividade(atividadeId: string, novoStatus: string) {
+  async function alterarStatusAtividade(atividadeId: string, novoStatus: string, proximaManutencao?: ProximaManutencao | null) {
     setErroStatus(""); setTravadaSemEquip(null);
-    const res = await fetch(`/api/ordens/${osId}/atividades/${atividadeId}`, {
-      method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: novoStatus }),
-    });
+    // RP2: concluir a última atividade em aberto pergunta a próxima manutenção (o servidor decide se pergunta)
+    if (novoStatus === "CONCLUIDA" && proximaManutencao === undefined) {
+      const oferta = await buscarOfertaRetorno(osId, atividadeId);
+      if (oferta) { setConcluirComRetorno({ atividadeId, oferta }); return; }
+    }
+    setConcluindoRetorno(true);
+    let res: Response;
+    try {
+      res = await fetch(`/api/ordens/${osId}/atividades/${atividadeId}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: novoStatus, ...(proximaManutencao && { proximaManutencao }) }),
+      });
+    } catch {
+      setErroStatus("Sem conexão: o status não mudou. Tente de novo.");
+      return;
+    } finally { setConcluindoRetorno(false); setConcluirComRetorno(null); }
     if (res.ok) {
-      const atualizada = await res.json();
+      const { retornoProgramado, ...atualizada } = await res.json();
+      const aviso = textoRetornoCombinado({ retornoProgramado });
+      if (aviso) toast(aviso.texto, aviso.tipo === "erro" ? "erro" : undefined);
       setAtividades((p) => p.map((a) => (a.id === atividadeId ? atualizada : a)));
       onMudou?.();
     } else {
@@ -495,6 +516,13 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
           </div>
         </div>
       </Modal>
+
+      {/* RP2: concluir a última atividade em aberto com a próxima manutenção (opcional) */}
+      {concluirComRetorno && (
+        <ModalConcluirComRetorno oferta={concluirComRetorno.oferta} concluindo={concluindoRetorno}
+          onVoltar={() => setConcluirComRetorno(null)}
+          onConcluir={(p) => void alterarStatusAtividade(concluirComRetorno.atividadeId, "CONCLUIDA", p)} />
+      )}
     </div>
   );
 }
