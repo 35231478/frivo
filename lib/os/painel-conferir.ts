@@ -149,6 +149,19 @@ export function faltaAntesDeAprovar(r: ResumoPainel): string | null {
   return n ? `Falta ${n === 1 ? "1 linha" : `${n} linhas`} antes de aprovar` : null;
 }
 
+/**
+ * A frase do alto do painel: quem lançou as linhas (sem nome nas linhas, os técnicos da OS). "Ana lançou",
+ * "Ana e Beto lançaram", "Ana, Beto e Caio lançaram"; ninguém: só o convite.
+ */
+export function quemLancou(lancados: readonly Pick<LancadoDaOs, "tecnico">[], tecnicosDaOs: readonly string[]): string {
+  const nomes = [...new Set(lancados.map((l) => l.tecnico?.trim()).filter((n): n is string => !!n))];
+  const quem = nomes.length ? nomes : [...new Set(tecnicosDaOs.map((n) => n.trim()).filter(Boolean))];
+  const convite = "Aprove ou corrija aqui: nada precisa ser digitado de novo.";
+  if (!quem.length) return convite;
+  const lista = quem.length === 1 ? quem[0] : `${quem.slice(0, -1).join(", ")} e ${quem[quem.length - 1]}`;
+  return `${lista} ${quem.length === 1 ? "lançou" : "lançaram"} em campo. ${convite}`;
+}
+
 /** "2 para olhar" no alto do painel (nada a olhar: "Tudo como lançado") */
 export const rotuloParaOlhar = (n: number) => (n === 0 ? "Tudo como lançado" : n === 1 ? "1 para olhar" : `${n} para olhar`);
 

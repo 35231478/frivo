@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  bloqueiamAprovacao, conferirEFaturar, faltaAntesDeAprovar, painelConferir, rotuloParaOlhar, urlConferirOs,
+  bloqueiamAprovacao, conferirEFaturar, faltaAntesDeAprovar, painelConferir, quemLancou, rotuloParaOlhar, urlConferirOs,
   type EntradaPainel,
 } from "@/lib/os/painel-conferir";
 import { itemPendencia } from "@/lib/alertas/pendencias";
@@ -93,6 +93,13 @@ describe("painelConferir: o que segura a aprovação", () => {
   it("uma linha: singular; nenhuma: sem texto", () => {
     expect(faltaAntesDeAprovar(painelConferir(entrada({ adicionais: [{ id: "a1", descricao: "A", statusCobranca: "A_AVALIAR" }] })))).toBe("Falta 1 linha antes de aprovar");
     expect(faltaAntesDeAprovar(painelConferir(entrada({ lancados: [lancado("l1", "p")] })))).toBeNull();
+  });
+  it("a frase do alto: quem lançou as linhas (sem nome, os técnicos da OS), no singular ou no plural", () => {
+    const l = (tecnico: string | null) => ({ tecnico });
+    expect(quemLancou([l("Rafael Moura"), l("Rafael Moura")], ["Thiago Barros"])).toBe("Rafael Moura lançou em campo. Aprove ou corrija aqui: nada precisa ser digitado de novo.");
+    expect(quemLancou([l("Ana"), l("Beto"), l("Caio")], [])).toMatch(/^Ana, Beto e Caio lançaram em campo\. /);
+    expect(quemLancou([l(null)], ["Thiago Barros", "Igor Nogueira"])).toMatch(/^Thiago Barros e Igor Nogueira lançaram em campo\. /);
+    expect(quemLancou([], [])).toBe("Aprove ou corrija aqui: nada precisa ser digitado de novo.");
   });
   it("o rótulo do alto", () => {
     expect(rotuloParaOlhar(0)).toBe("Tudo como lançado");

@@ -98,9 +98,29 @@ Em `docs/vocabulario.md`:
 - **Revisar e enviar** entra nas ações.
 - "Conferir" não se usa para o relatório ao cliente.
 
-## Prints
+## Prints (demonstração local, Polar Climatização)
 
-PRINTS
+Feitos como Marina Duarte (administradora: confere, fatura e conclui) e como Paula Nogueira (Financeiro, sem Conferir materiais). O "antes" é a master; o "depois", este PR. Todos em 1366 e 390.
+
+Só no banco local de QA, para o painel ter o que mostrar:
+
+- **OS-1220:** ganhou dois materiais lançados em campo por Rafael Moura (gás R-410A 0,8 kg, incluso no serviço, e mangueira de dreno 1,5 m), a mangueira como material de campo cobrado a conferir (R$ 46,67 o metro), e um adicional decidido "Cobrar" (R$ 180).
+- **OS-1222:** voltou a "a conferir", para aparecer "Aprovar e abrir a próxima (1)".
+- O banco local também recebeu o SQL aditivo da master que faltava nele (juros e desconto do recebimento).
+
+| Tela | Antes | Depois |
+|---|---|---|
+| Topo da OS a conferir (Marina) | `antes-os-topo-*.png`: "Conferir materiais" | `depois-os-topo-*.png`: "Conferir e faturar" |
+| O que o botão abre | `antes-conferir-*.png`: a seção Materiais, com o aviso "Materiais a conferir". O material cobrado e o adicional ficam em outras seções | `depois-conferir-*.png`: o painel, com as 4 linhas e "1 para olhar" |
+| O rodapé do painel | — | `depois-conferir-rodape-*.png`: "A cobrar R$ 670,01" e os três botões, desligados por "Falta 1 linha antes de aprovar" |
+| Corrigir na linha | — | `depois-conferir-corrigir-*.png`: quantidade e preço editáveis na própria linha |
+| Pendências | `antes-pendencias-*.png`: "Materiais a conferir" | `depois-pendencias-*.png`: "OS a conferir" |
+| Sino aberto | `antes-sino-*.png`: sem a conferência | `depois-sino-*.png`: "OS a conferir 2", antes de OS a faturar. O número vermelho é 45 antes e depois |
+| Relatório da atividade | `antes-relatorio-*.png`, `antes-relatorio-modal-*.png`: "Conferir e enviar" | `depois-relatorio-*.png`, `depois-relatorio-modal-*.png`: "Revisar e enviar" |
+| Topo da OS (Paula, Financeiro) | `antes-os-topo-financeiro-*.png` | `depois-os-topo-financeiro-*.png`: igual, "Com Marina Duarte para conferir", sem botão |
+| Sino e Pendências (Paula) | `antes-sino-financeiro-*.png`, `antes-pendencias-financeiro-*.png` | `depois-sino-financeiro-*.png`, `depois-pendencias-financeiro-*.png`: sem OS a conferir, porque ela não confere |
+
+O item "Material de campo a conferir" do Financeiro, que já existia (o material cobrado à parte esperando o preço), continua como está, no sino e em Pendências.
 
 ## Testes
 
@@ -109,7 +129,7 @@ PRINTS
   - o lançado que virou item aparece uma vez só;
   - o "A cobrar";
   - o que segura a aprovação;
-  - os rótulos;
+  - os rótulos e a frase de quem lançou;
   - quem vê "Conferir e faturar";
   - o link de Pendências com uma OS e com várias.
 - `tests/unit/os-central-ui.test.ts`, "parte 5c":

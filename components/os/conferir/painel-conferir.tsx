@@ -14,7 +14,7 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { ROTULO_DESTAQUE, type TipoDestaque } from "@/lib/materiais/regras";
 import type { ItemFila, SituacaoConferenciaOs } from "@/lib/materiais/conferencia-server";
 import {
-  faltaAntesDeAprovar, painelConferir, rotuloParaOlhar, urlConferirOs, type LinhaConferir,
+  faltaAntesDeAprovar, quemLancou, painelConferir, rotuloParaOlhar, urlConferirOs, type LinhaConferir,
 } from "@/lib/os/painel-conferir";
 
 const TOM_DESTAQUE: Record<TipoDestaque, TomStatus> = { ESTOQUE_NEGATIVO: "atrasado", FORA_DO_PREVISTO: "atencao", SEM_MATERIAL: "previsto" };
@@ -115,13 +115,13 @@ export const PainelConferir = forwardRef<HTMLElement, {
   }
 
   return (
-    <section ref={ref} tabIndex={-1} aria-labelledby="titulo-painel-conferir" data-painel-conferir={pendente ? "pendente" : dados?.conferencia?.situacao ?? "fora"}
+    <section ref={ref} tabIndex={-1} aria-labelledby="titulo-painel-conferir" data-painel-conferir={carregando ? "carregando" : pendente ? "pendente" : dados?.conferencia?.situacao ?? "fora"}
       className="bg-white rounded-card border border-atencao/40 shadow-card scroll-mt-28 outline-none overflow-hidden">
       <div className="flex items-start justify-between gap-3 px-4 sm:px-5 pt-4 pb-3">
         <div className="min-w-0">
           <h2 id="titulo-painel-conferir" className="font-display text-base font-semibold text-ink">Conferir o que foi lançado em campo</h2>
           <p className="text-sm text-ink-muted mt-0.5">
-            {item?.tecnicos.length ? `${item.tecnicos.join(", ")} lançou em campo. ` : ""}Aprove ou corrija aqui: nada precisa ser digitado de novo.
+            {quemLancou(item?.lancados ?? [], item?.tecnicos ?? [])}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -261,12 +261,12 @@ function LinhaPainel({ osId, linha: l, verValores, podeEditar, editando, onEdita
         <>
           <label className="block text-xs text-ink-muted sm:text-right">
             <span className="sm:sr-only">Quantidade</span>
-            <CampoNumero valor={quantidade} onValor={setQuantidade} className="input-base mt-0.5 sm:mt-0 w-full !py-1.5 text-right" aria-label={`Quantidade de ${l.descricao}`} data-corrigir-qtd />
+            <CampoNumero valor={quantidade} onValor={setQuantidade} className="input-base mt-0.5 sm:mt-0 w-full !py-1.5 text-right sm:bg-white sm:border-surface-border" aria-label={`Quantidade de ${l.descricao}`} data-corrigir-qtd />
           </label>
           {l.acoes.corrigirPreco && verValores ? (
             <label className="block text-xs text-ink-muted sm:text-right">
               <span className="sm:sr-only">Preço unitário (R$)</span>
-              <CampoNumero valor={valorUnitario} casas={2} onValor={setValorUnitario} className="input-base mt-0.5 sm:mt-0 w-full !py-1.5 text-right" aria-label={`Preço de venda de ${l.descricao}`} data-corrigir-preco />
+              <CampoNumero valor={valorUnitario} casas={2} onValor={setValorUnitario} className="input-base mt-0.5 sm:mt-0 w-full !py-1.5 text-right sm:bg-white sm:border-surface-border" aria-label={`Preço de venda de ${l.descricao}`} data-corrigir-preco />
             </label>
           ) : <span />}
           <span className="block text-sm text-right tabular-nums">{verValores && l.acoes.corrigirPreco ? formatarMoeda(Math.round(quantidade * valorUnitario * 100) / 100).replace("R$", "").trim() : ""}</span>
