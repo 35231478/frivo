@@ -165,18 +165,20 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
       )}
 
       {(ultima || pmoc) && (
-        <div className="grid gap-6 lg:grid-cols-2 items-start">
+        // Lado a lado só quando há os dois (sozinho, o bloco ocupa a largura toda)
+        <div className={ultima && pmoc ? "grid gap-6 lg:grid-cols-2 items-start" : undefined}>
           {ultima && (
             <PortalSecao titulo="Última visita" corpo="lista" acao={permissoes.verOS ? verTodos("/portal/agenda", "Agenda") : verTodos("/portal/chamados", "Chamados")} data-inicio-ultima-visita>
               <PortalLinha
                 principal={<Link href={`/portal/chamados/${ultima.id}`} className="hover:text-acento">{ultima.servico ?? ultima.numero}</Link>}
-                apoio={
+                apoio={<>
                   <span className="flex flex-wrap gap-x-3">
                     {ultima.local && !local && <span>{ultima.local}</span>}
                     <span className="tabular-nums">{diaBR(ultima.dia).slice(0, 5)}</span>
-                    {ultima.tecnicos && <span data-ultima-visita-tecnicos>{ultima.tecnicos}</span>}
                   </span>
-                }
+                  {/* quem atendeu numa linha própria, que quebra (com as especialidades, quando a empresa mostra) */}
+                  {ultima.tecnicos && <span className="mt-0.5 block whitespace-normal" data-ultima-visita-tecnicos>{ultima.tecnicos}</span>}
+                </>}
                 direita={ultima.relatorio ? (
                   <a href={`/relatorio/os/${ultima.relatorio}`} target="_blank" rel="noopener noreferrer" className="font-medium text-acento hover:underline" data-ultima-visita-relatorio>Relatório</a>
                 ) : undefined} />
