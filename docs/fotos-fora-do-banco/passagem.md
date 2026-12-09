@@ -29,6 +29,19 @@ Medida: `docs/fotos-fora-do-banco/medir.sql` (5 consultas só de leitura, para r
    - O mesmo para o serviço adicional (`acoes.ts`, por volta da linha 677; tabela `servicos_adicionais_fotos`) e para a despesa de campo (`lib/execucao/despesas.ts:88`).
      - Essas duas tabelas talvez não tenham `chave_arquivo`: conferir no `prisma/schema.prisma`. Se faltar coluna, é SQL aditivo em `prisma/sql`.
    - A sincronização offline do app (`lib/execucao/sync.ts`) passa pelo mesmo caminho: conferir.
+   - Conferido em 09/12: quem lê `fotos_atendimento` já usa o leitor do R1, que entende banco e armazenamento:
+     - `lerFotoAtendimento`, `respostaFotoAtendimento` e `SELECT_LEITURA_FOTO_ATENDIMENTO`;
+     - usam: relatório (`lib/relatorio-os/foto-servir.ts`), diário, orçamento, PMOC automático, ocorrências, portal e IA;
+     - os outros leitores não pedem `url`.
+     - Então gravar `url: ""` com `chaveArquivo` não quebra leitura.
+   - Passo a passo em `adicionarFoto`:
+     1. depois de `validarDataUrl`, `bytes = decodificarDataUrl(v.arquivo.conteudo)`;
+     2. `g = await guardarFotoAtendimento(ctx.empresaId, bytes)`;
+     3. no `create`, usar `...g.campos` no lugar de `url`;
+     4. se o `create` falhar, apagar `g.guardados`. O padrão de limpeza está em `criarComArquivo` (`lib/arquivos/servidor.ts`).
+   - Teste:
+     - com `armazenamentoEmMemoria`: a linha nasce com `chaveArquivo`, `url` vazio e miniatura;
+     - sem armazenamento: nasce no banco, com `arquivoPendente`.
 2. **Chat.**
    - Rotas da foto inteira com `no-store`: passar para cache fixo.
    - A lista do escritório busca a miniatura base64 e não usa. Rotas: `app/api/conversas/fotos/[fotoId]/...`, `app/api/conversas/[osId]/route.ts`, `app/api/ordens/[id]/conversa-os/route.ts`.
