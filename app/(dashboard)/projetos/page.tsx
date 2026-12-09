@@ -219,7 +219,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
         )}
         </ConteudoUrl>
         <div className="px-4 py-3 border-t border-surface-border">
-          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="projetos" />
+          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="obras" />
         </div>
       </div>
     </div>

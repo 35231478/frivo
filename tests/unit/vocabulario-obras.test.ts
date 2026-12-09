@@ -54,6 +54,11 @@ describe("vocabulário único nas telas de Obras", () => {
     expect(antigos).toEqual([]);
   });
 
+  it("propriedade de texto (rótulo, título, placeholder) também não diz projeto", () => {
+    const PROP = /\b(rotulo|titulo|placeholder|label|aria-label|title|entidade)=\{?["'`][^"'`]*\b[Pp]rojetos?\b(?! executivo)/;
+    expect(arquivos.filter((a) => PROP.test(semComentarios(a)))).toEqual([]);
+  });
+
   it("a situação concorda com a obra", () => {
     expect(Object.values(LABEL_SITUACAO)).toEqual(["Em orçamento", "Aprovada", "Em execução", "Pausada", "Entregue", "Encerrada", "Cancelada"]);
   });
