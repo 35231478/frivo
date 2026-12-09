@@ -60,7 +60,8 @@ describe("todo ponto de foto do app passa pela regra", () => {
   });
 
   it("os pontos e o lugar de cada um", () => {
-    const onde = (a: string) => [...fonte[a].matchAll(/<(?:BotaoFoto|CameraSequencia)\b[^>]*?\bonde="(\w+)"/g)].map((m) => m[1]);
+    // P-20: o cupom da despesa abre a câmera do app (BotaoCamera com `onde`)
+    const onde = (a: string) => [...fonte[a].matchAll(/<(?:BotaoFoto|CameraSequencia|BotaoCamera)\b[^>]*?\bonde="(\w+)"/g)].map((m) => m[1]);
     expect(onde("cadastro-equipamento.tsx")).toEqual(["etiqueta", "cadastro", "etiqueta"]);
     expect(onde("ficha-equipamento.tsx")).toEqual(["ficha"]);
     expect(onde("unidade-externa.tsx")).toEqual(["etiqueta", "cadastro"]);

@@ -11,12 +11,11 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
 import { arred, calcularMovimento, formatarDelta, formatarQtd, lancamentoManualSchema, mensagemLancamento } from "@/lib/estoque/regras";
 
-type Op = "ENTRADA" | "SAIDA" | "AJUSTE" | "INVENTARIO";
+type Op = "ENTRADA" | "SAIDA" | "AJUSTE";
 const OPS: { id: Op; label: string; dica: string }[] = [
   { id: "ENTRADA", label: "Entrada", dica: "Chegou material: soma ao saldo." },
   { id: "SAIDA", label: "Saída", dica: "Perda ou uso avulso: subtrai do saldo (motivo obrigatório)." },
-  { id: "AJUSTE", label: "Ajuste", dica: "Corrige o saldo para o valor certo (motivo obrigatório)." },
-  { id: "INVENTARIO", label: "Inventário", dica: "Contagem física: o saldo passa a ser o que foi contado." },
+  { id: "AJUSTE", label: "Ajuste", dica: "O saldo passa a ser o informado, como o contado na prateleira (motivo obrigatório)." },
 ];
 
 export interface ProdutoLancamento { id: string; nome: string; unidade: string; saldo: number }
@@ -26,7 +25,6 @@ const FEITO: Record<Op, string> = {
   ENTRADA: "Entrada lançada",
   SAIDA: "Saída lançada",
   AJUSTE: "Ajuste lançado",
-  INVENTARIO: "Inventário lançado",
 };
 
 /** Número digitado ("1.234,5" ou "2,5") → number; vazio/ inválido = null */
@@ -38,7 +36,7 @@ function lerNumero(v: string): number | null {
 }
 
 /**
- * Lançamento manual de estoque (Entrada / Saída / Ajuste / Inventário) — só aparece para quem tem
+ * Lançamento manual de estoque (Entrada / Saída / Ajuste; ES-5: o Inventário virou o Ajuste) — só aparece para quem tem
  * "Estoque › gerenciar". Grava pela API (lançamento + saldo juntos) e atualiza a página.
  */
 export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoLancamento; compacto?: boolean }) {
@@ -64,8 +62,7 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
     const corpo = op === "ENTRADA"
       ? { operacao: op, quantidade: valor, ...(custo.trim() && { custoUnitario: custo }), ...(obs.trim() && { observacao: obs }) }
       : op === "SAIDA" ? { operacao: op, quantidade: valor, observacao: obs }
-      : op === "AJUSTE" ? { operacao: op, novoSaldo: valor, observacao: obs }
-      : { operacao: op, contagem: valor, ...(obs.trim() && { observacao: obs }) };
+      : { operacao: op, novoSaldo: valor, observacao: obs };
     const v = lancamentoManualSchema.safeParse(corpo);
     if (!v.success) { setErro(mensagemLancamento(v.error)); return; }
     if (op === "AJUSTE" && previa && previa.delta === 0) { setErro("O saldo já é esse — não há o que ajustar."); return; }
@@ -111,7 +108,7 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
           </div>
         ) : (
           <form onSubmit={enviar} className="space-y-4" noValidate>
-            <div role="tablist" aria-label="Tipo de lançamento" className="grid grid-cols-4 gap-1 p-1 bg-surface-alt rounded-lg">
+            <div role="tablist" aria-label="Tipo de lançamento" className="grid grid-cols-3 gap-1 p-1 bg-surface-alt rounded-lg">
               {OPS.map((o) => (
                 <button
                   key={o.id} type="button" role="tab" aria-selected={op === o.id}
@@ -122,7 +119,7 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
             </div>
             <p className="text-xs text-ink-muted">{OPS.find((o) => o.id === op)!.dica} Saldo atual: <strong className={cn(produto.saldo < 0 && "text-atrasado")}>{formatarQtd(produto.saldo)} {un}</strong></p>
 
-            <FormField label={op === "ENTRADA" || op === "SAIDA" ? `Quantidade (${un})` : op === "AJUSTE" ? `Saldo correto (${un})` : `Quantidade contada (${un})`} required>
+            <FormField label={op === "AJUSTE" ? `Saldo correto (${un})` : `Quantidade (${un})`} required>
               <Input inputMode="decimal" autoFocus value={valor} onChange={(e) => setValor(e.target.value)} name="valor" placeholder="0" />
             </FormField>
             {op === "ENTRADA" && (
@@ -130,12 +127,12 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
                 <Input inputMode="decimal" value={custo} onChange={(e) => setCusto(e.target.value)} name="custo" placeholder="0,00" />
               </FormField>
             )}
-            <FormField label={op === "AJUSTE" || op === "SAIDA" ? "Motivo" : "Observação"} required={op === "AJUSTE" || op === "SAIDA"}>
+            <FormField label={op === "ENTRADA" ? "Observação" : "Motivo"} required={op !== "ENTRADA"}>
               <Input value={obs} onChange={(e) => setObs(e.target.value)} name="observacao" maxLength={500}
-                placeholder={op === "AJUSTE" ? "Ex.: perda, avaria, erro de lançamento" : op === "SAIDA" ? "Ex.: uso no almoxarifado, avaria, perda" : "Opcional"} />
+                placeholder={op === "AJUSTE" ? "Ex.: contagem física, avaria, erro de lançamento" : op === "SAIDA" ? "Ex.: uso no almoxarifado, avaria, perda" : "Opcional"} />
             </FormField>
 
-            {previa && ((op !== "ENTRADA" && op !== "SAIDA") || Math.abs(previa.delta) > 0) && (
+            {previa && (op === "AJUSTE" || Math.abs(previa.delta) > 0) && (
               <p className="text-xs text-ink-muted" data-previa>
                 Lançamento: <strong>{formatarDelta(previa.delta)} {un}</strong> → saldo fica{" "}
                 <strong className={cn(arred(produto.saldo + previa.delta) < 0 && "text-atrasado")}>{formatarQtd(arred(produto.saldo + previa.delta))} {un}</strong>

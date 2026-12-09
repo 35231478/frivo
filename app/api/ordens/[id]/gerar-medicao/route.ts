@@ -5,6 +5,7 @@ import { itensFaturaveisDaOs, osJaFaturada, travarParaFaturar } from "@/lib/fatu
 import { partesBR } from "@/lib/fuso";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { respostaPortaoPrestacao } from "@/lib/estoque/devolucao-server";
+import { respostaPortaoConferencia } from "@/lib/materiais/conferencia-server";
 import { faturaDaOs } from "@/lib/faturamento/fatura";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
@@ -43,6 +44,9 @@ export async function POST(_: NextRequest, { params }: Params) {
   // E4.3 — Portões 2/3: material 100% prestado contas (consumo informado e sobra devolvida) quando a empresa exige
   const portao = await respostaPortaoPrestacao(empresaId, id, "gerar a medição");
   if (portao) return portao;
+  // Ficha da OS, parte 5: com "Faturar espera a conferência", a OS a conferir não fatura (lib/os/conferencia)
+  const aConferir = await respostaPortaoConferencia(empresaId, session.user!, id);
+  if (aConferir) return aConferir;
 
   const { itens, adicionais } = await itensFaturaveisDaOs(id);
   if (itens.length === 0 && adicionais.length === 0) {

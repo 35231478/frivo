@@ -26,8 +26,9 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
  * Esta casca só busca a OS e decide o modo; o formulário é o da central.
  */
 
-export const MSG_SEM_PERMISSAO_EDITAR = "Só leitura: sem a permissão de editar ordens de serviço. O que precisar mudar, peça a quem tem.";
-export const MSG_OS_INATIVADA = "OS inativada: nada se edita aqui. Para voltar a trabalhar nela, use “Reabrir” na página da OS.";
+// CAL-12: curtos; o motivo e o caminho, sem explicação a mais
+export const MSG_SEM_PERMISSAO_EDITAR = "Só leitura: sem permissão para editar OS.";
+export const MSG_OS_INATIVADA = "OS inativada. Para editar, use “Reabrir” na página da OS.";
 
 /** O dia do cartão ("AAAA-MM-DD"): a chave é `${os.id}:${dia}` */
 export const diaDoCartao = (card: Pick<CardOs, "chave" | "id">) => card.chave.slice(card.id.length + 1);

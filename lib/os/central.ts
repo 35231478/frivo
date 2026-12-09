@@ -53,6 +53,11 @@ export interface OsCentralEntrada {
   exigirPrestacaoMaterial?: boolean;
   /** Aceite do cliente na conclusão (null/ausente = OS sem aceite) */
   aceite?: { situacao: string } | null;
+  /**
+   * Parte 5a: a etapa "A conferir" (lib/os/conferencia). A_CONFERIR põe "Conferir o material e os valores" no que falta;
+   * com "Faturar espera a conferência", o passo de faturar só entra depois de conferida (o servidor recusa antes)
+   */
+  conferencia?: { situacao: string; espera: boolean } | null;
 }
 
 export type SituacaoPagamento = "SEM_COBRANCA" | "PREVISTO" | "A_RECEBER" | "VENCIDO" | "PAGO" | "PERDA";
@@ -164,7 +169,9 @@ export function centralDaOs(os: OsCentralEntrada, agora: Date = new Date()) {
     // ganha nada por esta OS — um lembrete discreto (não trava nada), até a OS ser faturada
     if (os.comissaoExecutor && status.exibido !== "FATURADA" && !os.itensOrcamento.some((i) => i.tipo !== "PRODUTO"))
       falta.push({ chave: "sem-servico-comissao", texto: "Sem serviço lançado, esta OS não gera comissão para o técnico", aba: "comercial", nivel: "acao" });
-    if (status.exibido === "CONCLUIDA" && !os.semFinanceiro) falta.push(pendenciaFaturar(os));
+    const aConferir = os.conferencia?.situacao === "A_CONFERIR";
+    if (aConferir) falta.push({ chave: "conferir", texto: "Conferir o material e os valores antes de faturar", aba: "materiais", nivel: "acao" });
+    if (status.exibido === "CONCLUIDA" && !os.semFinanceiro && !(aConferir && os.conferencia?.espera)) falta.push(pendenciaFaturar(os));
     // Aceite do cliente: fica "a fazer" enquanto a OS está concluída (ou já faturada) sem a confirmação — não trava nada
     if (estadoDoAceite(os.status, os.aceite) === "AGUARDANDO") falta.push({ chave: "aceite", texto: "Aguardando a confirmação do cliente (aceite do serviço)", aba: "resumo", nivel: "acao" });
     if (pagamento === "VENCIDO" && !os.semFinanceiro) falta.push({ chave: "cobranca-vencida", texto: "Cobrança vencida — acompanhar o recebimento", aba: "financeiro", nivel: "alerta" });

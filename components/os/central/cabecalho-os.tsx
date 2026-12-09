@@ -26,6 +26,7 @@ import { SeloDeAtendimento } from "@/components/os/central/prazo-atendimento";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
 import { responsavelDoCabecalho } from "@/lib/os/responsavel-cabecalho";
+import { rotuloOrigemChamado } from "@/lib/os/quem-abriu";
 
 /** Situação do pagamento → cor do texto (status com função: previsto, atenção, atrasado, ok). */
 const COR_PAGAMENTO: Record<string, string> = {
@@ -95,9 +96,10 @@ export function CabecalhoOs({ os, central, acoes, onAba, onAtualizado }: {
               </StatusPill>
               {/* Pedido do cliente: "Aguardando pedido" abre a gaveta com 1 clique (lib/pedido-cliente) */}
               <EtiquetaPedido situacao={os.pedidoClienteSituacao} alvo={{ osIds: [os.id] }} tamanho="md" />
+              {/* QA-31: o chamado pelo QR tem etiqueta própria (lib/os/quem-abriu); o do portal continua "Chamado do portal" */}
               {os.origem === "PORTAL_CLIENTE" && (
-                <StatusPill tom="acento">
-                  <FileBarChart className="w-3 h-3" /> Chamado do portal
+                <StatusPill tom="acento" data-origem-chamado={os.canalAbertura ?? "PORTAL"}>
+                  <FileBarChart className="w-3 h-3" /> {rotuloOrigemChamado(os)}
                 </StatusPill>
               )}
               {os.origem === "WHATSAPP" && (

@@ -155,7 +155,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Estoque (PostgreSQL real)", () =>
       expect(ids).toContain("estoque");
       expect(ids).toEqual(expect.arrayContaining(["veiculos", "compras"]));
       // Todos ligados, menos o Atendimento WhatsApp, que nasce desligado
-      expect(r.json.modulos.filter((m: any) => !m.ativo).map((m: any) => m.id)).toEqual(["leadsSite", "whatsapp"]);
+      expect(r.json.modulos.filter((m: any) => !m.ativo).map((m: any) => m.id)).toEqual(["leadsSite", "whatsapp", "documentosEmpresa", "licitacoes"]);
     });
 
     it("a prévia avisa, ANTES de desligar, que Compras cai junto", async () => {

@@ -1,6 +1,6 @@
 /**
  * "Nova empresa" (área do super admin): cria, numa transação só, tudo o que uma empresa precisa
- * para começar — a empresa, a configuração padrão, os 5 perfis de acesso, os 6 tipos de OS de
+ * para começar — a empresa, a configuração padrão, os 6 perfis de acesso, os 6 tipos de OS de
  * climatização, o modelo de etapas de obra de exemplo e o PRIMEIRO ADMINISTRADOR (senha inicial definida pelo super admin, marcada para
  * troca: no 1º login o sistema só abre a tela de troca). Ou tudo, ou nada.
  *
