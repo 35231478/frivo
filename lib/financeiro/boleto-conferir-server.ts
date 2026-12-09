@@ -16,20 +16,22 @@ import {
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 
 /**
- * A conta bancária onde o dinheiro do boleto do Inter entra: a cadastrada com o número da conta corrente da
- * integração; sem ela, a única conta ativa do banco Inter. Nenhuma (ou mais de uma sem o número): null, e
- * vale a conta bancária da própria conta a receber, como antes.
+ * A conta bancária onde o dinheiro do boleto do Inter entra: a ligada em "Emite boleto" (cadastro de contas
+ * bancárias); sem ela, a cadastrada com o número da conta corrente da integração; sem ela, a única conta ativa do
+ * banco Inter (código 077 ou "inter" no nome). Nenhuma (ou mais de uma sem o número): null, e vale a conta bancária
+ * da própria conta a receber, como antes.
  */
 export async function contaBancariaDoInter(empresaId: string): Promise<string | null> {
   const so = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
   const [integ, contas] = await Promise.all([
-    prisma.integracaoInter.findUnique({ where: { empresaId }, select: { contaCorrente: true } }),
-    prisma.contaBancaria.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, banco: true, conta: true } }),
+    prisma.integracaoInter.findUnique({ where: { empresaId }, select: { contaCorrente: true, contaBancariaId: true } }),
+    prisma.contaBancaria.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, banco: true, conta: true, codigoBanco: true } }),
   ]);
+  if (integ?.contaBancariaId && contas.some((c) => c.id === integ.contaBancariaId)) return integ.contaBancariaId;
   const numero = so(integ?.contaCorrente);
   const pelaConta = numero ? contas.filter((c) => so(c.conta) === numero) : [];
   if (pelaConta.length === 1) return pelaConta[0].id;
-  const doInter = contas.filter((c) => /\binter\b/i.test(`${c.banco ?? ""} ${c.nome}`));
+  const doInter = contas.filter((c) => c.codigoBanco === "077" || (!c.codigoBanco && /\binter\b/i.test(`${c.banco ?? ""} ${c.nome}`)));
   return doInter.length === 1 ? doInter[0].id : null;
 }
 
