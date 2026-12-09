@@ -1,6 +1,7 @@
 "use client";
 
 import { CampoCep } from "@/components/ui/campo-cep";
+import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { enderecoDoCep } from "@/lib/cep";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
@@ -313,7 +314,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           </FormGrid>
           <FormGrid cols={3}>
             <FormField label="Bairro"><Input caixa="endereco" value={emp.bairro} onChange={(e) => updateEmp("bairro", e.target.value)} /></FormField>
-            <FormField label="Cidade"><Input caixa="cidade" value={emp.cidade} onChange={(e) => updateEmp("cidade", e.target.value)} /></FormField>
+            {/* A cidade sai da lista nacional de municípios (IBGE), já com a grafia oficial; escolher sem UF preenche a UF também */}
+            <FormField label="Cidade">
+              <CampoMunicipio cidade={emp.cidade} uf={emp.estado} onChange={({ cidade, uf }) => setEmp((e) => ({ ...e, cidade, estado: uf }))} />
+            </FormField>
             <FormField label="Estado" name="estado">
               <Select value={emp.estado} onChange={(e) => updateEmp("estado", e.target.value)} placeholder="UF">
                 {ESTADOS_BR.map((uf) => (<option key={uf} value={uf}>{uf}</option>))}

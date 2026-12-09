@@ -10,6 +10,7 @@ import { clienteContextoSchema, clienteSchema, dadosParciais } from "@/lib/valid
 import { contatoSeguro } from "@/lib/contato-cliente";
 import { definirAtivoCliente } from "@/lib/acoes-massa/regras";
 import { clienteComMesmoDocumento, erroDocumentoCliente, mesmoDocumento } from "@/lib/clientes/documento-server";
+import { comCodigoIbge } from "@/lib/municipios/municipios-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -82,11 +83,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 
+  // O código IBGE da cidade vai junto com o endereço (lista nacional de municípios)
+  const dadosCliente = await comCodigoIbge(resto, existente);
   const atualizado = await prisma.$transaction(async (tx) => {
     const c = await tx.cliente.update({
       where: { id },
       data: {
-        ...resto,
+        ...dadosCliente,
         responsavelTecnicoId: responsavelTecnicoId || null,
         segmento: segmento || null,
         origem: origem || null,
@@ -99,7 +102,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // antes (nunca sincroniza sozinho; as OS já criadas guardam o endereço delas e não mudam)
     if (atualizarLocalPrincipal === true && enderecoPrincipalMudou(existente, c)) {
       const principal = await tx.unidade.findFirst({ where: { clienteId: id, empresaId, principal: true, ativo: true } });
-      if (principal && enderecosIguais(principal, existente)) await tx.unidade.update({ where: { id: principal.id }, data: localDoEndereco(c) });
+      if (principal && enderecosIguais(principal, existente)) await tx.unidade.update({ where: { id: principal.id }, data: { ...localDoEndereco(c), codigoIbge: c.codigoIbge } });
     }
     return c;
   });

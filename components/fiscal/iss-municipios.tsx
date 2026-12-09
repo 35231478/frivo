@@ -6,6 +6,7 @@ import { MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { Input } from "@/components/ui/input";
+import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { UFS } from "@/lib/admissao/admissao";
 import { RETENCOES_FEDERAIS_MUNICIPIO, resumoRegra, rotuloMunicipio, type CampoFederalMunicipio, type RegraIssMunicipio } from "@/lib/fiscal/iss-municipio";
@@ -109,10 +110,12 @@ export function IssMunicipios() {
       {form && (
         <div data-form-municipio className="space-y-3 rounded-lg border border-surface-border bg-surface-alt/50 p-3">
           <div className="grid grid-cols-[1fr_5.5rem] sm:grid-cols-[1fr_5.5rem_8rem] gap-3">
-            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-              Cidade
-              <Input value={form.cidade} onChange={(e) => mudar("cidade", e.target.value)} placeholder="Ex.: Campinas" maxLength={80} data-campo-cidade />
-            </label>
+            {/* A cidade sai da lista nacional de municípios (IBGE); escolher sem UF preenche a UF também */}
+            <div className="flex flex-col gap-1 text-sm font-medium text-ink">
+              <span aria-hidden>Cidade</span>
+              <CampoMunicipio cidade={form.cidade} uf={form.uf} onChange={({ cidade, uf }) => setForm((f) => (f ? { ...f, cidade, uf } : f))}
+                atributos={{ "data-campo-cidade": true }} />
+            </div>
             <label className="flex flex-col gap-1 text-sm font-medium text-ink">
               UF
               <select value={form.uf} onChange={(e) => mudar("uf", e.target.value)} data-campo-uf

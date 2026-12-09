@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { enderecoDoCep } from "@/lib/cep";
 import { cnpjValido } from "@/lib/documento";
 import { CampoCep } from "@/components/ui/campo-cep";
+import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { enderecoDaConsulta, temEndereco, CAMPOS_ENDERECO, PERGUNTA_LOCAL_PRINCIPAL, perguntarAtualizarLocal } from "@/lib/clientes/endereco-principal";
 import { itensDoNovo, sinaisDoCliente, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { CabecalhoCliente, subtituloDoCliente } from "@/components/clientes/cabecalho-cliente";
@@ -560,7 +561,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               <FormField label="Bairro"><Input {...register("bairro")} caixa="endereco" /></FormField>
             </FormGrid>
             <FormGrid cols={3}>
-              <FormField label="Cidade" className="sm:col-span-2" name="cidade"><Input {...register("cidade")} caixa="cidade" /></FormField>
+              {/* A cidade sai da lista nacional de municípios (IBGE); escolher sem UF preenche a UF também */}
+              <FormField label="Cidade" className="sm:col-span-2" name="cidade">
+                <CampoMunicipio cidade={watch("cidade") ?? ""} uf={watch("estado") ?? ""}
+                  onChange={({ cidade, uf }) => { setValue("cidade", cidade, { shouldDirty: true }); setValue("estado", uf, { shouldDirty: true }); }} />
+              </FormField>
               <FormField label="UF">
                 <Select {...register("estado")} placeholder="UF">
                   {ESTADOS_BR.map((uf) => (<option key={uf} value={uf}>{uf}</option>))}

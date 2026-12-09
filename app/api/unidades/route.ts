@@ -5,6 +5,7 @@ import { contatoDoCliente } from "@/lib/clientes/local-server";
 import { prisma } from "@/lib/prisma";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { unidadeSchema } from "@/lib/validations";
+import { comCodigoIbge } from "@/lib/municipios/municipios-server";
 
 export async function GET(req: NextRequest) {
   // PMOC: o editor do plano escolhe a unidade do cliente (quem cria ou edita PMOC precisa dela)
@@ -50,8 +51,9 @@ export async function POST(req: NextRequest) {
   if (parsed.data.contatoResponsavelId && !(await contatoDoCliente(parsed.data.contatoResponsavelId, cliente.id, empresaId)))
     return erroNoCampo("contatoResponsavelId", "Escolha um contato deste cliente.");
 
+  // O código IBGE da cidade vai junto com o endereço (lista nacional de municípios)
   const unidade = await prisma.unidade.create({
-    data: { ...parsed.data, empresaId },
+    data: { ...(await comCodigoIbge(parsed.data)), empresaId },
   });
 
   return NextResponse.json(unidade, { status: 201 });
