@@ -142,7 +142,9 @@ describe("o Resumo", () => {
     expect(texto($("[data-origem-avanco]"))).toBe("Calculado pelas etapas · esperado hoje 25%");
     expect(texto($("[data-bloco-prazo] [data-prazo]"))).toBe("Até 30/03/2027");
     expect(texto($("[data-dias]"))).toBe("30 de 120 dias decorridos");
-    expect(texto($("[data-sem-pendencias]"))).toBe("Nenhuma");
+    // PRJ-07: o bloco é o que falta no cadastro ("Pendências" fica só na Entrega)
+    expect(texto($("[data-bloco-pendencias] h2"))).toBe("Cadastro a completar");
+    expect(texto($("[data-sem-pendencias]"))).toBe("Cadastro completo");
     expect(texto($("[data-dado='valor'] dd"))).toContain("480.000,00");
     // O recebimento mora na aba Financeiro; sábado e domingo, na programação das OS
     expect($("[data-dado='recebimento']")).toBeNull();
