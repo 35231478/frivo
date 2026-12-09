@@ -14,6 +14,8 @@
  *   Visita sem quem execute → Definir quem executa (ordens.editar)
  *   Adicional a decidir   → Decidir n adicionais (ordens.editar)
  *   Consumo que trava a conclusão → Informar o consumo (ordens.editar ou ordens.concluir)
+ *   Concluída a conferir (parte 5a) → Conferir materiais (ordens.conferirMateriais); quem não confere não ganha botão:
+ *     o topo mostra com quem a OS está ("Com Ana para conferir"), e Faturar só vem depois, se a empresa faz esperar
  *   Concluída: Faturar / Gerar medição / Marcar os itens executados (financeiro.medicoes, módulo Financeiro);
  *     dá para faturar sem a confirmação do cliente (padrão): quem fatura vê Faturar; quem só opera vê
  *     "Pedir a confirmação do cliente" enquanto ela não vem
@@ -26,7 +28,7 @@ import type { EstagioOs } from "@/lib/os/status";
 
 export type TipoAcao =
   | "reabrir" | "agendar" | "definir-executor" | "decidir-adicionais" | "informar-consumo" | "devolver-sobra"
-  | "faturar" | "gerar-medicao" | "marcar-executados" | "pedir-aceite" | "cobrar" | "acompanhar";
+  | "conferir" | "faturar" | "gerar-medicao" | "marcar-executados" | "pedir-aceite" | "cobrar" | "acompanhar";
 
 /** Para onde a ação leva: o painel de Atividades, uma aba, um bloco da tela ou um botão próprio */
 export type DestinoAcao =
@@ -50,6 +52,8 @@ export interface Capacidades {
   faturar: boolean;
   /** financeiro.contasReceber com o módulo Financeiro ligado */
   cobrar: boolean;
+  /** ordens.conferirMateriais (parte 5a); ausente = não confere */
+  conferir?: boolean;
 }
 
 export interface EntradaProximaAcao {
@@ -83,6 +87,8 @@ function acaoDaPendencia(p: Pendencia, e: EntradaProximaAcao, c: Capacidades): P
       return consumir && p.nivel === "alerta" ? { tipo: "informar-consumo", rotulo: "Informar o consumo", destino: { tipo: "aba", aba: "materiais" }, pendencia: p.chave } : null;
     case "devolucao-material":
       return consumir && p.nivel === "alerta" ? { tipo: "devolver-sobra", rotulo: "Devolver a sobra", destino: { tipo: "aba", aba: "materiais" }, pendencia: p.chave } : null;
+    case "conferir":
+      return c.conferir ? { tipo: "conferir", rotulo: "Conferir materiais", destino: { tipo: "aba", aba: "materiais" }, pendencia: p.chave } : null;
     case "faturar": {
       if (e.nadaACobrar) return null;
       if (p.aba === "comercial") return operar ? { tipo: "marcar-executados", rotulo: "Marcar os itens executados", destino: { tipo: "aba", aba: "comercial" }, pendencia: p.chave } : null;
@@ -101,11 +107,21 @@ function acaoDaPendencia(p: Pendencia, e: EntradaProximaAcao, c: Capacidades): P
 }
 
 /** A ordem de prioridade das pendências que viram botão */
-const ORDEM = ["sem-atividade", "sem-data", "sem-executor", "adicional", "consumo-material", "faturar", "devolucao-material", "aceite", "cobranca-vencida"];
+const ORDEM = ["sem-atividade", "sem-data", "sem-executor", "adicional", "consumo-material", "conferir", "faturar", "devolucao-material", "aceite", "cobranca-vencida"];
 
-export function proximaAcao(e: EntradaProximaAcao, c: Capacidades): { acao: ProximaAcao | null; tambem: Pendencia[] } {
+export interface ResultadoProximaAcao {
+  acao: ProximaAcao | null;
+  tambem: Pendencia[];
+  /**
+   * Parte 5a: a OS espera alguém que não é quem olha — hoje só "conferir" (quem não tem Conferir materiais). O topo
+   * mostra com quem ela está no lugar do botão; a pendência sai do "Também falta" (o selo já diz)
+   */
+  aguardando: "conferir" | null;
+}
+
+export function proximaAcao(e: EntradaProximaAcao, c: Capacidades): ResultadoProximaAcao {
   if (e.estagio === "CANCELADA") {
-    return { acao: c.editar ? { tipo: "reabrir", rotulo: "Reabrir", destino: { tipo: "botao" }, pendencia: null } : null, tambem: [] };
+    return { acao: c.editar ? { tipo: "reabrir", rotulo: "Reabrir", destino: { tipo: "botao" }, pendencia: null } : null, tambem: [], aguardando: null };
   }
   let acao: ProximaAcao | null = null;
   for (const chave of ORDEM) {
@@ -117,6 +133,8 @@ export function proximaAcao(e: EntradaProximaAcao, c: Capacidades): { acao: Prox
   if (!acao && e.estagio === "EM_ANDAMENTO" && c.editar) {
     acao = { tipo: "acompanhar", rotulo: "Acompanhar", destino: { tipo: "painel" }, pendencia: null };
   }
-  const tambem = e.falta.filter((p) => p.chave !== acao?.pendencia && !DITAS_NA_FRASE.has(p.chave));
-  return { acao, tambem };
+  // A conferência que não é com quem olha: o selo "Com … para conferir", só quando nada antes dela virou botão
+  const aguardando = !acao && !c.conferir && e.falta.some((p) => p.chave === "conferir") ? "conferir" as const : null;
+  const tambem = e.falta.filter((p) => p.chave !== acao?.pendencia && !DITAS_NA_FRASE.has(p.chave) && !(aguardando && p.chave === "conferir"));
+  return { acao, tambem, aguardando };
 }
