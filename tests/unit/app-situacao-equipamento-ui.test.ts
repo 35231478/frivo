@@ -160,7 +160,9 @@ describe("o seletor no fim do Checklist", () => {
     }
     await clicar(opcao("FUNCIONANDO"));
     await esperarAte(() => opcao("FUNCIONANDO").getAttribute("aria-pressed") === "true", "Normal escolhido");
-    expect(opcao("FUNCIONANDO").className).toMatch(/\bbg-ok\b.*\btext-white\b/);
+    // P-15: Normal escolhido em cinza escuro (só Atenção e Parado com cor)
+    expect(opcao("FUNCIONANDO").className).toMatch(/\bbg-ink\b.*\btext-white\b/);
+    expect(opcao("FUNCIONANDO").className).not.toMatch(/\bbg-ok\b/);
     expect(opcao("PARADO").className).not.toMatch(/bg-atrasado|text-white/);
     await clicar(opcao("FUNCIONANDO")); // tocar na escolhida desmarca
     await esperarAte(() => opcao("COM_RESTRICAO").hasAttribute("data-sugerida"), "sugestão de volta");

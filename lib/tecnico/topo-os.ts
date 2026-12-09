@@ -54,18 +54,26 @@ export function resumoEquipamentos(total: number, comecados: number, completos: 
 export function andamentoEquipamentos(comecados: number, completos: number): string {
   return `${comecados === 1 ? "1 começado" : `${comecados} começados`} · ${completos === 1 ? "1 completo" : `${completos} completos`}`;
 }
-/** Item 16 (2ª rodada): o completo abaixo das fotos mínimas do tipo de OS (`fotosFaltam`) não conta como completo */
+/**
+ * O "N de M" da aba Equipamentos e do bloco. P-18 (varredura g2-02, aprovada pelo Edione 08/12): o atendido e completo
+ * CONTA mesmo abaixo das fotos mínimas do tipo de OS (`fotosFaltam`); quantos são (`semFotos`) vai para a linha embaixo
+ * do contador (lib/tecnico/fotos-minimas › salasContadasSemFotos e textoSemFotos). Antes (item 16), ele não contava e o técnico via "0 de 5" com a sala atendida. A trava
+ * do Concluir não muda: as fotos mínimas continuam pedidas lá (lib/tecnico/fotos-minimas), como o checklist.
+ */
 export function contarAndamento(equipamentos: readonly { feito: boolean; completo: boolean; respostas?: Record<string, unknown>; fotos?: readonly unknown[]; fotosFaltam?: unknown }[]) {
-  let comecados = 0, completos = 0, comPendencia = 0;
+  let comecados = 0, completos = 0, comPendencia = 0, semFotos = 0;
   for (const e of equipamentos) {
     const tocado = e.feito || Object.keys(e.respostas ?? {}).length > 0 || (e.fotos?.length ?? 0) > 0;
     if (tocado) comecados++;
-    if (tocado && e.completo && !e.fotosFaltam) completos++;
-    // g2-02: o ATENDIDO que ainda não conta (falta item ou foto mínima) — a regra do "completo" não muda; o número
-    // explica o "0 de 5" logo abaixo do contador
+    if (tocado && e.completo) {
+      completos++;
+      if (e.fotosFaltam) semFotos++;
+    }
+    // g2-02: o ATENDIDO que ainda não conta (falta item do checklist) — a regra do "completo" não muda; o número
+    // explica o contador logo abaixo dele
     else if (e.feito) comPendencia++;
   }
-  return { comecados, completos, comPendencia };
+  return { comecados, completos, comPendencia, semFotos };
 }
 
 /** g2-02: "1 atendido com pendência" (vazio = nenhum) */
