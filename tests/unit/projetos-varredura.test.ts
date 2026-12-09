@@ -165,7 +165,7 @@ describe("PRJ-04 e PRJ-05: o vazio e a barra", () => {
   it("medição e alerta contam como filtro; inativos não; sem filtro, a mensagem de cadastro", async () => {
     const { filtrouProjetos, lerFiltrosProjetos, mensagemListaVazia } = await import("@/lib/projetos/regras");
     const sem = lerFiltrosProjetos({});
-    expect(mensagemListaVazia(sem, true, true)).toBe("Nenhum projeto com estes filtros.");
+    expect(mensagemListaVazia(sem, true, true)).toBe("Nenhuma obra com estes filtros.");
     expect(filtrouProjetos(sem, true)).toBe(true);
     expect(filtrouProjetos(lerFiltrosProjetos({ inativos: "1" }))).toBe(false);
     expect(filtrouProjetos(lerFiltrosProjetos({ atrasadas: "1" }))).toBe(true);
@@ -181,7 +181,7 @@ describe("PRJ-04 e PRJ-05: o vazio e a barra", () => {
 
   it("'Em andamento' diz o que junta (não se confunde com 'Em execução')", async () => {
     const { ROTULO_EM_ANDAMENTO, LABEL_SITUACAO } = await import("@/lib/projetos/regras");
-    expect(ROTULO_EM_ANDAMENTO).toBe("Em andamento (aprovado, em execução ou pausado)");
+    expect(ROTULO_EM_ANDAMENTO).toBe("Em andamento (aprovada, em execução ou pausada)");
     expect(Object.values(LABEL_SITUACAO)).not.toContain(ROTULO_EM_ANDAMENTO);
   });
 });

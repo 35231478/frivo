@@ -27,11 +27,11 @@ export class ErroProjeto extends Error {
   constructor(public campo: string | null, mensagem: string, public status = 400) { super(mensagem); }
 }
 
-export const MSG_PROJETO_NAO_ENCONTRADO = "Projeto não encontrado.";
+export const MSG_PROJETO_NAO_ENCONTRADO = "Obra não encontrada.";
 export const MSG_ETAPA_NAO_ENCONTRADA = "Etapa não encontrada.";
 export const MSG_DOCUMENTO_NAO_ENCONTRADO = "Documento não encontrado.";
 export const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado.";
-export const MSG_PROJETO_INATIVO = "O projeto está inativo. Reative para alterar.";
+export const MSG_PROJETO_INATIVO = "A obra está inativa. Reative para alterar.";
 
 const num = (d: Prisma.Decimal | number | null | undefined): number | null => (d === null || d === undefined ? null : Number(d));
 
@@ -261,7 +261,7 @@ export async function ajustarAvancoObra(empresaId: string, id: string, avanco: n
 export async function impactoInativar(empresaId: string, id: string): Promise<{ bloqueio: string | null; avisos: string[] }> {
   const p = await prisma.projeto.findFirst({ where: { id, empresaId }, select: { situacao: true, _count: { select: { etapas: true, documentos: { where: { ativo: true } } } } } });
   if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
-  const avisos: string[] = ["O projeto sai da lista e do Painel de Pendências. Nada é apagado: reativando, tudo volta como estava."];
+  const avisos: string[] = ["A obra sai da lista e do Painel de Pendências. Nada é apagado: reativando, tudo volta como estava."];
   if (p.situacao === "EM_EXECUCAO" || p.situacao === "APROVADO" || p.situacao === "PAUSADO") avisos.push(`A obra ainda está em andamento (${labelSituacao(p.situacao)}). Para encerrar, prefira mudar a situação.`);
   if (p._count.etapas) avisos.push(`${p._count.etapas} ${p._count.etapas === 1 ? "etapa fica guardada" : "etapas ficam guardadas"}.`);
   if (p._count.documentos) avisos.push(`${p._count.documentos} ${p._count.documentos === 1 ? "documento fica guardado" : "documentos ficam guardados"}.`);

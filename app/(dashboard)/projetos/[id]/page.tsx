@@ -12,7 +12,7 @@ import { obraTemMaterial } from "@/lib/projetos/materiais-server";
 import { sugestaoDaObra } from "@/lib/projetos/sugestao-server";
 import { medicoesAntigasDaObra } from "@/lib/projetos/medicao-antiga-server";
 
-export const metadata: Metadata = { title: "Projeto" };
+export const metadata: Metadata = { title: "Obra" };
 
 export default async function ProjetoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; medicao?: string }> }) {
   const { id } = await params;

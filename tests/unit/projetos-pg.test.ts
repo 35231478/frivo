@@ -208,12 +208,12 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR A (PostgreSQL real)", () => {
       expect((await ir("ENCERRADO")).status).toBe(200);
       r = await ir("CANCELADO", "x");
       expect(r.status).toBe(409);
-      expect(r.json.campos.situacao).toBe("A obra não pode ir de Encerrado para Cancelado.");
+      expect(r.json.campos.situacao).toBe("A obra não pode ir de Encerrada para Cancelada.");
       const p = await prisma.projeto.findUnique({ where: { id } });
       expect([p.situacao, p.dataInicioReal.toISOString().slice(0, 10), p.dataEntrega.toISOString().slice(0, 10)]).toEqual(["ENCERRADO", "2026-12-01", "2027-04-02"]);
       expect((await trilha(id)).filter((t: any) => t.acao === "SITUACAO").map((t: any) => t.detalhes)).toEqual([
-        "Em orçamento → Aprovado", "Aprovado → Em execução", "Em execução → Pausado — Motivo: Aguardando liberação do forro pelo cliente",
-        "Pausado → Em execução", "Em execução → Entregue", "Entregue → Encerrado",
+        "Em orçamento → Aprovada", "Aprovada → Em execução", "Em execução → Pausada — Motivo: Aguardando liberação do forro pelo cliente",
+        "Pausada → Em execução", "Em execução → Entregue", "Entregue → Encerrada",
       ]);
     });
     it("o avanço: etapas ponderadas pelo peso; o ajuste manual da obra com motivo; vazio volta ao calculado", async () => {
@@ -240,8 +240,8 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR A (PostgreSQL real)", () => {
       const imp = await chamar("impacto", "GET", { id });
       expect(imp.json.bloqueio).toBeNull();
       expect(imp.json.avisos).toEqual([
-        "O projeto sai da lista e do Painel de Pendências. Nada é apagado: reativando, tudo volta como estava.",
-        "A obra ainda está em andamento (Aprovado). Para encerrar, prefira mudar a situação.",
+        "A obra sai da lista e do Painel de Pendências. Nada é apagado: reativando, tudo volta como estava.",
+        "A obra ainda está em andamento (Aprovada). Para encerrar, prefira mudar a situação.",
         "1 etapa fica guardada.",
       ]);
       so({ projetos: ["visualizar", "editar"] });

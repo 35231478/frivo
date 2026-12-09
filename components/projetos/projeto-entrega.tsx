@@ -699,7 +699,7 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
       const r = await fetch(`/api/projetos/${projetoId}/entrega/entregar`, { method: "POST", ...json({ garantiaMeses: g.meses }) });
       const d = await r.json().catch(() => null);
       if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível entregar."); return; }
-      toast("Projeto entregue.");
+      toast("Obra entregue.");
       feito();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }

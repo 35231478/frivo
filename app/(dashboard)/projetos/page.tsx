@@ -26,7 +26,7 @@ import { alertasDasObras } from "@/lib/projetos/alertas-server";
 import { hrefAlerta, LABEL_ALERTA, TOM_ALERTA, type Alerta } from "@/lib/projetos/alertas";
 import { podeVerCustoDaObra } from "@/lib/projetos/custo-server";
 
-export const metadata: Metadata = { title: "Projetos" };
+export const metadata: Metadata = { title: "Obras" };
 
 export default async function ProjetosPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -105,7 +105,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
   };
   const acoes = (p: (typeof projetos)[number]) => (
     <div className="flex items-center justify-end gap-0.5">
-      <InativarRegistro url={`/api/projetos/${p.id}`} modulo="projetos" acaoReativar="editar" ativo={p.ativo} nome={`${p.numero} — ${p.titulo}`} entidade="projeto" />
+      <InativarRegistro url={`/api/projetos/${p.id}`} modulo="projetos" acaoReativar="editar" ativo={p.ativo} nome={`${p.numero} — ${p.titulo}`} entidade="obra" feminino />
     </div>
   );
 
@@ -115,7 +115,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-surface-alt rounded-lg"><Building2 className="w-5 h-5 text-ink-muted" aria-hidden /></div>
-          <h1 className="page-title">Projetos</h1>
+          <h1 className="page-title">Obras</h1>
         </div>
         {podeCriar && <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto"><NovoProjetoBotao usuarios={usuarios} /></div>}
       </div>
@@ -132,7 +132,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
         <ConteudoUrl>
         {projetos.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-            <p className="text-sm font-medium text-ink">Nenhum projeto encontrado</p>
+            <p className="text-sm font-medium text-ink">Nenhuma obra encontrada</p>
             <p className="text-xs text-ink-muted">{mensagemListaVazia(f, podeCriar, outrosFiltros)}</p>
             <LimparBuscaUrl />
             {/* PRJ-04: sem filtro e sem obra, o botão de criar no próprio vazio */}
@@ -167,7 +167,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
         </ul>
         <TabelaProUrl
           tela="projetos" padrao="prazo" atributos={{ "data-tabela-projetos": true }}
-          barra={<span>{total === 1 ? "1 projeto" : `${total} projetos`}</span>}
+          barra={<span>{total === 1 ? "1 obra" : `${total} obras`}</span>}
           colunas={[
             { id: "numero", titulo: "Número", ordenar: "numero", largura: 96 },
             { id: "titulo", titulo: "Título", ordenar: "titulo", obrigatoria: true, minimo: 220 },
