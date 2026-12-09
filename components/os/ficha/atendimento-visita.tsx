@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, ClipboardCheck, FileText, Quote } from "lucide-react";
+import { ChevronDown, ChevronRight, ClipboardCheck, FileText, Quote, Search } from "lucide-react";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { ChipEstado } from "@/components/tecnico/cartao-equipamento";
 import { Lightbox, type ItemLightbox } from "@/components/ui/lightbox";
@@ -10,6 +10,7 @@ import { EnvioRelatorioAtividade } from "@/components/os/envio-relatorio-ativida
 import type { EnvioTela } from "@/lib/relatorio-envio/server";
 import type { FotoGaleria } from "@/lib/os/galeria";
 import type { LinhaDaVisita } from "@/lib/os/ficha/atendimento";
+import { FILTROS_EQUIPAMENTO, LIMITE_LISTA, aDecidirDaVisita, contarEquipamentos, filtrarEquipamentos, type FiltroEquipamento } from "@/lib/os/ficha/os-grande";
 
 /**
  * FICHA DA OS (parte 2): o ATENDIMENTO da visita, dentro do cartão dela. Cada equipamento como no app do técnico
@@ -22,9 +23,39 @@ import type { LinhaDaVisita } from "@/lib/os/ficha/atendimento";
 
 const FOTOS_NA_LINHA = 6;
 
-export function AtendimentoDaVisita({ osId, atividade, adicionais, fotos, envio, onVerRelatorio }: {
+/** O atendimento de cada visita: null = carregando; "erro" = não carregou */
+export type AtendimentosDasVisitas = Record<string, LinhaDaVisita[] | "erro" | null>;
+
+/**
+ * Parte 6: o atendimento das visitas que começaram, carregado no bloco do atendimento (e não em cada visita aberta),
+ * para o "Precisa de você" e o "N de M feitos" das visitas recolhidas. Recarrega a visita quando o status dela muda,
+ * como antes.
+ */
+export function useAtendimentoDasVisitas(osId: string, visitas: readonly { id: string; status: string }[]): AtendimentosDasVisitas {
+  const [dados, setDados] = useState<AtendimentosDasVisitas>({});
+  const chave = visitas.map((a) => `${a.id}:${a.status}`).join("|");
+  useEffect(() => {
+    let vivo = true;
+    for (const a of visitas) {
+      setDados((d) => ({ ...d, [a.id]: d[a.id] === "erro" ? null : d[a.id] ?? null }));
+      fetch(`/api/ordens/${osId}/atividades/${a.id}/atendimento`)
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((d) => { if (vivo) setDados((x) => ({ ...x, [a.id]: d.equipamentos ?? [] })); })
+        .catch(() => { if (vivo) setDados((x) => ({ ...x, [a.id]: "erro" })); });
+    }
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [osId, chave]);
+  return dados;
+}
+
+export function AtendimentoDaVisita({ osId, atividade, atendimento, foco, adicionais, fotos, envio, onVerRelatorio }: {
   osId: string;
   atividade: { id: string; status: string };
+  /** O atendimento desta visita (useAtendimentoDasVisitas) */
+  atendimento: LinhaDaVisita[] | "erro" | null | undefined;
+  /** "Ver na visita" (Precisa de você): mostra a lista toda e rola até o equipamento */
+  foco?: { equipamentoId: string; vez: number } | null;
   /** Os adicionais desta visita */
   adicionais: AdicionalOs[];
   /** As fotos da execução desta visita (galeria da OS) */
@@ -32,20 +63,33 @@ export function AtendimentoDaVisita({ osId, atividade, adicionais, fotos, envio,
   envio: { envios: EnvioTela[]; onMudou: () => void } | null;
   onVerRelatorio: () => void;
 }) {
-  const [linhas, setLinhas] = useState<LinhaDaVisita[] | null>(null);
-  const [erro, setErro] = useState(false);
+  const erro = atendimento === "erro";
+  const linhas = atendimento && atendimento !== "erro" ? atendimento : null;
   const [aberto, setAberto] = useState<string | null>(null);
   const [foto, setFoto] = useState<{ itens: ItemLightbox[]; indice: number } | null>(null);
+  // Parte 6: a visita com muitos equipamentos tem filtro, busca e a lista curta (com "Ver mais")
+  const [filtro, setFiltro] = useState<FiltroEquipamento>("todos");
+  const [busca, setBusca] = useState("");
+  const [todos, setTodos] = useState(false);
+  const grande = (linhas?.length ?? 0) > LIMITE_LISTA;
+  const aDecidir = aDecidirDaVisita(adicionais);
+  const contagem = linhas && grande ? contarEquipamentos(linhas, aDecidir) : null;
+  const filtradas = linhas && grande ? filtrarEquipamentos(linhas, filtro, busca, aDecidir) : linhas ?? [];
+  const visiveis = grande && !todos ? filtradas.slice(0, LIMITE_LISTA) : filtradas;
+  const escondidos = filtradas.length - visiveis.length;
 
   useEffect(() => {
-    let vivo = true;
-    setErro(false);
-    fetch(`/api/ordens/${osId}/atividades/${atividade.id}/atendimento`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d) => { if (vivo) setLinhas(d.equipamentos ?? []); })
-      .catch(() => { if (vivo) setErro(true); });
-    return () => { vivo = false; };
-  }, [osId, atividade.id, atividade.status]);
+    if (!foco) return;
+    setFiltro("todos"); setBusca(""); setTodos(true);
+    const t = window.setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(`[data-atendimento-visita="${atividade.id}"] [data-equipamento-visita="${foco.equipamentoId}"]`);
+      el?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      el?.focus({ preventScroll: true });
+    }, 50);
+    return () => window.clearTimeout(t);
+    // O pedido é a `vez` (o objeto do foco é novo a cada render)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [foco?.vez, foco?.equipamentoId, atividade.id]);
 
   const ids = new Set((linhas ?? []).map((l) => l.equipamentoId));
   // O adicional sem equipamento (ou de um que saiu da visita) fica no fim da visita: nenhum some
@@ -66,14 +110,35 @@ export function AtendimentoDaVisita({ osId, atividade, adicionais, fotos, envio,
     <div className="space-y-3" data-atendimento-visita={atividade.id}>
       {erro && <p className="text-xs text-atrasado-texto" data-erro-atendimento>Não foi possível carregar o atendimento desta visita.</p>}
       {!linhas && !erro && <p className="text-xs text-ink-muted" aria-live="polite">Carregando o atendimento…</p>}
-      {linhas && linhas.length > 0 && (
+      {contagem && (
+        <div className="space-y-2" data-filtros-equipamentos>
+          <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-0.5" role="group" aria-label="Mostrar os equipamentos">
+            {FILTROS_EQUIPAMENTO.map((f) => (
+              <button key={f.id} type="button" onClick={() => { setFiltro(f.id); setTodos(false); }} aria-pressed={filtro === f.id} data-filtro-equipamento={f.id}
+                className={cn("shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                  filtro === f.id ? "border-acento bg-acento-claro text-acento-hover" : "border-surface-border bg-white text-ink-muted hover:text-ink")}>
+                {f.rotulo}
+                <span className={cn("tabular-nums", f.id === "precisa" && contagem.precisa > 0 && filtro !== f.id && "text-atencao-texto font-semibold")}>{contagem[f.id]}</span>
+              </button>
+            ))}
+          </div>
+          <label className="relative block">
+            <span className="sr-only">Pesquisar equipamento da visita</span>
+            <Search className="w-3.5 h-3.5 text-ink-subtle absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden />
+            <input type="search" value={busca} onChange={(e) => { setBusca(e.target.value); setTodos(false); }} placeholder="Pesquisar sala, TAG ou QR" data-busca-equipamento
+              className="w-full rounded-lg border border-surface-border bg-white pl-8 pr-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-acento/30 focus:border-acento" />
+          </label>
+          {filtradas.length === 0 && <p className="text-xs text-ink-muted" data-equipamentos-vazio>Nenhum equipamento com esse filtro.</p>}
+        </div>
+      )}
+      {linhas && visiveis.length > 0 && (
         <ul className="space-y-2">
-          {linhas.map((l) => {
+          {visiveis.map((l) => {
             const daFoto = fotos.filter((f) => f.equipamentoId === l.equipamentoId);
             const doEquip = adicionais.filter((a) => a.equipamentoId === l.equipamentoId);
             const checklistAberto = aberto === l.vinculoId;
             return (
-              <li key={l.vinculoId} className="rounded-lg bg-white border border-surface-border p-3 space-y-2" data-equipamento-visita={l.equipamentoId} data-estado={l.estado}>
+              <li key={l.vinculoId} tabIndex={-1} className="rounded-lg bg-white border border-surface-border p-3 space-y-2 outline-none focus:ring-2 focus:ring-acento/40" data-equipamento-visita={l.equipamentoId} data-estado={l.estado}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-ink truncate" data-sala-equip>{l.sala}</p>
@@ -137,6 +202,12 @@ export function AtendimentoDaVisita({ osId, atividade, adicionais, fotos, envio,
             );
           })}
         </ul>
+      )}
+      {escondidos > 0 && (
+        <button type="button" onClick={() => setTodos(true)} data-ver-mais-equipamentos={escondidos}
+          className="w-full rounded-lg border border-dashed border-surface-border bg-white py-2 text-xs font-medium text-acento hover:text-acento-hover">
+          Ver mais {escondidos} {escondidos === 1 ? "equipamento" : "equipamentos"}
+        </button>
       )}
       {soltos.length > 0 && <OsAdicionais osId={osId} adicionais={soltos} embutido />}
       {(concluida || (envio?.envios.length ?? 0) > 0) && (

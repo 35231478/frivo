@@ -31,6 +31,7 @@ import { TextoPausada } from "@/components/os/texto-pausada";
 import { CartaoContinuacao, LinhaDoTempoAtividades, RecadoAtividade, type EscolhaContinuacao } from "@/components/os/continuidade-atividades";
 import { PresentesAtividade } from "@/components/os/presentes-atividade";
 import { ausentes } from "@/lib/equipes/presentes";
+import { visitasAbertasDeInicio } from "@/lib/os/ficha/os-grande";
 
 /**
  * O estado da atividade: o mesmo rótulo e o mesmo tom em toda a OS (lista, plano de visitas, calendário).
@@ -50,7 +51,7 @@ export const ATIVIDADES_MAX = 20;
  * (o formulário abre logo abaixo dele); sem isso, o botão fica no rodapé da lista, como sempre.
  * `antesDaLista`: o que vai entre o cabeçalho e a lista (o plano de visitas da OS em campanha).
  */
-export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento }: {
+export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir }: {
   osId: string; atividades: any[]; clienteId?: string; unidadeId?: string | null; onMudou?: () => void;
   novaNoTopo?: boolean; cabecalho?: (botaoNova: ReactNode) => ReactNode; antesDaLista?: ReactNode;
   /**
@@ -59,12 +60,19 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
    * tirar, editar) fica recolhida embaixo, aberta só na visita ainda agendada.
    */
   atendimento?: (a: any) => ReactNode;
+  /** Parte 6: o que vai junto dos selos no cabeçalho da visita ("14 de 14 feitos") */
+  noCabecalho?: (a: any) => ReactNode;
+  /** Parte 6: abrir esta visita (o "Ver na visita" do Precisa de você); `vez` muda a cada pedido */
+  abrir?: { id: string; vez: number } | null;
 }) {
   const [atividades, setAtividades] = useState(iniciais);
   // Agenda (anotação do Edione, 07/12): o dia escolhido já traz a hora padrão da empresa
   const horaPadrao = useHoraPadraoAgenda();
-  const [expandido, setExpandido] = useState<Set<string>>(() =>
-    new Set(atendimento ? iniciais.filter((a: any) => a.status === "EM_ANDAMENTO" || a.status === "CONCLUIDA").map((a: any) => a.id) : []));
+  // Com o atendimento, as visitas que começaram abrem sozinhas; na OS grande, as concluídas vêm recolhidas (parte 6)
+  const [expandido, setExpandido] = useState<Set<string>>(() => new Set(atendimento ? visitasAbertasDeInicio(iniciais) : []));
+  useEffect(() => {
+    if (abrir) setExpandido((s) => (s.has(abrir.id) ? s : new Set(s).add(abrir.id)));
+  }, [abrir]);
   const [mostraForm, setMostraForm] = useState(false);
   const [tiposOs, setTiposOs] = useState<any[]>([]);
   const [salvando, setSalvando] = useState(false);
@@ -328,6 +336,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                       </span>
                     )}
                     <ChipPrazo a={a} />
+                    {noCabecalho?.(a)}
                     {a.resumo && <span data-formulario-respondido className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Formulário respondido</span>}
                   </div>
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted mt-0.5">

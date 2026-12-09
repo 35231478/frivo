@@ -707,6 +707,99 @@ describe("atendimento na frente (ficha da OS, parte 2)", () => {
   });
 });
 
+describe("parte 6: a OS grande (Precisa de você, filtro e busca, visitas concluídas recolhidas)", () => {
+  const linhaG = (n: number, estado: string, sala = `Sala ${n}`, extra: Record<string, unknown> = {}) => ({
+    vinculoId: `v${n}`, equipamentoId: `e${n}`, sala, linha: `Split 9.000 · Consul · TAG ${n}`, estado, rotuloEstado: estado, relato: null,
+    necessidade: estado === "parado" ? "Compressor não parte" : null, checklist: null, ...extra,
+  });
+  const lote = (n: number) => Array.from({ length: n }, () => ({ feito: false }));
+  const osGrande = () => fixture({
+    atividades: [
+      atividade("a1", { status: "CONCLUIDA", dataAgendada: "2026-10-20T13:00:00Z", concluidaEm: "2026-10-20T20:00:00Z", equipamentos: lote(10) }),
+      atividade("a2", { status: "CONCLUIDA", dataAgendada: "2026-10-25T13:00:00Z", concluidaEm: "2026-10-25T20:00:00Z", equipamentos: lote(10) }),
+      atividade("a3", { status: "EM_ANDAMENTO", dataAgendada: "2026-10-30T13:00:00Z", equipamentos: lote(12) }),
+    ],
+    servicosAdicionais: [{
+      id: "ad1", descricao: "Trocar capacitor", statusCobranca: "A_AVALIAR", valor: null, criadoEm: "2026-10-20T15:00:00Z", atividade: { titulo: "Atividade a1" },
+      equipamento: null, criadoPor: { nome: "Lucas Pereira" }, fotos: [], atividadeId: "a1", equipamentoId: "e3",
+    }],
+  });
+  beforeEach(() => {
+    respostas["GET /api/ordens/os1/atividades/a1/atendimento"] = { status: 200, corpo: { equipamentos: Array.from({ length: 10 }, (_, i) => linhaG(i + 1, i === 1 ? "parado" : "feito")) } };
+    respostas["GET /api/ordens/os1/atividades/a2/atendimento"] = { status: 200, corpo: { equipamentos: Array.from({ length: 10 }, (_, i) => linhaG(i + 1, "feito")) } };
+    respostas["GET /api/ordens/os1/atividades/a3/atendimento"] = { status: 200, corpo: { equipamentos: [
+      ...Array.from({ length: 5 }, (_, i) => linhaG(i + 1, "feito")),
+      linhaG(6, "atencao", "Recepção", { necessidade: "Ruído no ventilador" }),
+      ...Array.from({ length: 6 }, (_, i) => linhaG(i + 7, "a-fazer")),
+    ] } };
+  });
+
+  it("as concluídas vêm recolhidas com o N de M feitos; abre a em andamento", async () => {
+    await montar(osGrande());
+    expect($("[data-abrir-atividade='a1']")?.getAttribute("aria-expanded")).toBe("false");
+    expect($("[data-abrir-atividade='a2']")?.getAttribute("aria-expanded")).toBe("false");
+    expect($("[data-abrir-atividade='a3']")?.getAttribute("aria-expanded")).toBe("true");
+    expect(texto("[data-atividade='a1'] [data-feitos-visita]")).toBe("9 de 10 feitos");
+    expect(texto("[data-atividade='a2'] [data-feitos-visita]")).toBe("10 de 10 feitos");
+    expect(texto("[data-atividade='a3'] [data-feitos-visita]")).toBe("5 de 12 feitos");
+  });
+
+  it("Precisa de você junta as visitas (as recolhidas também); Ver na visita abre a visita e leva ao equipamento", async () => {
+    await montar(osGrande());
+    const bloco = $("[data-precisa-de-voce]")!;
+    expect(bloco.getAttribute("data-precisa-de-voce")).toBe("3");
+    expect($$("[data-pendente]").map((li) => `${li.getAttribute("data-pendente-visita")}:${li.getAttribute("data-pendente")}`)).toEqual(["a1:e2", "a1:e3", "a3:e6"]);
+    // o parado diz o que está acontecendo; o feito com adicional a decidir diz quantos
+    expect(texto("[data-pendente-visita='a1'][data-pendente='e2'] [data-pendente-texto]")).toBe("Compressor não parte");
+    expect(texto("[data-pendente-visita='a1'][data-pendente='e3'] [data-pendente-adicional]")).toBe("1 adicional a decidir");
+    // o bloco vem antes das visitas, no alto do atendimento
+    expect(bloco.compareDocumentPosition($("[data-atividade='a1']")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    rolagens.length = 0;
+    await clicar($("[data-pendente-visita='a1'][data-pendente='e3'] [data-ver-na-visita]"));
+    await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
+    expect($("[data-abrir-atividade='a1']")?.getAttribute("aria-expanded")).toBe("true");
+    const eq = $("[data-atendimento-visita='a1'] [data-equipamento-visita='e3']")!;
+    expect(eq).toBeTruthy();
+    expect(document.activeElement).toBe(eq);
+    expect(rolagens).toContain("outro");
+    // o Cobrar / Não cobrar continua no equipamento (um lugar só)
+    expect(eq.querySelector("[data-adicional-os='ad1']")).toBeTruthy();
+  });
+
+  it("na visita com muitos equipamentos: filtro com contagem, busca e a lista curta com Ver mais", async () => {
+    await montar(osGrande());
+    const v = "[data-atendimento-visita='a3']";
+    const ids = () => $$(`${v} [data-equipamento-visita]`).map((li) => li.getAttribute("data-equipamento-visita"));
+    expect($$(`${v} [data-filtro-equipamento]`).map((b) => b.textContent)).toEqual(["Todos12", "Precisam de você1", "Feitos5", "A fazer6"]);
+    expect(ids()).toHaveLength(8);
+    expect(texto(`${v} [data-ver-mais-equipamentos]`)).toBe("Ver mais 4 equipamentos");
+    await clicar($(`${v} [data-ver-mais-equipamentos]`));
+    expect(ids()).toHaveLength(12);
+    await clicar($(`${v} [data-filtro-equipamento='precisa']`));
+    expect(ids()).toEqual(["e6"]);
+    expect($(`${v} [data-filtro-equipamento='precisa']`)?.getAttribute("aria-pressed")).toBe("true");
+    await clicar($(`${v} [data-filtro-equipamento='todos']`));
+    await digitar($(`${v} [data-busca-equipamento]`), "recepcao");
+    expect(ids()).toEqual(["e6"]);
+    await digitar($(`${v} [data-busca-equipamento]`), "tag 9");
+    expect(ids()).toEqual(["e9"]);
+    await clicar($(`${v} [data-filtro-equipamento='feitos']`));
+    expect(ids()).toEqual([]);
+    expect($(`${v} [data-equipamentos-vazio]`)).toBeTruthy();
+  });
+
+  it("a OS pequena fica como era: sem Precisa de você, sem filtro, as visitas que começaram abertas", async () => {
+    respostas["GET /api/ordens/os1/atividades/a1/atendimento"] = { status: 200, corpo: { equipamentos: [linhaG(1, "parado")] } };
+    respostas["GET /api/ordens/os1/atividades/a2/atendimento"] = { status: 200, corpo: { equipamentos: [linhaG(2, "feito")] } };
+    await montar(fixture());
+    expect($("[data-precisa-de-voce]")).toBeNull();
+    expect($("[data-filtros-equipamentos]")).toBeNull();
+    expect($("[data-abrir-atividade='a1']")?.getAttribute("aria-expanded")).toBe("true");
+    expect($("[data-abrir-atividade='a2']")?.getAttribute("aria-expanded")).toBe("true");
+    expect(texto("[data-atividade='a1'] [data-feitos-visita]")).toBe("0 de 1 feito");
+  });
+});
+
 describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
   const concluida = (extra: Record<string, unknown> = {}) => fixture({
     status: "CONCLUIDA", prazos: [], previsaoConclusao: null, aceite: { situacao: "PENDENTE" },
