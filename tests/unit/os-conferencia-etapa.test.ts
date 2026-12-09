@@ -136,11 +136,18 @@ describe("a próxima ação com a etapa A conferir", () => {
   const FINANCEIRO: Capacidades = { editar: false, concluir: false, faturar: true, cobrar: true };
   const ENCARREGADO: Capacidades = { editar: true, concluir: true, faturar: false, cobrar: false };
 
-  it("quem confere: Conferir materiais leva à seção Materiais", () => {
+  it("quem confere: Conferir materiais abre o painel Conferir", () => {
     const r = proximaAcao(entrada([p("conferir", "materiais")]), ADMINISTRATIVO);
-    expect(r.acao).toEqual({ tipo: "conferir", rotulo: "Conferir materiais", destino: { tipo: "aba", aba: "materiais" }, pendencia: "conferir" });
+    // parte 5c: o destino é o painel Conferir no topo do atendimento; sem concluir, o rótulo fica "Conferir materiais"
+    expect(r.acao).toEqual({ tipo: "conferir", rotulo: "Conferir materiais", destino: { tipo: "conferir" }, pendencia: "conferir" });
     expect(r.aguardando).toBeNull();
     expect(r.tambem).toEqual([]);
+  });
+  it("quem confere, fatura e conclui: 'Conferir e faturar'; com contrato ou nada a cobrar, 'Conferir materiais'", () => {
+    const TUDO: Capacidades = { editar: true, concluir: true, faturar: true, cobrar: true, conferir: true };
+    expect(proximaAcao(entrada([p("conferir", "materiais")]), TUDO).acao).toMatchObject({ rotulo: "Conferir e faturar", destino: { tipo: "conferir" } });
+    expect(proximaAcao({ ...entrada([p("conferir", "materiais")]), contrato: true }, TUDO).acao?.rotulo).toBe("Conferir materiais");
+    expect(proximaAcao({ ...entrada([p("conferir", "materiais")]), nadaACobrar: true }, TUDO).acao?.rotulo).toBe("Conferir materiais");
   });
   it("quem fatura mas não confere: sem botão; o topo diz com quem está e a pendência sai do Também falta", () => {
     const r = proximaAcao(entrada([p("conferir", "materiais")]), FINANCEIRO);

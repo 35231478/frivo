@@ -153,8 +153,9 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     painel && e.custoObra && empresaTemModulo(desligados, "projetos") ? contarAvisosDeCusto(empresaId, agora) : {},
     // Leva 05/12 (R2): cliente sem contato marcado para receber relatório, com OS concluída esperando o envio
     painel && e.relatorioSemContato ? contarRelatoriosSemContato(empresaId, agora, eo) : SEM_RELATORIOS_SEM_CONTATO,
-    // Materiais a conferir: as OS da fila de conferência ainda não conferidas, no escopo de quem vê
-    painel && e.conferenciaMateriais && quem ? osPendentesConferencia(empresaId, quem).then((l) => l ?? []) : [],
+    // OS a conferir: as OS da fila de conferência ainda não conferidas, no escopo de quem vê. Parte 5c: também no
+    // sino (na lista, fora do número, como a fila A faturar)
+    e.conferenciaMateriais && quem ? osPendentesConferencia(empresaId, quem).then((l) => l ?? []) : [],
     // Boletos A5: o certificado da integração bancária ligada (dias até vencer); nunca derruba o painel
     painel && e.certificadoBanco && temFinanceiro
       ? situacaoCertificadoInter(empresaId, agora).then((s) => s?.dias ?? null).catch((err) => { console.error("[sino] certificado do banco", err); return null; })
@@ -321,7 +322,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   // O total do sino (lidos ou não): os avisos de lib/alertas/lidos › AVISOS_DO_NUMERO; as contas do dia
   // ficam fora (são rotina de todo dia; o painel as mostra)
   return {
-    ...contagem, total: totalDoSino(contagem),
+    ...contagem, ...conferenciaMateriais, total: totalDoSino(contagem),
     // Só o painel: as contas do dia e as OS que esperam o pedido do cliente (todas, com o R$ parado)
     foraDoNumero: {
       contasPagarHoje, contasReceberHoje, pedidosAguardando: pedidosAguardando.quantidade, pedidosAguardandoTotal: pedidosAguardando.total,
@@ -333,7 +334,6 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       ...semLaudo,
       ...arts,
       ...relatorioSemContato,
-      ...conferenciaMateriais,
       ...avisosChegada,
       certificadoBancoDias,
       ...documentosEmpresa,

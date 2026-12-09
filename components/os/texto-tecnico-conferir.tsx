@@ -14,7 +14,7 @@ const SEM_RELATO = "Sem relato do técnico.";
 interface Texto { observacao: string | null; relatorioTexto: string | null; relatorioTextoPor: string | null; relatorioTextoEm: string | null }
 
 /**
- * R4 (teste de campo 05/12): no "Conferir e enviar", o TEXTO DO TÉCNICO que sai no relatório, com "Corrigir" antes do
+ * R4 (teste de campo 05/12): no "Revisar e enviar", o TEXTO DO TÉCNICO que sai no relatório, com "Corrigir" antes do
  * envio. O original do técnico fica guardado e à vista ("Ver original"); "Voltar ao original" desfaz a correção. Grava
  * pela rota do conteúdo do relatório (a mesma da aba Relatórios), que pede OS › Editar.
  */

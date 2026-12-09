@@ -239,8 +239,8 @@ export function Header({ session, avatarUrl }: HeaderProps) {
   const total = alertas?.total ?? 0;
   // A lista aparece enquanto houver aviso de pé, mesmo já lido (o lido fica apagado)
   const totalGeral = alertas?.totalGeral ?? total;
-  // Parte 5b: a fila A faturar fica na lista sem entrar no número; com ela, a lista não está vazia
-  const temFila = !!alertas && escopo.osAFaturar && (alertas.osAFaturar ?? 0) > 0;
+  // Parte 5b e 5c: as filas A conferir e A faturar ficam na lista sem entrar no número; com elas, a lista não está vazia
+  const temFila = !!alertas && ((escopo.osAFaturar && (alertas.osAFaturar ?? 0) > 0) || (escopo.conferenciaMateriais && (alertas.materiaisAConferir ?? 0) > 0));
 
   return (
     <header className="bg-white border-b border-surface-border px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shrink-0 print:hidden">
@@ -331,7 +331,8 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                   {podeVer("financeiro", "fiscal") && (alertas?.nfseRejeitadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseRejeitadaMedicaoId, "falha")} icone={FileX2} cor="text-atrasado" label="NFS-e não aceitas" valor={alertas?.nfseRejeitadas ?? 0} {...toque("nfseRejeitadas")} />}
                   {podeVer("financeiro", "fiscal") && (alertas?.nfseAguardando ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAguardandoMedicaoId, "transmissao")} icone={Hourglass} cor="text-atencao" label="NFS-e aguardando a prefeitura" valor={alertas?.nfseAguardando ?? 0} {...toque("nfseAguardando")} />}
                   {podeVer("financeiro", "fiscal") && (alertas?.nfseAutorizadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAutorizadaMedicaoId, "emitidas")} icone={FileCheck2} cor="text-ok" label="NFS-e autorizadas" valor={alertas?.nfseAutorizadas ?? 0} {...toque("nfseAutorizadas")} />}
-                  {/* Parte 5b: a fila de quem fatura, com o valor (fora do número vermelho) */}
+                  {/* Partes 5c e 5b: a fila de quem confere e a de quem fatura, com o valor (fora do número vermelho) */}
+                  {doPainel("conferenciaMateriais")}
                   {doPainel("osAFaturar")}
                   {podeVer("financeiro", "medicoes") && (alertas?.faturamentoContratos ?? 0) > 0 && <AlertaItem href="/financeiro/faturamento-contratos?atencao=1" icone={CalendarX2} cor="text-atrasado" label="Faturamento de contrato parado" valor={alertas?.faturamentoContratos ?? 0} {...toque("faturamentoContratos")} />}
                   {podeVer("contratos", "editar") && (alertas?.reajustesContrato ?? 0) > 0 && <AlertaItem href="/contratos/reajustes" icone={TrendingUp} cor="text-atencao" label="Reajustes a aplicar" valor={alertas?.reajustesContrato ?? 0} {...toque("reajustesContrato")} />}

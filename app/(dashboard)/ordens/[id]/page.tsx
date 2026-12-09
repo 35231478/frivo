@@ -32,9 +32,9 @@ import { faturarEsperaConferencia, situacaoConferir } from "@/lib/os/conferencia
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
-export default async function OsDetalhePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }) {
+export default async function OsDetalhePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; conferir?: string }> }) {
   const { id } = await params;
-  const { aba } = await searchParams;
+  const { aba, conferir } = await searchParams;
   const session = await auth();
   // COM-1: "Ver só os próprios" — o registro de outro vendedor não existe para esta pessoa
   if (session?.user && !(await noEscopo(session.user, "ordem", id))) notFound();
@@ -212,5 +212,5 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
     regraMateriais: regraDeCobranca(os.cobrancaMateriais ?? regraDoContrato(os.contrato?.materiaisCampo) ?? cfg?.orcamentoCobrancaMateriais),
     modoMateriaisCampo: os.contrato?.materiaisCampo ?? null, podeFaturarMateriais: pode(u.permissoes, "financeiro", "medicoes", u.role) && (await temModulo(empresaId, "financeiro")), materiaisAFaturar,
     // Previsto x executado: a quantidade dos serviços do orçamento vai como número (Decimal não atravessa para a tela)
-    orcamentoOrigem: os.orcamentoOrigem ? { ...os.orcamentoOrigem, servicos: os.orcamentoOrigem.servicos.map((s) => ({ quantidade: Number(s.quantidade) })) } : null })} abaInicial={aba} />;
+    orcamentoOrigem: os.orcamentoOrigem ? { ...os.orcamentoOrigem, servicos: os.orcamentoOrigem.servicos.map((s) => ({ quantidade: Number(s.quantidade) })) } : null })} abaInicial={aba} conferirInicial={conferir === "1"} />;
 }

@@ -76,7 +76,7 @@ export const SECOES: SecaoDef[] = [
       // permissão a pessoa libera a fatura, a NFS-e (e, no modo "para executar", o início) sem o pedido, com o motivo
       // na trilha. Perfil gravado antes não a tem (nenhum UPDATE em perfis); o administrador tem sempre.
       // verSoProprios (COM-1, restritiva): vê e busca só as OS ligadas aos orçamentos em que é o vendedor (ou criadas por ele)
-      // enviarRelatorio (leva 05/12, R2): "Conferir e enviar" o relatório ao cliente, reenviar e cancelar/renovar o link
+      // enviarRelatorio (leva 05/12, R2): "Revisar e enviar" o relatório ao cliente, reenviar e cancelar/renovar o link
       // curto (lib/relatorio-envio). Perfil gravado antes não a tem (nenhum UPDATE em perfis): o dono liga em
       // Configurações › Perfis de acesso; o administrador tem sempre. A MESMA permissão vale no app do técnico (leva
       // campo, item 21): sem ela, o "Enviar relatório pelo WhatsApp" some e fica só "Baixar PDF do relatório".

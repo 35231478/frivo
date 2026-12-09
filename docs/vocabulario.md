@@ -13,6 +13,7 @@ Quem escreve texto de tela consulta esta lista antes. Termo novo entra aqui ante
 | Agenda | Calendário | A tela das atividades por dia, semana e mês. |
 | Painel | Dashboard | A tela inicial com os números. |
 | Fluido refrigerante | Gás, Gás refrigerante | Em campo, lista, relatório, PDF e mensagem. |
+| OS a conferir | Materiais a conferir | A fila das OS concluídas esperando a conferência do material e dos valores. |
 | OS a faturar | Faturamento pendente, OS para faturar | A fila das OS concluídas com algo a cobrar, ainda sem fatura nem medição. Com a conferência ligada, entram depois de conferidas. |
 
 ## Ações
@@ -23,7 +24,8 @@ Quem escreve texto de tela consulta esta lista antes. Termo novo entra aqui ante
 | Inativar | Tirar das listas e dos seletores, com o histórico guardado | Apagar, OS, orçamento |
 | Remover | Desvincular uma coisa da outra (um equipamento da OS, um orçamento da OS, um colaborador da equipe) | Apagar o cadastro |
 | Cancelar | OS e orçamento que não vão seguir | Cadastro |
-| Conferir | Revisar o material e os valores da OS concluída antes de faturar (a etapa "A conferir"; a OS fica "Conferida") | A confirmação do cliente (aceite), a aprovação do orçamento |
+| Conferir | Revisar o material e os valores da OS concluída antes de faturar (a etapa "A conferir"; a OS fica "Conferida") | A confirmação do cliente (aceite), a aprovação do orçamento, o relatório ao cliente ("Revisar e enviar") |
+| Revisar e enviar | Ler o relatório da visita (e corrigir o texto do técnico) antes de mandar ao cliente | A conferência da OS para cobrar |
 
 ## O que não muda
 

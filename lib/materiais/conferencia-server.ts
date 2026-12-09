@@ -114,7 +114,7 @@ const materialEsperado = (modos: ReturnType<typeof modoMateriais>[], temPrevisto
   modos.some(mostraPassoMateriais) && (modos.includes("OBRIGATORIO") || temPrevisto);
 
 /**
- * OS DA FILA, a regra única (a fila, o filtro "Materiais a conferir" da lista de OS, o aviso na OS e o contador do
+ * OS DA FILA, a regra única (a fila, o filtro "OS a conferir" da lista de OS, o aviso na OS e o contador do
  * painel de Pendências): o filtro do banco traz os candidatos; a OS sem material lançado só fica quando o material
  * era esperado (o previsto é lido só para essas). Pendentes: as mais antigas primeiro; conferidas: as mais recentes.
  * Teto de leitura por consulta.
@@ -154,7 +154,7 @@ export async function osPendentesConferencia(empresaId: string, quem: QuemVe): P
 
 export type SituacaoConferenciaOs = "pendente" | "conferida";
 /**
- * A conferência de UMA OS (o aviso "Materiais a conferir" na aba Materiais da OS): a mesma regra da fila. `null` =
+ * A conferência de UMA OS (o aviso "A conferir" na seção Materiais da OS): a mesma regra da fila. `null` =
  * a fila está desligada, a OS não entra na fila (sem material e nada esperado) ou está fora do escopo de quem vê.
  */
 export async function conferenciaDaOs(empresaId: string, quem: QuemVe, osId: string): Promise<{ situacao: SituacaoConferenciaOs; item: ItemFila } | null> {

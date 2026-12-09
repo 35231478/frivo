@@ -759,19 +759,24 @@ describe("parte 5a: a etapa A conferir no topo da OS", () => {
     conferencia: { ligada: true, espera: true, conferentes: ["Ana Costa"], ...conferencia },
   });
 
-  it("quem confere: 'Conferir materiais' leva à seção Materiais; a frase diz 'falta conferir'; a trilha ganha o passo Conferida", async () => {
+  it("quem confere: o botão abre o painel Conferir (parte 5c); a frase diz 'falta conferir'; a trilha ganha o passo Conferida", async () => {
     respostas["GET /api/ordens/os1/materiais-campo"] = { status: 200, corpo: { linhas: [] } };
     await montar(concluida({ situacao: "A_CONFERIR" }));
     expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("conferir");
-    expect(texto("[data-acao-principal='conferir']")).toBe("Conferir materiais");
+    // parte 5c: quem confere, fatura e opera (aqui, todas as permissões) vê "Conferir e faturar"
+    expect(texto("[data-acao-principal='conferir']")).toBe("Conferir e faturar");
     expect(frase()).toContain("falta conferir");
     expect(frase()).not.toContain("falta faturar");
     expect(trilha()).toEqual([["ABERTA", "feito"], ["AGENDADA", "feito"], ["EM_ANDAMENTO", "feito"], ["CONCLUIDA", "atual"], ["CONFERIDA", "futuro"], ["FATURADA", "futuro"]]);
     expect(texto("[data-trilha-os]")).toBe("4 de 6 · Concluída");
     expect($("[data-trilha-os]")?.getAttribute("title")).toBe("Aberta › Agendada › Em execução › Concluída › Conferida › Faturada");
     expect($("[data-com-quem-esta]")).toBeNull();
+    expect($("[data-painel-conferir]")).toBeNull();
     await clicar($("[data-acao-principal='conferir']"));
-    expect(secoesAbertas()).toContain("materiais");
+    await esperar();
+    expect($("[data-painel-conferir]")).not.toBeNull();
+    // a seção Materiais (com o aviso e o Aprovar de sempre) continua lá, recolhida
+    expect(secoesAbertas()).not.toContain("materiais");
   });
 
   it("quem fatura e não confere: sem botão de faturar; o topo diz com quem está", async () => {
@@ -795,5 +800,114 @@ describe("parte 5a: a etapa A conferir no topo da OS", () => {
     await montar(fixture({ status: "CONCLUIDA", atividades: [atividade("a1", { status: "CONCLUIDA", equipamentos: [{ feito: true }] })] }));
     expect(trilha().map(([e]) => e)).toEqual(["ABERTA", "AGENDADA", "EM_ANDAMENTO", "CONCLUIDA", "FATURADA"]);
     expect(texto("[data-trilha-os]")).toBe("4 de 5 · Concluída");
+  });
+});
+
+describe("parte 5c: o painel Conferir", () => {
+  const adicionalDecidido = {
+    id: "ad9", descricao: "Troca do capacitor", statusCobranca: "COBRAR", valor: 180, criadoEm: "2026-10-29T13:00:00Z", atividade: { titulo: "Atividade" },
+    equipamento: null, criadoPor: { nome: "Lucas Pereira" }, fotos: [], atividadeId: "a9", equipamentoId: null,
+  };
+  const ITEM_FILA = {
+    id: "os1", numero: "OS-1", cliente: "Cliente", concluidaEm: "2026-10-30T12:00:00Z", tipos: ["Corretiva"], tecnicos: ["Rafael Souza"],
+    lancados: [
+      { id: "l1", produtoId: "pM", descricao: "Mangueira de dreno", unidade: "m", quantidade: 1.5, tecnico: "Rafael Souza", corrigido: false },
+      { id: "l2", produtoId: "pG", descricao: "Fluido refrigerante R-410A", unidade: "kg", quantidade: 0.8, tecnico: "Rafael Souza", corrigido: false },
+    ],
+    previstos: [], destaques: [{ tipo: "FORA_DO_PREVISTO", texto: "Fluido refrigerante R-410A: lançado 0,8 kg, previsto 0,5 kg", produtoId: "pG" }],
+    conferidoEm: null, conferidoPor: null,
+  };
+  const osConferir = () => fixture({
+    status: "CONCLUIDA",
+    atividades: [atividade("a1", { status: "CONCLUIDA", equipamentos: [{ feito: true }] })],
+    conferencia: { ligada: true, espera: true, conferentes: ["Ana Costa"], situacao: "A_CONFERIR" },
+    itensOrcamento: [
+      { id: "io1", descricao: "Manutenção corretiva", tipo: "SERVICO", quantidade: 1, valorUnitario: 650, valorTotal: 650, executado: true },
+      { id: "io2", descricao: "Mangueira de dreno", tipo: "PRODUTO", quantidade: 1.5, valorUnitario: 40, valorTotal: 60, executado: false, conferirCampo: true, materialCampoId: "l1" },
+    ],
+    servicosAdicionais: [adicionalDecidido],
+  });
+  const conferencia = (proxima: { id: string; restantes: number } | null = { id: "os2", restantes: 6 }) => ({
+    status: 200, corpo: { conferencia: { situacao: "pendente", item: ITEM_FILA }, podeAprovar: true, proxima },
+  });
+  const abrirPainel = async () => { await clicar($("[data-acao-principal='conferir']")); await esperar(); };
+  const linha = (chave: string) => $(`[data-linha-conferir="${chave}"]`);
+
+  it("numa lista só: o serviço executado e o adicional decidido já aprovados; o material de campo a olhar; o lançado com o destaque", async () => {
+    respostas["GET /api/ordens/os1/conferencia-materiais"] = conferencia();
+    await montar(osConferir());
+    await abrirPainel();
+    expect(linha("item:io1")?.getAttribute("data-estado")).toBe("aprovado");
+    expect(linha("adicional:ad9")?.getAttribute("data-estado")).toBe("aprovado");
+    // o lançado que virou item cobrado aparece uma vez só, na linha do item
+    expect(linha("item:io2")?.getAttribute("data-estado")).toBe("olhar");
+    expect(linha("lancado:l1")).toBeNull();
+    expect(linha("lancado:l2")?.querySelector("[data-destaque='FORA_DO_PREVISTO']")).not.toBeNull();
+    expect(texto("[data-para-olhar]")).toBe("2 para olhar");
+    // a cobrar: 650 + 60 + 180
+    expect($("[data-a-cobrar]")?.getAttribute("data-a-cobrar")).toBe("890");
+    // o material de campo a conferir segura o aprovar (o Faturar recusaria a OS com ele)
+    expect(($("[data-aprovar-conferencia]") as HTMLButtonElement).disabled).toBe(true);
+    expect(texto("[data-falta-aprovar]")).toBe("Falta 1 linha antes de aprovar");
+  });
+
+  it("Aprovar a linha confirma o material de campo pela rota de sempre; Corrigir edita quantidade e preço na própria linha", async () => {
+    respostas["GET /api/ordens/os1/conferencia-materiais"] = conferencia();
+    respostas["POST /api/ordens/os1/orcamento/io2/conferir-campo"] = { status: 200, corpo: { item: {} } };
+    await montar(osConferir());
+    await abrirPainel();
+    await clicar(linha("item:io2")?.querySelector("[data-aprovar-linha]"));
+    expect(chamadas.find((c) => c.url === "/api/ordens/os1/orcamento/io2/conferir-campo")?.corpo).toEqual({ acao: "confirmar", quantidade: 1.5, valorUnitario: 40 });
+    expect(nav.refresh).toHaveBeenCalled();
+    await clicar(linha("item:io2")?.querySelector("[data-corrigir-linha]"));
+    expect(linha("item:io2")?.querySelector("[data-corrigir-qtd]")).not.toBeNull();
+    expect(linha("item:io2")?.querySelector("[data-corrigir-preco]")).not.toBeNull();
+    // o lançado incluso no serviço: só a quantidade (PATCH da correção de sempre)
+    respostas["PATCH /api/ordens/os1/materiais-campo/l2"] = { status: 200, corpo: {} };
+    await clicar(linha("lancado:l2")?.querySelector("[data-corrigir-linha]"));
+    expect(linha("lancado:l2")?.querySelector("[data-corrigir-preco]")).toBeNull();
+    await clicar(linha("lancado:l2")?.querySelector("[data-salvar-linha]"));
+    expect(chamadas.find((c) => c.metodo === "PATCH")).toMatchObject({ url: "/api/ordens/os1/materiais-campo/l2", corpo: { quantidade: 0.8 } });
+  });
+
+  it("tudo em ordem: Aprovar e abrir a próxima aprova pela rota da fila e abre a próxima OS com o painel aberto", async () => {
+    respostas["GET /api/ordens/os1/conferencia-materiais"] = conferencia();
+    respostas["POST /api/materiais/conferencia"] = { status: 200, corpo: { conferidas: 1 } };
+    const os = osConferir();
+    os.itensOrcamento = [os.itensOrcamento[0]];
+    await montar(os);
+    await abrirPainel();
+    expect(($("[data-aprovar-conferencia]") as HTMLButtonElement).disabled).toBe(false);
+    expect(texto("[data-aprovar-proxima]")).toBe("Aprovar e abrir a próxima (6)");
+    await clicar($("[data-aprovar-proxima]"));
+    expect(chamadas.find((c) => c.url === "/api/materiais/conferencia")?.corpo).toEqual({ osIds: ["os1"] });
+    expect(nav.push).toHaveBeenCalledWith("/ordens/os2?conferir=1");
+  });
+
+  it("quem só confere e fatura (o perfil Administrativo): 'Conferir materiais', sem 'Aprovar e faturar'; a mesma pessoa: 'Aprovar e faturar'", async () => {
+    const { PRESETS } = await import("@/lib/permissoes");
+    respostas["GET /api/ordens/os1/conferencia-materiais"] = conferencia(null);
+    const os = osConferir();
+    os.itensOrcamento = [os.itensOrcamento[0]];
+    await montar(os, undefined, PRESETS.ADMINISTRATIVO);
+    expect(texto("[data-acao-principal='conferir']")).toBe("Conferir materiais");
+    await abrirPainel();
+    expect($("[data-aprovar-e-faturar]")).toBeNull();
+    expect($("[data-aprovar-proxima]")).toBeNull();
+    act(() => root.unmount()); caixa.remove();
+    await montar(os);
+    await abrirPainel();
+    expect(texto("[data-aprovar-e-faturar]")).toMatch(/^Aprovar e faturar R\$\s?830,00$/);
+  });
+
+  it("o link ?conferir=1 abre a OS com o painel aberto; o X fecha", async () => {
+    respostas["GET /api/ordens/os1/conferencia-materiais"] = conferencia();
+    const [{ OsDetalhe }, { PermissoesProvider }] = await Promise.all([import("@/components/os/os-detalhe"), import("@/components/providers/permissoes-provider")]);
+    caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+    await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(OsDetalhe, { os: osConferir(), conferirInicial: true }) })); });
+    await esperar();
+    expect($("[data-painel-conferir='pendente']")).not.toBeNull();
+    await clicar($("[data-fechar-conferir]"));
+    expect($("[data-painel-conferir]")).toBeNull();
   });
 });

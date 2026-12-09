@@ -11,6 +11,8 @@ import { ComprasSecao } from "@/components/compras/compras-secao";
 import { OsSeparacao, materiaisDaOs } from "@/components/os/os-separacao";
 import { MateriaisCampo } from "@/components/os/materiais-campo";
 import { ConferenciaMateriaisOs } from "@/components/os/conferencia-materiais-os";
+import { PainelConferir } from "@/components/os/conferir/painel-conferir";
+import { conferirEFaturar } from "@/lib/os/painel-conferir";
 import { ComentariosOs, ConversaEntreEquipes } from "@/components/os/comentarios-os";
 import { produtosForaDaSeparacao, resumoSeparacao } from "@/lib/estoque/separacao";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -37,12 +39,17 @@ import { resumoDasSecoes } from "@/lib/os/ficha/secoes";
 import { autorDoRegistro } from "@/lib/os/quem-abriu";
 import { AlertTriangle } from "lucide-react";
 
+/** O painel Conferir só abre pelo link na OS concluída (a cancelada ou em execução não tem o que conferir) */
+const osConcluida = (os: { status?: string }) => os.status === "CONCLUIDA";
+
 /** Quanto tempo o painel fica destacado depois de a tela rolar até ele */
 const DESTAQUE_MS = 1600;
 
-export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
+export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, verCusto = false }: {
   /** abaInicial: o ?aba= do link (as abas antigas abrem a seção que as absorveu: lib/os/abas) */
   os: any; abaInicial?: string;
+  /** Parte 5c: o link ?conferir=1 ("Aprovar e abrir a próxima", Pendências) abre o painel Conferir */
+  conferirInicial?: boolean;
   /** Custo na OS: a pessoa pode ver custo de compra (decidido no servidor; sem ela o custo nem vem nos itens) */
   verCusto?: boolean;
 }) {
@@ -61,6 +68,9 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
   const [erroAcao, setErroAcao] = useState("");
   // Corrigir ou estornar um material do campo muda os destaques da conferência: o aviso relê
   const [versaoMateriais, setVersaoMateriais] = useState(0);
+  // Parte 5c: o painel Conferir, no alto do atendimento (o botão do topo abre; aprovar ou o X fecha)
+  const [conferindo, setConferindo] = useState(conferirInicial && osConcluida(initialOs));
+  const conferirRef = useRef<HTMLElement>(null);
   const { pode } = usePermissoes();
   // os.prazos = etapas com prazo, por modelo (só id/status: a central conta as atrasadas)
   // E4.1/E4.2: a separação e o consumo de material (estado por material do snapshot) — a seção conta o que falta
@@ -150,9 +160,19 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
     } catch { setErroAcao("Erro de conexão."); } finally { setGerandoMedicao(false); }
   }
 
-  // A próxima ação do topo leva ao lugar onde se resolve: o atendimento, uma seção ou um bloco desta tela
+  function abrirConferir() {
+    setConferindo(true);
+    setTimeout(() => {
+      conferirRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      conferirRef.current?.focus?.({ preventScroll: true });
+    }, 0);
+  }
+  useEffect(() => { if (conferirInicial && osConcluida(initialOs)) abrirConferir(); }, [conferirInicial]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A próxima ação do topo leva ao lugar onde se resolve: o atendimento, uma seção, um bloco ou o painel Conferir
   function irAoDestino(d: DestinoAcao) {
     if (d.tipo === "painel") { irAoPainel(); return; }
+    if (d.tipo === "conferir") { abrirConferir(); return; }
     if (d.tipo === "aba") { irPara(d.aba); return; }
     if (d.tipo === "bloco") {
       const alvo = document.querySelector(d.bloco === "adicionais" ? "[data-os-adicionais]" : "[data-aceite-os]");
@@ -265,6 +285,14 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
       <div className="os-central">
       <div className="os-colunas" data-colunas-os>
         <div className="os-col-atendimento space-y-5 min-w-0" data-coluna-atendimento>
+          {/* Parte 5c: o painel Conferir (o que foi lançado e o que vai para a fatura, numa lista só), acima do atendimento */}
+          {conferindo && (
+            <PainelConferir ref={conferirRef} os={os} verValores={verValores} podeEditar={pode("ordens", "editar")}
+              faturarJunto={conferirEFaturar({ conferir: pode("ordens", "conferirMateriais"), faturar: temFinanceiro && pode("financeiro", "medicoes"), concluir: pode("ordens", "concluir") }, { contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar })}
+              onFechar={() => setConferindo(false)} onMudou={() => { setVersaoMateriais((v) => v + 1); router.refresh(); }}
+              onDecidir={() => irAoDestino({ tipo: "bloco", bloco: "adicionais" })} />
+          )}
+
           {/* Pedido da sessão App: o "Cheguei" que não avisou o cliente (lib/os/aviso-chegada), até o "Ciente" */}
           <AvisoChegadaOs osId={os.id} clienteId={os.cliente?.id} avisos={os.avisosChegada ?? []} />
 
