@@ -137,8 +137,8 @@ describe("datas da Nova OS", () => {
     // Princípio 7: a explicação vai para o ⓘ do rótulo
     const dicaAgendar = agendar.querySelector("[data-dica]")!;
     expect(dicaAgendar.getAttribute("aria-label")).toBe("Ajuda: Agendar para");
-    // Teste de campo 05/12 (R3): mudança intencional, a hora é opcional (sem ela, a OS nasce sem horário)
-    expect(document.getElementById(dicaAgendar.getAttribute("aria-describedby")!)!.textContent).toBe("Opcional. Data da primeira atividade, exibida na agenda. A hora também é opcional: sem ela, a OS fica sem horário.");
+    // Agenda (anotação do Edione, 07/12): mudança intencional, agendar exige horário (vem com a padrão da empresa)
+    expect(document.getElementById(dicaAgendar.getAttribute("aria-describedby")!)!.textContent).toBe("Opcional. Data e hora da primeira atividade, exibidas na agenda. A hora já vem com a padrão da empresa.");
     expect(txt(agendar)).not.toContain("calendário");
 
     const prazo = campo("Prazo para finalizar")!;

@@ -28,7 +28,7 @@ Tudo filtrado pela empresa (outra empresa recebe 404).
    sozinho quando o sinal volta (a fila mostra "N a enviar"). Pode parar e continuar depois. Produto que não estava na
    lista: busca e **Incluir**. **Concluir** avisa quantos ficaram sem contar.
 3. **Conferência** (gestor): o resumo (contados, sem diferença, sobras e faltas com valor, diferença líquida) e **só as
-   diferenças** (sistema × contado, diferença e valor pelo último custo de compra). Os não contados ficam num bloco à
+   diferenças** (sistema × contado, diferença e valor pelo custo médio, o mesmo da lista do estoque, CT-3). Os não contados ficam num bloco à
    parte.
 4. **Decidir:** **Aprovar tudo**, ou marcar itens e **Aprovar** / **Recontar**. Recontar devolve a contagem para quem
    conta, só com os itens marcados (inclusive os não contados). Quando não sobra diferença pendente, a contagem fica

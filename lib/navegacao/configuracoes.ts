@@ -153,7 +153,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "centros-custo", href: "/configuracoes/financeiro/centros-custo", icone: Target, label: "Centros de custo", dica: "Alocação das despesas (ex.: obra, frota)", termos: ["custo"] },
           { id: "despesas-reembolso", href: "/configuracoes", modulo: "financeiro", acao: "fluxoCaixa", icone: Receipt, label: "Despesas de campo e reembolso", dica: "Limites por categoria, OS e foto obrigatórias e quando o colaborador é reembolsado", termos: ["reembolso", "despesa", "limite"] },
           { id: "dados-fiscais", href: "/configuracoes/dados-fiscais", modulo: "financeiro", acao: "fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", dica: "Emitente de NFS-e: regime, município e certificado A1", termos: ["NFS-e", "nota fiscal", "certificado", "regime", "ISS por município"] },
-          { id: "banco-inter", href: "/configuracoes/integracoes/inter", icone: Landmark, label: "Banco Inter", dica: "Boletos e baixa automática dos pagamentos", termos: ["boleto", "Pix", "banco"] },
+          { id: "banco-inter", href: "/configuracoes/integracoes/inter", icone: Landmark, label: "Integração bancária", dica: "Uma integração por conta. Os boletos saem pelo banco da conta escolhida na cobrança.", termos: ["boleto", "Pix", "banco", "Inter", "certificado"] },
         ],
       },
     ],

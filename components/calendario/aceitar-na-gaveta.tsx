@@ -41,8 +41,10 @@ const DIA = /^\d{4}-\d{2}-\d{2}$/;
  *    tipo do problema), equipamento (o que o cliente vinculou), contrato (regra única: travado / escolher / sem) e
  *    observação. "Aceitar e agendar" grava pela rota de sempre (POST /api/solicitacoes/[id]/aceitar).
  */
-export function AceitarNaGaveta({ id, onVoltar, onAceito }: {
+export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
   id: string;
+  /** CAL-03: os tipos de OS ativos que a página do calendário já leu */
+  tiposOs: { id: string; nome: string }[];
   onVoltar: () => void;
   /** Aceita: a gaveta tira a solicitação da lista e o calendário recarrega */
   onAceito: (id: string) => void;
@@ -50,7 +52,6 @@ export function AceitarNaGaveta({ id, onVoltar, onAceito }: {
   const erros = useErrosDoFormulario();
   const [dados, setDados] = useState<DadosDoAceite | null>(null);
   const [falhaCarga, setFalhaCarga] = useState("");
-  const [tiposOs, setTiposOs] = useState<{ id: string; nome: string; ativo?: boolean }[]>([]);
   const opcoes = useOpcoesExecucao();
   const [dia, setDia] = useState("");
   const [hora, setHora] = useState("");
@@ -78,7 +79,6 @@ export function AceitarNaGaveta({ id, onVoltar, onAceito }: {
         setObservacoes(d.observacoes ?? "");
       })
       .catch(() => { if (vivo) setFalhaCarga("Erro de conexão."); });
-    fetch("/api/tipos-os").then((r) => (r.ok ? r.json() : [])).then((l) => { if (vivo) setTiposOs(Array.isArray(l) ? l.filter((t) => t.ativo !== false) : []); }).catch(() => {});
     return () => { vivo = false; };
   }, [id]);
 

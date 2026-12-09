@@ -28,7 +28,7 @@ export const VARIAVEIS_DISPONIVEIS = [
   "contato_nome", "quantidade_pendente", "total_pendente", "lista_pendencias", "link_portal",
   "motivo_recusa",
   "rt_nome", "art_numero", "art_termino", "art_situacao", "dados_art", "link_renovacao", "mensagem_escritorio",
-  "mensagem_relatorio", "prazo_vencimento",
+  "mensagem_relatorio", "prazo_vencimento", "pix_boleto",
   // Os dos modelos de PMOC e de obra (Varredura EML-13: estavam nos modelos e faltavam na lista do editor)
   "pmoc_nome", "vigencia", "obra", "medicao", "periodo", "aditivo",
 ] as const;
@@ -53,7 +53,7 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "ART_ESCRITORIO", nome: "Aviso da ART ao escritório", assunto: "ART {{art_numero}} — {{cliente_nome}}: {{mensagem_escritorio}}",
     corpo: "<p><strong>{{mensagem_escritorio}}</strong></p><p>ART <strong>{{art_numero}}</strong> (término {{art_termino}}) — {{cliente_nome}}.</p>{{dados_art}}" },
   { tipo: "BOLETO_EMITIDO", nome: "Boleto Emitido", assunto: "Boleto de {{descricao}} — vencimento {{vencimento}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>O boleto de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence em <strong>{{vencimento}}</strong>.</p><p>Linha digitável:</p><p style="font-family:monospace;word-break:break-all">{{linha_digitavel}}</p>`,
+    corpo: `${SAUDACAO("cliente_nome")}<p>O boleto de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence em <strong>{{vencimento}}</strong>.</p><p>Linha digitável:</p><p style="font-family:monospace;word-break:break-all">{{linha_digitavel}}</p>{{pix_boleto}}`,
     botaoLabel: "Baixar boleto", botaoVar: "link_boleto" },
   { tipo: "LEMBRETE_VENCIMENTO", nome: "Lembrete de Vencimento", assunto: "Lembrete: cobrança vence {{prazo_vencimento}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence <strong>{{prazo_vencimento}}</strong> ({{vencimento}}).</p><p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,
@@ -169,9 +169,16 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
 ];
 
 /** Os campos que já chegam em HTML (montados pelo sistema); todo o resto é texto e entra escapado no corpo */
-export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio"]);
+export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto"]);
 
 export const escaparHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+/** O Pix do boleto no e-mail ("copia e cola", escapado); boleto sem Pix: nada */
+export function blocoPixDoBoleto(copiaECola: string | null | undefined): string {
+  const c = copiaECola?.trim();
+  if (!c) return "";
+  return `<p>Ou pague por Pix, com o código copia e cola:</p><p style="font-family:monospace;font-size:12px;word-break:break-all">${escaparHtml(c)}</p>`;
+}
 
 /** O prazo pronto para a frase: "hoje", "amanhã", "em 3 dias" (nunca "em 0 dias" ou "em 1 dias") */
 export function textoPrazo(dias: number): string {

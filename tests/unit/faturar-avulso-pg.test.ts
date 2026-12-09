@@ -103,7 +103,8 @@ describe.skipIf(!URL_PG)("Faturar (avulso) + retenções herdadas do serviço (P
       { id: "e1", nome: "Clima Total", cnpj: "12345678000190", email: "e@x.com" },
       { id: "e2", nome: "Outra", cnpj: "98765432000110", email: "o@x.com" },
     ] });
-    await prisma.configuracao.create({ data: { empresaId: "e1", issAliquota: 5 } });
+    // Parte 5a: este teste é do faturamento, não da conferência — a empresa fatura sem esperar a conferência
+    await prisma.configuracao.create({ data: { empresaId: "e1", issAliquota: 5, faturarEsperaConferencia: false } });
     await prisma.usuario.createMany({ data: [
       { id: "uA", empresaId: "e1", nome: "Ana", email: "ana@x.com", senha: "x" },
       { id: "uB", empresaId: "e2", nome: "Beto", email: "b@x.com", senha: "x" },
@@ -307,6 +308,33 @@ describe.skipIf(!URL_PG)("Faturar (avulso) + retenções herdadas do serviço (P
     expect(await faturarOs(osC.id)).toMatchObject({ status: 409, json: { erro: "OS de contrato: fature pela medição do contrato." } });
     const osX = await prisma.ordemServico.create({ data: { empresaId: "e2", numero: `OS-2026-${seq()}`, clienteId: "cX", criadoPorId: "uB", status: "CONCLUIDA", origem: "MANUAL", descricao: "x" } });
     expect((await faturarOs(osX.id)).status).toBe(404);
+  });
+
+  it("parte 5a: com 'Faturar espera a conferência', a OS concluída com algo a cobrar é recusada (422) até ser conferida; a concluída antes de a etapa valer fatura como antes", async () => {
+    const umaHora = 60 * 60 * 1000;
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { faturarEsperaConferencia: true, conferenciaDesde: new Date(Date.now() - umaHora) } });
+    try {
+      const comItem = async (dados: Record<string, unknown> = {}) => {
+        const os = await novaOs(dados);
+        await prisma.osItemOrcamento.create({ data: { ordemServicoId: os.id, descricao: "Limpeza", quantidade: 1, valorUnitario: 300, valorTotal: 300, executado: true } });
+        return os;
+      };
+      const nova = await comItem();
+      const recusa = await faturarOs(nova.id);
+      expect(recusa).toMatchObject({ status: 422, json: { conferencia: "A_CONFERIR" } });
+      expect(recusa.json.erro).toMatch(/^Falta conferir a OS/);
+      // conferida: fatura
+      await prisma.ordemServico.update({ where: { id: nova.id }, data: { materiaisConferidosEm: new Date(), materiaisConferidosPorId: "uA" } });
+      expect((await faturarOs(nova.id)).status).toBe(201);
+      // concluída antes de a etapa valer (o que já existia no deploy): fatura sem esperar
+      const antiga = await comItem({ dataConclusao: new Date(Date.now() - 2 * 24 * umaHora) });
+      expect((await faturarOs(antiga.id)).status).toBe(201);
+      // "Faturar espera" desligado: fatura e confere depois
+      await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { faturarEsperaConferencia: false } });
+      expect((await faturarOs((await comItem()).id)).status).toBe(201);
+    } finally {
+      await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { faturarEsperaConferencia: false } });
+    }
   });
 
   it("NFS-e: a prévia da fatura avulsa leva \"Fatura nº …\" na discriminação (a medição comum segue \"Medição MED-…\")", async () => {

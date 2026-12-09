@@ -79,15 +79,15 @@ describe("lista de OS: Tipo de OS, Responsável, equipe e foto", () => {
     expect($('tr[data-linha="os1"] [data-equipes-os]')).toBeNull();
   });
 
-  it("filtro rápido Materiais a conferir: aparece com algo a conferir; some para quem não confere (null) ou com zero", async () => {
+  it("filtro rápido OS a conferir: aparece com algo a conferir; some para quem não confere (null) ou com zero", async () => {
     await montarLista([OS1], { materiaisAConferir: 3 });
-    expect(document.body.textContent).toContain("Materiais a conferir");
+    expect(document.body.textContent).toContain("OS a conferir");
     act(() => root.unmount()); caixa.remove();
     await montarLista([OS1], { materiaisAConferir: null });
-    expect(document.body.textContent).not.toContain("Materiais a conferir");
+    expect(document.body.textContent).not.toContain("OS a conferir");
     act(() => root.unmount()); caixa.remove();
     await montarLista([OS1], { materiaisAConferir: 0 });
-    expect(document.body.textContent).not.toContain("Materiais a conferir");
+    expect(document.body.textContent).not.toContain("OS a conferir");
   });
 });
 
@@ -119,7 +119,7 @@ describe("aviso Materiais a conferir na aba Materiais da OS", () => {
       { conferencia: { situacao: "conferida", item: { ...ITEM, conferidoEm: "2026-12-07T15:00:00.000Z", conferidoPor: "Ana" } }, podeAprovar: true },
     ]);
     const aviso = $('[data-conferencia-os="pendente"]')!;
-    expect(txt(aviso)).toContain("Materiais a conferir");
+    expect(txt(aviso)).toContain("A conferir");
     expect(txt($('[data-destaque="FORA_DO_PREVISTO"]'))).toBe("Fora do previsto: Fita PVC: lançado 5 un, previsto 2 un");
     expect(txt($("[data-previsto-os]"))).toBe("Previsto: Fita PVC 2 un");
     await act(async () => { $('[data-acao="aprovar-conferencia-os"]')!.click(); });

@@ -6,7 +6,7 @@ import { cn, formatarData, formatarDataHora, LABELS_STATUS_OS } from "@/lib/util
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { EquipamentoAtivoBotao } from "@/components/equipamentos/equipamento-ativo-botao";
-import { GerarQrBotao } from "@/components/equipamentos/gerar-qr-botao";
+import { QrBotao } from "@/components/equipamentos/qr-botao";
 import { TipoBadge, TipoIcone } from "@/components/equipamentos/tipo-equipamento";
 import { GarantiaSelo, StatusSelo } from "@/components/equipamentos/selos";
 import { VisaoGeralEquipamento } from "@/components/equipamentos/visao-geral-equipamento";
@@ -46,6 +46,8 @@ interface Props {
   alteracoesPendentes?: number;
   /** A32: a Visão geral (as seções da ficha do app mais os valores); ausente = a aba não aparece */
   visaoGeral?: DadosVisaoGeral | null;
+  /** GER-05: os dias de aviso da garantia da empresa (sem eles, o padrão de fábrica) */
+  avisoGarantiaDias?: number;
 }
 
 type EquipamentoLigacao = { id: string; nome: string | null; tipo: string; capacidade: string | null; marca: string; modelo: string; localizacao: string | null; patrimonio: string | null; tipoEquipamento: { nome: string } | null };
@@ -96,7 +98,7 @@ function emQuanto(iso: string) {
   return `em ${dias} dias`;
 }
 
-export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, ligacoes, alteracoesPendentes = 0, visaoGeral }: Props) {
+export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, ligacoes, alteracoesPendentes = 0, visaoGeral, avisoGarantiaDias }: Props) {
   const { pode } = usePermissoes();
   const podeEditar = pode("equipamentos", "editar");
   // Campo-ponte: sem o módulo QR Codes, a ficha não oferece gerar, gerenciar nem imprimir etiqueta
@@ -106,6 +108,10 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
   const podeGerarQr = temQr && (podeEditar || pode("equipamentos", "criar"));
   const podeAbrirOs = pode("ordens", "criar");
   const podeEtiqueta = temQr && pode("qrcodes", "visualizar");
+  // EQP-01: um botão só ("QR Code") para ver, imprimir, baixar, gerar, vincular e desvincular
+  const podeQr = { podeVincular: podeGerarQr, podeDesvincular: temQr && podeEditar, podeImprimir: podeEtiqueta };
+  const qrDaFicha = e.qrcode ? { id: e.qrcode.id, codigo: e.qrcode.codigo } : null;
+  const mostraQr = temQr && (!!qrDaFicha || podeGerarQr);
   // ?aba=atendimentos abre direto na linha do tempo (ex.: atalho do QR Code para a equipe)
   const temVisao = !!visaoGeral;
   const [aba, setAba] = useState<Aba>(resolverAba(abaInicial, temVisao));
@@ -121,7 +127,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
   // Os dois formatos: data URL antiga vai direto; "arquivo:" vira a rota que confere a permissão
   const fotos: string[] = srcsDasFotos(e.fotos, ROTA_FOTO.escritorio(e.id));
   const diasGarantia = diasRestantesGarantia(e.garantiaAte);
-  const situacao = situacaoGarantia(e.garantiaAte);
+  const situacao = situacaoGarantia(e.garantiaAte, undefined, avisoGarantiaDias);
 
   // Links "ver todos os equipamentos deste local"
   const qsLocal = (nivel: "cliente" | "unidade" | "setor") => {
@@ -201,7 +207,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
             <div className="flex items-center gap-1.5 flex-wrap">
               <TipoBadge tipo={e.tipo} label={tipoNome} />
               <StatusSelo ativo={e.ativo} />
-              <GarantiaSelo fim={e.garantiaAte} />
+              <GarantiaSelo fim={e.garantiaAte} avisoDias={avisoGarantiaDias} />
               {e.qrcode && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full text-ink-muted bg-surface-linha font-mono">
                   <QrCode className="w-3 h-3" /> {e.qrcode.codigo}
@@ -216,17 +222,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
                   <ClipboardPlus className="w-4 h-4" /> Abrir OS
                 </Link>
               )}
-              {e.qrcode && podeEtiqueta ? (
-                <Link href={`/qrcodes/imprimir?ids=${e.qrcode.id}`} target="_blank" className="inline-flex items-center gap-1.5 text-sm text-ink border border-surface-border rounded-lg px-3 py-2 hover:border-primary-300 hover:text-primary-600">
-                  <Printer className="w-4 h-4" /> Etiqueta QR
-                </Link>
-              ) : null}
-              {temQr && podeEditar && (
-                <Link href={`/equipamentos/${e.id}/editar?aba=qrcode`} className="inline-flex items-center gap-1.5 text-sm text-ink border border-surface-border rounded-lg px-3 py-2 hover:border-primary-300 hover:text-primary-600">
-                  <QrCode className="w-4 h-4" /> {e.qrcode ? "QR Code" : "Gerar QR"}
-                </Link>
-              )}
-              {!podeEditar && podeGerarQr && !e.qrcode && <GerarQrBotao equipamentoId={e.id} variante="botao" />}
+              {mostraQr && <QrBotao equipamentoId={e.id} qr={qrDaFicha} {...podeQr} />}
               {podeEditar && (
                 <Link href={`/equipamentos/${e.id}/editar`} className="inline-flex items-center gap-1.5 text-sm text-ink border border-surface-border rounded-lg px-3 py-2 hover:border-primary-300 hover:text-primary-600">
                   <Pencil className="w-4 h-4" /> Editar
@@ -290,7 +286,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
       </div>
 
       {/* ── Visão geral (A32) ── */}
-      {aba === "visao" && visaoGeral && <VisaoGeralEquipamento dados={visaoGeral} onVerAtendimentos={() => setAba("atendimentos")} />}
+      {aba === "visao" && visaoGeral && <VisaoGeralEquipamento dados={visaoGeral} avisoGarantiaDias={avisoGarantiaDias} onVerAtendimentos={() => setAba("atendimentos")} />}
 
       {/* ── Ficha técnica ── */}
       {aba === "dados" && (
@@ -335,18 +331,14 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
             podeEditar={podeEditar}
           />
           <CardFicha titulo="Garantia" icone={ShieldCheck} itens={[
-            { label: "Situação", valor: e.garantiaAte ? <GarantiaSelo fim={e.garantiaAte} /> : null },
+            { label: "Situação", valor: e.garantiaAte ? <GarantiaSelo fim={e.garantiaAte} avisoDias={avisoGarantiaDias} /> : null },
             { label: "Início", valor: e.garantiaInicio ? formatarData(e.garantiaInicio) : null },
             { label: "Fim", valor: e.garantiaAte ? formatarData(e.garantiaAte) : null },
             { label: "Dias restantes", valor: diasGarantia !== null && diasGarantia >= 0 ? String(diasGarantia) : null },
           ]} vazio="Garantia não informada." />
           <CardFicha
             titulo="QR Code" icone={QrCode}
-            acao={!temQr
-              ? undefined
-              : podeEditar
-                ? <Link href={`/equipamentos/${e.id}/editar?aba=qrcode`} className="text-xs text-primary-600 hover:text-primary-700">{e.qrcode ? "Gerenciar" : "Gerar QR"}</Link>
-                : podeGerarQr && !e.qrcode ? <GerarQrBotao equipamentoId={e.id} /> : undefined}
+            acao={mostraQr ? <QrBotao equipamentoId={e.id} qr={qrDaFicha} variante="link" {...podeQr} /> : undefined}
             itens={[
               { label: "Código", valor: e.qrcode?.codigo, mono: true },
               { label: "Situação", valor: e.qrcode ? (e.qrcode.ativo === false ? "Inativo" : "Vinculado") : null },

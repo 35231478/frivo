@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
   }
   if (projetoId && !(await prisma.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { id: true } }))) {
-    return NextResponse.json({ erro: "Projeto não encontrado" }, { status: 404 });
+    return NextResponse.json({ erro: "Obra não encontrada." }, { status: 404 });
   }
 
   // Produtos do catálogo e fornecedor: da empresa e ativos (pedido novo = escolha nova)

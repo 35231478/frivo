@@ -28,6 +28,7 @@ import { desfazerCadastroSchema } from "@/lib/tecnico/desfazer-cadastro";
 import { gravarSerieEmCampo } from "@/lib/execucao/serie-campo";
 import { correcaoEquipamentoSchema } from "@/lib/equipamento/alteracoes-campo";
 import { corrigirEquipamentoEmCampo } from "@/lib/equipamento/alteracoes-campo-server";
+import { MSG_CADASTRO_SEM_PERMISSAO } from "@/lib/tecnico/permissao-equipamento";
 import { gravarFotoCadastroEmCampo } from "@/lib/execucao/foto-cadastro-campo";
 import { fotoExternaSchema, ligarExternaSchema } from "@/lib/tecnico/unidade-externa";
 import { gravarFotoExternaEmCampo, ligarExternaEmCampo, recusaDaCorrecaoNaExterna } from "@/lib/execucao/unidade-externa-campo";
@@ -209,11 +210,22 @@ export interface OpcoesLote {
   podeColherAceite?: boolean;
   /** N13: tem "OS › Concluir" — concluir sem equipamento, justificando (ausente = sim) */
   podeConcluirOs?: boolean;
-  /** Item 12 (A30+A31): tem "Equipamentos › Editar" — ligar/desligar a unidade externa e pôr foto dela pelo app (ausente = sim) */
+  /**
+   * Item 12 (A30+A31): tem "Equipamentos › Editar" — ligar/desligar a unidade externa e pôr foto dela pelo app; P-05:
+   * sem ela, a correção do cadastro vira sugestão (ausente = sim)
+   */
   podeEditarEquipamento?: boolean;
+  /** P-05: tem "Equipamentos › Criar" — o cadastro em campo (OPS_CADASTRO_EM_CAMPO; ausente = sim) */
+  podeCriarEquipamento?: boolean;
   /** Item 16 (2ª rodada): tem "OS › Concluir sem as fotos mínimas" (ausente = sim: chamadas internas e testes antigos) */
   podeConcluirSemFotos?: boolean;
 }
+
+/**
+ * P-05: as operações do cadastro em campo (o mesmo interruptor da empresa, "Permitir cadastrar equipamento em campo"),
+ * que pedem "Equipamentos › Criar". A unidade externa (ligarExterna, fotoExterna) segue "Editar", como antes.
+ */
+export const OPS_CADASTRO_EM_CAMPO: ReadonlySet<string> = new Set(["cadastrarEquipamento", "gravarSerie", "fotoCadastroEquipamento", "etiquetaLida"]);
 
 export const MSG_SEM_PERMISSAO_ACEITE = "Sem permissão para registrar o aceite do cliente.";
 export const MSG_SEM_PERMISSAO_JUSTIFICAR = "Sem permissão para concluir sem equipamento: fale com o escritório.";
@@ -308,6 +320,9 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     const recusa = await conferirSimultanea(ctx);
     if (recusa) return { ok: false, status: 409, erro: recusa };
   }
+  // P-05: o cadastro em campo é de quem tem "Equipamentos › Criar" (a configuração da empresa a ação confere). A
+  // recusa não trava o resto da atividade além do que a do cadastro desligado já travava (lib/tecnico/offline/trava)
+  if (OPS_CADASTRO_EM_CAMPO.has(op.tipo) && lote.podeCriarEquipamento === false) return { ok: false, status: 403, erro: MSG_CADASTRO_SEM_PERMISSAO };
   switch (op.tipo) {
     case "iniciar": return iniciarAtividade(ctx, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "pausar": return pausarAtividade(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
@@ -334,7 +349,9 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "ligarExterna": return ligarExternaEmCampo(ctx, op.dados, { podeEditarEquipamento: lote.podeEditarEquipamento ?? true });
     case "fotoExterna": return gravarFotoExternaEmCampo(ctx, op.dados, { podeEditarEquipamento: lote.podeEditarEquipamento ?? true });
     // Item 12: os dados da unidade externa não entram no equipamento que já É a externa (antes da regra da correção)
-    case "corrigirEquipamento": return (await recusaDaCorrecaoNaExterna(ctx, op.equipamentoId, op.dados)) ?? corrigirEquipamentoEmCampo(ctx, op.equipamentoId, op.dados);
+    // P-05: sem "Equipamentos › Editar", a correção com conferência vira sugestão (vai para o escritório conferir)
+    case "corrigirEquipamento": return (await recusaDaCorrecaoNaExterna(ctx, op.equipamentoId, op.dados))
+      ?? corrigirEquipamentoEmCampo(ctx, op.equipamentoId, op.dados, { podeEditarEquipamento: lote.podeEditarEquipamento ?? true });
     case "etiquetaLida": return preencherPelaEtiqueta(ctx, op.equipamentoId, op.dados);
     case "adicional": return salvarAdicional(ctx, op.dados);
     case "adicionalRemover": return removerAdicional(ctx, op.dados);

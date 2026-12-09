@@ -43,6 +43,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { JornadaDoColaborador } from "@/components/colaborador/jornada-faixas";
 import { faixasDoColaborador, jornadaValida, problemasDaJornada, type FaixaJornada } from "@/lib/colaborador/jornada";
 import { DICA_CAMPO, DICA_RT, MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, funcaoDaFicha, gravarFuncao } from "@/lib/colaborador/funcao";
+import { ehWhatsappInicial, numerosAntigos, telefonesParaGravar } from "@/lib/colaborador/telefone";
 
 const ESPECIALIDADES_SUGERIDAS = [
   "Split", "VRF", "Chiller", "Câmara Fria",
@@ -112,6 +113,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
   // Leva J: "Usa o app de campo" + "Responsável técnico (ART/PMOC)" no lugar de "Tipo" + "Tipo de equipe" (lib/colaborador/funcao)
   const [campo, setCampo] = useState<boolean>(() => funcaoDaFicha(initialData ?? {}).campo);
   const [rt, setRt] = useState<boolean>(() => funcaoDaFicha(initialData ?? {}).rt);
+  // COL-13: um telefone só e a chave "É WhatsApp" (lib/colaborador/telefone)
+  const [telefoneWhatsapp, setTelefoneWhatsapp] = useState<boolean>(() => ehWhatsappInicial(initialData));
   // Veículo "padrão" (opcional): puxado automaticamente na OS quando ele executa sozinho
   const [veiculoId, setVeiculoId] = useState<string>(initialData?.veiculoId ?? "");
   const [veiculos, setVeiculos] = useState<VeiculoResumo[]>([]);
@@ -155,7 +158,6 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
           nome: initialData.nome, cpf: initialData.cpf, rg: initialData.rg ?? "",
           dataNascimento: dataIso(initialData.dataNascimento),
           email: initialData.email ?? "", telefone: initialData.telefone,
-          celular: initialData.celular ?? "", whatsapp: initialData.whatsapp ?? "",
           endereco: initialData.endereco ?? "", numero: initialData.numero ?? "",
           complemento: initialData.complemento ?? "", bairro: initialData.bairro ?? "",
           cidade: initialData.cidade ?? "", estado: initialData.estado ?? "", cep: initialData.cep ?? "",
@@ -172,6 +174,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
   const inativandoPeloStatus = isEditing && watch("statusColaborador") === "INATIVO" && initialData?.ativo !== false && initialData?.statusColaborador !== "INATIVO";
 
   const jornadaOk = escala !== null || jornadaValida(faixas);
+  // COL-13: celular ou WhatsApp antigos, diferentes do telefone, ficam guardados e aparecem abaixo da chave
+  const antigos = numerosAntigos(watch("telefone"), initialData, telefoneWhatsapp);
   // ERRO NO CAMPO: os erros do zod + os da tela/servidor no mesmo lugar; o 1º erro abre a aba e recebe o foco
   const erros = useErrosDoFormulario({ rhf: errors, abaDoCampo: CAMPO_ABA, abrirAba: (a) => setAba(a as Aba) });
   // A jornada voltou a fechar: o erro dela some (as faixas já mostram o problema de cada uma)
@@ -215,13 +219,16 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
     // RT sem CREA: a rota recusa (MSG_RT_SEM_CREA); a ficha avisa antes, no próprio campo
     if (rt && !(data.crea ?? "").trim()) daTela.crea = MSG_RT_SEM_CREA;
     if (!erros.validar(daTela)) return;
+    // COL-13: o celular nunca vai (a rota mantém o do banco); o WhatsApp sai da chave
+    const { celular: _celular, whatsapp: _whatsapp, ...dados } = data;
     try {
       const url = isEditing ? `/api/tecnicos/${initialData.id}` : "/api/tecnicos";
       const res = await fetch(url, {
         method: isEditing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...data,
+          ...dados,
+          ...telefonesParaGravar(data.telefone, telefoneWhatsapp, initialData),
           avatar: avatar ?? "",
           perfilAcessoId: perfilAcessoId || null,
           veiculoId: veiculoId || null,
@@ -358,14 +365,16 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
               </FormGrid>
               <FormGrid cols={3}>
                 <FormField label="Telefone" required name="telefone" formato="telefone">
-                  <Input {...register("telefone")} placeholder="(00) 0000-0000" inputMode="tel" />
+                  <Input {...register("telefone")} placeholder="(00) 00000-0000" inputMode="tel" />
                 </FormField>
-                <FormField label="Celular" name="celular" formato="celular">
-                  <Input {...register("celular")} placeholder="(00) 00000-0000" inputMode="tel" />
-                </FormField>
-                <FormField label="WhatsApp" name="whatsapp" formato="telefone">
-                  <Input {...register("whatsapp")} placeholder="(00) 00000-0000" />
-                </FormField>
+                <div className="sm:col-span-2 flex flex-col justify-end gap-1 pb-1" data-telefone-whatsapp>
+                  <div className="sm:max-w-[14rem]"><ToggleSwitch checked={telefoneWhatsapp} onChange={setTelefoneWhatsapp} label="É WhatsApp" disabled={somenteLeitura} /></div>
+                  {antigos.length > 0 && (
+                    <p className="text-xs text-ink-muted" data-numeros-antigos>
+                      Também guardado no cadastro: {antigos.map((n) => `${n.rotulo} ${n.valor}`).join(" · ")}
+                    </p>
+                  )}
+                </div>
               </FormGrid>
             </FormSection>
 

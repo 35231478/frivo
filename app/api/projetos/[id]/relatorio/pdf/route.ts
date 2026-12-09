@@ -17,6 +17,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const periodo = periodoDoRelatorio(q.get("de"), q.get("ate"));
   const diario = q.get("diario") === "1" ? { anotacoes: q.get("anotacoes") === "1", ...periodo } : null;
   const r = await carregarRelatorio({ empresaId: guard.session.user!.empresaId, projetoId: id }, new URL(req.url).origin, periodo, new Date(), { diario });
-  if (!r) return NextResponse.json({ erro: "Projeto não encontrado." }, { status: 404 });
+  if (!r) return NextResponse.json({ erro: "Obra não encontrada." }, { status: 404 });
   return respostaPdfArquivo(await gerarPdfRelatorio(r), !q.get("baixar"));
 }

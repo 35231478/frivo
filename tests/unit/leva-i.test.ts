@@ -275,7 +275,8 @@ describe("8. veículo: sem \"editar no contexto\"", () => {
     const s = ler("components/forms/veiculo-form.tsx");
     expect(s).not.toContain("edicao={");
     expect(s).toContain('<LinkDoCadastro href={`/colaboradores/${form.responsavelId}/editar`}');
-    expect(s).toContain('<LinkDoCadastro href={`/equipes/${form.equipeId}/editar`}');
+    // anotação do Edione (PR 6): a equipe é a do motorista, só leitura; o link abre a equipe
+    expect(s).toContain('<LinkDoCadastro href={`/equipes/${e.id}/editar`}');
     expect(s).toContain('target="_blank" rel="noopener"');
   });
 });
