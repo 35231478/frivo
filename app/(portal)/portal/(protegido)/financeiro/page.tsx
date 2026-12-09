@@ -84,7 +84,7 @@ export default async function PortalFinanceiro() {
                   {verValores && <p className="text-base font-semibold text-ink tabular-nums">{formatarMoeda(Number(m.valorLiquido))}</p>}
                 </div>
                 {podeAprovar ? (
-                  <AprovacaoMedicao token={m.tokenPublico} />
+                  <AprovacaoMedicao token={m.tokenPublico} documento="fatura" />
                 ) : (
                   <p className="text-xs text-ink-subtle">Sem permissão para aprovar faturas.</p>
                 )}

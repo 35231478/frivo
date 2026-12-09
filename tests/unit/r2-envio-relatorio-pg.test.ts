@@ -3,7 +3,7 @@
  * real num PostgreSQL real (schema descartável via `prisma db push`), dados fictícios. Só o Resend é de mentira.
  *
  *  - Configurações › Envio do relatório: CONFERIR é o padrão; gravar exige Configurações › gerenciar; cada empresa a sua;
- *  - "Conferir e enviar": os destinatários são os contatos marcados para Ordens na aba Comunicação, pelo canal deles;
+ *  - "Revisar e enviar": os destinatários são os contatos marcados para Ordens na aba Comunicação, pelo canal deles;
  *    e-mail sai pelo envio da empresa com um link curto próprio; WhatsApp volta com o wa.me e a mensagem pronta;
  *  - o registro na OS (a quem, canal, quando, aberto) e "Reenviar" (link novo, mesmo destino);
  *  - /r/<código>: a pessoa é levada ao relatório e a primeira abertura vira o "aberto"; robô da prévia e alguém da
@@ -188,7 +188,7 @@ describe.skipIf(!URL_PG)("Envio do relatório ao cliente (PostgreSQL real)", () 
     });
   });
 
-  describe("Conferir e enviar", () => {
+  describe("Revisar e enviar", () => {
     it("mostra os contatos marcados para Ordens com o canal deles, a mensagem e a prévia; o não marcado fica de fora", async () => {
       const x = await os();
       const r = await chamar(R_ENVIO, "GET", { id: x.id, atividadeId: x.a });

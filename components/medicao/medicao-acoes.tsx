@@ -30,6 +30,8 @@ interface MedicaoAcoesProps {
   motivoNaoExcluir?: string | null;
   /** O banco (Inter) está ligado: a fatura emite o boleto de verdade */
   bancoAtivo?: boolean;
+  /** QA-65: a forma que o "Informar recebimento" já traz (a da conta, senão a do orçamento aprovado); null = Boleto */
+  formaSugerida?: string | null;
 }
 
 /** O resultado da emissão na fatura em uma frase */
@@ -54,7 +56,7 @@ const FEITO = (acao: string, doc: string): string => ({
   CANCELAR: `${doc} cancelada.`,
 }[acao] ?? "Pronto.");
 
-export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, motivoNaoExcluir, bancoAtivo }: MedicaoAcoesProps) {
+export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, motivoNaoExcluir, bancoAtivo, formaSugerida }: MedicaoAcoesProps) {
   const router = useRouter();
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
@@ -74,7 +76,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
   const [boletoUrl, setBoletoUrl] = useState("");
   const [boletoCodigo, setBoletoCodigo] = useState("");
   const [dataPagamento, setDataPagamento] = useState(chaveHojeBR());
-  const [formaPagamento, setFormaPagamento] = useState("BOLETO");
+  const [formaPagamento, setFormaPagamento] = useState(formaSugerida && formaSugerida in LABELS_FORMA_PAGAMENTO ? formaSugerida : "BOLETO");
 
   // O caminho no link (igual no servidor e no navegador, sem erro de hidratação); o endereço completo só ao copiar
   const caminhoPublico = `/medicao/${tokenPublico}`;

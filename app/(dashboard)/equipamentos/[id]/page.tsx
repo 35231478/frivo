@@ -8,6 +8,7 @@ import { EquipamentoPerfil } from "@/components/equipamentos/equipamento-perfil"
 import { carregarHistoricoEquipamento } from "@/lib/equipamento-historico";
 import { ligacoesDoEquipamento } from "@/lib/equipamento-externa-server";
 import { visaoGeralDoEquipamento } from "@/lib/equipamento/visao-geral-server";
+import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 
 export const metadata: Metadata = { title: "Equipamento" };
 
@@ -107,9 +108,12 @@ export default async function EquipamentoPerfilPage({
   const visaoGeral = await visaoGeralDoEquipamento(empresaId, id, { permissoes: session!.user!.permissoes, role: session!.user!.role });
   // A24/A30: os dados deste cadastro alterados em campo, ainda a conferir (o aviso leva a Conferir cadastro)
   const alteracoesPendentes = await prisma.equipamentoAlteracaoCampo.count({ where: { empresaId, equipamentoId: id, situacao: "PENDENTE" } });
+  // GER-05: "Garantia vencendo" nos dias de aviso da empresa
+  const prazos = await prazosAvisoDaEmpresa(empresaId);
 
   return (
     <EquipamentoPerfil
+      avisoGarantiaDias={prazos.garantiaEquipamento}
       visaoGeral={visaoGeral}
       ligacoes={ligacoes}
       alteracoesPendentes={alteracoesPendentes}

@@ -103,7 +103,7 @@ export const ROTULO_OPERACAO: Record<string, string> = {
   adicionalFoto: "Foto do serviço extra", adicionalFotoRemover: "Foto do serviço extra retirada",
   fotoOs: "Foto da atividade", fotoOsRemover: "Foto da atividade retirada", fotoOsClassificar: "Classificação das fotos da atividade", fotoOsLegenda: "Legenda da foto da atividade", concluir: "Conclusão da atividade",
   material: "Material usado", materialRemover: "Material excluído", semMaterial: "Não usei material", comentario: "Mensagem do chat", despesa: "Despesa de campo",
-  despesaEditar: "Despesa corrigida", despesaExcluir: "Despesa excluída", fotoLegenda: "Legenda da foto", aceite: "Confirmação do cliente", fotoChatEquipamento: "Equipamento da foto do chat",
+  despesaEditar: "Despesa corrigida", despesaExcluir: "Despesa excluída", despesaReenviar: "Despesa corrigida e reenviada", fotoLegenda: "Legenda da foto", aceite: "Confirmação do cliente", fotoChatEquipamento: "Equipamento da foto do chat",
   pausar: "Pausa da atividade", retomar: "Atividade retomada", naoConcluida: "Atividade não concluída",
   gravarSerie: "Nº de série gravado no cadastro",
   fotoCadastroEquipamento: "Foto do cadastro do equipamento",
@@ -307,7 +307,7 @@ function TelaAvisos() {
       </section>
     );
   }
-  // O porquê da faixa do Meu dia (exigido pela empresa, como instalar no iPhone, onde liberar) fica aqui
+  // Exigido pela empresa, como instalar no iPhone e onde liberar (P-02: o cartão do Meu dia saiu; o passo a passo fica aqui)
   return <div className={PILHA}><PorqueDosAvisos /><NotificacoesAparelho modo="app" /></div>;
 }
 

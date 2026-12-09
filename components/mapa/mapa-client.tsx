@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Maximize2, MapPinOff, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
 import { AndamentoDoTecnico, LinhaOs } from "@/components/mapa/cartao-posicao";
 import type { TecnicoComPosicao } from "@/components/mapa/mapa-leaflet";
 import { horaBR } from "@/lib/fuso";
@@ -28,6 +29,9 @@ const PONTO: Record<Frescor, string> = {
   recente: "bg-white text-acento-hover border-acento",
   antiga: "bg-surface-linha text-ink-muted border-ink-subtle",
 };
+/** MAP-02: a nota que ficava fixa no rodapé da lista */
+const AJUDA_SEM_LOCALIZACAO = "Ainda não enviaram posição: app fechado, localização bloqueada ou sem acesso ao app.";
+
 const LEGENDA: { idade: Frescor; texto: string }[] = [
   { idade: "atual", texto: "Até 15 min" },
   { idade: "recente", texto: "Até 3 h" },
@@ -101,8 +105,14 @@ export function MapaClient({ inicial, podeConfigurar }: { inicial: RespostaMapa;
           <MapPinOff className="w-5 h-5 text-ink-subtle shrink-0 mt-0.5" aria-hidden />
           <div className="text-sm">
             <p className="font-semibold text-ink">O rastreamento está desligado</p>
-            <p className="text-ink-muted mt-0.5">Nenhuma posição é capturada. Localização é dado pessoal: ligue só com o consentimento dos colaboradores.</p>
-            {podeConfigurar && <Link href="/equipes/app-colaborador" className="inline-block mt-2 font-semibold text-acento-hover hover:underline" data-ir-app-colaborador>Abrir Equipes › App do colaborador</Link>}
+            <p className="text-ink-muted mt-0.5">Nenhuma posição é capturada.</p>
+            {/* MAP-02: o aviso de dado pessoal é para quem pode ligar o rastreamento */}
+            {podeConfigurar && (
+              <>
+                <p className="text-ink-muted mt-0.5" data-aviso-lgpd-mapa>Localização é dado pessoal: ligue só com o consentimento dos técnicos.</p>
+                <Link href="/equipes/app-colaborador" className="inline-block mt-2 font-semibold text-acento-hover hover:underline" data-ir-app-colaborador>Abrir Equipes › App do colaborador</Link>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -150,7 +160,10 @@ export function MapaClient({ inicial, podeConfigurar }: { inicial: RespostaMapa;
 
           {dados.rastreio && semPosicao.length > 0 && (
             <section className="bg-white rounded-card border border-surface-border" data-sem-localizacao>
-              <h2 className="px-4 pt-3 pb-2 text-sm font-bold text-ink">Sem localização <span className="font-medium text-ink-muted" data-total-sem-localizacao>· {semPosicao.length}</span></h2>
+              <h2 className="px-4 pt-3 pb-2 text-sm font-bold text-ink">
+                Sem localização <span className="font-medium text-ink-muted" data-total-sem-localizacao>· {semPosicao.length}</span>{" "}
+                <Dica texto={AJUDA_SEM_LOCALIZACAO} rotulo="Sem localização" lado="esquerda" />
+              </h2>
               <ul className="divide-y divide-surface-border">
                 {semPosicao.map((t) => (
                   <li key={t.id} className="px-4 py-2.5 text-sm" data-tecnico-sem-posicao={t.id}>
@@ -160,7 +173,6 @@ export function MapaClient({ inicial, podeConfigurar }: { inicial: RespostaMapa;
                   </li>
                 ))}
               </ul>
-              <p className="px-4 py-2.5 border-t border-surface-border text-xs text-ink-muted">Ainda não enviaram posição: app fechado, localização bloqueada ou sem acesso ao app.</p>
             </section>
           )}
         </aside>

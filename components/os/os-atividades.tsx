@@ -21,14 +21,17 @@ import { InputData } from "@/components/ui/input-data";
 import { ConcluirSemEquipamento } from "@/components/os/concluir-sem-equipamento";
 import { atividadeEncerrada, chaveDiaCivil, situacaoPrazo, textoPrazo } from "@/lib/os/prazos";
 import { InputDataHora, MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
+import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { numerarVisitas } from "@/lib/os/visitas";
 import { observacaoCurta, ordenarParaPainel } from "@/lib/os/painel-atividades";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ROTULO_ESTADO_ATIVIDADE, TOM_ESTADO_ATIVIDADE, estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
-import { pausaAberta, resumoTempo, textoPausada } from "@/lib/pausas/regras";
+import { pausaAberta, resumoTempo } from "@/lib/pausas/regras";
+import { TextoPausada } from "@/components/os/texto-pausada";
 import { CartaoContinuacao, LinhaDoTempoAtividades, RecadoAtividade, type EscolhaContinuacao } from "@/components/os/continuidade-atividades";
 import { PresentesAtividade } from "@/components/os/presentes-atividade";
 import { ausentes } from "@/lib/equipes/presentes";
+import { visitasAbertasDeInicio } from "@/lib/os/ficha/os-grande";
 
 /**
  * O estado da atividade: o mesmo rótulo e o mesmo tom em toda a OS (lista, plano de visitas, calendário).
@@ -48,12 +51,28 @@ export const ATIVIDADES_MAX = 20;
  * (o formulário abre logo abaixo dele); sem isso, o botão fica no rodapé da lista, como sempre.
  * `antesDaLista`: o que vai entre o cabeçalho e a lista (o plano de visitas da OS em campanha).
  */
-export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista }: {
+export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir }: {
   osId: string; atividades: any[]; clienteId?: string; unidadeId?: string | null; onMudou?: () => void;
   novaNoTopo?: boolean; cabecalho?: (botaoNova: ReactNode) => ReactNode; antesDaLista?: ReactNode;
+  /**
+   * Ficha da OS (parte 2): o atendimento da visita (equipamentos, relato, checklist, fotos, adicionais, relatório) no
+   * topo do cartão aberto. Com ele, as visitas que já começaram abrem sozinhas e a lista de equipamentos (adicionar,
+   * tirar, editar) fica recolhida embaixo, aberta só na visita ainda agendada.
+   */
+  atendimento?: (a: any) => ReactNode;
+  /** Parte 6: o que vai junto dos selos no cabeçalho da visita ("14 de 14 feitos") */
+  noCabecalho?: (a: any) => ReactNode;
+  /** Parte 6: abrir esta visita (o "Ver na visita" do Precisa de você); `vez` muda a cada pedido */
+  abrir?: { id: string; vez: number } | null;
 }) {
   const [atividades, setAtividades] = useState(iniciais);
-  const [expandido, setExpandido] = useState<Set<string>>(new Set());
+  // Agenda (anotação do Edione, 07/12): o dia escolhido já traz a hora padrão da empresa
+  const horaPadrao = useHoraPadraoAgenda();
+  // Com o atendimento, as visitas que começaram abrem sozinhas; na OS grande, as concluídas vêm recolhidas (parte 6)
+  const [expandido, setExpandido] = useState<Set<string>>(() => new Set(atendimento ? visitasAbertasDeInicio(iniciais) : []));
+  useEffect(() => {
+    if (abrir) setExpandido((s) => (s.has(abrir.id) ? s : new Set(s).add(abrir.id)));
+  }, [abrir]);
   const [mostraForm, setMostraForm] = useState(false);
   const [tiposOs, setTiposOs] = useState<any[]>([]);
   const [salvando, setSalvando] = useState(false);
@@ -227,7 +246,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       </FormField>
       <FormGrid>
         <FormField label="Data/hora agendada">
-          <InputDataHora value={form.dataAgendada} onChange={(iso) => setForm((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada"
+          <InputDataHora value={form.dataAgendada} onChange={(iso) => setForm((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada" horaPadrao={horaPadrao}
             onProblema={(p) => { setHoraRuimNova(p); if (!p) setErroForm((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
         </FormField>
         <FormField label="Prazo da atividade" hint="Até quando deve estar pronta">
@@ -293,7 +312,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
             <button type="button" onClick={() => toggleExpand(a.id)} data-abrir-atividade={a.id} aria-expanded={aberto}
               className="flex items-center justify-between w-full p-3 text-left hover:bg-surface-page transition-colors">
               <div className="flex items-center gap-3 min-w-0">
-                <Wrench className="w-4 h-4 text-ink-muted shrink-0" />
+                <Wrench className={cn("w-4 h-4 text-ink-muted shrink-0", atendimento && "hidden sm:block")} />
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-medium text-ink">{a.titulo}</span>
@@ -302,7 +321,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                     {(() => {
                       const p = a.status === "EM_ANDAMENTO" ? pausaAberta<{ motivo: string; inicio: string; fim: string | null; impedimento: boolean }>(a.pausas ?? []) : null;
                       return p
-                        ? <StatusPill tom={p.impedimento ? "atrasado" : "atencao"} tamanho="sm" data-selo-atividade="PAUSADA" data-pausa-atividade={p.impedimento ? "impedimento" : "intervalo"}>{textoPausada(p, new Date())}</StatusPill>
+                        ? <StatusPill tom={p.impedimento ? "atrasado" : "atencao"} tamanho="sm" data-selo-atividade="PAUSADA" data-pausa-atividade={p.impedimento ? "impedimento" : "intervalo"}><TextoPausada pausa={p} /></StatusPill>
                         : <StatusPill tom={TOM_STATUS[estado] ?? "previsto"} tamanho="sm" data-selo-atividade={estado}>{ROTULO_ESTADO_ATIVIDADE[estado] ?? STATUS_LABELS[a.status]}</StatusPill>;
                     })()}
                     {/* D1: o tempo de execução sem as pausas (só o escritório vê) */}
@@ -317,6 +336,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                       </span>
                     )}
                     <ChipPrazo a={a} />
+                    {noCabecalho?.(a)}
                     {a.resumo && <span data-formulario-respondido className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Formulário respondido</span>}
                   </div>
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted mt-0.5">
@@ -328,7 +348,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                     )}
                     {a.duracaoMin && <span className="whitespace-nowrap">{a.duracaoMin} min</span>}
                   </div>
-                  <EspecialidadesAtividade a={a} />
+                  {/* Parte 6 (celular): na visita recolhida, as especialidades só na tela larga; abrindo, aparecem */}
+                  <EspecialidadesAtividade a={a} className={atendimento && !aberto ? "hidden sm:block" : undefined} />
                   {/* A observação em uma linha curta (a inteira aparece ao abrir) */}
                   {obs && !aberto && <p className="text-xs text-ink-muted truncate mt-0.5" data-observacao-curta title={a.observacao}>{obs}</p>}
                 </div>
@@ -338,6 +359,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
 
             {aberto && (
               <div className="border-t border-surface-linha p-3 space-y-3 bg-surface-page">
+                {atendimento?.(a)}
                 {a.observacao && <p className="text-sm text-ink-muted">{a.observacao}</p>}
                 {/* A9: quem estava (o que o app informou) e as horas de cada um; o escritório corrige */}
                 {a.status !== "CANCELADA" && <PresentesAtividade osId={osId} atividadeId={a.id} podeEditar={podeEditar} />}
@@ -376,6 +398,14 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                   </Link>
                 </div>
 
+                {atendimento ? (
+                  <details className="border-t border-surface-linha pt-3 group" open={a.status === "AGENDADA"} data-lista-equipamentos-visita>
+                    <summary className="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink select-none">Lista de equipamentos da visita (adicionar, tirar, editar)</summary>
+                    <div className="pt-3">
+                      <AtividadeEquipamentos osId={osId} atividadeId={a.id} clienteId={clienteId} unidadeId={unidadeId} />
+                    </div>
+                  </details>
+                ) : (
                 <div className="border-t border-surface-linha pt-3">
                   <AtividadeEquipamentos
                     osId={osId}
@@ -384,6 +414,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                     unidadeId={unidadeId}
                   />
                 </div>
+                )}
               </div>
             )}
           </div>
@@ -427,7 +458,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
           </FormField>
           <FormGrid>
             <FormField label="Data/hora agendada">
-              <InputDataHora value={formEdicao.dataAgendada} onChange={(iso) => setFormEdicao((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada"
+              <InputDataHora value={formEdicao.dataAgendada} onChange={(iso) => setFormEdicao((f) => ({ ...f, dataAgendada: iso }))} aria-label="Data/hora agendada" horaPadrao={horaPadrao}
                 onProblema={(p) => { setHoraRuimEdicao(p); if (!p) setErroModal((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
             </FormField>
             <FormField label="Prazo da atividade" hint="Até quando deve estar pronta">
@@ -495,7 +526,7 @@ function TecnicosAtividade({ a }: { a: any }) {
     <span className="flex items-center gap-1 min-w-0" data-tecnicos-atividade>
       {listaEquipes.length
         ? <><Users className="w-3 h-3 shrink-0" />{listaEquipes.map((e, i) => (
-          <span key={e.id} className="inline-flex items-center gap-1 font-medium text-ink-muted" data-equipe-atividade={e.id}>
+          <span key={e.id} className="inline-flex items-center gap-1 font-medium text-ink-muted whitespace-nowrap" data-equipe-atividade={e.id}>
             {i > 0 && <span className="font-normal">+</span>}<span className="w-2 h-2 rounded-full" style={{ backgroundColor: e.cor }} />{e.nome}
           </span>
         ))}<span>·</span></>
@@ -516,11 +547,11 @@ function TecnicosAtividade({ a }: { a: any }) {
 }
 
 /** Leva J: "Lucas — especialista em Chiller e VRF" de cada técnico que tem especialidade (a OS só recebe se a empresa mostra) */
-function EspecialidadesAtividade({ a }: { a: any }) {
+function EspecialidadesAtividade({ a, className }: { a: any; className?: string }) {
   const tecnicos: { nome: string; especialidades?: string[] }[] = [a.tecnico, ...(a.tecnicosEquipe ?? []).map((t: any) => t.tecnico)].filter(Boolean);
   const linhas = [...new Map(tecnicos.map((t) => [t.nome, t])).values()].filter((t) => textoEspecialidades(t.especialidades)).map((t) => nomeComEspecialidades(t));
   if (!linhas.length) return null;
-  return <p className="text-[11px] text-ink-muted mt-0.5" data-especialidades-atividade>{linhas.join(" · ")}</p>;
+  return <p className={cn("text-[11px] text-ink-muted mt-0.5", className)} data-especialidades-atividade>{linhas.join(" · ")}</p>;
 }
 
 const COR_CHIP_PRAZO: Record<string, string> = { ATRASADO: "bg-atrasado-claro text-atrasado-texto", VENCE_HOJE: "bg-atencao-claro text-atencao-texto", NO_PRAZO: "bg-surface-linha text-ink-muted" };

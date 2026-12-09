@@ -156,21 +156,20 @@ describe("regras", () => {
     expect(msg({ operacao: "AJUSTE", novoSaldo: 3, observacao: "  " })).toBe("Ajuste exige o motivo (observação).");
     expect(msg({ operacao: "AJUSTE", novoSaldo: -1, observacao: "perda" })).toBe("O saldo correto não pode ser negativo.");
     expect(ok({ operacao: "AJUSTE", novoSaldo: 0, observacao: "perda" }).success).toBe(true);
-    expect(ok({ operacao: "INVENTARIO", contagem: 0 }).success).toBe(true);
-    expect(msg({ operacao: "INVENTARIO", contagem: -1 })).toBe("A contagem não pode ser negativa.");
+    // ES-5: o Inventário manual virou o Ajuste; a API não aceita mais a operação solta
+    expect(msg({ operacao: "INVENTARIO", contagem: 0 })).toBe("Escolha entrada, saída ou ajuste.");
     // Saída manual (perda/uso avulso): quantidade > 0 e motivo obrigatório
     expect(msg({ operacao: "SAIDA", quantidade: 1 })).toBe("Saída exige o motivo (observação).");
     expect(msg({ operacao: "SAIDA", quantidade: 0, observacao: "perda" })).toBe("A quantidade precisa ser maior que zero.");
     expect(ok({ operacao: "SAIDA", quantidade: "1,5", observacao: "uso no almoxarifado" }).data).toEqual({ operacao: "SAIDA", quantidade: 1.5, observacao: "uso no almoxarifado" });
-    expect(msg({ operacao: "DEVOLUCAO", quantidade: 1 })).toBe("Escolha entrada, saída, ajuste ou inventário.");
-    expect(msg({ operacao: "RESERVA", quantidade: 1 })).toBe("Escolha entrada, saída, ajuste ou inventário.");
+    expect(msg({ operacao: "DEVOLUCAO", quantidade: 1 })).toBe("Escolha entrada, saída ou ajuste.");
+    expect(msg({ operacao: "RESERVA", quantidade: 1 })).toBe("Escolha entrada, saída ou ajuste.");
     expect(valorDoLancamento({ operacao: "SAIDA", quantidade: 2, observacao: "x" })).toBe(2);
     expect(msg({ operacao: "ENTRADA", quantidade: 1, empresaId: "e2" })).toBe("Campo não permitido: empresaId.");
-    expect(msg({ operacao: "INVENTARIO", contagem: 1, saldo: 99 })).toBe("Campo não permitido: saldo.");
+    expect(msg({ operacao: "AJUSTE", novoSaldo: 1, observacao: "contagem", saldo: 99 })).toBe("Campo não permitido: saldo.");
     expect(msg({ operacao: "ENTRADA", quantidade: 1, observacao: "x".repeat(501) })).toBe("Observação: no máximo 500 caracteres.");
     expect(valorDoLancamento({ operacao: "ENTRADA", quantidade: 4 })).toBe(4);
     expect(valorDoLancamento({ operacao: "AJUSTE", novoSaldo: 5, observacao: "x" })).toBe(5);
-    expect(valorDoLancamento({ operacao: "INVENTARIO", contagem: 6 })).toBe(6);
   });
 });
 
@@ -273,8 +272,11 @@ describe("POST /api/estoque/:produtoId/movimentacoes", () => {
     const a = await lancarApi("p1", { operacao: "AJUSTE", novoSaldo: 8, observacao: "perda no transporte" });
     expect(a.status).toBe(201);
     expect(a.json.movimentacao).toMatchObject({ tipo: "AJUSTE", origem: "AJUSTE", quantidade: -2.5, saldoApos: 8 });
-    const i = await lancarApi("p1", { operacao: "INVENTARIO", contagem: "9" });
-    expect(i.json.movimentacao).toMatchObject({ origem: "INVENTARIO", quantidade: 1, saldoApos: 9 });
+    // ES-5: o contado na prateleira entra pelo Ajuste; a operação Inventário solta é recusada e nada grava
+    const recusado = await lancarApi("p1", { operacao: "INVENTARIO", contagem: "9" });
+    expect(recusado).toMatchObject({ status: 400, json: { erro: "Escolha entrada, saída ou ajuste." } });
+    const i = await lancarApi("p1", { operacao: "AJUSTE", novoSaldo: "9", observacao: "contagem física" });
+    expect(i.json.movimentacao).toMatchObject({ origem: "AJUSTE", quantidade: 1, saldoApos: 9 });
     expect(prod("p1").saldo).toBe(9);
     expect(movs("p1").map((m) => m.custoUnitario)).toEqual([45, null, null]); // custo só na entrada
   });
@@ -285,7 +287,7 @@ describe("POST /api/estoque/:produtoId/movimentacoes", () => {
       [{ operacao: "AJUSTE", novoSaldo: 1 }, "Ajuste exige o motivo (observação)."],
       [{ operacao: "AJUSTE", novoSaldo: 0, observacao: "zerado" }, "O saldo já é esse — não há o que ajustar."],
       [{ operacao: "SAIDA", quantidade: 1 }, "Saída exige o motivo (observação)."],
-      [{ operacao: "RESERVA", quantidade: 1 }, "Escolha entrada, saída, ajuste ou inventário."],
+      [{ operacao: "RESERVA", quantidade: 1 }, "Escolha entrada, saída ou ajuste."],
       [{ operacao: "ENTRADA", quantidade: 1, empresaId: "e2" }, "Campo não permitido: empresaId."],
       [{ operacao: "ENTRADA", quantidade: 1, usuarioId: "uB" }, "Campo não permitido: usuarioId."],
       [null, "Dados inválidos."],
@@ -336,7 +338,7 @@ describe("GET extrato / lista / alertas", () => {
     await mov("p1", "SAIDA", 4, { usuarioId: "u2" });
     await lancarApi("p1", { operacao: "AJUSTE", novoSaldo: 5, observacao: "quebra" });
     await mov("p1", "SAIDA", 7, { usuarioId: null });
-    await lancarApi("p1", { operacao: "INVENTARIO", contagem: 1 });
+    await mov("p1", "INVENTARIO", 1, { usuarioId: "u2" }); // a contagem aprovada (Estoque › Contagens) grava origem Inventário
   }
 
   it("extrato bate com as movimentações: mais recente primeiro, saldo resultante, quem fez; soma = saldo", async () => {

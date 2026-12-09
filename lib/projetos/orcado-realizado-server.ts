@@ -4,6 +4,7 @@
  * obra (com o que não passa pelo estoque) e o capítulo com o custo real acima do orçado. Tudo filtrado pela empresa; só
  * para quem vê o custo da obra (as rotas e a tela conferem). As regras puras estão em lib/projetos/orcado-realizado.ts.
  */
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ultimosCustos } from "@/lib/estoque/custo";
 import { pedidoEncerrado } from "@/lib/compras/pedido";
@@ -116,11 +117,28 @@ export async function osConcluidasSemMaterial(empresaId: string, projetoIds?: re
  * com planilha de custo.
  */
 export async function notasSemObra(empresaId: string, agora = new Date()) {
-  const temObra = await prisma.projeto.count({ where: { empresaId, ativo: true, situacao: { in: SITUACOES_ANDANDO }, itens: { some: { planilha: "CUSTO" } } } });
-  if (!temObra) return [];
-  const desde = new Date(agora.getTime() - DIAS_NOTA_SEM_OBRA * 86_400_000);
+  if (!(await temObraComCusto(empresaId))) return [];
   const l = await prisma.$queryRaw<{ id: string; numero: string; serie: string; fornecedor: string; valor: number }[]>`
     SELECT n.id, n.numero, n.serie, n.emitente_nome AS fornecedor, n.valor_total::float AS valor
+    ${deNotasSemObra(empresaId, agora)}
+    ORDER BY n.lancada_em DESC`;
+  return l;
+}
+
+/** PRJ-02: só quantas são (o aviso do detalhe da obra), sem trazer a lista */
+export async function contarNotasSemObra(empresaId: string, agora = new Date()): Promise<number> {
+  if (!(await temObraComCusto(empresaId))) return 0;
+  const [r] = await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n ${deNotasSemObra(empresaId, agora)}`;
+  return r?.n ?? 0;
+}
+
+const temObraComCusto = (empresaId: string) =>
+  prisma.projeto.count({ where: { empresaId, ativo: true, situacao: { in: SITUACOES_ANDANDO }, itens: { some: { planilha: "CUSTO" } } } });
+
+/** O FROM e o WHERE das notas sem obra (a lista e a contagem usam o mesmo) */
+function deNotasSemObra(empresaId: string, agora: Date) {
+  const desde = new Date(agora.getTime() - DIAS_NOTA_SEM_OBRA * 86_400_000);
+  return Prisma.sql`
     FROM notas_compra n
     LEFT JOIN pedidos_compra_interno pc ON pc.id = n.pedido_compra_id
     WHERE n.empresa_id = ${empresaId} AND n.status = 'LANCADA' AND n.lancada_em >= ${desde}
@@ -131,9 +149,7 @@ export async function notasSemObra(empresaId: string, agora = new Date()) {
         WHERE i.nota_id = n.id AND NOT EXISTS (
           SELECT 1 FROM movimentacoes_estoque e WHERE e.empresa_id = ${empresaId} AND e.origem = 'COMPRA' AND e.tipo = 'ENTRADA' AND e.ref_id = n.id AND e.produto_id = i.produto_id
         )
-      )
-    ORDER BY n.lancada_em DESC`;
-  return l;
+      )`;
 }
 
 /** As obras andando com algum capítulo de custo real acima do orçado */

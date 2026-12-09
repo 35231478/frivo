@@ -22,7 +22,7 @@ export const CASAS = 3;
 export const arred = (n: number) => Math.round(n * 10 ** CASAS) / 10 ** CASAS;
 
 export const LABEL_TIPO: Record<TipoMov, string> = { ENTRADA: "Entrada", SAIDA: "Saída", AJUSTE: "Ajuste", DEVOLUCAO: "Devolução", RESERVA: "Reserva" };
-export const LABEL_ORIGEM: Record<OrigemMov, string> = { COMPRA: "Compra", OS: "Ordem de serviço", AJUSTE: "Ajuste manual", INVENTARIO: "Inventário" };
+export const LABEL_ORIGEM: Record<OrigemMov, string> = { COMPRA: "Compra", OS: "Ordem de serviço", AJUSTE: "Ajuste manual", INVENTARIO: "Contagem" };
 
 /**
  * Lançamento que a operação gera, dado o saldo atual:
@@ -150,23 +150,22 @@ export const lancamentoManualSchema = z.discriminatedUnion("operacao", [
     novoSaldo: numero("Informe o saldo correto.").refine((n) => n >= 0, "O saldo correto não pode ser negativo.").refine((n) => n < MAX, "Valor grande demais.").refine(casas, "Use no máximo 3 casas decimais."),
     observacao: z.string({ required_error: "Ajuste exige o motivo (observação)." }).trim().max(500, "Observação: no máximo 500 caracteres.").min(3, "Ajuste exige o motivo (observação)."),
   }).strict(),
-  z.object({
-    operacao: z.literal("INVENTARIO"),
-    contagem: numero("Informe a quantidade contada.").refine((n) => n >= 0, "A contagem não pode ser negativa.").refine((n) => n < MAX, "Valor grande demais.").refine(casas, "Use no máximo 3 casas decimais."),
-    observacao: obs.optional(),
-  }).strict(),
 ]);
 export type LancamentoManual = z.infer<typeof lancamentoManualSchema>;
 
-/** Valor que vai para calcularMovimento (quantidade, ou o saldo final) */
+/**
+ * Valor que vai para calcularMovimento (quantidade, ou o saldo final). ES-5 (decidido 07/12): Ajuste e Inventário
+ * viram um só; o lançamento manual corrige o saldo só pelo Ajuste (o contado vai em "Saldo correto"). A operação
+ * INVENTARIO continua no razão para as Contagens e o saldo inicial da implantação.
+ */
 export const valorDoLancamento = (l: LancamentoManual) =>
-  l.operacao === "ENTRADA" || l.operacao === "SAIDA" ? l.quantidade : l.operacao === "AJUSTE" ? l.novoSaldo : l.contagem;
+  l.operacao === "ENTRADA" || l.operacao === "SAIDA" ? l.quantidade : l.novoSaldo;
 
 export function mensagemLancamento(e: z.ZodError) {
   const i = e.issues[0];
   if (!i) return "Dados inválidos.";
   if (i.code === "unrecognized_keys") return `Campo não permitido: ${i.keys.join(", ")}.`;
-  if (i.code === "invalid_union_discriminator") return "Escolha entrada, saída, ajuste ou inventário.";
+  if (i.code === "invalid_union_discriminator") return "Escolha entrada, saída ou ajuste.";
   if (i.path.length === 0) return "Dados inválidos.";
   return i.message;
 }
