@@ -13,6 +13,7 @@ Quem escreve texto de tela consulta esta lista antes. Termo novo entra aqui ante
 | Agenda | Calendário | A tela das atividades por dia, semana e mês. |
 | Painel | Dashboard | A tela inicial com os números. |
 | Fluido refrigerante | Gás, Gás refrigerante | Em campo, lista, relatório, PDF e mensagem. |
+| OS a faturar | Faturamento pendente, OS para faturar | A fila das OS concluídas com algo a cobrar, ainda sem fatura nem medição. Com a conferência ligada, entram depois de conferidas. |
 
 ## Ações
 

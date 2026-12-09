@@ -489,6 +489,21 @@ export const PRESETS: Record<string, Permissoes> = {
     calendario: ["visualizar"],
     veiculos: ["visualizar", "checklist"],
   }),
+  /**
+   * Ficha da OS, parte 5b (proposta, seção 3.9): quem CONFERE e FATURA a OS concluída (o auxiliar administrativo da
+   * Termofrio). Vê as OS, confere o material e os valores ("Conferir materiais") e corrige o que o técnico lançou
+   * (corrigir uma linha e marcar os itens executados pedem "Editar" a OS), fatura ou gera a medição e acompanha as
+   * contas a receber. Sem agenda, sem concluir, criar ou excluir OS, sem fluxo de caixa, folha e fiscal.
+   */
+  ADMINISTRATIVO: montarPermissoes({
+    dashboard: ["visualizar"],
+    ordens: ["visualizar", "editar", "conferirMateriais"],
+    clientes: ["visualizar"],
+    orcamentos: ["visualizar"],
+    contratos: ["visualizar"],
+    financeiro: ["visualizar", "medicoes", "contasReceber"],
+    estoque: ["visualizar"],
+  }),
   PERSONALIZADO: permissoesVazias(),
 };
 
@@ -499,6 +514,7 @@ export const CORES_PERFIL: Record<string, string> = {
   FINANCEIRO: corDado.amarelo,
   TECNICO: corDado.azul,
   AUXILIAR: corDado.cinza,
+  ADMINISTRATIVO: corDado.ciano,
   PERSONALIZADO: corDado.roxo,
 };
 
@@ -508,5 +524,6 @@ export const TIPOS_PERFIL_LABEL: Record<string, string> = {
   FINANCEIRO: "Financeiro",
   TECNICO: "Técnico",
   AUXILIAR: "Auxiliar",
+  ADMINISTRATIVO: "Administrativo",
   PERSONALIZADO: "Personalizado",
 };

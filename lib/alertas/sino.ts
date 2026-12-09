@@ -63,6 +63,9 @@ export interface EscopoDoSino {
   /** A conferência dos materiais (a fila, lib/materiais/conferencia-server): quem confere (OS › Conferir materiais),
    * nunca o técnico; só no painel */
   conferenciaMateriais: boolean;
+  /** Ficha da OS, parte 5b: a fila A faturar (lib/os/a-faturar) — quem fatura (Financeiro › Medições e faturamento);
+   * no painel e na lista do sino, fora do número vermelho */
+  osAFaturar: boolean;
   /** A34: as ocorrências abertas que estão com a pessoa (quem trata algum tipo), se a regra do tipo avisa no sino */
   ocorrencias: boolean;
   /** NF chegou num pedido que a própria pessoa fez: sempre (é dela) */
@@ -130,6 +133,7 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     pedidosCliente: daEmpresa && verOrdens,
     materiaisConferir: daEmpresa && p("ordens", "editar"),
     conferenciaMateriais: daEmpresa && p("ordens", "conferirMateriais"),
+    osAFaturar: daEmpresa && p("financeiro", "medicoes"),
     ocorrencias: daEmpresa && (["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"] as const).some((a) => p("ocorrencias", a)),
     nfDosMeusPedidos: true,
     semNotificacoes: daEmpresa && p("equipes", "visualizar"),

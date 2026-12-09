@@ -62,7 +62,7 @@ export async function configConferencia(empresaId: string): Promise<ConfigConfer
 }
 
 /** Algo a cobrar, no banco (o espelho de `temAlgoACobrar`): itens, material do campo não removido, adicional a cobrar */
-const ALGO_A_COBRAR: Prisma.OrdemServicoWhereInput[] = [
+export const ALGO_A_COBRAR: Prisma.OrdemServicoWhereInput[] = [
   { itensOrcamento: { some: {} } },
   { materiaisCampo: { some: { removidoEm: null } } },
   { servicosAdicionais: { some: { statusCobranca: "COBRAR" } } },

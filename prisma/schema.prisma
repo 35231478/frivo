@@ -5752,6 +5752,8 @@ enum TipoPerfilAcesso {
   TECNICO
   AUXILIAR
   PERSONALIZADO
+  /// Ficha da OS, parte 5b: quem confere e fatura a OS concluída (prisma/sql/2027-05-15_perfil_administrativo.sql)
+  ADMINISTRATIVO
 }
 
 model PerfilAcesso {

@@ -16,6 +16,7 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { DICA_FILTRO_MATERIAL, FILTRO_MATERIAL_CONFERIR, ROTULO_FILTRO_MATERIAL } from "@/lib/contratos/materiais-campo";
 import { DICA_FILTRO_ORCAMENTO, FILTRO_ORCAMENTO_A_FAZER, ROTULO_FILTRO_ORCAMENTO } from "@/lib/orcamentos/pendencia";
 import { DICA_MATERIAIS_A_CONFERIR, FILTRO_MATERIAIS_A_CONFERIR, ROTULO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
+import { DICA_OS_A_FATURAR, FILTRO_A_FATURAR, ROTULO_OS_A_FATURAR } from "@/lib/os/a-faturar";
 import { Dica } from "@/components/ui/dica";
 import { cn, formatarData, LABELS_STATUS_OS, LABELS_PRIORIDADE, LABELS_ORIGEM_OS } from "@/lib/utils";
 import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
@@ -87,7 +88,7 @@ const CLASSE_PRIORIDADE: Record<string, string> = {
 /** Os filtros do painel "Mais filtros" (o período e a busca ficam fora) */
 const PARAMS_FILTROS_OS = ["status", "prioridade", "prazo", "atendimento", "origem", "clienteId", "responsavelId", "tecnico", "tipoOsId", "contratoId", "numero", "projetoId"];
 /** Os filtros rápidos que recortam a lista (o "Sem agendamento" troca o período e tem o seu próprio vazio) */
-const PARAMS_RAPIDOS_OS = ["pedido", "material", "conferencia", "orcamento"];
+const PARAMS_RAPIDOS_OS = ["pedido", "material", "conferencia", "faturar", "orcamento"];
 
 /** Princípio 7: o que a lista mostra fica no ⓘ do título, não num parágrafo acima da tabela. */
 const AJUDA = "As OS do período, pela data agendada ou de execução das atividades e pela data prevista. OS sem data ficam em Sem agendamento. Status é o estágio da OS e avisa quando vence hoje ou atrasou. Canceladas ficam fora até o filtro de status pedir.";
@@ -131,11 +132,13 @@ function PrazoDaOs({ os, compacto }: { os: OrdemView; compacto?: boolean }) {
     : <span className={cn(PLANILHA.data, PLANILHA.apagado, "whitespace-nowrap")} data-prazo-herdado title={TITULO_PRAZO_HERDADO}>{data}</span>;
 }
 
-export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, periodo, resumoPedido = null, semAgendamento = 0, materialConferir = 0, orcamentoAFazer = 0, materiaisAConferir = null }: {
+export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, periodo, resumoPedido = null, semAgendamento = 0, materialConferir = 0, orcamentoAFazer = 0, materiaisAConferir = null, osAFaturar = null }: {
   /** PJ4.2 (item 17): quantas OS têm material de campo a conferir (o filtro rápido) */
   materialConferir?: number;
   /** Quantas OS esperam a conferência dos materiais (o filtro rápido); null = a pessoa não confere ou a empresa desligou */
   materiaisAConferir?: number | null;
+  /** Parte 5b: quantas OS estão a faturar (o filtro rápido); null = a pessoa não fatura ou a empresa não tem o Financeiro */
+  osAFaturar?: number | null;
   /** R5: quantas OS têm orçamento a fazer (o filtro rápido) */
   orcamentoAFazer?: number;
   ordens: OrdemView[]; total: number; pagina: number; porPagina: number; opcoes: Opcoes; periodo: PeriodoTela;
@@ -258,6 +261,10 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
           // para quem confere, com algo a conferir (ou o filtro ligado)
           ...(materiaisAConferir != null && (materiaisAConferir > 0 || sp.get("conferencia") === FILTRO_MATERIAIS_A_CONFERIR)
             ? [{ param: "conferencia", valor: FILTRO_MATERIAIS_A_CONFERIR, rotulo: ROTULO_MATERIAIS_A_CONFERIR, quantidade: materiaisAConferir, dica: DICA_MATERIAIS_A_CONFERIR }] : []),
+          // Parte 5b: a fila A faturar (Pendências e o sino trazem para cá); só para quem fatura, com algo a faturar (ou o
+          // filtro ligado)
+          ...(osAFaturar != null && (osAFaturar > 0 || sp.get("faturar") === FILTRO_A_FATURAR)
+            ? [{ param: "faturar", valor: FILTRO_A_FATURAR, rotulo: ROTULO_OS_A_FATURAR, quantidade: osAFaturar, dica: DICA_OS_A_FATURAR }] : []),
           // PJ4.2 (item 17): o sino e o painel de pendências trazem para cá; só aparece com algo a conferir (ou o filtro ligado)
           ...(materialConferir > 0 || sp.get("material") === FILTRO_MATERIAL_CONFERIR ? [{ param: "material", valor: FILTRO_MATERIAL_CONFERIR, rotulo: ROTULO_FILTRO_MATERIAL, quantidade: materialConferir, dica: DICA_FILTRO_MATERIAL }] : []),
           // R5: o sino e o painel de pendências trazem para cá; só aparece com orçamento a fazer (ou o filtro ligado)
