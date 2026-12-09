@@ -9,7 +9,8 @@ import { tecnicoSchema } from "@/lib/validations";
 import { Prisma } from "@prisma/client";
 import { jornadaDoCorpo } from "@/lib/colaborador/jornada";
 import { PAPEL_LOGIN_DO_APP, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
-import { MSG_EMAIL_COM_LOGIN, MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo } from "@/lib/colaborador/funcao";
+import { MSG_EMAIL_COM_LOGIN, MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo, gravarFuncao } from "@/lib/colaborador/funcao";
+import { MSG_RT_PRINCIPAL_SAIR } from "@/lib/rt/registro";
 import { caixaNome } from "@/lib/texto/zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
@@ -197,17 +198,22 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   return NextResponse.json({ ok: true, usuarioInativado: !!usuarioId });
 }
 
-/** Edição parcial pelo "editar no contexto" de um seletor: só nome, telefone e CREA (o resto é da ficha). */
+/**
+ * Edição parcial pelo "editar no contexto" de um seletor e pela lista de responsáveis técnicos: nome, telefone,
+ * registro e formação (o resto é da ficha). `rt` põe na lista ou tira dela (só a função: o colaborador continua).
+ */
 const edicaoRapidaSchema = z.object({
   nome: z.string().trim().min(2, "Nome deve ter pelo menos 2 caracteres").transform(caixaNome).optional(),
   telefone: z.string().trim().min(8, "Telefone inválido").optional(),
   crea: z.string().trim().max(60).optional(),
+  formacao: z.string().trim().max(80, "A formação pode ter até 80 caracteres").optional(),
+  rt: z.boolean().optional(),
 }).strict().refine((d) => Object.keys(d).length > 0, "Nada para alterar");
 
 /**
  * Exige "gerenciar". Dois usos:
  * - { ativo: true } reativa o colaborador (ativo=true + status ATIVO);
- * - { nome?, telefone?, crea? } corrige esses campos sem passar pela ficha inteira.
+ * - { nome?, telefone?, crea?, formacao?, rt? } corrige esses campos sem passar pela ficha inteira.
  */
 export async function PATCH(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("equipes", "gerenciar");
@@ -222,14 +228,24 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       const campo = parsed.error.issues.find((i) => i.code !== "unrecognized_keys" && i.path.length > 0);
       return NextResponse.json({ erro: campo?.message ?? "Ação inválida" }, { status: 400 });
     }
-    const atual = await prisma.tecnico.findFirst({ where: { id, empresaId }, select: { id: true, tipo: true, crea: true } });
+    const atual = await prisma.tecnico.findFirst({ where: { id, empresaId }, select: { id: true, tipo: true, tipoEquipe: true, crea: true } });
     if (!atual) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-    const { crea, ...resto } = parsed.data;
-    // Responsável técnico não fica sem CREA (é o que sai impresso no orçamento)
-    if (crea !== undefined && !crea && atual.tipo === "RESPONSAVEL_TECNICO") return erroNoCampo("crea", MSG_RT_SEM_CREA);
+    const { crea, formacao, rt, ...resto } = parsed.data;
+    const seraRt = rt ?? atual.tipo === "RESPONSAVEL_TECNICO";
+    // Responsável técnico não fica sem o registro (é o que sai impresso no orçamento, no PMOC e na ART)
+    // (o RT antigo sem registro continua podendo corrigir o nome sem mexer nele)
+    const semRegistro = (crea !== undefined && !crea) || (rt === true && crea === undefined && !atual.crea?.trim());
+    if (seraRt && semRegistro) return erroNoCampo("crea", MSG_RT_SEM_CREA);
+    // O principal da empresa não sai da lista: antes, outro vira o principal
+    if (rt === false && atual.tipo === "RESPONSAVEL_TECNICO") {
+      const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { responsavelTecnicoId: true } });
+      if (empresa?.responsavelTecnicoId === id) return NextResponse.json({ erro: MSG_RT_PRINCIPAL_SAIR }, { status: 409 });
+    }
+    const funcao = rt === undefined ? {} : gravarFuncao({ campo: atual.tipoEquipe === "CAMPO", rt }, atual.tipo);
     const t = await prisma.tecnico.update({
-      where: { id }, data: { ...resto, ...(crea !== undefined && { crea: crea || null }) },
-      select: { id: true, nome: true, telefone: true, crea: true, tipo: true, ativo: true },
+      where: { id },
+      data: { ...resto, ...funcao, ...(crea !== undefined && { crea: crea || null }), ...(formacao !== undefined && { formacao: formacao || null }) },
+      select: { id: true, nome: true, telefone: true, crea: true, formacao: true, tipo: true, ativo: true },
     });
     return NextResponse.json(t);
   }

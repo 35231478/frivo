@@ -13,6 +13,7 @@ import { FileText, Wrench, Clock } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
 import { useState } from "react";
 import { useModulos } from "@/components/providers/modulos-provider";
+import { rotuloRt } from "@/lib/rt/registro";
 
 export interface PropostaState {
   valorMensal: string;
@@ -47,7 +48,7 @@ export const PROPOSTA_VAZIA: PropostaState = {
 interface PropostaCamposProps {
   proposta: PropostaState;
   onChange: (patch: Partial<PropostaState>) => void;
-  tecnicos: { id: string; nome: string; crea?: string | null }[];
+  tecnicos: { id: string; nome: string; crea?: string | null; formacao?: string | null; ativo?: boolean }[];
   termoTemplates: { id: string; nome: string; conteudo: string; ativo?: boolean }[];
   equipamentos: { id: string; rotulo: string }[];
 }
@@ -130,7 +131,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
             <FormField label="Responsável técnico">
               <Select value={proposta.responsavelTecnicoId} onChange={(e) => onChange({ responsavelTecnicoId: e.target.value })} placeholder="Selecione...">
                 {tecnicos.map((t) => (
-                  <option key={t.id} value={t.id}>{t.nome}{t.crea ? ` — CREA ${t.crea}` : ""}</option>
+                  <option key={t.id} value={t.id}>{rotuloRt(t)}</option>
                 ))}
               </Select>
             </FormField>

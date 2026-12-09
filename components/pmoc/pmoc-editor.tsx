@@ -33,6 +33,7 @@ import { PmocStatusSelo } from "@/components/pmoc/pmoc-status-selo";
 import { copiarPmoc } from "@/components/pmoc/pmoc-copiar-botao";
 import { PmocRenovar } from "@/components/pmoc/pmoc-renovar";
 import { umAnoDepois } from "@/lib/pmoc-renovacao";
+import { rtPadrao } from "@/lib/rt/registro";
 import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
 import { PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
 import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
@@ -193,8 +194,11 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     // foi inativado depois — continua na lista, marcado, em vez de o campo parecer vazio.
     fetch("/api/tecnicos?tipo=RESPONSAVEL_TECNICO").then((r) => (r.ok ? r.json() : [])).then((l: OpcaoRt[]) => {
       if (!Array.isArray(l)) return;
-      const ativos = l.map((t) => ({ id: t.id, nome: t.nome, crea: t.crea ?? null, ativo: true }));
+      const ativos = l.map((t) => ({ id: t.id, nome: t.nome, crea: t.crea ?? null, formacao: t.formacao ?? null, principal: !!t.principal, ativo: true }));
       setRts((antes) => [...ativos, ...antes.filter((a) => !ativos.some((t) => t.id === a.id)).map((a) => ({ ...a, ativo: false }))]);
+      // Plano novo já vem com o responsável técnico principal da empresa (dá para trocar ou apagar)
+      const principal = novo ? ativos.find((t) => t.id === rtPadrao(ativos)) : undefined;
+      if (principal) setForm((f) => (f.responsavelTecnicoId || f.rtNome ? f : { ...f, responsavelTecnicoId: principal.id, rtNome: principal.nome, rtCrea: principal.crea ?? "" }));
     }).catch(() => {});
   }, []);
   // PMOC B-1: os contratos do cliente (o vínculo é opcional) e quem pode executar as OS
@@ -475,8 +479,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 
           <FormSection title="Responsável técnico e ART">
             {!somenteLeitura && (
-              <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId} hint="Opcional: copia nome e CREA do cadastro de colaboradores"
-                dica="Escolher aqui preenche o nome e o CREA abaixo, que continuam editáveis só neste plano. Cadastrar ou editar o responsável mexe no cadastro do colaborador, valendo em todo o sistema.">
+              <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId} hint="Opcional: copia nome e registro da lista de responsáveis técnicos"
+                dica="Plano novo já vem com o responsável técnico principal da empresa (Configurações › Dados da empresa). Escolher aqui preenche o nome e o registro abaixo, que continuam editáveis só neste plano: trocar o principal ou editar o cadastro depois não muda o plano já gravado.">
                 <SelectCadastroRapido
                   value={form.responsavelTecnicoId} placeholder={RT_MANUAL}
                   // Sem RT nenhum, o seletor mostra o estado vazio com "Cadastrar agora"; com algum, digitar à mão é uma escolha

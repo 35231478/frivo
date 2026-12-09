@@ -12,6 +12,7 @@ import { cnpjCompleto, digitosDoDocumento, sugestaoDoCnpj } from "@/lib/cadastro
 import { ContatosNoContexto } from "@/components/cadastro-rapido/contatos-no-contexto";
 import type { CampoRapido, EdicaoDoSelecionado, OpcaoCadastro, PermissaoCriar } from "@/components/ui/select-cadastro-rapido";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { rotuloRt } from "@/lib/rt/registro";
 
 /** POST JSON; devolve o corpo ou lança Error com a mensagem da API. */
 async function postar<T = any>(url: string, corpo: unknown, erroPadrao: string): Promise<T> {
@@ -254,15 +255,15 @@ export const EQUIPE = {
 
 /* ───────── Responsável técnico (colaborador com CREA — o RT dos orçamentos) ───────── */
 const CAMPO_CREA: CampoRapido = { nome: "crea", label: "CREA", obrigatorio: true, colunas: 3, placeholder: "Ex: 5012345-D/SP", maxLength: 60 };
-export interface OpcaoRt { id: string; nome: string; crea: string | null; ativo: boolean }
+export interface OpcaoRt { id: string; nome: string; crea: string | null; ativo: boolean; formacao?: string | null; principal?: boolean }
 export const RESPONSAVEL_TECNICO = {
   entidade: { singular: "responsável técnico", plural: "responsáveis técnicos" },
   permissao: TECNICO.permissao,
   link: TECNICO.link,
   campos: [TECNICO.campos[0], { ...TECNICO.campos[1], colunas: 3 }, CAMPO_CREA, { ...TECNICO.campos[2], colunas: 6 }] as CampoRapido[],
   camposEdicao: [TECNICO.campos[0], { ...TECNICO.campos[2], colunas: 3 }, CAMPO_CREA] as CampoRapido[],
-  /** O rótulo do RT num seletor: nome e CREA */
-  rotulo: (t: Pick<OpcaoRt, "nome" | "crea" | "ativo">) => `${t.nome}${t.crea ? ` — CREA ${t.crea}` : ""}${t.ativo ? "" : " (inativo)"}`,
+  /** O rótulo do RT num seletor: nome, formação e registro com o conselho (lib/rt/registro) */
+  rotulo: (t: Pick<OpcaoRt, "nome" | "crea" | "ativo" | "formacao">) => rotuloRt(t),
   /** Cria o colaborador já como responsável técnico, com o CREA (POST /api/tecnicos). */
   async criar(v: Record<string, string>): Promise<OpcaoRt> {
     const cpf = (v.cpf ?? "").replace(/\D/g, "");
