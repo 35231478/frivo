@@ -13,7 +13,6 @@ import { MateriaisCampo } from "@/components/os/materiais-campo";
 import { ConferenciaMateriaisOs } from "@/components/os/conferencia-materiais-os";
 import { PainelConferir } from "@/components/os/conferir/painel-conferir";
 import { conferirEFaturar } from "@/lib/os/painel-conferir";
-import { ComentariosOs, ConversaEntreEquipes } from "@/components/os/comentarios-os";
 import { produtosForaDaSeparacao, resumoSeparacao } from "@/lib/estoque/separacao";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { OsFotosAnexos } from "@/components/os/os-fotos-anexos";
@@ -26,7 +25,7 @@ import { AtendimentoOs, visitaComAtendimento } from "@/components/os/ficha/atend
 import { FichaOs } from "@/components/os/ficha/ficha-os";
 import { ValoresOs } from "@/components/os/ficha/valores-os";
 import { PrazosOs } from "@/components/os/ficha/prazos-os";
-import { HistoricoOs } from "@/components/os/ficha/historico-os";
+import { GavetaConversa, useNaoLidasDaOs } from "@/components/os/ficha/gaveta-conversa";
 import { SecaoOsRecolhida } from "@/components/os/ficha/secoes-os";
 import { AvisoChegadaOs } from "@/components/os/central/aviso-chegada";
 import { PrevistoExecutado } from "@/components/os/central/previsto-executado";
@@ -34,7 +33,7 @@ import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { centralDaOs } from "@/lib/os/central";
 import { situacaoDaOs } from "@/lib/edicao-contexto";
-import { SECOES_OS, destinoDoLink, linkDaSecao, type SecaoOs } from "@/lib/os/abas";
+import { SECOES_OS, destinoDoLink, gavetaDaAncora, linkDaGaveta, linkDaSecao, type AbaGaveta, type SecaoOs } from "@/lib/os/abas";
 import { resumoDasSecoes } from "@/lib/os/ficha/secoes";
 import { autorDoRegistro } from "@/lib/os/quem-abriu";
 import { AlertTriangle } from "lucide-react";
@@ -63,6 +62,10 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
     return new Set(d.secao ? [d.secao] : []);
   });
   const secaoRefs = useRef<Partial<Record<SecaoOs, HTMLElement | null>>>({});
+  // Parte 4: a gaveta "Conversa e histórico" (null = fechada); o link antigo (?aba=historico, ?aba=conversa) já abre nela
+  const [gaveta, setGaveta] = useState<AbaGaveta | null>(() => destinoDoLink(abaInicial).gaveta);
+  const [versaoNaoLidas, setVersaoNaoLidas] = useState(0);
+  const naoLidas = useNaoLidasDaOs(initialOs.id, versaoNaoLidas);
   const [gerandoMedicao, setGerandoMedicao] = useState(false);
   const [abrirNfse, setAbrirNfse] = useState(false);
   const [erroAcao, setErroAcao] = useState("");
@@ -122,7 +125,13 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
     const d = destinoDoLink(abaInicial);
     if (d.painel) irAoPainel();
     else if (d.secao) rolarAteSecao(d.secao);
+    else if (d.gaveta) setGaveta(d.gaveta);
   }, [abaInicial]);
+  // O aviso de mensagem no celular abre a OS com "#conversa-os": a gaveta, na conversa (o ?aba= do link vale mais)
+  useEffect(() => {
+    const g = gavetaDaAncora(typeof window === "undefined" ? null : window.location.hash);
+    if (g && !destinoDoLink(abaInicial).gaveta) setGaveta(g);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const gravarLink = (s: SecaoOs | null) => {
     // A seção fica no link (dá para mandar "?aba=financeiro" para alguém) sem recarregar a página
@@ -147,6 +156,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
     const d = destinoDoLink(id);
     if (d.painel) { irAoPainel(); return; }
     if (d.secao) { abrirSecao(d.secao); return; }
+    if (d.gaveta) { abrirGaveta(d.gaveta); return; }
     document.querySelector("[data-os-central]")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   }
 
@@ -179,11 +189,22 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       (alvo as HTMLElement | null)?.scrollIntoView?.({ behavior: "smooth", block: "center" });
     }
   }
-  // "Conversa e histórico": a seção com a conversa com o técnico, entre as equipes e o histórico (a gaveta própria vem na parte 4)
-  function irAConversa() {
-    abrirSecao("historico");
-    setTimeout(() => document.querySelector("[data-secao-conversa]")?.scrollIntoView?.({ behavior: "smooth", block: "start" }), 0);
+  // "Conversa e histórico" (parte 4): a gaveta, sem sair da OS; o link guarda a aba (?aba=conversa, ?aba=historico)
+  function abrirGaveta(g: AbaGaveta) {
+    setGaveta(g);
+    try { window.history.replaceState(null, "", linkDaGaveta(g)); } catch { /* sem history */ }
   }
+  function fecharGaveta() {
+    setGaveta(null);
+    setVersaoNaoLidas((v) => v + 1);
+    try {
+      const { search, hash, pathname } = window.location;
+      const linkDaGavetaAberto = !!destinoDoLink(new URLSearchParams(search).get("aba")).gaveta || !!gavetaDaAncora(hash);
+      if (linkDaGavetaAberto) window.history.replaceState(null, "", pathname);
+    } catch { /* sem history */ }
+  }
+  // O botão abre na conversa com o técnico; com mensagem nova só entre as equipes, abre nela
+  const irAConversa = () => abrirGaveta(naoLidas.tecnico === 0 && naoLidas.equipes > 0 && os.conversaOsAtiva !== false ? "equipes" : "tecnico");
   // Gerar medição (OS de contrato) e Emitir NFS-e: as mesmas regras do cabeçalho de antes
   const podeGerarMedicao = temFinanceiro && !!os.contrato && os.status === "CONCLUIDA" && !os.nadaACobrar && pode("financeiro", "medicoes");
   // QA-04: sem nada a cobrar, não há nota a emitir
@@ -194,7 +215,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
     verValores, itens: os.itensOrcamento.length, orcamentosVinculados: os.orcamentos?.length ?? 0, orcado: central.valor.orcado,
     materiais: separacao, temEstoque, temFinanceiro, pagamento: central.pagamento, medicoes: os.medicoes.length,
     fotos: os.galeria?.fotos.length ?? 0, documentos: os.galeria?.documentos.length ?? 0,
-    prazoOs: central.prazoOs, historico: historico.length, falta: central.falta,
+    prazoOs: central.prazoOs, falta: central.falta,
   });
 
   const conteudo: Record<SecaoOs, () => React.ReactNode> = {
@@ -249,30 +270,22 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       </div>
     ),
     prazos: () => <PrazosOs os={os} central={central} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />,
-    historico: () => (
-      <div className="space-y-6">
-        {/* App do técnico: a conversa interna com o campo (abrir marca como lido) */}
-        <div data-secao-conversa><ComentariosOs osId={os.id} podeResponder={pode("ordens", "editar")} /></div>
-        {/* A26: a conversa da OS entre as equipes (desligada em Equipes › App do colaborador: some) */}
-        {os.conversaOsAtiva !== false && <div className="border-t border-surface-linha pt-6"><ConversaEntreEquipes osId={os.id} podeResponder={pode("ordens", "editar")} /></div>}
-        <section className="border-t border-surface-linha pt-6 min-w-0" data-cartao="historico">
-          <h3 className="section-title mb-3">Histórico</h3>
-          <HistoricoOs historico={historico} />
-        </section>
-      </div>
-    ),
   };
 
   return (
     <div className="space-y-5" data-os-central>
       <NomeNaTrilha id={os.id} nome={os.chamadoNumero ?? os.numero} />
       <CabecalhoFicha
-        os={os} central={central} onIr={irAoDestino} onConversa={irAConversa}
+        os={os} central={central} onIr={irAoDestino} onConversa={irAConversa} naoLidas={naoLidas.tecnico + (os.conversaOsAtiva !== false ? naoLidas.equipes : 0)}
         onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))}
         gerarMedicao={{ pode: podeGerarMedicao, carregando: gerandoMedicao, executar: gerarMedicao }}
         nfse={{ pode: podeNfse, abrir: () => { setAbrirNfse(true); abrirSecao("financeiro"); } }}
         pedidoAceite={pedidoAceite}
       />
+
+      {/* Parte 4: a conversa com o técnico, entre as equipes e o histórico (com filtros), numa gaveta à direita */}
+      <GavetaConversa osId={os.id} aba={gaveta} onAba={abrirGaveta} onFechar={fecharGaveta} podeResponder={pode("ordens", "editar")}
+        equipesAtiva={os.conversaOsAtiva !== false} historico={historico} naoLidas={naoLidas} />
 
       {erroAcao && (
         <div role="alert" className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro rounded-lg px-3 py-2.5">

@@ -45,12 +45,14 @@ const PONTO: Record<TomSituacao, string> = {
   previsto: "bg-previsto", acento: "bg-acento", vivo: "bg-ok", atencao: "bg-atencao", ok: "bg-ok", atrasado: "bg-atrasado",
 };
 
-export function CabecalhoFicha({ os, central, onIr, onConversa, onAtualizado, gerarMedicao, nfse, pedidoAceite }: {
+export function CabecalhoFicha({ os, central, onIr, onConversa, naoLidas = 0, onAtualizado, gerarMedicao, nfse, pedidoAceite }: {
   os: any;
   central: CentralOs;
   /** Levar ao painel, a uma aba ou a um bloco da tela */
   onIr: (destino: DestinoAcao) => void;
   onConversa: () => void;
+  /** Parte 4: as mensagens não lidas das conversas da OS (o número no botão "Conversa e histórico") */
+  naoLidas?: number;
   onAtualizado: (os: any) => void;
   /** OS de contrato concluída: gerar a medição (a página faz a chamada) */
   gerarMedicao: { pode: boolean; carregando: boolean; executar: () => void };
@@ -142,8 +144,14 @@ export function CabecalhoFicha({ os, central, onIr, onConversa, onAtualizado, ge
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button type="button" variant="secondary" onClick={onConversa} data-abrir-conversa>
+            <Button type="button" variant="secondary" onClick={onConversa} data-abrir-conversa aria-haspopup="dialog"
+              aria-label={naoLidas > 0 ? `Conversa e histórico, ${naoLidas} não lidas` : undefined}>
               <MessageCircle className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Conversa e histórico</span><span className="sm:hidden">Conversa</span>
+              {naoLidas > 0 && (
+                <span className="min-w-[1.25rem] rounded-full bg-acento px-1.5 text-center text-[11px] font-semibold leading-5 text-white tabular-nums" data-conversa-nao-lidas={naoLidas} aria-hidden>
+                  {naoLidas > 99 ? "99+" : naoLidas}
+                </span>
+              )}
             </Button>
             {temMais && (
               <MenuAcoes rotulo="Mais ações" largura="w-64" classeGatilho="btn-secondary inline-flex items-center gap-1.5" dadosGatilho={{ "data-mais-acoes": "" }}

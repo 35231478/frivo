@@ -27,7 +27,6 @@ export interface EntradaSecoes {
   fotos: number;
   documentos: number;
   prazoOs: Parameters<typeof textoPrazo>[0];
-  historico: number;
   falta: Pick<Pendencia, "chave" | "aba">[];
 }
 
@@ -66,8 +65,6 @@ export function resumoDasSecoes(e: EntradaSecoes): Record<SecaoOs, ResumoDaSecao
 
   const prazos = e.prazoOs.situacao === "SEM_PRAZO" ? "Sem prazo" : `Prazo da OS: ${textoPrazo(e.prazoOs).toLowerCase()}`;
 
-  const historico = juntar(["Com o técnico, entre as equipes", e.historico > 0 && plural(e.historico, "registro", "registros")], "");
-
   const r = (texto: string, s: SecaoOs): ResumoDaSecao => ({ texto, alerta: comPendencia.has(s) });
   return {
     comercial: r(comercial, "comercial"),
@@ -75,7 +72,6 @@ export function resumoDasSecoes(e: EntradaSecoes): Record<SecaoOs, ResumoDaSecao
     financeiro: r(financeiro, "financeiro"),
     relatorios: r(relatorios, "relatorios"),
     prazos: r(prazos, "prazos"),
-    historico: r(historico, "historico"),
   };
 }
 
