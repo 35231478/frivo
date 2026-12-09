@@ -166,7 +166,7 @@ describe.skipIf(!URL_PG)("UX-8 — consistência miúda (PostgreSQL real)", () =
 
     // Painel (direção A, #607): no Início, "Em andamento" responde quando o técnico vem: "A reagendar" (a data fica na Agenda)
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
-    html = renderToStaticMarkup(await Inicio());
+    html = renderToStaticMarkup(await Inicio({}));
     expect(html).toContain("Visita que ficou para trás");
     expect(html).toContain("A reagendar");
 
@@ -177,7 +177,7 @@ describe.skipIf(!URL_PG)("UX-8 — consistência miúda (PostgreSQL real)", () =
 
     // Com uma visita FUTURA, o Início diz quando o técnico vem e a agenda não tem bloco de atraso para ela
     await prisma.ordemServico.update({ where: { id: osId }, data: { previsaoConclusao: amanha } });
-    html = renderToStaticMarkup(await Inicio());
+    html = renderToStaticMarkup(await Inicio({}));
     expect(html).toMatch(/Técnico vem \d{2}\/\d{2}/);
     expect(html).not.toContain("A reagendar");
     html = renderToStaticMarkup(await Agenda({}));

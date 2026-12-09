@@ -25,7 +25,7 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
   /** Rodada 2 (C): o prazo do contrato por local ("" = sem local), quando o contrato do local é um só */
   prazos?: Record<string, PrazoDoLocal>;
   /** Aberto a partir do equipamento: o local e o equipamento já escolhidos */
-  inicial?: { unidadeId: string; equipamentoId: string };
+  inicial?: { unidadeId: string; equipamentoId?: string };
   /** A empresa pede a confirmação dos serviços antes de um novo chamado e há N pendentes (0 = livre) */
   confirmacoesPendentes?: number;
 }) {

@@ -9,6 +9,7 @@
  */
 import { ehPreventivaDoCronograma } from "@/lib/pmoc-ocorrencias-auto";
 import type { TomLinha } from "@/lib/tecnico/linha-os";
+import type { EstadoConformidade } from "@/lib/portal/conformidade";
 
 /* ───────── natureza: chamado ou visita programada ───────── */
 
@@ -210,6 +211,61 @@ export function quandoOTecnicoVem(o: Pick<OsDoPortal, "status" | "visita" | "vis
     return { tom: "a-fazer", rotulo: `Técnico vem ${quando}${o.visitaHora ? `, ${o.visitaHora}` : ""}` };
   }
   return { tom: "a-fazer", rotulo: "Aguardando agendamento" };
+}
+
+/* ───────── PMOC numa linha (painel, direção A, #607) ───────── */
+
+/** "31/03/2027" a partir de "AAAA-MM-DD" */
+const diaCompleto = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+
+export interface PmocDoInicio {
+  tom: TomLinha;
+  principal: string;
+  apoio: string[];
+  /** Para onde a linha leva: os equipamentos (preventiva atrasada) ou os documentos (o plano) */
+  destino: "equipamentos" | "documentos";
+}
+
+/**
+ * O PMOC do Início numa linha só (no lugar dos planos em "Documentos e PMOC" e do resumo em Equipamentos):
+ *  - preventiva fora do prazo: "1 de 4 equipamentos em dia" (as palavras da tela Equipamentos, sem "atrasada":
+ *    a preventiva pode estar reagendada ou aguardando o cliente; rodada 3, PR 3), leva aos equipamentos;
+ *  - sem plano vigente: o plano a iniciar ou com a vigência encerrada;
+ *  - em dia: a validade do plano e a próxima preventiva.
+ * Sem plano e sem equipamento no PMOC: null (o bloco não aparece).
+ * `equipamentos` null = a pessoa não vê equipamentos: a linha fala só do plano.
+ */
+export function pmocNumaLinha(p: {
+  planos: readonly { situacao: "VIGENTE" | "A_INICIAR" | "ENCERRADO"; dataInicio: string; dataExpiracao: string }[];
+  equipamentos: readonly { pmoc: { estado: EstadoConformidade; proxima: string | null } | null }[] | null;
+}): PmocDoInicio | null {
+  const noPmoc = (p.equipamentos ?? []).flatMap((e) => (e.pmoc ? [e.pmoc] : []));
+  if (!p.planos.length && !noPmoc.length) return null;
+
+  const proxima = noPmoc.map((c) => c.proxima).filter((d): d is string => !!d).sort()[0];
+  const emDia = noPmoc.filter((c) => c.estado === "EM_DIA").length;
+  if (emDia < noPmoc.length) {
+    return {
+      tom: "a-fazer", principal: `${emDia} de ${noPmoc.length} ${noPmoc.length === 1 ? "equipamento" : "equipamentos"} em dia`,
+      apoio: proxima ? [`Próxima preventiva ${diaCompleto(proxima).slice(0, 5)}`] : [], destino: "equipamentos",
+    };
+  }
+
+  const vigentes = p.planos.filter((x) => x.situacao === "VIGENTE");
+  if (p.planos.length && !vigentes.length) {
+    const aIniciar = p.planos.filter((x) => x.situacao === "A_INICIAR").map((x) => x.dataInicio).sort()[0];
+    if (aIniciar) return { tom: "a-fazer", principal: "Plano a iniciar", apoio: [`Começa em ${diaCompleto(aIniciar)}`], destino: "documentos" };
+    const venceu = p.planos.map((x) => x.dataExpiracao).sort().reverse()[0];
+    return { tom: "a-fazer", principal: "Plano com a vigência encerrada", apoio: [`Venceu em ${diaCompleto(venceu)}`], destino: "documentos" };
+  }
+
+  const apoio: string[] = [];
+  // Com mais de um plano (um por local), vale o que vence primeiro
+  const validade = vigentes.map((x) => x.dataExpiracao).sort()[0];
+  if (validade) apoio.push(`Plano válido até ${diaCompleto(validade)}`);
+  if (proxima) apoio.push(`Próxima preventiva ${diaCompleto(proxima).slice(0, 5)}`);
+  // Sem os equipamentos não dá para dizer que as preventivas estão em dia: fala só do plano
+  return { tom: "concluida", principal: p.equipamentos ? "Em dia" : "Plano vigente", apoio, destino: p.equipamentos ? "equipamentos" : "documentos" };
 }
 
 /* ───────── "Precisa de você" ───────── */
