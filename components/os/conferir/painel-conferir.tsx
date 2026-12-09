@@ -92,9 +92,10 @@ export const PainelConferir = forwardRef<HTMLElement, {
   }
 
   async function aprovarEFaturar() {
+    const valor = formatarMoeda(resumo.aCobrar);
     const ok = await confirmar({
       titulo: "Aprovar e faturar a OS",
-      mensagem: `Aprova a conferência e gera a fatura de ${formatarMoeda(resumo.aCobrar)}, já liberada para a nota fiscal. A conta a receber sai pelo líquido.`,
+      mensagem: `Aprova a conferência e gera a fatura de ${valor}, já liberada para a nota fiscal.`,
       confirmarTexto: "Aprovar e faturar", cancelarTexto: "Voltar",
     });
     if (!ok) return;

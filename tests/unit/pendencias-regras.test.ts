@@ -112,7 +112,7 @@ describe("catálogo do painel", () => {
       documentosEmpresaVencidos: "documentosEmpresa", documentosEmpresaVencendo: "documentosEmpresa",
       // R2: cliente sem contato para receber relatório (quem envia o relatório ao cliente)
       relatorioSemContato: "relatorioSemContato",
-      // Materiais a conferir (a fila da conferência): quem confere os materiais
+      // OS a conferir (a fila da conferência; era "Materiais a conferir"): quem confere os materiais
       conferenciaMateriais: "conferenciaMateriais",
       // Pedido da sessão App: o "Cheguei" que não avisou o cliente (quem vê OS)
       avisosChegada: "avisosChegada",

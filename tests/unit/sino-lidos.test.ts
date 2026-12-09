@@ -111,7 +111,7 @@ describe("os avisos do número", () => {
       documentosEmpresaVencidos: null, documentosEmpresaVencendo: null,
       // R2: cliente sem contato para receber relatório fica no painel, fora do número
       relatorioSemContato: null,
-      // Materiais a conferir fica no painel, fora do número
+      // OS a conferir (era "Materiais a conferir") fica no painel e, desde a parte 5c, no sino, fora do número
       conferenciaMateriais: null,
       // Pedido da sessão App: o "Cheguei" que não avisou o cliente fica no painel, fora do número
       avisosChegada: null,
