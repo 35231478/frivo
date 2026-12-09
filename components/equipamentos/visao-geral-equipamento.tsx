@@ -21,7 +21,11 @@ const TOM_PENDENCIA: Record<string, string> = { PARADO: "text-atrasado-texto", A
  * lib/execucao/ficha-equipamento no servidor, lib/tecnico/ficha-equipamento nas regras), mais os valores. No
  * celular, uma coluna na ordem da ficha; na tela larga, o histórico à esquerda e o cadastro à direita.
  */
-export function VisaoGeralEquipamento({ dados, onVerAtendimentos }: { dados: VisaoGeralEquipamento; onVerAtendimentos?: () => void }) {
+export function VisaoGeralEquipamento({ dados, onVerAtendimentos, avisoGarantiaDias }: {
+  dados: VisaoGeralEquipamento; onVerAtendimentos?: () => void;
+  /** GER-05: os dias de aviso da garantia da empresa */
+  avisoGarantiaDias?: number;
+}) {
   const { info, conhecidos, qr, ficha, valores } = dados;
   const tecnicos = linhasDadosTecnicos(info, ficha, qr);
   const externa = blocoUnidadeExterna(info, conhecidos);
@@ -89,7 +93,7 @@ export function VisaoGeralEquipamento({ dados, onVerAtendimentos }: { dados: Vis
           <Foto src={ficha.foto} alt={info.titulo} />
           <div className="min-w-0 space-y-2">
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm" data-visao-selos>
-              <GarantiaSelo fim={info.garantiaAte} />
+              <GarantiaSelo fim={info.garantiaAte} avisoDias={avisoGarantiaDias} />
               {pmoc && <span className="text-ink" data-selo="pmoc" title={ficha.pmoc?.nome}>{pmoc}</span>}
               {idade && <span className="text-ink" data-selo="idade" title={idade.base}><span className="text-ink-muted">Idade</span> {idade.texto}</span>}
             </p>

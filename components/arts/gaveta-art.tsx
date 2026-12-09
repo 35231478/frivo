@@ -30,8 +30,10 @@ const ITEM_VAZIO: RascunhoItem = { contratoId: "", unidadeId: "", contratante: "
  */
 const MSG_ENCERRAR = "Ela deixa de valer e sai dos avisos de vencimento. Contratos, PMOCs e orçamentos continuam mostrando o número.";
 
-export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEditar, podeExcluir }: {
+export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEditar, podeExcluir, clienteFixo }: {
   artId: string | null; onFechar: () => void; onAlterada: () => void; clientes: OpcaoSimples[]; rts: RtOpcao[]; podeEditar: boolean; podeExcluir: boolean;
+  /** Aberta de dentro do contrato, do PMOC ou do orçamento: o cliente não se troca (a edição não mostra o campo) */
+  clienteFixo?: boolean;
 }) {
   const [art, setArt] = useState<ArtDetalhe | null>(null);
   const [erro, setErro] = useState("");
@@ -112,7 +114,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
         {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
         {!art && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</p>}
         {art && editando && (
-          <FormArt clientes={clientes} rts={rts}
+          <FormArt clientes={clientes} rts={rts} clienteFixo={clienteFixo}
             inicial={{ id: art.id, clienteId: art.clienteId, numero: art.numero, tipo: art.tipo as TipoArt, responsavelTecnicoId: art.responsavelTecnicoId ?? "", registroRt: art.registroRt ?? "",
               inicio: art.inicio ?? "", termino: art.termino ?? "", valor: art.valor != null ? String(art.valor).replace(".", ",") : "", observacao: art.observacao ?? "", arquivoNome: art.arquivoNome }}
             onSalvo={async () => { setEditando(false); toast("ART salva."); await recarregar(); }} onCancelar={() => setEditando(false)} />

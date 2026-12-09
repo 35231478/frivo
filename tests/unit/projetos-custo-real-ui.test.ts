@@ -266,7 +266,7 @@ describe("o campo Obra na conta a pagar", () => {
     const sel = $("[data-campo-obra-conta]") as HTMLSelectElement;
     expect(sel.value).toBe("p2");
     await escolher(sel, "p1");
-    respostas["PUT /api/contas-pagar/cp9"] = { status: 409, corpo: { erro: "O projeto está inativo. Reative para alterar.", campos: { projetoId: "O projeto está inativo. Reative para alterar." } } };
+    respostas["PUT /api/contas-pagar/cp9"] = { status: 409, corpo: { erro: "A obra está inativa. Reative para alterar.", campos: { projetoId: "A obra está inativa. Reative para alterar." } } };
     await clicar([...document.querySelectorAll("button")].find((b) => /Salvar/.test(b.textContent ?? "")));
     const put = pedidos.find((p) => p.metodo === "PUT")!;
     expect(put.corpo.projetoId).toBe("p1");

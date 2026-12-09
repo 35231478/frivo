@@ -22,6 +22,7 @@ Quem escreve texto de tela consulta esta lista antes. Termo novo entra aqui ante
 | Inativar | Tirar das listas e dos seletores, com o histórico guardado | Apagar, OS, orçamento |
 | Remover | Desvincular uma coisa da outra (um equipamento da OS, um orçamento da OS, um colaborador da equipe) | Apagar o cadastro |
 | Cancelar | OS e orçamento que não vão seguir | Cadastro |
+| Conferir | Revisar o material e os valores da OS concluída antes de faturar (a etapa "A conferir"; a OS fica "Conferida") | A confirmação do cliente (aceite), a aprovação do orçamento |
 
 ## O que não muda
 
@@ -46,7 +47,8 @@ A troca entra junto com o PR de cada grupo de telas. Menu, layout e componentes 
 | Clientes e Locais | No PR do grupo |
 | Equipamentos | No PR do grupo |
 | Contratos, PMOC e orçamentos | No PR do grupo |
-| Painel, agenda e obras | No PR do grupo |
+| Painel e agenda | No PR do grupo |
+| Obras (lista, detalhe, cadastro, entrega, situação, trilha e mensagens do servidor) | Feito (`tests/unit/vocabulario-obras.test.ts`) |
 | Estoque, veículos e ocorrências | No PR do grupo |
 | Colaboradores e equipes | No PR do grupo |
 | Menu, navegação do celular, trilha, módulos, permissões, tela inicial e numeração | Feito pela sessão Configurações (`tests/unit/vocabulario-unico.test.ts`) |

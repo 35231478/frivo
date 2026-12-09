@@ -59,6 +59,9 @@ const ACEITE_S2 = {
   contrato: { modo: "escolher", contratoId: "ct2", opcoes: [{ id: "ct1", numero: "CT-38" }, { id: "ct2", numero: "CT-40" }] },
 };
 
+/** CAL-03: os tipos ativos chegam da página do calendário (a gaveta não busca /api/tipos-os) */
+const TIPOS_ATIVOS = [{ id: "to1", nome: "Corretiva" }, { id: "to2", nome: "Preventiva" }];
+
 let respostas: Record<string, { status: number; corpo: unknown }>;
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
 beforeEach(() => {
@@ -70,7 +73,6 @@ beforeEach(() => {
     "/api/solicitacoes/s1/aceite": { status: 200, corpo: ACEITE_S1 },
     "/api/solicitacoes/s2/aceite": { status: 200, corpo: ACEITE_S2 },
     "POST /api/solicitacoes/s1/aceitar": { status: 200, corpo: { ok: true, id: "s1", numero: "CHM-1", data: "2026-12-10" } },
-    "/api/tipos-os": { status: 200, corpo: [{ id: "to1", nome: "Corretiva", ativo: true }, { id: "to2", nome: "Preventiva", ativo: true }, { id: "to3", nome: "Antigo", ativo: false }] },
     "/api/tecnicos": { status: 200, corpo: [{ id: "t1", nome: "Caio", competencias: [{ id: "to1" }, { id: "to2" }] }] },
     "/api/equipes": { status: 200, corpo: [{ id: "eq1", nome: "Alfa", cor: null, liderId: "t1", membroIds: ["t1"] }] },
     "/api/veiculos": { status: 200, corpo: [] },
@@ -96,7 +98,7 @@ async function montarGaveta(props: Record<string, unknown> = {}) {
   document.body.appendChild(caixa);
   root = createRoot(caixa);
   await act(async () => {
-    root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(SolicitacoesGaveta, { totalInicial: 2, ...props, children: createElement("div", { "data-calendario": "" }, "calendário") }) }));
+    root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(SolicitacoesGaveta, { totalInicial: 2, tiposOs: TIPOS_ATIVOS, ...props, children: createElement("div", { "data-calendario": "" }, "calendário") }) }));
   });
   await esperar();
   await clicar($("[data-gaveta-aba]"));
@@ -129,6 +131,7 @@ describe("aceitar na gaveta de Solicitações", () => {
     expect(txt($("[data-aceite-gaveta] [data-urgencia-cliente]"))).toBe("Cliente informou: Urgente — Equipamento parado");
     expect($<HTMLSelectElement>("[data-tipo-os-aceite]")!.value).toBe("to1");
     expect([...$<HTMLSelectElement>("[data-tipo-os-aceite]")!.options].map((o) => o.text)).toEqual(["Sem tipo", "Corretiva", "Preventiva"]);
+    expect(chamadas.some((c) => c.url.startsWith("/api/tipos-os")), "os tipos vêm da página").toBe(false);
     expect(txt($("[data-tipo-os-sugerido]"))).toBe("Sugerido por “Vazando água / pingando”: Corretiva");
     expect(txt($("[data-equipamento-aceite]"))).toContain("Split recepção");
     expect($("[data-equipamento-do-cliente]")).toBeTruthy();

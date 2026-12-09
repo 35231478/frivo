@@ -117,12 +117,13 @@ describe("D14: o fim da vigência nunca encerra o contrato sozinho", () => {
   }
   const codigo = [...arquivos("app"), ...arquivos("lib")].map((f) => ({ f: f.split(path.sep).join("/"), t: ler(f) }));
 
-  it("o único lugar que grava o status do contrato é a troca manual (status e ação em massa, com histórico)", () => {
+  it("o único lugar que grava o status do contrato é a troca manual (status, ação em massa e Renovar, com histórico)", () => {
     // contrato.update / updateMany cujo `data` tem `status`
     const gravaStatus = codigo
       .filter(({ t }) => /contrato\.(?:update|updateMany|upsert)\(\{[^;]*?data:\s*\{[^}]*\bstatus\b/.test(t))
       .map(({ f }) => f);
-    expect(gravaStatus).toEqual(["lib/acoes-massa/regras.ts"]);
+    // Proposta 5.4: o botão Renovar (a pessoa, com histórico) volta "Em renovação" para "Ativo"
+    expect(gravaStatus.sort()).toEqual(["lib/acoes-massa/regras.ts", "lib/contratos/renovacao-server.ts"]);
     const quemChama = codigo.filter(({ t }) => /\bmudarStatusContrato\(/.test(t)).map(({ f }) => f).sort();
     expect(quemChama).toEqual(["app/api/contratos/[id]/status/route.ts", "lib/acoes-massa/regras.ts"]);
   });

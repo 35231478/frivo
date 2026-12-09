@@ -11,6 +11,7 @@ import { useLiberarParaIniciar } from "@/components/tecnico/simultaneas";
 import { TITULO_LONGE, coordDaRota, distanciaLonge, textoLonge, type Longe } from "@/lib/tecnico/chegada-longe";
 import { permissaoLocalizacao, posicaoAtual } from "@/lib/tecnico/geo";
 import { leituraServeParaLocal, type PosicaoLocal } from "@/lib/tecnico/chegada-gps";
+import { modoNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { chaveDiaBR } from "@/lib/fuso";
 import { EVENTOS_AVISO, avisoDoDia, ehDiaFuturo, linkWhatsappAviso, rotuloAviso, type AvisoTela, type EventoAviso, type TomAviso } from "@/lib/tecnico/aviso-cliente";
@@ -112,8 +113,8 @@ export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null;
     // Longe do endereço da OS: avisa com a distância e pergunta (não bloqueia); confirmado, vai para o histórico da OS
     const longe = await chegadaLonge(c.rota);
     if (longe && !(await confirmar({ titulo: TITULO_LONGE, mensagem: textoLonge(longe.distanciaM), confirmarTexto: "Registrar chegada", cancelarTexto: "Voltar" }))) return;
-    // Unidade sem posição no cadastro: a do aparelho vai junto (só com o rastreamento da empresa ligado)
-    const posicaoLocal = await posicaoParaOLocal(config.rastrearLocalizacao, c.localSemPosicao);
+    // Unidade sem posição no cadastro: a do aparelho vai junto (só no "Acompanhar no mapa", como antes da P-01)
+    const posicaoLocal = await posicaoParaOLocal(modoNoAparelho(config) === "ACOMPANHAR", c.localSemPosicao);
     toqueLeve();
     // Entrar na OS é local: o toque fica no aparelho e a OS abre, com ou sem sinal
     if (await tocar("CHEGOU", longe, posicaoLocal)) irPara({ ver: "os", a: c.atividadeId, ...(depoisDeChegar?.e || depoisDeChegar?.inc ? depoisDeChegar : { primeiro: true }) });
@@ -127,7 +128,11 @@ export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null;
   return { chegar, aCaminho, tocando, futuro };
 }
 
-/** O link que abre o WhatsApp do técnico com a mensagem pronta (o sistema não envia WhatsApp sozinho). */
+/**
+ * O link que abre o WhatsApp do técnico com a mensagem pronta (o sistema não envia WhatsApp sozinho). P-04: só este toque
+ * manual depende de "Exibir contatos do cliente" (ele mostra o número); "A caminho" e "Cheguei" dependem só de "Avisar o
+ * cliente", e o aviso pelo Frivo sai com os contatos escondidos também.
+ */
 export function useWhatsappAviso(aviso: { empresa: string; whatsapp: string | null } | null | undefined, evento: EventoAviso | null): string | null {
   const { config } = useTecnico();
   if (!evento || !aviso || !config.avisarCliente || !config.exibirContatosCliente) return null;

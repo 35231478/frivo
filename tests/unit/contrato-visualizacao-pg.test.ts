@@ -145,6 +145,9 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     // ART do cadastro, documentos (só ver/baixar), histórico
     expect(h).toContain('href="/arts?art=art1"');
     expect(h).toContain("ART ART-2026-1");
+    // Anotação do Edione (PR 4): trocar a ART é na edição do contrato, na aba do RT
+    expect(h).toContain('href="/contratos/ct1/editar?aba=rt"');
+    expect(h).toContain("Trocar a ART");
     expect(h).toContain('data-anexo-contrato="an1"');
     expect(h).toContain('data-ver-anexo="an1"');
     expect(h).not.toContain("Outros anexos");
@@ -160,6 +163,8 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     logar(SO_VER());
     const h = await abrir();
     expect(h).toContain("Contrato CT-77");
+    expect(h).not.toContain("data-escolher-art");
+    expect(h).toContain('href="/arts?art=art1"'); // ver a ART continua (Clientes › Visualizar)
     expect(h).not.toContain('href="/contratos/ct1/editar"');
     expect(h).not.toContain("data-editar-contrato");
     expect(h).not.toContain("data-mudar-status-contrato");

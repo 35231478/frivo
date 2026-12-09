@@ -19,8 +19,14 @@ import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, TIPO_OS } from "@/components/cadastro-rapido/definicoes";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { type OpcaoBusca } from "@/components/ui/busca-select";
-import { Repeat, MapPin, CalendarClock, Wrench, AlertTriangle, X, Plus, Check, Maximize2, Minimize2, GripHorizontal, Car, ListChecks , Building2 } from "lucide-react";
-import { deLocalBR, meioDiaBR } from "@/lib/fuso";
+import { Repeat, MapPin, CalendarClock, Wrench, AlertTriangle, Plus, Check, Maximize2, Minimize2, GripHorizontal, Car, ListChecks , Building2 } from "lucide-react";
+import { Modal } from "@/components/ui/modal";
+import { FormField } from "@/components/ui/form-field";
+import { Button } from "@/components/ui/button";
+import { useFecharComPergunta } from "@/components/ui/fechar-com-pergunta";
+import { deLocalBR } from "@/lib/fuso";
+import { GRUPO_A_DEFINIR_HORARIO, separarPorHorario } from "@/lib/calendario/hora-padrao";
+import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { GavetaOsCalendario, diaDoCartao } from "@/components/calendario/gaveta-os";
@@ -78,9 +84,10 @@ export interface CelulaDia {
 }
 
 interface TecnicoOpc extends OpcaoBusca { avatar?: string | null }
-interface Opcoes { clientes: OpcaoBusca[]; tiposOs: OpcaoBusca[]; tecnicos: TecnicoOpc[] }
 /** O cadastro do tipo de OS (o que o "editar no contexto" mostra), além do par value/label. */
 type TipoOsCadastro = { id: string; nome: string; ativo?: boolean; descricao?: string | null; cor?: string | null };
+/** CAL-03: os tipos chegam prontos da página (com o cadastro), sem nova busca ao abrir a Nova OS */
+interface Opcoes { clientes: OpcaoBusca[]; tiposOs: OpcaoBusca[]; tecnicos: TecnicoOpc[]; tiposCadastro?: TipoOsCadastro[] }
 
 const DIAS_SEMANA = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
 const DIAS_LONGO = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
@@ -129,8 +136,9 @@ function dataCurta(dateKey: string) {
 /** Cards visíveis no dia recolhido (o resto vai para o "+N mais" — nada some). */
 const MAX_CARDS_MES = 3;
 const MAX_CARDS_SEMANA = 10;
-/** Altura padrão do quadrado do dia (px) e limites da alça de redimensionar. */
-const ALTURA_MES = 120;
+/** Altura padrão do quadrado do dia (px) e limites da alça de redimensionar. Compacto (Edione, 07/12): o mês
+ *  inteiro cabe numa tela de 1366x768 com 3 OS por dia. */
+const ALTURA_MES = 92;
 const ALTURA_SEMANA = 360;
 const ALTURA_MAX = 900;
 /** Tamanho "expandido rápido": cabe tudo (com rolagem se passar de 70% da tela). */
@@ -242,12 +250,12 @@ export function CalendarioGrid({
   }
 
   return (
-    <div className="p-2 md:p-3" data-arrastando={arrastando ? "" : undefined}>
+    <div className="p-2" data-arrastando={arrastando ? "" : undefined}>
       <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={aoIniciarArrasto} onDragEnd={aoTerminarArrasto}>
         {/* Sem overflow-hidden: o dia expandido cresce POR CIMA dos vizinhos sem mexer na grade */}
         <div className="grid grid-cols-7 gap-px bg-surface-border rounded-lg md:min-w-[680px]">
           {DIAS_SEMANA.map((d, i) => (
-            <div key={d} className={cn("bg-surface-alt text-center py-2 text-[10px] md:text-xs font-semibold text-ink-muted uppercase tracking-wider", i === 0 && "rounded-tl-lg", i === 6 && "rounded-tr-lg")}>{d}</div>
+            <div key={d} className={cn("bg-surface-alt text-center py-1 text-[10px] md:text-xs font-semibold text-ink-muted uppercase tracking-wider", i === 0 && "rounded-tl-lg", i === 6 && "rounded-tr-lg")}>{d}</div>
           ))}
 
           {celulas.map((cel) => (
@@ -341,7 +349,7 @@ function Celula({
   });
 
   if (!cel.inMonth) {
-    return <div className="min-h-[56px] md:min-h-[120px] bg-surface-page" />;
+    return <div className="min-h-[56px] md:min-h-[92px] bg-surface-page" />;
   }
 
   // As OS que batem com o filtro vêm primeiro (as esmaecidas não "roubam" as vagas visíveis)
@@ -427,7 +435,7 @@ function Celula({
           data-conteudo-dia={cel.dateKey}
           style={estiloConteudo}
           className={cn(
-            "p-1.5 flex flex-col transition-colors",
+            "p-1 flex flex-col transition-colors",
             expandido
               ? "absolute inset-x-0 top-0 bg-white shadow-2xl ring-1 ring-primary-300 rounded-b-md"
               : "relative",
@@ -438,7 +446,7 @@ function Celula({
           <div className="flex items-center justify-between gap-1 shrink-0">
             <div
               className={cn(
-                "text-xs font-semibold w-6 h-6 flex items-center justify-center rounded-full",
+                "text-xs font-semibold w-5 h-5 flex items-center justify-center rounded-full",
                 cel.isToday ? "bg-primary-500 text-white anim-hoje-pulso" : "text-ink",
               )}
               {...(cel.isToday ? { "data-hoje": "", "aria-current": "date" as const } : {})}
@@ -446,6 +454,17 @@ function Celula({
               {cel.dayNum}
             </div>
             <div className="flex items-center">
+              {/* Rede de segurança: o que não coube fica SEMPRE indicado e a um clique (na linha do dia, sem ocupar uma linha) */}
+              {extra > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onVerMais(); }}
+                  data-ver-mais-dia
+                  className="text-[11px] font-semibold text-primary-600 hover:text-primary-700 px-1 rounded hover:bg-primary-50 transition-colors"
+                >
+                  +{extra} mais
+                </button>
+              )}
               {(expandido || cards.length > maxCards) && (
                 <button
                   type="button"
@@ -460,7 +479,7 @@ function Celula({
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); onCriar(); }}
-                  title="Criar OS neste dia" aria-label="Criar OS neste dia" data-criar-no-dia
+                  title="Nova OS neste dia" aria-label="Nova OS neste dia" data-criar-no-dia
                   className="opacity-0 group-hover/cel:opacity-100 transition-opacity p-0.5 rounded-md text-primary-600 hover:bg-primary-100"
                 >
                   <Plus className="w-4 h-4" aria-hidden />
@@ -469,22 +488,24 @@ function Celula({
             </div>
           </div>
 
-          <div className={cn("space-y-1 mt-1 min-h-0", expandido && "flex-1 overflow-y-auto pr-0.5")}>
-            {visiveis.map((card) => (
-              <CardArrastavel key={card.chave} card={card} fromDay={cel.dateKey} dimmed={dimmedIds?.has(card.chave) ?? false} podeArrastar={podeArrastar} onNavegar={onNavegar} onHover={onHover} onSairHover={onSairHover} />
-            ))}
+          <div className={cn("space-y-0.5 mt-0.5 min-h-0", expandido && "flex-1 overflow-y-auto pr-0.5")}>
+            {/* Agenda (anotação do Edione, 07/12): as OS sem hora marcada ficam no grupo "A definir horário", no fim */}
+            {(() => {
+              const { comHora, aDefinir } = separarPorHorario(visiveis);
+              const cartao = (card: CardOs) => (
+                <CardArrastavel key={card.chave} card={card} fromDay={cel.dateKey} dimmed={dimmedIds?.has(card.chave) ?? false} podeArrastar={podeArrastar} onNavegar={onNavegar} onHover={onHover} onSairHover={onSairHover} />
+              );
+              return (
+                <>
+                  {comHora.map(cartao)}
+                  {aDefinir.length > 0 && (
+                    <p className="pt-0.5 px-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-muted" data-grupo-a-definir>{GRUPO_A_DEFINIR_HORARIO}</p>
+                  )}
+                  {aDefinir.map(cartao)}
+                </>
+              );
+            })()}
           </div>
-
-          {/* Rede de segurança: o que não coube fica SEMPRE indicado e a um clique */}
-          {extra > 0 && (
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); onVerMais(); }}
-              className="mt-1 w-full text-left text-[11px] font-semibold text-primary-600 hover:text-primary-700 px-1.5 py-0.5 rounded hover:bg-primary-50 transition-colors shrink-0"
-            >
-              +{extra} mais
-            </button>
-          )}
 
           {/* Alça para esticar só este dia */}
           <div
@@ -556,7 +577,7 @@ function CardVisual({ card, className }: { card: CardOs; className?: string }) {
   return (
     <div className={cn("flex items-stretch rounded-md overflow-hidden transition-colors", ESTILO_CARTAO, className)} data-cartao-os={grupoDoCard(card)}>
       <BarraStatus card={card} />
-      <div className="flex items-center gap-1.5 flex-1 min-w-0 pl-1.5 pr-1.5 py-1">
+      <div className="flex items-center gap-1.5 flex-1 min-w-0 pl-1.5 pr-1.5 py-0.5">
         {/* A hora em destaque; sem hora marcada, "sem horário" (nunca o meio-dia do gerador nem "--:--") */}
         <span className={cn("text-xs font-semibold tabular-nums shrink-0", estilo(card).hora, !card.hora && "text-[10px] font-medium italic")} data-hora-card data-sem-horario={card.hora ? undefined : ""}>{textoDaHora(card.hora)}</span>
         <span className="text-[11px] text-ink truncate flex-1 min-w-0" data-cliente-card>{card.clienteCurto}</span>
@@ -615,7 +636,7 @@ function EquipeCard({ card }: { card: CardOs }) {
       )}
       <ul className="space-y-1">
         {card.tecnicoNome && (
-          <li className="flex items-center gap-2 text-xs text-ink"><AvatarTecnico nome={card.tecnicoNome} fotoUrl={card.tecnicoAvatar} size={20} />{card.tecnicoNome}<span className="text-[10px] text-atencao-texto bg-atencao-claro px-1.5 rounded">responsável</span></li>
+          <li className="flex items-center gap-2 text-xs text-ink"><AvatarTecnico nome={card.tecnicoNome} fotoUrl={card.tecnicoAvatar} size={20} />{card.tecnicoNome}<span className="text-[10px] text-ink-muted bg-surface-alt px-1.5 rounded" data-selo-responsavel>responsável</span></li>
         )}
         {membros.map((m) => (
           <li key={m.nome} className="flex items-center gap-2 text-xs text-ink-muted"><AvatarTecnico nome={m.nome} fotoUrl={m.avatar} size={20} />{m.nome}</li>
@@ -638,7 +659,7 @@ function Tooltip({ card, rect }: { card: CardOs; rect: DOMRect }) {
     <div style={estilo} className="z-50 pointer-events-none anim-tooltip">
       <div className="bg-white rounded-lg shadow-xl border border-surface-border p-4 space-y-2.5 text-left">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono font-bold text-primary-600 text-sm">OS #{card.numero}</span>
+          <span className="font-mono font-bold text-primary-600 text-sm" data-numero-tooltip>{rotuloDaOs(card.numero)}</span>
           <span className={badgeStatus(card.status)}>{LABELS_STATUS_OS[card.status] ?? card.status}</span>
         </div>
         {/* O técnico está a caminho (lib/os/estado-atividade): numa linha própria, para o cabeçalho não apertar */}
@@ -679,26 +700,19 @@ function Tooltip({ card, rect }: { card: CardOs; rect: DOMRect }) {
 function ModalDia({
   dateKey, eventos, dimmedIds, onClose, onNavegar, onCriar,
 }: { dateKey: string; eventos: CardOs[]; dimmedIds?: Set<string>; onClose: () => void; onNavegar: (c: CardOs) => void; onCriar?: () => void }) {
-  useEffect(() => {
-    const aoTeclar = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", aoTeclar);
-    return () => window.removeEventListener("keydown", aoTeclar);
-  }, [onClose]);
+  // CAL-05: o Modal comum (Esc, foco preso, voltar do aparelho e role="dialog")
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/40" onClick={onClose}>
-      <div className="bg-white rounded-card shadow-2xl w-full max-w-md max-h-[80vh] flex flex-col anim-tooltip" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between gap-3 p-4 border-b border-surface-border">
-          <div>
-            <h3 className="font-semibold text-ink capitalize">{diaPorExtenso(dateKey)}</h3>
-            <p className="text-xs text-ink-muted">{eventos.length} {eventos.length === 1 ? "ordem de serviço" : "ordens de serviço"}</p>
-          </div>
-          <button type="button" title="Fechar" onClick={onClose} className="p-1.5 rounded-lg text-ink-muted hover:bg-surface-alt"><X className="w-4 h-4" /></button>
-        </div>
-        <div className="overflow-y-auto p-3 space-y-2">
+    <Modal aberto onFechar={onClose} titulo={diaPorExtenso(dateKey)} tamanho="sm">
+        <p className="-mt-2 mb-3 text-xs text-ink-muted" data-total-dia>{eventos.length} {eventos.length === 1 ? "ordem de serviço" : "ordens de serviço"}</p>
+        <div className="space-y-2" data-lista-dia>
           {eventos.length === 0 && <p className="text-sm text-ink-subtle text-center py-6">Nenhuma OS neste dia.</p>}
-          {eventos.map((card) => (
+          {/* Agenda (anotação do Edione, 07/12): primeiro as com hora; depois o grupo "A definir horário" */}
+          {(() => { const { comHora, aDefinir } = separarPorHorario(eventos); return [...comHora, ...aDefinir]; })().map((card, i, todos) => (
+            <div key={card.chave} className="space-y-2">
+            {!card.hora && (i === 0 || !!todos[i - 1].hora) && (
+              <p className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted" data-grupo-a-definir>{GRUPO_A_DEFINIR_HORARIO}</p>
+            )}
             <button
-              key={card.chave}
               type="button"
               onClick={() => onNavegar(card)}
               className={cn("w-full flex items-stretch rounded-lg overflow-hidden text-left transition-colors", ESTILO_CARTAO, dimmedIds?.has(card.chave) && "opacity-40")}
@@ -724,25 +738,23 @@ function ModalDia({
                 <AvataresCard card={card} size={28} />
               </span>
             </button>
+            </div>
           ))}
         </div>
         {onCriar && (
-          <div className="p-3 border-t border-surface-border">
+          <div className="mt-4 pt-3 border-t border-surface-border">
             <button type="button" onClick={onCriar} data-criar-no-dia
               className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-primary-600 border border-dashed border-primary-300 hover:bg-primary-50">
               <Plus className="w-4 h-4" aria-hidden /> Nova OS neste dia
             </button>
           </div>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }
 
-const PRIORIDADES: { value: string; label: string }[] = [
-  { value: "BAIXA", label: "Baixa" }, { value: "NORMAL", label: "Normal" },
-  { value: "ALTA", label: "Alta" }, { value: "URGENTE", label: "Urgente" }, { value: "CRITICO", label: "Crítico" },
-];
+/** CAL-07: as prioridades da lista comum, na ordem dela */
+const PRIORIDADES = Object.entries(LABELS_PRIORIDADE).map(([value, label]) => ({ value, label }));
 
 function CriarOsModal({
   dateKey, opcoes, onClose, onCriada,
@@ -750,22 +762,29 @@ function CriarOsModal({
   const router = useRouter();
   const [clienteId, setClienteId] = useState("");
   const [tipoOsId, setTipoOsId] = useState("");
-  // Cadastro inline e editar no contexto, como na abertura da OS: as opções já vêm prontas do
-  // servidor, e o cadastro completo dos tipos chega depois (é o que o "editar no contexto" precisa).
+  // Cadastro inline e editar no contexto, como na abertura da OS. CAL-03: os tipos (com o cadastro) já vêm da
+  // página. CAL-02: a página só traz os clientes das OS do período (os dos filtros); a lista inteira é lida aqui,
+  // ao abrir a Nova OS, e enquanto não chega valem os do período
   const [clientes, setClientes] = useState<OpcaoBusca[]>(opcoes.clientes);
-  const [tipos, setTipos] = useState<TipoOsCadastro[]>([]);
-  const tiposOpcoes = tipos.length ? tipos.filter((t) => t.ativo !== false).map((t) => ({ value: t.id, label: t.nome })) : opcoes.tiposOs;
   useEffect(() => {
-    fetch("/api/tipos-os").then((r) => (r.ok ? r.json() : [])).then((d) => setTipos(Array.isArray(d) ? d : [])).catch(() => {});
+    let vivo = true;
+    fetch("/api/clientes", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((l) => {
+      if (vivo && Array.isArray(l)) setClientes(l.map((c: { id: string; nome: string; nomeFantasia?: string | null }) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })));
+    }).catch(() => {});
+    return () => { vivo = false; };
   }, []);
+  const [tipos, setTipos] = useState<TipoOsCadastro[]>(opcoes.tiposCadastro ?? []);
+  const tiposOpcoes = tipos.length ? tipos.filter((t) => t.ativo !== false).map((t) => ({ value: t.id, label: t.nome })) : opcoes.tiposOs;
   // Quem executa (OBRIGATÓRIO): equipe ou colaboradores + veículo puxado automaticamente
   const opcoesExecucao = useOpcoesExecucao();
   const [execucao, setExecucao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
-  // Teste de campo 05/12: a hora começa vazia. Vazia = a OS nasce "sem horário" (só o dia); nada de 08:00 sozinho
-  const [hora, setHora] = useState("");
-  // O que está escrito no campo: vazio = sem horário; começado e incompleto = não cria (não é "sem horário")
-  const [textoHora, setTextoHora] = useState("");
+  // Agenda (anotação do Edione, 07/12): agendar exige horário. O campo começa com a hora padrão da empresa (que
+  // chega da configuração); depois que a pessoa mexe, vale o que ela pôs
+  const horaPadrao = useHoraPadraoAgenda();
+  const [hora, setHora] = useState(horaPadrao);
+  const mexeuNaHora = useRef(false);
+  useEffect(() => { if (!mexeuNaHora.current) setHora(horaPadrao); }, [horaPadrao]);
   const [faltaHora, setFaltaHora] = useState(false);
   const [prioridade, setPrioridade] = useState("NORMAL");
   const [descricao, setDescricao] = useState("");
@@ -774,6 +793,9 @@ function CriarOsModal({
   // Princípio 9: o histórico do cliente SUGERE o tipo e quem executa — a pessoa é que aplica
   const sugestoes = useSugestoesAbertura(clienteId);
   const execSugerido = sugestoes.executor ? aplicarExecutor(sugestoes.executor, opcoesExecucao, tipoOsId) : null;
+  // CAL-06: com algo escolhido ou escrito, fechar (Esc, clique fora, X, Cancelar) pergunta antes
+  const sujo = !!clienteId || !!tipoOsId || descricao.trim() !== "" || temExecutor(execucao) || prioridade !== "NORMAL" || mexeuNaHora.current;
+  const fechar = useFecharComPergunta(sujo && !salvando, onClose);
 
   const inputCls = "w-full bg-white border border-surface-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all";
 
@@ -782,13 +804,12 @@ function CriarOsModal({
     if (!clienteId) { setErro("Selecione o cliente."); return; }
     if (descricao.trim().length < 5) { setErro("Descreva o serviço (mínimo 5 caracteres)."); return; }
     if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(MSG_SEM_EXECUTOR_TELA); return; }
-    // Hora vazia = sem horário (só o dia). Hora começada ou que não existe NÃO vira 08:00 escondido: não cria
-    const semHorario = textoHora === "";
-    if (!semHorario && !horaValida(hora)) { setFaltaHora(true); setErro(MSG_HORA_INVALIDA); return; }
+    // A hora é obrigatória: vazia, começada ou que não existe não cria
+    if (!horaValida(hora)) { setFaltaHora(true); setErro(MSG_HORA_INVALIDA); return; }
     setSalvando(true);
     try {
-      // A hora escolhida é de Brasília (qualquer que seja o fuso do navegador); sem hora, o meio-dia do dia, marcado "sem horário"
-      const dataAgendada = (semHorario ? meioDiaBR(dateKey) : deLocalBR(`${dateKey}T${hora}`)!).toISOString();
+      // A hora escolhida é de Brasília (qualquer que seja o fuso do navegador)
+      const dataAgendada = deLocalBR(`${dateKey}T${hora}`)!.toISOString();
       // OS + atividade agendada (com quem executa e o veículo) numa única chamada — tudo ou nada
       const titulo = tiposOpcoes.find((t) => t.value === tipoOsId)?.label ?? "Atendimento agendado";
       const resOs = await fetch("/api/ordens", {
@@ -796,7 +817,7 @@ function CriarOsModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           clienteId, descricao: descricao.trim(), prioridade, previsaoConclusao: dateKey, // previsão é o dia
-          execucao: { titulo, tipoOsId: tipoOsId || null, dataAgendada, semHorario, ...corpoExecucao(execucao) },
+          execucao: { titulo, tipoOsId: tipoOsId || null, dataAgendada, ...corpoExecucao(execucao) },
         }),
       });
       if (!resOs.ok) {
@@ -815,21 +836,12 @@ function CriarOsModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/40" onClick={onClose}>
-      <div className="bg-white rounded-card shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col anim-tooltip" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between gap-3 p-4 border-b border-surface-border">
-          <div>
-            <h3 className="font-semibold text-ink">Nova OS</h3>
-            <p className="text-xs text-ink-muted capitalize">{diaPorExtenso(dateKey)}</p>
-          </div>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-ink-muted hover:bg-surface-alt"><X className="w-4 h-4" /></button>
-        </div>
+    <Modal aberto onFechar={fechar} titulo="Nova OS">
+        <div className="space-y-3" data-nova-os-dia>
+          <p className="-mt-2 text-xs text-ink-muted" data-dia-nova-os>{diaPorExtenso(dateKey)}</p>
+          {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
 
-        <div className="overflow-y-auto p-4 space-y-3">
-          {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
-
-          <div>
-            <label className="text-[11px] font-semibold text-ink-muted">Cliente *</label>
+          <FormField label="Cliente" required valor={clienteId}>
             <SelectCadastroRapido
               value={clienteId} onChange={setClienteId} opcoes={clientes}
               entidade={CLIENTE.entidade} placeholder="Pesquisar cliente…"
@@ -843,10 +855,10 @@ function CriarOsModal({
               }}
               edicao={CLIENTE.edicao()}
             />
-          </div>
+          </FormField>
 
           <div>
-            <label className="text-[11px] font-semibold text-ink-muted">Tipo de OS</label>
+            <FormField label="Tipo de OS" valor={tipoOsId}>
             <SelectCadastroRapido
               value={tipoOsId} onChange={setTipoOsId} opcoes={tiposOpcoes}
               entidade={TIPO_OS.entidade} placeholder="Selecionar tipo…"
@@ -858,6 +870,7 @@ function CriarOsModal({
               }}
               edicao={TIPO_OS.edicao(tipos, (t) => setTipos((l) => l.map((x) => (x.id === t.id ? { ...x, ...t } : x))))}
             />
+            </FormField>
             {sugestoes.tipoOs && (
               <Sugestao oQue="tipo" atributo="tipo" nome={sugestoes.tipoOs.nome} vezes={sugestoes.tipoOs.vezes}
                 escondida={!!tipoOsId} onUsar={() => setTipoOsId(sugestoes.tipoOs!.id)} />
@@ -865,9 +878,10 @@ function CriarOsModal({
           </div>
 
           <div data-quem-executa>
-            <label className="text-[11px] font-semibold text-ink-muted">Quem executa *</label>
+            <FormField label="Quem executa" required>
             <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={tipoOsId} valor={execucao}
               onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); } }} erro={faltaExecutor} />
+            </FormField>
             {sugestoes.executor && execSugerido && (
               <Sugestao oQue="executor" atributo="executor" nome={sugestoes.executor.nome} vezes={sugestoes.executor.vezes}
                 escondida={temExecutor(execucao)} onUsar={() => { setExecucao(execSugerido); setFaltaExecutor(false); setErro((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} />
@@ -875,36 +889,28 @@ function CriarOsModal({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="text-[11px] font-semibold text-ink-muted">Hora de agendamento</label>
-              <InputHora value={hora} invalido={faltaHora} aria-label="Hora de agendamento" onTexto={(t) => {
-                setTextoHora(t); if (t === "") { setFaltaHora(false); setErro((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }
-              }}
+            <FormField label="Hora de agendamento" required>
+              <InputHora value={hora} invalido={faltaHora} aria-label="Hora de agendamento" onTexto={() => { mexeuNaHora.current = true; }}
                 onChange={(h) => { setHora(h); if (horaValida(h)) { setFaltaHora(false); setErro((e) => (e === MSG_HORA_INVALIDA ? "" : e)); } }} />
-              {textoHora === "" && <p className="mt-1 text-[11px] text-ink-muted" data-sem-horario>Sem hora: a OS fica sem horário, só no dia.</p>}
-            </div>
-            <div>
-              <label className="text-[11px] font-semibold text-ink-muted">Prioridade</label>
+            </FormField>
+            <FormField label="Prioridade">
               <select value={prioridade} onChange={(e) => setPrioridade(e.target.value)} className={inputCls}>
                 {PRIORIDADES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
               </select>
-            </div>
+            </FormField>
           </div>
 
-          <div>
-            <label className="text-[11px] font-semibold text-ink-muted">Descrição rápida *</label>
+          <FormField label="Descrição rápida" required>
             <textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={3} placeholder="O que precisa ser feito…" className={inputCls} />
+          </FormField>
+
+          {/* CAL-08: "Nova OS neste dia" abre; salvar é "Salvar", como nos outros cadastros */}
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-surface-border">
+            <Button type="button" variant="outline" onClick={fechar} disabled={salvando}>Cancelar</Button>
+            <Button type="button" variant="outline" onClick={() => criar(true)} disabled={salvando}>Salvar e abrir</Button>
+            <Button type="button" onClick={() => criar(false)} loading={salvando}>Salvar</Button>
           </div>
         </div>
-
-        <div className="flex items-center justify-end gap-2 p-4 border-t border-surface-border">
-          <button type="button" onClick={onClose} disabled={salvando} className="px-4 py-2 rounded-lg text-sm font-medium border border-surface-border text-ink hover:bg-surface-alt disabled:opacity-60">Cancelar</button>
-          <button type="button" onClick={() => criar(true)} disabled={salvando} className="px-4 py-2 rounded-lg text-sm font-medium border border-primary-500 text-primary-600 hover:bg-primary-50 disabled:opacity-60">Criar e abrir</button>
-          <button type="button" onClick={() => criar(false)} disabled={salvando} className="px-4 py-2 rounded-lg text-sm font-semibold bg-primary-500 text-white hover:bg-primary-600 shadow-sm disabled:opacity-60">
-            {salvando ? "Criando…" : "Criar OS"}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
