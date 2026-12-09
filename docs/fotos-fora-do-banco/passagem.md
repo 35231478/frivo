@@ -18,11 +18,12 @@ Medida: `docs/fotos-fora-do-banco/medir.sql` (5 consultas só de leitura, para r
 
 | PR | O quê | Onde |
 |---|---|---|
-| 1 (branch `claude/fotos-galeria-miniatura`) | Galeria da OS: o navegador guarda as fotos (30 dias, `immutable`) em vez de `no-store`; a grade pede `?tam=mini` da foto do atendimento | `lib/arquivos/servidor.ts` (`respostaDoArquivo` aplica o cache também ao arquivo do banco; `CACHE_ARQUIVO_FIXO_SEGUNDOS`), `app/api/ordens/[id]/anexos/[anexoId]/route.ts`, `app/api/servicos-adicionais/fotos/[id]/route.ts`, `lib/os/galeria.ts` (campo `mini`), `lib/os/galeria-server.ts`, `components/os/os-fotos-anexos.tsx`, `components/os/ficha/atendimento-visita.tsx` |
+| 2 (branch `claude/fotos-novas-armazenamento`) | Foto NOVA do atendimento vai para o armazenamento (foto + miniatura); o banco guarda só a chave; sem armazenamento, segue no banco marcada pendente | `lib/execucao/acoes.ts` (`adicionarFoto` usa `guardarFotoAtendimento` + `criarComArquivo`); teste em `tests/unit/execucao-os-pg.test.ts` |
+| 1 (#655, publicado) | Galeria da OS: o navegador guarda as fotos (30 dias, `immutable`) em vez de `no-store`; a grade pede `?tam=mini` da foto do atendimento | `lib/arquivos/servidor.ts` (`respostaDoArquivo` aplica o cache também ao arquivo do banco; `CACHE_ARQUIVO_FIXO_SEGUNDOS`), `app/api/ordens/[id]/anexos/[anexoId]/route.ts`, `app/api/servicos-adicionais/fotos/[id]/route.ts`, `lib/os/galeria.ts` (campo `mini`), `lib/os/galeria-server.ts`, `components/os/os-fotos-anexos.tsx`, `components/os/ficha/atendimento-visita.tsx` |
 
 ## Falta (na ordem)
 
-1. **Fotos novas no armazenamento.**
+1. **Fotos novas no armazenamento.** FEITO para a foto do atendimento no PR 2. Falta o serviço adicional e a despesa de campo: as duas tabelas não têm `chave_arquivo`, então precisam de um SQL aditivo (colunas iguais às de `fotos_atendimento`) e de leitores que entendam a chave. Isso fica num PR próprio, depois do chat e do portal.
    - A foto do atendimento grava base64 no banco em `adicionarFoto` (`lib/execucao/acoes.ts`, por volta da linha 306: `url: v.arquivo.conteudo`).
      - Ligar `guardarFotoAtendimento` (`lib/arquivos/foto-atendimento.ts`): grava `chaveArquivo`, `chaveMiniatura` e `tamanho`, e deixa `url` vazio.
      - Se o armazenamento estiver desligado (sem `BLOB_READ_WRITE_TOKEN`), segue no banco como hoje.
