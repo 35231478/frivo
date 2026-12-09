@@ -157,10 +157,10 @@ const USUARIO = { id: "uT", nome: "João Silva", email: "joao@clima.com", empres
 const esperar = async (n = 8) => { for (let i = 0; i < n; i++) await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
 /**
  * Espera a TELA chegar ao estado pedido (a condição), deixando o React, o banco do aparelho e o motor andarem entre
- * uma olhada e outra. O limite é de relógio de verdade (o Date do teste está parado no meio-dia), bem abaixo do prazo
- * do teste: antes eram 150 voltas, que num shard carregado do CI acabavam em ~1 s, antes de a rodada do motor fechar.
+ * uma olhada e outra. O limite é de relógio de verdade (o Date do teste está parado no meio-dia), não um número de
+ * voltas (eram 150, ~1 s num shard carregado do CI); curto o bastante para um teste quebrado falhar logo, sem segurar o shard.
  */
-const PRAZO_ESPERA_MS = 10_000;
+const PRAZO_ESPERA_MS = 5_000;
 async function esperarAte(cond: () => boolean, msg = "condição") {
   const inicio = performance.now();
   while (performance.now() - inicio < PRAZO_ESPERA_MS) { if (cond()) return; await esperar(1); }
