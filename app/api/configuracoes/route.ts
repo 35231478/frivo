@@ -168,6 +168,9 @@ const configuracaoSchema = z.object({
       .min(1, "A tolerância vai de 1 a 1000%").max(1000, "A tolerância vai de 1 a 1000%").optional()
   ),
   controlarEstoqueVeiculo: z.boolean().optional(),
+  // Ficha da OS, parte 5 (etapa A conferir, lib/os/conferencia): quais OS passam pela conferência e se Faturar espera
+  conferenciaQuais: z.enum(["TODAS", "DESTAQUE"], { errorMap: () => ({ message: "Escolha quais OS passam pela conferência." }) }).optional(),
+  faturarEsperaConferencia: z.boolean().optional(),
   // A26: a conversa da OS entre as equipes (padrão ligada) e os dias, depois de concluída a OS, até ficar só para
   // leitura (padrão 30; 0 = nunca fecha)
   conversaOsAtiva: z.boolean().optional(),
@@ -221,6 +224,7 @@ export async function PUT(req: NextRequest) {
     // Checklist obrigatório no app: rota própria (/api/checklist-diario/config)
     checklistDiarioAtivo: _cdA, checklistDiarioDias: _cdD, checklistDiarioTemplateId: _cdT, checklistDiarioTodos: _cdTo, checklistDiarioTecnicos: _cdTe,
     checklistDiarioDesde: _cdDesde, // QA-56: o dia em que a regra foi ligada é do sistema
+    conferenciaDesde: _confDesde, // Parte 5 (etapa A conferir): a hora em que a conferência passou a valer é do sistema
     // Implantação ("não se aplica / fazer depois"): rota própria (/api/implantacao/etapas); a tela geral não sobrescreve
     implantacaoDispensadas: _impl,
     // Categorias das despesas de campo: rota própria (/api/despesas-campo/categorias); a tela geral não sobrescreve
@@ -235,12 +239,16 @@ export async function PUT(req: NextRequest) {
     comissaoVencimentoTipo: _comVencTipo, comissaoVencimentoDia: _comVencDia,
     // COM-1.2 — "Renovação também gera": também da rota própria (/api/comissoes)
     comissaoRenovacaoGera: _comRenov,
+    // Boleto — multa e juros da empresa: rota própria (/api/configuracoes/boleto); a tela geral não sobrescreve
+    boletoMultaPercentual: _bolMulta, boletoJurosMesPercentual: _bolJuros,
     // Leva J — "Mostrar especialidades do técnico": rota própria (/api/configuracoes/impressao-os); a tela geral não sobrescreve
     mostrarEspecialidadesTecnico: _espTec,
     // R4: o padrão da higienização no relatório da atividade: rota própria (/api/configuracoes/impressao-os); a tela geral não sobrescreve
     relatorioHigienizacao: _relHig,
     // Anotações 01/12 (D) — renovação da ART: rota própria (/api/arts/config); a tela geral não sobrescreve
     artRenovacaoAuto: _artAuto, artAvisoDias: _artAviso, artLembreteDias: _artLembrete, artEmailEscritorio: _artEmail,
+    // Proposta 5.4 (CT-03) — dias de aviso do fim da vigência do contrato: rota própria (/api/configuracoes/contratos)
+    contratoAvisoDias: _contratoAvisoDias,
     // Anotações 02/12 — tela inicial da empresa: rota própria (/api/configuracoes/tela-inicial); a tela geral não sobrescreve
     telaInicialEscritorio: _inicioEscritorio, telaInicialCampo: _inicioCampo,
     // Leva 05/12 (R2) — envio do relatório ao cliente: rota própria (/api/configuracoes/envio-relatorio); a tela geral não sobrescreve
@@ -250,8 +258,14 @@ export async function PUT(req: NextRequest) {
     ocorrenciasLembreteOrcarDias: _ocLemOrcar, ocorrenciasLembreteEnviadoDias: _ocLemEnv, ocorrenciasLembreteAprovadoDias: _ocLemAprov,
     ocorrenciasLembreteRecusadoDias: _ocLemRecus, ocorrenciasComissaoIndicacao: _ocComissao,
     ocorrenciasPortalAtencao: _ocPortalAtencao, ocorrenciasPortalReclamacao: _ocPortalReclamacao,
+    // GER-05 — prazos de aviso (garantia, fora da faixa, garantia da obra): rota própria (/api/configuracoes/prazos-aviso)
+    garantiaEquipamentoAvisoDias: _prazoGarEq, foraDaFaixaDias: _prazoFaixa, garantiaObraAvisoDias: _prazoGarObra,
     // A16 — regras do tipo do equipamento no cadastro em campo: rota própria (/api/configuracoes/tipo-equipamento); a tela geral não sobrescreve
     appTipoEquipamentoRegras: _tipoEqRegras,
+    // PR 6 (VE-18): os dias de aviso do veículo têm rota própria (/api/configuracoes/veiculos); a tela geral não sobrescreve
+    veiculoAvisoDias: _veiculoAvisoDias,
+    // Agenda (Edione, 07/12): a hora padrão do agendamento tem rota própria (/api/configuracoes/agenda); a tela geral não sobrescreve
+    agendaHoraPadrao: _agendaHora,
     ...entrada
   } = semCampoMorto(body);
   const parsed = configuracaoSchema.safeParse(entrada);
@@ -260,8 +274,16 @@ export async function PUT(req: NextRequest) {
     const msg = campos.issAliquota?.[0] ?? campos.orcamentoValidadeDias?.[0] ?? campos.pedidoClienteDiasAlerta?.[0] ?? campos.orcamentoPendenciaDias?.[0] ?? campos.pedidoLembretesDias?.[0] ?? campos.orcamentoNaoIncluso?.[0] ?? campos.preventivaToleranciaDias?.[0] ?? campos.materiaisToleranciaPct?.[0];
     return erroDeValidacao(parsed.error, msg ?? "Dados inválidos");
   }
-  const dados = parsed.data;
+  const dados: typeof parsed.data & { conferenciaDesde?: Date } = parsed.data;
   delete dados.orcamentoMostrarValoresMateriais;
+  // Parte 5: ligar a conferência, ou passar a conferir TODAS, recomeça a fila a partir de agora (as OS concluídas antes
+  // não entram de uma vez); desligar e religar não traz de volta as antigas
+  if (dados.conferirMateriais !== undefined || dados.conferenciaQuais !== undefined) {
+    const antes = await prisma.configuracao.findUnique({ where: { empresaId }, select: { conferirMateriais: true, conferenciaQuais: true } });
+    const ligou = dados.conferirMateriais === true && antes?.conferirMateriais === false;
+    const passouParaTodas = dados.conferenciaQuais === "TODAS" && !!antes && antes.conferenciaQuais !== "TODAS";
+    if (ligou || passouParaTodas) dados.conferenciaDesde = new Date();
+  }
 
   const config = await prisma.configuracao.upsert({
     where: { empresaId },

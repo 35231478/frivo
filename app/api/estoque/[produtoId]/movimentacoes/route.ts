@@ -10,8 +10,8 @@ type Params = { params: Promise<{ produtoId: string }> };
  * POST /api/estoque/:produtoId/movimentacoes — lançamento manual:
  *   { operacao: "ENTRADA", quantidade, custoUnitario?, observacao? }
  *   { operacao: "SAIDA", quantidade, observacao }        (perda/uso avulso; motivo obrigatório; origem "ajuste manual")
- *   { operacao: "AJUSTE", novoSaldo, observacao }        (motivo obrigatório)
- *   { operacao: "INVENTARIO", contagem, observacao? }
+ *   { operacao: "AJUSTE", novoSaldo, observacao }        (motivo obrigatório; também o saldo contado na prateleira)
+ * ES-5: o Inventário manual virou o Ajuste. A contagem de vários produtos segue em Estoque › Contagens.
  * Grava o lançamento e o saldo juntos. Saldo negativo não bloqueia: volta em `aviso`.
  * Empresa e usuário vêm da sessão (o corpo não aceita outros campos).
  */

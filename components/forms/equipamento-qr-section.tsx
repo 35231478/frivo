@@ -4,10 +4,20 @@ import { useEffect, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { FormSection } from "@/components/ui/form-field";
-import { QrCode, Download, Unlink, Plus, Link2 } from "lucide-react";
+import { QrCode, Download, Unlink, Plus, Link2, Printer } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 
 type QrRef = { id: string; codigo: string };
+
+/** O que a pessoa pode fazer com o QR (cada um só aparece com a permissão; as rotas recusam de qualquer jeito) */
+export interface PodeQr {
+  /** gerar ou vincular uma etiqueta livre: Equipamentos › editar ou criar */
+  podeVincular?: boolean;
+  /** desvincular: Equipamentos › editar */
+  podeDesvincular?: boolean;
+  /** imprimir a etiqueta: QR Codes › visualizar */
+  podeImprimir?: boolean;
+}
 
 /** O erro que a rota devolveu ({ erro }) ou o texto de reserva (resposta sem JSON não derruba a tela) */
 async function erroDa(res: Response, reserva: string): Promise<string> {
@@ -16,12 +26,14 @@ async function erroDa(res: Response, reserva: string): Promise<string> {
 }
 
 /**
- * Aba QR Code da edição do equipamento: gerar, vincular uma etiqueta livre ou desvincular. A tela só
- * abre para quem tem Equipamentos › editar (a rota recusa de qualquer jeito). Toda gravação avisa
- * (toast); desvincular pede confirmação; recusada pelo servidor, a aba fica como está.
+ * O QR do equipamento num lugar só (EQP-01): ver, imprimir a etiqueta, baixar, gerar, vincular uma etiqueta livre ou
+ * desvincular. Usado na aba QR Code da edição e no botão "QR Code" da ficha (components/equipamentos/qr-botao).
+ * Toda gravação avisa (toast) e chama `onMudou`; desvincular pede confirmação; recusada pelo servidor, fica como está.
  */
 
-export function EquipamentoQrSection({ equipamentoId, qrInicial }: { equipamentoId: string; qrInicial: QrRef | null }) {
+export function EquipamentoQrSection({
+  equipamentoId, qrInicial, podeVincular = true, podeDesvincular = true, podeImprimir = false, semMoldura = false, onMudou,
+}: { equipamentoId: string; qrInicial: QrRef | null; semMoldura?: boolean; onMudou?: () => void } & PodeQr) {
   const [qr, setQr] = useState<QrRef | null>(qrInicial);
   const [imagem, setImagem] = useState("");
   const [urlPublica, setUrlPublica] = useState("");
@@ -47,12 +59,12 @@ export function EquipamentoQrSection({ equipamentoId, qrInicial }: { equipamento
 
   // Carrega QR Codes não vinculados para o select "vincular existente"
   useEffect(() => {
-    if (qr) return;
+    if (qr || !podeVincular) return;
     fetch("/api/qrcodes?vinculado=false")
       .then((r) => r.json())
       .then((lista) => setDisponiveis(lista.map((q: any) => ({ id: q.id, codigo: q.codigo }))))
       .catch(() => {});
-  }, [qr]);
+  }, [qr, podeVincular]);
 
   async function gerar() {
     setErro(""); setCarregando(true);
@@ -64,6 +76,7 @@ export function EquipamentoQrSection({ equipamentoId, qrInicial }: { equipamento
       const d = await res.json();
       setQr({ id: d.id, codigo: d.codigo });
       toast(`QR Code ${d.codigo} gerado.`);
+      onMudou?.();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }
 
@@ -78,6 +91,7 @@ export function EquipamentoQrSection({ equipamentoId, qrInicial }: { equipamento
       const d = await res.json();
       setQr({ id: d.id, codigo: d.codigo });
       toast(`QR Code ${d.codigo} vinculado.`);
+      onMudou?.();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }
 
@@ -94,6 +108,7 @@ export function EquipamentoQrSection({ equipamentoId, qrInicial }: { equipamento
       if (!res.ok) { setErro(await erroDa(res, "Não foi possível desvincular o QR Code.")); return; }
       toast(`Etiqueta ${qr.codigo} desvinculada.`);
       setQr(null); setImagem(""); setUrlPublica(""); setSelecionado("");
+      onMudou?.();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }
 
@@ -105,8 +120,8 @@ export function EquipamentoQrSection({ equipamentoId, qrInicial }: { equipamento
     a.click();
   }
 
-  return (
-    <FormSection title="QR Code">
+  const corpo = (
+    <>
       {erro && <div role="alert" data-erro-qr className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-2.5 mb-3">{erro}</div>}
 
       {qr ? (
@@ -126,19 +141,27 @@ export function EquipamentoQrSection({ equipamentoId, qrInicial }: { equipamento
               ) : <span className="text-sm text-ink-subtle">—</span>}
             </div>
             <div className="flex flex-wrap gap-2 pt-1">
-              <Button type="button" variant="secondary" size="sm" onClick={baixar} disabled={!imagem}>
+              {podeImprimir && (
+                <a href={`/qrcodes/imprimir?ids=${qr.id}`} target="_blank" rel="noreferrer" data-imprimir-qr
+                  className="btn-secondary inline-flex items-center gap-1.5 text-sm px-3 py-1.5">
+                  <Printer className="w-3.5 h-3.5" aria-hidden /> Imprimir etiqueta
+                </a>
+              )}
+              <Button type="button" variant="secondary" size="sm" onClick={baixar} disabled={!imagem} data-baixar-qr>
                 <Download className="w-3.5 h-3.5" /> Baixar QR Code
               </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={desvincular} loading={carregando} className="text-atrasado" data-desvincular-qr>
-                <Unlink className="w-3.5 h-3.5" /> Desvincular
-              </Button>
+              {podeDesvincular && (
+                <Button type="button" variant="ghost" size="sm" onClick={desvincular} loading={carregando} className="text-atrasado" data-desvincular-qr>
+                  <Unlink className="w-3.5 h-3.5" /> Desvincular
+                </Button>
+              )}
             </div>
           </div>
         </div>
       ) : (
         <div className="space-y-4">
           <p className="text-sm text-ink-muted">Este equipamento ainda não tem QR Code.</p>
-          <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
+          {podeVincular && <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
             <Button type="button" onClick={gerar} loading={carregando} data-gerar-qr>
               <Plus className="w-4 h-4" /> Gerar QR Code
             </Button>
@@ -151,9 +174,10 @@ export function EquipamentoQrSection({ equipamentoId, qrInicial }: { equipamento
                 <Link2 className="w-4 h-4" /> Vincular
               </Button>
             </div>
-          </div>
+          </div>}
         </div>
       )}
-    </FormSection>
+    </>
   );
+  return semMoldura ? <div data-qr-equipamento-corpo>{corpo}</div> : <FormSection title="QR Code">{corpo}</FormSection>;
 }

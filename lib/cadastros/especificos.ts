@@ -20,6 +20,8 @@ import { kitMaterialComNome, montarItensKit, montarMateriaisServico } from "@/li
 import { montarMaterialEquipamento } from "@/lib/execucao/material-padrao";
 import { materiaisAoConcluirPadrao } from "@/lib/tecnico/materiais-concluir";
 import { ultimosCustos } from "@/lib/estoque/custo";
+import { bancoDoCodigo } from "@/lib/financeiro/bancos";
+import { dadosDasContas } from "@/lib/financeiro/contas-bancarias-server";
 
 /**
  * Regras ESPECÍFICAS de alguns cadastros padronizados (perfis de acesso, modelos de encargos,
@@ -609,11 +611,36 @@ async function contaBancariaComNome(empresaId: string, nome: string, exceto?: st
 const msgContaBancaria = (c: { nome: string; ativo: boolean }) =>
   `Já existe a conta bancária “${c.nome}”${c.ativo ? "" : " (inativa — reative-a em vez de cadastrar de novo)"}.`;
 
+/**
+ * O que vai para o banco: o nome do banco sai da lista pelo código (sem código, fica o texto que veio); a data do
+ * saldo inicial vira data. Só o que veio nos dados (edição parcial).
+ */
+function dadosContaBancaria(dados: Record<string, unknown>): Record<string, unknown> {
+  const d = { ...dados };
+  if (d.codigoBanco !== undefined) {
+    const b = bancoDoCodigo(d.codigoBanco as string | null);
+    d.banco = b ? b.nome : d.banco === undefined ? null : d.banco;
+  }
+  if (typeof d.saldoInicialEm === "string") d.saldoInicialEm = new Date(`${d.saldoInicialEm}T00:00:00.000Z`);
+  return d;
+}
+
+/** Uma conta padrão por empresa: marcar esta desmarca as outras (na mesma transação) */
+async function gravarContaBancaria(empresaId: string, id: string | null, data: Record<string, unknown>) {
+  return prisma.$transaction(async (tx) => {
+    const item = id
+      ? await tx.contaBancaria.update({ where: { id }, data })
+      : await tx.contaBancaria.create({ data: { ...(data as { nome: string }), empresaId, ativo: true } });
+    if (data.padrao === true) await tx.contaBancaria.updateMany({ where: { empresaId, padrao: true, id: { not: item.id } }, data: { padrao: false } });
+    return item;
+  });
+}
+
 const contasBancarias: RegrasCadastro = {
   async criar(dados, ator) {
     const dup = await contaBancariaComNome(ator.empresaId, String(dados.nome));
     if (dup) return falha(409, msgContaBancaria(dup), "nome");
-    const item = await prisma.contaBancaria.create({ data: { ...(dados as { nome: string }), empresaId: ator.empresaId, ativo: true } });
+    const item = await gravarContaBancaria(ator.empresaId, null, dadosContaBancaria(dados));
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
@@ -621,15 +648,27 @@ const contasBancarias: RegrasCadastro = {
       const dup = await contaBancariaComNome(ator.empresaId, dados.nome, existente.id);
       if (dup) return falha(409, msgContaBancaria(dup), "nome");
     }
-    const item = await prisma.contaBancaria.update({ where: { id: existente.id }, data: dados as { nome?: string } });
+    if (dados.padrao === true && existente.ativo === false) return falha(400, "Conta inativa não pode ser a padrão: reative antes.", "padrao");
+    const item = await gravarContaBancaria(ator.empresaId, existente.id, dadosContaBancaria(dados));
     return { ok: true, item };
+  },
+  // Saldo, movimento e situação do boleto de cada linha (lib/financeiro/contas-bancarias-server.ts)
+  async enriquecer(itens, empresaId) {
+    const dados = await dadosDasContas(empresaId, itens as unknown as { id: string; saldoInicial: unknown; saldoInicialEm: Date | null }[]);
+    return itens.map((i) => ({ ...i, ...dados.get(i.id as string) }));
+  },
+  // O boleto ligado cai nesta conta: inativar só depois de desligar "Emite boleto"
+  async bloqueioAtivo(c, ativo, ator) {
+    if (ativo) return null;
+    const integ = await prisma.integracaoInter.count({ where: { empresaId: ator.empresaId, contaBancariaId: c.id } });
+    return integ ? "O boleto cai nesta conta: desligue “Emite boleto” antes de inativar." : null;
   },
   async impacto(c, empresaId) {
     const abertas = await prisma.contaReceber.count({ where: { empresaId, contaBancariaId: c.id, excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] } } });
-    return {
-      usos: [{ rotulo: pl(abertas, "conta a receber em aberto", "contas a receber em aberto"), total: abertas }],
-      avisos: abertas ? [`Está em ${pl(abertas, "conta a receber em aberto", "contas a receber em aberto")}: seguem com esta conta (como “inativa”); só sai das próximas.`] : [],
-    };
+    const avisos: string[] = [];
+    if (abertas) avisos.push(`Está em ${pl(abertas, "conta a receber em aberto", "contas a receber em aberto")}: seguem com esta conta (como “inativa”); só sai das próximas.`);
+    if (c.padrao) avisos.push("É a conta padrão: as cobranças novas passam a vir sem conta marcada até outra virar padrão.");
+    return { usos: [{ rotulo: pl(abertas, "conta a receber em aberto", "contas a receber em aberto"), total: abertas }], avisos };
   },
 };
 

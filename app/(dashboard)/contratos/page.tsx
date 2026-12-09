@@ -7,8 +7,10 @@ import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
 import { whereContratos } from "@/lib/listas/filtros";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContratosListaClient } from "@/components/contratos/contratos-lista-client";
-import { hojeDiaCivil } from "@/lib/fuso";
-import { condContratoAtivo, condContratoVencido, contratoVencido } from "@/lib/contratos/vigencia";
+import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
+import { condContratoAtivo, condContratoVencendo, condContratoVencido, contratoVencido } from "@/lib/contratos/vigencia";
+import { situacaoDaVigencia } from "@/lib/contratos/renovacao";
+import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 
 export const metadata: Metadata = { title: "Contratos" };
 
@@ -35,11 +37,13 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
   // Vigência é dia civil: vence depois do último dia, no calendário de Brasília
   const agora = new Date();
   const hoje = hojeDiaCivil(agora);
-  const em30 = hojeDiaCivil(agora, 30);
+  // Proposta 5.4 (CT-03): "vencendo" nos dias de aviso da empresa (Configurações; padrão de fábrica 60)
+  const diasAviso = await diasAvisoContratoDaEmpresa(empresaId);
+  const hojeChave = chaveDiaCivil(hoje);
   const sort = sp.sort && SORT_MAP[sp.sort] ? sp.sort : "dataInicio";
   const dir: "asc" | "desc" = sp.dir === "asc" ? "asc" : "desc";
 
-  const where = whereContratos(empresaId, sp, agora);
+  const where = whereContratos(empresaId, sp, agora, diasAviso);
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
   const total = await prisma.contrato.count({ where });
   const pagina = paginaValida(paginaPedida, porPagina, total);
@@ -58,7 +62,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
     // D14: ativos = Ativo e Em renovação; vencido = ativo com o fim antes de hoje (lib/contratos/vigencia)
     prisma.contrato.count({ where: { empresaId, ...condContratoAtivo() } }),
     prisma.contrato.groupBy({ by: ["periodicidade"], where: { empresaId, ...condContratoAtivo() }, _sum: { valorMensal: true } }),
-    prisma.contrato.count({ where: { empresaId, status: "ATIVO", dataFim: { gte: hoje, lte: em30 } } }),
+    prisma.contrato.count({ where: { empresaId, ...condContratoVencendo(diasAviso, agora) } }),
     prisma.contrato.count({ where: { empresaId, ...condContratoVencido(agora) } }),
     prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
   ]);
@@ -71,7 +75,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
   const view = contratos.map((c) => {
     const fim = c.dataFim;
     const vencido = contratoVencido(c, agora);
-    const vencendo = !!fim && fim >= hoje && fim <= em30 && c.status === "ATIVO";
+    const vencendo = c.status === "ATIVO" && situacaoDaVigencia(fim ? chaveDiaCivil(fim) : null, diasAviso, hojeChave) === "vencendo";
     return {
       id: c.id,
       numero: c.numero,
@@ -97,7 +101,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       pagina={pagina}
       porPagina={porPagina}
       somaMensalFiltrada={porMes(agregadoFiltrado)}
-      resumo={{ ativos, valorMensalTotal: valorMensalAtivos, valorAnualTotal: valorMensalAtivos * 12, vencendo, vencidos }}
+      resumo={{ ativos, valorMensalTotal: valorMensalAtivos, valorAnualTotal: valorMensalAtivos * 12, vencendo, vencidos, diasAviso }}
       opcoesClientes={clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome }))}
     />
     <BarraAcoesMassa />

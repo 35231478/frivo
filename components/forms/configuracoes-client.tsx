@@ -18,6 +18,7 @@ import { PhoneInput } from "@/components/ui/phone-input";
 import { EnderecoAutocomplete, type EnderecoSelecionado } from "@/components/ui/endereco-autocomplete";
 import { MapaEndereco } from "@/components/ui/mapa-endereco";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
+import { QUAIS_CONFERIR, ROTULO_QUAIS_CONFERIR } from "@/lib/os/conferencia";
 import type { Empresa, Configuracao } from "@prisma/client";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { formatarCnae } from "@/lib/nfse/servico";
@@ -421,9 +422,25 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         {/* A17: a conferência do material do campo e o estoque do veículo */}
         <ToggleGroup title="Materiais do campo e estoque do veículo">
           <div data-cfg-conferir-materiais>
-            <ToggleSwitch label="Conferir materiais das OS concluídas" dica="Ligado: a fila Operacional › Conferir materiais mostra as OS concluídas com material lançado em campo (ou sem material num tipo que usa), com os destaques, para aprovar ou corrigir. Desligado: a fila some do menu."
+            <ToggleSwitch label="Conferir materiais das OS concluídas" dica="Ligado: a OS concluída passa pela conferência de quem tem a permissão Conferir materiais antes de ser faturada (a etapa Conferida na trilha da OS e a fila Operacional › Conferir materiais, com os destaques, para aprovar ou corrigir). Desligado: a OS concluída vai direto para faturar e a fila some do menu."
               checked={cfg.conferirMateriais} onChange={() => toggleCfg("conferirMateriais")} />
           </div>
+          {/* Ficha da OS, parte 5 (lib/os/conferencia): quais OS passam pela conferência e se o Faturar espera */}
+          {cfg.conferirMateriais && (
+            <FormField label="Quais OS passam pela conferência" name="conferenciaQuais" className="max-w-md"
+              dica="Todas: toda OS concluída com algo a cobrar (itens, material do campo ou adicional a cobrar) entra na fila, a partir de quando esta opção foi escolhida, mais as com destaque. Só com destaque: só as com material fora do previsto, sem material num tipo que usa ou estoque negativo.">
+              <Select value={cfg.conferenciaQuais ?? "TODAS"} data-campo="conferenciaQuais"
+                onChange={(e) => setCfg((c) => ({ ...c, conferenciaQuais: e.target.value }))}>
+                {QUAIS_CONFERIR.map((q) => <option key={q} value={q}>{ROTULO_QUAIS_CONFERIR[q]}</option>)}
+              </Select>
+            </FormField>
+          )}
+          {cfg.conferirMateriais && (
+            <div data-cfg-faturar-espera-conferencia>
+              <ToggleSwitch label="Faturar espera a conferência" dica="Ligado: Faturar e Gerar medição só ficam liberados depois que a OS é conferida (o servidor recusa antes). Desligado: dá para faturar e conferir depois."
+                checked={cfg.faturarEsperaConferencia ?? true} onChange={() => toggleCfg("faturarEsperaConferencia")} />
+            </div>
+          )}
           {cfg.conferirMateriais && (
             <FormField label="Destacar quando o lançado passar do previsto em (%)" name="materiaisToleranciaPct" className="max-w-xs"
               dica="O previsto vem do material do serviço (por OS ou por equipamento). Ex.: 50 = destaca o lançado 50% acima ou abaixo do previsto.">
