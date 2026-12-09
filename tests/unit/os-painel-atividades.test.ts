@@ -76,7 +76,7 @@ describe("resumoDoPainel", () => {
 describe("o destino dos links e o atendimento", () => {
   it("o id do atendimento (o antigo painel) é 'atividades'; 'atividades' e 'formularios' levam a ele", () => {
     expect(PAINEL_ATIVIDADES).toBe("atividades");
-    expect(destinoDoLink("atividades")).toEqual({ secao: null, painel: true });
-    expect(destinoDoLink("formularios")).toEqual({ secao: null, painel: true });
+    expect(destinoDoLink("atividades")).toEqual({ secao: null, painel: true, gaveta: null });
+    expect(destinoDoLink("formularios")).toEqual({ secao: null, painel: true, gaveta: null });
   });
 });
