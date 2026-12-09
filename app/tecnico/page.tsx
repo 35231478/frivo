@@ -17,6 +17,8 @@ import { resumoPorteiro } from "@/lib/checklist-diario/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 import { situacaoPrimeiroAcesso } from "@/lib/tecnico/primeiro-acesso-server";
+import { configDoPerfil, permissaoEquipamento } from "@/lib/tecnico/permissao-equipamento";
+import { configDaLocalizacao } from "@/lib/tecnico/localizacao-modo";
 
 export const metadata: Metadata = { title: "Meu dia" };
 
@@ -72,6 +74,8 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
   ]);
   // Foto de perfil: a de "Meus dados"; sem ela, a do cadastro do colaborador; sem nenhuma, o app mostra as iniciais
   const avatar = db?.avatar || colaborador?.avatar || null;
+  // P-05: o equipamento em campo segue a permissão do perfil (a configuração da empresa decide se o app oferece)
+  const permEquip = permissaoEquipamento(u.permissoes, u.role);
   return (
     <AuthSessionProvider session={session}>
       {/* Fora do layout do painel: as permissões da tela (ex.: "concluir sem equipamento") vêm daqui */}
@@ -80,13 +84,18 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
             dados da página quando o acesso muda — conceder ou retirar permissão vale sem sair e entrar */}
         <SincronizarAcesso mudou={u.acessoMudou === true} />
         <AppTecnico
-          config={comMapa ? configApp : { ...configApp, rastrearLocalizacao: false }}
+          // P-01: as chaves da localização do jeito da escolha (Não usar / Só na chegada / Acompanhar no mapa): rastrear
+          // só com o Mapa, como antes, e o "exigir" só no Acompanhar (lib/tecnico/localizacao-modo).
+          // P-05: a correção do cadastro já no modo efetivo do perfil (sem Equipamentos › Editar, só sugere)
+          config={configDoPerfil(configDaLocalizacao(configApp, comMapa), permEquip)}
           porteiro={porteiro}
           primeiroAcesso={primeiroAcesso}
           usuario={{
             id: u.id, nome: u.name ?? "", email: u.email ?? "", empresaNome: u.empresaNome ?? "",
             podeGravar: pode(u.permissoes, "ordens", "editar", u.role) || pode(u.permissoes, "ordens", "concluir", u.role),
             avatar, desempenho: noDesempenho, qrcodes, conversa, estoque,
+            // P-05: o cadastro em campo é de quem tem Equipamentos › Criar (sem ela, some do app)
+            podeCadastrarEquipamento: permEquip.criar,
             // g4-02: o app compara com a do Meu dia; configuração mudada no escritório = a página vem de novo
             configVersao: versaoConfigApp(configApp),
           }}

@@ -163,7 +163,7 @@ describe.skipIf(!URL_PG)("varredura Ordens: foto, Tipo de OS, equipe e conferên
     expect(await conferencia.osPendentesConferencia("e1", ADMIN)).toEqual(["osO"]);
   });
 
-  it("contador do painel de Pendências: o mesmo número, só para quem confere", async () => {
+  it("contador do painel de Pendências e do sino (parte 5c): o mesmo número, só para quem confere, fora do número vermelho", async () => {
     const servidor = await import("@/lib/alertas/sino-server");
     const sino = await import("@/lib/alertas/sino");
     const contar = (q: typeof ADMIN) => servidor.contarSino({
@@ -171,15 +171,19 @@ describe.skipIf(!URL_PG)("varredura Ordens: foto, Tipo de OS, equipe e conferên
       filtroTecnico: {}, quem: q, agora: AGORA, painel: true,
     });
     const admin = await contar(ADMIN);
-    expect(admin.foraDoNumero).toMatchObject({ materiaisAConferir: 1, materialAConferirOsId: "osO" });
+    // parte 5c: a fila sai do "só o painel" e vai também para o sino
+    expect(admin).toMatchObject({ materiaisAConferir: 1, materialAConferirOsId: "osO" });
     const { painelDePendencias } = await import("@/lib/alertas/pendencias");
     const item = painelDePendencias(admin as never, sino.escopoDoSino({ permissoes: ADMIN.permissoes, role: "ADMIN", restrito: false }))
       .flatMap((a) => a.itens).find((i) => i.id === "conferenciaMateriais");
-    expect(item).toMatchObject({ rotulo: "Materiais a conferir", valor: 1, href: "/ordens/osO?aba=materiais" });
-    // o sino (sem o painel) não conta: fica fora do número
-    expect((await servidor.contarSino({ empresaId: "e1", usuarioId: "uA", escopo: sino.escopoDoSino({ permissoes: ADMIN.permissoes, role: "ADMIN", restrito: false }), filtroTecnico: {}, quem: ADMIN, agora: AGORA })).foraDoNumero)
-      .toMatchObject({ materiaisAConferir: 0 });
-    expect((await contar(SO_VE)).foraDoNumero).toMatchObject({ materiaisAConferir: 0 });
+    // uma OS só: abre com o painel Conferir aberto
+    expect(item).toMatchObject({ rotulo: "OS a conferir", valor: 1, href: "/ordens/osO?conferir=1" });
+    // o sino (sem o painel) também recebe a fila, mas o número vermelho não muda por ela
+    const doSino = await servidor.contarSino({ empresaId: "e1", usuarioId: "uA", escopo: sino.escopoDoSino({ permissoes: ADMIN.permissoes, role: "ADMIN", restrito: false }), filtroTecnico: {}, quem: ADMIN, agora: AGORA });
+    expect(doSino).toMatchObject({ materiaisAConferir: 1 });
+    const { totalDoSino } = await import("@/lib/alertas/lidos");
+    expect(doSino.total).toBe(totalDoSino({ ...doSino, materiaisAConferir: 0 }));
+    expect(await contar(SO_VE)).toMatchObject({ materiaisAConferir: 0 });
   });
 
   it("a rota do aviso na OS: a situação e se a pessoa aprova", async () => {
@@ -191,10 +195,17 @@ describe.skipIf(!URL_PG)("varredura Ordens: foto, Tipo de OS, equipe e conferên
     sessao.atual = { user: { id: "uA", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais() } };
     const o = await chamar("osO");
     expect(o.status).toBe(200);
-    expect(o.json).toMatchObject({ conferencia: { situacao: "pendente", item: { id: "osO" } }, podeAprovar: true });
+    // parte 5c: osO é a única pendente, sem próxima
+    expect(o.json).toMatchObject({ conferencia: { situacao: "pendente", item: { id: "osO" } }, podeAprovar: true, proxima: null });
+    // com osM de volta a conferir: "Aprovar e abrir a próxima" leva a ela; a conferida (osM) não conta
+    await prisma.ordemServico.update({ where: { id: "osM" }, data: { materiaisConferidosEm: null, materiaisConferidosPorId: null } });
+    expect((await chamar("osO")).json.proxima).toEqual({ id: "osM", restantes: 1 });
+    expect((await chamar("osM")).json.proxima).toEqual({ id: "osO", restantes: 1 });
     expect((await chamar("osX")).json.conferencia).toBeNull();
     sessao.atual = { user: { id: "uV", empresaId: "e1", role: "OPERADOR", permissoes: SO_VE.permissoes } };
-    expect((await chamar("osO")).json.podeAprovar).toBe(false);
+    // quem não aprova não recebe a próxima
+    expect((await chamar("osO")).json).toMatchObject({ podeAprovar: false, proxima: null });
+    await prisma.ordemServico.update({ where: { id: "osM" }, data: { materiaisConferidosEm: AGORA, materiaisConferidosPorId: "uA" } });
   });
 
   it("desligada na empresa: nem fila, nem filtro, nem aviso, nem contador", async () => {

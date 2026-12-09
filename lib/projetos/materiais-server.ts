@@ -50,10 +50,30 @@ async function osDaObraComEtapa(db: Db, empresaId: string, projetoId: string) {
  *  - solicitado / comprado: o pendente (pedido − vinculado à nota) dos pedidos abertos da obra;
  *  - recebido: os itens das notas lançadas ligados à obra, na unidade do produto (quantidade × fator).
  */
-export async function movimentosDaObra(db: Db, empresaId: string, projetoId: string): Promise<{ movimentos: MovimentoMaterial[]; pedidosAbertos: PedidoAbertoResumo[]; livres: ProdutoMaterial[] }> {
-  const os = await osDaObraComEtapa(db, empresaId, projetoId);
-  const etapaDaOs = new Map(os.map((o) => [o.id, o.etapaId ?? ""]));
-  const osIds = os.map((o) => o.id);
+export async function movimentosDaObra(db: Db, empresaId: string, projetoId: string): Promise<MovimentosDaObra> {
+  return (await movimentosDasObras(db, empresaId, [projetoId])).get(projetoId)!;
+}
+
+type MovimentosDaObra = { movimentos: MovimentoMaterial[]; pedidosAbertos: PedidoAbertoResumo[]; livres: ProdutoMaterial[] };
+
+/**
+ * V-01: os movimentos de várias obras com uma leitura de cada fonte (a lista de projetos e o Painel olham todas as obras
+ * de uma vez). As contas de cada obra são as mesmas de uma obra sozinha; uma OS ligada a duas obras conta nas duas.
+ */
+export async function movimentosDasObras(db: Db, empresaId: string, projetoIds: string[]): Promise<Map<string, MovimentosDaObra>> {
+  const vinculos = projetoIds.length ? await db.projetoOs.findMany({
+    where: { projetoId: { in: projetoIds }, empresaId, ordemServicoId: { not: null } },
+    select: { projetoId: true, ordemServicoId: true, etapaId: true },
+  }) : [];
+  /** Por obra: a etapa de cada OS dela */
+  const etapaDaOs = new Map(projetoIds.map((id) => [id, new Map<string, string>()]));
+  /** Por OS: as obras em que ela está */
+  const obrasDaOs = new Map<string, string[]>();
+  for (const v of vinculos) {
+    etapaDaOs.get(v.projetoId)!.set(v.ordemServicoId!, v.etapaId ?? "");
+    obrasDaOs.set(v.ordemServicoId!, [...new Set([...(obrasDaOs.get(v.ordemServicoId!) ?? []), v.projetoId])]);
+  }
+  const osIds = [...obrasDaOs.keys()];
   const [materiais, campo, pedidos, recebidos] = await Promise.all([
     osIds.length ? db.osMaterial.findMany({
       where: { ordemServicoId: { in: osIds }, produtoId: { not: null } },
@@ -63,61 +83,97 @@ export async function movimentosDaObra(db: Db, empresaId: string, projetoId: str
       where: { empresaId, ordemServicoId: { in: osIds }, removidoEm: null, osMaterialId: null },
       select: { ordemServicoId: true, produtoId: true, descricao: true, unidade: true, quantidade: true },
     }) : Promise.resolve([]),
-    db.pedidoCompraInterno.findMany({
-      where: { empresaId, projetoId }, orderBy: { criadoEm: "desc" },
-      select: { id: true, numero: true, status: true, itens: { select: { produtoId: true, quantidade: true, vinculos: { select: { quantidade: true } } } } },
-    }),
-    db.notaCompraItem.findMany({
-      where: { projetoId, produtoId: { not: null }, nota: { empresaId, status: "LANCADA" } },
-      select: { produtoId: true, quantidade: true, fatorConversao: true },
-    }),
+    projetoIds.length ? db.pedidoCompraInterno.findMany({
+      where: { empresaId, projetoId: { in: projetoIds } }, orderBy: { criadoEm: "desc" },
+      select: { id: true, numero: true, status: true, projetoId: true, itens: { select: { produtoId: true, quantidade: true, vinculos: { select: { quantidade: true } } } } },
+    }) : Promise.resolve([]),
+    projetoIds.length ? db.notaCompraItem.findMany({
+      where: { projetoId: { in: projetoIds }, produtoId: { not: null }, nota: { empresaId, status: "LANCADA" } },
+      select: { projetoId: true, produtoId: true, quantidade: true, fatorConversao: true },
+    }) : Promise.resolve([]),
   ]);
-  const por = new Map<string, MovimentoMaterial>();
-  const de = (id: string) => { let m = por.get(id); if (!m) { m = { produtoId: id, reservado: 0, solicitado: 0, comprado: 0, recebido: 0, usado: {} }; por.set(id, m); } return m; };
-  const somarUsado = (m: MovimentoMaterial, osId: string, q: number) => { const k = etapaDaOs.get(osId) ?? ""; m.usado![k] = arred((m.usado![k] ?? 0) + q); };
-  for (const x of materiais) {
-    const m = de(x.produtoId!);
-    if (x.estadoSeparacao === "SEPARADO" || x.estadoSeparacao === "CONSUMIDO") {
-      m.reservado = arred(m.reservado! + Math.max(0, Number(x.quantidadeSeparada) - Number(x.quantidadeConsumida) - Number(x.quantidadeDevolvida)));
+
+  const resultado = new Map<string, MovimentosDaObra>();
+  for (const projetoId of projetoIds) {
+    const etapas = etapaDaOs.get(projetoId)!;
+    const daObra = (osId: string) => etapas.has(osId);
+    const por = new Map<string, MovimentoMaterial>();
+    const de = (id: string) => { let m = por.get(id); if (!m) { m = { produtoId: id, reservado: 0, solicitado: 0, comprado: 0, recebido: 0, usado: {} }; por.set(id, m); } return m; };
+    const somarUsado = (m: MovimentoMaterial, osId: string, q: number) => { const k = etapas.get(osId) ?? ""; m.usado![k] = arred((m.usado![k] ?? 0) + q); };
+    for (const x of materiais) {
+      if (!daObra(x.ordemServicoId)) continue;
+      const m = de(x.produtoId!);
+      if (x.estadoSeparacao === "SEPARADO" || x.estadoSeparacao === "CONSUMIDO") {
+        m.reservado = arred(m.reservado! + Math.max(0, Number(x.quantidadeSeparada) - Number(x.quantidadeConsumida) - Number(x.quantidadeDevolvida)));
+      }
+      if (Number(x.quantidadeConsumida) > 0) somarUsado(m, x.ordemServicoId, Number(x.quantidadeConsumida));
     }
-    if (Number(x.quantidadeConsumida) > 0) somarUsado(m, x.ordemServicoId, Number(x.quantidadeConsumida));
-  }
-  // O material digitado em campo (fora do catálogo) entra pela descrição: é sempre "Não previsto"
-  const livres = new Map<string, ProdutoMaterial>();
-  for (const x of campo) {
-    let chave = x.produtoId;
-    if (!chave) {
-      chave = `texto:${x.descricao.trim().toLowerCase()}`;
-      if (!livres.has(chave)) livres.set(chave, { id: chave, nome: x.descricao.trim(), unidade: x.unidade || "un", codigo: null, controlaEstoque: false, saldo: null });
+    // O material digitado em campo (fora do catálogo) entra pela descrição: é sempre "Não previsto"
+    const livres = new Map<string, ProdutoMaterial>();
+    for (const x of campo) {
+      if (!daObra(x.ordemServicoId)) continue;
+      let chave = x.produtoId;
+      if (!chave) {
+        chave = `texto:${x.descricao.trim().toLowerCase()}`;
+        if (!livres.has(chave)) livres.set(chave, { id: chave, nome: x.descricao.trim(), unidade: x.unidade || "un", codigo: null, controlaEstoque: false, saldo: null });
+      }
+      somarUsado(de(chave), x.ordemServicoId, Number(x.quantidade));
     }
-    somarUsado(de(chave), x.ordemServicoId, Number(x.quantidade));
-  }
-  const abertos = pedidos.filter((p) => !pedidoEncerrado(p.status));
-  for (const p of abertos) {
-    const campoDe = (STATUS_SOLICITADO as readonly string[]).includes(p.status) ? "solicitado" : (STATUS_COMPRADO as readonly string[]).includes(p.status) ? "comprado" : null;
-    if (!campoDe) continue;
-    for (const i of p.itens) {
-      if (!i.produtoId) continue;
-      const m = de(i.produtoId);
-      m[campoDe] = arred(m[campoDe]! + pendenteDoItem(i.quantidade, i.vinculos.reduce((s, v) => s + Number(v.quantidade), 0)));
+    const abertos = pedidos.filter((p) => p.projetoId === projetoId && !pedidoEncerrado(p.status));
+    for (const p of abertos) {
+      const campoDe = (STATUS_SOLICITADO as readonly string[]).includes(p.status) ? "solicitado" : (STATUS_COMPRADO as readonly string[]).includes(p.status) ? "comprado" : null;
+      if (!campoDe) continue;
+      for (const i of p.itens) {
+        if (!i.produtoId) continue;
+        const m = de(i.produtoId);
+        m[campoDe] = arred(m[campoDe]! + pendenteDoItem(i.quantidade, i.vinculos.reduce((s, v) => s + Number(v.quantidade), 0)));
+      }
     }
+    for (const x of recebidos) {
+      if (x.projetoId !== projetoId) continue;
+      const m = de(x.produtoId!); m.recebido = arred(m.recebido! + Number(x.quantidade) * Number(x.fatorConversao));
+    }
+    // O resumo dos pedidos abertos (para o "acrescentar" no pedido Solicitado): o pendente de cada item
+    const pedidosAbertos: PedidoAbertoResumo[] = abertos.map((p) => ({
+      id: p.id, numero: p.numero, status: p.status,
+      itens: p.itens.map((i) => ({ produtoId: i.produtoId, quantidade: pendenteDoItem(i.quantidade, i.vinculos.reduce((s, v) => s + Number(v.quantidade), 0)) })),
+    }));
+    resultado.set(projetoId, { movimentos: [...por.values()], pedidosAbertos, livres: [...livres.values()] });
   }
-  for (const x of recebidos) { const m = de(x.produtoId!); m.recebido = arred(m.recebido! + Number(x.quantidade) * Number(x.fatorConversao)); }
-  // O resumo dos pedidos abertos (para o "acrescentar" no pedido Solicitado): o pendente de cada item
-  const pedidosAbertos: PedidoAbertoResumo[] = abertos.map((p) => ({
-    id: p.id, numero: p.numero, status: p.status,
-    itens: p.itens.map((i) => ({ produtoId: i.produtoId, quantidade: pendenteDoItem(i.quantidade, i.vinculos.reduce((s, v) => s + Number(v.quantidade), 0)) })),
-  }));
-  return { movimentos: [...por.values()], pedidosAbertos, livres: [...livres.values()] };
+  return resultado;
 }
 
-/** Os itens previstos (planilha de custo, produto do catálogo, fora a mão de obra), na ordem da planilha */
-async function itensPrevistos(db: Db, empresaId: string, projetoId: string) {
-  return db.projetoItem.findMany({
-    where: { projetoId, empresaId, planilha: "CUSTO", produtoId: { not: null }, pessoas: null },
+/** Os itens previstos (planilha de custo, produto do catálogo, fora a mão de obra) de cada obra, na ordem da planilha */
+async function itensPrevistosDasObras(db: Db, empresaId: string, projetoIds: string[]) {
+  const itens = projetoIds.length ? await db.projetoItem.findMany({
+    where: { projetoId: { in: projetoIds }, empresaId, planilha: "CUSTO", produtoId: { not: null }, pessoas: null },
     orderBy: [{ capitulo: { ordem: "asc" } }, { ordem: "asc" }],
-    select: { produtoId: true, etapaId: true, quantidade: true },
-  });
+    select: { projetoId: true, produtoId: true, etapaId: true, quantidade: true },
+  }) : [];
+  return new Map(projetoIds.map((id) => [id, itens.filter((i) => i.projetoId === id)]));
+}
+
+/** Os produtos previstos e os usados fora da planilha (o "Não previsto"), de uma vez para todas as obras */
+async function produtosDosMateriais(db: Db, empresaId: string, ids: string[]) {
+  const catalogo = [...new Set(ids.filter((x) => !x.startsWith("texto:")))];
+  return catalogo.length ? db.produto.findMany({ where: { empresaId, id: { in: catalogo } }, select: { id: true, nome: true, unidade: true, codigo: true, controlaEstoque: true, saldo: true } }) : [];
+}
+
+type ObraDosMateriais = { dataInicio: Date | null; etapas: { id: string; nome: string; ordem: number; dataInicio: Date | null }[] };
+type ItemLido = { produtoId: string | null; etapaId: string | null; quantidade: unknown };
+type ProdutoLido = Awaited<ReturnType<typeof produtosDosMateriais>>[number];
+
+/** As linhas da aba Materiais de uma obra, com o que já foi lido (a mesma conta para uma obra e para o lote) */
+function linhasDaObra(p: ObraDosMateriais, itens: ItemLido[], m: MovimentosDaObra, produtos: Map<string, ProdutoLido>, estoque: boolean, fimHorizonte: string | null) {
+  const ids = new Set([...itens.map((i) => i.produtoId!), ...m.movimentos.map((x) => x.produtoId).filter((x) => !x.startsWith("texto:"))]);
+  return necessidadesDaObra(
+    itens.map((i) => ({ produtoId: i.produtoId!, etapaId: i.etapaId, quantidade: i.quantidade })),
+    p.etapas.map((e) => ({ id: e.id, nome: e.nome, ordem: e.ordem, dataInicio: dataISO(e.dataInicio) })),
+    [...ids].map((id) => produtos.get(id)).filter((x): x is ProdutoLido => !!x)
+      .map((x) => ({ id: x.id, nome: x.nome, unidade: x.unidade, codigo: x.codigo, controlaEstoque: estoque && x.controlaEstoque, saldo: estoque ? Number(x.saldo) : null })),
+    m.movimentos,
+    { fimHorizonte, inicioObra: dataISO(p.dataInicio), livres: m.livres },
+  );
 }
 
 /** A obra tem material previsto (a aba Materiais só aparece com ele) */
@@ -168,24 +224,37 @@ export async function materiaisDaObra(empresaId: string, projetoId: string, hori
     select: { id: true, dataInicio: true, etapas: { orderBy: { ordem: "asc" }, select: { id: true, nome: true, ordem: true, dataInicio: true } } },
   });
   if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
-  const [itens, estoque, compras, { movimentos, livres }, os, sobras] = await Promise.all([
-    itensPrevistos(db, empresaId, projetoId), temModulo(empresaId, "estoque"), temModulo(empresaId, "compras"),
-    movimentosDaObra(db, empresaId, projetoId), osDaObraComEtapa(db, empresaId, projetoId), sobrasDaObra(db, empresaId, projetoId),
+  const [itensPor, estoque, compras, movimentosPor, os, sobras] = await Promise.all([
+    itensPrevistosDasObras(db, empresaId, [projetoId]), temModulo(empresaId, "estoque"), temModulo(empresaId, "compras"),
+    movimentosDasObras(db, empresaId, [projetoId]), osDaObraComEtapa(db, empresaId, projetoId), sobrasDaObra(db, empresaId, projetoId),
   ]);
-  // Os produtos previstos e os usados fora da planilha (o "Não previsto")
-  const ids = [...new Set([...itens.map((i) => i.produtoId!), ...movimentos.map((m) => m.produtoId).filter((x) => !x.startsWith("texto:"))])];
-  const produtos = ids.length ? await db.produto.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true, unidade: true, codigo: true, controlaEstoque: true, saldo: true } }) : [];
-  const linhas = necessidadesDaObra(
-    itens.map((i) => ({ produtoId: i.produtoId!, etapaId: i.etapaId, quantidade: i.quantidade })),
-    p.etapas.map((e) => ({ id: e.id, nome: e.nome, ordem: e.ordem, dataInicio: dataISO(e.dataInicio) })),
-    produtos.map((x) => ({ id: x.id, nome: x.nome, unidade: x.unidade, codigo: x.codigo, controlaEstoque: estoque && x.controlaEstoque, saldo: estoque ? Number(x.saldo) : null })),
-    movimentos,
-    { fimHorizonte: fimDoHorizonte(chaveDiaBR(agora), horizonte), inicioObra: dataISO(p.dataInicio), livres },
-  );
+  const itens = itensPor.get(projetoId)!;
+  const m = movimentosPor.get(projetoId)!;
+  const produtos = await produtosDosMateriais(db, empresaId, [...itens.map((i) => i.produtoId!), ...m.movimentos.map((x) => x.produtoId)]);
+  const linhas = linhasDaObra(p, itens, m, new Map(produtos.map((x) => [x.id, x])), estoque, fimDoHorizonte(chaveDiaBR(agora), horizonte));
   const osAbertas = os.filter((o) => !STATUS_OS_FECHADA.includes(o.status))
     .map((o) => ({ id: o.id, numero: o.chamadoNumero ?? o.numero, etapaId: o.etapaId, data: o.dataPrevista ? chaveDiaBR(o.dataPrevista) : null }))
     .sort((a, b) => (a.data ?? "9999").localeCompare(b.data ?? "9999") || a.numero.localeCompare(b.numero));
   return { linhas, etapas: p.etapas.map((e) => ({ id: e.id, nome: e.nome })), osAbertas, estoque, compras, horizonte: horizonte === HORIZONTE_SEMANA ? 0 : horizonte, sobras };
+}
+
+/**
+ * V-01: quantos materiais faltam em cada obra para as etapas que começam até daqui a 7 dias (o alerta da lista de
+ * projetos e do Painel). A mesma conta da aba Materiais, com uma leitura de cada fonte para todas as obras.
+ */
+export async function faltasDaSemanaDasObras(empresaId: string, projetoIds: string[], agora = new Date()): Promise<Map<string, number>> {
+  if (!projetoIds.length) return new Map();
+  const [obras, itensPor, estoque, movimentosPor] = await Promise.all([
+    prisma.projeto.findMany({
+      where: { empresaId, id: { in: projetoIds } },
+      select: { id: true, dataInicio: true, etapas: { orderBy: { ordem: "asc" }, select: { id: true, nome: true, ordem: true, dataInicio: true } } },
+    }),
+    itensPrevistosDasObras(prisma, empresaId, projetoIds), temModulo(empresaId, "estoque"), movimentosDasObras(prisma, empresaId, projetoIds),
+  ]);
+  const ids = [...itensPor.values()].flat().map((i) => i.produtoId!).concat([...movimentosPor.values()].flatMap((m) => m.movimentos.map((x) => x.produtoId)));
+  const produtos = new Map((await produtosDosMateriais(prisma, empresaId, ids)).map((x) => [x.id, x]));
+  const fim = fimDoHorizonte(chaveDiaBR(agora), HORIZONTE_SEMANA);
+  return new Map(obras.map((o) => [o.id, linhasDaObra(o, itensPor.get(o.id)!, movimentosPor.get(o.id)!, produtos, estoque, fim).filter((l) => l.faltaHorizonte > 0).length]));
 }
 
 /* ───────── Solicitar compra dos faltantes ───────── */

@@ -132,6 +132,29 @@ describe("tabela de equipamentos (rodada 2)", () => {
   });
 });
 
+describe("PR Equipamentos da varredura do portal (PC-11 a PC-13, PC-26)", () => {
+  it("PC-13: todos na mesma situação, o atalho único (igual ao total) não aparece; com duas, aparecem", async () => {
+    const { EquipamentosPortal } = await import("@/components/portal/equipamentos-portal");
+    const emDia = [equip({ id: "a", proxima: "2027-02-01" }), equip({ id: "b", proxima: "2027-03-01" })];
+    await montar(createElement(EquipamentosPortal, { equipamentos: emDia, empresaNome: "Clima Fictício" }));
+    expect($("[data-resumo-situacao]")).toBeNull();
+    await montar(createElement(EquipamentosPortal, { equipamentos: [...emDia, equip({ id: "c", situacao: "A_AGENDAR" })], empresaNome: "Clima Fictício" }));
+    expect($$("[data-resumo-situacao] [data-chip]")).toHaveLength(2);
+  });
+
+  it("PC-11/PC-26: contador sem '(s)' e o filtro vindo da URL já filtra a lista", async () => {
+    const { textoDoContador } = await import("@/lib/portal/equipamentos");
+    expect(textoDoContador(1, 1)).toBe("1 equipamento");
+    expect(textoDoContador(13, 13)).toBe("13 equipamentos");
+    expect(textoDoContador(4, 13)).toBe("4 de 13 equipamentos");
+    const { EquipamentosPortal } = await import("@/components/portal/equipamentos-portal");
+    const lista = [equip({ id: "a", nome: "Split Sala" }), equip({ id: "b", nome: "Cassete Hall" })];
+    await montar(createElement(EquipamentosPortal, { equipamentos: lista, empresaNome: "Clima Fictício", inicial: { q: "Cassete" } }));
+    expect($$("[data-cartoes-equipamentos] [data-equipamento-portal]").map((e) => e.getAttribute("data-equipamento-portal"))).toEqual(["b"]);
+    expect(txt($("[data-contador-equipamentos]"))).toBe("1 de 2 equipamentos");
+  });
+});
+
 describe("esqueleto: largura toda e menu recolhível", () => {
   const props = { contatoNome: "Paula Exemplo", clienteNome: "Hospital Fictício", branding: { empresaNome: "Clima Fictício", logo: null, cor: "" },
     permissoes: { verOS: true, verEquipamentos: true }, children: createElement("p") } as any;

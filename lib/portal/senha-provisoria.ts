@@ -8,6 +8,7 @@
  *    painel só manda para a troca (o login decide uma vez, pelo mesmo critério).
  * Sem nada de servidor: as telas importam daqui (o gerador fica em lib/portal/gerar-senha).
  */
+import { saudacao } from "@/lib/mensagens/saudacao";
 export const ROTA_TROCA_PORTAL = "/portal/trocar-senha";
 export const API_TROCA_PORTAL = "/api/portal/senha";
 export const ROTA_INICIO_PORTAL = "/portal/dashboard";
@@ -43,7 +44,8 @@ export const linkDoPortal = (base: string, rota: string) => `${base}/portal/logi
 
 /** A mensagem que vai junto da senha (e-mail e WhatsApp): o contato sabe que vai trocar no 1º acesso. */
 export function mensagemDoAcesso(d: { contatoNome: string; link: string; email: string; senha: string | null }): string {
-  return `Prezado(a) ${d.contatoNome}, seu acesso ao portal do cliente está pronto.\n` +
+  // PC-22: a saudação padrão das mensagens ao cliente ("Olá, Ana."), sem o tratamento antigo
+  return `${saudacao(d.contatoNome)} Seu acesso ao portal do cliente está pronto.\n` +
     `Acesse: ${d.link}\nE-mail: ${d.email}` +
     (d.senha ? `\nSenha provisória: ${d.senha}\nNo primeiro acesso, o portal pede para criar uma senha própria.` : "");
 }

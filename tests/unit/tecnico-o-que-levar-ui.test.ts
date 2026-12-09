@@ -362,6 +362,9 @@ describe("O que levar — Agenda e dentro da OS", () => {
 
 describe("Como chegar — o botão de rota", () => {
   it("o botão se chama 'Como chegar', é um link de verdade para o mapa e pergunta o app na primeira vez", async () => {
+    // P-17: a aB (em andamento) pausada, para a aA seguir a próxima com o "Cheguei" ao lado do "Como chegar" (sem a
+    // pausa, a aA perde o "Cheguei" enquanto a aB está em andamento: tests/unit/app-p02-p17-meu-dia*.test.ts)
+    ajustarCartao = (c) => (c.atividadeId === "aB" ? { ...c, pausa: { clientId: "pz", motivo: "Aguardando peça", inicio: "2026-11-12T14:00:00.000Z", impedimento: false } } : c);
     await abrirMeuDia();
     expect(acoes("aA")).toEqual(["Como chegar", "Cheguei", "A caminho"]);
     expect(acoes("aS")).toEqual(["Como chegar"]); // na linha de cada OS, mesmo fora da próxima
@@ -431,10 +434,24 @@ describe("Como chegar — o botão de rota", () => {
     expect($$("[data-rota]")).toEqual([]);
   });
 
-  // T1 (1): a Rota do topo é de ANTES de iniciar — o caso usa a OS agendada (aA); na em andamento (aB) ela some
-  it("DENTRO DA OS: com endereço, 'Rota' no topo (antes de iniciar); sem endereço no cadastro, o botão apagado com o aviso; em andamento, sem Rota", async () => {
+  // P-19: a Rota do topo vale antes de iniciar (aA, agendada) e com a OS em andamento (aB); antes (T1 (1)) ela sumia ao
+  // iniciar. O mesmo botão, com o mesmo link e o mesmo "Sem endereço"
+  it("DENTRO DA OS: com endereço, 'Rota' no topo (antes de iniciar e em andamento); sem endereço no cadastro, o botão apagado com o aviso", async () => {
     await abrirApp({}, "/tecnico?ver=os&a=aB");
-    await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os" && !!$("header [data-topo-os], [data-topo-os]"), "OS em andamento");
+    await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os" && !!$("[data-topo-os] [data-rota]"), "OS em andamento com rota");
+    expect(texto($("[data-topo-os] [data-acoes-topo] [data-rota]"))).toBe("Rota");
+    expect($("[data-topo-os] [data-rota]")!.getAttribute("href")).toBe(ROTA);
+    expect($("[data-topo-os] [data-rota]")!.getAttribute("target")).toBe("_blank");
+    expect($("[data-topo-os] [data-rota-sem-endereco]")).toBeNull();
+    ajustarCartao = (c) => (c.atividadeId === "aB" ? { ...c, endereco: "", rota: null } : c);
+    await reabrir({}, "/tecnico?ver=os&a=aB");
+    await esperarAte(() => !!$("[data-topo-os] [data-rota-sem-endereco]"), "OS em andamento sem endereço");
+    expect(texto($("[data-topo-os] [data-rota-sem-endereco]"))).toBe("Sem endereço");
+    expect($("[data-topo-os] [data-rota]")).toBeNull();
+    ajustarCartao = (c) => c;
+    // a empresa esconde os dados do cliente: em andamento também não há Rota nem "Sem endereço" (a regra de antes)
+    await reabrir({ exibirDadosCliente: false }, "/tecnico?ver=os&a=aB");
+    await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os" && !!$("[data-topo-os]"), "OS em andamento sem dados do cliente");
     expect($("[data-topo-os] [data-rota], [data-topo-os] [data-rota-sem-endereco]")).toBeNull();
     await reabrir({}, "/tecnico?ver=os&a=aA");
     await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os-antes-de-chegar" && !!$("header [data-rota]"), "OS com rota");

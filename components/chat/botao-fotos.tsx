@@ -5,7 +5,11 @@ import { Camera, Images, Loader2 } from "lucide-react";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 
 /** A câmera em sequência do app (a das fotos gerais), aberta pelo chat: cada foto tirada entra na fila na hora */
-export interface CameraDoChat { vagas: number; onFoto: (dataUrl: string) => Promise<void>; onFechar: () => void }
+export interface CameraDoChat {
+  vagas: number; onFoto: (dataUrl: string) => Promise<void>; onFechar: () => void;
+  /** P-20: arquivos da galeria escolhidos de dentro da câmera: vão pelo caminho da galeria do chat e a câmera fecha */
+  onGaleria?: (arquivos: File[]) => void;
+}
 
 /**
  * A21 — de onde as fotos do chat podem vir. Sem isso (escritório), só a galeria/pasta, várias de uma vez.
@@ -17,6 +21,11 @@ export interface OrigemFotosChat {
   galeria: boolean;
   camera: ((p: CameraDoChat) => React.ReactNode) | null;
   conferir?: (f: File) => string | null;
+  /**
+   * P-20: a câmera do app traz a galeria dentro dela (o atalho ao lado do disparo): com a câmera ao vivo, o botão abre a
+   * câmera direto, sem o menu. Sem isso (ou sem câmera ao vivo), o menu de sempre
+   */
+  galeriaNaCamera?: boolean;
 }
 
 const BOTAO = "shrink-0 rounded-full w-11 h-11 inline-flex items-center justify-center text-ink-muted hover:text-primary-700 hover:bg-surface-alt disabled:opacity-40 touch-target";
@@ -24,6 +33,7 @@ const BOTAO = "shrink-0 rounded-full w-11 h-11 inline-flex items-center justify-
 /**
  * O botão da câmera do chat: UMA entrada para as fotos. Com galeria e câmera, um menu (em portal no body) com as duas;
  * só câmera, abre a câmera direto; sem câmera do app (escritório), a galeria com várias. `vagas`: quantas ainda cabem.
+ * P-20 (app): com `galeriaNaCamera` e a câmera ao vivo, abre a câmera direto e a galeria fica dentro dela.
  */
 export function BotaoFotosChat({ origem, vagas, preparando, desabilitado, onArquivos, onFotoDaCamera, onAviso }: {
   origem?: OrigemFotosChat;
@@ -64,7 +74,7 @@ export function BotaoFotosChat({ origem, vagas, preparando, desabilitado, onArqu
     <>
       {!origem ? (
         <button type="button" onClick={abrirGaleria} disabled={bloqueado} aria-label="Enviar fotos" title="Fotos" className={BOTAO} data-anexar-foto>{icone}</button>
-      ) : origem.galeria && !bloqueado ? (
+      ) : origem.galeria && !bloqueado && !(origem.galeriaNaCamera && origem.camera) ? (
         <MenuAcoes rotulo="Enviar fotos" largura="w-48" gatilho={icone} classeGatilho={BOTAO} dadosGatilho={{ "data-anexar-foto": "" }}>
           {(fechar) => (
             <>
@@ -78,7 +88,10 @@ export function BotaoFotosChat({ origem, vagas, preparando, desabilitado, onArqu
       )}
       {temGaleria && <input ref={galeria} type="file" accept="image/*" multiple className="hidden" onChange={lerArquivos(false)} data-input-foto />}
       {origem && <input ref={cameraSistema} type="file" accept="image/*" capture="environment" className="hidden" onChange={lerArquivos(true)} data-input-camera />}
-      {aoVivo && origem?.camera?.({ vagas: aoVivo.vagas, onFoto: onFotoDaCamera, onFechar: () => setAoVivo(null) })}
+      {aoVivo && origem?.camera?.({
+        vagas: aoVivo.vagas, onFoto: onFotoDaCamera, onFechar: () => setAoVivo(null),
+        onGaleria: (arquivos) => { setAoVivo(null); onAviso(null); onArquivos(arquivos); },
+      })}
     </>
   );
 }

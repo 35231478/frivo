@@ -54,13 +54,13 @@ describe("para onde vai quem está logado (sem ciclo)", () => {
 });
 
 describe("a mensagem ao contato (e-mail e WhatsApp)", () => {
-  it("formal, com o link, o e-mail, a senha provisória e o aviso da troca no 1º acesso", () => {
-    const m = mensagemDoAcesso({ contatoNome: "Paula", link: "https://x/portal/login", email: "paula@x.test", senha: "Abc23456defg" });
-    expect(m).toMatch(/^Prezado\(a\) Paula,/);
+  it("a saudação padrão das mensagens ao cliente (PC-22: sem 'Prezado(a)'), o link, o e-mail, a senha provisória e o aviso da troca", () => {
+    const m = mensagemDoAcesso({ contatoNome: "Paula Teixeira", link: "https://x/portal/login", email: "paula@x.test", senha: "Abc23456defg" });
+    expect(m).toMatch(/^Olá, Paula\. Seu acesso ao portal do cliente está pronto\./);
     expect(m).toContain("Acesse: https://x/portal/login");
     expect(m).toContain("Senha provisória: Abc23456defg");
     expect(m).toContain("No primeiro acesso, o portal pede para criar uma senha própria.");
-    expect(m).not.toMatch(/você|Olá|!/);
+    expect(m).not.toMatch(/você|\(a\)|!/);
   });
   it("sem senha na tela (já não é exibida): a mensagem vai sem senha", () => {
     const m = mensagemDoAcesso({ contatoNome: "Paula", link: "l", email: "e", senha: null });

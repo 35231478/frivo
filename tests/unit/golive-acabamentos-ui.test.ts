@@ -177,12 +177,15 @@ describe("d) PMOC: Renovar só para quem cria PMOC", () => {
 
 /* ───────── e) ───────── */
 
-describe("e) cadastro de perfis sem Licitações", () => {
-  it("o editor não oferece o módulo — nem ao abrir um perfil antigo que tinha a chave", async () => {
+describe("e) cadastro de perfis: Licitações é o módulo novo (chave \"licitacao\"); a chave antiga não conta", () => {
+  it("o editor oferece Licitações; o perfil antigo com a chave \"licitacoes\" abre sem nenhuma permissão nela", async () => {
     const { EditorPerfil } = await import("@/components/cadastros/editores/editor-perfil");
     const antigo = { id: "p1", nome: "Financeiro", tipo: "FINANCEIRO", cor: "#A16207", descricao: "", permissoes: { ...montarPermissoes({ financeiro: ["visualizar"] }), licitacoes: { visualizar: true, gerenciar: true } } };
     await montar(createElement(EditorPerfil, { item: antigo, aberto: true, onFechar: () => {}, onSalvo: () => {} } as any));
-    expect(document.body.textContent).not.toContain("Licitações");
+    expect(document.body.textContent).toContain("Licitações");
     expect(document.body.textContent).toContain("Financeiro");
+    // A chave antiga (visualizar + gerenciar) não entra na contagem nem nos módulos visíveis
+    expect(document.body.textContent).toContain("1 permissão em 1 módulo.");
+    expect(document.body.textContent).toContain("Módulos visíveis com este perfil: Financeiro.");
   });
 });

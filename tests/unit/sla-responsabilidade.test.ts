@@ -163,17 +163,19 @@ describe("A trava: a causa só entra por onde deve", () => {
   const ROTA = "app/api/ordens/[id]/atraso-justificado/route.ts";
   const GAVETA = "components/os/central/atraso-justificado.tsx";
   const CABECALHO = "components/os/central/cabecalho-os.tsx";
+  // o selo do atraso justificado saiu do cabeçalho novo: é uma linha da ficha (components/os/ficha/dados-ficha.tsx)
+  const CABECALHO_FICHA = "components/os/ficha/dados-ficha.tsx";
   const EXPORT = "app/api/ordens/export/route.ts";
 
   it("a coluna da causa só é escrita na rota do atraso justificado — e lida por quem mostra", () => {
     // desde o PR B, o relatório também LÊ a coluna: o servidor a traz do banco e as regras a leem
     expect(quemTem(/atrasoResponsavel/)).toEqual(
-      [EXPORT, ROTA, GAVETA, CABECALHO, MOTOR, "lib/prazos/cumprimento.ts", "lib/prazos/cumprimento-server.ts"].sort());
+      [EXPORT, ROTA, GAVETA, CABECALHO, CABECALHO_FICHA, MOTOR, "lib/prazos/cumprimento.ts", "lib/prazos/cumprimento-server.ts"].sort());
     // escrever, só ali: um ponto de gravação e um de limpeza
     const rota = ler(ROTA);
     expect(rota.match(/atrasoResponsavel: responsavel/g)).toHaveLength(1);
     expect(rota.match(/atrasoResponsavel: null/g)).toHaveLength(1);
-    for (const f of [EXPORT, GAVETA, CABECALHO, "lib/prazos/cumprimento.ts", "lib/prazos/cumprimento-server.ts"]) {
+    for (const f of [EXPORT, GAVETA, CABECALHO, CABECALHO_FICHA, "lib/prazos/cumprimento.ts", "lib/prazos/cumprimento-server.ts"]) {
       expect(ler(f), f).not.toMatch(/ordemServico\.(create|update|updateMany|upsert)\(/);
     }
     // no servidor do relatório a coluna aparece só no select: ele lê, não escreve
