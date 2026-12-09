@@ -1,14 +1,17 @@
 "use client";
 
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, useMemo, useState, type ReactNode } from "react";
 import { ListChecks } from "lucide-react";
 import { OsAtividades } from "@/components/os/os-atividades";
 import { OsVisitas } from "@/components/os/os-visitas";
 import { useEnviosRelatorio } from "@/components/os/envio-relatorio-atividade";
-import { AtendimentoDaVisita } from "@/components/os/ficha/atendimento-visita";
+import { AtendimentoDaVisita, useAtendimentoDasVisitas } from "@/components/os/ficha/atendimento-visita";
+import { PrecisaDeVoce } from "@/components/os/ficha/precisa-de-voce";
+import { ehOsGrande, feitosDaVisita, pendentesDaOs } from "@/lib/os/ficha/os-grande";
+import { numerarVisitas } from "@/lib/os/visitas";
+import { ordenarParaPainel, resumoDoPainel } from "@/lib/os/painel-atividades";
 import type { AdicionalOs } from "@/components/os/os-adicionais";
 import type { FotoGaleria } from "@/lib/os/galeria";
-import { resumoDoPainel } from "@/lib/os/painel-atividades";
 import { cn } from "@/lib/utils";
 
 /** As visitas que abrem sozinhas e trazem o atendimento (os adicionais delas aparecem nelas, não no bloco da OS) */
@@ -35,6 +38,23 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
   const { dados: envios, recarregar } = useEnviosRelatorio(os.id);
   const adicionais: AdicionalOs[] = os.servicosAdicionais ?? [];
   const fotos: FotoGaleria[] = os.galeria?.fotos ?? [];
+  const atividades: any[] = os.atividades ?? [];
+  // Parte 6: o atendimento de todas as visitas que começaram (o Precisa de você e o "N de M feitos" das recolhidas)
+  const comecadas = useMemo(() => ordenarParaPainel(atividades).filter(visitaComAtendimento), [atividades]);
+  const atendimentos = useAtendimentoDasVisitas(os.id, comecadas);
+  const grande = ehOsGrande(atividades);
+  const pendentes = grande
+    ? pendentesDaOs(comecadas.flatMap((a) => { const l = atendimentos[a.id]; return Array.isArray(l) ? [{ atividadeId: a.id, linhas: l }] : []; }), adicionais)
+    : [];
+  const numeros = numerarVisitas(atividades.filter((a) => a.planoVisitasId));
+  const nomeDaVisita = (id: string) => {
+    const n = numeros.get(id);
+    return n ? `Visita ${n.numero} de ${n.total}` : atividades.find((a) => a.id === id)?.titulo ?? "";
+  };
+  // "Ver na visita": abre a visita (se recolhida) e leva até o equipamento
+  const [foco, setFoco] = useState<{ atividadeId: string; equipamentoId: string; vez: number } | null>(null);
+  const abrir = useMemo(() => (foco ? { id: foco.atividadeId, vez: foco.vez } : null), [foco]);
+  const focoDa = useMemo(() => (id: string) => (foco?.atividadeId === id ? { equipamentoId: foco.equipamentoId, vez: foco.vez } : null), [foco]);
   return (
     <section
       ref={ref} data-painel-atividades data-atendimento-os data-destacado={destacado ? "" : undefined} aria-labelledby="titulo-atendimento-os" tabIndex={-1}
@@ -56,11 +76,28 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
             {botaoNova}
           </div>
         )}
-        antesDaLista={<OsVisitas osId={os.id} onMudou={onMudou} />}
+        antesDaLista={<>
+          <PrecisaDeVoce pendentes={pendentes} nomeDaVisita={nomeDaVisita}
+            onVer={(atividadeId, equipamentoId) => setFoco((f) => ({ atividadeId, equipamentoId, vez: (f?.vez ?? 0) + 1 }))} />
+          <OsVisitas osId={os.id} onMudou={onMudou} />
+        </>}
+        abrir={abrir}
+        noCabecalho={(a) => {
+          const l = visitaComAtendimento(a) ? atendimentos[a.id] : null;
+          const f = Array.isArray(l) ? feitosDaVisita(l) : null;
+          return f ? (
+            <span data-feitos-visita={`${f.feitos}/${f.total}`}
+              className={cn("text-[10px] font-medium px-1.5 py-0.5 rounded-full border", f.feitos === f.total ? "bg-ok-claro border-ok/20 text-ok-texto" : "bg-surface-page border-surface-border text-ink-muted")}>
+              {f.texto}
+            </span>
+          ) : null;
+        }}
         atendimento={(a) => (visitaComAtendimento(a) ? (
           <AtendimentoDaVisita
             osId={os.id}
             atividade={a}
+            atendimento={atendimentos[a.id]}
+            foco={focoDa(a.id)}
             adicionais={adicionais.filter((x) => x.atividadeId === a.id)}
             fotos={fotos.filter((f) => f.atividade?.id === a.id && f.origem === "EXECUCAO")}
             envio={envios ? { envios: envios.atividades[a.id]?.envios ?? [], onMudou: recarregar } : null}
