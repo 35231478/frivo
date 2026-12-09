@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova conta a receber (rascunho)</title>
+<!--
+  Rascunho da fase 1 (docs/nova-receita/proposta.md). HTML estático, dados fictícios.
+  Estados: index.html#a-vista | #parcelado | #repetir | #personalizar | #salvar | #anexo | #vazia
+  Cores: os tokens de lib/ui/tokens.ts (docs/design-system.md). Nada aqui é código do produto.
+-->
+<style>
+  :root {
+    --page: #F7F8FA; --borda: #E4E7EC; --campo: #CFD5DE; --linha: #EEF1F5;
+    --ink: #1A2230; --muted: #5B6472; --subtle: #8A94A6;
+    --acento: #0E7490; --acento-hover: #0B5566; --acento-claro: #E6F2F5;
+    --atrasado: #B42318; --previsto-claro: #EEF1F5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.4 Inter, "Segoe UI", system-ui, sans-serif; }
+  .pagina { max-width: 1180px; margin: 0 auto; padding: 24px 24px 96px; }
+  h1 { font: 700 24px/1.2 Archivo, Inter, system-ui, sans-serif; margin: 0; display: flex; align-items: center; gap: 12px; }
+  .voltar { color: var(--muted); font-size: 20px; text-decoration: none; }
+  .topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .card { background: #fff; border: 1px solid var(--borda); border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,.04); padding: 20px; margin-bottom: 16px; }
+  .card h2 { font: 600 15px/1.3 Archivo, Inter, system-ui, sans-serif; margin: 0; }
+  .card-topo { display: flex; align-items: center; gap: 24px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--linha); }
+  .grade { display: grid; gap: 16px; }
+  .g-info1 { grid-template-columns: 2fr 1fr; }
+  .g-info2 { grid-template-columns: 170px 1fr 190px; }
+  .g-info3 { grid-template-columns: 1fr 1fr 190px; }
+  .g-pag { grid-template-columns: 150px 190px 1fr 1.3fr; }
+  .g-pag-parc { grid-template-columns: 150px 190px 190px 1fr 1.3fr; }
+  .g-rep { grid-template-columns: 210px 190px 1fr 1.3fr; }
+  .linha + .linha { margin-top: 16px; }
+  .grade > div { min-width: 0; }
+  label.rot { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; color: var(--ink); margin-bottom: 6px; white-space: nowrap; }
+  .req { color: var(--atrasado); }
+  .i { display: inline-flex; width: 14px; height: 14px; border: 1.3px solid var(--subtle); border-radius: 50%; color: var(--subtle); font: 600 9px/1 Inter, sans-serif; align-items: center; justify-content: center; }
+  .campo { height: 40px; border: 1px solid var(--campo); border-radius: 10px; background: #fff; display: flex; align-items: center; padding: 0 12px; gap: 8px; color: var(--ink); overflow: hidden; white-space: nowrap; }
+  .campo.vazio { color: var(--subtle); }
+  .campo .seta { margin-left: auto; color: var(--muted); font-size: 12px; }
+  .campo .x { margin-left: auto; color: var(--subtle); font-size: 13px; }
+  .campo .x + .seta { margin-left: 8px; }
+  .campo .prefixo { color: var(--muted); border-right: 1px solid var(--campo); padding-right: 10px; margin-right: 2px; font-size: 13px; }
+  .campo.num { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+  .campo.num .prefixo { margin-right: auto; }
+  .campo .cal { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .pill { font-size: 11px; font-weight: 600; color: var(--acento); background: var(--acento-claro); border-radius: 999px; padding: 2px 8px; }
+  .avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--acento); color: #fff; font: 600 10px/24px Inter, sans-serif; text-align: center; flex: none; }
+  .chave { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 500; cursor: pointer; user-select: none; }
+  .sw { width: 36px; height: 20px; border-radius: 999px; background: var(--campo); position: relative; transition: background .15s; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: left .15s; }
+  .sw.on { background: var(--acento); }
+  .sw.on::after { left: 18px; }
+  .recolhivel { margin-top: 16px; border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; }
+  .recolhivel > summary { list-style: none; cursor: pointer; padding: 10px 14px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; background: var(--page); }
+  .recolhivel > summary::-webkit-details-marker { display: none; }
+  .recolhivel > summary .seta { margin-left: auto; color: var(--muted); font-weight: 400; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 8px 14px; border-top: 1px solid var(--borda); }
+  td { padding: 8px 14px; border-top: 1px solid var(--linha); }
+  td.v, th.v { text-align: right; font-variant-numeric: tabular-nums; }
+  td.n { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td input { width: 100%; height: 32px; border: 1px solid var(--campo); border-radius: 8px; padding: 0 8px; font: inherit; }
+  td.v input { text-align: right; }
+  tfoot td { background: var(--page); font-weight: 600; }
+  .abas { display: flex; gap: 0; border-bottom: 1px solid var(--borda); margin-bottom: 14px; }
+  .aba { padding: 10px 18px; font-size: 13px; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; cursor: pointer; }
+  .aba.ativa { color: var(--acento); border-color: var(--acento); }
+  .texto { min-height: 64px; border: 1px solid var(--campo); border-radius: 10px; padding: 10px 12px; color: var(--subtle); }
+  .soltar { border: 1px dashed var(--campo); border-radius: 10px; padding: 18px; text-align: center; color: var(--muted); font-size: 13px; }
+  .soltar b { color: var(--acento); font-weight: 600; }
+  .anexo { display: flex; align-items: center; gap: 10px; border: 1px solid var(--borda); border-radius: 10px; padding: 8px 12px; margin-top: 10px; font-size: 13px; }
+  .anexo .x { margin-left: auto; color: var(--subtle); }
+  .rodape { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--borda); }
+  .rodape .dentro { max-width: 1180px; margin: 0 auto; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; }
+  .btn { height: 38px; border-radius: 10px; padding: 0 16px; font: 600 13px Inter, system-ui, sans-serif; border: 1px solid var(--borda); background: #fff; color: var(--ink); cursor: pointer; }
+  .dividido { display: inline-flex; position: relative; }
+  .dividido .btn { background: var(--acento); color: #fff; border-color: var(--acento); }
+  .dividido .btn:first-child { border-radius: 10px 0 0 10px; }
+  .dividido .btn:last-child { border-radius: 0 10px 10px 0; border-left: 1px solid rgba(255,255,255,.35); padding: 0 12px; }
+  .menu { position: absolute; bottom: 46px; right: 0; background: #fff; border: 1px solid var(--borda); border-radius: 10px; box-shadow: 0 8px 24px rgba(16,24,40,.12); padding: 6px; width: 220px; display: none; }
+  .menu.aberto { display: block; }
+  .menu div { padding: 9px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+  .menu div:hover { background: var(--page); }
+  .veu { position: fixed; inset: 0; background: rgba(26,34,48,.35); display: none; align-items: flex-start; justify-content: center; padding-top: 80px; z-index: 10; }
+  .veu.aberto { display: flex; }
+  .modal { background: #fff; border-radius: 14px; width: 520px; max-width: calc(100vw - 32px); box-shadow: 0 16px 40px rgba(16,24,40,.18); }
+  .modal header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--borda); font: 600 16px Archivo, Inter, sans-serif; }
+  .modal section { padding: 18px 20px; }
+  .modal h3 { font-size: 13px; font-weight: 600; margin: 0 0 12px; }
+  .modal footer { display: flex; justify-content: space-between; padding: 12px 20px; border-top: 1px solid var(--borda); }
+  .modal footer .primario { background: var(--acento); color: #fff; border-color: var(--acento); }
+  .radio { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; }
+  .radio .bola { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--campo); flex: none; }
+  .radio .bola.on { border: 5px solid var(--acento); }
+  .radio .campo { height: 34px; width: 90px; }
+  .esconde { display: none !important; }
+  .legenda { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  /* Celular: uma coluna, rodapé fixo com o Salvar */
+  @media (max-width: 640px) {
+    .pagina { padding: 16px 16px 96px; }
+    h1 { font-size: 20px; }
+    .card { padding: 16px; }
+    .grade, .g-info1, .g-info2, .g-info3, .g-pag, .g-pag-parc, .g-rep { grid-template-columns: 1fr 1fr; }
+    .span2-m { grid-column: span 2; }
+    .card-topo { flex-wrap: wrap; gap: 12px; }
+    .rodape .dentro { padding: 10px 16px; }
+    th, td { padding: 8px 10px; }
+    .col-desc { display: none; }
+    .menu { width: 210px; }
+  }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <div class="topo">
+    <h1><a class="voltar" href="#">&#8249;</a> Nova conta a receber</h1>
+  </div>
+
+  <!-- 1. Informações do lançamento -->
+  <div class="card">
+    <div class="card-topo"><h2>Informações do lançamento</h2></div>
+    <div class="grade g-info1 linha">
+      <div class="span2-m">
+        <label class="rot">Cliente <span class="req">*</span></label>
+        <div class="campo" data-v="cliente"><span class="avatar">AM</span>Academia Movimento<span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
+      </div>
+    </div>
+    <div class="grade g-info2 linha">
+      <div>
+        <label class="rot">Data de competência <span class="req">*</span> <span class="i">i</span></label>
+        <div class="campo">09/12/2026<span class="cal">&#9638;</span></div>
+      </div>
+      <div class="span2-m" style="order:-1" data-ordem-m>
+        <label class="rot">Descrição <span class="req">*</span></label>
+        <div class="campo" data-v="descricao">Manutenção corretiva: troca do capacitor, split 24.000 BTU</div>
+      </div>
+      <div>
+        <label class="rot" data-v="rotulo-valor">Valor <span class="req">*</span></label>
+        <div class="campo num"><span class="prefixo">R$</span><span data-v="valor">1.850,00</span></div>
+      </div>
+    </div>
+    <div class="grade g-info3 linha">
+      <div class="span2-m">
+        <label class="rot">Categoria <span class="req">*</span></label>
+        <div class="campo">Serviços avulsos<span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
+      </div>
+      <div>
+        <label class="rot">Centro de custo</label>
+        <div class="campo">Manutenção<span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
+      </div>
+      <div>
+        <label class="rot">Código de referência <span class="i">i</span></label>
+        <div class="campo vazio">Opcional</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Condição de pagamento -->
+  <div class="card">
+    <div class="card-topo">
+      <h2>Condição de pagamento</h2>
+      <span class="chave" id="chave-repetir"><span class="sw" id="sw"></span>Repetir lançamento <span class="i">i</span></span>
+    </div>
+
+    <!-- 2a. Sem repetição: à vista ou parcelado -->
+    <div id="bloco-parcelas">
+      <div class="grade g-pag" id="grade-pag">
+        <div>
+          <label class="rot">Parcelamento <span class="req">*</span></label>
+          <div class="campo" id="parcelamento">À vista<span class="seta">&#9013;</span></div>
+        </div>
+        <div>
+          <label class="rot" id="rot-venc">Vencimento <span class="req">*</span></label>
+          <div class="campo" id="venc">09/12/2026<span class="cal">&#9638;</span></div>
+        </div>
+        <div id="intervalo" class="esconde">
+          <label class="rot">Intervalo entre parcelas <span class="i">i</span></label>
+          <div class="campo">Mensal, mesmo dia<span class="seta">&#9013;</span></div>
+        </div>
+        <div>
+          <label class="rot">Forma de pagamento</label>
+          <div class="campo">Pix<span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
+        </div>
+        <div class="span2-m">
+          <label class="rot">Conta bancária</label>
+          <div class="campo">Conta principal <span class="pill">Padrão</span><span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
+        </div>
+      </div>
+      <details class="recolhivel esconde" id="tabela-parcelas" open>
+        <summary>Parcelas (3) <span class="seta">&#9013;</span></summary>
+        <table>
+          <thead><tr><th style="width:90px">Parcela</th><th>Vencimento</th><th class="col-desc">Descrição</th><th class="v" style="width:150px">Valor (R$)</th></tr></thead>
+          <tbody>
+            <tr><td class="n">1 de 3</td><td><input value="09/01/2027"></td><td class="col-desc">Manutenção corretiva: troca do capacitor… 1 de 3</td><td class="v"><input value="616,68"></td></tr>
+            <tr><td class="n">2 de 3</td><td><input value="09/02/2027"></td><td class="col-desc">Manutenção corretiva: troca do capacitor… 2 de 3</td><td class="v"><input value="616,66"></td></tr>
+            <tr><td class="n">3 de 3</td><td><input value="09/03/2027"></td><td class="col-desc">Manutenção corretiva: troca do capacitor… 3 de 3</td><td class="v"><input value="616,66"></td></tr>
+          </tbody>
+          <tfoot><tr><td colspan="2">Soma das parcelas</td><td class="col-desc"></td><td class="v">1.850,00</td></tr></tfoot>
+        </table>
+      </details>
+    </div>
+
+    <!-- 2b. Repetir lançamento ligado -->
+    <div id="bloco-repetir" class="esconde">
+      <div class="grade g-rep">
+        <div class="span2-m" style="grid-column: 1 / -1">
+          <label class="rot">Configurações de repetição <span class="req">*</span></label>
+          <div class="campo" style="max-width:420px" id="regra">Mensal: todo mês, 12 vezes<span class="seta">&#9013;</span></div>
+        </div>
+        <div>
+          <label class="rot">Cobrar sempre no</label>
+          <div class="campo">10º dia do mês<span class="seta">&#9013;</span></div>
+        </div>
+        <div>
+          <label class="rot">1º vencimento <span class="req">*</span></label>
+          <div class="campo">10/01/2027<span class="cal">&#9638;</span></div>
+        </div>
+        <div>
+          <label class="rot">Forma de pagamento</label>
+          <div class="campo">Boleto<span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
+        </div>
+        <div class="span2-m">
+          <label class="rot">Conta bancária</label>
+          <div class="campo">Conta principal <span class="pill">Padrão</span><span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
+        </div>
+      </div>
+      <details class="recolhivel" id="previa" open>
+        <summary>Recorrências previstas (12) <span class="i">i</span><span class="seta">&#9013;</span></summary>
+        <table>
+          <thead><tr><th style="width:90px">Nº</th><th>Vencimento</th><th class="col-desc">Descrição</th><th class="v" style="width:150px">Valor (R$)</th></tr></thead>
+          <tbody id="linhas-previa"></tbody>
+        </table>
+      </details>
+    </div>
+  </div>
+
+  <!-- 3. Observações e anexo -->
+  <div class="card">
+    <div class="abas"><div class="aba ativa" data-aba="obs">Observações</div><div class="aba" data-aba="anexo">Anexo</div></div>
+    <div id="aba-obs"><div class="texto">Opcional</div></div>
+    <div id="aba-anexo" class="esconde">
+      <div class="soltar">Arraste o arquivo ou <b>escolha no computador</b></div>
+      <div class="anexo">PDF &middot; Pedido de compra 4471.pdf <span style="color:var(--muted)">182 KB</span><span class="x">&#10005;</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="rodape"><div class="dentro">
+  <button class="btn">Voltar</button>
+  <div class="dividido">
+    <button class="btn">Salvar</button><button class="btn" id="abrir-menu" aria-label="Mais opções de salvar">&#9013;</button>
+    <div class="menu" id="menu"><div>Salvar e clonar</div><div>Salvar e nova em branco</div></div>
+  </div>
+</div></div>
+
+<!-- Personalizar… -->
+<div class="veu" id="veu"><div class="modal">
+  <header>Repetição personalizada <span style="color:var(--subtle);font-weight:400">&#10005;</span></header>
+  <section>
+    <h3>Frequência</h3>
+    <div style="display:flex;gap:12px;align-items:flex-end">
+      <div><label class="rot">Repetir a cada <span class="req">*</span></label><div class="campo" style="width:110px">2</div></div>
+      <div><label class="rot">&nbsp;</label><div class="campo" style="width:150px">meses<span class="seta">&#9013;</span></div></div>
+    </div>
+    <h3 style="margin-top:20px">Término</h3>
+    <div class="radio"><span class="bola on"></span>Após <span class="campo">6</span> ocorrências</div>
+    <div class="radio"><span class="bola"></span>Em <span class="campo" style="width:120px;color:var(--subtle)">mm/aaaa</span></div>
+    <div class="radio"><span class="bola"></span>Sem data para terminar</div>
+  </section>
+  <footer><button class="btn">Cancelar</button><button class="btn primario">Confirmar</button></footer>
+</div></div>
+
+<script>
+  // Recorrências previstas: 12 meses, "1 de 12"
+  const meses = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+  const corpo = document.getElementById("linhas-previa");
+  for (let i = 0; i < 12; i++) {
+    const m = i % 12, a = 2027;
+    const d = new Date(Date.UTC(a, m, 10));
+    const dow = d.getUTCDay();
+    // Ajuste de fim de semana (Postergar): sábado e domingo vão para segunda
+    if (dow === 6) d.setUTCDate(12); else if (dow === 0) d.setUTCDate(11);
+    const dia = String(d.getUTCDate()).padStart(2, "0"), mes = String(m + 1).padStart(2, "0");
+    corpo.insertAdjacentHTML("beforeend", `<tr><td class="n">${i + 1} de 12</td><td>${dia}/${mes}/${a}</td><td class="col-desc">Locação de 2 splits 12.000 BTU, ${meses[m]}/${a}</td><td class="v">980,00</td></tr>`);
+  }
+
+  const $ = (id) => document.getElementById(id);
+  function estado(e) {
+    const rep = e === "repetir" || e === "personalizar";
+    const parc = e === "parcelado";
+    $("sw").classList.toggle("on", rep);
+    $("bloco-parcelas").classList.toggle("esconde", rep);
+    $("bloco-repetir").classList.toggle("esconde", !rep);
+    $("intervalo").classList.toggle("esconde", !parc);
+    $("tabela-parcelas").classList.toggle("esconde", !parc);
+    $("grade-pag").className = "grade " + (parc ? "g-pag-parc" : "g-pag");
+    $("parcelamento").firstChild.textContent = parc ? "3x" : "À vista";
+    $("rot-venc").firstChild.textContent = parc ? "1º vencimento " : "Vencimento ";
+    $("venc").firstChild.textContent = parc ? "09/01/2027" : "09/12/2026";
+    document.querySelector('[data-v="descricao"]').textContent = rep ? "Locação de 2 splits 12.000 BTU" : "Manutenção corretiva: troca do capacitor, split 24.000 BTU";
+    document.querySelector('[data-v="valor"]').textContent = rep ? "980,00" : "1.850,00";
+    document.querySelector('[data-v="rotulo-valor"]').firstChild.textContent = rep ? "Valor de cada ocorrência " : "Valor ";
+    $("regra").firstChild.textContent = e === "personalizar" ? "Mensal: todo mês, 12 vezes" : "Mensal: todo mês, 12 vezes";
+    $("veu").classList.toggle("aberto", e === "personalizar");
+    $("menu").classList.toggle("aberto", e === "salvar");
+    const anexo = e === "anexo";
+    document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("ativa", (a.dataset.aba === "anexo") === anexo));
+    $("aba-obs").classList.toggle("esconde", anexo);
+    $("aba-anexo").classList.toggle("esconde", !anexo);
+  }
+  const atual = () => location.hash.slice(1) || "a-vista";
+  addEventListener("hashchange", () => estado(atual()));
+  $("chave-repetir").onclick = () => { location.hash = $("sw").classList.contains("on") ? "a-vista" : "repetir"; };
+  $("parcelamento").onclick = () => { location.hash = atual() === "parcelado" ? "a-vista" : "parcelado"; };
+  $("regra").onclick = () => { location.hash = "personalizar"; };
+  $("abrir-menu").onclick = () => $("menu").classList.toggle("aberto");
+  document.querySelectorAll(".aba").forEach((a) => a.onclick = () => { location.hash = a.dataset.aba === "anexo" ? "anexo" : "a-vista"; });
+  $("veu").onclick = (ev) => { if (ev.target.id === "veu" || ev.target.tagName === "BUTTON") location.hash = "repetir"; };
+  // No celular a Descrição vem antes da data (a ordem do desktop segue o Conta Azul)
+  if (!matchMedia("(max-width: 640px)").matches) document.querySelector("[data-ordem-m]").style.order = "";
+  estado(atual());
+</script>
+</body>
+</html>
