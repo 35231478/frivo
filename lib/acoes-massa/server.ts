@@ -119,7 +119,11 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
     case "equipamentos": {
       // O filtro de situação (Parado, Atenção) resolvido como na página; GER-05: a garantia com os dias da empresa
       const f = lerFiltros(sp);
-      if (f.garantia) f.avisoGarantiaDias = (await prazosAvisoDaEmpresa(empresaId)).garantiaEquipamento;
+      if (f.garantia || f.medicaoFora) {
+        const prazos = await prazosAvisoDaEmpresa(empresaId);
+        f.avisoGarantiaDias = prazos.garantiaEquipamento;
+        f.foraDaFaixaDias = prazos.foraDaFaixa;
+      }
       const where = await whereListaEquipamentos(empresaId, f);
       return pegar(prisma.equipamento.findMany({ where, select: { id: true }, take }), prisma.equipamento.count({ where }));
     }

@@ -35,11 +35,13 @@ export default async function EquipamentosPage({
   // Situação atual Parado ou Atenção (anotação do Edione): uma consulta serve ao filtro, aos atalhos e ao selo da linha
   const [defeito, config] = await Promise.all([
     equipamentosComDefeito(empresaId),
-    prisma.configuracao.findUnique({ where: { empresaId }, select: { appSituacaoEquipamento: true, garantiaEquipamentoAvisoDias: true } }),
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { appSituacaoEquipamento: true, garantiaEquipamentoAvisoDias: true, foraDaFaixaDias: true } }),
   ]);
   // GER-05: "Garantia vencendo" nos dias de aviso da empresa (o filtro, o chip e o selo da linha)
   const avisoGarantia = prazoAviso("garantiaEquipamento", config?.garantiaEquipamentoAvisoDias);
   f.avisoGarantiaDias = avisoGarantia;
+  // GER-05 + DSH-02: "Fora do esperado" nos dias da empresa, o mesmo número do Painel
+  f.foraDaFaixaDias = prazoAviso("foraDaFaixa", config?.foraDaFaixaDias);
   // Empresa que desligou a situação no app e não tem nenhuma gravada não vê o filtro nem os atalhos
   const usaSituacao = lerRegrasSituacao(config?.appSituacaoEquipamento).situacao !== "DESLIGADA" || defeito.size > 0;
   const where = await whereListaEquipamentos(empresaId, f, defeito);

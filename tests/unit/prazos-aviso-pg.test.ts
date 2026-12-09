@@ -162,6 +162,16 @@ describe.skipIf(!URL_PG)("GER-05: prazos de aviso da empresa (PostgreSQL real)",
       await prisma.configuracao.update({ where: { empresaId: "e2" }, data: { foraDaFaixaDias: 7 } });
     });
 
+    it("lista de equipamentos com ?medicao=fora: o mesmo número do Painel, nos dias da empresa", async () => {
+      logarComo(sessao, { id: "uB", empresaId: "e2" });
+      const b = await abrirListaEquipamentos({ medicao: "fora" });
+      expect((b.filtros as { foraDaFaixaDias?: number }).foraDaFaixaDias).toBe(7);
+      expect(b.itens.map((i) => i.id)).toEqual(["h20"]); // a de 10 dias fica fora dos 7, como no Painel
+      await prisma.configuracao.update({ where: { empresaId: "e2" }, data: { foraDaFaixaDias: 30 } });
+      expect((await abrirListaEquipamentos({ medicao: "fora" })).itens.map((i) => i.id).sort()).toEqual(["h20", "h45"]);
+      await prisma.configuracao.update({ where: { empresaId: "e2" }, data: { foraDaFaixaDias: 7 } });
+    });
+
     it("obra entregue: o alerta Garantia a vencer e a ficha do cliente com os dias da garantia da obra", async () => {
       const { alertasDasObras } = await import("@/lib/projetos/alertas-server");
       const { obrasEntreguesDoCliente } = await import("@/lib/projetos/entrega-server");
