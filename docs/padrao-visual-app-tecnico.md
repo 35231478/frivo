@@ -160,6 +160,9 @@ Substitui o que acima diz o contrário.
   - Leva de campo 05/12 (T2): sem o verde chapado. "Tudo normal" é um botão neutro (borda, fundo branco); OK,
     Atenção e N/A são uma barra dividida e o escolhido fica em neutro (borda escura, fundo cinza claro). O estado
     vai numa etiqueta discreta em texto, à direita do item, no tom do estado (`etiquetaDaResposta`).
+  - P-15 (decisão do Edione, 08/12; substitui o hotfix de 06/12, que tinha voltado com o verde chapado): o escolhido é
+    sólido, com letra branca e o check. OK (e o Normal da Situação) em cinza escuro (`ink`); só Atenção (âmbar) e Parado
+    (vermelho) com cor; N/A no cinza do previsto. As cores ficam em `components/tecnico/escolha.ts`.
   - Item 9 da 2ª rodada (A22): o "OK" não se repete na etiqueta (já está no botão escolhido); Atenção e N/A
     continuam com a etiqueta. Tocar de novo no botão escolhido desmarca (OK, Atenção e N/A); apagar o número da
     medição limpa o valor. "Tudo normal" mostra a faixa escura do Desfazer ("2 itens OK, situação Normal"),
@@ -194,6 +197,10 @@ Substitui o que acima diz o contrário.
   áudio; o campo começa com 2 linhas e cresce com o texto, sem alça) e, embaixo, as miniaturas e o botão
   "Foto do problema" (a mesma câmera do equipamento). Em Normal a caixa some (o texto gravado fica guardado). O que
   já estava gravado sem situação continua à vista.
+- P-10 (g3-11, aprovada 08/12): uma caixa de texto só. Em Atenção ou Parado, só "O que está acontecendo" (a
+  "Observação (opcional)" sai); em Normal ou sem situação, só a observação. Com a observação já escrita e o "O que está
+  acontecendo" vazio, a caixa única traz a observação e grava nela (ela já conta como a descrição). Quem já escreveu nas
+  duas vê as duas. Regra: `caixasDeTexto`.
 - Foto do problema opcional: no Concluir/Próximo, um lembrete só por equipamento, "Sem foto do problema. Tirar
   agora?" (Tirar foto / Seguir sem foto). Obrigatória pela empresa: o botão diz "Foto do problema (pedida)" e entra no
   "Faltam N", sem lembrete.
@@ -218,8 +225,10 @@ Substitui o que acima diz o contrário.
 
 - O tipo de OS diz quantas fotos de antes e de depois cada equipamento atendido precisa (padrão de fábrica 1 e 1; 0
   desliga). Só no tipo com antes e depois (a vistoria não tem).
-- **Contador**: abaixo do mínimo, o equipamento não conta como concluído (a barra, o "N de M" da aba, o do bloco e o
-  chip, que fica "Em andamento"). Na lista, o rótulo é o que falta ("Sem foto de antes").
+- **Contador** (P-18, aprovada 08/12; antes, abaixo do mínimo o equipamento não contava e o técnico via "0 de 5"): o
+  "N de M" da aba e o do bloco contam o atendido e completo mesmo abaixo do mínimo; embaixo do contador, em texto escuro,
+  "Sem as fotos mínimas: Sala 102 e Sala 103". O chip não vira "Feito": o rótulo é o que falta ("Sem foto de antes").
+  A trava do Concluir não muda.
 - **Próximo do equipamento**: abaixo do mínimo, abre a folha "Faltam fotos" com a contagem ("2 salas"), o (i) com o
   porquê e os cartões das salas sem foto (os mesmos da lista da OS), com o que falta embaixo. A sala aberta leva às
   fotos dela; as outras abrem o equipamento. Embaixo, "Seguir sem foto" (neutro).

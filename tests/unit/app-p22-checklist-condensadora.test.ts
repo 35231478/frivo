@@ -27,7 +27,7 @@ describe("o checklist de fábrica da Condensadora", () => {
       "Fixação e estrutura (suportes, base e parafusos)",
       "Ruídos e vibrações anormais",
       "Conexões elétricas, contatora e capacitor: aperto e estado",
-      "Carga de gás refrigerante e verificação de vazamentos",
+      "Carga de fluido refrigerante e verificação de vazamentos",
       "Pressão de sucção (psi)",
       "Pressão de descarga (psi)",
       "Corrente do compressor (A)",
@@ -46,13 +46,16 @@ describe("o checklist de fábrica da Condensadora", () => {
     );
     // a mesma obrigatoriedade dos outros tipos: nenhum item com foto ou observação a mais (o "Atenção" já pede as duas)
     expect(itens.filter((i) => i.pedirFoto || i.pedirObservacao)).toEqual([]);
-    // os itens comuns têm o mesmo texto dos outros tipos de fábrica
+    // os itens comuns têm o mesmo texto dos outros tipos de fábrica; o do fluido saiu com o texto que rodou em produção
+    // (fluido refrigerante, o vocabulário do sistema), e o dos outros tipos ficou como já está gravado
     const textosBase = new Set(ITENS_BASE.map((i) => i.texto));
     expect(itens.filter((i) => !textosBase.has(i.texto)).map((i) => i.texto)).toEqual([
       "Motor do ventilador e hélice (estado, folga e fixação)",
       "Gabinete e dreno da unidade externa (estado, corrosão e escoamento)",
       "Conexões elétricas, contatora e capacitor: aperto e estado",
+      "Carga de fluido refrigerante e verificação de vazamentos",
     ]);
+    expect(textosBase.has("Carga de gás refrigerante e verificação de vazamentos")).toBe(true);
     // nada de evaporadora nem de filtro (é a unidade externa)
     expect(itens.some((i) => /evaporadora|filtros|insuflamento|retorno/i.test(i.texto))).toBe(false);
   });
