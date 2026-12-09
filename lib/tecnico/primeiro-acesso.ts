@@ -4,7 +4,8 @@
  * Um passo a passo só com o que FALTA, em ordem: primeiro os itens obrigatórios, depois os recomendados.
  *  - Obrigatórios de fábrica: conferir os dados (só leitura, com "Avisar o escritório"), a senha própria (a troca da
  *    senha provisória já é exigida pelo sistema antes de o app abrir: lib/acesso/troca-obrigatoria), a assinatura, a
- *    localização, a câmera e a ciência da LGPD.
+ *    localização, a câmera e a ciência da LGPD. A localização só entra quando a empresa a usa, e obrigatória só no
+ *    "Acompanhar no mapa" (P-01, modoItemLocalizacao).
  *  - Recomendados de fábrica: notificações, instalar na tela inicial e foto de perfil.
  *  - Dados de pagamento (Pix): só para quem tem comissão ou reembolso de despesas; recomendado de fábrica.
  *
@@ -16,6 +17,7 @@
  * exigida, checklist do veículo). Atividade em andamento: espera ela ser pausada ou concluída.
  */
 import { z } from "zod";
+import type { ModoLocalizacao } from "@/lib/tecnico/localizacao-modo";
 
 export const ITENS_PRIMEIRO_ACESSO = ["dados", "senha", "assinatura", "localizacao", "camera", "lgpd", "pix", "notificacoes", "instalar", "foto"] as const;
 export type ItemPrimeiroAcesso = (typeof ITENS_PRIMEIRO_ACESSO)[number];
@@ -111,14 +113,29 @@ export const ROTULO_SITUACAO: Record<SituacaoItem, string> = { feito: "Feito", f
 export interface ItemNaLista { item: ItemPrimeiroAcesso; modo: Exclude<ModoItem, "DESLIGADO">; situacao: SituacaoItem }
 
 /**
+ * P-01: o item Localização segue a escolha "Localização do técnico" (lib/tecnico/localizacao-modo). Não usar: o item
+ * sai (o app não pede o que não usa). Só na chegada: no máximo Recomendado (com "Agora não"). Acompanhar no mapa: o
+ * que a empresa escolheu para o item (de fábrica, Obrigatório).
+ */
+export function modoItemLocalizacao(escolhido: ModoItem, localizacao: ModoLocalizacao): ModoItem {
+  if (localizacao === "NAO_USAR") return "DESLIGADO";
+  if (localizacao === "SO_CHEGADA" && escolhido === "OBRIGATORIO") return "RECOMENDADO";
+  return escolhido;
+}
+
+/**
  * A lista do primeiro acesso deste colaborador, na ordem: obrigatórios e depois recomendados (cada grupo na ordem de
  * ITENS_PRIMEIRO_ACESSO). Fica de fora o item desligado pela empresa e o Pix de quem não tem comissão nem reembolso.
+ * `aplica.localizacao` (P-01): a escolha da empresa para a localização; ausente, vale só o modo do item.
  * Item sem situação conhecida ainda (o aparelho está lendo) conta como "falta".
  */
-export function listaPrimeiroAcesso(regras: RegrasPrimeiroAcesso, situacoes: Partial<Record<ItemPrimeiroAcesso, SituacaoItem>>, aplica: { pix: boolean }): ItemNaLista[] {
+export function listaPrimeiroAcesso(
+  regras: RegrasPrimeiroAcesso, situacoes: Partial<Record<ItemPrimeiroAcesso, SituacaoItem>>, aplica: { pix: boolean; localizacao?: ModoLocalizacao },
+): ItemNaLista[] {
   const lista: ItemNaLista[] = [];
   for (const item of ITENS_PRIMEIRO_ACESSO) {
-    const modo: ModoItem = item === "senha" ? "OBRIGATORIO" : regras.itens[item];
+    const escolhido: ModoItem = item === "senha" ? "OBRIGATORIO" : regras.itens[item];
+    const modo = item === "localizacao" && aplica.localizacao ? modoItemLocalizacao(escolhido, aplica.localizacao) : escolhido;
     if (modo === "DESLIGADO") continue;
     if (item === "pix" && !aplica.pix) continue;
     lista.push({ item, modo, situacao: situacoes[item] ?? "falta" });

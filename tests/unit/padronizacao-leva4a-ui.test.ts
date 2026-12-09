@@ -85,7 +85,7 @@ beforeAll(async () => {
   await import("@/components/ui/avisos");
   for (const m of [
     () => import("@/components/providers/permissoes-provider"), () => import("@/app/(dashboard)/qrcodes/qrcodes-client"), () => import("@/app/(dashboard)/qrcodes/imprimir/imprimir-client"),
-    () => import("@/components/clientes/cliente-acoes"), () => import("@/components/equipamentos/equipamento-ativo-botao"), () => import("@/components/equipamentos/gerar-qr-botao"),
+    () => import("@/components/clientes/cliente-acoes"), () => import("@/components/equipamentos/equipamento-ativo-botao"), () => import("@/components/equipamentos/qr-botao"),
     () => import("@/components/forms/equipamento-qr-section"), () => import("@/app/(dashboard)/equipamentos/equipamentos-lista-client"), () => import("@/components/ui/select-cadastro-rapido"),
     () => import("@/components/cadastro-rapido/definicoes"),
   ]) await m();
@@ -471,7 +471,7 @@ describe("Equipamentos", () => {
   const item = (id: string, extra: Record<string, unknown> = {}) => ({
     id, nome: "Split da recepção", temNome: true, marca: "LG", modelo: "S4-W12", numeroSerie: "SN-1", patrimonio: "AC-01", tipo: "AR_CONDICIONADO_SPLIT", tipoLabel: "Split",
     capacidade: "12000 BTU/h", setor: "Térreo", ambiente: "Recepção", garantiaAte: null, ativo: true, qrcodeId: null, foto: null, clienteId: "c1", cliente: "Hospital Santa Clara",
-    unidadeId: "un1", unidade: "Matriz", ultimoAtendimento: null, ...extra,
+    unidadeId: "un1", unidade: "Matriz", ultimoAtendimento: null, situacao: null, ...extra,
   });
   const FILTROS = { q: "", cliente: "", unidade: "", setor: "", tipos: [], status: "ativo", garantia: "", qr: "", fluido: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50 };
   async function abrirLista(permissoes: Permissoes, itens = [item("eq1"), item("eq2", { ativo: false, qrcodeId: "q1" })]) {
@@ -479,7 +479,7 @@ describe("Equipamentos", () => {
     const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
     // a página do servidor monta a lista dentro da seleção em massa (quem pode editar ganha as caixas)
     await montar(createElement(SelecaoMassaProvider, { entidade: "equipamentos", idsPagina: itens.map((i) => i.id), total: itens.length, children: createElement(EquipamentosListaClient, {
-      itens, total: itens.length, filtros: FILTROS as any, opcoes: { clientes: [], unidades: [], setores: [], fluidos: [], tipos: [] }, resumo: { ativos: 1, vencendo: 0, vencidas: 0, semQr: 1 },
+      itens, total: itens.length, filtros: FILTROS as any, opcoes: { clientes: [], unidades: [], setores: [], fluidos: [], tipos: [] }, resumo: { ativos: 1, vencendo: 0, vencidas: 0, semQr: 1, parados: 0, emAtencao: 0 }, usaSituacao: true,
     }) }), permissoes);
   }
   const acoes = (id: string) => $(`tr[data-equipamento="${id}"] [data-acoes-equipamento]`)!;
@@ -559,20 +559,36 @@ describe("Equipamentos", () => {
     expect($$("[data-alternar-equipamento]")).toEqual([]);
   });
 
-  it("'Gerar QR' na ficha: avisa com o código gerado e atualiza; recusado, mostra o motivo e não atualiza", async () => {
-    const { GerarQrBotao } = await import("@/components/equipamentos/gerar-qr-botao");
+  it("EQP-01: 'QR Code' na ficha (quem só cria): gerar avisa e atualiza, sem desvincular; recusado, mostra o motivo e não atualiza", async () => {
+    const { QrBotao } = await import("@/components/equipamentos/qr-botao");
+    const props = { equipamentoId: "eq1", qr: null, podeVincular: true, podeDesvincular: false, podeImprimir: false };
     respostas["POST /api/equipamentos/eq1/qrcode"] = { status: 201, corpo: { id: "q9", codigo: "QR-109" } };
-    await montar(createElement(GerarQrBotao, { equipamentoId: "eq1", variante: "botao" }), E(["visualizar", "criar"]));
+    await montar(createElement(QrBotao, props), E(["visualizar", "criar"]));
+    expect(txt($("[data-qr-botao]"))).toBe("QR Code");
+    await clicar($("[data-qr-botao]"));
     await clicar($("[data-gerar-qr]"));
     expect(await toasts()).toEqual([["QR Code QR-109 gerado.", "sucesso"]]);
     expect(nav.refresh).toHaveBeenCalledTimes(1);
+    expect($("[data-desvincular-qr]")).toBeNull();
     act(() => root.unmount());
     nav.refresh.mockClear();
     respostas["POST /api/equipamentos/eq1/qrcode"] = { status: 400, corpo: { erro: "Equipamento já possui um QR Code vinculado." } };
-    await montar(createElement(GerarQrBotao, { equipamentoId: "eq1" }), E(["visualizar", "criar"]));
+    await montar(createElement(QrBotao, props), E(["visualizar", "criar"]));
+    await clicar($("[data-qr-botao]"));
     await clicar($("[data-gerar-qr]"));
-    expect((await toasts()).at(-1)).toEqual(["Equipamento já possui um QR Code vinculado.", "erro"]);
+    expect(txt($("[data-erro-qr]"))).toBe("Equipamento já possui um QR Code vinculado.");
     expect(nav.refresh).not.toHaveBeenCalled();
+  });
+
+  it("EQP-01: com a etiqueta, o mesmo botão imprime (QR Codes › visualizar) e baixa; sem as permissões, nada de gravar", async () => {
+    const { QrBotao } = await import("@/components/equipamentos/qr-botao");
+    respostas["GET /api/qrcodes/q1"] = { status: 200, corpo: { imagem: "data:image/png;base64,AAAA", urlPublica: "https://x/qr/t" } };
+    await montar(createElement(QrBotao, { equipamentoId: "eq1", qr: { id: "q1", codigo: "QR-101" }, podeVincular: false, podeDesvincular: false, podeImprimir: true }), E(["visualizar"]));
+    await clicar($("[data-qr-botao]"));
+    expect($("[data-imprimir-qr]")!.getAttribute("href")).toBe("/qrcodes/imprimir?ids=q1");
+    expect($("[data-baixar-qr]")).toBeTruthy();
+    expect($("[data-desvincular-qr]")).toBeNull();
+    expect(gravacoes()).toEqual([]);
   });
 
   describe("aba QR Code da edição", () => {
@@ -855,7 +871,7 @@ describe("as telas da leva seguem o padrão (varredura)", () => {
   });
 
   it("gravações das telas de equipamento avisam (toast) e os seletores editam no contexto", () => {
-    for (const f of ["components/forms/equipamento-form.tsx", "components/equipamentos/cadastro-por-foto.tsx", "components/equipamentos/gerar-qr-botao.tsx", "components/forms/equipamento-qr-section.tsx", "components/equipamentos/equipamento-ativo-botao.tsx", "components/clientes/cliente-acoes.tsx"]) {
+    for (const f of ["components/forms/equipamento-form.tsx", "components/equipamentos/cadastro-por-foto.tsx", "components/forms/equipamento-qr-section.tsx", "components/equipamentos/equipamento-ativo-botao.tsx", "components/clientes/cliente-acoes.tsx"]) {
       // (leva 4 de cadastros) as ações do cliente usam o InativarRegistro, que avisa por dentro
       expect([f, /\btoast\(|<InativarRegistro\b/.test(fonte(f))]).toEqual([f, true]);
     }

@@ -127,7 +127,7 @@ describe("as ligações (cada tela usa a peça certa)", async () => {
   it("portal › Pedido de compra: a página repassa as chaves (o aviso de recusa enquanto espera) e o nome do arquivo (o link)", () => {
     expect(ler("app/(portal)/portal/(protegido)/pedidos-compra/page.tsx")).toContain("itens: p.itens, chaves: p.chaves, anexoNome: p.anexoNome }");
   });
-  it("Cliente › Portal: liberar um contato liga a chave \"Portal ativo\" da ficha", () => {
+  it("Cliente › Portal: liberar um contato liga o portal do cliente na ficha (some o aviso de cadastro antigo)", () => {
     expect(ler("components/forms/cliente-form.tsx")).toContain("onAcessoLiberado={() => setPortalAtivo(true)}");
   });
 });

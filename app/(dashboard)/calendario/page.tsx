@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
-import Link from "next/link";
+// CAL-01: todo link desta página é de período ou de visão e leva os filtros escolhidos depois do carregamento
+import { LinkPeriodo as Link } from "@/components/calendario/link-periodo";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Dica } from "@/components/ui/dica";
@@ -20,9 +21,11 @@ import { estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
 import { gridCalendario, passoDoPeriodo, posicaoNoCalendario, rotuloDoPeriodo, type PontoDoCalendario } from "@/lib/calendario/grid";
 import { SolicitacoesGaveta } from "@/components/calendario/solicitacoes-gaveta";
 import { numerosDasVisitas } from "@/lib/os/visitas-server";
+import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Repeat } from "lucide-react";
 
-export const metadata: Metadata = { title: "Calendário" };
+// Vocabulário (docs/vocabulario.md): a tela é a Agenda, como no menu
+export const metadata: Metadata = { title: "Agenda" };
 
 /** Chave "AAAA-MM-DD" de um dia do grid (dia civil, meia-noite UTC). */
 function chave(d: Date) {
@@ -78,9 +81,14 @@ export default async function CalendarioPage({
   const veSolicitacoes = pode(permissoes, "ordens", "editar", role) || pode(permissoes, "ordens", "excluir", role);
   // Atendimento WhatsApp (PR 2): a mesma caixa traz as conversas abertas, para quem atende (com o módulo ligado)
   const papelWhatsapp = papelNoAtendimento({ id: session!.user!.id!, permissoes, role });
-  const veWhatsapp = entraNoAtendimento(papelWhatsapp) && (await temModulo(empresaId, "whatsapp"));
-
-  const [ordens, tecnicos, tiposOs, clientes, unidades, solicitacoesPendentes] = await Promise.all([
+  const caixaWhatsapp = async () => {
+    if (!entraNoAtendimento(papelWhatsapp) || !(await temModulo(empresaId, "whatsapp"))) return { ve: false, total: 0 };
+    return { ve: true, total: (await contadorDaCaixa(empresaId, papelWhatsapp)).total };
+  };
+  // O cliente e o local já escolhidos no filtro, quando não têm OS no período (o seletor continua mostrando o nome)
+  const clienteFiltro = sp.clienteId ?? "", unidadeFiltro = sp.unidadeId ?? "";
+  // CAL-02: tudo numa rodada só (a caixa do WhatsApp também); clientes e locais dos filtros saem das OS do período
+  const [ordens, tecnicos, tiposOs, filtradosFora, solicitacoesPendentes, whatsappAbertas] = await Promise.all([
     prisma.ordemServico.findMany({
       where: comEscopo(where, filtroOrdens(session!.user)), // COM-1: "Ver só os próprios"
       select: {
@@ -98,9 +106,9 @@ export default async function CalendarioPage({
             semHorario: true,
             planoVisitasId: true,
             tipoOs: { select: { id: true, nome: true } },
-            tecnico: { select: { id: true, nome: true, avatar: true } },
+            tecnico: { select: { id: true, nome: true } },
             equipe: { select: { nome: true, cor: true } },
-            tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true, avatar: true } } }, orderBy: { criadoEm: "asc" } },
+            tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true } } }, orderBy: { criadoEm: "asc" } },
             veiculo: { select: { placa: true, modelo: true } },
             status: true,
             // Os toques "A caminho"/"Cheguei" de HOJE: o cartão de hoje fica "Em deslocamento" (lib/os/estado-atividade)
@@ -112,18 +120,27 @@ export default async function CalendarioPage({
       orderBy: { previsaoConclusao: "asc" },
       // Sem limite: um corte aqui fazia OS sumirem do calendário em meses cheios
     }),
-    prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, avatar: true }, orderBy: { nome: "asc" } }),
-    prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-    prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
-    // As unidades/locais JÁ CADASTRADOS (model Unidade, a mesma que a OS aponta): o filtro
-    // "Localização / unidade" virou seletor delas, em vez de texto solto que ninguém acertava.
-    prisma.unidade.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, clienteId: true }, orderBy: [{ cliente: { nome: "asc" } }, { nome: "asc" }] }),
+    prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    // CAL-03: o cadastro dos tipos vai junto (Nova OS e Aceitar não buscam de novo)
+    prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, descricao: true, cor: true }, orderBy: { nome: "asc" } }),
+    Promise.all([
+      clienteFiltro ? prisma.cliente.findMany({ where: { empresaId, id: clienteFiltro }, select: { id: true, nome: true, nomeFantasia: true } }) : [],
+      unidadeFiltro ? prisma.unidade.findMany({ where: { empresaId, id: unidadeFiltro }, select: { id: true, nome: true, clienteId: true } }) : [],
+    ]),
     veSolicitacoes ? prisma.ordemServico.count({ where: comEscopo({ empresaId, ...SOLICITACAO_PENDENTE }, filtroOrdens(session!.user)) }) : Promise.resolve(0),
+    caixaWhatsapp(),
   ]);
-  const whatsappAbertas = veWhatsapp ? (await contadorDaCaixa(empresaId, papelWhatsapp)).total : 0;
+  const veWhatsapp = whatsappAbertas.ve;
 
-  // OS em campanha: cada dia mostra qual visita é ("Visita 3 de 12")
-  const visitas = await numerosDasVisitas(ordens.flatMap((os) => os.atividades));
+  // OS em campanha: cada dia mostra qual visita é ("Visita 3 de 12"); a foto de cada pessoa vai como endereço
+  // (lib/colaborador/foto-server), não o base64 de todo mundo dentro da página
+  const idsPessoas = [...new Set([...tecnicos.map((t) => t.id), ...ordens.flatMap((os) => os.atividades.flatMap((a) => [a.tecnico?.id, ...a.tecnicosEquipe.map((t) => t.tecnico.id)]))])].filter(Boolean) as string[];
+  const [visitas, fotos] = await Promise.all([numerosDasVisitas(ordens.flatMap((os) => os.atividades)), fotosDosColaboradores(idsPessoas)]);
+  const foto = (id: string | null | undefined) => (id ? fotos.get(id) ?? null : null);
+  // Os filtros de cliente e de local: os que têm OS no período (o filtro age sobre elas) e o já escolhido
+  const porId = <T extends { id: string }>(l: T[]) => [...new Map(l.map((x) => [x.id, x])).values()];
+  const clientes = porId([...ordens.map((o) => o.cliente), ...filtradosFora[0]]).sort((a, b) => (a.nomeFantasia ?? a.nome).localeCompare(b.nomeFantasia ?? b.nome, "pt-BR"));
+  const unidades = porId([...ordens.flatMap((o) => (o.unidade ? [{ ...o.unidade, clienteId: o.cliente.id }] : [])), ...filtradosFora[1]]).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   // Monta os cards e os posiciona por dia (preferindo a atividade agendada; senão a previsão)
   const eventosPorDia: Record<string, CardOs[]> = {};
   for (const os of ordens) {
@@ -170,10 +187,10 @@ export default async function CalendarioPage({
         hora: posicaoNoCalendario(posData, !!ativ, ativ?.semHorario).hora,
         dataFmt: formatarData(posData, "dd/MM/yyyy"),
         tecnicoNome: ativ?.tecnico?.nome ?? null,
-        tecnicoAvatar: ativ?.tecnico?.avatar ?? null,
+        tecnicoAvatar: foto(ativ?.tecnico?.id),
         // Equipe/membros da atividade (o responsável continua sendo tecnicoId)
         tecnicoIds: [ativ?.tecnico?.id, ...(ativ?.tecnicosEquipe ?? []).map((t) => t.tecnico.id)].filter(Boolean) as string[],
-        membros: (ativ?.tecnicosEquipe ?? []).map((t) => ({ nome: t.tecnico.nome, avatar: t.tecnico.avatar })),
+        membros: (ativ?.tecnicosEquipe ?? []).map((t) => ({ nome: t.tecnico.nome, avatar: foto(t.tecnico.id) })),
         equipeNome: ativ?.equipe?.nome ?? null,
         equipeCor: ativ?.equipe?.cor ?? null,
         veiculo: ativ?.veiculo ? `${ativ.veiculo.placa} — ${ativ.veiculo.modelo}` : null,
@@ -224,7 +241,7 @@ export default async function CalendarioPage({
   const rotuloPeriodo = rotuloDoPeriodo(view, dias, mes, ano);
 
   return (
-    <SolicitacoesGaveta totalInicial={solicitacoesPendentes + whatsappAbertas} canalWhatsapp={veWhatsapp}>
+    <SolicitacoesGaveta totalInicial={solicitacoesPendentes + whatsappAbertas.total} canalWhatsapp={veWhatsapp} tiposOs={tiposOs.map((t) => ({ id: t.id, nome: t.nome }))}>
     {/* Tudo num cartão só, colado no topo: título, navegação e visão numa barra; os filtros numa faixa fina;
         o resto da tela é da grade */}
     <div className="card overflow-visible -mt-2 sm:-mt-3">
@@ -232,7 +249,7 @@ export default async function CalendarioPage({
         <div className="px-3 py-2 sm:px-4 border-b border-surface-border flex flex-wrap items-center gap-x-3 gap-y-2" data-barra-calendario>
           <div className="order-1 flex items-center gap-2 min-w-0">
             <CalendarDays className="w-5 h-5 text-ink-muted shrink-0" aria-hidden />
-            <h1 className="page-title text-lg sm:text-xl flex items-center gap-1.5">Calendário <Dica texto={AJUDA} rotulo="Calendário" lado="direita" /></h1>
+            <h1 className="page-title text-lg sm:text-xl flex items-center gap-1.5">Agenda <Dica texto={AJUDA} rotulo="Agenda" lado="direita" /></h1>
           </div>
 
           <div className="order-3 sm:order-2 w-full sm:w-auto flex items-center gap-2 sm:pl-3 sm:border-l sm:border-surface-border">
@@ -262,7 +279,8 @@ export default async function CalendarioPage({
           opcoes={{
             clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
             tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
-            tecnicos: tecnicos.map((t) => ({ value: t.id, label: t.nome, avatar: t.avatar })),
+            tiposCadastro: tiposOs.map((t) => ({ ...t, ativo: true })),
+            tecnicos: tecnicos.map((t) => ({ value: t.id, label: t.nome, avatar: foto(t.id) })),
             unidades: unidades.map((u) => ({ value: u.id, label: u.nome, clienteId: u.clienteId })),
             // Projetos (O-1, PR B): o filtro "Obra" (as obras que têm OS neste período)
             projetos: [...new Map(ordens.filter((o) => o.projetoVinculo).map((o) => [o.projetoVinculo!.projeto.id, { value: o.projetoVinculo!.projeto.id, label: `${o.projetoVinculo!.projeto.numero} ${o.projetoVinculo!.projeto.titulo}` }])).values()],

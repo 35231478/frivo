@@ -8,6 +8,7 @@
  */
 import { contarMateriaisAConferir } from "@/lib/contratos/materiais-campo-server";
 import { osPendentesConferencia } from "@/lib/materiais/conferencia-server";
+import { contarCadastrosAConferir, SEM_CADASTROS_A_CONFERIR } from "@/lib/equipamento/alteracoes-campo-server";
 import { contarOcorrenciasDoSino, SEM_OCORRENCIAS_SINO } from "@/lib/ocorrencias/servidor";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
@@ -32,6 +33,7 @@ import { contarOsPmocAtrasadas } from "@/lib/pmoc-cumprimento-server";
 import { contarAvisosLaudo, contarLocaisSemLaudo, SEM_LAUDOS, SEM_LOCAIS_SEM_LAUDO } from "@/lib/pmoc-laudos-server";
 import { contarAvisosArt, SEM_ARTS } from "@/lib/arts/art-server";
 import { situacaoCertificadoInter } from "@/lib/inter-api";
+import { contarAvisosDocumentos } from "@/lib/documentos-empresa/servidor";
 import { contarOcorrenciasNovas, SEM_OCORRENCIAS_NOVAS } from "@/lib/pmoc-ocorrencias-auto-server";
 import { SEM_AVISOS_DE_ACEITE, avisosDeAceite } from "@/lib/os/aceite-server";
 import { contarAdmissoesAssinadas } from "@/lib/admissao/admissao-server";
@@ -52,6 +54,7 @@ import { papelNoAtendimento } from "@/lib/whatsapp/atendimento";
 import { contarOrcamentosAFazer, SEM_ORCAMENTOS_A_FAZER } from "@/lib/orcamentos/pendencia-server";
 import { SEM_RELATORIOS_SEM_CONTATO, contarRelatoriosSemContato } from "@/lib/relatorio-envio/server";
 import { contarAvisosChegada, SEM_AVISOS_CHEGADA } from "@/lib/os/aviso-chegada-server";
+import { contarContratosVencendo, SEM_CONTRATOS_VENCENDO } from "@/lib/contratos/renovacao-server";
 
 export interface EntradaSino {
   empresaId: string;
@@ -76,7 +79,9 @@ const SEM_NFSE = { nfseAutorizadas: 0, nfseAutorizadaMedicaoId: null, nfseRejeit
 const SEM_VEICULOS = {
   checklistPendente: 0, checklistsComAlertas: 0, checklistAlertaId: null, checklistAlertaVeiculoId: null, checklistNaoVaiUsar: 0,
   documentosVencendo: 0, documentoVencendoVeiculoId: null, veiculosManutencao: 0, revisaoChegando: 0,
-} satisfies Awaited<ReturnType<typeof contarAlertasVeiculos>>;
+} satisfies Omit<Awaited<ReturnType<typeof contarAlertasVeiculos>>, "diasAvisoVeiculo">;
+/** O sino leva as contagens; os dias de aviso são do bloco Frota do painel (lib/dashboard/dados › dadosFrota) */
+const semDiasAviso = ({ diasAvisoVeiculo: _dias, ...contagens }: Awaited<ReturnType<typeof contarAlertasVeiculos>>) => contagens;
 
 export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnico, quem, agora = new Date(), painel = false }: EntradaSino) {
   const eo = filtroOrdens(quem), ec = filtroOrcamentos(quem);
@@ -147,6 +152,14 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     painel && e.certificadoBanco && temFinanceiro
       ? situacaoCertificadoInter(empresaId, agora).then((s) => s?.dias ?? null).catch((err) => { console.error("[sino] certificado do banco", err); return null; })
       : null,
+    // Licitações, fase 1: o documento da empresa vencendo nos dias de aviso dela, e vencido (só com o módulo ligado)
+    painel && e.documentosEmpresa && empresaTemModulo(desligados, "documentosEmpresa") ? contarAvisosDocumentos(empresaId, agora) : {},
+    // Proposta 5.4: o contrato com o fim da vigência nos dias de aviso da empresa, para quem renova (Contratos › Editar)
+    painel && e.reajustes && temContratos ? contarContratosVencendo(empresaId, agora) : SEM_CONTRATOS_VENCENDO,
+    // Anotação do Edione: os equipamentos com dado alterado em campo, a conferir (Conferir cadastro); nunca derruba o painel
+    painel && e.cadastrosAConferir && empresaTemModulo(desligados, "equipamentos")
+      ? contarCadastrosAConferir(empresaId).catch((err) => { console.error("[sino] cadastro a conferir", err); return SEM_CADASTROS_A_CONFERIR; })
+      : SEM_CADASTROS_A_CONFERIR,
   ] as const);
 
   const [contagensDoSino, whatsapp, soNoPainel] = await Promise.all([Promise.all([
@@ -230,7 +243,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.pmoc && temPmoc ? contarOcorrenciasNovas(empresaId) : Promise.resolve(SEM_OCORRENCIAS_NOVAS),
   ]), contarWhatsapp(), contarSoNoPainel()]);
   const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas] = contagensDoSino;
-  const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia, certificadoBancoDias] = soNoPainel;
+  const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia, certificadoBancoDias, documentosEmpresa, contratosVencendo, cadastrosAConferir] = soNoPainel;
   const [pedidosAguardando, pedidosAtrasados, pedidosConferir] = pedidos;
 
   const verOrdens = e.prazos, verCompras = e.comprasPendentes;
@@ -243,7 +256,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     atendimentoEstourado: verOrdens ? prazosBrutos?.atendimentoEstourado ?? 0 : 0,
     pedidosPendentes: verCompras ? prazosBrutos?.pedidosPendentes ?? 0 : 0,
   };
-  const veiculos = veiculosBrutos ?? SEM_VEICULOS;
+  const veiculos = veiculosBrutos ? semDiasAviso(veiculosBrutos) : SEM_VEICULOS;
   const [osSemTecnico, osSemTecnicoMaisAntiga] = semTecnico;
   const [orcamentosVencendo, orcamentoVencendoPrimeiro] = vencendo;
   const [orcamentosRespondidos, orcamentoRespondidoMaisRecente] = respondidos;
@@ -315,6 +328,9 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       ...conferenciaMateriais,
       ...avisosChegada,
       certificadoBancoDias,
+      ...documentosEmpresa,
+      ...contratosVencendo,
+      ...cadastrosAConferir,
     },
   };
 }

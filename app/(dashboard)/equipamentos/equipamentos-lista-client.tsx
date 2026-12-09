@@ -9,15 +9,19 @@ import { cn, formatarData } from "@/lib/utils";
 import { Camera,
   Plus, X, ChevronDown, ChevronRight,
   Eye, Pencil, QrCode, Loader2, SlidersHorizontal,
-  Building2, MapPin, ShieldAlert, ShieldX, CheckCircle2, CalendarCheck, Thermometer,
+  Building2, MapPin, ShieldAlert, ShieldX, CheckCircle2, CalendarCheck, Thermometer, PowerOff, AlertTriangle,
 } from "lucide-react";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { EquipamentoAtivoBotao } from "@/components/equipamentos/equipamento-ativo-botao";
 import { TipoIcone } from "@/components/equipamentos/tipo-equipamento";
-import { GarantiaSelo, StatusSelo } from "@/components/equipamentos/selos";
+import { GarantiaSelo, SituacaoSelo, StatusSelo } from "@/components/equipamentos/selos";
+import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
 import type { FiltrosListagem, OrdemListagem } from "@/lib/equipamento-listagem";
+import { FILTROS_SITUACAO, ROTULO_FILTRO_SITUACAO } from "@/lib/equipamento/situacao-filtro";
+import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
+import type { SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, ChipResumo, MultiSelect, Paginacao, SelectFiltro } from "@/components/listagem/listagem-ui";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -34,6 +38,8 @@ export type EquipLinha = {
   foto: string | null;
   clienteId: string; cliente: string; unidadeId: string; unidade: string;
   ultimoAtendimento: string | null;
+  /** Situação atual Parado ou Atenção (lib/equipamento/situacao-atual); nulo = Normal ou sem situação */
+  situacao: SituacaoEquipamento | null;
 };
 
 interface Props {
@@ -41,7 +47,9 @@ interface Props {
   total: number;
   filtros: FiltrosListagem;
   opcoes: { clientes: OpcaoBusca[]; unidades: OpcaoBusca[]; setores: string[]; fluidos: string[]; tipos: OpcaoBusca[] };
-  resumo: { ativos: number; vencendo: number; vencidas: number; semQr: number };
+  resumo: { ativos: number; vencendo: number; vencidas: number; semQr: number; parados: number; emAtencao: number };
+  /** A empresa usa a situação do equipamento (desligada no app e sem nenhuma gravada: filtro e atalhos somem) */
+  usaSituacao: boolean;
 }
 
 function haQuanto(iso: string | null) {
@@ -66,7 +74,7 @@ function ambienteTexto(e: Pick<EquipLinha, "setor" | "ambiente">): string | null
   return a.principal ? [a.principal, a.complemento].filter(Boolean).join(" · ") : null;
 }
 
-export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resumo }: Props) {
+export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resumo, usaSituacao }: Props) {
   const massa = useAcoesMassaDisponiveis("equipamentos");
   const { pode } = usePermissoes();
   // Campo-ponte: sem o módulo QR Codes somem o atalho "Sem QR", o filtro de QR e o botão da linha
@@ -77,7 +85,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
   const { visao, trocarVisao, busca, setBusca, navegar, limpar, pendente } = useListagemUrl({ chave: "equipamentos", qAtual: f.q });
   const roteador = useRouter();
   const sugerir = useMemo(() => sugerirPorUrl("/api/listas/sugestoes?lista=equipamentos"), []);
-  const [maisAberto, setMaisAberto] = useState(!!(f.qr || f.fluido));
+  const [maisAberto, setMaisAberto] = useState(!!(f.qr || f.fluido || f.medicaoFora));
   const [filtrosMobile, setFiltrosMobile] = useState(false);
 
   function ordenar(k: OrdemListagem) {
@@ -85,7 +93,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
     navegar({ ordem: k === "nome" ? null : k, dir: dir === "asc" ? null : "desc" });
   }
 
-  const filtrosAtivos = [f.q, f.cliente, f.unidade, f.setor, f.tipos.length, f.status !== "ativo", f.garantia, f.qr, f.fluido, f.semExterna || f.etiquetaAConfirmar].filter(Boolean).length;
+  const filtrosAtivos = [f.q, f.cliente, f.unidade, f.setor, f.tipos.length, f.status !== "ativo", f.garantia, f.qr, f.fluido, f.semExterna || f.etiquetaAConfirmar, f.situacao, f.medicaoFora].filter(Boolean).length;
   const clienteSel = opcoes.clientes.find((c) => c.value === f.cliente);
   const unidadeSel = opcoes.unidades.find((u) => u.value === f.unidade);
 
@@ -120,9 +128,21 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
       {/* ── Resumo do parque (atalhos de filtro) ── */}
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
         <ChipResumo
-          ativo={!f.garantia && !f.qr} onClick={() => navegar({ garantia: null, qr: null })}
+          ativo={!f.garantia && !f.qr && !f.situacao} onClick={() => navegar({ garantia: null, qr: null, situacao: null })}
           icone={CheckCircle2} cor="text-ok-texto" rotulo="Ativos" valor={resumo.ativos}
         />
+        {usaSituacao && (
+          <>
+            <ChipResumo
+              ativo={f.situacao === "parado"} onClick={() => navegar({ situacao: f.situacao === "parado" ? null : "parado" })}
+              icone={PowerOff} cor="text-atrasado" rotulo="Parados" valor={resumo.parados}
+            />
+            <ChipResumo
+              ativo={f.situacao === "atencao"} onClick={() => navegar({ situacao: f.situacao === "atencao" ? null : "atencao" })}
+              icone={AlertTriangle} cor="text-atencao-texto" rotulo="Em atenção" valor={resumo.emAtencao}
+            />
+          </>
+        )}
         <ChipResumo
           ativo={f.garantia === "vencendo"} onClick={() => navegar({ garantia: f.garantia === "vencendo" ? null : "vencendo" })}
           icone={ShieldAlert} cor="text-atencao-texto" rotulo="Garantia vencendo" valor={resumo.vencendo}
@@ -190,11 +210,18 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
             valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null })}
             vazio="Status: ativos" opcoes={[{ value: "inativo", label: "Status: inativos" }, { value: "todos", label: "Status: todos" }]}
           />
+          {/* Situação atual: a do último atendimento (lib/equipamento/situacao-atual) */}
+          {(usaSituacao || f.situacao) && (
+            <SelectFiltro
+              valor={f.situacao} onChange={(v) => navegar({ situacao: v || null })}
+              vazio="Situação: todas" opcoes={FILTROS_SITUACAO.map((s) => ({ value: s, label: ROTULO_FILTRO_SITUACAO[s] }))}
+            />
+          )}
           <SelectFiltro
             valor={f.garantia} onChange={(v) => navegar({ garantia: v || null })}
             vazio="Garantia: todas"
             opcoes={[
-              { value: "vigente", label: "Em garantia" }, { value: "vencendo", label: "Vencendo (≤30d)" },
+              { value: "vigente", label: "Em garantia" }, { value: "vencendo", label: `Vencendo (≤${f.avisoGarantiaDias ?? DIAS_AVISO_GARANTIA}d)` },
               { value: "vencida", label: "Vencida" }, { value: "sem", label: "Sem garantia" },
             ]}
           />
@@ -220,6 +247,11 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
               <SelectFiltro
                 valor={f.fluido} onChange={(v) => navegar({ fluido: v || null })}
                 vazio="Fluido: todos" opcoes={opcoes.fluidos.map((x) => ({ value: x, label: x }))}
+              />
+              {/* DSH-02: o destino do indicador "Fora do esperado" do Painel (o mesmo número) */}
+              <SelectFiltro
+                valor={f.medicaoFora ? "fora" : ""} onChange={(v) => navegar({ medicao: v || null })}
+                vazio="Medição: todas" opcoes={[{ value: "fora", label: `Fora do esperado (${f.foraDaFaixaDias ?? DIAS_FORA_DA_FAIXA} dias)` }]}
               />
             </>
           )}
@@ -259,7 +291,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
               {itens.map((e) => (
                 <div key={e.id} className="flex items-stretch">
                   {massa && <div className="pl-3 pt-4"><CheckboxLinha id={e.id} rotulo={descricaoEquipamento(e)} /></div>}
-                  <div className="min-w-0 flex-1"><LinhaMobile e={e} /></div>
+                  <div className="min-w-0 flex-1"><LinhaMobile e={e} avisoDias={f.avisoGarantiaDias} /></div>
                 </div>
               ))}
             </div>
@@ -267,7 +299,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
             <div className="hidden md:block">
               {visao === "lista"
                 ? <Tabela itens={itens} f={f} onOrdenar={ordenar} onFiltrar={navegar} podeEditar={podeEditar} massa={massa} />
-                : <Cards itens={itens} massa={massa} />}
+                : <Cards itens={itens} massa={massa} avisoDias={f.avisoGarantiaDias} />}
             </div>
           </>
         )}
@@ -324,6 +356,7 @@ function Tabela({
                   <Miniatura e={e} pequena />
                   <span data-descricao className={cn(PLANILHA.nome, "truncate")}>{descricaoEquipamento(e)}</span>
                 </Link>
+                <SituacaoSelo situacao={e.situacao} className="shrink-0" />
                 {!e.ativo && <StatusSelo ativo={false} className="shrink-0" />}
               </span>
             ),
@@ -338,7 +371,7 @@ function Tabela({
                 <button type="button" onClick={() => onFiltrar({ cliente: e.clienteId, unidade: e.unidadeId, setor: null })} className={cn(filtro, PLANILHA.apagado, "shrink min-w-0")} title={`Filtrar por ${e.unidade}`}>{e.unidade}</button>
               </span>
             ),
-            garantia: <GarantiaSelo fim={e.garantiaAte} compacto />,
+            garantia: <GarantiaSelo fim={e.garantiaAte} compacto avisoDias={f.avisoGarantiaDias} />,
             ultimo: e.ultimoAtendimento
               ? <span className={PLANILHA.data} title={haQuanto(e.ultimoAtendimento) ?? undefined}>{formatarData(e.ultimoAtendimento)}</span>
               : <span className="text-ink-subtle">—</span>,
@@ -382,7 +415,7 @@ function AcoesLinha({ e, podeEditar }: { e: EquipLinha; podeEditar: boolean }) {
 }
 
 /* ───────── Celular ───────── */
-function LinhaMobile({ e }: { e: EquipLinha }) {
+function LinhaMobile({ e, avisoDias }: { e: EquipLinha; avisoDias?: number }) {
   return (
     <Link href={`/equipamentos/${e.id}`} className={cn("flex items-start gap-3 p-3 active:bg-surface-alt", !e.ativo && "opacity-60")}>
       <Miniatura e={e} />
@@ -397,7 +430,8 @@ function LinhaMobile({ e }: { e: EquipLinha }) {
         <p className="text-xs text-ink-muted truncate mt-0.5">{[e.temNome ? e.nome : null, fabricanteModelo(e), e.patrimonio ? (/^tag\b/i.test(e.patrimonio) ? e.patrimonio : `TAG ${e.patrimonio}`) : null].filter(Boolean).join(" · ")}</p>
         <p className="text-xs text-ink-subtle truncate">{e.cliente} › {e.unidade}</p>
         <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
-          {e.garantiaAte && <GarantiaSelo fim={e.garantiaAte} compacto />}
+          <SituacaoSelo situacao={e.situacao} />
+          {e.garantiaAte && <GarantiaSelo fim={e.garantiaAte} compacto avisoDias={avisoDias} />}
           {!e.ativo && <StatusSelo ativo={false} />}
           {e.ultimoAtendimento && (
             <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted"><CalendarCheck className="w-3 h-3" />{formatarData(e.ultimoAtendimento)}</span>
@@ -409,7 +443,7 @@ function LinhaMobile({ e }: { e: EquipLinha }) {
 }
 
 /* ───────── Cards (desktop, alternativo) ───────── */
-function Cards({ itens, massa }: { itens: EquipLinha[]; massa: boolean }) {
+function Cards({ itens, massa, avisoDias }: { itens: EquipLinha[]; massa: boolean; avisoDias?: number }) {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
       {itens.map((e) => (
@@ -431,7 +465,8 @@ function Cards({ itens, massa }: { itens: EquipLinha[]; massa: boolean }) {
               <p className="text-xs text-ink-muted truncate">{[e.temNome ? e.nome : null, fabricanteModelo(e)].filter(Boolean).join(" · ")}</p>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
-              <GarantiaSelo fim={e.garantiaAte} compacto />
+              <SituacaoSelo situacao={e.situacao} />
+              <GarantiaSelo fim={e.garantiaAte} compacto avisoDias={avisoDias} />
               <StatusSelo ativo={e.ativo} />
             </div>
             <p className="text-xs text-ink-muted truncate flex items-center gap-1.5 pt-2 border-t border-surface-border/70">

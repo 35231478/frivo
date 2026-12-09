@@ -18,6 +18,7 @@ import { ArrowLeftRight, Building2, Layers, Receipt } from "lucide-react";
 import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
+import { formaRecebimentoDaMedicao } from "@/lib/faturamento/forma-recebimento-server";
 import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
 import Link from "next/link";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
@@ -73,7 +74,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
 
   // O resto depende só da medição: tudo em paralelo (antes, cerca de 8 consultas em fila)
   const fimDoMes = medicao.mes && medicao.ano ? new Date(medicao.ano, medicao.mes, 0, 23, 59, 59, 999) : null;
-  const [regrasIss, faturamento, obras, materiaisCampo, aConferirCampo, contas] = await Promise.all([
+  const [regrasIss, faturamento, obras, materiaisCampo, aConferirCampo, contas, formaSugerida] = await Promise.all([
     // ISS por município: o serviço de cada item como vale no local de prestação (cidade fora da tabela = o cadastro)
     regrasDasLinhas(empresaId, medicao.itens, { clienteId: medicao.clienteId, contratoId: medicao.contratoId }),
     // P5 — "Faturas desta venda": quando a origem foi faturada em partes, as faturas irmãs (valor, parte,
@@ -87,6 +88,8 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     medicao.contrato?.materiaisCampo === "JUNTO_FATURA" && fimDoMes && medicao.status === "RASCUNHO"
       ? aConferirDoContrato(prisma, medicao.contrato.id, fimDoMes) : 0,
     medicao.contasReceber.length > 0 ? contasVinculadas(empresaId, { medicaoId: medicao.id }) : null,
+    // QA-65: o "Informar recebimento" já vem com a forma da conta, senão a do orçamento aprovado
+    medicao.status === "PAGO" || medicao.status === "CANCELADA" ? null : formaRecebimentoDaMedicao(medicao.id, empresaId),
   ]);
   const faturasDaVenda = faturamento && faturamento.faturas.length > 1
     ? { total: faturamento.total, faturado: faturamento.faturado, saldo: faturamento.saldo, faturas: faturamento.faturas }
@@ -139,6 +142,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           status={medicao.status}
           avulsa={medicao.avulsa}
           motivoNaoExcluir={motivoNaoExcluir}
+          formaSugerida={formaSugerida}
         />
       </div>
 

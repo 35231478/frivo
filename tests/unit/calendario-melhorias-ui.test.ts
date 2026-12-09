@@ -275,7 +275,7 @@ describe("Calendário — botão de atualizar", () => {
     const { AtualizarCalendario } = await import("@/components/calendario/atualizar-calendario");
     await montar(createElement(AtualizarCalendario));
     const b = $<HTMLButtonElement>("[data-atualizar-calendario]")!;
-    expect(b.getAttribute("aria-label")).toBe("Atualizar o calendário");
+    expect(b.getAttribute("aria-label")).toBe("Atualizar a agenda");
     expect(b.disabled).toBe(false);
     await clicar(b);
     expect(nav.refresh).toHaveBeenCalledTimes(1);
@@ -398,7 +398,8 @@ describe("Calendário — cabeçalho compacto, sem perder filtro", () => {
 
   it("a página: uma barra só com título, mês e visão; o botão de atualizar; e nada de \"Gerar OS recorrentes\"", () => {
     const f = fonte("app/(dashboard)/calendario/page.tsx");
-    expect(f).toMatch(/<h1 className="page-title[^"]*"[^>]*>Calendário <Dica texto=\{AJUDA\}/);
+    // Vocabulário (docs/vocabulario.md): a tela é a Agenda, como no menu
+    expect(f).toMatch(/<h1 className="page-title[^"]*"[^>]*>Agenda <Dica texto=\{AJUDA\}/);
     expect(f).toMatch(/<AtualizarCalendario \/>/);
     expect(f).not.toMatch(/GerarOsRecorrentes|Gerar OS recorrentes/);
     expect(f).not.toMatch(/space-y-6/); // o título não é mais uma linha separada acima do cartão
@@ -406,7 +407,7 @@ describe("Calendário — cabeçalho compacto, sem perder filtro", () => {
     const barra = f.slice(f.indexOf("data-barra-calendario"), f.indexOf("{/* Painel de filtros + grade */}"));
     // As setas agora andam no período da VISÃO (semana a semana na Semana), então o rótulo delas
     // e o do cabeçalho são calculados, não fixos no mês.
-    for (const peca of ["Calendário <Dica", "data-periodo-anterior", "data-periodo-seguinte", "{rotuloVoltar}", "{rotuloAvancar}", "{rotuloPeriodo}", "Hoje", "<AtualizarCalendario />", ">Mês</Link>", ">Semana</Link>"]) expect(barra, peca).toContain(peca);
+    for (const peca of ["Agenda <Dica", "data-periodo-anterior", "data-periodo-seguinte", "{rotuloVoltar}", "{rotuloAvancar}", "{rotuloPeriodo}", "Hoje", "<AtualizarCalendario />", ">Mês</Link>", ">Semana</Link>"]) expect(barra, peca).toContain(peca);
     expect(f).toContain('passoDoPeriodo(view, { ano, mes, dia: diaRef }, -1)');
     expect(f).toContain('passoDoPeriodo(view, { ano, mes, dia: diaRef }, 1)');
     // a semana vazia do fim do mês não ocupa uma linha
