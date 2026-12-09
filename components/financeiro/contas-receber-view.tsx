@@ -29,7 +29,7 @@ import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelec
 import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-totais";
 import { CHAVES_RECEBER, totaisReceber } from "@/lib/listagem/totais-selecao";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
-import { recebidaEmParte, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { recebidaEmParte, resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
 
 export interface ContaView {
   id: string; numero: string; descricao: string; valor: number;
@@ -185,7 +185,7 @@ function ContasReceberCorpo({
           {interAtivo && <SincronizarBoletos />}
           <button onClick={exportar} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors"><Download className="w-4 h-4" /> Exportar</button>
           {/* UX-8 (G14): o botão segue a MESMA permissão do POST de criação — nunca leva a um 403 */}
-          {podeCobrar && <Link href="/financeiro/contas-receber/nova" data-nova-receita className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow"><Plus className="w-4 h-4" /> Nova conta</Link>}
+          {podeCobrar && <Link href="/financeiro/contas-receber/nova" data-nova-receita className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow"><Plus className="w-4 h-4" /> Nova receita</Link>}
         </div>
       </div>
 
@@ -260,7 +260,7 @@ function ContasReceberCorpo({
                     <p className="font-medium text-ink truncate">{c.clienteNome}</p>
                     <p className="font-bold text-success-700 shrink-0">{formatarMoeda(c.valor)}</p>
                   </div>
-                  <p className="text-xs text-ink-muted truncate">{c.numero} · {c.descricao}</p>
+                  <p className="text-xs text-ink-muted truncate">{c.numero} · {resumoDoLancamento(c)}</p>
                   {c.status === "RENEGOCIADO" && (
                     <p className="text-xs text-ink-muted mt-0.5" data-renegociada-cartao>
                       Renegociada{c.renegociadaEmNumero ? ` em ${c.renegociadaEmNumero}` : ""}{(c.valorRecebido ?? 0) > 0 && ` · recebido ${formatarMoeda(c.valorRecebido ?? 0)}`}
@@ -322,7 +322,7 @@ function ContasReceberCorpo({
                     cliente: <p className={cn(PLANILHA.nome, "truncate")} title={c.clienteCnpj ? `${c.clienteNome} · ${formatarCpfCnpj(c.clienteCnpj)}` : c.clienteNome}>{c.clienteNome}</p>,
                     descricao: (
                       <div className="flex items-baseline gap-1.5 min-w-0">
-                        <button type="button" onClick={() => setDetalheId(c.id)} title={c.descricao} className="min-w-0 text-left text-ink hover:text-primary-600 truncate" data-abrir-detalhes={c.id}>{c.descricao}</button>
+                        <button type="button" onClick={() => setDetalheId(c.id)} title={resumoDoLancamento(c)} className="min-w-0 text-left text-ink hover:text-primary-600 truncate" data-abrir-detalhes={c.id}>{resumoDoLancamento(c)}</button>
                         {origem && <Link href={origem.href} title={origem.rotulo} className="shrink-0 max-w-[45%] truncate text-[11px] text-acento hover:underline" data-origem-conta>{origem.rotulo}</Link>}
                         {c.aguardandoPedido && c.medicaoId && <EtiquetaPedido situacao={{ aguardando: true, pedido: null }} alvo={{ medicaoId: c.medicaoId }} />}
                       </div>

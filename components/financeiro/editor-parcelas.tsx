@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { cn, formatarMoeda } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
+import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { Select } from "@/components/ui/select";
 import { InputData } from "@/components/ui/input-data";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import {
-  MAX_PARCELAS, MIN_PARCELAS, dividirEmParcelas, motivoPlanoInvalido, somaParcelas, type ParcelaPlano,
+  MAX_PARCELAS, MIN_PARCELAS, dividirEmParcelas, motivoPlanoInvalido, rotuloNoConjunto, somaParcelas, type ParcelaPlano,
 } from "@/lib/financeiro/parcelas";
 import { chaveHojeBR } from "@/lib/fuso";
 
@@ -38,10 +38,7 @@ export function EditorParcelas({ total, primeiroVencimento, onChange }: {
   const motivo = total > 0 ? motivoPlanoInvalido(total, plano) : "Informe o valor antes de parcelar.";
   useEffect(() => { onChange(plano, motivo); }, [plano, motivo]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mudar = (i: number, campo: keyof ParcelaPlano, v: string) =>
-    setPlano((p) => p.map((x, k) => (k === i ? { ...x, [campo]: campo === "valor" ? Number(v) : v } : x)));
-  const soma = somaParcelas(plano);
-  const bate = Math.round(soma * 100) === Math.round(total * 100);
+  const mudar = (i: number, campo: keyof ParcelaPlano, v: string) => setPlano((p) => mudarParcela(p, i, campo, v));
 
   return (
     <div className="space-y-3" data-editor-parcelas>
@@ -55,40 +52,64 @@ export function EditorParcelas({ total, primeiroVencimento, onChange }: {
           <InputData value={primeiro} onChange={setPrimeiro} aria-label="Primeiro vencimento" />
         </FormField>
       </FormGrid>
-      <div className="border border-surface-border rounded-lg overflow-hidden">
-        <table className="w-full table-fixed text-sm" data-tabela-parcelas>
-          <thead className="bg-surface-alt text-[11px] uppercase tracking-wider text-ink-muted">
-            <tr>
-              <th scope="col" className="text-left font-semibold px-2 sm:px-3 py-1.5 w-11 sm:w-14">Nº</th>
-              <th scope="col" className="text-left font-semibold px-2 sm:px-3 py-1.5">Vencimento</th>
-              {/* Valor estreito no celular: a data (dd/mm/aaaa) precisa caber inteira */}
-              <th scope="col" className="text-right font-semibold px-2 sm:px-3 py-1.5 w-[6.75rem] sm:w-[9rem]">Valor (R$)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {plano.map((p, i) => (
-              <tr key={i} className="border-t border-surface-border" data-parcela-plano={i + 1}>
-                <td className="px-2 sm:px-3 py-1 text-ink-muted tabular-nums">{i + 1}/{plano.length}</td>
-                <td className="px-2 sm:px-3 py-1"><InputData value={p.vencimento} onChange={(v) => mudar(i, "vencimento", v)} aria-label={`Vencimento da parcela ${i + 1}`} /></td>
-                <td className="px-2 sm:px-3 py-1">
-                  <Input type="number" step="0.01" min="0.01" value={String(p.valor)} onChange={(e) => mudar(i, "valor", e.target.value)}
-                    className="text-right tabular-nums" aria-label={`Valor da parcela ${i + 1}`} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="border-t border-surface-border bg-surface-alt/60">
-              <td colSpan={2} className="px-3 py-1.5 text-xs text-ink-muted">Soma das parcelas</td>
-              <td className={cn("px-3 py-1.5 text-right font-semibold tabular-nums", bate ? "text-ink" : "text-atrasado-texto")} data-soma-parcelas>
-                {formatarMoeda(soma)} <span className="font-normal text-ink-muted">de {formatarMoeda(total)}</span>
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+      <TabelaParcelas plano={plano} total={total} onMudar={mudar} />
       {motivo && plano.length > 0 && <p role="alert" className="text-xs text-atrasado-texto" data-motivo-plano>{motivo}</p>}
       <p className="sr-only">Até {MAX_PARCELAS} parcelas.</p>
+    </div>
+  );
+}
+
+/** Troca o vencimento ou o valor de uma linha do plano */
+export const mudarParcela = (p: ParcelaPlano[], i: number, campo: keyof ParcelaPlano, v: string) =>
+  p.map((x, k) => (k === i ? { ...x, [campo]: campo === "valor" ? Number(v) : v } : x));
+
+/**
+ * A tabela das parcelas: "1/3", vencimento e valor editáveis, e a soma × o total. A mesma no Parcelar e na Nova
+ * receita (lá com a coluna Descrição, como no Conta Azul).
+ */
+export function TabelaParcelas({ plano, total, onMudar, descricao }: {
+  plano: ParcelaPlano[];
+  total: number;
+  onMudar: (i: number, campo: keyof ParcelaPlano, v: string) => void;
+  /** Mostra a coluna Descrição (a mesma em todas as linhas) a partir do tablet */
+  descricao?: string | null;
+}) {
+  const soma = somaParcelas(plano);
+  const bate = Math.round(soma * 100) === Math.round(total * 100);
+  return (
+    <div className="border border-surface-border rounded-lg overflow-hidden">
+      <table className="w-full table-fixed text-sm" data-tabela-parcelas>
+        <thead className="bg-surface-alt text-[11px] uppercase tracking-wider text-ink-muted">
+          <tr>
+            <th scope="col" className="text-left font-semibold px-2 sm:px-3 py-1.5 w-11 sm:w-14">Nº</th>
+            <th scope="col" className="text-left font-semibold px-2 sm:px-3 py-1.5">Vencimento</th>
+            {descricao != null && <th scope="col" className="hidden md:table-cell text-left font-semibold px-3 py-1.5">Descrição</th>}
+            {/* Valor estreito no celular: a data (dd/mm/aaaa) precisa caber inteira */}
+            <th scope="col" className="text-right font-semibold px-2 sm:px-3 py-1.5 w-[6.75rem] sm:w-[9rem]">Valor (R$)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {plano.map((p, i) => (
+            <tr key={i} className="border-t border-surface-border" data-parcela-plano={i + 1}>
+              <td className="px-2 sm:px-3 py-1 text-ink-muted tabular-nums">{rotuloNoConjunto(i + 1, plano.length)}</td>
+              <td className="px-2 sm:px-3 py-1"><InputData value={p.vencimento} onChange={(v) => onMudar(i, "vencimento", v)} aria-label={`Vencimento da parcela ${i + 1}`} /></td>
+              {descricao != null && <td className="hidden md:table-cell px-3 py-1 text-ink-muted truncate" data-descricao-parcela>{descricao || "—"}</td>}
+              <td className="px-2 sm:px-3 py-1">
+                <InputDinheiro valor={p.valor} onChange={(v) => onMudar(i, "valor", String(v ?? 0))} aria-label={`Valor da parcela ${i + 1}`} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="border-t border-surface-border bg-surface-alt/60">
+            <td colSpan={2} className="px-3 py-1.5 text-xs text-ink-muted">Soma das parcelas</td>
+            {descricao != null && <td className="hidden md:table-cell" />}
+            <td className={cn("px-3 py-1.5 text-right font-semibold tabular-nums", bate ? "text-ink" : "text-atrasado-texto")} data-soma-parcelas>
+              {formatarMoeda(soma)} <span className="block font-normal text-xs text-ink-muted">de {formatarMoeda(total)}</span>
+            </td>
+          </tr>
+        </tfoot>
+      </table>
     </div>
   );
 }

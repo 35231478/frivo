@@ -27,20 +27,64 @@ export function somarMeses(dia: string, meses: number): string {
   return alvo.toISOString().slice(0, 10);
 }
 
+/** "AAAA-MM-DD" + n dias (dia civil, sem fuso) */
+export function somarDias(dia: string, dias: number): string {
+  const [a, m, d] = dia.slice(0, 10).split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10);
+}
+
 /**
- * Divide o total em `n` parcelas mensais a partir do primeiro vencimento. Os centavos que não dividem
- * certo vão na 1ª parcela (ex.: R$ 1.000 em 3× = 333,34 + 333,33 + 333,33) — a soma bate sempre.
+ * Intervalo entre parcelas (Nova receita): "Mensal, mesmo dia" (padrão, o de sempre) ou "A cada N dias",
+ * o jeito do Conta Azul (resposta 3 do Edione, docs/contas-receber/perguntas.md).
  */
-export function dividirEmParcelas(total: number, n: number, primeiroVencimento: string): ParcelaPlano[] {
+export type IntervaloParcelas = { tipo: "MENSAL" } | { tipo: "DIAS"; dias: number };
+export const INTERVALO_MENSAL: IntervaloParcelas = { tipo: "MENSAL" };
+export const MIN_DIAS_INTERVALO = 1;
+export const MAX_DIAS_INTERVALO = 365;
+export const DIAS_INTERVALO_PADRAO = 30;
+
+/** O intervalo não vale: dias fora de 1–365 ou não inteiro */
+export function motivoIntervaloInvalido(i: IntervaloParcelas): string | null {
+  if (i.tipo === "MENSAL") return null;
+  if (!Number.isInteger(i.dias) || i.dias < MIN_DIAS_INTERVALO || i.dias > MAX_DIAS_INTERVALO) return `O intervalo vai de ${MIN_DIAS_INTERVALO} a ${MAX_DIAS_INTERVALO} dias.`;
+  return null;
+}
+
+/** Vencimento da parcela `i` (0 = a primeira) pelo intervalo */
+export const vencimentoDaParcela = (primeiro: string, i: number, intervalo: IntervaloParcelas = INTERVALO_MENSAL) =>
+  intervalo.tipo === "DIAS" ? somarDias(primeiro, i * intervalo.dias) : somarMeses(primeiro, i);
+
+/**
+ * Divide o total em `n` parcelas a partir do primeiro vencimento, no intervalo pedido (padrão: mensal, no
+ * mesmo dia). Os centavos que não dividem certo vão na 1ª parcela (ex.: R$ 1.000 em 3× = 333,34 + 333,33 +
+ * 333,33) — a soma bate sempre.
+ */
+export function dividirEmParcelas(total: number, n: number, primeiroVencimento: string, intervalo: IntervaloParcelas = INTERVALO_MENSAL): ParcelaPlano[] {
   const qtd = Math.max(1, Math.floor(n));
   const totalC = cent(total);
   const base = Math.floor(totalC / qtd);
   const sobra = totalC - base * qtd;
   return Array.from({ length: qtd }, (_, i) => ({
-    vencimento: somarMeses(primeiroVencimento, i),
+    vencimento: vencimentoDaParcela(primeiroVencimento, i, intervalo),
     valor: reais(base + (i === 0 ? sobra : 0)),
   }));
 }
+
+/* ───────── Parcelamento da Nova receita (o seletor do Conta Azul: À vista, 1x, 2x … 48x) ───────── */
+
+/** "AVISTA" ou a quantidade de parcelas (1 a 48). 1x é uma conta só, com o 1º vencimento. */
+export type Parcelamento = "AVISTA" | number;
+export const OPCOES_PARCELAMENTO: Parcelamento[] = ["AVISTA", ...Array.from({ length: MAX_PARCELAS }, (_, i) => i + 1)];
+export const rotuloParcelamento = (p: Parcelamento) => (p === "AVISTA" ? "À vista" : `${p}x`);
+/** Dias entre a competência e o 1º vencimento, quando parcelado (como no Conta Azul) */
+export const DIAS_PRIMEIRO_VENCIMENTO = 30;
+
+/** Vencimento que a tela sugere: à vista = a competência; parcelado (1x ou mais) = competência + 30 dias */
+export const vencimentoPadrao = (competencia: string, p: Parcelamento) =>
+  p === "AVISTA" ? competencia.slice(0, 10) : somarDias(competencia, DIAS_PRIMEIRO_VENCIMENTO);
+
+/** Vira mais de uma conta (lançamento + parcelas): 2x em diante. À vista e 1x são uma conta só. */
+export const geraParcelas = (p: Parcelamento) => p !== "AVISTA" && p >= MIN_PARCELAS;
 
 /** Soma das parcelas (em reais, sem erro de ponto flutuante) */
 export const somaParcelas = (ps: { valor: number }[]) => reais(ps.reduce((s, p) => s + cent(p.valor), 0));
@@ -130,13 +174,41 @@ export function motivoParcialComBoleto(c: ContaSaldo & { boletoStatus?: string |
 /** Recebimento que zera o saldo (quita a conta) */
 export const quitaConta = (c: ContaSaldo, valor: number) => cent(valor) >= cent(saldoDaConta(c));
 
+/**
+ * O número da conta no conjunto, no formato do Conta Azul: "2/3" (parcela 2 de 3). Função única: lista,
+ * gaveta, editor de parcelas e mensagem do boleto usam esta (docs/contas-receber/proposta.md, 1.3).
+ */
+export const rotuloNoConjunto = (n?: number | null, total?: number | null) => (n && total ? `${n}/${total}` : null);
+
 /** "Parcela 2/3" */
-export const rotuloParcela = (c: { parcelaNumero?: number | null; parcelaTotal?: number | null }) =>
-  c.parcelaNumero && c.parcelaTotal ? `Parcela ${c.parcelaNumero}/${c.parcelaTotal}` : null;
+export const rotuloParcela = (c: { parcelaNumero?: number | null; parcelaTotal?: number | null }) => {
+  const r = rotuloNoConjunto(c.parcelaNumero, c.parcelaTotal);
+  return r ? `Parcela ${r}` : null;
+};
+
+/** A descrição gravada da parcela leva " — parcela 2/3" no fim (o e-mail e o WhatsApp mandam assim) */
+const SUFIXO_PARCELA = /\s+—\s+parcela\s+\d+\/\d+$/;
+
+/**
+ * O resumo do lançamento na lista, como no Conta Azul: "2/3 - Manutenção corretiva" — o número na frente,
+ * para nunca sumir quando o texto é cortado, e sem repetir o sufixo da descrição gravada.
+ */
+export function resumoDoLancamento(c: { descricao: string; parcelaNumero?: number | null; parcelaTotal?: number | null }): string {
+  const r = rotuloNoConjunto(c.parcelaNumero, c.parcelaTotal);
+  return r ? `${r} - ${c.descricao.replace(SUFIXO_PARCELA, "")}` : c.descricao;
+}
+
+/** A mensagem do boleto da parcela começa por "Parcela 2/3" (o que a pessoa escreveu vem depois) */
+export function mensagemBoletoDaConta(c: { parcelaNumero?: number | null; parcelaTotal?: number | null }, mensagem?: string | null): string | undefined {
+  const r = rotuloParcela(c);
+  const m = mensagem?.trim();
+  if (!r) return m || undefined;
+  return m ? `${r}. ${m}` : r;
+}
 
 /** Número e descrição da parcela a partir do lançamento: "CR-2026-0042/2" e "… — parcela 2/3" */
 export const numeroParcela = (numero: string, i: number) => `${numero}/${i}`;
-export const descricaoParcela = (descricao: string, i: number, n: number) => `${descricao} — parcela ${i}/${n}`.slice(0, 500);
+export const descricaoParcela = (descricao: string, i: number, n: number) => `${descricao} — parcela ${rotuloNoConjunto(i, n)}`.slice(0, 500);
 
 /**
  * Reajuste do total (ex.: retenções da fatura mudaram) nas parcelas, mantendo a proporção de cada uma;

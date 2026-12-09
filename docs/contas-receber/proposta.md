@@ -155,10 +155,15 @@ parcelas, na prévia da repetição, na mensagem de cobrança (e-mail e WhatsApp
 Na lista, como no Conta Azul, o número vem **no começo** do resumo do lançamento: "2/3 - Manutenção
 corretiva…". Assim ele nunca some quando o texto é cortado.
 
+**Como ficou no PR 1.** A descrição gravada continua com o sufixo: assim o e-mail e o WhatsApp de cobrança
+(que mandam a descrição), a exportação e o recibo continuam com o número sem mexer em cada um. A lista e a
+gaveta mostram "2/3 - descrição" (o sufixo é tirado só na tela) e a mensagem do boleto Inter começa por
+"Parcela 2/3" (`mensagemBoletoDaConta`).
+
 | | Parcela | Ocorrência da repetição |
 |---|---|---|
 | Número da conta | "CR-950/2" (como hoje) | número próprio, "CR-951" (cada ocorrência é uma conta independente) |
-| Na descrição gravada | A descrição digitada, sem o sufixo "— parcela 2/3" de hoje: o número vem do rótulo, na frente. As antigas ficam como estão | A descrição digitada; a competência fica no campo de competência |
+| Na descrição gravada | A descrição digitada com o sufixo "— parcela 2/3", como hoje (o e-mail, o WhatsApp, a exportação e o recibo levam o número por ela). Na lista e na gaveta o sufixo sai da exibição: o número vem na frente, pelo rótulo (`resumoDoLancamento`) | A descrição digitada; a competência fica no campo de competência |
 | Rótulo | "2/3" | "5/12" (sempre com o total: a repetição tem fim) |
 | De onde vem | `parcela_numero` / `parcela_total` (já existem) | `recorrencia_numero` (novo) e o número de ocorrências da regra |
 

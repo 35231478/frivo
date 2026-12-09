@@ -4733,6 +4733,13 @@ model ContaReceber {
   /// histórico/fallback e recebe o nome da conta bancária escolhida.
   centroCustoId      String?   @map("centro_custo_id")
   contaBancariaId    String?   @map("conta_bancaria_id")
+  /// Nova receita (docs/contas-receber, Parte 1): o dia a que a receita pertence. As contas antigas ficam
+  /// vazias; onde precisar de uma data, vale o vencimento.
+  dataCompetencia    DateTime? @map("data_competencia") @db.Date
+  /// Número que o cliente usa para identificar a cobrança (pedido de compra, contrato dele)
+  codigoReferencia   String?   @map("codigo_referencia") @db.VarChar(60)
+  /// NSU da maquininha: só guardado e mostrado (o Frivo não concilia cartão)
+  nsu                String?   @db.VarChar(40)
   canceladaEm        DateTime? @map("cancelada_em")
   motivoCancelamento String?   @map("motivo_cancelamento")
   /// Exclusão LÓGICA (só conta manual sem nota fiscal): some das listas, o registro e o histórico ficam
@@ -4807,6 +4814,7 @@ model ContaReceber {
   @@index([renegociadaEmId])
   @@index([projetoId])
   @@index([projetoParcelaId])
+  @@index([empresaId, dataCompetencia])
   @@map("contas_receber")
 }
 

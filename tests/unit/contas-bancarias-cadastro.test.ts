@@ -80,6 +80,8 @@ describe("Contas bancárias — gaveta e tela", () => {
     expect(tela).toMatch(/col === "boleto"\) return c\.boleto \? <StatusPill tom=\{c\.boleto\.tom\} tamanho="sm" className="whitespace-normal">/);
     expect(tela).toMatch(/Saldo das contas ativas/);
     expect(ler("app/(dashboard)/financeiro/contas-receber/nova/page.tsx")).toMatch(/<CobrancaForm contaPadraoId=\{await contaPadraoDaEmpresa\(u\.empresaId\)\} \/>/);
-    expect(ler("components/financeiro/cobranca-form.tsx")).toMatch(/useState\(contaPadraoId \?\? ""\)/);
+    // Nova receita: a conta de recebimento nasce com a padrão (e volta a ela no "Salvar e nova em branco")
+    expect(ler("components/financeiro/cobranca-form.tsx")).toMatch(/contaBancariaId: contaPadraoId \?\? ""/);
+    expect(ler("components/financeiro/cobranca-form.tsx")).toMatch(/useState<Form>\(\(\) => vazio\(contaPadraoId\)\)/);
   });
 });

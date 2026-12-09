@@ -263,6 +263,8 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
       OR: [
         { numero: { contains: q, mode: "insensitive" } },
         { descricao: { contains: q, mode: "insensitive" } },
+        // Nova receita: o código que o cliente usa (pedido de compra) também acha a conta
+        { codigoReferencia: { contains: q, mode: "insensitive" } },
         { cliente: { OR: [{ nome: { contains: q, mode: "insensitive" } }, { nomeFantasia: { contains: q, mode: "insensitive" } }] } },
       ],
     });

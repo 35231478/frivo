@@ -15,6 +15,10 @@ const schema = z.object({
   categoriaId: z.string().optional().nullable(),
   valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().positive("Valor deve ser maior que zero")),
   dataVencimento: z.string().optional().nullable(),
+  /** Nova receita: a data de competência (o mês a que a receita pertence), o código de referência e o NSU */
+  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").optional().nullable(),
+  codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
+  nsu: z.string().trim().max(40, "O NSU vai até 40 caracteres").optional().nullable(),
   formaPagamento: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).optional().nullable(),
   banco: z.string().optional().nullable(),
   observacao: z.string().max(2000).optional().nullable(),
@@ -64,6 +68,9 @@ export async function POST(req: NextRequest) {
       contaBancariaId: contaBancaria.contaBancariaId ?? null,
       clienteCnpj: cliente.cpfCnpj,
       observacao: d.observacao || null,
+      dataCompetencia: d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
+      codigoReferencia: d.codigoReferencia || null,
+      nsu: d.nsu || null,
   };
   if (!parcelado) {
     const conta = await prisma.contaReceber.create({ data: dados });

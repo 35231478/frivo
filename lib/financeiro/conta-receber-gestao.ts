@@ -142,16 +142,19 @@ export function motivoNaoTrocarCliente(c: ContaGestao): string | null {
 export interface AlteracaoConta {
   cliente?: string | null; descricao?: string; valor?: number; dataVencimento?: string | null; formaPagamento?: string | null;
   categoria?: string | null; centroCusto?: string | null; contaBancaria?: string | null; observacao?: string | null;
+  dataCompetencia?: string | null; codigoReferencia?: string | null; nsu?: string | null;
 }
 
 const ROTULO_CAMPO: Record<keyof AlteracaoConta, string> = {
   cliente: "Cliente", descricao: "Descrição", valor: "Valor", dataVencimento: "Vencimento", formaPagamento: "Forma de pagamento",
   categoria: "Categoria", centroCusto: "Centro de custo", contaBancaria: "Conta bancária", observacao: "Observações",
+  dataCompetencia: "Competência", codigoReferencia: "Código de referência", nsu: "NSU",
 };
+const DATAS: (keyof AlteracaoConta)[] = ["dataVencimento", "dataCompetencia"];
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dia = (v: string) => v.slice(0, 10).split("-").reverse().join("/");
 const mostrar = (k: keyof AlteracaoConta, v: unknown) =>
-  v === null || v === undefined || v === "" ? "—" : k === "valor" ? brl(Number(v)) : k === "dataVencimento" ? dia(String(v)) : String(v);
+  v === null || v === undefined || v === "" ? "—" : k === "valor" ? brl(Number(v)) : DATAS.includes(k) ? dia(String(v)) : String(v);
 
 /** Texto do evento "Editada": só o que mudou, no formato "Campo: antes → depois" (observação: só "alterada"). */
 export function descreverAlteracoes(antes: AlteracaoConta, depois: AlteracaoConta): string {
@@ -159,7 +162,7 @@ export function descreverAlteracoes(antes: AlteracaoConta, depois: AlteracaoCont
   for (const k of Object.keys(ROTULO_CAMPO) as (keyof AlteracaoConta)[]) {
     if (!(k in depois)) continue;
     const a = antes[k] ?? null, d = depois[k] ?? null;
-    const igual = k === "valor" ? Number(a) === Number(d) : k === "dataVencimento" ? String(a ?? "").slice(0, 10) === String(d ?? "").slice(0, 10) : (a ?? "") === (d ?? "");
+    const igual = k === "valor" ? Number(a) === Number(d) : DATAS.includes(k) ? String(a ?? "").slice(0, 10) === String(d ?? "").slice(0, 10) : (a ?? "") === (d ?? "");
     if (igual) continue;
     partes.push(k === "observacao" || k === "descricao" ? `${ROTULO_CAMPO[k]} alterada` : `${ROTULO_CAMPO[k]}: ${mostrar(k, a)} → ${mostrar(k, d)}`);
   }

@@ -15,6 +15,7 @@ import { abrirPdfBoleto, conferirBoletoNoBanco } from "@/components/financeiro/c
 import { ROTULO_BOLETO, dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
 import { ORIGEM_RECEBIMENTO } from "@/lib/financeiro/perda-estorno";
+import { rotuloNoConjunto } from "@/lib/financeiro/parcelas";
 import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
 import { useModulos } from "@/components/providers/modulos-provider";
 import type { FaturamentoOrigem } from "@/lib/faturamento/fatura";
@@ -25,6 +26,8 @@ export interface DetalheConta {
   id: string; numero: string; descricao: string; valor: number; status: string;
   dataVencimento: string | null; dataRecebimento: string | null; criadoEm: string;
   formaPagamento: string | null; banco: string | null; observacao: string | null;
+  /** Nova receita: competência, código de referência e NSU (contas antigas: null) */
+  dataCompetencia?: string | null; codigoReferencia?: string | null; nsu?: string | null;
   canceladaEm: string | null; motivoCancelamento: string | null;
   categoria: string | null; categoriaFinanceira: { nome: string; ativo: boolean } | null;
   centroCusto: { nome: string; ativo: boolean } | null; contaBancaria: { nome: string; ativo: boolean } | null;
@@ -157,12 +160,15 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta, o
 
             <Secao titulo="Dados da conta">
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                <Linha rotulo="Competência" valor={d.dataCompetencia ? formatarData(d.dataCompetencia) : "—"} />
                 <Linha rotulo="Vencimento" valor={d.dataVencimento ? formatarData(d.dataVencimento) : "—"} />
                 <Linha rotulo="Recebida em" valor={d.dataRecebimento ? formatarData(d.dataRecebimento) : "—"} />
                 <Linha rotulo="Forma de pagamento" valor={d.formaPagamento ? LABELS_FORMA_PAGAMENTO[d.formaPagamento] ?? d.formaPagamento : "—"} />
                 <Linha rotulo="Conta bancária" valor={d.contaBancaria ? `${d.contaBancaria.nome}${d.contaBancaria.ativo ? "" : " (inativa)"}` : d.banco ?? "—"} />
                 <Linha rotulo="Categoria" valor={d.categoriaFinanceira ? `${d.categoriaFinanceira.nome}${d.categoriaFinanceira.ativo ? "" : " (inativa)"}` : d.categoria ? `${d.categoria} (sem cadastro)` : "—"} />
                 <Linha rotulo="Centro de custo" valor={d.centroCusto ? `${d.centroCusto.nome}${d.centroCusto.ativo ? "" : " (inativo)"}` : "—"} />
+                {d.codigoReferencia && <Linha rotulo="Código de referência" valor={d.codigoReferencia} />}
+                {d.nsu && <Linha rotulo="NSU" valor={d.nsu} />}
               </dl>
               {d.retencoes && (
                 <dl className="mt-3 rounded-lg bg-surface-alt p-3 text-sm space-y-1" data-detalhe-retencoes>
@@ -204,7 +210,7 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta, o
                     const atual = p.id === d.id;
                     const linha = (
                       <>
-                        <span className="tabular-nums text-ink-muted w-10 shrink-0">{p.parcelaNumero}/{p.parcelaTotal}</span>
+                        <span className="tabular-nums text-ink-muted w-10 shrink-0">{rotuloNoConjunto(p.parcelaNumero, p.parcelaTotal)}</span>
                         <span className="tabular-nums text-ink-muted shrink-0">{p.dataVencimento ? formatarData(p.dataVencimento) : "—"}</span>
                         <span className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full", svp.classe)}>{svp.label}</span>
                         <span className="ml-auto font-medium text-ink tabular-nums">{formatarMoeda(p.valor)}</span>

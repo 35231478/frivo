@@ -149,6 +149,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
       observacao: d.observacao === undefined ? undefined : d.observacao || null,
       dataVencimento: novoVencimento,
       dataRecebimento: recebendo ? undefined : dataRecebimento,
+      dataCompetencia: d.dataCompetencia === undefined ? undefined : d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
+      codigoReferencia: d.codigoReferencia === undefined ? undefined : d.codigoReferencia || null,
+      nsu: d.nsu === undefined ? undefined : d.nsu || null,
       ...(novoCliente && { clienteId: novoCliente.id, clienteCnpj: novoCliente.cpfCnpj }),
       ...(mudaStatus && d.status === "CANCELADO" && { canceladaEm: new Date(), motivoCancelamento: d.motivoCancelamento }),
     },
@@ -168,6 +171,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     formaPagamento: c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] : null,
     categoria: c.categoriaFinanceira?.nome ?? c.categoria ?? null, centroCusto: c.centroCusto?.nome ?? null,
     contaBancaria: c.contaBancaria?.nome ?? c.banco ?? null, observacao: c.observacao ?? null,
+    dataCompetencia: c.dataCompetencia ? chaveDiaCivil(c.dataCompetencia) : null, codigoReferencia: c.codigoReferencia ?? null, nsu: c.nsu ?? null,
   });
   if (!mudaStatus || (d.status !== "RECEBIDO" && d.status !== "CANCELADO")) {
     const mudancas = descreverAlteracoes(resumo(existente), resumo(atualizada));

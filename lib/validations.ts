@@ -817,6 +817,10 @@ export const contaReceberUpdateSchema = z.object({
   clienteId: z.string().min(1).optional(),
   /** Comentário da baixa: vai para a linha do tempo (não sobrescreve as observações da conta) */
   comentario: z.string().trim().max(500).optional().nullable(),
+  /** Nova receita: data de competência, código de referência (até 60) e NSU (até 40) */
+  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").optional().nullable(),
+  codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
+  nsu: z.string().trim().max(40, "O NSU vai até 40 caracteres").optional().nullable(),
 });
 
 // ─────────────────────────────────────────────
