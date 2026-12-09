@@ -2,7 +2,7 @@
  * Situação do boleto no banco (regra pura): o que a resposta da consulta do Inter (Cobrança v3) quer dizer
  * para a conta a receber. Usada pela conferência (webhook, "Sincronizar boletos", "Conferir no banco").
  *
- * Resposta da consulta: { cobranca: { situacao, dataSituacao, ... }, boleto: { nossoNumero, linhaDigitavel, codigoBarras } }.
+ * Resposta da consulta: { cobranca: { situacao, dataSituacao, ... }, boleto: { nossoNumero, linhaDigitavel, codigoBarras }, pix: { txid, pixCopiaECola } }.
  */
 import type { BoletoStatus } from "@prisma/client";
 
@@ -90,12 +90,14 @@ export const dinheiroDoRecebimento = (r: { valor: unknown; jurosMulta?: unknown;
   Math.round((Number(r.valor) + Number(r.jurosMulta ?? 0) - Number(r.desconto ?? 0)) * 100) / 100;
 
 /** Os códigos do boleto (o Inter emite em segundo plano: podem chegar só na consulta seguinte) */
-export function codigosDaConsulta(det: any): { nossoNumero: string | null; linhaDigitavel: string | null; codigoBarras: string | null } {
+export function codigosDaConsulta(det: any): { nossoNumero: string | null; linhaDigitavel: string | null; codigoBarras: string | null; pixCopiaECola: string | null } {
   const txt = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
   return {
     nossoNumero: txt(det?.boleto?.nossoNumero ?? det?.cobranca?.nossoNumero),
     linhaDigitavel: txt(det?.boleto?.linhaDigitavel),
     codigoBarras: txt(det?.boleto?.codigoBarras),
+    // Cobrança v3: o boleto vem com Pix (`pix.pixCopiaECola`, com o `pix.txid`)
+    pixCopiaECola: txt(det?.pix?.pixCopiaECola),
   };
 }
 
@@ -127,16 +129,18 @@ export const boletoValeParaPagar = (status: string | null | undefined) => status
 export function boletoParaOCliente(c: {
   id?: string; boletoId?: string | null;
   boletoStatus: string | null; boletoPdfUrl: string | null; boletoUrl: string | null; boletoLinhaDigitavel: string | null; boletoCodigoBarras: string | null;
+  boletoPixCopiaECola?: string | null;
   medicao?: { boletoUrl: string | null; boletoCodigoBarras: string | null } | null;
-}): { url: string | null; codigo: string | null } {
-  if (c.boletoStatus && !boletoValeParaPagar(c.boletoStatus)) return { url: null, codigo: null };
+}): { url: string | null; codigo: string | null; pix: string | null } {
+  if (c.boletoStatus && !boletoValeParaPagar(c.boletoStatus)) return { url: null, codigo: null, pix: null };
   if (c.boletoStatus) {
     // Boleto do banco: o PDF vem do banco na hora, pela rota do portal (a segunda via)
     const doBanco = c.id && c.boletoId ? urlPdfPortal(c.id) : null;
-    return { url: c.boletoPdfUrl ?? c.boletoUrl ?? doBanco, codigo: c.boletoLinhaDigitavel ?? c.boletoCodigoBarras ?? null };
+    return { url: c.boletoPdfUrl ?? c.boletoUrl ?? doBanco, codigo: c.boletoLinhaDigitavel ?? c.boletoCodigoBarras ?? null, pix: c.boletoPixCopiaECola ?? null };
   }
   return {
     url: c.boletoPdfUrl ?? c.boletoUrl ?? c.medicao?.boletoUrl ?? null,
     codigo: c.boletoLinhaDigitavel ?? c.boletoCodigoBarras ?? c.medicao?.boletoCodigoBarras ?? null,
+    pix: null,
   };
 }

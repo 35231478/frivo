@@ -51,7 +51,7 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
     where: { id: contaId, empresaId, excluidaEm: null },
     select: {
       id: true, status: true, valor: true, valorRecebido: true,
-      boletoId: true, boletoStatus: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true,
+      boletoId: true, boletoStatus: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
     },
   });
   if (!conta?.boletoId) return { conferencia: null, situacaoBanco: null, mudou: false, erro: "Esta conta não tem boleto." };
@@ -72,6 +72,8 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
     ...(!conta.boletoNossoNumero && cod.nossoNumero ? { boletoNossoNumero: cod.nossoNumero } : {}),
     ...(!conta.boletoLinhaDigitavel && cod.linhaDigitavel ? { boletoLinhaDigitavel: cod.linhaDigitavel } : {}),
     ...(!conta.boletoCodigoBarras && cod.codigoBarras ? { boletoCodigoBarras: cod.codigoBarras } : {}),
+    // O Pix só do boleto em aberto (o cliente não recebe código de boleto pago ou cancelado)
+    ...(!conta.boletoPixCopiaECola && cod.pixCopiaECola && conferencia === "EM_ABERTO" ? { boletoPixCopiaECola: cod.pixCopiaECola } : {}),
   };
   if (Object.keys(faltando).length) {
     await prisma.contaReceber.update({ where: { id: conta.id }, data: faltando });

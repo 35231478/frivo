@@ -2,7 +2,7 @@ import https from "https";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { situacaoDoCertificadoPem, type SituacaoCertificadoBanco } from "@/lib/financeiro/certificado-banco";
-import { faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
+import { codigosDaConsulta, faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
 
 /**
  * Cliente da API do Banco Inter (Cobrança v3). A API exige mTLS: além do
@@ -152,6 +152,8 @@ export interface BoletoEmitido {
   nossoNumero: string | null;
   linhaDigitavel: string | null;
   codigoBarras: string | null;
+  /** O Pix do boleto ("copia e cola"); null quando a consulta não trouxe */
+  pixCopiaECola: string | null;
 }
 
 /** Emite um boleto (cobrança v3) e retorna os identificadores. */
@@ -199,16 +201,13 @@ export async function emitirBoletoInter(empresaId: string, d: DadosBoleto): Prom
   }
   const codigoSolicitacao = r.json.codigoSolicitacao as string;
 
-  // Busca os dados do boleto recém-emitido
-  let nossoNumero: string | null = null, linhaDigitavel: string | null = null, codigoBarras: string | null = null;
+  // Busca os dados do boleto recém-emitido (códigos e o Pix)
+  let codigos = { nossoNumero: null, linhaDigitavel: null, codigoBarras: null, pixCopiaECola: null } as Omit<BoletoEmitido, "codigoSolicitacao">;
   try {
-    const det = await consultarBoletoInter(empresaId, codigoSolicitacao);
-    nossoNumero = det?.boleto?.nossoNumero ?? det?.cobranca?.nossoNumero ?? null;
-    linhaDigitavel = det?.boleto?.linhaDigitavel ?? null;
-    codigoBarras = det?.boleto?.codigoBarras ?? null;
+    codigos = codigosDaConsulta(await consultarBoletoInter(empresaId, codigoSolicitacao));
   } catch { /* segue com o código de solicitação */ }
 
-  return { codigoSolicitacao, nossoNumero, linhaDigitavel, codigoBarras };
+  return { codigoSolicitacao, ...codigos };
 }
 
 /** Consulta a situação/dados de uma cobrança pelo código de solicitação. */

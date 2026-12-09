@@ -4,7 +4,7 @@ import { TipoContato, TipoComunicacao, CanalComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { emailContatoPrincipal } from "@/lib/cliente/cobranca-destino";
-import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, textoPrazo, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
+import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, textoPrazo, blocoPixDoBoleto, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
 import { formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { diasAteDiaCivil } from "@/lib/fuso";
 import { baixarPdfBoletoInter } from "@/lib/inter-api";
@@ -302,6 +302,7 @@ export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean
       cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, cliente_cnpj: c.cliente.cpfCnpj, valor: formatarMoeda(saldoDaConta(c)),
       vencimento: (c.boletoVencimento ?? c.dataVencimento) ? formatarData((c.boletoVencimento ?? c.dataVencimento)!) : "—",
       descricao: c.descricao, link_boleto: linkBoletoDaConta(c), linha_digitavel: linha || "—",
+      pix_boleto: blocoPixDoBoleto(c.boletoStatus === "EMITIDO" ? c.boletoPixCopiaECola : null),
     },
     anexos: pdf ? [{ nome: `boleto-${c.numero.replace(/[^\w.-]/g, "")}.pdf`, conteudo: pdf }] : undefined,
   });

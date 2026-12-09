@@ -40,7 +40,7 @@ export interface ContaView {
   formaPagamento: string | null;
   whatsapp: string | null; email: string | null; notificacaoEnviadaEm: string | null;
   boletoStatus: string | null; boletoEmitidoEm: string | null; boletoVencimento: string | null;
-  boletoLinhaDigitavel: string | null; boletoCodigoBarras: string | null;
+  boletoLinhaDigitavel: string | null; boletoCodigoBarras: string | null; boletoPixCopiaECola?: string | null;
   /** Gestão (CR robusto) */
   observacao?: string | null; centroCustoId?: string | null; contaBancariaId?: string | null;
   medicaoId?: string | null; orcamentoId?: string | null; contratoId?: string | null;

@@ -19,7 +19,7 @@ import {
 } from "@/lib/financeiro/conta-receber-gestao";
 import {
   MessageCircle, MessageSquare, Mail, FileText, CheckCircle2, Eye, Settings, Download, Ban, Pencil, Trash2, Receipt, ExternalLink, Split,
-  TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw, CalendarClock,
+  TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw, CalendarClock, Copy,
 } from "lucide-react";
 import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
 import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
@@ -70,6 +70,7 @@ export interface ContaAcoes {
   boletoVencimento: string | null;
   boletoLinhaDigitavel: string | null;
   boletoCodigoBarras: string | null;
+  boletoPixCopiaECola?: string | null;
   /** Baixa parcial (quanto já entrou) e parcela (de qual lançamento, n/N) */
   valorRecebido?: number;
   lancamentoId?: string | null; lancamentoNumero?: string | null; parcelaNumero?: number | null; parcelaTotal?: number | null;
@@ -97,7 +98,7 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes }: {
   const { pode } = usePermissoes();
   const podePerdas = pode("financeiro", "perdas");
   const [modal, setModal] = useState<Modais>(null);
-  const [boleto, setBoleto] = useState({ linhaDigitavel: conta.boletoLinhaDigitavel, codigoBarras: conta.boletoCodigoBarras });
+  const [boleto, setBoleto] = useState<CodigosBoleto>({ linhaDigitavel: conta.boletoLinhaDigitavel, codigoBarras: conta.boletoCodigoBarras, pix: conta.boletoPixCopiaECola ?? null });
   const [baixando, setBaixando] = useState(false);
   const fechar = () => setModal(null);
   const pronto = () => { fechar(); router.refresh(); };
@@ -124,7 +125,7 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes }: {
   const msg = mensagemCobranca({
     cliente: conta.clienteNome, descricao: conta.descricao, valor: formatarMoeda(saldo || conta.valor), vencimento: venc,
     linhaDigitavel: boletoEmitido ? boleto.linhaDigitavel : null, pix: conta.remetente?.pix, empresa: conta.remetente?.empresa,
-    vencida: conta.status === "ATRASADO",
+    pixBoleto: boletoEmitido ? boleto.pix : null, vencida: conta.status === "ATRASADO",
   });
 
   async function registrarCobranca(canal: "whatsapp" | "email") {
@@ -805,7 +806,10 @@ function DesfazerRenegociacao({ conta, onPronto, onCancelar }: { conta: ContaAco
   );
 }
 
-function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: { linhaDigitavel: string | null; codigoBarras: string | null }) => void }) {
+/** Os códigos do boleto emitido: linha digitável, código de barras e o Pix do boleto */
+type CodigosBoleto = { linhaDigitavel: string | null; codigoBarras: string | null; pix: string | null };
+
+function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: CodigosBoleto) => void }) {
   const [vencimento, setVencimento] = useState(conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : chaveHojeBR(7));
   const [mensagem, setMensagem] = useState("");
   const [desconto, setDesconto] = useState("");
@@ -834,7 +838,7 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
       });
       if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao emitir boleto."); return; }
       const d = await res.json();
-      onEmitido({ linhaDigitavel: d.boletoLinhaDigitavel ?? null, codigoBarras: d.boletoCodigoBarras ?? null });
+      onEmitido({ linhaDigitavel: d.boletoLinhaDigitavel ?? null, codigoBarras: d.boletoCodigoBarras ?? null, pix: d.boletoPixCopiaECola ?? null });
     } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
   }
 
@@ -873,15 +877,15 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
  * receber (saldoDaConta, o mesmo valorNominal da emissão em lib/financeiro/boleto-server), não o
  * valor cheio. Com boleto emitido a baixa parcial é recusada, então o saldo não muda depois da emissão.
  */
-export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor" | "valorRecebido" | "status" | "boletoVencimento">, linha: string) {
+export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor" | "valorRecebido" | "status" | "boletoVencimento">, linha: string, pix?: string | null) {
   // Conta já quitada por fora com o boleto ainda emitido: sem saldo, vale o valor da conta (nunca "R$ 0,00")
   const saldo = saldoDaConta(conta);
   // Corpo da mensagem que vai ao cliente (não é texto da tela), no mesmo formato da cobrança acima
   const corpo = `Prezado(a) ${conta.clienteNome}, segue o boleto no valor de ${formatarMoeda(saldo > 0 ? saldo : Number(conta.valor))} com vencimento em ${formatarData(conta.boletoVencimento)}.\nLinha digitável: ${linha}`;
-  return corpo;
+  return pix ? `${corpo}\nOu pague por Pix (copia e cola): ${pix}` : corpo;
 }
 
-function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; boleto: { linhaDigitavel: string | null; codigoBarras: string | null }; onAlterado: () => void }) {
+function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; boleto: CodigosBoleto; onAlterado: () => void }) {
   const [baixando, setBaixando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [conferindo, setConferindo] = useState(false);
@@ -929,7 +933,13 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
     } catch { toast("Erro de conexão.", "erro"); } finally { setCancelando(false); }
   }
 
-  const msgBoleto = mensagemDoBoleto(conta, linha);
+  // O Pix do boleto só enquanto ele vale no banco
+  const pix = conta.boletoStatus === "EMITIDO" ? boleto.pix : null;
+  const msgBoleto = mensagemDoBoleto(conta, linha, pix);
+  async function copiarPix() {
+    if (!pix) return;
+    try { await navigator.clipboard.writeText(pix); toast("Pix copia e cola copiado.", "sucesso"); } catch { toast("Não foi possível copiar. Selecione o código e copie.", "erro"); }
+  }
 
   /** Segunda via por e-mail: o servidor manda com o PDF do banco; sem e-mail configurado na empresa, abre o e-mail do usuário */
   async function enviarEmail() {
@@ -957,6 +967,15 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
         <p className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-1">Linha digitável</p>
         <div className="bg-surface-alt rounded-lg p-3 font-mono text-sm text-ink break-all">{linha}</div>
       </div>
+      {pix && (
+        <div data-pix-boleto>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <p className="text-xs font-semibold text-ink-muted uppercase tracking-wider">Pix copia e cola</p>
+            <button type="button" onClick={copiarPix} className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:text-acento-hover"><Copy className="w-3.5 h-3.5" /> Copiar</button>
+          </div>
+          <div className="bg-surface-alt rounded-lg p-3 font-mono text-xs text-ink break-all">{pix}</div>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" loading={baixando} onClick={baixarPdf}><Download className="w-4 h-4" /> Baixar PDF</Button>
         <Button variant="secondary" loading={conferindo} onClick={conferir} data-conferir-boleto><RefreshCw className="w-4 h-4" /> Conferir no banco</Button>
