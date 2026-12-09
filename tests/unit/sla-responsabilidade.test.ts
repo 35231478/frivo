@@ -163,7 +163,8 @@ describe("A trava: a causa só entra por onde deve", () => {
   const ROTA = "app/api/ordens/[id]/atraso-justificado/route.ts";
   const GAVETA = "components/os/central/atraso-justificado.tsx";
   const CABECALHO = "components/os/central/cabecalho-os.tsx";
-  const CABECALHO_FICHA = "components/os/ficha/cabecalho-ficha.tsx";
+  // o selo do atraso justificado saiu do cabeçalho novo: é uma linha da ficha (components/os/ficha/dados-ficha.tsx)
+  const CABECALHO_FICHA = "components/os/ficha/dados-ficha.tsx";
   const EXPORT = "app/api/ordens/export/route.ts";
 
   it("a coluna da causa só é escrita na rota do atraso justificado — e lida por quem mostra", () => {

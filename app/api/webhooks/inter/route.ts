@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { conferirBoletoDaConta } from "@/lib/financeiro/boleto-conferir-server";
+import { registrarAvisoDoBanco, registrarConversaComBanco, textoDoAviso } from "@/lib/financeiro/integracao-avisos-server";
 
 /**
  * Webhook de cobrança do Banco Inter. A URL registrada inclui ?token=<webhookSecret>
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
           nossoNumero ? { boletoNossoNumero: String(nossoNumero) } : undefined,
         ].filter(Boolean) as any,
       },
-      select: { id: true },
+      select: { id: true, numero: true },
     });
     if (!conta) continue;
 
@@ -45,6 +46,9 @@ export async function POST(req: NextRequest) {
     const aviso = ev?.dataHoraSituacao ? new Date(ev.dataHoraSituacao) : new Date();
     const r = await conferirBoletoDaConta(empresaId, conta.id, Number.isNaN(aviso.getTime()) ? new Date() : aviso);
     if (r.mudou && r.conferencia !== "EM_ABERTO") processados++;
+    // A tela de integração mostra o último aviso; a conferência que falhou vira "Com erro" com a causa
+    await registrarAvisoDoBanco(empresaId, textoDoAviso(r.conferencia, conta.numero));
+    await registrarConversaComBanco(empresaId, r.conferencia === null ? r.erro ?? "o banco não respondeu" : null);
   }
 
   return NextResponse.json({ ok: true, processados });

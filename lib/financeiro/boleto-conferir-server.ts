@@ -10,7 +10,31 @@
 import { prisma } from "@/lib/prisma";
 import { carregarConfigInter, consultarBoletoInter } from "@/lib/inter-api";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
-import { codigosDaConsulta, conferenciaDaSituacao, dataDoPagamento, situacaoDaConsulta, type Conferencia } from "@/lib/financeiro/boleto-situacao";
+import {
+  codigosDaConsulta, conferenciaDaSituacao, dataDoPagamento, partesDoRecebimento, situacaoDaConsulta, valorRecebidoDaConsulta, type Conferencia,
+} from "@/lib/financeiro/boleto-situacao";
+import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
+
+/**
+ * A conta bancária onde o dinheiro do boleto do Inter entra: a ligada em "Emite boleto" (cadastro de contas
+ * bancárias); sem ela, a cadastrada com o número da conta corrente da integração; sem ela, a única conta ativa do
+ * banco Inter (código 077 ou "inter" no nome). Nenhuma (ou mais de uma sem o número): null, e vale a conta bancária
+ * da própria conta a receber, como antes.
+ */
+export async function contaBancariaDoInter(empresaId: string): Promise<string | null> {
+  const so = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
+  const [integ, contas] = await Promise.all([
+    prisma.integracaoInter.findUnique({ where: { empresaId }, select: { contaCorrente: true, contaBancariaId: true } }),
+    prisma.contaBancaria.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, banco: true, conta: true, codigoBanco: true } }),
+  ]);
+  if (integ?.contaBancariaId && contas.some((c) => c.id === integ.contaBancariaId)) return integ.contaBancariaId;
+  const numero = so(integ?.contaCorrente);
+  const pelaConta = numero ? contas.filter((c) => so(c.conta) === numero) : [];
+  if (pelaConta.length === 1) return pelaConta[0].id;
+  const doInter = contas.filter((c) => c.codigoBanco === "077" || (!c.codigoBanco && /\binter\b/i.test(`${c.banco ?? ""} ${c.nome}`)));
+  return doInter.length === 1 ? doInter[0].id : null;
+}
 
 export interface ResultadoConferencia {
   /** null = não deu para consultar o banco (fora do ar, sem integração, conta sem boleto) */
@@ -28,7 +52,10 @@ export interface ResultadoConferencia {
 export async function conferirBoletoDaConta(empresaId: string, contaId: string, reservaData = new Date()): Promise<ResultadoConferencia> {
   const conta = await prisma.contaReceber.findFirst({
     where: { id: contaId, empresaId, excluidaEm: null },
-    select: { id: true, status: true, boletoId: true, boletoStatus: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true },
+    select: {
+      id: true, status: true, valor: true, valorRecebido: true,
+      boletoId: true, boletoStatus: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
+    },
   });
   if (!conta?.boletoId) return { conferencia: null, situacaoBanco: null, mudou: false, erro: "Esta conta não tem boleto." };
 
@@ -48,6 +75,8 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
     ...(!conta.boletoNossoNumero && cod.nossoNumero ? { boletoNossoNumero: cod.nossoNumero } : {}),
     ...(!conta.boletoLinhaDigitavel && cod.linhaDigitavel ? { boletoLinhaDigitavel: cod.linhaDigitavel } : {}),
     ...(!conta.boletoCodigoBarras && cod.codigoBarras ? { boletoCodigoBarras: cod.codigoBarras } : {}),
+    // O Pix só do boleto em aberto (o cliente não recebe código de boleto pago ou cancelado)
+    ...(!conta.boletoPixCopiaECola && cod.pixCopiaECola && conferencia === "EM_ABERTO" ? { boletoPixCopiaECola: cod.pixCopiaECola } : {}),
   };
   if (Object.keys(faltando).length) {
     await prisma.contaReceber.update({ where: { id: conta.id }, data: faltando });
@@ -58,9 +87,13 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
   if (conta.status === "CANCELADO") return { conferencia, situacaoBanco, mudou };
 
   if (conferencia === "PAGO" && conta.boletoStatus !== "PAGO") {
+    // O valor que o banco recebeu (com juros e multa, ou com desconto), no dia que ele informou, na conta do Inter
+    const partes = partesDoRecebimento(saldoDaConta(conta), valorRecebidoDaConsulta(det));
+    const contaBancariaId = await contaBancariaDoInter(empresaId);
     try {
       await prisma.$transaction((tx) => registrarRecebimento(tx, {
         empresaId, contaId: conta.id, data: dataDoPagamento(det, reservaData), formaPagamento: "BOLETO", origem: "BOLETO", boletoPago: true,
+        valor: partes.valor > 0 ? partes.valor : undefined, jurosMulta: partes.jurosMulta, desconto: partes.desconto, contaBancariaId,
       }), { timeout: 20_000 });
     } catch (e) {
       if (!(e instanceof ErroConta)) throw e;
@@ -85,6 +118,7 @@ const LOTE = 100;
 export async function conferirBoletosEmAberto(empresaId: string, o: { limite?: number; prazo?: number } = {}) {
   const limite = o.limite ?? 200;
   let total = 0, pagos = 0, cancelados = 0, erros = 0;
+  let ultimaCausa: string | null = null;
   // Os já vistos nesta rodada ficam de fora (os que seguem em aberto continuam EMITIDO)
   const vistos: string[] = [];
   let completo = false;
@@ -102,12 +136,14 @@ export async function conferirBoletosEmAberto(empresaId: string, o: { limite?: n
       vistos.push(c.id);
       try {
         const r = await conferirBoletoDaConta(empresaId, c.id);
-        if (r.conferencia === null) erros++;
+        if (r.conferencia === null) { erros++; ultimaCausa = r.erro ?? ultimaCausa; }
         else if (r.mudou && r.conferencia === "PAGO") pagos++;
         else if (r.mudou && (r.conferencia === "CANCELADO" || r.conferencia === "VENCIDO")) cancelados++;
-      } catch { erros++; }
+      } catch (e) { erros++; ultimaCausa = (e as Error)?.message || ultimaCausa; }
     }
   }
+  // A tela de integração: nenhuma conferência deu certo = "Com erro" com a causa; alguma deu = some o erro
+  if (total > 0) await registrarConversaComBanco(empresaId, erros === total ? ultimaCausa ?? "o banco não respondeu" : null);
   return { total, pagos, cancelados, erros, completo };
 }
 

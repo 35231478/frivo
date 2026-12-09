@@ -26,7 +26,7 @@ export function useEnviosRelatorio(osId: string) {
 const ICONE_CANAL = { EMAIL: Mail, WHATSAPP: MessageCircle } as const;
 
 /**
- * O ENVIO DO RELATÓRIO de uma atividade na OS (R2): "Conferir e enviar" (atividade concluída) e o registro de cada
+ * O ENVIO DO RELATÓRIO de uma atividade na OS (R2): "Revisar e enviar" (atividade concluída) e o registro de cada
  * envio, com a quem, o canal, quando, se o link já foi aberto e "Reenviar". Enviar, reenviar e mexer no link exigem
  * OS › Enviar relatório ao cliente.
  */
@@ -64,7 +64,7 @@ export function EnvioRelatorioAtividade({ osId, atividadeId, concluida, envios, 
         <p className="text-xs font-semibold text-ink-muted uppercase tracking-wider">Envio ao cliente</p>
         {concluida && podeEnviar && (
           <Button size="sm" onClick={() => setConferindo(true)} data-conferir-enviar>
-            <Send className="w-3.5 h-3.5" aria-hidden /> Conferir e enviar
+            <Send className="w-3.5 h-3.5" aria-hidden /> Revisar e enviar
           </Button>
         )}
       </div>

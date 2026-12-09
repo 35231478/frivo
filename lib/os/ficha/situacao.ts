@@ -7,6 +7,7 @@
  *   "Agendada para qua, 09/12 às 08:30 · Rafael Souza"
  *   "Em execução há 1h12 · Rafael Souza"
  *   "Concluída em qua, 09/12 · cliente confirmou · falta faturar"
+ *   "Concluída em qua, 09/12 · falta conferir" (parte 5a: a empresa confere antes de faturar)
  *   "Faturada em 10/12 · pago"
  *   "Cancelada em 10/12 por Juliana Rocha · cliente desistiu"
  * O atraso vem à parte (a tela pinta de vermelho): "atrasada 2 dias".
@@ -47,6 +48,8 @@ export interface EntradaSituacao {
   comRessalva?: boolean;
   /** Concluída e ainda sem fatura/medição (e a empresa fatura pelo Frivo) */
   faltaFaturar: boolean;
+  /** Parte 5a: a etapa "A conferir" (lib/os/conferencia); ausente = a empresa não confere */
+  conferencia?: "NAO_SE_APLICA" | "A_CONFERIR" | "CONFERIDA";
   faturadaEm?: Data | null;
   /** null = quem olha não vê o financeiro */
   pagamento?: SituacaoPagamento | null;
@@ -147,7 +150,12 @@ export function fraseDaSituacao(e: EntradaSituacao, agora: Data | null = new Dat
       principal = e.concluidaEm ? `Concluída em ${diaCurto(e.concluidaEm)}` : "Concluída";
       if (e.aceite === "AGUARDANDO") detalhes.push("aguardando o cliente confirmar");
       if (e.aceite === "CONFIRMADO") detalhes.push(e.comRessalva ? "cliente confirmou, com ressalva" : "cliente confirmou");
-      if (e.faltaFaturar) detalhes.push("falta faturar");
+      // A conferência vem antes de faturar: "falta conferir"; conferida, "conferida · falta faturar"
+      if (e.conferencia === "A_CONFERIR") detalhes.push("falta conferir");
+      else {
+        if (e.conferencia === "CONFERIDA") detalhes.push("conferida");
+        if (e.faltaFaturar) detalhes.push("falta faturar");
+      }
       break;
     }
     default: { // FATURADA
@@ -207,6 +215,7 @@ interface OsParaSituacao {
   nadaACobrar?: boolean;
   aoVivoDesde?: Data | null;
   aceite?: { situacao: string; ressalva?: string | null } | null;
+  conferencia?: { situacao: "NAO_SE_APLICA" | "A_CONFERIR" | "CONFERIDA" } | null;
 }
 
 const quemDa = (a: AtividadeOs) => a.tecnico?.nome ?? a.equipe?.nome ?? null;
@@ -250,6 +259,7 @@ export function entradaDaSituacao(os: OsParaSituacao, ctx: {
     aceite: ctx.aceite,
     comRessalva: temRessalva(os.aceite),
     faltaFaturar: ctx.estagio === "CONCLUIDA" && ctx.temFinanceiro && !os.fatura && !os.nadaACobrar,
+    conferencia: os.conferencia?.situacao,
     faturadaEm,
     pagamento: ctx.verFinanceiro && ctx.temFinanceiro ? ctx.pagamento : null,
     cancelada: os.status === "CANCELADA" ? { em: cancelamento?.criadoEm ?? null, por: cancelamento?.usuario?.nome ?? null, motivo: cancelamento?.detalhes ?? null } : null,

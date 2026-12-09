@@ -27,11 +27,11 @@ export interface BlocoDef {
 export const BLOCOS: BlocoDef[] = [
   {
     id: "operacional", titulo: "Operacional", largo: true,
-    descricao: "OS abertas, agendadas hoje, atrasadas e concluídas no mês",
+    descricao: "OS abertas, com atividade hoje, atrasadas e concluídas no mês",
     visivel: (p, r) => pode(p, "ordens", "visualizar", r),
   },
   {
-    id: "os-do-dia", titulo: "OS do dia por técnico",
+    id: "os-do-dia", titulo: "Atividades de hoje por técnico",
     descricao: "Atividades de hoje de cada técnico/equipe",
     visivel: (p, r) => pode(p, "ordens", "visualizar", r),
   },

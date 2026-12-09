@@ -93,9 +93,9 @@ describe.skipIf(!URL_PG)("Boleto do Inter — segunda via (PostgreSQL real)", ()
       { id: "uB", empresaId: "e2", nome: "Beto", email: "b@x.com", senha: "x" },
     ] });
     await prisma.cliente.createMany({ data: [
-      { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11222333000181", email: "fin@hospital.com" },
-      { id: "c3", empresaId: "e1", nome: "Escola", cpfCnpj: "11444777000161", email: "fin@escola.com" },
-      { id: "c2", empresaId: "e2", nome: "Hospital", cpfCnpj: "11222333000181", email: "fin@hospital.com" },
+      { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11222333000181", email: "fin@hospital.com", cep: "74000000", endereco: "Rua 1", cidade: "Goiânia", estado: "GO" },
+      { id: "c3", empresaId: "e1", nome: "Escola", cpfCnpj: "11444777000161", email: "fin@escola.com", cep: "74000000", endereco: "Rua 1", cidade: "Goiânia", estado: "GO" },
+      { id: "c2", empresaId: "e2", nome: "Hospital", cpfCnpj: "11222333000181", email: "fin@hospital.com", cep: "74000000", endereco: "Rua 1", cidade: "Goiânia", estado: "GO" },
     ] });
     await prisma.integracaoInter.createMany({ data: [{ empresaId: "e1", ativo: true }, { empresaId: "e2", ativo: true }] });
     process.env.NEXTAUTH_SECRET ||= "segredo-de-teste-0123456789abcdef";

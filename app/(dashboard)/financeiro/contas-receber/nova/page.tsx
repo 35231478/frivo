@@ -5,6 +5,7 @@ import { pode } from "@/lib/permissoes";
 import { PageHeader } from "@/components/ui/page-header";
 import { CobrancaForm } from "@/components/financeiro/cobranca-form";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 
 export const metadata: Metadata = { title: "Nova conta a receber" };
 
@@ -18,7 +19,7 @@ export default async function NovaCobrancaPage() {
   return (
     <div className="max-w-3xl mx-auto">
       <PageHeader title="Nova conta a receber" dica={AJUDA} backHref="/financeiro/contas-receber" />
-      <ProtegerSaida><CobrancaForm /></ProtegerSaida>
+      <ProtegerSaida><CobrancaForm contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} /></ProtegerSaida>
     </div>
   );
 }
