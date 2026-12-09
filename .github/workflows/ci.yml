@@ -36,14 +36,16 @@ jobs:
 
   # A suíte (Postgres real) dividida em shards PARALELOS: baixa o tempo de parede sem tirar nenhum teste.
   # Cada shard é um job isolado com seu próprio Postgres; os testes usam schema por processo, sem colisão.
+  # 6 shards: com 4, cada um levava 15 a 18 min e um passou dos 20. O limite de 20 min fica: é o alarme de
+  # que a suíte cresceu de novo (e um shard travado não segura a fila por meia hora).
   testes:
-    name: Testes (shard ${{ matrix.shard }}/4)
+    name: Testes (shard ${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false # um shard vermelho não aborta os outros: vê-se tudo que falhou numa rodada
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     services:
       postgres:
         image: postgres:16
@@ -73,8 +75,8 @@ jobs:
           docker restart ${{ job.services.postgres.id }}
           for i in $(seq 1 30); do docker exec ${{ job.services.postgres.id }} pg_isready -U ci -d ci && break; sleep 1; done
           docker exec ${{ job.services.postgres.id }} psql -U ci -d ci -Atc "show max_locks_per_transaction"
-      - name: Testes (vitest, shard ${{ matrix.shard }}/4)
-        run: npm test -- --shard=${{ matrix.shard }}/4
+      - name: Testes (vitest, shard ${{ matrix.shard }}/6)
+        run: npm test -- --shard=${{ matrix.shard }}/6
         env:
           PG_TESTE_URL: postgresql://ci:ci@localhost:5432/ci
 

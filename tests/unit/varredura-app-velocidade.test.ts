@@ -21,7 +21,7 @@ const json = (d: unknown) => new Response(JSON.stringify(d), { status: 200, head
 function retrato(id: string) {
   return {
     cartao: { atividadeId: id, osId: "os1", osNumero: "OS-1" },
-    execucao: { atividade: { id, titulo: "Preventiva", status: "AGENDADA", tipoOs: null }, os: { id: "os1", numero: "OS-1" }, bloqueada: false, equipamentos: [], adicionais: [], conclusao: {} },
+    execucao: { atividade: { id, titulo: gravado ? "Preventiva (com o que subiu)" : "Preventiva", status: "AGENDADA", tipoOs: null }, os: { id: "os1", numero: "OS-1" }, bloqueada: false, equipamentos: [], adicionais: [], conclusao: {} },
     equipamentosUnidade: [], checklistsPorTipo: {}, geradoEm: new Date().toISOString(),
   };
 }
@@ -30,16 +30,24 @@ let banco: BancoTecnico;
 let motor: MotorSync;
 let pedidos: string[];
 let relogio: number;
+/** O servidor já gravou o que o aparelho enviou (o retrato pedido depois disso vem com ele) */
+let gravado: boolean;
 
 beforeEach(async () => {
   (globalThis as any).indexedDB = new IDBFactory();
   banco = await BancoTecnico.abrir("uV");
   pedidos = [];
   relogio = 1_000_000;
-  const fetch = (async (url: string) => {
+  gravado = false;
+  const fetch = (async (url: string, init?: RequestInit) => {
     pedidos.push(url);
     // A resposta demora um pouco (para haver pedidos "em curso" ao mesmo tempo)
     await new Promise((r) => setTimeout(r, 10));
+    if (url === "/api/tecnico/sync") {
+      gravado = true;
+      const { operacoes } = JSON.parse(String(init!.body)) as { operacoes: { id: string }[] };
+      return json({ resultados: operacoes.map((o) => ({ id: o.id, ok: true, status: 201, dados: {} })) });
+    }
     if (url.startsWith("/api/tecnico/atividades/")) return json(retrato(decodeURIComponent(url.split("/").pop()!)));
     if (url === "/api/tecnico/meu-dia") return json({ atividades: [], anteriores: [] });
     if (url === "/api/tecnico/catalogo") return json({ produtos: [{ id: "p1" }] });
@@ -65,6 +73,16 @@ describe("g1-06: pedidos iguais em curso viram um só", () => {
     await Promise.all([motor.baixarRetrato("a1"), motor.prepararSemSinal(["a1"]), motor.baixarRetrato("a1")]);
     expect(pedidos.filter((u) => u === "/api/tecnico/atividades/a1")).toHaveLength(1);
     expect((await banco.retrato("a1"))?.retrato.execucao.atividade.id).toBe("a1");
+  });
+
+  it("depois de um envio, a leitura da OS que saiu ANTES (a OS aberta logo depois do 'Cheguei') não vale: o retrato é pedido de novo", async () => {
+    const lendo = motor.baixarRetrato("a1");
+    await motor.registrar([{ tipo: "avisoCliente", atividadeId: "a1", dados: { evento: "CHEGOU" } } as never]);
+    await motor.sincronizar();
+    expect((await lendo)?.execucao.atividade.titulo).toBe("Preventiva"); // a leitura de antes trouxe o retrato velho
+    expect(pedidos.filter((u) => u === "/api/tecnico/atividades/a1")).toHaveLength(2);
+    expect((await banco.retrato("a1"))?.retrato.execucao.atividade.titulo).toBe("Preventiva (com o que subiu)");
+    expect((await banco.fila()).filter((o) => o.estado !== "enviada")).toEqual([]);
   });
 });
 
