@@ -46,6 +46,8 @@ interface Props {
   alteracoesPendentes?: number;
   /** A32: a Visão geral (as seções da ficha do app mais os valores); ausente = a aba não aparece */
   visaoGeral?: DadosVisaoGeral | null;
+  /** GER-05: os dias de aviso da garantia da empresa (sem eles, o padrão de fábrica) */
+  avisoGarantiaDias?: number;
 }
 
 type EquipamentoLigacao = { id: string; nome: string | null; tipo: string; capacidade: string | null; marca: string; modelo: string; localizacao: string | null; patrimonio: string | null; tipoEquipamento: { nome: string } | null };
@@ -96,7 +98,7 @@ function emQuanto(iso: string) {
   return `em ${dias} dias`;
 }
 
-export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, ligacoes, alteracoesPendentes = 0, visaoGeral }: Props) {
+export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, ligacoes, alteracoesPendentes = 0, visaoGeral, avisoGarantiaDias }: Props) {
   const { pode } = usePermissoes();
   const podeEditar = pode("equipamentos", "editar");
   // Campo-ponte: sem o módulo QR Codes, a ficha não oferece gerar, gerenciar nem imprimir etiqueta
@@ -125,7 +127,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
   // Os dois formatos: data URL antiga vai direto; "arquivo:" vira a rota que confere a permissão
   const fotos: string[] = srcsDasFotos(e.fotos, ROTA_FOTO.escritorio(e.id));
   const diasGarantia = diasRestantesGarantia(e.garantiaAte);
-  const situacao = situacaoGarantia(e.garantiaAte);
+  const situacao = situacaoGarantia(e.garantiaAte, undefined, avisoGarantiaDias);
 
   // Links "ver todos os equipamentos deste local"
   const qsLocal = (nivel: "cliente" | "unidade" | "setor") => {
@@ -205,7 +207,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
             <div className="flex items-center gap-1.5 flex-wrap">
               <TipoBadge tipo={e.tipo} label={tipoNome} />
               <StatusSelo ativo={e.ativo} />
-              <GarantiaSelo fim={e.garantiaAte} />
+              <GarantiaSelo fim={e.garantiaAte} avisoDias={avisoGarantiaDias} />
               {e.qrcode && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full text-ink-muted bg-surface-linha font-mono">
                   <QrCode className="w-3 h-3" /> {e.qrcode.codigo}
@@ -284,7 +286,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
       </div>
 
       {/* ── Visão geral (A32) ── */}
-      {aba === "visao" && visaoGeral && <VisaoGeralEquipamento dados={visaoGeral} onVerAtendimentos={() => setAba("atendimentos")} />}
+      {aba === "visao" && visaoGeral && <VisaoGeralEquipamento dados={visaoGeral} avisoGarantiaDias={avisoGarantiaDias} onVerAtendimentos={() => setAba("atendimentos")} />}
 
       {/* ── Ficha técnica ── */}
       {aba === "dados" && (
@@ -329,7 +331,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
             podeEditar={podeEditar}
           />
           <CardFicha titulo="Garantia" icone={ShieldCheck} itens={[
-            { label: "Situação", valor: e.garantiaAte ? <GarantiaSelo fim={e.garantiaAte} /> : null },
+            { label: "Situação", valor: e.garantiaAte ? <GarantiaSelo fim={e.garantiaAte} avisoDias={avisoGarantiaDias} /> : null },
             { label: "Início", valor: e.garantiaInicio ? formatarData(e.garantiaInicio) : null },
             { label: "Fim", valor: e.garantiaAte ? formatarData(e.garantiaAte) : null },
             { label: "Dias restantes", valor: diasGarantia !== null && diasGarantia >= 0 ? String(diasGarantia) : null },

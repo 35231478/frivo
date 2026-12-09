@@ -31,8 +31,12 @@ export interface FiltrosListagem {
   etiquetaAConfirmar: boolean;
   /** Anotação do Edione: situação atual Parado, Atenção ou as duas (lib/equipamento/situacao-atual) */
   situacao: FiltroSituacao | "";
+  /** GER-05: os dias de aviso da garantia da empresa (a página preenche; sem eles, o padrão de fábrica) */
+  avisoGarantiaDias?: number;
   /** DSH-02: com medição fora da faixa esperada nos últimos dias (o mesmo número do Painel) */
   medicaoFora: boolean;
+  /** GER-05: os dias de "Fora do esperado" da empresa (a página preenche; sem eles, o padrão de fábrica) */
+  foraDaFaixaDias?: number;
   ordem: OrdemListagem;
   dir: "asc" | "desc";
   pagina: number;
@@ -88,11 +92,11 @@ export const WHERE_ETIQUETA_A_CONFIRMAR: Prisma.EquipamentoWhereInput = {
   ],
 };
 
-/** Filtro de garantia por data de fim (mesma regra de `situacaoGarantia`). */
-function whereGarantia(g: FiltrosListagem["garantia"]): Prisma.EquipamentoWhereInput | null {
+/** Filtro de garantia por data de fim (mesma regra de `situacaoGarantia`, com os dias de aviso da empresa). */
+function whereGarantia(g: FiltrosListagem["garantia"], avisoDias = DIAS_AVISO_GARANTIA): Prisma.EquipamentoWhereInput | null {
   if (!g) return null;
   const hoje = new Date();
-  const limite = new Date(hoje.getTime() + DIAS_AVISO_GARANTIA * 86_400_000);
+  const limite = new Date(hoje.getTime() + avisoDias * 86_400_000);
   if (g === "sem") return { garantiaAte: null };
   if (g === "vencida") return { garantiaAte: { lt: hoje } };
   if (g === "vencendo") return { garantiaAte: { gte: hoje, lte: limite } };
@@ -124,9 +128,9 @@ export function montarWhere(
   if (f.qr === "sem") and.push({ qrcode: { is: null } });
   if (f.semExterna) and.push(WHERE_SEM_EXTERNA);
   if (f.etiquetaAConfirmar) and.push(WHERE_ETIQUETA_A_CONFIRMAR);
-  if (f.medicaoFora) and.push(whereMedicaoForaRecente());
+  if (f.medicaoFora) and.push(whereMedicaoForaRecente(new Date(), f.foraDaFaixaDias));
   if (!ignorar.garantia) {
-    const g = whereGarantia(f.garantia);
+    const g = whereGarantia(f.garantia, f.avisoGarantiaDias);
     if (g) and.push(g);
   }
 

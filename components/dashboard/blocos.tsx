@@ -235,7 +235,7 @@ export function BlocoEquipamentos({ d, temQr = true }: { d: DadosBloco["equipame
         <Kpi rotulo="Cadastrados" valor={d.total} icone={Thermometer} tom="info" href="/equipamentos" />
         {/* auditoria 05/12, N8: a lista com o filtro de garantia (lib/equipamento-listagem › lerFiltros) */}
         <Kpi rotulo="Garantia vencendo" valor={d.garantiaVencendo} icone={ShieldCheck} tom={d.garantiaVencendo ? "atencao" : "ok"} href="/equipamentos?garantia=vencendo"
-          detalhe={d.garantiaVencendo ? `nos próximos ${DIAS_AVISO_GARANTIA} dias` : `${d.garantiaVigente} em garantia`} />
+          detalhe={d.garantiaVencendo ? `nos próximos ${d.avisoGarantiaDias ?? DIAS_AVISO_GARANTIA} dias` : `${d.garantiaVigente} em garantia`} />
         {/* Campo-ponte: a contagem "Sem QR Code" só faz sentido para quem usa o módulo QR Codes */}
         {temQr && <Kpi rotulo="Sem QR Code" valor={d.semQr} icone={QrCode} tom={d.semQr ? "atencao" : "ok"} href="/qrcodes" detalhe="sem etiqueta vinculada" />}
         {/* Medição fora da faixa esperada (app de campo): só alerta. DSH-02: o número conta equipamentos e abre a lista
@@ -243,7 +243,7 @@ export function BlocoEquipamentos({ d, temQr = true }: { d: DadosBloco["equipame
         {d.foraDaFaixa && (
           <Kpi rotulo="Fora do esperado" valor={d.foraDaFaixa.equipamentos} icone={Gauge} tom={d.foraDaFaixa.equipamentos ? "atencao" : "ok"}
             href="/equipamentos?medicao=fora"
-            detalhe={`${d.foraDaFaixa.equipamentos === 1 ? "equipamento" : "equipamentos"} · ${DIAS_FORA_DA_FAIXA} dias`} />
+            detalhe={`${d.foraDaFaixa.equipamentos === 1 ? "equipamento" : "equipamentos"} · ${d.foraDaFaixaDias ?? DIAS_FORA_DA_FAIXA} dias`} />
         )}
       </GradeKpi>
       {(d.foraDaFaixa?.ultimas.length ?? 0) > 0 && (

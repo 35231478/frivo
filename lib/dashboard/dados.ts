@@ -18,7 +18,7 @@ import type { BlocoId } from "@/lib/dashboard/blocos";
 import { resumoDasObras } from "@/lib/projetos/alertas-server";
 import { comparaNatural } from "@/lib/utils";
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
-import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
+import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { condContratoAtivo, condContratoVencido } from "@/lib/contratos/vigencia";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
@@ -218,16 +218,21 @@ export async function dadosFinanceiro(empresaId: string, agora = new Date()) {
 
 export async function dadosEquipamentos(empresaId: string, agora = new Date()) {
   const hoje = hojeDiaCivil(agora); // garantia é dia civil: a que vence hoje ainda é vigente
-  // Mesma janela do filtro "Garantia vencendo" da lista de equipamentos (auditoria 05/12, N8: antes 60 aqui e 30 lá)
-  const limiteGarantia = hojeDiaCivil(agora, DIAS_AVISO_GARANTIA);
+  // Mesma janela do filtro "Garantia vencendo" da lista de equipamentos (auditoria 05/12, N8: antes 60 aqui e 30 lá).
+  // GER-05: os dois prazos vêm da configuração da empresa e voltam no dado, para o bloco dizer os dias certos.
+  const prazos = await prazosAvisoDaEmpresa(empresaId);
+  const limiteGarantia = hojeDiaCivil(agora, prazos.garantiaEquipamento);
   const [total, garantiaVencendo, garantiaVigente, semQr, foraDaFaixa] = await Promise.all([
     prisma.equipamento.count({ where: { empresaId, ativo: true } }),
     prisma.equipamento.count({ where: { empresaId, ativo: true, garantiaAte: { gte: hoje, lte: limiteGarantia } } }),
     prisma.equipamento.count({ where: { empresaId, ativo: true, garantiaAte: { gte: hoje } } }),
     prisma.equipamento.count({ where: { empresaId, ativo: true, qrcode: null } }),
-    medicoesForaDaFaixa(empresaId, agora),
+    medicoesForaDaFaixa(empresaId, agora, prazos.foraDaFaixa),
   ]);
-  return { total, garantiaVencendo, garantiaVigente, semQr, foraDaFaixa };
+  return {
+    total, garantiaVencendo, garantiaVigente, semQr, foraDaFaixa,
+    avisoGarantiaDias: prazos.garantiaEquipamento, foraDaFaixaDias: prazos.foraDaFaixa,
+  };
 }
 
 
@@ -235,8 +240,8 @@ export async function dadosEquipamentos(empresaId: string, agora = new Date()) {
  * Medições fora da faixa esperada (app ou escritório) nos últimos 30 dias: quantos equipamentos e as 3 leituras
  * mais recentes, cada uma com a OS (o gestor abre a OS e decide).
  */
-export async function medicoesForaDaFaixa(empresaId: string, agora = new Date()) {
-  const desde = new Date(agora.getTime() - DIAS_FORA_DA_FAIXA * 86_400_000);
+export async function medicoesForaDaFaixa(empresaId: string, agora = new Date(), dias = DIAS_FORA_DA_FAIXA) {
+  const desde = new Date(agora.getTime() - dias * 86_400_000);
   const where = { empresaId, foraDaFaixa: true, respondidoEm: { gte: desde }, equipamento: { ativo: true } };
   const [porEquipamento, ultimas] = await Promise.all([
     prisma.checklistResposta.groupBy({ by: ["equipamentoId"], where, _count: { _all: true } }),
