@@ -1,0 +1,66 @@
+# Fotos fora do banco — passagem (parte b)
+
+Parte (b), aprovada pelo Edione em 09/12/2026, tem três partes:
+
+- as telas pedem só a miniatura;
+- o navegador guarda a foto já vista;
+- as fotos NOVAS vão para o armazenamento de arquivos, e não mais para o banco.
+
+Não mexe em foto antiga: mover as antigas é a parte (c), depois.
+
+Regras: um PR pequeno por vez, a partir da master, com CI verde e aviso PRONTO; na ordem do que corta mais tráfego primeiro.
+
+Por que: a foto inteira em base64 fica dentro do banco (Neon). Cada tela que mostra foto faz o banco mandar o arquivo inteiro, e foi isso que estourou a cota de tráfego. O que conta é quantas vezes uma linha com a foto inteira sai do banco.
+
+Medida: `docs/fotos-fora-do-banco/medir.sql` (5 consultas só de leitura, para rodar em produção).
+
+## Feito
+
+| PR | O quê | Onde |
+|---|---|---|
+| 1 (branch `claude/fotos-galeria-miniatura`) | Galeria da OS: o navegador guarda as fotos (30 dias, `immutable`) em vez de `no-store`; a grade pede `?tam=mini` da foto do atendimento | `lib/arquivos/servidor.ts` (`respostaDoArquivo` aplica o cache também ao arquivo do banco; `CACHE_ARQUIVO_FIXO_SEGUNDOS`), `app/api/ordens/[id]/anexos/[anexoId]/route.ts`, `app/api/servicos-adicionais/fotos/[id]/route.ts`, `lib/os/galeria.ts` (campo `mini`), `lib/os/galeria-server.ts`, `components/os/os-fotos-anexos.tsx`, `components/os/ficha/atendimento-visita.tsx` |
+
+## Falta (na ordem)
+
+1. **Fotos novas no armazenamento.**
+   - A foto do atendimento grava base64 no banco em `adicionarFoto` (`lib/execucao/acoes.ts`, por volta da linha 306: `url: v.arquivo.conteudo`).
+     - Ligar `guardarFotoAtendimento` (`lib/arquivos/foto-atendimento.ts`): grava `chaveArquivo`, `chaveMiniatura` e `tamanho`, e deixa `url` vazio.
+     - Se o armazenamento estiver desligado (sem `BLOB_READ_WRITE_TOKEN`), segue no banco como hoje.
+   - O mesmo para o serviço adicional (`acoes.ts`, por volta da linha 677; tabela `servicos_adicionais_fotos`) e para a despesa de campo (`lib/execucao/despesas.ts:88`).
+     - Essas duas tabelas talvez não tenham `chave_arquivo`: conferir no `prisma/schema.prisma`. Se faltar coluna, é SQL aditivo em `prisma/sql`.
+   - A sincronização offline do app (`lib/execucao/sync.ts`) passa pelo mesmo caminho: conferir.
+2. **Chat.**
+   - Rotas da foto inteira com `no-store`: passar para cache fixo.
+   - A lista do escritório busca a miniatura base64 e não usa. Rotas: `app/api/conversas/fotos/[fotoId]/...`, `app/api/conversas/[osId]/route.ts`, `app/api/ordens/[id]/conversa-os/route.ts`.
+3. **Portal do cliente, tela do chamado.**
+   - Hoje lê o conteúdo de todos os anexos da OS e põe as fotos em base64 dentro da página: `app/(portal)/portal/(protegido)/chamados/[id]/page.tsx:58`.
+   - Trocar por `select` sem `conteudo` e por uma URL de imagem com cache.
+4. **PDF do relatório da atividade.**
+   - Lê todas as fotos inteiras só para calcular a versão, até quando o PDF já está guardado: `lib/relatorio-atividade-pdf-server.ts:65`.
+   - Calcular a versão por id, data e tamanho.
+5. **Miniaturas do link do relatório.**
+   - Para anexo, foto do chat e foto antiga, lê a foto inteira e reduz a cada pedido.
+   - Mesmo com cache de 1 ano no navegador, cada navegador novo relê.
+6. **Gravações que devolvem a linha inteira** (pôr `select` mínimo):
+   - legenda, antes/depois;
+   - apagar anexo (2 pontos);
+   - chat (2 pontos);
+   - `lib/execucao/desvincular-equipamento.ts:59`, que só conta e não precisa da foto;
+   - `lib/pmoc-ocorrencias-auto-server.ts:90`.
+7. **Outros:**
+   - IA: `lib/ia/descricao-orcamento.ts` busca 12 + 8 fotos e usa no máximo 4.
+   - Diário de obra: miniatura com a foto inteira e cache de só 1 hora.
+   - O resto das rotas que usam `respostaAnexo` com `no-store` (cliente, orçamento, contrato, despesa e outras) pode receber o mesmo cache fixo.
+
+## Como testar
+
+- Testes de unidade em `tests/unit/fotos-fora-do-banco-*.test.ts`. Os cabeçalhos de cache e a URL `?tam=mini` são testados sem banco.
+- Rotina de cada PR:
+  1. `prisma generate`;
+  2. tsc (`rm -rf .next` antes);
+  3. `scripts/checar-sql-schema.sh origin/master`;
+  4. vitest com `PG_TESTE_URL`;
+  5. commit por arquivo;
+  6. push;
+  7. `subscribe_pr_activity`.
+- Cada PR tem a seção Multiempresa com as 5 perguntas.

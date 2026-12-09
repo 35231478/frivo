@@ -112,7 +112,8 @@ export async function carregarGaleria(empresaId: string, osId: string): Promise<
       const legenda = f.legenda ?? legendaExecucao({ momento, item });
       const src = `/api/fotos-atendimento/${f.id}`;
       return {
-        chave: `EXECUCAO:${f.id}`, origem: "EXECUCAO", id: f.id, src, baixar: src, legenda, equipamentoId: f.equipamentoId,
+        // A grade pede só a miniatura; a foto inteira só ao ampliar ou baixar
+        chave: `EXECUCAO:${f.id}`, origem: "EXECUCAO", id: f.id, src, mini: `${src}?tam=mini`, baixar: src, legenda, equipamentoId: f.equipamentoId,
         atividade: atividadeInfo(f.atividade), item, momento, enviadoPor: f.criadoPor?.nome ?? null, enviadoEm: f.criadoEm.toISOString(),
         legendaSistema: legendaDoSistema({ origem: "EXECUCAO", momento, item }),
         noRelatorio: f.noRelatorio ?? true,
