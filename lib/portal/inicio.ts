@@ -4,11 +4,12 @@
  *    recorrente de contrato). Cada OS é uma das duas, nunca as duas: não aparece duas vezes no Início;
  *  - o TÍTULO: o tipo de serviço, o local e o equipamento; o número da OS fica secundário;
  *  - o ESTADO para o cliente: ponto de cor e rótulo (docs/padrao-visual-app-tecnico.md, regra 3);
- *  - "Aguardando você": o que pede uma ação do cliente, uma linha por item.
+ *  - "Precisa de você": o que pede uma ação do cliente, uma linha por item.
  * Nada fixo por empresa: os tipos de OS de visita vêm da configuração da própria empresa (contrato e PMOC).
  */
 import { ehPreventivaDoCronograma } from "@/lib/pmoc-ocorrencias-auto";
 import type { TomLinha } from "@/lib/tecnico/linha-os";
+import type { EstadoConformidade } from "@/lib/portal/conformidade";
 
 /* ───────── natureza: chamado ou visita programada ───────── */
 
@@ -164,7 +165,110 @@ export function ordenarVisitas<T extends Pick<OsDoPortal, "status" | "visita" | 
   return [...visitas].sort((a, b) => peso(a) - peso(b) || (a.visita ?? "").localeCompare(b.visita ?? ""));
 }
 
-/* ───────── "Aguardando você" ───────── */
+/* ───────── "Em andamento": quando o técnico vem ───────── */
+
+/** Painel (direção A, #607): as visitas programadas entram no Início só nos próximos dias; o resto fica na Agenda */
+export const JANELA_VISITAS_DIAS = 7;
+
+/** Dias entre dois dias civis ("AAAA-MM-DD"): positivo quando `dia` vem depois de `hoje` */
+function diasEntre(hoje: string, dia: string): number {
+  const ms = (c: string) => { const [a, m, d] = c.slice(0, 10).split("-").map(Number); return Date.UTC(a, m - 1, d); };
+  return Math.round((ms(dia) - ms(hoje)) / 86_400_000);
+}
+
+/**
+ * "Em andamento" do Início (direção A, #607): os chamados abertos e as visitas programadas dos próximos
+ * JANELA_VISITAS_DIAS dias, numa lista só. A visita em execução e a que ficou para trás entram sempre. A ordem é a de
+ * quando o técnico vem: no local, a reagendar, as marcadas pela data e hora, por último o que ainda não tem dia.
+ * `verVisitas` = a permissão de ver OS (quem só abre chamados não vê a programação).
+ */
+export function emAndamento<T extends Pick<OsDoPortal, "natureza" | "status" | "visita" | "visitaHora" | "visitaPassou" | "aberto">>(
+  oss: readonly T[], hoje: string, verVisitas: boolean,
+): T[] {
+  const entra = (o: T) => {
+    if (STATUS_ENCERRADOS.has(o.status)) return false;
+    if (o.natureza === "chamado") return true;
+    if (!verVisitas) return false;
+    return EM_EXECUCAO.has(o.status) || o.visitaPassou || (!!o.visita && diasEntre(hoje, o.visita) <= JANELA_VISITAS_DIAS);
+  };
+  const peso = (o: T) => (EM_EXECUCAO.has(o.status) ? 0 : o.visitaPassou ? 1 : o.visita ? 2 : 3);
+  const quando = (o: T) => (o.visita ? `${o.visita} ${o.visitaHora ?? "99:99"}` : o.aberto);
+  return oss.filter(entra).sort((a, b) => peso(a) - peso(b) || quando(a).localeCompare(quando(b)));
+}
+
+/**
+ * A resposta de "quando o técnico vem", em palavras, no lugar do estado e da data:
+ * "Técnico no local", "Técnico vem hoje, 14:00", "Técnico vem amanhã", "Técnico vem 12/12, 09:00", "A reagendar",
+ * "Aguardando peça", "Aguardando agendamento".
+ */
+export function quandoOTecnicoVem(o: Pick<OsDoPortal, "status" | "visita" | "visitaHora" | "visitaPassou">, hoje: string): { tom: TomLinha; rotulo: string } {
+  if (o.status === "EM_ANDAMENTO") return { tom: "andamento", rotulo: "Técnico no local" };
+  if (EM_EXECUCAO.has(o.status)) return { tom: "andamento", rotulo: ROTULO_STATUS[o.status] ?? o.status };
+  if (o.visitaPassou && o.visita) return { tom: "andamento", rotulo: "A reagendar" };
+  if (o.visita) {
+    const d = diasEntre(hoje, o.visita);
+    const quando = d === 0 ? "hoje" : d === 1 ? "amanhã" : o.visita.slice(5, 10).split("-").reverse().join("/");
+    return { tom: "a-fazer", rotulo: `Técnico vem ${quando}${o.visitaHora ? `, ${o.visitaHora}` : ""}` };
+  }
+  return { tom: "a-fazer", rotulo: "Aguardando agendamento" };
+}
+
+/* ───────── PMOC numa linha (painel, direção A, #607) ───────── */
+
+/** "31/03/2027" a partir de "AAAA-MM-DD" */
+const diaCompleto = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+
+export interface PmocDoInicio {
+  tom: TomLinha;
+  principal: string;
+  apoio: string[];
+  /** Para onde a linha leva: os equipamentos (preventiva atrasada) ou os documentos (o plano) */
+  destino: "equipamentos" | "documentos";
+}
+
+/**
+ * O PMOC do Início numa linha só (no lugar dos planos em "Documentos e PMOC" e do resumo em Equipamentos):
+ *  - preventiva fora do prazo: "1 de 4 equipamentos em dia" (as palavras da tela Equipamentos, sem "atrasada":
+ *    a preventiva pode estar reagendada ou aguardando o cliente; rodada 3, PR 3), leva aos equipamentos;
+ *  - sem plano vigente: o plano a iniciar ou com a vigência encerrada;
+ *  - em dia: a validade do plano e a próxima preventiva.
+ * Sem plano e sem equipamento no PMOC: null (o bloco não aparece).
+ * `equipamentos` null = a pessoa não vê equipamentos: a linha fala só do plano.
+ */
+export function pmocNumaLinha(p: {
+  planos: readonly { situacao: "VIGENTE" | "A_INICIAR" | "ENCERRADO"; dataInicio: string; dataExpiracao: string }[];
+  equipamentos: readonly { pmoc: { estado: EstadoConformidade; proxima: string | null } | null }[] | null;
+}): PmocDoInicio | null {
+  const noPmoc = (p.equipamentos ?? []).flatMap((e) => (e.pmoc ? [e.pmoc] : []));
+  if (!p.planos.length && !noPmoc.length) return null;
+
+  const proxima = noPmoc.map((c) => c.proxima).filter((d): d is string => !!d).sort()[0];
+  const emDia = noPmoc.filter((c) => c.estado === "EM_DIA").length;
+  if (emDia < noPmoc.length) {
+    return {
+      tom: "a-fazer", principal: `${emDia} de ${noPmoc.length} ${noPmoc.length === 1 ? "equipamento" : "equipamentos"} em dia`,
+      apoio: proxima ? [`Próxima preventiva ${diaCompleto(proxima).slice(0, 5)}`] : [], destino: "equipamentos",
+    };
+  }
+
+  const vigentes = p.planos.filter((x) => x.situacao === "VIGENTE");
+  if (p.planos.length && !vigentes.length) {
+    const aIniciar = p.planos.filter((x) => x.situacao === "A_INICIAR").map((x) => x.dataInicio).sort()[0];
+    if (aIniciar) return { tom: "a-fazer", principal: "Plano a iniciar", apoio: [`Começa em ${diaCompleto(aIniciar)}`], destino: "documentos" };
+    const venceu = p.planos.map((x) => x.dataExpiracao).sort().reverse()[0];
+    return { tom: "a-fazer", principal: "Plano com a vigência encerrada", apoio: [`Venceu em ${diaCompleto(venceu)}`], destino: "documentos" };
+  }
+
+  const apoio: string[] = [];
+  // Com mais de um plano (um por local), vale o que vence primeiro
+  const validade = vigentes.map((x) => x.dataExpiracao).sort()[0];
+  if (validade) apoio.push(`Plano válido até ${diaCompleto(validade)}`);
+  if (proxima) apoio.push(`Próxima preventiva ${diaCompleto(proxima).slice(0, 5)}`);
+  // Sem os equipamentos não dá para dizer que as preventivas estão em dia: fala só do plano
+  return { tom: "concluida", principal: p.equipamentos ? "Em dia" : "Plano vigente", apoio, destino: p.equipamentos ? "equipamentos" : "documentos" };
+}
+
+/* ───────── "Precisa de você" ───────── */
 
 export type TipoAguardando = "orcamento" | "fatura-aprovar" | "faturas" | "confirmar" | "pedido" | "contrato";
 
