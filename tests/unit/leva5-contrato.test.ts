@@ -95,7 +95,7 @@ describe.skipIf(!URL_PG)("Leva 5 — contrato × previsão × medição (Postgre
     await prisma.usuario.create({ data: { id: "uA", empresaId: "e1", nome: "Ana", email: "ana@x.com", senha: "x", role: "ADMIN" } });
     // Parte 5a: este teste é do faturamento, não da conferência — a empresa fatura sem esperar a conferência
     await prisma.configuracao.create({ data: { empresaId: "e1", faturarEsperaConferencia: false } });
-    await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11.111.111/0001-11", diaFaturamento: 5 } });
+    await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11.111.111/0001-11", diaFaturamento: 5, cep: "74000-000", endereco: "Rua 1", cidade: "Goiânia", estado: "GO" } });
     comoAdmin();
   }, 240_000);
 

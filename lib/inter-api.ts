@@ -2,6 +2,7 @@ import https from "https";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { situacaoDoCertificadoPem, type SituacaoCertificadoBanco } from "@/lib/financeiro/certificado-banco";
+import { faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
 
 /**
  * Cliente da API do Banco Inter (Cobrança v3). A API exige mTLS: além do
@@ -155,11 +156,15 @@ export interface BoletoEmitido {
 
 /** Emite um boleto (cobrança v3) e retorna os identificadores. */
 export async function emitirBoletoInter(empresaId: string, d: DadosBoleto): Promise<BoletoEmitido> {
+  // Nada inventado: sem os dados do pagador, o boleto não sai (a emissão já recusou antes, com o que falta)
+  const faltas = faltasDoPagador({ ...d.pagador });
+  if (faltas.length) throw new Error(textoFaltasDoPagador(faltas));
   const { ativo, config } = await carregarConfigInter(empresaId);
   if (!ativo || !config) throw new Error("Integração com o Banco Inter não está configurada ou ativa.");
   const token = await obterToken(empresaId, config);
 
   const apenasNumeros = (s: string) => s.replace(/\D/g, "");
+  const opcional = (v: string | undefined) => (v?.trim() ? v.trim() : undefined);
   const body: any = {
     seuNumero: d.seuNumero.slice(0, 15),
     valorNominal: Number(d.valorNominal.toFixed(2)),
@@ -169,12 +174,12 @@ export async function emitirBoletoInter(empresaId: string, d: DadosBoleto): Prom
       cpfCnpj: apenasNumeros(d.pagador.cpfCnpj),
       tipoPessoa: d.pagador.tipoPessoa,
       nome: d.pagador.nome,
-      cep: apenasNumeros(d.pagador.cep ?? "") || "00000000",
-      endereco: d.pagador.endereco ?? "Não informado",
-      numero: d.pagador.numero ?? "S/N",
-      bairro: d.pagador.bairro ?? "Centro",
-      cidade: d.pagador.cidade ?? "Não informado",
-      uf: d.pagador.uf ?? "SP",
+      cep: apenasNumeros(d.pagador.cep!),
+      endereco: d.pagador.endereco!.trim(),
+      numero: opcional(d.pagador.numero),
+      bairro: opcional(d.pagador.bairro),
+      cidade: d.pagador.cidade!.trim(),
+      uf: d.pagador.uf!.trim().toUpperCase(),
     },
   };
   if (d.mensagem) body.mensagem = { linha1: d.mensagem.slice(0, 78) };

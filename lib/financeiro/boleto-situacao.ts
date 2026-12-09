@@ -6,6 +6,30 @@
  */
 import type { BoletoStatus } from "@prisma/client";
 
+/** O pagador como o banco exige (nome, documento e endereço de cobrança). Número e bairro são opcionais. */
+export interface PagadorBoleto { nome?: string | null; cpfCnpj?: string | null; cep?: string | null; endereco?: string | null; cidade?: string | null; uf?: string | null }
+
+/**
+ * O que falta no cadastro do cliente para o boleto sair (vazio = nada). Nada é inventado: sem o dado, o boleto
+ * não sai e a pessoa sabe o que completar (antes o sistema mandava CEP 00000000, "Não informado" e SP).
+ */
+export function faltasDoPagador(p: PagadorBoleto): string[] {
+  const so = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
+  const tem = (v: string | null | undefined) => !!v?.trim();
+  const f: string[] = [];
+  if (!tem(p.nome)) f.push("nome");
+  if (![11, 14].includes(so(p.cpfCnpj).length)) f.push("CPF ou CNPJ");
+  if (so(p.cep).length !== 8) f.push("CEP");
+  if (!tem(p.endereco)) f.push("endereço");
+  if (!tem(p.cidade)) f.push("cidade");
+  if (!/^[A-Za-z]{2}$/.test((p.uf ?? "").trim())) f.push("UF");
+  return f;
+}
+
+/** A frase da recusa: "Complete o cadastro do cliente para emitir o boleto: CEP, endereço." */
+export const PREFIXO_FALTAS_PAGADOR = "Complete o cadastro do cliente para emitir o boleto";
+export const textoFaltasDoPagador = (f: string[]) => `${PREFIXO_FALTAS_PAGADOR}: ${f.join(", ")}.`;
+
 /** Situações do Inter que valem como pagamento */
 export const SITUACOES_PAGAS = ["RECEBIDO", "MARCADO_RECEBIDO", "PAGO"];
 
