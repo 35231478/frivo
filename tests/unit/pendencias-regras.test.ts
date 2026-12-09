@@ -88,10 +88,12 @@ describe("catálogo do painel", () => {
       osSemTecnico: "osSemTecnico", osAtrasadas: "prazos", atividadesEsquecidas: "atividadesEsquecidas", impedimentosAbertos: "impedimentos", visitasNaoConcluidas: "impedimentos", comentariosCampo: "comentariosCampo",
       // A34: as ocorrências que a pessoa trata (escopo próprio, pelo tipo que ela trata)
       ocorrenciasComigo: "ocorrencias",
+      // Varredura operacional, PR 6: os documentos e as despesas do veículo, para quem vê a frota
+      documentosVencendo: "veiculos",
       pmocsVencendo: "pmoc", pmocOsAtrasadas: "pmoc", ocorrenciasNovas: "pmoc", obrasAtrasadas: "projetos", medicoesAEmitir: "medicoesObra", medicoesAguardando: "medicoesObra",
       // Projetos O-3 (PR C): os avisos de custo da obra, para quem vê o custo
       osObraSemMaterial: "custoObra", notasSemObra: "custoObra", obrasCustoAcima: "custoObra",
-      laudosVencidos: "pmoc", laudosAusentes: "pmoc", laudosVencendo: "pmoc", orcamentosVencendo: "orcamentosVencendo",
+      laudosVencidos: "pmoc", laudosAusentes: "pmoc", laudosVencendo: "pmoc", orcamentosVencendo: "orcamentosVencendo", osAFaturar: "osAFaturar",
       // R5: o orçamento a fazer (no prazo e vencido), para quem faz orçamento
       orcamentosAFazer: "orcamentosAFazer", orcamentosAFazerVencidos: "orcamentosAFazer",
       despesasCampo: "despesasCampo", contasPagarHoje: "contasPagarHoje",
@@ -104,14 +106,20 @@ describe("catálogo do painel", () => {
       semNotificacoes: "semNotificacoes",
       // Anotações 01/12 (D): as ARTs vencendo/vencidas (quem vê Clientes)
       artsVencidas: "arts", artsVencendo: "arts",
+      // Proposta 5.4: os contratos vencendo, para quem decide o contrato (Contratos › Editar, o grupo dos reajustes)
+      contratosVencendo: "reajustes",
+      // Licitações, fase 1: os documentos da empresa vencidos/vencendo (quem vê Documentos da empresa)
+      documentosEmpresaVencidos: "documentosEmpresa", documentosEmpresaVencendo: "documentosEmpresa",
       // R2: cliente sem contato para receber relatório (quem envia o relatório ao cliente)
       relatorioSemContato: "relatorioSemContato",
-      // Materiais a conferir (a fila da conferência): quem confere os materiais
+      // OS a conferir (a fila da conferência; era "Materiais a conferir"): quem confere os materiais
       conferenciaMateriais: "conferenciaMateriais",
       // Pedido da sessão App: o "Cheguei" que não avisou o cliente (quem vê OS)
       avisosChegada: "avisosChegada",
       // Boletos A5: o certificado do banco (quem configura o banco ou emite boleto)
       certificadoBancoVencido: "certificadoBanco", certificadoBancoVencendo: "certificadoBanco",
+      // Anotação do Edione: equipamento com dado alterado em campo, a conferir (quem confere o cadastro)
+      cadastrosAConferir: "cadastrosAConferir",
     });
   });
 });

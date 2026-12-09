@@ -289,7 +289,7 @@ async function prepararWhatsapp(a: Atividade, alvo: Alvo, usuarioId: string, ori
 export type PedidoEnvio = { canal: CanalEnvio; contatoIds: string[] } | { reenviar: string };
 
 /**
- * "Conferir e enviar" e "Reenviar": manda o relatório da atividade aos contatos escolhidos (só os marcados para
+ * "Revisar e enviar" e "Reenviar": manda o relatório da atividade aos contatos escolhidos (só os marcados para
  * receber relatório, pelo canal deles) ou repete um envio (mesmo canal, mesmo destino, link novo). E-mail sai pelo
  * envio da empresa; WhatsApp volta com o link que abre o WhatsApp de quem clicou, com a mensagem pronta.
  */
@@ -420,7 +420,7 @@ export async function enviosDaOs(empresaId: string, osId: string, origem: string
   return { modo: cfg.modo, atividades };
 }
 
-/** "Conferir e enviar": o que a tela mostra antes de enviar (prévia, destinatários e a mensagem) */
+/** "Revisar e enviar": o que a tela mostra antes de enviar (prévia, destinatários e a mensagem) */
 export async function conferencia(empresaId: string, osId: string, atividadeId: string, origem: string) {
   const a = await carregarAtividade(empresaId, atividadeId, osId);
   if (!a) throw new ErroEnvio(NAO_ENCONTRADO, 404);

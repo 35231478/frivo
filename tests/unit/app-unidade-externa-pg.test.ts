@@ -9,7 +9,7 @@
  *    regra da ligação do escritório (a condensadora é unidade externa, as evaporadoras não) vale também;
  *  - os dados do split 1 para 1 (capacidade, fluido, tensão, local) vão pela correção do cadastro da master (A24/A30):
  *    só o enviado muda, vazio apaga; na própria condensadora, recusa; o modo da empresa vale (só sugere guarda a
- *    sugestão e o retrato a leva; "Não" recusa); sem "Equipamentos › Editar" também (a regra da correção);
+ *    sugestão e o retrato a leva; "Não" recusa); sem "Equipamentos › Editar", só sugere (P-05, a regra da correção);
  *  - até 5 fotos da unidade externa (a 6ª recusa); a rota do app serve as fotos a quem atende uma evaporadora ligada;
  *    o retrato leva os endereços;
  *  - a configuração das opções do Local (PUT /api/configuracoes): a lista da empresa, o padrão fica nulo, inválida recusa.
@@ -149,12 +149,14 @@ describe.skipIf(!URL_PG)("item 12: a unidade externa depois do cadastro (Postgre
     comoTecnico(SEM_EDITAR);
     const [l, d, f] = await sync([ligar("cond1", ["eqA"]), dadosExterna("eqA", { fluido: "R32" }), foto("eqA")]);
     for (const r of [l, f]) expect(r).toMatchObject({ ok: false, status: 403, erro: MSG_EXTERNA_SEM_PERMISSAO });
-    // A24/A30: a correção do cadastro não pede "Equipamentos › Editar" — vale o modo da empresa (de fábrica: com conferência)
-    expect(d).toMatchObject({ ok: true, dados: { modo: "CONFERENCIA", aplicada: true, mudancas: [{ campo: "externaFluido", antes: null, depois: "R32" }] } });
+    // A24/A30 + P-05: a correção do cadastro segue o modo da empresa (de fábrica: com conferência), mas sem
+    // "Equipamentos › Editar" vira "só sugere": a sugestão vai para o escritório conferir, nada é gravado direto
+    expect(d).toMatchObject({ ok: true, dados: { modo: "SUGERE", aplicada: false, mudancas: [{ campo: "externaFluido", antes: null, depois: "R32" }] } });
     expect(await ligadaA("eqA")).toBeNull();
-    expect(await prisma.equipamento.findUnique({ where: { id: "eqA" }, select: { externaFluido: true, externaFotos: true } })).toEqual({ externaFluido: "R32", externaFotos: [] });
+    expect(await prisma.equipamento.findUnique({ where: { id: "eqA" }, select: { externaFluido: true, externaFotos: true } })).toEqual({ externaFluido: null, externaFotos: [] });
+    expect(await prisma.equipamentoAlteracaoCampo.findMany({ where: { equipamentoId: "eqA" }, select: { campo: true, valorDepois: true, aplicada: true, situacao: true } }))
+      .toEqual([{ campo: "externaFluido", valorDepois: "R32", aplicada: false, situacao: "PENDENTE" }]);
     // volta ao cadastro do começo (os outros testes partem dele)
-    await prisma.equipamento.update({ where: { id: "eqA" }, data: { externaFluido: null } });
     await prisma.equipamentoAlteracaoCampo.deleteMany({ where: { equipamentoId: "eqA" } });
     comoTecnico();
   });

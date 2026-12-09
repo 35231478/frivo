@@ -51,7 +51,7 @@ const linha = (id: string, status: string, dataFim: string | null) => ({
   vencido: contratoVencido({ status, dataFim }, AGORA), vencendo: false, proximaOs: null,
 });
 
-async function abrirLista(contratos: ReturnType<typeof linha>[], resumo = { ativos: 2, valorMensalTotal: 2000, valorAnualTotal: 24000, vencendo: 0, vencidos: 2 }) {
+async function abrirLista(contratos: ReturnType<typeof linha>[], resumo = { ativos: 2, valorMensalTotal: 2000, valorAnualTotal: 24000, vencendo: 0, vencidos: 2, diasAviso: 60 }) {
   vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } })));
   const { ContratosListaClient } = await import("@/components/contratos/contratos-lista-client");
   const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
@@ -84,7 +84,7 @@ describe("D14 na lista /contratos", () => {
   });
 
   it("card \"Vencidos\" com o número e em destaque; \"Contratos ativos\" com a contagem recebida", async () => {
-    await abrirLista([linha("ct-a", "ATIVO", "2026-12-04T00:00:00.000Z")], { ativos: 7, valorMensalTotal: 2000, valorAnualTotal: 24000, vencendo: 0, vencidos: 3 });
+    await abrirLista([linha("ct-a", "ATIVO", "2026-12-04T00:00:00.000Z")], { ativos: 7, valorMensalTotal: 2000, valorAnualTotal: 24000, vencendo: 0, vencidos: 3, diasAviso: 60 });
     const vencidos = $("[data-card-resumo='Vencidos']")!;
     expect(txt(vencidos)).toContain("3");
     expect(vencidos.querySelector("p")!.className).toContain("text-atrasado-texto");
