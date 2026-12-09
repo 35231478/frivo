@@ -21,7 +21,7 @@ const ICONES: Record<IconeModulo, LucideIcon> = {
   ClipboardList, Trophy, Users, Thermometer, CalendarDays, QrCode, Package, ShoppingCart, Calculator, FileText, Wallet, UsersRound, Truck, Settings, BarChart3, LayoutDashboard, FileBadge, UserPlus, FileSignature, MessageCircle, Building2, AlertTriangle, Gavel,
 };
 
-const TIPOS = ["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "TECNICO", "AUXILIAR", "PERSONALIZADO"];
+const TIPOS = ["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "ADMINISTRATIVO", "TECNICO", "AUXILIAR", "PERSONALIZADO"];
 
 // Cor que um registro novo recebe (dado salvo no cadastro; o usuário troca no seletor)
 const COR_PADRAO = corDado.roxo;

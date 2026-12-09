@@ -49,6 +49,8 @@ import { whereListaPagar, whereListaReceber, whereOrcamentos } from "@/lib/lista
 import { lerPeriodo } from "@/lib/periodo";
 import { contarPedidosAtrasados, resumoAguardandoEmpresa, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { contarPedidosConferir } from "@/lib/pedido-cliente/portal-server";
+import { contarAFaturar } from "@/lib/os/a-faturar-server";
+import { SEM_OS_A_FATURAR } from "@/lib/os/a-faturar";
 import { contarAlarmesWhatsapp, SEM_ALARMES_WHATSAPP } from "@/lib/whatsapp/alarmes-server";
 import { papelNoAtendimento } from "@/lib/whatsapp/atendimento";
 import { contarOrcamentosAFazer, SEM_ORCAMENTOS_A_FAZER } from "@/lib/orcamentos/pendencia-server";
@@ -126,6 +128,11 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const ocorrenciasComigo = e.ocorrencias
     ? contarOcorrenciasDoSino(empresaId, usuarioId).catch((err) => { console.error("[sino] ocorrências", err); return SEM_OCORRENCIAS_SINO; })
     : Promise.resolve(SEM_OCORRENCIAS_SINO);
+  // Ficha da OS, parte 5b: a fila A faturar (lib/os/a-faturar-server), no painel e na lista do sino de quem fatura,
+  // fora do número vermelho (lib/alertas/lidos); nunca derruba o sino
+  const filaFaturar = e.osAFaturar && temFinanceiro
+    ? contarAFaturar(empresaId, quem ?? {}).catch((err) => { console.error("[sino] OS a faturar", err); return SEM_OS_A_FATURAR; })
+    : Promise.resolve(SEM_OS_A_FATURAR);
 
   // Atendimento WhatsApp (PR 5): os alarmes das conversas que esta pessoa vê na tela de Atendimento (módulo ligado)
   const contarWhatsapp = async () => (e.whatsapp && empresaTemModulo(desligados, "whatsapp")
@@ -304,6 +311,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ...whatsapp,
     ...(await aFazer),
     ...(await ocorrenciasComigo),
+    ...(await filaFaturar),
   };
   const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
   // Pedido da sessão App: o "Cheguei" que não avisou o cliente, sem "Ciente" (só o painel; nunca derruba o painel)

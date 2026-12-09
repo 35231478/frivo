@@ -19,6 +19,7 @@ import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { ROTULO_MATERIAIS_A_CONFERIR, URL_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
+import { ROTULO_OS_A_FATURAR, URL_OS_A_FATURAR, urlDaOsAFaturar } from "@/lib/os/a-faturar";
 import { ROTULO_PENDENCIA_AVISO_CHEGADA } from "@/lib/os/aviso-chegada";
 import { DIAS_AVISO_CERTIFICADO } from "@/lib/nfse/regras";
 import { hrefDocumentosVencendo } from "@/lib/alertas/destinos-sino";
@@ -63,6 +64,8 @@ export interface DadosPendencias {
   whatsappSemOs?: number; whatsappSemOsId?: string | null;
   /** PC-2: pedidos de compra do portal esperando a conferência */
   pedidosConferir?: number; pedidoConferirOsId?: string | null; pedidoConferirOrcamentoId?: string | null;
+  /** Ficha da OS, parte 5b: a fila A faturar — quantas OS, o valor somado e a OS, quando é uma só (lib/os/a-faturar) */
+  osAFaturar?: number; osAFaturarTotal?: number; osAFaturarOsId?: string | null;
   foraDoNumero?: {
     contasPagarHoje: number; contasReceberHoje: number; pedidosAguardando?: number; pedidosAguardandoTotal?: number;
     /** Colaboradores com aviso obrigatório e sem notificações no celular (um só: a ficha dele) */
@@ -339,6 +342,13 @@ export const PENDENCIAS = {
     href: (d) => (d.pedidoConferirOsId ? `/ordens/${d.pedidoConferirOsId}`
       : d.pedidoConferirOrcamentoId ? `/orcamentos/${d.pedidoConferirOrcamentoId}`
       : `/ordens?pedido=${FILTRO_CONFERIR_PEDIDO}&periodo=todos`),
+  },
+  osAFaturar: {
+    // Ficha da OS, parte 5b: a fila de quem fatura, com o valor (uma OS só: a seção Valores dela; várias: a lista filtrada)
+    area: "financeiro", rotulo: ROTULO_OS_A_FATURAR, tom: "acento", icone: "receber", escopo: "osAFaturar",
+    valor: (d) => d.osAFaturar ?? 0,
+    detalhe: (d) => (d.osAFaturarTotal ? reais(d.osAFaturarTotal) : null),
+    href: (d) => umOuLista(d.osAFaturar ?? 0, d.osAFaturarOsId ?? null, urlDaOsAFaturar, URL_OS_A_FATURAR),
   },
   materiaisConferir: {
     // PJ4.2 (item 17): o material que o técnico lançou só entra na cobrança depois de conferido (uma OS: ela; mais: a lista filtrada)
