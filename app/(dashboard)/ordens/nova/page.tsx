@@ -25,6 +25,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { detalheEquipamento, rotuloEquipamento, type EquipamentoResumo } from "@/lib/os/vincular-equipamentos";
 import { InputData } from "@/components/ui/input-data";
 import { InputDataHora } from "@/components/ui/input-data-hora";
+import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { chaveDiaCivil, paraLocalBR } from "@/lib/fuso";
 import { useAgora } from "@/lib/ui/use-agora";
 import { prazoPadrao } from "@/lib/os/prazo-execucao";
@@ -83,8 +84,8 @@ export default function NovaOrdemPage() {
   const [tiposOs, setTiposOs] = useState<{ id: string; nome: string; ativo: boolean; prazoExecucaoDias?: number | null }[]>([]);
   const [tipoOsId, setTipoOsId] = useState("");
   const [agendarPara, setAgendarPara] = useState("");
-  // Teste de campo 05/12: o dia sem hora = a atividade nasce "sem horário" (nada de 08:00 posto sozinho)
-  const [agendarSemHorario, setAgendarSemHorario] = useState(false);
+  // Agenda (anotação do Edione, 07/12): agendar exige horário; o dia escolhido já traz a hora padrão da empresa
+  const horaPadrao = useHoraPadraoAgenda();
   // PRAZO SUGERIDO pelo tipo de OS: o dia agendado + os dias do tipo. Enquanto a pessoa não mexe no
   // campo, ele acompanha o tipo e o agendamento; depois que ela digita (ou apaga), vale o que ela pôs.
   const [prazoMexido, setPrazoMexido] = useState(false);
@@ -161,9 +162,17 @@ export default function NovaOrdemPage() {
   useEffect(() => {
     if (!clienteId) { setUnidades([]); setContratos([]); return; }
     setCarregandoUnidades(true);
-    fetch(`/api/unidades?clienteId=${clienteId}`).then((r) => r.json()).then((d) => setUnidades(Array.isArray(d) ? d : [])).catch(() => {})
+    let vivo = true;
+    fetch(`/api/unidades?clienteId=${clienteId}`).then((r) => r.json()).then((d) => {
+      if (!vivo) return; // trocou de cliente no meio: a lista do anterior não vale
+      const lista: UnidadeItem[] = Array.isArray(d) ? d : [];
+      setUnidades(lista);
+      // QA-44: cliente com um local só: ele já vem escolhido (o que veio da URL ou da solicitação continua valendo)
+      if (lista.length === 1) setForm((f) => (f.unidadeId ? f : { ...f, unidadeId: lista[0].id }));
+    }).catch(() => {})
       .finally(() => setCarregandoUnidades(false));
     if (temContratos) fetch(`/api/contratos?clienteId=${clienteId}`).then((r) => r.json()).then(setContratos).catch(() => {});
+    return () => { vivo = false; };
   }, [clienteId, temContratos]);
 
   useEffect(() => {
@@ -259,7 +268,7 @@ export default function NovaOrdemPage() {
           ...(chamado && form.contratoId ? { chamadoDoCliente: true } : {}),
           ...(atendidos.length ? { equipamentoIds: atendidos.map((e) => e.id) } : {}),
           // dataAgendada: instante (ISO) da hora de Brasília escolhida
-          execucao: { tipoOsId: tipoOsId || null, dataAgendada: agendarPara || null, semHorario: !!agendarPara && agendarSemHorario, ...corpoExecucao(execucao) },
+          execucao: { tipoOsId: tipoOsId || null, dataAgendada: agendarPara || null, ...corpoExecucao(execucao) },
         }),
       });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao criar OS."); return; }
@@ -368,13 +377,13 @@ export default function NovaOrdemPage() {
             </FormField>
             {solicitacao ? (
               <FormField label="Data e hora do atendimento" required name="dataHora" valor={dataHora}>
-                <InputDataHora aria-label="Data e hora do atendimento" value={dataHora} onChange={setDataHora} onProblema={aoProblemaHora} />
+                <InputDataHora aria-label="Data e hora do atendimento" value={dataHora} onChange={setDataHora} onProblema={aoProblemaHora} horaPadrao={horaPadrao} />
               </FormField>
             ) : (
               // Data e hora da 1ª atividade (é ela que aparece no calendário)
-              <FormField label="Agendar para" name="agendarPara" valor={agendarPara} dica="Opcional. Data da primeira atividade, exibida na agenda. A hora também é opcional: sem ela, a OS fica sem horário.">
-                <InputDataHora aria-label="Agendar para" value={agendarPara} permiteSemHorario semHorario={agendarSemHorario}
-                  onChange={(iso, sem) => { setAgendarPara(iso); setAgendarSemHorario(!!sem); }} onProblema={aoProblemaHora} />
+              <FormField label="Agendar para" name="agendarPara" valor={agendarPara} dica="Opcional. Data e hora da primeira atividade, exibidas na agenda. A hora já vem com a padrão da empresa.">
+                <InputDataHora aria-label="Agendar para" value={agendarPara} horaPadrao={horaPadrao}
+                  onChange={setAgendarPara} onProblema={aoProblemaHora} />
               </FormField>
             )}
           </FormGrid>

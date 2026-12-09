@@ -3,6 +3,7 @@ import { protegerFormula } from "@/lib/exportacao/formula";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { formatarData, LABELS_PRIORIDADE, LABELS_SEGMENTO, LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS } from "@/lib/utils";
 import { lerFiltros } from "@/lib/equipamento-listagem";
+import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { whereListaEquipamentos } from "@/lib/equipamento/situacao-atual";
 import { lerFiltrosVeiculos, montarWhereVeiculos } from "@/lib/veiculo-listagem";
 import { LABELS_FUNCAO, lerFiltrosColaboradores, montarWhereColaboradores } from "@/lib/colaborador-listagem";
@@ -10,6 +11,7 @@ import { whereClientes, whereContratos, whereOrcamentos } from "@/lib/listas/fil
 import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
+import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { prazoEfetivo } from "@/lib/os/prazo-execucao";
 import { MAX_SELECAO, type AcaoItem, type Entidade } from "@/lib/acoes-massa/acoes";
 import { idsCadastro, linhasCadastro, rotulosCadastro } from "@/lib/cadastros/servidor";
@@ -116,8 +118,14 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       return pegar(prisma.ordemServico.findMany({ where, select: { id: true }, orderBy: { criadoEm: "desc" }, take }), prisma.ordemServico.count({ where }));
     }
     case "equipamentos": {
-      // O filtro de situação (Parado, Atenção) resolvido como na página
-      const where = await whereListaEquipamentos(empresaId, lerFiltros(sp));
+      // O filtro de situação (Parado, Atenção) resolvido como na página; GER-05: a garantia com os dias da empresa
+      const f = lerFiltros(sp);
+      if (f.garantia || f.medicaoFora) {
+        const prazos = await prazosAvisoDaEmpresa(empresaId);
+        f.avisoGarantiaDias = prazos.garantiaEquipamento;
+        f.foraDaFaixaDias = prazos.foraDaFaixa;
+      }
+      const where = await whereListaEquipamentos(empresaId, f);
       return pegar(prisma.equipamento.findMany({ where, select: { id: true }, take }), prisma.equipamento.count({ where }));
     }
     case "clientes": {
@@ -132,7 +140,9 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       return pegar(prisma.orcamento.findMany({ where, select: { id: true }, orderBy: { criadoEm: "desc" }, take }), prisma.orcamento.count({ where }));
     }
     case "contratos": {
-      const where = whereContratos(empresaId, sp);
+      // "Vencendo" usa os dias de aviso da empresa, como a lista
+      const dias = sp.status === "VENCENDO" ? await diasAvisoContratoDaEmpresa(empresaId) : undefined;
+      const where = whereContratos(empresaId, sp, new Date(), dias);
       return pegar(prisma.contrato.findMany({ where, select: { id: true }, take }), prisma.contrato.count({ where }));
     }
     case "veiculos": {

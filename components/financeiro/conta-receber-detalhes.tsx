@@ -12,7 +12,7 @@ import {
   hrefContrato, hrefMedicao, hrefObra, hrefOrcamento, hrefOs, ROTULO_EVENTO_CR, ROTULO_ORIGEM, type OrigemConta,
 } from "@/lib/financeiro/conta-receber-gestao";
 import { abrirPdfBoleto } from "@/components/financeiro/conta-receber-acoes";
-import { ROTULO_BOLETO } from "@/lib/financeiro/boleto-situacao";
+import { ROTULO_BOLETO, dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
 import { ORIGEM_RECEBIMENTO } from "@/lib/financeiro/perda-estorno";
 import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
@@ -47,6 +47,8 @@ export interface DetalheConta {
   valorRecebido?: number; saldo?: number;
   recebimentos?: {
     id: string; valor: number; data: string; formaPagamento: string | null; origem: string; observacao: string | null; contaBancaria: string | null; usuario: string | null;
+    /** Boleto pago com atraso (juros e multa a mais) ou com desconto (a menos) */
+    jurosMulta?: number; desconto?: number;
     /** Estornado: riscado, fora das somas */
     estornadoEm?: string | null; motivoEstorno?: string | null; estornadoPor?: string | null;
   }[];
@@ -249,6 +251,11 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta }:
                       <div className="min-w-0">
                         <p className={cn("text-ink", r.estornadoEm && "line-through text-ink-subtle")}>{formatarData(r.data)} · {ORIGEM_RECEBIMENTO[r.origem] ?? r.origem}</p>
                         <p className="text-xs text-ink-subtle">{[r.formaPagamento ? LABELS_FORMA_PAGAMENTO[r.formaPagamento] ?? r.formaPagamento : null, r.contaBancaria, r.usuario, r.observacao].filter(Boolean).join(" · ")}</p>
+                        {((r.jurosMulta ?? 0) > 0 || (r.desconto ?? 0) > 0) && (
+                          <p className="text-xs text-ink-muted" data-recebimento-banco>
+                            {(r.jurosMulta ?? 0) > 0 ? `Mais ${formatarMoeda(r.jurosMulta!)} de juros e multa` : `Com ${formatarMoeda(r.desconto!)} de desconto`} · entrou {formatarMoeda(dinheiroDoRecebimento(r))}
+                          </p>
+                        )}
                         {r.estornadoEm && (
                           <p className="text-xs text-atrasado-texto" data-estorno-detalhe>
                             Estornado em {formatarData(r.estornadoEm)}{r.estornadoPor ? ` por ${r.estornadoPor}` : ""}{r.motivoEstorno ? ` — ${r.motivoEstorno}` : ""}

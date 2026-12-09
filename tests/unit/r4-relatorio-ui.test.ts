@@ -264,7 +264,7 @@ describe("OS › Relatórios: o editor do conteúdo", () => {
   });
 });
 
-describe("Conferir e enviar: o texto do técnico corrigível, com o original guardado", () => {
+describe("Revisar e enviar: o texto do técnico corrigível, com o original guardado", () => {
   const digitar = async (e: HTMLTextAreaElement, v: string) => {
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(e, v); e.dispatchEvent(new Event("input", { bubbles: true })); });
   };

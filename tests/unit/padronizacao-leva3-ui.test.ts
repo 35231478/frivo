@@ -551,7 +551,7 @@ describe("Banco Inter", () => {
   it("quem gerencia: os três botões; salvar avisa e não manda segredo que não foi digitado; o passo a passo fica no ⓘ", async () => {
     await abrir(GERENCIA);
     expect($("[data-testar-inter]")).not.toBeNull();
-    expect(txt($("[data-gerar-webhook]"))).toBe("Gerar nova URL (revoga a atual)");
+    expect(txt($("[data-gerar-webhook]"))).toBe("Gerar novo");
     expect(dica("Client ID")).toContain("Em developers.inter.co, crie uma aplicação na conta PJ");
     expect(txt($("[data-inter-config]"))).not.toContain("Como obter as credenciais");
     expect($$("[data-inter-config] ol")).toEqual([]);
@@ -563,7 +563,7 @@ describe("Banco Inter", () => {
   it("gerar nova URL do webhook pede confirmação (revoga a atual); recusado, nada é enviado", async () => {
     await abrir(GERENCIA);
     await clicar($("[data-gerar-webhook]"));
-    expect(txt($("h3", confirmacao()!))).toBe("Gerar nova URL de webhook?");
+    expect(txt($("h3", confirmacao()!))).toBe("Gerar novo aviso de pagamento?");
     await clicar($("[data-confirmar-nao]"));
     expect(gravacoes()).toEqual([]);
   });

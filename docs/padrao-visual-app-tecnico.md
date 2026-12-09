@@ -570,6 +570,9 @@ Substitui o que acima diz o contrário.
 - **Revisar o resumo** (P-03): com "Conclusão obrigatória" ligada na empresa, o resumo abre inteiro e embaixo dele
   fica "Revisei o resumo" (caixa de marcar, no cartão da linha "Precisa de orçamento"). O botão só conclui com ela
   marcada; editar o texto já conta. Se o resumo do app mudar depois, marca de novo. Desligada, nada aparece.
+- **Marcar como não atendidos** (P-21): na folha "Antes de concluir", embaixo da lista "Ficam como não atendidos",
+  um botão neutro. Um toque marca todos com o motivo "Marcado ao concluir a atividade." (a mesma gravação do "Não
+  atendido" do equipamento, pela fila). "Continuar" fica como está e não marca nada.
 - **"celular", não "aparelho"**, em todo texto do técnico (o aparelho é o de ar).
 - **Conferir fotos**: folha de baixo; "Resolver depois" secundário; "Fechar" (não "Concluído"); as organizadas em
   cartão neutro (verde é Normal e feito).

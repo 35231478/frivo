@@ -96,6 +96,8 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR C — a medição aprovada no contas 
     ] });
     await prisma.usuario.createMany({ data: [{ id: "uA", empresaId: "e1", nome: "Gabriela (fictícia)", email: "g@x.exemplo", senha: "x" }, { id: "uB", empresaId: "e2", nome: "Beto (fictício)", email: "b@x.exemplo", senha: "x" }] });
     await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Condomínio Aurora (fictício)", cpfCnpj: "11222333000181" } });
+    // Parte 5a: este teste é do faturamento, não da conferência — a empresa fatura sem esperar a conferência
+    await prisma.configuracao.create({ data: { empresaId: "e1", faturarEsperaConferencia: false } });
   }, 180_000);
   afterAll(async () => { await prisma?.$disconnect(); execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" }); });
 

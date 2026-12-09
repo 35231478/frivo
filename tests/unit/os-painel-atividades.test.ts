@@ -3,12 +3,12 @@
  *  - a ordem do painel é a do calendário: pela data agendada, sem data no fim, canceladas por último, empate pela criação;
  *  - a observação curta: uma linha, espaços juntados, cortada numa palavra inteira com reticências; vazia = null;
  *  - o resumo do título: "2 de 4 concluídas", "1 atividade", "Nenhuma atividade" (canceladas não contam);
- *  - 5 abas; "atividades"/"formularios" levam ao painel (num clique a aba não muda; ao abrir, Resumo + painel);
- *    os links antigos caem na aba que os absorveu; "prazos" vai para o Resumo (as etapas com prazo moram lá).
+ *  - sem abas (Ficha da OS, parte 3): os links e as pendências abrem a seção que absorveu a aba; "atividades" e
+ *    "formularios" levam ao atendimento (o antigo painel). O resto das regras da ficha: os-ficha-secoes.test.ts.
  */
 import { describe, expect, it } from "vitest";
 import { OBSERVACAO_CURTA_MAX, observacaoCurta, ordenarParaPainel, resumoDoPainel } from "@/lib/os/painel-atividades";
-import { ABAS_OS, PAINEL_ATIVIDADES, abaValida, destinoDaAba } from "@/lib/os/abas";
+import { PAINEL_ATIVIDADES, destinoDoLink } from "@/lib/os/abas";
 
 const a = (id: string, status: string, dataAgendada: string | null, criadoEm?: string) => ({ id, status, dataAgendada, criadoEm });
 
@@ -73,27 +73,10 @@ describe("resumoDoPainel", () => {
   });
 });
 
-describe("abas da central e o painel", () => {
-  it("são 5 abas (Atividades virou painel) e o id do painel é 'atividades'", () => {
-    expect(ABAS_OS).toEqual(["resumo", "comercial", "materiais", "financeiro", "relatorios"]);
+describe("o destino dos links e o atendimento", () => {
+  it("o id do atendimento (o antigo painel) é 'atividades'; 'atividades' e 'formularios' levam a ele", () => {
     expect(PAINEL_ATIVIDADES).toBe("atividades");
-  });
-  it("num clique: aba conhecida troca a aba; 'atividades'/'formularios' não trocam a aba e levam ao painel; o resto cai na aba que absorveu", () => {
-    expect(destinoDaAba("financeiro")).toEqual({ aba: "financeiro", painel: false });
-    expect(destinoDaAba("atividades")).toEqual({ aba: null, painel: true });
-    expect(destinoDaAba("formularios")).toEqual({ aba: null, painel: true });
-    expect(destinoDaAba("prazos")).toEqual({ aba: "resumo", painel: false });
-    expect(destinoDaAba("orcamentos")).toEqual({ aba: "comercial", painel: false });
-    expect(destinoDaAba("compras")).toEqual({ aba: "materiais", painel: false });
-    expect(destinoDaAba("anexos")).toEqual({ aba: "relatorios", painel: false });
-    expect(destinoDaAba("xyz")).toEqual({ aba: "resumo", painel: false });
-    expect(destinoDaAba(undefined)).toEqual({ aba: "resumo", painel: false });
-  });
-  it("ao abrir pelo link (?aba=): 'atividades' abre o Resumo E rola até o painel; abaValida dá sempre uma aba", () => {
-    expect(destinoDaAba("atividades", true)).toEqual({ aba: "resumo", painel: true });
-    expect(destinoDaAba("formularios", true)).toEqual({ aba: "resumo", painel: true });
-    expect(destinoDaAba("materiais", true)).toEqual({ aba: "materiais", painel: false });
-    expect([undefined, "geral", "historico", "prazos", "formularios", "atividades", "orcamentos", "orcamento", "compras", "anexos", "financeiro", "xyz"].map(abaValida))
-      .toEqual(["resumo", "resumo", "resumo", "resumo", "resumo", "resumo", "comercial", "comercial", "materiais", "relatorios", "financeiro", "resumo"]);
+    expect(destinoDoLink("atividades")).toEqual({ secao: null, painel: true, gaveta: null });
+    expect(destinoDoLink("formularios")).toEqual({ secao: null, painel: true, gaveta: null });
   });
 });

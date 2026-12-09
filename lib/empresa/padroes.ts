@@ -1,5 +1,5 @@
 /**
- * O que uma EMPRESA NOVA ganha ao nascer: os 5 perfis de acesso padrão e os 6 tipos de OS de
+ * O que uma EMPRESA NOVA ganha ao nascer: os 6 perfis de acesso padrão e os 6 tipos de OS de
  * climatização. Regra pura (sem banco): a gravação está em lib/empresa/criar-empresa.ts.
  *
  * Perfis (decisão de produto, leva "Pronto pra janeiro 2"): a partir dos presets do código
@@ -8,7 +8,8 @@
  *  - Gestor        = preset SUPERVISOR, só com outro nome (D4, varredura do chat: mais Conversas);
  *  - Financeiro    = preset FINANCEIRO (D4: mais Conversas);
  *  - Técnico       = preset TECNICO (o "Acesso ao app" do colaborador procura o perfil deste tipo);
- *  - Vendas        = perfil PERSONALIZADO com o preset abaixo (o enum não tem "Vendas" e não precisa).
+ *  - Vendas        = perfil PERSONALIZADO com o preset abaixo (o enum não tem "Vendas" e não precisa);
+ *  - Administrativo = preset ADMINISTRATIVO (ficha da OS, parte 5b: quem confere e fatura a OS concluída; mais Conversas).
  * O Auxiliar deixou de nascer com a empresa (continua existindo como tipo e preset).
  *
  * Tipos de OS: só PMOC e Manutenção Preventiva exigem equipamento para concluir; os demais concluem
@@ -33,9 +34,12 @@ export const PRESET_VENDAS: Permissoes = montarPermissoes({
   contratos: ["visualizar"],
 });
 
+/** Ficha da OS, parte 5b: a descrição do perfil pronto (a mesma do SQL que o cria nas empresas que já existem) */
+export const DESCRICAO_ADMINISTRATIVO = "Confere e fatura as OS concluídas, contas a receber (sem agenda)";
+
 export interface PerfilPadrao {
   nome: string;
-  tipo: "ADMINISTRADOR" | "SUPERVISOR" | "FINANCEIRO" | "TECNICO" | "PERSONALIZADO";
+  tipo: "ADMINISTRADOR" | "SUPERVISOR" | "FINANCEIRO" | "TECNICO" | "PERSONALIZADO" | "ADMINISTRATIVO";
   descricao: string;
   cor: string;
   permissoes: Permissoes;
@@ -61,6 +65,7 @@ export function perfisPadrao(): PerfilPadrao[] {
     { nome: "Financeiro", tipo: "FINANCEIRO", descricao: "Financeiro, contratos, orçamentos e clientes", cor: CORES_PERFIL.FINANCEIRO, permissoes: comConversas(PRESETS.FINANCEIRO) },
     { nome: "Técnico", tipo: "TECNICO", descricao: "OS, equipamentos, calendário e veículos (app do técnico)", cor: CORES_PERFIL.TECNICO, permissoes: copia(PRESETS.TECNICO) },
     { nome: "Vendas", tipo: "PERSONALIZADO", descricao: "Clientes, orçamentos e leads (sem aprovar e sem ver custo)", cor: CORES_PERFIL.PERSONALIZADO, permissoes: copia(PRESET_VENDAS) },
+    { nome: "Administrativo", tipo: "ADMINISTRATIVO", descricao: DESCRICAO_ADMINISTRATIVO, cor: CORES_PERFIL.ADMINISTRATIVO, permissoes: comConversas(PRESETS.ADMINISTRATIVO) },
   ];
 }
 

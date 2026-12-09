@@ -17,6 +17,7 @@ import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { ChecklistSelo, DocumentoSelo, RevisaoSelo, VeiculoStatusSelo } from "@/components/veiculos/selos";
 import type { FiltrosVeiculos, OrdemVeiculos } from "@/lib/veiculo-listagem";
+import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
 import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
 
 export type VeiculoLinha = {
@@ -41,6 +42,8 @@ interface Props {
     docVencido: number; docVencendo: number; revisaoVencida: number; revisaoProxima: number;
     /** null = a empresa não usa checklist (sem modelo ativo): o indicador não aparece */
     semChecklist: number | null;
+    /** Os dias de aviso da empresa (Configurações; padrão 30) */
+    diasAviso?: number;
   };
 }
 
@@ -109,7 +112,7 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
         <ChipResumo id="revisao_vencida" ativo={f.aviso === "revisao_vencida"} onClick={() => alternarAviso("revisao_vencida")}
           icone={Wrench} cor="text-atrasado" rotulo="Revisão vencida" valor={resumo.revisaoVencida} />
         <ChipResumo id="revisao_proxima" ativo={f.aviso === "revisao_proxima"} onClick={() => alternarAviso("revisao_proxima")}
-          icone={Wrench} cor="text-atencao-texto" rotulo="Revisão em 30 dias" valor={resumo.revisaoProxima} />
+          icone={Wrench} cor="text-atencao-texto" rotulo={`Revisão em ${resumo.diasAviso ?? VEICULO_AVISO_DIAS_PADRAO} dias`} valor={resumo.revisaoProxima} />
         {resumo.semChecklist != null && (
           <ChipResumo id="sem_checklist" ativo={f.aviso === "sem_checklist"} onClick={() => alternarAviso("sem_checklist")}
             icone={ClipboardX} cor="text-ink-muted" rotulo="Sem checklist hoje" valor={resumo.semChecklist} />

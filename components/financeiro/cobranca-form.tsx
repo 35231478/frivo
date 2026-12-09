@@ -17,7 +17,8 @@ import { EditorParcelas } from "@/components/financeiro/editor-parcelas";
 import { Dica } from "@/components/ui/dica";
 import type { ParcelaPlano } from "@/lib/financeiro/parcelas";
 
-export function CobrancaForm() {
+/** `contaPadraoId`: a conta bancária padrão da empresa, que já vem marcada (cadastro de contas bancárias) */
+export function CobrancaForm({ contaPadraoId = null }: { contaPadraoId?: string | null } = {}) {
   const router = useRouter();
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -28,7 +29,7 @@ export function CobrancaForm() {
   const [valor, setValor] = useState("");
   const [vencimento, setVencimento] = useState("");
   const [forma, setForma] = useState("");
-  const [contaBancariaId, setContaBancariaId] = useState("");
+  const [contaBancariaId, setContaBancariaId] = useState(contaPadraoId ?? "");
   const [centroCustoId, setCentroCustoId] = useState("");
   const [obs, setObs] = useState("");
   // À vista (uma cobrança) ou parcelado (uma cobrança por parcela, cada uma com seu vencimento/boleto)

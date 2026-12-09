@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { partesSemRepetir } from "@/lib/publico/local";
 import { notFound } from "next/navigation";
-import { ClipboardList, FileText, Headset, MessageSquareWarning, ShieldCheck } from "lucide-react";
+import { ClipboardList, FileText, Headset, MessageSquareWarning } from "lucide-react";
 import { equipamentosQuePrecisamDeAtencao, reclamacaoNoPortal } from "@/lib/ocorrencias/portal-server";
 import { AtencaoPortal } from "@/components/portal/atencao-portal";
 import { requirePortalSession, exigePermissao, podeVerChamados } from "@/lib/portal-server";
@@ -131,24 +131,21 @@ export default async function PortalEquipamento({ params }: { params: Promise<{ 
         </PortalSecao>
       )}
 
-      {d.ocorrencias && (
-        <PortalSecao titulo="Ocorrências do PMOC" apoio={d.ocorrencias.length || undefined} corpo="lista" data-ocorrencias-equipamento>
-          {!d.ocorrencias.length ? (
-            <PortalVazio compacto icone={ShieldCheck} titulo="Nenhuma ocorrência registrada" />
-          ) : (
-            <ul className="divide-y divide-surface-linha">
-              {d.ocorrencias.map((o) => (
-                <li key={o.id} className="px-5 py-3.5 flex items-start justify-between gap-3" data-ocorrencia-equipamento={o.id}>
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="text-xs text-ink-muted"><span className="tabular-nums">{diaBR(o.data)}</span> · Gravidade {o.gravidade.toLowerCase()}</p>
-                    <p className="text-sm text-ink break-words">{o.descricao}</p>
-                    {o.resolucao && <p className="text-xs text-ink-muted break-words">Resolução{o.resolvidaEm ? ` (${diaBR(o.resolvidaEm)})` : ""}: {o.resolucao}</p>}
-                  </div>
-                  <StatusPill tom={o.aberta ? "atencao" : "ok"} className="shrink-0">{o.situacao}</StatusPill>
-                </li>
-              ))}
-            </ul>
-          )}
+      {/* PC-14: sem ocorrência, o bloco não aparece (bloco vazio não ajuda; o cliente sem PMOC via um bloco do PMOC) */}
+      {!!d.ocorrencias?.length && (
+        <PortalSecao titulo="Ocorrências do PMOC" apoio={d.ocorrencias.length} corpo="lista" data-ocorrencias-equipamento>
+          <ul className="divide-y divide-surface-linha">
+            {d.ocorrencias.map((o) => (
+              <li key={o.id} className="px-5 py-3.5 flex items-start justify-between gap-3" data-ocorrencia-equipamento={o.id}>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs text-ink-muted"><span className="tabular-nums">{diaBR(o.data)}</span> · Gravidade {o.gravidade.toLowerCase()}</p>
+                  <p className="text-sm text-ink break-words">{o.descricao}</p>
+                  {o.resolucao && <p className="text-xs text-ink-muted break-words">Resolução{o.resolvidaEm ? ` (${diaBR(o.resolvidaEm)})` : ""}: {o.resolucao}</p>}
+                </div>
+                <StatusPill tom={o.aberta ? "atencao" : "ok"} className="shrink-0">{o.situacao}</StatusPill>
+              </li>
+            ))}
+          </ul>
         </PortalSecao>
       )}
     </div>

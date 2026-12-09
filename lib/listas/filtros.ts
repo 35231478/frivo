@@ -16,7 +16,8 @@ import { FILTRO_AGUARDANDO_PEDIDO, whereMedicaoAguardando, whereOrcamentoAguarda
 import { FILTRO_SEM_NOTA, whereMedicaoSemNota } from "@/lib/nfse/nota";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER, WHERE_OS_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
-import { condContratoVencido } from "@/lib/contratos/vigencia";
+import { condContratoVencendo, condContratoVencido } from "@/lib/contratos/vigencia";
+import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
 
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
@@ -184,10 +185,8 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   return where;
 }
 
-export function whereContratos(empresaId: string, sp: SP, agora = new Date()) {
-  // Vigência é dia civil: vencido só depois do último dia (em Brasília)
-  const hoje = hojeDiaCivil(agora);
-  const em30 = hojeDiaCivil(agora, 30);
+/** `diasVencendo`: os dias de aviso do fim da vigência da empresa (Configurações › contratoAvisoDias, proposta 5.4) */
+export function whereContratos(empresaId: string, sp: SP, agora = new Date(), diasVencendo = CONTRATO_AVISO_DIAS_PADRAO) {
   const where: any = { empresaId };
   if (sp.busca) {
     where.OR = [
@@ -209,7 +208,7 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date()) {
   else if (sp.status === "INATIVO") where.status = { in: ["SUSPENSO", "ENCERRADO", "CANCELADO"] };
   // D14: "Vencido" é a regra única de lib/contratos/vigencia (Ativo ou Em renovação com o fim antes de hoje)
   else if (sp.status === "VENCIDO") Object.assign(where, condContratoVencido(agora));
-  else if (sp.status === "VENCENDO") { where.status = "ATIVO"; where.dataFim = { gte: hoje, lte: em30 }; }
+  else if (sp.status === "VENCENDO") Object.assign(where, condContratoVencendo(diasVencendo, agora));
   // Cancelado fora da lista padrão (como em OS e orçamentos): o status "Cancelado" ou "Mostrar cancelados" traz
   else if (!mostrarCancelados(sp)) where.status = { not: "CANCELADO" };
   return where;
