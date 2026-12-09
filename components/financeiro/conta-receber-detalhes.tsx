@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, Download, Loader2 } from "lucide-react";
+import { ExternalLink, Download, Loader2, RefreshCw } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { cn, formatarData, formatarDataHora, formatarMoeda, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
@@ -11,7 +11,7 @@ import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
 import {
   hrefContrato, hrefMedicao, hrefObra, hrefOrcamento, hrefOs, ROTULO_EVENTO_CR, ROTULO_ORIGEM, type OrigemConta,
 } from "@/lib/financeiro/conta-receber-gestao";
-import { abrirPdfBoleto } from "@/components/financeiro/conta-receber-acoes";
+import { abrirPdfBoleto, conferirBoletoNoBanco } from "@/components/financeiro/conta-receber-acoes";
 import { ROTULO_BOLETO, dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
 import { ORIGEM_RECEBIMENTO } from "@/lib/financeiro/perda-estorno";
@@ -75,14 +75,19 @@ export interface DetalheConta {
 const STATUS_BOLETO: Record<string, string> = ROTULO_BOLETO;
 
 /** Gaveta "Ver detalhes": origem com links, itens, recebimento, documentos (boleto, NFS-e) e a linha do tempo. */
-export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta }: {
+export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta, onAlterada }: {
   id: string | null; onFechar: () => void; versao?: number;
   /** Abre outra conta na mesma gaveta (a parcela irmã) */
   onAbrirConta?: (id: string) => void;
+  /** A conferência no banco mudou a conta (baixa, situação): a lista por trás se atualiza */
+  onAlterada?: () => void;
 }) {
   const [d, setD] = useState<DetalheConta | null>(null);
   const [erro, setErro] = useState("");
   const [baixando, setBaixando] = useState(false);
+  const [conferindo, setConferindo] = useState(false);
+  // Depois de conferir no banco com mudança, a gaveta relê a conta
+  const [recarga, setRecarga] = useState(0);
   // NFS-e desligada: a nota continua listada (histórico), sem o atalho para a central de notas (que redireciona)
   const temNfse = useModulos().tem("fiscal");
 
@@ -94,7 +99,14 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta }:
       .then(async (r) => { const j = await r.json().catch(() => ({})); if (!vivo) return; if (r.ok) setD(j); else setErro(j.erro === "Não encontrado" ? "Conta não encontrada (ou excluída)." : j.erro ?? "Não foi possível carregar."); })
       .catch(() => vivo && setErro("Sem conexão. Tente novamente."));
     return () => { vivo = false; };
-  }, [id, versao]);
+  }, [id, versao, recarga]);
+
+  async function conferir(contaId: string) {
+    setConferindo(true);
+    try {
+      if (await conferirBoletoNoBanco(contaId)) { setRecarga((n) => n + 1); onAlterada?.(); }
+    } finally { setConferindo(false); }
+  }
 
   const sv = d ? statusVisualReceber(d.status, d.dataVencimento) : null;
   return (
@@ -288,9 +300,14 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta }:
                 {d.boleto && (
                   <div className="flex flex-wrap items-center justify-between gap-2" data-detalhe-boleto={d.boleto.status}>
                     <span className="text-ink">Boleto Banco Inter · {STATUS_BOLETO[d.boleto.status] ?? d.boleto.status}{d.boleto.vencimento ? ` · vence ${formatarData(d.boleto.vencimento)}` : ""}</span>
-                    {d.boleto.temPdf && d.boleto.status !== "CANCELADO" && (
-                      <Button variant="secondary" loading={baixando} onClick={async () => { setBaixando(true); try { await abrirPdfBoleto(d.id); } finally { setBaixando(false); } }}><Download className="w-4 h-4" /> Boleto (PDF)</Button>
-                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {d.boleto.status === "EMITIDO" && (
+                        <Button variant="secondary" loading={conferindo} onClick={() => conferir(d.id)} data-detalhe-conferir-boleto><RefreshCw className="w-4 h-4" /> Conferir boleto no banco</Button>
+                      )}
+                      {d.boleto.temPdf && d.boleto.status !== "CANCELADO" && (
+                        <Button variant="secondary" loading={baixando} onClick={async () => { setBaixando(true); try { await abrirPdfBoleto(d.id); } finally { setBaixando(false); } }}><Download className="w-4 h-4" /> Boleto (PDF)</Button>
+                      )}
+                    </div>
                     {d.boleto.linhaDigitavel && <p className="w-full font-mono text-xs text-ink-muted break-all">{d.boleto.linhaDigitavel}</p>}
                   </div>
                 )}

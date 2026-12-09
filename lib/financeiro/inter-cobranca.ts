@@ -195,6 +195,65 @@ export function textoErroAutenticacao(status: number, json: unknown): string {
   return `O banco recusou a autenticação (${status}): ${textoErroInter(json)}`;
 }
 
+/**
+ * O aviso de pagamento (webhook) é registrado POR APLICAÇÃO e POR AMBIENTE no Inter: trocar Sandbox por
+ * Produção, o Client ID/Secret ou o certificado deixa o banco sem a URL. Por isso ele é registrado de novo
+ * sempre que se grava a conexão (ou se gira o segredo) com a integração ligada. O registro é idempotente.
+ */
+const CAMPOS_DA_CONEXAO = ["ativo", "ambiente", "clientId", "clientSecret", "certificado", "chavePrivada"] as const;
+export function deveRegistrarAvisoNoBanco(enviado: Record<string, unknown>, ativoDepois: boolean, regerouSegredo: boolean): boolean {
+  if (regerouSegredo) return true;
+  if (!ativoDepois) return false;
+  return CAMPOS_DA_CONEXAO.some((c) => enviado[c] !== undefined && enviado[c] !== null && enviado[c] !== "");
+}
+
+/**
+ * A chave do token em memória: empresa + ambiente + credencial. Só pela empresa, trocar Sandbox por Produção
+ * (ou o Client Secret) reaproveitava o token antigo por até uma hora, e o banco recusava a chamada seguinte.
+ * O segredo entra só como impressão curta (a chave não sai da memória do servidor).
+ */
+export function chaveDoTokenInter(empresaId: string, c: { ambiente: string; clientId: string; clientSecret: string }): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < c.clientSecret.length; i++) { h ^= c.clientSecret.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return [empresaId, c.ambiente, c.clientId, h.toString(16)].join("|");
+}
+
+/** Os códigos do boleto que a consulta devolve (o Pix e a linha digitável podem vir depois da emissão) */
+export interface CodigosDoBoletoInter { nossoNumero: string | null; linhaDigitavel: string | null; codigoBarras: string | null; pixCopiaECola: string | null }
+/** Esperas entre as consultas logo depois de emitir: a emissão da v3 é assíncrona (até ~10 s no total) */
+export const ESPERAS_APOS_EMISSAO_MS = [0, 1500, 3000, 5000] as const;
+
+/**
+ * Consulta o boleto recém-emitido até vir a linha digitável E o Pix. A Cobrança v3 emite de forma assíncrona:
+ * a consulta logo depois do POST pode vir sem o Pix (foi o que deixou o Pix vazio na conta, embora o PDF do
+ * banco, gerado depois, o trouxesse). Junta o que cada consulta trouxe; falha de consulta não derruba a emissão.
+ */
+export async function codigosAposEmissao(
+  consultar: () => Promise<CodigosDoBoletoInter>,
+  esperar: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+  esperas: readonly number[] = ESPERAS_APOS_EMISSAO_MS,
+): Promise<CodigosDoBoletoInter> {
+  const juntos: CodigosDoBoletoInter = { nossoNumero: null, linhaDigitavel: null, codigoBarras: null, pixCopiaECola: null };
+  for (const ms of esperas) {
+    if (ms > 0) await esperar(ms);
+    try {
+      const c = await consultar();
+      for (const k of Object.keys(juntos) as (keyof CodigosDoBoletoInter)[]) juntos[k] ??= c[k] ?? null;
+    } catch { /* tenta na próxima espera */ }
+    if (juntos.linhaDigitavel && juntos.pixCopiaECola) break;
+  }
+  return juntos;
+}
+
+/** O que impede registrar o aviso no banco (vazio = pode chamar o banco) */
+export function faltasParaRegistrarAviso(i: { ativo: boolean; clientId: string | null; temSecret: boolean; temCertificado: boolean; temChave: boolean }): string[] {
+  const faltas: string[] = [];
+  if (!i.ativo) faltas.push("a integração está desativada");
+  if (!i.clientId || !i.temSecret) faltas.push("faltam o Client ID/Secret");
+  if (!i.temCertificado || !i.temChave) faltas.push("falta o certificado (.crt/.key)");
+  return faltas;
+}
+
 /** Conta corrente salva fora do formato (o navegador já pôs um e-mail aqui): o banco recusaria toda chamada */
 export function problemaDaContaCorrente(conta: string | null | undefined): string | null {
   const c = (conta ?? "").trim();

@@ -44,11 +44,11 @@ async function montarEGerar(respostaPut: Record<string, unknown>) {
 }
 
 describe("Inter — resultado do registro automático do webhook na tela", () => {
-  it("registro OK: mostra a URL e a confirmação 'registrada no Inter', sem aviso de pendência", async () => {
+  it("registro OK: mostra a URL e a confirmação 'registrado no Inter', sem aviso de pendência", async () => {
     await montarEGerar({ ok: true, webhookUrl: "https://app.x/api/webhooks/inter?token=abc", registradoNoInter: true, registroPendente: null });
 
     expect(caixa.querySelector("[data-webhook-url]")?.textContent).toContain("token=abc");
-    expect(caixa.querySelector("[data-webhook-registrado]")?.textContent).toContain("registrada no Inter");
+    expect(caixa.querySelector("[data-webhook-registrado]")?.textContent).toContain("registrado no Inter (Sandbox)");
     expect(caixa.querySelector("[data-webhook-pendente]")).toBeNull();
   });
 
@@ -62,6 +62,26 @@ describe("Inter — resultado do registro automático do webhook na tela", () =>
     const pendente = caixa.querySelector("[data-webhook-pendente]");
     expect(pendente?.textContent).toContain("PENDENTE");
     expect(pendente?.textContent).toContain("Falha ao configurar webhook (401): credencial inválida");
+    expect(caixa.querySelector("[data-webhook-registrado]")).toBeNull();
+  });
+
+  it("SALVAR com a integração ligada mostra se o aviso de pagamento ficou registrado no banco (sem URL na tela)", async () => {
+    await montarEGerar({ ok: true }); // abre a tela; a geração sem URL não mostra nada
+    expect(caixa.querySelector("[data-webhook-url]")).toBeNull();
+    const fetchOk = vi.fn(async (_u: any, init?: any) => new Response(JSON.stringify(init?.method === "PUT" ? { ok: true, registradoNoInter: true, registroPendente: null } : GET_PADRAO), { status: 200 }));
+    vi.stubGlobal("fetch", fetchOk);
+    await act(async () => { (caixa.querySelector("[data-salvar-inter]") as HTMLButtonElement).click(); });
+    await flush();
+    expect(caixa.querySelector("[data-webhook-registrado]")?.textContent).toContain("registrado no Inter");
+    expect(caixa.querySelector("[data-webhook-url]")).toBeNull();
+
+    const fetchFalha = vi.fn(async (_u: any, init?: any) => new Response(JSON.stringify(init?.method === "PUT" ? { ok: true, registradoNoInter: false, registroPendente: "O banco recusou o certificado" } : GET_PADRAO), { status: 200 }));
+    vi.stubGlobal("fetch", fetchFalha);
+    await act(async () => { (caixa.querySelector("[data-salvar-inter]") as HTMLButtonElement).click(); });
+    await flush();
+    const pendente = caixa.querySelector("[data-webhook-pendente]");
+    expect(pendente?.textContent).toContain("PENDENTE");
+    expect(pendente?.textContent).toContain("O banco recusou o certificado");
     expect(caixa.querySelector("[data-webhook-registrado]")).toBeNull();
   });
 

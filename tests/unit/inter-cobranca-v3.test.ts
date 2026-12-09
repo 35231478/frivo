@@ -7,7 +7,71 @@ import { describe, expect, it } from "vitest";
 import {
   corpoCobrancaInter, problemasDaCobrancaInter, textoErroInter, textoErroDeRede, textoErroAutenticacao,
   problemaDaContaCorrente, tipoPessoaDoDocumento, VALOR_MINIMO_BOLETO_INTER, type DadosCobrancaInter,
+  deveRegistrarAvisoNoBanco, faltasParaRegistrarAviso, chaveDoTokenInter, codigosAposEmissao, ESPERAS_APOS_EMISSAO_MS,
 } from "@/lib/financeiro/inter-cobranca";
+
+describe("Pix do boleto: a emissão assíncrona da v3", () => {
+  const SEM = { nossoNumero: "123", linhaDigitavel: null, codigoBarras: null, pixCopiaECola: null };
+  const COM = { nossoNumero: "123", linhaDigitavel: "07790001", codigoBarras: "0779", pixCopiaECola: "00020101PIX" };
+
+  it("a primeira consulta vem sem Pix (caso CR-4489): consulta de novo e guarda o Pix", async () => {
+    const respostas = [SEM, COM];
+    const esperas: number[] = [];
+    const consultar = async () => respostas.shift() ?? COM;
+    const r = await codigosAposEmissao(consultar, async (ms) => { esperas.push(ms); });
+    expect(r).toEqual(COM);
+    expect(esperas).toEqual([1500]); // parou assim que veio tudo
+  });
+
+  it("o banco nunca traz o Pix: desiste depois das esperas, guardando o que veio; erro de consulta não derruba", async () => {
+    let n = 0;
+    const consultar = async () => { n++; if (n === 2) throw new Error("fora do ar"); return SEM; };
+    const esperas: number[] = [];
+    const r = await codigosAposEmissao(consultar, async (ms) => { esperas.push(ms); });
+    expect(r).toEqual(SEM);
+    expect(n).toBe(ESPERAS_APOS_EMISSAO_MS.length);
+    expect(esperas.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(10_000); // cabe na transação da emissão (45 s)
+  });
+
+  it("veio tudo na primeira: não espera nada", async () => {
+    const esperas: number[] = [];
+    await codigosAposEmissao(async () => COM, async (ms) => { esperas.push(ms); });
+    expect(esperas).toEqual([]);
+  });
+});
+
+describe("Token do banco: um por ambiente e credencial", () => {
+  it("trocar Sandbox por Produção ou o Client Secret dá outra chave (não reaproveita o token)", () => {
+    const base = { ambiente: "SANDBOX", clientId: "cid", clientSecret: "s1" };
+    const a = chaveDoTokenInter("e1", base);
+    expect(chaveDoTokenInter("e1", base)).toBe(a);
+    expect(chaveDoTokenInter("e1", { ...base, ambiente: "PRODUCAO" })).not.toBe(a);
+    expect(chaveDoTokenInter("e1", { ...base, clientSecret: "s2" })).not.toBe(a);
+    expect(chaveDoTokenInter("e2", base)).not.toBe(a);
+    expect(a).not.toContain("s1");
+  });
+});
+
+describe("Aviso de pagamento: quando registrar de novo no banco", () => {
+  it("trocar ambiente, ligar, credencial ou certificado com a integração ligada registra; desligada, não", () => {
+    expect(deveRegistrarAvisoNoBanco({ ambiente: "PRODUCAO" }, true, false)).toBe(true);
+    expect(deveRegistrarAvisoNoBanco({ ativo: true }, true, false)).toBe(true);
+    expect(deveRegistrarAvisoNoBanco({ clientSecret: "novo" }, true, false)).toBe(true);
+    expect(deveRegistrarAvisoNoBanco({ certificado: "PEM" }, true, false)).toBe(true);
+    expect(deveRegistrarAvisoNoBanco({ ambiente: "PRODUCAO" }, false, false)).toBe(false);
+    expect(deveRegistrarAvisoNoBanco({ ativo: false }, false, false)).toBe(false);
+  });
+  it("gravar só a chave Pix não chama o banco; girar o segredo sempre tenta (e explica se não der)", () => {
+    expect(deveRegistrarAvisoNoBanco({ pixChave: "x" }, true, false)).toBe(false);
+    expect(deveRegistrarAvisoNoBanco({ clientSecret: "" }, true, false)).toBe(false);
+    expect(deveRegistrarAvisoNoBanco({}, false, true)).toBe(true);
+  });
+  it("o que falta para registrar vem nomeado", () => {
+    expect(faltasParaRegistrarAviso({ ativo: true, clientId: "c", temSecret: true, temCertificado: true, temChave: true })).toEqual([]);
+    expect(faltasParaRegistrarAviso({ ativo: false, clientId: null, temSecret: true, temCertificado: false, temChave: true }))
+      .toEqual(["a integração está desativada", "faltam o Client ID/Secret", "falta o certificado (.crt/.key)"]);
+  });
+});
 
 const CASO: DadosCobrancaInter = {
   seuNumero: "939",

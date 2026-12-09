@@ -119,10 +119,13 @@ export function InterConfigClient() {
   }
 
   async function gravar(body: Record<string, unknown>, aviso: string): Promise<boolean> {
-    setSalvando(true); setMsg("");
+    setSalvando(true); setMsg(""); setRegistroInter(null);
     try {
       const res = await fetch("/api/integracoes/inter", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!res.ok) { setMsg(await erroDaResposta(res, "Não foi possível salvar.")); return false; }
+      // Com a integração ligada, gravar a conexão registra o aviso de pagamento no banco: o resultado fica na tela
+      const d = await res.json().catch(() => null);
+      if (d && typeof d.registradoNoInter === "boolean") setRegistroInter({ ok: d.registradoNoInter, pendente: d.registroPendente ?? null });
       toast(aviso);
       return true;
     } catch { setMsg("Sem conexão. Tente de novo."); return false; } finally { setSalvando(false); }
@@ -319,17 +322,16 @@ export function InterConfigClient() {
           {registroInter?.ok && (
             <div className="flex items-start gap-2 bg-success-50 border border-success-200 text-success-700 text-sm rounded-lg px-3 py-2" data-webhook-registrado>
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>URL <strong>registrada no Inter automaticamente</strong>: os avisos de pagamento já chegam nela.</span>
+              <span>Aviso de pagamento <strong>registrado no Inter</strong> ({ambiente === "PRODUCAO" ? "Produção" : "Sandbox"}): os pagamentos dão baixa sozinhos.</span>
             </div>
           )}
           {registroInter && !registroInter.ok && (
             <div className="flex items-start gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-webhook-pendente>
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                <strong>Registro no Inter PENDENTE:</strong> a URL acima vale do nosso lado, mas o Inter ainda não sabe dela.
+                <strong>Aviso de pagamento PENDENTE no Inter:</strong> o banco ainda não sabe para onde avisar os pagamentos.
                 Motivo: {registroInter.pendente ?? "erro desconhecido"}.
-                {" "}Resolva e clique em &ldquo;Gerar novo&rdquo; de novo (ela é registrada na hora), ou cadastre esta URL
-                via API do Inter (PUT /cobranca/v3/cobrancas/webhook).
+                {" "}Corrija e salve de novo (o registro é refeito ao salvar). Até lá, a baixa sai na conferência diária ou em &ldquo;Conferir boleto no banco&rdquo;.
               </span>
             </div>
           )}

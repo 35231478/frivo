@@ -9,6 +9,7 @@ import { configurarWebhookInter, testarConexaoInter } from "@/lib/inter-api";
 import { bancoDaConta } from "@/lib/financeiro/bancos";
 import { situacaoBoletoDaIntegracao } from "@/lib/financeiro/contas-bancarias-server";
 import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
+import { deveRegistrarAvisoNoBanco, faltasParaRegistrarAviso } from "@/lib/financeiro/inter-cobranca";
 
 const schema = z.object({
   ativo: z.boolean().optional(),
@@ -110,34 +111,37 @@ export async function PUT(req: NextRequest) {
     update: data,
   });
 
-  // A URL do webhook (com o segredo) aparece UMA única vez, quando é gerada/girada
-  if (regerou) {
-    const base = (process.env.NEXTAUTH_URL ?? req.nextUrl.origin).replace(/\/$/, "");
-    const webhookUrl = `${base}/api/webhooks/inter?token=${data.webhookSecret}`;
+  // O aviso de pagamento é registrado por aplicação e por ambiente no Inter: ao girar o segredo OU ao gravar a
+  // conexão (ligar, ambiente, credenciais, certificado) com a integração ligada, ele é registrado de novo.
+  // Antes só acontecia ao girar o segredo: trocar Sandbox por Produção deixava o banco sem a URL.
+  if (!deveRegistrarAvisoNoBanco(d, data.ativo, regerou)) return NextResponse.json({ ok: true });
 
-    // Registro automático no Inter (PUT /cobranca/v3/cobrancas/webhook): só tenta com a
-    // integração ativa e completa. Se não der, a URL continua valendo do nosso lado e a
-    // pendência volta EXPLICADA para a tela (o segredo antigo já foi revogado de qualquer forma).
-    const faltas: string[] = [];
-    if (!data.ativo) faltas.push("a integração está desativada");
-    if (!data.clientId || !(d.clientSecret || atual?.clientSecret)) faltas.push("faltam o Client ID/Secret");
-    if (!(d.certificado || atual?.certificado) || !(d.chavePrivada || atual?.chavePrivada)) faltas.push("falta o certificado (.crt/.key)");
+  const base = (process.env.NEXTAUTH_URL ?? req.nextUrl.origin).replace(/\/$/, "");
+  const webhookUrl = `${base}/api/webhooks/inter?token=${data.webhookSecret}`;
+  const faltas = faltasParaRegistrarAviso({
+    ativo: data.ativo,
+    clientId: data.clientId,
+    temSecret: !!(d.clientSecret || atual?.clientSecret),
+    temCertificado: !!(d.certificado || atual?.certificado),
+    temChave: !!(d.chavePrivada || atual?.chavePrivada),
+  });
 
-    let registradoNoInter = false;
-    let registroPendente: string | null = null;
-    if (faltas.length > 0) {
-      registroPendente = faltas.join(", ");
-    } else {
-      try {
-        await configurarWebhookInter(empresaId, webhookUrl);
-        registradoNoInter = true;
-      } catch (e: any) {
-        registroPendente = e?.message ?? "erro desconhecido ao chamar a API do Inter";
-      }
+  let registradoNoInter = false;
+  let registroPendente: string | null = null;
+  if (faltas.length > 0) {
+    registroPendente = faltas.join(", ");
+  } else {
+    try {
+      await configurarWebhookInter(empresaId, webhookUrl);
+      registradoNoInter = true;
+    } catch (e: any) {
+      registroPendente = e?.message ?? "erro desconhecido ao chamar a API do Inter";
     }
-    return NextResponse.json({ ok: true, webhookUrl, registradoNoInter, registroPendente });
+    // A falha fica no cartão ("Com erro" com a causa) até a próxima conversa com o banco dar certo
+    await registrarConversaComBanco(empresaId, registradoNoInter ? null : `Aviso de pagamento não registrado no banco: ${registroPendente}`);
   }
-  return NextResponse.json({ ok: true });
+  // A URL (com o segredo) só volta UMA vez, quando é gerada/girada
+  return NextResponse.json({ ok: true, ...(regerou ? { webhookUrl } : {}), registradoNoInter, registroPendente });
 }
 
 /** Testa a conexão com as credenciais salvas. */

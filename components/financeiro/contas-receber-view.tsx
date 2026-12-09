@@ -375,7 +375,7 @@ function ContasReceberCorpo({
       </div>
       {/* Com a barra flutuante na tela, um respiro no fim para o painel de totais rolar acima dela */}
       {comBarra && <div className="h-24 md:h-20" aria-hidden data-espaco-barra />}
-      <ContaReceberDetalhes id={detalheId} onFechar={fecharDetalhe} onAbrirConta={setDetalheId} />
+      <ContaReceberDetalhes id={detalheId} onFechar={fecharDetalhe} onAbrirConta={setDetalheId} onAlterada={() => router.refresh()} />
 
       {/* Barra da seleção: quantas, quanto falta, "Ações em lote" e "Renegociar" (mesmo cliente) */}
       {comBarra && (

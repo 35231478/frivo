@@ -153,6 +153,24 @@ describe("menu ⋮ por situação", () => {
     expect(motivo("excluir")).toBe("Cancele o boleto antes de excluir.");
   });
 
+  it("boleto emitido: 'Conferir boleto no banco' direto no menu; pago no banco dá baixa, avisa e atualiza a lista", async () => {
+    respostas["POST /api/contas-receber/cr1/boleto/situacao"] = { status: 200, corpo: { conferencia: "PAGO", situacaoBanco: "RECEBIDO", mudou: true } };
+    await menu({ boletoStatus: "EMITIDO", boletoLinhaDigitavel: "0779" });
+    expect(txt(itemMenu("boleto-conferir"))).toBe("Conferir boleto no banco");
+    await clicar(itemMenu("boleto-conferir"));
+    expect(chamadas.filter((c) => c.metodo === "POST").map((c) => c.url)).toEqual(["/api/contas-receber/cr1/boleto/situacao"]);
+    expect(avisos.toast).toHaveBeenCalledWith("Pago no banco: a conta foi baixada.", "sucesso");
+    expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("sem boleto emitido, o menu não tem 'Conferir boleto no banco'", async () => {
+    await menu();
+    expect(itemMenu("boleto-conferir")).toBeNull();
+    act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
+    await menu({ boletoStatus: "CANCELADO" });
+    expect(itemMenu("boleto-conferir")).toBeNull();
+  });
+
   it("recebida: sem receber/cobrar/cancelar; recibo liberado (abre em nova aba)", async () => {
     await menu({ status: "RECEBIDO" });
     const ids = $$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"));
@@ -327,6 +345,29 @@ describe("gaveta de detalhes e a lista", () => {
     expect($("[data-detalhe-nota=CONCLUIDO]")!.getAttribute("href")).toBe("/financeiro/notas-fiscais?q=123&periodo=todos&cancelados=1");
     expect($$("[data-detalhe-historico] [data-evento]").map((e) => e.getAttribute("data-evento"))).toEqual(["EDITADA", "CRIADA"]);
     expect(txt($("[data-detalhe-historico]"))).toContain("Editada — Observações alterada");
+  });
+
+  it("gaveta: 'Conferir boleto no banco' com boleto emitido; a baixa relê a gaveta e atualiza a lista", async () => {
+    respostas["GET /api/contas-receber/cr1"] = { status: 200, corpo: DETALHE };
+    respostas["POST /api/contas-receber/cr1/boleto/situacao"] = { status: 200, corpo: { conferencia: "PAGO", situacaoBanco: "RECEBIDO", mudou: true } };
+    const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
+    await montar(createElement(ContasReceberView, { ...props, filtros: { ...props.filtros, conta: "cr1" } } as any));
+    const botao = $("[data-detalhe-conferir-boleto]");
+    expect(txt(botao)).toBe("Conferir boleto no banco");
+    const leiturasAntes = chamadas.filter((c) => c.metodo === "GET" && c.url === "/api/contas-receber/cr1").length;
+    await clicar(botao);
+    expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/contas-receber/cr1/boleto/situacao")).toBe(true);
+    expect(avisos.toast).toHaveBeenCalledWith("Pago no banco: a conta foi baixada.", "sucesso");
+    expect(chamadas.filter((c) => c.metodo === "GET" && c.url === "/api/contas-receber/cr1").length).toBe(leiturasAntes + 1);
+    expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("gaveta: boleto pago ou cancelado não mostra 'Conferir boleto no banco'", async () => {
+    respostas["GET /api/contas-receber/cr1"] = { status: 200, corpo: { ...DETALHE, boleto: { ...DETALHE.boleto, status: "PAGO" } } };
+    const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
+    await montar(createElement(ContasReceberView, { ...props, filtros: { ...props.filtros, conta: "cr1" } } as any));
+    expect($("[data-detalhe-boleto=PAGO]")).not.toBeNull();
+    expect($("[data-detalhe-conferir-boleto]")).toBeNull();
   });
 
   it("descrição abre a gaveta; a origem aparece com link na linha; celular tem cartão com ⋮", async () => {

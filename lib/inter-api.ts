@@ -5,7 +5,7 @@ import { situacaoDoCertificadoPem, type SituacaoCertificadoBanco } from "@/lib/f
 import { codigosDaConsulta, faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
 import {
   corpoCobrancaInter, problemasDaCobrancaInter, textoProblemasDaCobranca, textoErroInter, textoErroDeRede,
-  textoErroAutenticacao, problemaDaContaCorrente,
+  textoErroAutenticacao, problemaDaContaCorrente, chaveDoTokenInter, codigosAposEmissao,
 } from "@/lib/financeiro/inter-cobranca";
 import { chaveHojeBR } from "@/lib/fuso";
 
@@ -113,7 +113,9 @@ function requisicao(cfg: ConfigInter, path: string, opts: { method?: string; tok
 const tokenCache = new Map<string, { token: string; expira: number }>();
 
 async function obterToken(empresaId: string, cfg: ConfigInter): Promise<string> {
-  const cached = tokenCache.get(empresaId);
+  // Empresa + ambiente + credencial: trocar Sandbox por Produção não reaproveita o token do outro ambiente
+  const chave = chaveDoTokenInter(empresaId, cfg);
+  const cached = tokenCache.get(chave);
   if (cached && cached.expira > Date.now() + 30_000) return cached.token;
 
   const r = await requisicao(cfg, "/oauth/v2/token", {
@@ -128,7 +130,7 @@ async function obterToken(empresaId: string, cfg: ConfigInter): Promise<string> 
   if (r.status !== 200 || !r.json?.access_token) throw new Error(textoErroAutenticacao(r.status, r.json));
   const token = r.json.access_token as string;
   const expira = Date.now() + (Number(r.json.expires_in ?? 3600) * 1000);
-  tokenCache.set(empresaId, { token, expira });
+  tokenCache.set(chave, { token, expira });
   return token;
 }
 
@@ -196,11 +198,9 @@ export async function emitirBoletoInter(empresaId: string, d: DadosBoleto): Prom
   }
   const codigoSolicitacao = r.json.codigoSolicitacao as string;
 
-  // Busca os dados do boleto recém-emitido (códigos e o Pix)
-  let codigos = { nossoNumero: null, linhaDigitavel: null, codigoBarras: null, pixCopiaECola: null } as Omit<BoletoEmitido, "codigoSolicitacao">;
-  try {
-    codigos = codigosDaConsulta(await consultarBoletoInter(empresaId, codigoSolicitacao));
-  } catch { /* segue com o código de solicitação */ }
+  // Busca os dados do boleto recém-emitido (códigos e o Pix). A emissão é assíncrona: consulta de novo,
+  // com pequenas esperas, até vir o Pix e a linha digitável (antes, uma consulta só deixava o Pix vazio)
+  const codigos = await codigosAposEmissao(async () => codigosDaConsulta(await consultarBoletoInter(empresaId, codigoSolicitacao)));
 
   return { codigoSolicitacao, ...codigos };
 }
