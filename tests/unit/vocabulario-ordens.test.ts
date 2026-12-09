@@ -11,7 +11,12 @@ import { UNIDADE } from "@/components/cadastro-rapido/definicoes";
 const ARQUIVOS = [
   "app/(dashboard)/ordens/nova/page.tsx",
   "components/ordens/ordens-lista-client.tsx",
-  "components/os/central/resumo-os.tsx",
+  "components/os/ficha/ficha-os.tsx",
+  "components/os/ficha/prazos-os.tsx",
+  "components/os/ficha/valores-os.tsx",
+  "components/os/ficha/secoes-os.tsx",
+  "lib/os/abas.ts",
+  "lib/os/ficha/secoes.ts",
   "components/os/central/cabecalho-os.tsx",
   "components/os/central/editar-os.tsx",
   "components/os/os-inativar.tsx",

@@ -15,6 +15,7 @@ import { Bloco, Opcionais } from "@/components/ui/bloco-cadastro";
 import { MapaEndereco } from "@/components/ui/mapa-endereco";
 import { EquipamentoQrSection } from "@/components/forms/equipamento-qr-section";
 import { useModulos } from "@/components/providers/modulos-provider";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { TipoBadge, TipoIcone } from "@/components/equipamentos/tipo-equipamento";
 import { StatusSelo } from "@/components/equipamentos/selos";
 import { SelectCadastroRapido, type CampoRapido, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
@@ -140,6 +141,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
   // Endereço de fora do sistema (//site, https:, barra invertida) não é aceito (rotaInternaSegura)
   const destino = rotaInternaSegura(voltar) ?? (isEditing ? `/equipamentos/${initialData.id}` : "/equipamentos");
   const temQr = useModulos().tem("qrcodes");
+  // EQP-01: a aba QR imprime a etiqueta como o botão "QR Code" da ficha (QR Codes › visualizar)
+  const podeImprimirQr = usePermissoes().pode("qrcodes", "visualizar");
 
   const abaInicialValida =
     abaInicial && ABAS_VALIDAS.includes(abaInicial as Aba)
@@ -811,6 +814,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
               <EquipamentoQrSection
                 equipamentoId={initialData.id}
                 qrInicial={initialData.qrcode ? { id: initialData.qrcode.id, codigo: initialData.qrcode.codigo } : null}
+                podeImprimir={podeImprimirQr}
               />
             ) : (
               <div className="text-center py-10 text-ink-muted">

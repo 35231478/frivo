@@ -62,21 +62,21 @@
 }
 
 @layer components {
-  /* --- Central da OS: o layout decide pela LARGURA DISPONÍVEL (container query), não pela tela ---
-     A tela conta o menu lateral (aberto ou recolhido) e o padding: em 1280–1366 px, o painel lado a lado
-     espremia as abas em ~550 px enquanto os cartões ainda se punham em pares (o "md:" via a tela).
-     - .os-central: o espaço da central; o painel de Atividades só vai para o lado com 68rem (1088 px)
-       disponíveis — sobram ≥ 704 px para as abas. Abaixo disso, empilha (abas e, embaixo, o painel);
-     - .os-abas: a coluna das abas; os pares de cartões do Resumo só ficam lado a lado com 40rem (640 px). */
+  /* --- Ficha da OS: o layout decide pela LARGURA DISPONÍVEL (container query), não pela tela ---
+     A tela conta o menu lateral (aberto ou recolhido) e o padding.
+     - .os-central: o espaço da ficha. Com 56rem (896 px) disponíveis, duas colunas: à esquerda o atendimento
+       e, embaixo dele, as seções recolhidas; à direita, estreita (20rem), a ficha e os valores.
+     - Abaixo disso, uma coluna na ordem do celular: o atendimento, a ficha e os valores, as seções. */
   .os-central { container: os-central / inline-size; }
   .os-colunas { display: flex; flex-direction: column; gap: 1.25rem; }
-  @container os-central (min-width: 68rem) {
-    .os-colunas { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; align-items: start; }
-  }
-  .os-abas { container: os-abas / inline-size; }
-  .os-pares { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
-  @container os-abas (min-width: 40rem) {
-    .os-pares { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @container os-central (min-width: 56rem) {
+    .os-colunas {
+      display: grid; grid-template-columns: minmax(0, 1fr) 20rem; grid-template-rows: auto 1fr;
+      grid-template-areas: "atendimento ficha" "secoes ficha"; align-items: start;
+    }
+    .os-col-atendimento { grid-area: atendimento; }
+    .os-col-ficha { grid-area: ficha; }
+    .os-col-secoes { grid-area: secoes; }
   }
 
   /* --- Cards e superfícies: branco, borda discreta, raio 14px, sombra levíssima --- */

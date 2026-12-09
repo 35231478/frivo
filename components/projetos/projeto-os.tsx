@@ -17,12 +17,15 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { cn, LABELS_STATUS_OS } from "@/lib/utils";
-import { dataBR, FREQUENCIAS, LABEL_FREQUENCIA, type Frequencia } from "@/lib/projetos/regras";
+import { BuscaSelect } from "@/components/ui/busca-select";
+import { dataBR, FREQUENCIAS, LABEL_FREQUENCIA, LIMITE_OS_DA_OBRA, type Frequencia } from "@/lib/projetos/regras";
 import type { PreviaEtapa } from "@/lib/projetos/geracao";
 import type { OpcoesProjeto, ProjetoTela } from "@/lib/projetos/servidor";
-import type { OsDaObraTela } from "@/lib/projetos/os-server";
+import type { OsCandidata, OsDaObraTela } from "@/lib/projetos/os-server";
 
 const numTexto = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
+/** "1 OS movida", "3 OS movidas" (PRJ-11: sem "(s)") */
+const contarOs = (n: number, um: string, varios: string) => `${n} OS ${n === 1 ? um : varios}`;
 
 /** A aba "Ordens de serviço" da obra: as OS geradas pelas etapas e as ligadas à mão, e as ações em lote */
 export function ProjetoOs({ projeto, os, opcoes, podeEditar }: { projeto: ProjetoTela; os: OsDaObraTela[]; opcoes: OpcoesProjeto; podeEditar: boolean }) {
@@ -60,7 +63,7 @@ export function ProjetoOs({ projeto, os, opcoes, podeEditar }: { projeto: Projet
                   <>
                     {podeReagendar && <ItemMenu id="reagendar" icone={CalendarClock} onClick={() => { fechar(); setDialogo("reagendar"); }}>Reagendar pelas etapas</ItemMenu>}
                     {podeCancelar && <ItemMenu id="cancelar-futuras" icone={Ban} perigo onClick={() => { fechar(); setDialogo("cancelar"); }}>Cancelar OS futuras</ItemMenu>}
-                    {podeLigar && <ItemMenu id="ligar-os" icone={Link2} onClick={() => { fechar(); setDialogo("ligar"); }}>Ligar OS avulsa</ItemMenu>}
+                    {podeLigar && <ItemMenu id="ligar-os" icone={Link2} onClick={() => { fechar(); setDialogo("ligar"); }}>Adicionar OS existente</ItemMenu>}
                   </>
                 )}
               </MenuAcoes>
@@ -78,6 +81,9 @@ export function ProjetoOs({ projeto, os, opcoes, podeEditar }: { projeto: Projet
         <ul className="card divide-y divide-surface-border" data-lista-os-obra>
           {lista.map((o) => <LinhaOs key={o.vinculoId} o={o} projetoId={projeto.id} podeEditar={podeEditar} podeLigar={podeLigar} />)}
         </ul>
+      )}
+      {os.length >= LIMITE_OS_DA_OBRA && (
+        <p className="text-xs text-ink-muted" data-os-limite>{`Mostrando as ${LIMITE_OS_DA_OBRA} OS mais recentes da obra. As demais estão em Ordens de serviço.`}</p>
       )}
 
       {dialogo === "gerar" && <GerarOs projeto={projeto} opcoes={opcoes} onFechar={() => setDialogo(null)} />}
@@ -109,12 +115,12 @@ function LinhaOs({ o, projetoId, podeEditar, podeLigar }: { o: OsDaObraTela; pro
   }
 
   async function desligar() {
-    const sim = await confirmar({ titulo: `Desligar a ${o.numero} da obra?`, mensagem: "A OS continua como está, só deixa de contar na obra.", confirmarTexto: "Desligar" });
+    const sim = await confirmar({ titulo: `Remover a ${o.numero} da obra?`, mensagem: "A OS continua como está, só deixa de contar na obra.", confirmarTexto: "Remover" });
     if (!sim) return;
     const res = await fetch(`/api/projetos/${projetoId}/os/${o.vinculoId}`, { method: "DELETE" }).catch(() => null);
     const d = await res?.json().catch(() => null);
-    if (!res?.ok) { toast(d?.erro ?? "Não foi possível desligar a OS.", "erro"); return; }
-    toast("OS desligada da obra."); router.refresh();
+    if (!res?.ok) { toast(d?.erro ?? "Não foi possível remover a OS.", "erro"); return; }
+    toast("OS removida da obra."); router.refresh();
   }
 
   return (
@@ -124,7 +130,7 @@ function LinhaOs({ o, projetoId, podeEditar, podeLigar }: { o: OsDaObraTela; pro
         <p className="text-xs text-ink-muted tabular-nums">{dataBR(o.dia)}</p>
       </div>
       <div className="min-w-0 col-span-2 sm:col-span-1 row-start-2 sm:row-start-auto">
-        <p className="text-sm text-ink break-words">{o.etapa ?? "Sem etapa"}{o.origem === "VINCULADA" && <span className="ml-1.5 text-[11px] font-semibold bg-surface-alt text-ink-muted px-1.5 py-0.5 rounded-full" data-ligada>Ligada</span>}</p>
+        <p className="text-sm text-ink break-words">{o.etapa ?? "Sem etapa"}{o.origem === "VINCULADA" && <span className="ml-1.5 text-[11px] font-semibold bg-surface-alt text-ink-muted px-1.5 py-0.5 rounded-full" data-ligada>Avulsa</span>}</p>
         <p className="text-xs text-ink-muted">{o.executor ?? "Sem técnico"}</p>
       </div>
       <div className="flex items-center gap-1.5 flex-wrap justify-end sm:justify-start row-start-1 col-start-2 sm:row-start-auto sm:col-start-auto">
@@ -143,7 +149,7 @@ function LinhaOs({ o, projetoId, podeEditar, podeLigar }: { o: OsDaObraTela; pro
           ) : <span className="text-xs text-ink-muted" data-qtd-executada-texto>{numTexto(o.quantidadeExecutada) || "0"} {o.unidadeQuantidade ?? ""}</span>
         )}
         {podeLigar && o.origem === "VINCULADA" && (
-          <button type="button" onClick={desligar} aria-label={`Desligar a ${o.numero} da obra`} title="Desligar da obra" className="p-2 sm:p-1.5 rounded-md text-ink-muted hover:text-atrasado hover:bg-surface-alt" data-desligar-os><Unlink className="w-4 h-4" aria-hidden /></button>
+          <button type="button" onClick={desligar} aria-label={`Remover a ${o.numero} da obra`} title="Remover da obra" className="p-2 sm:p-1.5 rounded-md text-ink-muted hover:text-atrasado hover:bg-surface-alt" data-desligar-os><Unlink className="w-4 h-4" aria-hidden /></button>
         )}
       </div>
     </li>
@@ -271,7 +277,7 @@ function Reagendar({ projetoId, onFechar }: { projetoId: string; onFechar: () =>
       const d = await res.json().catch(() => null);
       if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível reagendar."); return; }
       const f = d.feito;
-      toast(`Agenda atualizada: ${f.movidas} movida(s), ${f.criadas} criada(s), ${f.canceladas.length} cancelada(s).${f.travadas.length ? ` Ficaram: ${f.travadas.map((t: { numero: string }) => t.numero).join(", ")}.` : ""}`);
+      toast(`Agenda atualizada: ${contarOs(f.movidas, "movida", "movidas")}, ${contarOs(f.criadas, "criada", "criadas")}, ${contarOs(f.canceladas.length, "cancelada", "canceladas")}.${f.travadas.length ? ` Ficaram: ${f.travadas.map((t: { numero: string }) => t.numero).join(", ")}.` : ""}`);
       onFechar(); router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setOcupado(false); }
   }
@@ -295,7 +301,7 @@ function Reagendar({ projetoId, onFechar }: { projetoId: string; onFechar: () =>
             </FormField>
           )}
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={onFechar}>{nada ? "Fechar" : "Cancelar"}</Button>
+            <Button variant="secondary" onClick={onFechar}>{nada ? "Fechar" : "Voltar"}</Button>
             {plano && !nada && <Button onClick={aplicar} loading={ocupado} data-confirmar-reagendar>Reagendar</Button>}
           </div>
         </div>
@@ -329,7 +335,7 @@ export function CancelarFuturas({ projeto, onFechar, motivoSugerido }: { projeto
       const d = await res.json().catch(() => null);
       if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível cancelar."); return; }
       const f = d.feito;
-      toast(`${f.canceladas.length} OS cancelada(s).${f.travadas.length ? ` Ficaram: ${f.travadas.map((t: { numero: string; motivo: string }) => `${t.numero} (${t.motivo})`).join(", ")}.` : ""}`);
+      toast(`${contarOs(f.canceladas.length, "cancelada", "canceladas")}.${f.travadas.length ? ` Ficaram: ${f.travadas.map((t: { numero: string; motivo: string }) => `${t.numero} (${t.motivo})`).join(", ")}.` : ""}`);
       onFechar(); router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setOcupado(false); }
   }
@@ -357,7 +363,7 @@ export function CancelarFuturas({ projeto, onFechar, motivoSugerido }: { projeto
             </FormField>
           )}
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={onFechar}>Manter na agenda</Button>
+            <Button variant="secondary" onClick={onFechar}>Voltar</Button>
             {!!impacto?.length && <Button variant="danger" onClick={cancelar} loading={ocupado} data-confirmar-cancelar>Cancelar {impacto.length} OS</Button>}
           </div>
         </div>
@@ -366,33 +372,47 @@ export function CancelarFuturas({ projeto, onFechar, motivoSugerido }: { projeto
   );
 }
 
-/* ───────── Ligar OS avulsa ───────── */
+/* ───────── Adicionar OS existente ───────── */
 
+/** PRJ-08: a OS é escolhida entre as do cliente da obra que estão fora de obra (busca por número, situação ou local) */
 function LigarOs({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: () => void }) {
   const router = useRouter();
-  const [numero, setNumero] = useState("");
+  const [candidatas, setCandidatas] = useState<OsCandidata[] | null>(null);
+  const [osId, setOsId] = useState("");
   const [etapaId, setEtapaId] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const erros = useErrosDoFormulario();
+  useEffect(() => {
+    fetch(`/api/projetos/${projeto.id}/os/candidatas`)
+      .then((r) => r.json()).then((d) => (d?.erro ? erros.definirGeral(d.erro) : setCandidatas(d.os))).catch(() => erros.definirGeral("Sem conexão. Tente de novo."));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projeto.id]);
+  const opcoesOs = (candidatas ?? []).map((c) => ({
+    value: c.id, label: [c.numero, LABELS_STATUS_OS[c.status] ?? c.status, `aberta em ${dataBR(c.aberta)}`, c.local].filter(Boolean).join(" · "),
+    atributos: { "data-os-candidata": c.numero },
+  }));
 
   async function ligar() {
-    if (!erros.validar(numero.trim() ? {} : { numero: "Informe o número da OS." })) return;
+    const numero = candidatas?.find((c) => c.id === osId)?.numero;
+    if (!erros.validar(numero ? {} : { numero: "Escolha a OS." })) return;
     setOcupado(true);
     try {
       const res = await fetch(`/api/projetos/${projeto.id}/os`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ numero, etapaId: etapaId || null }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível ligar a OS."); return; }
-      toast(`${d.numero} ligada à obra.`); onFechar(); router.refresh();
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível adicionar a OS."); return; }
+      toast(`${d.numero} adicionada à obra.`); onFechar(); router.refresh();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setOcupado(false); }
   }
 
   return (
-    <Modal aberto onFechar={onFechar} titulo="Ligar OS avulsa" tamanho="sm">
+    <Modal aberto onFechar={onFechar} titulo="Adicionar OS existente" tamanho="sm">
       <ErrosDoFormulario valor={erros}>
         <div ref={erros.ref} className="space-y-4" data-ligar-os>
           {erros.temErros && <ResumoDeErros />}
-          <FormField label="Número da OS" required name="numero">
-            <Input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="Ex.: OS-1295" maxLength={40} data-campo-numero-os />
+          <FormField label="OS do cliente" required name="numero">
+            {!candidatas ? <p className="text-sm text-ink-muted">Carregando…</p>
+              : !candidatas.length ? <p className="text-sm text-ink-muted" data-sem-candidatas>Nenhuma OS deste cliente fora de obra.</p>
+              : <BuscaSelect value={osId} onChange={(v) => { setOsId(v); erros.limpar("numero"); }} options={opcoesOs} placeholder="Escolha a OS" rotulo="OS do cliente" atributos={{ "data-campo-os": true }} />}
           </FormField>
           <FormField label="Etapa" name="etapaId">
             <Select value={etapaId} onChange={(e) => setEtapaId(e.target.value)} aria-label="Etapa" data-campo-etapa-os>
@@ -402,7 +422,7 @@ function LigarOs({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: () => 
           </FormField>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
-            <Button onClick={ligar} loading={ocupado} data-confirmar-ligar>Ligar</Button>
+            <Button onClick={ligar} loading={ocupado} disabled={!candidatas?.length} data-confirmar-ligar>Adicionar</Button>
           </div>
         </div>
       </ErrosDoFormulario>

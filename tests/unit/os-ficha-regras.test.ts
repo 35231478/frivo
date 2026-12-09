@@ -147,7 +147,7 @@ describe("a próxima ação: o momento E a permissão de quem olha", () => {
 
   it("aberta: Agendar visita para quem opera; o auxiliar e quem só vê não têm botão", () => {
     const e = entrada({ falta: [p("sem-atividade", "atividades"), p("os-atrasada", "resumo", "alerta")] });
-    expect(proximaAcao(e, ENCARREGADO)).toEqual({ acao: { tipo: "agendar", rotulo: "Agendar visita", destino: { tipo: "painel" }, pendencia: "sem-atividade" }, tambem: [] });
+    expect(proximaAcao(e, ENCARREGADO)).toEqual({ acao: { tipo: "agendar", rotulo: "Agendar visita", destino: { tipo: "painel" }, pendencia: "sem-atividade" }, tambem: [], aguardando: null });
     expect(rotulo(e, AUXILIAR)).toBeNull();
     // o atraso já está na frase: não repete em "Também falta"
     expect(proximaAcao(e, SO_VE).tambem.map((x) => x.chave)).toEqual(["sem-atividade"]);
@@ -161,7 +161,7 @@ describe("a próxima ação: o momento E a permissão de quem olha", () => {
 
   it("em execução sem nada a decidir: Acompanhar para quem opera, nada para o auxiliar", () => {
     const e = entrada({ estagio: "EM_ANDAMENTO", falta: [p("atividade-atrasada", "atividades", "alerta")] });
-    expect(proximaAcao(e, ENCARREGADO)).toEqual({ acao: { tipo: "acompanhar", rotulo: "Acompanhar", destino: { tipo: "painel" }, pendencia: null }, tambem: [p("atividade-atrasada", "atividades", "alerta")] });
+    expect(proximaAcao(e, ENCARREGADO)).toEqual({ acao: { tipo: "acompanhar", rotulo: "Acompanhar", destino: { tipo: "painel" }, pendencia: null }, tambem: [p("atividade-atrasada", "atividades", "alerta")], aguardando: null });
     expect(rotulo(e, AUXILIAR)).toBeNull();
   });
 
@@ -199,7 +199,7 @@ describe("a próxima ação: o momento E a permissão de quem olha", () => {
   });
 
   it("cancelada: Reabrir para quem edita; ninguém mais", () => {
-    expect(proximaAcao(entrada({ estagio: "CANCELADA" }), ENCARREGADO)).toEqual({ acao: { tipo: "reabrir", rotulo: "Reabrir", destino: { tipo: "botao" }, pendencia: null }, tambem: [] });
+    expect(proximaAcao(entrada({ estagio: "CANCELADA" }), ENCARREGADO)).toEqual({ acao: { tipo: "reabrir", rotulo: "Reabrir", destino: { tipo: "botao" }, pendencia: null }, tambem: [], aguardando: null });
     expect(proximaAcao(entrada({ estagio: "CANCELADA" }), AUXILIAR).acao).toBeNull();
   });
 });

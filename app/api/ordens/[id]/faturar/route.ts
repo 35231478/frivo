@@ -4,6 +4,7 @@ import { faturarOs } from "@/lib/faturamento/faturar-server";
 import { lerCorpoFaturar, respostaFaturar } from "@/lib/faturamento/resposta";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { respostaPortaoPrestacao } from "@/lib/estoque/devolucao-server";
+import { respostaPortaoConferencia } from "@/lib/materiais/conferencia-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
 /**
@@ -22,6 +23,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // E4.3 — Portões 2/3: com "Exigir prestação de contas de material" ligado, só fatura com o material 100% prestado contas
   const portao = await respostaPortaoPrestacao(empresaId, id, "faturar");
   if (portao) return portao;
+  // Ficha da OS, parte 5: com "Faturar espera a conferência", a OS a conferir não fatura (lib/os/conferencia)
+  const aConferir = await respostaPortaoConferencia(empresaId, guard.session.user!, id);
+  if (aConferir) return aConferir;
   const corpo = await lerCorpoFaturar(req);
   if (!corpo.ok) return corpo.resposta;
   const { parcelamento, parcial } = corpo;

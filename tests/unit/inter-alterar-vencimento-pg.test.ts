@@ -81,8 +81,8 @@ describe.skipIf(!URL_PG)("Boleto do Inter — alterar vencimento (PostgreSQL rea
       { id: "uB", empresaId: "e2", nome: "Beto", email: "b@x.com", senha: "x" },
     ] });
     await prisma.cliente.createMany({ data: [
-      { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11222333000181" },
-      { id: "c2", empresaId: "e2", nome: "Hospital", cpfCnpj: "11222333000181" },
+      { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11222333000181", cep: "74000000", endereco: "Rua 1", cidade: "Goiânia", estado: "GO" },
+      { id: "c2", empresaId: "e2", nome: "Hospital", cpfCnpj: "11222333000181", cep: "74000000", endereco: "Rua 1", cidade: "Goiânia", estado: "GO" },
     ] });
     await prisma.integracaoInter.createMany({ data: [{ empresaId: "e1", ativo: true }, { empresaId: "e2", ativo: true }] });
     vi.useFakeTimers({ toFake: ["Date"] });

@@ -108,7 +108,7 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
   const linkComunicacao = dados ? `/clientes/${dados.clienteId}${podeEditarCliente ? "/editar" : ""}?aba=comunicacao` : "#";
 
   return (
-    <Modal aberto onFechar={onFechar} titulo="Conferir e enviar" tamanho="xl" folha>
+    <Modal aberto onFechar={onFechar} titulo="Revisar e enviar" tamanho="xl" folha>
       {erro ? (
         <p role="alert" className="text-sm text-atrasado-texto flex items-center gap-2"><AlertCircle className="w-4 h-4" aria-hidden /> {erro}</p>
       ) : !dados ? (
