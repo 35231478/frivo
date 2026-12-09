@@ -260,12 +260,12 @@ describe("cabeçalho-resumo da OS", () => {
 });
 
 describe("seções recolhidas (eram as abas), o atendimento e o que falta", () => {
-  it("sem abas: 6 seções fechadas embaixo do atendimento; a que tem pendência acende; abrir grava o link e fechar limpa", async () => {
+  it("sem abas: 5 seções fechadas embaixo do atendimento; a que tem pendência acende; abrir grava o link e fechar limpa", async () => {
     const replace = vi.spyOn(window.history, "replaceState");
     await montar(fixture());
     expect($("[data-aba]")).toBeNull();
-    expect($$("[data-secao-os]").map((x) => x.getAttribute("data-secao-os"))).toEqual(["comercial", "materiais", "financeiro", "relatorios", "prazos", "historico"]);
-    expect($$("[data-abrir-secao]").map((b) => b.getAttribute("aria-expanded"))).toEqual(Array(6).fill("false"));
+    expect($$("[data-secao-os]").map((x) => x.getAttribute("data-secao-os"))).toEqual(["comercial", "materiais", "financeiro", "relatorios", "prazos"]);
+    expect($$("[data-abrir-secao]").map((b) => b.getAttribute("aria-expanded"))).toEqual(Array(5).fill("false"));
     expect(secoesAbertas()).toEqual([]);
     // o atendimento está na tela desde o começo, com a lista inteira
     expect($$("[data-painel-atividades] [data-abrir-atividade]")).toHaveLength(3);
@@ -314,7 +314,6 @@ describe("seções recolhidas (eram as abas), o atendimento e o que falta", () =
       ["prazos", "prazos", "[data-secao-sla]"], ["orcamentos", "comercial", "[data-secao-itens]"], ["comercial", "comercial", "[data-secao-orcamentos]"],
       ["compras", "materiais", "[data-secao-compras]"], ["financeiro", "financeiro", "[data-corpo-secao='financeiro']"],
       ["anexos", "relatorios", "[data-secao-anexos]"], ["relatorios", "relatorios", "[data-secao-relatorios]"],
-      ["historico", "historico", "[data-cartao='historico']"],
     ]) {
       await montar(fixture(), antiga);
       expect(secoesAbertas(), antiga).toEqual([secao]);
@@ -353,12 +352,77 @@ describe("seções recolhidas (eram as abas), o atendimento e o que falta", () =
     expect($("[data-cartao='informacoes']")).toBeTruthy();
   });
 
-  it("'Conversa e histórico' no cabeçalho abre a seção com a conversa com o técnico", async () => {
-    await montar(fixture());
-    await clicar($("[data-abrir-conversa]"));
-    expect(secoesAbertas()).toEqual(["historico"]);
-    expect($("[data-secao-conversa]")).toBeTruthy();
-    expect($("[data-cartao='historico']")).toBeTruthy();
+  describe("parte 4: a gaveta 'Conversa e histórico'", () => {
+    const gaveta = () => doMenu("[data-gaveta-conversa]")?.getAttribute("data-gaveta-conversa") ?? null;
+    const abasDaGaveta = () => [...document.querySelectorAll("[data-aba-gaveta]")].map((b) => b.getAttribute("data-aba-gaveta"));
+    const novosDaAba = (id: string) => doMenu(`[data-aba-gaveta='${id}'] [data-aba-novos]`)?.textContent ?? null;
+
+    it("o botão do cabeçalho abre a gaveta na conversa com o técnico, sem abrir seção; o link guarda a aba e fechar limpa", async () => {
+      const replace = vi.spyOn(window.history, "replaceState");
+      await montar(fixture());
+      expect(gaveta()).toBeNull();
+      await clicar($("[data-abrir-conversa]"));
+      expect(gaveta()).toBe("tecnico");
+      expect(secoesAbertas()).toEqual([]);
+      expect(abasDaGaveta()).toEqual(["tecnico", "equipes", "historico"]);
+      expect(doMenu("[data-secao-conversa] [data-comentarios-os]")).toBeTruthy();
+      expect(replace).toHaveBeenLastCalledWith(null, "", "?aba=conversa");
+      await clicar(doMenu("[data-aba-gaveta='historico']"));
+      expect(gaveta()).toBe("historico");
+      expect(doMenu("[data-cartao='historico'] [data-historico-filtros]")).toBeTruthy();
+      expect(replace).toHaveBeenLastCalledWith(null, "", "?aba=historico");
+      await clicar(doMenu("[role='dialog'] button[aria-label='Fechar']"));
+      expect(chamadas.filter((c) => c.url === "/api/ordens/os1/conversa/nao-lidas")).toHaveLength(2); // ao montar e ao fechar
+    });
+
+    it("os links antigos (?aba=historico, ?aba=conversa) abrem a gaveta na aba certa, nenhuma seção", async () => {
+      for (const [antiga, aba] of [["historico", "historico"], ["conversa", "tecnico"]]) {
+        await montar(fixture(), antiga);
+        expect(gaveta(), antiga).toBe(aba);
+        expect(secoesAbertas(), antiga).toEqual([]);
+        act(() => root.unmount()); caixa.remove();
+      }
+    });
+
+    it("o número de não lidas: no botão (as duas conversas) e em cada aba; com mensagem nova só entre as equipes, abre nela", async () => {
+      respostas["GET /api/ordens/os1/conversa/nao-lidas"] = { status: 200, corpo: { tecnico: 0, equipes: 3, equipesAtiva: true } };
+      await montar(fixture());
+      expect($("[data-abrir-conversa] [data-conversa-nao-lidas]")?.textContent).toBe("3");
+      expect($("[data-abrir-conversa]")!.getAttribute("aria-label")).toBe("Conversa e histórico, 3 não lidas");
+      await clicar($("[data-abrir-conversa]"));
+      expect(gaveta()).toBe("equipes");
+      // a aba aberta já foi lida: o número some; a outra não tinha nada
+      expect(novosDaAba("equipes")).toBeNull();
+      expect(novosDaAba("tecnico")).toBeNull();
+      act(() => root.unmount()); caixa.remove();
+      respostas["GET /api/ordens/os1/conversa/nao-lidas"] = { status: 200, corpo: { tecnico: 2, equipes: 1, equipesAtiva: true } };
+      await montar(fixture());
+      expect($("[data-conversa-nao-lidas]")?.textContent).toBe("3");
+      await clicar($("[data-abrir-conversa]"));
+      expect(gaveta()).toBe("tecnico");
+      expect(novosDaAba("tecnico")).toBeNull();
+      expect(novosDaAba("equipes")).toBe("1");
+    });
+
+    it("com a conversa entre as equipes desligada: sem a aba, sem o número dela; o link #conversa-os abre a do técnico", async () => {
+      respostas["GET /api/ordens/os1/conversa/nao-lidas"] = { status: 200, corpo: { tecnico: 0, equipes: 0, equipesAtiva: false } };
+      window.history.replaceState(null, "", "/");
+      window.location.hash = "#conversa-os";
+      await montar(fixture({ conversaOsAtiva: false }));
+      expect($("[data-conversa-nao-lidas]")).toBeNull();
+      expect(gaveta()).toBe("tecnico");
+      expect(abasDaGaveta()).toEqual(["tecnico", "historico"]);
+      window.location.hash = ""; window.history.replaceState(null, "", "/");
+    });
+
+    it("o #conversa-os do aviso no celular abre a gaveta na conversa entre as equipes", async () => {
+      window.history.replaceState(null, "", "/");
+      window.location.hash = "#conversa-os";
+      await montar(fixture());
+      expect(gaveta()).toBe("equipes");
+      expect(doMenu("[data-conversa-entre-equipes]")).toBeTruthy();
+      window.location.hash = ""; window.history.replaceState(null, "", "/");
+    });
   });
 
   it("o painel: título com o resumo, 'Nova atividade' no topo (abre o formulário logo abaixo), cada atividade com selo, data, quem executa e a observação curta, na ordem do calendário", async () => {
@@ -720,22 +784,21 @@ describe("QA-24 / QA-31: quem abriu o chamado e por onde", () => {
     // horas depois: linha própria (não vira consequência da abertura)
     { id: "h1", acao: "Status automático", detalhes: "ABERTA → AGENDADA", criadoEm: "2026-10-20T16:00:00Z", usuario: { nome: "Ana Gestora" } },
   ];
-  const aberturaDoHistorico = () => $$("[data-historico-item]").find((li) => /Chamado aberto/.test(li.textContent ?? ""))?.textContent?.replace(/\s+/g, " ") ?? "";
+  // parte 4: o histórico mora na gaveta "Conversa e histórico" (fora da caixa: a gaveta abre num portal)
+  const aberturaDoHistorico = () => [...document.querySelectorAll("[data-historico-item]")].find((li) => /Chamado aberto/.test(li.textContent ?? ""))?.textContent?.replace(/\s+/g, " ") ?? "";
 
   it("chamado pelo QR: etiqueta \"Chamado pelo QR\", Aberta por quem pediu e o histórico com o solicitante", async () => {
-    await montar(fixture({ origem: "PORTAL_CLIENTE", canalAbertura: "QR_CODE", solicitanteNome: "Ana Ribeiro", historico: historicoAbertura("Chamado aberto via QR Code", "Ana Ribeiro") }));
-    await abrirSecao("historico"); // o histórico mora na seção Conversa e histórico (parte 3)
+    await montar(fixture({ origem: "PORTAL_CLIENTE", canalAbertura: "QR_CODE", solicitanteNome: "Ana Ribeiro", historico: historicoAbertura("Chamado aberto via QR Code", "Ana Ribeiro") }), "historico");
     expect(texto("[data-origem-chamado]")).toBe("Chamado pelo QR");
     expect(texto("[data-aberta-por]")).toBe("Ana Ribeiro (QR Code)");
     expect(aberturaDoHistorico()).toContain("Ana Ribeiro (QR Code)");
     expect(aberturaDoHistorico()).not.toContain("Ana Gestora");
     // os registros da equipe continuam com quem fez
-    expect(texto("[data-cartao='historico']")).toContain("Ana Gestora");
+    expect(doMenu("[data-cartao='historico']")?.textContent).toContain("Ana Gestora");
   });
 
   it("chamado do portal: \"Chamado do portal\" e Aberta pelo contato; chamado antigo sem o canal usa o contato de origem", async () => {
-    await montar(fixture({ origem: "PORTAL_CLIENTE", canalAbertura: "PORTAL", solicitanteNome: "Júlia Prado", historico: historicoAbertura("Chamado aberto pelo portal", "Júlia Prado") }));
-    await abrirSecao("historico"); // o histórico mora na seção Conversa e histórico (parte 3)
+    await montar(fixture({ origem: "PORTAL_CLIENTE", canalAbertura: "PORTAL", solicitanteNome: "Júlia Prado", historico: historicoAbertura("Chamado aberto pelo portal", "Júlia Prado") }), "historico");
     expect(texto("[data-origem-chamado]")).toBe("Chamado do portal");
     expect(texto("[data-aberta-por]")).toBe("Júlia Prado (portal)");
     expect(aberturaDoHistorico()).toContain("Júlia Prado (portal)");

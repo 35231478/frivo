@@ -13,9 +13,9 @@ import { linhasDosValores, resumoDasSecoes, type EntradaSecoes } from "@/lib/os/
 const moeda = (s: string) => s.replace(/\s/g, " ");
 
 describe("os links e as seções", () => {
-  it("seis seções, com os títulos da ficha", () => {
+  it("cinco seções, com os títulos da ficha (a conversa e o histórico são a gaveta do cabeçalho, parte 4)", () => {
     expect(SECOES_OS.map((s) => TITULO_SECAO[s])).toEqual([
-      "Itens e valores", "Materiais e compras", "Cobrança", "Relatório, fotos e anexos", "Prazos e etapas", "Conversa e histórico",
+      "Itens e valores", "Materiais e compras", "Cobrança", "Relatório, fotos e anexos", "Prazos e etapas",
     ]);
   });
   it("as abas de hoje e as antigas abrem a seção que as absorveu; o resto abre o topo", () => {
@@ -25,12 +25,13 @@ describe("os links e as seções", () => {
     expect(secao("financeiro")).toBe("financeiro");
     expect(["relatorios", "anexos"].map(secao)).toEqual(["relatorios", "relatorios"]);
     expect(secao("prazos")).toBe("prazos");
-    expect(secao("historico")).toBe("historico");
-    expect([undefined, "", "resumo", "geral", "xyz"].map((a) => destinoDoLink(a))).toEqual(Array(5).fill({ secao: null, painel: false }));
+    // parte 4: a conversa e o histórico saíram das seções para a gaveta (os-central.test)
+    expect(secao("historico")).toBeNull();
+    expect([undefined, "", "resumo", "geral", "xyz"].map((a) => destinoDoLink(a))).toEqual(Array(5).fill({ secao: null, painel: false, gaveta: null }));
   });
   it("atividades e formulários levam ao atendimento, sem abrir seção", () => {
-    expect(destinoDoLink("atividades")).toEqual({ secao: null, painel: true });
-    expect(destinoDoLink("formularios")).toEqual({ secao: null, painel: true });
+    expect(destinoDoLink("atividades")).toEqual({ secao: null, painel: true, gaveta: null });
+    expect(destinoDoLink("formularios")).toEqual({ secao: null, painel: true, gaveta: null });
   });
   it("o link gravado ao abrir uma seção usa o id da aba antiga", () => {
     expect(linkDaSecao("financeiro")).toBe("?aba=financeiro");
@@ -58,19 +59,20 @@ const base = (over: Partial<EntradaSecoes> = {}): EntradaSecoes => ({
   verValores: true, itens: 4, orcamentosVinculados: 1, orcado: 1180,
   materiais: { total: 3, aSeparar: 0, aDevolver: 0, consumoPendente: 0 }, temEstoque: true,
   temFinanceiro: true, pagamento: "A_RECEBER", medicoes: 1, fotos: 10, documentos: 2,
-  prazoOs: { situacao: "NO_PRAZO", diasAtraso: 0, diasRestantes: 3 } as any, historico: 12, falta: [],
+  prazoOs: { situacao: "NO_PRAZO", diasAtraso: 0, diasRestantes: 3 } as any, falta: [],
   ...over,
 });
 
 describe("o que cada seção diz fechada", () => {
-  it("com tudo: itens com valor, materiais sem pendência, pagamento, fotos, prazo e histórico", () => {
+  it("com tudo: itens com valor, materiais sem pendência, pagamento, fotos e prazo", () => {
     const r = resumoDasSecoes(base());
     expect(moeda(r.comercial.texto)).toBe("4 itens · R$ 1.180,00 · 1 orçamento");
     expect(r.materiais.texto).toBe("3 materiais, nada pendente");
     expect(r.financeiro.texto).toBe("Em aberto · 1 medição");
     expect(r.relatorios.texto).toBe("10 fotos · 2 documentos");
     expect(r.prazos.texto).toBe("Prazo da OS: faltam 3 dias");
-    expect(r.historico.texto).toBe("Com o técnico, entre as equipes · 12 registros");
+    // parte 4: a conversa e o histórico são a gaveta do cabeçalho, não uma seção
+    expect(Object.keys(r)).toEqual(["comercial", "materiais", "financeiro", "relatorios", "prazos"]);
     expect(Object.values(r).some((x) => x.alerta)).toBe(false);
   });
   it("quem não vê o financeiro não vê R$ nem a situação do pagamento", () => {
@@ -79,13 +81,12 @@ describe("o que cada seção diz fechada", () => {
     expect(r.financeiro.texto).toBe("1 medição");
   });
   it("vazias dizem que estão vazias; o Financeiro desligado diz isso", () => {
-    const r = resumoDasSecoes(base({ itens: 0, orcamentosVinculados: 0, materiais: { total: 0, aSeparar: 0, aDevolver: 0, consumoPendente: 0 }, fotos: 0, documentos: 0, medicoes: 0, temFinanceiro: false, prazoOs: { situacao: "SEM_PRAZO" } as any, historico: 0 }));
+    const r = resumoDasSecoes(base({ itens: 0, orcamentosVinculados: 0, materiais: { total: 0, aSeparar: 0, aDevolver: 0, consumoPendente: 0 }, fotos: 0, documentos: 0, medicoes: 0, temFinanceiro: false, prazoOs: { situacao: "SEM_PRAZO" } as any }));
     expect(r.comercial.texto).toBe("Nenhum item");
     expect(r.materiais.texto).toBe("Nenhum material a separar");
     expect(r.financeiro.texto).toBe("Financeiro desligado");
     expect(r.relatorios.texto).toBe("Nenhuma foto nem documento");
     expect(r.prazos.texto).toBe("Sem prazo");
-    expect(r.historico.texto).toBe("Com o técnico, entre as equipes");
   });
   it("materiais com pendência; sem Estoque, separar e devolver não aparecem (o consumo fica)", () => {
     const m = { total: 5, aSeparar: 2, aDevolver: 1, consumoPendente: 3 };
@@ -99,7 +100,7 @@ describe("o que cada seção diz fechada", () => {
     }));
     expect(r.prazos).toEqual({ texto: "Prazo da OS: atrasada 2 dias", alerta: true });
     expect(r.materiais.alerta).toBe(true);
-    expect([r.comercial, r.financeiro, r.relatorios, r.historico].some((x) => x.alerta)).toBe(false);
+    expect([r.comercial, r.financeiro, r.relatorios].some((x) => x.alerta)).toBe(false);
   });
 });
 

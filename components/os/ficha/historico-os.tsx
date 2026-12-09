@@ -1,13 +1,17 @@
 "use client";
 
 /**
- * O histórico da OS (era o cartão Histórico do Resumo; na ficha, a seção "Conversa e histórico" até a gaveta
- * própria da parte 4). Mesmo componente, mesmo comportamento: só mudou de arquivo.
+ * O histórico da OS (era o cartão Histórico do Resumo; desde a parte 4, a aba Histórico da gaveta "Conversa e
+ * histórico"). Mesmas duas leituras (resumo e registro completo), agora com os filtros Tudo, Atendimento, Valores
+ * e Sistema (a regra em lib/os/historico).
  */
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
-import { resumirHistorico } from "@/lib/os/historico";
+import {
+  categoriaDaLinha, categoriaDoEvento, contarPorFiltro, filtrar, FILTROS_HISTORICO, resumirHistorico,
+  type EventoHistorico, type FiltroHistorico,
+} from "@/lib/os/historico";
 import { cn, formatarDataHora } from "@/lib/utils";
 
 
@@ -23,10 +27,20 @@ export function HistoricoOs({ historico }: { historico: any[] }) {
   const [modo, setModo] = useState<"resumo" | "registro">("resumo");
   const [todo, setTodo] = useState(false);
   const [abertas, setAbertas] = useState<Set<string>>(new Set());
-  const linhas = useMemo(() => resumirHistorico(historico), [historico]);
+  const [filtro, setFiltro] = useState<FiltroHistorico>("tudo");
+  const todasLinhas = useMemo(() => resumirHistorico(historico), [historico]);
+  const doEvento = (e: EventoHistorico) => categoriaDoEvento(e.acao);
+  const contagem = useMemo(
+    () => (modo === "resumo" ? contarPorFiltro(todasLinhas, categoriaDaLinha) : contarPorFiltro(historico, doEvento)),
+    [modo, todasLinhas, historico],
+  );
   if (historico.length === 0) return <p className="text-sm text-ink-muted">Nenhum registro.</p>;
 
-  const total = modo === "resumo" ? linhas.length : historico.length;
+  // O filtro vale nas duas leituras: no resumo pela linha, no registro completo por registro
+  const linhas = filtrar(todasLinhas, filtro, categoriaDaLinha);
+  const registros = filtrar(historico as EventoHistorico[], filtro, doEvento) as any[];
+  const total = modo === "resumo" ? linhas.length : registros.length;
+  const vazio = filtro !== "tudo" && total === 0;
   const alternar = (id: string) => setAbertas((a) => { const n = new Set(a); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const ponto = <span className="absolute -left-[4.5px] top-1.5 w-2 h-2 rounded-full bg-surface-border ring-2 ring-white" aria-hidden="true" />;
 
@@ -41,6 +55,17 @@ export function HistoricoOs({ historico }: { historico: any[] }) {
         ))}
         <Dica rotulo="Histórico" texto="O resumo junta o que se repete (fotos, itens executados, edições seguidas) e mostra o status da OS junto do que o causou. O registro completo é a auditoria: cada evento como foi gravado, com data, hora e quem fez." />
       </div>
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar o histórico" data-historico-filtros>
+        {FILTROS_HISTORICO.map((f) => (
+          <button key={f.id} type="button" onClick={() => { setFiltro(f.id); setTodo(false); }} aria-pressed={filtro === f.id}
+            data-historico-filtro={f.id}
+            className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
+              filtro === f.id ? "border-acento bg-acento-claro text-acento" : "border-surface-border text-ink-muted hover:text-ink")}>
+            {f.rotulo}<span className="tabular-nums opacity-80">{contagem[f.id]}</span>
+          </button>
+        ))}
+      </div>
+      {vazio && <p className="text-sm text-ink-muted" data-historico-vazio>Nada neste filtro.</p>}
       <ol className="relative ml-1 border-l border-surface-border">
         {modo === "resumo"
           ? (todo ? linhas : linhas.slice(0, LINHAS_HISTORICO)).map((l) => (
@@ -72,7 +97,7 @@ export function HistoricoOs({ historico }: { historico: any[] }) {
               )}
             </li>
           ))
-          : (todo ? historico : historico.slice(0, LINHAS_HISTORICO)).map((h: any) => (
+          : (todo ? registros : registros.slice(0, LINHAS_HISTORICO)).map((h: any) => (
             <li key={h.id} className="relative pl-4 pb-4" data-historico-item data-historico-registro>
               {ponto}
               <p className="text-[11px] text-ink-muted tabular-nums">{formatarDataHora(h.criadoEm)} — {h.usuario?.nome}</p>
@@ -83,7 +108,7 @@ export function HistoricoOs({ historico }: { historico: any[] }) {
       </ol>
       {total > LINHAS_HISTORICO && (
         <button type="button" onClick={() => setTodo((v) => !v)} data-historico-todo className="text-xs font-semibold text-acento hover:underline">
-          {todo ? "Mostrar menos" : modo === "resumo" ? `Ver todo o histórico (${linhas.length})` : `Ver todos os registros (${historico.length})`}
+          {todo ? "Mostrar menos" : modo === "resumo" ? `Ver todo o histórico (${linhas.length})` : `Ver todos os registros (${registros.length})`}
         </button>
       )}
     </div>

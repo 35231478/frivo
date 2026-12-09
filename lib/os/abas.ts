@@ -9,9 +9,13 @@
  *
  * O que apontava para o painel de Atividades (?aba=atividades, ?aba=formularios, "Acompanhar") leva ao
  * atendimento: a tela rola até ele e o destaca, como antes.
+ *
+ * Parte 4: a conversa e o histórico saíram das seções para a GAVETA "Conversa e histórico" (o botão do cabeçalho),
+ * com três abas: Com o técnico, Entre as equipes e Histórico. Os links antigos (?aba=historico, ?aba=conversa) e o
+ * do aviso no celular (#conversa-os) abrem a gaveta na aba certa.
  */
 
-export const SECOES_OS = ["comercial", "materiais", "financeiro", "relatorios", "prazos", "historico"] as const;
+export const SECOES_OS = ["comercial", "materiais", "financeiro", "relatorios", "prazos"] as const;
 export type SecaoOs = (typeof SECOES_OS)[number];
 
 export const TITULO_SECAO: Record<SecaoOs, string> = {
@@ -20,8 +24,13 @@ export const TITULO_SECAO: Record<SecaoOs, string> = {
   financeiro: "Cobrança",
   relatorios: "Relatório, fotos e anexos",
   prazos: "Prazos e etapas",
-  historico: "Conversa e histórico",
 };
+
+/** As abas da gaveta "Conversa e histórico" (a de equipes só com a conversa entre as equipes ligada na empresa) */
+export const ABAS_GAVETA = ["tecnico", "equipes", "historico"] as const;
+export type AbaGaveta = (typeof ABAS_GAVETA)[number];
+export const TITULO_GAVETA = "Conversa e histórico";
+export const TITULO_ABA_GAVETA: Record<AbaGaveta, string> = { tecnico: "Com o técnico", equipes: "Entre as equipes", historico: "Histórico" };
 
 /** O id que, em vez de abrir uma seção, leva ao atendimento (o antigo painel de Atividades) */
 export const PAINEL_ATIVIDADES = "atividades";
@@ -31,18 +40,23 @@ export interface DestinoDoLink {
   secao: SecaoOs | null;
   /** Rolar até o atendimento e destacá-lo */
   painel: boolean;
+  /** Abrir a gaveta "Conversa e histórico" nesta aba (null = não abrir) */
+  gaveta: AbaGaveta | null;
 }
 
-const TOPO: DestinoDoLink = { secao: null, painel: false };
-const PAINEL: DestinoDoLink = { secao: null, painel: true };
-const secao = (s: SecaoOs): DestinoDoLink => ({ secao: s, painel: false });
+const TOPO: DestinoDoLink = { secao: null, painel: false, gaveta: null };
+const PAINEL: DestinoDoLink = { secao: null, painel: true, gaveta: null };
+const secao = (s: SecaoOs): DestinoDoLink => ({ secao: s, painel: false, gaveta: null });
+const gaveta = (g: AbaGaveta): DestinoDoLink => ({ secao: null, painel: false, gaveta: g });
 
 /** Abas de hoje, abas antigas e ids que mudaram de casa: para onde cada um vai */
 const DESTINO: Record<string, DestinoDoLink> = {
   // o Resumo virou a própria tela (a ficha ao lado, o "O que falta" no cabeçalho)
   resumo: TOPO, geral: TOPO,
-  // os prazos e as etapas com prazo (a antiga aba Prazos) e o histórico, que viviam no Resumo
-  prazos: secao("prazos"), historico: secao("historico"), conversa: secao("historico"),
+  // os prazos e as etapas com prazo (a antiga aba Prazos), que viviam no Resumo
+  prazos: secao("prazos"),
+  // a conversa e o histórico (no Resumo, depois na seção "Conversa e histórico"): a gaveta, na aba certa
+  historico: gaveta("historico"), conversa: gaveta("tecnico"), tecnico: gaveta("tecnico"), equipes: gaveta("equipes"),
   // atividades e formulários respondidos: o atendimento
   atividades: PAINEL, formularios: PAINEL,
   comercial: secao("comercial"), orcamentos: secao("comercial"), orcamento: secao("comercial"), itens: secao("comercial"),
@@ -59,6 +73,18 @@ export function destinoDoLink(id: string | null | undefined): DestinoDoLink {
 
 /** O link que a tela grava ao abrir uma seção (dá para mandar "?aba=financeiro" para alguém) */
 export const linkDaSecao = (s: SecaoOs | null): string => (s ? `?aba=${s}` : "");
+
+/** O link da gaveta aberta numa aba (?aba=conversa abre a conversa com o técnico, como antes) */
+export const linkDaGaveta = (g: AbaGaveta | null): string => (g === "tecnico" ? "?aba=conversa" : g ? `?aba=${g}` : "");
+
+/**
+ * As âncoras dos links antigos (o aviso de mensagem no celular manda "#conversa-os"; a conversa tinha "#comentarios"):
+ * a gaveta na aba da conversa.
+ */
+export function gavetaDaAncora(hash: string | null | undefined): AbaGaveta | null {
+  const h = (hash ?? "").replace(/^#/, "");
+  return h === "conversa-os" ? "equipes" : h === "comentarios" ? "tecnico" : null;
+}
 
 /**
  * Pendências da central que apontavam para o Resumo: cada uma tem agora um lugar próprio na tela.
