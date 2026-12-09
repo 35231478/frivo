@@ -33,11 +33,11 @@ export function StatusSelo({ ativo, className }: { ativo: boolean; className?: s
 }
 
 /**
- * Selo da garantia: em garantia / vencendo (≤30d) / vencida.
+ * Selo da garantia: em garantia / vencendo (nos dias de aviso da empresa, `avisoDias`; sem eles, 30) / vencida.
  * `compacto` mostra só a data de fim (listagem); senão, rótulo + data (perfil).
  */
-export function GarantiaSelo({ fim, compacto, className }: { fim: Date | string | null | undefined; compacto?: boolean; className?: string }) {
-  const sit = situacaoGarantia(fim);
+export function GarantiaSelo({ fim, compacto, className, avisoDias }: { fim: Date | string | null | undefined; compacto?: boolean; className?: string; avisoDias?: number }) {
+  const sit = situacaoGarantia(fim, undefined, avisoDias);
   if (!fim || !sit) {
     return compacto
       ? <span className="text-xs text-ink-subtle">—</span>

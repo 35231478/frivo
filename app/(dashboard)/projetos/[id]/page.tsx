@@ -4,7 +4,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { carregarProjeto, opcoesDoProjeto } from "@/lib/projetos/servidor";
 import { osDaObra } from "@/lib/projetos/os-server";
 import { podeVerCustoDaObra, podeVerOrigemMaoDeObra, resultadoDaObra } from "@/lib/projetos/custo-server";
-import { notasSemObra, orcadoRealizadoDasObras, osConcluidasSemMaterial } from "@/lib/projetos/orcado-realizado-server";
+import { contarNotasSemObra, orcadoRealizadoDasObras, osConcluidasSemMaterial } from "@/lib/projetos/orcado-realizado-server";
 import { ProjetoTela } from "@/components/projetos/projeto-tela";
 import { financeiroDasObras } from "@/lib/projetos/medicao-financeiro-server";
 import { planoMede } from "@/lib/projetos/recebimento";
@@ -24,26 +24,32 @@ export default async function ProjetoPage({ params, searchParams }: { params: Pr
   const verCusto = podeVerCustoDaObra(session.user);
   const [projeto, opcoes] = await Promise.all([carregarProjeto(empresaId, id, { verCusto }), opcoesDoProjeto(empresaId)]);
   if (!projeto) notFound();
-  const resultado = verCusto ? await resultadoDaObra(empresaId, projeto.id) : null;
-  // PR B: as OS da obra (a aba, as próximas e as atrasadas do Resumo)
-  const os = await osDaObra(empresaId, projeto.id);
-  // O-4 (PR C): medido, a medir, faturado, recebido e retido (o Resumo), só da obra que mede
-  const medicoes = planoMede(projeto.planoRecebimento) ? (await financeiroDasObras(empresaId, [projeto.id])).get(projeto.id) ?? null : null;
-  // O-3 (PR A): a aba Materiais só aparece quando a planilha de custo prevê material do catálogo (caminho curto)
-  const temMaterial = await obraTemMaterial(empresaId, projeto.id);
-  // O-3 (PR B): o custo real (o detalhe por pessoa só com Custo de pessoal), só para quem vê o custo da obra
-  // O-3 (PR C): o orçado × realizado × comprometido e os avisos de custo, só para quem vê o custo da obra
-  const custoObra = verCusto ? (await orcadoRealizadoDasObras(empresaId, [projeto.id], podeVerOrigemMaoDeObra(session.user))).get(projeto.id) ?? null : null;
+  // PRJ-02: as cargas da obra são independentes entre si; vão juntas, numa rodada só
+  const [resultado, os, financeiro, temMaterial, custos, osSemMaterial, qtdNotasSemObra, sugestao, medicoesAntigas] = await Promise.all([
+    verCusto ? resultadoDaObra(empresaId, projeto.id) : null,
+    // PR B: as OS da obra (a aba, as próximas e as atrasadas do Resumo)
+    osDaObra(empresaId, projeto.id),
+    // O-4 (PR C): medido, a medir, faturado, recebido e retido (o Resumo), só da obra que mede
+    planoMede(projeto.planoRecebimento) ? financeiroDasObras(empresaId, [projeto.id]) : null,
+    // O-3 (PR A): a aba Materiais só aparece quando a planilha de custo prevê material do catálogo (caminho curto)
+    obraTemMaterial(empresaId, projeto.id),
+    // O-3 (PR B/C): o custo real e o orçado × realizado × comprometido, só para quem vê o custo da obra
+    verCusto ? orcadoRealizadoDasObras(empresaId, [projeto.id], podeVerOrigemMaoDeObra(session.user)) : null,
+    verCusto ? osConcluidasSemMaterial(empresaId, [projeto.id]) : null,
+    verCusto ? contarNotasSemObra(empresaId) : 0,
+    // O-5 (PR D): a sugestão de contrato ou PMOC para os equipamentos instalados (só sugere; os botões pedem a permissão)
+    sugestaoDaObra(empresaId, projeto.id),
+    // O-6 (PR B): o que já foi faturado desta obra pela medição de Financeiro › Medições (só leitura)
+    medicoesAntigasDaObra(empresaId, projeto.id),
+  ]);
+  const medicoes = financeiro?.get(projeto.id) ?? null;
+  const custoObra = custos?.get(projeto.id) ?? null;
   const custoReal = custoObra?.custo ?? null;
   const avisosCusto = custoObra ? {
-    osSemMaterial: (await osConcluidasSemMaterial(empresaId, [projeto.id])).map((o) => ({ osId: o.osId, numero: o.numero, etapa: o.etapa })),
-    notasSemObra: (await notasSemObra(empresaId)).length,
+    osSemMaterial: (osSemMaterial ?? []).map((o) => ({ osId: o.osId, numero: o.numero, etapa: o.etapa })),
+    notasSemObra: qtdNotasSemObra,
     acima: custoObra.comparacao.acima,
   } : null;
-  // O-5 (PR D): a sugestão de contrato ou PMOC para os equipamentos instalados (só sugere; os botões pedem a permissão)
-  const sugestao = await sugestaoDaObra(empresaId, projeto.id);
-  // O-6 (PR B): o que já foi faturado desta obra pela medição de Financeiro › Medições (só leitura)
-  const medicoesAntigas = await medicoesAntigasDaObra(empresaId, projeto.id);
   return (
     <div className="max-w-6xl mx-auto">
       <ProjetoTela key={`${projeto.id}-${projeto.ativo}`} projeto={projeto} opcoes={opcoes} abaInicial={aba} os={os} resultado={resultado}

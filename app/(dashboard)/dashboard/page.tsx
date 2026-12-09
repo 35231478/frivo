@@ -56,6 +56,10 @@ export default async function DashboardPage() {
   // Blocos que o perfil pode ver, na ordem/visibilidade escolhidas pelo usuário (cookie deste navegador)
   const pref = lerPreferencia((await cookies()).get(COOKIE_DASHBOARD)?.value);
   // Os módulos que a empresa desligou somem do dashboard (que é núcleo) junto com o menu
+  // Implantação em destaque até 100% — só para quem configura a empresa (a mesma permissão do cartão em
+  // Configurações). Se a contagem falhar, o painel segue sem o destaque. V-03: começa já, junto com o resto.
+  const podeConfigurar = podeVer("configuracoes", "gerenciar");
+  const implantacaoP = podeConfigurar ? carregarImplantacao(user.empresaId).catch(() => null) : Promise.resolve(null);
   const desligados = await modulosDesligados(user.empresaId);
   // O-6 (PR C): o bloco Obras em andamento só existe para a empresa que tem obra
   const permitidos = blocosPermitidos(permissoes, user.role, desligados);
@@ -64,11 +68,10 @@ export default async function DashboardPage() {
   const temQr = empresaTemModulo(desligados, "qrcodes");
 
   // Só consulta o que vai aparecer; um bloco com erro não derruba a página
-  const dados = await carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user });
-  // Implantação em destaque até 100% — só para quem configura a empresa (a mesma permissão do cartão em
-  // Configurações). Se a contagem falhar, o painel segue sem o destaque.
-  const podeConfigurar = podeVer("configuracoes", "gerenciar");
-  const implantacao = podeConfigurar ? await carregarImplantacao(user.empresaId).catch(() => null) : null;
+  const [dados, implantacao] = await Promise.all([
+    carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user }),
+    implantacaoP,
+  ]);
 
   return (
     <div className="space-y-5">

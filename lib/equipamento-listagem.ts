@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
+import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
 import { lerPaginacao, um, type ParamsUrl } from "@/lib/listagem";
 import { CAMPOS_ETIQUETA, TIPOS_INTERNOS } from "@/lib/equipamento/alteracoes-campo";
 import { lerFiltroSituacao, type FiltroSituacao } from "@/lib/equipamento/situacao-filtro";
@@ -30,6 +31,12 @@ export interface FiltrosListagem {
   etiquetaAConfirmar: boolean;
   /** Anotação do Edione: situação atual Parado, Atenção ou as duas (lib/equipamento/situacao-atual) */
   situacao: FiltroSituacao | "";
+  /** GER-05: os dias de aviso da garantia da empresa (a página preenche; sem eles, o padrão de fábrica) */
+  avisoGarantiaDias?: number;
+  /** DSH-02: com medição fora da faixa esperada nos últimos dias (o mesmo número do Painel) */
+  medicaoFora: boolean;
+  /** GER-05: os dias de "Fora do esperado" da empresa (a página preenche; sem eles, o padrão de fábrica) */
+  foraDaFaixaDias?: number;
   ordem: OrdemListagem;
   dir: "asc" | "desc";
   pagina: number;
@@ -55,6 +62,7 @@ export function lerFiltros(sp: ParamsUrl): FiltrosListagem {
     semExterna: um(sp.semExterna) === "1",
     etiquetaAConfirmar: um(sp.etiqueta) === "1",
     situacao: lerFiltroSituacao(um(sp.situacao)),
+    medicaoFora: um(sp.medicao) === "fora",
     ordem: ORDENS_VALIDAS.includes(ordem) ? ordem : "nome",
     dir: um(sp.dir) === "desc" ? "desc" : "asc",
     ...lerPaginacao(sp),
@@ -68,6 +76,14 @@ export const WHERE_SEM_EXTERNA: Prisma.EquipamentoWhereInput = {
   AND: [{ tipo: { in: [...TIPOS_INTERNOS] } }, { ligadaAId: null }, vazio("externaMarca"), vazio("externaModelo"), vazio("externaNumeroSerie")],
 };
 
+/**
+ * DSH-02: medição fora da faixa esperada (app ou escritório) nos últimos `dias`. A mesma regra do indicador "Fora do
+ * esperado" do Painel (lib/dashboard/dados › medicoesForaDaFaixa), que conta os equipamentos e abre esta lista.
+ */
+export function whereMedicaoForaRecente(agora = new Date(), dias = DIAS_FORA_DA_FAIXA): Prisma.EquipamentoWhereInput {
+  return { checklistRespostas: { some: { foraDaFaixa: true, respondidoEm: { gte: new Date(agora.getTime() - dias * 86_400_000) } } } };
+}
+
 /** A24/A30 "Dados da etiqueta a confirmar": falta série, marca ou modelo, ou um dado da etiqueta alterado em campo a conferir */
 export const WHERE_ETIQUETA_A_CONFIRMAR: Prisma.EquipamentoWhereInput = {
   OR: [
@@ -76,11 +92,11 @@ export const WHERE_ETIQUETA_A_CONFIRMAR: Prisma.EquipamentoWhereInput = {
   ],
 };
 
-/** Filtro de garantia por data de fim (mesma regra de `situacaoGarantia`). */
-function whereGarantia(g: FiltrosListagem["garantia"]): Prisma.EquipamentoWhereInput | null {
+/** Filtro de garantia por data de fim (mesma regra de `situacaoGarantia`, com os dias de aviso da empresa). */
+function whereGarantia(g: FiltrosListagem["garantia"], avisoDias = DIAS_AVISO_GARANTIA): Prisma.EquipamentoWhereInput | null {
   if (!g) return null;
   const hoje = new Date();
-  const limite = new Date(hoje.getTime() + DIAS_AVISO_GARANTIA * 86_400_000);
+  const limite = new Date(hoje.getTime() + avisoDias * 86_400_000);
   if (g === "sem") return { garantiaAte: null };
   if (g === "vencida") return { garantiaAte: { lt: hoje } };
   if (g === "vencendo") return { garantiaAte: { gte: hoje, lte: limite } };
@@ -112,8 +128,9 @@ export function montarWhere(
   if (f.qr === "sem") and.push({ qrcode: { is: null } });
   if (f.semExterna) and.push(WHERE_SEM_EXTERNA);
   if (f.etiquetaAConfirmar) and.push(WHERE_ETIQUETA_A_CONFIRMAR);
+  if (f.medicaoFora) and.push(whereMedicaoForaRecente(new Date(), f.foraDaFaixaDias));
   if (!ignorar.garantia) {
-    const g = whereGarantia(f.garantia);
+    const g = whereGarantia(f.garantia, f.avisoGarantiaDias);
     if (g) and.push(g);
   }
 

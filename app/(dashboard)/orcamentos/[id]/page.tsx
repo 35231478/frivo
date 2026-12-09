@@ -15,6 +15,7 @@ import { AcoesEnvio } from "@/components/orcamento/acoes-envio";
 import { OpcoesDocumento } from "@/components/orcamento/opcoes-documento";
 import { motivoOpcoesTravadas } from "@/lib/orcamentos/documento-opcoes";
 import { ConverterContrato } from "@/components/orcamento/converter-contrato";
+import { GerarContrato } from "@/components/orcamento/gerar-contrato";
 import { GerarObra } from "@/components/orcamento/gerar-obra";
 import { obraDoOrcamentoNaTela } from "@/lib/projetos/obra-do-orcamento-server";
 import { ComprasSecao } from "@/components/compras/compras-secao";
@@ -104,6 +105,9 @@ export default async function OrcamentoDetalhePage({
   // Faturar gera medição e conta: só com o módulo Financeiro ligado (desligado, o histórico de faturas continua)
   const podeFaturar = pode(u.permissoes, "financeiro", "medicoes", u.role) && (await temModulo(empresaId, "financeiro"));
   const podeTrocarVendedor = pode(u.permissoes, "orcamentos", "trocarVendedor", u.role);
+  // OR-07: Gerar contrato no orçamento comum aprovado, sem contrato, com Contratos › Criar e o módulo ligado
+  const podeGerarContrato = orcamento.tipo === "COMUM" && orcamento.status === "APROVADO" && !orcamento.contratoGerado
+    && pode(u.permissoes, "contratos", "criar", u.role) && (await temModulo(empresaId, "contratos"));
   // P5: total, faturado, saldo e as faturas (parciais ou não) do orçamento — para quem fatura ou vê o financeiro
   const faturamento = orcamento.tipo === "COMUM" && (podeFaturar || pode(u.permissoes, "financeiro", "visualizar", u.role))
     ? await faturamentoDoOrcamento(orcamento.id, empresaId) : null;
@@ -252,10 +256,16 @@ export default async function OrcamentoDetalhePage({
           {!orcamento.contratoGerado && <ConverterContrato orcamentoId={orcamento.id} />}
         </>
       )}
-      {ehProposta && orcamento.contratoGerado && (
-        <Link href={`/contratos/${orcamento.contratoGerado.id}`}
+      {/* OR-07: o orçamento comum aprovado vira contrato, já preenchido (o vínculo aparece abaixo, como o da proposta) */}
+      {podeGerarContrato && (
+        <div className="card-padded" data-secao-gerar-contrato>
+          <GerarContrato orcamentoId={orcamento.id} />
+        </div>
+      )}
+      {orcamento.contratoGerado && (
+        <Link href={`/contratos/${orcamento.contratoGerado.id}`} data-contrato-do-orcamento={orcamento.contratoGerado.id}
           className="bg-primary-50 border-2 border-primary-300 text-primary-700 rounded-card px-5 py-3 flex items-center gap-2 text-sm font-semibold hover:bg-primary-100 transition-colors">
-          <FileSignature className="w-5 h-5 shrink-0" /> Convertida em contrato {orcamento.contratoGerado.numero}
+          <FileSignature className="w-5 h-5 shrink-0" /> {ehProposta ? "Convertida em contrato" : "Contrato gerado a partir deste orçamento:"} {orcamento.contratoGerado.numero}
           <ExternalLink className="w-3.5 h-3.5" />
         </Link>
       )}

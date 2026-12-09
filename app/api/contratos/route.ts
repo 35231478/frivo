@@ -7,6 +7,7 @@ import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { faltaPermissaoAutomacao } from "@/lib/contratos/automacao";
 import { contratoSchema } from "@/lib/validations";
+import { ErroOrcamentoDoContrato, orcamentoParaContrato, type ContratoDoOrcamento } from "@/lib/contratos/do-orcamento-server";
 import { contratoGeraFinanceiro, gerarPrevisaoContratoContasReceber } from "@/lib/financeiro-server";
 
 export async function GET(req: NextRequest) {
@@ -49,7 +50,16 @@ export async function POST(req: NextRequest) {
   // PR3-A/B: a automação do faturamento fatura sem ninguém olhar — pede Financeiro › Medições (+ Fiscal / Contas a receber)
   const faltaAutomacao = faltaPermissaoAutomacao(parsed.data, {}, session.user!);
   if (faltaAutomacao) return NextResponse.json({ erro: faltaAutomacao }, { status: 403 });
-  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, ...resto } = parsed.data;
+  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, origemOrcamentoId, ...resto } = parsed.data;
+  // OR-07: o contrato do orçamento aprovado (da empresa, no escopo, comum, aprovado, do mesmo cliente e ainda sem contrato)
+  let doOrcamento: ContratoDoOrcamento | null = null;
+  if (origemOrcamentoId) {
+    try { doOrcamento = await orcamentoParaContrato(empresaId, origemOrcamentoId, session.user!, resto.clienteId); }
+    catch (e) {
+      if (!(e instanceof ErroOrcamentoDoContrato)) throw e;
+      return e.campo ? erroNoCampo(e.campo, e.message, e.status) : NextResponse.json({ erro: e.message }, { status: e.status });
+    }
+  }
   // A recorrência de OS por local NÃO é mais gravada (anotação do dono, 30/11: a OS periódica vem do plano de
   // manutenção). O campo ainda é aceito (tela aberta antes da atualização) e ignorado; as linhas antigas ficam como estão.
   void _recorrenciaAntiga;
@@ -80,8 +90,10 @@ export async function POST(req: NextRequest) {
       tipoOsRecorrenciaId: tipoOsRecorrenciaId || null,
       tecnicoRecorrenciaId: tecnicoRecorrenciaId || null,
       artVencimento: artVencimento ? new Date(artVencimento) : null,
-      // COM-1.2: o vendedor do contrato criado à mão é quem o criou (travado; "Trocar vendedor" muda)
-      vendedorId: session.user!.id,
+      // COM-1.2: o vendedor do contrato criado à mão é quem o criou (travado; "Trocar vendedor" muda). OR-07: o do
+      // orçamento de origem, quando tem (sem vendedor no orçamento, quem cria)
+      vendedorId: doOrcamento?.vendedorId ?? session.user!.id,
+      origemOrcamentoId: doOrcamento?.orcamentoId ?? null,
       // PJ4.2 (item 17): a opção do material de campo vale a partir de agora
       materiaisCampoDesde: resto.materiaisCampo ? new Date() : null,
       unidades: {
