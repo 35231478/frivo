@@ -8,6 +8,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { faltaPermissaoAutomacao } from "@/lib/contratos/automacao";
 import { contratoSchema } from "@/lib/validations";
 import { materiaisCampoDesde } from "@/lib/contratos/materiais-campo";
+import { semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
 import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber, sincronizarPrevisoesDoContrato } from "@/lib/financeiro-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -91,7 +92,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const c = await tx.contrato.update({
       where: { id },
       data: {
-        ...resto,
+        // CT-08: renovação automática e alertas por contrato não existem; o gravado nessas colunas fica como está
+        ...semCamposSemRotina(resto),
         dataInicio: new Date(dataInicio),
         dataFim: dataFim ? new Date(dataFim) : null,
         valorMensal: valorMensal ?? null,

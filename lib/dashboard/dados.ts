@@ -19,7 +19,9 @@ import { resumoDasObras } from "@/lib/projetos/alertas-server";
 import { comparaNatural } from "@/lib/utils";
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
 import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
-import { condContratoAtivo, condContratoVencido } from "@/lib/contratos/vigencia";
+import { condContratoAtivo, condContratoVencendo, condContratoVencido } from "@/lib/contratos/vigencia";
+import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
+import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
 import { inicioAoVivo, type AtividadeAoVivo } from "@/lib/os/andamento-ao-vivo";
@@ -162,11 +164,12 @@ export async function dadosAgenda(empresaId: string, agora = new Date(), eo: Esc
 }
 
 export async function dadosComercial(empresaId: string, ver: { contratos: boolean; orcamentos: boolean }, agora = new Date(), ec: EscopoOrc = {}) {
-  const em60 = hojeDiaCivil(agora, 60); // dataFim é dia civil
-  // D14: ativos e vencidos pela regra única da lista de contratos (lib/contratos/vigencia)
+  // D14: ativos e vencidos pela regra única da lista de contratos (lib/contratos/vigencia); proposta 5.4: "vencendo"
+  // nos dias de aviso da empresa (os mesmos da lista e de Pendências)
+  const dias = ver.contratos ? await diasAvisoContratoDaEmpresa(empresaId) : CONTRATO_AVISO_DIAS_PADRAO;
   const [ativos, vencendo, vencidos, orcAbertos, orcEnviadosValor] = await Promise.all([
     ver.contratos ? prisma.contrato.count({ where: { empresaId, ...condContratoAtivo() } }) : null,
-    ver.contratos ? prisma.contrato.count({ where: { empresaId, status: "ATIVO", dataFim: { gte: hojeDiaCivil(agora), lte: em60 } } }) : null,
+    ver.contratos ? prisma.contrato.count({ where: { empresaId, ...condContratoVencendo(dias, agora) } }) : null,
     ver.contratos ? prisma.contrato.count({ where: { empresaId, ...condContratoVencido(agora) } }) : null,
     ver.orcamentos ? prisma.orcamento.count({ where: comEscopo({ empresaId, status: { in: ["RASCUNHO", "ENVIADO"] } } as EscopoOrc, ec) }) : null,
     ver.orcamentos ? prisma.orcamento.aggregate({ where: comEscopo({ empresaId, status: "ENVIADO" } as EscopoOrc, ec), _sum: { totalGeral: true }, _count: { _all: true } }) : null,
@@ -174,6 +177,7 @@ export async function dadosComercial(empresaId: string, ver: { contratos: boolea
   return {
     contratosAtivos: ativos,
     contratosVencendo: vencendo,
+    contratoAvisoDias: dias,
     contratosVencidos: vencidos,
     orcamentosAbertos: orcAbertos,
     orcamentosEnviados: orcEnviadosValor ? { quantidade: orcEnviadosValor._count._all, valor: num(orcEnviadosValor._sum.totalGeral) } : null,

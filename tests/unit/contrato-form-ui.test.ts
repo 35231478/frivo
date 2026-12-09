@@ -667,7 +667,8 @@ describe("troca de status (visualização): cancelar pede Contratos › Excluir;
 
   it("sem Contratos › Excluir, a opção Cancelado não aparece (as outras sim)", async () => {
     await montarStatus(false);
-    expect(await opcoesStatus()).toEqual(["Ativo (atual)", "Suspenso", "Em renovação", "Encerrado"]);
+    // CT-07: "Aguardando assinatura" passou a ser um status de verdade, no menu
+    expect(await opcoesStatus()).toEqual(["Ativo (atual)", "Aguardando assinatura", "Suspenso", "Em renovação", "Encerrado"]);
   });
 
   it("sem Contratos › editar: só a pílula, sem menu", async () => {
@@ -680,7 +681,7 @@ describe("troca de status (visualização): cancelar pede Contratos › Excluir;
     rotas["GET /api/contratos/ct1/impacto?status=CANCELADO"] = { bloqueio: null, avisos: ["Cancela 1 OS agendada que ainda não começou (OS-7): sai da agenda.", "Cancela 6 previsões de cobrança em aberto (R$ 6.000,00): o que já foi faturado ou recebido não muda."] };
     rotas["PATCH /api/contratos/ct1/status"] = { ok: true, status: "CANCELADO", historico: { id: "h1", statusAnterior: "ATIVO", statusNovo: "CANCELADO", motivo: "Distrato", createdAt: "2026-11-27T12:00:00Z", usuario: { id: "u1", nome: "Ana" } } };
     await montarStatus(true);
-    expect(await opcoesStatus()).toEqual(["Ativo (atual)", "Suspenso", "Em renovação", "Encerrado", "Cancelado"]);
+    expect(await opcoesStatus()).toEqual(["Ativo (atual)", "Aguardando assinatura", "Suspenso", "Em renovação", "Encerrado", "Cancelado"]);
     await clicar(opcoesMenu().find((b) => b.textContent?.startsWith("Cancelado"))!);
     expect(chamadas.map((c) => `${c.metodo} ${c.url}`)).toContain("GET /api/contratos/ct1/impacto?status=CANCELADO");
     expect([...modal()!.querySelectorAll("[data-avisos] li")].map((l) => sp(l.textContent!))).toEqual([

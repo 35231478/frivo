@@ -11,6 +11,7 @@ import { whereClientes, whereContratos, whereOrcamentos } from "@/lib/listas/fil
 import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
+import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { prazoEfetivo } from "@/lib/os/prazo-execucao";
 import { MAX_SELECAO, type AcaoItem, type Entidade } from "@/lib/acoes-massa/acoes";
 import { idsCadastro, linhasCadastro, rotulosCadastro } from "@/lib/cadastros/servidor";
@@ -139,7 +140,9 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       return pegar(prisma.orcamento.findMany({ where, select: { id: true }, orderBy: { criadoEm: "desc" }, take }), prisma.orcamento.count({ where }));
     }
     case "contratos": {
-      const where = whereContratos(empresaId, sp);
+      // "Vencendo" usa os dias de aviso da empresa, como a lista
+      const dias = sp.status === "VENCENDO" ? await diasAvisoContratoDaEmpresa(empresaId) : undefined;
+      const where = whereContratos(empresaId, sp, new Date(), dias);
       return pegar(prisma.contrato.findMany({ where, select: { id: true }, take }), prisma.contrato.count({ where }));
     }
     case "veiculos": {

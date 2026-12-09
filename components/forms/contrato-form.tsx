@@ -25,15 +25,15 @@ import { PilulaStatusContrato, type HistoricoStatusItem } from "@/components/con
 import { HistoricoReajustes, HistoricoStatusContrato, ProximoReajuste, type ReajusteItem } from "@/components/contratos/historico-contrato";
 import { ContratoDocumentos } from "@/components/forms/contrato-documentos";
 import {
-  LABELS_PERIODICIDADE, LABELS_TIPO_CONTRATO, LABELS_STATUS_CONTRATO, STATUS_CONTRATO_FORM,
+  LABELS_PERIODICIDADE, LABELS_TIPO_CONTRATO, LABELS_STATUS_CONTRATO,
   LABELS_AJUSTE_FIM_SEMANA, LABELS_TIPO_VENCIMENTO, LABELS_INDICE_REAJUSTE, LABELS_MES,
   formatarMoeda, cn,
 } from "@/lib/utils";
 import type { Contrato, Tecnico, Unidade } from "@prisma/client";
 import type { SemDecimal } from "@/lib/decimal";
 import {
-  FileText, ClipboardList, HardHat, MapPin, TrendingUp, BellRing, Settings2,
-  Paperclip, Repeat, StickyNote, Building2, FileCheck, Wand2, DollarSign,
+  FileText, ClipboardList, HardHat, MapPin, TrendingUp, Settings2,
+  Paperclip, StickyNote, Building2, FileCheck, Wand2, DollarSign,
   Plus, CalendarDays, ChevronDown, History, Trash2, SlidersHorizontal, Timer,
   CalendarClock,
 } from "lucide-react";
@@ -50,7 +50,8 @@ import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentaca
 import { PERIODICIDADES_COBRANCA, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import Link from "next/link";
 import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO, ROTULO_MODO, ROTULO_SEM_MODO, modoPadraoDoContrato, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
-import { CONTRATO_OPCOES_ATIVAS } from "@/lib/contratos/opcoes-sem-rotina";
+import { CONTRATO_OPCOES_ATIVAS, semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
+import { STATUS_CONTRATO_NOVO } from "@/lib/contratos/vigencia";
 
 // Endereço novo no contrato: campos do cadastro rápido de unidade + bairro/complemento (o painel antigo os tinha)
 const CAMPOS_UNIDADE_CONTRATO: CampoRapido[] = [
@@ -128,7 +129,7 @@ const CAMPO_ABA: Record<string, AbaContrato> = {
   descricaoServicos: "escopo", unidadeIds: "escopo", prazosAtendimento: "escopo",
   artNumero: "rt", artVencimento: "rt", artId: "rt", responsavelTecnicoId: "rt",
   reajusteIndice: "gestao", reajustePercentual: "gestao", reajusteMesAniversario: "gestao", reajusteNotificarDias: "gestao",
-  alertaDias: "gestao", renovacaoMeses: "gestao", notificarClienteDias: "gestao", observacoes: "gestao",
+  observacoes: "gestao",
 };
 /** Campos que ficam em "Mais opções" (a seção abre sozinha se um deles tiver erro) */
 const CAMPOS_MAIS_OPCOES = ["tipo", "ajusteFinsDeSemana", "nfseReferencia"];
@@ -248,14 +249,7 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
           reajusteMesAniversario: initialData.reajusteMesAniversario ?? undefined,
           reajusteNotificar: initialData.reajusteNotificar ?? false,
           reajusteNotificarDias: initialData.reajusteNotificarDias ?? undefined,
-          // Alertas
-          // D15: com o campo fora da tela, o valor gravado volta como está (vazio continua vazio)
-          alertaDias: initialData.alertaDias ?? (CONTRATO_OPCOES_ATIVAS.alertas ? 30 : null),
-          renovacaoAutomatica: initialData.renovacaoAutomatica ?? false,
-          renovacaoMeses: initialData.renovacaoMeses ?? undefined,
-          notificarClienteRenovacao: initialData.notificarClienteRenovacao ?? false,
-          notificarClienteDias: initialData.notificarClienteDias ?? undefined,
-          alertaEmailCliente: initialData.alertaEmailCliente ?? false,
+          // CT-08: renovação automática e alertas por contrato saíram do formulário; a gravação não mexe nessas colunas
         }
       : {
           clienteId: clienteIdParam || undefined,
@@ -283,10 +277,6 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
           exibirRTPDF: false,
           reajusteAtivo: false,
           reajusteNotificar: false,
-          alertaDias: 30,
-          renovacaoAutomatica: false,
-          notificarClienteRenovacao: false,
-          alertaEmailCliente: false,
         },
   });
   // ERRO NO CAMPO: os erros do zod + os da tela/servidor no mesmo lugar; o 1º erro abre a aba (e o "Mais opções") e recebe o foco
@@ -297,8 +287,6 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
 
   const reajusteAtivo = watch("reajusteAtivo");
   const reajusteIndiceVal = watch("reajusteIndice");
-  const renovacaoAtiva = watch("renovacaoAutomatica");
-  const notificarRenov = watch("notificarClienteRenovacao");
   const reajusteNotificarVal = watch("reajusteNotificar");
   const reajustePercentualVal = watch("reajustePercentual");
   const reajusteMesVal = watch("reajusteMesAniversario");
@@ -431,7 +419,8 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
       } catch (e) { erros.validar({ unidadeIds: e instanceof Error ? e.message : "Não foi possível cadastrar o local do cliente." }); return; }
     }
     const payload: any = {
-      ...data,
+      // CT-08: os padrões do schema (renovação automática e alertas) não vão; a rota também os ignora
+      ...semCamposSemRotina(data),
       unidadeIds,
       // Valor total calculado automaticamente (valor mensal × meses de vigência)
       valorTotal: valorTotalCalc ?? undefined,
@@ -614,14 +603,15 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
             </FormField>
           </FormGrid>
           <FormGrid cols={3}>
-            <FormField label="Status" required name="status" hint={isEditing ? "Mude o status na visualização do contrato" : undefined}>
+            <FormField label="Status" required name="status"
+              hint={isEditing ? "Mude o status na visualização do contrato" : statusVal === "AGUARDANDO_ASSINATURA" ? "As cobranças começam quando o contrato for ativado" : undefined}>
               {isEditing ? (
                 <div className="flex h-10 items-center">
                   <PilulaStatusContrato status={statusVal} />
                 </div>
               ) : (
                 <Select {...register("status")}>
-                  {STATUS_CONTRATO_FORM.map((v) => (<option key={v} value={v}>{LABELS_STATUS_CONTRATO[v]}</option>))}
+                  {STATUS_CONTRATO_NOVO.map((v) => (<option key={v} value={v}>{LABELS_STATUS_CONTRATO[v]}</option>))}
                 </Select>
               )}
             </FormField>
@@ -1067,49 +1057,8 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
           {isEditing && !!initialData?.reajustes?.length && <div className="mt-3"><HistoricoReajustes reajustes={initialData.reajustes} /></div>}
         </FormSection>
 
-        {/* D15: alertas e renovação ainda sem rotina; fora da tela até existirem (lib/contratos/opcoes-sem-rotina) */}
-        {CONTRATO_OPCOES_ATIVAS.alertas && (
-        <FormSection title="Alertas de vencimento" icon={<BellRing className="w-3.5 h-3.5" />}>
-          <FormGrid>
-            <FormField label="Alertar antes do vencimento" hint="Gera notificação no sistema">
-              <div className="flex items-center gap-2">
-                <Input {...register("alertaDias")} type="number" min={0} placeholder="30" className="w-28" />
-                <span className="text-sm text-ink-muted">dias antes</span>
-              </div>
-            </FormField>
-          </FormGrid>
-          <div className="border-t border-surface-linha pt-1 divide-y divide-surface-linha">
-            <ToggleSwitch label="Enviar alerta de vencimento por e-mail ao cliente" description="" checked={!!watch("alertaEmailCliente")} onChange={(v) => setValue("alertaEmailCliente", v)} />
-          </div>
-        </FormSection>
-        )}
-
-        {CONTRATO_OPCOES_ATIVAS.renovacao && (
-        <FormSection title="Renovação automática" icon={<Repeat className="w-3.5 h-3.5" />}>
-          <ToggleSwitch
-            label="Renovação automática"
-            description="Renova o contrato automaticamente ao fim da vigência."
-            checked={!!renovacaoAtiva}
-            onChange={(v) => setValue("renovacaoAutomatica", v)}
-          />
-          {renovacaoAtiva && (
-            <div className="space-y-4 border-l-2 border-surface-border pl-4 mt-2">
-              <FormField label="Renovar por (meses)">
-                <Input {...register("renovacaoMeses")} type="number" min={1} placeholder="12" className="w-40" />
-              </FormField>
-              <div className="border-t border-surface-linha pt-1 divide-y divide-surface-linha">
-                <ToggleSwitch label="Notificar cliente sobre renovação" description="" checked={!!notificarRenov} onChange={(v) => setValue("notificarClienteRenovacao", v)} />
-              </div>
-              {notificarRenov && (
-                <FormField label="Dias de antecedência">
-                  <Input {...register("notificarClienteDias")} type="number" min={0} placeholder="30" className="w-40" />
-                </FormField>
-              )}
-            </div>
-          )}
-        </FormSection>
-        )}
-
+        {/* CT-08: renovação automática e alertas por contrato não existem. O aviso do fim da vigência é o da empresa
+            (Configurações) e a renovação é o botão Renovar da visualização (lib/contratos/renovacao) */}
         <FormSection title="Observações" icon={<StickyNote className="w-3.5 h-3.5" />}>
           <FormField label="Cláusulas especiais, restrições, acordos adicionais">
             <Textarea {...register("observacoes")} placeholder="Informações adicionais…" rows={5} />
