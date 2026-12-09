@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Prints do rascunho (docs/nova-receita/rascunho/index.html) em 1366 e 390.
- *   node docs/nova-receita/rascunho/prints.mjs
- * Só precisa do Playwright com o Chromium. Grava em docs/nova-receita/prints/rascunho-*.png.
+ * Prints do rascunho (docs/contas-receber/rascunho/index.html) em 1366 e 390.
+ *   node docs/contas-receber/rascunho/prints.mjs
+ * Só precisa do Playwright com o Chromium. Grava em docs/contas-receber/prints/rascunho-*.png.
  */
 import { createRequire } from "node:module";
 import { execSync } from "node:child_process";
