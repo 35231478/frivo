@@ -135,14 +135,50 @@ describe.skipIf(!URL_PG)("Webhook do Inter: registro automático ao gerar a URL 
     expect(inter.configurar).not.toHaveBeenCalled();
   });
 
-  it("salvar a configuração SEM regerar não registra nada no Inter nem devolve URL", async () => {
+  it("trocar Sandbox por Produção REGISTRA de novo no banco, com a URL do segredo já salvo, sem devolver a URL", async () => {
     await configurarIntegracao({ ativo: true });
-    await chamar("PUT", { regerarWebhook: true }); // garante que já existe segredo
+    inter.configurar.mockResolvedValueOnce(undefined);
+    const gerada = await chamar("PUT", { regerarWebhook: true });
+    inter.configurar.mockReset();
+    inter.configurar.mockResolvedValueOnce(undefined);
+
+    const r = await chamar("PUT", { ativo: true, ambiente: "PRODUCAO", clientId: "cid-teste", contaCorrente: "12345678" });
+    expect(r.status).toBe(200);
+    expect(r.json.webhookUrl).toBeUndefined(); // o segredo não volta
+    expect([r.json.registradoNoInter, r.json.registroPendente]).toEqual([true, null]);
+    expect(inter.configurar).toHaveBeenCalledExactlyOnceWith("e1", gerada.json.webhookUrl);
+    const reg = await prisma.integracaoInter.findUnique({ where: { empresaId: "e1" } });
+    expect(reg.ambiente).toBe("PRODUCAO");
+  });
+
+  it("ligar a integração e trocar a credencial também registram; a recusa fica no cartão com a causa", async () => {
+    await configurarIntegracao({ ativo: false });
+    await chamar("PUT", { regerarWebhook: true }); // segredo existe; desligada não chama o banco
     inter.configurar.mockReset();
 
-    const r = await chamar("PUT", { ativo: true });
-    expect(r.status).toBe(200);
-    expect(r.json.webhookUrl).toBeUndefined();
+    inter.configurar.mockResolvedValueOnce(undefined);
+    const ligou = await chamar("PUT", { ativo: true });
+    expect(ligou.json.registradoNoInter).toBe(true);
+
+    inter.configurar.mockRejectedValueOnce(new Error("O banco recusou o certificado"));
+    const trocou = await chamar("PUT", { clientSecret: "outro-secret" });
+    expect(trocou.json.registradoNoInter).toBe(false);
+    expect(trocou.json.registroPendente).toContain("recusou o certificado");
+    const reg = await prisma.integracaoInter.findUnique({ where: { empresaId: "e1" } });
+    expect(reg.ultimoErro).toContain("Aviso de pagamento não registrado no banco");
+    expect(inter.configurar).toHaveBeenCalledTimes(2);
+  });
+
+  it("desligar ou gravar só a conta bancária/Pix NÃO chama o banco", async () => {
+    await configurarIntegracao({ ativo: true });
+    await chamar("PUT", { regerarWebhook: true });
+    inter.configurar.mockReset();
+
+    const desligou = await chamar("PUT", { ativo: false });
+    expect(desligou.json).toEqual({ ok: true });
+    await configurarIntegracao({ ativo: true });
+    const pix = await chamar("PUT", { pixChave: "chave@x.com" });
+    expect(pix.json).toEqual({ ok: true });
     expect(inter.configurar).not.toHaveBeenCalled();
   });
 

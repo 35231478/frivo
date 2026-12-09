@@ -117,7 +117,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   "perfis-acesso": "Perfis de acesso",
   usuarios: "Usuários",
   integracoes: "Integrações",
-  inter: "Banco Inter",
+  inter: "Integração bancária",
   "leads-site": "Leads do site",
   "documentos-empresa": "Documentos da empresa",
   licitacoes: "Licitações",

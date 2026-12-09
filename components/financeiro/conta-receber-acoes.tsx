@@ -141,6 +141,11 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes }: {
     setBaixando(true);
     try { await abrirPdfBoleto(conta.id); } finally { setBaixando(false); }
   }
+  /** Direto do menu: o pagamento que o aviso automático não trouxe dá baixa aqui */
+  async function conferirNoBanco() {
+    setBaixando(true);
+    try { if (await conferirBoletoNoBanco(conta.id)) router.refresh(); } finally { setBaixando(false); }
+  }
 
   return (
     <>
@@ -164,6 +169,7 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes }: {
               {(!quitada || boletoEmitido) && (
                 <ItemMenu icone={FileText} onClick={() => { f(); abrirBoleto(); }} id="boleto">{boletoEmitido ? "Boleto (linha digitável)" : "Emitir boleto"}</ItemMenu>
               )}
+              {boletoEmitido && <ItemMenu icone={RefreshCw} onClick={() => { f(); conferirNoBanco(); }} id="boleto-conferir">Conferir boleto no banco</ItemMenu>}
               {boletoEmitido && <ItemMenu icone={Download} onClick={() => { f(); baixarPdfBoleto(); }} id="boleto-pdf">Baixar boleto (PDF)</ItemMenu>}
               {!quitada && conta.whatsapp && <ItemMenu icone={MessageSquare} onClick={() => { f(); setModal("whatsapp"); }} id="cobrar-whatsapp">Enviar cobrança por WhatsApp</ItemMenu>}
               {!quitada && conta.email && <ItemMenu icone={Mail} onClick={() => { f(); setModal("email"); }} id="cobrar-email">Enviar cobrança por e-mail</ItemMenu>}
@@ -249,6 +255,20 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes }: {
       </Modal>
     </>
   );
+}
+
+/**
+ * Confere o boleto no banco (situação, baixa do pagamento e códigos que faltavam) e diz o resultado num aviso.
+ * Uma só para o menu da conta, a janela do boleto e a gaveta de detalhes. Devolve se a conta mudou.
+ */
+export async function conferirBoletoNoBanco(id: string): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/contas-receber/${id}/boleto/situacao`, { method: "POST" });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(d.erro ?? "Não foi possível consultar o banco.", "erro"); return false; }
+    toast(TEXTO_CONFERENCIA[d.conferencia as keyof typeof TEXTO_CONFERENCIA] ?? `Situação no banco: ${d.situacaoBanco ?? "sem informação"}.`, d.conferencia === "PAGO" ? "sucesso" : "info");
+    return !!d.mudou;
+  } catch { toast("Sem conexão. Tente novamente.", "erro"); return false; }
 }
 
 /** Abre o PDF do boleto (vem do Banco Inter pelo nosso servidor). */
@@ -905,17 +925,11 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
       onAlterado();
     } catch { setErroVenc("Sem conexão. Tente novamente."); } finally { setAlterando(false); }
   }
-  const linha = boleto.linhaDigitavel ?? boleto.codigoBarras ?? "Ainda em emissão no banco. Use Conferir no banco.";
+  const linha = boleto.linhaDigitavel ?? boleto.codigoBarras ?? "Ainda em emissão no banco. Use Conferir boleto no banco.";
 
   async function conferir() {
     setConferindo(true);
-    try {
-      const res = await fetch(`/api/contas-receber/${conta.id}/boleto/situacao`, { method: "POST" });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível consultar o banco.", "erro"); return; }
-      toast(TEXTO_CONFERENCIA[d.conferencia as keyof typeof TEXTO_CONFERENCIA] ?? `Situação no banco: ${d.situacaoBanco ?? "sem informação"}.`, d.conferencia === "PAGO" ? "sucesso" : "info");
-      if (d.mudou) onAlterado();
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setConferindo(false); }
+    try { if (await conferirBoletoNoBanco(conta.id)) onAlterado(); } finally { setConferindo(false); }
   }
 
   async function baixarPdf() {
@@ -978,7 +992,7 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
       )}
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" loading={baixando} onClick={baixarPdf}><Download className="w-4 h-4" /> Baixar PDF</Button>
-        <Button variant="secondary" loading={conferindo} onClick={conferir} data-conferir-boleto><RefreshCw className="w-4 h-4" /> Conferir no banco</Button>
+        <Button variant="secondary" loading={conferindo} onClick={conferir} data-conferir-boleto><RefreshCw className="w-4 h-4" /> Conferir boleto no banco</Button>
         {conta.whatsapp && <Button variant="secondary" onClick={() => window.open(whatsappLink(conta.whatsapp, msgBoleto), "_blank")}><MessageCircle className="w-4 h-4" /> WhatsApp</Button>}
         {conta.email && <Button variant="secondary" loading={enviando} onClick={enviarEmail} data-enviar-boleto><Mail className="w-4 h-4" /> E-mail</Button>}
         {conta.boletoStatus === "EMITIDO" && novoVenc === null && (
