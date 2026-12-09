@@ -95,6 +95,9 @@ export interface EscopoDoSino {
   /** Boletos A5: certificado da integração bancária vencendo ou vencido — quem configura o banco (Configurações ›
    * gerenciar) e quem emite boleto (Financeiro › Contas a receber); só no painel */
   certificadoBanco: boolean;
+  /** Anotação do Edione: equipamento com dado alterado em campo pelo técnico, a conferir — quem confere o cadastro
+   * (Equipamentos › Editar, a mesma de Conferir cadastro), nunca o técnico; só no painel */
+  cadastrosAConferir: boolean;
 }
 
 export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): EscopoDoSino {
@@ -140,5 +143,6 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     relatorioSemContato: daEmpresa && p("ordens", "enviarRelatorio"),
     avisosChegada: daEmpresa && verOrdens,
     certificadoBanco: daEmpresa && (p("configuracoes", "gerenciar") || p("financeiro", "contasReceber")),
+    cadastrosAConferir: daEmpresa && role !== "TECNICO" && p("equipamentos", "editar"),
   };
 }

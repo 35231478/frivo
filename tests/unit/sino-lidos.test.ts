@@ -86,6 +86,7 @@ describe("os avisos do número", () => {
       whatsappSemResposta: "whatsappSemResposta", whatsappSemOs: "whatsappSemOs",
       osSemTecnico: "osSemTecnico", osAtrasadas: "atendimentosAtraso", atividadesEsquecidas: "atividadesEsquecidas", impedimentosAbertos: "impedimentosAbertos", visitasNaoConcluidas: "visitasNaoConcluidas", comentariosCampo: "comentariosCampo",
       ocorrenciasComigo: "ocorrenciasComigo", // A34
+      documentosVencendo: "documentosVencendo", // PR 6: o mesmo aviso do número do sino
       pmocsVencendo: "pmocsVencendo", ocorrenciasNovas: "ocorrenciasNovas", obrasAtrasadas: null, medicoesAEmitir: null, medicoesAguardando: null,
       // Projetos O-3 (PR C): os avisos de custo ficam fora do número
       osObraSemMaterial: null, notasSemObra: null, obrasCustoAcima: null,
@@ -114,6 +115,8 @@ describe("os avisos do número", () => {
       avisosChegada: null,
       // Boletos A5: o certificado do banco fica no painel, fora do número
       certificadoBancoVencido: null, certificadoBancoVencendo: null,
+      // Anotação do Edione: o cadastro de equipamento a conferir fica no painel, fora do número
+      cadastrosAConferir: null,
     });
   });
 });

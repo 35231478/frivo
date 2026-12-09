@@ -45,27 +45,28 @@ afterEach(async () => { await act(async () => root?.unmount()); caixa?.remove();
 /* ───────────────────────── 1. central da OS ───────────────────────── */
 
 describe("1. central da OS: o layout pela largura disponível", () => {
-  it("o painel de Atividades só vai para o lado com 68rem disponíveis; os pares do Resumo, com 40rem na coluna", () => {
+  it("a ficha só vai para o lado com 56rem disponíveis (sobram ≥ 576 px para o atendimento); abaixo, uma coluna", () => {
     const css = fonte("app/globals.css");
     expect(css).toContain(".os-central { container: os-central / inline-size; }");
-    expect(css).toMatch(/@container os-central \(min-width: 68rem\) \{\s*\.os-colunas \{ display: grid; grid-template-columns: minmax\(0, 1fr\) 24rem;/);
-    expect(css).toContain(".os-abas { container: os-abas / inline-size; }");
-    expect(css).toMatch(/@container os-abas \(min-width: 40rem\) \{\s*\.os-pares \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+    expect(css).toMatch(/@container os-central \(min-width: 56rem\) \{\s*\.os-colunas \{\s*display: grid; grid-template-columns: minmax\(0, 1fr\) 20rem;/);
+    expect(css).toContain('grid-template-areas: "atendimento ficha" "secoes ficha";');
+    // os pares de cartões do Resumo saíram com o Resumo
+    expect(css).not.toContain(".os-pares");
   });
 
-  it("a central usa as classes de container — e não decide mais pela tela (xl:/md:)", () => {
+  it("a ficha usa as classes de container — e não decide pela tela (xl:/md:)", () => {
     const detalhe = fonte("components/os/os-detalhe.tsx");
     expect(detalhe).toContain('<div className="os-central">');
     expect(detalhe).toContain('<div className="os-colunas" data-colunas-os>');
-    expect(detalhe).toContain('className="os-abas bg-white');
+    expect(detalhe).toContain('className="os-col-atendimento ');
+    expect(detalhe).toContain('className="os-col-ficha ');
+    expect(detalhe).toContain('className="os-col-secoes ');
     expect(detalhe).not.toMatch(/xl:grid-cols-\[minmax\(0,1fr\)_24rem\]/);
-    const resumo = fonte("components/os/central/resumo-os.tsx");
-    expect(resumo.match(/className="os-pares"/g)?.length).toBe(2);
-    expect(resumo).not.toContain("md:grid-cols-2");
+    expect(detalhe).not.toContain("md:grid-cols-2");
   });
 
   it("o título do painel e o resumo em duas linhas (não quebram no meio); o nome da empresa na trilha não quebra", () => {
-    const painel = fonte("components/os/central/painel-atividades.tsx");
+    const painel = fonte("components/os/ficha/atendimento.tsx");
     expect(painel).toContain('<p className="text-xs font-medium text-ink-muted mt-0.5 truncate" data-resumo-painel>{resumo.texto}</p>');
     expect(fonte("components/layout/header.tsx")).toContain("whitespace-nowrap truncate max-w-[14rem] shrink-0\" data-trilha-empresa");
   });
@@ -200,7 +201,7 @@ const HISTORICO = [
 
 describe("5. histórico da OS: o resumo do gestor e a auditoria sob demanda", () => {
   it("por padrão, o resumo: linhas agrupadas, sem código de status", async () => {
-    const { HistoricoOs } = await import("@/components/os/central/resumo-os");
+    const { HistoricoOs } = await import("@/components/os/ficha/historico-os");
     await montar(createElement(HistoricoOs, { historico: HISTORICO }));
     const linhas = $$("[data-historico-item]");
     expect(linhas.length).toBe(6);
@@ -213,7 +214,7 @@ describe("5. histórico da OS: o resumo do gestor e a auditoria sob demanda", ()
   });
 
   it("uma linha agrupada abre os registros dela — com a hora e o texto gravado", async () => {
-    const { HistoricoOs } = await import("@/components/os/central/resumo-os");
+    const { HistoricoOs } = await import("@/components/os/ficha/historico-os");
     await montar(createElement(HistoricoOs, { historico: HISTORICO }));
     const fotos = $$("[data-historico-item]").find((l) => txt(l).includes("5 fotos adicionadas"))!;
     const abrir = fotos.querySelector("[data-historico-abrir]") as HTMLButtonElement;
@@ -224,7 +225,7 @@ describe("5. histórico da OS: o resumo do gestor e a auditoria sob demanda", ()
   });
 
   it("\"Registro completo\" mostra cada evento como foi gravado (a auditoria inteira)", async () => {
-    const { HistoricoOs } = await import("@/components/os/central/resumo-os");
+    const { HistoricoOs } = await import("@/components/os/ficha/historico-os");
     await montar(createElement(HistoricoOs, { historico: HISTORICO }));
     await act(async () => { $('[data-modo-historico="registro"]')!.click(); });
     expect($("[data-historico]")!.getAttribute("data-historico")).toBe("registro");
@@ -235,7 +236,7 @@ describe("5. histórico da OS: o resumo do gestor e a auditoria sob demanda", ()
   });
 
   it("sem registro: \"Nenhum registro.\"", async () => {
-    const { HistoricoOs } = await import("@/components/os/central/resumo-os");
+    const { HistoricoOs } = await import("@/components/os/ficha/historico-os");
     await montar(createElement(HistoricoOs, { historico: [] }));
     expect(txt(caixa)).toBe("Nenhum registro.");
   });

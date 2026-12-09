@@ -1,10 +1,12 @@
 /** O ícone e a cor de cada pendência (lib/alertas/pendencias): o mesmo no painel e no sino. */
-import { FileBadge, BellOff, CalendarClock, PauseCircle, FileSignature, HandCoins, MessageCircle, MessageSquareReply, PackageMinus, Receipt, ShieldAlert, Timer, UserX, Wallet, type LucideIcon, Building2, FileText, FileCheck } from "lucide-react";
+import { FileBadge, BellOff, CalendarClock, PauseCircle, FileSignature, HandCoins, MessageCircle, MessageSquareReply, PackageMinus, Receipt, ShieldAlert, Timer, UserX, Wallet, type LucideIcon, Building2, FileText, ClipboardCheck, FileCheck, Truck } from "lucide-react";
 import type { IconePendencia, TomPendencia } from "@/lib/alertas/pendencias";
 
 export const ICONE_PENDENCIA: Record<IconePendencia, LucideIcon> = {
   art: FileBadge, semTecnico: UserX, atrasada: Timer, esquecida: Timer, impedimento: PauseCircle, comentario: MessageSquareReply, pmoc: ShieldAlert,
-  orcamento: CalendarClock, despesa: Receipt, pagar: Wallet, receber: HandCoins, estoque: PackageMinus, pedidoCliente: FileSignature, semNotificacao: BellOff, obra: Building2, whatsapp: MessageCircle, relatorio: FileText, documento: FileCheck,
+  orcamento: CalendarClock, despesa: Receipt, pagar: Wallet, receber: HandCoins, estoque: PackageMinus, pedidoCliente: FileSignature, semNotificacao: BellOff, obra: Building2, whatsapp: MessageCircle, relatorio: FileText, documento: FileCheck, veiculo: Truck,
+  // o mesmo ícone de Conferir cadastro no menu
+  equipamento: ClipboardCheck,
 };
 
 /** A cor do ícone pelo tom (tokens da identidade) */
