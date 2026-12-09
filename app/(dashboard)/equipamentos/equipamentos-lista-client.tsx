@@ -19,6 +19,7 @@ import { TipoIcone } from "@/components/equipamentos/tipo-equipamento";
 import { GarantiaSelo, SituacaoSelo, StatusSelo } from "@/components/equipamentos/selos";
 import type { FiltrosListagem, OrdemListagem } from "@/lib/equipamento-listagem";
 import { FILTROS_SITUACAO, ROTULO_FILTRO_SITUACAO } from "@/lib/equipamento/situacao-filtro";
+import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
 import type { SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, ChipResumo, MultiSelect, Paginacao, SelectFiltro } from "@/components/listagem/listagem-ui";
@@ -83,7 +84,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
   const { visao, trocarVisao, busca, setBusca, navegar, limpar, pendente } = useListagemUrl({ chave: "equipamentos", qAtual: f.q });
   const roteador = useRouter();
   const sugerir = useMemo(() => sugerirPorUrl("/api/listas/sugestoes?lista=equipamentos"), []);
-  const [maisAberto, setMaisAberto] = useState(!!(f.qr || f.fluido));
+  const [maisAberto, setMaisAberto] = useState(!!(f.qr || f.fluido || f.medicaoFora));
   const [filtrosMobile, setFiltrosMobile] = useState(false);
 
   function ordenar(k: OrdemListagem) {
@@ -91,7 +92,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
     navegar({ ordem: k === "nome" ? null : k, dir: dir === "asc" ? null : "desc" });
   }
 
-  const filtrosAtivos = [f.q, f.cliente, f.unidade, f.setor, f.tipos.length, f.status !== "ativo", f.garantia, f.qr, f.fluido, f.semExterna || f.etiquetaAConfirmar, f.situacao].filter(Boolean).length;
+  const filtrosAtivos = [f.q, f.cliente, f.unidade, f.setor, f.tipos.length, f.status !== "ativo", f.garantia, f.qr, f.fluido, f.semExterna || f.etiquetaAConfirmar, f.situacao, f.medicaoFora].filter(Boolean).length;
   const clienteSel = opcoes.clientes.find((c) => c.value === f.cliente);
   const unidadeSel = opcoes.unidades.find((u) => u.value === f.unidade);
 
@@ -245,6 +246,11 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
               <SelectFiltro
                 valor={f.fluido} onChange={(v) => navegar({ fluido: v || null })}
                 vazio="Fluido: todos" opcoes={opcoes.fluidos.map((x) => ({ value: x, label: x }))}
+              />
+              {/* DSH-02: o destino do indicador "Fora do esperado" do Painel (o mesmo número) */}
+              <SelectFiltro
+                valor={f.medicaoFora ? "fora" : ""} onChange={(v) => navegar({ medicao: v || null })}
+                vazio="Medição: todas" opcoes={[{ value: "fora", label: `Fora do esperado (${DIAS_FORA_DA_FAIXA} dias)` }]}
               />
             </>
           )}

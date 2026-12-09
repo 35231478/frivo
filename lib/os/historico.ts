@@ -11,7 +11,7 @@
  *  - TRADUZ os códigos de status para as palavras da tela;
  *  - GUARDA os registros originais de cada linha (`itens`), para o detalhe sob demanda e a auditoria.
  *
- * Função pura: a tela (components/os/central/resumo-os) só desenha.
+ * Função pura: a tela (components/os/ficha/historico-os) só desenha.
  */
 import { ROTULO_ESTAGIO, type EstagioOs } from "@/lib/os/status";
 

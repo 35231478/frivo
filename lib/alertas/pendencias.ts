@@ -27,7 +27,7 @@ export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FA
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato";
+export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato" | "equipamento";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -93,6 +93,8 @@ export interface DadosPendencias {
     avisosChegada?: number; avisoChegadaOsId?: string | null;
     /** Proposta 5.4: contrato ativo com o fim da vigência nos dias de aviso da empresa (um só: ele) */
     contratosVencendo?: number; contratoVencendoId?: string | null;
+    /** Anotação do Edione: equipamentos com dado alterado em campo, a conferir (um só: ele) */
+    cadastrosAConferir?: number; cadastroAConferirEquipamentoId?: string | null;
   };
 }
 
@@ -195,6 +197,13 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: ROTULO_MATERIAIS_A_CONFERIR, tom: "atencao", icone: "estoque", escopo: "conferenciaMateriais",
     valor: (d) => d.foraDoNumero?.materiaisAConferir ?? 0,
     href: (d) => umOuLista(d.foraDoNumero?.materiaisAConferir ?? 0, d.foraDoNumero?.materialAConferirOsId ?? null, (id) => `/ordens/${id}?aba=materiais`, URL_MATERIAIS_A_CONFERIR),
+  },
+  cadastrosAConferir: {
+    // Anotação do Edione: o dado do equipamento alterado em campo pelo técnico espera o escritório em Conferir cadastro
+    // (um equipamento só: a conferência só dele; vários: a lista inteira)
+    area: "operacao", rotulo: "Equipamentos com dados alterados em campo", tom: "acento", icone: "equipamento", escopo: "cadastrosAConferir",
+    valor: (d) => d.foraDoNumero?.cadastrosAConferir ?? 0,
+    href: (d) => umOuLista(d.foraDoNumero?.cadastrosAConferir ?? 0, d.foraDoNumero?.cadastroAConferirEquipamentoId ?? null, (id) => `/equipamentos/conferir?equipamentoId=${id}`, "/equipamentos/conferir"),
   },
   relatorioSemContato: {
     // Leva 05/12 (R2): OS concluída esperando o envio do relatório e o cliente sem contato marcado para receber. O toque
