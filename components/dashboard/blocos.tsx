@@ -17,6 +17,7 @@ import { hrefDocumentosVencendo } from "@/lib/alertas/destinos-sino";
 import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
 import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { STATUS_VENCE_HOJE } from "@/lib/prazo-helpers";
 
 /** Blocos do dashboard (Server Components). Cada um recebe só os agregados do seu bloco. */
 
@@ -41,7 +42,8 @@ export function BlocoOperacional({ d }: { d: DadosBloco["operacional"] }) {
       <GradeKpi>
         <Kpi rotulo="OS abertas" valor={d.abertas} icone={ClipboardList} tom="info" href="/ordens"
           detalhe={d.emAndamento ? plural(d.emAndamento, "em andamento", "em andamento") : "nenhuma em andamento"} />
-        <Kpi rotulo="Agendadas hoje" valor={d.agendadasHoje} icone={CalendarClock} tom="info" href="/calendario?view=semanal" detalhe="com atividade hoje" />
+        {/* DSH-03: conta OS (cada uma uma vez); o bloco por técnico e a Agenda contam atividades */}
+        <Kpi rotulo="OS com atividade hoje" valor={d.agendadasHoje} icone={CalendarClock} tom="info" href="/calendario?view=semanal" detalhe="em aberto" />
         <Kpi rotulo="Atrasadas" valor={d.atrasadas} icone={AlertTriangle} tom={d.atrasadas ? "critico" : "ok"} href="/ordens?prazo=atrasadas&periodo=todos"
           detalhe={d.atrasadas ? "prazo vencido" : "nenhuma atrasada"} />
         <Kpi rotulo="Concluídas no mês" valor={d.concluidasMes} icone={CheckCircle2} tom="ok" href="/ordens?status=CONCLUIDA" />
@@ -52,7 +54,7 @@ export function BlocoOperacional({ d }: { d: DadosBloco["operacional"] }) {
 
 export function BlocoOsDoDia({ d }: { d: DadosBloco["os-do-dia"] }) {
   return (
-    <Bloco id="os-do-dia" titulo="OS do dia por técnico" icone={HardHat} href="/calendario?view=semanal" link="Agenda">
+    <Bloco id="os-do-dia" titulo="Atividades de hoje por técnico" icone={HardHat} href="/calendario?view=semanal" link="Agenda">
       {d.total === 0 ? <Vazio>Nenhuma atividade agendada para hoje.</Vazio> : (
         <ul className="divide-y divide-surface-border -my-1">
           {d.linhas.map((l) => {
@@ -125,7 +127,7 @@ export function BlocoAgenda({ d }: { d: DadosBloco["agenda"] }) {
   const max = Math.max(...d.dias.map((x) => x.total), 0);
   const total = d.dias.reduce((s, x) => s + x.total, 0);
   return (
-    <Bloco id="agenda" titulo="Agenda — próximos 14 dias" icone={CalendarDays} href="/calendario" link="Calendário">
+    <Bloco id="agenda" titulo="Agenda: próximos 14 dias" icone={CalendarDays} href="/calendario" link="Calendário">
       <div>
         <ol className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-label={`${total} atividades nos próximos 14 dias`}>
           {d.dias.map((dia, i) => {
@@ -236,10 +238,11 @@ export function BlocoEquipamentos({ d, temQr = true }: { d: DadosBloco["equipame
           detalhe={d.garantiaVencendo ? `nos próximos ${DIAS_AVISO_GARANTIA} dias` : `${d.garantiaVigente} em garantia`} />
         {/* Campo-ponte: a contagem "Sem QR Code" só faz sentido para quem usa o módulo QR Codes */}
         {temQr && <Kpi rotulo="Sem QR Code" valor={d.semQr} icone={QrCode} tom={d.semQr ? "atencao" : "ok"} href="/qrcodes" detalhe="sem etiqueta vinculada" />}
-        {/* Medição fora da faixa esperada (app de campo): só alerta; o gestor abre a OS e decide */}
+        {/* Medição fora da faixa esperada (app de campo): só alerta. DSH-02: o número conta equipamentos e abre a lista
+            deles (antes abria só a OS da última leitura); cada leitura abaixo abre a sua OS */}
         {d.foraDaFaixa && (
           <Kpi rotulo="Fora do esperado" valor={d.foraDaFaixa.equipamentos} icone={Gauge} tom={d.foraDaFaixa.equipamentos ? "atencao" : "ok"}
-            href={d.foraDaFaixa.ultimas[0] ? `/ordens/${d.foraDaFaixa.ultimas[0].os.id}?aba=relatorios` : "/equipamentos"}
+            href="/equipamentos?medicao=fora"
             detalhe={`${d.foraDaFaixa.equipamentos === 1 ? "equipamento" : "equipamentos"} · ${DIAS_FORA_DA_FAIXA} dias`} />
         )}
       </GradeKpi>
@@ -309,7 +312,7 @@ export function BlocoPrazos({ d }: { d: DadosBloco["prazos"] }) {
     <Bloco id="prazos" titulo="Etapas com prazo" icone={Timer} href="/ordens/etapas" link="Ver etapas">
       <GradeKpi colunas={d.pedidosPendentes === null ? 2 : 3}>
         <Kpi rotulo="Etapas vencidas" valor={d.prazosVencidos} icone={AlertTriangle} tom={d.prazosVencidos ? "critico" : "ok"} href="/ordens/etapas?status=ATRASADO" />
-        <Kpi rotulo="Vencendo hoje" valor={d.etapasVencendoHoje} icone={Clock} tom={d.etapasVencendoHoje ? "atencao" : "ok"} href="/ordens/etapas?status=ATIVO" />
+        <Kpi rotulo="Vencendo hoje" valor={d.etapasVencendoHoje} icone={Clock} tom={d.etapasVencendoHoje ? "atencao" : "ok"} href={`/ordens/etapas?status=${STATUS_VENCE_HOJE}`} />
         {d.pedidosPendentes !== null && <Kpi rotulo="Compras pendentes" valor={d.pedidosPendentes} icone={ShoppingCart} tom={d.pedidosPendentes ? "atencao" : "ok"} href="/compras/pedidos" />}
       </GradeKpi>
     </Bloco>
