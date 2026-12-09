@@ -115,6 +115,8 @@ describe("o módulo (decisões de 08/12)", () => {
     const arquivos = [
       "lib/licitacoes/regras.ts", "lib/licitacoes/servidor.ts", "lib/licitacoes/rotas.ts",
       "components/licitacoes/licitacoes-tela.tsx", "components/licitacoes/form-licitacao.tsx", "app/(dashboard)/licitacoes/page.tsx",
+      // PR C: as datas críticas
+      "lib/licitacoes/datas.ts", "lib/licitacoes/datas-servidor.ts", "components/licitacoes/datas-licitacao.tsx",
     ];
     for (const a of arquivos) {
       expect(readFileSync(path.join(raiz, a), "utf8"), a).not.toMatch(/climatiza|ar[- ]condicionado|\bPMOC\b|\bHVAC\b|\bsplit\b(?!\()|refrigera|\bBTU/i);
