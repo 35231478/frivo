@@ -16,6 +16,7 @@
  */
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
+import { performance } from "node:perf_hooks";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -154,9 +155,18 @@ afterEach(() => {
 
 const USUARIO = { id: "uT", nome: "João Silva", email: "joao@clima.com", empresaNome: "Clima Total", podeGravar: true };
 const esperar = async (n = 8) => { for (let i = 0; i < n; i++) await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
+/**
+ * Espera a TELA chegar ao estado pedido (a condição), deixando o React, o banco do aparelho e o motor andarem entre
+ * uma olhada e outra. O limite é de relógio de verdade (o Date do teste está parado no meio-dia), bem abaixo do prazo
+ * do teste: antes eram 150 voltas, que num shard carregado do CI acabavam em ~1 s, antes de a rodada do motor fechar.
+ */
+const PRAZO_ESPERA_MS = 10_000;
 async function esperarAte(cond: () => boolean, msg = "condição") {
-  for (let i = 0; i < 150; i++) { if (cond()) return; await esperar(1); }
-  throw new Error(`não aconteceu: ${msg}`);
+  const inicio = performance.now();
+  while (performance.now() - inicio < PRAZO_ESPERA_MS) { if (cond()) return; await esperar(1); }
+  if (cond()) return;
+  const { situacao, pendentes } = motor.atual;
+  throw new Error(`não aconteceu: ${msg} (esperou ${Math.round(performance.now() - inicio)} ms; motor: ${situacao}, ${pendentes} na fila)`);
 }
 const $ = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector(sel) as T | null;
 const $$ = (sel: string) => [...document.body.querySelectorAll(sel)] as HTMLElement[];
