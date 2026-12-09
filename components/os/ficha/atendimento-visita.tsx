@@ -186,7 +186,7 @@ export function AtendimentoDaVisita({ osId, atividade, atendimento, foco, adicio
                   <div className="flex gap-1.5 overflow-x-auto" data-fotos-equipamento={daFoto.length}>
                     {daFoto.slice(0, FOTOS_NA_LINHA).map((f, i) => (
                       <button key={f.chave} type="button" onClick={() => abrirFotos(daFoto, i, l.sala)} className="relative shrink-0" aria-label={`Ampliar foto ${i + 1} de ${daFoto.length}`}>
-                        <img src={f.src} alt="" loading="lazy" className="w-14 h-14 rounded object-cover border border-surface-border" />
+                        <img src={f.mini ?? f.src} alt="" loading="lazy" className="w-14 h-14 rounded object-cover border border-surface-border" />
                         {f.momento && <span className="absolute bottom-0.5 left-0.5 rounded bg-black/60 px-1 text-[10px] font-semibold text-white">{f.momento === "ANTES" ? "Antes" : "Depois"}</span>}
                       </button>
                     ))}

@@ -12,12 +12,24 @@
  * O tomador da nota continua com o endereço do cliente (lib/nfse/emissao-server.ts, tomadorDe).
  */
 import { prisma } from "@/lib/prisma";
-import { localDePrestacao, localUnico, regraDoBanco, regraDoLocal, type LocalPrestacao, type RegraIssMunicipio } from "@/lib/fiscal/iss-municipio";
+import { chaveMunicipio, localDePrestacao, localUnico, regraDoBanco, regraDoLocal, type LocalPrestacao, type RegraIssMunicipio } from "@/lib/fiscal/iss-municipio";
+import { cidadeNaLista } from "@/lib/municipios/municipios-server";
 
 const SELECT_REGRA = {
   id: true, uf: true, cidade: true, chave: true, codigoIbge: true, aliquotaISS: true, issRetido: true,
   retIr: true, retPis: true, retCofins: true, retCsll: true, retInss: true, observacao: true,
 } as const;
+
+/**
+ * A cidade da regra vem da lista nacional de municípios (IBGE): grava o nome oficial, a UF e o código. Cidade fora da
+ * lista é recusada.
+ */
+export async function regraComMunicipio(dados: Omit<RegraIssMunicipio, "id"> & { chave: string }) {
+  const r = await cidadeNaLista({ cidade: dados.cidade, uf: dados.uf, codigoIbge: dados.codigoIbge });
+  if (!r.ok) return r;
+  const m = r.municipio;
+  return { ok: true as const, dados: { ...dados, cidade: m.nome, uf: m.uf, codigoIbge: m.codigoIbge, chave: chaveMunicipio(m.nome, m.uf)! } };
+}
 
 export async function listarRegrasIss(empresaId: string): Promise<RegraIssMunicipio[]> {
   const rs = await prisma.issMunicipio.findMany({ where: { empresaId }, select: SELECT_REGRA, orderBy: [{ uf: "asc" }, { chave: "asc" }] });

@@ -119,10 +119,13 @@ export function InterConfigClient() {
   }
 
   async function gravar(body: Record<string, unknown>, aviso: string): Promise<boolean> {
-    setSalvando(true); setMsg("");
+    setSalvando(true); setMsg(""); setRegistroInter(null);
     try {
       const res = await fetch("/api/integracoes/inter", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!res.ok) { setMsg(await erroDaResposta(res, "Não foi possível salvar.")); return false; }
+      // Com a integração ligada, gravar a conexão registra o aviso de pagamento no banco: o resultado fica na tela
+      const d = await res.json().catch(() => null);
+      if (d && typeof d.registradoNoInter === "boolean") setRegistroInter({ ok: d.registradoNoInter, pendente: d.registroPendente ?? null });
       toast(aviso);
       return true;
     } catch { setMsg("Sem conexão. Tente de novo."); return false; } finally { setSalvando(false); }
@@ -239,11 +242,14 @@ export function InterConfigClient() {
                 </Select>
               </FormField>
               <FormField label="Client ID" dica={COMO_OBTER}>
-                <Input value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="Client ID da aplicação Inter" />
+                <Input value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="Client ID da aplicação Inter"
+                  name="banco-id-aplicacao" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} data-1p-ignore data-lpignore="true" />
               </FormField>
             </FormGrid>
             <FormField label="Conta corrente no Inter" hint="O número da conta PJ, como o Inter pede nas chamadas.">
-              <Input value={contaCorrente} onChange={(e) => setContaCorrente(e.target.value)} placeholder="Ex: 123456789" />
+              {/* O navegador não preenche com e-mail salvo (nome neutro, sem autocomplete); só dígitos */}
+              <Input value={contaCorrente} onChange={(e) => setContaCorrente(e.target.value.replace(/\D/g, ""))} placeholder="Ex: 123456789"
+                name="banco-numero-conta" inputMode="numeric" pattern="[0-9]*" autoComplete="off" data-1p-ignore data-lpignore="true" data-conta-corrente />
             </FormField>
 
             <div className="border border-surface-border rounded-lg divide-y divide-surface-border">
@@ -251,7 +257,8 @@ export function InterConfigClient() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-ink">Client Secret</p>
                   {trocandoSecret || !temSecret
-                    ? <Input type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} placeholder={temSecret ? "Digite o novo" : "Cole o segredo do banco"} className="mt-1.5" aria-label="Client Secret" />
+                    ? <Input type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} placeholder={temSecret ? "Digite o novo" : "Cole o segredo do banco"} className="mt-1.5" aria-label="Client Secret"
+                        name="banco-segredo-aplicacao" autoComplete="new-password" data-1p-ignore data-lpignore="true" />
                     : <p className="text-xs text-ink-muted">Salvo. Não é mostrado.</p>}
                 </div>
                 {temSecret && podeEditar && !trocandoSecret && <Button type="button" variant="secondary" onClick={() => setTrocandoSecret(true)} data-trocar-secret>Trocar</Button>}
@@ -315,17 +322,16 @@ export function InterConfigClient() {
           {registroInter?.ok && (
             <div className="flex items-start gap-2 bg-success-50 border border-success-200 text-success-700 text-sm rounded-lg px-3 py-2" data-webhook-registrado>
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>URL <strong>registrada no Inter automaticamente</strong>: os avisos de pagamento já chegam nela.</span>
+              <span>Aviso de pagamento <strong>registrado no Inter</strong> ({ambiente === "PRODUCAO" ? "Produção" : "Sandbox"}): os pagamentos dão baixa sozinhos.</span>
             </div>
           )}
           {registroInter && !registroInter.ok && (
             <div className="flex items-start gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-webhook-pendente>
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                <strong>Registro no Inter PENDENTE:</strong> a URL acima vale do nosso lado, mas o Inter ainda não sabe dela.
+                <strong>Aviso de pagamento PENDENTE no Inter:</strong> o banco ainda não sabe para onde avisar os pagamentos.
                 Motivo: {registroInter.pendente ?? "erro desconhecido"}.
-                {" "}Resolva e clique em &ldquo;Gerar novo&rdquo; de novo (ela é registrada na hora), ou cadastre esta URL
-                via API do Inter (PUT /cobranca/v3/cobrancas/webhook).
+                {" "}Corrija e salve de novo (o registro é refeito ao salvar). Até lá, a baixa sai na conferência diária ou em &ldquo;Conferir boleto no banco&rdquo;.
               </span>
             </div>
           )}

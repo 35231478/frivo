@@ -283,7 +283,7 @@ function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onE
                 <button type="button" onClick={() => onAbrir(i)} className="relative block aspect-[4/3] bg-surface-page focus:outline-none focus-visible:ring-2 focus-visible:ring-acento"
                   aria-label={`Ampliar foto: ${f.legenda}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={f.src} alt="" loading="lazy" className="w-full h-full object-cover" />
+                  <img src={f.mini ?? f.src} alt="" loading="lazy" className="w-full h-full object-cover" data-foto-grade />
                   <span className={cn(origem.classe, "absolute left-1.5 top-1.5 shadow-sm")}>{origem.rotulo}</span>
                 </button>
                 <div className="p-2 space-y-0.5 min-w-0">

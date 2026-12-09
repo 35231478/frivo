@@ -8,6 +8,7 @@ import { Prisma } from "@prisma/client";
 import { normalizarCnae } from "@/lib/nfse/servico";
 import { cnpjValido, digitos } from "@/lib/documento";
 import { formatarCnpj, MSG_CNPJ_EM_USO } from "@/lib/empresa/criar-empresa";
+import { comCodigoIbge } from "@/lib/municipios/municipios-server";
 
 const textoBanco = (max: number) =>
   z.string().trim().max(max).transform((v) => v || null).optional().nullable();
@@ -117,10 +118,13 @@ export async function PUT(req: NextRequest) {
     else data.cnpj = formatarCnpj(data.cnpj);
   }
 
+  // O código IBGE da cidade vai junto com o endereço (lista nacional de municípios); o que não veio é o gravado
+  const temEndereco = data.cidade !== undefined || data.estado !== undefined;
+  const gravado = temEndereco ? await prisma.empresa.findUnique({ where: { id: session.user!.empresaId }, select: { cidade: true, estado: true } }) : null;
   try {
     const empresa = await prisma.empresa.update({
       where: { id: session.user!.empresaId },
-      data,
+      data: await comCodigoIbge(data, gravado),
     });
     return NextResponse.json(empresa);
   } catch (e) {
