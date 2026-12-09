@@ -1,6 +1,7 @@
 import https from "https";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
+import { situacaoDoCertificadoPem, type SituacaoCertificadoBanco } from "@/lib/financeiro/certificado-banco";
 
 /**
  * Cliente da API do Banco Inter (Cobrança v3). A API exige mTLS: além do
@@ -44,6 +45,13 @@ export async function carregarConfigInter(empresaId: string): Promise<{ ativo: b
       ? { ambiente: reg.ambiente, clientId: clientId!, clientSecret: clientSecret!, contaCorrente: reg.contaCorrente, certificado: certificado!, chavePrivada: chavePrivada! }
       : null,
   };
+}
+
+/** A situação do certificado da integração do Inter LIGADA (validade lida do próprio arquivo); desligada, sem certificado ou ilegível: null */
+export async function situacaoCertificadoInter(empresaId: string, agora: Date = new Date()): Promise<SituacaoCertificadoBanco | null> {
+  const reg = await prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true, certificado: true } });
+  if (!reg?.ativo || !reg.certificado) return null;
+  try { return situacaoDoCertificadoPem(descriptografar(reg.certificado), agora); } catch { return null; }
 }
 
 interface Resposta { status: number; json: any }

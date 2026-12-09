@@ -92,6 +92,9 @@ export interface EscopoDoSino {
   /** Pedido da sessão App: o "Cheguei" que não avisou o cliente por algo que o escritório resolve (lib/os/aviso-chegada) —
    * quem vê OS, nunca o técnico; só no painel */
   avisosChegada: boolean;
+  /** Boletos A5: certificado da integração bancária vencendo ou vencido — quem configura o banco (Configurações ›
+   * gerenciar) e quem emite boleto (Financeiro › Contas a receber); só no painel */
+  certificadoBanco: boolean;
   /** Anotação do Edione: equipamento com dado alterado em campo pelo técnico, a conferir — quem confere o cadastro
    * (Equipamentos › Editar, a mesma de Conferir cadastro), nunca o técnico; só no painel */
   cadastrosAConferir: boolean;
@@ -139,6 +142,7 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     orcamentosAFazer: daEmpresa && p("orcamentos", "criar"),
     relatorioSemContato: daEmpresa && p("ordens", "enviarRelatorio"),
     avisosChegada: daEmpresa && verOrdens,
+    certificadoBanco: daEmpresa && (p("configuracoes", "gerenciar") || p("financeiro", "contasReceber")),
     cadastrosAConferir: daEmpresa && role !== "TECNICO" && p("equipamentos", "editar"),
   };
 }

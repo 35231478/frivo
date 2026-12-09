@@ -116,6 +116,8 @@ describe("catálogo do painel", () => {
       conferenciaMateriais: "conferenciaMateriais",
       // Pedido da sessão App: o "Cheguei" que não avisou o cliente (quem vê OS)
       avisosChegada: "avisosChegada",
+      // Boletos A5: o certificado do banco (quem configura o banco ou emite boleto)
+      certificadoBancoVencido: "certificadoBanco", certificadoBancoVencendo: "certificadoBanco",
       // Anotação do Edione: equipamento com dado alterado em campo, a conferir (quem confere o cadastro)
       cadastrosAConferir: "cadastrosAConferir",
     });

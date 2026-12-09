@@ -20,6 +20,7 @@ import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { ROTULO_MATERIAIS_A_CONFERIR, URL_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { ROTULO_PENDENCIA_AVISO_CHEGADA } from "@/lib/os/aviso-chegada";
+import { DIAS_AVISO_CERTIFICADO } from "@/lib/nfse/regras";
 import { hrefDocumentosVencendo } from "@/lib/alertas/destinos-sino";
 
 /** R5: a lista das OS com orçamento a fazer (o filtro da lista de OS) */
@@ -94,6 +95,8 @@ export interface DadosPendencias {
     materiaisAConferir?: number; materialAConferirOsId?: string | null;
     /** Pedido da sessão App: OS com "Cheguei" que não avisou o cliente e sem "Ciente" (a mais recente) */
     avisosChegada?: number; avisoChegadaOsId?: string | null;
+    /** Boletos A5: dias até o certificado da integração bancária vencer (negativo = venceu; null = sem certificado) */
+    certificadoBancoDias?: number | null;
     /** Proposta 5.4: contrato ativo com o fim da vigência nos dias de aviso da empresa (um só: ele) */
     contratosVencendo?: number; contratoVencendoId?: string | null;
     /** Anotação do Edione: equipamentos com dado alterado em campo, a conferir (um só: ele) */
@@ -140,6 +143,11 @@ const hrefConversa = (valor: number, id: string | null | undefined) => umOuLista
 /** Um registro só e o id dele: abre o registro; senão, a lista filtrada */
 const umOuLista = (valor: number, id: string | null, registro: (id: string) => string, lista: string) =>
   valor === 1 && id ? registro(id) : lista;
+
+/** Boletos A5: a integração bancária (Configurações) e os dias do certificado ao lado do item */
+const URL_INTEGRACAO_BANCO = "/configuracoes/integracoes/inter";
+const textoDiasCertificado = (n: number | null | undefined) =>
+  n == null ? null : n < 0 ? `há ${-n} ${n === -1 ? "dia" : "dias"}` : n === 0 ? "hoje" : `em ${n} ${n === 1 ? "dia" : "dias"}`;
 
 /** A URL das contas que vencem hoje (o cartão "Vence hoje" com o período "Hoje"; o mesmo de SP_CONTAS_HOJE) */
 export const CONTAS_HOJE = "card=VENCE_HOJE&periodo=hoje";
@@ -377,6 +385,17 @@ export const PENDENCIAS = {
   contasPagarHoje: {
     area: "financeiro", rotulo: "Contas a pagar vencendo hoje", tom: "acento", icone: "pagar", escopo: "contasPagarHoje",
     valor: (d) => d.foraDoNumero?.contasPagarHoje ?? 0, href: () => `/financeiro/contas-pagar?${CONTAS_HOJE}`,
+  },
+  certificadoBancoVencido: {
+    // Boletos A5: o certificado da integração bancária venceu (os boletos não saem); o toque abre a integração
+    area: "financeiro", rotulo: "Certificado do banco vencido", tom: "atrasado", icone: "receber", escopo: "certificadoBanco",
+    valor: (d) => ((d.foraDoNumero?.certificadoBancoDias ?? 0) < 0 ? 1 : 0), href: () => URL_INTEGRACAO_BANCO,
+    detalhe: (d) => textoDiasCertificado(d.foraDoNumero?.certificadoBancoDias),
+  },
+  certificadoBancoVencendo: {
+    area: "financeiro", rotulo: "Certificado do banco vencendo", tom: "atencao", icone: "receber", escopo: "certificadoBanco",
+    valor: (d) => { const n = d.foraDoNumero?.certificadoBancoDias; return n != null && n >= 0 && n <= DIAS_AVISO_CERTIFICADO ? 1 : 0; },
+    href: () => URL_INTEGRACAO_BANCO, detalhe: (d) => textoDiasCertificado(d.foraDoNumero?.certificadoBancoDias),
   },
   contasReceberHoje: {
     area: "financeiro", rotulo: "Contas a receber vencendo hoje", tom: "acento", icone: "receber", escopo: "contasReceberHoje",
