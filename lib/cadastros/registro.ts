@@ -431,7 +431,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
     busca: ["nome", "descricao", "codigoOrigem"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
     campos: [
-      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Gás R410A" },
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Gás R410A", caixa: "nome" },
       { key: "descricao", label: "Descrição", tipo: "textarea" },
       { key: "unidade", label: "Unidade", tipo: "select", opcoes: UNIDADES_PRODUTO },
       // ESTOQUE-CONTAGEM (parte 2): opcional — estoca numa unidade, usa em outra (lib/estoque/unidade-uso)
@@ -506,7 +506,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/servicos",
     busca: ["codigo", "nome", "descricao", "codigoLc116", "codigoMunicipal"], detalheSugestao: "codigo",
     campos: [
-      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Manutenção Preventiva" },
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Manutenção Preventiva", caixa: "nome" },
       { key: "codigo", label: "Código", placeholder: "Vazio = gerado pelo nome (ex.: MANU01)" },
       { key: "descricao", label: "Descrição", tipo: "textarea" },
       { key: "unidade", label: "Unidade", tipo: "select", opcoes: UNIDADES_SERVICO },

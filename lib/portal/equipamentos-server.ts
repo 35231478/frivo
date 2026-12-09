@@ -193,7 +193,7 @@ export interface DetalheEquipamentoPortal {
 export const LIMITE_ATENDIMENTOS_PORTAL = 50;
 
 /** O equipamento no portal (null: não é do cliente, está inativo ou num local inativo) */
-export async function equipamentoDoPortal(c: ContatoPortal, id: string, op: { verAtendimentos: boolean; verOcorrencias: boolean }, agora = new Date()): Promise<DetalheEquipamentoPortal | null> {
+export async function equipamentoDoPortal(c: ContatoPortal, id: string, op: { verAtendimentos: boolean; verOcorrencias: boolean; escopo?: { contatoOrigemId?: string } }, agora = new Date()): Promise<DetalheEquipamentoPortal | null> {
   const linhas = await buscar(c, id);
   if (!linhas.length) return null;
   const [base] = await montar(c, linhas, agora);
@@ -201,7 +201,7 @@ export async function equipamentoDoPortal(c: ContatoPortal, id: string, op: { ve
   const [oss, ocorrencias] = await Promise.all([
     op.verAtendimentos ? prisma.ordemServico.findMany({
       where: {
-        empresaId: c.empresaId, clienteId: c.clienteId, status: { not: "CANCELADA" },
+        empresaId: c.empresaId, clienteId: c.clienteId, status: { not: "CANCELADA" }, ...op.escopo,
         OR: [{ equipamentoId: id }, { atividades: { some: { equipamentos: { some: { equipamentoId: id } } } } }],
       },
       select: {

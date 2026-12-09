@@ -417,6 +417,8 @@ export const tecnicoSchema = z.object({
   tipoEquipe: z.enum(["CAMPO", "ADMINISTRATIVO"]).optional(),
   tipo: z.nativeEnum(TipoTecnico).default(TipoTecnico.TECNICO_CAMPO),
   crea: z.string().optional(),
+  /** Responsável técnico: o título ou a formação que sai com o nome (lib/rt/registro) */
+  formacao: z.string().trim().max(80, "A formação pode ter até 80 caracteres").optional(),
   dataAdmissao: z.string().optional().nullable(),
   // Salário/base NÃO entra aqui: só pela seção "Dados financeiros / Folha" (permissão financeiro.folha)
   jornadaEntrada: z.string().optional(),

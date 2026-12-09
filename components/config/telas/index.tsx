@@ -30,7 +30,6 @@ import { TelaEmailTemplates } from "./email-templates";
 import { TelaPortal } from "./portal";
 import { TelaQrCode } from "./qr-code";
 import { TelaNumeracao } from "./numeracao";
-import { TelaPadronizacao } from "./padronizacao";
 import { TelaModulos } from "./modulos";
 import { TelaImplantacao } from "./implantacao";
 import { TelaExportarDados } from "./exportar-dados";
@@ -80,7 +79,6 @@ const TELAS: Record<string, () => ReactNode> = {
   portal: () => <TelaPortal />,
   "qr-code": () => <TelaQrCode />,
   numeracao: () => <TelaNumeracao />,
-  padronizacao: () => <TelaPadronizacao />,
   modulos: () => <TelaModulos />,
   implantacao: () => <TelaImplantacao />,
   "exportar-dados": () => <TelaExportarDados />,

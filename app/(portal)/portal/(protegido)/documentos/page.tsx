@@ -13,6 +13,7 @@ import { PmocDoPortal } from "@/components/portal/pmoc-portal";
 import { modulosDoPortal } from "@/lib/portal/modulos-server";
 import { RelatorioMensalContratos } from "@/components/portal/relatorio-mensal-contrato";
 import { mesesDoRelatorioDoContrato } from "@/lib/contratos/relatorio-mensal-server";
+import { registroRt } from "@/lib/rt/registro";
 import { diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { servicoParaOCliente } from "@/lib/portal/inicio";
 import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
@@ -117,7 +118,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
         {arts.length > 0 && (
           <PortalSecao titulo="ARTs" corpo="lista" data-documentos-arts>
             {arts.map((c) => (
-              <PortalLinha key={c.id} principal={`ART ${c.artNumero}`} apoio={`Contrato ${c.numero}${c.responsavelTecnico ? ` · ${c.responsavelTecnico.nome}${c.responsavelTecnico.crea ? ` (CREA ${c.responsavelTecnico.crea})` : ""}` : ""}`} />
+              <PortalLinha key={c.id} principal={`ART ${c.artNumero}`} apoio={`Contrato ${c.numero}${c.responsavelTecnico ? ` · ${c.responsavelTecnico.nome}${c.responsavelTecnico.crea ? ` (${registroRt(c.responsavelTecnico.crea)})` : ""}` : ""}`} />
             ))}
           </PortalSecao>
         )}

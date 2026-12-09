@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { JANELA_VISITAS_DIAS, emAndamento, estadoParaOCliente, itensAguardando, quandoOTecnicoVem, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, temHoraMarcada, visitaDaOs, type DadosAguardando } from "@/lib/portal/inicio";
+import { JANELA_VISITAS_DIAS, descricaoParaOCliente, emAndamento, estadoParaOCliente, itensAguardando, quandoOTecnicoVem, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, temHoraMarcada, visitaDaOs, type DadosAguardando } from "@/lib/portal/inicio";
 import { dataDaLinha } from "@/components/portal/linha-os-portal";
 
 const os = (o: Partial<Parameters<typeof naturezaDaOs>[0]>) => ({ origem: "MANUAL", periodoRecorrencia: null, temExecucaoPmoc: false, tipoOsIds: [], ...o });
@@ -177,5 +177,14 @@ describe("Em andamento (painel, direção A, #607)", () => {
     expect(q({ visita: "2027-01-02" })).toBe("Técnico vem 02/01");
     expect(q({ status: "AGUARDANDO_ATENDIMENTO" })).toBe("Aguardando agendamento");
     expect(quandoOTecnicoVem(os("x", "chamado", { status: "EM_ANDAMENTO" }), hoje).tom).toBe("andamento");
+  });
+});
+
+describe("PC-08: a descrição como o cliente escreveu", () => {
+  it("tira o prefixo do tipo do problema (o tipo já está no título); outro colchete fica", () => {
+    expect(descricaoParaOCliente("[Vazando água] Split da recepção", "Vazando água")).toBe("Split da recepção");
+    expect(descricaoParaOCliente("[Vazando água] Split da recepção", null)).toBe("[Vazando água] Split da recepção");
+    expect(descricaoParaOCliente("[Outro] Texto", "Vazando água")).toBe("[Outro] Texto");
+    expect(descricaoParaOCliente("Sem prefixo", "Vazando água")).toBe("Sem prefixo");
   });
 });

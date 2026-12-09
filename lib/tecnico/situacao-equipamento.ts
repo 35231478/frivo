@@ -126,9 +126,42 @@ export function faltasDaSituacao(e: EquipamentoDaSituacao, regras: RegrasSituaca
   if (!escolhida) return regras.situacao === "OBRIGATORIA" ? ["situacao"] : undefined;
   if (!pedeDescricao(escolhida)) return regras.situacao === "OBRIGATORIA" ? [] : undefined;
   const faltas: FaltaSituacao[] = [];
-  if (!necessidadeLimpa(e.necessidade) && !temAudioSituacao(e)) faltas.push("descricao");
+  // P-10: a caixa única de Atenção/Parado mostra a observação já escrita quando o "O que está acontecendo" está vazio
+  // (caixasDeTexto): esse texto já descreve o problema
+  if (!necessidadeLimpa(e.necessidade) && !temAudioSituacao(e) && !(e.observacao ?? "").trim()) faltas.push("descricao");
   if (regras.fotoProblema === "OBRIGATORIA" && !e.fotos.some(ehFotoProblema)) faltas.push("foto");
   return faltas;
+}
+
+/**
+ * P-10 (varredura g3-11, aprovada pelo Edione 08/12): UMA caixa de texto por equipamento. Antes, em Atenção ou Parado,
+ * apareciam "Observação (opcional)" e "O que está acontecendo", e o técnico escrevia o mesmo duas vezes.
+ *  - Normal ou sem situação: só "Observação (opcional)" (coluna `observacao`, como antes). O "O que está acontecendo"
+ *    já gravado sem situação (ou na leitura) continua à vista, como antes.
+ *  - Atenção ou Parado: só "O que está acontecendo". Ele grava em `necessidade` (a coluna que o escritório e o
+ *    relatório já leem como "O que precisa"). Se o técnico já tinha escrito a observação e o "O que está acontecendo"
+ *    está vazio, a caixa única É a observação: mostra aquele texto e, editada, grava em `observacao` (o texto fica onde
+ *    foi escrito; nada copia nem apaga). Esse texto já conta como a descrição (faltasDaSituacao).
+ *  - Nada se perde: quem já escreveu nas duas vê as duas (a observação continua embaixo, no lugar dela).
+ *  - Não atendido: a observação é o motivo (a Situação não aparece). Empresa com a Situação desligada: só a
+ *    observação, como antes.
+ * Nada muda no banco nem no que o escritório lê: cada texto continua na coluna de sempre.
+ */
+export interface CaixasDeTexto {
+  /** A caixa "O que está acontecendo" na Situação: a coluna que ela mostra e grava; null = não aparece */
+  oQueAcontece: "necessidade" | "observacao" | null;
+  /** A caixa "Observação (opcional)" (ou o motivo do não atendido), no fim da última etapa */
+  observacao: boolean;
+}
+export function caixasDeTexto(
+  e: Pick<EquipamentoTela, "feito" | "observacao" | "situacao" | "necessidade">, so: boolean,
+  /** Como a empresa usa a Situação (ausente = retrato antigo: a seção aparece, opcional) */ regras?: Pick<RegrasSituacao, "situacao">,
+): CaixasDeTexto {
+  const obs = !!(e.observacao ?? "").trim(), nec = !!necessidadeLimpa(e.necessidade);
+  if ((!e.feito && obs) || regras?.situacao === "DESLIGADA") return { oQueAcontece: null, observacao: true };
+  const escolhida = situacaoValida(e.situacao);
+  if (pedeDescricao(escolhida)) return !nec && obs ? { oQueAcontece: "observacao", observacao: false } : { oQueAcontece: "necessidade", observacao: obs };
+  return { oQueAcontece: nec && (!escolhida || so) ? "necessidade" : null, observacao: true };
 }
 
 /** O rótulo da pendência da situação no "ver o que falta" ("O que está acontecendo e foto do problema") */

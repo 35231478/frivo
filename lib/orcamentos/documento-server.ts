@@ -25,7 +25,7 @@ export const SELECT_RELATORIO_CLIENTE_OS = {
 export const INCLUDE_DOCUMENTO_ORCAMENTO = {
   empresa: true,
   cliente: true,
-  responsavelTecnico: { select: { nome: true, crea: true } },
+  responsavelTecnico: { select: { nome: true, crea: true, formacao: true } },
   unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
   contatoCliente: { select: { nome: true, cargo: true, email: true, telefone: true, whatsapp: true } },
   anexos: { select: SELECT_ANEXO_ORCAMENTO },

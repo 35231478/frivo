@@ -390,7 +390,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
               </FormGrid>
               <FormGrid cols={3}>
                 <FormField label="Número" name="numero"><Input {...register("numero")} /></FormField>
-                <FormField label="Complemento"><Input {...register("complemento")} /></FormField>
+                <FormField label="Complemento"><Input caixa="endereco" {...register("complemento")} /></FormField>
                 <FormField label="Bairro"><Input {...register("bairro")} caixa="endereco" /></FormField>
               </FormGrid>
               <FormGrid>

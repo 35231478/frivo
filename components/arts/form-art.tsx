@@ -6,9 +6,10 @@ import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
 import { ROTULO_TIPO_ART, TIPOS_ART, type TipoArt } from "@/lib/arts/art";
+import { nomeComFormacao, registroRt, rtPadrao } from "@/lib/rt/registro";
 
 export interface OpcaoSimples { id: string; nome: string }
-export interface RtOpcao extends OpcaoSimples { crea: string | null }
+export interface RtOpcao extends OpcaoSimples { crea: string | null; formacao?: string | null; principal?: boolean }
 
 export interface ValoresArt {
   id?: string; clienteId: string; numero: string; tipo: TipoArt; responsavelTecnicoId: string; registroRt: string;
@@ -32,7 +33,11 @@ export function FormArt({ inicial, clientes, rts, clienteFixo, onSalvo, onCancel
   inicial: ValoresArt; clientes: OpcaoSimples[]; rts: RtOpcao[]; clienteFixo?: boolean;
   onSalvo: (id: string) => void; onCancelar: () => void;
 }) {
-  const [v, setV] = useState<ValoresArt>(inicial);
+  // ART nova já vem com o responsável técnico principal da empresa (e o registro dele); dá para trocar
+  const [v, setV] = useState<ValoresArt>(() => {
+    const principal = !inicial.id && !inicial.responsavelTecnicoId ? rts.find((r) => r.id === rtPadrao(rts)) : undefined;
+    return principal ? { ...inicial, responsavelTecnicoId: principal.id, registroRt: inicial.registroRt || registroRt(principal.crea) || "" } : inicial;
+  });
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erro, setErro] = useState("");
@@ -41,7 +46,12 @@ export function FormArt({ inicial, clientes, rts, clienteFixo, onSalvo, onCancel
 
   function escolherRt(id: string) {
     const rt = rts.find((r) => r.id === id);
-    setV((a) => ({ ...a, responsavelTecnicoId: id, registroRt: a.registroRt || rt?.crea || "" }));
+    setV((a) => {
+      // O registro acompanha a troca quando veio do responsável anterior (o digitado à mão fica)
+      const doAnterior = registroRt(rts.find((r) => r.id === a.responsavelTecnicoId)?.crea);
+      const manter = a.registroRt && a.registroRt !== doAnterior;
+      return { ...a, responsavelTecnicoId: id, registroRt: manter ? a.registroRt : registroRt(rt?.crea) || "" };
+    });
   }
 
   async function salvar() {
@@ -76,7 +86,7 @@ export function FormArt({ inicial, clientes, rts, clienteFixo, onSalvo, onCancel
         </Campo>
         <Campo rotulo="Responsável técnico" erro={erros.responsavelTecnicoId}>
           <Select value={v.responsavelTecnicoId} onChange={(e) => escolherRt(e.target.value)} placeholder="O do contrato ou o da empresa" data-campo-rt-art>
-            {rts.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
+            {rts.map((r) => <option key={r.id} value={r.id}>{nomeComFormacao(r)}{r.principal ? " (principal)" : ""}</option>)}
           </Select>
         </Campo>
         <Campo rotulo="Registro do RT (CREA/CFT)" erro={erros.registroRt}>

@@ -15,6 +15,7 @@ import {
   ehAberta, ehEncerrada, resumoEncerradas,
   type EncerrarInput, type LicitacaoInput, type ResumoEncerradas,
 } from "@/lib/licitacoes/regras";
+import { proximaDoCartao, type DataDoCartao } from "@/lib/licitacoes/datas";
 
 export class ErroLicitacao extends Error {
   constructor(message: string, public status = 400, public campos?: Record<string, string>) { super(message); }
@@ -50,6 +51,8 @@ export interface LicitacaoLinha {
   resultadoObs: string | null;
   encerradaEm: string | null;
   criadoEm: string;
+  /** PR C: a data que o cartão mostra (a não concluída mais cedo, ou a sessão) */
+  proxima: DataDoCartao | null;
 }
 
 const SELECT_LINHA = {
@@ -60,7 +63,7 @@ const SELECT_LINHA = {
 } as const;
 
 type Linha = Prisma.LicitacaoGetPayload<{ select: typeof SELECT_LINHA }>;
-const paraLinha = (l: Linha): LicitacaoLinha => ({
+const paraLinha = (l: Linha): Omit<LicitacaoLinha, "proxima"> => ({
   id: l.id, numero: l.numero, orgao: l.orgao, objeto: l.objeto, modalidade: l.modalidade, regulamento: l.regulamento, portal: l.portal,
   linkEdital: l.linkEdital, valorEstimado: num(l.valorEstimado), valorProposta: num(l.valorProposta),
   sessaoEm: l.sessaoEm ? l.sessaoEm.toISOString() : null, etapa: l.etapa, responsavelId: l.responsavelId,
@@ -69,6 +72,20 @@ const paraLinha = (l: Linha): LicitacaoLinha => ({
   posicao: l.posicao, valorVencedor: num(l.valorVencedor), vencedor: l.vencedor, motivo: l.motivo, resultadoObs: l.resultadoObs,
   encerradaEm: l.encerradaEm ? l.encerradaEm.toISOString() : null, criadoEm: l.criadoEm.toISOString(),
 });
+
+/** A próxima data de cada cartão: as datas não concluídas (PR C) e a sessão */
+async function comProxima(empresaId: string, linhas: Linha[], agora = new Date()): Promise<LicitacaoLinha[]> {
+  const datas = linhas.length ? await prisma.licitacaoData.findMany({
+    where: { empresaId, licitacaoId: { in: linhas.map((l) => l.id) }, concluidaEm: null },
+    select: { licitacaoId: true, tipo: true, descricao: true, quando: true, temHora: true },
+  }) : [];
+  return linhas.map((l) => {
+    const daqui = datas.filter((d) => d.licitacaoId === l.id).map((d) => ({ ...d, concluida: false }));
+    // encerrada: sem a sessão; Ganha mantém as datas (os prazos do contrato), Perdida e Desistida não mostram nenhuma
+    const aberta = ehAberta(l.etapa);
+    return { ...paraLinha(l), proxima: proximaDoCartao(aberta && l.sessaoEm ? l.sessaoEm.toISOString() : null, aberta || l.etapa === "GANHA" ? daqui : [], agora) };
+  });
+}
 
 /**
  * As abertas (o quadro), da sessão mais próxima para a mais distante (sem sessão por último); com `encerradas`, as
@@ -80,14 +97,14 @@ export async function listarLicitacoes(empresaId: string, op: { encerradas?: boo
       where: { empresaId, etapa: { in: ["GANHA", "PERDIDA", "DESISTIDA"] } }, select: SELECT_LINHA,
       orderBy: [{ encerradaEm: { sort: "desc", nulls: "last" } }, { criadoEm: "desc" }],
     });
-    const licitacoes = linhas.map(paraLinha);
+    const licitacoes = await comProxima(empresaId, linhas);
     return { licitacoes, resumo: resumoEncerradas(licitacoes) };
   }
   const linhas = await prisma.licitacao.findMany({
     where: { empresaId, etapa: { notIn: ["GANHA", "PERDIDA", "DESISTIDA"] } }, select: SELECT_LINHA,
     orderBy: [{ sessaoEm: { sort: "asc", nulls: "last" } }, { criadoEm: "desc" }],
   });
-  return { licitacoes: linhas.map(paraLinha) };
+  return { licitacoes: await comProxima(empresaId, linhas) };
 }
 
 /** As pessoas que podem ser responsáveis: ativas, da empresa */

@@ -58,7 +58,8 @@ describe("estrutura: 5 grupos com cartões; cada item tem id, tela e a rota anti
     expect(sub("empresa")).toEqual([
       ["", false, ["Implantação", "Dados da empresa", "Módulos", "Horário comercial", "Tela inicial"]],
       // O que quase ninguém muda fica atrás de "Mostrar avançado"
-      ["Avançado", true, ["Numeração de documentos", "Padronização de digitação", "Exportar dados"]],
+      // A Padronização de digitação saiu (08/12): a correção é na hora, ligada em Preferências
+      ["Avançado", true, ["Numeração de documentos", "Exportar dados"]],
     ]);
     // O App do colaborador saiu de Equipes e entrou aqui
     expect(sub("pessoas")).toEqual([["", false, ["Usuários", "Perfis de acesso", "Cargos", "App do colaborador", "Admissão digital", "Modelos de documento"]]]);

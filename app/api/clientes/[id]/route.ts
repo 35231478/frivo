@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 import { enderecoPrincipalMudou, enderecosIguais, localDoEndereco } from "@/lib/clientes/endereco-principal";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { auth } from "@/lib/auth";
@@ -53,7 +54,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const bruto = await req.json();
   // PJ4.2 (decisão 12): "Atualizar também o local Principal?" — só com o "sim" (a tela pergunta)
   const { atualizarLocalPrincipal, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
-  const parsed = clienteSchema.safeParse(body);
+  const parsed = await comCorrecaoDaEmpresa(empresaId, () => clienteSchema.safeParse(body));
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
@@ -124,7 +125,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   // Edição no contexto (de dentro da OS e do orçamento): só telefone, celular e e-mail, e só o que mudou.
   // Mesma permissão da edição completa (conferida acima); o resto do cadastro não é tocado.
   if (body && typeof body === "object" && !Array.isArray(body) && !("ativo" in body)) {
-    const parsed = clienteContextoSchema.safeParse(body);
+    const parsed = await comCorrecaoDaEmpresa(empresaId, () => clienteContextoSchema.safeParse(body));
     if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
     const dados = dadosParciais(parsed.data);
     if (!Object.keys(dados).length) return NextResponse.json({ erro: "Nada para alterar." }, { status: 400 });

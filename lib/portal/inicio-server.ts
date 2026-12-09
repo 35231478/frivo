@@ -24,7 +24,7 @@ export async function tiposDeVisitaProgramada(empresaId: string): Promise<Set<st
 export const SELECT_OS_PORTAL = {
   id: true, numero: true, chamadoNumero: true, descricao: true, status: true, origem: true, periodoRecorrencia: true,
   criadoEm: true, previsaoConclusao: true,
-  unidade: { select: { nome: true } },
+  unidade: { select: { id: true, nome: true } },
   tipoProblema: { select: { nome: true } },
   equipamento: { select: { nome: true, tipo: true, marca: true, modelo: true, capacidade: true, tipoEquipamento: { select: { nome: true } } } },
   atividades: {
@@ -56,6 +56,7 @@ export function osDoPortal(o: OsLidaPortal, tiposDeVisita: ReadonlySet<string>, 
     natureza: naturezaDaOs({ origem: o.origem, periodoRecorrencia: o.periodoRecorrencia, temExecucaoPmoc: o.pmocExecucoes.length > 0, tipoOsIds }, tiposDeVisita),
     servico: servicoParaOCliente({ tipos: o.atividades.map((a) => a.tipoOs?.nome), tipoProblema: o.tipoProblema?.nome, descricao: o.descricao }),
     onde: ondeDoServico({ unidade: o.unidade?.nome ?? null, equipamento: o.equipamento ? nomeDoEquipamento(o.equipamento) : null, equipamentos: equipamentos.size }),
+    localId: o.unidade?.id ?? null,
     status: o.status,
     estado: estadoParaOCliente(o.status, visitaPassou),
     visita: diaVisita,

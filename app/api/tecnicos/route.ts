@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
 import { avisoOutrosColaboradores, outrosColaboradoresComEmail } from "@/lib/colaborador/login-vinculado";
@@ -11,6 +12,7 @@ import { MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo } from "@/lib/colaborado
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import type { Acao } from "@/lib/permissoes";
 import { comFotoPorEndereco } from "@/lib/colaborador/foto-server";
+import { ordenarRts } from "@/lib/rt/registro";
 
 /**
  * Quem pode LISTAR os colaboradores (nome, telefone, CREA): as telas que têm um seletor de colaborador.
@@ -41,11 +43,18 @@ export async function GET(req: NextRequest) {
     },
     orderBy: { nome: "asc" },
     select: {
-      id: true, nome: true, telefone: true, especialidades: true, tipo: true, crea: true, atualizadoEm: true,
+      id: true, nome: true, telefone: true, especialidades: true, tipo: true, crea: true, formacao: true, atualizadoEm: true,
       competencias: { select: { id: true } },
       veiculoId: true,
     },
   });
+
+  // Os responsáveis técnicos vêm com o principal da empresa marcado (o padrão dos documentos novos) e na frente
+  if (tipo === "RESPONSAVEL_TECNICO") {
+    const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { responsavelTecnicoId: true } });
+    const comPrincipal = ordenarRts(tecnicos.map((t) => ({ ...t, ativo: true, principal: t.id === empresa?.responsavelTecnicoId })));
+    return NextResponse.json(await comFotoPorEndereco(comPrincipal));
+  }
 
   // A foto vai como endereço, não o base64 de cada um (lib/colaborador/foto-server)
   return NextResponse.json(await comFotoPorEndereco(tecnicos));
@@ -59,7 +68,7 @@ export async function POST(req: NextRequest) {
 
   const empresaId = session.user!.empresaId;
   const body = await req.json();
-  const parsed = tecnicoSchema.safeParse(body);
+  const parsed = await comCorrecaoDaEmpresa(empresaId, () => tecnicoSchema.safeParse(body));
 
   if (!parsed.success) {
     return erroDeValidacao(parsed.error, erroDoCadastro(parsed.error));
