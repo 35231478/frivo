@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { pode } from "@/lib/permissoes";
 import { cancelarBoletoInter } from "@/lib/inter-api";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { alterarVencimentoDoBoleto, emitirBoletoDaConta, ErroBoleto } from "@/lib/financeiro/boleto-server";
@@ -29,7 +30,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   // Núcleo único (o mesmo da rotina dos contratos): conta trancada, regras de quem pode receber
   // boleto, Inter, evento e o e-mail ao cliente (D6)
   try {
-    const { conta } = await emitirBoletoDaConta(empresaId, id, { usuarioId: guard.session.user.id, ...parsed.data });
+    const u = guard.session.user;
+    const podeMudarEncargos = pode(u.permissoes, "financeiro", "encargosBoleto", u.role);
+    const { conta } = await emitirBoletoDaConta(empresaId, id, { usuarioId: u.id, ...parsed.data, podeMudarEncargos });
     return NextResponse.json(conta, { status: 201 });
   } catch (e) {
     if (e instanceof ErroBoleto) return NextResponse.json({ erro: e.message }, { status: e.status });

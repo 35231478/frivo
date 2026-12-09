@@ -163,8 +163,9 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
       const novo = await lista.carregarListaOs("e1", sp, AGORA);
       const antigo = await listaAntiga("e1", sp);
       // O pedido do cliente (PC-1) chegou depois: esta empresa não exige pedido, então nada disso aparece
-      const { opcoes, resumoPedido, semAgendamento, materialConferir, orcamentoAFazer, materiaisAConferir, ...semOpcoes } = novo;
+      const { opcoes, resumoPedido, semAgendamento, materialConferir, orcamentoAFazer, materiaisAConferir, osAFaturar, ...semOpcoes } = novo;
       expect(materiaisAConferir).toBeNull(); // varredura Ordens: sem quem vê, o filtro "Materiais a conferir" não aparece
+      expect(osAFaturar).toBeNull(); // parte 5b: sem quem vê, o filtro "OS a faturar" não aparece
       // varredura Ordens: a coluna Tipo de OS e a equipe cadastrada (campos novos, testes próprios em varredura-ordens-pg)
       expect(semOpcoes.linhas.every((l) => Array.isArray(l.tipos) && Array.isArray(l.equipes)), JSON.stringify(sp)).toBe(true);
       expect(semOpcoes.linhas.every((l) => l.tecnicos.every((t) => t.avatar === null || t.avatar.startsWith(`/api/tecnicos/${t.id}/avatar?v=`))), JSON.stringify(sp)).toBe(true);

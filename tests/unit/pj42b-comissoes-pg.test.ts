@@ -114,7 +114,8 @@ describe.skipIf(!URL_PG)("PJ4.2b — as 5 decisões das comissões (PostgreSQL r
       "medicoes/[id]/acao", "comissoes", "comissoes/regras", "comissoes/regras/[id]", "comissoes/relatorio", "perfil/comissoes", "contratos"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
 
     await prisma.empresa.createMany({ data: EMPRESAS.map((e, i) => ({ id: e, nome: `Clima Fictícia ${e}`, cnpj: `1122233300${String(i).padStart(2, "0")}81`, email: `${e}@ficticio.test` })) });
-    await prisma.configuracao.createMany({ data: EMPRESAS.map((empresaId) => ({ empresaId })) });
+    // Parte 5a: este teste é da comissão sobre o faturado, não da conferência — as empresas faturam sem esperar a conferência
+    await prisma.configuracao.createMany({ data: EMPRESAS.map((empresaId) => ({ empresaId, faturarEsperaConferencia: false })) });
     await prisma.usuario.createMany({ data: Object.entries(USUARIOS).map(([id, u]) => ({ id, empresaId: u.empresaId, nome: u.nome, email: `${id}@ficticio.test`, senha: "x" })) });
     await prisma.cliente.createMany({ data: EMPRESAS.map((e, i) => ({ id: `c${e}`, empresaId: e, nome: `Hospital Fictício ${e}`, cpfCnpj: `4572317400${String(i).padStart(2, "0")}10` })) });
     await prisma.tecnico.createMany({ data: [

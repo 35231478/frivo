@@ -185,7 +185,7 @@ export function Header({ session, avatarUrl }: HeaderProps) {
     if (!alertas || !escopo[escopoDoItem(id)]) return null;
     const i = itemPendencia(id, alertas);
     if (!sempre && i.valor <= 0) return null;
-    return <AlertaItem href={i.href} icone={ICONE_PENDENCIA[i.icone]} cor={COR_TOM[i.tom]} label={i.rotulo} valor={i.valor} {...toque(avisoDoItem(id))} />;
+    return <AlertaItem href={i.href} icone={ICONE_PENDENCIA[i.icone]} cor={COR_TOM[i.tom]} label={i.rotulo} valor={i.valor} detalhe={i.detalhe} {...toque(avisoDoItem(id))} />;
   };
   // O TOQUE num aviso: fecha o sino, marca o aviso como lido (o número cai na hora) e vai para o destino.
   // A marca é gravada no servidor (/api/alertas/lidos, com keepalive: a navegação não a corta).
@@ -239,6 +239,8 @@ export function Header({ session, avatarUrl }: HeaderProps) {
   const total = alertas?.total ?? 0;
   // A lista aparece enquanto houver aviso de pé, mesmo já lido (o lido fica apagado)
   const totalGeral = alertas?.totalGeral ?? total;
+  // Parte 5b e 5c: as filas A conferir e A faturar ficam na lista sem entrar no número; com elas, a lista não está vazia
+  const temFila = !!alertas && ((escopo.osAFaturar && (alertas.osAFaturar ?? 0) > 0) || (escopo.conferenciaMateriais && (alertas.materiaisAConferir ?? 0) > 0));
 
   return (
     <header className="bg-white border-b border-surface-border px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shrink-0 print:hidden">
@@ -311,7 +313,7 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                 className="flex items-center justify-between px-4 py-2.5 text-sm font-medium text-acento hover:bg-surface-alt border-b border-surface-border transition-colors">
                 Ver pendências de hoje <ChevronRight className="w-4 h-4" aria-hidden />
               </Link>
-              {totalGeral === 0 ? (
+              {totalGeral === 0 && !temFila ? (
                 <p className="text-sm text-ink-muted text-center py-6">Nenhum alerta no momento.</p>
               ) : (
                 <div className="divide-y divide-surface-linha">
@@ -331,6 +333,9 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                   {podeVer("financeiro", "fiscal") && (alertas?.nfseRejeitadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseRejeitadaMedicaoId, "falha")} icone={FileX2} cor="text-atrasado" label="NFS-e não aceitas" valor={alertas?.nfseRejeitadas ?? 0} {...toque("nfseRejeitadas")} />}
                   {podeVer("financeiro", "fiscal") && (alertas?.nfseAguardando ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAguardandoMedicaoId, "transmissao")} icone={Hourglass} cor="text-atencao" label="NFS-e aguardando a prefeitura" valor={alertas?.nfseAguardando ?? 0} {...toque("nfseAguardando")} />}
                   {podeVer("financeiro", "fiscal") && (alertas?.nfseAutorizadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAutorizadaMedicaoId, "emitidas")} icone={FileCheck2} cor="text-ok" label="NFS-e autorizadas" valor={alertas?.nfseAutorizadas ?? 0} {...toque("nfseAutorizadas")} />}
+                  {/* Partes 5c e 5b: a fila de quem confere e a de quem fatura, com o valor (fora do número vermelho) */}
+                  {doPainel("conferenciaMateriais")}
+                  {doPainel("osAFaturar")}
                   {podeVer("financeiro", "medicoes") && (alertas?.faturamentoContratos ?? 0) > 0 && <AlertaItem href="/financeiro/faturamento-contratos?atencao=1" icone={CalendarX2} cor="text-atrasado" label="Faturamento de contrato parado" valor={alertas?.faturamentoContratos ?? 0} {...toque("faturamentoContratos")} />}
                   {podeVer("contratos", "editar") && (alertas?.reajustesContrato ?? 0) > 0 && <AlertaItem href="/contratos/reajustes" icone={TrendingUp} cor="text-atencao" label="Reajustes a aplicar" valor={alertas?.reajustesContrato ?? 0} {...toque("reajustesContrato")} />}
                   {podeVer("pmoc") && (alertas?.pmocsExpirados ?? 0) > 0 && <AlertaItem href="/pmoc?status=EXPIRADO" icone={ShieldX} cor="text-atrasado" label="PMOC expirados" valor={alertas?.pmocsExpirados ?? 0} {...toque("pmocsExpirados")} />}
@@ -409,7 +414,7 @@ const hrefOs = (id: string | null | undefined) => (id ? `/ordens/${id}` : "/orde
 
 
 function AlertaItem({
-  href, icone: Icone, cor, label, valor, onClick, lido = false,
+  href, icone: Icone, cor, label, valor, onClick, lido = false, detalhe = null,
 }: {
   href: string;
   icone: React.ComponentType<{ className?: string }>;
@@ -419,6 +424,8 @@ function AlertaItem({
   onClick: () => void;
   /** Já tocado hoje: fica na lista, apagado, e fora do número do sino (lib/alertas/lidos) */
   lido?: boolean;
+  /** Uma linha a mais sob o rótulo (parte 5b: o valor da fila A faturar) */
+  detalhe?: string | null;
 }) {
   const forte = valor > 0 && !lido;
   return (
@@ -426,8 +433,8 @@ function AlertaItem({
       title={lido ? "Lido hoje. Volta a contar se chegar um novo ou no dia seguinte, se ainda estiver pendente." : undefined}
       className={`flex items-center justify-between px-4 py-2.5 hover:bg-surface-alt transition-colors ${lido ? "opacity-60" : ""}`}>
       <span className={`flex items-center gap-2.5 text-sm ${lido ? "text-ink-muted" : "text-ink"}`}>
-        <Icone className={`w-4 h-4 ${cor}`} />
-        {label}
+        <Icone className={`w-4 h-4 shrink-0 ${cor}`} />
+        {detalhe ? <span className="min-w-0">{label}<span data-sino-detalhe className="block text-xs text-ink-muted tabular-nums">{detalhe}</span></span> : label}
       </span>
       <span className={forte ? "text-sm font-bold text-ink" : "text-sm text-ink-subtle"}>{valor}</span>
     </Link>

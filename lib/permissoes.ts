@@ -8,7 +8,7 @@ import { corDado } from "@/lib/ui/tokens";
 export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
-  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso"
+  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto"
   | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos"
   | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
 
@@ -48,6 +48,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   trocarVendedor: "Trocar vendedor",
   verSoProprios: "Ver só os próprios",
   anteciparReembolso: "Antecipar reembolso",
+  encargosBoleto: "Mudar multa e juros do boleto",
   contar: "Contar estoque",
   aprovarContagem: "Aprovar contagem",
   atender: "Atender (sem dono e as suas)",
@@ -76,7 +77,7 @@ export const SECOES: SecaoDef[] = [
       // permissão a pessoa libera a fatura, a NFS-e (e, no modo "para executar", o início) sem o pedido, com o motivo
       // na trilha. Perfil gravado antes não a tem (nenhum UPDATE em perfis); o administrador tem sempre.
       // verSoProprios (COM-1, restritiva): vê e busca só as OS ligadas aos orçamentos em que é o vendedor (ou criadas por ele)
-      // enviarRelatorio (leva 05/12, R2): "Conferir e enviar" o relatório ao cliente, reenviar e cancelar/renovar o link
+      // enviarRelatorio (leva 05/12, R2): "Revisar e enviar" o relatório ao cliente, reenviar e cancelar/renovar o link
       // curto (lib/relatorio-envio). Perfil gravado antes não a tem (nenhum UPDATE em perfis): o dono liga em
       // Configurações › Perfis de acesso; o administrador tem sempre. A MESMA permissão vale no app do técnico (leva
       // campo, item 21): sem ela, o "Enviar relatório pelo WhatsApp" some e fica só "Baixar PDF do relatório".
@@ -159,7 +160,8 @@ export const SECOES: SecaoDef[] = [
       // "fiscal" = dados fiscais da empresa como emitente de NFS-e (certificado, regime, PlugNotas)
       // "perdas" = marcar uma cobrança como perda (inadimplência) e reverter — gerente/administrador
       // "anteciparReembolso" = tirar um reembolso de despesa de campo do grupo e pagar antes (motivo obrigatório)
-      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "folha", "fiscal", "perdas", "anteciparReembolso"] },
+      // "encargosBoleto" = na emissão do boleto, mudar a multa e os juros do padrão da empresa (Configurações › Banco Inter)
+      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "folha", "fiscal", "perdas", "anteciparReembolso", "encargosBoleto"] },
     ],
   },
   {
@@ -489,6 +491,21 @@ export const PRESETS: Record<string, Permissoes> = {
     calendario: ["visualizar"],
     veiculos: ["visualizar", "checklist"],
   }),
+  /**
+   * Ficha da OS, parte 5b (proposta, seção 3.9): quem CONFERE e FATURA a OS concluída (o auxiliar administrativo da
+   * Termofrio). Vê as OS, confere o material e os valores ("Conferir materiais") e corrige o que o técnico lançou
+   * (corrigir uma linha e marcar os itens executados pedem "Editar" a OS), fatura ou gera a medição e acompanha as
+   * contas a receber. Sem agenda, sem concluir, criar ou excluir OS, sem fluxo de caixa, folha e fiscal.
+   */
+  ADMINISTRATIVO: montarPermissoes({
+    dashboard: ["visualizar"],
+    ordens: ["visualizar", "editar", "conferirMateriais"],
+    clientes: ["visualizar"],
+    orcamentos: ["visualizar"],
+    contratos: ["visualizar"],
+    financeiro: ["visualizar", "medicoes", "contasReceber"],
+    estoque: ["visualizar"],
+  }),
   PERSONALIZADO: permissoesVazias(),
 };
 
@@ -499,6 +516,7 @@ export const CORES_PERFIL: Record<string, string> = {
   FINANCEIRO: corDado.amarelo,
   TECNICO: corDado.azul,
   AUXILIAR: corDado.cinza,
+  ADMINISTRATIVO: corDado.ciano,
   PERSONALIZADO: corDado.roxo,
 };
 
@@ -508,5 +526,6 @@ export const TIPOS_PERFIL_LABEL: Record<string, string> = {
   FINANCEIRO: "Financeiro",
   TECNICO: "Técnico",
   AUXILIAR: "Auxiliar",
+  ADMINISTRATIVO: "Administrativo",
   PERSONALIZADO: "Personalizado",
 };

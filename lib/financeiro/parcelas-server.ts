@@ -13,6 +13,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { motivoNaoReceber } from "@/lib/financeiro/conta-receber-gestao";
+import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import {
   MAX_PARCELAS, descricaoParcela, motivoNaoParcelar, motivoParcialComBoleto, motivoPlanoInvalido, motivoValorRecebimento, numeroParcela,
   quitaConta, reajustarValores, saldoDaConta, type ParcelaPlano,
@@ -56,6 +57,10 @@ export interface NovoRecebimento {
   usuarioId?: string | null;
   /** Pago pelo boleto: o boleto passa a PAGO */
   boletoPago?: boolean;
+  /** Boleto pago com atraso: juros e multa recebidos além do valor (não abatem a conta) */
+  jurosMulta?: number;
+  /** Boleto pago com desconto: o que o banco recebeu a menos (a conta quita assim mesmo) */
+  desconto?: number;
 }
 
 /**
@@ -86,7 +91,7 @@ export async function registrarRecebimento(tx: Prisma.TransactionClient, p: Novo
 
   const recebimento = await tx.contaReceberRecebimento.create({
     data: {
-      empresaId: p.empresaId, contaReceberId: conta.id, valor, data: p.data,
+      empresaId: p.empresaId, contaReceberId: conta.id, valor, data: p.data, jurosMulta: p.jurosMulta ?? 0, desconto: p.desconto ?? 0,
       formaPagamento: p.formaPagamento ?? null, contaBancariaId: p.contaBancariaId ?? conta.contaBancariaId ?? null,
       origem: p.origem, observacao: p.observacao ?? null, usuarioId: p.usuarioId ?? null,
     },
@@ -109,6 +114,8 @@ export async function registrarRecebimento(tx: Prisma.TransactionClient, p: Novo
       tipo: quitou ? "RECEBIDA" : "RECEBIMENTO_PARCIAL",
       detalhe: [
         `${formatarMoeda(valor)} em ${formatarData(p.data)}`,
+        (p.jurosMulta ?? 0) > 0 ? `mais ${formatarMoeda(p.jurosMulta!)} de juros e multa` : null,
+        (p.desconto ?? 0) > 0 ? `com ${formatarMoeda(p.desconto!)} de desconto` : null,
         quitou ? (Number(conta.valorRecebido) > 0 ? "quitou a conta" : null) : `em aberto ${formatarMoeda(saldoDepois)}`,
         p.formaPagamento ? LABELS_FORMA_PAGAMENTO[p.formaPagamento] : null,
         recebimento.contaBancaria?.nome ?? conta.contaBancaria?.nome ?? conta.banco,
@@ -208,11 +215,12 @@ type Faixa = { gte: Date; lte?: Date; lt?: Date };
 export async function recebidoNoPeriodo(empresaId: string, faixa: Faixa, db: Db = prisma) {
   const [rec, antigas] = await Promise.all([
     // Estornado não entrou (baixa errada desfeita)
-    db.contaReceberRecebimento.aggregate({ where: { empresaId, data: faixa, estornadoEm: null }, _sum: { valor: true }, _count: true }),
+    // O dinheiro que entrou: o valor que abateu a conta, mais juros e multa, menos desconto (boleto)
+    db.contaReceberRecebimento.aggregate({ where: { empresaId, data: faixa, estornadoEm: null }, _sum: { valor: true, jurosMulta: true, desconto: true }, _count: true }),
     db.contaReceber.aggregate({ where: { empresaId, status: "RECEBIDO", valorRecebido: 0, dataRecebimento: faixa }, _sum: { valor: true }, _count: true }),
   ]);
   return {
-    valor: Math.round((Number(rec._sum.valor ?? 0) + Number(antigas._sum.valor ?? 0)) * 100) / 100,
+    valor: Math.round((dinheiroDoRecebimento(rec._sum) + Number(antigas._sum.valor ?? 0)) * 100) / 100,
     qtd: rec._count + antigas._count,
   };
 }

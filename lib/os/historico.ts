@@ -11,7 +11,7 @@
  *  - TRADUZ os códigos de status para as palavras da tela;
  *  - GUARDA os registros originais de cada linha (`itens`), para o detalhe sob demanda e a auditoria.
  *
- * Função pura: a tela (components/os/central/resumo-os) só desenha.
+ * Função pura: a tela (components/os/ficha/historico-os) só desenha.
  */
 import { ROTULO_ESTAGIO, type EstagioOs } from "@/lib/os/status";
 
@@ -164,3 +164,50 @@ export function resumirHistorico(eventos: EventoHistorico[]): LinhaHistorico[] {
     };
   });
 }
+
+// ── Os filtros do histórico (Ficha da OS, parte 4: a gaveta "Conversa e histórico") ─────────────────────────────
+
+/**
+ * Os filtros da aba Histórico: Tudo, Atendimento, Valores e Sistema (a ideia da direção B, recomendação da proposta).
+ *  - VALORES: o que mexe no que se cobra: itens da OS (adicionado, editado, executado), preço, adicional, material de
+ *    campo cobrado, conferência, orçamento, fatura, medição e nota fiscal;
+ *  - SISTEMA: a OS em si: criada ou gerada (PMOC, obra, WhatsApp, portal), cancelada, status automático ou ajustado,
+ *    urgência, prazo e justificativa, vínculos (obra, conversa do WhatsApp) e o pedido do cliente;
+ *  - ATENDIMENTO: o campo e a agenda: atividades e visitas, técnico a caminho e no local, equipamentos, fotos e
+ *    documentos, material usado, confirmação do cliente e o relatório enviado.
+ * A ordem das regras decide o que cai em duas (ex.: "Quantidade executada na obra" é Valores). O que não se conhece cai
+ * em Sistema; "Tudo" mostra tudo, sempre.
+ */
+export type CategoriaHistorico = "atendimento" | "valores" | "sistema";
+export type FiltroHistorico = "tudo" | CategoriaHistorico;
+export const FILTROS_HISTORICO: readonly { id: FiltroHistorico; rotulo: string }[] = [
+  { id: "tudo", rotulo: "Tudo" }, { id: "atendimento", rotulo: "Atendimento" }, { id: "valores", rotulo: "Valores" }, { id: "sistema", rotulo: "Sistema" },
+];
+
+const REGRAS_CATEGORIA: readonly [CategoriaHistorico, RegExp][] = [
+  ["valores", /fatur|cobran|pre[çc]o|or[çc]amento|\bitens?\b.*(os|executad|adicionad|editad)|\bitem\b|material de campo (conferido|removido)|materiais (de campo faturados|conferidos)|confer[êe]ncia|medi[çc][ãa]o|nfs-?e|nota fiscal|boleto|pagament|recebiment|quantidade executada/i],
+  ["sistema", /^os (criada|gerada|cancelada|inativada|ligada|desligada|corretiva)|^status (autom[áa]tico|ajustado|voltou)|urg[êe]ncia|prazo|atraso|conversa do whatsapp|\bobra\b|portal|chamado aberto|pedido do cliente|liberada sem pedido|lembrete do pedido|solicita[çc][ãa]o aceita|emerg[êe]ncia/i],
+  ["atendimento", /atividade|visita|reagend|t[ée]cnico|chegad|chegou|caminho|equipamento|foto|documento|arquivo|anex|checklist|formul[áa]rio|material|consumo|devolu|separa|hor[áa]rio|conclus|conclu[íi]d|confirma|assinatura|relat[óo]rio|etiqueta|\bqr\b|s[ée]rie|posi[çc][ãa]o|dia (inclu|retirad)/i],
+];
+
+/** A categoria de um registro do histórico, pela ação gravada */
+export function categoriaDoEvento(acao: string): CategoriaHistorico {
+  for (const [categoria, re] of REGRAS_CATEGORIA) if (re.test(acao)) return categoria;
+  return "sistema";
+}
+
+/** A categoria de uma linha do resumo: a do evento que ela resume (o status automático que veio junto não conta) */
+export function categoriaDaLinha(l: Pick<LinhaHistorico, "itens">): CategoriaHistorico {
+  const causa = l.itens.find((i) => i.acao !== ACAO_STATUS_AUTO) ?? l.itens[0];
+  return causa ? categoriaDoEvento(causa.acao) : "sistema";
+}
+
+/** Quantas linhas (ou registros) cada filtro mostra */
+export function contarPorFiltro<T>(lista: readonly T[], categoria: (x: T) => CategoriaHistorico): Record<FiltroHistorico, number> {
+  const n: Record<FiltroHistorico, number> = { tudo: lista.length, atendimento: 0, valores: 0, sistema: 0 };
+  for (const x of lista) n[categoria(x)]++;
+  return n;
+}
+
+export const filtrar = <T>(lista: readonly T[], filtro: FiltroHistorico, categoria: (x: T) => CategoriaHistorico): T[] =>
+  filtro === "tudo" ? [...lista] : lista.filter((x) => categoria(x) === filtro);

@@ -10,7 +10,7 @@ import { equipamentosComDefeito, whereListaEquipamentos } from "@/lib/equipament
 import { idsDoFiltroSituacao } from "@/lib/equipamento/situacao-filtro";
 import { lerRegrasSituacao } from "@/lib/tecnico/regras-situacao";
 import { ultimosAtendimentos } from "@/lib/equipamento-indicadores";
-import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
+import { prazoAviso } from "@/lib/prazos-aviso";
 import { EquipamentosListaClient, type EquipLinha } from "./equipamentos-lista-client";
 
 export const metadata: Metadata = { title: "Equipamentos" };
@@ -35,8 +35,13 @@ export default async function EquipamentosPage({
   // Situação atual Parado ou Atenção (anotação do Edione): uma consulta serve ao filtro, aos atalhos e ao selo da linha
   const [defeito, config] = await Promise.all([
     equipamentosComDefeito(empresaId),
-    prisma.configuracao.findUnique({ where: { empresaId }, select: { appSituacaoEquipamento: true } }),
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { appSituacaoEquipamento: true, garantiaEquipamentoAvisoDias: true, foraDaFaixaDias: true } }),
   ]);
+  // GER-05: "Garantia vencendo" nos dias de aviso da empresa (o filtro, o chip e o selo da linha)
+  const avisoGarantia = prazoAviso("garantiaEquipamento", config?.garantiaEquipamentoAvisoDias);
+  f.avisoGarantiaDias = avisoGarantia;
+  // GER-05 + DSH-02: "Fora do esperado" nos dias da empresa, o mesmo número do Painel
+  f.foraDaFaixaDias = prazoAviso("foraDaFaixa", config?.foraDaFaixaDias);
   // Empresa que desligou a situação no app e não tem nenhuma gravada não vê o filtro nem os atalhos
   const usaSituacao = lerRegrasSituacao(config?.appSituacaoEquipamento).situacao !== "DESLIGADA" || defeito.size > 0;
   const where = await whereListaEquipamentos(empresaId, f, defeito);
@@ -125,7 +130,7 @@ export default async function EquipamentosPage({
 
   // ── Resumo (chips clicáveis): parque ativo no escopo de cliente/local ──
   const hoje = new Date();
-  const limite = new Date(hoje.getTime() + DIAS_AVISO_GARANTIA * 86_400_000);
+  const limite = new Date(hoje.getTime() + avisoGarantia * 86_400_000);
   const baseResumo = { ...escopoLocal, ativo: true };
   const [ativos, vencendo, vencidas, semQr, parados, emAtencao] = await Promise.all([
     prisma.equipamento.count({ where: baseResumo }),

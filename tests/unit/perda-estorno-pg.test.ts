@@ -109,8 +109,8 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
       { id: "uB", empresaId: "e2", nome: "Beto", email: "b@x.com", senha: "x" },
     ] });
     await prisma.cliente.createMany({ data: [
-      { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11222333000181", diaFaturamento: 10 },
-      { id: "c2", empresaId: "e2", nome: "Padaria", cpfCnpj: "11222333000181" },
+      { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11222333000181", diaFaturamento: 10, cep: "74000000", endereco: "Rua 1", cidade: "Goiânia", estado: "GO" },
+      { id: "c2", empresaId: "e2", nome: "Padaria", cpfCnpj: "11222333000181", cep: "74000000", endereco: "Rua 1", cidade: "Goiânia", estado: "GO" },
     ] });
     await prisma.servico.create({ data: { id: "sSN", empresaId: "e1", nome: "Instalação", codigo: "INST01", codigoLc116: "14.01" } });
     await prisma.contaBancaria.create({ data: { id: "cb1", empresaId: "e1", nome: "Inter PJ" } });

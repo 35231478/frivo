@@ -19,6 +19,7 @@ import { emailContatoPrincipal, whatsappContatoPrincipal } from "@/lib/cliente/c
 import { whatsappLink } from "@/lib/utils";
 import { chaveDiaBR } from "@/lib/fuso";
 import { situacaoGarantia } from "@/lib/equipamento-garantia";
+import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { dataBR, dataISO, hojeISO, labelSituacao, paraData, podeIrPara, type Situacao } from "@/lib/projetos/regras";
 import {
   caminhoPublicoTermo, DESTINO_ACAO, garantiaDaObra, LABEL_CANAL_TERMO, mensagemTermo, MSG_EQUIPAMENTOS_STARTUP, MSG_LINHAS_COM_ERRO, MSG_LOTE_VAZIO,
@@ -574,10 +575,12 @@ export async function obrasEntreguesDoCliente(empresaId: string, clienteId: stri
     orderBy: [{ dataEntrega: "desc" }, { numero: "desc" }], take: 20,
     select: { id: true, numero: true, titulo: true, dataEntrega: true, garantiaMeses: true },
   });
+  // GER-05: "vencendo" nos dias de aviso da garantia da obra da empresa
+  const avisoDias = l.length ? (await prazosAvisoDaEmpresa(empresaId)).garantiaObra : undefined;
   return l.map((p) => {
     const entrega = dataISO(p.dataEntrega)!;
     const ate = garantiaDaObra(entrega, p.garantiaMeses)?.ate ?? null;
-    return { id: p.id, numero: p.numero, titulo: p.titulo, dataEntrega: entrega, garantiaMeses: p.garantiaMeses, garantiaAte: ate, situacaoGarantia: ate ? situacaoGarantia(ate, agora) : null };
+    return { id: p.id, numero: p.numero, titulo: p.titulo, dataEntrega: entrega, garantiaMeses: p.garantiaMeses, garantiaAte: ate, situacaoGarantia: ate ? situacaoGarantia(ate, agora, avisoDias) : null };
   });
 }
 export type ObraEntregueFicha = Awaited<ReturnType<typeof obrasEntreguesDoCliente>>[number];

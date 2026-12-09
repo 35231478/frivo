@@ -1,0 +1,29 @@
+import { NextRequest, NextResponse } from "next/server";
+import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
+import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { prisma } from "@/lib/prisma";
+import { contratoAvisoDiasSchema, diasAvisoContrato } from "@/lib/contratos/renovacao";
+
+/**
+ * CONTRATOS da empresa da sessão (proposta 5.4, CT-03): quantos dias antes do fim da vigência o contrato aparece como
+ * "vencendo". GET: quem vê contratos ou Configurações. PUT: Configurações › gerenciar.
+ * O campo na tela de Configurações é pedido à sessão Configurações; esta rota já grava e valida
+ * (a tela geral de Configurações não sobrescreve este campo).
+ */
+export async function GET() {
+  const guard = await exigirAlgumaPermissao([["contratos", "visualizar"], ["configuracoes", "visualizar"]]);
+  if (guard.erro) return guard.resposta;
+  const c = await prisma.configuracao.findUnique({ where: { empresaId: guard.session.user!.empresaId }, select: { contratoAvisoDias: true } });
+  return NextResponse.json({ avisoDias: diasAvisoContrato(c?.contratoAvisoDias) });
+}
+
+export async function PUT(req: NextRequest) {
+  const guard = await exigirPermissao("configuracoes", "gerenciar");
+  if (guard.erro) return guard.resposta;
+  const empresaId = guard.session.user!.empresaId;
+  const parsed = contratoAvisoDiasSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
+  const dados = { contratoAvisoDias: parsed.data.avisoDias };
+  await prisma.configuracao.upsert({ where: { empresaId }, create: { empresaId, ...dados }, update: dados });
+  return NextResponse.json({ avisoDias: parsed.data.avisoDias });
+}
