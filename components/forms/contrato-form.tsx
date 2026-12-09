@@ -7,6 +7,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { SelectCadastroRapido, CadastroRapidoModal, usePodeCriar, type CampoRapido, type PermissaoCriar } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, RESPONSAVEL_TECNICO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
+import { rtPadrao } from "@/lib/rt/registro";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import { contratoSchema, MAX_DESCRICAO_SERVICOS, type ContratoInput } from "@/lib/validations";
@@ -70,7 +71,7 @@ function toDateInput(date: Date | null | undefined) {
 }
 
 type ClienteItem = { id: string; nome: string; nomeFantasia?: string | null };
-type ResponsavelItem = Pick<Tecnico, "id" | "nome" | "crea">;
+type ResponsavelItem = Pick<Tecnico, "id" | "nome" | "crea"> & { formacao?: string | null; principal?: boolean };
 type AnexoItem = { id: string; nome: string; tipo: string; tamanho: number; categoria?: string | null; criadoEm: string | Date };
 
 /** O contrato como a página entrega (lib/decimal: os Decimal chegam como número) */
@@ -192,7 +193,7 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
   const unidadeIdsIniciais = initialData?.unidades?.map((u) => u.unidade.id) ?? [];
 
   const {
-    register, handleSubmit, control, watch, setValue,
+    register, handleSubmit, control, watch, setValue, getValues,
     formState: { errors, isSubmitting },
   } = useForm<ContratoInput>({
     resolver: zodResolver(contratoSchema),
@@ -306,7 +307,16 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
 
   useEffect(() => {
     fetch("/api/clientes").then((r) => r.json()).then((d) => setClientes(Array.isArray(d) ? d : [])).catch(() => {});
-    fetch("/api/tecnicos?tipo=RESPONSAVEL_TECNICO").then((r) => r.json()).then((d) => setResponsaveis(Array.isArray(d) ? d : [])).catch(() => {});
+    fetch("/api/tecnicos?tipo=RESPONSAVEL_TECNICO").then((r) => r.json()).then((d) => {
+      const lista: ResponsavelItem[] = Array.isArray(d) ? d : [];
+      // O RT deste contrato continua na lista mesmo que tenha saído dela (o gravado não some do seletor)
+      const atual = initialData?.responsavelTecnico;
+      setResponsaveis(atual && !lista.some((t) => t.id === atual.id) ? [...lista, atual] : lista);
+      // Contrato novo já vem com o responsável técnico principal da empresa
+      const principal = rtPadrao(lista);
+      if (!isEditing && principal && !getValues("responsavelTecnicoId")) setValue("responsavelTecnicoId", principal);
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const [unidadesDe, setUnidadesDe] = useState<string | null>(null);
@@ -964,7 +974,7 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
         <FormSection title="Responsável técnico" icon={<HardHat className="w-3.5 h-3.5" />}>
           <FormGrid>
             <FormField label="Responsável técnico" hint="Colaborador responsável por este contrato" name="responsavelTecnicoId" valor={watch("responsavelTecnicoId") ?? ""}
-              dica="Cadastrar ou editar aqui mexe no cadastro do colaborador, valendo em todo o sistema.">
+              dica="Contrato novo já vem com o responsável técnico principal da empresa (Configurações › Dados da empresa). Cadastrar ou editar aqui mexe no cadastro do colaborador, valendo em todo o sistema.">
               <Controller
                 name="responsavelTecnicoId"
                 control={control}
@@ -986,7 +996,7 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
                       return { value: t.id, label: RESPONSAVEL_TECNICO.rotulo({ ...t, ativo: true }) };
                     }}
                     edicao={RESPONSAVEL_TECNICO.edicao((t) => {
-                      setResponsaveis((l) => l.map((x) => (x.id === t.id ? { ...x, nome: t.nome, crea: t.crea } : x)));
+                      setResponsaveis((l) => l.map((x) => (x.id === t.id ? { ...x, nome: t.nome, crea: t.crea, formacao: t.formacao ?? x.formacao } : x)));
                     })}
                   />
                 )}

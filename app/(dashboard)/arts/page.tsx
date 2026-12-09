@@ -6,6 +6,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { ArtsTela } from "@/components/arts/arts-tela";
+import { responsaveisParaArt } from "@/lib/rt/responsaveis-server";
 
 export const metadata: Metadata = { title: "ARTs" };
 export const dynamic = "force-dynamic";
@@ -19,10 +20,7 @@ export default async function ArtsPage() {
   if (!pode(u.permissoes, "clientes", "visualizar", u.role)) redirect("/sem-permissao");
   const [clientes, rts] = await Promise.all([
     prisma.cliente.findMany({ where: { empresaId: u.empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" }, take: 2000 }),
-    prisma.tecnico.findMany({
-      where: { empresaId: u.empresaId, ativo: true, OR: [{ tipo: "RESPONSAVEL_TECNICO" }, { crea: { not: null } }] },
-      select: { id: true, nome: true, crea: true }, orderBy: { nome: "asc" },
-    }),
+    responsaveisParaArt(u.empresaId),
   ]);
   return (
     <div className="space-y-5 max-w-4xl" data-pagina-arts>
