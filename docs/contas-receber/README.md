@@ -1,9 +1,13 @@
 # Contas a receber com o Conta Azul como referência
 
 Fase 1, só documento: nenhum arquivo de produto muda. Decisão do Edione em 09/12/2026: todo o financeiro do
-Frivo tem o Conta Azul como referência. Não é cópia: o Frivo pega o que ele resolve bem, traz mais
-profundidade e faz com a identidade visual do Frivo, subindo o padrão visual junto. Esta pasta cobre Contas
-a receber inteira, com a Nova conta a receber primeiro. Inadimplentes ficou para depois.
+Frivo tem o Conta Azul como referência. Sem copiar marca nem textos de
+ajuda, e com o padrão visual do Frivo subindo junto. Esta pasta cobre Contas
+a receber inteira, com a Nova receita primeiro. Inadimplentes ficou para depois.
+
+**Regra desta fase (09/12, 19:17):** seguir o Conta Azul de perto (mesma ordem, mesmos campos, mesmo caminho,
+mesmas opções), porque a equipe já trabalha assim, com componentes, cores e identidade do Frivo. As melhorias
+próprias do Frivo ficam para depois que o financeiro estiver 100% concluído.
 
 | Arquivo | O que tem |
 |---|---|

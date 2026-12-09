@@ -1,8 +1,10 @@
 # Contas a receber: diagnóstico
 
 Fase 1, só documento. Contas a receber do Frivo, tela por tela e ação por ação, contra o que o Conta Azul
-faz. O Conta Azul é referência, não modelo: a coluna dele diz o que ele resolve, a coluna "Falta" diz o que o
-Frivo precisa para resolver o mesmo, melhor e com a cara do Frivo.
+faz. Regra desta fase (Edione, 09/12): seguir o Conta Azul de perto, com a mesma ordem, os mesmos campos, o
+mesmo caminho e as mesmas opções, mas com a identidade do Frivo. As melhorias próprias ficam para depois do
+financeiro concluído. A coluna "Falta" diz o que o Frivo precisa para ficar igual; o como está em
+`proposta.md`.
 
 Prints com a empresa de demonstração (dados fictícios, `scripts/vendas/seed-demo.ts`), banco local, master
 `ef8d0d60`. Nenhum print do Conta Azul entra aqui.
@@ -52,7 +54,7 @@ O que falta é profundidade nas colunas e acabamento.
 | Coluna Vencimento | Vencimento | Nada | Já tem |
 | Coluna Recebimento (data em que entrou) | Não existe. A data existe (`data_recebimento`) e só aparece na gaveta | Coluna Recebimento | Tela |
 | Previsão de recebimento (quando o cliente avisou que paga) | Não existe | Entra (resposta 2) | Banco |
-| Resumo do lançamento: descrição em cima, categoria e cliente embaixo | Colunas separadas: Nº, Cliente, Descrição (com o link da origem). Categoria existe, oculta | Uma coluna "Lançamento": descrição, e abaixo cliente · categoria · "2 de 3" · origem. O número da parcela hoje some no corte da descrição | Tela |
+| Resumo do lançamento: "2/3 - descrição" em cima, etiqueta da categoria (ou "2 categorias") e cliente embaixo | Colunas separadas: Nº, Cliente, Descrição (com o link da origem). Categoria existe, oculta. O número da parcela some no corte da descrição | A coluna "Resumo do lançamento", com a parcela no começo | Tela |
 | Total e A receber | Valor e Em aberto | Nada | Já tem |
 | Situação | Situação, com a mesma paleta de status do sistema | Nada | Já tem |
 | Seleção em lote | Caixa por linha e no cabeçalho | Nada | Já tem |
@@ -114,18 +116,18 @@ dinheiro entra.
 | Centro de custo | Opcional, no fim | Sobe para junto da categoria | Tela |
 | Código de referência (o número que o cliente usa) | Não existe | Campo opcional | Banco |
 | Rateio entre categorias e centros de custo | Não existe | Entra (resposta 6) | Banco |
-| Consulta de crédito do cliente | Não existe | | Fora: integração paga |
-| Parcelamento num seletor (à vista, 2x, 3x…) | Botões À vista / Parcelado, depois um seletor de 2 a 24 (o servidor aceita 48) | Um seletor só, À vista a 48x | Tela |
+| Consultar cliente no Serasa | Não existe | | Fora: depende de contrato com o Serasa |
+| Parcelamento num seletor (à vista, 1x, 2x, 3x…) | Botões À vista / Parcelado, depois um seletor de 2 a 24 (o servidor aceita 48) | Um seletor só, À vista, 1x … 48x | Tela |
 | Vencimento, padrão igual à competência | Opcional | Obrigatório, com padrão | Tela |
 | 1º vencimento e intervalo em dias | 1º vencimento dentro do editor; parcelas sempre no mesmo dia do mês | Mensal (padrão) ou a cada N dias (resposta 3) | Tela |
 | Forma de pagamento | Forma de pagamento | Nada | Já tem |
 | Conta de recebimento já com a padrão | "Conta bancária" com a padrão (#636), no fim | Sobe para junto do vencimento | Tela |
-| NSU da maquininha | Não existe | | Fora: o Frivo não concilia cartão |
+| Informar NSU? | Não existe | O campo, só para guardar e mostrar (o Frivo não concilia cartão) | Banco |
 | Observações e anexo | Observação. Sem anexo | Abas Observações e Anexo | Banco (anexo) |
 | Repetir lançamento: atalhos com as repetições usadas por último e um "Personalizar" (a cada N meses, termina após N vezes); dia fixo de cobrança | Não existe na receita. Existe em contas a pagar, completo: atalhos fixos, Personalizar, dia, prévia, geração com trava, horizonte no cron | A mesma peça na receita | Banco |
 | Salvar, e no menu do botão "salvar e repetir com os mesmos dados" e "salvar e abrir outra em branco" | "Cancelar" e "Criar conta a receber" no fim da página | Rodapé fixo; Salvar ▾ com as duas variações | Tela |
 
-### 4.3 Número da parcela e venda recorrente ("1 de 12")
+### 4.3 Número da parcela e venda recorrente ("1/12")
 
 A pendência não está escrita no repositório, nos PRs nem nas issues. O documento a trata como o pedido
 descreve: cada conta gerada mostra o número dela no conjunto.
@@ -133,8 +135,8 @@ descreve: cada conta gerada mostra o número dela no conjunto.
 | Onde | Hoje | Falta |
 |---|---|---|
 | Parcela, no banco | `parcela_numero` e `parcela_total` existem; número "CR-950/2" | Nada |
-| Parcela, no texto | Três formatos: descrição "… — parcela 2/3", rótulo "Parcela 2/3", editor e gaveta "2/3" | Um formato ("2 de 3") numa função só |
-| Repetição | Não existe na receita; na despesa a ocorrência leva só a competência no nome | "3 de 12" na conta, além da competência |
+| Parcela, no texto | Três formatos: descrição "… — parcela 2/3", rótulo "Parcela 2/3", editor e gaveta "2/3" | Um formato, o "2/3" do Conta Azul, numa função só |
+| Repetição | Não existe na receita; na despesa a ocorrência leva só a competência no nome | "3/12" na conta |
 
 ### 4.4 Outros achados da tela
 
@@ -155,7 +157,7 @@ Excluir (`components/financeiro/conta-receber-acoes.tsx`).
 |---|---|---|---|
 | Receber (total ou parcial) | Informar recebimento | Nada | Já tem |
 | Editar | Editar (modal), com marcar perda | Campos novos (Parte 1) | Tela |
-| Repetir com os mesmos dados (no Salvar da receita) | Não existe | "Duplicar" na linha: abre a Nova conta preenchida | Tela |
+| Menu da linha do Conta Azul | Menu de 14 itens | Seguir o menu de lá quando vier o print (`perguntas.md`) | Tela |
 | Renegociar | Renegociar e Desfazer renegociação | Nada | Já tem |
 | Cobrança (boleto, envio) | Boleto Inter com Pix, PDF, WhatsApp, e-mail | Nada | Já tem, a mais |
 | Recibo | Emitir recibo (PDF) | Nada | Já tem |
@@ -181,7 +183,6 @@ O que falta é ordem, não ação:
 | Alterar valor | Não existe | Tela |
 | Alterar conta bancária | Não existe | Tela |
 | Baixar as cobranças (boletos) | Só na linha | Tela |
-| (alterar categoria e centro de custo, enviar cobrança, exportar só as marcadas) | Não existe | Tela, o Frivo a mais |
 | Cancelar | "Cancelar cobranças", com motivo | Já tem (renomear) |
 
 Acabamento da barra: o botão Renegociar aparece sempre, desabilitado, com o aviso laranja "Escolha contas do
@@ -198,7 +199,7 @@ renegociação, recebimentos, itens, documentos e histórico. Falta:
 
 | Falta | |
 |---|---|
-| Ações: a gaveta só lê. Para receber, editar ou emitir boleto é preciso fechar e abrir o ⋮ da linha | Tela |
+| Ações: a gaveta só lê. Para receber, editar ou emitir boleto é preciso fechar e abrir o ⋮ da linha | Segue o que o Conta Azul abre ao clicar na receita (print pendente); se for melhoria do Frivo, fica para depois |
 | Competência, código de referência, anexos, previsão | Banco (Partes 1 e 2) |
 | O valor de uma conta em aberto aparece em verde, a cor de "recebido" | Tela |
 | "1/3" na tabela das parcelas e "parcela 1/3" na descrição | Tela (formato único) |

@@ -2,23 +2,52 @@
 
 Respondidas em 09/12/2026. A proposta já está ajustada a elas.
 
+**Regra desta fase (09/12, 19:17):** seguir o Conta Azul de perto (mesma ordem, mesmos campos, mesmo caminho,
+mesmas opções), com componentes, cores e identidade do Frivo, sem marca nem textos de ajuda deles. Melhorias
+próprias do Frivo só depois que o financeiro estiver 100% concluído.
+
 | # | Pergunta | Resposta | Onde entra |
 |---|---|---|---|
-| 1 | Repetição sem data para terminar | **Não existe na receita.** A repetição tem sempre fim e sempre mostra "N de M" | Proposta 1.2 e 1.4. Limite de 120 vezes |
+| 1 | Repetição sem data para terminar | **Não existe na receita.** A repetição tem sempre fim e sempre mostra "N/M" | Proposta 1.2 e 1.4. Limite de 120 ocorrências |
 | 2 | Previsão de recebimento | **Entra**: lista, Editar e lote | Parte 2 e Parte 3 (PR 6) |
 | 3 | Intervalo entre parcelas | **"Mensal, mesmo dia" como padrão, "A cada N dias" como opção** | Proposta 1.2 (PR 1) |
 | 4 | Repetir × contrato | **Como sugerido**: o que tem OS, PMOC, medição ou nota é contrato; a repetição é para a cobrança simples | Dica da chave Repetir (PR 4) |
 | 5 | Categoria de receita | **Plano separado** em categorias de receita e de despesa (abas), com grupos numerados e categorias dentro; Cadastrar escolhe o tipo; a receita só oferece as de receita; categorias padrão | Proposta 1.5, com a migração sem UPDATE sem OK (PR 2) |
 | 6 | Rateio | **Entra**: chave "Habilitar rateio" abre as linhas de categoria, valor, %, centro de custo e rateio de centro, com "+ Adicionar categoria"; a lista mostra "2 categorias" | Proposta 1.6 (PR 3) |
-| 7 | "1 de 12" no e-mail de cobrança e no boleto | **Sim.** Na lista, o número vem no começo da linha, antes da descrição | Proposta 1.3 (PR 1) |
+| 7 | "1 de 12" no e-mail de cobrança e no boleto | **Sim.** No formato do Conta Azul, "2/3", e na lista no começo do resumo ("2/3 - …") | Proposta 1.3 (PR 1) |
 | 8 | Inadimplentes | **Fica para depois**: o Edione vai pensar se é útil | Saiu desta rodada |
+
+## Pergunta nova
+
+| # | Pergunta | Sugestão |
+|---|---|---|
+| 9 | **Nova receita ▾.** No Conta Azul o botão oferece venda de serviço, venda de produto e receita diversa. No Frivo a venda de serviço com nota nasce no Faturar da OS ou do orçamento, e não há venda avulsa; nota de produto o Frivo não emite. O botão mostra só "Receita diversa" por enquanto, ou "Venda de serviço" leva à lista de OS e orçamentos para faturar? | Botão "Nova receita" sem ▾, abrindo direto a receita diversa, até existir a venda avulsa de serviço. Fica escrito como diferença |
+
+## Prints do Conta Azul que faltam
+
+Para seguir de perto, preciso olhar estas telas. São só para consulta, como os outros: não entram no
+repositório.
+
+1. **Configurações de repetição**: a lista aberta e o Personalizar com o seletor de frequência aberto.
+2. **Rateio de centro de custo**: o que abre ao clicar no botão.
+3. **Configurar categorias padrão**: a tela.
+4. **Categorias financeiras**: as duas abas com todos os grupos abertos, para o plano padrão.
+5. **Menu da linha** da lista de contas a receber (as ações de uma receita).
+6. **Ao clicar numa receita** da lista: o que abre.
+7. **Informar recebimento** (ou o nome que lá tiver): a janela.
+8. **Ações em lote**: as janelas de "Alterar valor", "Alterar conta" e "Alterar vencimento ou previsão".
+9. **Relatórios ▾** e **Importar ▾** abertos.
+
+Enquanto não chegam, o PR 1 (a tela da Nova receita) não depende de nenhum deles. Cada um só é preciso no PR
+da sua parte.
 
 ## Para o Edione decidir no caminho
 
-- **Plano sugerido de categorias** (1.5): o modelo vai no PR 2 para aprovar antes de valer para as empresas.
+- **Plano padrão de categorias** (1.5): a estrutura de grupos e a numeração de lá, montada a partir do print 4.
+  Vai no PR 2 para ele conferir antes de valer para as empresas.
 - **Categorias usadas nos dois lados** (1.5, passo 4): o script de uso mostra quais são. Para cada uma, ficar
   de um lado ou dividir. Dividir reescreve contas e só roda com o OK dele.
 
 A pendência do número da parcela e da venda recorrente não estava escrita no repositório. A proposta parte do
 que o pedido diz e das respostas 1 e 7: cada conta gerada, parcela ou repetição, mostra o número dela no
-conjunto ("1 de 12").
+conjunto ("1/12").

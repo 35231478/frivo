@@ -2,22 +2,31 @@
 
 Fase 1, só documento. O diagnóstico está em `diagnostico.md` e as perguntas em `perguntas.md`.
 
-O Conta Azul é a referência: o Frivo pega o que ele resolve bem (caminho curto, colunas que respondem
-"quando entrou e de quem é", ações em lote amplas, plano de categorias com rateio) e faz com as peças e a identidade
-do Frivo, sem copiar tela. Cada parte vira um ou mais PRs de código, na ordem abaixo, e a Nova conta vem
-primeiro. As respostas do Edione de 09/12 às perguntas estão em `perguntas.md` e já estão aplicadas aqui.
-A tela de Inadimplentes ficou para depois (resposta 8) e saiu desta rodada.
+**Regra desta fase (Edione, 09/12, 19:17).** Contas a receber segue o Conta Azul de perto: a mesma ordem, os
+mesmos campos, o mesmo caminho e as mesmas opções, porque o Edione e a equipe já trabalham assim. O que muda é
+só a casca: componentes, cores e identidade do Frivo, sem a marca e sem os textos de ajuda deles (as dicas ⓘ
+são escritas pelo Frivo). As melhorias próprias do Frivo ficam para depois que o financeiro estiver 100%
+concluído. Na prática:
+
+- **não se inventa** nada que o Conta Azul não tenha;
+- **não se tira** o que o Frivo já tem e o Conta Azul não (perda, renegociação, boleto com Pix, recibo, origem
+  com link, histórico): fica onde está, sem crescer;
+- onde o Frivo não tem como fazer igual, a diferença fica escrita, com o motivo (seção 1.7 e o fim de cada
+  parte);
+- prints do Conta Azul nunca entram no repositório.
+
+As respostas do Edione às perguntas estão em `perguntas.md` e já estão aplicadas aqui. Inadimplentes ficou
+para depois (resposta 8).
 
 | Parte | O quê | Banco |
 |---|---|---|
-| 1 | Nova conta a receber: tela nova, competência, código, "1 de 12", repetir, anexo, plano de categorias, rateio | Sim |
-| 2 | Lista: colunas, filtros, conta bancária na barra, previsão de recebimento | Sim (previsão) |
-| 3 | Ações da linha e em lote | Não |
-| 4 | Gaveta com ações | Não |
-| 5 | Relatórios (Exportar ▾) | Não |
-| 6 | Padrão visual e vocabulário (corre junto das outras) | Não |
+| 1 | Nova receita: a tela do Conta Azul, com competência, código, rateio, repetir, anexo e o plano de categorias | Sim |
+| 2 | Lista: barra, cards, colunas e Mais filtros como no Conta Azul, com a previsão | Sim (previsão) |
+| 3 | Ações em lote e seleção como no Conta Azul | Não |
+| 4 | Relatórios, Exportar e Imprimir | Não |
+| 5 | Identidade e vocabulário (corre junto das outras) | Não |
 
-## Parte 1. Nova conta a receber
+## Parte 1. Nova receita
 
 ### 1.1 Rascunho
 
@@ -37,14 +46,20 @@ rateio e Repetir lançamento e nas abas. Prints gerados por `node docs/contas-re
 
 O rascunho mostra só a área de conteúdo; na tela real a barra lateral e o topo continuam como hoje.
 
-**Entrada.** O botão continua "Nova conta" e leva direto a esta tela, sem escolher tipo. Venda de serviço
-com nota já tem caminho (Faturar na OS ou no orçamento, medição de contrato) e não ganha um segundo; venda de
-produto com nota não existe no Frivo. Um jeito só para cada coisa.
+**Entrada.** O botão da lista vira **Nova receita**, como no Conta Azul, e a tela se chama **Nova receita**.
+No Conta Azul o botão tem ▾, com a escolha entre venda de serviço, venda de produto e receita diversa. No
+Frivo, o ▾ depende da pergunta 9:
+
+| Opção | Leva a |
+|---|---|
+| Receita diversa | Esta tela |
+| Venda de serviço | Hoje a venda com nota nasce no Faturar da OS ou do orçamento; não há venda avulsa de serviço. Pergunta 9 |
+| Venda de produto | O Frivo não emite NF-e de produto. Fica de fora |
 
 ### 1.2 A tela
 
 ```
-‹ Nova conta a receber
+‹ Nova receita                                                          ×
 ┌ Informações do lançamento ─────────────────────────────────────────────┐
 │ Cliente *                                                              │
 │ Data de competência * ⓘ │ Descrição *                       │ Valor *  │
@@ -53,10 +68,11 @@ produto com nota não existe no Frivo. Um jeito só para cada coisa.
 │           Centro de custo │ Rateio de centro de custo, e "+ Adicionar categoria" (1.6)  │
 └────────────────────────────────────────────────────────────────────────┘
 ┌ Condição de pagamento   [ ] Repetir lançamento ⓘ ───────────────────────┐
-│ Desligado: Parcelamento * │ Vencimento * │ Forma de pagamento │ Conta bancária (padrão) │
-│   parcelado: + 1º vencimento, Intervalo entre parcelas, "Parcelas (3)"  │
-│ Ligado:    Configurações de repetição * (atalhos + Personalizar…)       │
-│            Cobrar sempre no │ 1º vencimento * │ Forma │ Conta bancária  │
+│ Desligado: Parcelamento * │ Vencimento * │ Forma de pagamento │ Conta de recebimento (padrão) │
+│            [ ] Informar NSU?                                            │
+│   parcelado: 1º vencimento, Intervalo entre parcelas, "Parcelas (3)"   │
+│ Ligado:    Configurações de repetição * (usadas por último + Personalizar…) │
+│            Cobrar sempre no │ 1º vencimento * │ Forma │ Conta de recebimento │
 │            "Recorrências previstas (12)"                                │
 └────────────────────────────────────────────────────────────────────────┘
 ┌ Observações │ Anexo ────────────────────────────────────────────────────┐
@@ -64,7 +80,7 @@ produto com nota não existe no Frivo. Um jeito só para cada coisa.
 [Voltar]                                              [Salvar | ▾]  (rodapé fixo)
 ```
 
-No celular: uma coluna (a Descrição vem logo depois do Cliente), as duas colunas curtas lado a lado
+No celular: a mesma ordem, numa coluna, com as colunas curtas lado a lado
 (competência e valor; centro de custo e código), e o rodapé fixo com Voltar e Salvar.
 
 #### Regras
@@ -88,26 +104,31 @@ No celular: uma coluna (a Descrição vem logo depois do Cliente), as duas colun
 
 **Condição de pagamento**
 
-- **Parcelamento**: um seletor só, À vista, 2x … 48x. Sai a dupla de botões "À vista / Parcelado".
+- **Parcelamento**: um seletor só, como no Conta Azul: À vista, 1x, 2x … 48x. Sai a dupla de botões "À vista /
+  Parcelado". 1x é uma parcela só com vencimento próprio.
 - **À vista**: Vencimento obrigatório, padrão igual à data de competência (muda junto enquanto ninguém mexeu
   nele).
-- **Parcelado**: o Vencimento vira **1º vencimento** (padrão: competência + 1 mês) e aparece **Intervalo entre
+- **Parcelado**: o Vencimento vira **1º vencimento** (padrão: competência + 30 dias, como no Conta Azul) e aparece **Intervalo entre
   parcelas**: "Mensal, mesmo dia" (padrão, o de hoje) ou "A cada N dias" (com o campo de dias, padrão 30).
-  Mensal, mesmo dia: dia 31 em mês curto cai no último dia, como hoje. A tabela "Parcelas (N)" fica recolhida e mostra "1 de 3", vencimento, valor e a
-  soma; continua editável, com a mesma validação do servidor (`motivoPlanoInvalido`).
+  Mensal, mesmo dia: dia 31 em mês curto cai no último dia, como hoje. A tabela "Parcelas (N)", que o Frivo já tem, fica recolhida e mostra "1/3",
+  vencimento, valor e a soma; continua editável, com a mesma validação do servidor (`motivoPlanoInvalido`).
 - **Forma de pagamento**: como hoje.
-- **Conta bancária**: já vem a padrão da empresa (#636), com a marca "Padrão". Sem padrão cadastrada, vazia.
+- **Conta de recebimento** (o nome do Conta Azul; é a conta bancária do cadastro): já vem a padrão da empresa
+  (#636), com a marca "Padrão". Sem padrão cadastrada, vazia.
+- **Informar NSU?**: caixa que abre o campo NSU (até 40 caracteres), como no Conta Azul. O Frivo só guarda e
+  mostra; não concilia cartão.
 - **Repetir lançamento** (chave no título do bloco): ligada, troca o parcelamento pela repetição. Os dois não
   se combinam.
   - **Configurações de repetição**: o mesmo seletor do contas a pagar (`CamposRecorrencia`), **sempre com
-    fim** (resposta 1): na receita não existe "sem data para terminar". Atalhos: Mensal 12 vezes, Mensal 24
-    vezes; **Personalizar…**: a cada N meses, termina após N vezes ou num mês/ano (que vira o número de
-    vezes). O componente recebe a lista de atalhos e se aceita "sem data"; o contas a pagar continua como
-    está. Limite de 120 vezes, numa constante do módulo.
+    fim** (resposta 1). Como no Conta Azul, a lista mostra as configurações que a empresa usou por último
+    (por exemplo "Mensal: 12 vezes") e **Personalizar…**: repetir a cada N, a frequência, e término após N
+    ocorrências. Sem "sem data para terminar" e sem "até mês/ano". As frequências seguem as do Conta Azul
+    (prints da seção "Prints que faltam" em `perguntas.md`). O componente recebe as opções por parâmetro; o
+    contas a pagar continua como está. Limite de 120 ocorrências, numa constante do módulo.
   - **Cobrar sempre no** e **1º vencimento** andam juntos, como no contas a pagar; fim de semana segue o
     ajuste da regra.
-  - **Recorrências previstas (N)**: a prévia de todas, com "1 de 12", vencimento, descrição com a competência e
-    valor.
+  - **Recorrências previstas (N)**: a prévia que o componente do contas a pagar já tem, recolhida, com
+    "1/12", vencimento, descrição com a competência e valor.
 
 **Observações e Anexo**: duas abas. Anexo aceita PDF e imagem, mais de um arquivo, no armazenamento fora do
 banco (`docs/arquivos-fora-do-banco.md`), pelas rotas que conferem empresa e permissão.
@@ -116,44 +137,46 @@ banco (`docs/arquivos-fora-do-banco.md`), pelas rotas que conferem empresa e per
 
 | Botão | Faz | Aviso |
 |---|---|---|
-| Salvar | Grava e volta para a lista | "Conta a receber criada." / "3 parcelas criadas." / "12 contas a receber criadas." |
+| Salvar | Grava e volta para a lista | "Receita criada." / "3 parcelas criadas." / "12 receitas criadas." |
 | ▾ Salvar e clonar | Grava e reabre a tela com tudo preenchido, menos o anexo | o mesmo |
-| ▾ Salvar e nova em branco | Grava e reabre a tela vazia (competência hoje, conta padrão marcada) | o mesmo |
+| ▾ Salvar e nova em branco | Grava e reabre a tela vazia (competência hoje, conta de recebimento padrão) | o mesmo |
 | Voltar | Volta para a lista; com algo digitado, a pergunta de sair sem salvar que já existe (`ProtegerSaida`) | |
 
 Erro de validação fica no campo (padrão `erro-no-campo`), nunca em toast.
 
-### 1.3 O número da conta no conjunto ("1 de 12")
+### 1.3 O número da conta no conjunto ("1/12")
 
-Um formato e uma função só, `rotuloNoConjunto(n, total)` em `lib/financeiro/parcelas.ts`, usada na lista, na
-gaveta, no editor de parcelas, na prévia da repetição, na mensagem de cobrança (e-mail e WhatsApp) e na
-mensagem do boleto Inter (`lib/financeiro/boleto-server.ts`) (resposta 7).
+O formato é o do Conta Azul e já é o do Frivo de hoje: **"2/3"**. O conteúdo é o da pendência do Edione: toda
+conta gerada, parcela ou repetição, mostra o número dela no conjunto. Um formato e uma função só,
+`rotuloNoConjunto(n, total)` em `lib/financeiro/parcelas.ts`. Ela é usada na lista, na gaveta, no editor de
+parcelas, na prévia da repetição, na mensagem de cobrança (e-mail e WhatsApp) e na mensagem do boleto Inter
+(`lib/financeiro/boleto-server.ts`) (resposta 7).
 
-Na lista, o número vem **no começo** da linha do lançamento, antes da descrição ("2 de 3 · Manutenção
-corretiva…"), para nunca sumir no corte do texto.
+Na lista, como no Conta Azul, o número vem **no começo** do resumo do lançamento: "2/3 - Manutenção
+corretiva…". Assim ele nunca some quando o texto é cortado.
 
 | | Parcela | Ocorrência da repetição |
 |---|---|---|
 | Número da conta | "CR-950/2" (como hoje) | número próprio, "CR-951" (cada ocorrência é uma conta independente) |
-| Na descrição gravada | "… 2 de 3" (hoje "— parcela 2/3"; as antigas ficam como estão) | "… mai/2027" (competência, como no contas a pagar) |
-| Rótulo na lista e na gaveta | "2 de 3" | "5 de 12" (sempre com o total: a repetição tem fim) |
-| De onde vem | `parcela_numero` / `parcela_total` (já existem) | `recorrencia_numero` (novo) e o término da regra |
+| Na descrição gravada | A descrição digitada, sem o sufixo "— parcela 2/3" de hoje: o número vem do rótulo, na frente. As antigas ficam como estão | A descrição digitada; a competência fica no campo de competência |
+| Rótulo | "2/3" | "5/12" (sempre com o total: a repetição tem fim) |
+| De onde vem | `parcela_numero` / `parcela_total` (já existem) | `recorrencia_numero` (novo) e o número de ocorrências da regra |
 
 ### 1.4 Como a repetição gera as contas
 
 O motor do contas a pagar, espelhado, sem caminho paralelo para as datas:
 
 - a regra guarda o que se repete: cliente, descrição, valor de cada ocorrência, categoria, centro de custo,
-  conta bancária, forma de pagamento, código de referência, observação, rateio, passo em meses, dia, ajuste
-  de fim de semana, início e número de vezes;
+  conta de recebimento, forma de pagamento, código de referência, observação, rateio, a cada N, a
+  frequência (as do Conta Azul), dia, ajuste de fim de semana, início e número de ocorrências;
 - cada ocorrência é uma **conta a receber inteira e independente**, "em aberto" (`A_RECEBER`), com número,
   boleto, recebimento e histórico próprios; receber ou cancelar uma não mexe nas outras;
-- competência da ocorrência n = competência inicial + (n − 1) × passo; ela vai para a data de competência e
-  para `ref_ano`/`ref_mes`;
+- competência da ocorrência n = competência inicial + (n − 1) × passo, que vai para a data de competência;
 - como sempre há fim, nascem todas de uma vez, na mesma transação. Não precisa de horizonte nem de cron;
-- trava contra conta em dobro: índice único (regra, ano, mês), como na despesa;
+- trava contra conta em dobro: índice único (regra, número da ocorrência). Vale para qualquer frequência,
+  mesmo se o Conta Azul tiver uma menor que o mês;
 - editar uma ocorrência pergunta o alcance ("só esta" ou "esta e as próximas em aberto"); cancelar também.
-  Conta recebida nunca muda. Isso vem no PR 4 (seção 8).
+  Conta recebida nunca muda. Isso vem no PR 4 (seção 7).
 
 As funções de data (`somarMeses`, `diaDoMes`, `ajustarFimDeSemana`) e as de regra (`validarRegra`,
 `previaDaRegra`, `atalhoDaRegra`, `textoRepeticao`) saem de `conta-pagar-recorrencia.ts` para um módulo comum
@@ -179,16 +202,21 @@ Categorias financeiras                       [Cadastrar ▾]  [Categorias padrã
   (no seletor, no filtro e nos relatórios).
 - **Cadastrar ▾**: Categoria de receita ou Categoria de despesa. O [+] na linha do grupo cria a categoria já
   nele.
-- **Quem vê o quê**: a receita (Nova conta, Editar, lote, filtro da lista) só oferece categorias de receita;
+- **Quem vê o quê**: a receita (Nova receita, Editar, lote, filtro da lista) só oferece categorias de receita;
   contas a pagar, compras, despesas de campo e fornecedor só oferecem as de despesa.
-- **Categorias padrão** (o botão ao lado do Cadastrar): a categoria que entra sozinha em cada lançamento que
-  o Frivo cria por conta própria. Contas de contrato, de fatura (OS e orçamento) e de medição; despesas de
-  campo, pelo mapa que já existe em Configurações, mostrado aqui, sem guardar em outro lugar. Hoje a conta de
-  contrato procura uma categoria com o nome exato "Contrato" (`lib/financeiro-server.ts`). Esse nome fixo sai.
-- **Plano sugerido**: um modelo para empresa de climatização (grupos 3.xx de receita e 4.xx de despesa, com as
-  categorias mais comuns), em código, como o de categorias de estoque (`lib/estoque/categoria.ts`). Empresa
-  nova recebe ao nascer; empresa que já existe recebe pelo botão "Criar o plano sugerido". É só ponto de
-  partida, e tudo pode ser renomeado, renumerado ou apagado. O modelo vai no PR para o Edione aprovar.
+- **Configurar categorias padrão** (o botão ao lado do Cadastrar): segue o que o Conta Azul faz nessa tela.
+  O print está na lista de "Prints que faltam". A leitura provável é que defina a categoria que entra sozinha
+  em cada lançamento automático. No Frivo, isso é a conta de contrato, a de fatura (OS e orçamento) e a de
+  medição; as despesas de campo usam o mapa que já existe em Configurações, mostrado aqui sem guardar em
+  outro lugar. Hoje a conta de contrato procura uma categoria com o nome exato "Contrato"
+  (`lib/financeiro-server.ts`), e esse nome fixo sai.
+- **Plano padrão**: a mesma estrutura de grupos e a mesma numeração que a equipe usa hoje no Conta Azul. São
+  três grupos de receita (3.01 vendas e serviços, 3.02 receitas financeiras, 3.03 outras receitas e
+  entradas) e os grupos 4.xx de despesa (impostos sobre vendas, despesas com vendas e serviços, salários e
+  encargos, colaboradores, administrativas, comerciais, imóvel e os demais). A lista completa sai das duas
+  abas de lá abertas (ver "Prints que faltam") e fica em código, como as categorias de estoque
+  (`lib/estoque/categoria.ts`). Empresa nova recebe ao nascer; empresa que já existe recebe pelo botão "Criar o
+  plano padrão". Depois, tudo pode ser renomeado, renumerado ou apagado.
 
 **Migração das categorias que já existem, sem perder nada e sem UPDATE sem o OK do Edione**
 
@@ -226,11 +254,13 @@ Categoria *                  Valor *        %         Centro de custo
 - Valor e % andam juntos: mexer num recalcula o outro sobre o valor da conta. A soma tem que fechar em
   centavos. Os centavos que sobram vão para a primeira linha, a mesma regra das parcelas.
 - Categoria não repete. São no mínimo duas linhas: com uma só, a chave desliga.
-- **Rateio de centro de custo** abre, dentro da linha, sublinhas de centro, valor e %, que somam o valor da
-  linha. Sem ele, a linha tem um centro só (ou nenhum).
+- **Rateio de centro de custo** divide o valor da linha entre centros (centro, valor e %, somando o valor da
+  linha), do jeito que o Conta Azul abre esse botão. O print está em "Prints que faltam". Sem ele, a linha
+  tem um centro só, ou nenhum.
 - **Parcelado**: cada parcela recebe o rateio na proporção do valor dela, com a mesma regra de centavos.
   **Repetir**: a regra guarda o rateio em %, e cada ocorrência recebe as linhas dela.
-- **Na lista**, a linha de baixo mostra "2 categorias" no lugar do nome, e a gaveta mostra o rateio inteiro.
+- **Na lista**, a etiqueta de categoria mostra "2 categorias" no lugar do nome, como no Conta Azul, e a gaveta
+  mostra o rateio inteiro.
   O filtro por categoria ou por centro acha a conta por qualquer linha do rateio. Os relatórios por
   categoria somam pelas linhas.
 - **Compatibilidade**: a conta com rateio guarda em `categoria_id` e `centro_custo_id` os de maior valor (no
@@ -238,93 +268,71 @@ Categoria *                  Valor *        %         Centro de custo
 - O cálculo (dividir e conferir) fica numa função pura, `lib/financeiro/rateio.ts`. O contas a pagar vai usar
   a mesma quando ganhar rateio (PROP-FN1).
 
-### 1.7 O que fica de fora da Nova conta
+### 1.7 Onde a Nova receita fica diferente do Conta Azul
 
 | Item | Por quê |
 |---|---|
-| Escolher tipo ao abrir (serviço, produto, diversa) | Serviço com nota já tem caminho; produto com nota o Frivo não emite |
-| Consulta de crédito do cliente | Integração paga, fora do pedido |
-| Parcelamento "1x" | É o À vista com outro vencimento |
-| NSU da maquininha | O Frivo não concilia cartão |
-| Atalhos de repetição pelo uso recente | Os atalhos são fixos e iguais para todos |
+| Consultar cliente no Serasa | Depende de contrato com o Serasa. Fica para depois |
+| Venda de serviço e de produto no Nova receita ▾ | Pergunta 9 e NF-e de produto (acima) |
+| Tabela "Parcelas (N)" e "Recorrências previstas" | Já existem no Frivo. Ficam, recolhidas |
+| Intervalo entre parcelas com "Mensal, mesmo dia" | Resposta 3 do Edione. "A cada N dias" é o jeito do Conta Azul |
+| Textos das dicas ⓘ | Escritos pelo Frivo |
 
-Também fora: nota fiscal, boleto automático por ocorrência (continua pela lista, conta a conta ou em lote) e
-a lista por competência (entra na Parte 2, como opção do período).
+Também fora: nota fiscal e boleto automático por ocorrência (o boleto continua pela lista, conta a conta).
 
 ## Parte 2. Lista
 
+A lista segue a do Conta Azul na barra, nos cards, nas colunas e em Mais filtros:
+
 ```
-Contas a receber                                              [Exportar ▾]  [Nova conta]
-[‹ Dezembro de 2026 ›] por Vencimento ▾   [Pesquisar no período      ]  [Conta bancária ▾]  [Mais filtros]
- Vencidos        Vencem hoje       A vencer           Recebidos        Total do período
- R$ 0,00         R$ 0,00           R$ 36.633,36       R$ 0,00          R$ 36.633,36
- 0 contas        0 contas          12 contas          0 contas         12 contas
-☐ Vencimento  Recebimento  Lançamento                                       Valor    A receber  Situação  ⋮
-☐ 15/12/2026  —            Manutenção corretiva: troca do capacitor          616,68     616,68  A vencer
-                           Academia Movimento · Serviços avulsos · 1 de 3 · CR-954/1
-☐ 10/12/2026  10/12/2026   Contrato de manutenção                            980,00       0,00  Recebido
-                           Cond. Bosque dos Ipês · Contratos · Contrato CT-43
+Contas a receber
+[Nova receita] [Relatórios ▾] [Importar ▾] [Exportar] [Imprimir]
+Vencimento                      Pesquisar no período selecionado     Conta
+[‹ Dezembro de 2026 ›]          [Pesquisar                    ]     [Selecionar todas ▾]   [Mais filtros ▾]
+┌ Vencidos (R$) ┬ Vencem hoje (R$) ┬ A vencer (R$) ┬ Recebidos (R$) ┬ Total do período (R$) ┐
+│ 0,00          │ 0,00             │ 36.633,36     │ 0,00           │ 36.633,36             │
+└───────────────┴──────────────────┴───────────────┴────────────────┴───────────────────────┘
+0 registro(s) selecionado(s)   Renegociar   Ações em lote ▾                               [Colunas]
+☐ Vencimento ↕  Recebimento ↕  Resumo do lançamento ↕                    Total (R$) ↕  A receber (R$) ↕  Situação  Forma de pagamento  ⋮
+☐ 15/12/2026    —              1/3 - Manutenção corretiva: troca do…         616,68        616,68  A vencer  Pix
+                               [Serviços avulsos] Academia Movimento
+☐ 10/12/2026    10/12/2026     Contrato de manutenção                        980,00          0,00  Recebido  Boleto
+                               [2 categorias] Cond. Bosque dos Ipês · Contrato CT-43
 ```
 
-| Peça | Hoje | Proposta |
+| Peça | Hoje | Como fica (igual ao Conta Azul) |
 |---|---|---|
-| Período | Sempre pelo vencimento | "por" Vencimento, Recebimento, Competência ou Criação. Os cards seguem a escolha |
-| Conta bancária | "Banco" em Mais filtros, texto livre no campo antigo | Seletor do cadastro na barra (uma, várias ou todas). O texto antigo entra na busca, para as contas velhas que só têm ele. Sai o filtro de texto |
-| Busca | Número, descrição, cliente | + código de referência |
-| Mais filtros | Cliente, categoria, forma, banco, valor, status, aviso, cancelados | + centro de custo, origem (lançamento manual, contrato, medição, OS ou orçamento, renegociação, repetição), previsão. Categoria e centro agrupados pelo grupo do plano e achando também pelo rateio |
-| Colunas | Vencimento, Nº, Cliente, Descrição, Situação, Valor, Em aberto | Vencimento, **Recebimento**, **Lançamento** ("1 de 3" no começo e a descrição; embaixo cliente · categoria ou "2 categorias" · número · origem), Valor, A receber, Situação. Nº, Cliente, Categoria, Centro de custo, Competência e Previsão ficam no "Colunas" para quem quiser separadas |
-| Ordenar | Pelos cabeçalhos | O cabeçalho Lançamento ordena por cliente ou descrição |
-| Celular | Cartão com valor em verde e a primeira tela sem nenhuma conta | Ver Parte 6 |
+| Botões do topo | Exportar, Nova conta | Nova receita (▾ conforme a pergunta 9), Relatórios ▾, Importar ▾, Exportar, Imprimir (Parte 4) |
+| Período | "Vencimento", com setas e atalhos | Igual: já é como no Conta Azul |
+| Conta | "Banco" em Mais filtros, texto livre no campo antigo | **Conta**, seletor do cadastro na barra ("Selecionar todas" ou algumas). Sai o filtro de texto. O texto antigo entra na busca, para as contas velhas que só têm ele |
+| Busca | Número, descrição, cliente | Mais o código de referência |
+| Cards | 5 cards soltos, com ícones coloridos e ⓘ | Uma faixa só, com os mesmos 5 rótulos em "(R$)". Sem ícones, com o valor na cor do significado (Parte 5). Continuam filtrando e o selecionado fica marcado |
+| Seleção | Barra flutuante no rodapé, com aviso laranja permanente | Em cima da tabela: "N registro(s) selecionado(s)", "Renegociar" e "Ações em lote ▾" (Parte 3). Sem o aviso permanente |
+| Colunas | Vencimento, Nº, Cliente, Descrição, Situação, Valor, Em aberto | **Vencimento, Recebimento, Resumo do lançamento, Total (R$), A receber (R$), Situação, Forma de pagamento**, todas ordenáveis. Resumo: em cima "1/3 - descrição"; embaixo a etiqueta da categoria (ou "2 categorias") e o cliente. O link de origem do Frivo (contrato, medição, OS) fica no fim da linha de baixo |
+| Colunas a mais do Frivo | — | Nº, Categoria, Centro de custo, Competência e Previsão ficam no "Colunas", desligadas |
+| Mais filtros | Cliente, categoria, forma, banco, valor, status, aviso, cancelados | Os do Conta Azul: **cliente, categoria, centro de custo, data do lançamento, forma de recebimento, origem, previsão**. Os que o Frivo já tem e o Conta Azul não (valor, status, aviso ao cliente, cancelados) ficam, depois deles |
 
-**Previsão de recebimento** (resposta 2, entra): data em que o cliente disse que paga. Opcional, não
-mexe no vencimento, no status nem nos juros do boleto; serve para o fluxo de caixa e para a cobrança. Entra
-no Editar, no lote e como coluna e filtro.
+**Previsão de recebimento** (resposta 2): data opcional em que o cliente disse que paga. Não mexe no
+vencimento, no status nem nos juros do boleto. Entra no Editar, no lote ("Alterar vencimento ou previsão"),
+no filtro e no "Colunas".
 
-## Parte 3. Ações da linha e em lote
+**Origem**, no filtro: lançamento manual, contrato, medição, OS ou orçamento, renegociação e repetição. É a
+origem que a conta já grava e que a gaveta já mostra.
 
-### 3.1 Linha
+## Parte 3. Seleção e ações em lote
 
-O mesmo conjunto de hoje, em grupos, sem item morto. O que não se aplica à conta some do menu, em vez de
-aparecer desabilitado com ⓘ.
+As do Conta Azul, com os nomes dele:
 
-```
-Receber…
-Editar
-Duplicar
-─────────────
-Emitir boleto          (ou Baixar boleto, se já emitido)
-Enviar cobrança…       (WhatsApp ou e-mail, uma janela)
-Emitir recibo          (só recebida)
-─────────────
-Parcelar
-Renegociar             (ou Desfazer renegociação)
-─────────────
-Estornar recebimento   (só com recebimento)
-Cancelar
-Excluir
-```
-
-- **Duplicar** é novo: abre a Nova conta preenchida com os dados da conta, sem anexo e sem recebimento.
-- **Enviar cobrança…** junta os dois itens de hoje (WhatsApp e e-mail) numa janela com o canal e a
-  mensagem. Some a linha quebrada em duas.
-- Uma lista só de ações por conta, usada pela linha, pelo cartão do celular e pela gaveta (Parte 4).
-
-### 3.2 Lote
-
-| Ação | Hoje | Proposta |
+| Ação | Hoje | Como fica |
 |---|---|---|
-| Receber | "Dar como recebido" | "Receber…": data, forma, conta bancária. Só as em aberto; as outras são contadas e ficam de fora |
-| Estornar recebimento | Só na linha | Em lote, com motivo |
-| Alterar vencimento | "Editar vencimento", por data ou ±dias | O mesmo, renomeado |
-| Alterar previsão | Não existe | Uma data para todas, ou limpar (resposta 2) |
-| Alterar valor | Não existe | Novo valor ou reajuste em %. Só as em aberto sem recebimento parcial e sem boleto emitido (boleto emitido pede cancelar o boleto antes) |
-| Alterar conta bancária | Não existe | Seletor do cadastro |
-| Alterar categoria e centro de custo | Não existe | Seletor do cadastro, só categorias de receita. Contas com rateio ficam de fora (o rateio se muda na conta) |
-| Emitir boletos / Baixar boletos | Só na linha | Emitir para as marcadas sem boleto; baixar todos num PDF só |
-| Enviar cobrança | Só na linha | Por e-mail, para as marcadas, uma mensagem por cliente |
-| Renegociar | Botão fixo, desabilitado, com aviso laranja permanente | Fica no menu; com clientes diferentes, o aviso aparece só ao clicar |
-| Exportar as marcadas | Não existe | CSV e relação em PDF (Parte 5) só das marcadas |
-| Cancelar | "Cancelar cobranças", com motivo | "Cancelar contas", com motivo |
+| Renegociar (na barra da seleção) | Botão fixo, desabilitado, com aviso laranja permanente | Link na barra. Com clientes diferentes, o aviso aparece só ao clicar |
+| Download de cobrança | Só na linha (Baixar boleto PDF) | Baixa os boletos das marcadas num PDF só. As sem boleto são contadas e ficam de fora |
+| Definir como recebido | "Dar como recebido" | Com data, forma e conta de recebimento, como hoje |
+| Definir como em aberto | Só na linha (Estornar recebimento) | Em lote, com motivo |
+| Alterar vencimento ou previsão | "Editar vencimento", por data ou ±dias | Uma janela: escolhe vencimento ou previsão, e a data (ou ±dias) |
+| Alterar valor | Não existe | Novo valor para as marcadas. Só as em aberto, sem recebimento parcial e sem boleto emitido |
+| Alterar conta | Não existe | A conta de recebimento, pelo cadastro |
+| Cancelar | "Cancelar cobranças" | Fica (o Frivo já tem), com o nome "Cancelar" |
 
 Regras do lote, as que já valem hoje para as três ações (`lib/financeiro/acoes-lote.ts`) e passam a valer
 para as novas:
@@ -334,69 +342,54 @@ para as novas:
 - tela e servidor usam as mesmas regras puras: não nasce um segundo caminho;
 - cada conta grava no próprio histórico, como se a ação fosse feita nela;
 - permissão igual à da ação da linha;
-- a peça é comum com o contas a pagar: as ações novas entram para os dois lados quando fizerem sentido lá
-  (alterar valor, conta, categoria), com o rótulo de cada lado.
+- a peça é comum com o contas a pagar; as ações novas só entram lá quando o contas a pagar for feito pelo Conta
+  Azul.
 
-## Parte 4. Gaveta
+**Linha e gaveta.** O menu ⋮ da linha e o que abre ao clicar na conta seguem o Conta Azul assim que vierem os
+prints (ver "Prints que faltam"). Até lá ficam como hoje, com duas correções: o item "Enviar cobrança por
+WhatsApp" não quebra mais em duas linhas, e a gaveta mostra os campos novos (competência, código, NSU,
+previsão, rateio e anexos). As ações dentro da gaveta ficam para depois.
 
-A gaveta já mostra mais que o Conta Azul. Ela ganha ações e os campos novos:
+## Parte 4. Relatórios, Importar, Exportar e Imprimir
 
-```
-Conta a receber CR-954/1                                        ×
-Academia Movimento                               R$ 616,68  A vencer
-Manutenção corretiva: troca do capacitor · 1 de 3
-[Receber…]  [Emitir boleto]  [Editar]  [⋮]
-DADOS DA CONTA   Competência · Vencimento · Previsão · Recebida em · Forma · Conta bancária
-                 Categoria · Centro de custo · Código de referência
-RATEIO · PARCELAS · RECEBIMENTOS · ANEXOS · DOCUMENTOS · HISTÓRICO
-```
+Os botões do topo da lista, como no Conta Azul:
 
-- Botões: a ação principal pelo estado (Receber se em aberto; Emitir recibo se recebida), a cobrança e o
-  Editar. O ⋮ é o mesmo menu da linha (Parte 3).
-- O valor fica na cor do texto; a cor fica só no chip da situação.
-- "1 de 3" no lugar de "1/3" e de "parcela 1/3".
-- Seção Anexos (Parte 1).
-
-## Parte 5. Relatórios
-
-
-O botão "Exportar" vira "Exportar ▾", com a lista filtrada:
-
-| Opção | O quê |
+| Botão | O quê |
 |---|---|
-| Planilha (CSV) | O de hoje, com as colunas novas |
-| Relação de contas (PDF) | Para imprimir ou mandar ao contador: agrupada por vencimento ou por cliente, com subtotais e o filtro aplicado no cabeçalho. Gerada com o `pdf-lib`, que o Frivo já usa |
+| Relatórios ▾ | **Relação de contas a receber** (PDF), da lista filtrada, agrupada por vencimento, com subtotais e o filtro no cabeçalho, gerada com o `pdf-lib`, que o Frivo já usa. A análise de inadimplentes fica para depois (resposta 8). Relatórios financeiros gerais são de outra sessão |
+| Importar ▾ | Importar receitas de planilha, com as opções que o Conta Azul oferece nesse menu (print em "Prints que faltam"). É o último PR desta rodada |
+| Exportar | A planilha (CSV) de hoje, com as colunas novas |
+| Imprimir | A lista como está na tela, pronta para imprimir |
 
-Relatórios gerais (resultado, DRE) são de outra sessão do financeiro. A tela de Inadimplentes e a análise de
-inadimplentes ficaram para depois (resposta 8).
+## Parte 5. Identidade e vocabulário
 
-## Parte 6. Padrão visual e vocabulário
+O desenho e as opções são os do Conta Azul. A casca é do Frivo (`docs/design-system.md`): tokens, componentes,
+fonte, petróleo como acento e a cor do status com função.
 
-Vale para Contas a receber e, onde a peça é comum (`CardResumo`, `MenuAcoes`, `PainelTotais`), para todas as
-listas que a usam, conferidas no mesmo PR. Regras do `docs/design-system.md` que a lista hoje não cumpre e o
-que muda:
-
-| Hoje | Proposta |
+| Hoje | Como fica |
 |---|---|
-| Ícone decorativo ao lado do título | Sai |
-| Cada card com ícone de uma cor e ⓘ | Sem ícone. Rótulo, valor em `text-ink`, quantidade em `text-ink-muted`. Só "Vencidos" acima de zero leva o valor em vermelho. Card ativo: borda do acento. A explicação vai no `title`, não num ⓘ por card |
-| Valor em verde para conta a vencer | Dinheiro sempre na cor do texto; verde só no chip "Recebido" |
-| Celular: título, dois botões, filtros e cinco cards antes da primeira conta | Título com "Nova conta" ao lado; Exportar no ⋮; período e busca numa linha; cards numa faixa de uma linha que rola para o lado; a primeira conta aparece na primeira tela |
-| Menu com texto quebrado e centralizado | Item numa linha, alinhado à esquerda; texto longo encurta |
-| Aviso laranja fixo na barra do lote | Só quando a ação pedida não serve |
+| Ícone decorativo ao lado do título | Sai, como no Conta Azul |
+| Cada card com ícone de uma cor e ⓘ | Faixa sem ícones. Valor na cor do significado, com os tokens do Frivo: Vencidos em vermelho (atrasado), Vencem hoje em âmbar (atenção), A vencer em petróleo, Recebidos em verde (ok), Total em `text-ink`. Um ⓘ só, no Total, como lá |
+| Valor em verde para conta a vencer, no cartão do celular e na gaveta | Na lista, dinheiro na cor do texto; a cor fica no chip da situação |
+| Celular: título, dois botões, filtros e cinco cards antes da primeira conta | Mesmo conteúdo, compacto: botões do topo num menu, faixa dos cards rolando para o lado, a primeira conta na primeira tela |
+| Menu com texto quebrado e centralizado | Item numa linha, alinhado à esquerda |
 
-Vocabulário único, o mesmo na lista, nos cards, no painel de totais, na paginação, no lote e na gaveta:
+Vocabulário: os nomes do Conta Azul nas telas de receber, um nome por coisa.
 
-| Uma coisa | Um nome | Sai |
+| Coisa | Nome | Sai |
 |---|---|---|
-| O registro | conta | "cobrança" nos totais, paginação e lote |
-| Registrar o dinheiro | Receber… | "Dar como recebido", "Informar recebimento" |
-| Desfazer o recebimento | Estornar recebimento | "definir em aberto" |
-| Mudar a data | Alterar vencimento | "Editar vencimento" |
-| Tirar do jogo | Cancelar contas | "Cancelar cobranças" |
-| A conta onde entra o dinheiro | Conta bancária | "Banco", "Banco / conta" |
+| Criar | Nova receita (botão e título) | "Nova conta", "Nova conta a receber" |
+| Aviso ao salvar | "Receita criada." | "Conta a receber criada." |
+| Seleção | "N registro(s) selecionado(s)" | "N contas · falta R$ …" |
+| Contagem nos cards e nos totais | contas | "cobranças" |
+| Registrar o recebimento em lote | Definir como recebido | "Dar como recebido" |
+| Desfazer o recebimento em lote | Definir como em aberto | — |
+| Mudar datas | Alterar vencimento ou previsão | "Editar vencimento" |
+| Onde entra o dinheiro | Conta de recebimento (no filtro, "Conta") | "Banco", "Banco / conta", "Conta bancária" nas telas de receber |
 
-## 7. Mapa do banco
+Os nomes da linha (por exemplo "Informar recebimento") mudam quando vier o print do menu da linha.
+
+## 6. Mapa do banco
 
 Tudo aditivo e idempotente: um arquivo em `prisma/sql/` por PR, rodado antes do merge, com o teste que roda
 o arquivo duas vezes sobre o schema do Prisma (como `sql-contas-pagar-recorrentes.test.ts`). Nenhuma coluna
@@ -406,12 +399,13 @@ existente muda e nenhum dado é reescrito. O único INSERT é o da categoria pad
 |---|---|---|---|
 | 1 | `contas_receber` | `data_competencia` DATE e índice (`empresa_id`, `data_competencia`) | Competência. As contas antigas ficam vazias; onde precisar de data, vale o vencimento |
 | 1 | `contas_receber` | `codigo_referencia` VARCHAR(60) | Código de referência |
+| 1 | `contas_receber` | `nsu` VARCHAR(40) | Informar NSU |
 | 2 | `categorias_financeiras` | `tipo` TEXT (RECEITA ou DESPESA; vazio = a classificar), `grupo` BOOLEAN NOT NULL DEFAULT false, `grupo_id` TEXT (FK para a própria tabela, RESTRICT), `codigo` VARCHAR(20), índice (`empresa_id`, `tipo`) | Plano de categorias. As existentes ficam vazias: "A classificar" |
 | 2 | `categorias_padrao` (nova) | `empresa_id`, `origem` (CONTRATO, FATURA, MEDICAO), `categoria_id`; único (`empresa_id`, `origem`) | Categorias padrão. As despesas de campo continuam no mapa de Configurações |
 | 3 | `conta_receber_rateios` (nova) | `empresa_id`, `conta_receber_id` (CASCADE), `categoria_id`, `valor`, `percentual`, `ordem` | Rateio por categoria |
 | 3 | `conta_receber_rateio_centros` (nova) | `empresa_id`, `rateio_id` (CASCADE), `centro_custo_id`, `valor`, `percentual` | Rateio de centro de custo dentro da linha |
 | 4 | `contas_receber_recorrencias` (nova) | a regra, sempre com `ocorrencias`, e o rateio em % (JSONB) | Repetir lançamento |
-| 4 | `contas_receber` | `recorrencia_id` (FK, SET NULL), `recorrencia_numero` INT, único (`recorrencia_id`, `ref_ano`, `ref_mes`) | "5 de 12" e trava contra conta em dobro. Nulos não conflitam; o único de contrato (`contrato_id`, `ref_ano`, `ref_mes`) não é afetado |
+| 4 | `contas_receber` | `recorrencia_id` (FK, SET NULL), `recorrencia_numero` INT, único (`recorrencia_id`, `recorrencia_numero`) | "5/12" e trava contra conta em dobro. Nulos não conflitam: as contas de hoje não são alcançadas |
 | 5 | `conta_receber_anexos` (nova) | no desenho do `OsAnexo`, arquivo fora do banco | Aba Anexo |
 | 6 | `contas_receber` | `previsao_recebimento` DATE | Previsão de recebimento |
 
@@ -465,8 +459,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS "conta_receber_rateio_centros_rateio_centro_ke
     ON "conta_receber_rateio_centros" ("rateio_id", "centro_custo_id");
 
 -- PR 4: a regra da repetição sempre tem fim
---   "ocorrencias" INTEGER NOT NULL (1 a 120), "rateio" JSONB; sem fim_ano/fim_mes e sem pausa
---   (Personalizar "até mês/ano" vira o número de vezes na tela).
+--   "ocorrencias" INTEGER NOT NULL (1 a 120), "passo" INTEGER e "frequencia" TEXT (as do Conta Azul),
+--   "rateio" JSONB; sem fim_ano/fim_mes e sem pausa.
 
 -- PR 6: previsão
 ALTER TABLE "contas_receber" ADD COLUMN IF NOT EXISTS "previsao_recebimento" DATE;
@@ -482,25 +476,26 @@ Respostas do checklist de multiempresa, para cada PR de código:
 3. **Muda o banco?** Sim, só aditivo (acima).
 4. **Afeta dados que já existem?** Não. Nenhum UPDATE na publicação. Categorias antigas ficam "A
    classificar" e aparecem nos dois lados. "Dividir categoria" é o único passo que reescreve contas, e só
-   roda com o OK do Edione, na tela (1.5). "Parcela 2/3" vira "2 de 3" só nas contas novas.
+   roda com o OK do Edione, na tela (1.5). O sufixo "— parcela 2/3" sai só das descrições novas.
 5. **Ação na publicação?** Rodar o SQL do PR antes do merge. Antes do PR 2, rodar o script de uso das
    categorias e mandar o resultado ao Edione.
 
-## 8. Como entra (fase 2)
+## 7. Como entra (fase 2)
 
 Um PR por vez, na ordem:
 
 | PR | O quê | Banco |
 |---|---|---|
-| 1 | Parte 1, a tela: blocos, ordem, campo de dinheiro, competência, código de referência, Parcelamento num seletor só, intervalo (mensal ou a cada N dias), "2 de 3" com a função única (lista, gaveta, e-mail, WhatsApp, boleto), rodapé fixo com Salvar ▾, Editar com os campos novos | Sim |
-| 2 | Parte 1, plano de categorias: tipo, grupos, abas, Cadastrar ▾, A classificar, plano sugerido, categorias padrão, seletores filtrando por tipo | Sim |
-| 3 | Parte 1, rateio: chave, linhas, rateio de centro, "2 categorias", filtros e gaveta | Sim |
-| 4 | Parte 1, repetir lançamento: módulo comum de recorrência, regra com fim, geração de todas de uma vez com trava, editar e cancelar com alcance, "5 de 12" | Sim |
+| 1 | Parte 1, a tela: "Nova receita", blocos e ordem do Conta Azul, campo de dinheiro, competência, código de referência, Parcelamento À vista/1x…48x, 1º vencimento, intervalo, NSU, conta de recebimento, "2/3" com a função única (lista, gaveta, e-mail, WhatsApp, boleto), rodapé com Salvar ▾, Editar com os campos novos | Sim |
+| 2 | Parte 1, plano de categorias: tipo, grupos numerados, abas, Cadastrar ▾, A classificar, plano padrão, configurar categorias padrão, seletores filtrando por tipo | Sim |
+| 3 | Parte 1, rateio: chave, linhas, rateio de centro de custo, "2 categorias", filtros e gaveta | Sim |
+| 4 | Parte 1, repetir lançamento: módulo comum de recorrência, configurações usadas por último e Personalizar, regra com fim, geração de todas de uma vez com trava, editar e cancelar com alcance, "5/12" | Sim |
 | 5 | Parte 1, anexo | Sim |
-| 6 | Parte 2, lista: colunas, período "por", conta bancária, filtros novos, previsão (lista, Editar, lote) | Sim |
-| 7 | Partes 3 e 4: menu agrupado, Duplicar, Enviar cobrança, lote novo, gaveta com ações | Não |
-| 8 | Parte 5: Exportar ▾ com a relação em PDF | Não |
-| — | Parte 6 vai junto de cada PR, na tela que ele toca. As peças comuns (`CardResumo`, `MenuAcoes`) vão num PR próprio, com as outras listas conferidas | Não |
+| 6 | Parte 2, lista: botões do topo, Conta, faixa dos cards, seleção em cima, colunas, Mais filtros, previsão | Sim |
+| 7 | Parte 3, ações em lote | Não |
+| 8 | Parte 4, Relatórios ▾, Exportar e Imprimir | Não |
+| 9 | Parte 4, Importar ▾ | A ver, pelo print |
+| — | A Parte 5 vai junto de cada PR, na tela que ele toca. As peças comuns (`CardResumo`, `MenuAcoes`) vão num PR próprio, com as outras listas conferidas | Não |
 
 Prints antes e depois em 1366 e 390 em cada PR. Testes no padrão do contas a pagar: regras puras, PostgreSQL
 real (gerar sem duplicar, duas rodadas ao mesmo tempo, conta recebida intocada, isolamento por empresa, lote
