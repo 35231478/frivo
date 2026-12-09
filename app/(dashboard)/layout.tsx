@@ -29,6 +29,8 @@ import { contarAlteracoesPendentes } from "@/lib/equipamento/alteracoes-campo-se
 import { ROTA_CONFERIR_CADASTRO } from "@/lib/equipamento/alteracoes-campo";
 import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
 import { contarAbertas } from "@/lib/ocorrencias/servidor";
+import { correcaoDigitacaoLigada } from "@/lib/texto/correcao-server";
+import { CorrecaoDigitacao } from "@/components/providers/correcao-digitacao";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
@@ -37,12 +39,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   // Técnico puro: sem o menu do sistema (o middleware só deixa ele aqui no checklist do veículo)
   if (emModoTecnico(session.user)) {
+    const corrigir = await correcaoDigitacaoLigada(session.user.empresaId);
     return (
       <AuthSessionProvider session={session}>
         <PermissoesProvider role={session.user.role} permissoes={session.user.permissoes} usuarioId={session.user.id} empresaId={session.user.empresaId}>
           <Avisos />
           <SincronizarAcesso mudou={session.user.acessoMudou === true} />
           <SincronizarPush />
+          <CorrecaoDigitacao ligada={corrigir} />
           <CascaTecnico>{children}</CascaTecnico>
         </PermissoesProvider>
       </AuthSessionProvider>
@@ -56,13 +60,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const tiposOcorrencia = tiposQuePodeTratar(session.user.permissoes as Permissoes, session.user.role);
   // A24/A30: o número de Equipamentos › Conferir cadastro (as alterações feitas em campo a conferir), só para quem decide
   const confereCadastro = pode(session.user.permissoes, "equipamentos", "editar", session.user.role);
-  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir] = await Promise.all([
+  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir, corrigirDigitacao] = await Promise.all([
     fotoDoUsuarioPorEndereco(session.user.empresaId, session.user.id).catch(() => null),
     modulosDesligados(session.user.empresaId),
     nomeDaEmpresa(session.user.empresaId),
     rotasDesligadasPorConfiguracao(session.user.empresaId),
     contarAbertas(session.user.empresaId, tiposOcorrencia).catch(() => 0),
     confereCadastro ? contarAlteracoesPendentes(session.user.empresaId).catch(() => 0) : Promise.resolve(0),
+    correcaoDigitacaoLigada(session.user.empresaId),
   ]);
   const contadores: Record<string, number> = rotasDesligadas.includes(ROTA_OCORRENCIAS) ? {} : { [ROTA_OCORRENCIAS]: ocorrenciasAbertas };
   if (alteracoesAConferir > 0) contadores[ROTA_CONFERIR_CADASTRO] = alteracoesAConferir;
@@ -82,6 +87,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
               do middleware lê) igual a eles — conceder ou retirar acesso vale sem sair e entrar */}
           <SincronizarAcesso mudou={session.user.acessoMudou === true} />
           <SincronizarPush />
+          <CorrecaoDigitacao ligada={corrigirDigitacao} />
           <SplashScreen />
           <RecarregarAoVoltar />
           <Sidebar session={sessao} avatarUrl={avatarUrl} fixacaoInicial={fixacaoDoCookie((await cookies()).get(COOKIE_MENU_LATERAL)?.value, session.user.id)} />

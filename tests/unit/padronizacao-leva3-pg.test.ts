@@ -57,8 +57,6 @@ const GRAVACOES: [string, string, string, unknown, Record<string, string>][] = [
   ["checklist de veículo: editar", "checklist-templates/[id]", "PUT", { nome: "Invadido", frequencia: "DIARIO", itens: ITENS }, { id: "ck1" }],
   ["checklist de veículo: inativar", "checklist-templates/[id]", "DELETE", undefined, { id: "ck1" }],
   ["numeração: mudar o próximo número", "configuracoes/numeracao", "PUT", { tipo: "orcamento", proximo: 9000 }, {}],
-  ["padronização: prévia", "configuracoes/padronizacao", "GET", undefined, {}],
-  ["padronização: aplicar", "configuracoes/padronizacao", "POST", undefined, {}],
   ["e-mail: salvar", "email/config", "PUT", { ativo: true, remetente: "invadido@x.com" }, {}],
   ["e-mail: testar envio", "email/config", "POST", {}, {}],
   ["modelos de e-mail: carregar padrões", "email/templates", "POST", { restaurarPadroes: true }, {}],

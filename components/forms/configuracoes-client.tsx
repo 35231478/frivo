@@ -26,10 +26,11 @@ import { formatarCnae } from "@/lib/nfse/servico";
 import { Upload, Trash2, ImageIcon, Building2, SlidersHorizontal } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { SomenteLeitura, erroDaResposta } from "@/components/config/permissao-config";
-import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
-import { RESPONSAVEL_TECNICO, type OpcaoRt } from "@/components/cadastro-rapido/definicoes";
+import { ResponsaveisTecnicos } from "@/components/config/responsaveis-tecnicos";
+import type { ResponsavelTecnicoItem } from "@/lib/rt/registro";
 
-const SEM_RT = "Nenhum (o documento não mostra RT)";
+/** A lista de responsáveis técnicos: o que o principal faz e o que cada documento escolhe (no ⓘ) */
+const DICA_RTS = "O principal já vem escolhido em todo orçamento, contrato, PMOC e ART novos; em cada documento dá para escolher outro da lista. Nome, formação e registro saem impressos. Remover tira só a função de responsável técnico: o colaborador continua, e o que já foi emitido não muda.";
 
 const ESTADOS_BR = [
   "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG",
@@ -38,6 +39,8 @@ const ESTADOS_BR = [
 
 /** A19: o que a chave do andamento ao vivo faz (no ⓘ) */
 const DICA_ANDAMENTO_AO_VIVO = "Ligado: a OS com atividade correndo mostra \"Em andamento\" com o ponto verde e o tempo desde o início (\"há 1h12\"), como no app, na lista de OS, na OS, no painel e no mapa. Pausada continua com o motivo. Desligado: o selo de sempre, sem o tempo.";
+
+const DICA_CORRIGIR_DIGITACAO = "Ligado: ao sair do campo, nome, cidade e endereço digitados todo em maiúsculas ou todo em minúsculas viram escrita padrão (\"JOSÉ DA SILVA\" vira \"José da Silva\"). Siglas e termos técnicos ficam como estão (VRF, BTU, TR, CNPJ, R-410A), e texto que já mistura maiúsculas e minúsculas fica como foi digitado. E-mail, código, senha, observações e descrições nunca são mexidos, nem cadastros já gravados. Desligado: o texto fica como foi digitado.";
 
 type BoolKey = {
   [K in keyof Configuracao]: Configuracao[K] extends boolean ? K : never;
@@ -53,14 +56,12 @@ interface Props {
   config: ConfigTela;
   /** Qual bloco mostrar (cada um abre no seu cartão de Configurações); sem = os dois */
   parte?: "empresa" | "preferencias";
-  /** Responsáveis técnicos (com CREA) para o RT padrão dos orçamentos */
-  tecnicosRt?: { id: string; nome: string; crea: string | null; ativo: boolean }[];
+  /** A lista de responsáveis técnicos da empresa (o principal marcado) */
+  tecnicosRt?: ResponsavelTecnicoItem[];
 }
 
 export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialConfig, parte, tecnicosRt = [] }: Props) {
   const router = useRouter();
-  // Os responsáveis técnicos do seletor: os do servidor mais os cadastrados aqui mesmo
-  const [rts, setRts] = useState<OpcaoRt[]>(tecnicosRt);
   // CNAE principal é dado fiscal: sem Financeiro › Fiscal fica só para leitura (o servidor confere)
   const permissoes = usePermissoes();
   const podeFiscal = permissoes.pode("financeiro", "fiscal");
@@ -104,13 +105,9 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     inscricaoEstadual: initialEmpresa.inscricaoEstadual ?? "",
     inscricaoMunicipal: initialEmpresa.inscricaoMunicipal ?? "",
     cnaePrincipal: formatarCnae(initialEmpresa.cnaePrincipal),
-    responsavelTecnicoId: initialEmpresa.responsavelTecnicoId ?? "",
   });
 
   const [cfg, setCfg] = useState<ConfigTela>(initialConfig);
-  // RT inativo só aparece se já é o escolhido (dá para manter, não para escolher de novo)
-  const opcoesRt = rts.filter((t) => t.ativo || t.id === emp.responsavelTecnicoId).map((t) => ({ value: t.id, label: RESPONSAVEL_TECNICO.rotulo(t) }));
-  const rtAtual = rts.find((t) => t.id === emp.responsavelTecnicoId);
   // Texto livre (aceita vírgula); vai como número no salvar
   const [issTexto, setIssTexto] = useState(String(initialConfig.issAliquota ?? 0).replace(".", ","));
 
@@ -256,10 +253,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         <FormSection title="Informações">
           <FormGrid>
             <FormField label="Razão social" name="nome" required>
-              <Input value={emp.nome} onChange={(e) => updateEmp("nome", e.target.value)} />
+              <Input caixa="nome" value={emp.nome} onChange={(e) => updateEmp("nome", e.target.value)} />
             </FormField>
             <FormField label="Nome fantasia" name="nomeFantasia">
-              <Input value={emp.nomeFantasia} onChange={(e) => updateEmp("nomeFantasia", e.target.value)} />
+              <Input caixa="nome" value={emp.nomeFantasia} onChange={(e) => updateEmp("nomeFantasia", e.target.value)} />
             </FormField>
           </FormGrid>
           <FormGrid>
@@ -313,11 +310,11 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           </FormField>
           <FormGrid cols={3}>
             <FormField label="Número"><Input value={emp.numero} onChange={(e) => updateEmp("numero", e.target.value)} /></FormField>
-            <FormField label="Complemento" className="sm:col-span-2"><Input value={emp.complemento} onChange={(e) => updateEmp("complemento", e.target.value)} /></FormField>
+            <FormField label="Complemento" className="sm:col-span-2"><Input caixa="endereco" value={emp.complemento} onChange={(e) => updateEmp("complemento", e.target.value)} /></FormField>
           </FormGrid>
           <FormGrid cols={3}>
-            <FormField label="Bairro"><Input value={emp.bairro} onChange={(e) => updateEmp("bairro", e.target.value)} /></FormField>
-            {/* A cidade sai da lista nacional de municípios (IBGE); escolher sem UF preenche a UF também */}
+            <FormField label="Bairro"><Input caixa="endereco" value={emp.bairro} onChange={(e) => updateEmp("bairro", e.target.value)} /></FormField>
+            {/* A cidade sai da lista nacional de municípios (IBGE), já com a grafia oficial; escolher sem UF preenche a UF também */}
             <FormField label="Cidade">
               <CampoMunicipio cidade={emp.cidade} uf={emp.estado} onChange={({ cidade, uf }) => setEmp((e) => ({ ...e, cidade, estado: uf }))} />
             </FormField>
@@ -348,31 +345,9 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
                 {["Corrente", "Poupança", "Pagamento"].map((t) => (<option key={t} value={t}>{t}</option>))}
               </Select>
             </FormField>
-            <FormField label="Titular" dica="Em branco, é exibida a razão social." className="sm:col-span-2"><Input value={emp.bancoTitular} onChange={(e) => updateEmp("bancoTitular", e.target.value)} maxLength={120} /></FormField>
+            <FormField label="Titular" dica="Em branco, é exibida a razão social." className="sm:col-span-2"><Input caixa="nome" value={emp.bancoTitular} onChange={(e) => updateEmp("bancoTitular", e.target.value)} maxLength={120} /></FormField>
           </FormGrid>
           <FormField label="Chave PIX"><Input value={emp.pixChave} onChange={(e) => updateEmp("pixChave", e.target.value)} placeholder="CNPJ, e-mail, telefone ou chave aleatória" maxLength={120} className="max-w-md" /></FormField>
-        </FormSection>
-
-        <FormSection title="Responsável técnico" dica="Preenchido em cada novo orçamento; nome e CREA são impressos no documento, com a menção “ART emitida após aprovação”. Pode ser alterado em cada orçamento.">
-          <FormField label="Responsável técnico padrão" className="max-w-md" name="responsavelTecnicoId" valor={emp.responsavelTecnicoId}>
-            <div data-rt-padrao={emp.responsavelTecnicoId}>
-              <SelectCadastroRapido
-                value={emp.responsavelTecnicoId} onChange={(v) => updateEmp("responsavelTecnicoId", v)} disabled={!podeEditar}
-                textoDesabilitado={rtAtual ? RESPONSAVEL_TECNICO.rotulo(rtAtual) : SEM_RT}
-                // Sem RT nenhum, o seletor mostra o estado vazio com "Cadastrar agora"; com algum, "Nenhum" é uma escolha
-                opcoes={opcoesRt.length ? [{ value: "", label: SEM_RT }, ...opcoesRt] : []}
-                entidade={RESPONSAVEL_TECNICO.entidade} campos={RESPONSAVEL_TECNICO.campos} campoBusca="nome" placeholder={SEM_RT}
-                permissao={RESPONSAVEL_TECNICO.permissao} linkCadastroCompleto={RESPONSAVEL_TECNICO.link}
-                criar={async (v) => {
-                  const t = await RESPONSAVEL_TECNICO.criar(v);
-                  setRts((l) => [...l, t].sort((a, b) => a.nome.localeCompare(b.nome)));
-                  toast("Responsável técnico cadastrado.");
-                  return { value: t.id, label: RESPONSAVEL_TECNICO.rotulo(t) };
-                }}
-                edicao={emp.responsavelTecnicoId ? RESPONSAVEL_TECNICO.edicao((t) => setRts((l) => l.map((x) => (x.id === t.id ? { ...x, nome: t.nome, crea: t.crea } : x)))) : undefined}
-              />
-            </div>
-          </FormField>
         </FormSection>
 
         </fieldset>
@@ -382,6 +357,11 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             <Button onClick={salvarEmpresa} loading={salvandoEmpresa} data-salvar-empresa>Salvar dados da empresa</Button>
           </div>
         )}
+
+        {/* A lista grava cada ação na hora (fora do "Salvar dados da empresa") */}
+        <FormSection title="Responsáveis técnicos" dica={DICA_RTS}>
+          <ResponsaveisTecnicos inicial={tecnicosRt} podeEditar={permissoes.pode("equipes", "gerenciar")} podePrincipal={podeEditar} />
+        </FormSection>
       </div></ErrosDoFormulario>}
 
       {/* ========== CONFIGURAÇÕES AVANÇADAS ========== */}
@@ -407,6 +387,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         <ToggleGroup title="Regras de cadastro">
           <ToggleSwitch label="Exigir pelo menos um endereço no cadastro de cliente" dica="O cadastro não é salvo sem ao menos um endereço." checked={cfg.clienteExigirUnidade} onChange={() => toggleCfg("clienteExigirUnidade")} />
           <ToggleSwitch label="Exigir CPF/CNPJ no cadastro de cliente" checked={cfg.clienteExigirDocumento} onChange={() => toggleCfg("clienteExigirDocumento")} />
+          <ToggleSwitch label="Corrigir maiúsculas e minúsculas ao digitar" dica={DICA_CORRIGIR_DIGITACAO} checked={cfg.corrigirDigitacao} onChange={() => toggleCfg("corrigirDigitacao")} />
         </ToggleGroup>
 
         <ToggleGroup title="Ordens de serviço">

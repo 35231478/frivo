@@ -44,6 +44,7 @@ import {
   FormaPagamentoCampo, GARANTIAS_PECAS_SUGERIDAS, GARANTIAS_SERVICO_SUGERIDAS, NaoInclusoCampo, NormasCampo,
 } from "@/components/orcamento/campos-corporativos";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { rotuloRt } from "@/lib/rt/registro";
 
 interface ClienteOpt {
   id: string;
@@ -55,6 +56,8 @@ interface TecnicoOpt {
   id: string;
   nome: string;
   crea?: string | null;
+  formacao?: string | null;
+  ativo?: boolean;
 }
 
 interface TermoTemplateOpt {
@@ -921,9 +924,9 @@ export function OrcamentoForm({
 
           <FormSection title="Responsável técnico e normas">
             <FormGrid cols={2}>
-              <FormField label="Responsável técnico" dica="Nome e CREA impressos no documento. Em branco, o bloco não é exibido.">
+              <FormField label="Responsável técnico" dica="Da lista de responsáveis técnicos da empresa; o orçamento novo já vem com o principal. Nome, formação e registro impressos no documento. Em branco, o bloco não é exibido.">
                 <Select value={proposta.responsavelTecnicoId} onChange={(e) => patchProposta({ responsavelTecnicoId: e.target.value })} placeholder="Sem responsável técnico" data-rt-orcamento>
-                  {tecnicos.map((t) => <option key={t.id} value={t.id}>{t.nome}{t.crea ? ` — CREA ${t.crea}` : ""}</option>)}
+                  {tecnicos.map((t) => <option key={t.id} value={t.id}>{rotuloRt(t)}</option>)}
                 </Select>
               </FormField>
               <FormField label="ART" dica={`Do cadastro de ARTs do cliente. Em branco, o documento exibe “${NOTA_ART_APOS_APROVACAO}”.`}>

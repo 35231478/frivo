@@ -2,7 +2,8 @@
 /**
  * Item 16 (2ª rodada do app) — FOTOS MÍNIMAS POR EQUIPAMENTO na tela, com o banco do aparelho e o motor reais (sem
  * sinal; tudo calculado no aparelho a partir do retrato + fila):
- *  - o contador da OS (barra, aba, bloco) e o chip: o equipamento sem foto não conta como concluído;
+ *  - o contador da OS (aba, bloco) conta o atendido sem foto (P-18) e diz embaixo quais salas estão sem as fotos; o
+ *    chip continua dizendo o que falta;
  *  - o Próximo do equipamento abaixo do mínimo: o aviso curto com as salas sem foto (esta e as atendidas antes), cada
  *    uma um atalho; "Seguir sem foto" segue e marca o atendido;
  *  - o Concluir: a lista das salas sem foto antes do resumo; "Concluir mesmo assim" só com a permissão (Supervisor) e
@@ -105,13 +106,14 @@ async function abrir(r: RetratoAtividade, o: { e?: string; permissoes?: Permisso
 }
 const salasDoAviso = () => $$("[data-aviso-fotos-minimas] [data-sala-sem-foto]").map((c) => `${texto(c.querySelector("[data-sala-equip]"))}: ${texto(c.querySelector("[data-falta-foto]"))}`);
 
-describe("o contador da OS: sem foto não conta como concluído", () => {
-  it("1 de 3 com o padrão (1 e 1): a aba, o bloco e o chip da sala sem foto, que diz o que falta (g2-01/g2-02)", async () => {
+describe("o contador da OS: P-18, o atendido conta mesmo sem foto; a falta fica embaixo do contador e no chip", () => {
+  it("3 de 3 com o padrão (1 e 1): a aba e o bloco contam; embaixo, as salas sem as fotos; o chip da sala sem foto diz o que falta (g2-01/g2-02)", async () => {
     await abrir(retrato());
-    expect(texto($("[data-atendidos]"))).toBe("1 de 3");
-    expect(texto($("[data-rotulo-bloco]"))).toMatch(/1 de 3/);
-    // g2-02: a regra do contador não muda; a linha explica o número
-    expect(texto($("[data-com-pendencia]"))).toBe("2 atendidos com pendência");
+    expect(texto($("[data-atendidos]"))).toBe("3 de 3");
+    expect(texto($("[data-rotulo-bloco]"))).toMatch(/3 de 3/);
+    // P-18: a pendência (a foto que falta) logo embaixo do contador; nada a explicar como "com pendência" no checklist
+    expect($("[data-com-pendencia]")).toBeNull();
+    expect(texto($("[data-sem-fotos-contador]"))).toBe("Sem as fotos mínimas: Sala 102 e Sala 103");
     expect($("[data-equip-linha='e1'] [data-chip-estado]")!.getAttribute("data-chip-estado")).toBe("feito");
     // g2-01: o atendido sem foto mostra no chip o que falta (antes, "Em andamento")
     const chip2 = $("[data-equip-linha='e2'] [data-chip-estado]")!;
@@ -124,6 +126,7 @@ describe("o contador da OS: sem foto não conta como concluído", () => {
     await abrir(retrato({ fotosMinimas: { antes: 0, depois: 0 } }));
     expect(texto($("[data-atendidos]"))).toBe("3 de 3");
     expect($("[data-com-pendencia]")).toBeNull();
+    expect($("[data-sem-fotos-contador]")).toBeNull();
     act(() => root!.unmount()); root = null; caixa.remove();
     await abrir(retrato({ tipoOs: null }));
     expect(texto($("[data-atendidos]"))).toBe("3 de 3");

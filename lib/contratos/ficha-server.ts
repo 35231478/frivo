@@ -12,7 +12,7 @@ import { hrefNovoPlanoDoContrato, type PlanoDoContrato } from "@/components/pmoc
 
 /** Os relacionamentos que a edição usa (a visualização soma os dela por cima) */
 export const INCLUIR_CONTRATO = {
-  responsavelTecnico: { select: { id: true, nome: true, crea: true } },
+  responsavelTecnico: { select: { id: true, nome: true, crea: true, formacao: true } },
   unidades: { include: { unidade: true } },
   // Anotações 01/12 (D): a ART do contrato é o item de ART aberto que aponta para ele
   artItens: { where: { encerradoEm: null }, select: { artId: true }, take: 1 },

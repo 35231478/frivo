@@ -33,17 +33,21 @@ describe("padronizarNome — Nome Próprio a partir de qualquer caixa", () => {
     expect(padronizarNome("TERMOFRIO LTDA")).toBe("Termofrio Ltda");
   });
 
-  it("sigla só pela lista curada: token curto desconhecido vira Nome Próprio (não some)", () => {
-    // "ABC" não está na lista → vira "Abc" (preferir nomes certos a adivinhar sigla)
-    expect(padronizarNome("loja ABC center")).toBe("Loja Abc Center");
-    // já "VRF" está na lista → preservado
-    expect(padronizarNome("loja VRF center")).toBe("Loja VRF Center");
+  it("texto todo em CAPS: sigla só pela lista curada (ou palavra sem vogal); token curto desconhecido vira Nome Próprio", () => {
+    expect(padronizarNome("LOJA ABC CENTER")).toBe("Loja Abc Center");
+    expect(padronizarNome("LOJA VRF CENTER")).toBe("Loja VRF Center");
+    expect(padronizarNome("loja vrf center")).toBe("Loja VRF Center");
   });
 
-  it("nome curto em CAPS NÃO vira sigla (nem em string mista, nem toda em CAPS)", () => {
+  it("texto misto (QA-29, 08/12): as maiúsculas digitadas de propósito ficam", () => {
+    // antes: "Loja Abc Center" e "Ana Souza" — a correção reescrevia o que a pessoa escreveu
+    expect(padronizarNome("loja ABC center")).toBe("Loja ABC Center");
+    expect(padronizarNome("ANA souza")).toBe("ANA Souza");
+  });
+
+  it("nome curto em CAPS NÃO vira sigla no texto todo em CAPS", () => {
     expect(padronizarNome("ANA SOUZA")).toBe("Ana Souza");
     expect(padronizarNome("IVO LIMA")).toBe("Ivo Lima");
-    expect(padronizarNome("ANA souza")).toBe("Ana Souza");
   });
 
   it("nomes com hífen", () => {

@@ -82,7 +82,9 @@ import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { unidadeNaTela } from "@/lib/tecnico/unidade-externa";
 import { BlocoAtendimentoAnterior, CampoRecado, RecusasDeVinculo, SeloFeito } from "@/components/tecnico/continuidade";
 import { conflitosDaFila, feitosPorEquipamento, opsDoRecado, pedeRecadoNoConcluir, precisamRefazer, textoSelo, type FeitoRetrato } from "@/lib/tecnico/continuidade";
-import { listaSalas, regraDeFotos, salasSemFotos, textoFaltaFotos } from "@/lib/tecnico/fotos-minimas";
+import {
+  listaSalas, regraDeFotos, salasContadasSemFotos, salasSemFotos, textoFaltaFotos, textoSemFotos,
+} from "@/lib/tecnico/fotos-minimas";
 import { TITULO_ANTES_DE_CONCLUIR, TITULO_FALTA_PARA_CONCLUIR, opsMarcarNaoAtendidos, pedeFolhaAntes, pendentesAoConcluir, travaAntes, type AntesDeConcluir } from "@/lib/tecnico/faltam-ao-concluir";
 import { FolhaAntesDeConcluir } from "@/components/tecnico/faltam-ao-concluir";
 
@@ -332,13 +334,23 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // T1 (10): os pendentes em cima, os concluídos descem para o fim
   const visiveis = ordemDaLista(previa || !busca.trim() ? x.equipamentos : x.equipamentos.filter((e) => equipamentoBateBusca(e.equipamento, busca, qrDe(e.equipamento.id))));
   // g2-05: um contador só (o da aba; antes de chegar, o do título da lista) — a barra de progresso vazia saiu. g2-02: o
-  // "0 de 5" conta só o completo (a regra não muda); o atendido com pendência ganha a linha que explica o número (e o
-  // chip dele diz o que falta)
-  const progresso = andamentoEq.comPendencia > 0 && (
-    <p className="text-sm font-semibold text-ink" aria-label={resumoEquipamentos(x.equipamentos.length, andamentoEq.comecados, andamentoEq.completos)}
-      data-com-pendencia={andamentoEq.comPendencia}>
-      {textoComPendencia(andamentoEq.comPendencia)}
-    </p>
+  // "N de M" conta o completo no checklist; o atendido com item faltando ganha a linha que explica o número (e o chip
+  // dele diz o que falta)
+  // P-18: o atendido e completo conta mesmo sem as fotos mínimas; a falta da foto fica embaixo do contador (texto escuro,
+  // sem cor de alerta: é aviso, não falha) e o chip do cartão continua dizendo qual foto falta
+  const semFotosNoContador = salasContadasSemFotos(x.equipamentos);
+  const progresso = (andamentoEq.comPendencia > 0 || semFotosNoContador.length > 0) && (
+    <>
+      {andamentoEq.comPendencia > 0 && (
+        <p className="text-sm font-semibold text-ink" aria-label={resumoEquipamentos(x.equipamentos.length, andamentoEq.comecados, andamentoEq.completos)}
+          data-com-pendencia={andamentoEq.comPendencia}>
+          {textoComPendencia(andamentoEq.comPendencia)}
+        </p>
+      )}
+      {semFotosNoContador.length > 0 && (
+        <p className="text-sm font-semibold text-ink" data-sem-fotos-contador={semFotosNoContador.length}>{textoSemFotos(semFotosNoContador)}</p>
+      )}
+    </>
   );
   const listaEquipamentos = (
     <>

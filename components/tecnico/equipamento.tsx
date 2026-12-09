@@ -22,7 +22,7 @@ import { BotaoFoto, ObservacaoVoz, type MarcaFoto } from "@/components/tecnico/c
 import { FotosDoEquipamento, MiniaturaFotoEquip } from "@/components/tecnico/fotos-equipamento";
 import { SituacaoDoEquipamento, useGravarSituacao, type CaixaProblema } from "@/components/tecnico/situacao-equipamento";
 import {
-  MSG_LEMBRETE_FOTO_PROBLEMA, REGRAS_SITUACAO_RETRATO_ANTIGO, ehFotoProblema, lembrarFotoProblema, situacaoDoTudoNormal,
+  MSG_LEMBRETE_FOTO_PROBLEMA, REGRAS_SITUACAO_RETRATO_ANTIGO, caixasDeTexto, ehFotoProblema, lembrarFotoProblema, situacaoDoTudoNormal,
 } from "@/lib/tecnico/situacao-equipamento";
 import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, LISTA_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
 import { destinoDoProximo, linhaDoEquipamento, ordemNoApp, textoDaLinha, textoPosicao } from "@/lib/tecnico/equipamento-na-lista";
@@ -387,11 +387,15 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
 
   // A observação do equipamento fecha a ÚLTIMA etapa ("Depois"; na vistoria, o checklist).
   // A16: marcado como não atendido, a observação do vínculo É o motivo: editar aqui não o volta para "atendido"
-  const observacaoEquip = (
+  const observar = (t: string) => registrar([op({ tipo: "equipamento", dados: marcadoNaoAtendido ? { observacao: t, feito: false } : { observacao: t } })]);
+  // P-10: uma caixa de texto só — em Atenção/Parado a da Situação ("O que está acontecendo"); a observação continua à
+  // vista quando já tem texto e o "O que está acontecendo" também (lib/tecnico/situacao-equipamento › caixasDeTexto)
+  const caixas = caixasDeTexto(e, so, regras);
+  const observacaoEquip = caixas.observacao && (
     // g3-12: um rótulo só (antes, o título da seção e, logo abaixo, outro rótulo para a mesma caixa)
     <section data-secao="observacao-equipamento">
       <ObservacaoVoz rotulo={marcadoNaoAtendido ? "Motivo do não atendido" : "Observação (opcional)"} valor={e.observacao ?? ""} desabilitado={so}
-        onSalvar={(t) => registrar([op({ tipo: "equipamento", dados: marcadoNaoAtendido ? { observacao: t, feito: false } : { observacao: t } })])} />
+        onSalvar={(t) => observar(t)} />
     </section>
   );
   // A situação (Normal / Atenção / Parado, as palavras do relatório) e o que precisa: no fim do checklist e, na vistoria, também na aba
@@ -403,7 +407,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     audio: srcAudioSituacao(e), onAudio: (a) => void registrar([op({ tipo: "audioSituacao", dataUrl: a })]),
     onFoto: fotoProblema, onRemoverFoto: so ? undefined : tirarFoto, titulo: e.equipamento.titulo, marca,
   };
-  const situacaoEquip = (onde: "checklist" | "fotos") => (marcadoNaoAtendido ? null : <SituacaoDoEquipamento e={e} so={so} aoMudar={mudarSituacao} onde={onde} regras={x.regrasSituacao} problema={caixaProblema} />);
+  const situacaoEquip = (onde: "checklist" | "fotos") => (marcadoNaoAtendido ? null : <SituacaoDoEquipamento e={e} so={so} aoMudar={mudarSituacao} aoObservar={observar} onde={onde} regras={x.regrasSituacao} problema={caixaProblema} />);
   /** O lembrete único: "Sem foto do problema. Tirar agora?" — true = abriu a câmera (o Concluir para aqui) */
   async function lembreteFotoProblema(atual: EquipamentoTela): Promise<boolean> {
     const chave = `${atividadeId}:${equipamentoId}`;

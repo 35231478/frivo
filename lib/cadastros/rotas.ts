@@ -11,6 +11,7 @@ import { criarCadastro, editarCadastro, impactoCadastro, listarCadastro, listarC
 import { paramsDe, pediuPaginacao } from "@/lib/listagem";
 import { MSG_MODULO_DESLIGADO, moduloDaPermissao, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
+import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 
 /**
  * Handlers HTTP dos cadastros padronizados. Os mesmos atendem:
@@ -105,7 +106,8 @@ export function rotasColecao(fixa?: EntidadeCadastro, opts: { ativoPadrao?: Filt
       if ("resposta" in g) return g.resposta;
       const corpo = await lerCorpo(req);
       if (!corpo) return json({ erro: "Dados inválidos." }, 400);
-      const r = await criarCadastro(def, atorDe(g.sessao, req), corpo);
+      const ator = atorDe(g.sessao, req);
+      const r = await comCorrecaoDaEmpresa(ator.empresaId, () => criarCadastro(def, ator, corpo));
       return r.ok ? json(r.item, 201) : recusa(r);
     },
   };
@@ -143,7 +145,7 @@ export function rotasItem(fixa?: EntidadeCadastro) {
       }
     }
     if (temCampos) {
-      const r = await editarCadastro(def, ator, id, campos);
+      const r = await comCorrecaoDaEmpresa(ator.empresaId, () => editarCadastro(def, ator, id, campos));
       if (!r.ok) return recusa(r);
     }
     // Ativo: a MESMA regra das ações em massa (com as travas do cadastro)
