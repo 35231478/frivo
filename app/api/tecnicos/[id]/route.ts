@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -59,7 +60,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
 
   const body = await req.json();
-  const parsed = tecnicoSchema.safeParse(body);
+  const parsed = await comCorrecaoDaEmpresa(empresaId, () => tecnicoSchema.safeParse(body));
   if (!parsed.success) {
     return erroDeValidacao(parsed.error, erroDoCadastro(parsed.error));
   }
@@ -222,7 +223,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const corpo = await req.json().catch(() => null);
   if (corpo?.ativo !== true) {
-    const parsed = edicaoRapidaSchema.safeParse(corpo);
+    const parsed = await comCorrecaoDaEmpresa(empresaId, () => edicaoRapidaSchema.safeParse(corpo));
     if (!parsed.success) {
       // Campo conhecido com valor ruim: diz qual; qualquer outra coisa (vazio, { ativo: false }, campo estranho) é ação inválida
       const campo = parsed.error.issues.find((i) => i.code !== "unrecognized_keys" && i.path.length > 0);
