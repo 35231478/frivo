@@ -57,6 +57,9 @@ export async function situacaoCertificadoInter(empresaId: string, agora: Date = 
 
 interface Resposta { status: number; json: any }
 
+/** Quanto esperar o banco responder (por chamada) */
+export const LIMITE_RESPOSTA_MS = 20_000;
+
 /** Requisição HTTPS com mTLS (certificado do cliente) para a API do Inter. */
 function requisicao(cfg: ConfigInter, path: string, opts: { method?: string; token?: string; body?: any; form?: Record<string, string> }): Promise<Resposta> {
   const url = new URL(baseUrl(cfg.ambiente) + path);
@@ -89,6 +92,8 @@ function requisicao(cfg: ConfigInter, path: string, opts: { method?: string; tok
       },
     );
     req.on("error", reject);
+    // Banco sem resposta: desiste e diz por quê (sem isso, o Testar conexão e a emissão ficavam presos)
+    req.setTimeout(LIMITE_RESPOSTA_MS, () => req.destroy(new Error(`O banco não respondeu em ${LIMITE_RESPOSTA_MS / 1000} s.`)));
     if (payload) req.write(payload);
     req.end();
   });

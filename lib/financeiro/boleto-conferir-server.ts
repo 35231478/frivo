@@ -14,6 +14,7 @@ import {
   codigosDaConsulta, conferenciaDaSituacao, dataDoPagamento, partesDoRecebimento, situacaoDaConsulta, valorRecebidoDaConsulta, type Conferencia,
 } from "@/lib/financeiro/boleto-situacao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 
 /**
  * A conta bancária onde o dinheiro do boleto do Inter entra: a ligada em "Emite boleto" (cadastro de contas
@@ -117,6 +118,7 @@ const LOTE = 100;
 export async function conferirBoletosEmAberto(empresaId: string, o: { limite?: number; prazo?: number } = {}) {
   const limite = o.limite ?? 200;
   let total = 0, pagos = 0, cancelados = 0, erros = 0;
+  let ultimaCausa: string | null = null;
   // Os já vistos nesta rodada ficam de fora (os que seguem em aberto continuam EMITIDO)
   const vistos: string[] = [];
   let completo = false;
@@ -134,12 +136,14 @@ export async function conferirBoletosEmAberto(empresaId: string, o: { limite?: n
       vistos.push(c.id);
       try {
         const r = await conferirBoletoDaConta(empresaId, c.id);
-        if (r.conferencia === null) erros++;
+        if (r.conferencia === null) { erros++; ultimaCausa = r.erro ?? ultimaCausa; }
         else if (r.mudou && r.conferencia === "PAGO") pagos++;
         else if (r.mudou && (r.conferencia === "CANCELADO" || r.conferencia === "VENCIDO")) cancelados++;
-      } catch { erros++; }
+      } catch (e) { erros++; ultimaCausa = (e as Error)?.message || ultimaCausa; }
     }
   }
+  // A tela de integração: nenhuma conferência deu certo = "Com erro" com a causa; alguma deu = some o erro
+  if (total > 0) await registrarConversaComBanco(empresaId, erros === total ? ultimaCausa ?? "o banco não respondeu" : null);
   return { total, pagos, cancelados, erros, completo };
 }
 
