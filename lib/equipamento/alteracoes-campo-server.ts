@@ -210,6 +210,21 @@ export async function contarAlteracoesPendentes(empresaId: string): Promise<numb
   return prisma.equipamentoAlteracaoCampo.count({ where: { empresaId, situacao: "PENDENTE" } });
 }
 
+/** Nada a conferir (o painel de Pendências sem a contagem) */
+export const SEM_CADASTROS_A_CONFERIR = { cadastrosAConferir: 0, cadastroAConferirEquipamentoId: null as string | null };
+
+/**
+ * Anotação do Edione (varredura operacional, PR 3): as alterações do técnico como pendência. Para o painel de
+ * Pendências, os EQUIPAMENTOS com dado alterado em campo ainda a conferir (um só: o id dele, e o toque abre a
+ * conferência só dele).
+ */
+export async function contarCadastrosAConferir(empresaId: string): Promise<typeof SEM_CADASTROS_A_CONFERIR> {
+  const grupos = await prisma.equipamentoAlteracaoCampo.groupBy({
+    by: ["equipamentoId"], where: { empresaId, situacao: "PENDENTE", equipamento: { empresaId } }, orderBy: { equipamentoId: "asc" }, take: 1000,
+  });
+  return { cadastrosAConferir: grupos.length, cadastroAConferirEquipamentoId: grupos.length === 1 ? grupos[0].equipamentoId : null };
+}
+
 /**
  * Um clique do escritório: Manter (fica como o técnico deixou), Voltar ao anterior (grava o valor de antes), Aplicar
  * (grava a sugestão) ou Descartar (a sugestão sai). Se o cadastro mudou depois (outra pessoa), nada é trocado: 409.

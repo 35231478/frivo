@@ -10,7 +10,7 @@ import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
 import { recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { prisma } from "@/lib/prisma";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
-import { contarAlertasPrazos } from "@/lib/prazo-server";
+import { contarPrazosDoPainel } from "@/lib/prazo-server";
 import { contarAlertasVeiculos } from "@/lib/veiculo-server";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { chaveDiaBR, hojeDiaCivil, inicioHojeBR, inicioMesBR, inicioMesDiaCivil } from "@/lib/fuso";
@@ -56,7 +56,8 @@ export async function dadosOperacional(empresaId: string, agora = new Date(), eo
 export async function dadosOsDoDia(empresaId: string, agora = new Date(), eo: EscopoOs = {}) {
   const hoje = inicioHojeBR(agora);
   const amanha = inicioHojeBR(agora, 1);
-  const where = { empresaId, dataAgendada: { gte: hoje, lt: amanha }, status: { not: "CANCELADA" as const }, ...(Object.keys(eo).length ? { ordemServico: eo } : {}) };
+  // DSH-03: a mesma regra do dia de hoje na Agenda (sem atividade nem OS cancelada), para os dois números baterem
+  const where = { empresaId, dataAgendada: { gte: hoje, lt: amanha }, status: { not: "CANCELADA" as const }, ordemServico: comEscopo({ status: { not: "CANCELADA" as const } } as EscopoOs, eo) };
   const grupos = await prisma.atividadeOs.groupBy({
     by: ["tecnicoId", "equipeId", "status"],
     where,
@@ -124,9 +125,10 @@ export async function dadosAgenda(empresaId: string, agora = new Date(), eo: Esc
   const hoje = inicioHojeBR(agora);
   const fim = inicioHojeBR(agora, 14);
   const where = { empresaId, dataAgendada: { gte: hoje, lt: fim }, status: { not: "CANCELADA" as const }, ordemServico: comEscopo({ status: { not: "CANCELADA" as const } } as EscopoOs, eo) };
-  const [datas, proximas] = await Promise.all([
-    // Só a data de cada atividade (lista curta e limitada) para montar a faixa de 14 dias
-    prisma.atividadeOs.findMany({ where, select: { dataAgendada: true }, take: 2000 }),
+  const [porHorario, proximas] = await Promise.all([
+    // V-04: o banco conta por horário (uma linha por instante, não por atividade, e sem teto que corte a conta);
+    // aqui só se somam os horários de cada dia de Brasília
+    prisma.atividadeOs.groupBy({ by: ["dataAgendada"], where, _count: { _all: true } }),
     prisma.atividadeOs.findMany({
       where: { ...where, dataAgendada: { gte: agora, lt: fim } },
       take: 6, orderBy: { dataAgendada: "asc" },
@@ -138,7 +140,11 @@ export async function dadosAgenda(empresaId: string, agora = new Date(), eo: Esc
     }),
   ]);
   const porDia = new Map<string, number>();
-  for (const d of datas) if (d.dataAgendada) porDia.set(chaveDiaBR(d.dataAgendada), (porDia.get(chaveDiaBR(d.dataAgendada)) ?? 0) + 1);
+  for (const h of porHorario) {
+    if (!h.dataAgendada) continue;
+    const chave = chaveDiaBR(h.dataAgendada);
+    porDia.set(chave, (porDia.get(chave) ?? 0) + h._count._all);
+  }
   const dias = Array.from({ length: 14 }, (_, i) => {
     const inicio = new Date(hoje.getTime() + i * DIA);
     const chave = chaveDiaBR(inicio);
@@ -255,10 +261,10 @@ export async function medicoesForaDaFaixa(empresaId: string, agora = new Date())
 
 /** PMOC: planos vigentes e os avisos de vencimento em aberto (os que ainda não tiveram ciência) */
 export async function dadosPmoc(empresaId: string, agora = new Date()) {
-  const [vigentes, avisos, { diasAviso }] = await Promise.all([
+  // V-04: a configuração uma vez só (os avisos usam os mesmos dias)
+  const [vigentes, { avisos, diasAviso }] = await Promise.all([
     prisma.pmoc.count({ where: { empresaId, ativo: true, ...filtroStatusPmoc("VIGENTE", agora) } }),
-    avisosAtivos(empresaId, agora),
-    configPmoc(empresaId),
+    configPmoc(empresaId).then(async ({ diasAviso }) => ({ diasAviso, avisos: await avisosAtivos(empresaId, agora, diasAviso) })),
   ]);
   return {
     vigentes, diasAviso,
@@ -272,14 +278,9 @@ export async function dadosPmoc(empresaId: string, agora = new Date()) {
 
 export const dadosFrota = (empresaId: string) => contarAlertasVeiculos(empresaId);
 
-export async function dadosPrazos(empresaId: string, comCompras: boolean, eo: EscopoOs = {}) {
-  const a = await contarAlertasPrazos(empresaId, eo);
-  return {
-    prazosVencidos: a.prazosVencidos,
-    etapasVencendoHoje: a.etapasVencendoHoje,
-    pedidosPendentes: comCompras ? a.pedidosPendentes : null,
-  };
-}
+/** V-02: só os três números do bloco, só lendo (antes gravava os vencidos e contava seis coisas para usar três) */
+export const dadosPrazos = (empresaId: string, comCompras: boolean, eo: EscopoOs = {}, agora = new Date()) =>
+  contarPrazosDoPainel(empresaId, eo, comCompras, agora);
 
 export type DadosBloco = {
   operacional: Awaited<ReturnType<typeof dadosOperacional>>;
@@ -311,7 +312,7 @@ export async function carregarBlocos(ids: BlocoId[], ctx: ContextoUsuario, agora
     equipamentos: () => dadosEquipamentos(empresaId, agora),
     pmoc: () => dadosPmoc(empresaId, agora),
     frota: () => dadosFrota(empresaId),
-    prazos: () => dadosPrazos(empresaId, podeVer("compras"), eo),
+    prazos: () => dadosPrazos(empresaId, podeVer("compras"), eo, agora),
     // O-6 (PR C): o custo acima do orçado só para quem vê o custo da obra
     obras: () => resumoDasObras(empresaId, { verCusto: podeVer("projetos", "verCusto") }, agora),
   };

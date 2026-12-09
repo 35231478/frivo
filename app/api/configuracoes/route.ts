@@ -254,6 +254,8 @@ export async function PUT(req: NextRequest) {
     appTipoEquipamentoRegras: _tipoEqRegras,
     // PR 6 (VE-18): os dias de aviso do veículo têm rota própria (/api/configuracoes/veiculos); a tela geral não sobrescreve
     veiculoAvisoDias: _veiculoAvisoDias,
+    // Agenda (Edione, 07/12): a hora padrão do agendamento tem rota própria (/api/configuracoes/agenda); a tela geral não sobrescreve
+    agendaHoraPadrao: _agendaHora,
     ...entrada
   } = semCampoMorto(body);
   const parsed = configuracaoSchema.safeParse(entrada);

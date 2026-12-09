@@ -7,7 +7,8 @@ import { Dica } from "@/components/ui/dica";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { marcarPrazosVencidos } from "@/lib/prazo-server";
+import { marcarPrazosVencidos, whereEtapaVenceHoje } from "@/lib/prazo-server";
+import { STATUS_VENCE_HOJE } from "@/lib/prazo-helpers";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import {
   cn, formatarDataHora, LABELS_STATUS_OS_PRAZO, LABELS_RESPONSAVEL_PRAZO, LABELS_STATUS_PRAZO_ETAPA,
@@ -35,7 +36,9 @@ export default async function EtapasComPrazoPage({
 
   // auditoria 05/12, O1: o mesmo escopo "Ver só os próprios" da lista de OS (COM-1)
   const where: any = { ordemServico: comEscopo({ empresaId }, filtroOrdens(session!.user)) };
-  if (status) where.status = status;
+  // DSH-02: "Vence hoje" (o número do Painel) é o prazo ativo com a etapa vencendo hoje; os demais são o status gravado
+  if (status === STATUS_VENCE_HOJE) Object.assign(where, { status: "ATIVO", etapas: { some: whereEtapaVenceHoje(new Date()) } });
+  else if (status) where.status = status;
   if (templateId) where.templateId = templateId;
 
   // UX-4 (Y5): a ordenação é por URGÊNCIA (calculada): busca o filtro inteiro (com teto alto),
@@ -86,7 +89,10 @@ export default async function EtapasComPrazoPage({
         {/* Filtros do padrão da casa: mudam a URL na hora (sem botão "Filtrar") */}
         <div className="p-4 border-b border-surface-border flex flex-wrap items-center gap-2 bg-surface-alt/40">
           <FiltroSelectUrl param="status" vazio="Todos os status" rotulo="Filtrar por status"
-            opcoes={Object.entries(LABELS_STATUS_OS_PRAZO).map(([value, label]) => ({ value, label }))} />
+            opcoes={[
+              ...Object.entries(LABELS_STATUS_OS_PRAZO).map(([value, label]) => ({ value, label })),
+              { value: STATUS_VENCE_HOJE, label: "Vence hoje" },
+            ]} />
           <FiltroSelectUrl param="templateId" vazio="Todos os modelos" rotulo="Filtrar por modelo de etapas"
             opcoes={templates.map((t) => ({ value: t.id, label: t.nome }))} />
         </div>

@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
+import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
 import { lerPaginacao, um, type ParamsUrl } from "@/lib/listagem";
 import { CAMPOS_ETIQUETA, TIPOS_INTERNOS } from "@/lib/equipamento/alteracoes-campo";
 import { lerFiltroSituacao, type FiltroSituacao } from "@/lib/equipamento/situacao-filtro";
@@ -30,6 +31,8 @@ export interface FiltrosListagem {
   etiquetaAConfirmar: boolean;
   /** Anotação do Edione: situação atual Parado, Atenção ou as duas (lib/equipamento/situacao-atual) */
   situacao: FiltroSituacao | "";
+  /** DSH-02: com medição fora da faixa esperada nos últimos dias (o mesmo número do Painel) */
+  medicaoFora: boolean;
   ordem: OrdemListagem;
   dir: "asc" | "desc";
   pagina: number;
@@ -55,6 +58,7 @@ export function lerFiltros(sp: ParamsUrl): FiltrosListagem {
     semExterna: um(sp.semExterna) === "1",
     etiquetaAConfirmar: um(sp.etiqueta) === "1",
     situacao: lerFiltroSituacao(um(sp.situacao)),
+    medicaoFora: um(sp.medicao) === "fora",
     ordem: ORDENS_VALIDAS.includes(ordem) ? ordem : "nome",
     dir: um(sp.dir) === "desc" ? "desc" : "asc",
     ...lerPaginacao(sp),
@@ -67,6 +71,14 @@ const vazio = (campo: "externaMarca" | "externaModelo" | "externaNumeroSerie"): 
 export const WHERE_SEM_EXTERNA: Prisma.EquipamentoWhereInput = {
   AND: [{ tipo: { in: [...TIPOS_INTERNOS] } }, { ligadaAId: null }, vazio("externaMarca"), vazio("externaModelo"), vazio("externaNumeroSerie")],
 };
+
+/**
+ * DSH-02: medição fora da faixa esperada (app ou escritório) nos últimos `dias`. A mesma regra do indicador "Fora do
+ * esperado" do Painel (lib/dashboard/dados › medicoesForaDaFaixa), que conta os equipamentos e abre esta lista.
+ */
+export function whereMedicaoForaRecente(agora = new Date(), dias = DIAS_FORA_DA_FAIXA): Prisma.EquipamentoWhereInput {
+  return { checklistRespostas: { some: { foraDaFaixa: true, respondidoEm: { gte: new Date(agora.getTime() - dias * 86_400_000) } } } };
+}
 
 /** A24/A30 "Dados da etiqueta a confirmar": falta série, marca ou modelo, ou um dado da etiqueta alterado em campo a conferir */
 export const WHERE_ETIQUETA_A_CONFIRMAR: Prisma.EquipamentoWhereInput = {
@@ -112,6 +124,7 @@ export function montarWhere(
   if (f.qr === "sem") and.push({ qrcode: { is: null } });
   if (f.semExterna) and.push(WHERE_SEM_EXTERNA);
   if (f.etiquetaAConfirmar) and.push(WHERE_ETIQUETA_A_CONFIRMAR);
+  if (f.medicaoFora) and.push(whereMedicaoForaRecente());
   if (!ignorar.garantia) {
     const g = whereGarantia(f.garantia);
     if (g) and.push(g);
