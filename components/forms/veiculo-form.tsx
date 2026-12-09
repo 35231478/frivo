@@ -29,6 +29,8 @@ import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { mostrarOpcaoInativo } from "@/lib/cadastros/regras-arquivar";
 import { proximaRevisaoAposManutencao } from "@/lib/veiculos/revisao";
 import { DICA_RESPONSAVEL_DO_VEICULO } from "@/lib/veiculos/responsavel-padrao";
+import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, rotuloVencendo, tipoTemDespesa } from "@/lib/veiculos/despesas";
+import { chaveHojeBR } from "@/lib/fuso";
 import { equipesDoMotorista, type EquipeResumo } from "@/lib/veiculos/equipe-do-motorista";
 
 type Aba = "identificacao" | "responsavel" | "documentos" | "manutencoes" | "checklists";
@@ -41,7 +43,7 @@ const STATUS_VEICULO = [
   { v: "ATIVO", l: "Ativo" }, { v: "INATIVO", l: "Inativo" }, { v: "MANUTENCAO", l: "Em manutenção" },
 ];
 const TIPOS_DOC_VEICULO = [
-  { v: "CRLV", l: "CRLV" }, { v: "SEGURO", l: "Seguro" }, { v: "IPVA", l: "IPVA" },
+  { v: "CRLV", l: "CRLV (licenciamento)" }, { v: "SEGURO", l: "Seguro" }, { v: "IPVA", l: "IPVA" },
   { v: "CNH_MOTORISTA", l: "CNH do Motorista" }, { v: "OUTRO", l: "Outro" },
 ];
 const TIPOS_MANUT = [
@@ -49,7 +51,11 @@ const TIPOS_MANUT = [
 ];
 
 interface Opt { id: string; nome: string }
-interface DocItem { tipo: string; nome: string; arquivoUrl: string | null; dataVencimento: string | null }
+/** `valor` e `contaPagarId`: a despesa do documento (seguro, IPVA, licenciamento) e a conta a pagar já gerada (PR 6) */
+interface DocItem { tipo: string; nome: string; arquivoUrl: string | null; dataVencimento: string | null; valor: string; contaPagarId: string | null }
+const DOC_NOVO = { arquivoUrl: null, dataVencimento: null, valor: "", contaPagarId: null };
+/** A conta a pagar do documento, para o link (só de quem vê o Financeiro) */
+export interface ContaDaDespesa { numero: string; status: string }
 
 function formatarPlaca(v: string): string {
   const s = v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 7);
@@ -60,8 +66,14 @@ function formatarPlaca(v: string): string {
 
 const ABAS_VEICULO: Aba[] = ["identificacao", "responsavel", "documentos", "manutencoes", "checklists"];
 
-export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, abaInicial }: {
+export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, abaInicial, diasAviso = VEICULO_AVISO_DIAS_PADRAO, geraConta = false, contasDespesa = {} }: {
   initialData?: any;
+  /** Os dias de aviso da empresa (Configurações; padrão 30): o destaque "vencendo" dos documentos */
+  diasAviso?: number;
+  /** A empresa tem o Financeiro: o documento de despesa mostra o Valor (com vencimento, vira conta a pagar) */
+  geraConta?: boolean;
+  /** As contas a pagar dos documentos, por id (vazio para quem não vê o Financeiro) */
+  contasDespesa?: Record<string, ContaDaDespesa>;
   /** A aba que abre (`?aba=` da ficha: o sino leva a Documentos ou Checklists) */
   abaInicial?: string;
   ocorrencias?: { descricao: string; count: number }[];
@@ -110,6 +122,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
     (initialData?.documentos ?? []).map((d: any) => ({
       tipo: d.tipo, nome: d.nome, arquivoUrl: d.arquivoUrl ?? null,
       dataVencimento: d.dataVencimento ? String(d.dataVencimento).slice(0, 10) : null,
+      valor: d.valor != null ? String(Number(d.valor)) : "", contaPagarId: d.contaPagarId ?? null,
     })),
   );
   const docRef = useRef<HTMLInputElement>(null);
@@ -142,12 +155,12 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
     }));
     if (d.registrarCrlv && d.exercicio) {
       const nome = `CRLV ${d.exercicio}`;
-      setDocumentos((p) => (p.some((x) => x.tipo === "CRLV" && x.nome === nome) ? p : [...p, { tipo: "CRLV", nome, arquivoUrl: null, dataVencimento: null }]));
+      setDocumentos((p) => (p.some((x) => x.tipo === "CRLV" && x.nome === nome) ? p : [...p, { ...DOC_NOVO, tipo: "CRLV", nome }]));
     }
     setErro("");
   }
 
-  function addDoc() { setDocumentos((p) => [...p, { tipo: "CRLV", nome: "", arquivoUrl: null, dataVencimento: null }]); }
+  function addDoc() { setDocumentos((p) => [...p, { ...DOC_NOVO, tipo: "CRLV", nome: "" }]); }
   function updDoc(i: number, k: keyof DocItem, v: string | null) { setDocumentos((p) => p.map((d, idx) => (idx === i ? { ...d, [k]: v } : d))); }
   function removeDoc(i: number) { setDocumentos((p) => p.filter((_, idx) => idx !== i)); }
   function escolherArquivo(i: number) { docIdx.current = i; docRef.current?.click(); }
@@ -192,7 +205,10 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       });
       if (res.status === 413) { setErro("As fotos ficaram grandes demais para enviar. Remova alguma foto e tente de novo."); return; }
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar o veículo."); return; }
-      toast(isEditing ? "Veículo salvo." : "Veículo cadastrado.");
+      const salvo = await res.json().catch(() => ({}));
+      const criadas = Number(salvo?.despesas?.criadas ?? 0);
+      const contas = criadas === 1 ? " Conta a pagar gerada." : criadas > 1 ? ` ${criadas} contas a pagar geradas.` : "";
+      toast((isEditing ? "Veículo salvo." : "Veículo cadastrado.") + contas);
       router.push("/veiculos");
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -253,12 +269,15 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       ) : (
         <div className="space-y-3">
           {documentos.map((doc, i) => {
-            const venc = doc.dataVencimento;
-            const vencido = venc && new Date(venc).getTime() < Date.now();
-            const alerta = !vencido && venc && new Date(venc).getTime() <= Date.now() + 30 * 864e5;
+            // Vencido ou vencendo nos dias de aviso da empresa (a mesma regra do sino e de Pendências)
+            const aviso = avisoDoVencimento(doc.dataVencimento, diasAviso, chaveHojeBR());
+            const vencido = aviso === "vencido";
+            const alerta = aviso === "vencendo";
+            const despesa = geraConta && tipoTemDespesa(doc.tipo);
+            const conta = doc.contaPagarId ? contasDespesa[doc.contaPagarId] : undefined;
             return (
-              <div key={i} className="border border-surface-border rounded-lg p-3 space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div key={i} className="border border-surface-border rounded-lg p-3 space-y-3" data-documento-veiculo={doc.tipo}>
+                <div className={cn("grid grid-cols-1 gap-3", despesa ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3")}>
                   <FormField label="Tipo">
                     <Select value={doc.tipo} onChange={(e) => updDoc(i, "tipo", e.target.value)}>
                       {TIPOS_DOC_VEICULO.map((t) => <option key={t.v} value={t.v}>{t.l}</option>)}
@@ -266,6 +285,11 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                   </FormField>
                   <FormField label="Nome / descrição"><Input value={doc.nome} onChange={(e) => updDoc(i, "nome", e.target.value)} placeholder="Ex: CRLV 2026" /></FormField>
                   <FormField label="Vencimento"><InputData value={doc.dataVencimento ?? ""} onChange={(v) => updDoc(i, "dataVencimento", v || null)} /></FormField>
+                  {despesa && (
+                    <FormField label="Valor" dica="Com valor e vencimento, vira conta a pagar ao salvar.">
+                      <Input type="number" step="0.01" min="0" inputMode="decimal" value={doc.valor} onChange={(e) => updDoc(i, "valor", e.target.value)} placeholder="0,00" data-valor-despesa />
+                    </FormField>
+                  )}
                 </div>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
@@ -274,7 +298,12 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                     </Button>
                     {doc.arquivoUrl && <span className="text-xs text-success-600">Arquivo anexado</span>}
                     {vencido && <span className="text-xs font-semibold bg-atrasado-claro text-atrasado-texto px-2 py-0.5 rounded-full">Vencido</span>}
-                    {alerta && <span className="text-xs font-semibold bg-atencao-claro text-atencao-texto px-2 py-0.5 rounded-full">Vence em 30 dias</span>}
+                    {alerta && <span className="text-xs font-semibold bg-atencao-claro text-atencao-texto px-2 py-0.5 rounded-full">{rotuloVencendo(diasAviso)}</span>}
+                    {conta && (
+                      <Link href={`/financeiro/contas-pagar/${doc.contaPagarId}`} target="_blank" className="text-xs text-acento hover:underline inline-flex items-center gap-1" data-conta-despesa>
+                        Conta a pagar {conta.numero} <ExternalLink className="w-3 h-3" />
+                      </Link>
+                    )}
                   </div>
                   <button type="button" onClick={() => removeDoc(i)} className="text-atrasado hover:text-atrasado-texto p-1.5"><Trash2 className="w-4 h-4" /></button>
                 </div>
@@ -501,7 +530,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                 <InputData value={form.seguroVencimento} onChange={(v) => upd("seguroVencimento", v)} className="sm:max-w-xs" />
               </FormField>
             </FormSection>
-            <FormSection title="Documentos do veículo" dica="CRLV, seguro, IPVA e demais documentos. Vencidos ou vencendo em 30 dias são destacados.">
+            <FormSection title="Documentos do veículo" dica={`CRLV, seguro, IPVA e demais documentos. Vencidos ou vencendo em ${diasAviso} dias são destacados.`}>
               {listaDocumentos}
             </FormSection>
           </div>

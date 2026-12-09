@@ -6,6 +6,7 @@ import {
   Calculator, ClipboardList, FileSignature, Globe, Loader2, Mail, MessageSquare, ShoppingCart, Wallet,
 } from "lucide-react";
 import { cn, formatarDataHora } from "@/lib/utils";
+import { InputData } from "@/components/ui/input-data";
 import {
   agruparPorMes, contarPorTipo, filtrarEventos, juntarPaginas, ROTULO_TIPO_HISTORICO, TIPOS_HISTORICO,
   type EventoCliente, type TipoHistorico,
@@ -13,6 +14,16 @@ import {
 
 type Pagina = { eventos: (Omit<EventoCliente, "quando"> & { quando: string })[]; maisAntigos?: boolean; proximo?: string | null };
 const lerPagina = (d: Pagina) => ({ eventos: d.eventos.map((e) => ({ ...e, quando: new Date(e.quando) })), maisAntigos: !!d.maisAntigos, proximo: d.proximo ?? null });
+
+/** A rota do histórico com o período (vazio = sem limite) e, para a próxima página, o `ate`. */
+export function urlHistorico(clienteId: string, periodo: { de: string; ate: string }, ate?: string | null) {
+  const p = new URLSearchParams();
+  if (periodo.de) p.set("periodoDe", periodo.de);
+  if (periodo.ate) p.set("periodoAte", periodo.ate);
+  if (ate) p.set("ate", ate);
+  const q = p.toString();
+  return `/api/clientes/${clienteId}/historico${q ? `?${q}` : ""}`;
+}
 
 const ICONE: Record<TipoHistorico, React.ComponentType<{ className?: string }>> = {
   os: ClipboardList, orcamento: Calculator, financeiro: Wallet, pedido: ShoppingCart,
@@ -33,11 +44,20 @@ export function HistoricoCliente({ clienteId, ativo }: { clienteId: string; ativ
   const [proximo, setProximo] = useState<string | null>(null);
   const [carregandoMais, setCarregandoMais] = useState(false);
   const [erroMais, setErroMais] = useState(false);
+  // Anotação do Edione: o período (dias "AAAA-MM-DD"); as OS entram pela data de agendamento, o resto pela do registro
+  const [periodo, setPeriodo] = useState({ de: "", ate: "" });
+  const comPeriodo = !!(periodo.de || periodo.ate);
+  const consulta = urlHistorico(clienteId, periodo);
+
+  function trocarPeriodo(novo: { de: string; ate: string }) {
+    setPeriodo(novo);
+    setEventos(null); setProximo(null); setErro(false); setErroMais(false);
+  }
 
   useEffect(() => {
     if (!ativo || eventos) return;
     let vivo = true;
-    fetch(`/api/clientes/${clienteId}/historico`)
+    fetch(consulta)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d: Pagina) => {
         if (!vivo) return;
@@ -47,13 +67,13 @@ export function HistoricoCliente({ clienteId, ativo }: { clienteId: string; ativ
       })
       .catch(() => vivo && setErro(true));
     return () => { vivo = false; };
-  }, [ativo, clienteId, eventos]);
+  }, [ativo, consulta, eventos]);
 
   async function carregarMais() {
     if (!proximo || !eventos) return;
     setCarregandoMais(true); setErroMais(false);
     try {
-      const r = await fetch(`/api/clientes/${clienteId}/historico?ate=${encodeURIComponent(proximo)}`);
+      const r = await fetch(urlHistorico(clienteId, periodo, proximo));
       if (!r.ok) throw new Error();
       const p = lerPagina(await r.json());
       const j = juntarPaginas(eventos, p.eventos);
@@ -68,13 +88,43 @@ export function HistoricoCliente({ clienteId, ativo }: { clienteId: string; ativ
   const contagem = useMemo(() => contarPorTipo(eventos ?? []), [eventos]);
   const grupos = useMemo(() => agruparPorMes(filtrarEventos(eventos ?? [], tipo)), [eventos, tipo]);
 
+  // O campo de data da casa (InputData: dd/mm/aaaa em qualquer navegador), como o resto do sistema
+  const barraPeriodo = (
+    <div className="flex flex-wrap items-end gap-2" role="group" aria-label="Período" data-periodo-historico>
+      <div className="flex flex-col gap-1 w-40" data-periodo-de>
+        <label htmlFor="historico-periodo-de" className="text-xs font-medium text-ink-muted">De</label>
+        <InputData id="historico-periodo-de" value={periodo.de} aria-label="Período: de"
+          onChange={(iso) => { if (iso !== periodo.de) trocarPeriodo({ ...periodo, de: iso }); }} />
+      </div>
+      <div className="flex flex-col gap-1 w-40" data-periodo-ate>
+        <label htmlFor="historico-periodo-ate" className="text-xs font-medium text-ink-muted">Até</label>
+        <InputData id="historico-periodo-ate" value={periodo.ate} aria-label="Período: até"
+          onChange={(iso) => { if (iso !== periodo.ate) trocarPeriodo({ ...periodo, ate: iso }); }} />
+      </div>
+      {comPeriodo && (
+        <button type="button" onClick={() => trocarPeriodo({ de: "", ate: "" })} data-periodo-limpar
+          className="min-h-[44px] px-3 text-sm font-medium text-ink-muted hover:text-ink">
+          Limpar período
+        </button>
+      )}
+      <p className="basis-full text-xs text-ink-subtle">OS pela data de agendamento; o resto pela data do registro.</p>
+    </div>
+  );
+
   if (erro) return <p className="text-sm text-atrasado-texto" data-historico-erro>Não foi possível carregar o histórico. Recarregue a página.</p>;
-  if (!eventos) return <p className="text-sm text-ink-muted flex items-center gap-2" data-historico-carregando><Loader2 className="w-4 h-4 animate-spin" /> Carregando o histórico…</p>;
-  if (eventos.length === 0) return <p className="text-sm text-ink-muted" data-historico-vazio>Nada registrado ainda para este cliente.</p>;
+  if (!eventos) return (
+    <div className="space-y-4">
+      {comPeriodo && barraPeriodo}
+      <p className="text-sm text-ink-muted flex items-center gap-2" data-historico-carregando><Loader2 className="w-4 h-4 animate-spin" /> Carregando o histórico…</p>
+    </div>
+  );
+  if (eventos.length === 0 && !comPeriodo) return <p className="text-sm text-ink-muted" data-historico-vazio>Nada registrado ainda para este cliente.</p>;
 
   const tipos = TIPOS_HISTORICO.filter((t) => (contagem[t] ?? 0) > 0);
   return (
     <div className="space-y-5" data-historico-cliente>
+      {barraPeriodo}
+      {eventos.length === 0 && <p className="text-sm text-ink-muted" data-historico-vazio-periodo>Nada registrado neste período.</p>}
       {tipos.length > 1 && (
         <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1" role="group" aria-label="Filtrar por tipo" data-filtro-historico>
           {(["todos", ...tipos] as const).map((t) => {

@@ -169,8 +169,8 @@ describe.skipIf(!URL_PG)("A17: materiais no escritório (PostgreSQL real)", () =
         { produtoId: "pFita", nome: "Fita PVC", unidade: "un", quantidade: 2 },
       ]);
       expect(os1.destaques).toEqual([
-        { tipo: "ESTOQUE_NEGATIVO", texto: "Fita PVC: saldo -1 un" },
-        { tipo: "FORA_DO_PREVISTO", texto: "Bactericida (fictício): lançado 3 L, previsto 1 L" },
+        { tipo: "ESTOQUE_NEGATIVO", texto: "Fita PVC: saldo -1 un", produtoId: "pFita" },
+        { tipo: "FORA_DO_PREVISTO", texto: "Bactericida (fictício): lançado 3 L, previsto 1 L", produtoId: "pBac" },
       ]);
       expect(os1.lancados.find((l: any) => l.id === "mBac1")).toMatchObject({ quantidade: 3, tecnico: "João", corrigido: false });
       expect(r.json.itens[1].destaques.map((d: any) => d.tipo)).toEqual(["SEM_MATERIAL"]);

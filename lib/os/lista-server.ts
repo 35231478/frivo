@@ -35,6 +35,7 @@ import { pedidoDasOs, resumoOsAguardando, usaPedidoCliente } from "@/lib/pedido-
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { FILTRO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { configConferencia } from "@/lib/materiais/conferencia-server";
+import { FILTRO_A_FATURAR } from "@/lib/os/a-faturar";
 import { pode } from "@/lib/permissoes";
 
 export type SPOrdens = Record<string, string | undefined>;
@@ -61,7 +62,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   const daPagina = (p: number) => prisma.ordemServico.findMany({ where, orderBy, ...janela(p, porPagina) });
 
   // 1ª onda: a contagem e a página pedida juntas (não esperam uma pela outra), e as opções dos filtros
-  const [total, paginaPedida, clientes, usuarios, tiposOs, contratos, resumoPedido, semAgendamento, materialConferir, orcamentoAFazer, materiaisAConferir] = await Promise.all([
+  const [total, paginaPedida, clientes, usuarios, tiposOs, contratos, resumoPedido, semAgendamento, materialConferir, orcamentoAFazer, materiaisAConferir, osAFaturar] = await Promise.all([
     prisma.ordemServico.count({ where }),
     daPagina(pedida),
     prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
@@ -77,11 +78,18 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     whereOrdensDaLista(empresaId, { ...sp, material: FILTRO_MATERIAL_CONFERIR }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
     // R5: quantas OS (no escopo de quem vê) têm orçamento a fazer — o filtro rápido
     whereOrdensDaLista(empresaId, { ...sp, orcamento: FILTRO_ORCAMENTO_A_FAZER }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
-    // Materiais a conferir (o filtro rápido): só para quem confere (OS › Conferir materiais) e com a conferência
+    // OS a conferir (o filtro rápido): só para quem confere (OS › Conferir materiais) e com a conferência
     // ligada na empresa (Configurações › Preferências); null = o filtro não aparece
     quem && pode(quem.permissoes, "ordens", "conferirMateriais", quem.role ?? undefined)
       ? configConferencia(empresaId).then((c) => c.ligada
         ? whereOrdensDaLista(empresaId, { ...sp, conferencia: FILTRO_MATERIAIS_A_CONFERIR }, agora, quem).then((w) => prisma.ordemServico.count({ where: w }))
+        : null)
+      : Promise.resolve(null),
+    // Ficha da OS, parte 5b: "OS a faturar" (o filtro rápido) — só para quem fatura (Financeiro › Medições e
+    // faturamento) e com o Financeiro ligado; null = o filtro não aparece
+    quem && pode(quem.permissoes, "financeiro", "medicoes", quem.role ?? undefined)
+      ? temModulo(empresaId, "financeiro").then((tem) => tem
+        ? whereOrdensDaLista(empresaId, { ...sp, faturar: FILTRO_A_FATURAR }, agora, quem).then((w) => prisma.ordemServico.count({ where: w }))
         : null)
       : Promise.resolve(null),
   ]);
@@ -214,6 +222,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     materialConferir,
     orcamentoAFazer,
     materiaisAConferir,
+    osAFaturar,
     opcoes: {
       clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
       usuarios: usuarios.map((u) => ({ value: u.id, label: u.nome })),

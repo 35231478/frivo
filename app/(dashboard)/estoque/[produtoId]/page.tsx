@@ -22,7 +22,7 @@ import { Dica } from "@/components/ui/dica";
 
 export const metadata: Metadata = { title: "Extrato do estoque" };
 
-const AJUDA = "Cada movimento deste produto, do mais novo para o mais antigo, com a quantidade com sinal e o saldo que ficou depois dele. O saldo atual é a soma de tudo. Movimento não se apaga nem se edita: para corrigir, lance um ajuste (ou um inventário) — os dois ficam aqui, e dá para ver quem fez e quando.";
+const AJUDA = "Cada movimento deste produto, do mais novo para o mais antigo, com a quantidade com sinal e o saldo que ficou depois dele. O saldo atual é a soma de tudo. Movimento não se apaga nem se edita: para corrigir, lance um ajuste; os dois ficam aqui, com quem fez e quando.";
 
 const dataHora = (d: Date) => formatarData(d, "dd/MM/yyyy, HH:mm"); // Brasília
 const moeda = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -109,7 +109,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
 
         {p.situacao === "negativo" && (
           <p role="alert" className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">
-            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> Saldo negativo: saiu mais do que entrou. Confira as entradas ou faça um inventário.
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> Saldo negativo: saiu mais do que entrou. Confira as entradas ou lance um ajuste.
           </p>
         )}
         {somaRazao !== p.saldo && (
@@ -132,7 +132,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
           {movimentacoes.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
               <p className="text-sm font-medium text-ink">{filtrado ? "Nenhuma movimentação com esses filtros" : "Nenhuma movimentação ainda"}</p>
-              <p className="text-xs text-ink-muted">{filtrado ? "Mude o período ou os filtros." : podeLancar ? "Use “Lançar” para a primeira entrada ou um inventário." : "Quando houver entradas ou saídas, elas aparecem aqui."}</p>
+              <p className="text-xs text-ink-muted">{filtrado ? "Mude o período ou os filtros." : podeLancar ? "Use “Lançar” para a primeira entrada ou um ajuste." : "Quando houver entradas ou saídas, elas aparecem aqui."}</p>
               {filtrado && <LimparBuscaUrl />}
             </div>
           ) : (

@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { hojeDiaCivil, inicioHojeBR } from "@/lib/fuso";
 import { prisma } from "@/lib/prisma";
 import { lerPaginacao, um, type ParamsUrl } from "@/lib/listagem";
+import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
 
 /**
  * Filtros/ordenação/indicadores da listagem de veículos, lidos da URL (server-side) —
@@ -9,7 +10,8 @@ import { lerPaginacao, um, type ParamsUrl } from "@/lib/listagem";
  * os filtros e a paginação rodam no banco.
  */
 
-export const DIAS_AVISO_VEICULO = 30;
+/** O padrão de fábrica; cada empresa usa os dias dela (lib/veiculos/despesas-server › diasAvisoVeiculoDaEmpresa) */
+export const DIAS_AVISO_VEICULO = VEICULO_AVISO_DIAS_PADRAO;
 export const TIPOS_VEICULO: Record<string, string> = { CARRO: "Carro", VAN: "Van", MOTO: "Moto", CAMINHAO: "Caminhão", OUTRO: "Outro" };
 
 export type OrdemVeiculos = "placa" | "modelo" | "ano" | "revisao";
@@ -55,15 +57,16 @@ export function lerFiltrosVeiculos(sp: ParamsUrl): FiltrosVeiculos {
  * Brasília. `inicioHoje`/`limite` comparam DIAS civis (vencimento, revisão); `inicioHojeInstante`
  * compara instantes (checklist preenchido hoje).
  */
-export function datasAviso(agora = new Date()) {
+export function datasAviso(agora = new Date(), dias = DIAS_AVISO_VEICULO) {
   const inicioHoje = hojeDiaCivil(agora);
-  const limite = hojeDiaCivil(agora, DIAS_AVISO_VEICULO + 1);
+  // Os dias de aviso da empresa (Configurações › veiculoAvisoDias; padrão de fábrica 30)
+  const limite = hojeDiaCivil(agora, dias + 1);
   return { inicioHoje, limite, inicioHojeInstante: inicioHojeBR(agora) };
 }
 
 /** `where` de cada aviso. Documento = qualquer documento com vencimento OU o seguro. */
-export function whereAviso(aviso: AvisoVeiculo, agora = new Date()): Prisma.VeiculoWhereInput | null {
-  const { inicioHoje, limite, inicioHojeInstante } = datasAviso(agora);
+export function whereAviso(aviso: AvisoVeiculo, agora = new Date(), dias = DIAS_AVISO_VEICULO): Prisma.VeiculoWhereInput | null {
+  const { inicioHoje, limite, inicioHojeInstante } = datasAviso(agora, dias);
   switch (aviso) {
     case "doc_vencido":
       return { OR: [{ documentos: { some: { dataVencimento: { lt: inicioHoje } } } }, { seguroVencimento: { lt: inicioHoje } }] };
@@ -109,13 +112,13 @@ function whereBusca(q: string): Prisma.VeiculoWhereInput | null {
 
 /** Monta o `where`. `ignorar` reaproveita o escopo sem um filtro (contadores dos chips). */
 export function montarWhereVeiculos(
-  empresaId: string, f: FiltrosVeiculos, ignorar: Partial<Record<"status" | "aviso", boolean>> = {},
+  empresaId: string, f: FiltrosVeiculos, ignorar: Partial<Record<"status" | "aviso", boolean>> = {}, dias = DIAS_AVISO_VEICULO,
 ): Prisma.VeiculoWhereInput {
   const and: Prisma.VeiculoWhereInput[] = [{ empresaId }];
   const st = ignorar.status ? null : whereStatus(f.status);
   if (st) and.push(st);
   if (f.tipos.length) and.push({ tipo: { in: f.tipos as any } });
-  const av = ignorar.aviso ? null : whereAviso(f.aviso);
+  const av = ignorar.aviso ? null : whereAviso(f.aviso, new Date(), dias);
   if (av) and.push(av);
   const b = whereBusca(f.q);
   if (b) and.push(b);

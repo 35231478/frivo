@@ -1,0 +1,232 @@
+// @vitest-environment happy-dom
+/**
+ * Proposta 5.4 (CT-03, CT-07, CT-08): a tela. DOM real, dados fictícios.
+ *  - faixa da ficha: vencendo (com os dias), vence hoje, vencido; nada fora dos dias de aviso;
+ *  - diálogo Renovar: o fim sugerido, o erro do fim antes do atual (só depois da tentativa), o corpo do POST com o fim
+ *    esperado, o reajuste que já chegou (ligado por padrão; desligado não vai) e o próximo só como informação;
+ *  - status: "Aguardando assinatura" no menu e o atalho "Assinado: ativar" (a mesma confirmação, para Ativo);
+ *  - formulário: o status inicial oferece "Aguardando assinatura"; as opções sem rotina (alertas e renovação
+ *    automática) saíram do formulário e da ficha.
+ */
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { act, createElement, type ReactElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { permissoesTotais } from "@/lib/permissoes";
+import { STATUS_CONTRATO_NOVO } from "@/lib/contratos/vigencia";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+vi.setConfig({ testTimeout: 30_000 });
+
+const ctx = vi.hoisted(() => ({ refresh: 0, toasts: [] as [string, string | undefined][] }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: () => { ctx.refresh++; }, replace: vi.fn(), back: () => {} }),
+  usePathname: () => "/contratos/ct-1", useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/components/ui/avisos", async (orig) => ({
+  ...(await orig<typeof import("@/components/ui/avisos")>()),
+  toast: (m: string, t?: string) => { ctx.toasts.push([m, t]); },
+}));
+
+const RAIZ = path.resolve(__dirname, "../..");
+const ler = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
+
+let root: Root, caixa: HTMLDivElement;
+const esperar = () => act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)); });
+const txt = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const $ = (sel: string) => document.querySelector(sel) as HTMLElement | null;
+const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+async function digitar(el: Element | null, v: string) {
+  expect(el).toBeTruthy();
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
+  await esperar();
+}
+
+async function montar(el: ReactElement) {
+  const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+  caixa = document.createElement("div");
+  document.body.appendChild(caixa);
+  root = createRoot(caixa);
+  await act(async () => { root.render(createElement(PermissoesProvider, { role: "ADMIN", permissoes: permissoesTotais(), children: el })); });
+  await esperar();
+}
+
+type Chamada = { url: string; metodo: string; corpo: any };
+let chamadas: Chamada[] = [];
+function stubFetch(resposta: (c: Chamada) => [number, unknown]) {
+  chamadas = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    const c = { url: String(url), metodo: init?.method ?? "GET", corpo: init?.body ? JSON.parse(String(init.body)) : null };
+    chamadas.push(c);
+    const [status, json] = resposta(c);
+    return new Response(JSON.stringify(json), { status, headers: { "Content-Type": "application/json" } });
+  }));
+}
+
+beforeAll(async () => {
+  await import("@/components/providers/permissoes-provider");
+  await import("@/components/contratos/renovar-contrato");
+  await import("@/components/contratos/status-contrato");
+}, 180_000);
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; ctx.toasts = []; ctx.refresh = 0; });
+
+const dados = (extra: Record<string, unknown> = {}) => ({
+  contratoId: "ct-1", numero: "CT-0001", fimAtual: "2026-12-31", fimSugerido: "2027-12-31", situacao: "vencendo", dias: 23, reajuste: null, ...extra,
+});
+
+describe("faixa da ficha", () => {
+  it("vencendo: a data, os dias e o aviso de que não é automática; o botão Renovar abre o diálogo", async () => {
+    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(RenovarContrato, { dados: dados() as any, variante: "faixa" }));
+    const faixa = $("[data-faixa-renovacao='vencendo']")!;
+    expect(txt(faixa)).toContain("Vigência termina em 31/12/2026 (em 23 dias).");
+    expect(txt(faixa)).toContain("A renovação não é automática: renove ou mude o status do contrato.");
+    expect(faixa.className).toContain("atencao");
+    expect($("[data-dialogo-renovacao]")).toBeNull();
+    await clicar($("[data-renovar-faixa]"));
+    expect($("[data-dialogo-renovacao]")).toBeTruthy();
+    expect(txt(document.body)).toContain("Renovar o contrato CT-0001");
+  });
+
+  it("vence hoje, vencido (com os dias) e fora dos dias de aviso (sem faixa)", async () => {
+    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(RenovarContrato, { dados: dados({ dias: 0 }) as any, variante: "faixa" }));
+    expect(txt($("[data-faixa-renovacao]"))).toContain("Vigência termina hoje (31/12/2026).");
+    act(() => root.unmount()); caixa.remove();
+    await montar(createElement(RenovarContrato, { dados: dados({ situacao: "vencido", dias: -1 }) as any, variante: "faixa" }));
+    const faixa = $("[data-faixa-renovacao='vencido']")!;
+    expect(txt(faixa)).toContain("Vigência terminou em 31/12/2026 (há 1 dia).");
+    expect(faixa.className).toContain("atrasado");
+    act(() => root.unmount()); caixa.remove();
+    await montar(createElement(RenovarContrato, { dados: dados({ situacao: null, dias: 200 }) as any, variante: "faixa" }));
+    expect($("[data-faixa-renovacao]")).toBeNull();
+  });
+});
+
+describe("diálogo Renovar", () => {
+  it("o fim sugerido já vem; renovar manda o fim novo e o fim que a pessoa viu; sucesso avisa e recarrega", async () => {
+    stubFetch(() => [200, { ok: true, fimNovo: "2027-12-31", reajuste: null }]);
+    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(RenovarContrato, { dados: dados() as any, variante: "botao" }));
+    await clicar($("[data-renovar-contrato]"));
+    expect(($("#renovacao-fim") as HTMLInputElement).value).toBe("31/12/2027");
+    expect(txt($("[data-dialogo-renovacao]"))).toContain("Fim atual da vigência: 31/12/2026");
+    await clicar($("[data-confirmar-renovacao]"));
+    expect(chamadas).toEqual([{ url: "/api/contratos/ct-1/renovacao", metodo: "POST", corpo: { fimNovo: "2027-12-31", fimEsperado: "2026-12-31", reajuste: null } }]);
+    expect(ctx.toasts).toEqual([["Contrato renovado até 31/12/2027.", undefined]]);
+    expect(ctx.refresh).toBe(1);
+    expect($("[data-dialogo-renovacao]")).toBeNull();
+  });
+
+  it("fim novo antes do atual: o erro aparece só depois da tentativa e nada é enviado", async () => {
+    stubFetch(() => [200, {}]);
+    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(RenovarContrato, { dados: dados() as any, variante: "botao" }));
+    await clicar($("[data-renovar-contrato]"));
+    await digitar($("#renovacao-fim"), "30/06/2026");
+    expect($("[data-erro-fim-novo]")).toBeNull();
+    await clicar($("[data-confirmar-renovacao]"));
+    expect(txt($("[data-erro-fim-novo]"))).toBe("O novo fim precisa ser depois de 31/12/2026.");
+    expect(chamadas).toHaveLength(0);
+    await digitar($("#renovacao-fim"), "30/06/2027");
+    expect($("[data-erro-fim-novo]")).toBeNull();
+    await clicar($("[data-confirmar-renovacao]"));
+    expect(chamadas[0].corpo.fimNovo).toBe("2027-06-30");
+  });
+
+  it("o reajuste que já chegou vem ligado e vai junto; desligado, não vai; o retorno do reajuste vira aviso", async () => {
+    const reajuste = { aplicavel: true, ano: 2026, competencia: "dez/2026", percentual: "5%", valorAtual: 1000, valorNovo: 1050 };
+    stubFetch(() => [200, { ok: true, reajuste: { texto: "Reajuste de 5% aplicado: R$ 1.000,00 → R$ 1.050,00." } }]);
+    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(RenovarContrato, { dados: dados({ reajuste }) as any, variante: "botao" }));
+    await clicar($("[data-renovar-contrato]"));
+    const chave = $("[data-dialogo-renovacao] [role='switch']")!;
+    expect(chave.getAttribute("aria-checked")).toBe("true");
+    expect(txt($("[data-dialogo-renovacao]"))).toContain("Aplicar o reajuste de 5% (dez/2026)");
+    await clicar($("[data-confirmar-renovacao]"));
+    expect(chamadas[0].corpo.reajuste).toEqual({ ano: 2026, valorEsperado: 1000 });
+    expect(ctx.toasts.map((t) => t[0])).toContain("Reajuste de 5% aplicado: R$ 1.000,00 → R$ 1.050,00.");
+
+    act(() => root.unmount()); caixa.remove();
+    stubFetch(() => [200, { ok: true, reajuste: null }]);
+    await montar(createElement(RenovarContrato, { dados: dados({ reajuste }) as any, variante: "botao" }));
+    await clicar($("[data-renovar-contrato]"));
+    await clicar($("[data-dialogo-renovacao] [role='switch']"));
+    await clicar($("[data-confirmar-renovacao]"));
+    expect(chamadas[0].corpo.reajuste).toBeNull();
+  });
+
+  it("o próximo reajuste (aniversário ainda não chegou) aparece só como informação e não vai no corpo", async () => {
+    const reajuste = { aplicavel: false, ano: 2027, competencia: "mar/2027", percentual: "5%", valorAtual: 1000, valorNovo: 1050 };
+    stubFetch(() => [200, { ok: true, reajuste: null }]);
+    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(RenovarContrato, { dados: dados({ reajuste }) as any, variante: "botao" }));
+    await clicar($("[data-renovar-contrato]"));
+    expect($("[data-dialogo-renovacao] [role='switch']")).toBeNull();
+    expect(txt($("[data-reajuste-futuro]"))).toContain("Próximo reajuste: mar/2027");
+    await clicar($("[data-confirmar-renovacao]"));
+    expect(chamadas[0].corpo.reajuste).toBeNull();
+  });
+
+  it("recusa do servidor (outra pessoa renovou): o erro vira aviso e o diálogo fica aberto", async () => {
+    stubFetch(() => [409, { erro: "O fim da vigência mudou (outra pessoa renovou ou editou). Atualize a tela." }]);
+    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(RenovarContrato, { dados: dados() as any, variante: "botao" }));
+    await clicar($("[data-renovar-contrato]"));
+    await clicar($("[data-confirmar-renovacao]"));
+    expect(ctx.toasts).toEqual([["O fim da vigência mudou (outra pessoa renovou ou editou). Atualize a tela.", "erro"]]);
+    expect(ctx.refresh).toBe(0);
+    expect($("[data-dialogo-renovacao]")).toBeTruthy();
+  });
+});
+
+describe("Aguardando assinatura (CT-07)", () => {
+  it("o menu de status oferece \"Aguardando assinatura\"", async () => {
+    stubFetch(() => [200, { avisos: [] }]);
+    const { MudarStatusContrato } = await import("@/components/contratos/status-contrato");
+    await montar(createElement(MudarStatusContrato, { contratoId: "ct-1", status: "ATIVO", podeMudar: true, podeCancelar: true }));
+    expect($("[data-assinado-ativar]")).toBeNull();
+    await clicar($("[data-mudar-status-contrato]"));
+    expect(txt(document.body)).toContain("Aguardando assinatura");
+    expect(txt(document.body)).toContain("Sem cobranças até ser assinado e ativado");
+  });
+
+  it("aguardando: o atalho \"Assinado: ativar\" abre a confirmação para Ativo e grava", async () => {
+    stubFetch((c) => [200, c.metodo === "GET" ? { avisos: [] } : { ok: true }]);
+    const { MudarStatusContrato } = await import("@/components/contratos/status-contrato");
+    await montar(createElement(MudarStatusContrato, { contratoId: "ct-1", status: "AGUARDANDO_ASSINATURA", podeMudar: true, podeCancelar: true }));
+    // o rótulo da pílula vem de lib/utils (LABELS_STATUS_CONTRATO, arquivo comum; a caixa de frase é pedido)
+    expect(txt($("[data-mudar-status-contrato]")).toLowerCase()).toContain("aguardando assinatura");
+    await clicar($("[data-assinado-ativar]"));
+    expect($("[data-confirmar-status-contrato='ATIVO']")).toBeTruthy();
+    const confirmar = [...document.querySelectorAll("[data-confirmar-status-contrato] button")].find((b) => txt(b) === "Confirmar");
+    await clicar(confirmar);
+    expect(chamadas.at(-1)).toMatchObject({ url: "/api/contratos/ct-1/status", metodo: "PATCH", corpo: { status: "ATIVO" } });
+    expect($("[data-assinado-ativar]")).toBeNull();
+  });
+
+  it("quem não edita contrato vê só a pílula, sem o atalho", async () => {
+    const { MudarStatusContrato } = await import("@/components/contratos/status-contrato");
+    await montar(createElement(MudarStatusContrato, { contratoId: "ct-1", status: "AGUARDANDO_ASSINATURA", podeMudar: false, podeCancelar: false }));
+    expect($("[data-assinado-ativar]")).toBeNull();
+    expect($("[data-mudar-status-contrato]")).toBeNull();
+  });
+});
+
+describe("formulário e ficha (CT-07 e CT-08)", () => {
+  it("o status inicial do contrato novo oferece Aguardando assinatura", () => {
+    expect(STATUS_CONTRATO_NOVO).toContain("AGUARDANDO_ASSINATURA");
+    const src = ler("components/forms/contrato-form.tsx");
+    expect(src).toContain("STATUS_CONTRATO_NOVO.map");
+    expect(src).toContain("As cobranças começam quando o contrato for ativado");
+  });
+  it("as opções sem rotina (alertas por e-mail e renovação automática) saíram do formulário e da ficha", () => {
+    for (const arquivo of ["components/forms/contrato-form.tsx", "components/contratos/contrato-visualizacao.tsx"]) {
+      const src = ler(arquivo);
+      for (const campo of ["renovacaoAutomatica", "notificarClienteRenovacao", "alertaEmailCliente", "renovacaoMeses"]) {
+        expect(src, `${arquivo}: ${campo}`).not.toMatch(new RegExp(`${campo}\\b(?!.*CT-08)`));
+      }
+    }
+  });
+});

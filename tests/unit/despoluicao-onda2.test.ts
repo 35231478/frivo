@@ -69,7 +69,7 @@ describe("lista de contratos", () => {
   const base = { contratos: [], total: 0, pagina: 1, porPagina: 25, somaMensalFiltrada: 0, opcoesClientes: [] };
   it("cartões neutros; alerta colorido só quando há vencendo/vencidos; 'Novo contrato' em caixa de frase", async () => {
     const { ContratosListaClient } = await import("@/components/contratos/contratos-lista-client");
-    await montar(createElement(ContratosListaClient, { ...base, resumo: { ativos: 3, valorMensalTotal: 1000, valorAnualTotal: 12000, vencendo: 0, vencidos: 0 } } as any));
+    await montar(createElement(ContratosListaClient, { ...base, resumo: { ativos: 3, valorMensalTotal: 1000, valorAnualTotal: 12000, vencendo: 0, vencidos: 0, diasAviso: 30 } } as any));
     for (const rotulo of ["Contratos ativos", "Valor mensal total", "Valor anual total", "Vencendo em 30 dias", "Vencidos"]) {
       const c = $(`[data-card-resumo="${rotulo}"]`)!;
       expect(c, rotulo).toBeTruthy();
@@ -78,7 +78,7 @@ describe("lista de contratos", () => {
     expect(caixa.textContent).toContain("Novo contrato");
     expect(caixa.textContent).not.toContain("Novo Contrato");
     act(() => root.unmount()); caixa.remove();
-    await montar(createElement(ContratosListaClient, { ...base, resumo: { ativos: 3, valorMensalTotal: 1000, valorAnualTotal: 12000, vencendo: 2, vencidos: 1 } } as any));
+    await montar(createElement(ContratosListaClient, { ...base, resumo: { ativos: 3, valorMensalTotal: 1000, valorAnualTotal: 12000, vencendo: 2, vencidos: 1, diasAviso: 30 } } as any));
     expect($('[data-card-resumo="Vencendo em 30 dias"]')!.innerHTML).toContain("atencao");
     expect($('[data-card-resumo="Vencidos"]')!.innerHTML).toContain("atrasado");
     expect($('[data-card-resumo="Valor mensal total"]')!.innerHTML).not.toMatch(/success|primary/);

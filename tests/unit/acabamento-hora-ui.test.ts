@@ -160,8 +160,12 @@ describe("calendário › Nova OS: sem horário válido não cria (antes caía e
     await digitar($("textarea"), "Limpeza dos filtros");
     return $<HTMLInputElement>('input[aria-label="Hora de agendamento"]')!;
   }
-  const criarOs = () => clicar(botao(/^Criar OS$/));
-  beforeEach(() => { respostas["POST /api/ordens"] = { status: 201, corpo: { id: "osNova", numero: "OS-900" } }; });
+  const criarOs = () => clicar(botao(/^Salvar$/));
+  beforeEach(() => {
+    respostas["POST /api/ordens"] = { status: 201, corpo: { id: "osNova", numero: "OS-900" } };
+    // CAL-02: a Nova OS lê a lista inteira de clientes ao abrir
+    respostas["GET /api/clientes"] = { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Luzia", nomeFantasia: null }] };
+  });
 
   // Agenda (anotação do Edione, 07/12): mudança intencional. Agendar exige horário; a hora começa com a padrão da
   // empresa (sem a configuração, a de fábrica 08:00) e nunca vai "sem horário"
@@ -213,10 +217,10 @@ describe("calendário › Nova OS: sem horário válido não cria (antes caía e
     expect(gravacoes()[0].corpo.execucao.dataAgendada).toBe("2026-11-17T17:30:00.000Z"); // 14:30 de Brasília
   });
 
-  it("'Criar e abrir' segue a mesma regra", async () => {
+  it("'Salvar e abrir' segue a mesma regra", async () => {
     const hora = await abrirNovaOs();
     await digitar(hora, "1");
-    await clicar(botao(/^Criar e abrir$/));
+    await clicar(botao(/^Salvar e abrir$/));
     expect(gravacoes()).toEqual([]);
     expect(nav.push).not.toHaveBeenCalled();
   });

@@ -105,7 +105,7 @@ async function abrirLista(permissoes: Permissoes, contratos = [contrato()]) {
     entidade: "contratos", idsPagina: contratos.map((c) => c.id), total: contratos.length,
     children: createElement(ContratosListaClient, {
       contratos: contratos as any, total: contratos.length, pagina: 1, porPagina: 25, somaMensalFiltrada: 1200,
-      resumo: { ativos: 1, valorMensalTotal: 1200, valorAnualTotal: 14400, vencendo: 0, vencidos: 0 }, opcoesClientes: [],
+      resumo: { ativos: 1, valorMensalTotal: 1200, valorAnualTotal: 14400, vencendo: 0, vencidos: 0, diasAviso: 60 }, opcoesClientes: [],
     }),
   }), permissoes);
 }

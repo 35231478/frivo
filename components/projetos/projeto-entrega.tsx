@@ -699,7 +699,7 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
       const r = await fetch(`/api/projetos/${projetoId}/entrega/entregar`, { method: "POST", ...json({ garantiaMeses: g.meses }) });
       const d = await r.json().catch(() => null);
       if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível entregar."); return; }
-      toast("Projeto entregue.");
+      toast("Obra entregue.");
       feito();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
@@ -723,7 +723,7 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
           {opcao === "ENVIAR" && <TermoAcoes projetoId={projetoId} modo="enviar" temLink={temLink} garantia={garantia} errosExternos={erros} onFeito={feito} />}
           {opcao === "ANEXAR" && <TermoAcoes projetoId={projetoId} modo="anexar" garantia={garantia} errosExternos={erros} onFeito={feito} />}
           <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
-            <Button variant="secondary" onClick={onFechar}>Voltar</Button>
+            <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
             {opcao === "SEM_TERMO" && <Button onClick={entregar} loading={salvando} data-confirmar-entrega>Entregar</Button>}
           </div>
         </div>
