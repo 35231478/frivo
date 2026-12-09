@@ -29,7 +29,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const TUDO = { verOS: true, abrirChamados: true, verDocumentos: true, verEquipamentos: true, verFinanceiro: true, verBoletos: true, verValores: true };
 const entrar = (permissoes: Record<string, boolean> = TUDO, id = "ct1", empresaId = "e1", clienteId = "c1") => {
-  sessao.portal = { user: { id, empresaId, clienteId, email: null, permissoes } };
+  sessao.portal = { user: { id, empresaId, clienteId, clienteNome: "Clínica Fictícia", email: null, permissoes } };
 };
 const daqui = (dias: number) => new Date(Date.now() + dias * 864e5);
 /** O trecho do HTML de um bloco (pelo atributo data-*), para saber em QUAL bloco a OS apareceu */
@@ -118,26 +118,40 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     await prisma?.$disconnect();
   });
 
-  it("Início: cada OS num bloco só; a visita programada não conta como chamado", async () => {
+  it("Início (direção A, #607): chamados e visitas dos próximos 7 dias numa lista só, na ordem de quando o técnico vem", async () => {
     entrar();
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
     const html = renderToStaticMarkup(await Inicio());
 
-    const chamados = bloco(html, "data-inicio-chamados");
-    const visitas = bloco(html, "data-inicio-visitas");
-    expect(chamados).toContain("OS-103");
-    expect(chamados).toContain("OS-104");
-    expect(chamados).not.toContain("OS-101");
-    expect(chamados).not.toContain("OS-102");
-    expect(visitas).toContain("OS-101");
-    expect(visitas).toContain("OS-102");
-    expect(visitas).not.toContain("OS-103");
-    expect(visitas).not.toContain("OS-104");
-    // Nenhuma OS aparece duas vezes nas listas
-    for (const n of ["OS-101", "OS-102", "OS-103", "OS-104"]) expect(html.split(`>${n}<`).length - 1).toBe(1);
+    const andamento = bloco(html, "data-inicio-andamento");
+    // a corretiva (daqui a 2 dias), a visita da recorrência (daqui a 5) e o chamado do portal ainda sem dia
+    expect(andamento).toContain("OS-103");
+    expect(andamento).toContain("OS-101");
+    expect(andamento).toContain("OS-104");
+    // a visita daqui a 9 dias fica na Agenda (PC-18: uma lista de próximas visitas só)
+    expect(andamento).not.toContain("OS-102");
+    expect(html).not.toContain("data-inicio-visitas");
+    expect(html).not.toContain("Próximas visitas");
+    expect(andamento.indexOf("OS-103")).toBeLessThan(andamento.indexOf("OS-101"));
+    expect(andamento.indexOf("OS-101")).toBeLessThan(andamento.indexOf("OS-104"));
+    // a resposta em palavras, no lugar do estado e da data
+    expect(andamento).toMatch(/data-quando-os[^>]*>[\s\S]*?Técnico vem \d{2}\/\d{2}</);
+    expect(andamento).toContain("Aguardando agendamento");
+    expect(andamento).not.toMatch(/Visita \d{2}\/\d{2}\/\d{4}/);
+    // Nenhuma OS aparece duas vezes
+    for (const n of ["OS-101", "OS-103", "OS-104"]) expect(html.split(`>${n}<`).length - 1).toBe(1);
     // Nada da outra empresa
     expect(html).not.toContain("OS-900");
     expect(html).not.toContain("Da outra empresa");
+  });
+
+  it("PC-25: sem o nome do cliente como subtítulo (já está no topo)", async () => {
+    entrar();
+    const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
+    const html = renderToStaticMarkup(await Inicio());
+    const cabeca = html.slice(0, html.indexOf("</header>"));
+    expect(cabeca).toContain("Início");
+    expect(cabeca).not.toContain("Clínica Fictícia");
   });
 
   it("o título é o serviço; o número fica de apoio", async () => {
@@ -145,21 +159,20 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
     const html = renderToStaticMarkup(await Inicio());
     expect(html).toMatch(/data-servico-os[^>]*>Manutenção corretiva</);
-    expect(html).toMatch(/data-servico-os[^>]*>Manutenção preventiva</);
     expect(html).toMatch(/data-servico-os[^>]*>Vazando água</);
     expect(html).toMatch(/data-numero-os[^>]*>OS-103</);
     expect(html).toMatch(/data-onde-os[^>]*><span[^>]*>Recepção</);
   });
 
-  it("Aguardando você abre o Início: orçamento válido e serviço para confirmar, na ordem", async () => {
+  it("Precisa de você abre o Início: orçamento válido e serviço para confirmar, na ordem", async () => {
     entrar();
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
     const html = renderToStaticMarkup(await Inicio());
     const ag = html.indexOf("data-aguardando-voce");
     expect(ag).toBeGreaterThan(-1);
-    expect(ag).toBeLessThan(html.indexOf("data-inicio-chamados"));
+    expect(ag).toBeLessThan(html.indexOf("data-inicio-andamento"));
     const bl = bloco(html, "data-aguardando-voce");
-    expect(bl).toContain("Aguardando você");
+    expect(bl).toContain("Precisa de você");
     // quem vê valores vê os dois orçamentos válidos (o vencido não pede mais ação)
     expect(bl).toContain("Orçamento ORC-1");
     expect(bl).toContain("Orçamento ORC-2");
@@ -189,16 +202,15 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
     const html = renderToStaticMarkup(await Inicio());
     expect(html).not.toContain("data-aguardando-voce");
-    expect(html).not.toContain("Aguardando você");
-    expect(html).toContain("data-inicio-chamados");
+    expect(html).not.toContain("Precisa de você");
+    expect(html).toContain("data-inicio-andamento");
   });
 
-  it("só 'abrir chamados' (sem ver OS): os chamados, sem o bloco das visitas", async () => {
+  it("só 'abrir chamados' (sem ver OS): os chamados, sem as visitas programadas", async () => {
     entrar({ abrirChamados: true });
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
     const html = renderToStaticMarkup(await Inicio());
     expect(html).toContain("OS-104");
-    expect(html).not.toContain("data-inicio-visitas");
     expect(html).not.toContain("OS-101");
     // PC-03: acompanha só o que abriu (a corretiva lançada pelo escritório não aparece)
     expect(html).not.toContain("OS-103");
@@ -311,11 +323,12 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     expect(html).toMatch(/data-portal-tecnico[^>]*><p[^>]*>João Silva<\/p><p[^>]*data-portal-especialidades[^>]*>Split, VRF e PMOC</);
     expect(html).not.toContain("especialista em");
 
-    // Nas listas: a visita sem horário mostra só a data; o chamado com hora marcada, data e hora
+    // No Início, o chamado com hora marcada diz quando o técnico vem, com a hora (a visita sem horário, sem hora:
+    // portal-rodada3-inicio.test.ts, quandoOTecnicoVem; aqui ela está a mais de 7 dias e fica na Agenda)
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
     const inicio = renderToStaticMarkup(await Inicio());
-    expect(inicio).toContain("Visita 22/12/2026<");
-    expect(inicio).toContain("Visita 20/12/2026 14:00");
+    expect(inicio).toContain("Técnico vem 20/12, 14:00");
+    expect(inicio).not.toContain("12:00");
     const { default: Chamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
     const lista = renderToStaticMarkup(await Chamados({}));
     // (abre na aba "Chamados em aberto": a visita sem horário é a mesma função do Início, textoDaVisita)
