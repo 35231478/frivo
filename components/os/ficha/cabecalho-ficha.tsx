@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Ban, Building2, ChevronDown, ChevronLeft, FileBarChart, FileText, Lock, MessageCircle, MoreHorizontal,
   Copy, PenLine, Pencil, Receipt, Send, SlidersHorizontal,
+  UserRound,
 } from "lucide-react";
 import { cn, LABELS_PRIORIDADE, LABELS_STATUS_OS } from "@/lib/utils";
 import { ROTULO_ESTAGIO } from "@/lib/os/status";
@@ -12,7 +13,8 @@ import type { CentralOs } from "@/lib/os/central";
 import { estadoDoAceite } from "@/lib/os/aceite";
 import { prazoEfetivo } from "@/lib/os/prazo-execucao";
 import { motivoDaTrava, situacaoDaOs } from "@/lib/edicao-contexto";
-import { entradaDaSituacao, fraseDaSituacao, trilhaMinima, type TomSituacao } from "@/lib/os/ficha/situacao";
+import { entradaDaSituacao, fraseDaSituacao, type TomSituacao } from "@/lib/os/ficha/situacao";
+import { comQuemEsta, passosDaTrilha, ROTULO_ETAPA_TRILHA, type SituacaoConferir } from "@/lib/os/conferencia";
 import { proximaAcao, type DestinoAcao, type ProximaAcao } from "@/lib/os/ficha/proxima-acao";
 import { destinoDaPendencia } from "@/lib/os/abas";
 import { useAgoraNoNavegador } from "@/lib/ui/use-agora";
@@ -77,17 +79,23 @@ export function CabecalhoFicha({ os, central, onIr, onConversa, onAtualizado, ge
     prazo: prazoOs, diaPrazo: prazoEfetivo(os) ?? null, aceite, pagamento: central.pagamento,
     verFinanceiro: pode("financeiro", "visualizar"), temFinanceiro, atividades: central.atividades,
   }), relogio === null ? null : new Date(relogio));
-  const trilha = trilhaMinima(status.exibido);
+  // A trilha (parte 5a): com a etapa "A conferir" ligada, o passo Conferida entre Concluída e Faturada
+  const conferencia: { ligada: boolean; espera: boolean; situacao: SituacaoConferir; conferentes: string[] } | null = os.conferencia ?? null;
+  const trilha = passosDaTrilha(status.exibido, !!conferencia?.ligada, conferencia?.situacao ?? "NAO_SE_APLICA");
   const passoAtual = trilha ? Math.max(0, trilha.findIndex((x) => x.estado === "atual")) : 0;
+  const etapaAtual = trilha ? (status.exibido === "FATURADA" ? "FATURADA" : trilha[passoAtual]?.etapa ?? status.exibido) : null;
+  const tituloTrilha = trilha ? trilha.map((x) => ROTULO_ETAPA_TRILHA[x.etapa]).join(" › ") : "";
 
   // A próxima ação (lib/os/ficha/proxima-acao): o momento E o que quem olha pode fazer
-  const { acao, tambem } = proximaAcao({
+  const { acao, tambem, aguardando } = proximaAcao({
     estagio: status.exibido, falta: central.falta, contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar,
     adicionaisAAvaliar: (os.servicosAdicionais ?? []).filter((s: any) => s.statusCobranca === "A_AVALIAR").length,
   }, {
     editar: podeEditar, concluir: pode("ordens", "concluir"),
     faturar: temFinanceiro && pode("financeiro", "medicoes"), cobrar: temFinanceiro && pode("financeiro", "contasReceber"),
+    conferir: pode("ordens", "conferirMateriais"),
   });
+  const comQuem = aguardando === "conferir" ? comQuemEsta(conferencia?.conferentes ?? [], "conferir") : null;
 
   const cliente = os.cliente?.nomeFantasia ?? os.cliente?.nome;
   const local = os.unidade ? [os.unidade.nome, os.unidade.cidade && `${os.unidade.cidade}/${os.unidade.estado}`].filter(Boolean).join(" — ") : null;
@@ -185,20 +193,26 @@ export function CabecalhoFicha({ os, central, onIr, onConversa, onAtualizado, ge
               {situacao.atraso && <span className="font-semibold text-atrasado-texto" data-atraso-os>{` · ${situacao.atraso}`}</span>}
             </p>
             {trilha && (
-              <span className="inline-flex items-center gap-2" data-trilha-os title="Aberta › Agendada › Em execução › Concluída › Faturada">
+              <span className="inline-flex items-center gap-2" data-trilha-os title={tituloTrilha}>
                 <span className="flex items-center gap-[3px]" aria-hidden>
                   {trilha.map((x) => (
                     <i key={x.etapa} data-etapa={x.etapa} data-estado={x.estado}
                       className={cn("block w-5 h-[5px] rounded-full", x.estado === "futuro" ? "bg-surface-border" : "bg-acento", x.estado === "atual" && "ring-2 ring-acento-claro")} />
                   ))}
                 </span>
-                <span className="text-xs text-ink-muted hidden sm:inline">{status.exibido === "FATURADA" ? "5 de 5" : `${passoAtual + 1} de 5`} · {ROTULO_ESTAGIO[status.exibido]}</span>
+                <span className="text-xs text-ink-muted hidden sm:inline">{status.exibido === "FATURADA" ? `${trilha.length} de ${trilha.length}` : `${passoAtual + 1} de ${trilha.length}`} · {etapaAtual ? ROTULO_ETAPA_TRILHA[etapaAtual] : ROTULO_ESTAGIO[status.exibido]}</span>
               </span>
             )}
           </div>
-          {(acao || tambem.length > 0) && (
+          {(acao || comQuem || tambem.length > 0) && (
             <div className="flex flex-col items-stretch sm:items-end gap-1 w-full sm:w-auto" data-proxima-acao={acao?.tipo ?? ""}>
               {acao && <BotaoDaAcao acao={acao} os={os} onIr={onIr} gerarMedicao={gerarMedicao} pedidoAceite={pedidoAceite} />}
+              {comQuem && (
+                <span className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-lg border border-surface-border bg-white px-3 py-1.5 text-sm text-ink-muted"
+                  data-com-quem-esta={aguardando ?? ""} title={conferencia?.espera ? "Faturar vem depois da conferência" : undefined}>
+                  <UserRound className="w-4 h-4 shrink-0" aria-hidden /> {comQuem}
+                </span>
+              )}
               {tambem.length > 0 && <TambemFalta itens={tambem} pedidoAceite={pedidoAceite} onIr={(p) => onIr(destinoDoTambemFalta(p))} />}
             </div>
           )}

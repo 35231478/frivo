@@ -10,6 +10,10 @@
  * (PATCH /api/ordens/[id]/materiais-campo/[linhaId]), que deixa o histórico na OS.
  *
  * Desligada em Configurações (conferir_materiais = false): a fila não lista nada e a aprovação é recusada.
+ *
+ * Ficha da OS, parte 5 (etapa A conferir, lib/os/conferencia): no modo TODAS (padrão) entram também as OS concluídas
+ * com ALGO A COBRAR (itens, material do campo, adicional a cobrar) a partir de `conferencia_desde`, com ou sem destaque.
+ * E, com "Faturar espera a conferência", Faturar e Gerar medição da OS a conferir são recusados (`respostaPortaoConferencia`).
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -18,6 +22,13 @@ import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { previstoDasOs } from "@/lib/materiais/previsto-server";
 import { destaquesDaOs, toleranciaValida, type Destaque, type ItemPrevisto } from "@/lib/materiais/regras";
 import { modoMateriais, mostraPassoMateriais } from "@/lib/tecnico/materiais-concluir";
+import { NextResponse } from "next/server";
+import { temModulo } from "@/lib/modulos/servidor";
+import { pode, permissoesDoUsuario } from "@/lib/permissoes";
+import {
+  MSG_FATURAR_ESPERA_CONFERENCIA, entraPorCobrar, etapaDaEmpresa, faturarEsperaConferencia, situacaoConferir, temAlgoACobrar,
+  type EtapaConferir,
+} from "@/lib/os/conferencia";
 
 export const POR_PAGINA_CONFERENCIA = 50;
 /** Quantas OS a fila lê de uma vez (a busca acha as outras) */
@@ -33,13 +44,32 @@ export interface ItemFila {
   conferidoEm: string | null; conferidoPor: string | null;
 }
 
-export async function configConferencia(empresaId: string) {
-  const c = await prisma.configuracao.findUnique({ where: { empresaId }, select: { conferirMateriais: true, materiaisToleranciaPct: true } });
-  return { ligada: c?.conferirMateriais ?? true, toleranciaPct: toleranciaValida(c?.materiaisToleranciaPct ?? undefined) };
+export interface ConfigConferencia extends EtapaConferir { toleranciaPct: number; desde: Date }
+export async function configConferencia(empresaId: string): Promise<ConfigConferencia> {
+  const [c, financeiro] = await Promise.all([
+    prisma.configuracao.findUnique({
+      where: { empresaId },
+      select: { conferirMateriais: true, materiaisToleranciaPct: true, conferenciaQuais: true, faturarEsperaConferencia: true, conferenciaDesde: true },
+    }),
+    temModulo(empresaId, "financeiro"),
+  ]);
+  return {
+    ...etapaDaEmpresa(c, financeiro),
+    toleranciaPct: toleranciaValida(c?.materiaisToleranciaPct ?? undefined),
+    // sem a linha de configuração (empresa que nunca salvou), a etapa começa agora: nenhuma OS antiga entra
+    desde: c?.conferenciaDesde ?? new Date(),
+  };
 }
 
+/** Algo a cobrar, no banco (o espelho de `temAlgoACobrar`): itens, material do campo não removido, adicional a cobrar */
+const ALGO_A_COBRAR: Prisma.OrdemServicoWhereInput[] = [
+  { itensOrcamento: { some: {} } },
+  { materiaisCampo: { some: { removidoEm: null } } },
+  { servicosAdicionais: { some: { statusCobranca: "COBRAR" } } },
+];
+
 /** As OS que entram na fila (o filtro do banco; o "esperado" sem material é conferido depois, com o previsto) */
-function ondeDaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, busca?: string): Prisma.OrdemServicoWhereInput {
+function ondeDaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, cfg: ConfigConferencia, busca?: string): Prisma.OrdemServicoWhereInput {
   const t = (busca ?? "").trim();
   return {
     empresaId, status: "CONCLUIDA", ...filtroOrdens(quem),
@@ -55,6 +85,8 @@ function ondeDaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, bus
           atividades: { some: { status: { not: "CANCELADA" }, OR: [{ tipoOsId: null }, { tipoOs: { OR: [{ materiaisAoConcluir: null }, { materiaisAoConcluir: { not: "NAO_USA" } }] } }] } },
           itensOrcamento: { some: { servico: { materiaisEquipamento: { some: {} } } } },
         },
+        // parte 5, modo TODAS: a concluída com algo a cobrar, a partir de quando a etapa foi ligada
+        ...(cfg.quais === "TODAS" ? [{ dataConclusao: { gte: cfg.desde }, OR: ALGO_A_COBRAR }] : []),
       ],
     }],
   };
@@ -69,7 +101,7 @@ export async function filaConferencia(
   const situacao = op.situacao ?? "pendentes";
   const pagina = Math.max(1, Math.floor(op.pagina ?? 1));
   // Os ids na ordem da fila; só a página pedida é montada (lançado, previsto e destaques)
-  const ids = await idsNaFila(empresaId, quem, situacao, op.busca);
+  const ids = await idsNaFila(empresaId, quem, situacao, cfg, op.busca);
   const inicio = (pagina - 1) * POR_PAGINA_CONFERENCIA;
   const daPagina = ids.slice(inicio, inicio + POR_PAGINA_CONFERENCIA);
   const montados = await montarItens(empresaId, daPagina, cfg.toleranciaPct);
@@ -87,29 +119,37 @@ const materialEsperado = (modos: ReturnType<typeof modoMateriais>[], temPrevisto
  * era esperado (o previsto é lido só para essas). Pendentes: as mais antigas primeiro; conferidas: as mais recentes.
  * Teto de leitura por consulta.
  */
-async function idsNaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, busca?: string, osId?: string): Promise<string[]> {
+async function idsNaFila(empresaId: string, quem: QuemVe, situacao: SituacaoFila, cfg: ConfigConferencia, busca?: string, osId?: string): Promise<string[]> {
   const ordem: Prisma.OrdemServicoOrderByWithRelationInput[] = [{ dataConclusao: situacao === "pendentes" ? "asc" : "desc" }, { id: "asc" }];
   const candidatos = await prisma.ordemServico.findMany({
-    where: { ...ondeDaFila(empresaId, quem, situacao, busca), ...(osId && { id: osId }) }, orderBy: ordem, take: LIMITE_LEITURA_FILA,
+    where: { ...ondeDaFila(empresaId, quem, situacao, cfg, busca), ...(osId && { id: osId }) }, orderBy: ordem, take: LIMITE_LEITURA_FILA,
     select: {
-      id: true,
-      _count: { select: { materiaisCampo: { where: { removidoEm: null } } } },
+      id: true, dataConclusao: true,
+      _count: { select: {
+        materiaisCampo: { where: { removidoEm: null } }, itensOrcamento: true, servicosAdicionais: { where: { statusCobranca: "COBRAR" } },
+      } },
       atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { materiaisAoConcluir: true } } } },
     },
   });
   const modosDa = (c: (typeof candidatos)[number]) => c.atividades.map((a) => modoMateriais(a.tipoOs));
-  // Só a OS sem material lançado, num tipo que usa e não Obrigatório, depende do previsto
-  const semLancado = candidatos.filter((c) => !c._count.materiaisCampo && !materialEsperado(modosDa(c), false) && materialEsperado(modosDa(c), true));
+  // parte 5: no modo TODAS, a concluída com algo a cobrar entra mesmo sem material (lib/os/conferencia)
+  const porCobrar = (c: (typeof candidatos)[number]) => entraPorCobrar({
+    concluidaEm: c.dataConclusao,
+    temACobrar: temAlgoACobrar({ itens: c._count.itensOrcamento, materiais: c._count.materiaisCampo, adicionaisACobrar: c._count.servicosAdicionais }),
+  }, cfg, cfg.desde);
+  // Só a OS sem material lançado, num tipo que usa e não Obrigatório, depende do previsto (a que já entra por ter
+  // algo a cobrar não precisa dele)
+  const semLancado = candidatos.filter((c) => !c._count.materiaisCampo && !porCobrar(c) && !materialEsperado(modosDa(c), false) && materialEsperado(modosDa(c), true));
   const previstos = semLancado.length ? await previstoDasOs(empresaId, semLancado.map((c) => c.id), { soAtendidos: true }) : new Map();
   return candidatos
-    .filter((c) => c._count.materiaisCampo > 0 || materialEsperado(modosDa(c), (previstos.get(c.id)?.itens.length ?? 0) > 0))
+    .filter((c) => c._count.materiaisCampo > 0 || porCobrar(c) || materialEsperado(modosDa(c), (previstos.get(c.id)?.itens.length ?? 0) > 0))
     .map((c) => c.id);
 }
 
 /** As OS que esperam a conferência, no escopo de quem vê (o filtro da lista de OS e o contador). `null` = fila desligada */
 export async function osPendentesConferencia(empresaId: string, quem: QuemVe): Promise<string[] | null> {
   const cfg = await configConferencia(empresaId);
-  return cfg.ligada ? idsNaFila(empresaId, quem, "pendentes") : null;
+  return cfg.ligada ? idsNaFila(empresaId, quem, "pendentes", cfg) : null;
 }
 
 export type SituacaoConferenciaOs = "pendente" | "conferida";
@@ -121,7 +161,7 @@ export async function conferenciaDaOs(empresaId: string, quem: QuemVe, osId: str
   const cfg = await configConferencia(empresaId);
   if (!cfg.ligada) return null;
   for (const situacao of ["pendentes", "conferidas"] as const) {
-    const [id] = await idsNaFila(empresaId, quem, situacao, undefined, osId);
+    const [id] = await idsNaFila(empresaId, quem, situacao, cfg, undefined, osId);
     if (!id) continue;
     const item = (await montarItens(empresaId, [id], cfg.toleranciaPct)).get(id);
     return item ? { situacao: situacao === "pendentes" ? "pendente" : "conferida", item } : null;
@@ -129,7 +169,7 @@ export async function conferenciaDaOs(empresaId: string, quem: QuemVe, osId: str
   return null;
 }
 
-/** Monta os itens; OS sem material e sem material esperado fica de fora do mapa */
+/** Monta os itens das OS que já passaram pela regra da fila (`idsNaFila`) */
 async function montarItens(empresaId: string, osIds: string[], toleranciaPct: number): Promise<Map<string, ItemFila>> {
   const saida = new Map<string, ItemFila>();
   if (!osIds.length) return saida;
@@ -164,8 +204,6 @@ async function montarItens(empresaId: string, osIds: string[], toleranciaPct: nu
     const modos = o.atividades.map((a) => modoMateriais(a.tipoOs));
     const tipoUsa = modos.some(mostraPassoMateriais);
     const previstosOs = previstos.get(o.id)?.itens ?? [];
-    // Sem material: só entra quando era esperado (tipo Obrigatório, ou previsto pelo material do serviço)
-    if (!lancadas.length && !materialEsperado(modos, previstosOs.length > 0)) continue;
     const lancados: LinhaLancada[] = lancadas.map((m) => ({
       id: m.id, produtoId: m.produtoId, descricao: m.descricao, unidade: m.unidade, quantidade: arred(Number(m.quantidade)),
       tecnico: m.criadoPorId ? nome.get(m.criadoPorId) ?? null : null, corrigido: !!m.corrigidoEm,
@@ -212,4 +250,35 @@ export async function aprovarConferencia(empresaId: string, quem: QuemVe & { id:
     await tx.osHistorico.createMany({ data: alvo.map((ordemServicoId) => ({ ordemServicoId, usuarioId: quem.id, acao: ACAO_MATERIAIS_CONFERIDOS, detalhes: "Conferência dos materiais do campo aprovada" })) });
     return { conferidas: alvo.length };
   });
+}
+
+/**
+ * Parte 5 — o PORTÃO da conferência para Faturar e Gerar medição da OS (o mesmo molde do portão da prestação de
+ * contas, lib/estoque/devolucao-server). Com a etapa ligada e "Faturar espera a conferência", a OS que está na fila e
+ * ainda não foi conferida é recusada (422) — se foi concluída a partir de `conferencia_desde`. `null` = segue. A medição do contrato montada na tela de medições não
+ * passa por aqui, como no portão da prestação.
+ */
+export async function respostaPortaoConferencia(empresaId: string, quem: QuemVe, osId: string) {
+  const cfg = await configConferencia(empresaId);
+  if (!cfg.ligada || !cfg.faturarEspera) return null;
+  const daOs = await conferenciaDaOs(empresaId, quem, osId);
+  if (!faturarEsperaConferencia(cfg, situacaoConferir(daOs?.situacao), daOs?.item.concluidaEm, cfg.desde)) return null;
+  return NextResponse.json({ erro: MSG_FATURAR_ESPERA_CONFERENCIA, conferencia: "A_CONFERIR" }, { status: 422 });
+}
+
+/**
+ * Parte 5a: QUEM CONFERE nesta empresa (o selo "Com … para conferir" da OS, para quem não confere). Conta quem tem
+ * "Conferir materiais" pelo perfil; o administrador master pode tudo, mas só entra quando ninguém mais tem a permissão
+ * (senão o selo diria sempre "o administrativo"). Usuários ativos, em ordem de nome.
+ */
+export async function conferentesDaEmpresa(empresaId: string): Promise<string[]> {
+  const usuarios = await prisma.usuario.findMany({
+    where: { empresaId, ativo: true },
+    select: { nome: true, role: true, perfilAcesso: { select: { ativo: true, permissoes: true } } },
+    orderBy: { nome: "asc" },
+  });
+  const pelaPermissao = usuarios.filter((u) => u.role !== "ADMIN" && u.role !== "SUPER_ADMIN"
+    && pode(permissoesDoUsuario(u), "ordens", "conferirMateriais", u.role));
+  const lista = pelaPermissao.length ? pelaPermissao : usuarios.filter((u) => u.role === "ADMIN");
+  return lista.map((u) => u.nome);
 }

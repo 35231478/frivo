@@ -78,6 +78,8 @@ export function ConferenciaMateriaisOs({ osId, versao = 0, onAprovada }: { osId:
           ? <>Previsto: {i.previstos.map((p) => `${p.nome} ${formatarQtd(p.quantidade)} ${p.unidade}`).join(" · ")}</>
           : "Sem material previsto no serviço."}
         {i.lancados.length === 0 && " Nenhum material lançado em campo."}
+        {/* Parte 5a: a OS sem material também passa pela conferência quando tem algo a cobrar */}
+        {i.lancados.length === 0 && i.previstos.length === 0 && " Confira os valores da OS antes de faturar."}
       </p>
     </section>
   );
