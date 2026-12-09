@@ -96,7 +96,7 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     await os("osCorr", "OS-103", { previsaoConclusao: daqui(2), descricao: "Troca de capacitor" });
     await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: "osCorr", titulo: "Corretiva", tipoOsId: "toCorr" } });
     // Chamado aberto pelo cliente no portal, ainda sem atividade: o título é o tipo do problema
-    await os("osPortal", "OS-104", { origem: "PORTAL_CLIENTE", status: "AGUARDANDO_ATENDIMENTO", previsaoConclusao: null, descricao: "[Vazando água] Split da recepção", tipoProblemaId: "tp1" });
+    await os("osPortal", "OS-104", { origem: "PORTAL_CLIENTE", status: "AGUARDANDO_ATENDIMENTO", previsaoConclusao: null, descricao: "[Vazando água] Split da recepção", tipoProblemaId: "tp1", contatoOrigemId: "ct1" });
     // Concluída à espera da confirmação do cliente
     await os("osConc", "OS-105", { status: "CONCLUIDA", dataConclusao: daqui(-1), descricao: "Limpeza" });
     await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: "osConc", titulo: "Corretiva", tipoOsId: "toCorr", status: "CONCLUIDA" } });
@@ -200,6 +200,31 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     expect(html).toContain("OS-104");
     expect(html).not.toContain("data-inicio-visitas");
     expect(html).not.toContain("OS-101");
+    // PC-03: acompanha só o que abriu (a corretiva lançada pelo escritório não aparece)
+    expect(html).not.toContain("OS-103");
+  });
+
+  it("PC-03: só 'abrir chamados' vê os chamados que ELE abriu: lista, detalhe e Início (o de outro contato não abre)", async () => {
+    const { default: Chamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
+    const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
+    // Na aba Todos (?aba=todos), para a conta valer para chamados e visitas
+    const todosOs = { searchParams: Promise.resolve({ aba: "todos" }) };
+    entrar({ abrirChamados: true }, "ct1");
+    const minha = renderToStaticMarkup(await Chamados(todosOs));
+    expect(minha).toContain("OS-104");
+    for (const n of ["OS-101", "OS-102", "OS-103", "OS-105"]) expect(minha).not.toContain(n);
+    expect(await detalhe("osPortal")).toContain("Split da recepção");
+    await expect(detalhe("osCorr")).rejects.toThrow();
+
+    entrar({ abrirChamados: true }, "ct2");
+    expect(renderToStaticMarkup(await Chamados({ searchParams: Promise.resolve({ aba: "todos" }) }))).not.toContain("OS-104");
+    expect(renderToStaticMarkup(await Inicio())).not.toContain("OS-104");
+    await expect(detalhe("osPortal")).rejects.toThrow();
+
+    // Com 'ver OS', todas as do cliente
+    entrar(undefined, "ct2");
+    const todas = renderToStaticMarkup(await Chamados({ searchParams: Promise.resolve({ aba: "todos" }) }));
+    for (const n of ["OS-101", "OS-103", "OS-104"]) expect(todas).toContain(n);
   });
 
   // ── PR 2: a linha do tempo do chamado ──
@@ -292,7 +317,7 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     expect(inicio).toContain("Visita 22/12/2026<");
     expect(inicio).toContain("Visita 20/12/2026 14:00");
     const { default: Chamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
-    const lista = renderToStaticMarkup(await Chamados());
+    const lista = renderToStaticMarkup(await Chamados({}));
     // (abre na aba "Chamados em aberto": a visita sem horário é a mesma função do Início, textoDaVisita)
     expect(lista).toMatch(/data-visita-os[^>]*>20\/12\/2026 14:00</);
     expect(lista).not.toContain("12:00");
@@ -311,7 +336,7 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
   it("Chamados: as abas separam chamado e visita programada", async () => {
     entrar();
     const { default: Chamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
-    const html = renderToStaticMarkup(await Chamados());
+    const html = renderToStaticMarkup(await Chamados({}));
     expect(html).toContain("Chamados em aberto");
     expect(html).toContain("Visitas programadas");
     expect(html).toContain("OS-103");

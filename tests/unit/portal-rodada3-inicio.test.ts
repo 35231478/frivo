@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estadoParaOCliente, itensAguardando, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, temHoraMarcada, visitaDaOs, type DadosAguardando } from "@/lib/portal/inicio";
+import { descricaoParaOCliente, estadoParaOCliente, itensAguardando, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, temHoraMarcada, visitaDaOs, type DadosAguardando } from "@/lib/portal/inicio";
 import { dataDaLinha } from "@/components/portal/linha-os-portal";
 
 const os = (o: Partial<Parameters<typeof naturezaDaOs>[0]>) => ({ origem: "MANUAL", periodoRecorrencia: null, temExecucaoPmoc: false, tipoOsIds: [], ...o });
@@ -131,5 +131,14 @@ describe("Aguardando você", () => {
     });
     const textos = itens.flatMap((i) => [i.principal, ...i.apoio, i.acao ?? ""]);
     for (const t of textos) expect(t).not.toMatch(/[·—–]/);
+  });
+});
+
+describe("PC-08: a descrição como o cliente escreveu", () => {
+  it("tira o prefixo do tipo do problema (o tipo já está no título); outro colchete fica", () => {
+    expect(descricaoParaOCliente("[Vazando água] Split da recepção", "Vazando água")).toBe("Split da recepção");
+    expect(descricaoParaOCliente("[Vazando água] Split da recepção", null)).toBe("[Vazando água] Split da recepção");
+    expect(descricaoParaOCliente("[Outro] Texto", "Vazando água")).toBe("[Outro] Texto");
+    expect(descricaoParaOCliente("Sem prefixo", "Vazando água")).toBe("Sem prefixo");
   });
 });

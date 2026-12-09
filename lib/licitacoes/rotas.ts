@@ -6,6 +6,8 @@ import { NextResponse } from "next/server";
 import { validarArquivoUpload, type ArquivoValidado } from "@/lib/anexos-server";
 import { MSG_TIPO_ARQUIVO_EDITAL, TAMANHO_MAX_ARQUIVO_EDITAL, TIPOS_ARQUIVO_EDITAL } from "@/lib/licitacoes/regras";
 import { ErroLicitacao } from "@/lib/licitacoes/servidor";
+import { pode, type Permissoes } from "@/lib/permissoes";
+import { temModulo } from "@/lib/modulos/servidor";
 
 const SEM_CACHE = { "Cache-Control": "private, no-store" };
 
@@ -31,4 +33,9 @@ export async function editalDoForm(form: FormData, campo = "arquivo"): Promise<A
   const v = await validarArquivoUpload(f, { tipos: TIPOS_ARQUIVO_EDITAL, tamanhoMax: TAMANHO_MAX_ARQUIVO_EDITAL, mensagemTipo: MSG_TIPO_ARQUIVO_EDITAL });
   if (!v.ok) throw new ErroLicitacao(v.erro, 400, { [campo]: v.erro });
   return v.arquivo;
+}
+
+/** Os documentos da empresa entram nas datas só com o módulo ligado e a permissão de vê-los (a ponte entre os dois) */
+export async function veDocumentos(u: { empresaId: string; permissoes: unknown; role?: string | null }): Promise<boolean> {
+  return pode(u.permissoes as Permissoes, "documentosEmpresa", "visualizar", u.role ?? undefined) && temModulo(u.empresaId, "documentosEmpresa");
 }

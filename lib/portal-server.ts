@@ -19,15 +19,23 @@ export function exigePermissao(sessao: PortalSession, chave: string): boolean {
   return !!sessao.user.permissoes?.[chave];
 }
 
-/** Chamados e agenda do portal: exigem `verOS` (ou `abrirChamados`, para acompanhar o que o próprio contato abre). */
 /**
  * F5: o cliente só vê COBRANÇAS reais (faturadas). PREVISTO é previsão interna do
  * contrato — mostrá-la virava "12 boletos vencidos" no portal.
  */
 export const STATUS_CONTA_PORTAL = ["A_RECEBER", "ATRASADO"] as const;
 
+/** Chamados e agenda do portal: exigem `verOS` (ou `abrirChamados`, para acompanhar o que o próprio contato abre). */
 export function podeVerChamados(sessao: PortalSession): boolean {
   return exigePermissao(sessao, "verOS") || exigePermissao(sessao, "abrirChamados");
+}
+
+/**
+ * PC-03: quais OS do cliente o contato acompanha. Com `verOS`, todas; só com `abrirChamados`, as que ele mesmo abriu
+ * (o chamado guarda quem abriu em `contatoOrigemId`). Vale na lista, no detalhe, no Início e no equipamento.
+ */
+export function escopoDasOs(user: { id: string; permissoes?: Record<string, boolean> | null }): { contatoOrigemId?: string } {
+  return user.permissoes?.verOS ? {} : { contatoOrigemId: user.id };
 }
 
 /** Uma leitura por requisição: o layout e a página pedem a mesma marca (`cache`) */

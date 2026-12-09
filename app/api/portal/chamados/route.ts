@@ -8,7 +8,7 @@ import { MSG_TROCA_PENDENTE_PORTAL } from "@/lib/portal/senha-provisoria";
 import { chamadoPortalSchema } from "@/lib/validations";
 import { validarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
-import { conferirBloqueio, ipDaRequisicao, registrarTentativa } from "@/lib/acesso/limite";
+import { conferirBloqueio, registrarTentativa } from "@/lib/acesso/limite";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { criarComArquivo, prepararAnexos } from "@/lib/arquivos/servidor";
 import { ACAO_EMERGENCIA, MSG_GATE, gateDoChamado, rotuloDaOs } from "@/lib/os/aceite";
@@ -34,13 +34,13 @@ export async function POST(req: NextRequest) {
   const { clienteId, empresaId } = sessao.user;
   const contatoId = sessao.user.id;
 
-  // Limite por contato e por IP: chamado legítimo sobra, flood para
-  const alvos = { usuarioId: contatoId, ip: ipDaRequisicao(req.headers) };
+  // Limite por contato (PC-04): quem abre aqui já entrou com a própria senha, então o limite é da pessoa. Por IP ele
+  // travava o escritório inteiro do cliente (todos saem pelo mesmo IP). Só o chamado aceito conta (registrado adiante).
+  const alvos = { usuarioId: contatoId };
   const bloqueio = await conferirBloqueio("CHAMADO_PUBLICO", alvos);
   if (bloqueio.bloqueado) {
-    return NextResponse.json({ erro: `Muitos chamados em sequência. Tente de novo em ${bloqueio.minutos} min.` }, { status: 429 });
+    return NextResponse.json({ erro: `Muitos chamados abertos na última hora. Tente de novo em ${bloqueio.minutos} min ou ligue para a empresa.` }, { status: 429 });
   }
-  await registrarTentativa("CHAMADO_PUBLICO", alvos);
 
   const parsed = chamadoPortalSchema.safeParse(await req.json());
   if (!parsed.success) {
@@ -57,14 +57,19 @@ export async function POST(req: NextRequest) {
   const gate = gateDoChamado({ obrigatorio, pendentes: pendentes.length, emergencia: d.emergencia });
   if (gate === "BLOQUEADO") return NextResponse.json({ erro: MSG_GATE, pendentes: pendentes.length }, { status: 409 });
 
-  // Validações de tenant: unidade/equipamento precisam ser do próprio cliente
-  if (d.unidadeId) {
-    const u = await prisma.unidade.findFirst({ where: { id: d.unidadeId, clienteId, empresaId }, select: { id: true } });
-    if (!u) return erroNoCampo("unidadeId", "Unidade inválida");
+  // Validações de tenant: local/equipamento precisam ser do próprio cliente
+  let unidadeId = d.unidadeId || null;
+  if (unidadeId) {
+    const u = await prisma.unidade.findFirst({ where: { id: unidadeId, clienteId, empresaId }, select: { id: true } });
+    if (!u) return erroNoCampo("unidadeId", "Local inválido.");
   }
   if (d.equipamentoId) {
-    const e = await prisma.equipamento.findFirst({ where: { id: d.equipamentoId, empresaId, unidade: { clienteId } }, select: { id: true, unidadeId: true } });
-    if (!e) return erroNoCampo("equipamentoId", "Equipamento inválido");
+    const e = await prisma.equipamento.findFirst({ where: { id: d.equipamentoId, empresaId, ativo: true, unidade: { clienteId } }, select: { id: true, unidadeId: true } });
+    if (!e) return erroNoCampo("equipamentoId", "Equipamento inválido.");
+    // PC-01/PC-02: o local do chamado é o do equipamento. Escolheu só o equipamento, o local vem dele; local e
+    // equipamento de lugares diferentes é recusado no campo (a OS não pode apontar dois locais).
+    if (unidadeId && unidadeId !== e.unidadeId) return erroNoCampo("equipamentoId", "Este equipamento é de outro local.");
+    unidadeId = e.unidadeId;
   }
 
   // Fotos chegam como data URL do navegador do cliente: só imagens, conferidas pelo conteúdo
@@ -98,6 +103,8 @@ export async function POST(req: NextRequest) {
     : null;
 
   const descricao = (nomeTipo ? `[${nomeTipo}] ` : "") + d.descricao;
+  // Só o chamado que passou nas validações conta no limite (erro de digitação não gasta a vez de ninguém)
+  await registrarTentativa("CHAMADO_PUBLICO", alvos);
 
   // OS e chamado numerados pelo contador da empresa (sob trava, na mesma transação do INSERT):
   // nunca "total + 1", que repetia número depois de uma exclusão
@@ -112,7 +119,7 @@ export async function POST(req: NextRequest) {
       numero,
       chamadoNumero,
       clienteId,
-      unidadeId: d.unidadeId || null,
+      unidadeId,
       equipamentoId: d.equipamentoId || null,
       contatoOrigemId: contatoId,
       criadoPorId: gestor.id,

@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ClipboardList, FileText, Headset, MessageSquareWarning } from "lucide-react";
 import { equipamentosQuePrecisamDeAtencao, reclamacaoNoPortal } from "@/lib/ocorrencias/portal-server";
 import { AtencaoPortal } from "@/components/portal/atencao-portal";
-import { requirePortalSession, exigePermissao, podeVerChamados } from "@/lib/portal-server";
+import { requirePortalSession, exigePermissao, podeVerChamados, escopoDasOs } from "@/lib/portal-server";
 import { equipamentoDoPortal } from "@/lib/portal/equipamentos-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { PortalDados, PortalSecao, PortalTitulo, PortalVazio, diaBR } from "@/components/portal/portal-ui";
@@ -34,7 +34,7 @@ export default async function PortalEquipamento({ params }: { params: Promise<{ 
   const sessao = await requirePortalSession();
   if (!exigePermissao(sessao, "verEquipamentos")) return <SemAcesso />;
   const { id } = await params;
-  const d = await equipamentoDoPortal(sessao.user, id, { verAtendimentos: podeVerChamados(sessao), verOcorrencias: exigePermissao(sessao, "verDocumentos") });
+  const d = await equipamentoDoPortal(sessao.user, id, { verAtendimentos: podeVerChamados(sessao), verOcorrencias: exigePermissao(sessao, "verDocumentos"), escopo: escopoDasOs(sessao.user) });
   if (!d) notFound();
   const e = d.equipamento;
   const abrir = exigePermissao(sessao, "abrirChamados");
