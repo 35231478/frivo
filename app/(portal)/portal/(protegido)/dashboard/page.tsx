@@ -3,7 +3,6 @@ import Link from "next/link";
 import { partesSemRepetir } from "@/lib/publico/local";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, getPortalBranding, STATUS_CONTA_PORTAL, escopoDasOs } from "@/lib/portal-server";
-import { formatarData, nomeMes } from "@/lib/utils";
 import { CalendarDays, Headset } from "lucide-react";
 import { acessoPedidoNoPortal, pendentesDoCliente } from "@/lib/pedido-cliente/portal-server";
 import { chaveDiaBR, chaveDiaCivil, diaCivilPassou, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
@@ -11,21 +10,20 @@ import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { pendenciasDoCliente } from "@/lib/os/aceite-server";
 import { caminhoPublicoAceite } from "@/lib/os/aceite";
 import { podeResponder } from "@/lib/orcamentos/ciclo";
-import { planosDoPortal, LABEL_SITUACAO_PORTAL } from "@/lib/pmoc-portal-server";
+import { planosDoPortal } from "@/lib/pmoc-portal-server";
 import { equipamentosDoPortal } from "@/lib/portal/equipamentos-server";
-import { emAndamento, itensAguardando, quandoOTecnicoVem } from "@/lib/portal/inicio";
-import { semTravessao } from "@/lib/tecnico/linha-os";
-import { osDoPortal, SELECT_OS_PORTAL, tiposDeVisitaProgramada } from "@/lib/portal/inicio-server";
-import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
+import { emAndamento, itensAguardando, pmocNumaLinha, quandoOTecnicoVem } from "@/lib/portal/inicio";
+import { osDoPortal, SELECT_OS_PORTAL, tiposDeVisitaProgramada, ultimaVisitaDoCliente } from "@/lib/portal/inicio-server";
+import { diaBR, PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
 import { AguardandoVoce } from "@/components/portal/aguardando-voce";
 import { LinhaOsPortal } from "@/components/portal/linha-os-portal";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
-import { ResumoPmoc, Situacao } from "@/components/portal/equipamentos-portal";
-import { resumoDoPmoc } from "@/lib/portal/conformidade";
+import { Situacao } from "@/components/portal/equipamentos-portal";
 import { hojeISO } from "@/lib/pmoc";
 import { modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-server";
 import { equipamentosQuePrecisamDeAtencao } from "@/lib/ocorrencias/portal-server";
 import { AtencaoPortal } from "@/components/portal/atencao-portal";
+import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
 
 export const metadata: Metadata = { title: "Portal — Início" };
 export const dynamic = "force-dynamic";
@@ -40,12 +38,19 @@ const LIMITE_LISTA_ANDAMENTO = 8;
  *  1. "Precisa de você": orçamento para aprovar, fatura, serviço concluído para confirmar, pedido de compra;
  *  2. "Em andamento": os chamados abertos e as visitas programadas dos próximos dias numa lista só, na ordem de
  *     quando o técnico vem, com a resposta em palavras (o resto da programação fica na Agenda: PC-18);
- *  3. documentos e PMOC, e os equipamentos que pedem atenção.
+ *  3. lado a lado, "Última visita" (com o relatório) e o PMOC numa linha; abaixo, os equipamentos que pedem atenção.
  * Bloco vazio não aparece. Cada bloco só aparece com a permissão do contato (e o módulo ligado).
+ * Com dois locais ou mais, o filtro "Todos os locais" (o mesmo de Documentos e Agenda) vale para o que é de um local:
+ * Em andamento, Última visita, PMOC e equipamentos. "Precisa de você" mostra sempre tudo: o que pede a pessoa não
+ * fica escondido atrás de um filtro (e fatura e contrato não são de um local só).
  */
-export default async function PortalDashboard() {
+export default async function PortalDashboard(props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const { user } = await requirePortalSession();
   const { clienteId, empresaId } = user;
+  // O filtro de local: só um local ativo do próprio cliente vale; outro valor na URL é ignorado (PC-19)
+  const locais = await prisma.unidade.findMany({ where: { empresaId, clienteId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } });
+  const pedidoLocal = (await props?.searchParams)?.local;
+  const local = typeof pedidoLocal === "string" && locais.some((l) => l.id === pedidoLocal) ? pedidoLocal : undefined;
   // Loja de Módulos: a permissão que depende de um módulo desligado (Financeiro, Equipamentos) vale false aqui
   const modulos = await modulosDoPortal(empresaId);
   const permissoes = permissoesComModulos(user.permissoes, modulos);
@@ -56,9 +61,10 @@ export default async function PortalDashboard() {
   // OS só para quem tem verOS (ou abrirChamados, que acompanha o que abre); as visitas programadas, só com verOS
   const verChamados = !!(permissoes.verOS || permissoes.abrirChamados);
 
-  const [abertas, tiposDeVisita, medicoesPend, boletos, contratosVencendo, orcamentos, relatorios, planos, equipamentos, precisamAtencao] = await Promise.all([
+  const escopo = escopoDasOs({ id: user.id, permissoes });
+  const [abertas, tiposDeVisita, medicoesPend, boletos, contratosVencendo, orcamentos, ultima, todosOsPlanos, todosOsEquipamentos, precisamAtencao] = await Promise.all([
     verChamados ? prisma.ordemServico.findMany({
-      where: { empresaId, clienteId, status: { in: [...ABERTOS] }, ...escopoDasOs({ id: user.id, permissoes }) }, select: SELECT_OS_PORTAL, orderBy: { criadoEm: "desc" }, take: 500,
+      where: { empresaId, clienteId, unidadeId: local, status: { in: [...ABERTOS] }, ...escopo }, select: SELECT_OS_PORTAL, orderBy: { criadoEm: "desc" }, take: 500,
     }) : Promise.resolve([]),
     verChamados ? tiposDeVisitaProgramada(empresaId) : Promise.resolve(new Set<string>()),
     permissoes.verFinanceiro ? prisma.medicao.findMany({ where: { empresaId, clienteId, status: "AGUARDANDO_APROVACAO" }, select: { id: true, mes: true, ano: true, valorLiquido: true } }) : Promise.resolve([]),
@@ -73,14 +79,12 @@ export default async function PortalDashboard() {
       select: { id: true, codigo: true, nome: true, tipo: true, status: true, totalGeral: true, validadeEm: true, tokenPublico: true },
       orderBy: { criadoEm: "asc" }, take: 20,
     }) : Promise.resolve([]),
-    permissoes.verDocumentos ? prisma.relatorioOs.findMany({
-      where: { empresaId, ordemServico: { clienteId }, escopo: { in: ["GERAL", "MEDICAO_COMPLETA"] } },
-      select: { id: true, numero: true, tipo: true, mesReferencia: true, anoReferencia: true, tokenPublico: true, criadoEm: true }, orderBy: { criadoEm: "desc" }, take: 3,
-    }) : Promise.resolve([]),
+    // Painel (#607): a última OS concluída, com o técnico e o relatório (o mesmo escopo das OS acima)
+    verChamados ? ultimaVisitaDoCliente({ empresaId, clienteId, unidadeId: local, escopo }) : Promise.resolve(null),
     permissoes.verDocumentos && modulos.pmoc ? planosDoPortal(empresaId, clienteId, { verOS: false }) : Promise.resolve([]),
     permissoes.verEquipamentos ? equipamentosDoPortal({ empresaId, clienteId }) : Promise.resolve(null),
     // A34: os parados e em atenção ainda abertos (Configurações › Ocorrências › Portal do cliente)
-    permissoes.verEquipamentos ? equipamentosQuePrecisamDeAtencao({ empresaId, clienteId }) : Promise.resolve([]),
+    permissoes.verEquipamentos ? equipamentosQuePrecisamDeAtencao({ empresaId, clienteId, unidadeId: local }) : Promise.resolve([]),
   ]);
 
   // Serviços concluídos à espera da confirmação do cliente (quem vê as OS ou abre chamados)
@@ -111,14 +115,17 @@ export default async function PortalDashboard() {
   const hojeChave = chaveDiaBR(agora);
   const andamento = emAndamento(abertas.map((o) => osDoPortal(o, tiposDeVisita, agora)), hojeChave, !!permissoes.verOS);
 
-  // Rodada 3 (PR 3): a conformidade do PMOC ("PMOC em dia 8 de 16", a próxima preventiva) e o que pede atenção
+  // ── 3. PMOC numa linha (os planos e os equipamentos do local escolhido) e os equipamentos que pedem atenção ──
+  const planos = local ? todosOsPlanos.filter((p) => p.unidadeId === local) : todosOsPlanos;
+  const equipamentos = todosOsEquipamentos && local ? todosOsEquipamentos.filter((e) => e.localId === local) : todosOsEquipamentos;
+  const pmoc = modulos.pmoc ? pmocNumaLinha({ planos, equipamentos }) : null;
+  const destinoPmoc = pmoc?.destino === "equipamentos" && permissoes.verEquipamentos ? "/portal/equipamentos" : permissoes.verDocumentos ? "/portal/documentos" : "/portal/equipamentos";
   const atencao = equipamentos ? equipamentos.filter((e) => e.situacao === "A_AGENDAR" || e.situacao === "REAGENDADA" || e.situacao === "OCORRENCIA") : [];
-  const comPmoc = equipamentos ? resumoDoPmoc(equipamentos).total > 0 : false;
-  const blocoEquipamentos = comPmoc || atencao.length > 0;
   const hojeBR = hojeISO();
   const verTodos = (href: string, rotulo: string) => <Link href={href} className="text-acento hover:underline font-medium">{rotulo}</Link>;
-  const temDocumentos = planos.length > 0 || relatorios.length > 0;
-  const nada = !aguardando.length && !andamento.length && !temDocumentos && !blocoEquipamentos && !precisamAtencao.length;
+  const nada = !aguardando.length && !andamento.length && !ultima && !pmoc && !atencao.length && !precisamAtencao.length;
+  // Com o filtro ligado, o chamado já abre com o local escolhido
+  const novoChamado = local ? `/portal/chamados/novo?local=${local}` : "/portal/chamados/novo";
 
   return (
     <div className="space-y-6">
@@ -126,11 +133,16 @@ export default async function PortalDashboard() {
         titulo="Início"
         // PC-25: o nome do cliente já está no topo; aqui só a frase de boas-vindas que a empresa escreveu
         descricao={branding.boasVindas || undefined}
-        acoes={permissoes.abrirChamados ? <Link href="/portal/chamados/novo" className="btn-primary hidden sm:inline-flex" data-abrir-chamado-inicio><Headset className="w-4 h-4" aria-hidden /> Abrir chamado</Link> : undefined}
+        acoes={(locais.length > 1 || permissoes.abrirChamados) ? (
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            <FiltroLocalPortal locais={locais} valor={local ?? ""} />
+            {permissoes.abrirChamados && <Link href={novoChamado} className="btn-primary hidden sm:inline-flex" data-abrir-chamado-inicio><Headset className="w-4 h-4" aria-hidden /> Abrir chamado</Link>}
+          </div>
+        ) : undefined}
       />
       {/* No celular, a ação principal ocupa a largura toda, logo abaixo do título (direção A, #607) */}
       {permissoes.abrirChamados && (
-        <Link href="/portal/chamados/novo" className="btn-primary w-full justify-center min-h-[48px] sm:hidden" data-abrir-chamado-inicio-celular>
+        <Link href={novoChamado} className="btn-primary w-full justify-center min-h-[48px] sm:hidden" data-abrir-chamado-inicio-celular>
           <Headset className="w-4 h-4" aria-hidden /> Abrir chamado
         </Link>
       )}
@@ -152,36 +164,46 @@ export default async function PortalDashboard() {
         </PortalSecao>
       )}
 
-      {(temDocumentos || blocoEquipamentos) && (
+      {(ultima || pmoc) && (
         <div className="grid gap-6 lg:grid-cols-2 items-start">
-          {temDocumentos && (
-            <PortalSecao titulo="Documentos e PMOC" corpo="lista" acao={verTodos("/portal/documentos", "Documentos")} data-inicio-documentos>
-              {planos.slice(0, 2).map((p) => (
-                <PortalLinha key={p.id} href="/portal/documentos" principal={semTravessao(p.nome)}
-                  apoio={<span className="flex flex-wrap gap-x-3"><span>{p.unidadeNome}</span><span>Validade {formatarData(p.dataExpiracao)}</span></span>}
-                  direita={<PontoEstado tom={p.situacao === "VIGENTE" ? "concluida" : "a-fazer"} rotulo={LABEL_SITUACAO_PORTAL[p.situacao]} className="text-xs" />} />
-              ))}
-              {relatorios.map((r) => (
-                <PortalLinha key={r.id} href={`/relatorio/os/${r.tokenPublico}`} externo
-                  principal={r.tipo === "MEDICAO" ? `Fatura de ${nomeMes(r.mesReferencia)}/${r.anoReferencia}` : `Relatório ${r.numero}`}
-                  direita={<span className="text-xs text-ink-muted tabular-nums">{formatarData(r.criadoEm)}</span>} />
-              ))}
+          {ultima && (
+            <PortalSecao titulo="Última visita" corpo="lista" acao={permissoes.verOS ? verTodos("/portal/agenda", "Agenda") : verTodos("/portal/chamados", "Chamados")} data-inicio-ultima-visita>
+              <PortalLinha
+                principal={<Link href={`/portal/chamados/${ultima.id}`} className="hover:text-acento">{ultima.servico ?? ultima.numero}</Link>}
+                apoio={
+                  <span className="flex flex-wrap gap-x-3">
+                    {ultima.local && !local && <span>{ultima.local}</span>}
+                    <span className="tabular-nums">{diaBR(ultima.dia).slice(0, 5)}</span>
+                    {ultima.tecnicos && <span data-ultima-visita-tecnicos>{ultima.tecnicos}</span>}
+                  </span>
+                }
+                direita={ultima.relatorio ? (
+                  <a href={`/relatorio/os/${ultima.relatorio}`} target="_blank" rel="noopener noreferrer" className="font-medium text-acento hover:underline" data-ultima-visita-relatorio>Relatório</a>
+                ) : undefined} />
             </PortalSecao>
           )}
-          {equipamentos && blocoEquipamentos && (
-            <PortalSecao titulo="Equipamentos" apoio={equipamentos.length} corpo="lista" acao={verTodos("/portal/equipamentos", "Equipamentos")} data-inicio-equipamentos>
-              {comPmoc && <div className="px-5 py-3.5"><ResumoPmoc equipamentos={equipamentos} /></div>}
-              {atencao.slice(0, 4).map((e) => (
-                <PortalLinha key={e.id} href={`/portal/equipamentos/${e.id}`} principal={e.nome}
-                  apoio={<>
-                    <span className="flex flex-wrap gap-x-3">{partesSemRepetir([e.local, e.setor]).map((t) => <span key={t}>{t}</span>)}</span>
-                    {/* a situação embaixo do nome (no celular, à direita ela espremia o nome) */}
-                    <span className="mt-1.5 block"><Situacao e={e} hoje={hojeBR} tamanho="sm" /></span>
-                  </>} />
-              ))}
+          {pmoc && (
+            <PortalSecao titulo="PMOC" corpo="lista" acao={verTodos(destinoPmoc, destinoPmoc === "/portal/equipamentos" ? "Equipamentos" : "Documentos")} data-inicio-pmoc>
+              <PortalLinha href={destinoPmoc}
+                principal={<PontoEstado tom={pmoc.tom} rotulo={pmoc.principal} />}
+                apoio={pmoc.apoio.length ? <span className="flex flex-wrap gap-x-3">{pmoc.apoio.map((t) => <span key={t}>{t}</span>)}</span> : undefined}
+                data-pmoc-linha={pmoc.tom} />
             </PortalSecao>
           )}
         </div>
+      )}
+
+      {equipamentos && atencao.length > 0 && (
+        <PortalSecao titulo="Equipamentos" apoio={atencao.length} corpo="lista" acao={verTodos("/portal/equipamentos", "Equipamentos")} data-inicio-equipamentos>
+          {atencao.slice(0, 4).map((e) => (
+            <PortalLinha key={e.id} href={`/portal/equipamentos/${e.id}`} principal={e.nome}
+              apoio={<>
+                <span className="flex flex-wrap gap-x-3">{partesSemRepetir([local ? null : e.local, e.setor]).map((t) => <span key={t}>{t}</span>)}</span>
+                {/* a situação embaixo do nome (no celular, à direita ela espremia o nome) */}
+                <span className="mt-1.5 block"><Situacao e={e} hoje={hojeBR} tamanho="sm" /></span>
+              </>} />
+          ))}
+        </PortalSecao>
       )}
     </div>
   );

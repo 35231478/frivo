@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { JANELA_VISITAS_DIAS, descricaoParaOCliente, emAndamento, estadoParaOCliente, itensAguardando, quandoOTecnicoVem, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, temHoraMarcada, visitaDaOs, type DadosAguardando } from "@/lib/portal/inicio";
+import { JANELA_VISITAS_DIAS, descricaoParaOCliente, emAndamento, pmocNumaLinha, estadoParaOCliente, itensAguardando, quandoOTecnicoVem, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, temHoraMarcada, visitaDaOs, type DadosAguardando } from "@/lib/portal/inicio";
 import { dataDaLinha } from "@/components/portal/linha-os-portal";
 
 const os = (o: Partial<Parameters<typeof naturezaDaOs>[0]>) => ({ origem: "MANUAL", periodoRecorrencia: null, temExecucaoPmoc: false, tipoOsIds: [], ...o });
@@ -186,5 +186,42 @@ describe("PC-08: a descrição como o cliente escreveu", () => {
     expect(descricaoParaOCliente("[Vazando água] Split da recepção", null)).toBe("[Vazando água] Split da recepção");
     expect(descricaoParaOCliente("[Outro] Texto", "Vazando água")).toBe("[Outro] Texto");
     expect(descricaoParaOCliente("Sem prefixo", "Vazando água")).toBe("Sem prefixo");
+  });
+});
+
+describe("PMOC numa linha (painel, direção A, #607)", () => {
+  const plano = (situacao: "VIGENTE" | "A_INICIAR" | "ENCERRADO", dataExpiracao: string, dataInicio = "2026-01-01") => ({ situacao, dataInicio, dataExpiracao });
+  const eq = (estado: "EM_DIA" | "REAGENDADA" | "A_AGENDAR" | null, proxima: string | null = null) => ({ pmoc: estado ? { estado, proxima } : null });
+
+  it("sem plano e sem equipamento no PMOC, o bloco não aparece", () => {
+    expect(pmocNumaLinha({ planos: [], equipamentos: [eq(null), eq(null)] })).toBeNull();
+    expect(pmocNumaLinha({ planos: [], equipamentos: null })).toBeNull();
+  });
+
+  it("em dia: a validade do plano que vence primeiro e a próxima preventiva", () => {
+    const l = pmocNumaLinha({
+      planos: [plano("VIGENTE", "2027-06-30"), plano("VIGENTE", "2027-03-31"), plano("ENCERRADO", "2026-02-28")],
+      equipamentos: [eq("EM_DIA", "2026-12-24"), eq("EM_DIA", "2026-12-20"), eq(null)],
+    });
+    expect(l).toEqual({ tom: "concluida", principal: "Em dia", apoio: ["Plano válido até 31/03/2027", "Próxima preventiva 20/12"], destino: "equipamentos" });
+  });
+
+  it("preventiva fora do prazo: quantos estão em dia, nas palavras da tela Equipamentos (nunca 'atrasada')", () => {
+    const l = pmocNumaLinha({ planos: [plano("VIGENTE", "2027-03-31")], equipamentos: [eq("EM_DIA", "2026-12-12"), eq("REAGENDADA", "2026-12-15"), eq("A_AGENDAR")] });
+    expect(l).toEqual({ tom: "a-fazer", principal: "1 de 3 equipamentos em dia", apoio: ["Próxima preventiva 12/12"], destino: "equipamentos" });
+    expect(pmocNumaLinha({ planos: [], equipamentos: [eq("A_AGENDAR")] })?.principal).toBe("0 de 1 equipamento em dia");
+    expect(JSON.stringify(l)).not.toMatch(/atrasad/i);
+  });
+
+  it("sem plano vigente: a iniciar ou com a vigência encerrada", () => {
+    expect(pmocNumaLinha({ planos: [plano("A_INICIAR", "2027-12-31", "2027-01-10")], equipamentos: null }))
+      .toEqual({ tom: "a-fazer", principal: "Plano a iniciar", apoio: ["Começa em 10/01/2027"], destino: "documentos" });
+    expect(pmocNumaLinha({ planos: [plano("ENCERRADO", "2026-05-31"), plano("ENCERRADO", "2026-10-31")], equipamentos: [] }))
+      .toEqual({ tom: "a-fazer", principal: "Plano com a vigência encerrada", apoio: ["Venceu em 31/10/2026"], destino: "documentos" });
+  });
+
+  it("quem não vê equipamentos: a linha fala só do plano, sem dizer 'em dia'", () => {
+    expect(pmocNumaLinha({ planos: [plano("VIGENTE", "2027-03-31")], equipamentos: null }))
+      .toEqual({ tom: "concluida", principal: "Plano vigente", apoio: ["Plano válido até 31/03/2027"], destino: "documentos" });
   });
 });
