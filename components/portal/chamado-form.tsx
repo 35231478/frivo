@@ -50,6 +50,16 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
     () => (unidadeId ? equipamentos.filter((e) => e.unidadeId === unidadeId) : equipamentos),
     [unidadeId, equipamentos],
   );
+  // Sem local escolhido e mais de um local: o nome do local vai junto, para não confundir dois "Split sala 1"
+  const nomeDoLocal = useMemo(() => new Map(unidades.map((u) => [u.id, u.nome])), [unidades]);
+  const comLocal = !unidadeId && unidades.length > 1;
+
+  // PC-01: escolher o equipamento escolhe o local dele (o chamado nunca sai sem local quando o equipamento tem um)
+  function escolherEquipamento(id: string) {
+    setEquipamentoId(id);
+    const doEquip = equipamentos.find((e) => e.id === id)?.unidadeId;
+    if (doEquip && doEquip !== unidadeId) setUnidadeId(doEquip);
+  }
 
   const motivosDaUrgencia = motivos.filter((m) => m.nivel === urgencia);
   const doLocal = prazos[unidadeId] ?? prazos[""];
@@ -142,8 +152,8 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
         <FormField label="Equipamento" name="equipamentoId" valor={equipamentoId}>
           <BuscaSelect
             rotulo="Equipamento" atributos={{ "data-equipamento": "" }} placeholder="Selecione (opcional)"
-            value={equipamentoId} onChange={setEquipamentoId}
-            options={equipsDaUnidade.map((e) => ({ value: e.id, label: e.nome }))}
+            value={equipamentoId} onChange={escolherEquipamento}
+            options={equipsDaUnidade.map((e) => ({ value: e.id, label: comLocal ? `${e.nome} · ${nomeDoLocal.get(e.unidadeId) ?? ""}` : e.nome }))}
           />
         </FormField>
       </div>
@@ -219,7 +229,7 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
       </FormField>
 
       <div className="flex justify-end">
-        <button type="submit" disabled={enviando} className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white font-semibold px-5 py-2.5 rounded-lg transition-all disabled:opacity-60">
+        <button type="submit" disabled={enviando} className="btn-primary min-h-[44px] w-full sm:w-auto" data-enviar-chamado>
           <Send className="w-4 h-4" /> {enviando ? "Enviando…" : "Enviar chamado"}
         </button>
       </div>
