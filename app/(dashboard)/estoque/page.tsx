@@ -27,12 +27,12 @@ const DICA_LOCAL = "Onde o produto fica guardado (cadastro do produto ou planilh
 /** Custo por unidade: 2 casas na célula; as 4 do custo no hover */
 const custo4 = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
-const AJUDA = "O saldo de cada produto que controla estoque: a soma dos movimentos (entrada, saída, ajuste e inventário), que ficam no extrato do produto. Quem gerencia lança movimento aqui mesmo; nenhum movimento é apagado — corrigir é lançar ajuste, e o extrato guarda os dois. Sem estoque (saldo zero), abaixo do mínimo (saldo até o mínimo cadastrado) e saldo negativo aparecem destacados e no aviso de cima.";
+const AJUDA = "O saldo de cada produto que controla estoque: a soma dos movimentos (entrada, saída, ajuste e contagem), que ficam no extrato do produto. Quem gerencia lança movimento aqui mesmo; nenhum movimento é apagado: corrigir é lançar ajuste, e o extrato guarda os dois. Sem estoque (saldo zero), abaixo do mínimo (saldo até o mínimo cadastrado) e saldo negativo aparecem destacados e no aviso de cima.";
 
 /**
  * Estoque (padrão da casa: barra de busca/filtros + TabelaPro): o saldo de cada produto que
  * controla estoque (cache da soma do razão), com destaque de quem está no mínimo ou abaixo /
- * negativo, e o lançamento manual (entrada, saída, ajuste, inventário) para quem gerencia.
+ * negativo, e o lançamento manual (entrada, saída, ajuste) para quem gerencia.
  * O acesso à rota já é barrado no middleware (Estoque › visualizar).
  */
 export default async function EstoquePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
