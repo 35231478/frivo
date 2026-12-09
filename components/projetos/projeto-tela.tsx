@@ -113,7 +113,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
   return (
     <div className="space-y-5" data-projeto={projeto.id}>
       <div className="space-y-3">
-        <Link href="/projetos" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" aria-hidden /> Projetos</Link>
+        <Link href="/projetos" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" aria-hidden /> Obras</Link>
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="min-w-0 space-y-1">
             <h1 className="page-title break-words" data-titulo-projeto>
@@ -131,15 +131,15 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
               <Button onClick={() => (principal === "ENTREGUE" ? setEntregando(true) : setMudarPara(principal))} className="flex-1 sm:flex-none" data-acao-principal={principal}>{rotuloTransicao(projeto.situacao, principal)}</Button>
             )}
             {!projeto.ativo && pode("projetos", "editar") && (
-              <InativarRegistro url={`/api/projetos/${projeto.id}`} modulo="projetos" acaoReativar="editar" ativo={false} nome={`${projeto.numero} — ${projeto.titulo}`} entidade="projeto" variante="botao" />
+              <InativarRegistro url={`/api/projetos/${projeto.id}`} modulo="projetos" acaoReativar="editar" ativo={false} nome={`${projeto.numero} — ${projeto.titulo}`} entidade="obra" feminino variante="botao" />
             )}
             {(podeEditar || (projeto.ativo && pode("projetos", "excluir"))) && (
-              <MenuAcoes rotulo="Mais ações do projeto" largura="w-64" dadosGatilho={{ "data-menu-mais": "" }}
+              <MenuAcoes rotulo="Mais ações da obra" largura="w-64" dadosGatilho={{ "data-menu-mais": "" }}
                 classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
                 gatilho={<>Mais <ChevronDown className="w-4 h-4" aria-hidden /></>}>
                 {(fechar) => (
                   <>
-                    {podeEditar && <ItemMenu id="editar" icone={Pencil} onClick={() => { fechar(); setEditando(true); }}>Editar projeto</ItemMenu>}
+                    {podeEditar && <ItemMenu id="editar" icone={Pencil} onClick={() => { fechar(); setEditando(true); }}>Editar obra</ItemMenu>}
                     {podeEditar && <ItemMenu id="avanco" icone={Gauge} onClick={() => { fechar(); setAjustando(true); }}>Ajustar avanço</ItemMenu>}
                     {podeEditar && <ItemMenu id="relatorio" icone={FileText} onClick={() => { fechar(); setRelatorio(true); }}>Relatório para o cliente</ItemMenu>}
                     {podeEditar && <ItemMenu id="aditivo" icone={FilePlus2} onClick={() => { fechar(); setNovoAditivo(true); setAba("aditivos"); }}>Novo aditivo</ItemMenu>}
@@ -151,7 +151,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
                     {projeto.ativo && pode("projetos", "excluir") && (
                       <>
                         <SeparadorMenu />
-                        <ItemMenu id="inativar" icone={Ban} perigo onClick={() => { fechar(); setInativando(true); }}>Inativar projeto</ItemMenu>
+                        <ItemMenu id="inativar" icone={Ban} perigo onClick={() => { fechar(); setInativando(true); }}>Inativar obra</ItemMenu>
                       </>
                     )}
                   </>
@@ -228,7 +228,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
       {entregando && <EntregaModal projetoId={projeto.id} situacao={projeto.situacao} onFechar={() => setEntregando(false)} />}
       {relatorio && <RelatorioEnvio projetoId={projeto.id} onFechar={() => setRelatorio(false)} onEnviado={() => { setRelatorio(false); router.refresh(); }} />}
       {inativando && (
-        <InativarRegistro url={`/api/projetos/${projeto.id}`} modulo="projetos" acaoReativar="editar" ativo nome={`${projeto.numero} — ${projeto.titulo}`} entidade="projeto"
+        <InativarRegistro url={`/api/projetos/${projeto.id}`} modulo="projetos" acaoReativar="editar" ativo nome={`${projeto.numero} — ${projeto.titulo}`} entidade="obra" feminino
           variante="oculto" abrirAoMontar onFechar={() => setInativando(false)} />
       )}
     </div>
@@ -404,7 +404,7 @@ function MudarSituacao({ projeto, para, onFechar, aoMudar }: { projeto: Projeto;
       const res = await fetch(`/api/projetos/${projeto.id}/situacao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ situacao: para, motivo: motivo.trim() || null }) });
       const d = await res.json().catch(() => null);
       if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível mudar a situação."); return; }
-      toast(`Projeto ${LABEL_SITUACAO[para].toLowerCase()}.`);
+      toast(`Obra ${LABEL_SITUACAO[para].toLowerCase()}.`);
       onFechar(); router.refresh();
       aoMudar?.(para, motivo.trim());
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }

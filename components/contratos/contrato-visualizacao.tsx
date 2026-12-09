@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   BellRing, Building2, CalendarClock, CalendarDays, ChevronLeft, ClipboardList, DollarSign, FileSignature, FileText, HardHat,
-  History, MapPin, Paperclip, Pencil, Receipt, Repeat, StickyNote, Thermometer, Timer, TrendingUp,
+  History, MapPin, Paperclip, Pencil, Receipt, StickyNote, Thermometer, Timer, TrendingUp,
 } from "lucide-react";
 import { FormSection } from "@/components/ui/form-field";
 import { AbrirArt } from "@/components/arts/abrir-art";
@@ -22,6 +22,9 @@ import { chaveDiaCivil, diasAteDiaCivil } from "@/lib/fuso";
 import { passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { ROTULO_MODO, ROTULO_SEM_MODO, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { CONTRATO_OPCOES_ATIVAS } from "@/lib/contratos/opcoes-sem-rotina";
+import { mesesDaVigencia } from "@/lib/contratos/renovacao";
+import { contratoContaComoAtivo } from "@/lib/contratos/vigencia";
+import { RenovarContrato, type DadosRenovacao } from "@/components/contratos/renovar-contrato";
 import { PRIORIDADES, textoDaRegra, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import type { ContaResumo } from "@/lib/financeiro/conta-receber-server";
 import type { TomStatus } from "@/components/ui/status-pill";
@@ -41,8 +44,6 @@ export interface ContratoParaVer {
   faturamentoAutomatico: boolean; aprovacaoAutomatica: boolean; emitirNfseAuto: boolean; emitirBoletoAuto: boolean; reembolsaDespesas: boolean;
   reajusteAtivo: boolean; reajusteIndice: string | null; reajustePercentual: number | null; reajusteMesAniversario: number | null;
   reajusteAdiadoAte: Data | null; reajusteNotificar: boolean; reajusteNotificarDias: number | null;
-  alertaDias: number | null; alertaEmailCliente: boolean;
-  renovacaoAutomatica: boolean; renovacaoMeses: number | null; notificarClienteRenovacao: boolean; notificarClienteDias: number | null;
   responsavelTecnico: { id: string; nome: string; crea: string | null } | null; exibirRTPDF: boolean;
   artNumero: string | null; artVencimento: Data | null;
   prazosAtendimento: RegraAtendimento[];
@@ -84,6 +85,10 @@ export interface ContratoVisualizacaoProps {
   vendedor: ReactNode | null;
   horarioComercial: string;
   abaInicial?: string | null;
+  /** Proposta 5.4: os dias de aviso do fim da vigência da empresa (a pílula fica em atenção dentro deles) */
+  diasAviso: number;
+  /** O Renovar (botão e faixa): null = a pessoa não edita contratos ou o contrato não se renova */
+  renovacao: DadosRenovacao | null;
 }
 
 /**
@@ -97,7 +102,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
   const c = p.contrato;
   const nomeCliente = c.cliente.nomeFantasia || c.cliente.nome;
   const passo = passoCobranca(c.periodicidade);
-  const vig = vigencia(c.dataFim);
+  const vig = vigencia(c, p.diasAviso);
 
   const abas: AbaVisualizacao[] = [
     { id: "contrato", label: "Contrato", icone: <FileText className="w-4 h-4" aria-hidden />, conteudo: <PainelContrato {...p} /> },
@@ -139,6 +144,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
             <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto sm:justify-end" data-acoes-contrato>
               {/* O contrato vai junto do envio só quando está ativo: é dos ativos que a tela de envio tira "quem atende" */}
               <AtalhoDocumentacao clienteId={c.cliente.id} contratoId={c.status === "ATIVO" ? c.id : null} />
+              {p.renovacao && <RenovarContrato dados={p.renovacao} variante="botao" />}
               {p.podeEditar && (
                 <Link href={`/contratos/${c.id}/editar`} data-editar-contrato className="btn-secondary min-h-[44px]">
                   <Pencil className="w-4 h-4" aria-hidden /> Editar
@@ -148,6 +154,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
           </div>
         </header>
 
+        {p.renovacao && <RenovarContrato dados={p.renovacao} variante="faixa" />}
         <AbasVisualizacao abas={abas} inicial={p.abaInicial} />
       </div>
     </div>
@@ -156,8 +163,8 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
 
 /* ───────── Painéis ───────── */
 
-function PainelContrato({ contrato: c, veClientes }: ContratoVisualizacaoProps) {
-  const meses = mesesDeVigencia(c.dataInicio, c.dataFim);
+function PainelContrato({ contrato: c, veClientes, diasAviso }: ContratoVisualizacaoProps) {
+  const meses = mesesDaVigencia(chaveDiaCivil(c.dataInicio), c.dataFim ? chaveDiaCivil(c.dataFim) : null);
   return (
     <>
       <Secao id="dados" titulo="Dados do contrato" icone={<FileSignature className="w-3.5 h-3.5" />} linhas={[
@@ -177,21 +184,8 @@ function PainelContrato({ contrato: c, veClientes }: ContratoVisualizacaoProps) 
         ["Início", formatarData(c.dataInicio)],
         ["Fim", c.dataFim ? formatarData(c.dataFim) : "Indeterminado"],
         ["Duração", meses != null ? `${meses} ${meses === 1 ? "mês" : "meses"}` : "Indeterminada"],
-        ["Situação", vigencia(c.dataFim).texto],
+        ["Situação", vigencia(c, diasAviso).texto],
       ]} />
-      {/* D15: renovação e alertas ainda sem rotina; fora da ficha até existirem (lib/contratos/opcoes-sem-rotina) */}
-      {(CONTRATO_OPCOES_ATIVAS.renovacao || CONTRATO_OPCOES_ATIVAS.alertas) && (
-        <Secao id="renovacao" titulo="Renovação e alertas" icone={<Repeat className="w-3.5 h-3.5" />} linhas={[
-          ...(CONTRATO_OPCOES_ATIVAS.renovacao ? [
-            ["Renovação automática", c.renovacaoAutomatica ? `Sim${c.renovacaoMeses ? `, por ${c.renovacaoMeses} ${c.renovacaoMeses === 1 ? "mês" : "meses"}` : ""}` : "Não"],
-            ["Avisar o cliente da renovação", c.renovacaoAutomatica && c.notificarClienteRenovacao ? `Sim${c.notificarClienteDias != null ? `, ${c.notificarClienteDias} dias antes` : ""}` : null],
-          ] satisfies Linha[] : []),
-          ...(CONTRATO_OPCOES_ATIVAS.alertas ? [
-            ["Alerta de vencimento", c.alertaDias != null ? `${c.alertaDias} dias antes` : null],
-            ["Alerta de vencimento por e-mail ao cliente", c.alertaEmailCliente ? "Sim" : "Não"],
-          ] satisfies Linha[] : []),
-        ]} />
-      )}
       <FormSection title="Reajuste anual" icon={<TrendingUp className="w-3.5 h-3.5" />}>
         {!c.reajusteAtivo ? (
           <p className="text-sm text-ink-muted" data-reajuste-desligado>Sem reajuste anual.</p>
@@ -439,19 +433,20 @@ function PrazosDoContrato({ regras, horarioComercial }: { regras: RegraAtendimen
   );
 }
 
-/** Meses cobrados na vigência (CO4, a mesma conta do formulário): fim no aniversário do início conta até o mês anterior */
-function mesesDeVigencia(inicio: Data, fim: Data | null): number | null {
-  if (!fim) return null;
-  const [a, b] = [chaveDiaCivil(inicio), chaveDiaCivil(fim)].map((k) => k.split("-").map(Number));
-  if (b[0] * 10000 + b[1] * 100 + b[2] < a[0] * 10000 + a[1] * 100 + a[2]) return null;
-  const diff = (b[0] - a[0]) * 12 + (b[1] - a[1]);
-  return b[2] < a[2] ? diff : b[2] === a[2] ? Math.max(diff, 1) : diff + 1;
-}
+const textoDias = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
 
-/** "Vence em 12 dias" / "Vencido há 3 dias" / "Vigência indeterminada" (pelo dia de Brasília) */
-function vigencia(fim: Data | null): { texto: string; tom: TomStatus } {
-  const dias = fim ? diasAteDiaCivil(fim) : null;
+/**
+ * A pílula da vigência (pelo dia de Brasília). Contrato ativo: "Vence em 12 dias" (em atenção dentro dos dias de aviso
+ * da empresa), "Vence hoje", "Vencido há 3 dias". CT-01: o que não está ativo (encerrado, cancelado, suspenso,
+ * aguardando assinatura) não "vence": mostra só até quando vai a vigência.
+ */
+function vigencia(c: { status: string; dataFim: Data | null }, diasAviso: number): { texto: string; tom: TomStatus } {
+  const dias = c.dataFim ? diasAteDiaCivil(c.dataFim) : null;
   if (dias == null) return { texto: "Vigência indeterminada", tom: "previsto" };
-  if (dias < 0) return { texto: `Vencido há ${Math.abs(dias)} dias`, tom: "atrasado" };
-  return { texto: `Vence em ${dias} dias`, tom: dias <= 30 ? "atencao" : "ok" };
+  if (!contratoContaComoAtivo(c.status)) {
+    return { texto: `${dias < 0 ? "Vigência terminou em" : "Vigência até"} ${formatarData(c.dataFim!)}`, tom: "previsto" };
+  }
+  if (dias < 0) return { texto: `Vencido há ${textoDias(-dias)}`, tom: "atrasado" };
+  if (dias === 0) return { texto: "Vence hoje", tom: "atencao" };
+  return { texto: `Vence em ${textoDias(dias)}`, tom: dias <= diasAviso ? "atencao" : "ok" };
 }

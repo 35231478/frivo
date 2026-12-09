@@ -40,8 +40,8 @@ export const SITUACOES = ["EM_ORCAMENTO", "APROVADO", "EM_EXECUCAO", "PAUSADO", 
 export type Situacao = (typeof SITUACOES)[number];
 
 export const LABEL_SITUACAO: Record<Situacao, string> = {
-  EM_ORCAMENTO: "Em orçamento", APROVADO: "Aprovado", EM_EXECUCAO: "Em execução", PAUSADO: "Pausado",
-  ENTREGUE: "Entregue", ENCERRADO: "Encerrado", CANCELADO: "Cancelado",
+  EM_ORCAMENTO: "Em orçamento", APROVADO: "Aprovada", EM_EXECUCAO: "Em execução", PAUSADO: "Pausada",
+  ENTREGUE: "Entregue", ENCERRADO: "Encerrada", CANCELADO: "Cancelada",
 };
 /** O tom do selo (components/ui/status-pill › TomStatus) */
 export const TOM_SITUACAO: Record<Situacao, "previsto" | "acento" | "atencao" | "ok" | "ok-solido" | "atrasado"> = {
@@ -376,22 +376,22 @@ export function whereProjetos(empresaId: string, f: FiltrosProjetos, hoje: strin
 /** PRJ-03: o teto da aba OS da obra (as mais recentes; a tela avisa quando chega nele) */
 export const LIMITE_OS_DA_OBRA = 500;
 
-/** O rótulo da opção que junta aprovado, em execução e pausado (não confunde com "Em execução") */
-export const ROTULO_EM_ANDAMENTO = "Em andamento (aprovado, em execução ou pausado)";
+/** O rótulo da opção que junta aprovada, em execução e pausada (não confunde com "Em execução") */
+export const ROTULO_EM_ANDAMENTO = "Em andamento (aprovada, em execução ou pausada)";
 
 /** Algum filtro ligado; `outrosFiltros`: os que a página aplica fora do where (medição, alerta). Inativos não conta. */
 export const filtrouProjetos = (f: FiltrosProjetos, outrosFiltros = false) =>
   !!(f.busca || f.situacao || f.responsavel || f.de || f.ate || f.atrasadas || outrosFiltros);
 
 export function mensagemListaVazia(f: FiltrosProjetos, podeCriar: boolean, outrosFiltros = false): string {
-  if (filtrouProjetos(f, outrosFiltros)) return "Nenhum projeto com estes filtros.";
-  return podeCriar ? "Cadastre o primeiro projeto em Novo projeto." : "Nenhum projeto cadastrado.";
+  if (filtrouProjetos(f, outrosFiltros)) return "Nenhuma obra com estes filtros.";
+  return podeCriar ? "Cadastre a primeira obra em Nova obra." : "Nenhuma obra cadastrada.";
 }
 
 /* ───────── a trilha ───────── */
 
 export const ACOES_HISTORICO = {
-  CRIOU: "Criou o projeto", EDITOU: "Editou o projeto", SITUACAO: "Mudou a situação", INATIVOU: "Inativou", REATIVOU: "Reativou",
+  CRIOU: "Criou a obra", EDITOU: "Editou a obra", SITUACAO: "Mudou a situação", INATIVOU: "Inativou", REATIVOU: "Reativou",
   AVANCO: "Ajustou o avanço", RECEBIMENTO: "Alterou o recebimento", ETAPA_CRIADA: "Criou etapa", ETAPA_EDITADA: "Editou etapa", ETAPA_EXCLUIDA: "Excluiu etapa",
   ETAPAS_REORDENADAS: "Reordenou as etapas", MODELO_APLICADO: "Aplicou modelo", MODELO_SALVO: "Salvou como modelo",
   DOCUMENTO_ENVIADO: "Enviou documento", DOCUMENTO_SUBSTITUIDO: "Substituiu documento", DOCUMENTO_EXCLUIDO: "Excluiu documento", DOCUMENTO_VISIBILIDADE: "Visibilidade ao cliente",

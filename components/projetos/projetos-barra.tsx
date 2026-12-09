@@ -5,7 +5,7 @@ import { BuscaUrl, FiltroCheckUrl, FiltroDataUrl, FiltroSelectUrl, useListaUrl }
 import type { Opcao } from "@/components/listagem/listagem-ui";
 
 /**
- * A barra da lista de Projetos (padrão da casa): busca, os filtros rápidos "Atrasadas" e "Com alerta" com a contagem, e
+ * A barra da lista de Obras (padrão da casa): busca, os filtros rápidos "Atrasadas" e "Com alerta" com a contagem, e
  * o resto em "Mais filtros" (situação, responsável, período, medição, inativos). Os parâmetros da URL são os de sempre
  * (lib/projetos/regras › lerFiltrosProjetos).
  */
@@ -16,7 +16,7 @@ export function BarraProjetos({ situacoes, responsaveis, atrasadas, comAlerta }:
   return (
     <BarraFiltros
       compacto
-      busca={<BuscaUrl lista="projetos" placeholder="Pesquisar por número, título, cliente ou local" rotulo="Pesquisar projetos" />}
+      busca={<BuscaUrl lista="projetos" placeholder="Pesquisar por número, título, cliente ou local" rotulo="Pesquisar obras" />}
       paramBusca="busca" navegar={navegar}
       rapidos={[
         { param: "atrasadas", valor: "1", rotulo: "Atrasadas", quantidade: atrasadas, dica: "Em andamento com o prazo final antes de hoje." },

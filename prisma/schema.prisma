@@ -725,6 +725,10 @@ model Configuracao {
   /// Cópia (cc) dos e-mails da renovação e destino dos avisos ao escritório; vazio = o e-mail da empresa
   artEmailEscritorio String? @map("art_email_escritorio")
 
+  /// Varredura operacional, proposta 5.4 (CT-03): quantos dias antes do fim da vigência o contrato aparece como
+  /// "vencendo" (lista, filtro, painel inicial, Pendências e a faixa "Renovar" da ficha). Padrão de fábrica 60.
+  contratoAvisoDias Int @default(60) @map("contrato_aviso_dias")
+
   /// Varredura operacional (PR 6, VE-18): quantos dias antes do vencimento os documentos e as despesas do veículo
   /// entram em Pendências, no sino e no destaque da ficha. Padrão de fábrica 30 (o prazo fixo de antes)
   veiculoAvisoDias   Int     @default(30) @map("veiculo_aviso_dias")

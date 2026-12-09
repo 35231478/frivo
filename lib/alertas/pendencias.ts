@@ -29,7 +29,7 @@ export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FA
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "veiculo" | "equipamento";
+export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato" | "veiculo" | "equipamento";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -97,6 +97,8 @@ export interface DadosPendencias {
     avisosChegada?: number; avisoChegadaOsId?: string | null;
     /** Boletos A5: dias até o certificado da integração bancária vencer (negativo = venceu; null = sem certificado) */
     certificadoBancoDias?: number | null;
+    /** Proposta 5.4: contrato ativo com o fim da vigência nos dias de aviso da empresa (um só: ele) */
+    contratosVencendo?: number; contratoVencendoId?: string | null;
     /** Anotação do Edione: equipamentos com dado alterado em campo, a conferir (um só: ele) */
     cadastrosAConferir?: number; cadastroAConferirEquipamentoId?: string | null;
   };
@@ -305,6 +307,13 @@ export const PENDENCIAS = {
     area: "comercial", rotulo: "Orçamento a fazer", tom: "atencao", icone: "orcamento", escopo: "orcamentosAFazer",
     valor: (d) => d.orcamentosAFazer ?? 0,
     href: (d) => umOuLista(d.orcamentosAFazer ?? 0, d.orcamentoAFazerOsId ?? null, (id) => `/ordens/${id}`, URL_ORCAMENTOS_A_FAZER),
+  },
+  contratosVencendo: {
+    // Proposta 5.4: o fim da vigência chegando (os dias de aviso da empresa). Quem decide o contrato (Contratos › Editar)
+    // renova pelo botão Renovar da ficha. Um só: a ficha; mais: a lista no filtro Vencendo (o mesmo número)
+    area: "comercial", rotulo: "Contratos vencendo", tom: "atencao", icone: "contrato", escopo: "reajustes",
+    valor: (d) => d.foraDoNumero?.contratosVencendo ?? 0,
+    href: (d) => umOuLista(d.foraDoNumero?.contratosVencendo ?? 0, d.foraDoNumero?.contratoVencendoId ?? null, (id) => `/contratos/${id}`, "/contratos?status=VENCENDO"),
   },
   documentosEmpresaVencidos: {
     area: "comercial", rotulo: "Documento da empresa vencido", tom: "atrasado", icone: "documento", escopo: "documentosEmpresa",
