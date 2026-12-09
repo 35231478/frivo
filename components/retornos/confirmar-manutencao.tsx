@@ -14,7 +14,7 @@ import { toast } from "@/components/ui/avisos";
 import { cn, formatarMoeda, whatsappLink } from "@/lib/utils";
 import { dataBR, hojeISO } from "@/lib/pmoc";
 import { rotuloDaOs } from "@/lib/os/rotulo";
-import { MSG_DATA_PASSADA, ROTULO_PENDENCIA_RETORNO, somarDias, textoPrazoRetorno, urlDaConfirmacao } from "@/lib/retornos/regras";
+import { MSG_DATA_PASSADA, ROTULO_PENDENCIA_RETORNO, URL_RETORNOS_PREVISTOS, somarDias, textoPrazoRetorno, urlDaConfirmacao } from "@/lib/retornos/regras";
 import type { RetornoAConfirmar } from "@/lib/retornos/pendencia-server";
 
 type Canal = "whatsapp" | "email";
@@ -28,8 +28,10 @@ const AVISAR_DE_NOVO = [{ v: 0, r: "Não" }, { v: 6, r: "Em 6 meses" }, { v: 12,
  * mensagem pronta (WhatsApp ou e-mail) e as ações: Cliente confirmou (abre a OS ou o orçamento já preenchido), Adiar
  * (nova data) e Cliente desistiu (motivo; encerra ou avisa de novo no próximo ciclo).
  */
-export function ConfirmarManutencao({ retornos: iniciais, inicialId, podeOs, podeOrcamento }: {
+export function ConfirmarManutencao({ retornos: iniciais, inicialId, podeOs, podeOrcamento, podeLista }: {
   retornos: RetornoAConfirmar[]; inicialId: string | null; podeOs: boolean; podeOrcamento: boolean;
+  /** Retorno › visualizar: o atalho para a lista "Retornos previstos" (RP4) */
+  podeLista: boolean;
 }) {
   const router = useRouter();
   const [retornos, setRetornos] = useState(iniciais);
@@ -57,6 +59,9 @@ export function ConfirmarManutencao({ retornos: iniciais, inicialId, podeOs, pod
         title={ROTULO_PENDENCIA_RETORNO}
         description="A próxima manutenção combinada com o cliente está chegando. Não é OS nem entra na agenda."
         backHref="/pendencias"
+        actions={podeLista ? (
+          <Link href={URL_RETORNOS_PREVISTOS} data-ver-retornos className="text-sm text-acento hover:underline whitespace-nowrap">Ver todos os retornos</Link>
+        ) : undefined}
       />
       {!retornos.length ? (
         <div className="bg-white rounded-card border border-surface-border p-8 text-center space-y-2" data-confirmar-vazio>

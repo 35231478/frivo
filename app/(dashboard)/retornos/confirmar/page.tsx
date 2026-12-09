@@ -26,6 +26,7 @@ export default async function ConfirmarManutencaoPage({ searchParams }: { search
       inicialId={id ?? null}
       podeOs={pode(u.permissoes, "ordens", "criar", u.role)}
       podeOrcamento={empresaTemModulo(desligados, "orcamentos") && pode(u.permissoes, "orcamentos", "criar", u.role)}
+      podeLista={pode(u.permissoes, "retornos", "visualizar", u.role)}
     />
   );
 }
