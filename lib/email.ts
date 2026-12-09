@@ -9,6 +9,7 @@ import { formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { diasAteDiaCivil } from "@/lib/fuso";
 import { baixarPdfBoletoInter } from "@/lib/inter-api";
 import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
+import { linkDoBoleto } from "@/lib/financeiro/boleto-link";
 
 export interface ResultadoEmail { ok: boolean; erro?: string; para?: string; cc?: string[] }
 
@@ -262,6 +263,15 @@ export function montarDestinatarios(emails: string[], cli: { emailsCopia?: strin
 // ─────────────────────────────────────────────
 
 /**
+ * O link do boleto nos e-mails: o do banco, quando ele entrega um; o do Inter (que só entrega o PDF pela
+ * API) é um link assinado do Frivo para o boleto atual. Boleto que não vale mais: sem link.
+ */
+function linkBoletoDaConta(c: { id: string; boletoId: string | null; boletoStatus: string | null; boletoPdfUrl: string | null; boletoUrl: string | null }): string {
+  if (c.boletoStatus && c.boletoStatus !== "EMITIDO") return "";
+  return c.boletoPdfUrl || c.boletoUrl || linkDoBoleto(baseUrl(), c);
+}
+
+/**
  * O boleto ao cliente, com o PDF do banco em anexo e a linha digitável no corpo. Automático (depois da
  * emissão): só com "Boleto emitido" ligado nas configurações de e-mail. Manual (o botão da janela do
  * boleto): não depende dessa chave. Nos dois, vale a preferência do cliente. Sem PDF nem linha
@@ -291,7 +301,7 @@ export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean
     variaveis: {
       cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, cliente_cnpj: c.cliente.cpfCnpj, valor: formatarMoeda(saldoDaConta(c)),
       vencimento: (c.boletoVencimento ?? c.dataVencimento) ? formatarData((c.boletoVencimento ?? c.dataVencimento)!) : "—",
-      descricao: c.descricao, link_boleto: c.boletoPdfUrl ?? c.boletoUrl ?? "", linha_digitavel: linha || "—",
+      descricao: c.descricao, link_boleto: linkBoletoDaConta(c), linha_digitavel: linha || "—",
     },
     anexos: pdf ? [{ nome: `boleto-${c.numero.replace(/[^\w.-]/g, "")}.pdf`, conteudo: pdf }] : undefined,
   });
@@ -308,7 +318,7 @@ export async function enviarLembreteVencimento(contaReceberId: string): Promise<
   return enviarEmail(c.empresaId, {
     tipo: "LEMBRETE_VENCIMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
     // O que falta pagar (o boleto sai pelo saldo quando já houve recebimento parcial)
-    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: c.descricao, link_boleto: c.boletoPdfUrl ?? c.boletoUrl ?? "" },
+    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: c.descricao, link_boleto: linkBoletoDaConta(c) },
   });
 }
 
