@@ -67,8 +67,8 @@ export function RetornosConfigClient({ inicial, podeEditar }: { inicial: Config;
       <fieldset disabled={!podeEditar} className="space-y-6 min-w-0">
         <section className="space-y-2">
           <h3 className="section-title flex items-center gap-1.5">
-            Aviso em Pendências
-            <Dica texto={`Quantos dias antes da data prevista o retorno aparece como "Confirmar manutenção". 0 = no próprio dia.`} rotulo="Aviso em Pendências" lado="direita" />
+            Quando avisar
+            <Dica texto={`Quantos dias antes da data prevista o retorno aparece em Pendências como "Confirmar manutenção". 0 = no próprio dia.`} rotulo="Quando avisar" lado="direita" />
           </h3>
           <div className="flex items-center gap-2">
             <Input type="number" inputMode="numeric" min={0} max={RETORNO_AVISO_DIAS_MAX} value={dias} className="w-24"
