@@ -65,20 +65,23 @@ export async function registrarPosicoes(
   return { rastreio: true, gravada: false };
 }
 
+/** Quem aparece no mapa: o colaborador de campo ativo */
+const TECNICO_NO_MAPA = { ativo: true, tipoEquipe: "CAMPO" } as const;
+
 /**
  * A OS em que cada técnico está: a atividade EM ANDAMENTO dele (responsável ou na composição) mexida
  * por último; sem nenhuma, a atividade em que ele tocou "Cheguei" hoje (está no local, ainda não começou).
  */
-async function osDosTecnicos(empresaId: string, tecnicoIds: string[], agora: Date): Promise<Map<string, OsNoMapa>> {
+async function osDosTecnicos(empresaId: string, agora: Date): Promise<Map<string, OsNoMapa>> {
   const porTecnico = new Map<string, OsNoMapa>();
-  if (!tecnicoIds.length) return porTecnico;
   const select = {
     id: true, titulo: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } },
     // A19 (escritório): o início e a pausa aberta, para o "Em andamento há 1h12" do mapa
     status: true, iniciadaEm: true, dataAgendada: true, pausas: { where: { fim: null }, select: { id: true }, take: 1 },
     ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
   } as const;
-  const dosTecnicos = { OR: [{ tecnicoId: { in: tecnicoIds } }, { tecnicosEquipe: { some: { tecnicoId: { in: tecnicoIds } } } }] };
+  // MAP-01: os mesmos técnicos do mapa pela relação, para esta leitura não esperar a lista de técnicos
+  const dosTecnicos = { OR: [{ tecnico: TECNICO_NO_MAPA }, { tecnicosEquipe: { some: { tecnico: TECNICO_NO_MAPA } } }] };
   const [emAndamento, noLocal] = await Promise.all([
     prisma.atividadeOs.findMany({ where: { empresaId, status: "EM_ANDAMENTO", ...dosTecnicos }, orderBy: { atualizadoEm: "desc" }, take: 500, select }),
     prisma.atividadeOs.findMany({
@@ -91,7 +94,7 @@ async function osDosTecnicos(empresaId: string, tecnicoIds: string[], agora: Dat
       const os = a.ordemServico;
       const info: OsNoMapa = { osId: os.id, numero: os.numero, atividadeId: a.id, titulo: a.titulo, cliente: (os.cliente.nomeFantasia ?? "").trim() || os.cliente.nome, situacao,
         aoVivoDesde: inicioAoVivo([{ status: a.status, iniciadaEm: a.iniciadaEm, dataAgendada: a.dataAgendada, pausada: a.pausas.length > 0 }]) };
-      for (const id of [a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)]) if (id && tecnicoIds.includes(id) && !porTecnico.has(id)) porTecnico.set(id, info);
+      for (const id of [a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)]) if (id && !porTecnico.has(id)) porTecnico.set(id, info);
     }
   };
   marcar(emAndamento, "EM_ANDAMENTO"); // em andamento tem prioridade
@@ -103,22 +106,25 @@ async function osDosTecnicos(empresaId: string, tecnicoIds: string[], agora: Dat
  * O que o mapa mostra: os técnicos de CAMPO ativos da empresa, cada um com a última posição (ou sem —
  * vão para a lista "sem localização") e a OS em que está. Rastreamento desligado: lista vazia.
  */
-export async function posicoesDoMapa(empresaId: string, agora: Date = new Date()): Promise<RespostaMapa> {
+export async function posicoesDoMapa(empresaId: string, agora: Date = new Date(), moduloConferido = false): Promise<RespostaMapa> {
   const geradoEm = agora.toISOString();
-  const config = await carregarConfigApp(empresaId);
-  // Mapa desligado: a rota e a página já barram; aqui é a última linha (nenhuma posição sai)
-  if (!rastreiaLocalizacao(config, config.rastrearLocalizacao && (await temModulo(empresaId, "mapa")))) return { rastreio: false, tecnicos: [], geradoEm };
+  // Mapa desligado: a rota e a página já barram (e avisam com `moduloConferido`); sem o aviso, aqui é a última linha
+  const [config, moduloMapa] = await Promise.all([carregarConfigApp(empresaId), moduloConferido || temModulo(empresaId, "mapa")]);
+  if (!rastreiaLocalizacao(config, config.rastrearLocalizacao && moduloMapa)) return { rastreio: false, tecnicos: [], geradoEm };
 
-  const tecnicos = await prisma.tecnico.findMany({
-    where: { empresaId, ativo: true, tipoEquipe: "CAMPO" },
-    orderBy: { nome: "asc" },
-    take: 1000,
-    select: {
-      id: true, nome: true,
-      posicao: { select: { latitude: true, longitude: true, precisaoM: true, bateria: true, carregando: true, registradoEm: true, motivo: true, origem: true } },
-    },
-  });
-  const os = await osDosTecnicos(empresaId, tecnicos.map((t) => t.id), agora);
+  // MAP-01: técnicos e OS juntos (antes, a OS esperava a lista de técnicos)
+  const [tecnicos, os] = await Promise.all([
+    prisma.tecnico.findMany({
+      where: { empresaId, ...TECNICO_NO_MAPA },
+      orderBy: { nome: "asc" },
+      take: 1000,
+      select: {
+        id: true, nome: true,
+        posicao: { select: { latitude: true, longitude: true, precisaoM: true, bateria: true, carregando: true, registradoEm: true, motivo: true, origem: true } },
+      },
+    }),
+    osDosTecnicos(empresaId, agora),
+  ]);
   const lista: TecnicoNoMapa[] = tecnicos.map((t) => ({
     id: t.id, nome: t.nome, os: os.get(t.id) ?? null,
     posicao: t.posicao && {
