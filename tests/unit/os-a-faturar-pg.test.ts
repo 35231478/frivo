@@ -170,4 +170,42 @@ describe.skipIf(!URL_PG)("parte 5b: a fila A faturar (PostgreSQL real)", () => {
     expect((await lista.carregarListaOs("e1", { periodo: "todos" }, AGORA, FATURA)).osAFaturar).toBe(3);
     expect((await lista.carregarListaOs("e1", { periodo: "todos" }, AGORA, SO_VE)).osAFaturar).toBeNull();
   });
+
+  it("os outros dois caminhos do faturamento (medição completa e orçamento de origem) e o \"ver só os próprios\"", async () => {
+    const ids = () => fila.idsAFaturar("e1", ADMIN);
+    // documento integrado: o relatório de MEDIÇÃO COMPLETA numa medição viva tira a osA; com a medição cancelada, volta
+    try {
+      await prisma.relatorioOs.create({ data: {
+        id: "rA", empresaId: "e1", ordemServicoId: "osA", numero: "R-1", escopo: "MEDICAO_COMPLETA",
+        mesReferencia: 1, anoReferencia: 2027, tokenPublico: "tok-rA", medicaoId: "mViva",
+      } });
+      expect(await ids()).toEqual(["osD", "osH"]);
+      await prisma.relatorioOs.update({ where: { id: "rA" }, data: { medicaoId: "mCanc" } });
+      expect(await ids()).toEqual(["osA", "osD", "osH"]);
+    } finally {
+      await prisma.relatorioOs.deleteMany({ where: { id: "rA" } });
+    }
+    // o orçamento de origem já faturado direto (item da medição pelo orçamento) tira a osD
+    try {
+      await prisma.orcamento.create({ data: { id: "oD", empresaId: "e1", codigo: "ORC-1", nome: "Orçamento", clienteId: "c1", criadoPorId: "uA", tokenPublico: "tok-oD" } });
+      await prisma.ordemServico.update({ where: { id: "osD" }, data: { orcamentoOrigemId: "oD" } });
+      expect(await ids()).toEqual(["osA", "osD", "osH"]);
+      await prisma.medicaoItem.create({ data: { id: "miO", medicaoId: "mViva", orcamentoId: "oD", descricao: "Orçamento", valorUnitario: 80, valorTotal: 80 } });
+      expect(await ids()).toEqual(["osA", "osH"]);
+    } finally {
+      await prisma.medicaoItem.deleteMany({ where: { id: "miO" } });
+      await prisma.ordemServico.update({ where: { id: "osD" }, data: { orcamentoOrigemId: null } });
+      await prisma.orcamento.deleteMany({ where: { id: "oD" } });
+    }
+    // "ver só os próprios" em OS: quem fatura só vê a fila das OS dele (aqui, a que ele vendeu)
+    const PROPRIOS = { id: "uF", role: "OPERADOR", permissoes: montarPermissoes({ ordens: ["visualizar", "verSoProprios"], financeiro: ["visualizar", "medicoes"] }) };
+    try {
+      await prisma.ordemServico.update({ where: { id: "osH" }, data: { vendedorId: "uF" } });
+      expect(await fila.idsAFaturar("e1", PROPRIOS)).toEqual(["osH"]);
+      expect(await fila.contarAFaturar("e1", PROPRIOS)).toEqual({ osAFaturar: 1, osAFaturarTotal: 0, osAFaturarOsId: "osH" });
+      expect(await ids()).toEqual(["osA", "osD", "osH"]);
+    } finally {
+      await prisma.ordemServico.update({ where: { id: "osH" }, data: { vendedorId: null } });
+    }
+  });
 });

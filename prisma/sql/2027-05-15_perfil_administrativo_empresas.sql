@@ -5,13 +5,13 @@
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/sql/2027-05-15_perfil_administrativo_empresas.sql
 -- O psql mostra antes quantas empresas vão ganhar o perfil (a consulta de conferência) e depois "INSERT 0 n", o mesmo n.
 --
--- Sem rodar isto, cada empresa cria o perfil quando quiser: Equipes › Perfis › Novo, tipo "Administrativo" (o tipo
+-- Sem rodar isto, cada empresa cria o perfil quando quiser: Configurações › Pessoas e acesso › Perfis de acesso › Novo, tipo "Administrativo" (o tipo
 -- carrega as mesmas permissões).
 --
 -- O que faz: cria em cada empresa o perfil "Administrativo", igual ao que a empresa nova ganha ao nascer
 -- (lib/empresa/padroes.ts › perfisPadrao: o preset ADMINISTRATIVO mais Conversas). Pula a empresa que já tem um perfil
 -- com esse nome (sem olhar caixa e espaços, como lib/empresa/padroes.ts › faltando) ou do tipo ADMINISTRATIVO. Ninguém
--- é posto no perfil: quem administra a empresa escolhe quem usa, em Equipes. Nenhum UPDATE, nenhum DELETE, nenhum
+-- é posto no perfil: quem administra a empresa escolhe quem usa, em Configurações › Pessoas e acesso › Usuários. Nenhum UPDATE, nenhum DELETE, nenhum
 -- perfil existente muda. Rodar de novo não cria nada (a empresa já tem o perfil).
 --
 -- Para desfazer: apagar os perfis criados por este arquivo ainda sem ninguém, pelo nome e pela data em que rodou
