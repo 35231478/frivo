@@ -18,7 +18,8 @@ Medida: `docs/fotos-fora-do-banco/medir.sql` (5 consultas só de leitura, para r
 
 | PR | O quê | Onde |
 |---|---|---|
-| 2 (branch `claude/fotos-novas-armazenamento`) | Foto NOVA do atendimento vai para o armazenamento (foto + miniatura); o banco guarda só a chave; sem armazenamento, segue no banco marcada pendente | `lib/execucao/acoes.ts` (`adicionarFoto` usa `guardarFotoAtendimento` + `criarComArquivo`); teste em `tests/unit/execucao-os-pg.test.ts` |
+| 3 (branch `claude/fotos-chat-cache`) | Chat do escritório: a lista não lê mais a miniatura base64 do banco (só o id; a imagem vem da rota da miniatura, que já tinha cache de 1 ano); ampliar a foto passa a ter cache de 30 dias | `lib/execucao/comentarios.ts` (`SELECT_MENSAGEM_ENDERECO`, usado por `mensagensDaConversa` quando `miniatura: "endereco"`), `app/api/conversas/fotos/[fotoId]/route.ts`; teste em `tests/unit/arquivos-chat-pg.test.ts` (log das consultas: nenhuma lê `"miniatura"`) |
+| 2 (#656, publicado) | Foto NOVA do atendimento vai para o armazenamento (foto + miniatura); o banco guarda só a chave; sem armazenamento, segue no banco marcada pendente | `lib/execucao/acoes.ts` (`adicionarFoto` usa `guardarFotoAtendimento` + `criarComArquivo`); teste em `tests/unit/execucao-os-pg.test.ts` |
 | 1 (#655, publicado) | Galeria da OS: o navegador guarda as fotos (30 dias, `immutable`) em vez de `no-store`; a grade pede `?tam=mini` da foto do atendimento | `lib/arquivos/servidor.ts` (`respostaDoArquivo` aplica o cache também ao arquivo do banco; `CACHE_ARQUIVO_FIXO_SEGUNDOS`), `app/api/ordens/[id]/anexos/[anexoId]/route.ts`, `app/api/servicos-adicionais/fotos/[id]/route.ts`, `lib/os/galeria.ts` (campo `mini`), `lib/os/galeria-server.ts`, `components/os/os-fotos-anexos.tsx`, `components/os/ficha/atendimento-visita.tsx` |
 
 ## Falta (na ordem)
@@ -43,9 +44,7 @@ Medida: `docs/fotos-fora-do-banco/medir.sql` (5 consultas só de leitura, para r
    - Teste:
      - com `armazenamentoEmMemoria`: a linha nasce com `chaveArquivo`, `url` vazio e miniatura;
      - sem armazenamento: nasce no banco, com `arquivoPendente`.
-2. **Chat.**
-   - Rotas da foto inteira com `no-store`: passar para cache fixo.
-   - A lista do escritório busca a miniatura base64 e não usa. Rotas: `app/api/conversas/fotos/[fotoId]/...`, `app/api/conversas/[osId]/route.ts`, `app/api/ordens/[id]/conversa-os/route.ts`.
+2. **Chat.** FEITO no PR 3 (escritório). O app do técnico continua recebendo a miniatura embutida de propósito (guarda a conversa offline); a foto inteira do app (`app/api/tecnico/conversas/fotos/[fotoId]`) segue sem cache: pode receber o mesmo `CACHE_ARQUIVO_FIXO_SEGUNDOS` depois (área do App).
 3. **Portal do cliente, tela do chamado.**
    - Hoje lê o conteúdo de todos os anexos da OS e põe as fotos em base64 dentro da página: `app/(portal)/portal/(protegido)/chamados/[id]/page.tsx:58`.
    - Trocar por `select` sem `conteudo` e por uma URL de imagem com cache.
