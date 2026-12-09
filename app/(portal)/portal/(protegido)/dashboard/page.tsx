@@ -13,7 +13,7 @@ import { caminhoPublicoAceite } from "@/lib/os/aceite";
 import { podeResponder } from "@/lib/orcamentos/ciclo";
 import { planosDoPortal, LABEL_SITUACAO_PORTAL } from "@/lib/pmoc-portal-server";
 import { equipamentosDoPortal } from "@/lib/portal/equipamentos-server";
-import { itensAguardando, ordenarVisitas } from "@/lib/portal/inicio";
+import { emAndamento, itensAguardando, quandoOTecnicoVem } from "@/lib/portal/inicio";
 import { semTravessao } from "@/lib/tecnico/linha-os";
 import { osDoPortal, SELECT_OS_PORTAL, tiposDeVisitaProgramada } from "@/lib/portal/inicio-server";
 import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
@@ -32,13 +32,15 @@ export const dynamic = "force-dynamic";
 
 const ABERTOS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"] as const;
 const LIMITE_LISTA = 5;
+/** Chamados e visitas juntos: um pouco mais que cada lista tinha antes; o resto, em Chamados e na Agenda */
+const LIMITE_LISTA_ANDAMENTO = 8;
 
 /**
- * O INÍCIO do portal (rodada 3, PR 1), de cima para baixo:
- *  1. "Aguardando você": orçamento para aprovar, fatura, serviço concluído para confirmar, pedido de compra;
- *  2. "Em andamento": os CHAMADOS abertos (os do cliente e as corretivas);
- *  3. "Próximas visitas": as visitas PROGRAMADAS (preventiva, PMOC), sem repetir os chamados;
- *  4. documentos e PMOC, e os equipamentos que pedem atenção.
+ * O INÍCIO do portal (painel, direção A, #607), de cima para baixo:
+ *  1. "Precisa de você": orçamento para aprovar, fatura, serviço concluído para confirmar, pedido de compra;
+ *  2. "Em andamento": os chamados abertos e as visitas programadas dos próximos dias numa lista só, na ordem de
+ *     quando o técnico vem, com a resposta em palavras (o resto da programação fica na Agenda: PC-18);
+ *  3. documentos e PMOC, e os equipamentos que pedem atenção.
  * Bloco vazio não aparece. Cada bloco só aparece com a permissão do contato (e o módulo ligado).
  */
 export default async function PortalDashboard() {
@@ -87,7 +89,7 @@ export default async function PortalDashboard() {
   const pedido = await acessoPedidoNoPortal(user);
   const semPedido = pedido.pode ? (await pendentesDoCliente(empresaId, clienteId)).filter((i) => !i.emConferencia && (modulos.orcamentos || i.tipo !== "orcamento")).length : 0;
 
-  // ── 1. Aguardando você ──
+  // ── 1. Precisa de você ──
   const aguardando = itensAguardando({
     verValores: !!permissoes.verValores,
     orcamentos: orcamentos.filter((o) => podeResponder(o)).map((o) => ({
@@ -104,11 +106,10 @@ export default async function PortalDashboard() {
     contratosVencendo: contratosVencendo.map((c) => ({ numero: c.numero, fim: chaveDiaCivil(c.dataFim!), dias: Math.max(0, diasAteDiaCivil(c.dataFim) ?? 0) })),
   });
 
-  // ── 2 e 3. Chamados e visitas: cada OS é uma das duas, nunca as duas ──
+  // ── 2. Em andamento: chamados e visitas dos próximos dias, na ordem de quando o técnico vem ──
   const agora = new Date();
-  const oss = abertas.map((o) => osDoPortal(o, tiposDeVisita, agora));
-  const chamados = oss.filter((o) => o.natureza === "chamado");
-  const visitas = permissoes.verOS ? ordenarVisitas(oss.filter((o) => o.natureza === "visita")) : [];
+  const hojeChave = chaveDiaBR(agora);
+  const andamento = emAndamento(abertas.map((o) => osDoPortal(o, tiposDeVisita, agora)), hojeChave, !!permissoes.verOS);
 
   // Rodada 3 (PR 3): a conformidade do PMOC ("PMOC em dia 8 de 16", a próxima preventiva) e o que pede atenção
   const atencao = equipamentos ? equipamentos.filter((e) => e.situacao === "A_AGENDAR" || e.situacao === "REAGENDADA" || e.situacao === "OCORRENCIA") : [];
@@ -117,15 +118,22 @@ export default async function PortalDashboard() {
   const hojeBR = hojeISO();
   const verTodos = (href: string, rotulo: string) => <Link href={href} className="text-acento hover:underline font-medium">{rotulo}</Link>;
   const temDocumentos = planos.length > 0 || relatorios.length > 0;
-  const nada = !aguardando.length && !chamados.length && !visitas.length && !temDocumentos && !blocoEquipamentos && !precisamAtencao.length;
+  const nada = !aguardando.length && !andamento.length && !temDocumentos && !blocoEquipamentos && !precisamAtencao.length;
 
   return (
     <div className="space-y-6">
       <PortalTitulo
         titulo="Início"
-        descricao={branding.boasVindas || user.clienteNome}
-        acoes={permissoes.abrirChamados ? <Link href="/portal/chamados/novo" className="btn-primary" data-abrir-chamado-inicio><Headset className="w-4 h-4" aria-hidden /> Abrir chamado</Link> : undefined}
+        // PC-25: o nome do cliente já está no topo; aqui só a frase de boas-vindas que a empresa escreveu
+        descricao={branding.boasVindas || undefined}
+        acoes={permissoes.abrirChamados ? <Link href="/portal/chamados/novo" className="btn-primary hidden sm:inline-flex" data-abrir-chamado-inicio><Headset className="w-4 h-4" aria-hidden /> Abrir chamado</Link> : undefined}
       />
+      {/* No celular, a ação principal ocupa a largura toda, logo abaixo do título (direção A, #607) */}
+      {permissoes.abrirChamados && (
+        <Link href="/portal/chamados/novo" className="btn-primary w-full justify-center min-h-[48px] sm:hidden" data-abrir-chamado-inicio-celular>
+          <Headset className="w-4 h-4" aria-hidden /> Abrir chamado
+        </Link>
+      )}
 
       <AguardandoVoce itens={aguardando} />
 
@@ -137,20 +145,11 @@ export default async function PortalDashboard() {
         </div>
       )}
 
-      {(chamados.length > 0 || visitas.length > 0) && (
-        <div className="grid gap-6 lg:grid-cols-2 items-start">
-          {chamados.length > 0 && (
-            <PortalSecao titulo="Em andamento" apoio={chamados.length}
-              corpo="lista" acao={verTodos("/portal/chamados", "Chamados")} data-inicio-chamados={chamados.length}>
-              {chamados.slice(0, LIMITE_LISTA).map((o) => <LinhaOsPortal key={o.id} os={o} />)}
-            </PortalSecao>
-          )}
-          {visitas.length > 0 && (
-            <PortalSecao titulo="Próximas visitas" apoio={visitas.length} corpo="lista" acao={verTodos("/portal/agenda", "Agenda")} data-inicio-visitas={visitas.length}>
-              {visitas.slice(0, LIMITE_LISTA).map((o) => <LinhaOsPortal key={o.id} os={o} />)}
-            </PortalSecao>
-          )}
-        </div>
+      {andamento.length > 0 && (
+        <PortalSecao titulo="Em andamento" apoio={andamento.length}
+          corpo="lista" acao={verTodos("/portal/chamados", "Chamados")} data-inicio-andamento={andamento.length}>
+          {andamento.slice(0, LIMITE_LISTA_ANDAMENTO).map((o) => <LinhaOsPortal key={o.id} os={o} quando={quandoOTecnicoVem(o, hojeChave)} />)}
+        </PortalSecao>
       )}
 
       {(temDocumentos || blocoEquipamentos) && (
