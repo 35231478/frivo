@@ -81,7 +81,7 @@ describe("Lançar estoque", () => {
   it("saída: subtrai (prévia com o saldo que fica, em vermelho se negativo), exige motivo, envia quantidade e motivo", async () => {
     await montar(2);
     await clicar($("[data-lancar]"));
-    expect([...caixa.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["Entrada", "Saída", "Ajuste", "Inventário"]);
+    expect([...caixa.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["Entrada", "Saída", "Ajuste"]);
     await clicar(aba("Saída"));
     expect(aba("Saída")!.getAttribute("aria-selected")).toBe("true");
     expect(texto()).toContain("Perda ou uso avulso: subtrai do saldo (motivo obrigatório).");
@@ -119,16 +119,19 @@ describe("Lançar estoque", () => {
     expect(enviados[0].corpo).toEqual({ operacao: "AJUSTE", novoSaldo: 4, observacao: "conferência" });
   });
 
-  it("inventário: envia a contagem (zero vale)", async () => {
+  it("ajuste com o contado na prateleira (ES-5, antes Inventário): zero vale, motivo junto", async () => {
     await montar(3);
     await clicar($("[data-lancar]"));
-    await clicar(aba("Inventário"));
+    await clicar(aba("Ajuste"));
+    expect(texto()).toContain("O saldo passa a ser o informado, como o contado na prateleira (motivo obrigatório).");
     expect($('input[name="custo"]')).toBeNull(); // custo só na entrada
+    expect(($('input[name="observacao"]') as HTMLInputElement).placeholder).toBe("Ex.: contagem física, avaria, erro de lançamento");
     await digitar("valor", "0");
+    await digitar("observacao", "contagem física");
     expect($("[data-previa]")!.textContent).toBe("Lançamento: −3 kg → saldo fica 0 kg");
     resposta.corpo = { saldo: 0, aviso: null };
     await enviar();
-    expect(enviados[0].corpo).toEqual({ operacao: "INVENTARIO", contagem: 0 });
+    expect(enviados[0].corpo).toEqual({ operacao: "AJUSTE", novoSaldo: 0, observacao: "contagem física" });
   });
 
   it("aviso de saldo negativo da API aparece em destaque; erro da API fica no formulário", async () => {

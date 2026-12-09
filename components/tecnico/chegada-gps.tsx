@@ -3,8 +3,8 @@
 /**
  * CHEGADA PELO GPS (segunda rodada do app, item 5): "Chegou a <unidade>?" com "Registrar chegada" e "Agora não".
  *
- * Só existe com "Rastrear localização dos técnicos" ligado na empresa e o raio da pergunta maior que zero (Equipes ›
- * App do colaborador; lib/tecnico/chegada-gps). Enquanto alguma OS de HOJE espera o "Cheguei", o app acompanha a
+ * Só existe com a "Localização do técnico" em "Só na chegada" ou "Acompanhar no mapa" e o raio da pergunta maior que
+ * zero (P-01, lib/tecnico/localizacao-modo; Equipes › App do colaborador; lib/tecnico/chegada-gps). Enquanto alguma OS de HOJE espera o "Cheguei", o app acompanha a
  * posição do aparelho (só com a localização já permitida: não pede permissão aqui) e compara, no próprio aparelho, com
  * o local da OS. Nada dessa comparação é guardado nem enviado. Sem OS esperando, o GPS nem é lido por aqui.
  *
@@ -26,6 +26,7 @@ import {
   type RecusasChegada,
 } from "@/lib/tecnico/chegada-gps";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
+import { raioNoAparelho } from "@/lib/tecnico/localizacao-modo";
 
 /** Os testes trocam o GPS, a permissão e a notificação do sistema */
 export interface OpcoesChegada {
@@ -99,7 +100,8 @@ function useDiaGuardado(ligado: boolean, releituraMs: number) {
 
 export function HostChegada(op: OpcoesChegada) {
   const { motor, config } = useTecnico();
-  const ligado = !!motor && config.rastrearLocalizacao && config.raioChegadaM > 0;
+  const raio = raioNoAparelho(config);
+  const ligado = !!motor && raio > 0;
   const agora = useAgora();
   const hoje = chaveDiaBR(agora);
   const dia = useDiaGuardado(ligado, op.releituraMs ?? 30_000);
@@ -127,7 +129,7 @@ export function HostChegada(op: OpcoesChegada) {
     return () => { vivo = false; parar?.(); };
   }, [esperando, observar, permissao]);
 
-  const perto = chegadaPerto(candidatas, pos, config.raioChegadaM);
+  const perto = chegadaPerto(candidatas, pos, raio);
 
   // App em segundo plano: a notificação do sistema, uma vez por atividade
   const notificadas = useRef(new Set<string>());

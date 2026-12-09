@@ -645,6 +645,10 @@ model Empresa {
   ocorrenciaRegras  OcorrenciaRegra[]
   /// A16: o tipo que os técnicos ensinaram por modelo (correção no cadastro em campo)
   tiposPorModelo    TipoEquipamentoModelo[]
+  /// Licitações, fase 1: os documentos da empresa (certidões, contrato social, balanços) e a configuração da emissão
+  documentosEmpresa       DocumentoEmpresa[]
+  documentosEmpresaConfig DocumentoEmpresaConfig?
+  licitacoes              Licitacao[]
   @@map("empresas")
 }
 
@@ -721,11 +725,24 @@ model Configuracao {
   /// Cópia (cc) dos e-mails da renovação e destino dos avisos ao escritório; vazio = o e-mail da empresa
   artEmailEscritorio String? @map("art_email_escritorio")
 
+  /// Varredura operacional, proposta 5.4 (CT-03): quantos dias antes do fim da vigência o contrato aparece como
+  /// "vencendo" (lista, filtro, painel inicial, Pendências e a faixa "Renovar" da ficha). Padrão de fábrica 60.
+  contratoAvisoDias Int @default(60) @map("contrato_aviso_dias")
+
+  /// Varredura operacional (PR 6, VE-18): quantos dias antes do vencimento os documentos e as despesas do veículo
+  /// entram em Pendências, no sino e no destaque da ficha. Padrão de fábrica 30 (o prazo fixo de antes)
+  veiculoAvisoDias   Int     @default(30) @map("veiculo_aviso_dias")
+
   /// Anotações 02/12 (TELA INICIAL): o que abre primeiro ao entrar, por empresa (catálogo em lib/inicio/tela-inicial).
   /// Escritório: "calendario" (padrão), "dashboard", "pendencias", "ordens", "estoque", "financeiro".
   /// App de campo (modo técnico): "meu-dia" (padrão) ou "agenda". Quem não pode ver a escolhida cai na tela de sempre.
   telaInicialEscritorio String @default("calendario") @map("tela_inicial_escritorio")
   telaInicialCampo      String @default("meu-dia") @map("tela_inicial_campo")
+
+  /// Agenda (anotação do Edione, 07/12): agendar exige horário; o campo da hora já vem com este (HH:mm de Brasília),
+  /// e a pessoa troca. Padrão de fábrica 08:00 (lib/calendario/hora-padrao). As OS antigas sem horário ficam no
+  /// grupo "A definir horário" do calendário (nada é regravado).
+  agendaHoraPadrao String @default("08:00") @map("agenda_hora_padrao")
 
   // Regras de cadastro
   clienteExigirUnidade   Boolean @default(false) @map("cliente_exigir_unidade")
@@ -956,6 +973,15 @@ model Configuracao {
   conferirMateriais       Boolean @default(true) @map("conferir_materiais")
   /// A17: o destaque "fora do previsto" na fila, em % (lançado longe do previsto em mais do que isso)
   materiaisToleranciaPct  Int     @default(50) @map("materiais_tolerancia_pct")
+  /// Ficha da OS, parte 5 (etapa A conferir): quais OS concluídas passam pela conferência antes de faturar.
+  /// TODAS (padrão) = as concluídas com algo a cobrar, mais as com destaque; DESTAQUE = só as com destaque (o A17).
+  /// SQL: prisma/sql/2027-05-10_os_conferencia_etapa.sql
+  conferenciaQuais         String   @default("TODAS") @map("conferencia_quais")
+  /// Parte 5: com a etapa ligada, "Faturar" e "Gerar medição" esperam a conferência (o servidor recusa antes)
+  faturarEsperaConferencia Boolean  @default(true) @map("faturar_espera_conferencia")
+  /// Parte 5: no modo TODAS, entram só as OS concluídas a partir daqui (a fila não nasce com as OS antigas). O SQL
+  /// grava a hora em que roda; ligar a conferência ou passar para TODAS na tela grava a hora de novo
+  conferenciaDesde         DateTime @default(now()) @map("conferencia_desde")
   /// A17: o saldo do VEÍCULO no app e o "Carregado" do "O que levar". Desligado (padrão), o app não mostra saldo nem
   /// aviso de estoque. Cada veículo passa a ter saldo a partir da primeira contagem aprovada dele (lib/estoque/veiculo)
   controlarEstoqueVeiculo Boolean @default(false) @map("controlar_estoque_veiculo")
@@ -979,6 +1005,14 @@ model Configuracao {
   ocorrenciasPortalAtencao        Boolean  @default(true) @map("ocorrencias_portal_atencao")
   /// A34: o portal do cliente aceita "Registrar reclamação" (vira ocorrência do tipo Reclamação)
   ocorrenciasPortalReclamacao     Boolean  @default(true) @map("ocorrencias_portal_reclamacao")
+
+  /// Varredura operacional, GER-05 (proposta 5.4): os prazos de aviso da empresa (lib/prazos-aviso). Padrão de fábrica 30.
+  /// Garantia do equipamento "vencendo" quando o fim está nos próximos N dias (selo, lista, filtro e painel inicial)
+  garantiaEquipamentoAvisoDias Int @default(30) @map("garantia_equipamento_aviso_dias")
+  /// Painel inicial: as medições fora da faixa dos últimos N dias
+  foraDaFaixaDias              Int @default(30) @map("fora_da_faixa_dias")
+  /// Obra entregue: "Garantia a vencer" quando o fim da garantia está nos próximos N dias (alertas e ficha do cliente)
+  garantiaObraAvisoDias        Int @default(30) @map("garantia_obra_aviso_dias")
 
   empresa                 Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   checklistDiarioTemplate ChecklistTemplate? @relation(fields: [checklistDiarioTemplateId], references: [id], onDelete: SetNull)
@@ -1235,9 +1269,12 @@ model Usuario {
   alteracoesCampoDecididas EquipamentoAlteracaoCampo[] @relation("AlteracaoCampoDecididaPor")
   /// Fotos do veículo pelo app: os pedidos "Pedir fotos ao responsável" que este usuário fez
   pedidosFotosVeiculo      VeiculoPedidoFotos[]        @relation("VeiculoPedidoFotosPor")
+  /// Licitações, fase 1: os documentos da empresa que esta pessoa renova
+  documentosEmpresaResponsavel DocumentoEmpresa[] @relation("DocumentoEmpresaResponsavel")
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
   @@map("usuarios")
+  licitacoesResponsavel  Licitacao[]                 @relation("LicitacaoResponsavel")
 }
 
 /// Preferência pessoal de tela (larguras e colunas visíveis das tabelas, …), uma linha por
@@ -1636,6 +1673,8 @@ model ContatoCliente {
   whatsappConversas       WhatsappConversa[]
   /// Leva 05/12 (R2): os relatórios enviados a este contato
   relatoriosRecebidos     RelatorioEnvio[]
+  /// Locais (07/12): os locais em que este contato é o responsável
+  locaisResponsavel       Unidade[]                @relation("UnidadeContatoResponsavel")
 
   @@index([clienteId])
   @@index([empresaId])
@@ -1714,6 +1753,13 @@ model Unidade {
   posicaoPrecisaoM       Float?    @map("posicao_precisao_m")
   telefone     String?
   observacoes  String?
+  /// Locais (anotação do Edione, 07/12): CNPJ do local (filial), com a consulta preenchendo razão social, fantasia e
+  /// endereço vazio; o nome dado ao local não muda. Tudo opcional.
+  cnpj         String?
+  razaoSocial  String?  @map("razao_social")
+  nomeFantasia String?  @map("nome_fantasia")
+  /// O contato do cliente responsável por este local (um dos contatos do cliente); vazio = nenhum
+  contatoResponsavelId String? @map("contato_responsavel_id")
   /// Pedido do cliente nesta unidade: NAO | FATURAR | EXECUTAR; nulo = como o cliente (lib/pedido-cliente/regra)
   exigePedido  String?  @map("exige_pedido")
   ativo        Boolean  @default(true)
@@ -1722,6 +1768,7 @@ model Unidade {
 
   empresa       Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   cliente       Cliente           @relation(fields: [clienteId], references: [id])
+  contatoResponsavel ContatoCliente? @relation("UnidadeContatoResponsavel", fields: [contatoResponsavelId], references: [id], onDelete: SetNull)
   equipamentos  Equipamento[]
   contratos     ContratoUnidade[]
   ordensServico OrdemServico[]
@@ -2664,7 +2711,13 @@ model OrdemServico {
   /// esta OS sem equipamento atendido (quem/quando no histórico). null = trava normal.
   semEquipamentoMotivo     String?            @map("sem_equipamento_motivo")
   origem                   OrigemOS           @default(MANUAL)
-  periodoRecorrencia       String?            @map("periodo_recorrencia")
+  /// QA-24/QA-31: por onde o cliente abriu o chamado (lib/os/abertura.ts): "QR_CODE" (página pública do QR) ou
+  /// "PORTAL" (portal do cliente). Nulo = aberta pela equipe, ou chamado anterior a este campo.
+  canalAbertura            String?            @map("canal_abertura")
+  /// QA-24: o nome de quem pediu (o contato logado ou o nome digitado na página do QR). O criadoPor continua sendo o
+  /// usuário dono técnico do registro; a tela mostra "Aberta por Ana (QR Code)".
+  solicitanteNome          String?            @map("solicitante_nome")
+  periodoRecorrencia      String?            @map("periodo_recorrencia")
   chamadoNumero            String?            @map("chamado_numero")
   contatoOrigemId          String?            @map("contato_origem_id")
   equipamentoId            String?            @map("equipamento_id")
@@ -5703,6 +5756,8 @@ enum TipoPerfilAcesso {
   TECNICO
   AUXILIAR
   PERSONALIZADO
+  /// Ficha da OS, parte 5b: quem confere e fatura a OS concluída (prisma/sql/2027-05-15_perfil_administrativo.sql)
+  ADMINISTRATIVO
 }
 
 model PerfilAcesso {
@@ -5908,10 +5963,16 @@ model VeiculoDocumento {
   nome           String
   arquivoUrl     String?              @map("arquivo_url") @db.Text
   dataVencimento DateTime?            @map("data_vencimento")
+  /// Varredura operacional (PR 6): o valor da despesa (seguro, IPVA, licenciamento). Com valor e vencimento, gera a
+  /// conta a pagar (lib/veiculos/despesas-server). Vazio = só o documento, sem conta
+  valor          Decimal?             @db.Decimal(12, 2)
+  /// A conta a pagar gerada por este documento (sem FK: a conta é do Financeiro; some ou cancelada, o vínculo é ignorado)
+  contaPagarId   String?              @map("conta_pagar_id")
   criadoEm       DateTime             @default(now()) @map("criado_em")
 
   veiculo Veiculo @relation(fields: [veiculoId], references: [id], onDelete: Cascade)
 
+  @@index([contaPagarId])
   @@map("veiculo_documentos")
 }
 
@@ -9467,4 +9528,115 @@ model OsPendenciaOrcamento {
   @@index([orcamentoId])
   @@index([dispensadaPorId])
   @@map("os_pendencias_orcamento")
+}
+
+/// Licitações, fase 1 (decisões de 08/12): o cofre de DOCUMENTOS DA EMPRESA — certidões, contrato social, balanços,
+/// alvarás — com a validade e o aviso antes de vencer. É da empresa (não do módulo de Licitações): o módulo
+/// "documentosEmpresa" liga e desliga sozinho. A emissão é MANUAL (o botão Emitir abre o site oficial; a pessoa anexa e
+/// informa a validade); `origem` já existe para uma fonte automática entrar depois sem mudar a tela.
+model DocumentoEmpresa {
+  id               String    @id @default(cuid())
+  empresaId        String    @map("empresa_id")
+  /// O tipo do catálogo (lib/documentos-empresa/tipos.ts): "CND_FEDERAL", "CRF_FGTS", "CNDT"…; "OUTRO" com nome livre
+  tipo             String
+  nome             String
+  numero           String?
+  emitidoEm        DateTime? @map("emitido_em") @db.Date
+  /// Vazio: documento sem validade (contrato social, balanço)
+  validoAte        DateTime? @map("valido_ate") @db.Date
+  responsavelId    String?   @map("responsavel_id")
+  observacao       String?
+  /// "MANUAL" (anexado por uma pessoa). Reservado para uma fonte automática no futuro.
+  origem           String    @default("MANUAL")
+  arquivoNome      String?   @map("arquivo_nome")
+  arquivoTipo      String?   @map("arquivo_tipo")
+  arquivoTamanho   Int?      @map("arquivo_tamanho")
+  /// O arquivo no banco só quando o armazenamento falhou/está desligado (arquivoPendente)
+  conteudo         String    @default("") @db.Text
+  chaveArquivo     String?   @map("chave_arquivo")
+  sha256           String?
+  arquivoPendente  Boolean   @default(false) @map("arquivo_pendente")
+  /// Renovado: o documento novo do mesmo tipo (este sai da lista e fica no histórico)
+  substituidoPorId String?   @map("substituido_por_id")
+  substituidoEm    DateTime? @map("substituido_em")
+  criadoPorId      String?   @map("criado_por_id")
+  criadoEm         DateTime  @default(now()) @map("criado_em")
+  atualizadoEm     DateTime  @updatedAt @map("atualizado_em")
+
+  empresa        Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  responsavel    Usuario?           @relation("DocumentoEmpresaResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+  substituidoPor DocumentoEmpresa?  @relation("DocumentoEmpresaRenovado", fields: [substituidoPorId], references: [id], onDelete: SetNull)
+  anteriores     DocumentoEmpresa[] @relation("DocumentoEmpresaRenovado")
+
+  @@index([empresaId, tipo])
+  @@index([empresaId, validoAte])
+  @@map("documentos_empresa")
+}
+
+/// Licitações, fase 1: a configuração dos documentos da empresa — quantos dias antes avisar e o site de emissão de
+/// cada tipo que muda por UF e cidade (certidão estadual, municipal, falência, conselho, alvará). Uma linha por empresa.
+model DocumentoEmpresaConfig {
+  id           String   @id @default(cuid())
+  empresaId    String   @unique @map("empresa_id")
+  avisoDias    Int      @default(15) @map("aviso_dias")
+  /// { "<TIPO>": "https://…" } — o site que o botão Emitir abre, por tipo (vazio: o padrão do catálogo, quando há)
+  sites        Json     @default("{}")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@map("documentos_empresa_config")
+}
+
+/// Licitações, fase 1 (decisões de 08/12): o CARTÃO da licitação no quadro — cadastrado à mão (link ou PDF do edital),
+/// com a etapa, o responsável, a sessão e, ao encerrar, o resultado e o motivo. O módulo "licitacoes" nasce desligado e
+/// anda sozinho (sem vocabulário de ramo). O que nasce do "Ganha" (contrato, obra, serviço, fornecimento) é a fase 5.
+model Licitacao {
+  id               String    @id @default(cuid())
+  empresaId        String    @map("empresa_id")
+  /// "PE 45/2026", "Cotação 311/2026"…
+  numero           String
+  orgao            String
+  objeto           String
+  /// lib/licitacoes/regras.ts › MODALIDADES
+  modalidade       String?
+  /// "LEI_14133", "SISTEMA_S" ou "OUTRO"
+  regulamento      String?
+  portal           String?
+  linkEdital       String?   @map("link_edital")
+  valorEstimado    Decimal?  @map("valor_estimado") @db.Decimal(14, 2)
+  valorProposta    Decimal?  @map("valor_proposta") @db.Decimal(14, 2)
+  /// A data e a hora da sessão (a disputa)
+  sessaoEm         DateTime? @map("sessao_em")
+  /// TRIAGEM, ANALISE, MONTANDO, PRONTA, DISPUTA, HABILITACAO, RECURSO (abertas); GANHA, PERDIDA, DESISTIDA (encerradas)
+  etapa            String    @default("TRIAGEM")
+  responsavelId    String?   @map("responsavel_id")
+  observacao       String?
+  /// O PDF do edital (opcional; o link basta)
+  arquivoNome      String?   @map("arquivo_nome")
+  arquivoTipo      String?   @map("arquivo_tipo")
+  arquivoTamanho   Int?      @map("arquivo_tamanho")
+  conteudo         String    @default("") @db.Text
+  chaveArquivo     String?   @map("chave_arquivo")
+  sha256           String?
+  arquivoPendente  Boolean   @default(false) @map("arquivo_pendente")
+  /// Resultado (ao encerrar): a posição, o valor e o nome de quem ganhou, o motivo da perda/desistência
+  posicao          Int?
+  valorVencedor    Decimal?  @map("valor_vencedor") @db.Decimal(14, 2)
+  vencedor         String?
+  /// PRECO, DOCUMENTO, ATESTADO, PRAZO, DESCLASSIFICADA, OUTRO
+  motivo           String?
+  resultadoObs     String?   @map("resultado_obs")
+  encerradaEm      DateTime? @map("encerrada_em")
+  criadoPorId      String?   @map("criado_por_id")
+  criadoEm         DateTime  @default(now()) @map("criado_em")
+  atualizadoEm     DateTime  @updatedAt @map("atualizado_em")
+
+  empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  responsavel Usuario? @relation("LicitacaoResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, etapa])
+  @@index([empresaId, sessaoEm])
+  @@map("licitacoes")
 }

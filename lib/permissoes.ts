@@ -18,7 +18,7 @@ export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
 export type IconeModulo =
   | "ClipboardList" | "Users" | "Thermometer" | "CalendarDays" | "QrCode" | "Package" | "ShoppingCart" | "Calculator"
   | "FileText" | "Wallet" | "UsersRound" | "Truck" | "Settings" | "BarChart3" | "LayoutDashboard" | "FileBadge" | "Trophy"
-  | "UserPlus" | "FileSignature" | "MessageCircle" | "Building2" | "AlertTriangle";
+  | "UserPlus" | "FileSignature" | "MessageCircle" | "Building2" | "AlertTriangle" | "Gavel";
 export interface ModuloDef { id: string; label: string; icone: IconeModulo; acoes: Acao[] }
 export interface SecaoDef { id: string; label: string; modulos: ModuloDef[] }
 
@@ -140,6 +140,17 @@ export const SECOES: SecaoDef[] = [
       // Sem "visualizar": entra quem tem qualquer uma (podeEntrarNoModulo). Perfil gravado antes não a tem (nenhum
       // UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre.
       { id: "atendimento", label: "Atendimento pelo WhatsApp", icone: "MessageCircle", acoes: ["atender", "verTodas", "gerenciar"] },
+      // DOCUMENTOS DA EMPRESA (Licitações, fase 1): o cofre de certidões, contrato social, balanços e alvarás com
+      // validade. O módulo da empresa "documentosEmpresa" nasce DESLIGADO. Perfil gravado antes não a tem (nenhum
+      // UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre; os perfis
+      // Supervisor e Financeiro novos nascem com as quatro (tabela D3 da proposta de Licitações).
+      { id: "documentosEmpresa", label: "Documentos da empresa", icone: "FileBadge", acoes: ["visualizar", "criar", "editar", "excluir"] },
+      // LICITAÇÕES (fase 1): o quadro e o cartão de cada licitação. O módulo da empresa "licitacoes" nasce DESLIGADO.
+      // A chave é "licitacao" (no singular) DE PROPÓSITO: a antiga, no plural, ainda mora em perfis gravados antes (o
+      // módulo-fantasma de docs/golive-acabamentos.md › e) e não pode voltar a conceder nada sozinha. Perfil gravado
+      // antes não tem esta (nenhum UPDATE em perfis): o dono liga; o administrador tem sempre; o Supervisor novo nasce
+      // com as quatro e o Financeiro só com "Visualizar" (tabela D3 da proposta).
+      { id: "licitacao", label: "Licitações", icone: "Gavel", acoes: ["visualizar", "criar", "editar", "excluir"] },
     ],
   },
   {
@@ -332,6 +343,8 @@ const ROTA_MODULO: Record<string, string> = {
   compras: "compras",
   "leads-site": "orcamentos",   // leads do site são orçamentos (nome/WhatsApp/valores)
   atendimento: "atendimento",   // Atendimento WhatsApp: sem "visualizar" — entra quem tem alguma ação
+  "documentos-empresa": "documentosEmpresa",
+  licitacoes: "licitacao", // o endereço é no plural; a permissão, no singular (ver SECOES)
 };
 
 /**
@@ -444,6 +457,8 @@ export const PRESETS: Record<string, Permissoes> = {
     veiculos: ["visualizar", "checklist", "gerenciar"],
     desempenho: ["visualizar"], // revisar penalidades concede-se explicitamente
     estoque: ["visualizar", "gerenciar", "separar"],
+    documentosEmpresa: ["visualizar", "criar", "editar", "excluir"],
+    licitacao: ["visualizar", "criar", "editar", "excluir"],
     relatorios: ["visualizar", "exportar"],
   }),
   FINANCEIRO: montarPermissoes({
@@ -455,6 +470,8 @@ export const PRESETS: Record<string, Permissoes> = {
     financeiro: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "folha", "fiscal"],
     compras: ["visualizar", "gerenciar"],
     estoque: ["visualizar"],
+    documentosEmpresa: ["visualizar", "criar", "editar", "excluir"],
+    licitacao: ["visualizar"],
     relatorios: ["visualizar", "exportar"],
   }),
   TECNICO: montarPermissoes({
@@ -472,6 +489,21 @@ export const PRESETS: Record<string, Permissoes> = {
     calendario: ["visualizar"],
     veiculos: ["visualizar", "checklist"],
   }),
+  /**
+   * Ficha da OS, parte 5b (proposta, seção 3.9): quem CONFERE e FATURA a OS concluída (o auxiliar administrativo da
+   * Termofrio). Vê as OS, confere o material e os valores ("Conferir materiais") e corrige o que o técnico lançou
+   * (corrigir uma linha e marcar os itens executados pedem "Editar" a OS), fatura ou gera a medição e acompanha as
+   * contas a receber. Sem agenda, sem concluir, criar ou excluir OS, sem fluxo de caixa, folha e fiscal.
+   */
+  ADMINISTRATIVO: montarPermissoes({
+    dashboard: ["visualizar"],
+    ordens: ["visualizar", "editar", "conferirMateriais"],
+    clientes: ["visualizar"],
+    orcamentos: ["visualizar"],
+    contratos: ["visualizar"],
+    financeiro: ["visualizar", "medicoes", "contasReceber"],
+    estoque: ["visualizar"],
+  }),
   PERSONALIZADO: permissoesVazias(),
 };
 
@@ -482,6 +514,7 @@ export const CORES_PERFIL: Record<string, string> = {
   FINANCEIRO: corDado.amarelo,
   TECNICO: corDado.azul,
   AUXILIAR: corDado.cinza,
+  ADMINISTRATIVO: corDado.ciano,
   PERSONALIZADO: corDado.roxo,
 };
 
@@ -491,5 +524,6 @@ export const TIPOS_PERFIL_LABEL: Record<string, string> = {
   FINANCEIRO: "Financeiro",
   TECNICO: "Técnico",
   AUXILIAR: "Auxiliar",
+  ADMINISTRATIVO: "Administrativo",
   PERSONALIZADO: "Personalizado",
 };

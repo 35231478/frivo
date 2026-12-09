@@ -1,0 +1,105 @@
+// @vitest-environment happy-dom
+/**
+ * Anotação do Edione (varredura operacional, PR 6): na ficha do veículo, seguro, IPVA e licenciamento têm o Valor (com
+ * vencimento, vira conta a pagar ao salvar), o link da conta gerada e o destaque "vencendo" com os dias da empresa.
+ * Dados fictícios.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement, type ReactElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { montarPermissoes, type Permissoes } from "@/lib/permissoes";
+import { chaveHojeBR } from "@/lib/fuso";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+vi.setConfig({ testTimeout: 30_000 });
+
+const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: () => {}, back: () => {} }),
+  usePathname: () => "/veiculos", useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/components/ui/avisos", async (original) => {
+  const real = await original<typeof import("@/components/ui/avisos")>();
+  return { ...real, toast: vi.fn(real.toast) };
+});
+
+let root: Root, caixa: HTMLDivElement;
+const chamadas: { url: string; metodo: string; corpo: any }[] = [];
+let respostaSalvar: unknown = {};
+const esperar = () => act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)); });
+const txt = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const $ = <T extends Element = HTMLElement>(sel: string, dentro: ParentNode = document) => dentro.querySelector(sel) as T | null;
+const $$ = (sel: string, dentro: ParentNode = document) => [...dentro.querySelectorAll(sel)] as HTMLElement[];
+
+async function montar(el: ReactElement, permissoes: Permissoes) {
+  const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+  caixa = document.createElement("div");
+  document.body.appendChild(caixa);
+  root = createRoot(caixa);
+  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: el })); });
+  await esperar();
+}
+
+beforeAll(async () => {
+  await import("@/components/ui/avisos");
+  await import("@/components/providers/permissoes-provider");
+  await import("@/components/forms/veiculo-form");
+}, 180_000);
+beforeEach(async () => {
+  chamadas.length = 0; respostaSalvar = {}; nav.push.mockClear();
+  vi.mocked((await import("@/components/ui/avisos")).toast).mockClear();
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+    const metodo = String(init.method ?? "GET");
+    chamadas.push({ url, metodo, corpo: typeof init.body === "string" && init.body ? JSON.parse(init.body) : null });
+    const corpo = metodo === "PUT" ? respostaSalvar : url.startsWith("/api/tecnicos") || url.startsWith("/api/equipes") || url.startsWith("/api/checklists") ? [] : {};
+    return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
+  }));
+});
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+
+const daqui = (dias: number) => { const d = new Date(`${chaveHojeBR()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + dias); return d.toISOString().slice(0, 10); };
+const INICIAL = {
+  id: "v1", placa: "FRV1A01", marca: "Fiat", modelo: "Fiorino", tipo: "CARRO", status: "ATIVO", responsavelId: "", equipeId: "", fotos: [], fotosRotulos: [], checklists: [], manutencoes: [],
+  documentos: [
+    { tipo: "IPVA", nome: "IPVA 2027", arquivoUrl: null, dataVencimento: `${daqui(40)}T00:00:00.000Z`, valor: 1234.56, contaPagarId: "cp1" },
+    { tipo: "CNH_MOTORISTA", nome: "CNH", arquivoUrl: null, dataVencimento: null, valor: null, contaPagarId: null },
+  ],
+};
+const GERENCIA = montarPermissoes({ veiculos: ["visualizar", "gerenciar"], financeiro: ["visualizar"] });
+
+async function abrir(props: Record<string, unknown>) {
+  const { VeiculoForm } = await import("@/components/forms/veiculo-form");
+  await montar(createElement(VeiculoForm, { initialData: INICIAL, abaInicial: "documentos", ...props }), GERENCIA);
+}
+
+describe("despesas do veículo na ficha", () => {
+  it("com o Financeiro: Valor só no IPVA (não na CNH), link da conta e o destaque com os dias da empresa", async () => {
+    await abrir({ geraConta: true, diasAviso: 45, contasDespesa: { cp1: { numero: "CP-2026-0007", status: "PENDENTE" } } });
+    const [ipva, cnh] = $$("[data-documento-veiculo]");
+    expect(ipva.getAttribute("data-documento-veiculo")).toBe("IPVA");
+    expect($<HTMLInputElement>("[data-valor-despesa]", ipva)?.value).toBe("1234.56");
+    expect($("[data-valor-despesa]", cnh)).toBeNull();
+    const link = $<HTMLAnchorElement>("[data-conta-despesa]", ipva);
+    expect(txt(link)).toBe("Conta a pagar CP-2026-0007");
+    expect(link?.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1");
+    expect(txt(ipva)).toContain("Vence em 45 dias");
+  });
+
+  it("sem o Financeiro: nenhum Valor; o destaque segue os dias da empresa (40 dias fora de 30)", async () => {
+    await abrir({ geraConta: false, diasAviso: 30 });
+    expect($("[data-valor-despesa]")).toBeNull();
+    expect($("[data-conta-despesa]")).toBeNull();
+    expect(txt($$("[data-documento-veiculo]")[0])).not.toMatch(/Vence em/);
+  });
+
+  it("salvar manda o valor e a conta de cada documento e avisa a conta gerada", async () => {
+    respostaSalvar = { id: "v1", despesas: { criadas: 1, atualizadas: 0 } };
+    await abrir({ geraConta: true, diasAviso: 30 });
+    await act(async () => { $<HTMLButtonElement>("[data-salvar-veiculo]")!.click(); });
+    await esperar();
+    const put = chamadas.find((c) => c.metodo === "PUT");
+    expect(put?.corpo.documentos.map((d: any) => [d.tipo, d.valor, d.contaPagarId])).toEqual([["IPVA", "1234.56", "cp1"], ["CNH_MOTORISTA", "", null]]);
+    const { toast } = await import("@/components/ui/avisos");
+    expect(vi.mocked(toast).mock.calls[0][0]).toBe("Veículo salvo. Conta a pagar gerada.");
+  });
+});
