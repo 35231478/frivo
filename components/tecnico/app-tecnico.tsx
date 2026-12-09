@@ -37,6 +37,7 @@ import { SaidasDaTrava } from "@/components/tecnico/sair";
 import { faltaNoFundoAgora } from "@/lib/tecnico/fundo-da-tela";
 import { GuiaPrimeiroAcesso, ProvedorPrimeiroAcesso, usePrimeiroAcesso } from "@/components/tecnico/primeiro-acesso";
 import { guiaAbre, type PrimeiroAcessoServidor } from "@/lib/tecnico/primeiro-acesso";
+import { exigeNoAparelho, raioNoAparelho } from "@/lib/tecnico/localizacao-modo";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
 
@@ -120,9 +121,11 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   const desligada = vistaDesligada(vista, { desempenho: usuario.desempenho, oQueLevar: config.oQueLevar });
   useEffect(() => { if (desligada) irPara({ ver: "dia" }, true); }, [desligada]);
   const ativa =vista?.ver === "os" || vista?.ver === "equipamento" ? "dia" : vista?.ver === "levar" ? (vista.dia ? "agenda" : "dia") : vista?.ver === "despesas" ? "perfil" : vista?.ver;
-  // "Exigir localização ativa": sem GPS, o app fica travado (libera sozinho quando a posição volta)
-  const loc = useLocalizacaoObrigatoria(config.exigirLocalizacao);
-  const travadoLoc = config.exigirLocalizacao && loc.estado !== "ok";
+  // "Exigir localização ativa": sem GPS, o app fica travado (libera sozinho quando a posição volta). P-01: só vale no
+  // "Acompanhar no mapa" (antes, com a localização sem uso, o técnico ficava travado por nada)
+  const exigeLoc = exigeNoAparelho(config);
+  const loc = useLocalizacaoObrigatoria(exigeLoc);
+  const travadoLoc = exigeLoc && loc.estado !== "ok";
   // Checklist do veículo obrigatório: nos dias de checklist, a única tela até fazer (ou "não vou usar")
   const porteiro = usePorteiro(resumoPorteiro);
   const travadoPorteiro = !travadoLoc && !!resumoPorteiro && (porteiro.aberto || porteiro.carregando);
@@ -256,8 +259,9 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
               <ProvedorBarraInterna value={{ slot, estado: estadoApp, onSync: abrirSincronizacao }}>
                 {resumoPorteiro && ativa === "dia" && <AtalhoChecklist porteiro={porteiro} />}
                 <Conteudo vista={vista} perfilInicial={perfilInicial} erroChecklist={checklist.erro} pendentesChecklist={checklist.pendentes} dispensarErroChecklist={porteiro.dispensarErro} />
-                {/* Chegada pelo GPS: "Chegou a <unidade>?" perto do local de uma OS de hoje (só com o rastreamento ligado) */}
-                {config.rastrearLocalizacao && config.raioChegadaM > 0 && <HostChegada />}
+                {/* Chegada pelo GPS: "Chegou a <unidade>?" perto do local de uma OS de hoje (P-01: "Só na chegada" e
+                    "Acompanhar no mapa", com o raio da empresa) */}
+                {raioNoAparelho(config) > 0 && <HostChegada />}
               </ProvedorBarraInterna>
             )}
       </main>
@@ -314,7 +318,7 @@ function Conteudo({ vista, perfilInicial, erroChecklist, pendentesChecklist, dis
     case "equipamento": return <VistaFichaEquipamento key={vista.q} valor={vista.q} />;
     case "despesas": return <VistaDespesas />;
     case "levar": return <VistaOQueLevar key={vista.dia ?? "hoje"} dia={vista.dia} />;
-    case "chat": return <VistaChat key={vista.c ?? ""} c={vista.c} a={vista.a} />;
+    case "chat": return <VistaChat key={`${vista.c ?? ""}${vista.daOs ? "|os" : ""}`} c={vista.c} a={vista.a} daOs={vista.daOs} />;
     default: return <MeuDia />;
   }
 }

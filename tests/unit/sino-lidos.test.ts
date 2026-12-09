@@ -86,10 +86,11 @@ describe("os avisos do número", () => {
       whatsappSemResposta: "whatsappSemResposta", whatsappSemOs: "whatsappSemOs",
       osSemTecnico: "osSemTecnico", osAtrasadas: "atendimentosAtraso", atividadesEsquecidas: "atividadesEsquecidas", impedimentosAbertos: "impedimentosAbertos", visitasNaoConcluidas: "visitasNaoConcluidas", comentariosCampo: "comentariosCampo",
       ocorrenciasComigo: "ocorrenciasComigo", // A34
+      documentosVencendo: "documentosVencendo", // PR 6: o mesmo aviso do número do sino
       pmocsVencendo: "pmocsVencendo", ocorrenciasNovas: "ocorrenciasNovas", obrasAtrasadas: null, medicoesAEmitir: null, medicoesAguardando: null,
       // Projetos O-3 (PR C): os avisos de custo ficam fora do número
       osObraSemMaterial: null, notasSemObra: null, obrasCustoAcima: null,
-      laudosVencidos: "laudosVencidos", laudosAusentes: null, laudosVencendo: "laudosVencendo", orcamentosVencendo: "orcamentosVencendo",
+      laudosVencidos: "laudosVencidos", laudosAusentes: null, laudosVencendo: "laudosVencendo", orcamentosVencendo: "orcamentosVencendo", osAFaturar: null,
       // R5: o orçamento a fazer entra no número (o vencido com o seu próprio aviso)
       orcamentosAFazer: "orcamentosAFazer", orcamentosAFazerVencidos: "orcamentosAFazerVencidos",
       despesasCampo: "despesasCampo",
@@ -104,6 +105,10 @@ describe("os avisos do número", () => {
       semNotificacoes: null, pmocOsAtrasadas: null,
       // Anotações 01/12 (D): as ARTs ficam no painel, fora do número
       artsVencidas: null, artsVencendo: null,
+      // Proposta 5.4: os contratos vencendo ficam no painel, fora do número
+      contratosVencendo: null,
+      // Licitações, fase 1: os documentos da empresa ficam no painel, fora do número
+      documentosEmpresaVencidos: null, documentosEmpresaVencendo: null,
       // R2: cliente sem contato para receber relatório fica no painel, fora do número
       relatorioSemContato: null,
       // Materiais a conferir fica no painel, fora do número
@@ -112,6 +117,8 @@ describe("os avisos do número", () => {
       avisosChegada: null,
       // Boletos A5: o certificado do banco fica no painel, fora do número
       certificadoBancoVencido: null, certificadoBancoVencendo: null,
+      // Anotação do Edione: o cadastro de equipamento a conferir fica no painel, fora do número
+      cadastrosAConferir: null,
     });
   });
 });

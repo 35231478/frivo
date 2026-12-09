@@ -7,7 +7,8 @@
  *  - "Registrar chegada" é o MESMO "Cheguei" (op avisoCliente CHEGOU na fila, sem sinal também) e entra na OS;
  *  - "Agora não": some e não volta para aquela atividade naquele dia (nem reabrindo o app);
  *  - fora do raio, OS já chegada, OS de outro dia, pedido travando: nada;
- *  - rastreamento desligado ou raio 0: o GPS nem é acompanhado e nada aparece;
+ *  - P-01: "Não usar" (sem rastreamento e raio 0) ou raio 0: o GPS nem é acompanhado e nada aparece; "Só na chegada"
+ *    (sem rastreamento, raio > 0): pergunta, sem rastreio para o mapa;
  *  - app em segundo plano: a notificação do sistema (uma vez), com a mesma pergunta;
  *  - unidade sem posição: o "Cheguei" leva a posição do aparelho (só com o rastreamento ligado e GPS bom).
  */
@@ -21,6 +22,7 @@ import { MotorSync } from "@/lib/tecnico/offline/motor";
 import { Rastreio } from "@/lib/tecnico/offline/rastreio";
 import { CONFIG_APP_PADRAO, type ConfigApp } from "@/lib/tecnico/config-app";
 import { CHAVE_RECUSAS_CHEGADA } from "@/lib/tecnico/chegada-gps";
+import { raioNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import type { CartaoTela } from "@/lib/tecnico/offline/tipos";
 import type { Coordenadas } from "@/lib/tecnico/geo";
 
@@ -127,7 +129,8 @@ const chegadas = () => enviadas.filter((o) => o.tipo === "avisoCliente" && o.dad
 /** O aparelho informa uma posição (como o watchPosition faria) */
 const andar = async (c: Coordenadas) => { expect(ouvinte, "o GPS está sendo acompanhado").toBeTruthy(); await act(async () => { ouvinte!(c); }); await esperar(); };
 /** Rastreio do Mapa (o do contexto) com GPS e rede simulados: não interfere na pergunta */
-const criarRastreio = (m: MotorSync) => new Rastreio(m.banco, { ler: async () => null, fetch: (async () => new Response("{}", { status: 200 })) as unknown as typeof fetch, permissao: async () => "granted", bateria: async () => null, online: () => online });
+let rastreiosCriados = 0;
+const criarRastreio = (m: MotorSync) => (rastreiosCriados++, new Rastreio(m.banco, { ler: async () => null, fetch: (async () => new Response("{}", { status: 200 })) as unknown as typeof fetch, permissao: async () => "granted", bateria: async () => null, online: () => online }));
 
 async function abrir(config: ConfigApp = LIGADO) {
   const { ProvedorTecnico, useVista } = await import("@/components/tecnico/contexto");
@@ -139,7 +142,8 @@ async function abrir(config: ConfigApp = LIGADO) {
     if (!v) return null;
     return v.ver === "os" ? createElement("div", { "data-vista": "os", "data-os": v.a }) : createElement(MeuDia);
   }
-  const host = config.rastrearLocalizacao && config.raioChegadaM > 0
+  // a mesma condição da casca do app (P-01: Só na chegada e Acompanhar, com raio)
+  const host = raioNoAparelho(config) > 0
     // a releitura por tempo fica longe (1 min): a lista chega pelo aviso do Meu dia e pela fila, como no app
     ? createElement(HostChegada, { key: "chegada", observar, permissao, notificar, visivel: () => visivel, releituraMs: 60_000 })
     : null;
@@ -260,10 +264,24 @@ describe("a pergunta dentro do raio", () => {
 });
 
 describe("quando NÃO pergunta", () => {
-  it("rastreamento desligado na empresa: o GPS nem é acompanhado e nada aparece", async () => {
-    await abrir({ ...CONFIG_APP_PADRAO, rastrearLocalizacao: false });
+  it("P-01, 'Não usar' (rastreamento desligado e raio 0): o GPS nem é acompanhado e nada aparece", async () => {
+    await abrir({ ...CONFIG_APP_PADRAO, rastrearLocalizacao: false, raioChegadaM: 0 });
     expect(observacoes).toBe(0);
     expect(pergunta()).toBeNull();
+  });
+
+  it("P-01, 'Só na chegada' (rastreamento desligado, raio 150): pergunta perto do local, sem rastreio para o mapa", async () => {
+    rastreiosCriados = 0;
+    await abrir({ ...CONFIG_APP_PADRAO, rastrearLocalizacao: false });
+    expect(rastreiosCriados).toBe(0);
+    expect(observacoes).toBe(1);
+    await andar(PERTO);
+    expect(texto($("[data-chegada-titulo]"))).toBe("Chegou em Loja Centro?");
+    await clicar($("[data-chegada-registrar]"));
+    await esperarAte(() => chegadas().length === 1, "o Cheguei subiu");
+    // o "Cheguei" sem posição nenhuma; e o rastreio do mapa nunca ligou
+    expect(chegadas()[0].dados).toEqual({ evento: "CHEGOU" });
+    expect(rastreiosCriados).toBe(0);
   });
 
   it("raio 0 (a empresa não quer a pergunta): nada, mesmo com o rastreamento ligado", async () => {
@@ -330,7 +348,7 @@ describe("unidade SEM posição: a primeira chegada leva a posição do aparelho
     expect(chegadas()[0].dados).toEqual({ evento: "CHEGOU" });
   });
 
-  it("rastreamento desligado: o 'Cheguei' não lê o GPS para o local (nada de posição)", async () => {
+  it("rastreamento desligado (P-01: 'Só na chegada'): o 'Cheguei' não lê o GPS para o local (nada de posição)", async () => {
     cartoes = { aA: { rota: ROTA_ESCRITA, localSemPosicao: true } };
     const lidas = vi.spyOn(window.navigator.geolocation, "getCurrentPosition");
     await abrir({ ...CONFIG_APP_PADRAO, rastrearLocalizacao: false });

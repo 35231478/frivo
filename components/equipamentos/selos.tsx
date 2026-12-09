@@ -3,8 +3,20 @@ import { cn, formatarData } from "@/lib/utils";
 import {
   situacaoGarantia, LABELS_SITUACAO_GARANTIA, COR_SITUACAO_GARANTIA,
 } from "@/lib/equipamento-garantia";
+import { ROTULO_SITUACAO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
+import { StatusPill } from "@/components/ui/status-pill";
 
 const ICONE_GARANTIA = { vigente: ShieldCheck, vencendo: ShieldAlert, vencida: ShieldX } as const;
+
+/** Selo da situação atual com defeito (Parado ou Atenção, lib/equipamento/situacao-atual); Normal não leva selo */
+export function SituacaoSelo({ situacao, className }: { situacao: SituacaoEquipamento | null | undefined; className?: string }) {
+  if (situacao !== "PARADO" && situacao !== "COM_RESTRICAO") return null;
+  return (
+    <StatusPill tom={situacao === "PARADO" ? "atrasado" : "atencao"} tamanho="sm" data-situacao-equipamento={situacao} className={className}>
+      {ROTULO_SITUACAO[situacao]}
+    </StatusPill>
+  );
+}
 
 /** Selo Ativo/Inativo. */
 export function StatusSelo({ ativo, className }: { ativo: boolean; className?: string }) {
@@ -21,11 +33,11 @@ export function StatusSelo({ ativo, className }: { ativo: boolean; className?: s
 }
 
 /**
- * Selo da garantia: em garantia / vencendo (≤30d) / vencida.
+ * Selo da garantia: em garantia / vencendo (nos dias de aviso da empresa, `avisoDias`; sem eles, 30) / vencida.
  * `compacto` mostra só a data de fim (listagem); senão, rótulo + data (perfil).
  */
-export function GarantiaSelo({ fim, compacto, className }: { fim: Date | string | null | undefined; compacto?: boolean; className?: string }) {
-  const sit = situacaoGarantia(fim);
+export function GarantiaSelo({ fim, compacto, className, avisoDias }: { fim: Date | string | null | undefined; compacto?: boolean; className?: string; avisoDias?: number }) {
+  const sit = situacaoGarantia(fim, undefined, avisoDias);
   if (!fim || !sit) {
     return compacto
       ? <span className="text-xs text-ink-subtle">—</span>

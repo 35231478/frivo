@@ -76,13 +76,12 @@ describe("escritório: liberar o acesso ao portal", () => {
     await clicar($("[data-copiar-senha]"));
     expect(copiado).toEqual(["Abc23456defg"]);
     expect(texto($("[data-copiar-senha]"))).toBe("Copiada");
-    const mail = decodeURIComponent(($("[data-convite-email]") as HTMLAnchorElement).href);
+    // CLI-07: o convite por e-mail sai pelo sistema (botão), não por mailto; o WhatsApp leva a senha provisória
+    expect($("[data-convite-email]")!.tagName).toBe("BUTTON");
     const wpp = decodeURIComponent(($("[data-convite-whatsapp]") as HTMLAnchorElement).href);
-    for (const m of [mail, wpp]) {
-      expect(m).toContain("Senha provisória: Abc23456defg");
-      expect(m).toContain("No primeiro acesso, o portal pede para criar uma senha própria.");
-      expect(m).toContain("https://app.exemplo.test/portal/login");
-    }
+    expect(wpp).toContain("Senha provisória: Abc23456defg");
+    expect(wpp).toContain("No primeiro acesso, o portal pede para criar uma senha própria.");
+    expect(wpp).toContain("https://app.exemplo.test/portal/login");
     expect(wpp).toContain("wa.me/5562900000001");
   });
 
@@ -172,7 +171,7 @@ describe("pronto-janeiro-3: Cliente › Portal", () => {
     await esperar();
     return onAcessoLiberado;
   }
-  it("liberar o acesso avisa a ficha (a chave \"Portal ativo\" liga, como o servidor) e o contato fica \"Aguardando 1º acesso\"", async () => {
+  it("liberar o acesso avisa a ficha (o portal do cliente liga, como no servidor) e o contato fica \"Aguardando 1º acesso\"", async () => {
     const aviso = await montarLista([{ id: "ct1", nome: "Paula Fictícia", email: "paula@clinica.test", temAcesso: false }]);
     expect($("[data-situacao-portal]")!.getAttribute("data-situacao-portal")).toBe("sem");
     respostas[`PUT ${URL_ACESSO}`] = { status: 200, corpo: { temAcesso: true, senhaProvisoria: "Prov-2026ab", acessoConcedidoEm: "2026-11-27T12:00:00.000Z" } };
@@ -187,6 +186,15 @@ describe("pronto-janeiro-3: Cliente › Portal", () => {
       { id: "ct2", nome: "Rafael", email: "r@x.test", temAcesso: true, trocarSenha: true },
     ]);
     expect([...caixa.querySelectorAll("[data-situacao-portal]")].map((e) => texto(e))).toEqual(["Acesso ativo", "Aguardando 1º acesso"]);
+  });
+  it("PC-23: o último acesso aparece para quem já entrou; aberto o acesso, o painel não repete outra situação", async () => {
+    await montarLista([
+      { id: "ct1", nome: "Paula", email: "p@x.test", temAcesso: true, trocarSenha: false, ultimoAcesso: "2026-12-05T13:00:00.000Z" },
+      { id: "ct2", nome: "Rafael", email: "r@x.test", temAcesso: true, trocarSenha: true },
+    ]);
+    expect([...caixa.querySelectorAll("[data-ultimo-acesso-portal]")].map((e) => texto(e))).toEqual(["Último acesso 05/12/2026"]);
+    await clicar(botao("Gerenciar acesso ao portal"));
+    expect(texto(caixa).match(/Acesso ativo/g)).toHaveLength(1);
   });
   it("revogar que falha mostra o motivo (antes: nada acontecia)", async () => {
     await montarAcesso(true);

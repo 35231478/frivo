@@ -141,6 +141,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "PORTAL_RECUPERACAO_SENHA", nome: "Nova senha do portal do cliente", assunto: "Nova senha do portal do cliente — {{empresa_nome}}",
     corpo: `${SAUDACAO("usuario_nome")}<p>Recebemos um pedido para criar uma nova senha do portal do cliente de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Se não foi você quem pediu, ignore este e-mail: a sua senha atual continua valendo.</p>`,
     botaoLabel: "Criar nova senha", botaoVar: "link_definir_senha" },
+  // CLI-07: o convite do PORTAL DO CLIENTE, mandado pela equipe ao liberar o acesso de um contato (lib/portal/recuperacao)
+  { tipo: "PORTAL_CONVITE", nome: "Convite do portal do cliente", assunto: "Acesso ao portal do cliente — {{empresa_nome}}",
+    corpo: `${SAUDACAO("usuario_nome")}<p>O acesso ao portal do cliente de <strong>{{empresa_nome}}</strong> está pronto. No portal ficam as ordens de serviço, os documentos e as faturas. Crie a sua senha pelo botão abaixo; o login é este e-mail.</p><p style="${APOIO}">O link vale por {{validade_convite}} e só pode ser usado uma vez. Se o prazo passar, use "Esqueci minha senha" na tela de entrada do portal. Se não esperava este convite, ignore este e-mail.</p>`,
+    botaoLabel: "Criar minha senha", botaoVar: "link_definir_senha" },
   // Compras: o Pedido de Compra (sem preços) vai ao contato do fornecedor para cotação
   { tipo: "PEDIDO_COMPRA", nome: "Pedido de Compra ao fornecedor", assunto: "Pedido de Compra {{numero_pedido}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("fornecedor_nome")}<p>Segue o Pedido de Compra <strong>{{numero_pedido}}</strong> para cotação{{prazo_necessario}}. Pedimos o preço, a validade da proposta e o prazo de entrega de cada item, em resposta a este e-mail.</p>`,

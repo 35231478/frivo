@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { acessoPortalSchema } from "@/lib/validations";
 import { gerarSenhaProvisoria } from "@/lib/portal/gerar-senha";
 import { emailDePortalEmUso, MSG_EMAIL_PORTAL_EM_USO } from "@/lib/acesso/email-unico";
+import { urlBasePublica } from "@/lib/acesso/recuperacao";
+import { enviarConvitePortal, VALIDADE_CONVITE_PORTAL_HORAS } from "@/lib/portal/recuperacao";
 
 type Params = { params: Promise<{ id: string; contatoId: string }> };
 
@@ -60,7 +62,19 @@ export async function PUT(req: NextRequest, { params }: Params) {
     await prisma.cliente.update({ where: { id }, data: { portalAtivo: true } });
   }
 
+  // CLI-07: acesso novo vai com o convite por e-mail (link de criar a senha). Sem e-mail configurado na empresa, o
+  // acesso fica liberado do mesmo jeito e a tela mostra o motivo, com a senha provisória e o WhatsApp como alternativa.
+  const convite = senhaGerada && atualizado.senha && atualizado.email
+    ? await enviarConvitePortal(
+      { id: atualizado.id, nome: contato.nome, email: atualizado.email, senha: atualizado.senha, empresaId },
+      urlBasePublica(req.nextUrl.origin),
+    )
+    : null;
+
   return NextResponse.json({
+    conviteEnviado: convite?.ok ?? false,
+    conviteErro: convite && !convite.ok ? convite.erro : null,
+    validadeConviteHoras: VALIDADE_CONVITE_PORTAL_HORAS,
     id: atualizado.id,
     email: atualizado.email,
     permissoes: atualizado.permissoes,

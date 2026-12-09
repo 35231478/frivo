@@ -7,6 +7,8 @@ import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { organizarFotosVeiculo } from "@/lib/veiculo-fotos";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { temModulo } from "@/lib/modulos/servidor";
+import { extrasDocumentoSchema, extrasDoDocumento } from "@/lib/veiculos/despesas";
+import { sincronizarDespesasDoVeiculo } from "@/lib/veiculos/despesas-server";
 
 /**
  * Frota desligada: a LEITURA da lista devolve vazio em vez de 403, de propósito. Quem chama esta
@@ -80,6 +82,7 @@ export async function POST(req: NextRequest) {
     if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: 400 });
     docsValidados.push({ ...d, arquivoUrl: r.conteudo });
   }
+  const extras = extrasDocumentoSchema.parse(body?.documentos);
   // Frente primeiro (capa), depois traseira, laterais e outros
   const { fotos, fotosRotulos } = organizarFotosVeiculo(fotosValidadas.fotos, rotulosBrutos);
 
@@ -95,15 +98,18 @@ export async function POST(req: NextRequest) {
       proximaRevisaoData: proximaRevisaoData ? new Date(proximaRevisaoData) : null,
       seguroVencimento: seguroVencimento ? new Date(seguroVencimento) : null,
       documentos: {
-        create: docsValidados.map((d) => ({
+        // Despesa do documento (PR 6): o valor; veículo novo não tem conta a manter
+        create: docsValidados.map((d, i) => ({
           tipo: d.tipo,
           nome: d.nome,
           arquivoUrl: d.arquivoUrl,
           dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : null,
+          ...extrasDoDocumento(d.tipo, extras[i], new Set()),
         })),
       },
     },
   });
+  const despesas = await sincronizarDespesasDoVeiculo(veiculo.id, empresaId).catch((e) => { console.error("[veiculos] despesas", e); return null; });
 
-  return NextResponse.json(veiculo, { status: 201 });
+  return NextResponse.json({ ...veiculo, despesas }, { status: 201 });
 }

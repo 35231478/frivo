@@ -121,6 +121,12 @@ export function opcoesFiltrosPortal(lista: readonly EquipamentoPortal[]) {
   };
 }
 
+/** PC-11: "13 equipamentos", "1 equipamento", "4 de 13 equipamentos" (sem "(s)") */
+export function textoDoContador(mostrados: number, total: number): string {
+  const nome = total === 1 ? "equipamento" : "equipamentos";
+  return mostrados === total ? `${total} ${nome}` : `${mostrados} de ${total} ${nome}`;
+}
+
 /** Resumo para o topo da lista e o início: quantos em cada situação */
 export function contarSituacoes(lista: readonly EquipamentoPortal[]): Record<SituacaoEquipPortal, number> {
   const r = { A_AGENDAR: 0, REAGENDADA: 0, OCORRENCIA: 0, EM_DIA: 0, SEM_PROGRAMACAO: 0 } as Record<SituacaoEquipPortal, number>;

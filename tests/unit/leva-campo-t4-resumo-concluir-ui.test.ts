@@ -171,8 +171,11 @@ describe("Concluir atividade — o resumo para o escritório no formato novo (se
     expect(area().value).toContain("Bloco B\nSala 101: Split · LG. Atenção: filtro rasgado.\n");
   });
 
-  it("obrigatório: apagado, não conclui e mostra a falta", async () => {
+  // P-03: obrigatório = revisar o resumo do app ("Revisei o resumo" libera, sem digitar)
+  it("obrigatório: revisado, conclui; apagado, não conclui e mostra a falta", async () => {
     await abrir(OS, { ...CONFIG_APP_PADRAO, conclusaoObrigatoria: true });
+    expect(($("[data-confirmar-conclusao]") as HTMLButtonElement).disabled).toBe(true);
+    await clicar($("[data-marcar-revisado]"));
     expect(($("[data-confirmar-conclusao]") as HTMLButtonElement).disabled).toBe(false);
     await escrever(area(), "");
     expect(($("[data-confirmar-conclusao]") as HTMLButtonElement).disabled).toBe(true);

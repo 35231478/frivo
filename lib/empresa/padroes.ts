@@ -1,5 +1,5 @@
 /**
- * O que uma EMPRESA NOVA ganha ao nascer: os 5 perfis de acesso padrão e os 6 tipos de OS de
+ * O que uma EMPRESA NOVA ganha ao nascer: os 6 perfis de acesso padrão e os 6 tipos de OS de
  * climatização. Regra pura (sem banco): a gravação está em lib/empresa/criar-empresa.ts.
  *
  * Perfis (decisão de produto, leva "Pronto pra janeiro 2"): a partir dos presets do código
@@ -8,13 +8,15 @@
  *  - Gestor        = preset SUPERVISOR, só com outro nome (D4, varredura do chat: mais Conversas);
  *  - Financeiro    = preset FINANCEIRO (D4: mais Conversas);
  *  - Técnico       = preset TECNICO (o "Acesso ao app" do colaborador procura o perfil deste tipo);
- *  - Vendas        = perfil PERSONALIZADO com o preset abaixo (o enum não tem "Vendas" e não precisa).
+ *  - Vendas        = perfil PERSONALIZADO com o preset abaixo (o enum não tem "Vendas" e não precisa);
+ *  - Administrativo = preset ADMINISTRATIVO (ficha da OS, parte 5b: quem confere e fatura a OS concluída; mais Conversas).
  * O Auxiliar deixou de nascer com a empresa (continua existindo como tipo e preset).
  *
  * Tipos de OS: só PMOC e Manutenção Preventiva exigem equipamento para concluir; os demais concluem
  * sem equipamento (o que for atendido continua pedindo o checklist).
  */
 import { PRESETS, CORES_PERFIL, montarPermissoes, type Permissoes } from "@/lib/permissoes";
+import { corDado } from "@/lib/ui/tokens";
 
 /**
  * Vendas: atende o comercial sem aprovar orçamento nem ver custo (o envio do orçamento é "editar").
@@ -32,9 +34,12 @@ export const PRESET_VENDAS: Permissoes = montarPermissoes({
   contratos: ["visualizar"],
 });
 
+/** Ficha da OS, parte 5b: a descrição do perfil pronto (a mesma do SQL que o cria nas empresas que já existem) */
+export const DESCRICAO_ADMINISTRATIVO = "Confere e fatura as OS concluídas, contas a receber (sem agenda)";
+
 export interface PerfilPadrao {
   nome: string;
-  tipo: "ADMINISTRADOR" | "SUPERVISOR" | "FINANCEIRO" | "TECNICO" | "PERSONALIZADO";
+  tipo: "ADMINISTRADOR" | "SUPERVISOR" | "FINANCEIRO" | "TECNICO" | "PERSONALIZADO" | "ADMINISTRATIVO";
   descricao: string;
   cor: string;
   permissoes: Permissoes;
@@ -60,6 +65,7 @@ export function perfisPadrao(): PerfilPadrao[] {
     { nome: "Financeiro", tipo: "FINANCEIRO", descricao: "Financeiro, contratos, orçamentos e clientes", cor: CORES_PERFIL.FINANCEIRO, permissoes: comConversas(PRESETS.FINANCEIRO) },
     { nome: "Técnico", tipo: "TECNICO", descricao: "OS, equipamentos, calendário e veículos (app do técnico)", cor: CORES_PERFIL.TECNICO, permissoes: copia(PRESETS.TECNICO) },
     { nome: "Vendas", tipo: "PERSONALIZADO", descricao: "Clientes, orçamentos e leads (sem aprovar e sem ver custo)", cor: CORES_PERFIL.PERSONALIZADO, permissoes: copia(PRESET_VENDAS) },
+    { nome: "Administrativo", tipo: "ADMINISTRATIVO", descricao: DESCRICAO_ADMINISTRATIVO, cor: CORES_PERFIL.ADMINISTRATIVO, permissoes: comConversas(PRESETS.ADMINISTRATIVO) },
   ];
 }
 
@@ -75,13 +81,17 @@ export interface TipoOsPadrao {
   pedirOrcamento: boolean;
 }
 
+/**
+ * P-14 (08/12): as cores vêm da paleta do tipo de OS (lib/os/cor-tipo-os), sem verde, vermelho e âmbar, que no app são
+ * do estado. As antigas (#22c55e, #ef4444, #0d9488, #f59e0b) caem nestas mesmas pelo de-para da família.
+ */
 export const TIPOS_OS_PADRAO: readonly TipoOsPadrao[] = [
-  { nome: "Instalação", descricao: "Instalação de novos equipamentos", cor: "#3b82f6", exigeEquipamento: false, pedirOrcamento: false },
-  { nome: "Manutenção Preventiva", descricao: "Manutenção programada periódica", cor: "#22c55e", exigeEquipamento: true, pedirOrcamento: false },
-  { nome: "Manutenção Corretiva", descricao: "Reparo de falhas e defeitos", cor: "#ef4444", exigeEquipamento: false, pedirOrcamento: false },
-  { nome: "Visita Técnica", descricao: "Diagnóstico e avaliação no local", cor: "#8b5cf6", exigeEquipamento: false, pedirOrcamento: true },
-  { nome: "PMOC", descricao: "Execução do Plano de Manutenção, Operação e Controle", cor: "#0d9488", exigeEquipamento: true, pedirOrcamento: false },
-  { nome: "Orçamento/Vistoria", descricao: "Levantamento para orçamento", cor: "#f59e0b", exigeEquipamento: false, pedirOrcamento: true },
+  { nome: "Instalação", descricao: "Instalação de novos equipamentos", cor: corDado.azulForte, exigeEquipamento: false, pedirOrcamento: false },
+  { nome: "Manutenção Preventiva", descricao: "Manutenção programada periódica", cor: corDado.azul, exigeEquipamento: true, pedirOrcamento: false },
+  { nome: "Manutenção Corretiva", descricao: "Reparo de falhas e defeitos", cor: corDado.rosa, exigeEquipamento: false, pedirOrcamento: false },
+  { nome: "Visita Técnica", descricao: "Diagnóstico e avaliação no local", cor: corDado.roxo, exigeEquipamento: false, pedirOrcamento: true },
+  { nome: "PMOC", descricao: "Execução do Plano de Manutenção, Operação e Controle", cor: corDado.marinho, exigeEquipamento: true, pedirOrcamento: false },
+  { nome: "Orçamento/Vistoria", descricao: "Levantamento para orçamento", cor: corDado.fucsia, exigeEquipamento: false, pedirOrcamento: true },
 ];
 
 /** Nome comparável (sem acento, caixa e espaços extras): "Manutenção  preventiva" = "manutencao preventiva" */

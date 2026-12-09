@@ -1,11 +1,10 @@
 "use client";
 
-import { CartaoPrimeirosDias } from "@/components/tecnico/primeiros-dias";
 import { AvisoOutroAparelho, FaixasSaiuDoDia } from "@/components/tecnico/saiu-do-dia";
 import { CABECALHO_ANTES, idsParaConferir, type SaidaDoDia } from "@/lib/tecnico/saiu-do-dia";
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { ComissoesDoDia } from "@/components/tecnico/comissoes-do-dia";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, ChevronDown, Phone, RefreshCw } from "lucide-react";
 import { BarraTipo, LinhasIdentidadeOs } from "@/components/tecnico/identidade-os";
 import { linkTelefone } from "@/lib/tecnico/topo-os";
@@ -27,7 +26,8 @@ import { AvisosDoDia, andamentoDoCartao, type DadosAndamento } from "@/component
 import { duracaoTexto } from "@/lib/tecnico/andamento";
 import { useComentariosNovos } from "@/components/tecnico/comentarios";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
-import { CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
+import { BARRA_DIVIDIDA, CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
+import { chaveDoTrecho, diasAnteriores, diasDaAgenda, juntarDiasAgenda, proximoDesde, urlDoTrecho, type TrechoAgenda } from "@/lib/tecnico/agenda";
 import { Dica } from "@/components/ui/dica";
 import { chaveDiaBR, diaCivilDeChave, diasAteDiaCivil, horaBR } from "@/lib/fuso";
 import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
@@ -152,7 +152,8 @@ export function DetalhesNaLinha({ c, equipamentos }: { c: CartaoTela; equipament
  * Frivo) e o "A caminho" ao lado — a mesma ordem do rodapé da OS (C1, auditoria 05/12).
  */
 export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoisDeChegar, comentariosNovos = 0, andamento }: {
-  c: CartaoTela; fila: OperacaoFila[]; mostrarDia?: boolean; /** A primeira OS do dia ainda por concluir */ proxima?: boolean;
+  c: CartaoTela; fila: OperacaoFila[]; mostrarDia?: boolean;
+  /** A primeira OS do dia ainda por concluir; P-17: nenhuma enquanto outra OS está em andamento (resumoDoDia) */ proxima?: boolean;
   depoisDeChegar?: { e?: string | null; inc?: string | null }; comentariosNovos?: number;
   guardado?: Guardado | null; listaEm?: number | null;
   /** Varredura g1-01: o limite da empresa — a OS esquecida em andamento mostra há quanto tempo no estado ("há 5 h") */
@@ -329,6 +330,8 @@ interface RespostaAgenda {
   tecnico: { id: string; nome: string } | null; aviso?: string; dias: { dia: string; atividades: CartaoTela[] }[];
   /** Varredura g1-13: as em andamento de outro dia, as mesmas "Começadas antes" do Meu dia (ausente em listas antigas) */
   anteriores?: CartaoTela[];
+  /** P-13: o período da resposta (o primeiro e o último dia); ausente em listas antigas */
+  periodo?: { desde: number; dias: number; de: string; ate: string };
 }
 
 function useFila() {
@@ -397,6 +400,17 @@ export function barraDoDia(atividades: CartaoTela[], fila: OperacaoFila[], guard
 }
 
 /**
+ * P-17 (varredura g1-04): a OS está em andamento AGORA? Em andamento e sem pausa, na mesma leitura da linha (a lista, a
+ * cópia guardada e a fila do aparelho; a pausa como o "Pausada" da linha). Encerrada como "não concluída" (ainda na
+ * fila) volta a Agendada: não conta (a mesma regra das OS simultâneas, lib/tecnico/simultaneas-aparelho).
+ */
+export function emAndamentoAgora(c: CartaoTela, fila: OperacaoFila[], op: LeituraDoAparelho = {}): boolean {
+  if (situacaoLocal(c, fila, op).status !== "EM_ANDAMENTO") return false;
+  if (fila.some((o) => o.atividadeId === c.atividadeId && o.estado !== "enviada" && o.tipo === "naoConcluida")) return false;
+  return !pausaDoCartao(c.atividadeId, c.pausa, fila);
+}
+
+/**
  * Resumo do dia para o cabeçalho: quantas OS e quantas já concluídas (contando o que ele gravou no aparelho).
  * Varredura g1-03: `anteriores` (as "Começadas antes", em andamento de outro dia) entram no contador — a lista mostra
  * as duas, e o "3 OS" contava só as de hoje. A "próxima" continua sendo só das de hoje.
@@ -408,9 +422,13 @@ export function resumoDoDia(atividades: CartaoTela[], fila: OperacaoFila[], ante
   // subido (fora da fila a enviar) só contava aqui depois de "Atualizar", e a próxima continuava na OS concluída
   const concluidas = todas.filter((c) => situacaoLocal(c, fila, op).status === "CONCLUIDA").length;
   // C4 (auditoria 05/12): a cancelada (a cópia do aparelho já diz CANCELADA) também não é a "próxima" — como na
-  // "Próxima parada" (lib/tecnico/conclusao-os). Varredura g1-04 (tirar a próxima com outra OS em andamento) vira
-  // proposta: tiraria o "Cheguei" da linha da próxima OS, um passo a mais para quem deixou uma OS em andamento
-  const proxima = atividades.find((c) => !["CONCLUIDA", "CANCELADA"].includes(situacaoLocal(c, fila, op).status))?.atividadeId ?? null;
+  // "Próxima parada" (lib/tecnico/conclusao-os)
+  const candidata = atividades.find((c) => !["CONCLUIDA", "CANCELADA"].includes(situacaoLocal(c, fila, op).status)) ?? null;
+  // P-17 (varredura g1-04): com outra OS em andamento (de hoje ou começada antes), a seguinte não é a "próxima": sem o
+  // destaque e sem o "Cheguei" na linha enquanto a outra está em andamento (o "Cheguei" continua no rodapé da OS).
+  // Pausou ou concluiu a outra, tudo volta. A própria OS em andamento, quando é a primeira por concluir, segue a próxima
+  const ocupadas = todas.filter((c) => emAndamentoAgora(c, fila, op)).map((c) => c.atividadeId);
+  const proxima = candidata && (!ocupadas.length || ocupadas.includes(candidata.atividadeId)) ? candidata.atividadeId : null;
   return { total, concluidas, proxima };
 }
 
@@ -506,9 +524,6 @@ export function MeuDia() {
       {d && d.tecnico && <AvisoOutroAparelho outro={r?.doAparelho ? null : d.outroAparelho} />}
       {d && d.tecnico && d.dia && <FaixasSaiuDoDia hoje={d.dia} novas={r?.doAparelho ? undefined : d.saidas} />}
 
-      {/* D8: nos primeiros dias neste aparelho, o cartão único "Instale o app e ative as notificações" */}
-      {d && d.tecnico && <CartaoPrimeirosDias />}
-
       {/* Atividade esquecida em andamento: uma linha só (com uma OS, o toque abre a OS para concluir) */}
       {d && <AvisosDoDia cartoes={[...d.anteriores, ...d.atividades]} fila={fila} andamento={d.andamento} />}
 
@@ -557,41 +572,120 @@ export function MeuDia() {
 /** A lista de OS: um card só, uma linha por OS, separadas por um fio */
 const LISTA_OS = cn(CARTAO, "overflow-hidden divide-y divide-surface-border");
 
-/** O dia da Agenda: "Hoje"/"Amanhã" (quando é) e a data curta. `dia` é a chave "AAAA-MM-DD" do dia em Brasília. */
+/** O dia da Agenda: "Hoje"/"Amanhã"/"Ontem" (quando é) e a data curta. `dia` é a chave "AAAA-MM-DD" do dia em Brasília. */
 const nomeDia = (dia: string) => {
   const dif = diasAteDiaCivil(diaCivilDeChave(dia)) ?? 0;
-  return { perto: dif === 0 ? "Hoje" : dif === 1 ? "Amanhã" : null, data: dataCurtaDaChave(dia) };
+  return { perto: dif === 0 ? "Hoje" : dif === 1 ? "Amanhã" : dif === -1 ? "Ontem" : null, data: dataCurtaDaChave(dia) };
 };
+
+type ListaAgenda = { dados: RespostaAgenda | null; baixadoEm: number | null; doAparelho: boolean; erro?: string };
+type GrupoDia = { dia: string; atividades: CartaoTela[] };
+/** O botão de cada pedido na caixa do fim da Agenda (texto, sem ícone; o giro só enquanto busca) */
+const ACAO_AGENDA = "flex-1 min-w-0 min-h-[48px] px-2 text-sm font-semibold text-primary-700 inline-flex items-center justify-center gap-1.5 active:bg-surface-alt disabled:opacity-60 touch-target";
+/** A data curta sem o dia da semana ("22 dez"), para o período */
+const dataSemSemana = (dia: string) => dataCurtaDaChave(dia).split(", ")[1] ?? dataCurtaDaChave(dia);
+
+/** Um dia da Agenda: o rótulo ("Hoje Sex, 4 dez" e "3 OS") e as linhas. No dia passado não há "próxima" nem "O que levar". */
+function DiaDaAgenda({ g, fila, guardados, listaEm, comentarios, passado, anteriores = [] }: {
+  g: GrupoDia; fila: OperacaoFila[]; guardados: Map<string, Guardado>; listaEm: number | null | undefined; comentarios: Map<string, number>; passado?: boolean;
+  /** P-17: no dia de hoje, as "Começadas antes" (uma em andamento tira a "próxima", como no Meu dia) */
+  anteriores?: CartaoTela[];
+}) {
+  const n = nomeDia(g.dia);
+  const proxima = passado ? null : resumoDoDia(g.atividades, fila, anteriores, { guardados, listaEm }).proxima;
+  return (
+    <section className="space-y-1.5" data-grupo-dia={g.dia}>
+      {/* O dia, separado pelo peso (sem "·"): "Hoje" "Sex, 4 dez" à esquerda e o contador à direita */}
+      <h2 className={cn(TITULO_GRUPO, "flex items-baseline gap-2")} data-dia-agenda={g.dia}>
+        {n.perto && <span className="text-ink">{n.perto}</span>}
+        <span>{n.data}</span>
+        <span className="ml-auto tabular-nums" data-contador-dia>{g.atividades.length} OS</span>
+      </h2>
+      {!passado && <OQueLevarDoDia cartoes={g.atividades} fila={fila} dia={g.dia} daAgenda titulo="O que levar neste dia" />}
+      <ul className={LISTA_OS}>
+        {g.atividades.map((c) => <LinhaOs key={c.atividadeId} c={c} fila={fila} proxima={c.atividadeId === proxima} guardado={guardados.get(c.atividadeId)} listaEm={listaEm} comentariosNovos={comentarios.get(c.atividadeId)} />)}
+      </ul>
+    </section>
+  );
+}
+
+/** A hora em que o trecho guardado desceu (o mesmo texto do cabeçalho), quando ele veio do aparelho */
+function GuardadoAs({ lista, ...dados }: { lista: { doAparelho: boolean; baixadoEm: number | null } } & Record<`data-${string}`, string | boolean | undefined>) {
+  if (!lista.doAparelho || !lista.baixadoEm) return null;
+  return <p className="px-1 text-xs text-ink-muted" {...dados}>Guardado no aparelho, atualizado às {horaBaixada(lista.baixadoEm)}</p>;
+}
 
 /**
  * Agenda: hoje e os próximos 14 dias, na mesma lista do Meu dia (docs/padrao-visual-app-tecnico.md). Cada dia é um
  * grupo ("Hoje Sex, 4 dez" e "3 OS"); a primeira OS por concluir de cada dia é a próxima dele (peso e "Cheguei").
+ * P-13 (varredura g1-15): no fim, "Ver mais 14 dias" (até 12 semanas) e "Dias anteriores" (os 7 dias de antes, do
+ * mais recente para trás). Cada trecho fica guardado no aparelho (lib/tecnico/agenda): o que já desceu abre sem sinal;
+ * sem sinal e nada guardado, o aviso de sempre ("Sem sinal e nada guardado ainda") no lugar do botão.
  */
 export function Agenda() {
   const { motor } = useTecnico();
   const fila = useFila();
-  const [r, setR] = useState<{ dados: RespostaAgenda | null; baixadoEm: number | null; doAparelho: boolean; erro?: string } | null>(null);
+  const [r, setR] = useState<ListaAgenda | null>(null);
   const [atualizando, setAtualizando] = useState(false);
+  // P-13: os trechos que o técnico pediu nesta tela (somem ao sair dela: a Agenda abre sempre nos 14 dias)
+  const [frente, setFrente] = useState<{ desde: number; r: ListaAgenda }[]>([]);
+  const [antes, setAntes] = useState<ListaAgenda | null>(null);
+  const [falta, setFalta] = useState<{ trecho: TrechoAgenda; r: ListaAgenda } | null>(null);
+  const [buscando, setBuscando] = useState<TrechoAgenda["tipo"] | null>(null);
+  const pedidos = useRef<{ frente: number[]; antes: boolean }>({ frente: [], antes: false });
+  const baixarTrecho = useCallback((t: TrechoAgenda) => motor!.baixarLista<RespostaAgenda>(chaveDoTrecho(t), urlDoTrecho(t)), [motor]);
   const carregar = useCallback(async () => {
     if (!motor) return;
     setAtualizando(true);
-    setR(await motor.baixarLista<RespostaAgenda>("agenda", "/api/tecnico/agenda?dias=14"));
+    // "Atualizar" (e a volta do sinal) atualiza também os trechos já abertos; o que não veio fica como estava
+    const { frente: desdes, antes: comAntes } = pedidos.current;
+    const [base, mais, anteriores] = await Promise.all([
+      motor.baixarLista<RespostaAgenda>("agenda", "/api/tecnico/agenda?dias=14"),
+      Promise.all(desdes.map((desde) => baixarTrecho({ tipo: "frente", desde }))),
+      comAntes ? baixarTrecho({ tipo: "antes" }) : null,
+    ]);
+    setR(base);
+    if (desdes.length) setFrente((velhos) => velhos.map((v, i) => (mais[i]?.dados ? { desde: v.desde, r: mais[i] } : v)));
+    if (anteriores?.dados) setAntes(anteriores);
     setAtualizando(false);
-  }, [motor]);
+  }, [motor, baixarTrecho]);
   useEffect(() => { void carregar(); }, [carregar]);
   // A9 (auditoria 05/12): os mesmos gatilhos do Meu dia — a Agenda não ficava com a lista velha quando o sinal voltava
   useAtualizarAoVoltar(carregar);
+
+  async function pedirTrecho(t: TrechoAgenda) {
+    if (!motor || buscando) return;
+    setBuscando(t.tipo);
+    const x = await baixarTrecho(t);
+    setBuscando(null);
+    // Sem sinal e nada guardado (ou erro do servidor): o aviso fica no lugar do botão, com "Tentar de novo"
+    if (!x.dados) { setFalta({ trecho: t, r: x }); return; }
+    setFalta(null);
+    if (t.tipo === "antes") { pedidos.current.antes = true; setAntes(x); }
+    else { pedidos.current.frente = [...pedidos.current.frente, t.desde]; setFrente((f) => [...f, { desde: t.desde, r: x }]); }
+  }
+
   const d = r?.dados;
   const anteriores = d?.anteriores ?? [];
-  const guardados = useGuardados([...anteriores, ...(d?.dias ?? []).flatMap((g) => g.atividades)].map((c) => c.atividadeId));
-  const comentarios = useComentariosNovos([...anteriores, ...(d?.dias ?? []).flatMap((g) => g.atividades)]);
+  const dias = juntarDiasAgenda(d?.dias ?? [], frente.map((f) => f.r.dados?.dias ?? []));
+  const hoje = chaveDiaBR(new Date());
+  const passados = antes ? diasAnteriores(antes.dados?.dias ?? [], hoje) : [];
+  const desdeMais = proximoDesde(frente.length);
+  const ultimo = frente[frente.length - 1];
+  // O último "Ver mais" sem nenhuma OS: diz o período (senão o toque parece não ter feito nada)
+  const ultimoVazio = ultimo && !ultimo.r.dados?.dias.length && ultimo.r.dados?.periodo ? ultimo.r.dados.periodo : null;
+  const maisDoAparelho = frente.find((f) => f.r.doAparelho && f.r.baixadoEm)?.r;
+  const todas = [...anteriores, ...dias.flatMap((g) => g.atividades), ...passados.flatMap((g) => g.atividades)];
+  const guardados = useGuardados(todas.map((c) => c.atividadeId));
+  const comentarios = useComentariosNovos(todas);
   useRestaurarRolagem(!!r);
+  const semSinal = motor?.atual.situacao === "offline";
   return (
     <div className="space-y-3" data-vista="agenda">
       <header className="space-y-1.5">
         <div className="flex items-baseline justify-between gap-3">
           <h1 className="text-2xl font-bold text-ink">Agenda</h1>
-          <p className="text-sm font-semibold text-ink-muted" data-periodo-agenda>14 dias</p>
+          <p className="text-sm font-semibold text-ink-muted" data-periodo-agenda>{diasDaAgenda(frente.length)} dias</p>
         </div>
         <AvisoAparelho baixadoEm={r?.baixadoEm ?? null} doAparelho={r?.doAparelho} onAtualizar={carregar} atualizando={atualizando} />
       </header>
@@ -612,27 +706,48 @@ export function Agenda() {
         </section>
       )}
       {/* Varredura g1-14: o cabeçalho já diz "Agenda" e "14 dias" */}
-      {d && d.tecnico && !d.dias.length && !anteriores.length && (
+      {d && d.tecnico && !dias.length && !anteriores.length && (
         <p className={cn(CARTAO, "px-4 py-3 min-h-[56px] flex items-center text-sm font-semibold text-ink")} data-agenda-vazia>Nenhuma OS agendada</p>
       )}
-      {d?.dias.map((g) => {
-        const n = nomeDia(g.dia);
-        const proxima = resumoDoDia(g.atividades, fila, [], { guardados, listaEm: r?.baixadoEm }).proxima;
-        return (
-          <section key={g.dia} className="space-y-1.5">
-            {/* O dia, separado pelo peso (sem "·"): "Hoje" "Sex, 4 dez" à esquerda e o contador à direita */}
-            <h2 className={cn(TITULO_GRUPO, "flex items-baseline gap-2")} data-dia-agenda={g.dia}>
-              {n.perto && <span className="text-ink">{n.perto}</span>}
-              <span>{n.data}</span>
-              <span className="ml-auto tabular-nums" data-contador-dia>{g.atividades.length} OS</span>
-            </h2>
-            <OQueLevarDoDia cartoes={g.atividades} fila={fila} dia={g.dia} daAgenda titulo="O que levar neste dia" />
-            <ul className={LISTA_OS}>
-              {g.atividades.map((c) => <LinhaOs key={c.atividadeId} c={c} fila={fila} proxima={c.atividadeId === proxima} guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} comentariosNovos={comentarios.get(c.atividadeId)} />)}
-            </ul>
-          </section>
-        );
-      })}
+      {/* P-17: no grupo de hoje, a mesma próxima do Meu dia (com outra OS em andamento, também as começadas antes, não há) */}
+      {dias.map((g) => <DiaDaAgenda key={g.dia} g={g} fila={fila} guardados={guardados} listaEm={r?.baixadoEm} comentarios={comentarios} anteriores={g.dia === hoje ? anteriores : undefined} />)}
+      {ultimoVazio && dias.length > 0 && (
+        <p className="px-1 text-sm text-ink-muted" data-mais-vazio>Nenhuma OS de {dataSemSemana(ultimoVazio.de)} a {dataSemSemana(ultimoVazio.ate)}</p>
+      )}
+      {maisDoAparelho && <GuardadoAs lista={maisDoAparelho} data-origem-mais="aparelho" />}
+
+      {/* P-13: no fim da lista, os dois pedidos numa caixa só; cada um some quando não há mais o que pedir */}
+      {d && d.tecnico && (desdeMais !== null || !antes) && (
+        <div className={BARRA_DIVIDIDA} data-agenda-mais>
+          {desdeMais !== null && (
+            <button type="button" onClick={() => void pedirTrecho({ tipo: "frente", desde: desdeMais })} disabled={!!buscando} data-ver-mais-dias={desdeMais} className={ACAO_AGENDA}>
+              {buscando === "frente" && <RefreshCw className="w-4 h-4 animate-spin" aria-hidden />} Ver mais 14 dias
+            </button>
+          )}
+          {!antes && (
+            <button type="button" onClick={() => void pedirTrecho({ tipo: "antes" })} disabled={!!buscando} data-ver-dias-anteriores className={ACAO_AGENDA}>
+              {buscando === "antes" && <RefreshCw className="w-4 h-4 animate-spin" aria-hidden />} Dias anteriores
+            </button>
+          )}
+        </div>
+      )}
+      {falta && (
+        <SemNadaGuardado oQue={falta.trecho.tipo === "antes" ? "os dias anteriores" : "mais 14 dias"} erro={falta.r.erro} semSinal={semSinal}
+          onTentar={() => void pedirTrecho(falta.trecho)} atualizando={!!buscando} />
+      )}
+
+      {/* P-13: os 7 dias de antes, do mais recente (ontem) para trás, no mesmo desenho dos dias da Agenda */}
+      {antes && (
+        <section className="space-y-3 pt-2" data-agenda-dias-anteriores>
+          <div className="space-y-0.5">
+            <h2 className="px-1 text-base font-bold text-ink">Dias anteriores</h2>
+            <GuardadoAs lista={antes} data-origem-anteriores="aparelho" />
+          </div>
+          {passados.length
+            ? passados.map((g) => <DiaDaAgenda key={g.dia} g={g} fila={fila} guardados={guardados} listaEm={antes.baixadoEm} comentarios={comentarios} passado />)
+            : <p className={cn(CARTAO, "px-4 py-3 min-h-[56px] flex items-center text-sm font-semibold text-ink")} data-anteriores-vazio>Nenhuma OS nos 7 dias anteriores</p>}
+        </section>
+      )}
     </div>
   );
 }

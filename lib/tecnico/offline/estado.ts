@@ -415,6 +415,7 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     case "despesa":
     case "despesaEditar":
     case "despesaExcluir":
+    case "despesaReenviar":
       // A despesa não muda a execução: aparece em "Minhas despesas" (lida da fila e do servidor)
       return x;
 

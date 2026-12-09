@@ -27,6 +27,8 @@ import { conversasDaOs } from "@/lib/whatsapp/os-server";
 import { avisosChegadaDaOs } from "@/lib/os/aviso-chegada-server";
 import { semDecimal } from "@/lib/decimal";
 import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
+import { configConferencia, conferenciaDaOs, conferentesDaEmpresa } from "@/lib/materiais/conferencia-server";
+import { faturarEsperaConferencia, situacaoConferir } from "@/lib/os/conferencia";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
@@ -54,6 +56,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
       equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } },
       responsavel: { select: { id: true, nome: true } },
       criadoPor: { select: { id: true, nome: true } },
+      // QA-24: o contato do cliente que abriu o chamado ("Aberta por Júlia (portal)", lib/os/quem-abriu)
+      contatoOrigem: { select: { nome: true } },
       // Atraso justificado: quem marcou (o motivo e a data são colunas da própria OS)
       atrasoJustificadoPor: { select: { id: true, nome: true } },
       // Aceite do cliente: "concluída, aguardando confirmação" no cabeçalho e no que falta
@@ -98,6 +102,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
         orderBy: { criadoEm: "asc" },
         select: {
           id: true, descricao: true, statusCobranca: true, valor: true, criadoEm: true, atividade: { select: { titulo: true } },
+          // Ficha da OS (parte 2): o adicional aparece no equipamento da visita
+          atividadeId: true, equipamentoId: true,
           equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true } }, criadoPor: { select: { nome: true } },
           fotos: { orderBy: { criadoEm: "asc" }, select: { id: true } },
         },
@@ -160,6 +166,20 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const comissaoExecutor = (await temModulo(empresaId, "desempenho"))
     && (await prisma.comissaoRegra.count({ where: { empresaId, ativo: true, papel: "EXECUTOR" } })) > 0;
 
+  // Parte 5a: a etapa "A conferir" (lib/os/conferencia). A situação desta OS na fila, se Faturar espera e, para quem não
+  // confere, com quem ela está (o selo "Com … para conferir"). Tolerante: sem as colunas no banco, a OS abre sem a etapa
+  const conferencia = await (async () => {
+    const etapa = await configConferencia(empresaId);
+    if (!etapa.ligada) return null;
+    const naFila = await conferenciaDaOs(empresaId, u, os.id);
+    const situacao = situacaoConferir(naFila?.situacao ?? null);
+    return {
+      // "Faturar espera" vale para esta OS só se ela foi concluída a partir de quando a etapa passou a valer
+      ligada: true, espera: faturarEsperaConferencia(etapa, situacao, naFila?.item.concluidaEm, etapa.desde), situacao,
+      conferentes: situacao === "A_CONFERIR" ? await conferentesDaEmpresa(empresaId) : [],
+    };
+  })().catch(() => null);
+
   // PMOC (Etapa 2): a OS foi gerada pelo cronograma de um plano? Leitura à parte e tolerante: se as
   // tabelas do cronograma ainda não existirem no banco, a OS abre normalmente, só sem o atalho.
   const pmoc = await prisma.pmocExecucao.findFirst({ where: { ordemServicoId: os.id }, select: { pmoc: { select: { id: true, nome: true } } } }).then((x) => x?.pmoc ?? null).catch(() => null);
@@ -183,7 +203,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const avisosChegada = await avisosChegadaDaOs(empresaId, os.id).catch(() => []);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, fatura, faturamento, nadaACobrar, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, fatura, faturamento, nadaACobrar, conferencia, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
     aoVivoDesde,
