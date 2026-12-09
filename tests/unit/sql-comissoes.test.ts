@@ -22,6 +22,8 @@ const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-02-11_comissoes.sql");
 const ARQUIVO_COM2 = path.join(RAIZ, "prisma/sql/2027-02-14_comissao_executor.sql");
 /** E a COM-1.2 (contrato) por cima da COM-2 */
 const ARQUIVO_COM12 = path.join(RAIZ, "prisma/sql/2027-02-15_comissao_contrato.sql");
+/** E a QA-59 (o colaborador na comissão e a data de corte da divisão em equipe) por cima de todas */
+const ARQUIVO_EQUIPE = path.join(RAIZ, "prisma/sql/2027-05-11_comissao_equipe.sql");
 const SCHEMA = `teste_comissoes_${process.pid}`;
 const ESPERADO = `teste_comissoes_prisma_${process.pid}`;
 const PRISMA_BIN = path.join(RAIZ, "node_modules/.bin/prisma");
@@ -36,6 +38,7 @@ const urlDoSchema = (schema = SCHEMA) => { const u = new globalThis.URL(URL!); u
 
 /** Desfaz o que a COM-1 acrescenta (e a COM-2 e a COM-1.2, que vêm por cima): o banco fica como a produção estava antes da COM-1 */
 const REBOBINAR = `
+  ALTER TABLE "configuracoes" DROP COLUMN "comissao_equipe_desde";
   ALTER TABLE "contratos" DROP COLUMN "vendedor_id"; ALTER TABLE "configuracoes" DROP COLUMN "comissao_renovacao_gera";
   DROP TABLE "comissao_revisoes"; DROP TABLE "comissao_tetos";
   ALTER TABLE "configuracoes" DROP COLUMN "comissao_executor_quando", DROP COLUMN "comissao_retorno_dias";
@@ -114,6 +117,10 @@ describe.skipIf(!URL)("SQL de produção: COM-1 — comissões do vendedor (Post
   it("dá EXATAMENTE o que o Prisma espera (o catálogo inteiro igual ao do `prisma db push` do schema.prisma)", () => {
     psql(["-f", ARQUIVO_COM2]);
     psql(["-f", ARQUIVO_COM12]);
+    psql(["-f", ARQUIVO_EQUIPE]);
+    psql(["-f", ARQUIVO_EQUIPE]); // rodar de novo não muda nada
+    // QA-59: a empresa que já existia ganha a data de corte (a hora em que o SQL rodou): o passado fica como estava
+    expect(sql(`SELECT count(*) FROM "configuracoes" WHERE "comissao_equipe_desde" IS NULL`)).toBe("0");
     execFileSync(PRISMA_BIN, ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: urlDoSchema(ESPERADO) }, stdio: "pipe" });
     const catalogo = (schema: string) => [
       sql(`SELECT table_name || '.' || column_name || ' ' || data_type || ' ' || udt_name || ' ' || is_nullable || ' ' || coalesce(column_default, '-') || ' ' || coalesce(numeric_precision::text, '-') || ',' || coalesce(numeric_scale::text, '-')

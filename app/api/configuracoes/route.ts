@@ -241,6 +241,8 @@ export async function PUT(req: NextRequest) {
     comissaoVencimentoTipo: _comVencTipo, comissaoVencimentoDia: _comVencDia,
     // COM-1.2 — "Renovação também gera": também da rota própria (/api/comissoes)
     comissaoRenovacaoGera: _comRenov,
+    // QA-59 — a data de corte da divisão em equipe é do sistema (gravada quando o SQL roda); ninguém a muda pela tela
+    comissaoEquipeDesde: _comEquipeDesde,
     // Boleto — multa e juros da empresa: rota própria (/api/configuracoes/boleto); a tela geral não sobrescreve
     boletoMultaPercentual: _bolMulta, boletoJurosMesPercentual: _bolJuros,
     // Leva J — "Mostrar especialidades do técnico": rota própria (/api/configuracoes/impressao-os); a tela geral não sobrescreve

@@ -274,6 +274,25 @@ describe("folha do mês com comissões", () => {
     expect(texto(sec().querySelector("[data-relatorio-total]")).replace(/\s/g, " ")).toBe("R$ 50,00");
     await clicar(sec().querySelector("[data-relatorio-pessoa='uA'] button"));
     expect(texto(sec().querySelector("[data-relatorio-vendas]"))).toContain("ORC-1 · Venda fictícia");
+    // a venda sem equipe não mostra a linha da equipe
+    expect(sec().querySelector("[data-relatorio-equipe]")).toBeNull();
+  });
+
+  it("QA-59: a OS feita em equipe mostra quem entrou na divisão e quanto; o colaborador sem login aparece no nome dele", async () => {
+    const equipe = [{ nome: "Rafael Lima", valor: 42.5 }, { nome: "Diego Santana", valor: 42.5 }];
+    const os = (valor: number) => ({ chave: "os:os1", orcamentoId: null, codigo: "OS-101", nome: "Serviço executado", cliente: "Cliente Fictício", data: "2026-10-12T12:00:00.000Z", valor, equipe });
+    respostas["GET /api/comissoes/relatorio?mes=2026-10"] = { status: 200, corpo: {
+      competencia: "2026-10", vista: "RECEBIMENTO", quando: "RECEBIMENTO", total: 85,
+      pessoas: [
+        { usuarioId: null, nome: "Diego Santana", valor: 42.5, vendas: [os(42.5)] },
+        { usuarioId: "uR", nome: "Rafael Lima", valor: 42.5, vendas: [os(42.5)] },
+      ],
+    } };
+    await abrir(true);
+    const sec = () => $("[data-relatorio-comissoes]")!;
+    expect(texto(sec().querySelector("[data-relatorio-total]")).replace(/\s/g, " ")).toBe("R$ 85,00");
+    await clicar(sec().querySelector("[data-relatorio-pessoa='Diego Santana'] button"));
+    expect(texto(sec().querySelector("[data-relatorio-equipe]")).replace(/\s/g, " ")).toBe("Equipe: Rafael Lima R$ 42,50 · Diego Santana R$ 42,50");
   });
 
   it("sem comissão na empresa: a folha de bônus como sempre foi (sem as colunas novas)", async () => {
