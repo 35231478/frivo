@@ -7,6 +7,8 @@ export const ICONE_PENDENCIA: Record<IconePendencia, LucideIcon> = {
   orcamento: CalendarClock, despesa: Receipt, pagar: Wallet, receber: HandCoins, estoque: PackageMinus, pedidoCliente: FileSignature, semNotificacao: BellOff, obra: Building2, whatsapp: MessageCircle, relatorio: FileText, documento: FileCheck, contrato: CalendarRange, veiculo: Truck, licitacao: Gavel,
   // o mesmo ícone de Conferir cadastro no menu
   equipamento: ClipboardCheck,
+  // o mesmo ícone de Configurações › Retorno programado
+  retorno: CalendarClock,
 };
 
 /** A cor do ícone pelo tom (tokens da identidade) */

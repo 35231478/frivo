@@ -23,7 +23,7 @@ import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
 import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
-import { Sparkles, RefreshCw, MessageCircle, ClipboardList } from "lucide-react";
+import { Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock } from "lucide-react";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
 import { pecasDosMateriais, regraDeCobranca, valorDaLinha } from "@/lib/orcamentos/materiais";
@@ -170,6 +170,8 @@ interface OrcamentoFormProps {
   itensDaOs?: ItemSugeridoDaOs[];
   /** A34: as ocorrências escolhidas no painel (mesmo local); ao criar, ficam ligadas ao orçamento */
   ocorrencias?: { ids: string[]; resumo: string };
+  /** Retorno programado: o cliente confirmou a manutenção em Pendências; ao criar, o retorno fica Confirmado */
+  retornoProgramado?: { id: string; rotulo: string };
 }
 
 export interface PadroesOrcamentoForm {
@@ -252,6 +254,7 @@ export function OrcamentoForm({
   nomeInicial,
   itensDaOs,
   ocorrencias,
+  retornoProgramado,
 }: OrcamentoFormProps) {
   const router = useRouter();
 
@@ -610,6 +613,8 @@ export function OrcamentoForm({
       ...(mode === "novo" && conversaWhatsapp ? { conversaWhatsappId: conversaWhatsapp.id } : {}),
       // A34: as ocorrências escolhidas no painel ficam ligadas ao orçamento
       ...(mode === "novo" && ocorrencias?.ids.length ? { ocorrenciaIds: ocorrencias.ids } : {}),
+      // Retorno programado: o servidor marca o retorno como Confirmado (só do mesmo cliente)
+      ...(mode === "novo" && retornoProgramado ? { retornoId: retornoProgramado.id } : {}),
     };
 
     if (tipo === "PROPOSTA_CONTRATO") {
@@ -695,6 +700,13 @@ export function OrcamentoForm({
         <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-da-conversa={conversaWhatsapp.id}>
           <MessageCircle className="w-4 h-4 text-ok-texto shrink-0" aria-hidden />
           Pedido pelo WhatsApp de {conversaWhatsapp.titulo}: o orçamento fica ligado à conversa.
+        </p>
+      )}
+
+      {mode === "novo" && retornoProgramado && (
+        <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-do-retorno={retornoProgramado.id}>
+          <CalendarClock className="w-4 h-4 text-acento shrink-0" aria-hidden />
+          Retorno programado: {retornoProgramado.rotulo}. Ao criar, o retorno fica como Confirmado.
         </p>
       )}
 
