@@ -300,8 +300,8 @@ export function BlocoFrota({ d }: { d: DadosBloco["frota"] }) {
             números contam todo status, então os avisos abrem com "todos"; documentos: a mesma regra do sino */}
         <Kpi rotulo="Em manutenção" valor={d.veiculosManutencao} icone={Wrench} tom={d.veiculosManutencao ? "atencao" : "ok"} href="/veiculos?status=manutencao" />
         <Kpi rotulo="Checklist pendente" valor={d.checklistPendente} icone={ClipboardCheck} tom={d.checklistPendente ? "atencao" : "ok"} href="/veiculos/checklist" detalhe="hoje" />
-        <Kpi rotulo="Documentos vencendo" valor={d.documentosVencendo} icone={AlertTriangle} tom={d.documentosVencendo ? "critico" : "ok"} href={hrefDocumentosVencendo(d.documentosVencendo, d.documentoVencendoVeiculoId)} detalhe="próximos 30 dias" />
-        <Kpi rotulo="Revisões chegando" valor={d.revisaoChegando} icone={PlayCircle} tom={d.revisaoChegando ? "atencao" : "ok"} href="/veiculos?aviso=revisao_proxima&status=todos" detalhe="próximos 30 dias" />
+        <Kpi rotulo="Documentos vencendo" valor={d.documentosVencendo} icone={AlertTriangle} tom={d.documentosVencendo ? "critico" : "ok"} href={hrefDocumentosVencendo(d.documentosVencendo, d.documentoVencendoVeiculoId)} detalhe={`próximos ${d.diasAvisoVeiculo} dias`} />
+        <Kpi rotulo="Revisões chegando" valor={d.revisaoChegando} icone={PlayCircle} tom={d.revisaoChegando ? "atencao" : "ok"} href="/veiculos?aviso=revisao_proxima&status=todos" detalhe={`próximos ${d.diasAvisoVeiculo} dias`} />
       </GradeKpi>
     </Bloco>
   );
