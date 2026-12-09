@@ -22,7 +22,7 @@ tela só de inadimplentes, visão por competência, fluxo de caixa e histórico.
 | O que o Conta Azul tem no menu | Frivo hoje | |
 |---|---|---|
 | Contas a receber | Recebimentos › Contas a receber | Já tem |
-| Inadimplentes (tela própria) | Não existe. Há o filtro "Só inadimplentes" em Clientes e os cards "Vencidos" | Tela (Parte 5) |
+| Inadimplentes (tela própria) | Não existe. Há o filtro "Só inadimplentes" em Clientes e os cards "Vencidos" | Fica para depois (resposta 8) |
 | Visão de competência | Não existe: não há data de competência | Banco (Parte 1) + Outra |
 | Extrato da conta e extrato de movimentações | Não existe. Contas bancárias é só o cadastro | Outra (tesouraria) |
 | Contas a pagar, DDA | Pagamentos › Contas a pagar | Outra |
@@ -51,7 +51,7 @@ O que falta é profundidade nas colunas e acabamento.
 | Cards Vencidos, Vencem hoje, A vencer, Recebidos, Total do período, que filtram | Os mesmos 5, clicáveis | Acabamento (seção 9) | Já tem |
 | Coluna Vencimento | Vencimento | Nada | Já tem |
 | Coluna Recebimento (data em que entrou) | Não existe. A data existe (`data_recebimento`) e só aparece na gaveta | Coluna Recebimento | Tela |
-| Previsão de recebimento (quando o cliente avisou que paga) | Não existe | Ver pergunta 2 | Banco |
+| Previsão de recebimento (quando o cliente avisou que paga) | Não existe | Entra (resposta 2) | Banco |
 | Resumo do lançamento: descrição em cima, categoria e cliente embaixo | Colunas separadas: Nº, Cliente, Descrição (com o link da origem). Categoria existe, oculta | Uma coluna "Lançamento": descrição, e abaixo cliente · categoria · "2 de 3" · origem. O número da parcela hoje some no corte da descrição | Tela |
 | Total e A receber | Valor e Em aberto | Nada | Já tem |
 | Situação | Situação, com a mesma paleta de status do sistema | Nada | Já tem |
@@ -73,7 +73,7 @@ O que falta é profundidade nas colunas e acabamento.
 | Data do lançamento (quando foi criada) | Não existe. O período é só pelo vencimento | Tela: o período ganha "por vencimento, por recebimento, por competência, por criação" |
 | Forma de recebimento | Forma de pagamento | Já tem |
 | Origem (venda, contrato, lançamento manual) | Não existe como filtro, embora a origem esteja gravada e apareça na gaveta | Tela |
-| Previsão | Não existe | Banco (pergunta 2) |
+| Previsão | Não existe | Banco (resposta 2) |
 | (não tem) | Valor de/até, Status, Aviso ao cliente, Mostrar cancelados | O Frivo a mais |
 | Conta | "Banco", texto livre | Tela: seletor do cadastro, e sai de Mais filtros para a barra |
 
@@ -110,14 +110,14 @@ dinheiro entra.
 | Data de competência, obrigatória, padrão hoje | Não existe. `ref_ano`/`ref_mes` existem, mas só para a previsão de contrato | Campo obrigatório | Banco |
 | Descrição | "Descrição / referência" | Rótulo "Descrição" (a referência ganha campo) | Tela |
 | Valor com R$ e máscara | Campo numérico cru, mostra "1850" com as setinhas do navegador | Um campo de dinheiro da casa, o único dali em diante | Tela |
-| Categoria, obrigatória | Opcional. A lista mistura receita e despesa ("Combustível" numa receita) | Obrigatória aqui; separar receita de despesa (pergunta 5) | Tela (+ Banco) |
+| Categoria, obrigatória, só de receita | Opcional. A lista mistura receita e despesa ("Combustível" numa receita), sem grupos | Obrigatória aqui; plano separado de receita e despesa, com grupos numerados (resposta 5) | Banco |
 | Centro de custo | Opcional, no fim | Sobe para junto da categoria | Tela |
 | Código de referência (o número que o cliente usa) | Não existe | Campo opcional | Banco |
-| Rateio entre categorias ou centros | Não existe | Pergunta 6 | Banco, se entrar |
+| Rateio entre categorias e centros de custo | Não existe | Entra (resposta 6) | Banco |
 | Consulta de crédito do cliente | Não existe | | Fora: integração paga |
 | Parcelamento num seletor (à vista, 2x, 3x…) | Botões À vista / Parcelado, depois um seletor de 2 a 24 (o servidor aceita 48) | Um seletor só, À vista a 48x | Tela |
 | Vencimento, padrão igual à competência | Opcional | Obrigatório, com padrão | Tela |
-| 1º vencimento e intervalo em dias | 1º vencimento dentro do editor; parcelas sempre no mesmo dia do mês | Intervalo: pergunta 3 | Tela |
+| 1º vencimento e intervalo em dias | 1º vencimento dentro do editor; parcelas sempre no mesmo dia do mês | Mensal (padrão) ou a cada N dias (resposta 3) | Tela |
 | Forma de pagamento | Forma de pagamento | Nada | Já tem |
 | Conta de recebimento já com a padrão | "Conta bancária" com a padrão (#636), no fim | Sobe para junto do vencimento | Tela |
 | NSU da maquininha | Não existe | | Fora: o Frivo não concilia cartão |
@@ -177,7 +177,7 @@ O que falta é ordem, não ação:
 | Definir como em aberto (desfazer o recebimento) | Só na linha (Estornar recebimento) | Tela |
 | Renegociar | Botão na barra, só com contas do mesmo cliente | Já tem (acabamento abaixo) |
 | Alterar vencimento | "Editar vencimento", por data ou ±dias | Já tem |
-| Alterar previsão | Não existe | Banco (pergunta 2) |
+| Alterar previsão | Não existe | Banco (resposta 2) |
 | Alterar valor | Não existe | Tela |
 | Alterar conta bancária | Não existe | Tela |
 | Baixar as cobranças (boletos) | Só na linha | Tela |
@@ -212,8 +212,8 @@ inadimplentes no menu.
 | O que o Conta Azul tem | Frivo hoje | |
 |---|---|---|
 | Relação de contas a receber (PDF ou planilha) | Exportar CSV da lista | Tela: relação imprimível e planilha, com os filtros da tela |
-| Análise de inadimplentes | Não existe | Tela (Parte 5) |
-| Tela de inadimplentes: quem deve, quanto, há quanto tempo | Card "Vencidos" e filtro em Clientes | Tela (Parte 5) |
+| Análise de inadimplentes | Não existe | Fica para depois (resposta 8) |
+| Tela de inadimplentes: quem deve, quanto, há quanto tempo | Card "Vencidos" e filtro em Clientes | Fica para depois (resposta 8) |
 | Relatórios financeiros (DRE, resultado) | Painel financeiro e fluxo de caixa | Outra |
 
 ## 9. Padrão visual e vocabulário

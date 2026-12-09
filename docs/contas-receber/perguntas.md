@@ -1,18 +1,24 @@
-# Contas a receber: perguntas para o Edione
+# Contas a receber: perguntas e respostas do Edione
 
-Oito perguntas. Cada uma tem a sugestão, que vale se a resposta for "pode seguir".
+Respondidas em 09/12/2026. A proposta já está ajustada a elas.
 
-| # | Pergunta | Sugestão |
-|---|---|---|
-| 1 | **Repetição sem data para terminar.** O contas a pagar do Frivo aceita "sem data para terminar" (abre 12 meses e vai empurrando). Na receita, mantemos? Se sim, essa conta mostra "Nº 5", sem o "de 12". | Manter, igual ao contas a pagar |
-| 2 | **Previsão de recebimento.** Uma data opcional, "o cliente disse que paga dia 20", separada do vencimento. Vocês usam isso hoje? | Se usam, entra na lista, no Editar e no lote. Se não, fica fora |
-| 3 | **Intervalo entre parcelas.** Hoje as parcelas vencem no mesmo dia dos meses seguintes. Também precisa de "a cada N dias" (30, 30, 30, e o dia do mês vai mudando)? | "Mensal, mesmo dia" como padrão, "a cada N dias" como opção |
-| 4 | **Repetir × contrato.** Mensalidade com OS, PMOC, medição ou nota é contrato. A repetição fica para a cobrança simples, sem nota (locação, mensalidade sem nota). Certo? | Sim |
-| 5 | **Categoria de receita.** Hoje a mesma lista serve para receita e despesa ("Combustível" aparece numa receita). Marcar cada categoria como receita, despesa ou as duas? | Sim. As que existem começam como "as duas"; nada some |
-| 6 | **Rateio.** Vocês dividem uma receita entre categorias ou centros de custo hoje? | Se não, fica para depois |
-| 7 | **Onde aparece o "1 de 12".** Lista, gaveta e prévia, com certeza. Também no e-mail de cobrança e na instrução do boleto? | Sim, nos dois |
-| 8 | **Inadimplentes.** Faixas de atraso de 1–30, 31–60, 61–90 e mais de 90 dias servem? Conta com 1 dia de atraso já entra? | Sim às faixas; entra a partir de 1 dia, como o card "Vencidos" |
+| # | Pergunta | Resposta | Onde entra |
+|---|---|---|---|
+| 1 | Repetição sem data para terminar | **Não existe na receita.** A repetição tem sempre fim e sempre mostra "N de M" | Proposta 1.2 e 1.4. Limite de 120 vezes |
+| 2 | Previsão de recebimento | **Entra**: lista, Editar e lote | Parte 2 e Parte 3 (PR 6) |
+| 3 | Intervalo entre parcelas | **"Mensal, mesmo dia" como padrão, "A cada N dias" como opção** | Proposta 1.2 (PR 1) |
+| 4 | Repetir × contrato | **Como sugerido**: o que tem OS, PMOC, medição ou nota é contrato; a repetição é para a cobrança simples | Dica da chave Repetir (PR 4) |
+| 5 | Categoria de receita | **Plano separado** em categorias de receita e de despesa (abas), com grupos numerados e categorias dentro; Cadastrar escolhe o tipo; a receita só oferece as de receita; categorias padrão | Proposta 1.5, com a migração sem UPDATE sem OK (PR 2) |
+| 6 | Rateio | **Entra**: chave "Habilitar rateio" abre as linhas de categoria, valor, %, centro de custo e rateio de centro, com "+ Adicionar categoria"; a lista mostra "2 categorias" | Proposta 1.6 (PR 3) |
+| 7 | "1 de 12" no e-mail de cobrança e no boleto | **Sim.** Na lista, o número vem no começo da linha, antes da descrição | Proposta 1.3 (PR 1) |
+| 8 | Inadimplentes | **Fica para depois**: o Edione vai pensar se é útil | Saiu desta rodada |
 
-Uma confirmação, sem pergunta: a pendência do número da parcela e da venda recorrente não está escrita no
-repositório. A proposta parte do que o pedido diz: cada conta gerada, parcela ou repetição, mostra o número
-dela no conjunto ("1 de 12"). Se a pendência tinha mais alguma coisa, vale anotar aqui.
+## Para o Edione decidir no caminho
+
+- **Plano sugerido de categorias** (1.5): o modelo vai no PR 2 para aprovar antes de valer para as empresas.
+- **Categorias usadas nos dois lados** (1.5, passo 4): o script de uso mostra quais são. Para cada uma, ficar
+  de um lado ou dividir. Dividir reescreve contas e só roda com o OK dele.
+
+A pendência do número da parcela e da venda recorrente não estava escrita no repositório. A proposta parte do
+que o pedido diz e das respostas 1 e 7: cada conta gerada, parcela ou repetição, mostra o número dela no
+conjunto ("1 de 12").

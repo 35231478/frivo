@@ -3,13 +3,13 @@
 Fase 1, só documento: nenhum arquivo de produto muda. Decisão do Edione em 09/12/2026: todo o financeiro do
 Frivo tem o Conta Azul como referência. Não é cópia: o Frivo pega o que ele resolve bem, traz mais
 profundidade e faz com a identidade visual do Frivo, subindo o padrão visual junto. Esta pasta cobre Contas
-a receber inteira, com a Nova conta a receber primeiro.
+a receber inteira, com a Nova conta a receber primeiro. Inadimplentes ficou para depois.
 
 | Arquivo | O que tem |
 |---|---|
 | `diagnostico.md` | Contas a receber de hoje contra o Conta Azul: menu, lista, filtros, Nova conta campo por campo, ações da linha e em lote, gaveta, relatórios, inadimplentes e padrão visual |
-| `proposta.md` | Seis partes (Nova conta primeiro), o mapa do banco (SQL só aditivo) e a ordem dos PRs da fase 2 |
-| `perguntas.md` | Oito perguntas de negócio, cada uma com a sugestão |
+| `proposta.md` | Seis partes (Nova conta primeiro, com plano de categorias e rateio), o mapa do banco (SQL só aditivo) e a ordem dos PRs da fase 2 |
+| `perguntas.md` | As oito perguntas com as respostas do Edione (09/12) |
 | `rascunho/index.html` | Rascunho navegável da Nova conta (dados fictícios). `rascunho/prints.mjs` gera os prints |
 | `prints/` | `antes-*`: o Frivo de hoje, na empresa de demonstração. `rascunho-*`: o rascunho |
 

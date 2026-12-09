@@ -6,7 +6,7 @@
 <title>Nova conta a receber (rascunho)</title>
 <!--
   Rascunho da fase 1 (docs/contas-receber/proposta.md). HTML estático, dados fictícios.
-  Estados: index.html#a-vista | #parcelado | #repetir | #personalizar | #salvar | #anexo | #vazia
+  Estados: index.html#a-vista | #parcelado | #rateio | #repetir | #personalizar | #salvar | #anexo | #vazia
   Cores: os tokens de lib/ui/tokens.ts (docs/design-system.md). Nada aqui é código do produto.
 -->
 <style>
@@ -28,7 +28,16 @@
   .grade { display: grid; gap: 16px; }
   .g-info1 { grid-template-columns: 2fr 1fr; }
   .g-info2 { grid-template-columns: 170px 1fr 190px; }
-  .g-info3 { grid-template-columns: 1fr 1fr 190px; }
+  .g-info3 { grid-template-columns: 130px 1fr 1fr 190px; }
+  .g-rat { display: grid; grid-template-columns: 1.6fr 150px 100px 1.3fr auto 28px; gap: 12px; align-items: end; }
+  .g-rat + .g-rat { margin-top: 10px; }
+  .sub { font-size: 13px; font-weight: 600; margin: 20px 0 12px; padding-top: 16px; border-top: 1px solid var(--borda); }
+  .rat-pe { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .rat-pe span { white-space: nowrap; }
+  .rat-pe b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .btn.leve { height: 38px; font-weight: 500; color: var(--acento); white-space: nowrap; }
+  .rem { color: var(--subtle); text-align: center; padding-bottom: 10px; cursor: pointer; }
+  .chave-campo { height: 38px; display: flex; align-items: center; }
   .g-pag { grid-template-columns: 150px 190px 1fr 1.3fr; }
   .g-pag-parc { grid-template-columns: 150px 190px 190px 1fr 1.3fr; }
   .g-rep { grid-template-columns: 210px 190px 1fr 1.3fr; }
@@ -105,6 +114,10 @@
     h1 { font-size: 20px; }
     .card { padding: 16px; }
     .grade, .g-info1, .g-info2, .g-info3, .g-pag, .g-pag-parc, .g-rep { grid-template-columns: 1fr 1fr; }
+    .g-rat { grid-template-columns: 1fr 1fr; }
+    .g-rat > :first-child, .g-rat > :nth-child(4), .g-rat > .btn.leve { grid-column: span 2; }
+    .g-rat .rem { display: none; }
+    .g-rat + .g-rat { margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--borda); }
     .span2-m { grid-column: span 2; }
     .card-topo { flex-wrap: wrap; gap: 12px; }
     .rodape .dentro { padding: 10px 16px; }
@@ -145,10 +158,14 @@
     </div>
     <div class="grade g-info3 linha">
       <div class="span2-m">
+        <label class="rot">Habilitar rateio</label>
+        <div class="chave-campo"><span class="chave" id="chave-rateio"><span class="sw" id="sw-rateio"></span></span></div>
+      </div>
+      <div class="span2-m" id="campo-categoria">
         <label class="rot">Categoria <span class="req">*</span></label>
         <div class="campo">Serviços avulsos<span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
       </div>
-      <div>
+      <div id="campo-centro">
         <label class="rot">Centro de custo</label>
         <div class="campo">Manutenção<span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
       </div>
@@ -156,6 +173,26 @@
         <label class="rot">Código de referência <span class="i">i</span></label>
         <div class="campo vazio">Opcional</div>
       </div>
+    </div>
+    <div id="bloco-rateio" class="esconde">
+      <h3 class="sub">Categoria e centro de custo</h3>
+      <div class="g-rat">
+        <div><label class="rot">Categoria <span class="req">*</span></label><div class="campo">Serviços avulsos<span class="seta">&#9013;</span></div></div>
+        <div><label class="rot">Valor <span class="req">*</span></label><div class="campo num"><span class="prefixo">R$</span>1.200,00</div></div>
+        <div><label class="rot">%</label><div class="campo num">64,86</div></div>
+        <div><label class="rot">Centro de custo</label><div class="campo">Manutenção<span class="x">&#10005;</span><span class="seta">&#9013;</span></div></div>
+        <button class="btn leve">Rateio de centro de custo</button>
+        <div class="rem"></div>
+      </div>
+      <div class="g-rat">
+        <div><label class="rot">Categoria <span class="req">*</span></label><div class="campo">Venda de peças e materiais<span class="seta">&#9013;</span></div></div>
+        <div><label class="rot">Valor <span class="req">*</span></label><div class="campo num"><span class="prefixo">R$</span>650,00</div></div>
+        <div><label class="rot">%</label><div class="campo num">35,14</div></div>
+        <div><label class="rot">Centro de custo</label><div class="campo vazio">Opcional<span class="seta">&#9013;</span></div></div>
+        <button class="btn leve">Rateio de centro de custo</button>
+        <div class="rem" title="Remover">&#10005;</div>
+      </div>
+      <div class="rat-pe"><button class="btn leve">+ Adicionar categoria</button><span>Total <b>R$ 1.850,00</b> de R$ 1.850,00</span></div>
     </div>
   </div>
 
@@ -267,9 +304,8 @@
       <div><label class="rot">&nbsp;</label><div class="campo" style="width:150px">meses<span class="seta">&#9013;</span></div></div>
     </div>
     <h3 style="margin-top:20px">Término</h3>
-    <div class="radio"><span class="bola on"></span>Após <span class="campo">6</span> ocorrências</div>
+    <div class="radio"><span class="bola on"></span>Após <span class="campo">6</span> vezes</div>
     <div class="radio"><span class="bola"></span>Em <span class="campo" style="width:120px;color:var(--subtle)">mm/aaaa</span></div>
-    <div class="radio"><span class="bola"></span>Sem data para terminar</div>
   </section>
   <footer><button class="btn">Cancelar</button><button class="btn primario">Confirmar</button></footer>
 </div></div>
@@ -292,7 +328,12 @@
   function estado(e) {
     const rep = e === "repetir" || e === "personalizar";
     const parc = e === "parcelado";
+    const rat = e === "rateio";
     $("sw").classList.toggle("on", rep);
+    $("sw-rateio").classList.toggle("on", rat);
+    $("bloco-rateio").classList.toggle("esconde", !rat);
+    $("campo-categoria").classList.toggle("esconde", rat);
+    $("campo-centro").classList.toggle("esconde", rat);
     $("bloco-parcelas").classList.toggle("esconde", rep);
     $("bloco-repetir").classList.toggle("esconde", !rep);
     $("intervalo").classList.toggle("esconde", !parc);
@@ -315,6 +356,7 @@
   const atual = () => location.hash.slice(1) || "a-vista";
   addEventListener("hashchange", () => estado(atual()));
   $("chave-repetir").onclick = () => { location.hash = $("sw").classList.contains("on") ? "a-vista" : "repetir"; };
+  $("chave-rateio").onclick = () => { location.hash = atual() === "rateio" ? "a-vista" : "rateio"; };
   $("parcelamento").onclick = () => { location.hash = atual() === "parcelado" ? "a-vista" : "parcelado"; };
   $("regra").onclick = () => { location.hash = "personalizar"; };
   $("abrir-menu").onclick = () => $("menu").classList.toggle("aberto");

@@ -18,7 +18,7 @@ async function playwright() {
   return createRequire(path.join(execSync("npm root -g", { encoding: "utf8" }).trim(), "_"))("playwright");
 }
 
-const ESTADOS = ["a-vista", "parcelado", "repetir", "personalizar", "salvar", "anexo"];
+const ESTADOS = ["a-vista", "parcelado", "rateio", "repetir", "personalizar", "salvar", "anexo"];
 const { chromium } = await playwright();
 const nav = await chromium.launch();
 for (const [tam, opts] of [
