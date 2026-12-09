@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { osDaEmpresa } from "@/lib/os-server";
-import { respostaDoArquivo } from "@/lib/arquivos/servidor";
+import { respostaDoArquivo, CACHE_ARQUIVO_FIXO_SEGUNDOS } from "@/lib/arquivos/servidor";
 import { nomeEquipamento } from "@/lib/execucao/vinculos";
 import { ehImagem } from "@/lib/os/galeria";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
@@ -22,7 +22,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (!anexo) return NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
 
   // Do banco (data URL) ou do armazenamento (pela chave, só da empresa); o tipo servido vem dos bytes, não do gravado
-  return respostaDoArquivo(guard.session.user!.empresaId, anexo, req.nextUrl.searchParams.get("inline") === "1");
+  // O arquivo de um anexo não muda: o navegador guarda a foto já vista (a galeria não relê do banco a cada visita)
+  return respostaDoArquivo(guard.session.user!.empresaId, anexo, req.nextUrl.searchParams.get("inline") === "1", { cacheSegundos: CACHE_ARQUIVO_FIXO_SEGUNDOS });
 }
 
 /** Exclui a foto/documento enviado à OS (exige editar a OS; registra no histórico quem excluiu). */
