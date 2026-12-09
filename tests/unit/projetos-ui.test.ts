@@ -160,7 +160,7 @@ describe("o Resumo", () => {
     vi.setSystemTime(new Date("2027-04-04T15:00:00.000Z"));
     await abrir(PROJETO({ situacao: "PAUSADO", situacaoMotivo: "Aguardando o cliente", situacaoEm: "2027-03-01T12:00:00.000Z" }));
     expect(texto($("[data-bloco-prazo] [data-prazo]"))).toBe("5 dias de atraso");
-    expect(texto($("[data-motivo-situacao]"))).toBe("Pausado em 01/03/2027: Aguardando o cliente");
+    expect(texto($("[data-motivo-situacao]"))).toBe("Pausada em 01/03/2027: Aguardando o cliente");
   });
 });
 
@@ -223,7 +223,7 @@ describe("a gaveta do projeto", () => {
     expect(texto($("[data-gaveta-projeto]"))).toContain("Escolha o cliente.");
     expect(pedidos.some((p) => p.metodo === "POST")).toBe(false);
   });
-  it("o Novo projeto é o mínimo: título, cliente, local, responsável, período e valor (sem recebimento, sábado, domingo nem descrição)", async () => {
+  it("a Nova obra é o mínimo: título, cliente, local, responsável, período e valor (sem recebimento, sábado, domingo nem descrição)", async () => {
     const { ProjetoGaveta } = await import("@/components/projetos/projeto-gaveta");
     await montar(createElement(ProjetoGaveta, { aberto: true, onFechar: () => {}, usuarios: OPCOES.usuarios }));
     const rotulos = $$("[data-gaveta-projeto] label").map(texto).filter(Boolean);

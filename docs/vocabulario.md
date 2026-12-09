@@ -46,7 +46,8 @@ A troca entra junto com o PR de cada grupo de telas. Menu, layout e componentes 
 | Clientes e Locais | No PR do grupo |
 | Equipamentos | No PR do grupo |
 | Contratos, PMOC e orçamentos | No PR do grupo |
-| Painel, agenda e obras | No PR do grupo |
+| Painel e agenda | No PR do grupo |
+| Obras (lista, detalhe, cadastro, entrega, situação, trilha e mensagens do servidor) | Feito (`tests/unit/vocabulario-obras.test.ts`) |
 | Estoque, veículos e ocorrências | No PR do grupo |
 | Colaboradores e equipes | No PR do grupo |
 | Menu, navegação do celular, trilha, módulos, permissões, tela inicial e numeração | Feito pela sessão Configurações (`tests/unit/vocabulario-unico.test.ts`) |

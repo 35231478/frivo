@@ -30,7 +30,7 @@ const VAZIO: ProjetoFormDados = {
 const valorParaTexto = (v: number | null) => (v === null ? "" : v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 /**
- * A gaveta do cadastro do projeto — a mesma para criar (botão "Novo projeto" da lista) e editar (cabeçalho da obra).
+ * A gaveta do cadastro da obra — a mesma para criar (botão "Nova obra" da lista) e editar (cabeçalho da obra).
  * Obra mínima em dois minutos: título, cliente, local, responsável, período e valor fechado (a descrição só ao editar).
  * A forma de recebimento fica na aba Financeiro; sábado e domingo, ao programar as OS.
  */
@@ -78,21 +78,21 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
         method: editando ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar o projeto."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar a obra."); return; }
       onFechar();
-      if (editando) { toast(d?.mudou === false ? "Nada mudou." : "Projeto salvo."); router.refresh(); }
-      else { toast(`Projeto ${d.numero} criado.`); router.push(`/projetos/${d.id}`); }
+      if (editando) { toast(d?.mudou === false ? "Nada mudou." : "Obra salva."); router.refresh(); }
+      else { toast(`Obra ${d.numero} criada.`); router.push(`/projetos/${d.id}`); }
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
   return (
     <ErrosDoFormulario valor={erros}>
       <Drawer
-        aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={alterado} titulo={editando ? "Editar projeto" : "Novo projeto"}
+        aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={alterado} titulo={editando ? "Editar obra" : "Nova obra"}
         rodape={
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
-            <Button onClick={salvar} loading={salvando} data-salvar-projeto>{editando ? "Salvar" : "Criar projeto"}</Button>
+            <Button onClick={salvar} loading={salvando} data-salvar-projeto>{editando ? "Salvar" : "Criar obra"}</Button>
           </div>
         }
       >
@@ -139,14 +139,14 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
   );
 }
 
-/** O botão "Novo projeto" da lista, com a gaveta */
+/** O botão "Nova obra" da lista, com a gaveta */
 export function NovoProjetoBotao({ usuarios }: { usuarios: { id: string; nome: string }[] }) {
   const [aberto, setAberto] = useState(false);
   return (
     <>
       <button type="button" onClick={() => setAberto(true)} data-novo-projeto
         className="basis-full sm:basis-auto inline-flex items-center justify-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm">
-        <Plus className="w-4 h-4" aria-hidden /> Novo projeto
+        <Plus className="w-4 h-4" aria-hidden /> Nova obra
       </button>
       <ProjetoGaveta aberto={aberto} onFechar={() => setAberto(false)} usuarios={usuarios} />
     </>
