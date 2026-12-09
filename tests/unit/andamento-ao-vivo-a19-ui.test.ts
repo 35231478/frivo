@@ -151,15 +151,15 @@ describe("cabeçalho da OS", () => {
     await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(OsDetalhe, { os }) }));
   }
 
-  it("com atividade correndo: \"Em andamento há 1h12\" no lugar do selo; a barra de andamento continua", async () => {
+  it("com atividade correndo: a frase \"Em execução há 1h12 · quem\" com o ponto que pulsa; a trilha continua", async () => {
     await detalhe(fixture({ aoVivoDesde: ha(72) }));
     const vivo = $("[data-cabecalho-os] [data-andamento-ao-vivo]")!;
-    expect(txt(vivo)).toBe("Em andamento há 1h12");
+    expect(txt(vivo)).toBe("Em execução há 1h12 · João Silva");
     expect(vivo.getAttribute("data-status-os")).toBe("EM_ANDAMENTO");
     expect($("[data-cabecalho-os] [data-andamento-ao-vivo] [data-ponto-estado]")!.getAttribute("data-pulsa")).toBe("true");
-    expect($("[data-cabecalho-os-andamento]")).not.toBeNull();
+    expect($("[data-cabecalho-os] [data-trilha-os]")).not.toBeNull();
   }, 60_000);
-  it("sem nada correndo (pausada, ou a chave desligada): o selo \"Em execução\" de sempre", async () => {
+  it("sem nada correndo (pausada, ou a chave desligada): \"Em execução\", sem o ponto que pulsa", async () => {
     await detalhe(fixture({ aoVivoDesde: null }));
     expect($("[data-cabecalho-os] [data-andamento-ao-vivo]")).toBeNull();
     expect(txt($("[data-cabecalho-os] [data-status-os]"))).toBe("Em execução");

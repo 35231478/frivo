@@ -159,7 +159,7 @@ describe.skipIf(!URL_PG)("UX-8 — consistência miúda (PostgreSQL real)", () =
     sessao.portal = { user: { id: "ct1", empresaId: "e1", clienteId: "c1", permissoes: { verOS: true, abrirChamados: true } } };
 
     const { default: Agenda } = await import("@/app/(portal)/portal/(protegido)/agenda/page");
-    let html = renderToStaticMarkup(await Agenda());
+    let html = renderToStaticMarkup(await Agenda({}));
     expect(html).toContain("Visitas a reagendar");
     expect(html).toContain("Visita que ficou para trás");
     expect(html).toContain("a reagendar");
@@ -181,7 +181,7 @@ describe.skipIf(!URL_PG)("UX-8 — consistência miúda (PostgreSQL real)", () =
     html = renderToStaticMarkup(await Inicio());
     expect(html).toContain("Agendada");
     expect(html).not.toContain("A reagendar");
-    html = renderToStaticMarkup(await Agenda());
+    html = renderToStaticMarkup(await Agenda({}));
     expect(html).not.toContain("Visitas a reagendar");
   });
 });

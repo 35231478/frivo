@@ -248,15 +248,15 @@ describe.skipIf(!URL_PG)("Leva 2 — portal e público (PostgreSQL real)", () =>
     const { default: PortalChamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
 
     comoContato({}); // nenhuma permissão
-    expect(((await PortalAgenda()) as any).type).toBe(SemAcesso);
+    expect(((await PortalAgenda({})) as any).type).toBe(SemAcesso);
     expect(((await PortalChamados({})) as any).type).toBe(SemAcesso);
 
     comoContato({ abrirChamados: true }); // abre chamados mas não vê a agenda
-    expect(((await PortalAgenda()) as any).type).toBe(SemAcesso);
+    expect(((await PortalAgenda({})) as any).type).toBe(SemAcesso);
     expect(((await PortalChamados({})) as any).type).not.toBe(SemAcesso);
 
     comoContato({ verOS: true });
-    expect(((await PortalAgenda()) as any).type).not.toBe(SemAcesso);
+    expect(((await PortalAgenda({})) as any).type).not.toBe(SemAcesso);
     expect(((await PortalChamados({})) as any).type).not.toBe(SemAcesso);
   });
 

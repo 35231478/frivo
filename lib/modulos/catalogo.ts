@@ -201,7 +201,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
     // Fornecedores mora em /financeiro, mas é de quem compra também (Compras, Estoque, OS)
     foraDoGate: ["/financeiro/fornecedores"],
     // "Antecipar reembolso" gera conta a pagar: é do módulo. Fiscal e folha são os módulos NFS-e e Custo de pessoal.
-    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "perdas"], ["financeiro", "anteciparReembolso"]],
+    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "perdas"], ["financeiro", "anteciparReembolso"], ["financeiro", "encargosBoleto"]],
   },
   {
     id: "fiscal", nome: "NFS-e", icone: "FileBadge", categoria: "financeiro", gateAtivo: true,
@@ -330,6 +330,16 @@ const OPCIONAIS: ModuloCatalogo[] = [
     aoDesligar: "Os documentos guardados ficam; só a lista e os avisos de vencimento somem até religar.",
     rotas: ["/documentos-empresa", "/api/documentos-empresa"],
     permissoes: [["documentosEmpresa"]],
+  },
+
+  // ── Licitações (fase 1): o quadro e o cartão de cada licitação. Nasce DESLIGADO; anda sozinho (sem vocabulário de
+  // ramo) e pode ser vendido a quem não usa o resto do Frivo. A permissão é "licitacao" (ver lib/permissoes).
+  {
+    id: "licitacoes", nome: "Licitações", icone: "Gavel", categoria: "comercial", gateAtivo: true, padraoDesligado: true,
+    descricao: "O quadro das licitações: etapas, sessão, responsável, edital e o resultado com o motivo.",
+    aoDesligar: "As licitações cadastradas ficam guardadas; o quadro some do menu até religar.",
+    rotas: ["/licitacoes", "/api/licitacoes"],
+    permissoes: [["licitacao"]],
   },
 ];
 

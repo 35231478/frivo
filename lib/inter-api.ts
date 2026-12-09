@@ -1,6 +1,8 @@
 import https from "https";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
+import { situacaoDoCertificadoPem, type SituacaoCertificadoBanco } from "@/lib/financeiro/certificado-banco";
+import { codigosDaConsulta, faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
 
 /**
  * Cliente da API do Banco Inter (Cobrança v3). A API exige mTLS: além do
@@ -46,7 +48,17 @@ export async function carregarConfigInter(empresaId: string): Promise<{ ativo: b
   };
 }
 
+/** A situação do certificado da integração do Inter LIGADA (validade lida do próprio arquivo); desligada, sem certificado ou ilegível: null */
+export async function situacaoCertificadoInter(empresaId: string, agora: Date = new Date()): Promise<SituacaoCertificadoBanco | null> {
+  const reg = await prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true, certificado: true } });
+  if (!reg?.ativo || !reg.certificado) return null;
+  try { return situacaoDoCertificadoPem(descriptografar(reg.certificado), agora); } catch { return null; }
+}
+
 interface Resposta { status: number; json: any }
+
+/** Quanto esperar o banco responder (por chamada) */
+export const LIMITE_RESPOSTA_MS = 20_000;
 
 /** Requisição HTTPS com mTLS (certificado do cliente) para a API do Inter. */
 function requisicao(cfg: ConfigInter, path: string, opts: { method?: string; token?: string; body?: any; form?: Record<string, string> }): Promise<Resposta> {
@@ -80,6 +92,8 @@ function requisicao(cfg: ConfigInter, path: string, opts: { method?: string; tok
       },
     );
     req.on("error", reject);
+    // Banco sem resposta: desiste e diz por quê (sem isso, o Testar conexão e a emissão ficavam presos)
+    req.setTimeout(LIMITE_RESPOSTA_MS, () => req.destroy(new Error(`O banco não respondeu em ${LIMITE_RESPOSTA_MS / 1000} s.`)));
     if (payload) req.write(payload);
     req.end();
   });
@@ -143,15 +157,21 @@ export interface BoletoEmitido {
   nossoNumero: string | null;
   linhaDigitavel: string | null;
   codigoBarras: string | null;
+  /** O Pix do boleto ("copia e cola"); null quando a consulta não trouxe */
+  pixCopiaECola: string | null;
 }
 
 /** Emite um boleto (cobrança v3) e retorna os identificadores. */
 export async function emitirBoletoInter(empresaId: string, d: DadosBoleto): Promise<BoletoEmitido> {
+  // Nada inventado: sem os dados do pagador, o boleto não sai (a emissão já recusou antes, com o que falta)
+  const faltas = faltasDoPagador({ ...d.pagador });
+  if (faltas.length) throw new Error(textoFaltasDoPagador(faltas));
   const { ativo, config } = await carregarConfigInter(empresaId);
   if (!ativo || !config) throw new Error("Integração com o Banco Inter não está configurada ou ativa.");
   const token = await obterToken(empresaId, config);
 
   const apenasNumeros = (s: string) => s.replace(/\D/g, "");
+  const opcional = (v: string | undefined) => (v?.trim() ? v.trim() : undefined);
   const body: any = {
     seuNumero: d.seuNumero.slice(0, 15),
     valorNominal: Number(d.valorNominal.toFixed(2)),
@@ -161,12 +181,12 @@ export async function emitirBoletoInter(empresaId: string, d: DadosBoleto): Prom
       cpfCnpj: apenasNumeros(d.pagador.cpfCnpj),
       tipoPessoa: d.pagador.tipoPessoa,
       nome: d.pagador.nome,
-      cep: apenasNumeros(d.pagador.cep ?? "") || "00000000",
-      endereco: d.pagador.endereco ?? "Não informado",
-      numero: d.pagador.numero ?? "S/N",
-      bairro: d.pagador.bairro ?? "Centro",
-      cidade: d.pagador.cidade ?? "Não informado",
-      uf: d.pagador.uf ?? "SP",
+      cep: apenasNumeros(d.pagador.cep!),
+      endereco: d.pagador.endereco!.trim(),
+      numero: opcional(d.pagador.numero),
+      bairro: opcional(d.pagador.bairro),
+      cidade: d.pagador.cidade!.trim(),
+      uf: d.pagador.uf!.trim().toUpperCase(),
     },
   };
   if (d.mensagem) body.mensagem = { linha1: d.mensagem.slice(0, 78) };
@@ -186,16 +206,13 @@ export async function emitirBoletoInter(empresaId: string, d: DadosBoleto): Prom
   }
   const codigoSolicitacao = r.json.codigoSolicitacao as string;
 
-  // Busca os dados do boleto recém-emitido
-  let nossoNumero: string | null = null, linhaDigitavel: string | null = null, codigoBarras: string | null = null;
+  // Busca os dados do boleto recém-emitido (códigos e o Pix)
+  let codigos = { nossoNumero: null, linhaDigitavel: null, codigoBarras: null, pixCopiaECola: null } as Omit<BoletoEmitido, "codigoSolicitacao">;
   try {
-    const det = await consultarBoletoInter(empresaId, codigoSolicitacao);
-    nossoNumero = det?.boleto?.nossoNumero ?? det?.cobranca?.nossoNumero ?? null;
-    linhaDigitavel = det?.boleto?.linhaDigitavel ?? null;
-    codigoBarras = det?.boleto?.codigoBarras ?? null;
+    codigos = codigosDaConsulta(await consultarBoletoInter(empresaId, codigoSolicitacao));
   } catch { /* segue com o código de solicitação */ }
 
-  return { codigoSolicitacao, nossoNumero, linhaDigitavel, codigoBarras };
+  return { codigoSolicitacao, ...codigos };
 }
 
 /** Consulta a situação/dados de uma cobrança pelo código de solicitação. */
@@ -218,6 +235,19 @@ export async function cancelarBoletoInter(empresaId: string, codigoSolicitacao: 
     method: "POST", token, body: { motivoCancelamento: motivo },
   });
   if (r.status !== 200 && r.status !== 204) throw new Error(`Falha ao cancelar boleto (${r.status}): ${detalheErro(r.json)}`);
+}
+
+/**
+ * Muda o vencimento de uma cobrança ainda não paga, sem cancelar e emitir outra: Cobrança v3,
+ * PATCH .../cobrancas/{codigoSolicitacao} (changelog do Inter de 18/05/2026). O vencimento entra no
+ * código de barras (fator de vencimento): quem chama lê de novo os códigos na consulta.
+ */
+export async function alterarVencimentoBoletoInter(empresaId: string, codigoSolicitacao: string, dataVencimento: string): Promise<void> {
+  const { config } = await carregarConfigInter(empresaId);
+  if (!config) throw new Error("Integração não configurada.");
+  const token = await obterToken(empresaId, config);
+  const r = await requisicao(config, `/cobranca/v3/cobrancas/${codigoSolicitacao}`, { method: "PATCH", token, body: { dataVencimento } });
+  if (r.status !== 200 && r.status !== 204) throw new Error(`Falha ao alterar o vencimento (${r.status}): ${detalheErro(r.json)}`);
 }
 
 /** Baixa o PDF do boleto em base64 (data URL). */

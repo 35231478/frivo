@@ -5,9 +5,12 @@ import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
-import { lerFiltros, montarWhere, montarOrderBy } from "@/lib/equipamento-listagem";
+import { lerFiltros, montarOrderBy } from "@/lib/equipamento-listagem";
+import { equipamentosComDefeito, whereListaEquipamentos } from "@/lib/equipamento/situacao-atual";
+import { idsDoFiltroSituacao } from "@/lib/equipamento/situacao-filtro";
+import { lerRegrasSituacao } from "@/lib/tecnico/regras-situacao";
 import { ultimosAtendimentos } from "@/lib/equipamento-indicadores";
-import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
+import { prazoAviso } from "@/lib/prazos-aviso";
 import { EquipamentosListaClient, type EquipLinha } from "./equipamentos-lista-client";
 
 export const metadata: Metadata = { title: "Equipamentos" };
@@ -29,7 +32,19 @@ export default async function EquipamentosPage({
   const session = await exigirModuloNaPagina("equipamentos");
   const empresaId = session!.user!.empresaId;
   const f = lerFiltros(await searchParams);
-  const where = montarWhere(empresaId, f);
+  // Situação atual Parado ou Atenção (anotação do Edione): uma consulta serve ao filtro, aos atalhos e ao selo da linha
+  const [defeito, config] = await Promise.all([
+    equipamentosComDefeito(empresaId),
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { appSituacaoEquipamento: true, garantiaEquipamentoAvisoDias: true, foraDaFaixaDias: true } }),
+  ]);
+  // GER-05: "Garantia vencendo" nos dias de aviso da empresa (o filtro, o chip e o selo da linha)
+  const avisoGarantia = prazoAviso("garantiaEquipamento", config?.garantiaEquipamentoAvisoDias);
+  f.avisoGarantiaDias = avisoGarantia;
+  // GER-05 + DSH-02: "Fora do esperado" nos dias da empresa, o mesmo número do Painel
+  f.foraDaFaixaDias = prazoAviso("foraDaFaixa", config?.foraDaFaixaDias);
+  // Empresa que desligou a situação no app e não tem nenhuma gravada não vê o filtro nem os atalhos
+  const usaSituacao = lerRegrasSituacao(config?.appSituacaoEquipamento).situacao !== "DESLIGADA" || defeito.size > 0;
+  const where = await whereListaEquipamentos(empresaId, f, defeito);
   const skip = (f.pagina - 1) * f.porPagina;
 
   // ── Página atual ──
@@ -115,13 +130,15 @@ export default async function EquipamentosPage({
 
   // ── Resumo (chips clicáveis): parque ativo no escopo de cliente/local ──
   const hoje = new Date();
-  const limite = new Date(hoje.getTime() + DIAS_AVISO_GARANTIA * 86_400_000);
+  const limite = new Date(hoje.getTime() + avisoGarantia * 86_400_000);
   const baseResumo = { ...escopoLocal, ativo: true };
-  const [ativos, vencendo, vencidas, semQr] = await Promise.all([
+  const [ativos, vencendo, vencidas, semQr, parados, emAtencao] = await Promise.all([
     prisma.equipamento.count({ where: baseResumo }),
     prisma.equipamento.count({ where: { ...baseResumo, garantiaAte: { gte: hoje, lte: limite } } }),
     prisma.equipamento.count({ where: { ...baseResumo, garantiaAte: { lt: hoje } } }),
     prisma.equipamento.count({ where: { ...baseResumo, qrcode: { is: null } } }),
+    usaSituacao ? prisma.equipamento.count({ where: { ...baseResumo, id: { in: idsDoFiltroSituacao(defeito, "parado") } } }) : 0,
+    usaSituacao ? prisma.equipamento.count({ where: { ...baseResumo, id: { in: idsDoFiltroSituacao(defeito, "atencao") } } }) : 0,
   ]);
 
   const itens: EquipLinha[] = linhas.map((e) => ({
@@ -147,6 +164,7 @@ export default async function EquipamentosPage({
     unidadeId: e.unidade.id,
     unidade: e.unidade.nome,
     ultimoAtendimento: ultimos.get(e.id)?.toISOString() ?? null,
+    situacao: defeito.get(e.id) ?? null,
   }));
 
   return (
@@ -162,7 +180,8 @@ export default async function EquipamentosPage({
         fluidos: fluidos.map((x) => x.fluido!).filter(Boolean),
         tipos: Object.entries(LABELS_TIPO_EQUIPAMENTO).map(([value, label]) => ({ value, label })),
       }}
-      resumo={{ ativos, vencendo, vencidas, semQr }}
+      resumo={{ ativos, vencendo, vencidas, semQr, parados, emAtencao }}
+      usaSituacao={usaSituacao}
     />
     <BarraAcoesMassa />
     </SelecaoMassaProvider>

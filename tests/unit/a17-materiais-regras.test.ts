@@ -110,7 +110,8 @@ describe("Fila Conferir materiais: destaques", () => {
     const previstos = [{ produtoId: "p", nome: "Bactericida", unidade: "L", quantidade: 4 }];
     const lancou = (q: number, tol = 50) => destaquesDaOs({ ...base, toleranciaPct: tol, previstos, lancados: [{ produtoId: "p", nome: "Bactericida", unidade: "L", quantidade: q }] });
     expect(lancou(5.9)).toEqual([]);
-    expect(lancou(6.5)).toEqual([{ tipo: "FORA_DO_PREVISTO", texto: "Bactericida: lançado 6,5 L, previsto 4 L" }]);
+    // parte 5c: o destaque diz o produto (a linha dele no painel Conferir)
+    expect(lancou(6.5)).toEqual([{ tipo: "FORA_DO_PREVISTO", texto: "Bactericida: lançado 6,5 L, previsto 4 L", produtoId: "p" }]);
     expect(lancou(1).map((d) => d.tipo)).toEqual(["FORA_DO_PREVISTO"]);
     expect(lancou(6.5, 100)).toEqual([]);
   });
@@ -121,8 +122,8 @@ describe("Fila Conferir materiais: destaques", () => {
       lancados: [{ produtoId: "p", nome: "Gás", unidade: "kg", quantidade: 2 }, { produtoId: "p", nome: "Gás", unidade: "kg", quantidade: 1 }],
     });
     expect(d).toEqual([
-      { tipo: "ESTOQUE_NEGATIVO", texto: "Gás: saldo -2 kg" },
-      { tipo: "FORA_DO_PREVISTO", texto: "Gás: lançado 3 kg, previsto 1 kg" },
+      { tipo: "ESTOQUE_NEGATIVO", texto: "Gás: saldo -2 kg", produtoId: "p" },
+      { tipo: "FORA_DO_PREVISTO", texto: "Gás: lançado 3 kg, previsto 1 kg", produtoId: "p" },
     ]);
   });
   it("desvio e tolerância", () => {

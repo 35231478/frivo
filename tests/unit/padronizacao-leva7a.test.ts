@@ -97,7 +97,8 @@ describe("toda gravação confirma por toast", () => {
     expect(src).toMatch(/toast\(`\$\{FEITO\[op\]\}\. Saldo agora: \$\{formatarQtd\(j\.saldo\)\} \$\{un\}\.`\)/);
     // o toast diz qual operação foi
     const feito = src.match(/const FEITO: Record<Op, string> = \{[\s\S]*?\};/)![0];
-    for (const t of ["Entrada lançada", "Saída lançada", "Ajuste lançado", "Inventário lançado"]) expect(feito).toContain(t);
+    for (const t of ["Entrada lançada", "Saída lançada", "Ajuste lançado"]) expect(feito).toContain(t);
+    expect(feito).not.toContain("Inventário"); // ES-5: o Inventário virou o Ajuste
   });
 
   it("preço de venda: toast no sucesso, tela só com erro", () => {
@@ -127,10 +128,11 @@ describe("o razão não tem porta de saída", () => {
     }
   });
 
-  it("o extrato continua mostrando AJUSTE e INVENTÁRIO como movimento (é assim que se corrige)", () => {
+  it("o extrato continua mostrando AJUSTE e a contagem como movimento (é assim que se corrige)", () => {
     expect(ler("lib/estoque/regras.ts")).toMatch(/AJUSTE/);
+    expect(ler("lib/estoque/regras.ts")).toMatch(/INVENTARIO: "Contagem"/);
     expect(ler(LANCAR)).toMatch(/\{ id: "AJUSTE", label: "Ajuste"/);
-    expect(ler(LANCAR)).toMatch(/\{ id: "INVENTARIO", label: "Inventário"/);
+    expect(ler(LANCAR)).not.toMatch(/id: "INVENTARIO"/); // ES-5: um jeito só de corrigir o saldo à mão
   });
 });
 

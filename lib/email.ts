@@ -4,9 +4,12 @@ import { TipoContato, TipoComunicacao, CanalComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { emailContatoPrincipal } from "@/lib/cliente/cobranca-destino";
-import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, textoPrazo, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
+import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, textoPrazo, blocoPixDoBoleto, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
 import { formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { diasAteDiaCivil } from "@/lib/fuso";
+import { baixarPdfBoletoInter } from "@/lib/inter-api";
+import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
+import { linkDoBoleto } from "@/lib/financeiro/boleto-link";
 
 export interface ResultadoEmail { ok: boolean; erro?: string; para?: string; cc?: string[] }
 
@@ -259,17 +262,49 @@ export function montarDestinatarios(emails: string[], cli: { emailsCopia?: strin
 // Helpers por módulo
 // ─────────────────────────────────────────────
 
-export async function enviarBoleto(contaReceberId: string): Promise<ResultadoEmail> {
+/**
+ * O link do boleto nos e-mails: o do banco, quando ele entrega um; o do Inter (que só entrega o PDF pela
+ * API) é um link assinado do Frivo para o boleto atual. Boleto que não vale mais: sem link.
+ */
+function linkBoletoDaConta(c: { id: string; boletoId: string | null; boletoStatus: string | null; boletoPdfUrl: string | null; boletoUrl: string | null }): string {
+  if (c.boletoStatus && c.boletoStatus !== "EMITIDO") return "";
+  return c.boletoPdfUrl || c.boletoUrl || linkDoBoleto(baseUrl(), c);
+}
+
+/**
+ * O boleto ao cliente, com o PDF do banco em anexo e a linha digitável no corpo. Automático (depois da
+ * emissão): só com "Boleto emitido" ligado nas configurações de e-mail. Manual (o botão da janela do
+ * boleto): não depende dessa chave. Nos dois, vale a preferência do cliente. Sem PDF nem linha
+ * digitável (o banco ainda emitindo), não manda: a rotina tenta de novo.
+ */
+export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean } = {}): Promise<ResultadoEmail> {
   const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true } });
   if (!c) return { ok: false, erro: "Conta não encontrada." };
+  if (c.boletoStatus && c.boletoStatus !== "EMITIDO") return { ok: false, erro: "Este boleto não vale mais no banco." };
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: c.empresaId } });
-  if (!cfg?.notifBoletoEmitido || !c.cliente.emailReceberBoletos) return { ok: false, erro: "Notificação desativada." };
+  if (!o.manual && !cfg?.notifBoletoEmitido) return { ok: false, erro: "Notificação desativada." };
+  if (!c.cliente.emailReceberBoletos) return { ok: false, erro: o.manual ? "O cliente não recebe boletos por e-mail (cadastro do cliente)." : "Notificação desativada." };
   const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
+
+  // O PDF do banco (a segunda via); o banco ainda emitindo: segue com a linha digitável, se já houver
+  let pdf: Uint8Array | null = null;
+  if (c.boletoId && c.boletoStatus === "EMITIDO") {
+    try { pdf = new Uint8Array(pdfDoDataUrl(await baixarPdfBoletoInter(c.empresaId, c.boletoId))); } catch { pdf = null; }
+  }
+  const linha = c.boletoLinhaDigitavel ?? c.boletoCodigoBarras ?? "";
+  if (c.boletoId && !pdf && !linha) return { ok: false, erro: "O banco ainda não entregou o boleto. Tente de novo em instantes." };
+
   return enviarEmail(c.empresaId, {
     tipo: "BOLETO_EMITIDO", para: dest.para, cc: dest.cc,
     referenciaId: c.id, referenciaTipo: "ContaReceber",
-    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, cliente_cnpj: c.cliente.cpfCnpj, valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", descricao: c.descricao, link_boleto: c.boletoPdfUrl ?? c.boletoUrl ?? "" },
+    variaveis: {
+      cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, cliente_cnpj: c.cliente.cpfCnpj, valor: formatarMoeda(saldoDaConta(c)),
+      vencimento: (c.boletoVencimento ?? c.dataVencimento) ? formatarData((c.boletoVencimento ?? c.dataVencimento)!) : "—",
+      descricao: c.descricao, link_boleto: linkBoletoDaConta(c), linha_digitavel: linha || "—",
+      pix_boleto: blocoPixDoBoleto(c.boletoStatus === "EMITIDO" ? c.boletoPixCopiaECola : null),
+    },
+    anexos: pdf ? [{ nome: `boleto-${c.numero.replace(/[^\w.-]/g, "")}.pdf`, conteudo: pdf }] : undefined,
   });
 }
 
@@ -284,7 +319,7 @@ export async function enviarLembreteVencimento(contaReceberId: string): Promise<
   return enviarEmail(c.empresaId, {
     tipo: "LEMBRETE_VENCIMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
     // O que falta pagar (o boleto sai pelo saldo quando já houve recebimento parcial)
-    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: c.descricao, link_boleto: c.boletoPdfUrl ?? c.boletoUrl ?? "" },
+    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: c.descricao, link_boleto: linkBoletoDaConta(c) },
   });
 }
 

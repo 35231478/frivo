@@ -26,7 +26,7 @@ interface Dados {
 }
 
 /**
- * A conferência do gestor: o resumo e SÓ as diferenças (sistema × contado, com valor pelo último custo de compra).
+ * A conferência do gestor: o resumo e SÓ as diferenças (sistema × contado, com valor pelo custo médio, CT-3).
  * Aprovar tudo, aprovar ou recontar os marcados, e cancelar antes de aprovar.
  */
 export function Conferencia({ dados, souQuemConta }: { dados: Dados; souQuemConta: boolean }) {
@@ -80,7 +80,7 @@ export function Conferencia({ dados, souQuemConta }: { dados: Dados; souQuemCont
         <Numero rotulo="Faltas" valor={`${r.faltas}`} detalhe={formatarMoeda(r.valorFalta)} tom="atrasado" />
       </div>
       {(r.sobras + r.faltas > 0) && (
-        <p className="text-sm text-ink" data-liquido>Diferença líquida: <strong className={cn(r.valorLiquido < 0 ? "text-atrasado" : "text-ok-texto")}>{formatarMoeda(r.valorLiquido)}</strong>{r.semCusto ? <span className="text-ink-muted"> · {r.semCusto} sem custo de compra</span> : null}</p>
+        <p className="text-sm text-ink" data-liquido>Diferença líquida pelo custo médio: <strong className={cn(r.valorLiquido < 0 ? "text-atrasado" : "text-ok-texto")}>{formatarMoeda(r.valorLiquido)}</strong>{r.semCusto ? <span className="text-ink-muted"> · {r.semCusto} sem custo</span> : null}</p>
       )}
 
       {dados.diferencas.length === 0 ? (

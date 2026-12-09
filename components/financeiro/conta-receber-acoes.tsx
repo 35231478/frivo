@@ -19,9 +19,10 @@ import {
 } from "@/lib/financeiro/conta-receber-gestao";
 import {
   MessageCircle, MessageSquare, Mail, FileText, CheckCircle2, Eye, Settings, Download, Ban, Pencil, Trash2, Receipt, ExternalLink, Split,
-  TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw,
+  TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw, CalendarClock, Copy,
 } from "lucide-react";
-import { ROTULO_BOLETO } from "@/lib/financeiro/boleto-situacao";
+import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
+import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
 
 /** O que a conferência no banco achou, em uma frase */
 const TEXTO_CONFERENCIA = {
@@ -69,6 +70,7 @@ export interface ContaAcoes {
   boletoVencimento: string | null;
   boletoLinhaDigitavel: string | null;
   boletoCodigoBarras: string | null;
+  boletoPixCopiaECola?: string | null;
   /** Baixa parcial (quanto já entrou) e parcela (de qual lançamento, n/N) */
   valorRecebido?: number;
   lancamentoId?: string | null; lancamentoNumero?: string | null; parcelaNumero?: number | null; parcelaTotal?: number | null;
@@ -96,7 +98,7 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes }: {
   const { pode } = usePermissoes();
   const podePerdas = pode("financeiro", "perdas");
   const [modal, setModal] = useState<Modais>(null);
-  const [boleto, setBoleto] = useState({ linhaDigitavel: conta.boletoLinhaDigitavel, codigoBarras: conta.boletoCodigoBarras });
+  const [boleto, setBoleto] = useState<CodigosBoleto>({ linhaDigitavel: conta.boletoLinhaDigitavel, codigoBarras: conta.boletoCodigoBarras, pix: conta.boletoPixCopiaECola ?? null });
   const [baixando, setBaixando] = useState(false);
   const fechar = () => setModal(null);
   const pronto = () => { fechar(); router.refresh(); };
@@ -123,7 +125,7 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes }: {
   const msg = mensagemCobranca({
     cliente: conta.clienteNome, descricao: conta.descricao, valor: formatarMoeda(saldo || conta.valor), vencimento: venc,
     linhaDigitavel: boletoEmitido ? boleto.linhaDigitavel : null, pix: conta.remetente?.pix, empresa: conta.remetente?.empresa,
-    vencida: conta.status === "ATRASADO",
+    pixBoleto: boletoEmitido ? boleto.pix : null, vencida: conta.status === "ATRASADO",
   });
 
   async function registrarCobranca(canal: "whatsapp" | "email") {
@@ -254,8 +256,13 @@ export async function abrirPdfBoleto(id: string) {
   try {
     const res = await fetch(`/api/contas-receber/${id}/boleto/pdf`);
     const d = await res.json().catch(() => ({}));
-    if (res.ok && d.pdf) window.open(d.pdf, "_blank");
-    else toast(d.erro ?? "Erro ao baixar o boleto.", "erro");
+    if (res.ok && d.pdf) {
+      // Navegador bloqueia abrir data: em aba nova; vira um arquivo local (blob) antes de abrir
+      const blob = await (await fetch(d.pdf)).blob();
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } else toast(d.erro ?? "Erro ao baixar o boleto.", "erro");
   } catch { toast("Sem conexão. Tente novamente.", "erro"); }
 }
 
@@ -799,31 +806,48 @@ function DesfazerRenegociacao({ conta, onPronto, onCancelar }: { conta: ContaAco
   );
 }
 
-function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: { linhaDigitavel: string | null; codigoBarras: string | null }) => void }) {
+/** Os códigos do boleto emitido: linha digitável, código de barras e o Pix do boleto */
+type CodigosBoleto = { linhaDigitavel: string | null; codigoBarras: string | null; pix: string | null };
+
+function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: CodigosBoleto) => void }) {
   const [vencimento, setVencimento] = useState(conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : chaveHojeBR(7));
   const [mensagem, setMensagem] = useState("");
   const [desconto, setDesconto] = useState("");
-  const [multa, setMulta] = useState("2");
-  const [juros, setJuros] = useState("1");
+  // Multa e juros: o padrão da empresa; quem tem a permissão muda nesta emissão
+  const podeMudarEncargos = usePermissoes().pode("financeiro", "encargosBoleto");
+  const [padrao, setPadrao] = useState<Encargos | null>(null);
+  const [multa, setMulta] = useState("");
+  const [juros, setJuros] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
+  useEffect(() => {
+    fetch("/api/configuracoes/boleto").then((r) => (r.ok ? r.json() : null)).then((d: Encargos | null) => {
+      const e = d ?? ENCARGOS_FABRICA;
+      setPadrao(e); setMulta(String(e.multaPercentual)); setJuros(String(e.jurosPercentualMes));
+    }).catch(() => setPadrao(ENCARGOS_FABRICA));
+  }, []);
+
   async function emitir() {
     setErro(""); setSalvando(true);
+    const encargos = podeMudarEncargos ? { multaPercentual: multa ? Number(multa) : undefined, jurosPercentualMes: juros ? Number(juros) : undefined } : {};
     try {
       const res = await fetch(`/api/contas-receber/${conta.id}/boleto`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ vencimento, mensagem: mensagem || undefined, descontoValor: desconto ? Number(desconto) : undefined, multaPercentual: multa ? Number(multa) : undefined, jurosPercentualMes: juros ? Number(juros) : undefined }),
+        body: JSON.stringify({ vencimento, mensagem: mensagem || undefined, descontoValor: desconto ? Number(desconto) : undefined, ...encargos }),
       });
       if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao emitir boleto."); return; }
       const d = await res.json();
-      onEmitido({ linhaDigitavel: d.boletoLinhaDigitavel ?? null, codigoBarras: d.boletoCodigoBarras ?? null });
+      onEmitido({ linhaDigitavel: d.boletoLinhaDigitavel ?? null, codigoBarras: d.boletoCodigoBarras ?? null, pix: d.boletoPixCopiaECola ?? null });
     } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
   }
 
   return (
     <div className="space-y-4">
       <Erro texto={erro} />
+      {erro.startsWith(PREFIXO_FALTAS_PAGADOR) && (
+        <Link href={`/clientes/${conta.clienteId}/editar`} className="inline-flex text-sm font-medium text-acento hover:text-acento-hover" data-completar-cadastro>Completar cadastro do cliente</Link>
+      )}
       <div className="bg-surface-alt rounded-lg p-3 text-sm">
         <p className="font-semibold text-ink">{conta.clienteNome}</p>
         <p className="text-ink-muted">Valor: <strong className="text-success-700">{formatarMoeda(saldoDaConta(conta))}</strong>{(conta.valorRecebido ?? 0) > 0 && <span> (o que falta receber)</span>}</p>
@@ -832,10 +856,14 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
         <FormField label="Vencimento"><InputData value={vencimento} onChange={(v) => setVencimento(v)} /></FormField>
         <FormField label="Desconto (R$)" hint="Opcional"><Input type="number" step="0.01" value={desconto} onChange={(e) => setDesconto(e.target.value)} placeholder="0,00" /></FormField>
       </FormGrid>
-      <FormGrid>
-        <FormField label="Multa por atraso (%)"><Input type="number" step="0.01" value={multa} onChange={(e) => setMulta(e.target.value)} /></FormField>
-        <FormField label="Juros ao mês (%)"><Input type="number" step="0.01" value={juros} onChange={(e) => setJuros(e.target.value)} /></FormField>
-      </FormGrid>
+      {podeMudarEncargos ? (
+        <FormGrid>
+          <FormField label="Multa por atraso (%)"><Input type="number" step="0.01" value={multa} onChange={(e) => setMulta(e.target.value)} data-multa-emissao /></FormField>
+          <FormField label="Juros ao mês (%)"><Input type="number" step="0.01" value={juros} onChange={(e) => setJuros(e.target.value)} data-juros-emissao /></FormField>
+        </FormGrid>
+      ) : padrao && (
+        <p className="text-sm text-ink-muted" data-encargos-padrao>{textoEncargos(padrao)}, o padrão da empresa.</p>
+      )}
       <FormField label="Mensagem / instrução"><Textarea value={mensagem} onChange={(e) => setMensagem(e.target.value)} rows={2} placeholder="Instrução que aparece no boleto" /></FormField>
       <div className="flex justify-end gap-2">
         <Button loading={salvando} onClick={emitir}><FileText className="w-4 h-4" /> Emitir Boleto</Button>
@@ -849,18 +877,34 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
  * receber (saldoDaConta, o mesmo valorNominal da emissão em lib/financeiro/boleto-server), não o
  * valor cheio. Com boleto emitido a baixa parcial é recusada, então o saldo não muda depois da emissão.
  */
-export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor" | "valorRecebido" | "status" | "boletoVencimento">, linha: string) {
+export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor" | "valorRecebido" | "status" | "boletoVencimento">, linha: string, pix?: string | null) {
   // Conta já quitada por fora com o boleto ainda emitido: sem saldo, vale o valor da conta (nunca "R$ 0,00")
   const saldo = saldoDaConta(conta);
   // Corpo da mensagem que vai ao cliente (não é texto da tela), no mesmo formato da cobrança acima
   const corpo = `Prezado(a) ${conta.clienteNome}, segue o boleto no valor de ${formatarMoeda(saldo > 0 ? saldo : Number(conta.valor))} com vencimento em ${formatarData(conta.boletoVencimento)}.\nLinha digitável: ${linha}`;
-  return corpo;
+  return pix ? `${corpo}\nOu pague por Pix (copia e cola): ${pix}` : corpo;
 }
 
-function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; boleto: { linhaDigitavel: string | null; codigoBarras: string | null }; onAlterado: () => void }) {
+function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; boleto: CodigosBoleto; onAlterado: () => void }) {
   const [baixando, setBaixando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [conferindo, setConferindo] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [novoVenc, setNovoVenc] = useState<string | null>(null);
+  const [alterando, setAlterando] = useState(false);
+  const [erroVenc, setErroVenc] = useState("");
+
+  async function alterarVencimento() {
+    if (!novoVenc) return;
+    setErroVenc(""); setAlterando(true);
+    try {
+      const res = await fetch(`/api/contas-receber/${conta.id}/boleto`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vencimento: novoVenc }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setErroVenc(d.erro ?? "O banco recusou a alteração."); return; }
+      toast(`Vencimento alterado para ${formatarData(novoVenc)}.`);
+      onAlterado();
+    } catch { setErroVenc("Sem conexão. Tente novamente."); } finally { setAlterando(false); }
+  }
   const linha = boleto.linhaDigitavel ?? boleto.codigoBarras ?? "Ainda em emissão no banco. Use Conferir no banco.";
 
   async function conferir() {
@@ -889,7 +933,29 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
     } catch { toast("Erro de conexão.", "erro"); } finally { setCancelando(false); }
   }
 
-  const msgBoleto = mensagemDoBoleto(conta, linha);
+  // O Pix do boleto só enquanto ele vale no banco
+  const pix = conta.boletoStatus === "EMITIDO" ? boleto.pix : null;
+  const msgBoleto = mensagemDoBoleto(conta, linha, pix);
+  async function copiarPix() {
+    if (!pix) return;
+    try { await navigator.clipboard.writeText(pix); toast("Pix copia e cola copiado.", "sucesso"); } catch { toast("Não foi possível copiar. Selecione o código e copie.", "erro"); }
+  }
+
+  /** Segunda via por e-mail: o servidor manda com o PDF do banco; sem e-mail configurado na empresa, abre o e-mail do usuário */
+  async function enviarEmail() {
+    if (conta.boletoStatus !== "EMITIDO") { abrirMailto(); return; }
+    setEnviando(true);
+    try {
+      const res = await fetch(`/api/contas-receber/${conta.id}/boleto/enviar`, { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) toast(`Boleto enviado para ${conta.email}.`, "sucesso");
+      else if (d.semConfiguracao) abrirMailto();
+      else toast(d.erro ?? "Não foi possível enviar o boleto.", "erro");
+    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setEnviando(false); }
+  }
+  function abrirMailto() {
+    window.location.href = `mailto:${conta.email}?subject=${encodeURIComponent(`Boleto — ${conta.numero}`)}&body=${encodeURIComponent(msgBoleto)}`;
+  }
 
   return (
     <div className="space-y-4">
@@ -901,13 +967,39 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
         <p className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-1">Linha digitável</p>
         <div className="bg-surface-alt rounded-lg p-3 font-mono text-sm text-ink break-all">{linha}</div>
       </div>
+      {pix && (
+        <div data-pix-boleto>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <p className="text-xs font-semibold text-ink-muted uppercase tracking-wider">Pix copia e cola</p>
+            <button type="button" onClick={copiarPix} className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:text-acento-hover"><Copy className="w-3.5 h-3.5" /> Copiar</button>
+          </div>
+          <div className="bg-surface-alt rounded-lg p-3 font-mono text-xs text-ink break-all">{pix}</div>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" loading={baixando} onClick={baixarPdf}><Download className="w-4 h-4" /> Baixar PDF</Button>
         <Button variant="secondary" loading={conferindo} onClick={conferir} data-conferir-boleto><RefreshCw className="w-4 h-4" /> Conferir no banco</Button>
         {conta.whatsapp && <Button variant="secondary" onClick={() => window.open(whatsappLink(conta.whatsapp, msgBoleto), "_blank")}><MessageCircle className="w-4 h-4" /> WhatsApp</Button>}
-        {conta.email && <Button variant="secondary" onClick={() => { window.location.href = `mailto:${conta.email}?subject=${encodeURIComponent(`Boleto — ${conta.numero}`)}&body=${encodeURIComponent(msgBoleto)}`; }}><Mail className="w-4 h-4" /> E-mail</Button>}
+        {conta.email && <Button variant="secondary" loading={enviando} onClick={enviarEmail} data-enviar-boleto><Mail className="w-4 h-4" /> E-mail</Button>}
+        {conta.boletoStatus === "EMITIDO" && novoVenc === null && (
+          <Button variant="secondary" onClick={() => setNovoVenc(conta.boletoVencimento ? chaveDiaCivil(conta.boletoVencimento) : chaveHojeBR(7))} data-alterar-vencimento>
+            <CalendarClock className="w-4 h-4" /> Editar vencimento
+          </Button>
+        )}
         {conta.boletoStatus === "EMITIDO" && <Button variant="secondary" loading={cancelando} onClick={cancelar} className="text-atrasado"><Ban className="w-4 h-4" /> Cancelar boleto</Button>}
       </div>
+      {novoVenc !== null && (
+        <div className="border-t border-surface-linha pt-4 space-y-3" data-form-vencimento>
+          <Erro texto={erroVenc} />
+          <FormField label="Novo vencimento" hint="O banco muda o mesmo boleto. A linha digitável pode mudar.">
+            <InputData value={novoVenc} onChange={(v) => setNovoVenc(v)} />
+          </FormField>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => { setNovoVenc(null); setErroVenc(""); }} disabled={alterando}>Voltar</Button>
+            <Button loading={alterando} onClick={alterarVencimento} data-salvar-vencimento>Salvar no banco</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
