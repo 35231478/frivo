@@ -312,7 +312,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
             <button type="button" onClick={() => toggleExpand(a.id)} data-abrir-atividade={a.id} aria-expanded={aberto}
               className="flex items-center justify-between w-full p-3 text-left hover:bg-surface-page transition-colors">
               <div className="flex items-center gap-3 min-w-0">
-                <Wrench className="w-4 h-4 text-ink-muted shrink-0" />
+                <Wrench className={cn("w-4 h-4 text-ink-muted shrink-0", atendimento && "hidden sm:block")} />
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-medium text-ink">{a.titulo}</span>
@@ -348,7 +348,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                     )}
                     {a.duracaoMin && <span className="whitespace-nowrap">{a.duracaoMin} min</span>}
                   </div>
-                  <EspecialidadesAtividade a={a} />
+                  {/* Parte 6 (celular): na visita recolhida, as especialidades só na tela larga; abrindo, aparecem */}
+                  <EspecialidadesAtividade a={a} className={atendimento && !aberto ? "hidden sm:block" : undefined} />
                   {/* A observação em uma linha curta (a inteira aparece ao abrir) */}
                   {obs && !aberto && <p className="text-xs text-ink-muted truncate mt-0.5" data-observacao-curta title={a.observacao}>{obs}</p>}
                 </div>
@@ -525,7 +526,7 @@ function TecnicosAtividade({ a }: { a: any }) {
     <span className="flex items-center gap-1 min-w-0" data-tecnicos-atividade>
       {listaEquipes.length
         ? <><Users className="w-3 h-3 shrink-0" />{listaEquipes.map((e, i) => (
-          <span key={e.id} className="inline-flex items-center gap-1 font-medium text-ink-muted" data-equipe-atividade={e.id}>
+          <span key={e.id} className="inline-flex items-center gap-1 font-medium text-ink-muted whitespace-nowrap" data-equipe-atividade={e.id}>
             {i > 0 && <span className="font-normal">+</span>}<span className="w-2 h-2 rounded-full" style={{ backgroundColor: e.cor }} />{e.nome}
           </span>
         ))}<span>·</span></>
@@ -546,11 +547,11 @@ function TecnicosAtividade({ a }: { a: any }) {
 }
 
 /** Leva J: "Lucas — especialista em Chiller e VRF" de cada técnico que tem especialidade (a OS só recebe se a empresa mostra) */
-function EspecialidadesAtividade({ a }: { a: any }) {
+function EspecialidadesAtividade({ a, className }: { a: any; className?: string }) {
   const tecnicos: { nome: string; especialidades?: string[] }[] = [a.tecnico, ...(a.tecnicosEquipe ?? []).map((t: any) => t.tecnico)].filter(Boolean);
   const linhas = [...new Map(tecnicos.map((t) => [t.nome, t])).values()].filter((t) => textoEspecialidades(t.especialidades)).map((t) => nomeComEspecialidades(t));
   if (!linhas.length) return null;
-  return <p className="text-[11px] text-ink-muted mt-0.5" data-especialidades-atividade>{linhas.join(" · ")}</p>;
+  return <p className={cn("text-[11px] text-ink-muted mt-0.5", className)} data-especialidades-atividade>{linhas.join(" · ")}</p>;
 }
 
 const COR_CHIP_PRAZO: Record<string, string> = { ATRASADO: "bg-atrasado-claro text-atrasado-texto", VENCE_HOJE: "bg-atencao-claro text-atencao-texto", NO_PRAZO: "bg-surface-linha text-ink-muted" };

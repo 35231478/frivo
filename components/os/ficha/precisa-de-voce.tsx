@@ -33,7 +33,8 @@ export function PrecisaDeVoce({ pendentes, nomeDaVisita, onVer }: {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-ink truncate">{p.linha.sala}</p>
-                <p className="text-xs text-ink-muted truncate">{[p.linha.linha, nomeDaVisita(p.atividadeId)].filter(Boolean).join(" · ")}</p>
+                {p.linha.linha && <p className="text-xs text-ink-muted truncate">{p.linha.linha}</p>}
+                <p className="text-[11px] font-medium text-ink-subtle truncate" data-pendente-nome-visita>{nomeDaVisita(p.atividadeId)}</p>
               </div>
               <ChipEstado estado={p.linha.estado} />
             </div>

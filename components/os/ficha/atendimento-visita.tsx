@@ -112,10 +112,10 @@ export function AtendimentoDaVisita({ osId, atividade, atendimento, foco, adicio
       {!linhas && !erro && <p className="text-xs text-ink-muted" aria-live="polite">Carregando o atendimento…</p>}
       {contagem && (
         <div className="space-y-2" data-filtros-equipamentos>
-          <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-0.5" role="group" aria-label="Mostrar os equipamentos">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Mostrar os equipamentos">
             {FILTROS_EQUIPAMENTO.map((f) => (
               <button key={f.id} type="button" onClick={() => { setFiltro(f.id); setTodos(false); }} aria-pressed={filtro === f.id} data-filtro-equipamento={f.id}
-                className={cn("shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
                   filtro === f.id ? "border-acento bg-acento-claro text-acento-hover" : "border-surface-border bg-white text-ink-muted hover:text-ink")}>
                 {f.rotulo}
                 <span className={cn("tabular-nums", f.id === "precisa" && contagem.precisa > 0 && filtro !== f.id && "text-atencao-texto font-semibold")}>{contagem[f.id]}</span>
