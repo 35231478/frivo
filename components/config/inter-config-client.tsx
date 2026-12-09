@@ -239,11 +239,14 @@ export function InterConfigClient() {
                 </Select>
               </FormField>
               <FormField label="Client ID" dica={COMO_OBTER}>
-                <Input value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="Client ID da aplicação Inter" />
+                <Input value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="Client ID da aplicação Inter"
+                  name="banco-id-aplicacao" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} data-1p-ignore data-lpignore="true" />
               </FormField>
             </FormGrid>
             <FormField label="Conta corrente no Inter" hint="O número da conta PJ, como o Inter pede nas chamadas.">
-              <Input value={contaCorrente} onChange={(e) => setContaCorrente(e.target.value)} placeholder="Ex: 123456789" />
+              {/* O navegador não preenche com e-mail salvo (nome neutro, sem autocomplete); só dígitos */}
+              <Input value={contaCorrente} onChange={(e) => setContaCorrente(e.target.value.replace(/\D/g, ""))} placeholder="Ex: 123456789"
+                name="banco-numero-conta" inputMode="numeric" pattern="[0-9]*" autoComplete="off" data-1p-ignore data-lpignore="true" data-conta-corrente />
             </FormField>
 
             <div className="border border-surface-border rounded-lg divide-y divide-surface-border">
@@ -251,7 +254,8 @@ export function InterConfigClient() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-ink">Client Secret</p>
                   {trocandoSecret || !temSecret
-                    ? <Input type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} placeholder={temSecret ? "Digite o novo" : "Cole o segredo do banco"} className="mt-1.5" aria-label="Client Secret" />
+                    ? <Input type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} placeholder={temSecret ? "Digite o novo" : "Cole o segredo do banco"} className="mt-1.5" aria-label="Client Secret"
+                        name="banco-segredo-aplicacao" autoComplete="new-password" data-1p-ignore data-lpignore="true" />
                     : <p className="text-xs text-ink-muted">Salvo. Não é mostrado.</p>}
                 </div>
                 {temSecret && podeEditar && !trocandoSecret && <Button type="button" variant="secondary" onClick={() => setTrocandoSecret(true)} data-trocar-secret>Trocar</Button>}

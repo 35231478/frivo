@@ -71,6 +71,11 @@ export async function PUT(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
   const d = parsed.data;
 
+  // A conta corrente vai no cabeçalho de toda chamada ao banco: só dígitos (o navegador já pôs um e-mail aqui)
+  if (d.contaCorrente && !/^\d+$/.test(d.contaCorrente.trim())) {
+    return NextResponse.json({ erro: "Conta corrente: use só os números da conta PJ no Inter, sem letras, pontos ou traço." }, { status: 400 });
+  }
+
   const atual = await prisma.integracaoInter.findUnique({ where: { empresaId } });
 
   // Certificado ilegível, vencido ou com a chave de outro par: recusa já no envio (antes, só falhava no banco)

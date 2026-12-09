@@ -92,6 +92,22 @@ describe("Integração bancária — a tela", () => {
     expect(chamadas.find((c) => c.metodo === "PUT")?.corpo).toEqual({ ativo: true, ambiente: "PRODUCAO", clientId: "cid", contaCorrente: "12345678" });
   });
 
+  it("o navegador não preenche sozinho: conta, Client ID e Client Secret sem autocomplete e com nome neutro; conta só com dígitos", async () => {
+    await abrir();
+    await act(async () => { $("[data-trocar-secret]")!.click(); });
+    const conta = $("[data-conta-corrente]") as HTMLInputElement;
+    const segredo = $("[data-linha-secret] input[type=password]") as HTMLInputElement;
+    expect([conta.getAttribute("autocomplete"), conta.getAttribute("name"), conta.getAttribute("inputmode")]).toEqual(["off", "banco-numero-conta", "numeric"]);
+    expect([segredo.getAttribute("autocomplete"), segredo.getAttribute("name")]).toEqual(["new-password", "banco-segredo-aplicacao"]);
+    for (const el of caixa.querySelectorAll("input")) {
+      expect(el.getAttribute("name") ?? "").not.toMatch(/email|user|login|senha|password/i);
+      expect(el.getAttribute("type")).not.toBe("email");
+    }
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => { setter.call(conta, "fulano@empresa.com 12.34-5"); conta.dispatchEvent(new Event("input", { bubbles: true })); });
+    expect(conta.value).toBe("12345");
+  });
+
   it("Desligar pede confirmação e manda só { ativo: false }", async () => {
     await abrir();
     const { confirmar } = await import("@/components/ui/avisos");
