@@ -4,7 +4,7 @@ import { tecnicosDaOs } from "@/lib/atividade-equipe";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { comConteudo } from "@/lib/arquivos/servidor";
+import { enderecoFotoDoChamado, ondeFotosDoChamado } from "@/lib/portal/fotos-chamado";
 import { requirePortalSession, podeVerChamados, escopoDasOs } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { formatarData, LABELS_PRIORIDADE } from "@/lib/utils";
@@ -56,7 +56,6 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
       unidade: { select: { nome: true } },
       equipamento: { select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, tipoEquipamento: { select: { nome: true } } } },
       relatorios: { where: { escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, take: 1, select: { tokenPublico: true } },
-      anexos: { select: { id: true, nome: true, tipo: true, conteudo: true, chaveArquivo: true, criadoEm: true }, orderBy: { criadoEm: "asc" } },
       aceite: { select: { token: true, situacao: true, nome: true, confirmadoEm: true, ressalva: true, avaliacao: true } },
     },
   });
@@ -77,16 +76,12 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
   const onde = ondeDoServico({ unidade: os.unidade?.nome ?? null, equipamento: os.equipamento ? nomeDoEquipamento(os.equipamento) : null, equipamentos: qtdEquipamentos });
   const estado = estadoParaOCliente(os.status, !!os.previsaoConclusao && diaCivilPassou(os.previsaoConclusao));
 
-  // Só as fotos enviadas pelo cliente ao abrir o chamado (criadas junto com a OS).
-  // Anexos que a equipe sobe depois são material interno e não aparecem no portal.
-  const janelaChamado = os.criadoEm.getTime() + 60_000;
-  // ARQUIVOS FORA DO BANCO (Fase 1): a que mora no armazenamento volta como data URL (a <img> fica igual)
-  const fotos = await comConteudo(os.anexos.filter(
-    (a) =>
-      os.origem === "PORTAL_CLIENTE" &&
-      a.criadoEm.getTime() <= janelaChamado &&
-      (a.tipo.startsWith("image/") || /^data:image\//.test(a.conteudo)),
-  ));
+  // Só as fotos enviadas pelo cliente ao abrir o chamado (criadas junto com a OS); o que a equipe sobe depois é
+  // material interno (lib/portal/fotos-chamado.ts). FOTOS FORA DO BANCO (b): a página lê só id e nome; cada <img>
+  // pede a foto à rota, que o navegador guarda (antes, todas em base64 dentro do HTML, lidas a cada visita)
+  const fotos = os.origem === "PORTAL_CLIENTE"
+    ? await prisma.osAnexo.findMany({ where: ondeFotosDoChamado(os), orderBy: { criadoEm: "asc" }, select: { id: true, nome: true } })
+    : [];
 
   // Rodada 3 (PR 2): a linha do tempo pública, só com registros de verdade (lib/portal/linha-do-tempo.ts)
   const tiposDeVisita = await tiposDeVisitaProgramada(user.empresaId);
@@ -168,7 +163,7 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {fotos.map((f) => (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img key={f.id} src={f.conteudo} alt={f.nome} className="w-full h-28 object-cover rounded-lg border border-surface-border" />
+                  <img key={f.id} src={enderecoFotoDoChamado(os.id, f.id)} alt={f.nome} loading="lazy" className="w-full h-28 object-cover rounded-lg border border-surface-border" data-foto-chamado />
                 ))}
               </div>
             </PortalSecao>
