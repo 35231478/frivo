@@ -1378,7 +1378,11 @@ model Tecnico {
   celular        String?
   whatsapp       String?
   tipo           TipoTecnico @default(TECNICO_CAMPO)
+  /// O registro profissional com o conselho na frente ("CREA SP-506", "CFT 123"); o antigo só com o número vale como CREA
+  /// (lib/rt/registro). A lista de responsáveis técnicos grava os dois juntos aqui.
   crea           String?
+  /// Responsáveis técnicos: o título ou a formação que sai com o nome ("Engenheiro mecânico", "Técnico em refrigeração")
+  formacao       String?
   avatar         String?     @db.Text
   especialidades String[]
 

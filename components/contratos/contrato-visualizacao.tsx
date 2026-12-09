@@ -28,6 +28,7 @@ import { RenovarContrato, type DadosRenovacao } from "@/components/contratos/ren
 import { PRIORIDADES, textoDaRegra, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import type { ContaResumo } from "@/lib/financeiro/conta-receber-server";
 import type { TomStatus } from "@/components/ui/status-pill";
+import { nomeComFormacao, registroRt } from "@/lib/rt/registro";
 
 type Data = Date | string;
 
@@ -44,7 +45,7 @@ export interface ContratoParaVer {
   faturamentoAutomatico: boolean; aprovacaoAutomatica: boolean; emitirNfseAuto: boolean; emitirBoletoAuto: boolean; reembolsaDespesas: boolean;
   reajusteAtivo: boolean; reajusteIndice: string | null; reajustePercentual: number | null; reajusteMesAniversario: number | null;
   reajusteAdiadoAte: Data | null; reajusteNotificar: boolean; reajusteNotificarDias: number | null;
-  responsavelTecnico: { id: string; nome: string; crea: string | null } | null; exibirRTPDF: boolean;
+  responsavelTecnico: { id: string; nome: string; crea: string | null; formacao?: string | null } | null; exibirRTPDF: boolean;
   artNumero: string | null; artVencimento: Data | null;
   prazosAtendimento: RegraAtendimento[];
   anexos: { id: string; nome: string; tipo: string; tamanho: number; categoria?: string | null; criadoEm: Data }[];
@@ -334,7 +335,7 @@ function PainelRt({ contrato: c, art, veClientes, podeEditar }: ContratoVisualiz
   return (
     <>
       <Secao id="rt" titulo="Responsável técnico" icone={<HardHat className="w-3.5 h-3.5" />} linhas={[
-        ["Responsável técnico", c.responsavelTecnico ? `${c.responsavelTecnico.nome}${c.responsavelTecnico.crea ? ` · CREA ${c.responsavelTecnico.crea}` : ""}` : "Não definido"],
+        ["Responsável técnico", c.responsavelTecnico ? [nomeComFormacao(c.responsavelTecnico), registroRt(c.responsavelTecnico.crea)].filter(Boolean).join(" · ") : "Não definido"],
         // D15: sem efeito no PDF ainda (lib/contratos/opcoes-sem-rotina)
         ["RT e ART no PDF da OS", CONTRATO_OPCOES_ATIVAS.rtArtNoPdf ? (c.exibirRTPDF ? "Sim" : "Não") : null],
       ]} />
