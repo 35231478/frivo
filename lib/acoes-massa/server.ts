@@ -3,6 +3,7 @@ import { protegerFormula } from "@/lib/exportacao/formula";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { formatarData, LABELS_PRIORIDADE, LABELS_SEGMENTO, LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS } from "@/lib/utils";
 import { lerFiltros } from "@/lib/equipamento-listagem";
+import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { whereListaEquipamentos } from "@/lib/equipamento/situacao-atual";
 import { lerFiltrosVeiculos, montarWhereVeiculos } from "@/lib/veiculo-listagem";
 import { LABELS_FUNCAO, lerFiltrosColaboradores, montarWhereColaboradores } from "@/lib/colaborador-listagem";
@@ -117,8 +118,14 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       return pegar(prisma.ordemServico.findMany({ where, select: { id: true }, orderBy: { criadoEm: "desc" }, take }), prisma.ordemServico.count({ where }));
     }
     case "equipamentos": {
-      // O filtro de situação (Parado, Atenção) resolvido como na página
-      const where = await whereListaEquipamentos(empresaId, lerFiltros(sp));
+      // O filtro de situação (Parado, Atenção) resolvido como na página; GER-05: a garantia com os dias da empresa
+      const f = lerFiltros(sp);
+      if (f.garantia || f.medicaoFora) {
+        const prazos = await prazosAvisoDaEmpresa(empresaId);
+        f.avisoGarantiaDias = prazos.garantiaEquipamento;
+        f.foraDaFaixaDias = prazos.foraDaFaixa;
+      }
+      const where = await whereListaEquipamentos(empresaId, f);
       return pegar(prisma.equipamento.findMany({ where, select: { id: true }, take }), prisma.equipamento.count({ where }));
     }
     case "clientes": {

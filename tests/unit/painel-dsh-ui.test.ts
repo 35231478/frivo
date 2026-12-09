@@ -49,7 +49,7 @@ describe("DSH-02: o número e o destino contam a mesma coisa", () => {
   });
 
   it("a lista de equipamentos tem a opção no filtro, e a de etapas tem Vence hoje", () => {
-    expect(fonte("app/(dashboard)/equipamentos/equipamentos-lista-client.tsx")).toMatch(/Fora do esperado \(\$\{DIAS_FORA_DA_FAIXA\} dias\)/);
+    expect(fonte("app/(dashboard)/equipamentos/equipamentos-lista-client.tsx")).toMatch(/Fora do esperado \(\$\{f\.foraDaFaixaDias \?\? DIAS_FORA_DA_FAIXA\} dias\)/);
     expect(fonte("app/(dashboard)/ordens/etapas/page.tsx")).toMatch(/value: STATUS_VENCE_HOJE, label: "Vence hoje"/);
   });
 });

@@ -5,7 +5,7 @@
  *  - material faltando para as etapas que começam até daqui a 7 dias (a falta da aba Materiais nesse horizonte);
  *  - custo acima do orçado (lib/projetos/orcado-realizado-server), só para quem vê o custo da obra;
  *  - pendência de entrega aberta com o prazo vencido;
- *  - garantia da obra que vence nos próximos 30 dias.
+ *  - garantia da obra que vence nos próximos dias de aviso da empresa (GER-05; padrão de fábrica 30).
  * Tudo filtrado pela empresa e só das obras ativas. Em lote: a lista de projetos filtra "Com alerta" por aqui, e a tela
  * inicial conta por aqui.
  */
@@ -17,6 +17,7 @@ import { pendenciasDasMedicoes } from "@/lib/projetos/medicao-pendencias-server"
 import { obrasComCustoAcima } from "@/lib/projetos/orcado-realizado-server";
 import { HORIZONTE_SEMANA, materiaisDaObra } from "@/lib/projetos/materiais-server";
 import { DIAS_GARANTIA, ordenarAlertas, type Alerta } from "@/lib/projetos/alertas";
+import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 
 const maisDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const dataBR = (iso: string) => iso.split("-").reverse().join("/");
@@ -52,7 +53,8 @@ export async function alertasDasObras(empresaId: string, opcoes: { verCusto: boo
   }
   for (const c of custo) marcar(c.projetoId, { tipo: "CUSTO", detalhe: `${c.capitulos.length} ${c.capitulos.length === 1 ? "capítulo" : "capítulos"}` });
   for (const p of pendencias) marcar(p.projetoId, { tipo: "PENDENCIA", detalhe: `${p._count} ${p._count === 1 ? "pendência" : "pendências"}` });
-  const limite = maisDias(hoje, DIAS_GARANTIA);
+  // GER-05: os dias de aviso da garantia da obra vêm da configuração da empresa (sem ela, DIAS_GARANTIA)
+  const limite = maisDias(hoje, entregues.length ? (await prazosAvisoDaEmpresa(empresaId)).garantiaObra : DIAS_GARANTIA);
   for (const o of entregues) {
     const g = garantiaDaObra(dataISO(o.dataEntrega), o.garantiaMeses);
     if (g && g.ate >= hoje && g.ate <= limite) marcar(o.id, { tipo: "GARANTIA", detalhe: `até ${dataBR(g.ate)}` });

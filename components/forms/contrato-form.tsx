@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import type { ContratoDoOrcamento } from "@/lib/contratos/do-orcamento-server";
 import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, IndicadorErroAba, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
@@ -97,6 +98,8 @@ interface ContratoFormProps {
   horarioComercial?: string;
   /** PJ4.2 (item 17): a regra de cobrança de materiais da empresa (o padrão do contrato novo) */
   regraMateriaisEmpresa?: "INCLUSO" | "A_PARTE";
+  /** OR-07: o contrato novo preenchido com o orçamento aprovado (Gerar contrato no orçamento) */
+  doOrcamento?: ContratoDoOrcamento | null;
 }
 
 function Painel({ ativo, id, children }: { ativo: boolean; id: string; children: React.ReactNode }) {
@@ -135,13 +138,15 @@ const CAMPOS_MAIS_OPCOES = ["tipo", "ajusteFinsDeSemana", "nfseReferencia"];
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO" }: ContratoFormProps) {
+export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isEditing = !!initialData;
-  const clienteIdParam = searchParams.get("clienteId") ?? "";
+  const doOrcamento = isEditing ? null : doOrcamentoProp ?? null;
+  // OR-07: o orçamento aprovado traz o cliente e o local (como a sugestão da obra, pelo mesmo caminho)
+  const clienteIdParam = doOrcamento?.clienteId ?? searchParams.get("clienteId") ?? "";
   // O-5 (PR D): a sugestão da obra entregue abre o contrato novo com os locais dos equipamentos e a obra de origem
-  const unidadeIdsParam = isEditing || !clienteIdParam ? [] : idsDaUrl(searchParams.get("unidadeIds"));
+  const unidadeIdsParam = isEditing || !clienteIdParam ? [] : doOrcamento ? doOrcamento.unidadeIds : idsDaUrl(searchParams.get("unidadeIds"));
   const origemObra = isEditing ? null : origemObraDaUrl(searchParams.get("origemObra"));
   // ?aba=planos (o atalho do relatório de manutenções) abre direto na aba dos planos, quando ela existe; ?aba=rt (o
   // "Escolher a ART" da visualização) abre na aba do responsável técnico, onde fica o campo da ART
@@ -249,6 +254,7 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
       : {
           clienteId: clienteIdParam || undefined,
           ...(origemObra ? { descricaoServicos: descricaoContratoDaObra(origemObra) } : {}),
+          ...(doOrcamento ? { descricaoServicos: doOrcamento.descricaoServicos || undefined, valorMensal: doOrcamento.valorMensal ?? undefined } : {}),
           status: "ATIVO",
           // Tipo continua obrigatório no banco: o padrão evita que a seção recolhida trave o cadastro
           tipo: "MANUTENCAO_PREVENTIVA",
@@ -425,6 +431,8 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
       // A ART do cadastro: o servidor liga o contrato a ela e copia o número/vencimento (espelho)
       artId: artSel.id,
       artNumero: artSel.id ? artSel.numero ?? undefined : data.artNumero,
+      // OR-07: o contrato guarda o orçamento de origem (o servidor confere de novo)
+      origemOrcamentoId: doOrcamento?.orcamentoId ?? null,
     };
     try {
       const url = isEditing ? `/api/contratos/${initialData!.id}` : "/api/contratos";
@@ -521,6 +529,13 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
             <BotoesAcao compact />
           </div>
         </div>
+
+        {/* OR-07: de onde vem o preenchimento */}
+        {doOrcamento && (
+          <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-do-orcamento={doOrcamento.orcamentoId}>
+            Preenchido com o orçamento <strong className="font-mono">{doOrcamento.codigo}</strong>. Confira valor e periodicidade antes de salvar.
+          </p>
+        )}
 
         {/* A faixa do topo é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}
         <ResumoDeErros />

@@ -80,7 +80,7 @@ export function diferencaDoItem(i: ItemConferencia): number | null {
   return arred(i.quantidade - (i.saldoSistema ?? 0));
 }
 
-/** O valor da diferença (diferença × último custo de compra), em reais; sem custo = null */
+/** O valor da diferença (diferença × custo médio do produto, gravado quando foi contado), em reais; sem custo = null */
 export function valorDaDiferenca(i: ItemConferencia): number | null {
   const d = diferencaDoItem(i);
   if (d == null || i.custoUnitario == null) return null;

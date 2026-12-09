@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Pendências" };
 
-const AJUDA = "O que precisa de ação hoje, por área. Os números são os mesmos do sino e cada pessoa vê só o que a permissão dela libera. Um toque abre o registro, quando é um só, ou a lista já filtrada. As contas do dia aparecem só aqui, fora do número do sino.";
+const AJUDA = "Os números do sino, por área, só com o que o perfil pode ver. As contas do dia aparecem só aqui.";
 
 /** Painel de pendências do escritório: o que precisa de ação hoje (lib/alertas/pendencias). */
 export default async function PendenciasPage() {
