@@ -39,6 +39,8 @@ const ESTADOS_BR = [
 /** A19: o que a chave do andamento ao vivo faz (no ⓘ) */
 const DICA_ANDAMENTO_AO_VIVO = "Ligado: a OS com atividade correndo mostra \"Em andamento\" com o ponto verde e o tempo desde o início (\"há 1h12\"), como no app, na lista de OS, na OS, no painel e no mapa. Pausada continua com o motivo. Desligado: o selo de sempre, sem o tempo.";
 
+const DICA_CORRIGIR_DIGITACAO = "Ligado: ao sair do campo, nome, cidade e endereço digitados todo em maiúsculas ou todo em minúsculas viram escrita padrão (\"JOSÉ DA SILVA\" vira \"José da Silva\"). Siglas e termos técnicos ficam como estão (VRF, BTU, TR, CNPJ, R-410A), e texto que já mistura maiúsculas e minúsculas fica como foi digitado. E-mail, código, senha, observações e descrições nunca são mexidos, nem cadastros já gravados. Desligado: o texto fica como foi digitado.";
+
 type BoolKey = {
   [K in keyof Configuracao]: Configuracao[K] extends boolean ? K : never;
 }[keyof Configuracao];
@@ -250,10 +252,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         <FormSection title="Informações">
           <FormGrid>
             <FormField label="Razão social" name="nome" required>
-              <Input value={emp.nome} onChange={(e) => updateEmp("nome", e.target.value)} />
+              <Input caixa="nome" value={emp.nome} onChange={(e) => updateEmp("nome", e.target.value)} />
             </FormField>
             <FormField label="Nome fantasia" name="nomeFantasia">
-              <Input value={emp.nomeFantasia} onChange={(e) => updateEmp("nomeFantasia", e.target.value)} />
+              <Input caixa="nome" value={emp.nomeFantasia} onChange={(e) => updateEmp("nomeFantasia", e.target.value)} />
             </FormField>
           </FormGrid>
           <FormGrid>
@@ -307,11 +309,11 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           </FormField>
           <FormGrid cols={3}>
             <FormField label="Número"><Input value={emp.numero} onChange={(e) => updateEmp("numero", e.target.value)} /></FormField>
-            <FormField label="Complemento" className="sm:col-span-2"><Input value={emp.complemento} onChange={(e) => updateEmp("complemento", e.target.value)} /></FormField>
+            <FormField label="Complemento" className="sm:col-span-2"><Input caixa="endereco" value={emp.complemento} onChange={(e) => updateEmp("complemento", e.target.value)} /></FormField>
           </FormGrid>
           <FormGrid cols={3}>
-            <FormField label="Bairro"><Input value={emp.bairro} onChange={(e) => updateEmp("bairro", e.target.value)} /></FormField>
-            <FormField label="Cidade"><Input value={emp.cidade} onChange={(e) => updateEmp("cidade", e.target.value)} /></FormField>
+            <FormField label="Bairro"><Input caixa="endereco" value={emp.bairro} onChange={(e) => updateEmp("bairro", e.target.value)} /></FormField>
+            <FormField label="Cidade"><Input caixa="cidade" value={emp.cidade} onChange={(e) => updateEmp("cidade", e.target.value)} /></FormField>
             <FormField label="Estado" name="estado">
               <Select value={emp.estado} onChange={(e) => updateEmp("estado", e.target.value)} placeholder="UF">
                 {ESTADOS_BR.map((uf) => (<option key={uf} value={uf}>{uf}</option>))}
@@ -339,7 +341,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
                 {["Corrente", "Poupança", "Pagamento"].map((t) => (<option key={t} value={t}>{t}</option>))}
               </Select>
             </FormField>
-            <FormField label="Titular" dica="Em branco, é exibida a razão social." className="sm:col-span-2"><Input value={emp.bancoTitular} onChange={(e) => updateEmp("bancoTitular", e.target.value)} maxLength={120} /></FormField>
+            <FormField label="Titular" dica="Em branco, é exibida a razão social." className="sm:col-span-2"><Input caixa="nome" value={emp.bancoTitular} onChange={(e) => updateEmp("bancoTitular", e.target.value)} maxLength={120} /></FormField>
           </FormGrid>
           <FormField label="Chave PIX"><Input value={emp.pixChave} onChange={(e) => updateEmp("pixChave", e.target.value)} placeholder="CNPJ, e-mail, telefone ou chave aleatória" maxLength={120} className="max-w-md" /></FormField>
         </FormSection>
@@ -381,6 +383,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         <ToggleGroup title="Regras de cadastro">
           <ToggleSwitch label="Exigir pelo menos um endereço no cadastro de cliente" dica="O cadastro não é salvo sem ao menos um endereço." checked={cfg.clienteExigirUnidade} onChange={() => toggleCfg("clienteExigirUnidade")} />
           <ToggleSwitch label="Exigir CPF/CNPJ no cadastro de cliente" checked={cfg.clienteExigirDocumento} onChange={() => toggleCfg("clienteExigirDocumento")} />
+          <ToggleSwitch label="Corrigir maiúsculas e minúsculas ao digitar" dica={DICA_CORRIGIR_DIGITACAO} checked={cfg.corrigirDigitacao} onChange={() => toggleCfg("corrigirDigitacao")} />
         </ToggleGroup>
 
         <ToggleGroup title="Ordens de serviço">

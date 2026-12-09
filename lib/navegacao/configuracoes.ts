@@ -3,7 +3,7 @@ import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import {
   Boxes, Building2, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
-  Hash, CaseSensitive, UserPlus, Blocks, Rocket, DatabaseBackup, Percent, House, MessageCircle, Send,
+  Hash, UserPlus, Blocks, Rocket, DatabaseBackup, Percent, House, MessageCircle, Send,
 } from "lucide-react";
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 
@@ -75,7 +75,6 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         titulo: "Avançado", avancado: true,
         itens: [
           { id: "numeracao", href: "/configuracoes/numeracao", icone: Hash, label: "Numeração de documentos", dica: "Próximo número de orçamento, OS, contrato, fatura, pedido e contas", termos: ["número", "sequência", "prefixo"] },
-          { id: "padronizacao", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: CaseSensitive, label: "Padronização de digitação", dica: "Padroniza nomes, e-mails e endereços dos cadastros em maiúsculas e minúsculas", termos: ["maiúsculas", "minúsculas"] },
           // Backup portátil: só o administrador (a rota confere o papel no banco antes de gerar)
           { id: "exportar-dados", href: "/configuracoes", soAdmin: true, icone: DatabaseBackup, label: "Exportar dados", dica: "Cópia dos dados da empresa em planilhas (.zip), para guardar ou levar", termos: ["backup", "cópia", "zip"] },
         ],
@@ -110,7 +109,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         titulo: "Ordens de serviço",
         itens: [
           { id: "tipos-os", href: "/configuracoes/tipos-os", icone: ListChecks, label: "Tipos de OS", dica: "Tipos de serviço executados pela empresa", termos: ["orçamento", "fotos", "equipamento obrigatório", "acompanhado por", "materiais ao concluir"] },
-          { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, materiais e ISS", termos: ["ISS", "alíquota", "andamento ao vivo", "avaliação", "prestação de contas", "previstos", "conferir materiais", "estoque do veículo", "obrigatório"] },
+          { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, materiais e ISS", termos: ["ISS", "alíquota", "andamento ao vivo", "avaliação", "prestação de contas", "previstos", "conferir materiais", "estoque do veículo", "obrigatório", "maiúsculas", "minúsculas", "digitação"] },
           { id: "formularios", href: "/configuracoes/formularios", icone: FileSpreadsheet, label: "Formulários", dica: "Checklists e formulários preenchidos nas atividades", termos: ["checklist", "questionário", "PMOC"] },
           { id: "motivos-pausa", href: "/configuracoes/motivos-pausa", icone: PauseCircle, label: "Motivos de pausa", dica: "O que o técnico escolhe ao pausar uma atividade no app (impedimento ou intervalo)", termos: ["impedimento", "intervalo", "pausa"] },
           { id: "prazos", href: "/configuracoes/prazos", icone: Clock, label: "Etapas com prazo", dica: "Modelos de etapas (compra de peça, aprovação…) com responsável e prazo, para usar nas OS", termos: ["etapa", "responsável", "compra de peça"] },

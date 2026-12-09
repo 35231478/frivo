@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
 import { avisoOutrosColaboradores, outrosColaboradoresComEmail } from "@/lib/colaborador/login-vinculado";
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest) {
 
   const empresaId = session.user!.empresaId;
   const body = await req.json();
-  const parsed = tecnicoSchema.safeParse(body);
+  const parsed = await comCorrecaoDaEmpresa(empresaId, () => tecnicoSchema.safeParse(body));
 
   if (!parsed.success) {
     return erroDeValidacao(parsed.error, erroDoCadastro(parsed.error));

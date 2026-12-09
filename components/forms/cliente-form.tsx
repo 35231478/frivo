@@ -689,7 +689,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           {modoPedido !== "NAO" && (
             <div data-contato-compras><FormGrid>
               <FormField label="Contato de compras" dica="Quem emite o pedido do cliente: aparece na gaveta do pedido para cobrar quem precisa.">
-                <Input {...register("comprasNome")} placeholder="Nome" aria-label="Nome do contato de compras" />
+                <Input caixa="nome" {...register("comprasNome")} placeholder="Nome" aria-label="Nome do contato de compras" />
               </FormField>
               <FormField label="E-mail de compras" name="comprasEmail" formato="email">
                 <Input {...register("comprasEmail")} type="email" placeholder="compras@cliente.com.br" />

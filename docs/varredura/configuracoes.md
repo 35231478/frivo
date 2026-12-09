@@ -910,6 +910,8 @@ A permissão do cartão é `atendimento.gerenciar`, mas o módulo da empresa é 
 
 ##### 7.6 Padronização de digitação
 Tela de ação, sem chave. Toast (:56), 2 parágrafos soltos.
+**08/12: removida** (anotação do Edione). A correção é na hora, ao sair do campo, com o interruptor
+"Corrigir maiúsculas e minúsculas ao digitar" em Preferências › Regras de cadastro (ver docs/padronizacao-digitacao.md).
 
 ---
 
