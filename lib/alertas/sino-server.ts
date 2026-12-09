@@ -34,6 +34,7 @@ import { contarAvisosLaudo, contarLocaisSemLaudo, SEM_LAUDOS, SEM_LOCAIS_SEM_LAU
 import { contarAvisosArt, SEM_ARTS } from "@/lib/arts/art-server";
 import { situacaoCertificadoInter } from "@/lib/inter-api";
 import { contarAvisosDocumentos } from "@/lib/documentos-empresa/servidor";
+import { contarAvisosDatas, contarDocumentosAntesDaSessao, SEM_DATAS } from "@/lib/licitacoes/datas-servidor";
 import { contarOcorrenciasNovas, SEM_OCORRENCIAS_NOVAS } from "@/lib/pmoc-ocorrencias-auto-server";
 import { SEM_AVISOS_DE_ACEITE, avisosDeAceite } from "@/lib/os/aceite-server";
 import { contarAdmissoesAssinadas } from "@/lib/admissao/admissao-server";
@@ -100,6 +101,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const temFiscal = empresaTemModulo(desligados, "fiscal");
   // PMOC desligado: nenhum aviso do plano (vencimento, laudo, ocorrência nova, OS atrasada) — voltam ao religar
   const temPmoc = empresaTemModulo(desligados, "pmoc");
+  // Licitações (fase 1, PR C): as datas críticas; o documento que vence antes da sessão precisa dos DOIS módulos
+  const temLicitacoes = empresaTemModulo(desligados, "licitacoes");
 
   const inicioHoje = hojeDiaCivil(agora); // recebimento é dia civil: hoje em Brasília
   const desde24h = new Date(agora.getTime() - 24 * 60 * 60 * 1000);
@@ -168,6 +171,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     painel && e.cadastrosAConferir && empresaTemModulo(desligados, "equipamentos")
       ? contarCadastrosAConferir(empresaId).catch((err) => { console.error("[sino] cadastro a conferir", err); return SEM_CADASTROS_A_CONFERIR; })
       : SEM_CADASTROS_A_CONFERIR,
+    // Licitações, PR C: cartão aberto com documento da empresa que vence antes da sessão (os dois módulos ligados)
+    painel && e.licitacoesDocumentos && temLicitacoes && empresaTemModulo(desligados, "documentosEmpresa") ? contarDocumentosAntesDaSessao(empresaId, agora) : {},
   ] as const);
 
   const [contagensDoSino, whatsapp, soNoPainel] = await Promise.all([Promise.all([
@@ -249,9 +254,11 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.pmoc && temPmoc ? contarLocaisSemLaudo(empresaId, agora) : Promise.resolve(SEM_LOCAIS_SEM_LAUDO),
     // PMOC: ocorrência automática nova (o escritório ainda não mexeu) de gravidade Alta ou Crítica
     e.pmoc && temPmoc ? contarOcorrenciasNovas(empresaId) : Promise.resolve(SEM_OCORRENCIAS_NOVAS),
+    // Licitações (fase 1, PR C): data crítica que passou sem concluir e a que chega em até 3 dias (a sessão também)
+    e.licitacoes && temLicitacoes ? contarAvisosDatas(empresaId, agora) : Promise.resolve(SEM_DATAS),
   ]), contarWhatsapp(), contarSoNoPainel()]);
-  const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas] = contagensDoSino;
-  const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia, certificadoBancoDias, documentosEmpresa, contratosVencendo, cadastrosAConferir] = soNoPainel;
+  const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas, datasLicitacao] = contagensDoSino;
+  const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia, certificadoBancoDias, documentosEmpresa, contratosVencendo, cadastrosAConferir, documentosAntesDaSessao] = soNoPainel;
   const [pedidosAguardando, pedidosAtrasados, pedidosConferir] = pedidos;
 
   const verOrdens = e.prazos, verCompras = e.comprasPendentes;
@@ -310,6 +317,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     pedidoConferirOrcamentoId: pedidosConferir.pedidoConferirOrcamentoId,
     ...materiaisCampo,
     ...whatsapp,
+    ...datasLicitacao,
     ...(await aFazer),
     ...(await ocorrenciasComigo),
     ...(await filaFaturar),
@@ -339,6 +347,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       ...documentosEmpresa,
       ...contratosVencendo,
       ...cadastrosAConferir,
+      ...documentosAntesDaSessao,
     },
   };
 }

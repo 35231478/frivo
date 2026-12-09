@@ -649,6 +649,7 @@ model Empresa {
   documentosEmpresa       DocumentoEmpresa[]
   documentosEmpresaConfig DocumentoEmpresaConfig?
   licitacoes              Licitacao[]
+  licitacaoDatas          LicitacaoData[]
   @@map("empresas")
 }
 
@@ -1291,6 +1292,7 @@ model Usuario {
   @@index([empresaId, ativo])
   @@map("usuarios")
   licitacoesResponsavel  Licitacao[]                 @relation("LicitacaoResponsavel")
+  licitacaoDatasResponsavel LicitacaoData[]           @relation("LicitacaoDataResponsavel")
 }
 
 /// Preferência pessoal de tela (larguras e colunas visíveis das tabelas, …), uma linha por
@@ -9667,8 +9669,38 @@ model Licitacao {
 
   empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   responsavel Usuario? @relation("LicitacaoResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+  datas       LicitacaoData[]
 
   @@index([empresaId, etapa])
   @@index([empresaId, sessaoEm])
   @@map("licitacoes")
+}
+
+/// Licitações, fase 1 (PR C): as DATAS CRÍTICAS do cartão — esclarecimento, impugnação, visita, envio da proposta,
+/// recurso, contrarrazões, assinatura ou outra — com o responsável e o "concluída". A sessão não mora aqui: é a do
+/// próprio cartão (Licitacao.sessaoEm). Entram no quadro (Próximas datas), no sino e nas Pendências.
+model LicitacaoData {
+  id            String    @id @default(cuid())
+  empresaId     String    @map("empresa_id")
+  licitacaoId   String    @map("licitacao_id")
+  /// lib/licitacoes/datas.ts › TIPOS_DATA
+  tipo          String
+  /// Em "Outra", o que é; nas outras, um complemento opcional
+  descricao     String?
+  /// O instante. Sem hora (temHora = false): o fim do dia em Brasília (23:59), e a tela mostra só a data
+  quando        DateTime
+  temHora       Boolean   @default(true) @map("tem_hora")
+  responsavelId String?   @map("responsavel_id")
+  concluidaEm   DateTime? @map("concluida_em")
+  criadoPorId   String?   @map("criado_por_id")
+  criadoEm      DateTime  @default(now()) @map("criado_em")
+  atualizadoEm  DateTime  @updatedAt @map("atualizado_em")
+
+  empresa     Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  licitacao   Licitacao @relation(fields: [licitacaoId], references: [id], onDelete: Cascade)
+  responsavel Usuario?  @relation("LicitacaoDataResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, quando])
+  @@index([licitacaoId])
+  @@map("licitacao_datas")
 }

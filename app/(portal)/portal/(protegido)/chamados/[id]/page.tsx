@@ -5,14 +5,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { comConteudo } from "@/lib/arquivos/servidor";
-import { requirePortalSession, podeVerChamados } from "@/lib/portal-server";
+import { requirePortalSession, podeVerChamados, escopoDasOs } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { formatarData, LABELS_PRIORIDADE } from "@/lib/utils";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { diaCivilPassou } from "@/lib/fuso";
-import { estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, temHoraMarcada, visitaDaOs } from "@/lib/portal/inicio";
+import { descricaoParaOCliente, estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, temHoraMarcada, visitaDaOs } from "@/lib/portal/inicio";
 import { tiposDeVisitaProgramada } from "@/lib/portal/inicio-server";
 import { ACAO_INATIVADA, ACOES_DA_LINHA_DO_TEMPO, linhaDoTempoDoChamado, marcosDoHistorico } from "@/lib/portal/linha-do-tempo";
 import { LinhaDoTempoChamado } from "@/components/portal/linha-do-tempo-chamado";
@@ -30,7 +30,8 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
   const { user } = sessao;
 
   const os = await prisma.ordemServico.findFirst({
-    where: { id, empresaId: user.empresaId, clienteId: user.clienteId },
+    // PC-03: quem só abre chamados abre só o que abriu (campo direto: o spread aqui custava ~1 milhão de tipos ao tsc)
+    where: { id, empresaId: user.empresaId, clienteId: user.clienteId, contatoOrigemId: escopoDasOs(user).contatoOrigemId },
     include: {
       responsavel: { select: { nome: true } },
       // Leva J: quem executou (as atividades), com as especialidades quando a empresa mostra
@@ -159,7 +160,7 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6 min-w-0">
           <PortalSecao titulo="Descrição">
-            <p className="text-sm text-ink whitespace-pre-wrap break-words">{os.descricao}</p>
+            <p className="text-sm text-ink whitespace-pre-wrap break-words" data-descricao-chamado>{descricaoParaOCliente(os.descricao, os.tipoProblema?.nome)}</p>
           </PortalSecao>
 
           {fotos.length > 0 && (
@@ -191,7 +192,7 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
                 : <p className="text-ink">{os.responsavel?.nome ?? "A designar"}</p>}
             </dd></div>
             <div><dt className="text-xs text-ink-muted">Prioridade</dt><dd className="text-ink mt-0.5">{LABELS_PRIORIDADE[os.prioridade] ?? os.prioridade}</dd></div>
-            {os.unidade && <div><dt className="text-xs text-ink-muted">Local</dt><dd className="text-ink mt-0.5">{os.unidade.nome}</dd></div>}
+            {os.tipoProblema && servico !== os.tipoProblema.nome && <div><dt className="text-xs text-ink-muted">Tipo do problema</dt><dd className="text-ink mt-0.5" data-tipo-problema-chamado>{os.tipoProblema.nome}</dd></div>}
             {os.equipamento && (
               <div><dt className="text-xs text-ink-muted">Equipamento</dt><dd className="mt-0.5" data-chamado-equipamento>
                 {verEquipamentos

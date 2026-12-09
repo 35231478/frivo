@@ -110,6 +110,8 @@ describe("catálogo do painel", () => {
       contratosVencendo: "reajustes",
       // Licitações, fase 1: os documentos da empresa vencidos/vencendo (quem vê Documentos da empresa)
       documentosEmpresaVencidos: "documentosEmpresa", documentosEmpresaVencendo: "documentosEmpresa",
+      // Licitações, PR C: as datas críticas para quem vê Licitações; o documento antes da sessão pede ver os dois módulos
+      licitacaoDatasAtrasadas: "licitacoes", licitacaoDatasProximas: "licitacoes", licitacoesDocumentoAntes: "licitacoesDocumentos",
       // R2: cliente sem contato para receber relatório (quem envia o relatório ao cliente)
       relatorioSemContato: "relatorioSemContato",
       // OS a conferir (a fila da conferência; era "Materiais a conferir"): quem confere os materiais

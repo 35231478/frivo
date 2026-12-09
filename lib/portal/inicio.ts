@@ -62,6 +62,17 @@ export function servicoParaOCliente(o: { tipos: (string | null | undefined)[]; t
 }
 
 /**
+ * PC-08: a descrição como o cliente escreveu. O chamado do portal grava "[Tipo do problema] texto" (para o escritório);
+ * para o cliente o tipo já está no título ou nos detalhes, então o prefixo sai.
+ */
+export function descricaoParaOCliente(descricao: string, tipoProblema?: string | null): string {
+  const tipo = tipoProblema?.trim();
+  if (!tipo) return descricao;
+  const prefixo = `[${tipo}]`;
+  return descricao.startsWith(prefixo) ? descricao.slice(prefixo.length).trimStart() : descricao;
+}
+
+/**
  * Onde: o local (a unidade) e o equipamento, cada um no seu espaço (sem "·"). O equipamento é o do chamado; na
  * visita com vários equipamentos, a contagem ("8 equip.").
  */
@@ -109,6 +120,8 @@ export interface OsDoPortal {
   natureza: NaturezaOs;
   servico: string | null;
   onde: string[];
+  /** O local da OS (filtro de local na lista de chamados) */
+  localId: string | null;
   status: string;
   estado: { tom: TomLinha; rotulo: string };
   /** O dia da visita ("AAAA-MM-DD", dia civil de Brasília) */

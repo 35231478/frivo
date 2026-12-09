@@ -173,7 +173,7 @@ describe.skipIf(!URL_PG)("UX-8 — consistência miúda (PostgreSQL real)", () =
 
     // Na lista de chamados, a "Agendada" mostra a data DA VISITA e o estado de que ficou para trás
     const { default: Chamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
-    html = renderToStaticMarkup(await Chamados());
+    html = renderToStaticMarkup(await Chamados({}));
     expect(html).toContain("A reagendar");
 
     // Com uma visita FUTURA, volta a ser "Agendada" e a agenda não tem bloco de atraso para ela

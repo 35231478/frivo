@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { partesSemRepetir } from "@/lib/publico/local";
 import { prisma } from "@/lib/prisma";
-import { requirePortalSession, getPortalBranding, STATUS_CONTA_PORTAL } from "@/lib/portal-server";
+import { requirePortalSession, getPortalBranding, STATUS_CONTA_PORTAL, escopoDasOs } from "@/lib/portal-server";
 import { formatarData, nomeMes } from "@/lib/utils";
 import { CalendarDays, Headset } from "lucide-react";
 import { acessoPedidoNoPortal, pendentesDoCliente } from "@/lib/pedido-cliente/portal-server";
@@ -56,7 +56,7 @@ export default async function PortalDashboard() {
 
   const [abertas, tiposDeVisita, medicoesPend, boletos, contratosVencendo, orcamentos, relatorios, planos, equipamentos, precisamAtencao] = await Promise.all([
     verChamados ? prisma.ordemServico.findMany({
-      where: { empresaId, clienteId, status: { in: [...ABERTOS] } }, select: SELECT_OS_PORTAL, orderBy: { criadoEm: "desc" }, take: 500,
+      where: { empresaId, clienteId, status: { in: [...ABERTOS] }, ...escopoDasOs({ id: user.id, permissoes }) }, select: SELECT_OS_PORTAL, orderBy: { criadoEm: "desc" }, take: 500,
     }) : Promise.resolve([]),
     verChamados ? tiposDeVisitaProgramada(empresaId) : Promise.resolve(new Set<string>()),
     permissoes.verFinanceiro ? prisma.medicao.findMany({ where: { empresaId, clienteId, status: "AGUARDANDO_APROVACAO" }, select: { id: true, mes: true, ano: true, valorLiquido: true } }) : Promise.resolve([]),
