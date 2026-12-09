@@ -7,7 +7,7 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
 import { formatarDataHora } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
-import { ROTULO_DESTAQUE, ROTULO_MATERIAIS_A_CONFERIR, type TipoDestaque } from "@/lib/materiais/regras";
+import { ROTULO_DESTAQUE, type TipoDestaque } from "@/lib/materiais/regras";
 import type { ItemFila, SituacaoConferenciaOs } from "@/lib/materiais/conferencia-server";
 
 const TOM_DESTAQUE: Record<TipoDestaque, TomStatus> = { ESTOQUE_NEGATIVO: "atrasado", FORA_DO_PREVISTO: "atencao", SEM_MATERIAL: "previsto" };
@@ -16,7 +16,8 @@ interface Resposta { conferencia: { situacao: SituacaoConferenciaOs; item: ItemF
 
 /**
  * OS › Materiais: a CONFERÊNCIA dos materiais desta OS, a mesma regra da fila (lib/materiais/conferencia-server).
- * Pendente: o aviso "Materiais a conferir" com os destaques, o previsto e "Aprovar conferência" (OS › Conferir
+ * Parte 5c: o caminho principal é o painel Conferir (o botão do topo); este aviso continua aqui, com o mesmo aprovar.
+ * Pendente: o aviso "A conferir" com os destaques, o previsto e "Aprovar conferência" (OS › Conferir
  * materiais). Corrigir ou estornar uma linha fica na lista de materiais usados em campo, logo abaixo. Conferida: quem
  * e quando. A OS fora da conferência (ou a empresa com a conferência desligada) não mostra nada.
  */
@@ -58,7 +59,7 @@ export function ConferenciaMateriaisOs({ osId, versao = 0, onAprovada }: { osId:
     <section className="rounded-card border border-atencao/30 bg-atencao-claro px-4 py-3 space-y-2" data-conferencia-os="pendente">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="text-sm font-semibold text-atencao-texto inline-flex items-center gap-1.5 flex-1 min-w-0">
-          <PackageCheck className="w-4 h-4 shrink-0" aria-hidden="true" /> {ROTULO_MATERIAIS_A_CONFERIR}
+          <PackageCheck className="w-4 h-4 shrink-0" aria-hidden="true" /> A conferir
         </h3>
         {dados.podeAprovar && (
           <Button size="sm" variant="outline" loading={aprovando} onClick={aprovar} className="bg-white" data-acao="aprovar-conferencia-os">

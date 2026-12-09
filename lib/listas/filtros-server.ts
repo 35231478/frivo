@@ -26,7 +26,7 @@ export async function whereOrdensDaLista(empresaId: string, sp: SP, agora: Date 
   const where = whereOrdens(empresaId, sp, agora, filtro ? await idsPorAtendimento(empresaId, filtro, agora) : null);
   // PC-2: "Pedido recebido — conferir" (o sino e o push levam para cá quando há mais de uma OS)
   const comPedido = sp.pedido === FILTRO_CONFERIR_PEDIDO ? { AND: [where, { id: { in: await osEmConferencia(empresaId) } }] } : where;
-  // "Materiais a conferir": as OS da fila de conferência, a regra única (lib/materiais/conferencia-server)
+  // "OS a conferir": as OS da fila de conferência, a regra única (lib/materiais/conferencia-server)
   const comConferencia = sp.conferencia === FILTRO_MATERIAIS_A_CONFERIR
     ? { AND: [comPedido, { id: { in: (await osPendentesConferencia(empresaId, quem ?? {})) ?? [] } }] }
     : comPedido;

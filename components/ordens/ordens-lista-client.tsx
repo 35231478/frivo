@@ -157,7 +157,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   const sortAtual = get("sort") || "criadoEm";
   const dirAtual = (get("dir") || "desc") as "asc" | "desc";
   const filtrosAtivos = [...PARAMS_FILTROS_OS, "busca"].filter((k) => get(k) !== "").length;
-  // os filtros rápidos (Aguardando pedido, Materiais a conferir...): o vazio também oferece tirá-los
+  // os filtros rápidos (Aguardando pedido, OS a conferir...): o vazio também oferece tirá-los
   const rapidosAtivos = PARAMS_RAPIDOS_OS.filter((k) => get(k) !== "").length;
   // "Sem agendamento": a OS não tem data, então o período não vale — a barra (e os atalhos ← → T) saem de cena
   const semAgenda = get("agenda") === FILTRO_SEM_AGENDAMENTO;

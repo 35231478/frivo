@@ -15,7 +15,9 @@
  *   Adicional a decidir   → Decidir n adicionais (ordens.editar)
  *   Consumo que trava a conclusão → Informar o consumo (ordens.editar ou ordens.concluir)
  *   Concluída a conferir (parte 5a) → Conferir materiais (ordens.conferirMateriais); quem não confere não ganha botão:
- *     o topo mostra com quem a OS está ("Com Ana para conferir"), e Faturar só vem depois, se a empresa faz esperar
+ *     o topo mostra com quem a OS está ("Com Ana para conferir"), e Faturar só vem depois, se a empresa faz esperar.
+ *     Parte 5c: o botão abre o painel Conferir no alto do atendimento; quem confere, fatura e opera (a empresa pequena)
+ *     vê "Conferir e faturar" (lib/os/painel-conferir › conferirEFaturar)
  *   Concluída: Faturar / Gerar medição / Marcar os itens executados (financeiro.medicoes, módulo Financeiro);
  *     dá para faturar sem a confirmação do cliente (padrão): quem fatura vê Faturar; quem só opera vê
  *     "Pedir a confirmação do cliente" enquanto ela não vem
@@ -25,14 +27,15 @@
  */
 import type { Pendencia } from "@/lib/os/central";
 import type { EstagioOs } from "@/lib/os/status";
+import { conferirEFaturar, ROTULO_CONFERIR, ROTULO_CONFERIR_E_FATURAR } from "@/lib/os/painel-conferir";
 
 export type TipoAcao =
   | "reabrir" | "agendar" | "definir-executor" | "decidir-adicionais" | "informar-consumo" | "devolver-sobra"
   | "conferir" | "faturar" | "gerar-medicao" | "marcar-executados" | "pedir-aceite" | "cobrar" | "acompanhar";
 
-/** Para onde a ação leva: o painel de Atividades, uma aba, um bloco da tela ou um botão próprio */
+/** Para onde a ação leva: o painel de Atividades, uma aba, um bloco da tela, o painel Conferir (parte 5c) ou um botão próprio */
 export type DestinoAcao =
-  | { tipo: "painel" } | { tipo: "aba"; aba: string } | { tipo: "bloco"; bloco: "adicionais" | "aceite" } | { tipo: "botao" };
+  | { tipo: "painel" } | { tipo: "aba"; aba: string } | { tipo: "bloco"; bloco: "adicionais" | "aceite" } | { tipo: "conferir" } | { tipo: "botao" };
 
 export interface ProximaAcao {
   tipo: TipoAcao;
@@ -88,7 +91,8 @@ function acaoDaPendencia(p: Pendencia, e: EntradaProximaAcao, c: Capacidades): P
     case "devolucao-material":
       return consumir && p.nivel === "alerta" ? { tipo: "devolver-sobra", rotulo: "Devolver a sobra", destino: { tipo: "aba", aba: "materiais" }, pendencia: p.chave } : null;
     case "conferir":
-      return c.conferir ? { tipo: "conferir", rotulo: "Conferir materiais", destino: { tipo: "aba", aba: "materiais" }, pendencia: p.chave } : null;
+      if (!c.conferir) return null;
+      return { tipo: "conferir", rotulo: conferirEFaturar(c, e) ? ROTULO_CONFERIR_E_FATURAR : ROTULO_CONFERIR, destino: { tipo: "conferir" }, pendencia: p.chave };
     case "faturar": {
       if (e.nadaACobrar) return null;
       if (p.aba === "comercial") return operar ? { tipo: "marcar-executados", rotulo: "Marcar os itens executados", destino: { tipo: "aba", aba: "comercial" }, pendencia: p.chave } : null;
