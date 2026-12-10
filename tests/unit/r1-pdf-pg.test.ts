@@ -24,6 +24,15 @@ import { armazenamentoEmMemoria, type ArmazenamentoMemoria } from "@/lib/arquivo
 import { comoDataUrl, fotoFicticia, imagensDoPdf, pecasPorPagina } from "./r1-pdf-util";
 import { textoDoPdf } from "./pmoc-pdf-util";
 
+// FOTOS FORA DO BANCO (b): quantas vezes a rota carrega a atividade COM as fotos (sem o 3º argumento) e por referência
+const carga = vi.hoisted(() => ({ fn: null as any }));
+vi.mock("@/lib/relatorio-server", async (orig) => {
+  const m = await orig<typeof import("@/lib/relatorio-server")>();
+  carga.fn = vi.fn(m.carregarAtividade);
+  return { ...m, carregarAtividade: carga.fn };
+});
+const cargasCompletas = () => carga.fn.mock.calls.filter((c: unknown[]) => (c[2] as { fotos?: string } | undefined)?.fotos !== "referencia").length;
+
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_r1_pdf_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
@@ -338,6 +347,29 @@ describe.skipIf(!URL_PG)("rota do PDF da atividade (PostgreSQL real)", () => {
     expect([x.status, y.status]).toEqual([200, 200]);
     const linha = await prisma.relatorioPdf.findUnique({ where: { atividadeId: "aP" } });
     expect([...m.arquivos.keys()]).toEqual([linha.chaveArquivo]);
+  });
+
+  it("fotos fora do banco: o PDF guardado sai sem ler nenhuma foto; a versão muda com a capa do cadastro", async () => {
+    await prisma.relatorioPdf.deleteMany({ where: { atividadeId: "aP" } });
+    m = armazenamentoEmMemoria(); definirArmazenamento(m);
+    const t = await token("aP");
+    carga.fn.mockClear();
+    expect((await pdf("aP", t)).status).toBe(200);
+    expect(cargasCompletas()).toBe(1); // gerou: leu as fotos uma vez
+    carga.fn.mockClear();
+    expect((await pdf("aP", t)).status).toBe(200);
+    expect(await (await pdf("aP", t, "&etapa=estado")).json()).toEqual({ guardado: true });
+    await pdf("aP", t, "&etapa=preparar");
+    expect(carga.fn).toHaveBeenCalled();
+    expect(cargasCompletas()).toBe(0); // guardado: só por referência
+    // A capa do cadastro trocou (mesmo equipamento): a versão muda, sem ler a foto (md5 no banco)
+    await prisma.equipamento.update({ where: { id: "qP" }, data: { fotos: ["data:image/png;base64,AAAA"] } });
+    expect(await (await pdf("aP", t, "&etapa=estado")).json()).toEqual({ guardado: false });
+    await pdf("aP", t);
+    expect(await (await pdf("aP", t, "&etapa=estado")).json()).toEqual({ guardado: true });
+    await prisma.equipamento.update({ where: { id: "qP" }, data: { fotos: ["data:image/png;base64,BBBB"] } });
+    expect(await (await pdf("aP", t, "&etapa=estado")).json()).toEqual({ guardado: false });
+    await prisma.equipamento.update({ where: { id: "qP" }, data: { fotos: [] } });
   });
 
   it("?imprimir=1 na página do link leva ao mesmo PDF (no leitor)", async () => {
