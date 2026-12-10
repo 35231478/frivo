@@ -26,6 +26,11 @@ import { temFiltroAlemDoPeriodo } from "@/components/financeiro/contas-receber-v
 import { rotuloCompetencia } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { resumoDoLancamento } from "@/lib/financeiro/parcelas";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import { rotuloCentros, type LinhaRateioView } from "@/lib/financeiro/rateio";
+
+/** Rateio (P3): os nomes dos centros de custo das linhas, sem repetir (dois ou mais: a coluna mostra "2 centros") */
+const centrosDoRateio = (c: { rateio?: LinhaRateioView[] | null }) =>
+  [...new Set((c.rateio ?? []).flatMap((l) => l.centros.map((x) => x.nome ?? "—")))];
 
 /** Uma conta a pagar já pronta para a tela (números em vez de Decimal, datas em texto) */
 export interface ContaPagarView {
@@ -47,6 +52,8 @@ export interface ContaPagarView {
   valorEstimado: boolean;
   /** Parcela do parcelado ou duplicata da nota: o "2/3" na frente da descrição (P1) */
   parcelaNumero?: number | null; parcelaTotal?: number | null;
+  /** Rateio (P3): as categorias da conta (duas ou mais); a etiqueta mostra "2 categorias" */
+  rateio?: LinhaRateioView[] | null;
   /** Conta de pagamento (de onde a despesa sai); nula nas contas antigas */
   contaBancariaId?: string | null;
 }
@@ -322,7 +329,9 @@ function ContasPagarCorpo({
                     </div>
                   ),
                   categoria: <CategoriaBadge conta={c} categorias={categorias} linhaUnica />,
-                  centro: c.centroCusto
+                  centro: centrosDoRateio(c).length > 1
+                    ? <span className={PLANILHA.apagado} title={centrosDoRateio(c).join(" · ")} data-centros-rateio={centrosDoRateio(c).length}>{rotuloCentros(centrosDoRateio(c).length)}</span>
+                    : c.centroCusto
                     ? <span className={PLANILHA.apagado} title={c.centroCusto.nome} data-centro-custo={c.centroCusto.id}>{c.centroCusto.nome}{!c.centroCusto.ativo && " (inativo)"}</span>
                     : <span className="text-ink-subtle">—</span>,
                   situacao: (

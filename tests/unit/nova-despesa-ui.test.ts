@@ -156,3 +156,15 @@ describe("Nova despesa: Repetir lançamento", () => {
     expect(nav.push).toHaveBeenCalledWith("/financeiro/contas-pagar");
   });
 });
+
+describe("Nova despesa: rateio (P3)", () => {
+  it("a chave Habilitar rateio aparece; ligada, o bloco entra com a categoria escolhida na 1ª linha", async () => {
+    await despesa();
+    await preencherBasico();
+    const chave = $("[data-habilitar-rateio] input") as HTMLInputElement;
+    expect(chave).not.toBeNull();
+    await clicar(chave);
+    expect($("[data-rateio]")).not.toBeNull();
+    expect(document.querySelectorAll("[data-linha-rateio]").length).toBeGreaterThanOrEqual(1);
+  });
+});

@@ -62,6 +62,8 @@ function CampoObra({ valor, onChange }: { valor: string; onChange: (v: string) =
  * linha digitável abaixo da forma (Boleto, à vista) e a repetição de hoje (até o módulo comum, P4), com o
  * colaborador (salário, pró-labore) dentro dela.
  */
+export const MSG_RATEIO_NA_REPETICAO = "Repetir com rateio ainda não dá: desligue o rateio ou salve sem repetir.";
+
 export function NovaDespesa({ contaPadraoId }: { contaPadraoId?: string | null }) {
   const { pode } = usePermissoes();
   const comObra = useModulos().tem("projetos") && pode("projetos", "visualizar");
@@ -86,6 +88,8 @@ export function NovaDespesa({ contaPadraoId }: { contaPadraoId?: string | null }
     const problema = validarRegra(corpo);
     if (problema) return { erro: problema };
     if (!tecnicoId && !d.contraparteId) return { erro: "Escolha o fornecedor ou o colaborador." };
+    // A regra da repetição guarda uma categoria só; o rateio na repetição entra com o P4 (repetição no módulo comum)
+    if (d.rateio) return { erro: MSG_RATEIO_NA_REPETICAO };
     try {
       const res = await fetch("/api/contas-pagar/recorrencias", {
         method: "POST", headers: { "Content-Type": "application/json" },
