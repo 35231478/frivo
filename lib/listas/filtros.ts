@@ -533,6 +533,9 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   else if (sp.recorrencia === "NAO") porRateio.push({ recorrenciaId: null });
   if (sp.boleto === "SIM") porRateio.push({ linhaDigitavel: { not: null } });
   else if (sp.boleto === "NAO") porRateio.push({ linhaDigitavel: null });
+  // P7: situação do agendamento (agendada = marcada e ainda não paga nem cancelada, como o selo da lista)
+  if (sp.agendado === "SIM") porRateio.push({ agendadoEm: { not: null }, status: { notIn: ["PAGO_TOTAL", "CANCELADO"] } });
+  else if (sp.agendado === "NAO") porRateio.push({ OR: [{ agendadoEm: null }, { status: { in: ["PAGO_TOTAL", "CANCELADO"] } }] });
   if (sp.valorMin && !Number.isNaN(Number(sp.valorMin))) porRateio.push({ valorTotal: { gte: Number(sp.valorMin) } });
   if (sp.valorMax && !Number.isNaN(Number(sp.valorMax))) porRateio.push({ valorTotal: { lte: Number(sp.valorMax) } });
   if (porRateio.length) where.AND = [...(where.AND ?? []), ...porRateio];

@@ -6,7 +6,7 @@ import { whereListaPagar } from "@/lib/listas/filtros";
 import { extrasDoFiltroPagar } from "@/lib/financeiro/lista-pagar-server";
 import { lerPeriodo } from "@/lib/periodo";
 import { paramsDe } from "@/lib/listagem";
-import { statusVisualPagar } from "@/lib/financeiro-status";
+import { situacaoPagar } from "@/lib/financeiro-status";
 import { categoriaDaConta } from "@/lib/financeiro/categoria";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { formatarData } from "@/lib/utils";
@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
       c.centroCusto?.nome ?? "",
       c.dataVencimento ? formatarData(c.dataVencimento) : "",
       reais(c.valorTotal),
-      statusVisualPagar(c.status, c.dataVencimento).label,
+      situacaoPagar(c.status, c.dataVencimento, c.agendadoEm).label,
       reais(c.valorPago),
       c.status === "CANCELADO" ? "0" : reais(c.saldoRestante),
     ]);

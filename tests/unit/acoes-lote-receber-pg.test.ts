@@ -9,7 +9,7 @@
  *  - Alterar conta: a conta nova (e o nome em `banco`); a parcelada e a de boleto emitido ficam; conta de outra empresa = 400;
  *  - Download de cobrança: os boletos das marcadas num PDF só (o banco simulado, como nos testes de boleto); as sem
  *    boleto ficam de fora e vão no resumo;
- *  - cada conta grava o próprio evento; conta de outra empresa = ignorada; a ação nova não entra no pagar.
+ *  - cada conta grava o próprio evento; conta de outra empresa = ignorada; a cobrança não entra no pagar.
  *   PG_TESTE_URL="postgresql://postgres:postgres@localhost:5432/postgres" npx vitest run tests/unit/acoes-lote-receber-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -206,8 +206,9 @@ describe.skipIf(!URL_PG)("Ações em lote do receber, PR 7 (PostgreSQL real)", (
       expect(chave((await conta(comPrev.id)).dataVencimento)).toBe("2026-11-20");
     });
 
-    it("a previsão não existe no pagar: pedido inválido", async () => {
-      expect((await lote({ acao: "vencimento", ids: ["x"], vencimento: { modo: "data", data: "2026-12-20", campo: "previsao" } }, "pagar")).status).toBe(400);
+    it("\"os dois\" (vencimento e previsão juntos) não existe no receber: pedido inválido", async () => {
+      // "Os dois" é só do pagar (P7)
+      expect((await lote({ acao: "vencimento", ids: ["x"], vencimento: { modo: "data", data: "2026-12-20", campo: "ambos" } })).status).toBe(400);
     });
   });
 
@@ -315,7 +316,7 @@ describe.skipIf(!URL_PG)("Ações em lote do receber, PR 7 (PostgreSQL real)", (
   });
 
   describe("isolamento e listas", () => {
-    it("id de outra empresa = ignorada em todas as ações novas (nada muda nela); as ações novas não entram no pagar; sem Contas a receber = 403", async () => {
+    it("id de outra empresa = ignorada em todas as ações novas (nada muda nela); a cobrança não entra no pagar nem o agendado no receber; sem Contas a receber = 403", async () => {
       const outra = await prisma.contaReceber.create({ data: {
         id: `crX${++n}`, empresaId: "e2", clienteId: "cX", numero: "CR-X2", descricao: "x", valor: 10, valorRecebido: 10, status: "RECEBIDO",
       } });
@@ -328,9 +329,9 @@ describe.skipIf(!URL_PG)("Ações em lote do receber, PR 7 (PostgreSQL real)", (
       }
       const g = await prisma.contaReceber.findUnique({ where: { id: outra.id } });
       expect([g.status, Number(g.valor), g.contaBancariaId, g.previsaoRecebimento]).toEqual(["RECEBIDO", 10, null, null]);
-      for (const acao of ["emAberto", "valor", "conta", "cobranca"]) {
-        expect((await lote({ acao, ids: ["x"], motivo: "abc", valor: 1, contaBancariaId: "cb1" }, "pagar")).status, acao).toBe(400);
-      }
+      // O Download de cobrança não existe no pagar; o agendado não existe no receber (as outras o pagar ganhou no P7)
+      expect((await lote({ acao: "cobranca", ids: ["x"] }, "pagar")).status).toBe(400);
+      for (const acao of ["agendar", "desagendar"]) expect((await lote({ acao, ids: ["x"] })).status, acao).toBe(400);
       expect((await lote({ acao: "cobranca", ids: ["x"] })).status).toBe(400); // tem rota própria
       const sem = permissoesTotais(); sem.financeiro.contasReceber = false;
       logar(sem);

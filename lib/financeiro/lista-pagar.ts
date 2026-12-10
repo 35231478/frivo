@@ -7,7 +7,7 @@
  *  - a ORDEM das colunas (as do banco e as que só a regra sabe calcular);
  *  - as COLUNAS da tabela e a preferência gravada antes do P6 (ids que mudaram).
  */
-import { statusVisualPagar } from "@/lib/financeiro-status";
+import { situacaoPagar } from "@/lib/financeiro-status";
 import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import type { Prisma } from "@prisma/client";
 import type { PreferenciaTabela } from "@/lib/preferencias";
@@ -123,11 +123,15 @@ export function valorAPagar(c: { status: string; saldoRestante: unknown }): numb
   return Number(c.saldoRestante);
 }
 
-/** A situação pela urgência: vencidas (a mais antiga primeiro), vence hoje, paga em parte, a vencer, sem vencimento… */
-const ORDEM_SITUACAO = ["VENCIDO", "VENCE_HOJE", "PARCIAL", "A_VENCER", "PREVISTO", "PAGO", "CANCELADO"];
+/**
+ * A situação pela urgência: vencidas (a mais antiga primeiro), vence hoje, paga em parte, agendada (P7: já está no
+ * banco), a vencer, sem vencimento…
+ */
+const ORDEM_SITUACAO = ["VENCIDO", "VENCE_HOJE", "PARCIAL", "AGENDADO", "A_VENCER", "PREVISTO", "PAGO", "CANCELADO"];
 
 export interface LinhaOrdemPagar extends LinhaPagamento {
   id: string; saldoRestante: unknown; formaPagamento: string | null;
+  agendadoEm?: Date | string | null;
 }
 
 /**
@@ -140,7 +144,7 @@ export function ordenarNaRegraPagar<T extends LinhaOrdemPagar>(linhas: T[], o: {
     if (o.chave === "aPagar") return valorAPagar(c);
     if (o.chave === "forma") return c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : null;
     if (o.chave === "pagamento") { const d = dataDaColunaPagamento(c).data; return d ? new Date(d).getTime() : null; }
-    const sv = statusVisualPagar(c.status, c.dataVencimento, agora);
+    const sv = situacaoPagar(c.status, c.dataVencimento, c.agendadoEm, agora);
     const i = ORDEM_SITUACAO.indexOf(sv.chave);
     return (i < 0 ? ORDEM_SITUACAO.length : i) * 100_000 - (sv.chave === "VENCIDO" ? Math.min(99_999, sv.diasAtraso) : 0);
   };

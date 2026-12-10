@@ -57,7 +57,8 @@ describe("glossário nos rótulos", () => {
     expect(ler("lib/os/central.ts")).toContain('A_RECEBER: "Em aberto"');
   });
   it("Alterar → Editar nos rótulos de ação; senha e status com verbo próprio", () => {
-    expect(ler("lib/financeiro/acoes-lote.ts")).toContain('rotulo: "Editar vencimento"');
+    // O lote do financeiro segue os nomes do Conta Azul (receber PR 7, pagar P7: regra do Edione para pergunta nova)
+    expect(ler("lib/financeiro/acoes-lote.ts")).toContain('rotulo: "Alterar vencimento e/ou previsão"');
     expect(ler("app/(dashboard)/ordens/nova/page.tsx")).toContain('"Editar equipamentos"');
     const sobras = UI.flatMap((f) => [...semComentarios(ler(f)).matchAll(/"Alterar [^"]*"|>Alterar [^<]*</g)].map((m) => `${f}: ${m[0]}`));
     expect(sobras).toEqual([]);
