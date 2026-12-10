@@ -72,9 +72,9 @@
      - Abaixo disso, uma coluna na ordem do Field: a ficha e depois o atendimento. */
   .os-central { container: os-central / inline-size; }
   .os-colunas, .os-editar-atividade { display: flex; flex-direction: column; gap: 1.25rem; }
+  /* como no Field: a ficha larga à esquerda, as atividades numa coluna estreita (24rem) à direita */
   @container os-central (min-width: 56rem) {
     .os-colunas {
-      /* como no Field: a ficha larga à esquerda, as atividades numa coluna estreita à direita */
       display: grid; grid-template-columns: minmax(0, 1fr) 24rem;
       grid-template-areas: "ficha atendimento"; align-items: start;
     }

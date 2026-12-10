@@ -214,7 +214,7 @@ export function RecolhidoFrivo({ titulo, resumo, children, dados, abertoInicial 
   const [aberto, setAberto] = useState(abertoInicial);
   useEffect(() => { if (abertoInicial) setAberto(true); }, [abertoInicial]);
   return (
-    <section className="bg-white rounded-card border border-surface-border border-l-[3px] border-l-acento shadow-card" data-recolhido={dados} data-aberto={aberto ? "" : undefined}>
+    <section className="bg-white rounded-card border border-surface-border shadow-card" data-recolhido={dados} data-aberto={aberto ? "" : undefined}>
       <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}
         className="w-full flex items-center gap-3 px-5 py-3.5 text-left" data-abrir-recolhido>
         <span className="font-display text-[15px] font-semibold text-ink shrink-0">{titulo}</span>
