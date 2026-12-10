@@ -767,7 +767,7 @@ describe("onde a edição no contexto está ligada (telas de OS e de orçamento)
   it("OS — central e atividades: itens com a situação da OS; equipamento vinculado com o lápis", () => {
     const detalhe = fonte("components/os/os-detalhe.tsx");
     expect(detalhe).toContain("situacao={situacaoDaOs({ aceite: os.aceite, faturada: !!os.fatura, notaEmitida: !!os.notaEmitida })}");
-    expect(detalhe).toContain("<FichaOs os={os} central={central} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />");
+    expect(detalhe).toContain("<FichaOs os={os} central={central} mais onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />");
     expect(fonte("app/(dashboard)/ordens/[id]/page.tsx")).toContain("const notaEmitida = await osTemNotaEmitida(os.id, fatura?.id);");
     const equip = fonte("components/os/atividade-equipamentos.tsx");
     expect(vezes(equip, "<EditarNoContexto id={e.equipamento.id}")).toBe(1);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, type ReactNode } from "react";
+import { useAgoraNoNavegador } from "@/lib/ui/use-agora";
 import { nomeComEspecialidades, textoEspecialidades } from "@/lib/atividade-equipe";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,9 @@ import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA, atividadeSemExecutor } from "@/lib/atividade-equipe";
-import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, Loader2, AlertTriangle, Car } from "lucide-react";
+import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, Loader2, AlertTriangle, Car, Share2 } from "lucide-react";
+import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
+import { FILTROS_SITUACAO, agendamentoDoCartao, duracaoRealMs, filtrarPorSituacao, observacaoDoCartao, textoDuracao, textoDuracaoEstimada } from "@/lib/os/ficha/geral-field";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
@@ -55,7 +58,7 @@ export const ATIVIDADES_MAX = 20;
  * (o formulário abre logo abaixo dele); sem isso, o botão fica no rodapé da lista, como sempre.
  * `antesDaLista`: o que vai entre o cabeçalho e a lista (o plano de visitas da OS em campanha).
  */
-export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir }: {
+export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar }: {
   osId: string; atividades: any[]; clienteId?: string; unidadeId?: string | null; onMudou?: () => void;
   novaNoTopo?: boolean; cabecalho?: (botaoNova: ReactNode) => ReactNode; antesDaLista?: ReactNode;
   /**
@@ -68,16 +71,25 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   noCabecalho?: (a: any) => ReactNode;
   /** Parte 6: abrir esta visita (o "Ver na visita" do Precisa de você); `vez` muda a cada pedido */
   abrir?: { id: string; vez: number } | null;
+  /**
+   * Parte 1 do "igual ao Field": cada atividade vira o cartão do Field (situação, compartilhar, editar, responsável,
+   * duração estimada e real, agendamento, observação), todas fechadas; "Ver o atendimento" abre o que era o cartão aberto.
+   * Com o filtro "Filtrar por" acima da lista.
+   */
+  field?: boolean;
+  /** O compartilhar do cartão (o relatório da visita) */
+  onCompartilhar?: (a: any) => void;
 }) {
   const [atividades, setAtividades] = useState(iniciais);
   // Agenda (anotação do Edione, 07/12): o dia escolhido já traz a hora padrão da empresa
   const horaPadrao = useHoraPadraoAgenda();
   // Com o atendimento, as visitas que começaram abrem sozinhas; na OS grande, as concluídas vêm recolhidas (parte 6)
-  const [expandido, setExpandido] = useState<Set<string>>(() => new Set(atendimento ? visitasAbertasDeInicio(iniciais) : []));
+  const [expandido, setExpandido] = useState<Set<string>>(() => new Set(atendimento && !field ? visitasAbertasDeInicio(iniciais) : []));
   useEffect(() => {
     if (abrir) setExpandido((s) => (s.has(abrir.id) ? s : new Set(s).add(abrir.id)));
   }, [abrir]);
   const [mostraForm, setMostraForm] = useState(false);
+  const [filtro, setFiltro] = useState("");
   const [tiposOs, setTiposOs] = useState<any[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [erroStatus, setErroStatus] = useState("");
@@ -292,8 +304,80 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   );
   const botaoNova = podeCriar && !mostraForm && (
     novaNoTopo
-      ? <Button type="button" variant="secondary" size="sm" onClick={() => setMostraForm(true)} data-nova-atividade className="shrink-0"><Plus className="w-4 h-4" /> Nova atividade</Button>
+      ? <Button type="button" variant={field ? "primary" : "secondary"} size="sm" onClick={() => setMostraForm(true)} data-nova-atividade className="shrink-0"><Plus className="w-4 h-4" /> Nova atividade</Button>
       : <Button type="button" variant="secondary" onClick={() => setMostraForm(true)} data-nova-atividade className="w-full justify-center border-dashed"><Plus className="w-4 h-4" /> Nova atividade</Button>
+  );
+
+  /** O que a atividade aberta mostra (o atendimento, quem estava, o recado, o status, editar, excluir, Executar, os equipamentos) */
+  const detalhe = (a: any) => (
+    <div className="border-t border-surface-linha p-3 space-y-3 bg-surface-page">
+      {/* No cartão do Field, quem executa por inteiro (equipe, colaboradores, veículo, especialidades) fica aqui dentro */}
+      {field && (
+        <div className="text-xs text-ink-muted space-y-0.5" data-execucao-atividade>
+          <div className="flex items-center flex-wrap gap-x-3 gap-y-0.5">
+            <TecnicosAtividade a={a} />
+            {a.veiculo && <span className="flex items-center gap-1 shrink-0" data-veiculo-atividade><Car className="w-3 h-3" />{a.veiculo.placa}</span>}
+          </div>
+          <EspecialidadesAtividade a={a} />
+        </div>
+      )}
+      {atendimento?.(a)}
+      {a.observacao && <p className="text-sm text-ink-muted">{a.observacao}</p>}
+      {/* A9: quem estava (o que o app informou) e as horas de cada um; o escritório corrige */}
+      {a.status !== "CANCELADA" && <PresentesAtividade osId={osId} atividadeId={a.id} podeEditar={podeEditar} />}
+      {a.resumo && (
+        <div>
+          <p className="text-xs font-semibold text-ink-muted mb-1">Resumo do formulário:</p>
+          <pre className="text-sm text-ink whitespace-pre-wrap bg-white rounded-lg p-3 border border-surface-linha font-sans">{a.resumo}</pre>
+        </div>
+      )}
+      {/* A26: o recado que esta atividade deixa para a próxima equipe (interno) */}
+      <RecadoAtividade osId={osId} atividade={a} podeEditar={podeEditar}
+        onSalvo={(r) => setAtividades((p) => p.map((x) => (x.id === a.id ? { ...x, ...r } : x)))} />
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-1">
+          {podeStatus && (
+            <Select value={a.status} onChange={(e) => alterarStatusAtividade(a.id, e.target.value)} className="text-xs w-auto py-1.5">
+              {Object.entries(STATUS_LABELS).map(([v, l]) => (<option key={v} value={v}>{l}</option>))}
+            </Select>
+          )}
+          {podeEditar && (
+            <button type="button" onClick={() => abrirEdicao(a)} title="Editar atividade"
+              className="p-2 rounded-md text-ink-muted hover:text-acento hover:bg-white">
+              <Pencil className="w-4 h-4" />
+            </button>
+          )}
+          {podeExcluir && (
+            <button type="button" onClick={() => { setErroModal(""); setExcluindo(a); }} title="Excluir atividade"
+              className="p-2 rounded-md text-ink-muted hover:text-atrasado hover:bg-atrasado-claro">
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        <Link href={`/ordens/${osId}/atividades/${a.id}/executar`}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-acento hover:text-acento-hover bg-frivo-50 hover:bg-frivo-100 px-2.5 py-1.5 rounded-lg">
+          <Smartphone className="w-3.5 h-3.5" /> Executar
+        </Link>
+      </div>
+
+      {atendimento ? (
+        <details className="border-t border-surface-linha pt-3 group" open={a.status === "AGENDADA"} data-lista-equipamentos-visita>
+          <summary className="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink select-none">Lista de equipamentos da visita (adicionar, tirar, editar)</summary>
+          <div className="pt-3">
+            <AtividadeEquipamentos osId={osId} atividadeId={a.id} clienteId={clienteId} unidadeId={unidadeId} />
+          </div>
+        </details>
+      ) : (
+      <div className="border-t border-surface-linha pt-3">
+        <AtividadeEquipamentos
+          osId={osId}
+          atividadeId={a.id}
+          clienteId={clienteId}
+          unidadeId={unidadeId}
+        />
+      </div>
+      )}
+    </div>
   );
 
   return (
@@ -302,6 +386,17 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       <div className={cn("space-y-3", cabecalho && "p-4")}>
       {novaNoTopo && formularioNova}
       {antesDaLista}
+      {field && atividades.length > 0 && (
+        <label className="flex items-center gap-2 text-sm text-ink-muted" data-filtro-atividades>
+          <span className="shrink-0">Filtrar por:</span>
+          <Select value={filtro} onChange={(e) => setFiltro(e.target.value)} className="text-sm py-1.5" aria-label="Filtrar por situação">
+            {FILTROS_SITUACAO.map((f) => (<option key={f.valor} value={f.valor}>{f.rotulo}</option>))}
+          </Select>
+        </label>
+      )}
+      {field && filtro && filtrarPorSituacao(lista, filtro).length === 0 && (
+        <p className="text-sm text-ink-muted text-center py-4" data-filtro-vazio>Nenhuma atividade nesta situação.</p>
+      )}
       {/* A26: as atividades na ordem em que aconteceram (2 ou mais) */}
       <LinhaDoTempoAtividades atividades={atividades} />
       {erroStatus && (
@@ -324,10 +419,12 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         </div>
       )}
 
-      {lista.map((a) => {
+      {(field ? filtrarPorSituacao(lista, filtro) : lista).map((a) => {
         const aberto = expandido.has(a.id);
         const obs = observacaoCurta(a.observacao);
         const estado = estadoVisivelDaAtividade(a);
+        if (field) return <CartaoField key={a.id} a={a} estado={estado} aberto={aberto} onAbrir={() => toggleExpand(a.id)} visita={visitas.get(a.id)}
+          onEditar={podeEditar ? () => abrirEdicao(a) : undefined} onCompartilhar={onCompartilhar} noRodape={noCabecalho?.(a)}>{aberto && detalhe(a)}</CartaoField>;
         return (
           <div key={a.id} className="border border-surface-border rounded-lg overflow-hidden" data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado}>
             <button type="button" onClick={() => toggleExpand(a.id)} data-abrir-atividade={a.id} aria-expanded={aberto}
@@ -378,66 +475,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
               {aberto ? <ChevronDown className="w-4 h-4 text-ink-muted" /> : <ChevronRight className="w-4 h-4 text-ink-muted" />}
             </button>
 
-            {aberto && (
-              <div className="border-t border-surface-linha p-3 space-y-3 bg-surface-page">
-                {atendimento?.(a)}
-                {a.observacao && <p className="text-sm text-ink-muted">{a.observacao}</p>}
-                {/* A9: quem estava (o que o app informou) e as horas de cada um; o escritório corrige */}
-                {a.status !== "CANCELADA" && <PresentesAtividade osId={osId} atividadeId={a.id} podeEditar={podeEditar} />}
-                {a.resumo && (
-                  <div>
-                    <p className="text-xs font-semibold text-ink-muted mb-1">Resumo do formulário:</p>
-                    <pre className="text-sm text-ink whitespace-pre-wrap bg-white rounded-lg p-3 border border-surface-linha font-sans">{a.resumo}</pre>
-                  </div>
-                )}
-                {/* A26: o recado que esta atividade deixa para a próxima equipe (interno) */}
-                <RecadoAtividade osId={osId} atividade={a} podeEditar={podeEditar}
-                  onSalvo={(r) => setAtividades((p) => p.map((x) => (x.id === a.id ? { ...x, ...r } : x)))} />
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-1">
-                    {podeStatus && (
-                      <Select value={a.status} onChange={(e) => alterarStatusAtividade(a.id, e.target.value)} className="text-xs w-auto py-1.5">
-                        {Object.entries(STATUS_LABELS).map(([v, l]) => (<option key={v} value={v}>{l}</option>))}
-                      </Select>
-                    )}
-                    {podeEditar && (
-                      <button type="button" onClick={() => abrirEdicao(a)} title="Editar atividade"
-                        className="p-2 rounded-md text-ink-muted hover:text-acento hover:bg-white">
-                        <Pencil className="w-4 h-4" />
-                      </button>
-                    )}
-                    {podeExcluir && (
-                      <button type="button" onClick={() => { setErroModal(""); setExcluindo(a); }} title="Excluir atividade"
-                        className="p-2 rounded-md text-ink-muted hover:text-atrasado hover:bg-atrasado-claro">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-                  <Link href={`/ordens/${osId}/atividades/${a.id}/executar`}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-acento hover:text-acento-hover bg-frivo-50 hover:bg-frivo-100 px-2.5 py-1.5 rounded-lg">
-                    <Smartphone className="w-3.5 h-3.5" /> Executar
-                  </Link>
-                </div>
-
-                {atendimento ? (
-                  <details className="border-t border-surface-linha pt-3 group" open={a.status === "AGENDADA"} data-lista-equipamentos-visita>
-                    <summary className="cursor-pointer text-xs font-medium text-ink-muted hover:text-ink select-none">Lista de equipamentos da visita (adicionar, tirar, editar)</summary>
-                    <div className="pt-3">
-                      <AtividadeEquipamentos osId={osId} atividadeId={a.id} clienteId={clienteId} unidadeId={unidadeId} />
-                    </div>
-                  </details>
-                ) : (
-                <div className="border-t border-surface-linha pt-3">
-                  <AtividadeEquipamentos
-                    osId={osId}
-                    atividadeId={a.id}
-                    clienteId={clienteId}
-                    unidadeId={unidadeId}
-                  />
-                </div>
-                )}
-              </div>
-            )}
+            {aberto && detalhe(a)}
           </div>
         );
       })}
@@ -595,6 +633,85 @@ function ErroModal({ texto }: { texto: string }) {
   return (
     <div className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">
       <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> <span>{texto}</span>
+    </div>
+  );
+}
+
+/**
+ * O cartão da atividade como no Field: a situação e, à direita, compartilhar e editar; o responsável com a foto;
+ * "Duração estimada", "Duração real" (sem as pausas), "Data/hora do agendamento" e "Observação". Embaixo, o que é
+ * do Frivo (visita N de M, prazo, feitos, formulário) e "Ver o atendimento", que abre a visita inteira.
+ */
+function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartilhar, noRodape, children }: {
+  a: any; estado: string; aberto: boolean; onAbrir: () => void; visita?: { numero: number; total: number };
+  onEditar?: () => void; onCompartilhar?: (a: any) => void; noRodape?: ReactNode; children?: ReactNode;
+}) {
+  const agora = useAgoraNoNavegador();
+  const pausa = a.status === "EM_ANDAMENTO" ? pausaAberta<{ motivo: string; inicio: string; fim: string | null; impedimento: boolean }>(a.pausas ?? []) : null;
+  const real = agora != null ? duracaoRealMs(a, new Date(agora)) : null;
+  const estimada = textoDuracaoEstimada(a.duracaoMin);
+  const obs = observacaoDoCartao(a.observacao);
+  const responsavel = a.tecnico?.nome ?? a.tecnicosEquipe?.[0]?.tecnico?.nome ?? null;
+  const equipe = (a.equipes ?? []).map((x: any) => x.equipe?.nome).filter(Boolean).join(" + ") || a.equipe?.nome || null;
+  const nome = responsavel ?? equipe;
+  const agendada = a.dataAgendada ? (a.semHorario ? formatarData(a.dataAgendada) : agendamentoDoCartao(formatarDataHora(a.dataAgendada))) : null;
+  return (
+    <div className="bg-white border border-surface-border rounded-card overflow-hidden" data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado} data-cartao-atividade>
+      <div className="p-3 sm:p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+            {pausa
+              ? <StatusPill tom={pausa.impedimento ? "atrasado" : "atencao"} tamanho="sm" data-selo-atividade="PAUSADA" data-pausa-atividade={pausa.impedimento ? "impedimento" : "intervalo"}><TextoPausada pausa={pausa} /></StatusPill>
+              : <StatusPill tom={TOM_STATUS[estado] ?? "previsto"} tamanho="sm" data-selo-atividade={estado}>{(ROTULO_ESTADO_ATIVIDADE as Record<string, string>)[estado] ?? STATUS_LABELS[a.status]}</StatusPill>}
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {onCompartilhar && (
+              <button type="button" onClick={() => onCompartilhar(a)} title="Compartilhar" aria-label="Compartilhar" data-compartilhar-atividade={a.id}
+                className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-surface-border text-ink-muted hover:text-acento hover:border-acento">
+                <Share2 className="w-4 h-4" />
+              </button>
+            )}
+            {onEditar && (
+              <button type="button" onClick={onEditar} title="Editar atividade" aria-label="Editar atividade" data-editar-atividade={a.id}
+                className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-surface-border text-ink-muted hover:text-acento hover:border-acento">
+                <Pencil className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+        <p className="text-sm font-semibold text-ink mt-2 break-words" data-titulo-atividade>{a.titulo}</p>
+        <div className="text-sm text-ink-muted leading-7 mt-1">
+          <div className="flex items-center gap-2 min-w-0" data-responsavel-atividade>
+            {nome
+              ? <><AvatarTecnico nome={nome} fotoUrl={a.tecnico?.avatar ?? null} size={24} /><span className="font-medium text-ink truncate">{nome}</span></>
+              : <span data-sem-executor className="inline-flex items-center gap-1 text-xs font-semibold text-atencao-texto"><AlertTriangle className="w-3.5 h-3.5" /> Sem executor</span>}
+          </div>
+          {estimada && <p data-duracao-estimada>Duração estimada: <strong className="font-semibold text-ink">{estimada}</strong></p>}
+          {real != null && <p data-duracao-real>Duração real: <strong className="font-semibold text-ink">{textoDuracao(real)}</strong></p>}
+          {agendada && <p data-agendada-atividade>Data/hora do agendamento: <strong className="font-semibold text-ink">{agendada}</strong></p>}
+          <p className="truncate" data-observacao-curta title={a.observacao ?? undefined}>
+            Observação: {obs.vazia ? <em className="text-ink-subtle">{obs.texto}</em> : <span className="text-ink">{obs.texto}</span>}
+          </p>
+        </div>
+        <div className="flex items-center justify-between gap-2 flex-wrap mt-3 pt-3 border-t border-dashed border-surface-border">
+          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+            {visita && (
+              <span data-chip-visita className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-surface-page border border-surface-border text-ink-muted">
+                Visita {visita.numero} de {visita.total}
+              </span>
+            )}
+            <ChipPrazo a={a} />
+            {noRodape}
+            {a.resumo && <span data-formulario-respondido className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-acento-claro text-acento">Formulário respondido</span>}
+          </div>
+          <button type="button" onClick={onAbrir} data-abrir-atividade={a.id} aria-expanded={aberto}
+            className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:text-acento-hover">
+            {aberto ? "Fechar o atendimento" : "Ver o atendimento"}
+            {aberto ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+      </div>
+      {children}
     </div>
   );
 }

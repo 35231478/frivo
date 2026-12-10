@@ -78,6 +78,13 @@ const datasDoResumo = () => Object.fromEntries($$("[data-cartao='datas'] dt").ma
   return [dt.textContent, (dd?.querySelector("[data-dia]") ?? dd)?.textContent];
 }));
 const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+/** Os cartões das atividades vêm fechados, como no Field: "Ver o atendimento" abre */
+const abrirCartoes = async (...ids: string[]) => {
+  for (const id of ids) {
+    const b = $(`[data-abrir-atividade='${id}']`);
+    if (b?.getAttribute("aria-expanded") !== "true") await clicar(b);
+  }
+};
 /** O menu "Mais" abre num portal (fora da caixa): procura no documento */
 const doMenu = (sel: string) => document.querySelector(sel) as HTMLElement | null;
 const abrirMais = () => clicar($("[data-mais-acoes]"));
@@ -144,9 +151,11 @@ describe("cabeçalho-resumo da OS", () => {
     expect($("[data-atraso-os]")?.className).toContain("text-atrasado-texto");
     expect($("[data-status-manual]")).toBeNull();
     expect(trilha()).toEqual([["ABERTA", "feito"], ["AGENDADA", "feito"], ["EM_ANDAMENTO", "atual"], ["CONCLUIDA", "futuro"], ["FATURADA", "futuro"]]);
-    expect(texto("[data-cliente-os]")).toBe("Hospital Santa Clara");
-    expect(texto("[data-cabecalho-os]")).toContain("Bloco B — Florianópolis/SC");
-    expect(texto("[data-cabecalho-os]")).toContain("Alta"); // prioridade que informa
+    // igual ao Field: o cliente e o local saem do topo e vão para Dados do cliente; a prioridade, para Mais informações
+    expect($("[data-cabecalho-os] [data-cliente-os]")).toBeNull();
+    expect(texto("[data-ficha-cliente] [data-cliente-os]")).toBe("Hospital Santa Clara");
+    expect(texto("[data-ficha-cliente] [data-local-os]")).toContain("Bloco B");
+    expect(texto("[data-prioridade-os]")).toContain("Alta");
     // a linha solta embaixo do cabeçalho (responsável, prazo, selos) saiu: é da ficha (cartão Cliente e local / Datas)
     expect($("[data-cabecalho-os] [data-responsavel-cabecalho]")).toBeNull();
     expect($("[data-cabecalho-os] [data-prazo-os]")).toBeNull();
@@ -398,8 +407,8 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
   it("a ficha e os valores na Geral; quem não vê o financeiro não vê o cartão Valores, a Cobrança nem as Despesas (o link cai na Geral)", async () => {
     await montar(fixture());
     const ficha = $("[data-coluna-ficha]")!;
-    expect(ficha.querySelector("[data-cartao='informacoes']")?.textContent).toContain("Hospital Santa Clara");
-    expect(ficha.querySelector("[data-cartao='descricao']")?.textContent).toContain("Manutenção corretiva nos splits do bloco B");
+    expect(ficha.querySelector("[data-ficha-cliente]")?.textContent).toContain("Hospital Santa Clara");
+    expect(ficha.querySelector("[data-descricao-os]")?.textContent).toContain("Manutenção corretiva nos splits do bloco B");
     expect($$("[data-valor-os]").map((x) => x.getAttribute("data-valor-os"))).toEqual(["orcado", "medido", "pagamento"]);
     expect(texto("[data-valor-os='orcado']")).toMatch(/^Orçado R\$\s1\.200,00$/);
     // cada número leva à aba onde se resolve
@@ -496,14 +505,15 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     expect(linha.querySelector("[data-selo-atividade]")!.getAttribute("data-tom")).toBe("acento");
     expect($("[data-atividade='antes'] [data-selo-atividade]")!.getAttribute("data-tom")).toBe("ok");
     expect($("[data-atividade='cancelada'] [data-selo-atividade]")!.getAttribute("data-tom")).toBe("atrasado");
-    expect(linha.textContent).toContain("05/11/2026 às 14:00");
-    expect(linha.querySelector("[data-tecnicos-atividade]")!.textContent).toContain("João Silva");
-    expect(linha.querySelector("[data-observacao-curta]")!.textContent).toBe("Levar a escada grande."); // só a primeira linha
-    expect($("[data-atividade='sem-data'] [data-observacao-curta]")).toBeNull();
-    // abrindo a atividade a observação inteira aparece e a curta some
+    expect(texto("[data-atividade='depois'] [data-agendada-atividade]")).toBe("Data/hora do agendamento: 05/11/2026 14:00");
+    expect(linha.querySelector("[data-responsavel-atividade]")!.textContent).toContain("João Silva");
+    expect(linha.querySelector("[data-observacao-curta]")!.textContent).toBe("Observação: Levar a escada grande."); // só a primeira linha
+    // sem observação, como no Field: "Não atribuído"
+    expect(texto("[data-atividade='sem-data'] [data-observacao-curta]")).toBe("Observação: Não atribuído");
+    // abrindo a atividade a observação inteira aparece, e quem executa por inteiro
     await clicar(linha.querySelector("[data-abrir-atividade]"));
-    expect(linha.querySelector("[data-observacao-curta]")).toBeNull();
     expect(linha.textContent).toContain("E o kit de filtros.");
+    expect(linha.querySelector("[data-tecnicos-atividade]")!.textContent).toContain("João Silva");
     // Nova atividade: o formulário abre no topo do painel
     await clicar($("[data-nova-atividade]"));
     expect($("[data-form-nova-atividade]")).toBeTruthy();
@@ -699,10 +709,9 @@ describe("atendimento na frente (ficha da OS, parte 2)", () => {
     expect(ficha.compareDocumentPosition(atendimento) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(atendimento.closest("[data-coluna-atendimento]")).toBeTruthy();
     expect($$("[data-painel-atividades]")).toHaveLength(1);
-    // concluída e em execução abrem; a cancelada não
-    expect($("[data-abrir-atividade='a1']")?.getAttribute("aria-expanded")).toBe("true");
-    expect($("[data-abrir-atividade='a2']")?.getAttribute("aria-expanded")).toBe("true");
-    expect($("[data-abrir-atividade='a3']")?.getAttribute("aria-expanded")).toBe("false");
+    // igual ao Field: todos os cartões vêm fechados; "Ver o atendimento" abre a visita com o atendimento
+    expect(["a1", "a2", "a3"].map((id) => $(`[data-abrir-atividade='${id}']`)?.getAttribute("aria-expanded"))).toEqual(["false", "false", "false"]);
+    await abrirCartoes("a1", "a2");
     const eq = $("[data-atendimento-visita='a1'] [data-equipamento-visita='e1']")!;
     expect(eq.querySelector("[data-sala-equip]")?.textContent).toBe("Recepção");
     expect(eq.querySelector("[data-ident-equip]")?.textContent).toBe("Split 12.000 · Midea · TAG 7");
@@ -728,6 +737,7 @@ describe("atendimento na frente (ficha da OS, parte 2)", () => {
       ],
       servicosAdicionais: [adicional("ad1", "a1", "e1"), adicional("ad2", "a2", null), adicional("ad3", "a4", null)],
     }));
+    await abrirCartoes("a1", "a2");
     // no equipamento
     const noEquip = $("[data-equipamento-visita='e1'] [data-adicional-os='ad1']")!;
     expect(noEquip).toBeTruthy();
@@ -743,6 +753,7 @@ describe("atendimento na frente (ficha da OS, parte 2)", () => {
   it("a visita concluída mostra o relatório no rodapé; 'Ver relatório' abre a aba Anexos, nos relatórios", async () => {
     respostas["GET /api/ordens/os1/atividades/a1/atendimento"] = { status: 200, corpo: { bloqueada: true, equipamentos: [] } };
     await montar(fixture());
+    await abrirCartoes("a1", "a2");
     expect($("[data-atendimento-visita='a1'] [data-relatorio-visita]")).toBeTruthy();
     expect($("[data-atendimento-visita='a2'] [data-relatorio-visita]")).toBeNull();
     await clicar($("[data-atendimento-visita='a1'] [data-ver-relatorio-visita]"));
@@ -753,6 +764,7 @@ describe("atendimento na frente (ficha da OS, parte 2)", () => {
   it("sem conseguir carregar, avisa na visita (o resto da tela segue)", async () => {
     respostas["GET /api/ordens/os1/atividades/a1/atendimento"] = { status: 500, corpo: { erro: "x" } };
     await montar(fixture());
+    await abrirCartoes("a1");
     expect($("[data-atendimento-visita='a1'] [data-erro-atendimento]")).toBeTruthy();
     expect($("[data-frase-situacao]")).toBeTruthy();
   });
@@ -785,11 +797,9 @@ describe("parte 6: a OS grande (Precisa de você, filtro e busca, visitas conclu
     ] } };
   });
 
-  it("as concluídas vêm recolhidas com o N de M feitos; abre a em andamento", async () => {
+  it("as visitas vêm recolhidas (como no Field), cada uma com o N de M feitos", async () => {
     await montar(osGrande());
-    expect($("[data-abrir-atividade='a1']")?.getAttribute("aria-expanded")).toBe("false");
-    expect($("[data-abrir-atividade='a2']")?.getAttribute("aria-expanded")).toBe("false");
-    expect($("[data-abrir-atividade='a3']")?.getAttribute("aria-expanded")).toBe("true");
+    expect(["a1", "a2", "a3"].map((id) => $(`[data-abrir-atividade='${id}']`)?.getAttribute("aria-expanded"))).toEqual(["false", "false", "false"]);
     expect(texto("[data-atividade='a1'] [data-feitos-visita]")).toBe("9 de 10 feitos");
     expect(texto("[data-atividade='a2'] [data-feitos-visita]")).toBe("10 de 10 feitos");
     expect(texto("[data-atividade='a3'] [data-feitos-visita]")).toBe("5 de 12 feitos");
@@ -819,6 +829,7 @@ describe("parte 6: a OS grande (Precisa de você, filtro e busca, visitas conclu
 
   it("na visita com muitos equipamentos: filtro com contagem, busca e a lista curta com Ver mais", async () => {
     await montar(osGrande());
+    await abrirCartoes("a3");
     const v = "[data-atendimento-visita='a3']";
     const ids = () => $$(`${v} [data-equipamento-visita]`).map((li) => li.getAttribute("data-equipamento-visita"));
     expect($$(`${v} [data-filtro-equipamento]`).map((b) => b.textContent)).toEqual(["Todos12", "Precisam de você1", "Feitos5", "A fazer6"]);
@@ -839,14 +850,14 @@ describe("parte 6: a OS grande (Precisa de você, filtro e busca, visitas conclu
     expect($(`${v} [data-equipamentos-vazio]`)).toBeTruthy();
   });
 
-  it("a OS pequena fica como era: sem Precisa de você, sem filtro, as visitas que começaram abertas", async () => {
+  it("a OS pequena: sem Precisa de você, sem filtro; as visitas fechadas, como no Field", async () => {
     respostas["GET /api/ordens/os1/atividades/a1/atendimento"] = { status: 200, corpo: { equipamentos: [linhaG(1, "parado")] } };
     respostas["GET /api/ordens/os1/atividades/a2/atendimento"] = { status: 200, corpo: { equipamentos: [linhaG(2, "feito")] } };
     await montar(fixture());
     expect($("[data-precisa-de-voce]")).toBeNull();
     expect($("[data-filtros-equipamentos]")).toBeNull();
-    expect($("[data-abrir-atividade='a1']")?.getAttribute("aria-expanded")).toBe("true");
-    expect($("[data-abrir-atividade='a2']")?.getAttribute("aria-expanded")).toBe("true");
+    expect($("[data-abrir-atividade='a1']")?.getAttribute("aria-expanded")).toBe("false");
+    expect($("[data-abrir-atividade='a2']")?.getAttribute("aria-expanded")).toBe("false");
     expect(texto("[data-atividade='a1'] [data-feitos-visita]")).toBe("0 de 1 feito");
   });
 });
