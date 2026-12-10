@@ -571,6 +571,8 @@ model Empresa {
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
   contasBancarias         ContaBancaria[]
+  /// Transferências entre as contas da empresa (docs/fluxo-extrato, Parte 3)
+  transferenciasContas    TransferenciaConta[]
   contaReceberEventos     ContaReceberEvento[]
   recebimentosReceber     ContaReceberRecebimento[]
   fornecedores            Fornecedor[]
@@ -1300,6 +1302,9 @@ model Usuario {
   pedidosFotosVeiculo      VeiculoPedidoFotos[]        @relation("VeiculoPedidoFotosPor")
   /// Licitações, fase 1: os documentos da empresa que esta pessoa renova
   documentosEmpresaResponsavel DocumentoEmpresa[] @relation("DocumentoEmpresaResponsavel")
+  /// Transferências entre contas: as que esta pessoa lançou e as que excluiu
+  transferenciasCriadas   TransferenciaConta[] @relation("TransferenciaCriadaPor")
+  transferenciasExcluidas TransferenciaConta[] @relation("TransferenciaExcluidaPor")
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
   @@map("usuarios")
@@ -3635,7 +3640,7 @@ model ServicoAdicionalFoto {
   id          String   @id @default(cuid())
   empresaId   String   @map("empresa_id")
   servicoId   String   @map("servico_id")
-  /// Imagem em data URL (base64), tipo conferido pelo conteúdo no upload
+  /// Imagem em data URL (base64), tipo conferido pelo conteúdo no upload. Com `chaveArquivo`, fica VAZIA ('')
   url         String   @db.Text
   /// Legenda escrita por alguém (aba Relatórios da OS); nula = a do sistema (lib/os/galeria › legendaAdicional)
   legenda     String?
@@ -3644,6 +3649,16 @@ model ServicoAdicionalFoto {
   criadoEm    DateTime @default(now()) @map("criado_em")
   /// Relatório ao cliente: false = o escritório tirou a foto do relatório. Vazio = entra
   noRelatorio Boolean? @map("no_relatorio")
+  /// Fotos fora do banco (b): a foto no armazenamento de arquivos, no mesmo padrão de fotos_atendimento
+  /// (lib/arquivos/foto-atendimento). Com chave, `url` fica vazia; sem chave, a foto continua em `url`
+  chaveArquivo    String?  @map("chave_arquivo")
+  /// A miniatura no armazenamento. Nula: gerada na hora a partir da foto
+  chaveMiniatura  String?  @map("chave_miniatura")
+  sha256          String?
+  /// Bytes da foto (linhas novas; nula nas antigas)
+  tamanho         Int?
+  /// O armazenamento falhou (ou estava desligado) e a foto ficou no banco: migrar depois
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
 
   empresa   Empresa          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   servico   ServicoAdicional @relation(fields: [servicoId], references: [id], onDelete: Cascade)
@@ -3651,6 +3666,7 @@ model ServicoAdicionalFoto {
 
   @@index([servicoId])
   @@index([empresaId])
+  @@index([chaveArquivo])
   @@map("servicos_adicionais_fotos")
 }
 
@@ -4921,9 +4937,45 @@ model ContaBancaria {
   recorrenciasPagar ContaPagarRecorrencia[]
   /// A conta em que o boleto do Inter cai (emite boleto)
   integracaoInter IntegracaoInter?
+  /// Transferências que saíram desta conta e que entraram nela
+  transferenciasSaida   TransferenciaConta[] @relation("TransferenciaOrigem")
+  transferenciasEntrada TransferenciaConta[] @relation("TransferenciaDestino")
 
   @@index([empresaId, ativo])
   @@map("contas_bancarias")
+}
+
+/// Transferência entre contas da empresa (docs/fluxo-extrato/proposta.md, Parte 3): o dinheiro sai da conta de
+/// origem e entra na de destino, na mesma data. Não é receita nem despesa. O saldo não é guardado: é calculado
+/// (lib/financeiro/movimentos). Excluir guarda quem e quando (`excluidaEm`) e tira a transferência das somas.
+model TransferenciaConta {
+  id             String    @id @default(cuid())
+  empresaId      String    @map("empresa_id")
+  contaOrigemId  String    @map("conta_origem_id")
+  contaDestinoId String    @map("conta_destino_id")
+  /// O dia da transferência (dia civil)
+  data           DateTime  @db.Date
+  /// Maior que zero (CHECK no banco)
+  valor          Decimal   @db.Decimal(12, 2)
+  descricao      String
+  observacao     String?
+  criadoPorId    String?   @map("criado_por_id")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+  excluidaEm     DateTime? @map("excluida_em")
+  excluidaPorId  String?   @map("excluida_por_id")
+
+  empresa      Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  /// RESTRICT: conta com transferência não se exclui (inativa)
+  contaOrigem  ContaBancaria @relation("TransferenciaOrigem", fields: [contaOrigemId], references: [id], onDelete: Restrict)
+  contaDestino ContaBancaria @relation("TransferenciaDestino", fields: [contaDestinoId], references: [id], onDelete: Restrict)
+  criadoPor    Usuario?      @relation("TransferenciaCriadaPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  excluidaPor  Usuario?      @relation("TransferenciaExcluidaPor", fields: [excluidaPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, data])
+  @@index([contaOrigemId])
+  @@index([contaDestinoId])
+  @@map("transferencias_contas")
 }
 
 model CategoriaFinanceira {

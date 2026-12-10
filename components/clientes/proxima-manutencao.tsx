@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { CalendarClock, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -13,7 +14,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { dataBR, hojeISO } from "@/lib/pmoc";
 import {
-  LABEL_SITUACAO_RETORNO, MSG_CLIENTE_COM_CONTRATO, PRAZOS_RETORNO, TOM_SITUACAO_RETORNO, dataDoRetorno, retornoEmAberto,
+  LABEL_SITUACAO_RETORNO, MSG_CLIENTE_COM_CONTRATO, PRAZOS_RETORNO, TOM_SITUACAO_RETORNO, URL_RETORNOS_PREVISTOS, dataDoRetorno, retornoEmAberto,
   type PrazoRetorno,
 } from "@/lib/retornos/regras";
 import type { OpcoesRetorno, RetornoDaTela } from "@/lib/retornos/servidor";
@@ -121,6 +122,9 @@ export function ProximaManutencao({ clienteId, podeGerenciar }: { clienteId: str
               </ul>
             )}
           </div>
+        )}
+        {dados && (
+          <Link href={URL_RETORNOS_PREVISTOS} className="block text-xs text-acento hover:underline" data-ver-retornos>Ver todos os retornos</Link>
         )}
       </div>
       {editando && dados?.opcoes && (

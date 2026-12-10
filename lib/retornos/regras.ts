@@ -165,6 +165,53 @@ export const urlDaConfirmacao = (destino: DestinoConfirmacao, retornoId: string)
 export const descricaoDoRetorno = (servico: string | null, dataPrevistaBR: string) =>
   `${servico ?? "Manutenção"} programada (retorno previsto para ${dataPrevistaBR}).`;
 
+/* ───────── a lista "Retornos previstos" (RP4) ───────── */
+
+export const URL_RETORNOS_PREVISTOS = "/retornos";
+/** O filtro de situação da lista (rascunho aprovado, tela 3). "A confirmar" = os em aberto (Previsto e Adiado) */
+export const FILTROS_RETORNOS = ["aConfirmar", "confirmados", "adiados", "desistiu", "todos"] as const;
+export type FiltroRetornos = (typeof FILTROS_RETORNOS)[number];
+export const LABEL_FILTRO_RETORNOS: Record<FiltroRetornos, string> = {
+  aConfirmar: "A confirmar", confirmados: "Confirmados", adiados: "Adiados", desistiu: "Desistiu", todos: "Todos",
+};
+export const lerFiltroRetornos = (v: unknown): FiltroRetornos =>
+  (FILTROS_RETORNOS as readonly string[]).includes(v as string) ? (v as FiltroRetornos) : "aConfirmar";
+/** As situações de cada filtro (null = todas) */
+export const SITUACOES_DO_FILTRO: Record<FiltroRetornos, readonly SituacaoRetorno[] | null> = {
+  aConfirmar: SITUACOES_EM_ABERTO, confirmados: ["CONFIRMADO"], adiados: ["ADIADO"], desistiu: ["DESISTIU"], todos: null,
+};
+/** Pela data, o mais perto primeiro (é previsão); só os fechados (Confirmados e Desistiu) vêm os mais novos primeiro */
+export const ordemDoFiltro = (f: FiltroRetornos): "asc" | "desc" => (f === "confirmados" || f === "desistiu" ? "desc" : "asc");
+
+/**
+ * O selo da linha: em aberto dentro dos dias de aviso (ou atrasado) = "A confirmar" (está em Pendências); adiado fora
+ * do aviso = "Adiado de dd/mm"; previsto fora do aviso = "Previsto"; fechado = a situação.
+ */
+export function seloDoRetorno(
+  r: { situacao: SituacaoRetorno; dataPrevista: string; dataOriginal: string | null }, hoje: string, avisoDias: number,
+): { texto: string; tom: "previsto" | "acento" | "ok" | "atencao"; aConfirmar: boolean } {
+  if (retornoEmAberto(r.situacao) && r.dataPrevista <= dataLimiteDoAviso(hoje, avisoDias)) return { texto: "A confirmar", tom: "atencao", aConfirmar: true };
+  if (r.situacao === "ADIADO" && r.dataOriginal) {
+    const [, m, d] = r.dataOriginal.split("-");
+    return { texto: `Adiado de ${d}/${m}`, tom: "previsto", aConfirmar: false };
+  }
+  return { texto: LABEL_SITUACAO_RETORNO[r.situacao], tom: TOM_SITUACAO_RETORNO[r.situacao], aConfirmar: false };
+}
+
+/** Agrupa as linhas pelo mês da data prevista (na ordem em que vieram), com a quantidade e o valor estimado somado */
+export function agruparPorMes<T extends { dataPrevista: string; valorEstimado: number | null }>(linhas: T[]) {
+  const grupos: { mes: string; quantidade: number; valor: number; linhas: T[] }[] = [];
+  for (const l of linhas) {
+    const mes = l.dataPrevista.slice(0, 7);
+    let g = grupos[grupos.length - 1];
+    if (!g || g.mes !== mes) { g = { mes, quantidade: 0, valor: 0, linhas: [] }; grupos.push(g); }
+    g.quantidade += 1;
+    g.valor = Math.round((g.valor + (l.valorEstimado ?? 0)) * 100) / 100;
+    g.linhas.push(l);
+  }
+  return grupos;
+}
+
 /** A data prevista não pode ficar no passado (a de hoje vale: o aviso aparece já) */
 export const MSG_DATA_PASSADA = "A data prevista não pode ser antes de hoje.";
 export const MSG_RETORNO_NAO_ENCONTRADO = "Retorno não encontrado.";

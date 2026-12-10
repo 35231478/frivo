@@ -137,8 +137,12 @@ export async function fonteDaFoto(ref: string, e: EscopoFotoLink, tam: TamanhoFo
       return l ? doArquivo(e, l) : SEM_FOTO;
     }
     case "sa": {
-      const l = await prisma.servicoAdicionalFoto.findFirst({ where: { id: r.id, empresaId: e.empresaId, servico: { atividade }, ...NAO_TIRADA }, select: { url: true } });
-      return doDataUrl(l?.url);
+      // Fotos fora do banco (b): no banco ou no armazenamento, como a foto do atendimento (miniatura pronta quando há)
+      const l = await prisma.servicoAdicionalFoto.findFirst({ where: { id: r.id, empresaId: e.empresaId, servico: { atividade }, ...NAO_TIRADA }, select: SELECT_LEITURA_FOTO_ATENDIMENTO });
+      if (!l) return SEM_FOTO;
+      const pronta = tam === "mini" && !!l.chaveMiniatura;
+      const lida = await lerFotoAtendimento(e.empresaId, pronta ? l : { ...l, chaveMiniatura: null }, { miniatura: pronta });
+      return lida.ok ? { ok: true, bytes: lida.bytes, miniaturaPronta: pronta && lida.tipo === "image/jpeg" } : lida;
     }
     case "eq": {
       // R4: a foto do cadastro (a capa) só de equipamento ATENDIDO numa atividade do escopo

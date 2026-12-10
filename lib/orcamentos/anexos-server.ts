@@ -70,9 +70,11 @@ export async function fotoDaOsParaCopiar(
   } else if (origem === "ADICIONAL") {
     const f = await prisma.servicoAdicionalFoto.findFirst({
       where: { id: fotoId, empresaId, servico: { ordemServico: os } },
-      select: { url: true, legenda: true, servico: { select: { descricao: true, ordemServico: { select: { numero: true } } } } },
+      select: { ...SELECT_LEITURA_FOTO_ATENDIMENTO, legenda: true, servico: { select: { descricao: true, ordemServico: { select: { numero: true } } } } },
     });
-    if (f) bruto = { conteudo: f.url, legenda: f.legenda ?? legendaAdicional(f.servico.descricao), numero: f.servico.ordemServico.numero };
+    // Fotos fora do banco (b): no banco ou no armazenamento, como a do atendimento; indisponível agora: não copia
+    const conteudo = f ? await conteudoFotoAtendimento(empresaId, f) : null;
+    if (f && conteudo) bruto = { conteudo, legenda: f.legenda ?? legendaAdicional(f.servico.descricao), numero: f.servico.ordemServico.numero };
   } else {
     const a = await prisma.osAnexo.findFirst({
       where: { id: fotoId, ordemServico: os },

@@ -11,7 +11,7 @@
  */
 import { chaveDiaCivil } from "@/lib/fuso";
 import {
-  hrefContaPagar, movimentosRealizados, noPeriodo, totaisDosMovimentos,
+  ehTransferencia, hrefContaPagar, movimentosRealizados, noPeriodo, totaisDosMovimentos,
   type DiasPeriodo, type FontesRealizado, type Movimento,
 } from "@/lib/financeiro/movimentos";
 
@@ -152,9 +152,10 @@ export interface Realizado {
 /**
  * Monta o Realizado do período: cada recebimento e pagamento pelo dia do dinheiro (em Brasília), na ordem do dia
  * (entradas antes das saídas no mesmo dia). Os totais somam exatamente os movimentos da lista (em centavos).
+ * A transferência entre contas fica fora: não é receita nem despesa (o fluxo novo, Parte 4, a mostra em linha própria).
  */
 export function montarRealizado(e: FontesRealizado, dias: DiasPeriodo): Realizado {
-  const movimentos = movimentosRealizados(e, dias);
+  const movimentos = movimentosRealizados(e, dias).filter((m) => !ehTransferencia(m));
   return { movimentos, ...totaisDosMovimentos(movimentos) };
 }
 

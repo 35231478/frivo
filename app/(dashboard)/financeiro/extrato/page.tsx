@@ -3,9 +3,10 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
-import { periodoTela } from "@/lib/periodo";
+import { hojeBR, periodoTela } from "@/lib/periodo";
 import { lerPaginacao, paginaValida, um } from "@/lib/listagem";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
+import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
 import { ExtratoView } from "@/components/financeiro/extrato-view";
 
 export const metadata: Metadata = { title: "Extrato" };
@@ -21,8 +22,10 @@ export default async function ExtratoPage({ searchParams }: { searchParams: Prom
   if (!pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)) redirect("/sem-permissao");
   const empresaId = u.empresaId;
 
-  const [e, categorias, centros] = await Promise.all([
-    extratoDaEmpresa(empresaId, sp),
+  const agora = new Date();
+  const [e, saldos, categorias, centros] = await Promise.all([
+    extratoDaEmpresa(empresaId, sp, agora),
+    saldosDaEmpresa(empresaId, agora),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
   ]);
@@ -47,6 +50,8 @@ export default async function ExtratoPage({ searchParams }: { searchParams: Prom
       total={total} pagina={pagina} porPagina={porPagina} ordem={e.ordem}
       podeReceber={pode(u.permissoes, "financeiro", "contasReceber", u.role)}
       podeVerPagar={pode(u.permissoes, "financeiro", "visualizar", u.role)}
+      contasTransferencia={e.contas.map((c) => ({ id: c.id, nome: c.nome, ativo: c.ativo, saldo: saldos.porConta.get(c.id) ?? 0 }))}
+      hoje={hojeBR(agora)}
     />
   );
 }

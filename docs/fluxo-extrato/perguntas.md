@@ -37,8 +37,11 @@ conta ▾, Configurar conciliação e a aba Movimentações. Depois, o cadastro 
 e de Cartão de crédito e o passo 3, "Informe o saldo" (a conta "Dinheiro Espécie" da lista,
 com o tipo "Dinheiro", provavelmente é uma Caixinha: o cadastro dela não foi aberto).
 
-**Ainda faltam** (cada um só é preciso no PR da sua parte):
+Da conciliação, também em 10/12: a tela de pendências com a barra de lote e os cartões, "Buscar lançamento" e
+"Lançamentos arquivados".
 
-1. **Análise por categorias** (Acessar relatório avançado ▾).
-2. **Conciliação**: um par em que o Conta Azul já achou o lançamento sozinho; "Buscar lançamento" aberto;
-   "Editar" de uma linha do banco; "Ver lançamentos arquivados".
+**Não vieram, e o que fica no lugar:**
+
+1. **Análise por categorias** (abre em outra janela): é a Parte 4.3, a última do fluxo. Sem ela, o F7 espera.
+2. **Um par já achado pelo Conta Azul** na conciliação: o cartão segue o rascunho.
+3. **"Editar" de uma linha do banco**: fica fora do F10 até ter o print.

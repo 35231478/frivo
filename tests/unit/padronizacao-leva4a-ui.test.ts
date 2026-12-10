@@ -591,7 +591,7 @@ describe("Equipamentos", () => {
     expect(gravacoes()).toEqual([]);
   });
 
-  describe("aba QR Code da edição", () => {
+  describe("seção QR (o que o botão 'QR Code' da ficha abre)", () => {
     async function abrir(qr: { id: string; codigo: string } | null) {
       const { EquipamentoQrSection } = await import("@/components/forms/equipamento-qr-section");
       respostas["GET /api/qrcodes"] = { status: 200, corpo: [{ id: "q5", codigo: "QR-105" }] };
