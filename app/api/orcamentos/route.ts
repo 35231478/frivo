@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
   const padroes = await padroesOrcamento(empresaId);
   // "Orçamento E2": a regra de cobrança dos materiais é a da EMPRESA hoje, congelada no orçamento (o navegador não escolhe)
   const valores = montarValoresOrcamento(data, Number(cfg?.issAliquota ?? 0), padroes.cobrancaMateriais);
-  // O custo dos materiais é decidido aqui (último custo de compra), nunca o que veio do navegador
+  // O custo dos materiais é decidido aqui (custo médio), nunca o que veio do navegador
   await fixarCustosDosMateriais(empresaId, null, valores.servicos);
   // Preço que veio da tabela do cliente: travado (só com a permissão e o motivo — lib/precos/trava-tabela)
   const trava = await verificarPrecoDeTabela({ user: session.user!, empresaId, clienteId: data.clienteId, itens: itensDoOrcamentoParaTrava(valores), motivo: data.motivoPrecoTabela });

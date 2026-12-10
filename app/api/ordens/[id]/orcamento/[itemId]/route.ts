@@ -86,7 +86,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
   if (parsed.data.tipo !== item.tipo || (parsed.data.servicoId ?? null) !== item.servicoId || (parsed.data.produtoId ?? null) !== item.produtoId)
     return NextResponse.json({ erro: "O tipo e o vínculo com o catálogo não mudam: remova o item e adicione outro." }, { status: 400 });
-  // Custo na OS: produto que já estava no item mantém o custo gravado; produto novo pega o último custo de compra.
+  // Custo na OS: produto que já estava no item mantém o custo gravado; produto novo pega o custo médio.
   // O custo vindo do navegador é ignorado (quem não vê custo nem o recebe; quem vê não o forja).
   await fixarCustosDosMateriaisOs(empresaId, itemId, parsed.data.materiais);
   let prep;
