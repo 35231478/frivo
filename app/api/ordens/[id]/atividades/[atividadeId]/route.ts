@@ -175,9 +175,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   // O ajuste dos horários fica no histórico (antes → depois)
   const mudou = (antes: Date | null, depois: Date | null | undefined) => depois !== undefined && (antes?.getTime() ?? null) !== (depois?.getTime() ?? null);
+  const hora = (d: Date | null | undefined) => (d ? formatarDataHora(d) : "vazio");
   const trocas = [
-    horarios?.ok && mudou(existente.iniciadaEm, horarios.iniciadaEm) ? `início ${existente.iniciadaEm ? formatarDataHora(existente.iniciadaEm) : "vazio"} → ${horarios.iniciadaEm ? formatarDataHora(horarios.iniciadaEm) : "vazio"}` : null,
-    horarios?.ok && mudou(existente.concluidaEm, horarios.concluidaEm) ? `conclusão ${existente.concluidaEm ? formatarDataHora(existente.concluidaEm) : "vazio"} → ${horarios.concluidaEm ? formatarDataHora(horarios.concluidaEm) : "vazio"}` : null,
+    horarios?.ok && mudou(existente.iniciadaEm, horarios.iniciadaEm) ? `início ${hora(existente.iniciadaEm)} → ${hora(horarios.iniciadaEm)}` : null,
+    horarios?.ok && mudou(existente.concluidaEm, horarios.concluidaEm) ? `conclusão ${hora(existente.concluidaEm)} → ${hora(horarios.concluidaEm)}` : null,
   ].filter(Boolean);
   if (trocas.length) {
     await prisma.osHistorico.create({
