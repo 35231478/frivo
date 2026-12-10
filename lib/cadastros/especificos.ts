@@ -22,6 +22,8 @@ import { materiaisAoConcluirPadrao } from "@/lib/tecnico/materiais-concluir";
 import { custosMedios } from "@/lib/estoque/custo";
 import { bancoDoCodigo } from "@/lib/financeiro/bancos";
 import { dadosDasContas } from "@/lib/financeiro/contas-bancarias-server";
+import { dadosDoTipo, errosDoSaldo, errosDosDados } from "@/lib/financeiro/contas-financeiras";
+import { hojeBR } from "@/lib/periodo";
 
 /**
  * Regras ESPECÍFICAS de alguns cadastros padronizados (perfis de acesso, modelos de encargos,
@@ -636,11 +638,32 @@ async function gravarContaBancaria(empresaId: string, id: string | null, data: R
   });
 }
 
+/**
+ * Contas financeiras (Parte 6): com o tipo nos dados (a gaveta em passos sempre manda), o que o tipo exige e o saldo,
+ * pelas mesmas regras da tela; o que não é do tipo vai vazio. Sem o tipo (a estrela "tornar padrão", a API antiga),
+ * nada disso é cobrado. A conta de pagamento do cartão é outra conta da empresa, que não é cartão.
+ */
+async function conferirTipoConta(empresaId: string, dados: Record<string, unknown>, existente: Record<string, unknown> | null) {
+  if (dados.tipo === undefined) return { ok: true as const, dados };
+  const junto = { ...(existente ?? {}), ...dados, saldoInicialEm: dados.saldoInicialEm ?? (existente?.saldoInicialEm instanceof Date ? existente.saldoInicialEm.toISOString() : existente?.saldoInicialEm) };
+  const erros = { ...errosDosDados(junto as never), ...errosDoSaldo(junto as never, hojeBR()) };
+  const [campo, msg] = Object.entries(erros)[0] ?? [];
+  if (campo) return { ok: false as const, resposta: falha(400, msg!, campo) };
+  if (junto.tipo === "CARTAO_CREDITO") {
+    const id = String(junto.cartaoContaPagamentoId);
+    const pagadora = id === existente?.id ? null : await prisma.contaBancaria.findFirst({ where: { id, empresaId }, select: { tipo: true } });
+    if (!pagadora || pagadora.tipo === "CARTAO_CREDITO") return { ok: false as const, resposta: falha(400, "Escolha outra conta da empresa para pagar o cartão.", "cartaoContaPagamentoId") };
+  }
+  return { ok: true as const, dados: dadosDoTipo({ ...dados, ...(junto.tipo === "CARTAO_CREDITO" && { padrao: false }) }) };
+}
+
 const contasBancarias: RegrasCadastro = {
   async criar(dados, ator) {
     const dup = await contaBancariaComNome(ator.empresaId, String(dados.nome));
     if (dup) return falha(409, msgContaBancaria(dup), "nome");
-    const item = await gravarContaBancaria(ator.empresaId, null, dadosContaBancaria(dados));
+    const t = await conferirTipoConta(ator.empresaId, dados, null);
+    if (!t.ok) return t.resposta;
+    const item = await gravarContaBancaria(ator.empresaId, null, dadosContaBancaria(t.dados));
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
@@ -649,7 +672,10 @@ const contasBancarias: RegrasCadastro = {
       if (dup) return falha(409, msgContaBancaria(dup), "nome");
     }
     if (dados.padrao === true && existente.ativo === false) return falha(400, "Conta inativa não pode ser a padrão: reative antes.", "padrao");
-    const item = await gravarContaBancaria(ator.empresaId, existente.id, dadosContaBancaria(dados));
+    if (dados.padrao === true && existente.tipo === "CARTAO_CREDITO" && dados.tipo === undefined) return falha(400, "O cartão de crédito não é conta padrão: ele é pago por outra conta.", "padrao");
+    const t = await conferirTipoConta(ator.empresaId, dados, existente);
+    if (!t.ok) return t.resposta;
+    const item = await gravarContaBancaria(ator.empresaId, existente.id, dadosContaBancaria(t.dados));
     return { ok: true, item };
   },
   // Saldo, movimento e situação do boleto de cada linha (lib/financeiro/contas-bancarias-server.ts)

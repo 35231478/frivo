@@ -136,7 +136,7 @@ describe("F1: onde a regra é usada", () => {
     expect(contas).toMatch(/saldosDaEmpresa\(empresaId\)/);
     expect(contas).not.toMatch(/recebidoPorConta|_sum: \{ valor: true, jurosMulta: true/);
     expect(ler("lib/financeiro/fluxo-caixa-server.ts")).toMatch(/await extratoDaEmpresa\(empresaId, \{ mes, contas: contasParam \|\| undefined \}, agora, db\)/);
-    expect(ler("app/(dashboard)/financeiro/contas-bancarias/page.tsx")).toMatch(/await saldosDaEmpresa\(session\.user\.empresaId\)/);
+    expect(ler("app/(dashboard)/financeiro/contas-financeiras/page.tsx")).toMatch(/await saldosDaEmpresa\(session\.user\.empresaId\)/);
   });
 
   it("com o P0 do pagar, o pagamento leva a conta gravada nele", () => {
@@ -149,10 +149,10 @@ describe("F1: onde a regra é usada", () => {
   it("a tela não avisa mais que os pagamentos não saem; mostra o \"(Em branco)\" e o total enquanto houver; a gaveta sem a fórmula", () => {
     const tela = ler("components/cadastros/telas/contas-bancarias.tsx");
     expect(tela).not.toMatch(/ainda não saem do saldo/);
-    expect(tela).toMatch(/Saldo das contas ativas/);
-    expect(tela).toMatch(/\{saldos\.emBranco !== 0 && <>/);
-    expect(tela).toMatch(/\(Em branco\) <span className="font-semibold text-ink tabular-nums">\{formatarMoeda\(saldos\.emBranco\)\}/);
-    expect(tela).toMatch(/Total <span className="font-semibold text-ink tabular-nums">\{formatarMoeda\(saldos\.total\)\}/);
+    // No fim da lista (Parte 6): "(Em branco)" enquanto houver e o "Saldo de todas as contas"
+    expect(tela).toMatch(/\{saldos\.emBranco !== 0 && \(/);
+    expect(tela).toContain('<span className="text-ink-muted">(Em branco)</span>');
+    expect(tela).toMatch(/Saldo de todas as contas<\/span>\s*<span className="font-semibold text-ink tabular-nums">\{formatarMoeda\(saldos\.total\)\}/);
     expect(ler("components/cadastros/editores/editor-conta-bancaria.tsx")).not.toMatch(/mais o que entrou/);
   });
 });

@@ -59,6 +59,8 @@ export interface ExtratoViewProps {
   contasTransferencia: ContaTransferencia[];
   /** "AAAA-MM-DD" (Brasília) */
   hoje: string;
+  /** Dentro do detalhe da conta financeira (Parte 6): sem o título e o topo do extrato e sem o seletor de conta */
+  contaFixa?: boolean;
 }
 
 /** Selo e cor da situação (as cores das listas de receber e pagar) */
@@ -179,7 +181,7 @@ function ExtratoTela(p: ExtratoViewProps) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      {!p.contaFixa && <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-surface-alt rounded-lg"><Wallet className="w-5 h-5 text-ink-muted" /></div>
           <h1 className="page-title">Extrato</h1>
@@ -193,12 +195,12 @@ function ExtratoTela(p: ExtratoViewProps) {
           <button type="button" onClick={exportar} className={botao} data-exportar-extrato><Download className="w-4 h-4" /> Exportar</button>
           <button type="button" onClick={imprimir} className={botao} data-imprimir-extrato><Printer className="w-4 h-4" /> Imprimir</button>
         </div>
-      </div>
+      </div>}
 
       <BarraFiltros
         periodo={<BarraPeriodo periodo={periodo} navegar={navegar} />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no extrato" carregando={pendente} />}
-        campos={<SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />}
+        campos={p.contaFixa ? undefined : <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />}
         navegar={navegar}
         filtros={[
           { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (

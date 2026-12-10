@@ -32,7 +32,7 @@ export function quandoFoi(iso: string, agora: Date = new Date()): string {
 /** O que a tela diz de uma conta sem a integração (um cartão por conta) */
 export function textoContaSemIntegracao(c: { codigoBanco: string | null }): string {
   return c.codigoBanco === CODIGO_INTER
-    ? "Não emite boleto. Para o boleto cair nesta conta, ligue “Emite boleto” nela em Contas bancárias."
+    ? "Não emite boleto. Para o boleto cair nesta conta, ligue “Emite boleto” nela em Contas financeiras."
     : "Sem integração. Este banco ainda não emite boleto pelo sistema.";
 }
 
@@ -213,7 +213,7 @@ export function InterConfigClient() {
             {!conta && (
               <p className="text-xs text-atencao-texto mt-0.5" data-sem-conta>
                 Nenhuma conta ligada: ligue “Emite boleto” na conta do Inter em{" "}
-                <Link href="/financeiro/contas-bancarias" className="underline">Contas bancárias</Link>.
+                <Link href="/financeiro/contas-financeiras" className="underline">Contas financeiras</Link>.
               </p>
             )}
             <p className="text-xs text-ink-muted mt-0.5" data-ultimo-aviso>

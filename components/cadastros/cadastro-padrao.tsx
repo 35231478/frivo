@@ -3,6 +3,7 @@
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { corDado } from "@/lib/ui/tokens";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Check, Pencil, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -67,6 +68,10 @@ export interface CadastroPadraoProps {
   aviso?: ReactNode | ((recarregar: () => void) => ReactNode);
   /** Seções do formulário com desenho próprio, pelo nome do grupo (ex.: "Dados fiscais (NFS-e)" do serviço) */
   grupos?: Partial<Record<string, ComponentType<GrupoFormProps>>>;
+  /** A linha abre uma página do registro (o detalhe da conta financeira) em vez da gaveta; o lápis continua editando */
+  hrefLinha?: (item: Item) => string;
+  /** O fim da lista (o total das contas financeiras) */
+  rodapeLista?: ReactNode;
 }
 
 /** O que uma seção de desenho próprio recebe: os campos do grupo e o estado do formulário genérico. */
@@ -129,7 +134,7 @@ function ComSelecao({ ativo, entidade, ids, total, children }: { ativo: boolean;
 interface PaginaLista { itens: Item[]; total: number; pagina: number; porPagina: number; contagens: Record<Aba, number> }
 const FILTRO_ABA: Record<Aba, string> = { ativos: "sim", inativos: "nao", todos: "todos" };
 
-function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }: CadastroPadraoProps) {
+function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, hrefLinha, rodapeLista }: CadastroPadraoProps) {
   const def = CADASTROS[entidade];
   const podeCad = usePodeCadastro(def);
   const massa = useMassa(def);
@@ -292,9 +297,15 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }
                           {def.colunas.slice(0, nTitulo).map((col, i) => <span key={col.key} className="min-w-0">{valor(col, item, i)}</span>)}
                         </button>
                       ) : (
-                        <div className="text-sm flex items-baseline gap-1.5 min-w-0">
-                          {def.colunas.slice(0, nTitulo).map((col, i) => <span key={col.key} className="min-w-0">{valor(col, item, i)}</span>)}
-                        </div>
+                        hrefLinha ? (
+                          <Link href={hrefLinha(item)} data-abrir-cadastro={item.id} className="text-sm flex items-baseline gap-1.5 min-w-0 hover:text-primary-600">
+                            {def.colunas.slice(0, nTitulo).map((col, i) => <span key={col.key} className="min-w-0">{valor(col, item, i)}</span>)}
+                          </Link>
+                        ) : (
+                          <div className="text-sm flex items-baseline gap-1.5 min-w-0">
+                            {def.colunas.slice(0, nTitulo).map((col, i) => <span key={col.key} className="min-w-0">{valor(col, item, i)}</span>)}
+                          </div>
+                        )
                       )}
                       {!item.ativo && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">Inativo</span>}
                       <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-3 gap-y-0.5 text-xs">
@@ -331,7 +342,8 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }
               linhas={itens.map((item) => ({
                 id: item.id,
                 atributos: { "data-linha": item.id },
-                aoAbrir: abrirLinha ? () => abrirLinha(item) : undefined,
+                href: hrefLinha?.(item),
+                aoAbrir: !hrefLinha && abrirLinha ? () => abrirLinha(item) : undefined,
                 classe: !item.ativo ? "text-ink-muted" : undefined,
                 celulas: {
                   sel: massa ? <CheckboxLinha id={item.id} rotulo={item.nome} /> : null,
@@ -348,6 +360,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }
             <Paginacao total={dados.total} pagina={dados.pagina} porPagina={dados.porPagina} rotulo={def.plural} onNavegar={mudarUrl} />
           </div>
         )}
+        {rodapeLista}
       </div>
 
       {def.editorProprio && Editor ? (

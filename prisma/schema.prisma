@@ -500,86 +500,86 @@ model Empresa {
   criadoEm             DateTime @default(now()) @map("criado_em")
   atualizadoEm         DateTime @updatedAt @map("atualizado_em")
 
-  responsavelTecnico      Tecnico?                      @relation("EmpresaResponsavelTecnico", fields: [responsavelTecnicoId], references: [id], onDelete: SetNull)
-  usuarios                Usuario[]
-  checklistsDiarios       ChecklistDiario[]
-  veiculoPedidosFotos     VeiculoPedidoFotos[]          @relation("VeiculoPedidoFotosEmpresa")
-  clientes                Cliente[]
-  pedidosCliente          PedidoCliente[]
-  pedidosClienteLembretes PedidoClienteLembrete[]
-  equipamentos            Equipamento[]
-  faturamentoExecucoes    FaturamentoContratoExecucao[]
-  contratos               Contrato[]
-  ordensServico           OrdemServico[]
-  tecnicos                Tecnico[]
-  unidades                Unidade[]
-  tiposOs                 TipoOs[]
-  formularios             FormularioTemplate[]
-  tiposEquipamentoCustom  TipoEquipamentoCustom[]
-  checklistTipoItens      ChecklistTipoItem[]
-  checklistModelos        ChecklistModelo[]
-  atividadesChecklist     AtividadeChecklistModelo[]
-  checklistRespostas      ChecklistResposta[]
-  fotosAtendimento        FotoAtendimento[]
-  servicosAdicionais      ServicoAdicional[]
-  fotosAdicionais         ServicoAdicionalFoto[]
-  syncOperacoes           SyncOperacao[]
-  servicos                Servico[]
+  responsavelTecnico          Tecnico?                      @relation("EmpresaResponsavelTecnico", fields: [responsavelTecnicoId], references: [id], onDelete: SetNull)
+  usuarios                    Usuario[]
+  checklistsDiarios           ChecklistDiario[]
+  veiculoPedidosFotos         VeiculoPedidoFotos[]          @relation("VeiculoPedidoFotosEmpresa")
+  clientes                    Cliente[]
+  pedidosCliente              PedidoCliente[]
+  pedidosClienteLembretes     PedidoClienteLembrete[]
+  equipamentos                Equipamento[]
+  faturamentoExecucoes        FaturamentoContratoExecucao[]
+  contratos                   Contrato[]
+  ordensServico               OrdemServico[]
+  tecnicos                    Tecnico[]
+  unidades                    Unidade[]
+  tiposOs                     TipoOs[]
+  formularios                 FormularioTemplate[]
+  tiposEquipamentoCustom      TipoEquipamentoCustom[]
+  checklistTipoItens          ChecklistTipoItem[]
+  checklistModelos            ChecklistModelo[]
+  atividadesChecklist         AtividadeChecklistModelo[]
+  checklistRespostas          ChecklistResposta[]
+  fotosAtendimento            FotoAtendimento[]
+  servicosAdicionais          ServicoAdicional[]
+  fotosAdicionais             ServicoAdicionalFoto[]
+  syncOperacoes               SyncOperacao[]
+  servicos                    Servico[]
   servicoMateriaisEquipamento ServicoMaterialEquipamento[]
-  estoqueTransferencias   EstoqueTransferencia[]
-  produtos                Produto[]
-  kitsMaterial            KitMaterial[]
-  movimentacoesEstoque    MovimentacaoEstoque[]
-  contagensEstoque        ContagemEstoque[]
-  notasCompra             NotaCompra[]
-  notasCompraDescartes    NotaCompraDescarte[]
-  pushEnvios              PushEnvio[]
-  deParasProduto          DeParaProdutoFornecedor[]
-  orcamentos              Orcamento[]
-  orcamentoAnexos         OrcamentoAnexo[]
-  orcamentoEventos        OrcamentoEvento[]
-  pedidoCompraEventos     PedidoCompraEvento[]
-  pedidoCompraVinculos    PedidoCompraVinculo[]
-  fiscal                  EmpresaFiscal?
-  medicoes                Medicao[]
-  contasReceber           ContaReceber[]
-  prazoTemplates          PrazoTemplate[]
-  pedidosCompra           PedidoCompraInterno[]
-  tabelasPreco            TabelaPreco[]
-  relatorios              RelatorioOs[]
-  tiposProblema           TipoProblema[]
-  motivosUrgencia         MotivoUrgencia[]
+  estoqueTransferencias       EstoqueTransferencia[]
+  produtos                    Produto[]
+  kitsMaterial                KitMaterial[]
+  movimentacoesEstoque        MovimentacaoEstoque[]
+  contagensEstoque            ContagemEstoque[]
+  notasCompra                 NotaCompra[]
+  notasCompraDescartes        NotaCompraDescarte[]
+  pushEnvios                  PushEnvio[]
+  deParasProduto              DeParaProdutoFornecedor[]
+  orcamentos                  Orcamento[]
+  orcamentoAnexos             OrcamentoAnexo[]
+  orcamentoEventos            OrcamentoEvento[]
+  pedidoCompraEventos         PedidoCompraEvento[]
+  pedidoCompraVinculos        PedidoCompraVinculo[]
+  fiscal                      EmpresaFiscal?
+  medicoes                    Medicao[]
+  contasReceber               ContaReceber[]
+  prazoTemplates              PrazoTemplate[]
+  pedidosCompra               PedidoCompraInterno[]
+  tabelasPreco                TabelaPreco[]
+  relatorios                  RelatorioOs[]
+  tiposProblema               TipoProblema[]
+  motivosUrgencia             MotivoUrgencia[]
   /// Motivos de pausa da atividade no app do técnico (Configurações › Motivos de pausa)
-  motivosPausa            MotivoPausa[]
-  atividadePausas         AtividadePausa[]
-  termoTemplates          TermoReferenciaTemplate[]
-  qrcodes                 Qrcode[]
-  cargos                  Cargo[]
-  colaboradoresFolha      ColaboradorFolha[]
-  modelosEncargos         ModeloEncargos[]
-  folhaSnapshots          FolhaSnapshot[]
-  folhaLancamentos        FolhaLancamento[]
-  issMunicipios           IssMunicipio[]
-  veiculos                Veiculo[]
-  equipes                 Equipe[]
-  checklistTemplates      ChecklistTemplate[]
-  checklistsPreenchidos   ChecklistPreenchido[]
-  perfisAcesso            PerfilAcesso[]
-  contasPagar             ContaPagar[]
-  recorrenciasPagar       ContaPagarRecorrencia[]
-  categoriasFinanceiras   CategoriaFinanceira[]
-  categoriasPadrao        CategoriaPadrao[]
-  centrosCusto            CentroCusto[]
-  categoriasProduto       CategoriaProduto[]
-  contasBancarias         ContaBancaria[]
+  motivosPausa                MotivoPausa[]
+  atividadePausas             AtividadePausa[]
+  termoTemplates              TermoReferenciaTemplate[]
+  qrcodes                     Qrcode[]
+  cargos                      Cargo[]
+  colaboradoresFolha          ColaboradorFolha[]
+  modelosEncargos             ModeloEncargos[]
+  folhaSnapshots              FolhaSnapshot[]
+  folhaLancamentos            FolhaLancamento[]
+  issMunicipios               IssMunicipio[]
+  veiculos                    Veiculo[]
+  equipes                     Equipe[]
+  checklistTemplates          ChecklistTemplate[]
+  checklistsPreenchidos       ChecklistPreenchido[]
+  perfisAcesso                PerfilAcesso[]
+  contasPagar                 ContaPagar[]
+  recorrenciasPagar           ContaPagarRecorrencia[]
+  categoriasFinanceiras       CategoriaFinanceira[]
+  categoriasPadrao            CategoriaPadrao[]
+  centrosCusto                CentroCusto[]
+  categoriasProduto           CategoriaProduto[]
+  contasBancarias             ContaBancaria[]
   /// Transferências entre as contas da empresa (docs/fluxo-extrato, Parte 3)
-  transferenciasContas    TransferenciaConta[]
-  contaReceberEventos     ContaReceberEvento[]
-  recebimentosReceber     ContaReceberRecebimento[]
-  fornecedores            Fornecedor[]
-  emailTemplates          EmailTemplate[]
-  emailLogs               EmailLog[]
-  formTypeMappings        FormTypeMapping[]
+  transferenciasContas        TransferenciaConta[]
+  contaReceberEventos         ContaReceberEvento[]
+  recebimentosReceber         ContaReceberRecebimento[]
+  fornecedores                Fornecedor[]
+  emailTemplates              EmailTemplate[]
+  emailLogs                   EmailLog[]
+  formTypeMappings            FormTypeMapping[]
 
   configuracao    Configuracao?
   integracaoInter IntegracaoInter?
@@ -635,26 +635,27 @@ model Empresa {
   /// Convite de acesso por e-mail (link de uso único)
   convitesAcesso ConviteAcesso[]
 
-  whatsappVinculos      WhatsappVinculo[]
-  whatsappModelos       WhatsappModelo[]
+  whatsappVinculos WhatsappVinculo[]
+  whatsappModelos  WhatsappModelo[]
 
   /// Leva 05/12 (R2): os links curtos e os envios do relatório ao cliente
-  relatorioLinks  RelatorioLink[]
-  relatorioEnvios RelatorioEnvio[]
+  relatorioLinks          RelatorioLink[]
+  relatorioEnvios         RelatorioEnvio[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados de OS com o que foi apagado (recuperável)
   osEquipamentosRemovidos OsEquipamentoRemovido[]
   /// A13 (segunda rodada, item 6): os registros do primeiro acesso guiado do app (dados conferidos, ciência da LGPD, Pix)
   primeiroAcessoRegistros AppPrimeiroAcessoRegistro[]
   /// A34: o histórico das ocorrências e a tabela "Quem trata"
-  ocorrenciaEventos OcorrenciaEvento[]
-  ocorrenciaRegras  OcorrenciaRegra[]
+  ocorrenciaEventos       OcorrenciaEvento[]
+  ocorrenciaRegras        OcorrenciaRegra[]
   /// A16: o tipo que os técnicos ensinaram por modelo (correção no cadastro em campo)
-  tiposPorModelo    TipoEquipamentoModelo[]
+  tiposPorModelo          TipoEquipamentoModelo[]
   /// Licitações, fase 1: os documentos da empresa (certidões, contrato social, balanços) e a configuração da emissão
   documentosEmpresa       DocumentoEmpresa[]
   documentosEmpresaConfig DocumentoEmpresaConfig?
   licitacoes              Licitacao[]
   licitacaoDatas          LicitacaoData[]
+
   @@map("empresas")
 }
 
@@ -737,14 +738,14 @@ model Configuracao {
 
   /// Varredura operacional (PR 6, VE-18): quantos dias antes do vencimento os documentos e as despesas do veículo
   /// entram em Pendências, no sino e no destaque da ficha. Padrão de fábrica 30 (o prazo fixo de antes)
-  veiculoAvisoDias   Int     @default(30) @map("veiculo_aviso_dias")
+  veiculoAvisoDias Int @default(30) @map("veiculo_aviso_dias")
 
   /// Retorno programado: quantos dias antes da data prevista a próxima manutenção entra em Pendências como
   /// "Confirmar manutenção". Padrão de fábrica 30
-  retornoAvisoDias   Int     @default(30) @map("retorno_aviso_dias")
+  retornoAvisoDias Int     @default(30) @map("retorno_aviso_dias")
   /// O texto da mensagem pronta (WhatsApp e e-mail) com {contato}, {cliente}, {local}, {servico}, {data} e {empresa};
   /// vazio = o texto de fábrica (lib/retornos/regras)
-  retornoMensagem    String? @db.Text @map("retorno_mensagem")
+  retornoMensagem  String? @map("retorno_mensagem") @db.Text
 
   /// Anotações 02/12 (TELA INICIAL): o que abre primeiro ao entrar, por empresa (catálogo em lib/inicio/tela-inicial).
   /// Escritório: "calendario" (padrão), "dashboard", "pendencias", "ordens", "estoque", "financeiro".
@@ -787,93 +788,93 @@ model Configuracao {
   // Por empresa (global), igual para todos os colaboradores. O técnico nunca edita esta tela.
   // ─────────────────────────────────────────────
   /// Privacidade: mostra nome/endereço/descrição do cliente no app (desligado = oculta no app)
-  appExibirDadosCliente    Boolean @default(true) @map("app_exibir_dados_cliente")
+  appExibirDadosCliente     Boolean @default(true) @map("app_exibir_dados_cliente")
   /// Privacidade: mostra os contatos do cliente (botão Ligar/WhatsApp) no app
-  appExibirContatosCliente Boolean @default(true) @map("app_exibir_contatos_cliente")
+  appExibirContatosCliente  Boolean @default(true) @map("app_exibir_contatos_cliente")
   /// Comercial: esconde qualquer valor de produtos/serviços no app (ligado = técnico não vê preço)
-  appEsconderValores       Boolean @default(true) @map("app_esconder_valores")
+  appEsconderValores        Boolean @default(true) @map("app_esconder_valores")
   /// Prova: carimba as fotos com marca d'água (data/hora sempre; e os itens abaixo que estiverem ligados)
-  appMarcaDagua            Boolean @default(true) @map("app_marca_dagua")
+  appMarcaDagua             Boolean @default(true) @map("app_marca_dagua")
   /// Marca d'água: inclui o identificador da OS
-  appMarcaDaguaOs          Boolean @default(true) @map("app_marca_dagua_os")
+  appMarcaDaguaOs           Boolean @default(true) @map("app_marca_dagua_os")
   /// Marca d'água: inclui o endereço da OS
-  appMarcaDaguaEndereco    Boolean @default(false) @map("app_marca_dagua_endereco")
+  appMarcaDaguaEndereco     Boolean @default(false) @map("app_marca_dagua_endereco")
   /// Marca d'água: inclui as coordenadas (GPS do aparelho no momento da foto)
-  appMarcaDaguaCoordenadas Boolean @default(false) @map("app_marca_dagua_coordenadas")
+  appMarcaDaguaCoordenadas  Boolean @default(false) @map("app_marca_dagua_coordenadas")
   /// Prova: exige localização ativa (GPS) para usar o app
-  appExigirLocalizacao     Boolean @default(false) @map("app_exigir_localizacao")
+  appExigirLocalizacao      Boolean @default(false) @map("app_exigir_localizacao")
   /// Prova: foto somente pela câmera (ligado = bloqueia enviar da galeria)
-  appFotoSomenteCamera     Boolean @default(false) @map("app_foto_somente_camera")
+  appFotoSomenteCamera      Boolean @default(false) @map("app_foto_somente_camera")
   /// T2: quantas fotos GERAIS (sem equipamento) o app envia por OS; as do equipamento não contam (padrão 60)
-  appFotosGeraisLimite     Int     @default(60) @map("app_fotos_gerais_limite")
+  appFotosGeraisLimite      Int     @default(60) @map("app_fotos_gerais_limite")
   /// Execução: exige preencher o campo de conclusão (resumo) para concluir a atividade
-  appConclusaoObrigatoria  Boolean @default(false) @map("app_conclusao_obrigatoria")
+  appConclusaoObrigatoria   Boolean @default(false) @map("app_conclusao_obrigatoria")
   /// Dispositivo: apenas um dispositivo ativo por colaborador (entrar em outro desconecta o anterior)
-  appUmDispositivo         Boolean @default(true) @map("app_um_dispositivo")
+  appUmDispositivo          Boolean @default(true) @map("app_um_dispositivo")
   /// Execução: o técnico pode CADASTRAR equipamento em campo, pelo app (desligado = só vincula os que já existem)
-  appCadastrarEquipamento  Boolean @default(true) @map("app_cadastrar_equipamento")
+  appCadastrarEquipamento   Boolean @default(true) @map("app_cadastrar_equipamento")
   /// Execução (T5, leva de campo 05/12): o técnico desvincula da OS o equipamento que ele (ou a equipe) vinculou em
   /// campo. O previsto pelo escritório nunca sai pelo app. Desligado = o "Desvincular" some e o servidor recusa
   appDesvincularEquipamento Boolean @default(true) @map("app_desvincular_equipamento")
   /// Execução (P-08): o "Atendimento anterior" da OS procura também em outras OS da mesma unidade, nos últimos 90 dias,
   /// com algum dos mesmos equipamentos (quando a OS não tem anterior própria). Desligado = só a mesma OS, como antes
-  appAnteriorOutrasOs      Boolean @default(true) @map("app_anterior_outras_os")
+  appAnteriorOutrasOs       Boolean @default(true) @map("app_anterior_outras_os")
   /// A24/A30: "O técnico corrige dados do equipamento" (lib/equipamento/alteracoes-campo): CONFERENCIA = grava na hora e o
   /// escritório confere em Equipamentos › Conferir cadastro (padrão de fábrica); SUGERE = só sugere, o escritório aplica;
   /// NAO = o app não oferece e o servidor recusa
-  appCorrigirEquipamento   String  @default("CONFERENCIA") @map("app_corrigir_equipamento")
+  appCorrigirEquipamento    String  @default("CONFERENCIA") @map("app_corrigir_equipamento")
   /// Execução: o técnico avisa o cliente pelo app ("A caminho" / "Cheguei"). Desligado = os botões não aparecem
-  appAvisarCliente         Boolean @default(true) @map("app_avisar_cliente")
+  appAvisarCliente          Boolean @default(true) @map("app_avisar_cliente")
   /// "O que levar": o app mostra ao técnico os materiais previstos das OS (o que foi lançado na OS e a
   /// composição dos serviços), por OS e somados por dia. É só previsão: não baixa estoque nem altera a OS
-  appOQueLevar             Boolean @default(true) @map("app_o_que_levar")
+  appOQueLevar              Boolean @default(true) @map("app_o_que_levar")
   /// Rastrear a localização dos técnicos (Operações › Mapa). DESLIGADO por padrão: é dado sensível
   /// (LGPD) — sem ligar, o app não captura nada e o servidor recusa o que chegar
-  appRastrearLocalizacao   Boolean @default(false) @map("app_rastrear_localizacao")
+  appRastrearLocalizacao    Boolean @default(false) @map("app_rastrear_localizacao")
   /// Chegada pelo GPS (segunda rodada, item 5): o raio em metros em que o app pergunta "Chegou a <unidade>?" (só com
   /// o rastreamento ligado). 0 = sem a pergunta; 30 a 1000 (lib/tecnico/chegada-gps). Padrão de fábrica 150
-  appRaioChegadaM          Int     @default(150) @map("app_raio_chegada_m")
+  appRaioChegadaM           Int     @default(150) @map("app_raio_chegada_m")
   /// Atividade esquecida em andamento: depois de quantas horas o app avisa o técnico e o sino avisa o gestor (1 a 24)
-  appAlertaAndamentoHoras  Int     @default(4) @map("app_alerta_andamento_horas")
+  appAlertaAndamentoHoras   Int     @default(4) @map("app_alerta_andamento_horas")
   /// O colaborador lança despesas de campo pelo app (foto do cupom; o escritório aprova). Ligada por padrão
-  appLancarDespesas        Boolean @default(true) @map("app_lancar_despesas")
+  appLancarDespesas         Boolean @default(true) @map("app_lancar_despesas")
   /// A26 (continuidade entre equipes): a "Conversa da OS" no chat, com todos que tiveram atividade na OS e o escritório.
   /// Ligada por padrão. Desligada: a conversa some do app e do escritório (as mensagens ficam guardadas)
-  conversaOsAtiva          Boolean @default(true) @map("conversa_os_ativa")
+  conversaOsAtiva           Boolean @default(true) @map("conversa_os_ativa")
   /// A26: a conversa da OS fica só para leitura depois de quantos dias da OS concluída (0 = nunca fecha; até 365)
-  conversaOsDiasLeitura    Int     @default(30) @map("conversa_os_dias_leitura")
+  conversaOsDiasLeitura     Int     @default(30) @map("conversa_os_dias_leitura")
   /// A9 (dupla e equipes): numa atividade com mais de um técnico, o app pergunta uma vez "Quem está com você hoje?"
   /// (a equipe já marcada). Desligado: o app não pergunta e todos os técnicos da atividade contam como presentes
-  appPerguntarPresentes    Boolean @default(true) @map("app_perguntar_presentes")
+  appPerguntarPresentes     Boolean @default(true) @map("app_perguntar_presentes")
   /// OS simultâneas do técnico (leva campo 05/12, item 18): UMA | MESMO_LOCAL | LIVRE (texto + validação no código,
   /// lib/tecnico/simultaneas). MESMO_LOCAL (padrão) = mais de uma em andamento só no mesmo local de atendimento
-  appOsSimultaneas         String  @default("MESMO_LOCAL") @map("app_os_simultaneas")
+  appOsSimultaneas          String  @default("MESMO_LOCAL") @map("app_os_simultaneas")
   /// Notificações do colaborador definidas pela gestão: por aviso do app, OBRIGATORIO | OPCIONAL | DESLIGADO
   /// ({ "OS_NOVA": "OBRIGATORIO", … }). Nulo = o padrão do código (lib/push/regras-app › REGRAS_PADRAO).
-  appPushRegras            Json?   @map("app_push_regras")
+  appPushRegras             Json?   @map("app_push_regras")
   /// A16 (segunda rodada, item 8): as regras do tipo do equipamento no cadastro em campo (confirmação só na dúvida):
   /// ligado, o que decide (modelo conhecido, etiqueta, foto do aparelho), a concordância mínima do modelo e a faixa de
   /// capacidade por tipo. Nulo = o padrão de fábrica (lib/tecnico/tipo-sugestao › REGRAS_TIPO_PADRAO). Rota própria:
   /// /api/configuracoes/tipo-equipamento
-  appTipoEquipamentoRegras Json?   @map("app_tipo_equipamento_regras")
+  appTipoEquipamentoRegras  Json?   @map("app_tipo_equipamento_regras")
   /// A13 (segunda rodada, item 6): o primeiro acesso guiado do app — { ativo, itens: { dados: "OBRIGATORIO", … }, textoLgpd }.
   /// Por item, OBRIGATORIO | RECOMENDADO | DESLIGADO. Nulo = o padrão de fábrica (lib/tecnico/primeiro-acesso)
-  appPrimeiroAcesso        Json?   @map("app_primeiro_acesso")
+  appPrimeiroAcesso         Json?   @map("app_primeiro_acesso")
   /// Item 12 da 2ª rodada (A30+A31): as opções rápidas do Local da unidade externa no app (["Telhado", "Fachada", …]).
   /// Nulo = o padrão de fábrica (lib/tecnico/unidade-externa › LOCAIS_EXTERNA_PADRAO); lista vazia = sem opções rápidas
-  appLocaisExterna         Json?   @map("app_locais_externa")
+  appLocaisExterna          Json?   @map("app_locais_externa")
   /// Item 9 da 2ª rodada (A22+A33): a Situação do equipamento no app — { situacao: OBRIGATORIA | OPCIONAL | DESLIGADA,
   /// fotoProblema: OPCIONAL | OBRIGATORIA }. Nulo = o padrão de fábrica (lib/tecnico/situacao-equipamento)
-  appSituacaoEquipamento   Json?   @map("app_situacao_equipamento")
+  appSituacaoEquipamento    Json?   @map("app_situacao_equipamento")
   /// Item 9 (métricas do app): o app mede o próprio uso (toques por equipamento, minutos de tela por OS, fotos da
   /// câmera rápida corrigidas, tempo do fim do serviço à conclusão) e envia para o painel Equipes › App do colaborador ›
   /// Métricas do app. Desligado: o app não mede, o servidor descarta o que chegar e o painel some (lib/metricas-app)
-  appMedirUso              Boolean @default(true) @map("app_medir_uso")
+  appMedirUso               Boolean @default(true) @map("app_medir_uso")
   /// Despesas de campo: a categoria financeira de cada categoria fixa ({"COMBUSTIVEL": "<id>", …}). Vazio = a de mesmo nome
-  despesasCampoCategorias  Json?   @map("despesas_campo_categorias")
+  despesasCampoCategorias   Json?   @map("despesas_campo_categorias")
   /// REEMBOLSO — a política das despesas de campo e QUANDO reembolsar (lib/reembolso/config.ts; nula = o padrão: sem
   /// limites, junto com o salário no 5º dia útil)
-  reembolsoConfig          Json?   @map("reembolso_config")
+  reembolsoConfig           Json?   @map("reembolso_config")
 
   // Notificações
   notifEmailAbrirOs       Boolean @default(false) @map("notif_email_abrir_os")
@@ -887,26 +888,26 @@ model Configuracao {
   mostrarTecnicoProximo Boolean @default(true) @map("mostrar_tecnico_proximo")
 
   // Portal do Cliente (white-label)
-  portalCorPrimaria       String? @map("portal_cor_primaria")
-  portalLogo              String? @map("portal_logo") @db.Text
-  portalBoasVindas        String? @map("portal_boas_vindas") @db.Text
+  portalCorPrimaria             String? @map("portal_cor_primaria")
+  portalLogo                    String? @map("portal_logo") @db.Text
+  portalBoasVindas              String? @map("portal_boas_vindas") @db.Text
   /// Portal: com confirmações de serviço pendentes, o cliente só abre chamado novo depois de confirmar
   /// — ou pela saída de emergência, que existe sempre. false = só mostra as pendências (não bloqueia).
-  portalAceiteObrigatorio Boolean @default(false) @map("portal_aceite_obrigatorio")
+  portalAceiteObrigatorio       Boolean @default(false) @map("portal_aceite_obrigatorio")
   /// Aceite da OS: pede ao cliente a avaliação do serviço (1 a 5 estrelas + comentário opcional), no
   /// link, no portal e no local. É sempre opcional para o cliente: nunca trava a confirmação
-  aceitePedirAvaliacao    Boolean @default(true) @map("aceite_pedir_avaliacao")
+  aceitePedirAvaliacao          Boolean @default(true) @map("aceite_pedir_avaliacao")
   /// R14 (aprovado em 07/12): o link do relatório que o cliente recebe mostra "Confirmar recebimento" enquanto o aceite
   /// da OS concluída está pendente. Grava no MESMO aceite da OS (quem, quando, IP; "Pelo link"). Nasce ligada
   relatorioConfirmarRecebimento Boolean @default(true) @map("relatorio_confirmar_recebimento")
   /// Portal, rodada 3 (PR 3): dias depois do fim do mês de competência em que a preventiva do PMOC ainda conta como
   /// em dia (no portal e no relatório mensal do contrato). 0 = só dentro do mês de competência (padrão)
-  preventivaToleranciaDias Int    @default(0) @map("preventiva_tolerancia_dias")
+  preventivaToleranciaDias      Int     @default(0) @map("preventiva_tolerancia_dias")
   /// Leva 05/12 (R2): o envio do relatório ao cliente. CONFERIR (padrão) = o escritório confere e envia na OS;
   /// AUTOMATICO = sai por e-mail aos contatos marcados quando a OS conclui (lib/relatorio-envio)
-  relatorioEnvioModo       String  @default("CONFERIR") @map("relatorio_envio_modo")
+  relatorioEnvioModo            String  @default("CONFERIR") @map("relatorio_envio_modo")
   /// Leva 05/12 (R2): o modelo da mensagem do envio, com {{campos}}; vazio = o texto padrão (lib/relatorio-envio/regras)
-  relatorioEnvioMensagem   String? @map("relatorio_envio_mensagem")
+  relatorioEnvioMensagem        String? @map("relatorio_envio_mensagem")
 
   // QR Code (acesso público, botões de contato, restrições) — armazenado como JSON
   qrConfig Json? @map("qr_config")
@@ -916,26 +917,26 @@ model Configuracao {
 
   /// COM-1 — QUANDO a comissão fica devida: RECEBIMENTO (parcela paga → proporcional; padrão) | APROVACAO (do
   /// orçamento) | CONCLUSAO_OS. Congelado em cada comissão ao nascer (mudar aqui não mexe no passado).
-  comissaoQuando          String  @default("RECEBIMENTO") @map("comissao_quando")
+  comissaoQuando           String    @default("RECEBIMENTO") @map("comissao_quando")
   /// COM-1 — base "líquida de impostos": tira o ISS do valor da venda (padrão: o valor com desconto, com o ISS)
-  comissaoLiquidaImpostos Boolean @default(false) @map("comissao_liquida_impostos")
+  comissaoLiquidaImpostos  Boolean   @default(false) @map("comissao_liquida_impostos")
   /// COM-2: quando a comissão do TÉCNICO fica devida: CONCLUSAO_OS | ACEITE (do cliente) | RECEBIMENTO
-  comissaoExecutorQuando  String  @default("CONCLUSAO_OS") @map("comissao_executor_quando")
+  comissaoExecutorQuando   String    @default("CONCLUSAO_OS") @map("comissao_executor_quando")
   /// COM-2: retorno no mesmo equipamento até N dias depois do serviço põe a comissão do técnico em revisão (0 = desligado)
-  comissaoRetornoDias     Int     @default(30) @map("comissao_retorno_dias")
+  comissaoRetornoDias      Int       @default(30) @map("comissao_retorno_dias")
   /// QA-59: a divisão em equipe (todos os participantes, com ou sem login; regra zero não leva parte) vale para o
   /// serviço feito a partir deste instante. Antes dele, a conta de antes (nada do passado é refeito). Vazio = sempre
-  comissaoEquipeDesde     DateTime? @default(now()) @map("comissao_equipe_desde")
+  comissaoEquipeDesde      DateTime? @default(now()) @map("comissao_equipe_desde")
   /// COM-1.1 — o vencimento da conta a pagar do fechamento (bônus + comissão): DIA_UTIL (o N-º dia útil, seg–sex,
   /// do mês seguinte; padrão 5) | DIA_FIXO (o dia N do mês seguinte; além do fim do mês = o último dia)
-  comissaoVencimentoTipo  String  @default("DIA_UTIL") @map("comissao_vencimento_tipo")
-  comissaoVencimentoDia   Int     @default(5) @map("comissao_vencimento_dia")
+  comissaoVencimentoTipo   String    @default("DIA_UTIL") @map("comissao_vencimento_tipo")
+  comissaoVencimentoDia    Int       @default(5) @map("comissao_vencimento_dia")
   /// Boleto: a multa por atraso (%) e os juros ao mês (%) que a empresa cobra. Padrão de fábrica 2 e 1.
   /// Na emissão, só quem tem Financeiro › "Mudar multa e juros do boleto" usa outros valores.
-  boletoMultaPercentual   Decimal @default(2) @map("boleto_multa_percentual") @db.Decimal(5, 2)
-  boletoJurosMesPercentual Decimal @default(1) @map("boleto_juros_mes_percentual") @db.Decimal(5, 2)
+  boletoMultaPercentual    Decimal   @default(2) @map("boleto_multa_percentual") @db.Decimal(5, 2)
+  boletoJurosMesPercentual Decimal   @default(1) @map("boleto_juros_mes_percentual") @db.Decimal(5, 2)
   /// COM-1.2 — a renovação do contrato abre um ciclo novo de comissão (padrão: não — só o fechamento gera)
-  comissaoRenovacaoGera   Boolean @default(false) @map("comissao_renovacao_gera")
+  comissaoRenovacaoGera    Boolean   @default(false) @map("comissao_renovacao_gera")
 
   /// Impressão do relatório da OS: seções ligadas/desligadas e quem vê (cliente × só interno).
   /// JSON { [secao]: { ativo, cliente } }; ausente = padrões de lib/relatorio-os/config.ts
@@ -976,26 +977,26 @@ model Configuracao {
 
   /// Checklist de veículo obrigatório no app (o "porteiro"): nos dias escolhidos, o colaborador com veículo padrão só
   /// usa o app depois do checklist do dia (ou de "Hoje não vou usar o veículo"). Tudo desligado por padrão.
-  checklistDiarioAtivo      Boolean  @default(false) @map("checklist_diario_ativo")
+  checklistDiarioAtivo      Boolean   @default(false) @map("checklist_diario_ativo")
   /// Dias da semana com checklist: 0 = domingo … 6 = sábado
-  checklistDiarioDias       Int[]    @default([1, 2, 3, 4, 5]) @map("checklist_diario_dias")
+  checklistDiarioDias       Int[]     @default([1, 2, 3, 4, 5]) @map("checklist_diario_dias")
   /// O modelo de checklist usado; sem modelo (ou inativo), o porteiro não aparece
-  checklistDiarioTemplateId String?  @map("checklist_diario_template_id")
+  checklistDiarioTemplateId String?   @map("checklist_diario_template_id")
   /// true = todos com veículo padrão; false = só os de checklistDiarioTecnicos
-  checklistDiarioTodos      Boolean  @default(true) @map("checklist_diario_todos")
-  checklistDiarioTecnicos   String[] @default([]) @map("checklist_diario_tecnicos")
+  checklistDiarioTodos      Boolean   @default(true) @map("checklist_diario_todos")
+  checklistDiarioTecnicos   String[]  @default([]) @map("checklist_diario_tecnicos")
   /// QA-56: dia civil (Brasília) em que o checklist obrigatório foi ligado (a última vez); o Diário só cobra dali em
   /// diante. Vazio = sem limite (ligado antes desta coluna existir). SQL: prisma/sql/2027-05-05_checklist_diario_desde.sql
-  checklistDiarioDesde      DateTime? @db.Date @map("checklist_diario_desde")
+  checklistDiarioDesde      DateTime? @map("checklist_diario_desde") @db.Date
 
   /// Implantação: etapas marcadas "Não se aplica / fazer depois" (contam como concluídas; podem ser reabertas).
   /// Ids de lib/implantacao/etapas (ex.: "contratos"). SQL: prisma/sql/2027-01-29_implantacao_dispensadas.sql
   implantacaoDispensadas String[] @default([]) @map("implantacao_dispensadas")
 
   /// A17 (materiais): a fila "Conferir materiais" (Operacional) ligada; desligada, o menu e a tela somem
-  conferirMateriais       Boolean @default(true) @map("conferir_materiais")
+  conferirMateriais        Boolean  @default(true) @map("conferir_materiais")
   /// A17: o destaque "fora do previsto" na fila, em % (lançado longe do previsto em mais do que isso)
-  materiaisToleranciaPct  Int     @default(50) @map("materiais_tolerancia_pct")
+  materiaisToleranciaPct   Int      @default(50) @map("materiais_tolerancia_pct")
   /// Ficha da OS, parte 5 (etapa A conferir): quais OS concluídas passam pela conferência antes de faturar.
   /// TODAS (padrão) = as concluídas com algo a cobrar, mais as com destaque; DESTAQUE = só as com destaque (o A17).
   /// SQL: prisma/sql/2027-05-10_os_conferencia_etapa.sql
@@ -1007,7 +1008,7 @@ model Configuracao {
   conferenciaDesde         DateTime @default(now()) @map("conferencia_desde")
   /// A17: o saldo do VEÍCULO no app e o "Carregado" do "O que levar". Desligado (padrão), o app não mostra saldo nem
   /// aviso de estoque. Cada veículo passa a ter saldo a partir da primeira contagem aprovada dele (lib/estoque/veiculo)
-  controlarEstoqueVeiculo Boolean @default(false) @map("controlar_estoque_veiculo")
+  controlarEstoqueVeiculo  Boolean  @default(false) @map("controlar_estoque_veiculo")
 
   /// A34 (ocorrências): a abertura automática, o painel "Ocorrências" e os avisos ligados. Desligado, o menu, o painel,
   /// o contador e a seção do portal somem e nada abre sozinho (as ocorrências que já existem ficam guardadas)
@@ -1045,27 +1046,27 @@ model Configuracao {
 
 // Integração bancária — Banco Inter (credenciais e certificado criptografados)
 model IntegracaoInter {
-  id            String        @id @default(cuid())
-  empresaId     String        @unique @map("empresa_id")
-  ativo         Boolean       @default(false)
-  ambiente      AmbienteInter @default(SANDBOX)
-  clientId      String?       @map("client_id")
-  clientSecret  String?       @map("client_secret") @db.Text // criptografado
-  contaCorrente String?       @map("conta_corrente")
-  certificado   String?       @db.Text // PEM criptografado
-  chavePrivada  String?       @map("chave_privada") @db.Text // PEM criptografado
-  webhookSecret String?       @map("webhook_secret")
-  pixChave      String?       @map("pix_chave")
+  id               String        @id @default(cuid())
+  empresaId        String        @unique @map("empresa_id")
+  ativo            Boolean       @default(false)
+  ambiente         AmbienteInter @default(SANDBOX)
+  clientId         String?       @map("client_id")
+  clientSecret     String?       @map("client_secret") @db.Text // criptografado
+  contaCorrente    String?       @map("conta_corrente")
+  certificado      String?       @db.Text // PEM criptografado
+  chavePrivada     String?       @map("chave_privada") @db.Text // PEM criptografado
+  webhookSecret    String?       @map("webhook_secret")
+  pixChave         String?       @map("pix_chave")
   /// A conta bancária da empresa em que o boleto cai (cadastro de contas bancárias › Emite boleto)
-  contaBancariaId String?     @unique @map("conta_bancaria_id")
+  contaBancariaId  String?       @unique @map("conta_bancaria_id")
   /// Último aviso de pagamento que o banco mandou (webhook) e o que ele foi ("boleto pago CR-939")
-  ultimoAvisoEm    DateTime?  @map("ultimo_aviso_em")
-  ultimoAvisoTexto String?    @map("ultimo_aviso_texto")
+  ultimoAvisoEm    DateTime?     @map("ultimo_aviso_em")
+  ultimoAvisoTexto String?       @map("ultimo_aviso_texto")
   /// Última falha ao falar com o banco (teste de conexão ou conferência), com a causa; some no próximo sucesso
-  ultimoErro       String?    @map("ultimo_erro") @db.Text
-  ultimoErroEm     DateTime?  @map("ultimo_erro_em")
-  criadoEm      DateTime      @default(now()) @map("criado_em")
-  atualizadoEm  DateTime      @updatedAt @map("atualizado_em")
+  ultimoErro       String?       @map("ultimo_erro") @db.Text
+  ultimoErroEm     DateTime?     @map("ultimo_erro_em")
+  criadoEm         DateTime      @default(now()) @map("criado_em")
+  atualizadoEm     DateTime      @updatedAt @map("atualizado_em")
 
   empresa       Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   contaBancaria ContaBancaria? @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
@@ -1183,60 +1184,60 @@ model Usuario {
   criadoEm        DateTime  @default(now()) @map("criado_em")
   atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
 
-  empresa                Empresa                     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  checklistsDiarios      ChecklistDiario[]
+  empresa                        Empresa                     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  checklistsDiarios              ChecklistDiario[]
   /// R5: as pendências "Orçamento a fazer" que esta pessoa dispensou (com o motivo)
   pendenciasOrcamentoDispensadas OsPendenciaOrcamento[]
-  pausasFeitas           AtividadePausa[]            @relation("PausaPausadoPor")
-  pausasRetomadas        AtividadePausa[]            @relation("PausaRetomadoPor")
-  ordensEmitidas         OrdemServico[]              @relation("UsuarioCriador")
-  ordensResponsavel      OrdemServico[]              @relation("OsResponsavel")
-  osAtrasoJustificado    OrdemServico[]              @relation("OsAtrasoJustificadoPor")
-  osHistorico            OsHistorico[]
-  interacoesCliente      InteracaoCliente[]
-  orcamentosCriados      Orcamento[]                 @relation("OrcamentoCriador")
-  orcamentosVendidos     Orcamento[]                 @relation("OrcamentoVendedor")
-  osVendidas             OrdemServico[]              @relation("OsVendedor")
-  medicoesVendidas       Medicao[]                   @relation("MedicaoVendedor")
-  contratosVendidos      Contrato[]                  @relation("ContratoVendedor")
-  fechamentoLinhas       DesempenhoFechamentoLinha[] @relation("FechamentoLinhaUsuario")
-  comissaoRegras         ComissaoRegra[]             @relation("ComissaoRegraUsuario")
-  comissoes              Comissao[]                  @relation("ComissaoUsuario")
-  comissaoLancamentos    ComissaoLancamento[]        @relation("ComissaoLancamentoUsuario")
-  comissaoTetos          ComissaoTeto[]              @relation("ComissaoTetoUsuario")
-  orcamentoAnexos        OrcamentoAnexo[]            @relation("OrcamentoAnexoAutor")
-  orcamentoEventos       OrcamentoEvento[]           @relation("OrcamentoEventoAutor")
-  contaReceberEventos    ContaReceberEvento[]        @relation("ContaReceberEventoUsuario")
-  recebimentosReceber    ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
-  estornosReceber        ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoEstorno")
-  estornosPagar          PagamentoContaPagar[]       @relation("PagamentoContaPagarEstorno")
-  perdasReceber          ContaReceber[]              @relation("ContaReceberPerdaPor")
-  pedidoCompraEventos    PedidoCompraEvento[]        @relation("PedidoCompraEventoAutor")
-  pedidoCompraVinculos   PedidoCompraVinculo[]       @relation("PedidoCompraVinculoAutor")
-  empresasFiscalEditadas EmpresaFiscal[]             @relation("EmpresaFiscalAutor")
-  pedidosSolicitados     PedidoCompraInterno[]       @relation("PedidoSolicitante")
-  pedidosComprador       PedidoCompraInterno[]       @relation("PedidoComprador")
-  pushSubscriptions      PushSubscription[]
-  contratoHistoricos     ContratoHistoricoStatus[]
-  movimentacoesEstoque   MovimentacaoEstoque[]
-  contagensEstoque       ContagemEstoque[]           @relation("ContagemResponsavel")
-  osMateriaisSeparados   OsMaterial[]                @relation("OsMaterialSeparadoPor")
-  osMateriaisConsumidos  OsMaterial[]                @relation("OsMaterialConsumidoPor")
-  osMateriaisDevolvidos  OsMaterial[]                @relation("OsMaterialDevolvidoPor")
-  notasCompra            NotaCompra[]
-  notasCompraDescartadas NotaCompraDescarte[]
-  pushEnvios             PushEnvio[]
-  modulosAlterados       EmpresaModulo[]             @relation("ModuloAlteradoPor")
-  checklistRespostas     ChecklistResposta[]
-  fotosAtendimento       FotoAtendimento[]
-  servicosAdicionais     ServicoAdicional[]
-  fotosAdicionais        ServicoAdicionalFoto[]
-  syncOperacoes          SyncOperacao[]
+  pausasFeitas                   AtividadePausa[]            @relation("PausaPausadoPor")
+  pausasRetomadas                AtividadePausa[]            @relation("PausaRetomadoPor")
+  ordensEmitidas                 OrdemServico[]              @relation("UsuarioCriador")
+  ordensResponsavel              OrdemServico[]              @relation("OsResponsavel")
+  osAtrasoJustificado            OrdemServico[]              @relation("OsAtrasoJustificadoPor")
+  osHistorico                    OsHistorico[]
+  interacoesCliente              InteracaoCliente[]
+  orcamentosCriados              Orcamento[]                 @relation("OrcamentoCriador")
+  orcamentosVendidos             Orcamento[]                 @relation("OrcamentoVendedor")
+  osVendidas                     OrdemServico[]              @relation("OsVendedor")
+  medicoesVendidas               Medicao[]                   @relation("MedicaoVendedor")
+  contratosVendidos              Contrato[]                  @relation("ContratoVendedor")
+  fechamentoLinhas               DesempenhoFechamentoLinha[] @relation("FechamentoLinhaUsuario")
+  comissaoRegras                 ComissaoRegra[]             @relation("ComissaoRegraUsuario")
+  comissoes                      Comissao[]                  @relation("ComissaoUsuario")
+  comissaoLancamentos            ComissaoLancamento[]        @relation("ComissaoLancamentoUsuario")
+  comissaoTetos                  ComissaoTeto[]              @relation("ComissaoTetoUsuario")
+  orcamentoAnexos                OrcamentoAnexo[]            @relation("OrcamentoAnexoAutor")
+  orcamentoEventos               OrcamentoEvento[]           @relation("OrcamentoEventoAutor")
+  contaReceberEventos            ContaReceberEvento[]        @relation("ContaReceberEventoUsuario")
+  recebimentosReceber            ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
+  estornosReceber                ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoEstorno")
+  estornosPagar                  PagamentoContaPagar[]       @relation("PagamentoContaPagarEstorno")
+  perdasReceber                  ContaReceber[]              @relation("ContaReceberPerdaPor")
+  pedidoCompraEventos            PedidoCompraEvento[]        @relation("PedidoCompraEventoAutor")
+  pedidoCompraVinculos           PedidoCompraVinculo[]       @relation("PedidoCompraVinculoAutor")
+  empresasFiscalEditadas         EmpresaFiscal[]             @relation("EmpresaFiscalAutor")
+  pedidosSolicitados             PedidoCompraInterno[]       @relation("PedidoSolicitante")
+  pedidosComprador               PedidoCompraInterno[]       @relation("PedidoComprador")
+  pushSubscriptions              PushSubscription[]
+  contratoHistoricos             ContratoHistoricoStatus[]
+  movimentacoesEstoque           MovimentacaoEstoque[]
+  contagensEstoque               ContagemEstoque[]           @relation("ContagemResponsavel")
+  osMateriaisSeparados           OsMaterial[]                @relation("OsMaterialSeparadoPor")
+  osMateriaisConsumidos          OsMaterial[]                @relation("OsMaterialConsumidoPor")
+  osMateriaisDevolvidos          OsMaterial[]                @relation("OsMaterialDevolvidoPor")
+  notasCompra                    NotaCompra[]
+  notasCompraDescartadas         NotaCompraDescarte[]
+  pushEnvios                     PushEnvio[]
+  modulosAlterados               EmpresaModulo[]             @relation("ModuloAlteradoPor")
+  checklistRespostas             ChecklistResposta[]
+  fotosAtendimento               FotoAtendimento[]
+  servicosAdicionais             ServicoAdicional[]
+  fotosAdicionais                ServicoAdicionalFoto[]
+  syncOperacoes                  SyncOperacao[]
   /// A13: o que esta pessoa registrou no primeiro acesso guiado do app
-  primeiroAcessoRegistros AppPrimeiroAcessoRegistro[]
-  anexosOs               OsAnexo[]
-  perfilAcessoId         String?                     @map("perfil_acesso_id")
-  perfilAcesso           PerfilAcesso?               @relation(fields: [perfilAcessoId], references: [id])
+  primeiroAcessoRegistros        AppPrimeiroAcessoRegistro[]
+  anexosOs                       OsAnexo[]
+  perfilAcessoId                 String?                     @map("perfil_acesso_id")
+  perfilAcesso                   PerfilAcesso?               @relation(fields: [perfilAcessoId], references: [id])
 
   notasFiscaisEmitidas NotaFiscal[]         @relation("NotaFiscalEmissor")
   notasFiscaisEventos  NotaFiscalEvento[]   @relation("NotaFiscalEventoAutor")
@@ -1286,31 +1287,32 @@ model Usuario {
   whatsappMensagensEnviadas   WhatsappMensagem[] @relation("WhatsappMensagemAutor")
   whatsappLeituras            WhatsappLeitura[]
   /// Convite de acesso por e-mail (link de uso único): os deste login e os que este usuário enviou
-  convitesAcesso         ConviteAcesso[] @relation("ConviteAcessoUsuario")
-  convitesAcessoEnviados ConviteAcesso[] @relation("ConviteAcessoEnviadoPor")
+  convitesAcesso              ConviteAcesso[]    @relation("ConviteAcessoUsuario")
+  convitesAcessoEnviados      ConviteAcesso[]    @relation("ConviteAcessoEnviadoPor")
 
-  whatsappVinculosCriados  WhatsappVinculo[]  @relation("WhatsappVinculoCriadoPor")
-  whatsappModelosCriados   WhatsappModelo[]   @relation("WhatsappModeloCriadoPor")
+  whatsappVinculosCriados WhatsappVinculo[] @relation("WhatsappVinculoCriadoPor")
+  whatsappModelosCriados  WhatsappModelo[]  @relation("WhatsappModeloCriadoPor")
 
   /// Leva 05/12 (R2): links curtos do relatório criados/cancelados e envios feitos por este usuário
-  relatorioLinksCriados    RelatorioLink[]  @relation("RelatorioLinkCriadoPor")
-  relatorioLinksCancelados RelatorioLink[]  @relation("RelatorioLinkCanceladoPor")
-  relatorioEnviosFeitos    RelatorioEnvio[] @relation("RelatorioEnvioEnviadoPor")
+  relatorioLinksCriados        RelatorioLink[]             @relation("RelatorioLinkCriadoPor")
+  relatorioLinksCancelados     RelatorioLink[]             @relation("RelatorioLinkCanceladoPor")
+  relatorioEnviosFeitos        RelatorioEnvio[]            @relation("RelatorioEnvioEnviadoPor")
   /// A24/A30: dados de equipamento alterados em campo por este usuário e os que ele conferiu no escritório
-  alteracoesCampoFeitas    EquipamentoAlteracaoCampo[] @relation("AlteracaoCampoPor")
-  alteracoesCampoDecididas EquipamentoAlteracaoCampo[] @relation("AlteracaoCampoDecididaPor")
+  alteracoesCampoFeitas        EquipamentoAlteracaoCampo[] @relation("AlteracaoCampoPor")
+  alteracoesCampoDecididas     EquipamentoAlteracaoCampo[] @relation("AlteracaoCampoDecididaPor")
   /// Fotos do veículo pelo app: os pedidos "Pedir fotos ao responsável" que este usuário fez
-  pedidosFotosVeiculo      VeiculoPedidoFotos[]        @relation("VeiculoPedidoFotosPor")
+  pedidosFotosVeiculo          VeiculoPedidoFotos[]        @relation("VeiculoPedidoFotosPor")
   /// Licitações, fase 1: os documentos da empresa que esta pessoa renova
-  documentosEmpresaResponsavel DocumentoEmpresa[] @relation("DocumentoEmpresaResponsavel")
+  documentosEmpresaResponsavel DocumentoEmpresa[]          @relation("DocumentoEmpresaResponsavel")
   /// Transferências entre contas: as que esta pessoa lançou e as que excluiu
-  transferenciasCriadas   TransferenciaConta[] @relation("TransferenciaCriadaPor")
-  transferenciasExcluidas TransferenciaConta[] @relation("TransferenciaExcluidaPor")
+  transferenciasCriadas        TransferenciaConta[]        @relation("TransferenciaCriadaPor")
+  transferenciasExcluidas      TransferenciaConta[]        @relation("TransferenciaExcluidaPor")
+  licitacoesResponsavel        Licitacao[]                 @relation("LicitacaoResponsavel")
+  licitacaoDatasResponsavel    LicitacaoData[]             @relation("LicitacaoDataResponsavel")
+
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
   @@map("usuarios")
-  licitacoesResponsavel  Licitacao[]                 @relation("LicitacaoResponsavel")
-  licitacaoDatasResponsavel LicitacaoData[]           @relation("LicitacaoDataResponsavel")
 }
 
 /// Preferência pessoal de tela (larguras e colunas visíveis das tabelas, …), uma linha por
@@ -1418,34 +1420,34 @@ model Tecnico {
   cep            String?
 
   // Admissão digital — o que o eSocial pede e o cadastro não guardava (tudo opcional)
-  pis           String?
-  ctpsNumero    String? @map("ctps_numero")
-  ctpsSerie     String? @map("ctps_serie")
-  ctpsUf        String? @map("ctps_uf")
-  nomeMae       String? @map("nome_mae")
-  nomePai       String? @map("nome_pai")
+  pis              String?
+  ctpsNumero       String? @map("ctps_numero")
+  ctpsSerie        String? @map("ctps_serie")
+  ctpsUf           String? @map("ctps_uf")
+  nomeMae          String? @map("nome_mae")
+  nomePai          String? @map("nome_pai")
   /// SOLTEIRO | CASADO | DIVORCIADO | VIUVO | UNIAO_ESTAVEL
-  estadoCivil   String? @map("estado_civil")
+  estadoCivil      String? @map("estado_civil")
   /// FUNDAMENTAL_INCOMPLETO | FUNDAMENTAL | MEDIO_INCOMPLETO | MEDIO | TECNICO | SUPERIOR_INCOMPLETO | SUPERIOR | POS
-  escolaridade  String?
-  nacionalidade String?
-  naturalidade  String?
+  escolaridade     String?
+  nacionalidade    String?
+  naturalidade     String?
   /// M | F | OUTRO
-  sexo          String?
-  tituloEleitor String? @map("titulo_eleitor")
-  reservista    String?
+  sexo             String?
+  tituloEleitor    String? @map("titulo_eleitor")
+  reservista       String?
   /// Dados bancários da folha
-  banco         String?
-  agencia       String?
-  conta         String?
+  banco            String?
+  agencia          String?
+  conta            String?
   /// CORRENTE | POUPANCA | SALARIO
-  contaTipo     String? @map("conta_tipo")
-  pixChave      String? @map("pix_chave")
+  contaTipo        String? @map("conta_tipo")
+  pixChave         String? @map("pix_chave")
   /// REEMBOLSO — o tipo da chave PIX: CPF | CNPJ | EMAIL | TELEFONE | ALEATORIA (validação em lib/reembolso/pagamento.ts)
-  pixTipo           String? @map("pix_tipo")
+  pixTipo          String? @map("pix_tipo")
   /// REEMBOLSO — o titular da conta/chave (quando não é o próprio colaborador) e o CPF/CNPJ dele
-  titularNome       String? @map("titular_nome")
-  titularDocumento  String? @map("titular_documento")
+  titularNome      String? @map("titular_nome")
+  titularDocumento String? @map("titular_documento")
 
   // Dados profissionais
   cargoId           String?           @map("cargo_id")
@@ -1511,12 +1513,12 @@ model Tecnico {
   folhaLancamentos      FolhaLancamento[]
   posicao               TecnicoPosicao?
 
-  pmocsResponsavel  Pmoc[]                  @relation("PmocResponsavelTecnico")
-  pmocsTecnicoPadrao Pmoc[]                 @relation("PmocTecnicoPadrao")
-  pmocItensTecnico  PmocCronograma[]        @relation("PmocItemTecnico")
-  projetoEtapas     ProjetoEtapa[]          @relation("ProjetoEtapaTecnico")
-  contasPagar       ContaPagar[]
-  recorrenciasPagar ContaPagarRecorrencia[]
+  pmocsResponsavel   Pmoc[]                  @relation("PmocResponsavelTecnico")
+  pmocsTecnicoPadrao Pmoc[]                  @relation("PmocTecnicoPadrao")
+  pmocItensTecnico   PmocCronograma[]        @relation("PmocItemTecnico")
+  projetoEtapas      ProjetoEtapa[]          @relation("ProjetoEtapaTecnico")
+  contasPagar        ContaPagar[]
+  recorrenciasPagar  ContaPagarRecorrencia[]
 
   desempenhoParticipante     DesempenhoParticipante?
   desempenhoPenalidades      DesempenhoPenalidade[]
@@ -1653,7 +1655,7 @@ model Cliente {
   notasFiscais   NotaFiscal[]
   pedidosCliente PedidoCliente[]
 
-  pmocs Pmoc[]
+  pmocs    Pmoc[]
   projetos Projeto[]
 
   /// Anotações 01/12 (D): as ARTs do cliente (o cadastro único)
@@ -1775,22 +1777,22 @@ model InteracaoCliente {
 // ─────────────────────────────────────────────
 
 model Unidade {
-  id           String   @id @default(cuid())
-  empresaId    String   @map("empresa_id")
-  clienteId    String   @map("cliente_id")
-  nome         String
-  principal    Boolean  @default(false)
-  logradouro   String?
-  numero       String?
-  complemento  String?
-  bairro       String?
-  cidade       String?
-  estado       String?
+  id                     String    @id @default(cuid())
+  empresaId              String    @map("empresa_id")
+  clienteId              String    @map("cliente_id")
+  nome                   String
+  principal              Boolean   @default(false)
+  logradouro             String?
+  numero                 String?
+  complemento            String?
+  bairro                 String?
+  cidade                 String?
+  estado                 String?
   /// Código IBGE da cidade (lista "municipios"), gravado ao salvar a partir da cidade e da UF
-  codigoIbge   String?  @map("codigo_ibge") @db.VarChar(7)
-  cep          String?
-  latitude     Float?
-  longitude    Float?
+  codigoIbge             String?   @map("codigo_ibge") @db.VarChar(7)
+  cep                    String?
+  latitude               Float?
+  longitude              Float?
   /// Chegada pelo GPS (segunda rodada, item 5): de onde veio a posição. Vazio = do cadastro (escritório/endereço);
   /// CHEGADA_APP = a primeira chegada confirmada pelo app a esta unidade sem posição (lib/tecnico/chegada-gps)
   posicaoOrigem          String?   @map("posicao_origem")
@@ -1798,31 +1800,31 @@ model Unidade {
   posicaoRegistradaEm    DateTime? @map("posicao_registrada_em")
   posicaoRegistradaPorId String?   @map("posicao_registrada_por_id")
   posicaoPrecisaoM       Float?    @map("posicao_precisao_m")
-  telefone     String?
-  observacoes  String?
+  telefone               String?
+  observacoes            String?
   /// Locais (anotação do Edione, 07/12): CNPJ do local (filial), com a consulta preenchendo razão social, fantasia e
   /// endereço vazio; o nome dado ao local não muda. Tudo opcional.
-  cnpj         String?
-  razaoSocial  String?  @map("razao_social")
-  nomeFantasia String?  @map("nome_fantasia")
+  cnpj                   String?
+  razaoSocial            String?   @map("razao_social")
+  nomeFantasia           String?   @map("nome_fantasia")
   /// O contato do cliente responsável por este local (um dos contatos do cliente); vazio = nenhum
-  contatoResponsavelId String? @map("contato_responsavel_id")
+  contatoResponsavelId   String?   @map("contato_responsavel_id")
   /// Pedido do cliente nesta unidade: NAO | FATURAR | EXECUTAR; nulo = como o cliente (lib/pedido-cliente/regra)
-  exigePedido  String?  @map("exige_pedido")
-  ativo        Boolean  @default(true)
-  criadoEm     DateTime @default(now()) @map("criado_em")
-  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+  exigePedido            String?   @map("exige_pedido")
+  ativo                  Boolean   @default(true)
+  criadoEm               DateTime  @default(now()) @map("criado_em")
+  atualizadoEm           DateTime  @updatedAt @map("atualizado_em")
 
-  empresa       Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  cliente       Cliente           @relation(fields: [clienteId], references: [id])
-  contatoResponsavel ContatoCliente? @relation("UnidadeContatoResponsavel", fields: [contatoResponsavelId], references: [id], onDelete: SetNull)
-  equipamentos  Equipamento[]
-  contratos     ContratoUnidade[]
-  ordensServico OrdemServico[]
-  orcamentos    Orcamento[]
+  empresa            Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  cliente            Cliente           @relation(fields: [clienteId], references: [id])
+  contatoResponsavel ContatoCliente?   @relation("UnidadeContatoResponsavel", fields: [contatoResponsavelId], references: [id], onDelete: SetNull)
+  equipamentos       Equipamento[]
+  contratos          ContratoUnidade[]
+  ordensServico      OrdemServico[]
+  orcamentos         Orcamento[]
 
-  pmocs Pmoc[]
-  projetos Projeto[]
+  pmocs             Pmoc[]
+  projetos          Projeto[]
   /// PMOC PR C (C3): os laudos da qualidade do ar deste local
   laudosQualidadeAr LaudoQualidadeAr[]
 
@@ -2308,7 +2310,7 @@ model TipoEquipamentoCustom {
   ativo     Boolean  @default(true)
   criadoEm  DateTime @default(now()) @map("criado_em")
 
-  empresa          Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  empresa          Empresa                    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   equipamentos     Equipamento[]
   formTypeMappings FormTypeMapping[]
   checklistItens   ChecklistTipoItem[]
@@ -2325,21 +2327,21 @@ model TipoEquipamentoCustom {
 // ─────────────────────────────────────────────
 
 model Servico {
-  id          String   @id @default(cuid())
-  empresaId   String   @map("empresa_id")
+  id                String   @id @default(cuid())
+  empresaId         String   @map("empresa_id")
   /// Código alfanumérico (ex.: "LIMP01"): gerado ao criar pelas 4 primeiras letras do nome + sequencial,
   /// editável; único na empresa (maiúsculas). Chave da planilha e atalho de busca.
-  codigo      String?
-  nome        String
-  descricao   String?
-  unidade     String   @default("un")
-  valorPadrao Decimal? @map("valor_padrao") @db.Decimal(10, 2)
+  codigo            String?
+  nome              String
+  descricao         String?
+  unidade           String   @default("un")
+  valorPadrao       Decimal? @map("valor_padrao") @db.Decimal(10, 2)
   /// COM-1 — categoria do serviço (texto livre, ex.: "Instalação"): usada nas regras de comissão "Sobre: categoria"
-  categoria   String?
+  categoria         String?
   /// ANOTAÇÕES 03/12 (Orçamento): "Disponível para". Nulo = TODOS os clientes (catálogo geral). Preenchido = só os
   /// clientes ligados a ESTA tabela de preço: nos seletores de item (orçamento, OS, contrato, medição) ele não aparece
   /// para cliente sem tabela nem para cliente de outra tabela. Regra pura em lib/precos/catalogo-cliente.
-  tabelaExclusivaId String? @map("tabela_exclusiva_id")
+  tabelaExclusivaId String?  @map("tabela_exclusiva_id")
 
   // Campos fiscais (preenchidos pelo usuário, sem padrão). NFS-e (lib/nfse/servico.ts):
   //   codigoLc116 = servico.codigo ("NN.NN"); codigoMunicipal = servico.codigoTributacao (vazio = o LC 116);
@@ -2382,10 +2384,10 @@ model Servico {
   tabelaItens     TabelaPrecoItem[]
   contratosPadrao Contrato[]         @relation("ContratoServicoPadrao")
 
-  notasFiscaisItens NotaFiscalItem[]
-  osItens           OsItemOrcamento[]
+  notasFiscaisItens    NotaFiscalItem[]
+  osItens              OsItemOrcamento[]
   /// Materiais padrão (E3.2): produto solto ou kit + quantidade (+ override do comportamento). Vazio = como sempre
-  materiais         ServicoMaterial[]
+  materiais            ServicoMaterial[]
   /// Leva campo (item 16): material padrão POR EQUIPAMENTO no app (pode variar pela capacidade). Vazio = o app não sugere
   materiaisEquipamento ServicoMaterialEquipamento[]
 
@@ -2455,34 +2457,34 @@ model Produto {
   ativo              Boolean    @default(true)
   criadoEm           DateTime   @default(now()) @map("criado_em")
 
-  empresa            Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  transferencias     EstoqueTransferencia[]
-  orcamentoItens     OrcamentoProduto[]
-  medicaoItens       MedicaoItem[]
-  pedidoItens        PedidoCompraItem[]
-  tabelaItens        TabelaPrecoItem[]
-  movimentacoes      MovimentacaoEstoque[]
-  notaItens          NotaCompraItem[]
-  deParas            DeParaProdutoFornecedor[]
-  categoriaProduto   CategoriaProduto?         @relation(fields: [categoriaProdutoId], references: [id], onDelete: SetNull)
-  tabelaExclusiva    TabelaPreco?              @relation("ProdutoTabelaExclusiva", fields: [tabelaExclusivaId], references: [id], onDelete: SetNull)
-  kitItens           KitMaterialItem[]
-  servicoMateriais   ServicoMaterial[]
+  empresa                     Empresa                      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  transferencias              EstoqueTransferencia[]
+  orcamentoItens              OrcamentoProduto[]
+  medicaoItens                MedicaoItem[]
+  pedidoItens                 PedidoCompraItem[]
+  tabelaItens                 TabelaPrecoItem[]
+  movimentacoes               MovimentacaoEstoque[]
+  notaItens                   NotaCompraItem[]
+  deParas                     DeParaProdutoFornecedor[]
+  categoriaProduto            CategoriaProduto?            @relation(fields: [categoriaProdutoId], references: [id], onDelete: SetNull)
+  tabelaExclusiva             TabelaPreco?                 @relation("ProdutoTabelaExclusiva", fields: [tabelaExclusivaId], references: [id], onDelete: SetNull)
+  kitItens                    KitMaterialItem[]
+  servicoMateriais            ServicoMaterial[]
   servicoMateriaisEquipamento ServicoMaterialEquipamento[]
-  orcamentoMateriais OrcamentoMaterial[]
-  osItens            OsItemOrcamento[]
-  osMateriais        OsMaterial[]
-  materiaisCampo     AtividadeMaterial[]
-  contagemItens      ContagemEstoqueItem[]
+  orcamentoMateriais          OrcamentoMaterial[]
+  osItens                     OsItemOrcamento[]
+  osMateriais                 OsMaterial[]
+  materiaisCampo              AtividadeMaterial[]
+  contagemItens               ContagemEstoqueItem[]
+  /// O-2: os itens da planilha de custo das obras que puxaram este produto
+  projetoItens                ProjetoItem[]                @relation("ProjetoItemProduto")
+  /// O-2 (PR B): os itens dos modelos de composição das obras com este produto
+  projetoComposicaoItens      ProjetoComposicaoItem[]      @relation("ProjetoComposicaoItemProduto")
 
   @@unique([empresaId, codigo])
   @@index([categoriaProdutoId])
   @@index([tabelaExclusivaId])
   @@map("produtos")
-  /// O-2: os itens da planilha de custo das obras que puxaram este produto
-  projetoItens       ProjetoItem[] @relation("ProjetoItemProduto")
-  /// O-2 (PR B): os itens dos modelos de composição das obras com este produto
-  projetoComposicaoItens ProjetoComposicaoItem[] @relation("ProjetoComposicaoItemProduto")
 }
 
 // ─────────────────────────────────────────────
@@ -2615,55 +2617,55 @@ model MovimentacaoEstoque {
 // ─────────────────────────────────────────────
 
 model TipoOs {
-  id                String   @id @default(cuid())
-  empresaId         String   @map("empresa_id")
-  nome              String
-  descricao         String?
-  cor               String   @default("#3b82f6")
-  ativo             Boolean  @default(true)
+  id                           String   @id @default(cuid())
+  empresaId                    String   @map("empresa_id")
+  nome                         String
+  descricao                    String?
+  cor                          String   @default("#3b82f6")
+  ativo                        Boolean  @default(true)
   /// Trava da conclusão: true (padrão) = a atividade deste tipo só conclui com pelo menos 1
   /// equipamento atendido e completo; false = serviço sem equipamento (visita técnica, vistoria,
   /// orçamento): conclui sem equipamento — os que forem atendidos continuam exigindo o checklist.
-  exigeEquipamento  Boolean  @default(true) @map("exige_equipamento")
+  exigeEquipamento             Boolean  @default(true) @map("exige_equipamento")
   /// Prazo de execução padrão deste tipo, em DIAS contados do dia agendado (0 = o próprio dia).
   /// Preenche o "Prazo para finalizar" da OS sozinho; dá para ajustar à mão. Vazio = sem padrão.
-  prazoExecucaoDias Int?     @map("prazo_execucao_dias")
+  prazoExecucaoDias            Int?     @map("prazo_execucao_dias")
   /// R4 (teste de campo 05/12): o modelo de seções do relatório deste tipo (VISTORIA | HIGIENIZACAO; lib/relatorio-os/
   /// modelos). Vazio = relatório padrão. Escolhido em Configurações › Impressão da OS.
-  modeloRelatorio   String?  @map("modelo_relatorio")
+  modeloRelatorio              String?  @map("modelo_relatorio")
   /// T2 (leva de campo 05/12): as abas do equipamento no app — ANTES_DEPOIS (Antes / Checklist / Depois, o de sempre)
   /// ou FOTOS (Fotos / Checklist, vistoria). Texto validado em lib/os/perfil-tipo-os.ts (não é enum).
-  etapasEquipamento String   @default("ANTES_DEPOIS") @map("etapas_equipamento")
+  etapasEquipamento            String   @default("ANTES_DEPOIS") @map("etapas_equipamento")
   /// T2: a aba Materiais da OS no app (a vistoria desliga)
-  abaMateriais      Boolean  @default(true) @map("aba_materiais")
+  abaMateriais                 Boolean  @default(true) @map("aba_materiais")
   /// T2: sem modelo de checklist próprio, usa o checklist GERAL do tipo de equipamento (true, o de sempre); false = sem checklist
-  checklistGeral    Boolean  @default(true) @map("checklist_geral")
+  checklistGeral               Boolean  @default(true) @map("checklist_geral")
   /// A17: o passo "Materiais" do Concluir no app — OBRIGATORIO (sem material confirmado nem "Não usei material", não
   /// conclui), OPCIONAL (mostra sem travar) ou NAO_USA (não mostra). Texto validado em lib/tecnico/materiais-concluir.ts.
   /// Tipo novo: OBRIGATORIO com a aba Materiais, NAO_USA sem ela. Vazio (só antes do SQL de preenchimento) = OPCIONAL
-  materiaisAoConcluir String? @map("materiais_ao_concluir")
+  materiaisAoConcluir          String?  @map("materiais_ao_concluir")
   /// R5 (teste de campo 05/12): "Ao concluir, pedir orçamento". Vazio = o padrão do tipo: pede quando o tipo
   /// NÃO exige equipamento (o serviço sem equipamento: vistoria, visita técnica, orçamento); true/false = escolha
   /// da empresa. A regra é lib/orcamentos/pendencia › pedeOrcamento (nenhum dado antigo foi alterado).
-  pedirOrcamento    Boolean? @map("pedir_orcamento")
+  pedirOrcamento               Boolean? @map("pedir_orcamento")
   /// Item 4 (2ª rodada do app): "Acompanhado por" no Concluir do app — SUGERIDO (já vem com quem acompanhou a última
   /// visita na unidade, senão o contato do cliente; o técnico confirma num toque), EM_BRANCO (vem vazio) ou NAO_USA
   /// (não aparece). Texto validado em lib/tecnico/acompanhante.ts (não é enum)
-  acompanhanteAoConcluir String  @default("SUGERIDO") @map("acompanhante_ao_concluir")
+  acompanhanteAoConcluir       String   @default("SUGERIDO") @map("acompanhante_ao_concluir")
   /// Item 4: no Concluir do app, "Precisa de orçamento" já vem marcado quando algum equipamento ficou em Atenção ou
   /// Parado (o técnico pode desmarcar). false = vem desmarcado, como antes
-  orcamentoPelaSituacao  Boolean @default(true) @map("orcamento_pela_situacao")
+  orcamentoPelaSituacao        Boolean  @default(true) @map("orcamento_pela_situacao")
   /// Relatório ao cliente (revisão do REL-4453): o limite de fotos POR EQUIPAMENTO no relatório da atividade deste tipo
   /// (Configurações › Impressão da OS). Vazio = todas (o padrão). Com limite, a divisão justa leva antes e depois
   /// (lib/relatorio-os/fotos › limitarFotosPorEquipamento)
-  relatorioFotosPorEquipamento Int? @map("relatorio_fotos_por_equipamento")
+  relatorioFotosPorEquipamento Int?     @map("relatorio_fotos_por_equipamento")
   /// Item 16 (2ª rodada do app): FOTOS MÍNIMAS POR EQUIPAMENTO no app do técnico — quantas fotos de antes e de depois
   /// cada equipamento atendido precisa (padrão de fábrica 1 e 1; 0 desliga). Abaixo do mínimo o equipamento não conta
   /// como concluído e o Próximo/Concluir avisam; "Concluir mesmo assim" é de quem tem OS › Concluir sem as fotos
   /// mínimas (fica no histórico). Só vale para tipo com antes e depois (a vistoria não tem). lib/tecnico/fotos-minimas.ts
-  fotosAntesMinimo  Int      @default(1) @map("fotos_antes_minimo")
-  fotosDepoisMinimo Int      @default(1) @map("fotos_depois_minimo")
-  criadoEm          DateTime @default(now()) @map("criado_em")
+  fotosAntesMinimo             Int      @default(1) @map("fotos_antes_minimo")
+  fotosDepoisMinimo            Int      @default(1) @map("fotos_depois_minimo")
+  criadoEm                     DateTime @default(now()) @map("criado_em")
 
   empresa                  Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   formularios              FormularioTemplate[]
@@ -2674,7 +2676,7 @@ model TipoOs {
   contratosRecorrencia     Contrato[]           @relation("ContratoTipoOsRecorrencia")
   colaboradoresCompetentes Tecnico[]            @relation("ColaboradorCompetencias")
 
-  pmocCronogramas PmocCronograma[]
+  pmocCronogramas     PmocCronograma[]
   projetoEtapas       ProjetoEtapa[]       @relation("ProjetoEtapaTipoOs")
   projetoModeloEtapas ProjetoModeloEtapa[] @relation("ProjetoModeloEtapaTipoOs")
 
@@ -2772,7 +2774,7 @@ model OrdemServico {
   /// QA-24: o nome de quem pediu (o contato logado ou o nome digitado na página do QR). O criadoPor continua sendo o
   /// usuário dono técnico do registro; a tela mostra "Aberta por Ana (QR Code)".
   solicitanteNome          String?            @map("solicitante_nome")
-  periodoRecorrencia      String?            @map("periodo_recorrencia")
+  periodoRecorrencia       String?            @map("periodo_recorrencia")
   chamadoNumero            String?            @map("chamado_numero")
   contatoOrigemId          String?            @map("contato_origem_id")
   equipamentoId            String?            @map("equipamento_id")
@@ -2864,13 +2866,13 @@ model OrdemServico {
 
   pmocExecucoes             PmocExecucao[]
   /// Ocorrências do PMOC detectadas nesta OS / que geraram esta OS corretiva
-  pmocOcorrencias           PmocOcorrencia[]  @relation("PmocOcorrenciaOs")
-  pmocOcorrenciasCorretivas PmocOcorrencia[]  @relation("PmocOcorrenciaOsCorretiva")
+  pmocOcorrencias           PmocOcorrencia[]      @relation("PmocOcorrenciaOs")
+  pmocOcorrenciasCorretivas PmocOcorrencia[]      @relation("PmocOcorrenciaOsCorretiva")
   /// A34: as ocorrências em "Resolvida? Confirmar" por uma visita desta OS
-  ocorrenciasAConfirmar     PmocOcorrencia[]  @relation("OcorrenciaConfirmarOs")
+  ocorrenciasAConfirmar     PmocOcorrencia[]      @relation("OcorrenciaConfirmarOs")
   /// COM-2: as comissões do técnico nascidas desta OS e as revisões em que ela é o retorno
-  comissoesExecutor         Comissao[]        @relation("ComissaoOs")
-  comissaoRevisoesRetorno   ComissaoRevisao[] @relation("ComissaoRevisaoOsRetorno")
+  comissoesExecutor         Comissao[]            @relation("ComissaoOs")
+  comissaoRevisoesRetorno   ComissaoRevisao[]     @relation("ComissaoRevisaoOsRetorno")
   /// Aceite do cliente na conclusão (uma linha por OS). Ver OsAceite.
   aceite                    OsAceite?
   /// Projetos (O-1, PR B): a obra e a etapa desta OS (uma OS está em uma obra só)
@@ -2878,22 +2880,23 @@ model OrdemServico {
   /// R5 (teste de campo 05/12): a pendência "Orçamento a fazer" desta OS (uma por OS) e os orçamentos que nasceram
   /// dela (a vistoria). Não é o vínculo de `orcamentos` (o orçamento que esta OS executa)
   pendenciaOrcamento        OsPendenciaOrcamento?
-  orcamentosNascidos        Orcamento[]       @relation("OrcamentoOsOrigem")
+  orcamentosNascidos        Orcamento[]           @relation("OrcamentoOsOrigem")
 
   /// Desempenho: itens da lista "a revisar" ligados a esta OS (o serviço avaliado / a OS corretiva do retorno)
   desempenhoPenalidades DesempenhoPenalidade[] @relation("DesempenhoPenalidadeOs")
   desempenhoRetornos    DesempenhoPenalidade[] @relation("DesempenhoPenalidadeOsRetorno")
 
-  whatsappVinculos         WhatsappVinculo[]
+  whatsappVinculos      WhatsappVinculo[]
   /// Leva 05/12 (R2): os envios do relatório ao cliente
-  relatorioEnvios          RelatorioEnvio[]
+  relatorioEnvios       RelatorioEnvio[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados com o que foi apagado (recuperável até concluir a OS)
-  equipamentosRemovidos    OsEquipamentoRemovido[]
+  equipamentosRemovidos OsEquipamentoRemovido[]
   /// A24/A30: dados de equipamento alterados em campo nesta OS
-  alteracoesCampo          EquipamentoAlteracaoCampo[]
+  alteracoesCampo       EquipamentoAlteracaoCampo[]
   /// Retorno programado: os combinados ao concluir esta OS e o que esta OS atendeu (Cliente confirmou)
-  retornosCombinados       RetornoProgramado[] @relation("RetornoOsOrigem")
-  retornosAtendidos        RetornoProgramado[] @relation("RetornoOsGerada")
+  retornosCombinados    RetornoProgramado[]         @relation("RetornoOsOrigem")
+  retornosAtendidos     RetornoProgramado[]         @relation("RetornoOsGerada")
+
   @@unique([numero, empresaId])
   @@index([empresaId, status])
   @@index([empresaId, criadoEm])
@@ -2922,130 +2925,130 @@ enum StatusAtividade {
 }
 
 model AtividadeOs {
-  id             String          @id @default(cuid())
-  empresaId      String          @map("empresa_id")
-  ordemServicoId String          @map("ordem_servico_id")
-  tipoOsId       String?         @map("tipo_os_id")
+  id                     String          @id @default(cuid())
+  empresaId              String          @map("empresa_id")
+  ordemServicoId         String          @map("ordem_servico_id")
+  tipoOsId               String?         @map("tipo_os_id")
   /// Técnico RESPONSÁVEL (líder da equipe ou o 1º escolhido). Os demais ficam em `tecnicosEquipe`.
-  tecnicoId      String?         @map("tecnico_id")
+  tecnicoId              String?         @map("tecnico_id")
   /// Equipe usada para preencher os técnicos (opcional; só registro)
-  equipeId       String?         @map("equipe_id")
+  equipeId               String?         @map("equipe_id")
   /// Veículo usado NESTA atividade (puxado da equipe/colaborador, editável; não altera o vínculo padrão)
-  veiculoId      String?         @map("veiculo_id")
-  titulo         String
-  status         StatusAtividade @default(AGENDADA)
-  dataAgendada   DateTime?       @map("data_agendada")
+  veiculoId              String?         @map("veiculo_id")
+  titulo                 String
+  status                 StatusAtividade @default(AGENDADA)
+  dataAgendada           DateTime?       @map("data_agendada")
   /// SEM HORÁRIO: a visita tem só o DIA. Os geradores (cronograma do PMOC, OS da obra, visitas novas
   /// copiadas de uma sem horário) gravam o meio-dia de Brasília só para ter um instante; com isto
   /// ligado, a tela mostra "sem horário" em vez de "12:00". Quem escolhe uma hora (gaveta do
   /// calendário, painel de Atividades) desliga. Nunca se grava hora inventada (lib/calendario/grid.ts).
-  semHorario     Boolean         @default(false) @map("sem_horario")
+  semHorario             Boolean         @default(false) @map("sem_horario")
   /// Prazo próprio da atividade (DIA civil, sem hora): atrasa quando o dia de hoje em Brasília
   /// passa dele com a atividade ainda aberta (lib/os/prazos.ts).
-  prazo          DateTime?       @map("prazo") @db.Date
+  prazo                  DateTime?       @map("prazo") @db.Date
   /// Quando a atividade foi concluída (o toque do técnico; reabrir limpa). Alimenta o Desempenho:
   /// "no prazo" = concluída até o fim do dia do prazo ou, sem prazo, do dia agendado. Atividades
   /// concluídas antes desta coluna existir ficam sem data (sem medição, nunca zero).
-  concluidaEm    DateTime?       @map("concluida_em")
+  concluidaEm            DateTime?       @map("concluida_em")
   /// Quando a atividade COMEÇOU (a 1ª gravação no app, pela hora do toque; reabrir recomeça). Mede a atividade
   /// esquecida em andamento (aviso ao técnico e ao gestor). Antes desta coluna: vazio — vale a hora agendada.
-  iniciadaEm     DateTime?       @map("iniciada_em")
-  duracaoMin     Int?            @map("duracao_min")
-  observacao     String?
-  resumo         String?         @db.Text
+  iniciadaEm             DateTime?       @map("iniciada_em")
+  duracaoMin             Int?            @map("duracao_min")
+  observacao             String?
+  resumo                 String?         @db.Text
   /// R4 (teste de campo 05/12): quem acompanhou o serviço no local (nome e função). O app grava; o escritório
   /// preenche ou corrige na OS (aba Relatórios). Sai no relatório da atividade.
-  acompanhanteNome       String? @map("acompanhante_nome")
-  acompanhanteFuncao     String? @map("acompanhante_funcao")
+  acompanhanteNome       String?         @map("acompanhante_nome")
+  acompanhanteFuncao     String?         @map("acompanhante_funcao")
   /// R4: a conclusão e o próximo passo do relatório, texto do ESCRITÓRIO ("orçamento será enviado até 20/12")
-  relatorioConclusao     String? @map("relatorio_conclusao") @db.Text
-  relatorioProximoPasso  String? @map("relatorio_proximo_passo") @db.Text
+  relatorioConclusao     String?         @map("relatorio_conclusao") @db.Text
+  relatorioProximoPasso  String?         @map("relatorio_proximo_passo") @db.Text
   /// R4: relatório de higienização: o produto usado (fabricante e registro) e o método. Vazio = o padrão da empresa
   /// (Configurações › Impressão da OS)
-  higienizacaoProduto    String? @map("higienizacao_produto")
-  higienizacaoFabricante String? @map("higienizacao_fabricante")
-  higienizacaoRegistro   String? @map("higienizacao_registro")
-  higienizacaoMetodo     String? @map("higienizacao_metodo") @db.Text
+  higienizacaoProduto    String?         @map("higienizacao_produto")
+  higienizacaoFabricante String?         @map("higienizacao_fabricante")
+  higienizacaoRegistro   String?         @map("higienizacao_registro")
+  higienizacaoMetodo     String?         @map("higienizacao_metodo") @db.Text
   /// R4: o texto do técnico CORRIGIDO pelo escritório no "Conferir e enviar". Vazio = vale o original
   /// (`observacao`, que nunca é alterado). Quem corrigiu (nome) e quando
-  relatorioTexto         String?   @map("relatorio_texto") @db.Text
-  relatorioTextoPor      String?   @map("relatorio_texto_por")
-  relatorioTextoEm       DateTime? @map("relatorio_texto_em")
+  relatorioTexto         String?         @map("relatorio_texto") @db.Text
+  relatorioTextoPor      String?         @map("relatorio_texto_por")
+  relatorioTextoEm       DateTime?       @map("relatorio_texto_em")
   /// Esta atividade é uma VISITA do plano de visitas da OS (vazio = atividade comum)
-  planoVisitasId String?         @map("plano_visitas_id")
+  planoVisitasId         String?         @map("plano_visitas_id")
   /// R5 (teste de campo 05/12): o técnico marcou "Precisa de orçamento" no app (o botão é da sessão do App). Com
   /// isto ligado nasce a pendência "Orçamento a fazer" da OS (lib/orcamentos/pendencia-server); o texto é o que
   /// ele escreveu sobre o que orçar; `precisaOrcamentoEm`, quando marcou.
-  precisaOrcamento    Boolean   @default(false) @map("precisa_orcamento")
-  precisaOrcamentoObs String?   @map("precisa_orcamento_obs") @db.Text
-  precisaOrcamentoEm  DateTime? @map("precisa_orcamento_em")
+  precisaOrcamento       Boolean         @default(false) @map("precisa_orcamento")
+  precisaOrcamentoObs    String?         @map("precisa_orcamento_obs") @db.Text
+  precisaOrcamentoEm     DateTime?       @map("precisa_orcamento_em")
   /// A17 (materiais no Concluir): o técnico tocou "Não usei material" no app — quem (usuário) e quando. Vazio = não
   /// marcou. Lançar material na atividade desmarca. Regra: lib/tecnico/materiais-concluir.ts
-  semMaterialPorId    String?   @map("sem_material_por_id")
-  semMaterialEm       DateTime? @map("sem_material_em")
+  semMaterialPorId       String?         @map("sem_material_por_id")
+  semMaterialEm          DateTime?       @map("sem_material_em")
   /// A26 (continuidade entre equipes): o "Recado para a próxima equipe" (texto interno, não sai no relatório), quem
   /// escreveu (usuário) e quando. O app grava ao concluir; o escritório corrige na OS
-  recadoProxima       String?   @map("recado_proxima") @db.Text
-  recadoProximaPorId  String?   @map("recado_proxima_por_id")
-  recadoProximaEm     DateTime? @map("recado_proxima_em")
+  recadoProxima          String?         @map("recado_proxima") @db.Text
+  recadoProximaPorId     String?         @map("recado_proxima_por_id")
+  recadoProximaEm        DateTime?       @map("recado_proxima_em")
   /// A26: a atividade de que esta é a continuação (a nova atividade já traz o resumo e o recado dela). Vazio = sem ligação
-  atividadeAnteriorId String?   @map("atividade_anterior_id")
+  atividadeAnteriorId    String?         @map("atividade_anterior_id")
   /// A9 (dupla e equipes): quando e por quem (usuário) o app informou quem estava na atividade ("Quem está com você
   /// hoje?"). Vazio = não informado: todos os técnicos da atividade contam. Os presentes ficam em `presentes`
-  presentesEm         DateTime? @map("presentes_em")
-  presentesPorId      String?   @map("presentes_por_id")
+  presentesEm            DateTime?       @map("presentes_em")
+  presentesPorId         String?         @map("presentes_por_id")
   /// Segredo do link público do relatório desta atividade (/relatorio/atividade/<id>?t=<token>):
   /// 32 bytes aleatórios em base64url (43 caracteres). O banco gera ao criar a atividade (SQL
   /// 2026-10-20_relatorio_atividade_token); "Gerar novo link" troca e o link antigo para de abrir.
-  tokenRelatorio String          @unique @default(dbgenerated("rtrim(translate(encode(sha256(convert_to((((gen_random_uuid())::text || (gen_random_uuid())::text) || (gen_random_uuid())::text), 'UTF8'::name)), 'base64'::text), '+/'::text, '-_'::text), '='::text)")) @map("token_relatorio")
-  criadoEm       DateTime        @default(now()) @map("criado_em")
-  atualizadoEm   DateTime        @updatedAt @map("atualizado_em")
+  tokenRelatorio         String          @unique @default(dbgenerated("rtrim(translate(encode(sha256(convert_to((((gen_random_uuid())::text || (gen_random_uuid())::text) || (gen_random_uuid())::text), 'UTF8'::name)), 'base64'::text), '+/'::text, '-_'::text), '='::text)")) @map("token_relatorio")
+  criadoEm               DateTime        @default(now()) @map("criado_em")
+  atualizadoEm           DateTime        @updatedAt @map("atualizado_em")
 
-  ordemServico         OrdemServico                    @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
-  tipoOs               TipoOs?                         @relation(fields: [tipoOsId], references: [id])
-  tecnico              Tecnico?                        @relation(fields: [tecnicoId], references: [id])
-  equipe               Equipe?                         @relation(fields: [equipeId], references: [id], onDelete: SetNull)
-  veiculo              Veiculo?                        @relation(fields: [veiculoId], references: [id], onDelete: SetNull)
-  planoVisitas         OsPlanoVisitas?                 @relation(fields: [planoVisitasId], references: [id], onDelete: SetNull)
+  ordemServico          OrdemServico                    @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+  tipoOs                TipoOs?                         @relation(fields: [tipoOsId], references: [id])
+  tecnico               Tecnico?                        @relation(fields: [tecnicoId], references: [id])
+  equipe                Equipe?                         @relation(fields: [equipeId], references: [id], onDelete: SetNull)
+  veiculo               Veiculo?                        @relation(fields: [veiculoId], references: [id], onDelete: SetNull)
+  planoVisitas          OsPlanoVisitas?                 @relation(fields: [planoVisitasId], references: [id], onDelete: SetNull)
   /// A26: a anterior (de que esta é a continuação) e as que continuaram esta
-  atividadeAnterior    AtividadeOs?                    @relation("AtividadeContinuacao", fields: [atividadeAnteriorId], references: [id], onDelete: SetNull)
-  continuacoes         AtividadeOs[]                   @relation("AtividadeContinuacao")
-  tecnicosEquipe       AtividadeTecnico[]
+  atividadeAnterior     AtividadeOs?                    @relation("AtividadeContinuacao", fields: [atividadeAnteriorId], references: [id], onDelete: SetNull)
+  continuacoes          AtividadeOs[]                   @relation("AtividadeContinuacao")
+  tecnicosEquipe        AtividadeTecnico[]
   /// A9: todas as equipes escolhidas (a 1ª fica também em `equipeId`)
-  equipes              AtividadeEquipe[]
+  equipes               AtividadeEquipe[]
   /// A9: quem estava na atividade, informado pelo app (vale só com `presentesEm`)
-  presentes            AtividadePresente[]
-  respostas            AtividadeResposta[]
-  relatorios           RelatorioOs[]
-  equipamentos         AtividadeEquipamento[]
-  respostasEquipamento RespostaFormularioEquipamento[]
-  checklistRespostas   ChecklistResposta[]
+  presentes             AtividadePresente[]
+  respostas             AtividadeResposta[]
+  relatorios            RelatorioOs[]
+  equipamentos          AtividadeEquipamento[]
+  respostasEquipamento  RespostaFormularioEquipamento[]
+  checklistRespostas    ChecklistResposta[]
   /// D10: o modelo de checklist de cada tipo de equipamento, congelado quando a atividade começou
-  checklistModelos     AtividadeChecklistModelo[]
-  fotosAtendimento     FotoAtendimento[]
-  servicosAdicionais   ServicoAdicional[]
-  anexosOs             OsAnexo[]
-  avisosCliente        AtividadeAviso[]
+  checklistModelos      AtividadeChecklistModelo[]
+  fotosAtendimento      FotoAtendimento[]
+  servicosAdicionais    ServicoAdicional[]
+  anexosOs              OsAnexo[]
+  avisosCliente         AtividadeAviso[]
   /// Pausas / impedimentos (app do técnico): a aberta (fim nulo) deixa a atividade "Pausada"
-  pausas               AtividadePausa[]
+  pausas                AtividadePausa[]
   /// Materiais usados em campo nesta atividade (app do técnico)
-  materiaisCampo       AtividadeMaterial[]
+  materiaisCampo        AtividadeMaterial[]
   /// Comentários feitos nesta atividade (técnico pelo app)
-  comentarios          OsComentario[]
-  despesasCampo        DespesaCampo[]
+  comentarios           OsComentario[]
+  despesasCampo         DespesaCampo[]
   /// Projetos (O-3): o custo por hora de cada pessoa congelado na conclusão (OS de obra)
-  apontamentosObra     ProjetoApontamento[]
+  apontamentosObra      ProjetoApontamento[]
   /// Ocorrências do PMOC detectadas nesta atividade
-  pmocOcorrencias      PmocOcorrencia[]
+  pmocOcorrencias       PmocOcorrencia[]
   /// Aceites do cliente colhidos no local nesta atividade
-  aceitesColhidos      OsAceite[]
+  aceitesColhidos       OsAceite[]
   /// Leva 05/12 (R2): os links curtos (/r/<codigo>) e os envios do relatório desta atividade
-  relatorioLinks       RelatorioLink[]
-  relatorioEnvios      RelatorioEnvio[]
+  relatorioLinks        RelatorioLink[]
+  relatorioEnvios       RelatorioEnvio[]
   /// R1 (teste de campo 05/12): o PDF do relatório desta atividade guardado no armazenamento
-  relatorioPdf         RelatorioPdf?
+  relatorioPdf          RelatorioPdf?
   /// R5: a pendência "Orçamento a fazer" que esta atividade pediu ("Precisa de orçamento" do técnico)
-  pendenciasOrcamento  OsPendenciaOrcamento[]
+  pendenciasOrcamento   OsPendenciaOrcamento[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados desta atividade com o que foi apagado (recuperável)
   equipamentosRemovidos OsEquipamentoRemovido[]
 
@@ -3143,24 +3146,24 @@ model OsAceite {
 /// com o aviso ao cliente. Um por atividade, por evento e por DIA (dois toques não avisam duas vezes;
 /// a atividade que continua em outro dia pode avisar de novo).
 model AtividadeAviso {
-  id           String    @id @default(cuid())
-  empresaId    String    @map("empresa_id")
-  atividadeId  String    @map("atividade_id")
+  id               String    @id @default(cuid())
+  empresaId        String    @map("empresa_id")
+  atividadeId      String    @map("atividade_id")
   /// A_CAMINHO | CHEGOU
-  evento       String
+  evento           String
   /// Dia civil (Brasília) do toque
-  dia          DateTime  @db.Date
+  dia              DateTime  @db.Date
   /// Horário do toque no aparelho (com ou sem sinal)
-  registradoEm DateTime  @map("registrado_em")
-  usuarioId    String    @map("usuario_id")
+  registradoEm     DateTime  @map("registrado_em")
+  usuarioId        String    @map("usuario_id")
   /// PENDENTE | ENVIADO | ATRASADO | SEM_DESTINO | INDISPONIVEL (lib/tecnico/aviso-cliente.ts)
-  avisoStatus  String    @default("PENDENTE") @map("aviso_status")
+  avisoStatus      String    @default("PENDENTE") @map("aviso_status")
   /// Por que o aviso não saiu (para o escritório)
-  avisoDetalhe String?   @map("aviso_detalhe")
+  avisoDetalhe     String?   @map("aviso_detalhe")
   /// E-mail que recebeu o aviso
-  avisoPara    String?   @map("aviso_para")
-  avisoEm      DateTime? @map("aviso_em")
-  criadoEm     DateTime  @default(now()) @map("criado_em")
+  avisoPara        String?   @map("aviso_para")
+  avisoEm          DateTime? @map("aviso_em")
+  criadoEm         DateTime  @default(now()) @map("criado_em")
   /// O aviso do "Cheguei" não saiu e o escritório marcou "Ciente" na OS (lib/os/aviso-chegada): sai da OS e das Pendências
   avisoCienteEm    DateTime? @map("aviso_ciente_em")
   avisoCientePorId String?   @map("aviso_ciente_por_id")
@@ -3296,32 +3299,32 @@ model FormTypeMapping {
 // ─────────────────────────────────────────────
 
 model AtividadeEquipamento {
-  id            String    @id @default(cuid())
-  atividadeId   String    @map("atividade_id")
-  equipamentoId String    @map("equipamento_id")
-  feito         Boolean   @default(false)
-  feitoEm       DateTime? @map("feito_em")
-  feitoPorId    String?   @map("feito_por_id")
+  id                    String    @id @default(cuid())
+  atividadeId           String    @map("atividade_id")
+  equipamentoId         String    @map("equipamento_id")
+  feito                 Boolean   @default(false)
+  feitoEm               DateTime? @map("feito_em")
+  feitoPorId            String?   @map("feito_por_id")
   /// Observação do técnico sobre ESTE equipamento nesta atividade (sai no relatório e no histórico)
-  observacao    String?   @db.Text
+  observacao            String?   @db.Text
   /// R4 (teste de campo 05/12): a situação do equipamento ao fim do atendimento: FUNCIONANDO | COM_RESTRICAO |
   /// PARADO (texto, sem enum; vazio = não informada; lib/relatorio-os/situacao). O app grava; o escritório corrige.
-  situacao      String?
+  situacao              String?
   /// R4: o que o equipamento precisa ("troca do capacitor"), texto curto. Sai na tabela do resumo do relatório
-  necessidade   String?   @db.Text
+  necessidade           String?   @db.Text
   /// Item 9 (A33): o "O que está acontecendo" da situação em ÁUDIO (data URL, como o áudio do checklist), quando o
   /// técnico não pôde digitar nem ditar. Vazio = sem áudio (o texto fica em `necessidade`)
-  situacaoAudioUrl String? @map("situacao_audio_url") @db.Text
-  criadoEm      DateTime  @default(now()) @map("criado_em")
+  situacaoAudioUrl      String?   @map("situacao_audio_url") @db.Text
+  criadoEm              DateTime  @default(now()) @map("criado_em")
   /// T5 (leva de campo 05/12): o USUÁRIO que vinculou pelo app (lista da unidade, QR, cadastro em campo). Vazio = previsto
   /// na OS (escritório, contrato, PMOC) ou vínculo de antes desta coluna: o app não desvincula, só "não atendido"
-  vinculadoEmCampoPorId String? @map("vinculado_em_campo_por_id")
+  vinculadoEmCampoPorId String?   @map("vinculado_em_campo_por_id")
   /// A1: o toque "Iniciar limpeza" no app (o horário do aparelho; o primeiro vale). Dali em diante a câmera do
   /// equipamento manda as fotos para DEPOIS (lib/tecnico/camera-antes-depois). Vazio = não tocado
-  limpezaIniciadaEm DateTime? @map("limpeza_iniciada_em")
+  limpezaIniciadaEm     DateTime? @map("limpeza_iniciada_em")
   /// A26: "Atender de novo (refazer)": o equipamento já atendido em outra atividade da mesma OS entra de novo nesta, de
   /// propósito, e conta de novo (relatório e comissão). Sem isto, cada equipamento conta para uma atividade só
-  refazer       Boolean   @default(false)
+  refazer               Boolean   @default(false)
 
   atividade   AtividadeOs @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
   equipamento Equipamento @relation(fields: [equipamentoId], references: [id], onDelete: Cascade)
@@ -3559,38 +3562,38 @@ model ChecklistResposta {
 /// Foto de um equipamento atendido numa atividade — geral (itemId nulo) ou de um item do checklist.
 /// Cada equipamento tem as SUAS fotos (nada é replicado entre equipamentos).
 model FotoAtendimento {
-  id            String       @id @default(cuid())
-  empresaId     String       @map("empresa_id")
-  atividadeId   String       @map("atividade_id")
-  equipamentoId String       @map("equipamento_id")
-  itemId        String?      @map("item_id")
+  id              String       @id @default(cuid())
+  empresaId       String       @map("empresa_id")
+  atividadeId     String       @map("atividade_id")
+  equipamentoId   String       @map("equipamento_id")
+  itemId          String?      @map("item_id")
   /// Imagem em data URL (base64), tipo conferido pelo conteúdo no upload. Com `chaveArquivo`, fica VAZIA ('') e a
   /// foto mora no armazenamento: leia sempre por lib/arquivos/foto-atendimento
-  url           String       @db.Text
+  url             String       @db.Text
   /// Antes / depois do serviço (fotos do equipamento); nulo = foto do item ou geral
-  momento       MomentoFoto?
+  momento         MomentoFoto?
   /// Legenda escrita por alguém (aba Relatórios da OS); nula = a do sistema (lib/os/galeria › legendaExecucao)
-  legenda       String?
+  legenda         String?
   /// Id gerado no aparelho (app offline): reenviar a mesma foto não duplica
-  clientId      String?      @unique @map("client_id")
-  criadoPorId   String?      @map("criado_por_id")
-  criadoEm      DateTime     @default(now()) @map("criado_em")
+  clientId        String?      @unique @map("client_id")
+  criadoPorId     String?      @map("criado_por_id")
+  criadoEm        DateTime     @default(now()) @map("criado_em")
   /// R1 (teste de campo 05/12): a foto no armazenamento de arquivos (privado). Com chave, `url` fica vazia; sem
   /// chave, a foto continua em `url` (como antes)
-  chaveArquivo    String?    @map("chave_arquivo")
+  chaveArquivo    String?      @map("chave_arquivo")
   /// A miniatura no armazenamento (página do relatório, listas). Nula: gerada na hora a partir da foto
-  chaveMiniatura  String?    @map("chave_miniatura")
+  chaveMiniatura  String?      @map("chave_miniatura")
   /// sha256 (hex) da foto gravada no armazenamento — conferido ao gravar
   sha256          String?
   /// Bytes da foto (linhas novas, no banco ou no armazenamento; nula nas antigas até a migração)
   tamanho         Int?
   /// O armazenamento falhou (ou estava desligado) e a foto ficou no banco: migrar depois
-  arquivoPendente Boolean    @default(false) @map("arquivo_pendente")
+  arquivoPendente Boolean      @default(false) @map("arquivo_pendente")
   /// Relatório ao cliente: false = o escritório tirou a foto do relatório (aba Relatórios & Anexos). Vazio = entra
-  noRelatorio     Boolean?   @map("no_relatorio")
+  noRelatorio     Boolean?     @map("no_relatorio")
   /// Item 9 (A33): a "Foto do problema" da situação (Atenção/Parado), tirada no app; sem item e sem antes/depois. As
   /// que já existem ficam false (o relatório continua mostrando-as como "Foto do equipamento")
-  problema        Boolean    @default(false)
+  problema        Boolean      @default(false)
 
   empresa     Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   atividade   AtividadeOs        @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
@@ -3638,18 +3641,18 @@ model ServicoAdicional {
 }
 
 model ServicoAdicionalFoto {
-  id          String   @id @default(cuid())
-  empresaId   String   @map("empresa_id")
-  servicoId   String   @map("servico_id")
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  servicoId       String   @map("servico_id")
   /// Imagem em data URL (base64), tipo conferido pelo conteúdo no upload. Com `chaveArquivo`, fica VAZIA ('')
-  url         String   @db.Text
+  url             String   @db.Text
   /// Legenda escrita por alguém (aba Relatórios da OS); nula = a do sistema (lib/os/galeria › legendaAdicional)
-  legenda     String?
-  clientId    String?  @unique @map("client_id")
-  criadoPorId String?  @map("criado_por_id")
-  criadoEm    DateTime @default(now()) @map("criado_em")
+  legenda         String?
+  clientId        String?  @unique @map("client_id")
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
   /// Relatório ao cliente: false = o escritório tirou a foto do relatório. Vazio = entra
-  noRelatorio Boolean? @map("no_relatorio")
+  noRelatorio     Boolean? @map("no_relatorio")
   /// Fotos fora do banco (b): a foto no armazenamento de arquivos, no mesmo padrão de fotos_atendimento
   /// (lib/arquivos/foto-atendimento). Com chave, `url` fica vazia; sem chave, a foto continua em `url`
   chaveArquivo    String?  @map("chave_arquivo")
@@ -3939,52 +3942,52 @@ model OsComentarioLeitura {
 /// aprovar gera a conta a pagar de REEMBOLSO ao colaborador (`conta_pagar_id`). Paga pela empresa: aprovar só registra
 /// (o custo fica na OS). `client_id` (gerado no aparelho) faz a despesa reenviada pela fila offline não duplicar.
 model DespesaCampo {
-  id             String    @id @default(cuid())
-  empresaId      String    @map("empresa_id")
+  id                String    @id @default(cuid())
+  empresaId         String    @map("empresa_id")
   /// O colaborador (quem gastou)
-  tecnicoId      String    @map("tecnico_id")
+  tecnicoId         String    @map("tecnico_id")
   /// O usuário do app que lançou
-  usuarioId      String    @map("usuario_id")
-  ordemServicoId String?   @map("ordem_servico_id")
-  atividadeId    String?   @map("atividade_id")
+  usuarioId         String    @map("usuario_id")
+  ordemServicoId    String?   @map("ordem_servico_id")
+  atividadeId       String?   @map("atividade_id")
   /// COMBUSTIVEL | PEDAGIO | ESTACIONAMENTO | ALIMENTACAO | HOSPEDAGEM | MATERIAL | OUTROS — TEXT: validação em lib/tecnico/despesas.ts
-  categoria      String
-  valor          Decimal   @db.Decimal(12, 2)
+  categoria         String
+  valor             Decimal   @db.Decimal(12, 2)
   /// O dia da despesa (dia civil)
-  data           DateTime  @db.Date
-  descricao      String?
+  data              DateTime  @db.Date
+  descricao         String?
   /// PROPRIO (do bolso: reembolso) | EMPRESA (cartão ou dinheiro da empresa)
-  pagamento      String
+  pagamento         String
   /// PENDENTE | APROVADA | RECUSADA
-  status         String    @default("PENDENTE")
-  motivoRecusa   String?   @map("motivo_recusa")
-  decididoPorId  String?   @map("decidido_por_id")
-  decididoEm     DateTime? @map("decidido_em")
+  status            String    @default("PENDENTE")
+  motivoRecusa      String?   @map("motivo_recusa")
+  decididoPorId     String?   @map("decidido_por_id")
+  decididoEm        DateTime? @map("decidido_em")
   /// A conta a pagar de reembolso (só PROPRIO aprovada)
-  contaPagarId   String?   @unique @map("conta_pagar_id")
+  contaPagarId      String?   @unique @map("conta_pagar_id")
   /// REEMBOLSO — a conta a pagar do reembolso desde esta leva: a do GRUPO (vários reembolsos do colaborador num
   /// pagamento) ou a ANTECIPADA. A antiga `contaPagarId` (1-1) fica para as aprovadas antes.
-  reembolsoContaId String?  @map("reembolso_conta_id")
+  reembolsoContaId  String?   @map("reembolso_conta_id")
   /// REEMBOLSO — a hora em que o colaborador lançou no aparelho (a fila manda; a mais antiga: `criadoEm`)
-  lancadaEm      DateTime? @map("lancada_em")
+  lancadaEm         DateTime? @map("lancada_em")
   /// REEMBOLSO — a última posição do app (só quando a empresa já rastreia) se era de até 30 min da hora do lançamento
-  posicaoLat     Float?    @map("posicao_lat")
-  posicaoLng     Float?    @map("posicao_lng")
-  posicaoEm      DateTime? @map("posicao_em")
+  posicaoLat        Float?    @map("posicao_lat")
+  posicaoLng        Float?    @map("posicao_lng")
+  posicaoEm         DateTime? @map("posicao_em")
   /// REEMBOLSO — antecipada (saiu do grupo para uma conta própria): quem, quando e por quê
   antecipadaEm      DateTime? @map("antecipada_em")
   antecipadaPorId   String?   @map("antecipada_por_id")
   antecipacaoMotivo String?   @map("antecipacao_motivo")
-  clientId       String    @map("client_id")
-  criadoEm       DateTime  @default(now()) @map("criado_em")
-  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+  clientId          String    @map("client_id")
+  criadoEm          DateTime  @default(now()) @map("criado_em")
+  atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
 
-  tecnico      Tecnico           @relation(fields: [tecnicoId], references: [id], onDelete: Cascade)
-  ordemServico OrdemServico?     @relation(fields: [ordemServicoId], references: [id], onDelete: SetNull)
-  atividade    AtividadeOs?      @relation(fields: [atividadeId], references: [id], onDelete: SetNull)
-  contaPagar   ContaPagar?       @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
-  reembolsoConta ContaPagar?     @relation("ReembolsoDespesas", fields: [reembolsoContaId], references: [id], onDelete: SetNull)
-  foto         DespesaCampoFoto?
+  tecnico        Tecnico           @relation(fields: [tecnicoId], references: [id], onDelete: Cascade)
+  ordemServico   OrdemServico?     @relation(fields: [ordemServicoId], references: [id], onDelete: SetNull)
+  atividade      AtividadeOs?      @relation(fields: [atividadeId], references: [id], onDelete: SetNull)
+  contaPagar     ContaPagar?       @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
+  reembolsoConta ContaPagar?       @relation("ReembolsoDespesas", fields: [reembolsoContaId], references: [id], onDelete: SetNull)
+  foto           DespesaCampoFoto?
 
   @@unique([empresaId, clientId])
   @@index([empresaId, status, data])
@@ -4019,15 +4022,15 @@ model DespesaCampoHistorico {
 /// REEMBOLSO — a TRILHA dos dados de pagamento do colaborador (PIX/conta): quem trocou, quando e o quê, com a chave
 /// MASCARADA (o valor inteiro nunca vai para a trilha). Trocar a chave PIX é vetor de fraude: o gestor é avisado.
 model ColaboradorPagamentoEvento {
-  id        String   @id @default(cuid())
-  empresaId String   @map("empresa_id")
-  tecnicoId String   @map("tecnico_id")
-  usuarioId String?  @map("usuario_id")
+  id         String   @id @default(cuid())
+  empresaId  String   @map("empresa_id")
+  tecnicoId  String   @map("tecnico_id")
+  usuarioId  String?  @map("usuario_id")
   /// "Chave PIX: ***.456.789-** → ***@frivo.test · Banco: (sem) → 341"
-  detalhes  String   @db.Text
+  detalhes   String   @db.Text
   /// A chave PIX mudou (o aviso ao gestor)
-  pixTrocado Boolean @default(false) @map("pix_trocado")
-  criadoEm  DateTime @default(now()) @map("criado_em")
+  pixTrocado Boolean  @default(false) @map("pix_trocado")
+  criadoEm   DateTime @default(now()) @map("criado_em")
 
   tecnico Tecnico @relation(fields: [tecnicoId], references: [id], onDelete: Cascade)
 
@@ -4037,16 +4040,16 @@ model ColaboradorPagamentoEvento {
 
 /// A FOTO DO CUPOM (1-1), em tabela separada de propósito: a lista lê só a despesa e nunca arrasta a imagem.
 model DespesaCampoFoto {
-  despesaId String @id @map("despesa_id")
+  despesaId       String  @id @map("despesa_id")
   /// data URL (image/jpeg;base64), comprimida no aparelho. Com `chaveArquivo`, fica VAZIO ('')
-  conteudo  String @db.Text
+  conteudo        String  @db.Text
   /// Fotos fora do banco (b): a foto no armazenamento de arquivos (privado), no mesmo padrão de os_anexos. Com chave,
   /// `conteudo` fica vazio; sem chave, a foto continua em `conteudo`
-  chaveArquivo    String?  @map("chave_arquivo")
+  chaveArquivo    String? @map("chave_arquivo")
   /// sha256 (hex) da foto gravada no armazenamento — conferido ao gravar; diz se a foto da correção é a mesma
   sha256          String?
   /// O armazenamento falhou (ou estava desligado) e a foto ficou no banco: migrar depois
-  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  arquivoPendente Boolean @default(false) @map("arquivo_pendente")
 
   despesa DespesaCampo @relation(fields: [despesaId], references: [id], onDelete: Cascade)
 
@@ -4210,36 +4213,36 @@ enum StatusMedicao {
 // ─────────────────────────────────────────────
 
 model OsAnexo {
-  id              String   @id @default(cuid())
-  ordemServicoId  String   @map("ordem_servico_id")
+  id              String    @id @default(cuid())
+  ordemServicoId  String    @map("ordem_servico_id")
   nome            String
   tipo            String
   tamanho         Int
-  conteudo        String   @db.Text
+  conteudo        String    @db.Text
   /// Foto: o equipamento da OS a que se refere (nulo = "Geral da OS"). Documento não tem.
-  equipamentoId   String?  @map("equipamento_id")
+  equipamentoId   String?   @map("equipamento_id")
   /// Atividade em que a foto foi tirada (app do técnico); nulo = enviada pelo escritório
-  atividadeId     String?  @map("atividade_id")
+  atividadeId     String?   @map("atividade_id")
   legenda         String?
   /// T2: GALERIA = escolhida da galeria do celular no app; nula = tirada pela câmera (ou enviada pelo escritório)
   origem          String?
   /// T2: foto da galeria: a data/hora ORIGINAL dela (EXIF; sem EXIF, a data do arquivo)
   tiradaEm        DateTime? @map("tirada_em")
-  criadoPorId     String?  @map("criado_por_id")
+  criadoPorId     String?   @map("criado_por_id")
   /// Id gerado no aparelho (app offline): reenviar a mesma foto não duplica
-  clientId        String?  @unique @map("client_id")
-  criadoEm        DateTime @default(now()) @map("criado_em")
+  clientId        String?   @unique @map("client_id")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
   /// ARQUIVOS FORA DO BANCO (Fase 1): o arquivo no armazenamento (privado). Com chave, `conteudo` fica vazio
-  chaveArquivo    String?  @map("chave_arquivo")
+  chaveArquivo    String?   @map("chave_arquivo")
   /// Reservada para a miniatura (ainda não gerada para os anexos)
-  chaveMiniatura  String?  @map("chave_miniatura")
+  chaveMiniatura  String?   @map("chave_miniatura")
   /// sha256 (hex) do arquivo gravado no armazenamento — conferido ao gravar
   sha256          String?
   /// O armazenamento falhou (ou estava desligado) e o arquivo ficou no banco: migrar depois (Fase 2)
-  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  arquivoPendente Boolean   @default(false) @map("arquivo_pendente")
   /// Relatório ao cliente: true = marcada para o relatório, false = tirada. Vazio = a regra de fábrica: a foto de um
   /// equipamento entra; a geral da OS (sem equipamento) só marcada (lib/relatorio-os/fotos › fotoNoRelatorio)
-  noRelatorio     Boolean? @map("no_relatorio")
+  noRelatorio     Boolean?  @map("no_relatorio")
 
   ordemServico OrdemServico @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
   equipamento  Equipamento? @relation(fields: [equipamentoId], references: [id], onDelete: SetNull)
@@ -4415,19 +4418,19 @@ model Orcamento {
   /// R5 (teste de campo 05/12): a OS de onde o orçamento NASCEU (a vistoria: "Criar orçamento" da pendência).
   /// Não entra em `ordensServico` (o vínculo das OS que o orçamento cobre): assim "Gerar OS" no aprovado cria a OS
   /// de execução, sem confundir com a vistoria. Apagar a OS só limpa o campo.
-  osOrigemId          String?                @map("os_origem_id")
-  osOrigem            OrdemServico?          @relation("OrcamentoOsOrigem", fields: [osOrigemId], references: [id], onDelete: SetNull)
+  osOrigemId         String?                @map("os_origem_id")
+  osOrigem           OrdemServico?          @relation("OrcamentoOsOrigem", fields: [osOrigemId], references: [id], onDelete: SetNull)
   /// R5: as pendências "Orçamento a fazer" que este orçamento fechou
-  pendenciasFechadas  OsPendenciaOrcamento[]
-  @@index([osOrigemId])
+  pendenciasFechadas OsPendenciaOrcamento[]
 
   whatsappVinculos WhatsappVinculo[]
-  @@index([artId])
 
   /// Retorno programado: o que este orçamento atendeu (Cliente confirmou)
   retornosAtendidos RetornoProgramado[]
 
   @@unique([codigo, empresaId])
+  @@index([osOrigemId])
+  @@index([artId])
   @@index([empresaId, status])
   @@index([empresaId, criadoEm])
   @@index([clienteId])
@@ -4439,21 +4442,21 @@ model Orcamento {
 /// Anexos que vão junto com a proposta: arquivos enviados (datasheet, catálogo) e fotos copiadas
 /// de Fotos & Anexos da OS (a proposta é um documento: a foto fica congelada nela).
 model OrcamentoAnexo {
-  id          String   @id @default(cuid())
-  empresaId   String   @map("empresa_id")
-  orcamentoId String   @map("orcamento_id")
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  orcamentoId     String   @map("orcamento_id")
   /// ARQUIVO (enviado) ou FOTO (imagem: sai no registro fotográfico do documento)
-  tipo        String
-  nome        String
-  mime        String
-  tamanho     Int
-  conteudo    String   @db.Text
-  legenda     String?
+  tipo            String
+  nome            String
+  mime            String
+  tamanho         Int
+  conteudo        String   @db.Text
+  legenda         String?
   /// De onde veio a foto (ex.: "OS-2026-0304 · Split Samsung"); nulo = enviada aqui
-  origem      String?
-  ordem       Int      @default(0)
-  criadoPorId String?  @map("criado_por_id")
-  criadoEm    DateTime @default(now()) @map("criado_em")
+  origem          String?
+  ordem           Int      @default(0)
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
   /// Fotos fora do banco (b): o arquivo no armazenamento (privado), no mesmo padrão de os_anexos. Com chave,
   /// `conteudo` fica vazio; sem chave, o arquivo continua em `conteudo`
   chaveArquivo    String?  @map("chave_arquivo")
@@ -4497,21 +4500,21 @@ model OrcamentoEvento {
 }
 
 model OrcamentoServico {
-  id              String   @id @default(cuid())
-  orcamentoId     String   @map("orcamento_id")
-  servicoId       String?  @map("servico_id")
-  descricao       String
-  quantidade      Decimal  @default(1) @db.Decimal(10, 2)
-  valorUnitario   Decimal  @map("valor_unitario") @db.Decimal(12, 2)
-  valorTotal      Decimal  @map("valor_total") @db.Decimal(12, 2)
-  observacao      String?
-  ordem           Int      @default(0)
+  id                  String   @id @default(cuid())
+  orcamentoId         String   @map("orcamento_id")
+  servicoId           String?  @map("servico_id")
+  descricao           String
+  quantidade          Decimal  @default(1) @db.Decimal(10, 2)
+  valorUnitario       Decimal  @map("valor_unitario") @db.Decimal(12, 2)
+  valorTotal          Decimal  @map("valor_total") @db.Decimal(12, 2)
+  observacao          String?
+  ordem               Int      @default(0)
   /// E3.3 — valor da linha ANTES dos materiais (unitário × qtd). Nulo = linha sem composição (como sempre).
-  valorBase       Decimal? @map("valor_base") @db.Decimal(12, 2)
+  valorBase           Decimal? @map("valor_base") @db.Decimal(12, 2)
   /// Σ (qtd − qtd padrão) × valor de venda dos materiais INCLUSOS: o que o serviço subiu/desceu por causa deles
-  ajusteMateriais Decimal  @default(0) @map("ajuste_materiais") @db.Decimal(12, 2)
+  ajusteMateriais     Decimal  @default(0) @map("ajuste_materiais") @db.Decimal(12, 2)
   /// Valor digitado na mão (override): o total não segue mais base + ajuste
-  valorManual     Boolean  @default(false) @map("valor_manual")
+  valorManual         Boolean  @default(false) @map("valor_manual")
   /// METROS DE LINHA (parte 3): os metros desta linha, o comprimento que o kit cobre e o valor do metro adicional
   /// (cópia do kit na hora de orçar). Nulos = linha sem metros (como sempre). O ajuste soma (metros a mais × valor)
   metrosLinha         Decimal? @map("metros_linha") @db.Decimal(10, 2)
@@ -4934,39 +4937,55 @@ model ContaReceberEvento {
 
 /// Conta bancária da empresa (onde o dinheiro entra/sai). Cadastro padronizado (lib/cadastros).
 model ContaBancaria {
-  id           String   @id @default(cuid())
-  empresaId    String   @map("empresa_id")
+  id                     String    @id @default(cuid())
+  empresaId              String    @map("empresa_id")
   /// Apelido mostrado nos seletores (ex.: "Inter PJ", "Itaú — conta movimento")
-  nome         String
+  nome                   String
   /// Nome do banco (da lista, pelo código; nas contas antigas, o que foi digitado)
-  banco        String?
+  banco                  String?
   /// Código COMPE do banco (3 dígitos, lib/financeiro/bancos.ts): escolhido na lista
-  codigoBanco  String?   @map("codigo_banco") @db.VarChar(3)
-  agencia      String?
-  conta        String?
+  codigoBanco            String?   @map("codigo_banco") @db.VarChar(3)
+  agencia                String?
+  conta                  String?
   /// Saldo na data informada (o saldo de hoje = este + o que entrou na conta desde então)
-  saldoInicial   Decimal?  @map("saldo_inicial") @db.Decimal(12, 2)
-  saldoInicialEm DateTime? @map("saldo_inicial_em") @db.Date
+  saldoInicial           Decimal?  @map("saldo_inicial") @db.Decimal(12, 2)
+  saldoInicialEm         DateTime? @map("saldo_inicial_em") @db.Date
   /// A conta que vem marcada nas cobranças novas (uma por empresa, garantido ao gravar)
-  padrao       Boolean  @default(false)
-  ativo        Boolean  @default(true)
-  criadoEm     DateTime @default(now()) @map("criado_em")
-  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+  padrao                 Boolean   @default(false)
+  ativo                  Boolean   @default(true)
+  /// Contas financeiras (docs/fluxo-extrato, Parte 6): CORRENTE | CAIXINHA | CARTAO_CREDITO | INVESTIMENTO | POUPANCA |
+  /// RECEBIMENTO | APLICACAO_AUTOMATICA | OUTRAS (lib/financeiro/contas-financeiras.ts). Nulo nas contas antigas até
+  /// alguém editar (prisma/sql/2027-05-20_contas_financeiras_tipo.sql)
+  tipo                   String?
+  /// Conta corrente: PJ | PF
+  modalidade             String?
+  /// Cartão de crédito: últimos 4 números, bandeira, emissor, a conta de onde a fatura é paga e os dias
+  cartaoFinal            String?   @map("cartao_final") @db.VarChar(4)
+  cartaoBandeira         String?   @map("cartao_bandeira")
+  cartaoEmissor          String?   @map("cartao_emissor")
+  cartaoContaPagamentoId String?   @map("cartao_conta_pagamento_id")
+  cartaoDiaFechamento    Int?      @map("cartao_dia_fechamento")
+  cartaoDiaVencimento    Int?      @map("cartao_dia_vencimento")
+  criadoEm               DateTime  @default(now()) @map("criado_em")
+  atualizadoEm           DateTime  @updatedAt @map("atualizado_em")
 
-  empresa         Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  contasReceber   ContaReceber[]
-  recebimentos    ContaReceberRecebimento[]
+  empresa               Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  cartaoContaPagamento  ContaBancaria?            @relation("CartaoContaPagamento", fields: [cartaoContaPagamentoId], references: [id], onDelete: SetNull)
+  cartoesPagos          ContaBancaria[]           @relation("CartaoContaPagamento")
+  contasReceber         ContaReceber[]
+  recebimentos          ContaReceberRecebimento[]
   /// Contas a pagar: a conta de pagamento, os pagamentos que saíram dela e as despesas recorrentes
-  contasPagar       ContaPagar[]
-  pagamentosPagar   PagamentoContaPagar[]
-  recorrenciasPagar ContaPagarRecorrencia[]
+  contasPagar           ContaPagar[]
+  pagamentosPagar       PagamentoContaPagar[]
+  recorrenciasPagar     ContaPagarRecorrencia[]
   /// A conta em que o boleto do Inter cai (emite boleto)
-  integracaoInter IntegracaoInter?
+  integracaoInter       IntegracaoInter?
   /// Transferências que saíram desta conta e que entraram nela
-  transferenciasSaida   TransferenciaConta[] @relation("TransferenciaOrigem")
-  transferenciasEntrada TransferenciaConta[] @relation("TransferenciaDestino")
+  transferenciasSaida   TransferenciaConta[]      @relation("TransferenciaOrigem")
+  transferenciasEntrada TransferenciaConta[]      @relation("TransferenciaDestino")
 
   @@index([empresaId, ativo])
+  @@index([cartaoContaPagamentoId])
   @@map("contas_bancarias")
 }
 
@@ -5107,17 +5126,17 @@ model CategoriaProduto {
 /// Estoque E3.2 — Kit de material (reutilizável): nome + itens (produto + quantidade). É "vivo": a composição do
 /// serviço REFERENCIA o kit (mudou o kit, o serviço reflete); vira cópia editável só no orçamento/OS (E3.3).
 model KitMaterial {
-  id           String   @id @default(cuid())
-  empresaId    String   @map("empresa_id")
-  nome         String
-  descricao    String?
+  id                  String   @id @default(cuid())
+  empresaId           String   @map("empresa_id")
+  nome                String
+  descricao           String?
   /// METROS DE LINHA (ESTOQUE-CONTAGEM, parte 3), opcional: o comprimento que o kit já cobre (ex.: 3 m) e quanto o
   /// serviço soma por metro a mais (ex.: R$ 150,00). Sem comprimento, o kit é como sempre. Ver lib/orcamentos/metros-linha
   comprimentoPadrao   Decimal? @map("comprimento_padrao") @db.Decimal(10, 2)
   valorMetroAdicional Decimal? @map("valor_metro_adicional") @db.Decimal(12, 2)
-  ativo        Boolean  @default(true)
-  criadoEm     DateTime @default(now()) @map("criado_em")
-  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+  ativo               Boolean  @default(true)
+  criadoEm            DateTime @default(now()) @map("criado_em")
+  atualizadoEm        DateTime @updatedAt @map("atualizado_em")
 
   empresa          Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   itens            KitMaterialItem[]
@@ -5128,12 +5147,12 @@ model KitMaterial {
 }
 
 model KitMaterialItem {
-  id         String  @id @default(cuid())
-  kitId      String  @map("kit_id")
-  produtoId  String  @map("produto_id")
+  id                String  @id @default(cuid())
+  kitId             String  @map("kit_id")
+  produtoId         String  @map("produto_id")
   /// Quantidade por 1 kit (na unidade do produto)
-  quantidade Decimal @db.Decimal(12, 3)
-  ordem      Int     @default(0)
+  quantidade        Decimal @db.Decimal(12, 3)
+  ordem             Int     @default(0)
   /// METROS DE LINHA: a quantidade acompanha os metros (é a do comprimento padrão do kit) e, opcional, arredonda para
   /// cima em unidade inteira (barra de 2 m: 3 m = 2 barras, 5 m = 3 barras)
   escalaComprimento Boolean @default(false) @map("escala_comprimento")
@@ -5275,67 +5294,67 @@ model Fornecedor {
 }
 
 model ContaPagar {
-  id                 String           @id @default(cuid())
-  empresaId          String           @map("empresa_id")
-  numero             String
+  id                      String           @id @default(cuid())
+  empresaId               String           @map("empresa_id")
+  numero                  String
   // Fornecedor: o vínculo é o ID (Leva 5.2). `fornecedor`/`fornecedorCnpj` (texto) ficam como
   // histórico/fallback — e são o que aparece nas contas antigas que não casaram com um cadastro.
-  fornecedorId       String?          @map("fornecedor_id")
-  fornecedor         String
-  fornecedorCnpj     String?          @map("fornecedor_cnpj")
-  descricao          String
-  valorTotal         Decimal          @map("valor_total") @db.Decimal(12, 2)
-  valorPago          Decimal          @default(0) @map("valor_pago") @db.Decimal(12, 2)
-  saldoRestante      Decimal          @map("saldo_restante") @db.Decimal(12, 2)
-  status             StatusContaPagar @default(PENDENTE)
-  dataVencimento     DateTime?        @map("data_vencimento")
-  dataPagamento      DateTime?        @map("data_pagamento")
-  formaPagamento     FormaPagamento?  @map("forma_pagamento")
+  fornecedorId            String?          @map("fornecedor_id")
+  fornecedor              String
+  fornecedorCnpj          String?          @map("fornecedor_cnpj")
+  descricao               String
+  valorTotal              Decimal          @map("valor_total") @db.Decimal(12, 2)
+  valorPago               Decimal          @default(0) @map("valor_pago") @db.Decimal(12, 2)
+  saldoRestante           Decimal          @map("saldo_restante") @db.Decimal(12, 2)
+  status                  StatusContaPagar @default(PENDENTE)
+  dataVencimento          DateTime?        @map("data_vencimento")
+  dataPagamento           DateTime?        @map("data_pagamento")
+  formaPagamento          FormaPagamento?  @map("forma_pagamento")
   /// Banco do fornecedor (texto, como sempre foi). De onde o dinheiro sai é `contaBancariaId`
-  banco              String?
+  banco                   String?
   /// Conta de pagamento: a conta bancária da empresa de onde a despesa sai (nasce com a conta padrão).
   /// Nula nas contas criadas antes dela (prisma/sql/2027-05-16_contas_pagar_conta_bancaria.sql)
-  contaBancariaId    String?          @map("conta_bancaria_id")
-  pedidoCompraId     String?          @map("pedido_compra_id")
+  contaBancariaId         String?          @map("conta_bancaria_id")
+  pedidoCompraId          String?          @map("pedido_compra_id")
   /// Nota de compra (NF-e importada) que gerou esta conta — uma conta por duplicata
-  notaCompraId       String?          @map("nota_compra_id")
+  notaCompraId            String?          @map("nota_compra_id")
   // Categoria financeira (Leva 5.1): conta a pagar não tinha categoria; passa a ter, por ID
-  categoriaId        String?          @map("categoria_id")
+  categoriaId             String?          @map("categoria_id")
   /// Centro de custo (E2.1), por ID
-  centroCustoId      String?          @map("centro_custo_id")
+  centroCustoId           String?          @map("centro_custo_id")
   /// O-3 (PR B): a obra desta conta (o custo real da obra: "Terceiros e outros"). A conta da nota de compra, do reembolso
   /// e do colaborador não leva obra (a nota, a despesa de campo e as horas já contam)
-  projetoId          String?          @map("projeto_id")
+  projetoId               String?          @map("projeto_id")
   /// DESPESA RECORRENTE: a regra que gerou esta conta e a competência dela (uma conta por
   /// competência da regra — o índice único abaixo é o que impede gerar duas vezes). A conta é
   /// INDEPENDENTE: pagar, ajustar ou cancelar uma ocorrência não mexe na regra nem nas outras.
-  recorrenciaId      String?          @map("recorrencia_id")
-  refAno             Int?             @map("ref_ano")
-  refMes             Int?             @map("ref_mes")
+  recorrenciaId           String?          @map("recorrencia_id")
+  refAno                  Int?             @map("ref_ano")
+  refMes                  Int?             @map("ref_mes")
   /// Valor que ainda vai ser confirmado (energia, água, cartão): a conta nasce "a confirmar"
-  valorEstimado      Boolean          @default(false) @map("valor_estimado")
+  valorEstimado           Boolean          @default(false) @map("valor_estimado")
   /// REEMBOLSO — a conta de reembolso de despesas de campo: AGRUPADO (as do colaborador até o dia do reembolso) |
   /// ANTECIPADO (uma despesa tirada do grupo) | AVULSO ("na aprovação": uma por despesa). Nula = não é reembolso novo.
-  reembolsoTipo           String?  @map("reembolso_tipo")
+  reembolsoTipo           String?          @map("reembolso_tipo")
   /// REEMBOLSO — para onde pagar (PIX ou conta), copiado do colaborador ao criar/atualizar a conta: tipo de chave, chave,
   /// banco, agência, conta, titular e documento (lib/reembolso/pagamento.ts). Estruturado para o pagamento pelo banco.
-  pagamentoDestino        Json?    @map("pagamento_destino")
+  pagamentoDestino        Json?            @map("pagamento_destino")
   /// REEMBOLSO — o colaborador não tem dados de pagamento: a conta nasce INCOMPLETA (não bloqueia)
-  dadosPagamentoPendentes Boolean  @default(false) @map("dados_pagamento_pendentes")
+  dadosPagamentoPendentes Boolean          @default(false) @map("dados_pagamento_pendentes")
   /// FUTURO — o identificador do pagamento no banco parceiro (lib/financeiro/pagar.ts)
-  pagamentoExternoId      String?  @map("pagamento_externo_id")
+  pagamentoExternoId      String?          @map("pagamento_externo_id")
   /// Favorecido colaborador (salário, pró-labore): o nome continua em `fornecedor`
-  tecnicoId          String?          @map("tecnico_id")
+  tecnicoId               String?          @map("tecnico_id")
   /// Boleto desta conta (E2.1, "DDA manual"): linha digitável (47 dígitos, boleto bancário; 48,
   /// convênio/arrecadação) e o código de barras (44) — os dois só com dígitos, DVs conferidos
-  linhaDigitavel     String?          @map("linha_digitavel")
-  codigoBarrasBoleto String?          @map("codigo_barras_boleto")
-  observacao         String?
+  linhaDigitavel          String?          @map("linha_digitavel")
+  codigoBarrasBoleto      String?          @map("codigo_barras_boleto")
+  observacao              String?
   /// Decisão D12 (05/12): o motivo do cancelamento (na conta e em lote). Nulo nas contas canceladas antes
   /// desta coluna (prisma/sql/2027-04-10_conta_pagar_motivo_cancelamento.sql)
-  motivoCancelamento String?          @map("motivo_cancelamento")
-  criadoEm           DateTime         @default(now()) @map("criado_em")
-  atualizadoEm       DateTime         @updatedAt @map("atualizado_em")
+  motivoCancelamento      String?          @map("motivo_cancelamento")
+  criadoEm                DateTime         @default(now()) @map("criado_em")
+  atualizadoEm            DateTime         @updatedAt @map("atualizado_em")
 
   empresa             Empresa                     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   pedidoCompra        PedidoCompraInterno?        @relation(fields: [pedidoCompraId], references: [id])
@@ -5431,26 +5450,26 @@ model ContaPagarRecorrencia {
 }
 
 model PagamentoContaPagar {
-  id             String          @id @default(cuid())
-  contaPagarId   String          @map("conta_pagar_id")
-  valor          Decimal         @db.Decimal(12, 2)
-  dataPagamento  DateTime        @map("data_pagamento")
-  formaPagamento FormaPagamento? @map("forma_pagamento")
+  id              String          @id @default(cuid())
+  contaPagarId    String          @map("conta_pagar_id")
+  valor           Decimal         @db.Decimal(12, 2)
+  dataPagamento   DateTime        @map("data_pagamento")
+  formaPagamento  FormaPagamento? @map("forma_pagamento")
   /// Nome da conta de onde saiu (cópia, para o histórico); nos pagamentos antigos, o que foi digitado
-  banco          String?
+  banco           String?
   /// A conta bancária de onde o pagamento saiu (entra no saldo dela). Nula nos pagamentos antigos
-  contaBancariaId String?        @map("conta_bancaria_id")
-  comprovante    String?         @db.Text
-  observacao     String?
+  contaBancariaId String?         @map("conta_bancaria_id")
+  comprovante     String?         @db.Text
+  observacao      String?
   /// D11 (05/12): a parte deste pagamento que passou do saldo, lançada como juros ou multa. Ela foi SOMADA ao total
   /// da conta (valor_total) no mesmo momento; o estorno deste pagamento tira de novo. Nula = pagou até o saldo.
-  jurosMulta     Decimal?        @map("juros_multa") @db.Decimal(12, 2)
+  jurosMulta      Decimal?        @map("juros_multa") @db.Decimal(12, 2)
   /// D10 (05/12): estorno (pagamento errado desfeito). O pagamento fica no histórico, riscado, com quem, quando e
   /// o motivo, e sai de todas as somas (valor pago, saldo, status, saídas do mês).
-  estornadoEm    DateTime?       @map("estornado_em")
-  motivoEstorno  String?         @map("motivo_estorno")
-  estornadoPorId String?         @map("estornado_por_id")
-  criadoEm       DateTime        @default(now()) @map("criado_em")
+  estornadoEm     DateTime?       @map("estornado_em")
+  motivoEstorno   String?         @map("motivo_estorno")
+  estornadoPorId  String?         @map("estornado_por_id")
+  criadoEm        DateTime        @default(now()) @map("criado_em")
 
   contaPagar    ContaPagar     @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
   estornadoPor  Usuario?       @relation("PagamentoContaPagarEstorno", fields: [estornadoPorId], references: [id], onDelete: SetNull)
@@ -5698,13 +5717,13 @@ model TabelaPreco {
   criadoEm         DateTime        @default(now()) @map("criado_em")
   atualizadoEm     DateTime        @updatedAt @map("atualizado_em")
 
-  empresa   Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  itens     TabelaPrecoItem[]
-  clientes  Cliente[]
-  reajustes TabelaPrecoReajuste[]
+  empresa            Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  itens              TabelaPrecoItem[]
+  clientes           Cliente[]
+  reajustes          TabelaPrecoReajuste[]
   /// ANOTAÇÕES 03/12: os serviços e produtos "Disponível para: só esta tabela"
-  servicosExclusivos Servico[] @relation("ServicoTabelaExclusiva")
-  produtosExclusivos Produto[] @relation("ProdutoTabelaExclusiva")
+  servicosExclusivos Servico[]             @relation("ServicoTabelaExclusiva")
+  produtosExclusivos Produto[]             @relation("ProdutoTabelaExclusiva")
 
   @@map("tabelas_preco")
 }
@@ -5987,10 +6006,10 @@ model Cargo {
   colaboradores  Tecnico[]
   comissaoRegras ComissaoRegra[]
   comissaoTetos  ComissaoTeto[]
+  /// O-2: a mão de obra prevista das obras nesta função
+  projetoItens   ProjetoItem[]   @relation("ProjetoItemCargo")
 
   @@map("cargos")
-  /// O-2: a mão de obra prevista das obras nesta função
-  projetoItens   ProjetoItem[] @relation("ProjetoItemCargo")
 }
 
 /// Os papéis de uma pessoa: o que o RH anexa na ficha e o que o colaborador manda pela admissão
@@ -6043,16 +6062,16 @@ model Equipe {
   criadoEm     DateTime     @default(now()) @map("criado_em")
   atualizadoEm DateTime     @updatedAt @map("atualizado_em")
 
-  empresa      Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  lider        Tecnico?      @relation("EquipeLider", fields: [liderId], references: [id])
-  membros      Tecnico[]     @relation("EquipeMembros")
-  veiculos     Veiculo[]
-  atividadesOs AtividadeOs[]
+  empresa           Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  lider             Tecnico?          @relation("EquipeLider", fields: [liderId], references: [id])
+  membros           Tecnico[]         @relation("EquipeMembros")
+  veiculos          Veiculo[]
+  atividadesOs      AtividadeOs[]
   /// A9: as atividades em que a equipe foi escolhida (junto de outras)
   atividadesEquipes AtividadeEquipe[]
-  pmocsPadrao  Pmoc[]           @relation("PmocEquipePadrao")
-  pmocItens    PmocCronograma[] @relation("PmocItemEquipe")
-  projetoEtapas ProjetoEtapa[]   @relation("ProjetoEtapaEquipe")
+  pmocsPadrao       Pmoc[]            @relation("PmocEquipePadrao")
+  pmocItens         PmocCronograma[]  @relation("PmocItemEquipe")
+  projetoEtapas     ProjetoEtapa[]    @relation("ProjetoEtapaEquipe")
 
   @@map("equipes")
 }
@@ -6966,7 +6985,6 @@ model Pmoc {
   art   Art?    @relation(fields: [artId], references: [id], onDelete: SetNull)
 
   @@index([artId])
-
   @@index([empresaId, ativo])
   @@index([clienteId])
   @@index([unidadeId])
@@ -7048,12 +7066,12 @@ model ArtItem {
   criadoEm            DateTime  @default(now()) @map("criado_em")
   atualizadoEm        DateTime  @updatedAt @map("atualizado_em")
 
-  art             Art            @relation("ArtItens", fields: [artId], references: [id], onDelete: Cascade)
-  contrato        Contrato?      @relation(fields: [contratoId], references: [id], onDelete: SetNull)
-  unidade         Unidade?       @relation(fields: [unidadeId], references: [id], onDelete: SetNull)
-  substituidoPor  Art?           @relation("ArtItemRenovado", fields: [substituidoPorArtId], references: [id], onDelete: SetNull)
-  envios          ArtEnvio[]
-  renovacoes      ArtRenovacao[]
+  art            Art            @relation("ArtItens", fields: [artId], references: [id], onDelete: Cascade)
+  contrato       Contrato?      @relation(fields: [contratoId], references: [id], onDelete: SetNull)
+  unidade        Unidade?       @relation(fields: [unidadeId], references: [id], onDelete: SetNull)
+  substituidoPor Art?           @relation("ArtItemRenovado", fields: [substituidoPorArtId], references: [id], onDelete: SetNull)
+  envios         ArtEnvio[]
+  renovacoes     ArtRenovacao[]
 
   @@index([artId])
   @@index([empresaId, contratoId])
@@ -7090,15 +7108,15 @@ model ArtEnvio {
 /// Anotações 01/12 (D3) — o link seguro (sem login) em que o RT manda a ART nova. Guarda só o hash do token;
 /// vence em `expiraEm` e serve uma vez (`usadoEm`). Abre só a ART/item dele.
 model ArtRenovacao {
-  id         String    @id @default(cuid())
-  empresaId  String    @map("empresa_id")
-  artId      String    @map("art_id")
-  artItemId  String?   @map("art_item_id")
-  tokenHash  String    @unique @map("token_hash")
-  expiraEm   DateTime  @map("expira_em")
-  usadoEm    DateTime? @map("usado_em")
-  novaArtId  String?   @map("nova_art_id")
-  criadoEm   DateTime  @default(now()) @map("criado_em")
+  id        String    @id @default(cuid())
+  empresaId String    @map("empresa_id")
+  artId     String    @map("art_id")
+  artItemId String?   @map("art_item_id")
+  tokenHash String    @unique @map("token_hash")
+  expiraEm  DateTime  @map("expira_em")
+  usadoEm   DateTime? @map("usado_em")
+  novaArtId String?   @map("nova_art_id")
+  criadoEm  DateTime  @default(now()) @map("criado_em")
 
   art  Art      @relation("ArtRenovacaoDe", fields: [artId], references: [id], onDelete: Cascade)
   item ArtItem? @relation(fields: [artItemId], references: [id], onDelete: Cascade)
@@ -7186,15 +7204,15 @@ model LaudoQualidadeAr {
 /// PMOC PR C (decisão 6) — a trilha do laudo da qualidade do ar: quem fez o quê e quando. O nome de quem fez fica
 /// gravado (apagar o usuário não apaga a trilha). `acao`: "REGISTROU" | "EDITOU" | "TROCOU_ARQUIVO" | "EXCLUIU".
 model LaudoQualidadeArHistorico {
-  id          String   @id @default(cuid())
-  empresaId   String   @map("empresa_id")
-  laudoId     String   @map("laudo_id")
-  usuarioId   String?  @map("usuario_id")
-  usuarioNome String   @map("usuario_nome")
-  acao        String
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  laudoId        String   @map("laudo_id")
+  usuarioId      String?  @map("usuario_id")
+  usuarioNome    String   @map("usuario_nome")
+  acao           String
   /// O que mudou ("Validade: 10/12/2026 → 15/12/2026; Resultado: Não conforme → Conforme"; o arquivo antigo → o novo)
-  detalhes    String?  @db.Text
-  criadoEm    DateTime @default(now()) @map("criado_em")
+  detalhes       String?  @db.Text
+  criadoEm       DateTime @default(now()) @map("criado_em")
   /// Decisão A (depois do PR C): em "TROCOU_ARQUIVO", o arquivo ANTIGO (o que saiu), para abrir pela trilha. Nas outras
   /// ações e nas trocas gravadas antes disto, vazio. `conteudo` só quando o antigo estava no banco (pendente).
   arquivoNome    String?  @map("arquivo_nome")
@@ -7210,14 +7228,14 @@ model LaudoQualidadeArHistorico {
 }
 
 model PmocConfiguracao {
-  empresaId    String   @id @map("empresa_id")
+  empresaId      String   @id @map("empresa_id")
   /// Quantos dias antes da expiração o plano entra no aviso "vencendo"
-  diasAviso    Int      @default(30) @map("dias_aviso")
+  diasAviso      Int      @default(30) @map("dias_aviso")
   /// Texto técnico/legal dos planos novos desta empresa (vazio = o texto padrão do sistema)
-  textoPadrao  String?  @map("texto_padrao") @db.Text
+  textoPadrao    String?  @map("texto_padrao") @db.Text
   /// PMOC PR C (C3): quantos dias antes da validade o laudo da qualidade do ar entra no aviso "vencendo"
-  diasAvisoLaudo Int    @default(30) @map("dias_aviso_laudo")
-  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+  diasAvisoLaudo Int      @default(30) @map("dias_aviso_laudo")
+  atualizadoEm   DateTime @updatedAt @map("atualizado_em")
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
 
@@ -7279,9 +7297,9 @@ model PmocOcorrencia {
 
   /// Ocorrências automáticas (origem "APP" ou "OS"): quando o escritório mexeu nela pela 1ª vez. Até lá ela é "nova"
   /// (selo na lista; Alta/Crítica vai ao sino) e a automação ainda pode refazer o texto, a foto ou desfazê-la.
-  vistaEm         DateTime? @map("vista_em")
+  vistaEm        DateTime? @map("vista_em")
   /// O escritório mudou a situação ou a resolução à mão: daí em diante elas não seguem mais a OS.
-  situacaoManual  Boolean   @default(false) @map("situacao_manual")
+  situacaoManual Boolean   @default(false) @map("situacao_manual")
 
   /// A34: "PARADO" | "ATENCAO" | "RECLAMACAO" | "IMPEDIMENTO" (texto, sem enum). Vazio = não conformidade do PMOC
   tipo                 String?
@@ -7976,11 +7994,11 @@ model Admissao {
   consentimentoUserAgent String?   @map("consentimento_user_agent")
 
   /// Verificação do e-mail por código: guarda o HASH do código, nunca o código
-  emailVerificado       String?   @map("email_verificado")
-  emailVerificadoEm     DateTime? @map("email_verificado_em")
-  emailCodigoHash       String?   @map("email_codigo_hash")
-  emailCodigoExpiraEm   DateTime? @map("email_codigo_expira_em")
-  emailCodigoTentativas Int       @default(0) @map("email_codigo_tentativas")
+  emailVerificado         String?   @map("email_verificado")
+  emailVerificadoEm       DateTime? @map("email_verificado_em")
+  emailCodigoHash         String?   @map("email_codigo_hash")
+  emailCodigoExpiraEm     DateTime? @map("email_codigo_expira_em")
+  emailCodigoTentativas   Int       @default(0) @map("email_codigo_tentativas")
   /// PJ4.2 (decisão 9): o candidato marcou "Não tenho e-mail" e o RH confirmou (quem e quando) — faz o papel do código
   semEmailConfirmadoEm    DateTime? @map("sem_email_confirmado_em")
   semEmailConfirmadoPorId String?   @map("sem_email_confirmado_por_id")
@@ -8012,11 +8030,11 @@ model Admissao {
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
-  empresa            Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  colaborador        Tecnico  @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
-  criadoPor          Usuario? @relation("AdmissaoCriadaPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
-  canceladaPor       Usuario? @relation("AdmissaoCanceladaPor", fields: [canceladaPorId], references: [id], onDelete: SetNull)
-  enviadoContadorPor Usuario? @relation("AdmissaoContadorPor", fields: [enviadoContadorPorId], references: [id], onDelete: SetNull)
+  empresa               Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  colaborador           Tecnico  @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+  criadoPor             Usuario? @relation("AdmissaoCriadaPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  canceladaPor          Usuario? @relation("AdmissaoCanceladaPor", fields: [canceladaPorId], references: [id], onDelete: SetNull)
+  enviadoContadorPor    Usuario? @relation("AdmissaoContadorPor", fields: [enviadoContadorPorId], references: [id], onDelete: SetNull)
   semEmailConfirmadoPor Usuario? @relation("AdmissaoSemEmailPor", fields: [semEmailConfirmadoPorId], references: [id], onDelete: SetNull)
 
   @@index([empresaId, situacao])
@@ -8292,8 +8310,8 @@ model AnotacaoInterna {
   atualizadoEm DateTime  @updatedAt @map("atualizado_em")
   resolvidoEm  DateTime? @map("resolvido_em")
 
-  empresa Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  usuario Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  empresa Empresa          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  usuario Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
   print   AnotacaoPrint?
   /// Anotações 02/12: as imagens anexadas pelo dono (botão ou Ctrl+V), além do print automático
   imagens AnotacaoImagem[]
@@ -8601,84 +8619,84 @@ model AtividadePausa {
 
 /// O projeto (a obra): cliente + local + título + responsável + período + valor fechado + situação.
 model Projeto {
-  id                 String    @id @default(cuid())
-  empresaId          String    @map("empresa_id")
+  id                    String    @id @default(cuid())
+  empresaId             String    @map("empresa_id")
   /// OBR-N, pela numeração de documentos da empresa (lib/numeracao)
-  numero             String
-  titulo             String
-  descricao          String?   @db.Text
-  clienteId          String    @map("cliente_id")
+  numero                String
+  titulo                String
+  descricao             String?   @db.Text
+  clienteId             String    @map("cliente_id")
   /// O local da obra (unidade do cliente). Vazio = ainda não definido
-  unidadeId          String?   @map("unidade_id")
+  unidadeId             String?   @map("unidade_id")
   /// Quem responde pela obra (usuário do escritório)
-  responsavelId      String?   @map("responsavel_id")
+  responsavelId         String?   @map("responsavel_id")
   /// Período previsto (dias civis)
-  dataInicio         DateTime? @map("data_inicio") @db.Date
-  dataFim            DateTime? @map("data_fim") @db.Date
+  dataInicio            DateTime? @map("data_inicio") @db.Date
+  dataFim               DateTime? @map("data_fim") @db.Date
   /// Quando de fato começou e quando foi entregue (dias civis)
-  dataInicioReal     DateTime? @map("data_inicio_real") @db.Date
-  dataEntrega        DateTime? @map("data_entrega") @db.Date
+  dataInicioReal        DateTime? @map("data_inicio_real") @db.Date
+  dataEntrega           DateTime? @map("data_entrega") @db.Date
   /// Valor fechado com o cliente. O-1 só guarda; o lucro e a margem (O-2) saem da planilha de custos
-  valorFechado       Decimal?  @map("valor_fechado") @db.Decimal(14, 2)
+  valorFechado          Decimal?  @map("valor_fechado") @db.Decimal(14, 2)
   /// Como a obra é recebida: "MEDICAO" | "PARCELAS" | "ENTRADA_ENTREGA" | "A_VISTA" | "OUTRA". O-1 só guarda (O-4 usa)
-  formaRecebimento   String?   @map("forma_recebimento")
-  recebimentoObs     String?   @map("recebimento_obs") @db.Text
+  formaRecebimento      String?   @map("forma_recebimento")
+  recebimentoObs        String?   @map("recebimento_obs") @db.Text
   /// O-4 (PR A): o plano de recebimento — "MEDICAO" | "ENTRADA_PARCELAS" | "ENTREGA" | "MISTO" (entrada + medições).
   /// Vazio = ainda não definido (a obra criada antes da O-4 usa `formaRecebimento` só como texto de referência)
-  planoRecebimento   String?   @map("plano_recebimento")
+  planoRecebimento      String?   @map("plano_recebimento")
   /// O-4 (PR A): a forma de faturamento — "SERVICO" (tudo como serviço) | "SEPARADO" (materiais e equipamentos à parte
   /// da mão de obra: dois documentos por cobrança, com a divisão abaixo)
-  faturamento        String    @default("SERVICO")
+  faturamento           String    @default("SERVICO")
   /// SEPARADO: a parte de materiais e equipamentos — "PERCENTUAL" (do valor) | "VALOR" (do valor fechado da obra)
-  divisaoTipo        String?   @map("divisao_tipo")
-  divisaoMateriais   Decimal?  @map("divisao_materiais") @db.Decimal(14, 2)
+  divisaoTipo           String?   @map("divisao_tipo")
+  divisaoMateriais      Decimal?  @map("divisao_materiais") @db.Decimal(14, 2)
   /// O-4 (PR B): as medições da obra — periodicidade ("MENSAL" | "QUINZENAL" | "ETAPA"; vazio = mensal), dias para o
   /// vencimento depois da aprovação, retenção contratual em % (vazio = desligada) e se a aprovação pelo link pede assinatura
-  medicaoPeriodicidade  String?  @map("medicao_periodicidade")
-  medicaoDiasVencimento Int?     @map("medicao_dias_vencimento")
-  retencaoPercentual    Decimal? @map("retencao_percentual") @db.Decimal(5, 2)
-  medicaoAssinatura     Boolean  @default(false) @map("medicao_assinatura")
+  medicaoPeriodicidade  String?   @map("medicao_periodicidade")
+  medicaoDiasVencimento Int?      @map("medicao_dias_vencimento")
+  retencaoPercentual    Decimal?  @map("retencao_percentual") @db.Decimal(5, 2)
+  medicaoAssinatura     Boolean   @default(false) @map("medicao_assinatura")
   /// O-4 (PR C): Pendências avisa a medição enviada sem aprovação há mais que estes dias
-  medicaoDiasAlerta     Int      @default(7) @map("medicao_dias_alerta")
+  medicaoDiasAlerta     Int       @default(7) @map("medicao_dias_alerta")
   /// O-5 (PR A): o relatório geral da obra para o cliente — o segredo do link público (criado no primeiro envio; "Gerar
   /// novo link" troca e o anterior deixa de abrir) e se o relatório mostra as medições e o que foi recebido
-  relatorioToken        String?  @unique @map("relatorio_token")
-  relatorioFinanceiro   Boolean  @default(false) @map("relatorio_financeiro")
+  relatorioToken        String?   @unique @map("relatorio_token")
+  relatorioFinanceiro   Boolean   @default(false) @map("relatorio_financeiro")
   /// O-5 (PR C): a garantia da obra, em meses, contada da entrega. Vazio = sem garantia da obra. Na entrega, os
   /// equipamentos da obra sem garantia nenhuma ganham garantia_inicio = entrega e garantia_ate = entrega + meses
-  garantiaMeses         Int?     @map("garantia_meses")
+  garantiaMeses         Int?      @map("garantia_meses")
   /// "EM_ORCAMENTO" | "APROVADO" | "EM_EXECUCAO" | "PAUSADO" | "ENTREGUE" | "ENCERRADO" | "CANCELADO"
-  situacao           String    @default("EM_ORCAMENTO")
+  situacao              String    @default("EM_ORCAMENTO")
   /// O motivo da última mudança de situação (obrigatório ao pausar e ao cancelar)
-  situacaoMotivo     String?   @map("situacao_motivo") @db.Text
-  situacaoEm         DateTime? @map("situacao_em")
+  situacaoMotivo        String?   @map("situacao_motivo") @db.Text
+  situacaoEm            DateTime? @map("situacao_em")
   /// As OS geradas pelas etapas podem cair no sábado / no domingo (por obra)
-  incluiSabado       Boolean   @default(false) @map("inclui_sabado")
-  incluiDomingo      Boolean   @default(false) @map("inclui_domingo")
+  incluiSabado          Boolean   @default(false) @map("inclui_sabado")
+  incluiDomingo         Boolean   @default(false) @map("inclui_domingo")
   /// Ajuste manual do avanço físico da obra (0 a 100). Vazio = o calculado pelas etapas
-  avancoManual       Decimal?  @map("avanco_manual") @db.Decimal(5, 2)
-  avancoManualMotivo String?   @map("avanco_manual_motivo") @db.Text
+  avancoManual          Decimal?  @map("avanco_manual") @db.Decimal(5, 2)
+  avancoManualMotivo    String?   @map("avanco_manual_motivo") @db.Text
   /// O orçamento aprovado que originou a obra (espaço para a fase de custos; vazio na O-1)
-  orcamentoId        String?   @map("orcamento_id")
-  ativo              Boolean   @default(true)
-  criadoPorId        String?   @map("criado_por_id")
-  criadoEm           DateTime  @default(now()) @map("criado_em")
-  atualizadoEm       DateTime  @updatedAt @map("atualizado_em")
+  orcamentoId           String?   @map("orcamento_id")
+  ativo                 Boolean   @default(true)
+  criadoPorId           String?   @map("criado_por_id")
+  criadoEm              DateTime  @default(now()) @map("criado_em")
+  atualizadoEm          DateTime  @updatedAt @map("atualizado_em")
 
-  empresa     Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  cliente     Cliente            @relation(fields: [clienteId], references: [id])
-  unidade     Unidade?           @relation(fields: [unidadeId], references: [id], onDelete: SetNull)
-  responsavel Usuario?           @relation("ProjetoResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
-  criadoPor   Usuario?           @relation("ProjetoCriador", fields: [criadoPorId], references: [id], onDelete: SetNull)
-  orcamento   Orcamento?         @relation(fields: [orcamentoId], references: [id], onDelete: SetNull)
-  etapas      ProjetoEtapa[]
-  documentos  ProjetoDocumento[]
-  historico   ProjetoHistorico[]
+  empresa       Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  cliente       Cliente               @relation(fields: [clienteId], references: [id])
+  unidade       Unidade?              @relation(fields: [unidadeId], references: [id], onDelete: SetNull)
+  responsavel   Usuario?              @relation("ProjetoResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+  criadoPor     Usuario?              @relation("ProjetoCriador", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  orcamento     Orcamento?            @relation(fields: [orcamentoId], references: [id], onDelete: SetNull)
+  etapas        ProjetoEtapa[]
+  documentos    ProjetoDocumento[]
+  historico     ProjetoHistorico[]
   /// PR B: as OS da obra (geradas pelas etapas ou ligadas à mão)
-  ordens      ProjetoOs[]
+  ordens        ProjetoOs[]
   /// O-2: as planilhas da obra (a do contrato e a de custo), capítulos e itens
-  capitulos   ProjetoCapitulo[]
-  itens       ProjetoItem[]
+  capitulos     ProjetoCapitulo[]
+  itens         ProjetoItem[]
   /// O-4: o plano de recebimento (entrada, parcelas, entrega) e as contas a receber da obra
   parcelas      ProjetoParcela[]
   contasReceber ContaReceber[]
@@ -8740,13 +8758,13 @@ model ProjetoEtapa {
   criadoEm           DateTime  @default(now()) @map("criado_em")
   atualizadoEm       DateTime  @updatedAt @map("atualizado_em")
 
-  projeto Projeto  @relation(fields: [projetoId], references: [id], onDelete: Cascade)
-  tecnico Tecnico? @relation("ProjetoEtapaTecnico", fields: [tecnicoId], references: [id], onDelete: SetNull)
-  equipe  Equipe?  @relation("ProjetoEtapaEquipe", fields: [equipeId], references: [id], onDelete: SetNull)
-  tipoOs  TipoOs?  @relation("ProjetoEtapaTipoOs", fields: [tipoOsId], references: [id], onDelete: SetNull)
-  ordens  ProjetoOs[]
+  projeto      Projeto              @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  tecnico      Tecnico?             @relation("ProjetoEtapaTecnico", fields: [tecnicoId], references: [id], onDelete: SetNull)
+  equipe       Equipe?              @relation("ProjetoEtapaEquipe", fields: [equipeId], references: [id], onDelete: SetNull)
+  tipoOs       TipoOs?              @relation("ProjetoEtapaTipoOs", fields: [tipoOsId], references: [id], onDelete: SetNull)
+  ordens       ProjetoOs[]
   /// O-2: os itens da planilha do contrato ligados a esta etapa
-  itens   ProjetoItem[]
+  itens        ProjetoItem[]
   /// O-4 (PR B): as linhas de medição desta etapa (obra medida por etapa)
   medicaoItens ProjetoMedicaoItem[]
   /// O-6: os itens novos de aditivo ligados a esta etapa
@@ -8787,7 +8805,7 @@ model ProjetoDocumento {
   criadoEm         DateTime @default(now()) @map("criado_em")
   atualizadoEm     DateTime @updatedAt @map("atualizado_em")
 
-  projeto Projeto @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  projeto           Projeto               @relation(fields: [projetoId], references: [id], onDelete: Cascade)
   /// O-4 (PR B): as medições aprovadas com este documento do cliente
   medicoesAprovadas ProjetoMedicao[]
   /// O-5 (PR C): o termo de entrega assinado anexado pelo escritório
@@ -8862,22 +8880,22 @@ model ProjetoModeloEtapa {
 /// duas vezes; quando a OS é apagada, a linha fica (sem OS) e a geração não a recria. A quantidade executada nesta OS
 /// alimenta o avanço da etapa (lib/projetos/regras › avancoEtapa).
 model ProjetoOs {
-  id                   String    @id @default(cuid())
-  empresaId            String    @map("empresa_id")
-  projetoId            String    @map("projeto_id")
-  etapaId              String?   @map("etapa_id")
-  ordemServicoId       String?   @unique @map("ordem_servico_id")
+  id                  String    @id @default(cuid())
+  empresaId           String    @map("empresa_id")
+  projetoId           String    @map("projeto_id")
+  etapaId             String?   @map("etapa_id")
+  ordemServicoId      String?   @unique @map("ordem_servico_id")
   /// "GERADA" (pela etapa) | "VINCULADA" (OS avulsa ligada à obra)
-  origem               String    @default("GERADA")
+  origem              String    @default("GERADA")
   /// A chave da geração: "D:AAAA-MM-DD" (por dia), "S:AAAA-MM-DD" (a segunda-feira da semana) ou "U" (única). Vazia na vinculada
-  chave                String?
+  chave               String?
   /// O dia que a geração marcou (para saber se alguém mudou a data da OS à mão)
-  dataPrevista         DateTime? @map("data_prevista")
+  dataPrevista        DateTime? @map("data_prevista")
   /// Quanto da quantidade prevista da etapa foi executado nesta OS ("3 aparelhos")
-  quantidadeExecutada  Decimal?  @map("quantidade_executada") @db.Decimal(12, 2)
-  criadoPorId          String?   @map("criado_por_id")
-  criadoEm             DateTime  @default(now()) @map("criado_em")
-  atualizadoEm         DateTime  @updatedAt @map("atualizado_em")
+  quantidadeExecutada Decimal?  @map("quantidade_executada") @db.Decimal(12, 2)
+  criadoPorId         String?   @map("criado_por_id")
+  criadoEm            DateTime  @default(now()) @map("criado_em")
+  atualizadoEm        DateTime  @updatedAt @map("atualizado_em")
 
   projeto      Projeto       @relation(fields: [projetoId], references: [id], onDelete: Cascade)
   etapa        ProjetoEtapa? @relation(fields: [etapaId], references: [id], onDelete: SetNull)
@@ -8922,20 +8940,20 @@ model ProjetoApontamento {
 /// atividades das OS da obra): o clima, a visita do cliente e uma observação. Uma por obra e dia; a trilha da obra
 /// registra cada mudança.
 model ProjetoDiarioNota {
-  id              String   @id @default(cuid())
-  empresaId       String   @map("empresa_id")
-  projetoId       String   @map("projeto_id")
+  id                String   @id @default(cuid())
+  empresaId         String   @map("empresa_id")
+  projetoId         String   @map("projeto_id")
   /// O dia (civil, Brasília)
-  dia             DateTime @db.Date
+  dia               DateTime @db.Date
   /// "ENSOLARADO" | "NUBLADO" | "CHUVOSO" | "CHUVA_FORTE" (vazio = não anotado)
-  clima           String?
+  clima             String?
   /// Quem do cliente visitou a obra e o que viu (vazio = sem visita)
-  visitaCliente   String?  @map("visita_cliente") @db.Text
-  observacao      String?  @db.Text
-  atualizadoPorId String?  @map("atualizado_por_id")
-  atualizadoPorNome String @map("atualizado_por_nome")
-  criadoEm        DateTime @default(now()) @map("criado_em")
-  atualizadoEm    DateTime @updatedAt @map("atualizado_em")
+  visitaCliente     String?  @map("visita_cliente") @db.Text
+  observacao        String?  @db.Text
+  atualizadoPorId   String?  @map("atualizado_por_id")
+  atualizadoPorNome String   @map("atualizado_por_nome")
+  criadoEm          DateTime @default(now()) @map("criado_em")
+  atualizadoEm      DateTime @updatedAt @map("atualizado_em")
 
   projeto Projeto @relation(fields: [projetoId], references: [id], onDelete: Cascade)
 
@@ -8984,12 +9002,12 @@ model RetornoProgramado {
   /// O serviço combinado (o tipo da OS que deu origem ou o escolhido na ficha)
   tipoOsId          String?   @map("tipo_os_id")
   /// A data prevista (dia civil). "Adiar" troca esta data e guarda a primeira em `dataOriginal`
-  dataPrevista      DateTime  @db.Date @map("data_prevista")
-  dataOriginal      DateTime? @db.Date @map("data_original")
+  dataPrevista      DateTime  @map("data_prevista") @db.Date
+  dataOriginal      DateTime? @map("data_original") @db.Date
   /// "PREVISTO" | "ADIADO" | "CONFIRMADO" | "DESISTIU" | "ENCERRADO"
   situacao          String    @default("PREVISTO")
   /// O valor da última vez (o total da OS de origem): só previsão, nunca entra no faturamento
-  valorEstimado     Decimal?  @db.Decimal(12, 2) @map("valor_estimado")
+  valorEstimado     Decimal?  @map("valor_estimado") @db.Decimal(12, 2)
   observacao        String?   @db.Text
   /// Por que o cliente desistiu ou por que o retorno foi encerrado (ex.: cliente com contrato ativo)
   motivo            String?   @db.Text
@@ -9004,12 +9022,12 @@ model RetornoProgramado {
   criadoEm          DateTime  @default(now()) @map("criado_em")
   atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
 
-  cliente         Cliente       @relation(fields: [clienteId], references: [id], onDelete: Cascade)
-  unidade         Unidade?      @relation(fields: [unidadeId], references: [id], onDelete: SetNull)
-  tipoOs          TipoOs?       @relation(fields: [tipoOsId], references: [id], onDelete: SetNull)
-  osOrigem        OrdemServico? @relation("RetornoOsOrigem", fields: [osOrigemId], references: [id], onDelete: SetNull)
-  osGerada        OrdemServico? @relation("RetornoOsGerada", fields: [osGeradaId], references: [id], onDelete: SetNull)
-  orcamentoGerado Orcamento?    @relation(fields: [orcamentoGeradoId], references: [id], onDelete: SetNull)
+  cliente         Cliente                        @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  unidade         Unidade?                       @relation(fields: [unidadeId], references: [id], onDelete: SetNull)
+  tipoOs          TipoOs?                        @relation(fields: [tipoOsId], references: [id], onDelete: SetNull)
+  osOrigem        OrdemServico?                  @relation("RetornoOsOrigem", fields: [osOrigemId], references: [id], onDelete: SetNull)
+  osGerada        OrdemServico?                  @relation("RetornoOsGerada", fields: [osGeradaId], references: [id], onDelete: SetNull)
+  orcamentoGerado Orcamento?                     @relation(fields: [orcamentoGeradoId], references: [id], onDelete: SetNull)
   equipamentos    RetornoProgramadoEquipamento[]
 
   @@index([empresaId, situacao, dataPrevista])
@@ -9056,7 +9074,7 @@ model ProjetoTermoEntrega {
   criadoEm      DateTime  @default(now()) @map("criado_em")
   atualizadoEm  DateTime  @updatedAt @map("atualizado_em")
 
-  projeto   Projeto           @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  projeto           Projeto           @relation(fields: [projetoId], references: [id], onDelete: Cascade)
   documentoAssinado ProjetoDocumento? @relation(fields: [documentoId], references: [id], onDelete: SetNull)
 
   @@index([empresaId])
@@ -9127,15 +9145,15 @@ model ProjetoItem {
   criadoEm       DateTime @default(now()) @map("criado_em")
   atualizadoEm   DateTime @updatedAt @map("atualizado_em")
 
-  projeto  Projeto         @relation(fields: [projetoId], references: [id], onDelete: Cascade)
-  capitulo ProjetoCapitulo @relation(fields: [capituloId], references: [id], onDelete: Cascade)
-  etapa    ProjetoEtapa?   @relation(fields: [etapaId], references: [id], onDelete: SetNull)
-  produto  Produto?        @relation("ProjetoItemProduto", fields: [produtoId], references: [id], onDelete: SetNull)
-  cargo    Cargo?          @relation("ProjetoItemCargo", fields: [cargoId], references: [id], onDelete: SetNull)
+  projeto      Projeto              @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  capitulo     ProjetoCapitulo      @relation(fields: [capituloId], references: [id], onDelete: Cascade)
+  etapa        ProjetoEtapa?        @relation(fields: [etapaId], references: [id], onDelete: SetNull)
+  produto      Produto?             @relation("ProjetoItemProduto", fields: [produtoId], references: [id], onDelete: SetNull)
+  cargo        Cargo?               @relation("ProjetoItemCargo", fields: [cargoId], references: [id], onDelete: SetNull)
   /// O-6: o aditivo que trouxe o item
-  aditivo  ProjetoAditivo? @relation("ProjetoItemAditivo", fields: [aditivoId], references: [id], onDelete: SetNull)
+  aditivo      ProjetoAditivo?      @relation("ProjetoItemAditivo", fields: [aditivoId], references: [id], onDelete: SetNull)
   /// O-4 (PR B): as linhas de medição deste item
-  medicoes ProjetoMedicaoItem[]
+  medicoes     ProjetoMedicaoItem[]
   /// O-6: as linhas de aditivo que alteram a quantidade deste item (ou que o criaram)
   aditivoItens ProjetoAditivoItem[]
 
@@ -9864,48 +9882,48 @@ model DocumentoEmpresaConfig {
 /// com a etapa, o responsável, a sessão e, ao encerrar, o resultado e o motivo. O módulo "licitacoes" nasce desligado e
 /// anda sozinho (sem vocabulário de ramo). O que nasce do "Ganha" (contrato, obra, serviço, fornecimento) é a fase 5.
 model Licitacao {
-  id               String    @id @default(cuid())
-  empresaId        String    @map("empresa_id")
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
   /// "PE 45/2026", "Cotação 311/2026"…
-  numero           String
-  orgao            String
-  objeto           String
+  numero          String
+  orgao           String
+  objeto          String
   /// lib/licitacoes/regras.ts › MODALIDADES
-  modalidade       String?
+  modalidade      String?
   /// "LEI_14133", "SISTEMA_S" ou "OUTRO"
-  regulamento      String?
-  portal           String?
-  linkEdital       String?   @map("link_edital")
-  valorEstimado    Decimal?  @map("valor_estimado") @db.Decimal(14, 2)
-  valorProposta    Decimal?  @map("valor_proposta") @db.Decimal(14, 2)
+  regulamento     String?
+  portal          String?
+  linkEdital      String?   @map("link_edital")
+  valorEstimado   Decimal?  @map("valor_estimado") @db.Decimal(14, 2)
+  valorProposta   Decimal?  @map("valor_proposta") @db.Decimal(14, 2)
   /// A data e a hora da sessão (a disputa)
-  sessaoEm         DateTime? @map("sessao_em")
+  sessaoEm        DateTime? @map("sessao_em")
   /// TRIAGEM, ANALISE, MONTANDO, PRONTA, DISPUTA, HABILITACAO, RECURSO (abertas); GANHA, PERDIDA, DESISTIDA (encerradas)
-  etapa            String    @default("TRIAGEM")
-  responsavelId    String?   @map("responsavel_id")
-  observacao       String?
+  etapa           String    @default("TRIAGEM")
+  responsavelId   String?   @map("responsavel_id")
+  observacao      String?
   /// O PDF do edital (opcional; o link basta)
-  arquivoNome      String?   @map("arquivo_nome")
-  arquivoTipo      String?   @map("arquivo_tipo")
-  arquivoTamanho   Int?      @map("arquivo_tamanho")
-  conteudo         String    @default("") @db.Text
-  chaveArquivo     String?   @map("chave_arquivo")
-  sha256           String?
-  arquivoPendente  Boolean   @default(false) @map("arquivo_pendente")
+  arquivoNome     String?   @map("arquivo_nome")
+  arquivoTipo     String?   @map("arquivo_tipo")
+  arquivoTamanho  Int?      @map("arquivo_tamanho")
+  conteudo        String    @default("") @db.Text
+  chaveArquivo    String?   @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean   @default(false) @map("arquivo_pendente")
   /// Resultado (ao encerrar): a posição, o valor e o nome de quem ganhou, o motivo da perda/desistência
-  posicao          Int?
-  valorVencedor    Decimal?  @map("valor_vencedor") @db.Decimal(14, 2)
-  vencedor         String?
+  posicao         Int?
+  valorVencedor   Decimal?  @map("valor_vencedor") @db.Decimal(14, 2)
+  vencedor        String?
   /// PRECO, DOCUMENTO, ATESTADO, PRAZO, DESCLASSIFICADA, OUTRO
-  motivo           String?
-  resultadoObs     String?   @map("resultado_obs")
-  encerradaEm      DateTime? @map("encerrada_em")
-  criadoPorId      String?   @map("criado_por_id")
-  criadoEm         DateTime  @default(now()) @map("criado_em")
-  atualizadoEm     DateTime  @updatedAt @map("atualizado_em")
+  motivo          String?
+  resultadoObs    String?   @map("resultado_obs")
+  encerradaEm     DateTime? @map("encerrada_em")
+  criadoPorId     String?   @map("criado_por_id")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
 
-  empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  responsavel Usuario? @relation("LicitacaoResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+  empresa     Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  responsavel Usuario?        @relation("LicitacaoResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
   datas       LicitacaoData[]
 
   @@index([empresaId, etapa])

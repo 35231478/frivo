@@ -502,6 +502,28 @@ de faturas fica para depois, com prints (pergunta 8).
 **O que fica diferente, e por quê.** Logotipo do banco (o Frivo não tem os arquivos); "Automação ativa",
 "Automatizar" e a busca automática (Open Finance, pergunta 4); a lista mostra o saldo (pergunta 7).
 
+**Como o F9 entrou.**
+
+- **Endereço e menu:** `/financeiro/contas-financeiras`, "Contas financeiras" no menu do financeiro. O endereço
+  antigo (`/financeiro/contas-bancarias`) leva ao novo. A rota da API do cadastro continua `contas-bancarias`.
+- **Banco de dados:** `prisma/sql/2027-05-20_contas_financeiras_tipo.sql`, só aditivo: o tipo, a modalidade e os
+  campos do cartão (final, bandeira, emissor, conta de pagamento, dia do fechamento e do vencimento). Nenhum dado é
+  preenchido: a conta antiga fica sem tipo até alguém editar.
+- **Lista:** o cadastro padronizado com Nome da conta, Banco, Tipo de conta e Saldo atual. O nome vem antes do banco
+  porque o cadastro padronizado abre pela coluna do nome (conferir com o print). O selo do boleto fica junto ao nome.
+  No fim, "(Em branco)" e "Saldo de todas as contas". A linha abre o detalhe, para quem tem o Fluxo de caixa.
+  Conciliações e Importar entram com a Parte 7.
+- **Cadastro em três passos:** como descrito acima. O tipo manda no que é cobrado: na conta corrente, banco, agência,
+  conta e modalidade. No cartão, os seis campos dele e uma conta de pagamento que seja outra conta da empresa e não
+  seja cartão. Os campos que não são do tipo vão vazios. O cartão nunca é a conta padrão. A estrela "tornar padrão"
+  e a API antiga, que não mandam o tipo, seguem como antes.
+- **Detalhe:** o seletor de conta, Ações da conta ▾ com os dois primeiros itens (Editar conta e integração abre o
+  passo 2; Editar saldo inicial abre o passo 3), Análise por categorias filtrada na conta, Saldo atual no Frivo e a aba
+  Movimentações: o extrato da Parte 2 travado na conta (a conta da URL é sempre esta). O resto das Ações da conta, a
+  aba Conciliações pendentes e o valor pendente de conciliação entram com a Parte 7.
+- **Textos de outras telas:** a conta a receber e a conta a pagar ainda dizem "Contas bancárias" em um link e uma
+  frase. Esses arquivos estão no PR do formulário comum e no P0, e mudam lá.
+
 ## Parte 7. Conciliação bancária
 
 A tela é a aba **Conciliações pendentes** do detalhe da conta (Parte 6), lado a lado como no Conta Azul.

@@ -21,6 +21,7 @@ import { FOTOS_MINIMAS_PADRAO, fotosMinimoSchema } from "@/lib/tecnico/fotos-min
 import { URGENCIA_INFO, URGENCIAS } from "@/lib/portal/chamado-urgencia";
 import { iconeValido } from "@/lib/equipamento/icones";
 import { BANCOS, bancoDoCodigo, rotuloBanco } from "@/lib/financeiro/bancos";
+import { BANDEIRAS, MODALIDADES, ROTULO_MODALIDADE, ROTULO_TIPO_CONTA, TIPOS_CONTA } from "@/lib/financeiro/contas-financeiras";
 import { TITULO_APP } from "@/lib/colaborador/app";
 
 const OPCOES_URGENCIA = URGENCIAS.map((u) => ({ value: u, label: URGENCIA_INFO[u].rotulo }));
@@ -799,8 +800,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ...schemas({ nome: nome.max(120), descricao: textoOpcional(1000), comprimentoPadrao: numero(), valorMetroAdicional: numero(), itens: itensKitSchema }, { descricao: null, comprimentoPadrao: null, valorMetroAdicional: null, itens: [] }),
   },
   "contas-bancarias": {
-    // FIN-39b: "Nova conta bancária", abas "Ativas/Inativas"
-    entidade: "contas-bancarias", modelo: "contaBancaria", singular: "conta bancária", plural: "contas bancárias", feminino: true,
+    // Contas financeiras (docs/fluxo-extrato, Parte 6): "Nova conta financeira", abas "Ativas/Inativas". A entidade e a
+    // tabela continuam "contas-bancarias" (a API e o banco não mudam de nome)
+    entidade: "contas-bancarias", modelo: "contaBancaria", singular: "conta financeira", plural: "contas financeiras", feminino: true,
     // Ler: quem usa o financeiro (a conta a receber escolhe onde o dinheiro entra); gravar: quem lança o
     // fluxo de caixa ou gerencia as configurações (igual ao fornecedor)
     modulo: "financeiro",
@@ -813,7 +815,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     },
     // Telas de banco (Edione, #606): gaveta própria (banco da lista, saldo inicial, conta padrão, emite boleto) e
     // saldo / situação do boleto calculados no servidor (especificos.ts › enriquecer)
-    chave: "id", rota: "/financeiro/contas-bancarias", editorProprio: true,
+    chave: "id", rota: "/financeiro/contas-financeiras", editorProprio: true,
     busca: ["nome", "banco", "codigoBanco", "agencia", "conta"], detalheSugestao: "banco",
     incluir: { _count: { select: { contasReceber: true, recebimentos: true } } },
     // A padrão primeiro, depois pelo nome
@@ -826,17 +828,32 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "saldoInicial", label: "Saldo inicial", tipo: "moeda" },
       { key: "saldoInicialEm", label: "Saldo inicial em" },
       { key: "padrao", label: "Conta padrão", tipo: "booleano" },
+      { key: "tipo", label: "Tipo de conta", tipo: "select", opcoes: TIPOS_CONTA.map((t) => ({ value: t, label: ROTULO_TIPO_CONTA[t] })) },
+      { key: "modalidade", label: "Modalidade da conta", tipo: "select", opcoes: MODALIDADES.map((m) => ({ value: m, label: ROTULO_MODALIDADE[m] })) },
     ],
+    // As colunas do Conta Azul (Parte 6); o nome vem primeiro porque é o que identifica a linha (e o cartão no celular)
     colunas: [
-      { key: "nome", label: "Conta", ordenar: "nome" }, { key: "banco", label: "Banco", ordenar: "codigoBanco" },
-      { key: "agconta", label: "Agência / conta" }, { key: "boleto", label: "Boleto", larga: true }, { key: "saldo", label: "Saldo", formato: "moeda" },
+      { key: "nome", label: "Nome da conta", ordenar: "nome" }, { key: "banco", label: "Banco", ordenar: "codigoBanco" },
+      { key: "tipo", label: "Tipo de conta" }, { key: "saldo", label: "Saldo atual (R$)", formato: "moeda" },
     ],
     // Nome único na empresa (sem diferença de maiúsculas), uma padrão por empresa e o nome do banco pelo código: em
     // especificos.ts. "banco" (texto livre) segue aceito para quem grava pela API; com o código, vira o nome da lista.
     ...schemas({
       nome: nome.max(120), banco: textoOpcional(120), codigoBanco: codigoBanco, agencia: textoOpcional(20), conta: textoOpcional(30),
       saldoInicial: valorComSinal, saldoInicialEm: dataOpcional, padrao: booleano,
-    }, { banco: null, codigoBanco: null, agencia: null, conta: null, saldoInicial: null, saldoInicialEm: null, padrao: false }),
+      // O tipo e os dados de cada tipo (lib/financeiro/contas-financeiras): o que cada tipo exige é conferido em especificos.ts
+      tipo: z.preprocess((v) => (vazio(v) ? null : v), z.enum(TIPOS_CONTA, { errorMap: () => ({ message: "Tipo de conta inválido." }) }).nullable()),
+      modalidade: z.preprocess((v) => (vazio(v) ? null : v), z.enum(MODALIDADES, { errorMap: () => ({ message: "Modalidade inválida." }) }).nullable()),
+      cartaoFinal: z.preprocess((v) => (vazio(v) ? null : v), z.string().trim().regex(/^\d{4}$/, "Os últimos 4 números do cartão.").nullable()),
+      cartaoBandeira: z.preprocess((v) => (vazio(v) ? null : v), z.enum(BANDEIRAS, { errorMap: () => ({ message: "Bandeira inválida." }) }).nullable()),
+      cartaoEmissor: textoOpcional(80), cartaoContaPagamentoId: idOpcional,
+      cartaoDiaFechamento: numero({ inteiro: true, min: 1 }).refine((v) => v == null || v <= 31, "Dia de 1 a 31."),
+      cartaoDiaVencimento: numero({ inteiro: true, min: 1 }).refine((v) => v == null || v <= 31, "Dia de 1 a 31."),
+    }, {
+      banco: null, codigoBanco: null, agencia: null, conta: null, saldoInicial: null, saldoInicialEm: null, padrao: false,
+      tipo: null, modalidade: null, cartaoFinal: null, cartaoBandeira: null, cartaoEmissor: null, cartaoContaPagamentoId: null,
+      cartaoDiaFechamento: null, cartaoDiaVencimento: null,
+    }),
   },
   "tipos-os": {
     entidade: "tipos-os", modelo: "tipoOs", singular: "tipo de OS", plural: "tipos de OS",

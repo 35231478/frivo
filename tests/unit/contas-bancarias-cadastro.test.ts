@@ -68,17 +68,19 @@ describe("Contas bancárias — gaveta e tela", () => {
 
   it("a gaveta: banco da lista com busca, Emite boleto só para quem configura o banco e só Inter; segredo nenhum", () => {
     const src = ler("components/cadastros/editores/editor-conta-bancaria.tsx");
-    expect(src).toMatch(/<BuscaSelect value=\{codigoBanco\}/);
+    expect(src).toMatch(/<BuscaSelect value=\{f\.codigoBanco\}/);
     expect(src).toMatch(/const podeConfigurarBanco = pode\("configuracoes", "gerenciar"\)/);
-    expect(src).toMatch(/disabled=\{!item \|\| ligando \|\| !podeConfigurarBanco/);
+    expect(src).toMatch(/disabled=\{ligando \|\| !podeConfigurarBanco/);
+    // "Emite boleto" só aparece na conta já criada
+    expect(src).toContain("{item && (\n          <div className=\"border border-surface-border rounded-lg px-3\" data-emite-boleto>");
     expect(src).toMatch(/\/api\/contas-bancarias\/\$\{item\.id\}\/boleto/);
     expect(src).not.toMatch(/clientSecret|chavePrivada|certificado/);
   });
 
-  it("a tela: situação do boleto, saldo e o total das ativas; a cobrança nova vem com a conta padrão", () => {
+  it("a tela: situação do boleto junto do nome, saldo e o total de todas as contas; a cobrança nova vem com a conta padrão", () => {
     const tela = ler("components/cadastros/telas/contas-bancarias.tsx");
-    expect(tela).toMatch(/col === "boleto"\) return c\.boleto \? <StatusPill tom=\{c\.boleto\.tom\} tamanho="sm" className="whitespace-normal">/);
-    expect(tela).toMatch(/Saldo das contas ativas/);
+    expect(tela).toMatch(/\{c\.boleto && <StatusPill tom=\{c\.boleto\.tom\} tamanho="sm" className="whitespace-normal" data-boleto>/);
+    expect(tela).toMatch(/Saldo de todas as contas/);
     expect(ler("app/(dashboard)/financeiro/contas-receber/nova/page.tsx")).toMatch(/<FormLancamento tipo="receita" contaPadraoId=\{await contaPadraoDaEmpresa\(u\.empresaId\)\}/);
     // Nova receita: a conta de recebimento nasce com a padrão (e volta a ela no "Salvar e nova em branco")
     expect(ler("components/financeiro/lancamento/form-lancamento.tsx")).toMatch(/contaBancariaId: contaPadraoId \?\? ""/);
