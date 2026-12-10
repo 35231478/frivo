@@ -634,6 +634,38 @@ As regras e as chaves são por empresa (SQL só aditivo, em arquivo separado).
   extrato o ícone, o filtro e o Desfazer conciliação. **Fora por enquanto:** "Completar informações" e "Repetir
   lançamento" do Novo lançamento.
 
+**Como o F11 entrou.**
+
+- **Banco:** um arquivo em `prisma/sql`, só aditivo e idempotente, roda depois dos dois do F10:
+  `2027-05-22_conciliacao_automacoes.sql` (a tabela `conciliacao_automacoes`, por empresa). Nada existente muda.
+- **Pesquisar lançamento** (o "Buscar lançamento" do Conta Azul, no lado sem par) e **Pesquisar outro** (no
+  lançamento encontrado) abrem a janela do Conta Azul. No Frivo é "Pesquisar" no lugar de "Buscar", pelo
+  glossário. A janela tem a linha do banco em cima, o período de 3 dias antes e depois, Pesquisar, a lista com Recebido/Pago ou
+  vencimento, Descrição, Conta ("(Em branco)" na conta sem conta), Situação e Valor, e embaixo Valor do lançamento
+  bancário, Valor selecionado e Diferença. Dá para marcar mais de um; o Conciliar só libera com a diferença zerada
+  e concilia ali mesmo (as contas em aberto ganham a baixa, como no F10). "Mais filtros" e "Novo" da janela ficam
+  de fora.
+- **Sugestão:** o Novo lançamento já vem com a descrição, a categoria, o cliente ou fornecedor e o centro de custo
+  da automação que casa (a de texto mais comprido ganha); sem automação, com a categoria da última conciliação da
+  mesma descrição do banco (sem os números: data, id do Pix). Aparece "Sugerida pela automação" ou "Sugerida pela
+  última conciliação…" embaixo da categoria. Nada é lançado sozinho.
+- **Automações** é a segunda aba de Configurar conciliação: Tipo, "Quando a descrição do banco contiver",
+  Descrição, Categoria, Cliente ou Fornecedor, Centro de custo e Ativa; criar, editar e excluir. Vale para todas
+  as contas da empresa.
+- **Barra de lote:** a caixa de cada linha e "Selecionar lançamentos" (todas as da tela), com Conciliar (os que têm
+  lançamento encontrado, cada um na sua vez; o que não der volta com o motivo e não segura os outros), Desvincular
+  e Arquivar.
+- **Desvincular** na tela de pendentes faz o que o Conta Azul faz: tira o lançamento encontrado do par (fica o Novo
+  lançamento e o Pesquisar lançamento). Nada é gravado, porque o par ainda não estava conciliado.
+- **Desfazer conciliação** (o desvincular do que já foi conciliado) fica no menu da linha do extrato: a linha do
+  banco volta para as pendentes, a ligação fica guardada como desfeita (quem e quando) e o lançamento do Frivo fica
+  como está (a baixa feita ao conciliar não se desfaz sozinha; quem quiser estorna no lançamento).
+- **Extrato:** o ícone de corrente ao lado da situação do lançamento conciliado (na transferência, só do lado da
+  conta que tem a linha do banco) e o filtro "Situação da conciliação" (Conciliados, Não conciliados) em Mais
+  filtros.
+- **Editar** da linha do banco fica de fora: não há print do Conta Azul (pergunta nova, igual ao Conta Azul quando
+  vier).
+
 ## Parte 8. Menu, identidade e vocabulário
 
 **Menu.** A ordem do Conta Azul para o que existe nos dois (pergunta 5). Entra por último, quando as telas
@@ -667,6 +699,7 @@ merge. Os rascunhos estavam em `sql/` nesta pasta, um arquivo por PR; os feitos 
 | F3 | `prisma/sql/2027-05-17_transferencias_contas.sql` (feito) | `transferencias_contas` (nova) |
 | F9 | `prisma/sql/2027-05-20_contas_financeiras.sql` e `..._cartao.sql` (feito) | `contas_bancarias.tipo` e `modalidade` (TEXT com CHECK) e os campos do cartão |
 | F10 | `prisma/sql/2027-05-21_conciliacao_bancaria.sql` e `..._conciliacao_preferencias.sql` (feito) | `extrato_importacoes`, `extrato_itens`, `conciliacoes` e `conciliacao_preferencias` (novas) |
+| F11 | `prisma/sql/2027-05-22_conciliacao_automacoes.sql` (feito) | `conciliacao_automacoes` (nova) |
 | — | `sql/medir.sql` | Só leitura: o que existe hoje em cada empresa (pergunta 2) |
 
 Os campos que estas telas usam e que nascem em outras sessões: `pagamentos_conta_pagar.conta_bancaria_id` e

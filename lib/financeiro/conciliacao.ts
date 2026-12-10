@@ -211,3 +211,92 @@ export const MSG_CONCILIACAO = {
 export function linhaDaTela(i: { id: string; data: Date | string; valor: unknown; descricao: string; documento: string | null }): LinhaBanco {
   return { id: i.id, dia: chaveDiaCivil(i.data), valor: reais(cent(i.valor)), descricao: i.descricao, documento: i.documento };
 }
+
+// ── F11: Buscar lançamento, sugestão e automações ───────────────────────────────────────────────
+
+/** Buscar lançamento: o período vem com 3 dias antes e depois da data do banco (o Conta Azul) */
+export const DIAS_BUSCA = 3;
+
+/** Valor do lançamento bancário, Valor selecionado e Diferença (em reais; a diferença zerada libera o Conciliar) */
+export function contaDaBusca(linha: Pick<LinhaBanco, "valor">, escolhidos: Pick<CandidatoFrivo, "valor">[]) {
+  const banco = Math.abs(cent(linha.valor));
+  const selecionado = escolhidos.reduce((s, c) => s + cent(c.valor), 0);
+  return { banco: reais(banco), selecionado: reais(selecionado), diferenca: reais(banco - selecionado), fecha: escolhidos.length > 0 && banco === selecionado };
+}
+
+/** A descrição do banco para comparar: sem acento, em maiúsculas, sem números (data, id do Pix) e sem espaço sobrando */
+export function chaveDaDescricao(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[0-9]+/g, " ").replace(/[^A-Z ]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export const TIPOS_AUTOMACAO = ["RECEITA", "DESPESA"] as const;
+export type TipoAutomacao = (typeof TIPOS_AUTOMACAO)[number];
+export const ROTULO_TIPO_AUTOMACAO: Record<TipoAutomacao, string> = { RECEITA: "Receita", DESPESA: "Despesa" };
+
+/** Uma regra de Configurar conciliação › Automações */
+export interface Automacao {
+  id: string;
+  tipo: TipoAutomacao;
+  /** "Quando a descrição do banco contiver" */
+  texto: string;
+  descricao: string | null;
+  categoriaId: string | null;
+  /** Cliente (receita) ou fornecedor (despesa) */
+  contraparteId: string | null;
+  centroCustoId: string | null;
+  ativo: boolean;
+}
+
+/** A regra vale para a linha? Mesmo lado (receita/entrada, despesa/saída) e a descrição do banco contém o texto */
+export function automacaoCasa(a: Pick<Automacao, "tipo" | "texto" | "ativo">, linha: Pick<LinhaBanco, "valor" | "descricao">): boolean {
+  if (!a.ativo || !chaveDaDescricao(a.texto)) return false;
+  if ((a.tipo === "RECEITA") !== (cent(linha.valor) > 0)) return false;
+  return chaveDaDescricao(linha.descricao).includes(chaveDaDescricao(a.texto));
+}
+
+/** O que o Novo lançamento já traz preenchido, e de onde veio */
+export interface SugestaoLancamento {
+  origem: "AUTOMACAO" | "HISTORICO";
+  descricao: string | null;
+  categoriaId: string | null;
+  contraparteId: string | null;
+  centroCustoId: string | null;
+}
+
+/**
+ * A sugestão da linha: a automação que casa (a de texto mais comprido, a mais específica) e, sem automação, a
+ * categoria da última conciliação da mesma descrição do banco (`historico`: chaveDaDescricao → categoria, a mais
+ * recente). null = nada a sugerir.
+ */
+export function sugestaoDaLinha(linha: Pick<LinhaBanco, "valor" | "descricao">, automacoes: Automacao[], historico: Map<string, { categoriaId: string; entrada: boolean }>): SugestaoLancamento | null {
+  const casa = automacoes.filter((a) => automacaoCasa(a, linha)).sort((a, b) => chaveDaDescricao(b.texto).length - chaveDaDescricao(a.texto).length)[0];
+  if (casa) return { origem: "AUTOMACAO", descricao: casa.descricao, categoriaId: casa.categoriaId, contraparteId: casa.contraparteId, centroCustoId: casa.centroCustoId };
+  const h = historico.get(chaveDaDescricao(linha.descricao));
+  if (h && h.entrada === cent(linha.valor) > 0) return { origem: "HISTORICO", descricao: null, categoriaId: h.categoriaId, contraparteId: null, centroCustoId: null };
+  return null;
+}
+
+/** As mensagens novas do F11 */
+export const MSG_CONCILIACAO_F11 = {
+  diferenca: "A soma dos lançamentos escolhidos precisa ser igual ao valor do banco.",
+  nenhum: "Escolha ao menos um lançamento do Frivo.",
+  repetido: "O mesmo lançamento do Frivo foi escolhido duas vezes.",
+  naoConciliado: "Este lançamento não está conciliado.",
+  texto: "Informe o texto que a descrição do banco deve conter.",
+  automacaoNaoEncontrada: "Automação não encontrada.",
+} as const;
+
+/**
+ * O movimento do extrato ("r-", "p-", "ts-", "te-" e o id) que pode ser conciliado; a linha em aberto, o saldo
+ * inicial e a baixa antiga sem registro não
+ */
+export function movimentoDoExtrato(id: string): { recebimentoId?: string; pagamentoId?: string; transferenciaId?: string; lado?: "SAIDA" | "ENTRADA" } | null {
+  const m = /^(r|p|ts|te)-(.+)$/.exec(id);
+  if (!m) return null;
+  if (m[1] === "r") return { recebimentoId: m[2] };
+  if (m[1] === "p") return { pagamentoId: m[2] };
+  return { transferenciaId: m[2], lado: m[1] === "ts" ? "SAIDA" : "ENTRADA" };
+}
+
+/** O filtro "Situação da conciliação" do extrato */
+export const SITUACOES_CONCILIACAO = [{ v: "CONCILIADO", l: "Conciliados" }, { v: "NAO_CONCILIADO", l: "Não conciliados" }] as const;

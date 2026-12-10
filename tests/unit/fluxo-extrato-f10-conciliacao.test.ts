@@ -160,7 +160,7 @@ describe("F10: as rotas da conciliação", () => {
   });
   andar(dir);
 
-  it("existem as sete", () => expect(rotas.length).toBe(7));
+  it("existem as treze (sete do F10, seis do F11)", () => expect(rotas.length).toBe(13));
 
   it.each(rotas.map((r) => [path.relative(dir, r), r]))("%s: permissão do extrato e a empresa da sessão", (_n, r) => {
     const s = readFileSync(r, "utf8");

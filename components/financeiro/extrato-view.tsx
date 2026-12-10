@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDownCircle, ArrowUpCircle, BarChart3, ChevronDown, Download, Pencil, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Wallet, X } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, BarChart3, ChevronDown, Download, Link2, Pencil, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Unlink, Wallet, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
@@ -27,13 +27,14 @@ import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelec
 import { Modal } from "@/components/ui/modal";
 import { ExcluirLancamento, type ItemExclusao } from "@/components/financeiro/excluir-lancamento";
 import { acoesDaLinha, contaDaLinha, linhaSelecionavel } from "@/lib/financeiro/extrato-acoes";
+import { SITUACOES_CONCILIACAO } from "@/lib/financeiro/conciliacao";
 
 /** Uma linha do extrato já pronta para a tela (sem o que a tela não usa) */
 export type LinhaExtratoTela = Pick<LinhaExtrato,
   "id" | "origem" | "tipo" | "dia" | "valor" | "saldo" | "realizada" | "situacao" | "numero" | "descricao" | "nome" | "parcela"
-  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId">;
+  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId" | "conciliada">;
 
-export interface FiltrosExtratoTela { q: string; card: string; categoria: string; centro: string; pessoa: string; situacao: string; tipo: string }
+export interface FiltrosExtratoTela { q: string; card: string; categoria: string; centro: string; pessoa: string; situacao: string; tipo: string; conciliacao?: string }
 
 interface Opcao { id: string; nome: string; ativo: boolean }
 
@@ -138,6 +139,14 @@ function ExtratoTela(p: ExtratoViewProps) {
     toast("Transferência excluída.");
     router.refresh();
   }
+  // Desfazer conciliação (Parte 7): a linha do banco volta para as pendentes da conta; o lançamento fica
+  async function desfazerConciliacao(l: LinhaExtratoTela) {
+    if (!(await confirmar({ titulo: "Desfazer conciliação?", mensagem: "O lançamento do banco volta para as conciliações pendentes da conta. Este lançamento fica como está.", confirmarTexto: "Desfazer", cancelarTexto: "Voltar" }))) return;
+    const res = await fetch("/api/financeiro/conciliacao/desfazer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ movimento: l.id }) }).catch(() => null);
+    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível desfazer a conciliação.", "erro"); return; }
+    toast("Conciliação desfeita.");
+    router.refresh();
+  }
   // As ações da linha, na ordem do Conta Azul. Transferência: editar e excluir a transferência. Receita e despesa:
   // Editar lançamento (abre a conta) e Excluir lançamento (a regra da lista dela)
   const Acoes = ({ l }: { l: LinhaExtratoTela }) => {
@@ -148,6 +157,7 @@ function ExtratoTela(p: ExtratoViewProps) {
           {(fechar) => (
             <>
               <ItemMenu id="editar-transferencia" icone={Pencil} onClick={() => { fechar(); setTransferencia(id); }}>Editar transferência</ItemMenu>
+              {l.conciliada && <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); void desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
               <ItemMenu id="excluir-transferencia" icone={Trash2} perigo onClick={() => { fechar(); void excluirTransferencia(id); }}>Excluir transferência</ItemMenu>
             </>
           )}
@@ -157,12 +167,20 @@ function ExtratoTela(p: ExtratoViewProps) {
     const acoes = acoesDaLinha(l.id, { receber: p.podeReceber, pagar: p.podeVerPagar });
     const conta = contaDaLinha(l);
     const href = hrefLinha(l);
-    if (!acoes.length || !conta) return null;
+    if (!acoes.length || !conta) {
+      if (!l.conciliada) return null;
+      return (
+        <MenuAcoes rotulo="Ações do lançamento" largura="w-56">
+          {(fechar) => <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); void desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
+        </MenuAcoes>
+      );
+    }
     return (
       <MenuAcoes rotulo="Ações do lançamento" largura="w-56">
         {(fechar) => (
           <>
             {href && <ItemMenu id="editar-lancamento" icone={Pencil} onClick={() => { fechar(); router.push(href); }}>Editar lançamento</ItemMenu>}
+            {l.conciliada && <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); void desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
             <ItemMenu id="excluir-lancamento" icone={Trash2} perigo onClick={() => { fechar(); setExclusao({ ...conta, numero: l.numero }); }}>Excluir lançamento</ItemMenu>
           </>
         )}
@@ -173,14 +191,19 @@ function ExtratoTela(p: ExtratoViewProps) {
   const Situacao = ({ l }: { l: LinhaExtratoTela }) => {
     const s = selo(l);
     if (!s) return <span className="text-ink-subtle">{ROTULO_SITUACAO_EXTRATO.SALDO_INICIAL}</span>;
-    return <span className={cn("inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap", s.classe)} data-situacao={l.situacao}>{s.label}</span>;
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <span className={cn("inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap", s.classe)} data-situacao={l.situacao}>{s.label}</span>
+        {l.conciliada && <span title="Conciliado com o extrato do banco" aria-label="Conciliado com o extrato do banco" data-conciliada><Link2 className="w-3.5 h-3.5 text-primary-600" aria-hidden /></span>}
+      </span>
+    );
   };
   const Resumo = ({ l }: { l: LinhaExtratoTela }) => (
     <ResumoLancamento descricao={l.descricao} parcela={l.parcela} conta={l} categorias={categorias} nome={l.nome}
       etiqueta={etiquetaDaLinha(l)} />
   );
 
-  const comFiltro = !!(filtros.q || filtros.card || filtros.categoria || filtros.centro || filtros.pessoa || filtros.situacao || filtros.tipo);
+  const comFiltro = !!(filtros.q || filtros.card || filtros.categoria || filtros.centro || filtros.pessoa || filtros.situacao || filtros.tipo || filtros.conciliacao);
   const Vazio = () => (
     <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
       <p className="text-sm font-medium text-ink">{comFiltro ? "Nenhum lançamento com estes filtros" : "Nenhum lançamento no período"}</p>
@@ -231,6 +254,12 @@ function ExtratoTela(p: ExtratoViewProps) {
             <select {...sel("situacao")} aria-label="Situação">
               <option value="">Todas</option>
               {SITUACOES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
+            </select>
+          ) },
+          { id: "conciliacao", label: "Situação da conciliação", params: ["conciliacao"], render: () => (
+            <select value={filtros.conciliacao ?? ""} onChange={(e) => navegar({ conciliacao: e.target.value || null })} className={inputFiltro(filtros.conciliacao ?? "")} data-filtro="conciliacao" aria-label="Situação da conciliação">
+              <option value="">Todas</option>
+              {SITUACOES_CONCILIACAO.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
             </select>
           ) },
           { id: "tipo", label: "Tipo", params: ["tipo"], render: () => (

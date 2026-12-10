@@ -1,0 +1,159 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Search } from "lucide-react";
+import { cn, formatarMoeda } from "@/lib/utils";
+import { Modal } from "@/components/ui/modal";
+import { InputData } from "@/components/ui/input-data";
+import { Button } from "@/components/ui/button";
+import { StatusPill } from "@/components/ui/status-pill";
+import { toast } from "@/components/ui/avisos";
+import { contaDaBusca, DIAS_BUSCA, situacaoDoCandidato, somarDias, type CandidatoFrivo, type LinhaBanco } from "@/lib/financeiro/conciliacao";
+
+const br = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
+const tomDaSituacao = (t: ReturnType<typeof situacaoDoCandidato>["tom"]) => (t === "ok" ? "ok" : t === "atrasado" ? "atrasado" : t === "aberto" ? "atencao" : "previsto");
+
+/**
+ * Buscar lançamento (docs/fluxo-extrato/proposta.md, Parte 7), a janela do Conta Azul: "Escolha os lançamentos para
+ * conciliar com o valor do banco". Em cima, a linha do banco; o período (vem com 3 dias antes e depois da data do
+ * banco) e a pesquisa; a lista do mesmo sentido (desta conta e as em aberto sem conta, "(Em branco)"); embaixo, Valor
+ * do lançamento bancário, Valor selecionado e Diferença. Conciliar só acende com a diferença zerada; pode juntar
+ * mais de um (um depósito que paga duas contas).
+ */
+export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }: {
+  linha: LinhaBanco | null;
+  conta: { id: string; nome: string };
+  hoje: string;
+  onFechar: () => void;
+  onConciliado: () => void;
+}) {
+  const [de, setDe] = useState("");
+  const [ate, setAte] = useState("");
+  const [q, setQ] = useState("");
+  const [lista, setLista] = useState<CandidatoFrivo[] | null>(null);
+  const [erro, setErro] = useState("");
+  const [sel, setSel] = useState<string[]>([]);
+  const [enviando, setEnviando] = useState(false);
+
+  useEffect(() => {
+    if (!linha) return;
+    setDe(somarDias(linha.dia, -DIAS_BUSCA)); setAte(somarDias(linha.dia, DIAS_BUSCA)); setQ(""); setSel([]); setLista(null); setErro("");
+  }, [linha]);
+
+  const carregar = useCallback(async () => {
+    if (!linha || !de || !ate) return;
+    if (de > ate) { setErro("A data inicial vem antes da final."); return; }
+    setErro("");
+    try {
+      const u = new URLSearchParams({ de, ate, q });
+      const r = await fetch(`/api/financeiro/conciliacao/${encodeURIComponent(linha.id)}/buscar?${u}`, { cache: "no-store" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível buscar."); return; }
+      setLista(d.candidatos);
+    } catch { setErro("Erro de conexão."); }
+  }, [linha, de, ate, q]);
+  useEffect(() => {
+    const t = setTimeout(() => void carregar(), 250);
+    return () => clearTimeout(t);
+  }, [carregar]);
+
+  const escolhidos = useMemo(() => (lista ?? []).filter((c) => sel.includes(c.chave)), [lista, sel]);
+  const contas = linha ? contaDaBusca(linha, escolhidos) : null;
+  const alternar = (chave: string) => setSel((s) => (s.includes(chave) ? s.filter((x) => x !== chave) : [...s, chave]));
+
+  async function conciliar() {
+    if (!linha || !contas?.fecha || enviando) return;
+    setEnviando(true);
+    try {
+      const r = await fetch(`/api/financeiro/conciliacao/${encodeURIComponent(linha.id)}/conciliar`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chaves: sel }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar.", "erro"); return; }
+      toast("Lançamento conciliado.");
+      onConciliado();
+    } catch { toast("Erro de conexão.", "erro"); } finally { setEnviando(false); }
+  }
+
+  if (!linha) return null;
+  const entrada = linha.valor > 0;
+  const campo = "h-10 px-3 rounded-lg border border-surface-border bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary-500";
+  return (
+    <Modal aberto={!!linha} onFechar={onFechar} titulo="Pesquisar lançamento" tamanho="xl">
+      <div className="space-y-4" data-janela-buscar>
+        <p className="text-sm text-ink">Escolha os lançamentos para conciliar com o valor do banco.</p>
+        <div className="rounded-lg border border-surface-border bg-surface-alt/40 px-3 py-2 text-sm flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <span className="text-ink-muted">{entrada ? "Recebimento" : "Pagamento"}</span>
+          <b className={cn("tabular-nums", entrada ? "text-ok-texto" : "text-atrasado")}>{formatarMoeda(Math.abs(linha.valor))}</b>
+          <span className="tabular-nums">{br(linha.dia)}</span>
+          <span className="text-ink break-words">{linha.descricao}</span>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <div>
+            <span className="block text-sm font-medium text-ink mb-1">Período do vencimento</span>
+            <div className="flex items-center gap-2">
+              <span data-buscar-de><InputData value={de} onChange={setDe} aria-label="De" /></span>
+              <span className="text-sm text-ink-muted">até</span>
+              <span data-buscar-ate><InputData value={ate} onChange={setAte} aria-label="Até" /></span>
+            </div>
+          </div>
+          <label className="block flex-1 min-w-[12rem]">
+            <span className="block text-sm font-medium text-ink mb-1">Pesquisar</span>
+            <span className="relative block">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle" aria-hidden />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Descrição, cliente, fornecedor ou número" className={cn(campo, "w-full pl-9")} data-buscar-q />
+            </span>
+          </label>
+        </div>
+        {erro && <p className="text-sm text-atrasado" role="alert">{erro}</p>}
+
+        <div className="rounded-card border border-surface-border overflow-x-auto max-h-[22rem] overflow-y-auto">
+          <table className="w-full text-sm" data-lista-buscar>
+            <thead className="bg-surface-alt text-left text-xs uppercase tracking-wide text-ink-muted sticky top-0">
+              <tr>
+                <th className="w-10 px-3 py-2"><span className="sr-only">Selecionar</span></th>
+                <th className="px-3 py-2">{entrada ? "Recebido / vencimento" : "Pago / vencimento"}</th>
+                <th className="px-3 py-2">Descrição</th>
+                <th className="px-3 py-2">Conta</th>
+                <th className="px-3 py-2">Situação</th>
+                <th className="px-3 py-2 text-right">Valor (R$)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lista === null ? (
+                <tr><td colSpan={6} className="px-3 py-6 text-center text-ink-muted">Carregando…</td></tr>
+              ) : lista.length === 0 ? (
+                <tr><td colSpan={6} className="px-3 py-6 text-center text-ink-muted" data-buscar-vazio>Nenhum lançamento do Frivo neste período.</td></tr>
+              ) : lista.map((c) => {
+                const s = situacaoDoCandidato(c, hoje);
+                const marcado = sel.includes(c.chave);
+                return (
+                  <tr key={c.chave} className={cn("border-t border-surface-border cursor-pointer", marcado ? "bg-primary-50/60" : "hover:bg-surface-alt/50")} onClick={() => alternar(c.chave)} data-candidato={c.chave}>
+                    <td className="px-3 py-2"><input type="checkbox" checked={marcado} onChange={() => alternar(c.chave)} onClick={(e) => e.stopPropagation()} aria-label={`Escolher ${c.descricao}`} /></td>
+                    <td className="px-3 py-2 tabular-nums">{br(c.dia)}</td>
+                    <td className="px-3 py-2"><span className="block text-ink">{c.descricao}</span><span className="block text-xs text-ink-muted">{[c.nome, c.numero].filter(Boolean).join(" · ")}</span></td>
+                    <td className="px-3 py-2 text-ink-muted">{c.contaBancariaId ? conta.nome : "(Em branco)"}</td>
+                    <td className="px-3 py-2"><StatusPill tom={tomDaSituacao(s.tom)} tamanho="sm">{s.texto}</StatusPill></td>
+                    <td className="px-3 py-2 text-right tabular-nums">{formatarMoeda(c.valor).replace("R$", "").trim()}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {contas && (
+          <dl className="grid grid-cols-3 gap-3 rounded-lg border border-surface-border px-3 py-2 text-sm" data-buscar-totais>
+            <div><dt className="text-xs text-ink-muted">Valor do lançamento bancário</dt><dd className="font-semibold tabular-nums">{formatarMoeda(contas.banco)}</dd></div>
+            <div><dt className="text-xs text-ink-muted">Valor selecionado ({escolhidos.length})</dt><dd className="font-semibold tabular-nums">{formatarMoeda(contas.selecionado)}</dd></div>
+            <div><dt className="text-xs text-ink-muted">Diferença</dt><dd className={cn("font-semibold tabular-nums", contas.diferenca === 0 ? "text-ok-texto" : "text-atrasado")} data-diferenca>{formatarMoeda(contas.diferenca)}</dd></div>
+          </dl>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={onFechar}>Cancelar</Button>
+          <Button onClick={conciliar} loading={enviando} disabled={!contas?.fecha} data-buscar-conciliar>Conciliar</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

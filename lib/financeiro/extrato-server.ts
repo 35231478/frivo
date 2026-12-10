@@ -9,16 +9,17 @@ import { um, type ParamsUrl } from "@/lib/listagem";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { ehTransferencia, movimentosRealizados } from "@/lib/financeiro/movimentos";
 import { CLASSIFICACAO_RECEBER, FORNECEDOR_DA_CONTA, fontesDoRealizado, type Db, type PeriodoDias } from "@/lib/financeiro/movimentos-server";
+import { movimentosConciliados } from "@/lib/financeiro/conciliacao-server";
 import {
   contasEscolhidas, linhaPassa, linhasEmAberto, montarExtrato, PAGAR_EM_ABERTO, RECEBER_EM_ABERTO,
   type ContaDoExtrato, type Extrato, type FiltrosExtrato,
 } from "@/lib/financeiro/extrato";
 
 /** Os parâmetros da URL que filtram a lista (o período e a conta escolhem as linhas e o saldo) */
-export const PARAMS_FILTRO_EXTRATO = ["q", "card", "categoria", "centro", "pessoa", "situacao", "tipo"] as const;
+export const PARAMS_FILTRO_EXTRATO = ["q", "card", "categoria", "centro", "pessoa", "situacao", "tipo", "conciliacao"] as const;
 
 export const filtrosDaUrl = (sp: ParamsUrl): FiltrosExtrato => ({
-  busca: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), situacao: um(sp.situacao), tipo: um(sp.tipo), pessoa: um(sp.pessoa),
+  busca: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), situacao: um(sp.situacao), tipo: um(sp.tipo), pessoa: um(sp.pessoa), conciliacao: um(sp.conciliacao),
 });
 
 export interface ExtratoDaEmpresa extends Extrato {
@@ -88,6 +89,9 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   const escolhidas = opts.contaTravada ? new Set(contas.some((c) => c.id === opts.contaTravada) ? [opts.contaTravada] : [])
     : contasEscolhidas(um(sp.contas), contas);
   const extrato = montarExtrato({ contas, realizados, abertos, dias, escolhidas });
+  // Parte 7: o ícone de conciliada e o filtro "Situação da conciliação"
+  const conciliados = await movimentosConciliados(empresaId, extrato.linhas.filter((l) => l.realizada).map((l) => l.id), db);
+  for (const l of extrato.linhas) if (conciliados.has(l.id)) l.conciliada = true;
   const filtros = filtrosDaUrl(sp);
   const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";
   const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));

@@ -94,6 +94,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
           importou={!!resumoConc}
           hoje={hoje}
           contas={d.contas.map((c) => ({ id: c.id, nome: c.nome, ativo: c.ativo }))}
+          sugestoes={tela?.sugestoes ?? {}}
         />
       ) : (
       <ExtratoView
@@ -101,11 +102,11 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
         linhas={linhas.map((l) => ({
           id: l.id, origem: l.origem, tipo: l.tipo, dia: l.dia, valor: l.valor, saldo: l.saldo, realizada: l.realizada,
           situacao: l.situacao, numero: l.numero, descricao: l.descricao, nome: l.nome, parcela: l.parcela, href: l.href,
-          categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, contaId: l.contaId,
+          categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, contaId: l.contaId, conciliada: l.conciliada,
         }))}
         totais={e.totais}
         periodo={periodo}
-        filtros={{ q: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), pessoa: um(sp.pessoa), situacao: um(sp.situacao), tipo: um(sp.tipo) }}
+        filtros={{ q: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), pessoa: um(sp.pessoa), situacao: um(sp.situacao), tipo: um(sp.tipo), conciliacao: um(sp.conciliacao) }}
         contas={[]}
         escolhidas={[...e.escolhidas]}
         categorias={categorias} centros={centros} pessoas={e.pessoas}

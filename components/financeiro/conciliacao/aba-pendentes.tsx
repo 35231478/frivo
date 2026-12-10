@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowDownUp, Archive, Check, FileUp, Search } from "lucide-react";
+import { ArrowDownUp, Archive, Check, FileUp, Search, Unlink } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -14,9 +14,10 @@ import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cad
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { useJanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
+import { BuscarLancamento } from "@/components/financeiro/conciliacao/buscar-lancamento";
 import {
   avisoAoConciliar, filtrarPendentes, ordenarPendentes, ROTULO_ORDEM, situacaoDoCandidato, tipoDaLinha,
-  type CandidatoFrivo, type FiltroTipoPendente, type LinhaBanco, type OrdemPendentes,
+  type CandidatoFrivo, type FiltroTipoPendente, type LinhaBanco, type OrdemPendentes, type SugestaoLancamento,
 } from "@/lib/financeiro/conciliacao";
 
 export interface ParTela { linha: LinhaBanco; par: CandidatoFrivo | null }
@@ -32,6 +33,8 @@ export interface AbaPendentesProps {
   hoje: string;
   /** As contas da empresa (Nova transferência) */
   contas: ContaOpcao[];
+  /** O que o Novo lançamento de cada linha já traz (automação ou a última conciliação da mesma descrição) */
+  sugestoes?: Record<string, SugestaoLancamento>;
 }
 
 /** O lugar do ícone no item de Ordenar que não está escolhido (os textos ficam alinhados) */
@@ -56,9 +59,11 @@ async function enviar(url: string, corpo: unknown): Promise<{ ok: boolean; erro?
  * A aba Conciliações pendentes do detalhe da conta (docs/fluxo-extrato/proposta.md, Parte 7), na ordem do Conta
  * Azul: o aviso de mês anterior, a busca, os contadores que também filtram, Ordenar, e os pares lado a lado: a linha
  * do banco à esquerda, Conciliar no meio e, à direita, o lançamento encontrado ou o Novo lançamento / Nova
- * transferência. Buscar lançamento, a seleção em lote, Editar e Desvincular entram com o F11.
+ * transferência, com a sugestão da automação ou da última conciliação. Buscar lançamento (e Buscar outro) abre a
+ * janela de escolher; Desvincular tira o lançamento encontrado do par (fica o Novo lançamento). A seleção junta
+ * Conciliar, Desvincular e Arquivar em lote.
  */
-export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, contas }: AbaPendentesProps) {
+export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, contas, sugestoes = {} }: AbaPendentesProps) {
   const janelas = useJanelasConciliacao();
   const onImportar = () => janelas?.abrir("importar");
   const onArquivados = () => janelas?.abrir("arquivados");
@@ -71,6 +76,10 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   const categorias = useCadastro("categorias-financeiras");
   const fornecedores = useCadastro("fornecedores");
   const centros = useCadastro("centros-custo");
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [dispensados, setDispensados] = useState<Set<string>>(new Set());
+  const [buscando, setBuscando] = useState<LinhaBanco | null>(null);
+  const [lote, setLote] = useState<"" | "conciliar" | "arquivar">("");
 
   const visiveis = useMemo(() => {
     const porId = new Map(pares.map((p) => [p.linha.id, p]));
@@ -101,6 +110,43 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
     { chave: "PAGAMENTOS", rotulo: "Pagamentos", n: resumo.pagamentos, cor: "text-atrasado" },
   ];
   const outras = contas.filter((c) => c.id !== conta.id && c.ativo);
+  // O par que vale na tela: o encontrado, se ninguém desvinculou
+  const parDe = (p: ParTela) => (p.par && !dispensados.has(p.linha.id) ? p.par : null);
+  const marcados = visiveis.filter((p) => sel.has(p.linha.id));
+  const comPar = marcados.filter((p) => parDe(p));
+  const todosMarcados = visiveis.length > 0 && marcados.length === visiveis.length;
+  const alternar = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const atualizar = () => { setSel(new Set()); router.refresh(); };
+
+  async function conciliarLote() {
+    if (!comPar.length || lote) return;
+    setLote("conciliar");
+    try {
+      const r = await fetch("/api/financeiro/conciliacao/lote", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pares: comPar.map((p) => ({ itemId: p.linha.id, chave: parDe(p)!.chave })) }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar.", "erro"); return; }
+      const n = d.feitos.length, f = d.falhas.length;
+      if (n) toast(n === 1 ? "1 lançamento conciliado." : `${n} lançamentos conciliados.`);
+      if (f) toast(`${f === 1 ? "1 lançamento não foi conciliado" : `${f} lançamentos não foram conciliados`}: ${d.falhas[0].erro}`, "erro");
+      atualizar();
+    } catch { toast("Erro de conexão.", "erro"); } finally { setLote(""); }
+  }
+  function desvincularLote() {
+    setDispensados((d) => new Set([...d, ...comPar.map((p) => p.linha.id)]));
+    setSel(new Set());
+  }
+  async function arquivarLote() {
+    if (!marcados.length || lote) return;
+    setLote("arquivar");
+    const r = await enviar("/api/financeiro/conciliacao/itens", { acao: "arquivar", ids: marcados.map((p) => p.linha.id) });
+    setLote("");
+    if (!r.ok) { toast(r.erro ?? "Não foi possível arquivar.", "erro"); return; }
+    toast(marcados.length === 1 ? "Lançamento do banco arquivado." : `${marcados.length} lançamentos do banco arquivados.`);
+    atualizar();
+  }
 
   return (
     <div className="space-y-4" data-aba-pendentes>
@@ -138,7 +184,17 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
           ))}
         </div>
 
-        <div className="flex justify-end border-b border-surface-border pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-border pb-3">
+          <div className="flex flex-wrap items-center gap-2" data-barra-lote>
+            <label className="inline-flex items-center gap-2 px-2 text-sm text-ink">
+              <input type="checkbox" checked={todosMarcados} disabled={!visiveis.length}
+                onChange={() => setSel(todosMarcados ? new Set() : new Set(visiveis.map((p) => p.linha.id)))} data-selecionar-todos />
+              {marcados.length ? `${marcados.length} selecionado(s)` : "Selecionar lançamentos"}
+            </label>
+            <Button size="sm" onClick={conciliarLote} loading={lote === "conciliar"} disabled={!comPar.length || !!lote || !conta.ativo} data-lote-conciliar>Conciliar</Button>
+            <Button size="sm" variant="outline" onClick={desvincularLote} disabled={!comPar.length || !!lote} data-lote-desvincular><Unlink className="w-4 h-4" />Desvincular</Button>
+            <Button size="sm" variant="outline" onClick={arquivarLote} loading={lote === "arquivar"} disabled={!marcados.length || !!lote} data-lote-arquivar><Archive className="w-4 h-4" />Arquivar</Button>
+          </div>
           <MenuAcoes rotulo="Ordenar" largura="w-64" dadosGatilho={{ "data-ordenar": "menu" }}
             classeGatilho="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink hover:bg-surface-alt"
             gatilho={<><ArrowDownUp className="w-4 h-4" />Ordenar</>}>
@@ -158,17 +214,20 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
               <span>Lançamentos do banco</span><span /><span>Lançamentos do Frivo</span>
             </div>
             {visiveis.map((p) => (
-              <ParConciliacao key={p.linha.id} conta={conta} par={p} hoje={hoje} outras={outras}
-                categorias={categorias.itens} fornecedores={fornecedores.itens} centros={centros.itens} aoMudar={() => router.refresh()} />
+              <ParConciliacao key={p.linha.id} conta={conta} par={{ linha: p.linha, par: parDe(p) }} hoje={hoje} outras={outras}
+                categorias={categorias.itens} fornecedores={fornecedores.itens} centros={centros.itens} aoMudar={atualizar}
+                sugestao={sugestoes[p.linha.id] ?? null} selecionado={sel.has(p.linha.id)} onSelecionar={() => alternar(p.linha.id)}
+                onBuscar={() => setBuscando(p.linha)} onDesvincular={() => setDispensados((d) => new Set(d).add(p.linha.id))} />
             ))}
           </div>
         )}
       </div>
+      <BuscarLancamento linha={buscando} conta={conta} hoje={hoje} onFechar={() => setBuscando(null)} onConciliado={() => { setBuscando(null); atualizar(); }} />
     </div>
   );
 }
 
-function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, centros, aoMudar }: {
+function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, centros, aoMudar, sugestao, selecionado, onSelecionar, onBuscar, onDesvincular }: {
   conta: { id: string; nome: string; ativo: boolean };
   par: ParTela;
   hoje: string;
@@ -177,14 +236,19 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
   fornecedores: ItemCadastro[];
   centros: ItemCadastro[];
   aoMudar: () => void;
+  sugestao: SugestaoLancamento | null;
+  selecionado: boolean;
+  onSelecionar: () => void;
+  onBuscar: () => void;
+  onDesvincular: () => void;
 }) {
   const { linha, par: achado } = par;
   const entrada = tipoDaLinha(linha) === "ENTRADA";
   const [aba, setAba] = useState<"novo" | "transferencia">("novo");
-  const [descricao, setDescricao] = useState(descricaoSugerida(linha.descricao));
-  const [categoriaId, setCategoriaId] = useState("");
-  const [contraparteId, setContraparteId] = useState("");
-  const [centroCustoId, setCentroCustoId] = useState("");
+  const [descricao, setDescricao] = useState(sugestao?.descricao || descricaoSugerida(linha.descricao));
+  const [categoriaId, setCategoriaId] = useState(sugestao?.categoriaId ?? "");
+  const [contraparteId, setContraparteId] = useState(sugestao?.contraparteId ?? "");
+  const [centroCustoId, setCentroCustoId] = useState(sugestao?.centroCustoId ?? "");
   const [outraContaId, setOutraContaId] = useState("");
   const [erros, setErros] = useState<Record<string, string>>({});
   const [ocupado, setOcupado] = useState<"" | "conciliar" | "arquivar">("");
@@ -237,7 +301,10 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
       <div className="rounded-card border border-surface-border bg-white flex flex-col" data-linha-banco>
         <div className="p-4 space-y-1.5 flex-1">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="text-sm"><b className="tabular-nums">{br(linha.dia)}</b> <span className="text-ink-muted">{diaSemana(linha.dia)}</span></span>
+            <span className="text-sm inline-flex items-baseline gap-2">
+              <input type="checkbox" checked={selecionado} onChange={onSelecionar} aria-label={`Selecionar ${linha.descricao}`} data-selecionar={linha.id} className="self-center" />
+              <span><b className="tabular-nums">{br(linha.dia)}</b> <span className="text-ink-muted">{diaSemana(linha.dia)}</span></span>
+            </span>
             <b className={cn("text-lg tabular-nums", entrada ? "text-ok-texto" : "text-atrasado")} data-valor-banco>{valorTexto(linha.valor)}</b>
           </div>
           <p className="text-sm text-ink break-words">{linha.descricao}</p>
@@ -258,7 +325,13 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
       <div className="rounded-card border border-surface-border bg-white flex flex-col" data-lado-frivo={achado ? "encontrado" : aba}>
         {achado ? (
           <div className="p-4 space-y-3">
-            <span className="inline-flex rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white">Lançamento encontrado</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white">Lançamento encontrado</span>
+              <span className="inline-flex items-center gap-3 text-sm">
+                <button type="button" onClick={onBuscar} className="font-medium text-primary-600 hover:underline" data-buscar-outro>Pesquisar outro</button>
+                <button type="button" onClick={onDesvincular} className="inline-flex items-center gap-1 font-medium text-ink-muted hover:text-ink" data-desvincular><Unlink className="w-3.5 h-3.5" aria-hidden />Desvincular</button>
+              </span>
+            </div>
             <div className="rounded-lg border border-primary-300 bg-primary-50/60 p-3 space-y-1" data-encontrado={achado.chave}>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-ink-muted tabular-nums">{br(achado.dia)}</span>
@@ -274,11 +347,14 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
           </div>
         ) : (
           <div className="p-4 space-y-3">
-            <div className="inline-flex rounded-lg border border-surface-border p-0.5" role="tablist" aria-label="Lançamento do Frivo">
-              {([["novo", "Novo lançamento"], ["transferencia", "Nova transferência"]] as const).map(([k, r]) => (
-                <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => { setAba(k); setErros({}); }} data-aba-frivo={k}
-                  className={cn("rounded-md px-3 py-1 text-xs font-semibold", aba === k ? "bg-primary-600 text-white" : "text-ink hover:bg-surface-alt")}>{r}</button>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex rounded-lg border border-surface-border p-0.5" role="tablist" aria-label="Lançamento do Frivo">
+                {([["novo", "Novo lançamento"], ["transferencia", "Nova transferência"]] as const).map(([k, r]) => (
+                  <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => { setAba(k); setErros({}); }} data-aba-frivo={k}
+                    className={cn("rounded-md px-3 py-1 text-xs font-semibold", aba === k ? "bg-primary-600 text-white" : "text-ink hover:bg-surface-alt")}>{r}</button>
+                ))}
+              </div>
+              <button type="button" onClick={onBuscar} className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline" data-buscar-lancamento><Search className="w-3.5 h-3.5" aria-hidden />Pesquisar lançamento</button>
             </div>
             {aba === "novo" ? (
               <div className="grid gap-3 sm:grid-cols-2">
@@ -291,6 +367,11 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
                   <span className="block text-sm font-medium text-ink mb-1">Categoria <span className="text-atrasado">*</span></span>
                   <SeletorCategoria tipo={entrada ? "RECEITA" : "DESPESA"} valor={categoriaId} onChange={setCategoriaId} itens={categorias} placeholder="Selecione…" nome="categoriaId" />
                   {erro("categoriaId")}
+                  {sugestao?.categoriaId && categoriaId === sugestao.categoriaId && (
+                    <span className="block mt-1 text-xs text-ink-muted" data-sugestao={sugestao.origem}>
+                      {sugestao.origem === "AUTOMACAO" ? "Sugerida pela automação" : "Sugerida pela última conciliação deste lançamento do banco"}
+                    </span>
+                  )}
                 </div>
                 <div>
                   <span className="block text-sm font-medium text-ink mb-1">{entrada ? <>Cliente <span className="text-atrasado">*</span></> : "Fornecedor"}</span>

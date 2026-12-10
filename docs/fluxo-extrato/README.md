@@ -16,7 +16,7 @@ a Transferência entre contas, as Contas financeiras e a Conciliação bancária
 | `rascunho/index.html` | Rascunho navegável (dados fictícios). `rascunho/prints.mjs` gera os prints |
 | `prints/` | `antes-*`: o Frivo de hoje, na empresa de demonstração. `rascunho-*`: o rascunho. `depois-f*`: cada parte pronta |
 | `sql/medir.sql` | Consultas só de leitura para medir o tamanho dos casos antes da fase 2 |
-| `sql/` | Só `medir.sql` (leitura). Os rascunhos do F3, F9 e F10 já foram para `prisma/sql` |
+| `sql/` | Só `medir.sql` (leitura). Os rascunhos do F3, F9, F10 e F11 já foram para `prisma/sql` |
 
 **Regra dos prints do Conta Azul.** Servem só para olhar. Nunca entram no repositório nem em PR: têm dados
 reais de outra empresa e a tela é de outro produto. Os documentos descrevem com palavras próprias o que o

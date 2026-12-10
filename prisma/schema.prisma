@@ -660,6 +660,7 @@ model Empresa {
   documentosEmpresaConfig DocumentoEmpresaConfig?
   licitacoes              Licitacao[]
   licitacaoDatas          LicitacaoData[]
+  conciliacaoAutomacoes   ConciliacaoAutomacao[]
   @@map("empresas")
 }
 
@@ -1317,6 +1318,7 @@ model Usuario {
   conciliacoesCriadas     Conciliacao[]            @relation("ConciliacaoCriadaPor")
   conciliacoesDesfeitas   Conciliacao[]            @relation("ConciliacaoDesfeitaPor")
   conciliacaoPreferencias ConciliacaoPreferencia[] @relation("ConciliacaoPreferenciaPor")
+  conciliacaoAutomacoesCriadas ConciliacaoAutomacao[] @relation("ConciliacaoAutomacaoCriadaPor")
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
   @@map("usuarios")
@@ -1678,6 +1680,7 @@ model Cliente {
 
   /// Retorno programado: as próximas manutenções combinadas (aviso, não OS)
   retornosProgramados RetornoProgramado[]
+  conciliacaoAutomacoes ConciliacaoAutomacao[]
 
   @@unique([cpfCnpj, empresaId])
   @@index([empresaId, ativo])
@@ -5139,6 +5142,35 @@ model ConciliacaoPreferencia {
   @@map("conciliacao_preferencias")
 }
 
+/// Configurar conciliação › Automações (docs/fluxo-extrato/proposta.md, Parte 7, F11): quando a descrição da linha do
+/// banco contém o texto, o Novo lançamento já vem com a descrição, a categoria, o cliente/fornecedor e o centro de custo
+/// da regra. Por empresa; RECEITA vale para a linha de entrada, DESPESA para a de saída.
+model ConciliacaoAutomacao {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  tipo          String
+  texto         String
+  descricao     String?
+  categoriaId   String?  @map("categoria_id")
+  clienteId     String?  @map("cliente_id")
+  fornecedorId  String?  @map("fornecedor_id")
+  centroCustoId String?  @map("centro_custo_id")
+  ativo         Boolean  @default(true)
+  criadoPorId   String?  @map("criado_por_id")
+  criadoEm      DateTime @default(now()) @map("criado_em")
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+
+  empresa     Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  categoria   CategoriaFinanceira? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+  cliente     Cliente?             @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+  fornecedor  Fornecedor?          @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
+  centroCusto CentroCusto?         @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
+  criadoPor   Usuario?             @relation("ConciliacaoAutomacaoCriadaPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, tipo])
+  @@map("conciliacao_automacoes")
+}
+
 model CategoriaFinanceira {
   id        String   @id @default(cuid())
   empresaId String   @map("empresa_id")
@@ -5166,6 +5198,7 @@ model CategoriaFinanceira {
   /// Fornecedores que têm esta categoria como padrão (aprendida na nota de compra)
   fornecedoresPadrao Fornecedor[]
   notasCompra        NotaCompra[]
+  conciliacaoAutomacoes ConciliacaoAutomacao[]
 
   @@index([empresaId, tipo])
   @@map("categorias_financeiras")
@@ -5372,6 +5405,7 @@ model CentroCusto {
   contasReceber      ContaReceber[]
   fornecedoresPadrao Fornecedor[]
   notasCompra        NotaCompra[]
+  conciliacaoAutomacoes ConciliacaoAutomacao[]
 
   @@index([empresaId, ativo])
   @@map("centros_custo")
@@ -5402,6 +5436,7 @@ model Fornecedor {
   notasCompra       NotaCompra[]
   deParas           DeParaProdutoFornecedor[]
   pedidosCompra     PedidoCompraInterno[]
+  conciliacaoAutomacoes ConciliacaoAutomacao[]
 
   @@unique([empresaId, documento])
   @@index([empresaId, ativo])
