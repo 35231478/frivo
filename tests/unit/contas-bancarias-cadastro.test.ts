@@ -62,7 +62,7 @@ describe("Contas bancárias — gaveta e tela", () => {
   it("Excluir travado com movimento ou boleto ligado, com o motivo", () => {
     expect(motivoExcluirNaTela(null)).toBeNull();
     expect(motivoExcluirNaTela({ movimentos: 0, boleto: null })).toBeNull();
-    expect(motivoExcluirNaTela({ movimentos: 3, boleto: null })).toMatch(/^Excluir bloqueado: há cobranças ou recebimentos nesta conta\. Inative/);
+    expect(motivoExcluirNaTela({ movimentos: 3, boleto: null })).toMatch(/^Excluir bloqueado: há lançamentos nesta conta\. Inative/);
     expect(motivoExcluirNaTela({ movimentos: 0, boleto: { texto: "Ligada" } })).toMatch(/o boleto cai nesta conta\. Desligue “Emite boleto” antes/);
   });
 

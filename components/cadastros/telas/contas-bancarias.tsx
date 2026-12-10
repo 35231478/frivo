@@ -44,7 +44,7 @@ export function ContasBancariasTela({ saldos }: { saldos: SaldosDaTela }) {
     <CadastroPadrao
       entidade="contas-bancarias"
       Editor={Editor}
-      ajuda="Onde o dinheiro entra. A conta padrão vem marcada nas cobranças novas. Inativar tira a conta das cobranças novas; as existentes continuam com ela. Excluir só sem movimento."
+      ajuda="Onde o dinheiro entra e de onde sai. A conta padrão vem marcada nas cobranças e nas despesas novas. Inativar tira a conta dos lançamentos novos; os existentes continuam com ela. Excluir só sem movimento."
       aviso={(recarregar) => {
         recarregarRef.current = recarregar;
         return (

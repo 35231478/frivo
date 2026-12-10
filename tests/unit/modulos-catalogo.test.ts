@@ -311,7 +311,7 @@ describe("O catálogo é coerente com o resto do sistema", () => {
       ["components/os/atividade-equipamentos.tsx", "equipamentos"],
       ["components/orcamento/proposta-campos.tsx", "equipamentos"],
       ["components/equipamentos/equipamento-perfil.tsx", "qrcodes"],
-      ["components/forms/equipamento-form.tsx", "qrcodes"],
+      // EQP-01: a edição do equipamento não tem mais a aba QR Code; o QR fica só na ficha (acima).
       ["app/(dashboard)/equipamentos/equipamentos-lista-client.tsx", "qrcodes"],
       ["components/acoes-massa/barra.tsx", "qrcodes"],
     ];

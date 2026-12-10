@@ -160,7 +160,7 @@ function EscolhaIcone({ valor, automatico, onChange }: { valor: Icone | ""; auto
           );
         })}
       </div>
-      <p className="text-xs text-ink-muted">Aparece no relatório, no app do técnico e na lista dos tipos. Automático usa o ícone do tipo base.</p>
+      <p className="text-xs text-ink-muted">Aparece no relatório, no app do colaborador e na lista dos tipos. Automático usa o ícone do tipo base.</p>
     </div>
   );
 }

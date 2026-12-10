@@ -332,7 +332,7 @@ describe("QR Codes (impressão)", () => {
     expect(txt($("style"))).toMatch(/@media screen \{ \.etiquetas-grid \{ min-width: max-content; \} \}/);
     expect($("[data-opcoes-etiqueta]")!.className).toContain("grid-cols-1");
     expect($<HTMLElement>("[data-imprimir]")!.className).toContain("w-full sm:w-auto");
-    expect(dica("Imprimir QR Codes")).toContain("tamanho real");
+    expect(dica("Imprimir etiquetas")).toContain("tamanho real");
   });
 
   // QA-58: 30 etiquetas saíam 9 (1 folha) e o menu de baixo do celular saía impresso por cima. O painel do
@@ -591,7 +591,7 @@ describe("Equipamentos", () => {
     expect(gravacoes()).toEqual([]);
   });
 
-  describe("aba QR Code da edição", () => {
+  describe("seção QR (o que o botão 'QR Code' da ficha abre)", () => {
     async function abrir(qr: { id: string; codigo: string } | null) {
       const { EquipamentoQrSection } = await import("@/components/forms/equipamento-qr-section");
       respostas["GET /api/qrcodes"] = { status: 200, corpo: [{ id: "q5", codigo: "QR-105" }] };

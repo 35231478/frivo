@@ -44,6 +44,7 @@ import { reservarNumeros } from "@/lib/numeracao-server";
 import { whereNotasCompra } from "@/lib/listas/filtros";
 import { lerDanfe, valoresDaNota, type ValoresNota } from "@/lib/compras/danfe";
 import { motivoNaoDescartarNota, motivoNaoRestaurarNota, msgNotaJaImportadaDeNovo } from "@/lib/cadastros/regras-arquivar";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 
 /** Recusa com status HTTP e dados extras (ex.: a nota que já existe). */
 export { LABEL_STATUS_NOTA };
@@ -630,6 +631,8 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     const ajustadas = nota.parcelas != null;
     // Uma sequência de números pelo contador da empresa, sob trava (nunca duplica)
     const numeros = parcelas.length ? await reservarNumeros(tx, empresaId, "conta_pagar", parcelas.length) : [];
+    // Conta de pagamento: a conta padrão da empresa (a mesma do recebimento)
+    const contaBancariaId = parcelas.length ? await contaPadraoDaEmpresa(empresaId, tx) : null;
     const contas = [];
     for (const [i, p] of parcelas.entries()) {
       const valor = arred(p.valor);
@@ -642,7 +645,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
           descricao: `NF ${nota.numero}/${nota.serie}${parcelas.length > 1 ? ` — parcela ${i + 1}/${parcelas.length}` : ""}`,
           valorTotal: valor, valorPago: 0, saldoRestante: valor, status: "PENDENTE", dataVencimento: new Date(`${p.vencimento}T12:00:00.000Z`),
           notaCompraId: nota.id, pedidoCompraId: pedidoDaConta,
-          categoriaId: nota.categoriaId, centroCustoId: nota.centroCustoId, formaPagamento: nota.formaPagamento,
+          categoriaId: nota.categoriaId, centroCustoId: nota.centroCustoId, formaPagamento: nota.formaPagamento, contaBancariaId,
           linhaDigitavel: boleto?.ok ? boleto.boleto.linhaDigitavel : null, codigoBarrasBoleto: boleto?.ok ? boleto.boleto.codigoBarras : null,
           observacao: p.duplicata ? `Duplicata ${p.duplicata} da NF-e ${nota.chaveAcesso}`
             : `${deQual} da NF-e ${nota.chaveAcesso}${ajustadas ? " (parcelas ajustadas no lançamento)" : " (à vista)"}`,

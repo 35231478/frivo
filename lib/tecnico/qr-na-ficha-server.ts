@@ -14,6 +14,7 @@ import { vincularQrcode } from "@/lib/qrcodes/regras";
 import { lerValorQr, MSG_QR_NAO_RECONHECIDO } from "@/lib/tecnico/qr-campo";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
+import { DO_APP } from "@/lib/colaborador/app";
 
 export const ACAO_QR_COLADO_CAMPO = "QR colado em campo";
 
@@ -36,7 +37,7 @@ export async function colarEtiquetaQr(ctx: ContextoExecucao, equipamentoId: stri
   const eq = await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId }, select: { nome: true, marca: true, modelo: true } });
   const titulo = (eq?.nome ?? "").trim() || [eq?.marca, eq?.modelo].filter((v) => (v ?? "").trim()).join(" ") || "Equipamento";
   await prisma.osHistorico.create({
-    data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId, acao: ACAO_QR_COLADO_CAMPO, detalhes: `${titulo}: etiqueta ${qr.codigo} colada em campo (app do técnico).` },
+    data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId, acao: ACAO_QR_COLADO_CAMPO, detalhes: `${titulo}: etiqueta ${qr.codigo} colada em campo ${DO_APP}.` },
   });
   return { ok: true, status: 200, dados: { codigo: qr.codigo, tokenPublico: qr.tokenPublico, jaEra: false } };
 }

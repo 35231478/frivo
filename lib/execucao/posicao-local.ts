@@ -18,6 +18,7 @@ import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { ACAO_POSICAO_LOCAL, ORIGEM_CHEGADA_APP, detalhePosicaoLocal, leituraServeParaLocal, type PosicaoLocal } from "@/lib/tecnico/chegada-gps";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
+import { DO_APP } from "@/lib/colaborador/app";
 
 export type ResultadoPosicaoLocal = "gravada" | "ja-tinha" | "desligado" | "imprecisa" | "sem-unidade";
 
@@ -41,7 +42,7 @@ export async function gravarPosicaoDoLocal(ctx: ContextoExecucao, p: PosicaoLoca
   await prisma.osHistorico.create({
     data: {
       ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: ACAO_POSICAO_LOCAL, criadoEm: registradoEm,
-      detalhes: `${detalhePosicaoLocal(unidade?.nome ?? "Local", p)} (app do técnico)`.slice(0, 1000),
+      detalhes: `${detalhePosicaoLocal(unidade?.nome ?? "Local", p)} ${DO_APP}`.slice(0, 1000),
     },
   });
   return "gravada";

@@ -98,6 +98,7 @@ futuro soma também o previsto até ele, menos o que está em aberto e já vence
 - **P0 do pagar.** Até ele entrar, todo pagamento fica em "(Em branco)". Quando o pagamento passar a guardar a
   conta, o P0 troca uma linha em `lib/financeiro/movimentos-server.ts` (`contaDoPagamento` e o campo no select do
   pagamento); a regra e as telas não mudam. Nenhum arquivo do contas a pagar é tocado pelo F1.
+  **Entrou (P0, 10/12):** o pagamento leva a conta gravada nele; os de antes do P0 seguem em "(Em branco)".
 
 ## Parte 2. Extrato de movimentações
 
@@ -209,6 +210,29 @@ Gaveta "Nova transferência entre contas", aberta pelo Nova ▾ do extrato (e do
 - Conta inativa não aparece no seletor; a transferência antiga com ela continua valendo.
 - O saldo disponível que o Conta Azul mostra em cima é da conta digital deles. No Frivo, embaixo de cada conta
   escolhida aparece o saldo dela hoje (Parte 1), em texto pequeno. Fica escrito como diferença.
+
+**Como o F3 entrou.**
+
+- **Banco:** `prisma/sql/2027-05-17_transferencias_contas.sql` (só aditivo, idempotente, roda antes do merge), com
+  `transferencias_contas` e dois CHECKs: valor maior que zero e contas diferentes. O rascunho da fase 1 saiu de
+  `docs/fluxo-extrato/sql`. Conta com transferência (mesmo excluída) não se exclui: inativa, e a mensagem diz por quê.
+- **Regras** em `lib/financeiro/transferencias.ts` (o formulário, a rota e os testes usam as mesmas mensagens) e o
+  servidor em `transferencias-server.ts`, sempre com `empresaId`. A rota é `/api/financeiro/transferencias` (POST) e
+  `/[id]` (GET, PUT, DELETE), com a permissão Fluxo de caixa.
+- **Movimentos.** Cada transferência não excluída vira dois movimentos do F1 (saída na origem, entrada no destino),
+  então o saldo das contas, o extrato e, depois, o fluxo novo saem da mesma lista. O Realizado antigo do fluxo
+  (até o F4) deixa a transferência de fora: ele só soma receitas e despesas.
+- **Extrato.** Duas linhas "Transferido", com a descrição, a etiqueta "Transferência de Saída" ou "Transferência de
+  Entrada" no lugar da categoria e a outra conta ao lado. Fora dos cinco totais e dos cards. No Mais filtros, o
+  Tipo ganhou "Transferência" e a Situação "Transferido"; Cliente/Fornecedor não mostra transferência. Exportar e
+  Imprimir levam o mesmo.
+- **Nova ▾ › Transferência (Alt+T)** abre a gaveta. Clicar na linha da transferência abre a mesma gaveta para
+  editar. As ações da linha (a coluna no fim da tabela) entram agora só para a transferência: Editar transferência
+  e Excluir transferência. "Ver detalhes da transferência" e "Desfazer conciliação" entram com as ações das outras
+  linhas (F5) e com a conciliação (Parte 7).
+- **Data** até hoje: a transferência é dinheiro que já se mexeu, e entra no extrato como realizada. O Conta Azul
+  pode deixar agendar; se a equipe usar, entra depois, como em aberto.
+- **Anexar arquivos** fica para o anexo comum (PR 5 do receber), como estava previsto.
 
 ## Parte 4. Fluxo de caixa diário e mensal
 
@@ -404,28 +428,39 @@ O Conta Azul mostra "Cliente" e "CPF" de quem pagou; o arquivo OFX não traz iss
 
 **Os três jeitos do cartão do Frivo:**
 
-1. **Lançamento encontrado.** O Frivo procura sozinho: mesmo valor, mesma conta, data até 3 dias de distância,
-   ainda não conciliado. Vale recebimento, pagamento, transferência e também conta em aberto: aí Conciliar dá a
+1. **Lançamento encontrado.** O Frivo procura sozinho: mesmo valor, mesma conta, ainda não conciliado, com a
+   data igual (correspondência exata) ou até 5 dias de distância (aproximada), cada uma ligada ou não em
+   Configurar conciliação › Preferências. Vale recebimento, pagamento, transferência e também conta em aberto: aí Conciliar dá a
    baixa na data e na conta do banco, pela mesma função de baixa do Contas a receber e do Contas a pagar, e o
    cartão avisa ("Ao conciliar: recebido em 07/12/2026"). Se houver mais de um, vem o de data mais perto;
-   "Buscar outro" troca. Como o Conta Azul desenha esse cartão é print que falta; o rascunho mostra a sugestão.
-2. **Novo lançamento** e **Nova transferência**, as duas abas do Conta Azul, quando nada foi encontrado. Novo
-   lançamento: Descrição\* (vem a do banco), Categoria\*, Cliente (entrada) ou Fornecedor (saída) e Centro de
+   "Buscar outro" troca. Não houve print de um par já achado: o cartão segue o
+   rascunho.
+2. **Novo lançamento** e **Nova transferência**, as duas abas do Conta Azul (print de 10/12), quando nada foi
+   encontrado, com "Buscar lançamento" no canto. Novo lançamento: Descrição\* (vem a do banco), Categoria\*, Cliente (entrada) ou Fornecedor (saída) e Centro de
    custo; "Repetir lançamento"; "Completar informações" abre a Nova receita ou a Nova despesa (PRs do receber e do
    pagar) já com data, valor, conta e esses campos. Nova transferência: a outra conta; cria a transferência da
    Parte 3, e na outra conta a linha do banco dela acha essa transferência como par. Valor, data e conta nunca
    são digitados aqui: vêm da linha do banco.
-3. **Buscar lançamento.** Busca nos lançamentos da conta e nos "(Em branco)" por descrição, valor e data. Pode
-   ligar mais de um, desde que a soma dê o valor da linha do banco (um depósito que paga duas contas). Ligar um
-   "(Em branco)" grava a conta nele: é a pessoa que escolhe, na hora.
+3. **Buscar lançamento** (print de 10/12): uma janela "Escolha os lançamentos para conciliar com o valor do
+   banco". Em cima, a linha do banco (pagamento ou recebimento, valor, data no extrato e descrição). Filtros:
+   Período do vencimento (vem com 3 dias antes e depois da data do banco), Pesquisar, Conta (vem a conta, e dá
+   para tirar e buscar nos "(Em branco)"), Mais filtros (vem "Tipo de lançamento: Pagamentos, Transferência de
+   saída" na saída; o contrário na entrada) e Novo ▾. A lista: seleção, Vencimento, Pago/Recebido, Descrição,
+   Conta, Situação, Valor. Embaixo: Valor do lançamento bancário, Valor selecionado e Diferença, "Revisar
+   valores (N)" e Conciliar, que só acende com a diferença zerada. Pode ligar mais de um (um depósito que paga
+   duas contas). Ligar um "(Em branco)" grava a conta nele: é a pessoa que escolhe, na hora.
 
 **Sugestão** (o ícone do Conta Azul ao lado do campo): a Descrição vem do banco; a Categoria vem da última
 conciliação da mesma descrição do banco, na mesma empresa. Nada é gravado até Conciliar.
 
 **Arquivar** é o "ignorar" (tarifa já lançada de outro jeito, por exemplo): a linha sai das pendentes e vai para
-"Ver lançamentos arquivados", de onde volta. **Desvincular** desfaz a conciliação: a linha volta para pendente,
+"Ver lançamentos arquivados", de onde volta. **Lançamentos arquivados** (print de 10/12) é uma janela: aviso
+quando há arquivados em outros meses (com o atalho para eles), a conta e o tipo dela, uma frase nossa dizendo que
+restaurar uma linha repetida mexe no saldo e que a restaurada volta para as pendentes; Período (mês), Pesquisar e
+Limpar filtros; seleção com Restaurar e Excluir; colunas Data, Origem, Descrição, Valor e Situação. O Conta Azul
+também arquiva sozinho a linha que parece repetida; no Frivo, a linha com o mesmo identificador do banco nem entra. **Desvincular** desfaz a conciliação: a linha volta para pendente,
 o lançamento fica, e fica guardado quem e quando. O mesmo pelo "Desfazer conciliação" do extrato. **Editar** a
-linha do banco: o que dá para editar vem do print que falta.
+linha do banco: não houve print; fica fora do F10 até ter.
 
 **Valor pendente de conciliação**: a soma, com sinal, das linhas do banco pendentes no mês. Calculado, nunca
 guardado.
@@ -479,7 +514,7 @@ merge. Os rascunhos estão em `sql/` nesta pasta, um arquivo por PR:
 
 | PR | Arquivo (rascunho) | O que entra |
 |---|---|---|
-| F3 | `sql/F3-transferencias.sql` | `transferencias_contas` (nova) |
+| F3 | `prisma/sql/2027-05-17_transferencias_contas.sql` (feito) | `transferencias_contas` (nova) |
 | F9 | `sql/F9-contas-financeiras.sql` | `contas_bancarias.tipo` e `contas_bancarias.modalidade` (TEXT com CHECK) |
 | F10 | `sql/F10-conciliacao.sql` | `extrato_importacoes`, `extrato_itens`, `conciliacoes` (novas) |
 | — | `sql/medir.sql` | Só leitura: o que existe hoje em cada empresa (pergunta 2) |

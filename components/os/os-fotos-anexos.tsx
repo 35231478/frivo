@@ -20,6 +20,7 @@ import {
 } from "@/lib/os/galeria";
 import { LinhaDaGaleria } from "@/components/os/linha-da-galeria";
 import { Dica } from "@/components/ui/dica";
+import { TITULO_APP } from "@/lib/colaborador/app";
 
 const ACCEPT_DOCUMENTO = ".pdf,.doc,.docx,.xls,.xlsx";
 
@@ -35,7 +36,7 @@ function origemFoto(f: FotoGaleria): { rotulo: string; classe: string } {
   if (f.origem === "EXECUCAO") return { rotulo: "Execução", classe: "pill-acento" };
   if (f.origem === "ADICIONAL") return { rotulo: "Serviço adicional", classe: "pill-atencao" };
   if (f.semReferencia) return { rotulo: "Sem referência", classe: "pill-previsto" };
-  return f.atividade ? { rotulo: "App do técnico", classe: "pill-ok" } : { rotulo: "Escritório", classe: "pill-previsto" };
+  return f.atividade ? { rotulo: TITULO_APP, classe: "pill-ok" } : { rotulo: "Escritório", classe: "pill-previsto" };
 }
 const quemQuando = (f: { enviadoPor: string | null; enviadoEm: string }) =>
   [f.enviadoPor ?? "Autor não registrado", formatarDataHora(f.enviadoEm)].join(" · ");
@@ -284,7 +285,8 @@ function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onE
                   aria-label={`Ampliar foto: ${f.legenda}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={f.mini ?? f.src} alt="" loading="lazy" className="w-full h-full object-cover" data-foto-grade />
-                  <span className={cn(origem.classe, "absolute left-1.5 top-1.5 shadow-sm")}>{origem.rotulo}</span>
+                  {/* Embaixo à esquerda: em cima à direita fica o botão de excluir, e "App do colaborador" não cabe ao lado dele */}
+                  <span className={cn(origem.classe, "absolute left-1.5 bottom-1.5 max-w-[calc(100%-0.75rem)] truncate shadow-sm")} data-origem-foto>{origem.rotulo}</span>
                 </button>
                 <div className="p-2 space-y-0.5 min-w-0">
                   <div className="flex items-start gap-1">

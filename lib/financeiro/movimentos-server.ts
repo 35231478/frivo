@@ -1,6 +1,6 @@
 /**
- * Movimentos de dinheiro no servidor: busca no banco, só da empresa, os recebimentos, as recebidas antigas e os
- * pagamentos, e passa pelas regras puras de lib/financeiro/movimentos (as mesmas dos testes). Daqui saem o Realizado
+ * Movimentos de dinheiro no servidor: busca no banco, só da empresa, os recebimentos, as recebidas antigas, os
+ * pagamentos e as transferências entre contas, e passa pelas regras puras de lib/financeiro/movimentos (as mesmas dos testes). Daqui saem o Realizado
  * do fluxo de caixa (fluxo-caixa-server) e o saldo das contas bancárias (contas-bancarias-server): uma regra só.
  *
  * Datas: o período é o da casa (lib/periodo). A coluna pode ter só o dia (meia-noite UTC) ou o instante, e os dois
@@ -34,17 +34,10 @@ export const FORNECEDOR_DA_CONTA = {
 /** Categoria, centro de custo e parcela da conta a receber (o nome em texto é o das contas antigas sem vínculo) */
 export const CLASSIFICACAO_RECEBER = { categoriaId: true, categoria: true, centroCustoId: true, parcelaNumero: true, parcelaTotal: true } as const;
 
-/**
- * A conta bancária de onde saiu o pagamento. Hoje o pagamento não guarda a conta (o P0 do contas a pagar cria
- * `pagamentos_conta_pagar.conta_bancaria_id`): todo pagamento fica em "(Em branco)". Quando o P0 entrar, é só pôr
- * `contaBancariaId: true` no select do pagamento abaixo e devolver `p.contaBancariaId` aqui.
- */
-const contaDoPagamento = (_p: { id: string }): string | null => null;
-
-/** As três fontes do dinheiro que se mexeu no período, só da empresa (o filtro fino do dia é o das regras puras) */
+/** As fontes do dinheiro que se mexeu no período, só da empresa (o filtro fino do dia é o das regras puras) */
 export async function fontesDoRealizado(empresaId: string, periodo: PeriodoDias, db: Db = prisma): Promise<FontesRealizado> {
   const naFaixa = faixaDaColuna(periodo);
-  const [recebimentos, antigas, pagamentos] = await Promise.all([
+  const [recebimentos, antigas, pagamentos, transferencias] = await Promise.all([
     db.contaReceberRecebimento.findMany({
       // Estornado não entrou; conta cancelada ou excluída fica fora
       where: { empresaId, estornadoEm: null, contaReceber: { empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, ...naFaixa("data") },
@@ -61,8 +54,16 @@ export async function fontesDoRealizado(empresaId: string, periodo: PeriodoDias,
     db.pagamentoContaPagar.findMany({
       where: { ...PAGAMENTO_VALENDO, contaPagar: { empresaId, status: { not: "CANCELADO" } }, ...naFaixa("dataPagamento") },
       select: {
-        id: true, valor: true, dataPagamento: true, estornadoEm: true,
+        id: true, valor: true, dataPagamento: true, estornadoEm: true, contaBancariaId: true,
         contaPagar: { select: { id: true, numero: true, descricao: true, valorTotal: true, status: true, categoriaId: true, centroCustoId: true, ...FORNECEDOR_DA_CONTA } },
+      },
+    }),
+    // Transferência excluída sai de todas as somas
+    db.transferenciaConta.findMany({
+      where: { empresaId, excluidaEm: null, ...naFaixa("data") },
+      select: {
+        id: true, valor: true, data: true, descricao: true, excluidaEm: true, contaOrigemId: true, contaDestinoId: true,
+        contaOrigem: { select: { nome: true } }, contaDestino: { select: { nome: true } },
       },
     }),
   ]);
@@ -74,9 +75,10 @@ export async function fontesDoRealizado(empresaId: string, periodo: PeriodoDias,
     })),
     antigas: antigas.map((c) => ({ ...c, nome: nomeCliente(c.cliente) })),
     pagamentos: pagamentos.map((p) => ({
-      id: p.id, valor: p.valor, dataPagamento: p.dataPagamento, estornadoEm: p.estornadoEm, contaBancariaId: contaDoPagamento(p),
+      id: p.id, valor: p.valor, dataPagamento: p.dataPagamento, estornadoEm: p.estornadoEm, contaBancariaId: p.contaBancariaId,
       conta: { ...p.contaPagar, nome: fornecedorDaConta(p.contaPagar).nome },
     })),
+    transferencias: transferencias.map(({ contaOrigem, contaDestino, ...t }) => ({ ...t, origemNome: contaOrigem.nome, destinoNome: contaDestino.nome })),
   };
 }
 

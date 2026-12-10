@@ -9,14 +9,15 @@ import { carregarHistoricoEquipamento } from "@/lib/equipamento-historico";
 import { ligacoesDoEquipamento } from "@/lib/equipamento-externa-server";
 import { visaoGeralDoEquipamento } from "@/lib/equipamento/visao-geral-server";
 import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
+import { pediuQrAberto } from "@/lib/equipamento/qr";
 
 export const metadata: Metadata = { title: "Equipamento" };
 
 export default async function EquipamentoPerfilPage({
   params, searchParams,
-}: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }) {
+}: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; qr?: string }> }) {
   const { id } = await params;
-  const { aba } = await searchParams;
+  const { aba, qr } = await searchParams;
   const session = await exigirModuloNaPagina("equipamentos");
   const empresaId = session!.user!.empresaId;
 
@@ -123,6 +124,7 @@ export default async function EquipamentoPerfilPage({
       historico={historico}
       linhaDoTempo={linhaDoTempo}
       abaInicial={aba}
+      qrAberto={pediuQrAberto(qr)}
     />
   );
 }

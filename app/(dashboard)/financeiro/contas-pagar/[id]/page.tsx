@@ -18,6 +18,7 @@ import { rotuloCompetencia, textoFrequencia } from "@/lib/financeiro/conta-pagar
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { ROTULO_JUROS_MULTA, textoDoEstorno } from "@/lib/financeiro/pagamento-pagar";
 import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 
 export const metadata: Metadata = { title: "Conta a pagar" };
 
@@ -40,10 +41,14 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
       fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },
       recorrencia: { select: { id: true, descricao: true, passoMeses: true, diaVencimento: true, situacao: true } },
       tecnico: { select: { id: true, nome: true } },
+      contaBancaria: { select: { id: true, nome: true, ativo: true } },
     },
   });
   if (!conta) notFound();
-  const categorias = await prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } });
+  const [categorias, contaPadraoId] = await Promise.all([
+    prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
+    contaPadraoDaEmpresa(empresaId),
+  ]);
   const forn = fornecedorDaConta(conta);
   const sv = statusVisualPagar(conta.status, conta.dataVencimento);
   const leitura = conta.linhaDigitavel ? lerBoleto(conta.linhaDigitavel, conta.dataVencimento ?? new Date()) : null;
@@ -95,7 +100,8 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
                 dataVencimento: conta.dataVencimento ? conta.dataVencimento.toISOString() : null,
                 // Paga ou cancelada não se edita (a mesma regra da edição): sem o "Adicionar boleto"
                 semBoleto: !conta.linhaDigitavel && !motivoNaoEditarContaPagar(conta),
-              }} />
+                contaBancariaId: conta.contaBancariaId,
+              }} contaPadraoId={contaPadraoId} />
             </div>
           </div>
         </div>
@@ -117,6 +123,9 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
               ? <span data-centro-custo={conta.centroCusto.id}>{conta.centroCusto.nome}{!conta.centroCusto.ativo && <span className="text-ink-muted"> (inativo)</span>}</span>
               : <span className="text-ink-subtle">—</span>)}
             {conta.projeto && linha("Obra", <Link href={`/projetos/${conta.projeto.id}`} className="text-acento hover:underline" data-obra-conta>{conta.projeto.numero} — {conta.projeto.titulo}</Link>)}
+            {linha("Conta de pagamento", conta.contaBancaria
+              ? <span data-conta-pagamento={conta.contaBancaria.id}>{conta.contaBancaria.nome}{!conta.contaBancaria.ativo && <span className="text-ink-muted"> (inativa)</span>}</span>
+              : <span className="text-ink-subtle">—</span>)}
             {linha("Forma de pagamento", conta.formaPagamento ? LABELS_FORMA_PAGAMENTO[conta.formaPagamento] : <span className="text-ink-subtle">—</span>, "data-forma-pagamento")}
             {conta.banco && linha("Banco do fornecedor", conta.banco)}
             {conta.notaCompra && linha("Origem", (

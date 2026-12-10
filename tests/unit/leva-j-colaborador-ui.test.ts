@@ -179,7 +179,7 @@ describe("ficha do colaborador: a função (no lugar de Tipo + Tipo de equipe)",
     await ficha();
     await clicar($("[data-aba='profissionais']"));
     const funcao = $("[data-funcao-colaborador]")!;
-    expect(txt(funcao)).toContain("Usa o app de campo");
+    expect(txt(funcao)).toContain("Usa o app do colaborador");
     expect(txt(funcao)).toContain("Responsável técnico (ART/PMOC)");
     expect($$("label").map(txt)).not.toContain("Tipo de equipe");
     expect($("select[name='tipo']")).toBeNull();

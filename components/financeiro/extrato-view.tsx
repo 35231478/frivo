@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDownCircle, ArrowUpCircle, ChevronDown, Download, Plus, Printer, Sigma, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { ArrowDownCircle, ArrowLeftRight, ArrowUpCircle, ChevronDown, Download, Pencil, Plus, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
-import { ROTULO_SITUACAO_EXTRATO, type CardExtrato, type LinhaExtrato, type SituacaoExtrato, type TotaisExtrato } from "@/lib/financeiro/extrato";
+import { etiquetaDaLinha, pessoaDaLinha, ROTULO_SITUACAO_EXTRATO, ROTULO_TIPO_EXTRATO, tipoDaLinha, type CardExtrato, type LinhaExtrato, type SituacaoExtrato, type TotaisExtrato } from "@/lib/financeiro/extrato";
 import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { BarraPeriodo, CardResumo, GradeCards, type PeriodoTela } from "@/components/listagem/periodo-cards";
@@ -15,6 +15,9 @@ import { BarraFiltros, FiltroBusca, inputFiltro } from "@/components/listagem/ba
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+import { confirmar, toast } from "@/components/ui/avisos";
+import { transferenciaDaLinha } from "@/lib/financeiro/transferencias";
+import { TransferenciaGaveta, type ContaTransferencia } from "@/components/financeiro/transferencia-gaveta";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { ResumoLancamento } from "@/components/financeiro/resumo-lancamento";
 
@@ -45,6 +48,10 @@ export interface ExtratoViewProps {
   podeReceber: boolean;
   /** Abrir a despesa (Contas a pagar) */
   podeVerPagar: boolean;
+  /** Todas as contas da empresa, com o saldo de hoje (a gaveta da transferência) */
+  contasTransferencia: ContaTransferencia[];
+  /** "AAAA-MM-DD" (Brasília) */
+  hoje: string;
 }
 
 /** Selo e cor da situação (as cores das listas de receber e pagar) */
@@ -53,6 +60,7 @@ function selo(l: Pick<LinhaExtratoTela, "situacao" | "dia" | "tipo">) {
   if (l.situacao === "RECEBIDO") return statusVisualReceber("RECEBIDO", null);
   if (l.situacao === "PAGO") return statusVisualPagar("PAGO_TOTAL", null);
   if (l.situacao === "VENCIDO") return statusVisualPagar("PENDENTE", l.dia);
+  if (l.situacao === "TRANSFERIDO") return { label: ROTULO_SITUACAO_EXTRATO.TRANSFERIDO, classe: "bg-acento-claro text-acento" };
   return { label: ROTULO_SITUACAO_EXTRATO.EM_ABERTO, classe: "bg-atencao-claro text-atencao-texto" };
 }
 
@@ -74,6 +82,8 @@ export function ExtratoView(p: ExtratoViewProps) {
   const card = filtros.card;
   const hrefReceita = "/financeiro/contas-receber/nova";
   const hrefDespesa = "/financeiro/contas-pagar/nova";
+  // A gaveta da transferência: "nova" ou o id da que está sendo editada (null = fechada)
+  const [transferencia, setTransferencia] = useState<string | null>(null);
   const faixa = periodo.dias?.de && periodo.dias?.ate ? `${formatarData(periodo.dias.de)} a ${formatarData(periodo.dias.ate)}` : periodo.rotulo;
 
   // Atalhos do Nova (como no Conta Azul): Alt+R receita, Alt+D despesa
@@ -83,6 +93,7 @@ export function ExtratoView(p: ExtratoViewProps) {
       const k = e.key.toLowerCase();
       if (k === "r" && p.podeReceber) { e.preventDefault(); router.push(hrefReceita); }
       if (k === "d") { e.preventDefault(); router.push(hrefDespesa); }
+      if (k === "t") { e.preventDefault(); setTransferencia("nova"); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -102,7 +113,31 @@ export function ExtratoView(p: ExtratoViewProps) {
   const valorCls = (l: LinhaExtratoTela) => (l.tipo === "SAIDA" ? "text-atrasado" : "text-ink");
   const valorTexto = (l: LinhaExtratoTela) => (l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor);
   const saldoCls = (l: LinhaExtratoTela) => (l.realizada ? (l.saldo < 0 ? "text-atrasado" : "text-ink") : "text-ink-subtle");
-  const tipoTexto = (l: LinhaExtratoTela) => (l.origem === "SALDO_INICIAL" ? "" : l.tipo === "ENTRADA" ? "Receita" : "Despesa");
+  const tipoTexto = (l: LinhaExtratoTela) => (l.origem === "SALDO_INICIAL" ? "" : ROTULO_TIPO_EXTRATO[tipoDaLinha(l)]);
+  const idTransferencia = (l: LinhaExtratoTela) => (l.origem === "TRANSFERENCIA" ? transferenciaDaLinha(l.id) : null);
+
+  async function excluirTransferencia(id: string) {
+    if (!(await confirmar({ mensagem: "Excluir esta transferência? Ela sai do saldo das duas contas.", perigo: true, confirmarTexto: "Excluir", cancelarTexto: "Voltar" }))) return;
+    const res = await fetch(`/api/financeiro/transferencias/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir a transferência.", "erro"); return; }
+    toast("Transferência excluída.");
+    router.refresh();
+  }
+  // As ações da linha: por enquanto, só a transferência tem (as das receitas e despesas vêm com as ações em lote)
+  const Acoes = ({ l }: { l: LinhaExtratoTela }) => {
+    const id = idTransferencia(l);
+    if (!id) return null;
+    return (
+      <MenuAcoes rotulo="Ações da transferência" largura="w-56">
+        {(fechar) => (
+          <>
+            <ItemMenu id="editar-transferencia" icone={Pencil} onClick={() => { fechar(); setTransferencia(id); }}>Editar transferência</ItemMenu>
+            <ItemMenu id="excluir-transferencia" icone={Trash2} perigo onClick={() => { fechar(); void excluirTransferencia(id); }}>Excluir transferência</ItemMenu>
+          </>
+        )}
+      </MenuAcoes>
+    );
+  };
 
   const Situacao = ({ l }: { l: LinhaExtratoTela }) => {
     const s = selo(l);
@@ -110,7 +145,8 @@ export function ExtratoView(p: ExtratoViewProps) {
     return <span className={cn("inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap", s.classe)} data-situacao={l.situacao}>{s.label}</span>;
   };
   const Resumo = ({ l }: { l: LinhaExtratoTela }) => (
-    <ResumoLancamento descricao={l.descricao} parcela={l.parcela} conta={l} categorias={categorias} nome={l.nome} />
+    <ResumoLancamento descricao={l.descricao} parcela={l.parcela} conta={l} categorias={categorias} nome={l.nome}
+      etiqueta={etiquetaDaLinha(l)} />
   );
 
   const comFiltro = !!(filtros.q || filtros.card || filtros.categoria || filtros.centro || filtros.pessoa || filtros.situacao || filtros.tipo);
@@ -133,10 +169,11 @@ export function ExtratoView(p: ExtratoViewProps) {
           <MenuAcoes rotulo="Nova" largura="w-56" dadosGatilho={{ "data-nova": "menu" }}
             classeGatilho="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm"
             gatilho={<><Plus className="w-4 h-4" /> Nova <ChevronDown className="w-4 h-4" /></>}>
-            {() => (
+            {(fechar) => (
               <>
                 {p.podeReceber && <ItemMenu id="nova-receita" icone={TrendingUp} href={hrefReceita}><span className="flex-1">Receita</span><kbd className="text-[11px] text-ink-subtle">Alt+R</kbd></ItemMenu>}
                 <ItemMenu id="nova-despesa" icone={TrendingDown} href={hrefDespesa}><span className="flex-1">Despesa</span><kbd className="text-[11px] text-ink-subtle">Alt+D</kbd></ItemMenu>
+                <ItemMenu id="nova-transferencia" icone={ArrowLeftRight} className="text-left" onClick={() => { fechar(); setTransferencia("nova"); }}><span className="flex-1">Transferência</span><kbd className="text-[11px] text-ink-subtle">Alt+T</kbd></ItemMenu>
               </>
             )}
           </MenuAcoes>
@@ -172,8 +209,7 @@ export function ExtratoView(p: ExtratoViewProps) {
           { id: "tipo", label: "Tipo", params: ["tipo"], render: () => (
             <select {...sel("tipo")} aria-label="Tipo">
               <option value="">Todos</option>
-              <option value="RECEITA">Receita</option>
-              <option value="DESPESA">Despesa</option>
+              {(Object.keys(ROTULO_TIPO_EXTRATO) as (keyof typeof ROTULO_TIPO_EXTRATO)[]).map((t) => <option key={t} value={t}>{ROTULO_TIPO_EXTRATO[t]}</option>)}
             </select>
           ) },
         ]}
@@ -203,18 +239,20 @@ export function ExtratoView(p: ExtratoViewProps) {
               { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, dica: "A descrição do lançamento, a categoria e o cliente ou fornecedor." },
               { id: "situacao", titulo: "Situação", largura: 132 },
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
-              { id: "saldo", titulo: "Saldo (R$)", alinhar: "direita", largura: 128, dica: "O saldo inicial das contas escolhidas mais as receitas, menos as despesas. Em cinza, com o que está em aberto. O que está em aberto e já venceu não entra." },
+              { id: "saldo", titulo: "Saldo (R$)", alinhar: "direita", largura: 128, dica: "O saldo inicial das contas escolhidas mais o que entrou, menos o que saiu. Em cinza, com o que está em aberto. O que está em aberto e já venceu não entra." },
               { id: "descricao", titulo: "Descrição", largura: 200, classe: "truncate", oculta: true },
               { id: "pessoa", titulo: "Cliente/Fornecedor", largura: 180, classe: "truncate", oculta: true },
               { id: "categoria", titulo: "Categoria", largura: 150, classe: "truncate", oculta: true },
               { id: "centro", titulo: "Centro de custo", largura: 140, classe: "truncate", oculta: true },
               { id: "tipo", titulo: "Tipo", largura: 90, oculta: true },
               { id: "codigo", titulo: "Código de referência", largura: 120, classe: "truncate", oculta: true, dica: "O número da conta no Frivo." },
+              { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, grudada: true, largura: 48, alinhar: "centro" },
             ]}
             cartoes={(
               <ul className="divide-y divide-surface-border" data-cartoes-extrato>
                 {linhas.map((l) => {
                   const href = hrefLinha(l);
+                  const idT = idTransferencia(l);
                   const corpo = (
                     <>
                       <div className="flex items-center justify-between gap-2">
@@ -230,7 +268,14 @@ export function ExtratoView(p: ExtratoViewProps) {
                   );
                   return (
                     <li key={l.id} data-cartao-linha={l.id}>
-                      {href ? <Link href={href} className="block px-4 py-3 space-y-1">{corpo}</Link> : <div className="px-4 py-3 space-y-1">{corpo}</div>}
+                      {href ? <Link href={href} className="block px-4 py-3 space-y-1">{corpo}</Link>
+                        : idT ? (
+                          <div className="flex items-start">
+                            <button type="button" onClick={() => setTransferencia(idT)} className="flex-1 min-w-0 text-left pl-4 py-3 space-y-1">{corpo}</button>
+                            <div className="px-1 py-2"><Acoes l={l} /></div>
+                          </div>
+                        )
+                        : <div className="px-4 py-3 space-y-1">{corpo}</div>}
                     </li>
                   );
                 })}
@@ -239,6 +284,7 @@ export function ExtratoView(p: ExtratoViewProps) {
             linhas={linhas.map((l) => ({
               id: l.id,
               href: hrefLinha(l),
+              aoAbrir: idTransferencia(l) ? () => setTransferencia(idTransferencia(l)) : undefined,
               atributos: { "data-linha-extrato": l.id, "data-realizada": l.realizada ? "" : undefined },
               classe: l.situacao === "VENCIDO" ? "even:bg-atrasado-claro bg-atrasado-claro hover:bg-atrasado-claro/70" : undefined,
               celulas: {
@@ -248,11 +294,12 @@ export function ExtratoView(p: ExtratoViewProps) {
                 valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor>{valorTexto(l)}</span>,
                 saldo: <span className={cn(PLANILHA.numero, saldoCls(l))} data-saldo>{valorSemMoeda(l.saldo)}</span>,
                 descricao: <span title={l.descricao}>{l.descricao}</span>,
-                pessoa: <span className={PLANILHA.apagado} title={l.nome}>{l.nome}</span>,
+                pessoa: <span className={PLANILHA.apagado} title={pessoaDaLinha(l)}>{pessoaDaLinha(l)}</span>,
                 categoria: <span className={PLANILHA.apagado}>{categoriaDaConta(l, categorias)?.nome ?? ""}</span>,
                 centro: <span className={PLANILHA.apagado}>{nomeCentro(l.centroCustoId)}</span>,
                 tipo: <span className={PLANILHA.apagado}>{tipoTexto(l)}</span>,
                 codigo: <span className={PLANILHA.codigo}>{l.numero}</span>,
+                acoes: <Acoes l={l} />,
               },
             }))}
           />
@@ -271,6 +318,9 @@ export function ExtratoView(p: ExtratoViewProps) {
           <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="lançamentos" />
         </div>
       </div>
+
+      <TransferenciaGaveta aberto={!!transferencia} onFechar={() => setTransferencia(null)} editarId={transferencia === "nova" ? null : transferencia}
+        contas={p.contasTransferencia} hoje={p.hoje} />
     </div>
   );
 }

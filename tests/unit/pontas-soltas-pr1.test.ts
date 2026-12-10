@@ -61,10 +61,11 @@ describe("N1: a trilha do topo só faz link do que tem página", () => {
 
 /* ───────────────────────── N2: Ver QR ───────────────────────── */
 
-describe("N2: o cadastro por foto leva à aba do QR do equipamento salvo", () => {
-  it("o link é o da edição com aba=qrcode, que a página de edição abre", () => {
-    expect(fonte("components/equipamentos/cadastro-por-foto.tsx")).toContain("/equipamentos/${salvo.id}/editar?aba=qrcode");
-    expect(PAGINAS_DO_PAINEL).toContain("/equipamentos/[id]/editar");
+describe("N2: o cadastro por foto leva ao QR do equipamento salvo", () => {
+  it("EQP-01 (09/12): o link é a ficha com o 'QR Code' já aberto; a aba QR da edição saiu", () => {
+    expect(fonte("components/equipamentos/cadastro-por-foto.tsx")).toContain("href={urlQrDoEquipamento(salvo.id)}");
+    expect(fonte("components/equipamentos/cadastro-por-foto.tsx")).not.toContain("aba=qrcode");
+    expect(PAGINAS_DO_PAINEL).toContain("/equipamentos/[id]");
   });
 });
 

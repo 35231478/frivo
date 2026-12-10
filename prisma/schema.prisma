@@ -571,6 +571,8 @@ model Empresa {
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
   contasBancarias         ContaBancaria[]
+  /// Transferências entre as contas da empresa (docs/fluxo-extrato, Parte 3)
+  transferenciasContas    TransferenciaConta[]
   contaReceberEventos     ContaReceberEvento[]
   recebimentosReceber     ContaReceberRecebimento[]
   fornecedores            Fornecedor[]
@@ -1300,6 +1302,9 @@ model Usuario {
   pedidosFotosVeiculo      VeiculoPedidoFotos[]        @relation("VeiculoPedidoFotosPor")
   /// Licitações, fase 1: os documentos da empresa que esta pessoa renova
   documentosEmpresaResponsavel DocumentoEmpresa[] @relation("DocumentoEmpresaResponsavel")
+  /// Transferências entre contas: as que esta pessoa lançou e as que excluiu
+  transferenciasCriadas   TransferenciaConta[] @relation("TransferenciaCriadaPor")
+  transferenciasExcluidas TransferenciaConta[] @relation("TransferenciaExcluidaPor")
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
   @@map("usuarios")
@@ -4934,11 +4939,51 @@ model ContaBancaria {
   empresa         Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   contasReceber   ContaReceber[]
   recebimentos    ContaReceberRecebimento[]
+  /// Contas a pagar: a conta de pagamento, os pagamentos que saíram dela e as despesas recorrentes
+  contasPagar       ContaPagar[]
+  pagamentosPagar   PagamentoContaPagar[]
+  recorrenciasPagar ContaPagarRecorrencia[]
   /// A conta em que o boleto do Inter cai (emite boleto)
   integracaoInter IntegracaoInter?
+  /// Transferências que saíram desta conta e que entraram nela
+  transferenciasSaida   TransferenciaConta[] @relation("TransferenciaOrigem")
+  transferenciasEntrada TransferenciaConta[] @relation("TransferenciaDestino")
 
   @@index([empresaId, ativo])
   @@map("contas_bancarias")
+}
+
+/// Transferência entre contas da empresa (docs/fluxo-extrato/proposta.md, Parte 3): o dinheiro sai da conta de
+/// origem e entra na de destino, na mesma data. Não é receita nem despesa. O saldo não é guardado: é calculado
+/// (lib/financeiro/movimentos). Excluir guarda quem e quando (`excluidaEm`) e tira a transferência das somas.
+model TransferenciaConta {
+  id             String    @id @default(cuid())
+  empresaId      String    @map("empresa_id")
+  contaOrigemId  String    @map("conta_origem_id")
+  contaDestinoId String    @map("conta_destino_id")
+  /// O dia da transferência (dia civil)
+  data           DateTime  @db.Date
+  /// Maior que zero (CHECK no banco)
+  valor          Decimal   @db.Decimal(12, 2)
+  descricao      String
+  observacao     String?
+  criadoPorId    String?   @map("criado_por_id")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+  excluidaEm     DateTime? @map("excluida_em")
+  excluidaPorId  String?   @map("excluida_por_id")
+
+  empresa      Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  /// RESTRICT: conta com transferência não se exclui (inativa)
+  contaOrigem  ContaBancaria @relation("TransferenciaOrigem", fields: [contaOrigemId], references: [id], onDelete: Restrict)
+  contaDestino ContaBancaria @relation("TransferenciaDestino", fields: [contaDestinoId], references: [id], onDelete: Restrict)
+  criadoPor    Usuario?      @relation("TransferenciaCriadaPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  excluidaPor  Usuario?      @relation("TransferenciaExcluidaPor", fields: [excluidaPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, data])
+  @@index([contaOrigemId])
+  @@index([contaDestinoId])
+  @@map("transferencias_contas")
 }
 
 model CategoriaFinanceira {
@@ -5198,7 +5243,11 @@ model ContaPagar {
   dataVencimento     DateTime?        @map("data_vencimento")
   dataPagamento      DateTime?        @map("data_pagamento")
   formaPagamento     FormaPagamento?  @map("forma_pagamento")
+  /// Banco do fornecedor (texto, como sempre foi). De onde o dinheiro sai é `contaBancariaId`
   banco              String?
+  /// Conta de pagamento: a conta bancária da empresa de onde a despesa sai (nasce com a conta padrão).
+  /// Nula nas contas criadas antes dela (prisma/sql/2027-05-16_contas_pagar_conta_bancaria.sql)
+  contaBancariaId    String?          @map("conta_bancaria_id")
   pedidoCompraId     String?          @map("pedido_compra_id")
   /// Nota de compra (NF-e importada) que gerou esta conta — uma conta por duplicata
   notaCompraId       String?          @map("nota_compra_id")
@@ -5249,6 +5298,7 @@ model ContaPagar {
   recorrencia         ContaPagarRecorrencia?      @relation(fields: [recorrenciaId], references: [id], onDelete: SetNull)
   tecnico             Tecnico?                    @relation(fields: [tecnicoId], references: [id], onDelete: SetNull)
   projeto             Projeto?                    @relation("ContaPagarProjeto", fields: [projetoId], references: [id], onDelete: SetNull)
+  contaBancaria       ContaBancaria?              @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
   pagamentos          PagamentoContaPagar[]
   /// Reembolso de despesa de campo que gerou esta conta
   despesaCampo        DespesaCampo?
@@ -5268,6 +5318,7 @@ model ContaPagar {
   @@index([recorrenciaId])
   @@index([tecnicoId])
   @@index([projetoId])
+  @@index([contaBancariaId])
   @@map("contas_pagar")
 }
 
@@ -5287,6 +5338,8 @@ model ContaPagarRecorrencia {
   categoriaId        String?         @map("categoria_id")
   centroCustoId      String?         @map("centro_custo_id")
   formaPagamento     FormaPagamento? @map("forma_pagamento")
+  /// A conta de pagamento das ocorrências (nula nas regras antigas: a ocorrência nasce com a conta padrão)
+  contaBancariaId    String?         @map("conta_bancaria_id")
   observacao         String?
   /// A cada quantos meses repete: 1 mensal, 2 bimestral, 3 trimestral, 4 quadrimestral,
   /// 6 semestral, 12 anual — ou qualquer N (a cada N meses)
@@ -5320,6 +5373,7 @@ model ContaPagarRecorrencia {
   tecnico             Tecnico?             @relation(fields: [tecnicoId], references: [id], onDelete: SetNull)
   categoriaFinanceira CategoriaFinanceira? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
   centroCusto         CentroCusto?         @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
+  contaBancaria       ContaBancaria?       @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
   contas              ContaPagar[]
 
   @@index([empresaId, situacao])
@@ -5334,7 +5388,10 @@ model PagamentoContaPagar {
   valor          Decimal         @db.Decimal(12, 2)
   dataPagamento  DateTime        @map("data_pagamento")
   formaPagamento FormaPagamento? @map("forma_pagamento")
+  /// Nome da conta de onde saiu (cópia, para o histórico); nos pagamentos antigos, o que foi digitado
   banco          String?
+  /// A conta bancária de onde o pagamento saiu (entra no saldo dela). Nula nos pagamentos antigos
+  contaBancariaId String?        @map("conta_bancaria_id")
   comprovante    String?         @db.Text
   observacao     String?
   /// D11 (05/12): a parte deste pagamento que passou do saldo, lançada como juros ou multa. Ela foi SOMADA ao total
@@ -5347,9 +5404,11 @@ model PagamentoContaPagar {
   estornadoPorId String?         @map("estornado_por_id")
   criadoEm       DateTime        @default(now()) @map("criado_em")
 
-  contaPagar   ContaPagar @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
-  estornadoPor Usuario?   @relation("PagamentoContaPagarEstorno", fields: [estornadoPorId], references: [id], onDelete: SetNull)
+  contaPagar    ContaPagar     @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+  estornadoPor  Usuario?       @relation("PagamentoContaPagarEstorno", fields: [estornadoPorId], references: [id], onDelete: SetNull)
+  contaBancaria ContaBancaria? @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
 
+  @@index([contaBancariaId])
   @@map("pagamentos_conta_pagar")
 }
 

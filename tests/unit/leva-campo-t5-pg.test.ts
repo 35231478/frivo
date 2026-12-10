@@ -175,7 +175,7 @@ describe.skipIf(!URL_PG)("T5: desvincular equipamento da OS (PostgreSQL real)", 
     // O equipamento continua cadastrado no local
     expect(await prisma.equipamento.findUnique({ where: { id: y } })).toBeTruthy();
     const [h] = (await historico(ACAO_DESVINCULADO)).slice(-1);
-    expect([h.usuarioId, h.detalhes]).toEqual(["uC", expect.stringMatching(/^"Preventiva mensal": Split sala 3.*\(app do técnico\)\. Nada lançado nele\.$/)]);
+    expect([h.usuarioId, h.detalhes]).toEqual(["uC", expect.stringMatching(/^"Preventiva mensal": Split sala 3.*\(app do colaborador\)\. Nada lançado nele\.$/)]);
     // Reenviar a mesma: devolve o guardado; outra para o que já saiu: só avisa
     expect((await sync([d]))[0]).toMatchObject({ ok: true, repetida: true });
     expect((await sync([desvincular("a1", y)]))[0]).toMatchObject({ ok: true, dados: { aviso: MSG_JA_FORA } });
@@ -253,7 +253,7 @@ describe.skipIf(!URL_PG)("T5: desvincular equipamento da OS (PostgreSQL real)", 
     expect(await prisma.checklistResposta.count({ where: { equipamentoId: x } })).toBe(0);
     const [h] = await historico(ACAO_DESVINCULADO_MOVIDO);
     expect(h.usuarioId).toBe("uJ");
-    expect(h.detalhes).toMatch(/Split origem.*→.*Split destino.*\(app do técnico\)\. Movido: 2 fotos, 1 resposta, 1 material e 1 observação\./);
+    expect(h.detalhes).toMatch(/Split origem.*→.*Split destino.*\(app do colaborador\)\. Movido: 2 fotos, 1 resposta, 1 material e 1 observação\./);
 
     // Os dois responderam o mesmo item: recusa (não escolhe resposta por ninguém)
     const [a, b] = [await equipamento("Split A"), await equipamento("Split B")];
@@ -278,7 +278,7 @@ describe.skipIf(!URL_PG)("T5: desvincular equipamento da OS (PostgreSQL real)", 
     const removido = await prisma.osEquipamentoRemovido.findUnique({ where: { id: r.dados.removidoId } });
     expect(removido).toMatchObject({ empresaId: "e1", ordemServicoId: "osA", atividadeId: "a1", equipamentoId: x, fotos: 1, respostas: 1, materiais: 1, canal: "app", removidoPorId: "uJ", recuperadoEm: null });
     const [h] = (await historico(ACAO_DESVINCULADO_APAGADO)).slice(-1);
-    expect([h.usuarioId, h.detalhes]).toEqual(["uJ", expect.stringMatching(/Split apagado.*\(app do técnico\)\. Apagado: 1 foto, 1 resposta, 1 material e 1 observação\. Os materiais ficam na OS, sem o equipamento\./)]);
+    expect([h.usuarioId, h.detalhes]).toEqual(["uJ", expect.stringMatching(/Split apagado.*\(app do colaborador\)\. Apagado: 1 foto, 1 resposta, 1 material e 1 observação\. Os materiais ficam na OS, sem o equipamento\./)]);
 
     // O escritório vê e recupera
     comoEscritorio();

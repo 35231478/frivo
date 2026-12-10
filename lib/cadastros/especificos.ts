@@ -664,11 +664,21 @@ const contasBancarias: RegrasCadastro = {
     return integ ? "O boleto cai nesta conta: desligue “Emite boleto” antes de inativar." : null;
   },
   async impacto(c, empresaId) {
-    const abertas = await prisma.contaReceber.count({ where: { empresaId, contaBancariaId: c.id, excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] } } });
+    const [abertas, despesas] = await Promise.all([
+      prisma.contaReceber.count({ where: { empresaId, contaBancariaId: c.id, excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] } } }),
+      prisma.contaPagar.count({ where: { empresaId, contaBancariaId: c.id, status: { in: ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] } } }),
+    ]);
     const avisos: string[] = [];
     if (abertas) avisos.push(`Está em ${pl(abertas, "conta a receber em aberto", "contas a receber em aberto")}: seguem com esta conta (como “inativa”); só sai das próximas.`);
-    if (c.padrao) avisos.push("É a conta padrão: as cobranças novas passam a vir sem conta marcada até outra virar padrão.");
-    return { usos: [{ rotulo: pl(abertas, "conta a receber em aberto", "contas a receber em aberto"), total: abertas }], avisos };
+    if (despesas) avisos.push(`É a conta de pagamento de ${pl(despesas, "despesa em aberto", "despesas em aberto")}: seguem com ela.`);
+    if (c.padrao) avisos.push("É a conta padrão: as cobranças e as despesas novas passam a vir sem conta marcada até outra virar padrão.");
+    return {
+      usos: [
+        { rotulo: pl(abertas, "conta a receber em aberto", "contas a receber em aberto"), total: abertas },
+        ...(despesas ? [{ rotulo: pl(despesas, "conta a pagar em aberto", "contas a pagar em aberto"), total: despesas }] : []),
+      ],
+      avisos,
+    };
   },
 };
 

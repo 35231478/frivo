@@ -6,7 +6,8 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { ErroObraDaConta, obraParaGravar, registrarContaNaObra } from "@/lib/projetos/conta-obra-server";
-import { categoriaParaGravar, centroCustoParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 
 export async function GET() {
@@ -45,9 +46,12 @@ export async function POST(req: NextRequest) {
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>;
   let fornecedor: Awaited<ReturnType<typeof fornecedorParaGravar>>;
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
+  let contaPagamento: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
   try {
-    [categoria, fornecedor, centro] = await Promise.all([
+    [categoria, fornecedor, centro, contaPagamento] = await Promise.all([
       categoriaParaGravar(d.categoriaId, empresaId), fornecedorParaGravar(d.fornecedorId, empresaId), centroCustoParaGravar(d.centroCustoId, empresaId),
+      // Conta de pagamento: sem o campo no corpo, a conta padrão da empresa; "" ou null = nenhuma
+      contaBancariaParaGravar(d.contaBancariaId === undefined ? await contaPadraoDaEmpresa(empresaId) : d.contaBancariaId, empresaId),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   // Projetos O-3: a obra da conta (o custo real da obra)
@@ -71,7 +75,9 @@ export async function POST(req: NextRequest) {
       status: "PENDENTE",
       dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : null,
       formaPagamento: d.formaPagamento || null,
+      // `banco` é o banco do fornecedor (texto); a conta de onde sai é o vínculo
       banco: d.banco || null,
+      contaBancariaId: contaPagamento.contaBancariaId ?? null,
       pedidoCompraId: d.pedidoCompraId || null,
       observacao: d.observacao || null,
       categoriaId: categoria.categoriaId ?? null,
