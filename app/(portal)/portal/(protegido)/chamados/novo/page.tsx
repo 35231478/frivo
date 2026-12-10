@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { partesNovas } from "@/lib/publico/local";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requirePortalSession } from "@/lib/portal-server";
+import { requirePortalSession, escopoDasOs } from "@/lib/portal-server";
 import { ChamadoForm } from "@/components/portal/chamado-form";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { PortalTitulo } from "@/components/portal/portal-ui";
@@ -28,7 +28,8 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
     !(await temModulo(user.empresaId, "equipamentos")) ? Promise.resolve([]) : prisma.equipamento.findMany({ where: { empresaId: user.empresaId, ativo: true, unidade: { clienteId: user.clienteId } }, select: { id: true, nome: true, marca: true, modelo: true, tipo: true, capacidade: true, setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } } }, orderBy: [{ nome: "asc" }, { marca: "asc" }] }),
     // Rodada 2 (B+C): os tipos na ordem da empresa (a lista padrão nasce na 1ª leitura de quem não tem nenhum) e os motivos
     tiposProblemaDaEmpresa(user.empresaId),
-    pendenciasDoCliente(user.empresaId, user.clienteId),
+    // PC-03: só as confirmações que o contato pode ver e fazer (quem só abre chamados, as do que abriu)
+    pendenciasDoCliente(user.empresaId, user.clienteId, escopoDasOs(user)),
     aceiteObrigatorioNoPortal(user.empresaId),
     motivosUrgenciaDaEmpresa(user.empresaId),
   ]);
