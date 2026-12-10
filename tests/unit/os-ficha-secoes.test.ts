@@ -5,7 +5,7 @@
  *    a aba que quem olha não vê vira a Geral;
  *  - as pendências que apontavam para o Resumo ganham um lugar: prazo e etapa atrasada em "Prazos e etapas",
  *    adicional e aceite nos blocos do atendimento; a aba para onde uma pendência aponta ganha o ponto;
- *  - o número de cada aba, como no Field (só quando há itens);
+ *  - o número de cada aba, como no Field (o selo aparece com 0 nas abas que contam itens);
  *  - "Prazos e etapas" fechada e as linhas do cartão Valores, que levam à aba onde o número se resolve.
  */
 import { describe, expect, it } from "vitest";
@@ -94,13 +94,13 @@ describe("para onde cada pendência leva", () => {
   });
 });
 
-describe("o número de cada aba", () => {
-  const c = { anexos: 12, orcamentos: 1, naoLidas: 3 };
-  it("Anexos, Orçamentos e Comentários (as não lidas); as outras sem número", () => {
-    expect(ABAS_OS.map((a) => numeroDaAba(a, c))).toEqual([null, null, null, null, 12, 1, 3, null, null]);
+describe("o número de cada aba (o selo do Field)", () => {
+  it("Despesas, Anexos e Orçamentos sempre, inclusive o 0; Comentários só com não lidas; as outras sem número", () => {
+    expect(ABAS_OS.map((a) => numeroDaAba(a, { anexos: 12, orcamentos: 1, despesas: 2, naoLidas: 3 }))).toEqual([null, null, 2, null, 12, 1, 3, null, null]);
+    expect(ABAS_OS.map((a) => numeroDaAba(a, { anexos: 0, orcamentos: 0, despesas: 0, naoLidas: 0 }))).toEqual([null, null, 0, null, 0, 0, null, null, null]);
   });
-  it("sem itens, sem número", () => {
-    expect(ABAS_OS.map((a) => numeroDaAba(a, { anexos: 0, orcamentos: 0, naoLidas: 0 })).every((n) => n === null)).toBe(true);
+  it("sem a contagem das despesas (quem olha não vê a aba), sem número", () => {
+    expect(numeroDaAba("despesas", { anexos: 0, orcamentos: 0, despesas: null, naoLidas: 0 })).toBeNull();
   });
 });
 

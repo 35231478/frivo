@@ -197,7 +197,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   // As abas com pendência da central ganham o ponto; o número entre parênteses, como no Field (lib/os/abas)
   const comPendencia = abasComPendencia(central.falta);
   const naoLidasTotal = naoLidas.tecnico + (os.conversaOsAtiva !== false ? naoLidas.equipes : 0);
-  const contagem = { anexos: (os.galeria?.fotos.length ?? 0) + (os.galeria?.documentos.length ?? 0), orcamentos: os.orcamentos?.length ?? 0, naoLidas: naoLidasTotal };
+  const contagem = { anexos: (os.galeria?.fotos.length ?? 0) + (os.galeria?.documentos.length ?? 0), orcamentos: os.orcamentos?.length ?? 0,
+    despesas: typeof os.despesasQtd === "number" ? os.despesasQtd : null, naoLidas: naoLidasTotal };
   const resumoPrazos = resumoDosPrazos(central.prazoOs, central.falta);
 
   const conteudo: Record<Exclude<AbaOs, "geral">, () => React.ReactNode> = {
@@ -269,7 +270,10 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
               a === "cobranca" && "ml-2 border-l border-l-surface-border pl-4",
               aba === a ? "border-b-acento font-semibold text-acento" : "border-b-transparent font-medium text-ink-muted hover:text-ink")}>
             {TITULO_ABA[a]}
-            {n !== null && <span className={cn("tabular-nums font-normal", aba === a ? "text-acento" : "text-ink-subtle")} data-numero-aba={n}>({n})</span>}
+            {n !== null && (
+              <span className={cn("ml-0.5 min-w-[1.125rem] rounded-full px-1 text-center text-[11px] font-semibold leading-[1.125rem] tabular-nums",
+                aba === a ? "bg-acento text-white" : "bg-acento-claro text-acento")} data-numero-aba={n} aria-label={a === "comentarios" ? `${n} não lidas` : `${n} itens`}>{n > 99 ? "99+" : n}</span>
+            )}
             {comPendencia.has(a) && <span className="ml-0.5 w-2 h-2 rounded-full bg-atencao" data-pendencia-aba aria-label="pendente" />}
           </button>
         );

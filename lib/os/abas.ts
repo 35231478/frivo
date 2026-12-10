@@ -147,12 +147,20 @@ export function abasComPendencia(falta: { chave: string; aba: string }[]): Set<A
 export interface ContagemAbas {
   anexos: number;
   orcamentos: number;
+  /** As despesas de campo da OS (null = não veio: quem olha não vê a aba) */
+  despesas: number | null;
   /** As mensagens não lidas das conversas da OS */
   naoLidas: number;
 }
 
-/** O número entre parênteses ao lado do nome, como no Field: só quando há itens */
+/**
+ * O selo com o número ao lado do nome, como no Field: nas abas que contam itens (Despesas, Anexos, Orçamentos) aparece
+ * sempre, inclusive o 0; em Comentários, só com mensagem não lida. As outras não têm número.
+ */
 export function numeroDaAba(a: AbaOs, c: ContagemAbas): number | null {
-  const n = a === "anexos" ? c.anexos : a === "orcamentos" ? c.orcamentos : a === "comentarios" ? c.naoLidas : 0;
-  return n > 0 ? n : null;
+  if (a === "anexos") return c.anexos;
+  if (a === "orcamentos") return c.orcamentos;
+  if (a === "despesas") return c.despesas;
+  if (a === "comentarios") return c.naoLidas > 0 ? c.naoLidas : null;
+  return null;
 }

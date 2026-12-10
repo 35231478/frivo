@@ -267,7 +267,7 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     const replace = vi.spyOn(window.history, "replaceState");
     await montar(fixture());
     expect(abas()).toEqual(["geral", "produtos", "despesas", "movimentacoes", "anexos", "orcamentos", "comentarios", "historico", "cobranca"]);
-    expect(texto("[data-abas-os]")).toBe("GeralProdutos e serviçosDespesasMovimentaçõesAnexosOrçamentos(1)ComentáriosHistóricoCobrança");
+    expect(texto("[data-abas-os]")).toBe("GeralProdutos e serviçosDespesasMovimentaçõesAnexos0Orçamentos1ComentáriosHistóricoCobrança");
     expect(abaAtiva()).toBe("geral");
     // as abas ficam no topo, que prende ao rolar; o botão "Conversa e histórico" e as seções saíram
     expect($("[data-cabecalho-os] [data-abas-os]")).toBeTruthy();
@@ -371,10 +371,10 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     expect($("[data-cartao='informacoes']")).toBeTruthy();
   });
 
-  it("a aba com pendência da central ganha o ponto; o número entre parênteses, como no Field", async () => {
+  it("a aba com pendência da central ganha o ponto; o número no selo, como no Field (com 0 nas abas que contam itens)", async () => {
     respostas["GET /api/ordens/os1/conversa/nao-lidas"] = { status: 200, corpo: { tecnico: 2, equipes: 1, equipesAtiva: true } };
-    await montar(fixture({ galeria: { equipamentos: [], fotos: [{ id: "f1" }, { id: "f2" }], documentos: [{ id: "d1" }] } }));
-    expect($$("[data-numero-aba]").map((n) => [n.closest("[data-aba-os]")!.getAttribute("data-aba-os"), n.textContent])).toEqual([["anexos", "(3)"], ["orcamentos", "(1)"], ["comentarios", "(3)"]]);
+    await montar(fixture({ despesasQtd: 0, galeria: { equipamentos: [], fotos: [{ id: "f1" }, { id: "f2" }], documentos: [{ id: "d1" }] } }));
+    expect($$("[data-numero-aba]").map((n) => [n.closest("[data-aba-os]")!.getAttribute("data-aba-os"), n.textContent])).toEqual([["despesas", "0"], ["anexos", "3"], ["orcamentos", "1"], ["comentarios", "3"]]);
     act(() => root.unmount()); caixa.remove();
     // OS concluída com material a separar: Movimentações acende
     await montar(fixture({ status: "CONCLUIDA", prazos: [], previsaoConclusao: null, atividades: [atividade("a1", { status: "CONCLUIDA", equipamentos: [{ feito: true }] })],
@@ -399,7 +399,7 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     it("o número de não lidas das duas conversas na aba", async () => {
       respostas["GET /api/ordens/os1/conversa/nao-lidas"] = { status: 200, corpo: { tecnico: 0, equipes: 3, equipesAtiva: true } };
       await montar(fixture());
-      expect(texto("[data-aba-os='comentarios'] [data-numero-aba]")).toBe("(3)");
+      expect(texto("[data-aba-os='comentarios'] [data-numero-aba]")).toBe("3");
     });
 
     it("com a conversa entre as equipes desligada: só a do técnico, sem o número dela; o link #conversa-os abre a do técnico", async () => {
@@ -644,13 +644,13 @@ describe("atendimento na frente (ficha da OS, parte 2)", () => {
     equipamento: null, criadoPor: { nome: "Lucas Pereira" }, fotos: [], atividadeId, equipamentoId,
   });
 
-  it("as visitas ficam no alto, antes das seções; as que começaram abrem com o atendimento", async () => {
+  it("as visitas ficam na Geral, na coluna da direita, depois da ficha; as que começaram abrem com o atendimento", async () => {
     respostas["GET /api/ordens/os1/atividades/a1/atendimento"] = { status: 200, corpo: { bloqueada: true, equipamentos: [linha()] } };
     respostas["GET /api/ordens/os1/atividades/a2/atendimento"] = { status: 200, corpo: { bloqueada: false, equipamentos: [] } };
     await montar(fixture());
     const atendimento = $("[data-atendimento-os]")!;
-    const secoes = $("[data-secoes-os]")!;
-    expect(atendimento.compareDocumentPosition(secoes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const ficha = $("[data-coluna-ficha]")!;
+    expect(ficha.compareDocumentPosition(atendimento) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(atendimento.closest("[data-coluna-atendimento]")).toBeTruthy();
     expect($$("[data-painel-atividades]")).toHaveLength(1);
     // concluída e em execução abrem; a cancelada não
@@ -889,13 +889,14 @@ describe("QA-24 / QA-31: quem abriu o chamado e por onde", () => {
     // horas depois: linha própria (não vira consequência da abertura)
     { id: "h1", acao: "Status automático", detalhes: "ABERTA → AGENDADA", criadoEm: "2026-10-20T16:00:00Z", usuario: { nome: "Ana Gestora" } },
   ];
-  // parte 4: o histórico mora na gaveta "Conversa e histórico" (fora da caixa: a gaveta abre num portal)
+  // o histórico mora na aba Histórico; a ficha, na Geral
   const aberturaDoHistorico = () => [...document.querySelectorAll("[data-historico-item]")].find((li) => /Chamado aberto/.test(li.textContent ?? ""))?.textContent?.replace(/\s+/g, " ") ?? "";
 
   it("chamado pelo QR: etiqueta \"Chamado pelo QR\", Aberta por quem pediu e o histórico com o solicitante", async () => {
-    await montar(fixture({ origem: "PORTAL_CLIENTE", canalAbertura: "QR_CODE", solicitanteNome: "Ana Ribeiro", historico: historicoAbertura("Chamado aberto via QR Code", "Ana Ribeiro") }), "historico");
+    await montar(fixture({ origem: "PORTAL_CLIENTE", canalAbertura: "QR_CODE", solicitanteNome: "Ana Ribeiro", historico: historicoAbertura("Chamado aberto via QR Code", "Ana Ribeiro") }));
     expect(texto("[data-origem-chamado]")).toBe("Chamado pelo QR");
     expect(texto("[data-aberta-por]")).toBe("Ana Ribeiro (QR Code)");
+    await abrirAba("historico");
     expect(aberturaDoHistorico()).toContain("Ana Ribeiro (QR Code)");
     expect(aberturaDoHistorico()).not.toContain("Ana Gestora");
     // os registros da equipe continuam com quem fez
@@ -903,9 +904,10 @@ describe("QA-24 / QA-31: quem abriu o chamado e por onde", () => {
   });
 
   it("chamado do portal: \"Chamado do portal\" e Aberta pelo contato; chamado antigo sem o canal usa o contato de origem", async () => {
-    await montar(fixture({ origem: "PORTAL_CLIENTE", canalAbertura: "PORTAL", solicitanteNome: "Júlia Prado", historico: historicoAbertura("Chamado aberto pelo portal", "Júlia Prado") }), "historico");
+    await montar(fixture({ origem: "PORTAL_CLIENTE", canalAbertura: "PORTAL", solicitanteNome: "Júlia Prado", historico: historicoAbertura("Chamado aberto pelo portal", "Júlia Prado") }));
     expect(texto("[data-origem-chamado]")).toBe("Chamado do portal");
     expect(texto("[data-aberta-por]")).toBe("Júlia Prado (portal)");
+    await abrirAba("historico");
     expect(aberturaDoHistorico()).toContain("Júlia Prado (portal)");
     act(() => root.unmount()); caixa.remove();
     await montar(fixture({ origem: "PORTAL_CLIENTE", contatoOrigem: { nome: "Júlia Prado" } }));

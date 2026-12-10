@@ -66,14 +66,15 @@
      A tela conta o menu lateral (aberto ou recolhido) e o padding.
      OS aberta no jeito do Field (docs/os-field/proposta.md, parte 1): a aba Geral tem a ficha à esquerda e o
      atendimento à direita, como no Field.
-     - .os-central: o espaço da Geral. Com 56rem (896 px) disponíveis, duas colunas: à esquerda (26rem) a ficha, os
-       valores e "Prazos e etapas"; à direita, o atendimento.
+     - .os-central: o espaço da Geral. Com 56rem (896 px) disponíveis, duas colunas iguais: à esquerda a ficha, os
+       valores e "Prazos e etapas"; à direita, o atendimento. No Field a coluna das atividades é a estreita (cards
+       curtos); a proporção dele chega com os cards, na parte 3, porque até lá a direita leva o atendimento inteiro.
      - Abaixo disso, uma coluna na ordem do Field: a ficha e depois o atendimento. */
   .os-central { container: os-central / inline-size; }
   .os-colunas { display: flex; flex-direction: column; gap: 1.25rem; }
   @container os-central (min-width: 56rem) {
     .os-colunas {
-      display: grid; grid-template-columns: 26rem minmax(0, 1fr);
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       grid-template-areas: "ficha atendimento"; align-items: start;
     }
     .os-col-atendimento { grid-area: atendimento; }
