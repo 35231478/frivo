@@ -81,21 +81,21 @@ export function TabelaParcelas({ plano, total, onMudar, descricao }: {
       <table className="w-full table-fixed text-sm" data-tabela-parcelas>
         <thead className="bg-surface-alt text-[11px] uppercase tracking-wider text-ink-muted">
           <tr>
-            <th scope="col" className="text-left font-semibold px-2 sm:px-3 py-1.5 w-11 sm:w-14">Nº</th>
-            <th scope="col" className="text-left font-semibold px-2 sm:px-3 py-1.5">Vencimento</th>
+            <th scope="col" className="text-left font-semibold px-1.5 sm:px-3 py-1.5 w-10 sm:w-14">Nº</th>
+            <th scope="col" className="text-left font-semibold px-1.5 sm:px-3 py-1.5">Vencimento</th>
             {descricao != null && <th scope="col" className="hidden md:table-cell text-left font-semibold px-3 py-1.5">Descrição</th>}
             {/* Valor estreito no celular: a data (dd/mm/aaaa) precisa caber inteira */}
-            <th scope="col" className="text-right font-semibold px-2 sm:px-3 py-1.5 w-[6.75rem] sm:w-[9rem]">Valor (R$)</th>
+            <th scope="col" className="text-right font-semibold px-1.5 sm:px-3 py-1.5 w-[6rem] sm:w-[9rem]">Valor (R$)</th>
           </tr>
         </thead>
         <tbody>
           {plano.map((p, i) => (
             <tr key={i} className="border-t border-surface-border" data-parcela-plano={i + 1}>
-              <td className="px-2 sm:px-3 py-1 text-ink-muted tabular-nums">{rotuloNoConjunto(i + 1, plano.length)}</td>
-              <td className="px-2 sm:px-3 py-1"><InputData value={p.vencimento} onChange={(v) => onMudar(i, "vencimento", v)} aria-label={`Vencimento da parcela ${i + 1}`} /></td>
+              <td className="px-1.5 sm:px-3 py-1 text-ink-muted tabular-nums">{rotuloNoConjunto(i + 1, plano.length)}</td>
+              <td className="px-1.5 sm:px-3 py-1"><InputData value={p.vencimento} onChange={(v) => onMudar(i, "vencimento", v)} aria-label={`Vencimento da parcela ${i + 1}`} /></td>
               {descricao != null && <td className="hidden md:table-cell px-3 py-1 text-ink-muted truncate" data-descricao-parcela>{descricao || "—"}</td>}
-              <td className="px-2 sm:px-3 py-1">
-                <InputDinheiro valor={p.valor} onChange={(v) => onMudar(i, "valor", String(v ?? 0))} aria-label={`Valor da parcela ${i + 1}`} />
+              <td className="px-1.5 sm:px-3 py-1">
+                <InputDinheiro semPrefixo valor={p.valor} onChange={(v) => onMudar(i, "valor", String(v ?? 0))} aria-label={`Valor da parcela ${i + 1}`} />
               </td>
             </tr>
           ))}

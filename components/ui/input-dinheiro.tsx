@@ -10,9 +10,11 @@ import { lerDinheiro, limparDigitacaoDinheiro, textoDinheiro } from "@/lib/ui/di
  * ("1850,5" vira "1.850,50"). O valor é o número em reais (null quando vazio). O componente único para
  * dinheiro daqui em diante (docs/contas-receber/proposta.md, 1.2).
  */
-export function InputDinheiro({ valor, onChange, className, ...props }: {
+export function InputDinheiro({ valor, onChange, className, semPrefixo, ...props }: {
   valor: number | null;
   onChange: (valor: number | null) => void;
+  /** Sem o "R$" na frente (célula de tabela cujo cabeçalho já diz "Valor (R$)") */
+  semPrefixo?: boolean;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type">) {
   const [texto, setTexto] = useState(() => textoDinheiro(valor));
   const focado = useRef(false);
@@ -23,11 +25,11 @@ export function InputDinheiro({ valor, onChange, className, ...props }: {
   }, [valor]);
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted" aria-hidden>R$</span>
+      {!semPrefixo && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted" aria-hidden>R$</span>}
       <Input
         {...props}
         type="text" inputMode="decimal" autoComplete="off" placeholder={props.placeholder ?? "0,00"}
-        className={cn("pl-9 text-right tabular-nums", className)}
+        className={cn(!semPrefixo && "pl-9", "text-right tabular-nums", className)}
         value={texto}
         onFocus={(e) => { focado.current = true; props.onFocus?.(e); }}
         onChange={(e) => { const t = limparDigitacaoDinheiro(e.target.value); setTexto(t); onChange(lerDinheiro(t)); }}

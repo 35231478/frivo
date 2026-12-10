@@ -66,7 +66,7 @@ type Depois = "voltar" | "clonar" | "nova";
  * Informações do lançamento, Condição de pagamento e Observações; rodapé com Voltar e Salvar ▾.
  * `contaPadraoId`: a conta bancária padrão da empresa, que já vem como conta de recebimento.
  */
-export function CobrancaForm({ contaPadraoId = null }: { contaPadraoId?: string | null } = {}) {
+export function CobrancaForm({ contaPadraoId = null }: { contaPadraoId?: string | null }) {
   const router = useRouter();
   const erros = useErrosDoFormulario();
   const [salvando, setSalvando] = useState(false);
@@ -183,7 +183,7 @@ export function CobrancaForm({ contaPadraoId = null }: { contaPadraoId?: string 
               <InputData value={vencimento} onChange={(v) => upd("vencimento", v)} aria-label={parcelado ? "Primeiro vencimento" : "Vencimento"} />
             </FormField>
             {parcelado && (
-              <FormField label="Intervalo entre parcelas" name="intervalo" dica={AJUDA_INTERVALO}>
+              <FormField label="Intervalo entre parcelas" name="intervalo" dica={AJUDA_INTERVALO} className="col-span-2 lg:col-span-1">
                 <div className="space-y-2" data-intervalo>
                   <Select value={f.intervalo} onChange={(e) => upd("intervalo", e.target.value as Form["intervalo"])} aria-label="Intervalo entre parcelas">
                     <option value="MENSAL">Mensal, mesmo dia</option>
@@ -200,7 +200,7 @@ export function CobrancaForm({ contaPadraoId = null }: { contaPadraoId?: string 
                 </div>
               </FormField>
             )}
-            <FormField label="Forma de pagamento">
+            <FormField label="Forma de pagamento" className={cn(parcelado && "col-span-2 lg:col-span-1")}>
               <Select value={f.forma} onChange={(e) => upd("forma", e.target.value)}>
                 <option value="">Selecione…</option>
                 {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
