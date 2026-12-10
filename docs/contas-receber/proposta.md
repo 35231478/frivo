@@ -205,7 +205,9 @@ As funções de data (`somarMeses`, `diaDoMes`, `ajustarFimDeSemana`) e as de re
   WhatsApp levam "descrição — 5/12", e a lista, a gaveta e a exportação mostram "5/12".
 - **Tela**: a chave "Repetir lançamento?" acima de Condição de pagamento, só na receita por enquanto. Ligada,
   o Parcelamento sai, o valor vira "Valor de cada ocorrência", e entram "Configurações de repetição" (as usadas
-  por último neste navegador, os atalhos e "Personalizar…") e a prévia recolhida "Recorrências previstas (N)".
+  por último neste navegador, os atalhos e "Personalizar…"), "Cobrar sempre no" ao lado do "1º vencimento"
+  (só com mês e ano; escolher o dia leva o 1º vencimento para ele, e a data nova traz o dia dela) e a prévia
+  recolhida "Recorrências previstas (N)".
   As peças ficam em `components/financeiro/lancamento/bloco-repeticao.tsx`, sem lógica de receita.
 - **Editar e Cancelar**: na ocorrência com próximas em aberto, a pergunta "Só esta" ou "Esta e as próximas em
   aberto". A mudança vai para as seguintes sem recebimento, boleto emitido ou nota, e para a regra. As datas
@@ -213,6 +215,17 @@ As funções de data (`somarMeses`, `diaDoMes`, `ajustarFimDeSemana`) e as de re
 - **Fica para depois**: a despesa adotar a regra com fim (a chave e o encaixe "Valor a confirmar" já estão
   prontos no formulário). O ajuste de fim de semana não aparece na tela, como no Conta Azul: a regra guarda
   "manter" e a rota aceita o campo.
+
+Prints (banco de demonstração, dados fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Nova receita, antes | ![](prints/repetir-antes-nova-receita-1366.png) | <img width="240" src="prints/repetir-antes-nova-receita-390.png"> |
+| Repetir lançamento? ligado, com a prévia aberta | ![](prints/repetir-depois-nova-receita-1366.png) | <img width="240" src="prints/repetir-depois-nova-receita-390.png"> |
+| Personalizar… | ![](prints/repetir-depois-personalizar-1366.png) | <img width="240" src="prints/repetir-depois-personalizar-390.png"> |
+| Lista: "1/12" … "12/12" | ![](prints/repetir-depois-lista-1366.png) | <img width="240" src="prints/repetir-depois-lista-390.png"> |
+| Gaveta: Repetição 5/12 | ![](prints/repetir-depois-gaveta-1366.png) | <img width="240" src="prints/repetir-depois-gaveta-390.png"> |
+| Editar a 5/12: a pergunta do alcance | ![](prints/repetir-depois-editar-1366.png) | <img width="240" src="prints/repetir-depois-editar-390.png"> |
 
 ### 1.5 Plano de categorias (resposta 5)
 

@@ -22,7 +22,7 @@ import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { CONFIG_LANCAMENTO, avisoParcelas, corpoDoLancamento, type TipoLancamento } from "@/lib/financeiro/lancamento";
 import { ChaveRepetir, ConfiguracaoRepeticao, PreviaRepeticao } from "@/components/financeiro/lancamento/bloco-repeticao";
 import {
-  REPETICAO_PADRAO, avisoRepeticao, chaveUltimasRepeticoes, guardarUltima, lerUltimas, motivoRegraComFim,
+  REPETICAO_PADRAO, avisoRepeticao, chaveUltimasRepeticoes, guardarUltima, lerUltimas, motivoRegraComFim, temDiaDeCobranca, vencimentoNoDia,
   type ConfigRepeticao, type RegraComFim,
 } from "@/lib/financeiro/recorrencia";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
@@ -35,6 +35,9 @@ import {
   motivoIntervaloInvalido, motivoPlanoInvalido, rotuloParcelamento, vencimentoPadrao,
   type IntervaloParcelas, type Parcelamento, type ParcelaPlano,
 } from "@/lib/financeiro/parcelas";
+
+/** Os dias do "Cobrar sempre no": 1º … 31º dia do mês */
+const DIAS_DO_MES = Array.from({ length: 31 }, (_, i) => String(i + 1));
 
 /** Os limites do servidor (app/api/contas-receber) */
 export const MAX_CODIGO_REFERENCIA = 60;
@@ -69,6 +72,8 @@ type Form = {
   rateioBase: BaseRateio;
   /** Repetir lançamento: a frequência e o término (sempre com fim); o vencimento é o da 1ª ocorrência */
   repetir: boolean;
+  /** "Cobrar sempre no" (mês e ano); "" = o dia do 1º vencimento */
+  diaCobranca: string;
   repeticao: ConfigRepeticao;
 };
 
@@ -76,7 +81,7 @@ const vazio = (contaPadraoId: string | null, categoriaInicial = ""): Form => ({
   contraparteId: "", competencia: chaveHojeBR(), descricao: "", valor: null, categoriaId: categoriaInicial, centroCustoId: "", codigoReferencia: "",
   parcelamento: "AVISTA", vencimento: null, intervalo: "MENSAL", dias: String(DIAS_INTERVALO_PADRAO), forma: "",
   contaBancariaId: contaPadraoId ?? "", informarNsu: false, nsu: "", observacao: "", rateio: false, rateioBase: { linhas: [], total: 0 },
-  repetir: false, repeticao: REPETICAO_PADRAO,
+  repetir: false, diaCobranca: "", repeticao: REPETICAO_PADRAO,
 });
 
 type Depois = "voltar" | "clonar" | "nova";
@@ -163,9 +168,13 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   }, [cfg.temRepeticao, tipo]);
   const ligarRepeticao = (ligar: boolean) => setF((x) => ({ ...x, repetir: ligar, ...(ligar && { parcelamento: "AVISTA" as const }) }));
   // A regra como o servidor monta (regraDaEntrada): o dia de cobrança é o do 1º vencimento; a competência anda junto
+  const comDia = repetir && temDiaDeCobranca(f.repeticao.unidade);
+  const diaCobranca = comDia && vencimento ? Number(f.diaCobranca) || Number(vencimento.slice(8, 10)) : null;
   const regra: RegraComFim | null = repetir && vencimento ? {
-    ...f.repeticao, diaVencimento: Number(vencimento.slice(8, 10)), primeiroVencimento: vencimento, competenciaInicial: f.competencia || vencimento,
+    ...f.repeticao, diaVencimento: diaCobranca ?? Number(vencimento.slice(8, 10)), primeiroVencimento: vencimento, competenciaInicial: f.competencia || vencimento,
   } : null;
+  /** O dia leva o 1º vencimento junto; a data nova traz o dia dela */
+  const escolherDia = (d: string) => setF((x) => ({ ...x, diaCobranca: d, ...(vencimento && { vencimento: vencimentoNoDia(vencimento, Number(d)) }) }));
 
   function validar() {
     const c: Record<string, string> = {};
@@ -200,7 +209,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
         nsu: cfg.temNsu && f.informarNsu ? f.nsu : null, observacao: f.observacao,
         ...(parcelado && { parcelas: plano }),
         ...(comRateio && { rateio: normalizarRateio(linhasRateio, f.valor ?? 0) }),
-        ...(repetir && { repeticao: f.repeticao }),
+        ...(repetir && { repeticao: { ...f.repeticao, ...(diaCobranca && { diaVencimento: diaCobranca }) } }),
       }, extras);
       const res = await fetch(cfg.rota, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), cfg.avisoErro); return; }
@@ -283,7 +292,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
         <section className={CARD} aria-labelledby="titulo-condicao" data-bloco="condicao">
           <h2 id="titulo-condicao" className={TITULO}>Condição de pagamento</h2>
-          <div className={cn("grid grid-cols-2 gap-4", parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[220px_190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
+          <div className={cn("grid grid-cols-2 gap-4", parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[220px_170px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[220px_190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
             {repetir ? (
               <FormField label="Configurações de repetição" name="repeticao" valor={f.repeticao} required className="col-span-2 lg:col-span-1">
                 <ConfiguracaoRepeticao valor={f.repeticao} ultimas={ultimas} onChange={(c) => upd("repeticao", c)} />
@@ -296,8 +305,15 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                 </Select>
               </FormField>
             )}
+            {comDia && (
+              <FormField label="Cobrar sempre no" required>
+                <Select value={String(diaCobranca ?? "")} onChange={(e) => escolherDia(e.target.value)} data-dia-cobranca aria-label="Cobrar sempre no">
+                  {DIAS_DO_MES.map((d) => <option key={d} value={d}>{d}º dia do mês</option>)}
+                </Select>
+              </FormField>
+            )}
             <FormField label={parcelado || repetir ? "1º vencimento" : "Vencimento"} name="dataVencimento" valor={vencimento} required>
-              <InputData value={vencimento} onChange={(v) => upd("vencimento", v)} aria-label={parcelado || repetir ? "Primeiro vencimento" : "Vencimento"} />
+              <InputData value={vencimento} onChange={(v) => setF((x) => ({ ...x, vencimento: v, diaCobranca: "" }))} aria-label={parcelado || repetir ? "Primeiro vencimento" : "Vencimento"} />
             </FormField>
             {parcelado && (
               <FormField label="Intervalo entre parcelas" name="intervalo" dica={AJUDA_INTERVALO} className="col-span-2 lg:col-span-1">

@@ -115,7 +115,7 @@ export interface DadosLancamento {
   /** O rateio, quando ligado (duas linhas ou mais) */
   rateio?: LinhaRateio[];
   /** A repetição, quando ligada: o vencimento é o da 1ª ocorrência e a competência, a da 1ª */
-  repeticao?: ConfigRepeticao;
+  repeticao?: ConfigRepeticao & { diaVencimento?: number };
 }
 
 /**

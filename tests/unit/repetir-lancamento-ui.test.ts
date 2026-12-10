@@ -138,11 +138,28 @@ describe("Nova receita: Repetir lançamento?", () => {
     await ligar();
     await clicar($("[data-salvar]"));
     expect(posts()).toHaveLength(1);
-    expect(posts()[0].corpo.repeticao).toEqual({ unidade: "MES", passo: 1, ocorrencias: 12, primeiroVencimento: "2026-12-10" });
+    expect(posts()[0].corpo.repeticao).toEqual({ unidade: "MES", passo: 1, ocorrencias: 12, diaVencimento: 10, primeiroVencimento: "2026-12-10" });
     expect(posts()[0].corpo).not.toHaveProperty("parcelas");
     expect(posts()[0].corpo).toMatchObject({ valor: 1200, dataVencimento: "2026-12-10", dataCompetencia: "2026-12-10" });
     expect(avisos.toast).toHaveBeenCalledWith("12 receitas criadas.");
     expect(JSON.parse(window.localStorage.getItem("frivo:repeticao:receita")!)).toEqual([{ unidade: "MES", passo: 1, ocorrencias: 12 }]);
+  });
+
+  it("Cobrar sempre no: anda junto com o 1º vencimento; dia 31 em mês curto cai no último dia", async () => {
+    await novoLancamento();
+    await preencherReceita();
+    await ligar();
+    const dia = () => $<HTMLSelectElement>("[data-dia-cobranca]")!;
+    expect(dia().value).toBe("10");
+    await escolher(dia(), "31");
+    expect(dia().value).toBe("31");
+    expect(txt($('[data-previa-linha="1"]'))).toMatch(/1\/12.*31\/12\/2026/);
+    // Fevereiro não tem 31: a ocorrência cai no último dia e março volta ao 31
+    expect(txt($('[data-previa-linha="3"]'))).toMatch(/3\/12.*28\/02\/2027/);
+    expect(txt($('[data-previa-linha="4"]'))).toMatch(/4\/12.*31\/03\/2027/);
+    await clicar($("[data-salvar]"));
+    expect(posts()[0].corpo.repeticao).toMatchObject({ diaVencimento: 31, primeiroVencimento: "2026-12-31" });
+    expect(posts()[0].corpo).toMatchObject({ dataVencimento: "2026-12-31" });
   });
 
   it("Personalizar…: a cada 2 semanas, 6 ocorrências; fora de 2 a 120 não confirma", async () => {

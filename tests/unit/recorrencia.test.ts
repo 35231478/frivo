@@ -124,6 +124,18 @@ describe("o seletor Configurações de repetição", () => {
   });
 });
 
+describe("Cobrar sempre no e 1º vencimento andam juntos", () => {
+  it("o dia leva o 1º vencimento junto, no mesmo mês; dia 31 em mês curto cai no último dia", () => {
+    expect(comum.vencimentoNoDia("2026-12-10", 31)).toBe("2026-12-31");
+    expect(comum.vencimentoNoDia("2027-02-05", 31)).toBe("2027-02-28");
+    expect(comum.vencimentoNoDia("2028-02-05", 30)).toBe("2028-02-29");
+    expect(comum.vencimentoNoDia("2027-04-30", 1)).toBe("2027-04-01");
+  });
+  it("só mês e ano têm dia de cobrança", () => {
+    expect(["DIA", "SEMANA", "MES", "ANO"].map((u) => comum.temDiaDeCobranca(u as comum.Unidade))).toEqual([false, false, true, true]);
+  });
+});
+
 describe("o rótulo 5/12 da ocorrência", () => {
   const oc = { descricao: "Locação do chiller", recorrenciaNumero: 5, recorrenciaTotal: 12 };
   it("na lista, na gaveta, no boleto e na mensagem ao cliente", () => {

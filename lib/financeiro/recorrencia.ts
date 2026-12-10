@@ -442,3 +442,17 @@ export function opcoesDeRepeticao(ultimas: readonly ConfigRepeticao[], atual: Co
 
 /** "12 receitas criadas." (o aviso de salvar a repetição; o plural vem do tipo) */
 export const avisoRepeticao = (n: number, plural: string) => `${n} ${plural} criadas.`;
+
+/** "Cobrar sempre no" só vale para mês e ano: dia e semana contam a partir do 1º vencimento */
+export const temDiaDeCobranca = (u: Unidade) => u === "MES" || u === "ANO";
+
+/**
+ * "Cobrar sempre no" e "1º vencimento" andam juntos (como no contas a pagar): escolher o dia leva o 1º vencimento para
+ * esse dia no mesmo mês (dia 31 em mês curto cai no último dia). `iso` é AAAA-MM-DD.
+ */
+export function vencimentoNoDia(iso: string, dia: number): string {
+  const [a, m] = [Number(iso.slice(0, 4)), Number(iso.slice(5, 7))];
+  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  const d = Math.max(1, Math.min(ultimo, Math.trunc(dia)));
+  return `${iso.slice(0, 8)}${String(d).padStart(2, "0")}`;
+}
