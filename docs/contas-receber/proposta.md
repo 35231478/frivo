@@ -562,10 +562,25 @@ origem que a conta já grava e que a gaveta já mostra.
 - **Gaveta**: clicar no resumo do lançamento abre "Detalhes da receita", com Voltar, Editar e Informar
   recebimento (os mesmos modais da linha; Informar recebimento só quando a linha permitiria).
 - **Parte 5 na lista**: sem ícone no título, dinheiro na cor do texto (a cor fica no chip), "contas" no lugar
-  de "cobranças" e o celular com os botões num menu.
+  de "cobranças" e o celular com os botões num menu. No celular, o título quebra em duas linhas em vez de cortar
+  ao lado do Nova receita.
 - **Fica para depois**: a barra vermelha fina na linha vencida (é da lista comum com o pagar e a guarda do
   design-system ainda a proíbe). Relatórios, Importar e Imprimir (Parte 4). O lote e os nomes dele (PR 7). As
   ações da gaveta aberta por link (`?conta=`) de uma conta fora da página: a gaveta abre, sem os botões.
+
+Prints (banco de demonstração, dados fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Lista, antes | ![](prints/lista-antes-lista-1366.png) | <img width="240" src="prints/lista-antes-lista-390.png"> |
+| Lista: faixa em "(R$)", seleção em cima, colunas novas | ![](prints/lista-depois-lista-1366.png) | <img width="240" src="prints/lista-depois-lista-390.png"> |
+| Duas marcadas e "Ações em lote ▾" | ![](prints/lista-depois-selecao-1366.png) | <img width="240" src="prints/lista-depois-selecao-390.png"> |
+| Mais filtros | ![](prints/lista-depois-mais-filtros-1366.png) | <img width="240" src="prints/lista-depois-mais-filtros-390.png"> |
+| Conta | ![](prints/lista-depois-conta-1366.png) | <img width="240" src="prints/lista-depois-conta-390.png"> |
+| Menu ⋮ da linha | ![](prints/lista-depois-menu-linha-1366.png) | <img width="240" src="prints/lista-depois-menu-linha-390.png"> |
+| Detalhes da receita | ![](prints/lista-depois-detalhes-1366.png) | <img width="240" src="prints/lista-depois-detalhes-390.png"> |
+| Editar: previsão de recebimento | ![](prints/lista-depois-editar-previsao-1366.png) | <img width="240" src="prints/lista-depois-editar-previsao-390.png"> |
+| Colunas | ![](prints/lista-depois-colunas-1366.png) | (só na tabela) |
 
 ## Parte 3. Seleção e ações em lote
 

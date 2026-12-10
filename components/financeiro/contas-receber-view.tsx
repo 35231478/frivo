@@ -313,7 +313,8 @@ function ContasReceberCorpo({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="page-title min-w-0 truncate">Contas a receber</h1>
+        {/* No celular o título quebra em duas linhas em vez de cortar ("Contas a re…") ao lado do Nova receita */}
+        <h1 className="page-title min-w-0 sm:truncate">Contas a receber</h1>
         <div className="flex items-center gap-2 shrink-0">
           {/* UX-8 (G14): o botão segue a MESMA permissão do POST de criação — nunca leva a um 403 */}
           {podeCobrar && <BotaoNovaReceita />}
@@ -364,13 +365,13 @@ function ContasReceberCorpo({
               ordenacao={{ ativa: ordemAtiva, dir: dirAtiva, onOrdenar: ordenar }}
               colunas={[
                 { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro,
-                { id: "vencimento", titulo: "Vencimento", largura: 104, ordenar: "vencimento" },
-                { id: "recebimento", titulo: "Recebimento", largura: 108, ordenar: "recebimento" },
+                { id: "vencimento", titulo: "Vencimento", largura: 132, ordenar: "vencimento" },
+                { id: "recebimento", titulo: "Recebimento", largura: 140, ordenar: "recebimento" },
                 { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160 },
                 { id: "total", titulo: "Total (R$)", alinhar: "direita", largura: 112, obrigatoria: true, ordenar: "total" },
                 { id: "aReceber", titulo: "A receber (R$)", alinhar: "direita", largura: 124, ordenar: "aReceber" },
                 { id: "situacao", titulo: "Situação", largura: 136, ordenar: "situacao" },
-                { id: "forma", titulo: "Forma de pagamento", largura: 140, ordenar: "forma" },
+                { id: "forma", titulo: "Forma de pagamento", largura: 184, ordenar: "forma" },
                 // Do Frivo, no "Colunas", desligadas
                 { id: "numero", titulo: "Nº", largura: 112, classe: "truncate", oculta: true, ordenar: "numero" },
                 { id: "categoria", titulo: "Categoria", largura: 160, oculta: true },
