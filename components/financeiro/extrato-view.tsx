@@ -25,10 +25,8 @@ import { ExtratoLote } from "@/components/financeiro/extrato-lote";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { Modal } from "@/components/ui/modal";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { FormField } from "@/components/ui/form-field";
-import { acoesDaLinha, contaDaLinha, linhaSelecionavel, MENSAGEM_EXCLUIR } from "@/lib/financeiro/extrato-acoes";
+import { ExcluirLancamento, type ItemExclusao } from "@/components/financeiro/excluir-lancamento";
+import { acoesDaLinha, contaDaLinha, linhaSelecionavel } from "@/lib/financeiro/extrato-acoes";
 
 /** Uma linha do extrato já pronta para a tela (sem o que a tela não usa) */
 export type LinhaExtratoTela = Pick<LinhaExtrato,
@@ -95,9 +93,6 @@ export function ExtratoView(p: ExtratoViewProps) {
   return <SelecaoLinhasProvider idsPagina={ids}><ExtratoTela {...p} /></SelecaoLinhasProvider>;
 }
 
-/** Excluir lançamento: o que a tela pergunta antes (a despesa pede o motivo, como na lista dela) */
-interface Exclusao { lista: "receber" | "pagar"; id: string; numero: string }
-
 function ExtratoTela(p: ExtratoViewProps) {
   const { linhas, totais, periodo, filtros, categorias, centros, total, pagina, porPagina, ordem } = p;
   const router = useRouter();
@@ -111,7 +106,7 @@ function ExtratoTela(p: ExtratoViewProps) {
   const novaTransferencia = useCallback(() => setTransferencia("nova"), []);
   const { selecionados, limpar } = useSelecaoLinhas();
   const marcadas = useMemo(() => linhas.filter((l) => selecionados.has(l.id)), [linhas, selecionados]);
-  const [exclusao, setExclusao] = useState<Exclusao | null>(null);
+  const [exclusao, setExclusao] = useState<ItemExclusao | null>(null);
 
   const query = () => {
     if (typeof window === "undefined") return "";
@@ -367,39 +362,11 @@ function ExtratoTela(p: ExtratoViewProps) {
       )}
 
       <Modal aberto={!!exclusao} onFechar={() => setExclusao(null)} titulo="Excluir lançamento">
-        {exclusao && <ExcluirLancamento exclusao={exclusao} onFechar={(feito) => { setExclusao(null); if (feito) router.refresh(); }} />}
+        {exclusao && <ExcluirLancamento itens={[exclusao]} onFechar={(feito) => { setExclusao(null); if (feito) router.refresh(); }} />}
       </Modal>
 
       <TransferenciaGaveta aberto={!!transferencia} onFechar={() => setTransferencia(null)} editarId={transferencia === "nova" ? null : transferencia}
         contas={p.contasTransferencia} hoje={p.hoje} />
-    </div>
-  );
-}
-
-/** Excluir lançamento: a regra da lista (a receita é excluída; a despesa, cancelada). O motivo vai para o histórico */
-function ExcluirLancamento({ exclusao, onFechar }: { exclusao: Exclusao; onFechar: (feito: boolean) => void }) {
-  const [motivo, setMotivo] = useState("");
-  const [erro, setErro] = useState("");
-  const [enviando, setEnviando] = useState(false);
-  async function excluir() {
-    if (motivo.trim().length < 3) { setErro("Informe o motivo."); return; }
-    setErro(""); setEnviando(true);
-    const url = exclusao.lista === "receber" ? `/api/contas-receber/${encodeURIComponent(exclusao.id)}` : `/api/contas-pagar/${encodeURIComponent(exclusao.id)}`;
-    const res = await fetch(url, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() }) }).catch(() => null);
-    setEnviando(false);
-    if (!res?.ok) { setErro((await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir."); return; }
-    toast("Lançamento excluído.");
-    onFechar(true);
-  }
-  return (
-    <div className="space-y-4" data-excluir-lancamento={exclusao.lista}>
-      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-excluir>{erro}</div>}
-      <p className="text-sm text-ink">{exclusao.numero && <span className="font-mono text-xs text-ink-muted mr-1">{exclusao.numero}</span>}{MENSAGEM_EXCLUIR[exclusao.lista]}</p>
-      <FormField label="Motivo" required><Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} aria-label="Motivo" data-motivo-excluir /></FormField>
-      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-        <Button variant="secondary" onClick={() => onFechar(false)} disabled={enviando}>Voltar</Button>
-        <Button variant="danger" onClick={excluir} disabled={enviando} data-confirmar-excluir>Excluir</Button>
-      </div>
     </div>
   );
 }

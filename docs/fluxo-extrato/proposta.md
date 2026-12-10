@@ -414,6 +414,26 @@ Tela nova, `/financeiro/competencia`, "Visão de competência" no menu e "Compet
 
 Editar lançamento(s) em lote: print pendente. Até ele, a seleção só soma e exclui.
 
+**Como o F8 entrou.**
+
+- **Endereço e menu:** `/financeiro/competencia`, "Visão de competência" no grupo Tesouraria, logo abaixo do extrato
+  (o lugar final vem no F12). Mesma permissão do extrato.
+- **Topo:** Nova ▾ (Receita, Despesa, Transferência), Relatórios ▾, Exportar e Imprimir. O Importar ▾ não entrou: o
+  extrato também não tem.
+- **Filtros:** o período (a mesma barra do extrato, que abre no mês com ‹ ›), "Pesquisar no período selecionado" e
+  Mais filtros com categoria, centro de custo, cliente/fornecedor e origem do lançamento.
+- **Linhas:** a avulsa ("1x"); o lançamento parcelado uma vez só ("3x", com o valor cheio); cada ocorrência da
+  repetição, com o ícone (despesa recorrente e mensalidade de contrato). Ficam fora a cancelada, a excluída e a
+  renegociação: vale a cobrança original, como no total do receber.
+- **Data:** receita na competência, senão no vencimento. Despesa com mês de referência: o dia do vencimento dentro
+  daquele mês; sem ele, o vencimento.
+- **Origem:** Venda (receita de medição, fatura, orçamento, contrato ou obra), Compra (despesa de nota ou pedido de
+  compra) e Lançamento financeiro. A origem do Frivo com link fica no fim do resumo.
+- **Seleção:** "N registros selecionados", Limpar e Excluir lançamento(s). A exclusão vai um por um, pela regra da
+  lista de cada um, com o motivo. O rodapé mostra os lançamentos selecionados e o valor total do período.
+- **Sem dado para mostrar:** a coluna do comprovante e o topo preso ao rolar não entraram. O Frivo não guarda anexo
+  nas contas.
+
 ## Parte 6. Contas financeiras
 
 A tela "Contas bancárias" vira "Contas financeiras" (pergunta 5), com as três telas do Conta Azul: lista,
