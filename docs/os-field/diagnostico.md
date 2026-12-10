@@ -14,7 +14,8 @@ Legenda da última coluna:
 - **Banco**: precisa de coluna ou tabela nova, sempre aditiva.
 - **Já tem**: o Frivo já resolve.
 - **Fora**: não entra, com o motivo ao lado.
-- **Pergunta**: depende de uma resposta do Edione (`perguntas.md`).
+- **Pergunta**: dependia de uma resposta do Edione (`perguntas.md`). Ele respondeu em 10/12: "Quero igual ao
+  Field e depois iremos melhorar". A coluna "Falta" já está com a resposta.
 
 ## 0. Por que a tela de hoje está confusa
 
@@ -55,7 +56,7 @@ diz se há algo lá.
 
 | O que o Field faz | Frivo hoje | Falta | |
 |---|---|---|---|
-| Abre a OS num painel grande por cima da lista, com um X para fechar e voltar à lista | Página própria, com a seta de voltar e a trilha "Ordens de serviço › OS-1220" | Nada, se a resposta for manter a página (pergunta 1) | Pergunta |
+| Abre a OS num painel grande por cima da lista, com um X para fechar e voltar à lista | Página própria, com a seta de voltar e a trilha "Ordens de serviço › OS-1220" | Abrir como painel por cima da lista, com o X; o endereço da OS continua abrindo (resposta 1) | Tela |
 | O endereço não muda por aba | `?aba=` grava a seção aberta, e os links antigos (`?aba=financeiro`, `?aba=historico`…) abrem o lugar certo | Os links antigos têm de abrir a aba nova certa (proposta, parte 1) | Tela |
 
 ## 2. O topo
@@ -70,7 +71,7 @@ diz se há algo lá.
 | Botão **Compartilhar** (seção 15) | Não há um botão. O envio fica no rodapé de cada visita ("Revisar e enviar") e o aceite no Mais | Botão Compartilhar no topo | Tela |
 | Botão **Exportar em PDF** | Não há no topo. O PDF existe por atividade, na página pública do relatório (Baixar PDF), e a impressão interna em `/ordens/[id]/relatorio` | Botão Exportar em PDF, que gera o relatório da OS | Tela |
 | Menu **Mais opções** (seção 16) | Menu "Mais" | Reordenar como no Field | Tela |
-| Não mostra situação por extenso, trilha de etapas nem "próxima ação" no topo | Frase da situação ("Concluída em sex, 04/12 · falta conferir"), trilha de 6 etapas e o botão da próxima ação (Conferir e faturar) | Nada: é do Frivo e fica, mais compacto (pergunta 2) | Pergunta |
+| Não mostra situação por extenso, trilha de etapas nem "próxima ação" no topo | Frase da situação ("Concluída em sex, 04/12 · falta conferir"), trilha de 6 etapas e o botão da próxima ação (Conferir e faturar) | Nada: é do Frivo e fica, mais compacto, até o Edione confirmar (lista em `perguntas.md`, item 1) | Pergunta |
 | Não tem botão de conversa no topo: os comentários são uma aba | Botão "Conversa e histórico" com contador de não lidas, que abre a gaveta | Vira as abas Comentários e Histórico (seções 13 e 14) | Tela |
 
 ## 3. As abas
@@ -96,7 +97,7 @@ agora é diferente: são as do Field, uma por assunto, e não uma por departamen
 | Orçamentos (n) | Orçamentos vinculados, criar e vincular, orçamento a fazer | Itens e valores | Tela |
 | Comentários | Conversa com o técnico e entre as equipes | Gaveta | Tela |
 | Histórico | Resumo e registro completo, com filtros | Gaveta | Tela + Banco (antes e depois) |
-| (não tem) | Cobrança: medições, faturas, NFS-e, contas a receber | Seção Cobrança | Pergunta 3 |
+| (não tem) | Cobrança: medições, faturas, NFS-e, contas a receber | Seção Cobrança | Fica até o Edione confirmar (lista, item 2) |
 | (não tem) | Prazos e etapas | Seção Prazos e etapas | Vai para Dados da OS (seção 4.4) |
 | (não tem) | Relatório: versão interna, versão do cliente, conteúdo editável | Relatório, fotos e anexos | Vai para Editar atividade e Compartilhar (seções 5 e 15) |
 
@@ -129,10 +130,10 @@ O Field empilha quatro cards: Resumo da OS, Dados do cliente, Localização e Da
 
 | O que o Field faz | Frivo hoje | Falta | |
 |---|---|---|---|
-| **Etiquetas**: marcadores coloridos livres na OS | Não há. E no Frivo "Etiqueta" já quer dizer o adesivo com QR do equipamento (`docs/vocabulario.md`) | Se entrar, com outro nome: **Marcadores** | Banco (pergunta 5) |
+| **Etiquetas**: marcadores coloridos livres na OS | Não há. E no Frivo "Etiqueta" já quer dizer o adesivo com QR do equipamento (`docs/vocabulario.md`) | Entra (resposta 5). Nome na tela: "Marcadores" até o Edione decidir (lista, item 11) | Banco |
 | **Identificador**: um código livre da OS, além do número | "Nº do chamado" (`chamado_numero`): quando existe, toma o lugar do número da OS no topo, e o número some da tela | Número da OS no topo e o Nº do chamado em Dados da OS, como "Identificador" | Tela |
 | **Prazo** | Prazo na ficha, com o selo, e de novo em Prazos e etapas | Um lugar só: aqui | Tela |
-| **Tipo de OS**, com a duração prevista ao lado | O tipo é da atividade (cada visita tem o seu), não da OS. A duração prevista existe por atividade (`duracao_min`) | Mostrar o tipo das atividades ("Manutenção corretiva", ou "2 tipos") com a duração somada. A diferença fica escrita | Tela |
+| **Tipo de OS**, com a duração prevista ao lado | O tipo é da atividade (cada visita tem o seu), não da OS. A duração prevista existe por atividade (`duracao_min`) | Tipo de OS na OS, como no Field; a atividade nova vem com ele | Banco |
 | **Descrição**, com contador de caracteres e um botão de reescrever com IA | Card Descrição, com as observações. Sem contador. O orçamento já tem "descrição com IA" | Mover a descrição para cá, com o contador e o mesmo botão de IA do orçamento | Tela (pergunta 4) |
 | **Acordo de atendimento**: o prazo de comparecer e de resolver | Existe (`atendimento_comparecer_ate`, `atendimento_resolver_ate`) e aparece em Prazos e etapas | Mostrar aqui | Já tem (muda de lugar) |
 | (não tem) | Prioridade, Contrato, PMOC, Obra, Responsável, Origem, Aberta, Data prevista, Início, Conclusão | Ficam em Dados da OS. Contrato, PMOC e Obra também aparecem em Vínculos | Fica |
@@ -168,7 +169,7 @@ Nada some. Cada coisa que hoje está dentro da visita aberta ganha um lugar:
 | Recado para a próxima equipe | Editar atividade, campo próprio. O card mostra o recado quando há |
 | Seletor de status | Editar atividade, campo Situação (como no Field) |
 | Lápis (Editar atividade) | Ícone de editar do card |
-| Lixeira (Excluir) | Ícone de arquivar do card, que cancela a atividade (a situação "Cancelada" já existe). Excluir continua para a que nunca começou (pergunta 7) |
+| Lixeira (Excluir) | Ícone de arquivar do card, como no Field (resposta 7). Excluir continua para a que nunca começou, até o Edione confirmar (lista, item 8) |
 | Executar | Fica no card, só para quem executa |
 | Lista de equipamentos da visita (adicionar, tirar, editar) | Aba Formulários, botão "Equipamentos da visita" |
 | Plano de visitas (Visita N de M) | Fica acima dos cards, como hoje |
@@ -186,16 +187,16 @@ no alto, os campos à esquerda e um painel "Atribuição de equipe" à direita, 
 | Campo do Field | Frivo hoje (janela Editar atividade) | Falta | |
 |---|---|---|---|
 | Situação | Fora da janela: é o seletor no rodapé da visita | Trazer para cá | Tela |
-| Classificação | Não há | Se entrar, um campo de lista | Banco (pergunta 6) |
+| Classificação | Não há | Um campo de lista que cada empresa cadastra (resposta 6) | Banco |
 | Duração estimada | Duração | Nada | Já tem |
 | Data / hora do agendamento | Data/hora agendada | Nada | Já tem |
 | Observação | Observação | Nada | Já tem |
 | Data / hora de início | Não se edita: vem do app (`iniciada_em`) | Editável, com o aviso "Ajuste se necessário" | Tela |
 | Data / hora de conclusão | Não se edita: vem do app (`concluida_em`) | Editável, com o mesmo aviso | Tela |
 | Descrição da conclusão | Existe (`relatorio_conclusao`) e se edita em Relatório, fotos e anexos | Trazer para cá, com o próximo passo (`relatorio_proximo_passo`) | Já tem (muda de lugar) |
-| "Visualizado em": quando o técnico abriu a atividade no celular | Não há | Gravar a primeira abertura no app | Banco (pergunta 8) |
+| "Visualizado em": quando o técnico abriu a atividade no celular | Não há | Gravar a primeira abertura no app (resposta 8) | Banco |
 | Painel **Responsável** | Em "Quem executa": um é o responsável, com "Tornar responsável" | Nada | Já tem |
-| Painel **Outros colaboradores (0/10)** | Os outros de "Quem executa" e a equipe | Mostrar o contador | Tela |
+| Painel **Outros colaboradores (0/10)** | Os outros de "Quem executa" e a equipe, sem limite | Mostrar o contador, sem travar em 10 até o Edione decidir (lista, item 12) | Tela |
 | (não tem) | Título, Tipo de OS, Veículo, Prazo da atividade, a habilitação de competência | Ficam | Fica |
 | (não tem) | Quem estava, conteúdo do relatório (quem acompanhou, produto aplicado, situação de cada equipamento) | Entram aqui, numa parte "Relatório ao cliente" | Fica |
 
@@ -205,8 +206,8 @@ no alto, os campos à esquerda e um painel "Atribuição de equipe" à direita, 
 |---|---|---|---|
 | À esquerda, a lista dos formulários da OS: situação, pontos, nome, visibilidade (cliente vê ou não), quem respondeu e quando, quem editou e quando | Por equipamento, dentro da visita: nome do equipamento, "Feito", "Checklist: 19 de 19" e as fotos | A lista à esquerda, um item por equipamento (e por formulário avulso), com situação, quem respondeu e quando | Tela |
 | À direita, as respostas do formulário escolhido, editáveis, com fotos e legendas | O checklist abre em outra camada; o relato e as fotos aparecem na visita | Respostas à direita, editáveis por quem tem permissão | Tela |
-| Botões Responder, Arquivar, Salvar e Visibilidade | Não há arquivar nem visibilidade. O escritório corrige pelo relatório | Responder e Salvar. Arquivar e Visibilidade dependem da pergunta 9 | Tela + Pergunta |
-| Pontos (nota do formulário) | Não há | Pergunta 9 | Banco |
+| Botões Responder, Arquivar, Salvar e Visibilidade | Não há arquivar nem visibilidade. O escritório corrige pelo relatório | Os quatro botões (resposta 9) | Tela + Banco |
+| Pontos (nota do formulário) | Não há | Pontos por pergunta no modelo e o total no formulário (resposta 9) | Banco |
 | (não tem) | Na OS grande (mais de 12 equipamentos), filtro e busca por equipamento (parte 6) | A lista da esquerda recebe a busca e o filtro | Fica |
 
 ## 8. Vínculos
@@ -214,7 +215,7 @@ no alto, os campos à esquerda e um painel "Atribuição de equipe" à direita, 
 | O que o Field faz | Frivo hoje | Falta | |
 |---|---|---|---|
 | Lista do que está ligado à OS, com filtro e "Adicionar vínculo" | Ligações fixas: contrato, PMOC, obra, orçamento de origem, pedido do cliente, pedidos de compra, conversa do WhatsApp, retorno combinado e OS de onde veio. Cada uma aparece num lugar diferente, ou em nenhum | Uma aba que junta todas, cada uma com link | Tela |
-| Vínculo livre entre OS (ligar esta OS a qualquer outra) | Não há | Fora desta rodada: o Frivo liga pelo que a OS é (retorno, continuação, obra), sem vínculo livre. Pergunta 10 | Pergunta |
+| Vínculo livre entre OS (ligar esta OS a qualquer outra) | Não há | "Adicionar vínculo" livre, como no Field (resposta 10) | Banco |
 
 ## 9. Produtos e Serviços
 
@@ -258,7 +259,7 @@ Não há print do Field com despesas preenchidas (pedido no `README.md`).
 |---|---|---|---|
 | Grade de cards com miniatura, título (ou "Sem título") e data | Fotos e anexos em grade, com legenda e "No relatório" | Mostrar título e data em cada card | Tela |
 | A assinatura do cliente aparece como anexo | A assinatura fica no aceite (`os_aceite`), fora dos anexos | Mostrar a assinatura como um card da grade | Tela |
-| Limite de 20, busca e Adicionar | Adicionar foto (com referência e legenda) e anexo. Sem busca | Busca por título | Tela |
+| Limite de 20, busca e Adicionar | Adicionar foto (com referência e legenda) e anexo, sem limite. Sem busca | Busca por título e o contador, sem travar em 20 até o Edione decidir (lista, item 12) | Tela |
 | (não tem) | "No relatório" (sai ou não no relatório do cliente), Ver, Baixar, Excluir | Ficam | Fica |
 
 ## 13. Orçamentos
@@ -271,9 +272,9 @@ Não há print do Field com despesas preenchidas (pedido no `README.md`).
 
 | O que o Field faz | Frivo hoje | Falta | |
 |---|---|---|---|
-| Duas conversas: **Comunicação interna** e **Comunicação externa** (com o cliente) | Com o técnico (interna, com o app) e Entre as equipes. Não há conversa com o cliente | As duas que existem viram a "interna". A externa depende da pergunta 11 | Tela + Pergunta |
+| Duas conversas: **Comunicação interna** e **Comunicação externa** (com o cliente) | Com o técnico (interna, com o app) e Entre as equipes. Não há conversa com o cliente | A do técnico vira a "interna"; a externa entra, vista pelo cliente no Portal e por e-mail (resposta 11). A entre as equipes fica até o Edione confirmar (lista, item 7) | Tela |
 | "Comentar para": escolher quem recebe | O escritório escreve para um técnico ou para todos os técnicos da OS (`para_usuario_id`) | Mostrar o "para" como no Field | Já tem |
-| Anexos no comentário (até 10, de 2 MB cada) | Uma foto por mensagem | Nada nesta rodada: a foto resolve o uso de campo | Já tem |
+| Anexos no comentário (até 10, de 2 MB cada) | Uma foto por mensagem | Até 10 anexos de 2 MB, como no Field (resposta 11) | Banco |
 | Responder a um comentário | Responder com a citação no topo do balão (`resposta_a_id`) | Nada | Já tem |
 
 ## 15. Histórico
@@ -308,7 +309,7 @@ Não há print do Field com despesas preenchidas (pedido no `README.md`).
 | Exportar em PDF (botão no topo) | PDF só por atividade, na página pública | Botão no topo, com o relatório da OS inteira | Tela |
 | Mais opções › Imprimir | Impressão interna em `/ordens/[id]/relatorio`, sem botão na tela | Item Imprimir | Tela |
 | Mais opções › Exportar para o sistema financeiro | Faturar, Faturar o saldo, Gerar medição, Emitir NFS-e (o Frivo é o próprio financeiro) | Esses itens ficam aqui, no lugar do "Exportar". A diferença fica escrita | Já tem |
-| Mais opções › Arquivar atividades | Excluir a atividade (lixeira) | Pergunta 7 | Pergunta |
+| Mais opções › Arquivar atividades | Excluir a atividade (lixeira) | Arquivar várias de uma vez (resposta 7) | Banco |
 | Mais opções › Abrir relatório | "Ver relatório" na visita | Item Abrir relatório | Tela |
 | (não tem) | Editar a OS, Ajustar o status à mão, Cancelar a OS, pedir a confirmação do cliente | Ficam no Mais. "Pedir a confirmação" passa para o Compartilhar | Fica |
 
@@ -323,27 +324,28 @@ legenda; a Assinatura com nome e data.
 | O que o Field faz | Frivo hoje (`/relatorio/os/[token]` e `/relatorio/atividade/[id]`) | Falta | |
 |---|---|---|---|
 | Cabeçalho com a marca, número e tipo | Tem | Nada | Já tem |
-| Seletor de idioma | Não há | Fora: os clientes do Frivo são do Brasil (pergunta 12) | Fora |
+| Seletor de idioma | Não há | Títulos e rótulos em português, inglês e espanhol (resposta 12) | Tela |
 | Resumo | Não há | Entra junto com o Resumo da OS (pergunta 4) | Tela |
 | Dados do cliente e Localização | Tem | Nada | Já tem |
 | Atendimento por atividade, com início, fim e duração | Tem por atividade, sem a duração | Mostrar a duração | Tela |
 | Descrição da conclusão | Tem (conclusão e próximo passo) | Nada | Já tem |
 | Formulários que abrem e fecham | Situação de cada equipamento, checklist e fotos, em seções fixas | Abrir e fechar por equipamento | Tela |
-| Linha de totais | Não mostra valores ao cliente | Pergunta 13 | Pergunta |
+| Linha de totais | Não mostra valores ao cliente | Serviços + produtos = total (resposta 13) | Tela |
 | Anexos com legenda | Fotos com legenda e referência (antes, depois) | Nada | Já tem |
 | Assinatura com nome e data | Tem, quando há aceite | Nada | Já tem |
 | Baixar PDF e Imprimir | Tem | Nada | Já tem |
 
 ## 19. O que o Frivo tem e o Field não
 
-Fica onde está, sem crescer. Nada some.
+Fica onde está, sem crescer. Nada some. Cada ponto está na lista "Para confirmar com o Edione" de
+`perguntas.md`, para ele dizer se fica, sai ou vai para a rodada de melhorias.
 
 | Do Frivo | Onde fica na tela nova |
 |---|---|
-| Frase da situação, trilha de etapas e botão da próxima ação, com "Também falta" | Topo, numa linha só (pergunta 2) |
+| Frase da situação, trilha de etapas e botão da próxima ação, com "Também falta" | Topo, numa linha só, até o Edione confirmar (lista, item 1) |
 | Conferência dos materiais e dos valores antes de faturar | Próxima ação; o trabalho é na aba Movimentações |
 | Adicionais pedidos em campo (A avaliar, Cobrar, Não cobrar) | Aba Serviços; o aviso no topo |
-| Card Valores e Cobrança (medições, faturas, NFS-e, contas a receber) | Valores na Geral; Cobrança numa aba a mais (pergunta 3) |
+| Card Valores e Cobrança (medições, faturas, NFS-e, contas a receber) | Valores na Geral; Cobrança numa aba a mais, até o Edione confirmar (lista, itens 2 e 3) |
 | Prazos e etapas com justificativa de atraso | Dados da OS (prazo e acordo); as etapas com prazo numa linha embaixo, com "Ver etapas" |
 | Revisar e enviar (o escritório lê antes de mandar) | Compartilhar |
 | Quem estava, recado para a próxima equipe | Editar atividade |

@@ -11,8 +11,8 @@ depois. O Edione aprova este documento antes de qualquer construção.
 | Arquivo | O que tem |
 |---|---|
 | `diagnostico.md` | A OS aberta de hoje contra o Field: por que está confusa, topo, abas, Geral (cliente, local, dados da OS, atividades), Editar atividade, cada aba, Compartilhar, Mais opções, relatório do cliente, o que é só do Frivo e o celular |
-| `proposta.md` | Oito partes (abas e topo primeiro, sem banco), os links antigos `?aba=`, onde fica cada ação de hoje, o SQL aditivo e a ordem dos PRs da fase 2 |
-| `perguntas.md` | 15 perguntas de negócio, cada uma com sugestão, e os prints do Field que faltam |
+| `proposta.md` | Oito partes no jeito do Field (painel, abas e topo primeiro, sem banco), os links antigos `?aba=`, onde fica cada ação de hoje, o SQL aditivo e a ordem dos PRs da fase 2 |
+| `perguntas.md` | As 15 perguntas com a resposta do Edione (10/12: "Quero igual ao Field e depois iremos melhorar"), a lista do que o Frivo usa e o Field não tem, para ele confirmar, e os prints do Field da próxima ronda |
 | `rascunho/index.html` | Rascunho navegável da OS aberta (dados fictícios), uma aba por endereço. `rascunho/prints.mjs` gera os prints |
 | `prints/` | `antes-*`: o Frivo de hoje, na empresa de demonstração. `rascunho-*`: o rascunho. Tudo em 1366 e 390 |
 
@@ -23,7 +23,7 @@ de clientes, sem números de OS e sem valores.
 **Antes e depois.**
 - Hoje: uma coluna com o atendimento aberto na frente, a ficha ao lado, cinco seções fechadas embaixo e a
   conversa numa gaveta. A OS-1220 tem 1.915 px de altura a 1366, e uns 1.350 deles são a visita aberta.
-- Proposto: as abas do Field no topo e uma Geral em duas colunas, com os dados da OS à esquerda e as atividades
+- Proposto: a OS num painel por cima da lista, as abas do Field no topo e uma Geral em duas colunas, com os dados da OS à esquerda e as atividades
   em cards curtos à direita. A altura é parecida (1.745 px), mas a Geral mostra o resumo, o cliente, o local,
   os dados, os valores e as duas atividades. Cada outro assunto tem a sua aba, com o número de itens no nome.
 
