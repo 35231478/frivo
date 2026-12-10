@@ -727,7 +727,7 @@ Prints (banco de demonstração, dados fictícios):
 | Antes: o topo do PR 7 | ![](prints/relatorios-antes-topo-1366.png) | <img width="240" src="prints/relatorios-antes-topo-390.png"> |
 | Topo: Relatórios ▾, Exportar e Imprimir | ![](prints/relatorios-depois-topo-1366.png) | <img width="240" src="prints/relatorios-depois-topo-390.png"> |
 | Relatórios ▾ aberto (no celular, "Mais opções") | ![](prints/relatorios-depois-menu-1366.png) | <img width="240" src="prints/relatorios-depois-menu-390.png"> |
-| A Relação de contas a receber (PDF) | ![](prints/relatorios-depois-pdf-1366.png) | <img width="240" src="prints/relatorios-depois-pdf-390.png"> |
+| A Relação de contas a receber (PDF, o mesmo nas duas larguras): a 1ª página e a última, com o total geral | ![](prints/relatorios-depois-pdf-1366.png) | ![](prints/relatorios-depois-pdf-390.png) |
 | Imprimir (a prévia da impressão) | ![](prints/relatorios-depois-imprimir-1366.png) | <img width="240" src="prints/relatorios-depois-imprimir-390.png"> |
 
 ## Parte 5. Identidade e vocabulário
