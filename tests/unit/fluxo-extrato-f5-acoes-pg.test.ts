@@ -110,6 +110,10 @@ describe.skipIf(!URL_PG)("F5: ações em lote do extrato (PostgreSQL real)", () 
     const s = await mov.saldosDaEmpresa("e1", AGORA);
     expect(s.porConta.get("itau")).toBe(antes.porConta.get("itau")! + 70);
     expect((await prisma.contaReceber.findUnique({ where: { id: "mudar" } })).contaBancariaId).toBe("itau");
+    // A despesa em aberto aparece na conta de pagamento dela; trocada no lote, o extrato acompanha
+    await srv.executarLoteExtrato({ ...base, acao: "conta", linhas: ["ap-aluguel"], contaBancariaId: "inter" });
+    const e = await ext.extratoDaEmpresa("e1", { de: "2026-12-01", ate: "2026-12-31", contas: "inter" }, AGORA);
+    expect(e.linhas.find((l) => l.id === "ap-aluguel")?.contaBancariaId).toBe("inter");
   });
 
   it("multiempresa: a conta e os registros de outra empresa não entram", async () => {
