@@ -288,18 +288,16 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
             <FormField label="Conta de pagamento" dica="De onde o dinheiro sai. Cadastre em Financeiro › Contas bancárias.">
               <SeletorCadastro entidade="contas-bancarias" valor={form.contaBancariaId} vazio="Não definida" editavel onChange={(v) => upd("contaBancariaId", v)} nome="contaBancariaId" />
             </FormField>
+            {!recorrente && <FormField label="Banco do fornecedor"><Input value={form.banco} onChange={(e) => upd("banco", e.target.value)} /></FormField>}
           </FormGrid>
-          {!recorrente && (
+          {!recorrente && !isEditing && pedidos.length > 0 && (
             <FormGrid>
-              <FormField label="Banco do fornecedor"><Input value={form.banco} onChange={(e) => upd("banco", e.target.value)} /></FormField>
-              {!isEditing && pedidos.length > 0 && (
-                <FormField label="Vincular a pedido de compra" hint="Opcional">
-                  <Select value={form.pedidoCompraId} onChange={(e) => upd("pedidoCompraId", e.target.value)}>
-                    <option value="">Nenhum</option>
-                    {pedidos.map((p) => <option key={p.id} value={p.id}>{p.numero}</option>)}
-                  </Select>
-                </FormField>
-              )}
+              <FormField label="Vincular a pedido de compra" hint="Opcional">
+                <Select value={form.pedidoCompraId} onChange={(e) => upd("pedidoCompraId", e.target.value)}>
+                  <option value="">Nenhum</option>
+                  {pedidos.map((p) => <option key={p.id} value={p.id}>{p.numero}</option>)}
+                </Select>
+              </FormField>
             </FormGrid>
           )}
           {/* Boleto é de UMA conta: cada ocorrência cola o seu quando o boleto chega */}
