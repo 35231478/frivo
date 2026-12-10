@@ -21,6 +21,8 @@ import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
 import { useModulos } from "@/components/providers/modulos-provider";
 import type { FaturamentoOrigem } from "@/lib/faturamento/fatura";
 import { rotuloDaOs } from "@/lib/os/aceite";
+import { hrefAnexoReceber, type AnexoReceberView } from "@/lib/financeiro/anexos-receber";
+import { ListaAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
 
 /** O que GET /api/contas-receber/[id] devolve (datas em texto). */
 export interface DetalheConta {
@@ -34,6 +36,8 @@ export interface DetalheConta {
   centroCusto: { nome: string; ativo: boolean } | null; contaBancaria: { nome: string; ativo: boolean } | null;
   /** Rateio (PR 3): as categorias da conta, com valor, % e centros ([] = sem rateio) */
   rateio?: LinhaRateioView[];
+  /** Anexos (PR 5): os da conta e, na parcela, os do lançamento (`doLancamento`) */
+  anexos?: AnexoReceberView[];
   cliente: { id: string; nome: string; cpfCnpj: string | null };
   origem: OrigemConta;
   medicao: { id: string; numero: string; rotulo?: string; relatorios: { id: string; numero: string }[] } | null;
@@ -73,6 +77,8 @@ export interface DetalheConta {
   } | null;
   /** Parcelas: a própria (n/N), o lançamento e as irmãs */
   parcelaNumero?: number | null; parcelaTotal?: number | null; lancamentoId?: string | null;
+  /** Repetir lançamento (PR 4): a ocorrência "5/12" */
+  recorrenciaNumero?: number | null; recorrenciaTotal?: number | null;
   lancamento?: { id: string; numero: string; valor: number } | null;
   parcelas?: { id: string; numero: string; valor: number; status: string; dataVencimento: string | null; parcelaNumero: number | null; parcelaTotal: number | null; boletoStatus: string | null; valorRecebido: number; saldo: number }[];
 }
@@ -164,6 +170,7 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta, o
             <Secao titulo="Dados da conta">
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
                 <Linha rotulo="Competência" valor={d.dataCompetencia ? formatarData(d.dataCompetencia) : "—"} />
+                {d.recorrenciaNumero ? <Linha rotulo="Repetição" valor={rotuloNoConjunto(d.recorrenciaNumero, d.recorrenciaTotal) ?? "—"} /> : null}
                 <Linha rotulo="Vencimento" valor={d.dataVencimento ? formatarData(d.dataVencimento) : "—"} />
                 <Linha rotulo="Recebida em" valor={d.dataRecebimento ? formatarData(d.dataRecebimento) : "—"} />
                 <Linha rotulo="Forma de pagamento" valor={d.formaPagamento ? LABELS_FORMA_PAGAMENTO[d.formaPagamento] ?? d.formaPagamento : "—"} />
@@ -227,6 +234,16 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta, o
                     </li>
                   ))}
                 </ul>
+              </Secao>
+            )}
+
+            {(d.anexos?.length ?? 0) > 0 && (
+              <Secao titulo="Anexos">
+                <div data-detalhe-anexos>
+                  <ListaAnexos itens={d.anexos!.map((a) => ({
+                    chave: a.id, nome: a.nome, tamanho: a.tamanho, tipo: a.tipo, href: hrefAnexoReceber(a.contaId, a.id), doLancamento: a.doLancamento,
+                  }))} />
+                </div>
               </Secao>
             )}
 

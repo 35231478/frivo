@@ -77,7 +77,7 @@ describe.skipIf(!URL_PG)("F1: conta a pagar recorrente, 'esta e as próximas' co
     const r = await chamar("contas-pagar/recorrencias", "POST", {}, {
       descricao: "Aluguel do galpão", fornecedorId: "f1", categoriaId: null, centroCustoId: null,
       passoMeses: 1, diaVencimento: 10, ajusteDiaNaoUtil: "MANTER", valor: 2500, valorEstimado: false,
-      inicioAno: 2026, inicioMes: 11, fimAno: 2027, fimMes: 2,
+      inicioAno: 2026, inicioMes: 11, ocorrencias: 4, // nov/2026 a fev/2027 (sempre com fim, P4)
     });
     expect(r.status, JSON.stringify(r.json)).toBe(201);
     return r.json.id as string;

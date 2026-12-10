@@ -1,14 +1,16 @@
 /**
  * DESPESA RECORRENTE (contas a pagar) — as rotas num PostgreSQL real (schema descartável).
  *
- *  - criar a regra gera uma conta por competência, até o término (ou até o horizonte de 12 meses);
+ *  - sempre com fim (P4): a regra nova termina após N ocorrências (até 120) e nasce inteira, numerada "1/N"…"N/N",
+ *    com o rateio e o código; a regra antiga sem fim segue no horizonte de 12 meses e, no "esta e as próximas", ganha
+ *    o término;
  *  - o DEDUP não dobra: gerar de novo (cron, botão, corrida) não cria a mesma competência duas vezes;
  *  - editar com escopo "só esta" muda uma conta; "esta e as próximas" muda a regra e as futuras em
  *    aberto — e NUNCA a conta paga (nem a parcialmente paga, nem a cancelada);
  *  - pular uma ocorrência CANCELA a conta e a regra segue valendo (o mês seguinte nasce);
  *  - pausar e encerrar não deixam conta fantasma: as futuras em aberto são canceladas, o pago fica;
  *  - encerrar é o que "excluir" faz: nada é apagado;
- *  - o favorecido pode ser fornecedor ou colaborador;
+ *  - o favorecido pode ser fornecedor, colaborador ou nenhum (opcional, como na Nova despesa);
  *  - sem "Financeiro › Fluxo de caixa" toda rota de escrita é 403 e o banco fica IDÊNTICO;
  *  - nada atravessa de outra empresa.
  *
@@ -58,7 +60,7 @@ const R = {
 const REGRA = (x: Record<string, unknown> = {}) => ({
   descricao: "Aluguel do galpão", fornecedorId: "f1", categoriaId: null, centroCustoId: null,
   passoMeses: 1, diaVencimento: 10, ajusteDiaNaoUtil: "MANTER", valor: 2500, valorEstimado: false,
-  inicioAno: 2026, inicioMes: 11, ...x,
+  inicioAno: 2026, inicioMes: 11, ocorrencias: 13, ...x,
 });
 
 describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL real", () => {
@@ -91,6 +93,11 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
     await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "Carlos Dias", cpf: "1", telefone: "1" } });
     // Pergunta 7: pagamento só com conta bancária; as contas a pagar daqui saem desta
     await prisma.contaBancaria.create({ data: { id: "cbE1", empresaId: "e1", nome: "Inter PJ" } });
+    await prisma.categoriaFinanceira.createMany({ data: [
+      { id: "aluguel", empresaId: "e1", nome: "Aluguel", tipo: "DESPESA" },
+      { id: "condominio", empresaId: "e1", nome: "Condomínio", tipo: "DESPESA" },
+    ] });
+    await prisma.centroCusto.createMany({ data: [{ id: "adm", empresaId: "e1", nome: "Administrativo" }, { id: "obras", empresaId: "e1", nome: "Obras" }] });
   }, 240_000);
 
   afterAll(async () => {
@@ -111,15 +118,23 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
     expect(r.status, JSON.stringify(r.json)).toBe(201);
     return r.json as { id: string; contasGeradas: number };
   };
+  /** Uma regra de ANTES do P4 (sem fim ou até um mês): só existe no banco, a rota não cria mais */
+  const antiga = async (x: Record<string, unknown> = {}) => {
+    const { criarRecorrencia } = await import("@/lib/financeiro/conta-pagar-recorrencia-server");
+    const { regra, contas } = await criarRecorrencia("e1", { ...REGRA({ ocorrencias: null, ...x }), favorecidoNome: "Imobiliária Centro" } as any);
+    return { id: regra.id as string, contasGeradas: contas };
+  };
   const contasDa = async (recorrenciaId: string) =>
     (await prisma.contaPagar.findMany({ where: { recorrenciaId }, orderBy: [{ refAno: "asc" }, { refMes: "asc" }] }))
       .map((c: any) => `${c.refAno}-${String(c.refMes).padStart(2, "0")}|${c.status}|${Number(c.valorTotal)}|${c.dataVencimento?.toISOString().slice(0, 10)}`);
 
   /* ───────── gerar e não dobrar ───────── */
 
-  it("criar a regra gera uma conta por mês até o horizonte, com a descrição e o vencimento de cada competência", async () => {
+  it("criar a regra gera as N contas de uma vez, numeradas, com a descrição e o vencimento de cada competência", async () => {
     const regra = await criar();
-    expect(regra.contasGeradas).toBe(13); // nov/2026 até nov/2027
+    expect(regra.contasGeradas).toBe(13); // nov/2026 até nov/2027: as 13 ocorrências
+    const numeros = (await prisma.contaPagar.findMany({ where: { recorrenciaId: regra.id }, orderBy: [{ refAno: "asc" }, { refMes: "asc" }] })).map((c: any) => c.recorrenciaNumero);
+    expect(numeros).toEqual(Array.from({ length: 13 }, (_, i) => i + 1));
     const contas = await contasDa(regra.id);
     expect(contas[0]).toBe("2026-11|PENDENTE|2500|2026-11-10");
     expect(contas.at(-1)).toBe("2027-11|PENDENTE|2500|2027-11-10");
@@ -166,21 +181,21 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
   });
 
   it("término por data final: a última competência é a do fim, e nada nasce depois", async () => {
-    const regra = await criar({ fimAno: 2027, fimMes: 1 });
+    const regra = await antiga({ fimAno: 2027, fimMes: 1 });
     expect(await contasDa(regra.id)).toEqual([
       "2026-11|PENDENTE|2500|2026-11-10", "2026-12|PENDENTE|2500|2026-12-10", "2027-01|PENDENTE|2500|2027-01-10",
     ]);
   });
 
   it("o ajuste de fim de semana vale em cada ocorrência (10/01/2027 é domingo)", async () => {
-    const regra = await criar({ ajusteDiaNaoUtil: "ADIANTAR", fimAno: 2027, fimMes: 1 });
+    const regra = await criar({ ajusteDiaNaoUtil: "ADIANTAR", ocorrencias: 3 });
     expect(await contasDa(regra.id)).toEqual([
       "2026-11|PENDENTE|2500|2026-11-10", "2026-12|PENDENTE|2500|2026-12-10", "2027-01|PENDENTE|2500|2027-01-08",
     ]);
   });
 
   it("valor estimado: a conta nasce 'a confirmar' e o favorecido pode ser colaborador", async () => {
-    const regra = await criar({ fornecedorId: null, tecnicoId: "t1", valorEstimado: true, descricao: "Pró-labore", fimAno: 2026, fimMes: 12 });
+    const regra = await criar({ fornecedorId: null, tecnicoId: "t1", valorEstimado: true, descricao: "Pró-labore", ocorrencias: 2 });
     const contas = await prisma.contaPagar.findMany({ where: { recorrenciaId: regra.id } });
     expect(contas.every((c: any) => c.valorEstimado)).toBe(true);
     expect([contas[0].fornecedor, contas[0].tecnicoId, contas[0].fornecedorId]).toEqual(["Carlos Dias", "t1", null]);
@@ -189,7 +204,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
   /* ───────── editar com escopo ───────── */
 
   it("'só esta' muda uma conta; a regra e as outras ficam como estavam", async () => {
-    const regra = await criar({ fimAno: 2027, fimMes: 1 });
+    const regra = await criar({ ocorrencias: 3 });
     const alvo = await prisma.contaPagar.findFirst({ where: { recorrenciaId: regra.id, refMes: 12 } });
     const r = await chamar(R.conta, "PUT", { id: alvo.id }, { valorTotal: 3000, escopo: "ESTA" });
     expect(r.status).toBe(200);
@@ -200,7 +215,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
   });
 
   it("'esta e as próximas' muda a regra daqui para a frente e as futuras em aberto", async () => {
-    const regra = await criar({ fimAno: 2027, fimMes: 2 });
+    const regra = await criar({ ocorrencias: 4 });
     const alvo = await prisma.contaPagar.findFirst({ where: { recorrenciaId: regra.id, refMes: 12 } });
     const r = await chamar(R.conta, "PUT", { id: alvo.id }, { valorTotal: 3000, escopo: "ESTA_E_PROXIMAS" });
     expect(r.status).toBe(200);
@@ -208,12 +223,14 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
       "2026-11|PENDENTE|2500|2026-11-10", // o passado não muda
       "2026-12|PENDENTE|3000|2026-12-10", "2027-01|PENDENTE|3000|2027-01-10", "2027-02|PENDENTE|3000|2027-02-10",
     ]);
+    // a regra passa a valer de dezembro: o número desconta novembro e o fim não anda (fev/2027)
     const depois = await prisma.contaPagarRecorrencia.findUnique({ where: { id: regra.id } });
-    expect([Number(depois.valor), depois.inicioAno, depois.inicioMes]).toEqual([3000, 2026, 12]);
+    expect([Number(depois.valor), depois.inicioAno, depois.inicioMes, depois.ocorrencias]).toEqual([3000, 2026, 12, 3]);
+    expect((await chamar(R.acao, "POST", { id: regra.id }, { acao: "GERAR" })).json.contas).toBe(0);
   });
 
   it("conta JÁ PAGA nunca muda, em nenhum escopo — e o pagamento continua lá", async () => {
-    const regra = await criar({ fimAno: 2027, fimMes: 1 });
+    const regra = await criar({ ocorrencias: 3 });
     const paga = await prisma.contaPagar.findFirst({ where: { recorrenciaId: regra.id, refMes: 11 } });
     expect((await chamar(R.pagamentos, "POST", { id: paga.id }, { valor: 2500, dataPagamento: "2026-11-10", contaBancariaId: "cbE1" })).status).toBe(201);
     expect((await prisma.contaPagar.findUnique({ where: { id: paga.id } })).status).toBe("PAGO_TOTAL");
@@ -232,7 +249,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
   /* ───────── pular, pausar, encerrar ───────── */
 
   it("pular uma ocorrência cancela só aquela conta; a regra continua e o mês seguinte segue de pé", async () => {
-    const regra = await criar({ fimAno: 2027, fimMes: 1 });
+    const regra = await criar({ ocorrencias: 3 });
     const dez = await prisma.contaPagar.findFirst({ where: { recorrenciaId: regra.id, refMes: 12 } });
     expect((await chamar(R.pular, "POST", { id: dez.id })).status).toBe(200);
     expect(await contasDa(regra.id)).toEqual([
@@ -244,7 +261,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
   });
 
   it("pausar cancela as futuras em aberto e para de gerar; retomar regera do mês corrente", async () => {
-    const regra = await criar({ fimAno: 2027, fimMes: 1 });
+    const regra = await criar({ ocorrencias: 3 });
     expect((await chamar(R.acao, "POST", { id: regra.id }, { acao: "PAUSAR" })).json).toMatchObject({ ok: true, canceladas: 2 });
     expect(await contasDa(regra.id)).toEqual([
       "2026-11|PENDENTE|2500|2026-11-10", // o mês corrente fica: já está em curso
@@ -259,7 +276,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
   });
 
   it("encerrar (o que 'excluir' faz) para de vez, não apaga nada e não deixa conta fantasma", async () => {
-    const regra = await criar({ fimAno: 2027, fimMes: 1 });
+    const regra = await criar({ ocorrencias: 3 });
     const paga = await prisma.contaPagar.findFirst({ where: { recorrenciaId: regra.id, refMes: 11 } });
     await chamar(R.pagamentos, "POST", { id: paga.id }, { valor: 2500, dataPagamento: "2026-11-10", contaBancariaId: "cbE1" });
 
@@ -279,14 +296,17 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
   });
 
   it("encurtar o término cancela o que ficou fora; esticar gera o que passou a caber", async () => {
-    const regra = await criar({ fimAno: 2027, fimMes: 3 });
+    const regra = await criar({ ocorrencias: 5 });
     expect((await contasDa(regra.id)).length).toBe(5);
-    expect((await chamar(R.regra, "PUT", { id: regra.id }, { fimAno: 2026, fimMes: 12 })).status).toBe(200);
+    expect((await chamar(R.regra, "PUT", { id: regra.id }, { ocorrencias: 2 })).status).toBe(200);
     expect(await contasDa(regra.id)).toEqual([
       "2026-11|PENDENTE|2500|2026-11-10", "2026-12|PENDENTE|2500|2026-12-10",
       "2027-01|CANCELADO|2500|2027-01-10", "2027-02|CANCELADO|2500|2027-02-10", "2027-03|CANCELADO|2500|2027-03-10",
     ]);
-    expect((await chamar(R.regra, "PUT", { id: regra.id }, { fimAno: 2027, fimMes: 2 })).status).toBe(200);
+    expect((await chamar(R.regra, "PUT", { id: regra.id }, { ocorrencias: 4 })).status).toBe(200);
+    // mexer no término é sempre com fim: sem número não passa
+    const semFim = await chamar(R.regra, "PUT", { id: regra.id }, { ocorrencias: null });
+    expect([semFim.status, semFim.json.erro]).toEqual([400, "Término: de 2 a 120 ocorrências."]);
     // as competências canceladas não voltam sozinhas; o que faltava (nada aqui) seria gerado
     expect(await prisma.contaPagar.count({ where: { recorrenciaId: regra.id } })).toBe(5);
   });
@@ -294,7 +314,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
   /* ───────── permissão e multiempresa ───────── */
 
   it("sem Financeiro › Fluxo de caixa, toda escrita é 403 — e o banco fica idêntico", async () => {
-    const regra = await criar({ fimAno: 2026, fimMes: 12 });
+    const regra = await criar({ ocorrencias: 2 });
     const conta = await prisma.contaPagar.findFirst({ where: { recorrenciaId: regra.id, refMes: 12 } });
     const retrato = async () => ({
       regras: await prisma.contaPagarRecorrencia.findMany({ orderBy: { id: "asc" } }).then((l: any[]) => l.map((r) => `${r.id}|${r.situacao}|${Number(r.valor)}|${r.diaVencimento}`)),
@@ -319,7 +339,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
   });
 
   it("a regra de uma empresa não existe para a outra, e o fornecedor tem de ser da empresa", async () => {
-    const regra = await criar({ fimAno: 2026, fimMes: 12 });
+    const regra = await criar({ ocorrencias: 2 });
     gestao("e2");
     expect((await chamar(R.regra, "GET", { id: regra.id })).status).toBe(404);
     expect((await chamar(R.regra, "PUT", { id: regra.id }, { valor: 1 })).status).toBe(404);
@@ -327,14 +347,18 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
     expect((await chamar(R.acao, "POST", { id: regra.id }, { acao: "GERAR" })).json.contas).toBe(0);
     gestao();
     const r = await chamar(R.regras, "POST", {}, REGRA({ fornecedorId: "fE2" }));
+    expect([r.status, r.json.erro]).not.toEqual([400, "Término: de 2 a 120 ocorrências."]);
     expect(r.status).toBe(400);
   });
 
-  it("sem favorecido, a regra é recusada; com regra inválida, a mensagem é a da casa", async () => {
+  it("sem favorecido a regra passa (opcional); sem fim, ou com regra inválida, a mensagem é a da casa", async () => {
+    const sem = await criar({ fornecedorId: null, tecnicoId: null, ocorrencias: 2 });
+    expect((await prisma.contaPagar.findMany({ where: { recorrenciaId: sem.id } })).map((c: any) => [c.fornecedor, c.fornecedorId])).toEqual([["", null], ["", null]]);
     for (const [corpo, pedaco] of [
-      [REGRA({ fornecedorId: null, tecnicoId: null }), "favorecido"],
-      [REGRA({ fimAno: 2026, fimMes: 10 }), "antes do início"],
-      [REGRA({ fimAno: 2027, fimMes: 1, ocorrencias: 3 }), "Término"],
+      [REGRA({ ocorrencias: null }), "Término: de 2 a 120"],
+      [REGRA({ ocorrencias: 121 }), "Término: de 2 a 120"],
+      [REGRA({ ocorrencias: null, fimAno: 2027, fimMes: 1 }), "Término: de 2 a 120"],
+      [REGRA({ fimAno: 2027, fimMes: 1, ocorrencias: 3 }), "Término: de 2 a 120"],
     ] as const) {
       const r = await chamar(R.regras, "POST", {}, corpo);
       expect([r.status, String(r.json.erro)], JSON.stringify(corpo)).toEqual([400, expect.stringContaining(pedaco) as unknown as string]);
@@ -345,5 +369,67 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
       expect([r.status, !!r.json.erro], JSON.stringify(corpo)).toEqual([400, true]);
       expect(String(r.json.erro)).not.toMatch(/prisma|undefined|\[object/i);
     }
+  });
+  /* ───────── P4: as regras antigas sem fim, o "5/12", o rateio e o código ───────── */
+
+  it("regra antiga sem fim: o cron segue no horizonte; o 'esta e as próximas' pede o término e ele vale", async () => {
+    const regra = await antiga();
+    expect(regra.contasGeradas).toBe(13); // nov/2026 até nov/2027, o horizonte rolante
+    const dez = await prisma.contaPagar.findFirst({ where: { recorrenciaId: regra.id, refMes: 12, refAno: 2026 } });
+    const semTermino = await chamar(R.conta, "PUT", { id: dez.id }, { valorTotal: 2600, escopo: "ESTA_E_PROXIMAS" });
+    expect([semTermino.status, semTermino.json.erro]).toEqual([400, "Término: de 2 a 120 ocorrências."]);
+    expect(Number((await prisma.contaPagar.findUnique({ where: { id: dez.id } })).valorTotal)).toBe(2500);
+    // com o término (3, contando dezembro): dez, jan, fev ficam; o resto em aberto sai do caminho
+    expect((await chamar(R.conta, "PUT", { id: dez.id }, { valorTotal: 2600, escopo: "ESTA_E_PROXIMAS", ocorrencias: 3 })).status).toBe(200);
+    const contas = await contasDa(regra.id);
+    expect(contas.slice(0, 4)).toEqual([
+      "2026-11|PENDENTE|2500|2026-11-10", "2026-12|PENDENTE|2600|2026-12-10", "2027-01|PENDENTE|2600|2027-01-10", "2027-02|PENDENTE|2600|2027-02-10",
+    ]);
+    expect(contas.slice(4).every((c: string) => c.includes("|CANCELADO|"))).toBe(true);
+    const depois = await prisma.contaPagarRecorrencia.findUnique({ where: { id: regra.id } });
+    expect([depois.inicioMes, depois.ocorrencias, depois.fimAno]).toEqual([12, 3, null]);
+  });
+
+  it("o '5/12' da lista: o número gravado, ou a posição pela competência nas contas de antes; sem fim, sem total", async () => {
+    const { numerosDaRepeticao } = await import("@/lib/financeiro/conta-pagar-recorrencia-server");
+    const nova = await criar({ ocorrencias: 4 });
+    const velha = await antiga();
+    // as contas de antes do P4 não têm número gravado
+    await prisma.contaPagar.updateMany({ where: { recorrenciaId: velha.id }, data: { recorrenciaNumero: null } });
+    const todas = await prisma.contaPagar.findMany({ where: { recorrenciaId: { in: [nova.id, velha.id] } }, orderBy: [{ refAno: "asc" }, { refMes: "asc" }] });
+    const mapa = await numerosDaRepeticao("e1", todas);
+    const rotulo = (rid: string) => todas.filter((c: any) => c.recorrenciaId === rid).map((c: any) => { const n = mapa.get(c.id)!; return n.total ? `${n.numero}/${n.total}` : `${n.numero}`; });
+    expect(rotulo(nova.id)).toEqual(["1/4", "2/4", "3/4", "4/4"]);
+    expect(rotulo(velha.id).slice(0, 3)).toEqual(["1", "2", "3"]);
+    // outra empresa não lê nada
+    expect((await numerosDaRepeticao("e2", todas)).size).toBe(0);
+    // o banco trava o número repetido na mesma regra
+    const primeira = todas.find((c: any) => c.recorrenciaId === nova.id && c.recorrenciaNumero === 1);
+    await expect(prisma.contaPagar.update({ where: { id: todas.find((c: any) => c.recorrenciaId === nova.id && c.recorrenciaNumero === 2).id }, data: { recorrenciaNumero: primeira.recorrenciaNumero } })).rejects.toThrow();
+  });
+
+  it("repetir com rateio e código: cada ocorrência leva as linhas e o código; a categoria e o centro são os da maior", async () => {
+    const regra = await criar({
+      ocorrencias: 3, valor: 1000, codigoReferencia: "CTR-77", categoriaId: null,
+      rateio: [
+        { categoriaId: "aluguel", valor: 700, centros: [{ centroCustoId: "adm", valor: 700 }] },
+        { categoriaId: "condominio", valor: 300, centros: [] },
+      ],
+    });
+    const contas = await prisma.contaPagar.findMany({ where: { recorrenciaId: regra.id }, include: { rateios: { include: { centros: true }, orderBy: { ordem: "asc" } } } });
+    expect(contas).toHaveLength(3);
+    for (const c of contas) {
+      expect([c.categoriaId, c.centroCustoId, c.codigoReferencia]).toEqual(["aluguel", "adm", "CTR-77"]);
+      expect(c.rateios.map((l: any) => `${l.categoriaId}:${Number(l.valor)}:${l.centros.map((x: any) => x.centroCustoId).join("+")}`)).toEqual(["aluguel:700:adm", "condominio:300:"]);
+    }
+    // o valor muda daqui para a frente: o rateio acompanha, na proporção
+    const fev = contas.find((c: any) => c.refMes === 1)!;
+    expect((await chamar(R.conta, "PUT", { id: fev.id }, { valorTotal: 2000, escopo: "ESTA_E_PROXIMAS" })).status).toBe(200);
+    const linhas = await prisma.contaPagarRateio.findMany({ where: { contaPagarId: fev.id }, orderBy: { ordem: "asc" } });
+    expect(linhas.map((l: any) => Number(l.valor))).toEqual([1400, 600]);
+    // rateio que não fecha no valor é recusado no campo
+    const ruim = await chamar(R.regras, "POST", {}, REGRA({ valor: 1000, rateio: [{ categoriaId: "aluguel", valor: 700, centros: [] }, { categoriaId: "condominio", valor: 200, centros: [] }] }));
+    expect(ruim.status).toBe(400);
+    expect(ruim.json.campos?.rateio ?? ruim.json.erro).toBeTruthy();
   });
 });

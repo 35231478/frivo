@@ -1,10 +1,114 @@
 # OS aberta com o Field: passagem para a fase 2
 
-Para uma sessão nova continuar sem perder nada. Escrita em 10/12/2026, depois da aprovação do Edione. Os
+Para uma sessão nova continuar sem perder nada. Escrita em 10/12/2026, depois da aprovação do Edione, e
+atualizada na tarde do mesmo dia, quando a construção parou (seção seguinte). Os
 documentos da fase 1 estão nesta pasta: `README.md`, `diagnostico.md`, `proposta.md`, `perguntas.md`,
 `rascunho/` e `prints/`. Em dúvida, vale a `proposta.md`.
 
-## Onde estamos
+## Situação em 10/12, à tarde: construção parada, refazer bem igual ao Field
+
+**A construção da OS parou depois das partes 1a e 1b.** O Edione viu a tela publicada e disse (10/12, 15:07):
+
+> "a tela da ordem de serviço não ficou igual ao Field, muito diferente; a ideia era seguir exatamente como
+> estamos fazendo no Conta Azul; quero bem igual e depois começamos as melhorias; o que temos a mais podemos
+> deixar da melhor forma"
+
+Uma sessão nova vai refazer a tela da OS **bem igual ao Field**. O que isso quer dizer, pelo jeito que o
+financeiro está sendo feito com o Conta Azul (`docs/contas-receber/proposta.md`, "Regra desta fase", e
+`docs/contas-pagar/README.md`):
+
+- a **mesma ordem, os mesmos campos, o mesmo caminho e as mesmas opções** do Field, tela por tela. O que muda é só
+  a casca: componentes, cores e identidade do Frivo, sem a marca e sem os textos de ajuda deles;
+- **não se inventa** nada que o Field não tenha na tela;
+- **não se tira** o que o Frivo tem a mais e o Field não: fica, mas "da melhor forma", sem tomar o lugar dos
+  blocos do Field (por exemplo, recolhido, num menu ou no fim);
+- onde o Frivo não tem como fazer igual, a diferença fica escrita, com o motivo;
+- melhorias próprias do Frivo só depois de a tela estar igual;
+- prints do Field nunca entram no repositório nem em PR.
+
+O erro das partes 1a e 1b foi **encaixar a tela de hoje dentro das abas do Field**: as abas e o topo ficaram
+parecidos, mas o conteúdo continuou sendo o do Frivo. A lista "O que a tela publicada tem de diferente do
+Field", abaixo, é o ponto de partida para refazer.
+
+### O que já está na master
+
+| Parte | PR | O que entrou |
+|---|---|---|
+| Fase 1 (documento) | #682 | `README.md`, `diagnostico.md`, `proposta.md`, `perguntas.md`, `rascunho/`, `prints/` |
+| Passagem | #685 | Este arquivo |
+| 1a: abas e topo | #687 | Barra de abas (Geral, Produtos e serviços, Despesas, Movimentações, Anexos, Orçamentos, Comentários, Histórico e, separada, Cobrança), com selo de número também com 0 nas abas que contam itens. Topo com número, prioridade, "Atualizado em", Compartilhar (aceite e Relatórios da OS), Exportar em PDF e Mais opções. Links antigos `?aba=` caem na aba certa (`lib/os/abas.ts`). A gaveta "Conversa e histórico" virou as abas Comentários e Histórico |
+| 1b: painel por cima da lista | #693 | A OS aberta pela lista vem num painel por cima da lista, com o X (a lista volta como estava). Link direto `/ordens/[id]` abre o mesmo painel com a lista por baixo. No celular, tela inteira e o X no lugar da seta |
+
+### Em andamento e não publicado
+
+Nada. Não há branch com trabalho da OS por publicar: `claude/os-field-parte-1` e `claude/os-field-parte-1b`
+entraram na master. Esta passagem vai no branch `claude/os-field-passagem-2`. As partes 2 a 8 não começaram.
+A limpeza de `components/os/central/cabecalho-os.tsx` (sem uso) não foi feita: esperava o OK do usuário.
+
+### O que a tela publicada tem de diferente do Field
+
+Comparado com os prints do Field descritos neste arquivo e no `diagnostico.md`:
+
+- **Topo:** o Field tem número, "Atualizado em" e os botões. A nossa tem a mais, embaixo, a frase da situação
+  ("Concluída em sex, 04/12 · falta conferir"), a trilha de etapas, a próxima ação ("Conferir e faturar") e o
+  "Também falta". Isso é do Frivo e ocupa o lugar de destaque.
+- **Abas:** faltam Formulários e Vínculos. Produtos e Serviços estão juntos numa aba só. Cobrança é a mais (do
+  Frivo).
+- **Geral, esquerda:** o Field mostra Resumo da OS, Dados do cliente (copiar, documento, Ver mais detalhes),
+  Localização (endereço e mapa) e Dados da OS (Marcadores, Identificador, Prazo, Tipo, Descrição, Acordo de
+  atendimento). A nossa mostra os cartões do Frivo: Ficha (Cliente, Local, Responsável, Aberta, Data prevista,
+  Prazo), Descrição, Valores e "Prazos e etapas" recolhido.
+- **Geral, direita:** o Field tem uma coluna estreita (cerca de 24rem) com "Atividades (n/20)", Nova atividade,
+  "Filtrar por" e cards curtos com compartilhar, editar e arquivar. A nossa tem colunas iguais e, à direita, o
+  atendimento inteiro do Frivo (visitas com equipamentos, fotos, adicionais, envio ao cliente, quem estava,
+  resumo do formulário).
+- **Comentários:** o Field tem a comunicação interna e a externa. A nossa mostra as duas conversas do Frivo (da
+  OS e entre as equipes) lado a lado.
+- **Histórico, Anexos, Produtos e serviços, Orçamentos, Despesas, Movimentações:** o conteúdo é o componente do
+  Frivo de antes, só mudado de lugar. Nenhum segue ainda a lista, os campos e os botões do Field.
+- **Painel:** o Field abre a OS por cima da lista; a nossa também. Clicar fora não fecha (só o X); confirmar no
+  Field.
+
+### Arquivos principais da tela (hoje)
+
+- `app/(dashboard)/ordens/[id]/page.tsx`: carrega a OS no servidor (permissão e escopo aqui) e monta
+  `components/os/os-detalhe.tsx`.
+- `components/os/os-detalhe.tsx`: abas, Geral (coluna da ficha e coluna do atendimento) e o conteúdo de cada aba.
+- `components/os/ficha/cabecalho-ficha.tsx`: o topo (número, Atualizado em, Compartilhar, Exportar em PDF, Mais
+  opções, situação, trilha, próxima ação) e a barra de abas por baixo.
+- `lib/os/abas.ts`: as abas, quem vê cada uma, os links antigos `?aba=`, o número de cada aba.
+- `components/os/ficha/painel-os.tsx`, `lib/os/painel.ts`, `app/(dashboard)/ordens/layout.tsx` e
+  `app/(dashboard)/ordens/@camada/`: o painel por cima da lista (detalhes em "O código de hoje", abaixo).
+- `components/os/ficha/comentarios-aba.tsx`, `historico-os.tsx`, `ficha-os.tsx`, `valores-os.tsx`,
+  `atendimento.tsx`, `secoes-os.tsx`, `prazos-os.tsx`: o conteúdo das abas e da Geral.
+- Testes: `tests/unit/os-central-ui.test.ts` (a tela no DOM), `os-ficha-secoes.test.ts`, `os-painel.test.ts`,
+  `leva2-telas-ui.test.ts`, `r3-previsto-ui.test.ts`, `os-central.test.ts`, `filtros-lembrados-ui.test.ts`.
+
+### Cuidados que o painel deixou (valem para quem refizer)
+
+- O Next intercepta todo `/ordens/<algo>` navegado de dentro de /ordens. Página fixa nova em /ordens precisa
+  entrar em `PAGINAS_FIXAS_ORDENS` (`lib/os/painel.ts`) e no `FIXAS` de `@camada/(.)[id]/page.tsx`.
+- Com o painel aberto, o endereço é o da OS. A lista por baixo fica parada (`useFiltrosLembrados` com `pausado`
+  e os atalhos de teclado desligados fora de `/ordens`). Qualquer coisa nova na lista que leia o endereço
+  precisa do mesmo cuidado.
+- O painel tem a sua camada (`CAMADA.painelPagina`, z 50, em `lib/ui/camadas.ts`), abaixo de gaveta e modal.
+- O teste `pontas-soltas-pr1.test.ts` lê as páginas do painel como o Next: `@camada` não entra no endereço e
+  `(.)[id]` é o mesmo `[id]`.
+
+### Decisões do Edione (todas)
+
+1. **10/12, 08:22:** "Quero igual ao Field e depois iremos melhorar".
+2. **10/12, 09:47**, aos 15 pontos: "Sim concordo pode fazer". O nome na OS é **"Marcadores"**. Os limites do
+   Field (anexos, 10 colaboradores por atividade) aparecem como **contador, sem travar**. O resto igual ao Field.
+3. **Prints extras (10/12):** o limite de anexos acompanha o total (59/59): contador como no Field, sem travar.
+   Produtos, Serviços, Despesas, Orçamentos e Vínculos estão vazios nas OS recentes da Termofrio: seguir a
+   estrutura vazia, sem esperar prints.
+4. **10/12, 15:07:** a tela publicada ficou muito diferente do Field. Refazer **bem igual**, como está sendo feito
+   com o Conta Azul; melhorias depois; o que o Frivo tem a mais fica "da melhor forma".
+5. Continua valendo: na Termofrio, o perfil "Financeiro e Auxiliar Administrativo" não tem Conferir materiais;
+   não mexer em permissão nem em dado (decisão do Edione).
+
+## Onde estamos (registro da manhã de 10/12)
 
 - **Fase 1 (só documento): publicada** no PR #682 (merge em 10/12).
 - **Resposta 1 do Edione (10/12, 08:22):** "Quero igual ao Field e depois iremos melhorar". Nas 15 perguntas
@@ -43,20 +147,23 @@ documentos da fase 1 estão nesta pasta: `README.md`, `diagnostico.md`, `propost
 
 ## Ordem das partes (fase 2)
 
+A ordem abaixo era a do primeiro plano. Com a decisão de 10/12 às 15:07, a sessão nova revê as partes para
+ficarem bem iguais ao Field antes de construir.
+
 Um PR por parte, a partir da master, só depois do anterior verde **e publicado**. Detalhe de cada parte na seção
 de mesmo nome da `proposta.md`.
 
 | # | Parte | Banco | Situação |
 |---|---|---|---|
 | 1a | As abas do Field e o topo novo (Atualizado em, Compartilhar, Exportar em PDF, Mais opções). Cada seção de hoje entra, sem mudar, na aba certa. Links antigos `?aba=` (tabela da seção 2 da proposta) | Não | Publicada (PR #687) |
-| 1b | O painel por cima da lista, com o X que volta à lista como estava; `/ordens/[id]` direto continua valendo; tela inteira no celular | Não | Em PR (branch `claude/os-field-parte-1b`) |
-| 2 | Geral, coluna da esquerda: Dados do cliente (copiar, documento, Ver mais detalhes), Localização (endereço e mapa), Dados da OS (Marcadores, Identificador, Prazo, Tipo, Descrição com contador, Acordo de atendimento e, separados por uma linha, os campos do Frivo), Valores | Não | A fazer |
-| 3 | Geral, coluna da direita: cards curtos de atividade, filtro com "Arquivadas", Arquivar (card e Mais opções), Editar atividade em página ("Geral › Editar atividade") | Sim: `atividades_os.arquivada_em`, `arquivada_por_id` | A fazer |
-| 4 | Formulários (lista com situação, pontos, visibilidade, quem respondeu e editou; Responder, Salvar, Visibilidade, Arquivar) e Anexos (grade, assinatura como card, busca, contador n/20 sem travar) | Sim: `formulario_campos.pontos`, tabela `os_formulario_estado` | A fazer |
-| 5 | Produtos, Serviços, Orçamentos, Despesas, Movimentações, Vínculos (com o vínculo livre) e Cobrança. Pode virar dois PRs | Sim: tabela `os_vinculos` | A fazer (conferir os prints extras antes) |
-| 6 | Comentários (interna com "Comentar para" e até 10 anexos de 2 MB; externa, que o cliente vê no Portal e recebe por e-mail; entre as equipes ao lado) e Histórico (por dia, antes e depois, envios com destinatários) | Sim: tabela `os_comentario_anexos`, `os_historico.alteracoes` | A fazer |
-| 7 | Compartilhar (a OS e o link de assinatura), Exportar em PDF, Mais opções e o relatório do cliente na ordem do Field, com idioma (PT, EN, ES nos rótulos) e a linha de totais | Não | A fazer |
-| 8 | Resumo da OS com IA (pronto ao abrir, refeito quando a OS muda, edição à mão preservada), Marcadores, Classificação, Tipo de OS na OS, "Visualizado em" | Sim: colunas `resumo*` e `tipo_os_id` em `ordens_servico`, tabelas `os_marcadores` e `os_marcador_vinculos`, `classificacoes_atividade`, `atividades_os.classificacao_id` e `visualizada_em` | A fazer (pode ir antes da 7) |
+| 1b | O painel por cima da lista, com o X que volta à lista como estava; `/ordens/[id]` direto continua valendo; tela inteira no celular | Não | Publicada (PR #693) |
+| 2 | Geral, coluna da esquerda: Dados do cliente (copiar, documento, Ver mais detalhes), Localização (endereço e mapa), Dados da OS (Marcadores, Identificador, Prazo, Tipo, Descrição com contador, Acordo de atendimento e, separados por uma linha, os campos do Frivo), Valores | Não | Parada (refazer bem igual) |
+| 3 | Geral, coluna da direita: cards curtos de atividade, filtro com "Arquivadas", Arquivar (card e Mais opções), Editar atividade em página ("Geral › Editar atividade") | Sim: `atividades_os.arquivada_em`, `arquivada_por_id` | Parada (refazer bem igual) |
+| 4 | Formulários (lista com situação, pontos, visibilidade, quem respondeu e editou; Responder, Salvar, Visibilidade, Arquivar) e Anexos (grade, assinatura como card, busca, contador n/20 sem travar) | Sim: `formulario_campos.pontos`, tabela `os_formulario_estado` | Parada (refazer bem igual) |
+| 5 | Produtos, Serviços, Orçamentos, Despesas, Movimentações, Vínculos (com o vínculo livre) e Cobrança. Pode virar dois PRs | Sim: tabela `os_vinculos` | Parada (refazer bem igual) |
+| 6 | Comentários (interna com "Comentar para" e até 10 anexos de 2 MB; externa, que o cliente vê no Portal e recebe por e-mail; entre as equipes ao lado) e Histórico (por dia, antes e depois, envios com destinatários) | Sim: tabela `os_comentario_anexos`, `os_historico.alteracoes` | Parada (refazer bem igual) |
+| 7 | Compartilhar (a OS e o link de assinatura), Exportar em PDF, Mais opções e o relatório do cliente na ordem do Field, com idioma (PT, EN, ES nos rótulos) e a linha de totais | Não | Parada (refazer bem igual) |
+| 8 | Resumo da OS com IA (pronto ao abrir, refeito quando a OS muda, edição à mão preservada), Marcadores, Classificação, Tipo de OS na OS, "Visualizado em" | Sim: colunas `resumo*` e `tipo_os_id` em `ordens_servico`, tabelas `os_marcadores` e `os_marcador_vinculos`, `classificacoes_atividade`, `atividades_os.classificacao_id` e `visualizada_em` | Parada (refazer bem igual) |
 
 O SQL de cada parte está escrito na `proposta.md`, na parte correspondente.
 

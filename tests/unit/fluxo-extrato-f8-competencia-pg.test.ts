@@ -153,4 +153,28 @@ describe.skipIf(!URL_PG)("F8: a Visão de competência (PostgreSQL real)", () =>
     expect((await GET(new NextRequest("http://x/api/financeiro/competencia/exportar"))).status).toBe(403);
     entrar();
   });
+
+  it("com o P1 do pagar: a despesa parcelada pela rota real entra uma vez, na competência, com o valor cheio", async () => {
+    entrar();
+    const { POST } = await import("@/app/api/contas-pagar/route");
+    const req = new NextRequest("http://x/api/contas-pagar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      descricao: "Reforma do galpão", valorTotal: 900, dataVencimento: "2027-04-10", dataCompetencia: "2027-03-15",
+      parcelas: [{ vencimento: "2027-04-10", valor: 300 }, { vencimento: "2027-05-10", valor: 300 }, { vencimento: "2027-06-10", valor: 300 }],
+    }) });
+    const res = await POST(req);
+    expect(res.status).toBe(201);
+    // Uma parcela cancelada sai da soma
+    const ps = await prisma.contaPagar.findMany({ where: { empresaId: "e1", descricao: "Reforma do galpão" }, orderBy: { parcelaNumero: "asc" } });
+    expect(ps).toHaveLength(3);
+    await prisma.contaPagar.update({ where: { id: ps[2].id }, data: { status: "CANCELADO" } });
+
+    const marco = await cs.competenciaDaEmpresa("e1", { mes: "2027-03" }, AGORA);
+    expect(marco.visiveis.map((l) => [l.contaId, l.dia, l.valor, l.condicao, l.numero])).toEqual([
+      [ps[0].id, "2027-03-15", 600, "3x", ps[0].numero.replace(/\/1$/, "")],
+    ]);
+    // As parcelas não aparecem de novo no mês do vencimento delas
+    for (const mes of ["2027-04", "2027-05"]) {
+      expect((await cs.competenciaDaEmpresa("e1", { mes }, AGORA)).visiveis.filter((l) => l.lista === "pagar")).toEqual([]);
+    }
+  });
 });

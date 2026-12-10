@@ -64,7 +64,7 @@ function TotalRateio({ soma, total, ...dados }: { soma: number; total: number } 
  * Com uma linha só não é rateio: remover a penúltima chama `onDesligar` com a linha que fica (a tela desliga a chave e
  * volta aos campos de sempre com a categoria e o centro dela).
  */
-export function BlocoRateio({ tipoCategoria, total, linhas, onChange, onDesligar, categorias }: {
+export function BlocoRateio({ tipoCategoria, total, linhas, onChange, onDesligar, categorias, compacto = false }: {
   tipoCategoria: TipoCategoria;
   /** O valor da conta: o % de cada linha é sobre ele */
   total: number;
@@ -74,6 +74,11 @@ export function BlocoRateio({ tipoCategoria, total, linhas, onChange, onDesligar
   onDesligar?: (linha: LinhaRateio) => void;
   /** As categorias já carregadas (a lista tem); sem elas, cada seletor busca */
   categorias?: ItemCadastro[];
+  /**
+   * Num modal (o Editar), a largura é a do modal e não a da tela: o breakpoint lg da tela não diz se cabe. Compacto =
+   * sempre as linhas empilhadas (categoria; valor e %; centro; botões), como no celular.
+   */
+  compacto?: boolean;
 }) {
   const [centrosDe, setCentrosDe] = useState<number | null>(null);
   const mudar = (i: number, l: LinhaRateio) => onChange(linhas.map((x, k) => (k === i ? l : x)));
@@ -91,28 +96,28 @@ export function BlocoRateio({ tipoCategoria, total, linhas, onChange, onDesligar
   return (
     <FormField label="Categorias do rateio" name="rateio" required dica={AJUDA_RATEIO}>
       <div className="space-y-2" data-rateio>
-        <div className="hidden lg:grid lg:grid-cols-[minmax(0,2fr)_150px_110px_minmax(0,1.5fr)_auto] gap-2 text-xs font-medium text-ink-muted px-0.5" aria-hidden>
+        <div className={cn("hidden gap-2 text-xs font-medium text-ink-muted px-0.5", !compacto && "lg:grid lg:grid-cols-[minmax(0,2fr)_150px_110px_minmax(0,1.5fr)_auto]")} aria-hidden>
           <span>Categoria</span><span>Valor</span><span>%</span><span>Centro de custo</span><span className="w-[13.5rem]" />
         </div>
         {linhas.map((l, i) => {
           const unico = centroUnico(l);
           const varios = l.centros.length > 1;
           return (
-            <div key={i} className="grid grid-cols-2 lg:grid-cols-[minmax(0,2fr)_150px_110px_minmax(0,1.5fr)_auto] gap-2 items-center rounded-lg border border-surface-border lg:border-0 p-2 lg:p-0" data-linha-rateio={i}>
-              <div className="col-span-2 lg:col-span-1">
+            <div key={i} className={cn("grid grid-cols-2 gap-2 items-center rounded-lg border border-surface-border p-2", !compacto && "lg:grid-cols-[minmax(0,2fr)_150px_110px_minmax(0,1.5fr)_auto] lg:border-0 lg:p-0")} data-linha-rateio={i}>
+              <div className={cn("col-span-2", !compacto && "lg:col-span-1")}>
                 <SeletorCategoria tipo={tipoCategoria} itens={itensDaLinha(i)} valor={l.categoriaId} placeholder="Selecione…"
                   onChange={(v) => mudar(i, { ...l, categoriaId: v })} />
               </div>
               <InputDinheiro valor={l.valor || null} onChange={(v) => mudarValor(i, v ?? 0)} aria-label={`Valor da linha ${i + 1}`} data-valor-rateio={i} />
               <InputPercentual valor={percentualDoValor(l.valor, total)} onChange={(p) => mudarPct(i, p)} rotulo={`Percentual da linha ${i + 1}`} data-pct-rateio={String(i)} />
-              <div className="col-span-2 lg:col-span-1 min-w-0">
+              <div className={cn("col-span-2 min-w-0", !compacto && "lg:col-span-1")}>
                 {varios
                   ? <button type="button" onClick={() => setCentrosDe(i)} className="w-full text-left text-sm px-3 py-2 rounded-lg border border-surface-border bg-surface-alt/40 text-ink hover:border-primary-300" data-centros-linha={i}>
                       {rotuloCentros(l.centros.length)}
                     </button>
                   : <SeletorCadastro entidade="centros-custo" valor={unico ?? ""} vazio="Opcional" onChange={(v) => mudar(i, comCentroUnico(l, v || null))} />}
               </div>
-              <div className="col-span-2 lg:col-span-1 flex items-center justify-end gap-1">
+              <div className={cn("col-span-2 flex items-center justify-end gap-1", !compacto && "lg:col-span-1")}>
                 <Button type="button" variant="ghost" size="sm" onClick={() => setCentrosDe(i)} disabled={!(l.valor > 0)}
                   title={l.valor > 0 ? undefined : "Informe o valor da linha antes"} data-abrir-rateio-centros={i}>
                   <SplitSquareHorizontal className="w-4 h-4" aria-hidden /> Rateio de centro de custo
@@ -167,8 +172,11 @@ function RateioCentros({ linha, numero, onFechar, onAplicar }: {
         <FormField label={`Centros de custo da linha ${numero}`} dica={AJUDA_CENTROS}>
           <div className="space-y-2">
             {centros.map((c, i) => (
-              <div key={i} className="grid grid-cols-[minmax(0,1fr)_130px_100px_auto] gap-2 items-center" data-centro-rateio={i}>
-                <SeletorCadastro entidade="centros-custo" valor={c.centroCustoId} placeholder="Selecione…" onChange={(v) => mudar(i, { ...c, centroCustoId: v })} />
+              <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_130px_100px_auto] gap-2 items-center" data-centro-rateio={i}>
+                {/* No celular o centro vai sozinho na linha (com 130px + 100px ao lado ele sumia); valor, % e o [x] embaixo */}
+                <div className="col-span-3 sm:col-span-1 min-w-0">
+                  <SeletorCadastro entidade="centros-custo" valor={c.centroCustoId} placeholder="Selecione…" onChange={(v) => mudar(i, { ...c, centroCustoId: v })} />
+                </div>
                 <InputDinheiro valor={c.valor || null} onChange={(v) => mudarValor(i, v ?? 0)} aria-label={`Valor do centro ${i + 1}`} data-valor-centro={i} />
                 <InputPercentual valor={percentualDoValor(c.valor, linha.valor)} onChange={(p) => mudarPct(i, p)} rotulo={`Percentual do centro ${i + 1}`} data-pct-centro={String(i)} />
                 <Button type="button" variant="ghost" size="sm" onClick={() => { setErro(""); setCentros((xs) => xs.filter((_, k) => k !== i)); }} aria-label={`Remover o centro ${i + 1}`} data-remover-centro={i}>

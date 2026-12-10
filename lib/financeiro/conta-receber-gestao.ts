@@ -126,6 +126,25 @@ export function travasDaConta(c: ContaGestao): { valor: string | null; venciment
   return { valor: temDocumentoFiscal(c.notas) ? "Valor da nota fiscal emitida." : null, vencimento: null };
 }
 
+/* ───────── Repetir lançamento (PR 4): editar e cancelar com alcance ───────── */
+
+/**
+ * Editar ou cancelar uma ocorrência da repetição pergunta o alcance (docs/contas-receber/proposta.md, 1.4): só esta, ou
+ * esta e as próximas em aberto. As datas nunca vão junto: cada ocorrência tem o vencimento e a competência dela.
+ */
+export const ALCANCES = ["esta", "proximas"] as const;
+export type Alcance = (typeof ALCANCES)[number];
+export const ROTULO_ALCANCE: Record<Alcance, string> = {
+  esta: "Só esta",
+  proximas: "Esta e as próximas em aberto",
+};
+
+/**
+ * A ocorrência que "esta e as próximas" alcança: em aberto, sem recebimento, sem boleto emitido e sem nota fiscal (as
+ * travas de sempre). Conta recebida nunca muda; cancelada, em perda ou renegociada também não.
+ */
+export const ocorrenciaEmAberto = (c: ContaGestao): boolean => !travasDaConta(c).valor && !motivoNaoCancelar(c);
+
 /** Cliente só muda na conta manual sem boleto nem nota (nas outras, ele vem da origem). */
 export function motivoNaoTrocarCliente(c: ContaGestao): string | null {
   if (c.lancamentoId || c.status === "PARCELADO") return "O cliente vem do lançamento parcelado.";
@@ -176,6 +195,8 @@ export const ROTULO_EVENTO_CR: Record<string, string> = {
   PARCELADA: "Parcelada", RECEBIMENTO_PARCIAL: "Recebimento parcial", REAJUSTADA: "Parcelas reajustadas",
   PERDA: "Marcada como perda", PERDA_REVERTIDA: "Perda revertida", ESTORNADA: "Recebimento estornado",
   RENEGOCIADA: "Renegociada", RENEGOCIACAO: "Renegociação", RENEGOCIACAO_DESFEITA: "Renegociação desfeita",
+  // PR 5: os anexos da conta (o detalhe é o nome do arquivo)
+  ANEXO_ADICIONADO: "Anexo adicionado", ANEXO_REMOVIDO: "Anexo removido",
 };
 
 /**
