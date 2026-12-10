@@ -1,0 +1,523 @@
+/**
+ * Conciliação bancária no servidor (docs/fluxo-extrato/proposta.md, Parte 7), sempre só da empresa de quem chama.
+ * As regras são as de lib/financeiro/conciliacao e lib/financeiro/ofx (as mesmas das telas e dos testes).
+ *
+ *  - Importar: lê o OFX e grava as linhas; a linha que já existe na conta (mesmo identificador do banco) não entra.
+ *  - A aba Conciliações pendentes: as linhas pendentes do mês, cada uma com o par que o Frivo achou sozinho.
+ *  - Conciliar: liga a linha a um recebimento, um pagamento ou um lado de uma transferência; com a conta ainda em
+ *    aberto, dá a baixa antes (a mesma baixa do Contas a receber e do Contas a pagar), na data e na conta do banco.
+ *  - Novo lançamento e Nova transferência: criam o lançamento já com a data, o valor e a conta da linha, e ligam.
+ *  - Arquivar, Restaurar e Excluir (só a arquivada).
+ *
+ * Uma linha CONCILIADO cujo lançamento do Frivo deixou de valer (recebimento ou pagamento estornado, conta cancelada
+ * ou excluída, transferência excluída) volta a contar como pendente: nada fica preso a um movimento que não existe.
+ */
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { chaveDiaCivil } from "@/lib/fuso";
+import { proximoNumeroContaPagar, proximoNumeroContaReceber } from "@/lib/financeiro-server";
+import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
+import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
+import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
+import { criarTransferencia } from "@/lib/financeiro/transferencias-server";
+import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
+import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
+import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
+import { hrefContaPagar } from "@/lib/financeiro/movimentos";
+import { FORNECEDOR_DA_CONTA, type Db } from "@/lib/financeiro/movimentos-server";
+import { categoriaParaGravar, centroCustoParaGravar, ErroRefEmpresa, fornecedorParaGravar } from "@/lib/ref-empresa";
+import { lerOfx, MAX_BYTES_OFX, MSG_OFX, textoDoOfx } from "@/lib/financeiro/ofx";
+import {
+  avisoMesesAnteriores, lerChave, linhaDaTela, MSG_CONCILIACAO as MSG, paresSugeridos, PREFERENCIAS_PADRAO, resumoDasPendentes,
+  somarDias, DIAS_APROXIMADA, type CandidatoFrivo, type LinhaBanco, type PreferenciasConciliacao,
+} from "@/lib/financeiro/conciliacao";
+
+type Tx = Prisma.TransactionClient;
+export type Resultado<T = object> = ({ ok: true } & T) | { ok: false; status: number; erro: string; campos?: Record<string, string> };
+const falha = (status: number, erro: string, campos?: Record<string, string>) => ({ ok: false as const, status, erro, ...(campos && { campos }) });
+
+const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+const reais = (c: number) => c / 100;
+/** O dia gravado: o dia civil à meia-noite UTC (como as outras datas de dia do financeiro) */
+const diaGravado = (dia: string) => new Date(`${dia}T00:00:00Z`);
+
+// ── O que vale ──────────────────────────────────────────────────────────────────────────────────
+
+/** A ligação ativa com um lançamento do Frivo que ainda vale */
+export const LIGACAO_VALENDO: Prisma.ConciliacaoWhereInput = {
+  desfeitaEm: null,
+  OR: [
+    { recebimento: { estornadoEm: null, contaReceber: { excluidaEm: null, status: { not: "CANCELADO" } } } },
+    { pagamento: { estornadoEm: null, contaPagar: { status: { not: "CANCELADO" } } } },
+    { transferencia: { excluidaEm: null } },
+  ],
+};
+
+/** A linha conta como pendente: PENDENTE, ou CONCILIADO sem nenhuma ligação que ainda valha */
+export const ITEM_PENDENTE: Prisma.ExtratoItemWhereInput = {
+  OR: [{ situacao: "PENDENTE" }, { situacao: "CONCILIADO", conciliacoes: { none: LIGACAO_VALENDO } }],
+};
+
+export async function preferenciasDaEmpresa(empresaId: string, db: Db = prisma): Promise<PreferenciasConciliacao> {
+  const p = await db.conciliacaoPreferencia.findUnique({ where: { empresaId }, select: { exata: true, aproximada: true } });
+  return p ?? PREFERENCIAS_PADRAO;
+}
+
+export async function salvarPreferencias(empresaId: string, usuarioId: string | null, p: PreferenciasConciliacao, db: Db = prisma) {
+  await db.conciliacaoPreferencia.upsert({
+    where: { empresaId },
+    create: { empresaId, exata: p.exata, aproximada: p.aproximada, atualizadoPorId: usuarioId },
+    update: { exata: p.exata, aproximada: p.aproximada, atualizadoPorId: usuarioId },
+  });
+}
+
+// ── Importar ───────────────────────────────────────────────────────────────────────────────────
+
+export interface ResultadoImportacao { importacaoId: string; novos: number; repetidos: number; inicio: string | null; fim: string | null }
+
+/** Lê o OFX e grava as linhas novas na conta. A linha que a conta já tem (mesmo identificador) não entra de novo */
+export async function importarExtrato(p: { empresaId: string; contaId: string; usuarioId: string | null; arquivoNome: string; bytes: Uint8Array }, db: typeof prisma = prisma): Promise<Resultado<ResultadoImportacao>> {
+  const conta = await db.contaBancaria.findFirst({ where: { id: p.contaId, empresaId: p.empresaId }, select: { id: true, ativo: true } });
+  if (!conta) return falha(404, "Conta não encontrada.");
+  if (!conta.ativo) return falha(409, MSG.contaInativa);
+  if (p.bytes.byteLength > MAX_BYTES_OFX) return falha(400, MSG_OFX.grande);
+  const leitura = lerOfx(textoDoOfx(p.bytes));
+  if (!leitura.ok) return falha(400, leitura.erro);
+  const { linhas, inicio, fim } = leitura.extrato;
+  if (!linhas.length) return falha(400, MSG_OFX.vazio);
+  const de = inicio ?? linhas[0].data, ate = fim ?? linhas[linhas.length - 1].data;
+  const r = await db.$transaction(async (tx) => {
+    const imp = await tx.extratoImportacao.create({
+      data: {
+        empresaId: p.empresaId, contaBancariaId: conta.id, arquivoNome: p.arquivoNome.slice(0, 200) || "extrato.ofx", formato: "OFX",
+        periodoInicio: diaGravado(de), periodoFim: diaGravado(ate), criadoPorId: p.usuarioId,
+      },
+      select: { id: true },
+    });
+    const criadas = await tx.extratoItem.createMany({
+      data: linhas.map((l) => ({
+        empresaId: p.empresaId, contaBancariaId: conta.id, importacaoId: imp.id, data: diaGravado(l.data), valor: l.valor,
+        descricao: l.descricao, documento: l.documento, idBanco: l.idBanco,
+      })),
+      skipDuplicates: true,
+    });
+    const repetidos = linhas.length - criadas.count;
+    await tx.extratoImportacao.update({ where: { id: imp.id }, data: { itensNovos: criadas.count, itensRepetidos: repetidos } });
+    return { importacaoId: imp.id, novos: criadas.count, repetidos };
+  }, { timeout: 30_000 });
+  return { ok: true, ...r, inicio: de, fim: ate };
+}
+
+// ── O resumo de cada conta (a lista de contas e o topo do detalhe) ───────────────────────────────
+
+export interface ConciliacaoDaConta {
+  /** Linhas pendentes em todos os meses (a coluna Conciliações da lista) */
+  pendencias: number;
+  /** Quando importou da última vez (null = nunca: a coluna fica vazia) */
+  ultimaImportacao: Date | null;
+  /** O dia do último lançamento importado ("AAAA-MM-DD") */
+  ultimoLancamento: string | null;
+}
+
+export async function resumoConciliacaoDasContas(empresaId: string, db: Db = prisma): Promise<Map<string, ConciliacaoDaConta>> {
+  const [pend, imps, ultimos] = await Promise.all([
+    db.extratoItem.groupBy({ by: ["contaBancariaId"], where: { empresaId, ...ITEM_PENDENTE }, _count: { _all: true } }),
+    db.extratoImportacao.groupBy({ by: ["contaBancariaId"], where: { empresaId }, _max: { criadoEm: true } }),
+    db.extratoItem.groupBy({ by: ["contaBancariaId"], where: { empresaId }, _max: { data: true } }),
+  ]);
+  const r = new Map<string, ConciliacaoDaConta>();
+  for (const i of imps) {
+    const ult = ultimos.find((u) => u.contaBancariaId === i.contaBancariaId)?._max.data;
+    r.set(i.contaBancariaId, {
+      pendencias: pend.find((x) => x.contaBancariaId === i.contaBancariaId)?._count._all ?? 0,
+      ultimaImportacao: i._max.criadoEm, ultimoLancamento: ult ? chaveDiaCivil(ult) : null,
+    });
+  }
+  return r;
+}
+
+// ── Os candidatos do Frivo ───────────────────────────────────────────────────────────────────────
+
+const STATUS_RECEBER_ABERTA = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
+const STATUS_PAGAR_ABERTA = ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] as const;
+const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
+
+/**
+ * Os lançamentos do Frivo da conta que ainda podem ser par, com data entre `de` e `ate` ("AAAA-MM-DD", inclusivos) e
+ * valor numa das quantias pedidas (em centavos, sem sinal; vazio = qualquer). A conta em aberto entra também quando
+ * não tem conta gravada (quem concilia escolhe a conta, a do banco).
+ */
+export async function candidatosDaConta(empresaId: string, contaId: string, de: string, ate: string, quantias: number[] = [], db: Db = prisma): Promise<CandidatoFrivo[]> {
+  const faixa = { gte: diaGravado(somarDias(de, -1)), lt: diaGravado(somarDias(ate, 2)) };
+  const serve = (valor: number) => !quantias.length || quantias.includes(cent(valor));
+  const noDia = (d: Date) => { const k = chaveDiaCivil(d); return k >= de && k <= ate; };
+  const [recebimentos, pagamentos, transferencias, receber, pagar] = await Promise.all([
+    db.contaReceberRecebimento.findMany({
+      where: {
+        empresaId, contaBancariaId: contaId, estornadoEm: null, data: faixa,
+        contaReceber: { empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, conciliacoes: { none: { desfeitaEm: null } },
+      },
+      select: {
+        id: true, valor: true, jurosMulta: true, desconto: true, data: true,
+        contaReceber: { select: { id: true, numero: true, descricao: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
+      },
+    }),
+    db.pagamentoContaPagar.findMany({
+      where: {
+        contaBancariaId: contaId, estornadoEm: null, dataPagamento: faixa,
+        contaPagar: { empresaId, status: { not: "CANCELADO" } }, conciliacoes: { none: { desfeitaEm: null } },
+      },
+      select: { id: true, valor: true, dataPagamento: true, contaPagar: { select: { id: true, numero: true, descricao: true, ...FORNECEDOR_DA_CONTA } } },
+    }),
+    db.transferenciaConta.findMany({
+      where: {
+        empresaId, excluidaEm: null, data: faixa, OR: [{ contaOrigemId: contaId }, { contaDestinoId: contaId }],
+        // o lado desta conta ainda sem ligação (o outro lado é da outra conta)
+        conciliacoes: { none: { desfeitaEm: null, extratoItem: { contaBancariaId: contaId } } },
+      },
+      select: { id: true, valor: true, data: true, descricao: true, contaOrigemId: true, contaDestinoId: true, contaOrigem: { select: { nome: true } }, contaDestino: { select: { nome: true } } },
+    }),
+    db.contaReceber.findMany({
+      where: {
+        empresaId, excluidaEm: null, status: { in: [...STATUS_RECEBER_ABERTA] }, dataVencimento: faixa,
+        OR: [{ contaBancariaId: contaId }, { contaBancariaId: null }],
+      },
+      select: { id: true, numero: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, contaBancariaId: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+    }),
+    db.contaPagar.findMany({
+      where: {
+        empresaId, status: { in: [...STATUS_PAGAR_ABERTA] }, dataVencimento: faixa,
+        OR: [{ contaBancariaId: contaId }, { contaBancariaId: null }],
+      },
+      select: { id: true, numero: true, descricao: true, saldoRestante: true, dataVencimento: true, contaBancariaId: true, ...FORNECEDOR_DA_CONTA },
+    }),
+  ]);
+  const lista: CandidatoFrivo[] = [];
+  for (const r of recebimentos) {
+    const valor = reais(cent(dinheiroDoRecebimento(r)));
+    if (!noDia(r.data) || !serve(valor)) continue;
+    const c = r.contaReceber;
+    lista.push({ chave: `r:${r.id}`, origem: "RECEBIMENTO", tipo: "ENTRADA", dia: chaveDiaCivil(r.data), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: contaId });
+  }
+  for (const p of pagamentos) {
+    const valor = reais(cent(p.valor));
+    if (!noDia(p.dataPagamento) || !serve(valor)) continue;
+    const c = p.contaPagar;
+    lista.push({ chave: `p:${p.id}`, origem: "PAGAMENTO", tipo: "SAIDA", dia: chaveDiaCivil(p.dataPagamento), valor, descricao: c.descricao, nome: fornecedorDaConta(c).nome, numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: contaId });
+  }
+  for (const t of transferencias) {
+    const valor = reais(cent(t.valor));
+    if (!noDia(t.data) || !serve(valor)) continue;
+    const entra = t.contaDestinoId === contaId;
+    lista.push({
+      chave: `t:${t.id}`, origem: "TRANSFERENCIA", tipo: entra ? "ENTRADA" : "SAIDA", dia: chaveDiaCivil(t.data), valor, descricao: t.descricao,
+      nome: entra ? t.contaOrigem.nome : t.contaDestino.nome, numero: "", href: "", contaBancariaId: contaId,
+    });
+  }
+  for (const c of receber) {
+    const valor = reais(Math.max(0, cent(c.valor) - cent(c.valorRecebido)));
+    if (!c.dataVencimento || !noDia(c.dataVencimento) || !valor || !serve(valor)) continue;
+    lista.push({ chave: `cr:${c.id}`, origem: "RECEBER_ABERTA", tipo: "ENTRADA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: c.contaBancariaId });
+  }
+  for (const c of pagar) {
+    const valor = reais(cent(c.saldoRestante));
+    if (!c.dataVencimento || !noDia(c.dataVencimento) || !valor || !serve(valor)) continue;
+    lista.push({ chave: `cp:${c.id}`, origem: "PAGAR_ABERTA", tipo: "SAIDA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: fornecedorDaConta(c).nome, numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: c.contaBancariaId });
+  }
+  return lista;
+}
+
+// ── A aba Conciliações pendentes ─────────────────────────────────────────────────────────────────
+
+export interface ParPendente { linha: LinhaBanco; par: CandidatoFrivo | null }
+
+export interface TelaConciliacao {
+  pares: ParPendente[];
+  resumo: ReturnType<typeof resumoDasPendentes>;
+  aviso: ReturnType<typeof avisoMesesAnteriores>;
+  preferencias: PreferenciasConciliacao;
+  /** Quantas linhas arquivadas no período (o botão Ver lançamentos arquivados) */
+  arquivadas: number;
+}
+
+/** As linhas pendentes do período da conta ({ de, ate } "AAAA-MM-DD"), cada uma com o par que o Frivo achou */
+export async function conciliacaoDaConta(empresaId: string, contaId: string, dias: { de: string; ate: string }, db: Db = prisma): Promise<TelaConciliacao> {
+  const faixa = { gte: diaGravado(dias.de), lte: diaGravado(dias.ate) };
+  const [itens, antes, arquivadas, preferencias] = await Promise.all([
+    db.extratoItem.findMany({
+      where: { empresaId, contaBancariaId: contaId, data: faixa, ...ITEM_PENDENTE },
+      select: { id: true, data: true, valor: true, descricao: true, documento: true },
+      orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
+    }),
+    db.extratoItem.findMany({ where: { empresaId, contaBancariaId: contaId, data: { lt: faixa.gte }, ...ITEM_PENDENTE }, select: { data: true } }),
+    db.extratoItem.count({ where: { empresaId, contaBancariaId: contaId, data: faixa, situacao: "ARQUIVADO" } }),
+    preferenciasDaEmpresa(empresaId, db),
+  ]);
+  const linhas = itens.map(linhaDaTela);
+  const quantias = [...new Set(linhas.map((l) => Math.abs(cent(l.valor))))];
+  const candidatos = linhas.length
+    ? await candidatosDaConta(empresaId, contaId, somarDias(dias.de, -DIAS_APROXIMADA), somarDias(dias.ate, DIAS_APROXIMADA), quantias, db)
+    : [];
+  const pares = paresSugeridos(linhas, candidatos, preferencias);
+  const porMes = new Map<string, number>();
+  for (const a of antes) { const m = chaveDiaCivil(a.data).slice(0, 7); porMes.set(m, (porMes.get(m) ?? 0) + 1); }
+  return {
+    pares: linhas.map((linha) => ({ linha, par: pares.get(linha.id) ?? null })),
+    resumo: resumoDasPendentes(linhas),
+    aviso: avisoMesesAnteriores([...porMes].map(([mes, quantidade]) => ({ mes, quantidade })), dias.de.slice(0, 7)),
+    preferencias, arquivadas,
+  };
+}
+
+// ── Conciliar ────────────────────────────────────────────────────────────────────────────────────
+
+/** A linha da empresa, trancada para a transação, ainda pendente; desfaz as ligações que deixaram de valer */
+async function linhaParaConciliar(tx: Tx, empresaId: string, itemId: string, usuarioId: string | null, agora: Date) {
+  await tx.$queryRaw`SELECT id FROM extrato_itens WHERE id = ${itemId} AND empresa_id = ${empresaId} FOR UPDATE`;
+  const item = await tx.extratoItem.findFirst({
+    where: { id: itemId, empresaId },
+    select: { id: true, data: true, valor: true, descricao: true, situacao: true, contaBancariaId: true, contaBancaria: { select: { nome: true, ativo: true } } },
+  });
+  if (!item) throw new ErroConta(404, MSG.itemNaoEncontrado);
+  if (item.situacao === "ARQUIVADO") throw new ErroConta(409, MSG.arquivado);
+  if (item.situacao === "CONCILIADO") {
+    const valendo = await tx.conciliacao.count({ where: { extratoItemId: item.id, ...LIGACAO_VALENDO } });
+    if (valendo) throw new ErroConta(409, MSG.jaConciliado);
+    // a ligação antiga deixou de valer (estorno, exclusão): fica desfeita, com quem e quando
+    await tx.conciliacao.updateMany({ where: { extratoItemId: item.id, desfeitaEm: null }, data: { desfeitaEm: agora, desfeitaPorId: usuarioId } });
+  }
+  if (!item.contaBancaria.ativo) throw new ErroConta(409, MSG.contaInativa);
+  return { ...item, dia: chaveDiaCivil(item.data), centavos: cent(item.valor) };
+}
+type LinhaTrancada = Awaited<ReturnType<typeof linhaParaConciliar>>;
+
+async function ligar(tx: Tx, empresaId: string, item: LinhaTrancada, usuarioId: string | null, alvo: { recebimentoId?: string; pagamentoId?: string; transferenciaId?: string }) {
+  await tx.conciliacao.create({ data: { empresaId, extratoItemId: item.id, criadoPorId: usuarioId, ...alvo } });
+  await tx.extratoItem.update({ where: { id: item.id }, data: { situacao: "CONCILIADO" } });
+}
+
+function conferirValor(item: LinhaTrancada, entrada: boolean, valor: unknown) {
+  if ((item.centavos > 0) !== entrada) throw new ErroConta(409, MSG.sentidoDiferente);
+  if (Math.abs(item.centavos) !== cent(valor)) throw new ErroConta(409, MSG.valorDiferente);
+}
+
+const OBS = "Conciliação bancária";
+
+async function emTransacao<T extends object>(fn: (tx: Tx) => Promise<T>, db: typeof prisma): Promise<Resultado<T>> {
+  try {
+    return { ok: true, ...(await db.$transaction(fn, { timeout: 20_000 })) };
+  } catch (e) {
+    if (e instanceof ErroConta) return falha(e.status, e.message);
+    if (e instanceof ErroRefEmpresa) return falha(400, e.message);
+    // o índice único parcial do banco: o lançamento do Frivo foi ligado por outra pessoa ao mesmo tempo
+    if ((e as { code?: string })?.code === "P2002") return falha(409, MSG.parJaConciliado);
+    throw e;
+  }
+}
+
+/**
+ * Concilia a linha do banco com o lançamento do Frivo da chave ("r:", "p:", "t:", "cr:" ou "cp:"). Mesmo valor,
+ * mesmo sentido, mesma conta; a conta em aberto ganha a baixa na data e na conta do banco antes de ligar.
+ */
+export async function conciliar(p: { empresaId: string; usuarioId: string | null; itemId: string; chave: string }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string }>> {
+  const alvo = lerChave(p.chave);
+  if (!alvo) return falha(400, MSG.parNaoEncontrado);
+  return emTransacao(async (tx) => {
+    const item = await linhaParaConciliar(tx, p.empresaId, p.itemId, p.usuarioId, agora);
+    const conta = item.contaBancariaId;
+    if (alvo.origem === "RECEBIMENTO") {
+      const r = await tx.contaReceberRecebimento.findFirst({
+        where: { id: alvo.id, empresaId: p.empresaId, estornadoEm: null, contaReceber: { excluidaEm: null, status: { not: "CANCELADO" } } },
+        select: { id: true, valor: true, jurosMulta: true, desconto: true, contaBancariaId: true, conciliacoes: { where: { desfeitaEm: null }, select: { id: true } } },
+      });
+      if (!r) throw new ErroConta(404, MSG.parNaoEncontrado);
+      if (r.contaBancariaId !== conta) throw new ErroConta(409, MSG.outraConta);
+      if (r.conciliacoes.length) throw new ErroConta(409, MSG.parJaConciliado);
+      conferirValor(item, true, dinheiroDoRecebimento(r));
+      await ligar(tx, p.empresaId, item, p.usuarioId, { recebimentoId: r.id });
+    } else if (alvo.origem === "PAGAMENTO") {
+      const pg = await tx.pagamentoContaPagar.findFirst({
+        where: { id: alvo.id, estornadoEm: null, contaPagar: { empresaId: p.empresaId, status: { not: "CANCELADO" } } },
+        select: { id: true, valor: true, contaBancariaId: true, conciliacoes: { where: { desfeitaEm: null }, select: { id: true } } },
+      });
+      if (!pg) throw new ErroConta(404, MSG.parNaoEncontrado);
+      if (pg.contaBancariaId !== conta) throw new ErroConta(409, MSG.outraConta);
+      if (pg.conciliacoes.length) throw new ErroConta(409, MSG.parJaConciliado);
+      conferirValor(item, false, pg.valor);
+      await ligar(tx, p.empresaId, item, p.usuarioId, { pagamentoId: pg.id });
+    } else if (alvo.origem === "TRANSFERENCIA") {
+      const t = await tx.transferenciaConta.findFirst({
+        where: { id: alvo.id, empresaId: p.empresaId, excluidaEm: null },
+        select: { id: true, valor: true, contaOrigemId: true, contaDestinoId: true, conciliacoes: { where: { desfeitaEm: null, extratoItem: { contaBancariaId: conta } }, select: { id: true } } },
+      });
+      if (!t) throw new ErroConta(404, MSG.parNaoEncontrado);
+      const entrada = item.centavos > 0;
+      if ((entrada ? t.contaDestinoId : t.contaOrigemId) !== conta) {
+        throw new ErroConta(409, t.contaOrigemId === conta || t.contaDestinoId === conta ? MSG.sentidoDiferente : MSG.outraConta);
+      }
+      if (t.conciliacoes.length) throw new ErroConta(409, MSG.parJaConciliado);
+      conferirValor(item, entrada, t.valor);
+      await ligar(tx, p.empresaId, item, p.usuarioId, { transferenciaId: t.id });
+    } else if (alvo.origem === "RECEBER_ABERTA") {
+      const c = await tx.contaReceber.findFirst({ where: { id: alvo.id, empresaId: p.empresaId, excluidaEm: null }, select: { contaBancariaId: true, valor: true, valorRecebido: true, status: true } });
+      if (!c || !(STATUS_RECEBER_ABERTA as readonly string[]).includes(c.status)) throw new ErroConta(404, MSG.parNaoEncontrado);
+      if (c.contaBancariaId && c.contaBancariaId !== conta) throw new ErroConta(409, MSG.outraConta);
+      conferirValor(item, true, reais(cent(c.valor) - cent(c.valorRecebido)));
+      // A baixa de sempre (trava a conta, confere o saldo); o valor do banco precisa quitar o que falta
+      const b = await registrarRecebimento(tx, {
+        empresaId: p.empresaId, contaId: alvo.id, valor: reais(item.centavos), data: item.data, contaBancariaId: conta,
+        origem: "MANUAL", observacao: OBS, usuarioId: p.usuarioId,
+      });
+      if (!b.quitou) throw new ErroConta(409, MSG.valorDiferente);
+      await ligar(tx, p.empresaId, item, p.usuarioId, { recebimentoId: b.recebimentoId });
+    } else {
+      const c = await tx.contaPagar.findFirst({ where: { id: alvo.id, empresaId: p.empresaId }, select: { contaBancariaId: true, saldoRestante: true, status: true } });
+      if (!c || !(STATUS_PAGAR_ABERTA as readonly string[]).includes(c.status)) throw new ErroConta(404, MSG.parNaoEncontrado);
+      if (c.contaBancariaId && c.contaBancariaId !== conta) throw new ErroConta(409, MSG.outraConta);
+      conferirValor(item, false, c.saldoRestante);
+      const b = await registrarPagamentoPagar(tx, {
+        empresaId: p.empresaId, contaId: alvo.id,
+        pagamento: { valor: reais(-item.centavos), dataPagamento: item.data, contaBancariaId: conta, banco: item.contaBancaria.nome, observacao: OBS, jurosMulta: 0 },
+      });
+      await ligar(tx, p.empresaId, item, p.usuarioId, { pagamentoId: b.pagamento.id });
+    }
+    return { itemId: item.id };
+  }, db);
+}
+
+// ── Novo lançamento e Nova transferência ─────────────────────────────────────────────────────────
+
+export interface DadosNovoLancamento {
+  descricao: string;
+  categoriaId: string;
+  /** Cliente (recebimento: obrigatório) ou fornecedor (pagamento: opcional) */
+  contraparteId?: string | null;
+  centroCustoId?: string | null;
+}
+
+/**
+ * Novo lançamento a partir da linha do banco: a receita (com o cliente) ou a despesa, já recebida ou paga na data,
+ * no valor e na conta da linha, e já conciliada. Valor, data e conta nunca são digitados: vêm do banco.
+ */
+export async function novoLancamento(p: { empresaId: string; usuarioId: string | null; itemId: string; dados: DadosNovoLancamento }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string; contaId: string }>> {
+  const d = p.dados;
+  const previa = await db.extratoItem.findFirst({ where: { id: p.itemId, empresaId: p.empresaId }, select: { valor: true } });
+  if (!previa) return falha(404, MSG.itemNaoEncontrado);
+  const entrada = cent(previa.valor) > 0;
+  const campos: Record<string, string> = {};
+  if (!d.descricao?.trim()) campos.descricao = MSG.descricao;
+  if (!d.categoriaId) campos.categoriaId = MSG.categoria;
+  if (entrada && !d.contraparteId) campos.clienteId = MSG.cliente;
+  if (Object.keys(campos).length) return falha(400, Object.values(campos)[0], campos);
+
+  let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>, centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
+  let fornecedor: Awaited<ReturnType<typeof fornecedorParaGravar>> = {};
+  let cliente: { cpfCnpj: string | null } | null = null;
+  try {
+    categoria = await categoriaParaGravar(d.categoriaId, p.empresaId, null, entrada ? "RECEITA" : "DESPESA");
+    centro = await centroCustoParaGravar(d.centroCustoId || null, p.empresaId);
+    if (entrada) {
+      cliente = await db.cliente.findFirst({ where: { id: d.contraparteId!, empresaId: p.empresaId }, select: { cpfCnpj: true } });
+      if (!cliente) return falha(400, "Cliente não encontrado.", { clienteId: "Cliente não encontrado." });
+    } else fornecedor = await fornecedorParaGravar(d.contraparteId || null, p.empresaId);
+  } catch (e) {
+    if (e instanceof ErroRefEmpresa) return falha(400, e.message);
+    throw e;
+  }
+  const descricao = d.descricao.trim().slice(0, 300);
+  return emTransacao(async (tx) => {
+    const item = await linhaParaConciliar(tx, p.empresaId, p.itemId, p.usuarioId, agora);
+    const valor = reais(Math.abs(item.centavos));
+    if (entrada) {
+      const conta = await tx.contaReceber.create({
+        data: {
+          empresaId: p.empresaId, clienteId: d.contraparteId!, numero: await proximoNumeroContaReceber(p.empresaId, tx), descricao,
+          categoriaId: categoria.categoriaId ?? null, categoria: categoria.nome ?? null, centroCustoId: centro.centroCustoId ?? null,
+          valor, status: "A_RECEBER", dataVencimento: item.data, dataCompetencia: item.data, contaBancariaId: item.contaBancariaId,
+          banco: item.contaBancaria.nome, clienteCnpj: cliente!.cpfCnpj,
+        },
+        select: { id: true },
+      });
+      await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: OBS, usuarioId: p.usuarioId }, tx);
+      const b = await registrarRecebimento(tx, {
+        empresaId: p.empresaId, contaId: conta.id, valor, data: item.data, contaBancariaId: item.contaBancariaId, origem: "MANUAL", observacao: OBS, usuarioId: p.usuarioId,
+      });
+      await ligar(tx, p.empresaId, item, p.usuarioId, { recebimentoId: b.recebimentoId });
+      return { itemId: item.id, contaId: conta.id };
+    }
+    const conta = await tx.contaPagar.create({
+      data: {
+        empresaId: p.empresaId, numero: await proximoNumeroContaPagar(p.empresaId, tx), descricao,
+        fornecedorId: fornecedor.fornecedorId ?? null, fornecedor: fornecedor.nome ?? "", fornecedorCnpj: fornecedor.documento ?? null,
+        valorTotal: valor, valorPago: 0, saldoRestante: valor, status: "PENDENTE", dataVencimento: item.data,
+        contaBancariaId: item.contaBancariaId, categoriaId: categoria.categoriaId ?? null, centroCustoId: centro.centroCustoId ?? null,
+      },
+      select: { id: true },
+    });
+    const b = await registrarPagamentoPagar(tx, {
+      empresaId: p.empresaId, contaId: conta.id,
+      pagamento: { valor, dataPagamento: item.data, contaBancariaId: item.contaBancariaId, banco: item.contaBancaria.nome, observacao: OBS, jurosMulta: 0 },
+    });
+    await ligar(tx, p.empresaId, item, p.usuarioId, { pagamentoId: b.pagamento.id });
+    return { itemId: item.id, contaId: conta.id };
+  }, db);
+}
+
+/**
+ * Nova transferência a partir da linha do banco: a transferência da Parte 3 entre esta conta e a outra, na data, no
+ * valor e com a descrição da linha (entrada: veio da outra conta; saída: foi para ela), já conciliada deste lado. Na
+ * outra conta, a linha do banco dela acha esta transferência como par.
+ */
+export async function novaTransferencia(p: { empresaId: string; usuarioId: string | null; itemId: string; outraContaId: string; descricao?: string | null }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string; transferenciaId: string }>> {
+  if (!p.outraContaId) return falha(400, MSG.outraContaTransferencia, { outraContaId: MSG.outraContaTransferencia });
+  return emTransacao(async (tx) => {
+    const item = await linhaParaConciliar(tx, p.empresaId, p.itemId, p.usuarioId, agora);
+    if (p.outraContaId === item.contaBancariaId) throw new ErroConta(400, MSG.mesmaConta);
+    const entrada = item.centavos > 0;
+    const r = await criarTransferencia(p.empresaId, p.usuarioId, {
+      contaOrigemId: entrada ? p.outraContaId : item.contaBancariaId, contaDestinoId: entrada ? item.contaBancariaId : p.outraContaId,
+      data: item.dia, valor: reais(Math.abs(item.centavos)), descricao: (p.descricao?.trim() || item.descricao).slice(0, 300),
+    }, agora, tx);
+    if (!r.ok) throw new ErroConta(r.status, r.campos ? Object.values(r.campos)[0] : r.erro);
+    await ligar(tx, p.empresaId, item, p.usuarioId, { transferenciaId: r.id });
+    return { itemId: item.id, transferenciaId: r.id };
+  }, db);
+}
+
+// ── Arquivar, restaurar, excluir ─────────────────────────────────────────────────────────────────
+
+/** Arquivar: a linha pendente sai das pendentes e vai para "Lançamentos arquivados" (volta pelo Restaurar) */
+export async function arquivarItens(empresaId: string, usuarioId: string | null, ids: string[], agora = new Date(), db: Db = prisma) {
+  const r = await db.extratoItem.updateMany({ where: { id: { in: ids }, empresaId, ...ITEM_PENDENTE }, data: { situacao: "ARQUIVADO", arquivadoEm: agora, arquivadoPorId: usuarioId } });
+  return r.count;
+}
+/** Restaurar: a linha arquivada volta para as pendentes */
+export async function restaurarItens(empresaId: string, ids: string[], db: Db = prisma) {
+  const r = await db.extratoItem.updateMany({ where: { id: { in: ids }, empresaId, situacao: "ARQUIVADO" }, data: { situacao: "PENDENTE", arquivadoEm: null, arquivadoPorId: null } });
+  return r.count;
+}
+/** Excluir: só a linha arquivada (a linha repetida, por exemplo). Importar o mesmo arquivo de novo a traz de volta */
+export async function excluirItensArquivados(empresaId: string, ids: string[], db: Db = prisma) {
+  const r = await db.extratoItem.deleteMany({ where: { id: { in: ids }, empresaId, situacao: "ARQUIVADO" } });
+  return r.count;
+}
+
+export interface LinhaArquivada extends LinhaBanco { arquivadoEm: string | null }
+
+/** Lançamentos arquivados da conta no período, e o mês mais antigo com arquivadas fora dele (o aviso da janela) */
+export async function arquivadosDaConta(empresaId: string, contaId: string, dias: { de: string; ate: string }, q = "", db: Db = prisma) {
+  const faixa = { gte: diaGravado(dias.de), lte: diaGravado(dias.ate) };
+  const [itens, fora] = await Promise.all([
+    db.extratoItem.findMany({
+      where: { empresaId, contaBancariaId: contaId, situacao: "ARQUIVADO", data: faixa },
+      select: { id: true, data: true, valor: true, descricao: true, documento: true, arquivadoEm: true }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
+    }),
+    db.extratoItem.findMany({ where: { empresaId, contaBancariaId: contaId, situacao: "ARQUIVADO", NOT: { data: faixa } }, select: { data: true } }),
+  ]);
+  const t = q.trim().toLowerCase();
+  const linhas: LinhaArquivada[] = itens
+    .map((i) => ({ ...linhaDaTela(i), arquivadoEm: i.arquivadoEm ? i.arquivadoEm.toISOString() : null }))
+    .filter((l) => !t || l.descricao.toLowerCase().includes(t) || (l.documento ?? "").toLowerCase().includes(t));
+  const meses = [...new Set(fora.map((f) => chaveDiaCivil(f.data).slice(0, 7)))].sort();
+  return { linhas, outrosMeses: meses.map((mes) => ({ mes, quantidade: fora.filter((f) => chaveDiaCivil(f.data).startsWith(mes)).length })) };
+}

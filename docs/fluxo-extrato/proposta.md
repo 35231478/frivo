@@ -421,7 +421,7 @@ de faturas fica para depois, com prints (pergunta 8).
   só quando há conta inativa.
 - **Detalhe da conta:** o topo e a aba Movimentações (o extrato da Parte 2 travado na conta, com o mesmo mês,
   filtros, Exportar e Imprimir). Ficam para as suas partes: Conciliações pendentes, Importar extrato, Configurar
-  conciliação e Ver lançamentos arquivados (F10), Análise por categorias (F7).
+  conciliação e Ver lançamentos arquivados (F10, feito), Análise por categorias (F7).
 - **Menu:** o item "Contas bancárias" virou "Contas financeiras" com o endereço novo; o endereço antigo leva para o
   novo. O resto do menu fica com a Parte 8 (F12).
 
@@ -507,6 +507,33 @@ autorizado pelo Banco Central e contrato.
 
 As regras e as chaves são por empresa (SQL só aditivo, em arquivo separado).
 
+**Como o F10 entrou.**
+
+- **Banco:** dois arquivos em `prisma/sql` (só aditivos, idempotentes, rodam antes do merge, nesta ordem):
+  `2027-05-21_conciliacao_bancaria.sql` (as tabelas `extrato_importacoes`, `extrato_itens` e `conciliacoes`, com a
+  trava de linha repetida por conta, a trava de um lançamento do Frivo ligado a uma linha só, e a conta com extrato
+  que não se apaga) e `2027-05-21_conciliacao_preferencias.sql` (as duas chaves de Preferências, por empresa).
+  O rascunho saiu de `docs/fluxo-extrato/sql`. Nada existente muda.
+- **Regras** puras em `lib/financeiro/ofx.ts` (a leitura do arquivo: o OFX antigo dos bancos brasileiros e o novo,
+  com acento) e `lib/financeiro/conciliacao.ts` (o lançamento encontrado, contadores, busca, ordem, avisos); o
+  servidor em `conciliacao-server.ts`, sempre com `empresaId`. As rotas ficam em `/api/financeiro/conciliacao`, com
+  a permissão do extrato (Fluxo de caixa).
+- **Conciliar a conta em aberto** dá a baixa pela mesma função do Contas a receber e do Contas a pagar, na data e na
+  conta do banco. O valor do banco precisa quitar o que falta.
+- **Novo lançamento** cria a receita (o Cliente é obrigatório, como em todo o Frivo) ou a despesa (o Fornecedor é
+  opcional), já recebida ou paga e conciliada. **Nova transferência** cria a transferência da Parte 3.
+- **Linha que volta:** se o lançamento ligado for estornado ou excluído depois, a linha do banco volta sozinha para
+  as pendentes. A ligação velha fica guardada como desfeita.
+- **Excluir** na janela de arquivados vale só para linha arquivada. A conta com extrato importado não se exclui
+  (inative).
+- **Lista de contas:** colunas Conciliações ("N pendências" ou "Sem pendências"; vazia enquanto a conta não
+  importou) e Extrato bancário ("Importar", que abre a conta já com a janela de importar).
+- **A aba** abre em Conciliações pendentes quando a conta já importou extrato; senão, em Movimentações.
+- **Ficam para o F11:** Buscar lançamento e Buscar outro, a barra de lote (Selecionar, Conciliar, Desvincular,
+  Arquivar), Editar, Desvincular, a sugestão de categoria e a aba Automações de Configurar conciliação, e no
+  extrato o ícone, o filtro e o Desfazer conciliação. **Fora por enquanto:** "Completar informações" e "Repetir
+  lançamento" do Novo lançamento.
+
 ## Parte 8. Menu, identidade e vocabulário
 
 **Menu.** A ordem do Conta Azul para o que existe nos dois (pergunta 5). Entra por último, quando as telas
@@ -533,13 +560,13 @@ seção 9 do diagnóstico.
 ## 9. Mapa do banco
 
 Tudo aditivo. Nenhum UPDATE na publicação. Cada PR leva o seu arquivo em `prisma/sql/`, que roda antes do
-merge. Os rascunhos estão em `sql/` nesta pasta, um arquivo por PR:
+merge. Os rascunhos estavam em `sql/` nesta pasta, um arquivo por PR; os feitos já estão em `prisma/sql`:
 
 | PR | Arquivo (rascunho) | O que entra |
 |---|---|---|
 | F3 | `prisma/sql/2027-05-17_transferencias_contas.sql` (feito) | `transferencias_contas` (nova) |
 | F9 | `prisma/sql/2027-05-20_contas_financeiras.sql` e `..._cartao.sql` (feito) | `contas_bancarias.tipo` e `modalidade` (TEXT com CHECK) e os campos do cartão |
-| F10 | `sql/F10-conciliacao.sql` | `extrato_importacoes`, `extrato_itens`, `conciliacoes` (novas) |
+| F10 | `prisma/sql/2027-05-21_conciliacao_bancaria.sql` e `..._conciliacao_preferencias.sql` (feito) | `extrato_importacoes`, `extrato_itens`, `conciliacoes` e `conciliacao_preferencias` (novas) |
 | — | `sql/medir.sql` | Só leitura: o que existe hoje em cada empresa (pergunta 2) |
 
 Os campos que estas telas usam e que nascem em outras sessões: `pagamentos_conta_pagar.conta_bancaria_id` e

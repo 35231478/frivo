@@ -136,7 +136,7 @@ describe("As telas", () => {
   it("a lista: colunas do Conta Azul, o saldo (pergunta 7), (Em branco) e o saldo de todas as contas; o detalhe pelo clique", () => {
     const v = ler("components/financeiro/contas-financeiras-view.tsx");
     const titulos = [...v.matchAll(/\{ id: "(\w+)", titulo: "([^"]+)"/g)].map((m) => m[2]);
-    expect(titulos).toEqual(["Banco", "Nome da conta", "Tipo de conta", "Saldo atual (R$)", "Ações"]);
+    expect(titulos).toEqual(["Banco", "Nome da conta", "Tipo de conta", "Conciliações", "Extrato bancário", "Saldo atual (R$)", "Ações"]);
     expect(v).toMatch(/Pesquise pelo nome da conta/);
     expect(v).toMatch(/Nova conta financeira/);
     expect(v).toMatch(/podeVerDetalhe \? `\/financeiro\/contas-financeiras\/\$\{c\.id\}` : undefined/);

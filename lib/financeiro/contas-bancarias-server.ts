@@ -65,7 +65,7 @@ export { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 
 /** O motivo que impede excluir a conta (null = pode): movimento ou boleto ligado */
 export async function motivoNaoExcluirConta(empresaId: string, id: string): Promise<string | null> {
-  const [cobrancas, recebimentos, despesas, pagamentos, integ, transferencias, cartoes] = await Promise.all([
+  const [cobrancas, recebimentos, despesas, pagamentos, integ, transferencias, cartoes, extratos] = await Promise.all([
     prisma.contaReceber.count({ where: { empresaId, contaBancariaId: id } }),
     prisma.contaReceberRecebimento.count({ where: { empresaId, contaBancariaId: id } }),
     prisma.contaPagar.count({ where: { empresaId, contaBancariaId: id } }),
@@ -75,8 +75,10 @@ export async function motivoNaoExcluirConta(empresaId: string, id: string): Prom
     prisma.transferenciaConta.count({ where: { empresaId, OR: [{ contaOrigemId: id }, { contaDestinoId: id }] } }),
     // Cartão de crédito (Parte 6): a conta de onde a fatura é paga
     prisma.contaBancaria.count({ where: { empresaId, contaPagamentoId: id } }),
+    // Conciliação bancária (Parte 7): os extratos importados nela
+    prisma.extratoImportacao.count({ where: { empresaId, contaBancariaId: id } }),
   ]);
-  if (cobrancas || recebimentos || despesas || pagamentos || transferencias || cartoes) {
+  if (cobrancas || recebimentos || despesas || pagamentos || transferencias || cartoes || extratos) {
     const partes = [
       cobrancas && `${cobrancas} ${cobrancas === 1 ? "cobrança usa" : "cobranças usam"} esta conta`,
       recebimentos && `${recebimentos} ${recebimentos === 1 ? "recebimento caiu" : "recebimentos caíram"} nela`,
@@ -84,6 +86,7 @@ export async function motivoNaoExcluirConta(empresaId: string, id: string): Prom
       pagamentos && `${pagamentos} ${pagamentos === 1 ? "pagamento saiu" : "pagamentos saíram"} dela`,
       transferencias && `${transferencias} ${transferencias === 1 ? "transferência passa" : "transferências passam"} por ela`,
       cartoes && `${cartoes} ${cartoes === 1 ? "cartão tem a fatura paga" : "cartões têm a fatura paga"} por ela`,
+      extratos && `${extratos} ${extratos === 1 ? "extrato do banco foi importado" : "extratos do banco foram importados"} nela`,
     ].filter(Boolean) as string[];
     const lista = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} e ${partes.at(-1)}` : partes[0];
     return `Excluir bloqueado: ${lista}. Inative para tirá-la dos lançamentos novos.`;

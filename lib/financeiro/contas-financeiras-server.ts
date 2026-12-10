@@ -7,6 +7,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { bancoDaConta, bancoDoCodigo } from "@/lib/financeiro/bancos";
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
 import { dadosDasContas, type SituacaoBoletoConta } from "@/lib/financeiro/contas-bancarias-server";
+import { resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
 
 /** Uma conta pronta para a tela (a lista, o seletor do detalhe e a gaveta do cadastro) */
 export interface ContaFinanceiraTela {
@@ -22,6 +23,8 @@ export interface ContaFinanceiraTela {
   /** Lançamentos que usam a conta (com movimento, não se exclui) */
   movimentos: number;
   boleto: SituacaoBoletoConta | null;
+  /** Conciliação bancária (Parte 7): só quando a conta já teve extrato importado; senão, a coluna fica vazia */
+  conciliacao: { pendencias: number } | null;
 }
 
 export interface ContasFinanceiras {
@@ -31,7 +34,7 @@ export interface ContasFinanceiras {
 }
 
 export async function contasFinanceirasDaEmpresa(empresaId: string, agora: Date = new Date()): Promise<ContasFinanceiras> {
-  const [contas, saldos] = await Promise.all([
+  const [contas, saldos, conciliacao] = await Promise.all([
     prisma.contaBancaria.findMany({
       where: { empresaId },
       orderBy: [{ padrao: "desc" }, { nome: "asc" }],
@@ -41,6 +44,7 @@ export async function contasFinanceirasDaEmpresa(empresaId: string, agora: Date 
       },
     }),
     saldosDaEmpresa(empresaId, agora),
+    resumoConciliacaoDasContas(empresaId),
   ]);
   const dados = await dadosDasContas(empresaId, contas, saldos);
   return {
@@ -52,6 +56,7 @@ export async function contasFinanceirasDaEmpresa(empresaId: string, agora: Date 
         saldoInicial: c.saldoInicial == null ? null : Number(c.saldoInicial),
         saldoInicialEm: c.saldoInicialEm ? chaveDiaCivil(c.saldoInicialEm) : null,
         saldo: d?.saldo ?? 0, movimentos: d?.movimentos ?? 0, boleto: d?.boleto ?? null,
+        conciliacao: conciliacao.has(c.id) ? { pendencias: conciliacao.get(c.id)!.pendencias } : null,
       };
     }),
     emBranco: saldos.emBranco, ativas: saldos.ativas, total: saldos.total,

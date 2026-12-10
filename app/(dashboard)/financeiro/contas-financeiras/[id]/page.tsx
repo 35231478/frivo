@@ -9,14 +9,20 @@ import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { contasFinanceirasDaEmpresa } from "@/lib/financeiro/contas-financeiras-server";
 import { ExtratoView } from "@/components/financeiro/extrato-view";
 import { ContaFinanceiraTopo } from "@/components/financeiro/conta-financeira-topo";
+import { AbasLink } from "@/components/ui/tabs";
+import { conciliacaoDaConta, resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
+import { AbaPendentes } from "@/components/financeiro/conciliacao/aba-pendentes";
+import { JanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
+import { ROTULO_TIPO, ehTipoConta } from "@/lib/financeiro/contas-financeiras";
 
 export const metadata: Metadata = { title: "Conta financeira" };
 
 /**
- * Detalhe da conta (docs/fluxo-extrato/proposta.md, Parte 6), como no Conta Azul: o topo (seletor de conta, Ações da
- * conta, mês e o Saldo atual no Frivo) e a aba Movimentações, que é o extrato da Parte 2 travado nesta conta, com as
- * mesmas colunas, ações e saldo. A aba Conciliações pendentes entra com a Parte 7 (F10). A permissão é a do extrato
- * (Fluxo de caixa, pergunta 6). Só a conta da empresa de quem chama.
+ * Detalhe da conta (docs/fluxo-extrato/proposta.md, Partes 6 e 7), como no Conta Azul: o topo (seletor de conta,
+ * Ações da conta, mês, última importação, Saldo atual no Frivo e Valor pendente de conciliação) e as duas abas:
+ * Conciliações pendentes (a linha do banco e o lançamento do Frivo lado a lado) e Movimentações, que é o extrato da
+ * Parte 2 travado nesta conta. Abre em Conciliações pendentes quando a conta já importou extrato. A permissão é a
+ * do extrato (Fluxo de caixa, pergunta 6). Só a conta da empresa de quem chama.
  */
 export default async function ContaFinanceiraPage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>>;
@@ -29,11 +35,12 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
   const empresaId = u.empresaId;
   const agora = new Date();
 
-  const [d, e, categorias, centros] = await Promise.all([
+  const [d, e, categorias, centros, conc] = await Promise.all([
     contasFinanceirasDaEmpresa(empresaId, agora),
     extratoDaEmpresa(empresaId, sp, agora, undefined, { contaTravada: id }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    resumoConciliacaoDasContas(empresaId),
   ]);
   const conta = d.contas.find((c) => c.id === id);
   if (!conta) notFound();
@@ -45,17 +52,50 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
   const hoje = hojeBR(agora);
   const periodo = periodoTela(e.periodo);
 
+  // Conciliação (Parte 7): o mês da tela (sem mês, o de hoje)
+  const resumoConc = conc.get(id) ?? null;
+  const mes = e.periodo.mes ?? (e.periodo.dias?.de ?? hoje).slice(0, 7);
+  const dias = e.periodo.tipo === "mes" && e.periodo.dias?.de && e.periodo.dias.ate
+    ? { de: e.periodo.dias.de, ate: e.periodo.dias.ate }
+    : { de: `${mes}-01`, ate: new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10) };
+  const tela = resumoConc ? await conciliacaoDaConta(empresaId, id, dias) : null;
+  const preferencias = tela?.preferencias ?? { exata: true, aproximada: true };
+  const aba = sp.aba === "movimentacoes" || sp.aba === "pendentes" ? sp.aba : resumoConc ? "pendentes" : "movimentacoes";
+  const hrefAba = (a: string) => {
+    const q = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v != null && !["aba", "pagina", "importar"].includes(k)) as [string, string][]);
+    q.set("aba", a);
+    return `/financeiro/contas-financeiras/${encodeURIComponent(id)}?${q}`;
+  };
+  const quando = resumoConc?.ultimaImportacao
+    ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
+      .format(resumoConc.ultimaImportacao).replace(", ", " às ").replace(/(\d{2}):(\d{2})$/, "$1h$2")
+    : null;
+  const diaBr = (dia: string | null) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : null);
+
   return (
+    <JanelasConciliacao conta={{ id, nome: conta.nome, tipo: ehTipoConta(conta.tipo) ? ROTULO_TIPO[conta.tipo] : null, ativo: conta.ativo }} mes={mes} preferencias={preferencias}>
     <div className="space-y-4">
       <ContaFinanceiraTopo
         conta={conta} periodo={periodo} hoje={hoje}
         contas={d.contas.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, ativo: c.ativo }))}
         podeEditar={p("financeiro", "fluxoCaixa") || p("configuracoes", "gerenciar")}
+        conciliacao={resumoConc && quando ? { ultimaImportacao: quando, ultimoLancamento: diaBr(resumoConc.ultimoLancamento), valorPendente: tela?.resumo.valorPendente ?? 0 } : null}
       />
-      <div role="tablist" aria-label="Detalhe da conta" className="flex gap-6 border-b border-surface-border">
-        {/* Conciliações pendentes entra antes desta, com a Parte 7 */}
-        <span role="tab" aria-selected className="-mb-px border-b-2 border-primary-600 px-1 pb-2 text-sm font-semibold text-primary-700" data-aba-conta="movimentacoes">Movimentações</span>
-      </div>
+      <AbasLink rotulo="Detalhe da conta" active={aba} tabs={[
+        { id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes") },
+        { id: "movimentacoes", label: "Movimentações", href: hrefAba("movimentacoes") },
+      ]} />
+      {aba === "pendentes" ? (
+        <AbaPendentes
+          conta={{ id, nome: conta.nome, ativo: conta.ativo }}
+          pares={tela?.pares ?? []}
+          resumo={tela?.resumo ?? { todos: 0, recebimentos: 0, pagamentos: 0 }}
+          aviso={tela?.aviso ?? null}
+          importou={!!resumoConc}
+          hoje={hoje}
+          contas={d.contas.map((c) => ({ id: c.id, nome: c.nome, ativo: c.ativo }))}
+        />
+      ) : (
       <ExtratoView
         contaTravada={{ id }}
         linhas={linhas.map((l) => ({
@@ -75,6 +115,8 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
         contasTransferencia={d.contas.map((c) => ({ id: c.id, nome: c.nome, ativo: c.ativo, saldo: c.saldo }))}
         hoje={hoje}
       />
+      )}
     </div>
+    </JanelasConciliacao>
   );
 }

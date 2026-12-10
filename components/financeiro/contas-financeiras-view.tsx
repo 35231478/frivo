@@ -18,6 +18,8 @@ import { EditorContaFinanceira } from "@/components/cadastros/editores/editor-co
 export type ContaDaLista = ItemCadastroTela & {
   bancoNome: string; tipo: string | null; saldo: number; padrao: boolean;
   contaPagamentoId: string | null;
+  /** Parte 7: só quando a conta já teve extrato importado */
+  conciliacao?: { pendencias: number } | null;
 };
 
 export interface ContasFinanceirasViewProps {
@@ -38,8 +40,8 @@ const simples = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowe
 
 /**
  * Contas financeiras (docs/fluxo-extrato/proposta.md, Parte 6): a lista do Conta Azul, na ordem dele. Banco, Nome da
- * conta, Tipo de conta, Saldo atual (o que o Frivo já mostrava, pergunta 7), Editar e Excluir; no fim, "(Em branco)" e
- * "Saldo de todas as contas". As inativas ficam na aba ao lado (o Frivo já tinha), com Reativar.
+ * conta, Tipo de conta, Conciliações e Extrato bancário (Parte 7), Saldo atual (o que o Frivo já mostrava, pergunta 7),
+ * Editar e Excluir; no fim, "(Em branco)" e "Saldo de todas as contas". As inativas ficam na aba ao lado (o Frivo já tinha), com Reativar.
  */
 export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, podeVerDetalhe, hoje }: ContasFinanceirasViewProps) {
   const router = useRouter();
@@ -86,7 +88,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
 
   const botao = "inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink hover:bg-surface-alt transition-colors";
   const Acoes = ({ c }: { c: ContaDaLista }) => !podeEditar ? null : (
-    <div className="flex items-center justify-end gap-2">
+    <div className="flex items-center justify-end gap-2 ml-auto">
       <button type="button" className={botao} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setEditando(c); }} data-editar-conta={c.id}>Editar</button>
       {c.ativo
         ? <button type="button" className={botao} onClick={(e) => { e.preventDefault(); e.stopPropagation(); void excluir(c); }} data-excluir-conta={c.id}>Excluir</button>
@@ -98,6 +100,15 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
       <span className="truncate">{c.nome}</span>
       {c.padrao && <StatusPill tom="acento" tamanho="sm" data-padrao>Padrão</StatusPill>}
     </span>
+  );
+  /** Conciliações: as pendências do extrato importado (vazio enquanto a conta nunca importou) */
+  const Conciliacoes = ({ c }: { c: ContaDaLista }) => !c.conciliacao ? <span className={PLANILHA.apagado}>—</span> : c.conciliacao.pendencias > 0
+    ? <StatusPill tom="atencao" tamanho="sm" data-pendencias={c.conciliacao.pendencias}>{c.conciliacao.pendencias} {c.conciliacao.pendencias === 1 ? "pendência" : "pendências"}</StatusPill>
+    : <StatusPill tom="ok" tamanho="sm" data-pendencias={0}>Sem pendências</StatusPill>;
+  /** Extrato bancário: "Importar" abre o detalhe da conta já com a janela de importar */
+  const Importar = ({ c }: { c: ContaDaLista }) => !podeVerDetalhe || !c.ativo ? null : (
+    <Link href={`/financeiro/contas-financeiras/${c.id}?aba=pendentes&importar=1`} onClick={(e) => e.stopPropagation()} data-importar-extrato={c.id}
+      className="text-sm font-medium text-primary-600 hover:underline">Importar</Link>
   );
   const saldoCls = (v: number) => (v < 0 ? "text-atrasado" : "text-ink");
 
@@ -153,6 +164,8 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
               { id: "banco", titulo: "Banco", largura: 170, ordenar: "banco", obrigatoria: true },
               { id: "nome", titulo: "Nome da conta", ordenar: "nome", obrigatoria: true },
               { id: "tipo", titulo: "Tipo de conta", largura: 170 },
+              { id: "conciliacoes", titulo: "Conciliações", largura: 150 },
+              { id: "extrato", titulo: "Extrato bancário", largura: 140 },
               { id: "saldo", titulo: "Saldo atual (R$)", alinhar: "direita", largura: 150, dica: "O saldo de hoje: o saldo inicial mais o que entrou, menos o que saiu." },
               { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, largura: 180, alinhar: "direita" },
             ]}
@@ -166,13 +179,17 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
                         <span className="font-medium text-ink min-w-0"><Nome c={c} /></span>
                         <span className={cn("tabular-nums font-semibold", saldoCls(c.saldo))}>{formatarMoeda(c.saldo)}</span>
                       </div>
+                      {c.conciliacao && <div><Conciliacoes c={c} /></div>}
                     </>
                   );
                   const href = hrefDetalhe(c);
                   return (
                     <li key={c.id} data-cartao-conta={c.id} className="px-4 py-3 space-y-2">
                       {href ? <Link href={href} className="block space-y-1">{corpo}</Link> : <div className="space-y-1">{corpo}</div>}
-                      <Acoes c={c} />
+                      <div className="flex items-center justify-between gap-2">
+                        <Importar c={c} />
+                        <Acoes c={c} />
+                      </div>
                     </li>
                   );
                 })}
@@ -187,6 +204,8 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
                 banco: <span className={c.bancoNome ? "" : PLANILHA.apagado}>{c.bancoNome || "—"}</span>,
                 nome: <Nome c={c} />,
                 tipo: <span data-tipo>{tipoNaLista(c.tipo)}</span>,
+                conciliacoes: <Conciliacoes c={c} />,
+                extrato: <Importar c={c} />,
                 saldo: <span className={cn(PLANILHA.numero, saldoCls(c.saldo))} data-saldo>{valorSemMoeda(c.saldo)}</span>,
                 acoes: <Acoes c={c} />,
               },
