@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
-  Ban, Building2, ChevronDown, ChevronLeft, FileBarChart, FileText, Lock, MessageCircle, MoreHorizontal,
-  Copy, PenLine, Pencil, Receipt, Send, SlidersHorizontal,
+  Ban, Building2, ChevronDown, ChevronLeft, FileBarChart, FileDown, FileText, Lock, MoreHorizontal,
+  Copy, PenLine, Pencil, Receipt, Send, Share2, SlidersHorizontal,
   UserRound,
 } from "lucide-react";
-import { cn, LABELS_PRIORIDADE, LABELS_STATUS_OS } from "@/lib/utils";
+import { cn, formatarDataHora, LABELS_PRIORIDADE, LABELS_STATUS_OS } from "@/lib/utils";
 import { ROTULO_ESTAGIO } from "@/lib/os/status";
 import type { CentralOs } from "@/lib/os/central";
 import { estadoDoAceite } from "@/lib/os/aceite";
@@ -35,6 +35,16 @@ import { AvisoStatusManual, PainelAjusteStatus } from "@/components/os/ficha/sta
  * "Também falta". Saíram daqui: os 4 cartões de número, a barra de etapas com texto, a linha "Status automático…
  * ajustar à mão" (foi para o "Mais") e a faixa de cancelada (a frase diz). O inventário de cada botão está em
  * docs/os-redesenho/diagnostico.md.
+ *
+ * OS aberta no jeito do Field (docs/os-field/proposta.md, parte 1): o topo segue o do Field.
+ *  - Linha 1: o número, a prioridade e "Atualizado em"; à direita, Compartilhar, Exportar em PDF e Mais opções.
+ *  - Linha 2: o cliente e o local.
+ *  - Linha 3: a frase da situação, a trilha e, à direita, a próxima ação e o "Também falta" (do Frivo, confirmados
+ *    pelo Edione: docs/os-field/perguntas.md, item 1).
+ *  - Embaixo, as abas (quem monta a tela passa).
+ * O botão "Conversa e histórico" saiu: a conversa e o histórico são as abas Comentários e Histórico. Pedir a
+ * confirmação do cliente, copiar o link e colher a assinatura foram do Mais para o Compartilhar, junto com os
+ * relatórios. No celular, os três botões ficam só com o ícone.
  */
 
 /** A prioridade só aparece quando informa: Alta, Urgente, Crítico */
@@ -45,20 +55,19 @@ const PONTO: Record<TomSituacao, string> = {
   previsto: "bg-previsto", acento: "bg-acento", vivo: "bg-ok", atencao: "bg-atencao", ok: "bg-ok", atrasado: "bg-atrasado",
 };
 
-export function CabecalhoFicha({ os, central, onIr, onConversa, naoLidas = 0, onAtualizado, gerarMedicao, nfse, pedidoAceite }: {
+export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMedicao, nfse, pedidoAceite }: {
   os: any;
   central: CentralOs;
   /** Levar ao painel, a uma aba ou a um bloco da tela */
   onIr: (destino: DestinoAcao) => void;
-  onConversa: () => void;
-  /** Parte 4: as mensagens não lidas das conversas da OS (o número no botão "Conversa e histórico") */
-  naoLidas?: number;
+  /** A barra de abas da OS, embaixo do topo (presa com ele ao rolar) */
+  abas?: ReactNode;
   onAtualizado: (os: any) => void;
   /** OS de contrato concluída: gerar a medição (a página faz a chamada) */
   gerarMedicao: { pode: boolean; carregando: boolean; executar: () => void };
   /** Emitir a NFS-e (abre na aba Financeiro) */
   nfse: { pode: boolean; abrir: () => void };
-  /** O aceite do cliente (components/os/os-aceite): enviar, copiar o link e colher a assinatura ficam no botão ou no Mais */
+  /** O aceite do cliente (components/os/os-aceite): enviar, copiar o link e colher a assinatura ficam no botão ou no Compartilhar */
   pedidoAceite?: ControleAceite;
 }) {
   const { pode } = usePermissoes();
@@ -115,16 +124,18 @@ export function CabecalhoFicha({ os, central, onIr, onConversa, naoLidas = 0, on
     saldo: !!saldoAFaturar,
     fatura: !!(ultimaFatura && podeVerFatura),
     cancelar: !cancelada && pode("ordens", "excluir"),
-    // a confirmação do cliente: no botão com seta quando é a ação do momento; senão, aqui
-    aceite: !!pedidoAceite?.pedir && acao?.tipo !== "pedir-aceite",
   };
   const temMais = Object.values(itensMais).some(Boolean);
+  // Compartilhar: a confirmação do cliente (o "Link de assinatura" do Field) e os relatórios da OS
+  const aceiteNoCompartilhar = !!pedidoAceite?.pedir;
+  const atualizadoEm = os.atualizadoEm ? formatarDataHora(os.atualizadoEm) : null;
 
   return (
     <>
       <header data-cabecalho-os className="md:sticky md:-top-6 z-20 -mx-4 sm:-mx-6 -mt-4 sm:-mt-6 px-4 sm:px-6 pt-5 pb-4 bg-surface-page border-b border-surface-border">
-        {/* Linha 1: número, cliente e local; à direita, conversa e "Mais" */}
-        <div className="flex items-start justify-between gap-3 flex-wrap">
+        {/* Linha 1: número, prioridade e "Atualizado em"; à direita, Compartilhar, Exportar em PDF e Mais opções.
+            Linha 2: cliente e local */}
+        <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2 min-w-0">
             <Link href="/ordens" aria-label="Voltar para a lista de OS" className="mt-0.5 p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-white">
               <ChevronLeft className="w-5 h-5" />
@@ -135,27 +146,31 @@ export function CabecalhoFicha({ os, central, onIr, onConversa, naoLidas = 0, on
                 {PRIORIDADE_VISIVEL.has(os.prioridade) && (
                   <StatusPill tom={TOM_PRIORIDADE[os.prioridade] ?? "atencao"} data-prioridade-os={os.prioridade}>{LABELS_PRIORIDADE[os.prioridade]}</StatusPill>
                 )}
+                {atualizadoEm && <span className="hidden sm:inline text-xs text-ink-muted" data-atualizado-em>Atualizado em {atualizadoEm}</span>}
               </div>
-              <p className="text-sm text-ink mt-1 flex items-center gap-1.5 flex-wrap">
-                <Building2 className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden="true" />
-                <span className="font-semibold" data-cliente-os>{cliente}</span>
-                {local && <span className="text-ink-muted">· {local}</span>}
-              </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="secondary" onClick={onConversa} data-abrir-conversa aria-haspopup="dialog"
-              aria-label={naoLidas > 0 ? `Conversa e histórico, ${naoLidas} não lidas` : undefined}>
-              <MessageCircle className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Conversa e histórico</span><span className="sm:hidden">Conversa</span>
-              {naoLidas > 0 && (
-                <span className="min-w-[1.25rem] rounded-full bg-acento px-1.5 text-center text-[11px] font-semibold leading-5 text-white tabular-nums" data-conversa-nao-lidas={naoLidas} aria-hidden>
-                  {naoLidas > 99 ? "99+" : naoLidas}
-                </span>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0" data-acoes-topo>
+            <MenuAcoes rotulo="Compartilhar" largura="w-72" classeGatilho="btn-secondary inline-flex items-center gap-1.5 px-2.5 sm:px-4" dadosGatilho={{ "data-compartilhar-os": "" }}
+              gatilho={<><Share2 className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Compartilhar</span></>}>
+              {(fechar) => (
+                <>
+                  {aceiteNoCompartilhar && pedidoAceite && <AcoesDoAceite controle={pedidoAceite} fechar={fechar} />}
+                  {aceiteNoCompartilhar && <SeparadorMenu />}
+                  <ItemMenu icone={FileText} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "relatorios" }); }} dados={{ "data-compartilhar-relatorios": "" }}
+                    dica="versão do cliente e o link de cada atividade, na aba Anexos">
+                    Relatórios da OS
+                  </ItemMenu>
+                </>
               )}
-            </Button>
+            </MenuAcoes>
+            <a href={`/ordens/${os.id}/relatorio`} target="_blank" rel="noopener" className="btn-secondary inline-flex items-center gap-1.5 px-2.5 sm:px-4"
+              data-exportar-pdf aria-label="Exportar em PDF" title="Abre o relatório da OS para salvar em PDF ou imprimir">
+              <FileDown className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Exportar em PDF</span>
+            </a>
             {temMais && (
-              <MenuAcoes rotulo="Mais ações" largura="w-64" classeGatilho="btn-secondary inline-flex items-center gap-1.5" dadosGatilho={{ "data-mais-acoes": "" }}
-                gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> Mais</>}>
+              <MenuAcoes rotulo="Mais opções" largura="w-64" classeGatilho="btn-secondary inline-flex items-center gap-1.5 px-2.5 sm:px-4" dadosGatilho={{ "data-mais-acoes": "" }}
+                gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Mais opções</span></>}>
                 {(fechar) => (
                   <>
                     {itensMais.editar && (fechada ? (
@@ -166,14 +181,13 @@ export function CabecalhoFicha({ os, central, onIr, onConversa, naoLidas = 0, on
                     {itensMais.saldo && <ItemMenu icone={FileText} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "financeiro" }); }} dados={{ "data-mais-faturar-saldo": "" }}>Faturar o saldo</ItemMenu>}
                     {itensMais.gerarMedicao && <ItemMenu icone={FileBarChart} onClick={() => { fechar(); gerarMedicao.executar(); }} dados={{ "data-mais-gerar-medicao": "" }}>Gerar medição</ItemMenu>}
                     {itensMais.nfse && <ItemMenu icone={Send} onClick={() => { fechar(); nfse.abrir(); }} dados={{ "data-acao": "emitir-nfse-os" }}>Emitir NFS-e</ItemMenu>}
-                    {itensMais.aceite && pedidoAceite && <AcoesDoAceite controle={pedidoAceite} fechar={fechar} />}
                     {itensMais.fatura && (
                       <Link href={`/financeiro/faturas/${ultimaFatura.id}`} role="menuitem" data-abrir-fatura={ultimaFatura.id}
                         className="flex items-center gap-2 px-3 py-2 text-sm text-ink hover:bg-surface-page">
                         <Receipt className="w-4 h-4 text-ink-muted" aria-hidden /> Ver a fatura
                       </Link>
                     )}
-                    {(itensMais.ajustar || itensMais.cancelar) && (itensMais.editar || itensMais.saldo || itensMais.gerarMedicao || itensMais.nfse || itensMais.aceite || itensMais.fatura) && <SeparadorMenu />}
+                    {(itensMais.ajustar || itensMais.cancelar) && (itensMais.editar || itensMais.saldo || itensMais.gerarMedicao || itensMais.nfse || itensMais.fatura) && <SeparadorMenu />}
                     {itensMais.ajustar && (
                       <ItemMenu icone={SlidersHorizontal} onClick={() => { fechar(); setAjustando(true); }} dados={{ "data-ajustar-status": "" }}
                         dica={status.manual ? "em ajuste manual" : `automático: ${ROTULO_ESTAGIO[status.automatico]}`}>
@@ -187,8 +201,14 @@ export function CabecalhoFicha({ os, central, onIr, onConversa, naoLidas = 0, on
             )}
           </div>
         </div>
+        {/* Linha 2: o cliente e o local, na largura toda (no celular os botões da linha 1 não apertam) */}
+        <p className="text-sm text-ink mt-1 sm:pl-10 flex items-center gap-1.5 flex-wrap">
+          <Building2 className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden="true" />
+          <span className="font-semibold" data-cliente-os>{cliente}</span>
+          {local && <span className="text-ink-muted">· {local}</span>}
+        </p>
 
-        {/* Linha 2: a situação numa frase e a trilha mínima; à direita, a próxima ação e o "Também falta" */}
+        {/* Linha 3: a situação numa frase e a trilha mínima; à direita, a próxima ação e o "Também falta" */}
         <div className="mt-3 sm:pl-10 flex items-start justify-between gap-x-4 gap-y-3 flex-wrap">
           <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap min-w-0">
             <p className="flex items-center gap-2 flex-wrap text-[15px] text-ink" data-frase-situacao data-status-os={status.exibido} data-tom={situacao.tom}
@@ -228,6 +248,8 @@ export function CabecalhoFicha({ os, central, onIr, onConversa, naoLidas = 0, on
 
         {/* Um envio da confirmação do cliente que falhou: o motivo fica perto do botão */}
         {pedidoAceite?.erro && <p role="alert" className="mt-2 sm:pl-10 text-sm text-atrasado-texto break-all" data-erro-aceite-os>{pedidoAceite.erro}</p>}
+
+        {abas && <div className="mt-3 -mb-4">{abas}</div>}
       </header>
 
       <div data-cabecalho-os-andamento className="space-y-3 empty:hidden">
@@ -320,13 +342,9 @@ function AcoesDoAceite({ controle, fechar }: { controle: ControleAceite; fechar:
   );
 }
 
-/** "Também falta (n)": as outras pendências, um clique de distância */
-/** Cada pendência leva ao seu lugar na ficha (lib/os/abas): o atendimento, uma seção ou um bloco */
-function destinoDoTambemFalta(p: { chave: string; aba: string }): DestinoAcao {
-  const d = destinoDaPendencia(p);
-  if (d.tipo === "painel" || d.tipo === "bloco") return d;
-  return { tipo: "aba", aba: d.tipo === "secao" ? d.secao : "resumo" };
-}
+/** "Também falta (n)": as outras pendências, um clique de distância. Cada uma leva ao seu lugar (lib/os/abas): uma aba,
+ *  o atendimento, "Prazos e etapas" ou um bloco do atendimento */
+const destinoDoTambemFalta = (p: { chave: string; aba: string }): DestinoAcao => destinoDaPendencia(p);
 
 function TambemFalta({ itens, onIr, pedidoAceite }: { itens: { chave: string; texto: string; aba: string; nivel: string }[]; onIr: (p: { chave: string; aba: string }) => void; pedidoAceite?: ControleAceite }) {
   const [aberto, setAberto] = useState(false);

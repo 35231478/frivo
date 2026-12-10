@@ -89,6 +89,8 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
       { id: "fE2", empresaId: "e2", nome: "Fornecedor da outra" },
     ] });
     await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "Carlos Dias", cpf: "1", telefone: "1" } });
+    // Pergunta 7: pagamento só com conta bancária; as contas a pagar daqui saem desta
+    await prisma.contaBancaria.create({ data: { id: "cbE1", empresaId: "e1", nome: "Inter PJ" } });
   }, 240_000);
 
   afterAll(async () => {
@@ -213,7 +215,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
   it("conta JÁ PAGA nunca muda, em nenhum escopo — e o pagamento continua lá", async () => {
     const regra = await criar({ fimAno: 2027, fimMes: 1 });
     const paga = await prisma.contaPagar.findFirst({ where: { recorrenciaId: regra.id, refMes: 11 } });
-    expect((await chamar(R.pagamentos, "POST", { id: paga.id }, { valor: 2500, dataPagamento: "2026-11-10" })).status).toBe(201);
+    expect((await chamar(R.pagamentos, "POST", { id: paga.id }, { valor: 2500, dataPagamento: "2026-11-10", contaBancariaId: "cbE1" })).status).toBe(201);
     expect((await prisma.contaPagar.findUnique({ where: { id: paga.id } })).status).toBe("PAGO_TOTAL");
 
     // editar a própria conta paga com escopo é recusado
@@ -259,7 +261,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
   it("encerrar (o que 'excluir' faz) para de vez, não apaga nada e não deixa conta fantasma", async () => {
     const regra = await criar({ fimAno: 2027, fimMes: 1 });
     const paga = await prisma.contaPagar.findFirst({ where: { recorrenciaId: regra.id, refMes: 11 } });
-    await chamar(R.pagamentos, "POST", { id: paga.id }, { valor: 2500, dataPagamento: "2026-11-10" });
+    await chamar(R.pagamentos, "POST", { id: paga.id }, { valor: 2500, dataPagamento: "2026-11-10", contaBancariaId: "cbE1" });
 
     const r = await chamar(R.regra, "DELETE", { id: regra.id }, undefined, "?motivo=Mudamos de galpão");
     expect(r.status).toBe(200);

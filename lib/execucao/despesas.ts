@@ -11,8 +11,10 @@ import type { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { escopoDaSessao } from "@/lib/tecnico/escopo";
 import { prisma } from "@/lib/prisma";
-import { TIPOS_IMAGEM } from "@/lib/anexos";
-import { validarDataUrl } from "@/lib/anexos-server";
+import { identificarTipo, TIPOS_IMAGEM } from "@/lib/anexos";
+import { decodificarDataUrl, validarDataUrl } from "@/lib/anexos-server";
+import { apagarNuncaReferenciado, camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
+import { sha256Hex } from "@/lib/arquivos/chave";
 import { chaveDiaBR, chaveHojeBR, diaCivilDeChave, chaveDiaCivil, horaBR, periodoDiaCivil } from "@/lib/fuso";
 import { ligarAoReembolso, configDaEmpresa, type ReembolsoDaAprovacao } from "@/lib/reembolso/servidor";
 import { MSG_EXIGE_FOTO, MSG_EXIGE_OS, textoPrevisao, type QuandoTipo } from "@/lib/reembolso/config";
@@ -30,6 +32,24 @@ import {
 type Resultado<T> = { ok: true; status: number; dados: T } | { ok: false; status: number; erro: string };
 const erro = (status: number, mensagem: string): Resultado<never> => ({ ok: false, status, erro: mensagem });
 const TAMANHO_MAX_CUPOM = 5 * 1024 * 1024;
+
+/**
+ * Fotos fora do banco (b): a foto NOVA do cupom vai para o armazenamento de arquivos e o banco guarda só a chave; sem
+ * armazenamento (ou se ele falhar agora), fica no banco como antes, marcada para migrar. Quem chama já validou a foto.
+ */
+async function guardarCupom(empresaId: string, dataUrl: string) {
+  const bytes = decodificarDataUrl(dataUrl) ?? new Uint8Array();
+  const g = await guardar(empresaId, "despesa-cupom", bytes, identificarTipo(bytes) ?? "image/jpeg");
+  return { guardado: g.ok ? g : null, campos: camposDoArquivo(g, dataUrl) };
+}
+
+/** A foto da correção é outra? No armazenamento, compara o sha256 dos bytes; no banco, o texto (como antes). */
+async function cupomTrocou(despesaId: string, nova: string): Promise<boolean> {
+  const atual = await prisma.despesaCampoFoto.findUnique({ where: { despesaId }, select: { conteudo: true, chaveArquivo: true, sha256: true } });
+  if (!atual) return true;
+  if (atual.chaveArquivo) return sha256Hex(decodificarDataUrl(nova) ?? new Uint8Array()) !== atual.sha256;
+  return nova !== atual.conteudo;
+}
 
 /** O colaborador de quem lança: o da sessão; ligado depois do login, pelo e-mail. */
 async function colaboradorDoAtor(ator: Ator): Promise<string | null> {
@@ -78,17 +98,19 @@ export async function lancarDespesa(
   const lancadaEm = horarioDoToque(relogio.em, Date.now(), relogio.agoraAparelho).registradoEm;
   const pos = await prisma.tecnicoPosicao.findFirst({ where: { tecnicoId, empresaId: ator.empresaId }, select: { latitude: true, longitude: true, registradoEm: true } }).catch(() => null);
   const posicao = pos && Math.abs(pos.registradoEm.getTime() - lancadaEm.getTime()) <= POSICAO_JANELA_MS ? { posicaoLat: pos.latitude, posicaoLng: pos.longitude, posicaoEm: pos.registradoEm } : {};
+  const cupom = d.foto ? await guardarCupom(ator.empresaId, d.foto) : null;
   try {
-    const criada = await prisma.despesaCampo.create({
+    // Se a linha não for criada (ex.: reenvio da fila em paralelo), a foto recém-enviada é apagada do armazenamento
+    const criada = await criarComArquivo([cupom?.guardado], () => prisma.despesaCampo.create({
       data: {
         empresaId: ator.empresaId, tecnicoId, usuarioId: ator.usuarioId,
         ordemServicoId: ctx?.atividade.ordemServico.id ?? null, atividadeId: ctx?.atividade.id ?? null,
         categoria: d.categoria, valor: d.valor, data: diaCivilDeChave(d.data)!, pagamento: d.pagamento,
         descricao: (d.descricao ?? "").trim() || null, clientId: d.clientId, lancadaEm, ...posicao,
-        ...(d.foto && { foto: { create: { conteudo: d.foto } } }),
+        ...(cupom && { foto: { create: cupom.campos } }),
       },
       select: { id: true },
-    });
+    }));
     // Push "Despesa para aprovar": o escritório que aprova (Financeiro › Fluxo de caixa), menos quem lançou
     agendarPush(() => notificarDespesa({
       empresaId: ator.empresaId, despesaId: criada.id, situacao: "ENVIADA", autorUsuarioId: ator.usuarioId,
@@ -144,20 +166,28 @@ export async function editarDespesa(ator: Ator, d: EdicaoDespesa, hoje: string =
     if (!v.ok) return erro(400, v.erro);
   }
   const depois = { categoria: d.categoria, valor: d.valor, data: d.data, pagamento: d.pagamento, descricao: (d.descricao ?? "").trim() || null };
-  const fotoAtual = d.foto ? (await prisma.despesaCampoFoto.findUnique({ where: { despesaId: atual.id }, select: { conteudo: true } }))?.conteudo ?? null : null;
-  const mudancas = mudancasDaDespesa(comparavel(atual), depois, !!d.foto && d.foto !== fotoAtual);
+  const trocouFoto = !!d.foto && (await cupomTrocou(atual.id, d.foto));
+  const mudancas = mudancasDaDespesa(comparavel(atual), depois, trocouFoto);
   if (!mudancas.length) return { ok: true, status: 200, dados: { id: atual.id, mudou: false } };
-  return prisma.$transaction(async (tx) => {
+  const cupom = trocouFoto ? await guardarCupom(ator.empresaId, d.foto!) : null;
+  const r = await criarComArquivo([cupom?.guardado], () => prisma.$transaction(async (tx) => {
     const { count } = await tx.despesaCampo.updateMany({
       where: { id: atual.id, empresaId: ator.empresaId, status: "PENDENTE" },
       data: { categoria: depois.categoria, valor: depois.valor, data: diaCivilDeChave(depois.data)!, pagamento: depois.pagamento, descricao: depois.descricao },
     });
     if (!count) return erro(409, MSG_DESPESA_DECIDIDA_CORRIGIR);
-    if (d.foto && d.foto !== fotoAtual) await tx.despesaCampoFoto.upsert({ where: { despesaId: atual.id }, create: { despesaId: atual.id, conteudo: d.foto }, update: { conteudo: d.foto } });
+    if (cupom) await gravarCupom(tx, atual.id, cupom.campos);
     await tx.despesaCampoHistorico.create({ data: { empresaId: ator.empresaId, despesaId: atual.id, clientId: d.clientId, tecnicoId, usuarioId: ator.usuarioId, acao: "EDITADA", detalhes: mudancas.join(" · ") } });
     return { ok: true as const, status: 200, dados: { id: atual.id, mudou: true } };
-  });
+  }));
+  // Recusada pela trava (já decidida): a foto recém-enviada não ficou em linha nenhuma
+  if (!r.ok && cupom?.guardado) await apagarNuncaReferenciado(cupom.guardado.chave);
+  return r;
 }
+
+/** Troca a foto do cupom (a antiga, se estava no armazenamento, fica lá: o que já foi referenciado não se apaga) */
+const gravarCupom = (tx: Prisma.TransactionClient, despesaId: string, campos: Awaited<ReturnType<typeof guardarCupom>>["campos"]) =>
+  tx.despesaCampoFoto.upsert({ where: { despesaId }, create: { despesaId, ...campos }, update: campos, select: { despesaId: true } });
 
 /**
  * P-23 (varredura g4-23) — CORRIGIR E REENVIAR a despesa que o escritório recusou: os mesmos campos da correção (a foto
@@ -191,13 +221,14 @@ export async function reenviarDespesa(ator: Ator, d: EdicaoDespesa, hoje: string
     if (!v.ok) return erro(400, v.erro);
   }
   const depois = { categoria: d.categoria, valor: d.valor, data: d.data, pagamento: d.pagamento, descricao: (d.descricao ?? "").trim() || null };
-  const fotoAtual = d.foto ? (await prisma.despesaCampoFoto.findUnique({ where: { despesaId: atual.id }, select: { conteudo: true } }))?.conteudo ?? null : null;
-  const mudancas = mudancasDaDespesa(comparavel(atual), depois, !!d.foto && d.foto !== fotoAtual);
+  const trocouFoto = !!d.foto && (await cupomTrocou(atual.id, d.foto));
+  const mudancas = mudancasDaDespesa(comparavel(atual), depois, trocouFoto);
   if (!mudancas.length) return erro(422, MSG_REENVIO_SEM_MUDANCA);
   const quem = atual.decididoPorId ? await prisma.usuario.findFirst({ where: { id: atual.decididoPorId, empresaId: ator.empresaId }, select: { nome: true } }) : null;
   const em = atual.decididoEm ? `${chaveDiaBR(atual.decididoEm).split("-").reverse().join("/")} ${horaBR(atual.decididoEm)}` : null;
   const detalhes = detalhesDoReenvio({ motivo: atual.motivoRecusa, por: quem?.nome ?? null, em }, mudancas);
-  return prisma.$transaction(async (tx) => {
+  const cupom = trocouFoto ? await guardarCupom(ator.empresaId, d.foto!) : null;
+  const r = await criarComArquivo([cupom?.guardado], () => prisma.$transaction(async (tx) => {
     // A trava é a linha RECUSADA: dois reenvios ao mesmo tempo, só o primeiro passa
     const { count } = await tx.despesaCampo.updateMany({
       where: { id: atual.id, empresaId: ator.empresaId, status: "RECUSADA" },
@@ -207,10 +238,12 @@ export async function reenviarDespesa(ator: Ator, d: EdicaoDespesa, hoje: string
       },
     });
     if (!count) return erro(409, MSG_REENVIO_SO_RECUSADA);
-    if (d.foto && d.foto !== fotoAtual) await tx.despesaCampoFoto.upsert({ where: { despesaId: atual.id }, create: { despesaId: atual.id, conteudo: d.foto }, update: { conteudo: d.foto } });
+    if (cupom) await gravarCupom(tx, atual.id, cupom.campos);
     await tx.despesaCampoHistorico.create({ data: { empresaId: ator.empresaId, despesaId: atual.id, clientId: d.clientId, tecnicoId, usuarioId: ator.usuarioId, acao: "EDITADA", detalhes } });
     return { ok: true as const, status: 200, dados: { id: atual.id, mudou: true } };
-  });
+  }));
+  if (!r.ok && cupom?.guardado) await apagarNuncaReferenciado(cupom.guardado.chave);
+  return r;
 }
 
 /** Exclui a despesa (a do colaborador, ainda não decidida). Reenviada: ok. A trilha guarda o que ela era. */
@@ -258,12 +291,15 @@ export async function despesasDoColaborador(ator: Ator): Promise<DespesaTela[] |
   return l.map((d) => paraTela(d, cfg.quando));
 }
 
-/** A foto do cupom: o escritório (qualquer despesa da empresa) ou o próprio colaborador. */
-export async function fotoDaDespesa(empresaId: string, id: string, op: { ator?: Ator } = {}): Promise<string | null> {
-  const d = await prisma.despesaCampo.findFirst({ where: { id, empresaId }, select: { tecnicoId: true, foto: { select: { conteudo: true } } } });
+/**
+ * A foto do cupom: o escritório (qualquer despesa da empresa) ou o próprio colaborador. Fotos fora do banco (b): a linha
+ * diz onde ela mora (no banco ou no armazenamento); quem serve usa `respostaDoArquivo`.
+ */
+export async function fotoDaDespesa(empresaId: string, id: string, op: { ator?: Ator } = {}): Promise<LinhaArquivo | null> {
+  const d = await prisma.despesaCampo.findFirst({ where: { id, empresaId }, select: { tecnicoId: true, foto: { select: { conteudo: true, chaveArquivo: true } } } });
   if (!d) return null;
   if (op.ator && d.tecnicoId !== (await colaboradorDoAtor(op.ator))) return null;
-  return d.foto?.conteudo ?? null;
+  return d.foto && (d.foto.conteudo || d.foto.chaveArquivo) ? d.foto : null;
 }
 
 /* ───────── escritório ───────── */

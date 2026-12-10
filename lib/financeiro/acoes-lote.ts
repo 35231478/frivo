@@ -9,6 +9,7 @@
  */
 import { motivoNaoCancelar, motivoNaoReceber, travasDaConta, type ContaGestao } from "@/lib/financeiro/conta-receber-gestao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { CONTA_OBRIGATORIA, SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obrigatoria";
 
 export const ACOES_LOTE = ["baixar", "vencimento", "cancelar"] as const;
 export type AcaoLote = (typeof ACOES_LOTE)[number];
@@ -50,7 +51,11 @@ export function motivoLoteReceber(acao: AcaoLote, c: ContaReceberLote, params?: 
 }
 
 /* ───────── Contas a Pagar (a ação individual não tem travas além do status) ───────── */
-export interface ContaPagarLote { status: string; valorPago: unknown; saldoRestante: unknown; dataVencimento?: Date | string | null }
+export interface ContaPagarLote {
+  status: string; valorPago: unknown; saldoRestante: unknown; dataVencimento?: Date | string | null;
+  /** A conta de pagamento da conta: no lote com "A de cada conta", é de onde o pagamento sai */
+  contaBancariaId?: string | null;
+}
 
 export function motivoNaoPagarPagar(c: ContaPagarLote): string | null {
   if (c.status === "CANCELADO") return "Conta cancelada não recebe baixa.";
@@ -70,8 +75,14 @@ export function motivoNaoCancelarPagar(c: ContaPagarLote): string | null {
   if (Number(c.valorPago) > 0) return "Já tem pagamento lançado: cancele pela tela da conta, conferindo o histórico.";
   return null;
 }
-export function motivoLotePagar(acao: AcaoLote, c: ContaPagarLote, params?: ParamsVencimento): string | null {
-  if (acao === "baixar") return motivoNaoPagarPagar(c);
+/**
+ * `contaDoLote`: a conta escolhida no lote para todas (vazia = a de cada conta). Conta obrigatória (pergunta 7): sem
+ * nenhuma das duas, a conta fica de fora, com o motivo.
+ */
+export function motivoLotePagar(acao: AcaoLote, c: ContaPagarLote, params?: ParamsVencimento, contaDoLote?: string | null): string | null {
+  if (acao === "baixar") {
+    return motivoNaoPagarPagar(c) ?? (CONTA_OBRIGATORIA.pagar && !contaDoLote && !c.contaBancariaId ? SEM_CONTA_NO_LOTE.pagar : null);
+  }
   if (acao === "cancelar") return motivoNaoCancelarPagar(c);
   return motivoNaoMudarVencimentoPagar(c, params);
 }
@@ -102,8 +113,8 @@ export function resumoLote(itens: { id: string; numero: string; motivo: string |
 
 export const resumoReceber = (acao: AcaoLote, contas: (ContaReceberLote & { id: string; numero: string })[], params?: ParamsVencimento) =>
   resumoLote(contas.map((c) => ({ id: c.id, numero: c.numero, motivo: motivoLoteReceber(acao, c, params), saldo: saldoDaConta(c) })));
-export const resumoPagar = (acao: AcaoLote, contas: (ContaPagarLote & { id: string; numero: string })[], params?: ParamsVencimento) =>
-  resumoLote(contas.map((c) => ({ id: c.id, numero: c.numero, motivo: motivoLotePagar(acao, c, params), saldo: Number(c.saldoRestante) })));
+export const resumoPagar = (acao: AcaoLote, contas: (ContaPagarLote & { id: string; numero: string })[], params?: ParamsVencimento, contaDoLote?: string | null) =>
+  resumoLote(contas.map((c) => ({ id: c.id, numero: c.numero, motivo: motivoLotePagar(acao, c, params, contaDoLote), saldo: Number(c.saldoRestante) })));
 
 /* ───────── Vencimento novo ───────── */
 const dois = (n: number) => String(n).padStart(2, "0");

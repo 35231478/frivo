@@ -49,7 +49,8 @@ describe.skipIf(!URL)("SQL de produção: despesas de campo (PostgreSQL real)", 
   it("as duas tabelas e as duas colunas são IDÊNTICAS às do Prisma: colunas, tipos, padrões, índices e chaves", () => {
     // O que um SQL POSTERIOR acrescenta a despesas_campo fica fora daqui (é testado no teste dele):
     // REEMBOLSO (2027-03-05) — sql-reembolso.test.ts
-    const DEPOIS = /reembolso_conta_id|lancada_em|posicao_(lat|lng|em)|antecipada_em|antecipada_por_id|antecipacao_motivo/;
+    // Fotos fora do banco (2027-05-19, despesas_campo_fotos) — conferido por scripts/checar-sql-schema.sh
+    const DEPOIS = /reembolso_conta_id|lancada_em|posicao_(lat|lng|em)|antecipada_em|antecipada_por_id|antecipacao_motivo|chave_arquivo|sha256|arquivo_pendente/;
     const semDepois = (x: string) => x.split("\n").filter((l) => !DEPOIS.test(l)).join("\n");
     for (const t of TABELAS) {
       expect(colunas(SCHEMA, t), t).toBe(semDepois(colunas(PRISMA, t)));

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { estagioAutomatico, estagioDoStatus, resumoStatus, statusCorresponde, statusDoEstagio } from "@/lib/os/status";
 import { chaveDiaCivil, formatarDiaCivil, prazoVencido, situacaoPrazo, textoPrazo } from "@/lib/os/prazos";
 import { centralDaOs, situacaoPagamento, type OsCentralEntrada } from "@/lib/os/central";
-import { ABAS_GAVETA, SECOES_OS, destinoDoLink, gavetaDaAncora, linkDaGaveta } from "@/lib/os/abas";
+import { destinoDoLink } from "@/lib/os/abas";
 
 const at = (status: string, extra: Record<string, unknown> = {}) =>
   ({ id: `a${Math.random()}`, titulo: "Preventiva", status, dataAgendada: null, prazo: null, tecnico: { nome: "João" }, equipamentos: [], ...extra });
@@ -173,20 +173,9 @@ describe("central da OS (números-chave, pagamento, o que falta)", () => {
   });
 });
 
-describe("seções da ficha (eram as abas da central)", () => {
-  it("são 5 seções; os links antigos (?aba=prazos, formularios, orcamentos…) abrem a seção que as absorveu", () => {
-    expect(SECOES_OS).toEqual(["comercial", "materiais", "financeiro", "relatorios", "prazos"]);
-    // resumo e geral: o topo da OS; atividades e formulários: o atendimento (lib/os/abas)
-    expect([undefined, "resumo", "geral", "historico", "prazos", "formularios", "atividades", "orcamentos", "orcamento", "compras", "anexos", "financeiro", "xyz"].map((a) => destinoDoLink(a).secao))
-      .toEqual([null, null, null, null, "prazos", null, null, "comercial", "comercial", "materiais", "relatorios", "financeiro", null]);
-  });
-
-  it("parte 4: ?aba=historico e ?aba=conversa (e o #conversa-os do aviso no celular) abrem a gaveta na aba certa", () => {
-    expect(["historico", "conversa", "tecnico", "equipes", "prazos", "resumo", undefined].map((a) => destinoDoLink(a).gaveta))
-      .toEqual(["historico", "tecnico", "tecnico", "equipes", null, null, null]);
-    expect(["#conversa-os", "#comentarios", "conversa-os", "", null, "#outra"].map(gavetaDaAncora)).toEqual(["equipes", "tecnico", "equipes", null, null, null]);
-    // o link que a tela grava com a gaveta aberta volta para a mesma aba
-    for (const g of ABAS_GAVETA) expect(destinoDoLink(new URLSearchParams(linkDaGaveta(g)).get("aba")).gaveta).toBe(g);
-    expect(linkDaGaveta(null)).toBe("");
+describe("as abas da OS (eram as seções e, antes, as abas da central)", () => {
+  it("os links antigos (?aba=prazos, formularios, orcamentos…) abrem a aba que as absorveu (os casos em os-ficha-secoes.test)", () => {
+    expect([undefined, "resumo", "geral", "historico", "prazos", "formularios", "atividades", "orcamentos", "orcamento", "compras", "anexos", "financeiro", "conversa", "xyz"].map((a) => destinoDoLink(a).aba))
+      .toEqual(["geral", "geral", "geral", "historico", "geral", "geral", "geral", "orcamentos", "orcamentos", "movimentacoes", "anexos", "cobranca", "comentarios", "geral"]);
   });
 });

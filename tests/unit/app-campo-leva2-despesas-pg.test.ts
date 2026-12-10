@@ -344,6 +344,50 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       expect(lista.find((x: any) => x.id === d.id).correcoes).toEqual([{ em: expect.any(String), detalhes: "Valor: R$ 187,40 → R$ 178,90 · Descrição: “Posto” → “Posto Shell”" }]);
     });
 
+    it("fotos fora do banco (b): com armazenamento, a foto NOVA do cupom vai para ele; a correção com a mesma foto não troca; com outra, troca", async () => {
+      const { definirArmazenamento } = await import("@/lib/arquivos/armazenamento");
+      const { armazenamentoEmMemoria } = await import("@/lib/arquivos/memoria");
+      const mem = armazenamentoEmMemoria();
+      definirArmazenamento(mem);
+      const bytes = (u: string) => Buffer.from(u.split(",")[1], "base64");
+      try {
+        comoTecnico();
+        expect((await sync([despesa("sem-os", "e7s")]))[0]).toMatchObject({ ok: true });
+        const f = (await prisma.despesaCampo.findFirst({ where: { clientId: "e7s" }, include: { foto: true } })).foto;
+        expect([f.conteudo, f.arquivoPendente]).toEqual(["", false]);
+        expect(f.chaveArquivo).toMatch(/^e1\/despesa-cupom\//);
+        expect(Buffer.from(mem.arquivos.get(f.chaveArquivo)!.bytes).equals(bytes(FOTO))).toBe(true);
+        // o técnico e o escritório veem a mesma imagem
+        const id = await idDe("e7s");
+        expect((await chamar("tecnico/despesas/[id]/foto", "GET", { id })).tipo).toBe("image/png");
+        comoEscritorio();
+        expect((await chamar("despesas-campo/[id]/foto", "GET", { id })).tipo).toBe("image/png");
+        // corrigir mandando a MESMA foto (o app reenvia a que tem): nada muda, nada novo no armazenamento
+        comoTecnico();
+        const antes = mem.arquivos.size;
+        expect((await sync([editar("e7s", { foto: FOTO })]))[0]).toMatchObject({ ok: true, dados: { mudou: false } });
+        expect(mem.arquivos.size).toBe(antes);
+        // outra foto: troca (chave nova), e a trilha diz
+        const NOVA = FOTO.replace("ggg==", "ggA==");
+        expect((await sync([editar("e7s", { foto: NOVA })]))[0]).toMatchObject({ ok: true, dados: { mudou: true } });
+        const g = (await prisma.despesaCampo.findFirst({ where: { clientId: "e7s" }, include: { foto: true } })).foto;
+        expect(g.chaveArquivo).not.toBe(f.chaveArquivo);
+        expect(Buffer.from(mem.arquivos.get(g.chaveArquivo)!.bytes).equals(bytes(NOVA))).toBe(true);
+        expect((await trilha("e7s"))[0][1]).toBe("Foto do cupom trocada");
+        // linha adulterada com chave de outra empresa: nunca é servida
+        await prisma.despesaCampoFoto.update({ where: { despesaId: id }, data: { chaveArquivo: g.chaveArquivo.replace(/^e1\//, "e2/") }, select: { despesaId: true } });
+        comoEscritorio();
+        expect((await chamar("despesas-campo/[id]/foto", "GET", { id })).status).toBe(404);
+      } finally {
+        definirArmazenamento(undefined);
+      }
+      // sem armazenamento: fica no banco, marcada para migrar
+      comoTecnico();
+      await sync([despesa("sem-os", "e7t")]);
+      const b = (await prisma.despesaCampo.findFirst({ where: { clientId: "e7t" }, include: { foto: true } })).foto;
+      expect([b.conteudo, b.chaveArquivo, b.arquivoPendente]).toEqual([FOTO, null, true]);
+    });
+
     it("as regras: só a sua; a decidida não muda (aprovada ou recusada); o dia novo também precisa valer; Outros pede a descrição", async () => {
       comoTecnico();
       await sync([despesa("sem-os", "e7c"), despesa("sem-os", "e7d")]);

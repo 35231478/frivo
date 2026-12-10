@@ -264,11 +264,14 @@ describe("Contas a Pagar", () => {
     expect(txt($("[data-barra-contagem]"))).toBe("5 contas · falta R$ 1.850,50");
     await abrirAcao("baixar");
     expect(txt($('[role="dialog"] h3'))).toBe("Dar como pago — 5 contas");
-    expect(txt($("[data-resumo-lote] > p"))).toBe("3 serão baixadas (R$ 1.850,50), 2 ignoradas (1 já foi paga · 1 cancelada não recebe baixa)");
+    // Pergunta 7: "A de cada conta" e as contas sem conta de pagamento ficam de fora até escolher a conta no lote
+    expect(txt($("[data-resumo-lote] > p"))).toBe("0 serão baixadas, 5 ignoradas (3 sem conta de pagamento: escolha a conta no lote · 1 já foi paga · 1 cancelada não recebe baixa)");
+    expect($("[data-confirmar-lote]")!.hasAttribute("disabled")).toBe(true);
     expect($("[data-banco-lote]")).toBeNull(); // o banco em texto saiu: a conta vem do cadastro de Contas bancárias
     expect(txt($('[data-form-lote]'))).toContain("Conta de pagamento");
     await escolher($("[data-forma-lote]"), "TRANSFERENCIA");
     await escolher($('[name="contaBancariaId"]'), "cb1");
+    expect(txt($("[data-resumo-lote] > p"))).toBe("3 serão baixadas (R$ 1.850,50), 2 ignoradas (1 já foi paga · 1 cancelada não recebe baixa)");
     await clicar($("[data-confirmar-lote]"));
     expect(posts()[0].url).toBe("/api/contas-pagar/lote");
     expect(posts()[0].corpo).toEqual({ acao: "baixar", ids: ["cp1", "cp2", "cp3", "cp4", "cp5"], data: "2026-11-15", formaPagamento: "TRANSFERENCIA", contaBancariaId: "cb1" });

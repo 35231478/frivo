@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { Dica } from "@/components/ui/dica";
-import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
+import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
 import {
   ACOES_LOTE, ROTULOS, motivoPedidoInvalido, resumoPagar, resumoReceber,
   type AcaoLote, type ContaPagarLote, type ContaReceberLote, type ParamsVencimento, type TipoLista,
@@ -92,9 +92,9 @@ function ExecucaoLote({ lista, acao, onFechar }: { lista: Lista; acao: AcaoLote;
   const invalido = motivoPedidoInvalido(acao, pedido);
   // O resumo segue as mesmas regras do servidor; recalcula com o modo do vencimento (sem data + "empurrar" = ignorada)
   const resumo = useMemo(
-    () => (lista.tipo === "receber" ? resumoReceber(acao, lista.contas, vencimento) : resumoPagar(acao, lista.contas, vencimento)),
+    () => (lista.tipo === "receber" ? resumoReceber(acao, lista.contas, vencimento) : resumoPagar(acao, lista.contas, vencimento, contaBancariaId || null)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lista, acao, modo, dias, novaData],
+    [lista, acao, modo, dias, novaData, contaBancariaId],
   );
   const nE = resumo.elegiveis.length, nI = resumo.ignoradas.length;
   const verbo = (k: number) => (k === 1 ? rot.feito[0] : rot.feito[1]);
@@ -172,10 +172,11 @@ function ExecucaoLote({ lista, acao, onFechar }: { lista: Lista; acao: AcaoLote;
               </Select>
             </FormField>
           </FormGrid>
-          {/* Pagar: sem escolha, cada pagamento sai da conta de pagamento da sua conta */}
-          <FormField label={tipo === "receber" ? "Conta bancária" : "Conta de pagamento"}>
-            <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio={tipo === "receber" ? "Não informada" : "A de cada conta"} onChange={setContaBancariaId} nome="contaBancariaId" semCriar />
-          </FormField>
+          {/* Pagar: sem escolha, cada pagamento sai da conta de pagamento da sua conta; a que não tem fica de fora */}
+          <CampoContaBancaria
+            lado={tipo} valor={contaBancariaId} onChange={setContaBancariaId}
+            {...(tipo === "receber" ? { rotulo: "Conta bancária", vazio: "Não informada" } : { vazio: "A de cada conta" })}
+          />
         </>
       )}
 

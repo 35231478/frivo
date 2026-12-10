@@ -194,6 +194,16 @@ export function diarioParaCliente(dias: readonly DiaDiario[], op: { anotacoes: b
   return out;
 }
 
+/**
+ * A miniatura de uma foto do diário (a tela mostra 64 a 80 px): a rota da foto do diário (do escritório ou do link do
+ * cliente) recebe `tam=mini` e devolve a foto reduzida, sem mandar a inteira. Outro endereço (a imagem anexada à OS,
+ * que não tem miniatura): o mesmo, guardado pelo navegador.
+ */
+export function miniaturaFotoDiario(src: string): string {
+  if (!/\/diario\/foto\//.test(src)) return src;
+  return `${src}${src.includes("?") ? "&" : "?"}tam=mini`;
+}
+
 /** A foto do diário pelo link do cliente: o token do relatório (r) ou da medição (m) e as opções assinadas (o) */
 export function caminhoFotoClienteDiario(fotoId: string, ref: { relatorio: string } | { medicao: string }, o: string) {
   const q = new URLSearchParams("relatorio" in ref ? { r: ref.relatorio } : { m: ref.medicao });
