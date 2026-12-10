@@ -54,15 +54,23 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
     db.contaPagar.findMany({
       where: {
         empresaId, status: { not: "CANCELADO" },
-        OR: [
-          { refAno: { not: null, ...anos }, refMes: { not: null } },
-          // A faixa é um OR: sem mês de referência vai num AND com ela
-          { AND: [{ OR: [{ refAno: null }, { refMes: null }] }, faixa("dataVencimento")] },
-          { AND: [{ OR: [{ refAno: null }, { refMes: null }] }, { dataVencimento: null }, faixa("criadoEm")] },
+        // O parcelado entra pela 1ª parcela (o lançamento); as outras não (lib/financeiro/competencia.ts)
+        AND: [
+          { OR: [{ lancamentoId: null }, { parcelaNumero: 1 }] },
+          {
+            OR: [
+              // A faixa é um OR: cada degrau da data vai num AND com ela
+              faixa("dataCompetencia"),
+              { AND: [{ dataCompetencia: null }, { refAno: { not: null, ...anos }, refMes: { not: null } }] },
+              { AND: [{ dataCompetencia: null }, { OR: [{ refAno: null }, { refMes: null }] }, faixa("dataVencimento")] },
+              { AND: [{ dataCompetencia: null }, { OR: [{ refAno: null }, { refMes: null }] }, { dataVencimento: null }, faixa("criadoEm")] },
+            ],
+          },
         ],
       },
       select: {
-        id: true, numero: true, descricao: true, valorTotal: true, status: true, dataVencimento: true, criadoEm: true,
+        id: true, numero: true, descricao: true, valorTotal: true, status: true, dataCompetencia: true, dataVencimento: true, criadoEm: true,
+        lancamentoId: true, parcelaTotal: true, parcelas: { where: { status: { not: "CANCELADO" } }, select: { valorTotal: true } },
         recorrenciaId: true, refAno: true, refMes: true, notaCompraId: true, pedidoCompraId: true, categoriaId: true, centroCustoId: true,
         ...FORNECEDOR_DA_CONTA,
       },
@@ -80,7 +88,10 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
         contratoNumero: r.contrato?.numero, projetoNumero: r.projeto?.numero, projetoMedicaoNumero: r.projetoMedicao?.numero ?? null,
       }),
     })),
-    despesas: pagar.map((d) => ({ ...d, nome: fornecedorDaConta(d).nome })),
+    despesas: pagar.map(({ parcelas, ...d }) => ({
+      ...d, nome: fornecedorDaConta(d).nome,
+      valorLancamento: parcelas.length > 1 ? parcelas.reduce((t, p) => t + Math.round(Number(p.valorTotal) * 100), 0) / 100 : null,
+    })),
     dias, filtros, ordem, dir,
   });
   return { ...c, periodo, filtros, ordem, dir };

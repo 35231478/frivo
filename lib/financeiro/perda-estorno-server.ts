@@ -105,8 +105,10 @@ async function medicaoDaCobranca(tx: Tx, c: { medicaoId: string | null; lancamen
  * as somas; o saldo volta a ficar em aberto (a conta recebida volta a "a receber"/"vencida"). Sem
  * `recebimentoId`, estorna a BAIXA ANTIGA (de antes do histórico de recebimentos), gravando-a já estornada.
  * A medição de origem que estava PAGA volta ao passo anterior (NF emitida / boleto gerado / liberada).
+ * `lote`: o "Definir como em aberto" das ações em lote (PR 7) passa por aqui, conta a conta; a linha do tempo diz que
+ * veio do lote.
  */
-export async function estornarRecebimento(tx: Tx, p: { empresaId: string; contaId: string; recebimentoId?: string | null; motivo: string; usuarioId?: string | null }) {
+export async function estornarRecebimento(tx: Tx, p: { empresaId: string; contaId: string; recebimentoId?: string | null; motivo: string; usuarioId?: string | null; lote?: boolean }) {
   const invalido = motivoTextoInvalido(p.motivo, "o motivo do estorno");
   if (invalido) throw new ErroConta(400, invalido);
   const motivo = p.motivo.trim().slice(0, 500);
@@ -185,7 +187,7 @@ export async function estornarRecebimento(tx: Tx, p: { empresaId: string; contaI
         `volta a faltar ${formatarMoeda(saldo)}`,
         medicaoReaberta ? "a fatura/medição deixou de estar paga" : null,
         motivo,
-      ].filter(Boolean).join(" · "),
+      ].filter(Boolean).join(" · ") + (p.lote ? " (ação em lote)" : ""),
     },
   });
   return { valor, saldo, medicaoReaberta };

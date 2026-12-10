@@ -5,6 +5,8 @@ import { permissoesDoUsuario, permissoesExcedentes, soModulosConhecidos, type Pe
 import { REGIME_LABEL, type Regime } from "@/lib/folha/calculo";
 import { garantirModelosPadrao } from "@/lib/folha/server";
 import { ErroRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
+import { hojeBR } from "@/lib/periodo";
+import { errosDaConta, ehTipoConta, limparParaTipo, type DadosConta } from "@/lib/financeiro/contas-financeiras";
 import { calcularValorFinalTabela } from "@/lib/tabela-preco-helpers";
 import { senhaInicialAleatoria } from "@/lib/usuarios/convite";
 import { criarConvite, estadoDoConvite } from "@/lib/acesso/convite-acesso";
@@ -609,7 +611,7 @@ async function contaBancariaComNome(empresaId: string, nome: string, exceto?: st
   });
 }
 const msgContaBancaria = (c: { nome: string; ativo: boolean }) =>
-  `Já existe a conta bancária “${c.nome}”${c.ativo ? "" : " (inativa — reative-a em vez de cadastrar de novo)"}.`;
+  `Já existe a conta “${c.nome}”${c.ativo ? "" : " (inativa — reative-a em vez de cadastrar de novo)"}.`;
 
 /**
  * O que vai para o banco: o nome do banco sai da lista pelo código (sem código, fica o texto que veio); a data do
@@ -636,11 +638,37 @@ async function gravarContaBancaria(empresaId: string, id: string | null, data: R
   });
 }
 
+/**
+ * Contas financeiras (docs/fluxo-extrato, Parte 6): gravando com o tipo (o cadastro em passos), confere os três passos
+ * com as mensagens da tela e grava vazio o que não vale para o tipo. Sem o tipo (conta antiga, gravação parcial pela
+ * API), passa como antes. No cartão, a conta que paga a fatura é outra conta da empresa, não um cartão; escolha nova
+ * precisa estar ativa.
+ */
+async function conferirContaFinanceira(dados: Record<string, unknown>, empresaId: string, existente?: { id: string; contaPagamentoId?: unknown }):
+  Promise<{ dados: Record<string, unknown> } | Gravacao> {
+  if (!ehTipoConta(dados.tipo)) return { dados };
+  const d = limparParaTipo(dados.tipo, dados);
+  const erros = errosDaConta(d as DadosConta, hojeBR());
+  if (Object.keys(erros).length) return { ok: false, status: 400, erro: Object.values(erros)[0], campos: erros };
+  if (d.tipo === "CARTAO_CREDITO") {
+    const id = String(d.contaPagamentoId);
+    const msg = (erro: string): Gravacao => falha(400, erro, "contaPagamentoId");
+    if (existente && id === existente.id) return msg("A fatura é paga por outra conta, não pelo próprio cartão.");
+    const c = await prisma.contaBancaria.findFirst({ where: { id, empresaId }, select: { tipo: true, ativo: true } });
+    if (!c) return msg("Conta não encontrada.");
+    if (c.tipo === "CARTAO_CREDITO") return msg("A fatura é paga por uma conta, não por outro cartão.");
+    if (!c.ativo && id !== existente?.contaPagamentoId) return msg("Conta inativa: escolha uma conta ativa.");
+  }
+  return { dados: d };
+}
+
 const contasBancarias: RegrasCadastro = {
   async criar(dados, ator) {
     const dup = await contaBancariaComNome(ator.empresaId, String(dados.nome));
     if (dup) return falha(409, msgContaBancaria(dup), "nome");
-    const item = await gravarContaBancaria(ator.empresaId, null, dadosContaBancaria(dados));
+    const conf = await conferirContaFinanceira(dados, ator.empresaId);
+    if (!("dados" in conf)) return conf;
+    const item = await gravarContaBancaria(ator.empresaId, null, dadosContaBancaria(conf.dados));
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
@@ -649,7 +677,9 @@ const contasBancarias: RegrasCadastro = {
       if (dup) return falha(409, msgContaBancaria(dup), "nome");
     }
     if (dados.padrao === true && existente.ativo === false) return falha(400, "Conta inativa não pode ser a padrão: reative antes.", "padrao");
-    const item = await gravarContaBancaria(ator.empresaId, existente.id, dadosContaBancaria(dados));
+    const conf = await conferirContaFinanceira(dados, ator.empresaId, existente as { id: string; contaPagamentoId?: unknown });
+    if (!("dados" in conf)) return conf;
+    const item = await gravarContaBancaria(ator.empresaId, existente.id, dadosContaBancaria(conf.dados));
     return { ok: true, item };
   },
   // Saldo, movimento e situação do boleto de cada linha (lib/financeiro/contas-bancarias-server.ts)

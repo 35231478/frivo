@@ -10,6 +10,7 @@ depois. O Edione aprova este documento antes de qualquer construção.
 
 | Arquivo | O que tem |
 |---|---|
+| `igual-ao-field.md` | **Vale este (10/12, tarde).** A tela bem igual ao Field, tela por tela (Field, Frivo hoje, como fica), os prints do rascunho e as partes da construção |
 | `diagnostico.md` | A OS aberta de hoje contra o Field: por que está confusa, topo, abas, Geral (cliente, local, dados da OS, atividades), Editar atividade, cada aba, Compartilhar, Mais opções, relatório do cliente, o que é só do Frivo e o celular |
 | `proposta.md` | Oito partes no jeito do Field (painel, abas e topo primeiro, sem banco), os links antigos `?aba=`, onde fica cada ação de hoje, o SQL aditivo e a ordem dos PRs da fase 2 |
 | `perguntas.md` | As 15 perguntas com a resposta do Edione (10/12: "Quero igual ao Field e depois iremos melhorar"), a lista do que o Frivo usa e o Field não tem, para ele confirmar, e os prints do Field da próxima ronda |

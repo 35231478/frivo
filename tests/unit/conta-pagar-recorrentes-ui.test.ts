@@ -206,13 +206,18 @@ describe("Nova conta a pagar: 'Repetir esta conta'", () => {
     expect(($("[data-dia-vencimento]") as HTMLSelectElement).value).toBe("15");
   });
 
-  it("'Personalizar…' abre a frequência e o término, e o que ele confirma vale", async () => {
+  it("'Personalizar…' abre a frequência e o término (só N ocorrências: sempre com fim), e o que ele confirma vale", async () => {
     await form();
     await clicar("[data-toggle-recorrente] input");
     await escolher("[data-config-repeticao]", "CUSTOM");
     expect($("[data-personalizar-recorrencia]"), "o modal da recorrência abre").toBeTruthy();
     await digitar("[data-passo-meses]", "2");
-    await clicar("[data-termino='OCORRENCIAS'] input[type=radio]");
+    // sempre com fim (P4): nem "sem data para terminar" nem "até um mês"
+    expect($("[data-termino='INDEFINIDO']")).toBeNull();
+    expect($("[data-termino='DATA']")).toBeNull();
+    await digitar("[data-ocorrencias]", "121");
+    await clicar("[data-confirmar-personalizar]");
+    expect(texto($("[data-erro-personalizar]"))).toBe("Término: de 2 a 120 ocorrências.");
     await digitar("[data-ocorrencias]", "6");
     await clicar("[data-confirmar-personalizar]");
     expect($("[data-personalizar-recorrencia]")).toBeFalsy();
@@ -232,7 +237,6 @@ describe("Nova conta a pagar: 'Repetir esta conta'", () => {
     // frequência e término pelo "Personalizar…"
     await escolher("[data-config-repeticao]", "CUSTOM");
     await digitar("[data-passo-meses]", "3");
-    await clicar("[data-termino='OCORRENCIAS'] input[type=radio]");
     await digitar("[data-ocorrencias]", "4");
     await clicar("[data-confirmar-personalizar]");
     await clicar("[data-valor-estimado] input");
@@ -400,7 +404,9 @@ describe("Selos na lista de contas a pagar", () => {
   it("a conta repetida aparece marcada nas duas versões, e a avulsa não", async () => {
     await abrir();
     expect($$("[data-selo-recorrente]")).toHaveLength(2); // linha do desktop + cartão do celular
-    expect(texto($("[data-linha-conta='cp1']"))).toContain("recorrente");
+    // P6: o ícone de repetição na frente do "N/M" (a palavra "recorrente" saiu); o que é fica no título
+    expect(texto($("[data-linha-conta='cp1']"))).not.toContain("recorrente");
+    expect($("[data-linha-conta='cp1'] [data-selo-recorrente]")!.getAttribute("title")).toContain("se repete");
   });
 });
 
@@ -413,21 +419,21 @@ describe("Repetir o lançamento de uma conta que já existe", () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
     await montar(createElement(ContaPagarAcoes, { conta, menu: true }));
     await clicar("button[aria-label^='Ações']");
-    // FIN-39: um nome só, "Repetir esta conta" (sem "lançamento", sem interrogação)
-    expect(texto($("[role=menu]") ?? document.body)).toContain("Repetir esta conta");
+    // P6: o nome do Conta Azul no ⋮, "Repetir lançamento" (o formulário continua com "Repetir esta conta")
+    expect(texto($("[role=menu]") ?? document.body)).toContain("Repetir lançamento");
 
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await montar(createElement(ContaPagarAcoes, { conta: { ...conta, recorrenciaId: "r1" }, menu: true }));
     await clicar("button[aria-label^='Ações']");
     // a que já se repete não oferece de novo, e não há tela de regras para onde mandar
-    expect(texto($("[role=menu]") ?? document.body)).not.toContain("Repetir esta conta");
+    expect(texto($("[role=menu]") ?? document.body)).not.toContain("Repetir lançamento");
   });
 
   it("a conta não é recriada: o diálogo diz isso e a rota recebe a regra", async () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
     await montar(createElement(ContaPagarAcoes, { conta, menu: true }));
     await clicar("button[aria-label^='Ações']");
-    await clicarBotao("Repetir esta conta");
+    await clicarBotao("Repetir lançamento");
     // FIN-09b: a frase curta à vista; "mesmo número, mesmos pagamentos…" na (i), que fica no DOM fechada
     expect(texto($("[data-aviso-tornar]"))).toContain("As próximas nascem a partir da conta");
     expect(document.body.textContent).toContain("mesmo número, mesmos pagamentos, mesmo histórico");
@@ -449,14 +455,14 @@ describe("Repetir o lançamento de uma conta que já existe", () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
     await montar(createElement(ContaPagarAcoes, { conta, menu: true }), { financeiro: { visualizar: true } } as Permissoes);
     await clicar("button[aria-label^='Ações']");
-    expect(texto($("[role=menu]") ?? document.body)).not.toContain("Repetir esta conta");
+    expect(texto($("[role=menu]") ?? document.body)).not.toContain("Repetir lançamento");
   });
 
   it("cancelar uma conta que se repete pergunta ATÉ ONDE, e 'esta e as próximas' encerra a repetição", async () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
     await montar(createElement(ContaPagarAcoes, { conta: { ...conta, recorrenciaId: "r1" }, menu: true }));
     await clicar("button[aria-label^='Ações']");
-    await clicarBotao("Cancelar conta");
+    await clicarBotao("Cancelar lançamento");
     expect($("[data-cancelar-alcance]"), "não é 'tem certeza': é até onde").toBeTruthy();
     expect($$("[data-escopo-cancelar]")).toHaveLength(2);
     expect(avisos.confirmacoes, "a confirmação da casa não entra aqui").toEqual([]);
@@ -476,7 +482,7 @@ describe("Repetir o lançamento de uma conta que já existe", () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
     await montar(createElement(ContaPagarAcoes, { conta: { ...conta, recorrenciaId: "r1" }, menu: true }));
     await clicar("button[aria-label^='Ações']");
-    await clicarBotao("Cancelar conta");
+    await clicarBotao("Cancelar lançamento");
     respostas["POST /api/contas-pagar/cp9/pular"] = { status: 200, corpo: { ok: true } };
     await digitar("[data-motivo-cancelamento]", "Mês sem uso do galpão");
     await clicar("[data-confirmar-cancelar]");

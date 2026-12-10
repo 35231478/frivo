@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { contaPagarUpdateSchema } from "@/lib/validations";
@@ -18,7 +19,11 @@ import { conferirRateioDespesa, gravarRateioPagar, lerRateioPagar } from "@/lib/
  * O corpo da edição + o rateio (P3): uma lista troca as linhas; null tira o rateio (a categoria e o centro de custo
  * do corpo voltam a valer). Sem rateio no corpo, o rateio que a conta tem vai para o valor novo, na proporção.
  */
-const schemaEdicao = contaPagarUpdateSchema.extend({ rateio: rateioSchema.optional().nullable() });
+const schemaEdicao = contaPagarUpdateSchema.extend({
+  rateio: rateioSchema.optional().nullable(),
+  /** Regra antiga sem fim, no "esta e as próximas": o término, contando esta conta (P4, sempre com fim) */
+  ocorrencias: z.number().int().optional(),
+});
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -118,6 +123,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (d.escopo === "ESTA_E_PROXIMAS" && existente.recorrenciaId) {
     try {
       alcance = await editarOcorrenciaComEscopo(empresaId, id, "ESTA_E_PROXIMAS", {
+        ...(d.ocorrencias !== undefined && { ocorrencias: d.ocorrencias }),
         ...(d.valorTotal !== undefined && { valorTotal: d.valorTotal }),
         ...(d.dataVencimento !== undefined && { dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : null }),
       });
@@ -149,6 +155,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         projetoId: obra.projetoId,
         dataCompetencia: d.dataCompetencia === undefined ? undefined : d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
         codigoReferencia: d.codigoReferencia === undefined ? undefined : d.codigoReferencia || null,
+        previsaoPagamento: d.previsaoPagamento === undefined ? undefined : d.previsaoPagamento ? new Date(d.previsaoPagamento.slice(0, 10)) : null,
         ...boleto.dados,
       },
     });

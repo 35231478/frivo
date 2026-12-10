@@ -108,7 +108,8 @@ describe("desenho", () => {
 
   it("cartões do celular ficam fora da tabela (md:hidden) e a tabela some abaixo da quebra; quebra 'sm' para os cadastros", async () => {
     await montar({ cartoes: createElement("ul", { "data-cartoes": true }, createElement("li", null, "cartão")) });
-    expect($("[data-cartoes]")!.parentElement!.className).toBe("md:hidden");
+    // No papel vai sempre a tabela (PR 8 de contas a receber: a folha é mais estreita que o "md")
+    expect($("[data-cartoes]")!.parentElement!.className).toBe("md:hidden print:hidden");
     expect($("table")!.closest(".md\\:block")!.className).toContain("hidden md:block");
     await montar({ quebra: "sm" });
     expect($("table")!.closest(".sm\\:block")!.className).toContain("hidden sm:block");

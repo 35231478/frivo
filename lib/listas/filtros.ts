@@ -18,6 +18,9 @@ import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER, WHERE_OS_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { condContratoVencendo, condContratoVencido } from "@/lib/contratos/vigencia";
 import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
+import { condOrigemReceber, contasDoFiltro } from "@/lib/financeiro/lista-receber";
+import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
+import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
@@ -265,6 +268,8 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
         { descricao: { contains: q, mode: "insensitive" } },
         // Nova receita: o código que o cliente usa (pedido de compra) também acha a conta
         { codigoReferencia: { contains: q, mode: "insensitive" } },
+        // PR 6: o texto antigo do banco (as contas velhas que só têm ele; o filtro "Banco" saiu)
+        { banco: { contains: q, mode: "insensitive" } },
         { cliente: { OR: [{ nome: { contains: q, mode: "insensitive" } }, { nomeFantasia: { contains: q, mode: "insensitive" } }] } },
       ],
     });
@@ -275,7 +280,20 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   if (sp.categoria) and.push({ OR: [{ categoriaId: sp.categoria }, { rateios: { some: { categoriaId: sp.categoria } } }] });
   if (sp.centro) and.push({ OR: [{ centroCustoId: sp.centro }, { rateios: { some: { centros: { some: { centroCustoId: sp.centro } } } } }] });
   if (sp.forma) where.formaPagamento = sp.forma;
-  if (sp.banco) where.banco = { contains: sp.banco, mode: "insensitive" };
+  // PR 6: a Conta (de recebimento), pelo cadastro: "contas=id1,id2,branco" ("branco" = sem conta; sem o parâmetro =
+  // todas). O texto livre "Banco" saiu: o texto antigo é achado pela busca
+  const contas = contasDoFiltro(sp.contas);
+  if (contas) {
+    const ids = contas.filter((c) => c !== CONTA_EM_BRANCO);
+    and.push({ OR: [...(ids.length ? [{ contaBancariaId: { in: ids } }] : []), ...(contas.includes(CONTA_EM_BRANCO) ? [{ contaBancariaId: null }] : []), ...(contas.length ? [] : [{ id: { in: [] } }])] });
+  }
+  // PR 6 (Mais filtros do Conta Azul): origem, data do lançamento (quando foi criada) e previsão de recebimento
+  const origem = condOrigemReceber(sp.origem ?? "");
+  if (origem) and.push(origem);
+  const lancamento = periodoInstanteBR(sp.lancDe, sp.lancAte);
+  if (lancamento) and.push({ criadoEm: lancamento });
+  const previsao = periodoDiaCivil(sp.prevDe, sp.prevAte);
+  if (previsao) and.push({ previsaoRecebimento: previsao });
   if (sp.valorMin) where.valor = { ...(where.valor ?? {}), gte: Number(sp.valorMin) };
   if (sp.valorMax) where.valor = { ...(where.valor ?? {}), lte: Number(sp.valorMax) };
   const venc = periodoDiaCivil(sp.vencDe, sp.vencAte);
@@ -294,6 +312,9 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
 }
 
 export { AVISO_PENDENTE, DIAS_SEM_AVISO };
+
+/** As contas do filtro "Conta": a regra mora em lib/financeiro/lista-receber (a tela e o texto do filtro também a usam) */
+export { contasDoFiltro };
 /**
  * A conta vencida há mais de DIAS_SEM_AVISO dias sem aviso ao cliente: o alerta do painel conta, e o filtro da lista
  * mostra, as mesmas contas. A A_RECEBER de vencimento passado também entra (a lista a trata como vencida).
@@ -449,18 +470,23 @@ export function condCardPeriodoPagar(card: string, agora = new Date()) {
  * where da LISTA de Contas a Pagar: os filtros da URL (whereContasPagar, sem as datas antigas do
  * painel — o período faz esse papel) + o período pelo vencimento + o card do período clicado.
  */
-export function whereListaPagar(empresaId: string, sp: SP, periodo: Periodo, agora = new Date()) {
-  const base = whereContasPagar(empresaId, { ...sp, dataInicio: undefined, dataFim: undefined });
+export function whereListaPagar(empresaId: string, sp: SP, periodo: Periodo, agora = new Date(), extras: ExtrasPagar = {}) {
+  const base = whereContasPagar(empresaId, { ...sp, dataInicio: undefined, dataFim: undefined }, extras);
   const and: object[] = [];
   const per = condPeriodoVencimento(periodo);
   if (per) and.push(per);
   const card = condCardPeriodoPagar(sp.card ?? "", agora);
   if (card) and.push(card);
-  return { ...base, ...(and.length ? { AND: and } : {}) };
+  // Soma ao AND da base (categoria, centro, Conta, origem e os Mais filtros), sem trocar: com o período escolhido esses
+  // filtros sumiam da consulta
+  return { ...base, ...(and.length ? { AND: [...(base.AND ?? []), ...and] } : {}) };
 }
 
-/** where de Contas a Pagar a partir da URL (os mesmos filtros que a tela já tinha). */
-export function whereContasPagar(empresaId: string, sp: SP) {
+/** O que o filtro precisa buscar antes: as contas de veículo (o documento do veículo guarda o id da conta, sem FK) */
+export interface ExtrasPagar { idsVeiculo?: string[] }
+
+/** where de Contas a Pagar a partir da URL (os filtros da tela e, no P6, os do "Mais filtros" do Conta Azul). */
+export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar = {}) {
   const where: any = { empresaId };
   if (sp.status) where.status = sp.status;
   // Cancelados fora da lista padrão (continuam existindo; já saem dos cards/totais). Filtrar o status
@@ -474,6 +500,8 @@ export function whereContasPagar(empresaId: string, sp: SP) {
     { numero: { contains: sp.fornecedor, mode: "insensitive" } },
     // Nova despesa (P1): o código de referência (nota, pedido) também acha a conta
     { codigoReferencia: { contains: sp.fornecedor, mode: "insensitive" } },
+    // P6: o texto antigo do banco do fornecedor
+    { banco: { contains: sp.fornecedor, mode: "insensitive" } },
   ];
   if (sp.fornecedorId) where.fornecedorId = sp.fornecedorId;
   // Rateio (P3): a conta aparece por QUALQUER linha do rateio, não só pela categoria (e pelo centro) da maior linha,
@@ -481,12 +509,35 @@ export function whereContasPagar(empresaId: string, sp: SP) {
   const porRateio: any[] = [];
   if (sp.categoria) porRateio.push({ OR: [{ categoriaId: sp.categoria }, { rateios: { some: { categoriaId: sp.categoria } } }] });
   if (sp.centro) porRateio.push({ OR: [{ centroCustoId: sp.centro }, { rateios: { some: { centros: { some: { centroCustoId: sp.centro } } } } }] });
+  // P6: a Conta da barra ("contas=id1,id2,branco"; sem o parâmetro = todas): pela conta da despesa e, nas pagas, pela
+  // conta do pagamento. "branco" = sem conta
+  const contas = contasDoFiltro(sp.contas);
+  if (contas) {
+    const ids = contas.filter((c) => c !== CONTA_EM_BRANCO);
+    porRateio.push({ OR: [
+      ...(ids.length ? [{ contaBancariaId: { in: ids } }, { pagamentos: { some: { contaBancariaId: { in: ids } } } }] : []),
+      ...(contas.includes(CONTA_EM_BRANCO) ? [{ contaBancariaId: null }] : []),
+      ...(contas.length ? [] : [{ id: { in: [] } }]),
+    ] });
+  }
+  // Origem (P6): manual, repetição, nota, pedido, despesa de campo, veículo, comissão ("RECORRENTE" de antes = repetição)
+  const origem = condOrigemPagar(sp.origem, extras.idsVeiculo);
+  if (origem) porRateio.push(origem);
+  // P6, Mais filtros do Conta Azul: forma, data do lançamento, previsão, pagamento, recorrência, boleto, valor
+  if (sp.forma) where.formaPagamento = sp.forma;
+  const lancamento = periodoInstanteBR(sp.lancDe, sp.lancAte);
+  if (lancamento) porRateio.push({ criadoEm: lancamento });
+  const previsao = periodoDiaCivil(sp.prevDe, sp.prevAte);
+  if (previsao) porRateio.push({ previsaoPagamento: previsao });
+  const pagamento = periodoDiaCivil(sp.pagDe, sp.pagAte);
+  if (pagamento) porRateio.push({ dataPagamento: pagamento });
+  if (sp.recorrencia === "SIM") porRateio.push({ recorrenciaId: { not: null } });
+  else if (sp.recorrencia === "NAO") porRateio.push({ recorrenciaId: null });
+  if (sp.boleto === "SIM") porRateio.push({ linhaDigitavel: { not: null } });
+  else if (sp.boleto === "NAO") porRateio.push({ linhaDigitavel: null });
+  if (sp.valorMin && !Number.isNaN(Number(sp.valorMin))) porRateio.push({ valorTotal: { gte: Number(sp.valorMin) } });
+  if (sp.valorMax && !Number.isNaN(Number(sp.valorMax))) porRateio.push({ valorTotal: { lte: Number(sp.valorMax) } });
   if (porRateio.length) where.AND = [...(where.AND ?? []), ...porRateio];
-  if (sp.origem === "PEDIDO") where.pedidoCompraId = { not: null };
-  else if (sp.origem === "NF") where.notaCompraId = { not: null };
-  // Despesa recorrente: a conta nasceu de uma regra (prisma/sql/..._contas_pagar_recorrentes.sql)
-  else if (sp.origem === "RECORRENTE") where.recorrenciaId = { not: null };
-  else if (sp.origem === "MANUAL") { where.pedidoCompraId = null; where.notaCompraId = null; where.recorrenciaId = null; }
   if (sp.dataInicio || sp.dataFim) {
     where.dataVencimento = {};
     Object.assign(where.dataVencimento, periodoDiaCivil(sp.dataInicio, sp.dataFim) ?? {});

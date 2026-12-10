@@ -32,14 +32,14 @@ describe("o formulário da despesa recorrente (regras puras)", () => {
     expect(formRecorrenciaInicial({ ano: 2026, mes: 12, dia: 20 }, 10).inicioAno).toBe("2027");
     // sem dia escolhido, o dia de hoje
     expect(formRecorrenciaInicial({ ano: 2026, mes: 11, dia: 7 }).diaVencimento).toBe("7");
-    // nasce sem término e com valor fixo
-    expect([antes.termino, antes.fimAno, antes.ocorrencias, antes.valorEstimado]).toEqual(["INDEFINIDO", "", "", false]);
+    // nasce sempre com fim (P4): 12 vezes, e com valor fixo
+    expect([antes.termino, antes.fimAno, antes.ocorrencias, antes.valorEstimado]).toEqual(["OCORRENCIAS", "", "12", false]);
   });
 
   it("QA-51: ligar 'Repetir' com o vencimento digitado: o 1º vencimento é ele e o dia do mês sai dele", () => {
     const hoje = { ano: 2026, mes: 12, dia: 8 };
     const f = formRecorrenciaDoVencimento(hoje, "2026-12-15");
-    expect([f.diaVencimento, f.inicioMes, f.inicioAno, f.passoMeses, f.termino]).toEqual(["15", "12", "2026", "1", "INDEFINIDO"]);
+    expect([f.diaVencimento, f.inicioMes, f.inicioAno, f.passoMeses, f.termino]).toEqual(["15", "12", "2026", "1", "OCORRENCIAS"]);
     // dia que já passou neste mês: vale o digitado, não pula para o mês seguinte
     expect([formRecorrenciaDoVencimento(hoje, "2026-12-03").inicioMes, formRecorrenciaDoVencimento(hoje, "2026-12-03").diaVencimento]).toEqual(["12", "3"]);
     // sem data, ou data inválida: o padrão de sempre (hoje)
@@ -49,8 +49,12 @@ describe("o formulário da despesa recorrente (regras puras)", () => {
 
   it("o término escolhido manda SÓ os campos dele", () => {
     const base = formRecorrenciaInicial({ ano: 2026, mes: 11, dia: 1 }, 10);
-    const semData = corpoDaRecorrencia(base);
-    expect([semData.fimAno, semData.fimMes, semData.ocorrencias]).toEqual([null, null, null]);
+    const padrao = corpoDaRecorrencia(base);
+    expect([padrao.fimAno, padrao.fimMes, padrao.ocorrencias]).toEqual([null, null, 12]);
+    expect(validarRegra({ ...padrao, descricao: "Aluguel", valor: 100 }, { comFim: true })).toBeNull();
+    // a regra nova sem o número não passa (sempre com fim, P4)
+    expect(validarRegra({ ...padrao, ocorrencias: null, descricao: "Aluguel", valor: 100 }, { comFim: true })).toBe("Término: de 2 a 120 ocorrências.");
+    expect(validarRegra({ ...padrao, ocorrencias: 121, descricao: "Aluguel", valor: 100 })).toBe("Término: de 2 a 120 ocorrências.");
 
     // a pessoa preencheu a data, depois trocou para "N ocorrências": a data NÃO vai junto
     const confuso: FormRecorrencia = { ...base, termino: "OCORRENCIAS", fimAno: "2027", fimMes: "12", ocorrencias: "6" };
@@ -58,10 +62,11 @@ describe("o formulário da despesa recorrente (regras puras)", () => {
     expect([porNumero.fimAno, porNumero.fimMes, porNumero.ocorrencias]).toEqual([null, null, 6]);
     expect(validarRegra({ ...porNumero, descricao: "Aluguel", valor: 100 })).toBeNull();
 
-    // e o contrário: por data, o número fica de fora
+    // e o contrário (só nas regras antigas): por data, o número fica de fora; na regra nova, por data não passa
     const porData = corpoDaRecorrencia({ ...confuso, termino: "DATA" });
     expect([porData.fimAno, porData.fimMes, porData.ocorrencias]).toEqual([2027, 12, null]);
     expect(validarRegra({ ...porData, descricao: "Aluguel", valor: 100 })).toBeNull();
+    expect(validarRegra({ ...porData, descricao: "Aluguel", valor: 100 }, { comFim: true })).toBe("Término: de 2 a 120 ocorrências.");
   });
 
   it("os atalhos e o 'Personalizar…' escrevem o PASSO, e é ele que vai para a rota", () => {
@@ -70,15 +75,12 @@ describe("o formulário da despesa recorrente (regras puras)", () => {
     expect(corpoDaRecorrencia({ ...base, passoMeses: "3" }).passoMeses).toBe(3);
     expect(corpoDaRecorrencia({ ...base, passoMeses: "12" }).passoMeses).toBe(12);
     expect(corpoDaRecorrencia({ ...base, passoMeses: "7" }).passoMeses).toBe(7);
-    // e cada atalho do seletor é a regra inteira: passo + término
+    // e cada atalho do seletor é a regra inteira: passo + número de ocorrências (nenhum sem fim)
     for (const a of ATALHOS_REPETICAO) {
-      const corpo = corpoDaRecorrencia({
-        ...base, passoMeses: String(a.passoMeses),
-        termino: a.ocorrencias ? "OCORRENCIAS" : "INDEFINIDO",
-        ocorrencias: a.ocorrencias ? String(a.ocorrencias) : "",
-      });
-      expect([corpo.passoMeses, corpo.ocorrencias], a.id).toEqual([a.passoMeses, a.ocorrencias ?? null]);
+      const corpo = corpoDaRecorrencia({ ...base, passoMeses: String(a.passoMeses), termino: "OCORRENCIAS", ocorrencias: String(a.ocorrencias) });
+      expect([corpo.passoMeses, corpo.ocorrencias], a.id).toEqual([a.passoMeses, a.ocorrencias]);
       expect(atalhoDaRegra({ ...corpo }), a.id).toBe(a.id);
+      expect(a.rotulo, a.id).not.toMatch(/sem data/);
     }
   });
 
@@ -87,13 +89,16 @@ describe("o formulário da despesa recorrente (regras puras)", () => {
       passoMeses: 3, diaVencimento: 15, ajusteDiaNaoUtil: "POSTERGAR",
       inicioAno: 2026, inicioMes: 11, fimAno: 2027, fimMes: 6, ocorrencias: null, situacao: "ATIVA", valorEstimado: true,
     };
+    // a regra antiga "até jun/2027", trimestral desde nov/2026, volta como o número que dá o mesmo fim: nov, fev, mai = 3
     const form = formDaRegra(regra);
-    expect([form.passoMeses, form.termino, form.valorEstimado]).toEqual(["3", "DATA", true]);
+    expect([form.passoMeses, form.termino, form.ocorrencias, form.valorEstimado]).toEqual(["3", "OCORRENCIAS", "3", true]);
     const volta = corpoDaRecorrencia(form);
     expect(volta).toMatchObject({
       passoMeses: 3, diaVencimento: 15, ajusteDiaNaoUtil: "POSTERGAR",
-      inicioAno: 2026, inicioMes: 11, fimAno: 2027, fimMes: 6, ocorrencias: null, valorEstimado: true,
+      inicioAno: 2026, inicioMes: 11, fimAno: null, fimMes: null, ocorrencias: 3, valorEstimado: true,
     });
+    // a sem fim volta com o número vazio: a tela pede o término
+    expect(formDaRegra({ ...regra, fimAno: null, fimMes: null }).ocorrencias).toBe("");
     // passo que não é atalho nenhum volta inteiro e o seletor mostra "Personalizar…"
     expect(atalhoDaRegra({ ...regra, passoMeses: 5 })).toBe("CUSTOM");
     expect(corpoDaRecorrencia(formDaRegra({ ...regra, passoMeses: 5 })).passoMeses).toBe(5);
@@ -113,10 +118,11 @@ describe("o formulário da despesa recorrente (regras puras)", () => {
     expect(com({ passoMeses: "61" })).toBe("Repetir a cada: de 1 a 60 meses.");
     expect(com({}, { valor: 0 })).toBe("Informe o valor de cada ocorrência.");
     expect(com({}, { descricao: "  " })).toBe("Descreva a despesa (ex.: Aluguel do galpão).");
-    // término antes do início
+    // término antes do início (regra antiga por data)
     expect(com({ termino: "DATA", fimAno: "2026", fimMes: "10" })).toBe("O término não pode ser antes do início.");
     // o mês do término sem o ano (meio preenchido) não passa
-    expect(com({ termino: "DATA", fimMes: "12", fimAno: "" })).toBe("Término: escolha uma data final, um número de ocorrências, ou deixe indefinido.");
+    expect(com({ termino: "DATA", fimMes: "12", fimAno: "" })).toBe("Término: de 2 a 120 ocorrências.");
+    expect(com({ ocorrencias: "0" })).toBe("Término: de 2 a 120 ocorrências.");
   });
 
   it("o seletor de competência oferece do ano corrente até cinco à frente", () => {
@@ -142,11 +148,10 @@ describe("guardas das telas da despesa recorrente", () => {
     }
   });
 
-  it("a rota que cria a regra exige o favorecido (fornecedor OU colaborador) e passa pela validação da casa", () => {
+  it("a rota que cria a regra passa pela validação da casa, sempre com fim; o fornecedor é opcional (P4, como a Nova despesa)", () => {
     const src = ler("app/api/contas-pagar/recorrencias/route.ts");
-    expect(src).toContain("validarRegra(d)");
-    expect(src).toContain("!d.fornecedorId && !d.tecnicoId");
-    expect(src).toContain("Escolha o favorecido: um fornecedor ou um colaborador.");
+    expect(src).toContain("validarRegra(d, { comFim: true })");
+    expect(src).not.toContain("Escolha o favorecido: um fornecedor ou um colaborador.");
     // a empresa da sessão manda em tudo (multiempresa)
     expect(src).toContain("guard.session.user.empresaId");
   });
@@ -191,11 +196,13 @@ describe("guardas das telas da despesa recorrente", () => {
     const view = ler("components/financeiro/contas-pagar-view.tsx");
     expect(view).toContain("data-selo-recorrente");
     expect(view).toContain("data-selo-estimado");
-    // o filtro de origem ganhou a despesa recorrente, e o servidor é quem filtra
-    expect(view).toContain('<option value="RECORRENTE">Recorrente</option>');
-    expect(ler("lib/listas/filtros.ts")).toContain('sp.origem === "RECORRENTE") where.recorrenciaId = { not: null }');
-    // "Manual" passa a excluir as recorrentes (senão elas apareceriam como manuais)
-    expect(ler("lib/listas/filtros.ts")).toMatch(/origem === "MANUAL"[^\n]*recorrenciaId = null/);
+    // o filtro de origem tem a repetição (P6: "REPETICAO"; o "RECORRENTE" de antes vale igual), e o servidor é quem filtra
+    expect(view).toContain("ORIGENS_PAGAR.map");
+    const lista = ler("lib/financeiro/lista-pagar.ts");
+    expect(lista).toContain('case "REPETICAO": return { recorrenciaId: { not: null } };');
+    expect(lista).toContain('RECORRENTE: "REPETICAO"');
+    // "Manual" exclui as que se repetem (senão elas apareceriam como manuais)
+    expect(lista).toMatch(/case "MANUAL"[\s\S]*recorrenciaId: null/);
   });
 
   it("o cron diário empurra o horizonte das recorrentes junto com o dos contratos", () => {

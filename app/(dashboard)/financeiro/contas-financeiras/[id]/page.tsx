@@ -1,0 +1,123 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { pode, type Acao } from "@/lib/permissoes";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { hojeBR, periodoTela } from "@/lib/periodo";
+import { lerPaginacao, paginaValida, um } from "@/lib/listagem";
+import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
+import { contasFinanceirasDaEmpresa } from "@/lib/financeiro/contas-financeiras-server";
+import { ExtratoView } from "@/components/financeiro/extrato-view";
+import { ContaFinanceiraTopo } from "@/components/financeiro/conta-financeira-topo";
+import { AbasLink } from "@/components/ui/tabs";
+import { conciliacaoDaConta, resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
+import { AbaPendentes } from "@/components/financeiro/conciliacao/aba-pendentes";
+import { JanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
+import { ROTULO_TIPO, ehTipoConta } from "@/lib/financeiro/contas-financeiras";
+
+export const metadata: Metadata = { title: "Conta financeira" };
+
+/**
+ * Detalhe da conta (docs/fluxo-extrato/proposta.md, Partes 6 e 7), como no Conta Azul: o topo (seletor de conta,
+ * Ações da conta, mês, última importação, Saldo atual no Frivo e Valor pendente de conciliação) e as duas abas:
+ * Conciliações pendentes (a linha do banco e o lançamento do Frivo lado a lado) e Movimentações, que é o extrato da
+ * Parte 2 travado nesta conta. Abre em Conciliações pendentes quando a conta já importou extrato. A permissão é a
+ * do extrato (Fluxo de caixa, pergunta 6). Só a conta da empresa de quem chama.
+ */
+export default async function ContaFinanceiraPage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const session = await exigirModuloNaPagina("financeiro");
+  const u = session!.user!;
+  const p = (m: string, a: Acao) => pode(u.permissoes, m, a, u.role);
+  if (!p("financeiro", "fluxoCaixa")) redirect("/sem-permissao");
+  const empresaId = u.empresaId;
+  const agora = new Date();
+
+  const [d, e, categorias, centros, conc] = await Promise.all([
+    contasFinanceirasDaEmpresa(empresaId, agora),
+    extratoDaEmpresa(empresaId, sp, agora, undefined, { contaTravada: id }),
+    prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
+    prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    resumoConciliacaoDasContas(empresaId),
+  ]);
+  const conta = d.contas.find((c) => c.id === id);
+  if (!conta) notFound();
+
+  const { pagina: pedida, porPagina } = lerPaginacao(sp);
+  const total = e.visiveis.length;
+  const pagina = paginaValida(pedida, porPagina, total);
+  const linhas = e.visiveis.slice((pagina - 1) * porPagina, pagina * porPagina);
+  const hoje = hojeBR(agora);
+  const periodo = periodoTela(e.periodo);
+
+  // Conciliação (Parte 7): o mês da tela (sem mês, o de hoje)
+  const resumoConc = conc.get(id) ?? null;
+  const mes = e.periodo.mes ?? (e.periodo.dias?.de ?? hoje).slice(0, 7);
+  const dias = e.periodo.tipo === "mes" && e.periodo.dias?.de && e.periodo.dias.ate
+    ? { de: e.periodo.dias.de, ate: e.periodo.dias.ate }
+    : { de: `${mes}-01`, ate: new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10) };
+  const tela = resumoConc ? await conciliacaoDaConta(empresaId, id, dias) : null;
+  const preferencias = tela?.preferencias ?? { exata: true, aproximada: true };
+  const aba = sp.aba === "movimentacoes" || sp.aba === "pendentes" ? sp.aba : resumoConc ? "pendentes" : "movimentacoes";
+  const hrefAba = (a: string) => {
+    const q = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v != null && !["aba", "pagina", "importar"].includes(k)) as [string, string][]);
+    q.set("aba", a);
+    return `/financeiro/contas-financeiras/${encodeURIComponent(id)}?${q}`;
+  };
+  const quando = resumoConc?.ultimaImportacao
+    ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
+      .format(resumoConc.ultimaImportacao).replace(", ", " às ").replace(/(\d{2}):(\d{2})$/, "$1h$2")
+    : null;
+  const diaBr = (dia: string | null) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : null);
+
+  return (
+    <JanelasConciliacao conta={{ id, nome: conta.nome, tipo: ehTipoConta(conta.tipo) ? ROTULO_TIPO[conta.tipo] : null, ativo: conta.ativo }} mes={mes} preferencias={preferencias}>
+    <div className="space-y-4">
+      <ContaFinanceiraTopo
+        conta={conta} periodo={periodo} hoje={hoje}
+        contas={d.contas.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, ativo: c.ativo }))}
+        podeEditar={p("financeiro", "fluxoCaixa") || p("configuracoes", "gerenciar")}
+        conciliacao={resumoConc && quando ? { ultimaImportacao: quando, ultimoLancamento: diaBr(resumoConc.ultimoLancamento), valorPendente: tela?.resumo.valorPendente ?? 0 } : null}
+      />
+      <AbasLink rotulo="Detalhe da conta" active={aba} tabs={[
+        { id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes") },
+        { id: "movimentacoes", label: "Movimentações", href: hrefAba("movimentacoes") },
+      ]} />
+      {aba === "pendentes" ? (
+        <AbaPendentes
+          conta={{ id, nome: conta.nome, ativo: conta.ativo }}
+          pares={tela?.pares ?? []}
+          resumo={tela?.resumo ?? { todos: 0, recebimentos: 0, pagamentos: 0 }}
+          aviso={tela?.aviso ?? null}
+          importou={!!resumoConc}
+          hoje={hoje}
+          contas={d.contas.map((c) => ({ id: c.id, nome: c.nome, ativo: c.ativo }))}
+          sugestoes={tela?.sugestoes ?? {}}
+        />
+      ) : (
+      <ExtratoView
+        contaTravada={{ id }}
+        linhas={linhas.map((l) => ({
+          id: l.id, origem: l.origem, tipo: l.tipo, dia: l.dia, valor: l.valor, saldo: l.saldo, realizada: l.realizada,
+          situacao: l.situacao, numero: l.numero, descricao: l.descricao, nome: l.nome, parcela: l.parcela, href: l.href,
+          categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, contaId: l.contaId, conciliada: l.conciliada,
+        }))}
+        totais={e.totais}
+        periodo={periodo}
+        filtros={{ q: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), pessoa: um(sp.pessoa), situacao: um(sp.situacao), tipo: um(sp.tipo), conciliacao: um(sp.conciliacao) }}
+        contas={[]}
+        escolhidas={[...e.escolhidas]}
+        categorias={categorias} centros={centros} pessoas={e.pessoas}
+        total={total} pagina={pagina} porPagina={porPagina} ordem={e.ordem}
+        podeReceber={p("financeiro", "contasReceber")}
+        podeVerPagar={p("financeiro", "visualizar")}
+        contasTransferencia={d.contas.map((c) => ({ id: c.id, nome: c.nome, ativo: c.ativo, saldo: c.saldo }))}
+        hoje={hoje}
+      />
+      )}
+    </div>
+    </JanelasConciliacao>
+  );
+}

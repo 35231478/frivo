@@ -598,8 +598,8 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
     // FIN-30: a coluna Centro de custo nasce oculta (volta pelo menu Colunas); o filtro por centro continua abaixo
     expect(h).not.toContain('data-centro-custo="ccObra"');
     expect(h.match(/data-tem-boleto/g)).toHaveLength(1);
-    expect(h).toMatch(/<a [^>]*data-detalhe-conta="[^"]+"[^>]*>|<a [^>]*href="\/financeiro\/contas-pagar\/[^"]+"[^>]*data-detalhe-conta/);
-    expect(h).toMatch(/<a (?=[^>]*data-detalhe-conta)(?=[^>]*href="\/financeiro\/contas-pagar\/[^"]+")/);
+    // P6: o link para o detalhe é o Resumo do lançamento (a coluna Nº, com o número, nasce desligada no "Colunas")
+    expect(h).toMatch(/<a (?=[^>]*data-abrir-detalhes)(?=[^>]*href="\/financeiro\/contas-pagar\/[^"]+")/);
     const soFrota = await listaContas({ centro: "ccFrota", periodo: "todos" });
     // O painel "Mais filtros" fica fechado mesmo com filtro ativo (as opções do select, inativos
     // inclusive, e o contador estão cobertos em contas-pagar-ui); aqui vale o que a lista mostra:

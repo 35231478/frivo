@@ -425,8 +425,10 @@ Editar lançamento(s) em lote: print pendente. Até ele, a seleção só soma e 
 - **Linhas:** a avulsa ("1x"); o lançamento parcelado uma vez só ("3x", com o valor cheio); cada ocorrência da
   repetição, com o ícone (despesa recorrente e mensalidade de contrato). Ficam fora a cancelada, a excluída e a
   renegociação: vale a cobrança original, como no total do receber.
-- **Data:** receita na competência, senão no vencimento. Despesa com mês de referência: o dia do vencimento dentro
-  daquele mês; sem ele, o vencimento.
+- **Data:** receita na competência, senão no vencimento. Despesa na competência (P1 do pagar); sem ela, com mês de
+  referência, o dia do vencimento dentro daquele mês; sem os dois, o vencimento.
+- **Despesa parcelada (P1 do pagar):** uma linha só, a da 1ª parcela, que é o lançamento: "3x", o número sem o "/1"
+  e a soma das parcelas não canceladas. A duplicata da nota de compra não é lançamento parcelado e segue uma por uma.
 - **Origem:** Venda (receita de medição, fatura, orçamento, contrato ou obra), Compra (despesa de nota ou pedido de
   compra) e Lançamento financeiro. A origem do Frivo com link fica no fim do resumo.
 - **Seleção:** "N registros selecionados", Limpar e Excluir lançamento(s). A exclusão vai um por um, pela regra da
@@ -501,6 +503,29 @@ de faturas fica para depois, com prints (pergunta 8).
 
 **O que fica diferente, e por quê.** Logotipo do banco (o Frivo não tem os arquivos); "Automação ativa",
 "Automatizar" e a busca automática (Open Finance, pergunta 4); a lista mostra o saldo (pergunta 7).
+
+**Como o F9 entrou.**
+
+- **Banco:** dois arquivos em `prisma/sql` (só aditivos, idempotentes, rodam antes do merge):
+  `2027-05-20_contas_financeiras.sql` (tipo e modalidade da conta, com CHECK) e
+  `2027-05-20_contas_financeiras_cartao.sql` (os campos do cartão: final, bandeira, conta que paga a fatura, dia do
+  fechamento e do vencimento, com CHECKs e a ligação com a conta que paga). O rascunho saiu de `docs/fluxo-extrato/sql`.
+  Nenhuma conta muda sozinha: a antiga fica sem tipo até alguém editar.
+- **Regras** em `lib/financeiro/contas-financeiras.ts` (os campos de cada tipo, as mensagens, a limpeza do que não
+  vale para o tipo) e o servidor em `contas-financeiras-server.ts`, sempre com `empresaId`. A gravação continua no
+  cadastro de sempre (`/api/cadastros/contas-bancarias`), que agora confere a conta pelo tipo: o cartão só aceita
+  uma conta ativa da mesma empresa, que não seja cartão, para pagar a fatura. Conta que paga fatura de cartão não
+  se exclui (a mensagem diz por quê).
+- **Emissor do cartão** é o banco da conta (o mesmo campo do Banco), como no Conta Azul.
+- **Conta antiga**, ao editar, já vem com o tipo sugerido (Conta corrente se tem banco, senão Outras contas) e
+  abre no que falta; só grava quando alguém salva.
+- **Aba Inativas** da lista continua (o Conta Azul não mostra; sem ela a conta inativada sumiria de vez). Aparece
+  só quando há conta inativa.
+- **Detalhe da conta:** o topo e a aba Movimentações (o extrato da Parte 2 travado na conta, com o mesmo mês,
+  filtros, Exportar e Imprimir). Ficam para as suas partes: Conciliações pendentes, Importar extrato, Configurar
+  conciliação e Ver lançamentos arquivados (F10, feito), Análise por categorias (F7).
+- **Menu:** o item "Contas bancárias" virou "Contas financeiras" com o endereço novo; o endereço antigo leva para o
+  novo. O resto do menu fica com a Parte 8 (F12).
 
 ## Parte 7. Conciliação bancária
 
@@ -584,6 +609,65 @@ autorizado pelo Banco Central e contrato.
 
 As regras e as chaves são por empresa (SQL só aditivo, em arquivo separado).
 
+**Como o F10 entrou.**
+
+- **Banco:** dois arquivos em `prisma/sql` (só aditivos, idempotentes, rodam antes do merge, nesta ordem):
+  `2027-05-21_conciliacao_bancaria.sql` (as tabelas `extrato_importacoes`, `extrato_itens` e `conciliacoes`, com a
+  trava de linha repetida por conta, a trava de um lançamento do Frivo ligado a uma linha só, e a conta com extrato
+  que não se apaga) e `2027-05-21_conciliacao_preferencias.sql` (as duas chaves de Preferências, por empresa).
+  O rascunho saiu de `docs/fluxo-extrato/sql`. Nada existente muda.
+- **Regras** puras em `lib/financeiro/ofx.ts` (a leitura do arquivo: o OFX antigo dos bancos brasileiros e o novo,
+  com acento) e `lib/financeiro/conciliacao.ts` (o lançamento encontrado, contadores, busca, ordem, avisos); o
+  servidor em `conciliacao-server.ts`, sempre com `empresaId`. As rotas ficam em `/api/financeiro/conciliacao`, com
+  a permissão do extrato (Fluxo de caixa).
+- **Conciliar a conta em aberto** dá a baixa pela mesma função do Contas a receber e do Contas a pagar, na data e na
+  conta do banco. O valor do banco precisa quitar o que falta.
+- **Novo lançamento** cria a receita (o Cliente é obrigatório, como em todo o Frivo) ou a despesa (o Fornecedor é
+  opcional), já recebida ou paga e conciliada. **Nova transferência** cria a transferência da Parte 3.
+- **Linha que volta:** se o lançamento ligado for estornado ou excluído depois, a linha do banco volta sozinha para
+  as pendentes. A ligação velha fica guardada como desfeita.
+- **Excluir** na janela de arquivados vale só para linha arquivada. A conta com extrato importado não se exclui
+  (inative).
+- **Lista de contas:** colunas Conciliações ("N pendências" ou "Sem pendências"; vazia enquanto a conta não
+  importou) e Extrato bancário ("Importar", que abre a conta já com a janela de importar).
+- **A aba** abre em Conciliações pendentes quando a conta já importou extrato; senão, em Movimentações.
+- **Ficam para o F11:** Buscar lançamento e Buscar outro, a barra de lote (Selecionar, Conciliar, Desvincular,
+  Arquivar), Editar, Desvincular, a sugestão de categoria e a aba Automações de Configurar conciliação, e no
+  extrato o ícone, o filtro e o Desfazer conciliação. **Fora por enquanto:** "Completar informações" e "Repetir
+  lançamento" do Novo lançamento.
+
+**Como o F11 entrou.**
+
+- **Banco:** um arquivo em `prisma/sql`, só aditivo e idempotente, roda depois dos dois do F10:
+  `2027-05-22_conciliacao_automacoes.sql` (a tabela `conciliacao_automacoes`, por empresa). Nada existente muda.
+- **Pesquisar lançamento** (o "Buscar lançamento" do Conta Azul, no lado sem par) e **Pesquisar outro** (no
+  lançamento encontrado) abrem a janela do Conta Azul. No Frivo é "Pesquisar" no lugar de "Buscar", pelo
+  glossário. A janela tem a linha do banco em cima, o período de 3 dias antes e depois, Pesquisar, a lista com Recebido/Pago ou
+  vencimento, Descrição, Conta ("(Em branco)" na conta sem conta), Situação e Valor, e embaixo Valor do lançamento
+  bancário, Valor selecionado e Diferença. Dá para marcar mais de um; o Conciliar só libera com a diferença zerada
+  e concilia ali mesmo (as contas em aberto ganham a baixa, como no F10). "Mais filtros" e "Novo" da janela ficam
+  de fora.
+- **Sugestão:** o Novo lançamento já vem com a descrição, a categoria, o cliente ou fornecedor e o centro de custo
+  da automação que casa (a de texto mais comprido ganha); sem automação, com a categoria da última conciliação da
+  mesma descrição do banco (sem os números: data, id do Pix). Aparece "Sugerida pela automação" ou "Sugerida pela
+  última conciliação…" embaixo da categoria. Nada é lançado sozinho.
+- **Automações** é a segunda aba de Configurar conciliação: Tipo, "Quando a descrição do banco contiver",
+  Descrição, Categoria, Cliente ou Fornecedor, Centro de custo e Ativa; criar, editar e excluir. Vale para todas
+  as contas da empresa.
+- **Barra de lote:** a caixa de cada linha e "Selecionar lançamentos" (todas as da tela), com Conciliar (os que têm
+  lançamento encontrado, cada um na sua vez; o que não der volta com o motivo e não segura os outros), Desvincular
+  e Arquivar.
+- **Desvincular** na tela de pendentes faz o que o Conta Azul faz: tira o lançamento encontrado do par (fica o Novo
+  lançamento e o Pesquisar lançamento). Nada é gravado, porque o par ainda não estava conciliado.
+- **Desfazer conciliação** (o desvincular do que já foi conciliado) fica no menu da linha do extrato: a linha do
+  banco volta para as pendentes, a ligação fica guardada como desfeita (quem e quando) e o lançamento do Frivo fica
+  como está (a baixa feita ao conciliar não se desfaz sozinha; quem quiser estorna no lançamento).
+- **Extrato:** o ícone de corrente ao lado da situação do lançamento conciliado (na transferência, só do lado da
+  conta que tem a linha do banco) e o filtro "Situação da conciliação" (Conciliados, Não conciliados) em Mais
+  filtros.
+- **Editar** da linha do banco fica de fora: não há print do Conta Azul (pergunta nova, igual ao Conta Azul quando
+  vier).
+
 ## Parte 8. Menu, identidade e vocabulário
 
 **Menu.** A ordem do Conta Azul para o que existe nos dois (pergunta 5). Entra por último, quando as telas
@@ -626,13 +710,14 @@ seção 9 do diagnóstico.
 ## 9. Mapa do banco
 
 Tudo aditivo. Nenhum UPDATE na publicação. Cada PR leva o seu arquivo em `prisma/sql/`, que roda antes do
-merge. Os rascunhos estão em `sql/` nesta pasta, um arquivo por PR:
+merge. Os rascunhos estavam em `sql/` nesta pasta, um arquivo por PR; os feitos já estão em `prisma/sql`:
 
 | PR | Arquivo (rascunho) | O que entra |
 |---|---|---|
 | F3 | `prisma/sql/2027-05-17_transferencias_contas.sql` (feito) | `transferencias_contas` (nova) |
-| F9 | `sql/F9-contas-financeiras.sql` | `contas_bancarias.tipo` e `contas_bancarias.modalidade` (TEXT com CHECK) |
-| F10 | `sql/F10-conciliacao.sql` | `extrato_importacoes`, `extrato_itens`, `conciliacoes` (novas) |
+| F9 | `prisma/sql/2027-05-20_contas_financeiras.sql` e `..._cartao.sql` (feito) | `contas_bancarias.tipo` e `modalidade` (TEXT com CHECK) e os campos do cartão |
+| F10 | `prisma/sql/2027-05-21_conciliacao_bancaria.sql` e `..._conciliacao_preferencias.sql` (feito) | `extrato_importacoes`, `extrato_itens`, `conciliacoes` e `conciliacao_preferencias` (novas) |
+| F11 | `prisma/sql/2027-05-22_conciliacao_automacoes.sql` (feito) | `conciliacao_automacoes` (nova) |
 | — | `sql/medir.sql` | Só leitura: o que existe hoje em cada empresa (pergunta 2) |
 
 Os campos que estas telas usam e que nascem em outras sessões: `pagamentos_conta_pagar.conta_bancaria_id` e

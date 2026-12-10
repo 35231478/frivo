@@ -136,7 +136,14 @@ export interface TabelaProProps {
    * "navegador" (só o localStorage — fora do painel, como o portal do cliente, que não tem o usuário interno).
    */
   preferencia?: "usuario" | "navegador";
+  /**
+   * A tela mudou de nome porque as colunas mudaram (ids novos): sem preferência na tela nova, a da tela antiga é lida
+   * uma vez, passa pelo `migrar` (null = nada a trazer) e fica gravada na nova. A antiga fica como estava.
+   */
+  preferenciaAntiga?: PreferenciaAntiga;
 }
+
+export interface PreferenciaAntiga { tela: string; migrar: (p: PreferenciaTabela) => PreferenciaTabela | null }
 
 const ALINHAR = { esquerda: "text-left", direita: "text-right", centro: "text-center" } as const;
 /**
@@ -151,13 +158,15 @@ export const chaveLocalTabela = (chave: string, usuarioId?: string | null) => (u
  * quando ele não tem nada e o navegador tem, a do navegador sobe (quem já ajustou não perde).
  * Cada mudança grava nos dois: no navegador na hora e no servidor depois de uma pausa curta.
  */
-export function usePreferenciaTabela(tela: string, colunas: ColunaPro[], noServidor = true) {
+export function usePreferenciaTabela(tela: string, colunas: ColunaPro[], noServidor = true, antiga?: PreferenciaAntiga) {
   const chave = chaveTabela(tela);
   const { usuarioId } = usePermissoes();
   const local = chaveLocalTabela(chave, usuarioId);
   const [pref, setPref] = useState<PreferenciaTabela>(PREFERENCIA_VAZIA);
   const colunasRef = useRef(colunas);
   colunasRef.current = colunas;
+  const antigaRef = useRef(antiga);
+  antigaRef.current = antiga;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const gravarLocal = useCallback((p: PreferenciaTabela) => {
@@ -174,8 +183,27 @@ export function usePreferenciaTabela(tela: string, colunas: ColunaPro[], noServi
       const raw = localStorage.getItem(local);
       if (raw) { doNavegador = ajustarPreferencia(lerPreferenciaTabela(JSON.parse(raw)), colunasRef.current); setPref(doNavegador); }
     } catch { /* JSON torto ou sem storage: ignora */ }
-    if (!noServidor) return;
     let vivo = true;
+    // Sem preferência na tela nova: a da tela antiga (navegador e, por cima, o servidor), migrada, vira a da nova
+    const trazerDaAntiga = async () => {
+      const antiga = antigaRef.current;
+      if (!antiga) return;
+      let valor: unknown = null;
+      try { const raw = localStorage.getItem(chaveLocalTabela(chaveTabela(antiga.tela), usuarioId)); if (raw) valor = JSON.parse(raw); } catch { /* ignora */ }
+      if (noServidor) {
+        const j = await fetch(`/api/preferencias/${chaveTabela(antiga.tela)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { valor?: unknown } | null;
+        if (j?.valor) valor = j.valor;
+      }
+      if (!vivo || !valor) return;
+      const migrada = antiga.migrar(lerPreferenciaTabela(valor));
+      if (!migrada) return;
+      const p = ajustarPreferencia(migrada, colunasRef.current);
+      setPref(p); gravarLocal(p); enviar(p);
+    };
+    if (!noServidor) {
+      if (!doNavegador) void trazerDaAntiga();
+      return () => { vivo = false; };
+    }
     fetch(`/api/preferencias/${chave}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { valor?: unknown } | null) => {
@@ -185,11 +213,13 @@ export function usePreferenciaTabela(tela: string, colunas: ColunaPro[], noServi
           setPref(p); gravarLocal(p);
         } else if (doNavegador && !preferenciaVaziaLocal(doNavegador)) {
           enviar(doNavegador);
+        } else if (!doNavegador) {
+          void trazerDaAntiga();
         }
       })
       .catch(() => {});
     return () => { vivo = false; };
-  }, [chave, local, gravarLocal, enviar, noServidor]);
+  }, [chave, local, gravarLocal, enviar, noServidor, usuarioId]);
 
   const gravar = useCallback((p: PreferenciaTabela) => {
     setPref(p); gravarLocal(p);
@@ -216,8 +246,8 @@ export function abrirRegistro(href: string, destino: "mesma-aba" | "nova-aba", r
   if (roteador) roteador.push(href); else window.location.assign(href);
 }
 
-export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, quebra = "md", className, atributos, preferencia = "usuario" }: TabelaProProps) {
-  const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario");
+export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga }: TabelaProProps) {
+  const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario", preferenciaAntiga);
   const roteador = useRoteadorSeguro();
   // Linhas marcadas (seleção em massa ou seleção simples da lista em volta): ganham o realce permanente
   const selecionados = useLinhasSelecionadas();
@@ -371,15 +401,18 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
   const classePresa = (c: ColunaPro, base: string) => (presas?.has(c.id) ? cn(base, c.id === ultimaPresa && PRESA_SOMBRA) : undefined);
   const estiloPresa = (c: ColunaPro) => (presas?.has(c.id) ? { left: presas.get(c.id) } : undefined);
 
-  const esconder = quebra === "sm" ? "sm:hidden" : "md:hidden";
-  const mostrar = quebra === "sm" ? "hidden sm:block" : "hidden md:block";
+  // No papel vai sempre a tabela (a folha A4 é mais estreita que o "md" da tela e mostraria os cartões)
+  const esconder = quebra === "sm" ? "sm:hidden print:hidden" : "md:hidden print:hidden";
+  const mostrar = quebra === "sm" ? "hidden sm:block print:block" : "hidden md:block print:block";
+  // Coluna de serviço (caixa de marcar, ações): não vai ao papel
+  const naoImprime = (c: ColunaPro) => (c.fixa ? "print:hidden" : undefined);
 
   return (
     <div className={className} data-tabela-pro={tela}>
       {cartoes !== undefined && <div className={esconder}>{cartoes}</div>}
       <div className={mostrar}>
         {/* Faixa de cima: o que a tela quiser à esquerda; "Colunas" à direita */}
-        <div className="flex items-center justify-between gap-3 px-3 py-1.5 border-b border-surface-border">
+        <div className="flex items-center justify-between gap-3 px-3 py-1.5 border-b border-surface-border print:hidden">
           <div className="min-w-0 text-xs text-ink-muted">{barra}</div>
           <div ref={menuRef} className="relative shrink-0">
             <button
@@ -438,10 +471,10 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
           </div>
         </div>
         {/* A barra nativa some (a flutuante, logo abaixo, faz o papel dela e fica sempre à vista) */}
-        <div ref={rolagemRef} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-rolagem-tabela>
-          <table className={cn(PLANILHA.tabela, "table-fixed", arrastando && "select-none")} data-tabela-planilha style={{ minWidth }} {...atributos}>
+        <div ref={rolagemRef} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden print:overflow-visible" data-rolagem-tabela>
+          <table className={cn(PLANILHA.tabela, "table-fixed print:!min-w-0", arrastando && "select-none")} data-tabela-planilha style={{ minWidth }} {...atributos}>
             <colgroup>
-              {visiveis.map((c) => <col key={c.id} data-col={c.id} style={largura(c) ? { width: largura(c) } : undefined} />)}
+              {visiveis.map((c) => <col key={c.id} data-col={c.id} className={naoImprime(c)} style={largura(c) ? { width: largura(c) } : undefined} />)}
             </colgroup>
             <thead>
               <tr className={PLANILHA.cabecalho}>
@@ -452,7 +485,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
                   return (
                     <th
                       key={c.id} scope="col" data-coluna={c.id}
-                      className={cn(PLANILHA.th, al, "relative whitespace-nowrap overflow-hidden", c.semTitulo && "py-0.5", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH))}
+                      className={cn(PLANILHA.th, al, "relative whitespace-nowrap overflow-hidden", c.semTitulo && "py-0.5", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH), naoImprime(c))}
                       style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined} title={c.dica}
                       aria-sort={ativa ? (ordenacao!.dir === "asc" ? "ascending" : "descending") : undefined}
                     >
@@ -464,7 +497,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
                         <button type="button" onClick={() => ordenacao!.onOrdenar(c.ordenar!)} data-ordenar={c.ordenar}
                           className={cn("inline-flex items-center gap-1 max-w-full uppercase hover:text-ink transition-colors", ativa && "text-ink", c.alinhar === "direita" && "flex-row-reverse")}>
                           <span className="truncate">{c.titulo}</span>
-                          {ativa ? (ordenacao!.dir === "asc" ? <ArrowUp className="w-3 h-3 shrink-0" /> : <ArrowDown className="w-3 h-3 shrink-0" />) : <ArrowUpDown className="w-3 h-3 opacity-40 shrink-0" />}
+                          {ativa ? (ordenacao!.dir === "asc" ? <ArrowUp className="w-3 h-3 shrink-0" /> : <ArrowDown className="w-3 h-3 shrink-0" />) : <ArrowUpDown className="w-3 h-3 opacity-40 shrink-0 print:hidden" />}
                         </button>
                       ) : (
                         <span className="block truncate">{c.titulo}</span>
@@ -510,7 +543,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
                   } : undefined}
                   {...l.atributos}>
                   {visiveis.map((c) => (
-                    <td key={c.id} className={cn(PLANILHA.td, "align-middle", ALINHAR[c.alinhar ?? "esquerda"], c.alinhar === "direita" && "tabular-nums whitespace-nowrap", c.classe, c.grudada && GRUDADA_TD, classePresa(c, PRESA_TD))}
+                    <td key={c.id} className={cn(PLANILHA.td, "align-middle", ALINHAR[c.alinhar ?? "esquerda"], c.alinhar === "direita" && "tabular-nums whitespace-nowrap", c.classe, c.grudada && GRUDADA_TD, classePresa(c, PRESA_TD), naoImprime(c))}
                       style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined}
                       title={l.titulos?.[c.id]} data-celula={c.id} data-fixa={c.fixa ? "" : undefined} data-grudada={c.grudada ? "" : undefined}>
                       {l.celulas[c.id]}
@@ -525,7 +558,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
         {/* A barra flutuante: só quando a tabela é mais larga que a área; sobe até o pé do que se vê */}
         <div
           ref={barraRef} aria-hidden data-barra-rolagem={transborda ? "" : undefined}
-          className={cn("relative z-[3] overflow-x-auto overflow-y-hidden bg-white/90 border-t border-surface-border", BARRA_DESENHADA, !transborda && "hidden")}
+          className={cn("relative z-[3] overflow-x-auto overflow-y-hidden bg-white/90 border-t border-surface-border print:hidden", BARRA_DESENHADA, !transborda && "hidden")}
           style={{ height: ALTURA_BARRA }}
         >
           <div ref={conteudoBarraRef} style={{ height: 1 }} />

@@ -233,7 +233,7 @@ describe.skipIf(!URL_PG)("Decimal não atravessa para o cliente nas páginas do 
     // (financeiro/faturas/page só redireciona para as medições; ordens/nova/page é "use client" e só o layout é servidor)
     ["financeiro/medicoes/nova/page"], ["financeiro/faturas/[id]/page", { id: "med1" }],
     ["financeiro/notas-fiscais/page"], ["financeiro/fiscal/page"], ["financeiro/fluxo-caixa/page"], ["financeiro/faturamento-contratos/page"],
-    ["financeiro/despesas-campo/page"], ["financeiro/fornecedores/page"], ["financeiro/contas-bancarias/page"],
+    ["financeiro/despesas-campo/page"], ["financeiro/fornecedores/page"], ["financeiro/contas-financeiras/page"],
     ["financeiro/custo-pessoal/page"], ["financeiro/custo-pessoal/colaborador/[id]/page", { id: "t1" }], ["financeiro/custo-pessoal/encargos/page"], ["financeiro/custo-pessoal/importar/page"],
     ["estoque/page"], ["estoque/[produtoId]/page", { produtoId: "p1" }], ["estoque/contagens/page"], ["estoque/contagens/[id]/page", { id: "cg1" }], ["estoque/contagens/[id]/contar/page", { id: "cg1" }],
     ["estoque/notas/page"], ["estoque/notas/[id]/page", { id: "nc1" }], ["estoque/separacao/page"], ["estoque/separacao/[osId]/page", { osId: "os1" }],

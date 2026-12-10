@@ -2,7 +2,7 @@
 /**
  * Fluxo e extrato, F12 (docs/fluxo-extrato/proposta.md, Parte 8; pergunta 5): o menu do Financeiro numa lista só, na
  * ordem do Conta Azul, com o menu de verdade num DOM:
- *  - Painel financeiro em cima; depois Contas bancárias, Visão de competência, Contas a pagar, Contas a receber,
+ *  - Painel financeiro em cima; depois Contas financeiras (o F9 renomeou Contas bancárias), Visão de competência, Contas a pagar, Contas a receber,
  *    Extrato de movimentações e Fluxo de caixa; o que só o Frivo tem logo depois do vizinho; Cadastros recolhido (com
  *    Fornecedores); Notas fiscais, Dados fiscais e Custo de pessoal no fim;
  *  - os grupos de antes (Recebimentos, Pagamentos, Tesouraria, Fiscal, Pessoal) saem;
@@ -58,7 +58,7 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
     abrirFinanceiro(permissoesTotais(), "ADMIN");
     expect(ordem()).toEqual([
       "Painel financeiro",
-      "Contas bancárias",
+      "Contas financeiras",
       "Visão de competência",
       "Contas a pagar", "Despesas de campo", "Pedidos de compra",
       "Contas a receber", "Medições", "Faturamento de contratos",
@@ -68,7 +68,7 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
       "Notas fiscais", "Dados fiscais (NFS-e)", "Custo de pessoal",
     ]);
     const hrefs = [...nav().querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs.slice(0, 4)).toEqual(["/financeiro", "/financeiro/contas-bancarias", "/financeiro/competencia", "/financeiro/contas-pagar"]);
+    expect(hrefs.slice(0, 4)).toEqual(["/financeiro", "/financeiro/contas-financeiras", "/financeiro/competencia", "/financeiro/contas-pagar"]);
     expect(hrefs).toContain("/financeiro/extrato");
   });
 

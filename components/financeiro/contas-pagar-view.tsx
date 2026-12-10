@@ -1,32 +1,38 @@
 "use client";
 
-import { useMemo, useState, type ComponentType } from "react";
+import { useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { cn, formatarMoeda, formatarData, formatarCpfCnpj } from "@/lib/utils";
+import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { statusVisualPagar, LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-status";
 import { ContaPagarAcoes } from "@/components/financeiro/conta-pagar-acoes";
 import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
+import { SeletorContas } from "@/components/financeiro/seletor-contas";
+import { FaixaResumo, type ItemFaixa } from "@/components/financeiro/faixa-resumo";
+import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
-import {
-  Upload, AlertTriangle, CalendarClock, CheckCircle2, Search, SlidersHorizontal, Plus, Barcode, Loader2, Sigma, Download,
-  FileText, ShoppingCart, Receipt, Repeat, X,
-} from "lucide-react";
-import { BarraPeriodo, CardResumo, GradeCards, type PeriodoTela } from "@/components/listagem/periodo-cards";
-import { BarraFiltros, FiltroBusca, filtroCancelados, inputFiltro } from "@/components/listagem/barra-filtros";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { InputData } from "@/components/ui/input-data";
+import { AlertTriangle, Barcode, ChevronDown, Download, FileText, Layers, Plus, Repeat, ShoppingCart, X } from "lucide-react";
+import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
+import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
-import { TabelaPro } from "@/components/listagem/tabela-pro";
+import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-totais";
 import { CHAVES_PAGAR, totaisPagar } from "@/lib/listagem/totais-selecao";
-import { temFiltroAlemDoPeriodo } from "@/components/financeiro/contas-receber-view";
+import { rotuloSelecao, temFiltroAlemDoPeriodo } from "@/components/financeiro/contas-receber-view";
 import { rotuloCompetencia } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { resumoDoLancamento } from "@/lib/financeiro/parcelas";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCentros, type LinhaRateioView } from "@/lib/financeiro/rateio";
+import {
+  DICA_COLUNA_PAGAMENTO, ORIGENS_PAGAR, ROTULO_ORIGEM_PAGAR, TELA_TABELA_PAGAR, TELA_TABELA_PAGAR_ANTIGA, dataDaColunaPagamento,
+  migrarPreferenciaPagar, valorAPagar,
+} from "@/lib/financeiro/lista-pagar";
 
 /** Rateio (P3): os nomes dos centros de custo das linhas, sem repetir (dois ou mais: a coluna mostra "2 centros") */
 const centrosDoRateio = (c: { rateio?: LinhaRateioView[] | null }) =>
@@ -45,17 +51,20 @@ export interface ContaPagarView {
   temBoleto: boolean;
   notaCompra: { id: string; numero: string } | null;
   pedidoCompra: { numero: string } | null;
-  /** Veio de uma despesa recorrente (a regra) e a competência dela */
+  /** Veio de uma despesa que se repete (a regra) e a competência dela */
   recorrenciaId: string | null;
   refAno: number | null; refMes: number | null;
   /** Valor "a confirmar": a regra marcou como estimado (energia, água, cartão) */
   valorEstimado: boolean;
-  /** Parcela do parcelado ou duplicata da nota: o "2/3" na frente da descrição (P1) */
+  /** Parcela do parcelado, duplicata da nota ou ocorrência da repetição: o "2/3" na frente da descrição */
   parcelaNumero?: number | null; parcelaTotal?: number | null;
   /** Rateio (P3): as categorias da conta (duas ou mais); a etiqueta mostra "2 categorias" */
   rateio?: LinhaRateioView[] | null;
   /** Conta de pagamento (de onde a despesa sai); nula nas contas antigas */
   contaBancariaId?: string | null;
+  /** P6: as colunas novas (Pagamento, Forma, Competência, Conta, Obra e Previsão) */
+  dataPagamento?: string | null; previsaoPagamento?: string | null; formaPagamento?: string | null; dataCompetencia?: string | null;
+  contaBancariaNome?: string | null; projetoId?: string | null; projetoNumero?: string | null;
 }
 interface Opcao { id: string; nome: string; ativo: boolean }
 
@@ -64,53 +73,66 @@ type CardKey = "VENCIDO" | "VENCE_HOJE" | "A_VENCER" | "PAGO" | "TOTAL";
 export type ResumoPagar = Record<CardKey, { v: number; q: number }>;
 
 export interface FiltrosPagar {
-  /** busca (fornecedor, descrição ou número) */
+  /** busca (fornecedor, descrição, número, código, banco) */
   fornecedor: string; card: string; status: string; fornecedorId: string; categoria: string; centro: string; origem: string;
   /** "Mostrar cancelados" ligado (conta como filtro além do período) */
   cancelados?: string;
+  /** P6: a Conta da barra ("id1,id2,branco"; vazio = todas) e os Mais filtros do Conta Azul */
+  contas?: string; forma?: string; lancDe?: string; lancAte?: string; prevDe?: string; prevAte?: string; pagDe?: string; pagAte?: string;
+  recorrencia?: string; boleto?: string; valorMin?: string; valorMax?: string;
+  /** P6: a coluna da ordem e o sentido (vazio = vencimento, do mais antigo) */
+  ordem?: string; dir?: string;
 }
 
-/**
- * Contas a Pagar no padrão da casa (o mesmo de Contas a Receber): período pelo VENCIMENTO (‹ mês ›,
- * personalizado ou todo o período) + cards do período clicáveis como filtro, e a lista em "cara de
- * planilha" no desktop (cartões no celular). Busca, filtros, período e paginação rodam no SERVIDOR.
- */
 interface PropsPagar {
   contas: ContaPagarView[]; resumo: ResumoPagar; periodo: PeriodoTela; filtros: FiltrosPagar;
   categorias: CategoriaFinanceiraOpcao[]; centros: Opcao[]; fornecedores: Opcao[];
+  /** As contas bancárias da Conta da barra (ativas e inativas) e as escolhidas na URL (null = todas) */
+  contasBancarias?: Opcao[]; contasEscolhidas?: string[] | null;
   total: number; pagina: number; porPagina: number; totalFiltrado: number; totalAberto: number; podeImportarNf: boolean;
   /** A conta padrão da empresa: vem marcada no pagamento das contas sem conta de pagamento */
   contaPadraoId?: string | null;
 }
 
+/**
+ * Contas a pagar no desenho do Conta Azul (docs/contas-pagar/proposta.md, Parte 2; P6), o mesmo do receber (PR 6):
+ * período pelo VENCIMENTO, busca, Conta e "Mais filtros" na barra; a faixa do resumo do período (filtra a lista); a
+ * seleção em cima da tabela; as colunas dele, ordenáveis, com o "Resumo do lançamento" e a coluna Pagamento. Cartões no
+ * celular. Busca, filtros, ordem, período e paginação rodam no SERVIDOR (a URL é a fonte da verdade).
+ */
 export function ContasPagarView(props: PropsPagar) {
-  // Seleção da página (realce da linha + painel "Total dos N selecionados")
+  // Seleção da página (realce da linha + painel "Total dos N selecionados" + o lote)
   return <SelecaoLinhasProvider idsPagina={props.contas.map((c) => c.id)}><ContasPagarCorpo {...props} /></SelecaoLinhasProvider>;
 }
 
+/** A faixa do resumo (Parte 5): o valor na cor do significado; um ⓘ só, no Total */
+const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
+  { key: "VENCIDO", rotulo: "Vencidos (R$)", cor: "text-atrasado-texto" },
+  { key: "VENCE_HOJE", rotulo: "Vencem hoje (R$)", cor: "text-atencao-texto" },
+  { key: "A_VENCER", rotulo: "A vencer (R$)", cor: "text-acento" },
+  { key: "PAGO", rotulo: "Pagos (R$)", cor: "text-ok-texto" },
+  { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta pagar; pagos, pelo valor pago." },
+];
+
+/** Os filtros que contam como "além do período" (o "Total do filtro" do rodapé) */
+const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categoria", "centro", "origem", "cancelados", "contas", "forma", "lancDe", "lancAte", "prevDe", "prevAte", "pagDe", "pagAte", "recorrencia", "boleto", "valorMin", "valorMax"];
+
 function ContasPagarCorpo({
-  contas, resumo, periodo, filtros, categorias, centros, fornecedores, total, pagina, porPagina, totalFiltrado, totalAberto, podeImportarNf, contaPadraoId,
+  contas, resumo, periodo, filtros, categorias, centros, fornecedores, contasBancarias = [], contasEscolhidas = null,
+  total, pagina, porPagina, totalFiltrado, totalAberto, podeImportarNf, contaPadraoId,
 }: PropsPagar) {
   const { selecionados, limpar } = useSelecaoLinhas();
   const { busca, setBusca, navegar, pendente } = useListagemUrl({
     chave: "contas-pagar", qAtual: filtros.fornecedor, paramBusca: "fornecedor",
   });
   const router = useRouter();
-  // "Ações em lote" (dar como pago, alterar vencimento, cancelar): a mesma permissão das ações de uma conta
+  // "Ações em lote" e criar: a mesma permissão das ações de uma conta (Financeiro › fluxo de caixa)
   const podeLote = usePermissoes().pode("financeiro", "fluxoCaixa");
   const card = filtros.card as CardKey | "";
   const comStatus = useMemo(() => contas.map((c) => ({ c, sv: statusVisualPagar(c.status, c.dataVencimento) })), [contas]);
-  // Painel do rodapé: totais do período (os cards) ou só das marcadas (lib/listagem/totais-selecao)
+  // Painel do rodapé: totais do período (a faixa) ou só das marcadas (lib/listagem/totais-selecao)
   const selecionadas = useMemo(() => contas.filter((c) => selecionados.has(c.id)), [contas, selecionados]);
   const totaisSelecao = useMemo(() => totaisPagar(selecionadas), [selecionadas]);
-  const saldoSelecionadas = selecionadas.reduce((s, c) => s + c.saldoRestante, 0);
-  const comBarra = podeLote && selecionadas.length > 0;
-
-  /** Um select do painel: muda = vai para a URL na hora (o controle se destaca quando ativo) */
-  const sel = (k: keyof FiltrosPagar) => ({
-    value: filtros[k], onChange: (e: React.ChangeEvent<HTMLSelectElement>) => navegar({ [k]: e.target.value || null }),
-    className: inputFiltro(filtros[k]), "data-filtro": k,
-  });
 
   const acoes = (c: ContaPagarView) => (
     <ContaPagarAcoes conta={{
@@ -119,13 +141,27 @@ function ContasPagarCorpo({
       contaBancariaId: c.contaBancariaId ?? null,
     }} menu contaPadraoId={contaPadraoId} />
   );
+  const caixa = (c: ContaPagarView) => <CheckboxSelecao id={c.id} rotulo={c.numero} />;
 
   // FIN-33: o "Total do filtro" do rodapé só quando há filtro além do período (senão repete o card "Total")
-  const comFiltro = temFiltroAlemDoPeriodo(filtros, ["fornecedor", "card", "status", "fornecedorId", "categoria", "centro", "origem", "cancelados"]);
+  const comFiltro = temFiltroAlemDoPeriodo(filtros, CHAVES_FILTRO);
   /** Exporta o FILTRO inteiro (FIN-32: o servidor monta o CSV com o mesmo where da tela) */
   function exportar() {
     window.location.href = `/api/contas-pagar/exportar${window.location.search}`;
   }
+
+  // Ordem das colunas (servidor): clicar de novo inverte; o padrão (vencimento, do mais antigo) não vai na URL
+  const ordemAtiva = filtros.ordem || "vencimento";
+  const dirAtiva: "asc" | "desc" = filtros.dir === "desc" ? "desc" : "asc";
+  function ordenar(k: string) {
+    const dir = ordemAtiva === k && dirAtiva === "asc" ? "desc" : "asc";
+    navegar({ ordem: k === "vencimento" && dir === "asc" ? null : k, dir: dir === "desc" ? "desc" : null });
+  }
+
+  // A Conta da barra: sem o parâmetro, todas (as do cadastro e "(Em branco)")
+  const opcoesConta = useMemo(() => contasBancarias.map((c) => ({ id: c.id, nome: c.ativo ? c.nome : `${c.nome} (inativa)` })), [contasBancarias]);
+  const escolhidasConta = contasEscolhidas ?? [CONTA_EM_BRANCO, ...opcoesConta.map((c) => c.id)];
+
   // Nada no período: com um card ligado, diz qual e oferece tirá-lo; sem card, oferece todo o período
   const noPeriodo = periodo.tipo === "todos" ? "" : ` em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`;
   const Vazio = () => (
@@ -139,149 +175,243 @@ function ContasPagarCorpo({
     </div>
   );
 
-  const inputCls = "bg-white border border-surface-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all";
-
-  const CARDS: { key: CardKey; rotulo: string; icone: ComponentType<{ className?: string }>; cor: string; dica?: string }[] = [
-    { key: "VENCIDO", rotulo: "Vencidos", icone: AlertTriangle, cor: "text-atrasado", dica: "Pelo saldo que falta pagar (inclui as pagas em parte)." },
-    { key: "VENCE_HOJE", rotulo: "Vencem hoje", icone: CalendarClock, cor: "text-atencao-texto" },
-    { key: "A_VENCER", rotulo: "A vencer", icone: Receipt, cor: "text-primary-600", dica: "Pelo saldo que falta pagar (inclui as pagas em parte e as sem vencimento)." },
-    { key: "PAGO", rotulo: "Pagos", icone: CheckCircle2, cor: "text-success-600", dica: "Contas quitadas, pelo valor pago." },
-    { key: "TOTAL", rotulo: "Total do período", icone: Sigma, cor: "text-ink", dica: "Valor de todas as contas do período, menos as canceladas." },
+  /** Um select do painel: muda = vai para a URL na hora (o controle se destaca quando ativo) */
+  const sel = (k: keyof FiltrosPagar, rotulo: string) => ({
+    value: filtros[k] ?? "", onChange: (e: React.ChangeEvent<HTMLSelectElement>) => navegar({ [k]: e.target.value || null }),
+    className: inputFiltro(filtros[k] ?? ""), "data-filtro": k, "aria-label": rotulo,
+  });
+  // Data de / até (lançamento, previsão, pagamento): dois campos de data, na URL
+  const deAte = (de: "lancDe" | "prevDe" | "pagDe", ate: "lancAte" | "prevAte" | "pagAte", rotulo: string) => (
+    <div className="flex gap-2" data-filtro-datas={de}>
+      <InputData value={filtros[de] ?? ""} onChange={(v) => navegar({ [de]: v || null })} aria-label={`${rotulo}: de`} className="min-w-0 flex-1" />
+      <InputData value={filtros[ate] ?? ""} onChange={(v) => navegar({ [ate]: v || null })} aria-label={`${rotulo}: até`} className="min-w-0 flex-1" />
+    </div>
+  );
+  const simNao = (k: "recorrencia" | "boleto", rotulo: string) => (
+    <select {...sel(k, rotulo)}>
+      <option value="">Todas</option>
+      <option value="SIM">Sim</option>
+      <option value="NAO">Não</option>
+    </select>
+  );
+  // Mais filtros: os do Conta Azul, na ordem dele (a situação do agendamento vem com o agendado, no P7); depois o do Frivo
+  const maisFiltros: FiltroDef[] = [
+    { id: "fornecedorId", label: "Fornecedor", params: ["fornecedorId"], render: () => (
+      <FiltroBusca param="fornecedorId" rotulo="Fornecedor" valor={filtros.fornecedorId} onChange={(v) => navegar({ fornecedorId: v || null })}
+        opcoes={fornecedores.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
+    ) },
+    { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
+      /* Filtro: inclui as inativas (contas antigas continuam filtráveis) */
+      <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
+        opcoes={categorias.filter((x) => !x.grupo && (!x.tipo || x.tipo === "DESPESA" || x.id === filtros.categoria)).map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
+    ) },
+    { id: "centro", label: "Centro de custo", params: ["centro"], render: () => (
+      <FiltroBusca param="centro" rotulo="Centro de custo" vazio="Todos" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
+        opcoes={centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
+    ) },
+    { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
+    { id: "forma", label: "Forma de pagamento", params: ["forma"], render: () => (
+      <select {...sel("forma", "Forma de pagamento")}>
+        <option value="">Todas</option>
+        {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    ) },
+    { id: "origem", label: "Origem do lançamento", params: ["origem"], render: () => (
+      <select {...sel("origem", "Origem do lançamento")}>
+        <option value="">Todas</option>
+        {ORIGENS_PAGAR.map((o) => <option key={o} value={o}>{ROTULO_ORIGEM_PAGAR[o]}</option>)}
+      </select>
+    ) },
+    { id: "previsao", label: "Previsão de pagamento", params: ["prevDe", "prevAte"], render: () => deAte("prevDe", "prevAte", "Previsão de pagamento") },
+    { id: "pagamento", label: "Pagamento", params: ["pagDe", "pagAte"], render: () => deAte("pagDe", "pagAte", "Pagamento") },
+    { id: "recorrencia", label: "Recorrência", params: ["recorrencia"], render: () => simNao("recorrencia", "Recorrência") },
+    { id: "status", label: "Situação", params: ["status"], render: () => (
+      <select {...sel("status", "Situação")}>
+        <option value="">Todas</option>
+        {Object.entries(LABELS_STATUS_CONTA_PAGAR).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    ) },
+    { id: "boleto", label: "Vinculado a boleto", params: ["boleto"], render: () => simNao("boleto", "Vinculado a boleto") },
+    { id: "valor", label: "Valor da parcela (de / até)", params: ["valorMin", "valorMax"], render: () => (
+      <div className="flex gap-2">
+        <FiltroTextoUrl param="valorMin" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor de" />
+        <FiltroTextoUrl param="valorMax" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor até" />
+      </div>
+    ) },
+    filtroCancelados(navegar),
   ];
 
-  /** Nota de compra (link) ou pedido de compra de onde a conta veio */
-  const Origem = ({ c, className }: { c: ContaPagarView; className?: string }) => c.notaCompra ? (
-    <Link href={`/estoque/notas/${c.notaCompra.id}`} title={`NF ${c.notaCompra.numero}`} className={cn("inline-flex items-center gap-1 text-[11px] text-acento hover:underline", className)} data-origem-conta>
-      <FileText className="w-3 h-3 shrink-0" /><span className="truncate">NF {c.notaCompra.numero}</span>
+  const faixa: ItemFaixa[] = CARDS.map((c) => ({ id: c.key, rotulo: c.rotulo, cor: c.cor, dica: c.dica, v: resumo[c.key].v, q: resumo[c.key].q }));
+
+  // A faixa da seleção, em cima da tabela (como no Conta Azul): sem barra flutuante
+  const n = selecionados.size;
+  const barraSelecao = (celular = false): ReactNode => (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm" {...(celular ? { "data-barra-selecao-celular": "" } : { "data-barra-selecao": "" })}>
+      <span className="text-ink whitespace-nowrap" data-barra-contagem>{rotuloSelecao(n)}</span>
+      {podeLote && (selecionadas.length > 0
+        ? <AcoesLote emCima lista={{ tipo: "pagar", contas: selecionadas }} onConcluido={() => { limpar(); router.refresh(); }} />
+        : (
+          <button type="button" disabled title="Selecione as contas" data-acoes-lote=""
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border px-3 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
+            <Layers className="w-4 h-4" /> Ações em lote <ChevronDown className="w-3.5 h-3.5" />
+          </button>
+        ))}
+      {n > 0 && <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-ink-muted hover:text-ink" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>}
+    </div>
+  );
+
+  const botaoNf = podeImportarNf && (
+    <Link href="/estoque/notas?de=contas-pagar" data-lancar-nf className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors">
+      <FileText className="w-4 h-4" /> Lançar a partir de NF
     </Link>
-  ) : c.pedidoCompra ? (
-    <span className={cn("inline-flex items-center gap-1 text-[11px] text-ink-muted", className)} title={`Pedido ${c.pedidoCompra.numero}`} data-origem-conta>
-      <ShoppingCart className="w-3 h-3 shrink-0" /><span className="truncate">Pedido {c.pedidoCompra.numero}</span>
-    </span>
-  ) : null;
-
-  /**
-   * De onde a conta veio quando ela é de uma despesa recorrente — no MESMO lugar e no mesmo
-   * formato discreto da origem NF/Pedido (coluna Descrição), não como pílula na Situação: ali a
-   * coluna é estreita e as pílulas estouravam por cima do valor.
-   *
-   * `link` só no desktop: no cartão do celular isto fica DENTRO do link do cartão, e um <a> dentro
-   * de outro <a> é HTML inválido — o navegador reorganiza a árvore e a hidratação quebra.
-   */
-  const marcaRecorrente = (c: ContaPagarView, className?: string) => {
-    if (!c.recorrenciaId) return null;
-    const titulo = `Conta de uma despesa que se repete${c.refAno && c.refMes ? ` (${rotuloCompetencia(c.refAno, c.refMes)})` : ""}. A repetição se ajusta dentro da própria conta.`;
-    return (
-      <span title={titulo} className={cn("inline-flex items-center gap-1 text-[11px] text-ink-muted", className)} data-selo-recorrente={c.recorrenciaId}>
-        <Repeat className="w-3 h-3 shrink-0" /><span className="truncate">recorrente</span>
-      </span>
-    );
-  };
-
-  /** "a confirmar": o valor é estimado e vai mudar quando o boleto chegar — fica junto do valor */
-  const marcaEstimado = (c: ContaPagarView, className?: string) => c.valorEstimado ? (
-    <span className={cn("text-[11px] font-normal text-atencao-texto", className)}
-      title="Valor estimado: ajuste quando o boleto chegar" data-selo-estimado>a confirmar</span>
-  ) : null;
-
-  const marcasFornecedor = (c: ContaPagarView) => (
-    <>
-      {!c.fornecedor.ativo && <span className="ml-1 text-[10px] font-semibold text-ink-muted">(inativo)</span>}
-      {c.fornecedor.semCadastro && <span className="ml-1 text-[10px] font-semibold text-atencao-texto" title="Fornecedor só em texto: escolha o cadastro na edição">(sem cadastro)</span>}
-    </>
   );
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><Upload className="w-5 h-5 text-ink-muted" /></div>
-          <h1 className="page-title">Contas a pagar</h1>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <button type="button" onClick={exportar} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors" data-exportar-pagar><Download className="w-4 h-4" /> Exportar</button>
-          {podeImportarNf && (
-            <Link href="/estoque/notas?de=contas-pagar" data-lancar-nf className="inline-flex items-center gap-2 bg-white border border-surface-border hover:border-primary-300 hover:bg-primary-50/40 text-ink px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm">
-              <FileText className="w-4 h-4 text-primary-600" /> Lançar a partir de NF
-            </Link>
-          )}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="page-title min-w-0 sm:truncate">Contas a pagar</h1>
+        <div className="flex items-center gap-2 shrink-0">
           {/* Criar conta mexe em dinheiro: só quem tem Financeiro › fluxo de caixa (a tela /nova barra igual) */}
           {podeLote && (
             <Link href="/financeiro/contas-pagar/nova" data-nova-conta className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow">
               <Plus className="w-4 h-4" /> Nova despesa
             </Link>
           )}
+          <div className="hidden md:flex items-center gap-2" data-botoes-topo>
+            <button type="button" onClick={exportar} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors" data-exportar-pagar><Download className="w-4 h-4" /> Exportar</button>
+            {botaoNf}
+          </div>
+          {/* Celular: os outros botões do topo num menu (a primeira conta cabe na primeira tela) */}
+          <div className="md:hidden" data-menu-topo-celular>
+            <MenuAcoes rotulo="Mais opções" largura="w-56">
+              {(f) => (
+                <>
+                  <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }} className="whitespace-nowrap text-left">Exportar</ItemMenu>
+                  {podeImportarNf && <ItemMenu id="lancar-nf" icone={FileText} href="/estoque/notas?de=contas-pagar" className="whitespace-nowrap text-left">Lançar a partir de NF</ItemMenu>}
+                </>
+              )}
+            </MenuAcoes>
+          </div>
         </div>
       </div>
 
-      {/* Barra enxuta: período (pelo vencimento) + busca + "Mais filtros" (painel recolhido) — padrão da casa */}
+      {/* Barra enxuta: período (pelo vencimento) + busca + Conta + "Mais filtros" */}
       <BarraFiltros
+        compacto
         periodo={<BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de vencimento." />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar contas a pagar" carregando={pendente} />}
+        campos={<SeletorContas contas={opcoesConta} escolhidas={escolhidasConta} navegar={navegar} />}
         paramBusca="fornecedor" navegar={navegar}
-        filtros={[
-          { id: "status", label: "Status", params: ["status"], render: () => (
-            <select {...sel("status")} aria-label="Status">
-              <option value="">Todos</option>
-              {Object.entries(LABELS_STATUS_CONTA_PAGAR).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          ) },
-          { id: "fornecedorId", label: "Fornecedor", params: ["fornecedorId"], render: () => (
-            <FiltroBusca param="fornecedorId" rotulo="Fornecedor cadastrado" valor={filtros.fornecedorId} onChange={(v) => navegar({ fornecedorId: v || null })}
-              opcoes={fornecedores.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
-          ) },
-          { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
-            /* Filtro: inclui as inativas (contas antigas continuam filtráveis) */
-            <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
-              opcoes={categorias.filter((x) => !x.grupo && (!x.tipo || x.tipo === "DESPESA" || x.id === filtros.categoria)).map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
-          ) },
-          { id: "centro", label: "Centro de custo", params: ["centro"], render: () => (
-            <FiltroBusca param="centro" rotulo="Centro de custo" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
-              opcoes={centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
-          ) },
-          { id: "origem", label: "Origem", params: ["origem"], render: () => (
-            <select {...sel("origem")} aria-label="Origem">
-              <option value="">Todas</option>
-              <option value="MANUAL">Manual</option>
-              <option value="RECORRENTE">Recorrente</option>
-              <option value="PEDIDO">Pedido de compra</option>
-              <option value="NF">Nota de compra (NF)</option>
-            </select>
-          ) },
-          filtroCancelados(navegar),
-        ]}
+        filtros={maisFiltros}
       />
-      <GradeCards colunas={5}>
-        {CARDS.map((c) => (
-          <CardResumo key={c.key} id={c.key} rotulo={c.rotulo} icone={c.icone} cor={c.cor} dica={c.dica}
-            v={resumo[c.key].v} q={resumo[c.key].q} unidade={["conta", "contas"]}
-            ativo={card === c.key} onClick={() => navegar({ card: card === c.key ? null : c.key })} />
-        ))}
-      </GradeCards>
+      <FaixaResumo itens={faixa} ativo={card} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: card === k ? null : k })} />
 
-      <div className="card overflow-hidden">
-        {/* Celular: um cartão por conta (toque abre o detalhe; ações no ⋮) */}
+      {/* Sem overflow-hidden: o menu "Ações em lote" abre para baixo, por cima das linhas */}
+      <div className="card">
+        <div data-tabela-pagar>
+          {comStatus.length === 0 ? <div className="hidden md:block"><Vazio /></div> : (
+            <TabelaPro
+              tela={TELA_TABELA_PAGAR}
+              preferenciaAntiga={{ tela: TELA_TABELA_PAGAR_ANTIGA, migrar: migrarPreferenciaPagar }}
+              barra={barraSelecao()}
+              ordenacao={{ ativa: ordemAtiva, dir: dirAtiva, onOrdenar: ordenar }}
+              colunas={[
+                { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" } satisfies ColunaPro,
+                { id: "vencimento", titulo: "Vencimento", largura: 120, ordenar: "vencimento" },
+                { id: "pagamento", titulo: "Pagamento", largura: 124, ordenar: "pagamento", dica: DICA_COLUNA_PAGAMENTO },
+                { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, ordenar: "resumo", minimo: 160 },
+                { id: "total", titulo: "Total (R$)", alinhar: "direita", largura: 112, obrigatoria: true, ordenar: "total" },
+                { id: "aPagar", titulo: "A pagar (R$)", alinhar: "direita", largura: 116, ordenar: "aPagar" },
+                { id: "situacao", titulo: "Situação", largura: 136, ordenar: "situacao" },
+                // Do Frivo, no "Colunas", desligadas
+                { id: "numero", titulo: "Nº", largura: 112, classe: "truncate", oculta: true, ordenar: "numero" },
+                { id: "categoria", titulo: "Categoria", largura: 160, oculta: true },
+                { id: "centro", titulo: "Centro de custo", largura: 150, oculta: true, classe: "truncate" },
+                { id: "competencia", titulo: "Competência", largura: 108, oculta: true, ordenar: "competencia" },
+                { id: "forma", titulo: "Forma de pagamento", largura: 170, oculta: true, ordenar: "forma" },
+                { id: "conta", titulo: "Conta", largura: 150, oculta: true, classe: "truncate" },
+                { id: "obra", titulo: "Obra", largura: 100, oculta: true, classe: "truncate" },
+                { id: "previsao", titulo: "Previsão", largura: 104, oculta: true, ordenar: "previsao", dica: "Previsão de pagamento: a data em que a empresa pretende pagar." },
+                { id: "acoes", titulo: "Ações", fixa: true, largura: 40, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
+              ]}
+              linhas={comStatus.map(({ c, sv }) => {
+                const aPagar = valorAPagar(c);
+                const pag = dataDaColunaPagamento(c);
+                return {
+                  id: c.id,
+                  atributos: { "data-linha-conta": c.id }, href: `/financeiro/contas-pagar/${c.id}`,
+                  classe: sv.linhaVermelha ? "even:bg-atrasado-claro bg-atrasado-claro hover:bg-atrasado-claro/70" : undefined,
+                  titulos: { numero: c.numero },
+                  celulas: {
+                    sel: caixa(c),
+                    vencimento: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{c.dataVencimento ? formatarData(c.dataVencimento) : "—"}</span>,
+                    pagamento: (
+                      <span className={cn(PLANILHA.data, pag.prevista ? "text-ink-subtle" : PLANILHA.apagado)} data-pagamento={pag.prevista ? "previsto" : "pago"}
+                        title={pag.prevista && pag.data ? (c.previsaoPagamento ? "Previsão de pagamento" : "Sem previsão: o vencimento") : undefined}>
+                        {pag.data ? formatarData(pag.data) : "—"}
+                      </span>
+                    ),
+                    resumo: <ResumoLancamento c={c} categorias={categorias} />,
+                    total: (
+                      <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>
+                        {valorSemMoeda(c.valorTotal)}
+                        {c.valorEstimado && <span className="block text-[11px] font-normal text-atencao-texto" title="Valor estimado: ajuste quando o boleto chegar" data-selo-estimado>a confirmar</span>}
+                      </span>
+                    ),
+                    // O que falta: igual ao valor sem pagamento; menor na paga em parte; 0 na paga; "—" na cancelada
+                    aPagar: <span className={cn(PLANILHA.numero, "text-ink")} data-a-pagar>{aPagar !== null ? valorSemMoeda(aPagar) : "—"}</span>,
+                    situacao: (
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)} data-situacao>
+                          {sv.linhaVermelha && <AlertTriangle className="w-3 h-3" />}{sv.label}
+                        </span>
+                        {c.temBoleto && <span className="inline-flex text-primary-600" title="Boleto colado: veja no detalhe da conta" data-tem-boleto><Barcode className="w-3.5 h-3.5" /></span>}
+                      </span>
+                    ),
+                    numero: <Link href={`/financeiro/contas-pagar/${c.id}`} title={c.numero} className={cn(PLANILHA.codigo, "font-normal text-primary-600 hover:underline")} data-detalhe-conta={c.numero}>{c.numero}</Link>,
+                    categoria: <CategoriaBadge conta={c} categorias={categorias} linhaUnica />,
+                    centro: centrosDoRateio(c).length > 1
+                      ? <span className={PLANILHA.apagado} title={centrosDoRateio(c).join(" · ")} data-centros-rateio={centrosDoRateio(c).length}>{rotuloCentros(centrosDoRateio(c).length)}</span>
+                      : c.centroCusto
+                      ? <span className={PLANILHA.apagado} title={c.centroCusto.nome} data-centro-custo={c.centroCusto.id}>{c.centroCusto.nome}{!c.centroCusto.ativo && " (inativo)"}</span>
+                      : <span className="text-ink-subtle">—</span>,
+                    competencia: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-competencia>{c.dataCompetencia ? formatarData(c.dataCompetencia) : "—"}</span>,
+                    forma: <span className="text-ink" data-forma>{c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : "—"}</span>,
+                    conta: <span className="text-ink" data-conta-bancaria>{c.contaBancariaNome ?? "—"}</span>,
+                    obra: c.projetoId && c.projetoNumero
+                      ? <Link href={`/projetos/${c.projetoId}`} className="text-acento hover:underline" data-obra>{c.projetoNumero}</Link>
+                      : <span className="text-ink-subtle">—</span>,
+                    previsao: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-previsao>{c.previsaoPagamento ? formatarData(c.previsaoPagamento) : "—"}</span>,
+                    acoes: acoes(c),
+                  },
+                };
+              })}
+            />
+          )}
+        </div>
+
+        {/* Celular: a seleção em cima (só com alguma marcada) e um cartão por conta (toque abre o detalhe; ações no ⋮) */}
+        {n > 0 && <div className="md:hidden px-4 py-2 border-b border-surface-border">{barraSelecao(true)}</div>}
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes-pagar>
           {comStatus.length === 0 ? (
             <li><Vazio /></li>
           ) : comStatus.map(({ c, sv }) => (
             <li key={c.id} className={cn("flex items-start gap-3 px-4 py-3", sv.linhaVermelha && "bg-atrasado-claro", selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
-              <div className="pt-1 w-4 shrink-0"><CheckboxSelecao id={c.id} rotulo={c.numero} /></div>
+              <div className="pt-1 w-4 shrink-0">{caixa(c)}</div>
               <Link href={`/financeiro/contas-pagar/${c.id}`} className="flex-1 min-w-0" aria-label={`Ver detalhes de ${c.numero}`}>
                 <div className="flex items-start justify-between gap-2">
-                  <p className="font-medium text-ink truncate">{c.fornecedor.nome}{marcasFornecedor(c)}</p>
+                  <p className="font-medium text-ink truncate">{c.fornecedor.nome}<MarcasFornecedor c={c} /></p>
                   <p className="font-bold text-ink shrink-0 tabular-nums text-right">
                     {formatarMoeda(c.valorTotal)}
-                    {marcaEstimado(c, "block")}
+                    {c.valorEstimado && <span className="block text-[11px] font-normal text-atencao-texto" data-selo-estimado>a confirmar</span>}
                   </p>
                 </div>
-                <p className="text-xs text-ink-muted truncate">{c.numero} · {resumoDoLancamento(c)}</p>
+                <p className="text-xs text-ink-muted truncate">{c.recorrenciaId && <span className="inline-flex mr-1 align-[-2px]" data-selo-recorrente={c.recorrenciaId}><Repeat className="w-3 h-3" aria-label="Lançamento que se repete" /></span>}{resumoDoLancamento(c)}</p>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
                   <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}</span>
                   <span className="text-xs text-ink-subtle">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
                   {c.status === "PAGO_PARCIAL" && <span className="text-xs text-ink-muted">Falta {formatarMoeda(c.saldoRestante)}</span>}
                   {c.notaCompra && <span className="text-xs text-acento">NF {c.notaCompra.numero}</span>}
-                  {marcaRecorrente(c)}
                   {c.temBoleto && <Barcode className="w-3.5 h-3.5 text-primary-600" aria-label="Boleto colado" />}
                 </div>
               </Link>
@@ -290,74 +420,7 @@ function ContasPagarCorpo({
           ))}
         </ul>
 
-        {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas", preferência por usuário) */}
-        <div data-tabela-pagar>
-          {comStatus.length === 0 ? <div className="hidden md:block"><Vazio /></div> : (
-            <TabelaPro
-              tela="contas-pagar"
-              colunas={[
-                { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" },
-                { id: "vencimento", titulo: "Vencimento", largura: 96 },
-                { id: "numero", titulo: "Nº/Doc", largura: 104, classe: "truncate" },
-                { id: "fornecedor", titulo: "Fornecedor", largura: 220, obrigatoria: true },
-                { id: "descricao", titulo: "Descrição" },
-                { id: "categoria", titulo: "Categoria", largura: 144 },
-                { id: "centro", titulo: "Centro de custo", largura: 128, classe: "truncate", oculta: true },
-                { id: "situacao", titulo: "Situação", largura: 128 },
-                { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
-                { id: "acoes", titulo: "Ações", fixa: true, largura: 40, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
-              ]}
-              linhas={comStatus.map(({ c, sv }) => ({
-                id: c.id,
-                atributos: { "data-linha-conta": c.id }, href: `/financeiro/contas-pagar/${c.id}`,
-                classe: sv.linhaVermelha ? "even:bg-atrasado-claro bg-atrasado-claro hover:bg-atrasado-claro/70" : undefined,
-                celulas: {
-                  sel: <CheckboxSelecao id={c.id} rotulo={c.numero} />,
-                  vencimento: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{c.dataVencimento ? formatarData(c.dataVencimento) : "—"}</span>,
-                  numero: <Link href={`/financeiro/contas-pagar/${c.id}`} title={c.numero} className={cn(PLANILHA.codigo, "font-normal text-primary-600 hover:underline")} data-detalhe-conta={c.numero}>{c.numero}</Link>,
-                  fornecedor: (
-                    <p className={cn(PLANILHA.nome, "truncate")} data-fornecedor={c.fornecedor.id ?? "sem-cadastro"}
-                      title={c.fornecedor.documento ? `${c.fornecedor.nome} · ${formatarCpfCnpj(c.fornecedor.documento)}` : c.fornecedor.nome}>
-                      {c.fornecedor.nome}{marcasFornecedor(c)}
-                    </p>
-                  ),
-                  descricao: (
-                    <div className="flex items-baseline gap-1.5 min-w-0">
-                      <span className="min-w-0 truncate text-ink" title={resumoDoLancamento(c)} data-resumo-lancamento>{resumoDoLancamento(c)}</span>
-                      <Origem c={c} className="shrink-0 max-w-[45%]" />
-                      {marcaRecorrente(c, "shrink-0")}
-                    </div>
-                  ),
-                  categoria: <CategoriaBadge conta={c} categorias={categorias} linhaUnica />,
-                  centro: centrosDoRateio(c).length > 1
-                    ? <span className={PLANILHA.apagado} title={centrosDoRateio(c).join(" · ")} data-centros-rateio={centrosDoRateio(c).length}>{rotuloCentros(centrosDoRateio(c).length)}</span>
-                    : c.centroCusto
-                    ? <span className={PLANILHA.apagado} title={c.centroCusto.nome} data-centro-custo={c.centroCusto.id}>{c.centroCusto.nome}{!c.centroCusto.ativo && " (inativo)"}</span>
-                    : <span className="text-ink-subtle">—</span>,
-                  situacao: (
-                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                      <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)} data-situacao>
-                        {sv.linhaVermelha && <AlertTriangle className="w-3 h-3" />}{sv.label}
-                      </span>
-                      {c.temBoleto && <span className="inline-flex text-primary-600" title="Boleto colado: veja no detalhe da conta" data-tem-boleto><Barcode className="w-3.5 h-3.5" /></span>}
-                    </span>
-                  ),
-                  valor: (
-                    <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>
-                      {valorSemMoeda(c.valorTotal)}
-                      {/* Pago em parte: o que falta, logo abaixo (o card soma por ele) */}
-                      {c.status === "PAGO_PARCIAL" && <span className="block text-[11px] font-normal text-ink-muted" data-saldo>falta {valorSemMoeda(c.saldoRestante)}</span>}
-                      {marcaEstimado(c, "block")}
-                    </span>
-                  ),
-                  acoes: acoes(c),
-                },
-              }))}
-            />
-          )}
-        </div>
-
-        {comStatus.length > 0 && <PainelTotais unidade={["conta", "contas"]}
+        {comStatus.length > 0 && <PainelTotais unidade={["conta", "contas"]} abertoInicial={false} lembrarComo="totais-pagar"
           periodo={{
             rotulo: periodo.rotulo, subtitulo: periodo.tipo === "todos" ? "Todo o período" : periodo.rotulo,
             total: linhaTotal("TOTAL", resumo.TOTAL),
@@ -365,38 +428,64 @@ function ContasPagarCorpo({
           }}
           selecao={{ n: selecionados.size, naPagina: selecionadas.length, total: linhaTotal("TOTAL", totaisSelecao.TOTAL), linhas: CHAVES_PAGAR.filter((k) => k !== "TOTAL").map((k) => linhaTotal(k, totaisSelecao[k])) }}
         />}
-        <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40 space-y-2">
+        <div className="px-3 py-2 border-t border-surface-border bg-surface-alt/40 rounded-b-card space-y-1.5">
           <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="contas" />
           {comFiltro && comStatus.length > 0 && (
-            <p className="text-sm text-ink-muted" data-total-filtrado>
-              Total do filtro: <strong className="text-ink">{formatarMoeda(totalFiltrado)}</strong>{" "}
-              <span className="mx-1 text-ink-subtle">·</span>{" "}
-              Em aberto: <strong className="text-ink" data-total-aberto>{formatarMoeda(totalAberto)}</strong>
+            <p className="text-[13px] text-ink-muted" data-total-filtrado>
+              Total do filtro: <strong className="text-ink">{formatarMoeda(totalFiltrado)}</strong>
+              {" · "}em aberto: <strong className="text-ink" data-total-aberto>{formatarMoeda(totalAberto)}</strong>
             </p>
           )}
         </div>
       </div>
-      {/* Com a barra flutuante na tela, um respiro no fim para o painel de totais rolar acima dela */}
-      {comBarra && <div className="h-24 md:h-20" aria-hidden data-espaco-barra />}
-
-      {/* Barra da seleção: quantas, quanto falta e "Ações em lote" */}
-      {comBarra && (
-        <div className="fixed inset-x-0 bottom-16 md:bottom-4 z-30 flex justify-center px-4 pointer-events-none" data-barra-selecao>
-          <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-surface-border bg-white shadow-card-hover px-4 py-3 max-w-full">
-            <span className="text-sm text-ink" data-barra-contagem>
-              <strong>{selecionadas.length}</strong> {selecionadas.length === 1 ? "conta" : "contas"} · falta <strong className="tabular-nums">{formatarMoeda(saldoSelecionadas)}</strong>
-            </span>
-            <div className="flex flex-wrap items-center gap-2 ml-auto">
-              <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink px-2 py-1.5" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>
-              <AcoesLote lista={{ tipo: "pagar", contas: selecionadas }} onConcluido={() => { limpar(); router.refresh(); }} />
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
 
+function MarcasFornecedor({ c }: { c: ContaPagarView }) {
+  return (
+    <>
+      {!c.fornecedor.ativo && <span className="ml-1 text-[10px] font-semibold text-ink-muted">(inativo)</span>}
+      {c.fornecedor.semCadastro && <span className="ml-1 text-[10px] font-semibold text-atencao-texto" title="Fornecedor só em texto: escolha o cadastro na edição">(sem cadastro)</span>}
+    </>
+  );
+}
+
+/**
+ * "Resumo do lançamento", como no Conta Azul: em cima "N/M - descrição", com o ícone de repetição na frente; embaixo a
+ * etiqueta da categoria (ou "2 categorias"), o centro de custo e o fornecedor, e a origem do Frivo (NF, pedido) no fim.
+ */
+function ResumoLancamento({ c, categorias }: { c: ContaPagarView; categorias: CategoriaFinanceiraOpcao[] }) {
+  const resumo = resumoDoLancamento(c);
+  const centros = centrosDoRateio(c);
+  const centro = centros.length > 1 ? rotuloCentros(centros.length) : c.centroCusto?.nome ?? null;
+  const tituloRepeticao = `Lançamento que se repete${c.refAno && c.refMes ? ` (${rotuloCompetencia(c.refAno, c.refMes)})` : ""}`;
+  return (
+    <div className="min-w-0 py-0.5" data-resumo-lancamento>
+      <Link href={`/financeiro/contas-pagar/${c.id}`} title={resumo} className="flex items-center gap-1 max-w-full text-ink hover:text-primary-600" data-abrir-detalhes={c.id}>
+        {c.recorrenciaId && <span className="inline-flex shrink-0 text-ink-muted" title={tituloRepeticao} data-selo-recorrente={c.recorrenciaId}><Repeat className="w-3 h-3" aria-label={tituloRepeticao} /></span>}
+        <span className="truncate">{resumo}</span>
+      </Link>
+      <div className="flex items-center gap-1.5 min-w-0 mt-0.5">
+        <span className="shrink-0 max-w-[40%] min-w-0"><CategoriaBadge conta={c} categorias={categorias} linhaUnica /></span>
+        {centro && <span className="shrink-0 max-w-[25%] truncate text-[11px] px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted" title={centros.length > 1 ? centros.join(" · ") : centro} data-centro-resumo>{centro}</span>}
+        <span className="min-w-0 truncate text-[12px] text-ink-muted" data-fornecedor={c.fornecedor.id ?? "sem-cadastro"}
+          title={c.fornecedor.documento ? `${c.fornecedor.nome} · ${formatarCpfCnpj(c.fornecedor.documento)}` : c.fornecedor.nome}>
+          {c.fornecedor.nome}<MarcasFornecedor c={c} />
+        </span>
+        {c.notaCompra ? (
+          <Link href={`/estoque/notas/${c.notaCompra.id}`} title={`NF ${c.notaCompra.numero}`} className="ml-auto shrink-0 max-w-[30%] inline-flex items-center gap-1 text-[11px] text-acento hover:underline" data-origem-conta>
+            <FileText className="w-3 h-3 shrink-0" /><span className="truncate">NF {c.notaCompra.numero}</span>
+          </Link>
+        ) : c.pedidoCompra ? (
+          <span className="ml-auto shrink-0 max-w-[30%] inline-flex items-center gap-1 text-[11px] text-ink-muted" title={`Pedido ${c.pedidoCompra.numero}`} data-origem-conta>
+            <ShoppingCart className="w-3 h-3 shrink-0" /><span className="truncate">Pedido {c.pedidoCompra.numero}</span>
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
 /** A lista vazia com um card ligado diz qual */
 const VAZIO_CARD: Record<string, string> = {

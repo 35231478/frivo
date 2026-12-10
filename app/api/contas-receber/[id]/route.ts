@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -8,19 +9,22 @@ import { contaReceberUpdateSchema } from "@/lib/validations";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import {
-  descreverAlteracoes, motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, motivoNaoTrocarCliente, travasDaConta,
+  ALCANCES, descreverAlteracoes, motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, motivoNaoTrocarCliente, travasDaConta,
 } from "@/lib/financeiro/conta-receber-gestao";
 import { detalhesDaConta, registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { statusReceberPeloVencimento } from "@/lib/financeiro-server";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 import { distribuirRateio, motivoRateioInvalido, rotuloCategorias, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ErroRateio, camposDoPrincipal, conferirRateio, gravarRateio, lerRateio, rateioSchema } from "@/lib/financeiro/rateio-receber-server";
+import { aplicarNasProximas, cancelarProximas, type MudancasDaOcorrencia } from "@/lib/financeiro/recorrencia-receber-server";
 
 /**
  * O corpo da edição + o rateio (PR 3): uma lista troca as linhas; null tira o rateio (a categoria e o centro de custo
  * do corpo voltam a valer). Sem rateio no corpo, o rateio que a conta tem vai para o valor novo, na proporção.
+ * O alcance (PR 4), na ocorrência da repetição: "esta" (o padrão) ou "proximas" (esta e as próximas em aberto da mesma
+ * regra; editar leva a mesma mudança, menos as datas, e cancelar cancela as próximas).
  */
-const schemaEdicao = contaReceberUpdateSchema.extend({ rateio: rateioSchema.optional().nullable() });
+const schemaEdicao = contaReceberUpdateSchema.extend({ rateio: rateioSchema.optional().nullable(), alcance: z.enum(ALCANCES).optional() });
 const textoRateio = (ls: readonly LinhaRateio[]) => (temRateio(ls) ? rotuloCategorias(ls.length) : "sem rateio");
 
 type Params = { params: Promise<{ id: string }> };
@@ -176,7 +180,34 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (!virou.count) return NextResponse.json({ erro: "Esta conta já está cancelada (ou mudou). Atualize a tela." }, { status: 409 });
   }
 
-  // A conta e as linhas do rateio na MESMA transação
+  // Repetir lançamento (PR 4): a ocorrência com alcance "proximas" leva a mesma mudança às seguintes em aberto
+  const origemRepeticao = d.alcance === "proximas" && existente.recorrenciaId && existente.recorrenciaNumero != null
+    ? { numero: existente.numero, recorrenciaId: existente.recorrenciaId, recorrenciaNumero: existente.recorrenciaNumero }
+    : null;
+  let proximas = 0;
+  /** Só o que mudou nesta conta vai junto (nunca as datas, o cliente ou o NSU) */
+  const mudancas: MudancasDaOcorrencia = {};
+  if (origemRepeticao && !mudaStatus) {
+    if (d.descricao !== undefined && d.descricao !== existente.descricao) mudancas.descricao = d.descricao;
+    if (d.valor !== undefined && Number(d.valor) !== Number(existente.valor)) mudancas.valor = Number(d.valor);
+    if (d.formaPagamento !== undefined && (d.formaPagamento ?? null) !== existente.formaPagamento) mudancas.formaPagamento = d.formaPagamento ?? null;
+    if (d.observacao !== undefined && (d.observacao || null) !== existente.observacao) mudancas.observacao = d.observacao || null;
+    if (d.codigoReferencia !== undefined && (d.codigoReferencia || null) !== existente.codigoReferencia) mudancas.codigoReferencia = d.codigoReferencia || null;
+    if (contaBancaria.contaBancariaId !== undefined && contaBancaria.contaBancariaId !== existente.contaBancariaId) {
+      mudancas.contaBancariaId = contaBancaria.contaBancariaId;
+      mudancas.banco = banco ?? null;
+    }
+    if (d.rateio !== undefined && linhasNovas) mudancas.rateio = linhasNovas;
+    if (d.rateio === undefined || d.rateio === null) {
+      if (categoria.categoriaId !== undefined && (d.rateio === null || categoria.categoriaId !== existente.categoriaId)) {
+        mudancas.categoriaId = categoria.categoriaId;
+        mudancas.categoria = categoria.nome ?? null;
+      }
+      if (centro.centroCustoId !== undefined && (d.rateio === null || centro.centroCustoId !== existente.centroCustoId)) mudancas.centroCustoId = centro.centroCustoId;
+    }
+  }
+
+  // A conta e as linhas do rateio na MESMA transação (e, com alcance, as próximas em aberto)
   const atualizada = await prisma.$transaction(async (tx) => {
     const a = await tx.contaReceber.update({
       where: { id },
@@ -198,6 +229,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
         dataCompetencia: d.dataCompetencia === undefined ? undefined : d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
         codigoReferencia: d.codigoReferencia === undefined ? undefined : d.codigoReferencia || null,
         nsu: d.nsu === undefined ? undefined : d.nsu || null,
+        // PR 6: a previsão só é guardada (o status e o vencimento não mudam por ela)
+        previsaoRecebimento: d.previsaoRecebimento === undefined ? undefined : d.previsaoRecebimento ? new Date(d.previsaoRecebimento.slice(0, 10)) : null,
         ...(novoCliente && { clienteId: novoCliente.id, clienteCnpj: novoCliente.cpfCnpj }),
         ...(mudaStatus && d.status === "CANCELADO" && { canceladaEm: new Date(), motivoCancelamento: d.motivoCancelamento }),
       },
@@ -207,13 +240,18 @@ export async function PUT(req: NextRequest, { params }: Params) {
       },
     });
     if (linhasNovas) await gravarRateio(tx, { empresaId, contaId: id, linhas: linhasNovas });
+    if (origemRepeticao && !mudaStatus) proximas = (await aplicarNasProximas(tx, { empresaId, usuarioId, origem: origemRepeticao, mudancas })).length;
     return a;
-  });
+  }, { timeout: 60_000 });
 
   // Linha do tempo: cancelamento e o que mudou na edição (a baixa grava o dela)
   const evento = (tipo: string, detalhe: string | null) => registrarEventoCR({ empresaId, contaReceberId: id, tipo, detalhe, usuarioId });
   if (mudaStatus && d.status === "CANCELADO") {
     await evento("CANCELADA", d.motivoCancelamento!);
+  }
+  // Esta e as próximas em aberto: cancelar cancela as seguintes da regra que ainda estão em aberto
+  if (origemRepeticao && mudaStatus && d.status === "CANCELADO") {
+    proximas = await prisma.$transaction((tx) => cancelarProximas(tx, { empresaId, usuarioId, origem: origemRepeticao, motivo: d.motivoCancelamento! }));
   }
   const resumo = (c: typeof existente | typeof atualizada) => ({
     cliente: c.cliente ? c.cliente.nomeFantasia ?? c.cliente.nome : null, descricao: c.descricao, valor: Number(c.valor), dataVencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
@@ -221,6 +259,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     categoria: c.categoriaFinanceira?.nome ?? c.categoria ?? null, centroCusto: c.centroCusto?.nome ?? null,
     contaBancaria: c.contaBancaria?.nome ?? c.banco ?? null, observacao: c.observacao ?? null,
     dataCompetencia: c.dataCompetencia ? chaveDiaCivil(c.dataCompetencia) : null, codigoReferencia: c.codigoReferencia ?? null, nsu: c.nsu ?? null,
+    previsaoRecebimento: c.previsaoRecebimento ? chaveDiaCivil(c.previsaoRecebimento) : null,
   });
   if (!mudaStatus || (d.status !== "RECEBIDO" && d.status !== "CANCELADO")) {
     let mudancas = descreverAlteracoes(resumo(existente), resumo(atualizada));
@@ -239,7 +278,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   const { categoriaFinanceira: _c, centroCusto: _cc, contaBancaria: _cb, cliente: _cl, ...corpo } = atualizada;
-  return NextResponse.json(corpo);
+  // Com alcance: quantas das próximas mudaram junto
+  return NextResponse.json(origemRepeticao ? { ...corpo, proximas } : corpo);
 }
 
 /**

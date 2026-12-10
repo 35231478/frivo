@@ -58,6 +58,8 @@ export const TOLERANCIA_ALTERADO_MS = 2000;
 
 /** Nome de cada vínculo, no motivo do "fica". O que não está aqui vira o nome do campo em palavras. */
 export const NOMES_VINCULO: Record<string, string> = {
+  // Conciliação bancária (F11): regra de "Configurar conciliação › Automações" que sugere o cliente ou fornecedor
+  conciliacaoAutomacoes: "automações da conciliação bancária",
   // COM-1: regra de comissão por serviço ou por cargo
   comissaoRegras: "regras de comissão",
   comissaoTetos: "tetos de comissão",
@@ -74,7 +76,7 @@ export const NOMES_VINCULO: Record<string, string> = {
   laudosQualidadeAr: "laudos da qualidade do ar",
   // Atendimento WhatsApp: a conversa ligada ao cliente (ou ao contato) segura o desfazer
   whatsappConversas: "conversas do WhatsApp",
-  desempenhoPenalidades: "penalidades de desempenho", contasPagar: "contas a pagar", recorrenciasPagar: "despesas recorrentes",
+  desempenhoPenalidades: "penalidades de desempenho", contasPagar: "contas a pagar", recorrenciasPagar: "despesas recorrentes", recorrenciasReceber: "receitas recorrentes",
   notasCompra: "notas de compra", deParas: "vínculos com fornecedor", pedidosCompra: "pedidos de compra",
   orcamentoItens: "itens de orçamento", medicaoItens: "itens de medição", tabelaItens: "tabelas de preço", contratosPadrao: "contratos",
   notasFiscaisItens: "notas fiscais", osItens: "itens de OS", materiais: "materiais do serviço", pedidoItens: "pedidos de compra",
