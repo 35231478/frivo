@@ -84,6 +84,8 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
     projetoId: initialData?.projetoId ?? "",
     // P1: competência e código de referência, os da Nova despesa
     dataCompetencia: initialData?.dataCompetencia ? String(initialData.dataCompetencia).slice(0, 10) : "",
+    // P6: a previsão de pagamento (só no Editar; vazia = a lista mostra o vencimento)
+    previsaoPagamento: initialData?.previsaoPagamento ? String(initialData.previsaoPagamento).slice(0, 10) : "",
     codigoReferencia: initialData?.codigoReferencia ?? "",
   });
   // Projetos O-3: a obra da conta (o custo real da obra). A conta da nota, do reembolso e do colaborador não leva obra
@@ -203,6 +205,7 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
           boleto: form.boleto.trim() || null,
           dataCompetencia: form.dataCompetencia || null,
           codigoReferencia: form.codigoReferencia.trim() || null,
+          ...(isEditing && !recorrente && { previsaoPagamento: form.previsaoPagamento || null }),
           ...(aceitaObra ? { projetoId: form.projetoId || null } : { projetoId: undefined }),
           // Rateio: ligado manda as linhas; desligado numa conta que tinha tira (null); sem rateio, nada
           ...(comRateio ? { rateio: normalizarRateio(linhasRateio, valorNum) } : temRateio(rateioAntes) && isEditing ? { rateio: null } : {}),
@@ -349,6 +352,11 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
             <FormField label="Conta de pagamento" dica="De onde o dinheiro sai. Cadastre em Financeiro › Contas bancárias.">
               <SeletorCadastro entidade="contas-bancarias" valor={form.contaBancariaId} vazio="Não definida" editavel onChange={(v) => upd("contaBancariaId", v)} nome="contaBancariaId" />
             </FormField>
+            {isEditing && !recorrente && (
+              <FormField label="Previsão de pagamento" dica="A data em que a empresa pretende pagar. Não muda o vencimento nem a situação.">
+                <InputData value={form.previsaoPagamento} onChange={(v) => upd("previsaoPagamento", v)} aria-label="Previsão de pagamento" />
+              </FormField>
+            )}
             {!recorrente && <FormField label="Código de referência" name="codigoReferencia">
               <Input value={form.codigoReferencia} onChange={(e) => upd("codigoReferencia", e.target.value)} maxLength={60} placeholder="Opcional" />
             </FormField>}

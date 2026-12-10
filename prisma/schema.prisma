@@ -5737,6 +5737,9 @@ model ContaPagar {
   /// fornecedor. As contas antigas ficam vazias; onde precisar de uma data, vale o vencimento.
   dataCompetencia    DateTime?        @map("data_competencia") @db.Date
   codigoReferencia   String?          @map("codigo_referencia") @db.VarChar(60)
+  /// Previsão de pagamento (P6): a data em que a empresa pretende pagar. Só guardada e mostrada (coluna Pagamento,
+  /// filtro, Editar); não mexe no vencimento, no status nem nos cards. Vazia = a tela mostra o vencimento
+  previsaoPagamento  DateTime?        @map("previsao_pagamento") @db.Date
   /// PARCELADO (P1): cada parcela é uma conta a pagar inteira. Todas apontam para a 1ª parcela (inclusive ela),
   /// que é o lançamento; o número e o total viram o "2/3" da lista. As duplicatas da nota de compra gravam o
   /// número e o total. Nulos nas contas antigas (prisma/sql/2027-05-20_nova_despesa.sql)

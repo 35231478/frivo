@@ -29,7 +29,7 @@ let caixa: HTMLDivElement;
 let respostas: Record<string, { status: number; corpo: unknown }>;
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
 
-// Desde o P0 a conta a pagar tem conta de pagamento: vem marcada no "Registrar pagamento"
+// Desde o P0 a conta a pagar tem conta de pagamento: vem marcada no "Informar pagamento"
 const CONTA = { id: "cp1", numero: "CP-2026-0118", fornecedor: "Clima Peças", valorTotal: 1000, valorPago: 0, saldoRestante: 1000, status: "PENDENTE", contaBancariaId: "cb1" };
 
 beforeEach(() => {
@@ -82,15 +82,15 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
 
   it("na ficha: com Financeiro › fluxo de caixa, pagar é o botão com texto e o resto vai no ⋮", async () => {
     await montar(permissoesTotais());
-    expect(txt($("[data-registrar-pagamento]"))).toBe("Registrar pagamento");
+    expect(txt($("[data-registrar-pagamento]"))).toBe("Informar pagamento");
     // FIN-34: o ⋮ da ficha é o mesmo da lista, sem "Ver detalhes" (já está nela) nem pagar (é o botão)
-    expect(await maisAcoes()).toEqual(["historico", "editar", "tornar-recorrente", "cancelar"]);
+    expect(await maisAcoes()).toEqual(["editar", "historico", "tornar-recorrente", "cancelar"]);
     expect(itemDoMenu("editar")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1/editar");
   });
 
   it("na ficha sem boleto: 'Adicionar boleto' no ⋮ leva ao campo do boleto na edição (FIN-35)", async () => {
     await montar(permissoesTotais(), { conta: { ...CONTA, semBoleto: true } });
-    expect(await maisAcoes()).toEqual(["historico", "editar", "adicionar-boleto", "tornar-recorrente", "cancelar"]);
+    expect(await maisAcoes()).toEqual(["editar", "historico", "adicionar-boleto", "tornar-recorrente", "cancelar"]);
     expect(itemDoMenu("adicionar-boleto")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1/editar#boleto");
   });
 
@@ -104,7 +104,7 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
     await montar(permissoesTotais(), { menu: true });
     await clicar($("button[aria-label^='Ações']"));
     // "tornar-recorrente" é da despesa recorrente e também mexe em dinheiro: entra na mesma guarda
-    expect(itensDoMenu()).toEqual(["detalhes", "pagar", "historico", "editar", "tornar-recorrente", "cancelar"]);
+    expect(itensDoMenu()).toEqual(["pagar", "editar", "detalhes", "historico", "tornar-recorrente", "cancelar"]);
   });
 
   it("conta já paga: nem com permissão aparece pagar ou editar (só o histórico)", async () => {
@@ -184,7 +184,7 @@ describe("registrar pagamento", () => {
       valor.dispatchEvent(new Event("input", { bubbles: true }));
     });
     respostas["/api/contas-pagar/cp1/pagamentos"] = { status: 201, corpo: { ok: true } };
-    await clicar(botao("Registrar pagamento"));
+    await clicar(botao("Informar pagamento"));
     expect(chamadas.at(-1)!.corpo.valor).toBe(400);
     expect(semNbsp(avisos.lista.at(-1)![0])).toBe("Pagamento de R$ 400,00 registrado. Saldo de R$ 600,00.");
   });
@@ -193,7 +193,7 @@ describe("registrar pagamento", () => {
     await montar(permissoesTotais(), { conta: { ...CONTA, contaBancariaId: null } });
     await clicar($("[data-registrar-pagamento]"));
     expect(txt(doc("[role='dialog']"))).toContain("Conta de pagamento*");
-    await clicar(botao("Registrar pagamento"));
+    await clicar(botao("Informar pagamento"));
     expect(chamadas.filter((c) => c.metodo === "POST")).toHaveLength(0);
     expect(txt(doc("[role='dialog']"))).toContain("Informe a conta de pagamento.");
     expect(avisos.lista).toHaveLength(0);
@@ -202,7 +202,7 @@ describe("registrar pagamento", () => {
   it("total: o toast diz que a conta foi quitada", async () => {
     await abrir();
     respostas["/api/contas-pagar/cp1/pagamentos"] = { status: 201, corpo: { ok: true } };
-    await clicar(botao("Registrar pagamento"));
+    await clicar(botao("Informar pagamento"));
     expect(semNbsp(avisos.lista.at(-1)![0])).toBe("Pagamento de R$ 1.000,00 registrado. Conta quitada.");
   });
 
@@ -210,7 +210,7 @@ describe("registrar pagamento", () => {
     await abrir();
     respostas["/api/contas-pagar/cp1/pagamentos"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
     nav.refresh.mockClear();
-    await clicar(botao("Registrar pagamento"));
+    await clicar(botao("Informar pagamento"));
     expect(txt(doc("[role='dialog']"))).toContain("Sem permissão para esta ação");
     expect(avisos.lista).toEqual([]);
     expect(nav.refresh).not.toHaveBeenCalled();
