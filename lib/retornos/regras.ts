@@ -101,6 +101,25 @@ export const retornoSchema = z.object({
 }).strict();
 export type RetornoEntrada = z.infer<typeof retornoSchema>;
 
+/* ───────── ao concluir a atividade ───────── */
+
+/**
+ * O campo opcional "Próxima manutenção" do Concluir (escritório e app do colaborador): em 6 ou 12 meses do dia da
+ * conclusão, ou a data escolhida. Ausente ou nulo = não programar. Local, equipamentos e serviço vêm da OS.
+ */
+export const proximaManutencaoSchema = z.union([
+  z.object({ meses: z.union([z.literal(6), z.literal(12)]) }).strict(),
+  z.object({ dataPrevista: z.string().refine(chaveValida, "Informe uma data válida.") }).strict(),
+], { errorMap: () => ({ message: "Escolha em 6 meses, em 12 meses ou uma data." }) });
+export type ProximaManutencao = z.infer<typeof proximaManutencaoSchema>;
+
+/** A data prevista da escolha, contada do dia da conclusão */
+export const dataDaEscolha = (p: ProximaManutencao, diaDaConclusao: string) =>
+  "meses" in p ? dataDoRetorno(diaDaConclusao, p.meses) : p.dataPrevista;
+
+export const MSG_SO_AO_CONCLUIR = "A próxima manutenção só é combinada ao concluir a atividade.";
+export const MSG_RETORNO_JA_COMBINADO = "Esta OS já tem a próxima manutenção combinada. Para mudar, use a ficha do cliente.";
+
 /** A data prevista não pode ficar no passado (a de hoje vale: o aviso aparece já) */
 export const MSG_DATA_PASSADA = "A data prevista não pode ser antes de hoje.";
 export const MSG_RETORNO_NAO_ENCONTRADO = "Retorno não encontrado.";
