@@ -55,7 +55,7 @@ export function ContaPagarAcoes({ conta, menu, contaPadraoId }: { conta: Conta; 
   const cancelar = () => setModal("cancelar");
 
   // O mesmo menu na lista e no detalhe da conta (FIN-34: lá o pagamento é o botão com texto ao lado do ⋮). P6: os nomes
-  // e a ordem do Conta Azul (Informar pagamento, Editar lançamento, Ver detalhes do lançamento, Excluir lançamento, que
+  // e a ordem do Conta Azul (Informar pagamento, Editar lançamento, Ver detalhes do lançamento, o Excluir do Conta Azul, que
   // no Frivo é Cancelar); os do Frivo (histórico, estorno, boleto, repetir) ficam antes do Cancelar
   const itens = (f: () => void) => (
     <>
