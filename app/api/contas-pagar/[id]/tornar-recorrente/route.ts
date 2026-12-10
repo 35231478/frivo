@@ -34,7 +34,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     diaVencimento: d.diaVencimento ?? base.getDate(),
     passoMeses: d.passoMeses ?? 1,
   };
-  const erro = validarRegra(completa);
+  // A regra nova é sempre com fim (P4): termina após N ocorrências
+  const erro = validarRegra(completa, { comFim: true });
   if (erro) return NextResponse.json({ erro }, { status: 400 });
   // Conta de pagamento: sem o campo, a regra repete a da conta; escolhida, precisa ser da empresa
   if (d.contaBancariaId !== undefined) {

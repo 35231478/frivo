@@ -1,3 +1,9 @@
+import { rotuloNoConjunto } from "@/lib/financeiro/parcelas";
+import { rotuloCategorias, temRateio, type LinhaRateioView } from "@/lib/financeiro/rateio";
+import { ListaRateio } from "@/components/financeiro/lista-rateio";
+import { ListaAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
+import { hrefAnexoPagar } from "@/lib/financeiro/anexos-receber";
+import { anexosDoDetalhePagar } from "@/lib/financeiro/anexos-pagar-server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -42,12 +48,26 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
       recorrencia: { select: { id: true, descricao: true, passoMeses: true, diaVencimento: true, situacao: true } },
       tecnico: { select: { id: true, nome: true } },
       contaBancaria: { select: { id: true, nome: true, ativo: true } },
+      // Rateio (P3): as categorias da conta, com valor, % e centros
+      rateios: {
+        orderBy: [{ ordem: "asc" }, { id: "asc" }],
+        select: {
+          categoriaId: true, valor: true, percentual: true, categoria: { select: { nome: true } },
+          centros: { orderBy: { id: "asc" }, select: { centroCustoId: true, valor: true, percentual: true, centroCusto: { select: { nome: true } } } },
+        },
+      },
     },
   });
   if (!conta) notFound();
-  const [categorias, contaPadraoId] = await Promise.all([
+  const rateio: LinhaRateioView[] = conta.rateios.map((r) => ({
+    categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome,
+    centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: Number(x.valor), percentual: Number(x.percentual), nome: x.centroCusto.nome })),
+  }));
+  const [categorias, contaPadraoId, anexos] = await Promise.all([
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true, tipo: true, grupo: true, grupoId: true, codigo: true } }),
     contaPadraoDaEmpresa(empresaId),
+    // Anexos (P5): os da conta e, na parcela, os do lançamento
+    anexosDoDetalhePagar(empresaId, conta.id, conta.lancamentoId),
   ]);
   const forn = fornecedorDaConta(conta);
   const sv = statusVisualPagar(conta.status, conta.dataVencimento);
@@ -116,12 +136,17 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
           <p className="text-sm font-semibold text-ink mb-1">Dados da conta</p>
           <dl className="divide-y divide-surface-border">
             {linha("Vencimento", formatarData(conta.dataVencimento))}
+            {rotuloNoConjunto(conta.parcelaNumero, conta.parcelaTotal) && linha("Parcela", rotuloNoConjunto(conta.parcelaNumero, conta.parcelaTotal), "data-parcela-conta")}
+            {conta.dataCompetencia && linha("Competência", formatarData(conta.dataCompetencia), "data-competencia-conta")}
+            {conta.codigoReferencia && linha("Código de referência", conta.codigoReferencia, "data-codigo-referencia")}
             {linha("Saldo", <span className="font-semibold tabular-nums">{formatarMoeda(Number(conta.saldoRestante))}</span>)}
             {jurosMulta > 0 && linha(ROTULO_JUROS_MULTA, <span className="tabular-nums">{formatarMoeda(jurosMulta)} <span className="text-ink-muted">(no total)</span></span>, "data-juros-conta")}
-            {linha("Categoria", <CategoriaBadge conta={conta} categorias={categorias} />)}
-            {linha("Centro de custo", conta.centroCusto
-              ? <span data-centro-custo={conta.centroCusto.id}>{conta.centroCusto.nome}{!conta.centroCusto.ativo && <span className="text-ink-muted"> (inativo)</span>}</span>
-              : <span className="text-ink-subtle">—</span>)}
+            {temRateio(rateio) ? linha("Categoria", `${rotuloCategorias(rateio.length)} (rateio)`, "data-categoria-rateio") : <>
+              {linha("Categoria", <CategoriaBadge conta={conta} categorias={categorias} />)}
+              {linha("Centro de custo", conta.centroCusto
+                ? <span data-centro-custo={conta.centroCusto.id}>{conta.centroCusto.nome}{!conta.centroCusto.ativo && <span className="text-ink-muted"> (inativo)</span>}</span>
+                : <span className="text-ink-subtle">—</span>)}
+            </>}
             {conta.projeto && linha("Obra", <Link href={`/projetos/${conta.projeto.id}`} className="text-acento hover:underline" data-obra-conta>{conta.projeto.numero} — {conta.projeto.titulo}</Link>)}
             {linha("Conta de pagamento", conta.contaBancaria
               ? <span data-conta-pagamento={conta.contaBancaria.id}>{conta.contaBancaria.nome}{!conta.contaBancaria.ativo && <span className="text-ink-muted"> (inativa)</span>}</span>
@@ -150,6 +175,20 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
             {conta.status === "CANCELADO" && conta.motivoCancelamento && linha("Motivo do cancelamento",
               <span className="text-atrasado-texto [overflow-wrap:anywhere]">{conta.motivoCancelamento}</span>, "data-motivo-cancelamento")}
           </dl>
+          {temRateio(rateio) && (
+            <div className="mt-3 space-y-2">
+              <p className="text-sm font-semibold text-ink">Rateio</p>
+              <ListaRateio linhas={rateio} />
+            </div>
+          )}
+          {anexos.length > 0 && (
+            <div className="mt-3 space-y-2" data-anexos-detalhe>
+              <p className="text-sm font-semibold text-ink">Anexos</p>
+              <ListaAnexos itens={anexos.map((a) => ({
+                chave: a.id, nome: a.nome, tamanho: a.tamanho, tipo: a.tipo, href: hrefAnexoPagar(a.contaId, a.id), doLancamento: a.doLancamento,
+              }))} />
+            </div>
+          )}
         </div>
 
         {conta.linhaDigitavel && <div className="card p-4 sm:p-5 space-y-3" data-boleto-conta>

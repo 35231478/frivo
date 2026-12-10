@@ -414,6 +414,28 @@ Tela nova, `/financeiro/competencia`, "Visão de competência" no menu e "Compet
 
 Editar lançamento(s) em lote: print pendente. Até ele, a seleção só soma e exclui.
 
+**Como o F8 entrou.**
+
+- **Endereço e menu:** `/financeiro/competencia`, "Visão de competência" no grupo Tesouraria, logo abaixo do extrato
+  (o lugar final vem no F12). Mesma permissão do extrato.
+- **Topo:** Nova ▾ (Receita, Despesa, Transferência), Relatórios ▾, Exportar e Imprimir. O Importar ▾ não entrou: o
+  extrato também não tem.
+- **Filtros:** o período (a mesma barra do extrato, que abre no mês com ‹ ›), "Pesquisar no período selecionado" e
+  Mais filtros com categoria, centro de custo, cliente/fornecedor e origem do lançamento.
+- **Linhas:** a avulsa ("1x"); o lançamento parcelado uma vez só ("3x", com o valor cheio); cada ocorrência da
+  repetição, com o ícone (despesa recorrente e mensalidade de contrato). Ficam fora a cancelada, a excluída e a
+  renegociação: vale a cobrança original, como no total do receber.
+- **Data:** receita na competência, senão no vencimento. Despesa na competência (P1 do pagar); sem ela, com mês de
+  referência, o dia do vencimento dentro daquele mês; sem os dois, o vencimento.
+- **Despesa parcelada (P1 do pagar):** uma linha só, a da 1ª parcela, que é o lançamento: "3x", o número sem o "/1"
+  e a soma das parcelas não canceladas. A duplicata da nota de compra não é lançamento parcelado e segue uma por uma.
+- **Origem:** Venda (receita de medição, fatura, orçamento, contrato ou obra), Compra (despesa de nota ou pedido de
+  compra) e Lançamento financeiro. A origem do Frivo com link fica no fim do resumo.
+- **Seleção:** "N registros selecionados", Limpar e Excluir lançamento(s). A exclusão vai um por um, pela regra da
+  lista de cada um, com o motivo. O rodapé mostra os lançamentos selecionados e o valor total do período.
+- **Sem dado para mostrar:** a coluna do comprovante e o topo preso ao rolar não entraram. O Frivo não guarda anexo
+  nas contas.
+
 ## Parte 6. Contas financeiras
 
 A tela "Contas bancárias" vira "Contas financeiras" (pergunta 5), com as três telas do Conta Azul: lista,
@@ -568,6 +590,22 @@ As regras e as chaves são por empresa (SQL só aditivo, em arquivo separado).
 
 **Menu.** A ordem do Conta Azul para o que existe nos dois (pergunta 5). Entra por último, quando as telas
 novas já existirem, num PR só de menu.
+
+**Como o F12 entrou.** O Financeiro virou uma lista só, sem os grupos Recebimentos, Pagamentos, Tesouraria, Fiscal
+e Pessoal:
+
+1. Painel financeiro
+2. Contas bancárias (o nome muda para "Contas financeiras" com o F9)
+3. Visão de competência
+4. Contas a pagar, e logo depois Despesas de campo e Pedidos de compra
+5. Contas a receber, e logo depois Medições e Faturamento de contratos
+6. Extrato de movimentações
+7. Fluxo de caixa
+8. Cadastros (recolhido): Categorias financeiras e Fornecedores
+9. Notas fiscais, Dados fiscais (NFS-e) e Custo de pessoal
+
+Os endereços e as permissões de cada item não mudaram. Cadastros fica antes dos itens só do Frivo porque, no
+Conta Azul, ele fecha a lista dele.
 
 **Identidade.** As telas novas nascem no padrão do Frivo (`docs/design-system.md`), sem ícone decorativo no
 título, sem ⓘ com parágrafo, com a faixa de totais comum das listas. As telas que saem levam junto os achados da

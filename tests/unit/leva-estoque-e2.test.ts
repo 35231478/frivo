@@ -348,10 +348,11 @@ describe("lançar a nota", () => {
     const r = await lancarApi(id);
     const fornecedorId = T("notaCompra")[0].fornecedorId;
     const novas = T("contaPagar").filter((c) => c.notaCompraId === id);
-    expect(novas.map((c) => [c.numero, c.valorTotal, c.saldoRestante, c.valorPago, c.status, c.dataVencimento.toISOString(), c.descricao])).toEqual([
-      ["CP-8", 583.1, 583.1, 0, "PENDENTE", "2026-11-14T12:00:00.000Z", "NF 4521/1 — parcela 1/3"],
-      ["CP-9", 583.1, 583.1, 0, "PENDENTE", "2026-12-14T12:00:00.000Z", "NF 4521/1 — parcela 2/3"],
-      ["CP-10", 583.1, 583.1, 0, "PENDENTE", "2027-01-13T12:00:00.000Z", "NF 4521/1 — parcela 3/3"],
+    // P1 do contas a pagar: "Compra NF 4521/1" e o número no conjunto ("2/3" na lista), como no Conta Azul
+    expect(novas.map((c) => [c.numero, c.valorTotal, c.saldoRestante, c.valorPago, c.status, c.dataVencimento.toISOString(), c.descricao, c.parcelaNumero, c.parcelaTotal])).toEqual([
+      ["CP-8", 583.1, 583.1, 0, "PENDENTE", "2026-11-14T12:00:00.000Z", "Compra NF 4521/1", 1, 3],
+      ["CP-9", 583.1, 583.1, 0, "PENDENTE", "2026-12-14T12:00:00.000Z", "Compra NF 4521/1", 2, 3],
+      ["CP-10", 583.1, 583.1, 0, "PENDENTE", "2027-01-13T12:00:00.000Z", "Compra NF 4521/1", 3, 3],
     ]);
     expect(novas.every((c) => c.empresaId === "e1" && c.fornecedorId === fornecedorId && c.fornecedor === "FRIGELAR COMERCIO E DISTRIBUICAO S.A." && c.fornecedorCnpj === "11222333000181" && c.pedidoCompraId === null)).toBe(true);
     expect(novas[0].observacao).toBe(`Duplicata 001 da NF-e ${CHAVE1}`);
@@ -372,7 +373,7 @@ describe("lançar a nota", () => {
     const l = await lancarApi(r2.json.nota.id, { itens: [{ itemId: filtro.id, novo: { nome: "Filtro secador 032S" } }] });
     expect(l.status).toBe(201);
     const conta = T("contaPagar").filter((c) => c.notaCompraId === r2.json.nota.id);
-    expect(conta.map((c) => [c.valorTotal, c.dataVencimento.toISOString(), c.descricao])).toEqual([[829.1, "2026-11-03T12:00:00.000Z", "NF 4610/1"]]);
+    expect(conta.map((c) => [c.valorTotal, c.dataVencimento.toISOString(), c.descricao])).toEqual([[829.1, "2026-11-03T12:00:00.000Z", "Compra NF 4610/1"]]);
     expect(prod("pGas").saldo).toBe(4); // 1 + 2 + 1
     // a 3ª nota com os dois itens já viria toda vinculada (CONCILIADA)
     T("notaCompra").length = 0; T("notaCompraItem").length = 0;

@@ -856,9 +856,17 @@ export const contaPagarSchema = z.object({
   projetoId: z.string().optional().nullable(),
   /** Boleto colado: linha digitável (47/48) ou código de barras (44); DVs conferidos na rota. "" = sem boleto */
   boleto: z.string().max(80).optional().nullable(),
+  /** Nova despesa (P1): data de competência e código de referência (até 60) */
+  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").optional().nullable(),
+  codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
+  /** Parcelado (P1): o plano da tela; cada parcela vira uma conta a pagar. A soma é conferida na rota */
+  parcelas: z.array(z.object({
+    vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vencimento inválido"),
+    valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number()),
+  })).max(48).optional(),
 });
 
-export const contaPagarUpdateSchema = contaPagarSchema.partial().extend({
+export const contaPagarUpdateSchema = contaPagarSchema.omit({ parcelas: true }).partial().extend({
   /** DESPESA RECORRENTE: alcance da edição de uma conta gerada. Ausente = só esta ocorrência. */
   escopo: z.enum(["ESTA", "ESTA_E_PROXIMAS"]).optional(),
 });
@@ -879,6 +887,8 @@ export const recorrenciaSchema = z.object({
   /** Conta de pagamento das ocorrências. Ausente na criação = a conta padrão */
   contaBancariaId: z.string().optional().nullable(),
   observacao: z.string().optional().nullable(),
+  /** Código de referência que cada ocorrência repete (P4) */
+  codigoReferencia: z.string().max(60, "Código: até 60 caracteres").optional().nullable(),
   passoMeses: z.number().int().min(1).max(60),
   diaVencimento: z.number().int().min(1).max(31),
   ajusteDiaNaoUtil: z.enum(["ADIANTAR", "POSTERGAR", "MANTER"]).optional().nullable(),

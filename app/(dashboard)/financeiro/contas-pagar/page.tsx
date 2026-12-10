@@ -9,6 +9,7 @@ import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { hojeDiaCivil } from "@/lib/fuso";
 import { ContasPagarView, type ResumoPagar } from "@/components/financeiro/contas-pagar-view";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 
 export const metadata: Metadata = { title: "Contas a pagar" };
@@ -73,11 +74,22 @@ export default async function ContasPagarPage({
           pedidoCompra: { select: { numero: true } }, notaCompra: { select: { id: true, numero: true } },
           centroCusto: { select: { id: true, nome: true, ativo: true } },
           fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },
+          // Rateio (P3): as categorias da conta, com nome e cor, e os centros de cada linha
+          rateios: {
+            orderBy: [{ ordem: "asc" }, { id: "asc" }],
+            select: {
+              categoriaId: true, valor: true, percentual: true, categoria: { select: { nome: true, cor: true } },
+              centros: { orderBy: { id: "asc" }, select: { centroCustoId: true, valor: true, percentual: true, centroCusto: { select: { nome: true } } } },
+            },
+          },
         },
         orderBy: [{ dataVencimento: "asc" }, { criadoEm: "desc" }, { id: "asc" }],
         ...janela(pagina, porPagina),
       })
     : [];
+
+  // O "5/12" da repetição (P4), como o das parcelas
+  const repeticao = await numerosDaRepeticao(empresaId, contas);
 
   const resumo = Object.fromEntries(CARDS_PERIODO_PAGAR.map((k, i) => {
     const a = aggCards[i] as { _sum?: Record<string, unknown>; _count: number };
@@ -98,6 +110,13 @@ export default async function ContasPagarPage({
         recorrenciaId: c.recorrenciaId ?? null, refAno: c.refAno ?? null, refMes: c.refMes ?? null,
         valorEstimado: c.valorEstimado,
         contaBancariaId: c.contaBancariaId ?? null,
+        // Parcela, duplicata ou ocorrência da repetição: o mesmo "N/M" no resumo
+        parcelaNumero: c.parcelaNumero ?? repeticao.get(c.id)?.numero ?? null,
+        parcelaTotal: c.parcelaNumero ? c.parcelaTotal ?? null : repeticao.get(c.id)?.total ?? null,
+        rateio: c.rateios.length ? c.rateios.map((r) => ({
+          categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome, categoriaCor: r.categoria.cor,
+          centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: Number(x.valor), percentual: Number(x.percentual), nome: x.centroCusto.nome })),
+        })) : null,
       }))}
       resumo={resumo}
       periodo={periodoTela(periodo)}
