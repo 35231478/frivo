@@ -1,0 +1,107 @@
+// @vitest-environment happy-dom
+/**
+ * Fluxo e extrato, F8: a Visão de competência num DOM de verdade (happy-dom).
+ *  - as colunas do Conta Azul, a origem, a condição com a repetição e o valor da despesa com sinal;
+ *  - marcados, a barra com "N registros selecionados", a soma no rodapé e o Excluir lançamento(s), um por um, pela
+ *    rota da lista de cada um, com o motivo.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => "/financeiro/competencia", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/components/ui/avisos", () => ({ toast: vi.fn(), confirmar: vi.fn(async () => true) }));
+
+let caixa: HTMLDivElement; let root: Root;
+let fetchMock: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  nav.push.mockClear(); nav.refresh.mockClear();
+  fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }));
+  (globalThis as any).fetch = fetchMock;
+});
+afterEach(() => { act(() => root.unmount()); caixa.remove(); document.body.innerHTML = ""; });
+
+const $ = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector(sel) as T | null;
+const $$ = (sel: string) => [...document.body.querySelectorAll(sel)];
+const txt = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").replace(/ /g, " ").trim();
+const clicar = async (el: Element | null) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); };
+
+const linha = (id: string, extra: Record<string, unknown> = {}) => ({
+  id, lista: "receber", tipo: "ENTRADA", dia: "2026-12-10", valor: 900, origem: "VENDA", numero: `N-${id}`, descricao: `Lançamento ${id}`,
+  nome: "Hospital", condicao: "1x", repeticao: false, categoriaId: null, categoria: null, centroCustoId: null,
+  href: `/financeiro/contas-receber?conta=${id.slice(3)}`, origemFrivo: null, ...extra,
+});
+const props = {
+  linhas: [
+    linha("cr-r1", { condicao: "3x", origemFrivo: { rotulo: "Orçamento ORC-7", href: "/orcamentos/o7" } }),
+    linha("cp-p1", { lista: "pagar", tipo: "SAIDA", valor: 250, origem: "LANCAMENTO", repeticao: true, href: "/financeiro/contas-pagar/p1", numero: "CP-1" }),
+  ],
+  totais: { receitas: { v: 900, q: 1 }, despesas: { v: -250, q: 1 }, total: { v: 650, q: 2 } },
+  periodo: { tipo: "mes", mes: "2026-12", de: null, ate: null, ref: null, dias: { de: "2026-12-01", ate: "2026-12-31" }, rotulo: "Dezembro de 2026" },
+  filtros: { q: "", categoria: "", centro: "", pessoa: "", origem: "" },
+  categorias: [], centros: [], pessoas: [],
+  total: 2, pagina: 1, porPagina: 50, ordem: "competencia", dir: "asc", podeReceber: true, podeVerPagar: true, contasTransferencia: [], hoje: "2026-12-10",
+};
+
+async function montar(extra: Record<string, unknown> = {}) {
+  const { CompetenciaView } = await import("@/components/financeiro/competencia-view");
+  caixa = document.createElement("div");
+  document.body.appendChild(caixa);
+  root = createRoot(caixa);
+  await act(async () => { root.render(createElement(CompetenciaView, { ...props, ...extra } as any)); });
+  await act(async () => {});
+}
+const escrever = async (el: HTMLTextAreaElement, v: string) => act(async () => {
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(el, v);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
+describe("F8: a tela da competência", () => {
+  it("título, os três totais, as colunas do Conta Azul e a linha", async () => {
+    await montar();
+    expect(txt($("h1"))).toBe("Competência");
+    expect($$("[data-card-valor]").map(txt)).toEqual(["R$ 900,00", "-R$ 250,00", "R$ 650,00"]);
+    expect(txt($("[data-tabela-competencia] thead"))).toMatch(/Competência.*Origem do lançamento.*Resumo do lançamento.*Cond\. pagto.*Valor \(R\$\)/);
+    const r = $('[data-linha-competencia="cr-r1"]')!;
+    expect(txt(r.querySelector("[data-origem]"))).toBe("Venda");
+    expect(txt(r.querySelector("[data-condicao]"))).toBe("3x");
+    expect(r.querySelector("[data-origem-frivo]")?.getAttribute("href")).toBe("/orcamentos/o7");
+    const p = $('[data-linha-competencia="cp-p1"]')!;
+    expect(txt(p.querySelector("[data-origem]"))).toBe("Lançamento financeiro");
+    expect(p.querySelector("[data-repeticao]")).toBeTruthy();
+    expect(txt(p.querySelector("[data-valor]"))).toBe("-250,00");
+    expect(txt($("[data-total-periodo]"))).toBe("R$ 650,00");
+  });
+
+  it("marcados: a contagem, a soma com sinal e o Excluir lançamento(s), um por um, pela rota de cada lista", async () => {
+    await montar();
+    await clicar($("[data-selecao-pagina]"));
+    expect(txt($("[data-barra-contagem]"))).toBe("2 registros selecionados");
+    expect(txt($("[data-total-selecionados]"))).toBe("R$ 650,00");
+    await clicar($("[data-excluir-selecionados]"));
+    expect($('[data-excluir-lancamento="receber pagar"]')).toBeTruthy();
+    expect(txt($("[data-resumo-excluir]"))).toMatch(/^2 lançamentos\./);
+    await clicar($("[data-confirmar-excluir]"));
+    expect(txt($("[data-erro-excluir]"))).toBe("Informe o motivo.");
+    await escrever($<HTMLTextAreaElement>("[data-motivo-excluir]")!, "Lançados em duplicidade");
+    await clicar($("[data-confirmar-excluir]"));
+    const exclusoes = fetchMock.mock.calls.filter(([, o]) => o?.method === "DELETE");
+    expect(exclusoes.map(([u, o]) => [u, o.method, JSON.parse(o.body).motivo])).toEqual([
+      ["/api/contas-receber/r1", "DELETE", "Lançados em duplicidade"],
+      ["/api/contas-pagar/p1", "DELETE", "Lançados em duplicidade"],
+    ]);
+    expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("Ações da linha: Editar lançamento abre a conta; sem a permissão da lista, a linha não abre nem exclui", async () => {
+    await montar({ podeVerPagar: false });
+    const menus = $$('[data-tabela-competencia] button[aria-label="Ações do lançamento"]');
+    expect(menus.length).toBe(1);
+    await clicar(menus[0]);
+    await clicar($('[data-item="editar-lancamento"]'));
+    expect(nav.push).toHaveBeenCalledWith("/financeiro/contas-receber?conta=r1");
+    expect($('[data-linha-competencia="cp-p1"]')!.getAttribute("data-abrir")).toBeNull();
+  });
+});

@@ -123,6 +123,8 @@ describe("F21: \"cole na edição da conta\" só em conta a pagar aberta", () =>
     valorTotal: 800, valorPago: 0, saldoRestante: 800, status: "PENDENTE", dataVencimento: new Date("2026-12-20T00:00:00Z"),
     linhaDigitavel: null, codigoBarrasBoleto: null, pagamentos: [], pedidoCompra: null, notaCompra: null, centroCusto: null,
     projeto: null, fornecedorCadastro: null, recorrencia: null, tecnico: null, categoria: null, observacao: null, criadoEm: new Date("2026-12-01T00:00:00Z"),
+    // P3: a ficha lê as linhas do rateio junto (sem rateio, lista vazia)
+    rateios: [],
   };
   // FIN-35: sem boleto não há mais card; o convite virou "Adicionar boleto" no ⋮ das ações (semBoleto)
   async function ficha(status: string, valorPago = 0) {

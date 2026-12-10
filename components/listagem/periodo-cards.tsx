@@ -121,8 +121,8 @@ export function BarraPeriodo({ periodo, navegar, permitirTodos, somenteMes, dica
 }
 
 /** A grade dos cards de resumo (2 por linha no celular — o último, se sobrar sozinho, ocupa a linha; todos numa linha no desktop largo) */
-export function GradeCards({ colunas, children }: { colunas: 4 | 5 | 6; children: ReactNode }) {
-  const xl = { 4: "xl:grid-cols-4", 5: "xl:grid-cols-5", 6: "xl:grid-cols-6" }[colunas];
+export function GradeCards({ colunas, children }: { colunas: 3 | 4 | 5 | 6; children: ReactNode }) {
+  const xl = { 3: "xl:grid-cols-3", 4: "xl:grid-cols-4", 5: "xl:grid-cols-5", 6: "xl:grid-cols-6" }[colunas];
   return <div className={cn("grid grid-cols-2 md:grid-cols-3 gap-2 max-md:[&>*:last-child:nth-child(odd)]:col-span-2", xl)} data-cards>{children}</div>;
 }
 

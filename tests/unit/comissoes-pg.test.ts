@@ -398,10 +398,13 @@ describe.skipIf(!URL_PG)("COM-1 — comissões (PostgreSQL real)", () => {
     expect(await prisma.contaPagar.count()).toBe(contasAntes);
     expect(Math.round((await prisma.comissaoLancamento.aggregate({ where: { usuarioId: "uV", fechamentoId: null }, _sum: { valor: true } }))._sum.valor * 100) / 100).toBe(aberto);
 
+    // P2 do contas a pagar: a conta nasce com a categoria padrão "Fechamento de comissão" da empresa
+    await prisma.categoriaFinanceira.create({ data: { id: "catComissao", empresaId: "e1", nome: "Comissões", tipo: "DESPESA" } });
+    await prisma.categoriaPadrao.create({ data: { empresaId: "e1", operacao: "COMISSAO", categoriaId: "catComissao" } });
     const f = await fech.fecharMes(autor, { competencia: competencia(), ciente: true });
     expect(f.totalComissao).toBe(aberto);
     const gravada = await prisma.desempenhoFechamentoLinha.findFirst({ where: { fechamentoId: f.id, usuarioId: "uV" }, include: { contaPagar: true } });
-    expect(gravada.contaPagar).toMatchObject({ fornecedor: "Vitor Vendas", tecnicoId: "tV", status: "PENDENTE" });
+    expect(gravada.contaPagar).toMatchObject({ fornecedor: "Vitor Vendas", tecnicoId: "tV", status: "PENDENTE", categoriaId: "catComissao" });
     expect(Number(gravada.contaPagar.valorTotal)).toBe(aberto);
     expect(gravada.contaPagar.descricao).toMatch(/^Comissões — /);
     // COM-1.1: sem configurar, a conta vence no 5º dia útil do mês seguinte

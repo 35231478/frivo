@@ -354,7 +354,7 @@ Categorias financeiras                       [Cadastrar ▾]  [Categorias padrã
 - **Categorias padrão**: as quatro operações do Frivo já valem (a conta de contrato, a de medição, a de
   orçamento e a de obra nascem com a categoria configurada; sem configuração, nascem sem categoria, como
   hoje). As quatro despesas automáticas (nota de compra, despesa de campo, veículo e comissão) ficam
-  gravadas, e o Contas a pagar as liga. As treze operações financeiras ficam gravadas, mas ainda não têm efeito: entram quando o Frivo
+  gravadas, e o Contas a pagar as ligou no P2 (`docs/contas-pagar/p2-categorias.md`). As treze operações financeiras ficam gravadas, mas ainda não têm efeito: entram quando o Frivo
   lançar juros, multa, desconto e tarifa como contas separadas. Sem nada gravado, a gaveta sugere a categoria
   do plano padrão de mesmo nome.
 - **A classificar**: a aba mostra o uso de cada categoria e a sugestão (receita, despesa ou usada nos dois),

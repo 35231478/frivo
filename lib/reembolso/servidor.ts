@@ -23,6 +23,8 @@ import {
   destinoDoColaborador, mudancasDosDados, paraGravar, resumoDestino, type DadosDoColaborador, type DadosPagamento, type DestinoPagamento,
 } from "@/lib/reembolso/pagamento";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
+import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 type Resultado<T> = { ok: true; status: number; dados: T } | { ok: false; status: number; erro: string };
@@ -126,11 +128,14 @@ async function categoriaDaDespesa(tx: Prisma.TransactionClient, empresaId: strin
     tx.categoriaFinanceira.findMany({ where: { empresaId, ativo: true, grupo: false, OR: [{ tipo: "DESPESA" }, { tipo: null }] }, select: { id: true, nome: true } }),
     tx.configuracao.findUnique({ where: { empresaId }, select: { despesasCampoCategorias: true } }),
   ]);
-  const id = categoriaFinanceiraDe(categoria, { escolhida, mapa: lerMapa(cfg?.despesasCampoCategorias), ativas });
+  const id = categoriaFinanceiraDe(categoria, { escolhida, mapa: lerMapa(cfg?.despesasCampoCategorias), ativas, padrao: await categoriaPadraoId(tx, empresaId, "DESPESA_CAMPO") });
   if (id) return id;
   return (await tx.categoriaFinanceira.create({ data: { empresaId, nome: NOME_CATEGORIA[categoria], tipo: "DESPESA" }, select: { id: true } })).id;
 }
 async function categoriaDoGrupo(tx: Prisma.TransactionClient, empresaId: string): Promise<string> {
+  // P2 do contas a pagar: categorias diferentes no mesmo dia vão para a categoria padrão "Despesa de campo", se houver
+  const padrao = await categoriaPadraoId(tx, empresaId, "DESPESA_CAMPO");
+  if (padrao) return padrao;
   const ja = await tx.categoriaFinanceira.findFirst({ where: { empresaId, nome: CATEGORIA_GRUPO, grupo: false }, select: { id: true } });
   return ja?.id ?? (await tx.categoriaFinanceira.create({ data: { empresaId, nome: CATEGORIA_GRUPO, tipo: "DESPESA" }, select: { id: true } })).id;
 }
@@ -164,6 +169,8 @@ async function refazerConta(tx: Prisma.TransactionClient, empresaId: string, con
     where: { id: contaId },
     data: { valorTotal: total, saldoRestante: total, descricao, categoriaId, observacao: `Despesas reembolsadas:\n${linhas.join("\n")}`.slice(0, 4000) },
   });
+  // Rateio (P3): a conta que alguém rateou acompanha o valor novo, na proporção (e a categoria segue a maior linha)
+  await acompanharValorNoRateioPagar(tx, { empresaId, contaId, novoTotal: total });
 }
 
 /** A conta aberta do grupo do colaborador naquele dia (não paga, nem em parte) */
