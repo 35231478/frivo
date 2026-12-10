@@ -76,7 +76,7 @@ export const NOMES_VINCULO: Record<string, string> = {
   laudosQualidadeAr: "laudos da qualidade do ar",
   // Atendimento WhatsApp: a conversa ligada ao cliente (ou ao contato) segura o desfazer
   whatsappConversas: "conversas do WhatsApp",
-  desempenhoPenalidades: "penalidades de desempenho", contasPagar: "contas a pagar", recorrenciasPagar: "despesas recorrentes",
+  desempenhoPenalidades: "penalidades de desempenho", contasPagar: "contas a pagar", recorrenciasPagar: "despesas recorrentes", recorrenciasReceber: "receitas recorrentes",
   notasCompra: "notas de compra", deParas: "vínculos com fornecedor", pedidosCompra: "pedidos de compra",
   orcamentoItens: "itens de orçamento", medicaoItens: "itens de medição", tabelaItens: "tabelas de preço", contratosPadrao: "contratos",
   notasFiscaisItens: "notas fiscais", osItens: "itens de OS", materiais: "materiais do serviço", pedidoItens: "pedidos de compra",

@@ -136,7 +136,14 @@ export interface TabelaProProps {
    * "navegador" (só o localStorage — fora do painel, como o portal do cliente, que não tem o usuário interno).
    */
   preferencia?: "usuario" | "navegador";
+  /**
+   * A tela mudou de nome porque as colunas mudaram (ids novos): sem preferência na tela nova, a da tela antiga é lida
+   * uma vez, passa pelo `migrar` (null = nada a trazer) e fica gravada na nova. A antiga fica como estava.
+   */
+  preferenciaAntiga?: PreferenciaAntiga;
 }
+
+export interface PreferenciaAntiga { tela: string; migrar: (p: PreferenciaTabela) => PreferenciaTabela | null }
 
 const ALINHAR = { esquerda: "text-left", direita: "text-right", centro: "text-center" } as const;
 /**
@@ -151,13 +158,15 @@ export const chaveLocalTabela = (chave: string, usuarioId?: string | null) => (u
  * quando ele não tem nada e o navegador tem, a do navegador sobe (quem já ajustou não perde).
  * Cada mudança grava nos dois: no navegador na hora e no servidor depois de uma pausa curta.
  */
-export function usePreferenciaTabela(tela: string, colunas: ColunaPro[], noServidor = true) {
+export function usePreferenciaTabela(tela: string, colunas: ColunaPro[], noServidor = true, antiga?: PreferenciaAntiga) {
   const chave = chaveTabela(tela);
   const { usuarioId } = usePermissoes();
   const local = chaveLocalTabela(chave, usuarioId);
   const [pref, setPref] = useState<PreferenciaTabela>(PREFERENCIA_VAZIA);
   const colunasRef = useRef(colunas);
   colunasRef.current = colunas;
+  const antigaRef = useRef(antiga);
+  antigaRef.current = antiga;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const gravarLocal = useCallback((p: PreferenciaTabela) => {
@@ -174,8 +183,27 @@ export function usePreferenciaTabela(tela: string, colunas: ColunaPro[], noServi
       const raw = localStorage.getItem(local);
       if (raw) { doNavegador = ajustarPreferencia(lerPreferenciaTabela(JSON.parse(raw)), colunasRef.current); setPref(doNavegador); }
     } catch { /* JSON torto ou sem storage: ignora */ }
-    if (!noServidor) return;
     let vivo = true;
+    // Sem preferência na tela nova: a da tela antiga (navegador e, por cima, o servidor), migrada, vira a da nova
+    const trazerDaAntiga = async () => {
+      const antiga = antigaRef.current;
+      if (!antiga) return;
+      let valor: unknown = null;
+      try { const raw = localStorage.getItem(chaveLocalTabela(chaveTabela(antiga.tela), usuarioId)); if (raw) valor = JSON.parse(raw); } catch { /* ignora */ }
+      if (noServidor) {
+        const j = await fetch(`/api/preferencias/${chaveTabela(antiga.tela)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { valor?: unknown } | null;
+        if (j?.valor) valor = j.valor;
+      }
+      if (!vivo || !valor) return;
+      const migrada = antiga.migrar(lerPreferenciaTabela(valor));
+      if (!migrada) return;
+      const p = ajustarPreferencia(migrada, colunasRef.current);
+      setPref(p); gravarLocal(p); enviar(p);
+    };
+    if (!noServidor) {
+      if (!doNavegador) void trazerDaAntiga();
+      return () => { vivo = false; };
+    }
     fetch(`/api/preferencias/${chave}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { valor?: unknown } | null) => {
@@ -185,11 +213,13 @@ export function usePreferenciaTabela(tela: string, colunas: ColunaPro[], noServi
           setPref(p); gravarLocal(p);
         } else if (doNavegador && !preferenciaVaziaLocal(doNavegador)) {
           enviar(doNavegador);
+        } else if (!doNavegador) {
+          void trazerDaAntiga();
         }
       })
       .catch(() => {});
     return () => { vivo = false; };
-  }, [chave, local, gravarLocal, enviar, noServidor]);
+  }, [chave, local, gravarLocal, enviar, noServidor, usuarioId]);
 
   const gravar = useCallback((p: PreferenciaTabela) => {
     setPref(p); gravarLocal(p);
@@ -216,8 +246,8 @@ export function abrirRegistro(href: string, destino: "mesma-aba" | "nova-aba", r
   if (roteador) roteador.push(href); else window.location.assign(href);
 }
 
-export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, quebra = "md", className, atributos, preferencia = "usuario" }: TabelaProProps) {
-  const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario");
+export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga }: TabelaProProps) {
+  const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario", preferenciaAntiga);
   const roteador = useRoteadorSeguro();
   // Linhas marcadas (seleção em massa ou seleção simples da lista em volta): ganham o realce permanente
   const selecionados = useLinhasSelecionadas();
