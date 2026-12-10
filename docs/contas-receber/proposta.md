@@ -645,6 +645,20 @@ previsão, rateio e anexos). As ações dentro da gaveta ficam para depois.
 - **Contas a pagar**: igual. A peça é comum, mas cada lista tem as ações dela (`ACOES_DA_LISTA`); a rota do pagar recusa
   as ações novas e a previsão.
 
+Prints (banco de demonstração, dados fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Antes: o menu do PR 6 (três ações, nomes antigos) | ![](prints/lista-depois-selecao-1366.png) | <img width="240" src="prints/lista-depois-selecao-390.png"> |
+| O menu com as 7 ações | ![](prints/lote-depois-menu-1366.png) | <img width="240" src="prints/lote-depois-menu-390.png"> |
+| Download de cobrança (sem boleto: ficam de fora, com o motivo) | ![](prints/lote-depois-cobranca-1366.png) | <img width="240" src="prints/lote-depois-cobranca-390.png"> |
+| Definir como recebido | ![](prints/lote-depois-definir-recebido-1366.png) | <img width="240" src="prints/lote-depois-definir-recebido-390.png"> |
+| Definir como em aberto | ![](prints/lote-depois-definir-em-aberto-1366.png) | <img width="240" src="prints/lote-depois-definir-em-aberto-390.png"> |
+| Alterar vencimento ou previsão | ![](prints/lote-depois-vencimento-previsao-1366.png) | <img width="240" src="prints/lote-depois-vencimento-previsao-390.png"> |
+| Alterar valor | ![](prints/lote-depois-valor-1366.png) | <img width="240" src="prints/lote-depois-valor-390.png"> |
+| Alterar conta | ![](prints/lote-depois-conta-1366.png) | <img width="240" src="prints/lote-depois-conta-390.png"> |
+| Cancelar | ![](prints/lote-depois-cancelar-1366.png) | <img width="240" src="prints/lote-depois-cancelar-390.png"> |
+
 ## Parte 4. Relatórios, Importar, Exportar e Imprimir
 
 Os botões do topo da lista, como no Conta Azul:
