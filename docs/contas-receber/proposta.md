@@ -190,6 +190,30 @@ As funções de data (`somarMeses`, `diaDoMes`, `ajustarFimDeSemana`) e as de re
 `previaDaRegra`, `atalhoDaRegra`, `textoRepeticao`) saem de `conta-pagar-recorrencia.ts` para um módulo comum
 `lib/financeiro/recorrencia.ts`, usado pelos dois lados. O servidor de cada lado continua seu.
 
+**Como ficou no PR 4.**
+
+- **Módulo comum** (`lib/financeiro/recorrencia.ts`): as funções de data e de regra saíram de
+  `conta-pagar-recorrencia.ts`, que agora reexporta as mesmas (o contas a pagar não muda). A regra com fim é
+  nova: a cada N dias, semanas, meses ou anos, de 2 a 120 ocorrências. Mês e ano vencem no dia do 1º
+  vencimento (dia 31 em mês curto cai no último dia); dia e semana contam a partir dele.
+- **Banco** (`prisma/sql/2027-05-21_contas_receber_recorrencias.sql`): a tabela `contas_receber_recorrencias`
+  (o rateio vai nela em %) e, em `contas_receber`, `recorrencia_id` e `recorrencia_numero` com o índice único
+  (regra, número). Apagar a regra não apaga as contas (SET NULL).
+- **Criar**: `repeticao` no POST de `/api/contas-receber`, que não se combina com parcelas. A regra e todas as
+  ocorrências nascem numa transação, com os números reservados de uma vez. Cada uma grava o rateio dela e o
+  evento "Repetição 5/12". A descrição fica como foi digitada. O boleto começa por "Cobrança 5/12", o e-mail e o
+  WhatsApp levam "descrição — 5/12", e a lista, a gaveta e a exportação mostram "5/12".
+- **Tela**: a chave "Repetir lançamento?" acima de Condição de pagamento, só na receita por enquanto. Ligada,
+  o Parcelamento sai, o valor vira "Valor de cada ocorrência", e entram "Configurações de repetição" (as usadas
+  por último neste navegador, os atalhos e "Personalizar…") e a prévia recolhida "Recorrências previstas (N)".
+  As peças ficam em `components/financeiro/lancamento/bloco-repeticao.tsx`, sem lógica de receita.
+- **Editar e Cancelar**: na ocorrência com próximas em aberto, a pergunta "Só esta" ou "Esta e as próximas em
+  aberto". A mudança vai para as seguintes sem recebimento, boleto emitido ou nota, e para a regra. As datas
+  e o cliente não vão junto.
+- **Fica para depois**: a despesa adotar a regra com fim (a chave e o encaixe "Valor a confirmar" já estão
+  prontos no formulário). O ajuste de fim de semana não aparece na tela, como no Conta Azul: a regra guarda
+  "manter" e a rota aceita o campo.
+
 ### 1.5 Plano de categorias (resposta 5)
 
 Receita e despesa passam a ter planos separados, cada um com grupos numerados e categorias dentro, numa

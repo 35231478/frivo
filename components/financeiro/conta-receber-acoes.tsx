@@ -15,7 +15,8 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import {
-  motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, motivoNaoRecibo, motivoNaoTrocarCliente, origemComLink, travasDaConta,
+  ALCANCES, ROTULO_ALCANCE, motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, motivoNaoRecibo, motivoNaoTrocarCliente, origemComLink,
+  travasDaConta, type Alcance,
 } from "@/lib/financeiro/conta-receber-gestao";
 import {
   MessageCircle, MessageSquare, Mail, FileText, CheckCircle2, Eye, Settings, Download, Ban, Pencil, Trash2, Receipt, ExternalLink, Split,
@@ -38,7 +39,7 @@ import {
   ORIGEM_RECEBIMENTO, motivoNaoEstornar, motivoNaoMarcarPerda, motivoTextoInvalido, temBaixaAntiga,
 } from "@/lib/financeiro/perda-estorno";
 import {
-  motivoNaoParcelar, motivoParcialComBoleto, motivoValorRecebimento, quitaConta, saldoDaConta, type ParcelaPlano,
+  descricaoParaCobranca, motivoNaoParcelar, motivoParcialComBoleto, motivoValorRecebimento, quitaConta, saldoDaConta, type ParcelaPlano,
 } from "@/lib/financeiro/parcelas";
 import { EditorParcelas } from "@/components/financeiro/editor-parcelas";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
@@ -82,6 +83,8 @@ export interface ContaAcoes {
   /** Baixa parcial (quanto já entrou) e parcela (de qual lançamento, n/N) */
   valorRecebido?: number;
   lancamentoId?: string | null; lancamentoNumero?: string | null; parcelaNumero?: number | null; parcelaTotal?: number | null;
+  /** Repetir lançamento (PR 4): a regra, o número no conjunto ("5/12") e quantas seguintes ainda estão em aberto */
+  recorrenciaId?: string | null; recorrenciaNumero?: number | null; recorrenciaTotal?: number | null; recorrenciaProximas?: number;
   /** Perda: quanto foi dado como perdido (o saldo na hora da marcação) */
   valorPerda?: number | null;
   /** Faz parte de uma renegociação (a conta nova ou parcela dela) / renegociada em qual */
@@ -133,7 +136,8 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes }: {
   const venc = conta.dataVencimento ? formatarData(conta.dataVencimento) : "—";
   // A cobrança é do que falta (a parte já paga não se cobra de novo)
   const msg = mensagemCobranca({
-    cliente: conta.clienteNome, descricao: conta.descricao, valor: formatarMoeda(saldo || conta.valor), vencimento: venc,
+    // A ocorrência da repetição leva o número no fim ("— 5/12"); a parcela já tem na descrição
+    cliente: conta.clienteNome, descricao: descricaoParaCobranca(conta), valor: formatarMoeda(saldo || conta.valor), vencimento: venc,
     linhaDigitavel: boletoEmitido ? boleto.linhaDigitavel : null, pix: conta.remetente?.pix, empresa: conta.remetente?.empresa,
     pixBoleto: boletoEmitido ? boleto.pix : null, vencida: conta.status === "ATRASADO",
   });
@@ -300,12 +304,46 @@ const Erro = ({ texto }: { texto: string }) =>
   texto ? <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-conta>{texto}</div> : null;
 
 async function enviar(url: string, method: string, corpo: unknown): Promise<string | null> {
+  return (await enviarComResposta(url, method, corpo)).erro;
+}
+
+/** O mesmo envio, com o que o servidor respondeu (a edição da repetição conta quantas próximas mudaram) */
+async function enviarComResposta(url: string, method: string, corpo: unknown): Promise<{ erro: string | null; dados: Record<string, unknown> }> {
   try {
     const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-    if (res.ok) return null;
-    const e = await res.json().catch(() => ({}));
-    return e.erro ?? "Não foi possível salvar.";
-  } catch { return "Sem conexão. Tente novamente."; }
+    const dados = await res.json().catch(() => ({}));
+    return res.ok ? { erro: null, dados } : { erro: dados.erro ?? "Não foi possível salvar.", dados };
+  } catch { return { erro: "Sem conexão. Tente novamente.", dados: {} }; }
+}
+
+/** A ocorrência da repetição com próximas em aberto: a edição e o cancelamento perguntam o alcance */
+const perguntaAlcance = (c: ContaAcoes) => !!c.recorrenciaId && (c.recorrenciaProximas ?? 0) > 0;
+
+/** "Também nas 3 próximas em aberto." no aviso de salvar */
+const comProximas = (texto: string, dados: Record<string, unknown>) => {
+  const n = Number(dados.proximas ?? 0);
+  return n > 0 ? `${texto} Também ${n === 1 ? "na próxima" : `nas ${n} próximas`} em aberto.` : texto;
+};
+
+/** "Só esta" ou "Esta e as próximas em aberto" (as recebidas nunca mudam; as datas não vão junto) */
+function EscolhaAlcance({ conta, acao, valor, onChange }: { conta: ContaAcoes; acao: "editar" | "cancelar"; valor: Alcance; onChange: (a: Alcance) => void }) {
+  const n = conta.recorrenciaProximas ?? 0;
+  return (
+    <fieldset className="rounded-lg border border-surface-border bg-surface-alt/40 px-3 py-2.5 space-y-2" data-alcance-repeticao>
+      <legend className="px-1 text-sm font-medium text-ink">
+        {acao === "editar" ? "Aplicar a alteração em" : "Cancelar"}
+      </legend>
+      {ALCANCES.map((a) => (
+        <label key={a} className="flex items-center gap-2 text-sm text-ink cursor-pointer">
+          <input type="radio" name={`alcance-${conta.id}`} value={a} checked={valor === a} onChange={() => onChange(a)} data-alcance={a} />
+          {ROTULO_ALCANCE[a]}{a === "proximas" && <span className="text-ink-muted">({n} em aberto depois desta)</span>}
+        </label>
+      ))}
+      <p className="text-xs text-ink-muted">
+        {acao === "editar" ? "As datas ficam como estão em cada conta. As já recebidas não mudam." : "As já recebidas não mudam."}
+      </p>
+    </fieldset>
+  );
 }
 
 function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoPerda, podePerdas, onMarcarPerda, onReverterPerda }: {
@@ -353,6 +391,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
   };
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [alcance, setAlcance] = useState<Alcance>("esta");
 
   async function salvar() {
     if (!descricao.trim()) { setErro("Informe a descrição."); return; }
@@ -364,7 +403,8 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
       if (motivo) { setErro(motivo); return; }
     }
     setErro(""); setSalvando(true);
-    const e = await enviar(`/api/contas-receber/${conta.id}`, "PUT", {
+    const { erro: e, dados } = await enviarComResposta(`/api/contas-receber/${conta.id}`, "PUT", {
+      ...(perguntaAlcance(conta) && { alcance }),
       descricao: descricao.trim(),
       ...(!travas.valor && { valor: Number(valor) }),
       ...(!travas.vencimento && { dataVencimento: vencimento || null }),
@@ -385,7 +425,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
     });
     setSalvando(false);
     if (e) { setErro(e); return; }
-    toast(`${conta.numero} atualizada.`, "sucesso");
+    toast(comProximas(`${conta.numero} atualizada.`, dados), "sucesso");
     onPronto();
   }
 
@@ -490,6 +530,8 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
           )}
         </div>
       )}
+
+      {perguntaAlcance(conta) && <EscolhaAlcance conta={conta} acao="editar" valor={alcance} onChange={setAlcance} />}
 
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Cancelar</Button>
@@ -605,13 +647,16 @@ function CancelarConta({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onP
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [alcance, setAlcance] = useState<Alcance>("esta");
   async function cancelar() {
     if (motivo.trim().length < 3) { setErro("Informe o motivo do cancelamento."); return; }
     setErro(""); setSalvando(true);
-    const e = await enviar(`/api/contas-receber/${conta.id}`, "PUT", { status: "CANCELADO", motivoCancelamento: motivo.trim() });
+    const { erro: e, dados } = await enviarComResposta(`/api/contas-receber/${conta.id}`, "PUT", {
+      status: "CANCELADO", motivoCancelamento: motivo.trim(), ...(perguntaAlcance(conta) && { alcance }),
+    });
     setSalvando(false);
     if (e) { setErro(e); return; }
-    toast(`${conta.numero} cancelada.`, "sucesso");
+    toast(comProximas(`${conta.numero} cancelada.`, dados), "sucesso");
     onPronto();
   }
   return (
@@ -619,6 +664,7 @@ function CancelarConta({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onP
       <Erro texto={erro} />
       <p className="text-sm text-ink-muted">A conta sai dos valores a receber. O registro e o histórico ficam.</p>
       <FormField label="Motivo" required><Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} placeholder="Ex.: serviço não realizado, cobrança em duplicidade" aria-label="Motivo" /></FormField>
+      {perguntaAlcance(conta) && <EscolhaAlcance conta={conta} acao="cancelar" valor={alcance} onChange={setAlcance} />}
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Voltar</Button>
         <Button variant="danger" loading={salvando} onClick={cancelar} data-confirmar-cancelar><Ban className="w-4 h-4" /> Cancelar conta</Button>

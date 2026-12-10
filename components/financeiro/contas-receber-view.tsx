@@ -59,6 +59,8 @@ export interface ContaView {
   valorRecebido?: number;
   /** Parcela: o lançamento de onde saiu e "n/N" */
   lancamentoId?: string | null; lancamentoNumero?: string | null; parcelaNumero?: number | null; parcelaTotal?: number | null;
+  /** Repetir lançamento (PR 4): a regra, o número no conjunto ("5/12") e quantas seguintes ainda estão em aberto */
+  recorrenciaId?: string | null; recorrenciaNumero?: number | null; recorrenciaTotal?: number | null; recorrenciaProximas?: number;
   /** Perda: o saldo dado como perdido na marcação */
   valorPerda?: number | null;
   /** Faz parte de uma renegociação (a conta nova ou parcela dela) / a renegociação para onde foi o saldo */

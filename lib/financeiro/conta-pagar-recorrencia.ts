@@ -10,36 +10,24 @@
  *  - término por competência final, por número de ocorrências, ou indefinido (horizonte rolante);
  *  - regra pausada ou encerrada não gera; a conta já gerada é independente e continua como está.
  */
-import { ajustarFimDeSemana, diaDoMes, somarMeses } from "./contrato-previsao";
+import {
+  PASSO_MAX, atalhoDaRegra as atalhoDaRegraComum, competenciaAntes, competenciasDaRegra, diaValido,
+  rotuloCompetencia, somarMeses, textoFrequencia, validarRegra as validarRegraComum,
+  type Competencia, type RegraRecorrencia,
+} from "./recorrencia";
 
-/* ───────── frequência ───────── */
-
-export const FREQUENCIAS = [
-  { id: "MENSAL", passo: 1, rotulo: "Mensal" },
-  { id: "BIMESTRAL", passo: 2, rotulo: "Bimestral (a cada 2 meses)" },
-  { id: "TRIMESTRAL", passo: 3, rotulo: "Trimestral (a cada 3 meses)" },
-  { id: "QUADRIMESTRAL", passo: 4, rotulo: "Quadrimestral (a cada 4 meses)" },
-  { id: "SEMESTRAL", passo: 6, rotulo: "Semestral (a cada 6 meses)" },
-  { id: "ANUAL", passo: 12, rotulo: "Anual" },
-] as const;
-export type FrequenciaId = (typeof FREQUENCIAS)[number]["id"] | "CUSTOM";
-
-/** Quantos meses no máximo entre uma ocorrência e a seguinte (5 anos) */
-export const PASSO_MAX = 60;
-export const passoValido = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= PASSO_MAX;
-
-export const passoDaFrequencia = (id: string, custom?: number | null) =>
-  FREQUENCIAS.find((f) => f.id === id)?.passo ?? Math.max(1, Math.min(PASSO_MAX, Math.floor(Number(custom ?? 1)) || 1));
-
-/** A frequência que o passo representa — "CUSTOM" quando não é nenhuma das nomeadas */
-export const frequenciaDoPasso = (passo: number): FrequenciaId => FREQUENCIAS.find((f) => f.passo === passo)?.id ?? "CUSTOM";
-
-/** "Todo mês" · "A cada 3 meses" · "Todo ano" */
-export function textoFrequencia(passo: number): string {
-  if (passo <= 1) return "Todo mês";
-  if (passo === 12) return "Todo ano";
-  return `A cada ${passo} meses`;
-}
+/*
+ * As regras de data e de regra saíram para o módulo comum (lib/financeiro/recorrencia.ts, PR 4 do contas a receber)
+ * sem mudar o comportamento: este arquivo as reexporta, e o que é só do contas a pagar continua aqui (situação,
+ * término indefinido, o formulário da tela, os atalhos, o escopo da edição e as mensagens).
+ */
+export {
+  FREQUENCIAS, PASSO_MAX, passoValido, passoDaFrequencia, frequenciaDoPasso, textoFrequencia, MIN_DIA, MAX_DIA, diaValido,
+  competenciaAntes, mesmaCompetencia, rotuloCompetencia, descricaoDaOcorrencia, horizonteRolante, competenciasDaRegra,
+  vencimentoDaOcorrencia, previaDaRegra, textoRepeticao, PERSONALIZAR, MSG_DIA_INVALIDO, MSG_PASSO_INVALIDO, MSG_VALOR_INVALIDO,
+  MSG_TERMINO_INVALIDO, MSG_FIM_ANTES_DO_INICIO,
+} from "./recorrencia";
+export type { FrequenciaId, Competencia, RegraRecorrencia, PreviaOcorrencia } from "./recorrencia";
 
 /* ───────── a regra ───────── */
 
@@ -48,39 +36,6 @@ export type SituacaoRecorrencia = (typeof SITUACOES)[number];
 export const ROTULO_SITUACAO: Record<SituacaoRecorrencia, string> = {
   ATIVA: "Ativa", PAUSADA: "Pausada", ENCERRADA: "Encerrada",
 };
-
-export interface Competencia { ano: number; mes: number }
-
-export interface RegraRecorrencia {
-  passoMeses: number;
-  diaVencimento: number;
-  /** ADIANTAR | POSTERGAR | MANTER — o mesmo vocabulário do contrato */
-  ajusteDiaNaoUtil?: string | null;
-  inicioAno: number;
-  inicioMes: number;
-  /** Término por competência final (inclusive) */
-  fimAno?: number | null;
-  fimMes?: number | null;
-  /** Término por número de ocorrências (conta a partir do início) */
-  ocorrencias?: number | null;
-  situacao?: string | null;
-}
-
-export const MIN_DIA = 1;
-export const MAX_DIA = 31;
-export const diaValido = (n: unknown) => Number.isInteger(n) && (n as number) >= MIN_DIA && (n as number) <= MAX_DIA;
-
-const chave = (c: Competencia) => c.ano * 12 + (c.mes - 1);
-export const competenciaAntes = (a: Competencia, b: Competencia) => chave(a) < chave(b);
-export const mesmaCompetencia = (a: Competencia, b: Competencia) => chave(a) === chave(b);
-
-/** "jan/2026" — o sufixo que cada conta gerada leva na descrição */
-const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-export const rotuloCompetencia = (ano: number, mes: number) => `${MESES_CURTOS[mes - 1]}/${ano}`;
-
-/** "Aluguel do galpão" + jan/2026 → "Aluguel do galpão — jan/2026" */
-export const descricaoDaOcorrencia = (descricao: string, ano: number, mes: number) =>
-  `${descricao.trim()} — ${rotuloCompetencia(ano, mes)}`;
 
 /**
  * Onde a regra começa: no mês corrente, se o dia de vencimento ainda não passou; no mês seguinte,
@@ -91,44 +46,11 @@ export function inicioSugerido(hoje: { ano: number; mes: number; dia: number }, 
   return diaVencimento >= hoje.dia ? atual : somarMeses(atual.ano, atual.mes, 1);
 }
 
-/** O fim do horizonte rolante para uma regra sem término: hoje + `meses` (12 por padrão) */
-export const horizonteRolante = (hoje: Competencia, meses = 12): Competencia => somarMeses(hoje.ano, hoje.mes, meses);
-
-/**
- * As competências que a regra gera até `ate` (inclusive). Respeita o término por competência final
- * e por número de ocorrências — o que vier primeiro. Regra encerrada ou pausada não gera nada.
- */
-export function competenciasDaRegra(regra: RegraRecorrencia, ate: Competencia): Competencia[] {
-  if (regra.situacao === "ENCERRADA" || regra.situacao === "PAUSADA") return [];
-  const passo = Math.max(1, Math.floor(regra.passoMeses || 1));
-  const inicio: Competencia = { ano: regra.inicioAno, mes: regra.inicioMes };
-  const limite = regra.fimAno && regra.fimMes ? { ano: regra.fimAno, mes: regra.fimMes } : null;
-  const maximo = regra.ocorrencias && regra.ocorrencias > 0 ? Math.floor(regra.ocorrencias) : null;
-
-  const lista: Competencia[] = [];
-  let atual = inicio;
-  // o teto de segurança (nunca gera mais que 5 anos de uma vez) protege de passo inválido
-  for (let i = 0; i < 61; i++) {
-    if (maximo != null && lista.length >= maximo) break;
-    if (limite && competenciaAntes(limite, atual)) break;
-    if (competenciaAntes(ate, atual)) break;
-    lista.push(atual);
-    atual = somarMeses(atual.ano, atual.mes, passo);
-  }
-  return lista;
-}
-
 /** Quantas ocorrências a regra ainda tem depois de `depois` (null = indefinido) */
 export function ocorrenciasRestantes(regra: RegraRecorrencia, depois: Competencia): number | null {
   if (!regra.ocorrencias && !(regra.fimAno && regra.fimMes)) return null;
   const longe = somarMeses(depois.ano, depois.mes, PASSO_MAX * 12);
   return competenciasDaRegra(regra, longe).filter((c) => competenciaAntes(depois, c)).length;
-}
-
-/** O vencimento da ocorrência: o dia da regra no mês, já ajustado quando cai em fim de semana. */
-export function vencimentoDaOcorrencia(regra: Pick<RegraRecorrencia, "diaVencimento" | "ajusteDiaNaoUtil">, ano: number, mes: number): Date {
-  const dia = diaDoMes(ano, mes - 1, Math.max(MIN_DIA, Math.min(MAX_DIA, regra.diaVencimento)));
-  return ajustarFimDeSemana(dia, regra.ajusteDiaNaoUtil ?? "MANTER");
 }
 
 /** "Todo mês, dia 10 · R$ 2.500,00 · até dez/2027" — o resumo que a tela mostra */
@@ -240,51 +162,10 @@ export const ATALHOS_REPETICAO = [
   { id: "ANUAL_SEM_FIM", passoMeses: 12, ocorrencias: null, rotulo: "Anual: todo ano, sem data para terminar" },
 ] as const;
 export type AtalhoId = (typeof ATALHOS_REPETICAO)[number]["id"] | "CUSTOM";
-export const PERSONALIZAR = "CUSTOM";
 
 /** O atalho que uma regra representa, ou "CUSTOM" quando ela não é nenhum deles. */
 export function atalhoDaRegra(r: { passoMeses: number; ocorrencias?: number | null; fimAno?: number | null; fimMes?: number | null }): AtalhoId {
-  if (r.fimAno && r.fimMes) return PERSONALIZAR;
-  const a = ATALHOS_REPETICAO.find((x) => x.passoMeses === r.passoMeses && (x.ocorrencias ?? null) === (r.ocorrencias ?? null));
-  return a?.id ?? PERSONALIZAR;
-}
-
-/** Como o seletor resume a regra quando ela não é um atalho: "A cada 2 meses, 18 vezes". */
-export function textoRepeticao(r: { passoMeses: number; ocorrencias?: number | null; fimAno?: number | null; fimMes?: number | null }): string {
-  const base = textoFrequencia(r.passoMeses);
-  if (r.fimAno && r.fimMes) return `${base}, até ${rotuloCompetencia(r.fimAno, r.fimMes)}`;
-  if (r.ocorrencias) return `${base}, ${r.ocorrencias} ${r.ocorrencias === 1 ? "vez" : "vezes"}`;
-  return `${base}, sem data para terminar`;
-}
-
-/** Uma linha da prévia "Recorrências previstas" (o que a pessoa vê ANTES de salvar). */
-export interface PreviaOcorrencia { ano: number; mes: number; vencimento: Date; descricao: string; valor: number }
-
-/**
- * A prévia das contas que a regra vai abrir. Com término (data ou número) mostra TODAS; sem
- * término, os meses do horizonte rolante — que é exatamente o que o sistema gera de uma vez.
- */
-export function previaDaRegra(
-  regra: RegraRecorrencia & { descricao?: string; valor?: number | null },
-  hoje: Competencia,
-  meses = 12,
-): PreviaOcorrencia[] {
-  // o teto da prévia é o término da PRÓPRIA regra quando ela tem um (data ou número de
-  // ocorrências); sem término, o horizonte rolante — que é o que o sistema abre de uma vez.
-  const passo = Math.max(1, Math.floor(regra.passoMeses || 1));
-  const porData = regra.fimAno && regra.fimMes ? { ano: regra.fimAno, mes: regra.fimMes } : null;
-  const porContagem = regra.ocorrencias && regra.ocorrencias > 0
-    ? somarMeses(regra.inicioAno, regra.inicioMes, passo * Math.floor(regra.ocorrencias))
-    : null;
-  const limite = porData ?? porContagem ?? horizonteRolante(hoje, meses);
-  return competenciasDaRegra({ ...regra, situacao: "ATIVA" }, limite)
-    .filter((c) => !competenciaAntes(c, hoje))
-    .map((c) => ({
-      ano: c.ano, mes: c.mes,
-      vencimento: vencimentoDaOcorrencia(regra, c.ano, c.mes),
-      descricao: descricaoDaOcorrencia(regra.descricao ?? "", c.ano, c.mes),
-      valor: Number(regra.valor ?? 0),
-    }));
+  return atalhoDaRegraComum(r, ATALHOS_REPETICAO) as AtalhoId;
 }
 
 /* ───────── editar com escopo ───────── */
@@ -338,26 +219,11 @@ export function regraDoEscopo(regra: RegraRecorrencia, alvo: Competencia, mudanc
 /* ───────── mensagens ───────── */
 
 export const MSG_SEM_PERMISSAO = "Sem permissão para esta ação";
-export const MSG_DIA_INVALIDO = "Dia de vencimento: de 1 a 31.";
-export const MSG_PASSO_INVALIDO = `Repetir a cada: de 1 a ${PASSO_MAX} meses.`;
-export const MSG_VALOR_INVALIDO = "Informe o valor de cada ocorrência.";
-export const MSG_TERMINO_INVALIDO = "Término: escolha uma data final, um número de ocorrências, ou deixe indefinido.";
-export const MSG_FIM_ANTES_DO_INICIO = "O término não pode ser antes do início.";
 export const MSG_ENCERRADA = "Esta despesa recorrente já foi encerrada.";
 export const MSG_JA_RECORRENTE = "Esta conta já faz parte de uma despesa recorrente.";
 export const MSG_CONTA_PAGA = "Conta já paga não muda: lance um estorno ou um ajuste.";
 
 /** Valida a regra inteira; devolve a primeira mensagem de erro, ou null quando está boa. */
 export function validarRegra(r: Partial<RegraRecorrencia> & { valor?: unknown; descricao?: string }): string | null {
-  if (!r.descricao?.trim()) return "Descreva a despesa (ex.: Aluguel do galpão).";
-  if (!diaValido(r.diaVencimento)) return MSG_DIA_INVALIDO;
-  if (!passoValido(r.passoMeses)) return MSG_PASSO_INVALIDO;
-  const valor = Number(r.valor);
-  if (!Number.isFinite(valor) || valor <= 0) return MSG_VALOR_INVALIDO;
-  if (!Number.isInteger(r.inicioAno) || !Number.isInteger(r.inicioMes) || (r.inicioMes as number) < 1 || (r.inicioMes as number) > 12) return "Início inválido.";
-  if (r.ocorrencias != null && (!Number.isInteger(r.ocorrencias) || r.ocorrencias < 1)) return MSG_TERMINO_INVALIDO;
-  if ((r.fimAno == null) !== (r.fimMes == null)) return MSG_TERMINO_INVALIDO;
-  if (r.fimAno != null && r.ocorrencias != null) return MSG_TERMINO_INVALIDO;
-  if (r.fimAno != null && r.fimMes != null && competenciaAntes({ ano: r.fimAno, mes: r.fimMes }, { ano: r.inicioAno as number, mes: r.inicioMes as number })) return MSG_FIM_ANTES_DO_INICIO;
-  return null;
+  return validarRegraComum(r, { msgSemDescricao: "Descreva a despesa (ex.: Aluguel do galpão)." });
 }

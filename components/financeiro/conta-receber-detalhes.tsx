@@ -73,6 +73,8 @@ export interface DetalheConta {
   } | null;
   /** Parcelas: a própria (n/N), o lançamento e as irmãs */
   parcelaNumero?: number | null; parcelaTotal?: number | null; lancamentoId?: string | null;
+  /** Repetir lançamento (PR 4): a ocorrência "5/12" */
+  recorrenciaNumero?: number | null; recorrenciaTotal?: number | null;
   lancamento?: { id: string; numero: string; valor: number } | null;
   parcelas?: { id: string; numero: string; valor: number; status: string; dataVencimento: string | null; parcelaNumero: number | null; parcelaTotal: number | null; boletoStatus: string | null; valorRecebido: number; saldo: number }[];
 }
@@ -164,6 +166,7 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta, o
             <Secao titulo="Dados da conta">
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
                 <Linha rotulo="Competência" valor={d.dataCompetencia ? formatarData(d.dataCompetencia) : "—"} />
+                {d.recorrenciaNumero ? <Linha rotulo="Repetição" valor={rotuloNoConjunto(d.recorrenciaNumero, d.recorrenciaTotal) ?? "—"} /> : null}
                 <Linha rotulo="Vencimento" valor={d.dataVencimento ? formatarData(d.dataVencimento) : "—"} />
                 <Linha rotulo="Recebida em" valor={d.dataRecebimento ? formatarData(d.dataRecebimento) : "—"} />
                 <Linha rotulo="Forma de pagamento" valor={d.formaPagamento ? LABELS_FORMA_PAGAMENTO[d.formaPagamento] ?? d.formaPagamento : "—"} />
