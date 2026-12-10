@@ -61,8 +61,11 @@ O formulário é o mesmo da Nova receita: rateio, Personalizar, Salvar ▾ e Ane
 ### 1.2 O botão
 
 No Conta Azul o botão é **Nova despesa ▾**, com "Preencher manualmente" e "Preencher com a ajuda da IA". A
-opção de IA depende da pergunta 2; até ela entrar, o botão é **Nova despesa**, sem ▾, e abre direto esta tela
-(o "preencher manualmente"). Quando a IA entrar, o ▾ volta com as duas opções.
+opção de IA (print de 10/12) não é um formulário: leva a uma tela de **Importações**, com os arquivos recebidos
+(inclusive os boletos que chegam pelo banco) ou enviados; ao lado, o documento, e embaixo os lançamentos que ela
+extraiu (data, valor, fornecedor e categoria sugerida) para a pessoa confirmar, editar ou descartar. Depende da
+pergunta 2; até ela entrar, o botão é **Nova despesa**, sem ▾, e abre direto esta tela (o "preencher
+manualmente"). Quando a IA entrar, o ▾ volta com as duas opções.
 
 "Lançar a partir de NF" sai do topo e vai para **Importar ▾** (Parte 4), que é onde o Conta Azul põe a entrada
 por arquivo.
@@ -166,7 +169,7 @@ valor "a confirmar", ajuste de fim de semana.
 | Preencher com a ajuda da IA | Pergunta 2 |
 | Boleto, obra, pedido de compra, colaborador, "a confirmar" | Já existem no Frivo. Ficam, nos lugares da tabela 1.3 |
 | Tabela "Parcelas (N)" e "Recorrências previstas" | Já existem no Frivo. Ficam, recolhidas |
-| Salvar e pagar pela conta digital | É do banco do Conta Azul. Fora |
+| Salvar e pagar pela conta digital | É do banco do Conta Azul. Fora. O Salvar ▾ fica com as duas opções da receita: "Salvar e clonar" e "Salvar e nova em branco" (print de 10/12) |
 | Textos das dicas ⓘ | Escritos pelo Frivo |
 
 ## Parte 2. Lista
@@ -193,10 +196,10 @@ Vencimento                      Pesquisar no período selecionado     Conta
 | Cards | 5 cards com ícones de cor e ⓘ | A faixa comum com o receber (Parte 5) |
 | Seleção | Barra flutuante no rodapé | Em cima da tabela: "N registro(s) selecionado(s)" e "Ações em lote ▾" |
 | Colunas | Vencimento, Nº/Doc, Fornecedor, Descrição, Categoria, Situação, Valor | **Vencimento, Pagamento, Resumo do lançamento, Total (R$), A pagar (R$), Situação**, todas ordenáveis. Resumo: em cima "N/M - descrição" com o ícone de repetição; embaixo as etiquetas da categoria (ou "2 categorias") e do centro de custo, e o fornecedor. A origem do Frivo (NF, pedido, despesa de campo, veículo, comissão) fica no fim da linha de baixo |
-| Coluna Pagamento | Não existe | A data do pagamento; na conta em aberto, a previsão (que nasce igual ao vencimento) em cinza. ⓘ diz isso |
+| Coluna Pagamento | Não existe | Na conta em aberto, a previsão de pagamento (que nasce igual ao vencimento), em cinza; na paga, a data do último pagamento. É o que o ⓘ do Conta Azul diz (print de 10/12); o texto do ⓘ é do Frivo |
 | Colunas a mais do Frivo | — | Nº, Categoria, Centro de custo, Competência, Forma de pagamento, Conta e Obra no "Colunas", desligadas |
 | Vencida | Linha inteira em vermelho claro | Pergunta 3 |
-| Mais filtros | Status, fornecedor, categoria, centro, origem, cancelados | Os do Conta Azul: **fornecedor, categoria, centro de custo, data do lançamento, forma de pagamento, origem, previsão de pagamento**. Depois deles, os do Frivo: status e mostrar cancelados |
+| Mais filtros | Status, fornecedor, categoria, centro, origem, cancelados | Os do Conta Azul, na ordem dele (lista inteira, print de 10/12): **fornecedor, categoria, centro de custo, data do lançamento, forma de pagamento, origem do lançamento, previsão de pagamento, pagamento, recorrência, situação, situação do agendamento, vinculado a boleto, valor da parcela, data de cadastro**. Depois deles, o do Frivo: mostrar cancelados |
 
 | | 1366 | 390 |
 |---|---|---|
@@ -226,27 +229,38 @@ coluna Pagamento.
 | Alterar vencimento e/ou previsão | "Editar vencimento" | Uma janela: vencimento, previsão ou os dois, por data ou ±dias |
 | Alterar valor | Não existe | Novo valor para as marcadas. Só as em aberto e sem pagamento. Numa conta que se repete, muda só ela: a regra não muda pelo lote |
 | Alterar conta | Não existe | A conta de pagamento, pelo cadastro |
-| Cancelar | "Cancelar contas", com motivo | Fica, com o nome "Cancelar" |
+| Editar | Não existe em lote | Pergunta 8 |
+| Excluir | — | No Frivo conta lançada não se apaga: é o **Cancelar** de hoje, com motivo, no lugar do Excluir |
 
 | 1366 | 390 |
 |---|---|
 | ![](prints/rascunho-lote-1366.png) | <img width="240" src="prints/rascunho-lote-390.png"> |
 
-Rascunho: `rascunho/index.html#lote`. As do resto da lista do Conta Azul (ela rola) entram quando vier o print. Regras de sempre, as do receber:
+Rascunho: `rascunho/index.html#lote`. A lista inteira do Conta Azul (print de 10/12) é: Definir como pago, Definir
+como em aberto, Marcar como agendado, Desmarcar como agendado, Alterar vencimento e/ou previsão, Alterar valor,
+Alterar conta, Editar e Excluir, sempre todas no menu, apagadas quando não servem para o que está marcado (com
+uma despesa em aberto, "Alterar valor" ficou apagado lá). As janelas de "Alterar vencimento e/ou previsão" e
+"Alterar conta" são as mesmas do receber. Regras de sempre, as do receber:
 cada ação pega só o que a ação da linha aceitaria, mostra as outras com o motivo antes de confirmar, grava no
 histórico de cada conta e pede a permissão da ação da linha. É a mesma peça (`AcoesLote`) com o tipo como
 parâmetro; "agendado" só existe no tipo pagar.
 
-**Linha e detalhe.** O ⋮ da linha e o que abre ao clicar numa despesa seguem o Conta Azul quando vierem os
-prints. Até lá ficam como hoje, mostrando os campos novos (competência, código, conta de pagamento, previsão,
-agendado, rateio, parcela e anexos). O pagamento da linha pede a conta de pagamento (Parte 0).
+**Linha e detalhe** (prints de 10/12). O menu da linha da despesa em aberto, na ordem do Conta Azul (sem o
+pagamento pela conta digital, que é do banco deles): **Informar pagamento, Editar lançamento, Marcar como
+agendado, Ver detalhes do lançamento, Excluir lançamento** (no Frivo, Cancelar). "Ver detalhes" abre os dados do
+lançamento em cima (fornecedor, competência, categoria, centro de custo, código, vencimento, descrição e valor
+total) e embaixo a tabela das parcelas e pagamentos (vencimento, forma, conta, valor, juros e multa, desconto,
+situação), com os totais em aberto e pagos; no rodapé, Editar e Informar pagamento. **Informar pagamento**:
+resumo do lançamento em cima; embaixo valor da parcela, data, forma de pagamento, **conta** (obrigatória lá:
+pergunta 7), valor pago, juros, multa e desconto separados, o total pago, observação e anexo. A conta de
+pagamento já entrou no P0; o resto segue no PR da lista (P6) e no do lote (P7).
 
 ## Parte 4. Relatórios, Importar, Exportar e Imprimir
 
 | Botão | O quê |
 |---|---|
-| Relatórios ▾ | **Relação de contas a pagar** (PDF), a mesma peça da relação de contas a receber. Os relatórios gerais são de outra sessão |
-| Importar ▾ | **Nota de compra (XML)**: o "Lançar a partir de NF" de hoje, com a mesma permissão de Estoque. E as opções que o Conta Azul oferece nesse menu (print pendente) |
+| Relatórios ▾ | No Conta Azul (print de 10/12): gráfico de despesas por categoria, relação de contas a receber/pagar e o atalho para os relatórios financeiros. No Frivo: **Relação de contas a pagar** (PDF), a mesma peça da relação de contas a receber, e o atalho para os relatórios gerais (de outra sessão). O gráfico por categoria vem com os relatórios gerais |
+| Importar ▾ | No Conta Azul: "Com ajuda da IA" (a tela de Importações da pergunta 2) e "Por planilha manualmente". No Frivo: **Nota de compra (XML)**, o "Lançar a partir de NF" de hoje, com a mesma permissão de Estoque. A planilha e a IA entram com a pergunta 2 |
 | Exportar | O CSV de hoje, com as colunas novas |
 | Imprimir | A lista como está na tela |
 
@@ -268,8 +282,8 @@ sem texto quebrado.
 | De onde sai o dinheiro | Conta de pagamento (no filtro, "Conta") | "Banco utilizado", "Banco / conta" |
 | Repetir | Repetir lançamento | "Repetir esta conta" (no formulário; no ⋮ da conta avulsa fica "Repetir lançamento") |
 | Origem na lista | o ícone de repetição na frente do "N/M" | a palavra "recorrente" |
-
-Os nomes da linha ("Registrar pagamento") mudam quando vier o print do menu da linha.
+| Pagar uma conta | Informar pagamento (menu, botão e título da janela) | "Registrar pagamento", "Pagamento — CP-…" |
+| Menu da linha | Editar lançamento, Ver detalhes do lançamento, Excluir lançamento (no Frivo, Cancelar lançamento) | "Editar", "Ver detalhes", "Cancelar conta" |
 
 ## 6. Mapa do banco
 

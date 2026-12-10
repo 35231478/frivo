@@ -10,7 +10,7 @@ componente da Nova receita, com as mesmas decisões.
 |---|---|
 | `diagnostico.md` | Contas a pagar de hoje contra o Conta Azul: a conta de pagamento que falta, lista, Mais filtros, Nova despesa campo por campo, repetição, lote, linha, relatórios e padrão visual |
 | `proposta.md` | Seis partes (conta de pagamento primeiro), o mapa do banco (SQL só aditivo) e a ordem dos PRs da fase 2, cada um depois do PR de mesmo número do receber |
-| `perguntas.md` | Seis perguntas com sugestão (a primeira: repetição sem data para terminar) e os prints do Conta Azul que faltam |
+| `perguntas.md` | Oito perguntas com sugestão (a primeira: repetição sem data para terminar) e os prints do Conta Azul recebidos |
 | `componente-comum.md` | O que a sessão de Contas a receber precisa construir para servir aos dois lados, e o que esta sessão entrega |
 | `rascunho/index.html` | Rascunho navegável da lista e da Nova despesa (dados fictícios). `rascunho/prints.mjs` gera os prints |
 | `p0-conta-de-pagamento.md` | Fase 2, PR P0: a conta de pagamento na despesa, no pagamento e no lote; o SQL e o preenchimento opcional |
