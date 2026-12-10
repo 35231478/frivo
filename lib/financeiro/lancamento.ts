@@ -7,6 +7,7 @@
  *
  * Puro: a tela e os testes leem daqui.
  */
+import { principalDoRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 
 export type TipoLancamento = "receita" | "despesa";
 
@@ -24,6 +25,11 @@ export interface ConfigLancamento {
   rotuloConta: string;
   /** Informar NSU: só na receita (o comprovante da maquininha) */
   temNsu: boolean;
+  /**
+   * Habilitar rateio (docs/contas-receber/proposta.md, 1.6): a receita já grava (PR 3). A despesa liga quando o contas
+   * a pagar ganhar as tabelas dele (docs/contas-pagar/componente-comum.md, item 6); até lá, a chave não aparece.
+   */
+  temRateio: boolean;
   /** A rota que grava e a lista para onde Salvar volta */
   rota: string;
   lista: string;
@@ -45,6 +51,7 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     tipoCategoria: "RECEITA",
     rotuloConta: "Conta de recebimento",
     temNsu: true,
+    temRateio: true,
     rota: "/api/contas-receber",
     lista: "/financeiro/contas-receber",
     ajudaCompetencia: "Mês a que a receita pertence. O vencimento é quando o cliente paga.",
@@ -61,6 +68,7 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     tipoCategoria: "DESPESA",
     rotuloConta: "Conta de pagamento",
     temNsu: false,
+    temRateio: false,
     rota: "/api/contas-pagar",
     lista: "/financeiro/contas-pagar",
     ajudaCompetencia: "Mês a que a despesa pertence. O vencimento é quando a empresa paga.",
@@ -91,6 +99,8 @@ export interface DadosLancamento {
   observacao: string;
   /** As parcelas, quando parcelado */
   parcelas?: { valor: number; vencimento: string }[];
+  /** O rateio, quando ligado (duas linhas ou mais) */
+  rateio?: LinhaRateio[];
 }
 
 /**
@@ -98,19 +108,23 @@ export interface DadosLancamento {
  * /api/contas-pagar (fornecedor opcional, valorTotal); a competência, o código, a conta de pagamento e as parcelas
  * entram na rota da despesa quando a sessão de Contas a pagar ligar a Nova despesa neste formulário (P0 e P1 de
  * docs/contas-pagar/proposta.md). `extras`: o que veio dos encaixes da despesa (pedido de compra, obra, boleto).
+ * Com rateio, a categoria e o centro do corpo são os da maior linha (os mesmos que o servidor grava na conta) e o
+ * rateio vai inteiro, nos dois tipos.
  */
 export function corpoDoLancamento(tipo: TipoLancamento, d: DadosLancamento, extras: Record<string, unknown> = {}): Record<string, unknown> {
+  const principal = d.rateio ? principalDoRateio(d.rateio) : null;
   const comum = {
     dataCompetencia: d.competencia,
     descricao: d.descricao.trim(),
-    categoriaId: d.categoriaId || null,
-    centroCustoId: d.centroCustoId || null,
+    categoriaId: (principal ? principal.categoriaId : d.categoriaId) || null,
+    centroCustoId: (principal ? principal.centroCustoId : d.centroCustoId) || null,
     codigoReferencia: d.codigoReferencia.trim() || null,
     dataVencimento: d.vencimento,
     formaPagamento: d.formaPagamento || null,
     contaBancariaId: d.contaBancariaId || null,
     observacao: d.observacao.trim() || null,
     ...(d.parcelas && { parcelas: d.parcelas }),
+    ...(d.rateio && { rateio: d.rateio }),
   };
   if (tipo === "receita") return { clienteId: d.contraparteId, valor: d.valor, nsu: d.nsu?.trim() || null, ...comum };
   return { fornecedorId: d.contraparteId || null, valorTotal: d.valor, ...comum, ...extras };

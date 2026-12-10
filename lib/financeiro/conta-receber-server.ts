@@ -76,6 +76,14 @@ export async function detalhesDaConta(empresaId: string, id: string) {
         },
       },
       perdaPor: { select: { nome: true } },
+      // Rateio (PR 3): a gaveta mostra o rateio inteiro
+      rateios: {
+        orderBy: [{ ordem: "asc" }, { id: "asc" }],
+        select: {
+          categoriaId: true, valor: true, percentual: true, categoria: { select: { nome: true, cor: true } },
+          centros: { orderBy: { id: "asc" }, select: { centroCustoId: true, valor: true, percentual: true, centroCusto: { select: { nome: true } } } },
+        },
+      },
     },
   });
   if (!conta) return null;
@@ -155,6 +163,10 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     canceladaEm: c.canceladaEm, motivoCancelamento: c.motivoCancelamento,
     categoriaId: c.categoriaId, categoria: c.categoria, categoriaFinanceira: c.categoriaFinanceira,
     centroCusto: c.centroCusto, contaBancaria: c.contaBancaria,
+    rateio: conta.rateios.map((r) => ({
+      categoriaId: r.categoriaId, valor: num(r.valor), percentual: num(r.percentual), categoriaNome: r.categoria.nome, categoriaCor: r.categoria.cor,
+      centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: num(x.valor), percentual: num(x.percentual), nome: x.centroCusto.nome })),
+    })),
     cliente: { id: c.cliente.id, nome: c.cliente.nomeFantasia ?? c.cliente.nome, cpfCnpj: c.clienteCnpj ?? c.cliente.cpfCnpj },
     origem: origemDaConta(c),
     medicao: c.medicao ? { id: c.medicao.id, numero: c.medicao.numero, rotulo: rotuloMedicao(c.medicao), relatorios: c.medicao.relatorios.map((r) => ({ id: r.id, numero: r.numero })) } : null,

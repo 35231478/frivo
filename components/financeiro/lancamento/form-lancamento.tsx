@@ -21,6 +21,10 @@ import { chaveHojeBR } from "@/lib/fuso";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { CONFIG_LANCAMENTO, avisoParcelas, corpoDoLancamento, type TipoLancamento } from "@/lib/financeiro/lancamento";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
+import {
+  motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioInicial, rateioNoTotal, type BaseRateio, type LinhaRateio,
+} from "@/lib/financeiro/rateio";
 import {
   DIAS_INTERVALO_PADRAO, MAX_DIAS_INTERVALO, MIN_DIAS_INTERVALO, OPCOES_PARCELAMENTO, dividirEmParcelas, geraParcelas,
   motivoIntervaloInvalido, motivoPlanoInvalido, rotuloParcelamento, vencimentoPadrao,
@@ -52,12 +56,18 @@ type Form = {
   informarNsu: boolean;
   nsu: string;
   observacao: string;
+  /**
+   * Habilitar rateio: as linhas (categoria, valor, %, centros) no lugar de Categoria e Centro de custo. Guardadas com o
+   * valor da conta da hora: mudar o valor depois leva o rateio junto, na proporção (rateioNoTotal)
+   */
+  rateio: boolean;
+  rateioBase: BaseRateio;
 };
 
 const vazio = (contaPadraoId: string | null, categoriaInicial = ""): Form => ({
   contraparteId: "", competencia: chaveHojeBR(), descricao: "", valor: null, categoriaId: categoriaInicial, centroCustoId: "", codigoReferencia: "",
   parcelamento: "AVISTA", vencimento: null, intervalo: "MENSAL", dias: String(DIAS_INTERVALO_PADRAO), forma: "",
-  contaBancariaId: contaPadraoId ?? "", informarNsu: false, nsu: "", observacao: "",
+  contaBancariaId: contaPadraoId ?? "", informarNsu: false, nsu: "", observacao: "", rateio: false, rateioBase: { linhas: [], total: 0 },
 });
 
 type Depois = "voltar" | "clonar" | "nova";
@@ -118,13 +128,31 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const motivoPlano = parcelado && plano.length ? motivoPlanoInvalido(f.valor ?? 0, plano) : null;
   const mudarLinha = (i: number, campo: keyof ParcelaPlano, v: string) => setAjuste({ chave: chavePlano, plano: mudarParcela(plano, i, campo, v) });
 
+  // Rateio: ligar leva a categoria e o centro escolhidos para a 1ª linha; desligar (pela chave ou ao sobrar uma linha)
+  // traz de volta os da maior linha
+  const comRateio = cfg.temRateio && f.rateio;
+  const linhasRateio = rateioNoTotal(f.rateioBase, f.valor ?? 0);
+  const semRateio = { rateio: false, rateioBase: { linhas: [], total: 0 } };
+  const ligarRateio = (ligar: boolean) => setF((x) => {
+    if (ligar) return { ...x, rateio: true, rateioBase: { linhas: rateioInicial(x.valor ?? 0, x.categoriaId || null, x.centroCustoId || null), total: x.valor ?? 0 } };
+    const p = principalDoRateio(rateioNoTotal(x.rateioBase, x.valor ?? 0).filter((l) => l.categoriaId));
+    return { ...x, ...semRateio, categoriaId: p.categoriaId ?? x.categoriaId, centroCustoId: p.centroCustoId ?? x.centroCustoId };
+  });
+  const desligarCom = (l: LinhaRateio) => setF((x) => {
+    const p = principalDoRateio([l]);
+    return { ...x, ...semRateio, categoriaId: p.categoriaId ?? "", centroCustoId: p.centroCustoId ?? "" };
+  });
+
   function validar() {
     const c: Record<string, string> = {};
     if (cfg.contraparteObrigatoria && !f.contraparteId) c[cfg.campoContraparte] = cfg.erroContraparte;
     if (!f.competencia) c.dataCompetencia = "Informe a data de competência.";
     if (!f.descricao.trim()) c.descricao = "Informe a descrição.";
     if (!f.valor || f.valor <= 0) c.valor = "Informe um valor maior que zero.";
-    if (!f.categoriaId) c.categoriaId = "Escolha a categoria.";
+    if (comRateio) {
+      const motivo = motivoRateioInvalido(f.valor ?? 0, linhasRateio);
+      if (motivo) c.rateio = motivo;
+    } else if (!f.categoriaId) c.categoriaId = "Escolha a categoria.";
     if (!vencimento) c.dataVencimento = parcelado ? "Informe o 1º vencimento." : "Informe o vencimento.";
     if (motivoIntervalo) c.intervalo = motivoIntervalo;
     if (motivoPlano) c.parcelas = motivoPlano;
@@ -142,6 +170,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
         vencimento: vencimento!, formaPagamento: f.forma, contaBancariaId: f.contaBancariaId,
         nsu: cfg.temNsu && f.informarNsu ? f.nsu : null, observacao: f.observacao,
         ...(parcelado && { parcelas: plano }),
+        ...(comRateio && { rateio: normalizarRateio(linhasRateio, f.valor ?? 0) }),
       }, extras);
       const res = await fetch(cfg.rota, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), cfg.avisoErro); return; }
@@ -187,16 +216,28 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             </FormField>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-[1fr_1fr_200px] gap-4">
-            <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required className="col-span-2 lg:col-span-1">
-              <SeletorCategoria tipo={cfg.tipoCategoria} valor={f.categoriaId} placeholder="Selecione…" onChange={(v) => upd("categoriaId", v)} nome="categoriaId" />
-            </FormField>
-            <FormField label="Centro de custo">
-              <SeletorCadastro entidade="centros-custo" valor={f.centroCustoId} vazio="Opcional" editavel onChange={(v) => upd("centroCustoId", v)} nome="centroCustoId" />
-            </FormField>
-            <FormField label="Código de referência" name="codigoReferencia" dica={cfg.ajudaCodigo}>
+            {!comRateio && <>
+              <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required className="col-span-2 lg:col-span-1">
+                <SeletorCategoria tipo={cfg.tipoCategoria} valor={f.categoriaId} placeholder="Selecione…" onChange={(v) => upd("categoriaId", v)} nome="categoriaId" />
+              </FormField>
+              <FormField label="Centro de custo">
+                <SeletorCadastro entidade="centros-custo" valor={f.centroCustoId} vazio="Opcional" editavel onChange={(v) => upd("centroCustoId", v)} nome="centroCustoId" />
+              </FormField>
+            </>}
+            <FormField label="Código de referência" name="codigoReferencia" dica={cfg.ajudaCodigo} className={cn(comRateio && "col-span-2 lg:col-span-1 lg:col-start-3")}>
               <Input value={f.codigoReferencia} onChange={(e) => upd("codigoReferencia", e.target.value)} maxLength={MAX_CODIGO_REFERENCIA} placeholder="Opcional" />
             </FormField>
           </div>
+          {cfg.temRateio && (
+            <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer" data-habilitar-rateio>
+              <input type="checkbox" checked={f.rateio} onChange={(e) => ligarRateio(e.target.checked)} />
+              Habilitar rateio
+            </label>
+          )}
+          {comRateio && (
+            <BlocoRateio tipoCategoria={cfg.tipoCategoria} total={f.valor ?? 0} linhas={linhasRateio}
+              onChange={(ls) => upd("rateioBase", { linhas: ls, total: f.valor ?? 0 })} onDesligar={desligarCom} />
+          )}
           {encaixes.fimDasInformacoes && <div data-encaixe="informacoes">{encaixes.fimDasInformacoes}</div>}
         </section>
 
