@@ -48,7 +48,12 @@ ponto a ponto (lista no fim).
 | 14 | Editar no card (Field) ou na janela "Editar a OS" (Frivo) | **No card, como no Field**: lápis em Dados do cliente, Localização e Dados da OS. A janela "Editar a OS" fica no Mais opções até todos os campos dela terem lápis | Parte 2 |
 | 15 | Ordem no celular | **A ordem do Field**: as abas numa barra que rola para o lado e, na Geral, a coluna da esquerda e depois a da direita: Resumo da OS, Dados do cliente, Localização, Dados da OS e Atividades | Parte 1 |
 
-## Para confirmar com o Edione: o que o Frivo usa hoje e o Field não tem
+## Confirmado pelo Edione: o que o Frivo usa hoje e o Field não tem
+
+**Resposta do Edione (10/12, 09:47): "Sim concordo pode fazer".** Os 15 pontos abaixo ficam todos, no lugar onde
+a proposta os põe; nada sai da tela. O nome na OS fica "Marcadores" (item 11). Os limites do Field aparecem como
+contador, sem travar (item 12). O resto segue igual ao Field, e as melhorias ficam para depois. A fase 2 está
+liberada (`passagem.md`).
 
 Nada disso sai da tela. Até ele confirmar, cada ponto fica onde a proposta põe. Para cada um, a pergunta é a
 mesma: fica, sai ou fica para a rodada de melhorias?

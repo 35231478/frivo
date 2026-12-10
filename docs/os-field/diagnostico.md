@@ -337,8 +337,8 @@ legenda; a Assinatura com nome e data.
 
 ## 19. O que o Frivo tem e o Field não
 
-Fica onde está, sem crescer. Nada some. Cada ponto está na lista "Para confirmar com o Edione" de
-`perguntas.md`, para ele dizer se fica, sai ou vai para a rodada de melhorias.
+Fica onde está, sem crescer. Nada some. Cada ponto está na lista "Confirmado pelo Edione" de
+`perguntas.md`. O Edione confirmou em 10/12, 09:47: todos ficam.
 
 | Do Frivo | Onde fica na tela nova |
 |---|---|
