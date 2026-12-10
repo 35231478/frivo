@@ -228,6 +228,7 @@ describe("Histórico igual ao Field: a tela", () => {
     expect(txt($("[data-historico-dia] h3"))).toBe("Quinta-feira, 10/12/2026");
     const editada = $$("[data-historico-registro]").find((l) => txt(l).includes("OS editada"))!;
     expect(txt(editada)).toContain("Marina OS editada");
+    expect([...editada.querySelectorAll("p")].map(txt)).not.toContain("Prioridade"); // o texto não repete a tabela
     expect(txt(editada)).toContain("11:00");
     expect([...editada.querySelector('[data-historico-mudanca="Prioridade"]')!.children].map(txt)).toEqual(["Prioridade", "Média", "Alta"]);
     expect(txt($("[data-historico-destinatarios]"))).toBe("Para: Ana (ana@cliente.exemplo)");

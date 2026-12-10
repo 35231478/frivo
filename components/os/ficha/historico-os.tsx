@@ -135,7 +135,8 @@ export function HistoricoOs({ historico: tudo, numero, atividades = [] }: {
                         </p>
                         <span className="shrink-0 text-[11px] text-ink-muted tabular-nums">{hora(h.criadoEm)}</span>
                       </div>
-                      {h.detalhes && <p className="text-xs text-ink-muted break-words">{h.detalhes}</p>}
+                      {/* O texto que só repete os campos da tabela do antes e depois não aparece duas vezes */}
+                      {h.detalhes && h.detalhes !== alt.mudancas.map((m) => m.campo).join(", ") && <p className="text-xs text-ink-muted break-words">{h.detalhes}</p>}
                       {alt.mudancas.length > 0 && (
                         <div className="mt-1.5 grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-0.5 text-xs" data-historico-mudancas>
                           <span className="text-ink-muted" />
