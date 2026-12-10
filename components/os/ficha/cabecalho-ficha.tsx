@@ -243,7 +243,7 @@ export function FaixaSituacao({ os, central, onIr, gerarMedicao, pedidoAceite }:
   const vivo = situacao.tom === "vivo";
   return (
     <section data-faixa-situacao aria-label="Situação da OS"
-      className="bg-white rounded-card border border-surface-border border-l-[3px] border-l-acento shadow-card px-4 py-3">
+      className="bg-white rounded-card border border-surface-border shadow-card px-4 py-3">
       <div className="flex items-center justify-between gap-x-4 gap-y-3 flex-wrap">
         <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap min-w-0">
           <p className="flex items-center gap-2 flex-wrap text-sm text-ink" data-frase-situacao data-status-os={status.exibido} data-tom={situacao.tom}
