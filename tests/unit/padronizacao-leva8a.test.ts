@@ -167,18 +167,29 @@ describe("conta é razão: não há porta de saída", () => {
 });
 
 describe("cadastro inline e editar no contexto", () => {
-  it("fornecedor, categoria e centro de custo abrem o cadastro rápido e o lápis", () => {
+  // Desde o plano de categorias (PR 2 de contas a receber), a categoria usa o SeletorCategoria: só o lado certo
+  // (despesa ou receita), em seções por grupo, com "Nova categoria…" (cadastro rápido, já no lado certo). Editar a
+  // categoria é na tela do plano, por isso ela não tem o lápis.
+  it("fornecedor e centro de custo abrem o cadastro rápido e o lápis; a categoria é a de despesa, com cadastro rápido", () => {
     const src = ler(FORM);
-    const seletores = [...src.matchAll(/<SeletorCadastro entidade="(fornecedores|categorias-financeiras|centros-custo)"[^>]*>/g)];
-    expect(seletores).toHaveLength(3);
+    const seletores = [...src.matchAll(/<SeletorCadastro entidade="(fornecedores|centros-custo)"[^>]*>/g)];
+    expect(seletores).toHaveLength(2);
     for (const [tag, entidade] of seletores) expect(tag, entidade).toContain(" editavel ");
+    expect(src).not.toMatch(/<SeletorCadastro entidade="categorias-financeiras"/);
+    const categoria = src.match(/<SeletorCategoria [^>]*>/)?.[0] ?? "";
+    expect(categoria).toContain('tipo="DESPESA"');
+    expect(categoria).not.toContain("semCriar");
   });
 
-  it("a cobrança nova também edita no contexto (categoria, conta bancária, centro de custo)", () => {
+  it("a cobrança nova também edita no contexto (conta bancária, centro de custo); a categoria é a de receita", () => {
     const src = ler(COBRANCA_FORM);
-    const seletores = [...src.matchAll(/<SeletorCadastro entidade="(categorias-financeiras|contas-bancarias|centros-custo)"[^>]*>/g)];
-    expect(seletores).toHaveLength(3);
+    const seletores = [...src.matchAll(/<SeletorCadastro entidade="(contas-bancarias|centros-custo)"[^>]*>/g)];
+    expect(seletores).toHaveLength(2);
     for (const [tag, entidade] of seletores) expect(tag, entidade).toContain(" editavel ");
+    expect(src).not.toMatch(/<SeletorCadastro entidade="categorias-financeiras"/);
+    const categoria = src.match(/<SeletorCategoria [^>]*>/)?.[0] ?? "";
+    expect(categoria).toContain('tipo="RECEITA"');
+    expect(categoria).not.toContain("semCriar");
   });
 });
 

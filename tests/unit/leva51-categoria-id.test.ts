@@ -25,6 +25,7 @@ vi.mock("@/lib/prisma", async () => {
     prisma: criarPrisma(db, {
       contaReceber: (r, T) => ({ categoriaFinanceira: cat(T, r.categoriaId) }),
       contaPagar: (r, T) => ({ categoriaFinanceira: cat(T, r.categoriaId), pedidoCompra: null, pagamentos: [] }),
+      categoriaPadrao: (r, T) => ({ categoria: cat(T, r.categoriaId) }),
     }),
   };
 });
@@ -183,7 +184,10 @@ describe("conta a receber grava e lê por id", () => {
     expect((await chamar(receberItem, "PUT", { id: "cr-texto" }, { categoriaId: "cat-avulso" })).status).toBe(200);
     expect(linha("contaReceber", "cr-texto")).toMatchObject({ categoriaId: "cat-avulso", categoria: "Serviço avulso" });
   });
-  it("conta gerada pelo contrato liga a categoria ativa “Contrato” da empresa", async () => {
+  it("conta gerada pelo contrato liga a categoria padrão de contrato da empresa", async () => {
+    // Desde o plano de categorias (PR 2), a categoria vem da configuração "categorias padrão", não mais do nome
+    // fixo "Contrato". O SQL do PR 2 liga a "Contrato" de cada empresa que já tinha uma, então o resultado é o mesmo.
+    db.t.categoriaPadrao = [{ id: "p1", empresaId: "e1", operacao: "CONTRATO", categoriaId: "cat-contrato" }];
     const hoje = new Date();
     db.t.contrato = [{
       id: "ct1", empresaId: "e1", clienteId: "cli1", numero: "CT-001", status: "ATIVO", valorMensal: 800,
@@ -196,6 +200,21 @@ describe("conta a receber grava e lê por id", () => {
     const geradas = db.t.contaReceber.filter((c) => c.numero?.startsWith("CT-001/"));
     expect(geradas.length).toBeGreaterThan(0);
     expect(geradas.every((c) => c.categoriaId === "cat-contrato" && c.categoria === "Contrato")).toBe(true);
+  });
+  it("sem categoria padrão de contrato, a conta nasce sem categoria (o nome “Contrato” não é mais procurado)", async () => {
+    const hoje = new Date();
+    db.t.categoriaPadrao = [];
+    db.t.contrato = [{
+      id: "ct2", empresaId: "e1", clienteId: "cli1", numero: "CT-002", status: "ATIVO", valorMensal: 800,
+      dataInicio: new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1), dataFim: new Date(hoje.getFullYear(), hoje.getMonth() + 2, 28),
+      periodicidade: "MENSAL", diaFaturamento: 10, tipoVencimento: "DIAS_APOS", diasAposVencimento: 5, ajusteFinsDeSemana: "NENHUM",
+      cliente: { cpfCnpj: "12345678000199" },
+    }];
+    const { gerarPrevisaoContratoContasReceber } = await import("@/lib/financeiro-server");
+    expect(await gerarPrevisaoContratoContasReceber("ct2")).toBeGreaterThan(0);
+    const geradas = db.t.contaReceber.filter((c) => c.numero?.startsWith("CT-002/"));
+    expect(geradas.length).toBeGreaterThan(0);
+    expect(geradas.every((c) => c.categoriaId == null)).toBe(true);
   });
 });
 
