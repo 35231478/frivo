@@ -17,11 +17,19 @@ próprias do Frivo só depois que o financeiro estiver 100% concluído.
 | 7 | "1 de 12" no e-mail de cobrança e no boleto | **Sim.** No formato do Conta Azul, "2/3", e na lista no começo do resumo ("2/3 - …") | Proposta 1.3 (PR 1) |
 | 8 | Inadimplentes | **Fica para depois**: o Edione vai pensar se é útil | Saiu desta rodada |
 
-## Pergunta nova
+## Pergunta 9 e as respostas do pagar que mexem no comum
 
-| # | Pergunta | Sugestão |
-|---|---|---|
-| 9 | **Nova receita ▾.** No Conta Azul o botão oferece venda de serviço, venda de produto e receita diversa. No Frivo a venda de serviço com nota nasce no Faturar da OS ou do orçamento, e não há venda avulsa; nota de produto o Frivo não emite. O botão mostra só "Receita diversa" por enquanto, ou "Venda de serviço" leva à lista de OS e orçamentos para faturar? | Botão "Nova receita" sem ▾, abrindo direto a receita diversa, até existir a venda avulsa de serviço. Fica escrito como diferença |
+O Edione (09/12, 23:23): "pode fazer tudo com sugestão". Na pergunta 9 ele corrigiu às 23:25: "igual ao do Conta
+Azul".
+
+| # | Pergunta | Resposta | Como fica |
+|---|---|---|---|
+| 9 | **Nova receita ▾.** O botão oferece receita de serviço, de produto e diversa, como no Conta Azul? | **Igual ao do Conta Azul**: Receita de serviço, Receita de produto e Receita diversa, sem o "Preencher com a ajuda da IA" por enquanto. Nada de opção que não leva a lugar nenhum | Receita diversa abre o formulário. Receita de serviço abre a fila OS a faturar, de onde sai o Faturar da OS. Receita de produto não tem destino próprio no Frivo (não há nota de produto): abre o formulário já com a categoria de venda de produtos. **OK do Edione (10/12)** para as duas: serviço na fila OS a faturar e produto no formulário com a categoria |
+| Pagar 1 | Repetição sem fim | Sempre com fim, nos dois lados, até 120 vezes | O módulo comum de repetição (PR 4) só tem a forma com fim. O "N/M" aceita total vazio para as regras sem fim que o pagar já tem, até acabarem |
+| Pagar 4 | Fornecedor obrigatório | Opcional na despesa | O formulário comum: Cliente obrigatório na receita, Fornecedor opcional na despesa (`proposta.md`, 1.8) |
+| Pagar 3 | Linha vencida | Barra vermelha fina à esquerda, nos dois lados | Exceção registrada no padrão visual. Entra na lista comum (PR 6) |
+| Pagar 5 | Agendado | Só no pagar | O lote comum (PR 7) tem o encaixe; a receita não mostra |
+| Pagar 6 | Conta padrão | Uma só | A mesma conta padrão vem como conta de recebimento e de pagamento |
 
 ## Prints do Conta Azul que faltam
 

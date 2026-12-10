@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { recebidoDaConta, rotuloNoConjunto, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
       c.dataVencimento ? formatarData(c.dataVencimento) : "",
       String(Number(c.valor)).replace(".", ","),
       sv.label,
-      c.parcelaNumero && c.parcelaTotal ? `${c.parcelaNumero}/${c.parcelaTotal}` : "",
+      rotuloNoConjunto(c.parcelaNumero, c.parcelaTotal) ?? "",
       reais(recebidoDaConta(c)),
       reais(saldoDaConta(c)),
     ]);

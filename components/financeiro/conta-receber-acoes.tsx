@@ -54,6 +54,8 @@ export interface ContaAcoes {
   notificacaoEnviadaEm?: string | null;
   formaPagamento?: string | null; observacao?: string | null;
   centroCustoId?: string | null; contaBancariaId?: string | null;
+  /** Nova receita: competência, código de referência e NSU */
+  dataCompetencia?: string | null; codigoReferencia?: string | null; nsu?: string | null;
   medicaoId?: string | null; orcamentoId?: string | null; contratoId?: string | null;
   medicaoNumero?: string | null; orcamentoCodigo?: string | null; contratoNumero?: string | null; medicaoAvulsa?: boolean | null;
   /** O-4: a conta do plano de recebimento da obra */
@@ -319,6 +321,9 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
   const [valor, setValor] = useState(String(conta.valor));
   const [vencimento, setVencimento] = useState(conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : "");
   const [observacao, setObservacao] = useState(conta.observacao ?? "");
+  const [competencia, setCompetencia] = useState(conta.dataCompetencia ? chaveDiaCivil(conta.dataCompetencia) : "");
+  const [codigoReferencia, setCodigoReferencia] = useState(conta.codigoReferencia ?? "");
+  const [nsu, setNsu] = useState(conta.nsu ?? "");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
@@ -332,6 +337,10 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
       ...(!travas.vencimento && { dataVencimento: vencimento || null }),
       formaPagamento: forma || null,
       observacao: observacao.trim() || null,
+      // Competência, código e NSU: só se mudaram (como os vínculos abaixo)
+      ...(competencia !== (conta.dataCompetencia ? chaveDiaCivil(conta.dataCompetencia) : "") && { dataCompetencia: competencia || null }),
+      ...(codigoReferencia.trim() !== (conta.codigoReferencia ?? "") && { codigoReferencia: codigoReferencia.trim() || null }),
+      ...(nsu.trim() !== (conta.nsu ?? "") && { nsu: nsu.trim() || null }),
       ...(clienteId && clienteId !== conta.clienteId && { clienteId }),
       // Vínculos por ID, só se mudaram (editar outra coisa não apaga o texto antigo de quem não tem vínculo)
       ...(categoriaId !== (conta.categoriaId ?? "") && { categoriaId: categoriaId || null }),
@@ -363,7 +372,10 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
         </FormField>
       </FormGrid>
       <FormField label="Descrição" required><Input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={500} /></FormField>
-      <FormGrid>
+      <FormGrid cols={3}>
+        <FormField label="Data de competência">
+          <InputData value={competencia} onChange={setCompetencia} aria-label="Data de competência" />
+        </FormField>
         <FormField label="Valor" required>
           <Input type="number" step="0.01" min="0.01" value={valor} onChange={(e) => setValor(e.target.value)} disabled={!!travas.valor} aria-label="Valor" />
           {travas.valor && <p className="text-xs text-ink-muted mt-1" data-trava-valor>{travas.valor}</p>}
@@ -383,6 +395,14 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
         </FormField>
         <FormField label="Centro de custo">
           <SeletorCadastro entidade="centros-custo" valor={centroCustoId} vazio="Sem centro de custo" onChange={setCentroCustoId} nome="centroCustoId" />
+        </FormField>
+      </FormGrid>
+      <FormGrid>
+        <FormField label="Código de referência">
+          <Input value={codigoReferencia} onChange={(e) => setCodigoReferencia(e.target.value)} maxLength={60} data-editar-codigo />
+        </FormField>
+        <FormField label="NSU">
+          <Input value={nsu} onChange={(e) => setNsu(e.target.value)} maxLength={40} data-editar-nsu />
         </FormField>
       </FormGrid>
       <FormGrid>

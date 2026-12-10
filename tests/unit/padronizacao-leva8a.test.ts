@@ -28,7 +28,7 @@ const TELAS = [INDICE, FLUXO, FICHA, EDITAR, NOVA, COBRANCA];
 
 const ACOES = "components/financeiro/conta-pagar-acoes.tsx";
 const FORM = "components/financeiro/conta-pagar-form.tsx";
-const COBRANCA_FORM = "components/financeiro/cobranca-form.tsx";
+const COBRANCA_FORM = "components/financeiro/lancamento/form-lancamento.tsx";
 
 const ROTA_CONTAS = "app/api/contas-pagar/route.ts";
 const ROTA_CONTA = "app/api/contas-pagar/[id]/route.ts";
@@ -126,13 +126,16 @@ describe("toda gravação confirma por toast", () => {
     expect(src).toMatch(/Conta quitada\./);
   });
 
-  it("cancelar, conta nova/editada e cobrança nova também confirmam por toast", () => {
+  it("cancelar, conta nova/editada e receita nova também confirmam por toast", () => {
     expect(ler(ACOES)).toMatch(/toast\(`Conta \$\{conta\.numero\} cancelada\.`\)/);
     // o caminho de sempre continua igual; o ramo novo é o da conta de despesa recorrente editada
     // com alcance "esta e as próximas", que diz quantas ocorrências foram junto
     expect(ler(FORM)).toMatch(/: salva\?\.numero \? `Conta \$\{salva\.numero\} \$\{fim\}\.`/);
     expect(ler(FORM)).toMatch(/A regra e \$\{outras\} \$\{plural\} em aberto acompanharam\./);
-    expect(ler(COBRANCA_FORM)).toMatch(/toast\(parcelado \? "Conta a receber criada em parcelas\." : "Conta a receber criada\."\)/);
+    // Nova receita e Nova despesa (Conta Azul), no formulário comum: "Receita criada." / "Despesa criada." ou "N parcelas criadas."
+    expect(ler(COBRANCA_FORM)).toMatch(/toast\(parcelado \? avisoParcelas\(plano\.length\) : cfg\.avisoUma\)/);
+    expect(ler("lib/financeiro/lancamento.ts")).toMatch(/avisoUma: "Receita criada\."/);
+    expect(ler("lib/financeiro/lancamento.ts")).toMatch(/avisoUma: "Despesa criada\."/);
   });
 });
 

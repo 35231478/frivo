@@ -46,15 +46,16 @@ rateio e Repetir lançamento e nas abas. Prints gerados por `node docs/contas-re
 
 O rascunho mostra só a área de conteúdo; na tela real a barra lateral e o topo continuam como hoje.
 
-**Entrada.** O botão da lista vira **Nova receita**, como no Conta Azul, e a tela se chama **Nova receita**.
-No Conta Azul o botão tem ▾, com a escolha entre venda de serviço, venda de produto e receita diversa. No
-Frivo, o ▾ depende da pergunta 9:
+**Entrada.** O botão da lista vira **Nova receita ▾**, igual ao do Conta Azul (pergunta 9, Edione 09/12, 23:25),
+e a tela se chama **Nova receita**. Cada opção leva a um lugar que existe no Frivo:
 
 | Opção | Leva a |
 |---|---|
+| Receita de serviço | A fila **OS a faturar** (`/ordens?faturar=os`). A venda de serviço com nota nasce do Faturar da OS (ou do orçamento); não há venda avulsa de serviço. Sem acesso às OS, a opção fica apagada, com o motivo |
+| Receita de produto | Esta tela, já com a categoria de venda de produtos ("Receita de Produtos" no plano padrão), quando a empresa tem uma. O Frivo não emite nota de produto. Confirmado pelo Edione (10/12) |
 | Receita diversa | Esta tela |
-| Venda de serviço | Hoje a venda com nota nasce no Faturar da OS ou do orçamento; não há venda avulsa de serviço. Pergunta 9 |
-| Venda de produto | O Frivo não emite NF-e de produto. Fica de fora |
+
+O "Preencher com a ajuda da IA" do Conta Azul fica de fora por enquanto.
 
 ### 1.2 A tela
 
@@ -67,7 +68,8 @@ Frivo, o ▾ depende da pergunta 9:
 │   ligado: "Categoria e centro de custo" com linhas Categoria │ Valor │ % │   │
 │           Centro de custo │ Rateio de centro de custo, e "+ Adicionar categoria" (1.6)  │
 └────────────────────────────────────────────────────────────────────────┘
-┌ Condição de pagamento   [ ] Repetir lançamento ⓘ ───────────────────────┐
+  [ ] Repetir lançamento? ⓘ
+┌ Condição de pagamento ──────────────────────────────────────────────────┐
 │ Desligado: Parcelamento * │ Vencimento * │ Forma de pagamento │ Conta de recebimento (padrão) │
 │            [ ] Informar NSU?                                            │
 │   parcelado: 1º vencimento, Intervalo entre parcelas, "Parcelas (3)"   │
@@ -117,7 +119,8 @@ No celular: a mesma ordem, numa coluna, com as colunas curtas lado a lado
   (#636), com a marca "Padrão". Sem padrão cadastrada, vazia.
 - **Informar NSU?**: caixa que abre o campo NSU (até 40 caracteres), como no Conta Azul. O Frivo só guarda e
   mostra; não concilia cartão.
-- **Repetir lançamento** (chave no título do bloco): ligada, troca o parcelamento pela repetição. Os dois não
+- **Repetir lançamento?** (chave acima do título "Condição de pagamento", na posição do Conta Azul, igual nos
+  dois lados; `docs/contas-pagar/componente-comum.md`, item 3): ligada, troca o parcelamento pela repetição. Os dois não
   se combinam.
   - **Configurações de repetição**: o mesmo seletor do contas a pagar (`CamposRecorrencia`), **sempre com
     fim** (resposta 1). Como no Conta Azul, a lista mostra as configurações que a empresa usou por último
@@ -155,10 +158,15 @@ parcelas, na prévia da repetição, na mensagem de cobrança (e-mail e WhatsApp
 Na lista, como no Conta Azul, o número vem **no começo** do resumo do lançamento: "2/3 - Manutenção
 corretiva…". Assim ele nunca some quando o texto é cortado.
 
+**Como ficou no PR 1.** A descrição gravada continua com o sufixo: assim o e-mail e o WhatsApp de cobrança
+(que mandam a descrição), a exportação e o recibo continuam com o número sem mexer em cada um. A lista e a
+gaveta mostram "2/3 - descrição" (o sufixo é tirado só na tela) e a mensagem do boleto Inter começa por
+"Parcela 2/3" (`mensagemBoletoDaConta`).
+
 | | Parcela | Ocorrência da repetição |
 |---|---|---|
 | Número da conta | "CR-950/2" (como hoje) | número próprio, "CR-951" (cada ocorrência é uma conta independente) |
-| Na descrição gravada | A descrição digitada, sem o sufixo "— parcela 2/3" de hoje: o número vem do rótulo, na frente. As antigas ficam como estão | A descrição digitada; a competência fica no campo de competência |
+| Na descrição gravada | A descrição digitada com o sufixo "— parcela 2/3", como hoje (o e-mail, o WhatsApp, a exportação e o recibo levam o número por ela). Na lista e na gaveta o sufixo sai da exibição: o número vem na frente, pelo rótulo (`resumoDoLancamento`) | A descrição digitada; a competência fica no campo de competência |
 | Rótulo | "2/3" | "5/12" (sempre com o total: a repetição tem fim) |
 | De onde vem | `parcela_numero` / `parcela_total` (já existem) | `recorrencia_numero` (novo) e o número de ocorrências da regra |
 
@@ -273,12 +281,40 @@ Categoria *                  Valor *        %         Centro de custo
 | Item | Por quê |
 |---|---|
 | Consultar cliente no Serasa | Depende de contrato com o Serasa. Fica para depois |
-| Venda de serviço e de produto no Nova receita ▾ | Pergunta 9 e NF-e de produto (acima) |
+| Receita de serviço e de produto no Nova receita ▾ | Levam à fila OS a faturar e à receita com a categoria de produtos (acima): o Frivo não tem venda avulsa de serviço nem nota de produto |
 | Tabela "Parcelas (N)" e "Recorrências previstas" | Já existem no Frivo. Ficam, recolhidas |
 | Intervalo entre parcelas com "Mensal, mesmo dia" | Resposta 3 do Edione. "A cada N dias" é o jeito do Conta Azul |
 | Textos das dicas ⓘ | Escritos pelo Frivo |
 
 Também fora: nota fiscal e boleto automático por ocorrência (o boleto continua pela lista, conta a conta).
+
+### 1.8 Um formulário só para receita e despesa
+
+Pedido da sessão de Contas a pagar (`docs/contas-pagar/componente-comum.md`): a Nova despesa usa o mesmo
+formulário. Desde o PR 1 ele é um componente só, `components/financeiro/lancamento/form-lancamento.tsx`, com o
+tipo como parâmetro (`tipo="receita"` ou `"despesa"`). O que o tipo decide fica em `lib/financeiro/lancamento.ts`:
+
+| | Receita | Despesa |
+|---|---|---|
+| Contraparte | Cliente, obrigatório | Fornecedor, opcional. Os colaboradores num grupo no fim do seletor entram com a Nova despesa (P1 do pagar), que usa as seções do seletor do PR 2 |
+| Categorias | as de receita | as de despesa |
+| Conta | Conta de recebimento | Conta de pagamento |
+| NSU | Sim | Não |
+| Grava em | `/api/contas-receber` | `/api/contas-pagar` |
+| Avisos | "Receita criada." | "Despesa criada." ("3 parcelas criadas." nos dois) |
+
+**Encaixes da despesa.** O componente não tem lógica de despesa; ele tem lugares onde quem liga a despesa põe
+os campos dela e manda o que eles gravam (`extras`):
+
+- ao lado da contraparte: Pedido de compra;
+- no fim de Informações do lançamento: Obra;
+- abaixo da forma de pagamento: Linha digitável do boleto;
+- dentro da repetição: Valor a confirmar. Entra com a repetição, no PR 4.
+
+**Peças comuns dos próximos PRs**, todas com o tipo como parâmetro: o rateio (PR 3), a repetição, sempre com fim
+nos dois lados e até 120 vezes (PR 4), o anexo (PR 5), a lista, com a barra vermelha fina à esquerda na linha
+vencida nos dois lados (PR 6), e o lote, com "Agendado" só no pagar (PR 7). A conta padrão é uma só para os dois
+lados. O "N/M" (`rotuloNoConjunto`) aceita total vazio e mostra só o número.
 
 ## Parte 2. Lista
 

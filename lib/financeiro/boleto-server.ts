@@ -13,7 +13,7 @@ import { enviarBoleto, type ResultadoEmail } from "@/lib/email";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
-import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { mensagemBoletoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { ENCARGOS_FABRICA, encargosDaEmissao, type Encargos } from "@/lib/financeiro/boleto-encargos";
 
 export class ErroBoleto extends Error {
@@ -89,7 +89,8 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
         // O que falta receber (baixa parcial já descontada); parcela = o valor dela
         valorNominal: saldoDaConta(conta),
         dataVencimento: vencimento,
-        mensagem: o.mensagem,
+        // Parcela: "Parcela 2/3" na frente do que a pessoa escreveu (o cliente vê de qual parcela é)
+        mensagem: mensagemBoletoDaConta(conta, o.mensagem),
         descontoValor: o.descontoValor,
         multaPercentual: enc.encargos.multaPercentual,
         jurosPercentualMes: enc.encargos.jurosPercentualMes,

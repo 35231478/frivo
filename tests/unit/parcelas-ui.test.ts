@@ -8,7 +8,7 @@
  *  - lista: coluna "Em aberto (R$)", selo "Parcial", chip "Recebido em parte", total em aberto do filtro;
  *    celular: "Recebido · falta"; gaveta: valor recebido × em aberto, parcelas (a atual marcada, as irmãs
  *    abrem na mesma gaveta) e recebimentos;
- *  - Nova cobrança "À vista / Parcelado"; "Faturar" à vista ou em N×; vínculo "Parcela n/N".
+ *  - Nova receita (Parcelamento À vista/1x…48x, vencimento sugerido, intervalo); "Faturar" à vista ou em N×; vínculo "Parcela n/N".
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -38,7 +38,7 @@ beforeAll(async () => {
     () => import("@/components/financeiro/conta-receber-acoes"),
     () => import("@/components/financeiro/contas-receber-view"),
     () => import("@/components/providers/permissoes-provider"),
-    () => import("@/components/financeiro/cobranca-form"),
+    () => import("@/components/financeiro/lancamento/form-lancamento"),
     () => import("@/components/faturamento/botao-faturar"),
   ]) await m();
 }, 120_000);
@@ -121,11 +121,12 @@ describe("⋮ Parcelar", () => {
   it("editor: 3× iguais (centavos na 1ª) a partir do vencimento; muda para 2×; linha editada que não fecha a soma trava; o plano vai ao servidor", async () => {
     await menu();
     await clicar(itemMenu("parcelar"));
-    const linhas = () => $$("[data-parcela-plano]").map((tr) => [txt(tr.querySelector("td")), tr.querySelector<HTMLInputElement>('input[type="number"]')!.value]);
-    expect(linhas()).toEqual([["1/3", "333.34"], ["2/3", "333.33"], ["3/3", "333.33"]]);
+    const linhas = () => $$("[data-parcela-plano]").map((tr) => [txt(tr.querySelector("td")), tr.querySelector<HTMLInputElement>("[data-input-dinheiro]")!.value]);
+    // O valor de cada linha no campo de dinheiro (R$ e vírgula), como na Nova receita
+    expect(linhas()).toEqual([["1/3", "333,34"], ["2/3", "333,33"], ["3/3", "333,33"]]);
     expect(txt($("[data-soma-parcelas]"))).toMatch(/^R\$\s?1\.000,00 de R\$\s?1\.000,00$/);
     await escolher($("[data-qtd-parcelas]"), "2");
-    expect(linhas()).toEqual([["1/2", "500"], ["2/2", "500"]]);
+    expect(linhas()).toEqual([["1/2", "500,00"], ["2/2", "500,00"]]);
     await digitar($('input[aria-label="Valor da parcela 2"]'), "499");
     expect(txt($("[data-motivo-plano]"))).toMatch(/^A soma das parcelas \(R\$\s?999,00\) tem que ser igual ao valor da conta/);
     expect($<HTMLButtonElement>("[data-confirmar-parcelar]")!.disabled).toBe(true);
@@ -236,17 +237,88 @@ describe("lista, celular e gaveta", () => {
   });
 });
 
-describe("Nova cobrança e Faturar", () => {
-  it("Nova cobrança: À vista / Parcelado; parcelado esconde o vencimento único e pede o valor antes; com valor, o editor aparece", async () => {
-    const { CobrancaForm } = await import("@/components/financeiro/cobranca-form");
-    await montar(createElement(CobrancaForm));
-    expect($('[data-condicao-opcao="vista"]')!.getAttribute("aria-checked")).toBe("true");
-    expect($('input[aria-label="Primeiro vencimento"]')).toBeNull();
-    await clicar($('[data-condicao-opcao="parcelado"]'));
-    expect(txt($("[data-parcelar-sem-valor]"))).toBe("Informe o valor para dividir em parcelas.");
-    await digitar($('input[placeholder="0,00"]'), "900");
-    expect($$("[data-parcela-plano]")).toHaveLength(3);
-    expect($("#rotulo-condicao [data-dica]")).not.toBeNull();
+describe("Nova receita e Faturar", () => {
+  it("Nova receita: Parcelamento À vista, 1x … 48x; o vencimento sugerido acompanha a competência; 3x mostra o 1º vencimento, o intervalo e as parcelas", async () => {
+    const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");
+    await montar(createElement(FormLancamento, { tipo: "receita" }));
+    const parcelamento = $<HTMLSelectElement>("[data-parcelamento]")!;
+    expect([...parcelamento.options].map((o) => o.textContent).slice(0, 3)).toEqual(["À vista", "1x", "2x"]);
+    expect(parcelamento.options).toHaveLength(49);
+    // Competência hoje (15/11/2026); à vista vence no mesmo dia
+    expect($<HTMLInputElement>('input[aria-label="Data de competência"]')!.value).toBe("15/11/2026");
+    expect($<HTMLInputElement>('input[aria-label="Vencimento"]')!.value).toBe("15/11/2026");
+    expect($("[data-intervalo]")).toBeNull();
+    expect($("[data-parcelas-recolhidas]")).toBeNull();
+    // Parcelado: competência + 30 dias, intervalo e "Parcelas (3)"
+    await escolher(parcelamento, "3");
+    expect($<HTMLInputElement>('input[aria-label="Primeiro vencimento"]')!.value).toBe("15/12/2026");
+    expect($("[data-intervalo]")).not.toBeNull();
+    expect(txt($("[data-parcelas-recolhidas] summary"))).toBe("Parcelas (3)");
+    expect(txt($("[data-parcelar-sem-valor]"))).toBe("Informe o valor e o 1º vencimento para ver as parcelas.");
+    await digitar($("[data-input-dinheiro]"), "900,01");
+    expect($$("[data-parcela-plano]").map((l) => txt(l.querySelector("td")))).toEqual(["1/3", "2/3", "3/3"]);
+    expect($$('input[aria-label^="Vencimento da parcela"]').map((i) => (i as HTMLInputElement).value)).toEqual(["15/12/2026", "15/01/2027", "15/02/2027"]);
+    // A cada N dias
+    await escolher($('select[aria-label="Intervalo entre parcelas"]'), "DIAS");
+    await digitar($("[data-intervalo-dias]"), "10");
+    expect($$('input[aria-label^="Vencimento da parcela"]').map((i) => (i as HTMLInputElement).value)).toEqual(["15/12/2026", "25/12/2026", "04/01/2027"]);
+    // A competência muda: o 1º vencimento acompanha (ninguém mexeu nele)
+    await digitar($('input[aria-label="Data de competência"]'), "01/12/2026");
+    expect($<HTMLInputElement>('input[aria-label="Primeiro vencimento"]')!.value).toBe("31/12/2026");
+  });
+
+  it("Nova receita: Salvar sem o obrigatório marca os campos e não envia; NSU só com a caixa marcada", async () => {
+    const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");
+    await montar(createElement(FormLancamento, { tipo: "receita", contaPadraoId: "cb1" }));
+    expect($('[data-campo-nome="nsu"]')).toBeNull();
+    await clicar($("[data-informar-nsu] input"));
+    expect($('[data-campo-nome="nsu"] input')).not.toBeNull();
+    await clicar($("[data-salvar]"));
+    expect(enviados("POST")).toHaveLength(0);
+    const comErro = $$("[data-campo-com-erro]").map((c) => c.getAttribute("data-campo-nome"));
+    expect(comErro).toEqual(expect.arrayContaining(["clienteId", "descricao", "valor", "categoriaId", "nsu"]));
+    expect(comErro).not.toContain("dataCompetencia");
+    expect(txt($('[data-campo-nome="valor"] [data-erro-campo]'))).toBe("Informe um valor maior que zero.");
+    // Rodapé: Voltar e Salvar ▾ (clonar, nova em branco)
+    await clicar($("[data-salvar-mais]"));
+    expect($$("[data-menu-acoes] [role=menuitem]").map(txt)).toEqual(["Salvar e clonar", "Salvar e nova em branco"]);
+  });
+
+  it("Nova receita: salvar em 2x manda competência, código e parcelas; \"Salvar e nova em branco\" fica na tela e limpa", async () => {
+    respostas["GET /api/cadastros/categorias-financeiras"] = { status: 200, corpo: [{ id: "cat1", nome: "Serviços avulsos", cor: "#0E7490", ativo: true }] };
+    const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");
+    await montar(createElement(FormLancamento, { tipo: "receita", contaPadraoId: "cb1" }));
+    await act(async () => { $<HTMLInputElement>('input[aria-label="Pesquisar cliente"]')!.focus(); });
+    await esperar();
+    await clicar($$("[role=option]").find((o) => txt(o).includes("Hospital Santa Luzia")) ?? null);
+    await digitar($('[data-campo-nome="descricao"] input'), "Manutenção corretiva");
+    await digitar($("[data-input-dinheiro]"), "1500");
+    await clicar($('[data-campo-nome="categoriaId"] [data-busca-select]'));
+    await clicar($('[data-opcao="cat1"]'));
+    await digitar($('[data-campo-nome="codigoReferencia"] input'), "PC-4471");
+    await escolher($("[data-parcelamento]"), "2");
+    await clicar($("[data-salvar]"));
+    const corpo = enviados("POST")[0].corpo;
+    expect(corpo).toMatchObject({
+      clienteId: "c1", dataCompetencia: "2026-11-15", descricao: "Manutenção corretiva", valor: 1500, categoriaId: "cat1",
+      codigoReferencia: "PC-4471", dataVencimento: "2026-12-15", contaBancariaId: "cb1", nsu: null,
+      parcelas: [{ vencimento: "2026-12-15", valor: 750 }, { vencimento: "2027-01-15", valor: 750 }],
+    });
+    expect(avisos.toast).toHaveBeenCalledWith("2 parcelas criadas.");
+    expect(nav.push).toHaveBeenCalledWith("/financeiro/contas-receber");
+
+    nav.push.mockClear(); avisos.toast.mockClear();
+    await escolher($("[data-parcelamento]"), "AVISTA");
+    await clicar($("[data-salvar-mais]"));
+    await clicar($('[data-menu-acoes] [data-item="salvar-nova"]'));
+    const segunda = enviados("POST")[1].corpo;
+    expect(segunda.parcelas).toBeUndefined();
+    expect(segunda.dataVencimento).toBe("2026-11-15");
+    expect(avisos.toast).toHaveBeenCalledWith("Receita criada.");
+    expect(nav.push).not.toHaveBeenCalled();
+    expect($<HTMLInputElement>('[data-campo-nome="descricao"] input')!.value).toBe("");
+    expect($<HTMLInputElement>("[data-input-dinheiro]")!.value).toBe("");
+    expect($<HTMLSelectElement>("[data-parcelamento]")!.value).toBe("AVISTA");
   });
 
   it("Faturar: à vista não manda corpo; em 3× a confirmação diz e o corpo leva a quantidade; aviso do servidor vira toast informativo", async () => {

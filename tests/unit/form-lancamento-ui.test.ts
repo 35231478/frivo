@@ -1,0 +1,188 @@
+// @vitest-environment happy-dom
+/**
+ * O FORMULÁRIO COMUM de receita e despesa (docs/contas-pagar/componente-comum.md, itens 1 a 4; proposta do receber,
+ * 1.8), num DOM de verdade:
+ *  - o tipo decide: Cliente obrigatório × Fornecedor opcional, Conta de recebimento × Conta de pagamento, NSU só
+ *    na receita, a rota, os avisos e a lista para onde Salvar volta;
+ *  - os encaixes da despesa aparecem nos lugares pedidos e o que eles gravam vai no corpo (`extras`);
+ *  - o botão Nova receita ▾ igual ao do Conta Azul (pergunta 9): serviço, produto e diversa, cada um com destino.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: vi.fn(), back: () => {} }),
+  usePathname: () => "/financeiro", useSearchParams: () => new URLSearchParams(),
+}));
+const avisos = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/components/ui/avisos", async (original) => ({ ...(await original<object>()), toast: avisos.toast }));
+
+let root: Root;
+let caixa: HTMLDivElement;
+const chamadas: { url: string; metodo: string; corpo: any }[] = [];
+const respostas: Record<string, { status: number; corpo: unknown }> = {
+  "GET /api/cadastros/contas-bancarias": { status: 200, corpo: [{ id: "cb1", nome: "Conta principal", ativo: true }] },
+  "GET /api/cadastros/centros-custo": { status: 200, corpo: [] },
+  "GET /api/cadastros/fornecedores": { status: 200, corpo: [{ id: "f1", nome: "Distribuidora Exemplo", ativo: true }] },
+  "GET /api/cadastros/categorias-financeiras": { status: 200, corpo: [{ id: "cat1", nome: "Tarifas Bancárias", cor: "#0E7490", ativo: true }] },
+  "POST /api/contas-pagar": { status: 201, corpo: { ok: true } },
+  "POST /api/contas-receber": { status: 201, corpo: { ok: true } },
+};
+
+beforeAll(async () => {
+  await import("@/components/ui/avisos");
+  await import("@/components/providers/permissoes-provider");
+  await import("@/components/financeiro/lancamento/form-lancamento");
+  await import("@/components/financeiro/lancamento/botao-nova-receita");
+}, 120_000);
+beforeEach(() => {
+  chamadas.length = 0;
+  nav.push.mockClear(); avisos.toast.mockClear();
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+    const corpo = init.body ? JSON.parse(String(init.body)) : null;
+    const metodo = String(init.method ?? "GET");
+    chamadas.push({ url, metodo, corpo });
+    const chave = Object.keys(respostas).filter((k) => { const [m, u] = k.split(" "); return m === metodo && url.startsWith(u); }).sort((a, b) => b.length - a.length)[0];
+    const r = chave ? respostas[chave] : { status: 200, corpo: [] };
+    return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
+  }));
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-10T15:00:00.000Z"));
+});
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = ""; });
+
+const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
+async function montar(el: React.ReactElement, permissoes: Permissoes = permissoesTotais()) {
+  const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+  caixa = document.createElement("div");
+  document.body.appendChild(caixa);
+  root = createRoot(caixa);
+  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: el })); });
+  await esperar();
+}
+const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector(sel) as T | null;
+const $$ = (sel: string) => [...document.querySelectorAll(sel)] as HTMLElement[];
+const txt = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const clicar = async (el: Element | null) => { expect(el).not.toBeNull(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+async function digitar(el: Element | null, v: string) {
+  expect(el).not.toBeNull();
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
+  await esperar();
+}
+/** O texto do rótulo de um campo (com " *" quando é obrigatório) */
+const rotulo = (nome: string) => txt($(`[data-campo-nome="${nome}"] label, [data-campo-nome="${nome}"] span`));
+const rotulos = () => $$("[data-campo-nome] label").map(txt);
+
+async function form(tipo: "receita" | "despesa", props: Record<string, unknown> = {}) {
+  const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");
+  await montar(createElement(FormLancamento, { tipo, contaPadraoId: "cb1", ...props }));
+}
+
+describe("o tipo decide", () => {
+  it("receita: Cliente obrigatório, Conta de recebimento e Informar NSU", async () => {
+    await form("receita");
+    expect($("[data-form-lancamento=receita]")).not.toBeNull();
+    expect(rotulo("clienteId")).toMatch(/^Cliente ?\*/);
+    expect(txt(document.body)).toContain("Conta de recebimento");
+    expect(txt(document.body)).not.toContain("Conta de pagamento");
+    expect($("[data-informar-nsu]")).not.toBeNull();
+    await clicar($("[data-salvar]"));
+    expect(chamadas.filter((c) => c.metodo === "POST")).toHaveLength(0);
+    expect($$("[data-campo-com-erro]").map((c) => c.getAttribute("data-campo-nome"))).toContain("clienteId");
+  });
+
+  it("despesa: Fornecedor opcional, Conta de pagamento, sem NSU; grava em /api/contas-pagar e volta para a lista dela", async () => {
+    await form("despesa");
+    expect($("[data-form-lancamento=despesa]")).not.toBeNull();
+    expect(rotulo("fornecedorId")).toMatch(/^Fornecedor/);
+    expect(rotulo("fornecedorId")).not.toContain("*");
+    expect(txt(document.body)).toContain("Conta de pagamento");
+    expect(txt(document.body)).not.toContain("Conta de recebimento");
+    expect($("[data-informar-nsu]")).toBeNull();
+    expect(rotulos().some((r) => r.startsWith("Cliente"))).toBe(false);
+
+    // Sem fornecedor, salva (tarifa de banco, imposto)
+    await digitar($('[data-campo-nome="descricao"] input'), "Tarifa de manutenção da conta");
+    await digitar($("[data-input-dinheiro]"), "39,90");
+    await clicar($('[data-campo-nome="categoriaId"] [data-busca-select]'));
+    await clicar($('[data-opcao="cat1"]'));
+    await clicar($("[data-salvar]"));
+    const posts = chamadas.filter((c) => c.metodo === "POST");
+    expect(posts.map((c) => c.url)).toEqual(["/api/contas-pagar"]);
+    expect(posts[0].corpo).toMatchObject({
+      fornecedorId: null, valorTotal: 39.9, descricao: "Tarifa de manutenção da conta", categoriaId: "cat1",
+      dataCompetencia: "2026-12-10", dataVencimento: "2026-12-10", contaBancariaId: "cb1",
+    });
+    expect(posts[0].corpo).not.toHaveProperty("clienteId");
+    expect(posts[0].corpo).not.toHaveProperty("nsu");
+    expect(avisos.toast).toHaveBeenCalledWith("Despesa criada.");
+    expect(nav.push).toHaveBeenCalledWith("/financeiro/contas-pagar");
+  });
+});
+
+describe("os encaixes da despesa", () => {
+  it("aparecem nos lugares pedidos e o que gravam vai no corpo", async () => {
+    await form("despesa", {
+      encaixes: {
+        aoLadoDaContraparte: createElement("div", { "data-campo-pedido": "" }, "Pedido de compra"),
+        fimDasInformacoes: createElement("div", { "data-campo-obra": "" }, "Obra"),
+        abaixoDaForma: createElement("div", { "data-campo-boleto": "" }, "Linha digitável"),
+      },
+      extras: { pedidoCompraId: "pc1", projetoId: "ob1", boleto: "" },
+    });
+    const informacoes = $('[data-bloco="informacoes"]')!;
+    const condicao = $('[data-bloco="condicao"]')!;
+    // Pedido de compra: na mesma linha da contraparte
+    const linhaContraparte = $('[data-campo-nome="fornecedorId"]')!.parentElement!;
+    expect(linhaContraparte.querySelector("[data-encaixe=contraparte] [data-campo-pedido]")).not.toBeNull();
+    // Obra: o último item de Informações do lançamento
+    expect(informacoes.lastElementChild!.matches("[data-encaixe=informacoes]")).toBe(true);
+    expect(informacoes.querySelector("[data-campo-obra]")).not.toBeNull();
+    // Linha digitável: em Condição de pagamento, logo depois da linha da forma de pagamento
+    const boleto = condicao.querySelector("[data-encaixe=forma]")!;
+    expect(boleto).not.toBeNull();
+    expect(boleto.previousElementSibling!.textContent).toContain("Forma de pagamento");
+
+    await digitar($('[data-campo-nome="descricao"] input'), "Gás R-410A");
+    await digitar($("[data-input-dinheiro]"), "800");
+    await clicar($('[data-campo-nome="categoriaId"] [data-busca-select]'));
+    await clicar($('[data-opcao="cat1"]'));
+    await clicar($("[data-salvar]"));
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ pedidoCompraId: "pc1", projetoId: "ob1", boleto: "" });
+  });
+
+  it("a receita não tem encaixe nenhum", async () => {
+    await form("receita");
+    expect($$("[data-encaixe]")).toHaveLength(0);
+  });
+});
+
+describe("Nova receita ▾, igual ao do Conta Azul", () => {
+  it("serviço, produto e diversa, cada um com destino", async () => {
+    const { BotaoNovaReceita } = await import("@/components/financeiro/lancamento/botao-nova-receita");
+    await montar(createElement(BotaoNovaReceita));
+    expect(txt($("[data-nova-receita]"))).toBe("Nova receita");
+    await clicar($("[data-nova-receita]"));
+    const itens = $$("[data-menu-acoes] [role=menuitem]");
+    expect(itens.map(txt)).toEqual(["Receita de serviço", "Receita de produto", "Receita diversa"]);
+    expect(itens.map((i) => i.getAttribute("href"))).toEqual([
+      "/ordens?faturar=os&periodo=todos", "/financeiro/contas-receber/nova?receita=produto", "/financeiro/contas-receber/nova",
+    ]);
+  });
+
+  it("sem acesso às OS, Receita de serviço fica apagada com o motivo (nunca um botão sem destino)", async () => {
+    const { BotaoNovaReceita } = await import("@/components/financeiro/lancamento/botao-nova-receita");
+    await montar(createElement(BotaoNovaReceita), montarPermissoes({ financeiro: ["visualizar", "contasReceber"] }));
+    await clicar($("[data-nova-receita]"));
+    const servico = $('[data-menu-acoes] [data-item="receita-servico"]')!;
+    expect(servico.getAttribute("aria-disabled")).toBe("true");
+    expect(servico.getAttribute("title")).toBe("Sem acesso às ordens de serviço.");
+    expect(servico.getAttribute("href")).toBeNull();
+    expect($('[data-menu-acoes] [data-item="receita-diversa"]')!.getAttribute("href")).toBe("/financeiro/contas-receber/nova");
+  });
+});

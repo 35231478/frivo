@@ -176,7 +176,8 @@ describe("modal Renegociar", () => {
     expect(txt($("[data-resumo-reneg=saldo] dt"))).toBe("Saldo de 2 contas");
     // Parcelado (padrão): o editor divide o total novo
     await escolher($("[data-qtd-parcelas]"), "2");
-    expect($$("[data-parcela-plano] input[type=number]").map((i) => (i as HTMLInputElement).value)).toEqual(["580", "580"]);
+    // O valor de cada parcela no campo de dinheiro (vírgula), o mesmo da Nova receita
+    expect($$("[data-parcela-plano] [data-input-dinheiro]").map((i) => (i as HTMLInputElement).value)).toEqual(["580,00", "580,00"]);
     expect(txt($("[data-confirmar-renegociar]"))).toMatch(/^Renegociar R\$\s?1\.160,00$/);
     await clicar($("[data-confirmar-renegociar]"));
     const [post] = enviados("POST");

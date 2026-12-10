@@ -129,6 +129,7 @@ export default async function ContasReceberPage({
     boletoCodigoBarras: c.boletoCodigoBarras,
     boletoPixCopiaECola: c.boletoPixCopiaECola,
     observacao: c.observacao, centroCustoId: c.centroCustoId, contaBancariaId: c.contaBancariaId,
+    dataCompetencia: c.dataCompetencia ? c.dataCompetencia.toISOString() : null, codigoReferencia: c.codigoReferencia, nsu: c.nsu,
     medicaoId: o.medicaoId, orcamentoId: o.orcamentoId, contratoId: o.contratoId, projetoId: o.projetoId ?? c.projetoId, projetoNumero: o.projeto?.numero ?? c.projeto?.numero ?? null,
     // O-4 (PR C): a conta da medição da obra (ou da liberação da retenção) — também na parcela, pelo lançamento
     projetoMedicaoId: o.projetoMedicaoId, projetoMedicaoNumero: o.projetoMedicao?.numero ?? null, projetoRetencao: o.projetoRetencao,
