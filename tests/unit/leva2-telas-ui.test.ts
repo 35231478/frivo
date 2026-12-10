@@ -199,9 +199,10 @@ const HISTORICO = [
 ].reverse();
 
 describe("5. histórico da OS: o resumo do gestor e a auditoria sob demanda", () => {
-  it("por padrão, o resumo: linhas agrupadas, sem código de status", async () => {
+  it("o resumo (do Frivo): linhas agrupadas, sem código de status", async () => {
     const { HistoricoOs } = await import("@/components/os/ficha/historico-os");
     await montar(createElement(HistoricoOs, { historico: HISTORICO }));
+    await act(async () => { $('[data-modo-historico="resumo"]')!.click(); });
     const linhas = $$("[data-historico-item]");
     expect(linhas.length).toBe(6);
     const texto = txt(caixa);
@@ -215,6 +216,7 @@ describe("5. histórico da OS: o resumo do gestor e a auditoria sob demanda", ()
   it("uma linha agrupada abre os registros dela — com a hora e o texto gravado", async () => {
     const { HistoricoOs } = await import("@/components/os/ficha/historico-os");
     await montar(createElement(HistoricoOs, { historico: HISTORICO }));
+    await act(async () => { $('[data-modo-historico="resumo"]')!.click(); });
     const fotos = $$("[data-historico-item]").find((l) => txt(l).includes("5 fotos adicionadas"))!;
     const abrir = fotos.querySelector("[data-historico-abrir]") as HTMLButtonElement;
     expect(txt(abrir)).toBe("Ver os 5 registros");
@@ -223,7 +225,7 @@ describe("5. histórico da OS: o resumo do gestor e a auditoria sob demanda", ()
     expect(txt(fotos)).toContain("Antes — sala 110 (app do técnico)");
   });
 
-  it("\"Registro completo\" mostra cada evento como foi gravado (a auditoria inteira)", async () => {
+  it("por padrão, \"Por dia\" (como no Field): cada evento como foi gravado (a auditoria inteira)", async () => {
     const { HistoricoOs } = await import("@/components/os/ficha/historico-os");
     await montar(createElement(HistoricoOs, { historico: HISTORICO }));
     await act(async () => { $('[data-modo-historico="registro"]')!.click(); });

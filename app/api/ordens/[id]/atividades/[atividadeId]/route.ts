@@ -17,6 +17,8 @@ import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
 import { congelarAoConcluir } from "@/lib/projetos/apontamentos-server";
 import { CONCLUSAO_MAX, conferirHorarios } from "@/lib/os/ficha/editar-atividade";
 import { formatarDataHora } from "@/lib/utils";
+import { diaNoHistorico, mudancasEntre } from "@/lib/os/ficha/historico-field";
+import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
 
@@ -161,8 +163,20 @@ export async function PUT(req: NextRequest, { params }: Params) {
       observacao !== undefined && observacao !== existente.observacao && "observação",
     ].filter(Boolean);
     if (mudou.length) {
+      // Como no Field: o antes e o depois dos campos simples (técnicos e tipo seguem só no texto)
+      const mudancas = mudancasEntre(
+        { titulo: existente.titulo, dataAgendada: existente.dataAgendada, prazo: existente.prazo, duracaoMin: existente.duracaoMin, observacao: existente.observacao } as Record<string, unknown>,
+        { titulo: atualizado.titulo, dataAgendada: atualizado.dataAgendada, prazo: atualizado.prazo, duracaoMin: atualizado.duracaoMin, observacao: atualizado.observacao },
+        { titulo: "Título", dataAgendada: "Data agendada", prazo: "Prazo", duracaoMin: "Duração (min)", observacao: "Observação" },
+        (campo, v) => campo === "dataAgendada" ? (v ? formatarDataHora(v as Date) : "vazio")
+          : campo === "prazo" ? diaNoHistorico(v as Date | null)
+          : v === null || v === undefined || v === "" ? "vazio" : String(v),
+      );
       await prisma.osHistorico.create({
-        data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Atividade editada", detalhes: `"${atualizado.titulo}": ${mudou.join(", ")}` },
+        data: {
+          ordemServicoId: id, usuarioId: session.user!.id, acao: "Atividade editada", detalhes: `"${atualizado.titulo}": ${mudou.join(", ")}`,
+          alteracoes: { atividadeId, mudancas },
+        },
       });
     }
   }
@@ -182,7 +196,16 @@ export async function PUT(req: NextRequest, { params }: Params) {
   ].filter(Boolean);
   if (trocas.length) {
     await prisma.osHistorico.create({
-      data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Horários da atividade ajustados", detalhes: `"${existente.titulo}": ${trocas.join("; ")}` },
+      data: {
+        ordemServicoId: id, usuarioId: session.user!.id, acao: "Horários da atividade ajustados", detalhes: `"${existente.titulo}": ${trocas.join("; ")}`,
+        alteracoes: {
+          atividadeId,
+          mudancas: [
+            ...(horarios?.ok && mudou(existente.iniciadaEm, horarios.iniciadaEm) ? [{ campo: "Início", antes: hora(existente.iniciadaEm), depois: hora(horarios.iniciadaEm) }] : []),
+            ...(horarios?.ok && mudou(existente.concluidaEm, horarios.concluidaEm) ? [{ campo: "Conclusão", antes: hora(existente.concluidaEm), depois: hora(horarios.concluidaEm) }] : []),
+          ],
+        },
+      },
     });
   }
 
@@ -192,6 +215,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         ordemServicoId: id, usuarioId: session.user!.id,
         acao: "Status da atividade alterado",
         detalhes: `"${existente.titulo}": ${existente.status} → ${status}`,
+        alteracoes: { atividadeId, mudancas: [{ campo: "Status", antes: ROTULO_ESTADO_ATIVIDADE[existente.status as keyof typeof ROTULO_ESTADO_ATIVIDADE] ?? existente.status, depois: ROTULO_ESTADO_ATIVIDADE[status as keyof typeof ROTULO_ESTADO_ATIVIDADE] ?? status }] },
       },
     });
   }

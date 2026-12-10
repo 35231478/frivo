@@ -24,6 +24,8 @@ import { travaIniciarOs } from "@/lib/pedido-cliente/server";
 import { diaCivilUTC, ehDiaCivil, instanteBR, partesBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { ultimaVisita } from "@/lib/os/visitas";
+import { diaNoHistorico, mudancasEntre } from "@/lib/os/ficha/historico-field";
+import { LABELS_PRIORIDADE, LABELS_STATUS_OS } from "@/lib/utils";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -279,6 +281,21 @@ export async function PUT(req: NextRequest, { params }: Params) {
     atualizado = await prisma.ordemServico.findUniqueOrThrow({ where: { id } });
   }
 
+  // Como no Field: a edição da OS fica no histórico com o antes e o depois de cada campo (os_historico.alteracoes)
+  const mudancas = mudancasEntre(
+    { prioridade: existente.prioridade, descricao: existente.descricao, observacoes: existente.observacoes, previsaoConclusao: existente.previsaoConclusao, prazoExecucao: existente.prazoExecucao } as Record<string, unknown>,
+    { prioridade: atualizado.prioridade, descricao: atualizado.descricao, observacoes: atualizado.observacoes, previsaoConclusao: atualizado.previsaoConclusao, prazoExecucao: atualizado.prazoExecucao },
+    { prioridade: "Prioridade", descricao: "Descrição", observacoes: "Observações", previsaoConclusao: "Previsão de conclusão", prazoExecucao: "Prazo" },
+    (campo, v) => campo === "prioridade" ? (v ? LABELS_PRIORIDADE[String(v)] ?? String(v) : "vazio")
+      : campo === "previsaoConclusao" || campo === "prazoExecucao" ? diaNoHistorico(v as Date | null)
+      : v ? String(v) : "vazio",
+  );
+  if (mudancas.length) {
+    await prisma.osHistorico.create({
+      data: { ordemServicoId: id, usuarioId, acao: "OS editada", detalhes: mudancas.map((m) => m.campo).join(", "), alteracoes: { mudancas } },
+    });
+  }
+
   // PMOC: a edição (status à mão, cancelamento, descrição, equipamento) chega à ocorrência automática da OS
   await semDerrubar("OS editada", () => sincronizarOcorrenciasDaOs(id, empresaId, usuarioId));
   // Cancelada pela edição: os técnicos das atividades em aberto recebem o push (depois da resposta)
@@ -289,6 +306,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         ordemServicoId: id, usuarioId,
         acao: reabrindo ? "OS reaberta" : ajusteManual ? "Status ajustado manualmente" : "Status alterado",
         detalhes: `${existente.status} → ${status}`,
+        alteracoes: { mudancas: [{ campo: "Status", antes: LABELS_STATUS_OS[existente.status] ?? existente.status, depois: LABELS_STATUS_OS[status] ?? status }] },
       },
     });
   }
@@ -296,7 +314,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (previstoMudou) {
     const texto = (n: number | null) => (n === null ? "não informado" : String(n));
     await prisma.osHistorico.create({
-      data: { ordemServicoId: id, usuarioId, acao: "Equipamentos previstos alterados", detalhes: `${texto(existente.quantidadePrevista)} → ${texto(previstoDigitado ?? null)}` },
+      data: { ordemServicoId: id, usuarioId, acao: "Equipamentos previstos alterados", detalhes: `${texto(existente.quantidadePrevista)} → ${texto(previstoDigitado ?? null)}`,
+        alteracoes: { mudancas: [{ campo: "Equipamentos previstos", antes: texto(existente.quantidadePrevista), depois: texto(previstoDigitado ?? null) }] } },
     });
   }
   if (reabrindo) {

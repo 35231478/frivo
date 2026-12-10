@@ -133,7 +133,7 @@ export function ComunicacaoExterna({ osId, podeResponder, inicial = null }: {
               </select>
             </label>
             <input ref={entrada} type="file" multiple className="hidden" onChange={(e) => { escolher(e.target.files); e.target.value = ""; }} data-entrada-anexo-comentario />
-            <Button type="button" variant="ghost" size="sm" onClick={() => entrada.current?.click()} disabled={arquivos.length >= ANEXOS_MAX_COMENTARIO} data-adicionar-anexo-comentario>
+            <Button type="button" variant="ghost" size="sm" onClick={() => entrada.current?.click()} data-adicionar-anexo-comentario>
               <Paperclip className="w-4 h-4" /> Adicionar anexo <span className="text-xs text-ink-muted">(até {ANEXOS_MAX_COMENTARIO}, 2 MB)</span>
             </Button>
             <Button type="button" size="sm" className="ml-auto" onClick={responder} disabled={enviando || (!texto.trim() && !arquivos.length)} data-responder-comentario-externo>

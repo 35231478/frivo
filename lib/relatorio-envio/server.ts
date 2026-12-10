@@ -251,8 +251,14 @@ async function reservar(a: Atividade, canal: CanalEnvio, alvo: Alvo, quem: { usu
   }
 }
 
-const trilha = (a: Atividade, usuarioId: string | null, acao: string, detalhes: string) =>
-  prisma.osHistorico.create({ data: { ordemServicoId: a.ordemServico.id, usuarioId: usuarioId ?? a.ordemServico.criadoPorId, acao, detalhes: detalhes.slice(0, 500) } });
+// Como no Field: o histórico guarda a atividade e, nos envios, para quem foi (os_historico.alteracoes)
+const trilha = (a: Atividade, usuarioId: string | null, acao: string, detalhes: string, destinatarios: string[] = []) =>
+  prisma.osHistorico.create({
+    data: {
+      ordemServicoId: a.ordemServico.id, usuarioId: usuarioId ?? a.ordemServico.criadoPorId, acao, detalhes: detalhes.slice(0, 500),
+      alteracoes: { atividadeId: a.id, ...(destinatarios.length ? { destinatarios } : {}) },
+    },
+  });
 const quemRecebe = (alvo: Alvo) => (alvo.nome ? `${alvo.nome} (${alvo.destino})` : alvo.destino);
 
 async function enviarUmEmail(a: Atividade, alvo: Alvo, quem: { usuarioId: string | null; automatico: boolean }, origem: string, modelo: string | null): Promise<ResultadoEnvio | null> {
@@ -275,14 +281,14 @@ async function enviarUmEmail(a: Atividade, alvo: Alvo, quem: { usuarioId: string
   const erro = envio.ok ? null : (envio.erro ?? "sem detalhe").slice(0, 300);
   await prisma.relatorioEnvio.update({ where: { id: r.envioId }, data: { situacao, erro } });
   await trilha(a, quem.usuarioId, envio.ok ? ACAO_ENVIADO : ACAO_NAO_ENVIADO,
-    `"${a.titulo}" por e-mail${quem.automatico ? " (automático)" : ""}: ${quemRecebe(alvo)}${erro ? `. Motivo: ${erro}` : ""}`);
+    `"${a.titulo}" por e-mail${quem.automatico ? " (automático)" : ""}: ${quemRecebe(alvo)}${erro ? `. Motivo: ${erro}` : ""}`, envio.ok ? [quemRecebe(alvo)] : []);
   return { envioId: r.envioId, canal: "EMAIL", contatoId: alvo.contatoId, destinatario: alvo.nome, destino: alvo.destino, situacao, erro, whatsappUrl: null, mensagem: null };
 }
 
 async function prepararWhatsapp(a: Atividade, alvo: Alvo, usuarioId: string, origem: string, modelo: string | null): Promise<ResultadoEnvio> {
   const r = (await reservar(a, "WHATSAPP", alvo, { usuarioId, automatico: false }))!;
   const mensagem = montarMensagem(modelo, dadosDaMensagem(a, alvo.nome, urlCurta(origem, r.codigo)));
-  await trilha(a, usuarioId, ACAO_WHATSAPP, `"${a.titulo}": ${quemRecebe(alvo)}`);
+  await trilha(a, usuarioId, ACAO_WHATSAPP, `"${a.titulo}": ${quemRecebe(alvo)}`, [quemRecebe(alvo)]);
   return { envioId: r.envioId, canal: "WHATSAPP", contatoId: alvo.contatoId, destinatario: alvo.nome, destino: alvo.destino, situacao: "ENVIADO", erro: null, whatsappUrl: whatsappLink(alvo.destino, mensagem), mensagem };
 }
 

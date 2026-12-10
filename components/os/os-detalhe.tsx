@@ -302,7 +302,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
     comentarios: () => <ComentariosAba osId={os.id} podeResponder={pode("ordens", "editar")} equipesAtiva={os.conversaOsAtiva !== false} conversa={conversa} naoLidas={naoLidas} />,
     historico: () => (
       <section className="card-padded max-w-3xl min-w-0" data-cartao="historico">
-        <HistoricoOs historico={historico} />
+        <HistoricoOs historico={historico} numero={os.chamadoNumero ?? os.numero} atividades={(os.atividades ?? []).map((a: any) => ({ id: a.id, titulo: a.titulo }))} />
       </section>
     ),
   };
