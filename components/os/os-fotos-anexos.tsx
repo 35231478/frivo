@@ -568,7 +568,7 @@ function ListaDeAnexos({ galeria, aceite, podeEditar, enviandoDoc, onFoto, onDoc
         <h2 className="text-lg font-semibold text-ink flex-1" data-titulo-anexos>{tituloAnexos(n)}</h2>
         <div className="relative sm:w-64">
           <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden />
-          <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar" aria-label="Buscar anexo" className="pl-9" data-busca-anexos />
+          <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar" aria-label="Pesquisar anexo" className="pl-9" data-busca-anexos />
         </div>
         {podeEditar && (
           <div className="relative">

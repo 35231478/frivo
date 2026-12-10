@@ -99,7 +99,7 @@ export function FormulariosAba({ osId, fotos, podeEditar, onVerVisita, onContage
         <div className="flex items-center gap-3 px-4 pt-3">
           <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden />
-            <Input value={busca} onChange={(e) => { setBusca(e.target.value); setPagina(0); }} placeholder="Buscar por nome" aria-label="Buscar formulário por nome" className="pl-9" data-busca-formulario />
+            <Input value={busca} onChange={(e) => { setBusca(e.target.value); setPagina(0); }} placeholder="Pesquisar por nome" aria-label="Pesquisar formulário por nome" className="pl-9" data-busca-formulario />
           </div>
           <button type="button" onClick={() => void carregar()} disabled={carregando} data-atualizar-formularios
             className="shrink-0 inline-flex items-center gap-1 text-sm font-semibold text-acento hover:underline disabled:opacity-50">
