@@ -472,7 +472,8 @@ export async function removerFotoOs(ctx: ContextoExecucao, ref: { fotoId?: strin
   // Pelo id do aparelho, "não achei" = já foi tirada (repetir não é erro)
   if (!foto) return ref.fotoId ? erro(404, "Foto não encontrada") : ok({ removidas: 0 });
   if (!(await podeMexerNoApp(ctx, foto.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
-  await prisma.osAnexo.delete({ where: { id: foto.id } });
+  // Só o id de volta: sem select, o delete devolve a linha inteira, com a foto (fotos fora do banco, parte b)
+  await prisma.osAnexo.delete({ where: { id: foto.id }, select: { id: true } });
   await prisma.osHistorico.create({
     data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Foto excluída", detalhes: `${foto.legenda ?? "Foto"} (app do técnico)` },
   });
