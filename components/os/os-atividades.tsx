@@ -662,7 +662,7 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
           <div className="flex items-center gap-2 min-w-0 flex-wrap">
             {pausa
               ? <StatusPill tom={pausa.impedimento ? "atrasado" : "atencao"} tamanho="sm" data-selo-atividade="PAUSADA" data-pausa-atividade={pausa.impedimento ? "impedimento" : "intervalo"}><TextoPausada pausa={pausa} /></StatusPill>
-              : <StatusPill tom={TOM_STATUS[estado] ?? "previsto"} tamanho="sm" data-selo-atividade={estado}>{ROTULO_ESTADO_ATIVIDADE[estado] ?? STATUS_LABELS[a.status]}</StatusPill>}
+              : <StatusPill tom={TOM_STATUS[estado] ?? "previsto"} tamanho="sm" data-selo-atividade={estado}>{(ROTULO_ESTADO_ATIVIDADE as Record<string, string>)[estado] ?? STATUS_LABELS[a.status]}</StatusPill>}
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {onCompartilhar && (

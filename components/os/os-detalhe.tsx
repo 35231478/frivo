@@ -328,7 +328,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
           <DadosDoCliente os={os} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
           <DadosDaOs os={os} central={central} />
           {/* Do Frivo, recolhidos no fim: o resto da ficha e os prazos com as etapas; os valores para quem vê o financeiro */}
-          <RecolhidoFrivo titulo="Mais informações" resumo={resumoPrazos} dados="mais-informacoes" abertoInicial={prazosAberto}>
+          <RecolhidoFrivo titulo="Mais informações" resumo={resumoPrazos.texto} dados="mais-informacoes" abertoInicial={prazosAberto}>
             <FichaOs os={os} central={central} mais onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
             <SecaoOsRecolhida id="prazos" titulo="Prazos e etapas" ref={prazosRef} resumo={resumoPrazos} aberta={prazosAberto} onAlternar={() => setPrazosAberto((v) => !v)}>
               <PrazosOs os={os} central={central} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
@@ -367,7 +367,12 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       </div>
       </div>
       ) : (
-        <div className="min-w-0" role="tabpanel" data-painel-aba={aba}>{conteudo[aba]()}</div>
+        <div className="min-w-0 space-y-4" role="tabpanel" data-painel-aba={aba}>
+          {/* Do Frivo: a situação e o próximo passo também nas outras abas (na Geral, fica no alto da coluna da esquerda) */}
+          <FaixaSituacao os={os} central={central} onIr={irAoDestino} pedidoAceite={pedidoAceite}
+            gerarMedicao={{ pode: podeGerarMedicao, carregando: gerandoMedicao, executar: gerarMedicao }} />
+          {conteudo[aba]()}
+        </div>
       )}
     </div>
     </PainelOs>

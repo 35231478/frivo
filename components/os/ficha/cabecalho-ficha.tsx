@@ -156,7 +156,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
               </button>
             )}
             <div className="min-w-0 flex items-center gap-x-2.5 gap-y-0.5 flex-wrap self-center">
-              <h1 className="font-display text-xl sm:text-[22px] font-bold text-ink tracking-tight tabular-nums">OS {os.chamadoNumero ?? os.numero}</h1>
+              <h1 className="font-display text-xl sm:text-[22px] font-bold text-ink tracking-tight tabular-nums">{tituloDaOs(os.chamadoNumero ?? os.numero)}</h1>
               {atualizadoEm && <span className="hidden sm:inline text-xs text-ink-muted" data-atualizado-em>Atualizado em {atualizadoEm}</span>}
             </div>
           </div>
@@ -398,4 +398,9 @@ function TambemFalta({ itens, onIr, pedidoAceite }: { itens: { chave: string; te
       )}
     </div>
   );
+}
+
+/** "OS 1220", como no Field; o número que já vem com "OS-" fica como está */
+export function tituloDaOs(numero: string): string {
+  return /^os\b/i.test(numero) ? numero : `OS ${numero}`;
 }
