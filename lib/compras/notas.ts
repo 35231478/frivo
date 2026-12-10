@@ -13,7 +13,7 @@
  *                  com categoria, centro de custo, forma de pagamento e boleto, aprende a categoria e o
  *                  centro de custo do fornecedor, aplica o preço de venda definido na linha (se houver),
  *                  leva o custo real ao pedido de compra (se informado) e marca a nota como LANCADA. Ou
- *                  tudo, ou nada; lançar 2x é recusado. Custo diferente da compra anterior: só AVISA (o
+ *                  tudo, ou nada; lançar 2x é recusado. Custo diferente do custo médio: só AVISA (o
  *                  preço só muda se a pessoa definir na linha).
  *
  * Central de lançamento (E2.1): até "Confirmar e lançar" a nota é um RASCUNHO editável — vínculos,
@@ -31,7 +31,7 @@ import { formatarCpfCnpj, formatarData } from "@/lib/utils";
 import { arred } from "@/lib/estoque/regras";
 import { movimentar } from "@/lib/estoque/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
-import { ultimosCustos } from "@/lib/estoque/custo";
+import { custosMedios } from "@/lib/estoque/custo";
 import { arred2, avisoCusto, converterItem, mesmaUnidade, precoPorMargem, type AvisoCusto } from "@/lib/estoque/preco";
 import { LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
 import { chaveDePara, ErroNfe, formaDaNota, lerNfe, mesmaRaizCnpj, type DuplicataNfe } from "@/lib/compras/nfe";
@@ -544,8 +544,8 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     const pedidoDaConta = !temFinanceiroAqui ? null : pedidoCompraId
       ?? (automatico && !(await tx.contaPagar.count({ where: { pedidoCompraId: automatico.pedidoId, notaCompraId: null } })) ? automatico.pedidoId : null);
 
-    // Custo da compra anterior de cada produto (antes desta nota), para o aviso de custo
-    const custoAnterior = await ultimosCustos(empresaId, nota.itens.map((i) => i.produtoId!), { excetoNotaId: nota.id }, tx);
+    // Custo médio de cada produto antes desta nota (o custo de referência), para o aviso de custo
+    const custoAnterior = await custosMedios(empresaId, nota.itens.map((i) => i.produtoId!), tx, { excetoNotaId: nota.id });
 
     // 1) Entrada no estoque — a função da E1, dentro desta transação — já na unidade do produto.
     //

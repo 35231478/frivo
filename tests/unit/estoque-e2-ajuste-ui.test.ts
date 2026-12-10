@@ -160,7 +160,7 @@ describe("conciliação: conversão, aviso de custo e preço", () => {
 
   it("custo mudou: só aviso (com a margem que o preço dá agora); o preço NA LINHA abre no atual com o custo DESTA nota", async () => {
     await conciliacao();
-    expect(txt('[data-aviso-custo="1"]')).toBe(" O custo mudou: era R$ 100,00/kg, nesta nota R$ 105,00/kg (+5,0%). Seu preço atual (R$ 142,86) dá 26,5% de margem agora (antes 30,0%). Para manter 30,0%, o preço seria R$ 150,00. O preço não foi alterado.");
+    expect(txt('[data-aviso-custo="1"]')).toBe(" O custo mudou: custo médio R$ 100,00/kg, nesta nota R$ 105,00/kg (+5,0%). Seu preço atual (R$ 142,86) dá 26,5% de margem agora (antes 30,0%). Para manter 30,0%, o preço seria R$ 150,00. O preço não foi alterado.");
     // E2.1: o painel já está na linha (sem clicar), mostrando o preço ATUAL com o custo desta nota
     expect(txt("[data-situacao-preco]")).toBe("Preço atual");
     expect(txt("[data-custo]")).toBe("R$ 105,00");

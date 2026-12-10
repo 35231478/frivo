@@ -235,13 +235,13 @@ describe("preço de venda por margem (sobre a venda) ou fixo", () => {
     expect(prod("pGas")).toMatchObject({ valorPadrao: null, margemVenda: null });
   });
 
-  it("página do produto no Estoque: custo da última compra, preço, margem e markup — e quem não pode editar só vê", async () => {
+  it("página do produto no Estoque: custo médio, preço, margem e markup — e quem não pode editar só vê", async () => {
     await nota1Lancada();
     await precoApi("pGas", { modo: "margem", margem: 30, custoBase: 100 });
     const h = await paginaProduto("pGas");
     const t = texto(h);
     expect(h).toContain('data-card-preco');
-    expect(t).toMatch(/Custo R\$ 100,00 Último custo de compra · por kg/);
+    expect(t).toMatch(/Custo R\$ 100,00 Custo médio · por kg/);
     expect(t).toMatch(/Preço R\$ 142,86/);
     expect(t).toMatch(/Margem 30,0% sobre a venda/);
     expect(t).toMatch(/Markup 42,9% sobre o custo/);
@@ -256,7 +256,7 @@ describe("preço de venda por margem (sobre a venda) ou fixo", () => {
 
 // ═════════════════════════ Custo mudou → só avisa ═════════════════════════
 describe("custo mudou numa nova NF: só avisa, nunca muda o preço", () => {
-  const TEXTO = "O custo mudou: era R$ 100,00/kg, nesta nota R$ 105,00/kg (+5,0%). Seu preço atual (R$ 142,86) dá 26,5% de margem agora (antes 30,0%). Para manter 30,0%, o preço seria R$ 150,00. O preço não foi alterado.";
+  const TEXTO = "O custo mudou: custo médio R$ 100,00/kg, nesta nota R$ 105,00/kg (+5,0%). Seu preço atual (R$ 142,86) dá 26,5% de margem agora (antes 30,0%). Para manter 30,0%, o preço seria R$ 150,00. O preço não foi alterado.";
 
   async function cenario() {
     await nota1Lancada();
@@ -296,11 +296,11 @@ describe("custo mudou numa nova NF: só avisa, nunca muda o preço", () => {
     expect(texto(h)).toContain(TEXTO);
   });
 
-  it("último custo = a entrada MAIS RECENTE; o resultado de uma nota antiga não compara com compras de depois", async () => {
+  it("custo médio das entradas (13,6 kg a 100 + 27,2 kg a 105); o resultado de uma nota antiga não compara com compras de depois", async () => {
     const { id: id1 } = await nota1Lancada();
     const id2 = (await importar(XML2)).json.nota.id;
     await lancarApi(id2);
-    expect(texto(await paginaProduto("pGas"))).toMatch(/Custo R\$ 105,00 Último custo de compra/);
+    expect(texto(await paginaProduto("pGas"))).toMatch(/Custo R\$ 103,3333 Custo médio/);
     // a 1ª nota foi lançada ANTES das entradas da 2ª: o resultado dela não acusa "custo mudou"
     const n1 = T("notaCompra").find((n) => n.id === id1);
     const ultimaDaPrimeira = Math.max(...movsDa(id1).map((m) => Number(String(m.id).split("-").pop())));
@@ -327,7 +327,7 @@ describe("custo mudou numa nova NF: só avisa, nunca muda o preço", () => {
     expect(avisoCusto({ produtoId: "p", produto: "P", unidade: "kg", custoAnterior: 100, custoNovo: 100, preco: 150, margemAlvo: null })).toBeNull();
     expect(avisoCusto({ produtoId: "p", produto: "P", unidade: "kg", custoAnterior: null, custoNovo: 100, preco: 150, margemAlvo: null })).toBeNull();
     const semPreco = avisoCusto({ produtoId: "p", produto: "P", unidade: "kg", custoAnterior: 100, custoNovo: 90, preco: null, margemAlvo: null })!;
-    expect(sp(semPreco.texto)).toBe("O custo mudou: era R$ 100,00/kg, nesta nota R$ 90,00/kg (−10,0%). O produto ainda não tem preço de venda. O preço não foi alterado.");
+    expect(sp(semPreco.texto)).toBe("O custo mudou: custo médio R$ 100,00/kg, nesta nota R$ 90,00/kg (−10,0%). O produto ainda não tem preço de venda. O preço não foi alterado.");
   });
 });
 

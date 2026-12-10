@@ -1,7 +1,9 @@
 import { marcaDeConclusao } from "@/lib/os/conclusao-atividade";
 import { marcaDeInicio } from "@/lib/tecnico/andamento";
 import { NextRequest, NextResponse } from "next/server";
-import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao, exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
+import { MSG_SO_AO_CONCLUIR, proximaManutencaoSchema, type ProximaManutencao } from "@/lib/retornos/regras";
+import { combinarAoConcluir, conferirAoConcluir } from "@/lib/retornos/ao-concluir";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { respostaAcao, travaConclusao } from "@/lib/execucao/acoes";
@@ -80,6 +82,20 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const trava = await travaConclusao(empresaId, id, atividadeId);
     if (trava) return respostaAcao(trava);
   }
+  // RP2: a próxima manutenção combinada no Concluir (opcional; um aviso, não uma OS). Tudo conferido ANTES de concluir
+  let proxima: ProximaManutencao | null = null;
+  if (body.proximaManutencao !== undefined && body.proximaManutencao !== null) {
+    if (status !== "CONCLUIDA" || existente.status === "CONCLUIDA") return NextResponse.json({ erro: MSG_SO_AO_CONCLUIR }, { status: 400 });
+    const desligado = await exigirModuloNaApi(empresaId, "retornos");
+    if (desligado) return desligado;
+    if (!pode(session.user!.permissoes, "retornos", "gerenciar", session.user!.role))
+      return NextResponse.json({ erro: "Sem permissão para combinar a próxima manutenção." }, { status: 403 });
+    const lida = proximaManutencaoSchema.safeParse(body.proximaManutencao);
+    if (!lida.success) return NextResponse.json({ erro: lida.error.issues[0]?.message ?? "Próxima manutenção inválida." }, { status: 400 });
+    const conferida = await conferirAoConcluir(empresaId, id, lida.data);
+    if (!conferida.ok) return NextResponse.json({ erro: conferida.erro }, { status: conferida.status });
+    proxima = lida.data;
+  }
   // Começar (Em andamento): o cliente que exige o pedido dele antes da execução trava aqui também (lib/pedido-cliente)
   if (status === "EM_ANDAMENTO" && existente.status !== "EM_ANDAMENTO") {
     const semPedido = await travaIniciarAtividade(empresaId, atividadeId);
@@ -152,7 +168,15 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   await sincronizarStatusOs(id, empresaId, session.user!.id);
-  return NextResponse.json(await especialidadesConformeEmpresa(empresaId, atualizado));
+  const resposta = await especialidadesConformeEmpresa(empresaId, atualizado);
+  if (!proxima) return NextResponse.json(resposta);
+  // A atividade já concluiu: uma falha aqui não desfaz a conclusão, só avisa (dá para combinar na ficha do cliente)
+  const combinado = await combinarAoConcluir({ empresaId, nome: session.user!.name ?? "Usuário" }, id, atividadeId, proxima)
+    .catch((e) => { console.error("[retornos] combinar ao concluir", e); return null; });
+  const retornoProgramado = combinado?.ok
+    ? { dataPrevista: combinado.dataPrevista }
+    : { erro: `${combinado?.erro ?? "Não foi possível combinar a próxima manutenção."} A atividade foi concluída.` };
+  return NextResponse.json({ ...resposta, retornoProgramado });
 }
 
 /**

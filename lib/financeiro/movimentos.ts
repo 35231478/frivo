@@ -26,6 +26,20 @@ export const noPeriodo = (dia: string, dias: DiasPeriodo) => !dias || ((!dias.de
 
 export const hrefContaPagar = (id: string) => `/financeiro/contas-pagar/${id}`;
 
+/** Categoria (o id; nas contas a receber antigas, o nome em texto) e centro de custo da conta de onde o movimento veio */
+export interface Classificacao {
+  categoriaId?: string | null;
+  categoria?: string | null;
+  centroCustoId?: string | null;
+  /** A parcela da conta a receber ("2 de 3") */
+  parcelaNumero?: number | null;
+  parcelaTotal?: number | null;
+}
+const classificacao = (c: Classificacao) => ({
+  categoriaId: c.categoriaId ?? null, categoria: c.categoria ?? null, centroCustoId: c.centroCustoId ?? null,
+  parcela: c.parcelaNumero && c.parcelaTotal ? `${c.parcelaNumero}/${c.parcelaTotal}` : null,
+});
+
 /** Um recebimento de conta a receber (ContaReceberRecebimento) */
 export interface RecebimentoCaixa {
   id: string;
@@ -36,12 +50,14 @@ export interface RecebimentoCaixa {
   estornadoEm?: Date | string | null;
   /** A conta bancária em que o dinheiro caiu (null = sem conta) */
   contaBancariaId?: string | null;
-  conta: { id: string; numero: string; descricao: string; valor: unknown; status: string; excluidaEm?: Date | string | null; nome: string };
+  conta: { id: string; numero: string; descricao: string; valor: unknown; status: string; excluidaEm?: Date | string | null; nome: string } & Classificacao;
 }
 /** Conta RECEBIDA antiga (antes dos recebimentos: valorRecebido 0): o recebido é o valor, na data de recebimento */
 export interface RecebidaAntigaCaixa {
   id: string; numero: string; descricao: string; valor: unknown; status: string; valorRecebido: unknown;
   dataRecebimento: Date | string | null; excluidaEm?: Date | string | null; nome: string;
+  categoriaId?: string | null; categoria?: string | null; centroCustoId?: string | null;
+  parcelaNumero?: number | null; parcelaTotal?: number | null;
 }
 /** Um pagamento de conta a pagar (PagamentoContaPagar) */
 export interface PagamentoCaixa {
@@ -51,7 +67,7 @@ export interface PagamentoCaixa {
   estornadoEm?: Date | string | null;
   /** A conta bancária de onde o dinheiro saiu (null = sem conta: os pagamentos de antes do P0 do pagar) */
   contaBancariaId?: string | null;
-  conta: { id: string; numero: string; descricao: string; valorTotal: unknown; status: string; nome: string };
+  conta: { id: string; numero: string; descricao: string; valorTotal: unknown; status: string; nome: string } & Classificacao;
 }
 
 /** O que o servidor busca: as três fontes do dinheiro que se mexeu */
@@ -92,6 +108,12 @@ export interface Movimento {
   /** Cliente (entrada) ou fornecedor (saída) */
   nome: string;
   href: string;
+  /** Da conta de onde veio (filtros do extrato) */
+  categoriaId: string | null;
+  categoria: string | null;
+  centroCustoId: string | null;
+  /** "2/3" da parcela (null = sem parcela) */
+  parcela: string | null;
 }
 
 /**
@@ -107,6 +129,7 @@ export function movimentosRealizados(e: FontesRealizado, dias: DiasPeriodo = nul
       id: `r-${r.id}`, origem: "RECEBIMENTO", tipo: "ENTRADA", dia, valor: reais(cent(r.valor)), contaBancariaId: r.contaBancariaId ?? null,
       parcial: cent(r.valor) < cent(r.conta.valor),
       contaId: r.conta.id, numero: r.conta.numero, descricao: r.conta.descricao, nome: r.conta.nome, href: hrefContaReceber(r.conta.id),
+      ...classificacao(r.conta),
     });
   }
   for (const c of e.antigas) {
@@ -116,6 +139,7 @@ export function movimentosRealizados(e: FontesRealizado, dias: DiasPeriodo = nul
     lista.push({
       id: `a-${c.id}`, origem: "RECEBIDA_ANTIGA", tipo: "ENTRADA", dia, valor: reais(cent(c.valor)), contaBancariaId: null, parcial: false,
       contaId: c.id, numero: c.numero, descricao: c.descricao, nome: c.nome, href: hrefContaReceber(c.id),
+      ...classificacao(c),
     });
   }
   for (const p of e.pagamentos) {
@@ -126,6 +150,7 @@ export function movimentosRealizados(e: FontesRealizado, dias: DiasPeriodo = nul
       id: `p-${p.id}`, origem: "PAGAMENTO", tipo: "SAIDA", dia, valor: reais(cent(p.valor)), contaBancariaId: p.contaBancariaId ?? null,
       parcial: cent(p.valor) < cent(p.conta.valorTotal),
       contaId: p.conta.id, numero: p.conta.numero, descricao: p.conta.descricao, nome: p.conta.nome, href: hrefContaPagar(p.conta.id),
+      ...classificacao(p.conta),
     });
   }
   return lista.sort((a, b) => a.dia.localeCompare(b.dia) || (a.tipo === b.tipo ? 0 : a.tipo === "ENTRADA" ? -1 : 1) || a.numero.localeCompare(b.numero));

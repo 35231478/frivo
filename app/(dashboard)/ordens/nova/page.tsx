@@ -15,7 +15,7 @@ import { LABELS_PRIORIDADE } from "@/lib/utils";
 import { EditarNoContexto, SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, UNIDADE, EQUIPAMENTO, TIPO_OS } from "@/components/cadastro-rapido/definicoes";
 import type { OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
-import { Inbox, Link2, Lock, Wrench, X } from "lucide-react";
+import { CalendarClock, Inbox, Link2, Lock, Wrench, X } from "lucide-react";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, aplicarExecutor, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { msgSemCompetencia, semCompetenciaNoTipo } from "@/components/os/seletor-tecnicos";
 import { Sugestao, useSugestoesAbertura } from "@/components/os/sugestao-abertura";
@@ -76,6 +76,8 @@ export default function NovaOrdemPage() {
   // a MESMA OS do chamado é agendada — nada de OS nova.
   const [solicitacao, setSolicitacao] = useState<Solicitacao | null>(null);
   const [carregandoSolicitacao, setCarregandoSolicitacao] = useState(false);
+  // Retorno programado confirmado pelo cliente: a OS nasce dele e, ao salvar, o retorno fica Confirmado
+  const [retorno, setRetorno] = useState<{ id: string; rotulo: string } | null>(null);
   const [dataHora, setDataHora] = useState("");
   // Quem executa (OBRIGATÓRIO) + veículo — vira a 1ª atividade da OS
   const opcoesExecucao = useOpcoesExecucao();
@@ -140,6 +142,23 @@ export default function NovaOrdemPage() {
           contratoId: os.contratoId ?? "", observacoes: os.observacoes ?? "",
         }));
       }).catch(() => erros.definirGeral("Erro de conexão.")).finally(() => setCarregandoSolicitacao(false));
+      return;
+    }
+    // Retorno programado: "Cliente confirmou" em Pendências traz cliente, local, serviço e equipamentos do retorno
+    const retornoId = sp.get("retornoId");
+    if (retornoId) {
+      fetch(`/api/retornos/${encodeURIComponent(retornoId)}/preenchimento`).then(async (r) => {
+        const d = await r.json().catch(() => null);
+        if (!r.ok || !d) { erros.definirGeral(d?.erro ?? "Retorno não encontrado."); return; }
+        setRetorno({ id: d.id, rotulo: d.rotulo });
+        setClienteId(d.clienteId);
+        if (d.tipoOsId) setTipoOsId(d.tipoOsId);
+        setForm((f) => ({ ...f, unidadeId: d.unidadeId ?? f.unidadeId, descricao: d.descricao }));
+        if (!d.equipamentoIds?.length) return;
+        const q = new URLSearchParams({ resumo: "1", clienteId: d.clienteId, ...(d.unidadeId ? { unidadeId: d.unidadeId } : {}) });
+        const lista: EquipamentoResumo[] = await fetch(`/api/equipamentos?${q}`).then((x) => (x.ok ? x.json() : [])).catch(() => []);
+        setAtendidos(Array.isArray(lista) ? lista.filter((e) => d.equipamentoIds.includes(e.id)) : []);
+      }).catch(() => erros.definirGeral("Erro de conexão."));
       return;
     }
     const cli = sp.get("clienteId");
@@ -267,6 +286,7 @@ export default function NovaOrdemPage() {
           // chamado do cliente em contrato: o servidor grava a hora da abertura (não vai daqui)
           ...(chamado && form.contratoId ? { chamadoDoCliente: true } : {}),
           ...(atendidos.length ? { equipamentoIds: atendidos.map((e) => e.id) } : {}),
+          ...(retorno ? { retornoId: retorno.id } : {}),
           // dataAgendada: instante (ISO) da hora de Brasília escolhida
           execucao: { tipoOsId: tipoOsId || null, dataAgendada: agendarPara || null, ...corpoExecucao(execucao) },
         }),
@@ -293,6 +313,14 @@ export default function NovaOrdemPage() {
             <p>
               Solicitação <strong>{solicitacao.numero}</strong>, preenchida pelo cliente. Defina a <strong>data e a hora</strong> do atendimento:
               ao salvar, a OS passa para <strong>Agendada</strong> e entra na agenda.
+            </p>
+          </div>
+        )}
+        {retorno && (
+          <div data-retorno-programado className="flex items-start gap-3 bg-acento-claro border border-acento/20 text-acento-hover text-sm rounded-lg px-4 py-3">
+            <CalendarClock className="w-4 h-4 shrink-0 mt-0.5" />
+            <p>
+              Retorno programado: <strong>{retorno.rotulo}</strong>. Confira e salve: o retorno fica como <strong>Confirmado</strong>.
             </p>
           </div>
         )}

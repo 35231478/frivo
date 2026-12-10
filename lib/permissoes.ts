@@ -101,6 +101,10 @@ export const SECOES: SecaoDef[] = [
       // não as tem (nenhum UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem
       // sempre; o perfil Supervisor novo nasce com as quatro. Sem ninguém com a permissão, o tipo cai no administrador.
       { id: "ocorrencias", label: "Ocorrências", icone: "AlertTriangle", acoes: ["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"] },
+      // RETORNO PROGRAMADO (09/12): ver as próximas manutenções (ficha do cliente, Pendências, Retornos previstos) e
+      // gerenciar (combinar, editar, excluir, confirmar, adiar, desistir). Perfil gravado antes não a tem (nenhum UPDATE
+      // em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre; o Gestor novo nasce com as duas.
+      { id: "retornos", label: "Retorno programado", icone: "CalendarDays", acoes: ["visualizar", "gerenciar"] },
       // PROJETOS / OBRAS (O-1): a obra, as etapas, as OS geradas e os documentos. Perfil gravado antes não a tem (nenhum
       // UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre.
       // verCusto (O-2, PR B): a planilha de custo, os modelos de composição, a mão de obra prevista e o resultado
@@ -324,6 +328,7 @@ const ROTA_MODULO: Record<string, string> = {
   equipamentos: "equipamentos",
   pmoc: "pmoc",
   ocorrencias: "ocorrencias", // A34: sem "visualizar" — entra quem trata algum tipo
+  retornos: "retornos",
   projetos: "projetos",
   ordens: "ordens",
   prazos: "ordens",
@@ -453,6 +458,7 @@ export const PRESETS: Record<string, Permissoes> = {
     equipamentos: ["visualizar", "criar", "editar"],
     pmoc: ["visualizar", "criar", "editar"],
     ocorrencias: ["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"],
+    retornos: ["visualizar", "gerenciar"],
     calendario: ["visualizar"],
     qrcodes: ["visualizar", "gerenciar"],
     equipes: ["visualizar", "gerenciar"],

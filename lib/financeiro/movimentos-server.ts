@@ -31,6 +31,9 @@ export const FORNECEDOR_DA_CONTA = {
   fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },
 } as const;
 
+/** Categoria, centro de custo e parcela da conta a receber (o nome em texto é o das contas antigas sem vínculo) */
+export const CLASSIFICACAO_RECEBER = { categoriaId: true, categoria: true, centroCustoId: true, parcelaNumero: true, parcelaTotal: true } as const;
+
 /** As três fontes do dinheiro que se mexeu no período, só da empresa (o filtro fino do dia é o das regras puras) */
 export async function fontesDoRealizado(empresaId: string, periodo: PeriodoDias, db: Db = prisma): Promise<FontesRealizado> {
   const naFaixa = faixaDaColuna(periodo);
@@ -40,19 +43,19 @@ export async function fontesDoRealizado(empresaId: string, periodo: PeriodoDias,
       where: { empresaId, estornadoEm: null, contaReceber: { empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, ...naFaixa("data") },
       select: {
         id: true, valor: true, jurosMulta: true, desconto: true, data: true, estornadoEm: true, contaBancariaId: true,
-        contaReceber: { select: { id: true, numero: true, descricao: true, valor: true, status: true, excluidaEm: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
+        contaReceber: { select: { id: true, numero: true, descricao: true, valor: true, status: true, excluidaEm: true, ...CLASSIFICACAO_RECEBER, cliente: { select: { nome: true, nomeFantasia: true } } } },
       },
     }),
     // A recebida antiga (antes dos recebimentos): a mesma regra do "Recebido no mês" do painel (recebidoNoPeriodo)
     db.contaReceber.findMany({
       where: { empresaId, status: "RECEBIDO", valorRecebido: 0, excluidaEm: null, dataRecebimento: { not: null }, ...naFaixa("dataRecebimento") },
-      select: { id: true, numero: true, descricao: true, valor: true, status: true, valorRecebido: true, dataRecebimento: true, excluidaEm: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+      select: { id: true, numero: true, descricao: true, valor: true, status: true, valorRecebido: true, dataRecebimento: true, excluidaEm: true, ...CLASSIFICACAO_RECEBER, cliente: { select: { nome: true, nomeFantasia: true } } },
     }),
     db.pagamentoContaPagar.findMany({
       where: { ...PAGAMENTO_VALENDO, contaPagar: { empresaId, status: { not: "CANCELADO" } }, ...naFaixa("dataPagamento") },
       select: {
         id: true, valor: true, dataPagamento: true, estornadoEm: true, contaBancariaId: true,
-        contaPagar: { select: { id: true, numero: true, descricao: true, valorTotal: true, status: true, ...FORNECEDOR_DA_CONTA } },
+        contaPagar: { select: { id: true, numero: true, descricao: true, valorTotal: true, status: true, categoriaId: true, centroCustoId: true, ...FORNECEDOR_DA_CONTA } },
       },
     }),
   ]);

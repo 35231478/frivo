@@ -19,7 +19,7 @@ import { custoDoKit } from "@/lib/estoque/composicao";
 import { kitMaterialComNome, montarItensKit, montarMateriaisServico } from "@/lib/estoque/composicao-server";
 import { montarMaterialEquipamento } from "@/lib/execucao/material-padrao";
 import { materiaisAoConcluirPadrao } from "@/lib/tecnico/materiais-concluir";
-import { ultimosCustos } from "@/lib/estoque/custo";
+import { custosMedios } from "@/lib/estoque/custo";
 import { bancoDoCodigo } from "@/lib/financeiro/bancos";
 import { dadosDasContas } from "@/lib/financeiro/contas-bancarias-server";
 
@@ -554,7 +554,7 @@ const msgKit = (k: { nome: string; ativo: boolean }) =>
 
 /**
  * Kit: nome único na empresa; itens = produtos da empresa (novo precisa estar ativo; o que o kit já tinha fica).
- * A lista traz o custo de referência (último custo de compra × quantidade) — informativo, nunca vira preço.
+ * A lista traz o custo de referência (custo médio × quantidade) — informativo, nunca vira preço.
  */
 type ItemKitEntrada = { produtoId: string; quantidade: unknown; escalaComprimento?: boolean | null; arredondaCima?: boolean | null };
 /** O erro dos metros do kit no campo certo (comprimento, valor do metro ou os itens) */
@@ -589,7 +589,7 @@ const kitsMaterial: RegrasCadastro = {
   }),
   async enriquecer(itens, empresaId) {
     const produtoIds = itens.flatMap((k) => ((k.itens ?? []) as { produtoId: string }[]).map((i) => i.produtoId));
-    const custos = await ultimosCustos(empresaId, produtoIds);
+    const custos = await custosMedios(empresaId, produtoIds);
     return itens.map((k) => ({ ...k, custoReferencia: custoDoKit({ itens: (k.itens ?? []) as ItemKitEntrada[], comprimentoPadrao: k.comprimentoPadrao }, custos) }));
   },
   async impacto(k, empresaId) {
@@ -670,7 +670,7 @@ const contasBancarias: RegrasCadastro = {
     ]);
     const avisos: string[] = [];
     if (abertas) avisos.push(`Está em ${pl(abertas, "conta a receber em aberto", "contas a receber em aberto")}: seguem com esta conta (como “inativa”); só sai das próximas.`);
-    if (despesas) avisos.push(`É a conta de pagamento de ${pl(despesas, "conta a pagar em aberto", "contas a pagar em aberto")}: seguem com ela; só sai das próximas.`);
+    if (despesas) avisos.push(`É a conta de pagamento de ${pl(despesas, "despesa em aberto", "despesas em aberto")}: seguem com ela.`);
     if (c.padrao) avisos.push("É a conta padrão: as cobranças e as despesas novas passam a vir sem conta marcada até outra virar padrão.");
     return {
       usos: [

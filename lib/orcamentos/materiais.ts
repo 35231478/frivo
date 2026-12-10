@@ -16,7 +16,7 @@ import { round2, totalDoItem, totalDoUnitario, unitarioDoTotal } from "@/lib/orc
  *  - VENDA À PARTE (peça): vira uma linha de PRODUTO (quantidade × valor de venda), visível e cobrada à parte,
  *    separada do serviço no orçamento e no financeiro (pronta para a NF de produto no futuro).
  *  - Valor manual: o total da linha digitado na mão vale, independente de base + ajuste.
- *  - Custo (último custo de compra) é só interno: margem e estoque. Nunca entra no preço.
+ *  - Custo (custo médio) é só interno: margem e estoque. Nunca entra no preço.
  *
  * "Orçamento E2" — a REGRA DE COBRANÇA DOS MATERIAIS é da empresa (cada uma cobra do seu jeito), congelada em cada
  * orçamento/OS na hora em que nasce:
@@ -86,7 +86,7 @@ export const LABEL_ORIGEM: Record<OrigemMaterial, string> = { SOLTO: "Composiç�
 /**
  * Da composição expandida (lib/estoque/composicao › expandirComposicao) para o snapshot do orçamento: o kit já
  * chega explodido em itens; cada item vira uma linha própria (quantidade editável independente). `precoVenda`
- * = tabela do cliente (se houver o produto nela) ou o valor padrão do produto; `custos` = último custo de compra.
+ * = tabela do cliente (se houver o produto nela) ou o valor padrão do produto; `custos` = custo médio.
  */
 export function materializarComposicao(
   efetivos: readonly MaterialEfetivo[], precoVenda: (produtoId: string) => number | null | undefined, custos: ReadonlyMap<string, number>,
