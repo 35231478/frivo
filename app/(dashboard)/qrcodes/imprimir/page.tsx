@@ -6,7 +6,7 @@ import { gerarQrDataUrl } from "@/lib/portal-server";
 import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 import { ImprimirClient } from "./imprimir-client";
 
-export const metadata: Metadata = { title: "Imprimir QR Codes" };
+export const metadata: Metadata = { title: "Imprimir etiquetas" };
 
 export default async function ImprimirQrPage({ searchParams }: { searchParams: Promise<{ ids?: string }> }) {
   const sp = await searchParams;
@@ -18,7 +18,7 @@ export default async function ImprimirQrPage({ searchParams }: { searchParams: P
   if (ids.length === 0) {
     return (
       <div className="max-w-xl mx-auto text-center py-16 px-4" data-sem-etiquetas>
-        <p className="text-ink-muted">Nenhum QR Code selecionado para impressão.</p>
+        <p className="text-ink-muted">Nenhuma etiqueta selecionada para impressão.</p>
         <Link href="/qrcodes" className="text-primary-600 hover:underline text-sm mt-2 inline-block">Voltar para QR Codes</Link>
       </div>
     );

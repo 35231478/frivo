@@ -25,7 +25,10 @@ export interface NovoPagamentoPagar {
   valor: number;
   dataPagamento: Date;
   formaPagamento?: FormaPagamento | null;
+  /** Nome da conta de onde saiu (cópia para o histórico) */
   banco?: string | null;
+  /** A conta bancária de onde saiu (já conferida como da empresa) */
+  contaBancariaId?: string | null;
   comprovante?: string | null;
   observacao?: string | null;
   /** D11: a diferença acima do saldo que a pessoa confirmou na tela como juros ou multa */
@@ -55,6 +58,7 @@ export async function registrarPagamentoPagar(tx: Tx, p: { empresaId: string; co
       dataPagamento: d.dataPagamento,
       formaPagamento: d.formaPagamento || null,
       banco: d.banco || null,
+      contaBancariaId: d.contaBancariaId || null,
       comprovante: d.comprovante || null,
       observacao: d.observacao || null,
       jurosMulta: juros > 0 ? juros : null,

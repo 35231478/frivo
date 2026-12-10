@@ -16,6 +16,7 @@ import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { tiposParaCadastro } from "@/lib/execucao/cadastro-campo";
+import { DO_APP } from "@/lib/colaborador/app";
 import { conhecimentoParaRetrato } from "@/lib/execucao/tipo-sugestao-server";
 import type { CadastroCampo } from "@/lib/tecnico/cadastro-equipamento";
 import type { CorrecaoRetrato } from "@/lib/tecnico/offline/tipos";
@@ -91,7 +92,7 @@ export async function corrigirEquipamentoEmCampo(
       });
     }
     await tx.osHistorico.create({
-      data: { ordemServicoId: osId, usuarioId, acao: aplicada ? ACAO_CORRECAO_CAMPO : ACAO_SUGESTAO_CAMPO, detalhes: `${tituloDoEquipamento(eq)}: ${texto} (app do técnico).` },
+      data: { ordemServicoId: osId, usuarioId, acao: aplicada ? ACAO_CORRECAO_CAMPO : ACAO_SUGESTAO_CAMPO, detalhes: `${tituloDoEquipamento(eq)}: ${texto} ${DO_APP}.` },
     });
   });
   return { ok: true, status: 200, dados: { equipamentoId, modo, aplicada, mudancas } };

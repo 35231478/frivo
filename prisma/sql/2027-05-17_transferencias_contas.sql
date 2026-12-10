@@ -1,7 +1,5 @@
--- RASCUNHO (fase 1, docs/fluxo-extrato/proposta.md, Parte 3). Não rodar daqui: no PR F3 ele vira
--- prisma/sql/AAAA-MM-DD_transferencias_contas.sql e roda antes do merge.
---
--- TRANSFERÊNCIA ENTRE CONTAS: o dinheiro que passa de uma conta da empresa para outra.
+-- F3, TRANSFERÊNCIA ENTRE CONTAS (docs/fluxo-extrato/proposta.md, Parte 3): o dinheiro que passa de uma conta
+-- da empresa para outra. Roda antes do merge do PR do F3.
 --
 -- O que entra (tudo ADITIVO; nada é removido, alterado nem preenchido):
 --   "transferencias_contas", nova e vazia. Cada linha é uma transferência: conta de origem, conta de destino,
@@ -11,7 +9,7 @@
 --
 -- IDEMPOTENTE: IF NOT EXISTS em tabela e índices; cada chave estrangeira e cada CHECK só é criado quando ainda
 -- não existe NESTA TABELA (guarda por conrelid, como em 2027-01-04_contas_pagar_recorrentes.sql).
---   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/sql/AAAA-MM-DD_transferencias_contas.sql
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/sql/2027-05-17_transferencias_contas.sql
 
 BEGIN;
 

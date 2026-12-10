@@ -22,7 +22,7 @@ export interface ProdutoConciliacao {
   /** Código do produto (a busca também acha por ele) */
   codigo?: number | null;
   id: string; nome: string; unidade: string; saldo?: number;
-  /** preço de venda atual, margem alvo e último custo de compra (por unidade do produto) */
+  /** preço de venda atual, margem alvo e custo médio (por unidade do produto) */
   preco: number | null; margemVenda: number | null; custo: number | null;
   fiscal: FiscalProduto;
 }
@@ -69,7 +69,7 @@ function fatorEfetivo(i: ItemConciliacao, e: Escolha, txt: string): number | nul
  *    o que o fornecedor já mandou antes chega vinculado ("aprendido"), com o fator de conversão;
  *    unidade diferente = "1 [unidade da nota] = ___ [unidade do produto]";
  *  - preço de venda NA LINHA (custo · preço · margem · markup, ao vivo): definido aqui, vai para o produto
- *    só ao lançar; custo diferente da compra anterior: só AVISA;
+ *    só ao lançar; custo diferente do custo médio: só AVISA;
  *  - financeiro: categoria e centro de custo (padrão do fornecedor), forma de pagamento (do XML) e as
  *    parcelas editáveis, com o boleto de cada uma.
  * "Salvar rascunho" grava tudo sem lançar; "Confirmar e lançar" faz tudo numa transação.
@@ -283,7 +283,7 @@ function Vinculo({ item, escolha, onChange }: { item: ItemConciliacao; escolha: 
 
 /**
  * O resto da linha do item vinculado: conversão "1 UN = ___ kg" (aprendida ou a informar), o que entra e
- * a que custo, aviso de custo diferente da última compra, o PREÇO DE VENDA (custo · preço · margem ·
+ * a que custo, aviso de custo diferente do custo médio, o PREÇO DE VENDA (custo · preço · margem ·
  * markup ao vivo, definido aqui e aplicado ao lançar) e os dados fiscais.
  */
 function Linha({ item, escolha, fatorTxt, onFator, podePrecificar, preco, onPreco }: {

@@ -140,8 +140,9 @@ describe("A migração é módulo a módulo", () => {
     // + Admissão digital, Documentos do colaborador e Documentação ao cliente (PR 4); + PMOC (PR 5); + Orçamentos e Contratos (PR 6)
     // + Financeiro (PR 7); + NFS-e e Custo de pessoal (PR 8); + App do colaborador e Mapa da equipe (PR 9); + Portal do cliente (PR 10)
     // (o Atendimento WhatsApp, os Documentos da empresa e as Licitações nascem com gate, padrão desligado)
+    // + Retorno programado (09/12): nasce com gate, ligado por padrão
     expect([...MODULOS_COM_GATE].sort()).toEqual([
-      "admissao", "app-tecnico", "compras", "contratos", "desempenho", "documentacao-equipe", "documentos", "documentosEmpresa", "equipamentos", "estoque", "financeiro", "fiscal", "folha", "leadsSite", "licitacoes", "mapa", "orcamentos", "pmoc", "portal", "projetos", "qrcodes", "relatorios", "veiculos", "whatsapp",
+      "admissao", "app-tecnico", "compras", "contratos", "desempenho", "documentacao-equipe", "documentos", "documentosEmpresa", "equipamentos", "estoque", "financeiro", "fiscal", "folha", "leadsSite", "licitacoes", "mapa", "orcamentos", "pmoc", "portal", "projetos", "qrcodes", "relatorios", "retornos", "veiculos", "whatsapp",
     ]);
   });
 
@@ -310,7 +311,7 @@ describe("O catálogo é coerente com o resto do sistema", () => {
       ["components/os/atividade-equipamentos.tsx", "equipamentos"],
       ["components/orcamento/proposta-campos.tsx", "equipamentos"],
       ["components/equipamentos/equipamento-perfil.tsx", "qrcodes"],
-      ["components/forms/equipamento-form.tsx", "qrcodes"],
+      // EQP-01: a edição do equipamento não tem mais a aba QR Code; o QR fica só na ficha (acima).
       ["app/(dashboard)/equipamentos/equipamentos-lista-client.tsx", "qrcodes"],
       ["components/acoes-massa/barra.tsx", "qrcodes"],
     ];

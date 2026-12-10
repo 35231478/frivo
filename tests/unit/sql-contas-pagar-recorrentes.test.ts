@@ -181,8 +181,11 @@ describe.skipIf(!URL)("SQL de produção: contas a pagar recorrentes (PostgreSQL
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
       cwd: RAIZ, env: { ...process.env, DATABASE_URL: `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}` }, stdio: "pipe",
     });
-    // a tabela da regra nasce inteira neste SQL: tem de bater coluna por coluna
-    expect(colunas(SCHEMA, R), "a regra").toBe(colunas(PRISMA, R).replaceAll(`${PRISMA}.`, ""));
+    // a tabela da regra nasce inteira neste SQL: tem de bater coluna por coluna, menos as que um SQL POSTERIOR
+    // acrescenta (cada um com o seu teste): conta_bancaria_id (2027-05-16_contas_pagar_conta_bancaria.sql)
+    const POSTERIORES = /^conta_bancaria_id /;
+    const doPrismaNaRegra = colunas(PRISMA, R).replaceAll(`${PRISMA}.`, "").split("\n").filter((l) => !POSTERIORES.test(l)).join("\n");
+    expect(colunas(SCHEMA, R), "a regra").toBe(doPrismaNaRegra);
 
     // "contas_pagar" aqui é a versão reduzida que o teste monta (produção tem mais colunas):
     // comparo só as colunas que ESTA leva acrescenta

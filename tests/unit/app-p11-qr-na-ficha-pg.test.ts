@@ -131,7 +131,7 @@ describe.skipIf(!URL_PG)("P-11: colar etiqueta QR pela ficha do app (PostgreSQL 
     expect((await qr("q2")).equipamentoId).toBe("eq2");
     const h = await historico();
     expect(h).toHaveLength(1);
-    expect(h[0]).toMatchObject({ ordemServicoId: "os1", usuarioId: "uT", detalhes: "Split UTI 2: etiqueta QR-2 colada em campo (app do técnico)." });
+    expect(h[0]).toMatchObject({ ordemServicoId: "os1", usuarioId: "uT", detalhes: "Split UTI 2: etiqueta QR-2 colada em campo (app do colaborador)." });
   });
 
   it("pelo código também; a mesma etiqueta lida de novo no mesmo equipamento não muda nada", async () => {

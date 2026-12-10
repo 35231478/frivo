@@ -35,6 +35,7 @@ import {
 } from "@/lib/tecnico/desvincular";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
+import { NOME_APP } from "@/lib/colaborador/app";
 
 const ok = <T>(dados: T, status = 200): ResultadoAcao<T> => ({ ok: true, status, dados });
 const erro = (status: number, mensagem: string, extra?: Record<string, unknown>): ResultadoAcao<never> => ({ ok: false, status, erro: mensagem, extra });
@@ -132,7 +133,7 @@ export async function desvincularEquipamento(ctx: ContextoExecucao, d: Desvincul
     if (colegas.length) return erro(403, msgSoResponsavel(colegas));
   }
   const titulo = nomeEquipamento(vinculo.equipamento);
-  const deOnde = doApp ? "app do técnico" : "escritório";
+  const deOnde = doApp ? NOME_APP : "escritório";
 
   if (d.modo === "desvincular" || nadaLancado(existia)) {
     // Nada se apaga calado: o que chegou ao servidor por outro caminho pede a pergunta de novo

@@ -174,7 +174,7 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
       inativar: {
         rotulo: "Inativar", feito: "inativadas", permissao: [["qrcodes", "gerenciar"]], perigo: true, comMotivo: true, motivoObrigatorio: true,
         resultado: ["inativada", "inativadas"],
-        impacto: "A leitura das etiquetas deixa de abrir a página do equipamento (e o app do técnico não as reconhece). O vínculo fica e dá para reativar depois.",
+        impacto: "A leitura das etiquetas deixa de abrir a página do equipamento (e o app do colaborador não as reconhece). O vínculo fica e dá para reativar depois.",
       },
       reativar: {
         rotulo: "Reativar", feito: "reativadas", permissao: [["qrcodes", "gerenciar"]], resultado: ["reativada", "reativadas"],

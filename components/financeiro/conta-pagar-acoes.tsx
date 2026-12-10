@@ -20,6 +20,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CancelarComAlcance, TornarRecorrente } from "@/components/financeiro/recorrencia-da-conta";
 import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-cancelamento";
 import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
+import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 
 interface Conta {
   id: string; numero: string; fornecedor: string;
@@ -30,13 +31,15 @@ interface Conta {
   dataVencimento?: string | null;
   /** Detalhe da conta sem boleto (e editável): "Adicionar boleto" no ⋮ leva à edição, onde se cola a linha */
   semBoleto?: boolean;
+  /** Conta de pagamento (de onde a despesa sai): vem marcada no "Registrar pagamento" */
+  contaBancariaId?: string | null;
 }
 
 /**
  * Ações de uma conta a pagar. `menu`: na lista, tudo num ⋮ único (o mesmo menu de Contas a Receber);
  * sem ele (detalhe da conta), os botões de ícone.
  */
-export function ContaPagarAcoes({ conta, menu }: { conta: Conta; menu?: boolean }) {
+export function ContaPagarAcoes({ conta, menu, contaPadraoId }: { conta: Conta; menu?: boolean; contaPadraoId?: string | null }) {
   const router = useRouter();
   // Pagar, editar e cancelar mexem em dinheiro: só para quem tem Financeiro › fluxo de caixa
   // (a mesma permissão que o servidor exige nas rotas). Ver detalhes e histórico são leitura.
@@ -90,7 +93,7 @@ export function ContaPagarAcoes({ conta, menu }: { conta: Conta; menu?: boolean 
       )}
 
       <Modal aberto={modal === "pagar"} onFechar={fechar} titulo={`Pagamento — ${conta.numero}`} tamanho="lg">
-        <PagamentoParcial conta={conta} onPronto={() => { fechar(); router.refresh(); }} />
+        <PagamentoParcial conta={conta} contaPadraoId={contaPadraoId} onPronto={() => { fechar(); router.refresh(); }} />
       </Modal>
 
       <Modal aberto={modal === "historico"} onFechar={fechar} titulo={`Histórico — ${conta.numero}`}>
@@ -155,12 +158,13 @@ function CancelarConta({ conta, onPronto, onCancelar }: { conta: Conta; onPronto
   );
 }
 
-function PagamentoParcial({ conta, onPronto }: { conta: Conta; onPronto: () => void }) {
+function PagamentoParcial({ conta, contaPadraoId, onPronto }: { conta: Conta; contaPadraoId?: string | null; onPronto: () => void }) {
   const hoje = chaveHojeBR();
   const [valor, setValor] = useState(String(conta.saldoRestante));
   const [data, setData] = useState(hoje);
   const [forma, setForma] = useState("");
-  const [banco, setBanco] = useState("");
+  // De onde sai: a conta de pagamento da conta; nas contas antigas (sem ela), a conta padrão da empresa
+  const [contaBancariaId, setContaBancariaId] = useState(conta.contaBancariaId ?? contaPadraoId ?? "");
   const [obs, setObs] = useState("");
   const [comprovante, setComprovante] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -193,7 +197,7 @@ function PagamentoParcial({ conta, onPronto }: { conta: Conta; onPronto: () => v
       const res = await fetch(`/api/contas-pagar/${conta.id}/pagamentos`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          valor: valorNum, dataPagamento: data, formaPagamento: forma || null, banco: banco || null, comprovante, observacao: obs || null,
+          valor: valorNum, dataPagamento: data, formaPagamento: forma || null, contaBancariaId: contaBancariaId || null, comprovante, observacao: obs || null,
           jurosMulta: juros > 0 ? juros : null,
         }),
       });
@@ -249,7 +253,9 @@ function PagamentoParcial({ conta, onPronto }: { conta: Conta; onPronto: () => v
             {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </Select>
         </FormField>
-        <FormField label="Banco utilizado"><Input value={banco} onChange={(e) => setBanco(e.target.value)} /></FormField>
+        <FormField label="Conta de pagamento">
+          <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio="Não informada" onChange={setContaBancariaId} nome="contaBancariaId" semCriar />
+        </FormField>
       </FormGrid>
       <FormField label="Comprovante (opcional)">
         <input ref={fileRef} type="file" onChange={handleFile} className="hidden" />

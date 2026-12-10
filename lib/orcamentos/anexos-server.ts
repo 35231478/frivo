@@ -19,6 +19,13 @@ export const SELECT_ANEXO_ORCAMENTO = {
   id: true, tipo: true, nome: true, mime: true, tamanho: true, legenda: true, origem: true, ordem: true, criadoEm: true,
 } as const;
 
+/** O que servir o arquivo do anexo precisa (fotos fora do banco, parte b: banco ou armazenamento) */
+export const SELECT_ARQUIVO_ANEXO_ORCAMENTO = { nome: true, mime: true, tamanho: true, conteudo: true, chaveArquivo: true } as const;
+
+/** A linha do anexo no formato de `respostaDoArquivo` (o tipo do arquivo, aqui, é o `mime`) */
+export const linhaDoAnexo = (a: { nome: string; mime: string; tamanho: number; conteudo: string; chaveArquivo: string | null }) =>
+  ({ nome: a.nome, conteudo: a.conteudo, chaveArquivo: a.chaveArquivo, tipo: a.mime, tamanho: a.tamanho });
+
 export type AnexoOrcamentoMeta = {
   id: string; tipo: string; nome: string; mime: string; tamanho: number; legenda: string | null; origem: string | null; ordem: number; criadoEm: Date;
 };
@@ -70,9 +77,11 @@ export async function fotoDaOsParaCopiar(
   } else if (origem === "ADICIONAL") {
     const f = await prisma.servicoAdicionalFoto.findFirst({
       where: { id: fotoId, empresaId, servico: { ordemServico: os } },
-      select: { url: true, legenda: true, servico: { select: { descricao: true, ordemServico: { select: { numero: true } } } } },
+      select: { ...SELECT_LEITURA_FOTO_ATENDIMENTO, legenda: true, servico: { select: { descricao: true, ordemServico: { select: { numero: true } } } } },
     });
-    if (f) bruto = { conteudo: f.url, legenda: f.legenda ?? legendaAdicional(f.servico.descricao), numero: f.servico.ordemServico.numero };
+    // Fotos fora do banco (b): no banco ou no armazenamento, como a do atendimento; indisponível agora: não copia
+    const conteudo = f ? await conteudoFotoAtendimento(empresaId, f) : null;
+    if (f && conteudo) bruto = { conteudo, legenda: f.legenda ?? legendaAdicional(f.servico.descricao), numero: f.servico.ordemServico.numero };
   } else {
     const a = await prisma.osAnexo.findFirst({
       where: { id: fotoId, ordemServico: os },

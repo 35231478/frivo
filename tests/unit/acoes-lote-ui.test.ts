@@ -253,7 +253,7 @@ async function telaCP(permissoes?: Permissoes) {
 }
 
 describe("Contas a Pagar", () => {
-  it("dar como pago: 5 marcadas (1 paga, 1 cancelada) → 3 pelo saldo (R$ 1.850,50); o pedido leva data, forma e banco", async () => {
+  it("dar como pago: 5 marcadas (1 paga, 1 cancelada) → 3 pelo saldo (R$ 1.850,50); o pedido leva data, forma e a conta de pagamento", async () => {
     respostas["POST /api/contas-pagar/lote"] = { status: 200, corpo: {
       ok: true, total: 1850.5, resumo: { pedidas: 5, feitas: 3, ignoradas: 2 },
       feitas: [{ id: "cp1", numero: "CP-1", detalhe: "R$ 1.000,00 em 15/11/2026" }, { id: "cp2", numero: "CP-2", detalhe: "R$ 250,50 em 15/11/2026" }, { id: "cp4", numero: "CP-4", detalhe: "R$ 600,00 em 15/11/2026" }],
@@ -265,12 +265,13 @@ describe("Contas a Pagar", () => {
     await abrirAcao("baixar");
     expect(txt($('[role="dialog"] h3'))).toBe("Dar como pago — 5 contas");
     expect(txt($("[data-resumo-lote] > p"))).toBe("3 serão baixadas (R$ 1.850,50), 2 ignoradas (1 já foi paga · 1 cancelada não recebe baixa)");
-    expect($('select[name="contaBancariaId"]')).toBeNull(); // a pagar: banco em texto
+    expect($("[data-banco-lote]")).toBeNull(); // o banco em texto saiu: a conta vem do cadastro de Contas bancárias
+    expect(txt($('[data-form-lote]'))).toContain("Conta de pagamento");
     await escolher($("[data-forma-lote]"), "TRANSFERENCIA");
-    await digitar($("[data-banco-lote]"), "Itaú");
+    await escolher($('[name="contaBancariaId"]'), "cb1");
     await clicar($("[data-confirmar-lote]"));
     expect(posts()[0].url).toBe("/api/contas-pagar/lote");
-    expect(posts()[0].corpo).toEqual({ acao: "baixar", ids: ["cp1", "cp2", "cp3", "cp4", "cp5"], data: "2026-11-15", formaPagamento: "TRANSFERENCIA", banco: "Itaú" });
+    expect(posts()[0].corpo).toEqual({ acao: "baixar", ids: ["cp1", "cp2", "cp3", "cp4", "cp5"], data: "2026-11-15", formaPagamento: "TRANSFERENCIA", contaBancariaId: "cb1" });
     expect(txt($("[data-resultado-lote] [data-feitas]"))).toBe("3 baixadas · R$ 1.850,50");
     expect($$("[data-resultado-lote] [data-ignorada]").map(txt)).toEqual(["CP-3 Esta conta já foi paga.", "CP-5 Conta cancelada não recebe baixa."]);
     await clicar($("[data-fechar-lote]"));

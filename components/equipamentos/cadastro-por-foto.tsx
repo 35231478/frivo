@@ -19,6 +19,7 @@ import { AvisoSerieDuplicada, type ItemLeva } from "@/components/equipamentos/av
 import { SlotFoto } from "@/components/ui/slot-foto";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { toast } from "@/components/ui/avisos";
+import { urlQrDoEquipamento } from "@/lib/equipamento/qr";
 
 /* ───────── Campos lidos da etiqueta (mesmos nomes do JSON pedido à IA) ───────── */
 type Campo =
@@ -581,10 +582,10 @@ export function CadastroPorFoto() {
             <h2 className="text-lg font-semibold text-ink">Equipamento cadastrado.</h2>
             {salvo.qr
               ? <p className="text-sm text-ink-muted">QR Code gerado: <strong className="font-mono text-ink" data-qr>{salvo.qr}</strong></p>
-              : <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">{salvo.avisoQr ?? "O QR Code não foi gerado. Gere pela ficha do equipamento (botão “Gerar QR”)."}</p>}
+              : <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">{salvo.avisoQr ?? "O QR Code não foi gerado. Gere pela ficha do equipamento (botão “QR Code”)."}</p>}
             <div className="flex flex-col sm:flex-row gap-2 justify-center">
-              <Link href={`/equipamentos/${salvo.id}/editar?aba=qrcode`} data-ver-qr className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold">
-                <QrCode className="w-4 h-4" /> Ver e imprimir o QR Code
+              <Link href={urlQrDoEquipamento(salvo.id)} data-ver-qr className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold">
+                <QrCode className="w-4 h-4" /> Ver e imprimir a etiqueta
               </Link>
               <button type="button" onClick={recomecar} className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-surface-border text-sm text-ink hover:bg-surface-alt">
                 <Camera className="w-4 h-4" /> Cadastrar outro

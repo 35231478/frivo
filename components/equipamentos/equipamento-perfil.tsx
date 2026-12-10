@@ -40,6 +40,8 @@ interface Props {
   linhaDoTempo: EventoHistorico[];
   indicadores: Indicadores;
   abaInicial?: string;
+  /** EQP-01: ?qr=1 abre a ficha com o "QR Code" já aberto (era a aba QR Code da edição) */
+  qrAberto?: boolean;
   /** T3 (17): a condensadora a que ele está ligado e as internas ligadas a ele */
   ligacoes?: { ligadaA: EquipamentoLigacao | null; internas: EquipamentoLigacao[] };
   /** A24/A30: quantos dados deste cadastro foram alterados em campo e ainda estão a conferir */
@@ -98,7 +100,7 @@ function emQuanto(iso: string) {
   return `em ${dias} dias`;
 }
 
-export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, ligacoes, alteracoesPendentes = 0, visaoGeral, avisoGarantiaDias }: Props) {
+export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, qrAberto = false, ligacoes, alteracoesPendentes = 0, visaoGeral, avisoGarantiaDias }: Props) {
   const { pode } = usePermissoes();
   const podeEditar = pode("equipamentos", "editar");
   // Campo-ponte: sem o módulo QR Codes, a ficha não oferece gerar, gerenciar nem imprimir etiqueta
@@ -222,7 +224,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
                   <ClipboardPlus className="w-4 h-4" /> Abrir OS
                 </Link>
               )}
-              {mostraQr && <QrBotao equipamentoId={e.id} qr={qrDaFicha} {...podeQr} />}
+              {mostraQr && <QrBotao equipamentoId={e.id} qr={qrDaFicha} abertoInicial={qrAberto} {...podeQr} />}
               {podeEditar && (
                 <Link href={`/equipamentos/${e.id}/editar`} className="inline-flex items-center gap-1.5 text-sm text-ink border border-surface-border rounded-lg px-3 py-2 hover:border-primary-300 hover:text-primary-600">
                   <Pencil className="w-4 h-4" /> Editar
@@ -336,15 +338,6 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
             { label: "Fim", valor: e.garantiaAte ? formatarData(e.garantiaAte) : null },
             { label: "Dias restantes", valor: diasGarantia !== null && diasGarantia >= 0 ? String(diasGarantia) : null },
           ]} vazio="Garantia não informada." />
-          <CardFicha
-            titulo="QR Code" icone={QrCode}
-            acao={mostraQr ? <QrBotao equipamentoId={e.id} qr={qrDaFicha} variante="link" {...podeQr} /> : undefined}
-            itens={[
-              { label: "Código", valor: e.qrcode?.codigo, mono: true },
-              { label: "Situação", valor: e.qrcode ? (e.qrcode.ativo === false ? "Inativo" : "Vinculado") : null },
-            ]}
-            vazio="Nenhum QR Code vinculado."
-          />
           {(e.observacoesTecnicas || e.observacoes) && (
             <section className="bg-white rounded-card border border-surface-border p-4 space-y-3">
               <h3 className="text-sm font-semibold text-ink flex items-center gap-2"><StickyNote className="w-4 h-4 text-primary-500" /> Observações</h3>

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { categoriaParaGravar, centroCustoParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { validarRegra } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { atualizarRecorrencia, encerrarRecorrencia, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { recorrenciaUpdateSchema } from "@/lib/validations";
@@ -66,6 +66,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   try {
     if (d.categoriaId !== undefined) d.categoriaId = (await categoriaParaGravar(d.categoriaId, empresaId, atual.categoriaId)).categoriaId ?? null;
     if (d.centroCustoId !== undefined) d.centroCustoId = (await centroCustoParaGravar(d.centroCustoId, empresaId, atual.centroCustoId)).centroCustoId ?? null;
+    if (d.contaBancariaId !== undefined) d.contaBancariaId = (await contaBancariaParaGravar(d.contaBancariaId, empresaId, atual.contaBancariaId)).contaBancariaId ?? null;
     if (d.fornecedorId) {
       const f = await fornecedorParaGravar(d.fornecedorId, empresaId, atual.fornecedorId);
       d.fornecedorId = f.fornecedorId ?? null;

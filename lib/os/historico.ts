@@ -14,6 +14,7 @@
  * Função pura: a tela (components/os/ficha/historico-os) só desenha.
  */
 import { ROTULO_ESTAGIO, type EstagioOs } from "@/lib/os/status";
+import { RABICHO_APP } from "@/lib/colaborador/app";
 
 export interface EventoHistorico {
   id: string;
@@ -69,7 +70,7 @@ const PLURAL: Record<string, (n: number) => string> = {
 };
 
 const ms = (d: Date | string) => new Date(d).getTime();
-const semApp = (t: string) => t.replace(/\s*\(app do técnico\)\s*$/i, "").trim();
+const semApp = (t: string) => t.replace(RABICHO_APP, "").trim();
 /** O título da atividade no começo do detalhe: "\"Manutenção\": ..." → Manutenção */
 const atividadeDoDetalhe = (d: string | null | undefined) => /^"([^"]+)"/.exec(d ?? "")?.[1] ?? null;
 const depoisDaSeta = (d: string | null | undefined) => /→\s*([A-Z_]+)/.exec(d ?? "")?.[1] ?? null;

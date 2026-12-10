@@ -1,0 +1,127 @@
+/**
+ * Fluxo e extrato, F2 (docs/fluxo-extrato/proposta.md, Parte 2), PostgreSQL real: o extrato da empresa.
+ *  - as linhas são só da empresa (recebimentos, pagamentos, contas a receber e a pagar em aberto);
+ *  - a conta inativa fica fora do "Selecionar todas", como fica fora do saldo das contas ativas (F1);
+ *  - a vencida em aberto fica na data dela e fora do saldo; a parcelada entra pelas parcelas; a excluída fica fora;
+ *  - sem o que está em aberto, o saldo final do extrato até hoje é o total do F1 (contas ativas e "(Em branco)").
+ *   PG_TESTE_URL=postgresql://ci:ci@localhost:5432/ci npx vitest run tests/unit/fluxo-extrato-f2-extrato-pg
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+
+const URL_PG = process.env.PG_TESTE_URL;
+const SCHEMA = `teste_f2_extrato_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+const AGORA = new Date("2026-12-10T15:00:00Z");
+const dia = (d: string) => new Date(`${d}T00:00:00Z`);
+
+vi.setConfig({ testTimeout: 90_000 });
+
+describe.skipIf(!URL_PG)("F2: o extrato da empresa (PostgreSQL real)", () => {
+  let prisma: any;
+
+  beforeAll(async () => {
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=8`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
+      cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe",
+    });
+    process.env.DATABASE_URL = url;
+    (globalThis as any).prisma = undefined;
+    ({ prisma } = await import("@/lib/prisma"));
+
+    await prisma.empresa.createMany({ data: [
+      { id: "e1", nome: "Clima Total", cnpj: "12345678000190", email: "e@x.com" },
+      { id: "e2", nome: "Outra", cnpj: "98765432000110", email: "o@x.com" },
+    ] });
+    await prisma.cliente.createMany({ data: [
+      { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11222333000181" },
+      { id: "c2", empresaId: "e2", nome: "Outro cliente", cpfCnpj: "11222333000262" },
+    ] });
+    await prisma.contaBancaria.createMany({ data: [
+      { id: "inter", empresaId: "e1", nome: "Inter PJ", saldoInicial: 1000, saldoInicialEm: dia("2026-11-30") },
+      { id: "itau", empresaId: "e1", nome: "Itaú", saldoInicial: 200, saldoInicialEm: dia("2026-12-01"), ativo: false },
+      { id: "outra", empresaId: "e2", nome: "Conta da outra", saldoInicial: 5000, saldoInicialEm: dia("2026-11-30") },
+    ] });
+
+    const cr = (id: string, empresaId: string, extra: Record<string, unknown> = {}) => prisma.contaReceber.create({ data: {
+      id, empresaId, clienteId: empresaId === "e1" ? "c1" : "c2", numero: `CR-${id}`, descricao: "Manutenção", valor: 1000, status: "A_RECEBER", ...extra,
+    } });
+    const rec = (crId: string, empresaId: string, contaBancariaId: string, valor: number, d: string) =>
+      prisma.contaReceberRecebimento.create({ data: { empresaId, contaReceberId: crId, contaBancariaId, valor, data: dia(d) } });
+
+    // Recebida em parte: o recebimento e o saldo (duas linhas)
+    await cr("parcial", "e1", { valorRecebido: 300, dataVencimento: dia("2026-12-20"), contaBancariaId: "inter" });
+    await rec("parcial", "e1", "inter", 300, "2026-12-02");
+    await cr("itau", "e1", { status: "RECEBIDO", valorRecebido: 100 });
+    await rec("itau", "e1", "itau", 100, "2026-12-04");
+    await cr("vencida", "e1", { status: "ATRASADO", valor: 400, dataVencimento: dia("2026-11-20"), contaBancariaId: "inter" });
+    await cr("excluida", "e1", { dataVencimento: dia("2026-12-15"), excluidaEm: dia("2026-12-05") });
+    // A parcelada: o lançamento fica fora, a parcela entra
+    await cr("lanc", "e1", { status: "PARCELADO", valor: 900, dataVencimento: dia("2026-12-18") });
+    await cr("parc", "e1", { valor: 450, dataVencimento: dia("2026-12-18"), lancamentoId: "lanc", parcelaNumero: 1, parcelaTotal: 2 });
+
+    const cp = (id: string, empresaId: string, extra: Record<string, unknown> = {}) => prisma.contaPagar.create({ data: {
+      id, empresaId, numero: `CP-${id}`, fornecedor: "Refrigeração Polar", descricao: "Gás", valorTotal: 120, saldoRestante: 0, status: "PAGO_TOTAL", ...extra,
+    } });
+    await cp("gas", "e1");
+    await prisma.pagamentoContaPagar.create({ data: { contaPagarId: "gas", valor: 120, dataPagamento: dia("2026-12-05") } });
+    await cp("aluguel", "e1", { valorTotal: 800, saldoRestante: 800, status: "PENDENTE", dataVencimento: dia("2026-12-12") });
+
+    // A outra empresa: nada disso pode aparecer na e1
+    await cr("da-outra", "e2", { dataVencimento: dia("2026-12-15") });
+    await rec("da-outra", "e2", "outra", 7777, "2026-12-02");
+    await cp("da-outra-p", "e2", { valorTotal: 3333, saldoRestante: 3333, status: "PENDENTE", dataVencimento: dia("2026-12-12") });
+  }, 240_000);
+
+  afterAll(async () => {
+    await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
+    await prisma?.$disconnect();
+  });
+
+  it("as linhas do mês: só da empresa, sem a conta inativa e com a parcela no lugar do lançamento", async () => {
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const e = await extratoDaEmpresa("e1", { mes: "2026-12" }, AGORA);
+    expect(e.saldoAnterior).toBe(1000);
+    expect(e.linhas.map((l) => [l.numero, l.dia, l.situacao, l.valor, l.contaBancariaId, l.parcela, l.saldo])).toEqual([
+      ["CR-parcial", "2026-12-02", "RECEBIDO", 300, "inter", null, 1300],
+      ["CP-gas", "2026-12-05", "PAGO", 120, null, null, 1180],
+      ["CP-aluguel", "2026-12-12", "EM_ABERTO", 800, null, null, 380],
+      ["CR-parc", "2026-12-18", "EM_ABERTO", 450, null, "1/2", 830],
+      ["CR-parcial", "2026-12-20", "EM_ABERTO", 700, "inter", null, 1530],
+    ]);
+    expect(e.totais.total).toEqual({ v: 530, q: 5 });
+  });
+
+  it("a vencida em aberto: no mês dela, com o selo Vencido, sem mexer no saldo", async () => {
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const e = await extratoDaEmpresa("e1", { mes: "2026-11" }, AGORA);
+    expect(e.linhas.map((l) => [l.numero || l.descricao, l.situacao, l.saldo])).toEqual([
+      ["CR-vencida", "VENCIDO", 0], ["Saldo inicial de Inter PJ", "SALDO_INICIAL", 1000],
+    ]);
+  });
+
+  it("sem o que está em aberto, o saldo até hoje é o total do F1", async () => {
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const { saldosDaEmpresa } = await import("@/lib/financeiro/movimentos-server");
+    const e = await extratoDaEmpresa("e1", { de: "2026-11-01", ate: "2026-12-10" }, AGORA);
+    const { entraNoSaldo } = await import("@/lib/financeiro/extrato");
+    const aberto = e.linhas.filter((l) => !l.realizada && entraNoSaldo(l)).reduce((t, l) => t + (l.tipo === "ENTRADA" ? l.valor : -l.valor), 0);
+    const s = await saldosDaEmpresa("e1", AGORA);
+    expect(Math.round((e.saldoFinal - aberto) * 100)).toBe(Math.round(s.total * 100));
+  });
+
+  it("a outra empresa vê só o dela", async () => {
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const e = await extratoDaEmpresa("e2", { mes: "2026-12" }, AGORA);
+    expect(e.linhas.map((l) => l.numero)).toEqual(["CR-da-outra", "CP-da-outra-p", "CR-da-outra"]);
+    expect(e.contas.map((c) => c.id)).toEqual(["outra"]);
+  });
+
+  it("conta de outra empresa na URL não entra", async () => {
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const e = await extratoDaEmpresa("e1", { mes: "2026-12", contas: "outra" }, AGORA);
+    expect(e.linhas).toEqual([]);
+    expect([...e.escolhidas]).toEqual([]);
+  });
+});

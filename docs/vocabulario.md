@@ -15,6 +15,8 @@ Quem escreve texto de tela consulta esta lista antes. Termo novo entra aqui ante
 | Fluido refrigerante | Gás, Gás refrigerante | Em campo, lista, relatório, PDF e mensagem. |
 | OS a conferir | Materiais a conferir | A fila das OS concluídas esperando a conferência do material e dos valores. |
 | OS a faturar | Faturamento pendente, OS para faturar | A fila das OS concluídas com algo a cobrar, ainda sem fatura nem medição. Com a conferência ligada, entram depois de conferidas. |
+| App do colaborador | App do técnico, App de campo | O app de quem trabalha em campo. "Técnico" fica só como função da pessoa. No código: `lib/colaborador/app.ts`. Aprovado em 09/12/2026. |
+| Etiqueta | QR Code (quando é o adesivo) | O adesivo físico com o QR, colado no equipamento. "QR Code" continua como o código. Aprovado em 09/12/2026. |
 
 ## Ações
 
@@ -34,11 +36,7 @@ Quem escreve texto de tela consulta esta lista antes. Termo novo entra aqui ante
 - **Endereço como campo:** rua, número, bairro, cidade e CEP de um Local, de um cliente ou da empresa; o endereço IP no aceite.
 - **Nomes no banco e no código:** tabelas, colunas, rotas e endereços das páginas ficam como estão. A troca é só no texto que a pessoa lê. Nenhum dado muda.
 - **Nome que a empresa deu:** um Local chamado "Unidade Sousas" continua com esse nome.
-
-## Esperando decisão
-
-- "App do colaborador", e "técnico" só como função.
-- "Etiqueta" para o adesivo físico do QR.
+- **Histórico já gravado:** os registros da OS de antes de 09/12/2026 continuam dizendo "(app do técnico)". O resumo do histórico lê os dois.
 
 ## Onde a troca já foi feita
 
@@ -56,4 +54,6 @@ A troca entra junto com o PR de cada grupo de telas. Menu, layout e componentes 
 | Colaboradores e equipes | No PR do grupo |
 | Menu, navegação do celular, trilha, módulos, permissões, tela inicial e numeração | Feito pela sessão Configurações (`tests/unit/vocabulario-unico.test.ts`) |
 | Componentes comuns (`components/ui`: texto padrão de inativar e do seletor com cadastro rápido) | Pedido à sessão Configurações |
-| App do colaborador | Pedido à sessão do app |
+| App do colaborador e Etiqueta no escritório (foto da OS, função do colaborador, admissão, tipos de OS e de equipamento, QR) e no histórico da OS | Feito (`tests/unit/vocabulario-app-etiqueta.test.ts`) |
+| App do colaborador e Etiqueta nas telas do próprio app (`app/tecnico`, `components/tecnico`, `lib/tecnico`, tela sem sinal) | Pedido à sessão do app |
+| App do colaborador em Configurações, login, perfis padrão e site (`components/config`, `lib/navegacao/configuracoes.ts`, `lib/inicio/tela-inicial.ts`, `lib/empresa/padroes.ts`, `components/auth`, `components/marketing`) | Pedido à sessão Configurações+Velocidade |

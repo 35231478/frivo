@@ -46,6 +46,7 @@ import { podeApagarFotoEquipamentoNoApp, podeMexerNoApp } from "@/lib/execucao/a
 import { MSG_SO_QUEM_LANCOU, MSG_SO_QUEM_TIROU } from "@/lib/tecnico/autoria";
 import { conferirVinculos } from "@/lib/os/continuidade-server";
 import { normalizarRecado, RECADO_MAX } from "@/lib/os/continuidade";
+import { DO_APP, NOME_APP } from "@/lib/colaborador/app";
 
 export type ResultadoAcao<T = Record<string, unknown>> =
   | { ok: true; status: number; dados: T }
@@ -406,7 +407,7 @@ export async function adicionarFotoOs(ctx: ContextoExecucao, d: z.infer<typeof f
     }));
     const daGaleria = d.origem === ORIGEM_GALERIA ? ", da galeria do celular" : "";
     await prisma.osHistorico.create({
-      data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Foto adicionada", detalhes: `${legenda ? `${legenda} — ` : ""}${referencia} (app do técnico${daGaleria})` },
+      data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Foto adicionada", detalhes: `${legenda ? `${legenda} — ` : ""}${referencia} (${NOME_APP}${daGaleria})` },
     });
     return ok(foto, 201);
   } catch (e) {
@@ -456,7 +457,7 @@ export async function classificarFotosOs(ctx: ContextoExecucao, d: z.infer<typeo
   await prisma.osAnexo.updateMany({ where: { id: { in: fotos.map((f) => f.id) } }, data: { equipamentoId: d.equipamentoId, legenda } });
   const n = fotos.length;
   await prisma.osHistorico.create({
-    data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Fotos classificadas", detalhes: `${n === 1 ? "1 foto" : `${n} fotos`}: ${legenda ? `${legenda} — ` : ""}${referencia} (app do técnico)` },
+    data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Fotos classificadas", detalhes: `${n === 1 ? "1 foto" : `${n} fotos`}: ${legenda ? `${legenda} — ` : ""}${referencia} ${DO_APP}` },
   });
   return ok({ classificadas: n });
 }
@@ -472,9 +473,10 @@ export async function removerFotoOs(ctx: ContextoExecucao, ref: { fotoId?: strin
   // Pelo id do aparelho, "não achei" = já foi tirada (repetir não é erro)
   if (!foto) return ref.fotoId ? erro(404, "Foto não encontrada") : ok({ removidas: 0 });
   if (!(await podeMexerNoApp(ctx, foto.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
-  await prisma.osAnexo.delete({ where: { id: foto.id } });
+  // Só o id de volta: sem select, o delete devolve a linha inteira, com a foto (fotos fora do banco, parte b)
+  await prisma.osAnexo.delete({ where: { id: foto.id }, select: { id: true } });
   await prisma.osHistorico.create({
-    data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Foto excluída", detalhes: `${foto.legenda ?? "Foto"} (app do técnico)` },
+    data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Foto excluída", detalhes: `${foto.legenda ?? "Foto"} ${DO_APP}` },
   });
   return ok({ removidas: 1 });
 }
@@ -531,7 +533,7 @@ export async function vincularEquipamentos(ctx: ContextoExecucao, equipamentoIds
     const eqs = await prisma.equipamento.findMany({ where: { id: { in: novos }, empresaId: ctx.empresaId }, select: { nome: true, marca: true, modelo: true } });
     await prisma.osHistorico.create({ data: {
       ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Equipamento incluído pelo técnico (QR Code)",
-      detalhes: `"${ctx.atividade.titulo}": ${eqs.map(nomeEquipamento).join("; ")} (app do técnico)`.slice(0, 1000),
+      detalhes: `"${ctx.atividade.titulo}": ${eqs.map(nomeEquipamento).join("; ")} ${DO_APP}`.slice(0, 1000),
     } });
   }
   return ok({ vinculados: validos });
@@ -679,11 +681,16 @@ export async function fotoAdicional(ctx: ContextoExecucao, d: z.infer<typeof fot
   if (!v.ok) return erro(400, v.erro);
   if ((await prisma.servicoAdicionalFoto.count({ where: { servicoId: s.id } })) >= MAX_FOTOS_ADICIONAL)
     return erro(400, `Limite de ${MAX_FOTOS_ADICIONAL} fotos por serviço adicional.`);
+  // Fotos fora do banco (b): como a foto do atendimento, a nova vai para o armazenamento (com a miniatura) e o banco
+  // guarda só a chave. Sem armazenamento (ou se ele falhar agora), segue no banco como antes, marcada como pendente.
+  const guardada = await guardarFotoAtendimento(ctx.empresaId, decodificarDataUrl(v.arquivo.conteudo) ?? new Uint8Array());
+  if (!guardada) return erro(400, MSG_FOTO);
   try {
-    const f = await prisma.servicoAdicionalFoto.create({
-      data: { empresaId: ctx.empresaId, servicoId: s.id, url: v.arquivo.conteudo, clientId: d.clientId ?? null, criadoPorId: ctx.usuarioId },
+    // Se a linha não for criada, os arquivos recém-enviados são apagados (nada fica órfão no armazenamento)
+    const f = await criarComArquivo(guardada.guardados, () => prisma.servicoAdicionalFoto.create({
+      data: { empresaId: ctx.empresaId, servicoId: s.id, ...guardada.campos, clientId: d.clientId ?? null, criadoPorId: ctx.usuarioId },
       select,
-    });
+    }));
     return ok({ ...f, servicoId: s.id }, 201);
   } catch (e) {
     if (ehDuplicado(e) && d.clientId) return fotoAdicional(ctx, d);
@@ -723,7 +730,7 @@ export async function iniciarAtividade(ctx: ContextoExecucao, relogio: { em?: st
   const { count } = await prisma.atividadeOs.updateMany({ where: { id: ctx.atividade.id, status: "AGENDADA" }, data: { status: "EM_ANDAMENTO", iniciadaEm } });
   if (count) {
     await prisma.osHistorico.create({
-      data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Status da atividade alterado", detalhes: `"${ctx.atividade.titulo}": AGENDADA → EM_ANDAMENTO (app do técnico)` },
+      data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Status da atividade alterado", detalhes: `"${ctx.atividade.titulo}": AGENDADA → EM_ANDAMENTO ${DO_APP}` },
     });
     // Reserva do "Cheguei": quem começou a atividade sem tocar em "Cheguei" compareceu agora
     await marcarComparecimento(prisma, ctx.atividade.ordemServico.id, horarioDoToque(relogio.em, Date.now(), relogio.agoraAparelho).registradoEm);

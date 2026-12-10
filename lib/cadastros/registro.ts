@@ -21,6 +21,7 @@ import { FOTOS_MINIMAS_PADRAO, fotosMinimoSchema } from "@/lib/tecnico/fotos-min
 import { URGENCIA_INFO, URGENCIAS } from "@/lib/portal/chamado-urgencia";
 import { iconeValido } from "@/lib/equipamento/icones";
 import { BANCOS, bancoDoCodigo, rotuloBanco } from "@/lib/financeiro/bancos";
+import { TITULO_APP } from "@/lib/colaborador/app";
 
 const OPCOES_URGENCIA = URGENCIAS.map((u) => ({ value: u, label: URGENCIA_INFO[u].rotulo }));
 const ROTULO_URGENCIA: Record<string, string> = Object.fromEntries(URGENCIAS.map((u) => [u, URGENCIA_INFO[u].rotulo]));
@@ -273,8 +274,8 @@ const nfseTributacao = z.preprocess((v) => (vazio(v) ? null : v),
   z.enum(TRIBUTACOES_ISS.map((t) => t.id) as [string, ...string[]], { errorMap: () => ({ message: "Tributação do ISS inválida." }) }).nullable());
 
 export const GRUPO_NFSE = "Dados fiscais (NFS-e)";
-/** Leva de campo 05/12 (T2): o grupo do tipo de OS com o que o app do técnico mostra */
-export const GRUPO_APP_TIPO_OS = "App do técnico";
+/** Leva de campo 05/12 (T2): o grupo do tipo de OS com o que o app do colaborador mostra */
+export const GRUPO_APP_TIPO_OS = TITULO_APP;
 const FISCAL: [string, Acao] = ["financeiro", "fiscal"];
 /** Campos da NFS-e no cadastro do serviço: alterar exige Financeiro › Fiscal (tela e servidor) */
 export const CAMPOS_NFSE_SERVICO: CampoCadastro[] = [
@@ -870,7 +871,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       },
       {
         key: "abaMateriais", label: "Aba Materiais no app", tipo: "booleano", grupo: GRUPO_APP_TIPO_OS,
-        ajuda: "Não: a OS deste tipo não mostra a aba Materiais no app do técnico (ex.: vistoria).",
+        ajuda: "Não: a OS deste tipo não mostra a aba Materiais no app do colaborador (ex.: vistoria).",
       },
       {
         key: "checklistGeral", label: "Usar o checklist geral", tipo: "booleano", grupo: GRUPO_APP_TIPO_OS,

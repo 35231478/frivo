@@ -3,7 +3,9 @@ import { contratoDaOs } from "@/lib/os/contrato-da-os-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
+import { pode, type Permissoes } from "@/lib/permissoes";
+import { confirmarRetorno } from "@/lib/retornos/pendencia-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
@@ -37,6 +39,8 @@ const osCreateSchema = z.object({
   observacoes: z.string().optional(),
   /** Equipamentos atendidos já na abertura (opcional; dá para vincular depois, na execução) */
   equipamentoIds: z.array(z.string().min(1)).max(200).optional(),
+  /** Retorno programado: a OS nasce do "Cliente confirmou" em Pendências (o retorno fica Confirmado) */
+  retornoId: z.string().min(1).max(40).optional().nullable(),
 });
 
 /** Teto da lista do GET e o cabeçalho que avisa o corte (lido pela aba Atendimento da ficha do cliente) */
@@ -157,5 +161,10 @@ export async function POST(req: NextRequest) {
 
   // Central da OS: a 1ª atividade agendada com data já põe a OS em "Agendada"
   await sincronizarStatusOs(os.id, empresaId, usuarioId);
+  // Retorno programado: a OS nasceu do "Cliente confirmou" (o retorno fica Confirmado e ligado a ela). Sem a permissão
+  // ou com o módulo desligado, a OS é criada e o retorno fica como estava
+  const retornoId = parsed.data.retornoId;
+  if (retornoId && pode(session.user!.permissoes as Permissoes, "retornos", "gerenciar", session.user!.role) && !(await exigirModuloNaApi(empresaId, "retornos")))
+    await confirmarRetorno(empresaId, retornoId, { osId: os.id, clienteId: os.clienteId }, session.user!.name ?? "Usuário");
   return NextResponse.json(os, { status: 201 });
 }

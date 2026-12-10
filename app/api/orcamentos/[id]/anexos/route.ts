@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { validarArquivoUpload } from "@/lib/anexos-server";
+import { decodificarDataUrl, validarArquivoUpload } from "@/lib/anexos-server";
+import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
 import { limparLegenda } from "@/lib/os/galeria";
 import {
   MAX_ANEXOS_ORCAMENTO, MSG_LIMITE_ANEXOS, MSG_SO_RASCUNHO, SELECT_ANEXO_ORCAMENTO,
@@ -48,13 +49,16 @@ export async function POST(req: NextRequest, { params }: Params) {
   const v = await validarArquivoUpload(file);
   if (!v.ok) return NextResponse.json({ erro: v.erro }, { status: 400 });
 
-  const anexo = await prisma.orcamentoAnexo.create({
+  // Fotos fora do banco (b): o arquivo vai para o armazenamento e o banco guarda só a chave; sem armazenamento (ou se
+  // falhar agora), fica no banco como antes, marcado para migrar. Se a linha não for criada, o arquivo é apagado.
+  const g = await guardar(empresaId, "orcamento-anexo", decodificarDataUrl(v.arquivo.conteudo) ?? new Uint8Array(), v.arquivo.tipo);
+  const anexo = await criarComArquivo([g.ok ? g : null], async () => prisma.orcamentoAnexo.create({
     data: {
       empresaId, orcamentoId: id, tipo: tipoAnexoPorMime(v.arquivo.tipo), nome: v.arquivo.nome, mime: v.arquivo.tipo,
-      tamanho: v.arquivo.tamanho, conteudo: v.arquivo.conteudo, legenda: limparLegenda(form!.get("legenda")),
-      ordem: await proximaOrdem(id), criadoPorId: session.user!.id,
+      tamanho: v.arquivo.tamanho, legenda: limparLegenda(form!.get("legenda")),
+      ordem: await proximaOrdem(id), criadoPorId: session.user!.id, ...camposDoArquivo(g, v.arquivo.conteudo),
     },
     select: SELECT_ANEXO_ORCAMENTO,
-  });
+  }));
   return NextResponse.json(anexo, { status: 201 });
 }

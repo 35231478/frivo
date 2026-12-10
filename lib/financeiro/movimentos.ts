@@ -8,7 +8,9 @@
  *    dinheiro que entrou (o servidor manda o valor com juros e multa, menos o desconto), na data dele;
  *  - RECEBIDA_ANTIGA: conta RECEBIDA de antes dos recebimentos (sem nenhum gravado), pelo valor, na data de
  *    recebimento. Não diz em que conta caiu: fica sem conta;
- *  - PAGAMENTO: cada pagamento de conta a pagar, não estornado, de conta não cancelada, na data dele.
+ *  - PAGAMENTO: cada pagamento de conta a pagar, não estornado, de conta não cancelada, na data dele;
+ *  - TRANSFERENCIA: cada transferência entre contas não excluída vira dois movimentos na data dela: a saída na conta
+ *    de origem e a entrada na de destino (Parte 3). Não é receita nem despesa: com as duas contas, se anulam.
  *
  * A conta bancária de cada movimento é a gravada nele; sem conta = "(Em branco)", como no Conta Azul (pergunta 2 do
  * docs/fluxo-extrato/perguntas.md). Nada é adivinhado nem gravado aqui.
@@ -26,6 +28,20 @@ export const noPeriodo = (dia: string, dias: DiasPeriodo) => !dias || ((!dias.de
 
 export const hrefContaPagar = (id: string) => `/financeiro/contas-pagar/${id}`;
 
+/** Categoria (o id; nas contas a receber antigas, o nome em texto) e centro de custo da conta de onde o movimento veio */
+export interface Classificacao {
+  categoriaId?: string | null;
+  categoria?: string | null;
+  centroCustoId?: string | null;
+  /** A parcela da conta a receber ("2 de 3") */
+  parcelaNumero?: number | null;
+  parcelaTotal?: number | null;
+}
+const classificacao = (c: Classificacao) => ({
+  categoriaId: c.categoriaId ?? null, categoria: c.categoria ?? null, centroCustoId: c.centroCustoId ?? null,
+  parcela: c.parcelaNumero && c.parcelaTotal ? `${c.parcelaNumero}/${c.parcelaTotal}` : null,
+});
+
 /** Um recebimento de conta a receber (ContaReceberRecebimento) */
 export interface RecebimentoCaixa {
   id: string;
@@ -36,12 +52,14 @@ export interface RecebimentoCaixa {
   estornadoEm?: Date | string | null;
   /** A conta bancária em que o dinheiro caiu (null = sem conta) */
   contaBancariaId?: string | null;
-  conta: { id: string; numero: string; descricao: string; valor: unknown; status: string; excluidaEm?: Date | string | null; nome: string };
+  conta: { id: string; numero: string; descricao: string; valor: unknown; status: string; excluidaEm?: Date | string | null; nome: string } & Classificacao;
 }
 /** Conta RECEBIDA antiga (antes dos recebimentos: valorRecebido 0): o recebido é o valor, na data de recebimento */
 export interface RecebidaAntigaCaixa {
   id: string; numero: string; descricao: string; valor: unknown; status: string; valorRecebido: unknown;
   dataRecebimento: Date | string | null; excluidaEm?: Date | string | null; nome: string;
+  categoriaId?: string | null; categoria?: string | null; centroCustoId?: string | null;
+  parcelaNumero?: number | null; parcelaTotal?: number | null;
 }
 /** Um pagamento de conta a pagar (PagamentoContaPagar) */
 export interface PagamentoCaixa {
@@ -49,16 +67,33 @@ export interface PagamentoCaixa {
   valor: unknown;
   dataPagamento: Date | string;
   estornadoEm?: Date | string | null;
-  /** A conta bancária de onde o dinheiro saiu (null = sem conta; o pagamento ainda não guarda a conta: P0 do pagar) */
+  /** A conta bancária de onde o dinheiro saiu (null = sem conta: os pagamentos de antes do P0 do pagar) */
   contaBancariaId?: string | null;
-  conta: { id: string; numero: string; descricao: string; valorTotal: unknown; status: string; nome: string };
+  conta: { id: string; numero: string; descricao: string; valorTotal: unknown; status: string; nome: string } & Classificacao;
 }
 
-/** O que o servidor busca: as três fontes do dinheiro que se mexeu */
+/** Uma transferência entre contas da empresa (TransferenciaConta) */
+export interface TransferenciaCaixa {
+  id: string;
+  valor: unknown;
+  /** Dia da transferência (dia civil gravado à meia-noite UTC) */
+  data: Date | string;
+  descricao: string;
+  excluidaEm?: Date | string | null;
+  contaOrigemId: string;
+  contaDestinoId: string;
+  /** O nome das duas contas (o resumo da linha diz para onde foi e de onde veio) */
+  origemNome: string;
+  destinoNome: string;
+}
+
+/** O que o servidor busca: as fontes do dinheiro que se mexeu */
 export interface FontesRealizado {
   recebimentos: RecebimentoCaixa[];
   antigas: RecebidaAntigaCaixa[];
   pagamentos: PagamentoCaixa[];
+  /** As transferências entre contas (sem elas, nenhuma) */
+  transferencias?: TransferenciaCaixa[];
 }
 
 /** O recebimento entra no caixa? Estornado não entrou; conta cancelada ou excluída fica fora */
@@ -70,10 +105,16 @@ export const recebidaAntigaValendo = (c: RecebidaAntigaCaixa) =>
 /** O pagamento sai do caixa? Estornado não saiu; conta cancelada fica fora */
 export const pagamentoValendo = (p: Pick<PagamentoCaixa, "estornadoEm" | "conta">) => !p.estornadoEm && p.conta.status !== "CANCELADO";
 
-export type OrigemMovimento = "RECEBIMENTO" | "RECEBIDA_ANTIGA" | "PAGAMENTO";
+/** A transferência entra nas somas? Excluída não */
+export const transferenciaValendo = (t: Pick<TransferenciaCaixa, "excluidaEm">) => !t.excluidaEm;
+
+export type OrigemMovimento = "RECEBIMENTO" | "RECEBIDA_ANTIGA" | "PAGAMENTO" | "TRANSFERENCIA";
+
+/** O movimento é uma transferência entre contas (não é receita nem despesa) */
+export const ehTransferencia = (m: { origem: string }) => m.origem === "TRANSFERENCIA";
 
 export interface Movimento {
-  /** "r-", "a-" ou "p-" e o id do registro */
+  /** "r-", "a-", "p-", "ts-" (saída) ou "te-" (entrada) e o id do registro */
   id: string;
   origem: OrigemMovimento;
   tipo: "ENTRADA" | "SAIDA";
@@ -85,13 +126,19 @@ export interface Movimento {
   contaBancariaId: string | null;
   /** Pagou ou recebeu só parte da conta */
   parcial: boolean;
-  /** A conta a receber ou a pagar de onde veio */
+  /** A conta a receber ou a pagar de onde veio (na transferência, o id dela) */
   contaId: string;
   numero: string;
   descricao: string;
-  /** Cliente (entrada) ou fornecedor (saída) */
+  /** Cliente (entrada) ou fornecedor (saída); na transferência, a outra conta */
   nome: string;
   href: string;
+  /** Da conta de onde veio (filtros do extrato) */
+  categoriaId: string | null;
+  categoria: string | null;
+  centroCustoId: string | null;
+  /** "2/3" da parcela (null = sem parcela) */
+  parcela: string | null;
 }
 
 /**
@@ -107,6 +154,7 @@ export function movimentosRealizados(e: FontesRealizado, dias: DiasPeriodo = nul
       id: `r-${r.id}`, origem: "RECEBIMENTO", tipo: "ENTRADA", dia, valor: reais(cent(r.valor)), contaBancariaId: r.contaBancariaId ?? null,
       parcial: cent(r.valor) < cent(r.conta.valor),
       contaId: r.conta.id, numero: r.conta.numero, descricao: r.conta.descricao, nome: r.conta.nome, href: hrefContaReceber(r.conta.id),
+      ...classificacao(r.conta),
     });
   }
   for (const c of e.antigas) {
@@ -116,6 +164,7 @@ export function movimentosRealizados(e: FontesRealizado, dias: DiasPeriodo = nul
     lista.push({
       id: `a-${c.id}`, origem: "RECEBIDA_ANTIGA", tipo: "ENTRADA", dia, valor: reais(cent(c.valor)), contaBancariaId: null, parcial: false,
       contaId: c.id, numero: c.numero, descricao: c.descricao, nome: c.nome, href: hrefContaReceber(c.id),
+      ...classificacao(c),
     });
   }
   for (const p of e.pagamentos) {
@@ -126,7 +175,19 @@ export function movimentosRealizados(e: FontesRealizado, dias: DiasPeriodo = nul
       id: `p-${p.id}`, origem: "PAGAMENTO", tipo: "SAIDA", dia, valor: reais(cent(p.valor)), contaBancariaId: p.contaBancariaId ?? null,
       parcial: cent(p.valor) < cent(p.conta.valorTotal),
       contaId: p.conta.id, numero: p.conta.numero, descricao: p.conta.descricao, nome: p.conta.nome, href: hrefContaPagar(p.conta.id),
+      ...classificacao(p.conta),
     });
+  }
+  for (const t of e.transferencias ?? []) {
+    if (!transferenciaValendo(t)) continue;
+    const dia = chaveDiaCivil(t.data);
+    if (!noPeriodo(dia, dias)) continue;
+    const comum = {
+      origem: "TRANSFERENCIA" as const, dia, valor: reais(cent(t.valor)), parcial: false, contaId: t.id, numero: "", descricao: t.descricao, href: "",
+      categoriaId: null, categoria: null, centroCustoId: null, parcela: null,
+    };
+    lista.push({ ...comum, id: `ts-${t.id}`, tipo: "SAIDA", contaBancariaId: t.contaOrigemId, nome: t.destinoNome });
+    lista.push({ ...comum, id: `te-${t.id}`, tipo: "ENTRADA", contaBancariaId: t.contaDestinoId, nome: t.origemNome });
   }
   return lista.sort((a, b) => a.dia.localeCompare(b.dia) || (a.tipo === b.tipo ? 0 : a.tipo === "ENTRADA" ? -1 : 1) || a.numero.localeCompare(b.numero));
 }
