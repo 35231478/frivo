@@ -3,11 +3,14 @@
 Cada pergunta vem com a sugestão. A proposta (`proposta.md`) já está escrita com a sugestão; se a resposta for
 outra, muda só o item indicado.
 
+**Respondidas (Edione, 09/12, 23:23): "pode fazer tudo com sugestão".** As 8 ficam como a sugestão, e a coluna
+"Resposta" abaixo é a que vale. Nada muda na proposta.
+
 **Regra desta fase (09/12):** seguir o Conta Azul de perto (mesma ordem, mesmos campos, mesmo caminho, mesmas
 opções), com componentes, cores e identidade do Frivo, sem marca nem textos de ajuda deles. Melhorias próprias
 do Frivo só depois que o financeiro estiver 100% concluído.
 
-| # | Pergunta | Sugestão | Onde entra |
+| # | Pergunta | Resposta (a sugestão) | Onde entra |
 |---|---|---|---|
 | 1 | **Conta vencida e não paga no fluxo diário.** Pelo print não dá para ver onde o Conta Azul põe uma receita ou despesa que já venceu e continua em aberto. Ela entra no saldo projetado dos próximos dias? | **Entra no dia de hoje, em cinza, e soma no saldo projetado.** O saldo do fim do mês já conta com o que está atrasado. Se a equipe vê de outro jeito no Conta Azul, seguimos o de lá | Proposta, Partes 1, 2 e 4 |
 | 2 | **Movimentos sem conta.** Todo pagamento de hoje e os recebimentos antigos não dizem de que conta saiu ou entrou o dinheiro. O Conta Azul mostra esses como "(Em branco)" no filtro de conta. Fazemos igual? | **Igual ao Conta Azul.** Aparecem como "(Em branco)" no extrato e no fluxo, e numa linha "(Em branco)" em Contas financeiras, para os totais baterem. A equipe aponta a conta quando quiser, pelo "Alterar conta" em lote. Nada muda sozinho. Antes, um script só de leitura mostra quantos são em cada empresa | Proposta, Partes 1 e 6 |

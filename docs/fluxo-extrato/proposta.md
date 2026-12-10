@@ -153,6 +153,32 @@ quantas não se aplicam.
 **O extrato não substitui as listas.** Contas a receber e Contas a pagar continuam como estão nas propostas
 delas. O extrato é a mesma informação por data, junta e com saldo, como no Conta Azul.
 
+**Como o F2 entrou (com as respostas de 09/12).**
+
+- **Regra pura em `lib/financeiro/extrato.ts`**, servidor em `extrato-server.ts`: uma função (`extratoDaEmpresa`)
+  para a tela, o Exportar (`/api/financeiro/extrato/exportar`) e o Imprimir (`/financeiro/extrato/imprimir`). As
+  linhas realizadas são os movimentos do F1; as em aberto são o que falta de cada conta a receber (Previsto, A
+  receber, Atrasado; a parcelada pelas parcelas, a excluída fora) e a pagar (Em aberto, Pago parcial, Vencido),
+  pelo vencimento (a previsão ainda não existe). Conta sem vencimento fica fora do extrato.
+- **Pergunta 1.** A vencida em aberto entra no dia de hoje: aparece no período que tem hoje, com a data do
+  vencimento e o selo Vencido, e soma no saldo projetado. Num mês passado aparece só o realizado dele. A regra é o
+  `diaSaldo` da linha, num lugar só (`linhasEmAberto`).
+- **Saldo.** Corre na ordem das linhas a partir do saldo do dia anterior ao período, com a regra do F1; o saldo
+  final bate com `saldosNoDia` no último dia (o teste confere). Num período futuro, o saldo de partida já conta o
+  que está em aberto até lá. Quando a data do saldo inicial de uma conta cai no período, ele vira uma linha "Saldo
+  inicial", fora dos totais. Os filtros da lista (busca, Mais filtros, totais) só escondem linhas: o saldo de cada
+  uma é sempre o da conta. Saldo anterior e saldo no fim do período ficam no rodapé da lista.
+- **Conta.** O seletor mostra "Selecionar todas", "(Em branco)" e as contas ativas, como o "Saldo das contas
+  ativas" do F1. Conta inativa fica fora do extrato; para ver o histórico dela, a pessoa reativa a conta.
+- **Mais filtros** com dado hoje, na ordem do Conta Azul: Categoria, Centro de custo, Situação, Tipo. Os outros
+  entram com o dado (agendamento no P7 do pagar, conciliação na Parte 7, recorrência no PR 4 do receber).
+- **Personalizar colunas** é o menu "Colunas" da tabela da casa (`TabelaPro`): Data, Resumo e Valor fixos; Conta,
+  Situação e Saldo podem sair. As 14 do Conta Azul esperam o print 2.
+- **Fora do F2:** Transferência no Nova ▾ (F3), Relatórios ▾ e Importar ▾ (vazios até ter o que pôr), ações da
+  linha e em lote (F5), ícones de conciliação e comprovante (Parte 7). A célula do resumo é
+  `components/financeiro/resumo-lancamento.tsx`, pronta para o PR 6 do receber usar. O lugar do item no menu
+  (hoje em Tesouraria) muda no F12.
+
 ## Parte 3. Transferência entre contas
 
 Gaveta "Nova transferência entre contas", aberta pelo Nova ▾ do extrato (e do fluxo, pelo mesmo botão).
