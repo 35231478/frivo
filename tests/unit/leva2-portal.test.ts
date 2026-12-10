@@ -285,6 +285,29 @@ describe.skipIf(!URL_PG)("Leva 2 — portal e público (PostgreSQL real)", () =>
     expect(html).not.toContain("renegociar contrato");
     const fotos = (html.match(/<img/g) ?? []).length;
     expect(fotos).toBe(1); // só a foto enviada com o chamado; a da equipe (1h depois) não
+
+    // FOTOS FORA DO BANCO (b): a página não leva a foto em base64; a <img> pede à rota, que guarda no navegador
+    const [doCliente, interno] = await prisma.osAnexo.findMany({ where: { ordemServicoId: os.id }, orderBy: { criadoEm: "asc" }, select: { id: true } });
+    expect(html).not.toContain("data:image");
+    expect(html).toContain(`src="/api/portal/chamados/${os.id}/fotos/${doCliente.id}"`);
+    const ok = await chamar("portal/chamados/[id]/fotos/[anexoId]", "GET", { id: os.id, anexoId: doCliente.id });
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("Content-Type")).toBe("image/png");
+    expect(ok.headers.get("Cache-Control")).toBe(`private, max-age=${30 * 24 * 3600}, immutable`);
+    // O anexo interno (subido depois pela equipe): 404, mesmo pedindo pelo id
+    expect((await chamar("portal/chamados/[id]/fotos/[anexoId]", "GET", { id: os.id, anexoId: interno.id })).status).toBe(404);
+    // Outro cliente: 404; sem permissão de chamados: 403; sem sessão: 401
+    sessaoPortal.atual = { user: { id: "ct2", clienteId: "c2", empresaId: "e1", permissoes: { verOS: true } } };
+    expect((await chamar("portal/chamados/[id]/fotos/[anexoId]", "GET", { id: os.id, anexoId: doCliente.id })).status).toBe(404);
+    comoContato({});
+    expect((await chamar("portal/chamados/[id]/fotos/[anexoId]", "GET", { id: os.id, anexoId: doCliente.id })).status).toBe(403);
+    sessaoPortal.atual = null;
+    expect((await chamar("portal/chamados/[id]/fotos/[anexoId]", "GET", { id: os.id, anexoId: doCliente.id })).status).toBe(401);
+    // Só "Abrir chamados": vê só o que o próprio contato abriu (PC-03)
+    comoContato({ abrirChamados: true });
+    expect((await chamar("portal/chamados/[id]/fotos/[anexoId]", "GET", { id: os.id, anexoId: doCliente.id })).status).toBe(404);
+    await prisma.ordemServico.update({ where: { id: os.id }, data: { contatoOrigemId: "ct1" } });
+    expect((await chamar("portal/chamados/[id]/fotos/[anexoId]", "GET", { id: os.id, anexoId: doCliente.id })).status).toBe(200);
   });
 
   // ═══════════════ I12 — QR: ativo + "só logado" funcionando ═══════════════
