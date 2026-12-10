@@ -12,6 +12,7 @@ import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/fatur
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { detalheDaRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
+import { anexosDaGaveta } from "@/lib/financeiro/anexos-receber-server";
 
 type Cliente = Prisma.TransactionClient | typeof prisma;
 
@@ -76,6 +77,8 @@ export async function detalhesDaConta(empresaId: string, id: string) {
         },
       },
       perdaPor: { select: { nome: true } },
+      // Repetir lançamento (PR 4): o total do "5/12"
+      recorrencia: { select: { ocorrencias: true } },
       // Rateio (PR 3): a gaveta mostra o rateio inteiro
       rateios: {
         orderBy: [{ ordem: "asc" }, { id: "asc" }],
@@ -116,6 +119,8 @@ export async function detalhesDaConta(empresaId: string, id: string) {
   const num = (v: unknown) => Number(v ?? 0);
   // Renegociação: para onde foi (original) e de onde veio (a conta nova ou parcela dela)
   const reneg = await detalheDaRenegociacao(prisma, conta);
+  // Anexos (PR 5): os da conta e, na parcela, os do lançamento
+  const anexos = await anexosDaGaveta(empresaId, conta.id, lanc?.id ?? null);
   // P5 — "Faturas desta venda": quando a origem foi faturada em partes, as faturas irmãs (valor, parte,
   // status, nota) para a gaveta destacar a desta conta. Leitura pura; só quando há mais de uma fatura viva.
   // A origem vem da conta (orcamentoId) ou dos itens da medição avulsa (orçamento ou OS faturados).
@@ -151,6 +156,8 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     renegociacao: reneg.renegociacao,
     // Parcelas: a própria (n/N), o lançamento e as irmãs
     parcelaNumero: conta.parcelaNumero, parcelaTotal: conta.parcelaTotal, lancamentoId: conta.lancamentoId,
+    // Repetição: a ocorrência "5/12"
+    recorrenciaNumero: conta.recorrenciaNumero, recorrenciaTotal: conta.recorrencia?.ocorrencias ?? null,
     lancamento: lanc ? { id: lanc.id, numero: lanc.numero, valor: num(lanc.valor) } : null,
     parcelas: parcelas.map((x) => ({
       id: x.id, numero: x.numero, valor: num(x.valor), status: x.status, dataVencimento: x.dataVencimento,
@@ -167,6 +174,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
       categoriaId: r.categoriaId, valor: num(r.valor), percentual: num(r.percentual), categoriaNome: r.categoria.nome, categoriaCor: r.categoria.cor,
       centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: num(x.valor), percentual: num(x.percentual), nome: x.centroCusto.nome })),
     })),
+    anexos,
     cliente: { id: c.cliente.id, nome: c.cliente.nomeFantasia ?? c.cliente.nome, cpfCnpj: c.clienteCnpj ?? c.cliente.cpfCnpj },
     origem: origemDaConta(c),
     medicao: c.medicao ? { id: c.medicao.id, numero: c.medicao.numero, rotulo: rotuloMedicao(c.medicao), relatorios: c.medicao.relatorios.map((r) => ({ id: r.id, numero: r.numero })) } : null,

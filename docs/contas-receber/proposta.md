@@ -136,6 +136,49 @@ No celular: a mesma ordem, numa coluna, com as colunas curtas lado a lado
 **Observações e Anexo**: duas abas. Anexo aceita PDF e imagem, mais de um arquivo, no armazenamento fora do
 banco (`docs/arquivos-fora-do-banco.md`), pelas rotas que conferem empresa e permissão.
 
+**Como ficou no PR 5.**
+
+- **Banco** (`prisma/sql/2027-05-22_conta_receber_anexos.sql`): a tabela `conta_receber_anexos`, no desenho de
+  `os_anexos` e `orcamento_anexos` com o arquivo fora do banco: empresa e conta em CASCADE, nome, tipo (lido dos
+  bytes), tamanho, `chave_arquivo`, `sha256`, `conteudo` vazio, `arquivo_pendente`, quem enviou (SET NULL) e
+  quando. Índices com os nomes que o Prisma daria (`…_conta_receber_id_idx`, `…_empresa_id_idx`,
+  `…_chave_arquivo_idx`). Sem armazenamento ligado, o arquivo fica no banco e a linha sai pendente, como nos
+  outros anexos. Só cria; nenhum INSERT nem UPDATE.
+- **Rotas**: `GET` e `POST /api/contas-receber/[id]/anexos` (lista; envia um ou mais no campo `arquivo`) e `GET` e
+  `DELETE /api/contas-receber/[id]/anexos/[anexoId]` (baixa; apaga), com a permissão das contas a receber. A conta
+  e o anexo são sempre da empresa da sessão: outra empresa, outra conta ou conta excluída dão 404. A conta
+  cancelada, a recebida e o lançamento parcelado aceitam anexo (o comprovante chega depois e o registro continua).
+  PDF e imagem (JPG, PNG, WEBP, HEIC, GIF), até 5 MB cada, os limites dos anexos do Frivo, com o tipo decidido
+  pelos bytes. Um arquivo recusado recusa o envio inteiro, com o nome dele no campo `anexos`. Apagar tira a linha
+  e deixa o arquivo no armazenamento, como os anexos da OS e da proposta (Fase 1; a limpeza é a Fase 3). Enviar e
+  apagar entram na linha do tempo da conta ("Anexo adicionado", "Anexo removido").
+- **Nova receita**: o bloco de Observações vira as abas "Observações" e "Anexo" (o componente
+  `components/financeiro/lancamento/bloco-anexos.tsx`). Na aba Anexo, escolher ou arrastar, mais de um, e a lista
+  com nome, tamanho e [x]. O tipo e o tamanho fora da regra ficam no campo, com o nome do arquivo. Os arquivos
+  sobem depois que a conta é criada, um por pedido, na conta que o POST devolve (no parcelado, o lançamento). Se
+  um falhar, a conta fica e o aviso diz qual arquivo não foi e que dá para anexar em Editar. "Salvar e clonar"
+  reabre sem os anexos. A despesa fica só com Observações até o contas a pagar ter a tabela (o critério do
+  rateio, `temAnexo` em `lib/financeiro/lancamento.ts`).
+- **Editar**: as mesmas abas, e a aba Anexo conta os arquivos da conta, como na Nova receita. Na aba Anexo, os
+  anexos da conta com baixar e [x], e o escolher/arrastar. Cada arquivo é gravado na hora, como na OS; o [x]
+  pergunta antes. Salvar e Cancelar valem para os campos.
+- **Gaveta**: a seção "Anexos", com nome, tamanho e o link de baixar. Na parcela, os do lançamento aparecem
+  também, marcados "do lançamento".
+- **Repetir lançamento (PR 4) com anexo**: os arquivos vão para a 1ª ocorrência. O POST da repetição devolve as
+  contas criadas, sem um lançamento que as junte, e a 1ª é a que o usuário está vendo ao salvar. As outras
+  ocorrências não copiam o arquivo (um contrato anexado uma vez não vira doze).
+- **Fica para depois**: a aba Anexo na despesa (falta a tabela do contas a pagar). Abrir o arquivo na própria
+  tela (visualizar) em vez de baixar. Apagar o arquivo do armazenamento ao tirar o anexo (Fase 3).
+
+Prints (banco de demonstração, dados e arquivos fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Nova receita, antes: só Observações | ![](prints/anexo-antes-nova-receita-1366.png) | <img width="240" src="prints/anexo-antes-nova-receita-390.png"> |
+| Nova receita: a aba Anexo com dois arquivos escolhidos | ![](prints/anexo-depois-nova-receita-1366.png) | <img width="240" src="prints/anexo-depois-nova-receita-390.png"> |
+| Gaveta: a seção Anexos e o histórico | ![](prints/anexo-depois-gaveta-1366.png) | <img width="240" src="prints/anexo-depois-gaveta-390.png"> |
+| Editar: a aba Anexo com os arquivos da conta | ![](prints/anexo-depois-editar-1366.png) | <img width="240" src="prints/anexo-depois-editar-390.png"> |
+
 **Salvar**
 
 | Botão | Faz | Aviso |
@@ -189,6 +232,43 @@ O motor do contas a pagar, espelhado, sem caminho paralelo para as datas:
 As funções de data (`somarMeses`, `diaDoMes`, `ajustarFimDeSemana`) e as de regra (`validarRegra`,
 `previaDaRegra`, `atalhoDaRegra`, `textoRepeticao`) saem de `conta-pagar-recorrencia.ts` para um módulo comum
 `lib/financeiro/recorrencia.ts`, usado pelos dois lados. O servidor de cada lado continua seu.
+
+**Como ficou no PR 4.**
+
+- **Módulo comum** (`lib/financeiro/recorrencia.ts`): as funções de data e de regra saíram de
+  `conta-pagar-recorrencia.ts`, que agora reexporta as mesmas (o contas a pagar não muda). A regra com fim é
+  nova: a cada N dias, semanas, meses ou anos, de 2 a 120 ocorrências. Mês e ano vencem no dia do 1º
+  vencimento (dia 31 em mês curto cai no último dia); dia e semana contam a partir dele.
+- **Banco** (`prisma/sql/2027-05-21_contas_receber_recorrencias.sql`): a tabela `contas_receber_recorrencias`
+  (o rateio vai nela em %) e, em `contas_receber`, `recorrencia_id` e `recorrencia_numero` com o índice único
+  (regra, número). Apagar a regra não apaga as contas (SET NULL).
+- **Criar**: `repeticao` no POST de `/api/contas-receber`, que não se combina com parcelas. A regra e todas as
+  ocorrências nascem numa transação, com os números reservados de uma vez. Cada uma grava o rateio dela e o
+  evento "Repetição 5/12". A descrição fica como foi digitada. O boleto começa por "Cobrança 5/12", o e-mail e o
+  WhatsApp levam "descrição — 5/12", e a lista, a gaveta e a exportação mostram "5/12".
+- **Tela**: a chave "Repetir lançamento?" acima de Condição de pagamento, só na receita por enquanto. Ligada,
+  o Parcelamento sai, o valor vira "Valor de cada ocorrência", e entram "Configurações de repetição" (as usadas
+  por último neste navegador, os atalhos e "Personalizar…"), "Cobrar sempre no" ao lado do "1º vencimento"
+  (só com mês e ano; escolher o dia leva o 1º vencimento para ele, e a data nova traz o dia dela) e a prévia
+  recolhida "Recorrências previstas (N)".
+  As peças ficam em `components/financeiro/lancamento/bloco-repeticao.tsx`, sem lógica de receita.
+- **Editar e Cancelar**: na ocorrência com próximas em aberto, a pergunta "Só esta" ou "Esta e as próximas em
+  aberto". A mudança vai para as seguintes sem recebimento, boleto emitido ou nota, e para a regra. As datas
+  e o cliente não vão junto.
+- **Fica para depois**: a despesa adotar a regra com fim (a chave e o encaixe "Valor a confirmar" já estão
+  prontos no formulário). O ajuste de fim de semana não aparece na tela, como no Conta Azul: a regra guarda
+  "manter" e a rota aceita o campo.
+
+Prints (banco de demonstração, dados fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Nova receita, antes | ![](prints/repetir-antes-nova-receita-1366.png) | <img width="240" src="prints/repetir-antes-nova-receita-390.png"> |
+| Repetir lançamento? ligado, com a prévia aberta | ![](prints/repetir-depois-nova-receita-1366.png) | <img width="240" src="prints/repetir-depois-nova-receita-390.png"> |
+| Personalizar… | ![](prints/repetir-depois-personalizar-1366.png) | <img width="240" src="prints/repetir-depois-personalizar-390.png"> |
+| Lista: "1/12" … "12/12" | ![](prints/repetir-depois-lista-1366.png) | <img width="240" src="prints/repetir-depois-lista-390.png"> |
+| Gaveta: Repetição 5/12 | ![](prints/repetir-depois-gaveta-1366.png) | <img width="240" src="prints/repetir-depois-gaveta-390.png"> |
+| Editar a 5/12: a pergunta do alcance | ![](prints/repetir-depois-editar-1366.png) | <img width="240" src="prints/repetir-depois-editar-390.png"> |
 
 ### 1.5 Plano de categorias (resposta 5)
 
