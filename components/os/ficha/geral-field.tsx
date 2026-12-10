@@ -17,6 +17,7 @@ import { StatusPill, TOM_PRAZO } from "@/components/ui/status-pill";
 import { cn, formatarCpfCnpj, formatarDataHora } from "@/lib/utils";
 import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
 import { prazoEfetivo } from "@/lib/os/prazo-execucao";
+import { atendimentoDaOs } from "@/lib/atendimento/prazo";
 import type { CentralOs } from "@/lib/os/central";
 import { enderecoPorExtenso, linkDoMapa, resumoProvisorio, tipoDaOs } from "@/lib/os/ficha/geral-field";
 
@@ -167,9 +168,10 @@ export function DadosDaOs({ os, central }: { os: any; central: Pick<CentralOs, "
   const tipo = tipoDaOs(os.atividades ?? []);
   const prazo = prazoEfetivo(os);
   const descricao: string = os.descricao ?? "";
+  const atendimento = atendimentoDaOs(os);
   const acordo = [
-    os.atendimentoComparecerAte && `Comparecer até ${formatarDataHora(os.atendimentoComparecerAte)}`,
-    os.atendimentoResolverAte && `Resolver até ${formatarDataHora(os.atendimentoResolverAte)}`,
+    atendimento.comparecer.limite && `Comparecer até ${formatarDataHora(atendimento.comparecer.limite)}`,
+    atendimento.resolver.limite && `Resolver até ${formatarDataHora(atendimento.resolver.limite)}`,
   ].filter(Boolean).join(" · ");
   return (
     <CartaoField titulo="Dados da OS" dados={{ "data-dados-da-os": "" }}>
