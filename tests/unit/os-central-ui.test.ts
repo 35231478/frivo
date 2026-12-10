@@ -18,9 +18,9 @@ import { permissoesTotais, type Permissoes } from "@/lib/permissoes";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), back: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: () => {}, back: () => {} }),
+  useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: () => {}, back: nav.back }),
   usePathname: () => "/ordens/os1", useSearchParams: () => new URLSearchParams(),
 }));
 // canvas de assinatura não existe no happy-dom (o quadro em si é testado em os-aceite-ui)
@@ -259,6 +259,52 @@ describe("cabeçalho-resumo da OS", () => {
     expect(doMenu("[data-ajustar-status]")).toBeNull();
     expect(doMenu("[data-mais-cancelar]")).toBeNull();
     expect($$("[data-alerta-secao]")).toHaveLength(0);
+  });
+});
+
+describe("parte 1b: a OS num painel por cima da lista, com o X", () => {
+  beforeEach(() => { nav.push.mockClear(); nav.back.mockClear(); });
+
+  it("aberta por um link: painel no modo direto, o X no lugar da seta (celular) e no canto (computador), e leva à lista", async () => {
+    await montar(fixture());
+    expect($("[data-painel-os]")?.getAttribute("data-painel-os")).toBe("direto");
+    expect($("[data-painel-os] [role='dialog']")?.getAttribute("aria-label")).toBe("Ordem de serviço OS-2026-0301");
+    // a seta de voltar saiu: quem fecha é o X
+    expect($("[data-cabecalho-os] a[href='/ordens']")).toBeNull();
+    expect($$("[data-fechar-painel-os]").map((b) => b.getAttribute("data-fechar-painel-os"))).toEqual(["celular", "tela"]);
+    expect($("[data-fechar-painel-os='celular']")?.className).toContain("md:hidden");
+    expect($("[data-fechar-painel-os='tela']")?.className).toContain("hidden md:inline-flex");
+    await clicar($("[data-fechar-painel-os='tela']"));
+    expect(nav.push).toHaveBeenCalledWith("/ordens");
+    expect(nav.back).not.toHaveBeenCalled();
+  });
+
+  it("aberta pela lista: a lista por baixo fica inerte e parada; o X volta no histórico e devolve a lista como estava", async () => {
+    const [{ OsDetalhe }, { PermissoesProvider }, { OsSobreLista }] = await Promise.all([
+      import("@/components/os/os-detalhe"), import("@/components/providers/permissoes-provider"), import("@/components/os/ficha/painel-os")]);
+    const rolagem = document.createElement("main");
+    rolagem.id = "conteudo-scroll";
+    const lista = document.createElement("div");
+    lista.setAttribute("data-lista-sob-painel", "");
+    rolagem.appendChild(lista);
+    document.body.appendChild(rolagem);
+    caixa = document.createElement("div");
+    document.body.appendChild(caixa);
+    root = createRoot(caixa);
+    await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(),
+      children: createElement(OsSobreLista, null, createElement(OsDetalhe, { os: fixture() })) })); });
+    await esperar();
+    expect($("[data-painel-os]")?.getAttribute("data-painel-os")).toBe("sobre-lista");
+    expect(lista.hasAttribute("inert")).toBe(true);
+    expect(rolagem.style.overflowY).toBe("hidden");
+    await clicar($("[data-fechar-painel-os='celular']"));
+    expect(nav.back).toHaveBeenCalledTimes(1);
+    expect(nav.push).not.toHaveBeenCalled();
+    // fechado (a rota volta para a lista): a lista volta a receber clique e a rolar
+    act(() => root.unmount());
+    expect(lista.hasAttribute("inert")).toBe(false);
+    expect(rolagem.style.overflowY).toBe("");
+    document.body.removeChild(rolagem);
   });
 });
 
