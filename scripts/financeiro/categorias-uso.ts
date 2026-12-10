@@ -23,7 +23,7 @@ export interface CategoriaComUso { empresaId: string; empresa: string; id: strin
 /** As categorias de cada empresa com o uso e a sugestão (só SELECT, só colunas de antes do PR 2) */
 export async function usoPorEmpresa(empresas?: string[]): Promise<CategoriaComUso[]> {
   const linhas = await prisma.$queryRawUnsafe<Linha[]>(`
-    SELECT c."empresa_id", coalesce(e."nome_fantasia", e."nome") AS "empresa", c."id", c."nome", c."ativo",
+    SELECT c."empresa_id", coalesce(e."nomeFantasia", e."nome") AS "empresa", c."id", c."nome", c."ativo",
       (SELECT count(*)::int FROM "contas_receber" x WHERE x."categoria_id" = c."id") AS "rec",
       (SELECT count(*)::int FROM "contas_pagar" x WHERE x."categoria_id" = c."id") AS "pag",
       (SELECT count(*)::int FROM "contas_pagar_recorrencias" x WHERE x."categoria_id" = c."id") AS "recor",

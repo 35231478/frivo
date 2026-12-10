@@ -77,13 +77,13 @@ export function ConfigurarCategoriasPadrao({ aberto, onFechar, itens, podeEditar
                 <p className="text-xs text-ink-muted">{s.texto}</p>
               </div>
               <div className="border border-surface-border rounded-lg overflow-hidden">
-                <div className="hidden sm:grid grid-cols-[1fr_1fr] gap-3 px-3 py-2 bg-surface-alt text-xs font-medium text-ink-muted">
+                <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 px-3 py-2 bg-surface-alt text-xs font-medium text-ink-muted">
                   <span>Operação</span><span>Vincular à categoria</span>
                 </div>
                 {OPERACOES_PADRAO.filter((o) => o.secao === s.id).map((o) => {
                   const sugerida = !gravados[o.id] && !!valores[o.id] && valores[o.id] === categoriaSugerida(o, itens)?.id;
                   return (
-                    <div key={o.id} data-operacao={o.id} className="grid sm:grid-cols-[1fr_1fr] gap-1.5 sm:gap-3 sm:items-center px-3 py-2.5 border-t border-surface-border first:border-t-0">
+                    <div key={o.id} data-operacao={o.id} className="grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-1.5 sm:gap-3 sm:items-center px-3 py-2.5 border-t border-surface-border first:border-t-0">
                       <span className="text-sm text-ink flex items-center gap-1.5">
                         {o.rotulo}
                         {sugerida && <Sparkles className="w-3.5 h-3.5 text-acento" aria-label="Sugerida pelo plano padrão" data-sugerida />}

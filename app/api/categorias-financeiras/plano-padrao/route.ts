@@ -7,7 +7,7 @@ export async function POST() {
   const s = await sessaoPlano("criar");
   if ("resposta" in s) return s.resposta;
   const r = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`plano-categorias:${s.empresaId}`}))`;
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${`plano-categorias:${s.empresaId}`}))`;
     return criarPlanoPadrao(tx, s.empresaId);
   }, { timeout: 60_000 });
   return json(r);
