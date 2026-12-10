@@ -1225,6 +1225,7 @@ model Usuario {
   recebimentosReceber    ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
   estornosReceber        ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoEstorno")
   estornosPagar          PagamentoContaPagar[]       @relation("PagamentoContaPagarEstorno")
+  contasPagarAgendadas   ContaPagar[]                @relation("ContaPagarAgendadoPor")
   perdasReceber          ContaReceber[]              @relation("ContaReceberPerdaPor")
   pedidoCompraEventos    PedidoCompraEvento[]        @relation("PedidoCompraEventoAutor")
   pedidoCompraVinculos   PedidoCompraVinculo[]       @relation("PedidoCompraVinculoAutor")
@@ -1330,6 +1331,8 @@ model Usuario {
   conciliacaoAutomacoesCriadas ConciliacaoAutomacao[] @relation("ConciliacaoAutomacaoCriadaPor")
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
+  /// OS igual ao Field, parte 2: as atividades que este usuário arquivou
+  atividadesArquivadas AtividadeOs[] @relation("AtividadeArquivadaPor")
   @@map("usuarios")
   licitacoesResponsavel  Licitacao[]                 @relation("LicitacaoResponsavel")
   licitacaoDatasResponsavel LicitacaoData[]           @relation("LicitacaoDataResponsavel")
@@ -2975,6 +2978,11 @@ model AtividadeOs {
   /// Quando a atividade COMEÇOU (a 1ª gravação no app, pela hora do toque; reabrir recomeça). Mede a atividade
   /// esquecida em andamento (aviso ao técnico e ao gestor). Antes desta coluna: vazio — vale a hora agendada.
   iniciadaEm     DateTime?       @map("iniciada_em")
+  /// OS igual ao Field, parte 2: a atividade ARQUIVADA sai da lista da OS (o filtro "Arquivadas" mostra e desarquiva).
+  /// Só some da vista: o status, a execução e os relatórios não mudam. Vazio = na lista.
+  arquivadaEm    DateTime?       @map("arquivada_em")
+  arquivadaPorId String?         @map("arquivada_por_id")
+  arquivadaPor   Usuario?        @relation("AtividadeArquivadaPor", fields: [arquivadaPorId], references: [id], onDelete: SetNull)
   duracaoMin     Int?            @map("duracao_min")
   observacao     String?
   resumo         String?         @db.Text
@@ -5737,6 +5745,13 @@ model ContaPagar {
   /// fornecedor. As contas antigas ficam vazias; onde precisar de uma data, vale o vencimento.
   dataCompetencia    DateTime?        @map("data_competencia") @db.Date
   codigoReferencia   String?          @map("codigo_referencia") @db.VarChar(60)
+  /// Previsão de pagamento (P6): a data em que a empresa pretende pagar. Só guardada e mostrada (coluna Pagamento,
+  /// filtro, Editar); não mexe no vencimento, no status nem nos cards. Vazia = a tela mostra o vencimento
+  previsaoPagamento  DateTime?        @map("previsao_pagamento") @db.Date
+  /// Agendado (P7, pergunta 5): o pagamento já foi agendado no banco, mas ainda não saiu. Quando e quem marcou; a
+  /// situação mostra "Agendado" até a conta ser paga. Não mexe em saldo, status nem nos cards
+  agendadoEm         DateTime?        @map("agendado_em")
+  agendadoPorId      String?          @map("agendado_por_id")
   /// PARCELADO (P1): cada parcela é uma conta a pagar inteira. Todas apontam para a 1ª parcela (inclusive ela),
   /// que é o lançamento; o número e o total viram o "2/3" da lista. As duplicatas da nota de compra gravam o
   /// número e o total. Nulos nas contas antigas (prisma/sql/2027-05-20_nova_despesa.sql)
@@ -5764,6 +5779,7 @@ model ContaPagar {
   tecnico             Tecnico?                    @relation(fields: [tecnicoId], references: [id], onDelete: SetNull)
   projeto             Projeto?                    @relation("ContaPagarProjeto", fields: [projetoId], references: [id], onDelete: SetNull)
   contaBancaria       ContaBancaria?              @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
+  agendadoPor         Usuario?                    @relation("ContaPagarAgendadoPor", fields: [agendadoPorId], references: [id], onDelete: SetNull)
   /// O lançamento parcelado (a 1ª parcela) e as parcelas dele
   lancamento          ContaPagar?                 @relation("ParcelasDaDespesa", fields: [lancamentoId], references: [id], onDelete: Restrict)
   parcelas            ContaPagar[]                @relation("ParcelasDaDespesa")

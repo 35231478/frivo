@@ -15,14 +15,19 @@ import { CLIENTE, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { ObraDaOsInfo } from "@/components/projetos/obra-da-os";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
-import { formatarDataHora } from "@/lib/utils";
+import { formatarDataHora, LABELS_PRIORIDADE } from "@/lib/utils";
 import { formatarDiaCivil } from "@/lib/os/prazos";
 import { LinhaOrigem, LinhaPrazoDaOs, LinhaResponsavel } from "@/components/os/ficha/dados-ficha";
 import { quemAbriu } from "@/lib/os/quem-abriu";
 import type { CentralOs } from "@/lib/os/central";
 
-export function FichaOs({ os, central, onAtualizado }: {
+export function FichaOs({ os, central, onAtualizado, mais = false }: {
   os: any;
+  /**
+   * OS bem igual ao Field (parte 1): o que só o Frivo tem, dentro de "Mais informações" no fim da Geral. Sem o cliente
+   * e o local (estão em Dados do cliente) e sem a descrição (está em Dados da OS); as observações ficam.
+   */
+  mais?: boolean;
   central: Pick<CentralOs, "prazoOs">;
   /** O cadastro do cliente ou do local foi corrigido daqui: a tela acompanha */
   onAtualizado?: (parcial: any) => void;
@@ -33,13 +38,15 @@ export function FichaOs({ os, central, onAtualizado }: {
 
   return (
     <div className="space-y-5" data-ficha-os>
-      <Card as="section" data-cartao="informacoes">
-        <CardTitulo icone={User}>Ficha</CardTitulo>
+      <Card as="section" data-cartao="informacoes" className={mais ? "!p-0 !border-0 !shadow-none" : undefined}>
+        {!mais && <CardTitulo icone={User}>Ficha</CardTitulo>}
         <dl className="space-y-2 text-sm">
-          <Info rotulo="Cliente" acao={<EditarNoContexto id={os.cliente.id} rotulo="Editar o cadastro do cliente" edicao={CLIENTE.edicao()} />}>
+          {/* a prioridade saiu do topo (o Field não tem): fica aqui */}
+          {mais && os.prioridade && <Info rotulo="Prioridade"><span data-prioridade-os={os.prioridade}>{LABELS_PRIORIDADE[os.prioridade] ?? os.prioridade}</span></Info>}
+          {!mais && <Info rotulo="Cliente" acao={<EditarNoContexto id={os.cliente.id} rotulo="Editar o cadastro do cliente" edicao={CLIENTE.edicao()} />}>
             {os.cliente.nomeFantasia ?? os.cliente.nome}
-          </Info>
-          {os.unidade && (
+          </Info>}
+          {!mais && os.unidade && (
             <Info rotulo="Local" acao={<EditarNoContexto id={os.unidade.id} rotulo="Editar o cadastro do local"
               edicao={UNIDADE.edicao<{ id: string; nome: string; cidade?: string | null; estado?: string | null }>(os.cliente.id, (u) => onAtualizado?.({ unidade: { ...os.unidade, nome: u.nome, cidade: u.cidade ?? null, estado: u.estado ?? null } }))} />}>
               <span className="flex items-start gap-1 min-w-0"><MapPin className="w-3.5 h-3.5 mt-0.5 text-ink-subtle shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{os.unidade.nome}{os.unidade.cidade ? ` — ${os.unidade.cidade}/${os.unidade.estado}` : ""}</span></span>
@@ -73,6 +80,12 @@ export function FichaOs({ os, central, onAtualizado }: {
         </dl>
       </Card>
 
+      {mais ? os.observacoes && (
+        <div data-observacoes-ficha>
+          <h4 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-1">Observações</h4>
+          <p className="text-sm text-ink-muted whitespace-pre-wrap break-words">{os.observacoes}</p>
+        </div>
+      ) : (
       <Card as="section" data-cartao="descricao">
         <CardTitulo icone={FileText}>Descrição</CardTitulo>
         <p className="text-sm text-ink whitespace-pre-wrap break-words">{os.descricao}</p>
@@ -83,6 +96,7 @@ export function FichaOs({ os, central, onAtualizado }: {
           </>
         )}
       </Card>
+      )}
     </div>
   );
 }

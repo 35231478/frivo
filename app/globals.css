@@ -71,13 +71,16 @@
        curtos); a proporção dele chega com os cards, na parte 3, porque até lá a direita leva o atendimento inteiro.
      - Abaixo disso, uma coluna na ordem do Field: a ficha e depois o atendimento. */
   .os-central { container: os-central / inline-size; }
-  .os-colunas { display: flex; flex-direction: column; gap: 1.25rem; }
+  .os-colunas, .os-editar-atividade { display: flex; flex-direction: column; gap: 1.25rem; }
+  /* como no Field: a ficha larga à esquerda, as atividades numa coluna estreita (24rem) à direita */
   @container os-central (min-width: 56rem) {
     .os-colunas {
-      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      display: grid; grid-template-columns: minmax(0, 1fr) 24rem;
       grid-template-areas: "ficha atendimento"; align-items: start;
     }
     .os-col-atendimento { grid-area: atendimento; }
+    /* Editar atividade (parte 2): Informações gerais à esquerda, Atribuição de equipe à direita */
+    .os-editar-atividade { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1.25rem; align-items: start; }
     .os-col-ficha { grid-area: ficha; }
   }
 

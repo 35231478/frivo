@@ -1,8 +1,8 @@
 "use client";
 
 import { forwardRef, useMemo, useState, type ReactNode } from "react";
-import { ListChecks } from "lucide-react";
-import { OsAtividades } from "@/components/os/os-atividades";
+import { ATIVIDADES_MAX, OsAtividades } from "@/components/os/os-atividades";
+import { tituloAtividades } from "@/lib/os/ficha/geral-field";
 import { OsVisitas } from "@/components/os/os-visitas";
 import { useEnviosRelatorio } from "@/components/os/envio-relatorio-atividade";
 import { AtendimentoDaVisita, useAtendimentoDasVisitas } from "@/components/os/ficha/atendimento-visita";
@@ -33,7 +33,11 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
   onVerRelatorio: () => void;
   /** A confirmação do cliente, no fim do atendimento */
   rodape?: ReactNode;
-}>(function AtendimentoOs({ os, destacado, onMudou, onVerRelatorio, rodape }, ref) {
+  /** Abrir uma visita de fora (o "Decidir adicionais" da próxima ação): os cartões vêm fechados, como no Field */
+  abrirVisita?: { id: string; vez: number } | null;
+  /** Parte 2: o lápis do cartão abre a página "Editar atividade" */
+  onEditarAtividade?: (a: any) => void;
+}>(function AtendimentoOs({ os, destacado, onMudou, onVerRelatorio, rodape, abrirVisita, onEditarAtividade }, ref) {
   const resumo = resumoDoPainel(os.atividades ?? []);
   const { dados: envios, recarregar } = useEnviosRelatorio(os.id);
   const adicionais: AdicionalOs[] = os.servicosAdicionais ?? [];
@@ -53,23 +57,30 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
   };
   // "Ver na visita": abre a visita (se recolhida) e leva até o equipamento
   const [foco, setFoco] = useState<{ atividadeId: string; equipamentoId: string; vez: number } | null>(null);
-  const abrir = useMemo(() => (foco ? { id: foco.atividadeId, vez: foco.vez } : null), [foco]);
+  const abrir = useMemo(() => {
+    const deFora = abrirVisita ? { id: abrirVisita.id, vez: abrirVisita.vez * 2 + 1 } : null;
+    const daqui = foco ? { id: foco.atividadeId, vez: foco.vez * 2 } : null;
+    return daqui && (!deFora || foco!.vez >= abrirVisita!.vez) ? daqui : deFora;
+  }, [foco, abrirVisita]);
   const focoDa = useMemo(() => (id: string) => (foco?.atividadeId === id ? { equipamentoId: foco.equipamentoId, vez: foco.vez } : null), [foco]);
   return (
     <section
       ref={ref} data-painel-atividades data-atendimento-os data-destacado={destacado ? "" : undefined} aria-labelledby="titulo-atendimento-os" tabIndex={-1}
-      className={cn("bg-white rounded-card border shadow-card scroll-mt-4 transition-shadow outline-none",
+      className={cn("bg-surface-page rounded-card border shadow-card scroll-mt-4 transition-shadow outline-none",
         destacado ? "border-acento ring-4 ring-acento/15" : "border-surface-border")}
     >
       <OsAtividades
         key={(os.atividades ?? []).map((a: any) => `${a.id}:${a.planoVisitasId ?? ""}:${a.dataAgendada ?? ""}`).join("|")}
         osId={os.id} atividades={os.atividades ?? []} clienteId={os.cliente?.id} unidadeId={os.unidadeId} onMudou={onMudou}
         novaNoTopo
+        field
+        onCompartilhar={() => onVerRelatorio()}
+        onEditarAtividade={onEditarAtividade}
         cabecalho={(botaoNova) => (
           <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-3 border-b border-surface-linha">
             <div className="min-w-0">
-              <h2 id="titulo-atendimento-os" className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted uppercase tracking-wider">
-                <ListChecks className="w-3.5 h-3.5 text-ink-subtle shrink-0" aria-hidden /> Atendimento
+              <h2 id="titulo-atendimento-os" className="text-base font-semibold text-ink" data-titulo-atividades>
+                {tituloAtividades(atividades.length, ATIVIDADES_MAX)}
               </h2>
               <p className="text-xs font-medium text-ink-muted mt-0.5 truncate" data-resumo-painel>{resumo.texto}</p>
             </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Ban, CalendarClock, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Download, Landmark, Layers, Loader2, Undo2, XCircle } from "lucide-react";
+import { Ban, CalendarCheck, CalendarClock, CalendarX, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Download, Landmark, Layers, Loader2, Undo2, XCircle } from "lucide-react";
 import { cn, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
 import { Modal } from "@/components/ui/modal";
@@ -15,15 +15,16 @@ import { InputData } from "@/components/ui/input-data";
 import { Dica } from "@/components/ui/dica";
 import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
 import {
-  ACOES_DA_LISTA, ROTULO_CAMPO_DATA, motivoPedidoInvalido, resumoPagar, resumoReceber, rotuloLote,
+  ACOES_DA_LISTA, CAMPOS_DA_LISTA, motivoPedidoInvalido, resumoPagar, resumoReceber, rotuloCampoData, rotuloLote,
   type AcaoLote, type CampoData, type ContaPagarLote, type ContaReceberLote, type ParamsVencimento, type TipoLista,
 } from "@/lib/financeiro/acoes-lote";
 
 /**
  * "Ações em lote" das listas financeiras (padrão do Conta Azul): com linhas marcadas, um menu com as ações da lista
  * (ACOES_DA_LISTA). No receber (PR 7), as do Conta Azul, na ordem e com os nomes dele: Download de cobrança, Definir como
- * recebido, Definir como em aberto, Alterar vencimento ou previsão, Alterar valor, Alterar conta e Cancelar. No pagar,
- * as três de antes (dar como pago, editar vencimento, cancelar), até ele ser feito pelo Conta Azul.
+ * recebido, Definir como em aberto, Alterar vencimento ou previsão, Alterar valor, Alterar conta e Cancelar. No pagar
+ * (P7), as do Conta Azul: Definir como pago, Definir como em aberto, Marcar e Desmarcar como agendado, Alterar
+ * vencimento e/ou previsão, Alterar valor, Alterar conta e Cancelar.
  * Cada uma abre um modal com o formulário e o RESUMO antes de confirmar ("X serão baixadas (R$ …), Y ignoradas: 1 já
  * recebida…"), calculado com as mesmas regras do servidor (lib/financeiro/acoes-lote). O servidor processa só as
  * elegíveis, numa transação, e devolve o que fez e o que ignorou.
@@ -33,10 +34,15 @@ type Lista =
   | { tipo: "pagar"; contas: (ContaPagarLote & { id: string; numero: string })[] };
 
 const ICONE: Record<AcaoLote, React.ComponentType<{ className?: string }>> = {
-  cobranca: Download, baixar: CheckCircle2, emAberto: Undo2, vencimento: CalendarClock, valor: CircleDollarSign, conta: Landmark, cancelar: Ban,
+  cobranca: Download, baixar: CheckCircle2, emAberto: Undo2, agendar: CalendarCheck, desagendar: CalendarX, vencimento: CalendarClock, valor: CircleDollarSign, conta: Landmark, cancelar: Ban,
 };
 // FIN-01: nas duas listas o objeto é "conta" (a receber ou a pagar)
 const unidade = (_tipo: TipoLista, n: number) => (n === 1 ? "conta" : "contas");
+/** Texto da ⓘ do Valor em lote, por lista. */
+const DICA_VALOR_LOTE: Record<TipoLista, string> = {
+  receber: "Só entra a conta em aberto, sem recebimento, sem boleto emitido e sem nota fiscal, como no Editar. Com rateio, as categorias acompanham o valor novo, na proporção.",
+  pagar: "Só entra a conta em aberto e sem pagamento. Na que se repete, muda só ela. Com rateio, as categorias acompanham o valor novo, na proporção.",
+};
 
 export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = null }: {
   lista: Lista; onConcluido: () => void;
@@ -110,22 +116,24 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
   const [motivo, setMotivo] = useState("");
   const [valor, setValor] = useState<number | null>(null);
   const [erro, setErro] = useState("");
-  // Erro de validação no receber: no campo (some quando a pessoa corrige); no pagar, como sempre, em cima
+  // Erro de validação no campo (some quando a pessoa corrige)
   const [tentou, setTentou] = useState(false);
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const idModo = useId();
 
-  const previsao = tipo === "receber" && campo === "previsao";
+  // O campo de data que muda: o vencimento (padrão), a previsão ou, no pagar, os dois
+  const comCampo = campo !== "vencimento" && CAMPOS_DA_LISTA[tipo].includes(campo);
+  const previsao = comCampo && campo === "previsao";
   const vencimento: ParamsVencimento = modo === "data"
-    ? { modo: "data", data: novaData, ...(previsao && { campo }) }
-    : { modo: "dias", dias: Number(dias), ...(previsao && { campo }) };
+    ? { modo: "data", data: novaData, ...(comCampo && { campo }) }
+    : { modo: "dias", dias: Number(dias), ...(comCampo && { campo }) };
   const extra = { valor };
   const pedido = { data, vencimento: acao === "vencimento" ? vencimento : null, motivo, valor, contaBancariaId: contaBancariaId || null };
-  const invalido = motivoPedidoInvalido(acao, pedido);
-  const erroCampo = tipo === "receber" && tentou ? invalido ?? undefined : undefined;
+  const invalido = motivoPedidoInvalido(acao, pedido, tipo);
+  const erroCampo = tentou ? invalido ?? undefined : undefined;
   // O resumo segue as mesmas regras do servidor; recalcula com o que muda a regra (modo, campo, conta, valor)
   const resumo = useMemo(
-    () => (lista.tipo === "receber" ? resumoReceber(acao, lista.contas, vencimento, contaBancariaId || null, extra) : resumoPagar(acao, lista.contas, vencimento, contaBancariaId || null)),
+    () => (lista.tipo === "receber" ? resumoReceber(acao, lista.contas, vencimento, contaBancariaId || null, extra) : resumoPagar(acao, lista.contas, vencimento, contaBancariaId || null, extra)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lista, acao, modo, campo, dias, novaData, contaBancariaId, valor],
   );
@@ -133,10 +141,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
   const verbo = (k: number) => (k === 1 ? rot.feito[0] : rot.feito[1]);
 
   async function confirmar() {
-    if (invalido) {
-      if (tipo === "receber") setTentou(true); else setErro(invalido);
-      return;
-    }
+    if (invalido) { setTentou(true); return; }
     setErro(""); setEtapa("enviando");
     try {
       const ids = lista.contas.map((c) => c.id);
@@ -203,7 +208,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
     );
   }
 
-  const nomeData = previsao ? "Nova previsão de recebimento" : "Nova data de vencimento";
+  const nomeData = previsao ? `Nova ${rotuloCampoData(tipo, "previsao").toLowerCase()}` : campo === "ambos" && comCampo ? "Nova data" : "Nova data de vencimento";
   return (
     <div className="space-y-4" data-form-lote={acao}>
       {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-lote>{erro}</div>}
@@ -238,38 +243,60 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
 
       {acao === "emAberto" && (
         <>
-          <p className="text-sm text-ink-muted">
-            Desfaz os recebimentos de cada conta: o valor volta a faltar.{" "}
-            <Dica rotulo="Definir como em aberto" texto="Cada recebimento é estornado como no “Estornar recebimento” da conta: fica no histórico, riscado, com o motivo. O pago pelo boleto no banco não se desfaz aqui." />
-          </p>
+          {tipo === "receber" ? (
+            <p className="text-sm text-ink-muted">
+              Desfaz os recebimentos de cada conta: o valor volta a faltar.{" "}
+              <Dica rotulo="Definir como em aberto" texto="Cada recebimento é estornado como no “Estornar recebimento” da conta: fica no histórico, riscado, com o motivo. O pago pelo boleto no banco não se desfaz aqui." />
+            </p>
+          ) : (
+            <p className="text-sm text-ink-muted">
+              Desfaz os pagamentos de cada conta: o valor volta a faltar.{" "}
+              <Dica rotulo="Definir como em aberto" texto="Cada pagamento é estornado como no “Estornar pagamento” da conta: fica no histórico, riscado, com o motivo." />
+            </p>
+          )}
           <FormField label="Motivo" required error={erroCampo}>
             <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} placeholder="Ex.: baixa lançada na conta errada" aria-label="Motivo" data-motivo-lote />
           </FormField>
         </>
       )}
 
+      {acao === "agendar" && (
+        <p className="text-sm text-ink-muted">
+          A situação mostra <strong className="text-ink">Agendado</strong> até o pagamento.{" "}
+          <Dica rotulo="Marcar como agendado" texto="Para o pagamento já agendado no banco. Guarda quando e quem marcou. Não mexe no saldo nem nos cards; pagas e canceladas ficam de fora." />
+        </p>
+      )}
+      {acao === "desagendar" && (
+        <p className="text-sm text-ink-muted">Tira a marca de agendado. A situação volta a seguir o vencimento.</p>
+      )}
+
       {acao === "vencimento" && (
         <>
-          {/* Receber (PR 7): uma janela só para o vencimento e a previsão de recebimento */}
-          {tipo === "receber" && (
-            <div className="flex flex-wrap gap-x-4 gap-y-2" role="radiogroup" aria-label="O que muda" data-campo-data>
-              {(["vencimento", "previsao"] as const).map((c) => (
-                <label key={c} className="inline-flex items-center gap-2 text-sm text-ink">
-                  <input type="radio" name="campo-data" checked={campo === c} onChange={() => setCampo(c)} className="accent-acento" data-campo-venc={c} />
-                  {ROTULO_CAMPO_DATA[c]}
-                </label>
-              ))}
-            </div>
-          )}
-          {previsao ? (
+          {/* Uma janela só para o vencimento e a previsão (no pagar, também os dois juntos) */}
+          <div className="flex flex-wrap gap-x-4 gap-y-2" role="radiogroup" aria-label="O que muda" data-campo-data>
+            {CAMPOS_DA_LISTA[tipo].map((c) => (
+              <label key={c} className="inline-flex items-center gap-2 text-sm text-ink">
+                <input type="radio" name="campo-data" checked={campo === c} onChange={() => setCampo(c)} className="accent-acento" data-campo-venc={c} />
+                {rotuloCampoData(tipo, c)}
+              </label>
+            ))}
+          </div>
+          {previsao && tipo === "receber" ? (
             <p className="text-sm text-ink-muted">
               Muda só a previsão: o vencimento, a situação e o boleto ficam.{" "}
               <Dica rotulo="Previsão de recebimento" texto="A data em que o cliente disse que paga. Recebidas e canceladas ficam como estão." />
             </p>
+          ) : previsao ? (
+            <p className="text-sm text-ink-muted">
+              Muda só a previsão: o vencimento e a situação ficam.{" "}
+              <Dica rotulo="Previsão de pagamento" texto="A data em que a empresa pretende pagar. Pagas e canceladas ficam como estão." />
+            </p>
           ) : (
             <p className="text-sm text-ink-muted">
               Pagas e canceladas ficam como estão.{" "}
-              <Dica rotulo="Vencimento em lote" texto="Com boleto emitido, cancele o boleto antes de mudar o vencimento." />
+              <Dica rotulo="Vencimento em lote" texto={tipo === "receber"
+                ? "Com boleto emitido, cancele o boleto antes de mudar o vencimento."
+                : "Nos dois, a previsão vazia só ganha data com a data única; empurrando dias, ela fica vazia."} />
             </p>
           )}
           {/* O rádio e o texto num <label>; o campo da data fica fora dele (label dentro de label não vale) */}
@@ -286,7 +313,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
             <div className="flex items-start gap-2 text-sm text-ink">
               <input type="radio" id={`${idModo}-dias`} name="modo-venc" checked={modo === "dias"} onChange={() => setModo("dias")} className="mt-1 accent-acento" data-modo-venc="dias" />
               <div className="flex-1 min-w-0 space-y-1.5">
-                <label htmlFor={`${idModo}-dias`} className="block font-medium">{previsao ? "Empurrar a partir da previsão de cada uma" : "Empurrar a partir do vencimento de cada uma"}</label>
+                <label htmlFor={`${idModo}-dias`} className="block font-medium">{previsao ? "Empurrar a partir da previsão de cada uma" : campo === "ambos" && comCampo ? "Empurrar cada data da própria conta" : "Empurrar a partir do vencimento de cada uma"}</label>
                 {modo === "dias" && (
                   <FormField label="Dias" rotuloOculto error={erroCampo}>
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -304,7 +331,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
         <>
           <p className="text-sm text-ink-muted">
             O mesmo valor para todas as marcadas.{" "}
-            <Dica rotulo="Valor em lote" texto="Só entra a conta em aberto, sem recebimento, sem boleto emitido e sem nota fiscal, como no Editar. Com rateio, as categorias acompanham o valor novo, na proporção." />
+            <Dica rotulo="Valor em lote" texto={DICA_VALOR_LOTE[tipo]} />
           </p>
           <FormField label="Novo valor" required error={erroCampo}>
             <InputDinheiro valor={valor} onChange={setValor} aria-label="Novo valor" data-valor-lote />
@@ -315,10 +342,12 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
       {acao === "conta" && (
         <>
           <p className="text-sm text-ink-muted">
-            A mesma conta de recebimento para todas as marcadas.{" "}
-            <Dica rotulo="Conta em lote" texto="Onde o dinheiro entra. Os recebimentos já lançados ficam na conta em que entraram." />
+            A mesma conta de {tipo === "receber" ? "recebimento" : "pagamento"} para todas as marcadas.{" "}
+            <Dica rotulo="Conta em lote" texto={tipo === "receber"
+              ? "Onde o dinheiro entra. Os recebimentos já lançados ficam na conta em que entraram."
+              : "De onde o dinheiro sai. Os pagamentos já lançados ficam na conta de onde saíram."} />
           </p>
-          <CampoContaBancaria lado="receber" valor={contaBancariaId} onChange={setContaBancariaId} erro={erroCampo} />
+          <CampoContaBancaria lado={tipo} valor={contaBancariaId} onChange={setContaBancariaId} erro={erroCampo} />
         </>
       )}
 

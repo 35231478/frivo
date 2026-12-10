@@ -3,9 +3,10 @@ import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { whereListaPagar } from "@/lib/listas/filtros";
+import { extrasDoFiltroPagar } from "@/lib/financeiro/lista-pagar-server";
 import { lerPeriodo } from "@/lib/periodo";
 import { paramsDe } from "@/lib/listagem";
-import { statusVisualPagar } from "@/lib/financeiro-status";
+import { situacaoPagar } from "@/lib/financeiro-status";
 import { categoriaDaConta } from "@/lib/financeiro/categoria";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { formatarData } from "@/lib/utils";
@@ -27,7 +28,8 @@ export async function GET(req: NextRequest) {
 
   const sp = paramsDe(new URL(req.url).searchParams) as Record<string, string | undefined>;
   const agora = new Date();
-  const where = whereListaPagar(empresaId, sp, lerPeriodo(sp, agora, { permitirTodos: true }), agora) as object;
+  // P6: a origem "Despesa de veículo" busca antes os ids das contas (o documento do veículo não tem FK na conta)
+  const where = whereListaPagar(empresaId, sp, lerPeriodo(sp, agora, { permitirTodos: true }), agora, await extrasDoFiltroPagar(empresaId, sp)) as object;
 
   const [contas, categorias] = await Promise.all([
     prisma.contaPagar.findMany({
@@ -55,7 +57,7 @@ export async function GET(req: NextRequest) {
       c.centroCusto?.nome ?? "",
       c.dataVencimento ? formatarData(c.dataVencimento) : "",
       reais(c.valorTotal),
-      statusVisualPagar(c.status, c.dataVencimento).label,
+      situacaoPagar(c.status, c.dataVencimento, c.agendadoEm).label,
       reais(c.valorPago),
       c.status === "CANCELADO" ? "0" : reais(c.saldoRestante),
     ]);

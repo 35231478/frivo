@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Acao } from "@/lib/permissoes";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
-import { ACOES_DA_LISTA, ACOES_LOTE, CAMPOS_DATA, MAX_DIAS, MAX_LOTE, MAX_VALOR, motivoPedidoInvalido, type TipoLista } from "@/lib/financeiro/acoes-lote";
+import { ACOES_DA_LISTA, ACOES_LOTE, CAMPOS_DA_LISTA, CAMPOS_DATA, MAX_DIAS, MAX_LOTE, MAX_VALOR, motivoPedidoInvalido, type TipoLista } from "@/lib/financeiro/acoes-lote";
 import { executarLotePagar, executarLoteReceber, type PedidoLote, type ResultadoLote } from "@/lib/financeiro/lote-server";
 
 /**
@@ -11,8 +11,8 @@ import { executarLotePagar, executarLoteReceber, type PedidoLote, type Resultado
  * da ação individual de cada lista, o pedido validado uma vez (nada toca o banco se o formulário
  * estiver errado) e a execução numa transação só. Devolve o que foi feito e o que foi ignorado com o
  * motivo; se a transação cair, nada foi feito e a resposta diz isso.
- * Cada lista aceita só as ações dela (ACOES_DA_LISTA): as novas do receber (PR 7) não entram no pagar. O "Download de
- * cobrança" tem rota própria (devolve o PDF): /api/contas-receber/lote/cobranca.
+ * Cada lista aceita só as ações dela (ACOES_DA_LISTA): o "agendado" só no pagar (P7), o "Download de cobrança" só no
+ * receber, com rota própria (devolve o PDF): /api/contas-receber/lote/cobranca.
  */
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida");
 const schema = z.object({
@@ -27,7 +27,7 @@ const schema = z.object({
     z.object({ modo: z.literal("dias"), dias: z.number().int().min(-MAX_DIAS).max(MAX_DIAS), campo: z.enum(CAMPOS_DATA).optional() }),
   ]).optional().nullable(),
   motivo: z.string().trim().max(500).optional().nullable(),
-  /** Alterar valor (receber) */
+  /** Alterar valor */
   valor: z.number().positive().max(MAX_VALOR).optional().nullable(),
 }).strict();
 
@@ -42,10 +42,10 @@ export async function rotaLote(req: NextRequest, tipo: TipoLista) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Requisição inválida", detalhes: parsed.error.flatten() }, { status: 400 });
   const d = parsed.data;
-  // A ação que a lista não tem (as novas do receber, no pagar) e a previsão fora do receber: pedido inválido
+  // A ação que a lista não tem e o campo de data que ela não tem ("os dois" só no pagar): pedido inválido
   if (d.acao === "cobranca" || !ACOES_DA_LISTA[tipo].includes(d.acao)) return NextResponse.json({ erro: "Ação inválida para esta lista." }, { status: 400 });
-  if (tipo === "pagar" && d.vencimento?.campo === "previsao") return NextResponse.json({ erro: "Ação inválida para esta lista." }, { status: 400 });
-  const invalido = motivoPedidoInvalido(d.acao, d);
+  if (d.vencimento?.campo && !CAMPOS_DA_LISTA[tipo].includes(d.vencimento.campo)) return NextResponse.json({ erro: "Ação inválida para esta lista." }, { status: 400 });
+  const invalido = motivoPedidoInvalido(d.acao, d, tipo);
   if (invalido) return NextResponse.json({ erro: invalido }, { status: 400 });
 
   // Conta bancária: precisa ser da empresa e ativa. No pagar, sem escolha = a conta de pagamento de cada conta.

@@ -29,7 +29,7 @@ let caixa: HTMLDivElement;
 let respostas: Record<string, { status: number; corpo: unknown }>;
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
 
-// Desde o P0 a conta a pagar tem conta de pagamento: vem marcada no "Registrar pagamento"
+// Desde o P0 a conta a pagar tem conta de pagamento: vem marcada no "Informar pagamento"
 const CONTA = { id: "cp1", numero: "CP-2026-0118", fornecedor: "Clima Peças", valorTotal: 1000, valorPago: 0, saldoRestante: 1000, status: "PENDENTE", contaBancariaId: "cb1" };
 const QUITADA = { ...CONTA, valorPago: 1000, saldoRestante: 0, status: "PAGO_TOTAL" };
 const SO_VE = montarPermissoes({ financeiro: ["visualizar"] });
@@ -69,7 +69,7 @@ const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelect
 const clicar = async (el: Element | null) => { expect(el).not.toBeNull(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 const txt = (el: Element | null) => (el?.textContent ?? "").replace(/ | /g, " ").replace(/\s+/g, " ").trim();
 const semNbsp = (t: string) => t.replace(/ | /g, " ");
-// Com o modal aberto, o botão é o do modal (no detalhe, "Registrar pagamento" também é o botão ao lado do ⋮)
+// Com o modal aberto, o botão é o do modal (no detalhe, "Informar pagamento" também é o botão ao lado do ⋮)
 const botao = (texto: string) => [...(document.querySelector("[role='dialog']") ?? document).querySelectorAll("button")].find((b) => txt(b).includes(texto))!;
 // FIN-34: no detalhe, o que não é pagar fica no ⋮ ("Mais ações"); abre e devolve o item
 const naFicha = async (id: string) => {
@@ -95,7 +95,7 @@ describe("D11: pagamento acima do saldo", () => {
     await digitar($<HTMLInputElement>('[role="dialog"] input[type="number"]')!, "400");
     expect($("[data-juros-multa]")).toBeNull();
     respostas["POST /api/contas-pagar/cp1/pagamentos"] = { status: 201, corpo: {} };
-    await clicar(botao("Registrar pagamento"));
+    await clicar(botao("Informar pagamento"));
     expect(POSTS().at(-1)!.corpo).toMatchObject({ valor: 400, jurosMulta: null });
     expect(semNbsp(avisos.lista.at(-1)![0])).toBe("Pagamento de R$ 400,00 registrado. Saldo de R$ 600,00.");
   });
@@ -108,7 +108,7 @@ describe("D11: pagamento acima do saldo", () => {
     expect(txt(caixaJuros)).toContain("Juros ou multa");
     expect(txt($("[data-valor-juros]"))).toBe("R$ 50,00");
     expect(txt($("[data-total-novo]"))).toBe("Total da conta: R$ 1.000,00 passa a R$ 1.050,00.");
-    await clicar(botao("Registrar pagamento"));
+    await clicar(botao("Informar pagamento"));
     expect(POSTS()).toEqual([]);
     expect(txt($("[role='dialog']"))).toContain("Confirme a diferença como juros ou multa.");
   });
@@ -124,7 +124,7 @@ describe("D11: pagamento acima do saldo", () => {
     expect(txt($("[data-valor-juros]"))).toBe("R$ 80,50");
     await clicar($("[data-confirmar-juros]"));
     respostas["POST /api/contas-pagar/cp1/pagamentos"] = { status: 201, corpo: {} };
-    await clicar(botao("Registrar pagamento"));
+    await clicar(botao("Informar pagamento"));
     expect(POSTS().at(-1)!.corpo).toMatchObject({ valor: 1080.5, jurosMulta: 80.5 });
     expect(semNbsp(avisos.lista.at(-1)![0])).toBe("Pagamento de R$ 1.080,50 registrado, com R$ 80,50 de juros ou multa. Conta quitada.");
     expect(nav.refresh).toHaveBeenCalled();
@@ -135,7 +135,7 @@ describe("D11: pagamento acima do saldo", () => {
     await digitar($<HTMLInputElement>('[role="dialog"] input[type="number"]')!, "1050");
     await clicar($("[data-confirmar-juros]"));
     respostas["POST /api/contas-pagar/cp1/pagamentos"] = { status: 409, corpo: { erro: "O saldo da conta mudou. Confira o valor e tente de novo." } };
-    await clicar(botao("Registrar pagamento"));
+    await clicar(botao("Informar pagamento"));
     expect(txt($("[role='dialog']"))).toContain("O saldo da conta mudou.");
     expect(avisos.lista).toEqual([]);
     expect(nav.refresh).not.toHaveBeenCalled();
@@ -166,7 +166,7 @@ describe("D10: quem vê o estorno", () => {
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await montar(permissoesTotais(), { conta: { ...CONTA, valorPago: 400, saldoRestante: 600, status: "PAGO_PARCIAL" }, menu: true });
     await clicar($("button[aria-label^='Ações']"));
-    expect(itensDoMenu()).toEqual(["detalhes", "pagar", "historico", "estornar", "editar", "tornar-recorrente", "cancelar"]);
+    expect(itensDoMenu()).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "estornar", "tornar-recorrente", "cancelar"]);
   });
 });
 

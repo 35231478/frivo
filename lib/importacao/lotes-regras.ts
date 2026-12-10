@@ -34,6 +34,11 @@ export interface CadastroDoLote {
    * marca o registro como "alterado depois desta importação" e ele fica.
    */
   ignorar?: string[];
+  /**
+   * Conta lançada não se apaga (Contas a receber): o desfazer EXCLUI como o Excluir da linha (some da lista e dos
+   * totais; o registro e o histórico ficam), em vez de apagar o registro.
+   */
+  exclusaoLogica?: boolean;
 }
 
 export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
@@ -51,6 +56,13 @@ export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
   // Leva 6. Contrato: pela tela, "excluir" encerra (Contratos › Editar); aqui só sai o que o lote criou e ninguém usou
   contratos: { delegate: "contrato", model: "Contrato", singular: "contrato", plural: "contratos", ordem: 1, permissao: [["contratos", "editar"]], modulo: "contratos", falta: "editar contratos", ignorar: ["unidades", "historicoStatus"] },
   pmocs: { delegate: "pmoc", model: "Pmoc", singular: "plano PMOC", plural: "planos PMOC", ordem: 1, permissao: [["pmoc", "excluir"]], modulo: "pmoc", falta: "excluir planos PMOC", ignorar: ["equipamentos", "historico"] },
+  // Contas a receber, PR 9: a receita importada sai como no Excluir da linha (a mesma permissão de lançar e excluir
+  // conta a receber). A linha do tempo é da própria importação; os recebimentos são conferidos à parte (o da
+  // importação não conta como movimento; qualquer outro, sim — lib/importacao/receitas)
+  receitas: {
+    delegate: "contaReceber", model: "ContaReceber", singular: "receita", plural: "receitas", ordem: 1, permissao: [["financeiro", "contasReceber"]],
+    modulo: "financeiro", falta: "lançar contas a receber", ignorar: ["eventos", "recebimentos"], exclusaoLogica: true,
+  },
 };
 
 /** Tolerância entre o fim da gravação e o registro do lote (o lote é criado logo depois de gravar tudo) */
@@ -127,6 +139,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   transferencias: "carregados no veículo",
   // Fotos do veículo pelo app: o veículo (e o colaborador) com pedido de fotos não é apagado pelo desfazer
   pedidosFotos: "pedidos de fotos do veículo", pedidosFotosVeiculo: "pedidos de fotos do veículo",
+  // Contas a receber, PR 9: a receita importada que foi parcelada, renegociada, rateada ou recebeu outro recebimento
+  parcelas: "parcelas", renegociadas: "contas renegociadas nesta", rateios: "rateio", recebimentos: "recebimentos", eventos: "linha do tempo",
 };
 
 export const nomeVinculo = (campo: string) =>
