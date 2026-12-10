@@ -148,11 +148,6 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                 )}
                 {atualizadoEm && <span className="hidden sm:inline text-xs text-ink-muted" data-atualizado-em>Atualizado em {atualizadoEm}</span>}
               </div>
-              <p className="text-sm text-ink mt-1 flex items-center gap-1.5 flex-wrap">
-                <Building2 className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden="true" />
-                <span className="font-semibold" data-cliente-os>{cliente}</span>
-                {local && <span className="text-ink-muted">· {local}</span>}
-              </p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0" data-acoes-topo>
@@ -206,8 +201,14 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
             )}
           </div>
         </div>
+        {/* Linha 2: o cliente e o local, na largura toda (no celular os botões da linha 1 não apertam) */}
+        <p className="text-sm text-ink mt-1 sm:pl-10 flex items-center gap-1.5 flex-wrap">
+          <Building2 className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden="true" />
+          <span className="font-semibold" data-cliente-os>{cliente}</span>
+          {local && <span className="text-ink-muted">· {local}</span>}
+        </p>
 
-        {/* Linha 2: a situação numa frase e a trilha mínima; à direita, a próxima ação e o "Também falta" */}
+        {/* Linha 3: a situação numa frase e a trilha mínima; à direita, a próxima ação e o "Também falta" */}
         <div className="mt-3 sm:pl-10 flex items-start justify-between gap-x-4 gap-y-3 flex-wrap">
           <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap min-w-0">
             <p className="flex items-center gap-2 flex-wrap text-[15px] text-ink" data-frase-situacao data-status-os={status.exibido} data-tom={situacao.tom}
