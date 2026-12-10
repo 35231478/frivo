@@ -342,7 +342,8 @@ abaixo do outro; o passo feito fecha, mostra o que foi escolhido e "Editar". Sal
 2. **Preencha os dados**, conforme o tipo (prints de 10/12):
    - **Conta corrente**: Banco\*, Agência (sem dígito)\*, Conta (com dígito)\*, Nome da conta\*, Modalidade da
      conta\* (Conta empresarial PJ, Conta pessoal PF) e "Use esta conta como padrão ao criar receitas e despesas".
-   - **Conta Caixinha**: só "Nome da conta caixinha"\*. É o tipo da conta "Dinheiro Espécie" da lista do Conta Azul.
+   - **Conta Caixinha**: só "Nome da conta caixinha"\*. Provavelmente é o tipo da conta "Dinheiro Espécie", que
+     aparece como "Dinheiro" na lista do Conta Azul (o cadastro dela não foi aberto; não confirmado).
    - **Cartão de crédito**: Nome do cartão\*, Últimos 4 números do cartão\*, Bandeira do cartão\*, Emissor do
      cartão\*, Conta padrão para pagamento\* (uma conta da empresa, com busca), Dia do fechamento\* e Dia do
      vencimento\*. São campos novos no banco (SQL só aditivo, em arquivo separado); a tela de faturas continua

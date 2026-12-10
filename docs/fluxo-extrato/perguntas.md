@@ -34,7 +34,8 @@ Só para consulta, como os outros: não entram no repositório.
 aberto e os ⓘ, Nova transferência até o fim, Importar ▾, fluxo diário (Exportar ▾ e uma conta no filtro), fluxo
 mensal (grupo aberto e as últimas linhas), Visão de competência (Mais filtros, Ações ▾ e Editar em lote), Ações da
 conta ▾, Configurar conciliação e a aba Movimentações. Depois, o cadastro de conta: o passo 2 de Conta Caixinha
-e de Cartão de crédito e o passo 3, "Informe o saldo" (a conta "Dinheiro Espécie" é do tipo Caixinha).
+e de Cartão de crédito e o passo 3, "Informe o saldo" (a conta "Dinheiro Espécie" da lista,
+com o tipo "Dinheiro", provavelmente é uma Caixinha: o cadastro dela não foi aberto).
 
 **Ainda faltam** (cada um só é preciso no PR da sua parte):
 
