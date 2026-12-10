@@ -4037,11 +4037,19 @@ model ColaboradorPagamentoEvento {
 /// A FOTO DO CUPOM (1-1), em tabela separada de propósito: a lista lê só a despesa e nunca arrasta a imagem.
 model DespesaCampoFoto {
   despesaId String @id @map("despesa_id")
-  /// data URL (image/jpeg;base64), comprimida no aparelho
+  /// data URL (image/jpeg;base64), comprimida no aparelho. Com `chaveArquivo`, fica VAZIO ('')
   conteudo  String @db.Text
+  /// Fotos fora do banco (b): a foto no armazenamento de arquivos (privado), no mesmo padrão de os_anexos. Com chave,
+  /// `conteudo` fica vazio; sem chave, a foto continua em `conteudo`
+  chaveArquivo    String?  @map("chave_arquivo")
+  /// sha256 (hex) da foto gravada no armazenamento — conferido ao gravar; diz se a foto da correção é a mesma
+  sha256          String?
+  /// O armazenamento falhou (ou estava desligado) e a foto ficou no banco: migrar depois
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
 
   despesa DespesaCampo @relation(fields: [despesaId], references: [id], onDelete: Cascade)
 
+  @@index([chaveArquivo])
   @@map("despesas_campo_fotos")
 }
 

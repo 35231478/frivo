@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { fotoDaDespesa, soEscritorio } from "@/lib/execucao/despesas";
-import { respostaAnexo } from "@/lib/anexos-server";
+import { respostaDoArquivo } from "@/lib/arquivos/servidor";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -14,5 +14,6 @@ export async function GET(_: NextRequest, { params }: Params) {
   const { id } = await params;
   const foto = await fotoDaDespesa(guard.session.user.empresaId, id);
   if (!foto) return NextResponse.json({ erro: "Foto não encontrada." }, { status: 404 });
-  return respostaAnexo({ nome: "cupom.jpg", conteudo: foto }, true);
+  // Fotos fora do banco (b): do banco ou do armazenamento (só chave da empresa). Sem cache fixo: a correção troca a foto
+  return respostaDoArquivo(guard.session.user.empresaId, { nome: "cupom.jpg", ...foto }, true);
 }
