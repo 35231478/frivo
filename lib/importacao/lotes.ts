@@ -13,6 +13,8 @@ import {
 } from "@/lib/importacao/lotes-regras";
 import { ENTIDADE_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
 import { desfazerLoteFotos, previaDesfazerFotos } from "@/lib/importacao/fotos-equipamentos-server";
+import { motivosDaReceitaImportada, NOTA_DESFAZER_RECEITAS } from "@/lib/importacao/receitas";
+import { excluirReceitaImportada, recebimentoDaImportacao } from "@/lib/importacao/receitas-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 type Delegate = {
@@ -53,9 +55,18 @@ async function motivosDeUso(db: Db, entidade: string, ids: string[], empresaId: 
     return ent ? [...apagando].filter((k) => k.startsWith(`${ent}:`)).map((k) => k.slice(ent.length + 1)) : [];
   };
   const listas = relacoes.filter((r) => r.lista);
-  const select: Record<string, unknown> = { id: true, ...(temAtualizadoEm && { atualizadoEm: true }), ...(entidade === "unidades" && { principal: true, clienteId: true }) };
-  if (listas.length)
-    select._count = { select: Object.fromEntries(listas.map((r) => { const ex = excluidos(r.tipo); return [r.campo, ex.length ? { where: { id: { notIn: ex } } } : true]; })) };
+  // Receita importada (Contas a receber, PR 9): o que mora na própria conta (boleto, perda, renegociação, situação) e
+  // os recebimentos que NÃO foram o da importação
+  const receita = entidade === "receitas";
+  const select: Record<string, unknown> = {
+    id: true, ...(temAtualizadoEm && { atualizadoEm: true }), ...(entidade === "unidades" && { principal: true, clienteId: true }),
+    ...(receita && { status: true, boletoId: true, boletoStatus: true, perdaEm: true, renegociadaEmId: true }),
+  };
+  if (listas.length || receita)
+    select._count = { select: {
+      ...Object.fromEntries(listas.map((r) => { const ex = excluidos(r.tipo); return [r.campo, ex.length ? { where: { id: { notIn: ex } } } : true]; })),
+      ...(receita && { recebimentos: { where: { NOT: recebimentoDaImportacao(loteEm ?? new Date(0)) } } }),
+    } };
   for (const r of relacoes.filter((x) => !x.lista)) select[r.campo] = true;
   const linhas = await delegate(db, entidade).findMany({ where: { id: { in: ids }, empresaId }, select });
   const saida = new Map<string, string[]>();
@@ -67,6 +78,7 @@ async function motivosDeUso(db: Db, entidade: string, ids: string[], empresaId: 
     const alterado = l.atualizadoEm as Date | undefined;
     if (alterado && loteEm && alterado.getTime() > loteEm.getTime() + TOLERANCIA_ALTERADO_MS)
       motivos.push("alterado depois desta importação (pela tela ou por outra planilha)");
+    if (receita) motivos.push(...motivosDaReceitaImportada({ ...(l as { status: string }), recebimentosDeFora: cont.recebimentos ?? 0 }));
     // A unidade principal é o endereço do cliente: só sai junto com ele
     if (entidade === "unidades" && l.principal && !apagando.has(`clientes:${l.clienteId}`))
       motivos.push("é a unidade principal de um cliente que fica");
@@ -76,7 +88,8 @@ async function motivosDeUso(db: Db, entidade: string, ids: string[], empresaId: 
 }
 
 /* ───────── Rótulos ───────── */
-const ROTULOS: Record<string, { select: Record<string, unknown>; texto: (r: Record<string, any>) => string }> = {
+/** `onde`: o que ainda conta como existente (a receita excluída "já não existe" para o lote) */
+const ROTULOS: Record<string, { select: Record<string, unknown>; texto: (r: Record<string, any>) => string; onde?: Record<string, unknown> }> = {
   clientes: { select: { nome: true }, texto: (r) => r.nome },
   unidades: { select: { nome: true, cliente: { select: { nome: true } } }, texto: (r) => `${r.nome} — ${r.cliente?.nome ?? ""}` },
   contatos: { select: { nome: true, cliente: { select: { nome: true } } }, texto: (r) => `${r.nome} — ${r.cliente?.nome ?? ""}` },
@@ -90,6 +103,7 @@ const ROTULOS: Record<string, { select: Record<string, unknown>; texto: (r: Reco
   tiposEquipamento: { select: { nome: true }, texto: (r) => r.nome },
   contratos: { select: { numero: true, cliente: { select: { nome: true } } }, texto: (r) => `${r.numero} — ${r.cliente?.nome ?? ""}` },
   pmocs: { select: { nome: true, cliente: { select: { nome: true } } }, texto: (r) => `${r.nome} — ${r.cliente?.nome ?? ""}` },
+  receitas: { select: { numero: true, descricao: true, cliente: { select: { nome: true } } }, texto: (r) => `${r.numero} — ${r.descricao} — ${r.cliente?.nome ?? ""}`, onde: { excluidaEm: null } },
 };
 
 export interface ItemDesfazer { entidade: string; id: string; rotulo: string; linha: number | null }
@@ -114,7 +128,7 @@ type Ctx = { empresaId: string; pode: (m: string, a: Acao) => boolean; temModulo
 async function rotulos(entidade: string, ids: string[], empresaId: string, db: Db = prisma) {
   const r = ROTULOS[entidade];
   if (!r || !ids.length) return new Map<string, string>();
-  const linhas = await delegate(db, entidade).findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, ...r.select } });
+  const linhas = await delegate(db, entidade).findMany({ where: { id: { in: ids }, empresaId, ...r.onde }, select: { id: true, ...r.select } });
   return new Map(linhas.map((l) => [String(l.id), r.texto(l as Record<string, any>)]));
 }
 
@@ -165,6 +179,7 @@ export async function previaDesfazer(loteId: string, ctx: Ctx, db: Db = prisma):
     atualizados: atualizados.sort(porLinha),
     naoExistem,
     ...(lote.entidade === "estoque" && { nota: NOTA_ESTOQUE }),
+    ...(lote.entidade === "receitas" && { nota: NOTA_DESFAZER_RECEITAS }),
   };
 }
 
@@ -196,6 +211,11 @@ export async function desfazerLote(loteId: string, ctx: Ctx & { usuarioId: strin
     const p = (await previaDesfazer(loteId, ctx, tx))!;
     const agora = new Date();
     for (const it of p.apagar) {
+      // Conta lançada não se apaga: a receita sai como no Excluir da linha (lib/importacao/receitas-server)
+      if (CADASTROS_DO_LOTE[it.entidade].exclusaoLogica) {
+        await excluirReceitaImportada(tx, { empresaId: ctx.empresaId, contaId: it.id, loteEm: new Date(p.lote.criadoEm), usuarioId });
+        continue;
+      }
       const n = await delegate(tx, it.entidade).deleteMany({ where: { id: it.id, empresaId: ctx.empresaId } });
       if (n.count !== 1) throw new Error(`O registro ${it.rotulo} mudou durante o desfazer. Tente de novo.`);
     }
