@@ -6,7 +6,7 @@
  *  - Estorno: um recebimento (parcial ou total) ou a baixa antiga; o saldo volta; trava contra estorno duplo
  *    (inclusive dois pedidos ao mesmo tempo); o pago pelo boleto não se estorna aqui; a medição paga volta;
  *  - a medição com cobrança em perda não fica paga, não se cancela, não muda retenções;
- *  - números: cards (Perdas, Total), fluxo ("Perdas do mês", previsto), dashboard, relatório, alerta 12 meses;
+ *  - números: cards (Perdas, Total), dashboard, relatório, alerta 12 meses (os cards do fluxo saíram no F4);
  *  - MESMO NÚMERO: marcar perda só tira do a receber o que virou perda (recebido e faturado iguais); reverter
  *    devolve tudo; estornar tira do recebido exatamente o estornado.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/perda-estorno-pg
@@ -17,6 +17,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import { permissoesTotais } from "@/lib/permissoes";
+import { comContaDaBaixa } from "../util/conta-da-baixa";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_perda_${process.pid}`;
@@ -43,6 +44,7 @@ const logar = (empresaId = "e1", semPerdas = false) => {
 };
 
 async function chamar(rota: string, metodo: string, params: Record<string, string> = {}, corpo?: unknown) {
+  corpo = await comContaDaBaixa(rota, metodo, corpo, sessao.atual?.user?.empresaId, params); // pergunta 7: baixa sempre com conta
   const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
   const req = new NextRequest("http://localhost/api/x", { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
   const res: Response = await mod[metodo](req, { params: Promise.resolve(params) });
@@ -346,12 +348,11 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     expect((await prisma.medicao.findUnique({ where: { id: med } })).status).not.toBe("CANCELADA");
   });
 
-  it("MESMO NÚMERO + cards + fluxo + dashboard: perda só tira do a receber o que virou perda; estorno só tira do recebido o estornado; reverter devolve tudo", async () => {
+  it("MESMO NÚMERO + cards + dashboard: perda só tira do a receber o que virou perda; estorno só tira do recebido o estornado; reverter devolve tudo", async () => {
     logar("e2");
     const fin = await import("@/lib/financeiro-server");
     const dash = await import("@/lib/dashboard/dados");
     const { default: PaginaCR } = await import("@/app/(dashboard)/financeiro/contas-receber/page");
-    const { default: Fluxo } = await import("@/app/(dashboard)/financeiro/fluxo-caixa/page");
     await prisma.contaReceber.createMany({ data: [
       { id: "m1", empresaId: "e2", clienteId: "c2", numero: "CR-2026-0001", descricao: "A", valor: 1000, status: "A_RECEBER", dataVencimento: dia("2026-11-20") },
       { id: "m2", empresaId: "e2", clienteId: "c2", numero: "CR-2026-0002", descricao: "B", valor: 500, status: "ATRASADO", dataVencimento: dia("2026-11-05") },
@@ -360,13 +361,6 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     ] });
     expect((await receber("m2", { valor: 200, data: "2026-11-10" })).status).toBe(201);
 
-    const cardsFluxo = async () => {
-      const h = renderToStaticMarkup(await Fluxo({ searchParams: Promise.resolve({ mes: "11", ano: "2026" }) }));
-      return ["Previsto no mês", "A receber", "Recebido", "Atrasado", "Perdas do mês"].map((r) => {
-        const m = h.match(new RegExp(`data-card-fluxo="${r}"[\\s\\S]*?tabular-nums[^>]*>([^<]+)<`));
-        return m![1].replace(/\s/g, " ");
-      });
-    };
     const foto = async () => {
       const r = await fin.resumoFinanceiro("e2");
       const d = await dash.dadosFinanceiro("e2", AGORA);
@@ -375,14 +369,12 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
         resumo: [r.aReceberMes.contas, r.recebidoMes.valor, r.vencidoReceber.valor],
         dash: [d.recebidoMes, d.aReceber.valor, d.vencidos.valor, d.faturadoMes],
         cards: tela.props.resumo,
-        fluxo: await cardsFluxo(),
       };
     };
     const antes = await foto();
     expect(antes.resumo).toEqual([1300, 500, 300]);
     expect(antes.dash).toEqual([500, 1300, 300, 1800]);
     expect([antes.cards.VENCIDO, antes.cards.RECEBIDO, antes.cards.PERDA, antes.cards.TOTAL]).toEqual([{ v: 300, q: 1 }, { v: 300, q: 1 }, { v: 0, q: 0 }, { v: 1800, q: 3 }]);
-    expect(antes.fluxo).toEqual([expect.stringMatching(/1\.800,00/), expect.stringMatching(/1\.000,00/), expect.stringMatching(/500,00/), expect.stringMatching(/300,00/), expect.stringMatching(/0,00/)]);
 
     // Perda dos 300 que faltam da m2: sai do a receber/vencido; recebido e faturado iguais; card Perdas 300; Total igual
     expect((await marcar("m2", "Fechou as portas")).status).toBe(200);
@@ -391,8 +383,6 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     expect(perda.dash).toEqual([500, 1000, 0, 1800]);
     expect(perda.resumo[0] + perda.resumo[1] + 300).toBe(antes.resumo[0] + antes.resumo[1]);
     expect([perda.cards.VENCIDO, perda.cards.RECEBIDO, perda.cards.PERDA, perda.cards.TOTAL]).toEqual([{ v: 0, q: 0 }, { v: 300, q: 1 }, { v: 300, q: 1 }, antes.cards.TOTAL]);
-    // Fluxo: o previsto perde os 300; "Perdas do mês" 300; recebido igual; atrasado zera
-    expect(perda.fluxo).toEqual([expect.stringMatching(/1\.500,00/), expect.stringMatching(/1\.000,00/), expect.stringMatching(/500,00/), expect.stringMatching(/^R\$ 0,00$/), expect.stringMatching(/300,00/)]);
     // Filtro do status "Perda" na lista
     const soPerda: any = await PaginaCR({ searchParams: Promise.resolve({ status: "PERDA", periodo: "todos" }) });
     expect(soPerda.props.contas.map((x: any) => [x.id, x.valorPerda, x.valorRecebido])).toEqual([["m2", 300, 200]]);
@@ -410,7 +400,6 @@ describe.skipIf(!URL_PG)("Contas a Receber — perda + estorno (PostgreSQL real)
     expect(volta.resumo).toEqual(antes.resumo);
     expect(volta.dash).toEqual(antes.dash);
     expect(volta.cards).toEqual(antes.cards);
-    expect(volta.fluxo).toEqual(antes.fluxo);
     logar();
   });
 

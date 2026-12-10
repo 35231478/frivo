@@ -189,6 +189,32 @@ delas. O extrato é a mesma informação por data, junta e com saldo, como no Co
   (hoje em Tesouraria) muda no F12. O rascunho (`rascunho/index.html`) já deixa a vencida fora do saldo; no
   resto, ele é de antes dos prints de 10/12, e vale o texto desta proposta.
 
+**Como o F5 entrou (ações da linha e em lote).**
+
+- **Marcar:** cada lançamento tem a caixa, e a página inteira se marca pelo cabeçalho. O saldo inicial não se marca.
+  Com algum marcado, aparece a barra das listas ("N registros selecionados", Limpar, Ações em lote ▾). O print do
+  Conta Azul mostra a contagem em cima da tabela; o Frivo usa a barra das listas de receber e pagar, para ser um
+  jeito só.
+- **Ações em lote**, na ordem do Conta Azul. Em todas, o resumo antes de confirmar diz quantas entram e quais ficam
+  de fora, com o motivo:
+  - **Definir como quitado:** data e conta, sendo a conta vazia a de cada lançamento. É o mesmo lote de Contas a
+    receber e de Contas a pagar ("baixar").
+  - **Definir como em aberto:** o estorno de cada lista, com o motivo, que fica no histórico.
+  - **Alterar data prevista:** o vencimento da conta em aberto (o mesmo lote, "vencimento").
+  - **Alterar conta:** a conta da conta em aberto, ou do recebimento ou pagamento já feito. É assim que a equipe tira
+    os movimentos do "(Em branco)" (pergunta 2). Fica de fora a baixa antiga sem registro do recebimento.
+  - Transferência e saldo inicial ficam de fora das quatro. Sem a permissão de Contas a receber, as receitas também.
+  - A rota é `/api/financeiro/extrato/lote`, com a permissão Fluxo de caixa. As regras estão em
+    `lib/financeiro/extrato-acoes.ts` e o servidor em `extrato-lote-server.ts`; os dois só mandam cada linha para a
+    regra da lista dela.
+- **Ações da linha:** Editar lançamento abre a conta, que é onde o Frivo edita e mostra os detalhes. Excluir
+  lançamento pede o motivo e segue a regra de cada lista: a receita é excluída e a despesa, cancelada.
+- **Fica para depois:**
+  - "Marcar como agendado" e "Desmarcar como agendado" entram com o agendamento do pagar (P7);
+  - Clonar lançamento entra com o formulário comum de receita e despesa (PR 1 do receber);
+  - Desfazer conciliação e Ver comprovante entram com a conciliação e o anexo;
+  - "Ver detalhes do lançamento" no Frivo é a própria conta, que o Editar já abre.
+
 ## Parte 3. Transferência entre contas
 
 Gaveta "Nova transferência entre contas", aberta pelo Nova ▾ do extrato (e do fluxo, pelo mesmo botão).
@@ -267,7 +293,7 @@ Fluxo de caixa diário                                [Acessar relatório avanç
 - Tela vazia (mês sem nenhum movimento): "Nenhuma movimentação em dezembro de 2026." e o Nova ▾. Sem
   "Gerar relatório": o Frivo calcula na hora. Fica escrito como diferença.
 - Gráfico: uma barra por dia, entradas para cima e saídas para baixo, no mesmo eixo do saldo (um eixo só). A
-  transferência usa a cor do lado dela com textura, para não depender só da cor. Passar o mouse mostra os cinco
+  transferência usa a cor do lado dela só no contorno (barra vazada), para não depender só da cor. Passar o mouse mostra os cinco
   números do dia. A tabela embaixo é a versão em texto do gráfico.
 - No celular: o gráfico rola de lado; a tabela vira um cartão por dia, com o saldo em destaque e as quatro
   colunas embaixo; os dias sem movimento ficam numa linha só, recolhida.
@@ -299,9 +325,43 @@ Fluxo de caixa mensal
 - "Filtrar relatório" aplica ano, conta e Previsto/Realizado juntos, como no Conta Azul.
 - Barra colorida à esquerda dos blocos: segue a resposta da pergunta 3 do pagar.
 
+**Como o F6 entrou (o mensal).**
+
+- **Endereço:** `/financeiro/fluxo-caixa?visao=mensal&ano=2026` (com `contas=` e `ver=previsto|realizado`). O par
+  Diário | Mensal fica nas duas telas e leva o filtro de conta. O extrato ganhou Relatórios ▾ › Fluxo de caixa
+  mensal.
+- **Realizado:** as linhas realizadas do extrato do ano, as mesmas do diário. O saldo realizado de cada mês é o
+  saldo das contas, e o de dezembro bate com o de hoje.
+- **Previsto:** as contas pelo vencimento e pelo valor, pagas ou não. Ficam fora a cancelada, a perda (como no F4),
+  a renegociada e o lançamento parcelado; as parcelas entram. A conta é a da receita ou da despesa. O saldo
+  previsto parte do mesmo saldo real de 31/12 do ano anterior e corre com o previsto.
+- **Categorias:** as de hoje numa lista só, em ordem alfabética, com "Sem categoria" no fim. Os grupos do plano
+  entram com o PR 2 do receber.
+- **Linhas:** Saldo do mês anterior, Total de recebimentos (abre as categorias), Saldo inicial, Total de pagamentos
+  (abre as categorias), Transferências de entrada, Transferências de saída e Saldo final do mês. O fim da tabela
+  não veio no print; as transferências e o saldo final estão ali para o saldo bater com o diário. Uma coluna
+  "Total 2026" soma o ano.
+- **Filtros:** ano, conta e Mostrar (Previsto e Realizado, Previsto, Realizado) mudam a tela na hora, como o resto
+  do Frivo. Sem o botão "Filtrar relatório": um jeito só.
+- **Gráfico:** barras de recebimentos e pagamentos (previsto vazado, realizado cheio) e as linhas do saldo previsto
+  (tracejada) e realizado, num eixo só.
+- **Exportar:** planilha com as categorias abertas e os mesmos números da tela.
+
 ### 4.3 Análise por categorias
 
-O relatório avançado do diário. O print do Conta Azul ainda não veio; entra num PR próprio quando vier.
+O relatório avançado do diário. O print do Conta Azul ainda não veio; entrou pelo rascunho e se ajusta quando vier.
+
+**Como o F7 entrou (pelo rascunho, sem print).**
+
+- **Endereço:** `/financeiro/fluxo-caixa/categorias` (com `mes=` ou `de=`/`ate=`, `contas=` e `lado=previsto`).
+  No diário: Acessar relatório avançado ▾ › Análise por categorias, com o mesmo período e as mesmas contas.
+- **Realizado (o padrão):** as receitas e despesas realizadas do período, as mesmas linhas do extrato. Ficam fora
+  a transferência e o saldo inicial, que não são receita nem despesa.
+- **Previsto:** as contas pelo vencimento e pelo valor, como no mensal; a cancelada fica fora.
+- **Tela:** os números Receitas, Despesas e Resultado; depois uma lista de receitas e outra de despesas, a maior
+  primeiro, com valor, parte do total (barra e %) e quantidade. "Sem categoria" vai no fim do empate.
+- **Clique na categoria:** abre o extrato com a categoria, o período e as contas; no realizado, só o realizado.
+- **Exportar:** planilha com as mesmas linhas da tela e o resultado.
 
 ### 4.4 O que sai e para onde vai
 
@@ -313,6 +373,26 @@ O relatório avançado do diário. O print do Conta Azul ainda não veio; entra 
 | Saldo previsto | O saldo projetado do último dia do diário |
 | A faturar, Perdas do mês | Pergunta 3 (sugestão: ficam no Painel financeiro, onde já estão) |
 | Gráfico de 6 meses | O gráfico do mensal |
+
+**Como o F4 entrou (o diário).**
+
+- **Uma conta só.** `lib/financeiro/fluxo-diario.ts` soma por dia as linhas do extrato (F2) que mexem no saldo.
+  O servidor (`fluxoDiarioDaEmpresa`) chama o mesmo `extratoDaEmpresa` com o mês e o filtro de conta, então o
+  saldo de cada dia, o do extrato e o das contas são o mesmo número. A vencida em aberto fica fora, como no extrato.
+- **Saldo inicial** de conta cadastrada no mês entra no saldo do dia dela, sem coluna própria (o diário do Conta
+  Azul tem só as quatro colunas). No mensal ele tem a linha "Saldo inicial" (4.2).
+- **Links antigos.** `?mes=12&ano=2026` e `?aba=realizado` abrem o diário do mesmo mês. Clicar num dia abre o
+  extrato daquele dia (`periodo=hoje&ref=`), com o mesmo filtro de conta.
+- **Exportar ▾**: Planilha (CSV, com o saldo do mês anterior, os dias e o total) e PDF (página de impressão). As
+  duas saem da mesma conta da tela.
+- **Nova ▾** (Receita, Despesa, Transferência, com Alt+R, D e T) virou um componente só, usado pelo extrato e pela
+  tela vazia do fluxo.
+- **Quem vê:** a permissão Fluxo de caixa, como o extrato. Quem tem só Contas a receber não abre o fluxo.
+- **O que saiu:** as abas Previsto e Realizado, os cards e o gráfico de 6 meses (tabela 4.4). "Saldo previsto",
+  "A faturar" e "Perdas do mês" ficam no Painel financeiro (pergunta 3); a dica do Saldo previsto no Painel não
+  fala mais do fluxo.
+- **Fica para depois:** o par Diário | Mensal entra com o mensal (F6); Acessar relatório avançado ▾ entra com a
+  Análise por categorias (F7). Sem "Gerar relatório": o Frivo calcula na hora.
 
 ## Parte 5. Visão de competência
 

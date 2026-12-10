@@ -3,7 +3,7 @@
  * em pontas-soltas-pr2-financeiro-pg; as telas em pontas-soltas-pr2-financeiro-ui).
  *  - F3: a regra única do status pelo vencimento (A_RECEBER ↔ ATRASADO), usada pela edição e pelo lote;
  *  - F8: o card "Contas a pagar vencidas" com a condição do card "Vencidos" da lista;
- *  - F9: o total da semana do fluxo pela regra do previsto;
+ *  - F9: (o total da semana saiu com as abas do fluxo no F4; a regra da perda está no teste com banco);
  *  - F11: o link da NFS-e na gaveta com todo o período e as canceladas;
  *  - N4: os cards de contas a receber do painel só com link para quem tem a permissão.
  */
@@ -48,14 +48,6 @@ describe("F8: 'Contas a pagar vencidas' do painel = card 'Vencidos' da lista", (
     const src = ler("lib/financeiro-server.ts");
     expect(src).toMatch(/AND: \[condCardPeriodoPagar\("VENCIDO", agora\) \?\? \{\}\]/);
     expect(src).not.toMatch(/contaPagar\.aggregate\(\{ where: \{ empresaId, status: "VENCIDO" \}/);
-  });
-});
-
-describe("F9: total da semana no fluxo de caixa", () => {
-  it("soma pelo previsto da conta (a mesma função do card 'Previsto no mês')", () => {
-    const src = ler("app/(dashboard)/financeiro/fluxo-caixa/page.tsx");
-    expect(src).toMatch(/const totalSemana = contas\.reduce\(\(acc, c\) => acc \+ previstoDaConta\(c\), 0\)/);
-    expect(src).toMatch(/const totalPrevistoMes = contasMes\.reduce\(\(acc, c\) => acc \+ previstoDaConta\(c\), 0\)/);
   });
 });
 

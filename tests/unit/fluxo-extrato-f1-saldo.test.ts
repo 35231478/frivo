@@ -15,7 +15,7 @@ import {
   inicioDoEmBranco, movimentosRealizados, saldosNoDia, somaSaldos,
   type ContaParaSaldo, type PagamentoCaixa, type RecebidaAntigaCaixa, type RecebimentoCaixa,
 } from "@/lib/financeiro/movimentos";
-import { montarRealizado } from "@/lib/financeiro/fluxo-caixa";
+import { totaisDosMovimentos } from "@/lib/financeiro/movimentos";
 
 const ler = (f: string) => readFileSync(path.resolve(__dirname, "../..", f), "utf8");
 
@@ -51,11 +51,9 @@ describe("F1: os movimentos realizados, uma lista só", () => {
     expect(ms[0].contaBancariaId).toBe("itau");
   });
 
-  it("o Realizado do fluxo é a mesma lista (montarRealizado só soma)", () => {
+  it("os totais somam a mesma lista (o fluxo diário, F4, soma por dia o extrato que sai dela)", () => {
     const fontes = { recebimentos: [receb("1", 100, "2026-12-02", "inter")], antigas: [], pagamentos: [pag("3", 30, "2026-12-02")] };
-    const r = montarRealizado(fontes, null);
-    expect(r.movimentos).toEqual(movimentosRealizados(fontes));
-    expect([r.entradas, r.saidas, r.saldo]).toEqual([100, 30, 70]);
+    expect(totaisDosMovimentos(movimentosRealizados(fontes))).toEqual({ entradas: 100, saidas: 30, saldo: 70 });
   });
 });
 
@@ -133,11 +131,11 @@ describe("F1: o \"(Em branco)\"", () => {
 });
 
 describe("F1: onde a regra é usada", () => {
-  it("contas bancárias e o Realizado buscam pelo mesmo servidor de movimentos; não sobra cálculo próprio", () => {
+  it("contas bancárias e o fluxo de caixa buscam pelo mesmo servidor de movimentos; não sobra cálculo próprio", () => {
     const contas = ler("lib/financeiro/contas-bancarias-server.ts");
     expect(contas).toMatch(/saldosDaEmpresa\(empresaId\)/);
     expect(contas).not.toMatch(/recebidoPorConta|_sum: \{ valor: true, jurosMulta: true/);
-    expect(ler("lib/financeiro/fluxo-caixa-server.ts")).toMatch(/montarRealizado\(await fontesDoRealizado\(empresaId, periodo, db\), periodo\.dias\)/);
+    expect(ler("lib/financeiro/fluxo-caixa-server.ts")).toMatch(/await extratoDaEmpresa\(empresaId, \{ mes, contas: contasParam \|\| undefined \}, agora, db\)/);
     // Parte 6: a lista virou Contas financeiras, com a mesma função de saldo
     expect(ler("lib/financeiro/contas-financeiras-server.ts")).toMatch(/saldosDaEmpresa\(empresaId, agora\)/);
   });

@@ -1,9 +1,9 @@
 /**
  * Decisões 05/12 (PR B, com dinheiro): PostgreSQL real, página e rotas de verdade (schema descartável).
- *  - D6: Fluxo de caixa, aba Realizado (`?aba=realizado`): entradas = recebimentos pela data de cada um (parcial
- *    também; a recebida antiga pela data de recebimento), saídas = pagamentos de contas a pagar pela data de cada um;
- *    estorno e conta cancelada fora; dia de Brasília; os cards somam a lista; só a empresa da sessão; a mesma permissão
- *    da tela (Financeiro › Fluxo de caixa). A aba Previsto continua pelo vencimento.
+ *  - D6: o dinheiro realizado: entradas = recebimentos pela data de cada um (parcial também; a recebida antiga pela
+ *    data de recebimento), saídas = pagamentos de contas a pagar pela data de cada um; estorno e conta cancelada fora;
+ *    dia de Brasília; só a empresa da sessão. As abas saíram no F4: a tela é o fluxo diário, com a mesma permissão
+ *    (Financeiro › Fluxo de caixa), e os links antigos (`?aba=realizado`, `mes=N&ano=AAAA`) abrem o mesmo mês.
  *  - D13: fechar mês do custo de pessoal: mês passado aceito (e refazer substitui a foto), mês futuro recusado; a lista
  *    de meses fechados (GET /api/folha/meses-fechados) é só da empresa; sem Custo de pessoal, 403.
  *
@@ -114,14 +114,20 @@ describe.skipIf(!URL_PG)("Decisões 05/12, caixa (PostgreSQL real)", () => {
     const { default: Fluxo } = await import("@/app/(dashboard)/financeiro/fluxo-caixa/page");
     return sp(renderToStaticMarkup(await Fluxo({ searchParams: Promise.resolve(q) })));
   };
-  const card = (h: string, rotulo: string) => h.match(new RegExp(`data-card-fluxo="${rotulo}"[\\s\\S]*?tabular-nums[^>]*>([^<]+)<`))?.[1]?.trim();
-  const movimentos = (h: string) => [...h.matchAll(/data-movimento="(ENTRADA|SAIDA)" data-valor="([\d.]+)"/g)].map((m) => [m[1], Number(m[2])] as const);
+  const total = (h: string, coluna: string) => h.match(new RegExp(`data-total="${coluna}">([^<]+)<`))?.[1]?.trim();
+  /** Receitas e despesas realizadas do período, só da empresa (a lista única de movimentos) */
+  const realizado = async (empresaId: string, mes: string) => {
+    const { fontesDoRealizado } = await import("@/lib/financeiro/movimentos-server");
+    const { movimentosRealizados, totaisDosMovimentos } = await import("@/lib/financeiro/movimentos");
+    const { lerPeriodo } = await import("@/lib/periodo");
+    const periodo = lerPeriodo({ mes }, AGORA);
+    const movimentos = movimentosRealizados(await fontesDoRealizado(empresaId, periodo), periodo.dias);
+    return { movimentos, ...totaisDosMovimentos(movimentos) };
+  };
 
-  describe("D6: aba Realizado", () => {
+  describe("D6: o dinheiro realizado e o fluxo diário", () => {
     it("a regra do servidor: entradas e saídas de dezembro pela data do dinheiro, só da empresa", async () => {
-      const { realizadoNoPeriodo } = await import("@/lib/financeiro/fluxo-caixa-server");
-      const { lerPeriodo } = await import("@/lib/periodo");
-      const r = await realizadoNoPeriodo("e1", lerPeriodo({ mes: "2026-12" }, AGORA));
+      const r = await realizado("e1", "2026-12");
       expect(r.movimentos.map((m) => [m.numero, m.tipo, m.dia, m.valor, m.parcial])).toEqual([
         ["CR-r1", "ENTRADA", "2026-12-05", 300, true],
         ["CP-p1", "SAIDA", "2026-12-06", 200, true],
@@ -130,60 +136,50 @@ describe.skipIf(!URL_PG)("Decisões 05/12, caixa (PostgreSQL real)", () => {
       ]);
       expect([r.entradas, r.saidas, r.saldo]).toEqual([550, 320, 230]);
       // o recebimento das 23h de 30/11 (Brasília) é de novembro
-      const nov = await realizadoNoPeriodo("e1", lerPeriodo({ mes: "2026-11" }, AGORA));
+      const nov = await realizado("e1", "2026-11");
       expect(nov.movimentos.map((m) => [m.numero, m.valor])).toEqual([["CR-r2", 500]]);
       // a outra empresa só vê o dela
-      const e2 = await realizadoNoPeriodo("e2", lerPeriodo({ mes: "2026-12" }, AGORA));
+      const e2 = await realizado("e2", "2026-12");
       expect([e2.entradas, e2.saidas]).toEqual([7777, 3333]);
     });
 
-    it("a página: cards = soma da lista, aba Realizado marcada, o mês fica ao trocar de aba; nada da outra empresa", async () => {
+    it("a página é o fluxo diário: os dias do mês, os totais da regra do servidor, cada dia abre o extrato; os links antigos abrem o mesmo mês", async () => {
       entrar();
-      const h = await pagina({ aba: "realizado", mes: "12", ano: "2026" });
-      expect(card(h, "Entradas")).toBe("R$ 550,00");
-      expect(card(h, "Saídas")).toBe("R$ 320,00");
-      expect(card(h, "Saldo do período")).toBe("R$ 230,00");
-      const lista = movimentos(h);
-      expect(lista).toHaveLength(4);
-      const soma = (t: string) => Math.round(lista.filter((m) => m[0] === t).reduce((s, m) => s + m[1] * 100, 0)) / 100;
-      expect([soma("ENTRADA"), soma("SAIDA")]).toEqual([550, 320]);
-      expect((h.match(/data-parcial/g) ?? []).length).toBe(2);
-      expect(h).toMatch(/data-aba="realizado" aria-current="page"/);
-      expect(h).toContain('href="/financeiro/fluxo-caixa?mes=2026-12"');
-      // FIN-15: o mês no seletor ‹ mês › das outras telas (sem o select, o campo de ano e o "Ver")
-      expect(h).toMatch(/data-mes-rotulo="true">[^<]*2026</);
-      expect(h).not.toContain('name="aba"');
-      expect(h).not.toContain(">Ver</button>");
-      // o link novo (mes=AAAA-MM) abre o mesmo mês
-      expect(card(await pagina({ aba: "realizado", mes: "2026-12" }), "Entradas")).toBe("R$ 550,00");
-      expect(h).not.toContain("7.777");
-      expect(h).not.toContain("3.333");
-      expect(h).not.toContain("Previsto no mês");
-    });
-
-    it("a aba Previsto (padrão) continua pelo vencimento: o recebido de uma conta que vence em janeiro não entra", async () => {
-      const h = await pagina({ mes: "12", ano: "2026" });
-      expect(card(h, "Previsto no mês")).toBe("R$ 800,00");
-      expect(h).toMatch(/data-aba="previsto" aria-current="page"/);
-      expect(h).toContain('href="/financeiro/fluxo-caixa?aba=realizado&amp;mes=2026-12"');
-      expect(h).not.toContain('data-card-fluxo="Entradas"');
-      expect(h).not.toContain('name="aba"');
+      const { fluxoDiarioDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
+      const { formatarMoeda } = await import("@/lib/utils");
+      const f = await fluxoDiarioDaEmpresa("e1", { mes: "2026-12" }, AGORA);
+      for (const q of [{ aba: "realizado", mes: "12", ano: "2026" }, { mes: "2026-12" }, { mes: "12", ano: "2026" }] as Record<string, string>[]) {
+        const h = await pagina(q);
+        expect((h.match(/data-dia-fluxo="2026-12-\d\d"/g) ?? []).length).toBe(31);
+        expect(total(h, "recebimentos")).toBe(sp(formatarMoeda(f.totais.recebimentos)));
+        expect(total(h, "pagamentos")).toBe(sp(formatarMoeda(-f.totais.pagamentos)));
+        expect(h).toContain('href="/financeiro/extrato?periodo=hoje&amp;ref=2026-12-05"');
+        expect(h).not.toContain('data-aba=');
+        expect(h).not.toContain("7.777,00");
+        expect(h).not.toContain("3.333,00");
+      }
+      // o realizado de 05/12 e 06/12 (antes de hoje) está nas colunas do dia
+      const d5 = f.dias.find((d) => d.dia === "2026-12-05")!, d6 = f.dias.find((d) => d.dia === "2026-12-06")!;
+      expect([d5.recebimentos, d6.pagamentos]).toEqual([300, 200]);
     });
 
     it("multiempresa: a mesma página na outra empresa mostra só o caixa dela", async () => {
       entrar(permissoesTotais(), "e2");
-      const h = await pagina({ aba: "realizado", mes: "12", ano: "2026" });
-      expect([card(h, "Entradas"), card(h, "Saídas"), card(h, "Saldo do período")]).toEqual(["R$ 7.777,00", "R$ 3.333,00", "R$ 4.444,00"]);
+      const h = await pagina({ mes: "2026-12" });
       expect(h).not.toContain("Hospital Santa Clara");
+      const { fluxoDiarioDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
+      const f = await fluxoDiarioDaEmpresa("e2", { mes: "2026-12" }, AGORA);
+      expect(f.totais.recebimentos).toBeGreaterThanOrEqual(7777);
+      expect(f.totais.pagamentos).toBeGreaterThanOrEqual(3333);
       entrar();
     });
 
-    it("permissão: sem Financeiro › Fluxo de caixa, as duas abas mandam para /sem-permissao", async () => {
+    it("permissão: sem Financeiro › Fluxo de caixa, a tela (e os links antigos) mandam para /sem-permissao", async () => {
       entrar(montarPermissoes({ financeiro: ["visualizar", "contasReceber"] }));
       await expect(pagina({ aba: "realizado" })).rejects.toThrow("redirect /sem-permissao");
       await expect(pagina({})).rejects.toThrow("redirect /sem-permissao");
       entrar(montarPermissoes({ financeiro: ["visualizar", "fluxoCaixa"] }));
-      expect(card(await pagina({ aba: "realizado", mes: "12", ano: "2026" }), "Entradas")).toBe("R$ 550,00");
+      expect((await pagina({ mes: "2026-12" })).match(/data-dia-fluxo=/g)?.length).toBe(31);
       entrar();
     });
   });
