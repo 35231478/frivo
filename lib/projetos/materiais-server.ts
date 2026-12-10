@@ -15,7 +15,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import { arred } from "@/lib/estoque/regras";
-import { ultimosCustos } from "@/lib/estoque/custo";
+import { custosMedios } from "@/lib/estoque/custo";
 import { ErroSeparacao, separarNaTransacao } from "@/lib/estoque/separacao-server";
 import { proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { pedidoEncerrado } from "@/lib/compras/pedido";
@@ -363,7 +363,7 @@ export async function reservarParaObra(empresaId: string, projetoId: string, que
         select: { id: true, quantidade: true, quantidadeSeparada: true },
       });
       if (!mat) {
-        const custo = (await ultimosCustos(empresaId, [produto.id], {}, tx)).get(produto.id) ?? null;
+        const custo = (await custosMedios(empresaId, [produto.id], tx)).get(produto.id) ?? null;
         const ordem = await tx.osMaterial.count({ where: { osItemId: item.id } });
         mat = await tx.osMaterial.create({
           data: {
