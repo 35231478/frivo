@@ -6,6 +6,10 @@ Respondidas em 09/12/2026. A proposta já está ajustada a elas.
 mesmas opções), com componentes, cores e identidade do Frivo, sem marca nem textos de ajuda deles. Melhorias
 próprias do Frivo só depois que o financeiro estiver 100% concluído.
 
+**Perguntas novas (10/12, 06:33):** "Posta todas as NOVAS perguntas sempre igual CÁ". Daqui em diante, cada
+pergunta nova se resolve como o Conta Azul faz, sem esperar resposta. O que o Conta Azul não mostra continua
+vindo para o Edione.
+
 | # | Pergunta | Resposta | Onde entra |
 |---|---|---|---|
 | 1 | Repetição sem data para terminar | **Não existe na receita.** A repetição tem sempre fim e sempre mostra "N/M" | Proposta 1.2 e 1.4. Limite de 120 ocorrências |
@@ -30,6 +34,7 @@ Azul".
 | Pagar 3 | Linha vencida | Barra vermelha fina à esquerda, nos dois lados | Exceção registrada no padrão visual. Entra na lista comum (PR 6) |
 | Pagar 5 | Agendado | Só no pagar | O lote comum (PR 7) tem o encaixe; a receita não mostra |
 | Pagar 6 | Conta padrão | Uma só | A mesma conta padrão vem como conta de recebimento e de pagamento |
+| Pagar 7 | Conta obrigatória ao informar recebimento e pagamento | **Sim, igual à sugestão** (10/12, 06:32): obrigatória nos dois lados, na linha e no lote | O pagar ligou primeiro, com as peças comuns (`lib/financeiro/conta-obrigatoria.ts` e o campo `CampoContaBancaria`). No receber: Informar recebimento e "O cliente pagou" (recuperar a perda) pedem a "Conta de recebimento", que já vem com a da conta, senão a padrão da empresa. No lote, "A de cada conta" deixa de fora a conta sem conta bancária, com o motivo. Os recebimentos antigos sem conta ficam como estão; a baixa automática do boleto continua com a conta que o banco informa |
 
 ## Prints do Conta Azul
 

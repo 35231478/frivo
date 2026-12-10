@@ -19,12 +19,12 @@ const RAIZ = path.resolve(__dirname, "../..");
 const ler = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
 
 const INDICE = "app/(dashboard)/financeiro/page.tsx";
-const FLUXO = "app/(dashboard)/financeiro/fluxo-caixa/page.tsx";
 const FICHA = "app/(dashboard)/financeiro/contas-pagar/[id]/page.tsx";
 const EDITAR = "app/(dashboard)/financeiro/contas-pagar/[id]/editar/page.tsx";
 const NOVA = "app/(dashboard)/financeiro/contas-pagar/nova/page.tsx";
 const COBRANCA = "app/(dashboard)/financeiro/contas-receber/nova/page.tsx";
-const TELAS = [INDICE, FLUXO, FICHA, EDITAR, NOVA, COBRANCA];
+// O fluxo de caixa virou o diário do Conta Azul no F4 (sem o ⓘ da tela antiga; o ⓘ fica na coluna Saldo final)
+const TELAS = [INDICE, FICHA, EDITAR, NOVA, COBRANCA];
 
 const ACOES = "components/financeiro/conta-pagar-acoes.tsx";
 const FORM = "components/financeiro/conta-pagar-form.tsx";
@@ -36,7 +36,7 @@ const ROTA_PAGAMENTOS = "app/api/contas-pagar/[id]/pagamentos/route.ts";
 const ROTA_RECEBER = "app/api/contas-receber/route.ts";
 
 describe("o ⓘ e o vocabulário", () => {
-  it("as seis telas explicam no ⓘ, não em parágrafo de instrução", () => {
+  it("as telas explicam no ⓘ, não em parágrafo de instrução", () => {
     for (const arq of TELAS) {
       const src = ler(arq);
       expect(src, arq).toMatch(/^const AJUDA =/m);

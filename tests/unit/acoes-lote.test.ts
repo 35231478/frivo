@@ -10,7 +10,8 @@ import {
 } from "@/lib/financeiro/acoes-lote";
 import { motivoNaoCancelar, motivoNaoReceber, travasDaConta } from "@/lib/financeiro/conta-receber-gestao";
 
-const cr = (o: Record<string, unknown> = {}) => ({ id: "x", numero: "CR-1", status: "A_RECEBER", valor: 1000, dataVencimento: "2026-11-20T00:00:00.000Z", ...o });
+// Com conta bancária: a baixa sem conta (pergunta 7) é testada em conta-obrigatoria.test.ts
+const cr = (o: Record<string, unknown> = {}) => ({ id: "x", numero: "CR-1", status: "A_RECEBER", valor: 1000, dataVencimento: "2026-11-20T00:00:00.000Z", contaBancariaId: "cb1", ...o });
 const cp = (o: Record<string, unknown> = {}) => ({ id: "y", numero: "CP-1", status: "PENDENTE", valorPago: 0, saldoRestante: 1000, dataVencimento: "2026-11-20T00:00:00.000Z", ...o });
 
 describe("Contas a Receber — elegibilidade = regras da ação individual (conta-receber-gestao)", () => {
