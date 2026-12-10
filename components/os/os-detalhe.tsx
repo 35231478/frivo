@@ -25,7 +25,8 @@ import { AtendimentoOs, visitaComAtendimento } from "@/components/os/ficha/atend
 import { FichaOs } from "@/components/os/ficha/ficha-os";
 import { ValoresOs } from "@/components/os/ficha/valores-os";
 import { PrazosOs } from "@/components/os/ficha/prazos-os";
-import { GavetaConversa, useNaoLidasDaOs } from "@/components/os/ficha/gaveta-conversa";
+import { ComentariosAba, useNaoLidasDaOs } from "@/components/os/ficha/comentarios-aba";
+import { HistoricoOs } from "@/components/os/ficha/historico-os";
 import { SecaoOsRecolhida } from "@/components/os/ficha/secoes-os";
 import { AvisoChegadaOs } from "@/components/os/central/aviso-chegada";
 import { PrevistoExecutado } from "@/components/os/central/previsto-executado";
@@ -33,10 +34,14 @@ import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { centralDaOs } from "@/lib/os/central";
 import { situacaoDaOs } from "@/lib/edicao-contexto";
-import { SECOES_OS, destinoDoLink, gavetaDaAncora, linkDaGaveta, linkDaSecao, type AbaGaveta, type SecaoOs } from "@/lib/os/abas";
-import { resumoDasSecoes } from "@/lib/os/ficha/secoes";
+import {
+  TITULO_ABA, abasComPendencia, abasVisiveis, conversaDaAncora, destinoDoLink, destinoPermitido, linkDaAba, numeroDaAba,
+  type AbaOs, type ConversaOs, type DestinoDoLink,
+} from "@/lib/os/abas";
+import { resumoDosPrazos } from "@/lib/os/ficha/secoes";
 import { autorDoRegistro } from "@/lib/os/quem-abriu";
 import { AlertTriangle } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 /** O painel Conferir só abre pelo link na OS concluída (a cancelada ou em execução não tem o que conferir) */
 const osConcluida = (os: { status?: string }) => os.status === "CONCLUIDA";
@@ -56,14 +61,19 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const [os, setOs] = useState(initialOs);
   // router.refresh() traz a OS de novo do servidor (status automático, histórico): a central acompanha
   useEffect(() => { setOs(initialOs); }, [initialOs]);
-  // Ficha da OS (parte 3): as seções recolhidas no lugar das abas; o link abre a que absorveu a aba antiga
-  const [abertas, setAbertas] = useState<Set<SecaoOs>>(() => {
-    const d = destinoDoLink(abaInicial);
-    return new Set(d.secao ? [d.secao] : []);
-  });
-  const secaoRefs = useRef<Partial<Record<SecaoOs, HTMLElement | null>>>({});
-  // Parte 4: a gaveta "Conversa e histórico" (null = fechada); o link antigo (?aba=historico, ?aba=conversa) já abre nela
-  const [gaveta, setGaveta] = useState<AbaGaveta | null>(() => destinoDoLink(abaInicial).gaveta);
+  const { pode } = usePermissoes();
+  const modulos = useModulos();
+  // Loja de Módulos: com o Financeiro desligado a OS não fatura nem gera medição (o histórico fica na aba Cobrança)
+  const temFinanceiro = modulos.tem("financeiro");
+  // OS aberta no jeito do Field (parte 1): as abas do Field, na ordem dele; quem não vê o financeiro não vê a Cobrança
+  // nem as Despesas (lib/os/abas). O link (?aba=…, os de hoje e os antigos) abre a aba certa.
+  const visiveis = abasVisiveis({ verFinanceiro: pode("financeiro", "visualizar"), temFinanceiro });
+  const destinoInicial = destinoPermitido(destinoDoLink(abaInicial), visiveis);
+  const [aba, setAba] = useState<AbaOs>(destinoInicial.aba);
+  const [conversa, setConversa] = useState<ConversaOs | null>(destinoInicial.conversa);
+  // "Prazos e etapas" (na Geral, embaixo da ficha): o link ?aba=prazos já abre
+  const [prazosAberto, setPrazosAberto] = useState(destinoInicial.foco === "prazos");
+  const prazosRef = useRef<HTMLElement>(null);
   const [versaoNaoLidas, setVersaoNaoLidas] = useState(0);
   const naoLidas = useNaoLidasDaOs(initialOs.id, versaoNaoLidas);
   const [gerandoMedicao, setGerandoMedicao] = useState(false);
@@ -74,7 +84,6 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   // Parte 5c: o painel Conferir, no alto do atendimento (o botão do topo abre; aprovar ou o X fecha)
   const [conferindo, setConferindo] = useState(conferirInicial && osConcluida(initialOs));
   const conferirRef = useRef<HTMLElement>(null);
-  const { pode } = usePermissoes();
   // os.prazos = etapas com prazo, por modelo (só id/status: a central conta as atrasadas)
   // E4.1/E4.2: a separação e o consumo de material (estado por material do snapshot) — a seção conta o que falta
   const materiaisOs = useMemo(() => materiaisDaOs(os.itensOrcamento ?? []), [os.itensOrcamento]);
@@ -83,11 +92,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const produtosFora = useMemo(() => produtosForaDaSeparacao(os.itensOrcamento ?? []), [os.itensOrcamento]);
   // Loja de Módulos: a OS é do núcleo e continua inteira; o que é do Estoque (separar, reservar,
   // devolver) some quando a empresa não usa o módulo. O material consumido FICA: é custo da OS.
-  const modulos = useModulos();
   const temEstoque = modulos.tem("estoque");
-  // Loja de Módulos: com o Financeiro desligado a OS não fatura nem gera medição (o histórico fica na seção Cobrança)
-  const temFinanceiro = modulos.tem("financeiro");
-  // Os valores (o cartão e o R$ nas linhas das seções): só para quem vê o financeiro
+  // Os valores (o cartão Valores): só para quem vê o financeiro
   const verValores = temFinanceiro && pode("financeiro", "visualizar");
   // QA-24: nos registros da abertura feita pelo cliente (QR, portal), o autor é quem pediu, não o gestor dono do registro
   const historico: any[] = useMemo(() => (os.historico ?? []).map((h: any) => {
@@ -112,52 +118,44 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   }
   useEffect(() => () => { if (destaqueTimer.current) clearTimeout(destaqueTimer.current); }, []);
 
-  function rolarAteSecao(s: SecaoOs) {
-    // depois de a seção abrir (o conteúdo monta no mesmo clique)
+  /** Troca de aba e grava no link (dá para mandar "?aba=cobranca" para alguém), sem recarregar a página */
+  function trocarAba(a: AbaOs, c: ConversaOs | null = null) {
+    // saindo de Comentários, o número de não lidas relê (abrir a conversa marcou como lida)
+    if (aba === "comentarios" && a !== "comentarios") setVersaoNaoLidas((v) => v + 1);
+    setAba(a);
+    setConversa(a === "comentarios" ? c ?? "tecnico" : null);
+    try { window.history.replaceState(null, "", linkDaAba(a, c) || window.location.pathname); } catch { /* sem history */ }
+  }
+  function abrirPrazos() {
+    setPrazosAberto(true);
+    // depois de a Geral e o cartão montarem (no mesmo clique)
     setTimeout(() => {
-      const el = secaoRefs.current[s];
-      el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
-      el?.focus?.({ preventScroll: true });
+      prazosRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      prazosRef.current?.focus?.({ preventScroll: true });
     }, 0);
   }
-  // O link (?aba=…): o atendimento (atividades, formulários) ou a seção que absorveu a aba antiga
+  function irAoDestinoDoLink(d: DestinoDoLink) {
+    const p = destinoPermitido(d, visiveis);
+    if (p.aba !== aba || p.conversa !== conversa) trocarAba(p.aba, p.conversa);
+    if (p.foco === "atividades") setTimeout(irAoPainel, 0);
+    else if (p.foco === "prazos") abrirPrazos();
+    else if (p.aba === "geral") document.querySelector("[data-os-central]")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }
+  // O link (?aba=…): a aba certa; o atendimento (atividades, formulários) e os prazos, na Geral, rolam até lá
   useEffect(() => {
-    const d = destinoDoLink(abaInicial);
-    if (d.painel) irAoPainel();
-    else if (d.secao) rolarAteSecao(d.secao);
-    else if (d.gaveta) setGaveta(d.gaveta);
-  }, [abaInicial]);
-  // O aviso de mensagem no celular abre a OS com "#conversa-os": a gaveta, na conversa (o ?aba= do link vale mais)
+    const d = destinoInicial;
+    if (d.foco === "atividades") irAoPainel();
+    else if (d.foco === "prazos") abrirPrazos();
+  }, [abaInicial]); // eslint-disable-line react-hooks/exhaustive-deps
+  // O aviso de mensagem no celular abre a OS com "#conversa-os": a aba Comentários, na conversa (o ?aba= do link vale mais)
   useEffect(() => {
-    const g = gavetaDaAncora(typeof window === "undefined" ? null : window.location.hash);
-    if (g && !destinoDoLink(abaInicial).gaveta) setGaveta(g);
+    const c = conversaDaAncora(typeof window === "undefined" ? null : window.location.hash);
+    if (c && !abaInicial) { setAba("comentarios"); setConversa(c); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const gravarLink = (s: SecaoOs | null) => {
-    // A seção fica no link (dá para mandar "?aba=financeiro" para alguém) sem recarregar a página
-    try { window.history.replaceState(null, "", linkDaSecao(s) || window.location.pathname); } catch { /* sem history */ }
-  };
-  function abrirSecao(s: SecaoOs) {
-    setAbertas((a) => (a.has(s) ? a : new Set(a).add(s)));
-    gravarLink(s);
-    rolarAteSecao(s);
-  }
-  function alternarSecao(s: SecaoOs) {
-    if (abertas.has(s)) {
-      setAbertas((a) => { const n = new Set(a); n.delete(s); return n; });
-      if (typeof window !== "undefined" && window.location.search === linkDaSecao(s)) gravarLink(null);
-    } else {
-      setAbertas((a) => new Set(a).add(s));
-      gravarLink(s);
-    }
-  }
-  /** Um id de aba (de hoje ou antiga), de pendência ou de clique: o atendimento, uma seção ou o topo da OS */
+  /** Um id de aba (de hoje ou antiga), de pendência ou de clique: a aba, o atendimento ou os prazos */
   function irPara(id: string) {
-    const d = destinoDoLink(id);
-    if (d.painel) { irAoPainel(); return; }
-    if (d.secao) { abrirSecao(d.secao); return; }
-    if (d.gaveta) { abrirGaveta(d.gaveta); return; }
-    document.querySelector("[data-os-central]")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    irAoDestinoDoLink(destinoDoLink(id));
   }
 
   async function gerarMedicao() {
@@ -179,54 +177,34 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   }
   useEffect(() => { if (conferirInicial && osConcluida(initialOs)) abrirConferir(); }, [conferirInicial]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A próxima ação do topo leva ao lugar onde se resolve: o atendimento, uma seção, um bloco ou o painel Conferir
+  // A próxima ação do topo leva ao lugar onde se resolve: uma aba, o atendimento, um bloco ou o painel Conferir (na Geral)
   function irAoDestino(d: DestinoAcao) {
-    if (d.tipo === "painel") { irAoPainel(); return; }
-    if (d.tipo === "conferir") { abrirConferir(); return; }
     if (d.tipo === "aba") { irPara(d.aba); return; }
-    if (d.tipo === "bloco") {
+    if (d.tipo === "botao") return;
+    if (aba !== "geral") trocarAba("geral");
+    if (d.tipo === "painel") { setTimeout(irAoPainel, 0); return; }
+    if (d.tipo === "conferir") { abrirConferir(); return; }
+    setTimeout(() => {
       const alvo = document.querySelector(d.bloco === "adicionais" ? "[data-os-adicionais]" : "[data-aceite-os]");
       (alvo as HTMLElement | null)?.scrollIntoView?.({ behavior: "smooth", block: "center" });
-    }
+    }, 0);
   }
-  // "Conversa e histórico" (parte 4): a gaveta, sem sair da OS; o link guarda a aba (?aba=conversa, ?aba=historico)
-  function abrirGaveta(g: AbaGaveta) {
-    setGaveta(g);
-    try { window.history.replaceState(null, "", linkDaGaveta(g)); } catch { /* sem history */ }
-  }
-  function fecharGaveta() {
-    setGaveta(null);
-    setVersaoNaoLidas((v) => v + 1);
-    try {
-      const { search, hash, pathname } = window.location;
-      const linkDaGavetaAberto = !!destinoDoLink(new URLSearchParams(search).get("aba")).gaveta || !!gavetaDaAncora(hash);
-      if (linkDaGavetaAberto) window.history.replaceState(null, "", pathname);
-    } catch { /* sem history */ }
-  }
-  // O botão abre na conversa com o técnico; com mensagem nova só entre as equipes, abre nela
-  const irAConversa = () => abrirGaveta(naoLidas.tecnico === 0 && naoLidas.equipes > 0 && os.conversaOsAtiva !== false ? "equipes" : "tecnico");
   // Gerar medição (OS de contrato) e Emitir NFS-e: as mesmas regras do cabeçalho de antes
   const podeGerarMedicao = temFinanceiro && !!os.contrato && os.status === "CONCLUIDA" && !os.nadaACobrar && pode("financeiro", "medicoes");
   // QA-04: sem nada a cobrar, não há nota a emitir
   const podeNfse = os.status === "CONCLUIDA" && !os.nadaACobrar && temFinanceiro && modulos.tem("fiscal") && pode("financeiro", "fiscal");
 
-  // O que cada seção diz fechada (lib/os/ficha/secoes: regra pura)
-  const resumos = resumoDasSecoes({
-    verValores, itens: os.itensOrcamento.length, orcamentosVinculados: os.orcamentos?.length ?? 0, orcado: central.valor.orcado,
-    materiais: separacao, temEstoque, temFinanceiro, pagamento: central.pagamento, medicoes: os.medicoes.length,
-    fotos: os.galeria?.fotos.length ?? 0, documentos: os.galeria?.documentos.length ?? 0,
-    prazoOs: central.prazoOs, falta: central.falta,
-  });
+  // As abas com pendência da central ganham o ponto; o número entre parênteses, como no Field (lib/os/abas)
+  const comPendencia = abasComPendencia(central.falta);
+  const naoLidasTotal = naoLidas.tecnico + (os.conversaOsAtiva !== false ? naoLidas.equipes : 0);
+  const contagem = { anexos: (os.galeria?.fotos.length ?? 0) + (os.galeria?.documentos.length ?? 0), orcamentos: os.orcamentos?.length ?? 0, naoLidas: naoLidasTotal };
+  const resumoPrazos = resumoDosPrazos(central.prazoOs, central.falta);
 
-  const conteudo: Record<SecaoOs, () => React.ReactNode> = {
-    comercial: () => (
+  const conteudo: Record<Exclude<AbaOs, "geral">, () => React.ReactNode> = {
+    produtos: () => (
       <div className="space-y-6">
         {/* Conferência: o que estava previsto (equipamentos e orçamento de origem) e o que foi executado */}
         <PrevistoExecutado os={os} />
-        <section data-secao-orcamentos>
-          <h3 className="section-title mb-3">Orçamentos do comercial</h3>
-          <OsOrcamentosVinculados osId={os.id} clienteId={os.cliente.id} numeroOs={os.chamadoNumero ?? os.numero} vinculados={os.orcamentos ?? []} />
-        </section>
         <section data-secao-itens>
           <h3 className="section-title mb-3">Itens da OS</h3>
           <OsOrcamento osId={os.id} itens={os.itensOrcamento} clienteId={os.cliente.id} verCusto={verCusto} regraMateriais={os.regraMateriais}
@@ -235,14 +213,21 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         </section>
       </div>
     ),
-    materiais: () => (
+    orcamentos: () => (
+      <section data-secao-orcamentos>
+        <h3 className="section-title mb-3">Orçamentos do comercial</h3>
+        <OsOrcamentosVinculados osId={os.id} clienteId={os.cliente.id} numeroOs={os.chamadoNumero ?? os.numero} vinculados={os.orcamentos ?? []} />
+      </section>
+    ),
+    despesas: () => <DespesasCampoOs osId={os.id} />,
+    movimentacoes: () => (
       <div className="space-y-6">
         {/* A conferência dos materiais desta OS (a regra da fila): aviso, destaques e aprovar */}
         <ConferenciaMateriaisOs osId={os.id} versao={versaoMateriais} onAprovada={() => router.refresh()} />
         {/* E4.1: o que já foi separado (parcial/total), por quem, e o gancho da prestação de contas */}
         <OsSeparacao
           osId={os.id} materiais={materiaisOs} resumo={separacao} podeSeparar={pode("estoque", "separar")} temEstoque={temEstoque}
-          produtosFora={produtosFora} onIrComercial={() => abrirSecao("comercial")}
+          produtosFora={produtosFora} onIrComercial={() => trocarAba("produtos")}
           podeConsumir={pode("ordens", "editar") || pode("ordens", "concluir")} finalizada={os.status === "CONCLUIDA" || os.status === "CANCELADA" || !!os.fatura}
           cancelada={os.status === "CANCELADA"} exigirPrestacao={!!os.exigirPrestacaoMaterial} onMudou={() => router.refresh()}
         />
@@ -253,13 +238,10 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         </div>
       </div>
     ),
-    financeiro: () => (
-      <>
-        <OsFinanceiro osId={os.id} temContrato={!!os.contrato} concluida={os.status === "CONCLUIDA"} fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} nadaACobrar={!!os.nadaACobrar} medicoes={os.medicoes} itensOrcamento={os.itensOrcamento} contasReceber={os.contasReceber ?? []} abrirNfse={abrirNfse} onAbriuNfse={() => setAbrirNfse(false)} onAba={irPara} pedidoCliente={os.pedidoClienteSituacao ?? null} />
-        {temFinanceiro && pode("financeiro", "visualizar") && <div className="mt-6"><DespesasCampoOs osId={os.id} /></div>}
-      </>
+    cobranca: () => (
+      <OsFinanceiro osId={os.id} temContrato={!!os.contrato} concluida={os.status === "CONCLUIDA"} fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} nadaACobrar={!!os.nadaACobrar} medicoes={os.medicoes} itensOrcamento={os.itensOrcamento} contasReceber={os.contasReceber ?? []} abrirNfse={abrirNfse} onAbriuNfse={() => setAbrirNfse(false)} onAba={irPara} pedidoCliente={os.pedidoClienteSituacao ?? null} />
     ),
-    relatorios: () => (
+    anexos: () => (
       <div className="space-y-8">
         <section data-secao-relatorios><OsRelatorios osId={os.id} nadaACobrar={!!os.nadaACobrar} /></section>
         {/* Fotos & anexos em LARGURA TOTAL, embaixo dos relatórios: por equipamento + Geral + Documentos */}
@@ -269,23 +251,42 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         </section>
       </div>
     ),
-    prazos: () => <PrazosOs os={os} central={central} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />,
+    comentarios: () => <ComentariosAba osId={os.id} podeResponder={pode("ordens", "editar")} equipesAtiva={os.conversaOsAtiva !== false} conversa={conversa} />,
+    historico: () => (
+      <section className="card-padded max-w-3xl min-w-0" data-cartao="historico">
+        <HistoricoOs historico={historico} />
+      </section>
+    ),
   };
+
+  const barraDeAbas = (
+    <nav className="flex gap-0.5 overflow-x-auto [scrollbar-width:none] sm:pl-10" role="tablist" aria-label="Abas da OS" data-abas-os>
+      {visiveis.map((a) => {
+        const n = numeroDaAba(a, contagem);
+        return (
+          <button key={a} type="button" role="tab" aria-selected={aba === a} onClick={() => trocarAba(a)} data-aba-os={a}
+            className={cn("-mb-px flex items-center gap-1 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm transition-colors",
+              a === "cobranca" && "ml-2 border-l border-l-surface-border pl-4",
+              aba === a ? "border-b-acento font-semibold text-acento" : "border-b-transparent font-medium text-ink-muted hover:text-ink")}>
+            {TITULO_ABA[a]}
+            {n !== null && <span className={cn("tabular-nums font-normal", aba === a ? "text-acento" : "text-ink-subtle")} data-numero-aba={n}>({n})</span>}
+            {comPendencia.has(a) && <span className="ml-0.5 w-2 h-2 rounded-full bg-atencao" data-pendencia-aba aria-label="pendente" />}
+          </button>
+        );
+      })}
+    </nav>
+  );
 
   return (
     <div className="space-y-5" data-os-central>
       <NomeNaTrilha id={os.id} nome={os.chamadoNumero ?? os.numero} />
       <CabecalhoFicha
-        os={os} central={central} onIr={irAoDestino} onConversa={irAConversa} naoLidas={naoLidas.tecnico + (os.conversaOsAtiva !== false ? naoLidas.equipes : 0)}
+        os={os} central={central} onIr={irAoDestino} abas={barraDeAbas}
         onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))}
         gerarMedicao={{ pode: podeGerarMedicao, carregando: gerandoMedicao, executar: gerarMedicao }}
-        nfse={{ pode: podeNfse, abrir: () => { setAbrirNfse(true); abrirSecao("financeiro"); } }}
+        nfse={{ pode: podeNfse, abrir: () => { setAbrirNfse(true); irPara("cobranca"); } }}
         pedidoAceite={pedidoAceite}
       />
-
-      {/* Parte 4: a conversa com o técnico, entre as equipes e o histórico (com filtros), numa gaveta à direita */}
-      <GavetaConversa osId={os.id} aba={gaveta} onAba={abrirGaveta} onFechar={fecharGaveta} podeResponder={pode("ordens", "editar")}
-        equipesAtiva={os.conversaOsAtiva !== false} historico={historico} naoLidas={naoLidas} />
 
       {erroAcao && (
         <div role="alert" className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro rounded-lg px-3 py-2.5">
@@ -293,10 +294,25 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         </div>
       )}
 
-      {/* Ficha da OS (parte 3), SEM ABAS: à esquerda o atendimento e, embaixo, as seções recolhidas; à direita a ficha e
-          os valores. No celular, uma coluna: o atendimento, a ficha, os valores e as seções (app/globals.css). */}
-      <div className="os-central">
+      {/* A Geral, como no Field: a ficha à esquerda e o atendimento à direita. No celular, uma coluna na ordem do Field:
+          a ficha e depois o atendimento (app/globals.css). As outras abas mostram o que estava nas seções. */}
+      {aba === "geral" ? (
+      <div className="os-central" role="tabpanel" data-painel-aba="geral">
       <div className="os-colunas" data-colunas-os>
+        <aside className="os-col-ficha space-y-5 min-w-0" data-coluna-ficha aria-label="Ficha da OS">
+          <FichaOs os={os} central={central} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
+          {verValores && (
+            <ValoresOs onIr={(a) => trocarAba(a)} entrada={{
+              contrato: !!os.contrato, orcado: central.valor.orcado, medido: central.valor.medido, pagamento: central.pagamento,
+              faturamento: os.faturamento ? { total: Number(os.faturamento.total) || 0, faturado: Number(os.faturamento.faturado) || 0 } : null,
+            }} />
+          )}
+          {/* Os prazos e as etapas com prazo (do Frivo; a parte 2 leva para Dados da OS, com "Ver etapas") */}
+          <SecaoOsRecolhida id="prazos" titulo="Prazos e etapas" ref={prazosRef} resumo={resumoPrazos} aberta={prazosAberto} onAlternar={() => setPrazosAberto((v) => !v)}>
+            <PrazosOs os={os} central={central} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
+          </SecaoOsRecolhida>
+        </aside>
+
         <div className="os-col-atendimento space-y-5 min-w-0" data-coluna-atendimento>
           {/* Parte 5c: o painel Conferir (o que foi lançado e o que vai para a fatura, numa lista só), acima do atendimento */}
           {conferindo && (
@@ -310,10 +326,10 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
           <AvisoChegadaOs osId={os.id} clienteId={os.cliente?.id} avisos={os.avisosChegada ?? []} />
 
           {/* O ATENDIMENTO NA FRENTE (parte 2): as visitas, com os equipamentos atendidos */}
-          <AtendimentoOs ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => abrirSecao("relatorios")}
+          <AtendimentoOs ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")}
             rodape={
               /* Aceite do cliente: a prova de quem confirmou fecha o atendimento. Aguardando, sem faixa: o status está na frase
-                 do topo e enviar, copiar o link e colher a assinatura estão no botão "Pedir a confirmação do cliente" ou no Mais */
+                 do topo e enviar, copiar o link e colher a assinatura estão no botão "Pedir a confirmação do cliente" ou no Compartilhar */
               <AceiteNaOs controle={pedidoAceite} numero={os.numero} cliente={os.cliente?.nomeFantasia ?? os.cliente?.nome ?? ""} />
             } />
 
@@ -325,26 +341,11 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
           <OsPendenciaOrcamento osId={os.id} numero={os.chamadoNumero ?? os.numero} statusOs={os.status} sinal={os.orcamentos?.length ?? 0} />
         </div>
 
-        <aside className="os-col-ficha space-y-5 min-w-0" data-coluna-ficha aria-label="Ficha da OS">
-          <FichaOs os={os} central={central} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
-          {verValores && (
-            <ValoresOs onIr={abrirSecao} entrada={{
-              contrato: !!os.contrato, orcado: central.valor.orcado, medido: central.valor.medido, pagamento: central.pagamento,
-              faturamento: os.faturamento ? { total: Number(os.faturamento.total) || 0, faturado: Number(os.faturamento.faturado) || 0 } : null,
-            }} />
-          )}
-        </aside>
-
-        {/* As seções recolhidas (eram as abas): cada uma abre embaixo, sem sair da tela */}
-        <div className="os-col-secoes space-y-3 min-w-0" data-secoes-os>
-          {SECOES_OS.map((s) => (
-            <SecaoOsRecolhida key={s} id={s} ref={(el) => { secaoRefs.current[s] = el; }} resumo={resumos[s]} aberta={abertas.has(s)} onAlternar={() => alternarSecao(s)}>
-              {conteudo[s]()}
-            </SecaoOsRecolhida>
-          ))}
-        </div>
       </div>
       </div>
+      ) : (
+        <div className="min-w-0" role="tabpanel" data-painel-aba={aba}>{conteudo[aba]()}</div>
+      )}
     </div>
   );
 }

@@ -64,19 +64,20 @@
 @layer components {
   /* --- Ficha da OS: o layout decide pela LARGURA DISPONÍVEL (container query), não pela tela ---
      A tela conta o menu lateral (aberto ou recolhido) e o padding.
-     - .os-central: o espaço da ficha. Com 56rem (896 px) disponíveis, duas colunas: à esquerda o atendimento
-       e, embaixo dele, as seções recolhidas; à direita, estreita (20rem), a ficha e os valores.
-     - Abaixo disso, uma coluna na ordem do celular: o atendimento, a ficha e os valores, as seções. */
+     OS aberta no jeito do Field (docs/os-field/proposta.md, parte 1): a aba Geral tem a ficha à esquerda e o
+     atendimento à direita, como no Field.
+     - .os-central: o espaço da Geral. Com 56rem (896 px) disponíveis, duas colunas: à esquerda (26rem) a ficha, os
+       valores e "Prazos e etapas"; à direita, o atendimento.
+     - Abaixo disso, uma coluna na ordem do Field: a ficha e depois o atendimento. */
   .os-central { container: os-central / inline-size; }
   .os-colunas { display: flex; flex-direction: column; gap: 1.25rem; }
   @container os-central (min-width: 56rem) {
     .os-colunas {
-      display: grid; grid-template-columns: minmax(0, 1fr) 20rem; grid-template-rows: auto 1fr;
-      grid-template-areas: "atendimento ficha" "secoes ficha"; align-items: start;
+      display: grid; grid-template-columns: 26rem minmax(0, 1fr);
+      grid-template-areas: "ficha atendimento"; align-items: start;
     }
     .os-col-atendimento { grid-area: atendimento; }
     .os-col-ficha { grid-area: ficha; }
-    .os-col-secoes { grid-area: secoes; }
   }
 
   /* --- Cards e superfícies: branco, borda discreta, raio 14px, sombra levíssima --- */

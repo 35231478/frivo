@@ -6,11 +6,11 @@ import { Dica } from "@/components/ui/dica";
 import { ConversaEscritorio } from "@/components/chat/conversa-escritorio";
 import { urlConversaEscritorio } from "@/lib/chat/regras";
 
-/** A caixa da conversa; a altura é fixa na página e, na gaveta "Conversa e histórico" (parte 4), quem chama diz */
+/** A caixa da conversa; a altura é fixa na página e, na aba Comentários da OS, quem chama diz */
 const CAIXA = "rounded-card border border-surface-border overflow-hidden";
 
 /**
- * A gaveta "Conversa e histórico" da OS (parte 4; era o Resumo): a CONVERSA da OS com o campo (CHAT-1), a mesma da
+ * A aba Comentários da OS (era a gaveta "Conversa e histórico"): a CONVERSA da OS com o campo (CHAT-1), a mesma da
  * tela Conversas, aqui dentro da OS: todas as mensagens, de todas as atividades (a do app com a marca da atividade), em
  * tempo real; abrir marca como lida; escrever é de quem edita a OS; foto da câmera ou da galeria. O cliente nunca vê.
  */
@@ -29,7 +29,7 @@ export function ComentariosOs({ osId, podeResponder, altura = "h-[28rem]" }: { o
 }
 
 /**
- * A26: a gaveta "Conversa e histórico" da OS (parte 4; era o Resumo): a CONVERSA DA OS entre as equipes — todos que tiveram atividade na OS e o escritório, numa conversa
+ * A26: a aba Comentários da OS (era a gaveta "Conversa e histórico"): a CONVERSA DA OS entre as equipes — todos que tiveram atividade na OS e o escritório, numa conversa
  * só (no app, a mesma conversa na lista do Chat). Fica só para leitura depois de concluída a OS (os dias de Equipes ›
  * App do colaborador). O cliente nunca vê.
  */
