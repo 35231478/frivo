@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   const centro = new Map(centros.map((x) => [x.id, x.nome]));
   const reais = (v: number) => String(v).replace(".", ",");
 
-  const linhas = [["Competência", "Origem do lançamento", "Descrição", "Cliente/Fornecedor", "Categoria", "Centro de custo", "Cond. pagto", "Valor", "Código de referência", "Origem no Frivo"]];
+  const linhas = [["Competência", "Origem do lançamento", "Descrição", "Cliente/Fornecedor", "Categoria", "Centro de custo", "Cond. pagto", "Valor", "Código de referência", "Documento de origem"]];
   for (const l of c.visiveis) {
     linhas.push([
       formatarData(l.dia), ROTULO_ORIGEM_COMPETENCIA[l.origem], l.descricao, l.nome, categoriaDaConta(l, categorias)?.nome ?? "",
