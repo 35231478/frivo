@@ -5294,6 +5294,16 @@ model ContaPagar {
   pagamentoExternoId      String?  @map("pagamento_externo_id")
   /// Favorecido colaborador (salário, pró-labore): o nome continua em `fornecedor`
   tecnicoId          String?          @map("tecnico_id")
+  /// Nova despesa (docs/contas-pagar/proposta.md, P1): o dia a que a despesa pertence e o número que a identifica no
+  /// fornecedor. As contas antigas ficam vazias; onde precisar de uma data, vale o vencimento.
+  dataCompetencia    DateTime?        @map("data_competencia") @db.Date
+  codigoReferencia   String?          @map("codigo_referencia") @db.VarChar(60)
+  /// PARCELADO (P1): cada parcela é uma conta a pagar inteira. Todas apontam para a 1ª parcela (inclusive ela),
+  /// que é o lançamento; o número e o total viram o "2/3" da lista. As duplicatas da nota de compra gravam o
+  /// número e o total. Nulos nas contas antigas (prisma/sql/2027-05-20_nova_despesa.sql)
+  lancamentoId       String?          @map("lancamento_id")
+  parcelaNumero      Int?             @map("parcela_numero")
+  parcelaTotal       Int?             @map("parcela_total")
   /// Boleto desta conta (E2.1, "DDA manual"): linha digitável (47 dígitos, boleto bancário; 48,
   /// convênio/arrecadação) e o código de barras (44) — os dois só com dígitos, DVs conferidos
   linhaDigitavel     String?          @map("linha_digitavel")
@@ -5315,6 +5325,9 @@ model ContaPagar {
   tecnico             Tecnico?                    @relation(fields: [tecnicoId], references: [id], onDelete: SetNull)
   projeto             Projeto?                    @relation("ContaPagarProjeto", fields: [projetoId], references: [id], onDelete: SetNull)
   contaBancaria       ContaBancaria?              @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
+  /// O lançamento parcelado (a 1ª parcela) e as parcelas dele
+  lancamento          ContaPagar?                 @relation("ParcelasDaDespesa", fields: [lancamentoId], references: [id], onDelete: Restrict)
+  parcelas            ContaPagar[]                @relation("ParcelasDaDespesa")
   pagamentos          PagamentoContaPagar[]
   /// Reembolso de despesa de campo que gerou esta conta
   despesaCampo        DespesaCampo?
@@ -5335,6 +5348,8 @@ model ContaPagar {
   @@index([tecnicoId])
   @@index([projetoId])
   @@index([contaBancariaId])
+  @@index([empresaId, dataCompetencia])
+  @@index([lancamentoId])
   @@map("contas_pagar")
 }
 

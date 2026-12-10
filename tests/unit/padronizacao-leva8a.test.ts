@@ -80,7 +80,7 @@ describe("prioridade 1: o que mexe em dinheiro só aparece para quem pode", () =
     const src = ler("components/financeiro/contas-pagar-view.tsx");
     expect(src).toMatch(/\{podeLote && \(\s*<Link href="\/financeiro\/contas-pagar\/nova"/);
     expect(src).toContain("data-nova-conta");
-    expect(src).toContain("Nova conta"); // caixa de frase, como o resto
+    expect(src).toContain("Nova despesa"); // o nome do Conta Azul (P1), em caixa de frase
   });
 
   it("criar conta, editar conta e criar cobrança barram na própria rota da tela", () => {

@@ -1,3 +1,4 @@
+import { rotuloNoConjunto } from "@/lib/financeiro/parcelas";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -116,6 +117,9 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
           <p className="text-sm font-semibold text-ink mb-1">Dados da conta</p>
           <dl className="divide-y divide-surface-border">
             {linha("Vencimento", formatarData(conta.dataVencimento))}
+            {rotuloNoConjunto(conta.parcelaNumero, conta.parcelaTotal) && linha("Parcela", rotuloNoConjunto(conta.parcelaNumero, conta.parcelaTotal), "data-parcela-conta")}
+            {conta.dataCompetencia && linha("Competência", formatarData(conta.dataCompetencia), "data-competencia-conta")}
+            {conta.codigoReferencia && linha("Código de referência", conta.codigoReferencia, "data-codigo-referencia")}
             {linha("Saldo", <span className="font-semibold tabular-nums">{formatarMoeda(Number(conta.saldoRestante))}</span>)}
             {jurosMulta > 0 && linha(ROTULO_JUROS_MULTA, <span className="tabular-nums">{formatarMoeda(jurosMulta)} <span className="text-ink-muted">(no total)</span></span>, "data-juros-conta")}
             {linha("Categoria", <CategoriaBadge conta={conta} categorias={categorias} />)}

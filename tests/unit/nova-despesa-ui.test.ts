@@ -1,0 +1,158 @@
+// @vitest-environment happy-dom
+/**
+ * NOVA DESPESA (P1 do contas a pagar, docs/contas-pagar/proposta.md, Parte 1) num DOM de verdade: o formulário
+ * comum da Nova receita no tipo despesa, com os encaixes ligados.
+ *  - Linha digitável só com a forma Boleto e à vista; parcelado, ela sai e não vai no corpo;
+ *  - parcelado 3x grava as parcelas na rota da despesa e avisa "3 parcelas criadas.";
+ *  - pedido de compra só quando o fornecedor tem pedido;
+ *  - "Repetir lançamento?" acima de Condição de pagamento: ligado, saem parcelamento e vencimento, entram os
+ *    campos da repetição e o colaborador; Salvar grava a regra, não uma conta.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { permissoesTotais, type Permissoes } from "@/lib/permissoes";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: vi.fn(), back: () => {} }),
+  usePathname: () => "/financeiro", useSearchParams: () => new URLSearchParams(),
+}));
+const avisos = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/components/ui/avisos", async (original) => ({ ...(await original<object>()), toast: avisos.toast }));
+
+let root: Root;
+let caixa: HTMLDivElement;
+const chamadas: { url: string; metodo: string; corpo: any }[] = [];
+const respostas: Record<string, { status: number; corpo: unknown }> = {
+  "GET /api/cadastros/contas-bancarias": { status: 200, corpo: [{ id: "cb1", nome: "Conta principal", ativo: true }] },
+  "GET /api/cadastros/centros-custo": { status: 200, corpo: [] },
+  "GET /api/cadastros/fornecedores": { status: 200, corpo: [{ id: "f1", nome: "Distribuidora Exemplo", ativo: true }] },
+  "GET /api/cadastros/categorias-financeiras": { status: 200, corpo: [{ id: "cat1", nome: "Tarifas Bancárias", cor: "#0E7490", ativo: true }] },
+  "POST /api/contas-pagar": { status: 201, corpo: { ok: true } },
+  "POST /api/contas-pagar/recorrencias": { status: 201, corpo: { contasGeradas: 12 } },
+  "GET /api/pedidos-compra": { status: 200, corpo: [{ id: "pc1", numero: "PC-0007" }] },
+  "GET /api/tecnicos": { status: 200, corpo: [{ id: "t1", nome: "Rafael Lima" }] },
+  "GET /api/projetos": { status: 200, corpo: [] },
+};
+
+beforeAll(async () => {
+  await import("@/components/ui/avisos");
+  await import("@/components/providers/permissoes-provider");
+  await import("@/components/financeiro/lancamento/nova-despesa");
+}, 120_000);
+beforeEach(() => {
+  chamadas.length = 0;
+  nav.push.mockClear(); avisos.toast.mockClear();
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+    const corpo = init.body ? JSON.parse(String(init.body)) : null;
+    const metodo = String(init.method ?? "GET");
+    chamadas.push({ url, metodo, corpo });
+    const chave = Object.keys(respostas).filter((k) => { const [m, u] = k.split(" "); return m === metodo && url.startsWith(u); }).sort((a, b) => b.length - a.length)[0];
+    const r = chave ? respostas[chave] : { status: 200, corpo: [] };
+    return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
+  }));
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-10T15:00:00.000Z"));
+});
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = ""; });
+
+const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
+async function montar(el: React.ReactElement, permissoes: Permissoes = permissoesTotais()) {
+  const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+  caixa = document.createElement("div");
+  document.body.appendChild(caixa);
+  root = createRoot(caixa);
+  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: el })); });
+  await esperar();
+}
+const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector(sel) as T | null;
+const $$ = (sel: string) => [...document.querySelectorAll(sel)] as HTMLElement[];
+const txt = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const clicar = async (el: Element | null) => { expect(el).not.toBeNull(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+async function digitar(el: Element | null, v: string) {
+  expect(el).not.toBeNull();
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
+  await esperar();
+}
+
+async function despesa() {
+  const { NovaDespesa } = await import("@/components/financeiro/lancamento/nova-despesa");
+  await montar(createElement(NovaDespesa, { contaPadraoId: "cb1" }));
+}
+const selectComOpcao = (opcao: string) => $$("select").find((s) => [...(s as HTMLSelectElement).options].some((o) => o.value === opcao)) as HTMLSelectElement;
+async function escolher(sel: HTMLSelectElement | undefined | null, v: string) {
+  expect(sel).toBeTruthy();
+  await act(async () => { sel!.value = v; sel!.dispatchEvent(new Event("change", { bubbles: true })); });
+  await esperar();
+}
+async function preencherBasico(valor = "900") {
+  await digitar($('[data-campo-nome="descricao"] input'), "Reforma do galpão");
+  await digitar($("[data-input-dinheiro]"), valor);
+  await clicar($('[data-campo-nome="categoriaId"] [data-busca-select]'));
+  await clicar($('[data-opcao="cat1"]'));
+}
+const posts = () => chamadas.filter((c) => c.metodo === "POST");
+
+describe("Nova despesa: boleto e parcelado", () => {
+  it("a linha digitável só aparece com a forma Boleto e à vista; parcelado, ela sai e o boleto não vai no corpo", async () => {
+    await despesa();
+    expect($("[data-encaixe=forma]")).toBeNull();
+    await escolher(selectComOpcao("BOLETO"), "BOLETO");
+    expect(txt($("[data-encaixe=forma]"))).toContain("Linha digitável");
+    await escolher($("[data-parcelamento]") as HTMLSelectElement, "3");
+    expect($("[data-encaixe=forma]")).toBeNull();
+    await preencherBasico();
+    await clicar($("[data-salvar]"));
+    expect(posts().map((c) => c.url)).toEqual(["/api/contas-pagar"]);
+    const corpo = posts()[0].corpo;
+    expect(corpo.boleto).toBeNull();
+    expect(corpo.parcelas.map((p: any) => [p.vencimento, p.valor])).toEqual([["2027-01-09", 300], ["2027-02-09", 300], ["2027-03-09", 300]]);
+    expect(corpo).toMatchObject({ valorTotal: 900, formaPagamento: "BOLETO", contaBancariaId: "cb1", fornecedorId: null });
+    expect(avisos.toast).toHaveBeenCalledWith("3 parcelas criadas.");
+  });
+});
+
+describe("Nova despesa: pedido de compra", () => {
+  it("só aparece com o fornecedor escolhido que tem pedido, e o escolhido vai no corpo", async () => {
+    await despesa();
+    expect($("[data-pedido-compra]")).toBeNull();
+    await clicar($('[data-campo-nome="fornecedorId"] [data-busca-select]'));
+    await clicar($('[data-opcao="f1"]'));
+    expect(chamadas.some((c) => c.url === "/api/pedidos-compra?resumo=1&fornecedorId=f1")).toBe(true);
+    await escolher($("[data-pedido-compra]") as HTMLSelectElement, "pc1");
+    await preencherBasico();
+    await clicar($("[data-salvar]"));
+    expect(posts()[0].corpo).toMatchObject({ fornecedorId: "f1", pedidoCompraId: "pc1" });
+  });
+});
+
+describe("Nova despesa: Repetir lançamento", () => {
+  it("a chave fica acima do título; ligada, saem parcelamento e vencimento e Salvar grava a regra com o colaborador", async () => {
+    await despesa();
+    const condicao = $('[data-bloco="condicao"]')!;
+    const chave = condicao.querySelector("[data-repetir-lancamento]")!;
+    expect(txt(chave)).toBe("Repetir lançamento?");
+    expect(chave.nextElementSibling!.textContent).toBe("Condição de pagamento");
+    expect($("[data-parcelamento]")).not.toBeNull();
+
+    await clicar(chave.querySelector("input"));
+    expect($("[data-parcelamento]")).toBeNull();
+    expect($('[data-campo-nome="dataVencimento"]')).toBeNull();
+    expect($("[data-campos-repeticao]")).not.toBeNull();
+    // Sem fornecedor nem colaborador, a tela diz o que falta e nada vai ao servidor
+    await preencherBasico("1200");
+    await clicar($("[data-salvar]"));
+    expect(posts()).toHaveLength(0);
+    expect(txt(document.body)).toContain("Escolha o fornecedor ou o colaborador.");
+
+    await escolher($("[data-colaborador]") as HTMLSelectElement, "t1");
+    await clicar($("[data-salvar]"));
+    expect(posts().map((c) => c.url)).toEqual(["/api/contas-pagar/recorrencias"]);
+    expect(posts()[0].corpo).toMatchObject({ descricao: "Reforma do galpão", valor: 1200, tecnicoId: "t1", fornecedorId: null, categoriaId: "cat1", contaBancariaId: "cb1" });
+    expect(avisos.toast).toHaveBeenCalledWith("12 despesas criadas.");
+    expect(nav.push).toHaveBeenCalledWith("/financeiro/contas-pagar");
+  });
+});

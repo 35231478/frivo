@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
+import { chaveDiaCivil } from "@/lib/fuso";
 import { PageHeader } from "@/components/ui/page-header";
 import { ContaPagarForm } from "@/components/financeiro/conta-pagar-form";
 import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
@@ -32,6 +33,7 @@ export default async function EditarContaPagarPage({ params }: { params: Promise
     valorPago: Number(conta.valorPago),
     saldoRestante: Number(conta.saldoRestante),
     dataVencimento: conta.dataVencimento ? conta.dataVencimento.toISOString() : null,
+    dataCompetencia: conta.dataCompetencia ? chaveDiaCivil(conta.dataCompetencia) : null,
   };
 
   return (

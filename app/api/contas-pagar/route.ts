@@ -9,6 +9,7 @@ import { ErroObraDaConta, obraParaGravar, registrarContaNaObra } from "@/lib/pro
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
+import { ehParcelado, motivoNaoParcelarDespesa, parcelasDaDespesa } from "@/lib/financeiro/nova-despesa";
 
 export async function GET() {
   const guard = await exigirPermissao("financeiro", "visualizar");
@@ -38,7 +39,12 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
 
-  if (!d.fornecedorId) return NextResponse.json({ erro: "Escolha o fornecedor (cadastre-o em Financeiro › Fornecedores se ainda não existir)." }, { status: 400 });
+  // Fornecedor opcional, como no Conta Azul (pergunta 4): tarifa de banco, imposto
+  const parcelado = ehParcelado(d.parcelas);
+  if (parcelado) {
+    const motivo = motivoNaoParcelarDespesa(d.valorTotal, d.parcelas!, d.boleto);
+    if (motivo) return NextResponse.json({ erro: motivo }, { status: 400 });
+  }
 
   const boleto = boletoParaGravar(d.boleto);
   if (!boleto.ok) return NextResponse.json({ erro: boleto.erro }, { status: 400 });
@@ -60,8 +66,7 @@ export async function POST(req: NextRequest) {
   catch (e) { if (e instanceof ErroObraDaConta) return erroNoCampo("projetoId", e.message, e.status); throw e; }
 
   const numero = await proximoNumeroContaPagar(empresaId);
-  const conta = await prisma.contaPagar.create({
-    data: {
+  const dados = {
       empresaId,
       numero,
       // Vínculo pelo ID; nome/CNPJ copiados do cadastro só como histórico
@@ -72,7 +77,7 @@ export async function POST(req: NextRequest) {
       valorTotal: d.valorTotal,
       valorPago: 0,
       saldoRestante: d.valorTotal,
-      status: "PENDENTE",
+      status: "PENDENTE" as const,
       dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : null,
       formaPagamento: d.formaPagamento || null,
       // `banco` é o banco do fornecedor (texto); a conta de onde sai é o vínculo
@@ -83,9 +88,29 @@ export async function POST(req: NextRequest) {
       categoriaId: categoria.categoriaId ?? null,
       centroCustoId: centro.centroCustoId ?? null,
       projetoId: obra.projetoId ?? null,
-      ...boleto.dados,
-    },
-  });
-  if (conta.projetoId) await registrarContaNaObra(empresaId, { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" }, null, conta.projetoId, conta);
-  return NextResponse.json(conta, { status: 201 });
+      dataCompetencia: d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
+      codigoReferencia: d.codigoReferencia || null,
+  };
+  const quem = { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" };
+  if (!parcelado) {
+    const conta = await prisma.contaPagar.create({ data: { ...dados, ...boleto.dados } });
+    if (conta.projetoId) await registrarContaNaObra(empresaId, quem, null, conta.projetoId, conta);
+    return NextResponse.json(conta, { status: 201 });
+  }
+  // Parcelado: cada parcela é uma conta a pagar inteira, todas na MESMA transação (ou todas, ou nenhuma), apontando
+  // para a 1ª (lib/financeiro/nova-despesa.ts)
+  const contas = await prisma.$transaction(async (tx) => {
+    const criadas: Awaited<ReturnType<typeof tx.contaPagar.create>>[] = [];
+    for (const p of parcelasDaDespesa(numero, d.parcelas!)) {
+      const lancamentoId: string | undefined = criadas[0]?.id;
+      const c = await tx.contaPagar.create({
+        data: { ...dados, ...p, valorPago: 0, saldoRestante: p.valorTotal, ...(lancamentoId && { lancamentoId }) },
+      });
+      // A 1ª parcela é o lançamento: aponta para ela mesma
+      criadas.push(lancamentoId ? c : await tx.contaPagar.update({ where: { id: c.id }, data: { lancamentoId: c.id } }));
+    }
+    return criadas;
+  }, { timeout: 20_000 });
+  for (const c of contas) if (c.projetoId) await registrarContaNaObra(empresaId, quem, null, c.projetoId, c);
+  return NextResponse.json({ ...contas[0], parcelas: contas.map((c) => ({ id: c.id, numero: c.numero })) }, { status: 201 });
 }

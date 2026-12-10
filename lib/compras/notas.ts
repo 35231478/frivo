@@ -642,7 +642,9 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
         data: {
           empresaId, numero: numeros[i],
           fornecedorId: nota.fornecedorId, fornecedor: nota.fornecedor.nome, fornecedorCnpj: nota.fornecedor.documento ?? nota.emitenteCnpj,
-          descricao: `NF ${nota.numero}/${nota.serie}${parcelas.length > 1 ? ` — parcela ${i + 1}/${parcelas.length}` : ""}`,
+          // P1 do contas a pagar: "Compra NF 123/1"; o "2/3" vem do número e do total, na frente, como no Conta Azul
+          descricao: `Compra NF ${nota.numero}/${nota.serie}`,
+          ...(parcelas.length > 1 && { parcelaNumero: i + 1, parcelaTotal: parcelas.length }),
           valorTotal: valor, valorPago: 0, saldoRestante: valor, status: "PENDENTE", dataVencimento: new Date(`${p.vencimento}T12:00:00.000Z`),
           notaCompraId: nota.id, pedidoCompraId: pedidoDaConta,
           categoriaId: nota.categoriaId, centroCustoId: nota.centroCustoId, formaPagamento: nota.formaPagamento, contaBancariaId,
