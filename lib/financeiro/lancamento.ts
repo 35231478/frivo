@@ -8,6 +8,7 @@
  * Puro: a tela e os testes leem daqui.
  */
 import { principalDoRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import type { ConfigRepeticao } from "@/lib/financeiro/recorrencia";
 
 export type TipoLancamento = "receita" | "despesa";
 
@@ -30,6 +31,13 @@ export interface ConfigLancamento {
    * P3 do contas a pagar (docs/contas-pagar/p3-rateio.md).
    */
   temRateio: boolean;
+  /**
+   * Repetir lançamento (docs/contas-receber/proposta.md, 1.4; PR 4): a receita cria a regra com todas as ocorrências.
+   * A despesa também, desde o P4 do contas a pagar (docs/contas-pagar/p4-repeticao.md), nas regras dela.
+   */
+  temRepeticao: boolean;
+  /** "receitas" / "despesas" (o aviso de salvar a repetição) */
+  plural: string;
   /** A rota que grava e a lista para onde Salvar volta */
   rota: string;
   lista: string;
@@ -52,6 +60,8 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     rotuloConta: "Conta de recebimento",
     temNsu: true,
     temRateio: true,
+    temRepeticao: true,
+    plural: "receitas",
     rota: "/api/contas-receber",
     lista: "/financeiro/contas-receber",
     ajudaCompetencia: "Mês a que a receita pertence. O vencimento é quando o cliente paga.",
@@ -69,6 +79,9 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     rotuloConta: "Conta de pagamento",
     temNsu: false,
     temRateio: true,
+    // P4 do contas a pagar: a despesa usa a repetição com fim do módulo comum
+    temRepeticao: true,
+    plural: "despesas",
     rota: "/api/contas-pagar",
     lista: "/financeiro/contas-pagar",
     ajudaCompetencia: "Mês a que a despesa pertence. O vencimento é quando a empresa paga.",
@@ -101,6 +114,8 @@ export interface DadosLancamento {
   parcelas?: { valor: number; vencimento: string }[];
   /** O rateio, quando ligado (duas linhas ou mais) */
   rateio?: LinhaRateio[];
+  /** A repetição, quando ligada: o vencimento é o da 1ª ocorrência e a competência, a da 1ª */
+  repeticao?: ConfigRepeticao & { diaVencimento?: number };
 }
 
 /**
@@ -125,6 +140,7 @@ export function corpoDoLancamento(tipo: TipoLancamento, d: DadosLancamento, extr
     observacao: d.observacao.trim() || null,
     ...(d.parcelas && { parcelas: d.parcelas }),
     ...(d.rateio && { rateio: d.rateio }),
+    ...(d.repeticao && { repeticao: { ...d.repeticao, primeiroVencimento: d.vencimento } }),
   };
   if (tipo === "receita") return { clienteId: d.contraparteId, valor: d.valor, nsu: d.nsu?.trim() || null, ...comum };
   return { fornecedorId: d.contraparteId || null, valorTotal: d.valor, ...comum, ...extras };

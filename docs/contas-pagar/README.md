@@ -17,7 +17,8 @@ componente da Nova receita, com as mesmas decisões.
 | `p1-nova-despesa.md` | Fase 2, PR P1: a Nova despesa no formulário comum, fornecedor opcional, competência, código, parcelado com "2/3" e as duplicatas da nota com número |
 | `p2-categorias.md` | Fase 2, PR P2: as despesas automáticas (nota de compra, despesa de campo, veículo e comissão) com a categoria padrão |
 | `p3-rateio.md` | Fase 2, PR P3: o rateio por categoria e centro de custo na despesa, nas tabelas do contas a pagar |
-| `prints/` | `antes-*`: o Frivo de antes da fase 2, na empresa de demonstração. `rascunho-*`: o rascunho. `p0-*`: antes e depois do P0. `p1-*`: depois do P1. `p2-*`: depois do P2. `p3-*`: depois do P3 |
+| `p4-repeticao.md` | Fase 2, PR P4: a repetição no módulo comum, sempre com fim, com o "5/12", o rateio e o código |
+| `prints/` | `antes-*`: o Frivo de antes da fase 2, na empresa de demonstração. `rascunho-*`: o rascunho. `p0-*`: antes e depois do P0. `p1-*`: depois do P1. `p2-*`: depois do P2. `p3-*`: depois do P3. `p4-*`: depois do P4 |
 
 **Regra dos prints do Conta Azul.** Servem só para olhar. Nunca entram no repositório nem em PR: têm dados
 reais de outra empresa e a tela é de outro produto. Os documentos descrevem com palavras próprias o que o

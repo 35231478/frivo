@@ -13,7 +13,7 @@ import { enviarBoleto, type ResultadoEmail } from "@/lib/email";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
-import { mensagemBoletoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { camposDoConjunto, mensagemBoletoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { ENCARGOS_FABRICA, encargosDaEmissao, type Encargos } from "@/lib/financeiro/boleto-encargos";
 
 export class ErroBoleto extends Error {
@@ -72,7 +72,7 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
   emitida = await prisma.$transaction(async (tx) => {
     const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contas_receber WHERE id = ${contaId} AND empresa_id = ${empresaId} FOR UPDATE`;
     if (!trava) throw new ErroBoleto("Conta não encontrada", 404);
-    const conta = await tx.contaReceber.findFirst({ where: { id: contaId, empresaId, excluidaEm: null }, include: { cliente: true } });
+    const conta = await tx.contaReceber.findFirst({ where: { id: contaId, empresaId, excluidaEm: null }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } } } });
     if (!conta) throw new ErroBoleto("Conta não encontrada", 404);
     const motivo = motivoSemBoleto(conta);
     if (motivo) throw new ErroBoleto(motivo);
@@ -89,8 +89,9 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
         // O que falta receber (baixa parcial já descontada); parcela = o valor dela
         valorNominal: saldoDaConta(conta),
         dataVencimento: vencimento,
-        // Parcela: "Parcela 2/3" na frente do que a pessoa escreveu (o cliente vê de qual parcela é)
-        mensagem: mensagemBoletoDaConta(conta, o.mensagem),
+        // Parcela: "Parcela 2/3" na frente do que a pessoa escreveu (o cliente vê de qual parcela é); ocorrência da
+        // repetição: "Cobrança 5/12"
+        mensagem: mensagemBoletoDaConta(camposDoConjunto(conta), o.mensagem),
         descontoValor: o.descontoValor,
         multaPercentual: enc.encargos.multaPercentual,
         jurosPercentualMes: enc.encargos.jurosPercentualMes,

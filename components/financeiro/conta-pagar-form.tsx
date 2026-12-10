@@ -26,7 +26,7 @@ import {
   motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioInicial, rateioNoTotal, temRateio, type BaseRateio, type LinhaRateio,
 } from "@/lib/financeiro/rateio";
 import {
-  AJUDA_ESCOPO, ESCOPOS, ROTULO_ESCOPO, corpoDaRecorrencia, formRecorrenciaDoVencimento, formRecorrenciaInicial, validarRegra,
+  AJUDA_ESCOPO, ESCOPOS, MAX_OCORRENCIAS, MSG_TERMINO_INVALIDO, ROTULO_ESCOPO, corpoDaRecorrencia, ocorrenciasValidas, formRecorrenciaDoVencimento, formRecorrenciaInicial, validarRegra,
   type EscopoEdicao,
 } from "@/lib/financeiro/conta-pagar-recorrencia";
 
@@ -61,6 +61,9 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
   const [rateioBase, setRateioBase] = useState<BaseRateio>(() => ({ linhas: rateioAntes, total: Number(initialData?.valorTotal ?? 0) }));
   const jaPagaEmParte = Number(initialData?.valorPago ?? 0) > 0;
   const [escopo, setEscopo] = useState<EscopoEdicao>("ESTA");
+  // Regra antiga sem fim: o "esta e as próximas" pede o término (P4, sempre com fim), contando esta conta
+  const pedeTermino = daRecorrencia && !!initialData?.recorrenciaSemFim && escopo === "ESTA_E_PROXIMAS";
+  const [ocorrenciasFim, setOcorrenciasFim] = useState("12");
 
   const [form, setForm] = useState({
     fornecedorId: initialData?.fornecedorId ?? "",
@@ -138,7 +141,7 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
   async function salvarRecorrencia() {
     const valor = Number(form.valorTotal);
     const corpo = { ...corpoDaRecorrencia(rec), descricao: form.descricao.trim(), valor };
-    const problema = validarRegra(corpo);
+    const problema = validarRegra(corpo, { comFim: true });
     if (problema) { setErro(problema); return; }
     if (favorecido === "COLABORADOR" ? !tecnicoId : !form.fornecedorId) {
       setErro(favorecido === "COLABORADOR" ? "Escolha o colaborador." : "Escolha o fornecedor.");
@@ -174,6 +177,7 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
     // Fornecedor opcional, como na Nova despesa (P1, pergunta 4): tarifa de banco, imposto
     if (!form.descricao.trim()) { setErro("Descrição é obrigatória."); return; }
     if (!form.valorTotal || Number(form.valorTotal) <= 0) { setErro("Informe um valor válido."); return; }
+    if (pedeTermino && !jaPagaEmParte && !ocorrenciasValidas(Number(ocorrenciasFim))) { setErro(MSG_TERMINO_INVALIDO); return; }
     if (form.boleto.replace(/\D/g, "")) { const b = lerBoleto(form.boleto); if (!b.ok) { setErro(`Boleto: ${b.erro}`); return; } }
     const comRateio = aceitaRateio && rateioLigado;
     if (comRateio) { const m = motivoRateioInvalido(valorNum, linhasRateio); if (m) { setErro(`Rateio: ${m}`); return; } }
@@ -203,6 +207,7 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
           ...(comRateio ? { rateio: normalizarRateio(linhasRateio, valorNum) } : temRateio(rateioAntes) && isEditing ? { rateio: null } : {}),
           // Conta de despesa recorrente: o alcance do ajuste (a paga em parte muda só ela)
           ...(daRecorrencia && !jaPagaEmParte && { escopo }),
+          ...(pedeTermino && !jaPagaEmParte && { ocorrencias: Number(ocorrenciasFim) }),
         }),
       });
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErroObra(e.campos?.projetoId ?? null); setErro(e.erro ?? "Não foi possível salvar a conta."); return; }
@@ -246,6 +251,14 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
                     </span>
                   </label>
                 ))}
+                {pedeTermino && (
+                  <label className="flex flex-wrap items-center gap-2 text-sm text-ink pt-1" data-pede-termino>
+                    Termina após
+                    <Input type="number" min={1} max={MAX_OCORRENCIAS} className="w-24 text-right tabular-nums" value={ocorrenciasFim}
+                      onChange={(e) => setOcorrenciasFim(e.target.value)} data-ocorrencias-fim aria-label="Quantas ocorrências, contando esta" />
+                    ocorrências, contando esta
+                  </label>
+                )}
               </>
             )}
           </div>

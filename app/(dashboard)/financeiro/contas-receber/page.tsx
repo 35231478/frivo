@@ -10,6 +10,7 @@ import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContasReceberView, type ContaView, type ResumoReceber } from "@/components/financeiro/contas-receber-view";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-server";
 
 export const metadata: Metadata = { title: "Contas a receber" };
 
@@ -92,6 +93,8 @@ export default async function ContasReceberPage({
           // Renegociação: de onde veio (esta é a conta nova) e para onde foi (esta é a original)
           renegociadaEm: { select: { numero: true } },
           _count: { select: { renegociadas: true } },
+          // Repetir lançamento (PR 4): o total do "5/12" é o número de ocorrências da regra
+          recorrencia: { select: { ocorrencias: true } },
           // Parcela: a origem e as notas são as do lançamento (a conta que foi dividida)
           lancamento: {
             select: {
@@ -106,6 +109,9 @@ export default async function ContasReceberPage({
         ...janela(pagina, porPagina),
       })
     : [];
+
+  // Ocorrência da repetição: quantas seguintes ainda estão em aberto (Editar e Cancelar perguntam o alcance)
+  const proximas = await contarProximasEmAberto(prisma, empresaId, contas);
 
   const resumo = Object.fromEntries(CARDS_PERIODO_RECEBER.map((k, i) => [
     k, {
@@ -125,6 +131,8 @@ export default async function ContasReceberPage({
     renegociacao: c._count.renegociadas > 0 || (c.lancamento?._count.renegociadas ?? 0) > 0,
     renegociadaEmNumero: c.renegociadaEm?.numero ?? null,
     lancamentoId: c.lancamentoId, lancamentoNumero: c.lancamento?.numero ?? null, parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal,
+    recorrenciaId: c.recorrenciaId, recorrenciaNumero: c.recorrenciaNumero, recorrenciaTotal: c.recorrencia?.ocorrencias ?? null,
+    recorrenciaProximas: proximas.get(c.id) ?? 0,
     dataVencimento: c.dataVencimento ? c.dataVencimento.toISOString() : null,
     dataRecebimento: c.dataRecebimento ? c.dataRecebimento.toISOString() : null,
     status: c.status, banco: c.banco, formaPagamento: c.formaPagamento,
