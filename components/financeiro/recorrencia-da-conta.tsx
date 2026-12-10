@@ -40,7 +40,7 @@ export function TornarRecorrente({ conta, onPronto, onCancelar }: {
   async function salvar() {
     setErro("");
     const corpo = { ...corpoDaRecorrencia(rec), descricao: conta.descricao, valor: conta.valorTotal };
-    const problema = validarRegra(corpo);
+    const problema = validarRegra(corpo, { comFim: true });
     if (problema) { setErro(problema); return; }
     setSalvando(true);
     try {

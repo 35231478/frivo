@@ -27,6 +27,8 @@ import {
 } from "@/lib/financeiro/recorrencia";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
+import { AbasObservacoesAnexo, EscolherAnexos, ListaAnexos, conferirArquivos, enviarAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
+import { avisoAnexosNaoEnviados } from "@/lib/financeiro/anexos-receber";
 import {
   motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioInicial, rateioNoTotal, type BaseRateio, type LinhaRateio,
 } from "@/lib/financeiro/rateio";
@@ -114,23 +116,8 @@ export interface EncaixesLancamento {
   fimDasInformacoes?: Encaixe;
   /** Abaixo da forma de pagamento: Linha digitável do boleto */
   abaixoDaForma?: Encaixe;
-  /** Dentro da repetição, abaixo das configurações: Valor a confirmar */
+  /** Dentro da repetição, abaixo das configurações: Colaborador e Valor a confirmar (despesa) */
   naRepeticao?: Encaixe;
-}
-
-/**
- * REPETIR LANÇAMENTO, enquanto o módulo comum de repetição (PR 4) não chega: quem liga o tipo traz os campos e a
- * gravação da regra; o formulário só põe a chave "Repetir lançamento?" acima de Condição de pagamento (como na
- * despesa do Conta Azul) e, ligada, troca parcelamento e vencimento pelos campos da repetição.
- */
-export interface RepeticaoLancamento {
-  ligada: boolean;
-  /** Ligou ou desligou. Recebe o vencimento em vigor: a regra parte dele */
-  alternar: (ligada: boolean, vencimento: string | null) => void;
-  /** Os campos da repetição, no lugar de parcelamento e vencimento */
-  campos: (e: EstadoDoLancamento) => ReactNode;
-  /** Grava a regra no lugar do lançamento: o aviso de sucesso ou o erro */
-  salvar: (d: DadosLancamento) => Promise<{ aviso: string } | { erro: string }>;
 }
 
 export interface FormLancamentoProps {
@@ -142,17 +129,15 @@ export interface FormLancamentoProps {
   encaixes?: EncaixesLancamento;
   /** Os campos dos encaixes, no corpo do POST (ou uma função do estado da tela) */
   extras?: Record<string, unknown> | ((e: EstadoDoLancamento) => Record<string, unknown>);
-  /** Repetir lançamento (por enquanto só a despesa traz) */
-  repeticao?: RepeticaoLancamento;
 }
 
 /**
  * NOVA RECEITA e NOVA DESPESA: um formulário só, a tela do Conta Azul (docs/contas-receber/proposta.md, Parte 1),
- * com os componentes do Frivo: Informações do lançamento, Condição de pagamento e Observações; rodapé com Voltar e
- * Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
+ * com os componentes do Frivo: Informações do lançamento, Condição de pagamento e as abas Observações e Anexo; rodapé
+ * com Voltar e Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
  * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
  */
-export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, repeticao }: FormLancamentoProps) {
+export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras }: FormLancamentoProps) {
   const cfg = CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
   const erros = useErrosDoFormulario();
@@ -161,12 +146,17 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const [versao, setVersao] = useState(0);
   const [f, setF] = useState<Form>(() => vazio(contaPadraoId, categoriaInicial));
   const upd = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
+  // Aba Anexo: os arquivos escolhidos ficam aqui e só sobem DEPOIS que a conta é criada (com o id dela)
+  const [anexos, setAnexos] = useState<File[]>([]);
+  const escolherAnexos = (lista: File[]) => {
+    const { aceitos, erro } = conferirArquivos(lista);
+    erros.definirCampo("anexos", erro);
+    if (aceitos.length) setAnexos((xs) => [...xs, ...aceitos]);
+  };
 
-  // Repetir lançamento (o módulo comum, PR 4: a receita) e parcelamento não se combinam: ligada, o parcelamento some
+  // Repetir lançamento e parcelamento não se combinam: com a repetição ligada, o parcelamento some (à vista)
   const repetir = cfg.temRepeticao && f.repetir;
-  // A repetição de fora (a despesa traz a dela, com os próprios campos no lugar de parcelamento e vencimento)
-  const repetindo = !!repeticao?.ligada;
-  const parcelado = !repetir && !repetindo && geraParcelas(f.parcelamento);
+  const parcelado = !repetir && geraParcelas(f.parcelamento);
   const qtd = f.parcelamento === "AVISTA" ? 1 : f.parcelamento;
   const vencimento = f.vencimento ?? vencimentoPadrao(f.competencia, f.parcelamento);
   const intervalo: IntervaloParcelas = f.intervalo === "DIAS" ? { tipo: "DIAS", dias: Number(f.dias) } : { tipo: "MENSAL" };
@@ -180,7 +170,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const plano = ajuste?.chave === chavePlano ? ajuste.plano : planoBase;
   const motivoPlano = parcelado && plano.length ? motivoPlanoInvalido(f.valor ?? 0, plano) : null;
   const mudarLinha = (i: number, campo: keyof ParcelaPlano, v: string) => setAjuste({ chave: chavePlano, plano: mudarParcela(plano, i, campo, v) });
-  const estado: EstadoDoLancamento = { contraparteId: f.contraparteId, descricao: f.descricao, valor: f.valor, forma: f.forma, parcelado, vencimento, repetindo };
+  const estado: EstadoDoLancamento = { contraparteId: f.contraparteId, descricao: f.descricao, valor: f.valor, forma: f.forma, parcelado, vencimento, repetindo: repetir };
 
   // Rateio: ligar leva a categoria e o centro escolhidos para a 1ª linha; desligar (pela chave ou ao sobrar uma linha)
   // traz de volta os da maior linha
@@ -223,7 +213,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       const motivo = motivoRateioInvalido(f.valor ?? 0, linhasRateio);
       if (motivo) c.rateio = motivo;
     } else if (!f.categoriaId) c.categoriaId = "Escolha a categoria.";
-    if (!vencimento && !repetindo) c.dataVencimento = parcelado ? "Informe o 1º vencimento." : "Informe o vencimento.";
+    if (!vencimento) c.dataVencimento = parcelado ? "Informe o 1º vencimento." : "Informe o vencimento.";
     if (motivoIntervalo) c.intervalo = motivoIntervalo;
     if (motivoPlano) c.parcelas = motivoPlano;
     if (cfg.temNsu && f.informarNsu && !f.nsu.trim()) c.nsu = "Informe o NSU ou desmarque a opção.";
@@ -246,30 +236,37 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
         nsu: cfg.temNsu && f.informarNsu ? f.nsu : null, observacao: f.observacao,
         ...(parcelado && { parcelas: plano }),
         ...(comRateio && { rateio: normalizarRateio(linhasRateio, f.valor ?? 0) }),
-        ...(repetir && { repeticao: { ...f.repeticao, ...(diaCobranca && { diaVencimento: diaCobranca }) } }),
       };
-      if (repetindo) {
-        const r = await repeticao!.salvar(dados);
-        if ("erro" in r) { erros.definirGeral(r.erro); return; }
-        toast(r.aviso);
-      } else {
-        const corpo = corpoDoLancamento(tipo, dados, typeof extras === "function" ? extras(estado) : extras);
-        const res = await fetch(cfg.rota, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-        if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), cfg.avisoErro); return; }
-        if (repetir) {
-          toast(avisoRepeticao(f.repeticao.ocorrencias, cfg.plural));
-          const lista = guardarUltima(ultimas, f.repeticao);
-          setUltimas(lista);
-          try { window.localStorage.setItem(chaveUltimasRepeticoes(tipo), JSON.stringify(lista)); } catch { /* navegador sem armazenamento */ }
-        } else toast(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma);
-      }
+      const corpo = corpoDoLancamento(tipo, {
+        ...dados,
+        ...(repetir && { repeticao: { ...f.repeticao, ...(diaCobranca && { diaVencimento: diaCobranca }) } }),
+      }, typeof extras === "function" ? extras(estado) : extras);
+      const res = await fetch(cfg.rota, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), cfg.avisoErro); return; }
+      // Os anexos vão para a conta que o POST devolveu (no parcelado, o lançamento; na repetição, a 1ª ocorrência).
+      // Arquivo que falhar não desfaz a conta: o aviso diz qual não foi
+      const criada = await res.json().catch(() => null);
+      const contaDosAnexos: string | undefined = repetir ? criada?.contas?.[0]?.id : criada?.id;
+      const falhas = !cfg.temAnexo || !anexos.length ? []
+        : contaDosAnexos ? (await enviarAnexos(contaDosAnexos, anexos, cfg.rota)).falhas
+          : anexos.map((a) => ({ nome: a.name, erro: "Não foi possível anexar" }));
+      if (repetir) {
+        const aviso = avisoRepeticao(f.repeticao.ocorrencias, cfg.plural);
+        if (falhas.length) toast(avisoAnexosNaoEnviados(aviso, falhas), "erro");
+        else toast(aviso);
+        const lista = guardarUltima(ultimas, f.repeticao);
+        setUltimas(lista);
+        try { window.localStorage.setItem(chaveUltimasRepeticoes(tipo), JSON.stringify(lista)); } catch { /* navegador sem armazenamento */ }
+      } else if (falhas.length) toast(avisoAnexosNaoEnviados(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma, falhas), "erro");
+      else toast(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma);
       marcarFormularioSalvo();
       if (depois === "voltar") {
         router.push(cfg.lista);
         router.refresh();
         return;
       }
-      // Clonar: tudo continua preenchido. Nova em branco: competência hoje e a conta padrão.
+      // Clonar: tudo continua preenchido, menos os anexos. Nova em branco: competência hoje e a conta padrão.
+      setAnexos([]);
       if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setVersao((v) => v + 1); }
       erros.limparTudo();
       window.scrollTo?.({ top: 0, behavior: "smooth" });
@@ -333,17 +330,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
         {cfg.temRepeticao && <ChaveRepetir ligada={f.repetir} onChange={ligarRepeticao} />}
 
         <section className={CARD} aria-labelledby="titulo-condicao" data-bloco="condicao">
-          {/* Na despesa do Conta Azul a chave fica acima do título (docs/contas-pagar/proposta.md, 1.3) */}
-          {repeticao && (
-            <label className="inline-flex items-center gap-2 text-sm font-medium text-ink cursor-pointer" data-repetir-lancamento>
-              <input type="checkbox" role="switch" aria-checked={repetindo} checked={repetindo}
-                onChange={(e) => repeticao.alternar(e.target.checked, vencimento)} />
-              Repetir lançamento?
-            </label>
-          )}
           <h2 id="titulo-condicao" className={TITULO}>Condição de pagamento</h2>
-          <div className={cn("grid grid-cols-2 gap-4", repetindo ? "lg:grid-cols-[1fr_1.3fr]" : parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[220px_170px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[220px_190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
-            {!repetindo && <>
+          <div className={cn("grid grid-cols-2 gap-4", parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[220px_170px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[220px_190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
             {repetir ? (
               <FormField label="Configurações de repetição" name="repeticao" valor={f.repeticao} required className="col-span-2 lg:col-span-1">
                 <ConfiguracaoRepeticao valor={f.repeticao} ultimas={ultimas} onChange={(c) => upd("repeticao", c)} />
@@ -384,7 +372,6 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                 </div>
               </FormField>
             )}
-            </>}
             <FormField label="Forma de pagamento" className={cn(parcelado && "col-span-2 lg:col-span-1")}>
               <Select value={f.forma} onChange={(e) => upd("forma", e.target.value)}>
                 <option value="">Selecione…</option>
@@ -397,8 +384,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             </FormField>
           </div>
           {repetir && mostrar(encaixes.naRepeticao, estado) && <div data-encaixe="repeticao">{mostrar(encaixes.naRepeticao, estado)}</div>}
-          {!repetindo && mostrar(encaixes.abaixoDaForma, estado) && <div data-encaixe="forma">{mostrar(encaixes.abaixoDaForma, estado)}</div>}
-          {repetindo && <div data-campos-repeticao>{repeticao!.campos(estado)}</div>}
+          {mostrar(encaixes.abaixoDaForma, estado) && <div data-encaixe="forma">{mostrar(encaixes.abaixoDaForma, estado)}</div>}
           {cfg.temNsu && <div className="space-y-3">
             <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer" data-informar-nsu>
               <input type="checkbox" checked={f.informarNsu} onChange={(e) => upd("informarNsu", e.target.checked)} />
@@ -429,12 +415,33 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
           )}
         </section>
 
-        <section className={CARD} aria-labelledby="titulo-observacoes" data-bloco="observacoes">
-          <h2 id="titulo-observacoes" className={TITULO}>Observações</h2>
-          <FormField label="Observações" rotuloOculto>
-            <Textarea value={f.observacao} onChange={(e) => upd("observacao", e.target.value)} rows={3} maxLength={2000} placeholder="Opcional" />
-          </FormField>
-        </section>
+        {cfg.temAnexo ? (
+          // Observações e Anexo: duas abas, como no Conta Azul
+          <section className={CARD} aria-label="Observações e anexo" data-bloco="observacoes">
+            <AbasObservacoesAnexo qtdAnexos={anexos.length} errosAnexo={erros.erroDe("anexos") ? 1 : 0}
+              observacoes={
+                <FormField label="Observações" rotuloOculto>
+                  <Textarea value={f.observacao} onChange={(e) => upd("observacao", e.target.value)} rows={3} maxLength={2000} placeholder="Opcional" />
+                </FormField>
+              }
+              anexo={
+                <div className="space-y-3" data-aba-anexo>
+                  <FormField label="Anexo" name="anexos" rotuloOculto>
+                    <EscolherAnexos onEscolher={escolherAnexos} ocupado={salvando} />
+                  </FormField>
+                  <ListaAnexos itens={anexos.map((a, i) => ({ chave: String(i), nome: a.name, tamanho: a.size, tipo: a.type }))}
+                    onRemover={salvando ? undefined : (chave) => setAnexos((xs) => xs.filter((_, i) => String(i) !== chave))} />
+                </div>
+              } />
+          </section>
+        ) : (
+          <section className={CARD} aria-labelledby="titulo-observacoes" data-bloco="observacoes">
+            <h2 id="titulo-observacoes" className={TITULO}>Observações</h2>
+            <FormField label="Observações" rotuloOculto>
+              <Textarea value={f.observacao} onChange={(e) => upd("observacao", e.target.value)} rows={3} maxLength={2000} placeholder="Opcional" />
+            </FormField>
+          </section>
+        )}
 
         {/* Rodapé fixo: Voltar e Salvar ▾ (salvar e clonar, salvar e nova em branco) */}
         <div className="sticky bottom-20 lg:bottom-4 z-20" data-rodape-lancamento>
