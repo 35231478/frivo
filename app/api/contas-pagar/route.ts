@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   let contaPagamento: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
   try {
     [categoria, fornecedor, centro, contaPagamento] = await Promise.all([
-      categoriaParaGravar(d.categoriaId, empresaId), fornecedorParaGravar(d.fornecedorId, empresaId), centroCustoParaGravar(d.centroCustoId, empresaId),
+      categoriaParaGravar(d.categoriaId, empresaId, null, "DESPESA"), fornecedorParaGravar(d.fornecedorId, empresaId), centroCustoParaGravar(d.centroCustoId, empresaId),
       // Conta de pagamento: sem o campo no corpo, a conta padrão da empresa; "" ou null = nenhuma
       contaBancariaParaGravar(d.contaBancariaId === undefined ? await contaPadraoDaEmpresa(empresaId) : d.contaBancariaId, empresaId),
     ]);
