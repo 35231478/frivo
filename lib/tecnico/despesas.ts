@@ -178,15 +178,18 @@ export function lerMapa(json: unknown): MapaCategorias {
 }
 
 /**
- * A categoria financeira do reembolso: a escolhida na aprovação; senão a do mapa; senão a de MESMO NOME (sem
- * diferença de maiúsculas/acentos) entre as ativas; senão null (o servidor cria a de mesmo nome).
+ * A categoria financeira do reembolso: a escolhida na aprovação; senão a do mapa; senão a categoria padrão "Despesa de
+ * campo" (P2 do contas a pagar); senão a de MESMO NOME (sem diferença de maiúsculas/acentos) entre as ativas; senão
+ * null (o servidor cria a de mesmo nome).
  */
 export function categoriaFinanceiraDe(
-  categoria: CategoriaDespesa, op: { escolhida?: string | null; mapa: MapaCategorias; ativas: { id: string; nome: string }[] },
+  categoria: CategoriaDespesa, op: { escolhida?: string | null; mapa: MapaCategorias; ativas: { id: string; nome: string }[]; padrao?: string | null },
 ): string | null {
   const existe = (id?: string | null) => !!id && op.ativas.some((c) => c.id === id);
   if (existe(op.escolhida)) return op.escolhida!;
   if (existe(op.mapa[categoria])) return op.mapa[categoria]!;
+  // P2 do contas a pagar: depois do mapa de Configurações, a categoria padrão "Despesa de campo"
+  if (existe(op.padrao)) return op.padrao!;
   const alvo = normal(NOME_CATEGORIA[categoria]);
   return op.ativas.find((c) => normal(c.nome) === alvo)?.id ?? null;
 }
