@@ -2,13 +2,13 @@
  * Conta bancária obrigatória ao informar pagamento e recebimento, na linha e no lote (pergunta 7 do
  * docs/contas-pagar/perguntas.md: Edione, 10/12). Regras puras, as mesmas na tela e no servidor, nos dois lados.
  *
- * Cada lado liga a sua chave: o pagar liga aqui; o receber liga na sessão de Contas a receber, com estas mesmas
- * peças (o campo é components/financeiro/campo-conta-bancaria). Os pagamentos e recebimentos antigos sem conta
- * ficam como estão: a regra vale para o que se informa daqui em diante.
+ * Os dois lados ligados, com as mesmas peças (o campo é components/financeiro/campo-conta-bancaria). Vale para o
+ * que a pessoa informa: na linha, no lote e, no receber, ao recuperar uma perda. A baixa automática do boleto
+ * continua com a conta que o banco informa, e os pagamentos e recebimentos antigos sem conta ficam como estão.
  */
 export type LadoFinanceiro = "receber" | "pagar";
 
-export const CONTA_OBRIGATORIA: Record<LadoFinanceiro, boolean> = { pagar: true, receber: false };
+export const CONTA_OBRIGATORIA: Record<LadoFinanceiro, boolean> = { pagar: true, receber: true };
 
 /** O nome do campo em cada lado (vocabulário do Conta Azul) */
 export const ROTULO_CONTA: Record<LadoFinanceiro, string> = { pagar: "Conta de pagamento", receber: "Conta de recebimento" };

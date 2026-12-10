@@ -48,8 +48,8 @@ de mesmo nome da `proposta.md`.
 
 | # | Parte | Banco | Situação |
 |---|---|---|---|
-| 1a | As abas do Field e o topo novo (Atualizado em, Compartilhar, Exportar em PDF, Mais opções). Cada seção de hoje entra, sem mudar, na aba certa. Links antigos `?aba=` (tabela da seção 2 da proposta) | Não | Em PR (branch `claude/os-field-parte-1`) |
-| 1b | O painel por cima da lista, com o X que volta à lista como estava; `/ordens/[id]` direto continua valendo; tela inteira no celular | Não | A fazer: depois da 1a publicada |
+| 1a | As abas do Field e o topo novo (Atualizado em, Compartilhar, Exportar em PDF, Mais opções). Cada seção de hoje entra, sem mudar, na aba certa. Links antigos `?aba=` (tabela da seção 2 da proposta) | Não | Publicada (PR #687) |
+| 1b | O painel por cima da lista, com o X que volta à lista como estava; `/ordens/[id]` direto continua valendo; tela inteira no celular | Não | Em PR (branch `claude/os-field-parte-1b`) |
 | 2 | Geral, coluna da esquerda: Dados do cliente (copiar, documento, Ver mais detalhes), Localização (endereço e mapa), Dados da OS (Marcadores, Identificador, Prazo, Tipo, Descrição com contador, Acordo de atendimento e, separados por uma linha, os campos do Frivo), Valores | Não | A fazer |
 | 3 | Geral, coluna da direita: cards curtos de atividade, filtro com "Arquivadas", Arquivar (card e Mais opções), Editar atividade em página ("Geral › Editar atividade") | Sim: `atividades_os.arquivada_em`, `arquivada_por_id` | A fazer |
 | 4 | Formulários (lista com situação, pontos, visibilidade, quem respondeu e editou; Responder, Salvar, Visibilidade, Arquivar) e Anexos (grade, assinatura como card, busca, contador n/20 sem travar) | Sim: `formulario_campos.pontos`, tabela `os_formulario_estado` | A fazer |
@@ -94,6 +94,15 @@ O SQL de cada parte está escrito na `proposta.md`, na parte correspondente.
 ## O código de hoje (onde mexer)
 
 - Página: `app/(dashboard)/ordens/[id]/page.tsx` monta `components/os/os-detalhe.tsx`.
+- Painel por cima da lista (parte 1b): `app/(dashboard)/ordens/layout.tsx` põe a camada `@camada` junto da lista.
+  Aberta pela lista, a OS vem pela rota interceptada `@camada/(.)[id]` (a mesma página da OS, embrulhada em
+  `OsSobreLista`) e a lista fica montada por baixo; aberta por link, a página da OS vem no `children` e a lista
+  por baixo vem de `@camada/[id]`. O painel, o X e a rolagem da lista estão em `components/os/ficha/painel-os.tsx`;
+  as regras puras em `lib/os/painel.ts`; a camada (z) em `CAMADA.painelPagina` (`lib/ui/camadas.ts`), abaixo da
+  gaveta e do modal.
+- Atenção ao criar uma página fixa nova em `/ordens` (como `nova` ou `etapas`): o Next intercepta todo
+  `/ordens/<algo>` navegado de dentro de /ordens. Ela precisa entrar em `PAGINAS_FIXAS_ORDENS` e no `FIXAS` da rota
+  interceptada (que a mostra no lugar, sem painel). O teste `os-painel.test.ts` falha se faltar.
 - Regra das abas e dos links: `lib/os/abas.ts` (`ABAS_OS`, `abasVisiveis`, `destinoDoLink`, `destinoPermitido`,
   `destinoDaPendencia`, `abasComPendencia`, `numeroDaAba`). Desde a parte 1a as seções e a gaveta são abas; os ids
   antigos continuam valendo. Formulários e Vínculos entram em `ABAS_OS` nas partes 4 e 5; Produtos e Serviços

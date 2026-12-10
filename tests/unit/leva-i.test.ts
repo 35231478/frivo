@@ -39,7 +39,8 @@ describe("1. menu flutuante", () => {
 
 describe("2. camadas", () => {
   it("a ordem: gaveta < modal < lightbox < menus < anotações < confirmação < toast", () => {
-    const ordem: Camada[] = ["gaveta", "modal", "lightbox", "flutuante", "anotacoesFundo", "anotacoesBotao", "anotacoesCaixa", "confirmacao", "toast"];
+    // o painel da OS por cima da lista (Field, parte 1b) ainda é a página: tudo que abre de dentro dele fica por cima
+    const ordem: Camada[] = ["painelPagina", "gaveta", "modal", "lightbox", "flutuante", "anotacoesFundo", "anotacoesBotao", "anotacoesCaixa", "confirmacao", "toast"];
     const v = ordem.map(valorCamada);
     expect([...v].sort((a, b) => a - b)).toEqual(v);
     expect(new Set(v).size).toBe(v.length);

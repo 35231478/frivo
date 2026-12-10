@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -40,7 +41,7 @@ export default async function ContasReceberPage({
   // FIN-23: marcar as vencidas não segura mais a leitura (ia antes, em fila). A lista, os cards e os filtros já
   // tratam a A_RECEBER de vencimento passado como vencida (condStatusVisualReceber, statusVisualReceber); a marca
   // no banco é para as outras telas. PREVISTO não vira ATRASADO (C6/F5): regra única em marcarContasReceberVencidas.
-  const [, total, somaFiltrada, abertoAgg, aggCards, clientes, categorias, integracao, empresa, centros] = await Promise.all([
+  const [, total, somaFiltrada, abertoAgg, aggCards, clientes, categorias, integracao, empresa, contaPadraoId, centros] = await Promise.all([
     marcarContasReceberVencidas(empresaId),
     prisma.contaReceber.count({ where }),
     // A renegociada não soma de novo (o saldo dela está nas cobranças da renegociação, que estão na lista)
@@ -57,6 +58,8 @@ export default async function ContasReceberPage({
     prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
     // Quem cobra e a chave PIX, na mensagem de cobrança pelo WhatsApp
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } }),
+    // A conta que vem marcada ao informar o recebimento quando a conta não tem uma (pergunta 7)
+    contaPadraoDaEmpresa(empresaId),
     // O filtro por centro de custo (acha a conta pelo centro dela ou de qualquer linha do rateio)
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
   ]);
@@ -162,6 +165,7 @@ export default async function ContasReceberPage({
       centros={centros}
       interAtivo={!!integracao?.ativo}
       remetente={empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave } : undefined}
+      contaPadraoId={contaPadraoId}
       resumo={resumo}
       total={total}
       totalFiltrado={Number(somaFiltrada._sum.valor ?? 0)}

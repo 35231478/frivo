@@ -391,6 +391,21 @@ nos dois lados e até 120 vezes (PR 4), o anexo (PR 5), a lista, com a barra ver
 vencida nos dois lados (PR 6), e o lote, com "Agendado" só no pagar (PR 7). A conta padrão é uma só para os dois
 lados. O "N/M" (`rotuloNoConjunto`) aceita total vazio e mostra só o número.
 
+**Conta obrigatória na baixa** (pergunta 7 do pagar, 10/12). Ao informar recebimento ou pagamento, na linha e
+no lote, a conta bancária é obrigatória nos dois lados: é o que faz o saldo das contas bancárias fechar. A regra
+é a mesma nos dois lados (`lib/financeiro/conta-obrigatoria.ts`, uma chave por lado), com o mesmo campo
+(`CampoContaBancaria`), e o servidor recusa a baixa sem conta. No receber, a janela já vem com a conta (a da
+própria conta, senão a padrão da empresa), inclusive ao recuperar uma perda. No lote, "A de cada conta" usa a
+conta de cada uma, e a que não tem fica de fora, com o motivo. Os recebimentos antigos sem conta ficam como estão,
+e a baixa automática do boleto continua com a conta que o banco informa.
+
+| Tela | Antes | Depois |
+|---|---|---|
+| Informar recebimento | ![](prints/antes-baixa-receber-1366.png) | ![](prints/depois-baixa-receber-1366.png) |
+| Dar como recebido (lote) | ![](prints/antes-lote-receber-1366.png) | ![](prints/depois-lote-receber-1366.png) |
+| Informar recebimento (390) | <img width="240" src="prints/antes-baixa-receber-390.png"> | <img width="240" src="prints/depois-baixa-receber-390.png"> |
+| Dar como recebido (390) | <img width="240" src="prints/antes-lote-receber-390.png"> | <img width="240" src="prints/depois-lote-receber-390.png"> |
+
 ## Parte 2. Lista
 
 A lista segue a do Conta Azul na barra, nos cards, nas colunas e em Mais filtros:
