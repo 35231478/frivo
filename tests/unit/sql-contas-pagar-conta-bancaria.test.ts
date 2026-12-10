@@ -41,7 +41,7 @@ const TABELAS = `
 
 describe.skipIf(!URL)("SQL de produção: conta de pagamento nas contas a pagar (PostgreSQL real)", () => {
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${ISCA} CASCADE; CREATE SCHEMA ${ISCA};`]);
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${ISCA} CASCADE; CREATE SCHEMA ${ISCA};`]);
     // A isca: as mesmas constraints, com os mesmos nomes, em outro schema
     sql(`${TABELAS}
       ALTER TABLE "contas_pagar" ADD COLUMN "conta_bancaria_id" TEXT CONSTRAINT "contas_pagar_conta_bancaria_id_fkey" REFERENCES "contas_bancarias"("id");
@@ -60,7 +60,7 @@ describe.skipIf(!URL)("SQL de produção: conta de pagamento nas contas a pagar 
     `);
     rodar();
   });
-  afterAll(() => { if (!process.env.MANTER) execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${ISCA} CASCADE;`]); });
+  afterAll(() => { if (!process.env.MANTER) execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${ISCA} CASCADE;`]); });
 
   it("três colunas novas, nulas e sem padrão; nenhum dado existente muda", () => {
     for (const t of ["contas_pagar", "pagamentos_conta_pagar", "contas_pagar_recorrencias"]) expect(coluna(t, "conta_bancaria_id")).toBe("text:YES:-");
