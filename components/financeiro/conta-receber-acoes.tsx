@@ -426,7 +426,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
         Habilitar rateio
       </label>
       {comRateio && (
-        <BlocoRateio tipoCategoria="RECEITA" total={Number(travas.valor ? conta.valor : valor) || 0} linhas={linhasRateio} categorias={categorias}
+        <BlocoRateio compacto tipoCategoria="RECEITA" total={Number(travas.valor ? conta.valor : valor) || 0} linhas={linhasRateio} categorias={categorias}
           onChange={(ls) => { setMexeuNoRateio(true); setRateioBase({ linhas: ls, total: Number(travas.valor ? conta.valor : valor) || 0 }); }} onDesligar={desligarCom} />
       )}
       {!comRateio && <FormGrid>
