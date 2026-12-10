@@ -48,7 +48,7 @@ export function ImprimirClient({ etiquetas, empresa }: { etiquetas: Etiqueta[]; 
               <ChevronLeft className="w-5 h-5" aria-hidden />
             </Link>
             <div className="min-w-0">
-              <h1 className="page-title flex items-center gap-1.5">Imprimir QR Codes <Dica texto={AJUDA} rotulo="Imprimir QR Codes" lado="direita" /></h1>
+              <h1 className="page-title flex items-center gap-1.5">Imprimir etiquetas <Dica texto={AJUDA} rotulo="Imprimir etiquetas" lado="direita" /></h1>
               <p className="text-sm text-ink-muted" data-total-etiquetas>{etiquetas.length} {etiquetas.length === 1 ? "etiqueta" : "etiquetas"}</p>
             </div>
           </div>

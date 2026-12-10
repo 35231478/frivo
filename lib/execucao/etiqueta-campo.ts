@@ -22,6 +22,7 @@ import { registrarEtiquetaDeCampo } from "@/lib/equipamento/alteracoes-campo-ser
 import type { CampoCorrigivel } from "@/lib/equipamento/alteracoes-campo";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
+import { DO_APP } from "@/lib/colaborador/app";
 
 export const ACAO_ETIQUETA_CAMPO = "Etiqueta lida em campo";
 export const MSG_ATIVIDADE_CANCELADA_ETIQUETA = "Atividade cancelada: a leitura da etiqueta não entra mais.";
@@ -99,7 +100,7 @@ export async function preencherPelaEtiqueta(ctx: ContextoExecucao, equipamentoId
   await prisma.osHistorico.create({
     data: {
       ordemServicoId: ctx.atividade.ordemServico.id, usuarioId, acao: ACAO_ETIQUETA_CAMPO,
-      detalhes: `${titulo}: ${textoCampos(campos)}${p.destino === "externa" ? " da unidade externa" : ""} (${valores.join(", ")}), lidos da etiqueta depois do cadastro (app do técnico).`,
+      detalhes: `${titulo}: ${textoCampos(campos)}${p.destino === "externa" ? " da unidade externa" : ""} (${valores.join(", ")}), lidos da etiqueta depois do cadastro ${DO_APP}.`,
     },
   });
   return { ok: true, status: 200, dados: { equipamentoId: eq.id, destino: p.destino, preenchidos: campos, aviso: avisoEtiquetaLida(titulo, efetivo) } };
