@@ -64,9 +64,14 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
       atrasoJustificadoPor: { select: { id: true, nome: true } },
       // Aceite do cliente: "concluída, aguardando confirmação" no cabeçalho e no que falta
       aceite: { select: { situacao: true, metodo: true, nome: true, confirmadoEm: true, ressalva: true, assinatura: true } },
+      // OS igual ao Field (parte 7): o Tipo de OS da própria OS e os Marcadores (Dados da OS)
+      tipoOs: { select: { id: true, nome: true, cor: true } },
+      marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
       atividades: {
         include: {
           tipoOs: { select: { id: true, nome: true, cor: true } },
+          // Parte 7: a Classificação (Editar atividade)
+          classificacao: { select: { id: true, nome: true } },
           tecnico: { select: { id: true, nome: true, especialidades: true, avatar: true } },
           equipe: { select: { id: true, nome: true, cor: true } },
           tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
