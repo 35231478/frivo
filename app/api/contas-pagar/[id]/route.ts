@@ -54,7 +54,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   let contaPagamento: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
   try {
     [categoria, fornecedor, centro, contaPagamento] = await Promise.all([
-      categoriaParaGravar(d.categoriaId, empresaId, existente.categoriaId),
+      categoriaParaGravar(d.categoriaId, empresaId, existente.categoriaId, "DESPESA"),
       fornecedorParaGravar(d.fornecedorId, empresaId, existente.fornecedorId),
       centroCustoParaGravar(d.centroCustoId, empresaId, existente.centroCustoId),
       // Conta de pagamento: ausente = não mexe; nova precisa ser ativa e da empresa; manter a atual é aceito

@@ -18,6 +18,7 @@ import {
   type CobrancaContrato, competenciasDoContrato, detalheCancelamento, detalheReaberta, eventoDoContrato, mudancasDaCobranca,
   descricaoDaCobranca, passoCobranca, planoSincronizacao, valorMensalDe, vencimentoDaCompetencia,
 } from "@/lib/financeiro/contrato-previsao";
+import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -171,7 +172,7 @@ async function repartirPorContrato(
       conta = await tx.contaReceber.create({
         data: {
           empresaId: m.empresaId, clienteId: m.clienteId, medicaoId: m.id, descricao, valor: parte, status: alvo.status,
-          dataVencimento: m.dataVencimento, categoria: "Contrato", clienteCnpj: m.cliente?.cpfCnpj ?? null,
+          dataVencimento: m.dataVencimento, categoria: "Contrato", categoriaId: await categoriaPadraoId(tx, m.empresaId, "CONTRATO"), clienteCnpj: m.cliente?.cpfCnpj ?? null,
           ...(ocupada
             ? { numero: await proximoNumeroContaReceber(m.empresaId, tx) }
             : { contratoId: id, refAno: ano, refMes: mes, numero: `${ct.numero}/${ano}${mm}` }),
@@ -330,6 +331,7 @@ async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
       status,
       dataVencimento: medicao.dataVencimento,
       clienteCnpj: medicao.cliente?.cpfCnpj ?? null,
+      categoriaId: await categoriaPadraoId(tx, medicao.empresaId, "MEDICAO"),
     },
   });
   if (canceladaAntes) {
@@ -382,6 +384,7 @@ export async function gerarContaReceberDoOrcamento(orcamentoId: string) {
           valor: orcamento.totalGeral,
           status: "PREVISTO",
           dataVencimento: orcamento.validadeEm,
+          categoriaId: await categoriaPadraoId(tx, orcamento.empresaId, "ORCAMENTO"),
         },
       });
     }, { timeout: 20_000 });
@@ -596,11 +599,10 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
 
   const hojeBR = partesBR(); // competência corrente pelo mês de Brasília
 
-  // Categoria "Contrato": ligada por ID quando a empresa tem uma categoria ATIVA com esse nome
-  // (mesma regra da migração: nome exato); senão fica só o texto, como sempre foi.
-  const catContrato = await prisma.categoriaFinanceira.findFirst({
-    where: { empresaId: contrato.empresaId, nome: "Contrato", ativo: true }, orderBy: { criadoEm: "asc" }, select: { id: true },
-  });
+  // Categoria da mensalidade: a categoria padrão "Mensalidade de contrato" (Categorias financeiras › Configurar
+  // categorias padrão). O SQL do plano de categorias ligou esse padrão à categoria "Contrato" de cada empresa que
+  // tinha uma — a regra de antes, agora configurável. Sem padrão, fica só o texto, como sempre foi.
+  const catContrato = await categoriaPadraoId(prisma, contrato.empresaId, "CONTRATO");
 
   let criadas = 0;
   for (const { ano, mes } of competenciasDoContrato(contrato.dataInicio, contrato.dataFim, undefined, passo)) {
@@ -661,7 +663,7 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
         status: "PREVISTO",
         dataVencimento: venc,
         categoria: "Contrato",
-        categoriaId: catContrato?.id ?? null,
+        categoriaId: catContrato,
         clienteCnpj: contrato.cliente?.cpfCnpj ?? null,
       },
       select: { id: true },

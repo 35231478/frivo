@@ -20,6 +20,7 @@ import { AJUDA_REPETIR, CamposRecorrencia } from "@/components/financeiro/campos
 import { chaveHojeBR } from "@/lib/fuso";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
+import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import {
   AJUDA_ESCOPO, ESCOPOS, ROTULO_ESCOPO, corpoDaRecorrencia, formRecorrenciaDoVencimento, formRecorrenciaInicial, validarRegra,
   type EscopoEdicao,
@@ -256,7 +257,7 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
             <FormField label="Descrição" required><Input value={form.descricao} onChange={(e) => upd("descricao", e.target.value)} placeholder="Ex: Compra de peças" /></FormField>
             <FormField label="Categoria">
               {/* Só ativas para nova escolha; a categoria atual segue visível mesmo inativa */}
-              <SeletorCadastro entidade="categorias-financeiras" valor={form.categoriaId} vazio="Sem categoria" editavel onChange={(v) => upd("categoriaId", v)} />
+              <SeletorCategoria tipo="DESPESA" valor={form.categoriaId} vazio="Sem categoria" onChange={(v) => upd("categoriaId", v)} />
             </FormField>
           </FormGrid>
           <FormGrid>

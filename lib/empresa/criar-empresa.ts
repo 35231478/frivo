@@ -26,6 +26,7 @@ type Db = Prisma.TransactionClient | typeof prisma;
 // A regra do formulário mora em ./nova-empresa-regras (pura: o navegador usa a mesma)
 export { novaEmpresaSchema, type NovaEmpresa } from "@/lib/empresa/nova-empresa-regras";
 import { novaEmpresaSchema, type NovaEmpresa } from "@/lib/empresa/nova-empresa-regras";
+import { criarPlanoPadrao } from "@/lib/financeiro/plano-categorias-server";
 
 /** CNPJ gravado como no restante do sistema: 00.000.000/0000-00 */
 export const formatarCnpj = (s: string) => digitos(s).replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
@@ -87,6 +88,9 @@ export async function criarEmpresa(d: NovaEmpresa): Promise<ResultadoNovaEmpresa
       // Projetos (O-1): o modelo de etapas de exemplo (fornecer e instalar climatização). Só na empresa NOVA: as que já
       // existem não ganham nada, e "completar padrões" não o cria.
       await criarModeloPadrao(tx, empresa.id);
+      // Plano de categorias (Contas a receber, PR 2): a empresa nova nasce com o plano padrão (grupos numerados de
+      // receita e de despesa). As que já existem recebem pelo botão "Criar o plano padrão".
+      await criarPlanoPadrao(tx, empresa.id);
       const perfilAdmin = await tx.perfilAcesso.findFirst({ where: { empresaId: empresa.id, tipo: "ADMINISTRADOR" }, select: { id: true } });
       await tx.usuario.create({
         // trocarSenha: a senha inicial é do super admin; no 1º login o sistema só abre a tela de troca

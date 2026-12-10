@@ -53,11 +53,13 @@ export async function POST(req: NextRequest) {
   let fornecedor: Awaited<ReturnType<typeof fornecedorParaGravar>>;
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
   let contaPagamento: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
+  // Conta de pagamento: sem o campo no corpo, a conta padrão da empresa; "" ou null = nenhuma.
+  // Lida antes do Promise.all: um await no meio dele deixaria a recusa do fornecedor sem quem a trate.
+  const contaPedida = d.contaBancariaId === undefined ? await contaPadraoDaEmpresa(empresaId) : d.contaBancariaId;
   try {
     [categoria, fornecedor, centro, contaPagamento] = await Promise.all([
-      categoriaParaGravar(d.categoriaId, empresaId), fornecedorParaGravar(d.fornecedorId, empresaId), centroCustoParaGravar(d.centroCustoId, empresaId),
-      // Conta de pagamento: sem o campo no corpo, a conta padrão da empresa; "" ou null = nenhuma
-      contaBancariaParaGravar(d.contaBancariaId === undefined ? await contaPadraoDaEmpresa(empresaId) : d.contaBancariaId, empresaId),
+      categoriaParaGravar(d.categoriaId, empresaId, null, "DESPESA"), fornecedorParaGravar(d.fornecedorId, empresaId), centroCustoParaGravar(d.centroCustoId, empresaId),
+      contaBancariaParaGravar(contaPedida, empresaId),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   // Projetos O-3: a obra da conta (o custo real da obra)
