@@ -65,6 +65,7 @@ const moeda = (n: number, max = 2) => n.toLocaleString("pt-BR", { style: "curren
 /**
  * O custo mudou? Só AVISA: diz que margem o preço atual dá agora (e, se o produto tem margem alvo,
  * que preço a manteria). Nunca muda o preço. Custo igual (ou sem custo anterior): null.
+ * `custoAnterior` é o custo médio de antes da nota (lib/estoque/custo › custosMedios, o custo de referência).
  */
 export function avisoCusto(p: {
   produtoId: string; produto: string; unidade: string;
@@ -79,7 +80,7 @@ export function avisoCusto(p: {
   const margemAlvo = p.margemAlvo ?? null;
   const precoParaManter = margemAlvo != null ? precoPorMargem(p.custoNovo, margemAlvo) : null;
   const sinal = variacao > 0 ? "+" : "−";
-  let texto = `O custo mudou: era ${moeda(p.custoAnterior, 4)}/${p.unidade}, nesta nota ${moeda(p.custoNovo, 4)}/${p.unidade} (${sinal}${formatarPct(Math.abs(variacao))}). `;
+  let texto = `O custo mudou: custo médio ${moeda(p.custoAnterior, 4)}/${p.unidade}, nesta nota ${moeda(p.custoNovo, 4)}/${p.unidade} (${sinal}${formatarPct(Math.abs(variacao))}). `;
   texto += preco
     ? `Seu preço atual (${moeda(preco)}) dá ${formatarPct(margemAgora)} de margem agora (antes ${formatarPct(margemAntes)}).`
     : "O produto ainda não tem preço de venda.";

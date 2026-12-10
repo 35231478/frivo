@@ -6,7 +6,7 @@ import { formatarMoeda } from "@/lib/utils";
 
 /**
  * Kits de material (E3.2) no padrão: nome + itens (produto + quantidade), editor próprio. A lista mostra quantos
- * itens, o custo de referência (último custo de compra × quantidade, vindo do servidor) e em quantos serviços o
+ * itens, o custo de referência (custo médio × quantidade, vindo do servidor) e em quantos serviços o
  * kit entra como material padrão.
  */
 export function KitsMaterialTela() {
