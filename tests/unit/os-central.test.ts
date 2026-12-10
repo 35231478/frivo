@@ -176,6 +176,6 @@ describe("central da OS (números-chave, pagamento, o que falta)", () => {
 describe("as abas da OS (eram as seções e, antes, as abas da central)", () => {
   it("os links antigos (?aba=prazos, formularios, orcamentos…) abrem a aba que as absorveu (os casos em os-ficha-secoes.test)", () => {
     expect([undefined, "resumo", "geral", "historico", "prazos", "formularios", "atividades", "orcamentos", "orcamento", "compras", "anexos", "financeiro", "conversa", "xyz"].map((a) => destinoDoLink(a).aba))
-      .toEqual(["geral", "geral", "geral", "historico", "geral", "geral", "geral", "orcamentos", "orcamentos", "movimentacoes", "anexos", "cobranca", "comentarios", "geral"]);
+      .toEqual(["geral", "geral", "geral", "historico", "geral", "formularios", "geral", "orcamentos", "orcamentos", "movimentacoes", "anexos", "cobranca", "comentarios", "geral"]);
   });
 });

@@ -20,7 +20,7 @@ const moeda = (s: string) => s.replace(/\s/g, " ");
 describe("as abas da OS", () => {
   it("na ordem do Field, com a Cobrança do Frivo no fim", () => {
     expect(ABAS_OS.map((a) => TITULO_ABA[a])).toEqual([
-      "Geral", "Produtos e serviços", "Despesas", "Movimentações", "Anexos", "Orçamentos", "Comentários", "Histórico", "Cobrança",
+      "Geral", "Formulários", "Produtos e serviços", "Despesas", "Movimentações", "Anexos", "Orçamentos", "Comentários", "Histórico", "Cobrança",
     ]);
   });
   it("a Cobrança e as Despesas só para quem vê o financeiro; as Despesas também pedem o módulo", () => {
@@ -36,9 +36,10 @@ describe("os links antigos abrem a aba certa (proposta, seção 2)", () => {
   it("resumo, geral, nenhum e o que não se conhece: a Geral", () => {
     expect([undefined, "", "resumo", "geral", "xyz"].map((a) => destinoDoLink(a))).toEqual(Array(5).fill({ aba: "geral", foco: null, conversa: null }));
   });
-  it("atividades e formulários: a Geral, com o atendimento em destaque; prazos: a Geral, com Prazos e etapas", () => {
+  it("atividades: a Geral, com o atendimento em destaque; formulários: a aba deles (parte 3); prazos: a Geral, com Prazos e etapas", () => {
     expect(destinoDoLink("atividades")).toEqual({ aba: "geral", foco: "atividades", conversa: null });
-    expect(destinoDoLink("formularios")).toEqual({ aba: "geral", foco: "atividades", conversa: null });
+    expect(destinoDoLink("formularios")).toEqual({ aba: "formularios", foco: null, conversa: null });
+    expect(destinoDoLink("checklists")).toEqual({ aba: "formularios", foco: null, conversa: null });
     expect(destinoDoLink("prazos")).toEqual({ aba: "geral", foco: "prazos", conversa: null });
   });
   it("as abas e as seções de antes", () => {
@@ -95,12 +96,12 @@ describe("para onde cada pendência leva", () => {
 });
 
 describe("o número de cada aba (o selo do Field)", () => {
-  it("Despesas, Anexos e Orçamentos sempre, inclusive o 0; Comentários só com não lidas; as outras sem número", () => {
-    expect(ABAS_OS.map((a) => numeroDaAba(a, { anexos: 12, orcamentos: 1, despesas: 2, naoLidas: 3 }))).toEqual([null, null, 2, null, 12, 1, 3, null, null]);
-    expect(ABAS_OS.map((a) => numeroDaAba(a, { anexos: 0, orcamentos: 0, despesas: 0, naoLidas: 0 }))).toEqual([null, null, 0, null, 0, 0, null, null, null]);
+  it("Formulários, Despesas, Anexos e Orçamentos sempre, inclusive o 0; Comentários só com não lidas; as outras sem número", () => {
+    expect(ABAS_OS.map((a) => numeroDaAba(a, { formularios: 4, anexos: 12, orcamentos: 1, despesas: 2, naoLidas: 3 }))).toEqual([null, 4, null, 2, null, 12, 1, 3, null, null]);
+    expect(ABAS_OS.map((a) => numeroDaAba(a, { formularios: 0, anexos: 0, orcamentos: 0, despesas: 0, naoLidas: 0 }))).toEqual([null, 0, null, 0, null, 0, 0, null, null, null]);
   });
   it("sem a contagem das despesas (quem olha não vê a aba), sem número", () => {
-    expect(numeroDaAba("despesas", { anexos: 0, orcamentos: 0, despesas: null, naoLidas: 0 })).toBeNull();
+    expect(numeroDaAba("despesas", { formularios: 0, anexos: 0, orcamentos: 0, despesas: null, naoLidas: 0 })).toBeNull();
   });
 });
 

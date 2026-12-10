@@ -659,6 +659,7 @@ model Empresa {
   documentosEmpresaConfig DocumentoEmpresaConfig?
   licitacoes              Licitacao[]
   licitacaoDatas          LicitacaoData[]
+  osFormulariosEstado OsFormularioEstado[]
   @@map("empresas")
 }
 
@@ -1314,6 +1315,7 @@ model Usuario {
   @@index([empresaId, ativo])
   /// OS igual ao Field, parte 2: as atividades que este usuário arquivou
   atividadesArquivadas AtividadeOs[] @relation("AtividadeArquivadaPor")
+  formulariosOsArquivados OsFormularioEstado[] @relation("FormularioOsArquivadoPor")
   @@map("usuarios")
   licitacoesResponsavel  Licitacao[]                 @relation("LicitacaoResponsavel")
   licitacaoDatasResponsavel LicitacaoData[]           @relation("LicitacaoDataResponsavel")
@@ -2736,6 +2738,8 @@ model FormularioCampo {
   opcoes       Json?
   /// Campo removido na edição: fica no banco (as respostas antigas apontam para ele), some do preenchimento novo
   ativo        Boolean   @default(true)
+  /// OS igual ao Field (parte 3): os pontos de cada opção da escolha ({ "Opção": n }); nulo = sem pontos
+  pontos       Json?
 
   formulario           FormularioTemplate              @relation(fields: [formularioId], references: [id], onDelete: Cascade)
   respostas            AtividadeResposta[]
@@ -2857,6 +2861,7 @@ model OrdemServico {
   comentariosLidos     OsComentarioLeitura[]
   despesasCampo        DespesaCampo[]
   anexos               OsAnexo[]
+  formulariosEstado    OsFormularioEstado[]
   historico            OsHistorico[]
   orcamentos           OrcamentoOs[]
   medicaoItens         MedicaoItem[]
@@ -10065,4 +10070,27 @@ model LicitacaoData {
   @@index([empresaId, quando])
   @@index([licitacaoId])
   @@map("licitacao_datas")
+}
+
+/// OS igual ao Field (parte 3): o estado de cada formulário da OS na aba Formulários — Público ou Privado e arquivado.
+/// A chave diz qual formulário: "chk:<atividade>:<equipamento>" (o checklist do equipamento), "feq:<atividade>:
+/// <equipamento>:<formulário>" (o formulário do equipamento) ou "fat:<atividade>:<formulário>" (o da atividade).
+/// Sem linha = Público e não arquivado.
+model OsFormularioEstado {
+  id             String    @id @default(cuid())
+  empresaId      String    @map("empresa_id")
+  ordemServicoId String    @map("ordem_servico_id")
+  chave          String
+  privado        Boolean   @default(false)
+  arquivadoEm    DateTime? @map("arquivado_em")
+  arquivadoPorId String?   @map("arquivado_por_id")
+  atualizadoEm   DateTime  @default(now()) @updatedAt @map("atualizado_em")
+
+  empresa      Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  ordemServico OrdemServico @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+  arquivadoPor Usuario?     @relation("FormularioOsArquivadoPor", fields: [arquivadoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([ordemServicoId, chave])
+  @@index([empresaId])
+  @@map("os_formulario_estado")
 }

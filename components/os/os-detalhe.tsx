@@ -7,6 +7,8 @@ import { OsFinanceiro } from "@/components/os/os-financeiro";
 import { DespesasCampoOs } from "@/components/os/despesas-campo-os";
 import { OsOrcamentosVinculados } from "@/components/os/os-orcamentos-vinculados";
 import { OsRelatorios } from "@/components/os/os-relatorios";
+import { FormulariosAba } from "@/components/os/ficha/formularios-aba";
+import { totalDeAnexos } from "@/lib/os/ficha/anexos-field";
 import { ComprasSecao } from "@/components/compras/compras-secao";
 import { OsSeparacao, materiaisDaOs } from "@/components/os/os-separacao";
 import { MateriaisCampo } from "@/components/os/materiais-campo";
@@ -78,10 +80,14 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   // "Prazos e etapas" (na Geral, embaixo da ficha): o link ?aba=prazos já abre
   const [prazosAberto, setPrazosAberto] = useState(destinoInicial.foco === "prazos");
   const prazosRef = useRef<HTMLElement>(null);
+  // "Relatórios do cliente" (recolhido na aba Anexos): o link ?aba=relatorios e o "ver relatório" da visita já abrem
+  const [relatoriosAbertos, setRelatoriosAbertos] = useState(abaInicial === "relatorios");
   const [versaoNaoLidas, setVersaoNaoLidas] = useState(0);
   const naoLidas = useNaoLidasDaOs(initialOs.id, versaoNaoLidas);
   const [gerandoMedicao, setGerandoMedicao] = useState(false);
   const [abrirVisita, setAbrirVisita] = useState<{ id: string; vez: number } | null>(null);
+  // O selo da aba Formulários: o que a página contou, e depois o que a aba trouxe
+  const [formulariosQtd, setFormulariosQtd] = useState<number>(typeof os.formulariosQtd === "number" ? os.formulariosQtd : 0);
   /** Parte 2: a atividade aberta em "Editar atividade" (no lugar da Geral) */
   const [editandoAtividade, setEditandoAtividade] = useState<any | null>(null);
   const [abrirNfse, setAbrirNfse] = useState(false);
@@ -162,6 +168,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
 
   /** Um id de aba (de hoje ou antiga), de pendência ou de clique: a aba, o atendimento ou os prazos */
   function irPara(id: string) {
+    if (id === "relatorios") setRelatoriosAbertos(true);
     irAoDestinoDoLink(destinoDoLink(id));
   }
 
@@ -209,11 +216,19 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   // As abas com pendência da central ganham o ponto; o número entre parênteses, como no Field (lib/os/abas)
   const comPendencia = abasComPendencia(central.falta);
   const naoLidasTotal = naoLidas.tecnico + (os.conversaOsAtiva !== false ? naoLidas.equipes : 0);
-  const contagem = { anexos: (os.galeria?.fotos.length ?? 0) + (os.galeria?.documentos.length ?? 0), orcamentos: os.orcamentos?.length ?? 0,
+  const contagem = { formularios: formulariosQtd, anexos: totalDeAnexos(os.galeria, os.aceite), orcamentos: os.orcamentos?.length ?? 0,
     despesas: typeof os.despesasQtd === "number" ? os.despesasQtd : null, naoLidas: naoLidasTotal };
   const resumoPrazos = resumoDosPrazos(central.prazoOs, central.falta);
 
   const conteudo: Record<Exclude<AbaOs, "geral">, () => React.ReactNode> = {
+    formularios: () => (
+      <FormulariosAba osId={os.id} fotos={os.galeria?.fotos ?? []} podeEditar={pode("ordens", "editar")} onContagem={setFormulariosQtd}
+        onVerVisita={(atividadeId) => {
+          trocarAba("geral");
+          setAbrirVisita((v) => ({ id: atividadeId, vez: (v?.vez ?? 0) + 1 }));
+          setTimeout(() => document.querySelector(`[data-atividade="${atividadeId}"]`)?.scrollIntoView?.({ behavior: "smooth", block: "start" }), 50);
+        }} />
+    ),
     produtos: () => (
       <div className="space-y-6">
         {/* Conferência: o que estava previsto (equipamentos e orçamento de origem) e o que foi executado */}
@@ -255,13 +270,16 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       <OsFinanceiro osId={os.id} temContrato={!!os.contrato} concluida={os.status === "CONCLUIDA"} fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} nadaACobrar={!!os.nadaACobrar} medicoes={os.medicoes} itensOrcamento={os.itensOrcamento} contasReceber={os.contasReceber ?? []} abrirNfse={abrirNfse} onAbriuNfse={() => setAbrirNfse(false)} onAba={irPara} pedidoCliente={os.pedidoClienteSituacao ?? null} />
     ),
     anexos: () => (
-      <div className="space-y-8">
-        <section data-secao-relatorios><OsRelatorios osId={os.id} nadaACobrar={!!os.nadaACobrar} /></section>
-        {/* Fotos & anexos em LARGURA TOTAL, embaixo dos relatórios: por equipamento + Geral + Documentos */}
-        <section data-secao-anexos className="border-t border-surface-linha pt-6">
-          <OsFotosAnexos osId={os.id} galeria={os.galeria ?? { equipamentos: [], fotos: [], documentos: [] }}
+      <div className="space-y-4">
+        {/* OS igual ao Field (parte 3): a lista de anexos do Field; as fotos por equipamento e os documentos, recolhidos */}
+        <section data-secao-anexos>
+          <OsFotosAnexos field aceite={os.aceite ?? null} osId={os.id} galeria={os.galeria ?? { equipamentos: [], fotos: [], documentos: [] }}
             onMudou={(galeria) => setOs((prev: any) => ({ ...prev, galeria }))} />
         </section>
+        {/* Frivo: os relatórios do cliente (enviar, reenviar, ver), recolhidos no fim */}
+        <RecolhidoFrivo titulo="Relatórios do cliente" resumo="Enviar, reenviar e ver o relatório de cada visita" dados="relatorios-cliente" abertoInicial={relatoriosAbertos}>
+          <section data-secao-relatorios><OsRelatorios osId={os.id} nadaACobrar={!!os.nadaACobrar} /></section>
+        </RecolhidoFrivo>
       </div>
     ),
     comentarios: () => <ComentariosAba osId={os.id} podeResponder={pode("ordens", "editar")} equipesAtiva={os.conversaOsAtiva !== false} conversa={conversa} />,
