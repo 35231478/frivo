@@ -7,7 +7,7 @@ import type { Celula } from "@/lib/folha/planilha";
 import { CADASTROS, camposSemPermissao, mensagemValidacao, type DefCadastro, type Requisito } from "@/lib/cadastros/registro";
 import { rotuloPermissao, type Acao } from "@/lib/permissoes";
 import { digitos, formatarDocumento, tipoDocumento } from "@/lib/documento";
-import { LABELS_ORIGEM, LABELS_PERIODICIDADE, LABELS_SEGMENTO, LABELS_TIPO_CONTATO, LABELS_TIPO_CONTRATO, LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
+import { formatarMoeda, LABELS_ORIGEM, LABELS_PERIODICIDADE, LABELS_SEGMENTO, LABELS_TIPO_CONTATO, LABELS_TIPO_CONTRATO, LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { normalizarCodigoProduto, normalizarCodigoServico } from "@/lib/cadastros/codigos";
 import {
   chaveNome, numero, opcao, texto, tipoChave, type ColunaImportacao, type ContextoImportacao, type DefImportacao, type LinhaAnalisada, type OpcaoRef, type ResultadoLinha,
@@ -19,6 +19,9 @@ import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { LABELS_FUNCAO } from "@/lib/colaborador-listagem";
 import { gravarFuncao, MSG_RT_SEM_CREA, type TipoEquipe } from "@/lib/colaborador/funcao";
 import { especialidadesSchema } from "@/lib/validations";
+import {
+  chaveReceita, dataBR, lerValorReceita, MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, OPCOES_FORMA_RECEITA,
+} from "@/lib/importacao/receitas";
 
 /** Padroniza um texto opcional da planilha; mantém undefined quando ausente. */
 const pNome = (s: string | undefined) => (s ? padronizarNome(s) : s);
@@ -26,9 +29,14 @@ const pNome = (s: string | undefined) => (s ? padronizarNome(s) : s);
 const pEnd = (s: string | undefined) => (s ? padronizarEndereco(s) : s);
 const pLivre = (s: string | undefined) => (s ? apararTextoLivre(s) : s);
 
-export const ENTIDADES_IMPORTACAO = ["clientes", "unidades", "contatos", "equipamentos", "fornecedores", "servicos", "produtos", "estoque", "colaboradores", "veiculos", "contratos", "pmocs"] as const;
+export const ENTIDADES_IMPORTACAO = ["clientes", "unidades", "contatos", "equipamentos", "fornecedores", "servicos", "produtos", "estoque", "colaboradores", "veiculos", "contratos", "pmocs", "receitas"] as const;
 export type EntidadeImportacao = (typeof ENTIDADES_IMPORTACAO)[number];
 export const ehEntidadeImportacao = (v: string): v is EntidadeImportacao => (ENTIDADES_IMPORTACAO as readonly string[]).includes(v);
+/**
+ * As planilhas da IMPLANTAÇÃO (os cadastros que vão também no pacote de exportação). As receitas (Contas a receber,
+ * PR 9) usam o mesmo motor, mas entram pela lista de Contas a receber (Importar ▾), não pela Implantação.
+ */
+export const ENTIDADES_DA_IMPLANTACAO = ENTIDADES_IMPORTACAO.filter((e) => e !== "receitas");
 
 /**
  * Planilhas da mesma família, ligadas pelo CNPJ/CPF do cliente — importadas nesta ordem
@@ -39,7 +47,7 @@ export const FAMILIAS_IMPORTACAO: Partial<Record<EntidadeImportacao, EntidadeImp
 };
 
 /** Planilhas de um MÓDULO de produto: com o módulo desligado na empresa, nem aparecem nem importam. */
-export const MODULO_DA_IMPORTACAO: Partial<Record<EntidadeImportacao, string>> = { equipamentos: "equipamentos", estoque: "estoque", veiculos: "veiculos", contratos: "contratos", pmocs: "pmoc" };
+export const MODULO_DA_IMPORTACAO: Partial<Record<EntidadeImportacao, string>> = { equipamentos: "equipamentos", estoque: "estoque", veiculos: "veiculos", contratos: "contratos", pmocs: "pmoc", receitas: "financeiro" };
 export const familiaDe = (e: EntidadeImportacao): EntidadeImportacao[] => FAMILIAS_IMPORTACAO[e] ?? [e];
 
 /**
@@ -1186,7 +1194,104 @@ const pmocs: DefImportacao = {
   },
 };
 
-export const IMPORTACOES: Record<EntidadeImportacao, DefImportacao> = { clientes, unidades, contatos, equipamentos, fornecedores, servicos, produtos, estoque, colaboradores, veiculos, contratos, pmocs };
+/* ───────── Receitas (Contas a receber, PR 9) ───────── */
+/**
+ * Importar ▾ › Por planilha manualmente, na lista de Contas a receber. Cada linha é uma receita à vista criada pelo
+ * MESMO caminho da Nova receita (número CR- da empresa, evento "Criada", categoria de receita, conta padrão), com as
+ * regras da Nova receita: cliente, descrição, valor, vencimento e categoria obrigatórios. Sem rateio, parcelamento
+ * nem repetição. Com data do recebimento, a receita entra recebida pelo valor inteiro (a mesma função do "Informar
+ * recebimento" da linha, com a conta de recebimento obrigatória). Só lança: a receita que já existe (a chave de
+ * lib/importacao/receitas) vira erro na prévia — importar a mesma planilha de novo não duplica nada.
+ */
+const SEM_RECEBIMENTO_SEM_CONTA = "conta_de_recebimento: a receita já recebida precisa da conta de recebimento (preencha a coluna ou marque uma conta padrão em Contas bancárias).";
+/** Referência pelo nome (categoria, centro, conta): o motivo de recusar um nome que existe mas não serve */
+function lerRefPorNome(v: Celula, campo: string, opcoes: OpcaoRef[], ctx: ContextoImportacao, mapa: string, erros: string[]): string | undefined {
+  const t = texto(v);
+  if (!t) return undefined;
+  const k = chaveNome(t);
+  const ambigua = ctx.mapas?.[`${mapa}Ambiguas`]?.get(k);
+  if (ambigua) { erros.push(`${campo}: há mais de uma com o nome “${t}”. ${ambigua}`); return undefined; }
+  const r = opcao(t, opcoes, campo);
+  if (r.valor) return r.valor;
+  const recusa = ctx.mapas?.[`${mapa}Recusadas`]?.get(k);
+  erros.push(recusa ? `${campo}: “${t}” ${recusa}` : r.erro!);
+  return undefined;
+}
+
+const receitas: DefImportacao = {
+  entidade: "receitas", singular: "receita", plural: "receitas", feminino: true,
+  chaveDescricao: "cliente e código de referência e vencimento; sem código, cliente, descrição, vencimento e valor",
+  soCadastra: "A planilha só lança receitas novas. A que já existe (mesmo cliente, código de referência e vencimento; sem código, mesmo cliente, descrição, vencimento e valor) vira erro na prévia: importar a mesma planilha de novo não duplica nada. Para mudar uma receita, use Editar na lista.",
+  avisoPrevia: "Cada linha é uma receita à vista, como na Nova receita: sem rateio, parcelamento ou repetição (faça esses pela Nova receita). Com data do recebimento, a receita entra recebida pelo valor inteiro, na conta de recebimento. A importação não emite boleto nem envia e-mail ao cliente.",
+  colunas: [
+    { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ ou CPF do cliente, já cadastrado nesta empresa (cadastre o cliente antes)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cpf_cnpj_cliente", "documento_cliente"] },
+    { chave: "descricao", titulo: "descricao", obrig: true, ajuda: `Descrição da receita (até ${MAX_DESCRICAO_RECEITA} caracteres)`, exemplo: "Manutenção preventiva de janeiro", apelidos: ["historico", "descricao_da_receita"] },
+    { chave: "valor", titulo: "valor", obrig: true, ajuda: "Valor em reais, maior que zero, com até duas casas (1.250,00)", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_da_receita", "valor_bruto"] },
+    { chave: "vencimento", titulo: "vencimento", obrig: true, ajuda: "Data de vencimento (dd/mm/aaaa)", exemplo: "10/01/2027", apelidos: ["data_vencimento", "data_de_vencimento", "vencto", "venc"] },
+    { chave: "data_de_competencia", titulo: "data_de_competencia", ajuda: "Data de competência: o mês a que a receita pertence (dd/mm/aaaa). Vazio = o vencimento", exemplo: "01/01/2027", apelidos: ["competencia", "data_competencia"] },
+    { chave: "categoria", titulo: "categoria", obrig: true, ajuda: "Nome de uma categoria de receita ativa (Financeiro › Categorias). Obrigatória, como na Nova receita", exemplo: "Receitas de Serviços", apelidos: ["categoria_financeira", "plano_de_contas"] },
+    { chave: "centro_de_custo", titulo: "centro_de_custo", ajuda: "Nome de um centro de custo ativo (opcional)", exemplo: "", apelidos: ["centro_custo", "centro"] },
+    { chave: "conta_de_recebimento", titulo: "conta_de_recebimento", ajuda: "Nome de uma conta bancária ativa (Contas bancárias). Vazio = a conta padrão da empresa", exemplo: "", apelidos: ["conta", "conta_bancaria", "banco", "conta_recebimento"] },
+    { chave: "forma_de_pagamento", titulo: "forma_de_pagamento", ajuda: "Forma de pagamento (opcional)", exemplo: "PIX", opcoes: OPCOES_FORMA_RECEITA.map((o) => o.rotulo), apelidos: ["forma_pagamento", "forma", "forma_de_recebimento", "meio_de_pagamento"] },
+    { chave: "codigo_de_referencia", titulo: "codigo_de_referencia", ajuda: `Número que o cliente usa para identificar a cobrança, como o pedido de compra (até ${MAX_CODIGO_REFERENCIA} caracteres). É o que separa duas receitas iguais do mesmo cliente`, exemplo: "PED-4521", apelidos: ["codigo_referencia", "referencia", "pedido", "pedido_de_compra"] },
+    { chave: "nsu", titulo: "nsu", ajuda: `NSU da maquininha (até ${MAX_NSU_RECEITA} caracteres)`, exemplo: "", apelidos: ["nsu_cartao"] },
+    { chave: "observacao", titulo: "observacao", ajuda: `Observações (até ${MAX_OBSERVACAO_RECEITA} caracteres)`, exemplo: "", apelidos: ["observacoes", "obs"] },
+    { chave: "data_do_recebimento", titulo: "data_do_recebimento", ajuda: "Só para a receita já recebida (dd/mm/aaaa): registra o recebimento do valor inteiro, na conta de recebimento (obrigatória nesse caso)", exemplo: "", apelidos: ["data_recebimento", "recebido_em", "data_de_recebimento", "data_pagamento", "pago_em"] },
+  ],
+  exportar: () => ({}),
+  validar(v, ctx) {
+    const erros: string[] = [];
+    const doc = lerDocumento(v.cnpj_cpf, erros, true);
+    const clienteId = doc ? ctx.mapas?.clientes?.get(doc) : undefined;
+    if (doc && !clienteId) erros.push(`cnpj_cpf: nenhum cliente com o ${doc.length === 11 ? "CPF" : "CNPJ"} ${formatarDocumento(doc)} nesta empresa. Cadastre o cliente antes.`);
+    const descricao = livre(v.descricao);
+    if (!descricao) erros.push("descricao: obrigatória.");
+    else if (descricao.length > MAX_DESCRICAO_RECEITA) erros.push(`descricao: no máximo ${MAX_DESCRICAO_RECEITA} caracteres.`);
+    const valor = lerValorReceita(v.valor, erros);
+    const vencimento = lerData(v.vencimento, "vencimento", erros);
+    if (!texto(v.vencimento)) erros.push("vencimento: obrigatório.");
+    // Competência vazia = o vencimento (o mesmo da repetição da Nova receita quando a competência não vem)
+    const competencia = lerData(v.data_de_competencia, "data_de_competencia", erros) ?? vencimento;
+    const categoriaId = lerRefPorNome(v.categoria, "categoria", ctx.refs.categoria ?? [], ctx, "categorias", erros);
+    if (!texto(v.categoria)) erros.push("categoria: obrigatória (como na Nova receita).");
+    const centroCustoId = lerRefPorNome(v.centro_de_custo, "centro_de_custo", ctx.refs.centro_de_custo ?? [], ctx, "centros", erros);
+    const contaInformada = lerRefPorNome(v.conta_de_recebimento, "conta_de_recebimento", ctx.refs.conta_de_recebimento ?? [], ctx, "contas", erros);
+    // Vazio = a conta padrão da empresa (a que a Nova receita já traz marcada)
+    const contaBancariaId = texto(v.conta_de_recebimento) ? contaInformada : ctx.mapas?.padroes?.get("conta");
+    const forma = opcao(v.forma_de_pagamento, OPCOES_FORMA_RECEITA, "forma_de_pagamento");
+    if (forma.erro) erros.push(forma.erro);
+    const codigoReferencia = texto(v.codigo_de_referencia);
+    if (codigoReferencia && codigoReferencia.length > MAX_CODIGO_REFERENCIA) erros.push(`codigo_de_referencia: no máximo ${MAX_CODIGO_REFERENCIA} caracteres.`);
+    const nsu = texto(v.nsu);
+    if (nsu && nsu.length > MAX_NSU_RECEITA) erros.push(`nsu: no máximo ${MAX_NSU_RECEITA} caracteres.`);
+    const observacao = pLivre(texto(v.observacao));
+    if (observacao && observacao.length > MAX_OBSERVACAO_RECEITA) erros.push(`observacao: no máximo ${MAX_OBSERVACAO_RECEITA} caracteres.`);
+    const dataRecebimento = lerData(v.data_do_recebimento, "data_do_recebimento", erros);
+    if (dataRecebimento && !texto(v.conta_de_recebimento) && !contaBancariaId) erros.push(SEM_RECEBIMENTO_SEM_CONTA);
+
+    const cliente = clienteId ? ctx.mapas?.nomesClientes?.get(clienteId) : undefined;
+    const rotulo = [
+      [descricao, cliente ?? (doc ? formatarDocumento(doc) : texto(v.cnpj_cpf))].filter(Boolean).join(" — "),
+      valor !== undefined ? formatarMoeda(valor) : null,
+      vencimento ? `vence ${dataBR(vencimento)}` : null,
+    ].filter(Boolean).join(" · ");
+    if (erros.length) return { ok: false, erros, rotulo };
+
+    const chave = chaveReceita({ clienteId: clienteId!, codigoReferencia, descricao: descricao!, vencimento: vencimento!, valor: valor! });
+    const existente = ctx.existentes.get(chave);
+    if (existente)
+      return { ok: false, rotulo, erros: [`Já lançada: ${ctx.mapas?.numerosCR?.get(existente) ?? "uma conta a receber"} (mesmo ${tipoChave(chave)}). A planilha só lança receitas novas: para mudar essa, use Editar na lista.`] };
+    return {
+      ok: true, rotulo, chaves: [chave],
+      dados: {
+        clienteId, descricao, valor, vencimento, competencia, categoriaId, centroCustoId, contaBancariaId,
+        formaPagamento: forma.valor, codigoReferencia, nsu, observacao, dataRecebimento,
+      },
+    };
+  },
+};
+
+export const IMPORTACOES: Record<EntidadeImportacao, DefImportacao> = { clientes, unidades, contatos, equipamentos, fornecedores, servicos, produtos, estoque, colaboradores, veiculos, contratos, pmocs, receitas };
 
 /**
  * Baixar a planilha (exportar): ver o módulo da lista (tela e servidor usam esta tabela). Produtos e
@@ -1207,6 +1312,8 @@ export const PERMISSOES_EXPORTACAO: Record<EntidadeImportacao, Requisito> = {
   // Contratos e PMOC: a planilha só cadastra (não há "baixar os cadastrados")
   contratos: [["contratos", "visualizar"]],
   pmocs: [["pmoc", "visualizar"]],
+  // Receitas: a planilha só lança (a lista tem o Exportar dela); a mesma permissão de criar conta a receber
+  receitas: [["financeiro", "contasReceber"]],
 };
 
 /**
@@ -1228,6 +1335,8 @@ export const PERMISSOES_IMPORTACAO: Record<EntidadeImportacao, { criar: Requisit
   // Só cadastram: "editar" = a mesma permissão (nunca há linha para atualizar)
   contratos: { criar: [["contratos", "criar"]], editar: [["contratos", "criar"]] },
   pmocs: { criar: [["pmoc", "criar"]], editar: [["pmoc", "criar"]] },
+  // Receitas: a MESMA permissão do POST de criação (o botão Nova receita); a planilha só lança, nunca atualiza
+  receitas: { criar: [["financeiro", "contasReceber"]], editar: [["financeiro", "contasReceber"]] },
 };
 
 /**

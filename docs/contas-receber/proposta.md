@@ -730,6 +730,80 @@ Prints (banco de demonstração, dados fictícios):
 | A Relação de contas a receber (PDF, o mesmo nas duas larguras): a 1ª página e a última, com o total geral | ![](prints/relatorios-depois-pdf-1366.png) | ![](prints/relatorios-depois-pdf-390.png) |
 | Imprimir (a prévia da impressão) | ![](prints/relatorios-depois-imprimir-1366.png) | <img width="240" src="prints/relatorios-depois-imprimir-390.png"> |
 
+**Como ficou no PR 9.**
+
+- **Banco**: não muda (sem SQL). A receita importada é uma conta a receber como as outras; o lote é o da Implantação
+  (`ImportacaoLote`), que já existia.
+- **O que entrou do menu do Conta Azul**: lá, o Importar ▾ tem "Com ajuda da IA" e "Por planilha manualmente". Entra só
+  **Por planilha manualmente**. O item da IA não aparece: ele abre a tela de Importações (o arquivo ao lado dos lançamentos
+  que a IA extraiu, para confirmar), a mesma que o contas a pagar deixou para depois na pergunta 2 de
+  `docs/contas-pagar/perguntas.md`. Quando ela entrar lá, entra aqui junto.
+- **Topo**: Nova receita ▾, Relatórios ▾, **Importar ▾**, Exportar e Imprimir (o Sincronizar boletos ao lado). Importar ▾
+  abre com um item, "Por planilha manualmente", que leva a `/financeiro/contas-receber/importar`. No celular, "Importar por
+  planilha" fica no "Mais opções", depois da Relação. Só aparece para quem pode lançar conta a receber (Financeiro ›
+  Contas a receber, a mesma permissão do Nova receita e da rota de importação); sem ela, a página manda para
+  `/sem-permissao` e a rota responde 403. Módulo Financeiro desligado: a página e a rota recusam.
+- **A tela**: o assistente de importação de sempre (o motor da Implantação, `lib/importacao`), com a entidade nova
+  `receitas`: baixar o modelo (Excel ou CSV, com a aba de instruções), enviar, a prévia linha a linha (nada é gravado antes
+  da confirmação; a confirmação analisa a planilha de novo), o resultado com a planilha de erros e o botão "Ver contas a
+  receber". As receitas não entram na Implantação nem no pacote de exportação dos cadastros (`ENTIDADES_DA_IMPLANTACAO`).
+  Como a planilha só lança, a prévia não mostra o contador "serão atualizados" nem "0 atualização(ões)", e o resultado
+  não diz "0 atualizado(s)". Isso vale para toda planilha que só cadastra (`soCadastra`: contratos e PMOCs também), onde
+  esse número era sempre 0.
+- **A planilha** (`lib/importacao/entidades.ts`, regras puras em `lib/importacao/receitas.ts`). Uma linha é uma receita à
+  vista, com as regras da Nova receita:
+
+  | Coluna | Obrigatória | Regra |
+  |---|---|---|
+  | cnpj_cpf | Sim | Cliente já cadastrado **nesta** empresa (o de outra empresa é erro na linha: "cadastre o cliente antes") |
+  | descricao | Sim | Até 500 caracteres |
+  | valor | Sim | Em reais, maior que zero, até duas casas (centavos); "1.250,00", "1250.5" ou o número do Excel |
+  | vencimento | Sim | dd/mm/aaaa ou aaaa-mm-dd |
+  | data_de_competencia | Não | Vazia = o vencimento |
+  | categoria | Sim | Categoria de receita ativa (ou "A classificar"), pelo nome ou pelo código; grupo, despesa e inativa são recusadas com o porquê; nome repetido pede o código. Obrigatória como no formulário da Nova receita |
+  | centro_de_custo | Não | Centro ativo, pelo nome |
+  | conta_de_recebimento | Não | Conta bancária ativa, pelo nome. Vazia = a conta padrão (a que a Nova receita já traz marcada) |
+  | forma_de_pagamento | Não | Boleto, PIX, Transferência, Dinheiro, Cartão, Cheque (e o que se costuma digitar: "TED", "crédito"…) |
+  | codigo_de_referencia | Não | Até 60 caracteres |
+  | nsu | Não | Até 40 caracteres |
+  | observacao | Não | Até 2.000 caracteres |
+  | data_do_recebimento | Não | A receita entra **recebida** pelo valor inteiro nesse dia, na conta de recebimento (obrigatória nesse caso) |
+
+  Sem rateio, parcelamento nem repetição: o modelo, a ajuda da página e a prévia dizem que esses continuam na Nova
+  receita. A importação não emite boleto nem envia e-mail ao cliente.
+- **O mesmo caminho da Nova receita**: `lib/financeiro/nova-receita-server.ts` (`criarReceita`) agora é usado pela rota
+  do formulário e pela importação: o número CR- da mesma sequência da empresa, a conta em aberto e o evento "Criada" na
+  mesma transação (na importação, o detalhe diz "Importada por planilha (arquivo, linha N)"). Categoria, centro e conta
+  passam pelas mesmas funções de `lib/ref-empresa` da rota. A data do recebimento usa o `registrarRecebimento` do
+  "Informar recebimento" da linha (origem manual, comentário "Recebimento importado por planilha"), na mesma transação.
+- **Sem duplicar**: a chave é o cliente, o **código de referência** e o vencimento; sem código, o cliente, a **descrição**
+  (sem acento e maiúsculas), o vencimento e o **valor** em centavos. Duas parcelas do mesmo pedido (vencimentos
+  diferentes) entram; a mesma linha duas vezes, não. A planilha só lança: a receita que já existe, de qualquer origem
+  (Nova receita, contrato, importação anterior), vira erro na prévia com o número dela ("Já lançada: CR-…"), e a linha
+  repetida na própria planilha também. Para mudar uma receita, Editar na lista. Duas rodadas ao mesmo tempo: cada linha
+  trava o cliente no dia do vencimento (`pg_advisory_xact_lock`) e confere de novo antes de criar; a segunda vira erro
+  "enquanto você importava". A excluída não conta: desfeito o lote, a mesma planilha entra de novo.
+- **Desfazer** (Implantação › Importações, como os outros lotes): conta lançada não se apaga, então o desfazer **exclui**
+  cada receita como o Excluir da linha (`excluirContaReceber`, agora a função única da rota e do desfazer: sai da lista e
+  dos totais; o registro, o motivo e o histórico ficam). A que entrou recebida pela planilha tem esse recebimento
+  estornado antes, como o "Estornar recebimento". Fica, com o motivo no resumo, a receita que teve movimento depois da
+  importação: outro recebimento, boleto, nota fiscal, renegociação, perda, anexo, rateio, parcelas, edição ou
+  cancelamento. A tela do lote diz "Será excluído (o histórico fica)" e "Excluir N registros" para as receitas.
+- **Testes**: as regras puras (colunas, valor, chave, padrões, recusas, modelo), o PostgreSQL real (o mesmo caminho da Nova
+  receita, a 2ª rodada e duas rodadas ao mesmo tempo sem duplicar, cliente/categoria/centro/conta de outra empresa,
+  recebida igual ao "Informar recebimento", o desfazer com e sem movimento, 403, a prévia sem gravar) e a tela num DOM de
+  verdade (o Importar ▾, a permissão, o celular, o modelo, a prévia e o resultado).
+
+Prints (banco de demonstração, dados fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Antes: o topo do PR 8 | ![](prints/importar-antes-topo-1366.png) | <img width="240" src="prints/importar-antes-topo-390.png"> |
+| Importar ▾ aberto (no celular, "Mais opções") | ![](prints/importar-depois-menu-1366.png) | <img width="240" src="prints/importar-depois-menu-390.png"> |
+| A tela de importação: o modelo | ![](prints/importar-depois-tela-1366.png) | <img width="240" src="prints/importar-depois-tela-390.png"> |
+| A prévia, com uma linha já lançada | ![](prints/importar-depois-previa-1366.png) | <img width="240" src="prints/importar-depois-previa-390.png"> |
+| O resultado | ![](prints/importar-depois-resultado-1366.png) | <img width="240" src="prints/importar-depois-resultado-390.png"> |
+
 ## Parte 5. Identidade e vocabulário
 
 O desenho e as opções são os do Conta Azul. A casca é do Frivo (`docs/design-system.md`): tokens, componentes,
@@ -868,7 +942,7 @@ Um PR por vez, na ordem:
 | 6 | Parte 2, lista: botões do topo, Conta, faixa dos cards, seleção em cima, colunas, Mais filtros, previsão | Sim |
 | 7 | Parte 3, ações em lote | Não |
 | 8 | Parte 4, Relatórios ▾, Exportar e Imprimir | Não |
-| 9 | Parte 4, Importar ▾ | A ver, pelo print |
+| 9 | Parte 4, Importar ▾ (por planilha; a IA fica com a do contas a pagar) | Não |
 | — | A Parte 5 vai junto de cada PR, na tela que ele toca. As peças comuns (`CardResumo`, `MenuAcoes`) vão num PR próprio, com as outras listas conferidas | Não |
 
 Prints antes e depois em 1366 e 390 em cada PR. Testes no padrão do contas a pagar: regras puras, PostgreSQL

@@ -41,6 +41,7 @@ export default async function EditarContaPagarPage({ params }: { params: Promise
     saldoRestante: Number(conta.saldoRestante),
     dataVencimento: conta.dataVencimento ? conta.dataVencimento.toISOString() : null,
     dataCompetencia: conta.dataCompetencia ? chaveDiaCivil(conta.dataCompetencia) : null,
+    previsaoPagamento: conta.previsaoPagamento ? chaveDiaCivil(conta.previsaoPagamento) : null,
     // Rateio (P3): a conta com rateio abre com as linhas
     rateio: await lerRateioPagar(prisma, conta.id),
     recorrenciaSemFim: !!regra && regraSemFim(regra),

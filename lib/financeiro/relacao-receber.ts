@@ -36,14 +36,14 @@ export interface NomesDoFiltro {
 }
 
 /** "2026-11-05" → "05/11/2026" (sem fuso: é o texto da URL) */
-const dataBr = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso);
-function faixaDatas(de?: string, ate?: string): string | null {
+export const dataBr = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso);
+export function faixaDatas(de?: string, ate?: string): string | null {
   if (de && ate) return `${dataBr(de)} a ${dataBr(ate)}`;
   if (de) return `a partir de ${dataBr(de)}`;
   if (ate) return `até ${dataBr(ate)}`;
   return null;
 }
-const nomeDe = (lista: readonly { id: string; nome: string }[] | undefined, id: string, faltando: string) => lista?.find((x) => x.id === id)?.nome ?? faltando;
+export const nomeDe = (lista: readonly { id: string; nome: string }[] | undefined, id: string, faltando: string) => lista?.find((x) => x.id === id)?.nome ?? faltando;
 
 /**
  * O filtro aplicado, uma linha por filtro, na ordem da tela: período (vencimento), a parte da faixa escolhida, a
@@ -102,7 +102,10 @@ export interface ContaDaRelacao extends NoConjunto {
   categoriasRateio?: number;
 }
 
-/** Valores em CENTAVOS (as somas fecham sem arredondar a cada linha) */
+/**
+ * Valores em CENTAVOS (as somas fecham sem arredondar a cada linha). A Relação de contas a pagar (P8 do pagar) usa a
+ * mesma linha: `cliente` é o fornecedor e `recebido`, o pago (os títulos das colunas vêm em ModeloRelacao.colunas)
+ */
 export interface LinhaRelacao {
   numero: string; cliente: string; descricao: string; categoria: string; situacao: string;
   valor: number; recebido: number;
@@ -128,6 +131,8 @@ export interface ModeloRelacao {
   corte: { mostradas: number; noFiltro: number } | null;
   /** Os avisos do fim (o corte, a renegociada fora do total) */
   avisos: string[];
+  /** Os títulos das colunas da pessoa e do quitado (sem: "Cliente" e "Recebido") */
+  colunas?: { pessoa: string; quitado: string };
 }
 
 export const SEM_VENCIMENTO = "sem";
@@ -174,35 +179,53 @@ export function montarRelacao(e: {
   agora?: Date;
 }): ModeloRelacao {
   const agora = e.agora ?? new Date();
+  const { grupos, total } = agruparPorVencimento(e.contas, {
+    linha: (c) => linhaDaConta(c, e.categorias, agora),
+    soma: (c, l) => ({ valor: c.status === "RENEGOCIADO" ? 0 : l.valor, emAberto: centavos(saldoDaConta(c)) }),
+  });
+  const { corte, avisos } = corteDaRelacao(e.contas.length, e.noFiltro);
+  if (e.contas.some((c) => c.status === "RENEGOCIADO")) avisos.push("A conta renegociada não soma no Valor: o saldo dela está na renegociação, que também está na relação.");
+  return { empresa: e.empresa, titulo: TITULO_RELACAO, filtro: e.filtro, geradoEm: e.geradoEm, grupos, total, corte, avisos };
+}
+
+/**
+ * O agrupamento comum (receber e pagar): as contas na ordem que chegam (a da tela) agrupadas pelo dia do vencimento,
+ * do mais antigo ao mais novo, e as sem vencimento num grupo no fim; subtotal por grupo e total. `soma` diz o que a
+ * conta soma no Valor e no Em aberto (em centavos); o quitado (Recebido ou Pago) soma o da linha.
+ */
+export function agruparPorVencimento<T extends { dataVencimento: Date | string | null }>(contas: readonly T[], p: {
+  linha: (c: T) => LinhaRelacao;
+  soma: (c: T, l: LinhaRelacao) => { valor: number; emAberto: number };
+}): { grupos: GrupoRelacao[]; total: SomaRelacao } {
   const porChave = new Map<string, GrupoRelacao>();
   const total = soma0();
-  let renegociada = false;
-  for (const c of e.contas) {
+  for (const c of contas) {
     const chave = c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : SEM_VENCIMENTO;
     let g = porChave.get(chave);
     if (!g) {
       g = { chave, rotulo: chave === SEM_VENCIMENTO ? "Sem vencimento" : `Vencimento em ${chave.slice(8, 10)}/${chave.slice(5, 7)}/${chave.slice(0, 4)}`, linhas: [], subtotal: soma0() };
       porChave.set(chave, g);
     }
-    const l = linhaDaConta(c, e.categorias, agora);
+    const l = p.linha(c);
     g.linhas.push(l);
-    const valor = c.status === "RENEGOCIADO" ? 0 : l.valor;
-    if (c.status === "RENEGOCIADO") renegociada = true;
-    const saldo = centavos(saldoDaConta(c));
-    for (const s of [g.subtotal, total]) { s.quantidade++; s.valor += valor; s.recebido += l.recebido; s.emAberto += saldo; }
+    const { valor, emAberto } = p.soma(c, l);
+    for (const s of [g.subtotal, total]) { s.quantidade++; s.valor += valor; s.recebido += l.recebido; s.emAberto += emAberto; }
   }
   const grupos = [...porChave.values()].sort((a, b) =>
     a.chave === b.chave ? 0 : a.chave === SEM_VENCIMENTO ? 1 : b.chave === SEM_VENCIMENTO ? -1 : a.chave < b.chave ? -1 : 1);
-  const noFiltro = Math.max(e.noFiltro ?? e.contas.length, e.contas.length);
-  const corte = noFiltro > e.contas.length ? { mostradas: e.contas.length, noFiltro } : null;
+  return { grupos, total };
+}
+
+/** O teto do PDF cortou a lista: o corte e os avisos do fim (uma linha cada: a paginação conta uma linha por aviso) */
+export function corteDaRelacao(mostradas: number, noFiltroPedido?: number): { corte: ModeloRelacao["corte"]; avisos: string[] } {
+  const noFiltro = Math.max(noFiltroPedido ?? mostradas, mostradas);
+  const corte = noFiltro > mostradas ? { mostradas, noFiltro } : null;
   const avisos: string[] = [];
   if (corte) {
-    // Uma linha cada (a paginação conta uma linha por aviso)
     avisos.push(`A relação mostra ${milhar(corte.mostradas)} das ${milhar(corte.noFiltro)} contas do filtro (o limite do PDF).`);
     avisos.push("Os subtotais e o total são das contas mostradas. Filtre mais, ou use o Exportar, para ver todas.");
   }
-  if (renegociada) avisos.push("A conta renegociada não soma no Valor: o saldo dela está na renegociação, que também está na relação.");
-  return { empresa: e.empresa, titulo: TITULO_RELACAO, filtro: e.filtro, geradoEm: e.geradoEm, grupos, total, corte, avisos };
+  return { corte, avisos };
 }
 
 const milhar = (n: number) => n.toLocaleString("pt-BR");

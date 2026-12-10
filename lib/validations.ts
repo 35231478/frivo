@@ -869,6 +869,8 @@ export const contaPagarSchema = z.object({
 export const contaPagarUpdateSchema = contaPagarSchema.omit({ parcelas: true }).partial().extend({
   /** DESPESA RECORRENTE: alcance da edição de uma conta gerada. Ausente = só esta ocorrência. */
   escopo: z.enum(["ESTA", "ESTA_E_PROXIMAS"]).optional(),
+  /** Previsão de pagamento (P6): a data em que a empresa pretende pagar; não mexe no vencimento nem no status */
+  previsaoPagamento: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de previsão inválida").optional().nullable(),
 });
 
 /**
