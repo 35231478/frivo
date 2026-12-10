@@ -272,7 +272,8 @@ describe("Editar: os anexos da conta", () => {
     await clicar($("[data-acao=menu]"));
     await clicar($('[data-menu-acoes] [data-item="editar"]'));
     const m = "[data-editar-conta]";
-    expect($$(`${m} [data-aba]`).map(txt)).toEqual(["Observações", "Anexo"]);
+    // A aba Anexo conta os arquivos da conta, como na Nova receita
+    expect($$(`${m} [data-aba]`).map(txt)).toEqual(["Observações", "Anexo1"]);
     expect($<HTMLTextAreaElement>(`${m} textarea`)!.value).toBe("Ligar antes");
     await clicar($(`${m} [data-aba="anexo"]`));
     expect(nomesNaLista(m)).toEqual(["pedido-4471.pdf"]);
@@ -281,6 +282,7 @@ describe("Editar: os anexos da conta", () => {
     await escolher([arquivo("foto.png", "image/png")], m);
     expect(enviosDeAnexo().map((c) => [c.url, c.arquivos])).toEqual([["/api/contas-receber/cr1/anexos", ["foto.png"]]]);
     expect(nomesNaLista(m)).toEqual(["pedido-4471.pdf", "foto.png"]);
+    expect(txt($(`${m} [data-aba="anexo"]`))).toBe("Anexo2");
 
     await escolher([arquivo("ruim.pdf", "application/pdf")], m);
     expect(txt($(`${m} [data-anexos-conta]`))).toContain("“ruim.pdf”: Tipo de arquivo não permitido");
@@ -290,6 +292,7 @@ describe("Editar: os anexos da conta", () => {
     expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ mensagem: "Remover “pedido-4471.pdf” desta conta?", perigo: true }));
     expect(chamadas.filter((c) => c.metodo === "DELETE").map((c) => c.url)).toEqual(["/api/contas-receber/cr1/anexos/a1"]);
     expect(nomesNaLista(m)).toEqual(["foto.png"]);
+    expect(txt($(`${m} [data-aba="anexo"]`))).toBe("Anexo1");
     // Os anexos não passam pelo Salvar da conta
     await clicar($("[data-salvar-conta]"));
     const put = chamadas.find((c) => c.metodo === "PUT")!;

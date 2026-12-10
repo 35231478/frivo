@@ -165,8 +165,10 @@ export function AbasObservacoesAnexo({ observacoes, anexo, qtdAnexos = 0, errosA
  * Os anexos de uma conta que já existe (o Editar): a lista com baixar e [x], e o escolher/arrastar. Cada arquivo é
  * gravado na hora (como os anexos da OS); o [x] pergunta antes. O erro de um arquivo fica no campo, com o nome dele.
  */
-export function AnexosDaConta({ contaId }: { contaId: string }) {
+export function AnexosDaConta({ contaId, onQuantidade }: { contaId: string; onQuantidade?: (n: number) => void }) {
   const [anexos, setAnexos] = useState<AnexoReceberView[] | null>(null);
+  // A aba "Anexo" mostra quantos arquivos a conta tem, como na Nova receita
+  useEffect(() => { if (anexos) onQuantidade?.(anexos.length); }, [anexos, onQuantidade]);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [removendo, setRemovendo] = useState<string | null>(null);
