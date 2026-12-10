@@ -38,6 +38,8 @@ export interface FotoGaleria {
   id: string;
   /** Onde a imagem é servida (miniatura e lightbox) */
   src: string;
+  /** A miniatura para as grades (~320 px), quando a origem tem; senão as grades usam `src` */
+  mini?: string;
   /** Para baixar (mesmo endereço; anexo baixa como arquivo) */
   baixar: string;
   legenda: string;

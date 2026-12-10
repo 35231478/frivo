@@ -88,7 +88,8 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
   ]);
 
   // Serviços concluídos à espera da confirmação do cliente (quem vê as OS ou abre chamados)
-  const pendencias = verChamados ? await pendenciasDoCliente(empresaId, clienteId) : [];
+  // PC-03: o mesmo escopo das OS (quem só abre chamados confirma só o que abriu)
+  const pendencias = verChamados ? await pendenciasDoCliente(empresaId, clienteId, escopoDasOs({ id: user.id, permissoes })) : [];
   // PC-2: o comprador vê quantos serviços aguardam o pedido de compra (os que ele ainda não enviou)
   const pedido = await acessoPedidoNoPortal(user);
   const semPedido = pedido.pode ? (await pendentesDoCliente(empresaId, clienteId)).filter((i) => !i.emConferencia && (modulos.orcamentos || i.tipo !== "orcamento")).length : 0;

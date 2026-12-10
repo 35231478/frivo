@@ -18,6 +18,7 @@ import { PRIORIDADE_DA_URGENCIA, pedeMotivo } from "@/lib/portal/chamado-urgenci
 import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { ACAO_CHAMADO_PORTAL } from "@/lib/os/quem-abriu";
+import { escopoDasOs } from "@/lib/portal-server";
 
 
 export async function POST(req: NextRequest) {
@@ -53,7 +54,8 @@ export async function POST(req: NextRequest) {
   // Confirmações de serviço pendentes: por padrão só aparecem na tela (não travam). Com a opção da
   // empresa ligada, o chamado só abre depois de confirmar — ou pela saída de emergência, que existe sempre
   const obrigatorio = await aceiteObrigatorioNoPortal(empresaId);
-  const pendentes = obrigatorio ? await pendenciasDoCliente(empresaId, clienteId) : [];
+  // PC-03: a trava conta só o que o contato vê e pode confirmar (a mesma lista da tela do novo chamado)
+  const pendentes = obrigatorio ? await pendenciasDoCliente(empresaId, clienteId, escopoDasOs(sessao.user)) : [];
   const gate = gateDoChamado({ obrigatorio, pendentes: pendentes.length, emergencia: d.emergencia });
   if (gate === "BLOQUEADO") return NextResponse.json({ erro: MSG_GATE, pendentes: pendentes.length }, { status: 409 });
 

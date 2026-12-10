@@ -1,0 +1,25 @@
+# Contas a pagar com o Conta Azul como referência
+
+Fase 1, só documento: nenhum arquivo de produto muda. Decisão do Edione em 09/12/2026: o financeiro do Frivo
+segue de perto o Conta Azul (mesma ordem, mesmos campos, mesmo caminho e mesmas opções), porque ele e a equipe
+já trabalham assim, com componentes, cores e identidade do Frivo. As melhorias próprias ficam para depois do
+financeiro 100% concluído. O modelo é `docs/contas-receber/` (PR #654): o formulário da Nova despesa é o mesmo
+componente da Nova receita, com as mesmas decisões.
+
+| Arquivo | O que tem |
+|---|---|
+| `diagnostico.md` | Contas a pagar de hoje contra o Conta Azul: a conta de pagamento que falta, lista, Mais filtros, Nova despesa campo por campo, repetição, lote, linha, relatórios e padrão visual |
+| `proposta.md` | Seis partes (conta de pagamento primeiro), o mapa do banco (SQL só aditivo) e a ordem dos PRs da fase 2, cada um depois do PR de mesmo número do receber |
+| `perguntas.md` | Seis perguntas com sugestão (a primeira: repetição sem data para terminar) e os prints do Conta Azul que faltam |
+| `componente-comum.md` | O que a sessão de Contas a receber precisa construir para servir aos dois lados, e o que esta sessão entrega |
+| `rascunho/index.html` | Rascunho navegável da lista e da Nova despesa (dados fictícios). `rascunho/prints.mjs` gera os prints |
+| `prints/` | `antes-*`: o Frivo de hoje, na empresa de demonstração. `rascunho-*`: o rascunho |
+
+**Regra dos prints do Conta Azul.** Servem só para olhar. Nunca entram no repositório nem em PR: têm dados
+reais de outra empresa e a tela é de outro produto. Os documentos descrevem com palavras próprias o que o
+Conta Azul faz, sem nomes nem valores. O que é do banco do Conta Azul (conta digital, pagar por ela) fica de
+fora.
+
+Liga com: `docs/contas-receber/`, `docs/contas-pagar-recorrentes*.md`, conta bancária padrão (#636),
+`docs/notas-de-compra-2.md`, `docs/reembolso-pronto-para-pagar.md`, a PROP-FN1 da varredura (formulários de
+receber e pagar com as mesmas opções) e `docs/design-system.md`.

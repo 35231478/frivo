@@ -22,6 +22,8 @@ import { fotoDaChave } from "@/lib/arquivos/foto-equipamento-ref";
 export const VALIDADE_ENDERECO_MS = 5 * 60_000;
 /** Miniaturas não mudam nunca (a chave é nova a cada arquivo): cache longo */
 export const CACHE_MINIATURA_SEGUNDOS = 365 * 24 * 3600;
+/** Foto/anexo cujo conteúdo não muda depois de gravado (o id muda se trocar): 30 dias no navegador */
+export const CACHE_ARQUIVO_FIXO_SEGUNDOS = 30 * 24 * 3600;
 /** Acima disto a rota não repassa o arquivo (limite de resposta da hospedagem): manda ao endereço assinado */
 export const LIMITE_REPASSAR_BYTES = 4 * 1024 * 1024;
 
@@ -170,7 +172,13 @@ export const MSG_INDISPONIVEL = "Arquivo indisponível no momento. Tente de novo
  * resposta, manda ao endereço assinado de poucos minutos. Chave de outra empresa: 404.
  */
 export async function respostaDoArquivo(empresaId: string, l: LinhaArquivo & { nome: string; tamanho?: number | null }, inline: boolean, op?: { cacheSegundos?: number }): Promise<Response> {
-  if (!l.chaveArquivo) return respostaAnexo({ nome: l.nome, conteudo: l.conteudo }, inline);
+  if (!l.chaveArquivo) {
+    // Arquivo ainda no banco: o conteúdo de um id não muda, então o navegador também guarda (antes, cada visita relia
+    // a foto inteira do banco)
+    const r = respostaAnexo({ nome: l.nome, conteudo: l.conteudo }, inline);
+    if (op?.cacheSegundos) r.headers.set("Cache-Control", `private, max-age=${op.cacheSegundos}, immutable`);
+    return r;
+  }
   if (!chaveDaEmpresa(l.chaveArquivo, empresaId)) return Response.json({ erro: "Arquivo não encontrado." }, { status: 404 });
   if ((l.tamanho ?? 0) > LIMITE_REPASSAR_BYTES) {
     const url = await enderecoAssinado(empresaId, l.chaveArquivo);

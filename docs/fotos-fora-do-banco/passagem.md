@@ -1,0 +1,78 @@
+# Fotos fora do banco — passagem (parte b)
+
+Parte (b), aprovada pelo Edione em 09/12/2026, tem três partes:
+
+- as telas pedem só a miniatura;
+- o navegador guarda a foto já vista;
+- as fotos NOVAS vão para o armazenamento de arquivos, e não mais para o banco.
+
+Não mexe em foto antiga: mover as antigas é a parte (c), depois.
+
+Regras: um PR pequeno por vez, a partir da master, com CI verde e aviso PRONTO; na ordem do que corta mais tráfego primeiro.
+
+Por que: a foto inteira em base64 fica dentro do banco (Neon). Cada tela que mostra foto faz o banco mandar o arquivo inteiro, e foi isso que estourou a cota de tráfego. O que conta é quantas vezes uma linha com a foto inteira sai do banco.
+
+Medida: `docs/fotos-fora-do-banco/medir.sql` (5 consultas só de leitura, para rodar em produção).
+
+## Feito
+
+| PR | O quê | Onde |
+|---|---|---|
+| 5 (branch `claude/fotos-pdf-versao`) | PDF do relatório da atividade: a versão é calculada com as fotos por referência (sem ler nenhuma); as fotos só são lidas quando o PDF precisa ser gerado. A capa do cadastro do equipamento entra na versão pelo md5 calculado no banco. Depois de publicar, cada PDF guardado é gerado de novo uma vez (a conta da versão mudou) | `lib/relatorio-atividade-pdf-server.ts` (`PedidoPdf`, `assinaturaDasCapas`, `versaoDoPdf(x, extra)`), `app/(publico)/relatorio/atividade/[id]/pdf/route.ts`; teste em `tests/unit/r1-pdf-pg.test.ts` |
+| 4 (#662, publicado) | Portal, tela do chamado: a página não lê mais o conteúdo dos anexos nem põe as fotos em base64 no HTML; cada foto vem de uma rota nova, com cache privado de 30 dias | `lib/portal/fotos-chamado.ts` (`ondeFotosDoChamado`: a regra "fotos da abertura" agora no banco; `enderecoFotoDoChamado`), `app/api/portal/chamados/[id]/fotos/[anexoId]/route.ts` (sessão do portal, cliente, `escopoDasOs`, só a foto da abertura), `app/(portal)/portal/(protegido)/chamados/[id]/page.tsx`; teste em `tests/unit/leva2-portal.test.ts` (I13) |
+| 3 (#659, publicado) | Chat do escritório: a lista não lê mais a miniatura base64 do banco (só o id; a imagem vem da rota da miniatura, que já tinha cache de 1 ano); ampliar a foto passa a ter cache de 30 dias | `lib/execucao/comentarios.ts` (`SELECT_MENSAGEM_ENDERECO`, usado por `mensagensDaConversa` quando `miniatura: "endereco"`), `app/api/conversas/fotos/[fotoId]/route.ts`; teste em `tests/unit/arquivos-chat-pg.test.ts` (log das consultas: nenhuma lê `"miniatura"`) |
+| 2 (#656, publicado) | Foto NOVA do atendimento vai para o armazenamento (foto + miniatura); o banco guarda só a chave; sem armazenamento, segue no banco marcada pendente | `lib/execucao/acoes.ts` (`adicionarFoto` usa `guardarFotoAtendimento` + `criarComArquivo`); teste em `tests/unit/execucao-os-pg.test.ts` |
+| 1 (#655, publicado) | Galeria da OS: o navegador guarda as fotos (30 dias, `immutable`) em vez de `no-store`; a grade pede `?tam=mini` da foto do atendimento | `lib/arquivos/servidor.ts` (`respostaDoArquivo` aplica o cache também ao arquivo do banco; `CACHE_ARQUIVO_FIXO_SEGUNDOS`), `app/api/ordens/[id]/anexos/[anexoId]/route.ts`, `app/api/servicos-adicionais/fotos/[id]/route.ts`, `lib/os/galeria.ts` (campo `mini`), `lib/os/galeria-server.ts`, `components/os/os-fotos-anexos.tsx`, `components/os/ficha/atendimento-visita.tsx` |
+
+## Falta (na ordem)
+
+1. **Fotos novas no armazenamento.** FEITO para a foto do atendimento no PR 2. Falta o serviço adicional e a despesa de campo: as duas tabelas não têm `chave_arquivo`, então precisam de um SQL aditivo (colunas iguais às de `fotos_atendimento`) e de leitores que entendam a chave. Isso fica num PR próprio, depois do chat e do portal.
+   - A foto do atendimento grava base64 no banco em `adicionarFoto` (`lib/execucao/acoes.ts`, por volta da linha 306: `url: v.arquivo.conteudo`).
+     - Ligar `guardarFotoAtendimento` (`lib/arquivos/foto-atendimento.ts`): grava `chaveArquivo`, `chaveMiniatura` e `tamanho`, e deixa `url` vazio.
+     - Se o armazenamento estiver desligado (sem `BLOB_READ_WRITE_TOKEN`), segue no banco como hoje.
+   - O mesmo para o serviço adicional (`acoes.ts`, por volta da linha 677; tabela `servicos_adicionais_fotos`) e para a despesa de campo (`lib/execucao/despesas.ts:88`).
+     - Essas duas tabelas talvez não tenham `chave_arquivo`: conferir no `prisma/schema.prisma`. Se faltar coluna, é SQL aditivo em `prisma/sql`.
+   - A sincronização offline do app (`lib/execucao/sync.ts`) passa pelo mesmo caminho: conferir.
+   - Conferido em 09/12: quem lê `fotos_atendimento` já usa o leitor do R1, que entende banco e armazenamento:
+     - `lerFotoAtendimento`, `respostaFotoAtendimento` e `SELECT_LEITURA_FOTO_ATENDIMENTO`;
+     - usam: relatório (`lib/relatorio-os/foto-servir.ts`), diário, orçamento, PMOC automático, ocorrências, portal e IA;
+     - os outros leitores não pedem `url`.
+     - Então gravar `url: ""` com `chaveArquivo` não quebra leitura.
+   - Passo a passo em `adicionarFoto`:
+     1. depois de `validarDataUrl`, `bytes = decodificarDataUrl(v.arquivo.conteudo)`;
+     2. `g = await guardarFotoAtendimento(ctx.empresaId, bytes)`;
+     3. no `create`, usar `...g.campos` no lugar de `url`;
+     4. se o `create` falhar, apagar `g.guardados`. O padrão de limpeza está em `criarComArquivo` (`lib/arquivos/servidor.ts`).
+   - Teste:
+     - com `armazenamentoEmMemoria`: a linha nasce com `chaveArquivo`, `url` vazio e miniatura;
+     - sem armazenamento: nasce no banco, com `arquivoPendente`.
+2. **Chat.** FEITO no PR 3 (escritório). O app do técnico continua recebendo a miniatura embutida de propósito (guarda a conversa offline); a foto inteira do app (`app/api/tecnico/conversas/fotos/[fotoId]`) segue sem cache: pode receber o mesmo `CACHE_ARQUIVO_FIXO_SEGUNDOS` depois (área do App).
+3. **Portal do cliente, tela do chamado.** FEITO no PR 4.
+   - Visto de passagem (fora do escopo das fotos): a página do chamado filtra só por cliente, sem `escopoDasOs` (PC-03 diz que vale no detalhe). A rota da foto já aplica; um contato só com "Abrir chamados" que abrir o chamado de outro contato vê a página, mas não a foto.
+4. **PDF do relatório da atividade.** FEITO no PR 5. Ficou de fora: as fotos de perfil do "Quem atendeu" (`fotosDePerfilParaPdf`, poucas e pequenas) e a assinatura do aceite seguem lidas a cada pedido. Com o armazenamento desligado, o PDF é gerado a cada pedido (como antes).
+5. **Miniaturas do link do relatório.**
+   - Para anexo, foto do chat e foto antiga, lê a foto inteira e reduz a cada pedido.
+   - Mesmo com cache de 1 ano no navegador, cada navegador novo relê.
+6. **Gravações que devolvem a linha inteira** (pôr `select` mínimo):
+   - legenda, antes/depois;
+   - apagar anexo (2 pontos);
+   - chat (2 pontos);
+   - `lib/execucao/desvincular-equipamento.ts:59`, que só conta e não precisa da foto;
+   - `lib/pmoc-ocorrencias-auto-server.ts:90`.
+7. **Outros:**
+   - IA: `lib/ia/descricao-orcamento.ts` busca 12 + 8 fotos e usa no máximo 4.
+   - Diário de obra: miniatura com a foto inteira e cache de só 1 hora.
+   - O resto das rotas que usam `respostaAnexo` com `no-store` (cliente, orçamento, contrato, despesa e outras) pode receber o mesmo cache fixo.
+
+## Como testar
+
+- Testes de unidade em `tests/unit/fotos-fora-do-banco-*.test.ts`. Os cabeçalhos de cache e a URL `?tam=mini` são testados sem banco.
+- Rotina de cada PR:
+  1. `prisma generate`;
+  2. tsc (`rm -rf .next` antes);
+  3. `scripts/checar-sql-schema.sh origin/master`;
+  4. vitest com `PG_TESTE_URL`;
+  5. commit por arquivo;
+  6. push;
+  7. `subscribe_pr_activity`.
+- Cada PR tem a seção Multiempresa com as 5 perguntas.
