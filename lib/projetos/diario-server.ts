@@ -4,7 +4,7 @@
  * estão em lib/projetos/diario.ts. Tudo filtrado pela empresa.
  */
 import { prisma } from "@/lib/prisma";
-import { conteudoComoDataUrl, respostaDoArquivo } from "@/lib/arquivos/servidor";
+import { CACHE_ARQUIVO_FIXO_SEGUNDOS, conteudoComoDataUrl, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { conteudoFotoAtendimento, respostaFotoAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO } from "@/lib/arquivos/foto-atendimento";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
 import {
@@ -112,8 +112,12 @@ export async function anotarDia(empresaId: string, projetoId: string, d: NotaDia
   });
 }
 
-/** A foto de atendimento de uma atividade das OS da obra (a miniatura do diário). Fora da obra ou da empresa: 404 */
-export async function respostaFotoDiario(empresaId: string, projetoId: string, fotoId: string): Promise<Response> {
+/**
+ * A foto de atendimento de uma atividade das OS da obra. `miniatura`: a reduzida (a da tela do diário), sem mandar a
+ * inteira. O navegador guarda como a foto do atendimento em toda parte (o conteúdo de um id não muda). Fora da obra
+ * ou da empresa: 404
+ */
+export async function respostaFotoDiario(empresaId: string, projetoId: string, fotoId: string, op: { miniatura?: boolean } = {}): Promise<Response> {
   const f = await prisma.fotoAtendimento.findFirst({
     where: { id: fotoId, empresaId, atividade: { ordemServico: { projetoVinculo: { projetoId, empresaId } } } },
     select: SELECT_LEITURA_FOTO_ATENDIMENTO,
@@ -121,9 +125,7 @@ export async function respostaFotoDiario(empresaId: string, projetoId: string, f
   if (!f) return Response.json({ erro: "Foto não encontrada." }, { status: 404 });
   if (/^https?:\/\//.test(f.url)) return new Response(null, { status: 302, headers: { Location: f.url, "Cache-Control": "private, no-store" } });
   // R1: no banco ou no armazenamento de arquivos
-  const r = await respostaFotoAtendimento(empresaId, f);
-  if (r.ok) r.headers.set("Cache-Control", "private, max-age=3600");
-  return r;
+  return respostaFotoAtendimento(empresaId, f, op);
 }
 
 /* ───────── a versão do cliente (O-5, o diário no envio) ───────── */
@@ -153,23 +155,23 @@ export async function imagemFotoDiario(empresaId: string, fotoId: string): Promi
 /**
  * A foto do diário pelo link do cliente (a rota pública já conferiu o token e as opções assinadas): só a foto de
  * atendimento ou a imagem anexada de uma atividade das OS desta obra, tirada no período do diário que o link mostra
- * (`de`/`ate` nulos: sem limite daquele lado). Fora disso: 404.
+ * (`de`/`ate` nulos: sem limite daquele lado). Fora disso: 404. `miniatura`: a foto de atendimento reduzida (a imagem
+ * anexada não tem miniatura: vai inteira). O navegador guarda as duas (o conteúdo de um id não muda).
  */
-export async function respostaFotoClienteDiario(empresaId: string, projetoId: string, fotoId: string, periodo: { de: string | null; ate: string | null }): Promise<Response> {
+export async function respostaFotoClienteDiario(empresaId: string, projetoId: string, fotoId: string, periodo: { de: string | null; ate: string | null }, op: { miniatura?: boolean } = {}): Promise<Response> {
   const nao = () => Response.json({ erro: "Foto não encontrada." }, { status: 404 });
   const noPeriodo = (em: Date) => { const d = diaBR(em); return (!periodo.de || d >= periodo.de) && (!periodo.ate || d <= periodo.ate); };
   const daObra = { ordemServico: { empresaId, projetoVinculo: { projetoId, empresaId } } };
   const f = await prisma.fotoAtendimento.findFirst({ where: { id: fotoId, empresaId, atividade: daObra }, select: { ...SELECT_LEITURA_FOTO_ATENDIMENTO, criadoEm: true } });
-  let r: Response;
   if (f) {
     if (!noPeriodo(f.criadoEm)) return nao();
     if (/^https?:\/\//.test(f.url)) return new Response(null, { status: 302, headers: { Location: f.url, "Cache-Control": "private, no-store" } });
-    r = await respostaFotoAtendimento(empresaId, f); // R1: no banco ou no armazenamento
-  } else {
-    const a = await prisma.osAnexo.findFirst({ where: { id: fotoId, tipo: { startsWith: "image/" }, atividadeId: { not: null }, ...daObra } });
-    if (!a || !noPeriodo(a.criadoEm)) return nao();
-    r = await respostaDoArquivo(empresaId, a, true);
+    return respostaFotoAtendimento(empresaId, f, op); // R1: no banco ou no armazenamento
   }
-  if (r.ok) r.headers.set("Cache-Control", "private, max-age=3600");
-  return r;
+  const a = await prisma.osAnexo.findFirst({
+    where: { id: fotoId, tipo: { startsWith: "image/" }, atividadeId: { not: null }, ...daObra },
+    select: { nome: true, conteudo: true, chaveArquivo: true, tipo: true, tamanho: true, criadoEm: true },
+  });
+  if (!a || !noPeriodo(a.criadoEm)) return nao();
+  return respostaDoArquivo(empresaId, a, true, { cacheSegundos: CACHE_ARQUIVO_FIXO_SEGUNDOS });
 }

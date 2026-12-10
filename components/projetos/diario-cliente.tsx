@@ -1,5 +1,5 @@
 import { textoNumero } from "@/lib/projetos/planilha";
-import type { DiaCliente } from "@/lib/projetos/diario";
+import { miniaturaFotoDiario, type DiaCliente } from "@/lib/projetos/diario";
 
 /**
  * O DIÁRIO DE OBRA na versão do cliente (O-5, o diário no envio), na página do relatório da obra e na do boletim de medição: por
@@ -46,7 +46,7 @@ export function DiarioCliente({ dias }: { dias: DiaCliente[] }) {
                           {i.fotos.map((f) => (
                             <a key={f.id} href={f.src} target="_blank" rel="noopener noreferrer" className="block w-20 h-20 rounded-md overflow-hidden bg-surface-alt border border-surface-border">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={f.src} alt={`Foto da ${i.osNumero}`} loading="lazy" className="w-full h-full object-cover" />
+                              <img src={miniaturaFotoDiario(f.src)} alt={`Foto da ${i.osNumero}`} loading="lazy" className="w-full h-full object-cover" />
                             </a>
                           ))}
                         </div>
