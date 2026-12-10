@@ -3,6 +3,8 @@ import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { carregarGaleria } from "@/lib/os/galeria-server";
+import { decodificarDataUrl } from "@/lib/anexos-server";
+import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
 import {
   MAX_ANEXOS_ORCAMENTO, MSG_LIMITE_ANEXOS, MSG_SO_RASCUNHO, SELECT_ANEXO_ORCAMENTO,
   fotoDaOsParaCopiar, orcamentoParaAnexos, osIdsDoOrcamento, proximaOrdem,
@@ -61,7 +63,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (orc._count.anexos + pedidas.length > MAX_ANEXOS_ORCAMENTO) return NextResponse.json({ erro: MSG_LIMITE_ANEXOS }, { status: 400 });
 
   const osIds = osIdsDoOrcamento(orc);
-  const copias = [];
+  const copias: NonNullable<Awaited<ReturnType<typeof fotoDaOsParaCopiar>>>[] = [];
   for (const f of pedidas) {
     const foto = await fotoDaOsParaCopiar(empresaId, osIds, f.origem, f.id);
     // Foto de OS não vinculada, de outra empresa ou que não é imagem: recusa tudo (nada pela metade)
@@ -69,12 +71,15 @@ export async function POST(req: NextRequest, { params }: Params) {
     copias.push(foto);
   }
   const ordem = await proximaOrdem(id);
-  const criados = await prisma.$transaction(copias.map((c, i) => prisma.orcamentoAnexo.create({
+  // Fotos fora do banco (b): a cópia congelada na proposta vai para o armazenamento (antes, a foto que já estava fora
+  // voltava para o banco aqui); sem armazenamento, fica no banco como antes. Nada criado: os arquivos são apagados.
+  const guardadas = await Promise.all(copias.map((c) => guardar(empresaId, "orcamento-anexo", decodificarDataUrl(c.conteudo) ?? new Uint8Array(), c.mime)));
+  const criados = await criarComArquivo(guardadas.map((g) => (g.ok ? g : null)), () => prisma.$transaction(copias.map((c, i) => prisma.orcamentoAnexo.create({
     data: {
       empresaId, orcamentoId: id, tipo: "FOTO", nome: `Foto ${ordem + i + 1}`, mime: c.mime, tamanho: c.tamanho,
-      conteudo: c.conteudo, legenda: c.legenda, origem: c.origem, ordem: ordem + i, criadoPorId: session.user!.id,
+      legenda: c.legenda, origem: c.origem, ordem: ordem + i, criadoPorId: session.user!.id, ...camposDoArquivo(guardadas[i], c.conteudo),
     },
     select: SELECT_ANEXO_ORCAMENTO,
-  })));
+  }))));
   return NextResponse.json(criados, { status: 201 });
 }

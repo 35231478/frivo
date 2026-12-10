@@ -19,6 +19,13 @@ export const SELECT_ANEXO_ORCAMENTO = {
   id: true, tipo: true, nome: true, mime: true, tamanho: true, legenda: true, origem: true, ordem: true, criadoEm: true,
 } as const;
 
+/** O que servir o arquivo do anexo precisa (fotos fora do banco, parte b: banco ou armazenamento) */
+export const SELECT_ARQUIVO_ANEXO_ORCAMENTO = { nome: true, mime: true, tamanho: true, conteudo: true, chaveArquivo: true } as const;
+
+/** A linha do anexo no formato de `respostaDoArquivo` (o tipo do arquivo, aqui, é o `mime`) */
+export const linhaDoAnexo = (a: { nome: string; mime: string; tamanho: number; conteudo: string; chaveArquivo: string | null }) =>
+  ({ nome: a.nome, conteudo: a.conteudo, chaveArquivo: a.chaveArquivo, tipo: a.mime, tamanho: a.tamanho });
+
 export type AnexoOrcamentoMeta = {
   id: string; tipo: string; nome: string; mime: string; tamanho: number; legenda: string | null; origem: string | null; ordem: number; criadoEm: Date;
 };

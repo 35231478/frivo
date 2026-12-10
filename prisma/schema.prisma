@@ -4445,6 +4445,13 @@ model OrcamentoAnexo {
   ordem       Int      @default(0)
   criadoPorId String?  @map("criado_por_id")
   criadoEm    DateTime @default(now()) @map("criado_em")
+  /// Fotos fora do banco (b): o arquivo no armazenamento (privado), no mesmo padrão de os_anexos. Com chave,
+  /// `conteudo` fica vazio; sem chave, o arquivo continua em `conteudo`
+  chaveArquivo    String?  @map("chave_arquivo")
+  /// sha256 (hex) do arquivo gravado no armazenamento — conferido ao gravar
+  sha256          String?
+  /// O armazenamento falhou (ou estava desligado) e o arquivo ficou no banco: migrar depois
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
 
   empresa   Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   orcamento Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
@@ -4452,6 +4459,7 @@ model OrcamentoAnexo {
 
   @@index([orcamentoId])
   @@index([empresaId])
+  @@index([chaveArquivo])
   @@map("orcamento_anexos")
 }
 
