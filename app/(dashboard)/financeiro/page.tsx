@@ -40,8 +40,8 @@ export default async function FinanceiroDashboardPage() {
     { titulo: "Vencido a pagar", valor: r.pagasVencidas.valor, qtd: r.pagasVencidas.qtd, icone: AlertTriangle, cor: "text-atrasado", bg: "bg-atrasado-claro", href: "/financeiro/contas-pagar?card=VENCIDO&periodo=todos", alerta: r.pagasVencidas.qtd > 0 },
     { titulo: "Saldo previsto", valor: r.saldoPrevisto, icone: Wallet, cor: r.saldoPrevisto >= 0 ? "text-success-600" : "text-atrasado", bg: r.saldoPrevisto >= 0 ? "bg-success-50" : "bg-atrasado-claro",
       // Sem link: é uma conta sobre os outros cards (não há uma lista que a explique)
-      // FIN-10: a mesma conta do Saldo previsto do Fluxo de caixa (lib/financeiro/fluxo-caixa, saldoPrevisto)
-      dica: "Contas a receber em aberto do mês mais os orçamentos aprovados a faturar, menos as contas a pagar do mês. É a mesma conta do Fluxo de caixa." },
+      // FIN-10: o Saldo previsto (lib/financeiro/fluxo-caixa, saldoPrevisto); saiu do Fluxo de caixa e ficou aqui (Parte 4)
+      dica: "Contas a receber em aberto do mês mais os orçamentos aprovados a faturar, menos as contas a pagar do mês." },
   ] as { titulo: string; valor: number; qtd?: number; icone: typeof Wallet; cor: string; bg: string; href?: string; alerta?: boolean; aFaturar?: { valor: number; qtd: number }; dica?: string }[];
 
 
