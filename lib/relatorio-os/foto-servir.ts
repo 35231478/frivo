@@ -117,26 +117,24 @@ export async function fonteDaFoto(ref: string, e: EscopoFotoLink, tam: TamanhoFo
       const daFoto = { ...SELECT_FOTOS_CHAT.where, foto: { is: { ...SELECT_FOTOS_CHAT.where.foto.is, id: r.id, empresaId: e.empresaId } } };
       // FOTOS FORA DO BANCO (b): a miniatura do link sai da miniatura do chat (≤ 15 KB, já reduzida no aparelho; a cópia
       // de fora quando há), sem ler a foto inteira; sem miniatura utilizável, a foto inteira, como antes
-      const mini = tam === "mini";
-      const a = await prisma.atividadeOs.findFirst({
+      const daAtividade = <S extends object>(select: S) => prisma.atividadeOs.findFirst({
         where: { ...atividade, comentarios: { some: daFoto } },
-        select: { comentarios: { where: daFoto, take: 1, select: { foto: { select: mini
-          ? { id: true, miniatura: true, chaveMiniatura: true }
-          : { id: true, conteudo: true, chaveArquivo: true, tipo: true } } } } },
+        select: { comentarios: { where: daFoto, take: 1, select: { foto: { select } } } },
       });
-      const f = a?.comentarios[0]?.foto as { id: string; miniatura?: string; chaveMiniatura?: string | null; conteudo?: string; chaveArquivo?: string | null; tipo?: string } | undefined;
-      if (!f) return SEM_FOTO;
-      if (mini) {
-        const daMini = await doArquivo(e, { conteudo: f.miniatura ?? "", chaveArquivo: f.chaveMiniatura ?? null, tipo: "image/jpeg" });
+      if (tam === "mini") {
+        const a = await daAtividade({ miniatura: true, chaveMiniatura: true });
+        const m = a?.comentarios[0]?.foto as { miniatura: string; chaveMiniatura: string | null } | null | undefined;
+        if (!m) return SEM_FOTO;
+        const daMini = await doArquivo(e, { conteudo: m.miniatura, chaveArquivo: m.chaveMiniatura, tipo: "image/jpeg" });
         if (daMini.ok) return daMini;
-        if (f.miniatura) {
-          const doBanco = doDataUrl(f.miniatura);
+        if (m.chaveMiniatura && m.miniatura) {
+          const doBanco = doDataUrl(m.miniatura);
           if (doBanco.ok) return doBanco;
         }
-        const inteira = await prisma.osComentarioFoto.findFirst({ where: { id: f.id, empresaId: e.empresaId }, select: { conteudo: true, chaveArquivo: true, tipo: true } });
-        return inteira ? doArquivo(e, inteira) : SEM_FOTO;
       }
-      return doArquivo(e, { conteudo: f.conteudo ?? "", chaveArquivo: f.chaveArquivo ?? null, tipo: f.tipo ?? "" });
+      const a = await daAtividade({ conteudo: true, chaveArquivo: true, tipo: true });
+      const l = a?.comentarios[0]?.foto as { conteudo: string; chaveArquivo: string | null; tipo: string } | null | undefined;
+      return l ? doArquivo(e, l) : SEM_FOTO;
     }
     case "sa": {
       const l = await prisma.servicoAdicionalFoto.findFirst({ where: { id: r.id, empresaId: e.empresaId, servico: { atividade }, ...NAO_TIRADA }, select: { url: true } });
