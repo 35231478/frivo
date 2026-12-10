@@ -17,6 +17,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import { permissoesTotais } from "@/lib/permissoes";
+import { comContaDaBaixa } from "../util/conta-da-baixa";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_parcelas_${process.pid}`;
@@ -46,6 +47,7 @@ const logar = (empresaId = "e1") => {
 };
 
 async function chamar(rota: string, metodo: string, params: Record<string, string> = {}, corpo?: unknown, url = "http://localhost/api/x") {
+  corpo = await comContaDaBaixa(rota, metodo, corpo, sessao.atual?.user?.empresaId, params); // pergunta 7: baixa sempre com conta
   const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
   const req = new NextRequest(url, { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
   const res: Response = await mod[metodo](req, { params: Promise.resolve(params) });

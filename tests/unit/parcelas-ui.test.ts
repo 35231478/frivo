@@ -95,7 +95,7 @@ const base = {
   id: "cr1", numero: "CR-2026-0042", descricao: "Instalação", valor: 1000, dataVencimento: "2026-12-10T00:00:00.000Z",
   status: "A_RECEBER", banco: null, clienteId: "c1", clienteNome: "Hospital Santa Luzia", whatsapp: null, email: null,
   interAtivo: true, boletoStatus: null, boletoEmitidoEm: null, boletoVencimento: null, boletoLinhaDigitavel: null, boletoCodigoBarras: null,
-  categoriaId: null, categoria: null, formaPagamento: null, observacao: null, centroCustoId: null, contaBancariaId: null, notas: [], valorRecebido: 0,
+  categoriaId: null, categoria: null, formaPagamento: null, observacao: null, centroCustoId: null, contaBancariaId: "cb1", notas: [], valorRecebido: 0,
 };
 async function menu(conta: Record<string, unknown> = {}) {
   const { ContaReceberAcoes } = await import("@/components/financeiro/conta-receber-acoes");
@@ -154,6 +154,21 @@ describe("Informar recebimento: total ou parcial", () => {
     expect(post.url).toBe("/api/contas-receber/cr1/recebimentos");
     expect(post.corpo).toMatchObject({ valor: 250 });
     expect(avisos.toast).toHaveBeenCalledWith(expect.stringMatching(/^Recebimento parcial de R\$\s?250,00 em CR-2026-0042\. Falta R\$\s?350,00\.$/), "sucesso");
+  });
+
+  it("pergunta 7: conta bancária obrigatória; a conta sem conta vem com a padrão da empresa; sem nenhuma, nada vai ao servidor", async () => {
+    await menu({ contaBancariaId: null, contaPadraoId: "cbPadrao" });
+    await clicar(itemMenu("receber"));
+    expect(txt($("[data-informar-recebimento]"))).toContain("Conta de recebimento");
+    await clicar($("[data-confirmar-recebimento]"));
+    expect(enviados("POST")[0].corpo).toMatchObject({ contaBancariaId: "cbPadrao" });
+
+    chamadas.length = 0;
+    await menu({ contaBancariaId: null, contaPadraoId: null });
+    await clicar(itemMenu("receber"));
+    await clicar($("[data-confirmar-recebimento]"));
+    expect(enviados("POST")).toEqual([]);
+    expect(txt($("[data-informar-recebimento]"))).toContain("Informe a conta de recebimento.");
   });
 
   it("mais que o saldo, ou parte com boleto emitido: o motivo aparece e nada vai ao servidor", async () => {
