@@ -115,12 +115,28 @@ export async function fonteDaFoto(ref: string, e: EscopoFotoLink, tam: TamanhoFo
       // Pela atividade, com o MESMO filtro do relatório (SELECT_FOTOS_CHAT: só a conversa principal e só a foto posta
       // no relatório): o relatório nunca lê o chat por conta própria (tests/unit/app-campo-leva2-pg)
       const daFoto = { ...SELECT_FOTOS_CHAT.where, foto: { is: { ...SELECT_FOTOS_CHAT.where.foto.is, id: r.id, empresaId: e.empresaId } } };
+      // FOTOS FORA DO BANCO (b): a miniatura do link sai da miniatura do chat (≤ 15 KB, já reduzida no aparelho; a cópia
+      // de fora quando há), sem ler a foto inteira; sem miniatura utilizável, a foto inteira, como antes
+      const mini = tam === "mini";
       const a = await prisma.atividadeOs.findFirst({
         where: { ...atividade, comentarios: { some: daFoto } },
-        select: { comentarios: { where: daFoto, take: 1, select: { foto: { select: { conteudo: true, chaveArquivo: true, tipo: true } } } } },
+        select: { comentarios: { where: daFoto, take: 1, select: { foto: { select: mini
+          ? { id: true, miniatura: true, chaveMiniatura: true }
+          : { id: true, conteudo: true, chaveArquivo: true, tipo: true } } } } },
       });
-      const l = a?.comentarios[0]?.foto;
-      return l ? doArquivo(e, l) : SEM_FOTO;
+      const f = a?.comentarios[0]?.foto as { id: string; miniatura?: string; chaveMiniatura?: string | null; conteudo?: string; chaveArquivo?: string | null; tipo?: string } | undefined;
+      if (!f) return SEM_FOTO;
+      if (mini) {
+        const daMini = await doArquivo(e, { conteudo: f.miniatura ?? "", chaveArquivo: f.chaveMiniatura ?? null, tipo: "image/jpeg" });
+        if (daMini.ok) return daMini;
+        if (f.miniatura) {
+          const doBanco = doDataUrl(f.miniatura);
+          if (doBanco.ok) return doBanco;
+        }
+        const inteira = await prisma.osComentarioFoto.findFirst({ where: { id: f.id, empresaId: e.empresaId }, select: { conteudo: true, chaveArquivo: true, tipo: true } });
+        return inteira ? doArquivo(e, inteira) : SEM_FOTO;
+      }
+      return doArquivo(e, { conteudo: f.conteudo ?? "", chaveArquivo: f.chaveArquivo ?? null, tipo: f.tipo ?? "" });
     }
     case "sa": {
       const l = await prisma.servicoAdicionalFoto.findFirst({ where: { id: r.id, empresaId: e.empresaId, servico: { atividade }, ...NAO_TIRADA }, select: { url: true } });
