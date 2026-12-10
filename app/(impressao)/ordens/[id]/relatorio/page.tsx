@@ -31,10 +31,11 @@ export default async function RelatorioOsInternoPage({ params, searchParams }: {
   // PJ4.2 — "Ver só os próprios": a OS de outra pessoa não existe para quem tem a marca (o mesmo 404 da OS)
   if (!(await noEscopo(u, "ordem", id))) notFound();
   // DOC-23: as fotos não vão dentro do HTML; cada uma aponta para a rota de foto da OS, já no tamanho de impressão
-  const r = await relatorioInterno(id, u.empresaId, { fotos: "referencia" });
+  const versao = sp.versao === "cliente" ? "cliente" : "interna";
+  // A prévia do cliente esconde os formulários privados, como o link dele (parte 6)
+  const r = await relatorioInterno(id, u.empresaId, { fotos: "referencia", cliente: versao === "cliente" });
   if (!r) notFound();
   const dados = linkarDocumento(r.dados, { base: `/api/ordens/${encodeURIComponent(id)}/relatorio-foto` }, true);
-  const versao = sp.versao === "cliente" ? "cliente" : "interna";
   const [config, geral, executadoPor] = await Promise.all([
     getConfigRelatorio(u.empresaId),
     prisma.relatorioOs.findFirst({ where: { ordemServicoId: id, empresaId: u.empresaId, escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, select: { tokenPublico: true } }),
