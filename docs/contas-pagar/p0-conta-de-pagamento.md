@@ -57,5 +57,12 @@ de cada conta. Sem rodar, eles só ficam sem conta.
 
 ## Prints
 
-`prints/p0-antes-*` e `prints/p0-depois-*`, em 1366 e 390, na empresa de demonstração. A Nova despesa e o detalhe
-de antes são os `antes-nova-*` e `antes-detalhe-*` do PR #661.
+Na empresa de demonstração (dados fictícios), com a "Conta principal" marcada como padrão.
+
+| Tela | Antes | Depois |
+|---|---|---|
+| Nova despesa | `antes-nova-*` (PR #661) | `p0-depois-nova-1366`, `-390` |
+| Registrar pagamento | `p0-antes-pagamento-1366`, `-390` | `p0-depois-pagamento-1366`, `-390` |
+| Dar como pago (lote, só no computador) | `p0-antes-lote-1366` | `p0-depois-lote-1366` |
+| Detalhe da conta | `antes-detalhe-*` (PR #661) | `p0-depois-detalhe-1366`, `-390` (conta antiga: sem conta, "—") |
+| Contas bancárias | `p0-antes-contas-bancarias-1366`, `-390` | `p0-depois-contas-bancarias-1366`, `-390` |
