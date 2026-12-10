@@ -24,6 +24,7 @@ import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-tota
 import { CHAVES_PAGAR, totaisPagar } from "@/lib/listagem/totais-selecao";
 import { temFiltroAlemDoPeriodo } from "@/components/financeiro/contas-receber-view";
 import { rotuloCompetencia } from "@/lib/financeiro/conta-pagar-recorrencia";
+import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 
 /** Uma conta a pagar já pronta para a tela (números em vez de Decimal, datas em texto) */
 export interface ContaPagarView {
@@ -66,7 +67,7 @@ export interface FiltrosPagar {
  */
 interface PropsPagar {
   contas: ContaPagarView[]; resumo: ResumoPagar; periodo: PeriodoTela; filtros: FiltrosPagar;
-  categorias: { id: string; nome: string; cor: string; ativo: boolean }[]; centros: Opcao[]; fornecedores: Opcao[];
+  categorias: CategoriaFinanceiraOpcao[]; centros: Opcao[]; fornecedores: Opcao[];
   total: number; pagina: number; porPagina: number; totalFiltrado: number; totalAberto: number; podeImportarNf: boolean;
   /** A conta padrão da empresa: vem marcada no pagamento das contas sem conta de pagamento */
   contaPadraoId?: string | null;
@@ -222,7 +223,7 @@ function ContasPagarCorpo({
           { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
             /* Filtro: inclui as inativas (contas antigas continuam filtráveis) */
             <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
-              opcoes={categorias.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
+              opcoes={categorias.filter((x) => !x.grupo && (!x.tipo || x.tipo === "DESPESA" || x.id === filtros.categoria)).map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
           ) },
           { id: "centro", label: "Centro de custo", params: ["centro"], render: () => (
             <FiltroBusca param="centro" rotulo="Centro de custo" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}

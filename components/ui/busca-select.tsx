@@ -14,6 +14,9 @@ export interface OpcaoBusca {
   titulo?: string;
   /** `data-*` extras da opção (os testes de cada tela usam) */
   atributos?: Record<string, string | undefined>;
+  /** Título da seção da opção (ex.: o grupo "3.01 Receitas de Vendas…" no seletor de categoria): aparece uma vez,
+   *  acima da primeira opção visível da seção. As opções já vêm na ordem das seções. */
+  secao?: string;
 }
 
 interface BuscaSelectProps {
@@ -164,8 +167,14 @@ export function BuscaSelect({
               </p>
             )}
             {visiveis.map((o, i) => (
+              <div key={o.value} className="contents" role="presentation">
+              {o.secao && o.secao !== visiveis[i - 1]?.secao && (
+                <p role="presentation" className="px-3 pt-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-subtle bg-surface-alt/60 border-b border-surface-border" data-secao-busca>
+                  {o.secao}
+                </p>
+              )}
               <button
-                key={o.value} type="button" role="option" aria-selected={o.value === value}
+                type="button" role="option" aria-selected={o.value === value}
                 data-opcao={o.value} data-opcao-ativa={i === ativo} data-inativo={o.inativo || undefined}
                 title={o.titulo ?? o.label}
                 onMouseEnter={() => setAtivo(i)}
@@ -180,6 +189,7 @@ export function BuscaSelect({
               >
                 {o.label}
               </button>
+              </div>
             ))}
             {escondidas > 0 && (
               <p className="px-3 py-2 text-xs text-ink-subtle" data-busca-teto>
