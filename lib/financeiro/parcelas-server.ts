@@ -265,6 +265,8 @@ export async function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParce
         valor: parc.valor, status, dataVencimento: new Date(`${parc.vencimento}T00:00:00.000Z`),
         formaPagamento: conta.formaPagamento, banco: conta.banco, contaBancariaId: conta.contaBancariaId,
         categoriaId: conta.categoriaId, categoria: conta.categoria, centroCustoId: conta.centroCustoId,
+        // A parcela é da mesma receita: mesma competência, mesmo código do cliente, mesmo NSU
+        dataCompetencia: conta.dataCompetencia, codigoReferencia: conta.codigoReferencia, nsu: conta.nsu,
         lancamentoId: conta.id, parcelaNumero: i, parcelaTotal: n,
       },
     });
