@@ -189,6 +189,32 @@ delas. O extrato é a mesma informação por data, junta e com saldo, como no Co
   (hoje em Tesouraria) muda no F12. O rascunho (`rascunho/index.html`) já deixa a vencida fora do saldo; no
   resto, ele é de antes dos prints de 10/12, e vale o texto desta proposta.
 
+**Como o F5 entrou (ações da linha e em lote).**
+
+- **Marcar:** cada lançamento tem a caixa, e a página inteira se marca pelo cabeçalho. O saldo inicial não se marca.
+  Com algum marcado, aparece a barra das listas ("N registros selecionados", Limpar, Ações em lote ▾). O print do
+  Conta Azul mostra a contagem em cima da tabela; o Frivo usa a barra das listas de receber e pagar, para ser um
+  jeito só.
+- **Ações em lote**, na ordem do Conta Azul. Em todas, o resumo antes de confirmar diz quantas entram e quais ficam
+  de fora, com o motivo:
+  - **Definir como quitado:** data e conta, sendo a conta vazia a de cada lançamento. É o mesmo lote de Contas a
+    receber e de Contas a pagar ("baixar").
+  - **Definir como em aberto:** o estorno de cada lista, com o motivo, que fica no histórico.
+  - **Alterar data prevista:** o vencimento da conta em aberto (o mesmo lote, "vencimento").
+  - **Alterar conta:** a conta da conta em aberto, ou do recebimento ou pagamento já feito. É assim que a equipe tira
+    os movimentos do "(Em branco)" (pergunta 2). Fica de fora a baixa antiga sem registro do recebimento.
+  - Transferência e saldo inicial ficam de fora das quatro. Sem a permissão de Contas a receber, as receitas também.
+  - A rota é `/api/financeiro/extrato/lote`, com a permissão Fluxo de caixa. As regras estão em
+    `lib/financeiro/extrato-acoes.ts` e o servidor em `extrato-lote-server.ts`; os dois só mandam cada linha para a
+    regra da lista dela.
+- **Ações da linha:** Editar lançamento abre a conta, que é onde o Frivo edita e mostra os detalhes. Excluir
+  lançamento pede o motivo e segue a regra de cada lista: a receita é excluída e a despesa, cancelada.
+- **Fica para depois:**
+  - "Marcar como agendado" e "Desmarcar como agendado" entram com o agendamento do pagar (P7);
+  - Clonar lançamento entra com o formulário comum de receita e despesa (PR 1 do receber);
+  - Desfazer conciliação e Ver comprovante entram com a conciliação e o anexo;
+  - "Ver detalhes do lançamento" no Frivo é a própria conta, que o Editar já abre.
+
 ## Parte 3. Transferência entre contas
 
 Gaveta "Nova transferência entre contas", aberta pelo Nova ▾ do extrato (e do fluxo, pelo mesmo botão).

@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useState, type ComponentType } from "react";
+import { useCallback, useMemo, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDownCircle, ArrowUpCircle, Download, Pencil, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, Download, Pencil, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Wallet, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
@@ -21,11 +21,18 @@ import { TransferenciaGaveta, type ContaTransferencia } from "@/components/finan
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { ResumoLancamento } from "@/components/financeiro/resumo-lancamento";
 import { MenuNovoLancamento } from "@/components/financeiro/menu-novo-lancamento";
+import { ExtratoLote } from "@/components/financeiro/extrato-lote";
+import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
+import { Modal } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { FormField } from "@/components/ui/form-field";
+import { acoesDaLinha, contaDaLinha, linhaSelecionavel, MENSAGEM_EXCLUIR } from "@/lib/financeiro/extrato-acoes";
 
 /** Uma linha do extrato já pronta para a tela (sem o que a tela não usa) */
 export type LinhaExtratoTela = Pick<LinhaExtrato,
   "id" | "origem" | "tipo" | "dia" | "valor" | "saldo" | "realizada" | "situacao" | "numero" | "descricao" | "nome" | "parcela"
-  | "href" | "categoriaId" | "categoria" | "centroCustoId">;
+  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId">;
 
 export interface FiltrosExtratoTela { q: string; card: string; categoria: string; centro: string; pessoa: string; situacao: string; tipo: string }
 
@@ -76,7 +83,16 @@ const CARDS: { key: CardExtrato | "TOTAL"; rotulo: string; icone: ComponentType<
   { key: "TOTAL", rotulo: "Total do período", icone: Sigma, cor: "text-ink" },
 ];
 
+/** A seleção é da página (como nas listas): o saldo inicial não se marca */
 export function ExtratoView(p: ExtratoViewProps) {
+  const ids = useMemo(() => p.linhas.filter((l) => linhaSelecionavel(l.id)).map((l) => l.id), [p.linhas]);
+  return <SelecaoLinhasProvider idsPagina={ids}><ExtratoTela {...p} /></SelecaoLinhasProvider>;
+}
+
+/** Excluir lançamento: o que a tela pergunta antes (a despesa pede o motivo, como na lista dela) */
+interface Exclusao { lista: "receber" | "pagar"; id: string; numero: string }
+
+function ExtratoTela(p: ExtratoViewProps) {
   const { linhas, totais, periodo, filtros, categorias, centros, total, pagina, porPagina, ordem } = p;
   const router = useRouter();
   const { busca, setBusca, navegar, pendente } = useListagemUrl({ chave: "extrato", qAtual: filtros.q });
@@ -86,6 +102,9 @@ export function ExtratoView(p: ExtratoViewProps) {
   const faixa = periodo.dias?.de && periodo.dias?.ate ? `${formatarData(periodo.dias.de)} a ${formatarData(periodo.dias.ate)}` : periodo.rotulo;
 
   const novaTransferencia = useCallback(() => setTransferencia("nova"), []);
+  const { selecionados, limpar } = useSelecaoLinhas();
+  const marcadas = useMemo(() => linhas.filter((l) => selecionados.has(l.id)), [linhas, selecionados]);
+  const [exclusao, setExclusao] = useState<Exclusao | null>(null);
 
   const query = () => (typeof window === "undefined" ? "" : window.location.search);
   const exportar = () => { window.location.href = `/api/financeiro/extrato/exportar${query()}`; };
@@ -111,16 +130,32 @@ export function ExtratoView(p: ExtratoViewProps) {
     toast("Transferência excluída.");
     router.refresh();
   }
-  // As ações da linha: por enquanto, só a transferência tem (as das receitas e despesas vêm com as ações em lote)
+  // As ações da linha, na ordem do Conta Azul. Transferência: editar e excluir a transferência. Receita e despesa:
+  // Editar lançamento (abre a conta) e Excluir lançamento (a regra da lista dela)
   const Acoes = ({ l }: { l: LinhaExtratoTela }) => {
     const id = idTransferencia(l);
-    if (!id) return null;
+    if (id) {
+      return (
+        <MenuAcoes rotulo="Ações da transferência" largura="w-56">
+          {(fechar) => (
+            <>
+              <ItemMenu id="editar-transferencia" icone={Pencil} onClick={() => { fechar(); setTransferencia(id); }}>Editar transferência</ItemMenu>
+              <ItemMenu id="excluir-transferencia" icone={Trash2} perigo onClick={() => { fechar(); void excluirTransferencia(id); }}>Excluir transferência</ItemMenu>
+            </>
+          )}
+        </MenuAcoes>
+      );
+    }
+    const acoes = acoesDaLinha(l.id, { receber: p.podeReceber, pagar: p.podeVerPagar });
+    const conta = contaDaLinha(l);
+    const href = hrefLinha(l);
+    if (!acoes.length || !conta) return null;
     return (
-      <MenuAcoes rotulo="Ações da transferência" largura="w-56">
+      <MenuAcoes rotulo="Ações do lançamento" largura="w-56">
         {(fechar) => (
           <>
-            <ItemMenu id="editar-transferencia" icone={Pencil} onClick={() => { fechar(); setTransferencia(id); }}>Editar transferência</ItemMenu>
-            <ItemMenu id="excluir-transferencia" icone={Trash2} perigo onClick={() => { fechar(); void excluirTransferencia(id); }}>Excluir transferência</ItemMenu>
+            {href && <ItemMenu id="editar-lancamento" icone={Pencil} onClick={() => { fechar(); router.push(href); }}>Editar lançamento</ItemMenu>}
+            <ItemMenu id="excluir-lancamento" icone={Trash2} perigo onClick={() => { fechar(); setExclusao({ ...conta, numero: l.numero }); }}>Excluir lançamento</ItemMenu>
           </>
         )}
       </MenuAcoes>
@@ -213,6 +248,7 @@ export function ExtratoView(p: ExtratoViewProps) {
             ordenacao={{ ativa: "data", dir: ordem, onOrdenar: () => navegar({ ordem: ordem === "asc" ? "desc" : null }) }}
             colunas={[
               // As 14 do Conta Azul, na ordem dele: as 5 primeiras marcadas; as outras no menu "Colunas" (as que o Frivo já tem)
+              { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" },
               { id: "data", titulo: "Data", largura: 96, obrigatoria: true, ordenar: "data" },
               { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, dica: "A descrição do lançamento, a categoria e o cliente ou fornecedor." },
               { id: "situacao", titulo: "Situação", largura: 132 },
@@ -245,15 +281,12 @@ export function ExtratoView(p: ExtratoViewProps) {
                     </>
                   );
                   return (
-                    <li key={l.id} data-cartao-linha={l.id}>
-                      {href ? <Link href={href} className="block px-4 py-3 space-y-1">{corpo}</Link>
-                        : idT ? (
-                          <div className="flex items-start">
-                            <button type="button" onClick={() => setTransferencia(idT)} className="flex-1 min-w-0 text-left pl-4 py-3 space-y-1">{corpo}</button>
-                            <div className="px-1 py-2"><Acoes l={l} /></div>
-                          </div>
-                        )
-                        : <div className="px-4 py-3 space-y-1">{corpo}</div>}
+                    <li key={l.id} data-cartao-linha={l.id} className={cn("flex items-start", selecionados.has(l.id) && "bg-primary-50")}>
+                      <div className="pl-4 pt-3.5 w-8 shrink-0">{linhaSelecionavel(l.id) && <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} />}</div>
+                      {href ? <Link href={href} className="flex-1 min-w-0 block pl-2 pr-1 py-3 space-y-1">{corpo}</Link>
+                        : idT ? <button type="button" onClick={() => setTransferencia(idT)} className="flex-1 min-w-0 text-left pl-2 pr-1 py-3 space-y-1">{corpo}</button>
+                        : <div className="flex-1 min-w-0 pl-2 pr-4 py-3 space-y-1">{corpo}</div>}
+                      {(href || idT) && <div className="px-1 py-2"><Acoes l={l} /></div>}
                     </li>
                   );
                 })}
@@ -264,8 +297,9 @@ export function ExtratoView(p: ExtratoViewProps) {
               href: hrefLinha(l),
               aoAbrir: idTransferencia(l) ? () => setTransferencia(idTransferencia(l)) : undefined,
               atributos: { "data-linha-extrato": l.id, "data-realizada": l.realizada ? "" : undefined },
-              classe: l.situacao === "VENCIDO" ? "even:bg-atrasado-claro bg-atrasado-claro hover:bg-atrasado-claro/70" : undefined,
+              classe: selecionados.has(l.id) ? "bg-primary-50" : l.situacao === "VENCIDO" ? "even:bg-atrasado-claro bg-atrasado-claro hover:bg-atrasado-claro/70" : undefined,
               celulas: {
+                sel: linhaSelecionavel(l.id) ? <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} /> : null,
                 data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.dia)}</span>,
                 resumo: <Resumo l={l} />,
                 situacao: <Situacao l={l} />,
@@ -297,8 +331,56 @@ export function ExtratoView(p: ExtratoViewProps) {
         </div>
       </div>
 
+      {/* Com a barra da seleção na tela, um respiro no fim para o rodapé rolar acima dela */}
+      {marcadas.length > 0 && <div className="h-24 md:h-20" aria-hidden data-espaco-barra />}
+      {marcadas.length > 0 && (
+        <div className="fixed inset-x-0 bottom-16 md:bottom-4 z-30 flex justify-center px-4 pointer-events-none" data-barra-selecao>
+          <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-surface-border bg-white shadow-card-hover px-4 py-3 max-w-full">
+            <span className="text-sm text-ink" data-barra-contagem>
+              <strong>{marcadas.length}</strong> {marcadas.length === 1 ? "registro selecionado" : "registros selecionados"}
+            </span>
+            <div className="flex flex-wrap items-center gap-2 ml-auto">
+              <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink px-2 py-1.5" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>
+              <ExtratoLote linhas={marcadas.map((l) => ({ id: l.id, numero: l.numero, valor: l.valor }))} podeReceber={p.podeReceber} onConcluido={() => { limpar(); router.refresh(); }} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Modal aberto={!!exclusao} onFechar={() => setExclusao(null)} titulo="Excluir lançamento">
+        {exclusao && <ExcluirLancamento exclusao={exclusao} onFechar={(feito) => { setExclusao(null); if (feito) router.refresh(); }} />}
+      </Modal>
+
       <TransferenciaGaveta aberto={!!transferencia} onFechar={() => setTransferencia(null)} editarId={transferencia === "nova" ? null : transferencia}
         contas={p.contasTransferencia} hoje={p.hoje} />
+    </div>
+  );
+}
+
+/** Excluir lançamento: a regra da lista (a receita é excluída; a despesa, cancelada). O motivo vai para o histórico */
+function ExcluirLancamento({ exclusao, onFechar }: { exclusao: Exclusao; onFechar: (feito: boolean) => void }) {
+  const [motivo, setMotivo] = useState("");
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  async function excluir() {
+    if (motivo.trim().length < 3) { setErro("Informe o motivo."); return; }
+    setErro(""); setEnviando(true);
+    const url = exclusao.lista === "receber" ? `/api/contas-receber/${encodeURIComponent(exclusao.id)}` : `/api/contas-pagar/${encodeURIComponent(exclusao.id)}`;
+    const res = await fetch(url, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() }) }).catch(() => null);
+    setEnviando(false);
+    if (!res?.ok) { setErro((await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir."); return; }
+    toast("Lançamento excluído.");
+    onFechar(true);
+  }
+  return (
+    <div className="space-y-4" data-excluir-lancamento={exclusao.lista}>
+      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-excluir>{erro}</div>}
+      <p className="text-sm text-ink">{exclusao.numero && <span className="font-mono text-xs text-ink-muted mr-1">{exclusao.numero}</span>}{MENSAGEM_EXCLUIR[exclusao.lista]}</p>
+      <FormField label="Motivo" required><Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} aria-label="Motivo" data-motivo-excluir /></FormField>
+      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <Button variant="secondary" onClick={() => onFechar(false)} disabled={enviando}>Voltar</Button>
+        <Button variant="danger" onClick={excluir} disabled={enviando} data-confirmar-excluir>Excluir</Button>
+      </div>
     </div>
   );
 }
