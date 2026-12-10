@@ -13,7 +13,7 @@ deles. As melhorias próprias do Frivo ficam para depois. Na prática:
 - **não se inventa** nada que o Field não tenha;
 - **não se tira** o que o Frivo já tem e o Field não (próxima ação, conferência, adicionais, cobrança, prazos e
   etapas, revisar e enviar, plano de visitas, conversa entre equipes). Fica onde está, sem crescer, até o Edione
-  confirmar (`perguntas.md`, "Para confirmar com o Edione");
+  confirmar (`perguntas.md`, "Confirmado pelo Edione": em 10/12, 09:47, ele confirmou que todos ficam);
 - onde o Frivo não tem como fazer igual, a diferença fica escrita, com o motivo;
 - prints do Field nunca entram no repositório.
 

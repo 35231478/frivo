@@ -14,6 +14,7 @@ depois. O Edione aprova este documento antes de qualquer construção.
 | `proposta.md` | Oito partes no jeito do Field (painel, abas e topo primeiro, sem banco), os links antigos `?aba=`, onde fica cada ação de hoje, o SQL aditivo e a ordem dos PRs da fase 2 |
 | `perguntas.md` | As 15 perguntas com a resposta do Edione (10/12: "Quero igual ao Field e depois iremos melhorar"), a lista do que o Frivo usa e o Field não tem, para ele confirmar, e os prints do Field da próxima ronda |
 | `rascunho/index.html` | Rascunho navegável da OS aberta (dados fictícios), uma aba por endereço. `rascunho/prints.mjs` gera os prints |
+| `passagem.md` | Decisões do Edione, ordem das partes da fase 2, regras de cada PR, onde mexer no código e o que falta. Para uma sessão nova continuar |
 | `prints/` | `antes-*`: o Frivo de hoje, na empresa de demonstração. `rascunho-*`: o rascunho. Tudo em 1366 e 390 |
 
 **Regra dos prints do Field.** Servem só para olhar. Nunca entram no repositório nem em PR: têm dados reais de
