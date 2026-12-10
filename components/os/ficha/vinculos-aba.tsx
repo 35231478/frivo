@@ -140,7 +140,7 @@ function BuscarOs({ osId, jaLigadas, onEscolher, onFechar }: { osId: string; jaL
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
-          <Input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Número da OS, cliente ou descrição" aria-label="Buscar a OS para vincular" className="pl-9" />
+          <Input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Número da OS, cliente ou descrição" aria-label="Pesquisar a OS para vincular" className="pl-9" />
         </div>
         <Button type="button" variant="ghost" size="sm" onClick={onFechar} aria-label="Fechar"><X className="w-4 h-4" /></Button>
       </div>
