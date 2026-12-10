@@ -54,7 +54,8 @@ export interface ContaDoEditar {
 export function avisoDoEditar(r: Record<string, unknown> | null, numero: string): string {
   const outras = Math.max(0, Number(r?.alcancadas ?? 0) - 1);
   const n = String(r?.numero ?? numero);
-  if (outras > 0) return `Conta ${n} atualizada. A regra e ${outras} ${outras === 1 ? "ocorrência" : "ocorrências"} em aberto acompanharam.`;
+  const ocorrencias = outras === 1 ? "ocorrência" : "ocorrências";
+  if (outras > 0) return `Conta ${n} atualizada. A regra e ${outras} ${ocorrencias} em aberto acompanharam.`;
   return `Conta ${n} atualizada.`;
 }
 

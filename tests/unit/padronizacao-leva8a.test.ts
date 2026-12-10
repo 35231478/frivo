@@ -132,7 +132,8 @@ describe("toda gravação confirma por toast", () => {
     // o caminho de sempre continua igual; o ramo novo é o da conta de despesa recorrente editada
     // com alcance "esta e as próximas", que diz quantas ocorrências foram junto
     expect(ler(FORM)).toMatch(/return `Conta \$\{n\} atualizada\.`;/);
-    expect(ler(FORM)).toMatch(/A regra e \$\{outras\} \$\{outras === 1 \? "ocorrência" : "ocorrências"\} em aberto acompanharam\./);
+    expect(ler(FORM)).toMatch(/const ocorrencias = outras === 1 \? "ocorrência" : "ocorrências";/);
+    expect(ler(FORM)).toMatch(/A regra e \$\{outras\} \$\{ocorrencias\} em aberto acompanharam\./);
     // Nova receita e Nova despesa (Conta Azul), no formulário comum: "Receita criada." / "Despesa criada." ou "N parcelas criadas."
     expect(ler(COBRANCA_FORM)).toMatch(/toast\(parcelado \? avisoParcelas\(plano\.length\) : cfg\.avisoUma\)/);
     expect(ler("lib/financeiro/lancamento.ts")).toMatch(/avisoUma: "Receita criada\."/);
