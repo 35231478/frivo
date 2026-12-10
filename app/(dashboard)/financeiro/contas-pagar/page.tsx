@@ -3,8 +3,8 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
-import { CAMPO_CARD_PAGAR, CARDS_PERIODO_PAGAR, condCardPeriodoPagar, condPeriodoVencimento, whereListaPagar } from "@/lib/listas/filtros";
-import { lerPeriodo, periodoTela } from "@/lib/periodo";
+import { CAMPO_CARD_PAGAR, CARDS_PERIODO_PAGAR, condCardPeriodoPagar, condPeriodoVencimento } from "@/lib/listas/filtros";
+import { periodoTela } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { hojeDiaCivil } from "@/lib/fuso";
 import { ContasPagarView, type ResumoPagar } from "@/components/financeiro/contas-pagar-view";
@@ -12,8 +12,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { contasDoFiltro } from "@/lib/listas/filtros";
-import { ORDEM_NA_REGRA_PAGAR, lerOrdemPagar, ordemNoBancoPagar, ordenarNaRegraPagar } from "@/lib/financeiro/lista-pagar";
-import { extrasDoFiltroPagar } from "@/lib/financeiro/lista-pagar-server";
+import { consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta } from "@/lib/financeiro/lista-pagar-server";
 
 export const metadata: Metadata = { title: "Contas a pagar" };
 
@@ -35,9 +34,10 @@ export default async function ContasPagarPage({
 
   // Período (padrão da casa) pelo VENCIMENTO: mês com ‹ ›, intervalo ou todo o período — na URL.
   // O filtro roda no BANCO e a lista é paginada (UX-4).
-  const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
-  // P6: a origem "Despesa de veículo" busca antes os ids das contas (o documento do veículo não tem FK na conta)
-  const where = whereListaPagar(empresaId, sp, periodo, agora, await extrasDoFiltroPagar(empresaId, sp)) as any;
+  // P8: o filtro e a ordem num lugar só (a mesma do Exportar e da Relação). A origem "Despesa de veículo" busca antes os
+  // ids das contas (o documento do veículo não tem FK na conta)
+  const filtro = await filtroListaPagar(empresaId, sp, agora);
+  const { periodo, where, ordem } = filtro;
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
 
   // Cards do período: só o período (busca e filtros do painel mexem só na lista). Abertos pelo
@@ -73,19 +73,11 @@ export default async function ContasPagarPage({
     prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: [{ ativo: "desc" }, { nome: "asc" }] }),
   ]);
   const pagina = paginaValida(paginaPedida, porPagina, total);
-  // Ordem (P6: as colunas ordenáveis). As do banco vão no orderBy; Pagamento, A pagar, Situação e Forma só a regra sabe
-  // calcular: ordena os ids do filtro inteiro (poucos campos) e busca a página por eles
-  const ordem = lerOrdemPagar(sp);
-  const { skip, take } = janela(pagina, porPagina);
-  const idsDaPagina = total && ORDEM_NA_REGRA_PAGAR.has(ordem.chave)
-    ? ordenarNaRegraPagar(await prisma.contaPagar.findMany({
-        where, orderBy: ordemNoBancoPagar({ chave: "vencimento", dir: "asc" }),
-        select: { id: true, status: true, saldoRestante: true, dataVencimento: true, dataPagamento: true, previsaoPagamento: true, formaPagamento: true, agendadoEm: true },
-      }), ordem, agora).slice(skip, skip + take).map((c) => c.id)
-    : null;
-  const doBanco = total
+  // Ordem (P6: as colunas ordenáveis): a página na ordem da tela (lib/financeiro/lista-pagar-server)
+  const consulta = total ? await consultaNaOrdemPagar(filtro, janela(pagina, porPagina), agora) : null;
+  const doBanco = consulta
     ? await prisma.contaPagar.findMany({
-        where: idsDaPagina ? { AND: [where, { id: { in: idsDaPagina } }] } : where,
+        where: consulta.where, orderBy: consulta.orderBy, skip: consulta.skip, take: consulta.take,
         include: {
           contaBancaria: { select: { nome: true } },
           projeto: { select: { numero: true } },
@@ -101,10 +93,9 @@ export default async function ContasPagarPage({
             },
           },
         },
-        ...(idsDaPagina ? {} : { orderBy: ordemNoBancoPagar(ordem), skip, take }),
       })
     : [];
-  const contas = idsDaPagina ? idsDaPagina.flatMap((id) => doBanco.filter((c) => c.id === id)) : doBanco;
+  const contas = naOrdemDaConsulta(doBanco, consulta?.ids ?? null);
 
   // O "5/12" da repetição (P4), como o das parcelas
   const repeticao = await numerosDaRepeticao(empresaId, contas);
