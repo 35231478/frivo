@@ -12,7 +12,7 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { carregarNota, ErroNota, parcelasDoRascunho } from "@/lib/compras/notas";
 import { chaveDePara, diaNoBrasil, lerNfe, type DuplicataNfe } from "@/lib/compras/nfe";
 import { parcelasDaNf } from "@/lib/compras/parcelas";
-import { ultimosCustos } from "@/lib/estoque/custo";
+import { custosMedios } from "@/lib/estoque/custo";
 import { avisoCusto, formatarFator, formatarPct, mesmaUnidade } from "@/lib/estoque/preco";
 import { chaveEmBlocos, COR_STATUS_NOTA, LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
 import { ConciliacaoNota, type ItemConciliacao } from "@/components/compras/conciliacao-nota";
@@ -151,8 +151,8 @@ async function itensParaConciliar(empresaId: string, nota: Nota): Promise<ItemCo
     select: { codigoFornecedor: true, produtoId: true, unidadeOrigem: true, fatorConversao: true },
   });
   const aprendido = new Map(deParas.map((d) => [d.codigoFornecedor, d]));
-  // último custo de compra de cada produto (fora desta nota): base do aviso "o custo mudou"
-  const custos = await ultimosCustos(empresaId, nota.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : [])), { excetoNotaId: nota.id });
+  // custo médio de cada produto (fora desta nota): base do aviso "o custo mudou"
+  const custos = await custosMedios(empresaId, nota.itens.flatMap((i) => (i.produtoId ? [i.produtoId] : [])), prisma, { excetoNotaId: nota.id });
   return nota.itens.map((i) => {
     const dp = aprendido.get(chaveDePara(i.codigoFornecedor));
     const p = i.produto;
@@ -209,10 +209,10 @@ async function entradasDaNota(empresaId: string, notaId: string) {
   });
 }
 
-/** Custo da nota ≠ compra anterior: só aviso (o preço não muda sozinho). Preço definido nesta nota: sem aviso. */
+/** Custo da nota ≠ custo médio de antes dela: só aviso (o preço não muda sozinho). Preço definido nesta nota: sem aviso. */
 async function avisosDeCusto(empresaId: string, nota: Nota) {
   const comProduto = nota.itens.filter((i) => i.produto && !precoRascunho(i));
-  const antes = await ultimosCustos(empresaId, comProduto.map((i) => i.produtoId!), { excetoNotaId: nota.id, antesDe: nota.lancadaEm });
+  const antes = await custosMedios(empresaId, comProduto.map((i) => i.produtoId!), prisma, { excetoNotaId: nota.id, antesDe: nota.lancadaEm });
   return comProduto.flatMap((i) => {
     const p = i.produto!;
     const a = avisoCusto({

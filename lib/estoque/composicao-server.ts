@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { ErroRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { erroDasLinhas, erroDosItensDoKit, qtd } from "@/lib/estoque/composicao";
-import { ultimosCustos } from "@/lib/estoque/custo";
+import { custosMedios } from "@/lib/estoque/custo";
 
 /**
  * Estoque E3.2 — lado do servidor dos kits e da composição do serviço. A conferência pura (produto OU kit,
@@ -49,11 +49,11 @@ export async function montarMateriaisServico(
   }));
 }
 
-/** Último custo de compra dos produtos pedidos (só os da empresa), como objeto { produtoId: custo } para a tela. */
+/** Custo médio dos produtos pedidos (só os da empresa), como objeto { produtoId: custo } para a tela. */
 export async function custosParaTela(empresaId: string, produtoIds: string[]) {
   const ids = [...new Set(produtoIds.filter((x) => typeof x === "string" && x.length > 0 && x.length <= 40))].slice(0, 500);
   if (!ids.length) return {};
   const daEmpresa = await prisma.produto.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true } });
-  const custos = await ultimosCustos(empresaId, daEmpresa.map((p) => p.id));
+  const custos = await custosMedios(empresaId, daEmpresa.map((p) => p.id));
   return Object.fromEntries(custos);
 }

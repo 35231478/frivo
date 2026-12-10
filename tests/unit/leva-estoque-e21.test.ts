@@ -395,8 +395,8 @@ describe("preço de venda na linha (rascunho; vai para o produto ao lançar)", (
 
   it("preço definido na linha: sem aviso de custo para aquele produto (resposta e resultado); os outros seguem avisando", async () => {
     T("movimentacaoEstoque").push(
-      { id: "m-ant-gas", empresaId: "e1", produtoId: "pGas", tipo: "ENTRADA", custoUnitario: 600, origem: "MANUAL", refId: null, data: new Date("2026-01-01T12:00:00Z") },
-      { id: "m-ant-cap", empresaId: "e1", produtoId: "pCap", tipo: "ENTRADA", custoUnitario: 15, origem: "MANUAL", refId: null, data: new Date("2026-01-01T12:00:00Z") },
+      { id: "m-ant-gas", empresaId: "e1", produtoId: "pGas", tipo: "ENTRADA", quantidade: 1, saldoApos: 1, custoUnitario: 600, origem: "MANUAL", refId: null, data: new Date("2026-01-01T12:00:00Z") },
+      { id: "m-ant-cap", empresaId: "e1", produtoId: "pCap", tipo: "ENTRADA", quantidade: 1, saldoApos: 1, custoUnitario: 15, origem: "MANUAL", refId: null, data: new Date("2026-01-01T12:00:00Z") },
     );
     const id = await nota1();
     const r = await lancarApi(id, { itens: escolhas(id, { 1: { preco: { modo: "preco", preco: 1100 } } }) });

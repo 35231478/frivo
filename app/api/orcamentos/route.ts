@@ -9,7 +9,9 @@ import { textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { conferirCatalogoDoCliente } from "@/lib/precos/catalogo-cliente-server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
+import { pode } from "@/lib/permissoes";
+import { confirmarRetorno } from "@/lib/retornos/pendencia-server";
 import { orcamentoSchema } from "@/lib/validations";
 import { camposCondicoes, montarValoresOrcamento, montarCamposProposta } from "@/lib/orcamento-helpers";
 import { nomeDoOrcamento } from "@/lib/orcamentos/nome-server";
@@ -125,7 +127,7 @@ export async function POST(req: NextRequest) {
   const padroes = await padroesOrcamento(empresaId);
   // "Orçamento E2": a regra de cobrança dos materiais é a da EMPRESA hoje, congelada no orçamento (o navegador não escolhe)
   const valores = montarValoresOrcamento(data, Number(cfg?.issAliquota ?? 0), padroes.cobrancaMateriais);
-  // O custo dos materiais é decidido aqui (último custo de compra), nunca o que veio do navegador
+  // O custo dos materiais é decidido aqui (custo médio), nunca o que veio do navegador
   await fixarCustosDosMateriais(empresaId, null, valores.servicos);
   // Preço que veio da tabela do cliente: travado (só com a permissão e o motivo — lib/precos/trava-tabela)
   const trava = await verificarPrecoDeTabela({ user: session.user!, empresaId, clienteId: data.clienteId, itens: itensDoOrcamentoParaTrava(valores), motivo: data.motivoPrecoTabela });
@@ -190,6 +192,10 @@ export async function POST(req: NextRequest) {
 
   // Atendimento WhatsApp (PR 4): criado a partir da conversa → fica ligado a ela (nunca derruba o orçamento)
   if (data.conversaWhatsappId) await vincularOrcamentoCriado(session.user!, empresaId, data.conversaWhatsappId, { id: orcamento.id, codigo: orcamento.codigo, clienteId: orcamento.clienteId });
+  // Retorno programado: nasceu do "Cliente confirmou" → o retorno fica Confirmado e ligado a ele (nunca derruba o orçamento;
+  // sem Retorno › gerenciar ou com o módulo desligado, o retorno fica como estava)
+  if (data.retornoId && pode(session.user!.permissoes as Permissoes, "retornos", "gerenciar", session.user!.role) && !(await exigirModuloNaApi(empresaId, "retornos")))
+    await confirmarRetorno(empresaId, data.retornoId, { orcamentoId: orcamento.id, clienteId: orcamento.clienteId }, session.user!.name ?? "Usuário");
   // R5: o orçamento nasceu da OS (origem ou vinculada): a pendência "Orçamento a fazer" dela fecha (nunca derruba o orçamento)
   await semDerrubarPendencia(() => fecharPendenciasPeloOrcamento(empresaId, orcamento, [data.osOrigemId, ...data.ordensServicoIds], usuarioId!));
   // A34: as ocorrências escolhidas ficam ligadas ao orçamento (nunca derruba o orçamento)

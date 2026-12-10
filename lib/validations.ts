@@ -673,6 +673,8 @@ export const orcamentoSchema = z.object({
   osOrigemId: z.string().max(40).optional().nullable(),
   /** A34: as ocorrências do painel que ficam ligadas ao orçamento (só no POST; mesmo cliente; tipos que a pessoa trata) */
   ocorrenciaIds: z.array(z.string().max(40)).max(50).optional(),
+  /** Retorno programado: o "Cliente confirmou" de Pendências (só no POST; mesmo cliente). O retorno fica Confirmado */
+  retornoId: z.string().max(40).optional().nullable(),
 
   // Proposta de contrato
   valorMensal: decimalOpcional,

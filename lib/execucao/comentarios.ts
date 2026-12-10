@@ -417,7 +417,8 @@ export async function corrigirEquipamentoDaFoto(a: {
   const trilha = trilhaDaCorrecao(de ? { id: de.id, nome: nomeEquipamento(de) } : null, para ? { id: para.id, nome: nomeEquipamento(para) } : null);
   if (trilha) {
     await prisma.$transaction([
-      prisma.osComentarioFoto.update({ where: { id: m.foto.id }, data: { equipamentoId: para?.id ?? null, equipamentoOrigem: "CORRIGIDO" } }),
+      // Só o id de volta: sem select, o Prisma devolve a linha inteira, com a foto (fotos fora do banco, parte b)
+      prisma.osComentarioFoto.update({ where: { id: m.foto.id }, data: { equipamentoId: para?.id ?? null, equipamentoOrigem: "CORRIGIDO" }, select: { id: true } }),
       prisma.osHistorico.create({ data: {
         ordemServicoId: m.ordemServicoId, usuarioId: a.usuarioId, acao: trilha.acao,
         detalhes: `${trilha.detalhes} (${deQuem(m)})${a.doApp ? ` ${DO_APP}` : ""}`.slice(0, 1000),
@@ -438,7 +439,7 @@ export async function fotoNoRelatorio(a: { empresaId: string; usuarioId: string;
   const { m } = r;
   if (m.foto.noRelatorio !== a.noRelatorio) {
     await prisma.$transaction([
-      prisma.osComentarioFoto.update({ where: { id: m.foto.id }, data: { noRelatorio: a.noRelatorio } }),
+      prisma.osComentarioFoto.update({ where: { id: m.foto.id }, data: { noRelatorio: a.noRelatorio }, select: { id: true } }),
       prisma.osHistorico.create({ data: {
         ordemServicoId: m.ordemServicoId, usuarioId: a.usuarioId,
         acao: a.noRelatorio ? "Foto do chat incluída no relatório" : "Foto do chat retirada do relatório", detalhes: deQuem(m),

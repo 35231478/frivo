@@ -101,6 +101,117 @@ export const retornoSchema = z.object({
 }).strict();
 export type RetornoEntrada = z.infer<typeof retornoSchema>;
 
+/* ───────── ao concluir a atividade ───────── */
+
+/**
+ * O campo opcional "Próxima manutenção" do Concluir (escritório e app do colaborador): em 6 ou 12 meses do dia da
+ * conclusão, ou a data escolhida. Ausente ou nulo = não programar. Local, equipamentos e serviço vêm da OS.
+ */
+export const proximaManutencaoSchema = z.union([
+  z.object({ meses: z.union([z.literal(6), z.literal(12)]) }).strict(),
+  z.object({ dataPrevista: z.string().refine(chaveValida, "Informe uma data válida.") }).strict(),
+], { errorMap: () => ({ message: "Escolha em 6 meses, em 12 meses ou uma data." }) });
+export type ProximaManutencao = z.infer<typeof proximaManutencaoSchema>;
+
+/** A data prevista da escolha, contada do dia da conclusão */
+export const dataDaEscolha = (p: ProximaManutencao, diaDaConclusao: string) =>
+  "meses" in p ? dataDoRetorno(diaDaConclusao, p.meses) : p.dataPrevista;
+
+export const MSG_SO_AO_CONCLUIR = "A próxima manutenção só é combinada ao concluir a atividade.";
+export const MSG_RETORNO_JA_COMBINADO = "Esta OS já tem a próxima manutenção combinada. Para mudar, use a ficha do cliente.";
+
+/* ───────── a pendência "Confirmar manutenção" (RP3) ───────── */
+
+export const ROTULO_PENDENCIA_RETORNO = "Confirmar manutenção";
+/** A tela da pendência (o toque em Pendências leva para cá; com um retorno só, ele já vem aberto) */
+export const URL_CONFIRMAR_MANUTENCAO = "/retornos/confirmar";
+export const urlConfirmarRetorno = (id?: string | null) => (id ? `${URL_CONFIRMAR_MANUTENCAO}?id=${encodeURIComponent(id)}` : URL_CONFIRMAR_MANUTENCAO);
+
+const DIA_MS = 86_400_000;
+const diaUTC = (iso: string) => Date.parse(`${iso}T00:00:00.000Z`);
+/** "AAAA-MM-DD" somado de N dias (dia civil, sem fuso) */
+export const somarDias = (iso: string, dias: number) => new Date(diaUTC(iso) + dias * DIA_MS).toISOString().slice(0, 10);
+/** Dias de hoje até a data (negativo = passou) */
+export const diasAte = (hoje: string, data: string) => Math.round((diaUTC(data) - diaUTC(hoje)) / DIA_MS);
+/** Entra em Pendências: em aberto e com a data prevista até hoje + os dias de aviso (a data que passou continua) */
+export const dataLimiteDoAviso = (hoje: string, avisoDias: number) => somarDias(hoje, diasAvisoRetorno(avisoDias));
+/** "hoje", "em 1 dia", "em 31 dias", "há 3 dias" */
+export function textoPrazoRetorno(dias: number): string {
+  if (dias === 0) return "hoje";
+  const n = Math.abs(dias);
+  const d = `${n} ${n === 1 ? "dia" : "dias"}`;
+  return dias > 0 ? `em ${d}` : `há ${d}`;
+}
+
+/** Adiar: a nova data (não antes de hoje) e, se quiser, o que o cliente disse */
+export const adiarRetornoSchema = z.object({
+  dataPrevista: z.string({ required_error: "Informe a nova data." }).refine(chaveValida, "Informe uma data válida."),
+  observacao: z.string().trim().max(500, "No máximo 500 caracteres.").nullable().optional(),
+}).strict();
+
+/** Cliente desistiu: o motivo (obrigatório) e se avisa de novo no próximo ciclo (0 = não avisa mais) */
+export const desistirRetornoSchema = z.object({
+  motivo: z.string({ required_error: "Informe o motivo." }).trim().min(3, "Informe o motivo.").max(300, "No máximo 300 caracteres."),
+  avisarDeNovoEmMeses: z.union([z.literal(0), z.literal(6), z.literal(12)]).default(0),
+}).strict();
+
+/** "Cliente confirmou": o que abrir, já preenchido para conferir e salvar */
+export const DESTINOS_CONFIRMACAO = ["os", "orcamento"] as const;
+export type DestinoConfirmacao = (typeof DESTINOS_CONFIRMACAO)[number];
+export const urlDaConfirmacao = (destino: DestinoConfirmacao, retornoId: string) =>
+  destino === "os" ? `/ordens/nova?retornoId=${encodeURIComponent(retornoId)}` : `/orcamentos/novo?retornoId=${encodeURIComponent(retornoId)}`;
+
+/** O texto da OS ou do orçamento que nasce do retorno (a pessoa confere e muda na tela) */
+export const descricaoDoRetorno = (servico: string | null, dataPrevistaBR: string) =>
+  `${servico ?? "Manutenção"} programada (retorno previsto para ${dataPrevistaBR}).`;
+
+/* ───────── a lista "Retornos previstos" (RP4) ───────── */
+
+export const URL_RETORNOS_PREVISTOS = "/retornos";
+/** O filtro de situação da lista (rascunho aprovado, tela 3). "A confirmar" = os em aberto (Previsto e Adiado) */
+export const FILTROS_RETORNOS = ["aConfirmar", "confirmados", "adiados", "desistiu", "todos"] as const;
+export type FiltroRetornos = (typeof FILTROS_RETORNOS)[number];
+export const LABEL_FILTRO_RETORNOS: Record<FiltroRetornos, string> = {
+  aConfirmar: "A confirmar", confirmados: "Confirmados", adiados: "Adiados", desistiu: "Desistiu", todos: "Todos",
+};
+export const lerFiltroRetornos = (v: unknown): FiltroRetornos =>
+  (FILTROS_RETORNOS as readonly string[]).includes(v as string) ? (v as FiltroRetornos) : "aConfirmar";
+/** As situações de cada filtro (null = todas) */
+export const SITUACOES_DO_FILTRO: Record<FiltroRetornos, readonly SituacaoRetorno[] | null> = {
+  aConfirmar: SITUACOES_EM_ABERTO, confirmados: ["CONFIRMADO"], adiados: ["ADIADO"], desistiu: ["DESISTIU"], todos: null,
+};
+/** Pela data, o mais perto primeiro (é previsão); só os fechados (Confirmados e Desistiu) vêm os mais novos primeiro */
+export const ordemDoFiltro = (f: FiltroRetornos): "asc" | "desc" => (f === "confirmados" || f === "desistiu" ? "desc" : "asc");
+
+/**
+ * O selo da linha: em aberto dentro dos dias de aviso (ou atrasado) = "A confirmar" (está em Pendências); adiado fora
+ * do aviso = "Adiado de dd/mm"; previsto fora do aviso = "Previsto"; fechado = a situação.
+ */
+export function seloDoRetorno(
+  r: { situacao: SituacaoRetorno; dataPrevista: string; dataOriginal: string | null }, hoje: string, avisoDias: number,
+): { texto: string; tom: "previsto" | "acento" | "ok" | "atencao"; aConfirmar: boolean } {
+  if (retornoEmAberto(r.situacao) && r.dataPrevista <= dataLimiteDoAviso(hoje, avisoDias)) return { texto: "A confirmar", tom: "atencao", aConfirmar: true };
+  if (r.situacao === "ADIADO" && r.dataOriginal) {
+    const [, m, d] = r.dataOriginal.split("-");
+    return { texto: `Adiado de ${d}/${m}`, tom: "previsto", aConfirmar: false };
+  }
+  return { texto: LABEL_SITUACAO_RETORNO[r.situacao], tom: TOM_SITUACAO_RETORNO[r.situacao], aConfirmar: false };
+}
+
+/** Agrupa as linhas pelo mês da data prevista (na ordem em que vieram), com a quantidade e o valor estimado somado */
+export function agruparPorMes<T extends { dataPrevista: string; valorEstimado: number | null }>(linhas: T[]) {
+  const grupos: { mes: string; quantidade: number; valor: number; linhas: T[] }[] = [];
+  for (const l of linhas) {
+    const mes = l.dataPrevista.slice(0, 7);
+    let g = grupos[grupos.length - 1];
+    if (!g || g.mes !== mes) { g = { mes, quantidade: 0, valor: 0, linhas: [] }; grupos.push(g); }
+    g.quantidade += 1;
+    g.valor = Math.round((g.valor + (l.valorEstimado ?? 0)) * 100) / 100;
+    g.linhas.push(l);
+  }
+  return grupos;
+}
+
 /** A data prevista não pode ficar no passado (a de hoje vale: o aviso aparece já) */
 export const MSG_DATA_PASSADA = "A data prevista não pode ser antes de hoje.";
 export const MSG_RETORNO_NAO_ENCONTRADO = "Retorno não encontrado.";

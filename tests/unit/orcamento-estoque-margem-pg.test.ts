@@ -5,7 +5,7 @@
  *  - SEGURANÇA: sem "Orçamentos › Ver custo e margem" o custo NÃO sai do servidor — nem na rota de situação, nem no
  *    GET do orçamento, nem nos materiais-padrão, nem na página do Editar; o documento do cliente (link e PDF) nunca
  *    lê o custo;
- *  - o salvar decide o custo no servidor: custo forjado é ignorado, o gravado fica, material novo pega o último
+ *  - o salvar decide o custo no servidor: custo forjado é ignorado, o gravado fica, material novo pega o custo médio
  *    custo de compra, e quem não vê custo salva sem apagar o custo gravado.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/orcamento-estoque-margem-pg
  */
@@ -73,7 +73,7 @@ describe.skipIf(!URL_PG)("Orçamento: estoque e margem (PostgreSQL real)", () =>
     await p("outro", "Da outra empresa", "un", 99, {}, "e2");
     const compra = (produtoId: string, custo: number, data: string, empresaId = "e1") =>
       prisma.movimentacaoEstoque.create({ data: { empresaId, produtoId, tipo: "ENTRADA", origem: "COMPRA", quantidade: 10, saldoApos: 10, custoUnitario: custo, data: new Date(data) } });
-    await compra("filtro", 30, "2026-01-10"); await compra("filtro", 38.5, "2026-02-10"); // último custo = 38,5
+    await compra("filtro", 30, "2026-01-10"); await compra("filtro", 38.5, "2026-02-10"); // saldo zerado entre as duas: custo médio = 38,5
     await compra("cap", 21, "2026-02-01"); await compra("gas", 92, "2026-02-01"); await compra("tubo", 12, "2026-02-01");
     await compra("outro", 1, "2026-02-01", "e2");
     await prisma.servico.create({ data: { id: "sInst", empresaId: "e1", codigo: "INST", nome: "Instalação", valorPadrao: 800, materiais: { create: [{ produtoId: "tubo", quantidade: 3, ordem: 0 }, { produtoId: "filtro", quantidade: 1, ordem: 1 }] } } });
@@ -84,7 +84,7 @@ describe.skipIf(!URL_PG)("Orçamento: estoque e margem (PostgreSQL real)", () =>
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
-  it("situação: disponível = saldo (líquido das reservas), sem controle = null, último custo de compra; só a empresa da sessão", async () => {
+  it("situação: disponível = saldo (líquido das reservas), sem controle = null, custo médio; só a empresa da sessão", async () => {
     ADMIN();
     const r = await situacao("filtro,cap,gas,mao,outro,nao-existe");
     expect(r.status).toBe(200);
@@ -164,7 +164,7 @@ describe.skipIf(!URL_PG)("Orçamento: estoque e margem (PostgreSQL real)", () =>
     (await prisma.orcamentoMaterial.findMany({ where: { orcamentoId }, orderBy: { ordem: "asc" }, select: { id: true, produtoId: true, custoUnit: true } }))
       .map((m: any) => ({ id: m.id, produtoId: m.produtoId, custo: m.custoUnit == null ? null : Number(m.custoUnit) }));
 
-  it("salvar (POST): custo forjado pelo navegador é ignorado — grava o último custo de compra; linha à mão = sem custo", async () => {
+  it("salvar (POST): custo forjado pelo navegador é ignorado — grava o custo médio; linha à mão = sem custo", async () => {
     ADMIN();
     const r = await chamar("orcamentos", "POST", corpo([mat("tubo", "Tubo", 3, 999), mat("filtro", "Filtro", 1, 0.01), { ...mat("filtro", "Fita à mão", 1, 50), produtoId: null }]));
     expect(r.status).toBe(201);
@@ -185,7 +185,7 @@ describe.skipIf(!URL_PG)("Orçamento: estoque e margem (PostgreSQL real)", () =>
     expect(v.texto).not.toMatch(/"12"|"38\.5"/);
   });
 
-  it("salvar (PUT): o custo gravado fica mesmo com compra nova; material novo pega o último; o vendedor salva sem apagar o custo", async () => {
+  it("salvar (PUT): o custo gravado fica mesmo com compra nova; material novo pega o custo médio; o vendedor salva sem apagar o custo", async () => {
     const gravados = await custosGravados(ids.orc);
     // Compra nova do filtro: o custo do orçamento é o copiado na hora de orçar, não muda
     await prisma.movimentacaoEstoque.create({ data: { empresaId: "e1", produtoId: "filtro", tipo: "ENTRADA", origem: "COMPRA", quantidade: 5, saldoApos: 9, custoUnitario: 45, data: new Date("2026-03-01") } });
@@ -207,17 +207,18 @@ describe.skipIf(!URL_PG)("Orçamento: estoque e margem (PostgreSQL real)", () =>
     expect((await custosGravados(ids.orc)).map((m: any) => m.custo)).toEqual([12, 38.5, 92]);
   });
 
-  it("salvar: id de material de OUTRO orçamento não leva o custo dele (vale o último custo de compra)", async () => {
+  it("salvar: id de material de OUTRO orçamento não leva o custo dele (vale o custo médio)", async () => {
     ADMIN();
     const outro = await chamar("orcamentos", "POST", corpo([mat("filtro", "Filtro", 1)]));
     const [doOutro] = await custosGravados(outro.json.id);
-    expect(doOutro.custo).toBe(45); // já pega a compra mais nova
+    // custo médio com a compra mais nova: 4 un a 38,5 + 5 un a 45 = 42,1111 (o último custo seria 45)
+    expect(doOutro.custo).toBe(42.1111);
     // Força um custo "especial" no material do outro orçamento e tenta reaproveitá-lo pelo id
     await prisma.orcamentoMaterial.update({ where: { id: doOutro.id }, data: { custoUnit: 1 } });
     const r = await chamar("orcamentos/[id]", "PUT", corpo([mat("filtro", "Filtro", 1, 1, doOutro.id)]), { id: ids.orc });
     expect(r.status).toBe(200);
     const [m] = await custosGravados(ids.orc);
-    expect(m.custo).toBe(45);
+    expect(m.custo).toBe(42.1111);
   });
 
   it("página do Editar: o vendedor não recebe custoUnit nas props (o dado não chega ao navegador); o admin recebe", async () => {
@@ -226,13 +227,13 @@ describe.skipIf(!URL_PG)("Orçamento: estoque e margem (PostgreSQL real)", () =>
     const props = async () => { const p = ((await Pagina({ params: Promise.resolve({ id: ids.orc }) })) as any).props; return p.inicial ? p : p.children.props; };
     ADMIN();
     const a = await props();
-    expect(a.inicial.servicos[0].materiais.map((m: any) => m.custoUnit)).toEqual([45]);
+    expect(a.inicial.servicos[0].materiais.map((m: any) => m.custoUnit)).toEqual([42.1111]);
     VENDEDOR();
     const v = await props();
     expect(v.inicial.servicos[0].materiais).toHaveLength(1);
     expect(JSON.stringify(v)).not.toMatch(/custoUnit/);
-    // o custo (45) como NÚMERO solto — não um pedaço de id aleatório (cuid), que às vezes contém "45"
-    expect(JSON.stringify(v.inicial)).not.toMatch(/(?<![\w.])45(\.0+)?(?![\w.])/);
+    // o custo (42,1111) como NÚMERO solto — não um pedaço de id aleatório (cuid)
+    expect(JSON.stringify(v.inicial)).not.toMatch(/(?<![\w.])42\.1111(?![\w.])/);
   });
 
   it("documento do cliente (link público e PDF): a consulta nunca lê o custo", async () => {
@@ -241,7 +242,7 @@ describe.skipIf(!URL_PG)("Orçamento: estoque e margem (PostgreSQL real)", () =>
     // campo a campo e SEM o custo — o que esta trava protege continua igual: nenhum custo no documento
     expect(JSON.stringify(INCLUDE_DOCUMENTO_ORCAMENTO)).not.toMatch(/custo/i);
     const doc = await prisma.orcamento.findUnique({ where: { id: ids.orc }, include: INCLUDE_DOCUMENTO_ORCAMENTO });
-    expect(JSON.stringify(doc)).not.toMatch(/custoUnit|custo_unit|"45"/);
+    expect(JSON.stringify(doc)).not.toMatch(/custoUnit|custo_unit|42\.1111/);
   });
 
   /* ───── Outras portas do custo de compra (pedido do Zé no #241): a regra única é lib/estoque/custo-acesso ───── */
