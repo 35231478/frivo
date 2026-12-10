@@ -270,6 +270,8 @@ export async function PUT(req: NextRequest) {
     veiculoAvisoDias: _veiculoAvisoDias,
     // Agenda (Edione, 07/12): a hora padrão do agendamento tem rota própria (/api/configuracoes/agenda); a tela geral não sobrescreve
     agendaHoraPadrao: _agendaHora,
+    // Retorno programado — dias de aviso e texto da mensagem: rota própria (/api/configuracoes/retornos); a tela geral não sobrescreve
+    retornoAvisoDias: _retornoAviso, retornoMensagem: _retornoMsg,
     ...entrada
   } = semCampoMorto(body);
   const parsed = configuracaoSchema.safeParse(entrada);

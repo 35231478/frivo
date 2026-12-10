@@ -37,6 +37,7 @@ import { TelaTelaInicial } from "./tela-inicial";
 import { TelaWhatsapp } from "./whatsapp";
 import { TelaEnvioRelatorio } from "./envio-relatorio";
 import { TelaOcorrencias } from "./ocorrencias";
+import { TelaRetornos } from "./retornos";
 
 /**
  * A tela COMPLETA de cada item de Configurações (as mesmas de antes, sem nada capado), pelo id
@@ -49,6 +50,7 @@ const TELAS: Record<string, () => ReactNode> = {
   "impressao-os": () => <TelaImpressaoOs />,
   "envio-relatorio": () => <TelaEnvioRelatorio />,
   ocorrencias: () => <TelaOcorrencias />,
+  retornos: () => <TelaRetornos />,
   "horario-comercial": () => <TelaHorarioComercial />,
   comissoes: () => <TelaComissoes />,
   orcamento: () => <TelaOrcamento />,
