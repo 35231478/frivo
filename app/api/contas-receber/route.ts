@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
   let contaBancaria: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
   try {
-    categoria = await categoriaParaGravar(d.categoriaId, empresaId);
+    categoria = await categoriaParaGravar(d.categoriaId, empresaId, null, "RECEITA");
     centro = await centroCustoParaGravar(d.centroCustoId, empresaId);
     contaBancaria = await contaBancariaParaGravar(d.contaBancariaId, empresaId);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }

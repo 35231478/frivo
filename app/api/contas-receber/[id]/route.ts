@@ -88,7 +88,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
   let contaBancaria: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
   try {
-    categoria = await categoriaParaGravar(d.categoriaId, empresaId, existente.categoriaId);
+    categoria = await categoriaParaGravar(d.categoriaId, empresaId, existente.categoriaId, "RECEITA");
     centro = await centroCustoParaGravar(d.centroCustoId, empresaId, existente.centroCustoId);
     contaBancaria = await contaBancariaParaGravar(d.contaBancariaId, empresaId, existente.contaBancariaId);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }

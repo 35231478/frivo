@@ -36,30 +36,27 @@ Azul".
 | Pagar 6 | Conta padrão | Uma só | A mesma conta padrão vem como conta de recebimento e de pagamento |
 | Pagar 7 | Conta obrigatória ao informar recebimento e pagamento | **Sim, igual à sugestão** (10/12, 06:32): obrigatória nos dois lados, na linha e no lote | O pagar ligou primeiro, com as peças comuns (`lib/financeiro/conta-obrigatoria.ts` e o campo `CampoContaBancaria`). No receber: Informar recebimento e "O cliente pagou" (recuperar a perda) pedem a "Conta de recebimento", que já vem com a da conta, senão a padrão da empresa. No lote, "A de cada conta" deixa de fora a conta sem conta bancária, com o motivo. Os recebimentos antigos sem conta ficam como estão; a baixa automática do boleto continua com a conta que o banco informa |
 
-## Prints do Conta Azul que faltam
+## Prints do Conta Azul
 
-Para seguir de perto, preciso olhar estas telas. São só para consulta, como os outros: não entram no
-repositório.
+Recebidos em 10/12, todos os da lista. São só para consulta, como os outros: não entram no repositório. Cada
+um é usado no PR da sua parte.
 
-1. **Configurações de repetição**: a lista aberta e o Personalizar com o seletor de frequência aberto.
-2. **Rateio de centro de custo**: o que abre ao clicar no botão.
-3. **Configurar categorias padrão**: a tela.
-4. **Categorias financeiras**: as duas abas com todos os grupos abertos, para o plano padrão.
-5. **Menu da linha** da lista de contas a receber (as ações de uma receita).
-6. **Ao clicar numa receita** da lista: o que abre.
-7. **Informar recebimento** (ou o nome que lá tiver): a janela.
-8. **Ações em lote**: as janelas de "Alterar valor", "Alterar conta" e "Alterar vencimento ou previsão".
-9. **Relatórios ▾** e **Importar ▾** abertos.
-
-Enquanto não chegam, o PR 1 (a tela da Nova receita) não depende de nenhum deles. Cada um só é preciso no PR
-da sua parte.
+| Tela | Usado no |
+|---|---|
+| Categorias financeiras, as duas abas (e o plano em texto), e Configurar categorias padrão | PR 2 |
+| Rateio e rateio de centro de custo | PR 3 |
+| Configurações de repetição e Personalizar | PR 4 |
+| Menu da Nova receita, menu da linha, detalhes da receita, Informar recebimento | PR 6 e seguintes |
+| Ações em lote (Alterar valor, Alterar conta, Alterar vencimento ou previsão) | PR 7 |
+| Relatórios ▾ e Importar ▾ | Parte 4 |
 
 ## Para o Edione decidir no caminho
 
-- **Plano padrão de categorias** (1.5): a estrutura de grupos e a numeração de lá, montada a partir do print 4.
-  Vai no PR 2 para ele conferir antes de valer para as empresas.
+- **Plano padrão de categorias** (1.5): a estrutura de grupos e a numeração de lá (17 grupos), sem o que era
+  próprio de uma empresa. Está no PR 2 (`PLANO_PADRAO` em `lib/financeiro/plano-categorias.ts`) para ele
+  conferir antes de valer para as empresas.
 - **Categorias usadas nos dois lados** (1.5, passo 4): o script de uso mostra quais são. Para cada uma, ficar
-  de um lado ou dividir. Dividir reescreve contas e só roda com o OK dele.
+  de um lado ou dividir. Dividir reescreve contas e só roda com o OK dele; por isso não entrou no PR 2.
 
 A pendência do número da parcela e da venda recorrente não estava escrita no repositório. A proposta parte do
 que o pedido diz e das respostas 1 e 7: cada conta gerada, parcela ou repetição, mostra o número dela no

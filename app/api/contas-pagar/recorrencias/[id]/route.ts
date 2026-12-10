@@ -64,7 +64,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   let favorecidoNome: string | undefined;
   try {
-    if (d.categoriaId !== undefined) d.categoriaId = (await categoriaParaGravar(d.categoriaId, empresaId, atual.categoriaId)).categoriaId ?? null;
+    if (d.categoriaId !== undefined) d.categoriaId = (await categoriaParaGravar(d.categoriaId, empresaId, atual.categoriaId, "DESPESA")).categoriaId ?? null;
     if (d.centroCustoId !== undefined) d.centroCustoId = (await centroCustoParaGravar(d.centroCustoId, empresaId, atual.centroCustoId)).centroCustoId ?? null;
     if (d.contaBancariaId !== undefined) d.contaBancariaId = (await contaBancariaParaGravar(d.contaBancariaId, empresaId, atual.contaBancariaId)).contaBancariaId ?? null;
     if (d.fornecedorId) {

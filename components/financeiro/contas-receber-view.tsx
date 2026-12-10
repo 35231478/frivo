@@ -31,6 +31,7 @@ import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-tota
 import { CHAVES_RECEBER, totaisReceber } from "@/lib/listagem/totais-selecao";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { recebidaEmParte, resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
+import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 
 export interface ContaView {
   id: string; numero: string; descricao: string; valor: number;
@@ -95,7 +96,7 @@ export function ContasReceberView(props: PropsReceber) {
 }
 
 interface PropsReceber {
-  contas: ContaView[]; clientes: Opcao[]; categorias: { id: string; nome: string; cor: string; ativo: boolean }[];
+  contas: ContaView[]; clientes: Opcao[]; categorias: CategoriaFinanceiraOpcao[];
   interAtivo: boolean; resumo: ResumoReceber; total: number; totalFiltrado: number;
   /** Quem cobra e a chave PIX: vão na mensagem de cobrança */
   remetente?: { empresa: string; pix: string | null };
@@ -206,7 +207,7 @@ function ContasReceberCorpo({
           { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
             /* Filtro: inclui as inativas (contas antigas continuam filtráveis) */
             <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
-              opcoes={categorias.map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativa)` }))} />
+              opcoes={categorias.filter((c) => !c.grupo && (!c.tipo || c.tipo === "RECEITA" || c.id === filtros.categoria)).map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativa)` }))} />
           ) },
           { id: "forma", label: "Forma de pagamento", params: ["forma"], render: () => (
             <select value={filtros.forma} onChange={(e) => navegar({ forma: e.target.value || null })} className={inputFiltro(filtros.forma)} aria-label="Forma de pagamento" data-filtro="forma">

@@ -122,16 +122,17 @@ const diaBR = (dia: string) => dia.split("-").reverse().join("/");
 /** A categoria financeira de UMA despesa (a escolhida na aprovação vale só para a conta própria) */
 async function categoriaDaDespesa(tx: Prisma.TransactionClient, empresaId: string, categoria: CategoriaDespesa, escolhida?: string | null): Promise<string> {
   const [ativas, cfg] = await Promise.all([
-    tx.categoriaFinanceira.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true } }),
+    // Plano de categorias: só categorias de despesa (ou ainda sem tipo), nunca grupo
+    tx.categoriaFinanceira.findMany({ where: { empresaId, ativo: true, grupo: false, OR: [{ tipo: "DESPESA" }, { tipo: null }] }, select: { id: true, nome: true } }),
     tx.configuracao.findUnique({ where: { empresaId }, select: { despesasCampoCategorias: true } }),
   ]);
   const id = categoriaFinanceiraDe(categoria, { escolhida, mapa: lerMapa(cfg?.despesasCampoCategorias), ativas });
   if (id) return id;
-  return (await tx.categoriaFinanceira.create({ data: { empresaId, nome: NOME_CATEGORIA[categoria] }, select: { id: true } })).id;
+  return (await tx.categoriaFinanceira.create({ data: { empresaId, nome: NOME_CATEGORIA[categoria], tipo: "DESPESA" }, select: { id: true } })).id;
 }
 async function categoriaDoGrupo(tx: Prisma.TransactionClient, empresaId: string): Promise<string> {
-  const ja = await tx.categoriaFinanceira.findFirst({ where: { empresaId, nome: CATEGORIA_GRUPO }, select: { id: true } });
-  return ja?.id ?? (await tx.categoriaFinanceira.create({ data: { empresaId, nome: CATEGORIA_GRUPO }, select: { id: true } })).id;
+  const ja = await tx.categoriaFinanceira.findFirst({ where: { empresaId, nome: CATEGORIA_GRUPO, grupo: false }, select: { id: true } });
+  return ja?.id ?? (await tx.categoriaFinanceira.create({ data: { empresaId, nome: CATEGORIA_GRUPO, tipo: "DESPESA" }, select: { id: true } })).id;
 }
 
 /**

@@ -19,6 +19,7 @@ import { linhaDoMaterial, materialTemCaminhoProprio } from "@/lib/contratos/mate
 import { agrupaAdicionaisNaFatura } from "@/lib/faturamento/agrupa-adicionais";
 import { rotuloDaOs } from "@/lib/os/aceite";
 import { hojeDiaCivil } from "@/lib/fuso";
+import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 export type ContratoComCliente = Contrato & { cliente: Cliente };
@@ -275,7 +276,7 @@ export async function gerarMedicaoDeContratos(o: {
             empresaId, clienteId: cliente.id, contratoId: ct.id, refAno: ano, refMes: mes, medicaoId: medicao.id,
             numero: `${ct.numero}/${ano}${String(mes).padStart(2, "0")}`,
             descricao: descricaoDaCobranca({ ...ct, descricaoNFSe: null }, ano, mes),
-            valor: valorCt, status: "PREVISTO", dataVencimento: vencimento, categoria: "Contrato", clienteCnpj: cliente.cpfCnpj ?? null,
+            valor: valorCt, status: "PREVISTO", dataVencimento: vencimento, categoria: "Contrato", categoriaId: await categoriaPadraoId(tx, empresaId, "CONTRATO"), clienteCnpj: cliente.cpfCnpj ?? null,
           },
         });
       }
