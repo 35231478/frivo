@@ -215,6 +215,20 @@ describe.skipIf(!URL_PG)("R1: fotos do link pela rota (PostgreSQL real)", () => 
     }
   });
 
+  it("foto do chat: a miniatura do link sai da miniatura do chat, sem ler a foto inteira; sem ela, da inteira", async () => {
+    const original = await prisma.osComentarioFoto.findUnique({ where: { id: "cf1" }, select: { conteudo: true, miniatura: true } });
+    // A foto inteira ilegível: a miniatura sai (veio da do chat); a cheia não abre
+    await prisma.osComentarioFoto.update({ where: { id: "cf1" }, data: { conteudo: "data:image/jpeg;base64,AAAA" } });
+    const mini = await rotaAtividade("a1", "cf.cf1", `t=${tk.a1}&tam=mini`);
+    expect(mini.status).toBe(200);
+    expect(mini.headers.get("content-type")).toBe("image/jpeg");
+    expect((await rotaAtividade("a1", "cf.cf1", `t=${tk.a1}&tam=cheia`)).status).toBe(404);
+    // Sem miniatura no banco: a miniatura sai da foto inteira, como antes
+    await prisma.osComentarioFoto.update({ where: { id: "cf1" }, data: { conteudo: original.conteudo, miniatura: "" } });
+    expect((await rotaAtividade("a1", "cf.cf1", `t=${tk.a1}&tam=mini`)).status).toBe(200);
+    await prisma.osComentarioFoto.update({ where: { id: "cf1" }, data: original });
+  });
+
   it("foto no armazenamento: a miniatura sai de lá (a pronta, sem refazer)", async () => {
     const linha = await prisma.fotoAtendimento.findUnique({ where: { id: "fch" } });
     expect(linha.url).toBe("");
