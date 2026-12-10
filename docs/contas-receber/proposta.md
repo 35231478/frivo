@@ -309,6 +309,35 @@ Categoria *                  Valor *        %         Centro de custo
 - O cálculo (dividir e conferir) fica numa função pura, `lib/financeiro/rateio.ts`. O contas a pagar vai usar
   a mesma quando ganhar rateio (PROP-FN1).
 
+**Como ficou no PR 3.**
+
+- **Banco** (`prisma/sql/2027-05-20_rateio_contas_receber.sql`): as duas tabelas do mapa, com os nomes de
+  índice que o Prisma daria (`…_conta_receber_id_categoria_id_key`, `…_categoria_id_idx`,
+  `…_rateio_id_centro_custo_id_key`, `…_centro_custo_id_idx`). Apagar a conta (ou a linha) leva o rateio
+  junto. A categoria e o centro de custo são RESTRICT: a categoria usada só numa linha de rateio conta como
+  uso, e "Excluir" a inativa em vez de apagar. O centro de custo já só é inativado.
+- **Cálculo**: `lib/financeiro/rateio.ts` (puro) confere e divide. A conferência no servidor, a gravação e a
+  redistribuição ficam em `lib/financeiro/rateio-receber-server.ts`. A tela confere com as mesmas mensagens, e o
+  servidor confere de novo (categoria de receita e centro da empresa, linha a linha). O erro vai para o campo
+  `rateio` do resumo de erros.
+- **Tela**: o bloco `components/financeiro/lancamento/bloco-rateio.tsx` não sabe de receita. A Nova receita
+  liga a chave (a despesa ainda não, sem tabelas no contas a pagar). Ligar leva a categoria e o centro
+  escolhidos para a 1ª linha. Desligar, ou remover até sobrar uma linha, traz de volta os da maior linha.
+  Mudar o valor da conta leva o rateio junto, na proporção.
+- **Editar**: a conta com rateio abre com as linhas. Mudar só o valor não manda o rateio: o servidor
+  redistribui na proporção. Mudar só a categoria ou o centro de uma conta com rateio é recusado (409): é nas
+  linhas. Desligar manda `rateio: null` e a categoria e o centro escolhidos.
+- **Parcelado**: cada parcela grava o rateio dela, na proporção, com a mesma regra de centavos. A parcela
+  pequena demais para as linhas é recusada com o motivo. Reajustar as parcelas, mudar o valor pelas retenções
+  da medição e acertar o valor das contas vinculadas também redistribuem.
+- **Lista e gaveta**: a etiqueta "2 categorias", com os nomes no título. A gaveta mostra a seção "Rateio"
+  (categoria, %, valor e centros). O filtro por categoria acha a conta por qualquer linha. O filtro por centro
+  de custo é novo na lista e também olha as linhas.
+- **Fica para depois**: Repetir com rateio (PR 4). Os relatórios por categoria somando pelas linhas: hoje não
+  há um relatório de contas a receber por categoria num lugar só, e ele entra junto com a Parte 4. Outras
+  mudanças automáticas de valor fora das já citadas não redistribuem ainda. As tabelas do contas a pagar
+  também ficam para depois.
+
 ### 1.7 Onde a Nova receita fica diferente do Conta Azul
 
 | Item | Por quê |

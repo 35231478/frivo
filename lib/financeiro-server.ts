@@ -11,6 +11,7 @@ import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import { saldoPrevisto, STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 import { linhasMedicaoCompleta, rotuloMedicao } from "@/lib/faturamento/fatura";
 import { cancelarParcelas, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
+import { redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
 import { travaFaturarOs } from "@/lib/pedido-cliente/server";
@@ -252,7 +253,8 @@ async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
           dataVencimento: medicao.dataVencimento ?? c.dataVencimento,
           ...(vinculadas.length === 1 ? { valor } : {}),
         },
-      });
+      });      // Rateio (PR 3): o valor novo da conta leva o rateio dela junto, na proporção (sem rateio, nada muda)
+      if (vinculadas.length === 1 && Number(c.valor) !== valor) await redistribuirRateioDaConta(tx, { empresaId: medicao.empresaId, contaId: c.id, novoTotal: valor });
     }
     // Uma conta só leva o valor da medição inteira (inclui os orçamentos da fatura única)
     if (vinculadas.length === 1) await absorverPrevisoes(tx, medicao, vinculadas[0], previsoes);
