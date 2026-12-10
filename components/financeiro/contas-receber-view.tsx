@@ -23,7 +23,8 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, ChevronDown, Download, FileText, Layers, Printer, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, Barcode, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Printer, RefreshCw, X } from "lucide-react";
+import { URL_IMPORTAR_RECEITAS } from "@/lib/importacao/receitas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
@@ -343,7 +344,9 @@ function ContasReceberCorpo({
         <div className="flex items-center gap-2 shrink-0 print:hidden" data-topo-botoes>
           {/* UX-8 (G14): o botão segue a MESMA permissão do POST de criação — nunca leva a um 403 */}
           {podeCobrar && <BotaoNovaReceita />}
-          {/* Os botões do topo na ordem do Conta Azul: Relatórios ▾, Exportar, Imprimir (o Importar é o PR 9) */}
+          {/* Os botões do topo na ordem do Conta Azul: Relatórios ▾, Importar ▾, Exportar, Imprimir. O Importar segue a
+              permissão do Nova receita (lançar conta a receber); dele, só "Por planilha manualmente" — o "Com ajuda da IA"
+              do Conta Azul é a tela de Importações que ainda não existe no Frivo (PR 9) */}
           <div className="hidden md:flex items-center gap-2" data-botoes-topo>
             <MenuAcoes rotulo="Relatórios" largura="w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
@@ -352,6 +355,12 @@ function ContasReceberCorpo({
                 <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao} className="whitespace-nowrap text-left">{TITULO_RELACAO}</ItemMenu></div>
               )}
             </MenuAcoes>
+            {podeCobrar && (
+              <MenuAcoes rotulo="Importar" largura="w-64" dadosGatilho={{ "data-importar": "" }} classeGatilho={BOTAO_TOPO}
+                gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-3.5 h-3.5" /></>}>
+                {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_RECEITAS} className="whitespace-nowrap text-left">Por planilha manualmente</ItemMenu>}
+              </MenuAcoes>
+            )}
             <button type="button" onClick={exportar} className={BOTAO_TOPO} data-exportar><Download className="w-4 h-4" /> Exportar</button>
             <button type="button" onClick={imprimir} className={BOTAO_TOPO} data-imprimir><Printer className="w-4 h-4" /> Imprimir</button>
             {interAtivo && <SincronizarBoletos />}
@@ -362,6 +371,7 @@ function ContasReceberCorpo({
               {(f) => (
                 <>
                   <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao} className="whitespace-nowrap text-left">{TITULO_RELACAO}</ItemMenu></div>
+                  {podeCobrar && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_RECEITAS} className="whitespace-nowrap text-left">Importar por planilha</ItemMenu>}
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }} className="whitespace-nowrap text-left">Exportar</ItemMenu>
                   <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }} className="whitespace-nowrap text-left">Imprimir</ItemMenu>
                   {interAtivo && (

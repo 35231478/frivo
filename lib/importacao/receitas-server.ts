@@ -1,0 +1,174 @@
+/**
+ * Importar receitas por planilha (Contas a receber, PR 9) — o servidor: o contexto da empresa (clientes, categorias de
+ * receita, centros, contas, as receitas que já existem), a gravação de UMA linha pelo caminho da Nova receita e, no
+ * desfazer do lote, a exclusão da receita importada que não teve movimento. Tudo da empresa da sessão.
+ */
+import type { FormaPagamento, Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { chaveNome, tipoChave, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
+import { ErroLinha } from "@/lib/importacao/erro-linha";
+import {
+  chaveReceita, chavesDaConta, MOTIVO_DESFAZER_IMPORTACAO, OBS_RECEBIMENTO_IMPORTADO,
+} from "@/lib/importacao/receitas";
+import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar } from "@/lib/ref-empresa";
+import { criarReceita } from "@/lib/financeiro/nova-receita-server";
+import { registrarRecebimento } from "@/lib/financeiro/parcelas-server";
+import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
+import { estornarRecebimento } from "@/lib/financeiro/perda-estorno-server";
+import { motivoNaoExcluir } from "@/lib/financeiro/conta-receber-gestao";
+import { excluirContaReceber } from "@/lib/financeiro/conta-receber-server";
+import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
+
+type Tx = Prisma.TransactionClient;
+
+/**
+ * Nomes do cadastro → opções da planilha. Só as que servem entram nas opções; o nome repetido entre as que servem
+ * fica "ambíguo" (com a dica de como escolher) e o nome que existe mas não serve fica "recusado" (com o porquê).
+ */
+function porNome<T extends { id: string; nome: string; codigo?: string | null }>(
+  todas: T[], serve: (x: T) => boolean, porque: (x: T) => string, comoEscolher: (xs: T[]) => string,
+) {
+  const validas = todas.filter(serve).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const opcoes: OpcaoRef[] = validas.map((x) => ({ valor: x.id, rotulo: x.nome, aceitos: x.codigo ? [x.codigo, `${x.codigo} ${x.nome}`] : [] }));
+  const grupos = new Map<string, T[]>();
+  for (const x of validas) grupos.set(chaveNome(x.nome), [...(grupos.get(chaveNome(x.nome)) ?? []), x]);
+  const ambiguas = new Map([...grupos].filter(([, xs]) => xs.length > 1).map(([k, xs]) => [k, comoEscolher(xs)]));
+  const recusadas = new Map<string, string>();
+  for (const x of todas) {
+    const k = chaveNome(x.nome);
+    if (!serve(x) && !grupos.has(k) && !recusadas.has(k)) recusadas.set(k, porque(x));
+  }
+  return { opcoes, ambiguas, recusadas };
+}
+
+/** O contexto da planilha de receitas: tudo DA EMPRESA da sessão */
+export async function carregarContextoReceitas(
+  empresaId: string, existentes: Map<string, string>, refs: Record<string, OpcaoRef[]>, mapas: Record<string, Map<string, string>>,
+) {
+  const [clientes, categorias, centros, contas, crs] = await Promise.all([
+    prisma.cliente.findMany({ where: { empresaId }, select: { id: true, nome: true, cpfCnpj: true } }),
+    prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, tipo: true, grupo: true, ativo: true } }),
+    prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true } }),
+    prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true, padrao: true } }),
+    // As receitas que já existem (de qualquer origem; a excluída não conta: desfeita a importação, dá para importar de novo)
+    prisma.contaReceber.findMany({
+      where: { empresaId, excluidaEm: null, dataVencimento: { not: null } },
+      select: { id: true, numero: true, clienteId: true, codigoReferencia: true, descricao: true, valor: true, dataVencimento: true },
+    }),
+  ]);
+  mapas.clientes = new Map(clientes.map((c) => [c.cpfCnpj.replace(/\D/g, ""), c.id]));
+  mapas.nomesClientes = new Map(clientes.map((c) => [c.id, c.nome]));
+
+  // Categoria: de receita (ou "A classificar"), ativa, e não grupo — a regra do seletor da Nova receita
+  const cat = porNome(categorias, (c) => c.ativo && !c.grupo && c.tipo !== "DESPESA",
+    (c) => (c.grupo ? "é um grupo: escolha uma categoria dentro dele." : c.tipo === "DESPESA" ? "é uma categoria de despesa." : "está inativa."),
+    (xs) => (xs.some((x) => x.codigo) ? `Use o código: ${xs.map((x) => x.codigo).filter(Boolean).join(" ou ")}.` : "Renomeie uma delas em Financeiro › Categorias."));
+  refs.categoria = cat.opcoes;
+  mapas.categoriasAmbiguas = cat.ambiguas;
+  mapas.categoriasRecusadas = cat.recusadas;
+
+  const cen = porNome(centros, (c) => c.ativo, () => "está inativo.", () => "Renomeie um deles em Financeiro › Centros de custo.");
+  refs.centro_de_custo = cen.opcoes;
+  mapas.centrosAmbiguas = cen.ambiguas;
+  mapas.centrosRecusadas = cen.recusadas;
+
+  const cb = porNome(contas, (c) => c.ativo, () => "está inativa.", () => "Renomeie uma delas em Contas bancárias.");
+  refs.conta_de_recebimento = cb.opcoes;
+  mapas.contasAmbiguas = cb.ambiguas;
+  mapas.contasRecusadas = cb.recusadas;
+  const padrao = contas.find((c) => c.ativo && c.padrao);
+  mapas.padroes = new Map(padrao ? [["conta", padrao.id]] : []);
+
+  mapas.numerosCR = new Map();
+  for (const c of crs) {
+    const ks = chavesDaConta(c);
+    for (const k of ks) if (!existentes.has(k)) existentes.set(k, c.id);
+    if (ks.length) mapas.numerosCR.set(c.id, c.numero);
+  }
+}
+
+/** A receita da empresa (não excluída) que já tem esta chave, entre as do cliente no dia do vencimento */
+async function contaComAChave(db: Tx | typeof prisma, empresaId: string, clienteId: string, vencimento: string, chave: string) {
+  const ini = new Date(`${vencimento}T00:00:00.000Z`);
+  const fim = new Date(ini.getTime() + 86_400_000);
+  const cs = await db.contaReceber.findMany({
+    where: { empresaId, clienteId, excluidaEm: null, dataVencimento: { gte: ini, lt: fim } },
+    select: { numero: true, clienteId: true, codigoReferencia: true, descricao: true, valor: true, dataVencimento: true },
+  });
+  return cs.find((c) => chavesDaConta(c).includes(chave)) ?? null;
+}
+
+interface DadosLinhaReceita {
+  clienteId: string; descricao: string; valor: number; vencimento: string; competencia?: string; categoriaId?: string;
+  centroCustoId?: string; contaBancariaId?: string; formaPagamento?: FormaPagamento; codigoReferencia?: string; nsu?: string;
+  observacao?: string; dataRecebimento?: string;
+}
+
+/**
+ * Grava UMA linha: confere de novo as referências na empresa (as mesmas funções da rota da Nova receita), trava o
+ * cliente no dia do vencimento (duas rodadas ao mesmo tempo esperam uma pela outra), confere de novo que a receita
+ * não existe e cria pelo caminho da Nova receita (criarReceita). Com data do recebimento, registra o recebimento
+ * TOTAL pela função do "Informar recebimento" da linha, na mesma transação. Não envia o e-mail de confirmação.
+ */
+export async function gravarReceita(l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, arquivo?: string) {
+  const d = dados as unknown as DadosLinhaReceita;
+  const cliente = await prisma.cliente.findFirst({ where: { id: d.clienteId, empresaId }, select: { cpfCnpj: true } });
+  if (!cliente) throw new ErroLinha("cnpj_cpf: o cliente não foi encontrado nesta empresa. Gere a prévia de novo.");
+  const categoria = await categoriaParaGravar(d.categoriaId ?? null, empresaId, null, "RECEITA");
+  const centro = await centroCustoParaGravar(d.centroCustoId ?? null, empresaId);
+  const conta = await contaBancariaParaGravar(d.contaBancariaId ?? null, empresaId);
+  if (d.dataRecebimento && motivoSemConta("receber", conta.contaBancariaId))
+    throw new ErroLinha("conta_de_recebimento: a receita já recebida precisa da conta de recebimento.");
+  const autor = usuarioId && (await prisma.usuario.count({ where: { id: usuarioId, empresaId } })) ? usuarioId : null;
+  const chave = chaveReceita({ clienteId: d.clienteId, codigoReferencia: d.codigoReferencia, descricao: d.descricao, vencimento: d.vencimento, valor: d.valor });
+
+  return prisma.$transaction(async (tx) => {
+    // Toda chave leva o cliente e o vencimento: a trava por cliente e dia cobre as duas (com código e sem)
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`receita-importada:${empresaId}:${d.clienteId}:${d.vencimento}`}))`;
+    const ja = await contaComAChave(tx, empresaId, d.clienteId, d.vencimento, chave);
+    if (ja) throw new ErroLinha(`Já lançada: ${ja.numero} (mesmo ${tipoChave(chave)}), enquanto você importava. A planilha só lança receitas novas.`);
+    const c = await criarReceita(tx, {
+      empresaId, usuarioId: autor,
+      detalhe: `Importada por planilha${arquivo ? ` (${arquivo.slice(0, 120)}, linha ${l.linha})` : ` (linha ${l.linha})`}`,
+      entrada: {
+        clienteId: d.clienteId, clienteCnpj: cliente.cpfCnpj, descricao: d.descricao, valor: d.valor,
+        dataVencimento: new Date(d.vencimento), dataCompetencia: new Date(d.competencia ?? d.vencimento),
+        categoriaId: categoria.categoriaId ?? null, categoria: categoria.nome ?? null, centroCustoId: centro.centroCustoId ?? null,
+        contaBancariaId: conta.contaBancariaId ?? null, banco: conta.banco ?? null, formaPagamento: d.formaPagamento ?? null,
+        observacao: d.observacao ?? null, codigoReferencia: d.codigoReferencia ?? null, nsu: d.nsu ?? null,
+      },
+    });
+    if (d.dataRecebimento)
+      await registrarRecebimento(tx, {
+        empresaId, contaId: c.id, data: new Date(d.dataRecebimento), formaPagamento: d.formaPagamento ?? null,
+        contaBancariaId: conta.contaBancariaId ?? null, origem: "MANUAL", observacao: OBS_RECEBIMENTO_IMPORTADO, usuarioId: autor,
+      });
+    return { id: c.id, recebida: !!d.dataRecebimento };
+  }, { timeout: 20_000 });
+}
+
+/* ───────────────────────── Desfazer o lote ───────────────────────── */
+
+/** O recebimento lançado pela própria importação (o lote é registrado depois de gravar tudo) */
+export const recebimentoDaImportacao = (loteEm: Date): Prisma.ContaReceberRecebimentoWhereInput =>
+  ({ origem: "MANUAL", observacao: OBS_RECEBIMENTO_IMPORTADO, criadoEm: { lte: loteEm } });
+
+/**
+ * Desfaz UMA receita importada (o desfazer já conferiu que ela não teve movimento): estorna o recebimento da própria
+ * importação, como o "Estornar recebimento" da linha, e exclui a conta como o Excluir da linha (some da lista e dos
+ * totais; o registro e o histórico ficam). Conta lançada não se apaga. Algo fora do lugar → erro, e o desfazer
+ * inteiro volta atrás.
+ */
+export async function excluirReceitaImportada(tx: Tx, p: { empresaId: string; contaId: string; loteEm: Date; usuarioId: string | null }) {
+  const recs = await tx.contaReceberRecebimento.findMany({
+    where: { empresaId: p.empresaId, contaReceberId: p.contaId, estornadoEm: null, ...recebimentoDaImportacao(p.loteEm) }, select: { id: true },
+  });
+  for (const r of recs)
+    await estornarRecebimento(tx, { empresaId: p.empresaId, contaId: p.contaId, recebimentoId: r.id, motivo: MOTIVO_DESFAZER_IMPORTACAO, usuarioId: p.usuarioId });
+  const conta = await tx.contaReceber.findFirst({ where: { id: p.contaId, empresaId: p.empresaId }, include: { notasFiscais: { select: { status: true } } } });
+  if (!conta) throw new Error("A receita mudou durante o desfazer. Tente de novo.");
+  const motivo = motivoNaoExcluir({ ...conta, notas: conta.notasFiscais, renegociacao: await ehRenegociacao(tx, conta) });
+  if (motivo) throw new Error(`A receita ${conta.numero} mudou durante o desfazer (${motivo}). Tente de novo.`);
+  if (!(await excluirContaReceber(tx, { empresaId: p.empresaId, conta, justificativa: MOTIVO_DESFAZER_IMPORTACAO, usuarioId: p.usuarioId })))
+    throw new Error(`A receita ${conta.numero} mudou durante o desfazer. Tente de novo.`);
+}

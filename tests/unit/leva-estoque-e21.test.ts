@@ -598,8 +598,8 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
     // FIN-30: a coluna Centro de custo nasce oculta (volta pelo menu Colunas); o filtro por centro continua abaixo
     expect(h).not.toContain('data-centro-custo="ccObra"');
     expect(h.match(/data-tem-boleto/g)).toHaveLength(1);
-    expect(h).toMatch(/<a [^>]*data-detalhe-conta="[^"]+"[^>]*>|<a [^>]*href="\/financeiro\/contas-pagar\/[^"]+"[^>]*data-detalhe-conta/);
-    expect(h).toMatch(/<a (?=[^>]*data-detalhe-conta)(?=[^>]*href="\/financeiro\/contas-pagar\/[^"]+")/);
+    // P6: o link para o detalhe é o Resumo do lançamento (a coluna Nº, com o número, nasce desligada no "Colunas")
+    expect(h).toMatch(/<a (?=[^>]*data-abrir-detalhes)(?=[^>]*href="\/financeiro\/contas-pagar\/[^"]+")/);
     const soFrota = await listaContas({ centro: "ccFrota", periodo: "todos" });
     // O painel "Mais filtros" fica fechado mesmo com filtro ativo (as opções do select, inativos
     // inclusive, e o contador estão cobertos em contas-pagar-ui); aqui vale o que a lista mostra:
@@ -617,10 +617,11 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
 describe("atalho 'Lançar a partir de NF' e telas", () => {
   it("Contas a pagar tem o botão para a MESMA importação (só para quem pode importar); o voltar leva a Contas a pagar", async () => {
     const h = await listaContas();
-    expect(h).toMatch(/<a (?=[^>]*data-lancar-nf)(?=[^>]*href="\/estoque\/notas\?de=contas-pagar")/);
-    expect(texto(h)).toContain("Lançar a partir de NF");
+    // P8: o atalho virou Importar ▾ › Nota de compra (XML) (o item só aparece com o menu aberto: o teste de tela abre)
+    expect(h).toContain("data-importar");
+    expect(texto(h)).toContain("Importar");
     logar(so({ financeiro: { visualizar: true, fluxoCaixa: true }, estoque: { visualizar: true } }));
-    expect(await listaContas()).not.toContain("data-lancar-nf");
+    expect(await listaContas()).not.toContain("data-importar");
     logar();
     const imp = await listaNotas("contas-pagar");
     expect(imp).toContain("data-upload-xml");
