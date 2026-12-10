@@ -1,15 +1,15 @@
--- RASCUNHO (fase 1, docs/fluxo-extrato/proposta.md, Parte 7). A tela espera o print da conciliação do Conta
--- Azul; o desenho do banco não depende dele. Não rodar daqui: no PR F10 vira
--- prisma/sql/AAAA-MM-DD_conciliacao_bancaria.sql e roda antes do merge.
+-- RASCUNHO (fase 1, docs/fluxo-extrato/proposta.md, Parte 7: a conciliação lado a lado do Conta Azul). Não
+-- rodar daqui: no PR F10 vira prisma/sql/AAAA-MM-DD_conciliacao_bancaria.sql e roda antes do merge.
 --
 -- CONCILIAÇÃO BANCÁRIA: o extrato do banco (arquivo OFX) ligado aos movimentos do Frivo.
 --
 -- O que entra (tudo ADITIVO; três tabelas novas e vazias; nenhuma tabela existente muda):
---   1. "extrato_importacoes": cada arquivo importado numa conta (nome do arquivo, período, saldo final que o
---      BANCO informa no arquivo, quem importou). O arquivo em si não é guardado.
+--   1. "extrato_importacoes": cada arquivo importado numa conta (nome do arquivo, período, quem importou e
+--      quando: a "Última importação" do detalhe da conta). O arquivo em si não é guardado.
 --   2. "extrato_itens": cada linha do extrato do banco (data, valor com sinal, descrição, documento e o
 --      identificador do banco, FITID). Único (conta, identificador): importar de novo o mesmo período não
---      duplica. "situacao": PENDENTE, CONCILIADO ou IGNORADO (texto, sem enum).
+--      duplica. "situacao": PENDENTE, CONCILIADO ou ARQUIVADO (o "Arquivar" do Conta Azul; volta para
+--      PENDENTE pelo "Ver lançamentos arquivados"). Texto, sem enum.
 --   3. "conciliacoes": a ligação de uma linha do banco com um movimento do Frivo: um recebimento, um pagamento
 --      ou uma transferência (exatamente um dos três, por CHECK). Uma linha do banco pode ter mais de uma
 --      ligação (um depósito que paga duas contas). Desfazer guarda quem e quando ("desfeita_em"); a ligação
@@ -27,8 +27,6 @@ CREATE TABLE IF NOT EXISTS "extrato_importacoes" (
     "formato" TEXT NOT NULL DEFAULT 'OFX',
     "periodo_inicio" DATE,
     "periodo_fim" DATE,
-    "saldo_banco" DECIMAL(14,2),
-    "saldo_banco_em" DATE,
     "itens_novos" INTEGER NOT NULL DEFAULT 0,
     "itens_repetidos" INTEGER NOT NULL DEFAULT 0,
     "criado_por_id" TEXT,
@@ -48,8 +46,8 @@ CREATE TABLE IF NOT EXISTS "extrato_itens" (
     "documento" TEXT,
     "id_banco" TEXT NOT NULL,
     "situacao" TEXT NOT NULL DEFAULT 'PENDENTE',
-    "ignorado_por_id" TEXT,
-    "ignorado_em" TIMESTAMP(3),
+    "arquivado_por_id" TEXT,
+    "arquivado_em" TIMESTAMP(3),
     "criado_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "extrato_itens_pkey" PRIMARY KEY ("id")
 );
@@ -80,7 +78,7 @@ CREATE INDEX IF NOT EXISTS "conciliacoes_transferencia_id_idx" ON "conciliacoes"
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = to_regclass('"extrato_itens"') AND conname = 'extrato_itens_situacao_check') THEN
-        ALTER TABLE "extrato_itens" ADD CONSTRAINT "extrato_itens_situacao_check" CHECK ("situacao" IN ('PENDENTE', 'CONCILIADO', 'IGNORADO'));
+        ALTER TABLE "extrato_itens" ADD CONSTRAINT "extrato_itens_situacao_check" CHECK ("situacao" IN ('PENDENTE', 'CONCILIADO', 'ARQUIVADO'));
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = to_regclass('"conciliacoes"') AND conname = 'conciliacoes_um_movimento_check') THEN
         ALTER TABLE "conciliacoes" ADD CONSTRAINT "conciliacoes_um_movimento_check"
@@ -112,9 +110,9 @@ BEGIN
         ALTER TABLE "extrato_itens" ADD CONSTRAINT "extrato_itens_importacao_id_fkey"
             FOREIGN KEY ("importacao_id") REFERENCES "extrato_importacoes" ("id") ON DELETE RESTRICT ON UPDATE CASCADE;
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = to_regclass('"extrato_itens"') AND conname = 'extrato_itens_ignorado_por_id_fkey') THEN
-        ALTER TABLE "extrato_itens" ADD CONSTRAINT "extrato_itens_ignorado_por_id_fkey"
-            FOREIGN KEY ("ignorado_por_id") REFERENCES "usuarios" ("id") ON DELETE SET NULL ON UPDATE CASCADE;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = to_regclass('"extrato_itens"') AND conname = 'extrato_itens_arquivado_por_id_fkey') THEN
+        ALTER TABLE "extrato_itens" ADD CONSTRAINT "extrato_itens_arquivado_por_id_fkey"
+            FOREIGN KEY ("arquivado_por_id") REFERENCES "usuarios" ("id") ON DELETE SET NULL ON UPDATE CASCADE;
     END IF;
 
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = to_regclass('"conciliacoes"') AND conname = 'conciliacoes_empresa_id_fkey') THEN

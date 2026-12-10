@@ -59,7 +59,7 @@ Cadastros (recolhido). A estrela ao lado do item fixa o item nos favoritos. O Fr
 | Item do Conta Azul | Frivo hoje | |
 |---|---|---|
 | Extrato da Conta PJ | Não existe | Fora: é a conta digital do próprio Conta Azul |
-| Outras contas (contas financeiras) | Tesouraria › Contas bancárias | Já tem (nome e lugar: pergunta 5) |
+| Outras contas (contas financeiras) | Tesouraria › Contas bancárias | Já tem, diferente (seção 6; nome e lugar: pergunta 5) |
 | Visão de competência | Não existe | Tela + Outra (competência) |
 | Contas a pagar, Contas a receber | Pagamentos › / Recebimentos › | Já tem |
 | DDA | Não existe | Fora desta sessão (é do Contas a pagar e depende do banco) |
@@ -221,26 +221,120 @@ duas, sem o que está em aberto, sem saldo e sem filtro.
 |---|---|
 | ![Gaveta da conta](prints/antes-conta-bancaria-gaveta-1366.png) | <img width="240" src="prints/antes-conta-bancaria-gaveta-390.png"> |
 
-Do lado do Conta Azul, os seis prints desta parte (lista, tipos de conta, cadastro, detalhe da conta e
-conciliação) vêm na próxima mensagem. O que dá para ver nos prints de agora:
+No Conta Azul, Contas financeiras (menu "Outras contas") tem quatro telas: a lista, o cadastro em três passos,
+o detalhe da conta e, dentro do detalhe, a conciliação lado a lado.
 
-- o filtro de conta lista as contas pelo nome e tem "(Em branco)";
-- a transferência mostra a conta de origem e a de destino pelo nome;
-- o fluxo e o extrato partem de um saldo de abertura do mês, que vem das contas.
+### 6.1 Lista
+
+Topo: **Nova conta financeira** (botão principal) e **Configurar conciliação**. Embaixo, a busca "Pesquise pelo
+nome da conta". A tabela, uma linha por conta:
+
+| Coluna do Conta Azul | Frivo hoje | |
+|---|---|---|
+| Banco (logotipo do banco, ordenável) | Nome do banco em texto | Diferente: o Frivo não tem logotipos. Fica o nome curto do banco |
+| Nome da conta (ordenável), com a situação da busca automática embaixo ("Automação ativa: Open Finance", "Automação de extrato disponível", "Automação indisponível") | Nome, e o selo "Padrão" | Já tem o nome. A situação da automação fica de fora (é do Open Finance, pergunta 4) |
+| Tipo de conta (Corrente, Cartão de crédito, Dinheiro, Investimento…) | Não existe | Banco |
+| Conciliações (ordenável): "N pendências" em amarelo, "Sem pendências" em verde, vazio onde não há extrato | Não existe | Banco (Parte 7) |
+| Extrato bancário: "Importar" (e "Automatizar" onde o banco permite) | Não existe | Tela + Banco (Parte 7). "Automatizar" fica de fora |
+| Editar, Excluir | Editar pelo clique na linha; Excluir só sem movimento, senão Inativar | Já tem. Ver a regra de Excluir na proposta |
+| (não tem) Saldo | Saldo de hoje de cada conta e o total das ativas | O Frivo a mais (pergunta 7) |
+
+A lista do Conta Azul não mostra saldo. O saldo de cada conta aparece no detalhe ("Saldo atual").
+
+### 6.2 Cadastro (Nova conta financeira)
+
+Janela "Cadastrar conta financeira" com três passos, um abaixo do outro. O passo feito fecha e mostra
+"Editar"; Salvar só acende no fim.
+
+1. **Escolha o tipo de conta.** Três em destaque: Conta corrente, Conta Caixinha, Cartão de crédito. Em "Outras
+   opções": Investimento, Conta poupança, Conta recebimento, Aplicação automática, Outras contas. Cada tipo tem
+   um ícone e uma frase de ajuda. Botão Continuar.
+2. **Preencha os dados** (conta corrente): Banco\*, Agência (sem dígito)\*, Conta (com dígito)\*, Nome da conta\*,
+   Modalidade da conta\* (Conta empresarial PJ ou Conta pessoal PF) e a caixa "Use esta conta como padrão ao
+   criar receitas e despesas". Botão Continuar.
+3. **Defina a forma de cadastro**\*: fechado no print. Pelo nome, é onde se escolhe entre busca automática e
+   manual, e onde deve estar o saldo inicial (o passo 2 não tem saldo).
+
+| Campo do Conta Azul | Frivo hoje | |
+|---|---|---|
+| Tipo de conta (8 tipos) | Não existe: toda conta é bancária | Banco (F9) |
+| Banco\* | Banco, opcional, da lista do Banco Central | Já tem (passa a obrigatório para conta corrente) |
+| Agência (sem dígito)\* | Agência, opcional | Já tem (idem) |
+| Conta (com dígito)\* | "Conta com dígito", opcional | Já tem (idem) |
+| Nome da conta\* | Nome\* | Já tem |
+| Modalidade da conta\* (PJ, PF) | Não existe | Banco (F9) |
+| Usar como padrão ao criar receitas e despesas | "Conta padrão" (hoje vale para as cobranças) | Já tem. Com o P0 do pagar, vale também para despesa |
+| Forma de cadastro, saldo inicial | Saldo inicial e data, opcionais | Já tem os campos. O passo 3 aberto: Print |
+| Campos dos outros tipos (Caixinha, cartão…) | Não existe | Print |
+| (não tem) | Emite boleto (Inter) | O Frivo a mais: fica, depois de criada a conta |
+
+### 6.3 Detalhe da conta
+
+Título "Contas financeiras - (nome da conta)". Na faixa de cima: o seletor de conta (troca de conta sem
+voltar à lista), **Ações da conta ▾**, **Análise por categorias** e o mês (‹ Dezembro de 2026 ›). Embaixo, à
+esquerda, "Data da última atualização" e "Data do último lançamento importado" (com um aviso de que a busca
+automática pode levar até 48 horas); à direita, **Saldo atual** e **Valor pendente de conciliação**.
+
+Duas abas: **Conciliações pendentes** (a primeira, aberta) e **Movimentações**.
 
 | Peça | Frivo hoje | |
 |---|---|---|
-| Nome, banco, agência, conta | Tem. Banco pela lista do Banco Central | Já tem |
-| Tipo de conta (corrente, poupança, caixa, cartão, investimento…) | Não existe: toda conta é bancária | Print |
-| Saldo inicial e data | Tem, opcionais | Já tem |
-| Conta padrão | Tem | Já tem |
-| Emite boleto (Inter) | Tem | O Frivo a mais |
+| Detalhe da conta | Gaveta de edição; não há tela da conta | Tela (F9) |
+| Seletor de conta, mês | Não existe | Tela |
+| Ações da conta ▾ | Não existe | Print (o menu aberto) |
+| Análise por categorias | Não existe | Parte 4.3, Print |
+| Data da última importação e do último lançamento importado | Não existe | Banco (Parte 7): sai das importações |
+| Saldo atual | Saldo de hoje na lista | Já tem o número (Parte 1) |
+| Valor pendente de conciliação | Não existe | Parte 7: soma das linhas do banco pendentes |
+| Aba Movimentações | Não existe | Tela: o extrato filtrado na conta (Parte 2). Print da aba aberta |
+
+### 6.4 Conciliação lado a lado
+
+Na aba Conciliações pendentes:
+
+- um aviso quando sobrou linha sem conciliar em mês anterior ("Existem N lançamentos bancários que não foram
+  conciliados em (mês)"), com o botão "Ver conciliações pendentes";
+- a busca "Pesquise o lançamento bancário" (descrição ou valor), "Limpar filtros" e, à direita, "Ver lançamentos
+  arquivados";
+- três contadores que também filtram: Todos, Recebimentos, Pagamentos;
+- a barra de lote: Selecionar lançamentos ▾, Conciliar, Editar, Desvincular, Arquivar (acendem com seleção) e
+  Ordenar ▾;
+- duas colunas: **Lançamentos do banco** à esquerda e **Lançamentos da Conta Azul** à direita, com o botão
+  **Conciliar** no meio de cada par.
+
+O cartão do banco: caixa de seleção, data e dia da semana, valor (verde entrada, vermelho saída), descrição do
+banco, Cliente e CPF ("Informação não recebida" quando o banco não manda), a origem ("Integração bancária") e o
+botão Arquivar.
+
+O cartão da direita: duas abas, **Novo lançamento** e **Nova transferência**, e o link **Buscar lançamento**. No
+Novo lançamento: Descrição\* (vem a do banco), Categoria\*, Fornecedor (saída) ou Cliente (entrada) e Centro de
+custo. Descrição e Categoria vêm preenchidas com um ícone de sugestão. Embaixo, "Repetir lançamento" e
+"Completar informações".
+
+| Peça | Frivo hoje | |
+|---|---|---|
+| Linhas do extrato do banco | Não existe | Banco (F10) |
+| Conciliar uma linha com um lançamento | Não existe. O mais perto: o boleto do Inter, que já dá baixa na conta certa | Banco (F10) |
+| Novo lançamento a partir da linha do banco | Não existe | Tela: a mesma Nova receita e Nova despesa (PRs do receber e do pagar) |
+| Nova transferência a partir da linha | Não existe | Parte 3 |
+| Buscar lançamento | Não existe | Tela |
+| Sugestão de descrição e categoria | Não existe | Tela: pela última conciliação da mesma descrição |
+| Arquivar, Ver lançamentos arquivados | Não existe | Banco (situação ARQUIVADO) |
+| Desvincular | Não existe | Banco (desfazer, com quem e quando) |
+| Editar (linha do banco) | Não existe | Print: o que dá para editar |
+| Repetir lançamento, Completar informações | Repetir existe no pagar; formulário completo existe | Outra (receber e pagar) |
+| Cliente e CPF de quem pagou | Não existe | Fora: o arquivo OFX não traz; só a busca automática |
+| Como fica o cartão da direita quando o Conta Azul acha o lançamento sozinho | | Print |
+| Configurar conciliação (botão da lista) | | Print |
+
+### 6.5 O saldo das contas no Frivo de hoje
+
+| Peça | Frivo hoje | |
+|---|---|---|
 | Saldo de hoje | **Só soma entradas.** Pagamentos não saem do saldo; a tela avisa ("contas a pagar não guardam a conta de saída") | Outra (P0) + Tela |
 | Saldo sem saldo inicial | Sem data de saldo inicial, o saldo é a soma de todos os recebimentos desde sempre (na demonstração, R$ 144.510,00 numa conta que nunca pagou nada) | Tela: o mesmo cálculo do fluxo |
 | Saldo de conta cancelada | Conta o recebimento de conta a receber cancelada ou excluída, e não conta a recebida antiga sem linha de recebimento. O Realizado faz o contrário | Tela: uma regra só (proposta, Parte 1) |
-| Extrato de uma conta | Não existe | Tela (o Extrato filtrado na conta) |
-| Transferência entre contas | Não existe | Banco |
-| Conciliação | Não existe | Banco + Print |
+| Transferência entre contas | Não existe | Banco (Parte 3) |
 
 ## 7. Visão de competência
 

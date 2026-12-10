@@ -24,8 +24,8 @@ marca e sem os textos de ajuda deles. As melhorias próprias ficam para depois d
 | 3 | Transferência entre contas | Sim |
 | 4 | Fluxo de caixa diário e mensal, no lugar das abas Previsto e Realizado | Não |
 | 5 | Visão de competência | Não (usa o PR 1 do receber e o P1 do pagar) |
-| 6 | Contas financeiras: cadastro e detalhe como no Conta Azul | A ver, pelos prints |
-| 7 | Conciliação bancária | Sim |
+| 6 | Contas financeiras: lista, cadastro em passos e detalhe da conta como no Conta Azul | Sim (tipo e modalidade) |
+| 7 | Conciliação bancária lado a lado, com extrato OFX | Sim |
 | 8 | Menu, identidade e vocabulário (corre junto das outras) | Não |
 
 ## Rascunho
@@ -46,8 +46,10 @@ da própria página. Prints gerados por `node docs/fluxo-extrato/rascunho/prints
 | Nova transferência (`#transferencia`) | ![](prints/rascunho-transferencia-1366.png) | <img width="240" src="prints/rascunho-transferencia-390.png"> |
 | Visão de competência (`#competencia`) | ![](prints/rascunho-competencia-1366.png) | <img width="240" src="prints/rascunho-competencia-390.png"> |
 | Contas financeiras (`#contas`) | ![](prints/rascunho-contas-1366.png) | <img width="240" src="prints/rascunho-contas-390.png"> |
-
-A conciliação não tem rascunho ainda: espera os prints da próxima mensagem.
+| Cadastro, passo 1: tipo (`#conta-nova`) | ![](prints/rascunho-conta-nova-1366.png) | <img width="240" src="prints/rascunho-conta-nova-390.png"> |
+| Cadastro, passo 2: dados (`#conta-nova-dados`) | ![](prints/rascunho-conta-nova-dados-1366.png) | <img width="240" src="prints/rascunho-conta-nova-dados-390.png"> |
+| Detalhe da conta: conciliação (`#conta`) | ![](prints/rascunho-conta-1366.png) | <img width="240" src="prints/rascunho-conta-390.png"> |
+| Detalhe da conta: movimentações (`#conta-movimentacoes`) | ![](prints/rascunho-conta-movimentacoes-1366.png) | <img width="240" src="prints/rascunho-conta-movimentacoes-390.png"> |
 
 ## Parte 1. Saldo de verdade
 
@@ -261,38 +263,120 @@ Editar lançamento(s) em lote: print pendente. Até ele, a seleção só soma e 
 
 ## Parte 6. Contas financeiras
 
-Espera os seis prints da próxima mensagem (lista, tipos de conta, cadastro, detalhe e conciliação). O que já
-dá para decidir:
+A tela "Contas bancárias" vira "Contas financeiras" (pergunta 5), com as três telas do Conta Azul: lista,
+cadastro em passos e detalhe da conta.
 
-- a lista continua no cadastro padrão de hoje, com o saldo da Parte 1 em cada conta e no total;
-- o **detalhe da conta** é o extrato filtrado nela (Parte 2), com o saldo inicial como primeira linha;
-- uma linha "(Em branco)" no fim da lista, com o saldo dos movimentos sem conta, enquanto houver (pergunta 2),
-  para o total da lista bater com o "Selecionar todas" do extrato e do fluxo;
-- o nome da tela e do menu: pergunta 5;
-- tipos de conta, campos do cadastro e o que o Conta Azul mostra no detalhe: com os prints.
+**Lista** (`/financeiro/contas-financeiras`), na ordem do Conta Azul:
+
+| Peça | Como fica |
+|---|---|
+| Topo | Nova conta financeira. "Configurar conciliação" só entra com o print dela |
+| Busca | Pesquise pelo nome da conta |
+| Banco ↕ | O nome curto do banco (o Frivo não tem logotipos); vazio onde não há banco |
+| Nome da conta ↕ | O nome e o selo Padrão |
+| Tipo de conta | O tipo do cadastro. Conta antiga, sem tipo, fica com a célula vazia até alguém editar; nada é gravado sozinho |
+| Conciliações ↕ | "N pendências" (amarelo) ou "Sem pendências" (verde), contadas das linhas do banco pendentes em todos os meses. Vazio na conta que nunca importou extrato. Entra com a Parte 7 |
+| Extrato bancário | "Importar", na conta que tem banco. Entra com a Parte 7 |
+| Saldo atual (R$) | O que o Frivo já mostra hoje, agora pela regra da Parte 1 (pergunta 7) |
+| Editar, Excluir | Editar abre o cadastro. Excluir segue a regra de hoje: só sem movimento; com movimento, o botão diz por que e oferece Inativar |
+| Fim da lista | "(Em branco)" com os movimentos sem conta, enquanto houver, e "Saldo de todas as contas", para bater com o "Selecionar todas" do extrato e do fluxo (pergunta 7) |
+| Clique na linha | Abre o detalhe da conta |
+
+No celular, cada conta vira um cartão com banco e tipo em cima, o nome, Importar e o saldo.
+
+**Cadastro.** A gaveta de cadastro de hoje (`lib/cadastros`) passa a ter os três passos do Conta Azul, um
+abaixo do outro; o passo feito fecha, mostra o que foi escolhido e "Editar". Salvar só acende no fim.
+
+1. **Escolha o tipo de conta**: Conta corrente, Conta Caixinha, Cartão de crédito e, em "Outras opções",
+   Investimento, Conta poupança, Conta recebimento, Aplicação automática, Outras contas. Sem as frases de ajuda
+   do Conta Azul.
+2. **Preencha os dados** da conta corrente: Banco\*, Agência (sem dígito)\*, Conta (com dígito)\*, Nome da
+   conta\*, Modalidade da conta\* (Conta empresarial PJ, Conta pessoal PF) e "Use esta conta como padrão ao
+   criar receitas e despesas". Os campos dos outros tipos vêm do print que falta; até lá, eles pedem só o Nome da
+   conta, com o Banco opcional.
+3. **Defina a forma de cadastro**: no Frivo, o saldo inicial e a data dele, que já existem. A escolha entre busca
+   automática e manual do Conta Azul fica de fora (pergunta 4). A confirmar com o print do passo aberto.
+
+"Emite boleto" (Inter), o que o Frivo tem a mais, continua na edição da conta já criada. Banco, agência e conta
+passam a ser obrigatórios na conta corrente nova; a conta antiga não muda, e quem a editar preenche o que falta.
+
+**Detalhe da conta** (`/financeiro/contas-financeiras/[id]`), como no Conta Azul:
+
+- título "Contas financeiras / (nome da conta)";
+- o seletor de conta (troca sem voltar à lista), **Ações da conta ▾** (o conteúdo vem do print que falta),
+  **Análise por categorias** (a da Parte 4.3, já filtrada na conta) e o mês ‹ Dezembro de 2026 ›;
+- embaixo, à esquerda, "Última importação" e "Último lançamento importado", da Parte 7, só em conta que já
+  importou; à direita, **Saldo atual no Frivo** (Parte 1) e **Valor pendente de conciliação** (Parte 7);
+- duas abas: **Conciliações pendentes** (Parte 7; antes dela, a aba não aparece) e **Movimentações**, que é o
+  extrato da Parte 2 travado na conta, com as mesmas colunas, ações e saldo.
+
+**Cartão de crédito.** O Conta Azul tem uma tela só de faturas para o cartão. O F9 traz o cartão só como tipo
+(as despesas pagas no cartão saem dele, e o saldo fica negativo até a fatura ser paga por transferência). A tela
+de faturas fica para depois, com prints (pergunta 8).
+
+**O que fica diferente, e por quê.** Logotipo do banco (o Frivo não tem os arquivos); "Automação ativa",
+"Automatizar" e a busca automática (Open Finance, pergunta 4); a lista mostra o saldo (pergunta 7).
 
 ## Parte 7. Conciliação bancária
 
-Espera o print da tela lado a lado. O que não depende dele:
+A tela é a aba **Conciliações pendentes** do detalhe da conta (Parte 6), lado a lado como no Conta Azul.
 
-- **De onde vem o extrato do banco.** Arquivo OFX, que todo banco exporta (pergunta 4). Cada conta recebe os
-  seus arquivos. A importação lê data, valor, descrição e o identificador de cada linha (`FITID`), e o saldo
-  final que o banco informa. Linha repetida (mesmo identificador na mesma conta) não entra duas vezes. O
-  arquivo não é guardado no banco de dados; só as linhas.
-- **O que é conciliar.** Ligar uma linha do banco a um ou mais movimentos do Frivo (recebimento, pagamento,
-  transferência) de valor igual. Ninguém digita valor na conciliação: ela só liga o que já existe. Se a linha do
-  banco não tem par, a tela oferece criar a receita, a despesa ou a transferência já com data, valor e conta, e
-  liga em seguida. Também dá para ignorar a linha (tarifa já lançada de outro jeito, por exemplo).
-- **Sugestão de par.** Mesmo valor, mesma conta, data até 3 dias de distância. O Frivo sugere; a pessoa confirma.
-- **Desfazer conciliação.** Pelo Ações ▾ do extrato. Guarda quem e quando; a ligação some, os registros ficam.
-- **Situação da conciliação** no Mais filtros do extrato e o ícone na linha.
-- **Saldo do banco × saldo do Frivo.** O do banco vem do arquivo; o do Frivo, da Parte 1. A diferença aparece
-  na tela de conciliação, sem campo para digitar.
-- **Inter.** O boleto do Inter já cai sozinho na conta certa: na conciliação, o recebimento de boleto vem
-  marcado como sugestão forte. Ler o extrato pela API do Inter (sem arquivo) fica para depois: precisa do escopo
-  de extrato no aplicativo de cada empresa no Inter.
-- **Open Finance** (o automático do Conta Azul com vários bancos): fora. Exige um provedor autorizado pelo Banco
-  Central e contrato.
+**De onde vem o extrato do banco.** Arquivo OFX, que todo banco exporta (pergunta 4), pelo "Importar" da lista de
+contas. A importação lê data, valor, descrição, documento e o identificador de cada linha (`FITID`). Linha
+repetida (mesmo identificador na mesma conta) não entra duas vezes. O arquivo não é guardado; só as linhas.
+"Última importação" e "Último lançamento importado" saem daí.
+
+**A tela**, na ordem do Conta Azul:
+
+| Peça | Como fica |
+|---|---|
+| Aviso | Quando sobrou linha pendente em mês anterior: "Existe(m) N lançamento(s) do banco não conciliado(s) em (mês)", com "Ver conciliações pendentes", que leva ao mês |
+| Busca | Pesquise o lançamento do banco (descrição ou valor), Limpar filtros. À direita, Ver lançamentos arquivados |
+| Contadores | Todos, Recebimentos, Pagamentos: quantas linhas pendentes no mês. Também filtram |
+| Barra | Selecionar lançamentos ▾, Conciliar, Editar, Desvincular, Arquivar (acendem com seleção), Ordenar ▾ |
+| Colunas | Lançamentos do banco, à esquerda; Lançamentos do Frivo, à direita; Conciliar no meio de cada par |
+| Cartão do banco | Seleção, data e dia da semana, valor (entrada verde, saída vermelha), a descrição do banco, o documento, a origem ("Arquivo OFX") e Arquivar |
+| Cartão do Frivo | Um dos três jeitos abaixo |
+
+O Conta Azul mostra "Cliente" e "CPF" de quem pagou; o arquivo OFX não traz isso, então a linha não aparece (seria
+"Informação não recebida" em toda linha).
+
+**Os três jeitos do cartão do Frivo:**
+
+1. **Lançamento encontrado.** O Frivo procura sozinho: mesmo valor, mesma conta, data até 3 dias de distância,
+   ainda não conciliado. Vale recebimento, pagamento, transferência e também conta em aberto: aí Conciliar dá a
+   baixa na data e na conta do banco, pela mesma função de baixa do Contas a receber e do Contas a pagar, e o
+   cartão avisa ("Ao conciliar: recebido em 07/12/2026"). Se houver mais de um, vem o de data mais perto;
+   "Buscar outro" troca. Como o Conta Azul desenha esse cartão é print que falta; o rascunho mostra a sugestão.
+2. **Novo lançamento** e **Nova transferência**, as duas abas do Conta Azul, quando nada foi encontrado. Novo
+   lançamento: Descrição\* (vem a do banco), Categoria\*, Cliente (entrada) ou Fornecedor (saída) e Centro de
+   custo; "Repetir lançamento"; "Completar informações" abre a Nova receita ou a Nova despesa (PRs do receber e do
+   pagar) já com data, valor, conta e esses campos. Nova transferência: a outra conta; cria a transferência da
+   Parte 3, e na outra conta a linha do banco dela acha essa transferência como par. Valor, data e conta nunca
+   são digitados aqui: vêm da linha do banco.
+3. **Buscar lançamento.** Busca nos lançamentos da conta e nos "(Em branco)" por descrição, valor e data. Pode
+   ligar mais de um, desde que a soma dê o valor da linha do banco (um depósito que paga duas contas). Ligar um
+   "(Em branco)" grava a conta nele: é a pessoa que escolhe, na hora.
+
+**Sugestão** (o ícone do Conta Azul ao lado do campo): a Descrição vem do banco; a Categoria vem da última
+conciliação da mesma descrição do banco, na mesma empresa. Nada é gravado até Conciliar.
+
+**Arquivar** é o "ignorar" (tarifa já lançada de outro jeito, por exemplo): a linha sai das pendentes e vai para
+"Ver lançamentos arquivados", de onde volta. **Desvincular** desfaz a conciliação: a linha volta para pendente,
+o lançamento fica, e fica guardado quem e quando. O mesmo pelo "Desfazer conciliação" do extrato. **Editar** a
+linha do banco: o que dá para editar vem do print que falta.
+
+**Valor pendente de conciliação**: a soma, com sinal, das linhas do banco pendentes no mês. Calculado, nunca
+guardado.
+
+**No extrato** (Parte 2): o ícone de conciliada na linha e o filtro "Situação da conciliação" no Mais filtros.
+
+**Inter.** O boleto do Inter já cai sozinho na conta certa: na conciliação, ele é achado pela regra do jeito 1.
+Ler o extrato pela API do Inter (sem arquivo) fica para depois: precisa do escopo de extrato no aplicativo de cada
+empresa no Inter.
+
+**Fora.** Open Finance (a busca automática do Conta Azul, "Automatizar", "Automação ativa"): exige um provedor
+autorizado pelo Banco Central e contrato. "Configurar conciliação": entra quando houver print.
 
 ## Parte 8. Menu, identidade e vocabulário
 
@@ -325,7 +409,7 @@ merge. Os rascunhos estão em `sql/` nesta pasta, um arquivo por PR:
 | PR | Arquivo (rascunho) | O que entra |
 |---|---|---|
 | F3 | `sql/F3-transferencias.sql` | `transferencias_contas` (nova) |
-| F9 | `sql/F9-contas-financeiras.sql` | `contas_bancarias.tipo` TEXT (a confirmar pelos prints) |
+| F9 | `sql/F9-contas-financeiras.sql` | `contas_bancarias.tipo` e `contas_bancarias.modalidade` (TEXT com CHECK) |
 | F10 | `sql/F10-conciliacao.sql` | `extrato_importacoes`, `extrato_itens`, `conciliacoes` (novas) |
 | — | `sql/medir.sql` | Só leitura: o que existe hoje em cada empresa (pergunta 2) |
 
@@ -364,9 +448,10 @@ estar na master antes.
 | F6 | Parte 4.2: fluxo mensal por categoria, previsto e realizado | PR 2 do receber (plano) | Não |
 | F7 | Parte 4.3: análise por categorias | print | Não |
 | F8 | Parte 5: Visão de competência | PR 1 do receber, P1 do pagar | Não |
-| F9 | Parte 6: contas financeiras como no Conta Azul | prints | A ver |
-| F10 | Parte 7: importar OFX e tela de conciliação | F2, prints | Sim |
-| F11 | Parte 7: conciliação no extrato (ícone, filtro, desfazer) | F10 | Não |
+| F9 | Parte 6: lista, cadastro em passos e detalhe da conta (aba Movimentações) | F2 | Sim |
+| F10 | Parte 7: importar OFX, aba Conciliações pendentes, lançamento encontrado, novo lançamento e nova transferência, Arquivar | F3, F9 | Sim |
+| F11 | Parte 7: Buscar lançamento, sugestão de categoria, a barra de lote, Desvincular, e no extrato o ícone, o filtro e o desfazer | F10 | Não |
 | F12 | Parte 8: menu na ordem do Conta Azul | F2, F4, F8 | Não |
 
-F1 a F4 não dependem de nenhum print que falta.
+F1 a F4 não dependem de nenhum print que falta. F9 a F11 já têm o principal; os prints que faltam (perguntas) só
+acertam detalhes.

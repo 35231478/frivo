@@ -15,13 +15,17 @@ do Frivo só depois que o financeiro estiver 100% concluído.
 | 4 | **Conciliação: de onde vem o extrato do banco.** O Conta Azul busca sozinho em alguns bancos e aceita arquivo nos outros. Quais bancos a equipe concilia hoje, e de que jeito? | **Arquivo OFX primeiro**, que todo banco exporta. O Inter pela API, sem arquivo, depois (precisa ligar a permissão de extrato no aplicativo do Inter de cada empresa). A busca automática em vários bancos fica fora: exige contrato com um provedor autorizado pelo Banco Central | Proposta, Parte 7 |
 | 5 | **Menu e nome.** O Conta Azul usa uma lista só, na ordem: Outras contas, Visão de competência, Contas a pagar, Contas a receber, Extrato de movimentações, Fluxo de caixa. O Frivo usa grupos (Recebimentos, Pagamentos, Tesouraria). Seguimos a lista do Conta Azul? E a tela "Contas bancárias" passa a se chamar "Contas financeiras"? | **Sim nos dois.** A lista na ordem do Conta Azul, com o Painel financeiro em cima. O que só o Frivo tem fica logo depois, no mesmo lugar de hoje: Medições e Faturamento de contratos junto de Contas a receber; Despesas de campo e Pedidos de compra junto de Contas a pagar; Notas fiscais, Dados fiscais e Custo de pessoal no fim. Fornecedores vai para Cadastros. Entra por último, num PR só de menu | Proposta, Parte 8 e PR F12 |
 | 6 | **Quem vê.** Extrato, transferência, conciliação e Visão de competência mostram receitas e despesas juntas, com saldo. Quem pode ver e mexer? | **A permissão "Fluxo de caixa" de hoje**, que já é a de quem cadastra contas bancárias. Quem só tem Contas a receber continua vendo só a lista dele | Proposta, Partes 2, 3, 5 e 7 |
+| 7 | **Saldo na lista de contas.** A lista do Conta Azul não mostra saldo: ele aparece só dentro de cada conta ("Saldo atual"). A lista do Frivo mostra hoje o saldo de cada conta e o total. Tiramos? | **Fica a coluna "Saldo atual"** no fim da lista, com "(Em branco)" e "Saldo de todas as contas" embaixo. É o que o Frivo já tem, e o total bate com o fluxo e o extrato | Proposta, Parte 6 |
+| 8 | **Cartão de crédito.** No Conta Azul, o cartão tem uma tela só para faturas. A equipe usa? | **Agora o cartão entra só como tipo de conta**: a despesa paga no cartão sai dele, e a fatura paga vira transferência da conta corrente para o cartão. A tela de faturas vem depois, com os prints dela | Proposta, Parte 6 |
 
 ## Prints do Conta Azul que faltam
 
 Só para consulta, como os outros: não entram no repositório.
 
-1. **Os seis da próxima mensagem**: contas financeiras (lista, tipos de conta, cadastro, detalhe) e a tela de
-   conciliação lado a lado.
+1. **Contas financeiras**: o passo 3 do cadastro ("Defina a forma de cadastro") aberto; o passo 2 de Conta
+   Caixinha e de Cartão de crédito; "Ações da conta ▾" aberto; a aba Movimentações; "Configurar conciliação".
+   Na lista, uma conta aparece com o tipo "Dinheiro", que não está entre os oito do cadastro: um print do
+   cadastro dela diz se é a Conta Caixinha.
 2. **Extrato, Personalizar colunas**: a lista inteira das 14 colunas (ela rola).
 3. **Extrato, Mais filtros**: o meio da lista, entre "Previsão de pagamento/recebimento" e "Recorrência".
 4. **Extrato com uma transferência e uma conta em aberto** na lista: como aparecem, a situação e o saldo. E o ⓘ
@@ -32,6 +36,9 @@ Só para consulta, como os outros: não entram no repositório.
 8. **Análise por categorias** (Acessar relatório avançado ▾).
 9. **Fluxo mensal**: um grupo de categoria aberto e a tabela rolada até o fim (as últimas linhas).
 10. **Visão de competência**: Mais filtros aberto, Ações ▾ de uma linha e a janela de "Editar lançamento(s)".
+11. **Conciliação**: um par em que o Conta Azul já achou o lançamento sozinho; "Buscar lançamento" aberto;
+    "Editar" de uma linha do banco; "Ver lançamentos arquivados".
 
-F1 a F4 (saldo, extrato, transferência e fluxo diário) não dependem de nenhum deles. Cada um só é preciso no
+F1 a F4 (saldo, extrato, transferência e fluxo diário) não dependem de nenhum deles. F9 a F11 (contas e
+conciliação) já têm o principal; os itens 1 e 11 só acertam detalhes. Cada um só é preciso no
 PR da sua parte.

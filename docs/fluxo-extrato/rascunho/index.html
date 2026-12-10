@@ -9,7 +9,7 @@
   Fluxo:        #fluxo-diario | #fluxo-conta | #fluxo-mensal
   Extrato:      #extrato | #extrato-nova | #extrato-mais-filtros | #extrato-lote | #extrato-linha | #transferencia
   Competência:  #competencia
-  Contas:       #contas
+  Contas:       #contas | #conta-nova | #conta-nova-dados | #conta | #conta-movimentacoes
   Regra do rascunho igual à do produto: só os lançamentos e o saldo inicial das contas são dados; saldo do dia,
   saldo final, totais, previsto e realizado são calculados aqui embaixo a partir deles.
   Cores: os tokens de lib/ui/tokens.ts (docs/design-system.md).
@@ -138,8 +138,6 @@
   .mensal tr.cat td.cc { padding-left: 48px; color: var(--muted); }
   .mensal tr.cat td { color: var(--muted); }
   .mensal .zero { color: var(--subtle); }
-  .bloco-receb td.cc { box-shadow: inset 3px 0 0 var(--g-receb); }
-  .bloco-pag td.cc { box-shadow: inset 3px 0 0 var(--g-pag); }
   .chev { display: inline-block; width: 14px; color: var(--muted); }
 
   /* gaveta */
@@ -185,6 +183,75 @@
     .mensal-wrap { border-radius: 10px; }
   }
   .ic-ok { width: 11px; height: 11px; margin-left: 4px; vertical-align: -1px; }
+  .link { color: var(--acento); font-weight: 500; cursor: pointer; font-size: 13px; }
+
+  /* cadastro da conta */
+  .gaveta.larga { width: 560px; }
+  .passo { border: 1px solid var(--borda); border-radius: 12px; }
+  .passo header { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 14px 16px; border: 0; }
+  .passo header b { font-weight: 600; }
+  .passo .resumo-passo { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .passo-corpo { padding: 0 16px 16px; }
+  .bola { width: 22px; height: 22px; border-radius: 50%; background: var(--previsto-claro); color: var(--muted); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .bola.ok { background: var(--ok); color: #fff; } .bola svg { width: 12px; height: 12px; }
+  .passo.aberto .bola:not(.ok) { background: var(--acento); color: #fff; }
+  .tipos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tipo { display: flex; align-items: center; gap: 10px; border: 1px solid var(--campo); border-radius: 10px; padding: 11px 12px; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .tipo.on { border-color: var(--acento); background: var(--acento-claro); }
+  .radio { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--campo); background: #fff; display: inline-block; flex: none; position: relative; vertical-align: middle; }
+  .radio.on { border: 5px solid var(--acento); }
+  .radios { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; }
+  .radios > span { display: inline-flex; align-items: center; gap: 8px; }
+  .grade2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .fechar { font-size: 20px; color: var(--muted); cursor: pointer; }
+
+  /* detalhe da conta e conciliação */
+  .cab-conta { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 16px; font-size: 13px; color: var(--muted); }
+  .cab-conta .num div + div { margin-top: 4px; }
+  .cab-conta b { color: var(--ink); }
+  .saldos { display: flex; gap: 28px; text-align: right; }
+  .saldos small { display: block; font-size: 12px; }
+  .saldos b { font: 600 16px Archivo, Inter, sans-serif; font-variant-numeric: tabular-nums; }
+  .abas { display: flex; border-bottom: 1px solid var(--borda); margin: 4px 0 16px; }
+  .abas a { padding: 10px 18px; color: var(--muted); text-decoration: none; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .abas a.on { color: var(--acento); border-color: var(--acento); font-weight: 600; }
+  .aviso { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--atencao-claro); border: 1px solid #F0D9B5; color: var(--atencao); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; font-size: 13px; }
+  .barra-conc { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+  .barra-conc .dir { margin-left: auto; }
+  .barra-conc button[disabled] { color: var(--subtle); }
+  .titulos-conc { display: grid; grid-template-columns: 1fr 120px 1.25fr; padding: 14px 0 6px; font-size: 14px; }
+  .par { display: grid; grid-template-columns: 1fr 120px 1.25fr; align-items: stretch; padding: 10px 0; }
+  .lado-banco, .lado-frivo { border: 1px solid var(--borda); border-radius: 12px; background: #fff; display: flex; flex-direction: column; }
+  .lado-banco { padding: 12px 14px 0; }
+  .lado-banco .l1 { display: flex; align-items: center; gap: 10px; }
+  .lado-banco .valor { margin-left: auto; font: 700 16px Archivo, Inter, sans-serif; font-variant-numeric: tabular-nums; }
+  .lado-banco .l2 { margin-top: 10px; }
+  .rodape-mini { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--linha); padding: 10px 14px; margin: auto -14px 0; }
+  .lado-frivo .rodape-mini { margin: auto 0 0; }
+  .meio { display: flex; align-items: center; justify-content: center; }
+  .abas-mini { display: flex; align-items: center; gap: 0; padding: 12px 14px 0; font-size: 12px; font-weight: 600; }
+  .abas-mini span:not(.link) { border: 1px solid var(--campo); padding: 5px 10px; color: var(--muted); }
+  .abas-mini span:first-child { border-radius: 8px 0 0 8px; } .abas-mini span:nth-child(2):not(.link) { border-radius: 0 8px 8px 0; border-left: 0; }
+  .abas-mini .on { background: var(--acento); color: #fff !important; border-color: var(--acento) !important; border-radius: 8px !important; }
+  .achado .abas-mini .on { border-radius: 8px; }
+  .abas-mini .dir { margin-left: auto; }
+  .achado-corpo { margin: 12px 14px 14px; border: 1px solid var(--acento); background: var(--acento-claro); border-radius: 10px; padding: 10px 12px; }
+  .achado-corpo .l1 { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+  .achado-corpo .l2 { margin-top: 4px; font-weight: 500; }
+  .achado-corpo .l3 { margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .ic-sug { width: 13px; height: 13px; color: var(--acento); margin-left: auto; flex: none; }
+  .campo .ic-sug + .seta { margin-left: 8px; }
+  @media (max-width: 700px) {
+    .gaveta.larga { width: 100%; }
+    .tipos, .grade2 { grid-template-columns: 1fr; }
+    .grade2 > div { grid-column: auto !important; }
+    .saldos { text-align: left; }
+    .par { grid-template-columns: 1fr; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--linha); }
+    .meio { order: 3; } .meio .btn { width: 100%; justify-content: center; }
+    .abas a { flex: 1; text-align: center; padding: 10px 6px; }
+    .faixa.contagem { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .faixa.contagem div { padding: 10px 4px; }
+  }
 </style>
 </head>
 <body>
@@ -195,10 +262,20 @@
 // ───────── Dados fictícios: só lançamentos e saldo inicial ─────────
 const HOJE = 9; // 09/12/2026
 const CONTAS = [
-  { id: "inter", nome: "Inter PJ", banco: "Banco Inter (077)", agconta: "0001 / 3388120-4", padrao: true, saldoInicial: 38420.00, em: "30/11/2026" },
-  { id: "itau", nome: "Itaú movimento", banco: "Itaú Unibanco (341)", agconta: "0412 / 55871-2", saldoInicial: 12150.00, em: "30/11/2026" },
-  { id: "caixa", nome: "Caixa da loja", banco: "", agconta: "", saldoInicial: 1200.00, em: "30/11/2026" },
+  { id: "inter", nome: "Inter PJ", banco: "Banco Inter (077)", curto: "Inter", tipo: "Corrente", agconta: "0001 / 3388120-4", padrao: true, saldoInicial: 38420.00, em: "30/11/2026" },
+  { id: "itau", nome: "Itaú movimento", banco: "Itaú Unibanco (341)", curto: "Itaú", tipo: "Corrente", agconta: "0412 / 55871-2", saldoInicial: 12150.00, em: "30/11/2026" },
+  { id: "caixa", nome: "Caixa da loja", banco: "", curto: "", tipo: "Caixinha", agconta: "", saldoInicial: 1200.00, em: "30/11/2026" },
 ];
+// Linhas do extrato do banco (arquivo OFX importado). Só as que ainda não foram conciliadas: as conciliadas são
+// as de "conc: true" nos lançamentos. m: mês (11 = novembro). par: o lançamento que o Frivo sugere (Parte 7)
+const BANCO = [
+  { conta: "inter", m: 11, d: 28, v: -39.90, desc: "TARIFA MANUTENCAO CONTA", doc: "281126001" },
+  { conta: "inter", m: 12, d: 7, v: 1250, desc: "TED RECEBIDA COLEGIO NOVO HORIZONTE", doc: "071226014", par: { d: 5, desc: "Serviço avulso", quem: "Colégio Novo Horizonte", aberto: true } },
+  { conta: "inter", m: 12, d: 8, v: -6.50, desc: "TARIFA PIX ENVIADO", doc: "081226022", novo: { cat: "Tarifas bancárias" } },
+  { conta: "inter", m: 12, d: 9, v: 3280, desc: "PIX RECEBIDO HOTEL IPE REAL", doc: "091226003", par: { d: 9, desc: "Serviço avulso", quem: "Hotel Ipê Real" } },
+  { conta: "itau", m: 12, d: 9, v: -189.90, desc: "PAGTO BOLETO PROVEDOR EXEMPLO", doc: "091226871", par: { d: 9, desc: "Internet do escritório", quem: "Provedor Exemplo" } },
+];
+const IMPORTACAO = { inter: ["08/12/2026 às 18h20", "09/12/2026"], itau: ["09/12/2026 às 08h05", "09/12/2026"] };
 // tipo: R receita, P despesa, T transferência (de → para). aberto: ainda não pago/recebido
 const L = [
   { d: 1, t: "R", c: "inter", v: 4300, desc: "Contrato de manutenção", nm: "12/12", cat: "Contratos de manutenção", quem: "Hotel Ipê Real", org: "Contrato CT-40" },
@@ -435,9 +512,9 @@ function telaMensal() {
 }
 
 // Extrato: uma linha por movimento (a transferência, uma por conta)
-function linhasExtrato() {
-  const ms = movimentos(null).sort((a, b) => a.d - b.d || (a.aberto ? 1 : 0) - (b.aberto ? 1 : 0));
-  let saldo = saldoAbertura(null), somouVencidas = false;
+function linhasExtrato(filtro = null) {
+  const ms = movimentos(filtro).sort((a, b) => a.d - b.d || (a.aberto ? 1 : 0) - (b.aberto ? 1 : 0));
+  let saldo = saldoAbertura(filtro), somouVencidas = false;
   // A vencida em aberto fica na data dela, mas entra no saldo de hoje (pergunta 1), como no diário
   const vencidas = soma(ms.filter((m) => m.aberto && m.d < HOJE).map((m) => m.sinal * m.v));
   return ms.map((m) => {
@@ -559,21 +636,120 @@ function telaCompetencia() {
   </div>`;
 }
 
+const realizadoConta = (id) => soma(movimentos([id]).filter((m) => !m.aberto).map((m) => m.sinal * m.v));
+const saldoHojeConta = (id) => saldoAbertura([id]) + realizadoConta(id);
+const pendencias = (id) => BANCO.filter((b) => b.conta === id).length;
+function pillPendencias(c) {
+  if (!IMPORTACAO[c.id]) return "";
+  const n = pendencias(c.id);
+  return n ? `<span class="pill p-atencao">${n} ${n === 1 ? "pendência" : "pendências"}</span>` : `<span class="pill p-ok">Sem pendências</span>`;
+}
 function telaContas() {
-  const realizado = (id) => soma(movimentos([id]).filter((m) => !m.aberto).map((m) => m.sinal * m.v));
-  const saldoHoje = (id) => saldoAbertura([id]) + realizado(id);
-  const branco = realizado("branco");
-  const total = soma(CONTAS.map((c) => saldoHoje(c.id))) + branco;
-  const linhas = CONTAS.map((c) => `<tr><td>${c.nome} ${c.padrao ? '<span class="pill p-acento">Padrão</span>' : ""}</td><td>${c.banco || "Dinheiro"}</td><td class="d">${c.agconta}</td><td class="v">${fmt(saldoHoje(c.id))}</td></tr>`).join("")
-    + `<tr><td style="color:var(--muted)">(Em branco)</td><td style="color:var(--muted)">Movimentos sem conta</td><td></td><td class="v neg">${fmt(branco)}</td></tr>`
-    + `<tr><td colspan="3"><b>Saldo de todas as contas</b></td><td class="v"><b>${fmt(total)}</b></td></tr>`;
-  const cartoes = CONTAS.map((c) => `<div class="cartao"><div class="l1"><span>${c.banco || "Dinheiro"}</span>${c.padrao ? '<span class="pill p-acento">Padrão</span>' : ""}</div><div class="l2">${c.nome}</div><div class="l3"><span class="num">${c.agconta}</span><b>${fmt(saldoHoje(c.id))}</b></div></div>`).join("")
-    + `<div class="cartao"><div class="l2" style="color:var(--muted)">(Em branco)</div><div class="l3"><span class="num">Movimentos sem conta</span><b class="neg">${fmt(branco)}</b></div></div>`
+  const branco = realizadoConta("branco");
+  const total = soma(CONTAS.map((c) => saldoHojeConta(c.id))) + branco;
+  const importa = (c) => (c.tipo === "Caixinha" ? "" : `<span class="link">Importar</span>`);
+  const linhas = CONTAS.map((c) => `<tr class="clicavel" data-ir="conta"><td>${c.curto || '<span class="num">—</span>'}</td><td>${c.nome} ${c.padrao ? '<span class="pill p-acento">Padrão</span>' : ""}</td><td>${c.tipo}</td>
+      <td>${pillPendencias(c)}</td><td>${importa(c)}</td><td class="v">${fmt(saldoHojeConta(c.id))}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="btn peq">Editar</button> <button class="btn peq">Excluir</button></td></tr>`).join("")
+    + `<tr><td></td><td style="color:var(--muted)">(Em branco)</td><td></td><td></td><td></td><td class="v neg">${fmt(branco)}</td><td></td></tr>`
+    + `<tr><td></td><td colspan="4"><b>Saldo de todas as contas</b></td><td class="v"><b>${fmt(total)}</b></td><td></td></tr>`;
+  const cartoes = CONTAS.map((c) => `<div class="cartao" data-ir="conta"><div class="l1"><span>${[c.curto, c.tipo].filter(Boolean).join(" · ")}</span>${pillPendencias(c)}</div><div class="l2">${c.nome} ${c.padrao ? '<span class="pill p-acento">Padrão</span>' : ""}</div><div class="l3"><span>${importa(c)}</span><b>${fmt(saldoHojeConta(c.id))}</b></div></div>`).join("")
+    + `<div class="cartao"><div class="l2" style="color:var(--muted)">(Em branco)</div><div class="l3"><span></span><b class="neg">${fmt(branco)}</b></div></div>`
     + `<div class="cartao"><div class="l3" style="margin:0"><b>Saldo de todas as contas</b><b>${fmt(total)}</b></div></div>`;
   return `
-  <div class="topo"><h1>Contas financeiras</h1><div class="botoes"><button class="btn prim">Nova conta</button></div></div>
-  <div class="card tabela-card"><div class="so-mesa"><table><thead><tr><th>Conta</th><th>Banco</th><th>Agência / conta</th><th class="v">Saldo de hoje (R$)</th></tr></thead><tbody>${linhas}</tbody></table></div>
+  <div class="topo"><h1>Contas financeiras</h1><div class="botoes"><button class="btn prim" data-ir="conta-nova">Nova conta financeira</button></div></div>
+  <div class="card tabela-card">
+    <div style="padding:16px 16px 12px;max-width:380px"><label class="rot">Pesquise pelo nome da conta</label><div class="campo vazio">Nome da conta</div></div>
+    <div class="so-mesa"><table><thead><tr><th>Banco ↕</th><th>Nome da conta ↕</th><th>Tipo de conta</th><th>Conciliações ↕</th><th>Extrato bancário</th><th class="v">Saldo atual (R$)</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>
     <div class="cartoes" style="padding:10px">${cartoes}</div></div>`;
+}
+
+const TIPOS = [["Conta corrente", "Conta Caixinha", "Cartão de crédito"], ["Investimento", "Conta poupança", "Conta recebimento", "Aplicação automática", "Outras contas"]];
+const passo = (n, titulo, feito, aberto, corpo) => `<section class="passo ${aberto ? "aberto" : ""}"><header><span class="bola ${feito ? "ok" : ""}">${feito ? '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5l2.2 2.2 4.8-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : n}</span><b>${titulo} <span class="req">*</span></b>${feito ? '<span class="link" style="margin-left:8px">Editar</span>' : ""}${feito ? `<span class="resumo-passo">Conta corrente</span>` : ""}</header>${aberto ? `<div class="passo-corpo">${corpo}</div>` : ""}</section>`;
+function gavetaContaNova(dados) {
+  const op = (t) => `<label class="tipo ${t === "Conta corrente" ? "on" : ""}"><span class="radio ${t === "Conta corrente" ? "on" : ""}"></span>${t}</label>`;
+  const tipos = `<div class="tipos">${TIPOS[0].map(op).join("")}</div><div class="rot" style="margin:14px 0 8px">Outras opções</div><div class="tipos">${TIPOS[1].map(op).join("")}</div>
+    <button class="btn prim" style="margin-top:16px">Continuar</button>`;
+  const campos = `<div class="grade2">
+      <div style="grid-column:1/-1"><label class="rot">Banco <span class="req">*</span></label><div class="campo vazio">Escolha o banco <span class="seta">▾</span></div></div>
+      <div><label class="rot">Agência (sem dígito) <span class="req">*</span></label><div class="campo"></div></div>
+      <div><label class="rot">Conta (com dígito) <span class="req">*</span></label><div class="campo"></div></div>
+      <div style="grid-column:1/-1"><label class="rot">Nome da conta <span class="req">*</span></label><div class="campo"></div></div>
+      <div style="grid-column:1/-1"><label class="rot">Modalidade da conta <span class="req">*</span></label><div class="radios"><span><span class="radio on"></span>Conta empresarial (PJ)</span><span><span class="radio"></span>Conta pessoal (PF)</span></div></div>
+      <div style="grid-column:1/-1" class="radios"><span><span class="cx"></span>Use esta conta como padrão ao criar receitas e despesas</span></div>
+    </div><button class="btn prim" style="margin-top:16px">Continuar</button>`;
+  return `<div class="veu" data-volta="contas"></div><aside class="gaveta larga"><header><h2>Cadastrar conta financeira</h2><span class="fechar" data-volta="contas">×</span></header>
+    <div class="corpo">
+      ${passo(1, "Escolha o tipo de conta", dados, !dados, tipos)}
+      ${passo(2, "Preencha os dados", false, dados, campos)}
+      ${passo(3, "Defina a forma de cadastro", false, false, "")}
+    </div>
+    <footer><button class="btn" data-volta="contas">Cancelar</button><button class="btn prim" disabled style="opacity:.45">Salvar</button></footer></aside>`;
+}
+
+const SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const diaSemana = (m, d) => SEMANA[new Date(2026, m - 1, d).getDay()];
+const raio = `<svg class="ic-sug" viewBox="0 0 12 12" aria-label="Sugerido"><path d="M7 1L2.5 7H6l-1 4 4.5-6H6z" fill="currentColor"/></svg>`;
+function ladoFrivo(b) {
+  const abas = `<div class="abas-mini"><span class="on">Novo lançamento</span><span>Nova transferência</span><span class="link dir">Buscar lançamento</span></div>`;
+  if (b.par) {
+    const p = b.par, rotulo = p.aberto ? (b.v > 0 ? "A receber" : "A pagar") : (b.v > 0 ? "Recebido" : "Pago");
+    return `<div class="lado-frivo achado"><div class="abas-mini"><span class="on">Lançamento encontrado</span><span class="link dir">Buscar outro</span></div>
+      <div class="achado-corpo"><div class="l1"><span class="d">${dia(p.d)}</span><span class="pill ${p.aberto ? "p-atrasado" : "p-ok"}">${p.aberto ? "Vencido" : rotulo}</span></div>
+      <div class="l2">${p.desc}</div><div class="baixo">${p.quem} · ${nomeConta(b.conta)}</div>
+      <div class="l3"><b class="${b.v < 0 ? "neg" : ""}">${fmt(b.v)}</b></div>
+      ${p.aberto ? `<div class="ajuda">Ao conciliar: ${b.v > 0 ? "recebido" : "pago"} em ${dia(b.d)}</div>` : ""}</div></div>`;
+  }
+  return `<div class="lado-frivo">${abas}<div class="grade2" style="padding:14px">
+      <div><label class="rot">Descrição <span class="req">*</span></label><div class="campo">${b.desc.charAt(0) + b.desc.slice(1).toLowerCase()} ${raio}</div></div>
+      <div><label class="rot">Categoria <span class="req">*</span></label><div class="campo">${b.novo.cat} ${raio}<span class="seta">▾</span></div></div>
+      <div><label class="rot">${b.v > 0 ? "Cliente" : "Fornecedor"}</label><div class="campo"><span class="seta">▾</span></div></div>
+      <div><label class="rot">Centro de custo</label><div class="campo"><span class="seta">▾</span></div></div></div>
+    <div class="rodape-mini"><span class="link">Repetir lançamento</span><button class="btn peq">Completar informações</button></div></div>`;
+}
+function telaConta(aba) {
+  const c = CONTAS[0], itens = BANCO.filter((b) => b.conta === c.id && b.m === 12), antes = BANCO.filter((b) => b.conta === c.id && b.m < 12).length;
+  const pendente = soma(itens.map((b) => b.v));
+  const cab = `
+  <div class="topo"><h1>Contas financeiras <span class="num" style="font-weight:500">/ ${c.nome}</span></h1></div>
+  <div class="card">
+    <div class="filtros" style="justify-content:space-between">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end"><div style="min-width:220px"><label class="rot">Conta</label><div class="campo">${c.nome} <span class="seta">▾</span></div></div>
+        <button class="btn" style="height:40px">Ações da conta <span class="seta">▾</span></button><button class="btn" style="height:40px">Análise por categorias</button></div>
+      ${periodo("Mês", "Dezembro de 2026")}
+    </div>
+    <div class="cab-conta"><div class="num"><div>Última importação: <b>${IMPORTACAO[c.id][0]}</b></div><div>Último lançamento importado: <b>${IMPORTACAO[c.id][1]}</b></div></div>
+      <div class="saldos"><div><small>Saldo atual no Frivo</small><b>R$ ${fmt(saldoHojeConta(c.id))}</b></div><div><small>Valor pendente de conciliação</small><b>R$ ${fmt(pendente)}</b></div></div></div>
+  </div>
+  <div class="abas"><a href="#conta" class="${aba === "c" ? "on" : ""}">Conciliações pendentes</a><a href="#conta-movimentacoes" class="${aba === "m" ? "on" : ""}">Movimentações</a></div>`;
+  if (aba === "m") {
+    const ls = linhasExtrato([c.id]);
+    const linhas = ls.map((m) => `<tr><td style="width:36px"><span class="cx"></span></td><td class="d">${dia(m.d)}</td><td>${resumo(m)}</td><td>${situacao(m)}</td>
+      <td class="v ${m.sinal < 0 ? "neg" : ""}">${m.sinal < 0 ? "-" : ""}${fmt(m.v)}</td><td class="v" style="${m.aberto ? "color:var(--subtle)" : ""}">${m.saldo == null ? "" : fmt(m.saldo)}</td>
+      <td class="icones">${m.conc ? '<span title="Conciliada">⇄</span>' : ""}</td><td><button class="btn peq">Ações <span class="seta">▾</span></button></td></tr>`).join("");
+    const cartoes = ls.map((m) => `<div class="cartao"><div class="l1"><span>${dia(m.d)}</span>${situacao(m)}</div><div class="l2">${resumo(m)}</div>
+      <div class="l3"><b class="${m.sinal < 0 ? "neg" : ""}">${m.sinal < 0 ? "-" : ""}${fmt(m.v)}</b><span class="num">${m.saldo == null ? "" : "Saldo " + fmt(m.saldo)}</span></div></div>`).join("");
+    return cab + `<div class="card tabela-card"><div class="selecao">0 registro(s) selecionado(s) <button class="btn peq">Ações em lote <span class="seta">▾</span></button></div>
+      <div class="so-mesa"><table><thead><tr><th><span class="cx"></span></th><th>Data ↕</th><th>Resumo do lançamento</th><th>Situação</th><th class="v">Valor (R$)</th><th class="v">Saldo (R$)</th><th></th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>
+      <div class="cartoes" style="padding:10px">${cartoes}</div></div>`;
+  }
+  const r = itens.filter((b) => b.v > 0).length, pg = itens.length - r;
+  const pares = itens.map((b) => `<div class="par">
+      <div class="lado-banco"><div class="l1"><span class="cx"></span><b class="d">${dia(b.d)}</b><span class="num">${diaSemana(b.m, b.d)}</span><b class="valor ${b.v < 0 ? "neg" : "v-ok"}">${fmt(b.v)}</b></div>
+        <div class="l2">${b.desc}</div><div class="baixo">Documento ${b.doc}</div>
+        <div class="rodape-mini"><span class="etq">Arquivo OFX</span><button class="btn peq">Arquivar</button></div></div>
+      <div class="meio"><button class="btn prim">Conciliar</button></div>
+      ${ladoFrivo(b)}</div>`).join("");
+  return cab + `
+  ${antes ? `<div class="aviso"><div>Existe <b>${antes} lançamento do banco</b> não conciliado em novembro de 2026.</div><button class="btn peq">Ver conciliações pendentes</button></div>` : ""}
+  <div class="card">
+    <div class="filtros" style="justify-content:space-between"><div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap"><div style="min-width:280px"><label class="rot">Pesquise o lançamento do banco</label><div class="campo vazio">Descrição ou valor</div></div><span class="limpar" style="margin:0 0 10px">Limpar filtros</span></div>
+      <button class="btn">Ver lançamentos arquivados</button></div>
+    <div class="faixa tres contagem"><div class="sel"><small>Todos</small><b class="v-acento">${itens.length}</b></div><div><small>Recebimentos</small><b class="v-ok">${r}</b></div><div><small>Pagamentos</small><b class="v-atrasado">${pg}</b></div></div>
+    <div class="barra-conc"><button class="btn peq">Selecionar lançamentos <span class="seta">▾</span></button>${["Conciliar", "Editar", "Desvincular", "Arquivar"].map((x) => `<button class="btn peq" disabled>${x}</button>`).join("")}<button class="btn peq dir">Ordenar <span class="seta">▾</span></button></div>
+    <div class="titulos-conc so-mesa"><b>Lançamentos do banco</b><span></span><b>Lançamentos do Frivo</b></div>
+    ${pares}
+  </div>`;
 }
 
 // ───────── Roteiro ─────────
@@ -585,12 +761,14 @@ function render() {
   if (h in extrato) pag.innerHTML = telaExtrato(extrato[h]);
   else if (h === "fluxo-mensal") pag.innerHTML = telaMensal();
   else if (h === "competencia") pag.innerHTML = telaCompetencia();
-  else if (h === "contas") pag.innerHTML = telaContas();
+  else if (h === "contas" || h === "conta-nova" || h === "conta-nova-dados") pag.innerHTML = telaContas();
+  else if (h === "conta" || h === "conta-movimentacoes") pag.innerHTML = telaConta(h === "conta" ? "c" : "m");
   else pag.innerHTML = telaDiario(h === "fluxo-conta");
   const abrir = { "extrato-nova": "menu-nova", "extrato-mais-filtros": "menu-filtros", "extrato-lote": "menu-lote", "extrato-linha": "menu-linha-2" }[h];
   if (abrir) document.getElementById(abrir).classList.add("aberto");
   if (h === "transferencia") cam.innerHTML = gavetaTransferencia();
-  document.title = `${pag.querySelector("h1").textContent} (rascunho)`;
+  if (h === "conta-nova" || h === "conta-nova-dados") cam.innerHTML = gavetaContaNova(h === "conta-nova-dados");
+  document.title = `${pag.querySelector("h1").textContent.replace(/\s+/g, " ")} (rascunho)`;
 }
 document.addEventListener("click", (e) => {
   const m = e.target.closest("[data-menu]"), ir = e.target.closest("[data-ir]"), sel = e.target.closest("[data-abre]");
@@ -598,6 +776,8 @@ document.addEventListener("click", (e) => {
   if (sel) { document.getElementById("seletor").classList.toggle("aberto"); return; }
   if (m) { const alvo = document.getElementById(m.dataset.menu); const ja = alvo.classList.contains("aberto"); document.querySelectorAll(".menu.aberto").forEach((x) => x.classList.remove("aberto")); if (!ja) alvo.classList.add("aberto"); return; }
   if (!e.target.closest(".menu, .seletor")) document.querySelectorAll(".menu.aberto, .seletor.aberto").forEach((x) => x.classList.remove("aberto"));
+  const volta = e.target.closest("[data-volta]");
+  if (volta) { location.hash = volta.dataset.volta; return; }
   if (e.target.closest(".veu") || e.target.textContent === "×" || e.target.textContent === "Cancelar") location.hash = "extrato";
 });
 addEventListener("hashchange", render);

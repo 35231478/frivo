@@ -12,7 +12,7 @@ a Transferência entre contas, as Contas financeiras e a Conciliação bancária
 |---|---|
 | `diagnostico.md` | O Frivo de hoje contra o Conta Azul, tela por tela e campo por campo: menu, fluxo diário e mensal, extrato, contas financeiras, competência, transferência, cálculo de saldo e padrão visual |
 | `proposta.md` | Oito partes em ordem (saldo de verdade primeiro), o mapa do banco, o checklist de multiempresa e a ordem dos PRs da fase 2 |
-| `perguntas.md` | Seis perguntas para o Edione, cada uma com a sugestão |
+| `perguntas.md` | Oito perguntas para o Edione, cada uma com a sugestão, e os prints do Conta Azul que ainda ajudariam |
 | `rascunho/index.html` | Rascunho navegável (dados fictícios). `rascunho/prints.mjs` gera os prints |
 | `prints/` | `antes-*`: o Frivo de hoje, na empresa de demonstração. `rascunho-*`: o rascunho |
 | `sql/medir.sql` | Consultas só de leitura para medir o tamanho dos casos antes da fase 2 |
@@ -22,8 +22,8 @@ a Transferência entre contas, as Contas financeiras e a Conciliação bancária
 reais de outra empresa e a tela é de outro produto. Os documentos descrevem com palavras próprias o que o
 Conta Azul faz, sem nomes de clientes nem valores.
 
-**Em aberto.** As Partes 6 (Contas financeiras) e 7 (Conciliação) ficam completas com os próximos prints
-(lista de contas, tipos de conta, cadastro, detalhe da conta e conciliação lado a lado).
+**Em aberto.** As perguntas de `perguntas.md`. Os prints do Conta Azul que ainda faltam só acertam detalhes de
+cada parte; nenhum segura o começo da fase 2.
 
 Liga com: Contas a receber (PR #654) e Contas a pagar (PR #661), principalmente a conta bancária no
 pagamento (P0 do contas a pagar), conta bancária padrão (#636), categorias e centros de custo e

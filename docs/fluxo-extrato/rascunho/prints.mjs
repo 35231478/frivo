@@ -18,9 +18,9 @@ async function playwright() {
   return createRequire(path.join(execSync("npm root -g", { encoding: "utf8" }).trim(), "_"))("playwright");
 }
 
-const ESTADOS = ["fluxo-diario", "fluxo-conta", "fluxo-mensal", "extrato", "extrato-nova", "extrato-mais-filtros", "extrato-lote", "extrato-linha", "transferencia", "competencia", "contas"];
+const ESTADOS = ["fluxo-diario", "fluxo-conta", "fluxo-mensal", "extrato", "extrato-nova", "extrato-mais-filtros", "extrato-lote", "extrato-linha", "transferencia", "competencia", "contas", "conta-nova", "conta-nova-dados", "conta", "conta-movimentacoes"];
 // Menus e gavetas abertos: só a janela, onde aparecem. O resto: página inteira
-const NA_JANELA = ["fluxo-conta", "extrato-nova", "extrato-mais-filtros", "extrato-lote", "extrato-linha", "transferencia"];
+const NA_JANELA = ["fluxo-conta", "extrato-nova", "extrato-mais-filtros", "extrato-lote", "extrato-linha", "transferencia", "conta-nova", "conta-nova-dados"];
 const { chromium } = await playwright();
 const nav = await chromium.launch();
 for (const [tam, opts] of [
