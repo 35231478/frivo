@@ -2,15 +2,14 @@
  * Contas bancárias no servidor: o saldo de cada conta, a situação do boleto (a integração ligada à conta), a conta
  * padrão e o movimento que trava a exclusão. Tudo da empresa de quem chama.
  *
- * Saldo de hoje = saldo inicial (na data informada) + o que entrou na conta desde então (recebimentos não estornados,
- * com juros e multa e menos o desconto: o que o banco de fato recebeu) − o que saiu dela (pagamentos de contas a pagar
- * não estornados, com os juros e a multa que já vêm no valor). Pagamento sem conta (os anteriores à conta de
- * pagamento) não sai de nenhuma, e a tela avisa.
+ * Saldo de hoje: a regra única de lib/financeiro/movimentos (saldo inicial na data informada mais o que entrou e saiu
+ * da conta desde então), pela mesma busca do Realizado do fluxo (lib/financeiro/movimentos-server).
  */
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { situacaoDoCertificadoPem } from "@/lib/financeiro/certificado-banco";
 import type { TomStatus } from "@/components/ui/status-pill";
+import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
 
 export interface SituacaoBoletoConta { tom: TomStatus; texto: string; codigo: "LIGADA" | "VENCENDO" | "VENCIDO" | "ERRO" | "DESLIGADA"; causa?: string }
 
@@ -31,54 +30,20 @@ export function situacaoBoletoDaIntegracao(
   return { codigo: "LIGADA", tom: "ok", texto: "Ligada" };
 }
 
-type ContaSaldo = { id: string; saldoInicial: unknown; saldoInicialEm: Date | null };
-const num = (v: unknown) => (v == null ? 0 : Number(v));
-const centavos = (v: number) => Math.round(v * 100) / 100;
-
-/** O que entrou em cada conta (desde a data do saldo inicial, quando há) */
-async function recebidoPorConta(empresaId: string, contas: ContaSaldo[]): Promise<Map<string, number>> {
-  if (!contas.length) return new Map();
-  const grupos = await prisma.contaReceberRecebimento.groupBy({
-    by: ["contaBancariaId"],
-    where: {
-      empresaId, estornadoEm: null,
-      OR: contas.map((c) => ({ contaBancariaId: c.id, ...(c.saldoInicialEm && { data: { gte: c.saldoInicialEm } }) })),
-    },
-    _sum: { valor: true, jurosMulta: true, desconto: true },
-  });
-  return new Map(grupos.map((g) => [g.contaBancariaId!, centavos(num(g._sum.valor) + num(g._sum.jurosMulta) - num(g._sum.desconto))]));
-}
-
-/** O que saiu de cada conta (desde a data do saldo inicial, quando há): pagamentos de contas a pagar não estornados */
-async function pagoPorConta(empresaId: string, contas: ContaSaldo[]): Promise<Map<string, number>> {
-  if (!contas.length) return new Map();
-  const grupos = await prisma.pagamentoContaPagar.groupBy({
-    by: ["contaBancariaId"],
-    where: {
-      contaPagar: { empresaId }, estornadoEm: null,
-      OR: contas.map((c) => ({ contaBancariaId: c.id, ...(c.saldoInicialEm && { dataPagamento: { gte: c.saldoInicialEm } }) })),
-    },
-    _sum: { valor: true },
-  });
-  return new Map(grupos.map((g) => [g.contaBancariaId!, centavos(num(g._sum.valor))]));
-}
-
 export interface DadosDaConta {
+  /** Saldo de hoje (lib/financeiro/movimentos) */
   saldo: number;
-  recebido: number;
-  pago: number;
   /** Cobranças, recebimentos, despesas e pagamentos que usam a conta: com movimento, a conta não é excluída (inativa) */
   movimentos: number;
   boleto: SituacaoBoletoConta | null;
 }
 
 /** Saldo, movimento e situação do boleto de cada conta (as linhas da lista e a gaveta) */
-export async function dadosDasContas(empresaId: string, contas: ContaSaldo[]): Promise<Map<string, DadosDaConta>> {
+export async function dadosDasContas(empresaId: string, contas: { id: string }[]): Promise<Map<string, DadosDaConta>> {
   const ids = contas.map((c) => c.id);
   if (!ids.length) return new Map();
-  const [recebido, pago, cobrancas, recebimentos, despesas, pagamentos, integracoes] = await Promise.all([
-    recebidoPorConta(empresaId, contas),
-    pagoPorConta(empresaId, contas),
+  const [saldos, cobrancas, recebimentos, despesas, pagamentos, integracoes] = await Promise.all([
+    saldosDaEmpresa(empresaId),
     prisma.contaReceber.groupBy({ by: ["contaBancariaId"], where: { empresaId, contaBancariaId: { in: ids } }, _count: { _all: true } }),
     prisma.contaReceberRecebimento.groupBy({ by: ["contaBancariaId"], where: { empresaId, contaBancariaId: { in: ids } }, _count: { _all: true } }),
     prisma.contaPagar.groupBy({ by: ["contaBancariaId"], where: { empresaId, contaBancariaId: { in: ids } }, _count: { _all: true } }),
@@ -88,24 +53,11 @@ export async function dadosDasContas(empresaId: string, contas: ContaSaldo[]): P
   const contar = (gs: { contaBancariaId: string | null; _count: { _all: number } }[]) => new Map(gs.map((g) => [g.contaBancariaId!, g._count._all]));
   const usos = [contar(cobrancas), contar(recebimentos), contar(despesas), contar(pagamentos)];
   const integ = new Map(integracoes.map((i) => [i.contaBancariaId!, i]));
-  return new Map(contas.map((c) => {
-    const r = recebido.get(c.id) ?? 0;
-    const p = pago.get(c.id) ?? 0;
-    return [c.id, {
-      saldo: centavos(num(c.saldoInicial) + r - p),
-      recebido: r,
-      pago: p,
-      movimentos: usos.reduce((s, m) => s + (m.get(c.id) ?? 0), 0),
-      boleto: situacaoBoletoDaIntegracao(integ.get(c.id) ?? null),
-    }];
-  }));
-}
-
-/** O saldo somado das contas ativas (o rodapé da lista) */
-export async function saldoDasContasAtivas(empresaId: string): Promise<number> {
-  const contas = await prisma.contaBancaria.findMany({ where: { empresaId, ativo: true }, select: { id: true, saldoInicial: true, saldoInicialEm: true } });
-  const [recebido, pago] = await Promise.all([recebidoPorConta(empresaId, contas), pagoPorConta(empresaId, contas)]);
-  return centavos(contas.reduce((s, c) => s + num(c.saldoInicial) + (recebido.get(c.id) ?? 0) - (pago.get(c.id) ?? 0), 0));
+  return new Map(contas.map((c) => [c.id, {
+    saldo: saldos.porConta.get(c.id) ?? 0,
+    movimentos: usos.reduce((s, m) => s + (m.get(c.id) ?? 0), 0),
+    boleto: situacaoBoletoDaIntegracao(integ.get(c.id) ?? null),
+  }]));
 }
 
 /** A conta que vem marcada nas cobranças e nas despesas novas (ativa); null = nenhuma escolhida */

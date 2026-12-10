@@ -12,8 +12,9 @@
 -- cujo nome (ou o nome do banco) é igual ao texto do pagamento, sem diferença de maiúsculas e espaços nas pontas. Só
 -- quando UMA conta casa; duas ou nenhuma, fica vazio. Pagamentos estornados também são ligados (o estorno não entra
 -- no saldo de qualquer jeito).
--- Efeito no saldo das contas bancárias: os pagamentos ligados passam a sair do saldo, a partir da data do saldo
--- inicial da conta (o que é anterior a ela não conta). Não muda o texto, o valor nem a conta a pagar.
+-- Efeito no saldo das contas bancárias: os pagamentos ligados saem do "(Em branco)" e passam a sair do saldo da
+-- conta, a partir da data do saldo inicial dela (o que é anterior a ela não conta). Não muda o texto, o valor nem a
+-- conta a pagar. Só roda com OK do Edione.
 
 BEGIN;
 

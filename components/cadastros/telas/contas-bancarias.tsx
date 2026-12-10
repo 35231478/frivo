@@ -15,7 +15,10 @@ import { formatarMoeda } from "@/lib/utils";
  * Contas bancárias no padrão: criar/editar/inativar/reativar, nome único na empresa, banco da lista do Banco Central,
  * saldo, conta padrão e a situação do boleto. Excluir (só sem movimento) fica na gaveta.
  */
-export function ContasBancariasTela({ saldoAtivas }: { saldoAtivas: number }) {
+/** Saldos de hoje (lib/financeiro/movimentos-server): as contas ativas, os movimentos sem conta e os dois juntos */
+export interface SaldosDaTela { ativas: number; emBranco: number; total: number }
+
+export function ContasBancariasTela({ saldos }: { saldos: SaldosDaTela }) {
   const router = useRouter();
   const { pode } = usePermissoes();
   const podeEditar = pode("financeiro", "fluxoCaixa") || pode("configuracoes", "gerenciar");
@@ -45,9 +48,13 @@ export function ContasBancariasTela({ saldoAtivas }: { saldoAtivas: number }) {
       aviso={(recarregar) => {
         recarregarRef.current = recarregar;
         return (
-          <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm" data-saldo-ativas>
-            <span className="text-ink-muted">Saldo das contas ativas <span className="font-semibold text-ink tabular-nums">{formatarMoeda(saldoAtivas)}</span></span>
-            <span className="text-xs text-ink-muted">Pagamentos sem conta informada não saem do saldo.</span>
+          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm text-ink-muted" data-saldo-ativas>
+            <span>Saldo das contas ativas <span className="font-semibold text-ink tabular-nums">{formatarMoeda(saldos.ativas)}</span></span>
+            {/* Movimentos sem conta, como no Conta Azul: aparecem enquanto houver (docs/fluxo-extrato, pergunta 2) */}
+            {saldos.emBranco !== 0 && <>
+              <span title="Recebimentos e pagamentos sem conta" data-saldo-em-branco>(Em branco) <span className="font-semibold text-ink tabular-nums">{formatarMoeda(saldos.emBranco)}</span></span>
+              <span data-saldo-total>Total <span className="font-semibold text-ink tabular-nums">{formatarMoeda(saldos.total)}</span></span>
+            </>}
           </div>
         );
       }}

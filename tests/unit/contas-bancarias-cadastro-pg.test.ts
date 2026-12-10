@@ -3,7 +3,8 @@
  *  - banco escolhido na lista (o nome sai da lista pelo código; código fora da lista = erro no campo); conta antiga
  *    com o banco digitado continua aceita;
  *  - uma conta padrão por empresa (marcar uma desmarca as outras da MESMA empresa); inativa não vira padrão;
- *  - saldo = saldo inicial + recebimentos desde a data (com juros e multa, menos desconto; estorno fora);
+ *  - saldo = saldo inicial + recebimentos desde a data (com juros e multa, menos desconto; estorno fora), pela regra
+ *    única de lib/financeiro/movimentos (o resto do saldo: fluxo-extrato-f1-saldo-pg);
  *  - excluir: bloqueado com movimento ou com boleto ligado; sem nada, apaga; outra empresa = 404;
  *  - "Emite boleto": só "Configurações › Gerenciar", só Banco Inter, uma conta por empresa; liga cria a integração
  *    desligada; inativar a conta com boleto ligado é bloqueado; a baixa do boleto usa a conta ligada;
@@ -120,10 +121,11 @@ describe.skipIf(!URL_PG)("Contas bancárias — cadastro (PostgreSQL real)", () 
     await rec({ valor: 777, data: new Date("2026-11-12T00:00:00Z"), estornadoEm: new Date() });
 
     const linha = (await listar()).find((i) => i.id === a.id);
-    expect([linha.saldo, linha.recebido, linha.movimentos, linha.boleto]).toEqual([1905, 904.5, 5, null]);
-    const { saldoDasContasAtivas } = await import("@/lib/financeiro/contas-bancarias-server");
-    expect(await saldoDasContasAtivas("e1")).toBe(1905);
-    expect(await saldoDasContasAtivas("e2")).toBe(0);
+    expect([linha.saldo, linha.movimentos, linha.boleto]).toEqual([1905, 5, null]);
+    const { saldosDaEmpresa } = await import("@/lib/financeiro/movimentos-server");
+    const s = await saldosDaEmpresa("e1");
+    expect([s.ativas, s.emBranco, s.total]).toEqual([1905, 0, 1905]);
+    expect((await saldosDaEmpresa("e2")).ativas).toBe(0);
   });
 
   it("excluir: com movimento é bloqueado (inativar); sem nada apaga; de outra empresa = 404; sem permissão = 403", async () => {

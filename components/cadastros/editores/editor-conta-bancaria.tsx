@@ -150,7 +150,7 @@ export function EditorContaBancaria({ item, aberto, onFechar, onSalvo, aoMudarFo
         </FormGrid>
         {item && typeof item.saldo === "number" && (
           <p className="text-sm text-ink-muted" data-saldo-hoje>
-            Saldo hoje: <span className="font-semibold text-ink tabular-nums">{formatarMoeda(item.saldo)}</span> (saldo inicial mais o que entrou)
+            Saldo hoje <span className="font-semibold text-ink tabular-nums">{formatarMoeda(item.saldo)}</span>
           </p>
         )}
 

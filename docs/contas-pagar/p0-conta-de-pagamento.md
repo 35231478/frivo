@@ -12,7 +12,7 @@ só de onde vem o padrão (`lib/financeiro/conta-padrao.ts`).
 | Registrar pagamento | "Banco utilizado" em texto | **Conta de pagamento**, já com a conta da despesa (nas antigas, a padrão) |
 | Definir como pago (lote) | "Banco / conta" em texto | **Conta de pagamento**. Vazio = "A de cada conta" |
 | Detalhe da conta | — | Linha **Conta de pagamento** em "Dados da conta" |
-| Contas bancárias | "Os pagamentos ainda não saem do saldo" | O saldo desconta os pagamentos com conta (desde a data do saldo inicial; estorno fora). Despesas e pagamentos contam como movimento: a conta com eles não se exclui, se inativa |
+| Contas bancárias | Todo pagamento no "(Em branco)" (regra única do F1, `lib/financeiro/movimentos`) | O pagamento com conta sai do saldo dela; os de antes do P0 seguem no "(Em branco)". Despesas e pagamentos contam como movimento: a conta com eles não se exclui, se inativa |
 
 As contas que o Frivo cria sozinho nascem com a conta padrão: nota de compra, reembolso de despesa de campo,
 documento de veículo, fechamento de comissão e repetição. A repetição guarda a conta na regra e as ocorrências
@@ -35,8 +35,8 @@ Nenhuma linha muda. As contas e os pagamentos de hoje ficam sem conta e o texto 
 **Opcional, para o Edione decidir:** `prisma/sql/2027-05-16_contas_pagar_conta_bancaria_preencher.sql` liga os
 pagamentos antigos à conta bancária pelo texto de "Banco utilizado", só quando uma conta da mesma empresa tem
 aquele nome (ou o nome do banco). O arquivo traz duas conferências só de leitura para rodar antes: quantos ligam
-e quais textos ficam sem conta. Efeito: esses pagamentos passam a sair do saldo, a partir da data do saldo inicial
-de cada conta. Sem rodar, eles só ficam sem conta.
+e quais textos ficam sem conta. Efeito: esses pagamentos saem do "(Em branco)" e passam a sair do saldo da conta,
+a partir da data do saldo inicial dela. Sem rodar, eles seguem no "(Em branco)". Só roda com OK do Edione.
 
 ## Multiempresa
 

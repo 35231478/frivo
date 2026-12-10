@@ -162,10 +162,11 @@ describe.skipIf(!URL_PG)("Conta de pagamento nas contas a pagar (PostgreSQL real
   });
 
   it("contas bancárias: o saldo desconta os pagamentos desde a data do saldo inicial (estorno fora); despesas e pagamentos travam a exclusão", async () => {
-    const { dadosDasContas, saldoDasContasAtivas } = await import("@/lib/financeiro/contas-bancarias-server");
-    const contas = await prisma.contaBancaria.findMany({ where: { empresaId: "e1" }, select: { id: true, saldoInicial: true, saldoInicialEm: true } });
+    const { dadosDasContas } = await import("@/lib/financeiro/contas-bancarias-server");
+    const { saldosDaEmpresa } = await import("@/lib/financeiro/movimentos-server");
+    const contas = await prisma.contaBancaria.findMany({ where: { empresaId: "e1" }, select: { id: true } });
     const antes = (await dadosDasContas("e1", contas)).get("inter")!;
-    const total = antes.pago;
+    const saldosAntes = await saldosDaEmpresa("e1");
 
     const a = await nova({ valorTotal: 1000 });
     const mk = (dados: Record<string, unknown>) => prisma.pagamentoContaPagar.create({ data: { contaPagarId: a.json.id, contaBancariaId: "inter", ...dados } });
@@ -173,10 +174,13 @@ describe.skipIf(!URL_PG)("Conta de pagamento nas contas a pagar (PostgreSQL real
     await mk({ valor: 300, dataPagamento: new Date("2026-10-31T00:00:00Z") }); // antes do saldo inicial
     await mk({ valor: 400, dataPagamento: new Date("2026-11-21T00:00:00Z"), estornadoEm: new Date() });
     const depois = (await dadosDasContas("e1", contas)).get("inter")!;
-    expect(depois.pago).toBe(Math.round((total + 200) * 100) / 100);
-    expect(depois.saldo).toBe(Math.round((1000 - depois.pago) * 100) / 100);
+    const cent = (v: number) => Math.round(v * 100);
+    // Só o pagamento válido, depois do saldo inicial, sai da conta; nada vai para o "(Em branco)"
+    expect(cent(depois.saldo)).toBe(cent(antes.saldo) - 20000);
+    const saldosDepois = await saldosDaEmpresa("e1");
+    expect(cent(saldosDepois.ativas)).toBe(cent(saldosAntes.ativas) - 20000);
+    expect(saldosDepois.emBranco).toBe(saldosAntes.emBranco);
     expect(depois.movimentos).toBeGreaterThan(antes.movimentos);
-    expect(await saldoDasContasAtivas("e1")).toBe(Math.round((1000 - depois.pago - (await dadosDasContas("e1", contas)).get("itau")!.pago) * 100) / 100);
 
     const r = await chamar("contas-bancarias/[id]", "DELETE", undefined, { id: "itau" });
     expect(r.status).toBe(409);
