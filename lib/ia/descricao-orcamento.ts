@@ -109,17 +109,19 @@ export async function contextoDaOs(osId: string, empresaId: string): Promise<Con
     }
   }
 
-  // Fotos: primeiro as de "Fotos & Anexos do serviço" (têm legenda e equipamento), depois as da execução
+  // Fotos: primeiro as de "Fotos & Anexos do serviço" (têm legenda e equipamento), depois as da execução.
+  // FOTOS FORA DO BANCO (b): a lista vem sem o conteúdo; a foto (do banco ou do armazenamento) é lida uma a uma, só
+  // até juntar MAX_FOTOS (antes, as 20 candidatas vinham inteiras do banco para usar no máximo 4)
   const [anexos, fotosExec] = await Promise.all([
     prisma.osAnexo.findMany({
       where: { ordemServicoId: osId, tipo: { startsWith: "image/" } },
-      select: { conteudo: true, chaveArquivo: true, tipo: true, nome: true, legenda: true, equipamentoId: true },
+      select: { id: true, nome: true, legenda: true, equipamentoId: true },
       orderBy: { criadoEm: "desc" },
       take: MAX_FOTOS * 2,
     }),
     prisma.fotoAtendimento.findMany({
       where: { empresaId, atividade: { ordemServicoId: osId } },
-      select: { ...SELECT_LEITURA_FOTO_ATENDIMENTO, momento: true, equipamentoId: true, item: { select: { texto: true } } },
+      select: { id: true, momento: true, equipamentoId: true, item: { select: { texto: true } } },
       orderBy: { criadoEm: "desc" },
       take: MAX_FOTOS * 3,
     }),
@@ -127,16 +129,18 @@ export async function contextoDaOs(osId: string, empresaId: string): Promise<Con
   const fotos: ContextoOs["fotos"] = [];
   for (const a of anexos) {
     if (fotos.length >= MAX_FOTOS) break;
-    // ARQUIVOS FORA DO BANCO (Fase 1): com chave, lê do armazenamento só as que vão entrar (indisponível: pula)
-    const conteudo = await conteudoComoDataUrl(a);
+    const arq = await prisma.osAnexo.findFirst({ where: { id: a.id, ordemServicoId: osId }, select: { conteudo: true, chaveArquivo: true, tipo: true } });
+    // ARQUIVOS FORA DO BANCO (Fase 1): com chave, lê do armazenamento (indisponível: pula)
+    const conteudo = arq ? await conteudoComoDataUrl(arq) : null;
     const p = conteudo ? fotoDeDataUrl(conteudo) : null;
     const onde = a.equipamentoId ? equipamentos.get(a.equipamentoId)?.rotulo ?? "equipamento" : "Geral da OS";
     if (p) fotos.push({ ...p, legenda: `${onde} — ${corta(a.legenda || a.nome, 120)}` });
   }
   for (const f of fotosExec) {
     if (fotos.length >= MAX_FOTOS) break;
-    // R1: no banco ou no armazenamento (lê só as que vão entrar; indisponível: pula)
-    const url = await conteudoFotoAtendimento(empresaId, f);
+    const linha = await prisma.fotoAtendimento.findFirst({ where: { id: f.id, empresaId }, select: SELECT_LEITURA_FOTO_ATENDIMENTO });
+    // R1: no banco ou no armazenamento (indisponível: pula)
+    const url = linha ? await conteudoFotoAtendimento(empresaId, linha) : null;
     const p = url ? fotoDeDataUrl(url) : null;
     if (!p) continue;
     const eq = equipamentos.get(f.equipamentoId)?.rotulo ?? "equipamento";
