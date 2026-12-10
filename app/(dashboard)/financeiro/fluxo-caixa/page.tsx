@@ -2,17 +2,21 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
-import { periodoTela } from "@/lib/periodo";
-import { fluxoDiarioDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
+import { mesAtual, periodoTela } from "@/lib/periodo";
+import { fluxoDiarioDaEmpresa, fluxoMensalDaEmpresa, visaoDoFluxo } from "@/lib/financeiro/fluxo-caixa-server";
+import { anosDoSeletor } from "@/lib/financeiro/fluxo-mensal";
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
 import { FluxoDiarioView } from "@/components/financeiro/fluxo-diario-view";
+import { FluxoMensalView } from "@/components/financeiro/fluxo-mensal-view";
 
 export const metadata: Metadata = { title: "Fluxo de caixa" };
 
 /**
- * Fluxo de caixa diário (docs/fluxo-extrato/proposta.md, Parte 4.1), no lugar das abas Previsto e Realizado: um dia
- * por linha, com recebimentos, pagamentos, transferências e o saldo final, das contas escolhidas. Os links antigos
- * (`?aba=realizado`, `mes=N&ano=AAAA`) abrem o mesmo mês.
+ * Fluxo de caixa (docs/fluxo-extrato/proposta.md, Parte 4), com o par Diário | Mensal do Conta Azul.
+ *  - Diário (4.1), no lugar das abas Previsto e Realizado: um dia por linha, com recebimentos, pagamentos,
+ *    transferências e o saldo final, das contas escolhidas. Os links antigos (`?aba=realizado`, `mes=N&ano=AAAA`)
+ *    abrem o mesmo mês.
+ *  - Mensal (4.2, `?visao=mensal&ano=AAAA`): os doze meses por categoria, previsto e realizado.
  */
 export default async function FluxoCaixaPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -22,6 +26,18 @@ export default async function FluxoCaixaPage({ searchParams }: { searchParams: P
   const empresaId = u.empresaId;
 
   const agora = new Date();
+  if (visaoDoFluxo(sp) === "mensal") {
+    const m = await fluxoMensalDaEmpresa(empresaId, sp, agora);
+    return (
+      <FluxoMensalView
+        ano={m.ano} anos={anosDoSeletor(m.anoAtual, m.ano)} ver={m.ver} meses={m.meses} total={m.total}
+        categoriasRecebimento={m.categoriasRecebimento} categoriasPagamento={m.categoriasPagamento}
+        contas={m.contas.filter((c) => c.ativo).map((c) => ({ id: c.id, nome: c.nome }))}
+        escolhidas={[...m.escolhidas]} contasParam={m.contasParam}
+        mesDoDiario={m.ano === m.anoAtual ? mesAtual(agora) : `${m.ano}-01`}
+      />
+    );
+  }
   const [f, saldos] = await Promise.all([fluxoDiarioDaEmpresa(empresaId, sp, agora), saldosDaEmpresa(empresaId, agora)]);
 
   return (

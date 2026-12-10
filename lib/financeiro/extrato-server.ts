@@ -70,15 +70,15 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
       where: { empresaId, status: { in: [...PAGAR_EM_ABERTO] }, saldoRestante: { gt: 0 }, dataVencimento: { not: null } },
       select: {
         id: true, numero: true, descricao: true, valorTotal: true, saldoRestante: true, status: true, dataVencimento: true,
-        categoriaId: true, centroCustoId: true, ...FORNECEDOR_DA_CONTA,
+        categoriaId: true, centroCustoId: true, contaBancariaId: true, ...FORNECEDOR_DA_CONTA,
       },
     }),
   ]);
   const realizados = movimentosRealizados(fontes, faixaDoSaldo(desde, ateRealizado, agora).dias);
   const abertos = linhasEmAberto({
     receber: receber.map((c) => ({ ...c, nome: c.cliente.nomeFantasia ?? c.cliente.nome })),
-    // A conta de onde a despesa vai sair chega com o P0 do contas a pagar; até lá, "(Em branco)"
-    pagar: pagar.map((c) => ({ ...c, contaBancariaId: null, nome: fornecedorDaConta(c).nome })),
+    // A conta de onde a despesa vai sair (a conta de pagamento, P0 do contas a pagar); sem ela, "(Em branco)"
+    pagar: pagar.map((c) => ({ ...c, nome: fornecedorDaConta(c).nome })),
   }, hoje);
 
   const escolhidas = contasEscolhidas(um(sp.contas), contas);
