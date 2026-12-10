@@ -70,7 +70,7 @@ describe("aba Vínculos (igual ao Field)", () => {
   it("lista o contrato, o orçamento e a OS ligada; filtra; liga outra OS pela busca e desfaz só a ligada à mão", async () => {
     const { onContagem } = await montarVinculos();
     expect($$("[data-vinculo]").map((v) => v.getAttribute("data-vinculo"))).toEqual(["contrato", "orcamento", "os"]);
-    expect(txt($("[data-vinculo='os']"))).toContain("OS OS-1180");
+    expect(txt($("[data-vinculo='os']"))).toContain("OS-1180");
     expect(txt($("[data-vinculo='os']"))).toContain("Ordem de serviço · Atendimento anterior · Concluída");
     expect(onContagem).toHaveBeenLastCalledWith(3);
     // "Filtrar por": Todos os vínculos e os tipos que aparecem

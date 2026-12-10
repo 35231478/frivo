@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { filtrarVinculos, mesmoPar, tiposDeVinculo, vinculosDaOs, type OsLigada } from "@/lib/os/ficha/vinculos-field";
+import { filtrarVinculos, mesmoPar, nomeDaOs, tiposDeVinculo, vinculosDaOs, type OsLigada } from "@/lib/os/ficha/vinculos-field";
 
 const OS = {
   contrato: { id: "ct1", numero: "CT-0007" },
@@ -32,7 +32,7 @@ describe("vinculosDaOs", () => {
       "obra|Obra 12 · Retrofit da ala norte|Etapa: Instalação|/projetos/pj1|-",
       "orcamento|Orçamento ORC-0101|Orçamento que gerou a OS|/orcamentos/orc1|-",
       "orcamento|Orçamento ORC-0140|Adicional de dreno · Enviado|/orcamentos/orc2|-",
-      "os|OS OS-1180|Atendimento anterior · Hospital Santa Clara · Concluída|/ordens/os9|v1",
+      "os|OS-1180|Atendimento anterior · Hospital Santa Clara · Concluída|/ordens/os9|v1",
     ]);
   });
   it("OS sem nada ligado: lista vazia; o filtro só oferece os tipos que aparecem", () => {
@@ -41,6 +41,9 @@ describe("vinculosDaOs", () => {
     expect(tiposDeVinculo(l)).toEqual(["orcamento", "os"]);
     expect(filtrarVinculos(l, "os").map((v) => v.chave)).toEqual(["os:os9"]);
     expect(filtrarVinculos(l, "todos")).toHaveLength(3);
+  });
+  it("o número que já começa com OS não repete", () => {
+    expect([nomeDaOs("OS-1180"), nomeDaOs("1180"), nomeDaOs("os 77")]).toEqual(["OS-1180", "OS 1180", "os 77"]);
   });
   it("o par vale nos dois sentidos", () => {
     expect(mesmoPar({ ordemServicoId: "a", vinculadaId: "b" }, "a", "b")).toBe(true);

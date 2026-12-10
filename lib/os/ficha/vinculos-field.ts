@@ -50,6 +50,9 @@ export interface OsParaVinculos {
   orcamentos?: { orcamento: { id: string; codigo: string | null; nome?: string | null; status?: string | null } }[] | null;
 }
 
+/** O número já vem com "OS-" na maioria das empresas: não repete */
+export const nomeDaOs = (numero: string) => (/^os\b/i.test(numero.trim()) ? numero.trim() : `OS ${numero}`);
+
 const juntar = (...partes: (string | null | undefined | false)[]) => partes.filter(Boolean).join(" · ");
 
 /** A lista da aba: primeiro o que a OS já tem (contrato, PMOC, obra, orçamentos), depois as OS ligadas à mão */
@@ -79,7 +82,7 @@ export function vinculosDaOs(os: OsParaVinculos, ligadas: readonly OsLigada[] = 
   for (const l of ligadas) {
     if (osVistas.has(l.id)) continue;
     osVistas.add(l.id);
-    lista.push({ chave: `os:${l.id}`, tipo: "os", nome: `OS ${l.numero}`, detalhe: juntar(l.titulo, l.cliente, LABELS_STATUS_OS[l.status] ?? l.status), href: `/ordens/${l.id}`, vinculoId: l.vinculoId });
+    lista.push({ chave: `os:${l.id}`, tipo: "os", nome: nomeDaOs(l.numero), detalhe: juntar(l.titulo, l.cliente, LABELS_STATUS_OS[l.status] ?? l.status), href: `/ordens/${l.id}`, vinculoId: l.vinculoId });
   }
   return lista;
 }

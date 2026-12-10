@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { confirmar, toast } from "@/components/ui/avisos";
 import {
-  ROTULO_TIPO_VINCULO, filtrarVinculos, tiposDeVinculo, vinculosDaOs,
+  ROTULO_TIPO_VINCULO, filtrarVinculos, nomeDaOs, tiposDeVinculo, vinculosDaOs,
   type OsLigada, type OsParaVinculos, type TipoVinculo,
 } from "@/lib/os/ficha/vinculos-field";
 
@@ -150,7 +150,7 @@ function BuscarOs({ osId, jaLigadas, onEscolher, onFechar }: { osId: string; jaL
           {livres.map((o) => (
             <li key={o.id}>
               <button type="button" onClick={() => onEscolher(o)} className="w-full text-left px-3 py-2 hover:bg-surface-page focus:outline-none focus-visible:bg-surface-page" data-opcao-os-vinculo={o.numero}>
-                <span className="block text-sm font-medium text-ink">OS {o.numero}</span>
+                <span className="block text-sm font-medium text-ink">{nomeDaOs(o.numero)}</span>
                 <span className="block text-xs text-ink-muted truncate">{[o.titulo, o.cliente].filter(Boolean).join(" · ")}</span>
               </button>
             </li>
