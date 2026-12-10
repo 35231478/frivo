@@ -119,7 +119,7 @@ async function tela(o: Record<string, unknown> = {}, permissoes?: Permissoes) {
 }
 
 describe("topo e faixa", () => {
-  it("título sem ícone; Nova receita e Exportar (sem Relatórios, Importar nem Imprimir); no celular, Exportar num menu", async () => {
+  it("título sem ícone; Nova receita, Relatórios, Exportar e Imprimir (o Importar é o PR 9); no celular, num menu", async () => {
     await tela();
     const h1 = $("h1")!;
     expect(txt(h1)).toBe("Contas a receber");
@@ -127,10 +127,13 @@ describe("topo e faixa", () => {
     expect(h1.querySelector("svg")).toBeNull();
     expect($("[data-botoes-topo] [data-exportar]")).not.toBeNull();
     expect($("[data-botoes-topo]")!.className).toContain("hidden md:flex");
-    for (const t of ["Relatórios", "Importar", "Imprimir"]) expect(txt($("main") ?? document.body)).not.toContain(t);
+    // PR 8: Relatórios ▾ e Imprimir entraram (tests/unit/relatorios-receber-ui); o Importar ainda não
+    expect($("[data-botoes-topo] [data-relatorios]")).not.toBeNull();
+    expect($("[data-botoes-topo] [data-imprimir]")).not.toBeNull();
+    expect(txt($("main") ?? document.body)).not.toContain("Importar");
     await clicar($("[data-menu-topo-celular] [data-acao=menu]"));
     expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
-      ["exportar", "Exportar"], ["sincronizar-boletos", "Sincronizar boletos"],
+      ["relacao", "Relação de contas a receber"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
     ]);
   });
 

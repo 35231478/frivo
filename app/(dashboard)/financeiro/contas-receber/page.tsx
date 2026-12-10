@@ -4,15 +4,15 @@ import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { marcarContasReceberVencidas } from "@/lib/financeiro-server";
-import { CAMPO_CARD_RECEBER, CARD_SO_COBRANCAS, CARDS_PERIODO_RECEBER, condCardPeriodoReceber, condPeriodoVencimento, whereListaReceber } from "@/lib/listas/filtros";
+import { CAMPO_CARD_RECEBER, CARD_SO_COBRANCAS, CARDS_PERIODO_RECEBER, condCardPeriodoReceber, condPeriodoVencimento } from "@/lib/listas/filtros";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
-import { lerPeriodo, periodoTela } from "@/lib/periodo";
+import { periodoTela } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContasReceberView, type ContaView, type ResumoReceber } from "@/components/financeiro/contas-receber-view";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-server";
 import { contasDoFiltro } from "@/lib/listas/filtros";
-import { ORDEM_NA_REGRA, lerOrdemReceber, ordemNoBanco, ordenarNaRegra } from "@/lib/financeiro/lista-receber";
+import { consultaNaOrdemReceber, filtroListaReceber, naOrdemDaConsulta } from "@/lib/financeiro/lista-receber-server";
 
 export const metadata: Metadata = { title: "Contas a receber" };
 
@@ -27,10 +27,10 @@ export default async function ContasReceberPage({
   const empresaId = session!.user!.empresaId;
 
   const agora = new Date();
-  // Período (padrão da casa) pelo VENCIMENTO: mês com ‹ ›, intervalo ou todo o período — na URL
-  const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
-  // UX-4 (E4): o filtro roda no BANCO — nada some por corte de fatia
-  const where = whereListaReceber(empresaId, sp, periodo, agora);
+  // Período (padrão da casa) pelo VENCIMENTO: mês com ‹ ›, intervalo ou todo o período — na URL.
+  // UX-4 (E4): o filtro roda no BANCO — nada some por corte de fatia. PR 8: o filtro e a ordem são os mesmos da planilha
+  // e da Relação de contas a receber (lib/financeiro/lista-receber-server)
+  const { periodo, where, ordem } = filtroListaReceber(empresaId, sp, agora);
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
 
   // Cards do período: só o período (os outros filtros não mexem nos cards)
@@ -72,17 +72,10 @@ export default async function ContasReceberPage({
   const pagina = paginaValida(paginaPedida, porPagina, total);
   // Ordem (PR 6: todas as colunas ordenáveis). As do banco vão no orderBy; "A receber", "Situação" e "Forma" só a regra
   // sabe calcular: ordena os ids do filtro inteiro (poucos campos) e busca a página por eles
-  const ordem = lerOrdemReceber(sp);
-  const { skip, take } = janela(pagina, porPagina);
-  const idsDaPagina = total && ORDEM_NA_REGRA.has(ordem.chave)
-    ? ordenarNaRegra(await prisma.contaReceber.findMany({
-        where, orderBy: ordemNoBanco({ chave: "vencimento", dir: "asc" }),
-        select: { id: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, formaPagamento: true },
-      }), ordem, agora).slice(skip, skip + take).map((c) => c.id)
-    : null;
-  const doBanco = total
+  const consulta = total ? await consultaNaOrdemReceber({ where, ordem }, janela(pagina, porPagina), agora) : null;
+  const doBanco = consulta
     ? await prisma.contaReceber.findMany({
-        where: idsDaPagina ? { AND: [where, { id: { in: idsDaPagina } }] } : where,
+        where: consulta.where, orderBy: consulta.orderBy, skip: consulta.skip, take: consulta.take,
         include: {
           cliente: {
             select: {
@@ -121,10 +114,9 @@ export default async function ContasReceberPage({
             },
           },
         },
-        ...(idsDaPagina ? {} : { orderBy: ordemNoBanco(ordem), skip, take }),
       })
     : [];
-  const contas = idsDaPagina ? idsDaPagina.flatMap((id) => doBanco.filter((c) => c.id === id)) : doBanco;
+  const contas = naOrdemDaConsulta(doBanco, consulta?.ids ?? null);
 
   // Ocorrência da repetição: quantas seguintes ainda estão em aberto (Editar e Cancelar perguntam o alcance)
   const proximas = await contarProximasEmAberto(prisma, empresaId, contas);

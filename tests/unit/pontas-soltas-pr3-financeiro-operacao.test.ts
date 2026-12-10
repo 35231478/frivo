@@ -93,8 +93,11 @@ describe("F20: um nome por coisa em contas a receber", () => {
     const { statusVisualReceber, statusVisualPagar } = await import("@/lib/financeiro-status");
     expect(statusVisualReceber("RECEBIDO", "2026-11-10T00:00:00Z")).toMatchObject({ chave: "PAGO", label: "Recebido" });
     expect(statusVisualPagar("PAGO_TOTAL", "2026-11-10T00:00:00Z")).toMatchObject({ chave: "PAGO", label: "Pago" });
+    // Os chips de situação: desde o PR 8 os rótulos moram em lib/financeiro/lista-receber (a tela, o PDF e a impressão)
+    const { ROTULO_SITUACAO_FILTRO } = await import("@/lib/financeiro/lista-receber");
+    expect(ROTULO_SITUACAO_FILTRO.PAGO).toBe("Recebido");
     const view = ler("components/financeiro/contas-receber-view.tsx");
-    expect(view).toContain('PAGO: "Recebido"');
+    expect(view).toContain("ROTULO_SITUACAO_FILTRO[s]");
     expect(view).not.toContain('PAGO: "Pago"');
   });
 
