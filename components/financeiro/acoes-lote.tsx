@@ -80,7 +80,6 @@ function ExecucaoLote({ lista, acao, onFechar }: { lista: Lista; acao: AcaoLote;
   const [data, setData] = useState(chaveHojeBR());
   const [forma, setForma] = useState("");
   const [contaBancariaId, setContaBancariaId] = useState("");
-  const [banco, setBanco] = useState("");
   const [modo, setModo] = useState<"data" | "dias">("data");
   const [novaData, setNovaData] = useState("");
   const [dias, setDias] = useState("30");
@@ -108,7 +107,7 @@ function ExecucaoLote({ lista, acao, onFechar }: { lista: Lista; acao: AcaoLote;
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           acao, ids: lista.contas.map((c) => c.id),
-          ...(acao === "baixar" && { data, formaPagamento: forma || null, ...(tipo === "receber" ? { contaBancariaId: contaBancariaId || null } : { banco: banco.trim() || null }) }),
+          ...(acao === "baixar" && { data, formaPagamento: forma || null, contaBancariaId: contaBancariaId || null }),
           ...(acao === "vencimento" && { vencimento }),
           ...(acao === "cancelar" && { motivo: motivo.trim() }),
         }),
@@ -173,9 +172,10 @@ function ExecucaoLote({ lista, acao, onFechar }: { lista: Lista; acao: AcaoLote;
               </Select>
             </FormField>
           </FormGrid>
-          {tipo === "receber"
-            ? <FormField label="Conta bancária"><SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio="Não informada" onChange={setContaBancariaId} nome="contaBancariaId" semCriar /></FormField>
-            : <FormField label="Banco / conta"><Input value={banco} onChange={(e) => setBanco(e.target.value)} maxLength={120} placeholder="Opcional" aria-label="Banco" data-banco-lote /></FormField>}
+          {/* Pagar: sem escolha, cada pagamento sai da conta de pagamento da sua conta */}
+          <FormField label={tipo === "receber" ? "Conta bancária" : "Conta de pagamento"}>
+            <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio={tipo === "receber" ? "Não informada" : "A de cada conta"} onChange={setContaBancariaId} nome="contaBancariaId" semCriar />
+          </FormField>
         </>
       )}
 

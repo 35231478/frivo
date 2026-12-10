@@ -22,6 +22,7 @@ import { agrupaReembolsos, diaDoReembolso, lerReembolsoConfig, type ReembolsoCon
 import {
   destinoDoColaborador, mudancasDosDados, paraGravar, resumoDestino, type DadosDoColaborador, type DadosPagamento, type DestinoPagamento,
 } from "@/lib/reembolso/pagamento";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 type Resultado<T> = { ok: true; status: number; dados: T } | { ok: false; status: number; erro: string };
@@ -178,6 +179,7 @@ async function novaConta(tx: Prisma.TransactionClient, empresaId: string, t: Dad
       descricao: "Reembolso de despesas de campo", valorTotal: 0, valorPago: 0, saldoRestante: 0, status: "PENDENTE",
       dataVencimento: diaCivilDeChave(op.dia)!, categoriaId: op.categoriaId, centroCustoId: centro, reembolsoTipo: op.tipo,
       ...camposDoDestino(destino), formaPagamento: destino?.forma ?? op.cfg.formaPagamento,
+      contaBancariaId: await contaPadraoDaEmpresa(empresaId, tx),
     },
     select: { id: true, numero: true },
   });

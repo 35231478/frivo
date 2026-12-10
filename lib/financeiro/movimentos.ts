@@ -67,7 +67,7 @@ export interface PagamentoCaixa {
   valor: unknown;
   dataPagamento: Date | string;
   estornadoEm?: Date | string | null;
-  /** A conta bancária de onde o dinheiro saiu (null = sem conta; o pagamento ainda não guarda a conta: P0 do pagar) */
+  /** A conta bancária de onde o dinheiro saiu (null = sem conta: os pagamentos de antes do P0 do pagar) */
   contaBancariaId?: string | null;
   conta: { id: string; numero: string; descricao: string; valorTotal: unknown; status: string; nome: string } & Classificacao;
 }

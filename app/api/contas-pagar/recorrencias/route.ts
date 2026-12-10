@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { categoriaParaGravar, centroCustoParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { validarRegra } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { criarRecorrencia, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { recorrenciaSchema } from "@/lib/validations";
@@ -50,9 +51,12 @@ export async function POST(req: NextRequest) {
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>;
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
   let fornecedor: Awaited<ReturnType<typeof fornecedorParaGravar>> | null = null;
+  let contaPagamento: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
   try {
-    [categoria, centro] = await Promise.all([
+    [categoria, centro, contaPagamento] = await Promise.all([
       categoriaParaGravar(d.categoriaId, empresaId), centroCustoParaGravar(d.centroCustoId, empresaId),
+      // Conta de pagamento das ocorrências: sem o campo, a conta padrão; "" ou null = nenhuma
+      contaBancariaParaGravar(d.contaBancariaId === undefined ? await contaPadraoDaEmpresa(empresaId) : d.contaBancariaId, empresaId),
     ]);
     if (d.fornecedorId) fornecedor = await fornecedorParaGravar(d.fornecedorId, empresaId);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
@@ -71,6 +75,7 @@ export async function POST(req: NextRequest) {
       fornecedorId: fornecedor?.fornecedorId ?? null,
       categoriaId: categoria.categoriaId ?? null,
       centroCustoId: centro.centroCustoId ?? null,
+      contaBancariaId: contaPagamento.contaBancariaId ?? null,
     }, guard.session.user.id);
     return NextResponse.json({ ...regra, contasGeradas: contas }, { status: 201 });
   } catch (e) {

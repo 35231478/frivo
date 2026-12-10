@@ -5,6 +5,7 @@ import { pode } from "@/lib/permissoes";
 import { PageHeader } from "@/components/ui/page-header";
 import { ContaPagarForm } from "@/components/financeiro/conta-pagar-form";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 
 export const metadata: Metadata = { title: "Nova conta a pagar" };
 
@@ -18,7 +19,7 @@ export default async function NovaContaPagarPage() {
   return (
     <div className="max-w-3xl mx-auto">
       <PageHeader title="Nova conta a pagar" dica={AJUDA} backHref="/financeiro/contas-pagar" />
-      <ProtegerSaida><ContaPagarForm /></ProtegerSaida>
+      <ProtegerSaida><ContaPagarForm contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} /></ProtegerSaida>
     </div>
   );
 }

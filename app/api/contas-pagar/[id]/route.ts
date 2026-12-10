@@ -5,7 +5,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { recalcularContaPagar } from "@/lib/financeiro-server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { ErroObraDaConta, obraParaGravar, registrarContaNaObra } from "@/lib/projetos/conta-obra-server";
-import { categoriaParaGravar, centroCustoParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 import { editarOcorrenciaComEscopo, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
@@ -51,11 +51,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>;
   let fornecedor: Awaited<ReturnType<typeof fornecedorParaGravar>>;
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
+  let contaPagamento: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
   try {
-    [categoria, fornecedor, centro] = await Promise.all([
+    [categoria, fornecedor, centro, contaPagamento] = await Promise.all([
       categoriaParaGravar(d.categoriaId, empresaId, existente.categoriaId),
       fornecedorParaGravar(d.fornecedorId, empresaId, existente.fornecedorId),
       centroCustoParaGravar(d.centroCustoId, empresaId, existente.centroCustoId),
+      // Conta de pagamento: ausente = não mexe; nova precisa ser ativa e da empresa; manter a atual é aceito
+      contaBancariaParaGravar(d.contaBancariaId, empresaId, existente.contaBancariaId),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   // Projetos O-3: a obra da conta (o custo real da obra)
@@ -93,6 +96,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       }),
       formaPagamento: d.formaPagamento === undefined ? undefined : d.formaPagamento || null,
       banco: d.banco === undefined ? undefined : d.banco || null,
+      contaBancariaId: contaPagamento.contaBancariaId,
       observacao: d.observacao === undefined ? undefined : d.observacao || null,
       categoriaId: categoria.categoriaId,
       centroCustoId: centro.centroCustoId,

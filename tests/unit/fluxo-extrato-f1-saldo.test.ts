@@ -141,10 +141,11 @@ describe("F1: onde a regra é usada", () => {
     expect(ler("app/(dashboard)/financeiro/contas-bancarias/page.tsx")).toMatch(/await saldosDaEmpresa\(session\.user\.empresaId\)/);
   });
 
-  it("o pagamento sem conta tem um ponto só de troca para o P0 do pagar", () => {
+  it("com o P0 do pagar, o pagamento leva a conta gravada nele", () => {
     const srv = ler("lib/financeiro/movimentos-server.ts");
-    expect(srv.match(/contaDoPagamento\(/g)).toHaveLength(1);
-    expect(srv).toMatch(/const contaDoPagamento = \(_p: \{ id: string \}\): string \| null => null;/);
+    expect(srv).not.toMatch(/contaDoPagamento/);
+    expect(srv).toMatch(/id: true, valor: true, dataPagamento: true, estornadoEm: true, contaBancariaId: true,/);
+    expect(srv).toMatch(/contaBancariaId: p\.contaBancariaId,/);
   });
 
   it("a tela não avisa mais que os pagamentos não saem; mostra o \"(Em branco)\" e o total enquanto houver; a gaveta sem a fórmula", () => {

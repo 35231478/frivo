@@ -13,6 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import { proximoNumeroContaPagar, recalcularContaPagar } from "@/lib/financeiro-server";
 import { contaAcompanhaDocumento, despesaDoDocumento, diasAvisoVeiculo } from "@/lib/veiculos/despesas";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 
 export async function diasAvisoVeiculoDaEmpresa(empresaId: string): Promise<number> {
   const c = await prisma.configuracao.findUnique({ where: { empresaId }, select: { veiculoAvisoDias: true } }).catch(() => null);
@@ -60,6 +61,7 @@ export async function sincronizarDespesasDoVeiculo(veiculoId: string, empresaId:
       data: {
         empresaId, numero, fornecedor: despesa.fornecedor, descricao: despesa.descricao,
         valorTotal: despesa.valor, valorPago: 0, saldoRestante: despesa.valor, status: "PENDENTE", dataVencimento: despesa.vencimento,
+        contaBancariaId: await contaPadraoDaEmpresa(empresaId),
       },
       select: { id: true },
     });

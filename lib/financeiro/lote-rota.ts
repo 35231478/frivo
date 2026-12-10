@@ -41,9 +41,9 @@ export async function rotaLote(req: NextRequest, tipo: TipoLista) {
   const invalido = motivoPedidoInvalido(d.acao, d);
   if (invalido) return NextResponse.json({ erro: invalido }, { status: 400 });
 
-  // Conta bancária (receber): precisa ser da empresa e ativa
+  // Conta bancária: precisa ser da empresa e ativa. No pagar, sem escolha = a conta de pagamento de cada conta
   let contaBancariaId: string | null = null;
-  if (tipo === "receber" && d.acao === "baixar" && d.contaBancariaId) {
+  if (d.acao === "baixar" && d.contaBancariaId) {
     try { contaBancariaId = (await contaBancariaParaGravar(d.contaBancariaId, empresaId)).contaBancariaId ?? null; } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   }
 

@@ -43,6 +43,8 @@ export interface ContaPagarView {
   refAno: number | null; refMes: number | null;
   /** Valor "a confirmar": a regra marcou como estimado (energia, água, cartão) */
   valorEstimado: boolean;
+  /** Conta de pagamento (de onde a despesa sai); nula nas contas antigas */
+  contaBancariaId?: string | null;
 }
 interface Opcao { id: string; nome: string; ativo: boolean }
 
@@ -66,6 +68,8 @@ interface PropsPagar {
   contas: ContaPagarView[]; resumo: ResumoPagar; periodo: PeriodoTela; filtros: FiltrosPagar;
   categorias: { id: string; nome: string; cor: string; ativo: boolean }[]; centros: Opcao[]; fornecedores: Opcao[];
   total: number; pagina: number; porPagina: number; totalFiltrado: number; totalAberto: number; podeImportarNf: boolean;
+  /** A conta padrão da empresa: vem marcada no pagamento das contas sem conta de pagamento */
+  contaPadraoId?: string | null;
 }
 
 export function ContasPagarView(props: PropsPagar) {
@@ -74,7 +78,7 @@ export function ContasPagarView(props: PropsPagar) {
 }
 
 function ContasPagarCorpo({
-  contas, resumo, periodo, filtros, categorias, centros, fornecedores, total, pagina, porPagina, totalFiltrado, totalAberto, podeImportarNf,
+  contas, resumo, periodo, filtros, categorias, centros, fornecedores, total, pagina, porPagina, totalFiltrado, totalAberto, podeImportarNf, contaPadraoId,
 }: PropsPagar) {
   const { selecionados, limpar } = useSelecaoLinhas();
   const { busca, setBusca, navegar, pendente } = useListagemUrl({
@@ -101,7 +105,8 @@ function ContasPagarCorpo({
     <ContaPagarAcoes conta={{
       id: c.id, numero: c.numero, fornecedor: c.fornecedor.nome, valorTotal: c.valorTotal, valorPago: c.valorPago,
       saldoRestante: c.saldoRestante, status: c.status, recorrenciaId: c.recorrenciaId, descricao: c.descricao, dataVencimento: c.dataVencimento,
-    }} menu />
+      contaBancariaId: c.contaBancariaId ?? null,
+    }} menu contaPadraoId={contaPadraoId} />
   );
 
   // FIN-33: o "Total do filtro" do rodapé só quando há filtro além do período (senão repete o card "Total")

@@ -16,6 +16,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { partesBR } from "@/lib/fuso";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import {
   MSG_CONTA_PAGA, MSG_ENCERRADA, MSG_JA_RECORRENTE,
   competenciaAntes, competenciasDaRegra, descricaoDaOcorrencia, horizonteRolante, ocorrenciaEditavel,
@@ -41,6 +42,7 @@ export const competenciaCorrente = (): Competencia => {
 const dadosHerdados = (r: {
   descricao: string; favorecidoNome: string; fornecedorId: string | null; tecnicoId: string | null;
   categoriaId: string | null; centroCustoId: string | null; formaPagamento: string | null; observacao: string | null;
+  contaBancariaId?: string | null;
 }) => ({
   fornecedorId: r.fornecedorId,
   fornecedor: r.favorecidoNome,
@@ -49,6 +51,8 @@ const dadosHerdados = (r: {
   centroCustoId: r.centroCustoId,
   formaPagamento: (r.formaPagamento ?? null) as never,
   observacao: r.observacao,
+  // Conta de pagamento: a da regra. Regra antiga (sem conta) não apaga a que a ocorrência já tem
+  ...(r.contaBancariaId ? { contaBancariaId: r.contaBancariaId } : {}),
 });
 
 /**
@@ -77,6 +81,9 @@ export async function gerarContasDaRecorrencia(
     select: { refAno: true, refMes: true },
   });
   const jaTem = new Set(existentes.map((c) => `${c.refAno}-${c.refMes}`));
+  // Regra sem conta de pagamento (as antigas): a ocorrência nasce com a conta padrão da empresa
+  const contaPadrao = regra.contaBancariaId || alvos.every((c) => jaTem.has(`${c.ano}-${c.mes}`))
+    ? null : await contaPadraoDaEmpresa(regra.empresaId);
 
   let criadas = 0;
   for (const c of alvos) {
@@ -98,6 +105,7 @@ export async function gerarContasDaRecorrencia(
           valorEstimado: regra.valorEstimado,
           status: "PENDENTE",
           dataVencimento: vencimentoDaOcorrencia(regra as unknown as RegraRecorrencia, c.ano, c.mes),
+          contaBancariaId: contaPadrao,
           ...dadosHerdados(regra),
         },
       });
@@ -181,6 +189,8 @@ export interface DadosRecorrencia {
   categoriaId?: string | null;
   centroCustoId?: string | null;
   formaPagamento?: string | null;
+  /** Conta de pagamento das ocorrências (já conferida como da empresa) */
+  contaBancariaId?: string | null;
   observacao?: string | null;
   passoMeses: number;
   diaVencimento: number;
@@ -206,6 +216,7 @@ export async function criarRecorrencia(empresaId: string, d: DadosRecorrencia, u
       categoriaId: d.categoriaId ?? null,
       centroCustoId: d.centroCustoId ?? null,
       formaPagamento: (d.formaPagamento || null) as never,
+      contaBancariaId: d.contaBancariaId || null,
       observacao: d.observacao || null,
       passoMeses: d.passoMeses,
       diaVencimento: d.diaVencimento,
@@ -284,6 +295,7 @@ export async function atualizarRecorrencia(empresaId: string, id: string, d: Par
       ...(d.categoriaId !== undefined && { categoriaId: d.categoriaId }),
       ...(d.centroCustoId !== undefined && { centroCustoId: d.centroCustoId }),
       ...(d.formaPagamento !== undefined && { formaPagamento: (d.formaPagamento || null) as never }),
+      ...(d.contaBancariaId !== undefined && { contaBancariaId: d.contaBancariaId || null }),
       ...(d.observacao !== undefined && { observacao: d.observacao || null }),
       ...(d.passoMeses !== undefined && { passoMeses: d.passoMeses }),
       ...(d.diaVencimento !== undefined && { diaVencimento: d.diaVencimento }),
@@ -425,6 +437,7 @@ export async function tornarContaRecorrente(empresaId: string, contaId: string, 
     categoriaId: d.categoriaId ?? conta.categoriaId,
     centroCustoId: d.centroCustoId ?? conta.centroCustoId,
     formaPagamento: d.formaPagamento ?? conta.formaPagamento,
+    contaBancariaId: d.contaBancariaId ?? conta.contaBancariaId,
     valor: d.valor ?? Number(conta.valorTotal),
     inicioAno: inicio.ano,
     inicioMes: inicio.mes,
