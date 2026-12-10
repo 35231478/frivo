@@ -28,7 +28,7 @@ export function FiltroListaRetornos({ filtro, busca: inicial }: { filtro: Filtro
         onSubmit={(e) => { e.preventDefault(); iniciar(() => router.push(urlDaLista(filtro, busca))); }}>
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle" aria-hidden />
         <Input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} maxLength={100}
-          placeholder="Buscar cliente ou local" aria-label="Buscar cliente ou local" className="pl-9" />
+          placeholder="Pesquisar cliente ou local" aria-label="Pesquisar cliente ou local" className="pl-9" />
       </form>
       <nav aria-label="Situação" className="flex flex-wrap gap-1.5">
         {FILTROS_RETORNOS.map((f) => (
