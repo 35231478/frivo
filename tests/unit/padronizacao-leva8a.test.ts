@@ -126,13 +126,14 @@ describe("toda gravação confirma por toast", () => {
     expect(src).toMatch(/Conta quitada\./);
   });
 
-  it("cancelar, conta nova/editada e cobrança nova também confirmam por toast", () => {
+  it("cancelar, conta nova/editada e receita nova também confirmam por toast", () => {
     expect(ler(ACOES)).toMatch(/toast\(`Conta \$\{conta\.numero\} cancelada\.`\)/);
     // o caminho de sempre continua igual; o ramo novo é o da conta de despesa recorrente editada
     // com alcance "esta e as próximas", que diz quantas ocorrências foram junto
     expect(ler(FORM)).toMatch(/: salva\?\.numero \? `Conta \$\{salva\.numero\} \$\{fim\}\.`/);
     expect(ler(FORM)).toMatch(/A regra e \$\{outras\} \$\{plural\} em aberto acompanharam\./);
-    expect(ler(COBRANCA_FORM)).toMatch(/toast\(parcelado \? "Conta a receber criada em parcelas\." : "Conta a receber criada\."\)/);
+    // Nova receita (Conta Azul): "Receita criada." ou "N parcelas criadas."
+    expect(ler(COBRANCA_FORM)).toMatch(/toast\(parcelado \? `\$\{plano\.length\} parcelas criadas\.` : "Receita criada\."\)/);
   });
 });
 
