@@ -120,6 +120,51 @@ export const dataDaEscolha = (p: ProximaManutencao, diaDaConclusao: string) =>
 export const MSG_SO_AO_CONCLUIR = "A próxima manutenção só é combinada ao concluir a atividade.";
 export const MSG_RETORNO_JA_COMBINADO = "Esta OS já tem a próxima manutenção combinada. Para mudar, use a ficha do cliente.";
 
+/* ───────── a pendência "Confirmar manutenção" (RP3) ───────── */
+
+export const ROTULO_PENDENCIA_RETORNO = "Confirmar manutenção";
+/** A tela da pendência (o toque em Pendências leva para cá; com um retorno só, ele já vem aberto) */
+export const URL_CONFIRMAR_MANUTENCAO = "/retornos/confirmar";
+export const urlConfirmarRetorno = (id?: string | null) => (id ? `${URL_CONFIRMAR_MANUTENCAO}?id=${encodeURIComponent(id)}` : URL_CONFIRMAR_MANUTENCAO);
+
+const DIA_MS = 86_400_000;
+const diaUTC = (iso: string) => Date.parse(`${iso}T00:00:00.000Z`);
+/** "AAAA-MM-DD" somado de N dias (dia civil, sem fuso) */
+export const somarDias = (iso: string, dias: number) => new Date(diaUTC(iso) + dias * DIA_MS).toISOString().slice(0, 10);
+/** Dias de hoje até a data (negativo = passou) */
+export const diasAte = (hoje: string, data: string) => Math.round((diaUTC(data) - diaUTC(hoje)) / DIA_MS);
+/** Entra em Pendências: em aberto e com a data prevista até hoje + os dias de aviso (a data que passou continua) */
+export const dataLimiteDoAviso = (hoje: string, avisoDias: number) => somarDias(hoje, diasAvisoRetorno(avisoDias));
+/** "hoje", "em 1 dia", "em 31 dias", "há 3 dias" */
+export function textoPrazoRetorno(dias: number): string {
+  if (dias === 0) return "hoje";
+  const n = Math.abs(dias);
+  const d = `${n} ${n === 1 ? "dia" : "dias"}`;
+  return dias > 0 ? `em ${d}` : `há ${d}`;
+}
+
+/** Adiar: a nova data (não antes de hoje) e, se quiser, o que o cliente disse */
+export const adiarRetornoSchema = z.object({
+  dataPrevista: z.string({ required_error: "Informe a nova data." }).refine(chaveValida, "Informe uma data válida."),
+  observacao: z.string().trim().max(500, "No máximo 500 caracteres.").nullable().optional(),
+}).strict();
+
+/** Cliente desistiu: o motivo (obrigatório) e se avisa de novo no próximo ciclo (0 = não avisa mais) */
+export const desistirRetornoSchema = z.object({
+  motivo: z.string({ required_error: "Informe o motivo." }).trim().min(3, "Informe o motivo.").max(300, "No máximo 300 caracteres."),
+  avisarDeNovoEmMeses: z.union([z.literal(0), z.literal(6), z.literal(12)]).default(0),
+}).strict();
+
+/** "Cliente confirmou": o que abrir, já preenchido para conferir e salvar */
+export const DESTINOS_CONFIRMACAO = ["os", "orcamento"] as const;
+export type DestinoConfirmacao = (typeof DESTINOS_CONFIRMACAO)[number];
+export const urlDaConfirmacao = (destino: DestinoConfirmacao, retornoId: string) =>
+  destino === "os" ? `/ordens/nova?retornoId=${encodeURIComponent(retornoId)}` : `/orcamentos/novo?retornoId=${encodeURIComponent(retornoId)}`;
+
+/** O texto da OS ou do orçamento que nasce do retorno (a pessoa confere e muda na tela) */
+export const descricaoDoRetorno = (servico: string | null, dataPrevistaBR: string) =>
+  `${servico ?? "Manutenção"} programada (retorno previsto para ${dataPrevistaBR}).`;
+
 /** A data prevista não pode ficar no passado (a de hoje vale: o aviso aparece já) */
 export const MSG_DATA_PASSADA = "A data prevista não pode ser antes de hoje.";
 export const MSG_RETORNO_NAO_ENCONTRADO = "Retorno não encontrado.";
