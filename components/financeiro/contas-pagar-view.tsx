@@ -295,7 +295,7 @@ function ContasPagarCorpo({
             <MenuAcoes rotulo="Mais opções" largura="min-w-56">
               {(f) => (
                 <>
-                  <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }} className="whitespace-nowrap text-left">Exportar</ItemMenu>
+                  <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
                   {podeImportarNf && <ItemMenu id="lancar-nf" icone={FileText} href="/estoque/notas?de=contas-pagar">Lançar a partir de NF</ItemMenu>}
                 </>
               )}
