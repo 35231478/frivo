@@ -92,7 +92,7 @@ function ExecucaoLote({ lista, acao, onFechar }: { lista: Lista; acao: AcaoLote;
   const invalido = motivoPedidoInvalido(acao, pedido);
   // O resumo segue as mesmas regras do servidor; recalcula com o modo do vencimento (sem data + "empurrar" = ignorada)
   const resumo = useMemo(
-    () => (lista.tipo === "receber" ? resumoReceber(acao, lista.contas, vencimento) : resumoPagar(acao, lista.contas, vencimento, contaBancariaId || null)),
+    () => (lista.tipo === "receber" ? resumoReceber(acao, lista.contas, vencimento, contaBancariaId || null) : resumoPagar(acao, lista.contas, vencimento, contaBancariaId || null)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lista, acao, modo, dias, novaData, contaBancariaId],
   );
@@ -172,11 +172,8 @@ function ExecucaoLote({ lista, acao, onFechar }: { lista: Lista; acao: AcaoLote;
               </Select>
             </FormField>
           </FormGrid>
-          {/* Pagar: sem escolha, cada pagamento sai da conta de pagamento da sua conta; a que não tem fica de fora */}
-          <CampoContaBancaria
-            lado={tipo} valor={contaBancariaId} onChange={setContaBancariaId}
-            {...(tipo === "receber" ? { rotulo: "Conta bancária", vazio: "Não informada" } : { vazio: "A de cada conta" })}
-          />
+          {/* Sem escolha, cada baixa usa a conta bancária da sua conta; a que não tem fica de fora, com o motivo */}
+          <CampoContaBancaria lado={tipo} valor={contaBancariaId} onChange={setContaBancariaId} vazio="A de cada conta" />
         </>
       )}
 

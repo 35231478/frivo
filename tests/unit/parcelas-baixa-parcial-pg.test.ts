@@ -17,6 +17,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import { permissoesTotais } from "@/lib/permissoes";
+import { comContaDaBaixa } from "../util/conta-da-baixa";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_parcelas_${process.pid}`;
@@ -46,6 +47,7 @@ const logar = (empresaId = "e1") => {
 };
 
 async function chamar(rota: string, metodo: string, params: Record<string, string> = {}, corpo?: unknown, url = "http://localhost/api/x") {
+  corpo = await comContaDaBaixa(rota, metodo, corpo, sessao.atual?.user?.empresaId, params); // pergunta 7: baixa sempre com conta
   const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
   const req = new NextRequest(url, { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
   const res: Response = await mod[metodo](req, { params: Promise.resolve(params) });
@@ -354,17 +356,6 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     ] });
     const antes = await fin.resumoFinanceiro("e2");
     const dAntes = await dash.dadosFinanceiro("e2", AGORA);
-    // Fluxo de caixa (novembro): os 4 cards de contas, pelo texto da tela
-    const { default: Fluxo } = await import("@/app/(dashboard)/financeiro/fluxo-caixa/page");
-    const cardsFluxo = async () => {
-      const h = renderToStaticMarkup(await Fluxo({ searchParams: Promise.resolve({ mes: "11", ano: "2026" }) }));
-      return ["Previsto no mês", "A receber", "Recebido", "Atrasado"].map((r) => {
-        const m = h.match(new RegExp(`data-card-fluxo="${r}"[\\s\\S]*?tabular-nums[^>]*>([^<]+)<`));
-        return m![1].replace(/\s/g, " ");
-      });
-    };
-    const fAntes = await cardsFluxo();
-    expect(fAntes).toEqual([expect.stringMatching(/1\.800,00/), expect.stringMatching(/1\.000,00/), expect.stringMatching(/300,00/), expect.stringMatching(/500,00/)]);
     // A conta feita do jeito antigo (soma das contas): 1500 a receber no mês, 300 recebido, 500 vencido
     expect([antes.aReceberMes.contas, antes.recebidoMes.valor, antes.vencidoReceber.valor]).toEqual([1500, 300, 500]);
     expect([dAntes.recebidoMes, dAntes.aReceber.valor, dAntes.vencidos.valor, dAntes.faturadoMes]).toEqual([300, 1500, 500, 1800]);
@@ -378,8 +369,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     expect(depois.aReceberMes.contas + depois.recebidoMes.valor).toBe(antes.aReceberMes.contas + antes.recebidoMes.valor);
     expect([dDepois.recebidoMes, dDepois.aReceber.valor, dDepois.vencidos.valor, dDepois.faturadoMes]).toEqual([500, 1300, 300, 1800]);
     expect(depois.meses.at(-1)!.entradas).toBe(500);
-    // Fluxo: o previsto do mês não muda; os 200 saem do atrasado e entram no recebido
-    expect(await cardsFluxo()).toEqual([expect.stringMatching(/1\.800,00/), expect.stringMatching(/1\.000,00/), expect.stringMatching(/500,00/), expect.stringMatching(/300,00/)]);
+    // (os cards do fluxo de caixa antigo saíram no F4: o fluxo diário soma o extrato, testado em fluxo-extrato-f4)
     logar();
   });
 });

@@ -1,17 +1,19 @@
 /**
  * Pergunta 7 (Edione, 10/12): conta bancária obrigatória ao informar pagamento e recebimento, na linha e no lote.
  *  - a regra é pura e comum aos dois lados (lib/financeiro/conta-obrigatoria): cada lado liga a sua chave;
- *  - o pagar liga agora; o receber liga na sessão de Contas a receber, com o mesmo campo comum;
- *  - no lote com "A de cada conta", a conta sem conta de pagamento fica de fora, com o motivo.
+ *  - os dois lados ligados, com o mesmo campo comum;
+ *  - no lote com "A de cada conta", a conta sem conta bancária fica de fora, com o motivo;
+ *  - no receber, a linha vem com a conta da própria conta ou a padrão da empresa, e recuperar a perda também pede.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { CONTA_OBRIGATORIA, ROTULO_CONTA, SEM_CONTA, SEM_CONTA_NO_LOTE, motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
-import { motivoLotePagar, resumoPagar } from "@/lib/financeiro/acoes-lote";
+import { motivoLotePagar, motivoLoteReceber, resumoPagar, resumoReceber } from "@/lib/financeiro/acoes-lote";
 
 const ler = (f: string) => readFileSync(path.resolve(__dirname, "../..", f), "utf8");
 const cp = (o: Record<string, unknown> = {}) => ({ id: "x", numero: "CP-1", status: "PENDENTE", valorPago: 0, saldoRestante: 100, ...o });
+const cr = (o: Record<string, unknown> = {}) => ({ id: "x", numero: "CR-1", status: "A_RECEBER", valor: 100, dataVencimento: "2026-11-20T00:00:00.000Z", ...o });
 
 describe("pergunta 7: a regra", () => {
   it("pagar: sem conta (vazia, só espaço ou nula) não informa o pagamento; com conta, pode", () => {
@@ -20,11 +22,25 @@ describe("pergunta 7: a regra", () => {
     expect(motivoSemConta("pagar", "cb1")).toBeNull();
   });
 
-  it("receber: os textos já estão prontos; a chave liga com a sessão de Contas a receber", () => {
+  it("receber: ligado, com os textos do lado", () => {
+    expect(CONTA_OBRIGATORIA.receber).toBe(true);
     expect([ROTULO_CONTA.receber, SEM_CONTA.receber, SEM_CONTA_NO_LOTE.receber]).toEqual([
       "Conta de recebimento", "Informe a conta de recebimento.", "Sem conta de recebimento: escolha a conta no lote.",
     ]);
-    expect(motivoSemConta("receber", null)).toBe(CONTA_OBRIGATORIA.receber ? SEM_CONTA.receber : null);
+    for (const sem of [null, undefined, "", "  "]) expect(motivoSemConta("receber", sem)).toBe("Informe a conta de recebimento.");
+    expect(motivoSemConta("receber", "cb1")).toBeNull();
+  });
+
+  it("lote do receber: igual ao do pagar", () => {
+    expect(motivoLoteReceber("baixar", cr({ contaBancariaId: "cb1" }))).toBeNull();
+    expect(motivoLoteReceber("baixar", cr({ contaBancariaId: null }))).toBe(SEM_CONTA_NO_LOTE.receber);
+    expect(motivoLoteReceber("baixar", cr({ contaBancariaId: null }), undefined, "cb9")).toBeNull();
+    expect(motivoLoteReceber("baixar", cr({ status: "RECEBIDO", valorRecebido: 100 }))).toBe("Esta conta já foi recebida.");
+    expect(motivoLoteReceber("cancelar", cr({ contaBancariaId: null }))).toBeNull();
+    expect(motivoLoteReceber("vencimento", cr({ contaBancariaId: null }), { modo: "dias", dias: 5 })).toBeNull();
+    const contas = [cr({ id: "a", contaBancariaId: "cb1" }), cr({ id: "b", numero: "CR-2", contaBancariaId: null, valor: 40 })];
+    expect(resumoReceber("baixar", contas).ignoradas.map((i) => [i.id, i.motivo])).toEqual([["b", SEM_CONTA_NO_LOTE.receber]]);
+    expect(resumoReceber("baixar", contas, undefined, "cb2").total).toBe(140);
   });
 
   it("lote do pagar: conta escolhida vale para todas; sem ela, cada uma da sua, e a sem conta fica de fora", () => {
@@ -55,5 +71,17 @@ describe("pergunta 7: onde a regra é usada (o mesmo campo e a mesma regra na te
     expect(ler("components/financeiro/acoes-lote.tsx")).toMatch(/<CampoContaBancaria\s+lado=\{tipo\}/);
     expect(ler("components/financeiro/acoes-lote.tsx")).toContain("resumoPagar(acao, lista.contas, vencimento, contaBancariaId || null)");
     expect(ler("lib/financeiro/lote-server.ts")).toContain("motivoLotePagar(p.acao, linha, p.vencimento ?? undefined, p.contaBancariaId)");
+    expect(ler("components/financeiro/acoes-lote.tsx")).toContain("resumoReceber(acao, lista.contas, vencimento, contaBancariaId || null)");
+    expect(ler("lib/financeiro/lote-server.ts")).toContain("motivoLoteReceber(p.acao, regra, p.vencimento ?? undefined, p.contaBancariaId)");
+  });
+
+  it("o recebimento da linha e a recuperação da perda: campo comum, conta da própria conta ou a padrão, e a rota recusa sem conta", () => {
+    const tela = ler("components/financeiro/conta-receber-acoes.tsx");
+    expect(tela.match(/<CampoContaBancaria lado="receber" valor=\{contaBancariaId\} onChange=\{setContaBancariaId\} \/>/g)).toHaveLength(2);
+    expect(tela.match(/useState\(conta\.contaBancariaId \|\| conta\.contaPadraoId \|\| ""\)/g)).toHaveLength(2);
+    expect(tela).toContain('const semConta = motivoSemConta("receber", contaBancariaId);');
+    for (const rota of ["app/api/contas-receber/[id]/recebimentos/route.ts", "app/api/contas-receber/[id]/perda/reverter/route.ts"]) {
+      expect(ler(rota), rota).toContain('const semConta = daConta && motivoSemConta("receber", daConta.contaBancariaId);');
+    }
   });
 });
