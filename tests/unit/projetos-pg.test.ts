@@ -349,6 +349,8 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR A (PostgreSQL real)", () => {
       const baixado = await chamar("documento", "GET", { id, documentoId: doc });
       expect(baixado.status).toBe(200);
       expect(Buffer.from(await baixado.res.arrayBuffer()).toString("latin1").startsWith("%PDF")).toBe(true);
+      // Fotos fora do banco (b): substituir cria outro id (abaixo), então o arquivo de um id não muda e o navegador guarda
+      expect(baixado.res.headers.get("cache-control")).toBe("private, max-age=2592000, immutable");
       const linha = await prisma.projetoDocumento.findUnique({ where: { id: doc } });
       expect(linha).toMatchObject({ tipo: "CONTRATO", enviadoPorNome: "Gabriela (fictícia)", arquivoPendente: true, arquivoTipo: "application/pdf" });
 

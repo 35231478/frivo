@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { respostaDoArquivo } from "@/lib/arquivos/servidor";
+import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { validarArquivoUpload } from "@/lib/anexos-server";
 import { MSG_ARQUIVO_OBRIGATORIO, MSG_TIPO_DOCUMENTO_ARQUIVO, TAMANHO_MAX_DOCUMENTO } from "@/lib/projetos/regras";
 import { arquivoDoDocumento, definirVisibilidadeDocumento, excluirDocumento, MSG_DOCUMENTO_NAO_ENCONTRADO, substituirDocumento } from "@/lib/projetos/servidor";
@@ -8,7 +8,10 @@ import { quemDa, tratar } from "@/lib/projetos/rotas";
 
 type Params = { params: Promise<{ id: string; documentoId: string }> };
 
-/** GET — o arquivo (?inline=1 abre no navegador); também o de uma versão substituída. Pede Projetos › Visualizar. */
+/**
+ * GET — o arquivo (?inline=1 abre no navegador); também o de uma versão substituída. Pede Projetos › Visualizar.
+ * Substituir cria outro id (o PUT abaixo), então o arquivo de um id nunca muda e o navegador guarda (antes: no-store).
+ */
 export async function GET(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("projetos", "visualizar");
   if (guard.erro) return guard.resposta;
@@ -16,7 +19,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   const { id, documentoId } = await params;
   const a = await arquivoDoDocumento(empresaId, id, documentoId);
   if (!a) return NextResponse.json({ erro: MSG_DOCUMENTO_NAO_ENCONTRADO }, { status: 404 });
-  return respostaDoArquivo(empresaId, a, req.nextUrl.searchParams.get("inline") === "1");
+  return respostaDoArquivo(empresaId, a, req.nextUrl.searchParams.get("inline") === "1", { cacheSegundos: CACHE_ARQUIVO_FIXO_SEGUNDOS });
 }
 
 /** PUT (multipart, campo "arquivo") — substitui o arquivo: o anterior fica guardado, com a trilha. Pede Projetos › Editar. */
