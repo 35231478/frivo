@@ -506,7 +506,7 @@ export async function recusarDespesa(empresaId: string, id: string, usuarioId: s
 
 /** O mapa de categorias como a tela mostra: a ligada (ou a de mesmo nome) de cada categoria fixa. */
 export async function categoriasParaTela(empresaId: string) {
-  const [mapa, ativas] = await Promise.all([mapaDaEmpresa(empresaId), prisma.categoriaFinanceira.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } })]);
+  const [mapa, ativas] = await Promise.all([mapaDaEmpresa(empresaId), prisma.categoriaFinanceira.findMany({ where: { empresaId, ativo: true, grupo: false, OR: [{ tipo: "DESPESA" }, { tipo: null }] }, orderBy: { nome: "asc" }, select: { id: true, nome: true } })]);
   return { mapa, ativas, efetivas: Object.fromEntries(Object.keys(NOME_CATEGORIA).map((c) => [c, categoriaFinanceiraDe(c as CategoriaDespesa, { mapa, ativas })])) as Record<CategoriaDespesa, string | null> };
 }
 

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { motivoCategoriaDaConta, type TipoCategoria } from "@/lib/financeiro/plano-categorias";
 
 /**
  * Isolamento multi-tenant dos VÍNCULOS recebidos no corpo das requisições: todo id que aponta
@@ -60,12 +61,17 @@ export async function validarRefEmpresa(modelo: ModeloRef, id: string | null | u
  * precisa estar ativa (manter a `atual`, mesmo inativa, é aceito). Devolve o que gravar, com o nome
  * da categoria (cópia só como histórico/fallback — a tela mostra o nome da categoria ligada).
  */
-export async function categoriaParaGravar(categoriaId: string | null | undefined, empresaId: string, atual?: string | null):
+export async function categoriaParaGravar(categoriaId: string | null | undefined, empresaId: string, atual?: string | null, tipoConta?: TipoCategoria):
   Promise<{ categoriaId?: string | null; nome?: string | null }> {
   if (categoriaId === undefined) return {};
   if (!categoriaId) return { categoriaId: null, nome: null };
   await validarRefEmpresa("categoriaFinanceira", categoriaId, empresaId, "Categoria financeira", { novoAtivo: true, manter: [atual] });
-  const c = await prisma.categoriaFinanceira.findFirst({ where: { id: categoriaId, empresaId }, select: { nome: true } });
+  const c = await prisma.categoriaFinanceira.findFirst({ where: { id: categoriaId, empresaId }, select: { id: true, nome: true, tipo: true, grupo: true } });
+  // Plano de categorias (PR 2): grupo nunca; a do outro lado só se a conta já a tinha. Sem tipo = "A classificar", vale dos dois lados.
+  if (c && tipoConta) {
+    const motivo = motivoCategoriaDaConta(c, tipoConta, [atual]);
+    if (motivo) throw new ErroRefEmpresa(motivo);
+  }
   return { categoriaId, nome: c?.nome ?? null };
 }
 

@@ -46,7 +46,7 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
   });
   if (!conta) notFound();
   const [categorias, contaPadraoId] = await Promise.all([
-    prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
+    prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true, tipo: true, grupo: true, grupoId: true, codigo: true } }),
     contaPadraoDaEmpresa(empresaId),
   ]);
   const forn = fornecedorDaConta(conta);

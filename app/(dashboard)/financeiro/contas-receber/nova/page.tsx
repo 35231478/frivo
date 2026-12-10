@@ -24,7 +24,7 @@ export default async function NovaCobrancaPage({ searchParams }: { searchParams:
 
   const { receita } = await searchParams;
   const categoriaInicial = receita === PARAM_RECEITA_PRODUTO
-    ? categoriaDeProduto(await prisma.categoriaFinanceira.findMany({ where: { empresaId: u.empresaId, ativo: true }, select: { id: true, nome: true, ativo: true } }))?.id ?? ""
+    ? categoriaDeProduto(await prisma.categoriaFinanceira.findMany({ where: { empresaId: u.empresaId, ativo: true }, select: { id: true, nome: true, ativo: true, tipo: true, grupo: true } }))?.id ?? ""
     : "";
 
   return (
