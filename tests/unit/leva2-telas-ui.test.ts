@@ -45,22 +45,21 @@ afterEach(async () => { await act(async () => root?.unmount()); caixa?.remove();
 /* ───────────────────────── 1. central da OS ───────────────────────── */
 
 describe("1. central da OS: o layout pela largura disponível", () => {
-  it("a ficha só vai para o lado com 56rem disponíveis (sobram ≥ 576 px para o atendimento); abaixo, uma coluna", () => {
+  it("a Geral (OS no jeito do Field) só vira duas colunas com 56rem disponíveis: a ficha à esquerda, o atendimento à direita; abaixo, uma coluna", () => {
     const css = fonte("app/globals.css");
     expect(css).toContain(".os-central { container: os-central / inline-size; }");
-    expect(css).toMatch(/@container os-central \(min-width: 56rem\) \{\s*\.os-colunas \{\s*display: grid; grid-template-columns: minmax\(0, 1fr\) 20rem;/);
-    expect(css).toContain('grid-template-areas: "atendimento ficha" "secoes ficha";');
+    expect(css).toMatch(/@container os-central \(min-width: 56rem\) \{\s*\.os-colunas \{\s*display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
+    expect(css).toContain('grid-template-areas: "ficha atendimento";');
     // os pares de cartões do Resumo saíram com o Resumo
     expect(css).not.toContain(".os-pares");
   });
 
   it("a ficha usa as classes de container — e não decide pela tela (xl:/md:)", () => {
     const detalhe = fonte("components/os/os-detalhe.tsx");
-    expect(detalhe).toContain('<div className="os-central">');
+    expect(detalhe).toContain('<div className="os-central" role="tabpanel" data-painel-aba="geral">');
     expect(detalhe).toContain('<div className="os-colunas" data-colunas-os>');
     expect(detalhe).toContain('className="os-col-atendimento ');
     expect(detalhe).toContain('className="os-col-ficha ');
-    expect(detalhe).toContain('className="os-col-secoes ');
     expect(detalhe).not.toMatch(/xl:grid-cols-\[minmax\(0,1fr\)_24rem\]/);
     expect(detalhe).not.toContain("md:grid-cols-2");
   });

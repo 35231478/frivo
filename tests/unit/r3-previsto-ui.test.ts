@@ -59,10 +59,10 @@ describe("Previsto x executado", () => {
     expect(document.querySelector("[data-cartao='previsto-executado']")).toBeNull();
   });
 
-  it("está na seção Itens e valores, antes dos itens; a página carrega o orçamento de origem e o equipamento principal", () => {
+  it("está na aba Produtos e serviços, antes dos itens; a página carrega o orçamento de origem e o equipamento principal", () => {
     const raiz = path.resolve(__dirname, "../..");
     const detalhe = fs.readFileSync(path.join(raiz, "components/os/os-detalhe.tsx"), "utf8");
-    const secao = detalhe.slice(detalhe.indexOf("comercial: () => ("), detalhe.indexOf("materiais: () => ("));
+    const secao = detalhe.slice(detalhe.indexOf("produtos: () => ("), detalhe.indexOf("orcamentos: () => ("));
     expect(secao.indexOf("<PrevistoExecutado os={os} />")).toBeGreaterThan(-1);
     expect(secao.indexOf("<PrevistoExecutado os={os} />")).toBeLessThan(secao.indexOf("<OsOrcamento "));
     const pagina = fs.readFileSync(path.join(raiz, "app/(dashboard)/ordens/[id]/page.tsx"), "utf8");

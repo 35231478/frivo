@@ -21,6 +21,25 @@ documentos da fase 1 estão nesta pasta: `README.md`, `diagnostico.md`, `propost
   repositório nem em PR (dados reais e tela de outra empresa). A lista do que foi pedido está no fim de
   `perguntas.md`. Eles podem mudar detalhes da parte 5 (Produtos, Serviços, Despesas, Movimentações, Orçamentos,
   Vínculos), da Classificação, dos pontos dos formulários e da comunicação externa.
+- **Prints extras, primeira ronda (10/12):** uma OS de PMOC concluída (a Geral), o formulário PMOC e a aba Anexos.
+  O que mostraram, descrito com as nossas palavras:
+  - o número das abas é um **selo** azul e aparece **também com 0** nas abas que contam itens (Formulários,
+    Vínculos, Despesas, Anexos, Orçamentos). Produtos, Serviços, Movimentações, Comentários e Histórico ficam sem
+    número. A parte 1a já segue isso;
+  - na Geral, a coluna larga é a da **ficha** (Resumo da OS no alto, Dados do cliente, Localização...) e a
+    estreita, à direita, é a das **Atividades** ("Atividades (2/20)", Nova atividade, "Filtrar por", os cards
+    com compartilhar, editar e arquivar). Na parte 1a as colunas são iguais porque a direita ainda leva o
+    atendimento inteiro; a proporção do Field entra na parte 3, com os cards curtos;
+  - o **limite de anexos não é fixo em 20**: numa OS com 59 anexos o aviso diz "Limite de anexos: 59/59" e lembra
+    o tamanho (documentos até 10 MB, imagens e vídeos até 50 MB). O contador acompanha o total. Decisão do Edione
+    mantida: contador como no Field, **sem travar** (parte 4);
+  - Formulários: à esquerda, "Tipo de formulário", Responder, busca e a lista (situação, "Pontos: n", Público,
+    respondido por e em, última edição por e em); à direita, "Respostas (n)", Visibilidade, Arquivar e Salvar, e
+    as perguntas com foto e legenda por foto (parte 4);
+  - Anexos: "Lista de anexos (n/n)", busca, "Adicionar anexo" e a grade de cards com a foto, o título ("Sem
+    título" quando não há) e a data (parte 4).
+- **Produtos, Serviços, Despesas, Orçamentos e Vínculos:** nas OS recentes da equipe estão vazios (não usam no
+  Field). O usuário não vai tirar esses prints: seguir a estrutura vazia que a proposta já tem.
 
 ## Ordem das partes (fase 2)
 
@@ -29,7 +48,8 @@ de mesmo nome da `proposta.md`.
 
 | # | Parte | Banco | Situação |
 |---|---|---|---|
-| 1 | O painel por cima da lista, as abas do Field e o topo novo (Compartilhar, Exportar em PDF, Mais opções, X). Cada seção de hoje entra, sem mudar, na aba certa. Links antigos `?aba=` (tabela da seção 2 da proposta) | Não | A fazer: é a próxima |
+| 1a | As abas do Field e o topo novo (Atualizado em, Compartilhar, Exportar em PDF, Mais opções). Cada seção de hoje entra, sem mudar, na aba certa. Links antigos `?aba=` (tabela da seção 2 da proposta) | Não | Em PR (branch `claude/os-field-parte-1`) |
+| 1b | O painel por cima da lista, com o X que volta à lista como estava; `/ordens/[id]` direto continua valendo; tela inteira no celular | Não | A fazer: depois da 1a publicada |
 | 2 | Geral, coluna da esquerda: Dados do cliente (copiar, documento, Ver mais detalhes), Localização (endereço e mapa), Dados da OS (Marcadores, Identificador, Prazo, Tipo, Descrição com contador, Acordo de atendimento e, separados por uma linha, os campos do Frivo), Valores | Não | A fazer |
 | 3 | Geral, coluna da direita: cards curtos de atividade, filtro com "Arquivadas", Arquivar (card e Mais opções), Editar atividade em página ("Geral › Editar atividade") | Sim: `atividades_os.arquivada_em`, `arquivada_por_id` | A fazer |
 | 4 | Formulários (lista com situação, pontos, visibilidade, quem respondeu e editou; Responder, Salvar, Visibilidade, Arquivar) e Anexos (grade, assinatura como card, busca, contador n/20 sem travar) | Sim: `formulario_campos.pontos`, tabela `os_formulario_estado` | A fazer |
@@ -74,23 +94,27 @@ O SQL de cada parte está escrito na `proposta.md`, na parte correspondente.
 ## O código de hoje (onde mexer)
 
 - Página: `app/(dashboard)/ordens/[id]/page.tsx` monta `components/os/os-detalhe.tsx`.
-- Regra das seções e dos links: `lib/os/abas.ts` (`SECOES_OS`, `ABAS_GAVETA`, `destinoDoLink`,
-  `destinoDaPendencia`). A parte 1 troca as seções pelas abas do Field e mantém os mesmos ids antigos.
+- Regra das abas e dos links: `lib/os/abas.ts` (`ABAS_OS`, `abasVisiveis`, `destinoDoLink`, `destinoPermitido`,
+  `destinoDaPendencia`, `abasComPendencia`, `numeroDaAba`). Desde a parte 1a as seções e a gaveta são abas; os ids
+  antigos continuam valendo. Formulários e Vínculos entram em `ABAS_OS` nas partes 4 e 5; Produtos e Serviços
+  se separam na parte 5 (até lá, uma aba "Produtos e serviços").
 - Cabeçalho: `components/os/ficha/cabecalho-ficha.tsx` (próxima ação em `lib/os/ficha/proxima-acao.ts`, menu
   Mais, aceite, status à mão em `status-manual.tsx`).
 - Ficha e valores: `components/os/ficha/dados-ficha.tsx`, `ficha-os.tsx`, `valores-os.tsx`.
-- Seções: `components/os/ficha/secoes-os.tsx`, `prazos-os.tsx`, `components/os/central/previsto-executado.tsx`,
-  `prazo-atendimento.tsx`, `atraso-justificado.tsx`.
+- Prazos e etapas (a única seção recolhida que sobrou, na Geral): `components/os/ficha/secoes-os.tsx`,
+  `prazos-os.tsx`, `components/os/central/prazo-atendimento.tsx`, `atraso-justificado.tsx`. Previsto ×
+  executado, na aba Produtos e serviços: `components/os/central/previsto-executado.tsx`.
 - Atendimento: `components/os/ficha/atendimento.tsx`, `atendimento-visita.tsx`, `precisa-de-voce.tsx`,
   `components/os/os-atividades.tsx` (`ATIVIDADES_MAX = 20`), `components/os/os-visitas.tsx`; OS grande em
   `lib/os/ficha/os-grande.ts`.
-- Conversa e histórico (gaveta de hoje): `components/os/ficha/gaveta-conversa.tsx`, `historico-os.tsx`; regras
-  dos canais em `lib/chat/canais.ts` (`canal` é texto: o canal da comunicação externa não muda o banco).
+- Comentários e Histórico (eram a gaveta): `components/os/ficha/comentarios-aba.tsx` (as duas conversas lado a
+  lado e as não lidas), `historico-os.tsx`; regras dos canais em `lib/chat/canais.ts` (`canal` é texto: o canal
+  da comunicação externa não muda o banco).
 - Editar a OS: `components/os/central/editar-os.tsx`.
 - Relatórios: `/relatorio/os/[token]` (cliente), `/relatorio/atividade/[id]`, `/relatorio/aceite/[token]`,
   impressão interna `/ordens/[id]/relatorio` (em `app/(impressao)/`). Portal do cliente: `app/(portal)/portal/(protegido)/chamados/[id]`.
 - IA: `lib/ia/` e `/api/orcamentos/descricao-ia` (o mesmo serviço serve o "Reescrever com IA").
-- Limpeza pendente: `components/os/central/cabecalho-os.tsx` está sem uso. Remover depois da parte 1, com o OK
+- Limpeza pendente: `components/os/central/cabecalho-os.tsx` está sem uso. Remover depois da parte 1b, com o OK
   do usuário.
 
 ## Como rodar e tirar prints

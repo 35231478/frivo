@@ -76,8 +76,10 @@ rascunho onde a proposta o põe; a conversa entre as equipes leva a marca "Do Fr
 
 ## 2. As abas e os links antigos
 
-Ordem do Field, com a Cobrança do Frivo no fim enquanto o Edione não confirma (`perguntas.md`, lista, item 2). O número entre parênteses aparece quando há itens,
-como no Field. Uma aba sem permissão não aparece. Isso é decidido no servidor, como hoje.
+Ordem do Field, com a Cobrança do Frivo no fim (`perguntas.md`, lista, item 2, confirmado). O número aparece num
+selo, como no Field: nas abas que contam itens (Formulários, Vínculos, Despesas, Anexos, Orçamentos) aparece
+sempre, inclusive o 0 (visto nos prints extras de 10/12); em Comentários, as não lidas. Uma aba sem permissão não
+aparece. Isso é decidido no servidor, como hoje.
 
 | Aba | Número | Quem vê |
 |---|---|---|
@@ -163,6 +165,13 @@ As da visita e das seções:
 | Plano de visitas, Precisa de você (OS grande) | Geral, acima dos cards |
 
 ## Parte 1. O painel, as abas e o topo
+
+**Dois PRs.** A parte 1 vai em dois PRs pequenos: a **1a** traz as abas, o topo e os links antigos; a **1b**, o
+painel por cima da lista com o X. Na 1a, Formulários e Vínculos ainda não são abas (chegam nas partes 4 e 5, com o
+conteúdo; até lá, o link que pede por eles abre a Geral, onde está hoje o que vão mostrar) e Produtos e Serviços
+são uma aba só, "Produtos e serviços" (a lista de itens de hoje mistura os dois; a parte 5 separa). Na Geral, as
+duas colunas ficam iguais até a parte 3: no Field a coluna das atividades é a estreita, mas na 1a ela ainda leva o
+atendimento inteiro.
 
 **Painel por cima da lista (pergunta 1).** Como no Field, a OS abre num painel grande por cima da lista de OS,
 com um X para fechar. Fechar devolve à lista como estava (filtros, página e rolagem). O endereço `/ordens/[id]`
@@ -291,8 +300,9 @@ e quem pode arquivar, desarquivar e excluir.
 - A assinatura do cliente aparece como um card.
 - Busca por título e o botão Adicionar (foto, com referência e legenda, ou arquivo). Ver, Baixar e Excluir no
   card.
-- O contador "n/20" do Field aparece, mas não trava em 20 até o Edione decidir (lista, item 12): uma OS de PMOC
-  passa disso.
+- O contador do Field aparece, sem travar (confirmado pelo Edione, lista, item 12). Os prints extras de 10/12
+  mostraram que o limite do Field não é fixo em 20: numa OS de PMOC com 59 anexos o aviso diz "Limite de anexos:
+  59/59" e lembra o tamanho (documentos até 10 MB, imagens e vídeos até 50 MB). O contador acompanha o total.
 
 **Banco.** Os pontos de cada pergunta do modelo e, para cada formulário respondido (atividade, equipamento e
 modelo), a visibilidade e o arquivamento. Sem linha nessa tabela, o formulário fica visível e não arquivado, como

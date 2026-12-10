@@ -1,111 +1,166 @@
 /**
- * AS SEÇÕES DA FICHA DA OS e o destino dos links — regra pura (sem React).
+ * AS ABAS DA OS e o destino dos links — regra pura (sem React).
  *
- * Ficha da OS, parte 3: as 5 abas (Resumo, Comercial, Materiais & Compras, Financeiro, Relatórios & Anexos)
- * saíram. A tela tem o atendimento na frente, a ficha e os valores ao lado e, embaixo do atendimento,
- * seções recolhidas para o que é de escritório. Cada seção guarda o id da aba de onde veio, para os
- * links antigos (?aba=financeiro, ?aba=comercial…), as pendências da central e o "Também falta"
- * continuarem abrindo o lugar certo.
+ * OS aberta no jeito do Field (docs/os-field/proposta.md, parte 1): a tela ganha a barra de abas do Field, na ordem
+ * dele, e cada aba mostra o que estava na seção correspondente, sem mudar o conteúdo. As seções recolhidas e a
+ * gaveta "Conversa e histórico" saíram: viraram abas.
  *
- * O que apontava para o painel de Atividades (?aba=atividades, ?aba=formularios, "Acompanhar") leva ao
- * atendimento: a tela rola até ele e o destaca, como antes.
+ *  - Geral: a ficha à esquerda (com "Prazos e etapas") e o atendimento à direita;
+ *  - Produtos e serviços: os itens da OS e o previsto × executado (a parte 5 separa Produtos de Serviços);
+ *  - Despesas: as despesas de campo (quem vê o financeiro);
+ *  - Movimentações: a conferência, a separação, o material de campo e as compras;
+ *  - Anexos: os relatórios, as fotos e os documentos;
+ *  - Orçamentos: os orçamentos ligados;
+ *  - Comentários: a conversa com o técnico e a conversa entre as equipes;
+ *  - Histórico;
+ *  - Cobrança: medições, faturas, NFS-e e contas a receber (só quem vê o financeiro). Não tem no Field: fica no fim.
  *
- * Parte 4: a conversa e o histórico saíram das seções para a GAVETA "Conversa e histórico" (o botão do cabeçalho),
- * com três abas: Com o técnico, Entre as equipes e Histórico. Os links antigos (?aba=historico, ?aba=conversa) e o
- * do aviso no celular (#conversa-os) abrem a gaveta na aba certa.
+ * Formulários e Vínculos chegam nas partes 4 e 5; até lá, os links que pedem por eles abrem a Geral, onde está hoje
+ * o que eles vão mostrar (os checklists nas visitas, o contrato, o PMOC e a obra na ficha).
+ *
+ * Os links antigos continuam valendo: as abas da central (?aba=comercial, ?aba=financeiro…), as seções da ficha e a
+ * gaveta (?aba=conversa, ?aba=historico, #conversa-os). Quem não pode ver a aba pedida cai na Geral.
  */
 
-export const SECOES_OS = ["comercial", "materiais", "financeiro", "relatorios", "prazos"] as const;
-export type SecaoOs = (typeof SECOES_OS)[number];
+export const ABAS_OS = ["geral", "produtos", "despesas", "movimentacoes", "anexos", "orcamentos", "comentarios", "historico", "cobranca"] as const;
+export type AbaOs = (typeof ABAS_OS)[number];
 
-export const TITULO_SECAO: Record<SecaoOs, string> = {
-  comercial: "Itens e valores",
-  materiais: "Materiais e compras",
-  financeiro: "Cobrança",
-  relatorios: "Relatório, fotos e anexos",
-  prazos: "Prazos e etapas",
+export const TITULO_ABA: Record<AbaOs, string> = {
+  geral: "Geral",
+  produtos: "Produtos e serviços",
+  despesas: "Despesas",
+  movimentacoes: "Movimentações",
+  anexos: "Anexos",
+  orcamentos: "Orçamentos",
+  comentarios: "Comentários",
+  historico: "Histórico",
+  cobranca: "Cobrança",
 };
 
-/** As abas da gaveta "Conversa e histórico" (a de equipes só com a conversa entre as equipes ligada na empresa) */
-export const ABAS_GAVETA = ["tecnico", "equipes", "historico"] as const;
-export type AbaGaveta = (typeof ABAS_GAVETA)[number];
-export const TITULO_GAVETA = "Conversa e histórico";
-export const TITULO_ABA_GAVETA: Record<AbaGaveta, string> = { tecnico: "Com o técnico", equipes: "Entre as equipes", historico: "Histórico" };
+/** As duas conversas da aba Comentários (a de equipes só com a conversa entre as equipes ligada na empresa) */
+export const CONVERSAS_OS = ["tecnico", "equipes"] as const;
+export type ConversaOs = (typeof CONVERSAS_OS)[number];
+export const TITULO_CONVERSA: Record<ConversaOs, string> = { tecnico: "Com o técnico", equipes: "Entre as equipes" };
 
-/** O id que, em vez de abrir uma seção, leva ao atendimento (o antigo painel de Atividades) */
-export const PAINEL_ATIVIDADES = "atividades";
+/** O que a Geral destaca quando o link aponta para dentro dela */
+export type FocoGeral = "atividades" | "prazos";
 
 export interface DestinoDoLink {
-  /** A seção a abrir (null = nenhuma: o topo da OS ou o atendimento) */
-  secao: SecaoOs | null;
-  /** Rolar até o atendimento e destacá-lo */
-  painel: boolean;
-  /** Abrir a gaveta "Conversa e histórico" nesta aba (null = não abrir) */
-  gaveta: AbaGaveta | null;
+  aba: AbaOs;
+  /** Na Geral: rolar até o atendimento (atividades) ou abrir "Prazos e etapas" */
+  foco: FocoGeral | null;
+  /** Na aba Comentários: qual conversa abre */
+  conversa: ConversaOs | null;
 }
 
-const TOPO: DestinoDoLink = { secao: null, painel: false, gaveta: null };
-const PAINEL: DestinoDoLink = { secao: null, painel: true, gaveta: null };
-const secao = (s: SecaoOs): DestinoDoLink => ({ secao: s, painel: false, gaveta: null });
-const gaveta = (g: AbaGaveta): DestinoDoLink => ({ secao: null, painel: false, gaveta: g });
+const aba = (a: AbaOs, foco: FocoGeral | null = null, conversa: ConversaOs | null = null): DestinoDoLink => ({ aba: a, foco, conversa });
+const GERAL = aba("geral");
 
-/** Abas de hoje, abas antigas e ids que mudaram de casa: para onde cada um vai */
+/** Os ids de hoje, os das seções e da gaveta e os das abas antigas: para onde cada um vai */
 const DESTINO: Record<string, DestinoDoLink> = {
-  // o Resumo virou a própria tela (a ficha ao lado, o "O que falta" no cabeçalho)
-  resumo: TOPO, geral: TOPO,
-  // os prazos e as etapas com prazo (a antiga aba Prazos), que viviam no Resumo
-  prazos: secao("prazos"),
-  // a conversa e o histórico (no Resumo, depois na seção "Conversa e histórico"): a gaveta, na aba certa
-  historico: gaveta("historico"), conversa: gaveta("tecnico"), tecnico: gaveta("tecnico"), equipes: gaveta("equipes"),
-  // atividades e formulários respondidos: o atendimento
-  atividades: PAINEL, formularios: PAINEL,
-  comercial: secao("comercial"), orcamentos: secao("comercial"), orcamento: secao("comercial"), itens: secao("comercial"),
-  materiais: secao("materiais"), compras: secao("materiais"),
-  financeiro: secao("financeiro"), cobranca: secao("financeiro"),
-  relatorios: secao("relatorios"), anexos: secao("relatorios"),
+  geral: GERAL, resumo: GERAL,
+  // atividades e formulários respondidos (até a parte 4): o atendimento, na Geral
+  atividades: aba("geral", "atividades"), formularios: aba("geral", "atividades"),
+  // os prazos e as etapas com prazo: o cartão "Prazos e etapas", na Geral
+  prazos: aba("geral", "prazos"),
+  // o contrato, o PMOC e a obra estão na ficha até a aba Vínculos (parte 5)
+  vinculos: GERAL,
+  produtos: aba("produtos"), servicos: aba("produtos"), comercial: aba("produtos"), itens: aba("produtos"),
+  orcamentos: aba("orcamentos"), orcamento: aba("orcamentos"),
+  despesas: aba("despesas"),
+  movimentacoes: aba("movimentacoes"), materiais: aba("movimentacoes"), compras: aba("movimentacoes"),
+  anexos: aba("anexos"), relatorios: aba("anexos"),
+  comentarios: aba("comentarios", null, "tecnico"), conversa: aba("comentarios", null, "tecnico"), tecnico: aba("comentarios", null, "tecnico"),
+  equipes: aba("comentarios", null, "equipes"),
+  historico: aba("historico"),
+  cobranca: aba("cobranca"), financeiro: aba("cobranca"),
 };
 
-/** Para onde um ?aba= do link, uma pendência ou um clique na tela leva. O que não se conhece abre o topo. */
+/** Para onde um ?aba= do link, uma pendência ou um clique na tela leva. O que não se conhece abre a Geral. */
 export function destinoDoLink(id: string | null | undefined): DestinoDoLink {
-  if (!id) return TOPO;
-  return DESTINO[id] ?? TOPO;
+  if (!id) return GERAL;
+  return DESTINO[id] ?? GERAL;
 }
 
-/** O link que a tela grava ao abrir uma seção (dá para mandar "?aba=financeiro" para alguém) */
-export const linkDaSecao = (s: SecaoOs | null): string => (s ? `?aba=${s}` : "");
+export interface AcessoAbas {
+  /** Quem olha vê o financeiro (financeiro.visualizar) */
+  verFinanceiro: boolean;
+  /** A empresa usa o módulo Financeiro */
+  temFinanceiro: boolean;
+}
 
-/** O link da gaveta aberta numa aba (?aba=conversa abre a conversa com o técnico, como antes) */
-export const linkDaGaveta = (g: AbaGaveta | null): string => (g === "tecnico" ? "?aba=conversa" : g ? `?aba=${g}` : "");
+/** As abas que quem olha vê, na ordem do Field. A Cobrança e as Despesas, só quem vê o financeiro (como antes). */
+export function abasVisiveis(a: AcessoAbas): AbaOs[] {
+  return ABAS_OS.filter((x) => (x === "cobranca" ? a.verFinanceiro : x === "despesas" ? a.verFinanceiro && a.temFinanceiro : true));
+}
+
+/** O destino do link, com a permissão: a aba que quem olha não vê vira a Geral */
+export function destinoPermitido(d: DestinoDoLink, visiveis: readonly AbaOs[]): DestinoDoLink {
+  return visiveis.includes(d.aba) ? d : GERAL;
+}
+
+/** O link que a tela grava ao trocar de aba (dá para mandar "?aba=cobranca" para alguém); a Geral não grava nada */
+export function linkDaAba(a: AbaOs, conversa?: ConversaOs | null): string {
+  if (a === "geral") return "";
+  if (a === "comentarios") return conversa === "equipes" ? "?aba=equipes" : "?aba=comentarios";
+  return `?aba=${a}`;
+}
 
 /**
  * As âncoras dos links antigos (o aviso de mensagem no celular manda "#conversa-os"; a conversa tinha "#comentarios"):
- * a gaveta na aba da conversa.
+ * a aba Comentários, na conversa certa.
  */
-export function gavetaDaAncora(hash: string | null | undefined): AbaGaveta | null {
+export function conversaDaAncora(hash: string | null | undefined): ConversaOs | null {
   const h = (hash ?? "").replace(/^#/, "");
   return h === "conversa-os" ? "equipes" : h === "comentarios" ? "tecnico" : null;
 }
 
 /**
- * Pendências da central que apontavam para o Resumo: cada uma tem agora um lugar próprio na tela.
- * O prazo vencido e a etapa atrasada abrem "Prazos e etapas"; o adicional e o aceite são blocos do atendimento.
+ * Pendências da central que apontavam para o Resumo: cada uma tem um lugar próprio. O prazo vencido e a etapa
+ * atrasada abrem "Prazos e etapas"; o adicional e o aceite são blocos do atendimento. As outras seguem o ?aba= delas.
  */
-export type DestinoDaPendencia =
-  | { tipo: "painel" }
-  | { tipo: "secao"; secao: SecaoOs }
-  | { tipo: "bloco"; bloco: "adicionais" | "aceite" }
-  | { tipo: "topo" };
+export type DestinoDaPendencia = { tipo: "aba"; aba: string } | { tipo: "bloco"; bloco: "adicionais" | "aceite" };
 
 const PENDENCIA_DO_RESUMO: Record<string, DestinoDaPendencia> = {
-  "os-atrasada": { tipo: "secao", secao: "prazos" },
-  "sla-atrasado": { tipo: "secao", secao: "prazos" },
+  "os-atrasada": { tipo: "aba", aba: "prazos" },
+  "sla-atrasado": { tipo: "aba", aba: "prazos" },
   adicional: { tipo: "bloco", bloco: "adicionais" },
   aceite: { tipo: "bloco", bloco: "aceite" },
 };
 
 export function destinoDaPendencia(p: { chave: string; aba: string }): DestinoDaPendencia {
   if (p.aba === "resumo" && PENDENCIA_DO_RESUMO[p.chave]) return PENDENCIA_DO_RESUMO[p.chave];
-  const d = destinoDoLink(p.aba);
-  if (d.painel) return { tipo: "painel" };
-  return d.secao ? { tipo: "secao", secao: d.secao } : { tipo: "topo" };
+  return { tipo: "aba", aba: p.aba };
+}
+
+/** As abas (fora a Geral, que já está na frente) para onde uma pendência da central aponta: ganham o ponto */
+export function abasComPendencia(falta: { chave: string; aba: string }[]): Set<AbaOs> {
+  const abas = new Set<AbaOs>();
+  for (const p of falta) {
+    const d = destinoDaPendencia(p);
+    const a = d.tipo === "bloco" ? "geral" : destinoDoLink(d.aba).aba;
+    if (a !== "geral") abas.add(a);
+  }
+  return abas;
+}
+
+export interface ContagemAbas {
+  anexos: number;
+  orcamentos: number;
+  /** As despesas de campo da OS (null = não veio: quem olha não vê a aba) */
+  despesas: number | null;
+  /** As mensagens não lidas das conversas da OS */
+  naoLidas: number;
+}
+
+/**
+ * O selo com o número ao lado do nome, como no Field: nas abas que contam itens (Despesas, Anexos, Orçamentos) aparece
+ * sempre, inclusive o 0; em Comentários, só com mensagem não lida. As outras não têm número.
+ */
+export function numeroDaAba(a: AbaOs, c: ContagemAbas): number | null {
+  if (a === "anexos") return c.anexos;
+  if (a === "orcamentos") return c.orcamentos;
+  if (a === "despesas") return c.despesas;
+  if (a === "comentarios") return c.naoLidas > 0 ? c.naoLidas : null;
+  return null;
 }

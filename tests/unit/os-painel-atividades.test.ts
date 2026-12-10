@@ -3,12 +3,12 @@
  *  - a ordem do painel é a do calendário: pela data agendada, sem data no fim, canceladas por último, empate pela criação;
  *  - a observação curta: uma linha, espaços juntados, cortada numa palavra inteira com reticências; vazia = null;
  *  - o resumo do título: "2 de 4 concluídas", "1 atividade", "Nenhuma atividade" (canceladas não contam);
- *  - sem abas (Ficha da OS, parte 3): os links e as pendências abrem a seção que absorveu a aba; "atividades" e
- *    "formularios" levam ao atendimento (o antigo painel). O resto das regras da ficha: os-ficha-secoes.test.ts.
+ *  - OS aberta no jeito do Field (parte 1): os links abrem a aba certa; "atividades" e
+ *    "formularios" levam ao atendimento, na Geral. O resto das regras das abas: os-ficha-secoes.test.ts.
  */
 import { describe, expect, it } from "vitest";
 import { OBSERVACAO_CURTA_MAX, observacaoCurta, ordenarParaPainel, resumoDoPainel } from "@/lib/os/painel-atividades";
-import { PAINEL_ATIVIDADES, destinoDoLink } from "@/lib/os/abas";
+import { destinoDoLink } from "@/lib/os/abas";
 
 const a = (id: string, status: string, dataAgendada: string | null, criadoEm?: string) => ({ id, status, dataAgendada, criadoEm });
 
@@ -74,9 +74,8 @@ describe("resumoDoPainel", () => {
 });
 
 describe("o destino dos links e o atendimento", () => {
-  it("o id do atendimento (o antigo painel) é 'atividades'; 'atividades' e 'formularios' levam a ele", () => {
-    expect(PAINEL_ATIVIDADES).toBe("atividades");
-    expect(destinoDoLink("atividades")).toEqual({ secao: null, painel: true, gaveta: null });
-    expect(destinoDoLink("formularios")).toEqual({ secao: null, painel: true, gaveta: null });
+  it("'atividades' e 'formularios' levam ao atendimento, na Geral (os Formulários viram aba na parte 4)", () => {
+    expect(destinoDoLink("atividades")).toEqual({ aba: "geral", foco: "atividades", conversa: null });
+    expect(destinoDoLink("formularios")).toEqual({ aba: "geral", foco: "atividades", conversa: null });
   });
 });
