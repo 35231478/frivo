@@ -22,7 +22,7 @@ export const metadata: Metadata = { title: "Relatório da OS", robots: { index: 
  * Fica fora do layout do painel para imprimir limpo (A4).
  */
 export default async function RelatorioOsInternoPage({ params, searchParams }: {
-  params: Promise<{ id: string }>; searchParams: Promise<{ versao?: string }>;
+  params: Promise<{ id: string }>; searchParams: Promise<{ versao?: string; imprimir?: string }>;
 }) {
   const [{ id }, sp, session] = await Promise.all([params, searchParams, auth()]);
   const u = session?.user;
@@ -49,7 +49,7 @@ export default async function RelatorioOsInternoPage({ params, searchParams }: {
       `}</style>
       <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:min-h-0 print:bg-white print:py-0">
         <FotosNaImpressao />
-        <BarraRelatorioOs osId={id} versao={versao} linkCliente={geral ? `/relatorio/os/${geral.tokenPublico}` : null} />
+        <BarraRelatorioOs osId={id} versao={versao} linkCliente={geral ? `/relatorio/os/${geral.tokenPublico}` : null} imprimir={sp.imprimir === "1"} />
         <div className="max-w-4xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
           <RelatorioOsDocumento dados={dados} config={config} versao={versao} executadoPor={executadoPor} />
         </div>

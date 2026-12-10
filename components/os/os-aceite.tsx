@@ -60,11 +60,13 @@ export function useAceiteOs({ osId, statusOs, aoMudar }: {
     fetch(`/api/ordens/${osId}/aceite/visto`, { method: "POST" }).then((r) => { if (r.ok) atualizarSino(); }).catch(() => {});
   }, [naoVisto, podeEditar, osId]);
 
-  async function enviar() {
+  /** `canal`: só por e-mail ou só pelo WhatsApp (a janela Compartilhar); sem ele, os dois */
+  async function enviar(canal?: "email" | "whatsapp") {
     setErro(""); setEnviando(true);
-    const aba = abaPendente(); // abre já no clique: depois de esperar o servidor, o navegador bloquearia
+    // abre já no clique: depois de esperar o servidor, o navegador bloquearia (só quando pode ir ao WhatsApp)
+    const aba = canal === "email" ? { ir: () => {}, fechar: () => {} } : abaPendente();
     try {
-      const res = await fetch(`/api/ordens/${osId}/aceite/enviar`, { method: "POST" });
+      const res = await fetch(`/api/ordens/${osId}/aceite/enviar${canal ? `?canal=${canal}` : ""}`, { method: "POST" });
       const d: PedidoDeAceite & { erro?: string } = await res.json().catch(() => ({}));
       if (!res.ok) { aba.fechar(); setErro(d.erro ?? "Não foi possível enviar."); return; }
       if (d.whatsappUrl) aba.ir(d.whatsappUrl); else aba.fechar();
@@ -197,7 +199,7 @@ export function OsAceite({ osId, numero, cliente, statusOs, financeiro, aoMudar 
         </div>
         {podeEditar && (
           <div className="flex items-center gap-2 flex-wrap" data-acoes-aceite>
-            <Button type="button" size="sm" onClick={enviar} loading={enviando} data-enviar-aceite><Send className="w-4 h-4" aria-hidden /> Enviar ao cliente</Button>
+            <Button type="button" size="sm" onClick={() => void enviar()} loading={enviando} data-enviar-aceite><Send className="w-4 h-4" aria-hidden /> Enviar ao cliente</Button>
             {!semRegistro && (
               <>
                 <Button type="button" size="sm" variant="secondary" onClick={copiar} data-copiar-aceite><Copy className="w-4 h-4" aria-hidden /> Copiar link</Button>

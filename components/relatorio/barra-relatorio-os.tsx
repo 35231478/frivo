@@ -1,12 +1,19 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, Eye, Lock, Printer } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { VersaoRelatorio } from "@/lib/relatorio-os/config";
 
 /** Barra da tela logada do relatório: voltar, trocar a versão (interna × prévia do cliente) e imprimir/PDF. */
-export function BarraRelatorioOs({ osId, versao, linkCliente }: { osId: string; versao: VersaoRelatorio; linkCliente: string | null }) {
+export function BarraRelatorioOs({ osId, versao, linkCliente, imprimir = false }: { osId: string; versao: VersaoRelatorio; linkCliente: string | null; /** "Imprimir" do Mais opções (parte 6): abre já com a impressão */ imprimir?: boolean }) {
+  // Dá tempo das fotos chegarem antes de abrir a impressão
+  useEffect(() => {
+    if (!imprimir) return;
+    const t = window.setTimeout(() => window.print(), 1200);
+    return () => window.clearTimeout(t);
+  }, [imprimir]);
   const aba = (v: VersaoRelatorio, rotulo: string, Icone: typeof Eye) => (
     <Link
       href={`/ordens/${osId}/relatorio${v === "cliente" ? "?versao=cliente" : ""}`} aria-current={versao === v ? "page" : undefined} data-aba-versao={v}

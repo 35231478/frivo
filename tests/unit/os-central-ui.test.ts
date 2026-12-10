@@ -263,8 +263,10 @@ describe("cabeçalho-resumo da OS", () => {
     expect(frase()).toBe("Cancelada em 29/10 por Ana Gestora · cliente desistiu");
     expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("reabrir");
     expect(texto("[data-acao-principal='reabrir']")).toContain("Reabrir");
-    // nada a fazer numa OS cancelada além de reabrir: o "Mais" nem aparece (sem ajuste de status, sem cancelar)
-    expect($("[data-mais-acoes]")).toBeNull();
+    // numa OS cancelada o "Mais opções" só tem o do Field que vale sempre (Imprimir, Abrir relatório): sem ajuste, sem cancelar
+    await abrirMais();
+    expect(doMenu("[data-mais-imprimir]")).toBeTruthy();
+    expect(doMenu("[data-mais-arquivar-atividades]")).toBeNull();
     expect(doMenu("[data-ajustar-status]")).toBeNull();
     expect(doMenu("[data-mais-cancelar]")).toBeNull();
     expect($$("[data-alerta-secao]")).toHaveLength(0);
@@ -603,7 +605,7 @@ describe("status: ajuste manual discreto, aviso de divergência e volta ao autom
     // o ajuste à mão está no "Mais", com o automático de agora como dica
     expect($("[data-ajustar-status]")).toBeNull();
     await abrirMais();
-    expect(doMenu("[data-ajustar-status]")?.textContent).toBe("Ajustar o status à mãoautomático: Em execução");
+    expect(doMenu("[data-ajustar-status]")?.textContent).toBe("Ajustar a situação à mãoautomático: Em execução");
     await clicar(doMenu("[data-ajustar-status]"));
     const opcoes = [...($<HTMLSelectElement>("[data-painel-ajuste] select")!.options)].map((o) => o.value);
     expect(opcoes).not.toContain("CANCELADA");
@@ -644,7 +646,7 @@ describe("status: ajuste manual discreto, aviso de divergência e volta ao autom
     await montar(fixture({ status: "EM_ANDAMENTO", statusManual: true }));
     expect($("[data-aviso-manual]")).toBeNull();
     await abrirMais();
-    expect(doMenu("[data-ajustar-status]")?.textContent).toBe("Ajustar o status à mãoem ajuste manual");
+    expect(doMenu("[data-ajustar-status]")?.textContent).toBe("Ajustar a situação à mãoem ajuste manual");
     await clicar(doMenu("[data-ajustar-status]"));
     await clicar($("[data-painel-voltar-automatico]"));
     expect(chamadas.filter((c) => c.metodo === "PUT").map((c) => c.corpo)).toEqual([{ voltarAutomatico: true }]);
@@ -948,7 +950,10 @@ describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
     expect(document.querySelector("[role='dialog']")?.textContent).toContain("Aceite do cliente");
   });
 
-  it("enviar, copiar e colher ficam no Compartilhar (o link de assinatura do Field), junto com os relatórios; saíram do Mais", async () => {
+  it("a janela Compartilhar OS (parte 6): Link da OS e Link de Assinatura, cada um com E-mail, WhatsApp e Copiar; colher e os relatórios no fim", async () => {
+    respostas["GET /api/ordens/os1/compartilhar"] = { status: 200, corpo: { link: "https://x/relatorio/os/tkr", tipo: "relatorio", motivo: null } };
+    respostas["POST /api/ordens/os1/compartilhar"] = { status: 200, corpo: { emailEnviado: true, emailPara: "a@b.c" } };
+    respostas["POST /api/ordens/os1/aceite/enviar"] = { status: 200, corpo: { canal: "EMAIL", publicUrl: "https://x/aceite/tk1", emailEnviado: true, emailPara: "a@b.c" } };
     await montar(concluida());
     expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("faturar");
     expect($("[data-aceite-titulo]")).toBeNull();
@@ -956,19 +961,44 @@ describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
     expect(doMenu("[data-mais-enviar-aceite]")).toBeNull();
     await abrirMais();
     await clicar($("[data-compartilhar-os]"));
-    expect(["[data-mais-enviar-aceite]", "[data-mais-copiar-aceite]", "[data-mais-colher-aceite]", "[data-compartilhar-relatorios]"].map((x) => !!doMenu(x))).toEqual([true, true, true, true]);
-    await clicar(doMenu("[data-mais-copiar-aceite]"));
-    expect(copiados).toHaveLength(1);
+    const janela = document.querySelector("[data-compartilhar-janela]")!;
+    expect([...janela.querySelectorAll("[data-compartilhar-bloco] h3")].map((h) => h.textContent)).toEqual(["Link da OS", "Link de Assinatura"]);
+    expect([...janela.querySelectorAll("[data-compartilhar-bloco='link-os'] [data-compartilhar]")].map((b) => b.textContent?.trim())).toEqual(["E-mail", "WhatsApp", "Copiar"]);
+    expect([...janela.querySelectorAll("[data-compartilhar-bloco='link-assinatura'] [data-compartilhar]")].map((b) => b.textContent?.trim())).toEqual(["E-mail", "WhatsApp", "Copiar"]);
+    expect(janela.querySelector("[data-colher-assinatura-agora]")).toBeTruthy();
+    expect(janela.querySelector("[data-compartilhar-relatorios]")).toBeTruthy();
+    await clicar(janela.querySelector("[data-compartilhar='link-os-copiar']") as HTMLElement);
+    expect(copiados).toEqual(["https://x/relatorio/os/tkr"]);
+    await clicar(janela.querySelector("[data-compartilhar='link-os-email']") as HTMLElement);
+    expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/ordens/os1/compartilhar")?.corpo).toEqual({ canal: "email" });
+    await clicar(janela.querySelector("[data-compartilhar='assinatura-email']") as HTMLElement);
+    expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/ordens/os1/aceite/enviar?canal=email")).toBe(true);
+    await clicar(janela.querySelector("[data-compartilhar='assinatura-copiar']") as HTMLElement);
+    expect(copiados).toEqual(["https://x/relatorio/os/tkr", `${window.location.origin}/aceite/tk1`]);
+  });
+
+  it("o Mais opções na ordem do Field e, depois da linha, o do Frivo", async () => {
+    await montar(concluida());
+    await abrirMais();
+    const itens = [...document.querySelectorAll("[data-menu-acoes] [role='menuitem']")].map((e) => e.textContent?.replace(/(na aba Cobrança|automático: .*|em ajuste manual)$/, "").trim());
+    expect(itens).toEqual(["Imprimir", "Faturar", "Arquivar atividades", "Abrir relatório", "Emitir NFS-e", "Ajustar a situação à mão", "Cancelar a OS"]);
+    expect(doMenu("[data-mais-imprimir]")?.getAttribute("href")).toBe("/ordens/os1/relatorio?imprimir=1");
+    expect(doMenu("[data-mais-abrir-relatorio]")?.getAttribute("href")).toBe("/ordens/os1/relatorio?versao=cliente");
+    await clicar(doMenu("[data-mais-arquivar-atividades]"));
+    expect(document.querySelector("[data-arquivar-atividades]")?.textContent).toContain("Atividade a1");
   });
 
   it("quem só visualiza não tem as ações; confirmado, a prova fecha o atendimento", async () => {
     const { montarPermissoes } = await import("@/lib/permissoes");
     await montar(concluida(), undefined, montarPermissoes({ ordens: ["visualizar"] }));
     expect($("[data-enviar-aceite]")).toBeNull();
-    expect($("[data-mais-acoes]")).toBeNull();
-    // no Compartilhar, só os relatórios
+    // no Mais opções, só Imprimir e Abrir relatório; no Compartilhar, copiar o link e os relatórios (enviar pede editar)
+    await abrirMais();
+    expect([...document.querySelectorAll("[data-menu-acoes] [role='menuitem']")].map((e) => e.textContent?.trim())).toEqual(["Imprimir", "Abrir relatório"]);
+    await abrirMais();
     await clicar($("[data-compartilhar-os]"));
-    expect(doMenu("[data-mais-enviar-aceite]")).toBeNull();
+    expect(doMenu("[data-compartilhar='link-os-email']")).toBeNull();
+    expect(doMenu("[data-compartilhar='assinatura-email']")).toBeNull();
     expect(doMenu("[data-compartilhar-relatorios]")).toBeTruthy();
     act(() => root.unmount()); caixa.remove();
     respostas["GET /api/ordens/os1/aceite"] = { status: 200, corpo: { estado: "CONFIRMADO", statusOs: "CONCLUIDA", caminhoPublico: null,

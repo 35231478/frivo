@@ -111,6 +111,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     botaoLabel: "Ver orçamento", botaoVar: "link_orcamento" },
   { tipo: "ORCAMENTO_APROVADO_SEM_OS", nome: "Orçamento Aprovado — OS Pendente", assunto: "Orçamento {{numero_orcamento}} aprovado — agendamento do serviço",
     corpo: `${SAUDACAO("cliente_nome")}<p>O orçamento <strong>{{numero_orcamento}}</strong> foi aprovado. Para agendar a execução, responda a este e-mail com a melhor data.</p>` },
+  // OS igual ao Field (parte 6): o "Link da OS" da janela Compartilhar (o relatório da OS ou o chamado no Portal)
+  { tipo: "OS_LINK", nome: "Link da OS", assunto: "Ordem de serviço {{numero_os}} — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>Segue o link para acompanhar a ordem de serviço <strong>{{numero_os}}</strong>.</p>`,
+    botaoLabel: "Ver a OS", botaoVar: "link_documento" },
   { tipo: "OS_CONCLUIDA", nome: "OS Concluída", assunto: "Ordem de serviço {{numero_os}} concluída — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. O relatório do serviço está no botão abaixo; se você ainda não confirmou o recebimento, a confirmação fica no fim da página.</p>`,
     botaoLabel: "Ver o relatório", botaoVar: "link_documento" },
