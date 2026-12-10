@@ -66,11 +66,15 @@ export const FILTROS_SITUACAO = [
   { valor: "EM_ANDAMENTO", rotulo: "Em execução" },
   { valor: "CONCLUIDA", rotulo: "Concluídas" },
   { valor: "CANCELADA", rotulo: "Canceladas" },
+  { valor: "ARQUIVADAS", rotulo: "Arquivadas" },
 ] as const;
 export type FiltroSituacao = (typeof FILTROS_SITUACAO)[number]["valor"];
 
-export function filtrarPorSituacao<T extends { status: string }>(lista: readonly T[], filtro: string): T[] {
-  return filtro ? lista.filter((a) => a.status === filtro) : [...lista];
+/** As arquivadas (parte 2) só aparecem no filtro "Arquivadas"; nos outros, ficam de fora */
+export function filtrarPorSituacao<T extends { status: string; arquivadaEm?: string | Date | null }>(lista: readonly T[], filtro: string): T[] {
+  if (filtro === "ARQUIVADAS") return lista.filter((a) => a.arquivadaEm);
+  const naLista = lista.filter((a) => !a.arquivadaEm);
+  return filtro ? naLista.filter((a) => a.status === filtro) : naLista;
 }
 
 /** "Atividades (1/20)": quantas há e o limite (o contador do Field) */

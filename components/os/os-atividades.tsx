@@ -13,7 +13,7 @@ import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA, atividadeSemExecutor } from "@/lib/atividade-equipe";
-import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, Loader2, AlertTriangle, Car, Share2 } from "lucide-react";
+import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, Loader2, AlertTriangle, Car, Share2, Archive, ArchiveRestore } from "lucide-react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { FILTROS_SITUACAO, agendamentoDoCartao, duracaoRealMs, filtrarPorSituacao, observacaoDoCartao, textoDuracao, textoDuracaoEstimada } from "@/lib/os/ficha/geral-field";
 import { Modal } from "@/components/ui/modal";
@@ -58,7 +58,7 @@ export const ATIVIDADES_MAX = 20;
  * (o formulário abre logo abaixo dele); sem isso, o botão fica no rodapé da lista, como sempre.
  * `antesDaLista`: o que vai entre o cabeçalho e a lista (o plano de visitas da OS em campanha).
  */
-export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar }: {
+export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade }: {
   osId: string; atividades: any[]; clienteId?: string; unidadeId?: string | null; onMudou?: () => void;
   novaNoTopo?: boolean; cabecalho?: (botaoNova: ReactNode) => ReactNode; antesDaLista?: ReactNode;
   /**
@@ -79,6 +79,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   field?: boolean;
   /** O compartilhar do cartão (o relatório da visita) */
   onCompartilhar?: (a: any) => void;
+  /** Parte 2: editar abre a página "Editar atividade" (no lugar da Geral), em vez da janela */
+  onEditarAtividade?: (a: any) => void;
 }) {
   const [atividades, setAtividades] = useState(iniciais);
   // Agenda (anotação do Edione, 07/12): o dia escolhido já traz a hora padrão da empresa
@@ -181,6 +183,17 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   useEffect(() => {
     fetch("/api/tipos-os").then((r) => r.json()).then(setTiposOs).catch(() => {});
   }, []);
+
+  /** Parte 2: arquivar tira o cartão da lista (o filtro "Arquivadas" mostra e desarquiva); nada mais muda */
+  async function arquivar(a: any, sim: boolean) {
+    try {
+      const res = await fetch(`/api/ordens/${osId}/atividades/${a.id}/arquivar`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ arquivar: sim }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { toast(data.erro ?? "Não foi possível arquivar.", "erro"); return; }
+      setAtividades((p) => p.map((x) => (x.id === a.id ? { ...x, arquivadaEm: data.arquivadaEm ?? null } : x)));
+      toast(sim ? "Atividade arquivada. Veja em Filtrar por: Arquivadas." : "Atividade de volta na lista.");
+    } catch { toast("Erro de conexão.", "erro"); }
+  }
 
   function toggleExpand(id: string) {
     setExpandido((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -424,7 +437,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         const obs = observacaoCurta(a.observacao);
         const estado = estadoVisivelDaAtividade(a);
         if (field) return <CartaoField key={a.id} a={a} estado={estado} aberto={aberto} onAbrir={() => toggleExpand(a.id)} visita={visitas.get(a.id)}
-          onEditar={podeEditar ? () => abrirEdicao(a) : undefined} onCompartilhar={onCompartilhar} noRodape={noCabecalho?.(a)}>{aberto && detalhe(a)}</CartaoField>;
+          onEditar={podeEditar ? () => (onEditarAtividade ? onEditarAtividade(a) : abrirEdicao(a)) : undefined} onCompartilhar={onCompartilhar}
+          onArquivar={podeEditar ? () => arquivar(a, !a.arquivadaEm) : undefined} noRodape={noCabecalho?.(a)}>{aberto && detalhe(a)}</CartaoField>;
         return (
           <div key={a.id} className="border border-surface-border rounded-lg overflow-hidden" data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado}>
             <button type="button" onClick={() => toggleExpand(a.id)} data-abrir-atividade={a.id} aria-expanded={aberto}
@@ -642,9 +656,9 @@ function ErroModal({ texto }: { texto: string }) {
  * "Duração estimada", "Duração real" (sem as pausas), "Data/hora do agendamento" e "Observação". Embaixo, o que é
  * do Frivo (visita N de M, prazo, feitos, formulário) e "Ver o atendimento", que abre a visita inteira.
  */
-function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartilhar, noRodape, children }: {
+function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartilhar, onArquivar, noRodape, children }: {
   a: any; estado: string; aberto: boolean; onAbrir: () => void; visita?: { numero: number; total: number };
-  onEditar?: () => void; onCompartilhar?: (a: any) => void; noRodape?: ReactNode; children?: ReactNode;
+  onEditar?: () => void; onCompartilhar?: (a: any) => void; onArquivar?: () => void; noRodape?: ReactNode; children?: ReactNode;
 }) {
   const agora = useAgoraNoNavegador();
   const pausa = a.status === "EM_ANDAMENTO" ? pausaAberta<{ motivo: string; inicio: string; fim: string | null; impedimento: boolean }>(a.pausas ?? []) : null;
@@ -675,6 +689,12 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
               <button type="button" onClick={onEditar} title="Editar atividade" aria-label="Editar atividade" data-editar-atividade={a.id}
                 className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-surface-border text-ink-muted hover:text-acento hover:border-acento">
                 <Pencil className="w-4 h-4" />
+              </button>
+            )}
+            {onArquivar && (
+              <button type="button" onClick={onArquivar} title={a.arquivadaEm ? "Desarquivar" : "Arquivar"} aria-label={a.arquivadaEm ? "Desarquivar" : "Arquivar"} data-arquivar-atividade={a.id}
+                className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-surface-border text-ink-muted hover:text-acento hover:border-acento">
+                {a.arquivadaEm ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
               </button>
             )}
           </div>

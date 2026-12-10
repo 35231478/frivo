@@ -15,6 +15,8 @@ import { chaveDiaCivil, horaBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
 import { congelarAoConcluir } from "@/lib/projetos/apontamentos-server";
+import { CONCLUSAO_MAX, conferirHorarios } from "@/lib/os/ficha/editar-atividade";
+import { formatarDataHora } from "@/lib/utils";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
 
@@ -43,10 +45,15 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // continua podendo mudar o status e o resumo.
   const def = lerDefinicao(body);
   const veiculoPedido = lerVeiculo(body);
-  const editandoDados = [titulo, tipoOsId, tecnicoId, dataAgendada, duracaoMin, observacao, def, veiculoPedido, prazo].some((v) => v !== undefined);
+  // Parte 2 do "igual ao Field": o escritório ajusta o início e a conclusão ("Ajuste se necessário") e escreve a
+  // descrição da conclusão, como no Editar atividade do Field
+  const { iniciadaEm, concluidaEm, relatorioConclusao } = body;
+  const editandoDados = [titulo, tipoOsId, tecnicoId, dataAgendada, duracaoMin, observacao, def, veiculoPedido, prazo, iniciadaEm, concluidaEm, relatorioConclusao].some((v) => v !== undefined);
   if (editandoDados) {
     if (!pode(session.user!.permissoes, "ordens", "editar", session.user!.role))
       return NextResponse.json({ erro: "Sem permissão para editar a atividade" }, { status: 403 });
+    if (relatorioConclusao !== undefined && relatorioConclusao !== null && (typeof relatorioConclusao !== "string" || relatorioConclusao.length > CONCLUSAO_MAX))
+      return NextResponse.json({ erro: `A descrição da conclusão tem no máximo ${CONCLUSAO_MAX} caracteres.` }, { status: 400 });
     if (titulo !== undefined && !String(titulo).trim())
       return NextResponse.json({ erro: "O título da atividade é obrigatório." }, { status: 400 });
     // Tipo de OS e técnico precisam ser da mesma empresa
@@ -102,6 +109,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (semPedido) return NextResponse.json({ erro: semPedido }, { status: 409 });
   }
 
+  const horarios = iniciadaEm !== undefined || concluidaEm !== undefined
+    ? conferirHorarios({ status: status ?? existente.status, iniciadaEm, concluidaEm, iniciadaAntes: existente.iniciadaEm, concluidaAntes: existente.concluidaEm }, new Date())
+    : null;
+  if (horarios && !horarios.ok) return NextResponse.json({ erro: horarios.erro }, { status: 400 });
+
   const data: any = {};
   // Concluir grava a data da conclusão; reabrir limpa (Desempenho: "no prazo")
   if (status !== undefined) Object.assign(data, { status }, marcaDeConclusao(existente.status, status), marcaDeInicio(existente.status, status));
@@ -117,6 +129,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (prazo !== undefined) data.prazo = prazo ? new Date(prazo) : null;
   if (observacao !== undefined) data.observacao = observacao;
   if (resumo !== undefined) data.resumo = resumo;
+  if (relatorioConclusao !== undefined) data.relatorioConclusao = relatorioConclusao ? String(relatorioConclusao) : null;
+  // o ajuste à mão vale mais que a marca automática do mesmo salvar (concluir agora e acertar a hora junto)
+  if (horarios?.ok && horarios.iniciadaEm !== undefined) data.iniciadaEm = horarios.iniciadaEm;
+  if (horarios?.ok && horarios.concluidaEm !== undefined) data.concluidaEm = horarios.concluidaEm;
 
   const atualizado = await prisma.$transaction(async (tx) => {
     if (Object.keys(data).length) await tx.atividadeOs.update({ where: { id: atividadeId }, data });
@@ -155,6 +171,18 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (status === "CONCLUIDA" && existente.status !== "CONCLUIDA") {
     await congelarAoConcluir(empresaId, atividadeId, session.user!.id ?? null)
       .catch((e) => { console.error("[projetos] custo por hora não congelado", e); return false; });
+  }
+
+  // O ajuste dos horários fica no histórico (antes → depois)
+  const mudou = (antes: Date | null, depois: Date | null | undefined) => depois !== undefined && (antes?.getTime() ?? null) !== (depois?.getTime() ?? null);
+  const trocas = [
+    horarios?.ok && mudou(existente.iniciadaEm, horarios.iniciadaEm) ? `início ${existente.iniciadaEm ? formatarDataHora(existente.iniciadaEm) : "vazio"} → ${horarios.iniciadaEm ? formatarDataHora(horarios.iniciadaEm) : "vazio"}` : null,
+    horarios?.ok && mudou(existente.concluidaEm, horarios.concluidaEm) ? `conclusão ${existente.concluidaEm ? formatarDataHora(existente.concluidaEm) : "vazio"} → ${horarios.concluidaEm ? formatarDataHora(horarios.concluidaEm) : "vazio"}` : null,
+  ].filter(Boolean);
+  if (trocas.length) {
+    await prisma.osHistorico.create({
+      data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Horários da atividade ajustados", detalhes: `"${existente.titulo}": ${trocas.join("; ")}` },
+    });
   }
 
   if (status && status !== existente.status) {

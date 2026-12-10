@@ -21,6 +21,8 @@ import { AceiteNaOs, useAceiteOs } from "@/components/os/os-aceite";
 import { OsPendenciaOrcamento } from "@/components/os/os-pendencia-orcamento";
 import { CabecalhoFicha, FaixaSituacao } from "@/components/os/ficha/cabecalho-ficha";
 import { DadosDaOs, DadosDoCliente, RecolhidoFrivo, ResumoDaOs } from "@/components/os/ficha/geral-field";
+import { EditarAtividadePagina, TrilhaEditarAtividade } from "@/components/os/ficha/editar-atividade";
+import { toast } from "@/components/ui/avisos";
 import type { DestinoAcao } from "@/lib/os/ficha/proxima-acao";
 import { AtendimentoOs, visitaComAtendimento } from "@/components/os/ficha/atendimento";
 import { FichaOs } from "@/components/os/ficha/ficha-os";
@@ -80,6 +82,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const naoLidas = useNaoLidasDaOs(initialOs.id, versaoNaoLidas);
   const [gerandoMedicao, setGerandoMedicao] = useState(false);
   const [abrirVisita, setAbrirVisita] = useState<{ id: string; vez: number } | null>(null);
+  /** Parte 2: a atividade aberta em "Editar atividade" (no lugar da Geral) */
+  const [editandoAtividade, setEditandoAtividade] = useState<any | null>(null);
   const [abrirNfse, setAbrirNfse] = useState(false);
   const [erroAcao, setErroAcao] = useState("");
   // Corrigir ou estornar um material do campo muda os destaques da conferência: o aviso relê
@@ -294,7 +298,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
     <div className="space-y-5" data-os-central>
       <NomeNaTrilha id={os.id} nome={os.chamadoNumero ?? os.numero} />
       <CabecalhoFicha
-        os={os} central={central} onIr={irAoDestino} abas={barraDeAbas}
+        os={os} central={central} onIr={irAoDestino}
+        abas={editandoAtividade ? <TrilhaEditarAtividade onVoltar={() => setEditandoAtividade(null)} /> : barraDeAbas}
         onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))}
         gerarMedicao={{ pode: podeGerarMedicao, carregando: gerandoMedicao, executar: gerarMedicao }}
         nfse={{ pode: podeNfse, abrir: () => { setAbrirNfse(true); irPara("cobranca"); } }}
@@ -309,7 +314,14 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
 
       {/* A Geral, como no Field: a ficha à esquerda e o atendimento à direita. No celular, uma coluna na ordem do Field:
           a ficha e depois o atendimento (app/globals.css). As outras abas mostram o que estava nas seções. */}
-      {aba === "geral" ? (
+      {editandoAtividade ? (
+        /* Parte 2: Editar atividade toma o lugar da Geral, como no Field ("‹ Geral › Editar atividade" no lugar das abas) */
+        <div className="os-central">
+          <EditarAtividadePagina key={editandoAtividade.id} osId={os.id} atividade={editandoAtividade}
+            onFechar={() => setEditandoAtividade(null)}
+            onSalvo={() => { setEditandoAtividade(null); toast("Atividade salva."); router.refresh(); }} />
+        </div>
+      ) : aba === "geral" ? (
       <div className="os-central" role="tabpanel" data-painel-aba="geral">
       <div className="os-colunas" data-colunas-os>
         <aside className="os-col-ficha space-y-4 min-w-0" data-coluna-ficha aria-label="Ficha da OS">
@@ -350,6 +362,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
 
           {/* O ATENDIMENTO NA FRENTE (parte 2): as visitas, com os equipamentos atendidos */}
           <AtendimentoOs ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")} abrirVisita={abrirVisita}
+            onEditarAtividade={(a) => { setEditandoAtividade(a); document.querySelector("[data-os-central]")?.scrollIntoView?.({ block: "start" }); }}
             rodape={
               /* Aceite do cliente: a prova de quem confirmou fecha o atendimento. Aguardando, sem faixa: o status está na frase
                  do topo e enviar, copiar o link e colher a assinatura estão no botão "Pedir a confirmação do cliente" ou no Compartilhar */
