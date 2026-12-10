@@ -82,10 +82,11 @@ describe.skipIf(!URL_PG)("F3: a transferência entre contas (PostgreSQL real)", 
     expect(e.totais.total).toEqual({ v: 0, q: 0 });
     const itau = await ext.extratoDaEmpresa("e1", { de: "2026-12-01", ate: "2026-12-31", contas: "itau" }, AGORA);
     expect(itau.linhas.map((l) => [l.id, l.saldo])).toEqual([[`te-${id}`, 800]]);
-    // O Realizado antigo do fluxo não mostra a transferência
+    // O fluxo diário (F4) mostra a transferência nas colunas dela; com as duas contas, se anula
     const fc = await import("@/lib/financeiro/fluxo-caixa-server");
-    const r = await fc.realizadoNoPeriodo("e1", { dias: { de: "2026-12-01", ate: "2026-12-31" }, gte: dia("2026-12-01"), lt: dia("2027-01-01") } as any);
-    expect([r.movimentos.length, r.entradas, r.saidas]).toEqual([0, 0, 0]);
+    const f = await fc.fluxoDiarioDaEmpresa("e1", { mes: "2026-12" }, AGORA);
+    expect(f.totais).toEqual({ recebimentos: 0, pagamentos: 0, transferenciasEntrada: 300, transferenciasSaida: 300 });
+    expect(f.saldoFinal).toBe(f.saldoAnterior);
   });
 
   it("criar barra: conta de outra empresa, conta inativa e data depois de hoje, cada erro no campo dele", async () => {

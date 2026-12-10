@@ -1,0 +1,42 @@
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeftRight, ChevronDown, Plus, TrendingDown, TrendingUp } from "lucide-react";
+import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+
+export const HREF_NOVA_RECEITA = "/financeiro/contas-receber/nova";
+export const HREF_NOVA_DESPESA = "/financeiro/contas-pagar/nova";
+
+/**
+ * O Nova ▾ do extrato e do fluxo de caixa, como no Conta Azul: Receita, Despesa e Transferência, com os atalhos
+ * Alt+R, Alt+D e Alt+T. A transferência abre a gaveta da tela (`onTransferencia`).
+ */
+export function MenuNovoLancamento({ podeReceber, onTransferencia }: { podeReceber: boolean; onTransferencia: () => void }) {
+  const router = useRouter();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "r" && podeReceber) { e.preventDefault(); router.push(HREF_NOVA_RECEITA); }
+      if (k === "d") { e.preventDefault(); router.push(HREF_NOVA_DESPESA); }
+      if (k === "t") { e.preventDefault(); onTransferencia(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router, podeReceber, onTransferencia]);
+
+  return (
+    <MenuAcoes rotulo="Nova" largura="w-56" dadosGatilho={{ "data-nova": "menu" }}
+      classeGatilho="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm"
+      gatilho={<><Plus className="w-4 h-4" /> Nova <ChevronDown className="w-4 h-4" /></>}>
+      {(fechar) => (
+        <>
+          {podeReceber && <ItemMenu id="nova-receita" icone={TrendingUp} href={HREF_NOVA_RECEITA}><span className="flex-1">Receita</span><kbd className="text-[11px] text-ink-subtle">Alt+R</kbd></ItemMenu>}
+          <ItemMenu id="nova-despesa" icone={TrendingDown} href={HREF_NOVA_DESPESA}><span className="flex-1">Despesa</span><kbd className="text-[11px] text-ink-subtle">Alt+D</kbd></ItemMenu>
+          <ItemMenu id="nova-transferencia" icone={ArrowLeftRight} className="text-left" onClick={() => { fechar(); onTransferencia(); }}><span className="flex-1">Transferência</span><kbd className="text-[11px] text-ink-subtle">Alt+T</kbd></ItemMenu>
+        </>
+      )}
+    </MenuAcoes>
+  );
+}

@@ -71,7 +71,7 @@ export async function executarLoteReceber(p: PedidoLote): Promise<ResultadoLote>
       if (!linha) { itens.push({ id, numero: id, motivo: NAO_ENCONTRADA, saldo: 0 }); continue; }
       const regra = { ...linha, notas: linha.notasFiscais, renegociacao: await ehRenegociacao(tx, linha) };
       contas.set(id, regra);
-      itens.push({ id, numero: linha.numero, motivo: motivoLoteReceber(p.acao, regra, p.vencimento ?? undefined), saldo: saldoDaConta(linha) });
+      itens.push({ id, numero: linha.numero, motivo: motivoLoteReceber(p.acao, regra, p.vencimento ?? undefined, p.contaBancariaId), saldo: saldoDaConta(linha) });
     }
     const resumo = resumoLote(itens);
     const feitas: ItemFeito[] = [];
