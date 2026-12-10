@@ -17,7 +17,8 @@ import { createHash, randomBytes } from "node:crypto";
 /** Licitações, fase 1: "licitacao-edital" — o PDF do edital no cartão (licitacoes) */
 /** R1 "Executado por": "assinatura-tecnico" — o PNG da assinatura do colaborador (tecnicos e tecnico_assinaturas) */
 /** Licitações, fase 1: "documento-empresa" — a certidão, o contrato social, o balanço… (documentos_empresa) */
-export type TipoArquivo = "chat" | "chat-miniatura" | "os-anexo" | "pmoc-laudo" | "projeto-doc" | "art" | "equipamento-foto" | "anotacao" | "whatsapp" | "atendimento-foto" | "atendimento-miniatura" | "relatorio-pdf" | "assinatura-tecnico" | "documento-empresa" | "licitacao-edital";
+/** Fotos fora do banco (b): "orcamento-anexo" — a foto ou o arquivo anexado à proposta (orcamento_anexos) */
+export type TipoArquivo = "chat" | "chat-miniatura" | "os-anexo" | "pmoc-laudo" | "projeto-doc" | "art" | "equipamento-foto" | "anotacao" | "whatsapp" | "atendimento-foto" | "atendimento-miniatura" | "relatorio-pdf" | "assinatura-tecnico" | "documento-empresa" | "licitacao-edital" | "orcamento-anexo";
 
 const EXTENSOES: Record<string, string> = {
   "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif",
@@ -53,7 +54,7 @@ export function novaChave(empresaId: string, tipo: TipoArquivo, mime: string, ag
 export function chaveDaEmpresa(chave: string | null | undefined, empresaId: string): boolean {
   if (!chave || !ID_SEGURO.test(empresaId)) return false;
   if (chave.includes("..") || chave.includes("//") || chave.includes("\\") || /[\s?#%]/.test(chave)) return false;
-  return /^[A-Za-z0-9_-]+\/(chat|chat-miniatura|os-anexo|pmoc-laudo|projeto-doc|art|equipamento-foto|anotacao|whatsapp|atendimento-foto|atendimento-miniatura|relatorio-pdf|assinatura-tecnico|documento-empresa|licitacao-edital)\/\d{4}\/\d{2}\/[0-9a-f]{32}\.[a-z0-9]{1,5}$/.test(chave) && chave.startsWith(`${empresaId}/`);
+  return /^[A-Za-z0-9_-]+\/(chat|chat-miniatura|os-anexo|pmoc-laudo|projeto-doc|art|equipamento-foto|anotacao|whatsapp|atendimento-foto|atendimento-miniatura|relatorio-pdf|assinatura-tecnico|documento-empresa|licitacao-edital|orcamento-anexo)\/\d{4}\/\d{2}\/[0-9a-f]{32}\.[a-z0-9]{1,5}$/.test(chave) && chave.startsWith(`${empresaId}/`);
 }
 
 /** sha256 em hexadecimal */
