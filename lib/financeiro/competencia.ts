@@ -6,11 +6,13 @@
  * Quais lançamentos:
  *  - RECEITA: a conta a receber avulsa ou o lançamento parcelado uma vez só ("3x", com o valor cheio; as parcelas não
  *    entram). Ficam fora a cancelada, a excluída e a renegociação (vale a cobrança original, como no total do receber);
- *  - DESPESA: a conta a pagar não cancelada; a da repetição, cada ocorrência.
+ *  - DESPESA: a conta a pagar não cancelada; a da repetição, cada ocorrência; a parcelada (P1 do pagar) uma vez só,
+ *    pela 1ª parcela, que é o lançamento ("3x", com o valor cheio das parcelas não canceladas).
  *
  * A data (nada é gravado nas contas antigas):
  *  - receita: a data de competência; sem ela, o vencimento (a regra do receber); sem os dois, o dia em que foi criada;
- *  - despesa: com o mês de referência (a repetição), o dia do vencimento dentro daquele mês; sem ele, o vencimento.
+ *  - despesa: a data de competência (P1 do pagar); sem ela, com o mês de referência (a repetição), o dia do
+ *    vencimento dentro daquele mês; sem os dois, o vencimento.
  */
 import { chaveDiaCivil } from "@/lib/fuso";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
@@ -43,7 +45,11 @@ export interface ReceitaCompetencia {
 /** A conta a pagar como o servidor manda */
 export interface DespesaCompetencia {
   id: string; numero: string; descricao: string; valorTotal: unknown; status: string;
-  dataVencimento?: Date | string | null; criadoEm: Date | string;
+  dataCompetencia?: Date | string | null; dataVencimento?: Date | string | null; criadoEm: Date | string;
+  /** Parcelado (P1 do pagar): todas as parcelas apontam para a 1ª (inclusive ela), que é o lançamento */
+  lancamentoId?: string | null; parcelaTotal?: number | null;
+  /** A soma das parcelas não canceladas do lançamento (o servidor manda na 1ª parcela) */
+  valorLancamento?: unknown;
   recorrenciaId?: string | null; refAno?: number | null; refMes?: number | null;
   notaCompraId?: string | null; pedidoCompraId?: string | null;
   categoriaId?: string | null; centroCustoId?: string | null;
@@ -79,7 +85,8 @@ export function diaDaReceita(c: Pick<ReceitaCompetencia, "dataCompetencia" | "da
   return chaveDiaCivil(c.dataCompetencia ?? c.dataVencimento ?? c.criadoEm);
 }
 
-export function diaDaDespesa(c: Pick<DespesaCompetencia, "dataVencimento" | "criadoEm" | "refAno" | "refMes">): string {
+export function diaDaDespesa(c: Pick<DespesaCompetencia, "dataCompetencia" | "dataVencimento" | "criadoEm" | "refAno" | "refMes">): string {
+  if (c.dataCompetencia) return chaveDiaCivil(c.dataCompetencia);
   const venc = c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null;
   if (c.refAno && c.refMes && c.refMes >= 1 && c.refMes <= 12) {
     const dia = Math.min(venc ? Number(venc.slice(8, 10)) : 1, ultimoDia(c.refAno, c.refMes));
@@ -107,10 +114,21 @@ export function linhaDaReceita(c: ReceitaCompetencia): LinhaCompetencia {
   };
 }
 
+/** A despesa parcelada: a 1ª parcela é o lançamento (aponta para ela mesma) */
+export const ehLancamentoParcelado = (c: Pick<DespesaCompetencia, "id" | "lancamentoId" | "parcelaTotal">) =>
+  !!c.lancamentoId && c.lancamentoId === c.id && (c.parcelaTotal ?? 0) > 1;
+/** As outras parcelas não entram: o lançamento já leva o valor cheio */
+export const ehParcelaDeOutroLancamento = (c: Pick<DespesaCompetencia, "id" | "lancamentoId">) => !!c.lancamentoId && c.lancamentoId !== c.id;
+
 export function linhaDaDespesa(c: DespesaCompetencia): LinhaCompetencia {
+  const parcelado = ehLancamentoParcelado(c);
   return {
-    id: `cp-${c.id}`, contaId: c.id, lista: "pagar", tipo: "SAIDA", dia: diaDaDespesa(c), valor: reais(cent(c.valorTotal)),
-    origem: origemDaDespesa(c), numero: c.numero, descricao: c.descricao, nome: c.nome, condicao: "1x",
+    id: `cp-${c.id}`, contaId: c.id, lista: "pagar", tipo: "SAIDA", dia: diaDaDespesa(c),
+    valor: reais(cent(parcelado && c.valorLancamento != null ? c.valorLancamento : c.valorTotal)),
+    origem: origemDaDespesa(c),
+    // O número do lançamento, sem o "/1" da 1ª parcela
+    numero: parcelado ? c.numero.replace(/\/1$/, "") : c.numero,
+    descricao: c.descricao, nome: c.nome, condicao: parcelado ? `${c.parcelaTotal}x` : "1x",
     repeticao: !!c.recorrenciaId,
     categoriaId: c.categoriaId ?? null, categoria: null, centroCustoId: c.centroCustoId ?? null,
     href: hrefContaPagar(c.id), origemFrivo: null,
@@ -182,7 +200,7 @@ export function montarCompetencia(p: {
   receitas: ReceitaCompetencia[]; despesas: DespesaCompetencia[]; dias: DiasPeriodo;
   filtros: FiltrosCompetencia; ordem?: OrdemCompetencia; dir?: "asc" | "desc";
 }): Competencia {
-  const todas = [...p.receitas.map(linhaDaReceita), ...p.despesas.map(linhaDaDespesa)].filter((l) => noPeriodo(l.dia, p.dias));
+  const todas = [...p.receitas.map(linhaDaReceita), ...p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d)).map(linhaDaDespesa)].filter((l) => noPeriodo(l.dia, p.dias));
   const visiveis = ordenarCompetencia(todas.filter((l) => linhaPassaCompetencia(l, p.filtros)), p.ordem ?? "competencia", p.dir ?? "asc");
   const pessoas = [...new Set(todas.map((l) => l.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   return { todas, visiveis, totais: totaisCompetencia(visiveis), pessoas };
