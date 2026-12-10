@@ -3,11 +3,11 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
-  Ban, Building2, ChevronDown, ChevronLeft, FileBarChart, FileDown, FileText, Lock, MoreHorizontal,
+  Ban, ChevronDown, ChevronLeft, FileBarChart, FileDown, FileText, Lock, MoreHorizontal,
   Copy, PenLine, Pencil, Receipt, Send, Share2, SlidersHorizontal,
   UserRound, X,
 } from "lucide-react";
-import { cn, formatarDataHora, LABELS_PRIORIDADE, LABELS_STATUS_OS } from "@/lib/utils";
+import { cn, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
 import { ROTULO_ESTAGIO } from "@/lib/os/status";
 import type { CentralOs } from "@/lib/os/central";
 import { estadoDoAceite } from "@/lib/os/aceite";
@@ -21,7 +21,6 @@ import { useAgoraNoNavegador } from "@/lib/ui/use-agora";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { Button } from "@/components/ui/button";
-import { StatusPill, TOM_PRIORIDADE } from "@/components/ui/status-pill";
 import { MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { EditarOs } from "@/components/os/central/editar-os";
 import { OsInativarBotao } from "@/components/os/os-inativar";
@@ -37,48 +36,28 @@ import { usePainelOs } from "@/components/os/ficha/painel-os";
  * ajustar à mão" (foi para o "Mais") e a faixa de cancelada (a frase diz). O inventário de cada botão está em
  * docs/os-redesenho/diagnostico.md.
  *
- * OS aberta no jeito do Field (docs/os-field/proposta.md, parte 1): o topo segue o do Field.
- *  - Linha 1: o número, a prioridade e "Atualizado em"; à direita, Compartilhar, Exportar em PDF e Mais opções.
- *  - Linha 2: o cliente e o local.
- *  - Linha 3: a frase da situação, a trilha e, à direita, a próxima ação e o "Também falta" (do Frivo, confirmados
- *    pelo Edione: docs/os-field/perguntas.md, item 1).
- *  - Embaixo, as abas (quem monta a tela passa).
+ * OS bem igual ao Field (docs/os-field/igual-ao-field.md, parte 1): uma linha só, como no Field. O lápis num círculo
+ * (edita a OS; saiu do Mais), "OS" e o número e o "Atualizado em"; à direita, Compartilhar, Exportar em PDF, Mais
+ * opções e o X do painel. Embaixo, as abas (quem monta a tela passa). A prioridade, o cliente e o local saíram do topo
+ * (estão em Dados do cliente e em Mais informações, na Geral). A frase da situação, a trilha, a próxima ação e o
+ * "Também falta" (do Frivo) viraram a faixa da Geral (FaixaSituacao, abaixo).
  * O botão "Conversa e histórico" saiu: a conversa e o histórico são as abas Comentários e Histórico. Pedir a
  * confirmação do cliente, copiar o link e colher a assinatura foram do Mais para o Compartilhar, junto com os
  * relatórios. No celular, os três botões ficam só com o ícone.
  */
-
-/** A prioridade só aparece quando informa: Alta, Urgente, Crítico */
-const PRIORIDADE_VISIVEL = new Set(["ALTA", "URGENTE", "CRITICO"]);
 
 /** A cor do ponto da frase */
 const PONTO: Record<TomSituacao, string> = {
   previsto: "bg-previsto", acento: "bg-acento", vivo: "bg-ok", atencao: "bg-atencao", ok: "bg-ok", atrasado: "bg-atrasado",
 };
 
-export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMedicao, nfse, pedidoAceite }: {
-  os: any;
-  central: CentralOs;
-  /** Levar ao painel, a uma aba ou a um bloco da tela */
-  onIr: (destino: DestinoAcao) => void;
-  /** A barra de abas da OS, embaixo do topo (presa com ele ao rolar) */
-  abas?: ReactNode;
-  onAtualizado: (os: any) => void;
-  /** OS de contrato concluída: gerar a medição (a página faz a chamada) */
-  gerarMedicao: { pode: boolean; carregando: boolean; executar: () => void };
-  /** Emitir a NFS-e (abre na aba Financeiro) */
-  nfse: { pode: boolean; abrir: () => void };
-  /** O aceite do cliente (components/os/os-aceite): enviar, copiar o link e colher a assinatura ficam no botão ou no Compartilhar */
-  pedidoAceite?: ControleAceite;
-}) {
+/** O que o topo e a faixa da Geral calculam juntos: a frase da situação, a trilha e a próxima ação */
+function useSituacaoDaOs(os: any, central: CentralOs) {
   const { pode } = usePermissoes();
   const modulos = useModulos();
   const relogio = useAgoraNoNavegador();
   const temFinanceiro = modulos.tem("financeiro");
   const podeEditar = pode("ordens", "editar");
-  const [editando, setEditando] = useState(false);
-  const [ajustando, setAjustando] = useState(false);
-  const [cancelando, setCancelando] = useState(false);
 
   const { status, prazoOs } = central;
   const cancelada = status.exibido === "CANCELADA";
@@ -109,16 +88,34 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
   });
   const comQuem = aguardando === "conferir" ? comQuemEsta(conferencia?.conferentes ?? [], "conferir") : null;
 
-  const cliente = os.cliente?.nomeFantasia ?? os.cliente?.nome;
-  const local = os.unidade ? [os.unidade.nome, os.unidade.cidade && `${os.unidade.cidade}/${os.unidade.estado}`].filter(Boolean).join(" — ") : null;
-  const vivo = situacao.tom === "vivo";
+  return { pode, temFinanceiro, podeEditar, status, prazoOs, cancelada, fechada, situacao, conferencia, trilha, passoAtual, etapaAtual, tituloTrilha, acao, tambem, aguardando, comQuem };
+}
+
+export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMedicao, nfse, pedidoAceite }: {
+  os: any;
+  central: CentralOs;
+  /** Levar ao painel, a uma aba ou a um bloco da tela */
+  onIr: (destino: DestinoAcao) => void;
+  /** A barra de abas da OS, embaixo do topo (presa com ele ao rolar) */
+  abas?: ReactNode;
+  onAtualizado: (os: any) => void;
+  /** OS de contrato concluída: gerar a medição (a página faz a chamada) */
+  gerarMedicao: { pode: boolean; carregando: boolean; executar: () => void };
+  /** Emitir a NFS-e (abre na aba Financeiro) */
+  nfse: { pode: boolean; abrir: () => void };
+  /** O aceite do cliente (components/os/os-aceite): enviar, copiar o link e colher a assinatura ficam no botão ou no Compartilhar */
+  pedidoAceite?: ControleAceite;
+}) {
+  const { pode, temFinanceiro, podeEditar, status, cancelada, fechada, acao } = useSituacaoDaOs(os, central);
+  const [editando, setEditando] = useState(false);
+  const [ajustando, setAjustando] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
 
   // O "Mais": o que não é a ação do momento, sempre no mesmo lugar
   const podeVerFatura = pode("financeiro", "visualizar") && temFinanceiro;
   const ultimaFatura = os.faturamento?.faturas?.length ? os.faturamento.faturas[os.faturamento.faturas.length - 1] : os.fatura ?? null;
   const saldoAFaturar = !os.contrato && os.faturamento && os.faturamento.saldo > 0 && os.faturamento.faturas.length > 0 && temFinanceiro && pode("financeiro", "medicoes") && os.status === "CONCLUIDA";
   const itensMais = {
-    editar: podeEditar && !cancelada,
     ajustar: podeEditar && !cancelada,
     gerarMedicao: gerarMedicao.pode && acao?.tipo !== "gerar-medicao",
     nfse: nfse.pode,
@@ -132,8 +129,6 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
   const atualizadoEm = os.atualizadoEm ? formatarDataHora(os.atualizadoEm) : null;
   // No painel por cima da lista (parte 1b), o X fecha: no celular no lugar da seta de voltar, no computador no canto
   const painel = usePainelOs();
-  // O recuo das linhas 2 e 3 acompanha a seta (ou o X do celular); no computador, dentro do painel, não há nada à esquerda
-  const recuo = cn("sm:pl-10", painel && "md:pl-0");
 
   return (
     <>
@@ -152,14 +147,17 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                 <ChevronLeft className="w-5 h-5" />
               </Link>
             )}
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight tabular-nums">{os.chamadoNumero ?? os.numero}</h1>
-                {PRIORIDADE_VISIVEL.has(os.prioridade) && (
-                  <StatusPill tom={TOM_PRIORIDADE[os.prioridade] ?? "atencao"} data-prioridade-os={os.prioridade}>{LABELS_PRIORIDADE[os.prioridade]}</StatusPill>
-                )}
-                {atualizadoEm && <span className="hidden sm:inline text-xs text-ink-muted" data-atualizado-em>Atualizado em {atualizadoEm}</span>}
-              </div>
+            {/* Como no Field: o lápis num círculo edita a OS; ao lado, "OS" e o número e o "Atualizado em" */}
+            {podeEditar && !cancelada && (
+              <button type="button" onClick={() => { if (!fechada) setEditando(true); }} disabled={!!fechada} title={fechada || "Editar a OS"}
+                aria-label="Editar a OS" data-editar-os-abrir={fechada ? undefined : ""} data-editar-os-travado={fechada ? "" : undefined}
+                className="shrink-0 w-9 h-9 rounded-full bg-acento-claro text-acento inline-flex items-center justify-center hover:bg-frivo-100 disabled:opacity-60 disabled:cursor-not-allowed">
+                {fechada ? <Lock className="w-4 h-4" aria-hidden /> : <Pencil className="w-4 h-4" aria-hidden />}
+              </button>
+            )}
+            <div className="min-w-0 flex items-center gap-x-2.5 gap-y-0.5 flex-wrap self-center">
+              <h1 className="font-display text-xl sm:text-[22px] font-bold text-ink tracking-tight tabular-nums">{tituloDaOs(os.chamadoNumero ?? os.numero)}</h1>
+              {atualizadoEm && <span className="hidden sm:inline text-xs text-ink-muted" data-atualizado-em>Atualizado em {atualizadoEm}</span>}
             </div>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0" data-acoes-topo>
@@ -185,11 +183,6 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                 gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Mais opções</span></>}>
                 {(fechar) => (
                   <>
-                    {itensMais.editar && (fechada ? (
-                      <ItemMenu desabilitado titulo={fechada} dica={fechada} icone={Lock} dados={{ "data-editar-os-travado": "" }}>Editar a OS</ItemMenu>
-                    ) : (
-                      <ItemMenu icone={Pencil} onClick={() => { fechar(); setEditando(true); }} dados={{ "data-editar-os-abrir": "" }}>Editar a OS</ItemMenu>
-                    ))}
                     {itensMais.saldo && <ItemMenu icone={FileText} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "financeiro" }); }} dados={{ "data-mais-faturar-saldo": "" }}>Faturar o saldo</ItemMenu>}
                     {itensMais.gerarMedicao && <ItemMenu icone={FileBarChart} onClick={() => { fechar(); gerarMedicao.executar(); }} dados={{ "data-mais-gerar-medicao": "" }}>Gerar medição</ItemMenu>}
                     {itensMais.nfse && <ItemMenu icone={Send} onClick={() => { fechar(); nfse.abrir(); }} dados={{ "data-acao": "emitir-nfse-os" }}>Emitir NFS-e</ItemMenu>}
@@ -199,7 +192,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                         <Receipt className="w-4 h-4 text-ink-muted" aria-hidden /> Ver a fatura
                       </Link>
                     )}
-                    {(itensMais.ajustar || itensMais.cancelar) && (itensMais.editar || itensMais.saldo || itensMais.gerarMedicao || itensMais.nfse || itensMais.fatura) && <SeparadorMenu />}
+                    {(itensMais.ajustar || itensMais.cancelar) && (itensMais.saldo || itensMais.gerarMedicao || itensMais.nfse || itensMais.fatura) && <SeparadorMenu />}
                     {itensMais.ajustar && (
                       <ItemMenu icone={SlidersHorizontal} onClick={() => { fechar(); setAjustando(true); }} dados={{ "data-ajustar-status": "" }}
                         dica={status.manual ? "em ajuste manual" : `automático: ${ROTULO_ESTAGIO[status.automatico]}`}>
@@ -219,54 +212,6 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
             )}
           </div>
         </div>
-        {/* Linha 2: o cliente e o local, na largura toda (no celular os botões da linha 1 não apertam) */}
-        <p className={cn("text-sm text-ink mt-1 flex items-center gap-1.5 flex-wrap", recuo)}>
-          <Building2 className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden="true" />
-          <span className="font-semibold" data-cliente-os>{cliente}</span>
-          {local && <span className="text-ink-muted">· {local}</span>}
-        </p>
-
-        {/* Linha 3: a situação numa frase e a trilha mínima; à direita, a próxima ação e o "Também falta" */}
-        <div className={cn("mt-3 flex items-start justify-between gap-x-4 gap-y-3 flex-wrap", recuo)}>
-          <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap min-w-0">
-            <p className="flex items-center gap-2 flex-wrap text-[15px] text-ink" data-frase-situacao data-status-os={status.exibido} data-tom={situacao.tom}
-              {...(vivo ? { "data-andamento-ao-vivo": "" } : {})}>
-              <span className={cn("w-2 h-2 shrink-0 rounded-full", PONTO[situacao.tom], vivo && "ponto-pulsando")} aria-hidden data-ponto-estado data-pulsa={vivo || undefined} />
-              <strong className="font-semibold" data-frase-principal>{situacao.principal}</strong>
-              {situacao.detalhes.map((d, i) => (
-                <span key={i} className="text-ink-muted" {...(status.manual && i === situacao.detalhes.length - 1 ? { "data-status-manual": "" } : {})}>{` · ${d}`}</span>
-              ))}
-              {situacao.atraso && <span className="font-semibold text-atrasado-texto" data-atraso-os>{` · ${situacao.atraso}`}</span>}
-            </p>
-            {trilha && (
-              <span className="inline-flex items-center gap-2" data-trilha-os title={tituloTrilha}>
-                <span className="flex items-center gap-[3px]" aria-hidden>
-                  {trilha.map((x) => (
-                    <i key={x.etapa} data-etapa={x.etapa} data-estado={x.estado}
-                      className={cn("block w-5 h-[5px] rounded-full", x.estado === "futuro" ? "bg-surface-border" : "bg-acento", x.estado === "atual" && "ring-2 ring-acento-claro")} />
-                  ))}
-                </span>
-                <span className="text-xs text-ink-muted hidden sm:inline">{status.exibido === "FATURADA" ? `${trilha.length} de ${trilha.length}` : `${passoAtual + 1} de ${trilha.length}`} · {etapaAtual ? ROTULO_ETAPA_TRILHA[etapaAtual] : ROTULO_ESTAGIO[status.exibido]}</span>
-              </span>
-            )}
-          </div>
-          {(acao || comQuem || tambem.length > 0) && (
-            <div className="flex flex-col items-stretch sm:items-end gap-1 w-full sm:w-auto" data-proxima-acao={acao?.tipo ?? ""}>
-              {acao && <BotaoDaAcao acao={acao} os={os} onIr={onIr} gerarMedicao={gerarMedicao} pedidoAceite={pedidoAceite} />}
-              {comQuem && (
-                <span className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-lg border border-surface-border bg-white px-3 py-1.5 text-sm text-ink-muted"
-                  data-com-quem-esta={aguardando ?? ""} title={conferencia?.espera ? "Faturar vem depois da conferência" : undefined}>
-                  <UserRound className="w-4 h-4 shrink-0" aria-hidden /> {comQuem}
-                </span>
-              )}
-              {tambem.length > 0 && <TambemFalta itens={tambem} pedidoAceite={pedidoAceite} onIr={(p) => onIr(destinoDoTambemFalta(p))} />}
-            </div>
-          )}
-        </div>
-
-        {/* Um envio da confirmação do cliente que falhou: o motivo fica perto do botão */}
-        {pedidoAceite?.erro && <p role="alert" className={cn("mt-2 text-sm text-atrasado-texto break-all", recuo)} data-erro-aceite-os>{pedidoAceite.erro}</p>}
-
         {abas && <div className="mt-3 -mb-4">{abas}</div>}
       </header>
 
@@ -281,6 +226,63 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
           onAlterado={(novo) => { setCancelando(false); onAtualizado({ status: novo, statusManual: false }); }} />
       )}
     </>
+  );
+}
+
+/**
+ * A FAIXA DA SITUAÇÃO (do Frivo): a frase da situação, a trilha, a próxima ação e o "Também falta". O Field não tem;
+ * fica no alto da Geral, à esquerda, no espaço que o Field deixa livre acima do Resumo da OS
+ * (docs/os-field/igual-ao-field.md). Só na Geral.
+ */
+export function FaixaSituacao({ os, central, onIr, gerarMedicao, pedidoAceite }: {
+  os: any; central: CentralOs; onIr: (destino: DestinoAcao) => void;
+  gerarMedicao: { pode: boolean; carregando: boolean; executar: () => void };
+  pedidoAceite?: ControleAceite;
+}) {
+  const { status, situacao, conferencia, trilha, passoAtual, etapaAtual, tituloTrilha, acao, tambem, aguardando, comQuem } = useSituacaoDaOs(os, central);
+  const vivo = situacao.tom === "vivo";
+  return (
+    <section data-faixa-situacao aria-label="Situação da OS"
+      className="bg-white rounded-card border border-surface-border shadow-card px-4 py-3">
+      <div className="flex items-center justify-between gap-x-4 gap-y-3 flex-wrap">
+        <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap min-w-0">
+          <p className="flex items-center gap-2 flex-wrap text-sm text-ink" data-frase-situacao data-status-os={status.exibido} data-tom={situacao.tom}
+            {...(vivo ? { "data-andamento-ao-vivo": "" } : {})}>
+            <span className={cn("w-2 h-2 shrink-0 rounded-full", PONTO[situacao.tom], vivo && "ponto-pulsando")} aria-hidden data-ponto-estado data-pulsa={vivo || undefined} />
+            <strong className="font-semibold" data-frase-principal>{situacao.principal}</strong>
+            {situacao.detalhes.map((d, i) => (
+              <span key={i} className="text-ink-muted" {...(status.manual && i === situacao.detalhes.length - 1 ? { "data-status-manual": "" } : {})}>{` · ${d}`}</span>
+            ))}
+            {situacao.atraso && <span className="font-semibold text-atrasado-texto" data-atraso-os>{` · ${situacao.atraso}`}</span>}
+          </p>
+          {trilha && (
+            <span className="inline-flex items-center gap-2" data-trilha-os title={tituloTrilha}>
+              <span className="flex items-center gap-[3px]" aria-hidden>
+                {trilha.map((x) => (
+                  <i key={x.etapa} data-etapa={x.etapa} data-estado={x.estado}
+                    className={cn("block w-4 h-1 rounded-full", x.estado === "futuro" ? "bg-surface-border" : "bg-acento", x.estado === "atual" && "ring-2 ring-acento-claro")} />
+                ))}
+              </span>
+              <span className="text-xs text-ink-muted hidden sm:inline">{status.exibido === "FATURADA" ? `${trilha.length} de ${trilha.length}` : `${passoAtual + 1} de ${trilha.length}`} · {etapaAtual ? ROTULO_ETAPA_TRILHA[etapaAtual] : ROTULO_ESTAGIO[status.exibido]}</span>
+            </span>
+          )}
+        </div>
+        {(acao || comQuem || tambem.length > 0) && (
+          <div className="flex flex-col items-stretch sm:items-end gap-1 w-full sm:w-auto" data-proxima-acao={acao?.tipo ?? ""}>
+            {acao && <BotaoDaAcao acao={acao} os={os} onIr={onIr} gerarMedicao={gerarMedicao} pedidoAceite={pedidoAceite} />}
+            {comQuem && (
+              <span className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-lg border border-surface-border bg-white px-3 py-1.5 text-sm text-ink-muted"
+                data-com-quem-esta={aguardando ?? ""} title={conferencia?.espera ? "Faturar vem depois da conferência" : undefined}>
+                <UserRound className="w-4 h-4 shrink-0" aria-hidden /> {comQuem}
+              </span>
+            )}
+            {tambem.length > 0 && <TambemFalta itens={tambem} pedidoAceite={pedidoAceite} onIr={(p) => onIr(destinoDoTambemFalta(p))} />}
+          </div>
+        )}
+      </div>
+      {/* Um envio da confirmação do cliente que falhou: o motivo fica perto do botão */}
+      {pedidoAceite?.erro && <p role="alert" className="mt-2 text-sm text-atrasado-texto break-all" data-erro-aceite-os>{pedidoAceite.erro}</p>}
+    </section>
   );
 }
 
@@ -396,4 +398,9 @@ function TambemFalta({ itens, onIr, pedidoAceite }: { itens: { chave: string; te
       )}
     </div>
   );
+}
+
+/** "OS 1220", como no Field; o número que já vem com "OS-" fica como está */
+export function tituloDaOs(numero: string): string {
+  return /^os\b/i.test(numero) ? numero : `OS ${numero}`;
 }

@@ -48,7 +48,7 @@ describe("1. central da OS: o layout pela largura disponível", () => {
   it("a Geral (OS no jeito do Field) só vira duas colunas com 56rem disponíveis: a ficha à esquerda, o atendimento à direita; abaixo, uma coluna", () => {
     const css = fonte("app/globals.css");
     expect(css).toContain(".os-central { container: os-central / inline-size; }");
-    expect(css).toMatch(/@container os-central \(min-width: 56rem\) \{\s*\.os-colunas \{\s*display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
+    expect(css).toMatch(/@container os-central \(min-width: 56rem\) \{\s*\.os-colunas \{\s*display: grid; grid-template-columns: minmax\(0, 1fr\) 24rem;/);
     expect(css).toContain('grid-template-areas: "ficha atendimento";');
     // os pares de cartões do Resumo saíram com o Resumo
     expect(css).not.toContain(".os-pares");

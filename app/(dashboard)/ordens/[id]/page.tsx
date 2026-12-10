@@ -46,8 +46,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const os = await prisma.ordemServico.findFirst({
     where: { id, empresaId },
     include: {
-      cliente: { select: { id: true, nome: true, nomeFantasia: true } },
-      unidade: { select: { id: true, nome: true, cidade: true, estado: true } },
+      cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, telefone: true, email: true, logo: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
+      unidade: { select: { id: true, nome: true, cidade: true, estado: true, logradouro: true, numero: true, complemento: true, bairro: true, cep: true, latitude: true, longitude: true } },
       contrato: { select: { id: true, numero: true, materiaisCampo: true } },
       // Orçamento aprovado que gerou a OS ("Gerar OS"): vira um atalho no cabeçalho
       // Previsto x executado (Resumo): o que o orçamento previa (quantidade dos serviços e equipamentos cobertos)
@@ -65,7 +65,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
       atividades: {
         include: {
           tipoOs: { select: { id: true, nome: true, cor: true } },
-          tecnico: { select: { id: true, nome: true, especialidades: true } },
+          tecnico: { select: { id: true, nome: true, especialidades: true, avatar: true } },
           equipe: { select: { id: true, nome: true, cor: true } },
           tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
           // A9: todas as equipes escolhidas e quem estava (informado pelo app)
