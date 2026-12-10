@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FormField } from "@/components/ui/form-field";
 import { Modal } from "@/components/ui/modal";
+import { Dica } from "@/components/ui/dica";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { usePodeCriar } from "@/components/ui/select-cadastro-rapido";
@@ -109,7 +110,7 @@ export function PlanoCategorias() {
       titulo: c.grupo ? "Excluir grupo" : "Excluir categoria",
       mensagem: c.grupo
         ? `Excluir o grupo "${rotuloGrupo(c)}"? Só sai se não tiver categoria dentro.`
-        : `Excluir a categoria "${c.nome}"? Se ela já foi usada, fica inativa: as contas continuam com ela e ela some dos seletores.`,
+        : `Excluir a categoria "${c.nome}"? Se já foi usada, fica inativa e sai dos seletores.`,
       confirmarTexto: "Excluir", perigo: true,
     });
     if (!ok) return;
@@ -347,9 +348,9 @@ function AbaClassificar({ itens, pendentes, uso, busca, podeEditar, aoAplicar }:
 
   return (
     <div className="space-y-3" data-aba-classificar>
-      <p className="text-sm text-ink-muted">
-        Estas categorias são de antes do plano e aparecem nos dois lados até serem classificadas. A sugestão vem de onde cada uma é usada.
-        Classificar não muda nenhuma conta.
+      <p className="text-sm text-ink-muted flex items-center gap-1.5">
+        Categorias de antes do plano: aparecem nos dois lados até serem classificadas.
+        <Dica rotulo="A classificar" texto="A sugestão vem de onde cada uma é usada. Classificar não muda nenhuma conta." />
       </p>
       <div className="border border-surface-border rounded-lg overflow-hidden">
         <ul>
