@@ -665,25 +665,66 @@ describe("status: ajuste manual discreto, aviso de divergência e volta ao autom
   });
 });
 
-describe("prazo da atividade", () => {
-  it("editar mostra o prazo em dd/mm/aaaa e envia AAAA-MM-DD; a central é avisada (refresh)", async () => {
+describe("Editar atividade em página e Arquivar (igual ao Field, parte 2)", () => {
+  it("o lápis do cartão abre Editar atividade no lugar da Geral; o prazo vai em AAAA-MM-DD; salvar volta à Geral e avisa a central", async () => {
     respostas["PUT /api/ordens/os1/atividades/a2"] = { status: 200, corpo: { prazo: "2026-11-04T00:00:00.000Z" } };
-    await montar(fixture()); // a lista está no painel, em qualquer aba
-    const cartoes = $$("[data-prazo-atividade]");
-    expect(cartoes).toHaveLength(1);
-    // abre o cartão da a2 (a visita que já começou abre sozinha: parte 2 da ficha) e clica em editar nele
-    const cabecalhoA2 = $("[data-abrir-atividade='a2']");
-    if (cabecalhoA2?.getAttribute("aria-expanded") !== "true") await clicar(cabecalhoA2);
-    await clicar($("[data-atividade='a2'] button[title='Editar atividade']"));
+    await montar(fixture());
+    expect($$("[data-prazo-atividade]")).toHaveLength(1);
+    await clicar($("[data-editar-atividade='a2']"));
+    // as abas dão lugar à trilha "‹ Geral › Editar atividade"; a Geral sai
+    expect($("[data-abas-os]")).toBeNull();
+    expect(texto("[data-trilha-editar-atividade]")).toBe("GeralEditar atividade");
+    expect($("[data-editar-atividade-pagina='a2']")).toBeTruthy();
+    expect($("[data-colunas-os]")).toBeNull();
+    expect($$("[data-cartao-editar]").map((c) => c.getAttribute("data-cartao-editar"))).toEqual(["informacoes", "equipe"]);
+    // em execução: o início ("Ajuste se necessário"); a conclusão e a descrição só na concluída
+    expect($("input[aria-label='Data e hora de início — data']")).toBeTruthy();
+    expect($("input[aria-label='Data e hora de conclusão — data']")).toBeNull();
+    expect($("[aria-label='Descrição da conclusão']")).toBeNull();
     const campo = $<HTMLInputElement>("input[aria-label='Prazo da atividade']");
     expect(campo?.value).toBe("27/10/2026");
     await digitar(campo, "04112026");
-    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar"));
+    await clicar($("[data-salvar-atividade]"));
     const put = chamadas.find((c) => c.metodo === "PUT");
     expect(put?.url).toBe("/api/ordens/os1/atividades/a2");
     expect(put?.corpo.prazo).toBe("2026-11-04");
+    expect(put?.corpo.status).toBeUndefined(); // a situação não mudou
+    expect(put?.corpo.iniciadaEm).toBeUndefined(); // o início não mudou
     expect(nav.refresh).toHaveBeenCalled();
-    expect($$("[data-prazo-atividade]").map((c) => c.getAttribute("data-prazo-atividade"))).toEqual(["NO_PRAZO"]);
+    expect($("[data-editar-atividade-pagina]")).toBeNull();
+    expect($("[data-abas-os]")).toBeTruthy();
+  });
+
+  it("‹ Geral volta sem salvar", async () => {
+    await montar(fixture());
+    await clicar($("[data-editar-atividade='a1']"));
+    await clicar($("[data-voltar-geral]"));
+    expect($("[data-editar-atividade-pagina]")).toBeNull();
+    expect($("[data-colunas-os]")).toBeTruthy();
+    expect(chamadas.filter((c) => c.metodo === "PUT")).toHaveLength(0);
+  });
+
+  it("arquivar tira o cartão da lista; o filtro Arquivadas mostra e desarquiva", async () => {
+    respostas["PUT /api/ordens/os1/atividades/a1/arquivar"] = { status: 200, corpo: { id: "a1", arquivadaEm: "2026-10-30T15:00:00.000Z" } };
+    await montar(fixture());
+    expect($("[data-atividade='a1']")).toBeTruthy();
+    await clicar($("[data-arquivar-atividade='a1']"));
+    expect(chamadas.find((c) => c.url.endsWith("/arquivar"))?.corpo).toEqual({ arquivar: true });
+    expect($("[data-atividade='a1']")).toBeNull();
+    await escolher($("[data-filtro-atividades] select"), "ARQUIVADAS");
+    expect($$("[data-atividade]").map((c) => c.getAttribute("data-atividade"))).toEqual(["a1"]);
+    respostas["PUT /api/ordens/os1/atividades/a1/arquivar"] = { status: 200, corpo: { id: "a1", arquivadaEm: null } };
+    await clicar($("[data-arquivar-atividade='a1']"));
+    expect($("[data-atividade='a1']")).toBeNull(); // saiu das arquivadas
+    await escolher($("[data-filtro-atividades] select"), "");
+    expect($("[data-atividade='a1']")).toBeTruthy();
+  });
+
+  it("quem só visualiza não tem editar nem arquivar no cartão", async () => {
+    const { montarPermissoes } = await import("@/lib/permissoes");
+    await montar(fixture(), undefined, montarPermissoes({ ordens: ["visualizar"] }));
+    expect($("[data-editar-atividade]")).toBeNull();
+    expect($("[data-arquivar-atividade]")).toBeNull();
   });
 });
 

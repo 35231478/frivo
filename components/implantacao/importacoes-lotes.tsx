@@ -21,6 +21,8 @@ const nomeCadastro = (e: string, n: number) =>
   (e === ENTIDADE_FOTOS ? (n === 1 ? "foto" : "fotos") : n === 1 ? CADASTROS_DO_LOTE[e]?.singular : CADASTROS_DO_LOTE[e]?.plural) ?? e;
 const DICA_LOTES = "Cada planilha importada vira um lote. Desfazer apaga só o que o lote criou e ainda não foi usado; o que ele só atualizou nunca é desfeito.";
 const linhaDe = (i: ItemDesfazer) => (i.linha ? `linha ${i.linha}` : "criado pela importação");
+/** O lote cujo desfazer EXCLUI (as receitas: conta lançada não se apaga) em vez de apagar */
+const excluiLogico = (e: string) => !!CADASTROS_DO_LOTE[e]?.exclusaoLogica;
 
 /**
  * Importações (lotes) na tela de Implantação: quem, quando, arquivo, planilha e contagens.
@@ -62,7 +64,11 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.erro || "Não foi possível desfazer. Tente de novo.");
       const fotos = aberto.entidade === ENTIDADE_FOTOS;
-      toast(j.apagados ? `${j.apagados} ${fotos ? (j.apagados === 1 ? "foto tirada" : "fotos tiradas") : j.apagados === 1 ? "registro apagado" : "registros apagados"}${j.ficam?.length ? ` · ${j.ficam.length} ficaram` : ""}` : "Nada foi apagado");
+      // Receitas (conta lançada não se apaga): saem como no Excluir da linha
+      const logica = excluiLogico(aberto.entidade);
+      toast(j.apagados
+        ? `${j.apagados} ${fotos ? (j.apagados === 1 ? "foto tirada" : "fotos tiradas") : logica ? (j.apagados === 1 ? "registro excluído" : "registros excluídos") : j.apagados === 1 ? "registro apagado" : "registros apagados"}${j.ficam?.length ? ` · ${j.ficam.length} ficaram` : ""}`
+        : logica ? "Nada foi excluído" : "Nada foi apagado");
       setAberto(null); setPrevia(null);
       roteador.refresh();
     } catch (e) {
@@ -128,7 +134,8 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
             {previa && (
               <>
                 {previa.nota && <p className="text-sm text-ink bg-surface-alt/60 border border-surface-border rounded-lg p-3" data-previa-nota>{previa.nota}</p>}
-                <Grupo titulo={aberto.entidade === ENTIDADE_FOTOS ? "Sai do equipamento" : "Será apagado"} vazio="Nada para apagar." itens={previa.apagar} data="apagar" destaque />
+                <Grupo titulo={aberto.entidade === ENTIDADE_FOTOS ? "Sai do equipamento" : excluiLogico(aberto.entidade) ? "Será excluído (o histórico fica)" : "Será apagado"}
+                  vazio={excluiLogico(aberto.entidade) ? "Nada para excluir." : "Nada para apagar."} itens={previa.apagar} data="apagar" destaque />
                 {previa.ficam.length > 0 && (
                   <Grupo titulo="Fica (com o motivo)" itens={previa.ficam} data="ficam"
                     detalhe={(i) => (i as ItemDesfazer & { motivos: string[] }).motivos.join("; ")} />
@@ -148,7 +155,7 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
                 <Button variant="danger" onClick={desfazer} loading={desfazendo} data-acao="confirmar-desfazer">
                   {aberto.entidade === ENTIDADE_FOTOS
                     ? `Tirar ${previa.apagar.length} ${previa.apagar.length === 1 ? "foto" : "fotos"}`
-                    : `Apagar ${previa.apagar.length} ${previa.apagar.length === 1 ? "registro" : "registros"}`}
+                    : `${excluiLogico(aberto.entidade) ? "Excluir" : "Apagar"} ${previa.apagar.length} ${previa.apagar.length === 1 ? "registro" : "registros"}`}
                 </Button>
               )}
             </div>
