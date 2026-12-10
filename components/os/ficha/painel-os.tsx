@@ -1,0 +1,116 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { ROTA_LISTA_OS, fecharPainelOs, type ModoPainelOs } from "@/lib/os/painel";
+import { CAMADA } from "@/lib/ui/camadas";
+import { cn } from "@/lib/utils";
+
+/**
+ * O painel da OS por cima da lista (Field, parte 1b). A OS aberta pela lista entra pela rota interceptada
+ * (`ordens/@camada/(.)[id]`) e chega aqui com o modo "sobre-lista": a lista continua montada por baixo, com filtros,
+ * página e rolagem, e o X volta para ela no histórico. Quem chega por um link (WhatsApp, e-mail, aviso) carrega a
+ * página da OS direto ("direto"): a lista vem por baixo pela mesma camada e o X leva à lista.
+ */
+const ModoCtx = createContext<ModoPainelOs>("direto");
+
+/** A rota interceptada embrulha a página da OS com este: o painel sabe que a lista está por baixo */
+export function OsSobreLista({ children }: { children: ReactNode }) {
+  return <ModoCtx.Provider value="sobre-lista">{children}</ModoCtx.Provider>;
+}
+
+/**
+ * Uma página fixa de /ordens (Nova OS, Etapas com prazo...) navegada de dentro de /ordens chega pela rota
+ * interceptada (o Next intercepta todo /ordens/<algo>): ela aparece no lugar do que estava na tela, que fica
+ * escondido enquanto ela está aberta.
+ */
+export function PaginaFixaNoLugar({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => {
+    // Pelo estilo, não pelo atributo hidden: o invólucro é display: contents, que venceria o hidden
+    const anterior = document.querySelector<HTMLElement>("[data-lista-sob-painel]");
+    if (anterior) anterior.style.display = "none";
+    return () => { if (anterior) anterior.style.display = ""; };
+  }, []);
+  return <div data-pagina-fixa-ordens>{children}</div>;
+}
+
+/**
+ * A rolagem da lista no momento do clique que abriu a OS. Ao navegar, o Next pode rolar a página antes de o painel
+ * aparecer; o painel devolve a lista a esta posição ao abrir e ao fechar.
+ */
+let rolagemDaLista: number | null = null;
+const areaDeRolagem = () => document.getElementById("conteudo-scroll");
+
+/** Na lista de OS (app/(dashboard)/ordens/layout.tsx): guarda a rolagem a cada clique ou tecla, antes de navegar */
+export function MemoriaDaRolagem() {
+  useEffect(() => {
+    const guardar = () => {
+      if (document.querySelector("[data-painel-os]")) return;
+      const r = areaDeRolagem();
+      if (r) rolagemDaLista = r.scrollTop;
+    };
+    document.addEventListener("pointerdown", guardar, true);
+    document.addEventListener("keydown", guardar, true);
+    return () => {
+      document.removeEventListener("pointerdown", guardar, true);
+      document.removeEventListener("keydown", guardar, true);
+    };
+  }, []);
+  return null;
+}
+
+function devolverRolagem() {
+  const r = areaDeRolagem();
+  const alvo = rolagemDaLista;
+  if (!r || alvo === null) return;
+  r.scrollTop = alvo;
+  requestAnimationFrame(() => { r.scrollTop = alvo; });
+}
+
+interface PainelCtx { fechar: () => void }
+const PainelCtx = createContext<PainelCtx | null>(null);
+/** O cabeçalho da OS usa para trocar a seta de voltar pelo X (null fora do painel) */
+export const usePainelOs = () => useContext(PainelCtx);
+
+export function PainelOs({ titulo, children }: { titulo: string; children: ReactNode }) {
+  const modo = useContext(ModoCtx);
+  const router = useRouter();
+  const painelRef = useRef<HTMLDivElement>(null);
+  const fechar = useCallback(() => {
+    if (fecharPainelOs(modo) === "voltar") router.back();
+    else router.push(ROTA_LISTA_OS);
+  }, [modo, router]);
+
+  // A lista por baixo não rola nem recebe foco enquanto o painel está aberto; ao fechar, está onde estava
+  useLayoutEffect(() => {
+    const rolagem = areaDeRolagem();
+    if (modo === "sobre-lista") devolverRolagem();
+    const fundo = modo === "sobre-lista" ? document.querySelector<HTMLElement>("[data-lista-sob-painel]") : null;
+    const antes = rolagem?.style.overflowY ?? "";
+    if (rolagem) rolagem.style.overflowY = "hidden";
+    fundo?.setAttribute("inert", "");
+    const p = painelRef.current;
+    if (p && !p.contains(document.activeElement)) p.focus({ preventScroll: true });
+    return () => {
+      if (rolagem) rolagem.style.overflowY = antes;
+      fundo?.removeAttribute("inert");
+      if (modo === "sobre-lista") devolverRolagem();
+    };
+  }, [modo]);
+
+  const valor = useMemo(() => ({ fechar }), [fechar]);
+  return (
+    <PainelCtx.Provider value={valor}>
+      <div className={cn("fixed inset-0 print:static print:z-auto", CAMADA.painelPagina)} data-painel-os={modo}>
+        <div className="absolute inset-0 bg-ink/40 print:hidden" aria-hidden data-fundo-painel-os />
+        {/* O painel rola sozinho (o cabeçalho da OS fica preso no alto dele). As margens repetem as do <main>
+            (p-4 sm:p-6), que o cabeçalho desconta para encostar nas bordas */}
+        <div ref={painelRef} role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1}
+          className="absolute inset-0 md:inset-4 lg:inset-x-6 overflow-y-auto overscroll-contain bg-surface-page md:rounded-card md:shadow-elevated p-4 sm:p-6 outline-none print:static print:overflow-visible print:p-0 print:shadow-none"
+          data-painel-os-conteudo>
+          {children}
+        </div>
+      </div>
+    </PainelCtx.Provider>
+  );
+}

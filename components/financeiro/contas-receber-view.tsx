@@ -125,6 +125,8 @@ interface PropsReceber {
   interAtivo: boolean; resumo: ResumoReceber; total: number; totalFiltrado: number;
   /** Quem cobra e a chave PIX: vão na mensagem de cobrança */
   remetente?: { empresa: string; pix: string | null };
+  /** A conta bancária padrão da empresa: vem marcada ao informar o recebimento de uma conta sem conta */
+  contaPadraoId?: string | null;
   /** O que falta receber no filtro (abertas, pelo saldo) */
   abertoFiltrado?: number;
   pagina: number; porPagina: number; filtros: FiltrosReceber; periodo: PeriodoTela;
@@ -144,7 +146,7 @@ const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
 export const rotuloSelecao = (n: number) => `${n} registro(s) selecionado(s)`;
 
 function ContasReceberCorpo({
-  contas, clientes, categorias, centros = [], contasBancarias = [], contasEscolhidas = null, interAtivo, remetente, resumo, total, totalFiltrado, abertoFiltrado,
+  contas, clientes, categorias, centros = [], contasBancarias = [], contasEscolhidas = null, interAtivo, remetente, contaPadraoId, resumo, total, totalFiltrado, abertoFiltrado,
   pagina, porPagina, filtros, periodo,
 }: PropsReceber) {
   const { pode } = usePermissoes();
@@ -158,7 +160,7 @@ function ContasReceberCorpo({
   const [versaoDetalhe, setVersaoDetalhe] = useState(0);
   const fecharDetalhe = () => { setDetalheId(null); if (filtros.conta) navegar({ conta: null }); };
   const acoes = (c: ContaView) => (
-    <ContaReceberAcoes conta={{ ...c, interAtivo, remetente }} categorias={categorias} onDetalhes={() => setDetalheId(c.id)} onAbrirConta={setDetalheId} />
+    <ContaReceberAcoes conta={{ ...c, interAtivo, remetente, contaPadraoId }} categorias={categorias} onDetalhes={() => setDetalheId(c.id)} onAbrirConta={setDetalheId} />
   );
   // Seleção de linhas (caixa em toda conta): pinta a linha, soma no painel do rodapé e vale para a faixa de cima da
   // tabela — "Renegociar" (quem tem Financeiro › Perdas) e "Ações em lote" (quem pode cobrar)
@@ -493,7 +495,7 @@ function ContasReceberCorpo({
       </div>
       <ContaReceberDetalhes id={detalheId} versao={versaoDetalhe} onFechar={fecharDetalhe} onAbrirConta={setDetalheId} onAlterada={() => router.refresh()}
         acoes={contaDetalhe ? (
-          <ContaReceberAcoes variante="detalhes" conta={{ ...contaDetalhe, interAtivo, remetente }} categorias={categorias}
+          <ContaReceberAcoes variante="detalhes" conta={{ ...contaDetalhe, interAtivo, remetente, contaPadraoId }} categorias={categorias}
             onDetalhes={() => {}} onAlterada={() => setVersaoDetalhe((v) => v + 1)} />
         ) : undefined} />
 

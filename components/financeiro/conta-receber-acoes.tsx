@@ -13,6 +13,8 @@ import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
+import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
+import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import {
   ALCANCES, ROTULO_ALCANCE, motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, motivoNaoRecibo, motivoNaoTrocarCliente, origemComLink,
@@ -77,6 +79,8 @@ export interface ContaAcoes {
   interAtivo: boolean;
   /** Quem cobra e como pagar sem boleto: vão na mensagem de cobrança */
   remetente?: { empresa: string; pix: string | null };
+  /** A conta bancária padrão da empresa: vem marcada ao informar o recebimento de uma conta sem conta (pergunta 7) */
+  contaPadraoId?: string | null;
   boletoStatus: string | null;
   boletoEmitidoEm: string | null;
   boletoVencimento: string | null;
@@ -404,6 +408,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
   const [valor, setValor] = useState(String(conta.valor));
   const [vencimento, setVencimento] = useState(conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : "");
   const [observacao, setObservacao] = useState(conta.observacao ?? "");
+  const [qtdAnexos, setQtdAnexos] = useState(0);
   const [competencia, setCompetencia] = useState(conta.dataCompetencia ? chaveDiaCivil(conta.dataCompetencia) : "");
   const [codigoReferencia, setCodigoReferencia] = useState(conta.codigoReferencia ?? "");
   const [nsu, setNsu] = useState(conta.nsu ?? "");
@@ -549,9 +554,9 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
       </FormGrid>
       {/* Observações e Anexo (PR 5): as mesmas abas da Nova receita. Os anexos são gravados na hora (adicionar e [x]),
           como os da OS; Salvar e Cancelar valem para os campos */}
-      <AbasObservacoesAnexo
+      <AbasObservacoesAnexo qtdAnexos={qtdAnexos}
         observacoes={<FormField label="Observações" rotuloOculto><Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2} maxLength={2000} /></FormField>}
-        anexo={<AnexosDaConta contaId={conta.id} />} />
+        anexo={<AnexosDaConta contaId={conta.id} onQuantidade={setQtdAnexos} />} />
 
       {/* Perda (inadimplência): marcar/desmarcar é ação da própria edição. Marcar tira do a receber; o
           já recebido continua recebido. Reversível — se o cliente pagar depois, desmarca e volta. */}
@@ -598,7 +603,7 @@ function InformarRecebimento({ conta, onPronto, onCancelar }: { conta: ContaAcoe
   const [valor, setValor] = useState(String(saldo));
   const [data, setData] = useState(chaveHojeBR());
   const [forma, setForma] = useState(conta.formaPagamento ?? "");
-  const [contaBancariaId, setContaBancariaId] = useState(conta.contaBancariaId ?? "");
+  const [contaBancariaId, setContaBancariaId] = useState(conta.contaBancariaId || conta.contaPadraoId || "");
   const [comentario, setComentario] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
@@ -610,6 +615,8 @@ function InformarRecebimento({ conta, onPronto, onCancelar }: { conta: ContaAcoe
   async function confirmarBaixa() {
     if (!data) { setErro("Informe a data do recebimento."); return; }
     if (invalido) { setErro(invalido); return; }
+    const semConta = motivoSemConta("receber", contaBancariaId);
+    if (semConta) { setErro(semConta); return; }
     setErro(""); setSalvando(true);
     const e = await enviar(`/api/contas-receber/${conta.id}/recebimentos`, "POST", {
       valor: v, data, formaPagamento: forma || null, comentario: comentario.trim() || null,
@@ -649,9 +656,7 @@ function InformarRecebimento({ conta, onPronto, onCancelar }: { conta: ContaAcoe
           </Select>
         </FormField>
       </FormGrid>
-      <FormField label="Conta bancária">
-        <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio="Não informada" onChange={setContaBancariaId} nome="contaBancariaId" />
-      </FormField>
+      <CampoContaBancaria lado="receber" valor={contaBancariaId} onChange={setContaBancariaId} />
       <FormField label="Comentário" dica="Fica na linha do tempo da conta."><Textarea value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} maxLength={500} /></FormField>
       {/* QA-63: rodapé fixo no fim do diálogo que rola. No celular o formulário passa da altura da tela, e o botão
           principal ficava abaixo da dobra sem pista. -mx-5/-mb-5 encostam o rodapé nas bordas do miolo (p-5) do Modal */}
@@ -798,7 +803,7 @@ function ReverterPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onP
   const [valor, setValor] = useState(String(perdido));
   const [data, setData] = useState(chaveHojeBR());
   const [forma, setForma] = useState(conta.formaPagamento ?? "");
-  const [contaBancariaId, setContaBancariaId] = useState(conta.contaBancariaId ?? "");
+  const [contaBancariaId, setContaBancariaId] = useState(conta.contaBancariaId || conta.contaPadraoId || "");
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
@@ -809,6 +814,8 @@ function ReverterPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onP
   async function reverter() {
     if (modo === "RECUPERAR" && !data) { setErro("Informe a data do recebimento."); return; }
     if (invalido) { setErro(invalido); return; }
+    const semConta = modo === "RECUPERAR" ? motivoSemConta("receber", contaBancariaId) : null;
+    if (semConta) { setErro(semConta); return; }
     setErro(""); setSalvando(true);
     const e = await enviar(`/api/contas-receber/${conta.id}/perda/reverter`, "POST", {
       modo, motivo: motivo.trim() || null,
@@ -853,9 +860,7 @@ function ReverterPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onP
                 {Object.entries(LABELS_FORMA_PAGAMENTO).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </Select>
             </FormField>
-            <FormField label="Conta bancária">
-              <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio="Não informada" onChange={setContaBancariaId} nome="contaBancariaId" />
-            </FormField>
+            <CampoContaBancaria lado="receber" valor={contaBancariaId} onChange={setContaBancariaId} />
           </FormGrid>
         </>
       )}

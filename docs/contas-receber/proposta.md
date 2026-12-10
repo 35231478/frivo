@@ -159,13 +159,25 @@ banco (`docs/arquivos-fora-do-banco.md`), pelas rotas que conferem empresa e per
   um falhar, a conta fica e o aviso diz qual arquivo não foi e que dá para anexar em Editar. "Salvar e clonar"
   reabre sem os anexos. A despesa fica só com Observações até o contas a pagar ter a tabela (o critério do
   rateio, `temAnexo` em `lib/financeiro/lancamento.ts`).
-- **Editar**: as mesmas abas. Na aba Anexo, os anexos da conta com baixar e [x], e o escolher/arrastar. Cada
-  arquivo é gravado na hora, como na OS; o [x] pergunta antes. Salvar e Cancelar valem para os campos.
+- **Editar**: as mesmas abas, e a aba Anexo conta os arquivos da conta, como na Nova receita. Na aba Anexo, os
+  anexos da conta com baixar e [x], e o escolher/arrastar. Cada arquivo é gravado na hora, como na OS; o [x]
+  pergunta antes. Salvar e Cancelar valem para os campos.
 - **Gaveta**: a seção "Anexos", com nome, tamanho e o link de baixar. Na parcela, os do lançamento aparecem
   também, marcados "do lançamento".
+- **Repetir lançamento (PR 4) com anexo**: os arquivos vão para a 1ª ocorrência. O POST da repetição devolve as
+  contas criadas, sem um lançamento que as junte, e a 1ª é a que o usuário está vendo ao salvar. As outras
+  ocorrências não copiam o arquivo (um contrato anexado uma vez não vira doze).
 - **Fica para depois**: a aba Anexo na despesa (falta a tabela do contas a pagar). Abrir o arquivo na própria
-  tela (visualizar) em vez de baixar. Repetir lançamento (PR 4) com anexo: em qual ocorrência o arquivo entra se
-  decide quando os dois PRs se juntarem. Apagar o arquivo do armazenamento ao tirar o anexo (Fase 3).
+  tela (visualizar) em vez de baixar. Apagar o arquivo do armazenamento ao tirar o anexo (Fase 3).
+
+Prints (banco de demonstração, dados e arquivos fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Nova receita, antes: só Observações | ![](prints/anexo-antes-nova-receita-1366.png) | <img width="240" src="prints/anexo-antes-nova-receita-390.png"> |
+| Nova receita: a aba Anexo com dois arquivos escolhidos | ![](prints/anexo-depois-nova-receita-1366.png) | <img width="240" src="prints/anexo-depois-nova-receita-390.png"> |
+| Gaveta: a seção Anexos e o histórico | ![](prints/anexo-depois-gaveta-1366.png) | <img width="240" src="prints/anexo-depois-gaveta-390.png"> |
+| Editar: a aba Anexo com os arquivos da conta | ![](prints/anexo-depois-editar-1366.png) | <img width="240" src="prints/anexo-depois-editar-390.png"> |
 
 **Salvar**
 
@@ -458,6 +470,21 @@ os campos dela e manda o que eles gravam (`extras`):
 nos dois lados e até 120 vezes (PR 4), o anexo (PR 5), a lista, com a barra vermelha fina à esquerda na linha
 vencida nos dois lados (PR 6), e o lote, com "Agendado" só no pagar (PR 7). A conta padrão é uma só para os dois
 lados. O "N/M" (`rotuloNoConjunto`) aceita total vazio e mostra só o número.
+
+**Conta obrigatória na baixa** (pergunta 7 do pagar, 10/12). Ao informar recebimento ou pagamento, na linha e
+no lote, a conta bancária é obrigatória nos dois lados: é o que faz o saldo das contas bancárias fechar. A regra
+é a mesma nos dois lados (`lib/financeiro/conta-obrigatoria.ts`, uma chave por lado), com o mesmo campo
+(`CampoContaBancaria`), e o servidor recusa a baixa sem conta. No receber, a janela já vem com a conta (a da
+própria conta, senão a padrão da empresa), inclusive ao recuperar uma perda. No lote, "A de cada conta" usa a
+conta de cada uma, e a que não tem fica de fora, com o motivo. Os recebimentos antigos sem conta ficam como estão,
+e a baixa automática do boleto continua com a conta que o banco informa.
+
+| Tela | Antes | Depois |
+|---|---|---|
+| Informar recebimento | ![](prints/antes-baixa-receber-1366.png) | ![](prints/depois-baixa-receber-1366.png) |
+| Dar como recebido (lote) | ![](prints/antes-lote-receber-1366.png) | ![](prints/depois-lote-receber-1366.png) |
+| Informar recebimento (390) | <img width="240" src="prints/antes-baixa-receber-390.png"> | <img width="240" src="prints/depois-baixa-receber-390.png"> |
+| Dar como recebido (390) | <img width="240" src="prints/antes-lote-receber-390.png"> | <img width="240" src="prints/depois-lote-receber-390.png"> |
 
 ## Parte 2. Lista
 

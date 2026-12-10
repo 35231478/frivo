@@ -91,7 +91,7 @@ const base = {
   id: "cr1", numero: "CR-2026-0042", descricao: "Instalação", valor: 1000, dataVencimento: "2026-11-10T00:00:00.000Z",
   status: "ATRASADO", banco: null, clienteId: "c1", clienteNome: "Hospital Santa Luzia", whatsapp: null, email: null,
   interAtivo: true, boletoStatus: null, boletoEmitidoEm: null, boletoVencimento: null, boletoLinhaDigitavel: null, boletoCodigoBarras: null,
-  categoriaId: null, categoria: null, formaPagamento: "PIX", observacao: null, centroCustoId: null, contaBancariaId: null, notas: [], valorRecebido: 0,
+  categoriaId: null, categoria: null, formaPagamento: "PIX", observacao: null, centroCustoId: null, contaBancariaId: null, contaPadraoId: "cbPadrao", notas: [], valorRecebido: 0,
 };
 async function menu(conta: Record<string, unknown> = {}, permissoes?: Permissoes) {
   const { ContaReceberAcoes } = await import("@/components/financeiro/conta-receber-acoes");
@@ -166,7 +166,7 @@ describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
     await digitar($("[data-valor-recuperado]"), "250");
     expect(txt($("[data-aviso-parcial]"))).toMatch(/^Continuam em aberto R\$\s?350,00\.$/);
     await clicar($("[data-confirmar-reverter]"));
-    expect(enviados("POST")).toEqual([{ url: "/api/contas-receber/cr1/perda/reverter", metodo: "POST", corpo: { modo: "RECUPERAR", motivo: null, valor: 250, data: "2026-11-15", formaPagamento: "PIX" } }]);
+    expect(enviados("POST")).toEqual([{ url: "/api/contas-receber/cr1/perda/reverter", metodo: "POST", corpo: { modo: "RECUPERAR", motivo: null, valor: 250, data: "2026-11-15", formaPagamento: "PIX", contaBancariaId: "cbPadrao" } }]); // pergunta 7: a padrão da empresa vem marcada
 
     chamadas.length = 0;
     await abrirEditar({ status: "PERDA", valorPerda: 1000 });

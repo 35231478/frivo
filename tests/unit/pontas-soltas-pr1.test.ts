@@ -32,7 +32,10 @@ describe("N1: a trilha do topo só faz link do que tem página", () => {
     const reais = (readdirSync(base, { recursive: true }) as string[])
       .map((f) => f.split(path.sep).join("/"))
       .filter((f) => /(^|\/)page\.tsx$/.test(f))
-      .map((f) => "/" + f.replace(/(^|\/)page\.tsx$/, "").split("/").filter((s) => s && !/^\(.*\)$/.test(s)).map((s) => (/^\[.+\]$/.test(s) ? "[id]" : s)).join("/"))
+      // Como o Next lê o endereço: grupo "(x)" e camada paralela "@x" não entram; a rota interceptada "(.)[id]" é o
+      // mesmo endereço "[id]" (a OS por cima da lista, Field parte 1b)
+      .map((f) => "/" + f.replace(/(^|\/)page\.tsx$/, "").split("/").filter((s) => s && !/^\(.*\)$/.test(s) && !s.startsWith("@"))
+        .map((s) => s.replace(/^\(\.{1,3}\)/, "")).map((s) => (/^\[.+\]$/.test(s) ? "[id]" : s)).join("/"))
       .map((r) => (r === "/" ? "/" : r.replace(/\/$/, "")));
     expect([...new Set(reais)].sort()).toEqual([...new Set(PAGINAS_DO_PAINEL)].sort());
   });

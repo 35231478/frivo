@@ -25,8 +25,10 @@ function gravarStorage(chave: string, valor: string) {
  * outro) — numa troca só de URL. A cada mudança de URL, guarda. Sem sessão (fora do painel), não lembra.
  * `navegacao`: parâmetros da TELA, não filtro (ex.: `aba`, quando cada aba tem os seus filtros): não contam para
  * "abriu limpa", não são guardados e ficam como estão ao restaurar.
+ * `pausado`: a lista está montada, mas o endereço não é o dela (a lista de OS por baixo do painel da OS, Field
+ * parte 1b): não restaura nem grava, senão o endereço da OS (ex.: `?aba=anexos`) viraria filtro lembrado.
  */
-export function useFiltrosLembrados(tela: string, ativo = true, navegacao: readonly string[] = []) {
+export function useFiltrosLembrados(tela: string, ativo = true, navegacao: readonly string[] = [], pausado = false) {
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
@@ -37,7 +39,7 @@ export function useFiltrosLembrados(tela: string, ativo = true, navegacao: reado
   const restaurando = useRef(false);
 
   useEffect(() => {
-    if (restaurou.current) return;
+    if (pausado || restaurou.current) return;
     restaurou.current = true;
     let p = new URLSearchParams(sp.toString());
     let mudou = false;
@@ -53,10 +55,10 @@ export function useFiltrosLembrados(tela: string, ativo = true, navegacao: reado
       router.replace(`${pathname}?${p}`, { scroll: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sp, pathname, router, chave]);
+  }, [sp, pathname, router, chave, pausado]);
 
   useEffect(() => {
-    if (!chave) return;
+    if (!chave || pausado) return;
     // Enquanto restaura, não grava por cima a URL ainda vazia
     if (restaurando.current) {
       if (abriuLimpa(sp.toString(), navegacao)) return;
@@ -64,5 +66,5 @@ export function useFiltrosLembrados(tela: string, ativo = true, navegacao: reado
     }
     gravarStorage(chave, lembrado(sp.toString(), chaveHojeBR(), navegacao));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sp, chave]);
+  }, [sp, chave, pausado]);
 }
