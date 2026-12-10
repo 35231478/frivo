@@ -1,0 +1,42 @@
+import { NextRequest, NextResponse } from "next/server";
+import { exigirPermissao } from "@/lib/permissoes-server";
+import { prisma } from "@/lib/prisma";
+import { paramsDe } from "@/lib/listagem";
+import { formatarData } from "@/lib/utils";
+import { protegerFormula } from "@/lib/exportacao/formula";
+import { categoriaDaConta } from "@/lib/financeiro/categoria";
+import { ROTULO_ORIGEM_COMPETENCIA } from "@/lib/financeiro/competencia";
+import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
+
+/**
+ * Exportar da Visão de competência: a lista inteira da tela (período e filtros da URL), não só a página visível. A mesma
+ * permissão da tela (Fluxo de caixa). GET /api/financeiro/competencia/exportar?<os da tela>
+ */
+export async function GET(req: NextRequest) {
+  const g = await exigirPermissao("financeiro", "fluxoCaixa");
+  if (g.erro) return g.resposta;
+  const empresaId = g.session.user!.empresaId;
+  const sp = paramsDe(new URL(req.url).searchParams);
+
+  const [c, categorias, centros] = await Promise.all([
+    competenciaDaEmpresa(empresaId, sp),
+    prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
+    prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
+  ]);
+  const centro = new Map(centros.map((x) => [x.id, x.nome]));
+  const reais = (v: number) => String(v).replace(".", ",");
+
+  const linhas = [["Competência", "Origem do lançamento", "Descrição", "Cliente/Fornecedor", "Categoria", "Centro de custo", "Cond. pagto", "Valor", "Código de referência", "Origem no Frivo"]];
+  for (const l of c.visiveis) {
+    linhas.push([
+      formatarData(l.dia), ROTULO_ORIGEM_COMPETENCIA[l.origem], l.descricao, l.nome, categoriaDaConta(l, categorias)?.nome ?? "",
+      l.centroCustoId ? centro.get(l.centroCustoId) ?? "" : "", l.condicao + (l.repeticao ? " (repetição)" : ""),
+      reais(l.tipo === "SAIDA" ? -l.valor : l.valor), l.numero, l.origemFrivo?.rotulo ?? "",
+    ]);
+  }
+  const csv = linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");
+  return new NextResponse("﻿" + csv, {
+    status: 200,
+    headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="competencia.csv"' },
+  });
+}
