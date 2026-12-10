@@ -175,6 +175,11 @@ describe.skipIf(!URL_PG)("Plano de categorias (PostgreSQL real)", () => {
     expect(await categoriaPadraoId(prisma, "e1", "CONTRATO")).toBe("contratos");
     expect(await categoriaPadraoId(prisma, "e1", "MEDICAO")).toBeNull(); // "usada" está inativa
     expect(await categoriaPadraoId(prisma, "e2", "CONTRATO")).toBeNull();
+    // As despesas automáticas (componente-comum do pagar, item 5) gravam só categoria de despesa
+    expect((await chamar("padrao", "PUT", { padroes: { NOTA_COMPRA: juros.id } })).json.erro).toBe("Nota de compra: escolha uma categoria de despesa.");
+    const desp = await chamar("padrao", "PUT", { padroes: { NOTA_COMPRA: jurosPagos.id, DESPESA_CAMPO: jurosPagos.id, VEICULO: jurosPagos.id, COMISSAO: jurosPagos.id } });
+    expect(desp.status).toBe(200);
+    for (const op of ["NOTA_COMPRA", "DESPESA_CAMPO", "VEICULO", "COMISSAO"]) expect(await categoriaPadraoId(prisma, "e1", op), op).toBe(jurosPagos.id);
   });
 
   it("a conta: grupo nunca; a do outro lado só se ela já tinha; sem tipo vale dos dois lados", async () => {

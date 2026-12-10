@@ -217,8 +217,12 @@ Categorias financeiras                       [Cadastrar ▾]  [Categorias padrã
   financeiras: fretes recebidos e pagos, impostos retidos em vendas, descontos incondicionais obtidos e
   concedidos, descontos financeiros obtidos e concedidos, multas recebidas e pagas, juros recebidos e pagos,
   tarifas e perdas. O Frivo tem as mesmas, na mesma ordem, e na frente as quatro que ele lança sozinho:
-  mensalidade de contrato, medição aprovada, orçamento aprovado e recebimento de obra. As despesas de campo
-  continuam no mapa que já existe em Configurações. Hoje a conta de contrato procura uma categoria com o
+  mensalidade de contrato, medição aprovada, orçamento aprovado e recebimento de obra. Logo depois vêm as
+  quatro despesas que o Frivo lança sozinho (componente comum do pagar, item 5): nota de compra, despesa de
+  campo, despesa de veículo e fechamento de comissão. Elas ficam gravadas desde já, e o Contas a pagar passa a
+  usar cada uma quando ligar aquela despesa. A nota de compra continua usando antes a categoria aprendida do
+  fornecedor, e a despesa de campo continua usando antes o mapa que já existe em Configurações. Hoje a conta
+  de contrato procura uma categoria com o
   nome exato "Contrato" (`lib/financeiro-server.ts`), e esse nome fixo sai.
 - **Plano padrão**: a mesma estrutura de grupos e a mesma numeração que a equipe usa hoje no Conta Azul:
   17 grupos, três de receita (3.01 a 3.03) e catorze de despesa (4.01 a 4.11 e 5.01 a 5.03), com as
@@ -269,7 +273,8 @@ Categorias financeiras                       [Cadastrar ▾]  [Categorias padrã
   plano.
 - **Categorias padrão**: as quatro operações do Frivo já valem (a conta de contrato, a de medição, a de
   orçamento e a de obra nascem com a categoria configurada; sem configuração, nascem sem categoria, como
-  hoje). As treze operações financeiras ficam gravadas, mas ainda não têm efeito: entram quando o Frivo
+  hoje). As quatro despesas automáticas (nota de compra, despesa de campo, veículo e comissão) ficam
+  gravadas, e o Contas a pagar as liga. As treze operações financeiras ficam gravadas, mas ainda não têm efeito: entram quando o Frivo
   lançar juros, multa, desconto e tarifa como contas separadas. Sem nada gravado, a gaveta sugere a categoria
   do plano padrão de mesmo nome.
 - **A classificar**: a aba mostra o uso de cada categoria e a sugestão (receita, despesa ou usada nos dois),

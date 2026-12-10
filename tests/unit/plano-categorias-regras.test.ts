@@ -57,6 +57,10 @@ describe("plano padrão", () => {
       expect(grupoPadraoDoNome(o.sugestao, o.tipo), o.id).not.toBeNull();
     }
     expect(OPERACOES_PADRAO.filter((o) => o.secao === "FRIVO").map((o) => o.id)).toEqual(["CONTRATO", "MEDICAO", "ORCAMENTO", "OBRA"]);
+    // componente-comum do pagar, item 5: as origens automáticas da despesa também têm categoria padrão
+    expect(OPERACOES_PADRAO.filter((o) => o.secao === "FRIVO_DESPESA").map((o) => [o.id, o.tipo])).toEqual([
+      ["NOTA_COMPRA", "DESPESA"], ["DESPESA_CAMPO", "DESPESA"], ["VEICULO", "DESPESA"], ["COMISSAO", "DESPESA"],
+    ]);
     expect(OPERACOES_PADRAO.filter((o) => o.secao === "FINANCEIRA")).toHaveLength(13);
     expect(new Set(OPERACOES_PADRAO.map((o) => o.id)).size).toBe(OPERACOES_PADRAO.length);
     expect(operacaoPadrao("JUROS_RECEBIDOS")?.tipo).toBe("RECEITA");

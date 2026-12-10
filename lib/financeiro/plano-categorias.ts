@@ -113,7 +113,7 @@ export const chaveCategoria = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]
 
 /* ───────────────────────── Categorias padrão (operações) ───────────────────────── */
 
-export type SecaoOperacao = "FRIVO" | "FINANCEIRA";
+export type SecaoOperacao = "FRIVO" | "FRIVO_DESPESA" | "FINANCEIRA";
 
 export interface OperacaoPadrao {
   id: string;
@@ -125,15 +125,21 @@ export interface OperacaoPadrao {
 }
 
 /**
- * Lançamentos automáticos do Frivo (valem já: a conta nasce com a categoria configurada) e as operações
- * financeiras na ordem da tela de lá (gravadas agora; cada parte do financeiro que registrar a operação passa
- * a usar a categoria daqui).
+ * Lançamentos automáticos do Frivo (valem já: a conta nasce com a categoria configurada), as despesas
+ * automáticas (componente-comum do pagar, item 5: gravadas agora; o Contas a pagar liga cada uma, e a nota de
+ * compra continua usando antes a categoria aprendida do fornecedor, e a despesa de campo o mapa de
+ * Configurações) e as operações financeiras na ordem da tela de lá (gravadas agora; cada parte do financeiro que
+ * registrar a operação passa a usar a categoria daqui).
  */
 export const OPERACOES_PADRAO: readonly OperacaoPadrao[] = [
   { id: "CONTRATO", rotulo: "Mensalidade de contrato", tipo: "RECEITA", secao: "FRIVO" },
   { id: "MEDICAO", rotulo: "Medição aprovada", tipo: "RECEITA", secao: "FRIVO" },
   { id: "ORCAMENTO", rotulo: "Orçamento aprovado", tipo: "RECEITA", secao: "FRIVO" },
   { id: "OBRA", rotulo: "Recebimento de obra", tipo: "RECEITA", secao: "FRIVO" },
+  { id: "NOTA_COMPRA", rotulo: "Nota de compra", tipo: "DESPESA", secao: "FRIVO_DESPESA" },
+  { id: "DESPESA_CAMPO", rotulo: "Despesa de campo", tipo: "DESPESA", secao: "FRIVO_DESPESA" },
+  { id: "VEICULO", rotulo: "Despesa de veículo", tipo: "DESPESA", secao: "FRIVO_DESPESA" },
+  { id: "COMISSAO", rotulo: "Fechamento de comissão", tipo: "DESPESA", secao: "FRIVO_DESPESA" },
   { id: "FRETES_RECEBIDOS", rotulo: "Fretes recebidos", tipo: "RECEITA", secao: "FINANCEIRA", sugestao: "Receita de Produtos" },
   { id: "FRETES_PAGOS", rotulo: "Fretes pagos", tipo: "DESPESA", secao: "FINANCEIRA", sugestao: "Fretes pagos" },
   { id: "IMPOSTOS_RETIDOS_VENDAS", rotulo: "Impostos retidos em vendas", tipo: "DESPESA", secao: "FINANCEIRA", sugestao: "Impostos retidos em vendas" },

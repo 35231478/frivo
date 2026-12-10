@@ -188,8 +188,12 @@ describe("cadastro inline e editar no contexto", () => {
     for (const [tag, entidade] of seletores) expect(tag, entidade).toContain(" editavel ");
     expect(src).not.toMatch(/<SeletorCadastro entidade="categorias-financeiras"/);
     const categoria = src.match(/<SeletorCategoria [^>]*>/)?.[0] ?? "";
-    expect(categoria).toContain('tipo="RECEITA"');
+    // o formulário é o comum de receita e despesa: o lado da categoria vem do tipo do lançamento
+    expect(categoria).toContain("tipo={cfg.tipoCategoria}");
     expect(categoria).not.toContain("semCriar");
+    const cfg = ler("lib/financeiro/lancamento.ts");
+    expect(cfg).toMatch(/receita: \{[\s\S]*?tipoCategoria: "RECEITA"/);
+    expect(cfg).toMatch(/despesa: \{[\s\S]*?tipoCategoria: "DESPESA"/);
   });
 });
 
