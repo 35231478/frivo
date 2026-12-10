@@ -279,12 +279,13 @@ arquivo duas vezes sobre o schema do Prisma. Nenhuma coluna existente muda e nen
 | PR | Tabela | O que entra | Para quê |
 |---|---|---|---|
 | P0 | `contas_pagar` | `conta_bancaria_id` TEXT (FK SET NULL) e índice | Conta de pagamento |
-| P0 | `pagamentos_conta_pagar` | `conta_bancaria_id` TEXT (FK SET NULL) | De onde saiu cada pagamento |
+| P0 | `pagamentos_conta_pagar` | `conta_bancaria_id` TEXT (FK SET NULL) e índice | De onde saiu cada pagamento |
+| P0 | `contas_pagar_recorrencias` | `conta_bancaria_id` TEXT (FK SET NULL) | A conta que a repetição de hoje repete (veio do P4: sem ela, a conta escolhida se perderia nas ocorrências seguintes) |
 | P1 | `contas_pagar` | `data_competencia` DATE e índice (`empresa_id`, `data_competencia`), `codigo_referencia` VARCHAR(60) | Competência e código |
 | P1 | `contas_pagar` | `lancamento_id` TEXT (FK para a própria tabela, RESTRICT), `parcela_numero` INT, `parcela_total` INT | Parcelado e duplicatas, no desenho do receber |
 | Comum | `categorias_financeiras` | o tipo, os grupos e o código do PR 2 do receber | Plano de despesa. As origens automáticas da despesa entram em `categorias_padrao` (`componente-comum.md`, item 5) |
 | P3 | `conta_pagar_rateios`, `conta_pagar_rateio_centros` (novas) | o mesmo desenho das do receber | Rateio |
-| P4 | `contas_pagar_recorrencias` | `rateio` JSONB, `conta_bancaria_id` TEXT, `codigo_referencia` VARCHAR(60) | O que a regra passa a repetir |
+| P4 | `contas_pagar_recorrencias` | `rateio` JSONB, `codigo_referencia` VARCHAR(60) | O que a regra passa a repetir |
 | P4 | `contas_pagar` | `recorrencia_numero` INT e único (`recorrencia_id`, `recorrencia_numero`) | "5/12" e a trava, para as regras novas. O único de hoje (regra, ano, mês) fica |
 | P5 | `conta_pagar_anexos` (nova) | o desenho do anexo do receber, arquivo fora do banco | Aba Anexo |
 | P6 | `contas_pagar` | `previsao_pagamento` DATE | Previsão |

@@ -27,7 +27,7 @@ const valorParaCampo = (v: unknown) =>
 /** O que trava "Excluir" (o servidor confere de novo): movimento ou boleto ligado */
 export function motivoExcluirNaTela(item: { movimentos?: number; boleto?: unknown } | null): string | null {
   if (!item) return null;
-  if (item.movimentos) return "Excluir bloqueado: há cobranças ou recebimentos nesta conta. Inative para tirá-la das cobranças novas.";
+  if (item.movimentos) return "Excluir bloqueado: há lançamentos nesta conta. Inative para tirá-la dos lançamentos novos.";
   if (item.boleto) return "Excluir bloqueado: o boleto cai nesta conta. Desligue “Emite boleto” antes.";
   return null;
 }
@@ -125,7 +125,7 @@ export function EditorContaBancaria({ item, aberto, onFechar, onSalvo, aoMudarFo
     >
       <div className="space-y-4">
         {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
-        {item && item.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2">Conta inativa: não aparece nas cobranças novas até ser reativada.</p>}
+        {item && item.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2">Conta inativa: não aparece nos lançamentos novos até ser reativada.</p>}
         <FormField label="Nome" required error={erros.nome}>
           <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Inter principal" />
         </FormField>
@@ -155,7 +155,7 @@ export function EditorContaBancaria({ item, aberto, onFechar, onSalvo, aoMudarFo
         )}
 
         <div className="divide-y divide-surface-border border border-surface-border rounded-lg px-3">
-          <ToggleSwitch checked={padrao} onChange={setPadrao} label="Conta padrão" description="Vem marcada nas cobranças novas." disabled={item?.ativo === false} />
+          <ToggleSwitch checked={padrao} onChange={setPadrao} label="Conta padrão" description="Vem marcada nas cobranças e nas despesas novas." disabled={item?.ativo === false} />
           <div data-emite-boleto>
             <ToggleSwitch
               checked={!!boleto} onChange={mudarBoleto} label="Emite boleto"

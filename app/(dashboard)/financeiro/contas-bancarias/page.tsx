@@ -17,7 +17,7 @@ export default async function ContasBancariasPage() {
   const saldoAtivas = session?.user?.empresaId ? await saldoDasContasAtivas(session.user.empresaId) : 0;
   return (
     <div className="max-w-5xl mx-auto space-y-4">
-      <PageHeader title="Contas bancárias" dica="Onde a empresa recebe e paga. A padrão vem marcada nas cobranças novas." backHref="/financeiro" />
+      <PageHeader title="Contas bancárias" dica="Onde a empresa recebe e paga. A padrão vem marcada nas cobranças e nas despesas novas." backHref="/financeiro" />
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
         <ContasBancariasTela saldoAtivas={saldoAtivas} />
       </div>

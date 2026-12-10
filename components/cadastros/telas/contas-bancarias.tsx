@@ -41,13 +41,13 @@ export function ContasBancariasTela({ saldoAtivas }: { saldoAtivas: number }) {
     <CadastroPadrao
       entidade="contas-bancarias"
       Editor={Editor}
-      ajuda="Onde o dinheiro entra. A conta padrão vem marcada nas cobranças novas. Inativar tira a conta das cobranças novas; as existentes continuam com ela. Excluir só sem movimento."
+      ajuda="Onde o dinheiro entra e de onde sai. A conta padrão vem marcada nas cobranças e nas despesas novas. Inativar tira a conta dos lançamentos novos; os existentes continuam com ela. Excluir só sem movimento."
       aviso={(recarregar) => {
         recarregarRef.current = recarregar;
         return (
           <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm" data-saldo-ativas>
             <span className="text-ink-muted">Saldo das contas ativas <span className="font-semibold text-ink tabular-nums">{formatarMoeda(saldoAtivas)}</span></span>
-            <span className="text-xs text-ink-muted">Os pagamentos ainda não saem do saldo: contas a pagar não guardam a conta de saída.</span>
+            <span className="text-xs text-ink-muted">Pagamentos sem conta informada não saem do saldo.</span>
           </div>
         );
       }}

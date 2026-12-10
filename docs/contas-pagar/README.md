@@ -13,7 +13,8 @@ componente da Nova receita, com as mesmas decisões.
 | `perguntas.md` | Seis perguntas com sugestão (a primeira: repetição sem data para terminar) e os prints do Conta Azul que faltam |
 | `componente-comum.md` | O que a sessão de Contas a receber precisa construir para servir aos dois lados, e o que esta sessão entrega |
 | `rascunho/index.html` | Rascunho navegável da lista e da Nova despesa (dados fictícios). `rascunho/prints.mjs` gera os prints |
-| `prints/` | `antes-*`: o Frivo de hoje, na empresa de demonstração. `rascunho-*`: o rascunho |
+| `p0-conta-de-pagamento.md` | Fase 2, PR P0: a conta de pagamento na despesa, no pagamento e no lote; o SQL e o preenchimento opcional |
+| `prints/` | `antes-*`: o Frivo de antes da fase 2, na empresa de demonstração. `rascunho-*`: o rascunho. `p0-*`: antes e depois do P0 |
 
 **Regra dos prints do Conta Azul.** Servem só para olhar. Nunca entram no repositório nem em PR: têm dados
 reais de outra empresa e a tela é de outro produto. Os documentos descrevem com palavras próprias o que o
