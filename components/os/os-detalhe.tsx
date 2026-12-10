@@ -19,7 +19,8 @@ import { OsFotosAnexos } from "@/components/os/os-fotos-anexos";
 import { OsAdicionais } from "@/components/os/os-adicionais";
 import { AceiteNaOs, useAceiteOs } from "@/components/os/os-aceite";
 import { OsPendenciaOrcamento } from "@/components/os/os-pendencia-orcamento";
-import { CabecalhoFicha } from "@/components/os/ficha/cabecalho-ficha";
+import { CabecalhoFicha, FaixaSituacao } from "@/components/os/ficha/cabecalho-ficha";
+import { DadosDaOs, DadosDoCliente, RecolhidoFrivo, ResumoDaOs } from "@/components/os/ficha/geral-field";
 import type { DestinoAcao } from "@/lib/os/ficha/proxima-acao";
 import { AtendimentoOs, visitaComAtendimento } from "@/components/os/ficha/atendimento";
 import { FichaOs } from "@/components/os/ficha/ficha-os";
@@ -78,6 +79,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const [versaoNaoLidas, setVersaoNaoLidas] = useState(0);
   const naoLidas = useNaoLidasDaOs(initialOs.id, versaoNaoLidas);
   const [gerandoMedicao, setGerandoMedicao] = useState(false);
+  const [abrirVisita, setAbrirVisita] = useState<{ id: string; vez: number } | null>(null);
   const [abrirNfse, setAbrirNfse] = useState(false);
   const [erroAcao, setErroAcao] = useState("");
   // Corrigir ou estornar um material do campo muda os destaques da conferência: o aviso relê
@@ -185,6 +187,11 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
     if (aba !== "geral") trocarAba("geral");
     if (d.tipo === "painel") { setTimeout(irAoPainel, 0); return; }
     if (d.tipo === "conferir") { abrirConferir(); return; }
+    // Os cartões vêm fechados (como no Field): o adicional a decidir de uma visita começada abre a visita antes
+    const daVisita = d.bloco === "adicionais"
+      ? (os.servicosAdicionais ?? []).find((x: any) => x.statusCobranca === "A_AVALIAR" && (os.atividades ?? []).some((a: any) => a.id === x.atividadeId && visitaComAtendimento(a)))
+      : null;
+    if (daVisita) setAbrirVisita((v) => ({ id: daVisita.atividadeId, vez: (v?.vez ?? 0) + 1 }));
     setTimeout(() => {
       const alvo = document.querySelector(d.bloco === "adicionais" ? "[data-os-adicionais]" : "[data-aceite-os]");
       (alvo as HTMLElement | null)?.scrollIntoView?.({ behavior: "smooth", block: "center" });
@@ -305,34 +312,44 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       {aba === "geral" ? (
       <div className="os-central" role="tabpanel" data-painel-aba="geral">
       <div className="os-colunas" data-colunas-os>
-        <aside className="os-col-ficha space-y-5 min-w-0" data-coluna-ficha aria-label="Ficha da OS">
-          <FichaOs os={os} central={central} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
-          {verValores && (
-            <ValoresOs onIr={(a) => trocarAba(a)} entrada={{
-              contrato: !!os.contrato, orcado: central.valor.orcado, medido: central.valor.medido, pagamento: central.pagamento,
-              faturamento: os.faturamento ? { total: Number(os.faturamento.total) || 0, faturado: Number(os.faturamento.faturado) || 0 } : null,
-            }} />
-          )}
-          {/* Os prazos e as etapas com prazo (do Frivo; a parte 2 leva para Dados da OS, com "Ver etapas") */}
-          <SecaoOsRecolhida id="prazos" titulo="Prazos e etapas" ref={prazosRef} resumo={resumoPrazos} aberta={prazosAberto} onAlternar={() => setPrazosAberto((v) => !v)}>
-            <PrazosOs os={os} central={central} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
-          </SecaoOsRecolhida>
-        </aside>
-
-        <div className="os-col-atendimento space-y-5 min-w-0" data-coluna-atendimento>
-          {/* Parte 5c: o painel Conferir (o que foi lançado e o que vai para a fatura, numa lista só), acima do atendimento */}
+        <aside className="os-col-ficha space-y-4 min-w-0" data-coluna-ficha aria-label="Ficha da OS">
+          {/* Do Frivo: em que pé a OS está e o próximo passo (o Field deixa este alto vazio) */}
+          <FaixaSituacao os={os} central={central} onIr={irAoDestino} pedidoAceite={pedidoAceite}
+            gerarMedicao={{ pode: podeGerarMedicao, carregando: gerandoMedicao, executar: gerarMedicao }} />
+          {/* Parte 5c: o painel Conferir (o que foi lançado e o que vai para a fatura, numa lista só), logo abaixo */}
           {conferindo && (
             <PainelConferir ref={conferirRef} os={os} verValores={verValores} podeEditar={pode("ordens", "editar")}
               faturarJunto={conferirEFaturar({ conferir: pode("ordens", "conferirMateriais"), faturar: temFinanceiro && pode("financeiro", "medicoes"), concluir: pode("ordens", "concluir") }, { contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar })}
               onFechar={() => setConferindo(false)} onMudou={() => { setVersaoMateriais((v) => v + 1); router.refresh(); }}
               onDecidir={() => irAoDestino({ tipo: "bloco", bloco: "adicionais" })} />
           )}
+          {/* Como no Field: Resumo da OS, Dados do cliente e Dados da OS */}
+          <ResumoDaOs os={os} />
+          <DadosDoCliente os={os} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
+          <DadosDaOs os={os} central={central} />
+          {/* Do Frivo, recolhidos no fim: o resto da ficha e os prazos com as etapas; os valores para quem vê o financeiro */}
+          <RecolhidoFrivo titulo="Mais informações" resumo={resumoPrazos.texto} dados="mais-informacoes" abertoInicial={prazosAberto}>
+            <FichaOs os={os} central={central} mais onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
+            <SecaoOsRecolhida id="prazos" titulo="Prazos e etapas" ref={prazosRef} resumo={resumoPrazos} aberta={prazosAberto} onAlternar={() => setPrazosAberto((v) => !v)}>
+              <PrazosOs os={os} central={central} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
+            </SecaoOsRecolhida>
+          </RecolhidoFrivo>
+          {verValores && (
+            <RecolhidoFrivo titulo="Valores" dados="valores">
+              <ValoresOs onIr={(a) => trocarAba(a)} entrada={{
+                contrato: !!os.contrato, orcado: central.valor.orcado, medido: central.valor.medido, pagamento: central.pagamento,
+                faturamento: os.faturamento ? { total: Number(os.faturamento.total) || 0, faturado: Number(os.faturamento.faturado) || 0 } : null,
+              }} />
+            </RecolhidoFrivo>
+          )}
+        </aside>
 
+        <div className="os-col-atendimento space-y-4 min-w-0" data-coluna-atendimento>
           {/* Pedido da sessão App: o "Cheguei" que não avisou o cliente (lib/os/aviso-chegada), até o "Ciente" */}
           <AvisoChegadaOs osId={os.id} clienteId={os.cliente?.id} avisos={os.avisosChegada ?? []} />
 
           {/* O ATENDIMENTO NA FRENTE (parte 2): as visitas, com os equipamentos atendidos */}
-          <AtendimentoOs ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")}
+          <AtendimentoOs ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")} abrirVisita={abrirVisita}
             rodape={
               /* Aceite do cliente: a prova de quem confirmou fecha o atendimento. Aguardando, sem faixa: o status está na frase
                  do topo e enviar, copiar o link e colher a assinatura estão no botão "Pedir a confirmação do cliente" ou no Compartilhar */
@@ -350,7 +367,12 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       </div>
       </div>
       ) : (
-        <div className="min-w-0" role="tabpanel" data-painel-aba={aba}>{conteudo[aba]()}</div>
+        <div className="min-w-0 space-y-4" role="tabpanel" data-painel-aba={aba}>
+          {/* Do Frivo: a situação e o próximo passo também nas outras abas (na Geral, fica no alto da coluna da esquerda) */}
+          <FaixaSituacao os={os} central={central} onIr={irAoDestino} pedidoAceite={pedidoAceite}
+            gerarMedicao={{ pode: podeGerarMedicao, carregando: gerandoMedicao, executar: gerarMedicao }} />
+          {conteudo[aba]()}
+        </div>
       )}
     </div>
     </PainelOs>

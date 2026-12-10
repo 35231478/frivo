@@ -477,7 +477,9 @@ export function whereListaPagar(empresaId: string, sp: SP, periodo: Periodo, ago
   if (per) and.push(per);
   const card = condCardPeriodoPagar(sp.card ?? "", agora);
   if (card) and.push(card);
-  return { ...base, ...(and.length ? { AND: and } : {}) };
+  // Soma ao AND da base (categoria, centro, Conta, origem e os Mais filtros), sem trocar: com o período escolhido esses
+  // filtros sumiam da consulta
+  return { ...base, ...(and.length ? { AND: [...(base.AND ?? []), ...and] } : {}) };
 }
 
 /** O que o filtro precisa buscar antes: as contas de veículo (o documento do veículo guarda o id da conta, sem FK) */

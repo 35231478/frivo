@@ -151,22 +151,22 @@ describe("cabeçalho da OS", () => {
     await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(OsDetalhe, { os }) }));
   }
 
-  it("com atividade correndo: a frase \"Em execução há 1h12 · quem\" com o ponto que pulsa; a trilha continua", async () => {
+  it("com atividade correndo (na faixa da situação, que saiu do topo como no Field): a frase \"Em execução há 1h12 · quem\" com o ponto que pulsa; a trilha continua", async () => {
     await detalhe(fixture({ aoVivoDesde: ha(72) }));
-    const vivo = $("[data-cabecalho-os] [data-andamento-ao-vivo]")!;
+    const vivo = $("[data-faixa-situacao] [data-andamento-ao-vivo]")!;
     expect(txt(vivo)).toBe("Em execução há 1h12 · João Silva");
     expect(vivo.getAttribute("data-status-os")).toBe("EM_ANDAMENTO");
-    expect($("[data-cabecalho-os] [data-andamento-ao-vivo] [data-ponto-estado]")!.getAttribute("data-pulsa")).toBe("true");
-    expect($("[data-cabecalho-os] [data-trilha-os]")).not.toBeNull();
+    expect($("[data-faixa-situacao] [data-andamento-ao-vivo] [data-ponto-estado]")!.getAttribute("data-pulsa")).toBe("true");
+    expect($("[data-faixa-situacao] [data-trilha-os]")).not.toBeNull();
   }, 60_000);
   it("sem nada correndo (pausada, ou a chave desligada): \"Em execução\", sem o ponto que pulsa", async () => {
     await detalhe(fixture({ aoVivoDesde: null }));
-    expect($("[data-cabecalho-os] [data-andamento-ao-vivo]")).toBeNull();
-    expect(txt($("[data-cabecalho-os] [data-status-os]"))).toBe("Em execução");
+    expect($("[data-faixa-situacao] [data-andamento-ao-vivo]")).toBeNull();
+    expect(txt($("[data-faixa-situacao] [data-status-os]"))).toBe("Em execução");
   }, 60_000);
   it("ajuste manual vale mais que o ao vivo: o selo do status escolhido à mão", async () => {
     await detalhe(fixture({ aoVivoDesde: ha(72), statusManual: true, status: "AGUARDANDO_PECA" }));
-    expect($("[data-cabecalho-os] [data-andamento-ao-vivo]")).toBeNull();
+    expect($("[data-faixa-situacao] [data-andamento-ao-vivo]")).toBeNull();
     expect($("[data-status-manual]")).not.toBeNull();
   }, 60_000);
 });
