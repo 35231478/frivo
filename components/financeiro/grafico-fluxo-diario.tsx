@@ -10,11 +10,18 @@ const ENTRADA = serieGrafico.serie1;
 const SAIDA = serieGrafico.serie2;
 const LINHA_SALDO = neutro.texto;
 
-/** A transferência usa a cor do lado dela com textura (listras a 45°), para não depender só da cor */
-const listrada = (cor: string): CSSProperties => ({
-  backgroundImage: `repeating-linear-gradient(45deg, ${cor} 0 2px, transparent 2px 5px)`,
-  boxShadow: `inset 0 0 0 1px ${cor}`,
-});
+/** A transferência usa a cor do lado dela só no contorno (barra vazada), para não depender só da cor */
+const listrada = (cor: string): CSSProperties => ({ boxShadow: `inset 0 0 0 1.5px ${cor}` });
+
+/** O que o leitor de tela lê em cada dia: os cinco números */
+function rotuloDoDia(d: DiaFluxo) {
+  const partes = [
+    `recebimentos ${formatarMoeda(d.recebimentos)}`, `pagamentos ${formatarMoeda(d.pagamentos)}`,
+    `transferências de entrada ${formatarMoeda(d.transferenciasEntrada)}`, `transferências de saída ${formatarMoeda(d.transferenciasSaida)}`,
+    `saldo final ${formatarMoeda(d.saldoFinal)}`,
+  ];
+  return `${formatarData(d.dia)}: ${partes.join(", ")}`;
+}
 
 /** As cinco séries da legenda, na ordem da tabela */
 const SERIES = [
@@ -67,7 +74,7 @@ export function GraficoFluxoDiario({ dias }: { dias: DiaFluxo[] }) {
                   <button
                     key={d.dia} type="button" className="relative flex-1 h-full focus:outline-none focus-visible:bg-acento/10"
                     onMouseEnter={() => setAtivo(i)} onFocus={() => setAtivo(i)} onClick={() => setAtivo(ativo === i ? null : i)}
-                    aria-label={`${formatarData(d.dia)}: recebimentos ${formatarMoeda(d.recebimentos)}, pagamentos ${formatarMoeda(d.pagamentos)}, transferências de entrada ${formatarMoeda(d.transferenciasEntrada)}, transferências de saída ${formatarMoeda(d.transferenciasSaida)}, saldo final ${formatarMoeda(d.saldoFinal)}`}
+                    aria-label={rotuloDoDia(d)}
                     data-dia-grafico={d.dia}
                   >
                     {ativo === i && <span className="absolute inset-y-0 inset-x-0.5 bg-acento/5 rounded pointer-events-none" />}

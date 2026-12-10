@@ -293,7 +293,7 @@ Fluxo de caixa diário                                [Acessar relatório avanç
 - Tela vazia (mês sem nenhum movimento): "Nenhuma movimentação em dezembro de 2026." e o Nova ▾. Sem
   "Gerar relatório": o Frivo calcula na hora. Fica escrito como diferença.
 - Gráfico: uma barra por dia, entradas para cima e saídas para baixo, no mesmo eixo do saldo (um eixo só). A
-  transferência usa a cor do lado dela com textura, para não depender só da cor. Passar o mouse mostra os cinco
+  transferência usa a cor do lado dela só no contorno (barra vazada), para não depender só da cor. Passar o mouse mostra os cinco
   números do dia. A tabela embaixo é a versão em texto do gráfico.
 - No celular: o gráfico rola de lado; a tabela vira um cartão por dia, com o saldo em destaque e as quatro
   colunas embaixo; os dias sem movimento ficam numa linha só, recolhida.
