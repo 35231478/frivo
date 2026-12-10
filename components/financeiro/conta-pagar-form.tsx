@@ -21,6 +21,10 @@ import { chaveHojeBR } from "@/lib/fuso";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
+import {
+  motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioInicial, rateioNoTotal, temRateio, type BaseRateio, type LinhaRateio,
+} from "@/lib/financeiro/rateio";
 import {
   AJUDA_ESCOPO, ESCOPOS, ROTULO_ESCOPO, corpoDaRecorrencia, formRecorrenciaDoVencimento, formRecorrenciaInicial, validarRegra,
   type EscopoEdicao,
@@ -49,6 +53,12 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
   const [tecnicoId, setTecnicoId] = useState("");
   // Editando uma conta que veio de uma regra: a pessoa escolhe o ALCANCE do ajuste
   const daRecorrencia = isEditing && !!initialData?.recorrenciaId;
+  // Rateio (P3): a conta com rateio abre com as linhas; ligar leva a categoria e o centro para a 1ª linha, desligar traz
+  // de volta os da maior linha. Na conta de uma repetição o rateio fica de fora (a regra guarda uma categoria só, P4)
+  const rateioAntes: LinhaRateio[] = initialData?.rateio ?? [];
+  const aceitaRateio = isEditing && !daRecorrencia;
+  const [rateioLigado, setRateioLigado] = useState(() => temRateio(rateioAntes));
+  const [rateioBase, setRateioBase] = useState<BaseRateio>(() => ({ linhas: rateioAntes, total: Number(initialData?.valorTotal ?? 0) }));
   const jaPagaEmParte = Number(initialData?.valorPago ?? 0) > 0;
   const [escopo, setEscopo] = useState<EscopoEdicao>("ESTA");
 
@@ -68,10 +78,29 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
     centroCustoId: initialData?.centroCustoId ?? "",
     boleto: initialData?.linhaDigitavel ?? "",
     projetoId: initialData?.projetoId ?? "",
+    // P1: competência e código de referência, os da Nova despesa
+    dataCompetencia: initialData?.dataCompetencia ? String(initialData.dataCompetencia).slice(0, 10) : "",
+    codigoReferencia: initialData?.codigoReferencia ?? "",
   });
   // Projetos O-3: a obra da conta (o custo real da obra). A conta da nota, do reembolso e do colaborador não leva obra
   const { pode } = usePermissoes();
   const temProjetos = useModulos().tem("projetos");
+  const valorNum = Number(form.valorTotal) || 0;
+  const linhasRateio = rateioNoTotal(rateioBase, valorNum);
+  const ligarRateio = (ligar: boolean) => {
+    if (ligar) {
+      setRateioBase({ linhas: rateioInicial(valorNum, form.categoriaId || null, form.centroCustoId || null), total: valorNum });
+    } else {
+      const p = principalDoRateio(linhasRateio.filter((l) => l.categoriaId));
+      setForm((x) => ({ ...x, categoriaId: p.categoriaId ?? x.categoriaId, centroCustoId: p.centroCustoId ?? x.centroCustoId }));
+    }
+    setRateioLigado(ligar);
+  };
+  const desligarCom = (l: LinhaRateio) => {
+    const p = principalDoRateio([l]);
+    setForm((x) => ({ ...x, categoriaId: p.categoriaId ?? "", centroCustoId: p.centroCustoId ?? "" }));
+    setRateioLigado(false);
+  };
   const aceitaObra = temProjetos && pode("projetos", "visualizar") && !initialData?.notaCompraId && !initialData?.reembolsoTipo && !initialData?.tecnicoId;
   const [obras, setObras] = useState<{ id: string; rotulo: string }[]>([]);
   const [erroObra, setErroObra] = useState<string | null>(null);
@@ -142,10 +171,12 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
   async function salvar() {
     setErro("");
     if (!isEditing && recorrente) return salvarRecorrencia();
-    if (!form.fornecedorId && !textoAntigo) { setErro("Escolha o fornecedor."); return; }
+    // Fornecedor opcional, como na Nova despesa (P1, pergunta 4): tarifa de banco, imposto
     if (!form.descricao.trim()) { setErro("Descrição é obrigatória."); return; }
     if (!form.valorTotal || Number(form.valorTotal) <= 0) { setErro("Informe um valor válido."); return; }
     if (form.boleto.replace(/\D/g, "")) { const b = lerBoleto(form.boleto); if (!b.ok) { setErro(`Boleto: ${b.erro}`); return; } }
+    const comRateio = aceitaRateio && rateioLigado;
+    if (comRateio) { const m = motivoRateioInvalido(valorNum, linhasRateio); if (m) { setErro(`Rateio: ${m}`); return; } }
     setSalvando(true);
     try {
       const url = isEditing ? `/api/contas-pagar/${initialData.id}` : "/api/contas-pagar";
@@ -165,7 +196,11 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
           categoriaId: form.categoriaId || null,
           centroCustoId: form.centroCustoId || null,
           boleto: form.boleto.trim() || null,
+          dataCompetencia: form.dataCompetencia || null,
+          codigoReferencia: form.codigoReferencia.trim() || null,
           ...(aceitaObra ? { projetoId: form.projetoId || null } : { projetoId: undefined }),
+          // Rateio: ligado manda as linhas; desligado numa conta que tinha tira (null); sem rateio, nada
+          ...(comRateio ? { rateio: normalizarRateio(linhasRateio, valorNum) } : temRateio(rateioAntes) && isEditing ? { rateio: null } : {}),
           // Conta de despesa recorrente: o alcance do ajuste (a paga em parte muda só ela)
           ...(daRecorrencia && !jaPagaEmParte && { escopo }),
         }),
@@ -235,7 +270,7 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
               </Select>
             </FormField>
           ) : (
-          <FormField label="Fornecedor" required>
+          <FormField label="Fornecedor">
             {/* Só ativos para nova escolha; o fornecedor atual segue visível mesmo inativo (“(inativo)”) */}
             <SeletorCadastro entidade="fornecedores" valor={form.fornecedorId} vazio={textoAntigo ? "Escolha o fornecedor…" : "Selecione o fornecedor…"} editavel onChange={(v) => upd("fornecedorId", v)} />
             {/* FIN-38: o aviso curto; o nome que veio da conta antiga vai na (i) */}
@@ -250,15 +285,25 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
           )}
           <FormGrid>
             <FormField label="Descrição" required><Input value={form.descricao} onChange={(e) => upd("descricao", e.target.value)} placeholder="Ex: Compra de peças" /></FormField>
-            <FormField label="Categoria">
+            {!(aceitaRateio && rateioLigado) && <FormField label="Categoria">
               {/* Só ativas para nova escolha; a categoria atual segue visível mesmo inativa */}
               <SeletorCategoria tipo="DESPESA" valor={form.categoriaId} vazio="Sem categoria" onChange={(v) => upd("categoriaId", v)} />
-            </FormField>
+            </FormField>}
           </FormGrid>
+          {aceitaRateio && (
+            <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer" data-habilitar-rateio>
+              <input type="checkbox" checked={rateioLigado} onChange={(e) => ligarRateio(e.target.checked)} />
+              Habilitar rateio
+            </label>
+          )}
+          {aceitaRateio && rateioLigado && (
+            <BlocoRateio tipoCategoria="DESPESA" total={valorNum} linhas={linhasRateio}
+              onChange={(ls) => setRateioBase({ linhas: ls, total: valorNum })} onDesligar={desligarCom} />
+          )}
           <FormGrid>
-            <FormField label="Centro de custo">
+            {!(aceitaRateio && rateioLigado) && <FormField label="Centro de custo">
               <SeletorCadastro entidade="centros-custo" valor={form.centroCustoId} vazio="Sem centro de custo" editavel onChange={(v) => upd("centroCustoId", v)} />
-            </FormField>
+            </FormField>}
             {aceitaObra && !recorrente && (
               <FormField label="Obra" name="projetoId" error={erroObra ?? undefined}>
                 <Select value={form.projetoId} onChange={(e) => { upd("projetoId", e.target.value); setErroObra(null); }} data-campo-obra-conta>
@@ -278,6 +323,7 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
             </FormField>
             {/* Na recorrente o vencimento vem do dia da regra, não de uma data só */}
             {!recorrente && <FormField label="Vencimento"><InputData value={form.dataVencimento} onChange={(v) => upd("dataVencimento", v)} aria-label="Vencimento" /></FormField>}
+            {!recorrente && <FormField label="Data de competência"><InputData value={form.dataCompetencia} onChange={(v) => upd("dataCompetencia", v)} aria-label="Data de competência" /></FormField>}
             <FormField label="Forma de pagamento">
               <Select value={form.formaPagamento} onChange={(e) => upd("formaPagamento", e.target.value)}>
                 <option value="">Selecione…</option>
@@ -289,7 +335,9 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
             <FormField label="Conta de pagamento" dica="De onde o dinheiro sai. Cadastre em Financeiro › Contas bancárias.">
               <SeletorCadastro entidade="contas-bancarias" valor={form.contaBancariaId} vazio="Não definida" editavel onChange={(v) => upd("contaBancariaId", v)} nome="contaBancariaId" />
             </FormField>
-            {!recorrente && <FormField label="Banco do fornecedor"><Input value={form.banco} onChange={(e) => upd("banco", e.target.value)} /></FormField>}
+            {!recorrente && <FormField label="Código de referência" name="codigoReferencia">
+              <Input value={form.codigoReferencia} onChange={(e) => upd("codigoReferencia", e.target.value)} maxLength={60} placeholder="Opcional" />
+            </FormField>}
           </FormGrid>
           {!recorrente && !isEditing && pedidos.length > 0 && (
             <FormGrid>

@@ -49,6 +49,11 @@ import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { Dica } from "@/components/ui/dica";
 import { mensagemCobranca } from "@/lib/financeiro/mensagem-cobranca";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
+import {
+  motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioInicial, rateioNoTotal, temRateio, type BaseRateio, type LinhaRateio,
+  type LinhaRateioView,
+} from "@/lib/financeiro/rateio";
 
 export interface ContaAcoes {
   id: string; numero: string; descricao: string; categoriaId?: string | null; categoria?: string | null; valor: number;
@@ -86,6 +91,8 @@ export interface ContaAcoes {
   /** Faz parte de uma renegociação (a conta nova ou parcela dela) / renegociada em qual */
   renegociacao?: boolean;
   renegociadaEmNumero?: string | null;
+  /** Rateio (PR 3): as categorias da conta (duas ou mais), com valor, % e centros */
+  rateio?: LinhaRateioView[] | null;
 }
 type Categoria = { id: string; nome: string; cor: string; ativo: boolean };
 type Modais = null | "whatsapp" | "email" | "receber" | "parcelar" | "editar" | "cancelar" | "excluir" | "boletoEmitir" | "boletoConfig" | "boletoEmitido"
@@ -329,12 +336,37 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
   const [competencia, setCompetencia] = useState(conta.dataCompetencia ? chaveDiaCivil(conta.dataCompetencia) : "");
   const [codigoReferencia, setCodigoReferencia] = useState(conta.codigoReferencia ?? "");
   const [nsu, setNsu] = useState(conta.nsu ?? "");
+  // Rateio: o da conta é a base (mudar o valor leva o rateio junto, na proporção); mexeu nas linhas, elas viram a base
+  const rateioOriginal: LinhaRateio[] = (conta.rateio ?? []).map((l) => ({ categoriaId: l.categoriaId, valor: l.valor, percentual: l.percentual, centros: l.centros.map((c) => ({ centroCustoId: c.centroCustoId, valor: c.valor, percentual: c.percentual })) }));
+  const tinhaRateio = temRateio(rateioOriginal);
+  const [comRateio, setComRateio] = useState(tinhaRateio);
+  const [rateioBase, setRateioBase] = useState<BaseRateio>({ linhas: rateioOriginal, total: conta.valor });
+  const [mexeuNoRateio, setMexeuNoRateio] = useState(false);
+  const linhasRateio = rateioNoTotal(rateioBase, Number(valor) || 0);
+  const ligarRateio = (ligar: boolean) => {
+    setMexeuNoRateio(true);
+    if (ligar) { setRateioBase({ linhas: rateioInicial(Number(valor) || 0, categoriaId || null, centroCustoId || null), total: Number(valor) || 0 }); setComRateio(true); return; }
+    const p = principalDoRateio(linhasRateio.filter((l) => l.categoriaId));
+    if (p.categoriaId) setCategoriaId(p.categoriaId);
+    if (p.centroCustoId) setCentroCustoId(p.centroCustoId);
+    setComRateio(false);
+  };
+  const desligarCom = (l: LinhaRateio) => {
+    const p = principalDoRateio([l]);
+    setMexeuNoRateio(true); setCategoriaId(p.categoriaId ?? ""); setCentroCustoId(p.centroCustoId ?? ""); setComRateio(false);
+  };
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
   async function salvar() {
     if (!descricao.trim()) { setErro("Informe a descrição."); return; }
     if (!travas.valor && !(Number(valor) > 0)) { setErro("Informe um valor maior que zero."); return; }
+    // Rateio: só vai no corpo quando mudou (sem ele, o servidor leva o rateio da conta para o valor novo, na proporção)
+    const enviaRateio = comRateio && (mexeuNoRateio || !tinhaRateio);
+    if (enviaRateio) {
+      const motivo = motivoRateioInvalido(Number(travas.valor ? conta.valor : valor) || 0, linhasRateio);
+      if (motivo) { setErro(motivo); return; }
+    }
     setErro(""); setSalvando(true);
     const e = await enviar(`/api/contas-receber/${conta.id}`, "PUT", {
       descricao: descricao.trim(),
@@ -347,9 +379,12 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
       ...(codigoReferencia.trim() !== (conta.codigoReferencia ?? "") && { codigoReferencia: codigoReferencia.trim() || null }),
       ...(nsu.trim() !== (conta.nsu ?? "") && { nsu: nsu.trim() || null }),
       ...(clienteId && clienteId !== conta.clienteId && { clienteId }),
-      // Vínculos por ID, só se mudaram (editar outra coisa não apaga o texto antigo de quem não tem vínculo)
-      ...(categoriaId !== (conta.categoriaId ?? "") && { categoriaId: categoriaId || null }),
-      ...(centroCustoId !== (conta.centroCustoId ?? "") && { centroCustoId: centroCustoId || null }),
+      // Vínculos por ID, só se mudaram (editar outra coisa não apaga o texto antigo de quem não tem vínculo). Com
+      // rateio, a categoria e o centro vêm das linhas; desligar o rateio manda os escolhidos
+      ...(enviaRateio && { rateio: normalizarRateio(linhasRateio, Number(travas.valor ? conta.valor : valor) || 0) }),
+      ...(!comRateio && tinhaRateio && { rateio: null, categoriaId: categoriaId || null, centroCustoId: centroCustoId || null }),
+      ...(!comRateio && !tinhaRateio && categoriaId !== (conta.categoriaId ?? "") && { categoriaId: categoriaId || null }),
+      ...(!comRateio && !tinhaRateio && centroCustoId !== (conta.centroCustoId ?? "") && { centroCustoId: centroCustoId || null }),
       ...(contaBancariaId !== (conta.contaBancariaId ?? "") && { contaBancariaId: contaBancariaId || null }),
     });
     setSalvando(false);
@@ -390,7 +425,15 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
           {travas.vencimento && <p className="text-xs text-ink-muted mt-1" data-trava-vencimento>{travas.vencimento}</p>}
         </FormField>
       </FormGrid>
-      <FormGrid>
+      <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer" data-habilitar-rateio>
+        <input type="checkbox" checked={comRateio} onChange={(e) => ligarRateio(e.target.checked)} />
+        Habilitar rateio
+      </label>
+      {comRateio && (
+        <BlocoRateio tipoCategoria="RECEITA" total={Number(travas.valor ? conta.valor : valor) || 0} linhas={linhasRateio} categorias={categorias}
+          onChange={(ls) => { setMexeuNoRateio(true); setRateioBase({ linhas: ls, total: Number(travas.valor ? conta.valor : valor) || 0 }); }} onDesligar={desligarCom} />
+      )}
+      {!comRateio && <FormGrid>
         <FormField label="Categoria">
           {/* Só ativas para nova escolha; a categoria atual segue visível mesmo inativa */}
           <SeletorCategoria tipo="RECEITA" itens={categorias} valor={categoriaId} vazio={textoAntigo ? "Escolha a categoria…" : "Sem categoria"} onChange={setCategoriaId} />
@@ -401,7 +444,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
         <FormField label="Centro de custo">
           <SeletorCadastro entidade="centros-custo" valor={centroCustoId} vazio="Sem centro de custo" onChange={setCentroCustoId} nome="centroCustoId" />
         </FormField>
-      </FormGrid>
+      </FormGrid>}
       <FormGrid>
         <FormField label="Código de referência">
           <Input value={codigoReferencia} onChange={(e) => setCodigoReferencia(e.target.value)} maxLength={60} data-editar-codigo />

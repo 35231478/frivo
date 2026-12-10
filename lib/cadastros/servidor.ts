@@ -179,7 +179,8 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
       // As contas apontam para a categoria pelo ID (renomear não muda a contagem)
       const [rec, pag] = await Promise.all([
         prisma.contaReceber.count({ where: { empresaId, categoriaId: id } }),
-        prisma.contaPagar.count({ where: { empresaId, categoriaId: id } }),
+        // Rateio (P3 do contas a pagar): a conta que usa a categoria numa linha do rateio também conta
+        prisma.contaPagar.count({ where: { empresaId, OR: [{ categoriaId: id }, { rateios: { some: { categoriaId: id } } }] } }),
       ]);
       return [{ rotulo: pl(rec, "conta a receber", "contas a receber"), total: rec }, { rotulo: pl(pag, "conta a pagar", "contas a pagar"), total: pag }];
     }
