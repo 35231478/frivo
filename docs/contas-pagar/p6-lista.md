@@ -44,8 +44,8 @@ vez: larguras (Valor vira Total) e o que estava escondido.
 
 | O quê | Onde |
 |---|---|
-| Situação do agendamento (filtro) e "Marcar como agendado" | P7, com o agendado |
-| "Alterar vencimento e/ou previsão" em lote | P7 |
+| Situação do agendamento (filtro) e "Marcar como agendado" | P7, com o agendado (feito: `p7-lote.md`) |
+| "Alterar vencimento e/ou previsão" em lote | P7 (feito) |
 | Relatórios ▾, Importar ▾, Imprimir, colunas novas no CSV | P8 |
 | Colaborador como grupo no seletor de fornecedor e o Editar no formulário comum | PR próprio depois do P8 (mexe no Editar inteiro, que hoje carrega a repetição e o boleto) |
 | Linha vencida com barra vermelha fina | Junto com o receber, que ainda pinta a linha |

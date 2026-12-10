@@ -80,7 +80,7 @@ export default async function ContasPagarPage({
   const idsDaPagina = total && ORDEM_NA_REGRA_PAGAR.has(ordem.chave)
     ? ordenarNaRegraPagar(await prisma.contaPagar.findMany({
         where, orderBy: ordemNoBancoPagar({ chave: "vencimento", dir: "asc" }),
-        select: { id: true, status: true, saldoRestante: true, dataVencimento: true, dataPagamento: true, previsaoPagamento: true, formaPagamento: true },
+        select: { id: true, status: true, saldoRestante: true, dataVencimento: true, dataPagamento: true, previsaoPagamento: true, formaPagamento: true, agendadoEm: true },
       }), ordem, agora).slice(skip, skip + take).map((c) => c.id)
     : null;
   const doBanco = total
@@ -135,6 +135,8 @@ export default async function ContasPagarPage({
         dataCompetencia: c.dataCompetencia ? c.dataCompetencia.toISOString() : null,
         contaBancariaNome: c.contaBancaria?.nome ?? null,
         projetoId: c.projetoId ?? null, projetoNumero: c.projeto?.numero ?? null,
+        // P7: o agendado (o selo "Agendado" na situação e as ações do lote)
+        agendadoEm: c.agendadoEm ? c.agendadoEm.toISOString() : null,
         // Parcela, duplicata ou ocorrência da repetição: o mesmo "N/M" no resumo
         parcelaNumero: c.parcelaNumero ?? repeticao.get(c.id)?.numero ?? null,
         parcelaTotal: c.parcelaNumero ? c.parcelaTotal ?? null : repeticao.get(c.id)?.total ?? null,
@@ -150,7 +152,7 @@ export default async function ContasPagarPage({
         categoria: sp.categoria ?? "", centro: sp.centro ?? "", origem: sp.origem === "RECORRENTE" ? "REPETICAO" : sp.origem ?? "", cancelados: sp.cancelados ?? "",
         // P6: a Conta da barra, os Mais filtros do Conta Azul e a ordem das colunas
         contas: sp.contas ?? "", forma: sp.forma ?? "", lancDe: sp.lancDe ?? "", lancAte: sp.lancAte ?? "", prevDe: sp.prevDe ?? "", prevAte: sp.prevAte ?? "",
-        pagDe: sp.pagDe ?? "", pagAte: sp.pagAte ?? "", recorrencia: sp.recorrencia ?? "", boleto: sp.boleto ?? "", valorMin: sp.valorMin ?? "", valorMax: sp.valorMax ?? "",
+        pagDe: sp.pagDe ?? "", pagAte: sp.pagAte ?? "", recorrencia: sp.recorrencia ?? "", boleto: sp.boleto ?? "", agendado: sp.agendado ?? "", valorMin: sp.valorMin ?? "", valorMax: sp.valorMax ?? "",
         ordem: ordem.chave, dir: ordem.dir,
       }}
       contasBancarias={contasBancarias} contasEscolhidas={contasDoFiltro(sp.contas)}

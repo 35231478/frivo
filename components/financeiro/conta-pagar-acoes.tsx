@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
-import { DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode } from "lucide-react";
+import { DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode, CalendarCheck, CalendarX } from "lucide-react";
 import { ROTULO_JUROS_MULTA, jurosMultaDoPagamento, motivoNaoEstornarPagamento, motivoTextoInvalido, textoDoEstorno } from "@/lib/financeiro/pagamento-pagar";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -34,6 +34,8 @@ interface Conta {
   semBoleto?: boolean;
   /** Conta de pagamento (de onde a despesa sai): vem marcada no "Registrar pagamento" */
   contaBancariaId?: string | null;
+  /** P7: marcada como agendada (o pagamento já está no banco) */
+  agendadoEm?: string | null;
 }
 
 /**
@@ -51,16 +53,37 @@ export function ContaPagarAcoes({ conta, menu, contaPadraoId }: { conta: Conta; 
   // D10: estorno de pagamento, com a mesma permissão de pagar; também na conta quitada (é o caso mais comum)
   const podeEstornar = podeMexer && conta.valorPago > 0 && !motivoNaoEstornarPagamento(conta, {});
 
+  // P7: Marcar / Desmarcar como agendado, pela mesma rota do lote (uma conta só; as mesmas regras e permissão)
+  const [agendando, setAgendando] = useState(false);
+  const agendar = async (acao: "agendar" | "desagendar") => {
+    if (agendando) return;
+    setAgendando(true);
+    try {
+      const r = await fetch("/api/contas-pagar/lote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao, ids: [conta.id] }) });
+      const d = await r.json().catch(() => ({}));
+      const ignorada = d.ignoradas?.[0]?.motivo as string | undefined;
+      if (!r.ok || ignorada) { toast(d.erro ?? ignorada ?? "Não foi possível concluir.", "erro"); return; }
+      toast(acao === "agendar" ? `Conta ${conta.numero} agendada.` : `Conta ${conta.numero} sem agendamento.`);
+      router.refresh();
+    } catch {
+      toast("Erro de conexão: nada foi alterado.", "erro");
+    } finally { setAgendando(false); }
+  };
+
   // D12 (05/12): cancelar pede o motivo, que fica na conta. Conta que se repete: também até onde vai o cancelamento
   const cancelar = () => setModal("cancelar");
 
-  // O mesmo menu na lista e no detalhe da conta (FIN-34: lá o pagamento é o botão com texto ao lado do ⋮). P6: os nomes
-  // e a ordem do Conta Azul (Informar pagamento, Editar lançamento, Ver detalhes do lançamento, o Excluir do Conta Azul, que
-  // no Frivo é Cancelar); os do Frivo (histórico, estorno, boleto, repetir) ficam antes do Cancelar
+  // O mesmo menu na lista e no detalhe da conta (FIN-34: lá o pagamento é o botão com texto ao lado do ⋮). P6/P7: os
+  // nomes e a ordem do Conta Azul (Informar pagamento, Editar lançamento, Marcar como agendado, Ver detalhes do
+  // lançamento, o Excluir do Conta Azul, que no Frivo é Cancelar); os do Frivo (histórico, estorno, boleto, repetir) ficam
+  // antes do Cancelar
   const itens = (f: () => void) => (
     <>
       {menu && podeMexer && !finalizada && <ItemMenu icone={DollarSign} onClick={() => { f(); setModal("pagar"); }} id="pagar">Informar pagamento</ItemMenu>}
       {podeMexer && !finalizada && <ItemMenu icone={Pencil} href={`/financeiro/contas-pagar/${conta.id}/editar`} id="editar">Editar lançamento</ItemMenu>}
+      {podeMexer && !finalizada && (conta.agendadoEm
+        ? <ItemMenu icone={CalendarX} onClick={() => { f(); agendar("desagendar"); }} id="desagendar">Desmarcar como agendado</ItemMenu>
+        : <ItemMenu icone={CalendarCheck} onClick={() => { f(); agendar("agendar"); }} id="agendar">Marcar como agendado</ItemMenu>)}
       {menu && <ItemMenu icone={Eye} href={`/financeiro/contas-pagar/${conta.id}`} id="detalhes">Ver detalhes do lançamento</ItemMenu>}
       <ItemMenu icone={History} onClick={() => { f(); setModal("historico"); }} id="historico">Histórico de pagamentos</ItemMenu>
       {podeEstornar && <ItemMenu icone={Undo2} onClick={() => { f(); setModal("estornar"); }} id="estornar">Estornar pagamento</ItemMenu>}

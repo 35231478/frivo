@@ -9,8 +9,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Barcode, FileText, Repeat, ShoppingCart, Upload } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { cn, formatarCpfCnpj, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
-import { statusVisualPagar } from "@/lib/financeiro-status";
+import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
+import { situacaoPagar } from "@/lib/financeiro-status";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { ReembolsoDaConta } from "@/components/financeiro/reembolso-conta";
 import { podeVerDadosPagamento, type DestinoPagamento } from "@/lib/reembolso/pagamento";
@@ -40,6 +40,7 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
     where: { id, empresaId },
     include: {
       pagamentos: { orderBy: { dataPagamento: "desc" }, include: { estornadoPor: { select: { nome: true } } } },
+      agendadoPor: { select: { nome: true } },
       pedidoCompra: { select: { id: true, numero: true } },
       notaCompra: { select: { id: true, numero: true, serie: true } },
       centroCusto: { select: { id: true, nome: true, ativo: true } },
@@ -70,7 +71,7 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
     anexosDoDetalhePagar(empresaId, conta.id, conta.lancamentoId),
   ]);
   const forn = fornecedorDaConta(conta);
-  const sv = statusVisualPagar(conta.status, conta.dataVencimento);
+  const sv = situacaoPagar(conta.status, conta.dataVencimento, conta.agendadoEm);
   const leitura = conta.linhaDigitavel ? lerBoleto(conta.linhaDigitavel, conta.dataVencimento ?? new Date()) : null;
   const boleto = leitura?.ok ? leitura.boleto : null;
   // D11: os juros ou a multa já somados ao total (só dos pagamentos que valem; o estorno tira)
@@ -121,6 +122,7 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
                 // Paga ou cancelada não se edita (a mesma regra da edição): sem o "Adicionar boleto"
                 semBoleto: !conta.linhaDigitavel && !motivoNaoEditarContaPagar(conta),
                 contaBancariaId: conta.contaBancariaId,
+                agendadoEm: conta.agendadoEm ? conta.agendadoEm.toISOString() : null,
               }} contaPadraoId={contaPadraoId} />
             </div>
           </div>
@@ -140,6 +142,8 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
             {conta.dataCompetencia && linha("Competência", formatarData(conta.dataCompetencia), "data-competencia-conta")}
             {conta.codigoReferencia && linha("Código de referência", conta.codigoReferencia, "data-codigo-referencia")}
             {conta.previsaoPagamento && linha("Previsão de pagamento", formatarData(conta.previsaoPagamento), "data-previsao-pagamento")}
+            {/* P7: quando foi agendada e quem marcou (fica registrado também depois de paga) */}
+            {conta.agendadoEm && linha("Agendado", `${formatarDataHora(conta.agendadoEm)}${conta.agendadoPor ? ` por ${conta.agendadoPor.nome}` : ""}`, "data-agendado-conta")}
             {linha("Saldo", <span className="font-semibold tabular-nums">{formatarMoeda(Number(conta.saldoRestante))}</span>)}
             {jurosMulta > 0 && linha(ROTULO_JUROS_MULTA, <span className="tabular-nums">{formatarMoeda(jurosMulta)} <span className="text-ink-muted">(no total)</span></span>, "data-juros-conta")}
             {temRateio(rateio) ? linha("Categoria", `${rotuloCategorias(rateio.length)} (rateio)`, "data-categoria-rateio") : <>

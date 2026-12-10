@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
-import { statusVisualPagar, LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-status";
+import { situacaoPagar, LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-status";
 import { ContaPagarAcoes } from "@/components/financeiro/conta-pagar-acoes";
 import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
@@ -65,6 +65,8 @@ export interface ContaPagarView {
   /** P6: as colunas novas (Pagamento, Forma, Competência, Conta, Obra e Previsão) */
   dataPagamento?: string | null; previsaoPagamento?: string | null; formaPagamento?: string | null; dataCompetencia?: string | null;
   contaBancariaNome?: string | null; projetoId?: string | null; projetoNumero?: string | null;
+  /** P7: marcada como agendada (quando); a situação mostra "Agendado" até ser paga */
+  agendadoEm?: string | null;
 }
 interface Opcao { id: string; nome: string; ativo: boolean }
 
@@ -79,7 +81,7 @@ export interface FiltrosPagar {
   cancelados?: string;
   /** P6: a Conta da barra ("id1,id2,branco"; vazio = todas) e os Mais filtros do Conta Azul */
   contas?: string; forma?: string; lancDe?: string; lancAte?: string; prevDe?: string; prevAte?: string; pagDe?: string; pagAte?: string;
-  recorrencia?: string; boleto?: string; valorMin?: string; valorMax?: string;
+  recorrencia?: string; boleto?: string; agendado?: string; valorMin?: string; valorMax?: string;
   /** P6: a coluna da ordem e o sentido (vazio = vencimento, do mais antigo) */
   ordem?: string; dir?: string;
 }
@@ -115,7 +117,7 @@ const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
 ];
 
 /** Os filtros que contam como "além do período" (o "Total do filtro" do rodapé) */
-const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categoria", "centro", "origem", "cancelados", "contas", "forma", "lancDe", "lancAte", "prevDe", "prevAte", "pagDe", "pagAte", "recorrencia", "boleto", "valorMin", "valorMax"];
+const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categoria", "centro", "origem", "cancelados", "contas", "forma", "lancDe", "lancAte", "prevDe", "prevAte", "pagDe", "pagAte", "recorrencia", "boleto", "agendado", "valorMin", "valorMax"];
 
 function ContasPagarCorpo({
   contas, resumo, periodo, filtros, categorias, centros, fornecedores, contasBancarias = [], contasEscolhidas = null,
@@ -129,7 +131,7 @@ function ContasPagarCorpo({
   // "Ações em lote" e criar: a mesma permissão das ações de uma conta (Financeiro › fluxo de caixa)
   const podeLote = usePermissoes().pode("financeiro", "fluxoCaixa");
   const card = filtros.card as CardKey | "";
-  const comStatus = useMemo(() => contas.map((c) => ({ c, sv: statusVisualPagar(c.status, c.dataVencimento) })), [contas]);
+  const comStatus = useMemo(() => contas.map((c) => ({ c, sv: situacaoPagar(c.status, c.dataVencimento, c.agendadoEm) })), [contas]);
   // Painel do rodapé: totais do período (a faixa) ou só das marcadas (lib/listagem/totais-selecao)
   const selecionadas = useMemo(() => contas.filter((c) => selecionados.has(c.id)), [contas, selecionados]);
   const totaisSelecao = useMemo(() => totaisPagar(selecionadas), [selecionadas]);
@@ -138,7 +140,7 @@ function ContasPagarCorpo({
     <ContaPagarAcoes conta={{
       id: c.id, numero: c.numero, fornecedor: c.fornecedor.nome, valorTotal: c.valorTotal, valorPago: c.valorPago,
       saldoRestante: c.saldoRestante, status: c.status, recorrenciaId: c.recorrenciaId, descricao: c.descricao, dataVencimento: c.dataVencimento,
-      contaBancariaId: c.contaBancariaId ?? null,
+      contaBancariaId: c.contaBancariaId ?? null, agendadoEm: c.agendadoEm ?? null,
     }} menu contaPadraoId={contaPadraoId} />
   );
   const caixa = (c: ContaPagarView) => <CheckboxSelecao id={c.id} rotulo={c.numero} />;
@@ -194,7 +196,7 @@ function ContasPagarCorpo({
       <option value="NAO">Não</option>
     </select>
   );
-  // Mais filtros: os do Conta Azul, na ordem dele (a situação do agendamento vem com o agendado, no P7); depois o do Frivo
+  // Mais filtros: os do Conta Azul, na ordem dele; depois o do Frivo
   const maisFiltros: FiltroDef[] = [
     { id: "fornecedorId", label: "Fornecedor", params: ["fornecedorId"], render: () => (
       <FiltroBusca param="fornecedorId" rotulo="Fornecedor" valor={filtros.fornecedorId} onChange={(v) => navegar({ fornecedorId: v || null })}
@@ -229,6 +231,13 @@ function ContasPagarCorpo({
       <select {...sel("status", "Situação")}>
         <option value="">Todas</option>
         {Object.entries(LABELS_STATUS_CONTA_PAGAR).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    ) },
+    { id: "agendado", label: "Situação do agendamento", params: ["agendado"], render: () => (
+      <select {...sel("agendado", "Situação do agendamento")}>
+        <option value="">Todas</option>
+        <option value="SIM">Agendadas</option>
+        <option value="NAO">Não agendadas</option>
       </select>
     ) },
     { id: "boleto", label: "Vinculado a boleto", params: ["boleto"], render: () => simNao("boleto", "Vinculado a boleto") },

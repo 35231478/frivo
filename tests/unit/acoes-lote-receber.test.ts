@@ -2,7 +2,7 @@
  * Ações em lote do Contas a Receber, as do PR 7 (lib/financeiro/acoes-lote) — regras PURAS, as mesmas na tela e no
  * servidor: o menu do Conta Azul (ordem e nomes); quem entra e quem fica de fora em Download de cobrança, Definir como em
  * aberto, a previsão do "Alterar vencimento ou previsão", Alterar valor (parcial, boleto, nota, rateio) e Alterar conta,
- * com os MESMOS motivos da ação da linha; a validação do pedido. O pagar não muda.
+ * com os MESMOS motivos da ação da linha; a validação do pedido.
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -15,11 +15,11 @@ import { motivoNaoEstornar } from "@/lib/financeiro/perda-estorno";
 const cr = (o: Record<string, unknown> = {}) => ({ id: "x", numero: "CR-1", status: "A_RECEBER", valor: 1000, dataVencimento: "2026-11-20T00:00:00.000Z", contaBancariaId: "cb1", ...o });
 
 describe("o menu", () => {
-  it("receber: as 7 do Conta Azul, na ordem e com os nomes dele; pagar: as 3 de antes, com os nomes de antes", () => {
-    expect(ACOES_DA_LISTA.receber.map((a) => ROTULOS.receber[a].rotulo)).toEqual([
+  it("receber: as 7 do Conta Azul, na ordem e com os nomes dele (o pagar do P7 está em acoes-lote-pagar.test.ts)", () => {
+    expect(ACOES_DA_LISTA.receber.map((a) => ROTULOS.receber[a]!.rotulo)).toEqual([
       "Download de cobrança", "Definir como recebido", "Definir como em aberto", "Alterar vencimento ou previsão", "Alterar valor", "Alterar conta", "Cancelar",
     ]);
-    expect(ACOES_DA_LISTA.pagar.map((a) => rotuloLote("pagar", a).rotulo)).toEqual(["Dar como pago", "Editar vencimento", "Cancelar contas"]);
+    expect(ACOES_DA_LISTA.receber.map((a) => rotuloLote("receber", a).rotulo)).not.toContain("Marcar como agendado");
   });
 });
 

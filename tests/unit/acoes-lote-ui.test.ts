@@ -2,7 +2,8 @@
 /**
  * "Ações em lote" nas listas de Contas a Receber e a Pagar, num DOM de verdade:
  *  - a seleção (em cima da tabela: receber PR 6 e pagar P6) tem o menu "Ações em lote" (no receber, as 7 do Conta
- *    Azul, PR 7; no pagar, as 3 de antes até o P7; as novas do receber estão em acoes-lote-receber-ui.test.ts);
+ *    Azul, PR 7; no pagar, as 8 do Conta Azul, P7; as novas de cada lado estão em acoes-lote-receber-ui.test.ts e
+ *    acoes-lote-pagar-ui.test.ts);
  *  - cada ação abre o modal com o formulário e o RESUMO antes de confirmar: marcar 5 (1 já
  *    recebida/paga) → "4 serão baixadas (R$ …), 1 ignorada (já recebida)" — pelo saldo;
  *  - confirmar manda UM pedido com os ids marcados e os dados do formulário; o resultado mostra o
@@ -275,7 +276,7 @@ describe("Contas a Pagar", () => {
     // P6: a seleção em cima da tabela, como no receber (o total das marcadas está no painel de totais)
     expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("5 registro(s) selecionado(s)");
     await abrirAcao("baixar");
-    expect(txt($('[role="dialog"] h3'))).toBe("Dar como pago — 5 contas");
+    expect(txt($('[role="dialog"] h3'))).toBe("Definir como pago — 5 contas");
     // Pergunta 7: "A de cada conta" e as contas sem conta de pagamento ficam de fora até escolher a conta no lote
     expect(txt($("[data-resumo-lote] > p"))).toBe("0 serão baixadas, 5 ignoradas (3 sem conta de pagamento: escolha a conta no lote · 1 já foi paga · 1 cancelada não recebe baixa)");
     expect($("[data-confirmar-lote]")!.hasAttribute("disabled")).toBe(true);

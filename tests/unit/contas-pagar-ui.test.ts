@@ -207,7 +207,8 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     // "tornar-recorrente" entrou com a despesa recorrente: a conta avulsa em aberto pode virar a
     // primeira ocorrência de uma regra (a que já é de uma regra mostra "ver-recorrencia" no lugar)
     // P6: a ordem do Conta Azul (Informar pagamento, Editar lançamento, Ver detalhes do lançamento), depois os do Frivo
-    expect(await itens("cp1")).toEqual(["pagar", "editar", "detalhes", "historico", "tornar-recorrente", "cancelar"]);
+    // P7: "Marcar como agendado" logo depois do Editar, como no Conta Azul
+    expect(await itens("cp1")).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "tornar-recorrente", "cancelar"]);
     // Quitada: nem pagar nem editar. "Tornar recorrente" continua, e de propósito — "esta despesa
     // que acabei de pagar se repete todo mês" é o caso comum, e virar regra não mexe em um centavo
     // da conta paga (ela mantém número, pagamentos e histórico e vira a primeira ocorrência).
@@ -239,7 +240,7 @@ describe("busca e painel de filtros", () => {
     // P6: os do Conta Azul, na ordem dele; depois o do Frivo
     expect($$("[data-filtro-opcao]").map(txt)).toEqual([
       "Fornecedor", "Categoria", "Centro de custo", "Data do lançamento", "Forma de pagamento", "Origem do lançamento", "Previsão de pagamento",
-      "Pagamento", "Recorrência", "Situação", "Vinculado a boleto", "Valor da parcela (de / até)", "Mostrar cancelados",
+      "Pagamento", "Recorrência", "Situação", "Situação do agendamento", "Vinculado a boleto", "Valor da parcela (de / até)", "Mostrar cancelados",
     ]);
     await clicar($("[data-filtro-opcao=centro]"));
     // o filtro virou o campo COM BUSCA: as opções (e o inativo marcado) vivem na lista aberta

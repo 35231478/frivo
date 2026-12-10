@@ -166,7 +166,7 @@ describe("D10: quem vê o estorno", () => {
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await montar(permissoesTotais(), { conta: { ...CONTA, valorPago: 400, saldoRestante: 600, status: "PAGO_PARCIAL" }, menu: true });
     await clicar($("button[aria-label^='Ações']"));
-    expect(itensDoMenu()).toEqual(["pagar", "editar", "detalhes", "historico", "estornar", "tornar-recorrente", "cancelar"]);
+    expect(itensDoMenu()).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "estornar", "tornar-recorrente", "cancelar"]);
   });
 });
 
