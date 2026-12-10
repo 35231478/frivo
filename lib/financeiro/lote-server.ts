@@ -11,6 +11,9 @@ import { descreverAlteracoes } from "@/lib/financeiro/conta-receber-gestao";
 import { estornarRecebimento } from "@/lib/financeiro/perda-estorno-server";
 import { temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { lerRateio, redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
+import { acompanharValorNoRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
+import { estornarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
+import { temRateio } from "@/lib/financeiro/rateio";
 import {
   chaveDoVencimento, motivoLotePagar, motivoLoteReceber, novoVencimento, resumoLote, type AcaoLote, type ItemLote, type ParamsVencimento,
 } from "@/lib/financeiro/acoes-lote";
@@ -40,9 +43,9 @@ export interface PedidoLote {
    * "emAberto": o motivo do estorno de cada recebimento
    */
   motivo?: string | null;
-  /** "valor" (receber): o valor novo */
+  /** "valor": o valor novo */
   valor?: number | null;
-  /** "conta" (receber): o nome da conta nova (vai para `banco`, como no Editar da linha) */
+  /** "conta": o nome da conta nova (no receber vai para `banco`, como no Editar da linha) */
   nomeConta?: string | null;
 }
 
@@ -184,25 +187,40 @@ export async function executarLoteReceber(p: PedidoLote): Promise<ResultadoLote>
 }
 
 /* ───────── Contas a Pagar ───────── */
+/**
+ * P7: as ações do Conta Azul. Cada uma faz o que a linha faz: o pagamento e o estorno pelos mesmos caminhos
+ * (pagamento-pagar-server), o valor e a conta como no Editar (rateio na proporção; a regra da repetição não muda),
+ * o agendado só marca (quando e quem), sem mexer em saldo, status ou cards.
+ */
 export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
   const ids = [...new Set(p.ids)];
   return prisma.$transaction(async (tx) => {
     for (const id of ids) await tx.$queryRaw`SELECT id FROM contas_pagar WHERE id = ${id} FOR UPDATE`;
-    const linhas = await tx.contaPagar.findMany({ where: { id: { in: ids }, empresaId: p.empresaId } });
+    const linhas = await tx.contaPagar.findMany({
+      where: { id: { in: ids }, empresaId: p.empresaId },
+      // Definir como em aberto: os pagamentos que ainda valem, do mais novo para o mais antigo
+      include: { pagamentos: { where: { estornadoEm: null }, orderBy: [{ dataPagamento: "desc" }, { criadoEm: "desc" }], select: { id: true, estornadoEm: true } } },
+    });
     const itens: ItemLote[] = [];
-    const contas = new Map(linhas.map((l) => [l.id, l]));
+    type Regra = (typeof linhas)[number] & { rateio: Awaited<ReturnType<typeof lerRateioPagar>> | null };
+    const contas = new Map<string, Regra>();
+    const extra = { valor: p.valor ?? null };
     for (const { id, linha } of naOrdem(ids, linhas)) {
       if (!linha) { itens.push({ id, numero: id, motivo: NAO_ENCONTRADA, saldo: 0 }); continue; }
-      itens.push({ id, numero: linha.numero, motivo: motivoLotePagar(p.acao, linha, p.vencimento ?? undefined, p.contaBancariaId), saldo: Number(linha.saldoRestante) });
+      const regra = { ...linha, rateio: p.acao === "valor" ? await lerRateioPagar(tx, linha.id) : null };
+      contas.set(id, regra);
+      itens.push({ id, numero: linha.numero, motivo: motivoLotePagar(p.acao, regra, p.vencimento ?? undefined, p.contaBancariaId, extra), saldo: Number(linha.saldoRestante) });
     }
     const resumo = resumoLote(itens);
     const feitas: ItemFeito[] = [];
+    let total = 0;
     // Conta de onde sai: a escolhida no lote (já conferida na rota) ou a conta de pagamento de cada conta.
     // O nome vai para `banco` (histórico), como no pagamento da linha
     const idsSaida = [...new Set([p.contaBancariaId, ...linhas.map((l) => l.contaBancariaId)].filter((x): x is string => !!x))];
     const nomeDaConta = new Map((p.acao === "baixar" && idsSaida.length
       ? await tx.contaBancaria.findMany({ where: { id: { in: idsSaida }, empresaId: p.empresaId }, select: { id: true, nome: true } })
       : []).map((b) => [b.id, b.nome]));
+    const campo = p.vencimento?.campo ?? "vencimento";
 
     for (const item of resumo.elegiveis) {
       const c = contas.get(item.id)!;
@@ -216,14 +234,52 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
           },
         });
         await recalcularContaPagar(c.id, tx);
+        total = Math.round((total + item.saldo) * 100) / 100;
         feitas.push({ id: c.id, numero: c.numero, detalhe: `${formatarMoeda(item.saldo)} em ${formatarData(data)}` });
+      } else if (p.acao === "emAberto") {
+        // O MESMO estorno da linha ("Estornar pagamento"), para cada pagamento que vale: fica riscado no histórico
+        if (!c.pagamentos.length) { resumo.ignoradas.push({ ...item, motivo: "Nenhum pagamento para estornar." }); continue; }
+        let estornado = 0;
+        for (const pg of c.pagamentos) {
+          const r = await estornarPagamentoPagar(tx, { empresaId: p.empresaId, contaId: c.id, pagamentoId: pg.id, motivo: p.motivo!, usuarioId: p.usuarioId });
+          estornado = Math.round((estornado + r.valor) * 100) / 100;
+        }
+        total = Math.round((total + estornado) * 100) / 100;
+        feitas.push({ id: c.id, numero: c.numero, detalhe: `Estorno de ${formatarMoeda(estornado)}: volta a faltar` });
+      } else if (p.acao === "agendar" || p.acao === "desagendar") {
+        const marca = p.acao === "agendar";
+        await tx.contaPagar.update({ where: { id: c.id }, data: { agendadoEm: marca ? new Date() : null, agendadoPorId: marca ? p.usuarioId : null } });
+        feitas.push({ id: c.id, numero: c.numero, detalhe: marca ? "Agendada" : "Desmarcada" });
       } else if (p.acao === "vencimento") {
-        const antes = chaveDoVencimento(c.dataVencimento);
-        const depois = novoVencimento(c.dataVencimento, p.vencimento!)!;
-        await tx.contaPagar.update({ where: { id: c.id }, data: { dataVencimento: diaCivilDeChave(depois)! } });
-        await recalcularContaPagar(c.id, tx); // VENCIDO ↔ PENDENTE acompanha a data nova
-        feitas.push({ id: c.id, numero: c.numero, detalhe: `Vencimento: ${antes ? formatarData(diaCivilDeChave(antes)!) : "—"} → ${formatarData(diaCivilDeChave(depois)!)}` });
-      } else {
+        const partes: string[] = [];
+        const data: { dataVencimento?: Date; previsaoPagamento?: Date } = {};
+        if (campo !== "previsao") {
+          const antes = chaveDoVencimento(c.dataVencimento);
+          const depois = novoVencimento(c.dataVencimento, p.vencimento!)!;
+          data.dataVencimento = diaCivilDeChave(depois)!;
+          partes.push(`Vencimento: ${dataBR(antes)} → ${dataBR(depois)}`);
+        }
+        // Os dois: a previsão vazia, empurrada por dias, fica vazia (a lista mostra o vencimento, que já mudou)
+        const depoisPrev = campo === "vencimento" ? null : novoVencimento(c.previsaoPagamento, p.vencimento!);
+        if (depoisPrev) {
+          data.previsaoPagamento = diaCivilDeChave(depoisPrev)!;
+          partes.push(`Previsão de pagamento: ${dataBR(chaveDoVencimento(c.previsaoPagamento))} → ${dataBR(depoisPrev)}`);
+        }
+        await tx.contaPagar.update({ where: { id: c.id }, data });
+        if (data.dataVencimento) await recalcularContaPagar(c.id, tx); // VENCIDO ↔ PENDENTE acompanha a data nova
+        feitas.push({ id: c.id, numero: c.numero, detalhe: partes.join(" · ") });
+      } else if (p.acao === "valor") {
+        // O Editar da linha: o saldo acompanha (sem pagamento, é o valor novo); com rateio, as linhas vão para o valor
+        // novo, na proporção (a regra pura já tirou a conta cujo rateio não fecha). Na repetição, só esta conta muda
+        await tx.contaPagar.update({ where: { id: c.id }, data: { valorTotal: p.valor!, saldoRestante: p.valor! } });
+        if (c.rateio && temRateio(c.rateio)) await acompanharValorNoRateioPagar(tx, { empresaId: p.empresaId, contaId: c.id, novoTotal: p.valor! });
+        await recalcularContaPagar(c.id, tx);
+        feitas.push({ id: c.id, numero: c.numero, detalhe: `Valor: ${formatarMoeda(Number(c.valorTotal))} → ${formatarMoeda(p.valor!)}` });
+      } else if (p.acao === "conta") {
+        // A conta de pagamento (por id). `banco` é o banco do fornecedor: não muda
+        await tx.contaPagar.update({ where: { id: c.id }, data: { contaBancariaId: p.contaBancariaId! } });
+        feitas.push({ id: c.id, numero: c.numero, detalhe: `Conta: ${p.nomeConta ?? "—"}` });
+      } else if (p.acao === "cancelar") {
         // D12: o motivo pedido na tela fica na conta (o mesmo campo do cancelamento na própria conta)
         await tx.contaPagar.update({ where: { id: c.id }, data: { status: "CANCELADO", motivoCancelamento: p.motivo!.trim() } });
         feitas.push({ id: c.id, numero: c.numero, detalhe: "Cancelada" });
@@ -232,7 +288,7 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
     return {
       feitas, quitadas: [],
       ignoradas: resumo.ignoradas.map((i) => ({ id: i.id, numero: i.numero, motivo: i.motivo! })),
-      total: p.acao === "baixar" ? resumo.total : 0,
+      total: p.acao === "baixar" || p.acao === "emAberto" ? total : 0,
     };
   }, { timeout: PRAZO_TX_MS });
 }

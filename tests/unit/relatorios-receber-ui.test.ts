@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Contas a receber, PR 8 (proposta, Parte 4), num DOM de verdade:
- *  - topo: Relatórios ▾, Exportar e Imprimir, na ordem do Conta Azul (o Importar é o PR 9);
+ *  - topo: Relatórios ▾, Importar ▾ (PR 9), Exportar e Imprimir, na ordem do Conta Azul;
  *  - Relatórios ▾ abre com "Relação de contas a receber", que baixa o PDF com a query atual (sem a gaveta e a página);
  *  - Imprimir chama window.print; o CSS de impressão esconde os botões, a barra de filtros, a seleção, as caixas de
  *    marcar, as ações da linha, os cartões e a paginação, e mostra o filtro em texto;
@@ -77,11 +77,10 @@ async function tela(o: Record<string, unknown> = {}) {
 }
 
 describe("topo: Relatórios ▾, Exportar e Imprimir", () => {
-  it("na ordem do Conta Azul, depois do Nova receita; sem Importar (é o PR 9)", async () => {
+  it("na ordem do Conta Azul, depois do Nova receita (o Importar ▾ entrou no PR 9)", async () => {
     await tela();
     const topo = $("[data-botoes-topo]")!;
-    expect([...topo.children].map((b) => txt(b))).toEqual(["Relatórios", "Exportar", "Imprimir", "Sincronizar boletos"]);
-    expect(txt(document.body)).not.toContain("Importar");
+    expect([...topo.children].map((b) => txt(b))).toEqual(["Relatórios", "Importar", "Exportar", "Imprimir", "Sincronizar boletos"]);
   });
 
   it("Relatórios ▾ abre com 'Relação de contas a receber', que baixa o PDF com a query atual (sem a gaveta nem a página)", async () => {
@@ -159,7 +158,7 @@ describe("celular", () => {
     await tela();
     await clicar($("[data-menu-topo-celular] [data-acao=menu]"));
     expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
-      ["relacao", "Relação de contas a receber"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
+      ["relacao", "Relação de contas a receber"], ["importar-planilha", "Importar por planilha"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
     ]);
     expect($("[data-menu-acoes] [data-item=relacao]")!.getAttribute("href")).toBe("/api/contas-receber/relatorios/relacao?periodo=todos&origem=CONTRATO");
     await clicar($("[data-menu-acoes] [data-item=imprimir]"));

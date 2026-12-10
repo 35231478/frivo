@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
-import { DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode } from "lucide-react";
+import { DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode, CalendarCheck, CalendarX } from "lucide-react";
 import { ROTULO_JUROS_MULTA, jurosMultaDoPagamento, motivoNaoEstornarPagamento, motivoTextoInvalido, textoDoEstorno } from "@/lib/financeiro/pagamento-pagar";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -34,6 +34,8 @@ interface Conta {
   semBoleto?: boolean;
   /** Conta de pagamento (de onde a despesa sai): vem marcada no "Registrar pagamento" */
   contaBancariaId?: string | null;
+  /** P7: marcada como agendada (o pagamento já está no banco) */
+  agendadoEm?: string | null;
 }
 
 /**
@@ -51,28 +53,50 @@ export function ContaPagarAcoes({ conta, menu, contaPadraoId }: { conta: Conta; 
   // D10: estorno de pagamento, com a mesma permissão de pagar; também na conta quitada (é o caso mais comum)
   const podeEstornar = podeMexer && conta.valorPago > 0 && !motivoNaoEstornarPagamento(conta, {});
 
+  // P7: Marcar / Desmarcar como agendado, pela mesma rota do lote (uma conta só; as mesmas regras e permissão)
+  const [agendando, setAgendando] = useState(false);
+  const agendar = async (acao: "agendar" | "desagendar") => {
+    if (agendando) return;
+    setAgendando(true);
+    try {
+      const r = await fetch("/api/contas-pagar/lote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao, ids: [conta.id] }) });
+      const d = await r.json().catch(() => ({}));
+      const ignorada = d.ignoradas?.[0]?.motivo as string | undefined;
+      if (!r.ok || ignorada) { toast(d.erro ?? ignorada ?? "Não foi possível concluir.", "erro"); return; }
+      toast(acao === "agendar" ? `Conta ${conta.numero} agendada.` : `Conta ${conta.numero} sem agendamento.`);
+      router.refresh();
+    } catch {
+      toast("Erro de conexão: nada foi alterado.", "erro");
+    } finally { setAgendando(false); }
+  };
+
   // D12 (05/12): cancelar pede o motivo, que fica na conta. Conta que se repete: também até onde vai o cancelamento
   const cancelar = () => setModal("cancelar");
 
-  // O mesmo menu na lista (com "Ver detalhes" e "Registrar pagamento") e no detalhe da conta (FIN-34: lá o
-  // pagamento é o botão com texto ao lado do ⋮, e o resto fica no ⋮)
+  // O mesmo menu na lista e no detalhe da conta (FIN-34: lá o pagamento é o botão com texto ao lado do ⋮). P6/P7: os
+  // nomes e a ordem do Conta Azul (Informar pagamento, Editar lançamento, Marcar como agendado, Ver detalhes do
+  // lançamento, o Excluir do Conta Azul, que no Frivo é Cancelar); os do Frivo (histórico, estorno, boleto, repetir) ficam
+  // antes do Cancelar
   const itens = (f: () => void) => (
     <>
-      {menu && <ItemMenu icone={Eye} href={`/financeiro/contas-pagar/${conta.id}`} id="detalhes">Ver detalhes</ItemMenu>}
-      {menu && podeMexer && !finalizada && <ItemMenu icone={DollarSign} onClick={() => { f(); setModal("pagar"); }} id="pagar">Registrar pagamento</ItemMenu>}
+      {menu && podeMexer && !finalizada && <ItemMenu icone={DollarSign} onClick={() => { f(); setModal("pagar"); }} id="pagar">Informar pagamento</ItemMenu>}
+      {podeMexer && !finalizada && <ItemMenu icone={Pencil} href={`/financeiro/contas-pagar/${conta.id}/editar`} id="editar">Editar lançamento</ItemMenu>}
+      {podeMexer && !finalizada && (conta.agendadoEm
+        ? <ItemMenu icone={CalendarX} onClick={() => { f(); agendar("desagendar"); }} id="desagendar">Desmarcar como agendado</ItemMenu>
+        : <ItemMenu icone={CalendarCheck} onClick={() => { f(); agendar("agendar"); }} id="agendar">Marcar como agendado</ItemMenu>)}
+      {menu && <ItemMenu icone={Eye} href={`/financeiro/contas-pagar/${conta.id}`} id="detalhes">Ver detalhes do lançamento</ItemMenu>}
       <ItemMenu icone={History} onClick={() => { f(); setModal("historico"); }} id="historico">Histórico de pagamentos</ItemMenu>
       {podeEstornar && <ItemMenu icone={Undo2} onClick={() => { f(); setModal("estornar"); }} id="estornar">Estornar pagamento</ItemMenu>}
-      {podeMexer && !finalizada && <ItemMenu icone={Pencil} href={`/financeiro/contas-pagar/${conta.id}/editar`} id="editar">Editar</ItemMenu>}
       {podeMexer && conta.semBoleto && <ItemMenu icone={Barcode} href={`/financeiro/contas-pagar/${conta.id}/editar#boleto`} id="adicionar-boleto">Adicionar boleto</ItemMenu>}
       {/* Despesa que se repete: a conta avulsa vira a primeira ocorrência (sem recriar nada) */}
       {podeMexer && !conta.recorrenciaId && conta.status !== "CANCELADO" && (
-        <ItemMenu icone={Repeat} onClick={() => { f(); setModal("recorrente"); }} id="tornar-recorrente">Repetir esta conta</ItemMenu>
+        <ItemMenu icone={Repeat} onClick={() => { f(); setModal("recorrente"); }} id="tornar-recorrente">Repetir lançamento</ItemMenu>
       )}
       {/* Paga não cancela (o servidor também recusa): o dinheiro já saiu */}
       {podeMexer && !finalizada && (
         <>
           <SeparadorMenu />
-          <ItemMenu icone={Ban} onClick={() => { f(); cancelar(); }} perigo id="cancelar">Cancelar conta</ItemMenu>
+          <ItemMenu icone={Ban} onClick={() => { f(); cancelar(); }} perigo id="cancelar">Cancelar lançamento</ItemMenu>
         </>
       )}
     </>
@@ -87,13 +111,13 @@ export function ContaPagarAcoes({ conta, menu, contaPadraoId }: { conta: Conta; 
       ) : (
         <div className="flex items-center justify-end gap-1.5" data-acoes-conta>
           {podeMexer && !finalizada && (
-            <Button size="sm" onClick={() => setModal("pagar")} data-registrar-pagamento><DollarSign className="w-4 h-4" /> Registrar pagamento</Button>
+            <Button size="sm" onClick={() => setModal("pagar")} data-registrar-pagamento><DollarSign className="w-4 h-4" /> Informar pagamento</Button>
           )}
           <MenuAcoes rotulo={`Mais ações da conta ${conta.numero}`} dadosGatilho={{ "data-mais-acoes-conta": "" }}>{itens}</MenuAcoes>
         </div>
       )}
 
-      <Modal aberto={modal === "pagar"} onFechar={fechar} titulo={`Pagamento — ${conta.numero}`} tamanho="lg">
+      <Modal aberto={modal === "pagar"} onFechar={fechar} titulo={`Informar pagamento — ${conta.numero}`} tamanho="lg">
         <PagamentoParcial conta={conta} contaPadraoId={contaPadraoId} onPronto={() => { fechar(); router.refresh(); }} />
       </Modal>
 
@@ -153,7 +177,7 @@ function CancelarConta({ conta, onPronto, onCancelar }: { conta: Conta; onPronto
       <CampoMotivoCancelamento valor={motivo} onChange={setMotivo} />
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Voltar</Button>
-        <Button variant="danger" loading={salvando} onClick={confirmarCancelamento} data-confirmar-cancelar><Ban className="w-4 h-4" /> Cancelar conta</Button>
+        <Button variant="danger" loading={salvando} onClick={confirmarCancelamento} data-confirmar-cancelar><Ban className="w-4 h-4" /> Cancelar lançamento</Button>
       </div>
     </div>
   );
@@ -269,7 +293,7 @@ function PagamentoParcial({ conta, contaPadraoId, onPronto }: { conta: Conta; co
 
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onPronto}>Cancelar</Button>
-        <Button loading={salvando} onClick={confirmar}><DollarSign className="w-4 h-4" /> Registrar pagamento</Button>
+        <Button loading={salvando} onClick={confirmar}><DollarSign className="w-4 h-4" /> Informar pagamento</Button>
       </div>
     </div>
   );

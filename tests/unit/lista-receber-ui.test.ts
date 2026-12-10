@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Contas a receber, PR 6 (proposta, Parte 2 e linha/gaveta da Parte 3), num DOM de verdade:
- *  - topo: título sem ícone; Nova receita e Exportar; sem Relatórios, Importar nem Imprimir; no celular, num menu;
+ *  - topo: título sem ícone; Nova receita e Exportar (Relatórios ▾ e Imprimir vieram no PR 8, Importar ▾ no PR 9); no celular, num menu;
  *  - faixa: 5 partes em "(R$)", sem ícones, cor por token, ⓘ só no Total; clicar filtra e marca;
  *  - seleção em cima da tabela: "N registro(s) selecionado(s)", Renegociar e "Ações em lote ▾";
  *  - colunas do Conta Azul, ordenáveis (clicar de novo inverte); as do Frivo desligadas no "Colunas";
@@ -119,7 +119,7 @@ async function tela(o: Record<string, unknown> = {}, permissoes?: Permissoes) {
 }
 
 describe("topo e faixa", () => {
-  it("título sem ícone; Nova receita, Relatórios, Exportar e Imprimir (o Importar é o PR 9); no celular, num menu", async () => {
+  it("título sem ícone; Nova receita, Relatórios, Importar, Exportar e Imprimir; no celular, num menu", async () => {
     await tela();
     const h1 = $("h1")!;
     expect(txt(h1)).toBe("Contas a receber");
@@ -127,13 +127,13 @@ describe("topo e faixa", () => {
     expect(h1.querySelector("svg")).toBeNull();
     expect($("[data-botoes-topo] [data-exportar]")).not.toBeNull();
     expect($("[data-botoes-topo]")!.className).toContain("hidden md:flex");
-    // PR 8: Relatórios ▾ e Imprimir entraram (tests/unit/relatorios-receber-ui); o Importar ainda não
+    // PR 8: Relatórios ▾ e Imprimir entraram (tests/unit/relatorios-receber-ui); PR 9: o Importar ▾ (importar-receitas-ui)
     expect($("[data-botoes-topo] [data-relatorios]")).not.toBeNull();
     expect($("[data-botoes-topo] [data-imprimir]")).not.toBeNull();
-    expect(txt($("main") ?? document.body)).not.toContain("Importar");
+    expect($("[data-botoes-topo] [data-importar]")).not.toBeNull();
     await clicar($("[data-menu-topo-celular] [data-acao=menu]"));
     expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
-      ["relacao", "Relação de contas a receber"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
+      ["relacao", "Relação de contas a receber"], ["importar-planilha", "Importar por planilha"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
     ]);
   });
 
