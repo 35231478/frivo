@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
@@ -6,7 +7,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { ErroObraDaConta, obraParaGravar, registrarContaNaObra } from "@/lib/projetos/conta-obra-server";
-import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 import { ehParcelado, motivoNaoParcelarDespesa, parcelasDaDespesa } from "@/lib/financeiro/nova-despesa";
@@ -28,6 +29,8 @@ const schema = contaPagarSchema.extend({
    * do lançamento (o de cada ocorrência) e a competência dela.
    */
   repeticao: repeticaoSchema.optional().nullable(),
+  /** Valor a confirmar (energia, água, cartão): só com a repetição; cada conta nasce "a confirmar" */
+  valorEstimado: z.boolean().optional(),
 });
 
 export async function GET() {
@@ -58,7 +61,8 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
 
-  // Fornecedor opcional, como no Conta Azul (pergunta 4): tarifa de banco, imposto
+  // Fornecedor opcional, como no Conta Azul (pergunta 4): tarifa de banco, imposto. Ou o colaborador, nunca os dois
+  if (d.fornecedorId && d.tecnicoId) return erroNoCampo("fornecedorId", "Escolha o fornecedor ou o colaborador, não os dois.");
   const parcelado = ehParcelado(d.parcelas);
   if (d.repeticao && parcelado) return erroNoCampo("repeticao", "Repetir lançamento e parcelamento não se combinam: escolha um dos dois.");
   const regra = d.repeticao ? regraDaEntrada(d.repeticao, d.dataCompetencia) : null;
@@ -78,6 +82,7 @@ export async function POST(req: NextRequest) {
   let fornecedor: Awaited<ReturnType<typeof fornecedorParaGravar>>;
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
   let contaPagamento: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
+  let colaborador: Awaited<ReturnType<typeof colaboradorParaGravar>>;
   // Conta de pagamento: sem o campo no corpo, a conta padrão da empresa; "" ou null = nenhuma.
   // Lida antes do Promise.all: um await no meio dele deixaria a recusa do fornecedor sem quem a trate.
   const contaPedida = d.contaBancariaId === undefined ? await contaPadraoDaEmpresa(empresaId) : d.contaBancariaId;
@@ -91,11 +96,12 @@ export async function POST(req: NextRequest) {
       if ("erro" in r) return erroNoCampo("rateio", r.erro);
       rateios = r.porParcela;
     }
-    [categoria, fornecedor, centro, contaPagamento] = await Promise.all([
+    [categoria, fornecedor, centro, contaPagamento, colaborador] = await Promise.all([
       rateio ? { categoriaId: rateio.categoriaId, nome: rateio.categoria } : categoriaParaGravar(d.categoriaId, empresaId, null, "DESPESA"),
       fornecedorParaGravar(d.fornecedorId, empresaId),
       rateio ? { centroCustoId: rateio.centroCustoId } : centroCustoParaGravar(d.centroCustoId, empresaId),
       contaBancariaParaGravar(contaPedida, empresaId),
+      colaboradorParaGravar(d.tecnicoId || null, empresaId),
     ]);
   } catch (e) {
     if (e instanceof ErroRateio) return erroNoCampo("rateio", e.message);
@@ -107,13 +113,17 @@ export async function POST(req: NextRequest) {
   catch (e) { if (e instanceof ErroObraDaConta) return erroNoCampo("projetoId", e.message, e.status); throw e; }
 
   const quem = { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" };
+  // O nome do favorecido (texto da conta): o do fornecedor ou o do colaborador
+  const favorecido = fornecedor.nome ?? colaborador.nome ?? "";
+  const tecnicoId = colaborador.tecnicoId ?? null;
   if (regra) {
     // Repetir: a regra e TODAS as ocorrências de uma vez, na mesma transação (ou tudo, ou nada)
     const r = await prisma.$transaction((tx) => criarRepeticaoPagar(tx, {
       empresaId, usuarioId: guard.session.user.id ?? null, regra, rateio: rateio?.linhas ?? null,
       dados: {
         descricao: d.descricao, valor: d.valorTotal,
-        fornecedorId: fornecedor.fornecedorId ?? null, fornecedorNome: fornecedor.nome ?? "", fornecedorCnpj: fornecedor.documento ?? null,
+        fornecedorId: fornecedor.fornecedorId ?? null, fornecedorNome: favorecido, fornecedorCnpj: fornecedor.documento ?? null,
+        tecnicoId, valorEstimado: !!d.valorEstimado,
         categoriaId: categoria.categoriaId ?? null, centroCustoId: centro.centroCustoId ?? null,
         contaBancariaId: contaPagamento.contaBancariaId ?? null, formaPagamento: d.formaPagamento || null,
         codigoReferencia: d.codigoReferencia || null, observacao: d.observacao || null, projetoId: obra.projetoId ?? null,
@@ -134,8 +144,9 @@ export async function POST(req: NextRequest) {
       numero,
       // Vínculo pelo ID; nome/CNPJ copiados do cadastro só como histórico
       fornecedorId: fornecedor.fornecedorId,
-      fornecedor: fornecedor.nome ?? "",
+      fornecedor: favorecido,
       fornecedorCnpj: fornecedor.documento ?? null,
+      tecnicoId,
       descricao: d.descricao,
       valorTotal: d.valorTotal,
       valorPago: 0,

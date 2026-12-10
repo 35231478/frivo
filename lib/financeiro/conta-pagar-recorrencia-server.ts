@@ -302,8 +302,13 @@ export interface DadosDaRepeticaoPagar {
   descricao: string;
   valor: number;
   fornecedorId: string | null;
+  /** O nome do favorecido: o do fornecedor ou o do colaborador */
   fornecedorNome: string;
   fornecedorCnpj: string | null;
+  /** O colaborador (salário, pró-labore), no lugar do fornecedor */
+  tecnicoId?: string | null;
+  /** Valor a confirmar: cada ocorrência nasce "a confirmar" */
+  valorEstimado?: boolean;
   categoriaId: string | null;
   centroCustoId: string | null;
   contaBancariaId: string | null;
@@ -334,6 +339,7 @@ export async function criarRepeticaoPagar(tx: Prisma.TransactionClient, p: {
   const recorrencia = await tx.contaPagarRecorrencia.create({
     data: {
       empresaId, descricao: dados.descricao.trim(), favorecidoNome: dados.fornecedorNome, fornecedorId: dados.fornecedorId,
+      tecnicoId: dados.tecnicoId ?? null, valorEstimado: !!dados.valorEstimado,
       categoriaId: dados.categoriaId, centroCustoId: dados.centroCustoId, contaBancariaId: dados.contaBancariaId,
       formaPagamento: (dados.formaPagamento || null) as never, observacao: dados.observacao,
       codigoReferencia: dados.codigoReferencia,
@@ -355,6 +361,7 @@ export async function criarRepeticaoPagar(tx: Prisma.TransactionClient, p: {
         empresaId, numero, recorrenciaId: recorrencia.id, recorrenciaNumero: o.numero,
         ...(mensal && { refAno: ca, refMes: cm }),
         fornecedorId: dados.fornecedorId, fornecedor: dados.fornecedorNome, fornecedorCnpj: dados.fornecedorCnpj,
+        tecnicoId: dados.tecnicoId ?? null, valorEstimado: !!dados.valorEstimado,
         descricao: dados.descricao.trim(), valorTotal: dados.valor, valorPago: 0, saldoRestante: dados.valor, status: "PENDENTE",
         dataVencimento: new Date(o.vencimento), dataCompetencia: new Date(o.competencia),
         formaPagamento: (dados.formaPagamento || null) as never, contaBancariaId: dados.contaBancariaId,

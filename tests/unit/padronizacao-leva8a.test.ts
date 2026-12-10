@@ -27,7 +27,8 @@ const COBRANCA = "app/(dashboard)/financeiro/contas-receber/nova/page.tsx";
 const TELAS = [INDICE, FICHA, EDITAR, NOVA, COBRANCA];
 
 const ACOES = "components/financeiro/conta-pagar-acoes.tsx";
-const FORM = "components/financeiro/conta-pagar-form.tsx";
+// O Editar da despesa é o formulário comum (P9): os encaixes do Editar ficam em editar-despesa.tsx
+const FORM = "components/financeiro/lancamento/editar-despesa.tsx";
 const COBRANCA_FORM = "components/financeiro/lancamento/form-lancamento.tsx";
 
 const ROTA_CONTAS = "app/api/contas-pagar/route.ts";
@@ -130,8 +131,9 @@ describe("toda gravação confirma por toast", () => {
     expect(ler(ACOES)).toMatch(/toast\(`Conta \$\{conta\.numero\} cancelada\.`\)/);
     // o caminho de sempre continua igual; o ramo novo é o da conta de despesa recorrente editada
     // com alcance "esta e as próximas", que diz quantas ocorrências foram junto
-    expect(ler(FORM)).toMatch(/: salva\?\.numero \? `Conta \$\{salva\.numero\} \$\{fim\}\.`/);
-    expect(ler(FORM)).toMatch(/A regra e \$\{outras\} \$\{plural\} em aberto acompanharam\./);
+    expect(ler(FORM)).toMatch(/return `Conta \$\{n\} atualizada\.`;/);
+    expect(ler(FORM)).toMatch(/const ocorrencias = outras === 1 \? "ocorrência" : "ocorrências";/);
+    expect(ler(FORM)).toMatch(/A regra e \$\{outras\} \$\{ocorrencias\} em aberto acompanharam\./);
     // Nova receita e Nova despesa (Conta Azul), no formulário comum: "Receita criada." / "Despesa criada." ou "N parcelas criadas."
     expect(ler(COBRANCA_FORM)).toMatch(/toast\(parcelado \? avisoParcelas\(plano\.length\) : cfg\.avisoUma\)/);
     expect(ler("lib/financeiro/lancamento.ts")).toMatch(/avisoUma: "Receita criada\."/);
@@ -171,14 +173,13 @@ describe("cadastro inline e editar no contexto", () => {
   // (despesa ou receita), em seções por grupo, com "Nova categoria…" (cadastro rápido, já no lado certo). Editar a
   // categoria é na tela do plano, por isso ela não tem o lápis.
   it("fornecedor e centro de custo abrem o cadastro rápido e o lápis; a categoria é a de despesa, com cadastro rápido", () => {
-    const src = ler(FORM);
-    const seletores = [...src.matchAll(/<SeletorCadastro entidade="(fornecedores|centros-custo)"[^>]*>/g)];
-    expect(seletores).toHaveLength(2);
-    for (const [tag, entidade] of seletores) expect(tag, entidade).toContain(" editavel ");
+    // Nova e Editar despesa são o formulário comum (P1 e P9): o fornecedor tem o lápis fora da conta travada
+    const src = ler(COBRANCA_FORM);
+    const fornecedor = src.match(/<SeletorCadastro entidade="fornecedores"[\s\S]*?\/>/)?.[0] ?? "";
+    expect(fornecedor).toContain("editavel={!edicao?.contraparteTravada}");
+    expect(src.match(/<SeletorCadastro entidade="centros-custo"[^>]*>/)?.[0]).toContain(" editavel ");
     expect(src).not.toMatch(/<SeletorCadastro entidade="categorias-financeiras"/);
-    const categoria = src.match(/<SeletorCategoria [^>]*>/)?.[0] ?? "";
-    expect(categoria).toContain('tipo="DESPESA"');
-    expect(categoria).not.toContain("semCriar");
+    expect(ler("lib/financeiro/lancamento.ts")).toMatch(/despesa: \{[\s\S]*?tipoCategoria: "DESPESA"/);
   });
 
   it("a cobrança nova também edita no contexto (conta bancária, centro de custo); a categoria é a de receita", () => {
@@ -211,7 +212,8 @@ describe("o ⓘ do card não fica por cima do ícone do card", () => {
 
 describe("os números na cara da casa", () => {
   it("valor da conta e do pagamento usam os tokens PLANILHA", () => {
-    expect(ler(FORM)).toContain("className={PLANILHA.numero}");
+    // o valor da conta é o campo de dinheiro da casa, no formulário comum (Nova e Editar)
+    expect(ler(COBRANCA_FORM)).toContain("<InputDinheiro valor={f.valor}");
     expect(ler(FICHA)).toContain("PLANILHA.numero");
   });
 });

@@ -152,7 +152,64 @@ export function corpoDoLancamento(tipo: TipoLancamento, d: DadosLancamento, extr
     ...(d.repeticao && { repeticao: { ...d.repeticao, primeiroVencimento: d.vencimento } }),
   };
   if (tipo === "receita") return { clienteId: d.contraparteId, valor: d.valor, nsu: d.nsu?.trim() || null, ...comum };
-  return { fornecedorId: d.contraparteId || null, valorTotal: d.valor, ...comum, ...extras };
+  return { ...contraparteDaDespesa(d.contraparteId), valorTotal: d.valor, ...comum, ...extras };
+}
+
+/* ───────────────────────── O colaborador no seletor de fornecedor (proposta 1.4) ───────────────────────── */
+
+/**
+ * O seletor de Fornecedor da despesa mostra os colaboradores (salário, pró-labore) num grupo próprio, no fim. O valor
+ * do colaborador leva este prefixo, para não se confundir com o id de um fornecedor; a conta grava `tecnico_id`.
+ */
+export const PREFIXO_COLABORADOR = "colaborador:";
+export const SECAO_COLABORADORES = "Colaboradores";
+export const valorDoColaborador = (tecnicoId: string) => `${PREFIXO_COLABORADOR}${tecnicoId}`;
+
+/** O que a contraparte da despesa grava: o fornecedor, o colaborador ou nenhum dos dois (fornecedor opcional) */
+export function contraparteDaDespesa(valor: string | null | undefined): { fornecedorId: string | null; tecnicoId: string | null } {
+  const v = (valor ?? "").trim();
+  if (v.startsWith(PREFIXO_COLABORADOR)) return { fornecedorId: null, tecnicoId: v.slice(PREFIXO_COLABORADOR.length) || null };
+  return { fornecedorId: v || null, tecnicoId: null };
+}
+
+/** O valor do seletor para uma conta que já existe: o fornecedor dela, ou o colaborador quando não há fornecedor */
+export const contraparteDaConta = (c: { fornecedorId?: string | null; tecnicoId?: string | null }) =>
+  c.fornecedorId ? c.fornecedorId : c.tecnicoId ? valorDoColaborador(c.tecnicoId) : "";
+
+/** As opções do grupo Colaboradores, no fim da lista (o inativo só aparece quando é o da conta) */
+export function opcoesColaboradores(colaboradores: readonly { id: string; nome: string; ativo?: boolean | null }[], atual?: string | null) {
+  return colaboradores
+    .filter((c) => c.ativo !== false || valorDoColaborador(c.id) === atual)
+    .map((c) => ({
+      value: valorDoColaborador(c.id),
+      label: c.ativo === false ? `${c.nome} (inativo)` : c.nome,
+      inativo: c.ativo === false,
+      secao: SECAO_COLABORADORES,
+      atributos: { "data-colaborador": c.id },
+    }));
+}
+
+/**
+ * O campo Obra no Editar da despesa (Projetos O-3, o custo real da obra): com o módulo e a permissão de ver obras, e só
+ * na conta lançada à mão. A conta da nota, do reembolso e do colaborador não leva obra.
+ */
+export function aceitaObraNoEditar(
+  c: { notaCompraId?: string | null; reembolsoTipo?: string | null; tecnicoId?: string | null }, comProjetos: boolean, podeVerObras: boolean,
+): boolean {
+  return comProjetos && podeVerObras && !c.notaCompraId && !c.reembolsoTipo && !c.tecnicoId;
+}
+
+/**
+ * A contraparte que o Editar não troca: a conta da nota fica com o fornecedor da nota, a de reembolso e a de comissão com o
+ * colaborador delas (o vínculo é o que liga a conta à origem). As outras trocam como na Nova despesa.
+ */
+export function motivoContraparteTravada(c: {
+  notaCompraId?: string | null; reembolsoTipo?: string | null; deDespesaCampo?: boolean; deComissao?: boolean;
+}): string | null {
+  if (c.notaCompraId) return "A conta da nota de compra fica com o fornecedor da nota.";
+  if (c.reembolsoTipo || c.deDespesaCampo) return "A conta de reembolso fica com o colaborador do reembolso.";
+  if (c.deComissao) return "A conta da comissão fica com o colaborador da comissão.";
+  return null;
 }
 
 /* ───────────────────────── O botão Nova receita ▾ (pergunta 9, Edione 09/12, 23:25) ───────────────────────── */

@@ -89,6 +89,20 @@ export async function fornecedorParaGravar(fornecedorId: string | null | undefin
 }
 
 /**
+ * O colaborador da conta a pagar (salário, pró-labore: o grupo Colaboradores do seletor de fornecedor). `undefined` =
+ * não mexe; vazio/null = sem colaborador. Senão: colaborador da empresa; escolha NOVA precisa estar ativa (manter o
+ * `atual`, mesmo inativo, é aceito). Devolve o nome, que a conta guarda no texto do favorecido.
+ */
+export async function colaboradorParaGravar(tecnicoId: string | null | undefined, empresaId: string, atual?: string | null):
+  Promise<{ tecnicoId?: string | null; nome?: string }> {
+  if (tecnicoId === undefined) return {};
+  if (!tecnicoId) return { tecnicoId: null };
+  await validarRefEmpresa("tecnico", tecnicoId, empresaId, "Colaborador", { novoAtivo: true, manter: [atual] });
+  const t = await prisma.tecnico.findFirst({ where: { id: tecnicoId, empresaId }, select: { nome: true } });
+  return { tecnicoId, nome: t?.nome ?? "" };
+}
+
+/**
  * Centro de custo de uma conta a pagar (E2.1) — o vínculo é o ID. `undefined` = não mexe; vazio/null =
  * sem centro. Senão: centro da empresa; escolha NOVA precisa estar ativa (manter o `atual`, mesmo
  * inativo, é aceito).

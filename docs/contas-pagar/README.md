@@ -22,6 +22,7 @@ componente da Nova receita, com as mesmas decisões.
 | `p6-lista.md` | Fase 2, PR P6: a lista no desenho do Conta Azul (Conta, faixa, colunas, Mais filtros, previsão de pagamento) |
 | `p7-lote.md` | Fase 2, PR P7: as ações em lote do Conta Azul (em aberto, agendado, vencimento e/ou previsão, valor, conta) |
 | `p8-relatorios.md` | Fase 2, PR P8: Relatórios ▾ (Relação de contas a pagar), Importar ▾ (nota de compra), Exportar com as colunas novas, Imprimir |
+| `p9-editar.md` | Fase 2, PR P9: o colaborador no seletor de fornecedor, o Editar no formulário comum e o Valor a confirmar na repetição |
 | `prints/` | `antes-*`: o Frivo de antes da fase 2, na empresa de demonstração. `rascunho-*`: o rascunho. `p0-*`: antes e depois do P0. `p1-*`: depois do P1. `p2-*`: depois do P2. `p3-*`: depois do P3. `p4-*`: depois do P4 |
 
 **Regra dos prints do Conta Azul.** Servem só para olhar. Nunca entram no repositório nem em PR: têm dados
