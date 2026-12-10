@@ -101,6 +101,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
       categoriaId: categoria.categoriaId,
       centroCustoId: centro.centroCustoId,
       projetoId: obra.projetoId,
+      dataCompetencia: d.dataCompetencia === undefined ? undefined : d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
+      codigoReferencia: d.codigoReferencia === undefined ? undefined : d.codigoReferencia || null,
       ...boleto.dados,
     },
   });

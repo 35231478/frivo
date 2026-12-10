@@ -68,6 +68,9 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
     centroCustoId: initialData?.centroCustoId ?? "",
     boleto: initialData?.linhaDigitavel ?? "",
     projetoId: initialData?.projetoId ?? "",
+    // P1: competência e código de referência, os da Nova despesa
+    dataCompetencia: initialData?.dataCompetencia ? String(initialData.dataCompetencia).slice(0, 10) : "",
+    codigoReferencia: initialData?.codigoReferencia ?? "",
   });
   // Projetos O-3: a obra da conta (o custo real da obra). A conta da nota, do reembolso e do colaborador não leva obra
   const { pode } = usePermissoes();
@@ -142,7 +145,7 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
   async function salvar() {
     setErro("");
     if (!isEditing && recorrente) return salvarRecorrencia();
-    if (!form.fornecedorId && !textoAntigo) { setErro("Escolha o fornecedor."); return; }
+    // Fornecedor opcional, como na Nova despesa (P1, pergunta 4): tarifa de banco, imposto
     if (!form.descricao.trim()) { setErro("Descrição é obrigatória."); return; }
     if (!form.valorTotal || Number(form.valorTotal) <= 0) { setErro("Informe um valor válido."); return; }
     if (form.boleto.replace(/\D/g, "")) { const b = lerBoleto(form.boleto); if (!b.ok) { setErro(`Boleto: ${b.erro}`); return; } }
@@ -165,6 +168,8 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
           categoriaId: form.categoriaId || null,
           centroCustoId: form.centroCustoId || null,
           boleto: form.boleto.trim() || null,
+          dataCompetencia: form.dataCompetencia || null,
+          codigoReferencia: form.codigoReferencia.trim() || null,
           ...(aceitaObra ? { projetoId: form.projetoId || null } : { projetoId: undefined }),
           // Conta de despesa recorrente: o alcance do ajuste (a paga em parte muda só ela)
           ...(daRecorrencia && !jaPagaEmParte && { escopo }),
@@ -235,7 +240,7 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
               </Select>
             </FormField>
           ) : (
-          <FormField label="Fornecedor" required>
+          <FormField label="Fornecedor">
             {/* Só ativos para nova escolha; o fornecedor atual segue visível mesmo inativo (“(inativo)”) */}
             <SeletorCadastro entidade="fornecedores" valor={form.fornecedorId} vazio={textoAntigo ? "Escolha o fornecedor…" : "Selecione o fornecedor…"} editavel onChange={(v) => upd("fornecedorId", v)} />
             {/* FIN-38: o aviso curto; o nome que veio da conta antiga vai na (i) */}
@@ -278,6 +283,7 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
             </FormField>
             {/* Na recorrente o vencimento vem do dia da regra, não de uma data só */}
             {!recorrente && <FormField label="Vencimento"><InputData value={form.dataVencimento} onChange={(v) => upd("dataVencimento", v)} aria-label="Vencimento" /></FormField>}
+            {!recorrente && <FormField label="Data de competência"><InputData value={form.dataCompetencia} onChange={(v) => upd("dataCompetencia", v)} aria-label="Data de competência" /></FormField>}
             <FormField label="Forma de pagamento">
               <Select value={form.formaPagamento} onChange={(e) => upd("formaPagamento", e.target.value)}>
                 <option value="">Selecione…</option>
@@ -289,7 +295,9 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
             <FormField label="Conta de pagamento" dica="De onde o dinheiro sai. Cadastre em Financeiro › Contas bancárias.">
               <SeletorCadastro entidade="contas-bancarias" valor={form.contaBancariaId} vazio="Não definida" editavel onChange={(v) => upd("contaBancariaId", v)} nome="contaBancariaId" />
             </FormField>
-            {!recorrente && <FormField label="Banco do fornecedor"><Input value={form.banco} onChange={(e) => upd("banco", e.target.value)} /></FormField>}
+            {!recorrente && <FormField label="Código de referência" name="codigoReferencia">
+              <Input value={form.codigoReferencia} onChange={(e) => upd("codigoReferencia", e.target.value)} maxLength={60} placeholder="Opcional" />
+            </FormField>}
           </FormGrid>
           {!recorrente && !isEditing && pedidos.length > 0 && (
             <FormGrid>

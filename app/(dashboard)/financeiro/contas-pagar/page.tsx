@@ -98,6 +98,7 @@ export default async function ContasPagarPage({
         recorrenciaId: c.recorrenciaId ?? null, refAno: c.refAno ?? null, refMes: c.refMes ?? null,
         valorEstimado: c.valorEstimado,
         contaBancariaId: c.contaBancariaId ?? null,
+        parcelaNumero: c.parcelaNumero ?? null, parcelaTotal: c.parcelaTotal ?? null,
       }))}
       resumo={resumo}
       periodo={periodoTela(periodo)}

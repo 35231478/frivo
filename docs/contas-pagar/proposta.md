@@ -360,7 +360,7 @@ entregou, logo depois dele.
 |---|---|---|---|
 | P0 | Conta de pagamento: campo na conta, no pagamento e no "Dar como pago"; padrão; contas automáticas | — (pode ir já) | Sim |
 | P0b | Conta obrigatória ao informar pagamento, na linha e no lote (pergunta 7), com o campo comum dos dois lados | P0 | Não |
-| P1 | Nova despesa no formulário comum: botão ▾, competência, código, parcelado com "N/M", duplicatas da nota com número, colaborador no seletor, boleto, rodapé, Editar | Receber PR 1 | Sim |
+| P1 | Nova despesa no formulário comum: botão ▾, competência, código, parcelado com "N/M", duplicatas da nota com número, colaborador no seletor, boleto, rodapé, Editar. Feito, `p1-nova-despesa.md` (colaborador no seletor e o Editar comum vão com o P4) | Receber PR 1 | Sim |
 | P2 | Categorias de despesa nos seletores e filtros; categorias padrão das origens automáticas | Receber PR 2 | Comum |
 | P3 | Rateio | Receber PR 3 | Sim |
 | P4 | Repetição no módulo comum, com o término decidido (pergunta 1) | Receber PR 4 | Sim |

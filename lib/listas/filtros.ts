@@ -469,6 +469,8 @@ export function whereContasPagar(empresaId: string, sp: SP) {
     { fornecedor: { contains: sp.fornecedor, mode: "insensitive" } },
     { descricao: { contains: sp.fornecedor, mode: "insensitive" } },
     { numero: { contains: sp.fornecedor, mode: "insensitive" } },
+    // Nova despesa (P1): o código de referência (nota, pedido) também acha a conta
+    { codigoReferencia: { contains: sp.fornecedor, mode: "insensitive" } },
   ];
   if (sp.fornecedorId) where.fornecedorId = sp.fornecedorId;
   if (sp.categoria) where.categoriaId = sp.categoria;

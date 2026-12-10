@@ -24,6 +24,7 @@ import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-tota
 import { CHAVES_PAGAR, totaisPagar } from "@/lib/listagem/totais-selecao";
 import { temFiltroAlemDoPeriodo } from "@/components/financeiro/contas-receber-view";
 import { rotuloCompetencia } from "@/lib/financeiro/conta-pagar-recorrencia";
+import { resumoDoLancamento } from "@/lib/financeiro/parcelas";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 
 /** Uma conta a pagar já pronta para a tela (números em vez de Decimal, datas em texto) */
@@ -44,6 +45,8 @@ export interface ContaPagarView {
   refAno: number | null; refMes: number | null;
   /** Valor "a confirmar": a regra marcou como estimado (energia, água, cartão) */
   valorEstimado: boolean;
+  /** Parcela do parcelado ou duplicata da nota: o "2/3" na frente da descrição (P1) */
+  parcelaNumero?: number | null; parcelaTotal?: number | null;
   /** Conta de pagamento (de onde a despesa sai); nula nas contas antigas */
   contaBancariaId?: string | null;
 }
@@ -198,7 +201,7 @@ function ContasPagarCorpo({
           {/* Criar conta mexe em dinheiro: só quem tem Financeiro › fluxo de caixa (a tela /nova barra igual) */}
           {podeLote && (
             <Link href="/financeiro/contas-pagar/nova" data-nova-conta className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow">
-              <Plus className="w-4 h-4" /> Nova conta
+              <Plus className="w-4 h-4" /> Nova despesa
             </Link>
           )}
         </div>
@@ -265,7 +268,7 @@ function ContasPagarCorpo({
                     {marcaEstimado(c, "block")}
                   </p>
                 </div>
-                <p className="text-xs text-ink-muted truncate">{c.numero} · {c.descricao}</p>
+                <p className="text-xs text-ink-muted truncate">{c.numero} · {resumoDoLancamento(c)}</p>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
                   <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}</span>
                   <span className="text-xs text-ink-subtle">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
@@ -313,7 +316,7 @@ function ContasPagarCorpo({
                   ),
                   descricao: (
                     <div className="flex items-baseline gap-1.5 min-w-0">
-                      <span className="min-w-0 truncate text-ink" title={c.descricao}>{c.descricao}</span>
+                      <span className="min-w-0 truncate text-ink" title={resumoDoLancamento(c)} data-resumo-lancamento>{resumoDoLancamento(c)}</span>
                       <Origem c={c} className="shrink-0 max-w-[45%]" />
                       {marcaRecorrente(c, "shrink-0")}
                     </div>
