@@ -28,6 +28,7 @@ import { PrazosOs } from "@/components/os/ficha/prazos-os";
 import { ComentariosAba, useNaoLidasDaOs } from "@/components/os/ficha/comentarios-aba";
 import { HistoricoOs } from "@/components/os/ficha/historico-os";
 import { SecaoOsRecolhida } from "@/components/os/ficha/secoes-os";
+import { PainelOs } from "@/components/os/ficha/painel-os";
 import { AvisoChegadaOs } from "@/components/os/central/aviso-chegada";
 import { PrevistoExecutado } from "@/components/os/central/previsto-executado";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
@@ -282,6 +283,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   );
 
   return (
+    <PainelOs titulo={`Ordem de serviço ${os.chamadoNumero ?? os.numero}`}>
     <div className="space-y-5" data-os-central>
       <NomeNaTrilha id={os.id} nome={os.chamadoNumero ?? os.numero} />
       <CabecalhoFicha
@@ -351,5 +353,6 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         <div className="min-w-0" role="tabpanel" data-painel-aba={aba}>{conteudo[aba]()}</div>
       )}
     </div>
+    </PainelOs>
   );
 }

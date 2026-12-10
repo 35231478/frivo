@@ -12,7 +12,7 @@ import path from "node:path";
 import {
   ehTransferencia, movimentosRealizados, saldosNoDia, type ContaParaSaldo, type PagamentoCaixa, type RecebimentoCaixa, type TransferenciaCaixa,
 } from "@/lib/financeiro/movimentos";
-import { montarRealizado } from "@/lib/financeiro/fluxo-caixa";
+import { montarFluxoDiario } from "@/lib/financeiro/fluxo-diario";
 import {
   cardDaLinha, contasEscolhidas, etiquetaDaLinha, linhaPassa, montarExtrato, pessoaDaLinha, tipoDaLinha, CONTA_EM_BRANCO, type ContaDoExtrato,
 } from "@/lib/financeiro/extrato";
@@ -77,11 +77,15 @@ describe("F3: a transferência nos movimentos e no saldo", () => {
     expect(saldoDe(contas, ms, "2026-12-01")).toEqual({ inter: 900, itau: 500, branco: 0 });
   });
 
-  it("o Realizado antigo do fluxo deixa a transferência de fora: não é receita nem despesa", () => {
-    const fontes = { recebimentos: [receb("1", 200, "2026-12-02", "inter")], antigas: [], pagamentos: [pag("2", 80, "2026-12-03")], transferencias: [transf("t1", "inter", "itau", 300, "2026-12-05")] };
-    const r = montarRealizado(fontes, null);
-    expect(r.movimentos.map((m) => m.id)).toEqual(["r-1", "p-2"]);
-    expect([r.entradas, r.saidas, r.saldo]).toEqual([200, 80, 120]);
+  it("no fluxo diário (F4), a transferência tem coluna própria, fora de recebimentos e pagamentos; com as duas contas, se anula", () => {
+    const realizados = movimentosRealizados({ recebimentos: [receb("1", 200, "2026-12-02", "inter")], antigas: [], pagamentos: [pag("2", 80, "2026-12-03")], transferencias: [transf("t1", "inter", "itau", 300, "2026-12-05")] });
+    const dias = { de: "2026-12-01", ate: "2026-12-31" };
+    const todas = montarFluxoDiario(montarExtrato({ contas, realizados, abertos: [], dias, escolhidas: new Set(["inter", "itau", "branco"]) }), dias, "2026-12-10");
+    expect(todas.totais).toEqual({ recebimentos: 200, pagamentos: 80, transferenciasEntrada: 300, transferenciasSaida: 300 });
+    const dia5 = todas.dias.find((d) => d.dia === "2026-12-05")!;
+    expect(dia5.saldoFinal).toBe(todas.dias.find((d) => d.dia === "2026-12-04")!.saldoFinal);
+    const itau = montarFluxoDiario(montarExtrato({ contas, realizados, abertos: [], dias, escolhidas: new Set(["itau"]) }), dias, "2026-12-10");
+    expect(itau.totais).toEqual({ recebimentos: 0, pagamentos: 0, transferenciasEntrada: 300, transferenciasSaida: 0 });
   });
 });
 
@@ -177,9 +181,12 @@ describe("F3: a tela, a rota e o SQL", () => {
   const servidor = ler("lib/financeiro/transferencias-server.ts");
 
   it("Nova ▾ com Transferência (Alt+T), que abre a gaveta; a linha da transferência abre a mesma gaveta para editar", () => {
-    expect(tela).toContain('id="nova-transferencia"');
-    expect(tela).toContain("Alt+T");
-    expect(tela).toContain('if (k === "t") { e.preventDefault(); setTransferencia("nova"); }');
+    // O Nova ▾ é o comum do extrato e do fluxo (F4)
+    const nova = ler("components/financeiro/menu-novo-lancamento.tsx");
+    expect(nova).toContain('id="nova-transferencia"');
+    expect(nova).toContain("Alt+T");
+    expect(nova).toContain('if (k === "t") { e.preventDefault(); onTransferencia(); }');
+    expect(tela).toContain('const novaTransferencia = useCallback(() => setTransferencia("nova"), []);');
     expect(tela).toContain("<TransferenciaGaveta");
     expect(tela).toContain('id="editar-transferencia"');
     expect(tela).toContain('id="excluir-transferencia"');

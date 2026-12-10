@@ -353,20 +353,12 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     const fin = await import("@/lib/financeiro-server");
     const dash = await import("@/lib/dashboard/dados");
     const { default: PaginaCR } = await import("@/app/(dashboard)/financeiro/contas-receber/page");
-    const { default: Fluxo } = await import("@/app/(dashboard)/financeiro/fluxo-caixa/page");
     await prisma.contaReceber.createMany({ data: [
       { id: "m1", empresaId: "e2", clienteId: "c2", numero: "CR-2026-0001", descricao: "A", valor: 1000, status: "ATRASADO", dataVencimento: dia("2026-11-05") },
       { id: "m2", empresaId: "e2", clienteId: "c2", numero: "CR-2026-0002", descricao: "B", valor: 500, status: "A_RECEBER", dataVencimento: dia("2026-11-20") },
     ] });
     expect((await receber("m1", { valor: 400, data: "2026-11-10" })).status).toBe(201);
 
-    const cardsFluxo = async () => {
-      const h = renderToStaticMarkup(await Fluxo({ searchParams: Promise.resolve({ mes: "11", ano: "2026" }) }));
-      return ["Previsto no mês", "A receber", "Recebido", "Atrasado"].map((rot) => {
-        const m = h.match(new RegExp(`data-card-fluxo="${rot}"[\\s\\S]*?tabular-nums[^>]*>([^<]+)<`));
-        return m![1].replace(/\s/g, " ");
-      });
-    };
     const foto = async () => {
       const r = await fin.resumoFinanceiro("e2");
       const d = await dash.dadosFinanceiro("e2", AGORA);
@@ -375,13 +367,11 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
         dash: { recebido: d.recebidoMes, aReceber: d.aReceber.valor, vencidos: d.vencidos.valor, faturado: d.faturadoMes },
         recebidoMes: r.recebidoMes.valor,
         total: todos.props.resumo.TOTAL,
-        fluxo: await cardsFluxo(),
       };
     };
     const antes = await foto();
     expect(antes.dash).toEqual({ recebido: 400, aReceber: 1100, vencidos: 600, faturado: 1500 });
     expect(antes.total).toEqual({ v: 1500, q: 2 });
-    expect(antes.fluxo).toEqual([expect.stringMatching(/1\.500,00/), expect.stringMatching(/500,00/), expect.stringMatching(/400,00/), expect.stringMatching(/600,00/)]);
 
     // A 1ª parcela nova vence ainda em novembro: o faturado do mês não pode contar o mesmo dinheiro de novo
     const r = await renegociar({ contaIds: ["m1", "m2"], juros: 50, multa: 20, desconto: 10, parcelas: [{ vencimento: "2026-11-30", valor: 580 }, { vencimento: "2026-12-30", valor: 580 }] });
@@ -393,10 +383,6 @@ describe.skipIf(!URL_PG)("Contas a Receber — renegociar (PostgreSQL real)", ()
     expect(depois.recebidoMes).toBe(antes.recebidoMes);
     // Total do período (todo): a renegociação não soma de novo
     expect(depois.total).toEqual(antes.total);
-    // Fluxo de novembro: das renegociadas fica só o que entrou; a parcela nova de novembro entra (a outra, em dezembro)
-    expect(depois.fluxo).toEqual([expect.stringMatching(/980,00/), expect.stringMatching(/580,00/), expect.stringMatching(/400,00/), expect.stringMatching(/^R\$ 0,00$/)]);
-    const dez = renderToStaticMarkup(await Fluxo({ searchParams: Promise.resolve({ mes: "12", ano: "2026" }) }));
-    expect(dez.match(/data-card-fluxo="Previsto no mês"[\s\S]*?tabular-nums[^>]*>([^<]+)</)![1]).toMatch(/580,00/);
     // A lista mostra as parcelas novas e as originais como "Renegociada"; o total do filtro não soma em dobro
     const lista: any = await PaginaCR({ searchParams: Promise.resolve({ periodo: "todos" }) });
     expect(lista.props.contas.map((c: any) => [c.numero, c.status, c.renegociacao, c.renegociadaEmNumero]).sort()).toEqual([

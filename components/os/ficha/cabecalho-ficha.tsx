@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   Ban, Building2, ChevronDown, ChevronLeft, FileBarChart, FileDown, FileText, Lock, MoreHorizontal,
   Copy, PenLine, Pencil, Receipt, Send, Share2, SlidersHorizontal,
-  UserRound,
+  UserRound, X,
 } from "lucide-react";
 import { cn, formatarDataHora, LABELS_PRIORIDADE, LABELS_STATUS_OS } from "@/lib/utils";
 import { ROTULO_ESTAGIO } from "@/lib/os/status";
@@ -28,6 +28,7 @@ import { OsInativarBotao } from "@/components/os/os-inativar";
 import { BotaoFaturar } from "@/components/faturamento/botao-faturar";
 import { textoDoUltimoPedido, type ControleAceite } from "@/components/os/os-aceite";
 import { AvisoStatusManual, PainelAjusteStatus } from "@/components/os/ficha/status-manual";
+import { usePainelOs } from "@/components/os/ficha/painel-os";
 
 /**
  * O TOPO DA OS na ficha do atendimento (docs/os-redesenho, parte 1): responde em 3 segundos em que pé está a OS
@@ -129,6 +130,10 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
   // Compartilhar: a confirmação do cliente (o "Link de assinatura" do Field) e os relatórios da OS
   const aceiteNoCompartilhar = !!pedidoAceite?.pedir;
   const atualizadoEm = os.atualizadoEm ? formatarDataHora(os.atualizadoEm) : null;
+  // No painel por cima da lista (parte 1b), o X fecha: no celular no lugar da seta de voltar, no computador no canto
+  const painel = usePainelOs();
+  // O recuo das linhas 2 e 3 acompanha a seta (ou o X do celular); no computador, dentro do painel, não há nada à esquerda
+  const recuo = cn("sm:pl-10", painel && "md:pl-0");
 
   return (
     <>
@@ -137,9 +142,16 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
             Linha 2: cliente e local */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2 min-w-0">
-            <Link href="/ordens" aria-label="Voltar para a lista de OS" className="mt-0.5 p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-white">
-              <ChevronLeft className="w-5 h-5" />
-            </Link>
+            {painel ? (
+              <button type="button" onClick={painel.fechar} aria-label="Fechar a OS" title="Fechar" data-fechar-painel-os="celular"
+                className="md:hidden mt-0.5 p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-white">
+                <X className="w-5 h-5" aria-hidden />
+              </button>
+            ) : (
+              <Link href="/ordens" aria-label="Voltar para a lista de OS" className="mt-0.5 p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-white">
+                <ChevronLeft className="w-5 h-5" />
+              </Link>
+            )}
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight tabular-nums">{os.chamadoNumero ?? os.numero}</h1>
@@ -199,17 +211,23 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                 )}
               </MenuAcoes>
             )}
+            {painel && (
+              <button type="button" onClick={painel.fechar} aria-label="Fechar a OS" title="Fechar" data-fechar-painel-os="tela"
+                className="hidden md:inline-flex ml-1 p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-white">
+                <X className="w-5 h-5" aria-hidden />
+              </button>
+            )}
           </div>
         </div>
         {/* Linha 2: o cliente e o local, na largura toda (no celular os botões da linha 1 não apertam) */}
-        <p className="text-sm text-ink mt-1 sm:pl-10 flex items-center gap-1.5 flex-wrap">
+        <p className={cn("text-sm text-ink mt-1 flex items-center gap-1.5 flex-wrap", recuo)}>
           <Building2 className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden="true" />
           <span className="font-semibold" data-cliente-os>{cliente}</span>
           {local && <span className="text-ink-muted">· {local}</span>}
         </p>
 
         {/* Linha 3: a situação numa frase e a trilha mínima; à direita, a próxima ação e o "Também falta" */}
-        <div className="mt-3 sm:pl-10 flex items-start justify-between gap-x-4 gap-y-3 flex-wrap">
+        <div className={cn("mt-3 flex items-start justify-between gap-x-4 gap-y-3 flex-wrap", recuo)}>
           <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap min-w-0">
             <p className="flex items-center gap-2 flex-wrap text-[15px] text-ink" data-frase-situacao data-status-os={status.exibido} data-tom={situacao.tom}
               {...(vivo ? { "data-andamento-ao-vivo": "" } : {})}>
@@ -247,7 +265,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
         </div>
 
         {/* Um envio da confirmação do cliente que falhou: o motivo fica perto do botão */}
-        {pedidoAceite?.erro && <p role="alert" className="mt-2 sm:pl-10 text-sm text-atrasado-texto break-all" data-erro-aceite-os>{pedidoAceite.erro}</p>}
+        {pedidoAceite?.erro && <p role="alert" className={cn("mt-2 text-sm text-atrasado-texto break-all", recuo)} data-erro-aceite-os>{pedidoAceite.erro}</p>}
 
         {abas && <div className="mt-3 -mb-4">{abas}</div>}
       </header>

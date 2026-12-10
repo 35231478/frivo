@@ -127,8 +127,50 @@ describe("um jeito só: todas as listas da barra de filtros ganham", () => {
   it("o hook é o do useListagemUrl (que serve o <ListaUrl>) e o da lista de OS; nenhuma lista desliga o lembrado", () => {
     const raiz = path.resolve(__dirname, "../..");
     expect(readFileSync(path.join(raiz, "components/listagem/use-listagem-url.ts"), "utf8")).toContain("useFiltrosLembrados(chave, lembrarFiltros, navegacao)"); // Leva I.2: + os parâmetros da tela (ex.: a aba)
-    expect(readFileSync(path.join(raiz, "components/ordens/ordens-lista-client.tsx"), "utf8")).toContain('useFiltrosLembrados("ordens")');
+    expect(readFileSync(path.join(raiz, "components/ordens/ordens-lista-client.tsx"), "utf8")).toContain('useFiltrosLembrados("ordens", true, [], !daLista);');
     const desligadas = execFileSync("sh", ["-c", "grep -rln 'lembrarFiltros: false\\|lembrarFiltros={false}' components app || true"], { cwd: raiz, encoding: "utf8" }).trim();
     expect(desligadas).toBe("");
+  });
+});
+
+describe("a lista de OS por baixo do painel da OS (Field, parte 1b)", () => {
+  // O endereço é o da OS (/ordens/<id>?aba=anexos): a lista fica parada
+  let pausado = false;
+  let hook: typeof import("@/components/listagem/use-filtros-lembrados").useFiltrosLembrados;
+  const ListaSobPainel = () => {
+    hook("ordens", true, [], pausado);
+    return createElement("span", { "data-lista": "" });
+  };
+  async function montar(qs: string) {
+    nav.qs = qs;
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    hook = (await import("@/components/listagem/use-filtros-lembrados")).useFiltrosLembrados;
+    root ??= createRoot(document.body.appendChild(document.createElement("div")));
+    await act(async () => { root!.render(createElement(PermissoesProvider, { role: "ADMIN", permissoes: permissoesTotais(), usuarioId: "u1", empresaId: "e1" } as any, createElement(ListaSobPainel))); });
+  }
+
+  it("aberta pela lista: enquanto o painel está aberto, o endereço da OS não vira filtro lembrado", async () => {
+    pausado = false;
+    await montar("status=AGENDADA&pagina=2");
+    expect(guardado().q).toBe("status=AGENDADA");
+    pausado = true;
+    await montar("aba=anexos");
+    await montar("");
+    expect(guardado().q).toBe("status=AGENDADA");
+    expect(nav.replace).not.toHaveBeenCalled();
+    // fechou (de volta na lista): volta a lembrar
+    pausado = false;
+    await montar("status=AGENDADA&pagina=2");
+    expect(guardado().q).toBe("status=AGENDADA");
+  });
+
+  it("aberta por link: a lista por baixo não restaura o lembrado no endereço da OS", async () => {
+    window.localStorage.setItem(CHAVE, JSON.stringify({ q: "status=AGENDADA&por=50", dia: "2026-11-27" }));
+    pausado = true;
+    await montar("");
+    expect(nav.replace).not.toHaveBeenCalled();
+    expect(guardado().q).toBe("status=AGENDADA&por=50");
+    expect(readFileSync(path.join(path.resolve(__dirname, "../.."), "components/ordens/ordens-lista-client.tsx"), "utf8"))
+      .toMatch(/const daLista = pathname === ROTA_LISTA_OS;[\s\S]*if \(!daLista\) return;\n\s+function aoTeclar/);
   });
 });
