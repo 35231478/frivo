@@ -1,21 +1,26 @@
 /**
- * REPETIÇÃO — o módulo comum do financeiro (docs/contas-pagar/p4-repeticao.md): as regras PURAS (sem banco) de um
- * lançamento que se repete, usadas pela tela, pela geração e pela edição com escopo, para a despesa e para a receita.
- * Nasceu de conta-pagar-recorrencia.ts, que agora só reexporta daqui e acrescenta as mensagens da despesa.
- * O motor de datas é o MESMO do contrato recorrente (lib/financeiro/contrato-previsao.ts): mesma soma de meses, mesmo
- * "dia do mês" que respeita o fim do mês e mesmo ajuste de fim de semana.
+ * REPETIÇÃO — o módulo COMUM de contas a pagar e a receber (docs/contas-receber/proposta.md, 1.4;
+ * docs/contas-pagar/componente-comum.md, item 7). Regras PURAS (sem banco), usadas pela tela, pela geração e pela
+ * edição dos dois lados. O servidor de cada lado continua seu.
  *
- * Regras do módulo:
- *  - o valor é o de CADA ocorrência e NÃO multiplica (trimestral de R$ 900 = R$ 900 a cada 3 meses);
- *  - uma ocorrência por competência (mês/ano) — é o que o índice único do banco cobra;
- *  - SEMPRE COM FIM (pergunta 1, igual ao Conta Azul): a regra nova termina após N ocorrências, até
- *    MAX_OCORRENCIAS, e as contas nascem todas de uma vez. As regras antigas, por competência final ou sem fim,
- *    continuam valendo como estão (o cron segue abrindo as sem fim);
- *  - regra pausada ou encerrada não gera; a conta já gerada é independente e continua como está.
+ * O motor de datas é o MESMO do contrato recorrente (lib/financeiro/contrato-previsao.ts): mesma soma de meses, mesmo
+ * "dia do mês" que respeita o fim do mês e mesmo ajuste de fim de semana. Nada de caminho paralelo para as datas.
+ *
+ * Duas formas de regra moram aqui:
+ *  - a do contas a pagar de hoje (passo em meses, término por competência final, por número de ocorrências ou
+ *    indefinido): as funções saíram de lib/financeiro/conta-pagar-recorrencia.ts sem mudar o comportamento, e aquele
+ *    arquivo as reexporta;
+ *  - a regra COM FIM (resposta 1 do Edione, docs/contas-receber/perguntas.md): a cada N dias, semanas, meses ou anos,
+ *    sempre com um número de ocorrências (de 2 a 120). É a única forma nova: a repetição sem fim não entra mais. O
+ *    contas a receber usa esta; o contas a pagar, quando ligar a Nova despesa no formulário comum.
+ *
+ * O valor é o de CADA ocorrência e NÃO multiplica (trimestral de R$ 900 = R$ 900 a cada 3 meses).
  */
 import { ajustarFimDeSemana, diaDoMes, somarMeses } from "./contrato-previsao";
 
-/* ───────── frequência ───────── */
+export { ajustarFimDeSemana, diaDoMes, somarMeses };
+
+/* ───────── frequência em meses (a do contas a pagar) ───────── */
 
 export const FREQUENCIAS = [
   { id: "MENSAL", passo: 1, rotulo: "Mensal" },
@@ -44,15 +49,57 @@ export function textoFrequencia(passo: number): string {
   return `A cada ${passo} meses`;
 }
 
-/* ───────── a regra ───────── */
+/* ───────── frequência com unidade (a regra com fim) ───────── */
 
-export const SITUACOES = ["ATIVA", "PAUSADA", "ENCERRADA"] as const;
-export type SituacaoRecorrencia = (typeof SITUACOES)[number];
-export const ROTULO_SITUACAO: Record<SituacaoRecorrencia, string> = {
-  ATIVA: "Ativa", PAUSADA: "Pausada", ENCERRADA: "Encerrada",
+/** "Repetir a cada N" dias, semanas, meses ou anos (o seletor do Personalizar…) */
+export const UNIDADES = ["DIA", "SEMANA", "MES", "ANO"] as const;
+export type Unidade = (typeof UNIDADES)[number];
+export const ROTULO_UNIDADE: Record<Unidade, { um: string; varios: string }> = {
+  DIA: { um: "dia", varios: "dias" },
+  SEMANA: { um: "semana", varios: "semanas" },
+  MES: { um: "mês", varios: "meses" },
+  ANO: { um: "ano", varios: "anos" },
 };
+/** O maior "a cada N" de cada unidade (um ano de dias, um ano de semanas, cinco anos de meses ou anos) */
+export const PASSO_MAX_UNIDADE: Record<Unidade, number> = { DIA: 365, SEMANA: 52, MES: PASSO_MAX, ANO: 5 };
+export const unidadeValida = (u: unknown): u is Unidade => UNIDADES.includes(u as Unidade);
+export const passoValidoNaUnidade = (u: Unidade, n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= PASSO_MAX_UNIDADE[u];
+/** Unidade de mês ou ano: o vencimento segue o "Cobrar sempre no" (dia do mês) */
+export const porMes = (u: Unidade) => u === "MES" || u === "ANO";
+/** Meses entre uma ocorrência e a próxima (só para mês e ano) */
+export const passoEmMeses = (u: Unidade, passo: number) => (u === "ANO" ? passo * 12 : passo);
+/** Dias entre uma ocorrência e a próxima (só para dia e semana) */
+export const passoEmDias = (u: Unidade, passo: number) => (u === "SEMANA" ? passo * 7 : passo);
+
+/** "Todo mês" · "A cada 2 semanas" · "Todo ano" · "Todo dia" */
+export function textoDaFrequencia(u: Unidade, passo: number): string {
+  if (u === "MES") return textoFrequencia(passo);
+  if (u === "ANO") return passo <= 1 ? "Todo ano" : `A cada ${passo} anos`;
+  if (u === "SEMANA") return passo <= 1 ? "Toda semana" : `A cada ${passo} semanas`;
+  return passo <= 1 ? "Todo dia" : `A cada ${passo} dias`;
+}
+
+/* ───────── competência (mês/ano) ───────── */
 
 export interface Competencia { ano: number; mes: number }
+
+export const MIN_DIA = 1;
+export const MAX_DIA = 31;
+export const diaValido = (n: unknown) => Number.isInteger(n) && (n as number) >= MIN_DIA && (n as number) <= MAX_DIA;
+
+const chave = (c: Competencia) => c.ano * 12 + (c.mes - 1);
+export const competenciaAntes = (a: Competencia, b: Competencia) => chave(a) < chave(b);
+export const mesmaCompetencia = (a: Competencia, b: Competencia) => chave(a) === chave(b);
+
+/** "jan/2026" */
+export const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+export const rotuloCompetencia = (ano: number, mes: number) => `${MESES_CURTOS[mes - 1]}/${ano}`;
+
+/** "Aluguel do galpão" + jan/2026 → "Aluguel do galpão — jan/2026" (o sufixo que a conta gerada no pagar leva) */
+export const descricaoDaOcorrencia = (descricao: string, ano: number, mes: number) =>
+  `${descricao.trim()} — ${rotuloCompetencia(ano, mes)}`;
+
+/* ───────── a regra do contas a pagar (passo em meses, término opcional) ───────── */
 
 export interface RegraRecorrencia {
   passoMeses: number;
@@ -67,35 +114,6 @@ export interface RegraRecorrencia {
   /** Término por número de ocorrências (conta a partir do início) */
   ocorrencias?: number | null;
   situacao?: string | null;
-}
-
-/** Sempre com fim: a regra nova termina após N ocorrências, no máximo estas (10 anos de mensal) */
-export const MAX_OCORRENCIAS = 120;
-export const ocorrenciasValidas = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= MAX_OCORRENCIAS;
-
-export const MIN_DIA = 1;
-export const MAX_DIA = 31;
-export const diaValido = (n: unknown) => Number.isInteger(n) && (n as number) >= MIN_DIA && (n as number) <= MAX_DIA;
-
-const chave = (c: Competencia) => c.ano * 12 + (c.mes - 1);
-export const competenciaAntes = (a: Competencia, b: Competencia) => chave(a) < chave(b);
-export const mesmaCompetencia = (a: Competencia, b: Competencia) => chave(a) === chave(b);
-
-/** "jan/2026" — o sufixo que cada conta gerada leva na descrição */
-const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-export const rotuloCompetencia = (ano: number, mes: number) => `${MESES_CURTOS[mes - 1]}/${ano}`;
-
-/** "Aluguel do galpão" + jan/2026 → "Aluguel do galpão — jan/2026" */
-export const descricaoDaOcorrencia = (descricao: string, ano: number, mes: number) =>
-  `${descricao.trim()} — ${rotuloCompetencia(ano, mes)}`;
-
-/**
- * Onde a regra começa: no mês corrente, se o dia de vencimento ainda não passou; no mês seguinte,
- * se já passou. (É a sugestão da tela; a pessoa pode escolher outro início.)
- */
-export function inicioSugerido(hoje: { ano: number; mes: number; dia: number }, diaVencimento: number): Competencia {
-  const atual = { ano: hoje.ano, mes: hoje.mes };
-  return diaVencimento >= hoje.dia ? atual : somarMeses(atual.ano, atual.mes, 1);
 }
 
 /** O fim do horizonte rolante para uma regra sem término: hoje + `meses` (12 por padrão) */
@@ -125,187 +143,10 @@ export function competenciasDaRegra(regra: RegraRecorrencia, ate: Competencia): 
   return lista;
 }
 
-/** Quantas ocorrências a regra ainda tem depois de `depois` (null = indefinido) */
-export function ocorrenciasRestantes(regra: RegraRecorrencia, depois: Competencia): number | null {
-  if (!regra.ocorrencias && !(regra.fimAno && regra.fimMes)) return null;
-  const longe = somarMeses(depois.ano, depois.mes, PASSO_MAX * 12);
-  return competenciasDaRegra(regra, longe).filter((c) => competenciaAntes(depois, c)).length;
-}
-
-/**
- * A última competência de uma regra que termina por número de ocorrências (null quando não termina assim).
- * É até onde a geração vai de uma vez: as contas da regra nova nascem todas juntas.
- */
-export function fimPorOcorrencias(regra: Pick<RegraRecorrencia, "passoMeses" | "inicioAno" | "inicioMes" | "ocorrencias">): Competencia | null {
-  if (!regra.ocorrencias || regra.ocorrencias < 1) return null;
-  const passo = Math.max(1, Math.floor(regra.passoMeses || 1));
-  return somarMeses(regra.inicioAno, regra.inicioMes, passo * (Math.floor(regra.ocorrencias) - 1));
-}
-
-/** Até onde gerar: o término da regra (data ou número) ou, só nas regras antigas sem fim, o horizonte rolante */
-export function limiteDaGeracao(regra: RegraRecorrencia, hoje: Competencia, meses = 12): Competencia {
-  if (regra.fimAno && regra.fimMes) return { ano: regra.fimAno, mes: regra.fimMes };
-  return fimPorOcorrencias(regra) ?? horizonteRolante(hoje, meses);
-}
-
-/** Regra sem término (só as de antes do P4): o cron segue abrindo as contas dela */
-export const regraSemFim = (r: Pick<RegraRecorrencia, "fimAno" | "fimMes" | "ocorrencias">) => !(r.fimAno && r.fimMes) && !r.ocorrencias;
-
-/**
- * O "5/12" de cada conta da regra, para a lista: o número gravado (regras novas) ou a posição pela competência (as
- * contas de antes do P4). O total é o tamanho do conjunto, só quando a regra tem fim (sem fim, o número sozinho).
- */
-export function numerosDasOcorrencias(
-  contas: readonly { id: string; refAno: number | null; refMes: number | null; recorrenciaNumero?: number | null }[],
-  comFim: boolean,
-): Map<string, { numero: number; total: number | null }> {
-  const ordem = [...contas].sort((a, b) =>
-    (a.refAno ?? 0) * 12 + (a.refMes ?? 0) - ((b.refAno ?? 0) * 12 + (b.refMes ?? 0)));
-  const numeros = ordem.map((c, i) => c.recorrenciaNumero ?? i + 1);
-  const total = comFim ? Math.max(ordem.length, ...numeros, 0) : null;
-  return new Map(ordem.map((c, i) => [c.id, { numero: numeros[i], total }]));
-}
-
 /** O vencimento da ocorrência: o dia da regra no mês, já ajustado quando cai em fim de semana. */
 export function vencimentoDaOcorrencia(regra: Pick<RegraRecorrencia, "diaVencimento" | "ajusteDiaNaoUtil">, ano: number, mes: number): Date {
   const dia = diaDoMes(ano, mes - 1, Math.max(MIN_DIA, Math.min(MAX_DIA, regra.diaVencimento)));
   return ajustarFimDeSemana(dia, regra.ajusteDiaNaoUtil ?? "MANTER");
-}
-
-/** "Todo mês, dia 10 · R$ 2.500,00 · até dez/2027" — o resumo que a tela mostra */
-export function resumoDaRegra(regra: RegraRecorrencia & { valor?: number | null; valorEstimado?: boolean }, formatarMoeda: (v: number) => string): string {
-  const partes = [`${textoFrequencia(regra.passoMeses)}, dia ${regra.diaVencimento}`];
-  if (regra.valor != null) partes.push(`${formatarMoeda(Number(regra.valor))}${regra.valorEstimado ? " (estimado)" : ""}`);
-  if (regra.fimAno && regra.fimMes) partes.push(`até ${rotuloCompetencia(regra.fimAno, regra.fimMes)}`);
-  else if (regra.ocorrencias) partes.push(regra.ocorrencias === 1 ? "1 ocorrência" : `${regra.ocorrencias} ocorrências`);
-  else partes.push("sem data para terminar");
-  return partes.join(" · ");
-}
-
-/* ───────── o formulário da tela ───────── */
-
-export const TERMINOS = ["INDEFINIDO", "DATA", "OCORRENCIAS"] as const;
-export type TerminoId = (typeof TERMINOS)[number];
-/** INDEFINIDO e DATA ficam só para ler as regras antigas: a tela oferece "termina após N ocorrências" */
-export const ROTULO_TERMINO: Record<TerminoId, string> = {
-  INDEFINIDO: "Sem data para terminar",
-  DATA: "Até um mês",
-  OCORRENCIAS: "Termina após",
-};
-export const AJUDA_TERMINO = `As contas nascem todas de uma vez, até ${MAX_OCORRENCIAS} ocorrências.`;
-
-/** O formulário guarda texto (é o que o <input> devolve); `corpoDaRecorrencia` converte. */
-export interface FormRecorrencia {
-  /** meses entre uma ocorrência e a próxima (1 = todo mês) — é ele que manda */
-  passoMeses: string;
-  diaVencimento: string;
-  ajusteDiaNaoUtil: string;
-  inicioAno: string;
-  inicioMes: string;
-  termino: TerminoId;
-  fimAno: string;
-  fimMes: string;
-  ocorrencias: string;
-  valorEstimado: boolean;
-}
-
-/** O formulário como a tela abre: mensal, 12 vezes, dia do vencimento escolhido (ou hoje) e início sugerido. */
-export function formRecorrenciaInicial(hoje: { ano: number; mes: number; dia: number }, diaVencimento?: number | null): FormRecorrencia {
-  const dia = diaValido(diaVencimento) ? (diaVencimento as number) : hoje.dia;
-  const inicio = inicioSugerido(hoje, dia);
-  return {
-    passoMeses: "1", diaVencimento: String(dia), ajusteDiaNaoUtil: "MANTER",
-    inicioAno: String(inicio.ano), inicioMes: String(inicio.mes),
-    termino: "OCORRENCIAS", fimAno: "", fimMes: "", ocorrencias: "12", valorEstimado: false,
-  };
-}
-
-/**
- * QA-51: ligar "Repetir esta conta" com o vencimento já digitado. O 1º vencimento é o digitado (a competência dele) e o
- * dia do mês sai dele: 15/12/2026 repete todo dia 15, a partir de dezembro/2026. Sem data válida, o padrão de sempre (hoje).
- */
-export function formRecorrenciaDoVencimento(hoje: { ano: number; mes: number; dia: number }, vencimento: string | null | undefined): FormRecorrencia {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(vencimento ?? "");
-  const [ano, mes, dia] = m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [0, 0, 0];
-  if (!m || mes < 1 || mes > 12 || !diaValido(dia)) return formRecorrenciaInicial(hoje);
-  return { ...formRecorrenciaInicial(hoje, dia), inicioAno: String(ano), inicioMes: String(mes) };
-}
-
-/**
- * O formulário preenchido com uma regra que já existe (para editar). Sempre com fim: a regra antiga "até um mês"
- * aparece como o número de ocorrências que dá o mesmo fim; a sem fim aparece com o número vazio, e a tela pede o
- * término para salvar.
- */
-export function formDaRegra(r: RegraRecorrencia & { valorEstimado?: boolean | null }): FormRecorrencia {
-  const passo = Math.max(1, Math.floor(r.passoMeses || 1));
-  const porData = r.fimAno && r.fimMes
-    ? competenciasDaRegra({ ...r, ocorrencias: null, situacao: "ATIVA" }, { ano: r.fimAno, mes: r.fimMes }).length
-    : 0;
-  const ocorrencias = r.ocorrencias ?? (porData || null);
-  return {
-    passoMeses: String(passo),
-    diaVencimento: String(r.diaVencimento), ajusteDiaNaoUtil: r.ajusteDiaNaoUtil || "MANTER",
-    inicioAno: String(r.inicioAno), inicioMes: String(r.inicioMes),
-    termino: "OCORRENCIAS",
-    fimAno: "", fimMes: "",
-    ocorrencias: ocorrencias ? String(ocorrencias) : "", valorEstimado: !!r.valorEstimado,
-  };
-}
-
-const inteiro = (v: string) => { const n = Number(v); return Number.isFinite(n) ? Math.floor(n) : NaN; };
-
-/**
- * O que a tela manda para a API. O término escolhido manda nos campos: "até um mês" leva só a
- * competência final, "N ocorrências" leva só o número, "sem data" não leva nenhum dos dois (é o que
- * o servidor cobra em `validarRegra`: os dois juntos são recusados).
- */
-export function corpoDaRecorrencia(f: FormRecorrencia) {
-  return {
-    passoMeses: inteiro(f.passoMeses),
-    diaVencimento: inteiro(f.diaVencimento),
-    ajusteDiaNaoUtil: f.ajusteDiaNaoUtil || "MANTER",
-    inicioAno: inteiro(f.inicioAno),
-    inicioMes: inteiro(f.inicioMes),
-    fimAno: f.termino === "DATA" && f.fimAno ? inteiro(f.fimAno) : null,
-    fimMes: f.termino === "DATA" && f.fimMes ? inteiro(f.fimMes) : null,
-    ocorrencias: f.termino === "OCORRENCIAS" && f.ocorrencias ? inteiro(f.ocorrencias) : null,
-    valorEstimado: !!f.valorEstimado,
-  };
-}
-
-/** Os anos que o seletor de competência oferece: do ano corrente até 5 à frente. */
-export const anosDoSeletor = (ano: number) => Array.from({ length: 6 }, (_, i) => ano + i);
-
-/* ───────── atalhos de repetição e prévia ───────── */
-
-/**
- * Os atalhos do seletor "Configurações de repetição" — o que quase todo mundo escolhe, sem abrir
- * o "Personalizar…". Cada um é a regra inteira (passo + número de ocorrências), como o rótulo diz: sempre com fim.
- */
-export const ATALHOS_REPETICAO = [
-  { id: "MENSAL_12", passoMeses: 1, ocorrencias: 12, rotulo: "Mensal: todo mês, 12 vezes" },
-  { id: "MENSAL_24", passoMeses: 1, ocorrencias: 24, rotulo: "Mensal: todo mês, 24 vezes" },
-  { id: "MENSAL_36", passoMeses: 1, ocorrencias: 36, rotulo: "Mensal: todo mês, 36 vezes" },
-  { id: "TRIMESTRAL_4", passoMeses: 3, ocorrencias: 4, rotulo: "Trimestral: a cada 3 meses, 4 vezes" },
-  { id: "SEMESTRAL_2", passoMeses: 6, ocorrencias: 2, rotulo: "Semestral: a cada 6 meses, 2 vezes" },
-  { id: "ANUAL_5", passoMeses: 12, ocorrencias: 5, rotulo: "Anual: todo ano, 5 vezes" },
-] as const;
-export type AtalhoId = (typeof ATALHOS_REPETICAO)[number]["id"] | "CUSTOM";
-export const PERSONALIZAR = "CUSTOM";
-
-/** O atalho que uma regra representa, ou "CUSTOM" quando ela não é nenhum deles. */
-export function atalhoDaRegra(r: { passoMeses: number; ocorrencias?: number | null; fimAno?: number | null; fimMes?: number | null }): AtalhoId {
-  if (r.fimAno && r.fimMes) return PERSONALIZAR;
-  const a = ATALHOS_REPETICAO.find((x) => x.passoMeses === r.passoMeses && (x.ocorrencias ?? null) === (r.ocorrencias ?? null));
-  return a?.id ?? PERSONALIZAR;
-}
-
-/** Como o seletor resume a regra quando ela não é um atalho: "A cada 2 meses, 18 vezes". */
-export function textoRepeticao(r: { passoMeses: number; ocorrencias?: number | null; fimAno?: number | null; fimMes?: number | null }): string {
-  const base = textoFrequencia(r.passoMeses);
-  if (r.fimAno && r.fimMes) return `${base}, até ${rotuloCompetencia(r.fimAno, r.fimMes)}`;
-  if (r.ocorrencias) return `${base}, ${r.ocorrencias} ${r.ocorrencias === 1 ? "vez" : "vezes"}`;
-  return `${base}, sem data para terminar`;
 }
 
 /** Uma linha da prévia "Recorrências previstas" (o que a pessoa vê ANTES de salvar). */
@@ -324,7 +165,10 @@ export function previaDaRegra(
   // ocorrências); sem término, o horizonte rolante — que é o que o sistema abre de uma vez.
   const passo = Math.max(1, Math.floor(regra.passoMeses || 1));
   const porData = regra.fimAno && regra.fimMes ? { ano: regra.fimAno, mes: regra.fimMes } : null;
-  const limite = porData ?? fimPorOcorrencias({ ...regra, passoMeses: passo }) ?? horizonteRolante(hoje, meses);
+  const porContagem = regra.ocorrencias && regra.ocorrencias > 0
+    ? somarMeses(regra.inicioAno, regra.inicioMes, passo * Math.floor(regra.ocorrencias))
+    : null;
+  const limite = porData ?? porContagem ?? horizonteRolante(hoje, meses);
   return competenciasDaRegra({ ...regra, situacao: "ATIVA" }, limite)
     .filter((c) => !competenciaAntes(c, hoje))
     .map((c) => ({
@@ -335,90 +179,280 @@ export function previaDaRegra(
     }));
 }
 
-/* ───────── editar com escopo ───────── */
+/* ───────── atalhos de repetição (o seletor "Configurações de repetição") ───────── */
 
-export const ESCOPOS = ["ESTA", "ESTA_E_PROXIMAS"] as const;
-export type EscopoEdicao = (typeof ESCOPOS)[number];
-export const ROTULO_ESCOPO: Record<EscopoEdicao, string> = {
-  ESTA: "Só esta ocorrência",
-  ESTA_E_PROXIMAS: "Esta e as próximas em aberto",
-};
-export const AJUDA_ESCOPO: Record<EscopoEdicao, string> = {
-  ESTA: "O ajuste vale só para este mês. A regra continua como está.",
-  ESTA_E_PROXIMAS: "Muda a regra daqui para a frente e as contas futuras que ainda não foram pagas. As já pagas não mudam.",
-};
-
-/** Uma ocorrência já gerada, do ponto de vista da edição */
-export interface OcorrenciaGerada {
+/**
+ * Um atalho do seletor: a regra inteira (frequência + término), como o rótulo diz. O contas a pagar descreve o passo
+ * em meses (`passoMeses`); a regra com fim, em unidade + passo. Cada lado passa a lista dele.
+ */
+export interface AtalhoRepeticao {
   id: string;
-  refAno: number | null;
-  refMes: number | null;
-  status: string;
-  valorPago?: number | null;
+  rotulo: string;
+  passoMeses?: number;
+  unidade?: Unidade;
+  passo?: number;
+  ocorrencias: number | null;
+}
+export const PERSONALIZAR = "CUSTOM";
+
+/** A frequência de uma regra (ou atalho) num número só: meses para mês e ano, dias (negativos) para dia e semana */
+type FormaDaRegra = { passoMeses?: number; unidade?: Unidade | null; passo?: number; ocorrencias?: number | null; fimAno?: number | null; fimMes?: number | null };
+const chaveDaFrequencia = (r: FormaDaRegra) => {
+  if (!r.unidade) return r.passoMeses ?? 1;
+  const passo = r.passo ?? 1;
+  return porMes(r.unidade) ? passoEmMeses(r.unidade, passo) : -passoEmDias(r.unidade, passo);
+};
+
+/** O atalho que uma regra representa, ou PERSONALIZAR quando ela não é nenhum deles. */
+export function atalhoDaRegra(r: FormaDaRegra, atalhos: readonly AtalhoRepeticao[]): string {
+  if (r.fimAno && r.fimMes) return PERSONALIZAR;
+  const a = atalhos.find((x) => chaveDaFrequencia(x) === chaveDaFrequencia(r) && (x.ocorrencias ?? null) === (r.ocorrencias ?? null));
+  return a?.id ?? PERSONALIZAR;
 }
 
-/** Conta paga (total ou parcial) nunca muda por edição de regra — nem conta cancelada. */
-export const ocorrenciaEditavel = (c: OcorrenciaGerada) =>
-  c.status !== "PAGO_TOTAL" && c.status !== "PAGO_PARCIAL" && c.status !== "CANCELADO" && !(Number(c.valorPago ?? 0) > 0);
-
-/**
- * Quais ocorrências a edição alcança. "ESTA": só a que a pessoa abriu. "ESTA_E_PROXIMAS": ela e as
- * de competência posterior — sempre apenas as que ainda dá para mexer (nunca as pagas).
- */
-export function ocorrenciasDoEscopo(contas: OcorrenciaGerada[], alvo: OcorrenciaGerada, escopo: EscopoEdicao): OcorrenciaGerada[] {
-  if (escopo === "ESTA") return ocorrenciaEditavel(alvo) ? [alvo] : [];
-  const refAlvo = alvo.refAno && alvo.refMes ? { ano: alvo.refAno, mes: alvo.refMes } : null;
-  return contas.filter((c) => {
-    if (!ocorrenciaEditavel(c)) return false;
-    if (c.id === alvo.id) return true;
-    if (!refAlvo || !c.refAno || !c.refMes) return false;
-    return competenciaAntes(refAlvo, { ano: c.refAno, mes: c.refMes });
-  });
+/** Como o seletor resume a regra quando ela não é um atalho: "A cada 2 meses, 18 vezes". */
+export function textoRepeticao(r: FormaDaRegra): string {
+  const base = r.unidade ? textoDaFrequencia(r.unidade, r.passo ?? 1) : textoFrequencia(r.passoMeses ?? 1);
+  if (r.fimAno && r.fimMes) return `${base}, até ${rotuloCompetencia(r.fimAno, r.fimMes)}`;
+  if (r.ocorrencias) return `${base}, ${r.ocorrencias} ${r.ocorrencias === 1 ? "vez" : "vezes"}`;
+  return `${base}, sem data para terminar`;
 }
 
-/**
- * O que muda na REGRA quando o escopo é "esta e as próximas": a regra passa a valer do alvo em diante. Na regra que
- * termina por número de ocorrências, o número desconta as que ficaram antes do alvo: o fim não anda.
- */
-export function regraDoEscopo(regra: RegraRecorrencia, alvo: Competencia, mudancas: Partial<RegraRecorrencia> & { valor?: number }): Partial<RegraRecorrencia> & { valor?: number } {
-  // o início da regra só anda para a frente: competência anterior à atual não é reescrita
-  const anda = competenciaAntes({ ano: regra.inicioAno, mes: regra.inicioMes }, alvo);
-  const inicio = anda ? alvo : { ano: regra.inicioAno, mes: regra.inicioMes };
-  const ocorrencias = anda && regra.ocorrencias
-    ? Math.max(1, regra.ocorrencias - competenciasDaRegra({ ...regra, fimAno: null, fimMes: null, situacao: "ATIVA" }, alvo)
-      .filter((c) => competenciaAntes(c, alvo)).length)
-    : undefined;
-  return { ...mudancas, inicioAno: inicio.ano, inicioMes: inicio.mes, ...(ocorrencias !== undefined && { ocorrencias }) };
-}
+/* ───────── validação ───────── */
 
-/* ───────── mensagens ───────── */
-
-export const MSG_SEM_PERMISSAO = "Sem permissão para esta ação";
 export const MSG_DIA_INVALIDO = "Dia de vencimento: de 1 a 31.";
 export const MSG_PASSO_INVALIDO = `Repetir a cada: de 1 a ${PASSO_MAX} meses.`;
 export const MSG_VALOR_INVALIDO = "Informe o valor de cada ocorrência.";
-export const MSG_TERMINO_INVALIDO = `Termina após: de 1 a ${MAX_OCORRENCIAS} ocorrências.`;
+export const MSG_TERMINO_INVALIDO = "Término: escolha uma data final, um número de ocorrências, ou deixe indefinido.";
 export const MSG_FIM_ANTES_DO_INICIO = "O término não pode ser antes do início.";
-export const MSG_CONTA_PAGA = "Conta já paga não muda: lance um estorno ou um ajuste.";
 
-/**
- * Valida a regra inteira; devolve a primeira mensagem de erro, ou null quando está boa. `comFim`: a regra nova (e a
- * antiga que está sendo editada no término) precisa terminar após N ocorrências, de 1 a MAX_OCORRENCIAS.
- */
-export function validarRegraComum(
-  r: Partial<RegraRecorrencia> & { valor?: unknown; descricao?: string },
-  o: { msgDescricao: string; comFim?: boolean },
+/** A regra com fim: de 2 a 120 ocorrências (resposta 1 do Edione; o limite numa constante só) */
+export const MIN_OCORRENCIAS = 2;
+export const MAX_OCORRENCIAS = 120;
+export const MSG_OCORRENCIAS = `Término: de ${MIN_OCORRENCIAS} a ${MAX_OCORRENCIAS} ocorrências.`;
+export const msgPassoNaUnidade = (u: Unidade) => `Repetir a cada: de 1 a ${PASSO_MAX_UNIDADE[u]} ${ROTULO_UNIDADE[u].varios}.`;
+
+export interface OpcoesValidacao {
+  /** A mensagem da descrição vazia (cada lado tem a dele) */
+  msgSemDescricao: string;
+  /** A regra com fim: ocorrências obrigatórias (de MIN_OCORRENCIAS a MAX_OCORRENCIAS) e sem competência final */
+  comFim?: boolean;
+}
+
+/** Valida a regra inteira; devolve a primeira mensagem de erro, ou null quando está boa. */
+export function validarRegra(
+  r: Partial<RegraRecorrencia> & { valor?: unknown; descricao?: string; unidade?: unknown; passo?: unknown },
+  o: OpcoesValidacao,
 ): string | null {
-  if (!r.descricao?.trim()) return o.msgDescricao;
+  if (!r.descricao?.trim()) return o.msgSemDescricao;
   if (!diaValido(r.diaVencimento)) return MSG_DIA_INVALIDO;
-  if (!passoValido(r.passoMeses)) return MSG_PASSO_INVALIDO;
+  if (r.unidade !== undefined) {
+    if (!unidadeValida(r.unidade)) return "Frequência inválida.";
+    if (!passoValidoNaUnidade(r.unidade, r.passo)) return msgPassoNaUnidade(r.unidade);
+  } else if (!passoValido(r.passoMeses)) return MSG_PASSO_INVALIDO;
   const valor = Number(r.valor);
   if (!Number.isFinite(valor) || valor <= 0) return MSG_VALOR_INVALIDO;
   if (!Number.isInteger(r.inicioAno) || !Number.isInteger(r.inicioMes) || (r.inicioMes as number) < 1 || (r.inicioMes as number) > 12) return "Início inválido.";
-  if (r.ocorrencias != null && !ocorrenciasValidas(r.ocorrencias)) return MSG_TERMINO_INVALIDO;
-  if (o.comFim && (r.ocorrencias == null || r.fimAno != null || r.fimMes != null)) return MSG_TERMINO_INVALIDO;
+  if (o.comFim) {
+    if (r.fimAno != null || r.fimMes != null) return MSG_OCORRENCIAS;
+    if (!Number.isInteger(r.ocorrencias) || (r.ocorrencias as number) < MIN_OCORRENCIAS || (r.ocorrencias as number) > MAX_OCORRENCIAS) return MSG_OCORRENCIAS;
+    return null;
+  }
+  if (r.ocorrencias != null && (!Number.isInteger(r.ocorrencias) || r.ocorrencias < 1)) return MSG_TERMINO_INVALIDO;
   if ((r.fimAno == null) !== (r.fimMes == null)) return MSG_TERMINO_INVALIDO;
   if (r.fimAno != null && r.ocorrencias != null) return MSG_TERMINO_INVALIDO;
   if (r.fimAno != null && r.fimMes != null && competenciaAntes({ ano: r.fimAno, mes: r.fimMes }, { ano: r.inicioAno as number, mes: r.inicioMes as number })) return MSG_FIM_ANTES_DO_INICIO;
   return null;
+}
+
+/* ───────── a regra COM FIM (dias civis "AAAA-MM-DD") ───────── */
+
+/**
+ * A regra com fim, como a tela manda e o banco guarda: a cada `passo` `unidade`, `ocorrencias` vezes, a partir do
+ * 1º vencimento. Mês e ano vencem sempre no `diaVencimento` ("Cobrar sempre no"; dia 31 em mês curto cai no último
+ * dia); dia e semana contam a partir do 1º vencimento. A competência da ocorrência n é a competência inicial +
+ * (n − 1) × passo.
+ */
+export interface RegraComFim {
+  unidade: Unidade;
+  passo: number;
+  ocorrencias: number;
+  diaVencimento: number;
+  ajusteDiaNaoUtil?: string | null;
+  /** "AAAA-MM-DD" */
+  primeiroVencimento: string;
+  /** "AAAA-MM-DD" */
+  competenciaInicial: string;
+}
+
+const DIA_ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
+/** "AAAA-MM-DD" que existe no calendário */
+export function diaCivilValido(v: unknown): v is string {
+  const m = typeof v === "string" ? DIA_ISO.exec(v) : null;
+  if (!m) return false;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.toISOString().slice(0, 10) === v;
+}
+const partes = (iso: string) => { const [a, m, d] = iso.slice(0, 10).split("-").map(Number); return { ano: a, mes: m, dia: d }; };
+const iso = (ano: number, mes: number, dia: number) => `${String(ano).padStart(4, "0")}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+/** A data local (o motor do contrato trabalha nela) de volta para o dia civil */
+const daData = (d: Date) => iso(d.getFullYear(), d.getMonth() + 1, d.getDate());
+
+/** "AAAA-MM-DD" + n meses, no mesmo dia (31/01 + 1 mês = o último dia de fevereiro) */
+export function somarMesesNoDia(dia: string, meses: number, diaDoMesAlvo?: number): string {
+  const p = partes(dia);
+  const alvo = somarMeses(p.ano, p.mes, meses);
+  return daData(diaDoMes(alvo.ano, alvo.mes - 1, diaDoMesAlvo ?? p.dia));
+}
+/** "AAAA-MM-DD" + n dias */
+export function somarDiasNoDia(dia: string, dias: number): string {
+  const p = partes(dia);
+  return daData(new Date(p.ano, p.mes - 1, p.dia + dias));
+}
+
+/** O vencimento da ocorrência `n` (1 = a primeira), já com o ajuste de fim de semana */
+export function vencimentoDaOcorrenciaN(r: Pick<RegraComFim, "unidade" | "passo" | "diaVencimento" | "ajusteDiaNaoUtil" | "primeiroVencimento">, n: number): string {
+  const k = Math.max(0, Math.floor(n) - 1);
+  const p = partes(r.primeiroVencimento);
+  const bruto = porMes(r.unidade)
+    ? (() => {
+        const alvo = somarMeses(p.ano, p.mes, k * passoEmMeses(r.unidade, r.passo));
+        return diaDoMes(alvo.ano, alvo.mes - 1, Math.max(MIN_DIA, Math.min(MAX_DIA, r.diaVencimento)));
+      })()
+    : new Date(p.ano, p.mes - 1, p.dia + k * passoEmDias(r.unidade, r.passo));
+  return daData(ajustarFimDeSemana(bruto, r.ajusteDiaNaoUtil ?? "MANTER"));
+}
+
+/** A competência da ocorrência `n`: a competência inicial + (n − 1) × passo (mês curto: o último dia) */
+export function competenciaDaOcorrencia(r: Pick<RegraComFim, "unidade" | "passo" | "competenciaInicial">, n: number): string {
+  const k = Math.max(0, Math.floor(n) - 1);
+  return porMes(r.unidade)
+    ? somarMesesNoDia(r.competenciaInicial, k * passoEmMeses(r.unidade, r.passo))
+    : somarDiasNoDia(r.competenciaInicial, k * passoEmDias(r.unidade, r.passo));
+}
+
+/** Uma ocorrência da regra com fim: o número, o vencimento e a competência ("AAAA-MM-DD") */
+export interface OcorrenciaComFim { numero: number; vencimento: string; competencia: string }
+
+/** Todas as ocorrências da regra (até MAX_OCORRENCIAS, mesmo que peçam mais) */
+export function ocorrenciasDaRegra(r: RegraComFim): OcorrenciaComFim[] {
+  const n = Math.max(0, Math.min(MAX_OCORRENCIAS, Math.floor(r.ocorrencias || 0)));
+  return Array.from({ length: n }, (_, i) => ({
+    numero: i + 1, vencimento: vencimentoDaOcorrenciaN(r, i + 1), competencia: competenciaDaOcorrencia(r, i + 1),
+  }));
+}
+
+/** A regra com fim não vale: o motivo (a mesma conferência da tela e do servidor) ou null */
+export function motivoRegraComFim(r: Partial<RegraComFim> & { descricao?: string; valor?: unknown }, msgSemDescricao: string): string | null {
+  if (!diaCivilValido(r.primeiroVencimento)) return "Informe o 1º vencimento.";
+  if (!diaCivilValido(r.competenciaInicial)) return "Informe a data de competência.";
+  const p = partes(r.primeiroVencimento);
+  return validarRegra({
+    descricao: r.descricao, valor: r.valor, diaVencimento: r.diaVencimento, unidade: r.unidade, passo: r.passo,
+    inicioAno: p.ano, inicioMes: p.mes, ocorrencias: r.ocorrencias,
+  }, { msgSemDescricao, comFim: true });
+}
+
+/** Os atalhos da regra com fim. "Mensal: 12 vezes" é o do Conta Azul; os outros, as frequências de sempre. */
+export const ATALHOS_COM_FIM: readonly AtalhoRepeticao[] = [
+  { id: "MENSAL_12", unidade: "MES", passo: 1, ocorrencias: 12, rotulo: "Mensal: 12 vezes" },
+  { id: "MENSAL_24", unidade: "MES", passo: 1, ocorrencias: 24, rotulo: "Mensal: 24 vezes" },
+  { id: "TRIMESTRAL_4", unidade: "MES", passo: 3, ocorrencias: 4, rotulo: "Trimestral: 4 vezes" },
+  { id: "SEMESTRAL_2", unidade: "MES", passo: 6, ocorrencias: 2, rotulo: "Semestral: 2 vezes" },
+  { id: "ANUAL_3", unidade: "ANO", passo: 1, ocorrencias: 3, rotulo: "Anual: 3 vezes" },
+];
+
+/** O rótulo da regra no seletor: o do atalho, ou o resumo ("A cada 2 meses, 6 vezes") */
+export function rotuloDaRegraComFim(r: Pick<RegraComFim, "unidade" | "passo" | "ocorrencias">, atalhos: readonly AtalhoRepeticao[] = ATALHOS_COM_FIM): string {
+  const id = atalhoDaRegra(r, atalhos);
+  return atalhos.find((a) => a.id === id)?.rotulo ?? textoRepeticao(r);
+}
+
+/** Uma linha da prévia da regra com fim: "1/12", vencimento, competência, a descrição com o mês e o valor */
+export interface PreviaComFim extends OcorrenciaComFim { total: number; descricao: string; valor: number }
+
+/** A prévia "Recorrências previstas (N)": todas as ocorrências, com a descrição e o mês da competência */
+export function previaComFim(r: RegraComFim & { descricao?: string; valor?: number | null }): PreviaComFim[] {
+  const lista = ocorrenciasDaRegra(r);
+  return lista.map((o) => {
+    const c = partes(o.competencia);
+    const desc = (r.descricao ?? "").trim();
+    return { ...o, total: lista.length, descricao: desc ? `${desc}, ${rotuloCompetencia(c.ano, c.mes)}` : rotuloCompetencia(c.ano, c.mes), valor: Number(r.valor ?? 0) };
+  });
+}
+
+/* ───────── a tela: o seletor "Configurações de repetição" ───────── */
+
+/** O que o seletor escolhe: a frequência e o término (o 1º vencimento e o dia ficam na condição de pagamento) */
+export interface ConfigRepeticao { unidade: Unidade; passo: number; ocorrencias: number }
+/** Ligar a repetição sem nada usado antes: "Mensal: 12 vezes" */
+export const REPETICAO_PADRAO: ConfigRepeticao = { unidade: "MES", passo: 1, ocorrencias: 12 };
+/** Quantas "usadas por último" o seletor guarda */
+export const MAX_ULTIMAS = 3;
+/** A chave do navegador (localStorage), uma por tipo de lançamento */
+export const chaveUltimasRepeticoes = (tipo: string) => `frivo:repeticao:${tipo}`;
+
+const configValida = (c: unknown): c is ConfigRepeticao => {
+  const x = c as ConfigRepeticao;
+  return !!x && unidadeValida(x.unidade) && passoValidoNaUnidade(x.unidade, x.passo)
+    && Number.isInteger(x.ocorrencias) && x.ocorrencias >= MIN_OCORRENCIAS && x.ocorrencias <= MAX_OCORRENCIAS;
+};
+/** A frequência e o término numa chave só ("MES:1:12"): é o valor da opção no seletor */
+export const chaveDaConfig = (c: ConfigRepeticao) => `${c.unidade}:${c.passo}:${c.ocorrencias}`;
+export const configDaChave = (k: string): ConfigRepeticao | null => {
+  const [unidade, passo, ocorrencias] = k.split(":");
+  const c = { unidade: unidade as Unidade, passo: Number(passo), ocorrencias: Number(ocorrencias) };
+  return configValida(c) ? c : null;
+};
+
+/** As usadas por último, como o navegador guardou (o que não vale mais sai) */
+export function lerUltimas(texto: string | null | undefined): ConfigRepeticao[] {
+  try {
+    const lista = JSON.parse(texto ?? "[]");
+    return Array.isArray(lista) ? lista.filter(configValida).slice(0, MAX_ULTIMAS).map((c) => ({ unidade: c.unidade, passo: c.passo, ocorrencias: c.ocorrencias })) : [];
+  } catch { return []; }
+}
+
+/** A usada agora vai para o começo, sem repetir, até MAX_ULTIMAS */
+export function guardarUltima(lista: readonly ConfigRepeticao[], c: ConfigRepeticao): ConfigRepeticao[] {
+  return [c, ...lista.filter((x) => chaveDaConfig(x) !== chaveDaConfig(c))].slice(0, MAX_ULTIMAS);
+}
+
+export interface OpcaoRepeticao { chave: string; rotulo: string; grupo: "ultimas" | "atalhos" }
+
+/**
+ * As opções do seletor, como no Conta Azul: primeiro as configurações usadas por último, depois os atalhos (sem repetir
+ * as que já estão em cima) e, quando a escolhida não é nenhuma delas (veio do Personalizar…), ela mesma. O
+ * "Personalizar…" fica por conta da tela, no fim.
+ */
+export function opcoesDeRepeticao(ultimas: readonly ConfigRepeticao[], atual: ConfigRepeticao | null, atalhos: readonly AtalhoRepeticao[] = ATALHOS_COM_FIM): OpcaoRepeticao[] {
+  const vistas = new Set<string>();
+  const opcoes: OpcaoRepeticao[] = [];
+  const por = (c: ConfigRepeticao, grupo: OpcaoRepeticao["grupo"]) => {
+    const chave = chaveDaConfig(c);
+    if (vistas.has(chave)) return;
+    vistas.add(chave);
+    opcoes.push({ chave, rotulo: rotuloDaRegraComFim(c, atalhos), grupo });
+  };
+  ultimas.forEach((c) => por(c, "ultimas"));
+  atalhos.forEach((a) => a.unidade && a.ocorrencias && por({ unidade: a.unidade, passo: a.passo ?? 1, ocorrencias: a.ocorrencias }, "atalhos"));
+  if (atual && configValida(atual)) por(atual, "atalhos");
+  return opcoes;
+}
+
+/** "12 receitas criadas." (o aviso de salvar a repetição; o plural vem do tipo) */
+export const avisoRepeticao = (n: number, plural: string) => `${n} ${plural} criadas.`;
+
+/** "Cobrar sempre no" só vale para mês e ano: dia e semana contam a partir do 1º vencimento */
+export const temDiaDeCobranca = (u: Unidade) => u === "MES" || u === "ANO";
+
+/**
+ * "Cobrar sempre no" e "1º vencimento" andam juntos (como no contas a pagar): escolher o dia leva o 1º vencimento para
+ * esse dia no mesmo mês (dia 31 em mês curto cai no último dia). `iso` é AAAA-MM-DD.
+ */
+export function vencimentoNoDia(iso: string, dia: number): string {
+  const [a, m] = [Number(iso.slice(0, 4)), Number(iso.slice(5, 7))];
+  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  const d = Math.max(1, Math.min(ultimo, Math.trunc(dia)));
+  return `${iso.slice(0, 8)}${String(d).padStart(2, "0")}`;
 }

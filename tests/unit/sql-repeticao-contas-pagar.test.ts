@@ -20,7 +20,7 @@ const SCHEMA = `teste_rep_sql_${process.pid}`;
 const PRISMA = `teste_rep_prisma_${process.pid}`;
 const T = "contas_pagar";
 const R = "contas_pagar_recorrencias";
-const NOVAS: Record<string, RegExp> = { contas_pagar_recorrencias: /^(rateio|codigo_referencia) /, contas_pagar: /^recorrencia_numero / };
+const NOVAS: Record<string, RegExp> = { contas_pagar_recorrencias: /^(rateio|codigo_referencia|frequencia|passo|primeiro_vencimento) /, contas_pagar: /^recorrencia_numero / };
 
 function psql(args: string[], schema = SCHEMA) {
   return execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-At", ...args], {
@@ -82,11 +82,14 @@ ${sql(`SELECT string_agg("id" || '|' || "descricao" || '|' || coalesce("recorren
     if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
   });
 
-  it("acrescenta só as três colunas e o índice único; nenhuma tabela nova, nenhuma outra coluna muda", () => {
+  it("acrescenta só as seis colunas e o índice único; nenhuma tabela nova, nenhuma outra coluna muda", () => {
     expect(tabelas()).toBe(antes.tabelas);
     const novas = (t: string) => colunas(SCHEMA, t).split("\n").filter((c) => !antes.colunas[t].includes(c));
     expect(novas(R)).toEqual([
       "codigo_referencia character varying varchar YES - 60",
+      "frequencia text text YES - -",
+      "passo integer int4 YES - -",
+      "primeiro_vencimento date date YES - -",
       "rateio jsonb jsonb YES - -",
     ]);
     expect(novas(T)).toEqual(["recorrencia_numero integer int4 YES - -"]);
@@ -126,7 +129,7 @@ ${sql(`SELECT string_agg("id" || '|' || "descricao" || '|' || coalesce("recorren
     });
     for (const t of [R, T]) {
       const minhas = colunas(SCHEMA, t).split("\n").filter((l) => NOVAS[t].test(l));
-      expect(minhas).toHaveLength(t === R ? 2 : 1);
+      expect(minhas).toHaveLength(t === R ? 5 : 1);
       expect(minhas).toEqual(colunas(PRISMA, t).split("\n").filter((l) => NOVAS[t].test(l)));
     }
     const idx = (s: string) => indices(s, T).replaceAll(`${s}.`, "").split("\n").filter((i) => /recorrencia_numero/.test(i));

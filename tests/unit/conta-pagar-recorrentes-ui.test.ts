@@ -217,7 +217,7 @@ describe("Nova conta a pagar: 'Repetir esta conta'", () => {
     expect($("[data-termino='DATA']")).toBeNull();
     await digitar("[data-ocorrencias]", "121");
     await clicar("[data-confirmar-personalizar]");
-    expect(texto($("[data-erro-personalizar]"))).toBe("Termina após: de 1 a 120 ocorrências.");
+    expect(texto($("[data-erro-personalizar]"))).toBe("Término: de 2 a 120 ocorrências.");
     await digitar("[data-ocorrencias]", "6");
     await clicar("[data-confirmar-personalizar]");
     expect($("[data-personalizar-recorrencia]")).toBeFalsy();

@@ -53,8 +53,8 @@ describe("o formulário da despesa recorrente (regras puras)", () => {
     expect([padrao.fimAno, padrao.fimMes, padrao.ocorrencias]).toEqual([null, null, 12]);
     expect(validarRegra({ ...padrao, descricao: "Aluguel", valor: 100 }, { comFim: true })).toBeNull();
     // a regra nova sem o número não passa (sempre com fim, P4)
-    expect(validarRegra({ ...padrao, ocorrencias: null, descricao: "Aluguel", valor: 100 }, { comFim: true })).toBe("Termina após: de 1 a 120 ocorrências.");
-    expect(validarRegra({ ...padrao, ocorrencias: 121, descricao: "Aluguel", valor: 100 })).toBe("Termina após: de 1 a 120 ocorrências.");
+    expect(validarRegra({ ...padrao, ocorrencias: null, descricao: "Aluguel", valor: 100 }, { comFim: true })).toBe("Término: de 2 a 120 ocorrências.");
+    expect(validarRegra({ ...padrao, ocorrencias: 121, descricao: "Aluguel", valor: 100 })).toBe("Término: de 2 a 120 ocorrências.");
 
     // a pessoa preencheu a data, depois trocou para "N ocorrências": a data NÃO vai junto
     const confuso: FormRecorrencia = { ...base, termino: "OCORRENCIAS", fimAno: "2027", fimMes: "12", ocorrencias: "6" };
@@ -66,7 +66,7 @@ describe("o formulário da despesa recorrente (regras puras)", () => {
     const porData = corpoDaRecorrencia({ ...confuso, termino: "DATA" });
     expect([porData.fimAno, porData.fimMes, porData.ocorrencias]).toEqual([2027, 12, null]);
     expect(validarRegra({ ...porData, descricao: "Aluguel", valor: 100 })).toBeNull();
-    expect(validarRegra({ ...porData, descricao: "Aluguel", valor: 100 }, { comFim: true })).toBe("Termina após: de 1 a 120 ocorrências.");
+    expect(validarRegra({ ...porData, descricao: "Aluguel", valor: 100 }, { comFim: true })).toBe("Término: de 2 a 120 ocorrências.");
   });
 
   it("os atalhos e o 'Personalizar…' escrevem o PASSO, e é ele que vai para a rota", () => {
@@ -121,8 +121,8 @@ describe("o formulário da despesa recorrente (regras puras)", () => {
     // término antes do início (regra antiga por data)
     expect(com({ termino: "DATA", fimAno: "2026", fimMes: "10" })).toBe("O término não pode ser antes do início.");
     // o mês do término sem o ano (meio preenchido) não passa
-    expect(com({ termino: "DATA", fimMes: "12", fimAno: "" })).toBe("Termina após: de 1 a 120 ocorrências.");
-    expect(com({ ocorrencias: "0" })).toBe("Termina após: de 1 a 120 ocorrências.");
+    expect(com({ termino: "DATA", fimMes: "12", fimAno: "" })).toBe("Término: de 2 a 120 ocorrências.");
+    expect(com({ ocorrencias: "0" })).toBe("Término: de 2 a 120 ocorrências.");
   });
 
   it("o seletor de competência oferece do ano corrente até cinco à frente", () => {

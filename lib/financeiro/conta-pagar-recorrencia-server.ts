@@ -21,6 +21,7 @@ import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { acompanharValorNoRateioPagar, gravarRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
+import { ocorrenciasDaRegra, passoEmMeses, porMes, type RegraComFim } from "@/lib/financeiro/recorrencia";
 import {
   MSG_CONTA_PAGA, MSG_ENCERRADA, MSG_JA_RECORRENTE, MSG_TERMINO_INVALIDO,
   competenciaAntes, numerosDasOcorrencias, ocorrenciasValidas, regraSemFim, competenciasDaRegra, descricaoDaOcorrencia, limiteDaGeracao, ocorrenciaEditavel,
@@ -82,6 +83,8 @@ export async function gerarContasDaRecorrencia(
     where: { id: recorrenciaId, ...(o.empresaId ? { empresaId: o.empresaId } : {}) },
   });
   if (!regra || regra.situacao !== "ATIVA") return 0;
+  // A repetição do módulo comum nasce inteira (criarRepeticaoPagar): não há o que gerar depois
+  if (regra.frequencia) return 0;
 
   const limite = limiteDaGeracao(regra as unknown as RegraRecorrencia, hoje, HORIZONTE_MESES);
   const todas = competenciasDaRegra(regra as unknown as RegraRecorrencia, limite);
@@ -170,8 +173,8 @@ export async function rolarHorizonteDeRecorrentes(o: { empresaId?: string } = {}
 export function contasDaRecorrencia(recorrenciaId: string, db: Db = prisma) {
   return db.contaPagar.findMany({
     where: { recorrenciaId },
-    orderBy: [{ refAno: "asc" }, { refMes: "asc" }],
-    select: { id: true, refAno: true, refMes: true, status: true, valorPago: true, valorTotal: true, dataVencimento: true },
+    orderBy: [{ recorrenciaNumero: "asc" }, { refAno: "asc" }, { refMes: "asc" }],
+    select: { id: true, refAno: true, refMes: true, recorrenciaNumero: true, status: true, valorPago: true, valorTotal: true, dataVencimento: true },
   });
 }
 
@@ -184,18 +187,21 @@ export async function numerosDaRepeticao(empresaId: string, contas: readonly { r
   const mapa = new Map<string, { numero: number; total: number | null }>();
   if (!ids.length) return mapa;
   const [regras, todas] = await Promise.all([
-    db.contaPagarRecorrencia.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, fimAno: true, fimMes: true, ocorrencias: true } }),
+    db.contaPagarRecorrencia.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, fimAno: true, fimMes: true, ocorrencias: true, frequencia: true } }),
     db.contaPagar.findMany({ where: { recorrenciaId: { in: ids }, empresaId }, select: { id: true, recorrenciaId: true, refAno: true, refMes: true, recorrenciaNumero: true } }),
   ]);
   for (const r of regras) {
-    for (const [id, n] of numerosDasOcorrencias(todas.filter((c) => c.recorrenciaId === r.id), !regraSemFim(r))) mapa.set(id, n);
+    for (const [id, n] of numerosDasOcorrencias(todas.filter((c) => c.recorrenciaId === r.id), !regraSemFim(r), r.frequencia ? r.ocorrencias : null)) mapa.set(id, n);
   }
   return mapa;
 }
 
 /** As ocorrências FUTURAS ainda em aberto (as que uma pausa ou um encerramento cancela) */
 const futurasEmAberto = (contas: Awaited<ReturnType<typeof contasDaRecorrencia>>, depois: Competencia) =>
-  contas.filter((c) => c.refAno && c.refMes && competenciaAntes(depois, { ano: c.refAno, mes: c.refMes }) &&
+  contas.filter((c) => (c.refAno && c.refMes
+    ? competenciaAntes(depois, { ano: c.refAno, mes: c.refMes })
+    // repetição por dia ou semana (sem competência na conta): pelo vencimento, depois do mês corrente
+    : !!c.dataVencimento && competenciaAntes(depois, { ano: c.dataVencimento.getUTCFullYear(), mes: c.dataVencimento.getUTCMonth() + 1 })) &&
     ocorrenciaEditavel({ id: c.id, refAno: c.refAno, refMes: c.refMes, status: c.status, valorPago: Number(c.valorPago) }));
 
 /**
@@ -287,6 +293,80 @@ async function criarRecorrenciaNa(db: Prisma.TransactionClient, empresaId: strin
   });
   const contas = await gerarContasDaRecorrencia(regra.id, { db });
   return { regra, contas };
+}
+
+/* ───────── a repetição do módulo comum (a Nova despesa) ───────── */
+
+/** O que cada ocorrência da repetição herda (os campos da conta, já conferidos como da empresa) */
+export interface DadosDaRepeticaoPagar {
+  descricao: string;
+  valor: number;
+  fornecedorId: string | null;
+  fornecedorNome: string;
+  fornecedorCnpj: string | null;
+  categoriaId: string | null;
+  centroCustoId: string | null;
+  contaBancariaId: string | null;
+  formaPagamento: string | null;
+  codigoReferencia: string | null;
+  observacao: string | null;
+  projetoId: string | null;
+}
+
+/** "Repetição 5/12": a observação de origem de cada ocorrência fica na regra; a conta guarda o número */
+export const detalheDaOcorrenciaPagar = (n: number, total: number) => `Repetição ${n}/${total}`;
+
+/**
+ * Repetir lançamento na Nova despesa (P4, o bloco comum de lib/financeiro/recorrencia.ts, igual ao contas a receber):
+ * a regra e TODAS as ocorrências, dentro da transação de quem chama. Cada ocorrência é uma conta a pagar inteira e
+ * independente ("PENDENTE"), com o vencimento e a competência dela e o "5/12" (recorrenciaNumero; o índice único
+ * regra + número é a trava contra conta em dobro). Por mês e por ano a conta guarda também a competência (refAno,
+ * refMes), e a regra o passo em meses: pausar, encerrar e "esta e as próximas" funcionam como nas regras de antes.
+ * O rateio vai na regra e em cada conta.
+ */
+export async function criarRepeticaoPagar(tx: Prisma.TransactionClient, p: {
+  empresaId: string; usuarioId: string | null; regra: RegraComFim; dados: DadosDaRepeticaoPagar; rateio: readonly LinhaRateio[] | null;
+}) {
+  const { empresaId, regra, dados } = p;
+  const rateio = p.rateio && temRateio(p.rateio) ? p.rateio : null;
+  const [ia, im] = regra.competenciaInicial.slice(0, 7).split("-").map(Number);
+  const mensal = porMes(regra.unidade);
+  const recorrencia = await tx.contaPagarRecorrencia.create({
+    data: {
+      empresaId, descricao: dados.descricao.trim(), favorecidoNome: dados.fornecedorNome, fornecedorId: dados.fornecedorId,
+      categoriaId: dados.categoriaId, centroCustoId: dados.centroCustoId, contaBancariaId: dados.contaBancariaId,
+      formaPagamento: (dados.formaPagamento || null) as never, observacao: dados.observacao,
+      codigoReferencia: dados.codigoReferencia,
+      ...(rateio && { rateio: rateio as unknown as Prisma.InputJsonValue }),
+      passoMeses: mensal ? passoEmMeses(regra.unidade, regra.passo) : 1,
+      diaVencimento: regra.diaVencimento, ajusteDiaNaoUtil: regra.ajusteDiaNaoUtil ?? "MANTER",
+      valor: dados.valor, inicioAno: ia, inicioMes: im, ocorrencias: regra.ocorrencias,
+      frequencia: regra.unidade, passo: regra.passo, primeiroVencimento: new Date(regra.primeiroVencimento),
+      criadoPorId: p.usuarioId,
+    },
+  });
+  const ocorrencias = ocorrenciasDaRegra(regra);
+  const contas: { id: string; numero: string; recorrenciaNumero: number | null }[] = [];
+  for (const o of ocorrencias) {
+    const [ca, cm] = o.competencia.slice(0, 7).split("-").map(Number);
+    const numero = await proximoNumeroContaPagar(empresaId, tx);
+    const c = await tx.contaPagar.create({
+      data: {
+        empresaId, numero, recorrenciaId: recorrencia.id, recorrenciaNumero: o.numero,
+        ...(mensal && { refAno: ca, refMes: cm }),
+        fornecedorId: dados.fornecedorId, fornecedor: dados.fornecedorNome, fornecedorCnpj: dados.fornecedorCnpj,
+        descricao: dados.descricao.trim(), valorTotal: dados.valor, valorPago: 0, saldoRestante: dados.valor, status: "PENDENTE",
+        dataVencimento: new Date(o.vencimento), dataCompetencia: new Date(o.competencia),
+        formaPagamento: (dados.formaPagamento || null) as never, contaBancariaId: dados.contaBancariaId,
+        categoriaId: dados.categoriaId, centroCustoId: dados.centroCustoId, codigoReferencia: dados.codigoReferencia,
+        observacao: dados.observacao, projetoId: dados.projetoId,
+      },
+      select: { id: true, numero: true, recorrenciaNumero: true },
+    });
+    if (rateio) await gravarRateioPagar(tx, { empresaId, contaId: c.id, linhas: [...rateio] });
+    contas.push(c);
+  }
+  return { recorrencia, contas };
 }
 
 /** Pausar: para de gerar e tira da frente as contas futuras ainda em aberto. */
@@ -427,11 +507,11 @@ export async function editarOcorrenciaComEscopo(
   const conta = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId } });
   if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
   if (!conta.recorrenciaId) throw new ErroRecorrencia("Esta conta não é de uma despesa recorrente.", 400);
-  const alvo = { id: conta.id, refAno: conta.refAno, refMes: conta.refMes, status: conta.status, valorPago: Number(conta.valorPago) };
+  const alvo = { id: conta.id, refAno: conta.refAno, refMes: conta.refMes, recorrenciaNumero: conta.recorrenciaNumero, status: conta.status, valorPago: Number(conta.valorPago) };
   if (!ocorrenciaEditavel(alvo)) throw new ErroRecorrencia(MSG_CONTA_PAGA, 409);
 
   const contas = await contasDaRecorrencia(conta.recorrenciaId);
-  const lista = contas.map((c) => ({ id: c.id, refAno: c.refAno, refMes: c.refMes, status: c.status, valorPago: Number(c.valorPago) }));
+  const lista = contas.map((c) => ({ id: c.id, refAno: c.refAno, refMes: c.refMes, recorrenciaNumero: c.recorrenciaNumero, status: c.status, valorPago: Number(c.valorPago) }));
   const alcance = ocorrenciasDoEscopo(lista, alvo, escopo);
   let terminoNovo = false;
 

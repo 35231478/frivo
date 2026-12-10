@@ -76,6 +76,8 @@ export async function detalhesDaConta(empresaId: string, id: string) {
         },
       },
       perdaPor: { select: { nome: true } },
+      // Repetir lançamento (PR 4): o total do "5/12"
+      recorrencia: { select: { ocorrencias: true } },
       // Rateio (PR 3): a gaveta mostra o rateio inteiro
       rateios: {
         orderBy: [{ ordem: "asc" }, { id: "asc" }],
@@ -151,6 +153,8 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     renegociacao: reneg.renegociacao,
     // Parcelas: a própria (n/N), o lançamento e as irmãs
     parcelaNumero: conta.parcelaNumero, parcelaTotal: conta.parcelaTotal, lancamentoId: conta.lancamentoId,
+    // Repetição: a ocorrência "5/12"
+    recorrenciaNumero: conta.recorrenciaNumero, recorrenciaTotal: conta.recorrencia?.ocorrencias ?? null,
     lancamento: lanc ? { id: lanc.id, numero: lanc.numero, valor: num(lanc.valor) } : null,
     parcelas: parcelas.map((x) => ({
       id: x.id, numero: x.numero, valor: num(x.valor), status: x.status, dataVencimento: x.dataVencimento,

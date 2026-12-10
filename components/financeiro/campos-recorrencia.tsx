@@ -12,9 +12,9 @@ import { Dica } from "@/components/ui/dica";
 import { cn, formatarData, formatarMoeda, LABELS_AJUSTE_FIM_SEMANA } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import {
-  ATALHOS_REPETICAO, MAX_DIA, MAX_OCORRENCIAS, MIN_DIA, PASSO_MAX, PERSONALIZAR, atalhoDaRegra, ocorrenciasValidas,
+  ATALHOS_REPETICAO, MAX_DIA, MAX_OCORRENCIAS, MIN_DIA, MSG_TERMINO_INVALIDO, PASSO_MAX, PERSONALIZAR, atalhoDaRegra, ocorrenciasValidas,
   previaDaRegra, textoRepeticao, type FormRecorrencia,
-} from "@/lib/financeiro/recorrencia";
+} from "@/lib/financeiro/conta-pagar-recorrencia";
 
 const AJUDA_REPETICAO = "A repetição fica dentro da própria conta: ligando aqui, o sistema abre uma conta a pagar por mês (ou no intervalo escolhido), cada uma independente. Pagar, ajustar ou cancelar uma não mexe nas outras, e o ajuste de uma conta já aberta pergunta se vale só para ela ou daqui para a frente.";
 const AJUDA_PREVIA = `São as contas que vão nascer com esta regra, todas de uma vez. A repetição sempre termina: até ${MAX_OCORRENCIAS} ocorrências.`;
@@ -186,7 +186,7 @@ function PersonalizarRecorrencia({ valor, onConfirmar, onCancelar }: {
   function confirmar() {
     const passo = Number(f.passoMeses);
     if (!Number.isInteger(passo) || passo < 1 || passo > PASSO_MAX) { setErro(`Repetir a cada: de 1 a ${PASSO_MAX} meses.`); return; }
-    if (!ocorrenciasValidas(Number(f.ocorrencias))) { setErro(`Termina após: de 1 a ${MAX_OCORRENCIAS} ocorrências.`); return; }
+    if (!ocorrenciasValidas(Number(f.ocorrencias))) { setErro(MSG_TERMINO_INVALIDO); return; }
     onConfirmar(f);
   }
 

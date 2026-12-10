@@ -4,18 +4,9 @@ import { useEffect, useState } from "react";
 import { FormField } from "@/components/ui/form-field";
 import { Select } from "@/components/ui/select";
 import { CampoBoleto } from "@/components/financeiro/campo-boleto";
-import { CamposRecorrencia } from "@/components/financeiro/campos-recorrencia";
 import { FormLancamento, type EstadoDoLancamento } from "@/components/financeiro/lancamento/form-lancamento";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
-import { chaveHojeBR } from "@/lib/fuso";
-import type { DadosLancamento } from "@/lib/financeiro/lancamento";
-import { corpoDaRecorrencia, formRecorrenciaDoVencimento, validarRegra } from "@/lib/financeiro/conta-pagar-recorrencia";
-
-function hojeBR() {
-  const [ano, mes, dia] = chaveHojeBR().split("-").map(Number);
-  return { ano, mes, dia };
-}
 
 /** Pedido de compra: só quando o fornecedor tem pedido (FIN-36), só os dele e só o número */
 function CampoPedidoCompra({ fornecedorId, valor, onChange }: { fornecedorId: string; valor: string; onChange: (v: string) => void }) {
@@ -58,11 +49,10 @@ function CampoObra({ valor, onChange }: { valor: string; onChange: (v: string) =
 
 /**
  * NOVA DESPESA (docs/contas-pagar/proposta.md, Parte 1, P1): o formulário comum da Nova receita no tipo despesa.
- * O que só a despesa tem entra pelos encaixes: pedido de compra ao lado do fornecedor, obra no fim das informações,
- * linha digitável abaixo da forma (Boleto, à vista) e a repetição do módulo comum (P4, lib/financeiro/recorrencia.ts:
- * sempre com fim, com o rateio e o código), com o colaborador (salário, pró-labore) dentro dela.
+ * O que só a despesa tem entra pelos encaixes: pedido de compra ao lado do fornecedor, obra no fim das informações e
+ * linha digitável abaixo da forma (Boleto, à vista, sem repetir). Repetir lançamento é o bloco comum (P4,
+ * lib/financeiro/recorrencia.ts: sempre com fim, com o rateio e o código), o mesmo da receita.
  */
-
 export function NovaDespesa({ contaPadraoId }: { contaPadraoId?: string | null }) {
   const { pode } = usePermissoes();
   const comObra = useModulos().tem("projetos") && pode("projetos", "visualizar");
@@ -70,44 +60,8 @@ export function NovaDespesa({ contaPadraoId }: { contaPadraoId?: string | null }
   const [projetoId, setProjetoId] = useState("");
   const [boleto, setBoleto] = useState("");
 
-  // Repetir lançamento: a regra de hoje (lib/financeiro/conta-pagar-recorrencia.ts)
-  const [repetir, setRepetir] = useState(false);
-  const [rec, setRec] = useState(() => formRecorrenciaDoVencimento(hojeBR(), null));
-  const [tecnicoId, setTecnicoId] = useState("");
-  const [colaboradores, setColaboradores] = useState<{ id: string; nome: string }[]>([]);
-  useEffect(() => {
-    if (!repetir || colaboradores.length) return;
-    fetch("/api/tecnicos").then((r) => r.json()).then((d) => setColaboradores(Array.isArray(d) ? d : [])).catch(() => {});
-  }, [repetir, colaboradores.length]);
-
-  const comBoleto = (e: EstadoDoLancamento) => e.forma === "BOLETO" && !e.parcelado;
-
-  async function salvarRegra(d: DadosLancamento): Promise<{ aviso: string } | { erro: string }> {
-    const corpo = { ...corpoDaRecorrencia(rec), descricao: d.descricao.trim(), valor: d.valor };
-    const problema = validarRegra(corpo, { comFim: true });
-    if (problema) return { erro: problema };
-    try {
-      const res = await fetch("/api/contas-pagar/recorrencias", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...corpo,
-          fornecedorId: tecnicoId ? null : d.contraparteId,
-          tecnicoId: tecnicoId || null,
-          categoriaId: d.categoriaId || null,
-          centroCustoId: d.centroCustoId || null,
-          formaPagamento: d.formaPagamento || null,
-          contaBancariaId: d.contaBancariaId || null,
-          observacao: d.observacao.trim() || null,
-          codigoReferencia: d.codigoReferencia.trim() || null,
-          // Com rateio, cada ocorrência repete as linhas (a categoria e o centro vêm da maior)
-          rateio: d.rateio ?? null,
-        }),
-      });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); return { erro: e.erro ?? "Não foi possível criar a despesa repetida." }; }
-      const n = Number((await res.json().catch(() => ({})))?.contasGeradas ?? 0);
-      return { aviso: n > 1 ? `${n} despesas criadas.` : "Despesa criada." };
-    } catch { return { erro: "Erro de conexão." }; }
-  }
+  // A linha digitável é de UMA conta: com parcelas ou repetindo, cada conta recebe a dela depois
+  const comBoleto = (e: EstadoDoLancamento) => e.forma === "BOLETO" && !e.parcelado && !e.repetindo;
 
   return (
     <FormLancamento tipo="despesa" contaPadraoId={contaPadraoId}
@@ -126,28 +80,6 @@ export function NovaDespesa({ contaPadraoId }: { contaPadraoId?: string | null }
         ...(comObra && { projetoId: projetoId || null }),
         boleto: comBoleto(e) ? boleto.trim() || null : null,
       })}
-      repeticao={{
-        ligada: repetir,
-        alternar: (ligada, vencimento) => {
-          // A regra parte do vencimento em vigor (1º vencimento e dia do mês), não de hoje (QA-51)
-          if (ligada) setRec(formRecorrenciaDoVencimento(hojeBR(), vencimento));
-          setRepetir(ligada);
-        },
-        campos: (e) => (
-          <div className="space-y-4">
-            <div className="max-w-md">
-              <FormField label="Colaborador" hint="Salário, pró-labore: no lugar do fornecedor">
-                <Select value={tecnicoId} onChange={(ev) => setTecnicoId(ev.target.value)} data-colaborador aria-label="Colaborador">
-                  <option value="">Nenhum</option>
-                  {colaboradores.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-                </Select>
-              </FormField>
-            </div>
-            <CamposRecorrencia valor={rec} onChange={setRec} anoBase={hojeBR().ano} descricao={e.descricao} valorOcorrencia={e.valor ?? 0} />
-          </div>
-        ),
-        salvar: salvarRegra,
-      }}
     />
   );
 }

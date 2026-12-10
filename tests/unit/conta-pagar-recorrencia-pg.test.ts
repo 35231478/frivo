@@ -306,7 +306,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
     expect((await chamar(R.regra, "PUT", { id: regra.id }, { ocorrencias: 4 })).status).toBe(200);
     // mexer no término é sempre com fim: sem número não passa
     const semFim = await chamar(R.regra, "PUT", { id: regra.id }, { ocorrencias: null });
-    expect([semFim.status, semFim.json.erro]).toEqual([400, "Termina após: de 1 a 120 ocorrências."]);
+    expect([semFim.status, semFim.json.erro]).toEqual([400, "Término: de 2 a 120 ocorrências."]);
     // as competências canceladas não voltam sozinhas; o que faltava (nada aqui) seria gerado
     expect(await prisma.contaPagar.count({ where: { recorrenciaId: regra.id } })).toBe(5);
   });
@@ -347,7 +347,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
     expect((await chamar(R.acao, "POST", { id: regra.id }, { acao: "GERAR" })).json.contas).toBe(0);
     gestao();
     const r = await chamar(R.regras, "POST", {}, REGRA({ fornecedorId: "fE2" }));
-    expect([r.status, r.json.erro]).not.toEqual([400, "Termina após: de 1 a 120 ocorrências."]);
+    expect([r.status, r.json.erro]).not.toEqual([400, "Término: de 2 a 120 ocorrências."]);
     expect(r.status).toBe(400);
   });
 
@@ -355,10 +355,10 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
     const sem = await criar({ fornecedorId: null, tecnicoId: null, ocorrencias: 2 });
     expect((await prisma.contaPagar.findMany({ where: { recorrenciaId: sem.id } })).map((c: any) => [c.fornecedor, c.fornecedorId])).toEqual([["", null], ["", null]]);
     for (const [corpo, pedaco] of [
-      [REGRA({ ocorrencias: null }), "Termina após"],
-      [REGRA({ ocorrencias: 121 }), "Termina após"],
-      [REGRA({ ocorrencias: null, fimAno: 2027, fimMes: 1 }), "Termina após"],
-      [REGRA({ fimAno: 2027, fimMes: 1, ocorrencias: 3 }), "Termina após"],
+      [REGRA({ ocorrencias: null }), "Término: de 2 a 120"],
+      [REGRA({ ocorrencias: 121 }), "Término: de 2 a 120"],
+      [REGRA({ ocorrencias: null, fimAno: 2027, fimMes: 1 }), "Término: de 2 a 120"],
+      [REGRA({ fimAno: 2027, fimMes: 1, ocorrencias: 3 }), "Término: de 2 a 120"],
     ] as const) {
       const r = await chamar(R.regras, "POST", {}, corpo);
       expect([r.status, String(r.json.erro)], JSON.stringify(corpo)).toEqual([400, expect.stringContaining(pedaco) as unknown as string]);
@@ -377,7 +377,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
     expect(regra.contasGeradas).toBe(13); // nov/2026 até nov/2027, o horizonte rolante
     const dez = await prisma.contaPagar.findFirst({ where: { recorrenciaId: regra.id, refMes: 12, refAno: 2026 } });
     const semTermino = await chamar(R.conta, "PUT", { id: dez.id }, { valorTotal: 2600, escopo: "ESTA_E_PROXIMAS" });
-    expect([semTermino.status, semTermino.json.erro]).toEqual([400, "Termina após: de 1 a 120 ocorrências."]);
+    expect([semTermino.status, semTermino.json.erro]).toEqual([400, "Término: de 2 a 120 ocorrências."]);
     expect(Number((await prisma.contaPagar.findUnique({ where: { id: dez.id } })).valorTotal)).toBe(2500);
     // com o término (3, contando dezembro): dez, jan, fev ficam; o resto em aberto sai do caminho
     expect((await chamar(R.conta, "PUT", { id: dez.id }, { valorTotal: 2600, escopo: "ESTA_E_PROXIMAS", ocorrencias: 3 })).status).toBe(200);

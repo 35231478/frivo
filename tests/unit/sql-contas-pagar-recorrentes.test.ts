@@ -184,7 +184,7 @@ describe.skipIf(!URL)("SQL de produção: contas a pagar recorrentes (PostgreSQL
     // a tabela da regra nasce inteira neste SQL: tem de bater coluna por coluna, menos as que um SQL POSTERIOR
     // acrescenta (cada um com o seu teste): conta_bancaria_id (2027-05-16_contas_pagar_conta_bancaria.sql), rateio e
     // codigo_referencia (2027-05-22_repeticao_contas_pagar.sql)
-    const POSTERIORES = /^(conta_bancaria_id|rateio|codigo_referencia) /;
+    const POSTERIORES = /^(conta_bancaria_id|rateio|codigo_referencia|frequencia|passo|primeiro_vencimento) /;
     const doPrismaNaRegra = colunas(PRISMA, R).replaceAll(`${PRISMA}.`, "").split("\n").filter((l) => !POSTERIORES.test(l)).join("\n");
     expect(colunas(SCHEMA, R), "a regra").toBe(doPrismaNaRegra);
 

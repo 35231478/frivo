@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { ContaPagarForm } from "@/components/financeiro/conta-pagar-form";
 import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
 import { lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
-import { regraSemFim } from "@/lib/financeiro/recorrencia";
+import { regraSemFim } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 export const metadata: Metadata = { title: "Editar conta a pagar" };
