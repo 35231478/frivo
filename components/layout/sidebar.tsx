@@ -156,7 +156,7 @@ const FINANCEIRO: Secao[] = [
     titulo: "fin-lista",
     entries: [
       { href: "/financeiro", icone: Wallet, label: "Painel financeiro", modulo: "financeiro" },
-      { href: "/financeiro/contas-bancarias", icone: Landmark, label: "Contas bancárias", modulo: "financeiro" },
+      { href: "/financeiro/contas-financeiras", icone: Landmark, label: "Contas financeiras", modulo: "financeiro" },
       // As telas do fluxo (Partes 2, 4 e 5) pedem o Fluxo de caixa: o item segue a mesma ação da página
       { href: "/financeiro/competencia", icone: CalendarRange, label: "Visão de competência", modulo: "financeiro", acao: "fluxoCaixa" },
       { href: "/financeiro/contas-pagar", icone: Upload, label: "Contas a pagar", modulo: "financeiro" },

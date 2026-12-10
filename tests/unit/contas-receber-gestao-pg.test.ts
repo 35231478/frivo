@@ -346,7 +346,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
     expect(await prisma.contaBancaria.findFirst({ where: { nome: "Bradesco movimento" } })).toMatchObject({ empresaId: "e1", ativo: true, banco: "Bradesco (237)" });
     const dup = await criar({ nome: "inter pj" });
     expect(dup.status).toBe(409);
-    expect(dup.json.erro).toBe("Já existe a conta bancária “Inter PJ”.");
+    expect(dup.json.erro).toBe("Já existe a conta “Inter PJ”.");
   });
 
   it("RBAC: sem Financeiro › Contas a receber, nenhuma ação passa (403)", async () => {
