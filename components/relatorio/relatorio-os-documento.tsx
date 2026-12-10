@@ -133,9 +133,9 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
                   <span className="text-xs font-semibold text-ink-muted" data-situacao-atividade>{a.situacao}</span>
                 </div>
                 {a.observacao && <p className="mt-1 text-xs text-ink-muted whitespace-pre-wrap">{a.observacao}</p>}
-                {/* Os cinco quadros do Field; os horários seguem a seção "Horários e duração" e o colaborador, a "Equipe" */}
+                {/* Os quadros do Field: data e horários numa linha (escondem com "Horários e duração"); o colaborador na linha de baixo, inteiro (some com "Equipe") */}
                 {(ve("tempos") || ve("equipe")) && (
-                  <dl className="mt-2 grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs" data-quadros-atendimento>
+                  <dl className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs" data-quadros-atendimento>
                     {ve("tempos") && (
                       <>
                         <Dado rotulo="Data" valor={a.data ? formatarData(a.data) : "—"} />
@@ -144,7 +144,7 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
                         <Dado rotulo={a.real ? "Duração" : "Duração (prevista)"} valor={duracao(a.duracaoMin)} />
                       </>
                     )}
-                    {ve("equipe") && <Dado rotulo="Colaborador" valor={a.colaborador ?? "—"} />}
+                    {ve("equipe") && <Dado rotulo="Colaborador" valor={a.colaborador ?? "—"} largo />}
                   </dl>
                 )}
                 {ve("equipe") && a.veiculo && <p className="mt-1 text-xs text-ink-muted inline-flex items-center gap-1"><Truck className="w-3.5 h-3.5" /> {a.veiculo}</p>}
@@ -303,9 +303,9 @@ function Titulo({ children, icone }: { children: React.ReactNode; icone?: React.
   return <h2 className="text-[11px] uppercase tracking-wider font-semibold text-ink-muted mb-1.5 flex items-center gap-1" style={PRESO_AO_SEGUINTE}>{icone}{children}</h2>;
 }
 
-function Dado({ rotulo, valor, destaque }: { rotulo: string; valor: string; destaque?: "ok" | "erro" }) {
+function Dado({ rotulo, valor, destaque, largo }: { rotulo: string; valor: string; destaque?: "ok" | "erro"; largo?: boolean }) {
   return (
-    <div className="rounded-md bg-surface-alt px-2.5 py-1.5">
+    <div className={cn("rounded-md bg-surface-alt px-2.5 py-1.5", largo && "col-span-full")}>
       <dt className="text-[10px] uppercase tracking-wider text-ink-muted">{rotulo}</dt>
       <dd className={cn("font-semibold", destaque === "ok" ? "text-success-700" : destaque === "erro" ? "text-atrasado" : "text-ink")}>{valor}</dd>
     </div>
