@@ -1,5 +1,6 @@
 -- Fotos e arquivos dentro do banco: quanto pesam e de onde vem o tráfego. SÓ LEITURA (nenhum comando muda dado).
--- Rodar no banco de produção (Neon), no editor SQL, uma consulta por vez. Devolver o resultado das 5.
+-- Rodar no banco de produção (Neon), no editor SQL, uma consulta por vez. Devolver o resultado de todas.
+-- As 6 e 7 (no fim) medem o que ainda falta da parte (b): é por elas que se escolhe a ordem do que sobra.
 
 -- 1. As 20 tabelas mais pesadas (dados + índices + TOAST, onde o base64 mora)
 SELECT c.relname AS tabela,
@@ -31,13 +32,17 @@ SELECT 'os_comentarios_fotos (miniatura)', count(*), count(*) FILTER (WHERE mini
        pg_size_pretty(sum(octet_length(miniatura))), pg_size_pretty(avg(octet_length(miniatura)) FILTER (WHERE miniatura LIKE 'data:%')::bigint)
 FROM os_comentarios_fotos
 UNION ALL
-SELECT 'servicos_adicionais_fotos', count(*), count(*) FILTER (WHERE url LIKE 'data:%'), 0,
+SELECT 'servicos_adicionais_fotos', count(*), count(*) FILTER (WHERE url LIKE 'data:%'), count(*) FILTER (WHERE chave_arquivo IS NOT NULL),
        pg_size_pretty(sum(octet_length(url))), pg_size_pretty(avg(octet_length(url)) FILTER (WHERE url LIKE 'data:%')::bigint)
 FROM servicos_adicionais_fotos
 UNION ALL
-SELECT 'despesas_campo_fotos', count(*), count(*) FILTER (WHERE conteudo LIKE 'data:%'), 0,
+SELECT 'despesas_campo_fotos', count(*), count(*) FILTER (WHERE conteudo LIKE 'data:%'), count(*) FILTER (WHERE chave_arquivo IS NOT NULL),
        pg_size_pretty(sum(octet_length(conteudo))), pg_size_pretty(avg(octet_length(conteudo)) FILTER (WHERE conteudo LIKE 'data:%')::bigint)
 FROM despesas_campo_fotos
+UNION ALL
+SELECT 'orcamento_anexos', count(*), count(*) FILTER (WHERE conteudo LIKE 'data:%'), count(*) FILTER (WHERE chave_arquivo IS NOT NULL),
+       pg_size_pretty(sum(octet_length(conteudo))), pg_size_pretty(avg(octet_length(conteudo)) FILTER (WHERE conteudo LIKE 'data:%')::bigint)
+FROM orcamento_anexos
 UNION ALL
 SELECT 'checklist_item_preenchidos (foto)', count(*), count(*) FILTER (WHERE foto LIKE 'data:%'), 0,
        pg_size_pretty(sum(octet_length(foto))), pg_size_pretty(avg(octet_length(foto)) FILTER (WHERE foto LIKE 'data:%')::bigint)
@@ -72,3 +77,63 @@ FROM pg_stat_statements
 WHERE query ILIKE ANY (ARRAY['%fotos_atendimento%', '%os_anexos%', '%os_comentarios_fotos%', '%servicos_adicionais_fotos%', '%despesas_campo_fotos%'])
 ORDER BY rows DESC
 LIMIT 25;
+
+-- 6. O que AINDA nasce no banco (parte b, o que falta): quantas linhas têm arquivo e quanto pesam, por tabela.
+--    Ordena a próxima leva: a tabela mais pesada (e que mais cresce, na 7) vai primeiro para o armazenamento.
+SELECT 'atividade_respostas (formulário da atividade)' AS tabela, count(*) FILTER (WHERE "arquivoUrl" LIKE 'data:%') AS com_arquivo,
+       pg_size_pretty(coalesce(sum(octet_length("arquivoUrl")) FILTER (WHERE "arquivoUrl" LIKE 'data:%'), 0)) AS peso,
+       pg_size_pretty(coalesce(avg(octet_length("arquivoUrl")) FILTER (WHERE "arquivoUrl" LIKE 'data:%'), 0)::bigint) AS media
+FROM atividade_respostas
+UNION ALL
+SELECT 'respostas_formulario_equipamento', count(*) FILTER (WHERE "arquivoUrl" LIKE 'data:%'),
+       pg_size_pretty(coalesce(sum(octet_length("arquivoUrl")) FILTER (WHERE "arquivoUrl" LIKE 'data:%'), 0)),
+       pg_size_pretty(coalesce(avg(octet_length("arquivoUrl")) FILTER (WHERE "arquivoUrl" LIKE 'data:%'), 0)::bigint)
+FROM respostas_formulario_equipamento
+UNION ALL
+SELECT 'anexos_clientes', count(*) FILTER (WHERE conteudo LIKE 'data:%'),
+       pg_size_pretty(coalesce(sum(octet_length(conteudo)) FILTER (WHERE conteudo LIKE 'data:%'), 0)),
+       pg_size_pretty(coalesce(avg(octet_length(conteudo)) FILTER (WHERE conteudo LIKE 'data:%'), 0)::bigint)
+FROM anexos_clientes
+UNION ALL
+SELECT 'anexos_contrato', count(*) FILTER (WHERE conteudo LIKE 'data:%'),
+       pg_size_pretty(coalesce(sum(octet_length(conteudo)) FILTER (WHERE conteudo LIKE 'data:%'), 0)),
+       pg_size_pretty(coalesce(avg(octet_length(conteudo)) FILTER (WHERE conteudo LIKE 'data:%'), 0)::bigint)
+FROM anexos_contrato
+UNION ALL
+SELECT 'pedidos_cliente (anexo)', count(*) FILTER (WHERE anexo LIKE 'data:%'),
+       pg_size_pretty(coalesce(sum(octet_length(anexo)) FILTER (WHERE anexo LIKE 'data:%'), 0)),
+       pg_size_pretty(coalesce(avg(octet_length(anexo)) FILTER (WHERE anexo LIKE 'data:%'), 0)::bigint)
+FROM pedidos_cliente
+UNION ALL
+SELECT 'pmoc_ocorrencias (anexo)', count(*) FILTER (WHERE anexo LIKE 'data:%'),
+       pg_size_pretty(coalesce(sum(octet_length(anexo)) FILTER (WHERE anexo LIKE 'data:%'), 0)),
+       pg_size_pretty(coalesce(avg(octet_length(anexo)) FILTER (WHERE anexo LIKE 'data:%'), 0)::bigint)
+FROM pmoc_ocorrencias
+UNION ALL
+SELECT 'colaborador_documentos', count(*) FILTER (WHERE arquivo_url LIKE 'data:%'),
+       pg_size_pretty(coalesce(sum(octet_length(arquivo_url)) FILTER (WHERE arquivo_url LIKE 'data:%'), 0)),
+       pg_size_pretty(coalesce(avg(octet_length(arquivo_url)) FILTER (WHERE arquivo_url LIKE 'data:%'), 0)::bigint)
+FROM colaborador_documentos
+ORDER BY 1;
+
+-- 7. Quanto cresce: arquivos novos no banco nos últimos 30 dias (as tabelas que têm data de criação).
+--    O formulário da atividade não tem data: a 6 basta para ele.
+SELECT 'respostas_formulario_equipamento' AS tabela, count(*) AS novos_30_dias,
+       pg_size_pretty(coalesce(sum(octet_length("arquivoUrl")), 0)) AS peso_novo
+FROM respostas_formulario_equipamento WHERE "arquivoUrl" LIKE 'data:%' AND respondido_em >= now() - interval '30 days'
+UNION ALL
+SELECT 'anexos_clientes', count(*), pg_size_pretty(coalesce(sum(octet_length(conteudo)), 0))
+FROM anexos_clientes WHERE conteudo LIKE 'data:%' AND criado_em >= now() - interval '30 days'
+UNION ALL
+SELECT 'anexos_contrato', count(*), pg_size_pretty(coalesce(sum(octet_length(conteudo)), 0))
+FROM anexos_contrato WHERE conteudo LIKE 'data:%' AND criado_em >= now() - interval '30 days'
+UNION ALL
+SELECT 'pedidos_cliente (anexo)', count(*), pg_size_pretty(coalesce(sum(octet_length(anexo)), 0))
+FROM pedidos_cliente WHERE anexo LIKE 'data:%' AND criado_em >= now() - interval '30 days'
+UNION ALL
+SELECT 'pmoc_ocorrencias (anexo)', count(*), pg_size_pretty(coalesce(sum(octet_length(anexo)), 0))
+FROM pmoc_ocorrencias WHERE anexo LIKE 'data:%' AND criado_em >= now() - interval '30 days'
+UNION ALL
+SELECT 'colaborador_documentos', count(*), pg_size_pretty(coalesce(sum(octet_length(arquivo_url)), 0))
+FROM colaborador_documentos WHERE arquivo_url LIKE 'data:%' AND criado_em >= now() - interval '30 days'
+ORDER BY 1;
