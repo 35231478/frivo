@@ -153,7 +153,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
             className="inline-flex items-center gap-1 text-sm font-medium text-acento">
             Mais campos <ChevronDown className={cn("w-4 h-4 transition-transform", maisCampos && "rotate-180")} aria-hidden />
           </button>
-          <div className="grid gap-4 sm:grid-cols-2 pt-3" hidden={!maisCampos}>
+          <div className={cn("grid gap-4 sm:grid-cols-2 pt-3", !maisCampos && "hidden")} data-mais-campos-conteudo>
             <FormField label="Título" required>
               <Input value={f.titulo} onChange={(e) => mudar({ titulo: e.target.value })} aria-label="Título" />
             </FormField>
