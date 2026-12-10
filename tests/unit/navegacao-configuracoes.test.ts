@@ -64,7 +64,7 @@ describe("estrutura: 5 grupos com cartões; cada item tem id, tela e a rota anti
     // O App do colaborador saiu de Equipes e entrou aqui
     expect(sub("pessoas")).toEqual([["", false, ["Usuários", "Perfis de acesso", "Cargos", "App do colaborador", "Admissão digital", "Modelos de documento"]]]);
     expect(sub("operacao")).toEqual([
-      ["Ordens de serviço", false, ["Tipos de OS", "Preferências", "Formulários", "Motivos de pausa", "Etapas com prazo", "Ocorrências", "Impressão da OS", "Envio do relatório"]],
+      ["Ordens de serviço", false, ["Tipos de OS", "Preferências", "Formulários", "Motivos de pausa", "Etapas com prazo", "Ocorrências", "Impressão da OS", "Envio do relatório", "Retorno programado"]],
       ["Catálogo", false, ["Tipos de equipamento", "Serviços", "Produtos", "Categorias de produto", "Kits de material", "Tabelas de preços"]],
     ]);
     expect(sub("comercial")).toEqual([

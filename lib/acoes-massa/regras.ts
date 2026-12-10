@@ -191,6 +191,11 @@ export async function mudarStatusContrato(id: string, novo: StatusContrato, ctx:
   // parou/voltou recalcula (as mensalidades dali em diante param de gerar). Nunca derruba a troca de status.
   const { comissoesDoContratoNoStatus } = await import("@/lib/comissoes/contrato-server");
   await comissoesDoContratoNoStatus(ctx.empresaId, id, c.status, novo);
+  // Retorno programado: o cliente passou a ter contrato ativo, os retornos em aberto dele encerram (nunca derruba)
+  if (novo === "ATIVO") {
+    const { encerrarRetornosPorContrato } = await import("@/lib/retornos/servidor");
+    await encerrarRetornosPorContrato(ctx.empresaId, id);
+  }
   return ok(undefined, { historico });
 }
 
