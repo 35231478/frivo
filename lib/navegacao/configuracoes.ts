@@ -118,6 +118,9 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "impressao-os", href: "/configuracoes/impressao-os", icone: Printer, label: "Impressão da OS", dica: "Seções do relatório da OS e o que o cliente vê", termos: ["relatório", "PDF", "higienização", "fotos"] },
           // Leva 05/12 (R2): quando o relatório vai ao cliente (conferir antes ou automático) e o modelo da mensagem
           { id: "envio-relatorio", href: "/configuracoes", modulo: "configuracoes", icone: Send, label: "Envio do relatório", dica: "Quando o relatório vai ao cliente e o modelo da mensagem", termos: ["relatório", "automático", "conferir", "mensagem"] },
+          // Retorno programado (09/12): dias de aviso antes da próxima manutenção e o texto da mensagem ao cliente.
+          // A rota antiga é do módulo Retorno programado: desligado, o cartão some
+          { id: "retornos", href: "/configuracoes/retornos", modulo: "configuracoes", icone: CalendarClock, label: "Retorno programado", dica: "Quando a próxima manutenção avisa em Pendências e a mensagem ao cliente", termos: ["próxima manutenção", "retorno", "aviso", "preventiva", "mensagem"] },
         ],
       },
       {

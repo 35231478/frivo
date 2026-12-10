@@ -108,6 +108,9 @@ export async function POST(_req: NextRequest, { params }: Params) {
   // COM-1.2: a proposta virou contrato ATIVO — o contrato está fechado: gera a comissão do vendedor
   const { comissoesDoContratoNoStatus } = await import("@/lib/comissoes/contrato-server");
   await comissoesDoContratoNoStatus(empresaId, contrato.id, null, contrato.status);
+  // Retorno programado: o cliente ganhou contrato ativo, os retornos em aberto dele encerram (nunca derruba)
+  const { encerrarRetornosPorContrato } = await import("@/lib/retornos/servidor");
+  await encerrarRetornosPorContrato(empresaId, contrato.id);
 
   return NextResponse.json({ contratoId: contrato.id, numero: contrato.numero, jaExistia: false }, { status: 201 });
 }

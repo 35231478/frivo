@@ -174,6 +174,13 @@ const OPCIONAIS: ModuloCatalogo[] = [
     rotas: ["/projetos", "/api/projetos"], permissoes: [["projetos"]],
   },
   {
+    id: "retornos", nome: "Retorno programado", icone: "CalendarDays", categoria: "operacao", gateAtivo: true,
+    descricao: "A próxima manutenção do cliente sem contrato: aviso em Pendências para confirmar com o cliente.",
+    aoDesligar: "Os retornos combinados ficam guardados e voltam ao religar; o campo, o aviso e a lista somem.",
+    rotas: ["/retornos", "/api/retornos", "/configuracoes/retornos", "/api/configuracoes/retornos"],
+    permissoes: [["retornos"]],
+  },
+  {
     id: "orcamentos", nome: "Orçamentos e leads", icone: "Calculator", categoria: "comercial", gateAtivo: true,
     descricao: "Proposta ao cliente, leads do site e a calculadora pública.",
     aoDesligar: "As propostas já enviadas continuam abrindo pelo link, e o lead do site continua chegando e fica guardado.",
