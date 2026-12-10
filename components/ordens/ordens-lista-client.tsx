@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { CampoBusca, Paginacao, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
+import { ROTA_LISTA_OS } from "@/lib/os/painel";
 import Link from "next/link";
 import { OsInativarBotao } from "@/components/os/os-inativar";
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
@@ -173,7 +174,10 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
     startTransition(() => router.replace(`${pathname}?${novo.toString()}`, { scroll: false }));
   }
   // Filtros lembrados (por usuário e empresa, no dia) e os itens por página preferidos: o hook único das listas
-  useFiltrosLembrados("ordens");
+  // Por baixo do painel da OS (Field, parte 1b) o endereço é o da OS: a lista fica parada (não lembra, não restaura e
+  // os atalhos de teclado não mexem no endereço)
+  const daLista = pathname === ROTA_LISTA_OS;
+  useFiltrosLembrados("ordens", true, [], !daLista);
   const sugerir = useMemo(() => sugerirPorUrl("/api/listas/sugestoes?lista=ordens"), []);
 
   // Busca ao vivo (debounce), sem Enter
@@ -184,6 +188,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   }, [buscaLocal]);
   // Atalhos de teclado: ← período anterior · → período seguinte · T volta para hoje
   useEffect(() => {
+    if (!daLista) return;
     function aoTeclar(e: KeyboardEvent) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const alvo = document.activeElement as HTMLElement | null;
@@ -198,7 +203,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
     window.addEventListener("keydown", aoTeclar);
     return () => window.removeEventListener("keydown", aoTeclar);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [periodo, semAgenda]);
+  }, [periodo, semAgenda, daLista]);
 
   function toggleLista(param: string, valor: string) {
     const atual = get(param).split(",").filter(Boolean);
