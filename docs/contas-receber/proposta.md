@@ -324,6 +324,13 @@ própria conta, senão a padrão da empresa), inclusive ao recuperar uma perda. 
 conta de cada uma, e a que não tem fica de fora, com o motivo. Os recebimentos antigos sem conta ficam como estão,
 e a baixa automática do boleto continua com a conta que o banco informa.
 
+| Tela | Antes | Depois |
+|---|---|---|
+| Informar recebimento | ![](prints/antes-baixa-receber-1366.png) | ![](prints/depois-baixa-receber-1366.png) |
+| Dar como recebido (lote) | ![](prints/antes-lote-receber-1366.png) | ![](prints/depois-lote-receber-1366.png) |
+| Informar recebimento (390) | <img width="240" src="prints/antes-baixa-receber-390.png"> | <img width="240" src="prints/depois-baixa-receber-390.png"> |
+| Dar como recebido (390) | <img width="240" src="prints/antes-lote-receber-390.png"> | <img width="240" src="prints/depois-lote-receber-390.png"> |
+
 ## Parte 2. Lista
 
 A lista segue a do Conta Azul na barra, nos cards, nas colunas e em Mais filtros:
