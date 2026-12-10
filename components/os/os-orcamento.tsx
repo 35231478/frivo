@@ -63,7 +63,14 @@ const ALVO_LINHA = "este item da OS";
  * preço aplicado NESTA OS; o catálogo nunca muda). Registro fechado (OS assinada pelo cliente, faturada ou com
  * nota) trava as linhas: cadeado com o motivo no ⓘ, e nada entra nem sai. O servidor confere de novo.
  */
-export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao = null, verCusto = false, regraMateriais = null, modoMateriaisCampo = null, podeFaturarMateriais = false, materiaisAFaturar = 0 }: {
+export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao = null, verCusto = false, regraMateriais = null, modoMateriaisCampo = null, podeFaturarMateriais = false, materiaisAFaturar = 0, soTipo = null, onMudou }: {
+  /**
+   * OS igual ao Field (parte 4): a aba Serviços e a aba Produtos mostram só o seu tipo, com o cabeçalho do Field
+   * ("Serviços (n)" e o botão de adicionar), a lista vazia com o zero e o total no rodapé. Sem ele, a lista de antes.
+   */
+  soTipo?: Tipo | null;
+  /** Gravou algo: a tela recarrega os dados (a outra aba abre com os itens novos, como a peça que veio do serviço) */
+  onMudou?: () => void;
   /** "Cobrança à parte": materiais conferidos ainda não faturados */
   materiaisAFaturar?: number;
   /** PJ4.2 (item 17): a opção do contrato da OS para o material de campo (null = sem contrato ou "como antes") */
@@ -123,6 +130,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
         if (d?.precoTabela && res.status === 400) setEdicao((a) => (a ? { ...a, pedeMotivo: true } : a));
         return null;
       }
+      onMudou?.();
       return d;
     } catch { setErro("Erro de conexão. Tente novamente."); return null; } finally { setSalvando(false); }
   }
@@ -235,26 +243,51 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
   const v = edicao ? valorDaLinha(edicao, regraMateriais) : null;
   const totalEdicao = v ? (edicao!.materiais?.length ? v.valorTotal : (edicao!.quantidade || 0) * (edicao!.valorUnitario || 0)) : 0;
 
+  // A aba do Field (Serviços ou Produtos): só os itens do tipo, com o total deles
+  const visiveis = soTipo ? itens.filter((i) => (i.tipo ?? "SERVICO") === soTipo) : itens;
+  const totalDoTipo = soTipo === "SERVICO" ? totalServicos : totalProdutos;
+  const servico = soTipo === "SERVICO";
+  const podeAdicionar = !fechada && podeEditar && !modo && !edicao;
+  const linhaLivre = () => setEdicao({ tipo: "SERVICO", servicoId: null, produtoId: null, descricao: "", quantidade: 1, valorUnitario: 0, valorManual: false });
+
   return (
-    <div className="space-y-4" data-itens-os>
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-page rounded-lg p-3 text-sm">
+    <div className="space-y-4" data-itens-os data-so-tipo={soTipo ?? undefined}>
+      {soTipo && (
+        <div className="flex flex-wrap items-center justify-between gap-2" data-cabecalho-itens>
+          <h3 className="text-base font-semibold text-ink" data-titulo-itens>{servico ? "Serviços" : "Produtos"} ({visiveis.length})</h3>
+          {podeAdicionar && (
+            <Button type="button" size="sm" onClick={() => setModo(servico ? "servico" : "produto")} data-acao={servico ? "adicionar-servico" : "adicionar-produto"}>
+              {servico ? "Adicionar serviço" : "Adicionar produto"} <Plus className="w-4 h-4" />
+            </Button>
+          )}
+        </div>
+      )}
+      {!soTipo && <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-page rounded-lg p-3 text-sm">
         <div><span className="text-ink-muted">Total:</span> <span className="font-bold text-ink" data-total-os>{formatarMoeda(total)}</span>
           {totalProdutos > 0 && <span className="text-ink-muted"> · serviços <span data-total-servicos>{formatarMoeda(totalServicos)}</span> · peças/produtos <span data-total-produtos>{formatarMoeda(totalProdutos)}</span></span>}
         </div>
         <div><span className="text-ink-muted">Executado:</span> <span className="font-bold text-ok-texto">{formatarMoeda(totalExecutado)}</span></div>
-      </div>
+      </div>}
 
-      <MaterialCampoConferir osId={osId} itens={aConferir} podeConferir={podeConferir} onConferido={conferido} />
-      <MateriaisDoContrato osId={osId} modo={modoMateriaisCampo} aConferir={aConferir.length} aFaturar={materiaisAFaturar} podeFaturar={podeFaturarMateriais} />
+      {/* O material de campo é produto: na aba Serviços não aparece */}
+      {!servico && <MaterialCampoConferir osId={osId} itens={aConferir} podeConferir={podeConferir} onConferido={conferido} />}
+      {!servico && <MateriaisDoContrato osId={osId} modo={modoMateriaisCampo} aConferir={aConferir.length} aFaturar={materiaisAFaturar} podeFaturar={podeFaturarMateriais} />}
 
       {erro && <p className="text-sm text-atrasado bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-orcamento>{erro}</p>}
 
-      {itens.length === 0 && !edicao && !modo && (
+      {!soTipo && itens.length === 0 && !edicao && !modo && (
         <p className="text-sm text-ink-muted text-center py-6">Nenhum item na OS.</p>
       )}
+      {soTipo && visiveis.length === 0 && !edicao && !modo && (
+        <div className="flex flex-col items-center text-center gap-2 py-8" data-itens-vazio>
+          <span className="w-12 h-12 rounded-full bg-surface-page border border-surface-border flex items-center justify-center text-lg font-semibold text-ink-muted">0</span>
+          <p className="text-sm font-medium text-ink">{servico ? "Nenhum serviço adicionado." : "Nenhum produto adicionado."}</p>
+          <p className="text-xs text-ink-muted">{servico ? "Os serviços feitos nesta OS aparecem aqui." : "As peças e os produtos usados nesta OS aparecem aqui."}</p>
+        </div>
+      )}
 
-      <div className="divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden">
-        {itens.map((i) => {
+      <div className={cn("divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden", soTipo && visiveis.length === 0 && "hidden")}>
+        {visiveis.map((i) => {
           const derivada = !!i.materialId;
           const doOrcamento = !!i.orcamentoServicoId;
           // Por que esta linha não se edita (registro fechado ou motivo da própria linha) — null = edita
@@ -335,7 +368,19 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
           <Lock className="w-4 h-4 shrink-0" aria-hidden /> {fechada}
         </p>
       )}
-      {!fechada && podeEditar && !modo && !edicao && (
+      {/* O rodapé do Field: o total do tipo (e o executado, que o Frivo acompanha) */}
+      {soTipo && visiveis.length > 0 && (
+        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm border-t border-surface-linha pt-3" data-rodape-itens>
+          <span className="text-ink-muted">Executado: <span className="font-medium text-ok-texto">{formatarMoeda(visiveis.filter((i) => i.executado).reduce((a, i) => a + num(i.valorTotal), 0))}</span></span>
+          <span className="text-ink-muted">{servico ? "Valor total dos serviços:" : "Valor total dos produtos:"} <span className="font-bold text-ink" data-total-tipo>{formatarMoeda(totalDoTipo)}</span></span>
+        </div>
+      )}
+      {soTipo && podeAdicionar && servico && (
+        <div className="flex justify-end">
+          <Button type="button" variant="ghost" size="sm" onClick={linhaLivre} data-acao="novo-livre"><Plus className="w-4 h-4" /> Linha livre</Button>
+        </div>
+      )}
+      {!soTipo && podeAdicionar && (
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" onClick={() => setModo("servico")} className="flex-1 justify-center border-dashed" data-acao="novo-servico"><Wrench className="w-4 h-4" /> Serviço do catálogo</Button>
           <Button type="button" variant="secondary" onClick={() => setModo("produto")} className="flex-1 justify-center border-dashed" data-acao="novo-produto"><Package className="w-4 h-4" /> Produto do catálogo</Button>

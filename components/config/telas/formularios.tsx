@@ -22,7 +22,8 @@ import { PLANILHA } from "@/lib/planilha";
 import { formatarData } from "@/lib/utils";
 import { ConstrutorPerguntas, comChave, type PerguntaTela } from "@/components/config/formularios/construtor";
 import { MODELOS_FORMULARIO, type ModeloFormulario } from "@/lib/formularios/modelos";
-import { duplicarPergunta, problemaDaPergunta } from "@/lib/formularios/perguntas";
+import { duplicarPergunta, opcoesDaEscolha, problemaDaPergunta } from "@/lib/formularios/perguntas";
+import { pontosParaGravar } from "@/lib/os/ficha/formularios-field";
 import {
   Plus, Pencil, Check, Copy, FilePlus2,
   ListChecks, Link2, History, Loader2, ExternalLink, Boxes, Wrench, AlertTriangle,
@@ -37,7 +38,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, largura: 116, alinhar: "direita" },
 ];
 
-interface Campo { id?: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes?: unknown }
+interface Campo { id?: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes?: unknown; pontos?: unknown }
 interface Formulario { id: string; nome: string; descricao?: string; tipoOsId?: string | null; campos: Campo[]; tipoOs?: { id: string; nome: string; cor: string } | null }
 interface TipoOs { id: string; nome: string; cor: string; descricao?: string | null; ativo?: boolean }
 
@@ -63,6 +64,11 @@ function useErroCarga() {
 const opcoesParaGravar = (c: Campo) => (c.tipo === "MULTIPLA_ESCOLHA" && Array.isArray(c.opcoes)
   ? (c.opcoes as unknown[]).map((o) => String(o).trim()).filter(Boolean)
   : c.opcoes);
+
+/** Os pontos de cada opção (OS igual ao Field, parte 3): só na escolha que tem pontos; sem eles não vão (ficam como estão) */
+const pontosDaPergunta = (c: Campo) => (c.tipo === "MULTIPLA_ESCOLHA" && c.pontos != null
+  ? pontosParaGravar(opcoesDaEscolha(opcoesParaGravar(c)), (c.pontos ?? null) as Record<string, number> | null)
+  : undefined);
 
 /**
  * Configurações › Formulários: os modelos de formulário (checklist) das atividades da OS, no padrão de
@@ -147,7 +153,7 @@ export function TelaFormularios() {
       ...form,
       tipoOsId: form.tipoOsId || null,
       // id dos campos existentes: o servidor atualiza no lugar (removido vira inativo, não é apagado)
-      campos: camposValidos.map((c, i) => ({ id: c.id, label: c.label, tipo: c.tipo, obrigatorio: c.obrigatorio, ordem: i + 1, opcoes: opcoesParaGravar(c) })),
+      campos: camposValidos.map((c, i) => ({ id: c.id, label: c.label, tipo: c.tipo, obrigatorio: c.obrigatorio, ordem: i + 1, opcoes: opcoesParaGravar(c), pontos: pontosDaPergunta(c) })),
     };
 
     try {

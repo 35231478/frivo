@@ -127,7 +127,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
         </div>
       )}
 
-      <ProdutosForaSeparacao produtos={dados.produtosFora ?? []} linkOs={podeVerOs ? `/ordens/${os.id}?aba=comercial` : null} />
+      <ProdutosForaSeparacao produtos={dados.produtosFora ?? []} linkOs={podeVerOs ? `/ordens/${os.id}?aba=produtos` : null} />
 
       {materiais.length === 0 ? (
         <div className="card py-12 text-center" data-lista-vazia>

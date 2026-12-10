@@ -2,7 +2,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
@@ -15,7 +15,8 @@ import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, ChevronDown, Download, FileText, Layers, Plus, Repeat, ShoppingCart, X } from "lucide-react";
+import { AlertTriangle, Barcode, ChevronDown, Download, FileText, Layers, Plus, Printer, Repeat, ShoppingCart, Upload, X } from "lucide-react";
+import { TITULO_RELACAO_PAGAR, textoDoFiltroPagar } from "@/lib/financeiro/relacao-pagar";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
@@ -71,6 +72,11 @@ export interface ContaPagarView {
 interface Opcao { id: string; nome: string; ativo: boolean }
 
 type CardKey = "VENCIDO" | "VENCE_HOJE" | "A_VENCER" | "PAGO" | "TOTAL";
+const BOTAO_TOPO = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
+const URL_RELACAO_PAGAR = "/api/contas-pagar/relatorios/relacao";
+/** Importar ▾ › Nota de compra (XML): a importação de notas do Estoque, voltando para Contas a pagar */
+const URL_IMPORTAR_NF = "/estoque/notas?de=contas-pagar";
+
 /** Cards do período (lib/listas/filtros: CARDS_PERIODO_PAGAR): quantidade + R$ */
 export type ResumoPagar = Record<CardKey, { v: number; q: number }>;
 
@@ -151,6 +157,21 @@ function ContasPagarCorpo({
   function exportar() {
     window.location.href = `/api/contas-pagar/exportar${window.location.search}`;
   }
+  // P8 (Parte 4): Relatórios ▾ › Relação de contas a pagar, o PDF do filtro da tela (a mesma query; a página não entra:
+  // o relatório é o filtro inteiro)
+  const params = useSearchParams();
+  const hrefRelacao = useMemo(() => {
+    const q = new URLSearchParams(params?.toString() ?? "");
+    for (const k of ["pagina", "por"]) q.delete(k);
+    const qs = q.toString();
+    return `${URL_RELACAO_PAGAR}${qs ? `?${qs}` : ""}`;
+  }, [params]);
+  // Imprimir: a lista como está na tela (o CSS de impressão esconde o resto: menu, barra de filtros, seleção, ações)
+  const imprimir = () => window.print();
+  // O filtro em texto, para o papel (os nomes do cadastro, não os ids): o mesmo texto do cabeçalho do PDF
+  const filtroEmTexto = useMemo(() => textoDoFiltroPagar(filtros as unknown as Record<string, string>, periodo.rotulo, {
+    fornecedores, categorias, centros, contas: contasBancarias,
+  }), [filtros, periodo.rotulo, fornecedores, categorias, centros, contasBancarias]);
 
   // Ordem das colunas (servidor): clicar de novo inverte; o padrão (vencimento, do mais antigo) não vai na URL
   const ordemAtiva = filtros.ordem || "vencimento";
@@ -269,34 +290,47 @@ function ContasPagarCorpo({
     </div>
   );
 
-  const botaoNf = podeImportarNf && (
-    <Link href="/estoque/notas?de=contas-pagar" data-lancar-nf className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors">
-      <FileText className="w-4 h-4" /> Lançar a partir de NF
-    </Link>
-  );
-
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" data-lista-pagar>
+      {/* Impressão (P8): folha deitada, as colunas da tela cabem; janela aberta (gaveta, modal) não vai ao papel */}
+      <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
       <div className="flex items-center justify-between gap-3">
         <h1 className="page-title min-w-0 sm:truncate">Contas a pagar</h1>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 print:hidden" data-topo-botoes>
           {/* Criar conta mexe em dinheiro: só quem tem Financeiro › fluxo de caixa (a tela /nova barra igual) */}
           {podeLote && (
             <Link href="/financeiro/contas-pagar/nova" data-nova-conta className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow">
               <Plus className="w-4 h-4" /> Nova despesa
             </Link>
           )}
+          {/* Os botões do topo na ordem do Conta Azul: Relatórios ▾, Importar ▾, Exportar, Imprimir */}
           <div className="hidden md:flex items-center gap-2" data-botoes-topo>
-            <button type="button" onClick={exportar} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors" data-exportar-pagar><Download className="w-4 h-4" /> Exportar</button>
-            {botaoNf}
+            <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
+              gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
+              {(f) => (
+                // O link baixa o PDF (a página fica); o clique fecha o menu
+                <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO_PAGAR}</ItemMenu></div>
+              )}
+            </MenuAcoes>
+            {/* Importar: a nota de compra (o "Lançar a partir de NF" de antes), com a permissão de Estoque */}
+            {podeImportarNf && (
+              <MenuAcoes rotulo="Importar" largura="min-w-56" dadosGatilho={{ "data-importar": "" }} classeGatilho={BOTAO_TOPO}
+                gatilho={<><Upload className="w-4 h-4" /> Importar <ChevronDown className="w-3.5 h-3.5" /></>}>
+                {() => <ItemMenu id="lancar-nf" icone={FileText} href={URL_IMPORTAR_NF}>Nota de compra (XML)</ItemMenu>}
+              </MenuAcoes>
+            )}
+            <button type="button" onClick={exportar} className={BOTAO_TOPO} data-exportar-pagar><Download className="w-4 h-4" /> Exportar</button>
+            <button type="button" onClick={imprimir} className={BOTAO_TOPO} data-imprimir><Printer className="w-4 h-4" /> Imprimir</button>
           </div>
           {/* Celular: os outros botões do topo num menu (a primeira conta cabe na primeira tela) */}
           <div className="md:hidden" data-menu-topo-celular>
-            <MenuAcoes rotulo="Mais opções" largura="min-w-56">
+            <MenuAcoes rotulo="Mais opções" largura="min-w-64">
               {(f) => (
                 <>
+                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO_PAGAR}</ItemMenu></div>
+                  {podeImportarNf && <ItemMenu id="lancar-nf" icone={Upload} href={URL_IMPORTAR_NF}>Importar nota de compra (XML)</ItemMenu>}
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
-                  {podeImportarNf && <ItemMenu id="lancar-nf" icone={FileText} href="/estoque/notas?de=contas-pagar">Lançar a partir de NF</ItemMenu>}
+                  <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>
                 </>
               )}
             </MenuAcoes>
@@ -304,7 +338,13 @@ function ContasPagarCorpo({
         </div>
       </div>
 
+      {/* No papel: o filtro em texto no lugar da barra (que é de mexer, não de ler) */}
+      <div className="hidden print:block text-xs text-ink-muted space-y-0.5" data-filtro-impressao>
+        <p>{filtroEmTexto.join(" · ")}</p>
+        {total > contas.length && <p>Contas {(pagina - 1) * porPagina + 1} a {(pagina - 1) * porPagina + contas.length} de {total} (a página da tela).</p>}
+      </div>
       {/* Barra enxuta: período (pelo vencimento) + busca + Conta + "Mais filtros" */}
+      <div className="print:hidden" data-barra-filtros-pagar>
       <BarraFiltros
         compacto
         periodo={<BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de vencimento." />}
@@ -313,12 +353,13 @@ function ContasPagarCorpo({
         paramBusca="fornecedor" navegar={navegar}
         filtros={maisFiltros}
       />
+      </div>
       <FaixaResumo itens={faixa} ativo={card} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: card === k ? null : k })} />
 
       {/* Sem overflow-hidden: o menu "Ações em lote" abre para baixo, por cima das linhas */}
       <div className="card">
         <div data-tabela-pagar>
-          {comStatus.length === 0 ? <div className="hidden md:block"><Vazio /></div> : (
+          {comStatus.length === 0 ? <div className="hidden md:block print:block"><Vazio /></div> : (
             <TabelaPro
               tela={TELA_TABELA_PAGAR}
               preferenciaAntiga={{ tela: TELA_TABELA_PAGAR_ANTIGA, migrar: migrarPreferenciaPagar }}
@@ -400,8 +441,8 @@ function ContasPagarCorpo({
         </div>
 
         {/* Celular: a seleção em cima (só com alguma marcada) e um cartão por conta (toque abre o detalhe; ações no ⋮) */}
-        {n > 0 && <div className="md:hidden px-4 py-2 border-b border-surface-border">{barraSelecao(true)}</div>}
-        <ul className="md:hidden divide-y divide-surface-border" data-cartoes-pagar>
+        {n > 0 && <div className="md:hidden print:hidden px-4 py-2 border-b border-surface-border">{barraSelecao(true)}</div>}
+        <ul className="md:hidden print:hidden divide-y divide-surface-border" data-cartoes-pagar>
           {comStatus.length === 0 ? (
             <li><Vazio /></li>
           ) : comStatus.map(({ c, sv }) => (
@@ -429,16 +470,16 @@ function ContasPagarCorpo({
           ))}
         </ul>
 
-        {comStatus.length > 0 && <PainelTotais unidade={["conta", "contas"]} abertoInicial={false} lembrarComo="totais-pagar"
+        {comStatus.length > 0 && <div className="print:hidden"><PainelTotais unidade={["conta", "contas"]} abertoInicial={false} lembrarComo="totais-pagar"
           periodo={{
             rotulo: periodo.rotulo, subtitulo: periodo.tipo === "todos" ? "Todo o período" : periodo.rotulo,
             total: linhaTotal("TOTAL", resumo.TOTAL),
             linhas: CHAVES_PAGAR.filter((k) => k !== "TOTAL").map((k) => linhaTotal(k, resumo[k])),
           }}
           selecao={{ n: selecionados.size, naPagina: selecionadas.length, total: linhaTotal("TOTAL", totaisSelecao.TOTAL), linhas: CHAVES_PAGAR.filter((k) => k !== "TOTAL").map((k) => linhaTotal(k, totaisSelecao[k])) }}
-        />}
+        /></div>}
         <div className="px-3 py-2 border-t border-surface-border bg-surface-alt/40 rounded-b-card space-y-1.5">
-          <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="contas" />
+          <div className="print:hidden"><Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="contas" /></div>
           {comFiltro && comStatus.length > 0 && (
             <p className="text-[13px] text-ink-muted" data-total-filtrado>
               Total do filtro: <strong className="text-ink">{formatarMoeda(totalFiltrado)}</strong>

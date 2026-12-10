@@ -617,10 +617,11 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
 describe("atalho 'Lançar a partir de NF' e telas", () => {
   it("Contas a pagar tem o botão para a MESMA importação (só para quem pode importar); o voltar leva a Contas a pagar", async () => {
     const h = await listaContas();
-    expect(h).toMatch(/<a (?=[^>]*data-lancar-nf)(?=[^>]*href="\/estoque\/notas\?de=contas-pagar")/);
-    expect(texto(h)).toContain("Lançar a partir de NF");
+    // P8: o atalho virou Importar ▾ › Nota de compra (XML) (o item só aparece com o menu aberto: o teste de tela abre)
+    expect(h).toContain("data-importar");
+    expect(texto(h)).toContain("Importar");
     logar(so({ financeiro: { visualizar: true, fluxoCaixa: true }, estoque: { visualizar: true } }));
-    expect(await listaContas()).not.toContain("data-lancar-nf");
+    expect(await listaContas()).not.toContain("data-importar");
     logar();
     const imp = await listaNotas("contas-pagar");
     expect(imp).toContain("data-upload-xml");

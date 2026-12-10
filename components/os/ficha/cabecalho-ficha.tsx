@@ -3,8 +3,8 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
-  Ban, ChevronDown, ChevronLeft, FileBarChart, FileDown, FileText, Lock, MoreHorizontal,
-  Copy, PenLine, Pencil, Receipt, Send, Share2, SlidersHorizontal,
+  Archive, Ban, ChevronDown, ChevronLeft, ExternalLink, FileBarChart, FileDown, FileText, Lock, MoreHorizontal,
+  Copy, PenLine, Pencil, Printer, Receipt, Send, Share2, SlidersHorizontal,
   UserRound, X,
 } from "lucide-react";
 import { cn, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
@@ -28,6 +28,8 @@ import { BotaoFaturar } from "@/components/faturamento/botao-faturar";
 import { textoDoUltimoPedido, type ControleAceite } from "@/components/os/os-aceite";
 import { AvisoStatusManual, PainelAjusteStatus } from "@/components/os/ficha/status-manual";
 import { usePainelOs } from "@/components/os/ficha/painel-os";
+import { CompartilharOs } from "@/components/os/ficha/compartilhar-os";
+import { ArquivarAtividades } from "@/components/os/ficha/arquivar-atividades";
 
 /**
  * O TOPO DA OS na ficha do atendimento (docs/os-redesenho, parte 1): responde em 3 segundos em que pé está a OS
@@ -110,12 +112,21 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
   const [editando, setEditando] = useState(false);
   const [ajustando, setAjustando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
+  const [compartilhando, setCompartilhando] = useState(false);
+  const [arquivando, setArquivando] = useState(false);
 
-  // O "Mais": o que não é a ação do momento, sempre no mesmo lugar
+  // O "Mais opções", na ordem do Field (parte 6): Imprimir, Faturar, Arquivar atividades e Abrir relatório; depois de
+  // uma linha, o que é do Frivo: Gerar medição, Emitir NFS-e, Ajustar a situação à mão e Cancelar a OS
   const podeVerFatura = pode("financeiro", "visualizar") && temFinanceiro;
   const ultimaFatura = os.faturamento?.faturas?.length ? os.faturamento.faturas[os.faturamento.faturas.length - 1] : os.fatura ?? null;
   const saldoAFaturar = !os.contrato && os.faturamento && os.faturamento.saldo > 0 && os.faturamento.faturas.length > 0 && temFinanceiro && pode("financeiro", "medicoes") && os.status === "CONCLUIDA";
+  // Faturar (o "Exportar para o sistema financeiro" do Field): a OS avulsa concluída, sem fatura ainda, leva à Cobrança
+  const podeFaturar = !os.contrato && !os.nadaACobrar && temFinanceiro && pode("financeiro", "medicoes") && os.status === "CONCLUIDA"
+    && !os.fatura && !(os.faturamento?.faturas?.length);
+  const atividadesDaOs: { id: string; titulo: string; status: string; arquivadaEm?: string | null }[] = os.atividades ?? [];
   const itensMais = {
+    faturar: podeFaturar,
+    arquivar: podeEditar && !cancelada && atividadesDaOs.length > 0,
     ajustar: podeEditar && !cancelada,
     gerarMedicao: gerarMedicao.pode && acao?.tipo !== "gerar-medicao",
     nfse: nfse.pode,
@@ -123,9 +134,6 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
     fatura: !!(ultimaFatura && podeVerFatura),
     cancelar: !cancelada && pode("ordens", "excluir"),
   };
-  const temMais = Object.values(itensMais).some(Boolean);
-  // Compartilhar: a confirmação do cliente (o "Link de assinatura" do Field) e os relatórios da OS
-  const aceiteNoCompartilhar = !!pedidoAceite?.pedir;
   const atualizadoEm = os.atualizadoEm ? formatarDataHora(os.atualizadoEm) : null;
   // No painel por cima da lista (parte 1b), o X fecha: no celular no lugar da seta de voltar, no computador no canto
   const painel = usePainelOs();
@@ -161,49 +169,40 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
             </div>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0" data-acoes-topo>
-            <MenuAcoes rotulo="Compartilhar" largura="w-72" classeGatilho="btn-secondary inline-flex items-center gap-1.5 px-2.5 sm:px-4" dadosGatilho={{ "data-compartilhar-os": "" }}
-              gatilho={<><Share2 className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Compartilhar</span></>}>
-              {(fechar) => (
-                <>
-                  {aceiteNoCompartilhar && pedidoAceite && <AcoesDoAceite controle={pedidoAceite} fechar={fechar} />}
-                  {aceiteNoCompartilhar && <SeparadorMenu />}
-                  <ItemMenu icone={FileText} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "relatorios" }); }} dados={{ "data-compartilhar-relatorios": "" }}
-                    dica="versão do cliente e o link de cada atividade, na aba Anexos">
-                    Relatórios da OS
-                  </ItemMenu>
-                </>
-              )}
-            </MenuAcoes>
+            {/* Como no Field: a janela "Compartilhar OS" (Link da OS e Link de Assinatura) */}
+            <button type="button" onClick={() => setCompartilhando(true)} className="btn-secondary inline-flex items-center gap-1.5 px-2.5 sm:px-4" data-compartilhar-os aria-label="Compartilhar">
+              <Share2 className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Compartilhar</span>
+            </button>
             <a href={`/ordens/${os.id}/relatorio`} target="_blank" rel="noopener" className="btn-secondary inline-flex items-center gap-1.5 px-2.5 sm:px-4"
               data-exportar-pdf aria-label="Exportar em PDF" title="Abre o relatório da OS para salvar em PDF ou imprimir">
               <FileDown className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Exportar em PDF</span>
             </a>
-            {temMais && (
-              <MenuAcoes rotulo="Mais opções" largura="w-64" classeGatilho="btn-secondary inline-flex items-center gap-1.5 px-2.5 sm:px-4" dadosGatilho={{ "data-mais-acoes": "" }}
-                gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Mais opções</span></>}>
-                {(fechar) => (
+            <MenuAcoes rotulo="Mais opções" largura="w-64" classeGatilho="btn-secondary inline-flex items-center gap-1.5 px-2.5 sm:px-4" dadosGatilho={{ "data-mais-acoes": "" }}
+              gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Mais opções</span></>}>
+              {(fechar) => {
+                const frivo = itensMais.gerarMedicao || itensMais.nfse || itensMais.ajustar || itensMais.cancelar;
+                return (
                   <>
-                    {itensMais.saldo && <ItemMenu icone={FileText} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "financeiro" }); }} dados={{ "data-mais-faturar-saldo": "" }}>Faturar o saldo</ItemMenu>}
+                    <LinkMenu href={`/ordens/${os.id}/relatorio?imprimir=1`} icone={Printer} dados={{ "data-mais-imprimir": "" }}>Imprimir</LinkMenu>
+                    {itensMais.faturar && <ItemMenu icone={Receipt} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "financeiro" }); }} dados={{ "data-mais-faturar": "" }} dica="na aba Cobrança">Faturar</ItemMenu>}
+                    {itensMais.saldo && <ItemMenu icone={Receipt} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "financeiro" }); }} dados={{ "data-mais-faturar-saldo": "" }}>Faturar o saldo</ItemMenu>}
+                    {itensMais.fatura && <LinkMenu href={`/financeiro/faturas/${ultimaFatura.id}`} icone={Receipt} mesmaAba dados={{ "data-abrir-fatura": ultimaFatura.id }}>Ver a fatura</LinkMenu>}
+                    {itensMais.arquivar && <ItemMenu icone={Archive} onClick={() => { fechar(); setArquivando(true); }} dados={{ "data-mais-arquivar-atividades": "" }}>Arquivar atividades</ItemMenu>}
+                    <LinkMenu href={`/ordens/${os.id}/relatorio?versao=cliente`} icone={ExternalLink} dados={{ "data-mais-abrir-relatorio": "" }}>Abrir relatório</LinkMenu>
+                    {frivo && <SeparadorMenu />}
                     {itensMais.gerarMedicao && <ItemMenu icone={FileBarChart} onClick={() => { fechar(); gerarMedicao.executar(); }} dados={{ "data-mais-gerar-medicao": "" }}>Gerar medição</ItemMenu>}
                     {itensMais.nfse && <ItemMenu icone={Send} onClick={() => { fechar(); nfse.abrir(); }} dados={{ "data-acao": "emitir-nfse-os" }}>Emitir NFS-e</ItemMenu>}
-                    {itensMais.fatura && (
-                      <Link href={`/financeiro/faturas/${ultimaFatura.id}`} role="menuitem" data-abrir-fatura={ultimaFatura.id}
-                        className="flex items-center gap-2 px-3 py-2 text-sm text-ink hover:bg-surface-page">
-                        <Receipt className="w-4 h-4 text-ink-muted" aria-hidden /> Ver a fatura
-                      </Link>
-                    )}
-                    {(itensMais.ajustar || itensMais.cancelar) && (itensMais.saldo || itensMais.gerarMedicao || itensMais.nfse || itensMais.fatura) && <SeparadorMenu />}
                     {itensMais.ajustar && (
                       <ItemMenu icone={SlidersHorizontal} onClick={() => { fechar(); setAjustando(true); }} dados={{ "data-ajustar-status": "" }}
                         dica={status.manual ? "em ajuste manual" : `automático: ${ROTULO_ESTAGIO[status.automatico]}`}>
-                        Ajustar o status à mão
+                        Ajustar a situação à mão
                       </ItemMenu>
                     )}
                     {itensMais.cancelar && <ItemMenu icone={Ban} perigo onClick={() => { fechar(); setCancelando(true); }} dados={{ "data-mais-cancelar": "" }}>Cancelar a OS</ItemMenu>}
                   </>
-                )}
-              </MenuAcoes>
-            )}
+                );
+              }}
+            </MenuAcoes>
             {painel && (
               <button type="button" onClick={painel.fechar} aria-label="Fechar a OS" title="Fechar" data-fechar-painel-os="tela"
                 className="hidden md:inline-flex ml-1 p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-white">
@@ -220,6 +219,9 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
         {ajustando && <PainelAjusteStatus os={os} manual={status.manual} onAtualizado={onAtualizado} onFechar={() => setAjustando(false)} />}
       </div>
       <EditarOs os={os} aberto={editando} onFechar={() => setEditando(false)} onAtualizado={onAtualizado} />
+      <CompartilharOs osId={os.id} aberto={compartilhando} onFechar={() => setCompartilhando(false)} podeEnviar={podeEditar}
+        pedidoAceite={pedidoAceite} onRelatorios={() => onIr({ tipo: "aba", aba: "relatorios" })} />
+      {arquivando && <ArquivarAtividades osId={os.id} atividades={atividadesDaOs} onFechar={() => setArquivando(false)} />}
       {cancelando && (
         <OsInativarBotao osId={os.id} numero={os.chamadoNumero ?? os.numero} status={os.status} variante="oculto" abrirAoMontar
           onFechar={() => setCancelando(false)}
@@ -286,6 +288,16 @@ export function FaixaSituacao({ os, central, onIr, gerarMedicao, pedidoAceite }:
   );
 }
 
+/** Um item do menu que abre uma página (o relatório numa aba nova, como no Field; a fatura na mesma) */
+function LinkMenu({ href, icone: Icone, children, dados, mesmaAba }: { href: string; icone: typeof Pencil; children: ReactNode; dados?: Record<`data-${string}`, string>; mesmaAba?: boolean }) {
+  const alvo = mesmaAba ? {} : { target: "_blank", rel: "noopener" };
+  return (
+    <Link href={href} role="menuitem" {...alvo} {...dados} className="flex items-center gap-2 px-3 py-2 text-sm text-ink hover:bg-surface-page">
+      <Icone className="w-4 h-4 text-ink-muted" aria-hidden /> {children}
+    </Link>
+  );
+}
+
 function ItemMenu({ children, icone: Icone, onClick, desabilitado, titulo, perigo, dica, dados }: {
   children: React.ReactNode; icone: typeof Pencil; onClick?: () => void; desabilitado?: boolean; titulo?: string; perigo?: boolean; dica?: string;
   dados?: Record<`data-${string}`, string>;
@@ -309,7 +321,7 @@ function BotaoDaAcao({ acao, os, onIr, gerarMedicao, pedidoAceite }: {
   if (acao.tipo === "pedir-aceite" && pedidoAceite?.pedir) {
     return (
       <div className="inline-flex items-stretch self-stretch sm:self-auto" data-acao-principal="pedir-aceite">
-        <Button type="button" onClick={pedidoAceite.enviar} loading={pedidoAceite.enviando} className="rounded-r-none flex-1" data-enviar-aceite>
+        <Button type="button" onClick={() => void pedidoAceite.enviar()} loading={pedidoAceite.enviando} className="rounded-r-none flex-1" data-enviar-aceite>
           <Send className="w-4 h-4" aria-hidden /> {acao.rotulo}
         </Button>
         <MenuAcoes rotulo="Outras formas de pedir a confirmação" largura="w-72" dadosGatilho={{ "data-mais-aceite": "" }}

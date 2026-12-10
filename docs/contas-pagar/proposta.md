@@ -367,7 +367,8 @@ entregou, logo depois dele.
 | P5 | Anexo. Feito, `p5-anexo.md` | Receber PR 5 | Sim |
 | P6 | Lista: botões, Conta, coluna Pagamento, Resumo, Mais filtros, previsão. Feito, `p6-lista.md` (colaborador no seletor e o Editar comum: PR próprio depois do P8) | Receber PR 6 | Sim |
 | P7 | Lote: definir como em aberto, agendado, alterar valor, alterar conta, vencimento e/ou previsão. Feito, `p7-lote.md` | Receber PR 7 | Sim |
-| P8 | Relatórios ▾, Importar ▾ (nota de compra dentro), Imprimir | Receber PR 8 e 9 | Não |
+| P8 | Relatórios ▾, Importar ▾ (nota de compra dentro), Imprimir. Feito, `p8-relatorios.md` | Receber PR 8 e 9 | Não |
+| P9 | Colaborador no seletor de fornecedor, Editar no formulário comum, Valor a confirmar na repetição. Feito, `p9-editar.md` | P8 | Não |
 
 Prints antes e depois em 1366 e 390 em cada PR. Testes no padrão do contas a pagar: regras puras,
 PostgreSQL real (gerar sem duplicar, conta paga intocada, isolamento por empresa, lote que pula as contas que

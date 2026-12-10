@@ -3,8 +3,8 @@
  *  - a ordem do painel é a do calendário: pela data agendada, sem data no fim, canceladas por último, empate pela criação;
  *  - a observação curta: uma linha, espaços juntados, cortada numa palavra inteira com reticências; vazia = null;
  *  - o resumo do título: "2 de 4 concluídas", "1 atividade", "Nenhuma atividade" (canceladas não contam);
- *  - OS aberta no jeito do Field (parte 1): os links abrem a aba certa; "atividades" e
- *    "formularios" levam ao atendimento, na Geral. O resto das regras das abas: os-ficha-secoes.test.ts.
+ *  - OS aberta no jeito do Field (parte 1): os links abrem a aba certa; "atividades" leva ao atendimento e
+ *    "formularios" abre a aba Formulários (parte 3). O resto das regras das abas: os-ficha-secoes.test.ts.
  */
 import { describe, expect, it } from "vitest";
 import { OBSERVACAO_CURTA_MAX, observacaoCurta, ordenarParaPainel, resumoDoPainel } from "@/lib/os/painel-atividades";
@@ -74,8 +74,8 @@ describe("resumoDoPainel", () => {
 });
 
 describe("o destino dos links e o atendimento", () => {
-  it("'atividades' e 'formularios' levam ao atendimento, na Geral (os Formulários viram aba na parte 4)", () => {
+  it("'atividades' leva ao atendimento, na Geral; 'formularios' abre a aba Formulários (OS igual ao Field, parte 3)", () => {
     expect(destinoDoLink("atividades")).toEqual({ aba: "geral", foco: "atividades", conversa: null });
-    expect(destinoDoLink("formularios")).toEqual({ aba: "geral", foco: "atividades", conversa: null });
+    expect(destinoDoLink("formularios")).toEqual({ aba: "formularios", foco: null, conversa: null });
   });
 });

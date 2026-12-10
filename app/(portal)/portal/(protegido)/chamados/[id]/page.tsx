@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { enderecoFotoDoChamado, ondeFotosDoChamado } from "@/lib/portal/fotos-chamado";
 import { requirePortalSession, podeVerChamados, escopoDasOs } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
-import { formatarData, LABELS_PRIORIDADE } from "@/lib/utils";
+import { formatarData, formatarDataHora, LABELS_PRIORIDADE } from "@/lib/utils";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
@@ -19,6 +19,8 @@ import { LinhaDoTempoChamado } from "@/components/portal/linha-do-tempo-chamado"
 import { caminhoPublicoAceite, estadoDoAceite, notaDoAceite, temRessalva } from "@/lib/os/aceite";
 import { Estrelas } from "@/components/os/estrelas";
 import { temModulo } from "@/lib/modulos/servidor";
+import { comentariosExternosDaOs } from "@/lib/os/comentarios-externos-server";
+import { enderecoAnexoComentarioNoPortal, textoTamanho } from "@/lib/os/ficha/comentarios-externos";
 
 export const metadata: Metadata = { title: "Portal — Chamado" };
 export const dynamic = "force-dynamic";
@@ -60,6 +62,8 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
     },
   });
   if (!os) notFound();
+  // OS igual ao Field (parte 5): a comunicação externa (tolerante: sem a tabela no banco, a página abre sem ela)
+  const comentarios = await comentariosExternosDaOs(user.empresaId, os.id, null).catch(() => []);
   const comEspecialidades = await mostrarEspecialidades(user.empresaId);
   // Rodada 3: cada técnico com o nome numa linha e as especialidades na linha de apoio (sem travessão)
   const equipe = tecnicosDaOs(os.atividades, comEspecialidades);
@@ -166,6 +170,32 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
                   <img key={f.id} src={enderecoFotoDoChamado(os.id, f.id)} alt={f.nome} loading="lazy" className="w-full h-28 object-cover rounded-lg border border-surface-border" data-foto-chamado />
                 ))}
               </div>
+            </PortalSecao>
+          )}
+
+          {/* OS igual ao Field (parte 5): a comunicação externa da OS (o que a equipe escreveu ao cliente, com os anexos).
+              A conversa interna (o técnico e as equipes) nunca aparece aqui. */}
+          {comentarios.length > 0 && (
+            <PortalSecao titulo="Comentários" apoio={comentarios.length}>
+              <ol className="space-y-3" data-comentarios-chamado>
+                {comentarios.map((c) => (
+                  <li key={c.id} className="rounded-lg border border-surface-border p-3" data-comentario-chamado>
+                    <p className="text-xs text-ink-muted"><span className="font-medium text-ink">{c.autor}</span> · {formatarDataHora(c.criadoEm)}</p>
+                    {c.texto && <p className="mt-1 text-sm text-ink whitespace-pre-wrap break-words">{c.texto}</p>}
+                    {c.anexos.length > 0 && (
+                      <ul className="mt-2 flex flex-wrap gap-2">
+                        {c.anexos.map((a) => (
+                          <li key={a.id}>
+                            <a href={enderecoAnexoComentarioNoPortal(os.id, a.id)} target="_blank" rel="noopener noreferrer" className="text-sm text-acento hover:underline" data-anexo-comentario-chamado>
+                              {a.nome} <span className="text-xs text-ink-muted">({textoTamanho(a.tamanho)})</span>
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ol>
             </PortalSecao>
           )}
 

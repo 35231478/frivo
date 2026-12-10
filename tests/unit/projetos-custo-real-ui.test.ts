@@ -253,34 +253,42 @@ describe("as horas pelo custo de hoje e o Recalcular", () => {
 });
 
 describe("o campo Obra na conta a pagar", () => {
-  async function form(initialData?: Record<string, unknown>, permissoes: Permissoes = permissoesTotais()) {
-    respostas[`GET /api/projetos${initialData?.projetoId ? `?incluir=${initialData.projetoId}` : ""}`] = { status: 200, corpo: [{ id: "p1", rotulo: "OBR-7 — Sede (fictícia)" }, { id: "p2", rotulo: "OBR-8 — Loja (fictícia)" }] };
-    respostas["GET /api/pedidos-compra"] = { status: 200, corpo: [] };
-    const [{ ContaPagarForm }, { PermissoesProvider }] = await Promise.all([import("@/components/financeiro/conta-pagar-form"), import("@/components/providers/permissoes-provider")]);
-    await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(ContaPagarForm, { initialData }) }));
+  const CONTA = {
+    id: "cp9", numero: "CP-2027-0009", contraparteId: "f1", fornecedorTexto: null, fornecedorCnpj: null, colaborador: null,
+    descricao: "Andaime (fictício)", valorTotal: 900, valorPago: 0, dataVencimento: null, dataCompetencia: null, previsaoPagamento: null,
+    formaPagamento: null, contaBancariaId: null, categoriaId: null, centroCustoId: null, codigoReferencia: null, observacao: null,
+    linhaDigitavel: null, projetoId: "p2", rateio: [], recorrenciaId: null, recorrenciaSemFim: false, contraparteTravada: null, aceitaObra: true,
+  };
+  async function editar(extra: Record<string, unknown> = {}) {
+    respostas["GET /api/projetos?incluir=p2"] = { status: 200, corpo: [{ id: "p1", rotulo: "OBR-7 — Sede (fictícia)" }, { id: "p2", rotulo: "OBR-8 — Loja (fictícia)" }] };
+    const [{ EditarDespesa }, { PermissoesProvider }] = await Promise.all([import("@/components/financeiro/lancamento/editar-despesa"), import("@/components/providers/permissoes-provider")]);
+    await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(EditarDespesa, { conta: { ...CONTA, ...extra } }) }));
   }
-  const CONTA = { id: "cp9", numero: "CP-2027-0009", fornecedorId: "f1", descricao: "Andaime (fictício)", valorTotal: 900, valorPago: 0, dataVencimento: null, projetoId: "p2" };
 
   it("editar: a obra da conta vem marcada e vai no corpo; a recusa do servidor cai no campo", async () => {
-    await form(CONTA);
+    await editar();
     const sel = $("[data-campo-obra-conta]") as HTMLSelectElement;
     expect(sel.value).toBe("p2");
     await escolher(sel, "p1");
     respostas["PUT /api/contas-pagar/cp9"] = { status: 409, corpo: { erro: "A obra está inativa. Reative para alterar.", campos: { projetoId: "A obra está inativa. Reative para alterar." } } };
-    await clicar([...document.querySelectorAll("button")].find((b) => /Salvar/.test(b.textContent ?? "")));
+    await clicar($("[data-salvar]"));
     const put = pedidos.find((p) => p.metodo === "PUT")!;
     expect(put.corpo.projetoId).toBe("p1");
-    expect(sel.getAttribute("aria-invalid")).toBe("true");
+    expect($("[data-campo-nome='projetoId']")!.hasAttribute("data-campo-com-erro")).toBe(true);
   });
 
-  it("a conta da nota de compra, do reembolso e do colaborador não tem o campo; sem Projetos também não", async () => {
-    await form({ ...CONTA, notaCompraId: "n1" });
+  it("sem aceitar obra, o campo não aparece", async () => {
+    await editar({ aceitaObra: false });
     expect($("[data-campo-obra-conta]")).toBeNull();
-    await form({ ...CONTA, reembolsoTipo: "AGRUPADO" });
-    expect($("[data-campo-obra-conta]")).toBeNull();
-    await form({ ...CONTA, tecnicoId: "t1" });
-    expect($("[data-campo-obra-conta]")).toBeNull();
-    await form(CONTA, montarPermissoes({ financeiro: ["visualizar", "fluxoCaixa"] }));
-    expect($("[data-campo-obra-conta]")).toBeNull();
+  });
+
+  it("quem aceita obra: a conta da nota de compra, do reembolso e do colaborador não; sem Projetos ou sem ver obras também não", async () => {
+    const { aceitaObraNoEditar } = await import("@/lib/financeiro/lancamento");
+    expect(aceitaObraNoEditar({}, true, true)).toBe(true);
+    expect(aceitaObraNoEditar({ notaCompraId: "n1" }, true, true)).toBe(false);
+    expect(aceitaObraNoEditar({ reembolsoTipo: "AGRUPADO" }, true, true)).toBe(false);
+    expect(aceitaObraNoEditar({ tecnicoId: "t1" }, true, true)).toBe(false);
+    expect(aceitaObraNoEditar({}, false, true)).toBe(false);
+    expect(aceitaObraNoEditar({}, true, false)).toBe(false);
   });
 });

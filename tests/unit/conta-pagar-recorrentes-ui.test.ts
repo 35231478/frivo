@@ -3,22 +3,15 @@
  * REPETIR LANÇAMENTO — a recorrência DENTRO da conta a pagar, nas telas de verdade (DOM).
  * Não há tela de regras: tudo acontece na própria conta.
  *
- *  - "Repetir (recorrente)" desligado: a nova conta a pagar continua exatamente como era (POST em
- *    /api/contas-pagar). Ligado: a tela cria a REGRA (POST em /api/contas-pagar/recorrencias) com o
- *    valor de CADA ocorrência, e esconde o que é de uma conta só (vencimento, boleto, pedido);
- *  - o favorecido pode ser colaborador (salário), e aí vai tecnicoId em vez de fornecedorId;
- *  - editar uma conta gerada pergunta o ALCANCE e manda `escopo`; com pagamento registrado não
- *    pergunta nada e não manda escopo (conta paga não muda);
- *  - a tela de regras: a mesma informação no desktop e nos cartões do celular; quem só visualiza não
- *    vê as ações; quando o servidor recusa, a tela NÃO muda e o motivo aparece;
- *  - encerrar passa pela confirmação da casa (recusar não chama o servidor) e pular uma ocorrência
- *    cancela aquela conta — a paga nem oferece o botão.
+ *  - os selos da conta repetida na lista (desktop e celular);
+ *  - repetir o lançamento de uma conta que já existe, e cancelar uma conta que se repete (até onde).
+ *
+ * A Nova despesa com "Repetir" fica em nova-despesa-ui e repetir-lancamento-ui; o alcance do Editar, em editar-despesa-ui.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { permissoesTotais, type Permissoes } from "@/lib/permissoes";
-import { escolherNaBusca } from "../util/busca-select";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -46,7 +39,6 @@ beforeAll(async () => {
   for (const m of [
     () => import("@/components/financeiro/campos-recorrencia"),
     () => import("@/components/financeiro/recorrencia-da-conta"),
-    () => import("@/components/financeiro/conta-pagar-form"),
     () => import("@/components/financeiro/contas-pagar-view"),
     () => import("@/components/providers/permissoes-provider"),
   ]) await m();
@@ -90,14 +82,6 @@ const digitar = async (sel: string, valor: string) => {
   await act(async () => { Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, valor); el.dispatchEvent(new Event("input", { bubbles: true })); });
   await esperar();
 };
-const escolher = async (sel: string, valor: string) => {
-  const el = $(sel) as HTMLSelectElement; expect(el, sel).toBeTruthy();
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(el, valor);
-    el.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await esperar();
-};
 const botao = (rotulo: string) => $$("button").find((b) => texto(b) === rotulo) ?? null;
 const clicarBotao = async (rotulo: string) => {
   const b = botao(rotulo); expect(b, rotulo).toBeTruthy();
@@ -112,250 +96,6 @@ async function montar(el: React.ReactElement, permissoes: Permissoes = permissoe
   await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: el })); });
   await esperar();
 }
-
-/* ───────── Nova conta a pagar: o toggle ───────── */
-
-describe("Nova conta a pagar: 'Repetir esta conta'", () => {
-  const form = async (initialData?: object) => {
-    const { ContaPagarForm } = await import("@/components/financeiro/conta-pagar-form");
-    await montar(createElement(ContaPagarForm, { initialData }));
-  };
-
-  it("desligado, a conta a pagar continua a de sempre (nada de regra)", async () => {
-    await form();
-    expect($("[data-toggle-recorrente]")).toBeTruthy();
-    expect($("[data-campos-recorrencia]")).toBeFalsy(); // a regra só aparece quando se liga
-    // o vencimento, o boleto e o pedido continuam na tela
-    expect($("[name='boleto']") ?? $("[data-campo-boleto]") ?? texto()).toBeTruthy();
-    expect(texto()).toContain("Vencimento");
-    expect(texto()).toContain("Valor total");
-  });
-
-  it("ligado, abre as configurações de repetição e a condição de pagamento da repetição", async () => {
-    await form();
-    await clicar("[data-toggle-recorrente] input");
-    expect($("[data-campos-recorrencia]")).toBeTruthy();
-    expect(texto()).toContain("Valor de cada ocorrência");
-    expect(texto()).toContain("Configurações de repetição");
-    expect(texto()).toContain("Cobrar sempre no");
-    expect(texto()).toContain("1º vencimento");
-    // vencimento único, boleto e pedido de compra não fazem sentido quando o lançamento se repete
-    expect(texto()).not.toContain("Vincular a pedido de compra");
-    expect(texto()).not.toContain("Banco do fornecedor");
-    expect($("[data-config-repeticao]")).toBeTruthy();
-    expect($("[data-dia-vencimento]")).toBeTruthy();
-    expect($("[data-ajuste-dia]")).toBeTruthy();
-    expect($("[data-valor-estimado]")).toBeTruthy();
-  });
-
-  it("FIN-36: o pedido de compra só aparece com o fornecedor escolhido, e busca só os dele (resumo)", async () => {
-    respostas["GET /api/pedidos-compra"] = { status: 200, corpo: [{ id: "pc1", numero: "PC-2026-0007" }] };
-    await form();
-    // sem fornecedor, não busca pedido nenhum e não mostra o campo
-    expect(enviados("GET", "/api/pedidos-compra")).toHaveLength(0);
-    expect(texto()).not.toContain("Vincular a pedido de compra");
-    await escolherNaBusca($("[data-seletor-cadastro='fornecedores']"), "f1");
-    await esperar();
-    const [busca] = enviados("GET", "/api/pedidos-compra");
-    expect(busca.url).toBe("/api/pedidos-compra?resumo=1&fornecedorId=f1");
-    expect(texto()).toContain("Vincular a pedido de compra");
-    expect(texto()).toContain("PC-2026-0007");
-  });
-
-  it("FIN-36: fornecedor sem pedido aberto não mostra o campo", async () => {
-    await form();
-    await escolherNaBusca($("[data-seletor-cadastro='fornecedores']"), "f1");
-    await esperar();
-    expect(enviados("GET", "/api/pedidos-compra")).toHaveLength(1);
-    expect(texto()).not.toContain("Vincular a pedido de compra");
-  });
-
-  it("a prévia mostra, antes de salvar, as contas que vão nascer", async () => {
-    await form();
-    await clicar("[data-toggle-recorrente] input");
-    await digitar("input[placeholder='Ex: Compra de peças']", "Aluguel do galpão");
-    await digitar("input[placeholder='0,00']", "2500");
-    await escolher("[data-config-repeticao]", "MENSAL_12");
-    expect($("[data-previa-recorrencias]")).toBeTruthy();
-    // fechada por padrão (não polui a tela), com a contagem no título
-    expect($("[data-previa-linha]")).toBeFalsy();
-    expect(texto($("[data-abrir-previa]"))).toContain("(12)");
-    await clicar("[data-abrir-previa]");
-    expect($$("[data-previa-linha]")).toHaveLength(12);
-    const primeira = texto($("[data-previa-linha]"));
-    expect(primeira).toContain("Aluguel do galpão \u2014");
-    expect(primeira.replace(/\u00a0/g, " ")).toContain("R$ 2.500,00");
-  });
-
-  it("'Cobrar sempre no' e '1º vencimento' são a mesma verdade: mexer num ajusta o outro", async () => {
-    await form();
-    await clicar("[data-toggle-recorrente] input");
-    // a data escolhida manda no dia da cobrança…
-    await digitar("input[aria-label='1\u00ba vencimento']", "15/03/2027");
-    expect(($("[data-dia-vencimento]") as HTMLSelectElement).value).toBe("15");
-    // …e o dia escolhido reescreve a data, no mesmo mês
-    await escolher("[data-dia-vencimento]", "5");
-    expect(($("input[aria-label='1\u00ba vencimento']") as HTMLInputElement).value).toBe("05/03/2027");
-  });
-
-  it("QA-51: com o vencimento já digitado, ligar 'Repetir' mantém a data: 1º vencimento 15/12/2026 e todo dia 15", async () => {
-    await form();
-    await digitar("input[aria-label='Vencimento']", "15/12/2026");
-    await clicar("[data-toggle-recorrente] input");
-    expect(($("input[aria-label='1º vencimento']") as HTMLInputElement).value).toBe("15/12/2026");
-    expect(($("[data-dia-vencimento]") as HTMLSelectElement).value).toBe("15");
-  });
-
-  it("'Personalizar…' abre a frequência e o término (só N ocorrências: sempre com fim), e o que ele confirma vale", async () => {
-    await form();
-    await clicar("[data-toggle-recorrente] input");
-    await escolher("[data-config-repeticao]", "CUSTOM");
-    expect($("[data-personalizar-recorrencia]"), "o modal da recorrência abre").toBeTruthy();
-    await digitar("[data-passo-meses]", "2");
-    // sempre com fim (P4): nem "sem data para terminar" nem "até um mês"
-    expect($("[data-termino='INDEFINIDO']")).toBeNull();
-    expect($("[data-termino='DATA']")).toBeNull();
-    await digitar("[data-ocorrencias]", "121");
-    await clicar("[data-confirmar-personalizar]");
-    expect(texto($("[data-erro-personalizar]"))).toBe("Término: de 2 a 120 ocorrências.");
-    await digitar("[data-ocorrencias]", "6");
-    await clicar("[data-confirmar-personalizar]");
-    expect($("[data-personalizar-recorrencia]")).toBeFalsy();
-    // o seletor passa a mostrar a regra montada e a prévia acompanha
-    expect(texto($("[data-config-repeticao]"))).toContain("A cada 2 meses, 6 vezes");
-    await clicar("[data-abrir-previa]");
-    expect($$("[data-previa-linha]")).toHaveLength(6);
-  });
-
-  it("cria a REGRA com o que a tela montou (e não uma conta solta)", async () => {
-    await form();
-    await clicar("[data-toggle-recorrente] input");
-    await digitar("input[placeholder='Ex: Compra de peças']", "Aluguel do galpão");
-    await digitar("input[placeholder='0,00']", "2500");
-    await escolher("[data-dia-vencimento]", "10");
-    await escolher("[data-ajuste-dia]", "POSTERGAR");
-    // frequência e término pelo "Personalizar…"
-    await escolher("[data-config-repeticao]", "CUSTOM");
-    await digitar("[data-passo-meses]", "3");
-    await digitar("[data-ocorrencias]", "4");
-    await clicar("[data-confirmar-personalizar]");
-    await clicar("[data-valor-estimado] input");
-    // o favorecido: o seletor de fornecedor é o campo COM BUSCA da casa (abre a lista e clica)
-    const seletorFornecedor = $("[data-seletor-cadastro='fornecedores']");
-    expect(seletorFornecedor).toBeTruthy();
-    await escolherNaBusca(seletorFornecedor, "f1");
-    await esperar();
-
-    await clicarBotao("Criar conta a pagar");
-    const [pedido] = enviados("POST", "/api/contas-pagar/recorrencias");
-    expect(pedido, "a tela deve criar a regra").toBeTruthy();
-    expect(enviados("POST", "/api/contas-pagar").filter((c) => !c.url.includes("recorrencias"))).toHaveLength(0);
-    expect(pedido.corpo).toMatchObject({
-      descricao: "Aluguel do galpão", valor: 2500, passoMeses: 3, diaVencimento: 10,
-      ajusteDiaNaoUtil: "POSTERGAR", ocorrencias: 4, fimAno: null, fimMes: null, valorEstimado: true, fornecedorId: "f1", tecnicoId: null,
-    });
-    // sucesso é toast, com quantas contas nasceram, e a tela vai para a lista de regras
-    expect(toasts()[0]).toBe("Lançamento repetido criado: 12 contas abertas.");
-    expect(nav.push).toHaveBeenCalledWith("/financeiro/contas-pagar");
-  });
-
-  it("favorecido colaborador: manda tecnicoId e não exige fornecedor", async () => {
-    await form();
-    await clicar("[data-toggle-recorrente] input");
-    await clicar("[data-tipo-favorecido] input[type=radio]:not(:checked)");
-    expect($("[data-colaborador]")).toBeTruthy();
-    await digitar("input[placeholder='Ex: Compra de peças']", "Pró-labore");
-    await digitar("input[placeholder='0,00']", "8000");
-    await escolher("[data-colaborador]", "t1");
-    await clicarBotao("Criar conta a pagar");
-    expect(enviados("POST", "/recorrencias")[0].corpo).toMatchObject({ tecnicoId: "t1", fornecedorId: null, valor: 8000 });
-  });
-
-  it("sem favorecido escolhido, a tela diz o que falta e não chama o servidor", async () => {
-    await form();
-    await clicar("[data-toggle-recorrente] input");
-    await digitar("input[placeholder='Ex: Compra de peças']", "Internet");
-    await digitar("input[placeholder='0,00']", "300");
-    await clicarBotao("Criar conta a pagar");
-    expect(enviados("POST", "/recorrencias")).toHaveLength(0);
-    expect(texto()).toContain("Escolha o fornecedor.");
-  });
-
-  it("o erro da regra aparece na tela (não em toast) e nada é enviado", async () => {
-    await form();
-    await clicar("[data-toggle-recorrente] input");
-    await digitar("input[placeholder='Ex: Compra de peças']", "Internet");
-    await clicarBotao("Criar conta a pagar");
-    expect(texto()).toContain("Informe o valor de cada ocorrência.");
-    expect(toasts()).toEqual([]);
-    expect(enviados("POST", "/recorrencias")).toHaveLength(0);
-  });
-
-  it("o 'Personalizar…' recusa o que a rota recusaria, sem fechar o diálogo", async () => {
-    await form();
-    await clicar("[data-toggle-recorrente] input");
-    await escolher("[data-config-repeticao]", "CUSTOM");
-    await digitar("[data-passo-meses]", "99");
-    await clicar("[data-confirmar-personalizar]");
-    expect(texto($("[data-erro-personalizar]"))).toContain("Repetir a cada: de 1 a 60 meses.");
-    expect($("[data-personalizar-recorrencia]"), "o diálogo fica aberto para corrigir").toBeTruthy();
-  });
-});
-
-/* ───────── Editar uma conta gerada: o alcance ───────── */
-
-describe("Editar a conta de uma despesa recorrente: o alcance", () => {
-  const conta = {
-    id: "cp1", numero: "CP-1", descricao: "Aluguel do galpão — nov/2026", fornecedorId: "f1", fornecedor: "Imobiliária Centro",
-    valorTotal: 2500, valorPago: 0, dataVencimento: "2026-11-10T00:00:00.000Z", recorrenciaId: "r1", refAno: 2026, refMes: 11,
-  };
-  const abrir = async (extra: object = {}) => {
-    const { ContaPagarForm } = await import("@/components/financeiro/conta-pagar-form");
-    await montar(createElement(ContaPagarForm, { initialData: { ...conta, ...extra } }));
-  };
-
-  it("pergunta o alcance com a ajuda de cada opção e manda o escolhido", async () => {
-    await abrir();
-    expect($("[data-alcance-edicao]")).toBeTruthy();
-    expect($$("[data-escopo]").length).toBe(2);
-    expect(texto($("[data-escopo='ESTA']"))).toContain("Só esta ocorrência");
-    expect(texto($("[data-escopo='ESTA_E_PROXIMAS']"))).toContain("As já pagas não mudam.");
-
-    await digitar("input[placeholder='0,00']", "2700");
-    await clicar("[data-escopo='ESTA_E_PROXIMAS'] input");
-    await clicarBotao("Salvar alterações");
-    const [put] = enviados("PUT", "/api/contas-pagar/cp1");
-    expect(put.corpo.escopo).toBe("ESTA_E_PROXIMAS");
-    expect(put.corpo.valorTotal).toBe("2700");
-    // o toast conta quantas outras ocorrências foram junto (a resposta disse 4)
-    expect(toasts()[0]).toBe("Conta CP-1 atualizada. A regra e 3 ocorrências em aberto acompanharam.");
-  });
-
-  it("'só esta' é o padrão: manda ESTA e a regra não muda", async () => {
-    await abrir();
-    respostas["PUT /api/contas-pagar/"] = { status: 200, corpo: { numero: "CP-1" } };
-    await digitar("input[placeholder='0,00']", "2600");
-    await clicarBotao("Salvar alterações");
-    expect(enviados("PUT", "/cp1")[0].corpo.escopo).toBe("ESTA");
-    expect(toasts()[0]).toBe("Conta CP-1 atualizada.");
-  });
-
-  it("com pagamento registrado não há escolha: a tela explica e não manda escopo", async () => {
-    await abrir({ valorPago: 500, status: "PAGO_PARCIAL" });
-    expect($("[data-alcance-travado]")).toBeTruthy();
-    expect($$("[data-escopo]")).toHaveLength(0);
-    expect(texto($("[data-alcance-travado]"))).toContain("o ajuste vale só para este mês");
-    respostas["PUT /api/contas-pagar/"] = { status: 200, corpo: { numero: "CP-1" } };
-    await digitar("input[placeholder='0,00']", "2600");
-    await clicarBotao("Salvar alterações");
-    expect(enviados("PUT", "/cp1")[0].corpo.escopo).toBeUndefined();
-  });
-
-  it("conta avulsa (sem regra) não ganha pergunta nenhuma", async () => {
-    await abrir({ recorrenciaId: null, refAno: null, refMes: null });
-    expect($("[data-alcance-edicao]")).toBeFalsy();
-  });
-});
 
 /* ───────── Os selos na lista de contas a pagar ───────── */
 
