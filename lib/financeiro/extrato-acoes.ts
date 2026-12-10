@@ -1,0 +1,150 @@
+/**
+ * Ações da linha e em lote do extrato (docs/fluxo-extrato/proposta.md, Parte 2; PR F5). Regras PURAS: a tela usa
+ * para o resumo antes de confirmar e o servidor (extrato-lote-server) usa as MESMAS, com o registro relido e
+ * trancado. O extrato não tem regra própria de baixa, vencimento ou estorno: manda cada linha para a regra da
+ * lista dela (lib/financeiro/acoes-lote, perda-estorno, pagamento-pagar). Aqui fica só o que é do extrato: de
+ * que registro a linha veio e quais ações cabem nela.
+ *
+ * As ações em lote, na ordem do Conta Azul: Definir como quitado, Definir como em aberto, Alterar data prevista,
+ * Alterar conta. "Marcar como agendado" e "Desmarcar como agendado" entram com o agendamento do pagar (P7): hoje
+ * o Frivo não guarda agendamento.
+ */
+import { MAX_LOTE, resumoLote, type ResumoLote } from "@/lib/financeiro/acoes-lote";
+
+export { MAX_LOTE };
+
+export const ACOES_LOTE_EXTRATO = ["quitar", "abrir", "data", "conta"] as const;
+export type AcaoLoteExtrato = (typeof ACOES_LOTE_EXTRATO)[number];
+
+export const ROTULO_LOTE_EXTRATO: Record<AcaoLoteExtrato, { rotulo: string; feito: [string, string] }> = {
+  quitar: { rotulo: "Definir como quitado", feito: ["quitado", "quitados"] },
+  abrir: { rotulo: "Definir como em aberto", feito: ["voltou para em aberto", "voltaram para em aberto"] },
+  data: { rotulo: "Alterar data prevista", feito: ["com data nova", "com data nova"] },
+  conta: { rotulo: "Alterar conta", feito: ["com conta nova", "com conta nova"] },
+};
+
+/**
+ * De que registro a linha veio, pelo prefixo do id (lib/financeiro/extrato e movimentos):
+ *  - "ar-" conta a receber em aberto; "ap-" conta a pagar em aberto;
+ *  - "r-" recebimento; "a-" conta recebida antiga (sem recebimento gravado); "p-" pagamento;
+ *  - "ts-"/"te-" transferência; "si-" saldo inicial.
+ */
+export type AlvoLinha =
+  | { tipo: "receber"; id: string }
+  | { tipo: "pagar"; id: string }
+  | { tipo: "recebimento"; id: string }
+  | { tipo: "antiga"; id: string }
+  | { tipo: "pagamento"; id: string }
+  | { tipo: "transferencia"; id: string }
+  | { tipo: "saldo"; id: string };
+
+const PREFIXOS: [string, AlvoLinha["tipo"]][] = [
+  ["ar-", "receber"], ["ap-", "pagar"], ["ts-", "transferencia"], ["te-", "transferencia"], ["si-", "saldo"],
+  ["r-", "recebimento"], ["a-", "antiga"], ["p-", "pagamento"],
+];
+
+export function alvoDaLinha(linhaId: string): AlvoLinha | null {
+  for (const [prefixo, tipo] of PREFIXOS) {
+    if (linhaId.startsWith(prefixo)) {
+      const id = linhaId.slice(prefixo.length);
+      return id ? { tipo, id } : null;
+    }
+  }
+  return null;
+}
+
+/** A linha é de Contas a receber (precisa da permissão de Contas a receber para mexer) */
+export const ehDoReceber = (a: AlvoLinha) => a.tipo === "receber" || a.tipo === "recebimento" || a.tipo === "antiga";
+
+/** A linha pode ser marcada: o saldo inicial não é lançamento */
+export const linhaSelecionavel = (linhaId: string) => {
+  const a = alvoDaLinha(linhaId);
+  return !!a && a.tipo !== "saldo";
+};
+
+export const SEM_ACESSO_RECEBER = "Sem acesso a Contas a receber.";
+export const MOTIVO_TRANSFERENCIA = "Transferência: altere pela própria transferência.";
+
+/**
+ * Por que a linha fica fora da ação (null = entra). Só olha o tipo da linha; a regra da conta (cancelada, com nota,
+ * renegociada…) é a da lista dela, reavaliada no servidor.
+ */
+export function motivoForaDoLote(acao: AcaoLoteExtrato, linhaId: string, podeReceber: boolean): string | null {
+  const a = alvoDaLinha(linhaId);
+  if (!a || a.tipo === "saldo") return "Não é lançamento.";
+  if (a.tipo === "transferencia") return MOTIVO_TRANSFERENCIA;
+  if (ehDoReceber(a) && !podeReceber) return SEM_ACESSO_RECEBER;
+  const emAberto = a.tipo === "receber" || a.tipo === "pagar";
+  if (acao === "quitar") return emAberto ? null : "Já está quitado.";
+  if (acao === "data") return emAberto ? null : "Já está quitado: a data é a do dinheiro.";
+  if (acao === "abrir") return emAberto ? "Já está em aberto." : null;
+  // conta
+  if (a.tipo === "antiga") return "Baixa antiga, sem o registro do recebimento: defina como em aberto e informe o recebimento de novo.";
+  return null;
+}
+
+/** As linhas marcadas que entram e as que ficam de fora, com o motivo (o mesmo resumo das listas) */
+export function resumoLoteExtrato(
+  acao: AcaoLoteExtrato,
+  linhas: { id: string; numero: string; valor: number }[],
+  podeReceber: boolean,
+): ResumoLote {
+  return resumoLote(linhas.map((l) => ({ id: l.id, numero: l.numero || "", motivo: motivoForaDoLote(acao, l.id, podeReceber), saldo: l.valor })));
+}
+
+/** Os ids de cada lista, na ordem em que vieram, sem repetir */
+export function separarPorLista(linhaIds: string[]) {
+  const g = { receber: [] as string[], pagar: [] as string[], recebimentos: [] as string[], antigas: [] as string[], pagamentos: [] as string[] };
+  const vistos = new Set<string>();
+  for (const linhaId of linhaIds) {
+    if (vistos.has(linhaId)) continue;
+    vistos.add(linhaId);
+    const a = alvoDaLinha(linhaId);
+    if (!a) continue;
+    if (a.tipo === "receber") g.receber.push(a.id);
+    else if (a.tipo === "pagar") g.pagar.push(a.id);
+    else if (a.tipo === "recebimento") g.recebimentos.push(a.id);
+    else if (a.tipo === "antiga") g.antigas.push(a.id);
+    else if (a.tipo === "pagamento") g.pagamentos.push(a.id);
+  }
+  return g;
+}
+
+/** Validação do pedido (tela e rota), antes de tocar em qualquer registro */
+export function motivoPedidoExtratoInvalido(acao: AcaoLoteExtrato, d: { data?: string | null; contaBancariaId?: string | null; motivo?: string | null }): string | null {
+  const dia = /^\d{4}-\d{2}-\d{2}$/;
+  const valida = (x?: string | null) => !!x && dia.test(x) && !Number.isNaN(new Date(`${x}T00:00:00Z`).getTime());
+  if (acao === "quitar" && !valida(d.data)) return "Informe a data.";
+  if (acao === "data" && !valida(d.data)) return "Informe a nova data prevista.";
+  if (acao === "conta" && !d.contaBancariaId) return "Escolha a conta.";
+  if (acao === "abrir" && (d.motivo ?? "").trim().length < 3) return "Informe o motivo.";
+  return null;
+}
+
+/* ───────── Ações da linha (Ações ▾), na ordem do Conta Azul ───────── */
+export type AcaoLinha = "editar" | "excluir";
+
+/**
+ * As ações da linha de receita ou despesa: Editar lançamento (abre a conta, que é onde o Frivo edita e mostra os
+ * detalhes) e Excluir lançamento (a regra de cada lista: a receita é excluída, a despesa é cancelada com o motivo).
+ * Clonar lançamento entra com o formulário comum de receita e despesa (PR 1 do receber). Desfazer conciliação e
+ * Ver comprovante, quando existirem.
+ */
+export function acoesDaLinha(linhaId: string, pode: { receber: boolean; pagar: boolean }): AcaoLinha[] {
+  const a = alvoDaLinha(linhaId);
+  if (!a || a.tipo === "saldo" || a.tipo === "transferencia") return [];
+  if (ehDoReceber(a) ? !pode.receber : !pode.pagar) return [];
+  return ["editar", "excluir"];
+}
+
+/** A conta (a receber ou a pagar) por trás da linha, para Editar e Excluir */
+export function contaDaLinha(l: { id: string; contaId: string }): { lista: "receber" | "pagar"; id: string } | null {
+  const a = alvoDaLinha(l.id);
+  if (!a || a.tipo === "saldo" || a.tipo === "transferencia") return null;
+  return { lista: ehDoReceber(a) ? "receber" : "pagar", id: l.contaId };
+}
+
+export const MENSAGEM_EXCLUIR: Record<"receber" | "pagar", string> = {
+  receber: "A receita sai das listas e do extrato. Conta com recebimento, boleto ou nota não se exclui: estorne ou cancele antes.",
+  pagar: "A despesa fica cancelada, com o motivo, e sai do extrato. Despesa paga não se cancela: estorne o pagamento antes.",
+};

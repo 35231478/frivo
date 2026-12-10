@@ -37,10 +37,17 @@ export const ROTULOS: Record<TipoLista, Record<AcaoLote, { rotulo: string; feito
 };
 
 /* ───────── Contas a Receber: as regras de lib/financeiro/conta-receber-gestao ───────── */
-export type ContaReceberLote = ContaGestao & { valor: unknown; dataVencimento?: Date | string | null };
+export type ContaReceberLote = ContaGestao & {
+  valor: unknown; dataVencimento?: Date | string | null;
+  /** A conta bancária da conta: no lote com "A de cada conta", é onde o recebimento entra */
+  contaBancariaId?: string | null;
+};
 
-export function motivoLoteReceber(acao: AcaoLote, c: ContaReceberLote, params?: ParamsVencimento): string | null {
-  if (acao === "baixar") return motivoNaoReceber(c);
+/** `contaDoLote`: a conta escolhida no lote para todas (vazia = a de cada conta). Sem nenhuma das duas, fica de fora */
+export function motivoLoteReceber(acao: AcaoLote, c: ContaReceberLote, params?: ParamsVencimento, contaDoLote?: string | null): string | null {
+  if (acao === "baixar") {
+    return motivoNaoReceber(c) ?? (CONTA_OBRIGATORIA.receber && !contaDoLote && !c.contaBancariaId ? SEM_CONTA_NO_LOTE.receber : null);
+  }
   if (acao === "cancelar") return motivoNaoCancelar(c);
   if (c.status === "RECEBIDO") return "Conta recebida.";
   if (c.status === "CANCELADO") return "Conta cancelada.";
@@ -111,8 +118,8 @@ export function resumoLote(itens: { id: string; numero: string; motivo: string |
   };
 }
 
-export const resumoReceber = (acao: AcaoLote, contas: (ContaReceberLote & { id: string; numero: string })[], params?: ParamsVencimento) =>
-  resumoLote(contas.map((c) => ({ id: c.id, numero: c.numero, motivo: motivoLoteReceber(acao, c, params), saldo: saldoDaConta(c) })));
+export const resumoReceber = (acao: AcaoLote, contas: (ContaReceberLote & { id: string; numero: string })[], params?: ParamsVencimento, contaDoLote?: string | null) =>
+  resumoLote(contas.map((c) => ({ id: c.id, numero: c.numero, motivo: motivoLoteReceber(acao, c, params, contaDoLote), saldo: saldoDaConta(c) })));
 export const resumoPagar = (acao: AcaoLote, contas: (ContaPagarLote & { id: string; numero: string })[], params?: ParamsVencimento, contaDoLote?: string | null) =>
   resumoLote(contas.map((c) => ({ id: c.id, numero: c.numero, motivo: motivoLotePagar(acao, c, params, contaDoLote), saldo: Number(c.saldoRestante) })));
 

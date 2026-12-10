@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
+import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -49,6 +50,13 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   let contaBancaria: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
   try { contaBancaria = await contaBancariaParaGravar(d.contaBancariaId, empresaId); } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+
+  // Conta obrigatória (pergunta 7): a escolhida; sem ela, a da própria conta (registrarRecebimento). Sem nenhuma, 400
+  if (!contaBancaria.contaBancariaId) {
+    const daConta = await prisma.contaReceber.findFirst({ where: { id, empresaId }, select: { contaBancariaId: true } });
+    const semConta = daConta && motivoSemConta("receber", daConta.contaBancariaId);
+    if (semConta) return NextResponse.json({ erro: semConta }, { status: 400 });
+  }
 
   try {
     const r = await prisma.$transaction((tx) => registrarRecebimento(tx, {
