@@ -838,6 +838,8 @@ export const contaPagarSchema = z.object({
   dataVencimento: z.string().optional().nullable(),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
   banco: z.string().optional().nullable(),
+  /** Conta de pagamento (cadastro de Contas bancárias), pelo ID. Ausente na criação = a conta padrão; "" = nenhuma */
+  contaBancariaId: z.string().optional().nullable(),
   pedidoCompraId: z.string().optional().nullable(),
   observacao: z.string().optional().nullable(),
   /** Categoria financeira pelo ID (Leva 5.1: conta a pagar passa a ter categoria) */
@@ -868,6 +870,8 @@ export const recorrenciaSchema = z.object({
   categoriaId: z.string().optional().nullable(),
   centroCustoId: z.string().optional().nullable(),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
+  /** Conta de pagamento das ocorrências. Ausente na criação = a conta padrão */
+  contaBancariaId: z.string().optional().nullable(),
   observacao: z.string().optional().nullable(),
   passoMeses: z.number().int().min(1).max(60),
   diaVencimento: z.number().int().min(1).max(31),
@@ -888,6 +892,8 @@ export const pagamentoContaPagarSchema = z.object({
   dataPagamento: z.string().min(1, "Data é obrigatória"),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
   banco: z.string().optional().nullable(),
+  /** De qual conta bancária saiu (o nome vai para `banco`). Ausente = a conta de pagamento da conta */
+  contaBancariaId: z.string().optional().nullable(),
   comprovante: z.string().optional().nullable(),
   observacao: z.string().optional().nullable(),
   /** D11: a diferença acima do saldo, confirmada na tela como juros ou multa (o servidor confere) */

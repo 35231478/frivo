@@ -98,6 +98,7 @@ futuro soma também o previsto até ele, menos o que está em aberto e já vence
 - **P0 do pagar.** Até ele entrar, todo pagamento fica em "(Em branco)". Quando o pagamento passar a guardar a
   conta, o P0 troca uma linha em `lib/financeiro/movimentos-server.ts` (`contaDoPagamento` e o campo no select do
   pagamento); a regra e as telas não mudam. Nenhum arquivo do contas a pagar é tocado pelo F1.
+  **Entrou (P0, 10/12):** o pagamento leva a conta gravada nele; os de antes do P0 seguem em "(Em branco)".
 
 ## Parte 2. Extrato de movimentações
 

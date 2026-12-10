@@ -132,7 +132,7 @@ describe.skipIf(!URL_PG)("Contas bancárias — cadastro (PostgreSQL real)", () 
     const a = await prisma.contaBancaria.findFirst({ where: { empresaId: "e1", nome: "Inter principal" } });
     const r = await excluir(a.id);
     expect(r.status).toBe(409);
-    expect(r.json.erro).toBe("Excluir bloqueado: 1 cobrança usa esta conta e 4 recebimentos caíram nela. Inative para tirá-la das cobranças novas.");
+    expect(r.json.erro).toBe("Excluir bloqueado: 1 cobrança usa esta conta e 4 recebimentos caíram nela. Inative para tirá-la dos lançamentos novos.");
 
     expect((await excluir("kOutra")).status).toBe(404);
     expect(await prisma.contaBancaria.count({ where: { id: "kOutra" } })).toBe(1);

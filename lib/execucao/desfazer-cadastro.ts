@@ -16,6 +16,7 @@ import {
 } from "@/lib/tecnico/desfazer-cadastro";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
+import { DO_APP } from "@/lib/colaborador/app";
 
 /** Editado depois de nascer (o escritório mexeu): a margem cobre o instante do próprio cadastro */
 const MARGEM_EDICAO_MS = 5_000;
@@ -102,7 +103,7 @@ export async function desfazerCadastroEquipamento(ctx: ContextoExecucao, d: Desf
   await prisma.osHistorico.create({
     data: {
       ordemServicoId: osId, usuarioId, acao: ACAO_CADASTRO_DESFEITO,
-      detalhes: `${titulo} (app do técnico): ${apagado ? "o equipamento saiu do cadastro do cliente" : "saiu desta OS; o equipamento fica (tem outros registros)"}.`,
+      detalhes: `${titulo} ${DO_APP}: ${apagado ? "o equipamento saiu do cadastro do cliente" : "saiu desta OS; o equipamento fica (tem outros registros)"}.`,
     },
   });
   return { ok: true, status: 200, dados: { equipamentoId: equipamento.id, equipamentoApagado: apagado, aviso: null } };

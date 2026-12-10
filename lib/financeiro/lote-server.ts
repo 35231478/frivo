@@ -24,7 +24,7 @@ export interface PedidoLote {
   usuarioId: string;
   acao: AcaoLote;
   ids: string[];
-  /** "baixar": data (dia civil), forma, conta bancária (receber) / banco em texto (pagar) */
+  /** "baixar": data (dia civil), forma e conta bancária (no pagar, sem ela = a conta de pagamento de cada conta) */
   data?: string | null;
   formaPagamento?: FormaPagamento | null;
   contaBancariaId?: string | null;
@@ -132,13 +132,23 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
     }
     const resumo = resumoLote(itens);
     const feitas: ItemFeito[] = [];
+    // Conta de onde sai: a escolhida no lote (já conferida na rota) ou a conta de pagamento de cada conta.
+    // O nome vai para `banco` (histórico), como no pagamento da linha
+    const idsSaida = [...new Set([p.contaBancariaId, ...linhas.map((l) => l.contaBancariaId)].filter((x): x is string => !!x))];
+    const nomeDaConta = new Map((p.acao === "baixar" && idsSaida.length
+      ? await tx.contaBancaria.findMany({ where: { id: { in: idsSaida }, empresaId: p.empresaId }, select: { id: true, nome: true } })
+      : []).map((b) => [b.id, b.nome]));
 
     for (const item of resumo.elegiveis) {
       const c = contas.get(item.id)!;
       if (p.acao === "baixar") {
         const data = diaCivilDeChave(p.data!)!;
+        const saida = p.contaBancariaId ?? c.contaBancariaId ?? null;
         await tx.pagamentoContaPagar.create({
-          data: { contaPagarId: c.id, valor: item.saldo, dataPagamento: data, formaPagamento: p.formaPagamento ?? null, banco: p.banco?.trim() || null, observacao: "Baixa em lote" },
+          data: {
+            contaPagarId: c.id, valor: item.saldo, dataPagamento: data, formaPagamento: p.formaPagamento ?? null,
+            contaBancariaId: saida, banco: (saida && nomeDaConta.get(saida)) || p.banco?.trim() || null, observacao: "Baixa em lote",
+          },
         });
         await recalcularContaPagar(c.id, tx);
         feitas.push({ id: c.id, numero: c.numero, detalhe: `${formatarMoeda(item.saldo)} em ${formatarData(data)}` });

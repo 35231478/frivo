@@ -31,7 +31,8 @@ function hojeBR() {
   return { ano, mes, dia };
 }
 
-export function ContaPagarForm({ initialData }: { initialData?: any }) {
+/** `contaPadraoId`: a conta padrão da empresa, marcada na conta nova (a mesma do recebimento) */
+export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: any; contaPadraoId?: string | null }) {
   const router = useRouter();
   const isEditing = !!initialData;
   const [erro, setErro] = useState("");
@@ -58,6 +59,8 @@ export function ContaPagarForm({ initialData }: { initialData?: any }) {
     dataVencimento: initialData?.dataVencimento ? String(initialData.dataVencimento).slice(0, 10) : "",
     formaPagamento: initialData?.formaPagamento ?? "",
     banco: initialData?.banco ?? "",
+    // Conta de pagamento: na nova, a conta padrão; editando, a da conta (as antigas não têm)
+    contaBancariaId: (initialData ? initialData.contaBancariaId : contaPadraoId) ?? "",
     pedidoCompraId: initialData?.pedidoCompraId ?? "",
     observacao: initialData?.observacao ?? "",
     categoriaId: initialData?.categoriaId ?? "",
@@ -122,6 +125,7 @@ export function ContaPagarForm({ initialData }: { initialData?: any }) {
           categoriaId: form.categoriaId || null,
           centroCustoId: form.centroCustoId || null,
           formaPagamento: form.formaPagamento || null,
+          contaBancariaId: form.contaBancariaId || null,
           observacao: form.observacao || null,
         }),
       });
@@ -154,6 +158,7 @@ export function ContaPagarForm({ initialData }: { initialData?: any }) {
           dataVencimento: form.dataVencimento || null,
           formaPagamento: form.formaPagamento || null,
           banco: form.banco || null,
+          contaBancariaId: form.contaBancariaId || null,
           pedidoCompraId: form.pedidoCompraId || null,
           observacao: form.observacao || null,
           categoriaId: form.categoriaId || null,
@@ -279,17 +284,20 @@ export function ContaPagarForm({ initialData }: { initialData?: any }) {
               </Select>
             </FormField>
           </FormGrid>
-          {!recorrente && (
+          <FormGrid>
+            <FormField label="Conta de pagamento" dica="De onde o dinheiro sai. Cadastre em Financeiro › Contas bancárias.">
+              <SeletorCadastro entidade="contas-bancarias" valor={form.contaBancariaId} vazio="Não definida" editavel onChange={(v) => upd("contaBancariaId", v)} nome="contaBancariaId" />
+            </FormField>
+            {!recorrente && <FormField label="Banco do fornecedor"><Input value={form.banco} onChange={(e) => upd("banco", e.target.value)} /></FormField>}
+          </FormGrid>
+          {!recorrente && !isEditing && pedidos.length > 0 && (
             <FormGrid>
-              <FormField label="Banco do fornecedor"><Input value={form.banco} onChange={(e) => upd("banco", e.target.value)} /></FormField>
-              {!isEditing && pedidos.length > 0 && (
-                <FormField label="Vincular a pedido de compra" hint="Opcional">
-                  <Select value={form.pedidoCompraId} onChange={(e) => upd("pedidoCompraId", e.target.value)}>
-                    <option value="">Nenhum</option>
-                    {pedidos.map((p) => <option key={p.id} value={p.id}>{p.numero}</option>)}
-                  </Select>
-                </FormField>
-              )}
+              <FormField label="Vincular a pedido de compra" hint="Opcional">
+                <Select value={form.pedidoCompraId} onChange={(e) => upd("pedidoCompraId", e.target.value)}>
+                  <option value="">Nenhum</option>
+                  {pedidos.map((p) => <option key={p.id} value={p.id}>{p.numero}</option>)}
+                </Select>
+              </FormField>
             </FormGrid>
           )}
           {/* Boleto é de UMA conta: cada ocorrência cola o seu quando o boleto chega */}

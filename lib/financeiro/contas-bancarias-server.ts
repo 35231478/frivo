@@ -33,7 +33,7 @@ export function situacaoBoletoDaIntegracao(
 export interface DadosDaConta {
   /** Saldo de hoje (lib/financeiro/movimentos) */
   saldo: number;
-  /** Cobranças e recebimentos que usam a conta: com movimento, a conta não é excluída (inativa) */
+  /** Cobranças, recebimentos, despesas e pagamentos que usam a conta: com movimento, a conta não é excluída (inativa) */
   movimentos: number;
   boleto: SituacaoBoletoConta | null;
 }
@@ -42,44 +42,48 @@ export interface DadosDaConta {
 export async function dadosDasContas(empresaId: string, contas: { id: string }[]): Promise<Map<string, DadosDaConta>> {
   const ids = contas.map((c) => c.id);
   if (!ids.length) return new Map();
-  const [saldos, cobrancas, recebimentos, integracoes] = await Promise.all([
+  const [saldos, cobrancas, recebimentos, despesas, pagamentos, integracoes] = await Promise.all([
     saldosDaEmpresa(empresaId),
     prisma.contaReceber.groupBy({ by: ["contaBancariaId"], where: { empresaId, contaBancariaId: { in: ids } }, _count: { _all: true } }),
     prisma.contaReceberRecebimento.groupBy({ by: ["contaBancariaId"], where: { empresaId, contaBancariaId: { in: ids } }, _count: { _all: true } }),
+    prisma.contaPagar.groupBy({ by: ["contaBancariaId"], where: { empresaId, contaBancariaId: { in: ids } }, _count: { _all: true } }),
+    prisma.pagamentoContaPagar.groupBy({ by: ["contaBancariaId"], where: { contaPagar: { empresaId }, contaBancariaId: { in: ids } }, _count: { _all: true } }),
     prisma.integracaoInter.findMany({ where: { empresaId, contaBancariaId: { in: ids } }, select: { contaBancariaId: true, ativo: true, certificado: true, ultimoErro: true } }),
   ]);
   const contar = (gs: { contaBancariaId: string | null; _count: { _all: number } }[]) => new Map(gs.map((g) => [g.contaBancariaId!, g._count._all]));
-  const nCobrancas = contar(cobrancas), nRecebimentos = contar(recebimentos);
+  const usos = [contar(cobrancas), contar(recebimentos), contar(despesas), contar(pagamentos)];
   const integ = new Map(integracoes.map((i) => [i.contaBancariaId!, i]));
   return new Map(contas.map((c) => [c.id, {
     saldo: saldos.porConta.get(c.id) ?? 0,
-    movimentos: (nCobrancas.get(c.id) ?? 0) + (nRecebimentos.get(c.id) ?? 0),
+    movimentos: usos.reduce((s, m) => s + (m.get(c.id) ?? 0), 0),
     boleto: situacaoBoletoDaIntegracao(integ.get(c.id) ?? null),
   }]));
 }
 
-/** A conta que vem marcada nas cobranças novas (ativa); null = nenhuma escolhida */
-export async function contaPadraoDaEmpresa(empresaId: string): Promise<string | null> {
-  const c = await prisma.contaBancaria.findFirst({ where: { empresaId, ativo: true, padrao: true }, select: { id: true } });
-  return c?.id ?? null;
-}
+/** A conta que vem marcada nas cobranças e nas despesas novas (ativa); null = nenhuma escolhida */
+export { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 
 /** O motivo que impede excluir a conta (null = pode): movimento ou boleto ligado */
 export async function motivoNaoExcluirConta(empresaId: string, id: string): Promise<string | null> {
-  const [cobrancas, recebimentos, integ, transferencias] = await Promise.all([
+  const [cobrancas, recebimentos, despesas, pagamentos, integ, transferencias] = await Promise.all([
     prisma.contaReceber.count({ where: { empresaId, contaBancariaId: id } }),
     prisma.contaReceberRecebimento.count({ where: { empresaId, contaBancariaId: id } }),
+    prisma.contaPagar.count({ where: { empresaId, contaBancariaId: id } }),
+    prisma.pagamentoContaPagar.count({ where: { contaPagar: { empresaId }, contaBancariaId: id } }),
     prisma.integracaoInter.count({ where: { empresaId, contaBancariaId: id } }),
     // Também a excluída: ela fica no histórico, presa à conta
     prisma.transferenciaConta.count({ where: { empresaId, OR: [{ contaOrigemId: id }, { contaDestinoId: id }] } }),
   ]);
-  if (cobrancas || recebimentos || transferencias) {
+  if (cobrancas || recebimentos || despesas || pagamentos || transferencias) {
     const partes = [
       cobrancas && `${cobrancas} ${cobrancas === 1 ? "cobrança usa" : "cobranças usam"} esta conta`,
       recebimentos && `${recebimentos} ${recebimentos === 1 ? "recebimento caiu" : "recebimentos caíram"} nela`,
+      despesas && `${despesas} ${despesas === 1 ? "despesa sai" : "despesas saem"} dela`,
+      pagamentos && `${pagamentos} ${pagamentos === 1 ? "pagamento saiu" : "pagamentos saíram"} dela`,
       transferencias && `${transferencias} ${transferencias === 1 ? "transferência passa" : "transferências passam"} por ela`,
-    ].filter(Boolean);
-    return `Excluir bloqueado: ${partes.join(" e ")}. Inative para tirá-la das cobranças novas.`;
+    ].filter(Boolean) as string[];
+    const lista = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} e ${partes.at(-1)}` : partes[0];
+    return `Excluir bloqueado: ${lista}. Inative para tirá-la dos lançamentos novos.`;
   }
   if (integ) return "Excluir bloqueado: o boleto cai nesta conta. Desligue “Emite boleto” antes.";
   return null;

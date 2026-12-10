@@ -34,13 +34,6 @@ export const FORNECEDOR_DA_CONTA = {
 /** Categoria, centro de custo e parcela da conta a receber (o nome em texto é o das contas antigas sem vínculo) */
 export const CLASSIFICACAO_RECEBER = { categoriaId: true, categoria: true, centroCustoId: true, parcelaNumero: true, parcelaTotal: true } as const;
 
-/**
- * A conta bancária de onde saiu o pagamento. Hoje o pagamento não guarda a conta (o P0 do contas a pagar cria
- * `pagamentos_conta_pagar.conta_bancaria_id`): todo pagamento fica em "(Em branco)". Quando o P0 entrar, é só pôr
- * `contaBancariaId: true` no select do pagamento abaixo e devolver `p.contaBancariaId` aqui.
- */
-const contaDoPagamento = (_p: { id: string }): string | null => null;
-
 /** As fontes do dinheiro que se mexeu no período, só da empresa (o filtro fino do dia é o das regras puras) */
 export async function fontesDoRealizado(empresaId: string, periodo: PeriodoDias, db: Db = prisma): Promise<FontesRealizado> {
   const naFaixa = faixaDaColuna(periodo);
@@ -61,7 +54,7 @@ export async function fontesDoRealizado(empresaId: string, periodo: PeriodoDias,
     db.pagamentoContaPagar.findMany({
       where: { ...PAGAMENTO_VALENDO, contaPagar: { empresaId, status: { not: "CANCELADO" } }, ...naFaixa("dataPagamento") },
       select: {
-        id: true, valor: true, dataPagamento: true, estornadoEm: true,
+        id: true, valor: true, dataPagamento: true, estornadoEm: true, contaBancariaId: true,
         contaPagar: { select: { id: true, numero: true, descricao: true, valorTotal: true, status: true, categoriaId: true, centroCustoId: true, ...FORNECEDOR_DA_CONTA } },
       },
     }),
@@ -82,7 +75,7 @@ export async function fontesDoRealizado(empresaId: string, periodo: PeriodoDias,
     })),
     antigas: antigas.map((c) => ({ ...c, nome: nomeCliente(c.cliente) })),
     pagamentos: pagamentos.map((p) => ({
-      id: p.id, valor: p.valor, dataPagamento: p.dataPagamento, estornadoEm: p.estornadoEm, contaBancariaId: contaDoPagamento(p),
+      id: p.id, valor: p.valor, dataPagamento: p.dataPagamento, estornadoEm: p.estornadoEm, contaBancariaId: p.contaBancariaId,
       conta: { ...p.contaPagar, nome: fornecedorDaConta(p.contaPagar).nome },
     })),
     transferencias: transferencias.map(({ contaOrigem, contaDestino, ...t }) => ({ ...t, origemNome: contaOrigem.nome, destinoNome: contaDestino.nome })),

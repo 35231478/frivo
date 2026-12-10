@@ -9,6 +9,7 @@ import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { hojeDiaCivil } from "@/lib/fuso";
 import { ContasPagarView, type ResumoPagar } from "@/components/financeiro/contas-pagar-view";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 
 export const metadata: Metadata = { title: "Contas a pagar" };
 
@@ -52,7 +53,7 @@ export default async function ContasPagarPage({
   });
   const statusGravado = sp.status === "VENCIDO" || sp.status === "PENDENTE";
   if (statusGravado) await marcarVencidas();
-  const [, total, agFiltrado, agAberto, aggCards, categorias, fornecedores, centros] = await Promise.all([
+  const [, total, agFiltrado, agAberto, aggCards, categorias, fornecedores, centros, contaPadraoId] = await Promise.all([
     statusGravado ? null : marcarVencidas(),
     prisma.contaPagar.count({ where }),
     prisma.contaPagar.aggregate({ where, _sum: { valorTotal: true } }),
@@ -62,6 +63,7 @@ export default async function ContasPagarPage({
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
     prisma.fornecedor.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    contaPadraoDaEmpresa(empresaId),
   ]);
   const pagina = paginaValida(paginaPedida, porPagina, total);
   const contas = total
@@ -95,6 +97,7 @@ export default async function ContasPagarPage({
         notaCompra: c.notaCompra ?? null, pedidoCompra: c.pedidoCompra ?? null,
         recorrenciaId: c.recorrenciaId ?? null, refAno: c.refAno ?? null, refMes: c.refMes ?? null,
         valorEstimado: c.valorEstimado,
+        contaBancariaId: c.contaBancariaId ?? null,
       }))}
       resumo={resumo}
       periodo={periodoTela(periodo)}
@@ -106,6 +109,7 @@ export default async function ContasPagarPage({
       total={total} pagina={pagina} porPagina={porPagina}
       totalFiltrado={Number(agFiltrado._sum.valorTotal ?? 0)} totalAberto={Number(agAberto._sum.saldoRestante ?? 0)}
       podeImportarNf={podeImportarNf}
+      contaPadraoId={contaPadraoId}
     />
   );
 }
