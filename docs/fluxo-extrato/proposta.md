@@ -75,7 +75,8 @@ A conta de cada movimento: a do recebimento ou pagamento; no previsto, a da cont
 **O saldo.** Saldo de uma conta num dia = saldo inicial do cadastro (se a data dele já passou) + os movimentos
 realizados da conta desde a data do saldo inicial até o dia. Sem data de saldo inicial, vale desde o primeiro
 movimento. O saldo "de todas" é a soma das contas mais os movimentos em branco. O saldo projetado de um dia
-futuro soma também o previsto até ele (a vencida em aberto: pergunta 1).
+futuro soma também o previsto até ele, menos o que está em aberto e já venceu (pergunta 1, conferida no print de
+10/12: o Conta Azul não conta o que está em aberto de parcela vencida).
 
 **Onde muda já, no PR F1:**
 
@@ -122,20 +123,22 @@ Extrato                                       [Nova ▾] [Relatórios ▾] [Expo
 | Nova ▾ | Receita (Alt+R), Despesa (Alt+D), Transferência (Alt+T). Receita e Despesa abrem o formulário comum do receber e do pagar (PR 1 do receber, P1 do pagar); até ele existir, as telas de hoje. Transferência abre a gaveta da Parte 3 |
 | Relatórios ▾ | Fluxo de caixa mensal; Relatórios financeiros quando existirem (outra sessão) |
 | Exportar, Imprimir | Planilha e PDF da lista com os filtros da tela |
-| Importar ▾ | As opções do Conta Azul (print pendente). A importação de extrato do banco (OFX) é da Parte 7 |
+| Importar ▾ | As do Conta Azul: "Com ajuda da IA" e "Por planilha manualmente". Entra quando o Frivo tiver a importação de lançamentos por planilha; a importação de extrato do banco (OFX) é da Parte 7 |
 | Período | `BarraPeriodo` da casa, pela data do movimento |
 | Pesquisar | Descrição, cliente ou fornecedor, número da conta, código de referência |
 | Conta | Seletor do cadastro: "Selecionar todas", "(Em branco)" e cada conta, com busca e "Aplicar" (o mesmo do fluxo e das listas de receber e pagar) |
-| Mais filtros | Os do Conta Azul, na ordem dele: Baixa, Categoria, Centro de custo, Cliente/Fornecedor, Forma de pagamento, Origem do lançamento, Previsão de pagamento/recebimento, (o meio da lista, print pendente), Recorrência, Situação, Situação do agendamento, Situação da conciliação, Tipo, Valor em aberto, Valor pago/recebido. Cada um entra quando o dado existir: agendamento com o P7 do pagar, conciliação com a Parte 7, recorrência com o PR 4 do receber |
+| Mais filtros | Os 16 do Conta Azul, na ordem dele: Baixa, Categoria, Centro de custo, Cliente/Fornecedor, Forma de pagamento, Origem do lançamento, Previsão de pagamento/recebimento, Recorrência, Situação, Situação do agendamento, Situação da conciliação, Tipo, Valor em aberto, Valor pago/recebido, Vencimento original, Data de cadastro. Cada um entra quando o dado existir: agendamento com o P7 do pagar, conciliação com a Parte 7, recorrência com o PR 4 do receber |
 | Totais | Receitas em aberto, Receitas realizadas, Despesas em aberto, Despesas realizadas, Total do período (a soma das quatro, despesas com sinal). Transferência não entra nos totais: não é receita nem despesa. Cada total filtra a lista ao clicar, como os cards das listas |
-| Uma linha por movimento | Cada recebimento e pagamento é uma linha realizada; o que falta de uma conta em aberto é uma linha em aberto. A conta paga em parte aparece duas vezes: o pagamento, na data dele, e o saldo, na data prevista. Transferência: uma linha por conta (saída e entrada); com todas as contas, as duas aparecem e se anulam no saldo (conferir no print) |
+| Uma linha por movimento | Cada recebimento e pagamento é uma linha realizada; o que falta de uma conta em aberto é uma linha em aberto. A conta paga em parte aparece duas vezes: o pagamento, na data dele, e o saldo, na data prevista. Transferência: duas linhas, a saída (negativa) e a entrada (positiva); com todas as contas, se anulam no saldo (print de 10/12) |
 | Data | Realizada: a data do dinheiro. Em aberto: a previsão, senão o vencimento |
-| Resumo do lançamento | A célula comum das listas de receber e pagar ("N/M - descrição", etiquetas de categoria e centro, cliente ou fornecedor, a origem do Frivo no fim). Transferência: "Transferência para Itaú movimento" / "de Inter PJ" |
-| Situação | Recebido, Pago, os selos de aberto de cada lista (A vencer, Vence hoje, Vencido), Transferido (conferir o nome no print) |
+| Resumo do lançamento | A célula comum das listas de receber e pagar: em cima "N/M - descrição" (N/M só na parcela); embaixo a etiqueta da categoria ("2 categorias" quando houver rateio) e o cliente ou fornecedor. Passar o mouse mostra os três. Transferência: a descrição dela e a etiqueta "Transferência de Saída" ou "Transferência de Entrada" |
+| Situação | Recebido, Pago, Em aberto, Transferido. A em aberto que já venceu: Vencido (o selo das listas do Frivo; o print não mostra uma vencida) |
 | Valor | Despesa e transferência de saída com sinal de menos, em vermelho, como no Conta Azul |
-| Saldo | Corre na ordem da data, a partir do saldo do dia anterior ao período (Parte 1). Linha em aberto: o saldo projetado, em cinza (a mesma regra do fluxo diário; vencida: pergunta 1) |
+| Saldo | Corre na ordem da data, a partir do saldo do dia anterior ao período (Parte 1): saldo inicial mais receitas menos despesas. Linha em aberto: o saldo projetado, em cinza. O que está em aberto e já venceu não entra no saldo, como diz o ⓘ do Conta Azul (pergunta 1) |
 | Ícones | Conciliada (Parte 7) e comprovante, só quando houver |
-| ⊕ Personalizar colunas | Escolher e ordenar as colunas. Data fica fixa. As 14 do Conta Azul: print pendente |
+| ⊕ Personalizar colunas | As 14 do Conta Azul, 5 marcadas: Data, Resumo do lançamento, Situação, Valor (R$), Saldo (R$); depois Origem do lançamento, Descrição, Cliente/Fornecedor, Recorrência, Categoria, Centro de Custo, Tipo, Forma de pagamento, Código de referência. A conta não é coluna |
+| Rodapé | "Totais do período", as datas do período e "Valor total do período (R$)" (o mesmo Total do período) |
+| ⓘ | Só no Total do período, no Resumo e no Saldo, com texto do Frivo |
 | No celular | Um cartão por linha: data e situação em cima, resumo, valor e saldo embaixo. Totais numa faixa que rola de lado. Seleção e lote como nas listas |
 
 **Ações da linha** (Ações ▾), na ordem do Conta Azul: Editar lançamento, Desfazer conciliação (só conciliada),
@@ -153,31 +156,37 @@ quantas não se aplicam.
 **O extrato não substitui as listas.** Contas a receber e Contas a pagar continuam como estão nas propostas
 delas. O extrato é a mesma informação por data, junta e com saldo, como no Conta Azul.
 
-**Como o F2 entrou (com as respostas de 09/12).**
+**Como o F2 entrou (com as respostas de 09/12 e os prints de 10/12).**
 
 - **Regra pura em `lib/financeiro/extrato.ts`**, servidor em `extrato-server.ts`: uma função (`extratoDaEmpresa`)
   para a tela, o Exportar (`/api/financeiro/extrato/exportar`) e o Imprimir (`/financeiro/extrato/imprimir`). As
   linhas realizadas são os movimentos do F1; as em aberto são o que falta de cada conta a receber (Previsto, A
   receber, Atrasado; a parcelada pelas parcelas, a excluída fora) e a pagar (Em aberto, Pago parcial, Vencido),
   pelo vencimento (a previsão ainda não existe). Conta sem vencimento fica fora do extrato.
-- **Pergunta 1.** A vencida em aberto entra no dia de hoje: aparece no período que tem hoje, com a data do
-  vencimento e o selo Vencido, e soma no saldo projetado. Num mês passado aparece só o realizado dele. A regra é o
-  `diaSaldo` da linha, num lugar só (`linhasEmAberto`).
+- **Pergunta 1.** A sugestão dizia "se o Conta Azul faz de outro jeito, seguimos o de lá", e o ⓘ do Saldo no extrato
+  dele diz que o que está em aberto de parcela vencida não entra. Então a vencida em aberto aparece na data dela,
+  com o selo Vencido, conta no total "em aberto" do período e não mexe no saldo. O que está em aberto e não venceu
+  soma no saldo projetado. A regra fica num lugar só (`entraNoSaldo`).
 - **Saldo.** Corre na ordem das linhas a partir do saldo do dia anterior ao período, com a regra do F1; o saldo
   final bate com `saldosNoDia` no último dia (o teste confere). Num período futuro, o saldo de partida já conta o
   que está em aberto até lá. Quando a data do saldo inicial de uma conta cai no período, ele vira uma linha "Saldo
   inicial", fora dos totais. Os filtros da lista (busca, Mais filtros, totais) só escondem linhas: o saldo de cada
-  uma é sempre o da conta. Saldo anterior e saldo no fim do período ficam no rodapé da lista.
+  uma é sempre o da conta.
 - **Conta.** O seletor mostra "Selecionar todas", "(Em branco)" e as contas ativas, como o "Saldo das contas
   ativas" do F1. Conta inativa fica fora do extrato; para ver o histórico dela, a pessoa reativa a conta.
-- **Mais filtros** com dado hoje, na ordem do Conta Azul: Categoria, Centro de custo, Situação, Tipo. Os outros
-  entram com o dado (agendamento no P7 do pagar, conciliação na Parte 7, recorrência no PR 4 do receber).
-- **Personalizar colunas** é o menu "Colunas" da tabela da casa (`TabelaPro`): Data, Resumo e Valor fixos; Conta,
-  Situação e Saldo podem sair. As 14 do Conta Azul esperam o print 2.
+- **Mais filtros** com dado hoje, na ordem do Conta Azul: Categoria, Centro de custo, Cliente/Fornecedor, Situação,
+  Tipo. Os outros entram com o dado (agendamento no P7 do pagar, conciliação na Parte 7, recorrência no PR 4 do
+  receber) ou num PR pequeno depois (Baixa, Forma de pagamento, Origem, valores, Vencimento original, Data de
+  cadastro).
+- **Personalizar colunas** é o menu "Colunas" da tabela da casa (`TabelaPro`), com as colunas do Conta Azul que o
+  Frivo já tem: as 5 marcadas e, escondidas, Descrição, Cliente/Fornecedor, Categoria, Centro de custo, Tipo e
+  Código de referência (o número da conta no Frivo). Origem do lançamento, Recorrência e Forma de pagamento entram
+  com o dado. O Exportar leva as mesmas colunas e a conta.
 - **Fora do F2:** Transferência no Nova ▾ (F3), Relatórios ▾ e Importar ▾ (vazios até ter o que pôr), ações da
   linha e em lote (F5), ícones de conciliação e comprovante (Parte 7). A célula do resumo é
   `components/financeiro/resumo-lancamento.tsx`, pronta para o PR 6 do receber usar. O lugar do item no menu
-  (hoje em Tesouraria) muda no F12.
+  (hoje em Tesouraria) muda no F12. O rascunho (`rascunho/index.html`) já deixa a vencida fora do saldo; no
+  resto, ele é de antes dos prints de 10/12, e vale o texto desta proposta.
 
 ## Parte 3. Transferência entre contas
 
@@ -223,7 +232,8 @@ Fluxo de caixa diário                                [Acessar relatório avanç
 ```
 
 - Cada número sai da lista de movimentos da Parte 1, somada por dia. Até hoje, só realizado; de amanhã em
-  diante, o previsto. Hoje: o realizado e o que ainda vence hoje.
+  diante, o previsto. Hoje: o realizado e o que ainda vence hoje. O que está em aberto e já venceu fica fora,
+  como no extrato (pergunta 1).
 - O saldo final do dia anterior ao mês é o saldo das contas filtradas naquele dia (Parte 1).
 - Clicar num dia abre o extrato daquele dia com o mesmo filtro de conta.
 - Filtrar por conta: o seletor comum ("Selecionar todas", "(Em branco)", cada conta, Aplicar). Com uma conta, a

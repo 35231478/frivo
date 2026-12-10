@@ -27,13 +27,15 @@ export async function GET(req: NextRequest) {
   const centro = new Map(centros.map((c) => [c.id, c.nome]));
   const reais = (v: number) => String(v).replace(".", ",");
 
-  const linhas = [["Data", "Número", "Descrição", "Cliente/Fornecedor", "Categoria", "Centro de custo", "Conta", "Situação", "Valor", "Saldo"]];
+  // As colunas do Conta Azul que o Frivo tem, na ordem dele, e a conta de cada linha
+  const linhas = [["Data", "Descrição", "Situação", "Valor", "Saldo", "Cliente/Fornecedor", "Categoria", "Centro de custo", "Tipo", "Código de referência", "Conta"]];
   for (const l of e.visiveis) {
     linhas.push([
-      formatarData(l.dia), l.numero, l.descricao, l.nome,
+      formatarData(l.dia), l.parcela ? `${l.parcela} - ${l.descricao}` : l.descricao, ROTULO_SITUACAO_EXTRATO[l.situacao],
+      reais(l.tipo === "SAIDA" ? -l.valor : l.valor), reais(l.saldo), l.nome,
       categoriaDaConta(l, categorias)?.nome ?? "", l.centroCustoId ? centro.get(l.centroCustoId) ?? "" : "",
+      l.origem === "SALDO_INICIAL" ? "" : l.tipo === "ENTRADA" ? "Receita" : "Despesa", l.numero,
       l.contaBancariaId ? conta.get(l.contaBancariaId) ?? "" : "(Em branco)",
-      ROTULO_SITUACAO_EXTRATO[l.situacao], reais(l.tipo === "SAIDA" ? -l.valor : l.valor), reais(l.saldo),
     ]);
   }
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula

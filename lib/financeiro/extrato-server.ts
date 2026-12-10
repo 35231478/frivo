@@ -15,10 +15,10 @@ import {
 } from "@/lib/financeiro/extrato";
 
 /** Os parâmetros da URL que filtram a lista (o período e a conta escolhem as linhas e o saldo) */
-export const PARAMS_FILTRO_EXTRATO = ["q", "card", "categoria", "centro", "situacao", "tipo"] as const;
+export const PARAMS_FILTRO_EXTRATO = ["q", "card", "categoria", "centro", "pessoa", "situacao", "tipo"] as const;
 
 export const filtrosDaUrl = (sp: ParamsUrl): FiltrosExtrato => ({
-  busca: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), situacao: um(sp.situacao), tipo: um(sp.tipo),
+  busca: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), situacao: um(sp.situacao), tipo: um(sp.tipo), pessoa: um(sp.pessoa),
 });
 
 export interface ExtratoDaEmpresa extends Extrato {
@@ -30,6 +30,8 @@ export interface ExtratoDaEmpresa extends Extrato {
   visiveis: Extrato["linhas"];
   filtros: FiltrosExtrato;
   ordem: "asc" | "desc";
+  /** Os clientes e fornecedores das linhas do período (o filtro Cliente/Fornecedor) */
+  pessoas: string[];
 }
 
 /** Do começo do saldo ao fim do período ("AAAA-MM-DD" ou null = sem limite) */
@@ -85,5 +87,6 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";
   const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));
   if (ordem === "desc") visiveis.reverse();
-  return { ...extrato, periodo, contas, escolhidas, visiveis, filtros, ordem };
+  const pessoas = [...new Set(extrato.linhas.map((l) => l.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  return { ...extrato, periodo, contas, escolhidas, visiveis, filtros, ordem, pessoas };
 }

@@ -20,14 +20,12 @@ export default async function ImprimirExtratoPage({ searchParams }: { searchPara
   if (!pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)) redirect("/sem-permissao");
   const empresaId = u.empresaId;
 
-  const [e, empresa, categorias, centros] = await Promise.all([
+  const [e, empresa, categorias] = await Promise.all([
     extratoDaEmpresa(empresaId, sp),
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true } }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
-    prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
   ]);
   const conta = new Map(e.contas.map((c) => [c.id, c.nome]));
-  const centro = new Map(centros.map((c) => [c.id, c.nome]));
   const ativas = e.contas.filter((c) => c.ativo);
   const todas = ativas.every((c) => e.escolhidas.has(c.id)) && e.escolhidas.has(CONTA_EM_BRANCO);
   const nomesContas = todas ? "Todas" : [...e.escolhidas].map((id) => (id === CONTA_EM_BRANCO ? "(Em branco)" : conta.get(id) ?? "")).join(", ") || "Nenhuma";
@@ -62,7 +60,7 @@ export default async function ImprimirExtratoPage({ searchParams }: { searchPara
       <table className="w-full border-collapse">
         <thead>
           <tr>
-            <th className={th}>Data</th><th className={th}>Resumo do lançamento</th><th className={th}>Conta</th><th className={th}>Situação</th>
+            <th className={th}>Data</th><th className={th}>Resumo do lançamento</th><th className={th}>Situação</th>
             <th className={cn(th, "text-right")}>Valor (R$)</th><th className={cn(th, "text-right")}>Saldo (R$)</th>
           </tr>
         </thead>
@@ -71,12 +69,9 @@ export default async function ImprimirExtratoPage({ searchParams }: { searchPara
             <tr key={l.id} className="break-inside-avoid">
               <td className={cn(td, "tabular-nums whitespace-nowrap")}>{formatarData(l.dia)}</td>
               <td className={td}>
-                <p>{l.numero ? `${l.numero} - ${l.descricao}` : l.descricao}</p>
-                <p className="text-[10px] text-ink-muted">
-                  {[categoriaDaConta(l, categorias)?.nome, l.centroCustoId ? centro.get(l.centroCustoId) : null, l.nome].filter(Boolean).join(" · ")}
-                </p>
+                <p>{l.parcela ? `${l.parcela} - ${l.descricao}` : l.descricao}</p>
+                <p className="text-[10px] text-ink-muted">{[categoriaDaConta(l, categorias)?.nome, l.nome].filter(Boolean).join(" · ")}</p>
               </td>
-              <td className={td}>{l.contaBancariaId ? conta.get(l.contaBancariaId) : "(Em branco)"}</td>
               <td className={td}>{ROTULO_SITUACAO_EXTRATO[l.situacao]}</td>
               <td className={cn(td, "text-right tabular-nums", l.tipo === "SAIDA" && "text-atrasado")}>{(l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor)}</td>
               <td className={cn(td, "text-right tabular-nums", !l.realizada && "text-ink-subtle")}>{valorSemMoeda(l.saldo)}</td>
@@ -85,11 +80,10 @@ export default async function ImprimirExtratoPage({ searchParams }: { searchPara
         </tbody>
       </table>
       {e.visiveis.length === 0 && <p className="py-6 text-center text-ink-muted">Nenhum lançamento no período</p>}
-      <p className="mt-3 text-ink-muted">
-        Saldo anterior: <strong className="text-ink">{formatarMoeda(e.saldoAnterior)}</strong>
-        <span className="mx-2">·</span>
-        Saldo no fim do período: <strong className="text-ink">{formatarMoeda(e.saldoFinal)}</strong>
-      </p>
+      <div className="mt-3 flex items-end justify-between">
+        <p className="font-semibold">Totais do período</p>
+        <p className="text-right"><span className="block text-[10px] text-ink-muted">Valor total do período (R$)</span><strong>{formatarMoeda(t.total.v)}</strong></p>
+      </div>
       <AutoPrint />
     </div>
   );

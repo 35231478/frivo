@@ -2,7 +2,7 @@
  * Fluxo e extrato, F2 (docs/fluxo-extrato/proposta.md, Parte 2), PostgreSQL real: o extrato da empresa.
  *  - as linhas são só da empresa (recebimentos, pagamentos, contas a receber e a pagar em aberto);
  *  - a conta inativa fica fora do "Selecionar todas", como fica fora do saldo das contas ativas (F1);
- *  - a vencida em aberto entra hoje; a parcelada entra pelas parcelas; a excluída fica fora;
+ *  - a vencida em aberto fica na data dela e fora do saldo; a parcelada entra pelas parcelas; a excluída fica fora;
  *  - sem o que está em aberto, o saldo final do extrato até hoje é o total do F1 (contas ativas e "(Em branco)").
  *   PG_TESTE_URL=postgresql://ci:ci@localhost:5432/ci npx vitest run tests/unit/fluxo-extrato-f2-extrato-pg
  */
@@ -79,26 +79,34 @@ describe.skipIf(!URL_PG)("F2: o extrato da empresa (PostgreSQL real)", () => {
     await prisma?.$disconnect();
   });
 
-  it("as linhas do mês: só da empresa, sem a conta inativa, a vencida hoje e a parcela no lugar do lançamento", async () => {
+  it("as linhas do mês: só da empresa, sem a conta inativa e com a parcela no lugar do lançamento", async () => {
     const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
     const e = await extratoDaEmpresa("e1", { mes: "2026-12" }, AGORA);
     expect(e.saldoAnterior).toBe(1000);
-    expect(e.linhas.map((l) => [l.numero, l.dia, l.situacao, l.valor, l.contaBancariaId, l.saldo])).toEqual([
-      ["CR-parcial", "2026-12-02", "RECEBIDO", 300, "inter", 1300],
-      ["CP-gas", "2026-12-05", "PAGO", 120, null, 1180],
-      ["CR-vencida", "2026-11-20", "VENCIDO", 400, "inter", 1580],
-      ["CP-aluguel", "2026-12-12", "A_VENCER", 800, null, 780],
-      ["CR-parc", "2026-12-18", "A_VENCER", 450, null, 1230],
-      ["CR-parcial", "2026-12-20", "A_VENCER", 700, "inter", 1930],
+    expect(e.linhas.map((l) => [l.numero, l.dia, l.situacao, l.valor, l.contaBancariaId, l.parcela, l.saldo])).toEqual([
+      ["CR-parcial", "2026-12-02", "RECEBIDO", 300, "inter", null, 1300],
+      ["CP-gas", "2026-12-05", "PAGO", 120, null, null, 1180],
+      ["CP-aluguel", "2026-12-12", "EM_ABERTO", 800, null, null, 380],
+      ["CR-parc", "2026-12-18", "EM_ABERTO", 450, null, "1/2", 830],
+      ["CR-parcial", "2026-12-20", "EM_ABERTO", 700, "inter", null, 1530],
     ]);
-    expect(e.totais.total).toEqual({ v: 930, q: 6 });
+    expect(e.totais.total).toEqual({ v: 530, q: 5 });
+  });
+
+  it("a vencida em aberto: no mês dela, com o selo Vencido, sem mexer no saldo", async () => {
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const e = await extratoDaEmpresa("e1", { mes: "2026-11" }, AGORA);
+    expect(e.linhas.map((l) => [l.numero || l.descricao, l.situacao, l.saldo])).toEqual([
+      ["CR-vencida", "VENCIDO", 0], ["Saldo inicial de Inter PJ", "SALDO_INICIAL", 1000],
+    ]);
   });
 
   it("sem o que está em aberto, o saldo até hoje é o total do F1", async () => {
     const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
     const { saldosDaEmpresa } = await import("@/lib/financeiro/movimentos-server");
     const e = await extratoDaEmpresa("e1", { de: "2026-11-01", ate: "2026-12-10" }, AGORA);
-    const aberto = e.linhas.filter((l) => !l.realizada && l.origem !== "SALDO_INICIAL").reduce((t, l) => t + (l.tipo === "ENTRADA" ? l.valor : -l.valor), 0);
+    const { entraNoSaldo } = await import("@/lib/financeiro/extrato");
+    const aberto = e.linhas.filter((l) => !l.realizada && entraNoSaldo(l)).reduce((t, l) => t + (l.tipo === "ENTRADA" ? l.valor : -l.valor), 0);
     const s = await saldosDaEmpresa("e1", AGORA);
     expect(Math.round((e.saldoFinal - aberto) * 100)).toBe(Math.round(s.total * 100));
   });

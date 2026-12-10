@@ -31,8 +31,14 @@ export interface Classificacao {
   categoriaId?: string | null;
   categoria?: string | null;
   centroCustoId?: string | null;
+  /** A parcela da conta a receber ("2 de 3") */
+  parcelaNumero?: number | null;
+  parcelaTotal?: number | null;
 }
-const classificacao = (c: Classificacao) => ({ categoriaId: c.categoriaId ?? null, categoria: c.categoria ?? null, centroCustoId: c.centroCustoId ?? null });
+const classificacao = (c: Classificacao) => ({
+  categoriaId: c.categoriaId ?? null, categoria: c.categoria ?? null, centroCustoId: c.centroCustoId ?? null,
+  parcela: c.parcelaNumero && c.parcelaTotal ? `${c.parcelaNumero}/${c.parcelaTotal}` : null,
+});
 
 /** Um recebimento de conta a receber (ContaReceberRecebimento) */
 export interface RecebimentoCaixa {
@@ -51,6 +57,7 @@ export interface RecebidaAntigaCaixa {
   id: string; numero: string; descricao: string; valor: unknown; status: string; valorRecebido: unknown;
   dataRecebimento: Date | string | null; excluidaEm?: Date | string | null; nome: string;
   categoriaId?: string | null; categoria?: string | null; centroCustoId?: string | null;
+  parcelaNumero?: number | null; parcelaTotal?: number | null;
 }
 /** Um pagamento de conta a pagar (PagamentoContaPagar) */
 export interface PagamentoCaixa {
@@ -105,6 +112,8 @@ export interface Movimento {
   categoriaId: string | null;
   categoria: string | null;
   centroCustoId: string | null;
+  /** "2/3" da parcela (null = sem parcela) */
+  parcela: string | null;
 }
 
 /**

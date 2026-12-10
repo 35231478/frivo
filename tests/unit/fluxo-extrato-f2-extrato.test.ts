@@ -3,7 +3,9 @@
  *  - uma linha por movimento: recebimento e pagamento realizados (a lista do F1) e o que falta das contas em aberto;
  *    a conta paga em parte aparece duas vezes (o pagamento e o saldo);
  *  - o saldo corre a partir do saldo do dia anterior ao período (a regra do F1) e o saldo final bate com saldosNoDia;
- *  - a vencida em aberto entra no dia de hoje (pergunta 1), com a data do vencimento e o selo Vencido;
+ *  - em aberto que não venceu soma no saldo; a vencida aparece na data dela com o selo Vencido e fica fora do saldo,
+ *    como no Conta Azul (pergunta 1, conferida no print de 10/12);
+ *  - as colunas são as 14 do Conta Azul (5 marcadas); a situação em aberto é "Em aberto";
  *  - "(Em branco)" é uma conta do seletor (pergunta 2); os totais deixam o saldo inicial fora;
  *  - os filtros da lista só escondem linhas: o saldo de cada uma é o da conta;
  *  - a tela, o Exportar e o Imprimir passam pela mesma função do servidor, com a permissão do Fluxo de caixa.
@@ -13,7 +15,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { movimentosRealizados, saldosNoDia, somaSaldos, type PagamentoCaixa, type RecebimentoCaixa } from "@/lib/financeiro/movimentos";
 import {
-  CONTA_EM_BRANCO, contasEscolhidas, linhaPassa, linhasEmAberto, montarExtrato,
+  CONTA_EM_BRANCO, contasEscolhidas, entraNoSaldo, linhaPassa, linhasEmAberto, montarExtrato,
   type ContaDoExtrato, type PagarEmAberto, type ReceberEmAberto,
 } from "@/lib/financeiro/extrato";
 
@@ -44,20 +46,20 @@ const DEZ = { de: "2026-12-01", ate: "2026-12-31" };
 const TODAS = new Set(["inter", "itau", CONTA_EM_BRANCO]);
 
 describe("F2: as linhas em aberto", () => {
-  it("o que falta de cada conta, pelo vencimento; a vencida entra no saldo hoje; previsão de contrato é Previsto", () => {
+  it("o que falta de cada conta, na data do vencimento: Em aberto; a que já venceu, Vencido e fora do saldo", () => {
     const ls = linhasEmAberto({
       receber: [
-        aReceber("1", 1000, "2026-12-20", "inter", { valorRecebido: 400 }),
+        aReceber("1", 1000, "2026-12-20", "inter", { valorRecebido: 400, parcelaNumero: 2, parcelaTotal: 3 }),
         aReceber("2", 300, "2026-12-03", "itau", { status: "ATRASADO" }),
         aReceber("3", 900, "2026-12-15", null, { status: "PREVISTO" }),
       ],
       pagar: [aPagar("4", 500, 200, HOJE, { status: "PAGO_PARCIAL" })],
     }, HOJE);
-    expect(ls.map((l) => [l.id, l.tipo, l.dia, l.diaSaldo, l.valor, l.situacao, l.parcial, l.contaBancariaId])).toEqual([
-      ["ar-1", "ENTRADA", "2026-12-20", "2026-12-20", 600, "A_VENCER", true, "inter"],
-      ["ar-2", "ENTRADA", "2026-12-03", HOJE, 300, "VENCIDO", false, "itau"],
-      ["ar-3", "ENTRADA", "2026-12-15", "2026-12-15", 900, "PREVISTO", false, null],
-      ["ap-4", "SAIDA", HOJE, HOJE, 200, "VENCE_HOJE", true, null],
+    expect(ls.map((l) => [l.id, l.tipo, l.dia, l.valor, l.situacao, l.parcial, l.contaBancariaId, l.parcela, entraNoSaldo(l)])).toEqual([
+      ["ar-1", "ENTRADA", "2026-12-20", 600, "EM_ABERTO", true, "inter", "2/3", true],
+      ["ar-2", "ENTRADA", "2026-12-03", 300, "VENCIDO", false, "itau", null, false],
+      ["ar-3", "ENTRADA", "2026-12-15", 900, "EM_ABERTO", false, null, null, true],
+      ["ap-4", "SAIDA", HOJE, 200, "EM_ABERTO", true, null, null, true],
     ]);
   });
 
@@ -90,24 +92,23 @@ describe("F2: o saldo do extrato", () => {
     pagar: [aPagar("p1", 250, 250, "2026-12-15")],
   }, HOJE);
 
-  it("parte do saldo do dia anterior ao período e corre na ordem; em aberto é projetado; a vencida de novembro entra hoje", () => {
+  it("parte do saldo do dia anterior ao período e corre na ordem; em aberto é projetado", () => {
     const e = montarExtrato({ contas, realizados, abertos, dias: DEZ, escolhidas: TODAS });
-    // 30/11: inter 1000 + 200, itau 500, (Em branco) -80
+    // 30/11: inter 1000 + 200, itau 500, (Em branco) -80 (a vencida de 28/11 não entra)
     expect(e.saldoAnterior).toBe(1620);
     expect(e.linhas.map((l) => [l.id, l.dia, l.saldo, l.realizada])).toEqual([
       ["r-dez", "2026-12-05", 1920, true],
       ["r-itau", "2026-12-06", 1970, true],
       ["p-dez", "2026-12-07", 1850, true],
-      ["ar-venc", "2026-11-28", 1920, false],
-      ["ap-p1", "2026-12-15", 1670, false],
-      ["ar-r1", "2026-12-20", 2070, false],
+      ["ap-p1", "2026-12-15", 1600, false],
+      ["ar-r1", "2026-12-20", 2000, false],
     ]);
-    expect(e.saldoFinal).toBe(2070);
+    expect(e.saldoFinal).toBe(2000);
   });
 
-  it("o saldo final bate com saldosNoDia no último dia, contando o em aberto no dia dele", () => {
+  it("o saldo final bate com saldosNoDia no último dia, contando o em aberto que não venceu no dia dele", () => {
     const e = montarExtrato({ contas, realizados, abertos, dias: DEZ, escolhidas: TODAS });
-    const todos = [...realizados, ...abertos.map((l) => ({ ...l, dia: l.diaSaldo }))];
+    const todos = [...realizados, ...abertos.filter(entraNoSaldo)];
     const s = saldosNoDia(contas, todos, DEZ.ate);
     expect(e.saldoFinal).toBe(somaSaldos([...s.porConta.values(), s.emBranco]));
   });
@@ -116,22 +117,25 @@ describe("F2: o saldo do extrato", () => {
     const { totais } = montarExtrato({ contas, realizados, abertos, dias: DEZ, escolhidas: TODAS });
     expect(totais.receitasRealizadas).toEqual({ v: 350, q: 2 });
     expect(totais.despesasRealizadas).toEqual({ v: 120, q: 1 });
-    expect(totais.receitasEmAberto).toEqual({ v: 470, q: 2 });
+    expect(totais.receitasEmAberto).toEqual({ v: 400, q: 1 });
     expect(totais.despesasEmAberto).toEqual({ v: 250, q: 1 });
-    expect(totais.total).toEqual({ v: 450, q: 6 });
+    expect(totais.total).toEqual({ v: 380, q: 5 });
   });
 
-  it("um mês passado: o realizado dele; o que está em aberto aparece no mês de hoje", () => {
+  it("um mês passado: a vencida em aberto aparece na data dela, entra no total em aberto e não mexe no saldo", () => {
     const e = montarExtrato({ contas, realizados, abertos, dias: { de: "2026-11-01", ate: "2026-11-30" }, escolhidas: TODAS });
-    expect(e.linhas.map((l) => l.id)).toEqual(["si-inter", "si-itau", "r-nov", "p-out"]);
+    expect(e.linhas.map((l) => [l.id, l.situacao, l.saldo])).toEqual([
+      ["si-inter", "SALDO_INICIAL", 1000], ["si-itau", "SALDO_INICIAL", 1500], ["r-nov", "RECEBIDO", 1700], ["p-out", "PAGO", 1620], ["ar-venc", "VENCIDO", 1620],
+    ]);
     expect(e.saldoAnterior).toBe(0);
     expect(e.saldoFinal).toBe(1620);
+    expect(e.totais.receitasEmAberto).toEqual({ v: 70, q: 1 });
   });
 
-  it("um mês futuro parte do saldo projetado: o realizado e tudo o que está em aberto até lá", () => {
+  it("um mês futuro parte do saldo projetado: o realizado e o que está em aberto até lá, sem as vencidas", () => {
     const e = montarExtrato({ contas, realizados, abertos, dias: { de: "2027-01-01", ate: "2027-01-31" }, escolhidas: TODAS });
     expect(e.linhas).toEqual([]);
-    expect(e.saldoAnterior).toBe(2070);
+    expect(e.saldoAnterior).toBe(2000); // o saldo final de dezembro
   });
 
   it("só uma conta: o saldo e as linhas dela; o saldo inicial no período vira linha e não entra nos totais", () => {
@@ -167,7 +171,8 @@ describe("F2: filtros da lista e seletor de conta", () => {
     expect(ids({ tipo: "DESPESA" })).toEqual(["p-2:60"]);
     expect(ids({ card: "RECEITAS_ABERTO" })).toEqual(["ar-3:120"]);
     expect(ids({ card: "RECEITAS_REALIZADAS" })).toEqual(["r-1:100"]);
-    expect(ids({ situacao: "A_VENCER" })).toEqual(["ar-3:120"]);
+    expect(ids({ situacao: "EM_ABERTO" })).toEqual(["ar-3:120"]);
+    expect(ids({ pessoa: "Refrigeração Polar" })).toEqual(["p-2:60"]);
     expect(ids({ categoria: "cat-b" })).toEqual(["p-2:60"]);
     expect(ids({ centro: "cc" })).toEqual(["r-1:100"]);
     expect(ids({ busca: "polar" })).toEqual(["p-2:60"]);
@@ -215,6 +220,9 @@ describe("F2: a tela, o Exportar e o Imprimir", () => {
     for (const t of ["Receitas em aberto", "Receitas realizadas", "Despesas em aberto", "Despesas realizadas", "Total do período"]) expect(tela).toContain(t);
     expect(tela).toContain("<SeletorContas");
     expect(tela).toContain('tela="extrato"');
+    // As 14 colunas do Conta Azul (5 marcadas) que o Frivo já tem; a conta não é coluna do extrato
+    const ids = [...tela.matchAll(/\{ id: "(\w+)", titulo: "([^"]+)"/g)].map((m) => m[2]);
+    expect(ids).toEqual(["Data", "Resumo do lançamento", "Situação", "Valor (R$)", "Saldo (R$)", "Descrição", "Cliente/Fornecedor", "Categoria", "Centro de custo", "Tipo", "Código de referência"]);
     expect(ler("components/financeiro/seletor-contas.tsx")).toContain("(Em branco)");
   });
 

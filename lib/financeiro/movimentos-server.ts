@@ -31,8 +31,8 @@ export const FORNECEDOR_DA_CONTA = {
   fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },
 } as const;
 
-/** Categoria e centro de custo da conta a receber (o nome em texto é o das contas antigas sem vínculo) */
-export const CLASSIFICACAO_RECEBER = { categoriaId: true, categoria: true, centroCustoId: true } as const;
+/** Categoria, centro de custo e parcela da conta a receber (o nome em texto é o das contas antigas sem vínculo) */
+export const CLASSIFICACAO_RECEBER = { categoriaId: true, categoria: true, centroCustoId: true, parcelaNumero: true, parcelaTotal: true } as const;
 
 /**
  * A conta bancária de onde saiu o pagamento. Hoje o pagamento não guarda a conta (o P0 do contas a pagar cria

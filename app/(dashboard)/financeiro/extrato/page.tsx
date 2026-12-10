@@ -35,17 +35,16 @@ export default async function ExtratoPage({ searchParams }: { searchParams: Prom
     <ExtratoView
       linhas={linhas.map((l) => ({
         id: l.id, origem: l.origem, tipo: l.tipo, dia: l.dia, valor: l.valor, saldo: l.saldo, realizada: l.realizada,
-        situacao: l.situacao, status: l.status, numero: l.numero, descricao: l.descricao, nome: l.nome, href: l.href,
-        categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, contaBancariaId: l.contaBancariaId, parcial: l.parcial,
+        situacao: l.situacao, numero: l.numero, descricao: l.descricao, nome: l.nome, parcela: l.parcela, href: l.href,
+        categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId,
       }))}
       totais={e.totais}
       periodo={periodoTela(e.periodo)}
-      filtros={{ q: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), situacao: um(sp.situacao), tipo: um(sp.tipo) }}
+      filtros={{ q: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), pessoa: um(sp.pessoa), situacao: um(sp.situacao), tipo: um(sp.tipo) }}
       contas={e.contas.filter((c) => c.ativo).map((c) => ({ id: c.id, nome: c.nome }))}
       escolhidas={[...e.escolhidas]}
-      categorias={categorias} centros={centros}
+      categorias={categorias} centros={centros} pessoas={e.pessoas}
       total={total} pagina={pagina} porPagina={porPagina} ordem={e.ordem}
-      saldoAnterior={e.saldoAnterior} saldoFinal={e.saldoFinal}
       podeReceber={pode(u.permissoes, "financeiro", "contasReceber", u.role)}
       podeVerPagar={pode(u.permissoes, "financeiro", "visualizar", u.role)}
     />

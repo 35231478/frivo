@@ -2,15 +2,16 @@
  * Extrato de movimentações (docs/fluxo-extrato/proposta.md, Parte 2): regras puras. O servidor (extrato-server)
  * busca só da empresa e passa por aqui; a tela, o Exportar, o Imprimir e os testes usam as MESMAS funções.
  *
- * Uma linha por movimento:
+ * Uma linha por movimento, na data dela:
  *  - REALIZADA: cada recebimento e pagamento (lib/financeiro/movimentos), na data do dinheiro;
  *  - EM ABERTO: o que falta de cada conta a receber e a pagar em aberto, na data do vencimento (a previsão, quando
  *    existir, entra no lugar dele). A conta paga em parte aparece duas vezes: o pagamento e o saldo;
  *  - SALDO INICIAL: o saldo inicial de uma conta, no dia dele, quando o dia cai no período (não é receita nem despesa).
  *
  * Saldo: corre na ordem das linhas a partir do saldo do dia anterior ao período (a regra de saldosNoDia, Parte 1).
- * A linha em aberto soma no saldo projetado. A vencida em aberto entra no dia de hoje (pergunta 1 do
- * docs/fluxo-extrato/perguntas.md): ela aparece no período de hoje, com a data do vencimento e o selo "Vencido".
+ * A linha em aberto que ainda não venceu soma no saldo (projetado); a VENCIDA em aberto não entra no saldo, como no
+ * Conta Azul (pergunta 1 do docs/fluxo-extrato/perguntas.md, conferida no print de 10/12): ela aparece na data dela
+ * com o selo "Vencido". A regra fica num lugar só: `entraNoSaldo`.
  * Os filtros da lista (busca, categoria, situação…) só escondem linhas: o saldo de cada linha é sempre o da conta.
  */
 import { chaveDiaCivil } from "@/lib/fuso";
@@ -31,6 +32,7 @@ export interface ReceberEmAberto {
   dataVencimento: Date | string | null; excluidaEm?: Date | string | null;
   contaBancariaId: string | null;
   categoriaId?: string | null; categoria?: string | null; centroCustoId?: string | null;
+  parcelaNumero?: number | null; parcelaTotal?: number | null;
 }
 /** Conta a pagar em aberto, pelo que falta pagar */
 export interface PagarEmAberto {
@@ -53,10 +55,10 @@ export const receberEmAbertoValendo = (c: ReceberEmAberto) =>
 export const pagarEmAbertoValendo = (c: PagarEmAberto) =>
   (PAGAR_EM_ABERTO as readonly string[]).includes(c.status) && !!c.dataVencimento && cent(c.saldoRestante) > 0;
 
-export type SituacaoExtrato = "RECEBIDO" | "PAGO" | "PREVISTO" | "A_VENCER" | "VENCE_HOJE" | "VENCIDO" | "SALDO_INICIAL";
+/** As situações do extrato, como no Conta Azul: Recebido, Pago, Em aberto; e Vencido, a em aberto que já venceu */
+export type SituacaoExtrato = "RECEBIDO" | "PAGO" | "EM_ABERTO" | "VENCIDO" | "SALDO_INICIAL";
 export const ROTULO_SITUACAO_EXTRATO: Record<SituacaoExtrato, string> = {
-  RECEBIDO: "Recebido", PAGO: "Pago", A_VENCER: "A vencer", VENCE_HOJE: "Vence hoje", VENCIDO: "Vencido", PREVISTO: "Previsto",
-  SALDO_INICIAL: "Saldo inicial",
+  RECEBIDO: "Recebido", PAGO: "Pago", EM_ABERTO: "Em aberto", VENCIDO: "Vencido", SALDO_INICIAL: "Saldo inicial",
 };
 export type OrigemLinha = OrigemMovimento | "RECEBER" | "PAGAR" | "SALDO_INICIAL";
 
@@ -64,8 +66,6 @@ export interface LinhaExtrato extends Omit<Movimento, "origem"> {
   origem: OrigemLinha;
   /** Já aconteceu (o dinheiro se mexeu); em aberto = projetado */
   realizada: boolean;
-  /** Onde a linha entra no saldo e no período: o dia dela; a vencida em aberto, hoje */
-  diaSaldo: string;
   situacao: SituacaoExtrato;
   /** O status gravado da conta em aberto (o selo da lista de cada uma) */
   status: string | null;
@@ -73,11 +73,14 @@ export interface LinhaExtrato extends Omit<Movimento, "origem"> {
   saldo: number;
 }
 
-/** A situação de uma linha em aberto pelo dia (Vencido, Vence hoje, A vencer); previsão de contrato: Previsto */
-export function situacaoEmAberto(dia: string, hoje: string, status?: string): SituacaoExtrato {
-  if (status === "PREVISTO") return "PREVISTO";
-  return dia < hoje ? "VENCIDO" : dia === hoje ? "VENCE_HOJE" : "A_VENCER";
-}
+/** A situação de uma linha em aberto pelo dia: Vencido (antes de hoje) ou Em aberto */
+export const situacaoEmAberto = (dia: string, hoje: string): SituacaoExtrato => (dia < hoje ? "VENCIDO" : "EM_ABERTO");
+
+/**
+ * A linha mexe no saldo? Realizada sim; em aberto só se não venceu (o Conta Azul não conta o que está em aberto de
+ * parcela vencida). Se a regra mudar, muda aqui.
+ */
+export const entraNoSaldo = (l: Pick<LinhaExtrato, "realizada" | "situacao">) => l.realizada || l.situacao !== "VENCIDO";
 
 /** As linhas em aberto (sem saldo ainda), de todas as datas */
 export function linhasEmAberto(e: { receber: ReceberEmAberto[]; pagar: PagarEmAberto[] }, hoje: string): LinhaExtrato[] {
@@ -86,9 +89,9 @@ export function linhasEmAberto(e: { receber: ReceberEmAberto[]; pagar: PagarEmAb
     if (!receberEmAbertoValendo(c)) continue;
     const dia = chaveDiaCivil(c.dataVencimento!);
     lista.push({
-      id: `ar-${c.id}`, origem: "RECEBER", tipo: "ENTRADA", dia, diaSaldo: dia < hoje ? hoje : dia, valor: reais(saldoReceber(c)),
+      id: `ar-${c.id}`, origem: "RECEBER", tipo: "ENTRADA", dia, valor: reais(saldoReceber(c)),
       contaBancariaId: c.contaBancariaId ?? null, parcial: cent(c.valorRecebido) > 0, realizada: false,
-      situacao: situacaoEmAberto(dia, hoje, c.status), status: c.status,
+      situacao: situacaoEmAberto(dia, hoje), status: c.status, parcela: parcelaDe(c),
       contaId: c.id, numero: c.numero, descricao: c.descricao, nome: c.nome, href: hrefContaReceber(c.id),
       categoriaId: c.categoriaId ?? null, categoria: c.categoria ?? null, centroCustoId: c.centroCustoId ?? null, saldo: 0,
     });
@@ -97,7 +100,7 @@ export function linhasEmAberto(e: { receber: ReceberEmAberto[]; pagar: PagarEmAb
     if (!pagarEmAbertoValendo(c)) continue;
     const dia = chaveDiaCivil(c.dataVencimento!);
     lista.push({
-      id: `ap-${c.id}`, origem: "PAGAR", tipo: "SAIDA", dia, diaSaldo: dia < hoje ? hoje : dia, valor: reais(cent(c.saldoRestante)),
+      id: `ap-${c.id}`, origem: "PAGAR", tipo: "SAIDA", dia, valor: reais(cent(c.saldoRestante)), parcela: null,
       contaBancariaId: c.contaBancariaId ?? null, parcial: cent(c.saldoRestante) < cent(c.valorTotal), realizada: false,
       situacao: situacaoEmAberto(dia, hoje), status: c.status,
       contaId: c.id, numero: c.numero, descricao: c.descricao, nome: c.nome, href: hrefContaPagar(c.id),
@@ -107,9 +110,13 @@ export function linhasEmAberto(e: { receber: ReceberEmAberto[]; pagar: PagarEmAb
   return lista;
 }
 
+/** "2/3" da parcela (sem parcela, null) */
+export const parcelaDe = (c: { parcelaNumero?: number | null; parcelaTotal?: number | null }) =>
+  c.parcelaNumero && c.parcelaTotal ? `${c.parcelaNumero}/${c.parcelaTotal}` : null;
+
 /** Um movimento realizado como linha do extrato */
 export const linhaRealizada = (m: Movimento): LinhaExtrato => ({
-  ...m, realizada: true, diaSaldo: m.dia, situacao: m.tipo === "ENTRADA" ? "RECEBIDO" : "PAGO", status: null, saldo: 0,
+  ...m, realizada: true, situacao: m.tipo === "ENTRADA" ? "RECEBIDO" : "PAGO", status: null, saldo: 0,
 });
 
 export interface ContaDoExtrato extends ContaParaSaldo {
@@ -138,11 +145,10 @@ export interface Extrato {
 
 const ORDEM_ORIGEM: Record<string, number> = { SALDO_INICIAL: 0 };
 const ordemLinha = (a: LinhaExtrato, b: LinhaExtrato) =>
-  a.diaSaldo.localeCompare(b.diaSaldo)
+  a.dia.localeCompare(b.dia)
   || (ORDEM_ORIGEM[a.origem] ?? 1) - (ORDEM_ORIGEM[b.origem] ?? 1)
   || Number(b.realizada) - Number(a.realizada)
   || (a.tipo === b.tipo ? 0 : a.tipo === "ENTRADA" ? -1 : 1)
-  || a.dia.localeCompare(b.dia)
   || a.numero.localeCompare(b.numero)
   || a.id.localeCompare(b.id);
 
@@ -160,7 +166,7 @@ export function montarExtrato(p: {
   const { contas, dias, escolhidas } = p;
   const escolhida = (contaBancariaId: string | null) => escolhidas.has(contaBancariaId ?? CONTA_EM_BRANCO);
   const todas = [...p.realizados.map(linhaRealizada), ...p.abertos];
-  const doSaldo = todas.map((l) => ({ tipo: l.tipo, valor: l.valor, dia: l.diaSaldo, contaBancariaId: l.contaBancariaId }));
+  const doSaldo = todas.filter(entraNoSaldo).map((l) => ({ tipo: l.tipo, valor: l.valor, dia: l.dia, contaBancariaId: l.contaBancariaId }));
   const somaEscolhidas = (dia: string) => {
     const s = saldosNoDia(contas, doSaldo, dia);
     return somaSaldos([...contas.filter((c) => escolhidas.has(c.id)).map((c) => s.porConta.get(c.id) ?? 0), escolhidas.has(CONTA_EM_BRANCO) ? s.emBranco : 0]);
@@ -173,19 +179,20 @@ export function montarExtrato(p: {
   // A linha mexe no saldo? A mesma regra de saldosNoDia: movimento de antes da data do saldo inicial já está nele
   const contaNoSaldo = (l: LinhaExtrato) => {
     if (l.origem === "SALDO_INICIAL") return true;
-    if (!l.contaBancariaId) return !inicioEmBranco || l.diaSaldo >= inicioEmBranco;
+    if (!entraNoSaldo(l)) return false;
+    if (!l.contaBancariaId) return !inicioEmBranco || l.dia >= inicioEmBranco;
     if (!inicio.has(l.contaBancariaId)) return false;
     const de = inicio.get(l.contaBancariaId);
-    return !de || l.diaSaldo >= de;
+    return !de || l.dia >= de;
   };
 
-  const linhas = todas.filter((l) => escolhida(l.contaBancariaId) && noPeriodo(l.diaSaldo, dias));
+  const linhas = todas.filter((l) => escolhida(l.contaBancariaId) && noPeriodo(l.dia, dias));
   for (const c of contas) {
     const de = inicio.get(c.id);
     if (!de || !escolhidas.has(c.id) || !noPeriodo(de, dias) || cent(c.saldoInicial) === 0) continue;
     const v = cent(c.saldoInicial);
     linhas.push({
-      id: `si-${c.id}`, origem: "SALDO_INICIAL", tipo: v >= 0 ? "ENTRADA" : "SAIDA", dia: de, diaSaldo: de, valor: reais(Math.abs(v)),
+      id: `si-${c.id}`, origem: "SALDO_INICIAL", tipo: v >= 0 ? "ENTRADA" : "SAIDA", dia: de, valor: reais(Math.abs(v)), parcela: null,
       contaBancariaId: c.id, parcial: false, realizada: true, situacao: "SALDO_INICIAL", status: null,
       contaId: c.id, numero: "", descricao: `Saldo inicial de ${c.nome}`, nome: "", href: "",
       categoriaId: null, categoria: null, centroCustoId: null, saldo: 0,
@@ -229,6 +236,8 @@ export interface FiltrosExtrato {
   situacao?: string;
   /** RECEITA | DESPESA */
   tipo?: string;
+  /** Cliente ou fornecedor (o nome) */
+  pessoa?: string;
 }
 
 /** Sem acento e em minúsculas, para a busca */
@@ -236,7 +245,7 @@ const normal = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLower
 
 /** A linha passa nos filtros da lista? (o período e a conta já escolheram as linhas) */
 export function linhaPassa(l: LinhaExtrato, f: FiltrosExtrato): boolean {
-  const algum = !!(f.busca?.trim() || f.card || f.categoria || f.centro || f.situacao || f.tipo);
+  const algum = !!(f.busca?.trim() || f.card || f.categoria || f.centro || f.situacao || f.tipo || f.pessoa);
   // O saldo inicial não é receita nem despesa: aparece só sem filtro
   if (l.origem === "SALDO_INICIAL") return !algum;
   if (f.card) {
@@ -247,6 +256,7 @@ export function linhaPassa(l: LinhaExtrato, f: FiltrosExtrato): boolean {
   if (f.situacao && l.situacao !== f.situacao) return false;
   if (f.categoria && l.categoriaId !== f.categoria) return false;
   if (f.centro && l.centroCustoId !== f.centro) return false;
+  if (f.pessoa && l.nome !== f.pessoa) return false;
   const q = normal(f.busca?.trim() ?? "");
   if (q && !normal(`${l.numero} ${l.descricao} ${l.nome}`).includes(q)) return false;
   return true;

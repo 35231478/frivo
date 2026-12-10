@@ -8,7 +8,7 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
 import { ROTULO_SITUACAO_EXTRATO, type CardExtrato, type LinhaExtrato, type SituacaoExtrato, type TotaisExtrato } from "@/lib/financeiro/extrato";
-import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { BarraPeriodo, CardResumo, GradeCards, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, FiltroBusca, inputFiltro } from "@/components/listagem/barra-filtros";
@@ -20,10 +20,10 @@ import { ResumoLancamento } from "@/components/financeiro/resumo-lancamento";
 
 /** Uma linha do extrato já pronta para a tela (sem o que a tela não usa) */
 export type LinhaExtratoTela = Pick<LinhaExtrato,
-  "id" | "origem" | "tipo" | "dia" | "valor" | "saldo" | "realizada" | "situacao" | "status" | "numero" | "descricao" | "nome"
-  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaBancariaId" | "parcial">;
+  "id" | "origem" | "tipo" | "dia" | "valor" | "saldo" | "realizada" | "situacao" | "numero" | "descricao" | "nome" | "parcela"
+  | "href" | "categoriaId" | "categoria" | "centroCustoId">;
 
-export interface FiltrosExtratoTela { q: string; card: string; categoria: string; centro: string; situacao: string; tipo: string }
+export interface FiltrosExtratoTela { q: string; card: string; categoria: string; centro: string; pessoa: string; situacao: string; tipo: string }
 
 interface Opcao { id: string; nome: string; ativo: boolean }
 
@@ -37,33 +37,34 @@ export interface ExtratoViewProps {
   escolhidas: string[];
   categorias: CategoriaFinanceiraOpcao[];
   centros: Opcao[];
+  /** Clientes e fornecedores das linhas do período */
+  pessoas: string[];
   total: number; pagina: number; porPagina: number;
   ordem: "asc" | "desc";
-  saldoAnterior: number;
-  saldoFinal: number;
   /** Nova receita (Contas a receber) e abrir a receita na lista dela */
   podeReceber: boolean;
   /** Abrir a despesa (Contas a pagar) */
   podeVerPagar: boolean;
 }
 
-/** Selo e cor da situação (os mesmos das listas de receber e pagar) */
-function selo(l: Pick<LinhaExtratoTela, "situacao" | "status" | "dia" | "tipo">) {
+/** Selo e cor da situação (as cores das listas de receber e pagar) */
+function selo(l: Pick<LinhaExtratoTela, "situacao" | "dia" | "tipo">) {
   if (l.situacao === "SALDO_INICIAL") return null;
   if (l.situacao === "RECEBIDO") return statusVisualReceber("RECEBIDO", null);
   if (l.situacao === "PAGO") return statusVisualPagar("PAGO_TOTAL", null);
-  return l.tipo === "ENTRADA" ? statusVisualReceber(l.status ?? "A_RECEBER", l.dia) : statusVisualPagar("PENDENTE", l.dia);
+  if (l.situacao === "VENCIDO") return statusVisualPagar("PENDENTE", l.dia);
+  return { label: ROTULO_SITUACAO_EXTRATO.EM_ABERTO, classe: "bg-atencao-claro text-atencao-texto" };
 }
 
 /** As situações do filtro (sem o saldo inicial, que não é lançamento) */
 const SITUACOES = (Object.keys(ROTULO_SITUACAO_EXTRATO) as SituacaoExtrato[]).filter((v) => v !== "SALDO_INICIAL").map((v) => ({ v, l: ROTULO_SITUACAO_EXTRATO[v] }));
 
-const CARDS: { key: CardExtrato | "TOTAL"; rotulo: string; icone: ComponentType<{ className?: string }>; cor: string; dica: string }[] = [
-  { key: "RECEITAS_ABERTO", rotulo: "Receitas em aberto", icone: ArrowDownCircle, cor: "text-primary-600", dica: "O que falta receber das contas a receber com data no período. A vencida em aberto entra no período de hoje." },
-  { key: "RECEITAS_REALIZADAS", rotulo: "Receitas realizadas", icone: TrendingUp, cor: "text-success-600", dica: "O dinheiro que entrou no período, pela data de cada recebimento." },
-  { key: "DESPESAS_ABERTO", rotulo: "Despesas em aberto", icone: ArrowUpCircle, cor: "text-atencao-texto", dica: "O que falta pagar das contas a pagar com data no período. A vencida em aberto entra no período de hoje." },
-  { key: "DESPESAS_REALIZADAS", rotulo: "Despesas realizadas", icone: TrendingDown, cor: "text-atrasado", dica: "O dinheiro que saiu no período, pela data de cada pagamento." },
-  { key: "TOTAL", rotulo: "Total do período", icone: Sigma, cor: "text-ink", dica: "Receitas menos despesas do período, em aberto e realizadas." },
+const CARDS: { key: CardExtrato | "TOTAL"; rotulo: string; icone: ComponentType<{ className?: string }>; cor: string }[] = [
+  { key: "RECEITAS_ABERTO", rotulo: "Receitas em aberto", icone: ArrowDownCircle, cor: "text-primary-600" },
+  { key: "RECEITAS_REALIZADAS", rotulo: "Receitas realizadas", icone: TrendingUp, cor: "text-success-600" },
+  { key: "DESPESAS_ABERTO", rotulo: "Despesas em aberto", icone: ArrowUpCircle, cor: "text-atencao-texto" },
+  { key: "DESPESAS_REALIZADAS", rotulo: "Despesas realizadas", icone: TrendingDown, cor: "text-atrasado" },
+  { key: "TOTAL", rotulo: "Total do período", icone: Sigma, cor: "text-ink" },
 ];
 
 export function ExtratoView(p: ExtratoViewProps) {
@@ -73,6 +74,7 @@ export function ExtratoView(p: ExtratoViewProps) {
   const card = filtros.card;
   const hrefReceita = "/financeiro/contas-receber/nova";
   const hrefDespesa = "/financeiro/contas-pagar/nova";
+  const faixa = periodo.dias?.de && periodo.dias?.ate ? `${formatarData(periodo.dias.de)} a ${formatarData(periodo.dias.ate)}` : periodo.rotulo;
 
   // Atalhos do Nova (como no Conta Azul): Alt+R receita, Alt+D despesa
   useEffect(() => {
@@ -90,8 +92,7 @@ export function ExtratoView(p: ExtratoViewProps) {
   const exportar = () => { window.location.href = `/api/financeiro/extrato/exportar${query()}`; };
   const imprimir = () => { window.open(`/financeiro/extrato/imprimir${query()}`, "_blank", "noopener"); };
 
-  const nomeCentro = (id: string | null) => (id ? centros.find((c) => c.id === id)?.nome ?? null : null);
-  const nomeConta = (id: string | null) => (id ? p.contas.find((c) => c.id === id)?.nome ?? "" : "(Em branco)");
+  const nomeCentro = (id: string | null) => (id ? centros.find((c) => c.id === id)?.nome ?? "" : "");
   const hrefLinha = (l: LinhaExtratoTela) =>
     !l.href ? undefined : l.tipo === "ENTRADA" ? (p.podeReceber ? l.href : undefined) : (p.podeVerPagar ? l.href : undefined);
   const sel = (k: keyof FiltrosExtratoTela) => ({
@@ -101,6 +102,7 @@ export function ExtratoView(p: ExtratoViewProps) {
   const valorCls = (l: LinhaExtratoTela) => (l.tipo === "SAIDA" ? "text-atrasado" : "text-ink");
   const valorTexto = (l: LinhaExtratoTela) => (l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor);
   const saldoCls = (l: LinhaExtratoTela) => (l.realizada ? (l.saldo < 0 ? "text-atrasado" : "text-ink") : "text-ink-subtle");
+  const tipoTexto = (l: LinhaExtratoTela) => (l.origem === "SALDO_INICIAL" ? "" : l.tipo === "ENTRADA" ? "Receita" : "Despesa");
 
   const Situacao = ({ l }: { l: LinhaExtratoTela }) => {
     const s = selo(l);
@@ -108,10 +110,10 @@ export function ExtratoView(p: ExtratoViewProps) {
     return <span className={cn("inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap", s.classe)} data-situacao={l.situacao}>{s.label}</span>;
   };
   const Resumo = ({ l }: { l: LinhaExtratoTela }) => (
-    <ResumoLancamento numero={l.numero} descricao={l.descricao} conta={l} categorias={categorias} centro={nomeCentro(l.centroCustoId)} nome={l.nome} />
+    <ResumoLancamento descricao={l.descricao} parcela={l.parcela} conta={l} categorias={categorias} nome={l.nome} />
   );
 
-  const comFiltro = !!(filtros.q || filtros.card || filtros.categoria || filtros.centro || filtros.situacao || filtros.tipo);
+  const comFiltro = !!(filtros.q || filtros.card || filtros.categoria || filtros.centro || filtros.pessoa || filtros.situacao || filtros.tipo);
   const Vazio = () => (
     <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
       <p className="text-sm font-medium text-ink">{comFiltro ? "Nenhum lançamento com estes filtros" : "Nenhum lançamento no período"}</p>
@@ -144,7 +146,7 @@ export function ExtratoView(p: ExtratoViewProps) {
       </div>
 
       <BarraFiltros
-        periodo={<BarraPeriodo periodo={periodo} navegar={navegar} dica="Pela data do movimento: a do dinheiro, e a do vencimento no que está em aberto (a vencida em aberto entra hoje)." />}
+        periodo={<BarraPeriodo periodo={periodo} navegar={navegar} />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no extrato" carregando={pendente} />}
         campos={<SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />}
         navegar={navegar}
@@ -156,6 +158,10 @@ export function ExtratoView(p: ExtratoViewProps) {
           { id: "centro", label: "Centro de custo", params: ["centro"], render: () => (
             <FiltroBusca param="centro" rotulo="Centro de custo" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
               opcoes={centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
+          ) },
+          { id: "pessoa", label: "Cliente/Fornecedor", params: ["pessoa"], render: () => (
+            <FiltroBusca param="pessoa" rotulo="Cliente/Fornecedor" valor={filtros.pessoa} onChange={(v) => navegar({ pessoa: v || null })}
+              opcoes={p.pessoas.map((x) => ({ value: x, label: x }))} />
           ) },
           { id: "situacao", label: "Situação", params: ["situacao"], render: () => (
             <select {...sel("situacao")} aria-label="Situação">
@@ -178,7 +184,8 @@ export function ExtratoView(p: ExtratoViewProps) {
           const t = c.key === "TOTAL" ? totais.total
             : { RECEITAS_ABERTO: totais.receitasEmAberto, RECEITAS_REALIZADAS: totais.receitasRealizadas, DESPESAS_ABERTO: totais.despesasEmAberto, DESPESAS_REALIZADAS: totais.despesasRealizadas }[c.key];
           return (
-            <CardResumo key={c.key} id={c.key} rotulo={c.rotulo} icone={c.icone} cor={c.cor} dica={c.dica} v={t.v} q={t.q} unidade={["lançamento", "lançamentos"]}
+            <CardResumo key={c.key} id={c.key} rotulo={c.rotulo} icone={c.icone} cor={c.cor} v={t.v} q={t.q} unidade={["lançamento", "lançamentos"]}
+              dica={c.key === "TOTAL" ? `Receitas menos despesas do período, de ${faixa}.` : undefined}
               ativo={card === c.key} onClick={c.key === "TOTAL" ? undefined : () => navegar({ card: card === c.key ? null : c.key })} />
           );
         })}
@@ -191,12 +198,18 @@ export function ExtratoView(p: ExtratoViewProps) {
             atributos={{ "data-tabela-extrato": true }}
             ordenacao={{ ativa: "data", dir: ordem, onOrdenar: () => navegar({ ordem: ordem === "asc" ? "desc" : null }) }}
             colunas={[
+              // As 14 do Conta Azul, na ordem dele: as 5 primeiras marcadas; as outras no menu "Colunas" (as que o Frivo já tem)
               { id: "data", titulo: "Data", largura: 96, obrigatoria: true, ordenar: "data" },
-              { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true },
-              { id: "conta", titulo: "Conta", largura: 150, classe: "truncate" },
+              { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, dica: "A descrição do lançamento, a categoria e o cliente ou fornecedor." },
               { id: "situacao", titulo: "Situação", largura: 132 },
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
-              { id: "saldo", titulo: "Saldo (R$)", alinhar: "direita", largura: 128, dica: "O saldo das contas escolhidas depois do lançamento. Em cinza, o saldo projetado com o que está em aberto." },
+              { id: "saldo", titulo: "Saldo (R$)", alinhar: "direita", largura: 128, dica: "O saldo inicial das contas escolhidas mais as receitas, menos as despesas. Em cinza, com o que está em aberto. O que está em aberto e já venceu não entra." },
+              { id: "descricao", titulo: "Descrição", largura: 200, classe: "truncate", oculta: true },
+              { id: "pessoa", titulo: "Cliente/Fornecedor", largura: 180, classe: "truncate", oculta: true },
+              { id: "categoria", titulo: "Categoria", largura: 150, classe: "truncate", oculta: true },
+              { id: "centro", titulo: "Centro de custo", largura: 140, classe: "truncate", oculta: true },
+              { id: "tipo", titulo: "Tipo", largura: 90, oculta: true },
+              { id: "codigo", titulo: "Código de referência", largura: 120, classe: "truncate", oculta: true, dica: "O número da conta no Frivo." },
             ]}
             cartoes={(
               <ul className="divide-y divide-surface-border" data-cartoes-extrato>
@@ -231,20 +244,30 @@ export function ExtratoView(p: ExtratoViewProps) {
               celulas: {
                 data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.dia)}</span>,
                 resumo: <Resumo l={l} />,
-                conta: <span className={PLANILHA.apagado} title={nomeConta(l.contaBancariaId)} data-conta={l.contaBancariaId ?? "branco"}>{nomeConta(l.contaBancariaId)}</span>,
                 situacao: <Situacao l={l} />,
                 valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor>{valorTexto(l)}</span>,
                 saldo: <span className={cn(PLANILHA.numero, saldoCls(l))} data-saldo>{valorSemMoeda(l.saldo)}</span>,
+                descricao: <span title={l.descricao}>{l.descricao}</span>,
+                pessoa: <span className={PLANILHA.apagado} title={l.nome}>{l.nome}</span>,
+                categoria: <span className={PLANILHA.apagado}>{categoriaDaConta(l, categorias)?.nome ?? ""}</span>,
+                centro: <span className={PLANILHA.apagado}>{nomeCentro(l.centroCustoId)}</span>,
+                tipo: <span className={PLANILHA.apagado}>{tipoTexto(l)}</span>,
+                codigo: <span className={PLANILHA.codigo}>{l.numero}</span>,
               },
             }))}
           />
         )}
-        <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40 space-y-2">
-          <p className="text-sm text-ink-muted" data-saldos-periodo>
-            Saldo anterior: <strong className="text-ink tabular-nums" data-saldo-anterior>{formatarMoeda(p.saldoAnterior)}</strong>
-            <span className="mx-2 text-ink-subtle">·</span>
-            Saldo no fim do período: <strong className="text-ink tabular-nums" data-saldo-final>{formatarMoeda(p.saldoFinal)}</strong>
-          </p>
+        <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40 space-y-3">
+          <div className="flex items-end justify-between gap-3 flex-wrap" data-totais-periodo>
+            <div>
+              <p className="text-sm font-semibold text-ink">Totais do período</p>
+              <p className="text-xs text-ink-muted">{faixa}</p>
+            </div>
+            <p className="text-right">
+              <span className="block text-xs text-ink-muted">Valor total do período (R$)</span>
+              <strong className="text-ink tabular-nums" data-total-periodo>{formatarMoeda(totais.total.v)}</strong>
+            </p>
+          </div>
           <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="lançamentos" />
         </div>
       </div>
