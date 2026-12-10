@@ -13,12 +13,22 @@ import { ehParcelado, motivoNaoParcelarDespesa, parcelasDaDespesa } from "@/lib/
 import { principalDoRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ErroRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
 import { conferirRateioDespesa, gravarRateioPagar, rateioDasParcelas } from "@/lib/financeiro/rateio-pagar-server";
+import { motivoRepeticao, regraDaEntrada, repeticaoSchema } from "@/lib/financeiro/recorrencia-receber-server";
+import { criarRepeticaoPagar } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 
 /**
  * O corpo + o rateio (P3): a conta dividida entre categorias (e cada linha entre centros). Com ele, a categoria e o
  * centro da conta são os da maior linha; categoriaId e centroCustoId do corpo não valem.
  */
-const schema = contaPagarSchema.extend({ rateio: rateioSchema.optional().nullable() });
+const schema = contaPagarSchema.extend({
+  rateio: rateioSchema.optional().nullable(),
+  /**
+   * Repetir lançamento (P4): a regra do módulo comum, sempre com fim (de 2 a 120 ocorrências), a mesma do contas a
+   * receber. Não se combina com as parcelas nem com o boleto. Cada ocorrência é uma conta independente, com o valor
+   * do lançamento (o de cada ocorrência) e a competência dela.
+   */
+  repeticao: repeticaoSchema.optional().nullable(),
+});
 
 export async function GET() {
   const guard = await exigirPermissao("financeiro", "visualizar");
@@ -50,6 +60,12 @@ export async function POST(req: NextRequest) {
 
   // Fornecedor opcional, como no Conta Azul (pergunta 4): tarifa de banco, imposto
   const parcelado = ehParcelado(d.parcelas);
+  if (d.repeticao && parcelado) return erroNoCampo("repeticao", "Repetir lançamento e parcelamento não se combinam: escolha um dos dois.");
+  const regra = d.repeticao ? regraDaEntrada(d.repeticao, d.dataCompetencia) : null;
+  if (regra) {
+    const motivo = motivoRepeticao(regra, d.descricao, d.valorTotal);
+    if (motivo) return erroNoCampo("repeticao", motivo);
+  }
   if (parcelado) {
     const motivo = motivoNaoParcelarDespesa(d.valorTotal, d.parcelas!, d.boleto);
     if (motivo) return NextResponse.json({ erro: motivo }, { status: 400 });
@@ -90,6 +106,28 @@ export async function POST(req: NextRequest) {
   try { obra = await obraParaGravar(d.projetoId, empresaId); }
   catch (e) { if (e instanceof ErroObraDaConta) return erroNoCampo("projetoId", e.message, e.status); throw e; }
 
+  const quem = { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" };
+  if (regra) {
+    // Repetir: a regra e TODAS as ocorrências de uma vez, na mesma transação (ou tudo, ou nada)
+    const r = await prisma.$transaction((tx) => criarRepeticaoPagar(tx, {
+      empresaId, usuarioId: guard.session.user.id ?? null, regra, rateio: rateio?.linhas ?? null,
+      dados: {
+        descricao: d.descricao, valor: d.valorTotal,
+        fornecedorId: fornecedor.fornecedorId ?? null, fornecedorNome: fornecedor.nome ?? "", fornecedorCnpj: fornecedor.documento ?? null,
+        categoriaId: categoria.categoriaId ?? null, centroCustoId: centro.centroCustoId ?? null,
+        contaBancariaId: contaPagamento.contaBancariaId ?? null, formaPagamento: d.formaPagamento || null,
+        codigoReferencia: d.codigoReferencia || null, observacao: d.observacao || null, projetoId: obra.projetoId ?? null,
+      },
+    }), { timeout: 60_000, maxWait: 10_000 });
+    if (obra.projetoId) {
+      for (const c of r.contas) await registrarContaNaObra(empresaId, quem, null, obra.projetoId, { numero: c.numero, descricao: d.descricao, valorTotal: d.valorTotal });
+    }
+    return NextResponse.json({
+      recorrenciaId: r.recorrencia.id, ocorrencias: r.contas.length,
+      contas: r.contas.map((c) => ({ id: c.id, numero: c.numero, recorrenciaNumero: c.recorrenciaNumero })),
+    }, { status: 201 });
+  }
+
   const numero = await proximoNumeroContaPagar(empresaId);
   const dados = {
       empresaId,
@@ -116,7 +154,6 @@ export async function POST(req: NextRequest) {
       dataCompetencia: d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
       codigoReferencia: d.codigoReferencia || null,
   };
-  const quem = { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" };
   if (!parcelado) {
     // Com rateio: a conta e as linhas na MESMA transação
     const conta = await prisma.$transaction(async (tx) => {

@@ -18,6 +18,8 @@ import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER, WHERE_OS_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { condContratoVencendo, condContratoVencido } from "@/lib/contratos/vigencia";
 import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
+import { condOrigemReceber } from "@/lib/financeiro/lista-receber";
+import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
@@ -265,6 +267,8 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
         { descricao: { contains: q, mode: "insensitive" } },
         // Nova receita: o código que o cliente usa (pedido de compra) também acha a conta
         { codigoReferencia: { contains: q, mode: "insensitive" } },
+        // PR 6: o texto antigo do banco (as contas velhas que só têm ele; o filtro "Banco" saiu)
+        { banco: { contains: q, mode: "insensitive" } },
         { cliente: { OR: [{ nome: { contains: q, mode: "insensitive" } }, { nomeFantasia: { contains: q, mode: "insensitive" } }] } },
       ],
     });
@@ -275,7 +279,20 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   if (sp.categoria) and.push({ OR: [{ categoriaId: sp.categoria }, { rateios: { some: { categoriaId: sp.categoria } } }] });
   if (sp.centro) and.push({ OR: [{ centroCustoId: sp.centro }, { rateios: { some: { centros: { some: { centroCustoId: sp.centro } } } } }] });
   if (sp.forma) where.formaPagamento = sp.forma;
-  if (sp.banco) where.banco = { contains: sp.banco, mode: "insensitive" };
+  // PR 6: a Conta (de recebimento), pelo cadastro: "contas=id1,id2,branco" ("branco" = sem conta; sem o parâmetro =
+  // todas). O texto livre "Banco" saiu: o texto antigo é achado pela busca
+  const contas = contasDoFiltro(sp.contas);
+  if (contas) {
+    const ids = contas.filter((c) => c !== CONTA_EM_BRANCO);
+    and.push({ OR: [...(ids.length ? [{ contaBancariaId: { in: ids } }] : []), ...(contas.includes(CONTA_EM_BRANCO) ? [{ contaBancariaId: null }] : []), ...(contas.length ? [] : [{ id: { in: [] } }])] });
+  }
+  // PR 6 (Mais filtros do Conta Azul): origem, data do lançamento (quando foi criada) e previsão de recebimento
+  const origem = condOrigemReceber(sp.origem ?? "");
+  if (origem) and.push(origem);
+  const lancamento = periodoInstanteBR(sp.lancDe, sp.lancAte);
+  if (lancamento) and.push({ criadoEm: lancamento });
+  const previsao = periodoDiaCivil(sp.prevDe, sp.prevAte);
+  if (previsao) and.push({ previsaoRecebimento: previsao });
   if (sp.valorMin) where.valor = { ...(where.valor ?? {}), gte: Number(sp.valorMin) };
   if (sp.valorMax) where.valor = { ...(where.valor ?? {}), lte: Number(sp.valorMax) };
   const venc = periodoDiaCivil(sp.vencDe, sp.vencAte);
@@ -294,6 +311,12 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
 }
 
 export { AVISO_PENDENTE, DIAS_SEM_AVISO };
+
+/** As contas do filtro "Conta" (`contas=id1,id2,branco`); null = todas (sem o parâmetro); "nenhuma" = [] */
+export function contasDoFiltro(param: string | undefined): string[] | null {
+  if (!param?.trim()) return null;
+  return param.split(",").map((s) => s.trim()).filter((s) => s && s !== "nenhuma");
+}
 /**
  * A conta vencida há mais de DIAS_SEM_AVISO dias sem aviso ao cliente: o alerta do painel conta, e o filtro da lista
  * mostra, as mesmas contas. A A_RECEBER de vencimento passado também entra (a lista a trata como vencida).

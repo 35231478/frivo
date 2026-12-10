@@ -425,8 +425,10 @@ Editar lançamento(s) em lote: print pendente. Até ele, a seleção só soma e 
 - **Linhas:** a avulsa ("1x"); o lançamento parcelado uma vez só ("3x", com o valor cheio); cada ocorrência da
   repetição, com o ícone (despesa recorrente e mensalidade de contrato). Ficam fora a cancelada, a excluída e a
   renegociação: vale a cobrança original, como no total do receber.
-- **Data:** receita na competência, senão no vencimento. Despesa com mês de referência: o dia do vencimento dentro
-  daquele mês; sem ele, o vencimento.
+- **Data:** receita na competência, senão no vencimento. Despesa na competência (P1 do pagar); sem ela, com mês de
+  referência, o dia do vencimento dentro daquele mês; sem os dois, o vencimento.
+- **Despesa parcelada (P1 do pagar):** uma linha só, a da 1ª parcela, que é o lançamento: "3x", o número sem o "/1"
+  e a soma das parcelas não canceladas. A duplicata da nota de compra não é lançamento parcelado e segue uma por uma.
 - **Origem:** Venda (receita de medição, fatura, orçamento, contrato ou obra), Compra (despesa de nota ou pedido de
   compra) e Lançamento financeiro. A origem do Frivo com link fica no fim do resumo.
 - **Seleção:** "N registros selecionados", Limpar e Excluir lançamento(s). A exclusão vai um por um, pela regra da

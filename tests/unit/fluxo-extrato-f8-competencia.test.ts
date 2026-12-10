@@ -112,3 +112,37 @@ describe("F8: onde fica", () => {
     expect(s).toMatch(/db\.contaPagar\.findMany\(\{\s*where: \{\s*empresaId, status: \{ not: "CANCELADO" \}/);
   });
 });
+
+/** Ajuste do F8 com o P1 do pagar: a data de competência e o parcelado da despesa */
+describe("F8, com o P1 do pagar: a despesa pela competência e o parcelado uma vez só", () => {
+  it("a data de competência vem antes do mês de referência e do vencimento", () => {
+    expect(diaDaDespesa({ dataCompetencia: d("2026-11-28"), refAno: 2026, refMes: 12, dataVencimento: d("2027-01-05"), criadoEm: d("2026-10-01") })).toBe("2026-11-28");
+    expect(diaDaDespesa({ dataCompetencia: null, refAno: null, refMes: null, dataVencimento: d("2026-12-05"), criadoEm: d("2026-10-01") })).toBe("2026-12-05");
+  });
+
+  it("o lançamento parcelado é a 1ª parcela: uma linha, com o valor cheio, \"3x\" e o número sem o /1", () => {
+    const l = linhaDaDespesa(despesa("p1", { numero: "CP-2026-0042/1", valorTotal: 100, lancamentoId: "p1", parcelaTotal: 3, valorLancamento: 300 }));
+    expect(l).toMatchObject({ condicao: "3x", valor: 300, numero: "CP-2026-0042", contaId: "p1" });
+    // A conta à vista e a duplicata da nota (sem lançamento) seguem uma por uma
+    expect(linhaDaDespesa(despesa("av", { valorTotal: 40 }))).toMatchObject({ condicao: "1x", valor: 40, numero: "CP-av" });
+    expect(linhaDaDespesa(despesa("nf", { numero: "CP-nf/2", parcelaTotal: 3, notaCompraId: "n" }))).toMatchObject({ condicao: "1x", numero: "CP-nf/2", origem: "COMPRA" });
+  });
+
+  it("as outras parcelas não entram na lista nem nos totais", () => {
+    const vencimentos = ["2026-12-10", "2026-12-20", "2026-12-30"];
+    const parcelas = [1, 2, 3].map((n) => despesa(`p${n}`, {
+      numero: `CP-9/${n}`, valorTotal: 100, lancamentoId: "p1", parcelaTotal: 3, ...(n === 1 && { valorLancamento: 300 }),
+      dataCompetencia: d("2026-12-01"), dataVencimento: d(vencimentos[n - 1]),
+    }));
+    const c = montarCompetencia({ receitas: [], despesas: parcelas, dias: { de: "2026-12-01", ate: "2026-12-31" }, filtros: {}, ordem: "competencia", dir: "asc" });
+    expect(c.visiveis.map((l) => l.id)).toEqual(["cp-p1"]);
+    expect(c.totais).toMatchObject({ despesas: { v: -300, q: 1 }, total: { v: -300, q: 1 } });
+  });
+
+  it("o servidor lê a competência e entra no parcelado pela 1ª parcela, somando as parcelas não canceladas", () => {
+    const s = ler("lib/financeiro/competencia-server.ts");
+    expect(s).toContain('{ OR: [{ lancamentoId: null }, { parcelaNumero: 1 }] }');
+    expect(s).toContain('faixa("dataCompetencia")');
+    expect(s).toContain('parcelas: { where: { status: { not: "CANCELADO" } }, select: { valorTotal: true } }');
+  });
+});

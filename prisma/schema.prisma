@@ -570,9 +570,12 @@ model Empresa {
   categoriasFinanceiras   CategoriaFinanceira[]
   categoriasPadrao        CategoriaPadrao[]
   rateiosReceber          ContaReceberRateio[]
+  recorrenciasReceber     ContaReceberRecorrencia[]
   rateiosReceberCentros   ContaReceberRateioCentro[]
   rateiosPagar            ContaPagarRateio[]
   rateiosPagarCentros     ContaPagarRateioCentro[]
+  anexosReceber           ContaReceberAnexo[]
+  anexosPagar             ContaPagarAnexo[]
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
   contasBancarias         ContaBancaria[]
@@ -1214,6 +1217,8 @@ model Usuario {
   comissaoLancamentos    ComissaoLancamento[]        @relation("ComissaoLancamentoUsuario")
   comissaoTetos          ComissaoTeto[]              @relation("ComissaoTetoUsuario")
   orcamentoAnexos        OrcamentoAnexo[]            @relation("OrcamentoAnexoAutor")
+  contaReceberAnexos     ContaReceberAnexo[]         @relation("ContaReceberAnexoAutor")
+  contaPagarAnexos       ContaPagarAnexo[]           @relation("ContaPagarAnexoAutor")
   orcamentoEventos       OrcamentoEvento[]           @relation("OrcamentoEventoAutor")
   contaReceberEventos    ContaReceberEvento[]        @relation("ContaReceberEventoUsuario")
   recebimentosReceber    ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
@@ -1663,6 +1668,8 @@ model Cliente {
   orcamentos              Orcamento[]
   medicoes                Medicao[]
   contasReceber           ContaReceber[]
+  /// Repetir lançamento (PR 4): as regras de receita repetida do cliente
+  recorrenciasReceber     ContaReceberRecorrencia[]
   tabelaPreco             TabelaPreco?             @relation(fields: [tabelaPrecoId], references: [id])
 
   notasFiscais   NotaFiscal[]
@@ -4812,6 +4819,9 @@ model ContaReceber {
   codigoReferencia   String?   @map("codigo_referencia") @db.VarChar(60)
   /// NSU da maquininha: só guardado e mostrado (o Frivo não concilia cartão)
   nsu                String?   @db.VarChar(40)
+  /// Previsão de recebimento (PR 6): a data em que o cliente disse que paga. Só guardada e mostrada: não mexe no
+  /// vencimento, no status nem nos juros do boleto
+  previsaoRecebimento DateTime? @map("previsao_recebimento") @db.Date
   canceladaEm        DateTime? @map("cancelada_em")
   motivoCancelamento String?   @map("motivo_cancelamento")
   /// Exclusão LÓGICA (só conta manual sem nota fiscal): some das listas, o registro e o histórico ficam
@@ -4871,8 +4881,16 @@ model ContaReceber {
   notasFiscais NotaFiscal[]
   /// Rateio (PR 3): as categorias da conta, cada uma com o valor e os centros de custo dela
   rateios      ContaReceberRateio[]
+  /// Anexos (PR 5): PDF e imagens da conta, com o arquivo fora do banco
+  anexos       ContaReceberAnexo[]
+  /// Repetir lançamento (PR 4): a regra que gerou a conta e o número dela no conjunto ("5/12"; o total é o número de
+  /// ocorrências da regra). O índice único (regra, número) é a trava contra conta em dobro; nulos não conflitam
+  recorrenciaId     String?                  @map("recorrencia_id")
+  recorrenciaNumero Int?                     @map("recorrencia_numero")
+  recorrencia       ContaReceberRecorrencia? @relation(fields: [recorrenciaId], references: [id], onDelete: SetNull)
 
   @@unique([contratoId, refAno, refMes])
+  @@unique([recorrenciaId, recorrenciaNumero])
   @@index([categoriaId])
   @@index([centroCustoId])
   @@index([contaBancariaId])
@@ -4990,6 +5008,7 @@ model ContaBancaria {
   contasPagar       ContaPagar[]
   pagamentosPagar   PagamentoContaPagar[]
   recorrenciasPagar ContaPagarRecorrencia[]
+  recorrenciasReceber ContaReceberRecorrencia[]
   /// A conta em que o boleto do Inter cai (emite boleto)
   integracaoInter IntegracaoInter?
   /// Transferências que saíram desta conta e que entraram nela
@@ -5173,6 +5192,7 @@ model CategoriaFinanceira {
   /// Linhas de rateio das contas a pagar (P3): em uso, a categoria não é excluída (RESTRICT)
   rateiosPagar       ContaPagarRateio[]
   recorrenciasPagar  ContaPagarRecorrencia[]
+  recorrenciasReceber ContaReceberRecorrencia[]
   /// Fornecedores que têm esta categoria como padrão (aprendida na nota de compra)
   fornecedoresPadrao Fornecedor[]
   notasCompra        NotaCompra[]
@@ -5197,6 +5217,117 @@ model CategoriaPadrao {
   @@unique([empresaId, operacao])
   @@index([categoriaId])
   @@map("categorias_padrao")
+}
+
+/// Anexo da conta a receber (Contas a receber, PR 5; docs/contas-receber/proposta.md, 1.2 "Observações e Anexo"): PDF
+/// ou imagem, mais de um por conta. No desenho do OsAnexo com o arquivo fora do banco (docs/arquivos-fora-do-banco.md):
+/// o arquivo vai para o armazenamento privado e a linha guarda a chave, com `conteudo` vazio; sem armazenamento (ou se
+/// ele falhar), o arquivo fica em `conteudo` e a linha é marcada `arquivoPendente`. O tipo é o lido dos bytes.
+model ContaReceberAnexo {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  contaReceberId  String   @map("conta_receber_id")
+  nome            String
+  /// MIME decidido pelos BYTES (application/pdf ou imagem)
+  tipo            String
+  tamanho         Int
+  /// O arquivo no banco só quando o armazenamento falhou ou está desligado (arquivoPendente); senão, vazio
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  /// sha256 (hex) do arquivo gravado no armazenamento — conferido ao gravar
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+
+  empresa      Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contaReceber ContaReceber @relation(fields: [contaReceberId], references: [id], onDelete: Cascade)
+  criadoPor    Usuario?     @relation("ContaReceberAnexoAutor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([contaReceberId])
+  @@index([empresaId])
+  @@index([chaveArquivo])
+  @@map("conta_receber_anexos")
+}
+
+/// Anexos da despesa (Contas a pagar, P5; docs/contas-pagar/p5-anexo.md): o mesmo desenho de conta_receber_anexos.
+/// PDF e imagem, mais de um por conta; o arquivo fora do banco (lib/arquivos), no banco só quando pendente.
+model ContaPagarAnexo {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  contaPagarId    String   @map("conta_pagar_id")
+  nome            String
+  /// MIME decidido pelos BYTES (application/pdf ou imagem)
+  tipo            String
+  tamanho         Int
+  /// O arquivo no banco só quando o armazenamento falhou ou está desligado (arquivoPendente); senão, vazio
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  /// sha256 (hex) do arquivo gravado no armazenamento — conferido ao gravar
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contaPagar ContaPagar @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+  criadoPor  Usuario?   @relation("ContaPagarAnexoAutor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([contaPagarId])
+  @@index([empresaId])
+  @@index([chaveArquivo])
+  @@map("conta_pagar_anexos")
+}
+
+/// Repetir lançamento (Contas a receber, PR 4; docs/contas-receber/proposta.md, 1.4): a REGRA da receita que se
+/// repete, SEMPRE com fim (2 a 120 ocorrências; resposta 1 do Edione). Guarda o que cada ocorrência herda e a frequência
+/// (a cada `passo` `frequencia`: DIA, SEMANA, MES ou ANO). As ocorrências nascem todas de uma vez, na mesma transação da
+/// regra: cada uma é uma conta a receber inteira e independente, com recorrenciaId e recorrenciaNumero. As regras de
+/// data são as do módulo comum (lib/financeiro/recorrencia.ts).
+model ContaReceberRecorrencia {
+  id                 String          @id @default(cuid())
+  empresaId          String          @map("empresa_id")
+  clienteId          String          @map("cliente_id")
+  descricao          String
+  /// O valor de CADA ocorrência (não multiplica)
+  valor              Decimal         @db.Decimal(12, 2)
+  categoriaId        String?         @map("categoria_id")
+  centroCustoId      String?         @map("centro_custo_id")
+  /// A conta de recebimento das ocorrências
+  contaBancariaId    String?         @map("conta_bancaria_id")
+  formaPagamento     FormaPagamento? @map("forma_pagamento")
+  codigoReferencia   String?         @map("codigo_referencia") @db.VarChar(60)
+  observacao         String?
+  /// Rateio em % (as linhas: categoria, percentual e os centros com o percentual da linha). Cada ocorrência recebe as
+  /// linhas dela pelo valor (lib/financeiro/rateio.ts). Vazio = sem rateio
+  rateio             Json?
+  /// A unidade do "repetir a cada": DIA | SEMANA | MES | ANO
+  frequencia         String          @default("MES")
+  /// O N do "repetir a cada N"
+  passo              Int             @default(1)
+  /// "Cobrar sempre no": o dia do mês (mês e ano)
+  diaVencimento      Int             @map("dia_vencimento")
+  /// Quando o vencimento cai em fim de semana: ADIANTAR | POSTERGAR | MANTER (o mesmo do contrato)
+  ajusteDiaNaoUtil   String          @default("MANTER") @map("ajuste_dia_nao_util")
+  primeiroVencimento DateTime        @map("primeiro_vencimento") @db.Date
+  /// A competência da 1ª ocorrência; a da ocorrência n = esta + (n − 1) × passo
+  competenciaInicial DateTime        @map("competencia_inicial") @db.Date
+  /// Sempre com fim: de 2 a 120 (CHECK no banco: 1 a 120)
+  ocorrencias        Int
+  criadoPorId        String?         @map("criado_por_id")
+  criadoEm           DateTime        @default(now()) @map("criado_em")
+  atualizadoEm       DateTime        @updatedAt @map("atualizado_em")
+
+  empresa             Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  cliente             Cliente              @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  categoriaFinanceira CategoriaFinanceira? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+  centroCusto         CentroCusto?         @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
+  contaBancaria       ContaBancaria?       @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
+  contas              ContaReceber[]
+
+  @@index([empresaId])
+  @@index([clienteId])
+  @@map("contas_receber_recorrencias")
 }
 
 /// Rateio da conta a receber (Contas a receber, PR 3; docs/contas-receber/proposta.md, 1.6): a conta dividida entre
@@ -5467,6 +5598,8 @@ model CentroCusto {
   contasPagar        ContaPagar[]
   recorrenciasPagar  ContaPagarRecorrencia[]
   contasReceber      ContaReceber[]
+  /// Repetir lançamento (PR 4): as regras que levam este centro
+  recorrenciasReceber ContaReceberRecorrencia[]
   /// Centros dentro das linhas de rateio das contas a receber (PR 3)
   rateiosReceber     ContaReceberRateioCentro[]
   /// Centros dentro das linhas de rateio das contas a pagar (P3)
@@ -5547,6 +5680,8 @@ model ContaPagar {
   /// competência da regra — o índice único abaixo é o que impede gerar duas vezes). A conta é
   /// INDEPENDENTE: pagar, ajustar ou cancelar uma ocorrência não mexe na regra nem nas outras.
   recorrenciaId      String?          @map("recorrencia_id")
+  /// O número da ocorrência na repetição (P4): 1, 2, 3… Nulo nas contas de antes (a lista calcula pela competência)
+  recorrenciaNumero  Int?             @map("recorrencia_numero")
   refAno             Int?             @map("ref_ano")
   refMes             Int?             @map("ref_mes")
   /// Valor que ainda vai ser confirmado (energia, água, cartão): a conta nasce "a confirmar"
@@ -5599,6 +5734,8 @@ model ContaPagar {
   parcelas            ContaPagar[]                @relation("ParcelasDaDespesa")
   /// Rateio (P3): as categorias da conta, cada uma com o valor e os centros de custo dela
   rateios             ContaPagarRateio[]
+  /// Anexos (P5): PDF e imagem
+  anexos              ContaPagarAnexo[]
   pagamentos          PagamentoContaPagar[]
   /// Reembolso de despesa de campo que gerou esta conta
   despesaCampo        DespesaCampo?
@@ -5610,6 +5747,8 @@ model ContaPagar {
   @@unique([numero, empresaId])
   /// Uma conta por competência da regra: é esta trava que impede a geração dobrada
   @@unique([recorrenciaId, refAno, refMes])
+  /// O "5/12" da repetição e a trava (P4): nulo nas contas de antes (nulos não conflitam)
+  @@unique([recorrenciaId, recorrenciaNumero])
   @@index([categoriaId])
   @@index([centroCustoId])
   @@index([fornecedorId])
@@ -5661,6 +5800,17 @@ model ContaPagarRecorrencia {
   fimAno             Int?            @map("fim_ano")
   fimMes             Int?            @map("fim_mes")
   ocorrencias        Int?
+  /// O rateio que cada ocorrência repete (P4): as linhas de lib/financeiro/rateio.ts, redistribuídas no valor de
+  /// cada conta. Nulo = sem rateio (a categoria e o centro acima)
+  rateio             Json?
+  /// Código de referência que cada ocorrência repete (P4)
+  codigoReferencia   String?         @map("codigo_referencia") @db.VarChar(60)
+  /// A repetição do módulo comum (P4, lib/financeiro/recorrencia.ts): a cada `passo` `frequencia` (DIA, SEMANA, MES
+  /// ou ANO) a partir do `primeiroVencimento`, `ocorrencias` vezes, com as contas nascidas todas de uma vez. Nulos nas
+  /// regras de antes do P4 (por meses: passoMeses, início e término acima)
+  frequencia         String?
+  passo              Int?
+  primeiroVencimento DateTime?       @map("primeiro_vencimento") @db.Date
   /// ATIVA | PAUSADA | ENCERRADA. Pausada não gera; encerrada não gera mais e não volta.
   situacao           String          @default("ATIVA")
   pausadaEm          DateTime?       @map("pausada_em")

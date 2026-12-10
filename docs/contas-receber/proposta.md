@@ -136,6 +136,49 @@ No celular: a mesma ordem, numa coluna, com as colunas curtas lado a lado
 **Observações e Anexo**: duas abas. Anexo aceita PDF e imagem, mais de um arquivo, no armazenamento fora do
 banco (`docs/arquivos-fora-do-banco.md`), pelas rotas que conferem empresa e permissão.
 
+**Como ficou no PR 5.**
+
+- **Banco** (`prisma/sql/2027-05-22_conta_receber_anexos.sql`): a tabela `conta_receber_anexos`, no desenho de
+  `os_anexos` e `orcamento_anexos` com o arquivo fora do banco: empresa e conta em CASCADE, nome, tipo (lido dos
+  bytes), tamanho, `chave_arquivo`, `sha256`, `conteudo` vazio, `arquivo_pendente`, quem enviou (SET NULL) e
+  quando. Índices com os nomes que o Prisma daria (`…_conta_receber_id_idx`, `…_empresa_id_idx`,
+  `…_chave_arquivo_idx`). Sem armazenamento ligado, o arquivo fica no banco e a linha sai pendente, como nos
+  outros anexos. Só cria; nenhum INSERT nem UPDATE.
+- **Rotas**: `GET` e `POST /api/contas-receber/[id]/anexos` (lista; envia um ou mais no campo `arquivo`) e `GET` e
+  `DELETE /api/contas-receber/[id]/anexos/[anexoId]` (baixa; apaga), com a permissão das contas a receber. A conta
+  e o anexo são sempre da empresa da sessão: outra empresa, outra conta ou conta excluída dão 404. A conta
+  cancelada, a recebida e o lançamento parcelado aceitam anexo (o comprovante chega depois e o registro continua).
+  PDF e imagem (JPG, PNG, WEBP, HEIC, GIF), até 5 MB cada, os limites dos anexos do Frivo, com o tipo decidido
+  pelos bytes. Um arquivo recusado recusa o envio inteiro, com o nome dele no campo `anexos`. Apagar tira a linha
+  e deixa o arquivo no armazenamento, como os anexos da OS e da proposta (Fase 1; a limpeza é a Fase 3). Enviar e
+  apagar entram na linha do tempo da conta ("Anexo adicionado", "Anexo removido").
+- **Nova receita**: o bloco de Observações vira as abas "Observações" e "Anexo" (o componente
+  `components/financeiro/lancamento/bloco-anexos.tsx`). Na aba Anexo, escolher ou arrastar, mais de um, e a lista
+  com nome, tamanho e [x]. O tipo e o tamanho fora da regra ficam no campo, com o nome do arquivo. Os arquivos
+  sobem depois que a conta é criada, um por pedido, na conta que o POST devolve (no parcelado, o lançamento). Se
+  um falhar, a conta fica e o aviso diz qual arquivo não foi e que dá para anexar em Editar. "Salvar e clonar"
+  reabre sem os anexos. A despesa fica só com Observações até o contas a pagar ter a tabela (o critério do
+  rateio, `temAnexo` em `lib/financeiro/lancamento.ts`).
+- **Editar**: as mesmas abas, e a aba Anexo conta os arquivos da conta, como na Nova receita. Na aba Anexo, os
+  anexos da conta com baixar e [x], e o escolher/arrastar. Cada arquivo é gravado na hora, como na OS; o [x]
+  pergunta antes. Salvar e Cancelar valem para os campos.
+- **Gaveta**: a seção "Anexos", com nome, tamanho e o link de baixar. Na parcela, os do lançamento aparecem
+  também, marcados "do lançamento".
+- **Repetir lançamento (PR 4) com anexo**: os arquivos vão para a 1ª ocorrência. O POST da repetição devolve as
+  contas criadas, sem um lançamento que as junte, e a 1ª é a que o usuário está vendo ao salvar. As outras
+  ocorrências não copiam o arquivo (um contrato anexado uma vez não vira doze).
+- **Fica para depois**: a aba Anexo na despesa (falta a tabela do contas a pagar). Abrir o arquivo na própria
+  tela (visualizar) em vez de baixar. Apagar o arquivo do armazenamento ao tirar o anexo (Fase 3).
+
+Prints (banco de demonstração, dados e arquivos fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Nova receita, antes: só Observações | ![](prints/anexo-antes-nova-receita-1366.png) | <img width="240" src="prints/anexo-antes-nova-receita-390.png"> |
+| Nova receita: a aba Anexo com dois arquivos escolhidos | ![](prints/anexo-depois-nova-receita-1366.png) | <img width="240" src="prints/anexo-depois-nova-receita-390.png"> |
+| Gaveta: a seção Anexos e o histórico | ![](prints/anexo-depois-gaveta-1366.png) | <img width="240" src="prints/anexo-depois-gaveta-390.png"> |
+| Editar: a aba Anexo com os arquivos da conta | ![](prints/anexo-depois-editar-1366.png) | <img width="240" src="prints/anexo-depois-editar-390.png"> |
+
 **Salvar**
 
 | Botão | Faz | Aviso |
@@ -189,6 +232,43 @@ O motor do contas a pagar, espelhado, sem caminho paralelo para as datas:
 As funções de data (`somarMeses`, `diaDoMes`, `ajustarFimDeSemana`) e as de regra (`validarRegra`,
 `previaDaRegra`, `atalhoDaRegra`, `textoRepeticao`) saem de `conta-pagar-recorrencia.ts` para um módulo comum
 `lib/financeiro/recorrencia.ts`, usado pelos dois lados. O servidor de cada lado continua seu.
+
+**Como ficou no PR 4.**
+
+- **Módulo comum** (`lib/financeiro/recorrencia.ts`): as funções de data e de regra saíram de
+  `conta-pagar-recorrencia.ts`, que agora reexporta as mesmas (o contas a pagar não muda). A regra com fim é
+  nova: a cada N dias, semanas, meses ou anos, de 2 a 120 ocorrências. Mês e ano vencem no dia do 1º
+  vencimento (dia 31 em mês curto cai no último dia); dia e semana contam a partir dele.
+- **Banco** (`prisma/sql/2027-05-21_contas_receber_recorrencias.sql`): a tabela `contas_receber_recorrencias`
+  (o rateio vai nela em %) e, em `contas_receber`, `recorrencia_id` e `recorrencia_numero` com o índice único
+  (regra, número). Apagar a regra não apaga as contas (SET NULL).
+- **Criar**: `repeticao` no POST de `/api/contas-receber`, que não se combina com parcelas. A regra e todas as
+  ocorrências nascem numa transação, com os números reservados de uma vez. Cada uma grava o rateio dela e o
+  evento "Repetição 5/12". A descrição fica como foi digitada. O boleto começa por "Cobrança 5/12", o e-mail e o
+  WhatsApp levam "descrição — 5/12", e a lista, a gaveta e a exportação mostram "5/12".
+- **Tela**: a chave "Repetir lançamento?" acima de Condição de pagamento, só na receita por enquanto. Ligada,
+  o Parcelamento sai, o valor vira "Valor de cada ocorrência", e entram "Configurações de repetição" (as usadas
+  por último neste navegador, os atalhos e "Personalizar…"), "Cobrar sempre no" ao lado do "1º vencimento"
+  (só com mês e ano; escolher o dia leva o 1º vencimento para ele, e a data nova traz o dia dela) e a prévia
+  recolhida "Recorrências previstas (N)".
+  As peças ficam em `components/financeiro/lancamento/bloco-repeticao.tsx`, sem lógica de receita.
+- **Editar e Cancelar**: na ocorrência com próximas em aberto, a pergunta "Só esta" ou "Esta e as próximas em
+  aberto". A mudança vai para as seguintes sem recebimento, boleto emitido ou nota, e para a regra. As datas
+  e o cliente não vão junto.
+- **Fica para depois**: a despesa adotar a regra com fim (a chave e o encaixe "Valor a confirmar" já estão
+  prontos no formulário). O ajuste de fim de semana não aparece na tela, como no Conta Azul: a regra guarda
+  "manter" e a rota aceita o campo.
+
+Prints (banco de demonstração, dados fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Nova receita, antes | ![](prints/repetir-antes-nova-receita-1366.png) | <img width="240" src="prints/repetir-antes-nova-receita-390.png"> |
+| Repetir lançamento? ligado, com a prévia aberta | ![](prints/repetir-depois-nova-receita-1366.png) | <img width="240" src="prints/repetir-depois-nova-receita-390.png"> |
+| Personalizar… | ![](prints/repetir-depois-personalizar-1366.png) | <img width="240" src="prints/repetir-depois-personalizar-390.png"> |
+| Lista: "1/12" … "12/12" | ![](prints/repetir-depois-lista-1366.png) | <img width="240" src="prints/repetir-depois-lista-390.png"> |
+| Gaveta: Repetição 5/12 | ![](prints/repetir-depois-gaveta-1366.png) | <img width="240" src="prints/repetir-depois-gaveta-390.png"> |
+| Editar a 5/12: a pergunta do alcance | ![](prints/repetir-depois-editar-1366.png) | <img width="240" src="prints/repetir-depois-editar-390.png"> |
 
 ### 1.5 Plano de categorias (resposta 5)
 
@@ -337,6 +417,19 @@ Categoria *                  Valor *        %         Centro de custo
   há um relatório de contas a receber por categoria num lugar só, e ele entra junto com a Parte 4. Outras
   mudanças automáticas de valor fora das já citadas não redistribuem ainda. As tabelas do contas a pagar
   também ficam para depois.
+- **Modal**: no Editar, a largura é a do modal e não a da tela, então o bloco vai com `compacto` (linhas
+  sempre empilhadas). No "Rateio de centro de custo", no celular, o centro fica sozinho na linha.
+
+Prints (banco de demonstração, dados fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Nova receita, antes | ![](prints/rateio-antes-nova-receita-1366.png) | <img width="240" src="prints/rateio-antes-nova-receita-390.png"> |
+| Nova receita com "Habilitar rateio" | ![](prints/rateio-depois-nova-receita-1366.png) | <img width="240" src="prints/rateio-depois-nova-receita-390.png"> |
+| Lista: "2 categorias" | ![](prints/rateio-depois-lista-1366.png) | <img width="240" src="prints/rateio-depois-lista-390.png"> |
+| Gaveta: seção Rateio | ![](prints/rateio-depois-gaveta-1366.png) | <img width="240" src="prints/rateio-depois-gaveta-390.png"> |
+| Editar com rateio | ![](prints/rateio-depois-editar-1366.png) | <img width="240" src="prints/rateio-depois-editar-390.png"> |
+| Rateio de centro de custo | ![](prints/rateio-depois-centros-1366.png) | <img width="240" src="prints/rateio-depois-centros-390.png"> |
 
 ### 1.7 Onde a Nova receita fica diferente do Conta Azul
 
@@ -432,6 +525,63 @@ no filtro e no "Colunas".
 **Origem**, no filtro: lançamento manual, contrato, medição, OS ou orçamento, renegociação e repetição. É a
 origem que a conta já grava e que a gaveta já mostra.
 
+**Como ficou no PR 6.**
+
+- **Banco** (`prisma/sql/2027-05-23_previsao_recebimento.sql`): uma coluna, `contas_receber.previsao_recebimento`
+  (`DATE`, vazia). Só cria; nenhum INSERT nem UPDATE. Idempotente (`ADD COLUMN IF NOT EXISTS`).
+- **Previsão de recebimento**: entra no Editar (o campo ao lado do vencimento, com a dica), na gaveta (a linha
+  depois do Vencimento), em Mais filtros ("Previsão de recebimento", de/até) e no "Colunas" ("Previsão",
+  desligada). Gravar muda só a previsão: o status, o vencimento e o boleto ficam. A troca entra na linha do tempo
+  ("Previsão de recebimento: — → 20/12/2026"). O lote ("Alterar vencimento ou previsão") fica para o PR 7.
+- **Topo**: Nova receita ▾ e Exportar. O "Sincronizar boletos" do Frivo fica ao lado. No celular, Exportar e
+  Sincronizar vão para o menu "Mais opções". Relatórios, Importar e Imprimir entram com a Parte 4.
+- **Conta**: o seletor do extrato (`SeletorContas`), na barra, com as contas do cadastro (as inativas marcadas) e
+  "(Em branco)" para a conta sem conta de recebimento. O parâmetro é `contas`, porque `conta` já abre a gaveta. O
+  filtro de texto "Banco" saiu; o texto antigo entra na busca, que também acha o código de referência.
+- **Faixa**: `components/financeiro/faixa-resumo.tsx`, os 5 rótulos em "(R$)", o valor na cor do significado, a
+  quantidade embaixo ("3 contas"), ⓘ só no Total. Clicar filtra e o escolhido fica marcado. No celular, a faixa
+  rola para o lado. O `CardResumo` e a `GradeCards` comuns não mudaram.
+- **Seleção**: em cima da tabela, na faixa do "Colunas": "N registro(s) selecionado(s)", Renegociar (link; o
+  aviso de clientes diferentes só aparece ao clicar e some quando a seleção muda) e "Ações em lote ▾", com as
+  três ações de hoje. Sem barra flutuante e sem aviso permanente. No celular, a mesma faixa aparece em cima dos
+  cartões quando há conta marcada.
+- **Colunas**: Vencimento, Recebimento, Resumo do lançamento, Total (R$), A receber (R$), Situação e Forma de
+  pagamento, todas ordenáveis (clicar de novo inverte). Nº, Categoria, Centro de custo, Competência e Previsão
+  ficam desligadas no "Colunas". A ordem por A receber, Situação e Forma segue a regra da tela (a situação vai da
+  vencida há mais tempo à cancelada); as outras, o banco. As colunas que o usuário tinha escondido ou alargado
+  na lista antiga são trazidas uma vez para a nova (`migrarPreferenciaReceber` em
+  `lib/financeiro/lista-receber.ts`); a ordem antiga não vem, porque as colunas são outras.
+- **Mais filtros**: cliente, categoria, centro de custo, data do lançamento (o dia em que a conta foi criada),
+  forma de recebimento, origem e previsão; depois valor, situação, aviso ao cliente e cancelados. A origem tem as
+  seis da proposta e "Obra", que a gaveta também mostra. A parcela é achada pela origem do lançamento.
+- **Menu ⋮**: na ordem do Conta Azul (Acessar cobrança, Download do boleto, Enviar cobrança por WhatsApp e por
+  e-mail, Cancelar cobrança, Informar recebimento, Editar, Marcar como perda, Ver detalhes, Ver detalhes do
+  lançamento na parcela, Excluir, Renegociar); depois, separados, os extras do Frivo (parcelar, estornar,
+  desfazer renegociação, conferir boleto, recibo). Cada item numa linha, alinhado à esquerda. Um item que a conta
+  não aceita fica de fora, como antes.
+- **Gaveta**: clicar no resumo do lançamento abre "Detalhes da receita", com Voltar, Editar e Informar
+  recebimento (os mesmos modais da linha; Informar recebimento só quando a linha permitiria).
+- **Parte 5 na lista**: sem ícone no título, dinheiro na cor do texto (a cor fica no chip), "contas" no lugar
+  de "cobranças" e o celular com os botões num menu. No celular, o título quebra em duas linhas em vez de cortar
+  ao lado do Nova receita.
+- **Fica para depois**: a barra vermelha fina na linha vencida (é da lista comum com o pagar e a guarda do
+  design-system ainda a proíbe). Relatórios, Importar e Imprimir (Parte 4). O lote e os nomes dele (PR 7). As
+  ações da gaveta aberta por link (`?conta=`) de uma conta fora da página: a gaveta abre, sem os botões.
+
+Prints (banco de demonstração, dados fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Lista, antes | ![](prints/lista-antes-lista-1366.png) | <img width="240" src="prints/lista-antes-lista-390.png"> |
+| Lista: faixa em "(R$)", seleção em cima, colunas novas | ![](prints/lista-depois-lista-1366.png) | <img width="240" src="prints/lista-depois-lista-390.png"> |
+| Duas marcadas e "Ações em lote ▾" | ![](prints/lista-depois-selecao-1366.png) | <img width="240" src="prints/lista-depois-selecao-390.png"> |
+| Mais filtros | ![](prints/lista-depois-mais-filtros-1366.png) | <img width="240" src="prints/lista-depois-mais-filtros-390.png"> |
+| Conta | ![](prints/lista-depois-conta-1366.png) | <img width="240" src="prints/lista-depois-conta-390.png"> |
+| Menu ⋮ da linha | ![](prints/lista-depois-menu-linha-1366.png) | <img width="240" src="prints/lista-depois-menu-linha-390.png"> |
+| Detalhes da receita | ![](prints/lista-depois-detalhes-1366.png) | <img width="240" src="prints/lista-depois-detalhes-390.png"> |
+| Editar: previsão de recebimento | ![](prints/lista-depois-editar-previsao-1366.png) | <img width="240" src="prints/lista-depois-editar-previsao-390.png"> |
+| Colunas | ![](prints/lista-depois-colunas-1366.png) | (só na tabela) |
+
 ## Parte 3. Seleção e ações em lote
 
 As do Conta Azul, com os nomes dele:
@@ -462,6 +612,53 @@ para as novas:
 entram no PR 6). Até lá ficam como hoje, com duas correções: o item "Enviar cobrança por
 WhatsApp" não quebra mais em duas linhas, e a gaveta mostra os campos novos (competência, código, NSU,
 previsão, rateio e anexos). As ações dentro da gaveta ficam para depois.
+
+**Como ficou no PR 7.**
+
+- **Banco**: não muda. As ações usam as colunas que já existem (a previsão é do PR 6).
+- **Menu "Ações em lote ▾"**, na ordem e com os nomes do Conta Azul: Download de cobrança, Definir como recebido,
+  Definir como em aberto, Alterar vencimento ou previsão, Alterar valor, Alterar conta e Cancelar. Renegociar continua o
+  link da faixa, fora do menu. Cada janela mostra, antes de confirmar, quantas entram e quais ficam de fora, com o motivo
+  (as regras puras de `lib/financeiro/acoes-lote.ts`, as mesmas no servidor). O erro de preenchimento fica no campo.
+- **Download de cobrança**: os boletos das marcadas num PDF só, juntados no servidor com o `pdf-lib`
+  (`lib/financeiro/lote-cobranca-server.ts`, rota `POST /api/contas-receber/lote/cobranca`). Cada boleto vem do banco
+  pelo mesmo caminho do "Download do boleto" da linha, com a mesma permissão. A conta sem boleto emitido fica de fora e
+  é contada no resumo; a que o banco não devolveu também, com o motivo. Baixar não grava nada na conta.
+- **Definir como recebido**: o "Dar como recebido" de antes, com data, forma e conta de recebimento. A conta padrão da
+  empresa vem marcada, como no Informar recebimento da linha; "A de cada conta" continua possível.
+- **Definir como em aberto**: com motivo. Cada recebimento que vale passa pelo `estornarRecebimento` da linha (o
+  "Estornar recebimento"), um por um; sem histórico de recebimentos, a baixa antiga. O pago pelo boleto no banco, a conta
+  em perda, a renegociada e a sem recebimento ficam de fora, com o motivo da linha. A linha do tempo de cada conta ganha o
+  estorno, com "(ação em lote)".
+- **Alterar vencimento ou previsão**: uma janela, com "Vencimento" ou "Previsão de recebimento", e a data única ou ±dias.
+  O vencimento segue a regra de antes (boleto emitido fica de fora). A previsão muda só ela, como no Editar: entra a
+  conta em aberto, mesmo com boleto; ±dias parte da previsão de cada uma (a sem previsão fica de fora). Histórico
+  "Previsão de recebimento: — → 20/12/2026 (ação em lote)".
+- **Alterar valor**: só onde o Editar deixaria mudar o valor (`travasDaConta`): em aberto, sem recebimento, sem boleto
+  emitido, sem nota fiscal e não parcela. Com rateio, as linhas vão para o valor novo na proporção
+  (`redistribuirRateioDaConta`, a mesma conta do Editar); se uma linha ficaria sem valor, a conta fica de fora ("Tem
+  rateio que não fecha no valor novo: altere em Editar"). Histórico "Valor: R$ 1.000,00 → R$ 1.200,00".
+- **Alterar conta**: a conta de recebimento do cadastro (ativa, da empresa). Entra toda conta que o Editar deixa trocar
+  a conta, menos a parcelada e a de boleto emitido (como no Conta Azul: o dinheiro do boleto entra no banco que o
+  emitiu); a que já está na conta escolhida fica de fora. Os recebimentos já lançados ficam onde
+  entraram. Histórico "Conta bancária: Inter PJ → Caixa da loja", o mesmo texto do Editar.
+- **Cancelar**: o "Cancelar cobranças" de antes, com o nome "Cancelar".
+- **Contas a pagar**: igual. A peça é comum, mas cada lista tem as ações dela (`ACOES_DA_LISTA`); a rota do pagar recusa
+  as ações novas e a previsão.
+
+Prints (banco de demonstração, dados fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Antes: o menu do PR 6 (três ações, nomes antigos) | ![](prints/lista-depois-selecao-1366.png) | <img width="240" src="prints/lista-depois-selecao-390.png"> |
+| O menu com as 7 ações | ![](prints/lote-depois-menu-1366.png) | <img width="240" src="prints/lote-depois-menu-390.png"> |
+| Download de cobrança (sem boleto: ficam de fora, com o motivo) | ![](prints/lote-depois-cobranca-1366.png) | <img width="240" src="prints/lote-depois-cobranca-390.png"> |
+| Definir como recebido | ![](prints/lote-depois-definir-recebido-1366.png) | <img width="240" src="prints/lote-depois-definir-recebido-390.png"> |
+| Definir como em aberto | ![](prints/lote-depois-definir-em-aberto-1366.png) | <img width="240" src="prints/lote-depois-definir-em-aberto-390.png"> |
+| Alterar vencimento ou previsão | ![](prints/lote-depois-vencimento-previsao-1366.png) | <img width="240" src="prints/lote-depois-vencimento-previsao-390.png"> |
+| Alterar valor | ![](prints/lote-depois-valor-1366.png) | <img width="240" src="prints/lote-depois-valor-390.png"> |
+| Alterar conta | ![](prints/lote-depois-conta-1366.png) | <img width="240" src="prints/lote-depois-conta-390.png"> |
+| Cancelar | ![](prints/lote-depois-cancelar-1366.png) | <img width="240" src="prints/lote-depois-cancelar-390.png"> |
 
 ## Parte 4. Relatórios, Importar, Exportar e Imprimir
 
