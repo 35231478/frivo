@@ -1,5 +1,5 @@
 import { Resend } from "resend";
-import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { camposDoConjunto, descricaoParaCobranca, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { TipoContato, TipoComunicacao, CanalComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
@@ -278,7 +278,7 @@ function linkBoletoDaConta(c: { id: string; boletoId: string | null; boletoStatu
  * digitável (o banco ainda emitindo), não manda: a rotina tenta de novo.
  */
 export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean } = {}): Promise<ResultadoEmail> {
-  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true } });
+  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada." };
   if (c.boletoStatus && c.boletoStatus !== "EMITIDO") return { ok: false, erro: "Este boleto não vale mais no banco." };
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: c.empresaId } });
@@ -301,7 +301,7 @@ export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean
     variaveis: {
       cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, cliente_cnpj: c.cliente.cpfCnpj, valor: formatarMoeda(saldoDaConta(c)),
       vencimento: (c.boletoVencimento ?? c.dataVencimento) ? formatarData((c.boletoVencimento ?? c.dataVencimento)!) : "—",
-      descricao: c.descricao, link_boleto: linkBoletoDaConta(c), linha_digitavel: linha || "—",
+      descricao: descricaoParaCobranca({ descricao: c.descricao, ...camposDoConjunto(c) }), link_boleto: linkBoletoDaConta(c), linha_digitavel: linha || "—",
       pix_boleto: blocoPixDoBoleto(c.boletoStatus === "EMITIDO" ? c.boletoPixCopiaECola : null),
     },
     anexos: pdf ? [{ nome: `boleto-${c.numero.replace(/[^\w.-]/g, "")}.pdf`, conteudo: pdf }] : undefined,
@@ -309,7 +309,7 @@ export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean
 }
 
 export async function enviarLembreteVencimento(contaReceberId: string): Promise<ResultadoEmail> {
-  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true } });
+  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada." };
   if (!c.cliente.emailReceberLembretes) return { ok: false, erro: "Cliente não recebe lembretes." };
   const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
@@ -319,12 +319,12 @@ export async function enviarLembreteVencimento(contaReceberId: string): Promise<
   return enviarEmail(c.empresaId, {
     tipo: "LEMBRETE_VENCIMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
     // O que falta pagar (o boleto sai pelo saldo quando já houve recebimento parcial)
-    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: c.descricao, link_boleto: linkBoletoDaConta(c) },
+    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: descricaoParaCobranca({ descricao: c.descricao, ...camposDoConjunto(c) }), link_boleto: linkBoletoDaConta(c) },
   });
 }
 
 export async function enviarConfirmacaoPagamento(contaReceberId: string): Promise<ResultadoEmail> {
-  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true } });
+  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada." };
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: c.empresaId } });
   if (!cfg?.notifConfirmacaoPagamento || !c.cliente.emailReceberConfirmacoes) return { ok: false, erro: "Notificação desativada." };
@@ -332,7 +332,7 @@ export async function enviarConfirmacaoPagamento(contaReceberId: string): Promis
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   return enviarEmail(c.empresaId, {
     tipo: "CONFIRMACAO_PAGAMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
-    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(Number(c.valor)), descricao: c.descricao },
+    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(Number(c.valor)), descricao: descricaoParaCobranca({ descricao: c.descricao, ...camposDoConjunto(c) }) },
   });
 }
 

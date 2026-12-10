@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { recebidoDaConta, rotuloNoConjunto, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { camposDoConjunto, numeroNoConjunto, recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
   const [contas, categorias] = await Promise.all([
     prisma.contaReceber.findMany({
       where,
-      include: { cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } } },
+      include: { cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } }, recorrencia: { select: { ocorrencias: true } } },
       orderBy: [{ dataVencimento: "asc" }, { criadoEm: "desc" }, { id: "asc" }],
       take: MAX_LINHAS,
     }),
@@ -54,7 +54,8 @@ export async function GET(req: NextRequest) {
       c.dataVencimento ? formatarData(c.dataVencimento) : "",
       String(Number(c.valor)).replace(".", ","),
       sv.label,
-      rotuloNoConjunto(c.parcelaNumero, c.parcelaTotal) ?? "",
+      // A parcela ("2/3") ou a ocorrência da repetição ("5/12")
+      numeroNoConjunto(camposDoConjunto(c)) ?? "",
       reais(recebidoDaConta(c)),
       reais(saldoDaConta(c)),
     ]);

@@ -221,6 +221,19 @@ describe("Nova receita: as abas Observações e Anexo", () => {
     expect(avisos.toast).toHaveBeenCalledWith("2 parcelas criadas.");
   });
 
+  it("repetir lançamento: os arquivos vão para a 1ª ocorrência (o POST devolve as contas, sem id próprio)", async () => {
+    respostas["POST /api/contas-receber"] = () => ({ status: 201, corpo: { recorrenciaId: "rec1", ocorrencias: 3, contas: [{ id: "o1", numero: "CR-1", recorrenciaNumero: 1 }, { id: "o2", numero: "CR-2", recorrenciaNumero: 2 }] } });
+    respostas["POST /api/contas-receber/o1/anexos"] = (c) => ({ status: 201, corpo: c.arquivos.map((n) => ({ id: `a-${n}`, nome: n, tipo: "application/pdf", tamanho: 1, criadoEm: "", contaId: "o1" })) });
+    await novaReceita();
+    await preencherReceita();
+    await clicar($('[data-chave-repetir] [role="switch"]'));
+    await clicar($('[data-aba="anexo"]'));
+    await escolher([arquivo("contrato.pdf", "application/pdf")]);
+    await clicar($("[data-salvar]"));
+    expect(enviosDeAnexo().map((c) => [c.url, c.arquivos])).toEqual([["/api/contas-receber/o1/anexos", ["contrato.pdf"]]]);
+    expect(avisos.toast).toHaveBeenCalledWith("12 receitas criadas.");
+  });
+
   it("Salvar e clonar: reabre com tudo preenchido, menos os anexos", async () => {
     await novaReceita();
     await preencherReceita();
