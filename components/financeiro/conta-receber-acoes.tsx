@@ -337,9 +337,10 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
       ...(!travas.vencimento && { dataVencimento: vencimento || null }),
       formaPagamento: forma || null,
       observacao: observacao.trim() || null,
-      dataCompetencia: competencia || null,
-      codigoReferencia: codigoReferencia.trim() || null,
-      nsu: nsu.trim() || null,
+      // Competência, código e NSU: só se mudaram (como os vínculos abaixo)
+      ...(competencia !== (conta.dataCompetencia ? chaveDiaCivil(conta.dataCompetencia) : "") && { dataCompetencia: competencia || null }),
+      ...(codigoReferencia.trim() !== (conta.codigoReferencia ?? "") && { codigoReferencia: codigoReferencia.trim() || null }),
+      ...(nsu.trim() !== (conta.nsu ?? "") && { nsu: nsu.trim() || null }),
       ...(clienteId && clienteId !== conta.clienteId && { clienteId }),
       // Vínculos por ID, só se mudaram (editar outra coisa não apaga o texto antigo de quem não tem vínculo)
       ...(categoriaId !== (conta.categoriaId ?? "") && { categoriaId: categoriaId || null }),
