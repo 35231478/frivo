@@ -747,6 +747,9 @@ Prints (banco de demonstração, dados fictícios):
   `receitas`: baixar o modelo (Excel ou CSV, com a aba de instruções), enviar, a prévia linha a linha (nada é gravado antes
   da confirmação; a confirmação analisa a planilha de novo), o resultado com a planilha de erros e o botão "Ver contas a
   receber". As receitas não entram na Implantação nem no pacote de exportação dos cadastros (`ENTIDADES_DA_IMPLANTACAO`).
+  Como a planilha só lança, a prévia não mostra o contador "serão atualizados" nem "0 atualização(ões)", e o resultado
+  não diz "0 atualizado(s)". Isso vale para toda planilha que só cadastra (`soCadastra`: contratos e PMOCs também), onde
+  esse número era sempre 0.
 - **A planilha** (`lib/importacao/entidades.ts`, regras puras em `lib/importacao/receitas.ts`). Uma linha é uma receita à
   vista, com as regras da Nova receita:
 

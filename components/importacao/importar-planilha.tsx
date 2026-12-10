@@ -240,9 +240,10 @@ export function AssistenteImportacao({ entidade, onConcluido, depois }: { entida
         <section className="bg-white rounded-card border border-surface-border shadow-card" data-previa>
           <div className="px-4 py-4 border-b border-surface-border space-y-3">
             <h2 className="card-title">3. Confira a prévia</h2>
-            <div className="grid grid-cols-3 gap-2 text-center">
+            {/* A planilha que só cadastra (contratos, PMOCs, receitas) nunca atualiza: sem o contador que seria sempre 0 */}
+            <div className={cn("grid gap-2 text-center", def.soCadastra ? "grid-cols-2" : "grid-cols-3")}>
               <Contador valor={analise.resumo.criar} rotulo="serão criados" cls="text-success-700" dado="criar" />
-              <Contador valor={analise.resumo.atualizar} rotulo="serão atualizados" cls="text-primary-700" dado="atualizar" />
+              {!def.soCadastra && <Contador valor={analise.resumo.atualizar} rotulo="serão atualizados" cls="text-primary-700" dado="atualizar" />}
               <Contador valor={analise.resumo.erros} rotulo="com erro" cls="text-atrasado-texto" dado="erro" />
             </div>
             <div className="flex flex-wrap gap-2 text-sm" role="tablist">
@@ -285,7 +286,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois }: { entida
           <div className="px-4 py-4 border-t border-surface-border space-y-3">
             <p className="text-sm text-ink">
               {gravaveis > 0
-                ? <>Serão gravados <strong>{analise.resumo.criar}</strong> novo(s) e <strong>{analise.resumo.atualizar}</strong> atualização(ões).{analise.resumo.erros > 0 && <> As {analise.resumo.erros} linha(s) com erro ficam de fora.</>}{nAvisos > 0 && <> {nAvisos} linha(s) entram com aviso para revisar.</>}</>
+                ? <>Serão gravados <strong>{analise.resumo.criar}</strong> novo(s){!def.soCadastra && <> e <strong>{analise.resumo.atualizar}</strong> atualização(ões)</>}.{analise.resumo.erros > 0 && <> As {analise.resumo.erros} linha(s) com erro ficam de fora.</>}{nAvisos > 0 && <> {nAvisos} linha(s) entram com aviso para revisar.</>}</>
                 : "Nada a gravar: corrija a planilha e envie de novo."}
             </p>
             <div className="flex flex-wrap gap-2 justify-end">
@@ -308,7 +309,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois }: { entida
         <section className="card-padded space-y-3" data-resultado>
           <p className="flex items-center gap-2 text-base font-semibold text-ink"><CheckCircle2 className="w-5 h-5 text-success-600" /> Importação concluída</p>
           <p className="text-sm text-ink" data-resumo-final>
-            <strong>{resultado.criados}</strong> criado(s), <strong>{resultado.atualizados}</strong> atualizado(s), <strong>{resultado.comErro}</strong> com erro.
+            <strong>{resultado.criados}</strong> criado(s), {!def.soCadastra && <><strong>{resultado.atualizados}</strong> atualizado(s), </>}<strong>{resultado.comErro}</strong> com erro.
           </p>
           {!!resultado.observacoes?.length && (
             <ul className="text-sm text-ink-muted space-y-0.5" data-observacoes>

@@ -169,11 +169,14 @@ describe("tela: Importar receitas", () => {
     expect($$("[data-linha-status]").map((l) => l.getAttribute("data-linha-status"))).toEqual(["criar", "erro"]);
     expect(txt($("[data-linha-status=erro]"))).toContain(ERRO_DUP);
     expect(txt($("[data-aviso-previa]"))).toMatch(/sem rateio, parcelamento ou repetição/);
+    // Só lança: sem o contador "serão atualizados" (seria sempre 0)
+    expect($$("[data-contador]").map((c) => c.getAttribute("data-contador"))).toEqual(["criar", "erro"]);
+    expect(document.body.textContent).not.toMatch(/atualizaç/);
 
     // 3. Confirmação → resultado
     await clicar($("[data-acao='confirmar-importacao']"));
     expect(enviados.map((e) => e.body.get("etapa"))).toEqual(["previa", "confirmar"]);
-    expect(txt($("[data-resumo-final]"))).toBe("1 criado(s), 0 atualizado(s), 1 com erro.");
+    expect(txt($("[data-resumo-final]"))).toBe("1 criado(s), 1 com erro.");
     expect(txt($("[data-observacoes]"))).toMatch(/entrou recebida/);
     expect($("[data-acao='baixar-erros']")).not.toBeNull();
     expect($("[data-resultado] [data-acao='ver-contas-receber']")!.getAttribute("href")).toBe("/financeiro/contas-receber");
