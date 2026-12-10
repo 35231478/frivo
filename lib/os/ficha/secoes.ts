@@ -45,9 +45,9 @@ export interface LinhaDeValor {
 
 /** As linhas do cartão Valores, na ordem em que a OS anda: orçado, executado, faturado (ou medido), pagamento */
 export function linhasDosValores(e: EntradaValores): LinhaDeValor[] {
-  const linhas: LinhaDeValor[] = [{ chave: "orcado", rotulo: "Orçado", texto: formatarMoeda(e.orcado), aba: "produtos" }];
+  const linhas: LinhaDeValor[] = [{ chave: "orcado", rotulo: "Orçado", texto: formatarMoeda(e.orcado), aba: "servicos" }];
   if (e.faturamento) {
-    linhas.push({ chave: "executado", rotulo: "Executado", texto: formatarMoeda(e.faturamento.total), aba: "produtos" });
+    linhas.push({ chave: "executado", rotulo: "Executado", texto: formatarMoeda(e.faturamento.total), aba: "servicos" });
     linhas.push({ chave: "faturado", rotulo: "Faturado", texto: formatarMoeda(e.faturamento.faturado), aba: "cobranca" });
   } else {
     linhas.push({ chave: "medido", rotulo: e.contrato ? "Medido" : "Faturado", texto: formatarMoeda(e.medido), aba: "cobranca" });

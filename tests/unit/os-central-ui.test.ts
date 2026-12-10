@@ -321,8 +321,8 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
   it("as abas na ordem do Field, a Geral na frente; trocar de aba grava o link; Prazos e etapas fica na Geral e acende", async () => {
     const replace = vi.spyOn(window.history, "replaceState");
     await montar(fixture());
-    expect(abas()).toEqual(["geral", "formularios", "produtos", "despesas", "movimentacoes", "anexos", "orcamentos", "comentarios", "historico", "cobranca"]);
-    expect(texto("[data-abas-os]")).toBe("GeralFormulários0Produtos e serviçosDespesasMovimentaçõesAnexos0Orçamentos1ComentáriosHistóricoCobrança");
+    expect(abas()).toEqual(["geral", "formularios", "vinculos", "produtos", "servicos", "despesas", "movimentacoes", "anexos", "orcamentos", "comentarios", "historico", "cobranca"]);
+    expect(texto("[data-abas-os]")).toBe("GeralFormulários0Vínculos1Produtos0Serviços1DespesasMovimentaçõesAnexos0Orçamentos1ComentáriosHistóricoCobrança");
     expect(abaAtiva()).toBe("geral");
     // as abas ficam no topo, que prende ao rolar; o botão "Conversa e histórico" e as seções saíram
     expect($("[data-cabecalho-os] [data-abas-os]")).toBeTruthy();
@@ -375,7 +375,8 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
   it("links (?aba=): os de hoje, os das seções e da gaveta e os das abas antigas abrem a aba certa; ?aba=atividades rola até o atendimento", async () => {
     respostas["GET /api/ordens/os1/materiais-campo"] = { status: 200, corpo: { linhas: [] } };
     for (const [antiga, aba, conteudo] of [
-      ["orcamentos", "orcamentos", "[data-secao-orcamentos]"], ["comercial", "produtos", "[data-secao-itens]"], ["itens", "produtos", "[data-secao-itens]"],
+      ["orcamentos", "orcamentos", "[data-secao-orcamentos]"], ["comercial", "servicos", "[data-secao-servicos]"], ["itens", "servicos", "[data-secao-servicos]"],
+      ["produtos", "produtos", "[data-secao-produtos]"], ["vinculos", "vinculos", "[data-aba-vinculos]"], ["contrato", "vinculos", "[data-aba-vinculos]"],
       ["compras", "movimentacoes", "[data-secao-compras]"], ["materiais", "movimentacoes", "[data-secao-compras]"], ["financeiro", "cobranca", "[data-painel-aba='cobranca']"],
       ["anexos", "anexos", "[data-secao-anexos]"], ["relatorios", "anexos", "[data-secao-relatorios]"], ["historico", "historico", "[data-cartao='historico']"],
       ["conversa", "comentarios", "[data-secao-conversa] [data-comentarios-os]"], ["despesas", "despesas", "[data-painel-aba='despesas']"],
@@ -416,12 +417,12 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     expect(abaAtiva()).toBe("cobranca");
     await abrirAba("geral");
     await clicar($("[data-valor-os='orcado']"));
-    expect(abaAtiva()).toBe("produtos");
+    expect(abaAtiva()).toBe("servicos");
     act(() => root.unmount()); caixa.remove();
     const { montarPermissoes } = await import("@/lib/permissoes");
     await montar(fixture(), "financeiro", montarPermissoes({ ordens: ["visualizar", "editar"] }));
     expect(abaAtiva()).toBe("geral");
-    expect(abas()).toEqual(["geral", "formularios", "produtos", "movimentacoes", "anexos", "orcamentos", "comentarios", "historico"]);
+    expect(abas()).toEqual(["geral", "formularios", "vinculos", "produtos", "servicos", "movimentacoes", "anexos", "orcamentos", "comentarios", "historico"]);
     expect($("[data-valores-os]")).toBeNull();
     expect($("[data-cartao='informacoes']")).toBeTruthy();
   });
@@ -429,7 +430,7 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
   it("a aba com pendência da central ganha o ponto; o número no selo, como no Field (com 0 nas abas que contam itens)", async () => {
     respostas["GET /api/ordens/os1/conversa/nao-lidas"] = { status: 200, corpo: { tecnico: 2, equipes: 1, equipesAtiva: true } };
     await montar(fixture({ despesasQtd: 0, galeria: { equipamentos: [], fotos: [{ id: "f1" }, { id: "f2" }], documentos: [{ id: "d1" }] } }));
-    expect($$("[data-numero-aba]").map((n) => [n.closest("[data-aba-os]")!.getAttribute("data-aba-os"), n.textContent])).toEqual([["formularios", "0"], ["despesas", "0"], ["anexos", "3"], ["orcamentos", "1"], ["comentarios", "3"]]);
+    expect($$("[data-numero-aba]").map((n) => [n.closest("[data-aba-os]")!.getAttribute("data-aba-os"), n.textContent])).toEqual([["formularios", "0"], ["vinculos", "1"], ["produtos", "0"], ["servicos", "1"], ["despesas", "0"], ["anexos", "3"], ["orcamentos", "1"], ["comentarios", "3"]]);
     act(() => root.unmount()); caixa.remove();
     // OS concluída com material a separar: Movimentações acende
     await montar(fixture({ status: "CONCLUIDA", prazos: [], previsaoConclusao: null, atividades: [atividade("a1", { status: "CONCLUIDA", equipamentos: [{ feito: true }] })],

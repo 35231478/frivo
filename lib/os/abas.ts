@@ -17,19 +17,23 @@
  *
  *  - Formulários (OS igual ao Field, parte 3): o checklist de cada equipamento atendido e os formulários respondidos;
  *
- * Vínculos chega na parte 4; até lá, o link que pede por ele abre a Geral (o contrato, o PMOC e a obra estão na ficha).
+ * Vínculos (parte 4): o contrato, o PMOC, a obra, os orçamentos e as OS ligadas à mão;
+ *  - Produtos e Serviços (parte 4): os itens da OS separados como no Field. A conferência (previsto × executado) fica
+ *    recolhida em Serviços; o material de campo a conferir, em Produtos.
  *
  * Os links antigos continuam valendo: as abas da central (?aba=comercial, ?aba=financeiro…), as seções da ficha e a
  * gaveta (?aba=conversa, ?aba=historico, #conversa-os). Quem não pode ver a aba pedida cai na Geral.
  */
 
-export const ABAS_OS = ["geral", "formularios", "produtos", "despesas", "movimentacoes", "anexos", "orcamentos", "comentarios", "historico", "cobranca"] as const;
+export const ABAS_OS = ["geral", "formularios", "vinculos", "produtos", "servicos", "despesas", "movimentacoes", "anexos", "orcamentos", "comentarios", "historico", "cobranca"] as const;
 export type AbaOs = (typeof ABAS_OS)[number];
 
 export const TITULO_ABA: Record<AbaOs, string> = {
   geral: "Geral",
   formularios: "Formulários",
-  produtos: "Produtos e serviços",
+  vinculos: "Vínculos",
+  produtos: "Produtos",
+  servicos: "Serviços",
   despesas: "Despesas",
   movimentacoes: "Movimentações",
   anexos: "Anexos",
@@ -65,9 +69,10 @@ const DESTINO: Record<string, DestinoDoLink> = {
   atividades: aba("geral", "atividades"), formularios: aba("formularios"), checklists: aba("formularios"),
   // os prazos e as etapas com prazo: o cartão "Prazos e etapas", na Geral
   prazos: aba("geral", "prazos"),
-  // o contrato, o PMOC e a obra estão na ficha até a aba Vínculos (parte 5)
-  vinculos: GERAL,
-  produtos: aba("produtos"), servicos: aba("produtos"), comercial: aba("produtos"), itens: aba("produtos"),
+  // o contrato, o PMOC, a obra e as OS ligadas: a aba Vínculos (parte 4)
+  vinculos: aba("vinculos"), contrato: aba("vinculos"), pmoc: aba("vinculos"), obra: aba("vinculos"),
+  // os itens da OS: Produtos e Serviços (parte 4); os links antigos da aba única abrem Serviços, onde está a conferência
+  produtos: aba("produtos"), servicos: aba("servicos"), comercial: aba("servicos"), itens: aba("servicos"),
   orcamentos: aba("orcamentos"), orcamento: aba("orcamentos"),
   despesas: aba("despesas"),
   movimentacoes: aba("movimentacoes"), materiais: aba("movimentacoes"), compras: aba("movimentacoes"),
@@ -149,6 +154,10 @@ export function abasComPendencia(falta: { chave: string; aba: string }[]): Set<A
 export interface ContagemAbas {
   /** Os formulários da OS (lib/os/formularios-server › contarFormulariosDaOs) */
   formularios: number;
+  /** Parte 4: os vínculos (o que a OS já tem mais as OS ligadas), os produtos e os serviços da OS (sem = sem selo) */
+  vinculos?: number | null;
+  produtos?: number | null;
+  servicos?: number | null;
   anexos: number;
   orcamentos: number;
   /** As despesas de campo da OS (null = não veio: quem olha não vê a aba) */
@@ -158,11 +167,14 @@ export interface ContagemAbas {
 }
 
 /**
- * O selo com o número ao lado do nome, como no Field: nas abas que contam itens (Formulários, Despesas, Anexos, Orçamentos) aparece
+ * O selo com o número ao lado do nome, como no Field: nas abas que contam itens (Formulários, Vínculos, Produtos, Serviços, Despesas, Anexos, Orçamentos) aparece
  * sempre, inclusive o 0; em Comentários, só com mensagem não lida. As outras não têm número.
  */
 export function numeroDaAba(a: AbaOs, c: ContagemAbas): number | null {
   if (a === "formularios") return c.formularios;
+  if (a === "vinculos") return c.vinculos ?? null;
+  if (a === "produtos") return c.produtos ?? null;
+  if (a === "servicos") return c.servicos ?? null;
   if (a === "anexos") return c.anexos;
   if (a === "orcamentos") return c.orcamentos;
   if (a === "despesas") return c.despesas;

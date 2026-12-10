@@ -192,6 +192,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const pmoc = await prisma.pmocExecucao.findFirst({ where: { ordemServicoId: os.id }, select: { pmoc: { select: { id: true, nome: true } } } }).then((x) => x?.pmoc ?? null).catch(() => null);
   // Projetos (O-1, PR B): a OS é de uma obra? (a obra, a etapa e a quantidade executada; tolerante, como o PMOC)
   const obra = await obraDaOs(empresaId, os.id);
+  // OS igual ao Field (parte 4): as OS ligadas à mão (o selo da aba Vínculos; tolerante, sem a tabela fica 0)
+  const vinculosQtd = await prisma.osVinculo.count({ where: { empresaId, OR: [{ ordemServicoId: os.id }, { vinculadaId: os.id }] } }).catch(() => 0);
 
   // Atraso justificado × desempenho: mês fechado não muda. Quem justifica é avisado quando o atraso
   // é de um mês que já fechou (tolerante: sem o Desempenho no banco, só não há aviso).
@@ -210,7 +212,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const avisosChegada = await avisosChegadaDaOs(empresaId, os.id).catch(() => []);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, fatura, faturamento, nadaACobrar, conferencia, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento, nadaACobrar, conferencia, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
     aoVivoDesde,

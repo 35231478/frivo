@@ -669,6 +669,7 @@ model Empresa {
   licitacaoDatas          LicitacaoData[]
   conciliacaoAutomacoes   ConciliacaoAutomacao[]
   osFormulariosEstado     OsFormularioEstado[]
+  osVinculos              OsVinculo[]
   @@map("empresas")
 }
 
@@ -1334,6 +1335,7 @@ model Usuario {
   /// OS igual ao Field, parte 2: as atividades que este usuário arquivou
   atividadesArquivadas AtividadeOs[] @relation("AtividadeArquivadaPor")
   formulariosOsArquivados OsFormularioEstado[] @relation("FormularioOsArquivadoPor")
+  osVinculosCriados       OsVinculo[]          @relation("OsVinculoCriadoPor")
   @@map("usuarios")
   licitacoesResponsavel  Licitacao[]                 @relation("LicitacaoResponsavel")
   licitacaoDatasResponsavel LicitacaoData[]           @relation("LicitacaoDataResponsavel")
@@ -2883,6 +2885,9 @@ model OrdemServico {
   despesasCampo        DespesaCampo[]
   anexos               OsAnexo[]
   formulariosEstado    OsFormularioEstado[]
+  /// OS igual ao Field (parte 4): as OS ligadas à mão na aba Vínculos (valem nos dois sentidos)
+  vinculosFeitos       OsVinculo[]          @relation("OsVinculoOrigem")
+  vinculosRecebidos    OsVinculo[]          @relation("OsVinculoDestino")
   historico            OsHistorico[]
   orcamentos           OrcamentoOs[]
   medicaoItens         MedicaoItem[]
@@ -10416,4 +10421,26 @@ model OsFormularioEstado {
   @@unique([ordemServicoId, chave])
   @@index([empresaId])
   @@map("os_formulario_estado")
+}
+
+/// OS igual ao Field (parte 4): uma OS ligada à mão a outra na aba Vínculos (o atendimento anterior, a OS que deu
+/// origem, a da mesma obra fora do projeto…). Vale nos dois sentidos: as duas OS mostram o vínculo. O contrato, o
+/// PMOC, a obra e os orçamentos não passam por aqui: já estão na OS e entram na lista sozinhos.
+model OsVinculo {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  ordemServicoId String   @map("ordem_servico_id")
+  vinculadaId    String   @map("vinculada_id")
+  criadoPorId    String?  @map("criado_por_id")
+  criadoEm       DateTime @default(now()) @map("criado_em")
+
+  empresa      Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  ordemServico OrdemServico @relation("OsVinculoOrigem", fields: [ordemServicoId], references: [id], onDelete: Cascade)
+  vinculada    OrdemServico @relation("OsVinculoDestino", fields: [vinculadaId], references: [id], onDelete: Cascade)
+  criadoPor    Usuario?     @relation("OsVinculoCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([ordemServicoId, vinculadaId])
+  @@index([vinculadaId])
+  @@index([empresaId])
+  @@map("os_vinculos")
 }

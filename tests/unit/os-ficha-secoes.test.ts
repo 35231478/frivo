@@ -20,7 +20,7 @@ const moeda = (s: string) => s.replace(/\s/g, " ");
 describe("as abas da OS", () => {
   it("na ordem do Field, com a Cobrança do Frivo no fim", () => {
     expect(ABAS_OS.map((a) => TITULO_ABA[a])).toEqual([
-      "Geral", "Formulários", "Produtos e serviços", "Despesas", "Movimentações", "Anexos", "Orçamentos", "Comentários", "Histórico", "Cobrança",
+      "Geral", "Formulários", "Vínculos", "Produtos", "Serviços", "Despesas", "Movimentações", "Anexos", "Orçamentos", "Comentários", "Histórico", "Cobrança",
     ]);
   });
   it("a Cobrança e as Despesas só para quem vê o financeiro; as Despesas também pedem o módulo", () => {
@@ -43,15 +43,17 @@ describe("os links antigos abrem a aba certa (proposta, seção 2)", () => {
     expect(destinoDoLink("prazos")).toEqual({ aba: "geral", foco: "prazos", conversa: null });
   });
   it("as abas e as seções de antes", () => {
-    expect(["comercial", "itens", "produtos", "servicos"].map(abaDe)).toEqual(Array(4).fill("produtos"));
+    // Parte 4: Produtos e Serviços separados; os links da aba única de antes abrem Serviços (com a conferência)
+    expect(["comercial", "itens", "produtos", "servicos"].map(abaDe)).toEqual(["servicos", "servicos", "produtos", "servicos"]);
+    expect(["vinculos", "contrato", "pmoc", "obra"].map(abaDe)).toEqual(Array(4).fill("vinculos"));
     expect(["orcamentos", "orcamento"].map(abaDe)).toEqual(["orcamentos", "orcamentos"]);
     expect(["materiais", "compras", "movimentacoes"].map(abaDe)).toEqual(Array(3).fill("movimentacoes"));
     expect(["financeiro", "cobranca"].map(abaDe)).toEqual(["cobranca", "cobranca"]);
     expect(["relatorios", "anexos"].map(abaDe)).toEqual(["anexos", "anexos"]);
     expect(abaDe("despesas")).toBe("despesas");
     expect(abaDe("historico")).toBe("historico");
-    // Vínculos chega na parte 5: até lá, o contrato, o PMOC e a obra estão na ficha
-    expect(abaDe("vinculos")).toBe("geral");
+    // Vínculos (parte 4): o contrato, o PMOC, a obra e as OS ligadas
+    expect(abaDe("vinculos")).toBe("vinculos");
   });
   it("a conversa (a gaveta de antes, ?aba=conversa, as âncoras do celular): Comentários, na conversa certa", () => {
     expect(["conversa", "tecnico", "comentarios", "equipes"].map((a) => destinoDoLink(a))).toEqual([
@@ -96,9 +98,11 @@ describe("para onde cada pendência leva", () => {
 });
 
 describe("o número de cada aba (o selo do Field)", () => {
-  it("Formulários, Despesas, Anexos e Orçamentos sempre, inclusive o 0; Comentários só com não lidas; as outras sem número", () => {
-    expect(ABAS_OS.map((a) => numeroDaAba(a, { formularios: 4, anexos: 12, orcamentos: 1, despesas: 2, naoLidas: 3 }))).toEqual([null, 4, null, 2, null, 12, 1, 3, null, null]);
-    expect(ABAS_OS.map((a) => numeroDaAba(a, { formularios: 0, anexos: 0, orcamentos: 0, despesas: 0, naoLidas: 0 }))).toEqual([null, 0, null, 0, null, 0, 0, null, null, null]);
+  it("Formulários, Vínculos, Produtos, Serviços, Despesas, Anexos e Orçamentos sempre, inclusive o 0; Comentários só com não lidas; as outras sem número", () => {
+    expect(ABAS_OS.map((a) => numeroDaAba(a, { formularios: 4, vinculos: 5, produtos: 6, servicos: 7, anexos: 12, orcamentos: 1, despesas: 2, naoLidas: 3 }))).toEqual([null, 4, 5, 6, 7, 2, null, 12, 1, 3, null, null]);
+    expect(ABAS_OS.map((a) => numeroDaAba(a, { formularios: 0, vinculos: 0, produtos: 0, servicos: 0, anexos: 0, orcamentos: 0, despesas: 0, naoLidas: 0 }))).toEqual([null, 0, 0, 0, 0, 0, null, 0, 0, null, null, null]);
+    // Sem a contagem (quem chama não mandou), Vínculos, Produtos e Serviços ficam sem selo
+    expect(["vinculos", "produtos", "servicos"].map((a) => numeroDaAba(a as never, { formularios: 0, anexos: 0, orcamentos: 0, despesas: 0, naoLidas: 0 }))).toEqual([null, null, null]);
   });
   it("sem a contagem das despesas (quem olha não vê a aba), sem número", () => {
     expect(numeroDaAba("despesas", { formularios: 0, anexos: 0, orcamentos: 0, despesas: null, naoLidas: 0 })).toBeNull();
@@ -120,12 +124,12 @@ describe("o cartão Valores", () => {
   const texto = (l: ReturnType<typeof linhasDosValores>) => l.map((x) => `${x.rotulo} ${moeda(x.texto)} > ${x.aba}`);
   it("OS avulsa: orçado, executado, faturado e pagamento", () => {
     expect(texto(linhasDosValores({ contrato: false, orcado: 650, medido: 0, pagamento: "PREVISTO", faturamento: { total: 1180, faturado: 0 } }))).toEqual([
-      "Orçado R$ 650,00 > produtos", "Executado R$ 1.180,00 > produtos", "Faturado R$ 0,00 > cobranca", "Pagamento Previsto > cobranca",
+      "Orçado R$ 650,00 > servicos", "Executado R$ 1.180,00 > servicos", "Faturado R$ 0,00 > cobranca", "Pagamento Previsto > cobranca",
     ]);
   });
   it("OS de contrato: orçado, medido e pagamento", () => {
     expect(texto(linhasDosValores({ contrato: true, orcado: 0, medido: 2400, pagamento: "PAGO", faturamento: null }))).toEqual([
-      "Orçado R$ 0,00 > produtos", "Medido R$ 2.400,00 > cobranca", "Pagamento Pago > cobranca",
+      "Orçado R$ 0,00 > servicos", "Medido R$ 2.400,00 > cobranca", "Pagamento Pago > cobranca",
     ]);
   });
   it("OS avulsa faturada por outra origem (sem o faturamento próprio): o faturado vem das medições", () => {

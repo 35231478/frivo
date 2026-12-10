@@ -8,6 +8,8 @@ import { DespesasCampoOs } from "@/components/os/despesas-campo-os";
 import { OsOrcamentosVinculados } from "@/components/os/os-orcamentos-vinculados";
 import { OsRelatorios } from "@/components/os/os-relatorios";
 import { FormulariosAba } from "@/components/os/ficha/formularios-aba";
+import { VinculosAba } from "@/components/os/ficha/vinculos-aba";
+import { vinculosDaOs } from "@/lib/os/ficha/vinculos-field";
 import { totalDeAnexos } from "@/lib/os/ficha/anexos-field";
 import { ComprasSecao } from "@/components/compras/compras-secao";
 import { OsSeparacao, materiaisDaOs } from "@/components/os/os-separacao";
@@ -88,6 +90,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const [abrirVisita, setAbrirVisita] = useState<{ id: string; vez: number } | null>(null);
   // O selo da aba Formulários: o que a página contou, e depois o que a aba trouxe
   const [formulariosQtd, setFormulariosQtd] = useState<number>(typeof os.formulariosQtd === "number" ? os.formulariosQtd : 0);
+  // Parte 4: o selo de Vínculos (o que a OS já tem mais as OS ligadas à mão; a aba corrige ao abrir)
+  const [vinculosQtd, setVinculosQtd] = useState<number>(() => vinculosDaOs(os).length + (typeof os.vinculosQtd === "number" ? os.vinculosQtd : 0));
   /** Parte 2: a atividade aberta em "Editar atividade" (no lugar da Geral) */
   const [editandoAtividade, setEditandoAtividade] = useState<any | null>(null);
   const [abrirNfse, setAbrirNfse] = useState(false);
@@ -216,9 +220,16 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   // As abas com pendência da central ganham o ponto; o número entre parênteses, como no Field (lib/os/abas)
   const comPendencia = abasComPendencia(central.falta);
   const naoLidasTotal = naoLidas.tecnico + (os.conversaOsAtiva !== false ? naoLidas.equipes : 0);
-  const contagem = { formularios: formulariosQtd, anexos: totalDeAnexos(os.galeria, os.aceite), orcamentos: os.orcamentos?.length ?? 0,
+  const itensDoTipo = (t: "SERVICO" | "PRODUTO") => (os.itensOrcamento ?? []).filter((i: any) => (i.tipo ?? "SERVICO") === t).length;
+  const contagem = { formularios: formulariosQtd, vinculos: vinculosQtd, produtos: itensDoTipo("PRODUTO"), servicos: itensDoTipo("SERVICO"), anexos: totalDeAnexos(os.galeria, os.aceite), orcamentos: os.orcamentos?.length ?? 0,
     despesas: typeof os.despesasQtd === "number" ? os.despesasQtd : null, naoLidas: naoLidasTotal };
   const resumoPrazos = resumoDosPrazos(central.prazoOs, central.falta);
+
+  const itensDaOs = (tipo: "SERVICO" | "PRODUTO") => (
+    <OsOrcamento key={tipo} soTipo={tipo} onMudou={() => router.refresh()} osId={os.id} itens={os.itensOrcamento} clienteId={os.cliente.id} verCusto={verCusto} regraMateriais={os.regraMateriais}
+      modoMateriaisCampo={os.modoMateriaisCampo ?? null} podeFaturarMateriais={!!os.podeFaturarMateriais} materiaisAFaturar={os.materiaisAFaturar ?? 0}
+      situacao={situacaoDaOs({ aceite: os.aceite, faturada: !!os.fatura, notaEmitida: !!os.notaEmitida })} />
+  );
 
   const conteudo: Record<Exclude<AbaOs, "geral">, () => React.ReactNode> = {
     formularios: () => (
@@ -229,16 +240,22 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
           setTimeout(() => document.querySelector(`[data-atividade="${atividadeId}"]`)?.scrollIntoView?.({ behavior: "smooth", block: "start" }), 50);
         }} />
     ),
+    vinculos: () => <VinculosAba osId={os.id} os={os} podeEditar={pode("ordens", "editar")} onContagem={setVinculosQtd} />,
+    // OS igual ao Field (parte 4): Produtos e Serviços em abas separadas, com o cabeçalho, a lista e o total do Field
     produtos: () => (
-      <div className="space-y-6">
-        {/* Conferência: o que estava previsto (equipamentos e orçamento de origem) e o que foi executado */}
-        <PrevistoExecutado os={os} />
-        <section data-secao-itens>
-          <h3 className="section-title mb-3">Itens da OS</h3>
-          <OsOrcamento osId={os.id} itens={os.itensOrcamento} clienteId={os.cliente.id} verCusto={verCusto} regraMateriais={os.regraMateriais}
-            modoMateriaisCampo={os.modoMateriaisCampo ?? null} podeFaturarMateriais={!!os.podeFaturarMateriais} materiaisAFaturar={os.materiaisAFaturar ?? 0}
-            situacao={situacaoDaOs({ aceite: os.aceite, faturada: !!os.fatura, notaEmitida: !!os.notaEmitida })} />
+      <section data-secao-itens data-secao-produtos>
+        {itensDaOs("PRODUTO")}
+      </section>
+    ),
+    servicos: () => (
+      <div className="space-y-4">
+        <section data-secao-itens data-secao-servicos>
+          {itensDaOs("SERVICO")}
         </section>
+        {/* Frivo: a conferência (o que estava previsto e o que foi executado), recolhida no fim */}
+        <RecolhidoFrivo titulo="Previsto e executado" resumo="O que o orçamento e os equipamentos previam e o que foi feito" dados="previsto-executado">
+          <PrevistoExecutado os={os} />
+        </RecolhidoFrivo>
       </div>
     ),
     orcamentos: () => (
