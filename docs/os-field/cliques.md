@@ -1,0 +1,148 @@
+# OS aberta: o que cada clique faz
+
+Regra do Edione (10/12, 18:28): copiar o desenho não basta. Cada botão, aba e função do Field tem que funcionar de
+verdade no Frivo. Nenhum botão fica sem ação: o que fica para depois não aparece ou aparece desabilitado, com o
+motivo, e entra nas pendências (no fim deste documento). Pedido das 20:04: uma varredura de todas as telas, e não só
+do que ele aponta.
+
+**Como foi conferido.** Uma varredura automática abriu a OS de demonstração no navegador. Em cada aba, ela abriu os
+blocos recolhidos e listou cada botão, link e seletor visível. Para cada um, conferiu se há ação (clique, link ou
+troca de valor) ou, se está desabilitado, o motivo. Outra varredura conferiu como se entra, como se sai e como se
+volta. O Field vem descrito com palavras nossas: os prints dele não entram no repositório.
+
+**Resultado.** Nenhum botão sem ação em nenhuma das 12 abas. Os desabilitados têm motivo:
+- a foto da execução, quando a atividade está concluída: "reabra a atividade para excluir";
+- a linha de serviço que veio do orçamento aprovado: "edição travada";
+- a paginação com uma página só;
+- o Enviar, sem texto.
+
+A varredura achou um vazio: a aba Despesas sem nenhuma despesa ficava em branco. Corrigido nesta parte (ver
+Despesas).
+
+"Ligado" quer dizer que o clique grava, busca ou leva aonde diz, conferido de ponta a ponta. Os testes estão citados
+em cada bloco.
+
+## Entrar, sair e voltar
+
+| Ação | Field | Frivo | Ligado |
+|---|---|---|---|
+| Abrir a OS | Clicar na OS da lista abre a OS por cima | Igual: abre por cima da lista; o link direto `/ordens/<id>` também abre | Sim |
+| Abrir numa aba | A aba escolhida fica marcada | Cada aba põe `?aba=` no endereço; o link `?aba=formularios` (ou outra) abre direto nela | Sim, nas 12 abas |
+| Trocar de aba | Clicar no nome da aba | Igual; o número no selo e a aba marcada acompanham | Sim |
+| Sair (X do topo) | Fecha e volta à lista | Igual: aberta por cima da lista, volta a ela; aberta por link, vai à lista | Sim |
+| Voltar do navegador | Volta à tela anterior | Volta à tela anterior à OS (a lista). Trocar de aba não cria um passo a mais | Sim |
+| Editar atividade (entrar) | O lápis do cartão troca a Geral por "‹ Geral › Editar atividade" | Igual | Sim |
+| Editar atividade (voltar) | "‹ Geral" ou Cancelar | Igual; o Voltar do navegador também fecha a edição e fica na OS | Sim |
+| Janelas (Compartilhar, Arquivar atividades, Editar a OS) | X ou fora da janela | Igual; Esc também fecha | Sim |
+| Menu Mais opções | Clicar fora fecha | Igual. Esc só fecha com o foco dentro do menu (pendência 2) | Em parte |
+
+## Cabeçalho
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Lápis no círculo | Edita a OS | Abre "Editar a OS": responsável, dia e hora, prazo, Tipo de OS, observações, prioridade e descrição | Sim (PUT da OS, com histórico) |
+| Compartilhar | Janela "Compartilhar OS" | Igual: Link da OS e Link de assinatura, cada um com E-mail, WhatsApp e Copiar | Sim (os-compartilhar-relatorio-field) |
+| Exportar em PDF | Baixa o relatório | Abre o relatório do cliente para salvar em PDF | Sim |
+| Mais opções › Imprimir | Imprime | Abre o relatório e chama a impressão | Sim |
+| Mais opções › Exportar para o financeiro | Manda ao sistema financeiro | **Faturar**: leva à aba Cobrança, já no faturamento (o financeiro é o próprio Frivo) | Sim |
+| Mais opções › Arquivar atividades | Escolher quais saem da lista | Igual; ficam no filtro "Arquivadas" | Sim |
+| Mais opções › Abrir relatório | Abre o relatório | Igual, a versão do cliente | Sim |
+| Mais opções (Frivo) | — | Gerar medição, Emitir NFS-e, Ajustar a situação à mão, Cancelar a OS (cada um com a permissão dele) | Sim |
+| Acompanhar (Frivo, faixa da situação) | — | A próxima ação da OS (agendar, conferir, faturar…) | Sim |
+
+## Geral
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Resumo da OS › Refazer | A IA refaz o resumo | Igual. Se foi escrito à mão, pergunta antes | Sim (parte 7) |
+| Resumo da OS › Lápis | Edita o resumo | Igual; o escrito à mão não é trocado sozinho | Sim (parte 7) |
+| Resumo da OS › Mostrar mais | Abre o texto inteiro | Igual | Sim |
+| Cliente › Copiar | Copia nome e endereço | Igual | Sim |
+| Cliente › Lápis | Edita o cadastro | Igual (janela do cadastro, sem sair da OS) | Sim |
+| Ver mais detalhes | Telefone, e-mail, endereço | Igual, e o link para o cadastro | Sim |
+| Localização › Copiar e Lápis | Copia e edita o local | Igual | Sim |
+| Endereço da OS › Mapa | Abre o mapa | Igual | Sim |
+| Marcadores › + Adicionar | Marca etiquetas na OS | Abre a lista da empresa com Pesquisar; marca, desmarca e cria um marcador novo (nome e cor) | Sim (parte 7) |
+| Marcadores › X | Tira a etiqueta | Igual ("Remover": só desmarca da OS) | Sim (parte 7) |
+| Descrição › Reescrever texto | A IA reescreve | Igual; mostra a sugestão para "Usar este texto" ou "Descartar" | Sim (parte 7) |
+| Mais informações e Valores (Frivo) | — | Abrem e fecham os blocos recolhidos; dentro, cada link leva ao lugar | Sim |
+| Atividades › + Nova atividade | Cria atividade | Igual; já vem com o Tipo de OS da OS | Sim |
+| Filtrar por | Filtra por situação | Igual, mais "Arquivadas" | Sim |
+| Cartão › Compartilhar | Manda a atividade ao cliente | Abre os relatórios da atividade (link e envio) | Sim |
+| Cartão › Editar | Abre Editar atividade | Igual | Sim |
+| Cartão › Arquivar | Arquiva a atividade | Igual | Sim |
+| Planejar visitas, Linha do tempo, Ver relatório, Executar (Frivo) | — | Cada um abre o que diz | Sim |
+
+## Editar atividade
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Situação | Troca a situação | Igual (concluir confere as travas) | Sim |
+| Classificação | Escolhe da lista da empresa | Igual; "+ Nova classificação" cria sem sair | Sim (parte 7) |
+| Datas e horas, observação, conclusão | Edita | Igual, com os contadores | Sim |
+| Atribuição de equipe | Responsável e outros colaboradores | Igual, com equipe e veículo | Sim |
+| Visualizado em | Mostra quando o colaborador abriu | Igual (só mostra; quem grava é o app, pendência 3) | Em parte |
+| Salvar e continuar | Grava | Igual; o histórico guarda o antes e o depois | Sim |
+
+## Formulários
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Tipo de formulário, Pesquisar, Atualizar | Filtra e recarrega | Igual | Sim |
+| Cartão do formulário | Abre as respostas à direita | Igual | Sim |
+| Visibilidade (Público/Privado) | Esconde do cliente | Igual; o privado não sai em nenhum relatório do cliente | Sim |
+| Arquivar, Salvar, Inserir imagem | Grava | Igual | Sim |
+| Paginação | Troca de página | Igual (desabilitada com uma página só) | Sim |
+
+## Vínculos, Produtos, Serviços, Orçamentos, Movimentações e Cobrança
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Vínculos › Filtrar e Adicionar vínculo | Liga outra OS | Igual; junta contrato, PMOC, obra e orçamentos | Sim |
+| Produtos/Serviços › Adicionar | Inclui item | Igual | Sim |
+| Produtos/Serviços › Editar e Excluir | Muda a linha | Igual; a linha do orçamento aprovado fica travada, com o motivo | Sim |
+| Marcar executado (Frivo) | — | Marca o previsto como feito | Sim |
+| Orçamentos › Criar e Vincular existente | Liga orçamento | Igual; "Remover da OS" só desfaz a ligação | Sim |
+| Movimentações › Solicitar compra (Frivo) | — | Abre a solicitação de compra | Sim |
+| Cobrança (Frivo) › Abrir | — | Leva à conta a receber da OS | Sim |
+
+## Despesas
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Lista | As despesas da OS | Igual, com a situação (a aprovar, aprovada, recusada) e o custo aprovado | Sim |
+| Vazio | O 0, "Nenhuma despesa adicionada." e o botão | Igual (corrigido nesta parte: antes a aba ficava em branco) | Sim |
+| Adicionar despesa | Lança a despesa | Desabilitado, com o motivo: quem lança é o técnico, no app, com a foto do cupom (pendência 1) | Não, ainda |
+
+## Anexos
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Adicionar anexo | Foto ou documento | Igual (foto do serviço ou documento) | Sim |
+| Cartão › Ampliar, Legenda | Abre e edita | Igual | Sim |
+| Cartão › Excluir | Apaga | Igual; a foto da execução com a atividade concluída fica desabilitada, com o motivo | Sim |
+| No relatório (Frivo) | — | Liga e desliga a foto no relatório do cliente | Sim |
+
+## Comentários e Histórico
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Comunicação interna / externa | Troca a conversa | Igual; "Entre as equipes" (Frivo) é o terceiro botão | Sim |
+| Comentar para, Adicionar anexo, Responder | Manda ao cliente (portal e e-mail) | Igual (10 anexos de 2 MB) | Sim |
+| Histórico › Ordem de serviço n | Filtra a OS ou uma atividade | Igual | Sim |
+| Por dia / Resumo | — | "Por dia" é o do Field; "Resumo" (Frivo) agrupa | Sim |
+
+## Pendências (entram no plano, nada fica sem ação na tela)
+
+1. **Lançar despesa pelo escritório.** Hoje só o técnico lança, no app. O botão aparece desabilitado com o motivo.
+   Para ligar: a tela de lançamento (categoria, valor, data, colaborador, pagamento e o cupom), com a aprovação e o
+   custo da OS do mesmo jeito que a despesa do app, sem lançamento duplicado no financeiro.
+2. **Esc no menu Mais opções.** O menu fecha ao clicar fora; o Esc só fecha com o foco dentro dele. O ajuste é no
+   componente do menu, que fica em `components/ui` (fora do que esta sessão pode mexer).
+3. **"Visualizado em" gravado pelo app.** A coluna existe (parte 7) e a tela mostra. Gravar a primeira abertura da
+   atividade é do app do técnico.
+4. **Cadastro de Marcadores e Classificações.** Hoje cria pela própria OS. Renomear e desativar ficam para uma tela
+   em Configurações.
+5. **Relatório do cliente:** a troca de idioma (PT, EN, ES), o "Ver mais" dos formulários e a linha de totais (o
+   relatório do cliente do Frivo não mostra valores).
+6. **Responder pelo portal.** O cliente lê os comentários externos no portal; responder por lá vem depois.
