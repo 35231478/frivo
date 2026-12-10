@@ -136,7 +136,8 @@ describe("F1: onde a regra é usada", () => {
     expect(contas).toMatch(/saldosDaEmpresa\(empresaId\)/);
     expect(contas).not.toMatch(/recebidoPorConta|_sum: \{ valor: true, jurosMulta: true/);
     expect(ler("lib/financeiro/fluxo-caixa-server.ts")).toMatch(/await extratoDaEmpresa\(empresaId, \{ mes, contas: contasParam \|\| undefined \}, agora, db\)/);
-    expect(ler("app/(dashboard)/financeiro/contas-bancarias/page.tsx")).toMatch(/await saldosDaEmpresa\(session\.user\.empresaId\)/);
+    // Parte 6: a lista virou Contas financeiras, com a mesma função de saldo
+    expect(ler("lib/financeiro/contas-financeiras-server.ts")).toMatch(/saldosDaEmpresa\(empresaId, agora\)/);
   });
 
   it("com o P0 do pagar, o pagamento leva a conta gravada nele", () => {
@@ -146,13 +147,12 @@ describe("F1: onde a regra é usada", () => {
     expect(srv).toMatch(/contaBancariaId: p\.contaBancariaId,/);
   });
 
-  it("a tela não avisa mais que os pagamentos não saem; mostra o \"(Em branco)\" e o total enquanto houver; a gaveta sem a fórmula", () => {
-    const tela = ler("components/cadastros/telas/contas-bancarias.tsx");
+  it("a tela não avisa mais que os pagamentos não saem; mostra o \"(Em branco)\" enquanto houver e o saldo de todas as contas", () => {
+    const tela = ler("components/financeiro/contas-financeiras-view.tsx");
     expect(tela).not.toMatch(/ainda não saem do saldo/);
-    expect(tela).toMatch(/Saldo das contas ativas/);
-    expect(tela).toMatch(/\{saldos\.emBranco !== 0 && <>/);
-    expect(tela).toMatch(/\(Em branco\) <span className="font-semibold text-ink tabular-nums">\{formatarMoeda\(saldos\.emBranco\)\}/);
-    expect(tela).toMatch(/Total <span className="font-semibold text-ink tabular-nums">\{formatarMoeda\(saldos\.total\)\}/);
-    expect(ler("components/cadastros/editores/editor-conta-bancaria.tsx")).not.toMatch(/mais o que entrou/);
+    expect(tela).toMatch(/\{emBranco !== 0 && \(/);
+    expect(tela).toMatch(/<dt className="text-ink-muted">\(Em branco\)<\/dt>/);
+    expect(tela).toMatch(/Saldo de todas as contas<\/dt>\s*<dd className=\{cn\("tabular-nums font-semibold", saldoCls\(total\)\)\}>\{formatarMoeda\(total\)\}/);
+    expect(ler("components/cadastros/editores/editor-conta-financeira.tsx")).not.toMatch(/mais o que entrou/);
   });
 });

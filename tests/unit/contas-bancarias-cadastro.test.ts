@@ -10,7 +10,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { BANCOS, BANCOS_PRINCIPAIS, bancoDaConta, bancoDoCodigo, rotuloBanco } from "@/lib/financeiro/bancos";
-import { motivoExcluirNaTela } from "@/components/cadastros/editores/editor-conta-bancaria";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
@@ -58,27 +57,26 @@ describe("Cadastro de conta bancária — validação", async () => {
   });
 });
 
-describe("Contas bancárias — gaveta e tela", () => {
-  it("Excluir travado com movimento ou boleto ligado, com o motivo", () => {
-    expect(motivoExcluirNaTela(null)).toBeNull();
-    expect(motivoExcluirNaTela({ movimentos: 0, boleto: null })).toBeNull();
-    expect(motivoExcluirNaTela({ movimentos: 3, boleto: null })).toMatch(/^Excluir bloqueado: há lançamentos nesta conta\. Inative/);
-    expect(motivoExcluirNaTela({ movimentos: 0, boleto: { texto: "Ligada" } })).toMatch(/o boleto cai nesta conta\. Desligue “Emite boleto” antes/);
+describe("Contas financeiras — gaveta e tela (docs/fluxo-extrato, Parte 6)", () => {
+  it("Excluir: a lista pergunta, o servidor confere; com movimento, o motivo e a saída Inativar", () => {
+    const tela = ler("components/financeiro/contas-financeiras-view.tsx");
+    expect(tela).toMatch(/fetch\(`\/api\/contas-bancarias\/\$\{encodeURIComponent\(c\.id\)\}`, \{ method: "DELETE" \}\)/);
+    expect(tela).toMatch(/res\?\.status === 409 && \/Inative\/\.test\(erro\)/);
+    expect(tela).toMatch(/confirmarTexto: "Inativar"/);
   });
 
   it("a gaveta: banco da lista com busca, Emite boleto só para quem configura o banco e só Inter; segredo nenhum", () => {
-    const src = ler("components/cadastros/editores/editor-conta-bancaria.tsx");
+    const src = ler("components/cadastros/editores/editor-conta-financeira.tsx");
     expect(src).toMatch(/<BuscaSelect value=\{codigoBanco\}/);
     expect(src).toMatch(/const podeConfigurarBanco = pode\("configuracoes", "gerenciar"\)/);
-    expect(src).toMatch(/disabled=\{!item \|\| ligando \|\| !podeConfigurarBanco/);
+    expect(src).toMatch(/disabled=\{ligando \|\| !podeConfigurarBanco/);
     expect(src).toMatch(/\/api\/contas-bancarias\/\$\{item\.id\}\/boleto/);
     expect(src).not.toMatch(/clientSecret|chavePrivada|certificado/);
   });
 
-  it("a tela: situação do boleto, saldo e o total das ativas; a cobrança nova vem com a conta padrão", () => {
-    const tela = ler("components/cadastros/telas/contas-bancarias.tsx");
-    expect(tela).toMatch(/col === "boleto"\) return c\.boleto \? <StatusPill tom=\{c\.boleto\.tom\} tamanho="sm" className="whitespace-normal">/);
-    expect(tela).toMatch(/Saldo das contas ativas/);
+  it("a tela: saldo e o saldo de todas as contas; a cobrança nova vem com a conta padrão", () => {
+    const tela = ler("components/financeiro/contas-financeiras-view.tsx");
+    expect(tela).toMatch(/Saldo de todas as contas/);
     expect(ler("app/(dashboard)/financeiro/contas-receber/nova/page.tsx")).toMatch(/<FormLancamento tipo="receita" contaPadraoId=\{await contaPadraoDaEmpresa\(u\.empresaId\)\}/);
     // Nova receita: a conta de recebimento nasce com a padrão (e volta a ela no "Salvar e nova em branco")
     expect(ler("components/financeiro/lancamento/form-lancamento.tsx")).toMatch(/contaBancariaId: contaPadraoId \?\? ""/);

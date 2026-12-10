@@ -1,20 +1,18 @@
--- RASCUNHO (fase 1, docs/fluxo-extrato/proposta.md, Parte 6). Não rodar daqui: no PR F9 vira
--- prisma/sql/AAAA-MM-DD_contas_financeiras.sql e roda antes do merge.
---
--- CONTAS FINANCEIRAS: o tipo de conta e a modalidade do cadastro do Conta Azul.
+-- CONTAS FINANCEIRAS (docs/fluxo-extrato/proposta.md, Parte 6, PR F9): o tipo de conta e a modalidade do cadastro
+-- em passos, como no Conta Azul.
 --
 -- O que entra (tudo ADITIVO; duas colunas opcionais em "contas_bancarias"; nenhum UPDATE):
 --   1. "tipo": um dos oito tipos do passo 1 do cadastro, em texto, sem enum, conferido por CHECK:
 --        CORRENTE (Conta corrente), CAIXINHA (Conta Caixinha), CARTAO_CREDITO (Cartão de crédito),
 --        INVESTIMENTO, POUPANCA (Conta poupança), RECEBIMENTO (Conta recebimento),
 --        APLICACAO_AUTOMATICA (Aplicação automática), OUTRAS (Outras contas).
---   2. "modalidade": PJ (Conta empresarial) ou PF (Conta pessoal), do passo 2.
+--   2. "modalidade": PJ (Conta empresarial) ou PF (Conta pessoal), do passo 2 da conta corrente.
 -- As contas de hoje ficam com as duas vazias: a lista mostra a célula vazia e quem editar a conta escolhe.
 -- Nada é preenchido sozinho.
 --
 -- IDEMPOTENTE: IF NOT EXISTS nas colunas; cada CHECK só é criado quando ainda não existe NESTA TABELA (guarda
--- por conrelid, como em 2027-01-04_contas_pagar_recorrentes.sql).
---   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/sql/AAAA-MM-DD_contas_financeiras.sql
+-- por conrelid). Roda antes do merge:
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/sql/2027-05-20_contas_financeiras.sql
 
 BEGIN;
 
