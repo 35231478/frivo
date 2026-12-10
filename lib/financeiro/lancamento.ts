@@ -27,14 +27,14 @@ export interface ConfigLancamento {
   /** Informar NSU: só na receita (o comprovante da maquininha) */
   temNsu: boolean;
   /**
-   * Habilitar rateio (docs/contas-receber/proposta.md, 1.6): a receita já grava (PR 3). A despesa liga quando o contas
-   * a pagar ganhar as tabelas dele (docs/contas-pagar/componente-comum.md, item 6); até lá, a chave não aparece.
+   * Habilitar rateio (docs/contas-receber/proposta.md, 1.6): a receita grava desde o PR 3 do receber; a despesa, desde o
+   * P3 do contas a pagar (docs/contas-pagar/p3-rateio.md).
    */
   temRateio: boolean;
   /**
    * Repetir lançamento (docs/contas-receber/proposta.md, 1.4; PR 4): a receita cria a regra com todas as ocorrências.
-   * A despesa tem a recorrência própria (lib/financeiro/conta-pagar-recorrencia.ts) e liga a chave quando adotar a
-   * regra com fim do módulo comum (lib/financeiro/recorrencia.ts); até lá, a chave não aparece.
+   * A despesa tem a recorrência própria (lib/financeiro/conta-pagar-recorrencia.ts), que entra pela prop `repeticao`
+   * do formulário; liga esta chave quando adotar a regra com fim do módulo comum (lib/financeiro/recorrencia.ts).
    */
   temRepeticao: boolean;
   /** "receitas" / "despesas" (o aviso de salvar a repetição) */
@@ -79,7 +79,7 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     tipoCategoria: "DESPESA",
     rotuloConta: "Conta de pagamento",
     temNsu: false,
-    temRateio: false,
+    temRateio: true,
     temRepeticao: false,
     plural: "despesas",
     rota: "/api/contas-pagar",
