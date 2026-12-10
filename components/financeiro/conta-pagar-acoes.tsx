@@ -20,7 +20,8 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CancelarComAlcance, TornarRecorrente } from "@/components/financeiro/recorrencia-da-conta";
 import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-cancelamento";
 import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
-import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
+import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
+import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 
 interface Conta {
   id: string; numero: string; fornecedor: string;
@@ -192,6 +193,8 @@ function PagamentoParcial({ conta, contaPadraoId, onPronto }: { conta: Conta; co
     setErro("");
     if (valorNum <= 0) { setErro("Informe um valor válido."); return; }
     if (juros > 0 && !confirmaJuros) { setErro("Confirme a diferença como juros ou multa."); return; }
+    const semConta = motivoSemConta("pagar", contaBancariaId);
+    if (semConta) { setErro(semConta); return; }
     setSalvando(true);
     try {
       const res = await fetch(`/api/contas-pagar/${conta.id}/pagamentos`, {
@@ -253,9 +256,7 @@ function PagamentoParcial({ conta, contaPadraoId, onPronto }: { conta: Conta; co
             {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </Select>
         </FormField>
-        <FormField label="Conta de pagamento">
-          <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio="Não informada" onChange={setContaBancariaId} nome="contaBancariaId" semCriar />
-        </FormField>
+        <CampoContaBancaria lado="pagar" valor={contaBancariaId} onChange={setContaBancariaId} />
       </FormGrid>
       <FormField label="Comprovante (opcional)">
         <input ref={fileRef} type="file" onChange={handleFile} className="hidden" />

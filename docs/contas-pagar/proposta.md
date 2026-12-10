@@ -3,6 +3,9 @@
 Fase 1, só documento. O diagnóstico está em `diagnostico.md`, as perguntas em `perguntas.md` e o que precisa
 ser combinado com a sessão de Contas a receber em `componente-comum.md`.
 
+**Decidido.** O Edione respondeu as oito perguntas, todas como a sugestão (1 a 6 em 09/12; 7 e 8 em 10/12). Onde
+esta proposta cita "pergunta N", é o decidido.
+
 **Regra desta fase (Edione, 09/12).** Contas a pagar segue o Conta Azul de perto: a mesma ordem, os mesmos
 campos, o mesmo caminho e as mesmas opções. O que muda é a casca: componentes, cores e identidade do Frivo, sem
 a marca e sem os textos de ajuda deles. As melhorias próprias do Frivo ficam para depois que o financeiro
@@ -63,8 +66,8 @@ O formulário é o mesmo da Nova receita: rateio, Personalizar, Salvar ▾ e Ane
 No Conta Azul o botão é **Nova despesa ▾**, com "Preencher manualmente" e "Preencher com a ajuda da IA". A
 opção de IA (print de 10/12) não é um formulário: leva a uma tela de **Importações**, com os arquivos recebidos
 (inclusive os boletos que chegam pelo banco) ou enviados; ao lado, o documento, e embaixo os lançamentos que ela
-extraiu (data, valor, fornecedor e categoria sugerida) para a pessoa confirmar, editar ou descartar. Depende da
-pergunta 2; até ela entrar, o botão é **Nova despesa**, sem ▾, e abre direto esta tela (o "preencher
+extraiu (data, valor, fornecedor e categoria sugerida) para a pessoa confirmar, editar ou descartar. A IA fica
+para depois do formulário (pergunta 2); até ela entrar, o botão é **Nova despesa**, sem ▾, e abre direto esta tela (o "preencher
 manualmente"). Quando a IA entrar, o ▾ volta com as duas opções.
 
 "Lançar a partir de NF" sai do topo e vai para **Importar ▾** (Parte 4), que é onde o Conta Azul põe a entrada
@@ -148,7 +151,7 @@ galpão", com o ícone de repetição quando a conta vem de uma repetição, com
 O módulo comum `lib/financeiro/recorrencia.ts` (PR 4 do receber) nasce de `conta-pagar-recorrencia.ts`. O
 contas a pagar passa a usá-lo, com o seu servidor.
 
-A pergunta é o término (pergunta 1). Sugestão: **igual à receita, sempre com fim**:
+O término está decidido (pergunta 1): **igual à receita, sempre com fim**:
 
 - as opções sem data para terminar saem dos atalhos e do Personalizar; fica "termina após N ocorrências", até
   120;
@@ -166,7 +169,7 @@ valor "a confirmar", ajuste de fim de semana.
 
 | Item | Por quê |
 |---|---|
-| Preencher com a ajuda da IA | Pergunta 2 |
+| Preencher com a ajuda da IA | Fica para depois do formulário (pergunta 2) |
 | Boleto, obra, pedido de compra, colaborador, "a confirmar" | Já existem no Frivo. Ficam, nos lugares da tabela 1.3 |
 | Tabela "Parcelas (N)" e "Recorrências previstas" | Já existem no Frivo. Ficam, recolhidas |
 | Salvar e pagar pela conta digital | É do banco do Conta Azul. Fora. O Salvar ▾ fica com as duas opções da receita: "Salvar e clonar" e "Salvar e nova em branco" (print de 10/12) |
@@ -198,7 +201,7 @@ Vencimento                      Pesquisar no período selecionado     Conta
 | Colunas | Vencimento, Nº/Doc, Fornecedor, Descrição, Categoria, Situação, Valor | **Vencimento, Pagamento, Resumo do lançamento, Total (R$), A pagar (R$), Situação**, todas ordenáveis. Resumo: em cima "N/M - descrição" com o ícone de repetição; embaixo as etiquetas da categoria (ou "2 categorias") e do centro de custo, e o fornecedor. A origem do Frivo (NF, pedido, despesa de campo, veículo, comissão) fica no fim da linha de baixo |
 | Coluna Pagamento | Não existe | Na conta em aberto, a previsão de pagamento (que nasce igual ao vencimento), em cinza; na paga, a data do último pagamento. É o que o ⓘ do Conta Azul diz (print de 10/12); o texto do ⓘ é do Frivo |
 | Colunas a mais do Frivo | — | Nº, Categoria, Centro de custo, Competência, Forma de pagamento, Conta e Obra no "Colunas", desligadas |
-| Vencida | Linha inteira em vermelho claro | Pergunta 3 |
+| Vencida | Linha inteira em vermelho claro | Barra vermelha fina à esquerda e fundo branco, como exceção registrada no padrão visual, nos dois lados (pergunta 3) |
 | Mais filtros | Status, fornecedor, categoria, centro, origem, cancelados | Os do Conta Azul, na ordem dele (lista inteira, print de 10/12): **fornecedor, categoria, centro de custo, data do lançamento, forma de pagamento, origem do lançamento, previsão de pagamento, pagamento, recorrência, situação, situação do agendamento, vinculado a boleto, valor da parcela, data de cadastro**. Depois deles, o do Frivo: mostrar cancelados |
 
 | | 1366 | 390 |
@@ -222,15 +225,15 @@ coluna Pagamento.
 
 | Ação (nome do Conta Azul) | Hoje | Como fica |
 |---|---|---|
-| Definir como pago | "Dar como pago", com "Banco / conta" em texto | Com data, forma e **conta de pagamento** do cadastro |
+| Definir como pago | "Dar como pago", com "Banco / conta" em texto | Com data, forma e **conta de pagamento** do cadastro, obrigatória (pergunta 7): a escolhida vale para todas; sem escolha, a de cada conta, e a que não tem fica de fora com o motivo |
 | Definir como em aberto | Só na linha, um pagamento por vez | Estorna os pagamentos das marcadas, com motivo. Cada estorno fica riscado no histórico, como o da linha |
-| Marcar como agendado | Não existe | Pergunta 5. Grava a data em que foi agendado e quem marcou; a situação mostra **Agendado** enquanto não for paga |
+| Marcar como agendado | Não existe | Entra (pergunta 5). Grava a data em que foi agendado e quem marcou; a situação mostra **Agendado** enquanto não for paga |
 | Desmarcar como agendado | Não existe | Tira a marca |
 | Alterar vencimento e/ou previsão | "Editar vencimento" | Uma janela: vencimento, previsão ou os dois, por data ou ±dias |
 | Alterar valor | Não existe | Novo valor para as marcadas. Só as em aberto e sem pagamento. Numa conta que se repete, muda só ela: a regra não muda pelo lote |
 | Alterar conta | Não existe | A conta de pagamento, pelo cadastro |
-| Editar | Não existe em lote | Pergunta 8 |
-| Excluir | — | No Frivo conta lançada não se apaga: é o **Cancelar** de hoje, com motivo, no lugar do Excluir |
+| Editar | Não existe em lote | Fica para depois do financeiro 100% (pergunta 8) |
+| Excluir | — | No Frivo conta lançada não se apaga: é o **Cancelar** de hoje, com motivo, no lugar do Excluir (pergunta 8) |
 
 | 1366 | 390 |
 |---|---|
@@ -251,8 +254,8 @@ agendado, Ver detalhes do lançamento, Excluir lançamento** (no Frivo, Cancelar
 lançamento em cima (fornecedor, competência, categoria, centro de custo, código, vencimento, descrição e valor
 total) e embaixo a tabela das parcelas e pagamentos (vencimento, forma, conta, valor, juros e multa, desconto,
 situação), com os totais em aberto e pagos; no rodapé, Editar e Informar pagamento. **Informar pagamento**:
-resumo do lançamento em cima; embaixo valor da parcela, data, forma de pagamento, **conta** (obrigatória lá:
-pergunta 7), valor pago, juros, multa e desconto separados, o total pago, observação e anexo. A conta de
+resumo do lançamento em cima; embaixo valor da parcela, data, forma de pagamento, **conta** (obrigatória, nos
+dois lados: pergunta 7; no pagar do Frivo já é), valor pago, juros, multa e desconto separados, o total pago, observação e anexo. A conta de
 pagamento já entrou no P0; o resto segue no PR da lista (P6) e no do lote (P7).
 
 ## Parte 4. Relatórios, Importar, Exportar e Imprimir
@@ -355,6 +358,7 @@ entregou, logo depois dele.
 | PR | O quê | Depende de | Banco |
 |---|---|---|---|
 | P0 | Conta de pagamento: campo na conta, no pagamento e no "Dar como pago"; padrão; contas automáticas | — (pode ir já) | Sim |
+| P0b | Conta obrigatória ao informar pagamento, na linha e no lote (pergunta 7), com o campo comum dos dois lados | P0 | Não |
 | P1 | Nova despesa no formulário comum: botão ▾, competência, código, parcelado com "N/M", duplicatas da nota com número, colaborador no seletor, boleto, rodapé, Editar | Receber PR 1 | Sim |
 | P2 | Categorias de despesa nos seletores e filtros; categorias padrão das origens automáticas | Receber PR 2 | Comum |
 | P3 | Rateio | Receber PR 3 | Sim |

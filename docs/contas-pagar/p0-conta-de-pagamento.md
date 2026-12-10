@@ -66,3 +66,27 @@ Na empresa de demonstração (dados fictícios), com a "Conta principal" marcada
 | Dar como pago (lote, só no computador) | `p0-antes-lote-1366` | `p0-depois-lote-1366` |
 | Detalhe da conta | `antes-detalhe-*` (PR #661) | `p0-depois-detalhe-1366`, `-390` (conta antiga: sem conta, "—") |
 | Contas bancárias | `p0-antes-contas-bancarias-1366`, `-390` | `p0-depois-contas-bancarias-1366`, `-390` |
+
+## P0b: conta obrigatória (pergunta 7)
+
+Resposta do Edione em 10/12: a conta é obrigatória ao informar pagamento e recebimento, dos dois lados, na linha e
+no lote. Este PR faz o lado do pagar; o receber liga na sessão de Contas a receber, com as mesmas peças
+(`componente-comum.md`).
+
+| Onde | Antes | Depois |
+|---|---|---|
+| Registrar pagamento | "Conta de pagamento" opcional ("Não informada") | Obrigatória (\*), já vem a da conta ou a padrão. Sem conta, o erro "Informe a conta de pagamento." na tela e 400 na rota |
+| Dar como pago (lote) | "A de cada conta" pagava mesmo a conta sem conta de pagamento | A escolhida vale para todas; com "A de cada conta", a que não tem conta fica de fora, com o motivo "Sem conta de pagamento: escolha a conta no lote." no resumo e no resultado |
+| Cancelar em lote (pergunta 8) | Com motivo, por último no menu | Igual: é o "Excluir" do Conta Azul no Frivo. O "Editar" em lote fica para depois |
+
+Peças comuns: `lib/financeiro/conta-obrigatoria.ts` (a regra, uma chave por lado) e
+`components/financeiro/campo-conta-bancaria.tsx` (o campo). Sem SQL: nada muda no banco, e os pagamentos antigos
+sem conta ficam como estão (seguem no "(Em branco)" das contas bancárias).
+
+| | 1366 | 390 |
+|---|---|---|
+| Pagamento, antes | ![](prints/p0b-antes-pagamento-1366.png) | <img width="240" src="prints/p0b-antes-pagamento-390.png"> |
+| Pagamento sem conta, depois | ![](prints/p0b-depois-pagamento-1366.png) | <img width="240" src="prints/p0b-depois-pagamento-390.png"> |
+| Lote, antes | ![](prints/p0b-antes-lote-1366.png) | <img width="240" src="prints/p0b-antes-lote-390.png"> |
+| Lote, depois | ![](prints/p0b-depois-lote-1366.png) | <img width="240" src="prints/p0b-depois-lote-390.png"> |
+

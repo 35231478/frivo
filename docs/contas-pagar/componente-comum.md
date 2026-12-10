@@ -29,6 +29,11 @@ o componente do outro.
 
 - **A conta de pagamento** (PR P0): a mesma conta padrão e o mesmo seletor de Contas bancárias do receber, no
   pagamento e no lote. Pode ir antes do PR 1 do receber.
+- **A conta obrigatória** (pergunta 7, PR P0b): a regra pura `lib/financeiro/conta-obrigatoria.ts` (uma chave
+  por lado, os rótulos e as mensagens dos dois lados) e o campo `components/financeiro/campo-conta-bancaria.tsx`.
+  O pagar já liga. Para o receber: pôr `receber: true` em `CONTA_OBRIGATORIA`, usar o `CampoContaBancaria
+  lado="receber"` no informar recebimento, chamar `motivoSemConta("receber", …)` na tela e na rota do
+  recebimento, e no lote passar a conta escolhida ao `motivoLoteReceber`, como o `motivoLotePagar` já faz.
 - **A repetição de hoje**, que vira o módulo comum: os testes do pagar (`conta-pagar-recorrencia*.test.ts`,
   `conta-pagar-recorrentes-*.test.ts`) continuam passando sem mudança quando o módulo sair do lugar.
 - **Os testes dos dois tipos** no teste de DOM do formulário comum, a cada PR que ligar a despesa.

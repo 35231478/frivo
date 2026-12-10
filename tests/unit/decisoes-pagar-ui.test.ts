@@ -29,7 +29,8 @@ let caixa: HTMLDivElement;
 let respostas: Record<string, { status: number; corpo: unknown }>;
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
 
-const CONTA = { id: "cp1", numero: "CP-2026-0118", fornecedor: "Clima Peças", valorTotal: 1000, valorPago: 0, saldoRestante: 1000, status: "PENDENTE" };
+// Desde o P0 a conta a pagar tem conta de pagamento: vem marcada no "Registrar pagamento"
+const CONTA = { id: "cp1", numero: "CP-2026-0118", fornecedor: "Clima Peças", valorTotal: 1000, valorPago: 0, saldoRestante: 1000, status: "PENDENTE", contaBancariaId: "cb1" };
 const QUITADA = { ...CONTA, valorPago: 1000, saldoRestante: 0, status: "PAGO_TOTAL" };
 const SO_VE = montarPermissoes({ financeiro: ["visualizar"] });
 
