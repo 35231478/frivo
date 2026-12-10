@@ -182,6 +182,27 @@ describe.skipIf(!URL_PG)("Plano de categorias (PostgreSQL real)", () => {
     for (const op of ["NOTA_COMPRA", "DESPESA_CAMPO", "VEICULO", "COMISSAO"]) expect(await categoriaPadraoId(prisma, "e1", op), op).toBe(jurosPagos.id);
   });
 
+  it("sem nenhuma categoria padrão gravada, o contrato usa a regra de antes (a ativa chamada 'Contrato'); gravar fixa; desligar vale", async () => {
+    const { categoriaPadraoId, categoriasPadraoDaEmpresa, salvarCategoriasPadrao } = await import("@/lib/financeiro/plano-categorias-server");
+    await prisma.categoriaFinanceira.create({ data: { id: "k2velha", empresaId: "e2", nome: "Contrato", ativo: false, criadoEm: new Date("2025-01-01") } });
+    await prisma.categoriaFinanceira.create({ data: { id: "k2desp", empresaId: "e2", nome: "Contrato", tipo: "DESPESA", criadoEm: new Date("2025-02-01") } });
+    await prisma.categoriaFinanceira.create({ data: { id: "k2", empresaId: "e2", nome: "Contrato", criadoEm: new Date("2026-01-01") } });
+    await prisma.categoriaFinanceira.create({ data: { id: "k2nova", empresaId: "e2", nome: "Contrato", criadoEm: new Date("2026-06-01") } });
+    await prisma.categoriaFinanceira.create({ data: { id: "m2", empresaId: "e2", nome: "Medições" } });
+    // A ativa mais antiga, fora a inativa e a de despesa: a tela mostra essa e as contas de contrato usam essa
+    expect(await categoriaPadraoId(prisma, "e2", "CONTRATO")).toBe("k2");
+    expect(await categoriaPadraoId(prisma, "e2", "MEDICAO")).toBeNull();
+    expect(await categoriaPadraoId(prisma, "e1", "CONTRATO")).toBe("contratos"); // a configurada continua valendo
+    expect(await categoriasPadraoDaEmpresa("e2")).toEqual({ CONTRATO: "k2" });
+    // A primeira gravação, mesmo de outra operação, fixa a do contrato
+    expect(await salvarCategoriasPadrao("e2", { MEDICAO: "m2" })).toEqual({ CONTRATO: "k2", MEDICAO: "m2" });
+    // Desligar o contrato depois vale: a regra de antes não volta
+    expect(await salvarCategoriasPadrao("e2", { CONTRATO: null })).toEqual({ MEDICAO: "m2" });
+    expect(await categoriaPadraoId(prisma, "e2", "CONTRATO")).toBeNull();
+    await prisma.categoriaPadrao.deleteMany({ where: { empresaId: "e2" } });
+    await prisma.categoriaFinanceira.deleteMany({ where: { id: { in: ["k2velha", "k2desp", "k2", "k2nova", "m2"] } } });
+  });
+
   it("a conta: grupo nunca; a do outro lado só se ela já tinha; sem tipo vale dos dois lados", async () => {
     const { categoriaParaGravar, ErroRefEmpresa } = await import("@/lib/ref-empresa");
     const g301 = await prisma.categoriaFinanceira.findFirst({ where: { empresaId: "e1", codigo: "3.01" } });

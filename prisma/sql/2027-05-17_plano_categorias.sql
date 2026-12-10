@@ -10,13 +10,13 @@
 --   "categorias_padrao" (nova)                        a categoria que entra sozinha em cada operação
 --
 -- ADITIVO e IDEMPOTENTE (pode rodar mais de uma vez): só ADD COLUMN IF NOT EXISTS, CREATE … IF NOT EXISTS e
--- constraints guardadas por conrelid. As categorias que já existem ficam com tipo vazio ("A classificar", nos
--- dois lados) e fora de grupo: nenhuma categoria muda, nenhuma conta muda, nenhum UPDATE.
+-- constraints guardadas por conrelid. Nenhum INSERT, nenhum UPDATE: as categorias que já existem ficam com tipo vazio
+-- ("A classificar", valem nos dois lados) e fora de grupo; nenhuma categoria muda, nenhuma conta muda.
 --
--- O único INSERT: liga a operação CONTRATO à categoria ATIVA chamada exatamente "Contrato" (a mais antiga) de
--- cada empresa que tem uma. É a regra de hoje (lib/financeiro-server.ts procurava esse nome), agora gravada
--- como configuração: a conta de contrato continua nascendo com a mesma categoria. ON CONFLICT DO NOTHING:
--- rodar de novo, ou depois de alguém configurar outra, não muda nada.
+-- Os dados ficam num arquivo SEPARADO, que só roda com o OK do Edione:
+-- prisma/sql/2027-05-17_plano_categorias_dados.sql. Sem ele, o sistema funciona igual: a conta de contrato continua
+-- pegando a categoria ativa "Contrato" (lib/financeiro/plano-categorias-server.ts, enquanto a empresa não grava
+-- nenhuma categoria padrão).
 --
 -- Não usa `prisma migrate`.
 --
@@ -77,14 +77,5 @@ BEGIN
             FOREIGN KEY ("categoria_id") REFERENCES "categorias_financeiras" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
     END IF;
 END $$;
-
--- A regra de hoje gravada como configuração: CONTRATO → a categoria ativa "Contrato" mais antiga da empresa
-INSERT INTO "categorias_padrao" ("id", "empresa_id", "operacao", "categoria_id", "atualizado_em")
-SELECT DISTINCT ON (c."empresa_id")
-       'padrao_contrato_' || c."empresa_id", c."empresa_id", 'CONTRATO', c."id", CURRENT_TIMESTAMP
-  FROM "categorias_financeiras" c
- WHERE c."nome" = 'Contrato' AND c."ativo" = true
- ORDER BY c."empresa_id", c."criado_em" ASC, c."id" ASC
-ON CONFLICT ("empresa_id", "operacao") DO NOTHING;
 
 COMMIT;

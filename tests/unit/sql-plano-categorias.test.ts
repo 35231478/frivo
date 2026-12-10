@@ -4,9 +4,10 @@
  *  - acrescenta quatro colunas e um índice em "categorias_financeiras", a CHECK do tipo, a FK do grupo e a tabela
  *    "categorias_padrao", e mais nada;
  *  - as categorias que já existem ficam iguais, com tipo vazio ("A classificar") e fora de grupo; nenhuma conta muda;
- *  - o ÚNICO INSERT liga CONTRATO à categoria ATIVA "Contrato" mais antiga de cada empresa (a regra de antes);
+ *  - nenhum INSERT nem UPDATE: "categorias_padrao" nasce vazia (os dados ficam no arquivo separado, testado em
+ *    sql-plano-categorias-dados.test.ts);
  *  - é idempotente (roda três vezes, com dados gravados, sem erro e sem mudar nada — nem a configuração que alguém
- *    trocou depois);
+ *    gravou depois);
  *  - dá EXATAMENTE o que o Prisma espera (comparado com `prisma db push`).
  *   PG_TESTE_URL="postgresql://postgres:postgres@localhost:5432/postgres" npx vitest run tests/unit/sql-plano-categorias
  */
@@ -105,10 +106,8 @@ describe.skipIf(!URL)("SQL de produção: plano de categorias (PostgreSQL real)"
     expect(sql(`SELECT count(*) FROM "${T}" WHERE "tipo" IS NOT NULL OR "grupo" OR "grupo_id" IS NOT NULL OR "codigo" IS NOT NULL`)).toBe("0");
   });
 
-  it("o único INSERT: CONTRATO → a categoria ATIVA chamada exatamente 'Contrato', a mais antiga; quem não tem fica sem", () => {
-    // e1: k0 (a mais antiga ativa; kx é mais antiga mas inativa). e2: 'contrato' minúsculo não casa (nome exato,
-    // como o código de antes) e a 'Contrato' está inativa. e3: não tem.
-    expect(padroes()).toBe("e1:CONTRATO=k0");
+  it("nenhum INSERT: a tabela das categorias padrão nasce vazia (os dados ficam no arquivo separado)", () => {
+    expect(sql(`SELECT count(*) FROM "categorias_padrao"`)).toBe("0");
   });
 
   it("CHECK do tipo e trava do grupo: tipo fora da lista recusa; grupo com categoria dentro não sai", () => {
@@ -120,7 +119,7 @@ describe.skipIf(!URL)("SQL de produção: plano de categorias (PostgreSQL real)"
   });
 
   it("é idempotente: roda de novo, com dados gravados e o padrão trocado depois, sem erro e sem mudar nada", () => {
-    sql(`UPDATE "categorias_padrao" SET "categoria_id" = 's1' WHERE "empresa_id" = 'e1'`);
+    sql(`INSERT INTO "categorias_padrao" ("id", "empresa_id", "operacao", "categoria_id", "atualizado_em") VALUES ('p1', 'e1', 'CONTRATO', 's1', CURRENT_TIMESTAMP)`);
     const antesDeRodar = retrato();
     psql(["-f", ARQUIVO]);
     psql(["-f", ARQUIVO]);

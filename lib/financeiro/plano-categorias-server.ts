@@ -163,16 +163,39 @@ export async function categoriaPadraoId(db: Db, empresaId: string, operacao: str
     where: { empresaId_operacao: { empresaId, operacao } },
     select: { categoria: { select: { id: true, ativo: true, grupo: true } } },
   });
-  return p && p.categoria.ativo && !p.categoria.grupo ? p.categoria.id : null;
+  if (p) return p.categoria.ativo && !p.categoria.grupo ? p.categoria.id : null;
+  return operacao === "CONTRATO" && !(await db.categoriaPadrao.count({ where: { empresaId } })) ? contratoDeAntes(db, empresaId) : null;
+}
+
+/**
+ * A regra de antes do plano de categorias: a conta de contrato pegava a categoria ATIVA chamada exatamente
+ * "Contrato" (a mais antiga). Vale enquanto a empresa não grava nenhuma categoria padrão, então o PR não depende do
+ * SQL de dados (prisma/sql/2027-05-17_plano_categorias_dados.sql), que só grava essa mesma escolha como configuração.
+ */
+async function contratoDeAntes(db: Db, empresaId: string): Promise<string | null> {
+  const c = await db.categoriaFinanceira.findFirst({
+    where: { empresaId, nome: "Contrato", ativo: true, grupo: false, OR: [{ tipo: null }, { tipo: "RECEITA" }] },
+    orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true },
+  });
+  return c?.id ?? null;
 }
 
 export async function categoriasPadraoDaEmpresa(empresaId: string): Promise<Record<string, string>> {
   const linhas = await prisma.categoriaPadrao.findMany({ where: { empresaId }, select: { operacao: true, categoriaId: true } });
+  if (!linhas.length) {
+    const contrato = await contratoDeAntes(prisma, empresaId);
+    return contrato ? { CONTRATO: contrato } : {};
+  }
   return Object.fromEntries(linhas.map((l) => [l.operacao, l.categoriaId]));
 }
 
 /** Grava o que veio: categoria = liga (ou troca); null = desliga. Operação desconhecida ou categoria errada recusa tudo. */
 export async function salvarCategoriasPadrao(empresaId: string, mapa: Record<string, string | null>) {
+  // A primeira gravação fixa a regra de antes do contrato (a que a tela já mostrava), se não veio outra escolha
+  if (!("CONTRATO" in mapa) && !(await prisma.categoriaPadrao.count({ where: { empresaId } }))) {
+    const contrato = await contratoDeAntes(prisma, empresaId);
+    if (contrato) mapa = { ...mapa, CONTRATO: contrato };
+  }
   const ops = Object.entries(mapa);
   for (const [op] of ops) if (!operacaoPadrao(op)) throw new ErroPlano("Operação inválida.");
   const ids = [...new Set(ops.map(([, c]) => c).filter((c): c is string => !!c))];

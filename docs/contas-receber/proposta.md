@@ -462,7 +462,10 @@ Os nomes da linha (por exemplo "Informar recebimento") mudam quando vier o print
 
 Tudo aditivo e idempotente: um arquivo em `prisma/sql/` por PR, rodado antes do merge, com o teste que roda
 o arquivo duas vezes sobre o schema do Prisma (como `sql-contas-pagar-recorrentes.test.ts`). Nenhuma coluna
-existente muda e nenhum dado é reescrito. O único INSERT é o da categoria padrão de contrato (1.5, passo 5).
+existente muda e nenhum dado é reescrito. Quando um PR tem dados para gravar (INSERT ou UPDATE), eles vão num
+arquivo separado, `…_dados.sql`, que só roda com o OK do Edione, e o PR funciona sem ele. No PR 2 é
+`2027-05-17_plano_categorias_dados.sql`: grava a categoria padrão de contrato (1.5, passo 5) e classifica pelo uso
+as categorias usadas de um lado só.
 
 | PR | Tabela | O que entra | Para quê |
 |---|---|---|---|
@@ -499,8 +502,9 @@ CREATE TABLE IF NOT EXISTS "categorias_padrao" (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "categorias_padrao_empresa_id_operacao_key" ON "categorias_padrao" ("empresa_id", "operacao");
 -- Arquivo final: prisma/sql/2027-05-17_plano_categorias.sql
--- O único INSERT: liga CONTRATO à categoria ativa chamada "Contrato" (a mais antiga), onde existir,
--- reproduzindo a regra de hoje. ON CONFLICT DO NOTHING: rodar de novo não muda nada.
+-- Sem INSERT nem UPDATE. Os dados (CONTRATO → a categoria ativa "Contrato"; tipo pelo uso) ficam em
+-- prisma/sql/2027-05-17_plano_categorias_dados.sql, separado, com o OK do Edione. Sem ele, o contrato usa a
+-- ativa chamada "Contrato" enquanto a empresa não grava nenhuma categoria padrão (a regra de hoje).
 
 -- PR 3: rateio
 CREATE TABLE IF NOT EXISTS "conta_receber_rateios" (

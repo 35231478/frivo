@@ -186,7 +186,7 @@ describe("conta a receber grava e lê por id", () => {
   });
   it("conta gerada pelo contrato liga a categoria padrão de contrato da empresa", async () => {
     // Desde o plano de categorias (PR 2), a categoria vem da configuração "categorias padrão", não mais do nome
-    // fixo "Contrato". O SQL do PR 2 liga a "Contrato" de cada empresa que já tinha uma, então o resultado é o mesmo.
+    // fixo "Contrato". Sem nenhuma categoria padrão gravada vale a regra de antes (a ativa chamada "Contrato").
     db.t.categoriaPadrao = [{ id: "p1", empresaId: "e1", operacao: "CONTRATO", categoriaId: "cat-contrato" }];
     const hoje = new Date();
     db.t.contrato = [{
