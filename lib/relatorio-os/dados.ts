@@ -548,7 +548,8 @@ export const SELECT_ADICIONAIS = {
   orderBy: { criadoEm: "asc" },
   select: {
     id: true, descricao: true, statusCobranca: true, criadoPor: { select: { nome: true } },
-    equipamento: { select: SELECT_EQUIP }, fotos: { where: NAO_TIRADA, orderBy: { criadoEm: "asc" }, select: { id: true, url: true, legenda: true } },
+    // Fotos fora do banco (b): com chave, `url` vem vazia — `resolverFotosServico` lê do armazenamento
+    equipamento: { select: SELECT_EQUIP }, fotos: { where: NAO_TIRADA, orderBy: { criadoEm: "asc" }, select: { id: true, ...SELECT_LEITURA_FOTO_ATENDIMENTO, legenda: true } },
   },
 } as const;
 
@@ -605,7 +606,10 @@ export function selectsFotos(carga: CargaFotos = "conteudo"): typeof SELECTS_FOT
   return { fotosAtendimento: SELECT_FOTOS_REF, servicosAdicionais: SELECT_ADICIONAIS_REF, anexosOs: SELECT_FOTOS_SERVICO_REF, comentarios: SELECT_FOTOS_CHAT_REF } as unknown as typeof SELECTS_FOTOS_COMPLETO;
 }
 
-type ComFotosServico = { empresaId?: string; anexosOs?: LinhaArquivo[]; comentarios?: { foto: LinhaArquivo | null }[]; fotosAtendimento?: LinhaFotoAtendimento[] };
+type ComFotosServico = {
+  empresaId?: string; anexosOs?: LinhaArquivo[]; comentarios?: { foto: LinhaArquivo | null }[]; fotosAtendimento?: LinhaFotoAtendimento[];
+  servicosAdicionais?: { fotos: LinhaFotoAtendimento[] }[];
+};
 
 /**
  * ARQUIVOS FORA DO BANCO (Fase 1): as "Fotos do serviço" e as fotos do chat que já moram no armazenamento chegam com
@@ -616,6 +620,10 @@ type ComFotosServico = { empresaId?: string; anexosOs?: LinhaArquivo[]; comentar
 export async function resolverFotosServico<T extends ComFotosServico>(atividades: T[]): Promise<T[]> {
   await Promise.all(atividades.map(async (a) => {
     if (a.fotosAtendimento?.some((f) => f.chaveArquivo)) a.fotosAtendimento = await resolverFotosAtendimento(a.empresaId ?? "", a.fotosAtendimento);
+    // Fotos fora do banco (b): as fotos do serviço adicional também (mesmo leitor da foto do atendimento)
+    await Promise.all((a.servicosAdicionais ?? []).map(async (s) => {
+      if (s.fotos.some((f) => f.chaveArquivo)) s.fotos = await resolverFotosAtendimento(a.empresaId ?? "", s.fotos);
+    }));
     if (a.anexosOs?.some((f) => f.chaveArquivo)) a.anexosOs = await comConteudo(a.anexosOs);
     await Promise.all((a.comentarios ?? []).map(async (c) => {
       if (!c.foto?.chaveArquivo) return;

@@ -54,7 +54,7 @@ async function chamar(rota: string, metodo: string, params: Record<string, strin
   });
   const res: Response = await mod[metodo](req, { params: Promise.resolve(params) });
   const tipo = res.headers.get("content-type") ?? "";
-  return { status: res.status, tipo, json: tipo.includes("json") ? await res.json() : null };
+  return { status: res.status, tipo, cache: res.headers.get("cache-control"), json: tipo.includes("json") ? await res.json() : null };
 }
 const sync = async (operacoes: unknown[]) => chamar("tecnico/sync", "POST", {}, { operacoes });
 const op = (tipo: string, atividadeId: string, extra: Record<string, unknown> = {}) => ({ id: randomUUID(), tipo, atividadeId, em: new Date().toISOString(), ...extra });
@@ -542,6 +542,40 @@ describe.skipIf(!URL_PG)("app do técnico: Meu dia, escopo e sincronização off
     expect((await exec("aA")).execucao.adicionais.find((a: any) => a.id === s.id).cobrancaDecidida).toBe(false);
     expect(await tentar(op("adicional", "aA", { dados: { clientId: "adic-0003-cccc", descricao: "Instalar suporte novo (2 un.)" } }))).toMatchObject({ ok: true });
     expect((await prisma.servicoAdicional.findUnique({ where: { id: s.id } })).descricao).toBe("Instalar suporte novo (2 un.)");
+  });
+
+  it("fotos fora do banco: com o armazenamento ligado, a foto NOVA do adicional vai para ele (e a miniatura); o banco guarda só a chave", async () => {
+    const { definirArmazenamento } = await import("@/lib/arquivos/armazenamento");
+    const { armazenamentoEmMemoria } = await import("@/lib/arquivos/memoria");
+    const mem = armazenamentoEmMemoria();
+    definirArmazenamento(mem);
+    try {
+      comoTecnico();
+      const r = (await sync([op("adicionalFoto", "aA", { dados: { servicoClientId: "adic-0003-cccc", dataUrl: FOTO, clientId: "foto-adic-arq1" } })])).json.resultados[0];
+      expect(r).toMatchObject({ ok: true });
+      const l = await prisma.servicoAdicionalFoto.findUnique({ where: { clientId: "foto-adic-arq1" } });
+      expect(l.url).toBe("");
+      expect(l.chaveArquivo).toMatch(/^e1\/atendimento-foto\//);
+      expect([l.arquivoPendente, l.tamanho]).toEqual([false, PNG.length]);
+      expect(mem.arquivos.get(l.chaveArquivo)?.bytes).toEqual(PNG);
+      // O escritório continua vendo a mesma imagem, agora vinda do armazenamento, e o navegador a guarda
+      comoEscritorio();
+      const img = await chamar("servicos-adicionais/fotos/[id]", "GET", { id: l.id });
+      expect([img.status, img.tipo]).toEqual([200, "image/png"]);
+      expect(img.cache).toMatch(/max-age=2592000, immutable/);
+      // Chave de outra empresa nunca é lida
+      comoEscritorio("e2", permissoesTotais(), "uE2");
+      expect((await chamar("servicos-adicionais/fotos/[id]", "GET", { id: l.id })).status).toBe(404);
+      await prisma.servicoAdicionalFoto.delete({ where: { id: l.id } });
+    } finally {
+      definirArmazenamento(undefined);
+    }
+    // Sem armazenamento: segue no banco, marcada como pendente
+    comoTecnico();
+    await sync([op("adicionalFoto", "aA", { dados: { servicoClientId: "adic-0003-cccc", dataUrl: FOTO, clientId: "foto-adic-arq2" } })]);
+    const b = await prisma.servicoAdicionalFoto.findUnique({ where: { clientId: "foto-adic-arq2" } });
+    expect([b.url.startsWith("data:image/png;base64,"), b.chaveArquivo, b.arquivoPendente]).toEqual([true, null, true]);
+    await prisma.servicoAdicionalFoto.delete({ where: { id: b.id } });
   });
 
   it("técnico do usuário: achado pelo e-mail sem diferença de maiúsculas, só se ATIVO; adicional de atividade cancelada não vai ao relatório", async () => {

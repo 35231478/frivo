@@ -107,6 +107,9 @@ export interface EscopoDoSino {
   /** Anotação do Edione: equipamento com dado alterado em campo pelo técnico, a conferir — quem confere o cadastro
    * (Equipamentos › Editar, a mesma de Conferir cadastro), nunca o técnico; só no painel */
   cadastrosAConferir: boolean;
+  /** Retorno programado: a manutenção combinada chegando (dias de aviso da empresa) — quem cuida dos retornos
+   * (Retorno › gerenciar), nunca o técnico; só no painel */
+  retornos: boolean;
 }
 
 export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): EscopoDoSino {
@@ -156,5 +159,6 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     avisosChegada: daEmpresa && verOrdens,
     certificadoBanco: daEmpresa && (p("configuracoes", "gerenciar") || p("financeiro", "contasReceber")),
     cadastrosAConferir: daEmpresa && role !== "TECNICO" && p("equipamentos", "editar"),
+    retornos: daEmpresa && role !== "TECNICO" && p("retornos", "gerenciar"),
   };
 }

@@ -121,6 +121,8 @@ describe("os avisos do número", () => {
       certificadoBancoVencido: null, certificadoBancoVencendo: null,
       // Anotação do Edione: o cadastro de equipamento a conferir fica no painel, fora do número
       cadastrosAConferir: null,
+      // Retorno programado: a manutenção a confirmar fica no painel, fora do número
+      retornosAConfirmar: null,
     });
   });
 });

@@ -3640,7 +3640,7 @@ model ServicoAdicionalFoto {
   id          String   @id @default(cuid())
   empresaId   String   @map("empresa_id")
   servicoId   String   @map("servico_id")
-  /// Imagem em data URL (base64), tipo conferido pelo conteúdo no upload
+  /// Imagem em data URL (base64), tipo conferido pelo conteúdo no upload. Com `chaveArquivo`, fica VAZIA ('')
   url         String   @db.Text
   /// Legenda escrita por alguém (aba Relatórios da OS); nula = a do sistema (lib/os/galeria › legendaAdicional)
   legenda     String?
@@ -3649,6 +3649,16 @@ model ServicoAdicionalFoto {
   criadoEm    DateTime @default(now()) @map("criado_em")
   /// Relatório ao cliente: false = o escritório tirou a foto do relatório. Vazio = entra
   noRelatorio Boolean? @map("no_relatorio")
+  /// Fotos fora do banco (b): a foto no armazenamento de arquivos, no mesmo padrão de fotos_atendimento
+  /// (lib/arquivos/foto-atendimento). Com chave, `url` fica vazia; sem chave, a foto continua em `url`
+  chaveArquivo    String?  @map("chave_arquivo")
+  /// A miniatura no armazenamento. Nula: gerada na hora a partir da foto
+  chaveMiniatura  String?  @map("chave_miniatura")
+  sha256          String?
+  /// Bytes da foto (linhas novas; nula nas antigas)
+  tamanho         Int?
+  /// O armazenamento falhou (ou estava desligado) e a foto ficou no banco: migrar depois
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
 
   empresa   Empresa          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   servico   ServicoAdicional @relation(fields: [servicoId], references: [id], onDelete: Cascade)
@@ -3656,6 +3666,7 @@ model ServicoAdicionalFoto {
 
   @@index([servicoId])
   @@index([empresaId])
+  @@index([chaveArquivo])
   @@map("servicos_adicionais_fotos")
 }
 

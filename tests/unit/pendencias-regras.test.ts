@@ -122,6 +122,8 @@ describe("catálogo do painel", () => {
       certificadoBancoVencido: "certificadoBanco", certificadoBancoVencendo: "certificadoBanco",
       // Anotação do Edione: equipamento com dado alterado em campo, a conferir (quem confere o cadastro)
       cadastrosAConferir: "cadastrosAConferir",
+      // Retorno programado: a manutenção a confirmar com o cliente (quem cuida dos retornos)
+      retornosAConfirmar: "retornos",
     });
   });
 });

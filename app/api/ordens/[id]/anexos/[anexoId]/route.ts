@@ -44,7 +44,8 @@ export async function DELETE(_: NextRequest, { params }: Params) {
 
   // ARQUIVOS FORA DO BANCO (Fase 1): apaga a linha, NÃO o arquivo no armazenamento — o que já foi referenciado nunca se
   // apaga nesta fase (dá para desfazer e conferir; a limpeza é decisão de uma fase futura)
-  await prisma.osAnexo.delete({ where: { id: anexoId } });
+  // Só o id de volta: sem select, o delete devolve a linha inteira, com o arquivo (fotos fora do banco, parte b)
+  await prisma.osAnexo.delete({ where: { id: anexoId }, select: { id: true } });
   // Quem excluiu fica no histórico (o usuário da sessão), com o que era a foto/documento
   const foto = ehImagem(anexo.tipo);
   await prisma.osHistorico.create({
