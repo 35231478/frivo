@@ -7,7 +7,8 @@
  */
 import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 
-export interface Mudanca { campo: string; antes: string; depois: string }
+// type (não interface): cabe no Json do Prisma
+export type Mudanca = { campo: string; antes: string; depois: string };
 export interface Alteracoes { mudancas: Mudanca[]; destinatarios: string[]; atividadeId: string | null }
 
 const texto = (v: unknown) => (v === null || v === undefined || v === "" ? "vazio" : String(v));
