@@ -639,7 +639,8 @@ previsão, rateio e anexos). As ações dentro da gaveta ficam para depois.
   (`redistribuirRateioDaConta`, a mesma conta do Editar); se uma linha ficaria sem valor, a conta fica de fora ("Tem
   rateio que não fecha no valor novo: altere em Editar"). Histórico "Valor: R$ 1.000,00 → R$ 1.200,00".
 - **Alterar conta**: a conta de recebimento do cadastro (ativa, da empresa). Entra toda conta que o Editar deixa trocar
-  a conta, menos a parcelada; a que já está na conta escolhida fica de fora. Os recebimentos já lançados ficam onde
+  a conta, menos a parcelada e a de boleto emitido (como no Conta Azul: o dinheiro do boleto entra no banco que o
+  emitiu); a que já está na conta escolhida fica de fora. Os recebimentos já lançados ficam onde
   entraram. Histórico "Conta bancária: Inter PJ → Caixa da loja", o mesmo texto do Editar.
 - **Cancelar**: o "Cancelar cobranças" de antes, com o nome "Cancelar".
 - **Contas a pagar**: igual. A peça é comum, mas cada lista tem as ações dela (`ACOES_DA_LISTA`); a rota do pagar recusa

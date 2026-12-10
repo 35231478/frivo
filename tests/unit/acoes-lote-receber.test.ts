@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ACOES_DA_LISTA, JA_EM_ABERTO, MSG_RATEIO_LOTE, ROTULOS, SEM_BOLETO, motivoLoteReceber, motivoNaoDefinirEmAberto, motivoNaoMudarPrevisao,
-  motivoNaoMudarValor, motivoNaoTrocarConta, motivoPedidoInvalido, motivoSemCobranca, resumoReceber, rotuloLote,
+  BOLETO_PRENDE_CONTA, motivoNaoMudarValor, motivoNaoTrocarConta, motivoPedidoInvalido, motivoSemCobranca, resumoReceber, rotuloLote,
 } from "@/lib/financeiro/acoes-lote";
 import { travasDaConta } from "@/lib/financeiro/conta-receber-gestao";
 import { motivoNaoEstornar } from "@/lib/financeiro/perda-estorno";
@@ -107,9 +107,11 @@ describe("Alterar valor: a trava do valor do Editar, mais o rateio", () => {
 });
 
 describe("Alterar conta: as que o Editar da linha deixa trocar a conta", () => {
-  it("toda conta menos a parcelada (o lançamento); a que já está na conta escolhida fica de fora", () => {
+  it("toda conta menos a parcelada (o lançamento) e a de boleto emitido; a que já está na conta escolhida fica de fora", () => {
     for (const status of ["A_RECEBER", "ATRASADO", "PREVISTO", "RECEBIDO", "CANCELADO", "PERDA", "RENEGOCIADO"]) expect(motivoNaoTrocarConta(cr({ status }), "cb2"), status).toBeNull();
-    expect(motivoNaoTrocarConta(cr({ boletoStatus: "EMITIDO", valorRecebido: 10 }), "cb2")).toBeNull();
+    expect(motivoNaoTrocarConta(cr({ boletoStatus: "EMITIDO" }), "cb2")).toBe(BOLETO_PRENDE_CONTA); // como no Conta Azul
+    expect(motivoNaoTrocarConta(cr({ boletoStatus: "PAGO", status: "RECEBIDO", valorRecebido: 1000 }), "cb2")).toBeNull();
+    expect(motivoLoteReceber("conta", cr({ boletoStatus: "EMITIDO" }))).toBe(BOLETO_PRENDE_CONTA); // já antes de escolher
     expect(motivoNaoTrocarConta(cr({ status: "PARCELADO" }), "cb2")).toBe("Conta parcelada: edite as parcelas.");
     expect(motivoNaoTrocarConta(cr(), "cb1")).toBe("Já está nesta conta.");
     expect(motivoLoteReceber("conta", cr(), undefined, "cb1")).toBe("Já está nesta conta.");

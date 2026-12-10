@@ -140,10 +140,15 @@ export function motivoNaoMudarValor(c: ContaReceberLote, valor?: number | null):
   return null;
 }
 
-/** Alterar conta: o Editar da linha troca a conta de recebimento de qualquer conta, menos a parcelada (o lançamento) */
+/**
+ * Alterar conta: o Editar da linha troca a conta de recebimento de qualquer conta, menos a parcelada (o lançamento). Como
+ * no Conta Azul, a conta com boleto emitido fica de fora: o boleto é do banco que o emitiu, e o dinheiro entra lá.
+ */
+export const BOLETO_PRENDE_CONTA = "Boleto emitido: a conta é a do boleto.";
 export function motivoNaoTrocarConta(c: ContaReceberLote, conta?: string | null): string | null {
   if (c.excluidaEm) return "Esta conta foi excluída.";
   if (c.status === "PARCELADO") return "Conta parcelada: edite as parcelas.";
+  if (c.boletoStatus === "EMITIDO") return BOLETO_PRENDE_CONTA;
   if (conta && c.contaBancariaId === conta) return "Já está nesta conta.";
   return null;
 }

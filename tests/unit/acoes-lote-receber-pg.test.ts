@@ -6,7 +6,7 @@
  *  - Alterar vencimento ou previsão: os dois modos (data única e ±dias) nos dois campos; a previsão muda só ela;
  *  - Alterar valor: só onde o Editar deixaria (parcial, boleto e nota ficam); o rateio vai para o valor novo, na
  *    proporção; o que não fecha fica de fora;
- *  - Alterar conta: a conta nova (e o nome em `banco`); a parcelada fica; conta de outra empresa = 400;
+ *  - Alterar conta: a conta nova (e o nome em `banco`); a parcelada e a de boleto emitido ficam; conta de outra empresa = 400;
  *  - Download de cobrança: os boletos das marcadas num PDF só (o banco simulado, como nos testes de boleto); as sem
  *    boleto ficam de fora e vão no resumo;
  *  - cada conta grava o próprio evento; conta de outra empresa = ignorada; a ação nova não entra no pagar.
@@ -255,7 +255,8 @@ describe.skipIf(!URL_PG)("Ações em lote do receber, PR 7 (PostgreSQL real)", (
       const a = await cr({ contaBancariaId: "cb1", banco: "Inter PJ" }); const semConta = await cr();
       const paga = await cr({ status: "RECEBIDO", valorRecebido: 1000 }); // o Editar da linha troca a conta da recebida também
       const parcelada = await cr({ status: "PARCELADO" }); const jaNela = await cr({ contaBancariaId: "cb2" });
-      const ids = [a.id, semConta.id, paga.id, parcelada.id, jaNela.id];
+      const boleto = await cr({ contaBancariaId: "cb1", boletoStatus: "EMITIDO", boletoId: "cod-conta" }); // como no Conta Azul
+      const ids = [a.id, semConta.id, paga.id, parcelada.id, jaNela.id, boleto.id];
       expect((await lote({ acao: "conta", ids })).json.erro).toBe("Escolha a conta de recebimento.");
       expect((await lote({ acao: "conta", ids, contaBancariaId: "cbX" })).status).toBe(400);
       expect((await lote({ acao: "conta", ids, contaBancariaId: "cbInativa" })).status).toBe(400);
@@ -263,10 +264,11 @@ describe.skipIf(!URL_PG)("Ações em lote do receber, PR 7 (PostgreSQL real)", (
       const r = await lote({ acao: "conta", ids, contaBancariaId: "cb2" });
       expect(r.status).toBe(200);
       expect(r.json.feitas.map((f: any) => f.detalhe)).toEqual(["Conta bancária: Inter PJ → Caixa da loja", "Conta bancária: — → Caixa da loja", "Conta bancária: — → Caixa da loja"]);
-      expect(r.json.ignoradas.map((i: any) => i.motivo)).toEqual(["Conta parcelada: edite as parcelas.", "Já está nesta conta."]);
+      expect(r.json.ignoradas.map((i: any) => i.motivo)).toEqual(["Conta parcelada: edite as parcelas.", "Já está nesta conta.", "Boleto emitido: a conta é a do boleto."]);
       for (const c of [a, semConta, paga]) expect(await conta(c.id)).toMatchObject({ contaBancariaId: "cb2", banco: "Caixa da loja" });
       expect(await eventos(a.id)).toEqual([["EDITADA", "Conta bancária: Inter PJ → Caixa da loja (ação em lote)"]]);
       expect((await conta(parcelada.id)).contaBancariaId).toBeNull();
+      expect((await conta(boleto.id)).contaBancariaId).toBe("cb1");
     });
   });
 

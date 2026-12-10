@@ -211,20 +211,20 @@ describe("Ações em lote do receber (PR 7)", () => {
     expect(posts()[0].corpo).toEqual({ acao: "valor", ids: TODAS, valor: 1250.4 });
   });
 
-  it("Alterar conta: a conta escolhida no cadastro (obrigatória, erro no campo); a que já está nela fica de fora; o pedido", async () => {
-    respostas["POST /api/contas-receber/lote"] = { status: 200, corpo: { ok: true, total: 0, feitas: [{ id: "cr1", numero: "CR-1", detalhe: "Conta bancária: Inter PJ → Caixa da loja" }], ignoradas: [{ id: "cr4", numero: "CR-4", motivo: "Já está nesta conta." }] } };
+  it("Alterar conta: a conta escolhida no cadastro (obrigatória, erro no campo); a de boleto emitido e a que já está nela ficam de fora; o pedido", async () => {
+    respostas["POST /api/contas-receber/lote"] = { status: 200, corpo: { ok: true, total: 0, feitas: [{ id: "cr6", numero: "CR-6", detalhe: "Conta bancária: — → Inter PJ" }], ignoradas: [{ id: "cr1", numero: "CR-1", motivo: "Já está nesta conta." }, { id: "cr4", numero: "CR-4", motivo: "Boleto emitido: a conta é a do boleto." }] } };
     await tela();
     await marcar(["cr1", "cr4", "cr6"]);
     await abrirAcao("conta");
     expect(txt($("[data-form-lote]"))).toContain("Conta de recebimento");
-    expect(resumo()).toBe("3 serão alteradas.");
+    expect(resumo()).toBe("2 serão alteradas, 1 ignorada (1 boleto emitido: a conta é a do boleto)");
     await clicar($("[data-confirmar-lote]"));
     expect(erroNoCampo()).toBe("Escolha a conta de recebimento.");
-    await escolherNaBusca($('[data-form-lote] [name="contaBancariaId"]'), "cb2"); await esperar();
-    expect(resumo()).toBe("2 serão alteradas, 1 ignorada (1 já está nesta conta)");
+    await escolherNaBusca($('[data-form-lote] [name="contaBancariaId"]'), "cb1"); await esperar();
+    expect(resumo()).toBe("1 será alterada, 2 ignoradas (1 já está nesta conta · 1 boleto emitido: a conta é a do boleto)");
     expect($("[data-form-lote] [data-erro-campo]")).toBeNull();
     await clicar($("[data-confirmar-lote]"));
-    expect(posts()[0].corpo).toEqual({ acao: "conta", ids: ["cr1", "cr4", "cr6"], contaBancariaId: "cb2" });
+    expect(posts()[0].corpo).toEqual({ acao: "conta", ids: ["cr1", "cr4", "cr6"], contaBancariaId: "cb1" });
     expect(txt($("[data-resultado-lote] [data-feitas]"))).toBe("1 alterada");
     await clicar($("[data-fechar-lote]"));
     expect(nav.refresh).toHaveBeenCalledTimes(1);
