@@ -11,6 +11,7 @@ import type { FormaPagamentoConta, PagamentoNfe } from "@/lib/compras/nfe";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { CampoBoleto } from "@/components/financeiro/campo-boleto";
 import { InputData } from "@/components/ui/input-data";
+import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 
 /** O que a página manda para a parte financeira da central de lançamento. */
 export interface FinanceiroNota {
@@ -128,7 +129,7 @@ export function FinanceiroNotaEditor({ nota, valor, onChange, podeEditar }: {
       <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
         <label className="block text-sm">
           <span className="text-xs font-semibold text-ink">Categoria</span>
-          <div className="mt-1"><SeletorCadastro entidade="categorias-financeiras" valor={valor.categoriaId} vazio="Sem categoria" disabled={!podeEditar} nome="categoriaId" onChange={(v) => set({ categoriaId: v })} /></div>
+          <div className="mt-1"><SeletorCategoria tipo="DESPESA" valor={valor.categoriaId} vazio="Sem categoria" disabled={!podeEditar} nome="categoriaId" onChange={(v) => set({ categoriaId: v })} /></div>
           {valor.categoriaId && valor.categoriaId === nota.padrao.categoriaId && <span data-padrao-categoria>{padraoBadge}</span>}
         </label>
         <label className="block text-sm">
