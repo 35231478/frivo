@@ -26,8 +26,8 @@ export interface ConfigLancamento {
   /** Informar NSU: só na receita (o comprovante da maquininha) */
   temNsu: boolean;
   /**
-   * Habilitar rateio (docs/contas-receber/proposta.md, 1.6): a receita já grava (PR 3). A despesa liga quando o contas
-   * a pagar ganhar as tabelas dele (docs/contas-pagar/componente-comum.md, item 6); até lá, a chave não aparece.
+   * Habilitar rateio (docs/contas-receber/proposta.md, 1.6): a receita grava desde o PR 3 do receber; a despesa, desde o
+   * P3 do contas a pagar (docs/contas-pagar/p3-rateio.md).
    */
   temRateio: boolean;
   /** A rota que grava e a lista para onde Salvar volta */
@@ -68,7 +68,7 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     tipoCategoria: "DESPESA",
     rotuloConta: "Conta de pagamento",
     temNsu: false,
-    temRateio: false,
+    temRateio: true,
     rota: "/api/contas-pagar",
     lista: "/financeiro/contas-pagar",
     ajudaCompetencia: "Mês a que a despesa pertence. O vencimento é quando a empresa paga.",
