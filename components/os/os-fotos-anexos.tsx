@@ -285,7 +285,8 @@ function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onE
                   aria-label={`Ampliar foto: ${f.legenda}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={f.mini ?? f.src} alt="" loading="lazy" className="w-full h-full object-cover" data-foto-grade />
-                  <span className={cn(origem.classe, "absolute left-1.5 top-1.5 shadow-sm")}>{origem.rotulo}</span>
+                  {/* Embaixo à esquerda: em cima à direita fica o botão de excluir, e "App do colaborador" não cabe ao lado dele */}
+                  <span className={cn(origem.classe, "absolute left-1.5 bottom-1.5 max-w-[calc(100%-0.75rem)] truncate shadow-sm")} data-origem-foto>{origem.rotulo}</span>
                 </button>
                 <div className="p-2 space-y-0.5 min-w-0">
                   <div className="flex items-start gap-1">
