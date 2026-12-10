@@ -121,7 +121,7 @@ describe("⋮ Renegociar / Desfazer", () => {
     await menu({ boletoStatus: "EMITIDO" });
     expect(motivo("renegociar")).toBe("Cancele o boleto antes: o cliente ainda consegue pagá-lo.");
     await menu({ status: "RENEGOCIADO", valorRecebido: 400, renegociadaEmNumero: "CR-2026-0050" });
-    expect(ids()).toEqual(["detalhes", "editar", "estornar", "recibo", "cancelar", "excluir"]);
+    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "excluir", "estornar", "recibo"]); // PR 6: a ordem do Conta Azul, depois os extras
     expect(motivo("estornar")).toBe("Conta renegociada: desfaça a renegociação antes de estornar.");
     expect(motivo("cancelar")).toBe("Conta renegociada: desfaça a renegociação antes.");
   });
@@ -224,46 +224,58 @@ describe("lista e gaveta", () => {
     { id: "r", numero: "CR-5", status: "RENEGOCIADO", valorRecebido: 100, renegociadaEmNumero: "CR-9" },
   ];
 
-  it("a caixa de seleção fica em toda linha; a barra da seleção aparece ao marcar (com o que falta) e o Renegociar trava com o porquê (outro cliente, boleto, renegociada); o mesmo cliente abre o modal com as escolhidas; sem a permissão: barra com as ações em lote, sem Renegociar", async () => {
+  // PR 6: a seleção fica em cima da tabela ("N registro(s) selecionado(s)"), sem barra flutuante; Renegociar é um
+  // link e o porquê só aparece ao clicar (sem o aviso permanente); mudar a seleção tira o aviso
+  it("a caixa de seleção fica em toda linha; a seleção em cima da tabela conta as marcadas; Renegociar avisa o porquê só ao clicar (outro cliente, boleto, renegociada); o mesmo cliente abre o modal com as escolhidas; sem a permissão: só as ações em lote", async () => {
     respostas["GET /api/contas-receber/renegociar"] = { status: 200, corpo: [
       { ...lista[0], id: "a", numero: "CR-1" }, { ...lista[1], id: "b", numero: "CR-2" },
     ] };
     const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
     await montar(createElement(ContasReceberView, props(contas) as any));
     const caixa = (id: string) => $(`[data-linha-conta=${id}] [data-escolher-conta]`);
+    const renegociar = () => $("[data-barra-selecao] [data-abrir-renegociar]");
     expect(["a", "b", "x", "bol", "r"].map((id) => !!caixa(id))).toEqual([true, true, true, true, true]);
-    expect($("[data-barra-selecao]")).toBeNull();
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registro(s) selecionado(s)");
+    // Sem nenhuma marcada, o link diz o que fazer
+    await clicar(renegociar());
+    expect(txt($("[data-barra-selecao] [data-motivo-escolha]"))).toBe("Selecione as contas que vão para a renegociação.");
     await clicar(caixa("a"));
+    expect($("[data-motivo-escolha]")).toBeNull(); // mudou a seleção: o aviso sai
     expect($("[data-linha-conta=a]")!.hasAttribute("data-selecionada")).toBe(true); // a linha marcada ganha o realce
     await clicar(caixa("b"));
-    expect(txt($("[data-barra-contagem]"))).toMatch(/^2 contas · falta R\$\s?1\.100,00/);
-    expect($("[data-espaco-barra]")).not.toBeNull(); // o painel de totais rola acima da barra flutuante
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("2 registro(s) selecionado(s)");
+    expect($("[data-espaco-barra]")).toBeNull(); // sem barra flutuante
     await clicar(caixa("x"));
-    expect(txt($("[data-motivo-escolha]"))).toBe("Escolha contas do mesmo cliente.");
-    expect($<HTMLButtonElement>("[data-abrir-renegociar]")!.disabled).toBe(true);
+    expect($("[data-motivo-escolha]")).toBeNull(); // nada de aviso permanente
+    expect(renegociar()!.hasAttribute("disabled")).toBe(false);
+    await clicar(renegociar());
+    expect(txt($("[data-barra-selecao] [data-motivo-escolha]"))).toBe("Escolha contas do mesmo cliente.");
+    expect($('[role="dialog"]')).toBeNull();
     await clicar(caixa("x"));
-    // Uma que não se renegocia (boleto emitido / já renegociada) trava com o motivo dela
+    // Uma que não se renegocia (boleto emitido / já renegociada) avisa com o motivo dela
     await clicar(caixa("bol"));
-    expect(txt($("[data-motivo-escolha]"))).toBe("CR-4: Cancele o boleto antes: o cliente ainda consegue pagá-lo.");
+    await clicar(renegociar());
+    expect(txt($("[data-barra-selecao] [data-motivo-escolha]"))).toBe("CR-4: Cancele o boleto antes: o cliente ainda consegue pagá-lo.");
     await clicar(caixa("bol"));
     await clicar(caixa("r"));
-    expect(txt($("[data-motivo-escolha]"))).toBe("CR-5: Esta conta já foi renegociada.");
+    await clicar(renegociar());
+    expect(txt($("[data-barra-selecao] [data-motivo-escolha]"))).toBe("CR-5: Esta conta já foi renegociada.");
     await clicar(caixa("r"));
     expect($("[data-motivo-escolha]")).toBeNull();
-    await clicar($("[data-abrir-renegociar]"));
+    await clicar(renegociar());
+    expect($("[data-motivo-escolha]")).toBeNull();
     expect($<HTMLInputElement>("[data-escolher=a]")!.checked).toBe(true);
     expect($<HTMLInputElement>("[data-escolher=b]")!.checked).toBe(true);
-    // Sem a permissão: a seleção continua (realce + totais) e a barra fica só com as ações em lote (sem Renegociar nem o motivo)
+    // Sem a permissão: a seleção continua (realce + totais) e a faixa fica só com as ações em lote (sem Renegociar nem o motivo)
     await montar(createElement(ContasReceberView, props(contas) as any), semPerdas());
     expect(caixa("a")).not.toBeNull();
     await clicar(caixa("a"));
     await clicar(caixa("x"));
     expect($("[data-linha-conta=a]")!.hasAttribute("data-selecionada")).toBe(true);
-    expect($("[data-barra-selecao]")).not.toBeNull();
-    expect($("[data-acoes-lote]")).not.toBeNull();
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("2 registro(s) selecionado(s)");
+    expect($("[data-barra-selecao] [data-acoes-lote]")).not.toBeNull();
     expect($("[data-abrir-renegociar]")).toBeNull();
     expect($("[data-motivo-escolha]")).toBeNull();
-    expect($("[data-espaco-barra]")).not.toBeNull();
   });
 
   it("renegociada na lista: selo, — em aberto com o para-onde-foi, chip do filtro; no celular, 'Renegociada em …'", async () => {

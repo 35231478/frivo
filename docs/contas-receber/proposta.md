@@ -498,6 +498,48 @@ no filtro e no "Colunas".
 **Origem**, no filtro: lançamento manual, contrato, medição, OS ou orçamento, renegociação e repetição. É a
 origem que a conta já grava e que a gaveta já mostra.
 
+**Como ficou no PR 6.**
+
+- **Banco** (`prisma/sql/2027-05-23_previsao_recebimento.sql`): uma coluna, `contas_receber.previsao_recebimento`
+  (`DATE`, vazia). Só cria; nenhum INSERT nem UPDATE. Idempotente (`ADD COLUMN IF NOT EXISTS`).
+- **Previsão de recebimento**: entra no Editar (o campo ao lado do vencimento, com a dica), na gaveta (a linha
+  depois do Vencimento), em Mais filtros ("Previsão de recebimento", de/até) e no "Colunas" ("Previsão",
+  desligada). Gravar muda só a previsão: o status, o vencimento e o boleto ficam. A troca entra na linha do tempo
+  ("Previsão de recebimento: — → 20/12/2026"). O lote ("Alterar vencimento ou previsão") fica para o PR 7.
+- **Topo**: Nova receita ▾ e Exportar. O "Sincronizar boletos" do Frivo fica ao lado. No celular, Exportar e
+  Sincronizar vão para o menu "Mais opções". Relatórios, Importar e Imprimir entram com a Parte 4.
+- **Conta**: o seletor do extrato (`SeletorContas`), na barra, com as contas do cadastro (as inativas marcadas) e
+  "(Em branco)" para a conta sem conta de recebimento. O parâmetro é `contas`, porque `conta` já abre a gaveta. O
+  filtro de texto "Banco" saiu; o texto antigo entra na busca, que também acha o código de referência.
+- **Faixa**: `components/financeiro/faixa-resumo.tsx`, os 5 rótulos em "(R$)", o valor na cor do significado, a
+  quantidade embaixo ("3 contas"), ⓘ só no Total. Clicar filtra e o escolhido fica marcado. No celular, a faixa
+  rola para o lado. O `CardResumo` e a `GradeCards` comuns não mudaram.
+- **Seleção**: em cima da tabela, na faixa do "Colunas": "N registro(s) selecionado(s)", Renegociar (link; o
+  aviso de clientes diferentes só aparece ao clicar e some quando a seleção muda) e "Ações em lote ▾", com as
+  três ações de hoje. Sem barra flutuante e sem aviso permanente. No celular, a mesma faixa aparece em cima dos
+  cartões quando há conta marcada.
+- **Colunas**: Vencimento, Recebimento, Resumo do lançamento, Total (R$), A receber (R$), Situação e Forma de
+  pagamento, todas ordenáveis (clicar de novo inverte). Nº, Categoria, Centro de custo, Competência e Previsão
+  ficam desligadas no "Colunas". A ordem por A receber, Situação e Forma segue a regra da tela (a situação vai da
+  vencida há mais tempo à cancelada); as outras, o banco. As colunas que o usuário tinha escondido ou alargado
+  na lista antiga são trazidas uma vez para a nova (`migrarPreferenciaReceber` em
+  `lib/financeiro/lista-receber.ts`); a ordem antiga não vem, porque as colunas são outras.
+- **Mais filtros**: cliente, categoria, centro de custo, data do lançamento (o dia em que a conta foi criada),
+  forma de recebimento, origem e previsão; depois valor, situação, aviso ao cliente e cancelados. A origem tem as
+  seis da proposta e "Obra", que a gaveta também mostra. A parcela é achada pela origem do lançamento.
+- **Menu ⋮**: na ordem do Conta Azul (Acessar cobrança, Download do boleto, Enviar cobrança por WhatsApp e por
+  e-mail, Cancelar cobrança, Informar recebimento, Editar, Marcar como perda, Ver detalhes, Ver detalhes do
+  lançamento na parcela, Excluir, Renegociar); depois, separados, os extras do Frivo (parcelar, estornar,
+  desfazer renegociação, conferir boleto, recibo). Cada item numa linha, alinhado à esquerda. Um item que a conta
+  não aceita fica de fora, como antes.
+- **Gaveta**: clicar no resumo do lançamento abre "Detalhes da receita", com Voltar, Editar e Informar
+  recebimento (os mesmos modais da linha; Informar recebimento só quando a linha permitiria).
+- **Parte 5 na lista**: sem ícone no título, dinheiro na cor do texto (a cor fica no chip), "contas" no lugar
+  de "cobranças" e o celular com os botões num menu.
+- **Fica para depois**: a barra vermelha fina na linha vencida (é da lista comum com o pagar e a guarda do
+  design-system ainda a proíbe). Relatórios, Importar e Imprimir (Parte 4). O lote e os nomes dele (PR 7). As
+  ações da gaveta aberta por link (`?conta=`) de uma conta fora da página: a gaveta abre, sem os botões.
+
 ## Parte 3. Seleção e ações em lote
 
 As do Conta Azul, com os nomes dele:

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * "Ações em lote" nas listas de Contas a Receber e a Pagar, num DOM de verdade:
- *  - a barra flutuante aparece com a seleção e tem o menu "Ações em lote" (3 ações, só essas);
+ *  - a seleção (em cima da tabela no receber, PR 6; barra flutuante no pagar) tem o menu "Ações em lote" (3 ações, só essas);
  *  - cada ação abre o modal com o formulário e o RESUMO antes de confirmar: marcar 5 (1 já
  *    recebida/paga) → "4 serão baixadas (R$ …), 1 ignorada (já recebida)" — pelo saldo;
  *  - confirmar manda UM pedido com os ids marcados e os dados do formulário; o resultado mostra o
@@ -120,11 +120,14 @@ async function telaCR(permissoes?: Permissoes) {
 }
 
 describe("Contas a Receber", () => {
-  it("barra com a seleção: contagem + 'falta', menu 'Ações em lote' com as 3 ações (só elas); some ao limpar", async () => {
+  // PR 6: a seleção fica em cima da tabela, sempre à vista ("0 registro(s) selecionado(s)"), como no
+  // Conta Azul; sem barra flutuante e sem o "falta" (o total das marcadas está no painel de totais)
+  it("seleção em cima da tabela: 'N registro(s) selecionado(s)', menu 'Ações em lote' com as 3 ações (só elas); limpar volta a 0", async () => {
     await telaCR();
-    expect($("[data-barra-selecao]")).toBeNull();
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registro(s) selecionado(s)");
+    expect($<HTMLButtonElement>("[data-barra-selecao] [data-acoes-lote]")!.disabled).toBe(true);
     await marcar("[data-tabela-receber]", ["cr1", "cr2"]);
-    expect(txt($("[data-barra-contagem]"))).toBe("2 contas · falta R$ 1.500,00");
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("2 registro(s) selecionado(s)");
     expect($("[data-menu-lote]")).toBeNull();
     await clicar($("[data-acoes-lote]"));
     expect($$("[data-menu-lote] [data-acao-lote]").map((b) => [b.getAttribute("data-acao-lote"), txt(b)])).toEqual([
@@ -132,7 +135,8 @@ describe("Contas a Receber", () => {
     ]);
     expect($("[data-acoes-lote]")!.getAttribute("aria-expanded")).toBe("true");
     await clicar($("[data-limpar-escolha]"));
-    expect($("[data-barra-selecao]")).toBeNull();
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registro(s) selecionado(s)");
+    expect($("[data-limpar-escolha]")).toBeNull();
     expect($$("[data-selecionada]")).toHaveLength(0);
   });
 
@@ -164,7 +168,7 @@ describe("Contas a Receber", () => {
     expect(nav.refresh).not.toHaveBeenCalled();
     await clicar($("[data-fechar-lote]"));
     expect($('[role="dialog"]')).toBeNull();
-    expect($("[data-barra-selecao]")).toBeNull(); // seleção limpa
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registro(s) selecionado(s)"); // seleção limpa
     expect(nav.refresh).toHaveBeenCalledTimes(1);
   });
 
@@ -220,9 +224,10 @@ describe("Contas a Receber", () => {
     expect($<HTMLButtonElement>("[data-confirmar-lote]")!.disabled).toBe(true);
     const semPerdas = permissoesTotais(); semPerdas.financeiro.perdas = false;
     await telaCR(semPerdas);
+    expect($("[data-barra-selecao-celular]")).toBeNull(); // no celular, só aparece com conta marcada
     await marcar("[data-cartoes-receber]", ["cr1"]); // pelo cartão do celular
-    expect($("[data-barra-selecao]")).not.toBeNull();
-    expect($("[data-acoes-lote]")).not.toBeNull();
+    expect(txt($("[data-barra-selecao-celular] [data-barra-contagem]"))).toBe("1 registro(s) selecionado(s)");
+    expect($("[data-barra-selecao-celular] [data-acoes-lote]")).not.toBeNull();
     expect($("[data-abrir-renegociar]")).toBeNull();
   });
 });

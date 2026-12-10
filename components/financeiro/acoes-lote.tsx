@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Ban, CalendarClock, CheckCircle2, ChevronUp, Layers, Loader2, XCircle } from "lucide-react";
+import { Ban, CalendarClock, CheckCircle2, ChevronDown, ChevronUp, Layers, Loader2, XCircle } from "lucide-react";
 import { cn, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
 import { Modal } from "@/components/ui/modal";
@@ -33,7 +33,11 @@ const ICONE: Record<AcaoLote, React.ComponentType<{ className?: string }>> = { b
 // FIN-01: nas duas listas o objeto é "conta" (a receber ou a pagar)
 const unidade = (_tipo: TipoLista, n: number) => (n === 1 ? "conta" : "contas");
 
-export function AcoesLote({ lista, onConcluido }: { lista: Lista; onConcluido: () => void }) {
+export function AcoesLote({ lista, onConcluido, emCima = false }: {
+  lista: Lista; onConcluido: () => void;
+  /** Na faixa de cima da tabela (contas a receber, PR 6): "Ações em lote ▾", o menu abre para baixo */
+  emCima?: boolean;
+}) {
   const [aberto, setAberto] = useState(false);
   const [acao, setAcao] = useState<AcaoLote | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
@@ -49,10 +53,11 @@ export function AcoesLote({ lista, onConcluido }: { lista: Lista; onConcluido: (
     <div ref={caixa} className="relative">
       <button type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} data-acoes-lote
         className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border hover:bg-surface-page px-3 py-2 rounded-lg">
-        <Layers className="w-4 h-4" /> Ações em lote <ChevronUp className={cn("w-3.5 h-3.5 transition-transform", aberto && "rotate-180")} />
+        <Layers className="w-4 h-4" /> Ações em lote
+        {emCima ? <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", aberto && "rotate-180")} /> : <ChevronUp className={cn("w-3.5 h-3.5 transition-transform", aberto && "rotate-180")} />}
       </button>
       {aberto && (
-        <div role="menu" className="absolute bottom-full mb-2 right-0 w-60 bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left z-10" data-menu-lote>
+        <div role="menu" className={cn("absolute w-60 bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left z-10", emCima ? "top-full mt-1 left-0" : "bottom-full mb-2 right-0")} data-menu-lote>
           {ACOES_LOTE.map((a) => {
             const Icone = ICONE[a];
             return (

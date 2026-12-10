@@ -10,6 +10,8 @@ import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContasReceberView, type ContaView, type ResumoReceber } from "@/components/financeiro/contas-receber-view";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-server";
+import { contasDoFiltro } from "@/lib/listas/filtros";
+import { ORDEM_NA_REGRA, lerOrdemReceber, ordemNoBanco, ordenarNaRegra } from "@/lib/financeiro/lista-receber";
 
 export const metadata: Metadata = { title: "Contas a receber" };
 
@@ -41,7 +43,7 @@ export default async function ContasReceberPage({
   // FIN-23: marcar as vencidas não segura mais a leitura (ia antes, em fila). A lista, os cards e os filtros já
   // tratam a A_RECEBER de vencimento passado como vencida (condStatusVisualReceber, statusVisualReceber); a marca
   // no banco é para as outras telas. PREVISTO não vira ATRASADO (C6/F5): regra única em marcarContasReceberVencidas.
-  const [, total, somaFiltrada, abertoAgg, aggCards, clientes, categorias, integracao, empresa, centros] = await Promise.all([
+  const [, total, somaFiltrada, abertoAgg, aggCards, clientes, categorias, integracao, empresa, centros, contasBancarias] = await Promise.all([
     marcarContasReceberVencidas(empresaId),
     prisma.contaReceber.count({ where }),
     // A renegociada não soma de novo (o saldo dela está nas cobranças da renegociação, que estão na lista)
@@ -60,12 +62,24 @@ export default async function ContasReceberPage({
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } }),
     // O filtro por centro de custo (acha a conta pelo centro dela ou de qualquer linha do rateio)
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    // A Conta da barra (PR 6): o cadastro de contas bancárias, as ativas primeiro (as inativas continuam filtráveis)
+    prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: [{ ativo: "desc" }, { nome: "asc" }] }),
   ]);
 
   const pagina = paginaValida(paginaPedida, porPagina, total);
-  const contas = total
+  // Ordem (PR 6: todas as colunas ordenáveis). As do banco vão no orderBy; "A receber", "Situação" e "Forma" só a regra
+  // sabe calcular: ordena os ids do filtro inteiro (poucos campos) e busca a página por eles
+  const ordem = lerOrdemReceber(sp);
+  const { skip, take } = janela(pagina, porPagina);
+  const idsDaPagina = total && ORDEM_NA_REGRA.has(ordem.chave)
+    ? ordenarNaRegra(await prisma.contaReceber.findMany({
+        where, orderBy: ordemNoBanco({ chave: "vencimento", dir: "asc" }),
+        select: { id: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, formaPagamento: true },
+      }), ordem, agora).slice(skip, skip + take).map((c) => c.id)
+    : null;
+  const doBanco = total
     ? await prisma.contaReceber.findMany({
-        where,
+        where: idsDaPagina ? { AND: [where, { id: { in: idsDaPagina } }] } : where,
         include: {
           cliente: {
             select: {
@@ -102,10 +116,10 @@ export default async function ContasReceberPage({
             },
           },
         },
-        orderBy: [{ dataVencimento: "asc" }, { criadoEm: "desc" }, { id: "asc" }],
-        ...janela(pagina, porPagina),
+        ...(idsDaPagina ? {} : { orderBy: ordemNoBanco(ordem), skip, take }),
       })
     : [];
+  const contas = idsDaPagina ? idsDaPagina.flatMap((id) => doBanco.filter((c) => c.id === id)) : doBanco;
 
   // Ocorrência da repetição: quantas seguintes ainda estão em aberto (Editar e Cancelar perguntam o alcance)
   const proximas = await contarProximasEmAberto(prisma, empresaId, contas);
@@ -148,6 +162,7 @@ export default async function ContasReceberPage({
     boletoPixCopiaECola: c.boletoPixCopiaECola,
     observacao: c.observacao, centroCustoId: c.centroCustoId, contaBancariaId: c.contaBancariaId,
     dataCompetencia: c.dataCompetencia ? c.dataCompetencia.toISOString() : null, codigoReferencia: c.codigoReferencia, nsu: c.nsu,
+    previsaoRecebimento: c.previsaoRecebimento ? c.previsaoRecebimento.toISOString() : null,
     medicaoId: o.medicaoId, orcamentoId: o.orcamentoId, contratoId: o.contratoId, projetoId: o.projetoId ?? c.projetoId, projetoNumero: o.projeto?.numero ?? c.projeto?.numero ?? null,
     // O-4 (PR C): a conta da medição da obra (ou da liberação da retenção) — também na parcela, pelo lançamento
     projetoMedicaoId: o.projetoMedicaoId, projetoMedicaoNumero: o.projetoMedicao?.numero ?? null, projetoRetencao: o.projetoRetencao,
@@ -168,6 +183,7 @@ export default async function ContasReceberPage({
       clientes={clientes.map((c) => ({ id: c.id, nome: c.nomeFantasia ?? c.nome }))}
       categorias={categorias}
       centros={centros}
+      contasBancarias={contasBancarias}
       interAtivo={!!integracao?.ativo}
       remetente={empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave } : undefined}
       resumo={resumo}
@@ -179,10 +195,14 @@ export default async function ContasReceberPage({
       periodo={periodoTela(periodo)}
       filtros={{
         q: sp.q ?? "", card: sp.card === "A_RECEBER" ? "A_VENCER" : sp.card ?? "", clienteId: sp.clienteId ?? "", categoria: sp.categoria ?? "", centro: sp.centro ?? "",
-        forma: sp.forma ?? "", banco: sp.banco ?? "", valorMin: sp.valorMin ?? "", valorMax: sp.valorMax ?? "",
+        forma: sp.forma ?? "", valorMin: sp.valorMin ?? "", valorMax: sp.valorMax ?? "",
         vencDe: sp.vencDe ?? "", vencAte: sp.vencAte ?? "", status: sp.status ?? "", conta: sp.conta ?? "", cancelados: sp.cancelados ?? "",
         aviso: sp.aviso ?? "",
+        // PR 6: a Conta da barra, a origem, a data do lançamento, a previsão e a ordem das colunas
+        contas: sp.contas ?? "", origem: sp.origem ?? "", lancDe: sp.lancDe ?? "", lancAte: sp.lancAte ?? "", prevDe: sp.prevDe ?? "", prevAte: sp.prevAte ?? "",
+        ordem: ordem.chave, dir: ordem.dir,
       }}
+      contasEscolhidas={contasDoFiltro(sp.contas)}
     />
   );
 }

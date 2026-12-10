@@ -823,6 +823,8 @@ export const contaReceberUpdateSchema = z.object({
   dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").optional().nullable(),
   codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
   nsu: z.string().trim().max(40, "O NSU vai até 40 caracteres").optional().nullable(),
+  /** Previsão de recebimento (PR 6): a data em que o cliente disse que paga; não mexe no vencimento nem no status */
+  previsaoRecebimento: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de previsão inválida").optional().nullable(),
 });
 
 // ─────────────────────────────────────────────
