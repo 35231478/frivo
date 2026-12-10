@@ -20,6 +20,7 @@ import { TabelaParcelas, mudarParcela } from "@/components/financeiro/editor-par
 import { chaveHojeBR } from "@/lib/fuso";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { CONFIG_LANCAMENTO, avisoParcelas, corpoDoLancamento, type TipoLancamento } from "@/lib/financeiro/lancamento";
+import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import {
   DIAS_INTERVALO_PADRAO, MAX_DIAS_INTERVALO, MIN_DIAS_INTERVALO, OPCOES_PARCELAMENTO, dividirEmParcelas, geraParcelas,
   motivoIntervaloInvalido, motivoPlanoInvalido, rotuloParcelamento, vencimentoPadrao,
@@ -187,7 +188,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-[1fr_1fr_200px] gap-4">
             <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required className="col-span-2 lg:col-span-1">
-              <SeletorCadastro entidade="categorias-financeiras" valor={f.categoriaId} placeholder="Selecione…" editavel onChange={(v) => upd("categoriaId", v)} nome="categoriaId" />
+              <SeletorCategoria tipo={cfg.tipoCategoria} valor={f.categoriaId} placeholder="Selecione…" onChange={(v) => upd("categoriaId", v)} nome="categoriaId" />
             </FormField>
             <FormField label="Centro de custo">
               <SeletorCadastro entidade="centros-custo" valor={f.centroCustoId} vazio="Opcional" editavel onChange={(v) => upd("centroCustoId", v)} nome="centroCustoId" />

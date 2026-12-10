@@ -17,7 +17,7 @@ import { Stamp, AlertTriangle,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, QrCode, MapPinned,
   Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
-  ChevronLeft, MoreVertical, LogOut, Package, FileBadge,
+  ChevronLeft, MoreVertical, LogOut, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, MessageCircle, MessagesSquare, ScrollText,
 } from "lucide-react";
 
@@ -181,6 +181,12 @@ const FINANCEIRO: Secao[] = [
           { href: "/financeiro/contas-bancarias", icone: Landmark, label: "Contas bancárias", modulo: "financeiro" },
           // Extrato (docs/fluxo-extrato, Parte 2): a mesma ação que a página exige; o lugar final vem no PR do menu (F12)
           { href: "/financeiro/extrato", icone: ScrollText, label: "Extrato de movimentações", modulo: "financeiro", acao: "fluxoCaixa" },
+        ],
+      },
+      {
+        // Plano de categorias (Contas a receber, PR 2): Financeiro › Cadastros, como lá
+        tipo: "grupo", label: "Cadastros", icone: Tags, itens: [
+          { href: "/financeiro/categorias", icone: Tags, label: "Categorias financeiras", modulo: "financeiro" },
         ],
       },
       {

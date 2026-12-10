@@ -16,6 +16,7 @@ import {
   type Divisao, type Documento, type Faturamento, type Plano, type PlanoEntrada, type TipoLinha,
 } from "@/lib/projetos/recebimento";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
+import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 
 type Tx = Prisma.TransactionClient;
 const num = (d: { toString(): string } | number | null | undefined) => (d === null || d === undefined ? null : Number(d));
@@ -162,7 +163,7 @@ export async function salvarPlano(empresaId: string, projetoId: string, d: Plano
         }
         const numero = await proximoNumeroContaReceber(empresaId, tx);
         const conta = await tx.contaReceber.create({
-          data: { empresaId, clienteId: obra.clienteId, clienteCnpj: obra.cliente.cpfCnpj ?? null, numero, status: "PREVISTO", projetoId, projetoParcelaId: linhaId, projetoDocumento: doc.documento, ...dados },
+          data: { empresaId, clienteId: obra.clienteId, clienteCnpj: obra.cliente.cpfCnpj ?? null, numero, status: "PREVISTO", projetoId, projetoParcelaId: linhaId, projetoDocumento: doc.documento, categoriaId: await categoriaPadraoId(tx, empresaId, "OBRA"), ...dados },
           select: { id: true },
         });
         await registrarEventoCR({ empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: `Plano de recebimento da obra ${obra.numero}`, usuarioId: quem.usuarioId }, tx);
