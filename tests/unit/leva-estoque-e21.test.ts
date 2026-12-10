@@ -47,6 +47,8 @@ vi.mock("@/lib/prisma", async () => {
         centroCusto: por(T, "centroCusto", c.centroCustoId), notaCompra: por(T, "notaCompra", c.notaCompraId),
         pedidoCompra: por(T, "pedidoCompraInterno", c.pedidoCompraId), fornecedorCadastro: por(T, "fornecedor", c.fornecedorId),
         categoriaFinanceira: por(T, "categoriaFinanceira", c.categoriaId), pagamentos: [],
+        // P3: as linhas do rateio (estas contas não têm)
+        rateios: [],
       }),
       centroCusto: (c, T) => ({ _count: { contasPagar: T("contaPagar").filter((x) => x.centroCustoId === c.id).length } }),
       movimentacaoEstoque: (m, T) => ({ produto: por(T, "produto", m.produtoId), data: quando(m), criadoEm: quando(m) }),

@@ -45,6 +45,7 @@ import { whereNotasCompra } from "@/lib/listas/filtros";
 import { lerDanfe, valoresDaNota, type ValoresNota } from "@/lib/compras/danfe";
 import { motivoNaoDescartarNota, motivoNaoRestaurarNota, msgNotaJaImportadaDeNovo } from "@/lib/cadastros/regras-arquivar";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 
 /** Recusa com status HTTP e dados extras (ex.: a nota que já existe). */
 export { LABEL_STATUS_NOTA };
@@ -112,8 +113,9 @@ export async function importarNota({ empresaId, usuarioId, xml }: { empresaId: s
         dataEmissao: nfe.dataEmissao, valorTotal: nfe.totais.nota, xml, emitenteNome: nfe.emitente.nome, emitenteCnpj: nfe.emitente.cnpj,
         duplicatas: nfe.duplicatas as unknown as Prisma.InputJsonValue, usuarioId,
         status: itens.every((i) => i.produtoId) ? "CONCILIADA" : "IMPORTADA",
-        // Rascunho financeiro: o que este fornecedor usou da última vez (se ainda ativo) e a forma do XML
-        categoriaId: fornecedor.categoriaPadrao?.ativo ? fornecedor.categoriaPadrao.id : null,
+        // Rascunho financeiro: o que este fornecedor usou da última vez (se ainda ativo) e a forma do XML.
+        // Sem nada aprendido, a categoria padrão "Nota de compra" (P2 do contas a pagar)
+        categoriaId: fornecedor.categoriaPadrao?.ativo ? fornecedor.categoriaPadrao.id : await categoriaPadraoId(prisma, empresaId, "NOTA_COMPRA"),
         centroCustoId: fornecedor.centroCustoPadrao?.ativo ? fornecedor.centroCustoPadrao.id : null,
         formaPagamento: formaDaNota(nfe.pagamentos),
         itens: { create: itens },

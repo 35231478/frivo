@@ -16,6 +16,7 @@ import { ROTULO_BOLETO, dinheiroDoRecebimento } from "@/lib/financeiro/boleto-si
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
 import { ORIGEM_RECEBIMENTO } from "@/lib/financeiro/perda-estorno";
 import { rotuloNoConjunto } from "@/lib/financeiro/parcelas";
+import { rotuloCategorias, temRateio, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
 import { useModulos } from "@/components/providers/modulos-provider";
 import type { FaturamentoOrigem } from "@/lib/faturamento/fatura";
@@ -31,6 +32,8 @@ export interface DetalheConta {
   canceladaEm: string | null; motivoCancelamento: string | null;
   categoria: string | null; categoriaFinanceira: { nome: string; ativo: boolean } | null;
   centroCusto: { nome: string; ativo: boolean } | null; contaBancaria: { nome: string; ativo: boolean } | null;
+  /** Rateio (PR 3): as categorias da conta, com valor, % e centros ([] = sem rateio) */
+  rateio?: LinhaRateioView[];
   cliente: { id: string; nome: string; cpfCnpj: string | null };
   origem: OrigemConta;
   medicao: { id: string; numero: string; rotulo?: string; relatorios: { id: string; numero: string }[] } | null;
@@ -70,6 +73,8 @@ export interface DetalheConta {
   } | null;
   /** Parcelas: a própria (n/N), o lançamento e as irmãs */
   parcelaNumero?: number | null; parcelaTotal?: number | null; lancamentoId?: string | null;
+  /** Repetir lançamento (PR 4): a ocorrência "5/12" */
+  recorrenciaNumero?: number | null; recorrenciaTotal?: number | null;
   lancamento?: { id: string; numero: string; valor: number } | null;
   parcelas?: { id: string; numero: string; valor: number; status: string; dataVencimento: string | null; parcelaNumero: number | null; parcelaTotal: number | null; boletoStatus: string | null; valorRecebido: number; saldo: number }[];
 }
@@ -161,12 +166,15 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta, o
             <Secao titulo="Dados da conta">
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
                 <Linha rotulo="Competência" valor={d.dataCompetencia ? formatarData(d.dataCompetencia) : "—"} />
+                {d.recorrenciaNumero ? <Linha rotulo="Repetição" valor={rotuloNoConjunto(d.recorrenciaNumero, d.recorrenciaTotal) ?? "—"} /> : null}
                 <Linha rotulo="Vencimento" valor={d.dataVencimento ? formatarData(d.dataVencimento) : "—"} />
                 <Linha rotulo="Recebida em" valor={d.dataRecebimento ? formatarData(d.dataRecebimento) : "—"} />
                 <Linha rotulo="Forma de pagamento" valor={d.formaPagamento ? LABELS_FORMA_PAGAMENTO[d.formaPagamento] ?? d.formaPagamento : "—"} />
                 <Linha rotulo="Conta bancária" valor={d.contaBancaria ? `${d.contaBancaria.nome}${d.contaBancaria.ativo ? "" : " (inativa)"}` : d.banco ?? "—"} />
-                <Linha rotulo="Categoria" valor={d.categoriaFinanceira ? `${d.categoriaFinanceira.nome}${d.categoriaFinanceira.ativo ? "" : " (inativa)"}` : d.categoria ? `${d.categoria} (sem cadastro)` : "—"} />
-                <Linha rotulo="Centro de custo" valor={d.centroCusto ? `${d.centroCusto.nome}${d.centroCusto.ativo ? "" : " (inativo)"}` : "—"} />
+                {temRateio(d.rateio) ? <Linha rotulo="Categoria" valor={`${rotuloCategorias(d.rateio!.length)} (rateio)`} /> : <>
+                  <Linha rotulo="Categoria" valor={d.categoriaFinanceira ? `${d.categoriaFinanceira.nome}${d.categoriaFinanceira.ativo ? "" : " (inativa)"}` : d.categoria ? `${d.categoria} (sem cadastro)` : "—"} />
+                  <Linha rotulo="Centro de custo" valor={d.centroCusto ? `${d.centroCusto.nome}${d.centroCusto.ativo ? "" : " (inativo)"}` : "—"} />
+                </>}
                 {d.codigoReferencia && <Linha rotulo="Código de referência" valor={d.codigoReferencia} />}
                 {d.nsu && <Linha rotulo="NSU" valor={d.nsu} />}
               </dl>
@@ -201,6 +209,29 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta, o
                 <p className="text-sm text-atrasado-texto mt-2" data-detalhe-cancelamento>Cancelada{d.canceladaEm ? ` em ${formatarData(d.canceladaEm)}` : ""}: {d.motivoCancelamento}</p>
               )}
             </Secao>
+
+            {temRateio(d.rateio) && (
+              <Secao titulo="Rateio">
+                <ul className="divide-y divide-surface-border text-sm border border-surface-border rounded-lg" data-detalhe-rateio>
+                  {d.rateio!.map((l) => (
+                    <li key={l.categoriaId} className="px-3 py-2 space-y-0.5" data-linha-rateio-detalhe={l.categoriaId}>
+                      <div className="flex items-center gap-3">
+                        <span className="min-w-0 truncate font-medium text-ink">{l.categoriaNome ?? "—"}</span>
+                        <span className="ml-auto tabular-nums text-ink-muted shrink-0">{l.percentual.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %</span>
+                        <span className="tabular-nums font-medium text-ink shrink-0 w-28 text-right">{formatarMoeda(l.valor)}</span>
+                      </div>
+                      {l.centros.map((c) => (
+                        <div key={c.centroCustoId} className="flex items-center gap-3 text-xs text-ink-muted pl-3" data-centro-rateio-detalhe={c.centroCustoId}>
+                          <span className="min-w-0 truncate">{c.nome ?? "—"}</span>
+                          {l.centros.length > 1 && <span className="ml-auto tabular-nums shrink-0">{c.percentual.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %</span>}
+                          <span className={cn("tabular-nums shrink-0 w-28 text-right", l.centros.length === 1 && "ml-auto")}>{formatarMoeda(c.valor)}</span>
+                        </div>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </Secao>
+            )}
 
             {(d.parcelas?.length ?? 0) > 0 && (
               <Secao titulo={d.lancamento ? `Parcelas de ${d.lancamento.numero} · total ${formatarMoeda(d.lancamento.valor)}` : "Parcelas"}>

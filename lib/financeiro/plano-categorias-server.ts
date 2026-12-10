@@ -225,13 +225,22 @@ const vazio = (): UsoCategoria => ({ contasReceber: 0, contasPagar: 0, recorrenc
 /** Onde cada categoria é usada: contas a receber, contas a pagar, recorrências, notas de compra, fornecedor e o mapa das despesas de campo */
 export async function usoDasCategorias(empresaId: string, ids?: readonly string[]): Promise<Map<string, UsoCategoria>> {
   const filtro = ids ? { in: [...ids] } : { not: null };
-  const [rec, pag, recor, notas, forn, cfg] = await Promise.all([
+  const [rec, pag, recor, notas, forn, cfg, rateios, rateiosPagar] = await Promise.all([
     prisma.contaReceber.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
     prisma.contaPagar.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
     prisma.contaPagarRecorrencia.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
     prisma.notaCompra.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
     prisma.fornecedor.groupBy({ by: ["categoriaPadraoId"], where: { empresaId, categoriaPadraoId: filtro }, _count: { _all: true } }),
     prisma.configuracao.findUnique({ where: { empresaId }, select: { despesasCampoCategorias: true } }),
+    // Rateio (PR 3): a categoria de uma linha que não é a principal da conta também está em uso (a principal já
+    // contou acima, pela conta)
+    prisma.contaReceberRateio.findMany({
+      where: { empresaId, ...(ids && { categoriaId: { in: [...ids] } }) }, select: { categoriaId: true, contaReceber: { select: { categoriaId: true } } },
+    }),
+    // O mesmo no rateio das contas a pagar (P3 do contas a pagar)
+    prisma.contaPagarRateio.findMany({
+      where: { empresaId, ...(ids && { categoriaId: { in: [...ids] } }) }, select: { categoriaId: true, contaPagar: { select: { categoriaId: true } } },
+    }),
   ]);
   const uso = new Map<string, UsoCategoria>();
   const somar = (id: string | null, campo: keyof UsoCategoria, n: number) => {
@@ -241,7 +250,9 @@ export async function usoDasCategorias(empresaId: string, ids?: readonly string[
     uso.set(id, u);
   };
   for (const r of rec) somar(r.categoriaId, "contasReceber", r._count._all);
+  for (const r of rateios) if (r.contaReceber.categoriaId !== r.categoriaId) somar(r.categoriaId, "contasReceber", 1);
   for (const r of pag) somar(r.categoriaId, "contasPagar", r._count._all);
+  for (const r of rateiosPagar) if (r.contaPagar.categoriaId !== r.categoriaId) somar(r.categoriaId, "contasPagar", 1);
   for (const r of recor) somar(r.categoriaId, "recorrenciasPagar", r._count._all);
   for (const r of notas) somar(r.categoriaId, "notasCompra", r._count._all);
   for (const r of forn) somar(r.categoriaPadraoId, "fornecedores", r._count._all);

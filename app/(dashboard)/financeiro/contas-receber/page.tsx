@@ -10,6 +10,7 @@ import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContasReceberView, type ContaView, type ResumoReceber } from "@/components/financeiro/contas-receber-view";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-server";
 
 export const metadata: Metadata = { title: "Contas a receber" };
 
@@ -41,7 +42,7 @@ export default async function ContasReceberPage({
   // FIN-23: marcar as vencidas não segura mais a leitura (ia antes, em fila). A lista, os cards e os filtros já
   // tratam a A_RECEBER de vencimento passado como vencida (condStatusVisualReceber, statusVisualReceber); a marca
   // no banco é para as outras telas. PREVISTO não vira ATRASADO (C6/F5): regra única em marcarContasReceberVencidas.
-  const [, total, somaFiltrada, abertoAgg, aggCards, clientes, categorias, integracao, empresa, contaPadraoId] = await Promise.all([
+  const [, total, somaFiltrada, abertoAgg, aggCards, clientes, categorias, integracao, empresa, centros, contaPadraoId] = await Promise.all([
     marcarContasReceberVencidas(empresaId),
     prisma.contaReceber.count({ where }),
     // A renegociada não soma de novo (o saldo dela está nas cobranças da renegociação, que estão na lista)
@@ -58,6 +59,8 @@ export default async function ContasReceberPage({
     prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
     // Quem cobra e a chave PIX, na mensagem de cobrança pelo WhatsApp
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } }),
+    // O filtro por centro de custo (acha a conta pelo centro dela ou de qualquer linha do rateio)
+    prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
     // A conta que vem marcada ao informar o recebimento quando a conta não tem uma (pergunta 7)
     contaPadraoDaEmpresa(empresaId),
   ]);
@@ -79,9 +82,19 @@ export default async function ContasReceberPage({
           projeto: { select: { numero: true } },
           projetoMedicao: { select: { numero: true } },
           notasFiscais: { select: { status: true } },
+          // Rateio (PR 3): as categorias da conta, com nome e cor, e os centros de cada linha
+          rateios: {
+            orderBy: [{ ordem: "asc" }, { id: "asc" }],
+            select: {
+              categoriaId: true, valor: true, percentual: true, categoria: { select: { nome: true, cor: true } },
+              centros: { orderBy: { id: "asc" }, select: { centroCustoId: true, valor: true, percentual: true, centroCusto: { select: { nome: true } } } },
+            },
+          },
           // Renegociação: de onde veio (esta é a conta nova) e para onde foi (esta é a original)
           renegociadaEm: { select: { numero: true } },
           _count: { select: { renegociadas: true } },
+          // Repetir lançamento (PR 4): o total do "5/12" é o número de ocorrências da regra
+          recorrencia: { select: { ocorrencias: true } },
           // Parcela: a origem e as notas são as do lançamento (a conta que foi dividida)
           lancamento: {
             select: {
@@ -96,6 +109,9 @@ export default async function ContasReceberPage({
         ...janela(pagina, porPagina),
       })
     : [];
+
+  // Ocorrência da repetição: quantas seguintes ainda estão em aberto (Editar e Cancelar perguntam o alcance)
+  const proximas = await contarProximasEmAberto(prisma, empresaId, contas);
 
   const resumo = Object.fromEntries(CARDS_PERIODO_RECEBER.map((k, i) => [
     k, {
@@ -115,6 +131,8 @@ export default async function ContasReceberPage({
     renegociacao: c._count.renegociadas > 0 || (c.lancamento?._count.renegociadas ?? 0) > 0,
     renegociadaEmNumero: c.renegociadaEm?.numero ?? null,
     lancamentoId: c.lancamentoId, lancamentoNumero: c.lancamento?.numero ?? null, parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal,
+    recorrenciaId: c.recorrenciaId, recorrenciaNumero: c.recorrenciaNumero, recorrenciaTotal: c.recorrencia?.ocorrencias ?? null,
+    recorrenciaProximas: proximas.get(c.id) ?? 0,
     dataVencimento: c.dataVencimento ? c.dataVencimento.toISOString() : null,
     dataRecebimento: c.dataRecebimento ? c.dataRecebimento.toISOString() : null,
     status: c.status, banco: c.banco, formaPagamento: c.formaPagamento,
@@ -140,6 +158,10 @@ export default async function ContasReceberPage({
     aguardandoPedido: o.medicao?.status === "AGUARDANDO_PC",
     medicaoNumero: o.medicao?.numero ?? null, medicaoAvulsa: o.medicao?.avulsa ?? false, orcamentoCodigo: o.orcamento?.codigo ?? null, contratoNumero: o.contrato?.numero ?? null,
     notas: o.notasFiscais,
+    rateio: c.rateios.length ? c.rateios.map((r) => ({
+      categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome, categoriaCor: r.categoria.cor,
+      centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: Number(x.valor), percentual: Number(x.percentual), nome: x.centroCusto.nome })),
+    })) : null,
     };
   });
 
@@ -148,6 +170,7 @@ export default async function ContasReceberPage({
       contas={view}
       clientes={clientes.map((c) => ({ id: c.id, nome: c.nomeFantasia ?? c.nome }))}
       categorias={categorias}
+      centros={centros}
       interAtivo={!!integracao?.ativo}
       remetente={empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave } : undefined}
       contaPadraoId={contaPadraoId}
@@ -159,7 +182,7 @@ export default async function ContasReceberPage({
       porPagina={porPagina}
       periodo={periodoTela(periodo)}
       filtros={{
-        q: sp.q ?? "", card: sp.card === "A_RECEBER" ? "A_VENCER" : sp.card ?? "", clienteId: sp.clienteId ?? "", categoria: sp.categoria ?? "",
+        q: sp.q ?? "", card: sp.card === "A_RECEBER" ? "A_VENCER" : sp.card ?? "", clienteId: sp.clienteId ?? "", categoria: sp.categoria ?? "", centro: sp.centro ?? "",
         forma: sp.forma ?? "", banco: sp.banco ?? "", valorMin: sp.valorMin ?? "", valorMax: sp.valorMax ?? "",
         vencDe: sp.vencDe ?? "", vencAte: sp.vencAte ?? "", status: sp.status ?? "", conta: sp.conta ?? "", cancelados: sp.cancelados ?? "",
         aviso: sp.aviso ?? "",

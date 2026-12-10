@@ -182,10 +182,29 @@ export const quitaConta = (c: ContaSaldo, valor: number) => cent(valor) >= cent(
  */
 export const rotuloNoConjunto = (n?: number | null, total?: number | null) => (n ? (total ? `${n}/${total}` : `${n}`) : null);
 
+/**
+ * O número da conta no conjunto, venha de onde vier: a parcela ("2/3", de parcelaNumero/parcelaTotal) ou a ocorrência
+ * da repetição ("5/12", de recorrenciaNumero e do número de ocorrências da regra; docs/contas-receber/proposta.md, 1.3).
+ */
+export interface NoConjunto {
+  parcelaNumero?: number | null; parcelaTotal?: number | null;
+  recorrenciaNumero?: number | null; recorrenciaTotal?: number | null;
+}
+export const numeroNoConjunto = (c: NoConjunto) =>
+  rotuloNoConjunto(c.parcelaNumero, c.parcelaTotal) ?? rotuloNoConjunto(c.recorrenciaNumero, c.recorrenciaTotal);
+
 /** "Parcela 2/3" */
 export const rotuloParcela = (c: { parcelaNumero?: number | null; parcelaTotal?: number | null }) => {
   const r = rotuloNoConjunto(c.parcelaNumero, c.parcelaTotal);
   return r ? `Parcela ${r}` : null;
+};
+
+/** "Parcela 2/3" ou, na ocorrência da repetição, "Cobrança 5/12": o que o cliente lê no boleto */
+export const rotuloNaCobranca = (c: NoConjunto) => {
+  const p = rotuloParcela(c);
+  if (p) return p;
+  const r = rotuloNoConjunto(c.recorrenciaNumero, c.recorrenciaTotal);
+  return r ? `Cobrança ${r}` : null;
 };
 
 /** A descrição gravada da parcela leva " — parcela 2/3" no fim (o e-mail e o WhatsApp mandam assim) */
@@ -193,20 +212,37 @@ const SUFIXO_PARCELA = /\s+—\s+parcela\s+\d+\/\d+$/;
 
 /**
  * O resumo do lançamento na lista, como no Conta Azul: "2/3 - Manutenção corretiva" — o número na frente,
- * para nunca sumir quando o texto é cortado, e sem repetir o sufixo da descrição gravada.
+ * para nunca sumir quando o texto é cortado, e sem repetir o sufixo da descrição gravada. A ocorrência da repetição
+ * também: "5/12 - Locação de 2 splits".
  */
-export function resumoDoLancamento(c: { descricao: string; parcelaNumero?: number | null; parcelaTotal?: number | null }): string {
-  const r = rotuloNoConjunto(c.parcelaNumero, c.parcelaTotal);
+export function resumoDoLancamento(c: { descricao: string } & NoConjunto): string {
+  const r = numeroNoConjunto(c);
   return r ? `${r} - ${c.descricao.replace(SUFIXO_PARCELA, "")}` : c.descricao;
 }
 
-/** A mensagem do boleto da parcela começa por "Parcela 2/3" (o que a pessoa escreveu vem depois) */
-export function mensagemBoletoDaConta(c: { parcelaNumero?: number | null; parcelaTotal?: number | null }, mensagem?: string | null): string | undefined {
-  const r = rotuloParcela(c);
+/**
+ * A descrição que vai ao cliente (e-mail e WhatsApp de cobrança). A parcela já tem o número na descrição gravada; a
+ * ocorrência da repetição grava a descrição como foi digitada, e o número vai no fim: "Locação de 2 splits — 5/12".
+ */
+export function descricaoParaCobranca(c: { descricao: string } & NoConjunto): string {
+  if (rotuloNoConjunto(c.parcelaNumero, c.parcelaTotal)) return c.descricao;
+  const r = rotuloNoConjunto(c.recorrenciaNumero, c.recorrenciaTotal);
+  return r ? `${c.descricao} — ${r}` : c.descricao;
+}
+
+/** A mensagem do boleto da parcela começa por "Parcela 2/3"; a da ocorrência, por "Cobrança 5/12" (o que a pessoa escreveu vem depois) */
+export function mensagemBoletoDaConta(c: NoConjunto, mensagem?: string | null): string | undefined {
+  const r = rotuloNaCobranca(c);
   const m = mensagem?.trim();
   if (!r) return m || undefined;
   return m ? `${r}. ${m}` : r;
 }
+
+/** Os campos do número no conjunto a partir da conta lida com `recorrencia: { select: { ocorrencias: true } }` */
+export const camposDoConjunto = (c: NoConjunto & { recorrencia?: { ocorrencias: number } | null }): NoConjunto => ({
+  parcelaNumero: c.parcelaNumero ?? null, parcelaTotal: c.parcelaTotal ?? null,
+  recorrenciaNumero: c.recorrenciaNumero ?? null, recorrenciaTotal: c.recorrencia?.ocorrencias ?? c.recorrenciaTotal ?? null,
+});
 
 /** Número e descrição da parcela a partir do lançamento: "CR-2026-0042/2" e "… — parcela 2/3" */
 export const numeroParcela = (numero: string, i: number) => `${numero}/${i}`;

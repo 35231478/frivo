@@ -21,8 +21,12 @@ import { chaveHojeBR } from "@/lib/fuso";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
 import {
-  AJUDA_ESCOPO, ESCOPOS, ROTULO_ESCOPO, corpoDaRecorrencia, formRecorrenciaDoVencimento, formRecorrenciaInicial, validarRegra,
+  motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioInicial, rateioNoTotal, temRateio, type BaseRateio, type LinhaRateio,
+} from "@/lib/financeiro/rateio";
+import {
+  AJUDA_ESCOPO, ESCOPOS, MAX_OCORRENCIAS, MSG_TERMINO_INVALIDO, ROTULO_ESCOPO, corpoDaRecorrencia, ocorrenciasValidas, formRecorrenciaDoVencimento, formRecorrenciaInicial, validarRegra,
   type EscopoEdicao,
 } from "@/lib/financeiro/conta-pagar-recorrencia";
 
@@ -49,8 +53,17 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
   const [tecnicoId, setTecnicoId] = useState("");
   // Editando uma conta que veio de uma regra: a pessoa escolhe o ALCANCE do ajuste
   const daRecorrencia = isEditing && !!initialData?.recorrenciaId;
+  // Rateio (P3): a conta com rateio abre com as linhas; ligar leva a categoria e o centro para a 1ª linha, desligar traz
+  // de volta os da maior linha. Na conta de uma repetição o rateio fica de fora (a regra guarda uma categoria só, P4)
+  const rateioAntes: LinhaRateio[] = initialData?.rateio ?? [];
+  const aceitaRateio = isEditing && !daRecorrencia;
+  const [rateioLigado, setRateioLigado] = useState(() => temRateio(rateioAntes));
+  const [rateioBase, setRateioBase] = useState<BaseRateio>(() => ({ linhas: rateioAntes, total: Number(initialData?.valorTotal ?? 0) }));
   const jaPagaEmParte = Number(initialData?.valorPago ?? 0) > 0;
   const [escopo, setEscopo] = useState<EscopoEdicao>("ESTA");
+  // Regra antiga sem fim: o "esta e as próximas" pede o término (P4, sempre com fim), contando esta conta
+  const pedeTermino = daRecorrencia && !!initialData?.recorrenciaSemFim && escopo === "ESTA_E_PROXIMAS";
+  const [ocorrenciasFim, setOcorrenciasFim] = useState("12");
 
   const [form, setForm] = useState({
     fornecedorId: initialData?.fornecedorId ?? "",
@@ -75,6 +88,22 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
   // Projetos O-3: a obra da conta (o custo real da obra). A conta da nota, do reembolso e do colaborador não leva obra
   const { pode } = usePermissoes();
   const temProjetos = useModulos().tem("projetos");
+  const valorNum = Number(form.valorTotal) || 0;
+  const linhasRateio = rateioNoTotal(rateioBase, valorNum);
+  const ligarRateio = (ligar: boolean) => {
+    if (ligar) {
+      setRateioBase({ linhas: rateioInicial(valorNum, form.categoriaId || null, form.centroCustoId || null), total: valorNum });
+    } else {
+      const p = principalDoRateio(linhasRateio.filter((l) => l.categoriaId));
+      setForm((x) => ({ ...x, categoriaId: p.categoriaId ?? x.categoriaId, centroCustoId: p.centroCustoId ?? x.centroCustoId }));
+    }
+    setRateioLigado(ligar);
+  };
+  const desligarCom = (l: LinhaRateio) => {
+    const p = principalDoRateio([l]);
+    setForm((x) => ({ ...x, categoriaId: p.categoriaId ?? "", centroCustoId: p.centroCustoId ?? "" }));
+    setRateioLigado(false);
+  };
   const aceitaObra = temProjetos && pode("projetos", "visualizar") && !initialData?.notaCompraId && !initialData?.reembolsoTipo && !initialData?.tecnicoId;
   const [obras, setObras] = useState<{ id: string; rotulo: string }[]>([]);
   const [erroObra, setErroObra] = useState<string | null>(null);
@@ -112,7 +141,7 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
   async function salvarRecorrencia() {
     const valor = Number(form.valorTotal);
     const corpo = { ...corpoDaRecorrencia(rec), descricao: form.descricao.trim(), valor };
-    const problema = validarRegra(corpo);
+    const problema = validarRegra(corpo, { comFim: true });
     if (problema) { setErro(problema); return; }
     if (favorecido === "COLABORADOR" ? !tecnicoId : !form.fornecedorId) {
       setErro(favorecido === "COLABORADOR" ? "Escolha o colaborador." : "Escolha o fornecedor.");
@@ -148,7 +177,10 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
     // Fornecedor opcional, como na Nova despesa (P1, pergunta 4): tarifa de banco, imposto
     if (!form.descricao.trim()) { setErro("Descrição é obrigatória."); return; }
     if (!form.valorTotal || Number(form.valorTotal) <= 0) { setErro("Informe um valor válido."); return; }
+    if (pedeTermino && !jaPagaEmParte && !ocorrenciasValidas(Number(ocorrenciasFim))) { setErro(MSG_TERMINO_INVALIDO); return; }
     if (form.boleto.replace(/\D/g, "")) { const b = lerBoleto(form.boleto); if (!b.ok) { setErro(`Boleto: ${b.erro}`); return; } }
+    const comRateio = aceitaRateio && rateioLigado;
+    if (comRateio) { const m = motivoRateioInvalido(valorNum, linhasRateio); if (m) { setErro(`Rateio: ${m}`); return; } }
     setSalvando(true);
     try {
       const url = isEditing ? `/api/contas-pagar/${initialData.id}` : "/api/contas-pagar";
@@ -171,8 +203,11 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
           dataCompetencia: form.dataCompetencia || null,
           codigoReferencia: form.codigoReferencia.trim() || null,
           ...(aceitaObra ? { projetoId: form.projetoId || null } : { projetoId: undefined }),
+          // Rateio: ligado manda as linhas; desligado numa conta que tinha tira (null); sem rateio, nada
+          ...(comRateio ? { rateio: normalizarRateio(linhasRateio, valorNum) } : temRateio(rateioAntes) && isEditing ? { rateio: null } : {}),
           // Conta de despesa recorrente: o alcance do ajuste (a paga em parte muda só ela)
           ...(daRecorrencia && !jaPagaEmParte && { escopo }),
+          ...(pedeTermino && !jaPagaEmParte && { ocorrencias: Number(ocorrenciasFim) }),
         }),
       });
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErroObra(e.campos?.projetoId ?? null); setErro(e.erro ?? "Não foi possível salvar a conta."); return; }
@@ -216,6 +251,14 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
                     </span>
                   </label>
                 ))}
+                {pedeTermino && (
+                  <label className="flex flex-wrap items-center gap-2 text-sm text-ink pt-1" data-pede-termino>
+                    Termina após
+                    <Input type="number" min={1} max={MAX_OCORRENCIAS} className="w-24 text-right tabular-nums" value={ocorrenciasFim}
+                      onChange={(e) => setOcorrenciasFim(e.target.value)} data-ocorrencias-fim aria-label="Quantas ocorrências, contando esta" />
+                    ocorrências, contando esta
+                  </label>
+                )}
               </>
             )}
           </div>
@@ -255,15 +298,25 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
           )}
           <FormGrid>
             <FormField label="Descrição" required><Input value={form.descricao} onChange={(e) => upd("descricao", e.target.value)} placeholder="Ex: Compra de peças" /></FormField>
-            <FormField label="Categoria">
+            {!(aceitaRateio && rateioLigado) && <FormField label="Categoria">
               {/* Só ativas para nova escolha; a categoria atual segue visível mesmo inativa */}
               <SeletorCategoria tipo="DESPESA" valor={form.categoriaId} vazio="Sem categoria" onChange={(v) => upd("categoriaId", v)} />
-            </FormField>
+            </FormField>}
           </FormGrid>
+          {aceitaRateio && (
+            <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer" data-habilitar-rateio>
+              <input type="checkbox" checked={rateioLigado} onChange={(e) => ligarRateio(e.target.checked)} />
+              Habilitar rateio
+            </label>
+          )}
+          {aceitaRateio && rateioLigado && (
+            <BlocoRateio tipoCategoria="DESPESA" total={valorNum} linhas={linhasRateio}
+              onChange={(ls) => setRateioBase({ linhas: ls, total: valorNum })} onDesligar={desligarCom} />
+          )}
           <FormGrid>
-            <FormField label="Centro de custo">
+            {!(aceitaRateio && rateioLigado) && <FormField label="Centro de custo">
               <SeletorCadastro entidade="centros-custo" valor={form.centroCustoId} vazio="Sem centro de custo" editavel onChange={(v) => upd("centroCustoId", v)} />
-            </FormField>
+            </FormField>}
             {aceitaObra && !recorrente && (
               <FormField label="Obra" name="projetoId" error={erroObra ?? undefined}>
                 <Select value={form.projetoId} onChange={(e) => { upd("projetoId", e.target.value); setErroObra(null); }} data-campo-obra-conta>

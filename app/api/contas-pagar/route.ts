@@ -10,6 +10,25 @@ import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, fo
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 import { ehParcelado, motivoNaoParcelarDespesa, parcelasDaDespesa } from "@/lib/financeiro/nova-despesa";
+import { principalDoRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import { ErroRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
+import { conferirRateioDespesa, gravarRateioPagar, rateioDasParcelas } from "@/lib/financeiro/rateio-pagar-server";
+import { motivoRepeticao, regraDaEntrada, repeticaoSchema } from "@/lib/financeiro/recorrencia-receber-server";
+import { criarRepeticaoPagar } from "@/lib/financeiro/conta-pagar-recorrencia-server";
+
+/**
+ * O corpo + o rateio (P3): a conta dividida entre categorias (e cada linha entre centros). Com ele, a categoria e o
+ * centro da conta são os da maior linha; categoriaId e centroCustoId do corpo não valem.
+ */
+const schema = contaPagarSchema.extend({
+  rateio: rateioSchema.optional().nullable(),
+  /**
+   * Repetir lançamento (P4): a regra do módulo comum, sempre com fim (de 2 a 120 ocorrências), a mesma do contas a
+   * receber. Não se combina com as parcelas nem com o boleto. Cada ocorrência é uma conta independente, com o valor
+   * do lançamento (o de cada ocorrência) e a competência dela.
+   */
+  repeticao: repeticaoSchema.optional().nullable(),
+});
 
 export async function GET() {
   const guard = await exigirPermissao("financeiro", "visualizar");
@@ -35,12 +54,18 @@ export async function POST(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user.empresaId;
 
-  const parsed = contaPagarSchema.safeParse(await req.json());
+  const parsed = schema.safeParse(await req.json());
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
 
   // Fornecedor opcional, como no Conta Azul (pergunta 4): tarifa de banco, imposto
   const parcelado = ehParcelado(d.parcelas);
+  if (d.repeticao && parcelado) return erroNoCampo("repeticao", "Repetir lançamento e parcelamento não se combinam: escolha um dos dois.");
+  const regra = d.repeticao ? regraDaEntrada(d.repeticao, d.dataCompetencia) : null;
+  if (regra) {
+    const motivo = motivoRepeticao(regra, d.descricao, d.valorTotal);
+    if (motivo) return erroNoCampo("repeticao", motivo);
+  }
   if (parcelado) {
     const motivo = motivoNaoParcelarDespesa(d.valorTotal, d.parcelas!, d.boleto);
     if (motivo) return NextResponse.json({ erro: motivo }, { status: 400 });
@@ -56,16 +81,52 @@ export async function POST(req: NextRequest) {
   // Conta de pagamento: sem o campo no corpo, a conta padrão da empresa; "" ou null = nenhuma.
   // Lida antes do Promise.all: um await no meio dele deixaria a recusa do fornecedor sem quem a trate.
   const contaPedida = d.contaBancariaId === undefined ? await contaPadraoDaEmpresa(empresaId) : d.contaBancariaId;
+  let rateio: RateioConferido | null = null;
+  /** O rateio de cada conta que nasce (uma só, ou uma por parcela) */
+  let rateios: LinhaRateio[][] = [];
   try {
+    if (d.rateio) {
+      rateio = await conferirRateioDespesa(empresaId, d.valorTotal, d.rateio);
+      const r = parcelado ? rateioDasParcelas(rateio.linhas, d.parcelas!.map((p) => p.valor)) : { porParcela: [rateio.linhas] };
+      if ("erro" in r) return erroNoCampo("rateio", r.erro);
+      rateios = r.porParcela;
+    }
     [categoria, fornecedor, centro, contaPagamento] = await Promise.all([
-      categoriaParaGravar(d.categoriaId, empresaId, null, "DESPESA"), fornecedorParaGravar(d.fornecedorId, empresaId), centroCustoParaGravar(d.centroCustoId, empresaId),
+      rateio ? { categoriaId: rateio.categoriaId, nome: rateio.categoria } : categoriaParaGravar(d.categoriaId, empresaId, null, "DESPESA"),
+      fornecedorParaGravar(d.fornecedorId, empresaId),
+      rateio ? { centroCustoId: rateio.centroCustoId } : centroCustoParaGravar(d.centroCustoId, empresaId),
       contaBancariaParaGravar(contaPedida, empresaId),
     ]);
-  } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  } catch (e) {
+    if (e instanceof ErroRateio) return erroNoCampo("rateio", e.message);
+    const r = respostaRefEmpresa(e); if (r) return r; throw e;
+  }
   // Projetos O-3: a obra da conta (o custo real da obra)
   let obra: { projetoId?: string | null } = {};
   try { obra = await obraParaGravar(d.projetoId, empresaId); }
   catch (e) { if (e instanceof ErroObraDaConta) return erroNoCampo("projetoId", e.message, e.status); throw e; }
+
+  const quem = { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" };
+  if (regra) {
+    // Repetir: a regra e TODAS as ocorrências de uma vez, na mesma transação (ou tudo, ou nada)
+    const r = await prisma.$transaction((tx) => criarRepeticaoPagar(tx, {
+      empresaId, usuarioId: guard.session.user.id ?? null, regra, rateio: rateio?.linhas ?? null,
+      dados: {
+        descricao: d.descricao, valor: d.valorTotal,
+        fornecedorId: fornecedor.fornecedorId ?? null, fornecedorNome: fornecedor.nome ?? "", fornecedorCnpj: fornecedor.documento ?? null,
+        categoriaId: categoria.categoriaId ?? null, centroCustoId: centro.centroCustoId ?? null,
+        contaBancariaId: contaPagamento.contaBancariaId ?? null, formaPagamento: d.formaPagamento || null,
+        codigoReferencia: d.codigoReferencia || null, observacao: d.observacao || null, projetoId: obra.projetoId ?? null,
+      },
+    }), { timeout: 60_000, maxWait: 10_000 });
+    if (obra.projetoId) {
+      for (const c of r.contas) await registrarContaNaObra(empresaId, quem, null, obra.projetoId, { numero: c.numero, descricao: d.descricao, valorTotal: d.valorTotal });
+    }
+    return NextResponse.json({
+      recorrenciaId: r.recorrencia.id, ocorrencias: r.contas.length,
+      contas: r.contas.map((c) => ({ id: c.id, numero: c.numero, recorrenciaNumero: c.recorrenciaNumero })),
+    }, { status: 201 });
+  }
 
   const numero = await proximoNumeroContaPagar(empresaId);
   const dados = {
@@ -93,9 +154,13 @@ export async function POST(req: NextRequest) {
       dataCompetencia: d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
       codigoReferencia: d.codigoReferencia || null,
   };
-  const quem = { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" };
   if (!parcelado) {
-    const conta = await prisma.contaPagar.create({ data: { ...dados, ...boleto.dados } });
+    // Com rateio: a conta e as linhas na MESMA transação
+    const conta = await prisma.$transaction(async (tx) => {
+      const c = await tx.contaPagar.create({ data: { ...dados, ...boleto.dados } });
+      if (rateios[0]) await gravarRateioPagar(tx, { empresaId, contaId: c.id, linhas: rateios[0] });
+      return c;
+    });
     if (conta.projetoId) await registrarContaNaObra(empresaId, quem, null, conta.projetoId, conta);
     return NextResponse.json(conta, { status: 201 });
   }
@@ -103,11 +168,18 @@ export async function POST(req: NextRequest) {
   // para a 1ª (lib/financeiro/nova-despesa.ts)
   const contas = await prisma.$transaction(async (tx) => {
     const criadas: Awaited<ReturnType<typeof tx.contaPagar.create>>[] = [];
-    for (const p of parcelasDaDespesa(numero, d.parcelas!)) {
+    for (const [i, p] of parcelasDaDespesa(numero, d.parcelas!).entries()) {
       const lancamentoId: string | undefined = criadas[0]?.id;
+      // Com rateio, cada parcela leva o dela (na proporção do valor) e a categoria e o centro da maior linha dela
+      const linhas = rateios[i];
+      const principal = linhas ? principalDoRateio(linhas) : null;
       const c = await tx.contaPagar.create({
-        data: { ...dados, ...p, valorPago: 0, saldoRestante: p.valorTotal, ...(lancamentoId && { lancamentoId }) },
+        data: {
+          ...dados, ...p, valorPago: 0, saldoRestante: p.valorTotal, ...(lancamentoId && { lancamentoId }),
+          ...(principal && { categoriaId: principal.categoriaId, centroCustoId: principal.centroCustoId }),
+        },
       });
+      if (linhas) await gravarRateioPagar(tx, { empresaId, contaId: c.id, linhas });
       // A 1ª parcela é o lançamento: aponta para ela mesma
       criadas.push(lancamentoId ? c : await tx.contaPagar.update({ where: { id: c.id }, data: { lancamentoId: c.id } }));
     }

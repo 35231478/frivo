@@ -32,7 +32,6 @@ const respostas: Record<string, { status: number; corpo: unknown }> = {
   "GET /api/cadastros/fornecedores": { status: 200, corpo: [{ id: "f1", nome: "Distribuidora Exemplo", ativo: true }] },
   "GET /api/cadastros/categorias-financeiras": { status: 200, corpo: [{ id: "cat1", nome: "Tarifas Bancárias", cor: "#0E7490", ativo: true }] },
   "POST /api/contas-pagar": { status: 201, corpo: { ok: true } },
-  "POST /api/contas-pagar/recorrencias": { status: 201, corpo: { contasGeradas: 12 } },
   "GET /api/pedidos-compra": { status: 200, corpo: [{ id: "pc1", numero: "PC-0007" }] },
   "GET /api/tecnicos": { status: 200, corpo: [{ id: "t1", nome: "Rafael Lima" }] },
   "GET /api/projetos": { status: 200, corpo: [] },
@@ -129,30 +128,41 @@ describe("Nova despesa: pedido de compra", () => {
   });
 });
 
-describe("Nova despesa: Repetir lançamento", () => {
-  it("a chave fica acima do título; ligada, saem parcelamento e vencimento e Salvar grava a regra com o colaborador", async () => {
+describe("Nova despesa: Repetir lançamento (P4, o bloco comum)", () => {
+  it("a chave fica logo acima de Condição de pagamento; ligada, sai o parcelamento e a linha digitável, e Salvar manda a repetição", async () => {
     await despesa();
-    const condicao = $('[data-bloco="condicao"]')!;
-    const chave = condicao.querySelector("[data-repetir-lancamento]")!;
-    expect(txt(chave)).toBe("Repetir lançamento?");
-    expect(chave.nextElementSibling!.textContent).toBe("Condição de pagamento");
-    expect($("[data-parcelamento]")).not.toBeNull();
+    const chave = $("[data-chave-repetir]")!;
+    expect(txt(chave)).toContain("Repetir lançamento?");
+    expect(chave.nextElementSibling?.getAttribute("data-bloco")).toBe("condicao");
+    await escolher(selectComOpcao("BOLETO"), "BOLETO");
+    expect($('[data-encaixe="forma"]')).not.toBeNull();
 
-    await clicar(chave.querySelector("input"));
+    await clicar($('[data-chave-repetir] [role="switch"]'));
     expect($("[data-parcelamento]")).toBeNull();
-    expect($('[data-campo-nome="dataVencimento"]')).toBeNull();
-    expect($("[data-campos-repeticao]")).not.toBeNull();
-    // Sem fornecedor nem colaborador, a tela diz o que falta e nada vai ao servidor
+    // A linha digitável é de uma conta só: repetindo, ela sai
+    expect($('[data-encaixe="forma"]')).toBeNull();
+    // Sempre com fim: abre em mensal, 12 vezes
+    expect(($("[data-config-repeticao]") as HTMLSelectElement).value).toBe("MES:1:12");
     await preencherBasico("1200");
     await clicar($("[data-salvar]"));
-    expect(posts()).toHaveLength(0);
-    expect(txt(document.body)).toContain("Escolha o fornecedor ou o colaborador.");
-
-    await escolher($("[data-colaborador]") as HTMLSelectElement, "t1");
-    await clicar($("[data-salvar]"));
-    expect(posts().map((c) => c.url)).toEqual(["/api/contas-pagar/recorrencias"]);
-    expect(posts()[0].corpo).toMatchObject({ descricao: "Reforma do galpão", valor: 1200, tecnicoId: "t1", fornecedorId: null, categoriaId: "cat1", contaBancariaId: "cb1" });
+    expect(posts().map((c) => c.url)).toEqual(["/api/contas-pagar"]);
+    const corpo = posts()[0].corpo;
+    expect(corpo.repeticao).toMatchObject({ unidade: "MES", passo: 1, ocorrencias: 12 });
+    expect(corpo).not.toHaveProperty("parcelas");
+    expect(corpo).toMatchObject({ descricao: "Reforma do galpão", valorTotal: 1200, categoriaId: "cat1", contaBancariaId: "cb1", boleto: null });
     expect(avisos.toast).toHaveBeenCalledWith("12 despesas criadas.");
     expect(nav.push).toHaveBeenCalledWith("/financeiro/contas-pagar");
+  });
+});
+
+describe("Nova despesa: rateio (P3)", () => {
+  it("a chave Habilitar rateio aparece; ligada, o bloco entra com a categoria escolhida na 1ª linha", async () => {
+    await despesa();
+    await preencherBasico();
+    const chave = $("[data-habilitar-rateio] input") as HTMLInputElement;
+    expect(chave).not.toBeNull();
+    await clicar(chave);
+    expect($("[data-rateio]")).not.toBeNull();
+    expect(document.querySelectorAll("[data-linha-rateio]").length).toBeGreaterThanOrEqual(1);
   });
 });

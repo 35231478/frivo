@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
@@ -7,6 +7,8 @@ import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
 import { ErroConta, parcelarConta, planoSchema } from "@/lib/financeiro/parcelas-server";
+import { ErroRateio, conferirRateio, gravarRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
+import { criarRepeticao, motivoRepeticao, regraDaEntrada, repeticaoSchema } from "@/lib/financeiro/recorrencia-receber-server";
 
 const schema = z.object({
   clienteId: z.string().min(1, "Cliente é obrigatório"),
@@ -26,6 +28,16 @@ const schema = z.object({
   contaBancariaId: z.string().optional().nullable(),
   /** Já nasce parcelada (2+ parcelas: vencimento + valor; a soma tem que ser o valor) */
   parcelas: planoSchema.optional().nullable(),
+  /**
+   * Rateio (PR 3): a conta dividida entre categorias (e cada linha entre centros). Com ele, a categoria e o centro
+   * da conta são os da maior linha; categoriaId e centroCustoId do corpo não valem.
+   */
+  rateio: rateioSchema.optional().nullable(),
+  /**
+   * Repetir lançamento (PR 4): a regra, sempre com fim (de 2 a 120 ocorrências). Não se combina com as parcelas. Cada
+   * ocorrência é uma conta independente, com o valor do lançamento (o de cada ocorrência) e a competência dela.
+   */
+  repeticao: repeticaoSchema.optional().nullable(),
 });
 
 export async function POST(req: NextRequest) {
@@ -36,6 +48,12 @@ export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
+  if (d.repeticao && (d.parcelas?.length ?? 0) > 1) return erroNoCampo("repeticao", "Repetir lançamento e parcelamento não se combinam: escolha um dos dois.");
+  const regra = d.repeticao ? regraDaEntrada(d.repeticao, d.dataCompetencia) : null;
+  if (regra) {
+    const motivo = motivoRepeticao(regra, d.descricao, d.valor);
+    if (motivo) return erroNoCampo("repeticao", motivo);
+  }
 
   const cliente = await prisma.cliente.findFirst({ where: { id: d.clienteId, empresaId }, select: { cpfCnpj: true } });
   if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
@@ -43,11 +61,38 @@ export async function POST(req: NextRequest) {
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>;
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
   let contaBancaria: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
+  let rateio: RateioConferido | null = null;
   try {
-    categoria = await categoriaParaGravar(d.categoriaId, empresaId, null, "RECEITA");
-    centro = await centroCustoParaGravar(d.centroCustoId, empresaId);
+    if (d.rateio) {
+      rateio = await conferirRateio(empresaId, d.valor, d.rateio);
+      categoria = { categoriaId: rateio.categoriaId, nome: rateio.categoria };
+      centro = { centroCustoId: rateio.centroCustoId };
+    } else {
+      categoria = await categoriaParaGravar(d.categoriaId, empresaId, null, "RECEITA");
+      centro = await centroCustoParaGravar(d.centroCustoId, empresaId);
+    }
     contaBancaria = await contaBancariaParaGravar(d.contaBancariaId, empresaId);
-  } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  } catch (e) {
+    if (e instanceof ErroRateio) return erroNoCampo("rateio", e.message);
+    const r = respostaRefEmpresa(e); if (r) return r; throw e;
+  }
+
+  if (regra) {
+    // Repetir: a regra e TODAS as ocorrências de uma vez, na mesma transação (ou tudo, ou nada)
+    const r = await prisma.$transaction((tx) => criarRepeticao(tx, {
+      empresaId, usuarioId: guard.session.user.id, regra, rateio: rateio?.linhas ?? null,
+      dados: {
+        clienteId: d.clienteId, clienteCnpj: cliente.cpfCnpj, descricao: d.descricao, valor: d.valor,
+        categoriaId: categoria.categoriaId ?? null, categoria: categoria.nome ?? null, centroCustoId: centro.centroCustoId ?? null,
+        contaBancariaId: contaBancaria.contaBancariaId ?? null, banco: contaBancaria.banco ?? (d.banco || null),
+        formaPagamento: d.formaPagamento || null, codigoReferencia: d.codigoReferencia || null, observacao: d.observacao || null, nsu: d.nsu || null,
+      },
+    }), { timeout: 60_000 });
+    return NextResponse.json({
+      recorrenciaId: r.recorrencia.id, ocorrencias: r.contas.length,
+      contas: r.contas.map((c) => ({ id: c.id, numero: c.numero, recorrenciaNumero: c.recorrenciaNumero })),
+    }, { status: 201 });
+  }
 
   const parcelado = (d.parcelas?.length ?? 0) > 1;
   const numero = await proximoNumeroContaReceber(empresaId);
@@ -72,15 +117,27 @@ export async function POST(req: NextRequest) {
       codigoReferencia: d.codigoReferencia || null,
       nsu: d.nsu || null,
   };
-  if (!parcelado) {
+  if (!parcelado && !rateio) {
     const conta = await prisma.contaReceber.create({ data: dados });
     await registrarEventoCR({ empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: "Lançamento manual", usuarioId: guard.session.user.id });
     return NextResponse.json(conta, { status: 201 });
   }
-  // Nasce parcelada: a conta (o lançamento) e as parcelas na MESMA transação — ou tudo, ou nada
+  if (!parcelado) {
+    // Com rateio: a conta e as linhas na MESMA transação
+    const conta = await prisma.$transaction(async (tx) => {
+      const c = await tx.contaReceber.create({ data: dados });
+      await gravarRateio(tx, { empresaId, contaId: c.id, linhas: rateio!.linhas });
+      await registrarEventoCR({ empresaId, contaReceberId: c.id, tipo: "CRIADA", detalhe: "Lançamento manual", usuarioId: guard.session.user.id }, tx);
+      return c;
+    });
+    return NextResponse.json(conta, { status: 201 });
+  }
+  // Nasce parcelada: a conta (o lançamento) e as parcelas na MESMA transação — ou tudo, ou nada. Com rateio, ele é
+  // gravado no lançamento antes de parcelar, e cada parcela recebe o dela (parcelarConta)
   try {
     const r = await prisma.$transaction(async (tx) => {
       const conta = await tx.contaReceber.create({ data: dados });
+      if (rateio) await gravarRateio(tx, { empresaId, contaId: conta.id, linhas: rateio.linhas });
       await registrarEventoCR({ empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: "Lançamento manual", usuarioId: guard.session.user.id }, tx);
       const parcelas = await parcelarConta(tx, { empresaId, contaId: conta.id, parcelas: d.parcelas!, usuarioId: guard.session.user.id });
       return { ...conta, parcelas: parcelas.map((x) => ({ id: x.id, numero: x.numero })) };

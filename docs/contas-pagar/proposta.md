@@ -360,10 +360,10 @@ entregou, logo depois dele.
 |---|---|---|---|
 | P0 | Conta de pagamento: campo na conta, no pagamento e no "Dar como pago"; padrão; contas automáticas | — (pode ir já) | Sim |
 | P0b | Conta obrigatória ao informar pagamento, na linha e no lote (pergunta 7), com o campo comum dos dois lados | P0 | Não |
-| P1 | Nova despesa no formulário comum: botão ▾, competência, código, parcelado com "N/M", duplicatas da nota com número, colaborador no seletor, boleto, rodapé, Editar. Feito, `p1-nova-despesa.md` (colaborador no seletor e o Editar comum vão com o P4) | Receber PR 1 | Sim |
-| P2 | Categorias de despesa nos seletores e filtros; categorias padrão das origens automáticas | Receber PR 2 | Comum |
-| P3 | Rateio | Receber PR 3 | Sim |
-| P4 | Repetição no módulo comum, com o término decidido (pergunta 1) | Receber PR 4 | Sim |
+| P1 | Nova despesa no formulário comum: botão ▾, competência, código, parcelado com "N/M", duplicatas da nota com número, colaborador no seletor, boleto, rodapé, Editar. Feito, `p1-nova-despesa.md` (colaborador no seletor e o Editar comum: P6) | Receber PR 1 | Sim |
+| P2 | Categorias de despesa nos seletores e filtros; categorias padrão das origens automáticas. Feito, `p2-categorias.md` (seletores e filtros vieram com o PR 2 do receber; este liga nota de compra, despesa de campo, veículo e comissão) | Receber PR 2 | Comum |
+| P3 | Rateio. Feito, `p3-rateio.md` (repetir com rateio: feito no P4) | Receber PR 3 | Sim |
+| P4 | Repetição no módulo comum, com o término decidido (pergunta 1). Feito, `p4-repeticao.md` (colaborador no seletor e o Editar comum vão com o P6) | Receber PR 4 | Sim |
 | P5 | Anexo | Receber PR 5 | Sim |
 | P6 | Lista: botões, Conta, coluna Pagamento, Resumo, Mais filtros, previsão | Receber PR 6 | Sim |
 | P7 | Lote: definir como em aberto, agendado, alterar valor, alterar conta, vencimento e/ou previsão | Receber PR 7 | Sim |

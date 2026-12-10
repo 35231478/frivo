@@ -14,6 +14,8 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { proximoNumeroContaPagar, recalcularContaPagar } from "@/lib/financeiro-server";
 import { contaAcompanhaDocumento, despesaDoDocumento, diasAvisoVeiculo } from "@/lib/veiculos/despesas";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
+import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 
 export async function diasAvisoVeiculoDaEmpresa(empresaId: string): Promise<number> {
   const c = await prisma.configuracao.findUnique({ where: { empresaId }, select: { veiculoAvisoDias: true } }).catch(() => null);
@@ -52,6 +54,8 @@ export async function sincronizarDespesasDoVeiculo(veiculoId: string, empresaId:
         where: { id: conta.id },
         data: { valorTotal: despesa.valor, saldoRestante: despesa.valor, dataVencimento: despesa.vencimento, descricao: despesa.descricao },
       });
+      // Rateio (P3): a conta que alguém rateou acompanha o valor novo, na proporção
+      await acompanharValorNoRateioPagar(prisma, { empresaId, contaId: conta.id, novoTotal: despesa.valor });
       await recalcularContaPagar(conta.id);
       r.atualizadas++;
       continue;
@@ -62,6 +66,8 @@ export async function sincronizarDespesasDoVeiculo(veiculoId: string, empresaId:
         empresaId, numero, fornecedor: despesa.fornecedor, descricao: despesa.descricao,
         valorTotal: despesa.valor, valorPago: 0, saldoRestante: despesa.valor, status: "PENDENTE", dataVencimento: despesa.vencimento,
         contaBancariaId: await contaPadraoDaEmpresa(empresaId),
+        // P2 do contas a pagar: a categoria padrão "Despesa de veículo" (sem configuração, sem categoria, como antes)
+        categoriaId: await categoriaPadraoId(prisma, empresaId, "VEICULO"),
       },
       select: { id: true },
     });

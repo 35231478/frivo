@@ -6,6 +6,7 @@ import { valorACobrarDaMedicao } from "@/lib/financeiro-server";
 import { baseRetencoes, calcularRetencoes, camposDaMedicao, motivoRetencaoInvalida, RETENCOES, type Retencoes } from "@/lib/financeiro/retencoes";
 import { formatarMoeda } from "@/lib/utils";
 import { reajustarParcelas } from "@/lib/financeiro/parcelas-server";
+import { redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
 
 type Params = { params: Promise<{ id: string }> };
 class ConflitoConta extends Error {}
@@ -82,6 +83,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
           data: { valor: valorNovo },
         });
         if (count !== 1) throw new ConflitoConta();
+        // Rateio (PR 3): o valor novo leva o rateio da conta junto, na proporção
+        const motivo = await redistribuirRateioDaConta(tx, { empresaId, contaId: conta.id, novoTotal: valorNovo });
+        if (motivo) throw new ConflitoConta(motivo);
         await tx.contaReceberEvento.create({
           data: {
             empresaId, contaReceberId: conta.id, tipo: "RETENCOES", usuarioId: session.user!.id,
