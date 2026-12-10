@@ -15,6 +15,8 @@ import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { GraficoFluxoDiario } from "@/components/financeiro/grafico-fluxo-diario";
 import { MenuNovoLancamento } from "@/components/financeiro/menu-novo-lancamento";
 import { TransferenciaGaveta, type ContaTransferencia } from "@/components/financeiro/transferencia-gaveta";
+import { AlternarVisaoFluxo } from "@/components/financeiro/alternar-visao-fluxo";
+import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 
 export interface FluxoDiarioViewProps {
   /** "AAAA-MM" */
@@ -96,6 +98,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
       </div>
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-fluxo>
+        <AlternarVisaoFluxo visao="diario" hrefDiario={hrefFluxoDiario(p.mes, p.contasParam || null)} hrefMensal={hrefFluxoMensal(Number(p.mes.slice(0, 4)), p.contasParam || null)} />
         <BarraPeriodo rotulo="Mês" periodo={p.periodo} navegar={navegar} somenteMes />
         <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />
       </div>

@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDownCircle, ArrowUpCircle, Download, Pencil, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Wallet, X } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, BarChart3, ChevronDown, Download, Pencil, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Wallet, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
@@ -22,6 +22,7 @@ import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { ResumoLancamento } from "@/components/financeiro/resumo-lancamento";
 import { MenuNovoLancamento } from "@/components/financeiro/menu-novo-lancamento";
 import { ExtratoLote } from "@/components/financeiro/extrato-lote";
+import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -190,6 +191,10 @@ function ExtratoTela(p: ExtratoViewProps) {
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
+          <MenuAcoes rotulo="Relatórios" largura="w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
+            gatilho={<><BarChart3 className="w-4 h-4" /> Relatórios <ChevronDown className="w-4 h-4" /></>}>
+            {() => <ItemMenu id="fluxo-mensal" icone={BarChart3} href={hrefFluxoMensal(Number(p.hoje.slice(0, 4)))}>Fluxo de caixa mensal</ItemMenu>}
+          </MenuAcoes>
           <button type="button" onClick={exportar} className={botao} data-exportar-extrato><Download className="w-4 h-4" /> Exportar</button>
           <button type="button" onClick={imprimir} className={botao} data-imprimir-extrato><Printer className="w-4 h-4" /> Imprimir</button>
         </div>

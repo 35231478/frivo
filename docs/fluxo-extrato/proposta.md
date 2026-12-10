@@ -325,6 +325,28 @@ Fluxo de caixa mensal
 - "Filtrar relatório" aplica ano, conta e Previsto/Realizado juntos, como no Conta Azul.
 - Barra colorida à esquerda dos blocos: segue a resposta da pergunta 3 do pagar.
 
+**Como o F6 entrou (o mensal).**
+
+- **Endereço:** `/financeiro/fluxo-caixa?visao=mensal&ano=2026` (com `contas=` e `ver=previsto|realizado`). O par
+  Diário | Mensal fica nas duas telas e leva o filtro de conta. O extrato ganhou Relatórios ▾ › Fluxo de caixa
+  mensal.
+- **Realizado:** as linhas realizadas do extrato do ano, as mesmas do diário. O saldo realizado de cada mês é o
+  saldo das contas, e o de dezembro bate com o de hoje.
+- **Previsto:** as contas pelo vencimento e pelo valor, pagas ou não. Ficam fora a cancelada, a perda (como no F4),
+  a renegociada e o lançamento parcelado; as parcelas entram. A conta é a da receita ou da despesa. O saldo
+  previsto parte do mesmo saldo real de 31/12 do ano anterior e corre com o previsto.
+- **Categorias:** as de hoje numa lista só, em ordem alfabética, com "Sem categoria" no fim. Os grupos do plano
+  entram com o PR 2 do receber.
+- **Linhas:** Saldo do mês anterior, Total de recebimentos (abre as categorias), Saldo inicial, Total de pagamentos
+  (abre as categorias), Transferências de entrada, Transferências de saída e Saldo final do mês. O fim da tabela
+  não veio no print; as transferências e o saldo final estão ali para o saldo bater com o diário. Uma coluna
+  "Total 2026" soma o ano.
+- **Filtros:** ano, conta e Mostrar (Previsto e Realizado, Previsto, Realizado) mudam a tela na hora, como o resto
+  do Frivo. Sem o botão "Filtrar relatório": um jeito só.
+- **Gráfico:** barras de recebimentos e pagamentos (previsto vazado, realizado cheio) e as linhas do saldo previsto
+  (tracejada) e realizado, num eixo só.
+- **Exportar:** planilha com as categorias abertas e os mesmos números da tela.
+
 ### 4.3 Análise por categorias
 
 O relatório avançado do diário. O print do Conta Azul ainda não veio; entra num PR próprio quando vier.
