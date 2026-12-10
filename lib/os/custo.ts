@@ -1,5 +1,5 @@
 /**
- * Custo na OS — o custo dos materiais (último custo de compra copiado em os_materiais.custo_unit) segue a regra
+ * Custo na OS — o custo dos materiais (custo médio copiado em os_materiais.custo_unit) segue a regra
  * única do custo de compra (lib/estoque/custo-acesso): quem não pode ver NÃO recebe o campo (as rotas e a página
  * tiram a chave com `semCustoNosItensOs`), e o salvar NUNCA confia no custo vindo do navegador.
  */
@@ -12,7 +12,7 @@ export const semCustoNosItensOs = semCustoNosServicos;
  * O custo que o SERVIDOR grava para um material do item da OS. A tela manda o item inteiro (sem o id dos materiais),
  * então o casamento é pelo produto:
  *  - produto que já estava neste item: mantém o custo copiado quando entrou (não sobe sozinho com compra nova);
- *  - produto novo no item: o último custo de compra de agora;
+ *  - produto novo no item: o custo médio de agora;
  *  - material digitado à mão (sem produto): sem custo.
  */
 export function custoDoMaterialOs(

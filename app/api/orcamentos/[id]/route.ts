@@ -172,7 +172,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     : Number(existente.issAliquota);
   // "Orçamento E2": a regra de cobrança dos materiais é a congelada no orçamento (não a da configuração de hoje)
   const valores = montarValoresOrcamento(data, issAliquota, existente.cobrancaMateriais);
-  // O custo dos materiais é decidido aqui (o gravado ou o último custo de compra), nunca o que veio do navegador
+  // O custo dos materiais é decidido aqui (o gravado ou o custo médio), nunca o que veio do navegador
   await fixarCustosDosMateriais(empresaId, id, valores.servicos);
   // Preço que veio da tabela do cliente: travado; o que já estava gravado não pede de novo (lib/precos/trava-tabela)
   const trava = await verificarPrecoDeTabela({

@@ -41,6 +41,7 @@ import { PortalContatos } from "@/components/forms/portal-contatos";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
+import { ProximaManutencao } from "@/components/clientes/proxima-manutencao";
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import type { Acao } from "@/lib/permissoes";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
@@ -487,6 +488,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           <div className="p-4 sm:p-6 lg:p-8">
           {consulta && (
             <div className={cn("space-y-8", aba !== "geral" && "hidden")} data-ficha-cliente>
+              {/* Retorno programado: a próxima manutenção combinada (módulo ligado e permissão de ver) */}
+              {temModulo("retornos") && pode("retornos", "visualizar") && (
+                <ProximaManutencao clienteId={initialData!.id} podeGerenciar={pode("retornos", "gerenciar")} />
+              )}
               <FichaCliente cliente={initialData!} />
             </div>
           )}

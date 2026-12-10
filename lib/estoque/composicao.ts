@@ -10,7 +10,7 @@ import { comportamentoDoProduto, ehComportamento, type Comportamento } from "@/l
  *    solto pode ter um override pontual. Item de kit não tem override: para mudar, adicione o produto solto.
  *  - O kit é "vivo": a composição guarda só a referência; expandir (aqui) lê os itens ATUAIS do kit.
  *    A cópia editável acontece só no lançamento do orçamento/OS (E3.3).
- *  - Custo: referência informativa (último custo de compra × quantidade); nunca altera preço.
+ *  - Custo: referência informativa (custo médio × quantidade); nunca altera preço.
  */
 
 export interface ProdutoDaComposicao {

@@ -33,7 +33,7 @@ const lerNum = (t: string) => { const v = t.trim(); if (!v) return null; return 
 /**
  * Editor de kit de material (CadastroPadrao › kits-material): nome, descrição e os itens (produto + quantidade).
  * O comportamento de cada item vem da categoria do produto (E3.1) e o custo somado é só referência
- * (último custo de compra × quantidade). Grava pela rota genérica.
+ * (custo médio × quantidade). Grava pela rota genérica.
  */
 export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCadastroProps) {
   const [nome, setNome] = useState("");
@@ -153,7 +153,7 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
               <span className="text-sm text-ink-muted flex items-center gap-1" data-custo-kit={custo.total}>
                 Custo de referência: <strong className="tabular-nums text-ink">{custosCarregando && !custos.size ? "…" : formatarMoeda(custo.total)}</strong>
                 {custo.semCusto.length > 0 && <span className="text-[11px] text-atencao-texto">({custo.semCusto.length} sem custo de compra)</span>}
-                <Dica rotulo="Custo de referência" texto="Soma do último custo de compra × quantidade dos itens. Só referência: não altera preço nenhum." />
+                <Dica rotulo="Custo de referência" texto="Soma do custo médio × quantidade dos itens. Só referência: não altera preço nenhum." />
               </span>
             )}
           </div>

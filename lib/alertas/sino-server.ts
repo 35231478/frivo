@@ -10,6 +10,7 @@ import { contarMateriaisAConferir } from "@/lib/contratos/materiais-campo-server
 import { osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { contarCadastrosAConferir, SEM_CADASTROS_A_CONFERIR } from "@/lib/equipamento/alteracoes-campo-server";
 import { contarOcorrenciasDoSino, SEM_OCORRENCIAS_SINO } from "@/lib/ocorrencias/servidor";
+import { contarRetornosAConfirmar, SEM_RETORNOS_A_CONFIRMAR } from "@/lib/retornos/pendencia-server";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
@@ -171,6 +172,10 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     painel && e.cadastrosAConferir && empresaTemModulo(desligados, "equipamentos")
       ? contarCadastrosAConferir(empresaId).catch((err) => { console.error("[sino] cadastro a conferir", err); return SEM_CADASTROS_A_CONFERIR; })
       : SEM_CADASTROS_A_CONFERIR,
+    // Retorno programado: a manutenção combinada chegando (Confirmar manutenção); nunca derruba o painel
+    painel && e.retornos && empresaTemModulo(desligados, "retornos")
+      ? contarRetornosAConfirmar(empresaId, agora).catch((err) => { console.error("[sino] retorno a confirmar", err); return SEM_RETORNOS_A_CONFIRMAR; })
+      : SEM_RETORNOS_A_CONFIRMAR,
     // Licitações, PR C: cartão aberto com documento da empresa que vence antes da sessão (os dois módulos ligados)
     painel && e.licitacoesDocumentos && temLicitacoes && empresaTemModulo(desligados, "documentosEmpresa") ? contarDocumentosAntesDaSessao(empresaId, agora) : {},
   ] as const);
@@ -258,7 +263,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.licitacoes && temLicitacoes ? contarAvisosDatas(empresaId, agora) : Promise.resolve(SEM_DATAS),
   ]), contarWhatsapp(), contarSoNoPainel()]);
   const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas, datasLicitacao] = contagensDoSino;
-  const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia, certificadoBancoDias, documentosEmpresa, contratosVencendo, cadastrosAConferir, documentosAntesDaSessao] = soNoPainel;
+  const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia, certificadoBancoDias, documentosEmpresa, contratosVencendo, cadastrosAConferir, retornosAConfirmar, documentosAntesDaSessao] = soNoPainel;
   const [pedidosAguardando, pedidosAtrasados, pedidosConferir] = pedidos;
 
   const verOrdens = e.prazos, verCompras = e.comprasPendentes;
@@ -347,6 +352,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       ...documentosEmpresa,
       ...contratosVencendo,
       ...cadastrosAConferir,
+      ...retornosAConfirmar,
       ...documentosAntesDaSessao,
     },
   };
