@@ -4,7 +4,8 @@ Fase 1, só documento. O diagnóstico está em `diagnostico.md`, as perguntas em
 ser combinado com a sessão de Contas a receber em `componente-comum.md`.
 
 **Decidido.** O Edione respondeu as oito perguntas, todas como a sugestão (1 a 6 em 09/12; 7 e 8 em 10/12). Onde
-esta proposta cita "pergunta N", é o decidido.
+esta proposta cita "pergunta N", é o decidido. As perguntas novas se resolvem igual ao Conta Azul (Edione,
+10/12, 06:33), registradas em `perguntas.md`.
 
 **Regra desta fase (Edione, 09/12).** Contas a pagar segue o Conta Azul de perto: a mesma ordem, os mesmos
 campos, o mesmo caminho e as mesmas opções. O que muda é a casca: componentes, cores e identidade do Frivo, sem

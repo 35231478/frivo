@@ -8,6 +8,11 @@ escrita com a sugestão e agora diz que é o decidido.
 opções), com componentes, cores e identidade do Frivo, sem marca nem textos de ajuda deles. Melhorias próprias
 do Frivo só depois que o financeiro estiver 100% concluído.
 
+**Perguntas novas (10/12, 06:33):** "Posta todas as NOVAS perguntas sempre igual CÁ" (CÁ = Conta Azul). Toda pergunta nova se
+resolve igual ao Conta Azul, sem esperar resposta: entra aqui já com a resposta "Igual ao Conta Azul (regra de
+10/12)", com o print que mostra como é lá. Só volta ao Edione o que o Conta Azul não mostra ou o que bate de frente
+com uma regra do Frivo (dado real, multiempresa, SQL só aditivo).
+
 | # | Pergunta | Sugestão | Resposta | Onde entra |
 |---|---|---|---|---|
 | 1 | **Repetição sem data para terminar.** Na receita você decidiu: a repetição tem sempre fim e sempre mostra "N/M". O contas a pagar do Frivo hoje aceita "sem data para terminar" (aluguel, internet): abre 12 meses e o sistema vai abrindo os seguintes todo dia. Fica igual à receita (sempre com fim) ou mantém o "sem data para terminar" na despesa? | **Igual à receita, sempre com fim** (até 120 vezes, dez anos no mensal). Um jeito só nos dois lados, o "5/12" sempre completo e todas as contas nascem de uma vez. As repetições sem fim que já existem continuam rodando como estão; ao editar uma delas, a tela pede o término. Antes do PR, um script só de leitura mostra quantas existem em cada empresa. **Print de 10/12:** no Conta Azul a despesa também não tem "sem data para terminar" (só "N vezes" e, no Personalizar, "Após N ocorrências"): a sugestão fica mais forte | Sim (09/12) | Proposta 1.6, PR P4 |
