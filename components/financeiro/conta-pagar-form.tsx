@@ -145,7 +145,7 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
   async function salvar() {
     setErro("");
     if (!isEditing && recorrente) return salvarRecorrencia();
-    if (!form.fornecedorId && !textoAntigo) { setErro("Escolha o fornecedor."); return; }
+    // Fornecedor opcional, como na Nova despesa (P1, pergunta 4): tarifa de banco, imposto
     if (!form.descricao.trim()) { setErro("Descrição é obrigatória."); return; }
     if (!form.valorTotal || Number(form.valorTotal) <= 0) { setErro("Informe um valor válido."); return; }
     if (form.boleto.replace(/\D/g, "")) { const b = lerBoleto(form.boleto); if (!b.ok) { setErro(`Boleto: ${b.erro}`); return; } }
@@ -240,7 +240,7 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
               </Select>
             </FormField>
           ) : (
-          <FormField label="Fornecedor" required>
+          <FormField label="Fornecedor">
             {/* Só ativos para nova escolha; o fornecedor atual segue visível mesmo inativo (“(inativo)”) */}
             <SeletorCadastro entidade="fornecedores" valor={form.fornecedorId} vazio={textoAntigo ? "Escolha o fornecedor…" : "Selecione o fornecedor…"} editavel onChange={(v) => upd("fornecedorId", v)} />
             {/* FIN-38: o aviso curto; o nome que veio da conta antiga vai na (i) */}
