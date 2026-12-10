@@ -9,6 +9,7 @@ import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { hojeDiaCivil } from "@/lib/fuso";
 import { ContasPagarView, type ResumoPagar } from "@/components/financeiro/contas-pagar-view";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 
 export const metadata: Metadata = { title: "Contas a pagar" };
@@ -87,6 +88,9 @@ export default async function ContasPagarPage({
       })
     : [];
 
+  // O "5/12" da repetição (P4), como o das parcelas
+  const repeticao = await numerosDaRepeticao(empresaId, contas);
+
   const resumo = Object.fromEntries(CARDS_PERIODO_PAGAR.map((k, i) => {
     const a = aggCards[i] as { _sum?: Record<string, unknown>; _count: number };
     return [k, { v: Number(a._sum?.[CAMPO_CARD_PAGAR[k]] ?? 0), q: a._count }];
@@ -106,7 +110,9 @@ export default async function ContasPagarPage({
         recorrenciaId: c.recorrenciaId ?? null, refAno: c.refAno ?? null, refMes: c.refMes ?? null,
         valorEstimado: c.valorEstimado,
         contaBancariaId: c.contaBancariaId ?? null,
-        parcelaNumero: c.parcelaNumero ?? null, parcelaTotal: c.parcelaTotal ?? null,
+        // Parcela, duplicata ou ocorrência da repetição: o mesmo "N/M" no resumo
+        parcelaNumero: c.parcelaNumero ?? repeticao.get(c.id)?.numero ?? null,
+        parcelaTotal: c.parcelaNumero ? c.parcelaTotal ?? null : repeticao.get(c.id)?.total ?? null,
         rateio: c.rateios.length ? c.rateios.map((r) => ({
           categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome, categoriaCor: r.categoria.cor,
           centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: Number(x.valor), percentual: Number(x.percentual), nome: x.centroCusto.nome })),

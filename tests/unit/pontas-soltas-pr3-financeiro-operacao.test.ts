@@ -28,6 +28,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     contaPagar: { findFirst: vi.fn(async () => banco.conta) },
     categoriaFinanceira: { findMany: vi.fn(async () => []) },
+    contaPagarAnexo: { findMany: vi.fn(async () => []) },
     // P0 do pagar: a ficha busca a conta padrão (a conta de pagamento que vem marcada no pagamento)
     contaBancaria: { findFirst: vi.fn(async () => null) },
   },

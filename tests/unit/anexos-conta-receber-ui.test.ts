@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 /**
  * Anexos da receita na tela (Contas a receber, PR 5; docs/contas-receber/proposta.md, 1.2), num DOM de verdade:
- *  - Nova receita: Observações vira duas abas, "Observações" e "Anexo"; a despesa fica só com Observações;
+ *  - Nova receita: Observações vira duas abas, "Observações" e "Anexo"; a despesa também (P5 do contas a pagar), e os
+ *    arquivos dela vão para /api/contas-pagar/[id]/anexos;
  *  - escolher (ou arrastar) PDF e imagem, mais de um: a lista com nome, tamanho e [x]; tipo e tamanho fora da regra
  *    ficam no campo, com o nome do arquivo, e não entram (nada de toast);
  *  - os arquivos sobem DEPOIS que a conta é criada, um por pedido, na conta que o POST devolveu (no parcelado, o
@@ -29,7 +30,10 @@ let root: Root;
 let caixa: HTMLDivElement;
 type Chamada = { url: string; metodo: string; corpo: any; arquivos: string[] };
 const chamadas: Chamada[] = [];
-const CATEGORIAS = [{ id: "serv", nome: "Serviços avulsos", cor: "#0E7490", ativo: true, tipo: "RECEITA" }];
+const CATEGORIAS = [
+  { id: "serv", nome: "Serviços avulsos", cor: "#0E7490", ativo: true, tipo: "RECEITA" },
+  { id: "pecas", nome: "Peças", cor: "#B45309", ativo: true, tipo: "DESPESA" },
+];
 let respostas: Record<string, (c: Chamada) => { status: number; corpo: unknown }> = {};
 const PADRAO: typeof respostas = {
   "GET /api/cadastros/contas-bancarias": () => ({ status: 200, corpo: [{ id: "cb1", nome: "Conta principal", ativo: true }] }),
@@ -38,6 +42,7 @@ const PADRAO: typeof respostas = {
   "GET /api/clientes": () => ({ status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Luzia" }] }),
   "POST /api/contas-receber": () => ({ status: 201, corpo: { id: "cr9", numero: "CR-2026-0099" } }),
   "POST /api/contas-pagar": () => ({ status: 201, corpo: { id: "cp1" } }),
+  "POST /api/contas-pagar/cp1/anexos": (c) => ({ status: 201, corpo: c.arquivos.map((n) => ({ id: `a-${n}`, nome: n, tipo: "application/pdf", tamanho: 1000, criadoEm: "2026-12-10T15:00:00.000Z", contaId: "cp1" })) }),
   // Cada arquivo num pedido: devolve o anexo gravado
   "POST /api/contas-receber/cr9/anexos": (c) => ({ status: 201, corpo: c.arquivos.map((n, i) => ({ id: `a-${n}`, nome: n, tipo: "application/pdf", tamanho: 1000 + i, criadoEm: "2026-12-10T15:00:00.000Z", contaId: "cr9" })) }),
 };
@@ -118,7 +123,7 @@ async function preencherReceita() {
 }
 
 describe("Nova receita: as abas Observações e Anexo", () => {
-  it("duas abas; Observações abre primeiro; Anexo mostra o escolher/arrastar; a despesa fica só com Observações", async () => {
+  it("duas abas; Observações abre primeiro; Anexo mostra o escolher/arrastar; na despesa também", async () => {
     await novaReceita();
     expect($$("[data-abas-observacoes] [data-aba]").map(txt)).toEqual(["Observações", "Anexo"]);
     expect($('[data-aba="observacoes"]')!.getAttribute("aria-current")).toBe("page");
@@ -132,9 +137,22 @@ describe("Nova receita: as abas Observações e Anexo", () => {
 
     act(() => root.unmount()); caixa.remove();
     await novaReceita("despesa");
-    expect($("[data-abas-observacoes]")).toBeNull();
-    expect($("[data-input-anexos]")).toBeNull();
-    expect(txt($('[data-bloco="observacoes"] h2'))).toBe("Observações");
+    expect($("[data-abas-observacoes]")).not.toBeNull();
+    expect($("[data-input-anexos]")).not.toBeNull();
+  });
+
+  it("despesa (P5 do pagar): salvar cria a conta e envia cada arquivo para /api/contas-pagar/[id]/anexos", async () => {
+    await novaReceita("despesa");
+    await digitar($('[data-campo-nome="descricao"] input'), "Peças do chiller");
+    await digitar($("[data-input-dinheiro]"), "900");
+    await clicar($('[data-campo-nome="categoriaId"] [data-busca-select]'));
+    await clicar($('[data-opcao="pecas"]'));
+    await clicar($('[data-aba="anexo"]'));
+    await escolher([arquivo("nota-8871.pdf", "application/pdf")]);
+    await clicar($("[data-salvar]"));
+    expect(chamadas.filter((c) => c.metodo === "POST").map((c) => c.url)).toEqual(["/api/contas-pagar", "/api/contas-pagar/cp1/anexos"]);
+    expect(enviosDeAnexo()[0].arquivos).toEqual(["nota-8871.pdf"]);
+    expect(avisos.toast).toHaveBeenCalledWith(expect.not.stringContaining("não foi anexado"));
   });
 
   it("escolher e arrastar: a lista com nome, tamanho e [x]; tipo e tamanho fora da regra ficam no campo e não entram", async () => {

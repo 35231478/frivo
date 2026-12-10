@@ -56,5 +56,11 @@ export interface AnexoReceberView {
   doLancamento?: boolean;
 }
 
+/** A rota das contas de cada lado: os anexos moram em `${rota}/[id]/anexos` (receita e despesa, P5 do pagar) */
+export type RotaContas = "/api/contas-receber" | "/api/contas-pagar";
+export const ROTA_RECEBER: RotaContas = "/api/contas-receber";
+
 /** O endereço que baixa o anexo (a rota confere a empresa e a permissão) */
-export const hrefAnexoReceber = (contaId: string, anexoId: string) => `/api/contas-receber/${contaId}/anexos/${anexoId}`;
+export const hrefAnexo = (rota: RotaContas, contaId: string, anexoId: string) => `${rota}/${contaId}/anexos/${anexoId}`;
+export const hrefAnexoReceber = (contaId: string, anexoId: string) => hrefAnexo(ROTA_RECEBER, contaId, anexoId);
+export const hrefAnexoPagar = (contaId: string, anexoId: string) => hrefAnexo("/api/contas-pagar", contaId, anexoId);
