@@ -18,6 +18,7 @@ import { EquipamentoAtivoBotao } from "@/components/equipamentos/equipamento-ati
 import { TipoIcone } from "@/components/equipamentos/tipo-equipamento";
 import { GarantiaSelo, SituacaoSelo, StatusSelo } from "@/components/equipamentos/selos";
 import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
+import { urlQrDoEquipamento } from "@/lib/equipamento/qr";
 import type { FiltrosListagem, OrdemListagem } from "@/lib/equipamento-listagem";
 import { FILTROS_SITUACAO, ROTULO_FILTRO_SITUACAO } from "@/lib/equipamento/situacao-filtro";
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
@@ -399,7 +400,7 @@ function AcoesLinha({ e, podeEditar }: { e: EquipLinha; podeEditar: boolean }) {
         <>
           {temQr && (
           <Link
-            href={`/equipamentos/${e.id}/editar?aba=qrcode&de=${de}`} data-qr-equipamento
+            href={urlQrDoEquipamento(e.id)} data-qr-equipamento
             title={e.qrcodeId ? "QR Code vinculado" : "Gerar ou vincular QR Code"} aria-label={`QR Code de ${alvo}`}
             className={cn(btn, e.qrcodeId && "text-ok-texto")}
           >

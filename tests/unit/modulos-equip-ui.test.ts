@@ -186,11 +186,12 @@ describe("QR Codes desligado na ficha: somem os botões, fica o código já grav
     indicadores: { ultimoAtendimento: null, proxima: null, totalAtendimentos: 0 },
   };
 
-  it("COM o módulo: o botão único 'QR Code' (EQP-01) e o atalho do cartão estão na ficha", async () => {
+  it("COM o módulo: o botão único 'QR Code' (EQP-01) na ficha; o cartão QR da Ficha técnica saiu (09/12)", async () => {
     const { EquipamentoPerfil } = await import("@/components/equipamentos/equipamento-perfil");
     await montar(createElement(EquipamentoPerfil as any, props), []);
-    expect(document.querySelector('[data-qr-botao="botao"]')).toBeTruthy();
-    expect(document.querySelector('[data-qr-botao="link"]')).toBeTruthy();
+    expect(document.querySelectorAll("[data-qr-botao]")).toHaveLength(1);
+    expect(tela()).not.toContain("Nenhum QR Code vinculado.");
+    expect(document.querySelector('[role="dialog"]')).toBeNull(); // sem ?qr=1, fechado
     expect(tela()).not.toContain("Etiqueta QR"); // os pontos antigos viraram o botão
     expect(tela()).toContain("QR-10001");
   });
@@ -205,6 +206,18 @@ describe("QR Codes desligado na ficha: somem os botões, fica o código já grav
     // desligar não apaga: o QR gerado continua no banco e na ficha
     expect(tela()).toContain("QR-10001");
     expect(tela()).toContain("Split da UTI"); // o resto da ficha fica
+  });
+
+  it("EQP-01: com ?qr=1 (lista, cadastro por foto, link antigo da aba QR) a ficha abre com o 'QR Code' aberto", async () => {
+    const { EquipamentoPerfil } = await import("@/components/equipamentos/equipamento-perfil");
+    await montar(createElement(EquipamentoPerfil as any, { ...props, qrAberto: true }), []);
+    expect(txt($('[role="dialog"]'))).toContain("QR Code QR-10001");
+  });
+
+  it("EQP-01: com ?qr=1 e o módulo desligado, nada abre", async () => {
+    const { EquipamentoPerfil } = await import("@/components/equipamentos/equipamento-perfil");
+    await montar(createElement(EquipamentoPerfil as any, { ...props, qrAberto: true }), ["qrcodes"]);
+    expect($('[role="dialog"]')).toBeNull();
   });
 });
 

@@ -13,9 +13,6 @@ import { aliviarFotos } from "@/lib/imagem-cliente";
 import { AvisoSerieDuplicada } from "@/components/equipamentos/aviso-serie-duplicada";
 import { Bloco, Opcionais } from "@/components/ui/bloco-cadastro";
 import { MapaEndereco } from "@/components/ui/mapa-endereco";
-import { EquipamentoQrSection } from "@/components/forms/equipamento-qr-section";
-import { useModulos } from "@/components/providers/modulos-provider";
-import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { TipoBadge, TipoIcone } from "@/components/equipamentos/tipo-equipamento";
 import { StatusSelo } from "@/components/equipamentos/selos";
 import { SelectCadastroRapido, type CampoRapido, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
@@ -23,7 +20,7 @@ import { CLIENTE, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import Link from "next/link";
 import { LABELS_TIPO_EQUIPAMENTO, cn, comparaNatural, formatarData } from "@/lib/utils";
 import { opcoesTipoEquipamento, PREFIXO_TIPO_CUSTOM, type TipoEquipamentoCadastro } from "@/lib/cadastros/tipos-equipamento";
-import { Thermometer, ImageIcon, MapPin, Cog, QrCode, History, CheckCircle2, ClipboardList, ChevronLeft, ExternalLink, Camera, Sparkles, ChevronDown, Circle } from "lucide-react";
+import { Thermometer, ImageIcon, MapPin, Cog, History, CheckCircle2, ClipboardList, ChevronLeft, ExternalLink, Camera, Sparkles, ChevronDown, Circle } from "lucide-react";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { InputData } from "@/components/ui/input-data";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
@@ -122,7 +119,8 @@ function opcoesComValor(base: string[], valor?: string) {
 
 type UnidadeItem = { id: string; nome: string; cidade?: string | null; logradouro?: string | null; numero?: string | null; estado?: string | null; cep?: string | null; clienteId: string };
 
-type Aba = "identificacao" | "localizacao" | "tecnicos" | "qrcode" | "historico";
+/** EQP-01 (09/12): a aba QR Code saiu; ?aba=qrcode antigo vai para a ficha com o "QR Code" aberto (página de edição) */
+type Aba = "identificacao" | "localizacao" | "tecnicos" | "historico";
 
 interface EquipamentoFormProps {
   initialData?: any;
@@ -132,7 +130,7 @@ interface EquipamentoFormProps {
   voltar?: string | null;
 }
 
-const ABAS_VALIDAS: Aba[] = ["identificacao", "localizacao", "tecnicos", "qrcode", "historico"];
+const ABAS_VALIDAS: Aba[] = ["identificacao", "localizacao", "tecnicos", "historico"];
 
 export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar }: EquipamentoFormProps) {
   const router = useRouter();
@@ -140,14 +138,10 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
   // Salvar (e a seta de voltar) leva de volta à origem; sem origem, a ficha na edição e a lista no cadastro.
   // Endereço de fora do sistema (//site, https:, barra invertida) não é aceito (rotaInternaSegura)
   const destino = rotaInternaSegura(voltar) ?? (isEditing ? `/equipamentos/${initialData.id}` : "/equipamentos");
-  const temQr = useModulos().tem("qrcodes");
-  // EQP-01: a aba QR imprime a etiqueta como o botão "QR Code" da ficha (QR Codes › visualizar)
-  const podeImprimirQr = usePermissoes().pode("qrcodes", "visualizar");
 
   const abaInicialValida =
     abaInicial && ABAS_VALIDAS.includes(abaInicial as Aba)
-    && (isEditing || (abaInicial !== "qrcode" && abaInicial !== "historico"))
-    && (abaInicial !== "qrcode" || temQr)
+    && (isEditing || abaInicial !== "historico")
       ? (abaInicial as Aba)
       : "identificacao";
   const [aba, setAba] = useState<Aba>(abaInicialValida);
@@ -400,13 +394,11 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
     { id: "identificacao", label: "Identificação", icone: ImageIcon },
     { id: "localizacao", label: "Localização", icone: MapPin },
     { id: "tecnicos", label: "Dados técnicos", icone: Cog },
-    // Campo-ponte: com o módulo QR Codes desligado, a aba inteira some do formulário
-    { id: "qrcode", label: "QR Code", icone: QrCode, oculta: !temQr },
     { id: "historico", label: "Atendimentos", icone: History, oculta: !isEditing },
   ];
 
   // ── NOVO EQUIPAMENTO: página única, em blocos, com a IA em destaque ──
-  // (a edição continua em abas: QR Code e Atendimentos só fazem sentido depois de salvo)
+  // (a edição continua em abas: Atendimentos só faz sentido depois de salvo)
   if (!isEditing) {
     const obrigatorios: [string, boolean][] = [
       ["Tipo", !!form.tipo], ["Marca", !!form.marca.trim()], ["Modelo", !!form.modelo.trim()],
@@ -808,23 +800,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
             </div>
           )}
 
-          {/* ABA 4 — QR Code */}
-          {aba === "qrcode" && temQr && (
-            isEditing ? (
-              <EquipamentoQrSection
-                equipamentoId={initialData.id}
-                qrInicial={initialData.qrcode ? { id: initialData.qrcode.id, codigo: initialData.qrcode.codigo } : null}
-                podeImprimir={podeImprimirQr}
-              />
-            ) : (
-              <div className="text-center py-10 text-ink-muted">
-                <QrCode className="w-10 h-10 mx-auto mb-2 text-ink-subtle" />
-                <p>Salve o equipamento primeiro para gerar ou vincular um QR Code.</p>
-              </div>
-            )
-          )}
-
-          {/* ABA 5 — Histórico */}
+          {/* ABA 4 — Histórico (EQP-01: a aba QR Code saiu; o QR fica no botão "QR Code" da ficha) */}
           {aba === "historico" && isEditing && (
             <div className="space-y-3">
               <Link href={`/equipamentos/${initialData.id}?aba=atendimentos`} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:text-primary-700">

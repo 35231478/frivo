@@ -7,7 +7,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { hojeBR, lerPeriodo, type Periodo } from "@/lib/periodo";
 import { um, type ParamsUrl } from "@/lib/listagem";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
-import { movimentosRealizados } from "@/lib/financeiro/movimentos";
+import { ehTransferencia, movimentosRealizados } from "@/lib/financeiro/movimentos";
 import { CLASSIFICACAO_RECEBER, FORNECEDOR_DA_CONTA, fontesDoRealizado, type Db, type PeriodoDias } from "@/lib/financeiro/movimentos-server";
 import {
   contasEscolhidas, linhaPassa, linhasEmAberto, montarExtrato, PAGAR_EM_ABERTO, RECEBER_EM_ABERTO,
@@ -87,6 +87,6 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";
   const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));
   if (ordem === "desc") visiveis.reverse();
-  const pessoas = [...new Set(extrato.linhas.map((l) => l.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const pessoas = [...new Set(extrato.linhas.filter((l) => !ehTransferencia(l)).map((l) => l.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   return { ...extrato, periodo, contas, escolhidas, visiveis, filtros, ordem, pessoas };
 }

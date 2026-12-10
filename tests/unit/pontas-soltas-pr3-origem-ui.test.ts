@@ -81,7 +81,7 @@ describe("O11: a lista de equipamentos manda a origem", () => {
     resumo: { ativos: 1, vencendo: 0, vencidas: 0, semQr: 0 },
   };
 
-  it("lápis e QR da linha: ?de= com a lista e os filtros", async () => {
+  it("lápis da linha: ?de= com a lista e os filtros; QR da linha: a ficha com o 'QR Code' aberto (EQP-01)", async () => {
     nav.caminho = "/equipamentos"; nav.busca = "cliente=c1&pagina=2";
     const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
     const { EquipamentosListaClient } = await import("@/app/(dashboard)/equipamentos/equipamentos-lista-client");
@@ -90,9 +90,7 @@ describe("O11: a lista de equipamentos manda a origem", () => {
     const editar = href("[data-editar-equipamento]");
     expect(editar?.startsWith("/equipamentos/eq1/editar?de=")).toBe(true);
     expect(origem(editar)).toBe("/equipamentos?cliente=c1&pagina=2");
-    const qr = href("[data-qr-equipamento]");
-    expect(new URL(qr!, "http://x").searchParams.get("aba")).toBe("qrcode");
-    expect(origem(qr)).toBe("/equipamentos?cliente=c1&pagina=2");
+    expect(href("[data-qr-equipamento]")).toBe("/equipamentos/eq1?qr=1");
   });
 });
 
