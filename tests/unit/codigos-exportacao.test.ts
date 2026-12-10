@@ -255,6 +255,8 @@ describe("exportação = mesmas colunas, lidas de volta (round-trip)", () => {
       estoque: [["estoque", "visualizar"]], veiculos: [["veiculos", "visualizar"]], colaboradores: [["equipes", "gerenciar"]],
       // Implantação, leva 6: contratos e PMOC (planilhas que só cadastram; não há "baixar os cadastrados")
       contratos: [["contratos", "visualizar"]], pmocs: [["pmoc", "visualizar"]],
+      // Contas a receber, PR 9: as receitas (a planilha só lança; a permissão de lançar conta a receber)
+      receitas: [["financeiro", "contasReceber"]],
     });
   });
 });

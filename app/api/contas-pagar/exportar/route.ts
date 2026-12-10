@@ -2,21 +2,35 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { whereListaPagar } from "@/lib/listas/filtros";
-import { lerPeriodo } from "@/lib/periodo";
+import { consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta } from "@/lib/financeiro/lista-pagar-server";
+import { ROTULO_ORIGEM_PAGAR, origemPagarDaConta } from "@/lib/financeiro/lista-pagar";
+import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
+import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { paramsDe } from "@/lib/listagem";
-import { statusVisualPagar } from "@/lib/financeiro-status";
+import { situacaoPagar } from "@/lib/financeiro-status";
 import { categoriaDaConta } from "@/lib/financeiro/categoria";
+import { rotuloCategorias } from "@/lib/financeiro/rateio";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
-import { formatarData } from "@/lib/utils";
+import { formatarData, formatarDataHora, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
 
 /** Teto do CSV: o mesmo de Contas a receber. */
 const MAX_LINHAS = 20000;
 
 /**
- * FIN-32: exporta o FILTRO da tela de Contas a pagar (mesmo where da lista, com o período), não só a
- * página visível. A mesma permissão de ver a lista. GET /api/contas-pagar/exportar?mes=|de=&ate=|periodo=todos&…
+ * As colunas da planilha. As de antes ficam no mesmo lugar (quem já importa a planilha não quebra); as que a lista
+ * ganhou nos P1 a P7 entram no fim (P8), como no receber.
+ */
+const COLUNAS_CSV_PAGAR = [
+  "Número", "Fornecedor", "CNPJ/CPF", "Descrição", "Categoria", "Centro de custo", "Vencimento", "Valor", "Situação", "Pago", "Em aberto",
+  "Previsão de pagamento", "Data do pagamento", "Forma de pagamento", "Conta de pagamento", "Competência", "Código de referência",
+  "Parcela", "Rateio", "Origem", "Documento de origem", "Data do lançamento", "Agendado em",
+] as const;
+
+/**
+ * FIN-32: exporta o FILTRO da tela de Contas a pagar, não só a página visível. P8: o filtro e a ORDEM são os da tela
+ * (lib/financeiro/lista-pagar-server), os mesmos da Relação de contas a pagar. A mesma permissão de ver a lista.
+ * GET /api/contas-pagar/exportar?mes=|de=&ate=|periodo=todos&fornecedor=&card=&…&ordem=&dir=
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -27,37 +41,83 @@ export async function GET(req: NextRequest) {
 
   const sp = paramsDe(new URL(req.url).searchParams) as Record<string, string | undefined>;
   const agora = new Date();
-  const where = whereListaPagar(empresaId, sp, lerPeriodo(sp, agora, { permitirTodos: true }), agora) as object;
+  // O mesmo filtro (período pelo vencimento, card, busca, Conta, Mais filtros) e a mesma ordem da tela
+  const f = await filtroListaPagar(empresaId, sp, agora);
+  const consulta = await consultaNaOrdemPagar(f, { skip: 0, take: MAX_LINHAS }, agora);
 
-  const [contas, categorias] = await Promise.all([
+  const [doBanco, categorias] = await Promise.all([
     prisma.contaPagar.findMany({
-      where,
+      where: consulta.where, orderBy: consulta.orderBy, skip: consulta.skip, take: consulta.take,
       include: {
         centroCusto: { select: { nome: true } },
         fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },
+        contaBancaria: { select: { nome: true } },
+        notaCompra: { select: { numero: true } },
+        pedidoCompra: { select: { numero: true } },
+        despesaCampo: { select: { id: true } },
+        _count: { select: { despesasReembolso: true, fechamentoLinhas: true } },
+        rateios: {
+          orderBy: [{ ordem: "asc" }, { id: "asc" }],
+          select: { valor: true, percentual: true, categoria: { select: { nome: true } }, centros: { orderBy: { id: "asc" }, select: { centroCusto: { select: { nome: true } } } } },
+        },
       },
-      orderBy: [{ dataVencimento: "asc" }, { criadoEm: "desc" }, { id: "asc" }],
-      take: MAX_LINHAS,
     }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
   ]);
+  const contas = naOrdemDaConsulta(doBanco, consulta.ids);
+  // O "5/12" da repetição e as contas de veículo (o documento do veículo guarda o id da conta, sem FK)
+  const [repeticao, docsVeiculo] = await Promise.all([
+    numerosDaRepeticao(empresaId, contas),
+    contas.length
+      ? prisma.veiculoDocumento.findMany({ where: { veiculo: { empresaId }, contaPagarId: { in: contas.map((c) => c.id) } }, select: { contaPagarId: true } })
+      : [],
+  ]);
+  const deVeiculo = new Set(docsVeiculo.map((d) => d.contaPagarId));
 
-  const linhas = [["Número", "Fornecedor", "CNPJ/CPF", "Descrição", "Categoria", "Centro de custo", "Vencimento", "Valor", "Situação", "Pago", "Em aberto"]];
+  const linhas: string[][] = [[...COLUNAS_CSV_PAGAR]];
   const reais = (v: unknown) => String(Number(v ?? 0)).replace(".", ",");
+  const data = (d: Date | null) => (d ? formatarData(d) : "");
+  const pct = (v: unknown) => `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
   for (const c of contas) {
-    const f = fornecedorDaConta(c);
+    const fo = fornecedorDaConta(c);
+    const temRateio = c.rateios.length >= 2;
+    const centros = temRateio
+      ? [...new Set(c.rateios.flatMap((r) => r.centros.map((x) => x.centroCusto.nome)))].join(", ")
+      : c.centroCusto?.nome ?? "";
+    const origem = origemPagarDaConta({
+      ...c, deVeiculo: deVeiculo.has(c.id), deComissao: c._count.fechamentoLinhas > 0,
+      deDespesaCampo: !!c.despesaCampo || c._count.despesasReembolso > 0 || !!c.reembolsoTipo,
+    });
+    const documento = c.notaCompra ? `Nota de compra ${c.notaCompra.numero}` : c.pedidoCompra ? `Pedido de compra ${c.pedidoCompra.numero}` : "";
+    const rep = repeticao.get(c.id);
     linhas.push([
       c.numero,
-      f.nome,
-      f.documento ?? "",
+      fo.nome,
+      fo.documento ?? "",
       c.descricao,
-      categoriaDaConta({ categoriaId: c.categoriaId, categoria: null }, categorias)?.nome ?? "",
-      c.centroCusto?.nome ?? "",
-      c.dataVencimento ? formatarData(c.dataVencimento) : "",
+      temRateio ? rotuloCategorias(c.rateios.length) : categoriaDaConta({ categoriaId: c.categoriaId, categoria: null }, categorias)?.nome ?? "",
+      centros,
+      data(c.dataVencimento),
       reais(c.valorTotal),
-      statusVisualPagar(c.status, c.dataVencimento).label,
+      situacaoPagar(c.status, c.dataVencimento, c.agendadoEm).label,
       reais(c.valorPago),
       c.status === "CANCELADO" ? "0" : reais(c.saldoRestante),
+      // P8: as colunas que a lista ganhou (P1 a P7)
+      data(c.previsaoPagamento),
+      data(c.dataPagamento),
+      c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : "",
+      c.contaBancaria?.nome ?? "",
+      data(c.dataCompetencia),
+      c.codigoReferencia ?? "",
+      // A parcela ("2/3") ou a ocorrência da repetição ("5/12")
+      numeroNoConjunto({ parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal, recorrenciaNumero: rep?.numero ?? null, recorrenciaTotal: rep?.total ?? null }) ?? "",
+      // Rateio: cada categoria com o valor e o percentual ("Peças: 600,00 (60%); Frete: 400,00 (40%)")
+      temRateio ? c.rateios.map((r) => `${r.categoria.nome}: ${reais(r.valor)} (${pct(r.percentual)})`).join("; ") : "",
+      ROTULO_ORIGEM_PAGAR[origem],
+      documento,
+      formatarData(c.criadoEm),
+      // Agendado (P7): só enquanto a conta não foi paga nem cancelada, como o selo da lista
+      c.agendadoEm && c.status !== "PAGO_TOTAL" && c.status !== "CANCELADO" ? formatarDataHora(c.agendadoEm) : "",
     ]);
   }
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula

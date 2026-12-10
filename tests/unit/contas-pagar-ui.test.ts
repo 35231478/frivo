@@ -89,11 +89,13 @@ describe("período + cards do período", () => {
   it("5 cards na ordem, com R$ e quantidade; clicar filtra (card na URL) e clicar de novo tira; ⓘ fora do botão", async () => {
     await montarTela();
     expect($$("[data-card]").map((c) => c.getAttribute("data-card"))).toEqual(["VENCIDO", "VENCE_HOJE", "A_VENCER", "PAGO", "TOTAL"]);
-    expect(txt($("[data-card=VENCIDO]"))).toMatch(/^Vencidos.*R\$\s?800,00.*2 contas$/);
-    expect(txt($("[data-card=PAGO]"))).toMatch(/^Pagos.*R\$\s?300,00.*1 conta$/);
-    expect(txt($("[data-card=TOTAL]"))).toMatch(/^Total do período.*R\$\s?3\.600,00.*6 contas$/);
-    expect($("[data-card=A_VENCER] [data-dica]")).toBeNull();
-    expect($("[data-card-caixa=A_VENCER] [data-dica]")).not.toBeNull();
+    // P6: a faixa comum com o receber, o "(R$)" no rótulo e o valor sem a moeda; um ⓘ só, no Total, fora do botão
+    expect(txt($("[data-card=VENCIDO]"))).toBe("Vencidos (R$)800,002 contas");
+    expect(txt($("[data-card=PAGO]"))).toBe("Pagos (R$)300,001 conta");
+    expect(txt($("[data-card=TOTAL]"))).toBe("Total do período (R$)3.600,006 contas");
+    expect($("[data-card=TOTAL] [data-dica]")).toBeNull();
+    expect($("[data-card-caixa=TOTAL] [data-dica]")).not.toBeNull();
+    expect($$("[data-card-caixa] [data-dica]")).toHaveLength(1);
     await clicar($("[data-card=VENCIDO]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-pagar?card=VENCIDO");
     await montarTela({ filtros: { ...props().filtros, card: "VENCIDO" } });
@@ -142,8 +144,8 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     const tabela = $("[data-tabela-pagar] table[data-tabela-planilha]")!;
     expect(tabela.className).toContain("text-[13px]");
     expect(tabela.className).toContain("table-fixed");
-    // FIN-30: Centro de custo nasce oculto (a pessoa liga em "Colunas")
-    expect($$("[data-tabela-pagar] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Nº/Doc", "Fornecedor", "Descrição", "Categoria", "Situação", "Valor (R$)", "Ações"]);
+    // P6: as colunas do Conta Azul; Nº, Categoria, Centro, Competência, Forma, Conta, Obra e Previsão no "Colunas"
+    expect($$("[data-tabela-pagar] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Pagamento", "Resumo do lançamento", "Total (R$)", "A pagar (R$)", "Situação", "Ações"]);
     const l1 = $("[data-linha-conta=cp1]")!;
     expect(l1.className).toContain("border-surface-linha");
     expect(txt(l1)).toContain("20/11/2026");
@@ -151,7 +153,13 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     expect(txt(v)).toBe("1.200,00");
     expect(v.className).toContain("text-right");
     expect(v.className).toContain("tabular-nums");
-    expect($<HTMLAnchorElement>("[data-detalhe-conta]", l1)!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1");
+    expect($<HTMLAnchorElement>("[data-abrir-detalhes]", l1)!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1");
+    // Pagamento: a aberta sem previsão mostra o vencimento, em cinza
+    expect($("[data-pagamento]", l1)!.getAttribute("data-pagamento")).toBe("previsto");
+    expect(txt($("[data-pagamento]", l1))).toBe("20/11/2026");
+    expect(txt($("[data-a-pagar]", l1))).toBe("1.200,00");
+    // o centro de custo vem embaixo do resumo (como no Conta Azul)
+    expect(txt($("[data-centro-resumo]", l1))).toBe("Obra Shopping Norte");
     expect($("[data-fornecedor]", l1)!.getAttribute("title")).toBe("Elétrica Central · 33.444.555/0001-66");
     expect(txt($("[data-situacao]", l1))).toBe("A vencer");
     // ligado pela pessoa no menu Colunas, o Centro de custo volta
@@ -166,9 +174,9 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     const l2 = $("[data-linha-conta=cp2]")!;
     expect(l2.className).toContain("bg-atrasado-claro");
     expect(txt($("[data-situacao]", l2))).toBe("Vencido 13 dias");
-    expect(txt($("[data-valor]", l2))).toBe("98.765,40falta 98.000,00");
-    expect(txt($("[data-saldo]", l2))).toBe("falta 98.000,00");
-    expect($("[data-saldo]", $("[data-linha-conta=cp1]")!)).toBeNull(); // só no pago em parte
+    // P6: o que falta tem coluna própria ("A pagar")
+    expect(txt($("[data-valor]", l2))).toBe("98.765,40");
+    expect(txt($("[data-a-pagar]", l2))).toBe("98.000,00");
     expect($<HTMLAnchorElement>("[data-origem-conta]", l2)!.getAttribute("href")).toBe("/estoque/notas/n9");
     expect(txt($("[data-origem-conta]", l2))).toBe("NF 4521/1");
     expect($("[data-tem-boleto]", l2)).not.toBeNull();
@@ -198,7 +206,9 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     };
     // "tornar-recorrente" entrou com a despesa recorrente: a conta avulsa em aberto pode virar a
     // primeira ocorrência de uma regra (a que já é de uma regra mostra "ver-recorrencia" no lugar)
-    expect(await itens("cp1")).toEqual(["detalhes", "pagar", "historico", "editar", "tornar-recorrente", "cancelar"]);
+    // P6: a ordem do Conta Azul (Informar pagamento, Editar lançamento, Ver detalhes do lançamento), depois os do Frivo
+    // P7: "Marcar como agendado" logo depois do Editar, como no Conta Azul
+    expect(await itens("cp1")).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "tornar-recorrente", "cancelar"]);
     // Quitada: nem pagar nem editar. "Tornar recorrente" continua, e de propósito — "esta despesa
     // que acabei de pagar se repete todo mês" é o caso comum, e virar regra não mexe em um centavo
     // da conta paga (ela mantém número, pagamentos e histórico e vira a primeira ocorrência).
@@ -216,7 +226,7 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     // sem filtro, a linha repetia o card "Total" e o painel de totais
     expect($("[data-total-filtrado]")).toBeNull();
     await montarTela({ filtros: { ...props().filtros, categoria: "cat1" } });
-    expect(txt($("[data-total-filtrado]"))).toMatch(/^Total do filtro: R\$\s?99\.965,40 · Em aberto: R\$\s?99\.200,00$/);
+    expect(txt($("[data-total-filtrado]"))).toMatch(/^Total do filtro: R\$\s?99\.965,40 · em aberto: R\$\s?99\.200,00$/);
   });
 });
 
@@ -227,7 +237,11 @@ describe("busca e painel de filtros", () => {
     expect($("[data-painel-filtros]")).toBeNull(); // nada escolhido, nada ativo
     expect(($("[data-limpar-filtros]") as HTMLButtonElement).disabled).toBe(true); // nada a limpar
     await clicar($("[data-mais-filtros]"));
-    expect($$("[data-filtro-opcao]").map(txt)).toEqual(["Status", "Fornecedor", "Categoria", "Centro de custo", "Origem", "Mostrar cancelados"]);
+    // P6: os do Conta Azul, na ordem dele; depois o do Frivo
+    expect($$("[data-filtro-opcao]").map(txt)).toEqual([
+      "Fornecedor", "Categoria", "Centro de custo", "Data do lançamento", "Forma de pagamento", "Origem do lançamento", "Previsão de pagamento",
+      "Pagamento", "Recorrência", "Situação", "Situação do agendamento", "Vinculado a boleto", "Valor da parcela (de / até)", "Mostrar cancelados",
+    ]);
     await clicar($("[data-filtro-opcao=centro]"));
     // o filtro virou o campo COM BUSCA: as opções (e o inativo marcado) vivem na lista aberta
     expect(opcoesDaBusca(await abrirBusca($("[data-filtro=centro]"), "centro de custo")))
@@ -243,11 +257,14 @@ describe("busca e painel de filtros", () => {
     expect(ultimaUrl()).toBe("/financeiro/contas-pagar?mes=2026-10");
   });
 
-  it("'Lançar a partir de NF' só para quem pode importar", async () => {
+  it("Importar ▾ › 'Nota de compra (XML)' (o 'Lançar a partir de NF' de antes) só para quem pode importar", async () => {
     await montarTela();
-    expect($<HTMLAnchorElement>("[data-lancar-nf]")!.getAttribute("href")).toBe("/estoque/notas?de=contas-pagar");
+    await clicar($("[data-importar]"));
+    const item = $<HTMLAnchorElement>("[data-menu-acoes] [data-item=lancar-nf]")!;
+    expect(txt(item)).toBe("Nota de compra (XML)");
+    expect(item.getAttribute("href")).toBe("/estoque/notas?de=contas-pagar");
     await montarTela({ podeImportarNf: false });
-    expect($("[data-lancar-nf]")).toBeNull();
+    expect($("[data-importar]")).toBeNull();
   });
 });
 
@@ -270,6 +287,9 @@ describe("seleção de linhas + painel de totais (Total dos N selecionados)", ()
     expect(painel().getAttribute("data-modo")).toBe("periodo");
     expect(txt($("[data-painel-titulo]"))).toBe("Totais do período");
     expect(txt($("[data-painel-total]"))).toBe("R$ 3.600,00");
+    // P6: o painel nasce fechado, como no receber
+    expect($$("[data-painel-linha]").length).toBe(0);
+    await clicar($("[data-painel-alternar]"));
     expect($$("[data-painel-linha]").map((l) => l.getAttribute("data-painel-linha"))).toEqual(["VENCIDO", "VENCE_HOJE", "A_VENCER", "PAGO"]);
     expect([valor("VENCIDO"), qtd("VENCIDO"), valor("PAGO"), qtd("PAGO")]).toEqual(["R$ 800,00", "2 contas", "R$ 300,00", "1 conta"]);
     expect($$("[data-selecao-linha]")).toHaveLength(12); // 6 na tabela + 6 nos cartões (a mesma seleção)
