@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { respostaAnexo } from "@/lib/anexos-server";
+import { respostaFotoAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO } from "@/lib/arquivos/foto-atendimento";
 import { CACHE_ARQUIVO_FIXO_SEGUNDOS } from "@/lib/arquivos/servidor";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 
 type Params = { params: Promise<{ id: string }> };
 
-/** A imagem de uma foto de serviço adicional, da empresa da sessão. */
+/**
+ * A imagem de uma foto de serviço adicional, da empresa da sessão. Fotos fora do banco (b): a foto mora no banco (as
+ * antigas) ou no armazenamento (as novas); a leitura é a mesma da foto do atendimento (chave de outra empresa → 404).
+ */
 export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirAlgumaPermissao([["ordens", "visualizar"], ["equipamentos", "visualizar"]]);
   if (guard.erro) return guard.resposta;
@@ -15,11 +18,11 @@ export async function GET(_: NextRequest, { params }: Params) {
   const escopo = escopoDaSessao(guard.session);
   const foto = await prisma.servicoAdicionalFoto.findFirst({
     where: { id, empresaId: guard.session.user.empresaId, ...(escopo.restrito && { servico: { atividade: filtroEscopo(escopo) } }) },
-    select: { url: true },
+    select: SELECT_LEITURA_FOTO_ATENDIMENTO,
   });
   if (!foto) return NextResponse.json({ erro: "Foto não encontrada" }, { status: 404 });
+  const r = await respostaFotoAtendimento(guard.session.user.empresaId, foto);
   // A foto de um id não muda: o navegador guarda a já vista (antes, cada visita relia a foto inteira do banco)
-  const r = respostaAnexo({ nome: `adicional-${id}.jpg`, conteudo: foto.url }, true);
-  r.headers.set("Cache-Control", `private, max-age=${CACHE_ARQUIVO_FIXO_SEGUNDOS}, immutable`);
+  if (r.status === 200) r.headers.set("Cache-Control", `private, max-age=${CACHE_ARQUIVO_FIXO_SEGUNDOS}, immutable`);
   return r;
 }
