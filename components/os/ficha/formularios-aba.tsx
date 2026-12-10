@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Archive, ArchiveRestore, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, RefreshCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { Lightbox, type ItemLightbox } from "@/components/ui/lightbox";
 import { toast } from "@/components/ui/avisos";
@@ -84,11 +83,11 @@ export function FormulariosAba({ osId, fotos, podeEditar, onVerVisita, onContage
         <div className="flex items-center gap-3 px-4 py-3 border-b border-surface-border">
           <label className="flex items-center gap-2 text-sm text-ink-muted flex-1 min-w-0">
             <span className="shrink-0">Tipo de formulário:</span>
-            <Select value={tipo} onChange={(e) => { setTipo(e.target.value); setPagina(0); }} aria-label="Tipo de formulário" data-tipo-formulario
-              className="h-8 text-sm font-semibold text-acento border-transparent bg-transparent pl-1 min-w-0">
+            <select value={tipo} onChange={(e) => { setTipo(e.target.value); setPagina(0); }} aria-label="Tipo de formulário" data-tipo-formulario
+              className="flex-1 min-w-0 max-w-[12rem] truncate bg-transparent text-sm font-semibold text-acento rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-acento cursor-pointer">
               <option value="">Todos</option>
               {tipos.map((t) => <option key={t} value={t}>{t}</option>)}
-            </Select>
+            </select>
           </label>
           {podeEditar && atual && (
             <Link href={`/ordens/${osId}/atividades/${atual.atividade.id}/executar`} data-responder-formulario
@@ -210,11 +209,11 @@ function Respostas({ osId, f, fotos, podeEditar, onMudou }: {
         <h2 className="text-lg font-semibold text-ink flex-1 min-w-[10rem]" data-titulo-respostas>{tituloRespostas(f)}</h2>
         <label className="flex items-center gap-1 text-sm text-ink-muted">
           Visibilidade:
-          <Select value={privado ? "privado" : "publico"} onChange={(e) => setPrivado(e.target.value === "privado")} disabled={!podeEditar}
-            aria-label="Visibilidade" data-visibilidade className="h-8 text-sm font-semibold text-acento border-transparent bg-transparent pl-1">
+          <select value={privado ? "privado" : "publico"} onChange={(e) => setPrivado(e.target.value === "privado")} disabled={!podeEditar}
+            aria-label="Visibilidade" data-visibilidade className="bg-transparent text-sm font-semibold text-acento rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-acento cursor-pointer disabled:cursor-default">
             <option value="publico">Público</option>
             <option value="privado">Privado</option>
-          </Select>
+          </select>
         </label>
         {podeEditar && (
           <>
