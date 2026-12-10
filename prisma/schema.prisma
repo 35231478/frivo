@@ -5411,6 +5411,8 @@ model ContaPagar {
   /// competência da regra — o índice único abaixo é o que impede gerar duas vezes). A conta é
   /// INDEPENDENTE: pagar, ajustar ou cancelar uma ocorrência não mexe na regra nem nas outras.
   recorrenciaId      String?          @map("recorrencia_id")
+  /// O número da ocorrência na repetição (P4): 1, 2, 3… Nulo nas contas de antes (a lista calcula pela competência)
+  recorrenciaNumero  Int?             @map("recorrencia_numero")
   refAno             Int?             @map("ref_ano")
   refMes             Int?             @map("ref_mes")
   /// Valor que ainda vai ser confirmado (energia, água, cartão): a conta nasce "a confirmar"
@@ -5474,6 +5476,8 @@ model ContaPagar {
   @@unique([numero, empresaId])
   /// Uma conta por competência da regra: é esta trava que impede a geração dobrada
   @@unique([recorrenciaId, refAno, refMes])
+  /// O "5/12" da repetição e a trava (P4): nulo nas contas de antes (nulos não conflitam)
+  @@unique([recorrenciaId, recorrenciaNumero])
   @@index([categoriaId])
   @@index([centroCustoId])
   @@index([fornecedorId])
@@ -5525,6 +5529,11 @@ model ContaPagarRecorrencia {
   fimAno             Int?            @map("fim_ano")
   fimMes             Int?            @map("fim_mes")
   ocorrencias        Int?
+  /// O rateio que cada ocorrência repete (P4): as linhas de lib/financeiro/rateio.ts, redistribuídas no valor de
+  /// cada conta. Nulo = sem rateio (a categoria e o centro acima)
+  rateio             Json?
+  /// Código de referência que cada ocorrência repete (P4)
+  codigoReferencia   String?         @map("codigo_referencia") @db.VarChar(60)
   /// ATIVA | PAUSADA | ENCERRADA. Pausada não gera; encerrada não gera mais e não volta.
   situacao           String          @default("ATIVA")
   pausadaEm          DateTime?       @map("pausada_em")

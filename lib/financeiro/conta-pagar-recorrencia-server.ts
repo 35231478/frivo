@@ -5,7 +5,9 @@
  * O desenho é o mesmo do contrato recorrente (lib/financeiro-server.ts):
  *  - uma conta por competência da regra, com a competência gravada na conta (refAno/refMes) e um
  *    ÍNDICE ÚNICO (recorrencia, ano, mês) no banco: é ele, e não o código, que impede gerar duas vezes;
- *  - regra sem término ganha horizonte rolante (~12 meses) que um cron empurra para a frente;
+ *  - sempre com fim (P4, docs/contas-pagar/p4-repeticao.md): a regra nova termina após N ocorrências e as contas
+ *    nascem todas de uma vez, na mesma transação da regra, numeradas ("5/12"), com o rateio e o código da regra;
+ *  - as regras sem término de antes do P4 seguem com o horizonte rolante (~12 meses) que um cron empurra;
  *  - cada conta gerada é INDEPENDENTE: pagar, ajustar ou cancelar uma não mexe na regra nem nas outras;
  *  - dinheiro é razão: nada é apagado. Pular uma ocorrência é CANCELAR a conta; encerrar a regra é
  *    status na regra + cancelamento das contas FUTURAS que ainda estão em aberto (as pagas e as
@@ -17,9 +19,11 @@ import { prisma } from "@/lib/prisma";
 import { partesBR } from "@/lib/fuso";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import { acompanharValorNoRateioPagar, gravarRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import {
-  MSG_CONTA_PAGA, MSG_ENCERRADA, MSG_JA_RECORRENTE,
-  competenciaAntes, competenciasDaRegra, descricaoDaOcorrencia, horizonteRolante, ocorrenciaEditavel,
+  MSG_CONTA_PAGA, MSG_ENCERRADA, MSG_JA_RECORRENTE, MSG_TERMINO_INVALIDO,
+  competenciaAntes, numerosDasOcorrencias, ocorrenciasValidas, regraSemFim, competenciasDaRegra, descricaoDaOcorrencia, limiteDaGeracao, ocorrenciaEditavel,
   ocorrenciasDoEscopo, regraDoEscopo, vencimentoDaOcorrencia,
   type Competencia, type EscopoEdicao, type RegraRecorrencia,
 } from "./conta-pagar-recorrencia";
@@ -33,6 +37,12 @@ export class ErroRecorrencia extends Error {
 
 type Db = typeof prisma | Prisma.TransactionClient;
 
+/** O rateio guardado na regra (JSON), ou [] quando ela não tem */
+export function rateioDaRegra(json: unknown): LinhaRateio[] {
+  const linhas = Array.isArray(json) ? (json as LinhaRateio[]) : [];
+  return temRateio(linhas) ? linhas : [];
+}
+
 export const competenciaCorrente = (): Competencia => {
   const { ano, mes } = partesBR();
   return { ano, mes: mes + 1 }; // partesBR devolve o mês com base zero
@@ -42,7 +52,7 @@ export const competenciaCorrente = (): Competencia => {
 const dadosHerdados = (r: {
   descricao: string; favorecidoNome: string; fornecedorId: string | null; tecnicoId: string | null;
   categoriaId: string | null; centroCustoId: string | null; formaPagamento: string | null; observacao: string | null;
-  contaBancariaId?: string | null;
+  contaBancariaId?: string | null; codigoReferencia?: string | null;
 }) => ({
   fornecedorId: r.fornecedorId,
   fornecedor: r.favorecidoNome,
@@ -53,49 +63,61 @@ const dadosHerdados = (r: {
   observacao: r.observacao,
   // Conta de pagamento: a da regra. Regra antiga (sem conta) não apaga a que a ocorrência já tem
   ...(r.contaBancariaId ? { contaBancariaId: r.contaBancariaId } : {}),
+  ...(r.codigoReferencia ? { codigoReferencia: r.codigoReferencia } : {}),
 });
 
 /**
- * Gera as contas que faltam para a regra, até o término (ou até o horizonte, quando indefinida).
- * Idempotente: o que já existe na competência não nasce de novo — nem quando duas chamadas correm
- * ao mesmo tempo (o índice único recusa e a competência é pulada).
+ * Gera as contas que faltam para a regra, até o término (data ou número de ocorrências; o horizonte só nas regras
+ * antigas sem fim). Idempotente: o que já existe na competência não nasce de novo — nem quando duas chamadas correm
+ * ao mesmo tempo (o índice único recusa e a competência é pulada). Dentro de uma transação, passe o `db` (a regra
+ * nova gera as contas na mesma transação em que nasce).
  */
 export async function gerarContasDaRecorrencia(
   recorrenciaId: string,
-  o: { hoje?: Competencia; empresaId?: string } = {},
+  o: { hoje?: Competencia; empresaId?: string; db?: Db } = {},
 ): Promise<number> {
+  const db = o.db ?? prisma;
   const hoje = o.hoje ?? competenciaCorrente();
-  const regra = await prisma.contaPagarRecorrencia.findFirst({
+  const regra = await db.contaPagarRecorrencia.findFirst({
     where: { id: recorrenciaId, ...(o.empresaId ? { empresaId: o.empresaId } : {}) },
   });
   if (!regra || regra.situacao !== "ATIVA") return 0;
 
-  const limite = regra.fimAno && regra.fimMes ? { ano: regra.fimAno, mes: regra.fimMes } : horizonteRolante(hoje, HORIZONTE_MESES);
+  const limite = limiteDaGeracao(regra as unknown as RegraRecorrencia, hoje, HORIZONTE_MESES);
   const todas = competenciasDaRegra(regra as unknown as RegraRecorrencia, limite);
   // Competência passada não nasce: a despesa recorrente começa a valer de onde está
   const alvos = todas.filter((c) => !competenciaAntes(c, hoje));
   if (alvos.length === 0) return 0;
 
-  const existentes = await prisma.contaPagar.findMany({
-    where: { recorrenciaId, refAno: { in: alvos.map((c) => c.ano) } },
-    select: { refAno: true, refMes: true },
+  const existentes = await db.contaPagar.findMany({
+    where: { recorrenciaId },
+    select: { refAno: true, refMes: true, recorrenciaNumero: true },
   });
   const jaTem = new Set(existentes.map((c) => `${c.refAno}-${c.refMes}`));
+  const numerosUsados = new Set(existentes.map((c) => c.recorrenciaNumero).filter((n): n is number => n != null));
+  const competencias = existentes.filter((c) => c.refAno && c.refMes).map((c) => ({ ano: c.refAno!, mes: c.refMes! }));
   // Regra sem conta de pagamento (as antigas): a ocorrência nasce com a conta padrão da empresa
   const contaPadrao = regra.contaBancariaId || alvos.every((c) => jaTem.has(`${c.ano}-${c.mes}`))
     ? null : await contaPadraoDaEmpresa(regra.empresaId);
+  const valor = Number(regra.valor);
+  const rateio = rateioDaRegra(regra.rateio);
+  const rateioDaConta = rateio.length ? distribuirRateio(rateio, valor) : [];
 
   let criadas = 0;
   for (const c of alvos) {
     if (jaTem.has(`${c.ano}-${c.mes}`)) continue;
-    const numero = await proximoNumeroContaPagar(regra.empresaId);
-    const valor = Number(regra.valor);
+    // O "5/12": a posição da competência entre as contas da regra (as canceladas contam). Número já usado (regra antiga
+    // com buraco) fica sem número: a lista calcula pela competência
+    const posicao = competencias.filter((x) => competenciaAntes(x, c)).length + 1;
+    const recorrenciaNumero = numerosUsados.has(posicao) ? null : posicao;
+    const numero = await proximoNumeroContaPagar(regra.empresaId, db);
     try {
-      await prisma.contaPagar.create({
+      const conta = await db.contaPagar.create({
         data: {
           empresaId: regra.empresaId,
           numero,
           recorrenciaId: regra.id,
+          recorrenciaNumero,
           refAno: c.ano,
           refMes: c.mes,
           descricao: descricaoDaOcorrencia(regra.descricao, c.ano, c.mes),
@@ -108,7 +130,11 @@ export async function gerarContasDaRecorrencia(
           contaBancariaId: contaPadrao,
           ...dadosHerdados(regra),
         },
+        select: { id: true },
       });
+      if (rateioDaConta.length) await gravarRateioPagar(db, { empresaId: regra.empresaId, contaId: conta.id, linhas: rateioDaConta });
+      competencias.push(c);
+      if (recorrenciaNumero != null) numerosUsados.add(recorrenciaNumero);
       criadas++;
     } catch (e) {
       // P2002 = outra rodada criou a mesma competência no meio do caminho: é o dedup funcionando
@@ -147,6 +173,24 @@ export function contasDaRecorrencia(recorrenciaId: string, db: Db = prisma) {
     orderBy: [{ refAno: "asc" }, { refMes: "asc" }],
     select: { id: true, refAno: true, refMes: true, status: true, valorPago: true, valorTotal: true, dataVencimento: true },
   });
+}
+
+/**
+ * O "5/12" das contas de repetição de uma página da lista (P4): o número de cada uma no conjunto da regra e o total,
+ * quando a regra tem fim. Uma consulta para todas as regras da página.
+ */
+export async function numerosDaRepeticao(empresaId: string, contas: readonly { recorrenciaId: string | null }[], db: Db = prisma) {
+  const ids = [...new Set(contas.map((c) => c.recorrenciaId).filter((x): x is string => !!x))];
+  const mapa = new Map<string, { numero: number; total: number | null }>();
+  if (!ids.length) return mapa;
+  const [regras, todas] = await Promise.all([
+    db.contaPagarRecorrencia.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, fimAno: true, fimMes: true, ocorrencias: true } }),
+    db.contaPagar.findMany({ where: { recorrenciaId: { in: ids }, empresaId }, select: { id: true, recorrenciaId: true, refAno: true, refMes: true, recorrenciaNumero: true } }),
+  ]);
+  for (const r of regras) {
+    for (const [id, n] of numerosDasOcorrencias(todas.filter((c) => c.recorrenciaId === r.id), !regraSemFim(r))) mapa.set(id, n);
+  }
+  return mapa;
 }
 
 /** As ocorrências FUTURAS ainda em aberto (as que uma pausa ou um encerramento cancela) */
@@ -192,6 +236,10 @@ export interface DadosRecorrencia {
   /** Conta de pagamento das ocorrências (já conferida como da empresa) */
   contaBancariaId?: string | null;
   observacao?: string | null;
+  /** Código de referência que cada ocorrência repete */
+  codigoReferencia?: string | null;
+  /** O rateio que cada ocorrência repete (já conferido; a categoria e o centro acima são os da maior linha) */
+  rateio?: readonly LinhaRateio[] | null;
   passoMeses: number;
   diaVencimento: number;
   ajusteDiaNaoUtil?: string | null;
@@ -204,9 +252,13 @@ export interface DadosRecorrencia {
   ocorrencias?: number | null;
 }
 
-/** Cria a regra e já gera as contas (até o término, ou até o horizonte). */
-export async function criarRecorrencia(empresaId: string, d: DadosRecorrencia, usuarioId?: string | null) {
-  const regra = await prisma.contaPagarRecorrencia.create({
+/** Cria a regra e já gera todas as contas, na mesma transação: ou nasce tudo, ou nada. */
+export function criarRecorrencia(empresaId: string, d: DadosRecorrencia, usuarioId?: string | null) {
+  return prisma.$transaction((tx) => criarRecorrenciaNa(tx, empresaId, d, usuarioId), { timeout: 60_000, maxWait: 10_000 });
+}
+
+async function criarRecorrenciaNa(db: Prisma.TransactionClient, empresaId: string, d: DadosRecorrencia, usuarioId?: string | null) {
+  const regra = await db.contaPagarRecorrencia.create({
     data: {
       empresaId,
       descricao: d.descricao.trim(),
@@ -218,6 +270,8 @@ export async function criarRecorrencia(empresaId: string, d: DadosRecorrencia, u
       formaPagamento: (d.formaPagamento || null) as never,
       contaBancariaId: d.contaBancariaId || null,
       observacao: d.observacao || null,
+      codigoReferencia: d.codigoReferencia?.trim() || null,
+      ...(d.rateio && temRateio(d.rateio) && { rateio: d.rateio as unknown as Prisma.InputJsonValue }),
       passoMeses: d.passoMeses,
       diaVencimento: d.diaVencimento,
       ajusteDiaNaoUtil: d.ajusteDiaNaoUtil || "MANTER",
@@ -231,7 +285,7 @@ export async function criarRecorrencia(empresaId: string, d: DadosRecorrencia, u
       criadoPorId: usuarioId ?? null,
     },
   });
-  const contas = await gerarContasDaRecorrencia(regra.id);
+  const contas = await gerarContasDaRecorrencia(regra.id, { db });
   return { regra, contas };
 }
 
@@ -297,6 +351,7 @@ export async function atualizarRecorrencia(empresaId: string, id: string, d: Par
       ...(d.formaPagamento !== undefined && { formaPagamento: (d.formaPagamento || null) as never }),
       ...(d.contaBancariaId !== undefined && { contaBancariaId: d.contaBancariaId || null }),
       ...(d.observacao !== undefined && { observacao: d.observacao || null }),
+      ...(d.codigoReferencia !== undefined && { codigoReferencia: d.codigoReferencia?.trim() || null }),
       ...(d.passoMeses !== undefined && { passoMeses: d.passoMeses }),
       ...(d.diaVencimento !== undefined && { diaVencimento: d.diaVencimento }),
       ...(d.ajusteDiaNaoUtil !== undefined && { ajusteDiaNaoUtil: d.ajusteDiaNaoUtil || "MANTER" }),
@@ -325,8 +380,8 @@ export async function atualizarRecorrencia(empresaId: string, id: string, d: Par
 }
 
 /** As contas em aberto cuja competência a regra não gera mais (término encurtado, passo mudado) */
-async function ocorrenciasForaDaRegra(regra: { id: string; fimAno: number | null; fimMes: number | null }, hoje: Competencia) {
-  const limite = regra.fimAno && regra.fimMes ? { ano: regra.fimAno, mes: regra.fimMes } : horizonteRolante(hoje, HORIZONTE_MESES);
+async function ocorrenciasForaDaRegra(regra: { id: string; fimAno: number | null; fimMes: number | null; ocorrencias: number | null }, hoje: Competencia) {
+  const limite = limiteDaGeracao(regra as unknown as RegraRecorrencia, hoje, HORIZONTE_MESES);
   const validas = new Set(competenciasDaRegra(regra as unknown as RegraRecorrencia, limite).map((c) => `${c.ano}-${c.mes}`));
   const contas = await contasDaRecorrencia(regra.id);
   return futurasEmAberto(contas, hoje).filter((c) => !validas.has(`${c.refAno}-${c.refMes}`)).map((c) => c.id);
@@ -346,6 +401,8 @@ async function aplicarRegraNaConta(regra: Awaited<ReturnType<typeof buscarRegra>
       ...dadosHerdados(regra),
     },
   });
+  // Com rateio, a categoria e o centro são os da maior linha, no valor novo
+  await acompanharValorNoRateioPagar(prisma, { empresaId: regra.empresaId, contaId, novoTotal: valor });
 }
 
 /* ───────── editar uma OCORRÊNCIA com escopo ───────── */
@@ -353,6 +410,8 @@ async function aplicarRegraNaConta(regra: Awaited<ReturnType<typeof buscarRegra>
 export interface MudancaDaOcorrencia {
   valorTotal?: number;
   dataVencimento?: Date | null;
+  /** Regra antiga sem fim: o término, contando esta conta (P4, sempre com fim). Obrigatório nela */
+  ocorrencias?: number;
 }
 
 /**
@@ -374,10 +433,14 @@ export async function editarOcorrenciaComEscopo(
   const contas = await contasDaRecorrencia(conta.recorrenciaId);
   const lista = contas.map((c) => ({ id: c.id, refAno: c.refAno, refMes: c.refMes, status: c.status, valorPago: Number(c.valorPago) }));
   const alcance = ocorrenciasDoEscopo(lista, alvo, escopo);
+  let terminoNovo = false;
 
   if (escopo === "ESTA_E_PROXIMAS" && conta.refAno && conta.refMes) {
     const regra = await buscarRegra(empresaId, conta.recorrenciaId);
     if (regra.situacao === "ENCERRADA") throw new ErroRecorrencia(MSG_ENCERRADA, 409);
+    // Sempre com fim (P4): a regra antiga sem fim, mexida daqui para a frente, ganha o término
+    const semFim = regraSemFim(regra);
+    if (semFim && !ocorrenciasValidas(mudanca.ocorrencias)) throw new ErroRecorrencia(MSG_TERMINO_INVALIDO, 400);
     const dia = mudanca.dataVencimento ? mudanca.dataVencimento.getDate() : regra.diaVencimento;
     const mudancas = regraDoEscopo(regra as unknown as RegraRecorrencia, { ano: conta.refAno, mes: conta.refMes }, {
       ...(mudanca.valorTotal !== undefined && { valor: mudanca.valorTotal }),
@@ -390,8 +453,12 @@ export async function editarOcorrenciaComEscopo(
         ...(mudancas.diaVencimento !== undefined && { diaVencimento: mudancas.diaVencimento }),
         inicioAno: mudancas.inicioAno,
         inicioMes: mudancas.inicioMes,
+        ...(mudancas.ocorrencias !== undefined && { ocorrencias: mudancas.ocorrencias }),
+        // contado a partir desta conta, que passa a ser o início da regra
+        ...(semFim && { ocorrencias: mudanca.ocorrencias }),
       },
     });
+    terminoNovo = semFim;
   }
 
   for (const c of alcance) {
@@ -409,11 +476,26 @@ export async function editarOcorrenciaComEscopo(
         ...(venc !== undefined && { dataVencimento: venc }),
       },
     });
+    if (mudanca.valorTotal !== undefined) await acompanharValorNoRateioPagar(prisma, { empresaId, contaId: c.id, novoTotal: valor });
+  }
+  if (terminoNovo && conta.recorrenciaId) {
+    // O término novo: nasce o que passou a caber e sai do caminho o que ficou depois do fim
+    const atualizada = await buscarRegra(empresaId, conta.recorrenciaId);
+    await gerarContasDaRecorrencia(atualizada.id);
+    await cancelarContas(await ocorrenciasForaDaRegra(atualizada, competenciaCorrente()), "Fora do período da despesa recorrente: ocorrência cancelada.");
   }
   return { alcancadas: alcance.length };
 }
 
 /* ───────── tornar uma conta avulsa em recorrente ───────── */
+
+/** O rateio da conta, no valor da regra (null quando a conta não tem rateio ou o valor não dá para dividir) */
+async function rateioParaRegra(contaId: string, valor: number): Promise<LinhaRateio[] | null> {
+  const linhas = await lerRateioPagar(prisma, contaId);
+  if (!temRateio(linhas)) return null;
+  const novas = distribuirRateio(linhas, valor);
+  return motivoRateioInvalido(valor, novas) ? null : novas;
+}
 
 /**
  * Pega uma conta que já existe e a transforma na PRIMEIRA ocorrência de uma despesa recorrente:
@@ -438,6 +520,9 @@ export async function tornarContaRecorrente(empresaId: string, contaId: string, 
     centroCustoId: d.centroCustoId ?? conta.centroCustoId,
     formaPagamento: d.formaPagamento ?? conta.formaPagamento,
     contaBancariaId: d.contaBancariaId ?? conta.contaBancariaId,
+    codigoReferencia: d.codigoReferencia ?? conta.codigoReferencia,
+    // a conta com rateio repete o rateio (as linhas no valor da regra)
+    rateio: d.rateio ?? await rateioParaRegra(conta.id, d.valor ?? Number(conta.valorTotal)),
     valor: d.valor ?? Number(conta.valorTotal),
     inicioAno: inicio.ano,
     inicioMes: inicio.mes,
@@ -446,12 +531,13 @@ export async function tornarContaRecorrente(empresaId: string, contaId: string, 
   // a conta que já existia passa a ser a ocorrência daquela competência (sem duplicar)
   const duplicada = await prisma.contaPagar.findFirst({
     where: { recorrenciaId: regra.id, refAno: inicio.ano, refMes: inicio.mes },
-    select: { id: true },
+    select: { id: true, recorrenciaNumero: true },
   });
-  if (duplicada) await prisma.contaPagar.delete({ where: { id: duplicada.id } }); // nasceu agora, sem histórico
+  // nasceu agora, sem histórico (o rateio dela sai junto, em cascata)
+  if (duplicada) await prisma.contaPagar.delete({ where: { id: duplicada.id } });
   await prisma.contaPagar.update({
     where: { id: conta.id },
-    data: { recorrenciaId: regra.id, refAno: inicio.ano, refMes: inicio.mes },
+    data: { recorrenciaId: regra.id, refAno: inicio.ano, refMes: inicio.mes, recorrenciaNumero: duplicada?.recorrenciaNumero ?? null },
   });
   return { regra };
 }

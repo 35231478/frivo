@@ -59,10 +59,9 @@ function CampoObra({ valor, onChange }: { valor: string; onChange: (v: string) =
 /**
  * NOVA DESPESA (docs/contas-pagar/proposta.md, Parte 1, P1): o formulário comum da Nova receita no tipo despesa.
  * O que só a despesa tem entra pelos encaixes: pedido de compra ao lado do fornecedor, obra no fim das informações,
- * linha digitável abaixo da forma (Boleto, à vista) e a repetição de hoje (até o módulo comum, P4), com o
- * colaborador (salário, pró-labore) dentro dela.
+ * linha digitável abaixo da forma (Boleto, à vista) e a repetição do módulo comum (P4, lib/financeiro/recorrencia.ts:
+ * sempre com fim, com o rateio e o código), com o colaborador (salário, pró-labore) dentro dela.
  */
-export const MSG_RATEIO_NA_REPETICAO = "Repetir com rateio ainda não dá: desligue o rateio ou salve sem repetir.";
 
 export function NovaDespesa({ contaPadraoId }: { contaPadraoId?: string | null }) {
   const { pode } = usePermissoes();
@@ -85,11 +84,8 @@ export function NovaDespesa({ contaPadraoId }: { contaPadraoId?: string | null }
 
   async function salvarRegra(d: DadosLancamento): Promise<{ aviso: string } | { erro: string }> {
     const corpo = { ...corpoDaRecorrencia(rec), descricao: d.descricao.trim(), valor: d.valor };
-    const problema = validarRegra(corpo);
+    const problema = validarRegra(corpo, { comFim: true });
     if (problema) return { erro: problema };
-    if (!tecnicoId && !d.contraparteId) return { erro: "Escolha o fornecedor ou o colaborador." };
-    // A regra da repetição guarda uma categoria só; o rateio na repetição entra com o P4 (repetição no módulo comum)
-    if (d.rateio) return { erro: MSG_RATEIO_NA_REPETICAO };
     try {
       const res = await fetch("/api/contas-pagar/recorrencias", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -102,6 +98,9 @@ export function NovaDespesa({ contaPadraoId }: { contaPadraoId?: string | null }
           formaPagamento: d.formaPagamento || null,
           contaBancariaId: d.contaBancariaId || null,
           observacao: d.observacao.trim() || null,
+          codigoReferencia: d.codigoReferencia.trim() || null,
+          // Com rateio, cada ocorrência repete as linhas (a categoria e o centro vêm da maior)
+          rateio: d.rateio ?? null,
         }),
       });
       if (!res.ok) { const e = await res.json().catch(() => ({})); return { erro: e.erro ?? "Não foi possível criar a despesa repetida." }; }

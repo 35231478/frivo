@@ -34,8 +34,7 @@ dos dois lados. Este PR dá ao contas a pagar as tabelas dele e liga a chave na 
 
 ## O que fica para depois
 
-- **Repetir com rateio**: a regra da repetição guarda uma categoria só. Repetir com o rateio ligado mostra "Repetir com
-  rateio ainda não dá". Entra com o P4, a repetição no módulo comum.
+- **Repetir com rateio**: entrou no P4 (`p4-repeticao.md`).
 - **Relatórios por categoria somando pelas linhas**: entram com a parte de relatórios (P8), como no receber.
 
 ## Banco

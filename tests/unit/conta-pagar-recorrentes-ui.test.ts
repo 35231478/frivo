@@ -206,13 +206,18 @@ describe("Nova conta a pagar: 'Repetir esta conta'", () => {
     expect(($("[data-dia-vencimento]") as HTMLSelectElement).value).toBe("15");
   });
 
-  it("'Personalizar…' abre a frequência e o término, e o que ele confirma vale", async () => {
+  it("'Personalizar…' abre a frequência e o término (só N ocorrências: sempre com fim), e o que ele confirma vale", async () => {
     await form();
     await clicar("[data-toggle-recorrente] input");
     await escolher("[data-config-repeticao]", "CUSTOM");
     expect($("[data-personalizar-recorrencia]"), "o modal da recorrência abre").toBeTruthy();
     await digitar("[data-passo-meses]", "2");
-    await clicar("[data-termino='OCORRENCIAS'] input[type=radio]");
+    // sempre com fim (P4): nem "sem data para terminar" nem "até um mês"
+    expect($("[data-termino='INDEFINIDO']")).toBeNull();
+    expect($("[data-termino='DATA']")).toBeNull();
+    await digitar("[data-ocorrencias]", "121");
+    await clicar("[data-confirmar-personalizar]");
+    expect(texto($("[data-erro-personalizar]"))).toBe("Termina após: de 1 a 120 ocorrências.");
     await digitar("[data-ocorrencias]", "6");
     await clicar("[data-confirmar-personalizar]");
     expect($("[data-personalizar-recorrencia]")).toBeFalsy();
@@ -232,7 +237,6 @@ describe("Nova conta a pagar: 'Repetir esta conta'", () => {
     // frequência e término pelo "Personalizar…"
     await escolher("[data-config-repeticao]", "CUSTOM");
     await digitar("[data-passo-meses]", "3");
-    await clicar("[data-termino='OCORRENCIAS'] input[type=radio]");
     await digitar("[data-ocorrencias]", "4");
     await clicar("[data-confirmar-personalizar]");
     await clicar("[data-valor-estimado] input");

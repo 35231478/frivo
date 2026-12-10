@@ -182,8 +182,9 @@ describe.skipIf(!URL)("SQL de produção: contas a pagar recorrentes (PostgreSQL
       cwd: RAIZ, env: { ...process.env, DATABASE_URL: `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}` }, stdio: "pipe",
     });
     // a tabela da regra nasce inteira neste SQL: tem de bater coluna por coluna, menos as que um SQL POSTERIOR
-    // acrescenta (cada um com o seu teste): conta_bancaria_id (2027-05-16_contas_pagar_conta_bancaria.sql)
-    const POSTERIORES = /^conta_bancaria_id /;
+    // acrescenta (cada um com o seu teste): conta_bancaria_id (2027-05-16_contas_pagar_conta_bancaria.sql), rateio e
+    // codigo_referencia (2027-05-22_repeticao_contas_pagar.sql)
+    const POSTERIORES = /^(conta_bancaria_id|rateio|codigo_referencia) /;
     const doPrismaNaRegra = colunas(PRISMA, R).replaceAll(`${PRISMA}.`, "").split("\n").filter((l) => !POSTERIORES.test(l)).join("\n");
     expect(colunas(SCHEMA, R), "a regra").toBe(doPrismaNaRegra);
 
@@ -199,7 +200,8 @@ describe.skipIf(!URL)("SQL de produção: contas a pagar recorrentes (PostgreSQL
     for (const t of [R, T]) {
       const meus = indices(SCHEMA, t).replaceAll(`${SCHEMA}.`, "").split("\n").sort();
       const dele = indices(PRISMA, t).replaceAll(`${PRISMA}.`, "").split("\n").sort();
-      for (const i of dele.filter((x) => /recorrencia|ref_ano|tecnico_id|favorecido|situacao/.test(x))) {
+      // menos o do número da ocorrência, que vem de um SQL posterior (2027-05-22_repeticao_contas_pagar.sql)
+      for (const i of dele.filter((x) => /recorrencia|ref_ano|tecnico_id|favorecido|situacao/.test(x) && !/recorrencia_numero/.test(x))) {
         expect(meus, `${t}: ${i}`).toContain(i);
       }
     }

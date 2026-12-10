@@ -12,12 +12,12 @@ import { Dica } from "@/components/ui/dica";
 import { cn, formatarData, formatarMoeda, LABELS_AJUSTE_FIM_SEMANA } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import {
-  ATALHOS_REPETICAO, MAX_DIA, MIN_DIA, PASSO_MAX, PERSONALIZAR, atalhoDaRegra, previaDaRegra, textoRepeticao,
-  type FormRecorrencia,
-} from "@/lib/financeiro/conta-pagar-recorrencia";
+  ATALHOS_REPETICAO, MAX_DIA, MAX_OCORRENCIAS, MIN_DIA, PASSO_MAX, PERSONALIZAR, atalhoDaRegra, ocorrenciasValidas,
+  previaDaRegra, textoRepeticao, type FormRecorrencia,
+} from "@/lib/financeiro/recorrencia";
 
 const AJUDA_REPETICAO = "A repetição fica dentro da própria conta: ligando aqui, o sistema abre uma conta a pagar por mês (ou no intervalo escolhido), cada uma independente. Pagar, ajustar ou cancelar uma não mexe nas outras, e o ajuste de uma conta já aberta pergunta se vale só para ela ou daqui para a frente.";
-const AJUDA_PREVIA = "São as contas que vão nascer com esta regra. Sem data para terminar, o sistema mantém sempre uns 12 meses abertos à frente e vai empurrando esse horizonte sozinho.";
+const AJUDA_PREVIA = `São as contas que vão nascer com esta regra, todas de uma vez. A repetição sempre termina: até ${MAX_OCORRENCIAS} ocorrências.`;
 
 /** Ordinais do "Cobrar sempre no": 1º dia do mês … 31º dia do mês */
 const DIAS = Array.from({ length: MAX_DIA - MIN_DIA + 1 }, (_, i) => i + MIN_DIA);
@@ -71,9 +71,7 @@ export function CamposRecorrencia({ valor: f, onChange, anoBase, descricao, valo
     if (!a) return;
     onChange({
       ...f, passoMeses: String(a.passoMeses),
-      termino: a.ocorrencias ? "OCORRENCIAS" : "INDEFINIDO",
-      ocorrencias: a.ocorrencias ? String(a.ocorrencias) : "",
-      fimAno: "", fimMes: "",
+      termino: "OCORRENCIAS", ocorrencias: String(a.ocorrencias), fimAno: "", fimMes: "",
     });
   }
 
@@ -95,6 +93,10 @@ export function CamposRecorrencia({ valor: f, onChange, anoBase, descricao, valo
           </Select>
         </FormField>
       </FormGrid>
+      {/* A regra antiga sem fim, ao ser editada, pede o término (sempre com fim) */}
+      {!ocorrenciasValidas(regra.ocorrencias) && (
+        <p className="text-sm text-atrasado-texto" data-pede-termino>Escolha quantas vezes repetir.</p>
+      )}
 
       <div className="space-y-3">
         <p className="text-sm font-semibold text-ink border-b border-surface-border pb-2">Condição de pagamento</p>
@@ -172,23 +174,19 @@ export function CamposRecorrencia({ valor: f, onChange, anoBase, descricao, valo
 /** A ajuda do toggle, para a tela que liga a repetição não repetir o texto */
 export const AJUDA_REPETIR = AJUDA_REPETICAO;
 
-/** "Personalizar…": a frequência e o término, do jeito que a pessoa quiser. */
-function PersonalizarRecorrencia({ valor, anoBase, onConfirmar, onCancelar }: {
+/** "Personalizar…": a frequência e o número de ocorrências (sempre com fim, até MAX_OCORRENCIAS). */
+function PersonalizarRecorrencia({ valor, onConfirmar, onCancelar }: {
   valor: FormRecorrencia; anoBase: number;
   onConfirmar: (f: FormRecorrencia) => void; onCancelar: () => void;
 }) {
-  const [f, setF] = useState(valor);
+  const [f, setF] = useState<FormRecorrencia>({ ...valor, termino: "OCORRENCIAS", fimAno: "", fimMes: "" });
   const [erro, setErro] = useState("");
   const upd = <K extends keyof FormRecorrencia>(k: K, v: FormRecorrencia[K]) => setF((s) => ({ ...s, [k]: v }));
-  const anos = Array.from({ length: 6 }, (_, i) => anoBase + i);
 
   function confirmar() {
     const passo = Number(f.passoMeses);
     if (!Number.isInteger(passo) || passo < 1 || passo > PASSO_MAX) { setErro(`Repetir a cada: de 1 a ${PASSO_MAX} meses.`); return; }
-    if (f.termino === "OCORRENCIAS" && (!Number.isInteger(Number(f.ocorrencias)) || Number(f.ocorrencias) < 1)) {
-      setErro("Informe quantas ocorrências."); return;
-    }
-    if (f.termino === "DATA" && (!f.fimAno || !f.fimMes)) { setErro("Escolha o mês e o ano do término."); return; }
+    if (!ocorrenciasValidas(Number(f.ocorrencias))) { setErro(`Termina após: de 1 a ${MAX_OCORRENCIAS} ocorrências.`); return; }
     onConfirmar(f);
   }
 
@@ -211,29 +209,11 @@ function PersonalizarRecorrencia({ valor, anoBase, onConfirmar, onCancelar }: {
 
       <div className="space-y-3">
         <p className="text-sm font-semibold text-ink border-b border-surface-border pb-2">Término da recorrência</p>
-        <label className="flex items-center gap-2 text-sm text-ink cursor-pointer" data-termino="OCORRENCIAS">
-          <input type="radio" name="termino-recorrencia" checked={f.termino === "OCORRENCIAS"} onChange={() => upd("termino", "OCORRENCIAS")} />
-          Após
-          <Input type="number" min={1} className={cn(PLANILHA.numero, "w-24")} value={f.ocorrencias}
-            onChange={(e) => setF((s) => ({ ...s, ocorrencias: e.target.value, termino: "OCORRENCIAS" }))} data-ocorrencias aria-label="Quantas ocorrências" />
+        <label className="flex items-center gap-2 text-sm text-ink" data-termino="OCORRENCIAS">
+          Termina após
+          <Input type="number" min={1} max={MAX_OCORRENCIAS} className={cn(PLANILHA.numero, "w-24")} value={f.ocorrencias}
+            onChange={(e) => upd("ocorrencias", e.target.value)} data-ocorrencias aria-label="Quantas ocorrências" />
           ocorrências
-        </label>
-        <label className="flex flex-wrap items-center gap-2 text-sm text-ink cursor-pointer" data-termino="DATA">
-          <input type="radio" name="termino-recorrencia" checked={f.termino === "DATA"} onChange={() => upd("termino", "DATA")} />
-          Até
-          <Select value={f.fimMes} onChange={(e) => setF((s) => ({ ...s, fimMes: e.target.value, termino: "DATA" }))} className="w-36" data-fim-mes aria-label="Mês do término">
-            <option value="">Mês</option>
-            {["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
-              .map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-          </Select>
-          <Select value={f.fimAno} onChange={(e) => setF((s) => ({ ...s, fimAno: e.target.value, termino: "DATA" }))} className="w-28" data-fim-ano aria-label="Ano do término">
-            <option value="">Ano</option>
-            {anos.map((a) => <option key={a} value={a}>{a}</option>)}
-          </Select>
-        </label>
-        <label className="flex items-center gap-2 text-sm text-ink cursor-pointer" data-termino="INDEFINIDO">
-          <input type="radio" name="termino-recorrencia" checked={f.termino === "INDEFINIDO"} onChange={() => upd("termino", "INDEFINIDO")} />
-          Sem data para terminar
         </label>
       </div>
 

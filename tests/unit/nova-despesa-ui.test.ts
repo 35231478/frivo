@@ -142,11 +142,11 @@ describe("Nova despesa: Repetir lançamento", () => {
     expect($("[data-parcelamento]")).toBeNull();
     expect($('[data-campo-nome="dataVencimento"]')).toBeNull();
     expect($("[data-campos-repeticao]")).not.toBeNull();
-    // Sem fornecedor nem colaborador, a tela diz o que falta e nada vai ao servidor
     await preencherBasico("1200");
-    await clicar($("[data-salvar]"));
-    expect(posts()).toHaveLength(0);
-    expect(txt(document.body)).toContain("Escolha o fornecedor ou o colaborador.");
+    // Sempre com fim (P4): os atalhos são todos com número de vezes; abre em 12
+    const atalhos = [...($("[data-config-repeticao]") as HTMLSelectElement).options].map((o) => o.textContent ?? "");
+    expect(atalhos.some((t) => /sem data/.test(t))).toBe(false);
+    expect(($("[data-config-repeticao]") as HTMLSelectElement).value).toBe("MENSAL_12");
 
     await escolher($("[data-colaborador]") as HTMLSelectElement, "t1");
     await clicar($("[data-salvar]"));
