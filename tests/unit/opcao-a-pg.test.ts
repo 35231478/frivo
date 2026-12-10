@@ -270,7 +270,7 @@ describe.skipIf(!URL_PG)("Faturamento — Opção A ligada: P2 + P3 (PostgreSQL 
     expect(depois.saldoPrevisto).toBe(antes.saldoPrevisto);
   });
 
-  it("P3: painel e fluxo de caixa mostram o 'a faturar' (linha no card com ⓘ; card, série e lista no fluxo)", async () => {
+  it("P3: o painel mostra o 'a faturar' (linha no card com ⓘ); o fluxo diário (F4) não", async () => {
     logar("e3");
     try {
       const { default: Painel } = await import("@/app/(dashboard)/financeiro/page");
@@ -283,15 +283,12 @@ describe.skipIf(!URL_PG)("Faturamento — Opção A ligada: P2 + P3 (PostgreSQL 
       expect(h).not.toContain("Receber (com a faturar) − Pagar (em aberto)");
       expect(h).not.toContain("Saldo previsto do mês");
 
+      // F4: o fluxo de caixa virou o diário do Conta Azul, só com o que é conta ou dinheiro; o a faturar fica no painel
+      // (pergunta 3 do docs/fluxo-extrato/perguntas.md)
       const { default: Fluxo } = await import("@/app/(dashboard)/financeiro/fluxo-caixa/page");
       const f = renderToStaticMarkup(await Fluxo({ searchParams: Promise.resolve({ mes: "11", ano: "2026" }) }));
-      // o valor DO CARD (não o da legenda/lista mais abaixo)
-      const valorCard = f.match(/data-card-fluxo="A faturar \(orçamentos aprovados\)"[\s\S]*?tabular-nums[^>]*>([^<]+)</)![1];
-      expect(valorCard).toMatch(/R\$\s?2\.800,00/);
-      expect(f).toContain('data-serie-a-faturar="2800"');
-      expect(f).toMatch(/data-item-a-faturar="[^"]+"/);
-      // FIN-17: sem OS, a linha não traz o jargão "sem previsão de OS: mês corrente"
-      expect(f.replace(/<[^>]+>/g, " ")).not.toContain("sem previsão de OS");
+      expect(f).not.toContain("A faturar");
+      expect(f).not.toContain("data-item-a-faturar");
     } finally { logar(); }
   });
 });

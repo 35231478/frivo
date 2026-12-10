@@ -267,7 +267,7 @@ Fluxo de caixa diário                                [Acessar relatório avanç
 - Tela vazia (mês sem nenhum movimento): "Nenhuma movimentação em dezembro de 2026." e o Nova ▾. Sem
   "Gerar relatório": o Frivo calcula na hora. Fica escrito como diferença.
 - Gráfico: uma barra por dia, entradas para cima e saídas para baixo, no mesmo eixo do saldo (um eixo só). A
-  transferência usa a cor do lado dela com textura, para não depender só da cor. Passar o mouse mostra os cinco
+  transferência usa a cor do lado dela só no contorno (barra vazada), para não depender só da cor. Passar o mouse mostra os cinco
   números do dia. A tabela embaixo é a versão em texto do gráfico.
 - No celular: o gráfico rola de lado; a tabela vira um cartão por dia, com o saldo em destaque e as quatro
   colunas embaixo; os dias sem movimento ficam numa linha só, recolhida.
@@ -313,6 +313,26 @@ O relatório avançado do diário. O print do Conta Azul ainda não veio; entra 
 | Saldo previsto | O saldo projetado do último dia do diário |
 | A faturar, Perdas do mês | Pergunta 3 (sugestão: ficam no Painel financeiro, onde já estão) |
 | Gráfico de 6 meses | O gráfico do mensal |
+
+**Como o F4 entrou (o diário).**
+
+- **Uma conta só.** `lib/financeiro/fluxo-diario.ts` soma por dia as linhas do extrato (F2) que mexem no saldo.
+  O servidor (`fluxoDiarioDaEmpresa`) chama o mesmo `extratoDaEmpresa` com o mês e o filtro de conta, então o
+  saldo de cada dia, o do extrato e o das contas são o mesmo número. A vencida em aberto fica fora, como no extrato.
+- **Saldo inicial** de conta cadastrada no mês entra no saldo do dia dela, sem coluna própria (o diário do Conta
+  Azul tem só as quatro colunas). No mensal ele tem a linha "Saldo inicial" (4.2).
+- **Links antigos.** `?mes=12&ano=2026` e `?aba=realizado` abrem o diário do mesmo mês. Clicar num dia abre o
+  extrato daquele dia (`periodo=hoje&ref=`), com o mesmo filtro de conta.
+- **Exportar ▾**: Planilha (CSV, com o saldo do mês anterior, os dias e o total) e PDF (página de impressão). As
+  duas saem da mesma conta da tela.
+- **Nova ▾** (Receita, Despesa, Transferência, com Alt+R, D e T) virou um componente só, usado pelo extrato e pela
+  tela vazia do fluxo.
+- **Quem vê:** a permissão Fluxo de caixa, como o extrato. Quem tem só Contas a receber não abre o fluxo.
+- **O que saiu:** as abas Previsto e Realizado, os cards e o gráfico de 6 meses (tabela 4.4). "Saldo previsto",
+  "A faturar" e "Perdas do mês" ficam no Painel financeiro (pergunta 3); a dica do Saldo previsto no Painel não
+  fala mais do fluxo.
+- **Fica para depois:** o par Diário | Mensal entra com o mensal (F6); Acessar relatório avançado ▾ entra com a
+  Análise por categorias (F7). Sem "Gerar relatório": o Frivo calcula na hora.
 
 ## Parte 5. Visão de competência
 

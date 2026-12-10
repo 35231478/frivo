@@ -76,6 +76,8 @@ export interface LinhaExtrato extends Omit<Movimento, "origem"> {
   status: string | null;
   /** O saldo depois desta linha (só das contas escolhidas) */
   saldo: number;
+  /** A linha mexeu no saldo (montarExtrato marca): a vencida em aberto e o movimento de antes do saldo inicial não */
+  movimentaSaldo?: boolean;
 }
 
 /** A situação de uma linha em aberto pelo dia: Vencido (antes de hoje) ou Em aberto */
@@ -209,7 +211,8 @@ export function montarExtrato(p: {
   const soma = { ra: [0, 0], rr: [0, 0], da: [0, 0], dr: [0, 0] };
   for (const l of linhas) {
     const v = cent(l.valor);
-    if (contaNoSaldo(l)) corrido += l.tipo === "ENTRADA" ? v : -v;
+    l.movimentaSaldo = contaNoSaldo(l);
+    if (l.movimentaSaldo) corrido += l.tipo === "ENTRADA" ? v : -v;
     l.saldo = reais(corrido);
     if (foraDosTotais(l)) continue;
     const k = l.tipo === "ENTRADA" ? (l.realizada ? "rr" : "ra") : (l.realizada ? "dr" : "da");
