@@ -45,11 +45,13 @@ const reaisCurto = (v: number) => v.toLocaleString("pt-BR", { style: "currency",
  * Um filtro com valor na URL aparece sozinho (já marcado). "Limpar filtros" zera todos e a busca; o
  * período fica (é navegação, não filtro). No celular tudo empilha.
  */
-export function BarraFiltros({ periodo, busca, filtros = [], paramBusca = "q", navegar, extras, className, compacto = false, rapidos = [] }: {
+export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca = "q", navegar, extras, className, compacto = false, rapidos = [] }: {
   /** O seletor de período (BarraPeriodo) — opcional nas listas sem período */
   periodo?: ReactNode;
   /** O campo de busca (BuscaUrl / CampoBusca) */
   busca: ReactNode;
+  /** Campos fixos entre a busca e "Mais filtros", cada um com o rótulo em cima (ex.: a Conta do extrato) */
+  campos?: ReactNode;
   /** Os filtros do menu "Mais filtros" */
   filtros?: FiltroDef[];
   /** O parâmetro da busca ("q", "busca", "fornecedor"…), limpo junto */
@@ -116,6 +118,7 @@ export function BarraFiltros({ periodo, busca, filtros = [], paramBusca = "q", n
             {busca}
           </label>
         ) : <div className="flex-1 min-w-0" />}
+        {campos}
         <div className="flex items-center gap-2 flex-wrap">
           {rapidos.filter((f) => f.quantidade > 0 || rapidoLigado(f)).map((f) => {
             const ligado = rapidoLigado(f);
