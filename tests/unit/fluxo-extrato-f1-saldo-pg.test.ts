@@ -95,13 +95,14 @@ describe.skipIf(!URL_PG)("F1: saldo das contas e Realizado, uma regra só (Postg
     expect([o.ativas, o.emBranco, o.total]).toEqual([12777, -3333, 9444]);
   });
 
-  it("o que mudou no mês nas contas e no \"(Em branco)\" é o saldo do Realizado do mês", async () => {
-    const { saldosDaEmpresa } = await import("@/lib/financeiro/movimentos-server");
-    const { realizadoNoPeriodo } = await import("@/lib/financeiro/fluxo-caixa-server");
+  it("o que mudou no mês nas contas e no \"(Em branco)\" é o saldo dos movimentos realizados do mês", async () => {
+    const { saldosDaEmpresa, fontesDoRealizado } = await import("@/lib/financeiro/movimentos-server");
+    const { movimentosRealizados } = await import("@/lib/financeiro/movimentos");
     const { lerPeriodo } = await import("@/lib/periodo");
-    const r = await realizadoNoPeriodo("e1", lerPeriodo({ mes: "2026-12" }, AGORA));
+    const periodo = lerPeriodo({ mes: "2026-12" }, AGORA);
+    const movimentos = movimentosRealizados(await fontesDoRealizado("e1", periodo), periodo.dias);
     // até hoje: o recebimento de 15/12 é do mês, mas ainda não aconteceu
-    const ateHoje = r.movimentos.filter((m) => m.dia <= "2026-12-10");
+    const ateHoje = movimentos.filter((m) => m.dia <= "2026-12-10");
     const s = await saldosDaEmpresa("e1", AGORA);
     const mudou = (s.porConta.get("inter")! - 1000) + (s.porConta.get("itau")! - 200) + s.emBranco;
     const saldoRealizado = ateHoje.reduce((t, m) => t + (m.tipo === "ENTRADA" ? m.valor : -m.valor), 0);

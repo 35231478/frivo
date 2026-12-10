@@ -213,10 +213,13 @@ describe("F2: a tela, o Exportar e o Imprimir", () => {
 
   it("título Extrato, Nova com Receita (Alt+R) e Despesa (Alt+D), Exportar, Imprimir, os cinco totais e o seletor de conta", () => {
     expect(tela).toContain('<h1 className="page-title">Extrato</h1>');
-    expect(tela).toContain("Alt+R");
-    expect(tela).toContain("Alt+D");
-    expect(tela).toContain("/financeiro/contas-receber/nova");
-    expect(tela).toContain("/financeiro/contas-pagar/nova");
+    // O Nova ▾ é o mesmo do fluxo de caixa (F4): components/financeiro/menu-novo-lancamento
+    expect(tela).toContain("<MenuNovoLancamento podeReceber={p.podeReceber}");
+    const nova = ler("components/financeiro/menu-novo-lancamento.tsx");
+    expect(nova).toContain("Alt+R");
+    expect(nova).toContain("Alt+D");
+    expect(nova).toContain("/financeiro/contas-receber/nova");
+    expect(nova).toContain("/financeiro/contas-pagar/nova");
     for (const t of ["Receitas em aberto", "Receitas realizadas", "Despesas em aberto", "Despesas realizadas", "Total do período"]) expect(tela).toContain(t);
     expect(tela).toContain("<SeletorContas");
     expect(tela).toContain('tela="extrato"');

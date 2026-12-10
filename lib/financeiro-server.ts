@@ -1004,7 +1004,7 @@ export async function resumoFinanceiro(empresaId: string) {
     vencidoReceber: { valor: saldoDoAgregado(vencidoReceber), qtd: vencidoReceber._count },
     aPagarMes: { valor: totalAPagarMes, qtd: aPagarMesAgg._count },
     pagasVencidas: { valor: num(pagasVencidas._sum?.saldoRestante), qtd: pagasVencidas._count },
-    // FIN-10: a mesma regra do Saldo previsto do Fluxo de caixa (lib/financeiro/fluxo-caixa)
+    // FIN-10: a regra do Saldo previsto (lib/financeiro/fluxo-caixa)
     saldoPrevisto: saldoPrevisto({ aReceber: contasAReceberMes, atrasado: 0, aFaturar: faturar.valor, aPagar: totalAPagarMes }),
     meses,
     alertas: {
