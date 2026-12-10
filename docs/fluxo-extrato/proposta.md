@@ -85,6 +85,19 @@ futuro soma também o previsto até ele (a vencida em aberto: pergunta 1).
 - Fluxo › Realizado passa a usar os mesmos movimentos (até a Parte 4 substituir a tela).
 - Nenhum número de hoje é gravado: o saldo continua calculado na hora.
 
+**Como o F1 entrou (antes das respostas e do P0).**
+
+- **Pergunta 1** (vencida em aberto) não entra no F1: o F1 só mexe no saldo de hoje e no Realizado, que são só o
+  que já aconteceu. Ela vale a partir do F2.
+- **Pergunta 2** (movimentos sem conta) segue a sugestão: "(Em branco)" ao lado do "Saldo das contas ativas", com o
+  total das duas coisas, só enquanto houver movimento sem conta. O "(Em branco)" conta a partir da data de saldo
+  inicial mais antiga das contas da empresa (antes disso, o saldo inicial de cada conta já tem o que aconteceu); sem
+  nenhuma data, desde o primeiro movimento. A regra fica num lugar só (`inicioDoEmBranco`, em
+  `lib/financeiro/movimentos.ts`): se a resposta for outra, muda ali.
+- **P0 do pagar.** Até ele entrar, todo pagamento fica em "(Em branco)". Quando o pagamento passar a guardar a
+  conta, o P0 troca uma linha em `lib/financeiro/movimentos-server.ts` (`contaDoPagamento` e o campo no select do
+  pagamento); a regra e as telas não mudam. Nenhum arquivo do contas a pagar é tocado pelo F1.
+
 ## Parte 2. Extrato de movimentações
 
 Tela nova, `/financeiro/extrato`, no menu como "Extrato de movimentações" e com o título "Extrato", como no

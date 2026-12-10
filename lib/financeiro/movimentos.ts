@@ -1,0 +1,203 @@
+/**
+ * Movimentos de dinheiro: a lista única de onde saem o saldo das contas, o Realizado do fluxo de caixa e, depois,
+ * o extrato (docs/fluxo-extrato/proposta.md, Parte 1). Regras puras (sem Prisma): o servidor
+ * (movimentos-server) busca só da empresa e passa por aqui; os testes usam as MESMAS funções.
+ *
+ * O que é movimento (realizado):
+ *  - RECEBIMENTO: cada recebimento de conta a receber, não estornado, de conta não cancelada e não excluída, pelo
+ *    dinheiro que entrou (o servidor manda o valor com juros e multa, menos o desconto), na data dele;
+ *  - RECEBIDA_ANTIGA: conta RECEBIDA de antes dos recebimentos (sem nenhum gravado), pelo valor, na data de
+ *    recebimento. Não diz em que conta caiu: fica sem conta;
+ *  - PAGAMENTO: cada pagamento de conta a pagar, não estornado, de conta não cancelada, na data dele.
+ *
+ * A conta bancária de cada movimento é a gravada nele; sem conta = "(Em branco)", como no Conta Azul (pergunta 2 do
+ * docs/fluxo-extrato/perguntas.md). Nada é adivinhado nem gravado aqui.
+ */
+import { chaveDiaCivil } from "@/lib/fuso";
+import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
+
+const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+const reais = (c: number) => c / 100;
+
+/** Dias civis inclusivos do período ("AAAA-MM-DD"); null = sem limite */
+export type DiasPeriodo = { de: string | null; ate: string | null } | null;
+
+export const noPeriodo = (dia: string, dias: DiasPeriodo) => !dias || ((!dias.de || dia >= dias.de) && (!dias.ate || dia <= dias.ate));
+
+export const hrefContaPagar = (id: string) => `/financeiro/contas-pagar/${id}`;
+
+/** Um recebimento de conta a receber (ContaReceberRecebimento) */
+export interface RecebimentoCaixa {
+  id: string;
+  /** O dinheiro que entrou (dinheiroDoRecebimento) */
+  valor: unknown;
+  /** Dia do recebimento (dia civil gravado à meia-noite UTC; com hora, vale o dia em Brasília) */
+  data: Date | string;
+  estornadoEm?: Date | string | null;
+  /** A conta bancária em que o dinheiro caiu (null = sem conta) */
+  contaBancariaId?: string | null;
+  conta: { id: string; numero: string; descricao: string; valor: unknown; status: string; excluidaEm?: Date | string | null; nome: string };
+}
+/** Conta RECEBIDA antiga (antes dos recebimentos: valorRecebido 0): o recebido é o valor, na data de recebimento */
+export interface RecebidaAntigaCaixa {
+  id: string; numero: string; descricao: string; valor: unknown; status: string; valorRecebido: unknown;
+  dataRecebimento: Date | string | null; excluidaEm?: Date | string | null; nome: string;
+}
+/** Um pagamento de conta a pagar (PagamentoContaPagar) */
+export interface PagamentoCaixa {
+  id: string;
+  valor: unknown;
+  dataPagamento: Date | string;
+  estornadoEm?: Date | string | null;
+  /** A conta bancária de onde o dinheiro saiu (null = sem conta; o pagamento ainda não guarda a conta: P0 do pagar) */
+  contaBancariaId?: string | null;
+  conta: { id: string; numero: string; descricao: string; valorTotal: unknown; status: string; nome: string };
+}
+
+/** O que o servidor busca: as três fontes do dinheiro que se mexeu */
+export interface FontesRealizado {
+  recebimentos: RecebimentoCaixa[];
+  antigas: RecebidaAntigaCaixa[];
+  pagamentos: PagamentoCaixa[];
+}
+
+/** O recebimento entra no caixa? Estornado não entrou; conta cancelada ou excluída fica fora */
+export const recebimentoValendo = (r: Pick<RecebimentoCaixa, "estornadoEm" | "conta">) =>
+  !r.estornadoEm && r.conta.status !== "CANCELADO" && !r.conta.excluidaEm;
+/** A recebida antiga entra no caixa? Só RECEBIDO sem recebimento gravado, com data, não excluída */
+export const recebidaAntigaValendo = (c: RecebidaAntigaCaixa) =>
+  c.status === "RECEBIDO" && cent(c.valorRecebido) === 0 && !!c.dataRecebimento && !c.excluidaEm;
+/** O pagamento sai do caixa? Estornado não saiu; conta cancelada fica fora */
+export const pagamentoValendo = (p: Pick<PagamentoCaixa, "estornadoEm" | "conta">) => !p.estornadoEm && p.conta.status !== "CANCELADO";
+
+export type OrigemMovimento = "RECEBIMENTO" | "RECEBIDA_ANTIGA" | "PAGAMENTO";
+
+export interface Movimento {
+  /** "r-", "a-" ou "p-" e o id do registro */
+  id: string;
+  origem: OrigemMovimento;
+  tipo: "ENTRADA" | "SAIDA";
+  /** "AAAA-MM-DD": o dia em que o dinheiro se mexeu (em Brasília) */
+  dia: string;
+  /** Sempre positivo; o tipo diz se entrou ou saiu */
+  valor: number;
+  /** A conta bancária; null = "(Em branco)" */
+  contaBancariaId: string | null;
+  /** Pagou ou recebeu só parte da conta */
+  parcial: boolean;
+  /** A conta a receber ou a pagar de onde veio */
+  contaId: string;
+  numero: string;
+  descricao: string;
+  /** Cliente (entrada) ou fornecedor (saída) */
+  nome: string;
+  href: string;
+}
+
+/**
+ * Os movimentos realizados do período (null = todos), na ordem do dia; no mesmo dia, entradas antes das saídas.
+ */
+export function movimentosRealizados(e: FontesRealizado, dias: DiasPeriodo = null): Movimento[] {
+  const lista: Movimento[] = [];
+  for (const r of e.recebimentos) {
+    if (!recebimentoValendo(r)) continue;
+    const dia = chaveDiaCivil(r.data);
+    if (!noPeriodo(dia, dias)) continue;
+    lista.push({
+      id: `r-${r.id}`, origem: "RECEBIMENTO", tipo: "ENTRADA", dia, valor: reais(cent(r.valor)), contaBancariaId: r.contaBancariaId ?? null,
+      parcial: cent(r.valor) < cent(r.conta.valor),
+      contaId: r.conta.id, numero: r.conta.numero, descricao: r.conta.descricao, nome: r.conta.nome, href: hrefContaReceber(r.conta.id),
+    });
+  }
+  for (const c of e.antigas) {
+    if (!recebidaAntigaValendo(c)) continue;
+    const dia = chaveDiaCivil(c.dataRecebimento!);
+    if (!noPeriodo(dia, dias)) continue;
+    lista.push({
+      id: `a-${c.id}`, origem: "RECEBIDA_ANTIGA", tipo: "ENTRADA", dia, valor: reais(cent(c.valor)), contaBancariaId: null, parcial: false,
+      contaId: c.id, numero: c.numero, descricao: c.descricao, nome: c.nome, href: hrefContaReceber(c.id),
+    });
+  }
+  for (const p of e.pagamentos) {
+    if (!pagamentoValendo(p)) continue;
+    const dia = chaveDiaCivil(p.dataPagamento);
+    if (!noPeriodo(dia, dias)) continue;
+    lista.push({
+      id: `p-${p.id}`, origem: "PAGAMENTO", tipo: "SAIDA", dia, valor: reais(cent(p.valor)), contaBancariaId: p.contaBancariaId ?? null,
+      parcial: cent(p.valor) < cent(p.conta.valorTotal),
+      contaId: p.conta.id, numero: p.conta.numero, descricao: p.conta.descricao, nome: p.conta.nome, href: hrefContaPagar(p.conta.id),
+    });
+  }
+  return lista.sort((a, b) => a.dia.localeCompare(b.dia) || (a.tipo === b.tipo ? 0 : a.tipo === "ENTRADA" ? -1 : 1) || a.numero.localeCompare(b.numero));
+}
+
+/** Entradas, saídas e saldo de uma lista de movimentos (em centavos: a soma bate com a lista) */
+export function totaisDosMovimentos(movimentos: Pick<Movimento, "tipo" | "valor">[]) {
+  let ent = 0, sai = 0;
+  for (const m of movimentos) {
+    if (m.tipo === "ENTRADA") ent += cent(m.valor);
+    else sai += cent(m.valor);
+  }
+  return { entradas: reais(ent), saidas: reais(sai), saldo: reais(ent - sai) };
+}
+
+// ── Saldo ──────────────────────────────────────────────────────────────────────────────────
+
+/** Uma conta bancária para o saldo: o saldo inicial do cadastro e a data dele */
+export interface ContaParaSaldo {
+  id: string;
+  saldoInicial: unknown;
+  saldoInicialEm: Date | string | null;
+}
+
+export interface Saldos {
+  /** O saldo de cada conta no dia */
+  porConta: Map<string, number>;
+  /** O saldo dos movimentos sem conta ("(Em branco)") no dia */
+  emBranco: number;
+  /** De quando o "(Em branco)" é contado (null = desde o primeiro movimento) */
+  inicioEmBranco: string | null;
+}
+
+/**
+ * De quando os movimentos sem conta entram no saldo: da data de saldo inicial mais antiga das contas da empresa, que
+ * é quando a empresa começou a acompanhar o saldo no Frivo. Sem nenhuma data, desde o primeiro movimento. Antes
+ * disso, o saldo inicial de cada conta já conta o que aconteceu. Regra num lugar só: se a resposta da pergunta 2 for
+ * outra, muda aqui.
+ */
+export function inicioDoEmBranco(contas: Pick<ContaParaSaldo, "saldoInicialEm">[]): string | null {
+  const datas = contas.map((c) => (c.saldoInicialEm ? chaveDiaCivil(c.saldoInicialEm) : null)).filter((d): d is string => !!d).sort();
+  return datas[0] ?? null;
+}
+
+/**
+ * O saldo de cada conta no fim do dia `dia` ("AAAA-MM-DD"): o saldo inicial do cadastro (quando a data dele já
+ * chegou) mais os movimentos realizados da conta desde essa data até o dia. Sem data de saldo inicial, desde o
+ * primeiro movimento. Os movimentos sem conta somam no "(Em branco)", desde `inicioDoEmBranco`. Movimento de uma
+ * conta que não está na lista fica fora (o servidor só manda as contas da empresa).
+ */
+export function saldosNoDia(contas: ContaParaSaldo[], movimentos: Pick<Movimento, "tipo" | "valor" | "dia" | "contaBancariaId">[], dia: string): Saldos {
+  const inicio = new Map(contas.map((c) => [c.id, c.saldoInicialEm ? chaveDiaCivil(c.saldoInicialEm) : null]));
+  const soma = new Map(contas.map((c) => {
+    const de = inicio.get(c.id);
+    return [c.id, !de || de <= dia ? cent(c.saldoInicial) : 0];
+  }));
+  const inicioEmBranco = inicioDoEmBranco(contas);
+  let branco = 0;
+  for (const m of movimentos) {
+    if (m.dia > dia) continue;
+    const v = (m.tipo === "ENTRADA" ? 1 : -1) * cent(m.valor);
+    if (!m.contaBancariaId) {
+      if (!inicioEmBranco || m.dia >= inicioEmBranco) branco += v;
+      continue;
+    }
+    if (!soma.has(m.contaBancariaId)) continue;
+    const de = inicio.get(m.contaBancariaId);
+    if (de && m.dia < de) continue;
+    soma.set(m.contaBancariaId, soma.get(m.contaBancariaId)! + v);
+  }
+  return { porConta: new Map([...soma].map(([id, c]) => [id, reais(c)])), emBranco: reais(branco), inicioEmBranco };
+}
+
+/** Soma de saldos em centavos (o total bate com as parcelas mostradas) */
+export const somaSaldos = (valores: number[]) => reais(valores.reduce((s, v) => s + cent(v), 0));
