@@ -52,7 +52,7 @@ e a tela se chama **Nova receita**. Cada opção leva a um lugar que existe no F
 | Opção | Leva a |
 |---|---|
 | Receita de serviço | A fila **OS a faturar** (`/ordens?faturar=os`). A venda de serviço com nota nasce do Faturar da OS (ou do orçamento); não há venda avulsa de serviço. Sem acesso às OS, a opção fica apagada, com o motivo |
-| Receita de produto | Esta tela, já com a categoria de venda de produtos ("Receita de Produtos" no plano padrão), quando a empresa tem uma. O Frivo não emite nota de produto. **A confirmar com o Edione antes de publicar** |
+| Receita de produto | Esta tela, já com a categoria de venda de produtos ("Receita de Produtos" no plano padrão), quando a empresa tem uma. O Frivo não emite nota de produto. Confirmado pelo Edione (10/12) |
 | Receita diversa | Esta tela |
 
 O "Preencher com a ajuda da IA" do Conta Azul fica de fora por enquanto.
