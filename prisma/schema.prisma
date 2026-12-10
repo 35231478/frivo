@@ -1330,6 +1330,8 @@ model Usuario {
   conciliacaoAutomacoesCriadas ConciliacaoAutomacao[] @relation("ConciliacaoAutomacaoCriadaPor")
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
+  /// OS igual ao Field, parte 2: as atividades que este usuário arquivou
+  atividadesArquivadas AtividadeOs[] @relation("AtividadeArquivadaPor")
   @@map("usuarios")
   licitacoesResponsavel  Licitacao[]                 @relation("LicitacaoResponsavel")
   licitacaoDatasResponsavel LicitacaoData[]           @relation("LicitacaoDataResponsavel")
@@ -2975,6 +2977,11 @@ model AtividadeOs {
   /// Quando a atividade COMEÇOU (a 1ª gravação no app, pela hora do toque; reabrir recomeça). Mede a atividade
   /// esquecida em andamento (aviso ao técnico e ao gestor). Antes desta coluna: vazio — vale a hora agendada.
   iniciadaEm     DateTime?       @map("iniciada_em")
+  /// OS igual ao Field, parte 2: a atividade ARQUIVADA sai da lista da OS (o filtro "Arquivadas" mostra e desarquiva).
+  /// Só some da vista: o status, a execução e os relatórios não mudam. Vazio = na lista.
+  arquivadaEm    DateTime?       @map("arquivada_em")
+  arquivadaPorId String?         @map("arquivada_por_id")
+  arquivadaPor   Usuario?        @relation("AtividadeArquivadaPor", fields: [arquivadaPorId], references: [id], onDelete: SetNull)
   duracaoMin     Int?            @map("duracao_min")
   observacao     String?
   resumo         String?         @db.Text

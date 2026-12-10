@@ -35,7 +35,9 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
   rodape?: ReactNode;
   /** Abrir uma visita de fora (o "Decidir adicionais" da próxima ação): os cartões vêm fechados, como no Field */
   abrirVisita?: { id: string; vez: number } | null;
-}>(function AtendimentoOs({ os, destacado, onMudou, onVerRelatorio, rodape, abrirVisita }, ref) {
+  /** Parte 2: o lápis do cartão abre a página "Editar atividade" */
+  onEditarAtividade?: (a: any) => void;
+}>(function AtendimentoOs({ os, destacado, onMudou, onVerRelatorio, rodape, abrirVisita, onEditarAtividade }, ref) {
   const resumo = resumoDoPainel(os.atividades ?? []);
   const { dados: envios, recarregar } = useEnviosRelatorio(os.id);
   const adicionais: AdicionalOs[] = os.servicosAdicionais ?? [];
@@ -73,6 +75,7 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
         novaNoTopo
         field
         onCompartilhar={() => onVerRelatorio()}
+        onEditarAtividade={onEditarAtividade}
         cabecalho={(botaoNova) => (
           <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-3 border-b border-surface-linha">
             <div className="min-w-0">
