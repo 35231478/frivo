@@ -38,6 +38,11 @@ const ICONE: Record<AcaoLote, React.ComponentType<{ className?: string }>> = {
 };
 // FIN-01: nas duas listas o objeto é "conta" (a receber ou a pagar)
 const unidade = (_tipo: TipoLista, n: number) => (n === 1 ? "conta" : "contas");
+/** Texto da ⓘ do Valor em lote, por lista. */
+const DICA_VALOR_LOTE: Record<TipoLista, string> = {
+  receber: "Só entra a conta em aberto, sem recebimento, sem boleto emitido e sem nota fiscal, como no Editar. Com rateio, as categorias acompanham o valor novo, na proporção.",
+  pagar: "Só entra a conta em aberto e sem pagamento. Na que se repete, muda só ela. Com rateio, as categorias acompanham o valor novo, na proporção.",
+};
 
 export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = null }: {
   lista: Lista; onConcluido: () => void;
@@ -326,9 +331,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
         <>
           <p className="text-sm text-ink-muted">
             O mesmo valor para todas as marcadas.{" "}
-            <Dica rotulo="Valor em lote" texto={tipo === "receber"
-              ? "Só entra a conta em aberto, sem recebimento, sem boleto emitido e sem nota fiscal, como no Editar. Com rateio, as categorias acompanham o valor novo, na proporção."
-              : "Só entra a conta em aberto e sem pagamento. Na que se repete, muda só ela. Com rateio, as categorias acompanham o valor novo, na proporção."} />
+            <Dica rotulo="Valor em lote" texto={DICA_VALOR_LOTE[tipo]} />
           </p>
           <FormField label="Novo valor" required error={erroCampo}>
             <InputDinheiro valor={valor} onChange={setValor} aria-label="Novo valor" data-valor-lote />
