@@ -218,6 +218,13 @@ describe("Nova receita: Habilitar rateio", () => {
     ]);
   });
 
+  it("na página (não compacto) as linhas viram colunas a partir do lg", async () => {
+    await novaReceita();
+    await preencherReceita();
+    await clicar($("[data-habilitar-rateio] input"));
+    expect($$("[data-linha-rateio]").every((l) => l.className.includes("lg:grid-cols"))).toBe(true);
+  });
+
   it("despesa: a chave aparece também (o contas a pagar ligou no P3)", async () => {
     await novaReceita("despesa");
     expect($("[data-habilitar-rateio]")).not.toBeNull();
@@ -248,6 +255,8 @@ describe("Editar a conta com rateio", () => {
     expect($<HTMLInputElement>("[data-editar-conta] [data-habilitar-rateio] input")!.checked).toBe(true);
     expect($$("[data-linha-rateio]")).toHaveLength(2);
     expect([valorLinha(0), valorLinha(1)]).toEqual(["600,00", "400,00"]);
+    // No modal as linhas ficam empilhadas (compacto): o breakpoint lg da tela não vale para a largura do modal
+    expect($$("[data-linha-rateio]").every((l) => !l.className.includes("lg:grid-cols"))).toBe(true);
     await digitar($('[data-editar-conta] input[aria-label="Valor"]'), "500");
     expect([valorLinha(0), valorLinha(1)]).toEqual(["300,00", "200,00"]);
     await clicar($("[data-salvar-conta]"));

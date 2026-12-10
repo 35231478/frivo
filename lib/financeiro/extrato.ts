@@ -78,6 +78,8 @@ export interface LinhaExtrato extends Omit<Movimento, "origem"> {
   saldo: number;
   /** A linha mexeu no saldo (montarExtrato marca): a vencida em aberto e o movimento de antes do saldo inicial não */
   movimentaSaldo?: boolean;
+  /** Conciliada com uma linha do extrato do banco (Parte 7; o servidor marca) */
+  conciliada?: boolean;
 }
 
 /** A situação de uma linha em aberto pelo dia: Vencido (antes de hoje) ou Em aberto */
@@ -246,6 +248,8 @@ export interface FiltrosExtrato {
   tipo?: string;
   /** Cliente ou fornecedor (o nome) */
   pessoa?: string;
+  /** Situação da conciliação (Parte 7): CONCILIADO | NAO_CONCILIADO */
+  conciliacao?: string;
 }
 
 /** Sem acento e em minúsculas, para a busca */
@@ -271,7 +275,7 @@ export const cardDaLinha = (l: Pick<LinhaExtrato, "origem" | "tipo" | "realizada
     : l.tipo === "ENTRADA" ? (l.realizada ? "RECEITAS_REALIZADAS" : "RECEITAS_ABERTO") : (l.realizada ? "DESPESAS_REALIZADAS" : "DESPESAS_ABERTO");
 
 export function linhaPassa(l: LinhaExtrato, f: FiltrosExtrato): boolean {
-  const algum = !!(f.busca?.trim() || f.card || f.categoria || f.centro || f.situacao || f.tipo || f.pessoa);
+  const algum = !!(f.busca?.trim() || f.card || f.categoria || f.centro || f.situacao || f.tipo || f.pessoa || f.conciliacao);
   // O saldo inicial não é receita nem despesa: aparece só sem filtro
   if (l.origem === "SALDO_INICIAL") return !algum;
   if (f.card && cardDaLinha(l) !== f.card) return false;
@@ -279,6 +283,7 @@ export function linhaPassa(l: LinhaExtrato, f: FiltrosExtrato): boolean {
   if (f.situacao && l.situacao !== f.situacao) return false;
   if (f.categoria && l.categoriaId !== f.categoria) return false;
   if (f.centro && l.centroCustoId !== f.centro) return false;
+  if (f.conciliacao && !!l.conciliada !== (f.conciliacao === "CONCILIADO")) return false;
   // Na transferência, o nome é o da outra conta, não um cliente ou fornecedor
   if (f.pessoa && (ehTransferencia(l) || l.nome !== f.pessoa)) return false;
   const q = normal(f.busca?.trim() ?? "");

@@ -65,7 +65,7 @@ describe("financeiro", () => {
   it("mensagens ao cliente sem 'Olá'; títulos de página em caixa de frase", () => {
     expect(ler("components/financeiro/conta-receber-acoes.tsx")).not.toMatch(/Olá/);
     expect(ler("components/medicao/medicao-envio.tsx")).not.toMatch(/Olá/);
-    const paginas = ["app/(dashboard)/financeiro/page.tsx", "app/(dashboard)/financeiro/fluxo-caixa/page.tsx", "app/(dashboard)/financeiro/contas-receber/page.tsx", "app/(dashboard)/financeiro/contas-pagar/page.tsx", "app/(dashboard)/financeiro/contas-receber/nova/page.tsx", "app/(dashboard)/financeiro/contas-bancarias/page.tsx", "app/(dashboard)/clientes/novo/page.tsx", "app/(dashboard)/colaboradores/novo/page.tsx", "app/(dashboard)/equipes/novo/page.tsx", "components/financeiro/contas-receber-view.tsx", "components/financeiro/contas-pagar-view.tsx"];
+    const paginas = ["app/(dashboard)/financeiro/page.tsx", "app/(dashboard)/financeiro/fluxo-caixa/page.tsx", "app/(dashboard)/financeiro/contas-receber/page.tsx", "app/(dashboard)/financeiro/contas-pagar/page.tsx", "app/(dashboard)/financeiro/contas-receber/nova/page.tsx", "app/(dashboard)/financeiro/contas-financeiras/page.tsx", "components/financeiro/contas-financeiras-view.tsx", "app/(dashboard)/clientes/novo/page.tsx", "app/(dashboard)/colaboradores/novo/page.tsx", "app/(dashboard)/equipes/novo/page.tsx", "components/financeiro/contas-receber-view.tsx", "components/financeiro/contas-pagar-view.tsx"];
     for (const f of paginas) {
       const titulos = [...ler(f).matchAll(/(?:title[:=]\s*|page-title[^>]*>)"?([^"<}]+)/g)].map((x) => x[1].trim());
       expect(titulos.length, f).toBeGreaterThan(0);

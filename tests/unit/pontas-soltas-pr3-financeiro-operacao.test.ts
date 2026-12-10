@@ -28,6 +28,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     contaPagar: { findFirst: vi.fn(async () => banco.conta) },
     categoriaFinanceira: { findMany: vi.fn(async () => []) },
+    contaPagarAnexo: { findMany: vi.fn(async () => []) },
     // P0 do pagar: a ficha busca a conta padrão (a conta de pagamento que vem marcada no pagamento)
     contaBancaria: { findFirst: vi.fn(async () => null) },
   },
@@ -92,8 +93,11 @@ describe("F20: um nome por coisa em contas a receber", () => {
     const { statusVisualReceber, statusVisualPagar } = await import("@/lib/financeiro-status");
     expect(statusVisualReceber("RECEBIDO", "2026-11-10T00:00:00Z")).toMatchObject({ chave: "PAGO", label: "Recebido" });
     expect(statusVisualPagar("PAGO_TOTAL", "2026-11-10T00:00:00Z")).toMatchObject({ chave: "PAGO", label: "Pago" });
+    // Os chips de situação: desde o PR 8 os rótulos moram em lib/financeiro/lista-receber (a tela, o PDF e a impressão)
+    const { ROTULO_SITUACAO_FILTRO } = await import("@/lib/financeiro/lista-receber");
+    expect(ROTULO_SITUACAO_FILTRO.PAGO).toBe("Recebido");
     const view = ler("components/financeiro/contas-receber-view.tsx");
-    expect(view).toContain('PAGO: "Recebido"');
+    expect(view).toContain("ROTULO_SITUACAO_FILTRO[s]");
     expect(view).not.toContain('PAGO: "Pago"');
   });
 
@@ -110,7 +114,10 @@ describe("F20: um nome por coisa em contas a receber", () => {
     expect(view).toContain('unidade={["conta", "contas"]}');
     const nova = ler("app/(dashboard)/financeiro/contas-receber/nova/page.tsx");
     expect(nova).toContain('title="Nova receita"');
-    expect(ler("components/financeiro/conta-receber-detalhes.tsx")).toContain("`Conta a receber ${d.numero}`");
+    // PR 6: a gaveta é a "Detalhes da receita" do Conta Azul; o número da conta vai logo no topo dela
+    const gaveta = ler("components/financeiro/conta-receber-detalhes.tsx");
+    expect(gaveta).toContain('titulo="Detalhes da receita"');
+    expect(gaveta).toContain("data-detalhe-numero");
   });
 });
 
