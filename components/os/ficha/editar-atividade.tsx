@@ -40,7 +40,7 @@ const iso = (d: string | Date | null | undefined) => (d ? new Date(d).toISOStrin
 /** A trilha que fica no lugar das abas: "‹ Geral › Editar atividade" */
 export function TrilhaEditarAtividade({ onVoltar }: { onVoltar: () => void }) {
   return (
-    <nav className="flex items-center gap-1.5 text-sm border-b border-surface-linha pb-3" aria-label="Onde você está" data-trilha-editar-atividade>
+    <nav className="flex items-center gap-1.5 text-sm border-b border-surface-linha pb-3" aria-label="Caminho" data-trilha-editar-atividade>
       <button type="button" onClick={onVoltar} className="inline-flex items-center gap-1 font-medium text-acento hover:underline" data-voltar-geral>
         <ChevronLeft className="w-4 h-4" aria-hidden /> Geral
       </button>
