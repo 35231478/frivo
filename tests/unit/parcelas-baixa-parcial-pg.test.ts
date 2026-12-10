@@ -340,8 +340,9 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     await receber(c.id, { valor: 50, data: "2026-11-15" });
     const r = await chamar("contas-receber/exportar", "GET", {}, undefined, "http://localhost/api/contas-receber/exportar?periodo=todos&q=Exporta");
     const linhas = r.texto!.replace(/^﻿/, "").split("\n");
-    expect(linhas[0]).toBe('"Número";"Cliente";"CNPJ";"Descrição";"Categoria";"Vencimento";"Valor";"Status";"Parcela";"Recebido";"Em aberto"');
-    expect(linhas[1].split(";").slice(-4)).toEqual(['"A vencer"', '""', '"50"', '"150"']);
+    // As colunas de antes no mesmo lugar; as do PR 8 vêm depois (tests/unit/relatorios-receber-pg)
+    expect(linhas[0].startsWith('"Número";"Cliente";"CNPJ";"Descrição";"Categoria";"Vencimento";"Valor";"Status";"Parcela";"Recebido";"Em aberto";')).toBe(true);
+    expect(linhas[1].split(";").slice(7, 11)).toEqual(['"A vencer"', '""', '"50"', '"150"']);
   });
 
   it("MESMO NÚMERO: os dados de antes dão os mesmos números; parcelar e receber em parte não criam nem somem dinheiro", async () => {

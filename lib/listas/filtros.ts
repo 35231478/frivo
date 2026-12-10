@@ -18,7 +18,7 @@ import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER, WHERE_OS_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { condContratoVencendo, condContratoVencido } from "@/lib/contratos/vigencia";
 import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
-import { condOrigemReceber } from "@/lib/financeiro/lista-receber";
+import { condOrigemReceber, contasDoFiltro } from "@/lib/financeiro/lista-receber";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
@@ -312,11 +312,8 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
 
 export { AVISO_PENDENTE, DIAS_SEM_AVISO };
 
-/** As contas do filtro "Conta" (`contas=id1,id2,branco`); null = todas (sem o parâmetro); "nenhuma" = [] */
-export function contasDoFiltro(param: string | undefined): string[] | null {
-  if (!param?.trim()) return null;
-  return param.split(",").map((s) => s.trim()).filter((s) => s && s !== "nenhuma");
-}
+/** As contas do filtro "Conta": a regra mora em lib/financeiro/lista-receber (a tela e o texto do filtro também a usam) */
+export { contasDoFiltro };
 /**
  * A conta vencida há mais de DIAS_SEM_AVISO dias sem aviso ao cliente: o alerta do painel conta, e o filtro da lista
  * mostra, as mesmas contas. A A_RECEBER de vencimento passado também entra (a lista a trata como vencida).

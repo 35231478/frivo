@@ -3,20 +3,41 @@ import { camposDoConjunto, numeroNoConjunto, recebidoDaConta, saldoDaConta } fro
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { whereListaReceber } from "@/lib/listas/filtros";
-import { lerPeriodo } from "@/lib/periodo";
 import { paramsDe } from "@/lib/listagem";
 import { statusVisualReceber } from "@/lib/financeiro-status";
 import { categoriaDaConta } from "@/lib/financeiro/categoria";
-import { formatarData } from "@/lib/utils";
+import { formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { consultaNaOrdemReceber, filtroListaReceber, naOrdemDaConsulta } from "@/lib/financeiro/lista-receber-server";
+import { ROTULO_ORIGEM_FILTRO, origemFiltroDaConta } from "@/lib/financeiro/lista-receber";
+import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 
 /** Teto do CSV: bem acima do dia a dia, sem deixar uma URL derrubar o servidor. */
 const MAX_LINHAS = 20000;
 
 /**
- * UX-4 (E4): exporta o FILTRO da tela de Contas a Receber (mesmo where da lista),
- * não só a página visível. GET /api/contas-receber/exportar?mes=|de=&ate=|periodo=todos&q=&status=&card=&…
+ * As colunas da planilha. As de antes ficam no mesmo lugar (quem já importa a planilha não quebra); as que a lista
+ * ganhou nos PRs 1 a 6 entram no fim (PR 8).
+ */
+const COLUNAS_CSV_RECEBER = [
+  "Número", "Cliente", "CNPJ", "Descrição", "Categoria", "Vencimento", "Valor", "Status", "Parcela", "Recebido", "Em aberto",
+  "Previsão de recebimento", "Data do recebimento", "Forma de recebimento", "Conta de recebimento", "Competência",
+  "Código de referência", "Centro de custo", "Rateio", "Origem", "Documento de origem", "Data do lançamento", "NSU",
+] as const;
+
+/** Os documentos de origem (o da conta ou, na parcela, o do lançamento): as relações; os ids vêm com a conta */
+const RELACOES_ORIGEM = {
+  medicao: { select: { numero: true, avulsa: true } }, orcamento: { select: { codigo: true } }, contrato: { select: { numero: true } },
+  projeto: { select: { numero: true } }, projetoMedicao: { select: { numero: true } }, _count: { select: { renegociadas: true } },
+} as const;
+const DOCUMENTOS = {
+  medicaoId: true, orcamentoId: true, contratoId: true, projetoId: true, projetoMedicaoId: true, projetoRetencao: true, ...RELACOES_ORIGEM,
+} as const;
+
+/**
+ * UX-4 (E4): exporta o FILTRO da tela de Contas a Receber, não só a página visível. PR 8: o filtro e a ORDEM são os da
+ * tela (lib/financeiro/lista-receber-server), os mesmos da Relação de contas a receber.
+ * GET /api/contas-receber/exportar?mes=|de=&ate=|periodo=todos&q=&status=&card=&…&ordem=&dir=
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -26,38 +47,82 @@ export async function GET(req: NextRequest) {
   const empresaId = session.user!.empresaId;
 
   const sp = paramsDe(new URL(req.url).searchParams) as Record<string, string | undefined>;
-  // O mesmo where da tela: filtros + período (vencimento) + card do período
+  // O mesmo filtro (período pelo vencimento, card, busca, Conta, Mais filtros) e a mesma ordem da tela
   const agora = new Date();
-  const where = whereListaReceber(empresaId, sp, lerPeriodo(sp, agora, { permitirTodos: true }), agora);
+  const f = filtroListaReceber(empresaId, sp, agora);
+  const consulta = await consultaNaOrdemReceber(f, { skip: 0, take: MAX_LINHAS }, agora);
 
-  const [contas, categorias] = await Promise.all([
+  const [doBanco, categorias] = await Promise.all([
     prisma.contaReceber.findMany({
-      where,
-      include: { cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } }, recorrencia: { select: { ocorrencias: true } } },
-      orderBy: [{ dataVencimento: "asc" }, { criadoEm: "desc" }, { id: "asc" }],
-      take: MAX_LINHAS,
+      where: consulta.where, orderBy: consulta.orderBy, skip: consulta.skip, take: consulta.take,
+      include: {
+        cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
+        recorrencia: { select: { ocorrencias: true } },
+        contaBancaria: { select: { nome: true } },
+        centroCusto: { select: { nome: true } },
+        rateios: {
+          orderBy: [{ ordem: "asc" }, { id: "asc" }],
+          select: { valor: true, percentual: true, categoria: { select: { nome: true } }, centros: { orderBy: { id: "asc" }, select: { centroCusto: { select: { nome: true } } } } },
+        },
+        ...RELACOES_ORIGEM,
+        lancamento: { select: DOCUMENTOS },
+      },
     }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
   ]);
+  const contas = naOrdemDaConsulta(doBanco, consulta.ids);
 
-  // Parcela e baixa parcial no fim (as colunas de antes ficam no mesmo lugar)
-  const linhas = [["Número", "Cliente", "CNPJ", "Descrição", "Categoria", "Vencimento", "Valor", "Status", "Parcela", "Recebido", "Em aberto"]];
+  const linhas: string[][] = [[...COLUNAS_CSV_RECEBER]];
   const reais = (v: number) => String(v).replace(".", ",");
+  const data = (d: Date | null) => (d ? formatarData(d) : "");
+  const pct = (v: unknown) => `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
   for (const c of contas) {
     const sv = statusVisualReceber(c.status, c.dataVencimento);
+    // Parcela: a origem é a do lançamento (a parcela não tem documento próprio)
+    const o = c.lancamento ?? c;
+    const temRateio = c.rateios.length >= 2;
+    const centros = temRateio
+      ? [...new Set(c.rateios.flatMap((r) => r.centros.map((x) => x.centroCusto.nome)))].join(", ")
+      : c.centroCusto?.nome ?? "";
+    const origem = origemFiltroDaConta({
+      ...c, medicaoAvulsa: c.medicao?.avulsa,
+      ehRenegociacao: c._count.renegociadas > 0 || (c.lancamento?._count.renegociadas ?? 0) > 0,
+      lancamento: c.lancamento ? { ...c.lancamento, medicaoAvulsa: c.lancamento.medicao?.avulsa } : null,
+    });
+    const documento = origemComLink({
+      medicaoId: o.medicaoId, orcamentoId: o.orcamentoId, contratoId: o.contratoId, projetoId: o.projetoId ?? c.projetoId,
+      medicaoNumero: o.medicao?.numero ?? null, medicaoAvulsa: o.medicao?.avulsa ?? false, orcamentoCodigo: o.orcamento?.codigo ?? null,
+      contratoNumero: o.contrato?.numero ?? null, projetoNumero: o.projeto?.numero ?? c.projeto?.numero ?? null,
+      projetoMedicaoId: o.projetoMedicaoId, projetoMedicaoNumero: o.projetoMedicao?.numero ?? null, projetoRetencao: o.projetoRetencao,
+    });
     linhas.push([
       c.numero,
       c.cliente.nomeFantasia ?? c.cliente.nome,
       c.clienteCnpj ?? c.cliente.cpfCnpj ?? "",
       c.descricao,
       categoriaDaConta({ categoriaId: c.categoriaId, categoria: c.categoria }, categorias)?.nome ?? "",
-      c.dataVencimento ? formatarData(c.dataVencimento) : "",
-      String(Number(c.valor)).replace(".", ","),
+      data(c.dataVencimento),
+      reais(Number(c.valor)),
       sv.label,
       // A parcela ("2/3") ou a ocorrência da repetição ("5/12")
       numeroNoConjunto(camposDoConjunto(c)) ?? "",
       reais(recebidoDaConta(c)),
       reais(saldoDaConta(c)),
+      // PR 8: as colunas que a lista ganhou (PRs 1 a 6)
+      data(c.previsaoRecebimento),
+      data(c.dataRecebimento),
+      c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : "",
+      // A conta do cadastro; a conta antiga, só com o texto do banco, mostra o texto
+      c.contaBancaria?.nome ?? c.banco ?? "",
+      data(c.dataCompetencia),
+      c.codigoReferencia ?? "",
+      centros,
+      // Rateio: cada categoria com o valor e o percentual ("Serviços: 600,00 (60%); Peças: 400,00 (40%)")
+      temRateio ? c.rateios.map((r) => `${r.categoria.nome}: ${reais(Number(r.valor))} (${pct(r.percentual)})`).join("; ") : "",
+      ROTULO_ORIGEM_FILTRO[origem],
+      documento?.rotulo ?? "",
+      formatarData(c.criadoEm),
+      c.nsu ?? "",
     ]);
   }
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula

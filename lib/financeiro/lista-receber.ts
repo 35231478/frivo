@@ -21,6 +21,51 @@ export const ROTULO_ORIGEM_FILTRO: Record<OrigemFiltro, string> = {
   RENEGOCIACAO: "Renegociação", REPETICAO: "Repetição", OBRA: "Obra",
 };
 
+/** Os documentos de origem de uma conta (ou do lançamento da parcela) */
+interface DocumentosOrigem {
+  medicaoId?: string | null; orcamentoId?: string | null; contratoId?: string | null; projetoId?: string | null;
+  /** A medição avulsa é a fatura do "Faturar" da OS ou do orçamento */
+  medicaoAvulsa?: boolean | null;
+}
+
+/**
+ * A origem de UMA conta, com as mesmas regras do filtro (condOrigemReceber): renegociação e repetição são o que a conta é;
+ * depois o documento (o da conta ou, na parcela, o do lançamento), na precedência da gaveta; sem nada, lançamento manual.
+ * A planilha (Exportar) mostra este rótulo: filtrar por ele traz a conta.
+ */
+export function origemFiltroDaConta(c: DocumentosOrigem & {
+  recorrenciaId?: string | null;
+  /** A conta (ou o lançamento dela) foi renegociada para dentro desta: é a renegociação */
+  ehRenegociacao?: boolean;
+  lancamento?: DocumentosOrigem | null;
+}): OrigemFiltro {
+  if (c.ehRenegociacao) return "RENEGOCIACAO";
+  if (c.recorrenciaId) return "REPETICAO";
+  const documento = (d: DocumentosOrigem): OrigemFiltro | null =>
+    d.medicaoId ? (d.medicaoAvulsa ? "OS_ORCAMENTO" : "MEDICAO")
+      : d.orcamentoId ? "OS_ORCAMENTO" : d.contratoId ? "CONTRATO" : d.projetoId ? "OBRA" : null;
+  return documento(c) ?? (c.lancamento ? documento(c.lancamento) : null) ?? "MANUAL";
+}
+
+/** As contas do filtro "Conta" (`contas=id1,id2,branco`); null = todas (sem o parâmetro); "nenhuma" = [] */
+export function contasDoFiltro(param: string | undefined): string[] | null {
+  if (!param?.trim()) return null;
+  return param.split(",").map((s) => s.trim()).filter((s) => s && s !== "nenhuma");
+}
+
+/* ───────── Rótulos do filtro (a tela, o texto do filtro na impressão e no PDF) ───────── */
+
+/** Os chips de situação de "Mais filtros" (`status`), na ordem da tela */
+export const SITUACOES_FILTRO_RECEBER = ["PREVISTO", "A_VENCER", "VENCE_HOJE", "VENCIDO", "PARCIAL", "PAGO", "PERDA", "RENEGOCIADO", "CANCELADO"] as const;
+export const ROTULO_SITUACAO_FILTRO: Record<string, string> = {
+  PREVISTO: "Previsto", A_VENCER: "A vencer", VENCE_HOJE: "Vence hoje", VENCIDO: "Vencido", PARCIAL: "Recebido em parte", PAGO: "Recebido",
+  PERDA: "Perda", RENEGOCIADO: "Renegociada", CANCELADO: "Cancelado",
+};
+/** A parte da faixa do resumo escolhida (`card`); "A_RECEBER" é o link antigo do A vencer */
+export const ROTULO_CARD_RECEBER: Record<string, string> = {
+  VENCIDO: "Vencidos", VENCE_HOJE: "Vencem hoje", A_VENCER: "A vencer", A_RECEBER: "A vencer", RECEBIDO: "Recebidos", PERDA: "Perdas", TOTAL: "Total do período",
+};
+
 /** Sem nenhum documento de origem (a conta, ou o lançamento da parcela) */
 const SEM_DOCUMENTO = { medicaoId: null, orcamentoId: null, contratoId: null, projetoId: null };
 /** A condição vale na própria conta ou, na parcela, no lançamento (a parcela não tem origem própria) */
