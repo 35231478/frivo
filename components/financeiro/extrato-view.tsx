@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, type ComponentType } from "react";
+import { useCallback, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDownCircle, ArrowLeftRight, ArrowUpCircle, ChevronDown, Download, Pencil, Plus, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, Download, Pencil, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
@@ -20,6 +20,7 @@ import { transferenciaDaLinha } from "@/lib/financeiro/transferencias";
 import { TransferenciaGaveta, type ContaTransferencia } from "@/components/financeiro/transferencia-gaveta";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { ResumoLancamento } from "@/components/financeiro/resumo-lancamento";
+import { MenuNovoLancamento } from "@/components/financeiro/menu-novo-lancamento";
 
 /** Uma linha do extrato já pronta para a tela (sem o que a tela não usa) */
 export type LinhaExtratoTela = Pick<LinhaExtrato,
@@ -80,24 +81,11 @@ export function ExtratoView(p: ExtratoViewProps) {
   const router = useRouter();
   const { busca, setBusca, navegar, pendente } = useListagemUrl({ chave: "extrato", qAtual: filtros.q });
   const card = filtros.card;
-  const hrefReceita = "/financeiro/contas-receber/nova";
-  const hrefDespesa = "/financeiro/contas-pagar/nova";
   // A gaveta da transferência: "nova" ou o id da que está sendo editada (null = fechada)
   const [transferencia, setTransferencia] = useState<string | null>(null);
   const faixa = periodo.dias?.de && periodo.dias?.ate ? `${formatarData(periodo.dias.de)} a ${formatarData(periodo.dias.ate)}` : periodo.rotulo;
 
-  // Atalhos do Nova (como no Conta Azul): Alt+R receita, Alt+D despesa
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey) return;
-      const k = e.key.toLowerCase();
-      if (k === "r" && p.podeReceber) { e.preventDefault(); router.push(hrefReceita); }
-      if (k === "d") { e.preventDefault(); router.push(hrefDespesa); }
-      if (k === "t") { e.preventDefault(); setTransferencia("nova"); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [router, p.podeReceber]);
+  const novaTransferencia = useCallback(() => setTransferencia("nova"), []);
 
   const query = () => (typeof window === "undefined" ? "" : window.location.search);
   const exportar = () => { window.location.href = `/api/financeiro/extrato/exportar${query()}`; };
@@ -166,17 +154,7 @@ export function ExtratoView(p: ExtratoViewProps) {
           <h1 className="page-title">Extrato</h1>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <MenuAcoes rotulo="Nova" largura="w-56" dadosGatilho={{ "data-nova": "menu" }}
-            classeGatilho="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm"
-            gatilho={<><Plus className="w-4 h-4" /> Nova <ChevronDown className="w-4 h-4" /></>}>
-            {(fechar) => (
-              <>
-                {p.podeReceber && <ItemMenu id="nova-receita" icone={TrendingUp} href={hrefReceita}><span className="flex-1">Receita</span><kbd className="text-[11px] text-ink-subtle">Alt+R</kbd></ItemMenu>}
-                <ItemMenu id="nova-despesa" icone={TrendingDown} href={hrefDespesa}><span className="flex-1">Despesa</span><kbd className="text-[11px] text-ink-subtle">Alt+D</kbd></ItemMenu>
-                <ItemMenu id="nova-transferencia" icone={ArrowLeftRight} className="text-left" onClick={() => { fechar(); setTransferencia("nova"); }}><span className="flex-1">Transferência</span><kbd className="text-[11px] text-ink-subtle">Alt+T</kbd></ItemMenu>
-              </>
-            )}
-          </MenuAcoes>
+          <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
           <button type="button" onClick={exportar} className={botao} data-exportar-extrato><Download className="w-4 h-4" /> Exportar</button>
           <button type="button" onClick={imprimir} className={botao} data-imprimir-extrato><Printer className="w-4 h-4" /> Imprimir</button>
         </div>
