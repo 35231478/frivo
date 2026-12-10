@@ -22,6 +22,8 @@ import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { CONFIG_LANCAMENTO, avisoParcelas, corpoDoLancamento, type TipoLancamento } from "@/lib/financeiro/lancamento";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
+import { AbasObservacoesAnexo, EscolherAnexos, ListaAnexos, conferirArquivos, enviarAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
+import { avisoAnexosNaoEnviados } from "@/lib/financeiro/anexos-receber";
 import {
   motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioInicial, rateioNoTotal, type BaseRateio, type LinhaRateio,
 } from "@/lib/financeiro/rateio";
@@ -99,8 +101,8 @@ export interface FormLancamentoProps {
 
 /**
  * NOVA RECEITA e NOVA DESPESA: um formulário só, a tela do Conta Azul (docs/contas-receber/proposta.md, Parte 1),
- * com os componentes do Frivo: Informações do lançamento, Condição de pagamento e Observações; rodapé com Voltar e
- * Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
+ * com os componentes do Frivo: Informações do lançamento, Condição de pagamento e as abas Observações e Anexo; rodapé
+ * com Voltar e Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
  * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
  */
 export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras }: FormLancamentoProps) {
@@ -112,6 +114,13 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const [versao, setVersao] = useState(0);
   const [f, setF] = useState<Form>(() => vazio(contaPadraoId, categoriaInicial));
   const upd = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
+  // Aba Anexo: os arquivos escolhidos ficam aqui e só sobem DEPOIS que a conta é criada (com o id dela)
+  const [anexos, setAnexos] = useState<File[]>([]);
+  const escolherAnexos = (lista: File[]) => {
+    const { aceitos, erro } = conferirArquivos(lista);
+    erros.definirCampo("anexos", erro);
+    if (aceitos.length) setAnexos((xs) => [...xs, ...aceitos]);
+  };
 
   const parcelado = geraParcelas(f.parcelamento);
   const qtd = f.parcelamento === "AVISTA" ? 1 : f.parcelamento;
@@ -174,14 +183,22 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       }, extras);
       const res = await fetch(cfg.rota, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), cfg.avisoErro); return; }
-      toast(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma);
+      // Os anexos vão para a conta que o POST devolveu (no parcelado, o lançamento). Arquivo que falhar não desfaz a
+      // conta: o aviso diz qual não foi
+      const criada = await res.json().catch(() => null);
+      const falhas = !cfg.temAnexo || !anexos.length ? []
+        : criada?.id ? (await enviarAnexos(criada.id, anexos)).falhas
+          : anexos.map((a) => ({ nome: a.name, erro: "Não foi possível anexar" }));
+      if (falhas.length) toast(avisoAnexosNaoEnviados(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma, falhas), "erro");
+      else toast(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma);
       marcarFormularioSalvo();
       if (depois === "voltar") {
         router.push(cfg.lista);
         router.refresh();
         return;
       }
-      // Clonar: tudo continua preenchido. Nova em branco: competência hoje e a conta padrão.
+      // Clonar: tudo continua preenchido, menos os anexos. Nova em branco: competência hoje e a conta padrão.
+      setAnexos([]);
       if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setVersao((v) => v + 1); }
       erros.limparTudo();
       window.scrollTo?.({ top: 0, behavior: "smooth" });
@@ -312,12 +329,33 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
           )}
         </section>
 
-        <section className={CARD} aria-labelledby="titulo-observacoes" data-bloco="observacoes">
-          <h2 id="titulo-observacoes" className={TITULO}>Observações</h2>
-          <FormField label="Observações" rotuloOculto>
-            <Textarea value={f.observacao} onChange={(e) => upd("observacao", e.target.value)} rows={3} maxLength={2000} placeholder="Opcional" />
-          </FormField>
-        </section>
+        {cfg.temAnexo ? (
+          // Observações e Anexo: duas abas, como no Conta Azul
+          <section className={CARD} aria-label="Observações e anexo" data-bloco="observacoes">
+            <AbasObservacoesAnexo qtdAnexos={anexos.length} errosAnexo={erros.erroDe("anexos") ? 1 : 0}
+              observacoes={
+                <FormField label="Observações" rotuloOculto>
+                  <Textarea value={f.observacao} onChange={(e) => upd("observacao", e.target.value)} rows={3} maxLength={2000} placeholder="Opcional" />
+                </FormField>
+              }
+              anexo={
+                <div className="space-y-3" data-aba-anexo>
+                  <FormField label="Anexo" name="anexos" rotuloOculto>
+                    <EscolherAnexos onEscolher={escolherAnexos} ocupado={salvando} />
+                  </FormField>
+                  <ListaAnexos itens={anexos.map((a, i) => ({ chave: String(i), nome: a.name, tamanho: a.size, tipo: a.type }))}
+                    onRemover={salvando ? undefined : (chave) => setAnexos((xs) => xs.filter((_, i) => String(i) !== chave))} />
+                </div>
+              } />
+          </section>
+        ) : (
+          <section className={CARD} aria-labelledby="titulo-observacoes" data-bloco="observacoes">
+            <h2 id="titulo-observacoes" className={TITULO}>Observações</h2>
+            <FormField label="Observações" rotuloOculto>
+              <Textarea value={f.observacao} onChange={(e) => upd("observacao", e.target.value)} rows={3} maxLength={2000} placeholder="Opcional" />
+            </FormField>
+          </section>
+        )}
 
         {/* Rodapé fixo: Voltar e Salvar ▾ (salvar e clonar, salvar e nova em branco) */}
         <div className="sticky bottom-20 lg:bottom-4 z-20" data-rodape-lancamento>

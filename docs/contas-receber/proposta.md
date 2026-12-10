@@ -136,6 +136,37 @@ No celular: a mesma ordem, numa coluna, com as colunas curtas lado a lado
 **Observações e Anexo**: duas abas. Anexo aceita PDF e imagem, mais de um arquivo, no armazenamento fora do
 banco (`docs/arquivos-fora-do-banco.md`), pelas rotas que conferem empresa e permissão.
 
+**Como ficou no PR 5.**
+
+- **Banco** (`prisma/sql/2027-05-22_conta_receber_anexos.sql`): a tabela `conta_receber_anexos`, no desenho de
+  `os_anexos` e `orcamento_anexos` com o arquivo fora do banco: empresa e conta em CASCADE, nome, tipo (lido dos
+  bytes), tamanho, `chave_arquivo`, `sha256`, `conteudo` vazio, `arquivo_pendente`, quem enviou (SET NULL) e
+  quando. Índices com os nomes que o Prisma daria (`…_conta_receber_id_idx`, `…_empresa_id_idx`,
+  `…_chave_arquivo_idx`). Sem armazenamento ligado, o arquivo fica no banco e a linha sai pendente, como nos
+  outros anexos. Só cria; nenhum INSERT nem UPDATE.
+- **Rotas**: `GET` e `POST /api/contas-receber/[id]/anexos` (lista; envia um ou mais no campo `arquivo`) e `GET` e
+  `DELETE /api/contas-receber/[id]/anexos/[anexoId]` (baixa; apaga), com a permissão das contas a receber. A conta
+  e o anexo são sempre da empresa da sessão: outra empresa, outra conta ou conta excluída dão 404. A conta
+  cancelada, a recebida e o lançamento parcelado aceitam anexo (o comprovante chega depois e o registro continua).
+  PDF e imagem (JPG, PNG, WEBP, HEIC, GIF), até 5 MB cada, os limites dos anexos do Frivo, com o tipo decidido
+  pelos bytes. Um arquivo recusado recusa o envio inteiro, com o nome dele no campo `anexos`. Apagar tira a linha
+  e deixa o arquivo no armazenamento, como os anexos da OS e da proposta (Fase 1; a limpeza é a Fase 3). Enviar e
+  apagar entram na linha do tempo da conta ("Anexo adicionado", "Anexo removido").
+- **Nova receita**: o bloco de Observações vira as abas "Observações" e "Anexo" (o componente
+  `components/financeiro/lancamento/bloco-anexos.tsx`). Na aba Anexo, escolher ou arrastar, mais de um, e a lista
+  com nome, tamanho e [x]. O tipo e o tamanho fora da regra ficam no campo, com o nome do arquivo. Os arquivos
+  sobem depois que a conta é criada, um por pedido, na conta que o POST devolve (no parcelado, o lançamento). Se
+  um falhar, a conta fica e o aviso diz qual arquivo não foi e que dá para anexar em Editar. "Salvar e clonar"
+  reabre sem os anexos. A despesa fica só com Observações até o contas a pagar ter a tabela (o critério do
+  rateio, `temAnexo` em `lib/financeiro/lancamento.ts`).
+- **Editar**: as mesmas abas. Na aba Anexo, os anexos da conta com baixar e [x], e o escolher/arrastar. Cada
+  arquivo é gravado na hora, como na OS; o [x] pergunta antes. Salvar e Cancelar valem para os campos.
+- **Gaveta**: a seção "Anexos", com nome, tamanho e o link de baixar. Na parcela, os do lançamento aparecem
+  também, marcados "do lançamento".
+- **Fica para depois**: a aba Anexo na despesa (falta a tabela do contas a pagar). Abrir o arquivo na própria
+  tela (visualizar) em vez de baixar. Repetir lançamento (PR 4) com anexo: em qual ocorrência o arquivo entra se
+  decide quando os dois PRs se juntarem. Apagar o arquivo do armazenamento ao tirar o anexo (Fase 3).
+
 **Salvar**
 
 | Botão | Faz | Aviso |

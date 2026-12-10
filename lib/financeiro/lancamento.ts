@@ -30,6 +30,11 @@ export interface ConfigLancamento {
    * a pagar ganhar as tabelas dele (docs/contas-pagar/componente-comum.md, item 6); até lá, a chave não aparece.
    */
   temRateio: boolean;
+  /**
+   * A aba "Anexo" (PR 5): PDF e imagem, enviados depois que a conta é criada. A receita grava em conta_receber_anexos;
+   * a despesa liga quando o contas a pagar tiver a tabela dele (o mesmo critério do rateio). Até lá, só Observações.
+   */
+  temAnexo: boolean;
   /** A rota que grava e a lista para onde Salvar volta */
   rota: string;
   lista: string;
@@ -52,6 +57,7 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     rotuloConta: "Conta de recebimento",
     temNsu: true,
     temRateio: true,
+    temAnexo: true,
     rota: "/api/contas-receber",
     lista: "/financeiro/contas-receber",
     ajudaCompetencia: "Mês a que a receita pertence. O vencimento é quando o cliente paga.",
@@ -69,6 +75,7 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     rotuloConta: "Conta de pagamento",
     temNsu: false,
     temRateio: false,
+    temAnexo: false,
     rota: "/api/contas-pagar",
     lista: "/financeiro/contas-pagar",
     ajudaCompetencia: "Mês a que a despesa pertence. O vencimento é quando a empresa paga.",

@@ -21,6 +21,8 @@ import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
 import { useModulos } from "@/components/providers/modulos-provider";
 import type { FaturamentoOrigem } from "@/lib/faturamento/fatura";
 import { rotuloDaOs } from "@/lib/os/aceite";
+import { hrefAnexoReceber, type AnexoReceberView } from "@/lib/financeiro/anexos-receber";
+import { ListaAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
 
 /** O que GET /api/contas-receber/[id] devolve (datas em texto). */
 export interface DetalheConta {
@@ -34,6 +36,8 @@ export interface DetalheConta {
   centroCusto: { nome: string; ativo: boolean } | null; contaBancaria: { nome: string; ativo: boolean } | null;
   /** Rateio (PR 3): as categorias da conta, com valor, % e centros ([] = sem rateio) */
   rateio?: LinhaRateioView[];
+  /** Anexos (PR 5): os da conta e, na parcela, os do lançamento (`doLancamento`) */
+  anexos?: AnexoReceberView[];
   cliente: { id: string; nome: string; cpfCnpj: string | null };
   origem: OrigemConta;
   medicao: { id: string; numero: string; rotulo?: string; relatorios: { id: string; numero: string }[] } | null;
@@ -227,6 +231,16 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta, o
                     </li>
                   ))}
                 </ul>
+              </Secao>
+            )}
+
+            {(d.anexos?.length ?? 0) > 0 && (
+              <Secao titulo="Anexos">
+                <div data-detalhe-anexos>
+                  <ListaAnexos itens={d.anexos!.map((a) => ({
+                    chave: a.id, nome: a.nome, tamanho: a.tamanho, tipo: a.tipo, href: hrefAnexoReceber(a.contaId, a.id), doLancamento: a.doLancamento,
+                  }))} />
+                </div>
               </Secao>
             )}
 

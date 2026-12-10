@@ -571,6 +571,7 @@ model Empresa {
   categoriasPadrao        CategoriaPadrao[]
   rateiosReceber          ContaReceberRateio[]
   rateiosReceberCentros   ContaReceberRateioCentro[]
+  anexosReceber           ContaReceberAnexo[]
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
   contasBancarias         ContaBancaria[]
@@ -1207,6 +1208,7 @@ model Usuario {
   comissaoLancamentos    ComissaoLancamento[]        @relation("ComissaoLancamentoUsuario")
   comissaoTetos          ComissaoTeto[]              @relation("ComissaoTetoUsuario")
   orcamentoAnexos        OrcamentoAnexo[]            @relation("OrcamentoAnexoAutor")
+  contaReceberAnexos     ContaReceberAnexo[]         @relation("ContaReceberAnexoAutor")
   orcamentoEventos       OrcamentoEvento[]           @relation("OrcamentoEventoAutor")
   contaReceberEventos    ContaReceberEvento[]        @relation("ContaReceberEventoUsuario")
   recebimentosReceber    ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
@@ -4858,6 +4860,8 @@ model ContaReceber {
   notasFiscais NotaFiscal[]
   /// Rateio (PR 3): as categorias da conta, cada uma com o valor e os centros de custo dela
   rateios      ContaReceberRateio[]
+  /// Anexos (PR 5): PDF e imagens da conta, com o arquivo fora do banco
+  anexos       ContaReceberAnexo[]
 
   @@unique([contratoId, refAno, refMes])
   @@index([categoriaId])
@@ -5057,6 +5061,37 @@ model CategoriaPadrao {
   @@unique([empresaId, operacao])
   @@index([categoriaId])
   @@map("categorias_padrao")
+}
+
+/// Anexo da conta a receber (Contas a receber, PR 5; docs/contas-receber/proposta.md, 1.2 "Observações e Anexo"): PDF
+/// ou imagem, mais de um por conta. No desenho do OsAnexo com o arquivo fora do banco (docs/arquivos-fora-do-banco.md):
+/// o arquivo vai para o armazenamento privado e a linha guarda a chave, com `conteudo` vazio; sem armazenamento (ou se
+/// ele falhar), o arquivo fica em `conteudo` e a linha é marcada `arquivoPendente`. O tipo é o lido dos bytes.
+model ContaReceberAnexo {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  contaReceberId  String   @map("conta_receber_id")
+  nome            String
+  /// MIME decidido pelos BYTES (application/pdf ou imagem)
+  tipo            String
+  tamanho         Int
+  /// O arquivo no banco só quando o armazenamento falhou ou está desligado (arquivoPendente); senão, vazio
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  /// sha256 (hex) do arquivo gravado no armazenamento — conferido ao gravar
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+
+  empresa      Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contaReceber ContaReceber @relation(fields: [contaReceberId], references: [id], onDelete: Cascade)
+  criadoPor    Usuario?     @relation("ContaReceberAnexoAutor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([contaReceberId])
+  @@index([empresaId])
+  @@index([chaveArquivo])
+  @@map("conta_receber_anexos")
 }
 
 /// Rateio da conta a receber (Contas a receber, PR 3; docs/contas-receber/proposta.md, 1.6): a conta dividida entre
