@@ -33,13 +33,11 @@ Só para consulta, como os outros: não entram no repositório.
 **Recebidos em 10/12:** Personalizar colunas (as 14), Mais filtros inteiro, extrato com transferência e conta em
 aberto e os ⓘ, Nova transferência até o fim, Importar ▾, fluxo diário (Exportar ▾ e uma conta no filtro), fluxo
 mensal (grupo aberto e as últimas linhas), Visão de competência (Mais filtros, Ações ▾ e Editar em lote), Ações da
-conta ▾, Configurar conciliação e a aba Movimentações.
+conta ▾, Configurar conciliação e a aba Movimentações. Depois, o cadastro de conta: o passo 2 de Conta Caixinha
+e de Cartão de crédito e o passo 3, "Informe o saldo" (a conta "Dinheiro Espécie" é do tipo Caixinha).
 
 **Ainda faltam** (cada um só é preciso no PR da sua parte):
 
-1. **Contas financeiras**: o passo 3 do cadastro ("Defina a forma de cadastro") aberto; o passo 2 de Conta
-   Caixinha e de Cartão de crédito. O tipo "Dinheiro" da lista: um print do cadastro dela diz se é a Conta
-   Caixinha.
-2. **Análise por categorias** (Acessar relatório avançado ▾).
-3. **Conciliação**: um par em que o Conta Azul já achou o lançamento sozinho; "Buscar lançamento" aberto;
+1. **Análise por categorias** (Acessar relatório avançado ▾).
+2. **Conciliação**: um par em que o Conta Azul já achou o lançamento sozinho; "Buscar lançamento" aberto;
    "Editar" de uma linha do banco; "Ver lançamentos arquivados".

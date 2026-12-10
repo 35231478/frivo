@@ -319,7 +319,7 @@ cadastro em passos e detalhe da conta.
 
 | Peça | Como fica |
 |---|---|
-| Topo | Nova conta financeira. "Configurar conciliação" só entra com o print dela |
+| Topo | Nova conta financeira e "Configurar conciliação" (Parte 7, entra com ela) |
 | Busca | Pesquise pelo nome da conta |
 | Banco ↕ | O nome curto do banco (o Frivo não tem logotipos); vazio onde não há banco |
 | Nome da conta ↕ | O nome e o selo Padrão |
@@ -339,12 +339,21 @@ abaixo do outro; o passo feito fecha, mostra o que foi escolhido e "Editar". Sal
 1. **Escolha o tipo de conta**: Conta corrente, Conta Caixinha, Cartão de crédito e, em "Outras opções",
    Investimento, Conta poupança, Conta recebimento, Aplicação automática, Outras contas. Sem as frases de ajuda
    do Conta Azul.
-2. **Preencha os dados** da conta corrente: Banco\*, Agência (sem dígito)\*, Conta (com dígito)\*, Nome da
-   conta\*, Modalidade da conta\* (Conta empresarial PJ, Conta pessoal PF) e "Use esta conta como padrão ao
-   criar receitas e despesas". Os campos dos outros tipos vêm do print que falta; até lá, eles pedem só o Nome da
-   conta, com o Banco opcional.
-3. **Defina a forma de cadastro**: no Frivo, o saldo inicial e a data dele, que já existem. A escolha entre busca
-   automática e manual do Conta Azul fica de fora (pergunta 4). A confirmar com o print do passo aberto.
+2. **Preencha os dados**, conforme o tipo (prints de 10/12):
+   - **Conta corrente**: Banco\*, Agência (sem dígito)\*, Conta (com dígito)\*, Nome da conta\*, Modalidade da
+     conta\* (Conta empresarial PJ, Conta pessoal PF) e "Use esta conta como padrão ao criar receitas e despesas".
+   - **Conta Caixinha**: só "Nome da conta caixinha"\*. É o tipo da conta "Dinheiro Espécie" da lista do Conta Azul.
+   - **Cartão de crédito**: Nome do cartão\*, Últimos 4 números do cartão\*, Bandeira do cartão\*, Emissor do
+     cartão\*, Conta padrão para pagamento\* (uma conta da empresa, com busca), Dia do fechamento\* e Dia do
+     vencimento\*. São campos novos no banco (SQL só aditivo, em arquivo separado); a tela de faturas continua
+     para depois (pergunta 8).
+   - **Os outros tipos** (Investimento, Conta poupança, Conta recebimento, Aplicação automática, Outras contas):
+     sem print; pedem o Nome da conta, com o Banco opcional.
+3. **Informe o saldo**: "Início dos lançamentos no Frivo"\* (uma data até hoje) e "Saldo final da conta no dia
+   anterior"\*. São os dois campos que o Frivo já tem, só com o nome do Conta Azul: o saldo inicial vale no começo
+   do dia da data, e os movimentos dessa data em diante somam nele (a regra da Parte 1). Na conta corrente, o
+   Conta Azul põe antes a escolha entre busca automática e manual ("Defina a forma de cadastro"); essa escolha
+   fica de fora (pergunta 4), e o passo é o mesmo "Informe o saldo" dos outros tipos.
 
 "Emite boleto" (Inter), o que o Frivo tem a mais, continua na edição da conta já criada. Banco, agência e conta
 passam a ser obrigatórios na conta corrente nova; a conta antiga não muda, e quem a editar preenche o que falta.
@@ -352,8 +361,10 @@ passam a ser obrigatórios na conta corrente nova; a conta antiga não muda, e q
 **Detalhe da conta** (`/financeiro/contas-financeiras/[id]`), como no Conta Azul:
 
 - título "Contas financeiras / (nome da conta)";
-- o seletor de conta (troca sem voltar à lista), **Ações da conta ▾** (o conteúdo vem do print que falta),
-  **Análise por categorias** (a da Parte 4.3, já filtrada na conta) e o mês ‹ Dezembro de 2026 ›;
+- o seletor de conta (troca sem voltar à lista), **Ações da conta ▾** (print de 10/12: Editar conta e
+  integração, Editar saldo inicial da conta, Importar extrato (.OFX), Configurar conciliação, Ver lançamentos
+  arquivados, Configurar boletos; cada um entra com a sua parte: os dois primeiros no F9, os da conciliação na
+  Parte 7, Configurar boletos na conta do Inter que emite boleto), **Análise por categorias** (a da Parte 4.3, já filtrada na conta) e o mês ‹ Dezembro de 2026 ›;
 - embaixo, à esquerda, "Última importação" e "Último lançamento importado", da Parte 7, só em conta que já
   importou; à direita, **Saldo atual no Frivo** (Parte 1) e **Valor pendente de conciliação** (Parte 7);
 - duas abas: **Conciliações pendentes** (Parte 7; antes dela, a aba não aparece) e **Movimentações**, que é o
@@ -425,7 +436,17 @@ Ler o extrato pela API do Inter (sem arquivo) fica para depois: precisa do escop
 empresa no Inter.
 
 **Fora.** Open Finance (a busca automática do Conta Azul, "Automatizar", "Automação ativa"): exige um provedor
-autorizado pelo Banco Central e contrato. "Configurar conciliação": entra quando houver print.
+autorizado pelo Banco Central e contrato.
+
+**Configurar conciliação** (print de 10/12), com duas abas:
+
+- **Automações**: regras por tipo (Despesa ou Receita). Quando o texto da linha do banco tiver o que a regra diz,
+  o lançamento novo já vem com a categoria, a descrição e o resto da regra. "Nova automação" cria uma.
+- **Preferências**: a conciliação sozinha, com liga e desliga para cada jeito: correspondência exata (mesmo valor
+  e mesma data de vencimento) e correspondência aproximada (mesmo valor, vencimento até 5 dias antes ou depois).
+  As regras do jeito 1 desta parte ficam presas a essas duas chaves.
+
+As regras e as chaves são por empresa (SQL só aditivo, em arquivo separado).
 
 ## Parte 8. Menu, identidade e vocabulário
 
