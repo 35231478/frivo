@@ -78,10 +78,11 @@ export function ResumoDaOs({ os }: { os: any }) {
         <Sparkles className="w-4 h-4 text-acento" aria-hidden /> Resumo da OS
       </h2>
       <p className={cn("text-sm text-ink-muted whitespace-pre-wrap break-words", !aberto && "line-clamp-4")} data-resumo-texto>{texto}</p>
-      <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} data-resumo-mostrar
+      {/* "Mostrar mais" só quando o texto passa das 4 linhas */}
+      {(texto.length > 320 || texto.split("\n").length > 4) && <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} data-resumo-mostrar
         className="mt-3 mx-auto flex items-center gap-1 text-xs font-semibold text-acento hover:underline">
         {aberto ? <>Mostrar menos <ChevronUp className="w-3.5 h-3.5" aria-hidden /></> : <>Mostrar mais <ChevronDown className="w-3.5 h-3.5" aria-hidden /></>}
-      </button>
+      </button>}
     </section>
   );
 }
@@ -221,7 +222,7 @@ export function RecolhidoFrivo({ titulo, resumo, children, dados, abertoInicial 
         <ChevronDown className={cn("w-4 h-4 text-ink-muted ml-auto shrink-0 transition-transform", aberto && "rotate-180")} aria-hidden />
       </button>
       {/* fica montado (escondido): o que está dentro guarda o estado e os links continuam achando */}
-      <div className="px-5 pb-5" hidden={!aberto}>{children}</div>
+      <div className="px-5 pb-5 space-y-4" hidden={!aberto}>{children}</div>
     </section>
   );
 }
