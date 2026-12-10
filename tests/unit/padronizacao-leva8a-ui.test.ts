@@ -84,13 +84,13 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
     await montar(permissoesTotais());
     expect(txt($("[data-registrar-pagamento]"))).toBe("Informar pagamento");
     // FIN-34: o ⋮ da ficha é o mesmo da lista, sem "Ver detalhes" (já está nela) nem pagar (é o botão)
-    expect(await maisAcoes()).toEqual(["editar", "historico", "tornar-recorrente", "cancelar"]);
+    expect(await maisAcoes()).toEqual(["editar", "agendar", "historico", "tornar-recorrente", "cancelar"]);
     expect(itemDoMenu("editar")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1/editar");
   });
 
   it("na ficha sem boleto: 'Adicionar boleto' no ⋮ leva ao campo do boleto na edição (FIN-35)", async () => {
     await montar(permissoesTotais(), { conta: { ...CONTA, semBoleto: true } });
-    expect(await maisAcoes()).toEqual(["editar", "historico", "adicionar-boleto", "tornar-recorrente", "cancelar"]);
+    expect(await maisAcoes()).toEqual(["editar", "agendar", "historico", "adicionar-boleto", "tornar-recorrente", "cancelar"]);
     expect(itemDoMenu("adicionar-boleto")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1/editar#boleto");
   });
 
@@ -104,7 +104,7 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
     await montar(permissoesTotais(), { menu: true });
     await clicar($("button[aria-label^='Ações']"));
     // "tornar-recorrente" é da despesa recorrente e também mexe em dinheiro: entra na mesma guarda
-    expect(itensDoMenu()).toEqual(["pagar", "editar", "detalhes", "historico", "tornar-recorrente", "cancelar"]);
+    expect(itensDoMenu()).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "tornar-recorrente", "cancelar"]);
   });
 
   it("conta já paga: nem com permissão aparece pagar ou editar (só o histórico)", async () => {

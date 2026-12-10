@@ -68,8 +68,8 @@ describe("prioridade 1: o que mexe em dinheiro só aparece para quem pode", () =
     expect(src).toContain('const podeMexer = usePermissoes().pode("financeiro", "fluxoCaixa");');
     // FIN-34: a ficha e a lista usam o MESMO ⋮; na ficha, pagar é o botão com texto ao lado dele.
     // Atrás da permissão: pagar no ⋮ da lista (com `menu &&` na frente), editar, adicionar boleto,
-    // repetir lançamento, cancelar e o botão de pagar da ficha.
-    expect(src.match(/\{podeMexer &&/g) ?? []).toHaveLength(5);
+    // repetir lançamento, cancelar, o botão de pagar da ficha e (P7) marcar/desmarcar como agendado.
+    expect(src.match(/\{podeMexer &&/g) ?? []).toHaveLength(6);
     expect(src).toContain("{menu && podeMexer && !finalizada && <ItemMenu icone={DollarSign}");
     // histórico e "ver detalhes" são leitura: continuam para quem só visualiza
     expect(src).toMatch(/<ItemMenu icone=\{Eye\}/);
