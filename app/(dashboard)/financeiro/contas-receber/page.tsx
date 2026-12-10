@@ -53,7 +53,7 @@ export default async function ContasReceberPage({
     prisma.cliente.findMany({ where: { empresaId, contasReceber: { some: { excluidaEm: null } } }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
     // Todas (ativas e inativas): a cor das contas antigas não some e a edição mostra a categoria atual;
     // o SeletorCadastro só oferece as ativas para nova escolha
-    prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
+    prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true, tipo: true, grupo: true, grupoId: true, codigo: true }, orderBy: { nome: "asc" } }),
     prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
     // Quem cobra e a chave PIX, na mensagem de cobrança pelo WhatsApp
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } }),

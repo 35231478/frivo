@@ -97,7 +97,7 @@ No celular: a mesma ordem, numa coluna, com as colunas curtas lado a lado
   pagar).
 - **Categoria**: obrigatória nesta tela. O seletor mostra só as categorias de receita, agrupadas pelo grupo
   do plano (1.5). Continua opcional no servidor para as contas que nascem de fatura, medição e contrato, que
-  passam a receber a categoria padrão de cada origem (1.5).
+  passam a receber a categoria padrão de cada operação (1.5).
 - **Habilitar rateio**: chave à esquerda da Categoria. Ligada, Categoria e Centro de custo dão lugar ao bloco
   de rateio (1.6).
 - **Centro de custo**: opcional, como hoje.
@@ -126,7 +126,7 @@ No celular: a mesma ordem, numa coluna, com as colunas curtas lado a lado
     fim** (resposta 1). Como no Conta Azul, a lista mostra as configurações que a empresa usou por último
     (por exemplo "Mensal: 12 vezes") e **Personalizar…**: repetir a cada N, a frequência, e término após N
     ocorrências. Sem "sem data para terminar" e sem "até mês/ano". As frequências seguem as do Conta Azul
-    (prints da seção "Prints que faltam" em `perguntas.md`). O componente recebe as opções por parâmetro; o
+    (prints listados em `perguntas.md`). O componente recebe as opções por parâmetro; o
     contas a pagar continua como está. Limite de 120 ocorrências, numa constante do módulo.
   - **Cobrar sempre no** e **1º vencimento** andam juntos, como no contas a pagar; fim de semana segue o
     ajuste da regra.
@@ -212,19 +212,26 @@ Categorias financeiras                       [Cadastrar ▾]  [Categorias padrã
   nele.
 - **Quem vê o quê**: a receita (Nova receita, Editar, lote, filtro da lista) só oferece categorias de receita;
   contas a pagar, compras, despesas de campo e fornecedor só oferecem as de despesa.
-- **Configurar categorias padrão** (o botão ao lado do Cadastrar): segue o que o Conta Azul faz nessa tela.
-  O print está na lista de "Prints que faltam". A leitura provável é que defina a categoria que entra sozinha
-  em cada lançamento automático. No Frivo, isso é a conta de contrato, a de fatura (OS e orçamento) e a de
-  medição; as despesas de campo usam o mapa que já existe em Configurações, mostrado aqui sem guardar em
-  outro lugar. Hoje a conta de contrato procura uma categoria com o nome exato "Contrato"
-  (`lib/financeiro-server.ts`), e esse nome fixo sai.
-- **Plano padrão**: a mesma estrutura de grupos e a mesma numeração que a equipe usa hoje no Conta Azul. São
-  três grupos de receita (3.01 vendas e serviços, 3.02 receitas financeiras, 3.03 outras receitas e
-  entradas) e os grupos 4.xx de despesa (impostos sobre vendas, despesas com vendas e serviços, salários e
-  encargos, colaboradores, administrativas, comerciais, imóvel e os demais). A lista completa sai das duas
-  abas de lá abertas (ver "Prints que faltam") e fica em código, como as categorias de estoque
-  (`lib/estoque/categoria.ts`). Empresa nova recebe ao nascer; empresa que já existe recebe pelo botão "Criar o
-  plano padrão". Depois, tudo pode ser renomeado, renumerado ou apagado.
+- **Configurar categorias padrão** (o botão ao lado do Cadastrar): uma gaveta com uma linha por operação e
+  o seletor de categoria do lado certo (receita ou despesa). No Conta Azul, a tela lista as operações
+  financeiras: fretes recebidos e pagos, impostos retidos em vendas, descontos incondicionais obtidos e
+  concedidos, descontos financeiros obtidos e concedidos, multas recebidas e pagas, juros recebidos e pagos,
+  tarifas e perdas. O Frivo tem as mesmas, na mesma ordem, e na frente as quatro que ele lança sozinho:
+  mensalidade de contrato, medição aprovada, orçamento aprovado e recebimento de obra. Logo depois vêm as
+  quatro despesas que o Frivo lança sozinho (componente comum do pagar, item 5): nota de compra, despesa de
+  campo, despesa de veículo e fechamento de comissão. Elas ficam gravadas desde já, e o Contas a pagar passa a
+  usar cada uma quando ligar aquela despesa. A nota de compra continua usando antes a categoria aprendida do
+  fornecedor, e a despesa de campo continua usando antes o mapa que já existe em Configurações. Hoje a conta
+  de contrato procura uma categoria com o
+  nome exato "Contrato" (`lib/financeiro-server.ts`), e esse nome fixo sai.
+- **Plano padrão**: a mesma estrutura de grupos e a mesma numeração que a equipe usa hoje no Conta Azul:
+  17 grupos, três de receita (3.01 a 3.03) e catorze de despesa (4.01 a 4.11 e 5.01 a 5.03), com as
+  categorias genéricas de cada um. Ficaram de fora o que era próprio de uma empresa (nomes de pessoas, de
+  bancos e de contratos) e os dois grupos sem número de lá, que são de uso interno do sistema deles. Fica em
+  código (`PLANO_PADRAO` em `lib/financeiro/plano-categorias.ts`), como as categorias de estoque. Empresa
+  nova recebe ao nascer; empresa que já existe recebe pelo botão "Criar o plano padrão" (ou "Completar com o
+  plano padrão", que só cria o que falta e pula o nome que já existe). Depois, tudo pode ser renomeado,
+  renumerado ou apagado.
 
 **Migração das categorias que já existem, sem perder nada e sem UPDATE sem o OK do Edione**
 
@@ -242,11 +249,38 @@ Categorias financeiras                       [Cadastrar ▾]  [Categorias padrã
      aparecem com o aviso "categoria de receita numa despesa" até alguém trocar.
    - **Dividir**: nasce uma categoria igual do outro lado e as contas desse lado passam para ela. É o único
      passo que reescreve contas. Só roda com o OK explícito, fica no histórico de cada conta e pode ser
-     desfeito.
+     desfeito. **Fica para depois do PR 2**: espera o resultado do script (passo 2) e o OK do Edione. Se
+     nenhuma categoria for usada nos dois lados, não precisa existir.
 5. **O que o Frivo cria sozinho** já nasce com tipo: a categoria de despesa de campo
    (`lib/reembolso/servidor.ts`) nasce como despesa. A conta de contrato passa a usar a categoria padrão
    (acima). Ao publicar, um INSERT, sem UPDATE, liga o padrão "contrato" à categoria "Contrato" de cada
    empresa que já tem uma. Assim nada muda no comportamento de hoje.
+
+**Como ficou no PR 2.**
+
+- **Onde fica**: Financeiro → Cadastros → Categorias financeiras (`/financeiro/categorias`), e a mesma tela em
+  Configurações. Ver qualquer usuário vê; cadastrar, editar, classificar e configurar os padrões é de quem
+  gerencia as configurações, como hoje.
+- **Cadastrar ▾**: Categoria de receita, Categoria de despesa, Grupo de receita, Grupo de despesa e
+  "Completar com o plano padrão". O grupo pede número e nome; a categoria pede nome, grupo e cor.
+- **Excluir**: grupo com categoria dentro não sai (primeiro mova ou exclua as categorias). Categoria já usada
+  em alguma conta, nota, fornecedor ou repetição é inativada em vez de apagada, e o aviso diz isso.
+- **O seletor** (Nova receita, Editar, gaveta, conta a pagar, nota de compra) mostra as categorias do lado
+  certo em seções por grupo ("3.01 …"), depois "Sem grupo" e "A classificar". Se a conta já tem uma
+  categoria do outro lado, ela aparece no fim, sob "Categorias de despesa", para não sumir; gravar uma
+  categoria do outro lado ou um grupo é recusado pelo servidor. O "Nova categoria…" do seletor cria já do
+  lado certo, com o grupo. O lápis de editar a categoria por dentro do seletor saiu: editar é na tela do
+  plano.
+- **Categorias padrão**: as quatro operações do Frivo já valem (a conta de contrato, a de medição, a de
+  orçamento e a de obra nascem com a categoria configurada; sem configuração, nascem sem categoria, como
+  hoje). As quatro despesas automáticas (nota de compra, despesa de campo, veículo e comissão) ficam
+  gravadas, e o Contas a pagar as liga. As treze operações financeiras ficam gravadas, mas ainda não têm efeito: entram quando o Frivo
+  lançar juros, multa, desconto e tarifa como contas separadas. Sem nada gravado, a gaveta sugere a categoria
+  do plano padrão de mesmo nome.
+- **A classificar**: a aba mostra o uso de cada categoria e a sugestão (receita, despesa ou usada nos dois),
+  e o grupo sugerido pelo nome. "Aplicar" grava tipo e grupo só das marcadas.
+- **Despesas de campo**: o mapa de Configurações só oferece categorias de despesa (ou ainda a classificar), e
+  a categoria que o reembolso cria nasce como despesa.
 
 ### 1.6 Rateio (resposta 6)
 
@@ -263,8 +297,7 @@ Categoria *                  Valor *        %         Centro de custo
   centavos. Os centavos que sobram vão para a primeira linha, a mesma regra das parcelas.
 - Categoria não repete. São no mínimo duas linhas: com uma só, a chave desliga.
 - **Rateio de centro de custo** divide o valor da linha entre centros (centro, valor e %, somando o valor da
-  linha), do jeito que o Conta Azul abre esse botão. O print está em "Prints que faltam". Sem ele, a linha
-  tem um centro só, ou nenhum.
+  linha), do jeito que o Conta Azul abre esse botão.
 - **Parcelado**: cada parcela recebe o rateio na proporção do valor dela, com a mesma regra de centavos.
   **Repetir**: a regra guarda o rateio em %, e cada ocorrência recebe as linhas dela.
 - **Na lista**, a etiqueta de categoria mostra "2 categorias" no lugar do nome, como no Conta Azul, e a gaveta
@@ -381,8 +414,8 @@ para as novas:
 - a peça é comum com o contas a pagar; as ações novas só entram lá quando o contas a pagar for feito pelo Conta
   Azul.
 
-**Linha e gaveta.** O menu ⋮ da linha e o que abre ao clicar na conta seguem o Conta Azul assim que vierem os
-prints (ver "Prints que faltam"). Até lá ficam como hoje, com duas correções: o item "Enviar cobrança por
+**Linha e gaveta.** O menu ⋮ da linha e o que abre ao clicar na conta seguem o Conta Azul (os prints chegaram e
+entram no PR 6). Até lá ficam como hoje, com duas correções: o item "Enviar cobrança por
 WhatsApp" não quebra mais em duas linhas, e a gaveta mostra os campos novos (competência, código, NSU,
 previsão, rateio e anexos). As ações dentro da gaveta ficam para depois.
 
@@ -393,7 +426,7 @@ Os botões do topo da lista, como no Conta Azul:
 | Botão | O quê |
 |---|---|
 | Relatórios ▾ | **Relação de contas a receber** (PDF), da lista filtrada, agrupada por vencimento, com subtotais e o filtro no cabeçalho, gerada com o `pdf-lib`, que o Frivo já usa. A análise de inadimplentes fica para depois (resposta 8). Relatórios financeiros gerais são de outra sessão |
-| Importar ▾ | Importar receitas de planilha, com as opções que o Conta Azul oferece nesse menu (print em "Prints que faltam"). É o último PR desta rodada |
+| Importar ▾ | Importar receitas de planilha, com as opções que o Conta Azul oferece nesse menu (print listado em `perguntas.md`). É o último PR desta rodada |
 | Exportar | A planilha (CSV) de hoje, com as colunas novas |
 | Imprimir | A lista como está na tela, pronta para imprimir |
 
@@ -429,7 +462,10 @@ Os nomes da linha (por exemplo "Informar recebimento") mudam quando vier o print
 
 Tudo aditivo e idempotente: um arquivo em `prisma/sql/` por PR, rodado antes do merge, com o teste que roda
 o arquivo duas vezes sobre o schema do Prisma (como `sql-contas-pagar-recorrentes.test.ts`). Nenhuma coluna
-existente muda e nenhum dado é reescrito. O único INSERT é o da categoria padrão de contrato (1.5, passo 5).
+existente muda e nenhum dado é reescrito. Quando um PR tem dados para gravar (INSERT ou UPDATE), eles vão num
+arquivo separado, `…_dados.sql`, que só roda com o OK do Edione, e o PR funciona sem ele. No PR 2 é
+`2027-05-17_plano_categorias_dados.sql`: grava a categoria padrão de contrato (1.5, passo 5) e classifica pelo uso
+as categorias usadas de um lado só.
 
 | PR | Tabela | O que entra | Para quê |
 |---|---|---|---|
@@ -437,7 +473,7 @@ existente muda e nenhum dado é reescrito. O único INSERT é o da categoria pad
 | 1 | `contas_receber` | `codigo_referencia` VARCHAR(60) | Código de referência |
 | 1 | `contas_receber` | `nsu` VARCHAR(40) | Informar NSU |
 | 2 | `categorias_financeiras` | `tipo` TEXT (RECEITA ou DESPESA; vazio = a classificar), `grupo` BOOLEAN NOT NULL DEFAULT false, `grupo_id` TEXT (FK para a própria tabela, RESTRICT), `codigo` VARCHAR(20), índice (`empresa_id`, `tipo`) | Plano de categorias. As existentes ficam vazias: "A classificar" |
-| 2 | `categorias_padrao` (nova) | `empresa_id`, `origem` (CONTRATO, FATURA, MEDICAO), `categoria_id`; único (`empresa_id`, `origem`) | Categorias padrão. As despesas de campo continuam no mapa de Configurações |
+| 2 | `categorias_padrao` (nova) | `empresa_id`, `operacao` (as 4 do Frivo: CONTRATO, MEDICAO, ORCAMENTO, OBRA; e as 13 financeiras do Conta Azul), `categoria_id` (CASCADE), `atualizado_em`; único (`empresa_id`, `operacao`) | Categorias padrão. As despesas de campo continuam no mapa de Configurações |
 | 3 | `conta_receber_rateios` (nova) | `empresa_id`, `conta_receber_id` (CASCADE), `categoria_id`, `valor`, `percentual`, `ordem` | Rateio por categoria |
 | 3 | `conta_receber_rateio_centros` (nova) | `empresa_id`, `rateio_id` (CASCADE), `centro_custo_id`, `valor`, `percentual` | Rateio de centro de custo dentro da linha |
 | 4 | `contas_receber_recorrencias` (nova) | a regra, sempre com `ocorrencias`, e o rateio em % (JSONB) | Repetir lançamento |
@@ -459,14 +495,16 @@ CREATE INDEX IF NOT EXISTS "categorias_financeiras_empresa_id_tipo_idx" ON "cate
 CREATE TABLE IF NOT EXISTS "categorias_padrao" (
     "id" TEXT NOT NULL,
     "empresa_id" TEXT NOT NULL,
-    "origem" TEXT NOT NULL,
+    "operacao" TEXT NOT NULL,
     "categoria_id" TEXT NOT NULL,
     "atualizado_em" TIMESTAMP(3) NOT NULL,
     CONSTRAINT "categorias_padrao_pkey" PRIMARY KEY ("id")
 );
-CREATE UNIQUE INDEX IF NOT EXISTS "categorias_padrao_empresa_id_origem_key" ON "categorias_padrao" ("empresa_id", "origem");
--- O único INSERT: liga "contrato" à categoria ativa chamada "Contrato" (a mais antiga), onde existir,
--- reproduzindo a regra de hoje. ON CONFLICT DO NOTHING: rodar de novo não muda nada.
+CREATE UNIQUE INDEX IF NOT EXISTS "categorias_padrao_empresa_id_operacao_key" ON "categorias_padrao" ("empresa_id", "operacao");
+-- Arquivo final: prisma/sql/2027-05-17_plano_categorias.sql
+-- Sem INSERT nem UPDATE. Os dados (CONTRATO → a categoria ativa "Contrato"; tipo pelo uso) ficam em
+-- prisma/sql/2027-05-17_plano_categorias_dados.sql, separado, com o OK do Edione. Sem ele, o contrato usa a
+-- ativa chamada "Contrato" enquanto a empresa não grava nenhuma categoria padrão (a regra de hoje).
 
 -- PR 3: rateio
 CREATE TABLE IF NOT EXISTS "conta_receber_rateios" (

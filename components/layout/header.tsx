@@ -103,7 +103,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   extrato: "Extrato",
   fornecedores: "Fornecedores",
   "centros-custo": "Centros de custo",
-  categorias: "Categorias",
+  categorias: "Categorias financeiras",
   compras: "Compras",
   pedidos: "Pedidos",
   orcamentos: "Orçamentos",

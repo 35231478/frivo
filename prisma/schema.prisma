@@ -568,6 +568,7 @@ model Empresa {
   contasPagar             ContaPagar[]
   recorrenciasPagar       ContaPagarRecorrencia[]
   categoriasFinanceiras   CategoriaFinanceira[]
+  categoriasPadrao        CategoriaPadrao[]
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
   contasBancarias         ContaBancaria[]
@@ -5024,8 +5025,20 @@ model CategoriaFinanceira {
   cor       String   @default("#64748B")
   ativo     Boolean  @default(true)
   criadoEm  DateTime @default(now()) @map("criado_em")
+  /// Plano de categorias (Contas a receber, PR 2): RECEITA ou DESPESA. Vazio = "A classificar": a categoria
+  /// antiga aparece nos dois lados até alguém classificar na tela (nenhum UPDATE na publicação).
+  tipo      String?
+  /// Grupo do plano ("3.01 Receitas de Vendas e de Serviços"): só agrupa. A conta usa sempre uma categoria.
+  grupo     Boolean  @default(false)
+  /// O grupo da categoria (mesma empresa e mesmo tipo). Grupo com categoria dentro não sai (RESTRICT).
+  grupoId   String?  @map("grupo_id")
+  /// Número do grupo ("3.01"), para ordenar e mostrar
+  codigo    String?  @db.VarChar(20)
 
   empresa            Empresa                 @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  grupoPai           CategoriaFinanceira?    @relation("GrupoDaCategoria", fields: [grupoId], references: [id], onDelete: Restrict)
+  categoriasDoGrupo  CategoriaFinanceira[]   @relation("GrupoDaCategoria")
+  padroes            CategoriaPadrao[]
   contasReceber      ContaReceber[]
   contasPagar        ContaPagar[]
   recorrenciasPagar  ContaPagarRecorrencia[]
@@ -5033,7 +5046,26 @@ model CategoriaFinanceira {
   fornecedoresPadrao Fornecedor[]
   notasCompra        NotaCompra[]
 
+  @@index([empresaId, tipo])
   @@map("categorias_financeiras")
+}
+
+/// Categorias padrão (Contas a receber, PR 2): a categoria que entra sozinha em cada operação. Lançamentos
+/// automáticos do Frivo (contrato, medição, orçamento, obra) e as operações financeiras do Conta Azul (juros,
+/// multa, desconto, tarifa, perda…). A lista de operações fica em lib/financeiro/plano-categorias.ts.
+model CategoriaPadrao {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  operacao     String
+  categoriaId  String   @map("categoria_id")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  empresa   Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  categoria CategoriaFinanceira @relation(fields: [categoriaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, operacao])
+  @@index([categoriaId])
+  @@map("categorias_padrao")
 }
 
 /// Centro de custo (E2.1): onde a despesa pesa (ex.: Obra Shopping Norte, Frota, Administrativo).

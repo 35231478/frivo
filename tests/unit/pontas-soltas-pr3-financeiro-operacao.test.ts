@@ -104,8 +104,9 @@ describe("F20: um nome por coisa em contas a receber", () => {
     expect(view).toContain("{podeCobrar && <BotaoNovaReceita />}");
     // FIN-04: o botão de criar é o primário, como em Contas a pagar (verde é só para pago)
     expect(view).not.toContain("bg-success-500 hover:bg-success-600 text-white");
-    // fora o botão (BotaoNovaReceita, com o menu), nenhum texto da lista diz "receita"
-    expect(view.replace(/BotaoNovaReceita|botao-nova-receita/g, "")).not.toMatch(/receitas?\b/i);
+    // fora o botão (BotaoNovaReceita, com o menu), nenhum texto da lista diz "receita" (o "RECEITA" entre aspas é o
+    // tipo da categoria no filtro, do plano de categorias: código, não texto da tela)
+    expect(view.replace(/BotaoNovaReceita|botao-nova-receita/g, "").replace(/"RECEITA"/g, "")).not.toMatch(/receitas?/i);
     expect(view).toContain('unidade={["conta", "contas"]}');
     const nova = ler("app/(dashboard)/financeiro/contas-receber/nova/page.tsx");
     expect(nova).toContain('title="Nova receita"');

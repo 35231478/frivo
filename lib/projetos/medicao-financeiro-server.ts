@@ -21,6 +21,7 @@ import {
   descricaoContaMedicao, retem, SITUACOES_QUE_RETEM, descricaoContaRetencao, podeFaturarMedicao, retencaoALiberar, tituloMedicao, vencimentoDaMedicao,
 } from "@/lib/projetos/medicao";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO } from "@/lib/projetos/servidor";
+import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -77,6 +78,7 @@ export async function faturarMedicao(tx: Tx, empresaId: string, medicaoId: strin
       data: {
         empresaId, clienteId: o.clienteId, clienteCnpj: o.cliente.cpfCnpj ?? null, numero, status: "A_RECEBER", valor: d.valor, dataVencimento: paraData(vencimento),
         descricao: descricaoContaMedicao(m.numero, d.documento, o), projetoId: m.projetoId, projetoMedicaoId: m.id, projetoDocumento: d.documento,
+        categoriaId: await categoriaPadraoId(tx, empresaId, "OBRA"),
       },
       select: { id: true },
     });
@@ -161,6 +163,7 @@ export async function liberarRetencao(empresaId: string, projetoId: string, venc
         data: {
           empresaId, clienteId: o.clienteId, clienteCnpj: o.cliente.cpfCnpj ?? null, numero, status: "A_RECEBER", valor: d.valor, dataVencimento: paraData(vencimento),
           descricao: descricaoContaRetencao(d.documento, o), projetoId, projetoRetencao: true, projetoDocumento: d.documento,
+          categoriaId: await categoriaPadraoId(tx, empresaId, "OBRA"),
         },
         select: { id: true },
       });
