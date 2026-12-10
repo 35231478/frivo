@@ -22,6 +22,7 @@ import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { decodificarDataUrl, validarDataUrl } from "@/lib/anexos-server";
 import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
+import { guardarFotoAtendimento } from "@/lib/arquivos/foto-atendimento";
 import { carregarExecucao } from "@/lib/execucao/dados";
 import { itemDoEquipamento, marcarAtendido, travaDiaFuturo, type ContextoExecucao } from "@/lib/execucao/contexto";
 import { validarAudio } from "@/lib/execucao/audio";
@@ -302,14 +303,19 @@ export async function adicionarFoto(ctx: ContextoExecucao, d: FotoEntrada) {
   if (!v.ok) return erro(400, v.erro);
   const ja = await prisma.fotoAtendimento.count({ where: { atividadeId, equipamentoId } });
   if (ja >= MAX_FOTOS_EQUIPAMENTO) return erro(400, `Limite de ${MAX_FOTOS_EQUIPAMENTO} fotos por equipamento nesta atividade.`);
+  // Fotos fora do banco (b): a foto nova vai para o armazenamento de arquivos, com a miniatura; o banco guarda só a
+  // chave. Sem armazenamento (ou se ele falhar agora), segue no banco como antes, marcada como pendente.
+  const guardada = await guardarFotoAtendimento(ctx.empresaId, decodificarDataUrl(v.arquivo.conteudo) ?? new Uint8Array());
+  if (!guardada) return erro(400, MSG_FOTO);
   try {
-    const foto = await prisma.fotoAtendimento.create({
+    // Se a linha não for criada, os arquivos recém-enviados são apagados (nada fica órfão no armazenamento)
+    const foto = await criarComArquivo(guardada.guardados, () => prisma.fotoAtendimento.create({
       data: {
         empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId, momento: d.momento ?? null, clientId: d.clientId ?? null,
-        url: v.arquivo.conteudo, criadoPorId: ctx.usuarioId, ...(d.problema && { problema: true }),
+        ...guardada.campos, criadoPorId: ctx.usuarioId, ...(d.problema && { problema: true }),
       },
       select,
-    });
+    }));
     // Item 9: a foto do problema é da situação, que não marca o equipamento como atendido (o mesmo no aparelho)
     if (!d.problema) await marcarAtendido(vinculo);
     // PMOC: a foto do item vai junto para a ocorrência automática (enquanto o escritório não mexeu nela)

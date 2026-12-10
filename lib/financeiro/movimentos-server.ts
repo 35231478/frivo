@@ -1,0 +1,105 @@
+/**
+ * Movimentos de dinheiro no servidor: busca no banco, só da empresa, os recebimentos, as recebidas antigas e os
+ * pagamentos, e passa pelas regras puras de lib/financeiro/movimentos (as mesmas dos testes). Daqui saem o Realizado
+ * do fluxo de caixa (fluxo-caixa-server) e o saldo das contas bancárias (contas-bancarias-server): uma regra só.
+ *
+ * Datas: o período é o da casa (lib/periodo). A coluna pode ter só o dia (meia-noite UTC) ou o instante, e os dois
+ * caem no dia de Brasília.
+ */
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { faixasDiaOuInstante, hojeBR, lerPeriodo, type Periodo } from "@/lib/periodo";
+import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
+import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
+import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
+import { chaveDiaCivil } from "@/lib/fuso";
+import { movimentosRealizados, saldosNoDia, somaSaldos, type FontesRealizado } from "@/lib/financeiro/movimentos";
+
+export type Db = Prisma.TransactionClient | typeof prisma;
+export type PeriodoDias = Pick<Periodo, "dias" | "gte" | "lt">;
+
+const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
+
+/** A condição do período numa coluna que guarda dia civil ou instante (o dia de Brasília); todo o período = nenhuma */
+export function faixaDaColuna(periodo: PeriodoDias) {
+  const faixas = faixasDiaOuInstante(periodo as Periodo);
+  return (coluna: string) => (faixas ? { OR: faixas.map((f) => ({ [coluna]: f })) } : {});
+}
+
+export const FORNECEDOR_DA_CONTA = {
+  fornecedorId: true, fornecedor: true, fornecedorCnpj: true,
+  fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },
+} as const;
+
+/**
+ * A conta bancária de onde saiu o pagamento. Hoje o pagamento não guarda a conta (o P0 do contas a pagar cria
+ * `pagamentos_conta_pagar.conta_bancaria_id`): todo pagamento fica em "(Em branco)". Quando o P0 entrar, é só pôr
+ * `contaBancariaId: true` no select do pagamento abaixo e devolver `p.contaBancariaId` aqui.
+ */
+const contaDoPagamento = (_p: { id: string }): string | null => null;
+
+/** As três fontes do dinheiro que se mexeu no período, só da empresa (o filtro fino do dia é o das regras puras) */
+export async function fontesDoRealizado(empresaId: string, periodo: PeriodoDias, db: Db = prisma): Promise<FontesRealizado> {
+  const naFaixa = faixaDaColuna(periodo);
+  const [recebimentos, antigas, pagamentos] = await Promise.all([
+    db.contaReceberRecebimento.findMany({
+      // Estornado não entrou; conta cancelada ou excluída fica fora
+      where: { empresaId, estornadoEm: null, contaReceber: { empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, ...naFaixa("data") },
+      select: {
+        id: true, valor: true, jurosMulta: true, desconto: true, data: true, estornadoEm: true, contaBancariaId: true,
+        contaReceber: { select: { id: true, numero: true, descricao: true, valor: true, status: true, excluidaEm: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
+      },
+    }),
+    // A recebida antiga (antes dos recebimentos): a mesma regra do "Recebido no mês" do painel (recebidoNoPeriodo)
+    db.contaReceber.findMany({
+      where: { empresaId, status: "RECEBIDO", valorRecebido: 0, excluidaEm: null, dataRecebimento: { not: null }, ...naFaixa("dataRecebimento") },
+      select: { id: true, numero: true, descricao: true, valor: true, status: true, valorRecebido: true, dataRecebimento: true, excluidaEm: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+    }),
+    db.pagamentoContaPagar.findMany({
+      where: { ...PAGAMENTO_VALENDO, contaPagar: { empresaId, status: { not: "CANCELADO" } }, ...naFaixa("dataPagamento") },
+      select: {
+        id: true, valor: true, dataPagamento: true, estornadoEm: true,
+        contaPagar: { select: { id: true, numero: true, descricao: true, valorTotal: true, status: true, ...FORNECEDOR_DA_CONTA } },
+      },
+    }),
+  ]);
+  return {
+    recebimentos: recebimentos.map((r) => ({
+      // O dinheiro que entrou: boleto pago com atraso traz juros e multa; com desconto, menos
+      id: r.id, valor: dinheiroDoRecebimento(r), data: r.data, estornadoEm: r.estornadoEm, contaBancariaId: r.contaBancariaId,
+      conta: { ...r.contaReceber, nome: nomeCliente(r.contaReceber.cliente) },
+    })),
+    antigas: antigas.map((c) => ({ ...c, nome: nomeCliente(c.cliente) })),
+    pagamentos: pagamentos.map((p) => ({
+      id: p.id, valor: p.valor, dataPagamento: p.dataPagamento, estornadoEm: p.estornadoEm, contaBancariaId: contaDoPagamento(p),
+      conta: { ...p.contaPagar, nome: fornecedorDaConta(p.contaPagar).nome },
+    })),
+  };
+}
+
+export interface SaldosDaEmpresa {
+  /** O saldo de hoje de cada conta da empresa (ativa ou não) */
+  porConta: Map<string, number>;
+  /** Os movimentos sem conta ("(Em branco)") */
+  emBranco: number;
+  /** A soma das contas ativas */
+  ativas: number;
+  /** Contas ativas mais o "(Em branco)": o "Selecionar todas" do fluxo e do extrato */
+  total: number;
+}
+
+/**
+ * O saldo de hoje (fim do dia de Brasília) de cada conta da empresa, pela regra de lib/financeiro/movimentos. Busca
+ * só o necessário: com todas as contas com data de saldo inicial, a partir da mais antiga delas.
+ */
+export async function saldosDaEmpresa(empresaId: string, agora: Date = new Date(), db: Db = prisma): Promise<SaldosDaEmpresa> {
+  const contas = await db.contaBancaria.findMany({ where: { empresaId }, select: { id: true, ativo: true, saldoInicial: true, saldoInicialEm: true } });
+  const hoje = hojeBR(agora);
+  const datas = contas.map((c) => (c.saldoInicialEm ? chaveDiaCivil(c.saldoInicialEm) : null));
+  const desde = contas.length && datas.every(Boolean) ? (datas as string[]).sort()[0] : undefined;
+  const periodo = lerPeriodo({ de: desde, ate: hoje }, agora);
+  const movimentos = movimentosRealizados(await fontesDoRealizado(empresaId, periodo, db), periodo.dias);
+  const s = saldosNoDia(contas, movimentos, hoje);
+  const ativas = somaSaldos(contas.filter((c) => c.ativo).map((c) => s.porConta.get(c.id) ?? 0));
+  return { porConta: s.porConta, emBranco: s.emBranco, ativas, total: somaSaldos([ativas, s.emBranco]) };
+}

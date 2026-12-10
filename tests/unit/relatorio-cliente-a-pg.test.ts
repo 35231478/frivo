@@ -199,6 +199,9 @@ describe.skipIf(!URL_PG)("relatório ao cliente, erros e excesso (PostgreSQL rea
     const { carregarGaleria } = await import("@/lib/os/galeria-server");
     const g = await carregarGaleria("e1", "os1");
     expect(g.fotos.find((x) => x.id === f.id)!.noRelatorio).toBe(false);
+    // Fotos fora do banco (b): a grade pede só a miniatura da foto do atendimento; a inteira só ao ampliar
+    expect(g.fotos.find((x) => x.id === f.id)!.mini).toBe(`/api/fotos-atendimento/${f.id}?tam=mini`);
+    expect(g.fotos.find((x) => x.id === f.id)!.src).toBe(`/api/fotos-atendimento/${f.id}`);
     expect(g.fotos.find((x) => x.id === "axCarro")!.noRelatorio).toBe(true);
     expect(g.fotos.find((x) => x.id === "axQuadro")!.noRelatorio).toBe(true);
     expect((await prisma.osHistorico.findMany({ where: { ordemServicoId: "os1" } })).map((x: any) => x.acao).sort()).toEqual(["Foto incluída no relatório", "Foto tirada do relatório"]);
