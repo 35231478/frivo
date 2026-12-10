@@ -8,7 +8,8 @@ import { FormField } from "@/components/ui/form-field";
 import { Tabs } from "@/components/ui/tabs";
 import { tamanhoEmPalavras } from "@/lib/colaborador/documentos";
 import {
-  ACCEPT_ANEXO_RECEBER, TAMANHO_MAX_ANEXO_RECEBER, erroDoArquivo, hrefAnexoReceber, motivoAnexoRecusado, type AnexoReceberView,
+  ACCEPT_ANEXO_RECEBER, ROTA_RECEBER, TAMANHO_MAX_ANEXO_RECEBER, erroDoArquivo, hrefAnexo, motivoAnexoRecusado, type AnexoReceberView,
+  type RotaContas,
 } from "@/lib/financeiro/anexos-receber";
 
 const LIMITE_MB = Math.round(TAMANHO_MAX_ANEXO_RECEBER / 1024 / 1024);
@@ -30,16 +31,16 @@ export function conferirArquivos(lista: readonly File[]): { aceitos: File[]; err
 
 /**
  * Envia os arquivos para a conta, UM por pedido (assim o aviso diz exatamente qual não foi). Devolve os anexos
- * gravados e os que falharam, com o motivo que o servidor deu.
+ * gravados e os que falharam, com o motivo que o servidor deu. `rota`: a das contas do lado (receita ou despesa).
  */
-export async function enviarAnexos(contaId: string, arquivos: readonly File[]): Promise<{ enviados: AnexoReceberView[]; falhas: { nome: string; erro: string }[] }> {
+export async function enviarAnexos(contaId: string, arquivos: readonly File[], rota: RotaContas = ROTA_RECEBER): Promise<{ enviados: AnexoReceberView[]; falhas: { nome: string; erro: string }[] }> {
   const enviados: AnexoReceberView[] = [];
   const falhas: { nome: string; erro: string }[] = [];
   for (const f of arquivos) {
     try {
       const fd = new FormData();
       fd.append("arquivo", f, f.name);
-      const res = await fetch(`/api/contas-receber/${contaId}/anexos`, { method: "POST", body: fd });
+      const res = await fetch(`${rota}/${contaId}/anexos`, { method: "POST", body: fd });
       const j = await res.json().catch(() => null);
       if (res.ok && Array.isArray(j)) enviados.push(...j);
       else falhas.push({ nome: f.name, erro: semNome(j?.campos?.anexos ?? j?.erro ?? "Não foi possível anexar.") });
@@ -165,7 +166,7 @@ export function AbasObservacoesAnexo({ observacoes, anexo, qtdAnexos = 0, errosA
  * Os anexos de uma conta que já existe (o Editar): a lista com baixar e [x], e o escolher/arrastar. Cada arquivo é
  * gravado na hora (como os anexos da OS); o [x] pergunta antes. O erro de um arquivo fica no campo, com o nome dele.
  */
-export function AnexosDaConta({ contaId, onQuantidade }: { contaId: string; onQuantidade?: (n: number) => void }) {
+export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { contaId: string; onQuantidade?: (n: number) => void; rota?: RotaContas }) {
   const [anexos, setAnexos] = useState<AnexoReceberView[] | null>(null);
   // A aba "Anexo" mostra quantos arquivos a conta tem, como na Nova receita
   useEffect(() => { if (anexos) onQuantidade?.(anexos.length); }, [anexos, onQuantidade]);
@@ -175,18 +176,18 @@ export function AnexosDaConta({ contaId, onQuantidade }: { contaId: string; onQu
 
   useEffect(() => {
     let vivo = true;
-    fetch(`/api/contas-receber/${contaId}/anexos`)
+    fetch(`${rota}/${contaId}/anexos`)
       .then(async (r) => { const j = await r.json().catch(() => null); if (!vivo) return; if (r.ok && Array.isArray(j)) setAnexos(j); else { setAnexos([]); setErro(j?.erro ?? "Não foi possível carregar os anexos."); } })
       .catch(() => { if (vivo) { setAnexos([]); setErro("Sem conexão. Tente novamente."); } });
     return () => { vivo = false; };
-  }, [contaId]);
+  }, [contaId, rota]);
 
   async function adicionar(lista: File[]) {
     const { aceitos, erro: recusado } = conferirArquivos(lista);
     setErro(recusado);
     if (!aceitos.length) return;
     setEnviando(true);
-    const r = await enviarAnexos(contaId, aceitos);
+    const r = await enviarAnexos(contaId, aceitos, rota);
     setEnviando(false);
     setAnexos((xs) => [...(xs ?? []), ...r.enviados]);
     if (r.falhas.length) setErro(r.falhas.map((f) => erroDoArquivo(f.nome, f.erro)).join(" "));
@@ -197,7 +198,7 @@ export function AnexosDaConta({ contaId, onQuantidade }: { contaId: string; onQu
     if (!a || !(await confirmar({ titulo: "Remover anexo", mensagem: `Remover “${a.nome}” desta conta?`, confirmarTexto: "Remover", perigo: true }))) return;
     setRemovendo(id);
     try {
-      const res = await fetch(hrefAnexoReceber(contaId, id), { method: "DELETE" });
+      const res = await fetch(hrefAnexo(rota, contaId, id), { method: "DELETE" });
       if (res.ok) { setAnexos((xs) => (xs ?? []).filter((x) => x.id !== id)); setErro(null); }
       else setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível remover o anexo.");
     } catch { setErro("Sem conexão. Tente novamente."); } finally { setRemovendo(null); }
@@ -210,7 +211,7 @@ export function AnexosDaConta({ contaId, onQuantidade }: { contaId: string; onQu
       </FormField>
       {anexos === null
         ? <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>
-        : <ListaAnexos itens={anexos.map((a) => ({ chave: a.id, nome: a.nome, tamanho: a.tamanho, tipo: a.tipo, href: hrefAnexoReceber(contaId, a.id) }))}
+        : <ListaAnexos itens={anexos.map((a) => ({ chave: a.id, nome: a.nome, tamanho: a.tamanho, tipo: a.tipo, href: hrefAnexo(rota, contaId, a.id) }))}
             onRemover={remover} removendo={removendo} vazio="Nenhum anexo." />}
     </div>
   );

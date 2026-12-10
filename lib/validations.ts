@@ -887,6 +887,8 @@ export const recorrenciaSchema = z.object({
   /** Conta de pagamento das ocorrências. Ausente na criação = a conta padrão */
   contaBancariaId: z.string().optional().nullable(),
   observacao: z.string().optional().nullable(),
+  /** Código de referência que cada ocorrência repete (P4) */
+  codigoReferencia: z.string().max(60, "Código: até 60 caracteres").optional().nullable(),
   passoMeses: z.number().int().min(1).max(60),
   diaVencimento: z.number().int().min(1).max(31),
   ajusteDiaNaoUtil: z.enum(["ADIANTAR", "POSTERGAR", "MANTER"]).optional().nullable(),

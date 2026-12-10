@@ -132,8 +132,8 @@ export function competenciasDaRegra(regra: RegraRecorrencia, ate: Competencia): 
 
   const lista: Competencia[] = [];
   let atual = inicio;
-  // o teto de segurança (nunca gera mais que 5 anos de uma vez) protege de passo inválido
-  for (let i = 0; i < 61; i++) {
+  // o teto de segurança (nunca passa do máximo de ocorrências) protege de passo inválido
+  for (let i = 0; i <= MAX_OCORRENCIAS; i++) {
     if (maximo != null && lista.length >= maximo) break;
     if (limite && competenciaAntes(limite, atual)) break;
     if (competenciaAntes(ate, atual)) break;

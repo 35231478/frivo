@@ -145,4 +145,58 @@ describe.skipIf(!URL_PG)("Nova despesa: fornecedor opcional, competência, códi
     expect(ps.every((p: any) => p.empresaId === "e2" && p.contaBancariaId === "daOutra")).toBe(true);
     expect(await prisma.contaPagar.count({ where: { empresaId: "e1", lancamentoId: r.json.id } })).toBe(0);
   });
+
+  /* ───────── P4: Repetir lançamento, o bloco comum ───────── */
+
+  it("repetir: a regra e as 12 contas de uma vez, numeradas 1..12, com competência, código e conta; a lista mostra '5/12'", async () => {
+    const r = await nova({
+      fornecedorId: "f1", descricao: "Aluguel do galpão", valorTotal: 2500, dataVencimento: "2027-01-10", dataCompetencia: "2027-01-01",
+      codigoReferencia: "CTR-9", repeticao: { unidade: "MES", passo: 1, ocorrencias: 12, diaVencimento: 10, primeiroVencimento: "2027-01-10" },
+    });
+    expect(r.status).toBe(201);
+    expect(r.json.ocorrencias).toBe(12);
+    const regra = await prisma.contaPagarRecorrencia.findUnique({ where: { id: r.json.recorrenciaId } });
+    expect(regra).toMatchObject({ frequencia: "MES", passo: 1, passoMeses: 1, ocorrencias: 12, inicioAno: 2027, inicioMes: 1, codigoReferencia: "CTR-9", favorecidoNome: "Imobiliária Centro" });
+    const cs = await prisma.contaPagar.findMany({ where: { recorrenciaId: regra.id }, orderBy: { recorrenciaNumero: "asc" } });
+    expect(cs.map((c: any) => c.recorrenciaNumero)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(cs.map((c: any) => c.dataVencimento.toISOString().slice(0, 10)).slice(0, 3)).toEqual(["2027-01-10", "2027-02-10", "2027-03-10"]);
+    expect(cs.map((c: any) => [c.refAno, c.refMes]).slice(-1)).toEqual([[2027, 12]]);
+    expect(new Set(cs.map((c: any) => [c.descricao, c.fornecedorId, c.codigoReferencia, c.contaBancariaId, c.status, Number(c.valorTotal)].join("|"))))
+      .toEqual(new Set(["Aluguel do galpão|f1|CTR-9|inter|PENDENTE|2500"]));
+    // Nascem todas: o cron não gera mais nada para ela
+    const { gerarContasDaRecorrencia, numerosDaRepeticao } = await import("@/lib/financeiro/conta-pagar-recorrencia-server");
+    expect(await gerarContasDaRecorrencia(regra.id, { hoje: { ano: 2027, mes: 6 } })).toBe(0);
+    const numeros = await numerosDaRepeticao("e1", cs);
+    expect(numeros.get(cs[4].id)).toEqual({ numero: 5, total: 12 });
+  });
+
+  it("repetir por semana: as contas sem competência por mês, sete dias entre uma e outra; fora de 2 a 120, 400 e nada gravado", async () => {
+    const r = await nova({ valorTotal: 80, dataVencimento: "2027-01-04", repeticao: { unidade: "SEMANA", passo: 2, ocorrencias: 3, primeiroVencimento: "2027-01-04" } });
+    expect(r.status).toBe(201);
+    const cs = await prisma.contaPagar.findMany({ where: { recorrenciaId: r.json.recorrenciaId }, orderBy: { recorrenciaNumero: "asc" } });
+    expect(cs.map((c: any) => [c.dataVencimento.toISOString().slice(0, 10), c.refAno])).toEqual([["2027-01-04", null], ["2027-01-18", null], ["2027-02-01", null]]);
+    const antes = await contas();
+    for (const ocorrencias of [1, 121]) {
+      const x = await nova({ repeticao: { unidade: "MES", passo: 1, ocorrencias, primeiroVencimento: "2027-01-10" } });
+      expect([x.status, x.json.erro]).toEqual([400, "Término: de 2 a 120 ocorrências."]);
+    }
+    const comParcelas = await nova({ valorTotal: 1000, repeticao: { unidade: "MES", passo: 1, ocorrencias: 3, primeiroVencimento: "2027-01-10" },
+      parcelas: [{ vencimento: "2027-01-10", valor: 500 }, { vencimento: "2027-02-10", valor: 500 }] });
+    expect(comParcelas.status).toBe(400);
+    expect(await contas()).toBe(antes);
+  });
+
+  it("repetir com rateio: cada conta leva as linhas, e a regra guarda o rateio", async () => {
+    await prisma.categoriaFinanceira.createMany({ data: [
+      { id: "cA", empresaId: "e1", nome: "Aluguel", tipo: "DESPESA" },
+      { id: "cB", empresaId: "e1", nome: "Condomínio", tipo: "DESPESA" },
+    ], skipDuplicates: true });
+    const r = await nova({ valorTotal: 1000, repeticao: { unidade: "MES", passo: 1, ocorrencias: 2, primeiroVencimento: "2027-01-10" },
+      rateio: [{ categoriaId: "cA", valor: 700, percentual: 70, centros: [] }, { categoriaId: "cB", valor: 300, percentual: 30, centros: [] }] });
+    expect(r.status).toBe(201);
+    const cs = await prisma.contaPagar.findMany({ where: { recorrenciaId: r.json.recorrenciaId }, include: { rateios: true } });
+    expect(cs.map((c: any) => [c.categoriaId, c.rateios.map((l: any) => Number(l.valor)).sort((a: number, b: number) => b - a)])).toEqual([["cA", [700, 300]], ["cA", [700, 300]]]);
+    const regra = await prisma.contaPagarRecorrencia.findUnique({ where: { id: r.json.recorrenciaId } });
+    expect((regra.rateio as unknown[]).length).toBe(2);
+  });
 });
