@@ -13,6 +13,7 @@ import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { detalheDaRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { anexosDaGaveta } from "@/lib/financeiro/anexos-receber-server";
+import { formatarMoeda } from "@/lib/utils";
 
 type Cliente = Prisma.TransactionClient | typeof prisma;
 
@@ -23,6 +24,32 @@ export async function registrarEventoCR(
   await db.contaReceberEvento.create({
     data: { empresaId: e.empresaId, contaReceberId: e.contaReceberId, tipo: e.tipo, detalhe: e.detalhe ?? null, usuarioId: e.usuarioId ?? null },
   });
+}
+
+/**
+ * Excluir (lógico) uma conta a receber: ela sai das listas e dos totais (CANCELADA, com `excluidaEm`); o registro e o
+ * histórico ficam (evento "Excluída"). Só exclui se ainda não foi excluída: dois cliques não gravam dois eventos. Quem
+ * chama confere antes a regra (motivoNaoExcluir). Usam o Excluir da linha e o desfazer do lote de receitas importadas.
+ * Devolve se excluiu.
+ */
+export async function excluirContaReceber(
+  db: Cliente,
+  p: {
+    empresaId: string; usuarioId?: string | null; justificativa?: string | null;
+    conta: { id: string; numero: string; valor: unknown; status: string; canceladaEm: Date | null; motivoCancelamento: string | null };
+  },
+): Promise<boolean> {
+  const c = p.conta;
+  const r = await db.contaReceber.updateMany({
+    where: { id: c.id, empresaId: p.empresaId, excluidaEm: null },
+    data: { excluidaEm: new Date(), status: "CANCELADO", canceladaEm: c.canceladaEm ?? new Date(), motivoCancelamento: c.motivoCancelamento ?? "Excluída" },
+  });
+  if (!r.count) return false;
+  await registrarEventoCR({
+    empresaId: p.empresaId, contaReceberId: c.id, tipo: "EXCLUIDA", usuarioId: p.usuarioId ?? null,
+    detalhe: [`${c.numero} — ${formatarMoeda(Number(c.valor))} (status anterior: ${c.status})`, p.justificativa].filter(Boolean).join(" · "),
+  }, db);
+  return true;
 }
 
 /** A conta com o que as regras precisam (status, origem, boleto, notas). Excluída também volta (para recusar com motivo). */

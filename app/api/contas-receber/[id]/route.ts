@@ -11,7 +11,7 @@ import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import {
   ALCANCES, descreverAlteracoes, motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, motivoNaoTrocarCliente, travasDaConta,
 } from "@/lib/financeiro/conta-receber-gestao";
-import { detalhesDaConta, registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
+import { detalhesDaConta, excluirContaReceber, registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { statusReceberPeloVencimento } from "@/lib/financeiro-server";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 import { distribuirRateio, motivoRateioInvalido, rotuloCategorias, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
@@ -301,15 +301,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const justificativa = typeof corpo?.motivo === "string" ? corpo.motivo.trim().slice(0, 500) : "";
 
   // Só exclui se ainda não foi excluída (dois cliques: o segundo não grava outro evento)
-  const r = await prisma.contaReceber.updateMany({
-    where: { id, empresaId, excluidaEm: null },
-    data: { excluidaEm: new Date(), status: "CANCELADO", canceladaEm: conta.canceladaEm ?? new Date(), motivoCancelamento: conta.motivoCancelamento ?? "Excluída" },
-  });
-  if (r.count) {
-    await registrarEventoCR({
-      empresaId, contaReceberId: id, tipo: "EXCLUIDA", usuarioId: guard.session.user!.id,
-      detalhe: [`${conta.numero} — ${formatarMoeda(Number(conta.valor))} (status anterior: ${conta.status})`, justificativa].filter(Boolean).join(" · "),
-    });
-  }
+  await excluirContaReceber(prisma, { empresaId, conta, justificativa, usuarioId: guard.session.user!.id });
   return NextResponse.json({ ok: true });
 }
