@@ -126,9 +126,8 @@ export interface OperacaoPadrao {
 
 /**
  * Lançamentos automáticos do Frivo (valem já: a conta nasce com a categoria configurada), as despesas
- * automáticas (componente-comum do pagar, item 5: gravadas agora; o Contas a pagar liga cada uma, e a nota de
- * compra continua usando antes a categoria aprendida do fornecedor, e a despesa de campo o mapa de
- * Configurações) e as operações financeiras na ordem da tela de lá (gravadas agora; cada parte do financeiro que
+ * automáticas (valem desde o P2 do contas a pagar; a nota de compra usa antes a categoria aprendida do fornecedor,
+ * e a despesa de campo o mapa de Configurações) e as operações financeiras na ordem da tela de lá (gravadas agora; cada parte do financeiro que
  * registrar a operação passa a usar a categoria daqui).
  */
 export const OPERACOES_PADRAO: readonly OperacaoPadrao[] = [

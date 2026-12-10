@@ -18,7 +18,7 @@ import { Stamp, AlertTriangle,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, QrCode, MapPinned,
   Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   ChevronLeft, MoreVertical, LogOut, Package, FileBadge, Tags,
-  CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, MessageCircle, MessagesSquare, ScrollText,
+  CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;
@@ -145,61 +145,42 @@ const OPERACIONAL: Secao[] = [
   },
 ];
 
-/** Módulo FINANCEIRO — recebimentos, pagamentos e tesouraria. */
+/**
+ * Módulo FINANCEIRO (docs/fluxo-extrato/proposta.md, Parte 8; pergunta 5): uma lista só, na ordem do Conta Azul,
+ * com o Painel financeiro em cima. O que só o Frivo tem fica logo depois do item vizinho (Medições e Faturamento de
+ * contratos depois de Contas a receber; Despesas de campo e Pedidos de compra depois de Contas a pagar); Cadastros
+ * recolhido, como lá, com Fornecedores; Notas fiscais, Dados fiscais e Custo de pessoal no fim.
+ */
 const FINANCEIRO: Secao[] = [
   {
-    titulo: "Visão geral",
+    titulo: "fin-lista",
     entries: [
       { href: "/financeiro", icone: Wallet, label: "Painel financeiro", modulo: "financeiro" },
+      { href: "/financeiro/contas-financeiras", icone: Landmark, label: "Contas financeiras", modulo: "financeiro" },
+      // As telas do fluxo (Partes 2, 4 e 5) pedem o Fluxo de caixa: o item segue a mesma ação da página
+      { href: "/financeiro/competencia", icone: CalendarRange, label: "Visão de competência", modulo: "financeiro", acao: "fluxoCaixa" },
+      { href: "/financeiro/contas-pagar", icone: Upload, label: "Contas a pagar", modulo: "financeiro" },
+      { href: "/financeiro/despesas-campo", icone: ReceiptText, label: "Despesas de campo", modulo: "financeiro" },
+      { href: "/compras/pedidos", icone: ShoppingCart, label: "Pedidos de compra", modulo: "compras" },
+      // auditoria 05/12, N3: a mesma ação que a página exige (contas-receber/page.tsx)
+      { href: "/financeiro/contas-receber", icone: Receipt, label: "Contas a receber", modulo: "financeiro", acao: "contasReceber" },
+      // "Perdas" saiu do menu: ver perdas = filtro de status "Perda" em Contas a receber; marcar/desmarcar
+      // perda virou ação dentro de "Editar" a conta.
+      { href: "/financeiro/medicoes", icone: FileBarChart, label: "Medições", modulo: "financeiro", acao: "medicoes" },
+      { href: "/financeiro/faturamento-contratos", icone: CalendarClock, label: "Faturamento de contratos", modulo: "financeiro", acao: "medicoes" },
+      { href: "/financeiro/extrato", icone: ScrollText, label: "Extrato de movimentações", modulo: "financeiro", acao: "fluxoCaixa" },
       // auditoria 05/12, N3: a mesma ação que a página exige (fluxo-caixa/page.tsx)
       { href: "/financeiro/fluxo-caixa", icone: TrendingUp, label: "Fluxo de caixa", modulo: "financeiro", acao: "fluxoCaixa" },
-    ],
-  },
-  {
-    titulo: "fin-grupos",
-    entries: [
       {
-        tipo: "grupo", label: "Recebimentos", icone: Receipt, itens: [
-          // auditoria 05/12, N3: a mesma ação que a página exige (contas-receber/page.tsx)
-          { href: "/financeiro/contas-receber", icone: Receipt, label: "Contas a receber", modulo: "financeiro", acao: "contasReceber" },
-          { href: "/financeiro/medicoes", icone: FileBarChart, label: "Medições", modulo: "financeiro", acao: "medicoes" },
-          { href: "/financeiro/faturamento-contratos", icone: CalendarClock, label: "Faturamento de contratos", modulo: "financeiro", acao: "medicoes" },
-          // "Perdas" saiu daqui: ver perdas = filtro de status "Perda" em Contas a receber; marcar/desmarcar
-          // perda virou ação dentro de "Editar" a conta.
-        ],
-      },
-      {
-        tipo: "grupo", label: "Pagamentos", icone: Upload, itens: [
-          { href: "/financeiro/contas-pagar", icone: Upload, label: "Contas a pagar", modulo: "financeiro" },
-          { href: "/financeiro/despesas-campo", icone: ReceiptText, label: "Despesas de campo", modulo: "financeiro" },
-          { href: "/compras/pedidos", icone: ShoppingCart, label: "Pedidos de compra", modulo: "compras" },
+        // Plano de categorias (Contas a receber, PR 2) e Fornecedores: Financeiro › Cadastros, como lá
+        tipo: "grupo", label: "Cadastros", icone: Tags, itens: [
+          { href: "/financeiro/categorias", icone: Tags, label: "Categorias financeiras", modulo: "financeiro" },
           { href: "/financeiro/fornecedores", icone: Truck, label: "Fornecedores", modulo: "financeiro" },
         ],
       },
-      {
-        tipo: "grupo", label: "Tesouraria", icone: Landmark, itens: [
-          { href: "/financeiro/contas-financeiras", icone: Landmark, label: "Contas financeiras", modulo: "financeiro" },
-          // Extrato (docs/fluxo-extrato, Parte 2): a mesma ação que a página exige; o lugar final vem no PR do menu (F12)
-          { href: "/financeiro/extrato", icone: ScrollText, label: "Extrato de movimentações", modulo: "financeiro", acao: "fluxoCaixa" },
-        ],
-      },
-      {
-        // Plano de categorias (Contas a receber, PR 2): Financeiro › Cadastros, como lá
-        tipo: "grupo", label: "Cadastros", icone: Tags, itens: [
-          { href: "/financeiro/categorias", icone: Tags, label: "Categorias financeiras", modulo: "financeiro" },
-        ],
-      },
-      {
-        tipo: "grupo", label: "Fiscal", icone: FileBadge, itens: [
-          { href: "/financeiro/notas-fiscais", icone: FileText, label: "Notas fiscais", modulo: "financeiro", acao: "fiscal" },
-          { href: "/financeiro/fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", modulo: "financeiro", acao: "fiscal" },
-        ],
-      },
-      {
-        tipo: "grupo", label: "Pessoal", icone: BadgeDollarSign, itens: [
-          { href: "/financeiro/custo-pessoal", icone: BadgeDollarSign, label: "Custo de pessoal", modulo: "financeiro", acao: "folha" },
-        ],
-      },
+      { href: "/financeiro/notas-fiscais", icone: FileText, label: "Notas fiscais", modulo: "financeiro", acao: "fiscal" },
+      { href: "/financeiro/fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", modulo: "financeiro", acao: "fiscal" },
+      { href: "/financeiro/custo-pessoal", icone: BadgeDollarSign, label: "Custo de pessoal", modulo: "financeiro", acao: "folha" },
     ],
   },
 ];

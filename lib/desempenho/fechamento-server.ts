@@ -33,6 +33,7 @@ import { sincronizarPenalidades } from "./penalidades-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_INATIVO, desempenhoAtivo, painelAoVivo, premiacoesDoMes } from "./servidor";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 
 export const MSG_FECHAMENTO_NAO_ENCONTRADO = "Fechamento não encontrado.";
 export const MSG_JA_REABERTO = "Este fechamento já foi reaberto.";
@@ -233,6 +234,8 @@ export async function fecharMes(autor: Autor, d: z.infer<typeof fecharSchema>, a
       const cfgVenc = await tx.configuracao.findUnique({ where: { empresaId }, select: { comissaoVencimentoTipo: true, comissaoVencimentoDia: true } });
       const vencimento = vencimentoDoFechamento(competencia, agora, lerVencimento(cfgVenc?.comissaoVencimentoTipo, cfgVenc?.comissaoVencimentoDia));
       const contaBancariaId = temFinanceiro ? await contaPadraoDaEmpresa(empresaId, tx) : null;
+      // P2 do contas a pagar: a categoria padrão "Fechamento de comissão" (sem configuração, sem categoria, como antes)
+      const categoriaId = temFinanceiro ? await categoriaPadraoId(tx, empresaId, "COMISSAO") : null;
       for (const l of folha.linhas) {
         const linha = await tx.desempenhoFechamentoLinha.create({
           data: { fechamentoId: f.id, empresaId, tecnicoId: l.tecnicoId, nome: l.nome, perfil: l.perfil, posicao: l.posicao, escore: l.escore, faixa: l.faixa, valor: l.valor, usuarioId: l.usuarioId ?? null, comissao: l.comissao ?? 0 },
@@ -243,7 +246,7 @@ export async function fecharMes(autor: Autor, d: z.infer<typeof fecharSchema>, a
         const conta = await tx.contaPagar.create({
           data: {
             empresaId, numero: await proximoNumeroContaPagar(empresaId, tx), fornecedor: l.nome, tecnicoId: l.tecnicoId, descricao: descricaoDaConta(l, competencia),
-            valorTotal: total, valorPago: 0, saldoRestante: total, status: "PENDENTE", dataVencimento: vencimento, contaBancariaId,
+            valorTotal: total, valorPago: 0, saldoRestante: total, status: "PENDENTE", dataVencimento: vencimento, contaBancariaId, categoriaId,
           },
           select: { id: true },
         });

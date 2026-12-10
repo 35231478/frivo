@@ -32,6 +32,7 @@ import { CHAVES_RECEBER, totaisReceber } from "@/lib/listagem/totais-selecao";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { recebidaEmParte, resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import type { LinhaRateioView } from "@/lib/financeiro/rateio";
 
 export interface ContaView {
   id: string; numero: string; descricao: string; valor: number;
@@ -63,6 +64,8 @@ export interface ContaView {
   /** Faz parte de uma renegociação (a conta nova ou parcela dela) / a renegociação para onde foi o saldo */
   renegociacao?: boolean;
   renegociadaEmNumero?: string | null;
+  /** Rateio (PR 3): as categorias da conta (duas ou mais); a etiqueta mostra "2 categorias" */
+  rateio?: LinhaRateioView[] | null;
 }
 interface Opcao { id: string; nome: string }
 
@@ -71,6 +74,8 @@ export type ResumoReceber = Record<CardKey, { v: number; q: number }>;
 
 export interface FiltrosReceber {
   q: string; card: string; clienteId: string; categoria: string; forma: string; banco: string;
+  /** Centro de custo (o da conta ou o de qualquer linha do rateio) */
+  centro?: string;
   valorMin: string; valorMax: string; vencDe: string; vencAte: string;
   /** chips de status visual, separados por vírgula */
   status: string;
@@ -97,6 +102,8 @@ export function ContasReceberView(props: PropsReceber) {
 
 interface PropsReceber {
   contas: ContaView[]; clientes: Opcao[]; categorias: CategoriaFinanceiraOpcao[];
+  /** Os centros de custo do filtro (ativos e inativos) */
+  centros?: { id: string; nome: string; ativo: boolean }[];
   interAtivo: boolean; resumo: ResumoReceber; total: number; totalFiltrado: number;
   /** Quem cobra e a chave PIX: vão na mensagem de cobrança */
   remetente?: { empresa: string; pix: string | null };
@@ -108,7 +115,7 @@ interface PropsReceber {
 }
 
 function ContasReceberCorpo({
-  contas, clientes, categorias, interAtivo, remetente, contaPadraoId, resumo, total, totalFiltrado, abertoFiltrado, pagina, porPagina, filtros, periodo,
+  contas, clientes, categorias, centros = [], interAtivo, remetente, contaPadraoId, resumo, total, totalFiltrado, abertoFiltrado, pagina, porPagina, filtros, periodo,
 }: PropsReceber) {
   const { pode } = usePermissoes();
   const podeCobrar = pode("financeiro", "contasReceber");
@@ -208,6 +215,10 @@ function ContasReceberCorpo({
             /* Filtro: inclui as inativas (contas antigas continuam filtráveis) */
             <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
               opcoes={categorias.filter((c) => !c.grupo && (!c.tipo || c.tipo === "RECEITA" || c.id === filtros.categoria)).map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativa)` }))} />
+          ) },
+          { id: "centro", label: "Centro de custo", params: ["centro"], render: () => (
+            <FiltroBusca param="centro" rotulo="Centro de custo" vazio="Todos" valor={filtros.centro ?? ""} onChange={(v) => navegar({ centro: v || null })}
+              opcoes={centros.map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativo)` }))} />
           ) },
           { id: "forma", label: "Forma de pagamento", params: ["forma"], render: () => (
             <select value={filtros.forma} onChange={(e) => navegar({ forma: e.target.value || null })} className={inputFiltro(filtros.forma)} aria-label="Forma de pagamento" data-filtro="forma">
@@ -427,7 +438,7 @@ const VAZIO_CARD: Record<string, string> = {
 };
 
 /** FIN-21: algum filtro além do período (busca, card, painel "Mais filtros") */
-export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card", "clienteId", "categoria", "forma", "banco", "valorMin", "valorMax", "status", "cancelados", "aviso"]): boolean {
+export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card", "clienteId", "categoria", "centro", "forma", "banco", "valorMin", "valorMax", "status", "cancelados", "aviso"]): boolean {
   return chaves.some((k) => !!(f as Record<string, unknown>)[k]);
 }
 
