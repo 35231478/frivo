@@ -7,17 +7,18 @@
  *    pede o CREA; TECNICO_CAMPO/RESPONSAVEL_TECNICO entram no custo-hora dos técnicos (custo de pessoal) e no filtro
  *    "Técnicos" da lista; TECNICO_CAMPO, nos "técnicos próximos".
  * "Técnico de campo" × "Campo" diziam a mesma coisa em dois lugares e podiam discordar. Agora a tela tem:
- *  - "Usa o app de campo"            → tipoEquipe (a fonte única de "é de campo");
+ *  - "Usa o app do colaborador"      → tipoEquipe (a fonte única de "é de campo");
  *  - "Responsável técnico (ART/PMOC)" → tipo RESPONSAVEL_TECNICO.
  * As colunas ficam (nenhuma é apagada) e são gravadas sempre coerentes entre si.
  */
 
 import type { ZodError } from "zod";
+import { NOME_APP } from "@/lib/colaborador/app";
 
 export type TipoColaborador = "TECNICO_CAMPO" | "RESPONSAVEL_TECNICO" | "ADMINISTRATIVO" | "MOTORISTA" | "OUTRO";
 export type TipoEquipe = "CAMPO" | "ADMINISTRATIVO";
 
-export const ROTULO_CAMPO = "Usa o app de campo";
+export const ROTULO_CAMPO = `Usa o ${NOME_APP}`;
 // O custo-hora segue o `tipo` (TECNICO_CAMPO/RESPONSAVEL_TECNICO, lib/folha/calculo), não esta chave: a dica não o promete
 export const DICA_CAMPO = "Aparece no mapa e entre quem executa a OS.";
 export const ROTULO_RT = "Responsável técnico (ART/PMOC)";

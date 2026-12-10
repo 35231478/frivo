@@ -20,6 +20,7 @@ import {
 } from "@/lib/os/galeria";
 import { LinhaDaGaleria } from "@/components/os/linha-da-galeria";
 import { Dica } from "@/components/ui/dica";
+import { TITULO_APP } from "@/lib/colaborador/app";
 
 const ACCEPT_DOCUMENTO = ".pdf,.doc,.docx,.xls,.xlsx";
 
@@ -35,7 +36,7 @@ function origemFoto(f: FotoGaleria): { rotulo: string; classe: string } {
   if (f.origem === "EXECUCAO") return { rotulo: "Execução", classe: "pill-acento" };
   if (f.origem === "ADICIONAL") return { rotulo: "Serviço adicional", classe: "pill-atencao" };
   if (f.semReferencia) return { rotulo: "Sem referência", classe: "pill-previsto" };
-  return f.atividade ? { rotulo: "App do técnico", classe: "pill-ok" } : { rotulo: "Escritório", classe: "pill-previsto" };
+  return f.atividade ? { rotulo: TITULO_APP, classe: "pill-ok" } : { rotulo: "Escritório", classe: "pill-previsto" };
 }
 const quemQuando = (f: { enviadoPor: string | null; enviadoEm: string }) =>
   [f.enviadoPor ?? "Autor não registrado", formatarDataHora(f.enviadoEm)].join(" · ");

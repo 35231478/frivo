@@ -16,6 +16,7 @@ import { podeMexerNoApp } from "@/lib/execucao/autoria";
 import { MSG_SO_QUEM_LANCOU } from "@/lib/tecnico/autoria";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
+import { DO_APP } from "@/lib/colaborador/app";
 import {
   LEGENDA_ANEXO_SEM, MSG_LEGENDA, MSG_SEM_LEGENDA_SISTEMA, legendaDoSistema, limparLegenda, motivoSemEditarLegenda, type OrigemFoto,
 } from "@/lib/os/galeria";
@@ -107,7 +108,7 @@ async function conferir(ator: Ator & { podeEditarOs: boolean }, osId: string, p:
 
 const registrar = (ator: Ator, osId: string, acao: string, detalhes: string) =>
   prisma.osHistorico.create({
-    data: { ordemServicoId: osId, usuarioId: ator.usuarioId, acao, detalhes: `${detalhes}${ator.escopo.restrito ? " (app do técnico)" : ""}` },
+    data: { ordemServicoId: osId, usuarioId: ator.usuarioId, acao, detalhes: `${detalhes}${ator.escopo.restrito ? ` ${DO_APP}` : ""}` },
   });
 
 export async function editarLegendaFoto(ator: Ator & { podeEditarOs: boolean }, osId: string, p: PedidoLegenda): Promise<Resultado> {

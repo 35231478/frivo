@@ -41,7 +41,7 @@ export function TiposOsTela() {
       entidade="tipos-os"
       grupos={GRUPOS}
       aviso={(recarregar) => <ModelosTiposOs onCriados={recarregar} />}
-      ajuda="Os tipos de serviço que a empresa executa. Cada atividade de uma OS tem um tipo: ele define a cor na agenda, os formulários, se a conclusão exige equipamento, se pede orçamento ao concluir, o prazo padrão da OS (opcional) e as abas do app do técnico. Inativar um tipo o retira das novas escolhas; as OS já lançadas não mudam."
+      ajuda="Os tipos de serviço que a empresa executa. Cada atividade de uma OS tem um tipo: ele define a cor na agenda, os formulários, se a conclusão exige equipamento, se pede orçamento ao concluir, o prazo padrão da OS (opcional) e as abas do app do colaborador. Inativar um tipo o retira das novas escolhas; as OS já lançadas não mudam."
       celula={(col, t) => {
         if (col === "descricao") return t.descricao || "—";
         if (col === "exigeEquipamento") return t.exigeEquipamento === false

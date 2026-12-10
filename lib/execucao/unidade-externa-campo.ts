@@ -34,6 +34,7 @@ import {
 import type { CorrecaoEquipamento } from "@/lib/equipamento/alteracoes-campo";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
+import { DO_APP } from "@/lib/colaborador/app";
 import type { EquipamentoInfo, FotoExterna } from "@/lib/tecnico/offline/tipos";
 
 export const ACAO_EXTERNA_LIGADA = "Unidade externa ligada em campo";
@@ -93,11 +94,11 @@ export async function ligarExternaEmCampo(ctx: ContextoExecucao, d: LigarExterna
   }
 
   const nomes = mudam.map(tituloDe).join(", ");
-  if (cond) await historico(ctx, ACAO_EXTERNA_LIGADA, `${nomes}: ligada a ${tituloDe(cond)} (app do técnico).`);
+  if (cond) await historico(ctx, ACAO_EXTERNA_LIGADA, `${nomes}: ligada a ${tituloDe(cond)} ${DO_APP}.`);
   else {
     const de = [...new Set(mudam.map((e) => e.ligadaAId).filter((x): x is string => !!x))];
     const condAntes = de.length ? await prisma.equipamento.findMany({ where: { id: { in: de }, empresaId }, select: sel }) : [];
-    await historico(ctx, ACAO_EXTERNA_DESLIGADA, `${nomes}: desligada de ${condAntes.map(tituloDe).join(", ") || "a unidade externa"} (app do técnico).`);
+    await historico(ctx, ACAO_EXTERNA_DESLIGADA, `${nomes}: desligada de ${condAntes.map(tituloDe).join(", ") || "a unidade externa"} ${DO_APP}.`);
   }
   return { ok: true, status: 200, dados: { condensadoraId: alvo, equipamentoIds: ids, gravada: true, antes } };
 }
@@ -166,7 +167,7 @@ export async function gravarFotoExternaEmCampo(ctx: ContextoExecucao, d: FotoExt
     for (const g of prep.guardados) await apagarNuncaReferenciado(g.chave);
     return { ok: false, status: 409, erro: MSG_LIMITE_FOTOS_EXTERNA };
   }
-  await historico(ctx, ACAO_EXTERNA_FOTO, `${tituloDe(eq)}: foto da unidade externa tirada em campo (app do técnico).`);
+  await historico(ctx, ACAO_EXTERNA_FOTO, `${tituloDe(eq)}: foto da unidade externa tirada em campo ${DO_APP}.`);
   return { ok: true, status: 200, dados: { equipamentoId: eq.id, gravada: true } };
 }
 

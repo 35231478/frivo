@@ -31,6 +31,7 @@ import {
 import { lidasPelaResposta, MSG_CITADA_NAO_ENCONTRADA, MSG_OS_CANCELADA, ROTULO_CITACAO_INDISPONIVEL, somenteLeitura, trechoDaCitacao } from "@/lib/chat/regras";
 import type { RefCitacao } from "@/lib/tecnico/comentarios";
 import { daConversaOs, encarregadoDe, setorDe, SO_PRINCIPAL, type Canal } from "@/lib/chat/canais";
+import { DO_APP } from "@/lib/colaborador/app";
 
 type Resultado<T> = { ok: true; status: number; dados: T } | { ok: false; status: number; erro: string };
 
@@ -419,7 +420,7 @@ export async function corrigirEquipamentoDaFoto(a: {
       prisma.osComentarioFoto.update({ where: { id: m.foto.id }, data: { equipamentoId: para?.id ?? null, equipamentoOrigem: "CORRIGIDO" } }),
       prisma.osHistorico.create({ data: {
         ordemServicoId: m.ordemServicoId, usuarioId: a.usuarioId, acao: trilha.acao,
-        detalhes: `${trilha.detalhes} (${deQuem(m)})${a.doApp ? " (app do técnico)" : ""}`.slice(0, 1000),
+        detalhes: `${trilha.detalhes} (${deQuem(m)})${a.doApp ? ` ${DO_APP}` : ""}`.slice(0, 1000),
       } }),
     ]);
   }

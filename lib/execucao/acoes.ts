@@ -46,6 +46,7 @@ import { podeApagarFotoEquipamentoNoApp, podeMexerNoApp } from "@/lib/execucao/a
 import { MSG_SO_QUEM_LANCOU, MSG_SO_QUEM_TIROU } from "@/lib/tecnico/autoria";
 import { conferirVinculos } from "@/lib/os/continuidade-server";
 import { normalizarRecado, RECADO_MAX } from "@/lib/os/continuidade";
+import { DO_APP, NOME_APP } from "@/lib/colaborador/app";
 
 export type ResultadoAcao<T = Record<string, unknown>> =
   | { ok: true; status: number; dados: T }
@@ -406,7 +407,7 @@ export async function adicionarFotoOs(ctx: ContextoExecucao, d: z.infer<typeof f
     }));
     const daGaleria = d.origem === ORIGEM_GALERIA ? ", da galeria do celular" : "";
     await prisma.osHistorico.create({
-      data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Foto adicionada", detalhes: `${legenda ? `${legenda} — ` : ""}${referencia} (app do técnico${daGaleria})` },
+      data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Foto adicionada", detalhes: `${legenda ? `${legenda} — ` : ""}${referencia} (${NOME_APP}${daGaleria})` },
     });
     return ok(foto, 201);
   } catch (e) {
@@ -456,7 +457,7 @@ export async function classificarFotosOs(ctx: ContextoExecucao, d: z.infer<typeo
   await prisma.osAnexo.updateMany({ where: { id: { in: fotos.map((f) => f.id) } }, data: { equipamentoId: d.equipamentoId, legenda } });
   const n = fotos.length;
   await prisma.osHistorico.create({
-    data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Fotos classificadas", detalhes: `${n === 1 ? "1 foto" : `${n} fotos`}: ${legenda ? `${legenda} — ` : ""}${referencia} (app do técnico)` },
+    data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Fotos classificadas", detalhes: `${n === 1 ? "1 foto" : `${n} fotos`}: ${legenda ? `${legenda} — ` : ""}${referencia} ${DO_APP}` },
   });
   return ok({ classificadas: n });
 }
@@ -474,7 +475,7 @@ export async function removerFotoOs(ctx: ContextoExecucao, ref: { fotoId?: strin
   if (!(await podeMexerNoApp(ctx, foto.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
   await prisma.osAnexo.delete({ where: { id: foto.id } });
   await prisma.osHistorico.create({
-    data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Foto excluída", detalhes: `${foto.legenda ?? "Foto"} (app do técnico)` },
+    data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Foto excluída", detalhes: `${foto.legenda ?? "Foto"} ${DO_APP}` },
   });
   return ok({ removidas: 1 });
 }
@@ -531,7 +532,7 @@ export async function vincularEquipamentos(ctx: ContextoExecucao, equipamentoIds
     const eqs = await prisma.equipamento.findMany({ where: { id: { in: novos }, empresaId: ctx.empresaId }, select: { nome: true, marca: true, modelo: true } });
     await prisma.osHistorico.create({ data: {
       ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Equipamento incluído pelo técnico (QR Code)",
-      detalhes: `"${ctx.atividade.titulo}": ${eqs.map(nomeEquipamento).join("; ")} (app do técnico)`.slice(0, 1000),
+      detalhes: `"${ctx.atividade.titulo}": ${eqs.map(nomeEquipamento).join("; ")} ${DO_APP}`.slice(0, 1000),
     } });
   }
   return ok({ vinculados: validos });
@@ -723,7 +724,7 @@ export async function iniciarAtividade(ctx: ContextoExecucao, relogio: { em?: st
   const { count } = await prisma.atividadeOs.updateMany({ where: { id: ctx.atividade.id, status: "AGENDADA" }, data: { status: "EM_ANDAMENTO", iniciadaEm } });
   if (count) {
     await prisma.osHistorico.create({
-      data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Status da atividade alterado", detalhes: `"${ctx.atividade.titulo}": AGENDADA → EM_ANDAMENTO (app do técnico)` },
+      data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Status da atividade alterado", detalhes: `"${ctx.atividade.titulo}": AGENDADA → EM_ANDAMENTO ${DO_APP}` },
     });
     // Reserva do "Cheguei": quem começou a atividade sem tocar em "Cheguei" compareceu agora
     await marcarComparecimento(prisma, ctx.atividade.ordemServico.id, horarioDoToque(relogio.em, Date.now(), relogio.agoraAparelho).registradoEm);
