@@ -69,7 +69,7 @@ export async function catalogo(empresaId: string) {
   const ps = await prisma.produto.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, unidade: true, codigo: true }, orderBy: { nome: "asc" }, take: 5000 });
   return ps.map((p) => ({ id: p.id, nome: p.nome, unidade: p.unidade, codigo: p.codigo }));
 }
-/** O custo atual (último custo de compra) dos produtos pedidos, só os da empresa */
+/** O custo atual (custo médio) dos produtos pedidos, só os da empresa */
 export const custosAtuais = (empresaId: string, ids: string[]) => custosParaTela(empresaId, ids) as Promise<Record<string, number>>;
 
 /* ───────── resultado previsto ───────── */

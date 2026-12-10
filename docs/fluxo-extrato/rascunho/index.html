@@ -314,8 +314,8 @@ const nomeConta = (id) => id ? CONTAS.find((c) => c.id === id).nome : "(Em branc
 const fmt = (v) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtK = (v) => (v === 0 ? "0" : `${Math.round(v / 1000)}k`);
 const dia = (d) => `${String(d).padStart(2, "0")}/12/2026`;
-// Vencida em aberto conta no dia de hoje (pergunta 1, sugestão)
-const diaEfetivo = (l) => (l.aberto && l.d < HOJE ? HOJE : l.d);
+// O que está em aberto e já venceu fica fora do saldo (pergunta 1, conferida no print de 10/12)
+const diaEfetivo = (l) => (l.aberto && l.d < HOJE ? null : l.d);
 
 /** Os movimentos de cada conta: a transferência vira saída na origem e entrada no destino */
 function movimentos(filtro) {
@@ -514,22 +514,19 @@ function telaMensal() {
 // Extrato: uma linha por movimento (a transferência, uma por conta)
 function linhasExtrato(filtro = null) {
   const ms = movimentos(filtro).sort((a, b) => a.d - b.d || (a.aberto ? 1 : 0) - (b.aberto ? 1 : 0));
-  let saldo = saldoAbertura(filtro), somouVencidas = false;
-  // A vencida em aberto fica na data dela, mas entra no saldo de hoje (pergunta 1), como no diário
-  const vencidas = soma(ms.filter((m) => m.aberto && m.d < HOJE).map((m) => m.sinal * m.v));
+  let saldo = saldoAbertura(filtro);
+  // A vencida em aberto fica na data dela e fora do saldo (pergunta 1), como no diário
   return ms.map((m) => {
     const venceu = m.aberto && m.d < HOJE;
-    if (!somouVencidas && m.d >= HOJE) { saldo += vencidas; somouVencidas = true; }
     if (!venceu) saldo += m.sinal * m.v;
-    return { ...m, saldo: venceu ? null : saldo, venceu };
+    return { ...m, saldo, venceu };
   });
 }
 function situacao(m) {
   if (m.tipo === "TE" || m.tipo === "TS") return `<span class="pill p-acento">Transferido</span>`;
   if (!m.aberto) return `<span class="pill p-ok">${m.tipo === "R" ? "Recebido" : "Pago"}<svg class="ic-ok" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5l2.2 2.2 4.8-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
   if (m.d < HOJE) return `<span class="pill p-atrasado">Vencido</span>`;
-  if (m.d === HOJE) return `<span class="pill p-atencao">Vence hoje</span>`;
-  return `<span class="pill p-previsto">${m.tipo === "R" ? "A receber" : "A pagar"}</span>`;
+  return `<span class="pill p-atencao">Em aberto</span>`;
 }
 function resumo(m) {
   if (m.tipo === "TE" || m.tipo === "TS") {

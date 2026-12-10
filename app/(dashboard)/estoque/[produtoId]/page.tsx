@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { PLANILHA } from "@/lib/planilha";
 import { periodoTela } from "@/lib/periodo";
 import { extratoProduto } from "@/lib/estoque/servidor";
-import { ultimosCustos } from "@/lib/estoque/custo";
+import { custosMedios } from "@/lib/estoque/custo";
 import { formatarNcm, rotuloOrigem } from "@/lib/compras/rotulos";
 import { formatarDelta, formatarQtd, LABEL_ORIGEM, LABEL_TIPO } from "@/lib/estoque/regras";
 import { LancarEstoque } from "@/components/estoque/lancar-estoque";
@@ -45,7 +45,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
       where: { id: p.id, empresaId: u.empresaId },
       select: { valorPadrao: true, margemVenda: true, ncm: true, cest: true, gtin: true, origemMercadoria: true, unidadeTributavel: true },
     }),
-    ultimosCustos(u.empresaId, [p.id]),
+    custosMedios(u.empresaId, [p.id]),
   ]);
   const fiscais = [
     ["NCM", formatarNcm(extra?.ncm)], ["CEST", extra?.cest], ["GTIN/EAN", extra?.gtin],

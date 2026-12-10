@@ -36,7 +36,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const parsed = itemOsSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
 
-  // Custo na OS: o custo dos materiais é decidido aqui (último custo de compra), nunca o que veio do navegador
+  // Custo na OS: o custo dos materiais é decidido aqui (custo médio), nunca o que veio do navegador
   await fixarCustosDosMateriaisOs(empresaId, null, parsed.data.materiais);
   let prep;
   // "Orçamento E2": a regra de cobrança dos materiais da OS (fixada aqui se ainda não tinha e o item tem materiais)
