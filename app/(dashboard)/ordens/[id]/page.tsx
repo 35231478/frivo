@@ -29,6 +29,8 @@ import { semDecimal } from "@/lib/decimal";
 import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { configConferencia, conferenciaDaOs, conferentesDaEmpresa } from "@/lib/materiais/conferencia-server";
 import { faturarEsperaConferencia, situacaoConferir } from "@/lib/os/conferencia";
+import { contarFormulariosDaOs } from "@/lib/os/formularios-server";
+import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
@@ -61,7 +63,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
       // Atraso justificado: quem marcou (o motivo e a data são colunas da própria OS)
       atrasoJustificadoPor: { select: { id: true, nome: true } },
       // Aceite do cliente: "concluída, aguardando confirmação" no cabeçalho e no que falta
-      aceite: { select: { situacao: true, metodo: true, nome: true, confirmadoEm: true, ressalva: true } },
+      aceite: { select: { situacao: true, metodo: true, nome: true, confirmadoEm: true, ressalva: true, assinatura: true } },
       atividades: {
         include: {
           tipoOs: { select: { id: true, nome: true, cor: true } },
@@ -146,6 +148,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   // OS no jeito do Field (parte 1): o número da aba Despesas. Só conta para quem vê a aba (a mesma permissão da rota das despesas)
   const despesasQtd = pode(u.permissoes, "financeiro", "visualizar", u.role)
     ? await prisma.despesaCampo.count({ where: { empresaId, ordemServicoId: os.id } }).catch(() => null) : null;
+  // OS igual ao Field (parte 3): o número da aba Formulários, com o escopo de quem olha (o técnico vê os das atividades dele)
+  const formulariosQtd = await contarFormulariosDaOs(empresaId, os.id, filtroEscopo(escopoDaSessao(session!))).catch(() => 0);
 
   // Faturar: a OS já está numa fatura/medição viva (direto, relatório ou o orçamento de origem)? Nunca oferece de novo
   const fatura = await osJaFaturada(os.id);
@@ -188,6 +192,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const pmoc = await prisma.pmocExecucao.findFirst({ where: { ordemServicoId: os.id }, select: { pmoc: { select: { id: true, nome: true } } } }).then((x) => x?.pmoc ?? null).catch(() => null);
   // Projetos (O-1, PR B): a OS é de uma obra? (a obra, a etapa e a quantidade executada; tolerante, como o PMOC)
   const obra = await obraDaOs(empresaId, os.id);
+  // OS igual ao Field (parte 4): as OS ligadas à mão (o selo da aba Vínculos; tolerante, sem a tabela fica 0)
+  const vinculosQtd = await prisma.osVinculo.count({ where: { empresaId, OR: [{ ordemServicoId: os.id }, { vinculadaId: os.id }] } }).catch(() => 0);
 
   // Atraso justificado × desempenho: mês fechado não muda. Quem justifica é avisado quando o atraso
   // é de um mês que já fechou (tolerante: sem o Desempenho no banco, só não há aviso).
@@ -206,7 +212,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const avisosChegada = await avisosChegadaDaOs(empresaId, os.id).catch(() => []);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, fatura, faturamento, nadaACobrar, conferencia, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento, nadaACobrar, conferencia, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
     aoVivoDesde,

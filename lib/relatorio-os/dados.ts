@@ -28,6 +28,9 @@ import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 import { ordemDosEquipamentos } from "@/lib/relatorio-os/resumo-equipamentos";
+import { semFormulariosPrivados } from "@/lib/relatorio-os/privados";
+import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
+import { chavesPrivadas } from "@/lib/relatorio-os/privados-server";
 import { valorSimNao } from "@/lib/formularios/perguntas";
 import { enderecoStr, type ClienteInfo, type ContratoInfo, type EmpresaInfo } from "@/components/relatorio/cabecalho-relatorio";
 import type { StatusItem } from "@/lib/execucao/pendencias";
@@ -107,6 +110,12 @@ export interface AceiteRelatorio {
   /** A avaliação do cliente: nota de 1 a 5 e o comentário dela (null = confirmou sem avaliar) */
   avaliacao: number | null; avaliacaoComentario: string | null;
 }
+export interface AtendimentoRelatorio {
+  titulo: string; tipo: string | null; status: string; situacao: string; observacao: string | null;
+  data: Date | null; inicio: Date | null; fim: Date | null; duracaoMin: number | null; real: boolean;
+  colaborador: string | null; veiculo: string | null; conclusao: string | null;
+}
+
 export interface RelatorioOsDados {
   empresa: EmpresaInfo;
   numeroOs: string;
@@ -137,6 +146,11 @@ export interface RelatorioOsDados {
   fotosServico: FotoRelatorio[];
   /** DOC-24: `real` = início e fim registrados pelo app; senão, o agendado e a duração prevista */
   tempos: { atividade: string; status: string; inicio: Date | null; fim: Date | null; duracaoMin: number | null; real: boolean }[];
+  /**
+   * OS igual ao Field (parte 6): as "Informações de atendimento", uma por atividade — a situação, a observação, os
+   * cinco quadros (Data, Início, Fim, Duração e Colaborador) e a descrição da conclusão (o texto do técnico)
+   */
+  atendimentos: AtendimentoRelatorio[];
   /** D1: as pausas do técnico — SÓ a versão interna mostra (o cliente nunca vê almoço nem impedimento) */
   pausas: { atividade: string; motivo: string; impedimento: boolean; inicio: Date; fim: Date | null; naoConcluida: boolean; observacao: string | null }[];
   observacoes: string[];
@@ -511,6 +525,21 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
           duracaoMin: a.concluidaEm ? Math.max(0, Math.round((a.concluidaEm.getTime() - a.iniciadaEm.getTime()) / 60_000)) : null,
         }
       : { atividade: a.titulo, status: a.status, inicio: a.dataAgendada ?? a.criadoEm, fim: null, duracaoMin: a.duracaoMin, real: false }),
+    atendimentos: ativs.map((a): AtendimentoRelatorio => {
+      const real = !!a.iniciadaEm;
+      const inicio = a.iniciadaEm ?? null;
+      const fim = a.concluidaEm ?? null;
+      return {
+        titulo: a.titulo, tipo: a.tipoOs?.nome ?? null, status: a.status,
+        situacao: (ROTULO_ESTADO_ATIVIDADE as Record<string, string>)[a.status] ?? a.status,
+        observacao: (a.observacao ?? "").trim() || null,
+        data: a.iniciadaEm ?? a.dataAgendada ?? null, inicio, fim, real,
+        duracaoMin: inicio && fim ? Math.max(0, Math.round((fim.getTime() - inicio.getTime()) / 60_000)) : real ? null : a.duracaoMin,
+        colaborador: textoTecnicosAtividade(a, { especialidades: op.especialidades }),
+        veiculo: a.veiculo ? [a.veiculo.placa, [a.veiculo.marca, a.veiculo.modelo].filter(Boolean).join(" ")].filter(Boolean).join(" — ") : null,
+        conclusao: textoDoTecnico(a) || null,
+      };
+    }),
     pausas: ativs.flatMap((a) => (a.pausas ?? []).map((p) => ({ atividade: a.titulo, motivo: p.motivo, impedimento: p.impedimento, inicio: p.inicio, fim: p.fim, naoConcluida: p.naoConcluida, observacao: p.observacao }))),
     observacoes: [os.observacoes, relatorio?.observacao].map((x) => (x ?? "").trim()).filter((x, i, arr) => x && arr.indexOf(x) === i),
     // Só o aceite CONFIRMADO entra no relatório (o pendente não é prova de nada)
@@ -693,18 +722,21 @@ const SELECT_REL = { numero: true, observacao: true, assinaturaUrl: true, assina
  * (DOC-23: a impressão interna e a página do aceite): as fotos vêm sem o arquivo e a página aponta cada uma para a rota
  * de foto dela.
  */
-export async function relatorioInterno(osId: string, empresaId: string, op: { fotos?: CargaFotos } = {}) {
-  const os = await carregarOsParaRelatorio(osId, empresaId, op);
-  if (!os) return null;
+/** `cliente`: a prévia do que o cliente vê (sem os formulários privados); sem ele, a versão interna inteira */
+export async function relatorioInterno(osId: string, empresaId: string, op: { fotos?: CargaFotos; cliente?: boolean } = {}) {
+  const carregada = await carregarOsParaRelatorio(osId, empresaId, op);
+  if (!carregada) return null;
+  const os = op.cliente ? semFormulariosPrivados(carregada, await chavesPrivadas(osId, empresaId)) : carregada;
   const rel = await prisma.relatorioOs.findFirst({ where: { ordemServicoId: osId, empresaId, escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, select: SELECT_REL });
   return { empresaId, dados: montarRelatorioOs(os, rel, { especialidades: await mostrarEspecialidades(empresaId) }) };
 }
 
-/** Versão do cliente (link público): pelo token do relatório; a empresa vem do próprio relatório. */
+/** Versão do cliente (link público): pelo token do relatório; a empresa vem do próprio relatório. Sem os formulários privados. */
 export async function relatorioPorToken(token: string, op: { fotos?: CargaFotos } = {}) {
   const rel = await prisma.relatorioOs.findUnique({ where: { tokenPublico: token }, select: { ...SELECT_REL, ordemServicoId: true, empresaId: true } });
   if (!rel) return null;
-  const os = await carregarOsParaRelatorio(rel.ordemServicoId, rel.empresaId, op);
-  if (!os) return null;
+  const carregada = await carregarOsParaRelatorio(rel.ordemServicoId, rel.empresaId, op);
+  if (!carregada) return null;
+  const os = semFormulariosPrivados(carregada, await chavesPrivadas(rel.ordemServicoId, rel.empresaId));
   return { empresaId: rel.empresaId, dados: montarRelatorioOs(os, rel, { especialidades: await mostrarEspecialidades(rel.empresaId) }) };
 }

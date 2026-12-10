@@ -31,6 +31,8 @@ export const VARIAVEIS_DISPONIVEIS = [
   "mensagem_relatorio", "prazo_vencimento", "pix_boleto",
   // Os dos modelos de PMOC e de obra (Varredura EML-13: estavam nos modelos e faltavam na lista do editor)
   "pmoc_nome", "vigencia", "obra", "medicao", "periodo", "aditivo",
+  // OS igual ao Field (parte 5): o comentário da comunicação externa
+  "autor_comentario", "mensagem_comentario", "anexos_comentario",
 ] as const;
 
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */
@@ -109,6 +111,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     botaoLabel: "Ver orçamento", botaoVar: "link_orcamento" },
   { tipo: "ORCAMENTO_APROVADO_SEM_OS", nome: "Orçamento Aprovado — OS Pendente", assunto: "Orçamento {{numero_orcamento}} aprovado — agendamento do serviço",
     corpo: `${SAUDACAO("cliente_nome")}<p>O orçamento <strong>{{numero_orcamento}}</strong> foi aprovado. Para agendar a execução, responda a este e-mail com a melhor data.</p>` },
+  // OS igual ao Field (parte 6): o "Link da OS" da janela Compartilhar (o relatório da OS ou o chamado no Portal)
+  { tipo: "OS_LINK", nome: "Link da OS", assunto: "Ordem de serviço {{numero_os}} — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>Segue o link para acompanhar a ordem de serviço <strong>{{numero_os}}</strong>.</p>`,
+    botaoLabel: "Ver a OS", botaoVar: "link_documento" },
   { tipo: "OS_CONCLUIDA", nome: "OS Concluída", assunto: "Ordem de serviço {{numero_os}} concluída — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. O relatório do serviço está no botão abaixo; se você ainda não confirmou o recebimento, a confirmação fica no fim da página.</p>`,
     botaoLabel: "Ver o relatório", botaoVar: "link_documento" },
@@ -120,6 +126,11 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "OS_CONFIRMACAO", nome: "Confirmação do serviço (aceite do cliente)", assunto: "Confirme o serviço da OS {{numero_os}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Concluímos o serviço da ordem de serviço <strong>{{numero_os}}</strong>.</p><p>Veja o relatório do que foi feito e confirme o recebimento pelo botão abaixo.</p>`,
     botaoLabel: "Ver o relatório e confirmar", botaoVar: "link_documento" },
+  // OS igual ao Field (parte 5): a comunicação externa da aba Comentários. O texto é o do comentário (escapado); os
+  // anexos vão no e-mail; o botão abre o chamado no Portal do cliente
+  { tipo: "OS_COMENTARIO", nome: "Comentário da OS ao cliente", assunto: "Mensagem sobre a OS {{numero_os}} — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p><strong>{{autor_comentario}}</strong> escreveu sobre a ordem de serviço <strong>{{numero_os}}</strong>:</p><p style="white-space:pre-wrap">{{mensagem_comentario}}</p><p style="${APOIO}">{{anexos_comentario}}</p>`,
+    botaoLabel: "Ver no portal", botaoVar: "link_portal" },
   // App do técnico: aviso curto ao cliente quando o técnico sai ("A caminho") e quando chega ("Cheguei"). A mesma frase
   // do WhatsApp (lib/tecnico/aviso-cliente), com o nome da empresa na frente
   { tipo: "TECNICO_A_CAMINHO", nome: "Técnico a caminho", assunto: "Técnico a caminho — {{empresa_nome}}",

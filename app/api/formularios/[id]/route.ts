@@ -46,6 +46,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const dadosCampo = (c: NonNullable<typeof campos>[number]) => ({
     label: c.label, tipo: c.tipo, obrigatorio: c.obrigatorio ?? false, ordem: c.ordem ?? 0,
     opcoes: c.opcoes ?? Prisma.DbNull,
+    // os pontos só mudam quando vêm no corpo (o construtor antigo não manda: ficam como estão)
+    ...(c.pontos !== undefined ? { pontos: c.pontos ?? Prisma.DbNull } : {}),
   });
 
   const atualizado = await prisma.$transaction(async (tx) => {

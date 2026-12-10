@@ -263,8 +263,10 @@ describe("cabeçalho-resumo da OS", () => {
     expect(frase()).toBe("Cancelada em 29/10 por Ana Gestora · cliente desistiu");
     expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("reabrir");
     expect(texto("[data-acao-principal='reabrir']")).toContain("Reabrir");
-    // nada a fazer numa OS cancelada além de reabrir: o "Mais" nem aparece (sem ajuste de status, sem cancelar)
-    expect($("[data-mais-acoes]")).toBeNull();
+    // numa OS cancelada o "Mais opções" só tem o do Field que vale sempre (Imprimir, Abrir relatório): sem ajuste, sem cancelar
+    await abrirMais();
+    expect(doMenu("[data-mais-imprimir]")).toBeTruthy();
+    expect(doMenu("[data-mais-arquivar-atividades]")).toBeNull();
     expect(doMenu("[data-ajustar-status]")).toBeNull();
     expect(doMenu("[data-mais-cancelar]")).toBeNull();
     expect($$("[data-alerta-secao]")).toHaveLength(0);
@@ -321,8 +323,8 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
   it("as abas na ordem do Field, a Geral na frente; trocar de aba grava o link; Prazos e etapas fica na Geral e acende", async () => {
     const replace = vi.spyOn(window.history, "replaceState");
     await montar(fixture());
-    expect(abas()).toEqual(["geral", "produtos", "despesas", "movimentacoes", "anexos", "orcamentos", "comentarios", "historico", "cobranca"]);
-    expect(texto("[data-abas-os]")).toBe("GeralProdutos e serviçosDespesasMovimentaçõesAnexos0Orçamentos1ComentáriosHistóricoCobrança");
+    expect(abas()).toEqual(["geral", "formularios", "vinculos", "produtos", "servicos", "despesas", "movimentacoes", "anexos", "orcamentos", "comentarios", "historico", "cobranca"]);
+    expect(texto("[data-abas-os]")).toBe("GeralFormulários0Vínculos1ProdutosServiçosDespesasMovimentaçõesAnexos0Orçamentos1ComentáriosHistóricoCobrança");
     expect(abaAtiva()).toBe("geral");
     // as abas ficam no topo, que prende ao rolar; o botão "Conversa e histórico" e as seções saíram
     expect($("[data-cabecalho-os] [data-abas-os]")).toBeTruthy();
@@ -375,7 +377,8 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
   it("links (?aba=): os de hoje, os das seções e da gaveta e os das abas antigas abrem a aba certa; ?aba=atividades rola até o atendimento", async () => {
     respostas["GET /api/ordens/os1/materiais-campo"] = { status: 200, corpo: { linhas: [] } };
     for (const [antiga, aba, conteudo] of [
-      ["orcamentos", "orcamentos", "[data-secao-orcamentos]"], ["comercial", "produtos", "[data-secao-itens]"], ["itens", "produtos", "[data-secao-itens]"],
+      ["orcamentos", "orcamentos", "[data-secao-orcamentos]"], ["comercial", "servicos", "[data-secao-servicos]"], ["itens", "servicos", "[data-secao-servicos]"],
+      ["produtos", "produtos", "[data-secao-produtos]"], ["vinculos", "vinculos", "[data-aba-vinculos]"], ["contrato", "vinculos", "[data-aba-vinculos]"],
       ["compras", "movimentacoes", "[data-secao-compras]"], ["materiais", "movimentacoes", "[data-secao-compras]"], ["financeiro", "cobranca", "[data-painel-aba='cobranca']"],
       ["anexos", "anexos", "[data-secao-anexos]"], ["relatorios", "anexos", "[data-secao-relatorios]"], ["historico", "historico", "[data-cartao='historico']"],
       ["conversa", "comentarios", "[data-secao-conversa] [data-comentarios-os]"], ["despesas", "despesas", "[data-painel-aba='despesas']"],
@@ -416,12 +419,12 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     expect(abaAtiva()).toBe("cobranca");
     await abrirAba("geral");
     await clicar($("[data-valor-os='orcado']"));
-    expect(abaAtiva()).toBe("produtos");
+    expect(abaAtiva()).toBe("servicos");
     act(() => root.unmount()); caixa.remove();
     const { montarPermissoes } = await import("@/lib/permissoes");
     await montar(fixture(), "financeiro", montarPermissoes({ ordens: ["visualizar", "editar"] }));
     expect(abaAtiva()).toBe("geral");
-    expect(abas()).toEqual(["geral", "produtos", "movimentacoes", "anexos", "orcamentos", "comentarios", "historico"]);
+    expect(abas()).toEqual(["geral", "formularios", "vinculos", "produtos", "servicos", "movimentacoes", "anexos", "orcamentos", "comentarios", "historico"]);
     expect($("[data-valores-os]")).toBeNull();
     expect($("[data-cartao='informacoes']")).toBeTruthy();
   });
@@ -429,7 +432,7 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
   it("a aba com pendência da central ganha o ponto; o número no selo, como no Field (com 0 nas abas que contam itens)", async () => {
     respostas["GET /api/ordens/os1/conversa/nao-lidas"] = { status: 200, corpo: { tecnico: 2, equipes: 1, equipesAtiva: true } };
     await montar(fixture({ despesasQtd: 0, galeria: { equipamentos: [], fotos: [{ id: "f1" }, { id: "f2" }], documentos: [{ id: "d1" }] } }));
-    expect($$("[data-numero-aba]").map((n) => [n.closest("[data-aba-os]")!.getAttribute("data-aba-os"), n.textContent])).toEqual([["despesas", "0"], ["anexos", "3"], ["orcamentos", "1"], ["comentarios", "3"]]);
+    expect($$("[data-numero-aba]").map((n) => [n.closest("[data-aba-os]")!.getAttribute("data-aba-os"), n.textContent])).toEqual([["formularios", "0"], ["vinculos", "1"], ["despesas", "0"], ["anexos", "3"], ["orcamentos", "1"], ["comentarios", "3"]]);
     act(() => root.unmount()); caixa.remove();
     // OS concluída com material a separar: Movimentações acende
     await montar(fixture({ status: "CONCLUIDA", prazos: [], previsaoConclusao: null, atividades: [atividade("a1", { status: "CONCLUIDA", equipamentos: [{ feito: true }] })],
@@ -440,21 +443,29 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
   });
 
   describe("Comentários e Histórico (era a gaveta 'Conversa e histórico')", () => {
-    it("a aba Comentários tem as duas conversas lado a lado; o link guarda a aba; sair da aba relê as não lidas", async () => {
+    it("a aba Comentários tem os botões do Field (interna, externa) e Entre as equipes; uma conversa por vez; o link guarda a aba; sair da aba relê as não lidas", async () => {
       const replace = vi.spyOn(window.history, "replaceState");
       await montar(fixture());
       await abrirAba("comentarios");
+      expect($$("[data-canal-comentario]").map((b) => b.textContent)).toEqual(["Comunicação interna", "Comunicação externa", "Entre as equipes"]);
       expect($("[data-secao-conversa] [data-comentarios-os]")).toBeTruthy();
+      expect($("[data-conversa-equipes]")).toBeNull();
+      await clicar($("[data-canal-comentario='externa']"));
+      expect($("[data-secao-comunicacao-externa] [data-comunicacao-externa]")).toBeTruthy();
+      expect($("[data-comentarios-os]")).toBeNull();
+      await clicar($("[data-canal-comentario='equipes']"));
       expect($("[data-conversa-equipes] [data-conversa-entre-equipes]")).toBeTruthy();
       expect(replace).toHaveBeenLastCalledWith(null, "", "?aba=comentarios");
       await abrirAba("historico");
       expect(chamadas.filter((c) => c.url === "/api/ordens/os1/conversa/nao-lidas")).toHaveLength(2); // ao montar e ao sair
     });
 
-    it("o número de não lidas das duas conversas na aba", async () => {
+    it("o número de não lidas das duas conversas na aba; e no botão de cada conversa", async () => {
       respostas["GET /api/ordens/os1/conversa/nao-lidas"] = { status: 200, corpo: { tecnico: 0, equipes: 3, equipesAtiva: true } };
       await montar(fixture());
       expect(texto("[data-aba-os='comentarios'] [data-numero-aba]")).toBe("3");
+      await abrirAba("comentarios");
+      expect($$("[data-nao-lidas-canal]").map((n) => [n.getAttribute("data-nao-lidas-canal"), n.textContent])).toEqual([["equipes", "3"]]);
     });
 
     it("com a conversa entre as equipes desligada: só a do técnico, sem o número dela; o link #conversa-os abre a do técnico", async () => {
@@ -466,6 +477,7 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
       expect($("[data-aba-os='comentarios'] [data-numero-aba]")).toBeNull();
       expect($("[data-comentarios-os]")).toBeTruthy();
       expect($("[data-conversa-entre-equipes]")).toBeNull();
+      expect($$("[data-canal-comentario]").map((b) => b.getAttribute("data-canal-comentario"))).toEqual(["interna", "externa"]);
       window.location.hash = ""; window.history.replaceState(null, "", "/");
     });
 
@@ -593,7 +605,7 @@ describe("status: ajuste manual discreto, aviso de divergência e volta ao autom
     // o ajuste à mão está no "Mais", com o automático de agora como dica
     expect($("[data-ajustar-status]")).toBeNull();
     await abrirMais();
-    expect(doMenu("[data-ajustar-status]")?.textContent).toBe("Ajustar o status à mãoautomático: Em execução");
+    expect(doMenu("[data-ajustar-status]")?.textContent).toBe("Ajustar a situação à mãoautomático: Em execução");
     await clicar(doMenu("[data-ajustar-status]"));
     const opcoes = [...($<HTMLSelectElement>("[data-painel-ajuste] select")!.options)].map((o) => o.value);
     expect(opcoes).not.toContain("CANCELADA");
@@ -634,7 +646,7 @@ describe("status: ajuste manual discreto, aviso de divergência e volta ao autom
     await montar(fixture({ status: "EM_ANDAMENTO", statusManual: true }));
     expect($("[data-aviso-manual]")).toBeNull();
     await abrirMais();
-    expect(doMenu("[data-ajustar-status]")?.textContent).toBe("Ajustar o status à mãoem ajuste manual");
+    expect(doMenu("[data-ajustar-status]")?.textContent).toBe("Ajustar a situação à mãoem ajuste manual");
     await clicar(doMenu("[data-ajustar-status]"));
     await clicar($("[data-painel-voltar-automatico]"));
     expect(chamadas.filter((c) => c.metodo === "PUT").map((c) => c.corpo)).toEqual([{ voltarAutomatico: true }]);
@@ -938,7 +950,10 @@ describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
     expect(document.querySelector("[role='dialog']")?.textContent).toContain("Aceite do cliente");
   });
 
-  it("enviar, copiar e colher ficam no Compartilhar (o link de assinatura do Field), junto com os relatórios; saíram do Mais", async () => {
+  it("a janela Compartilhar OS (parte 6): Link da OS e Link de Assinatura, cada um com E-mail, WhatsApp e Copiar; colher e os relatórios no fim", async () => {
+    respostas["GET /api/ordens/os1/compartilhar"] = { status: 200, corpo: { link: "https://x/relatorio/os/tkr", tipo: "relatorio", motivo: null } };
+    respostas["POST /api/ordens/os1/compartilhar"] = { status: 200, corpo: { emailEnviado: true, emailPara: "a@b.c" } };
+    respostas["POST /api/ordens/os1/aceite/enviar"] = { status: 200, corpo: { canal: "EMAIL", publicUrl: "https://x/aceite/tk1", emailEnviado: true, emailPara: "a@b.c" } };
     await montar(concluida());
     expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("faturar");
     expect($("[data-aceite-titulo]")).toBeNull();
@@ -946,19 +961,44 @@ describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
     expect(doMenu("[data-mais-enviar-aceite]")).toBeNull();
     await abrirMais();
     await clicar($("[data-compartilhar-os]"));
-    expect(["[data-mais-enviar-aceite]", "[data-mais-copiar-aceite]", "[data-mais-colher-aceite]", "[data-compartilhar-relatorios]"].map((x) => !!doMenu(x))).toEqual([true, true, true, true]);
-    await clicar(doMenu("[data-mais-copiar-aceite]"));
-    expect(copiados).toHaveLength(1);
+    const janela = document.querySelector("[data-compartilhar-janela]")!;
+    expect([...janela.querySelectorAll("[data-compartilhar-bloco] h3")].map((h) => h.textContent)).toEqual(["Link da OS", "Link de assinatura"]);
+    expect([...janela.querySelectorAll("[data-compartilhar-bloco='link-os'] [data-compartilhar]")].map((b) => b.textContent?.trim())).toEqual(["E-mail", "WhatsApp", "Copiar"]);
+    expect([...janela.querySelectorAll("[data-compartilhar-bloco='link-assinatura'] [data-compartilhar]")].map((b) => b.textContent?.trim())).toEqual(["E-mail", "WhatsApp", "Copiar"]);
+    expect(janela.querySelector("[data-colher-assinatura-agora]")).toBeTruthy();
+    expect(janela.querySelector("[data-compartilhar-relatorios]")).toBeTruthy();
+    await clicar(janela.querySelector("[data-compartilhar='link-os-copiar']") as HTMLElement);
+    expect(copiados).toEqual(["https://x/relatorio/os/tkr"]);
+    await clicar(janela.querySelector("[data-compartilhar='link-os-email']") as HTMLElement);
+    expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/ordens/os1/compartilhar")?.corpo).toEqual({ canal: "email" });
+    await clicar(janela.querySelector("[data-compartilhar='assinatura-email']") as HTMLElement);
+    expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/ordens/os1/aceite/enviar?canal=email")).toBe(true);
+    await clicar(janela.querySelector("[data-compartilhar='assinatura-copiar']") as HTMLElement);
+    expect(copiados).toEqual(["https://x/relatorio/os/tkr", `${window.location.origin}/aceite/tk1`]);
+  });
+
+  it("o Mais opções na ordem do Field e, depois da linha, o do Frivo", async () => {
+    await montar(concluida());
+    await abrirMais();
+    const itens = [...document.querySelectorAll("[data-menu-acoes] [role='menuitem']")].map((e) => e.textContent?.replace(/(na aba Cobrança|automático: .*|em ajuste manual)$/, "").trim());
+    expect(itens).toEqual(["Imprimir", "Faturar", "Arquivar atividades", "Abrir relatório", "Emitir NFS-e", "Ajustar a situação à mão", "Cancelar a OS"]);
+    expect(doMenu("[data-mais-imprimir]")?.getAttribute("href")).toBe("/ordens/os1/relatorio?imprimir=1");
+    expect(doMenu("[data-mais-abrir-relatorio]")?.getAttribute("href")).toBe("/ordens/os1/relatorio?versao=cliente");
+    await clicar(doMenu("[data-mais-arquivar-atividades]"));
+    expect(document.querySelector("[data-arquivar-atividades]")?.textContent).toContain("Atividade a1");
   });
 
   it("quem só visualiza não tem as ações; confirmado, a prova fecha o atendimento", async () => {
     const { montarPermissoes } = await import("@/lib/permissoes");
     await montar(concluida(), undefined, montarPermissoes({ ordens: ["visualizar"] }));
     expect($("[data-enviar-aceite]")).toBeNull();
-    expect($("[data-mais-acoes]")).toBeNull();
-    // no Compartilhar, só os relatórios
+    // no Mais opções, só Imprimir e Abrir relatório; no Compartilhar, copiar o link e os relatórios (enviar pede editar)
+    await abrirMais();
+    expect([...document.querySelectorAll("[data-menu-acoes] [role='menuitem']")].map((e) => e.textContent?.trim())).toEqual(["Imprimir", "Abrir relatório"]);
+    await abrirMais();
     await clicar($("[data-compartilhar-os]"));
-    expect(doMenu("[data-mais-enviar-aceite]")).toBeNull();
+    expect(doMenu("[data-compartilhar='link-os-email']")).toBeNull();
+    expect(doMenu("[data-compartilhar='assinatura-email']")).toBeNull();
     expect(doMenu("[data-compartilhar-relatorios]")).toBeTruthy();
     act(() => root.unmount()); caixa.remove();
     respostas["GET /api/ordens/os1/aceite"] = { status: 200, corpo: { estado: "CONFIRMADO", statusOs: "CONCLUIDA", caminhoPublico: null,

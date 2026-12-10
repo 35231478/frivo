@@ -86,15 +86,16 @@ describe("fotos do serviço (app) no relatório", () => {
     contrato: null, equipamento: null, atividades: ativs,
   });
 
-  it("no documento: a seção 'Fotos gerais da OS (3)' aparece na versão do cliente, e a foto do equipamento dentro do bloco dele", () => {
+  it("no documento: a seção 'Anexos (3)' (como no Field) aparece na versão do cliente, e a foto do equipamento dentro do bloco dele", () => {
     const dados = montarRelatorioOs(os(), null);
     expect(dados.fotosServico).toHaveLength(3);
     const html = renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config: CONFIG_RELATORIO_PADRAO, versao: "cliente" }));
     const secao = html.slice(html.indexOf('data-secao="fotosServico"'));
-    expect(secao).toContain("Fotos gerais da OS (3)");
+    expect(secao).toContain("Anexos (3)");
     expect(secao).toContain("Quadro elétrico");
     expect(secao).toContain("Sem acesso — Split do auditório");
     const bloco = html.slice(html.indexOf('data-secao="equipamentos"'), html.indexOf('data-secao="fotosServico"'));
+    expect(html.indexOf('data-secao="equipamentos"')).toBeLessThan(html.indexOf('data-secao="fotosServico"')); // os Anexos vêm depois dos Formulários
     expect(bloco).toContain("Dreno desobstruído");
     expect(bloco).toContain(IMG("dreno"));
     expect(html).not.toContain(IMG("cancelada"));

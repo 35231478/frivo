@@ -29,6 +29,7 @@ import { numerarVisitas } from "@/lib/os/visitas";
 import { observacaoCurta, ordenarParaPainel } from "@/lib/os/painel-atividades";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ROTULO_ESTADO_ATIVIDADE, TOM_ESTADO_ATIVIDADE, estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
+import { EVENTO_ATIVIDADE_ARQUIVADA } from "@/components/os/ficha/arquivar-atividades";
 import { pausaAberta, resumoTempo } from "@/lib/pausas/regras";
 import { TextoPausada } from "@/components/os/texto-pausada";
 import { CartaoContinuacao, LinhaDoTempoAtividades, RecadoAtividade, type EscolhaContinuacao } from "@/components/os/continuidade-atividades";
@@ -183,6 +184,16 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   useEffect(() => {
     fetch("/api/tipos-os").then((r) => r.json()).then(setTiposOs).catch(() => {});
   }, []);
+
+  // Parte 6: "Arquivar atividades" do Mais opções arquiva várias de uma vez; a lista acompanha sem recarregar
+  useEffect(() => {
+    const ouvir = (e: Event) => {
+      const d = (e as CustomEvent<{ osId: string; id: string; arquivadaEm: string | null }>).detail;
+      if (d?.osId === osId) setAtividades((p) => p.map((x) => (x.id === d.id ? { ...x, arquivadaEm: d.arquivadaEm } : x)));
+    };
+    window.addEventListener(EVENTO_ATIVIDADE_ARQUIVADA, ouvir);
+    return () => window.removeEventListener(EVENTO_ATIVIDADE_ARQUIVADA, ouvir);
+  }, [osId]);
 
   /** Parte 2: arquivar tira o cartão da lista (o filtro "Arquivadas" mostra e desarquiva); nada mais muda */
   async function arquivar(a: any, sim: boolean) {

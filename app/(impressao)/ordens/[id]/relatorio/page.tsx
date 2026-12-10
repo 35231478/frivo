@@ -22,7 +22,7 @@ export const metadata: Metadata = { title: "Relatório da OS", robots: { index: 
  * Fica fora do layout do painel para imprimir limpo (A4).
  */
 export default async function RelatorioOsInternoPage({ params, searchParams }: {
-  params: Promise<{ id: string }>; searchParams: Promise<{ versao?: string }>;
+  params: Promise<{ id: string }>; searchParams: Promise<{ versao?: string; imprimir?: string }>;
 }) {
   const [{ id }, sp, session] = await Promise.all([params, searchParams, auth()]);
   const u = session?.user;
@@ -31,10 +31,11 @@ export default async function RelatorioOsInternoPage({ params, searchParams }: {
   // PJ4.2 — "Ver só os próprios": a OS de outra pessoa não existe para quem tem a marca (o mesmo 404 da OS)
   if (!(await noEscopo(u, "ordem", id))) notFound();
   // DOC-23: as fotos não vão dentro do HTML; cada uma aponta para a rota de foto da OS, já no tamanho de impressão
-  const r = await relatorioInterno(id, u.empresaId, { fotos: "referencia" });
+  const versao = sp.versao === "cliente" ? "cliente" : "interna";
+  // A prévia do cliente esconde os formulários privados, como o link dele (parte 6)
+  const r = await relatorioInterno(id, u.empresaId, { fotos: "referencia", cliente: versao === "cliente" });
   if (!r) notFound();
   const dados = linkarDocumento(r.dados, { base: `/api/ordens/${encodeURIComponent(id)}/relatorio-foto` }, true);
-  const versao = sp.versao === "cliente" ? "cliente" : "interna";
   const [config, geral, executadoPor] = await Promise.all([
     getConfigRelatorio(u.empresaId),
     prisma.relatorioOs.findFirst({ where: { ordemServicoId: id, empresaId: u.empresaId, escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, select: { tokenPublico: true } }),
@@ -49,7 +50,7 @@ export default async function RelatorioOsInternoPage({ params, searchParams }: {
       `}</style>
       <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:min-h-0 print:bg-white print:py-0">
         <FotosNaImpressao />
-        <BarraRelatorioOs osId={id} versao={versao} linkCliente={geral ? `/relatorio/os/${geral.tokenPublico}` : null} />
+        <BarraRelatorioOs osId={id} versao={versao} linkCliente={geral ? `/relatorio/os/${geral.tokenPublico}` : null} imprimir={sp.imprimir === "1"} />
         <div className="max-w-4xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
           <RelatorioOsDocumento dados={dados} config={config} versao={versao} executadoPor={executadoPor} />
         </div>

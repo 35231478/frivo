@@ -668,6 +668,10 @@ model Empresa {
   licitacoes              Licitacao[]
   licitacaoDatas          LicitacaoData[]
   conciliacaoAutomacoes   ConciliacaoAutomacao[]
+  osFormulariosEstado     OsFormularioEstado[]
+  osVinculos              OsVinculo[]
+  osComentariosExternos   OsComentarioExterno[]
+  osComentarioAnexos      OsComentarioAnexo[]
   @@map("empresas")
 }
 
@@ -1333,6 +1337,9 @@ model Usuario {
   @@index([empresaId, ativo])
   /// OS igual ao Field, parte 2: as atividades que este usuário arquivou
   atividadesArquivadas AtividadeOs[] @relation("AtividadeArquivadaPor")
+  formulariosOsArquivados OsFormularioEstado[] @relation("FormularioOsArquivadoPor")
+  osVinculosCriados       OsVinculo[]          @relation("OsVinculoCriadoPor")
+  osComentariosExternos   OsComentarioExterno[] @relation("OsComentarioExternoAutor")
   @@map("usuarios")
   licitacoesResponsavel  Licitacao[]                 @relation("LicitacaoResponsavel")
   licitacaoDatasResponsavel LicitacaoData[]           @relation("LicitacaoDataResponsavel")
@@ -2758,6 +2765,8 @@ model FormularioCampo {
   opcoes       Json?
   /// Campo removido na edição: fica no banco (as respostas antigas apontam para ele), some do preenchimento novo
   ativo        Boolean   @default(true)
+  /// OS igual ao Field (parte 3): os pontos de cada opção da escolha ({ "Opção": n }); nulo = sem pontos
+  pontos       Json?
 
   formulario           FormularioTemplate              @relation(fields: [formularioId], references: [id], onDelete: Cascade)
   respostas            AtividadeResposta[]
@@ -2879,6 +2888,12 @@ model OrdemServico {
   comentariosLidos     OsComentarioLeitura[]
   despesasCampo        DespesaCampo[]
   anexos               OsAnexo[]
+  formulariosEstado    OsFormularioEstado[]
+  /// OS igual ao Field (parte 4): as OS ligadas à mão na aba Vínculos (valem nos dois sentidos)
+  vinculosFeitos       OsVinculo[]          @relation("OsVinculoOrigem")
+  vinculosRecebidos    OsVinculo[]          @relation("OsVinculoDestino")
+  /// OS igual ao Field (parte 5): a comunicação externa (com o cliente) da aba Comentários
+  comentariosExternos  OsComentarioExterno[]
   historico            OsHistorico[]
   orcamentos           OrcamentoOs[]
   medicaoItens         MedicaoItem[]
@@ -4296,6 +4311,10 @@ model OsHistorico {
   usuarioId      String   @map("usuario_id")
   acao           String
   detalhes       String?
+  /// OS igual ao Field (parte 5): o que mudou, para a aba Histórico mostrar "Antes" → "Depois" e, nos envios, para
+  /// quem foi: { mudancas?: [{ campo, antes, depois }], destinatarios?: [texto], atividadeId? }. Vazio nos registros
+  /// de antes (a aba mostra o texto de `detalhes`, como sempre).
+  alteracoes     Json?
   criadoEm       DateTime @default(now()) @map("criado_em")
 
   ordemServico OrdemServico @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
@@ -10397,4 +10416,96 @@ model LicitacaoData {
   @@index([empresaId, quando])
   @@index([licitacaoId])
   @@map("licitacao_datas")
+}
+
+/// OS igual ao Field (parte 3): o estado de cada formulário da OS na aba Formulários — Público ou Privado e arquivado.
+/// A chave diz qual formulário: "chk:<atividade>:<equipamento>" (o checklist do equipamento), "feq:<atividade>:
+/// <equipamento>:<formulário>" (o formulário do equipamento) ou "fat:<atividade>:<formulário>" (o da atividade).
+/// Sem linha = Público e não arquivado.
+model OsFormularioEstado {
+  id             String    @id @default(cuid())
+  empresaId      String    @map("empresa_id")
+  ordemServicoId String    @map("ordem_servico_id")
+  chave          String
+  privado        Boolean   @default(false)
+  arquivadoEm    DateTime? @map("arquivado_em")
+  arquivadoPorId String?   @map("arquivado_por_id")
+  atualizadoEm   DateTime  @default(now()) @updatedAt @map("atualizado_em")
+
+  empresa      Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  ordemServico OrdemServico @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+  arquivadoPor Usuario?     @relation("FormularioOsArquivadoPor", fields: [arquivadoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([ordemServicoId, chave])
+  @@index([empresaId])
+  @@map("os_formulario_estado")
+}
+
+/// OS igual ao Field (parte 4): uma OS ligada à mão a outra na aba Vínculos (o atendimento anterior, a OS que deu
+/// origem, a da mesma obra fora do projeto…). Vale nos dois sentidos: as duas OS mostram o vínculo. O contrato, o
+/// PMOC, a obra e os orçamentos não passam por aqui: já estão na OS e entram na lista sozinhos.
+model OsVinculo {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  ordemServicoId String   @map("ordem_servico_id")
+  vinculadaId    String   @map("vinculada_id")
+  criadoPorId    String?  @map("criado_por_id")
+  criadoEm       DateTime @default(now()) @map("criado_em")
+
+  empresa      Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  ordemServico OrdemServico @relation("OsVinculoOrigem", fields: [ordemServicoId], references: [id], onDelete: Cascade)
+  vinculada    OrdemServico @relation("OsVinculoDestino", fields: [vinculadaId], references: [id], onDelete: Cascade)
+  criadoPor    Usuario?     @relation("OsVinculoCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([ordemServicoId, vinculadaId])
+  @@index([vinculadaId])
+  @@index([empresaId])
+  @@map("os_vinculos")
+}
+
+/// OS igual ao Field (parte 5): a COMUNICAÇÃO EXTERNA da aba Comentários — a conversa com o CLIENTE. O cliente vê no
+/// Portal (no chamado) e recebe por e-mail. Mora fora de os_comentarios de propósito: lá é a conversa interna (o
+/// técnico, as equipes, os setores) e nenhuma consulta de lá pode trazer o que o cliente lê. Nada se edita nem se
+/// apaga. `destinatarios`: os e-mails para quem foi enviada.
+model OsComentarioExterno {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  ordemServicoId String   @map("ordem_servico_id")
+  usuarioId      String?  @map("usuario_id")
+  autorNome      String   @map("autor_nome")
+  texto          String
+  destinatarios  String[] @default([])
+  criadoEm       DateTime @default(now()) @map("criado_em")
+
+  empresa      Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  ordemServico OrdemServico        @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+  usuario      Usuario?            @relation("OsComentarioExternoAutor", fields: [usuarioId], references: [id], onDelete: SetNull)
+  anexos       OsComentarioAnexo[]
+
+  @@index([ordemServicoId, criadoEm])
+  @@index([empresaId])
+  @@map("os_comentarios_externos")
+}
+
+/// OS igual ao Field (parte 5): os anexos de um comentário (até 10, de até 2 MB cada). O arquivo fica no armazenamento
+/// (chave_arquivo), como os anexos da OS; sem armazenamento, no banco, marcado para migrar.
+model OsComentarioAnexo {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  comentarioId    String   @map("comentario_id")
+  nome            String
+  tipo            String
+  tamanho         Int
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  comentario OsComentarioExterno @relation(fields: [comentarioId], references: [id], onDelete: Cascade)
+
+  @@index([comentarioId])
+  @@index([empresaId])
+  @@map("os_comentario_anexos")
 }

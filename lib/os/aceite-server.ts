@@ -150,7 +150,8 @@ export interface PedidoDeAceite {
  * empresa e devolve o link do WhatsApp com a mensagem pronta. `restrito` = técnico do app: o número
  * do cliente só vai para o aparelho com "Exibir contatos do cliente" ligado (o e-mail sai do servidor).
  */
-export async function pedirAceite(ator: { empresaId: string; usuarioId: string; restrito: boolean }, osId: string, origem: string, agora: Date = new Date()): Promise<PedidoDeAceite> {
+/** `so`: a janela Compartilhar (parte 6) manda só por e-mail ou só pelo WhatsApp; sem ele, os dois de uma vez */
+export async function pedirAceite(ator: { empresaId: string; usuarioId: string; restrito: boolean }, osId: string, origem: string, agora: Date = new Date(), so?: "email" | "whatsapp"): Promise<PedidoDeAceite> {
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId: ator.empresaId }, select: SELECT_OS_PEDIDO });
   if (!os) throw new ErroAceite("OS não encontrada", 404);
   const atual = await aceiteDaOs(os.id, ator.empresaId);
@@ -163,13 +164,14 @@ export async function pedirAceite(ator: { empresaId: string; usuarioId: string; 
   const empresa = limpo(os.empresa.nomeFantasia) || os.empresa.nome;
   const mensagem = mensagemPedido({ contato: os.contatoOrigem?.ativo ? os.contatoOrigem.nome : null, numeroOs: os.numero, empresa, url: publicUrl });
 
-  const numero = await whatsappParaAviso(os);
+  const numero = so === "email" ? null : await whatsappParaAviso(os);
   const numeroLiberado = !ator.restrito || (await carregarConfigApp(ator.empresaId)).exibirContatosCliente;
   const whatsappUrl = numero && numeroLiberado ? whatsappLink(numero, mensagem) : null;
 
   let emailEnviado = false, emailPara: string | null = null, erroEmail: string | null = null;
-  const dest = await destinatariosDaOs(os);
-  if ("motivo" in dest) erroEmail = dest.motivo;
+  const dest = so === "whatsapp" ? { motivo: "só pelo WhatsApp" } : await destinatariosDaOs(os);
+  if (so === "whatsapp") { /* sem e-mail neste pedido */ }
+  else if ("motivo" in dest) erroEmail = dest.motivo;
   else if (!(await emailConfigAtiva(ator.empresaId))) erroEmail = "e-mail da empresa não configurado";
   else {
     let envio: { ok: boolean; erro?: string };

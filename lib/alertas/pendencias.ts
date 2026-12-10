@@ -395,7 +395,7 @@ export const PENDENCIAS = {
     // PJ4.2 (item 17): o material que o técnico lançou só entra na cobrança depois de conferido (uma OS: ela; mais: a lista filtrada)
     area: "financeiro", rotulo: "Material de campo a conferir", tom: "acento", icone: "estoque", escopo: "materiaisConferir",
     valor: (d) => d.materiaisConferir ?? 0,
-    href: (d) => umOuLista(d.materiaisConferir ?? 0, d.materialConferirOsId ?? null, (id) => `/ordens/${id}?aba=comercial`, `/ordens?material=${FILTRO_MATERIAL_CONFERIR}&periodo=todos`),
+    href: (d) => umOuLista(d.materiaisConferir ?? 0, d.materialConferirOsId ?? null, (id) => `/ordens/${id}?aba=produtos`, `/ordens?material=${FILTRO_MATERIAL_CONFERIR}&periodo=todos`),
   },
   despesasCampo: {
     area: "financeiro", rotulo: "Despesas de campo a aprovar", tom: "atencao", icone: "despesa", escopo: "despesasCampo",
