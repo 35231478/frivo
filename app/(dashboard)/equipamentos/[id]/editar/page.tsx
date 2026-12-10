@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { EquipamentoForm } from "@/components/forms/equipamento-form";
 import { whereOsDoEquipamento } from "@/lib/equipamento-os";
 import { filtroOrdens } from "@/lib/escopo/proprios";
+import { urlQrDoEquipamento } from "@/lib/equipamento/qr";
 
 export const metadata: Metadata = { title: "Editar equipamento" };
 
@@ -15,6 +16,8 @@ export default async function EditarEquipamentoPage({ params, searchParams }: { 
   const { aba, de } = await searchParams;
   const session = await exigirModuloNaPagina("equipamentos");
   const empresaId = session!.user!.empresaId;
+  // EQP-01: a aba QR Code saiu da edição; o link antigo abre a ficha com o "QR Code" já aberto
+  if (aba === "qrcode") redirect(urlQrDoEquipamento(id));
   // Sem permissão de editar: abre o perfil (ficha técnica + histórico), que é somente leitura.
   if (!pode(session!.user!.permissoes, "equipamentos", "editar", session!.user!.role)) redirect(`/equipamentos/${id}`);
 
