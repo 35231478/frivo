@@ -613,6 +613,53 @@ entram no PR 6). Até lá ficam como hoje, com duas correções: o item "Enviar 
 WhatsApp" não quebra mais em duas linhas, e a gaveta mostra os campos novos (competência, código, NSU,
 previsão, rateio e anexos). As ações dentro da gaveta ficam para depois.
 
+**Como ficou no PR 7.**
+
+- **Banco**: não muda. As ações usam as colunas que já existem (a previsão é do PR 6).
+- **Menu "Ações em lote ▾"**, na ordem e com os nomes do Conta Azul: Download de cobrança, Definir como recebido,
+  Definir como em aberto, Alterar vencimento ou previsão, Alterar valor, Alterar conta e Cancelar. Renegociar continua o
+  link da faixa, fora do menu. Cada janela mostra, antes de confirmar, quantas entram e quais ficam de fora, com o motivo
+  (as regras puras de `lib/financeiro/acoes-lote.ts`, as mesmas no servidor). O erro de preenchimento fica no campo.
+- **Download de cobrança**: os boletos das marcadas num PDF só, juntados no servidor com o `pdf-lib`
+  (`lib/financeiro/lote-cobranca-server.ts`, rota `POST /api/contas-receber/lote/cobranca`). Cada boleto vem do banco
+  pelo mesmo caminho do "Download do boleto" da linha, com a mesma permissão. A conta sem boleto emitido fica de fora e
+  é contada no resumo; a que o banco não devolveu também, com o motivo. Baixar não grava nada na conta.
+- **Definir como recebido**: o "Dar como recebido" de antes, com data, forma e conta de recebimento. A conta padrão da
+  empresa vem marcada, como no Informar recebimento da linha; "A de cada conta" continua possível.
+- **Definir como em aberto**: com motivo. Cada recebimento que vale passa pelo `estornarRecebimento` da linha (o
+  "Estornar recebimento"), um por um; sem histórico de recebimentos, a baixa antiga. O pago pelo boleto no banco, a conta
+  em perda, a renegociada e a sem recebimento ficam de fora, com o motivo da linha. A linha do tempo de cada conta ganha o
+  estorno, com "(ação em lote)".
+- **Alterar vencimento ou previsão**: uma janela, com "Vencimento" ou "Previsão de recebimento", e a data única ou ±dias.
+  O vencimento segue a regra de antes (boleto emitido fica de fora). A previsão muda só ela, como no Editar: entra a
+  conta em aberto, mesmo com boleto; ±dias parte da previsão de cada uma (a sem previsão fica de fora). Histórico
+  "Previsão de recebimento: — → 20/12/2026 (ação em lote)".
+- **Alterar valor**: só onde o Editar deixaria mudar o valor (`travasDaConta`): em aberto, sem recebimento, sem boleto
+  emitido, sem nota fiscal e não parcela. Com rateio, as linhas vão para o valor novo na proporção
+  (`redistribuirRateioDaConta`, a mesma conta do Editar); se uma linha ficaria sem valor, a conta fica de fora ("Tem
+  rateio que não fecha no valor novo: altere em Editar"). Histórico "Valor: R$ 1.000,00 → R$ 1.200,00".
+- **Alterar conta**: a conta de recebimento do cadastro (ativa, da empresa). Entra toda conta que o Editar deixa trocar
+  a conta, menos a parcelada e a de boleto emitido (como no Conta Azul: o dinheiro do boleto entra no banco que o
+  emitiu); a que já está na conta escolhida fica de fora. Os recebimentos já lançados ficam onde
+  entraram. Histórico "Conta bancária: Inter PJ → Caixa da loja", o mesmo texto do Editar.
+- **Cancelar**: o "Cancelar cobranças" de antes, com o nome "Cancelar".
+- **Contas a pagar**: igual. A peça é comum, mas cada lista tem as ações dela (`ACOES_DA_LISTA`); a rota do pagar recusa
+  as ações novas e a previsão.
+
+Prints (banco de demonstração, dados fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Antes: o menu do PR 6 (três ações, nomes antigos) | ![](prints/lista-depois-selecao-1366.png) | <img width="240" src="prints/lista-depois-selecao-390.png"> |
+| O menu com as 7 ações | ![](prints/lote-depois-menu-1366.png) | <img width="240" src="prints/lote-depois-menu-390.png"> |
+| Download de cobrança (sem boleto: ficam de fora, com o motivo) | ![](prints/lote-depois-cobranca-1366.png) | <img width="240" src="prints/lote-depois-cobranca-390.png"> |
+| Definir como recebido | ![](prints/lote-depois-definir-recebido-1366.png) | <img width="240" src="prints/lote-depois-definir-recebido-390.png"> |
+| Definir como em aberto | ![](prints/lote-depois-definir-em-aberto-1366.png) | <img width="240" src="prints/lote-depois-definir-em-aberto-390.png"> |
+| Alterar vencimento ou previsão | ![](prints/lote-depois-vencimento-previsao-1366.png) | <img width="240" src="prints/lote-depois-vencimento-previsao-390.png"> |
+| Alterar valor | ![](prints/lote-depois-valor-1366.png) | <img width="240" src="prints/lote-depois-valor-390.png"> |
+| Alterar conta | ![](prints/lote-depois-conta-1366.png) | <img width="240" src="prints/lote-depois-conta-390.png"> |
+| Cancelar | ![](prints/lote-depois-cancelar-1366.png) | <img width="240" src="prints/lote-depois-cancelar-390.png"> |
+
 ## Parte 4. Relatórios, Importar, Exportar e Imprimir
 
 Os botões do topo da lista, como no Conta Azul:
@@ -623,6 +670,65 @@ Os botões do topo da lista, como no Conta Azul:
 | Importar ▾ | Importar receitas de planilha, com as opções que o Conta Azul oferece nesse menu (print listado em `perguntas.md`). É o último PR desta rodada |
 | Exportar | A planilha (CSV) de hoje, com as colunas novas |
 | Imprimir | A lista como está na tela, pronta para imprimir |
+
+**Como ficou no PR 8.**
+
+- **Banco**: não muda (sem SQL).
+- **Topo**: Nova receita ▾, Relatórios ▾, Exportar e Imprimir, na ordem do Conta Azul; o "Sincronizar boletos" do Frivo fica
+  ao lado. No celular, os três vão para o menu "Mais opções", com o Sincronizar. O Importar ▾ é o PR 9.
+- **Um filtro só** (`lib/financeiro/lista-receber-server.ts`): `filtroListaReceber` (o período pelo vencimento, o
+  `whereListaReceber` e a ordem da URL) e `consultaNaOrdemReceber` (uma janela na ordem da tela; "A receber", "Situação" e
+  "Forma" ordenam os ids do filtro inteiro, como a página já fazia). A página, o Exportar e a Relação usam as duas: o que a
+  tela mostra é o que sai na planilha e no PDF, na mesma ordem.
+- **Relatórios ▾ › Relação de contas a receber**: `GET /api/contas-receber/relatorios/relacao?<a query da tela>`, com a
+  permissão do Exportar (Financeiro › Contas a receber) e a empresa da sessão. O link leva a query da tela, sem a conta
+  aberta na gaveta e sem a página. PDF em A4 deitado, com o `pdf-lib` e a maquinaria comum dos PDF (`lib/pdf/desenho.ts`:
+  cabeçalho corrido com a empresa e o título, rodapé com "Emitido em" e "Página N de M"). Na 1ª folha: o título, a empresa,
+  "Gerado em 15/11/2026 às 12:00" e o filtro em texto, o período e cada filtro ligado, com os nomes do cadastro (conta,
+  cliente, categoria, centro; um id de outra empresa sai como "(conta não encontrada)").
+- **A tabela da Relação**: Número (com "2/3" ou "5/12"), Cliente, Descrição, Categoria ("2 categorias" no rateio), Situação
+  ("Vencido 3 dias", "(parcial)" na baixa parcial), Valor, Recebido e Em aberto ("—" na cancelada, na perda e na
+  renegociada, como a coluna "A receber"). Agrupada pelo dia do vencimento, do mais antigo ao mais novo, com "Sem
+  vencimento" no fim; dentro do dia, a ordem da tela. Subtotal por grupo e total geral, somados em centavos. As somas são
+  as do "Total do filtro" da tela: o Valor não soma a renegociada (o saldo dela está na renegociação, e o PDF diz isso no
+  fim); o Em aberto é o saldo.
+- **Os cuidados do PDF**: todo texto passa por `paraWinAnsi`. Traço longo, aspas curvas, reticências e setas viram o
+  equivalente simples, a letra fora do Latin-1 perde a marca ("ő" → "o") e o emoji some. A fonte padrão do PDF não escreve
+  o resto, e o `pdf-lib` recusaria o PDF inteiro. O que não cabe na coluna é cortado com "...", pela largura medida na
+  fonte. A tabela repete o cabeçalho em cada folha; o cabeçalho do grupo nunca fica sozinho no pé da folha, e o grupo que
+  continua na folha seguinte repete o cabeçalho com "(continuação)". Teto de 2.000 contas (`MAX_LINHAS_RELACAO`): passou
+  disso, o fim do PDF diz "A relação mostra 2.000 das 2.345 contas do filtro" e que as somas são das mostradas. Filtro
+  sem conta: o PDF sai, com "Nenhuma conta neste filtro.".
+- **Modelo e desenho separados**: `lib/financeiro/relacao-receber.ts` tem as regras puras (o filtro em texto, os grupos e
+  as somas, a normalização, o corte e a paginação); `relacao-receber-pdf.ts` só desenha o que a paginação mandou;
+  `relacao-receber-server.ts` busca.
+- **Exportar**: o mesmo filtro e agora a mesma ordem da tela (antes, sempre pelo vencimento). As 11 colunas de antes ficam
+  no lugar. No fim entram Previsão de recebimento, Data do recebimento, Forma de recebimento, Conta de recebimento (a do
+  cadastro; a conta antiga mostra o texto do banco), Competência, Código de referência, Centro de custo (no rateio, os
+  centros das linhas), Rateio ("Manutenção: 600 (60%); Peças: 400 (40%)"), Origem (os rótulos do filtro, pelas mesmas
+  regras: filtrar pela origem da planilha traz a conta), Documento de origem ("Contrato CT-43"), Data do lançamento e NSU.
+  BOM, ";" e a proteção contra fórmula como antes.
+- **Imprimir**: `window.print()` da lista como está na tela, com as classes `print:` do Tailwind, como o resto do app (o
+  menu lateral, o topo do app e o menu de baixo já saíam do papel). Saem os botões do topo, a barra de filtros, a faixa da
+  seleção com o "Colunas", as caixas de marcar, as ações da linha, os cartões do celular, o painel de totais e a paginação.
+  Ficam o título, o filtro em texto (o mesmo do PDF, mais "Contas 26 a 50 de 61" quando a lista tem outras páginas), a
+  faixa do resumo, a tabela com as colunas visíveis e o "Total do filtro". A folha sai deitada e janela aberta (gaveta,
+  modal) não vai ao papel.
+- **Peças comuns**: a `TabelaPro` ganhou o papel. Na impressão vai sempre a tabela (a folha A4 é mais estreita que o "md"
+  da tela e mostraria os cartões), sem a faixa de cima e sem as colunas de serviço (`fixa`: caixa de marcar e ações). Vale
+  para todas as listas, o contas a pagar incluído (os testes dele passam). A `FaixaResumo`, que é só do receber, mostra as
+  5 partes lado a lado no papel.
+- **Fica para depois**: o Importar ▾ (PR 9) e a análise de inadimplentes (resposta 8).
+
+Prints (banco de demonstração, dados fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Antes: o topo do PR 7 | ![](prints/relatorios-antes-topo-1366.png) | <img width="240" src="prints/relatorios-antes-topo-390.png"> |
+| Topo: Relatórios ▾, Exportar e Imprimir | ![](prints/relatorios-depois-topo-1366.png) | <img width="240" src="prints/relatorios-depois-topo-390.png"> |
+| Relatórios ▾ aberto (no celular, "Mais opções") | ![](prints/relatorios-depois-menu-1366.png) | <img width="240" src="prints/relatorios-depois-menu-390.png"> |
+| A Relação de contas a receber (PDF, o mesmo nas duas larguras): a 1ª página e a última, com o total geral | ![](prints/relatorios-depois-pdf-1366.png) | ![](prints/relatorios-depois-pdf-390.png) |
+| Imprimir (a prévia da impressão) | ![](prints/relatorios-depois-imprimir-1366.png) | <img width="240" src="prints/relatorios-depois-imprimir-390.png"> |
 
 ## Parte 5. Identidade e vocabulário
 

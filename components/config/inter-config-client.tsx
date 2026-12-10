@@ -213,7 +213,7 @@ export function InterConfigClient() {
             {!conta && (
               <p className="text-xs text-atencao-texto mt-0.5" data-sem-conta>
                 Nenhuma conta ligada: ligue “Emite boleto” na conta do Inter em{" "}
-                <Link href="/financeiro/contas-bancarias" className="underline">Contas bancárias</Link>.
+                <Link href="/financeiro/contas-financeiras" className="underline">Contas financeiras</Link>.
               </p>
             )}
             <p className="text-xs text-ink-muted mt-0.5" data-ultimo-aviso>

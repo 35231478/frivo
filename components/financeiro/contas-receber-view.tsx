@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
@@ -23,7 +23,7 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, ChevronDown, Download, Layers, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, Barcode, ChevronDown, Download, FileText, Layers, Printer, RefreshCw, X } from "lucide-react";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
@@ -35,9 +35,10 @@ import { CHAVES_RECEBER, totaisReceber } from "@/lib/listagem/totais-selecao";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { recebidaEmParte, resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
 import {
-  ORIGENS_RECEBER, ROTULO_ORIGEM_FILTRO, TELA_TABELA_RECEBER, TELA_TABELA_RECEBER_ANTIGA, migrarPreferenciaReceber,
-  valorAReceber,
+  ORIGENS_RECEBER, ROTULO_ORIGEM_FILTRO, ROTULO_SITUACAO_FILTRO, SITUACOES_FILTRO_RECEBER, TELA_TABELA_RECEBER, TELA_TABELA_RECEBER_ANTIGA,
+  migrarPreferenciaReceber, valorAReceber,
 } from "@/lib/financeiro/lista-receber";
+import { TITULO_RELACAO, textoDoFiltroReceber } from "@/lib/financeiro/relacao-receber";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import type { LinhaRateioView } from "@/lib/financeiro/rateio";
 
@@ -77,6 +78,8 @@ export interface ContaView {
   renegociadaEmNumero?: string | null;
   /** Rateio (PR 3): as categorias da conta (duas ou mais); a etiqueta mostra "2 categorias" */
   rateio?: LinhaRateioView[] | null;
+  /** PR 7: os recebimentos que ainda valem (a origem diz se o "Definir como em aberto" do lote pode desfazê-los) */
+  recebimentos?: { origem: string }[];
 }
 interface Opcao { id: string; nome: string }
 
@@ -142,6 +145,11 @@ const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
   { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta receber. A renegociação não soma de novo: entra a conta original." },
 ];
 
+/** A Relação de contas a receber (PDF): o filtro da tela vai na query */
+export const URL_RELACAO = "/api/contas-receber/relatorios/relacao";
+/** Os botões secundários do topo (Relatórios ▾, Exportar, Imprimir) */
+const BOTAO_TOPO = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
+
 /** "N registro(s) selecionado(s)", como no Conta Azul */
 export const rotuloSelecao = (n: number) => `${n} registro(s) selecionado(s)`;
 
@@ -195,6 +203,21 @@ function ContasReceberCorpo({
   function exportar() {
     window.location.href = `/api/contas-receber/exportar${window.location.search}`;
   }
+  // PR 8 (Parte 4): Relatórios ▾ › Relação de contas a receber, o PDF do filtro da tela (a mesma query; a conta aberta
+  // na gaveta e a página não entram: o relatório é o filtro inteiro)
+  const params = useSearchParams();
+  const hrefRelacao = useMemo(() => {
+    const q = new URLSearchParams(params?.toString() ?? "");
+    for (const k of ["conta", "pagina", "por"]) q.delete(k);
+    const qs = q.toString();
+    return `${URL_RELACAO}${qs ? `?${qs}` : ""}`;
+  }, [params]);
+  // Imprimir: a lista como está na tela (o CSS de impressão esconde o resto: menu, barra de filtros, seleção, ações)
+  const imprimir = () => window.print();
+  // O filtro em texto, para o papel (os nomes do cadastro, não os ids): o mesmo texto do cabeçalho do PDF
+  const filtroEmTexto = useMemo(() => textoDoFiltroReceber(filtros as unknown as Record<string, string>, periodo.rotulo, {
+    clientes, categorias, centros, contas: contasBancarias,
+  }), [filtros, periodo.rotulo, clientes, categorias, centros, contasBancarias]);
 
   // Ordem das colunas (servidor): clicar de novo inverte; o padrão (vencimento, do mais antigo) não vai na URL
   const ordemAtiva = filtros.ordem || "vencimento";
@@ -267,10 +290,10 @@ function ContasReceberCorpo({
     ) },
     { id: "status", label: "Status", params: ["status"], largo: true, render: () => (
       <div className="flex flex-wrap gap-1.5">
-        {(["PREVISTO", "A_VENCER", "VENCE_HOJE", "VENCIDO", "PARCIAL", "PAGO", "PERDA", "RENEGOCIADO", "CANCELADO"] as const).map((s) => (
+        {SITUACOES_FILTRO_RECEBER.map((s) => (
           <button key={s} type="button" data-chip-status={s} onClick={() => toggleStatus(s)} aria-pressed={statusChips.has(s)}
             className={cn("text-xs px-2.5 py-1 rounded-full border transition-colors", statusChips.has(s) ? "bg-primary-500 border-primary-500 text-white" : "bg-white border-surface-border text-ink-muted hover:border-primary-300")}>
-            {LABEL_CHAVE[s]}
+            {ROTULO_SITUACAO_FILTRO[s]}
           </button>
         ))}
       </div>
@@ -295,7 +318,7 @@ function ContasReceberCorpo({
         <button type="button" onClick={renegociar} className="font-semibold text-acento hover:underline" data-abrir-renegociar>Renegociar</button>
       )}
       {podeLote && (selecionadas.length > 0
-        ? <AcoesLote emCima lista={{ tipo: "receber", contas: selecionadas }} onConcluido={() => { limpar(); router.refresh(); }} />
+        ? <AcoesLote emCima lista={{ tipo: "receber", contas: selecionadas }} contaPadraoId={contaPadraoId} onConcluido={() => { limpar(); router.refresh(); }} />
         : (
           <button type="button" disabled title="Selecione as contas" data-acoes-lote=""
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border px-3 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
@@ -311,23 +334,36 @@ function ContasReceberCorpo({
   const contaDetalhe = detalheId ? contas.find((c) => c.id === detalheId) : undefined;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" data-lista-receber>
+      {/* Impressão (PR 8): folha deitada, as colunas da tela cabem; janela aberta (gaveta, modal) não vai ao papel */}
+      <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
       <div className="flex items-center justify-between gap-3">
         {/* No celular o título quebra em duas linhas em vez de cortar ("Contas a re…") ao lado do Nova receita */}
         <h1 className="page-title min-w-0 sm:truncate">Contas a receber</h1>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 print:hidden" data-topo-botoes>
           {/* UX-8 (G14): o botão segue a MESMA permissão do POST de criação — nunca leva a um 403 */}
           {podeCobrar && <BotaoNovaReceita />}
+          {/* Os botões do topo na ordem do Conta Azul: Relatórios ▾, Exportar, Imprimir (o Importar é o PR 9) */}
           <div className="hidden md:flex items-center gap-2" data-botoes-topo>
-            <button onClick={exportar} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors" data-exportar><Download className="w-4 h-4" /> Exportar</button>
+            <MenuAcoes rotulo="Relatórios" largura="w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
+              gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
+              {(f) => (
+                // O link baixa o PDF (a página fica); o clique fecha o menu
+                <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao} className="whitespace-nowrap text-left">{TITULO_RELACAO}</ItemMenu></div>
+              )}
+            </MenuAcoes>
+            <button type="button" onClick={exportar} className={BOTAO_TOPO} data-exportar><Download className="w-4 h-4" /> Exportar</button>
+            <button type="button" onClick={imprimir} className={BOTAO_TOPO} data-imprimir><Printer className="w-4 h-4" /> Imprimir</button>
             {interAtivo && <SincronizarBoletos />}
           </div>
           {/* Celular: os outros botões do topo num menu (a primeira conta cabe na primeira tela) */}
           <div className="md:hidden" data-menu-topo-celular>
-            <MenuAcoes rotulo="Mais opções" largura="w-56">
+            <MenuAcoes rotulo="Mais opções" largura="w-64">
               {(f) => (
                 <>
+                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao} className="whitespace-nowrap text-left">{TITULO_RELACAO}</ItemMenu></div>
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }} className="whitespace-nowrap text-left">Exportar</ItemMenu>
+                  <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }} className="whitespace-nowrap text-left">Imprimir</ItemMenu>
                   {interAtivo && (
                     <ItemMenu id="sincronizar-boletos" icone={RefreshCw} className="whitespace-nowrap text-left"
                       onClick={async () => { f(); const r = await sincronizarBoletos(); toast(r.msg, r.ok ? "sucesso" : "erro"); if (r.ok) router.refresh(); }}>
@@ -341,7 +377,13 @@ function ContasReceberCorpo({
         </div>
       </div>
 
+      {/* No papel: o filtro em texto no lugar da barra (que é de mexer, não de ler) */}
+      <div className="hidden print:block text-xs text-ink-muted space-y-0.5" data-filtro-impressao>
+        <p>{filtroEmTexto.join(" · ")}</p>
+        {total > contas.length && <p>Contas {(pagina - 1) * porPagina + 1} a {(pagina - 1) * porPagina + contas.length} de {total} (a página da tela).</p>}
+      </div>
       {/* Barra enxuta: período (pelo vencimento) + busca + Conta + "Mais filtros" */}
+      <div className="print:hidden" data-barra-filtros-receber>
       <BarraFiltros
         compacto
         periodo={<BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de vencimento." />}
@@ -350,6 +392,7 @@ function ContasReceberCorpo({
         paramBusca="q" navegar={navegar}
         filtros={maisFiltros}
       />
+      </div>
       <FaixaResumo itens={faixa} ativo={card} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: card === k ? null : k })} />
 
       {/* Sem overflow-hidden: o menu "Ações em lote" abre para baixo, por cima das linhas */}
@@ -357,7 +400,7 @@ function ContasReceberCorpo({
         {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas",
             preferência por usuário), com a seleção na faixa de cima */}
         <div data-tabela-receber>
-          {comStatus.length === 0 ? <div className="hidden md:block"><Vazio /></div> : (
+          {comStatus.length === 0 ? <div className="hidden md:block print:block"><Vazio /></div> : (
             <TabelaPro
               tela={TELA_TABELA_RECEBER}
               preferenciaAntiga={{ tela: TELA_TABELA_RECEBER_ANTIGA, migrar: migrarPreferenciaReceber }}
@@ -430,8 +473,8 @@ function ContasReceberCorpo({
         </div>
 
         {/* Celular: a seleção em cima (só com alguma marcada) e um cartão por conta (toque abre os detalhes; ações no ⋮) */}
-        {n > 0 && <div className="md:hidden px-4 py-2 border-b border-surface-border">{barraSelecao(true)}</div>}
-        <ul className="md:hidden divide-y divide-surface-border" data-cartoes-receber>
+        {n > 0 && <div className="md:hidden print:hidden px-4 py-2 border-b border-surface-border">{barraSelecao(true)}</div>}
+        <ul className="md:hidden print:hidden divide-y divide-surface-border" data-cartoes-receber>
           {comStatus.length === 0 ? (
             <li><Vazio /></li>
           ) : comStatus.map(({ c, sv }) => {
@@ -476,16 +519,16 @@ function ContasReceberCorpo({
           })}
         </ul>
 
-        {comStatus.length > 0 && <PainelTotais unidade={["conta", "contas"]} abertoInicial={false} lembrarComo="totais-receber"
+        {comStatus.length > 0 && <div className="print:hidden"><PainelTotais unidade={["conta", "contas"]} abertoInicial={false} lembrarComo="totais-receber"
           periodo={{
             rotulo: periodo.rotulo, subtitulo: periodo.tipo === "todos" ? "Todo o período" : periodo.rotulo,
             total: linhaTotal("TOTAL", resumo.TOTAL),
             linhas: CHAVES_RECEBER.filter((k) => k !== "TOTAL").map((k) => linhaTotal(k, resumo[k])),
           }}
           selecao={{ n: selecionados.size, naPagina: selecionadas.length, total: linhaTotal("TOTAL", totaisSelecao.TOTAL), linhas: CHAVES_RECEBER.filter((k) => k !== "TOTAL").map((k) => linhaTotal(k, totaisSelecao[k])) }}
-        />}
+        /></div>}
         <div className="px-3 py-2 border-t border-surface-border bg-surface-alt/40 rounded-b-card space-y-1.5">
-          <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="contas" />
+          <div className="print:hidden"><Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="contas" /></div>
           {comFiltro && comStatus.length > 0 && (
             <p className="text-[13px] text-ink-muted" data-total-filtrado>
               Total do filtro: <strong className="text-ink">{formatarMoeda(totalFiltrado)}</strong>
@@ -558,8 +601,6 @@ const VAZIO_CARD: Record<string, string> = {
 export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card", "clienteId", "categoria", "centro", "forma", "contas", "origem", "lancDe", "lancAte", "prevDe", "prevAte", "valorMin", "valorMax", "status", "cancelados", "aviso"]): boolean {
   return chaves.some((k) => !!(f as Record<string, unknown>)[k]);
 }
-
-const LABEL_CHAVE: Record<string, string> = { PREVISTO: "Previsto", A_VENCER: "A vencer", VENCE_HOJE: "Vence hoje", VENCIDO: "Vencido", PARCIAL: "Recebido em parte", PAGO: "Recebido", PERDA: "Perda", RENEGOCIADO: "Renegociada", CANCELADO: "Cancelado" };
 
 /** Baixa parcial: entrou uma parte e ainda falta (a situação continua a do vencimento) */
 function SeloParcial() {

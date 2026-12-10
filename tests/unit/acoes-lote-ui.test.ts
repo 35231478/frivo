@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 /**
  * "Ações em lote" nas listas de Contas a Receber e a Pagar, num DOM de verdade:
- *  - a seleção (em cima da tabela, receber PR 6 e pagar P6) tem o menu "Ações em lote" (3 ações, só essas);
+ *  - a seleção (em cima da tabela: receber PR 6 e pagar P6) tem o menu "Ações em lote" (no receber, as 7 do Conta
+ *    Azul, PR 7; no pagar, as 3 de antes até o P7; as novas do receber estão em acoes-lote-receber-ui.test.ts);
  *  - cada ação abre o modal com o formulário e o RESUMO antes de confirmar: marcar 5 (1 já
  *    recebida/paga) → "4 serão baixadas (R$ …), 1 ignorada (já recebida)" — pelo saldo;
  *  - confirmar manda UM pedido com os ids marcados e os dados do formulário; o resultado mostra o
  *    que foi feito e o que foi ignorado com o motivo; fechar limpa a seleção e recarrega;
- *  - vencimento: data única / empurrar dias (sem vencimento + dias = ignorada); cancelar exige motivo;
+ *  - vencimento: data única / empurrar dias (sem vencimento + dias = ignorada); cancelar exige motivo (no receber, o erro
+ *    de validação fica no campo, PR 7);
  *  - nada elegível = botão travado; erro do servidor fica no modal e nada some;
  *  - permissão: em Contas a Pagar sem Fluxo de caixa a barra não aparece (a seleção continua);
  *  - celular: marcar pelo cartão abre a mesma barra.
@@ -122,7 +124,8 @@ async function telaCR(permissoes?: Permissoes) {
 describe("Contas a Receber", () => {
   // PR 6: a seleção fica em cima da tabela, sempre à vista ("0 registro(s) selecionado(s)"), como no
   // Conta Azul; sem barra flutuante e sem o "falta" (o total das marcadas está no painel de totais)
-  it("seleção em cima da tabela: 'N registro(s) selecionado(s)', menu 'Ações em lote' com as 3 ações (só elas); limpar volta a 0", async () => {
+  // PR 7: o menu tem as 7 ações do Conta Azul, na ordem e com os nomes dele
+  it("seleção em cima da tabela: 'N registro(s) selecionado(s)', menu 'Ações em lote' com as 7 ações do Conta Azul, na ordem; limpar volta a 0", async () => {
     await telaCR();
     expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registro(s) selecionado(s)");
     expect($<HTMLButtonElement>("[data-barra-selecao] [data-acoes-lote]")!.disabled).toBe(true);
@@ -131,7 +134,8 @@ describe("Contas a Receber", () => {
     expect($("[data-menu-lote]")).toBeNull();
     await clicar($("[data-acoes-lote]"));
     expect($$("[data-menu-lote] [data-acao-lote]").map((b) => [b.getAttribute("data-acao-lote"), txt(b)])).toEqual([
-      ["baixar", "Dar como recebido"], ["vencimento", "Editar vencimento"], ["cancelar", "Cancelar cobranças"],
+      ["cobranca", "Download de cobrança"], ["baixar", "Definir como recebido"], ["emAberto", "Definir como em aberto"],
+      ["vencimento", "Alterar vencimento ou previsão"], ["valor", "Alterar valor"], ["conta", "Alterar conta"], ["cancelar", "Cancelar"],
     ]);
     expect($("[data-acoes-lote]")!.getAttribute("aria-expanded")).toBe("true");
     await clicar($("[data-limpar-escolha]"));
@@ -140,7 +144,7 @@ describe("Contas a Receber", () => {
     expect($$("[data-selecionada]")).toHaveLength(0);
   });
 
-  it("dar como recebido: 5 marcadas (1 já recebida) → resumo '4 serão baixadas (R$ 2.000,10), 1 ignorada'; confirma com data/forma/conta; resultado; fechar limpa e recarrega", async () => {
+  it("definir como recebido: 5 marcadas (1 já recebida) → resumo '4 serão baixadas (R$ 2.000,10), 1 ignorada'; confirma com data/forma/conta; resultado; fechar limpa e recarrega", async () => {
     respostas["POST /api/contas-receber/lote"] = { status: 200, corpo: {
       ok: true, total: 2000.1, resumo: { pedidas: 5, feitas: 4, ignoradas: 1 },
       feitas: [{ id: "cr1", numero: "CR-1", detalhe: "R$ 1.000,00 em 15/11/2026" }, { id: "cr2", numero: "CR-2", detalhe: "R$ 500,00 em 15/11/2026" }, { id: "cr4", numero: "CR-4", detalhe: "R$ 500,00 em 15/11/2026" }, { id: "cr5", numero: "CR-5", detalhe: "R$ 0,10 em 15/11/2026" }],
@@ -149,12 +153,12 @@ describe("Contas a Receber", () => {
     await telaCR();
     await marcar("[data-tabela-receber]", ["cr1", "cr2", "cr3", "cr4", "cr5"]);
     await abrirAcao("baixar");
-    expect(txt($('[role="dialog"] h3'))).toBe("Dar como recebido — 5 contas");
+    expect(txt($('[role="dialog"] h3'))).toBe("Definir como recebido — 5 contas");
     expect($("[data-form-lote=baixar]")).not.toBeNull();
     expect(txt($("[data-resumo-lote] > p"))).toBe("4 serão baixadas (R$ 2.000,10), 1 ignorada (1 já foi recebida)");
     expect($$("[data-resumo-lote] [data-ignorada]").map((l) => txt(l))).toEqual(["CR-3 Esta conta já foi recebida."]);
     expect($<HTMLInputElement>('[data-form-lote] input[aria-label="Data"]')!.value).toBe("15/11/2026"); // padrão: hoje
-    expect(txt($("[data-confirmar-lote]"))).toBe("Dar como recebido (4)");
+    expect(txt($("[data-confirmar-lote]"))).toBe("Definir como recebido (4)");
     await escolher($("[data-forma-lote]"), "PIX");
     await escolher($('[name="contaBancariaId"]'), "cb1"); // conta bancária é cadastro: campo com busca
     await clicar($("[data-confirmar-lote]"));
@@ -180,15 +184,16 @@ describe("Contas a Receber", () => {
     expect($<HTMLInputElement>("[data-modo-venc=data]")!.checked).toBe(true);
     expect(txt($("[data-resumo-lote] > p"))).toBe("2 serão alteradas, 2 ignoradas (1 recebida · 1 boleto emitido: mude o vencimento na janela do boleto)");
     expect($<HTMLButtonElement>("[data-confirmar-lote]")!.disabled).toBe(false);
-    await clicar($("[data-confirmar-lote]")); // sem a data: erro no modal, nada enviado
-    expect(txt($("[data-erro-lote]"))).toBe("Informe a nova data de vencimento.");
+    await clicar($("[data-confirmar-lote]")); // sem a data: erro no campo (PR 7), nada enviado
+    expect(txt($("[data-form-lote] [data-erro-campo]"))).toBe("Informe a nova data de vencimento.");
+    expect($("[data-erro-lote]")).toBeNull();
     expect(posts()).toHaveLength(0);
     await clicar($("[data-modo-venc=dias]"));
     expect($<HTMLInputElement>("[data-dias-lote]")!.value).toBe("30");
     expect(txt($("[data-resumo-lote] > p"))).toBe("1 será alterada, 3 ignoradas (1 recebida · 1 boleto emitido: mude o vencimento na janela do boleto · 1 sem vencimento: escolha uma data única)");
     await digitar($("[data-dias-lote]"), "0");
     await clicar($("[data-confirmar-lote]"));
-    expect(txt($("[data-erro-lote]"))).toContain("Informe quantos dias");
+    expect(txt($("[data-form-lote] [data-erro-campo]"))).toContain("Informe quantos dias");
     await digitar($("[data-dias-lote]"), "-7");
     await clicar($("[data-confirmar-lote]"));
     expect(posts()[0].corpo).toEqual({ acao: "vencimento", ids: ["cr1", "cr3", "cr6", "cr7"], vencimento: { modo: "dias", dias: -7 } });
@@ -205,8 +210,9 @@ describe("Contas a Receber", () => {
     expect(document.body.textContent).toContain("é cancelamento, não exclusão");
     expect(txt($("[data-resumo-lote] > p"))).toBe("1 será cancelada, 2 ignoradas (1 recebida não pode ser cancelada · 1 já tem recebimento parcial: não pode ser cancelada)");
     await clicar($("[data-confirmar-lote]"));
-    expect(txt($("[data-erro-lote]"))).toBe("Informe o motivo do cancelamento.");
+    expect(txt($("[data-form-lote] [data-erro-campo]"))).toBe("Informe o motivo do cancelamento.");
     await digitar($("[data-motivo-lote]"), "Duplicada");
+    expect($("[data-form-lote] [data-erro-campo]")).toBeNull(); // corrigiu: o erro some
     await clicar($("[data-confirmar-lote]"));
     expect(posts()[0].corpo).toEqual({ acao: "cancelar", ids: ["cr1", "cr3", "cr4"], motivo: "Duplicada" });
     expect(txt($("[data-erro-lote]"))).toBe("Não foi possível concluir: nada foi alterado. Tente de novo.");
