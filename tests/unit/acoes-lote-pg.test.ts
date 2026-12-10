@@ -211,7 +211,14 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
       const paga = await cp({ status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 }); const parcial = await cp({ status: "PAGO_PARCIAL", valorPago: 400, saldoRestante: 600 });
       const cancelada = await cp({ status: "CANCELADO" });
       await prisma.pagamentoContaPagar.create({ data: { contaPagarId: parcial.id, valor: 400, dataPagamento: dia("2026-10-10") } });
-      const r = await lote("pagar", { acao: "baixar", ids: [a.id, b.id, paga.id, parcial.id, cancelada.id], data: "2026-11-05", formaPagamento: "PIX", banco: "Itaú" });
+      const ids = [a.id, b.id, paga.id, parcial.id, cancelada.id];
+      // Pergunta 7: sem conta escolhida e sem conta de pagamento nas contas, ninguém é baixado (fica de fora, com o motivo)
+      const semConta = await lote("pagar", { acao: "baixar", ids, data: "2026-11-05", formaPagamento: "PIX" });
+      expect(semConta.json.resumo).toEqual({ pedidas: 5, feitas: 0, ignoradas: 5 });
+      expect(semConta.json.ignoradas.filter((i: any) => i.motivo === "Sem conta de pagamento: escolha a conta no lote.").map((i: any) => i.numero)).toEqual([a.numero, b.numero, parcial.numero]);
+      expect(await prisma.pagamentoContaPagar.count({ where: { contaPagarId: { in: [a.id, b.id] } } })).toBe(0);
+
+      const r = await lote("pagar", { acao: "baixar", ids, data: "2026-11-05", formaPagamento: "PIX", contaBancariaId: "cb1" });
       expect(r.status).toBe(200);
       expect(r.json.resumo).toEqual({ pedidas: 5, feitas: 3, ignoradas: 2 });
       expect(r.json.ignoradas.map((i: any) => [i.numero, i.motivo])).toEqual([[paga.numero, "Esta conta já foi paga."], [cancelada.numero, "Conta cancelada não recebe baixa."]]);
@@ -222,7 +229,7 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
         expect(Number(g.saldoRestante)).toBe(0);
         expect(Number(g.valorPago)).toBe(Number(c.valorTotal));
         expect(g.dataPagamento.toISOString().slice(0, 10)).toBe("2026-11-05");
-        expect(g.pagamentos.at(-1)).toMatchObject({ formaPagamento: "PIX", banco: "Itaú", observacao: "Baixa em lote" });
+        expect(g.pagamentos.at(-1)).toMatchObject({ formaPagamento: "PIX", contaBancariaId: "cb1", banco: "Inter PJ", observacao: "Baixa em lote" });
         expect(Number(g.pagamentos.at(-1).valor)).toBe(valor);
       }
       expect((await prisma.contaPagar.findUnique({ where: { id: cancelada.id } })).status).toBe("CANCELADO");

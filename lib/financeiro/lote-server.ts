@@ -128,7 +128,7 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
     const contas = new Map(linhas.map((l) => [l.id, l]));
     for (const { id, linha } of naOrdem(ids, linhas)) {
       if (!linha) { itens.push({ id, numero: id, motivo: NAO_ENCONTRADA, saldo: 0 }); continue; }
-      itens.push({ id, numero: linha.numero, motivo: motivoLotePagar(p.acao, linha, p.vencimento ?? undefined), saldo: Number(linha.saldoRestante) });
+      itens.push({ id, numero: linha.numero, motivo: motivoLotePagar(p.acao, linha, p.vencimento ?? undefined, p.contaBancariaId), saldo: Number(linha.saldoRestante) });
     }
     const resumo = resumoLote(itens);
     const feitas: ItemFeito[] = [];

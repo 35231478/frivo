@@ -68,6 +68,8 @@ describe.skipIf(!URL_PG)("D10 e D11: estorno e pagamento acima do saldo (Postgre
       { id: "uA", empresaId: "e1", nome: "Ana Souza", email: "ana@x.com", senha: "x" },
       { id: "uB", empresaId: "e2", nome: "Beto", email: "beto@x.com", senha: "x" },
     ] });
+    // Pergunta 7: pagamento só com conta bancária; as contas a pagar daqui saem desta
+    await prisma.contaBancaria.create({ data: { id: "cbE1", empresaId: "e1", nome: "Inter PJ" } });
   }, 240_000);
 
   afterAll(async () => {
@@ -80,7 +82,7 @@ describe.skipIf(!URL_PG)("D10 e D11: estorno e pagamento acima do saldo (Postgre
   const criarConta = (id: string, o: Record<string, unknown> = {}) => prisma.contaPagar.create({
     data: {
       id, empresaId: "e1", numero: id.toUpperCase(), fornecedor: "Clima Peças", descricao: "Filtros G4",
-      valorTotal: 1000, valorPago: 0, saldoRestante: 1000, status: "PENDENTE", dataVencimento: new Date("2099-12-10T00:00:00Z"), ...o,
+      valorTotal: 1000, valorPago: 0, saldoRestante: 1000, status: "PENDENTE", dataVencimento: new Date("2099-12-10T00:00:00Z"), contaBancariaId: "cbE1", ...o,
     },
   });
   beforeEach(async () => {

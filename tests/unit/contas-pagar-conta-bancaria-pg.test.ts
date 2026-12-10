@@ -111,28 +111,40 @@ describe.skipIf(!URL_PG)("Conta de pagamento nas contas a pagar (PostgreSQL real
     expect((await chamar("contas-pagar/[id]", "PUT", { contaBancariaId: "velha", descricao: "Mantida" }, { id: a.json.id })).status).toBe(200);
   });
 
-  it("registrar pagamento: sai da conta de pagamento da conta (nome em banco); escolher outra vale; null = não informada; de outra empresa = 400", async () => {
+  it("registrar pagamento: sai da conta de pagamento da conta (nome em banco); escolher outra vale; sem conta = 400 (pergunta 7); de outra empresa = 400", async () => {
     const a = await nova({ valorTotal: 300 });
     const pagar = (corpo: Record<string, unknown>) => chamar("contas-pagar/[id]/pagamentos", "POST", { dataPagamento: "2026-11-15", ...corpo }, { id: a.json.id });
     expect((await pagar({ valor: 100 })).status).toBe(201);
     expect((await pagar({ valor: 100, contaBancariaId: "itau" })).status).toBe(201);
-    expect((await pagar({ valor: 50, contaBancariaId: null, banco: "Dinheiro do caixa" })).status).toBe(201);
+    for (const sem of [null, ""]) {
+      const r = await pagar({ valor: 50, contaBancariaId: sem, banco: "Dinheiro do caixa" });
+      expect([r.status, r.json.erro]).toEqual([400, "Informe a conta de pagamento."]);
+    }
     expect((await pagar({ valor: 50, contaBancariaId: "daOutra" })).status).toBe(400);
+    // Conta sem conta de pagamento: sem escolher, também 400; escolhendo, vale
+    const b = await nova({ valorTotal: 80, contaBancariaId: "" });
+    const pagarB = (corpo: Record<string, unknown>) => chamar("contas-pagar/[id]/pagamentos", "POST", { dataPagamento: "2026-11-15", valor: 80, ...corpo }, { id: b.json.id });
+    expect((await pagarB({})).json.erro).toBe("Informe a conta de pagamento.");
+    expect((await pagarB({ contaBancariaId: "itau" })).status).toBe(201);
     const ps = await prisma.pagamentoContaPagar.findMany({ where: { contaPagarId: a.json.id }, orderBy: { criadoEm: "asc" }, select: { valor: true, contaBancariaId: true, banco: true } });
-    expect(ps.map((p: any) => [Number(p.valor), p.contaBancariaId, p.banco])).toEqual([[100, "inter", "Inter PJ"], [100, "itau", "Itaú"], [50, null, "Dinheiro do caixa"]]);
+    expect(ps.map((p: any) => [Number(p.valor), p.contaBancariaId, p.banco])).toEqual([[100, "inter", "Inter PJ"], [100, "itau", "Itaú"]]);
   });
 
-  it("definir como pago (lote): sem escolha, cada uma da sua conta; com escolha, todas dela; de outra empresa = 400 e nada muda", async () => {
+  it("definir como pago (lote): sem escolha, cada uma da sua conta (a sem conta fica de fora); com escolha, todas dela; de outra empresa = 400 e nada muda", async () => {
     const x = await nova({ valorTotal: 10 }), y = await nova({ valorTotal: 20, contaBancariaId: "itau" }), z = await nova({ valorTotal: 30, contaBancariaId: "" });
     const lote = (corpo: Record<string, unknown>) => chamar("contas-pagar/lote", "POST", { acao: "baixar", data: "2026-11-20", ...corpo });
     expect((await lote({ ids: [x.json.id], contaBancariaId: "daOutra" })).status).toBe(400);
     expect(await prisma.pagamentoContaPagar.count({ where: { contaPagarId: x.json.id } })).toBe(0);
 
-    expect((await lote({ ids: [x.json.id, y.json.id, z.json.id] })).status).toBe(200);
+    const r = await lote({ ids: [x.json.id, y.json.id, z.json.id] });
+    expect(r.status).toBe(200);
+    expect(r.json.ignoradas.map((i: any) => [i.id, i.motivo])).toEqual([[z.json.id, "Sem conta de pagamento: escolha a conta no lote."]]);
     const saida = async (id: string) => (await prisma.pagamentoContaPagar.findFirst({ where: { contaPagarId: id }, select: { contaBancariaId: true, banco: true } }));
     expect(await saida(x.json.id)).toEqual({ contaBancariaId: "inter", banco: "Inter PJ" });
     expect(await saida(y.json.id)).toEqual({ contaBancariaId: "itau", banco: "Itaú" });
-    expect(await saida(z.json.id)).toEqual({ contaBancariaId: null, banco: null });
+    expect(await saida(z.json.id)).toBeNull();
+    await lote({ ids: [z.json.id], contaBancariaId: "itau" });
+    expect(await saida(z.json.id)).toEqual({ contaBancariaId: "itau", banco: "Itaú" });
 
     const w = await nova({ valorTotal: 40 });
     await lote({ ids: [w.json.id], contaBancariaId: "itau" });

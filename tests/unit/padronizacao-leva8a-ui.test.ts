@@ -29,7 +29,8 @@ let caixa: HTMLDivElement;
 let respostas: Record<string, { status: number; corpo: unknown }>;
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
 
-const CONTA = { id: "cp1", numero: "CP-2026-0118", fornecedor: "Clima Peças", valorTotal: 1000, valorPago: 0, saldoRestante: 1000, status: "PENDENTE" };
+// Desde o P0 a conta a pagar tem conta de pagamento: vem marcada no "Registrar pagamento"
+const CONTA = { id: "cp1", numero: "CP-2026-0118", fornecedor: "Clima Peças", valorTotal: 1000, valorPago: 0, saldoRestante: 1000, status: "PENDENTE", contaBancariaId: "cb1" };
 
 beforeEach(() => {
   chamadas.length = 0; avisos.lista.length = 0;
@@ -186,6 +187,16 @@ describe("registrar pagamento", () => {
     await clicar(botao("Registrar pagamento"));
     expect(chamadas.at(-1)!.corpo.valor).toBe(400);
     expect(semNbsp(avisos.lista.at(-1)![0])).toBe("Pagamento de R$ 400,00 registrado. Saldo de R$ 600,00.");
+  });
+
+  it("sem conta de pagamento (conta antiga, sem padrão): o erro fica na tela e nada é enviado (pergunta 7)", async () => {
+    await montar(permissoesTotais(), { conta: { ...CONTA, contaBancariaId: null } });
+    await clicar($("[data-registrar-pagamento]"));
+    expect(txt(doc("[role='dialog']"))).toContain("Conta de pagamento*");
+    await clicar(botao("Registrar pagamento"));
+    expect(chamadas.filter((c) => c.metodo === "POST")).toHaveLength(0);
+    expect(txt(doc("[role='dialog']"))).toContain("Informe a conta de pagamento.");
+    expect(avisos.lista).toHaveLength(0);
   });
 
   it("total: o toast diz que a conta foi quitada", async () => {
