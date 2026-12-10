@@ -174,24 +174,23 @@ describe.skipIf(!URL_PG)("Pontas soltas PR 2 — Financeiro (PostgreSQL real)", 
   });
 
   describe("F9: fluxo de caixa", () => {
-    it("o total da semana usa a regra do card 'Previsto no mês' (a perda sai do previsto)", async () => {
+    it("a perda não entra no previsto (F4: o fluxo diário só projeta o que ainda está em aberto)", async () => {
       entrar(permissoesTotais(), "e2");
       try {
         await prisma.contaReceber.createMany({ data: [
-          // Semana 1: perda de 800 numa conta de 1.000 (entraram 200) + uma a receber de 300
+          // Perda de 800 numa conta de 1.000 (entraram 200) + uma a receber de 300, já vencida em 15/11
           { empresaId: "e2", clienteId: "c2", numero: "CR-E2-1", descricao: "Contrato", valor: 1000, valorRecebido: 200, valorPerda: 800, status: "PERDA", dataVencimento: dia("2026-11-05") },
           { empresaId: "e2", clienteId: "c2", numero: "CR-E2-2", descricao: "Visita", valor: 300, status: "A_RECEBER", dataVencimento: dia("2026-11-06") },
-          // Semana 3
+          // A vencer
           { empresaId: "e2", clienteId: "c2", numero: "CR-E2-3", descricao: "Peças", valor: 450, status: "A_RECEBER", dataVencimento: dia("2026-11-18") },
         ] });
+        const { fluxoDiarioDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
+        const f = await fluxoDiarioDaEmpresa("e2", { mes: "2026-11" }, AGORA);
+        // só a de 18/11: a perda não é previsto, e a vencida em aberto fica fora do saldo (como no extrato)
+        expect(f.dias.filter((d) => d.recebimentos).map((d) => [d.dia, d.recebimentos])).toEqual([["2026-11-18", 450]]);
         const { default: Fluxo } = await import("@/app/(dashboard)/financeiro/fluxo-caixa/page");
-        const f = renderToStaticMarkup(await Fluxo({ searchParams: Promise.resolve({ mes: "11", ano: "2026" }) }));
-        const nbsp = (s: string) => s.replace(/ /g, " ");
-        const semana = (n: number) => nbsp(f.match(new RegExp(`data-total-semana="${n}"[^>]*>([^<]+)<`))![1]);
-        expect(semana(1)).toBe("R$ 500,00"); // 200 + 300 (antes: 1.300,00, com o valor cheio da perda)
-        expect(semana(3)).toBe("R$ 450,00");
-        const previsto = nbsp(f.match(/data-card-fluxo="Previsto no mês"[\s\S]*?tabular-nums[^>]*>([^<]+)</)![1]);
-        expect(previsto).toBe("R$ 950,00"); // a soma das semanas
+        const h = renderToStaticMarkup(await Fluxo({ searchParams: Promise.resolve({ mes: "11", ano: "2026" }) })).replace(/\u00a0/g, " ");
+        expect(h).toMatch(/data-total="recebimentos">R\$ 450,00</);
       } finally { entrar(); }
     });
   });

@@ -10,6 +10,10 @@ outra, muda só o item indicado.
 opções), com componentes, cores e identidade do Frivo, sem marca nem textos de ajuda deles. Melhorias próprias
 do Frivo só depois que o financeiro estiver 100% concluído.
 
+**Perguntas novas (Edione, 10/12):** "Posta todas as NOVAS perguntas sempre igual CÁ". Daqui em diante, toda
+pergunta nova se resolve igual ao Conta Azul, sem esperar resposta. Onde falta print, a parte sai pelo rascunho no
+padrão do Conta Azul, e o PR diz o que conferir; quando o print chegar, o ajuste vem num PR pequeno.
+
 | # | Pergunta | Resposta (a sugestão) | Onde entra |
 |---|---|---|---|
 | 1 | **Conta vencida e não paga no fluxo diário.** Pelo print não dá para ver onde o Conta Azul põe uma receita ou despesa que já venceu e continua em aberto. Ela entra no saldo projetado dos próximos dias? | **Entra no dia de hoje, em cinza, e soma no saldo projetado.** O saldo do fim do mês já conta com o que está atrasado. Se a equipe vê de outro jeito no Conta Azul, seguimos o de lá. **Conferido no print de 10/12: o Conta Azul deixa a vencida fora do saldo, e o Frivo também (abaixo)** | Proposta, Partes 1, 2 e 4 |
@@ -42,6 +46,9 @@ Da conciliação, também em 10/12: a tela de pendências com a barra de lote e 
 
 **Não vieram, e o que fica no lugar:**
 
-1. **Análise por categorias** (abre em outra janela): é a Parte 4.3, a última do fluxo. Sem ela, o F7 espera.
+1. **Análise por categorias** (abre em outra janela): é a Parte 4.3, a última do fluxo. O F7 sai pelo rascunho e
+   o PR diz o que conferir.
 2. **Um par já achado pelo Conta Azul** na conciliação: o cartão segue o rascunho.
-3. **"Editar" de uma linha do banco**: fica fora do F10 até ter o print.
+3. **"Editar" de uma linha do banco**: sai pelo rascunho no F10, marcado para conferir.
+4. **Nova transferência com data futura**: o F3 aceita só até hoje. Segue o Conta Azul (data futura entra como
+   em aberto) num PR pequeno, pelo rascunho, marcado para conferir.
