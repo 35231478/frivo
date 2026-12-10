@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Download, FileSpreadsheet, FileText, TrendingUp } from "lucide-react";
+import { BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, PieChart, TrendingUp } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { rotuloMes, type PeriodoTela } from "@/lib/periodo";
@@ -17,6 +17,7 @@ import { MenuNovoLancamento } from "@/components/financeiro/menu-novo-lancamento
 import { TransferenciaGaveta, type ContaTransferencia } from "@/components/financeiro/transferencia-gaveta";
 import { AlternarVisaoFluxo } from "@/components/financeiro/alternar-visao-fluxo";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
+import { hrefAnalise } from "@/lib/financeiro/analise-categorias";
 
 export interface FluxoDiarioViewProps {
   /** "AAAA-MM" */
@@ -86,6 +87,11 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
           <div className="p-2 bg-surface-alt rounded-lg"><TrendingUp className="w-5 h-5 text-ink-muted" /></div>
           <h1 className="page-title">Fluxo de caixa diário</h1>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <MenuAcoes rotulo="Acessar relatório avançado" largura="w-56" dadosGatilho={{ "data-relatorio-avancado": "menu" }} classeGatilho={botao}
+          gatilho={<><BarChart3 className="w-4 h-4" /> Acessar relatório avançado <ChevronDown className="w-4 h-4" /></>}>
+          {() => <ItemMenu id="analise-categorias" icone={PieChart} href={hrefAnalise({ mes: p.mes, contas: p.contasParam || null })}>Análise por categorias</ItemMenu>}
+        </MenuAcoes>
         <MenuAcoes rotulo="Exportar" largura="w-48" dadosGatilho={{ "data-exportar": "menu" }} classeGatilho={botao}
           gatilho={<><Download className="w-4 h-4" /> Exportar <ChevronDown className="w-4 h-4" /></>}>
           {(fechar) => (
@@ -95,6 +101,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
             </>
           )}
         </MenuAcoes>
+        </div>
       </div>
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-fluxo>

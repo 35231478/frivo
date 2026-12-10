@@ -349,7 +349,19 @@ Fluxo de caixa mensal
 
 ### 4.3 Análise por categorias
 
-O relatório avançado do diário. O print do Conta Azul ainda não veio; entra num PR próprio quando vier.
+O relatório avançado do diário. O print do Conta Azul ainda não veio; entrou pelo rascunho e se ajusta quando vier.
+
+**Como o F7 entrou (pelo rascunho, sem print).**
+
+- **Endereço:** `/financeiro/fluxo-caixa/categorias` (com `mes=` ou `de=`/`ate=`, `contas=` e `lado=previsto`).
+  No diário: Acessar relatório avançado ▾ › Análise por categorias, com o mesmo período e as mesmas contas.
+- **Realizado (o padrão):** as receitas e despesas realizadas do período, as mesmas linhas do extrato. Ficam fora
+  a transferência e o saldo inicial, que não são receita nem despesa.
+- **Previsto:** as contas pelo vencimento e pelo valor, como no mensal; a cancelada fica fora.
+- **Tela:** os números Receitas, Despesas e Resultado; depois uma lista de receitas e outra de despesas, a maior
+  primeiro, com valor, parte do total (barra e %) e quantidade. "Sem categoria" vai no fim do empate.
+- **Clique na categoria:** abre o extrato com a categoria, o período e as contas; no realizado, só o realizado.
+- **Exportar:** planilha com as mesmas linhas da tela e o resultado.
 
 ### 4.4 O que sai e para onde vai
 
