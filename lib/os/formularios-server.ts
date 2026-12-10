@@ -93,7 +93,7 @@ export async function formulariosDaOs(empresaId: string, osId: string, filtroAti
       }));
       const f = e.formulario;
       if (f && Object.keys(f.respostas).length) {
-        const perguntasForm = f.campos.map((c) => perguntaDoFormulario({ ...c, pontos: pontosDoCampo.get(c.id) }, f.respostas[c.id]));
+        const perguntasForm = f.campos.map((c) => perguntaDoFormulario({ ...c, opcoes: (c as { opcoes?: unknown }).opcoes ?? null, pontos: pontosDoCampo.get(c.id) }, f.respostas[c.id]));
         const quemForm = autoria((autoriaForm.get(`${a.id}:${eqId}:${f.id}`) ?? []).map((r) => ({ nome: r.respondidoPor?.nome ?? null, em: r.respondidoEm })));
         lista.push(cartao({
           chave: chaveFormularioEquipamento(a.id, eqId, f.id), origem: "formulario_equipamento", tipo: f.nome, nome: v.sala,
