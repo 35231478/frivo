@@ -962,7 +962,7 @@ describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
     await abrirMais();
     await clicar($("[data-compartilhar-os]"));
     const janela = document.querySelector("[data-compartilhar-janela]")!;
-    expect([...janela.querySelectorAll("[data-compartilhar-bloco] h3")].map((h) => h.textContent)).toEqual(["Link da OS", "Link de Assinatura"]);
+    expect([...janela.querySelectorAll("[data-compartilhar-bloco] h3")].map((h) => h.textContent)).toEqual(["Link da OS", "Link de assinatura"]);
     expect([...janela.querySelectorAll("[data-compartilhar-bloco='link-os'] [data-compartilhar]")].map((b) => b.textContent?.trim())).toEqual(["E-mail", "WhatsApp", "Copiar"]);
     expect([...janela.querySelectorAll("[data-compartilhar-bloco='link-assinatura'] [data-compartilhar]")].map((b) => b.textContent?.trim())).toEqual(["E-mail", "WhatsApp", "Copiar"]);
     expect(janela.querySelector("[data-colher-assinatura-agora]")).toBeTruthy();

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * A janela COMPARTILHAR OS, igual ao Field (parte 6): "Link da OS" e "Link de Assinatura", cada um com E-mail,
+ * A janela COMPARTILHAR OS, igual ao Field (parte 6): "Link da OS" e "Link de assinatura", cada um com E-mail,
  * WhatsApp e Copiar (regra em lib/os/ficha/compartilhar). Do Frivo, no fim: "Colher a assinatura na hora" e os
  * relatórios de cada atividade.
  */
@@ -78,7 +78,7 @@ export function CompartilharOs({ osId, aberto, onFechar, podeEnviar, pedidoAceit
           )}
         </Bloco>
 
-        <Bloco titulo="Link de Assinatura" dados="link-assinatura">
+        <Bloco titulo="Link de assinatura" dados="link-assinatura">
           {assinatura ? (
             <p className="text-sm text-ink-muted" data-link-assinatura-motivo>{assinatura}</p>
           ) : aceite && (

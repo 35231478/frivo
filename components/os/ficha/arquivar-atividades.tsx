@@ -45,7 +45,7 @@ export function ArquivarAtividades({ osId, atividades, onFechar }: { osId: strin
   return (
     <Modal aberto onFechar={onFechar} titulo="Arquivar atividades" tamanho="md" folha>
       <div className="space-y-3" data-arquivar-atividades>
-        <p className="text-sm text-ink-muted">Marque as atividades que saem da lista da OS. Elas continuam no filtro "Arquivadas", com tudo o que foi feito.</p>
+        <p className="text-sm text-ink-muted">Marque as que saem da lista. Elas ficam no filtro "Arquivadas".</p>
         <ul className="divide-y divide-surface-linha rounded-lg border border-surface-border">
           {atividades.map((a) => (
             <li key={a.id}>
