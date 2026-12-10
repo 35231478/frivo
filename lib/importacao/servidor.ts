@@ -19,6 +19,9 @@ import { ultimosCustos } from "@/lib/estoque/custo";
 import { arred } from "@/lib/estoque/regras";
 import { PAPEL_LOGIN_DO_APP, avisoOutrosColaboradores, loginDoAppDoColaborador, outrosColaboradoresComEmail, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
 import { emailDeLoginEmUso, emailDePortalEmUso, MSG_EMAIL_LOGIN_EM_USO, MSG_EMAIL_PORTAL_EM_USO, normalizarEmailLogin } from "@/lib/acesso/email-unico";
+import { ErroLinha } from "@/lib/importacao/erro-linha";
+import { ErroConta } from "@/lib/financeiro/parcelas-server";
+import { carregarContextoReceitas, gravarReceita } from "@/lib/importacao/receitas-server";
 
 export { PERMISSOES_IMPORTACAO };
 export { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
@@ -204,6 +207,10 @@ export async function carregarContexto(
       }
       break;
     }
+    case "receitas": {
+      await carregarContextoReceitas(empresaId, existentes, refs, mapas);
+      break;
+    }
     case "veiculos": {
       const [vs, ts] = await Promise.all([
         prisma.veiculo.findMany({ where: { empresaId }, select: { id: true, placa: true } }),
@@ -269,7 +276,9 @@ export async function carregarExportacao(entidade: EntidadeImportacao, empresaId
       select: { id: true, nome: true, cpf: true, telefone: true, email: true, tipo: true, tipoEquipe: true, cargoId: true, crea: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, observacoes: true },
     });
     case "contratos":
-    case "pmocs": return [];
+    case "pmocs":
+    // Receitas: a planilha só lança (a lista de Contas a receber tem o Exportar dela)
+    case "receitas": return [];
     case "veiculos": return prisma.veiculo.findMany({
       where: onde(), orderBy: pg ? porId : [{ placa: "asc" }, { id: "asc" }], take,
       select: { id: true, placa: true, modelo: true, marca: true, ano: true, anoModelo: true, tipo: true, combustivel: true, cor: true, chassi: true, renavam: true, quilometragemAtual: true, observacoes: true, responsavel: { select: { cpf: true } } },
@@ -284,7 +293,7 @@ type Delegate = {
 };
 const MODELO: Record<EntidadeImportacao, string> = {
   clientes: "cliente", unidades: "unidade", contatos: "contatoCliente", equipamentos: "equipamento", fornecedores: "fornecedor", servicos: "servico", produtos: "produto",
-  estoque: "produto", colaboradores: "tecnico", veiculos: "veiculo", contratos: "contrato", pmocs: "pmoc",
+  estoque: "produto", colaboradores: "tecnico", veiculos: "veiculo", contratos: "contrato", pmocs: "pmoc", receitas: "contaReceber",
 };
 const tabela = (e: EntidadeImportacao) => (prisma as unknown as Record<string, Delegate>)[MODELO[e]];
 const semIndefinidos = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -374,7 +383,7 @@ async function atualizar(
 }
 
 /** Erro de UMA linha, com a mensagem que a pessoa vê (o resto do lote segue). */
-export class ErroLinha extends Error {}
+export { ErroLinha };
 
 /**
  * O que a gravação de UMA linha fez: o registro dela (criado ou atualizado) e o que criou por conta própria
@@ -383,7 +392,7 @@ export class ErroLinha extends Error {}
 type Feito = { r: "criado" | "atualizado" | "igual"; id?: string; extras?: { entidade: string; id: string }[] };
 
 /** O que a gravação fez além de criar/atualizar a linha (vira uma frase no resultado). */
-interface Efeitos { unidadesPrincipais: number; principaisTrocados: number; saldosIguais: number; contratosSuspensos: number }
+interface Efeitos { unidadesPrincipais: number; principaisTrocados: number; saldosIguais: number; contratosSuspensos: number; receitasRecebidas: number }
 
 /** Endereço do cliente → a unidade "Principal" (mesmos campos da unidade). */
 function unidadePrincipalDe(c: Record<string, unknown>, empresaId: string, clienteId: string) {
@@ -660,7 +669,7 @@ export async function resolverCargos(linhas: LinhaAnalisada[], empresaId: string
 }
 
 /** Uma linha: cria (com os padrões do cadastro) ou atualiza só o que veio preenchido. */
-async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empresaId: string, ef: Efeitos, tipos: Map<string, TipoResolvido> = new Map(), usuarioId: string | null = null): Promise<Feito> {
+async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empresaId: string, ef: Efeitos, tipos: Map<string, TipoResolvido> = new Map(), usuarioId: string | null = null, arquivo?: string): Promise<Feito> {
   const dados = semIndefinidos(l.dados ?? {});
   // Nunca deixa a planilha escolher empresa, id ou situação
   delete dados.empresaId; delete dados.id; delete dados.ativo;
@@ -671,6 +680,13 @@ async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empr
   if (entidade === "colaboradores") return gravarColaborador(l, dados, empresaId);
   if (entidade === "veiculos") return gravarVeiculo(l, dados, empresaId);
   // Contratos e PMOC só cadastram: uma linha que "casou" com um existente nunca chega aqui (é erro na prévia)
+  // Receitas: só lançam, pelo caminho da Nova receita (lib/importacao/receitas-server)
+  if (entidade === "receitas") {
+    if (l.status !== "criar") throw new ErroLinha("A planilha só lança receitas novas.");
+    const r = await gravarReceita(l, dados, empresaId, usuarioId, arquivo);
+    if (r.recebida) ef.receitasRecebidas++;
+    return { r: "criado", id: r.id };
+  }
   if (entidade === "contratos" || entidade === "pmocs") {
     if (l.status !== "criar") throw new ErroLinha(`A planilha só cadastra ${entidade === "contratos" ? "contratos" : "planos PMOC"} novos.`);
     return entidade === "contratos" ? gravarContrato(dados, empresaId, usuarioId, ef) : gravarPmoc(dados, empresaId, usuarioId);
@@ -710,7 +726,7 @@ export interface ResultadoImportacao {
 export const ENTIDADE_DO_ITEM: Record<EntidadeImportacao, string> = {
   clientes: "clientes", unidades: "unidades", contatos: "contatos", equipamentos: "equipamentos", fornecedores: "fornecedores",
   servicos: "servicos", produtos: "produtos", estoque: "produtos", colaboradores: "colaboradores", veiculos: "veiculos",
-  contratos: "contratos", pmocs: "pmocs",
+  contratos: "contratos", pmocs: "pmocs", receitas: "receitas",
 };
 
 type ItemLote = { entidade: string; registroId: string; acao: "CRIADO" | "ATUALIZADO"; linha: number | null };
@@ -748,7 +764,7 @@ export async function gravarImportacao(
   o: { usuarioId?: string | null; arquivo?: string } = {},
 ): Promise<ResultadoImportacao> {
   const res: ResultadoImportacao = { criados: 0, atualizados: 0, observacoes: [], avisos: [], erros: analise.linhas.filter((l) => l.status === "erro") };
-  const ef: Efeitos = { unidadesPrincipais: 0, principaisTrocados: 0, saldosIguais: 0, contratosSuspensos: 0 };
+  const ef: Efeitos = { unidadesPrincipais: 0, principaisTrocados: 0, saldosIguais: 0, contratosSuspensos: 0, receitasRecebidas: 0 };
   const gravar = analise.linhas.filter((l) => l.status !== "erro");
   await reservarCodigos(entidade, gravar, empresaId);
   const itens: ItemLote[] = [];
@@ -761,10 +777,11 @@ export async function gravarImportacao(
   for (let i = 0; i < gravar.length; i += TAMANHO_LOTE) {
     const lote = gravar.slice(i, i + TAMANHO_LOTE);
     // Unidades e contatos: uma linha por vez (o "principal" de um cliente não pode correr em paralelo); contratos
-    // também (o número automático e o número digitado não podem disputar o mesmo valor)
-    const feitos = entidade === "unidades" || entidade === "contatos" || entidade === "contratos" || entidade === "pmocs"
-      ? await (async () => { const r: PromiseSettledResult<Feito>[] = []; for (const l of lote) r.push(...await Promise.allSettled([gravarLinha(entidade, l, empresaId, ef, tipos, o.usuarioId ?? null)])); return r; })()
-      : await Promise.allSettled(lote.map((l) => gravarLinha(entidade, l, empresaId, ef, tipos, o.usuarioId ?? null)));
+    // também (o número automático e o número digitado não podem disputar o mesmo valor); receitas também (cada uma
+    // espera a numeração CR- da empresa: em paralelo, só ocupariam conexões esperando a mesma trava)
+    const feitos = entidade === "unidades" || entidade === "contatos" || entidade === "contratos" || entidade === "pmocs" || entidade === "receitas"
+      ? await (async () => { const r: PromiseSettledResult<Feito>[] = []; for (const l of lote) r.push(...await Promise.allSettled([gravarLinha(entidade, l, empresaId, ef, tipos, o.usuarioId ?? null, o.arquivo)])); return r; })()
+      : await Promise.allSettled(lote.map((l) => gravarLinha(entidade, l, empresaId, ef, tipos, o.usuarioId ?? null, o.arquivo)));
     feitos.forEach((f, k) => {
       if (f.status === "fulfilled") {
         const l = lote[k];
@@ -776,7 +793,7 @@ export async function gravarImportacao(
         return;
       }
       const e = f.reason as { code?: string; message?: string };
-      const motivo = e instanceof ErroRefEmpresa || e instanceof ErroLinha || e instanceof ErroEstoque ? e.message
+      const motivo = e instanceof ErroRefEmpresa || e instanceof ErroLinha || e instanceof ErroEstoque || e instanceof ErroConta ? e.message
         : e?.code === "P2002" && String((e as { meta?: { target?: unknown } }).meta?.target ?? "").includes("codigo")
           ? "Este código já é de outro cadastro (ou foi usado enquanto você importava). Gere a prévia de novo."
         : e?.code === "P2002" ? `Já existe um registro com ${entidade === "veiculos" ? "esta placa" : entidade === "colaboradores" ? "este CPF" : entidade === "contratos" ? "este número de contrato" : "este documento"} (cadastrado enquanto você importava). Gere a prévia de novo.`
@@ -789,6 +806,8 @@ export async function gravarImportacao(
   res.avisos.sort((a, b) => a.linha - b.linha);
   if (ef.contratosSuspensos)
     res.observacoes.push(`${ef.contratosSuspensos === 1 ? "1 contrato ativo entrou SUSPENSO" : `${ef.contratosSuspensos} contratos ativos entraram SUSPENSOS`}: faturamento automático, NFS-e, boleto, recorrência de OS, renovação automática e reajuste estão desligados. Revise cada um e ative pela tela do contrato — só então a cobrança começa.`);
+  if (ef.receitasRecebidas)
+    res.observacoes.push(`${ef.receitasRecebidas === 1 ? "1 receita entrou recebida" : `${ef.receitasRecebidas} receitas entraram recebidas`}, com o recebimento na data da planilha (sem e-mail de confirmação ao cliente).`);
   if (ef.unidadesPrincipais)
     res.observacoes.push(`${ef.unidadesPrincipais} ${ef.unidadesPrincipais === 1 ? "cliente ganhou" : "clientes ganharam"} a unidade “Principal” com o endereço do cadastro.`);
   if (cargosCriados.length)

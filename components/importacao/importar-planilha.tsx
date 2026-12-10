@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, FileUp, Link2, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -59,7 +59,7 @@ export function ImportarPlanilha({ entidade, onConcluido, className, rotulo, var
           <div className="space-y-4">
             {familia.length > 1 && <EscolherPlanilha familia={familia} atual={atual} onEscolher={setAtual} />}
             {/* key: trocar de planilha recomeça o assistente do zero */}
-            <Assistente key={atual} entidade={atual} onConcluido={concluido} />
+            <AssistenteImportacao key={atual} entidade={atual} onConcluido={concluido} />
           </div>
         )}
       </Drawer>
@@ -98,7 +98,12 @@ async function baixarErros(entidade: EntidadeImportacao, erros: LinhaErro[], tip
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function Assistente({ entidade, onConcluido }: { entidade: EntidadeImportacao; onConcluido?: () => void }) {
+/**
+ * O assistente (modelo → envio → prévia → resultado). Na gaveta do "Importar planilha" e, sozinho, na tela de
+ * importação de uma lista (Contas a receber › Importar ▾ › Por planilha manualmente). `depois`: o que aparece junto
+ * do resultado (ex.: o link de volta para a lista).
+ */
+export function AssistenteImportacao({ entidade, onConcluido, depois }: { entidade: EntidadeImportacao; onConcluido?: () => void; depois?: ReactNode }) {
   const { pode, role } = usePermissoes();
   // O modelo DESTA pessoa: coluna restrita (custo) some para quem não tem a permissão
   const def = defPara(entidade, (m, a) => pode(m, a), role);
@@ -340,6 +345,7 @@ function Assistente({ entidade, onConcluido }: { entidade: EntidadeImportacao; o
               </Button>
             )}
             <Button type="button" variant="secondary" onClick={recomecar} data-acao="recomecar">Importar outra planilha</Button>
+            {depois}
           </div>
         </section>
       )}

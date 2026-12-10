@@ -9,6 +9,7 @@ import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
 import { ErroConta, parcelarConta, planoSchema } from "@/lib/financeiro/parcelas-server";
 import { ErroRateio, conferirRateio, gravarRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
 import { criarRepeticao, motivoRepeticao, regraDaEntrada, repeticaoSchema } from "@/lib/financeiro/recorrencia-receber-server";
+import { criarReceita, dadosDaReceita, DETALHE_LANCAMENTO_MANUAL, type EntradaReceita } from "@/lib/financeiro/nova-receita-server";
 
 const schema = z.object({
   clienteId: z.string().min(1, "Cliente é obrigatório"),
@@ -95,39 +96,37 @@ export async function POST(req: NextRequest) {
   }
 
   const parcelado = (d.parcelas?.length ?? 0) > 1;
-  const numero = await proximoNumeroContaReceber(empresaId);
-  const dados = {
-      empresaId,
-      clienteId: d.clienteId,
-      numero,
-      descricao: d.descricao,
-      categoriaId: categoria.categoriaId ?? null,
-      categoria: categoria.nome ?? null,
-      valor: d.valor,
-      status: "A_RECEBER" as const,
-      // Parcelada: o vencimento do lançamento é o da 1ª parcela
-      dataVencimento: parcelado ? new Date(d.parcelas![0].vencimento) : d.dataVencimento ? new Date(d.dataVencimento) : null,
-      formaPagamento: d.formaPagamento || null,
-      banco: contaBancaria.banco ?? (d.banco || null),
-      centroCustoId: centro.centroCustoId ?? null,
-      contaBancariaId: contaBancaria.contaBancariaId ?? null,
-      clienteCnpj: cliente.cpfCnpj,
-      observacao: d.observacao || null,
-      dataCompetencia: d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
-      codigoReferencia: d.codigoReferencia || null,
-      nsu: d.nsu || null,
+  const entrada: EntradaReceita = {
+    clienteId: d.clienteId,
+    clienteCnpj: cliente.cpfCnpj,
+    descricao: d.descricao,
+    categoriaId: categoria.categoriaId ?? null,
+    categoria: categoria.nome ?? null,
+    valor: d.valor,
+    // Parcelada: o vencimento do lançamento é o da 1ª parcela
+    dataVencimento: parcelado ? new Date(d.parcelas![0].vencimento) : d.dataVencimento ? new Date(d.dataVencimento) : null,
+    formaPagamento: d.formaPagamento || null,
+    banco: contaBancaria.banco ?? (d.banco || null),
+    centroCustoId: centro.centroCustoId ?? null,
+    contaBancariaId: contaBancaria.contaBancariaId ?? null,
+    observacao: d.observacao || null,
+    dataCompetencia: d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
+    codigoReferencia: d.codigoReferencia || null,
+    nsu: d.nsu || null,
   };
   if (!parcelado && !rateio) {
-    const conta = await prisma.contaReceber.create({ data: dados });
-    await registrarEventoCR({ empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: "Lançamento manual", usuarioId: guard.session.user.id });
+    // À vista, sem rateio: o caminho único da Nova receita (o mesmo da importação por planilha)
+    const conta = await prisma.$transaction((tx) => criarReceita(tx, { empresaId, usuarioId: guard.session.user.id, entrada }));
     return NextResponse.json(conta, { status: 201 });
   }
+  const numero = await proximoNumeroContaReceber(empresaId);
+  const dados = dadosDaReceita(empresaId, numero, entrada);
   if (!parcelado) {
     // Com rateio: a conta e as linhas na MESMA transação
     const conta = await prisma.$transaction(async (tx) => {
       const c = await tx.contaReceber.create({ data: dados });
       await gravarRateio(tx, { empresaId, contaId: c.id, linhas: rateio!.linhas });
-      await registrarEventoCR({ empresaId, contaReceberId: c.id, tipo: "CRIADA", detalhe: "Lançamento manual", usuarioId: guard.session.user.id }, tx);
+      await registrarEventoCR({ empresaId, contaReceberId: c.id, tipo: "CRIADA", detalhe: DETALHE_LANCAMENTO_MANUAL, usuarioId: guard.session.user.id }, tx);
       return c;
     });
     return NextResponse.json(conta, { status: 201 });
@@ -138,7 +137,7 @@ export async function POST(req: NextRequest) {
     const r = await prisma.$transaction(async (tx) => {
       const conta = await tx.contaReceber.create({ data: dados });
       if (rateio) await gravarRateio(tx, { empresaId, contaId: conta.id, linhas: rateio.linhas });
-      await registrarEventoCR({ empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: "Lançamento manual", usuarioId: guard.session.user.id }, tx);
+      await registrarEventoCR({ empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: DETALHE_LANCAMENTO_MANUAL, usuarioId: guard.session.user.id }, tx);
       const parcelas = await parcelarConta(tx, { empresaId, contaId: conta.id, parcelas: d.parcelas!, usuarioId: guard.session.user.id });
       return { ...conta, parcelas: parcelas.map((x) => ({ id: x.id, numero: x.numero })) };
     }, { timeout: 20_000 });
