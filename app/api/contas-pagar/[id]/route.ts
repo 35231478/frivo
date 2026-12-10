@@ -10,6 +10,15 @@ import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 import { editarOcorrenciaComEscopo, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
 import { lerMotivoCancelamento } from "@/lib/financeiro/motivo-cancelamento";
+import { distribuirRateio, motivoRateioInvalido, principalDoRateio, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import { ErroRateio, rateioSchema } from "@/lib/financeiro/rateio-receber-server";
+import { conferirRateioDespesa, gravarRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
+
+/**
+ * O corpo da edição + o rateio (P3): uma lista troca as linhas; null tira o rateio (a categoria e o centro de custo
+ * do corpo voltam a valer). Sem rateio no corpo, o rateio que a conta tem vai para o valor novo, na proporção.
+ */
+const schemaEdicao = contaPagarUpdateSchema.extend({ rateio: rateioSchema.optional().nullable() });
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -38,7 +47,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const travada = motivoNaoEditarContaPagar(existente);
   if (travada) return NextResponse.json({ erro: travada }, { status: 409 });
 
-  const parsed = contaPagarUpdateSchema.safeParse(await req.json());
+  const parsed = schemaEdicao.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
   const d = parsed.data;
 
@@ -61,6 +70,41 @@ export async function PUT(req: NextRequest, { params }: Params) {
       contaBancariaParaGravar(d.contaBancariaId, empresaId, existente.contaBancariaId),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  // Rateio (P3), conferido antes de gravar qualquer coisa
+  const rateioAtual = await lerRateioPagar(prisma, id);
+  const valorFinal = d.valorTotal !== undefined ? Number(d.valorTotal) : Number(existente.valorTotal);
+  /** As linhas que a conta passa a ter; null = o rateio não muda */
+  let linhasNovas: LinhaRateio[] | null = null;
+  if (d.rateio) {
+    try {
+      const r = await conferirRateioDespesa(empresaId, valorFinal, d.rateio, {
+        categorias: [...rateioAtual.map((l) => l.categoriaId), ...(existente.categoriaId ? [existente.categoriaId] : [])],
+        centros: [...rateioAtual.flatMap((l) => l.centros.map((c) => c.centroCustoId)), ...(existente.centroCustoId ? [existente.centroCustoId] : [])],
+      });
+      linhasNovas = r.linhas;
+      categoria = { categoriaId: r.categoriaId, nome: r.categoria };
+      centro = { centroCustoId: r.centroCustoId };
+    } catch (e) {
+      if (e instanceof ErroRateio) return erroNoCampo("rateio", e.message);
+      throw e;
+    }
+  } else if (d.rateio === null) {
+    if (rateioAtual.length) linhasNovas = [];
+  } else if (temRateio(rateioAtual)) {
+    const trocaCategoria = categoria.categoriaId !== undefined && categoria.categoriaId !== existente.categoriaId;
+    const trocaCentro = centro.centroCustoId !== undefined && centro.centroCustoId !== existente.centroCustoId;
+    if (trocaCategoria || trocaCentro) return erroNoCampo("rateio", "Conta com rateio: mude a categoria e o centro de custo nas linhas do rateio (ou desligue o rateio).", 409);
+    if (valorFinal !== Number(existente.valorTotal)) {
+      const novas = distribuirRateio(rateioAtual, valorFinal);
+      const motivo = motivoRateioInvalido(valorFinal, novas);
+      if (motivo) return erroNoCampo("valorTotal", `O valor novo não dá para dividir no rateio: ${motivo}`);
+      const p = principalDoRateio(novas);
+      linhasNovas = novas;
+      categoria = { categoriaId: p.categoriaId };
+      centro = { centroCustoId: p.centroCustoId };
+    }
+  }
+
   // Projetos O-3: a obra da conta (o custo real da obra)
   let obra: { projetoId?: string | null } = {};
   try { obra = await obraParaGravar(d.projetoId, empresaId, existente); }
@@ -84,27 +128,31 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
   const valorEVencimentoAqui = !alcance;
 
-  await prisma.contaPagar.update({
-    where: { id },
-    data: {
-      ...(fornecedor.fornecedorId && { fornecedorId: fornecedor.fornecedorId, fornecedor: fornecedor.nome, fornecedorCnpj: fornecedor.documento ?? null }),
-      descricao: d.descricao,
-      ...(valorEVencimentoAqui && {
-        valorTotal: d.valorTotal,
-        saldoRestante: d.valorTotal !== undefined ? Math.max(0, d.valorTotal - Number(existente.valorPago)) : undefined,
-        dataVencimento: d.dataVencimento === undefined ? undefined : d.dataVencimento ? new Date(d.dataVencimento) : null,
-      }),
-      formaPagamento: d.formaPagamento === undefined ? undefined : d.formaPagamento || null,
-      banco: d.banco === undefined ? undefined : d.banco || null,
-      contaBancariaId: contaPagamento.contaBancariaId,
-      observacao: d.observacao === undefined ? undefined : d.observacao || null,
-      categoriaId: categoria.categoriaId,
-      centroCustoId: centro.centroCustoId,
-      projetoId: obra.projetoId,
-      dataCompetencia: d.dataCompetencia === undefined ? undefined : d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
-      codigoReferencia: d.codigoReferencia === undefined ? undefined : d.codigoReferencia || null,
-      ...boleto.dados,
-    },
+  // A conta e as linhas do rateio na MESMA transação
+  await prisma.$transaction(async (tx) => {
+    await tx.contaPagar.update({
+      where: { id },
+      data: {
+        ...(fornecedor.fornecedorId && { fornecedorId: fornecedor.fornecedorId, fornecedor: fornecedor.nome, fornecedorCnpj: fornecedor.documento ?? null }),
+        descricao: d.descricao,
+        ...(valorEVencimentoAqui && {
+          valorTotal: d.valorTotal,
+          saldoRestante: d.valorTotal !== undefined ? Math.max(0, d.valorTotal - Number(existente.valorPago)) : undefined,
+          dataVencimento: d.dataVencimento === undefined ? undefined : d.dataVencimento ? new Date(d.dataVencimento) : null,
+        }),
+        formaPagamento: d.formaPagamento === undefined ? undefined : d.formaPagamento || null,
+        banco: d.banco === undefined ? undefined : d.banco || null,
+        contaBancariaId: contaPagamento.contaBancariaId,
+        observacao: d.observacao === undefined ? undefined : d.observacao || null,
+        categoriaId: categoria.categoriaId,
+        centroCustoId: centro.centroCustoId,
+        projetoId: obra.projetoId,
+        dataCompetencia: d.dataCompetencia === undefined ? undefined : d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
+        codigoReferencia: d.codigoReferencia === undefined ? undefined : d.codigoReferencia || null,
+        ...boleto.dados,
+      },
+    });
+    if (linhasNovas) await gravarRateioPagar(tx, { empresaId, contaId: id, linhas: linhasNovas });
   });
   if (obra.projetoId !== undefined) await registrarContaNaObra(empresaId, { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" }, existente.projetoId, obra.projetoId, { numero: existente.numero, descricao: d.descricao ?? existente.descricao, valorTotal: d.valorTotal ?? existente.valorTotal });
   const conta = await recalcularContaPagar(id);

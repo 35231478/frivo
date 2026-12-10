@@ -23,6 +23,7 @@ import {
   destinoDoColaborador, mudancasDosDados, paraGravar, resumoDestino, type DadosDoColaborador, type DadosPagamento, type DestinoPagamento,
 } from "@/lib/reembolso/pagamento";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -168,6 +169,8 @@ async function refazerConta(tx: Prisma.TransactionClient, empresaId: string, con
     where: { id: contaId },
     data: { valorTotal: total, saldoRestante: total, descricao, categoriaId, observacao: `Despesas reembolsadas:\n${linhas.join("\n")}`.slice(0, 4000) },
   });
+  // Rateio (P3): a conta que alguém rateou acompanha o valor novo, na proporção (e a categoria segue a maior linha)
+  await acompanharValorNoRateioPagar(tx, { empresaId, contaId, novoTotal: total });
 }
 
 /** A conta aberta do grupo do colaborador naquele dia (não paga, nem em parte) */

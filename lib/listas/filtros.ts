@@ -476,8 +476,12 @@ export function whereContasPagar(empresaId: string, sp: SP) {
     { codigoReferencia: { contains: sp.fornecedor, mode: "insensitive" } },
   ];
   if (sp.fornecedorId) where.fornecedorId = sp.fornecedorId;
-  if (sp.categoria) where.categoriaId = sp.categoria;
-  if (sp.centro) where.centroCustoId = sp.centro;
+  // Rateio (P3): a conta aparece por QUALQUER linha do rateio, não só pela categoria (e pelo centro) da maior linha,
+  // que é o que a conta guarda nos campos de sempre
+  const porRateio: any[] = [];
+  if (sp.categoria) porRateio.push({ OR: [{ categoriaId: sp.categoria }, { rateios: { some: { categoriaId: sp.categoria } } }] });
+  if (sp.centro) porRateio.push({ OR: [{ centroCustoId: sp.centro }, { rateios: { some: { centros: { some: { centroCustoId: sp.centro } } } } }] });
+  if (porRateio.length) where.AND = [...(where.AND ?? []), ...porRateio];
   if (sp.origem === "PEDIDO") where.pedidoCompraId = { not: null };
   else if (sp.origem === "NF") where.notaCompraId = { not: null };
   // Despesa recorrente: a conta nasceu de uma regra (prisma/sql/..._contas_pagar_recorrentes.sql)

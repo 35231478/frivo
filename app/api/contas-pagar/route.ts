@@ -10,6 +10,15 @@ import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, fo
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 import { ehParcelado, motivoNaoParcelarDespesa, parcelasDaDespesa } from "@/lib/financeiro/nova-despesa";
+import { principalDoRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import { ErroRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
+import { conferirRateioDespesa, gravarRateioPagar, rateioDasParcelas } from "@/lib/financeiro/rateio-pagar-server";
+
+/**
+ * O corpo + o rateio (P3): a conta dividida entre categorias (e cada linha entre centros). Com ele, a categoria e o
+ * centro da conta são os da maior linha; categoriaId e centroCustoId do corpo não valem.
+ */
+const schema = contaPagarSchema.extend({ rateio: rateioSchema.optional().nullable() });
 
 export async function GET() {
   const guard = await exigirPermissao("financeiro", "visualizar");
@@ -35,7 +44,7 @@ export async function POST(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user.empresaId;
 
-  const parsed = contaPagarSchema.safeParse(await req.json());
+  const parsed = schema.safeParse(await req.json());
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
 
@@ -56,12 +65,26 @@ export async function POST(req: NextRequest) {
   // Conta de pagamento: sem o campo no corpo, a conta padrão da empresa; "" ou null = nenhuma.
   // Lida antes do Promise.all: um await no meio dele deixaria a recusa do fornecedor sem quem a trate.
   const contaPedida = d.contaBancariaId === undefined ? await contaPadraoDaEmpresa(empresaId) : d.contaBancariaId;
+  let rateio: RateioConferido | null = null;
+  /** O rateio de cada conta que nasce (uma só, ou uma por parcela) */
+  let rateios: LinhaRateio[][] = [];
   try {
+    if (d.rateio) {
+      rateio = await conferirRateioDespesa(empresaId, d.valorTotal, d.rateio);
+      const r = parcelado ? rateioDasParcelas(rateio.linhas, d.parcelas!.map((p) => p.valor)) : { porParcela: [rateio.linhas] };
+      if ("erro" in r) return erroNoCampo("rateio", r.erro);
+      rateios = r.porParcela;
+    }
     [categoria, fornecedor, centro, contaPagamento] = await Promise.all([
-      categoriaParaGravar(d.categoriaId, empresaId, null, "DESPESA"), fornecedorParaGravar(d.fornecedorId, empresaId), centroCustoParaGravar(d.centroCustoId, empresaId),
+      rateio ? { categoriaId: rateio.categoriaId, nome: rateio.categoria } : categoriaParaGravar(d.categoriaId, empresaId, null, "DESPESA"),
+      fornecedorParaGravar(d.fornecedorId, empresaId),
+      rateio ? { centroCustoId: rateio.centroCustoId } : centroCustoParaGravar(d.centroCustoId, empresaId),
       contaBancariaParaGravar(contaPedida, empresaId),
     ]);
-  } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  } catch (e) {
+    if (e instanceof ErroRateio) return erroNoCampo("rateio", e.message);
+    const r = respostaRefEmpresa(e); if (r) return r; throw e;
+  }
   // Projetos O-3: a obra da conta (o custo real da obra)
   let obra: { projetoId?: string | null } = {};
   try { obra = await obraParaGravar(d.projetoId, empresaId); }
@@ -95,7 +118,12 @@ export async function POST(req: NextRequest) {
   };
   const quem = { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" };
   if (!parcelado) {
-    const conta = await prisma.contaPagar.create({ data: { ...dados, ...boleto.dados } });
+    // Com rateio: a conta e as linhas na MESMA transação
+    const conta = await prisma.$transaction(async (tx) => {
+      const c = await tx.contaPagar.create({ data: { ...dados, ...boleto.dados } });
+      if (rateios[0]) await gravarRateioPagar(tx, { empresaId, contaId: c.id, linhas: rateios[0] });
+      return c;
+    });
     if (conta.projetoId) await registrarContaNaObra(empresaId, quem, null, conta.projetoId, conta);
     return NextResponse.json(conta, { status: 201 });
   }
@@ -103,11 +131,18 @@ export async function POST(req: NextRequest) {
   // para a 1ª (lib/financeiro/nova-despesa.ts)
   const contas = await prisma.$transaction(async (tx) => {
     const criadas: Awaited<ReturnType<typeof tx.contaPagar.create>>[] = [];
-    for (const p of parcelasDaDespesa(numero, d.parcelas!)) {
+    for (const [i, p] of parcelasDaDespesa(numero, d.parcelas!).entries()) {
       const lancamentoId: string | undefined = criadas[0]?.id;
+      // Com rateio, cada parcela leva o dela (na proporção do valor) e a categoria e o centro da maior linha dela
+      const linhas = rateios[i];
+      const principal = linhas ? principalDoRateio(linhas) : null;
       const c = await tx.contaPagar.create({
-        data: { ...dados, ...p, valorPago: 0, saldoRestante: p.valorTotal, ...(lancamentoId && { lancamentoId }) },
+        data: {
+          ...dados, ...p, valorPago: 0, saldoRestante: p.valorTotal, ...(lancamentoId && { lancamentoId }),
+          ...(principal && { categoriaId: principal.categoriaId, centroCustoId: principal.centroCustoId }),
+        },
       });
+      if (linhas) await gravarRateioPagar(tx, { empresaId, contaId: c.id, linhas });
       // A 1ª parcela é o lançamento: aponta para ela mesma
       criadas.push(lancamentoId ? c : await tx.contaPagar.update({ where: { id: c.id }, data: { lancamentoId: c.id } }));
     }

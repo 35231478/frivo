@@ -362,7 +362,7 @@ entregou, logo depois dele.
 | P0b | Conta obrigatória ao informar pagamento, na linha e no lote (pergunta 7), com o campo comum dos dois lados | P0 | Não |
 | P1 | Nova despesa no formulário comum: botão ▾, competência, código, parcelado com "N/M", duplicatas da nota com número, colaborador no seletor, boleto, rodapé, Editar. Feito, `p1-nova-despesa.md` (colaborador no seletor e o Editar comum vão com o P4) | Receber PR 1 | Sim |
 | P2 | Categorias de despesa nos seletores e filtros; categorias padrão das origens automáticas. Feito, `p2-categorias.md` (seletores e filtros vieram com o PR 2 do receber; este liga nota de compra, despesa de campo, veículo e comissão) | Receber PR 2 | Comum |
-| P3 | Rateio | Receber PR 3 | Sim |
+| P3 | Rateio. Feito, `p3-rateio.md` (repetir com rateio vai com o P4) | Receber PR 3 | Sim |
 | P4 | Repetição no módulo comum, com o término decidido (pergunta 1) | Receber PR 4 | Sim |
 | P5 | Anexo | Receber PR 5 | Sim |
 | P6 | Lista: botões, Conta, coluna Pagamento, Resumo, Mais filtros, previsão | Receber PR 6 | Sim |

@@ -16,7 +16,8 @@ componente da Nova receita, com as mesmas decisões.
 | `p0-conta-de-pagamento.md` | Fase 2, PR P0: a conta de pagamento na despesa, no pagamento e no lote; o SQL e o preenchimento opcional. E o P0b: a conta obrigatória (pergunta 7) |
 | `p1-nova-despesa.md` | Fase 2, PR P1: a Nova despesa no formulário comum, fornecedor opcional, competência, código, parcelado com "2/3" e as duplicatas da nota com número |
 | `p2-categorias.md` | Fase 2, PR P2: as despesas automáticas (nota de compra, despesa de campo, veículo e comissão) com a categoria padrão |
-| `prints/` | `antes-*`: o Frivo de antes da fase 2, na empresa de demonstração. `rascunho-*`: o rascunho. `p0-*`: antes e depois do P0. `p1-*`: depois do P1. `p2-*`: depois do P2 |
+| `p3-rateio.md` | Fase 2, PR P3: o rateio por categoria e centro de custo na despesa, nas tabelas do contas a pagar |
+| `prints/` | `antes-*`: o Frivo de antes da fase 2, na empresa de demonstração. `rascunho-*`: o rascunho. `p0-*`: antes e depois do P0. `p1-*`: depois do P1. `p2-*`: depois do P2. `p3-*`: depois do P3 |
 
 **Regra dos prints do Conta Azul.** Servem só para olhar. Nunca entram no repositório nem em PR: têm dados
 reais de outra empresa e a tela é de outro produto. Os documentos descrevem com palavras próprias o que o

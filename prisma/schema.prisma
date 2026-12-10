@@ -571,6 +571,8 @@ model Empresa {
   categoriasPadrao        CategoriaPadrao[]
   rateiosReceber          ContaReceberRateio[]
   rateiosReceberCentros   ContaReceberRateioCentro[]
+  rateiosPagar            ContaPagarRateio[]
+  rateiosPagarCentros     ContaPagarRateioCentro[]
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
   contasBancarias         ContaBancaria[]
@@ -5032,6 +5034,8 @@ model CategoriaFinanceira {
   contasPagar        ContaPagar[]
   /// Linhas de rateio das contas a receber (PR 3): em uso, a categoria não é excluída (RESTRICT)
   rateiosReceber     ContaReceberRateio[]
+  /// Linhas de rateio das contas a pagar (P3): em uso, a categoria não é excluída (RESTRICT)
+  rateiosPagar       ContaPagarRateio[]
   recorrenciasPagar  ContaPagarRecorrencia[]
   /// Fornecedores que têm esta categoria como padrão (aprendida na nota de compra)
   fornecedoresPadrao Fornecedor[]
@@ -5101,6 +5105,49 @@ model ContaReceberRateioCentro {
   @@unique([rateioId, centroCustoId])
   @@index([centroCustoId])
   @@map("conta_receber_rateio_centros")
+}
+
+/// Rateio da conta a pagar (Contas a pagar, P3): o mesmo do receber (ContaReceberRateio), do lado da despesa. A soma
+/// das linhas é o valor da conta e a categoria não repete; a conta guarda em categoriaId e centroCustoId os da maior linha.
+model ContaPagarRateio {
+  id           String  @id @default(cuid())
+  empresaId    String  @map("empresa_id")
+  contaPagarId String  @map("conta_pagar_id")
+  categoriaId  String  @map("categoria_id")
+  valor        Decimal @db.Decimal(12, 2)
+  /// % do valor da conta (64,8649)
+  percentual   Decimal @db.Decimal(7, 4)
+  /// A ordem da tela: os centavos que sobram ao dividir vão para a primeira
+  ordem        Int     @default(0)
+
+  empresa    Empresa                  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contaPagar ContaPagar               @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+  categoria  CategoriaFinanceira      @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
+  centros    ContaPagarRateioCentro[]
+
+  @@unique([contaPagarId, categoriaId])
+  @@index([categoriaId])
+  @@map("conta_pagar_rateios")
+}
+
+/// Rateio de centro de custo dentro de uma linha do rateio da conta a pagar (P3): o valor da linha dividido entre
+/// centros. A soma é o valor da linha e o centro não repete.
+model ContaPagarRateioCentro {
+  id            String  @id @default(cuid())
+  empresaId     String  @map("empresa_id")
+  rateioId      String  @map("rateio_id")
+  centroCustoId String  @map("centro_custo_id")
+  valor         Decimal @db.Decimal(12, 2)
+  /// % do valor da linha
+  percentual    Decimal @db.Decimal(7, 4)
+
+  empresa     Empresa          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  rateio      ContaPagarRateio @relation(fields: [rateioId], references: [id], onDelete: Cascade)
+  centroCusto CentroCusto      @relation(fields: [centroCustoId], references: [id], onDelete: Restrict)
+
+  @@unique([rateioId, centroCustoId])
+  @@index([centroCustoId])
+  @@map("conta_pagar_rateio_centros")
 }
 
 /// Centro de custo (E2.1): onde a despesa pesa (ex.: Obra Shopping Norte, Frota, Administrativo).
@@ -5286,6 +5333,8 @@ model CentroCusto {
   contasReceber      ContaReceber[]
   /// Centros dentro das linhas de rateio das contas a receber (PR 3)
   rateiosReceber     ContaReceberRateioCentro[]
+  /// Centros dentro das linhas de rateio das contas a pagar (P3)
+  rateiosPagar       ContaPagarRateioCentro[]
   fornecedoresPadrao Fornecedor[]
   notasCompra        NotaCompra[]
 
@@ -5412,6 +5461,8 @@ model ContaPagar {
   /// O lançamento parcelado (a 1ª parcela) e as parcelas dele
   lancamento          ContaPagar?                 @relation("ParcelasDaDespesa", fields: [lancamentoId], references: [id], onDelete: Restrict)
   parcelas            ContaPagar[]                @relation("ParcelasDaDespesa")
+  /// Rateio (P3): as categorias da conta, cada uma com o valor e os centros de custo dela
+  rateios             ContaPagarRateio[]
   pagamentos          PagamentoContaPagar[]
   /// Reembolso de despesa de campo que gerou esta conta
   despesaCampo        DespesaCampo?

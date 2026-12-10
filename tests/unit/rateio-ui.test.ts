@@ -7,7 +7,7 @@
  *  - não fecha: Salvar marca o campo "rateio" e não envia; remover a penúltima linha desliga a chave;
  *  - mudar o valor da conta leva o rateio junto, na proporção;
  *  - "Rateio de centro de custo" divide a linha entre centros;
- *  - despesa: a chave não aparece (o contas a pagar liga quando tiver as tabelas);
+ *  - despesa: a chave aparece também (o contas a pagar ligou no P3);
  *  - Editar: a conta com rateio abre com as linhas; o valor novo sem mexer nas linhas não manda o rateio (o servidor
  *    redistribui); desligar manda null e a categoria escolhida;
  *  - a etiqueta da lista: "2 categorias".
@@ -218,9 +218,9 @@ describe("Nova receita: Habilitar rateio", () => {
     ]);
   });
 
-  it("despesa: a chave não aparece (sem tabelas no contas a pagar ainda)", async () => {
+  it("despesa: a chave aparece também (o contas a pagar ligou no P3)", async () => {
     await novaReceita("despesa");
-    expect($("[data-habilitar-rateio]")).toBeNull();
+    expect($("[data-habilitar-rateio]")).not.toBeNull();
   });
 });
 

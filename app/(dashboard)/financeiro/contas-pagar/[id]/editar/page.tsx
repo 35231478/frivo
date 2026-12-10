@@ -8,6 +8,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { PageHeader } from "@/components/ui/page-header";
 import { ContaPagarForm } from "@/components/financeiro/conta-pagar-form";
 import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 export const metadata: Metadata = { title: "Editar conta a pagar" };
@@ -34,6 +35,8 @@ export default async function EditarContaPagarPage({ params }: { params: Promise
     saldoRestante: Number(conta.saldoRestante),
     dataVencimento: conta.dataVencimento ? conta.dataVencimento.toISOString() : null,
     dataCompetencia: conta.dataCompetencia ? chaveDiaCivil(conta.dataCompetencia) : null,
+    // Rateio (P3): a conta com rateio abre com as linhas
+    rateio: await lerRateioPagar(prisma, conta.id),
   };
 
   return (
