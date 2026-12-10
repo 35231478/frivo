@@ -10,7 +10,7 @@ import { situacaoPagar, LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-statu
 import { ContaPagarAcoes } from "@/components/financeiro/conta-pagar-acoes";
 import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
-import { FaixaResumo, type ItemFaixa } from "@/components/financeiro/faixa-resumo";
+import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";

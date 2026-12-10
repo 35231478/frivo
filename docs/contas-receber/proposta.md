@@ -860,8 +860,8 @@ Os nomes da linha (por exemplo "Informar recebimento") mudam quando vier o print
   item próprio com uma segunda linha de explicação, que deve quebrar: ficam com a largura fixa de antes.
 - **Faixa do resumo**: `FaixaResumo` foi para `components/listagem/faixa-resumo.tsx`, ao lado do `periodo-cards.tsx`
   e do `painel-totais.tsx`, com a mesma API. Não sabe de que lista é: rótulos, cores, dicas e unidade vêm de quem
-  usa. O receber importa do lugar novo; o contas a pagar passa a usá-la no PR dele (P6).
-- **Ainda com o `CardResumo` (cards soltos, com ícone)**, para decidir depois: contas a pagar (até o P6), extrato,
+  usa. O receber e o contas a pagar (o P6 dele, que entrou na master antes deste PR) importam do lugar novo.
+- **Ainda com o `CardResumo` (cards soltos, com ícone)**, para decidir depois: extrato,
   competência, despesas de campo, faturamento de contratos, reajustes de contratos, notas fiscais e orçamentos. O
   `CardResumo` e a `GradeCards` não mudaram.
 - **Fica para depois**: os menus de lote que não usam o `MenuAcoes` (o "Ações em lote ▾" das contas já é numa linha;
@@ -873,8 +873,10 @@ Prints (banco de demonstração, dados fictícios):
 |---|---|---|
 | Antes: "Total dos 3 contas selecionadas" | ![](prints/pecas-antes-totais-1366.png) | <img width="240" src="prints/pecas-antes-totais-390.png"> |
 | Depois: "Total das 3 contas selecionadas" | ![](prints/pecas-depois-totais-1366.png) | <img width="240" src="prints/pecas-depois-totais-390.png"> |
-| Antes: menu com texto quebrado | ![](prints/pecas-antes-menu-1366.png) | <img width="240" src="prints/pecas-antes-menu-390.png"> |
-| Depois: cada item numa linha, à esquerda | ![](prints/pecas-depois-menu-1366.png) | <img width="240" src="prints/pecas-depois-menu-390.png"> |
+
+Sem print do menu: no banco de demonstração nenhum menu tem item que quebrava (os que mudam são o dos envios de
+documentação e os que levam um nome do cadastro, e o banco de demonstração não tem envio nem nome desse tamanho), então
+o antes e o depois saem iguais. O teste da tela confere o item numa linha, à esquerda, e o menu que cresce até a tela.
 
 ## 6. Mapa do banco
 
