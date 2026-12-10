@@ -57,6 +57,27 @@ export function condOrigemPagar(origem: string | undefined, idsVeiculo: string[]
   }
 }
 
+/** O que a conta diz da origem (a busca no banco monta: as relações viram sim/não) */
+export interface OrigemDaContaPagar {
+  recorrenciaId?: string | null; notaCompraId?: string | null; pedidoCompraId?: string | null;
+  deDespesaCampo?: boolean; deVeiculo?: boolean; deComissao?: boolean;
+}
+
+/**
+ * A origem de UMA conta (P8: a coluna Origem da planilha), pelas mesmas regras do filtro (condOrigemPagar). Quando a
+ * conta cai em mais de uma, vale a ordem: nota, pedido, repetição, despesa de campo, veículo, comissão; o "Lançamento
+ * manual" é o que não é nenhuma delas.
+ */
+export function origemPagarDaConta(c: OrigemDaContaPagar): OrigemPagar {
+  if (c.notaCompraId) return "NF";
+  if (c.pedidoCompraId) return "PEDIDO";
+  if (c.recorrenciaId) return "REPETICAO";
+  if (c.deDespesaCampo) return "DESPESA_CAMPO";
+  if (c.deVeiculo) return "VEICULO";
+  if (c.deComissao) return "COMISSAO";
+  return "MANUAL";
+}
+
 /** A origem pede os ids das contas de veículo (sem FK na conta) */
 export const origemPedeVeiculo = (origem: string | undefined) => {
   const o = origemPagarDaUrl(origem);

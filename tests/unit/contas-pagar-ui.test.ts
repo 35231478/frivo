@@ -257,11 +257,14 @@ describe("busca e painel de filtros", () => {
     expect(ultimaUrl()).toBe("/financeiro/contas-pagar?mes=2026-10");
   });
 
-  it("'Lançar a partir de NF' só para quem pode importar", async () => {
+  it("Importar ▾ › 'Nota de compra (XML)' (o 'Lançar a partir de NF' de antes) só para quem pode importar", async () => {
     await montarTela();
-    expect($<HTMLAnchorElement>("[data-lancar-nf]")!.getAttribute("href")).toBe("/estoque/notas?de=contas-pagar");
+    await clicar($("[data-importar]"));
+    const item = $<HTMLAnchorElement>("[data-menu-acoes] [data-item=lancar-nf]")!;
+    expect(txt(item)).toBe("Nota de compra (XML)");
+    expect(item.getAttribute("href")).toBe("/estoque/notas?de=contas-pagar");
     await montarTela({ podeImportarNf: false });
-    expect($("[data-lancar-nf]")).toBeNull();
+    expect($("[data-importar]")).toBeNull();
   });
 });
 
