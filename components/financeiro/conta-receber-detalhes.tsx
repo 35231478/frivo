@@ -31,6 +31,8 @@ export interface DetalheConta {
   formaPagamento: string | null; banco: string | null; observacao: string | null;
   /** Nova receita: competência, código de referência e NSU (contas antigas: null) */
   dataCompetencia?: string | null; codigoReferencia?: string | null; nsu?: string | null;
+  /** PR 6: a data em que o cliente disse que paga */
+  previsaoRecebimento?: string | null;
   canceladaEm: string | null; motivoCancelamento: string | null;
   categoria: string | null; categoriaFinanceira: { nome: string; ativo: boolean } | null;
   centroCusto: { nome: string; ativo: boolean } | null; contaBancaria: { nome: string; ativo: boolean } | null;
@@ -86,13 +88,19 @@ export interface DetalheConta {
 
 const STATUS_BOLETO: Record<string, string> = ROTULO_BOLETO;
 
-/** Gaveta "Ver detalhes": origem com links, itens, recebimento, documentos (boleto, NFS-e) e a linha do tempo. */
-export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta, onAlterada }: {
+/**
+ * "Detalhes da receita" (a gaveta que abre ao clicar na conta): origem com links, itens, recebimento, documentos
+ * (boleto, NFS-e) e a linha do tempo. PR 6: como no Conta Azul, o rodapé tem Voltar e as ações que a lista passa em
+ * `acoes` (Editar e Informar recebimento, os mesmos modais da linha).
+ */
+export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta, onAlterada, acoes }: {
   id: string | null; onFechar: () => void; versao?: number;
   /** Abre outra conta na mesma gaveta (a parcela irmã) */
   onAbrirConta?: (id: string) => void;
   /** A conferência no banco mudou a conta (baixa, situação): a lista por trás se atualiza */
   onAlterada?: () => void;
+  /** Os botões do rodapé, ao lado do Voltar (só quando a conta está na lista: Editar, Informar recebimento) */
+  acoes?: React.ReactNode;
 }) {
   const [d, setD] = useState<DetalheConta | null>(null);
   const [erro, setErro] = useState("");
@@ -122,7 +130,13 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta, o
 
   const sv = d ? statusVisualReceber(d.status, d.dataVencimento) : null;
   return (
-    <Drawer aberto={!!id} onFechar={onFechar} titulo={d ? `Conta a receber ${d.numero}` : "Conta a receber"} largura="w-full sm:max-w-xl">
+    <Drawer aberto={!!id} onFechar={onFechar} titulo="Detalhes da receita" largura="w-full sm:max-w-xl"
+      rodape={d ? (
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <Button variant="secondary" onClick={onFechar} data-detalhes-voltar>Voltar</Button>
+          {acoes}
+        </div>
+      ) : undefined}>
       <div className="space-y-5" data-detalhes-conta={id ?? ""}>
         {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
         {!d && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
@@ -130,12 +144,14 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta, o
           <>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
+                <p className="text-xs text-ink-muted tabular-nums" data-detalhe-numero>{d.numero}</p>
                 <p className="font-semibold text-ink">{d.cliente.nome}</p>
                 {d.cliente.cpfCnpj && <p className="text-xs text-ink-subtle">{formatarCpfCnpj(d.cliente.cpfCnpj)}</p>}
                 <p className="text-sm text-ink-muted mt-1">{d.descricao}</p>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-lg font-bold text-success-700" data-detalhe-valor>{formatarMoeda(d.valor)}</p>
+                {/* Dinheiro na cor do texto (Parte 5): a cor fica no chip da situação */}
+                <p className="text-lg font-bold text-ink tabular-nums" data-detalhe-valor>{formatarMoeda(d.valor)}</p>
                 <span className={cn("inline-flex text-xs font-semibold px-2.5 py-1 rounded-full mt-1", sv.classe)} data-detalhe-status>{sv.label}</span>
               </div>
             </div>
@@ -172,6 +188,7 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta, o
                 <Linha rotulo="Competência" valor={d.dataCompetencia ? formatarData(d.dataCompetencia) : "—"} />
                 {d.recorrenciaNumero ? <Linha rotulo="Repetição" valor={rotuloNoConjunto(d.recorrenciaNumero, d.recorrenciaTotal) ?? "—"} /> : null}
                 <Linha rotulo="Vencimento" valor={d.dataVencimento ? formatarData(d.dataVencimento) : "—"} />
+                <Linha rotulo="Previsão de recebimento" valor={d.previsaoRecebimento ? formatarData(d.previsaoRecebimento) : "—"} />
                 <Linha rotulo="Recebida em" valor={d.dataRecebimento ? formatarData(d.dataRecebimento) : "—"} />
                 <Linha rotulo="Forma de pagamento" valor={d.formaPagamento ? LABELS_FORMA_PAGAMENTO[d.formaPagamento] ?? d.formaPagamento : "—"} />
                 <Linha rotulo="Conta bancária" valor={d.contaBancaria ? `${d.contaBancaria.nome}${d.contaBancaria.ativo ? "" : " (inativa)"}` : d.banco ?? "—"} />

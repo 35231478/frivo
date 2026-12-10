@@ -162,14 +162,16 @@ export interface AlteracaoConta {
   cliente?: string | null; descricao?: string; valor?: number; dataVencimento?: string | null; formaPagamento?: string | null;
   categoria?: string | null; centroCusto?: string | null; contaBancaria?: string | null; observacao?: string | null;
   dataCompetencia?: string | null; codigoReferencia?: string | null; nsu?: string | null;
+  /** PR 6: a data em que o cliente disse que paga */
+  previsaoRecebimento?: string | null;
 }
 
 const ROTULO_CAMPO: Record<keyof AlteracaoConta, string> = {
   cliente: "Cliente", descricao: "Descrição", valor: "Valor", dataVencimento: "Vencimento", formaPagamento: "Forma de pagamento",
   categoria: "Categoria", centroCusto: "Centro de custo", contaBancaria: "Conta bancária", observacao: "Observações",
-  dataCompetencia: "Competência", codigoReferencia: "Código de referência", nsu: "NSU",
+  dataCompetencia: "Competência", codigoReferencia: "Código de referência", nsu: "NSU", previsaoRecebimento: "Previsão de recebimento",
 };
-const DATAS: (keyof AlteracaoConta)[] = ["dataVencimento", "dataCompetencia"];
+const DATAS: (keyof AlteracaoConta)[] = ["dataVencimento", "dataCompetencia", "previsaoRecebimento"];
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dia = (v: string) => v.slice(0, 10).split("-").reverse().join("/");
 const mostrar = (k: keyof AlteracaoConta, v: unknown) =>

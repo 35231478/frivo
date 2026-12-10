@@ -167,6 +167,8 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     dataVencimento: c.dataVencimento, dataRecebimento: c.dataRecebimento, criadoEm: c.criadoEm,
     formaPagamento: c.formaPagamento, banco: c.banco, observacao: c.observacao,
     dataCompetencia: c.dataCompetencia, codigoReferencia: c.codigoReferencia, nsu: c.nsu,
+    // PR 6: a data em que o cliente disse que paga
+    previsaoRecebimento: c.previsaoRecebimento,
     canceladaEm: c.canceladaEm, motivoCancelamento: c.motivoCancelamento,
     categoriaId: c.categoriaId, categoria: c.categoria, categoriaFinanceira: c.categoriaFinanceira,
     centroCusto: c.centroCusto, contaBancaria: c.contaBancaria,
