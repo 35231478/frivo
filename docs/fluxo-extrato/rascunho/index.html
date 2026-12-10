@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fluxo de caixa e extrato (rascunho)</title>
+<!--
+  Rascunho da fase 1 (docs/fluxo-extrato/proposta.md). HTML estático, dados fictícios. Nada aqui é código do produto.
+  Fluxo:        #fluxo-diario | #fluxo-conta | #fluxo-mensal
+  Extrato:      #extrato | #extrato-nova | #extrato-mais-filtros | #extrato-lote | #extrato-linha | #transferencia
+  Competência:  #competencia
+  Contas:       #contas
+  Regra do rascunho igual à do produto: só os lançamentos e o saldo inicial das contas são dados; saldo do dia,
+  saldo final, totais, previsto e realizado são calculados aqui embaixo a partir deles.
+  Cores: os tokens de lib/ui/tokens.ts (docs/design-system.md).
+-->
+<style>
+  :root {
+    --page: #F7F8FA; --borda: #E4E7EC; --campo: #CFD5DE; --linha: #EEF1F5;
+    --ink: #1A2230; --muted: #5B6472; --subtle: #8A94A6;
+    --acento: #0E7490; --acento-claro: #E6F2F5;
+    --ok: #137A3A; --ok-claro: #E7F5EC; --atencao: #A14A07; --atencao-claro: #FBF0E0;
+    --atrasado: #B42318; --atrasado-claro: #FBEAE8; --previsto: #475569; --previsto-claro: #EEF1F5;
+    --g-receb: #1F8A4C; --g-pag: #C8372D; --g-saldo: #1A2230;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.4 Inter, "Segoe UI", system-ui, sans-serif; }
+  .pagina { max-width: 1240px; margin: 0 auto; padding: 24px 24px 48px; }
+  h1 { font: 700 24px/1.2 Archivo, Inter, system-ui, sans-serif; margin: 0; }
+  .topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .botoes { display: flex; gap: 8px; position: relative; flex-wrap: wrap; }
+  .btn { height: 38px; border-radius: 10px; padding: 0 14px; font: 600 13px Inter, system-ui, sans-serif; border: 1px solid var(--borda); background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+  .btn.prim { background: var(--acento); color: #fff; border-color: var(--acento); }
+  .seta { color: var(--muted); font-size: 11px; }
+  .btn.prim .seta { color: #fff; }
+  .menu { position: absolute; top: 44px; background: #fff; border: 1px solid var(--borda); border-radius: 10px; box-shadow: 0 8px 24px rgba(16,24,40,.12); padding: 6px; min-width: 230px; z-index: 6; display: none; }
+  .menu.aberto { display: block; }
+  .menu div { padding: 9px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; white-space: nowrap; display: flex; justify-content: space-between; gap: 18px; }
+  .menu div:hover { background: var(--page); }
+  .menu kbd { font: 11px Inter, sans-serif; color: var(--muted); border: 1px solid var(--borda); border-radius: 5px; padding: 0 5px; }
+  .menu .perigo { color: var(--atrasado); }
+  .menu .off { color: var(--subtle); }
+  .menu hr { border: 0; border-top: 1px solid var(--linha); margin: 4px 0; }
+  .card { background: #fff; border: 1px solid var(--borda); border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,.04); padding: 20px; margin-bottom: 16px; }
+  .esconde { display: none !important; }
+  label.rot { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; white-space: nowrap; }
+  .periodo { display: flex; height: 40px; border: 1px solid var(--campo); border-radius: 10px; overflow: hidden; background: #fff; min-width: 260px; }
+  .periodo span { display: flex; align-items: center; justify-content: center; padding: 0 12px; color: var(--muted); cursor: pointer; }
+  .periodo b { flex: 1; display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--acento); border-left: 1px solid var(--campo); border-right: 1px solid var(--campo); padding: 0 12px; white-space: nowrap; }
+  .alterna { display: inline-flex; height: 40px; border: 1px solid var(--campo); border-radius: 10px; overflow: hidden; background: #fff; }
+  .alterna a { display: flex; align-items: center; padding: 0 16px; color: var(--ink); text-decoration: none; font-weight: 500; }
+  .alterna a + a { border-left: 1px solid var(--campo); }
+  .alterna a.on { background: var(--acento-claro); color: var(--acento); font-weight: 600; }
+  .campo { height: 40px; border: 1px solid var(--campo); border-radius: 10px; background: #fff; display: flex; align-items: center; padding: 0 12px; gap: 8px; color: var(--ink); overflow: hidden; white-space: nowrap; cursor: pointer; }
+  .campo.vazio { color: var(--subtle); }
+  .campo .seta { margin-left: auto; }
+  .filtros { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; position: relative; }
+  .filtros > div { position: relative; }
+  .limpar { font-size: 13px; color: var(--muted); margin-top: 12px; }
+
+  /* seletor de conta */
+  .seletor { position: absolute; top: 46px; left: 0; width: 280px; background: #fff; border: 1px solid var(--borda); border-radius: 12px; box-shadow: 0 8px 24px rgba(16,24,40,.12); padding: 10px; z-index: 6; display: none; }
+  .seletor.aberto { display: block; }
+  .seletor .busca { height: 36px; border: 1px solid var(--campo); border-radius: 8px; margin-bottom: 6px; }
+  .seletor .op { display: flex; align-items: center; gap: 10px; padding: 8px 6px; font-size: 13px; }
+  .seletor .op + .op.sep { border-top: 1px solid var(--linha); }
+  .seletor .op small { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .seletor .aplicar { margin-top: 8px; width: 100%; justify-content: center; }
+  .cx { width: 16px; height: 16px; border: 1px solid var(--campo); border-radius: 4px; background: #fff; display: inline-block; vertical-align: middle; flex: none; position: relative; }
+  .cx.on { background: var(--acento); border-color: var(--acento); }
+  .cx.on::after { content: ""; position: absolute; left: 5px; top: 1px; width: 4px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+  /* gráfico */
+  .grafico { overflow-x: auto; margin-top: 18px; }
+  .grafico svg { display: block; width: 100%; min-width: 760px; height: auto; }
+  .legenda { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legenda span { display: inline-flex; align-items: center; gap: 6px; }
+  .legenda i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .legenda i.linha { height: 2px; border-radius: 0; width: 16px; }
+
+  /* tabelas */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 10px 12px; background: var(--page); border-bottom: 1px solid var(--borda); white-space: nowrap; }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+  th.v, td.v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.d { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.hoje td { font-weight: 700; }
+  tr.futuro td { color: var(--subtle); }
+  tr.clicavel:hover td { background: var(--acento-claro); cursor: pointer; }
+  .neg { color: var(--atrasado); }
+  tr.futuro .neg { color: #D98880; }
+  .pill { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+  .p-ok { background: var(--ok-claro); color: var(--ok); } .p-atrasado { background: var(--atrasado-claro); color: var(--atrasado); }
+  .p-previsto { background: var(--previsto-claro); color: var(--previsto); } .p-atencao { background: var(--atencao-claro); color: var(--atencao); }
+  .p-acento { background: var(--acento-claro); color: var(--acento); }
+  .etq { background: var(--previsto-claro); color: var(--previsto); border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 500; }
+  .baixo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; color: var(--muted); }
+  .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .origem { color: var(--acento); }
+  .icones { color: var(--subtle); white-space: nowrap; font-size: 13px; letter-spacing: 4px; }
+  .acoes-linha { position: relative; }
+  .btn.peq { height: 30px; padding: 0 10px; font-size: 12px; }
+
+  /* faixa de totais (comum com as listas de receber e pagar) */
+  .faixa { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--borda); border-radius: 14px; background: #fff; overflow: hidden; margin: 16px 0; }
+  .faixa.tres { grid-template-columns: repeat(3, 1fr); }
+  .faixa div { padding: 12px 16px; text-align: center; border-left: 1px solid var(--borda); }
+  .faixa div:first-child { border-left: 0; }
+  .faixa small { display: block; font-size: 12px; color: var(--muted); }
+  .faixa b { font: 700 20px Archivo, Inter, sans-serif; font-variant-numeric: tabular-nums; }
+  .faixa .sel { box-shadow: inset 0 3px 0 var(--acento); }
+  .v-ok { color: var(--ok); } .v-atrasado { color: var(--atrasado); } .v-acento { color: var(--acento); }
+  .selecao { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 16px; border-bottom: 1px solid var(--borda); font-size: 13px; color: var(--muted); position: relative; }
+  .selecao .dir { margin-left: auto; }
+  .tabela-card { padding: 0; overflow: visible; }
+  .rodape-lista { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 16px; font-size: 13px; color: var(--muted); }
+  .paginas { display: inline-flex; border: 1px solid var(--borda); border-radius: 8px; overflow: hidden; }
+  .paginas span { padding: 5px 11px; border-left: 1px solid var(--borda); }
+  .paginas span:first-child { border-left: 0; color: var(--subtle); }
+  .paginas .on { background: var(--acento-claro); color: var(--acento); font-weight: 600; }
+  .totais-periodo { display: flex; justify-content: space-between; gap: 16px; padding: 14px 16px; border-top: 1px solid var(--borda); }
+  .totais-periodo b { font: 600 15px Archivo, Inter, sans-serif; }
+  .totais-periodo small { display: block; color: var(--muted); font-size: 12px; }
+  .totais-periodo .v { text-align: right; }
+
+  /* mensal */
+  .mensal-wrap { overflow-x: auto; border: 1px solid var(--borda); border-radius: 12px; }
+  .mensal { min-width: 1500px; }
+  .mensal th, .mensal td { text-align: right; }
+  .mensal .cc { text-align: left; }
+  .mensal .cc { text-align: left; position: sticky; left: 0; background: #fff; min-width: 240px; border-right: 1px solid var(--borda); }
+  .mensal thead th.cc { background: var(--page); }
+  .mensal td.mes-par, .mensal th.mes-par { background: #FBFCFD; }
+  .mensal tr.total td { font-weight: 600; }
+  .mensal tr.saldo td { font-weight: 700; background: var(--page); }
+  .mensal tr.saldo td.cc { background: var(--page); }
+  .mensal tr.grupo td.cc { padding-left: 28px; font-weight: 600; }
+  .mensal tr.cat td.cc { padding-left: 48px; color: var(--muted); }
+  .mensal tr.cat td { color: var(--muted); }
+  .mensal .zero { color: var(--subtle); }
+  .bloco-receb td.cc { box-shadow: inset 3px 0 0 var(--g-receb); }
+  .bloco-pag td.cc { box-shadow: inset 3px 0 0 var(--g-pag); }
+  .chev { display: inline-block; width: 14px; color: var(--muted); }
+
+  /* gaveta */
+  .veu { position: fixed; inset: 0; background: rgba(16,24,40,.35); z-index: 20; }
+  .gaveta { position: fixed; top: 0; right: 0; bottom: 0; width: 460px; background: #fff; z-index: 21; display: flex; flex-direction: column; box-shadow: -8px 0 24px rgba(16,24,40,.12); }
+  .gaveta header { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid var(--borda); }
+  .gaveta header h2 { font: 600 18px Archivo, Inter, sans-serif; margin: 0; }
+  .gaveta .corpo { padding: 20px; overflow-y: auto; flex: 1; display: grid; gap: 16px; align-content: start; }
+  .gaveta footer { display: flex; justify-content: space-between; padding: 14px 20px; border-top: 1px solid var(--borda); }
+  .req { color: var(--atrasado); }
+  .ajuda { font-size: 12px; color: var(--muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
+  .campo .prefixo { color: var(--muted); border-right: 1px solid var(--campo); padding-right: 10px; font-size: 13px; }
+  .campo.num { font-variant-numeric: tabular-nums; }
+  .anexo { border: 1px dashed var(--campo); border-radius: 10px; padding: 14px; font-size: 13px; color: var(--muted); }
+  .anexo b { color: var(--acento); font-weight: 600; }
+
+  .cartoes { display: none; }
+  .cartao { background: #fff; border: 1px solid var(--borda); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+  .cartao .l1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .cartao .l2 { margin-top: 4px; font-weight: 500; }
+  .cartao .l3 { display: flex; justify-content: space-between; align-items: baseline; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .cartao .l3 b { font-size: 15px; }
+  .cartao.futuro { color: var(--subtle); }
+  .cartao.hoje { border-color: var(--acento); }
+  .dias-vazios { font-size: 12px; color: var(--subtle); padding: 2px 4px 10px; }
+
+  @media (max-width: 700px) {
+    .pagina { padding: 16px 14px 40px; }
+    h1 { font-size: 21px; }
+    .topo .botoes .some-celular { display: none; }
+    .periodo { min-width: 0; width: 100%; }
+    .filtros > div { flex: 1 1 100%; }
+    .alterna { width: 100%; } .alterna a { flex: 1; justify-content: center; }
+    .card { padding: 14px; }
+    .faixa { display: flex; overflow-x: auto; }
+    .faixa div { flex: 0 0 46%; }
+    .faixa.tres div { flex: 0 0 40%; }
+    .faixa b { font-size: 17px; }
+    .so-mesa { display: none !important; }
+    .cartoes { display: block; }
+    .gaveta { width: 100%; }
+    .seletor { width: 100%; }
+    .mensal-wrap { border-radius: 10px; }
+  }
+  .ic-ok { width: 11px; height: 11px; margin-left: 4px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<div class="pagina" id="pagina"></div>
+<div id="camada"></div>
+
+<script>
+// ───────── Dados fictícios: só lançamentos e saldo inicial ─────────
+const HOJE = 9; // 09/12/2026
+const CONTAS = [
+  { id: "inter", nome: "Inter PJ", banco: "Banco Inter (077)", agconta: "0001 / 3388120-4", padrao: true, saldoInicial: 38420.00, em: "30/11/2026" },
+  { id: "itau", nome: "Itaú movimento", banco: "Itaú Unibanco (341)", agconta: "0412 / 55871-2", saldoInicial: 12150.00, em: "30/11/2026" },
+  { id: "caixa", nome: "Caixa da loja", banco: "", agconta: "", saldoInicial: 1200.00, em: "30/11/2026" },
+];
+// tipo: R receita, P despesa, T transferência (de → para). aberto: ainda não pago/recebido
+const L = [
+  { d: 1, t: "R", c: "inter", v: 4300, desc: "Contrato de manutenção", nm: "12/12", cat: "Contratos de manutenção", quem: "Hotel Ipê Real", org: "Contrato CT-40" },
+  { d: 1, t: "P", c: "inter", v: 4200, desc: "Aluguel do galpão", nm: "12/12", rep: true, cat: "Aluguel", quem: "Imobiliária Exemplo", comp: true },
+  { d: 2, t: "P", c: "itau", v: 1120, desc: "Compra NF 4471", nm: "2/3", cat: "Peças e materiais", quem: "Distribuidora de Gases Exemplo", org: "NF 4471", conc: true },
+  { d: 2, t: "T", de: "inter", para: "itau", v: 5000, desc: "Reforço do Itaú" },
+  { d: 3, t: "R", c: "itau", v: 2450, desc: "Serviço avulso", cat: "Serviços avulsos", quem: "Clínica Vitta", org: "OS-1182", conc: true },
+  { d: 4, t: "R", c: "inter", v: 9800, desc: "Contrato de manutenção", nm: "12/12", cat: "Contratos de manutenção", quem: "Edifício Atrium Office", org: "Contrato CT-39", conc: true },
+  { d: 4, t: "P", c: "itau", v: 1400, desc: "Abastecimento da frota", cat: "Combustível", quem: "Posto Exemplo", org: "Veículo", comp: true },
+  { d: 5, t: "R", c: "inter", v: 1250, desc: "Serviço avulso", cat: "Serviços avulsos", quem: "Colégio Novo Horizonte", org: "OS-1190", aberto: true },
+  { d: 5, t: "P", c: "caixa", v: 186.40, desc: "Material de escritório", cat: "Despesas administrativas", quem: "Papelaria Exemplo", comp: true },
+  { d: 6, t: "P", c: null, v: 312.40, desc: "Reembolso de despesas de campo", cat: "Despesas de campo", quem: "Rafael Souza (colaborador)", org: "Despesa de campo" },
+  { d: 8, t: "R", c: "inter", v: 1650, desc: "Contrato de manutenção", nm: "12/12", cat: "Contratos de manutenção", quem: "Empório Serra Dourada", org: "Contrato CT-42", conc: true },
+  { d: 8, t: "P", c: "inter", v: 42.50, desc: "Tarifa do pacote de serviços", cat: "Tarifas bancárias", quem: "", conc: true },
+  { d: 8, t: "T", de: "itau", para: "caixa", v: 800, desc: "Troco do caixa" },
+  { d: 9, t: "R", c: "inter", v: 3280, desc: "Serviço avulso", cat: "Serviços avulsos", quem: "Hotel Ipê Real", org: "OS-1201" },
+  { d: 9, t: "P", c: "itau", v: 189.90, desc: "Internet do escritório", nm: "3/12", rep: true, cat: "Internet e telefone", quem: "Provedor Exemplo" },
+  { d: 9, t: "P", c: "inter", v: 3840, desc: "Recarga de fluido refrigerante R-410A", cat: "Peças e materiais", quem: "Distribuidora de Gases Exemplo", aberto: true },
+  { d: 10, t: "R", c: "inter", v: 2100, desc: "Contrato de manutenção", nm: "12/12", cat: "Contratos de manutenção", quem: "Colégio Novo Horizonte", org: "Contrato CT-41", aberto: true },
+  { d: 10, t: "R", c: "inter", v: 980, desc: "Contrato de manutenção", nm: "12/12", cat: "Contratos de manutenção", quem: "Cond. Bosque dos Ipês", org: "Contrato CT-43", aberto: true },
+  { d: 11, t: "P", c: "itau", v: 800, desc: "Compra de ferramentas", nm: "1/2", cat: "Ferramentas", quem: "Casa das Ferramentas Exemplo", aberto: true },
+  { d: 12, t: "R", c: "itau", v: 5940, desc: "Serviço avulso", cat: "Serviços avulsos", quem: "Edifício Atrium Office", org: "Orçamento ORC-2410", aberto: true },
+  { d: 15, t: "P", c: "inter", v: 1260, desc: "Energia elétrica", nm: "12/12", rep: true, cat: "Energia", quem: "Distribuidora de Energia Exemplo", aberto: true },
+  { d: 16, t: "P", c: "inter", v: 14500, desc: "Folha de pagamento", nm: "12/12", rep: true, cat: "Salários", quem: "", aberto: true },
+  { d: 19, t: "R", c: "inter", v: 3950, desc: "Serviço avulso", cat: "Serviços avulsos", quem: "Academia Movimento", org: "OS-1207", aberto: true },
+  { d: 20, t: "P", c: "itau", v: 2870, desc: "Simples Nacional", nm: "12/12", rep: true, cat: "Simples Nacional", quem: "", aberto: true },
+  { d: 22, t: "R", c: "inter", v: 18400, desc: "Medição 3", nm: "3/5", cat: "Medições de obra", quem: "Shopping Norte", org: "Medição MD-12", aberto: true },
+  { d: 22, t: "P", c: "itau", v: 1120, desc: "Compra NF 4471", nm: "3/3", cat: "Peças e materiais", quem: "Distribuidora de Gases Exemplo", org: "NF 4471", aberto: true },
+  { d: 26, t: "P", c: "inter", v: 980, desc: "Seguro da frota", nm: "6/12", rep: true, cat: "Seguros", quem: "Seguradora Exemplo", aberto: true },
+  { d: 28, t: "R", c: "itau", v: 2450, desc: "Contrato de manutenção", nm: "12/12", cat: "Contratos de manutenção", quem: "Clínica Vitta", org: "Contrato CT-38", aberto: true },
+  { d: 30, t: "P", c: "inter", v: 6000, desc: "Pró-labore", nm: "12/12", rep: true, cat: "Pró-labore", quem: "", aberto: true },
+];
+const nomeConta = (id) => id ? CONTAS.find((c) => c.id === id).nome : "(Em branco)";
+
+// ───────── Regras (as da proposta, Parte 1) ─────────
+const fmt = (v) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtK = (v) => (v === 0 ? "0" : `${Math.round(v / 1000)}k`);
+const dia = (d) => `${String(d).padStart(2, "0")}/12/2026`;
+// Vencida em aberto conta no dia de hoje (pergunta 1, sugestão)
+const diaEfetivo = (l) => (l.aberto && l.d < HOJE ? HOJE : l.d);
+
+/** Os movimentos de cada conta: a transferência vira saída na origem e entrada no destino */
+function movimentos(filtro) {
+  const out = [];
+  for (const l of L) {
+    if (l.t === "T") {
+      out.push({ ...l, tipo: "TS", conta: l.de, sinal: -1 });
+      out.push({ ...l, tipo: "TE", conta: l.para, sinal: 1 });
+    } else out.push({ ...l, tipo: l.t, conta: l.c, sinal: l.t === "R" ? 1 : -1 });
+  }
+  return filtro ? out.filter((m) => filtro.includes(m.conta ?? "branco")) : out;
+}
+function saldoAbertura(filtro) {
+  return CONTAS.filter((c) => !filtro || filtro.includes(c.id)).reduce((s, c) => s + c.saldoInicial, 0);
+}
+function diario(filtro) {
+  const ms = movimentos(filtro);
+  let saldo = saldoAbertura(filtro);
+  const dias = [];
+  for (let d = 1; d <= 31; d++) {
+    const r = { d, R: 0, P: 0, TE: 0, TS: 0 };
+    for (const m of ms) if (diaEfetivo(m) === d) r[m.tipo] += m.v;
+    saldo += r.R - r.P + r.TE - r.TS;
+    r.saldo = saldo;
+    dias.push(r);
+  }
+  return dias;
+}
+const soma = (xs) => xs.reduce((s, x) => s + x, 0);
+
+// ───────── Peças ─────────
+const periodo = (rot, txt) => `<div><label class="rot">${rot}</label><div class="periodo"><span>‹</span><b>${txt} <span class="seta">▾</span></b><span>›</span></div></div>`;
+const alterna = (on) => `<div class="alterna"><a href="#fluxo-diario" class="${on === "d" ? "on" : ""}">Diário</a><a href="#fluxo-mensal" class="${on === "m" ? "on" : ""}">Mensal</a></div>`;
+function seletorConta(aberto, rotulo = "Filtrar por conta") {
+  const ops = [["Selecionar todas", true, ""], ["(Em branco)", false, ""], ...CONTAS.map((c) => [c.nome, c.id === "inter", c.banco])];
+  return `<div style="min-width:240px"><label class="rot">${rotulo}</label><div class="campo ${aberto ? "" : "vazio"}" data-abre="seletor">${aberto ? "Inter PJ" : (rotulo === "Conta" ? "Selecionar todas" : "Todas as contas")} <span class="seta">▾</span></div>
+    <div class="seletor ${aberto ? "aberto" : ""}" id="seletor"><div class="campo busca vazio">Pesquisar</div>
+    ${ops.map(([n, on], i) => `<div class="op ${i === 1 ? "sep" : ""}"><span class="cx ${on && i > 0 ? "on" : ""}"></span>${n}</div>`).join("")}
+    <button class="btn prim aplicar">Aplicar</button></div></div>`;
+}
+
+function graficoDiario(dias) {
+  const W = 1180, H = 300, esq = 48, dir = 12, cima = 14, baixo = 34;
+  const max = Math.max(...dias.map((r) => Math.max(r.R + r.TE, r.saldo)));
+  const min = -Math.max(...dias.map((r) => r.P + r.TS));
+  const topo = Math.ceil(max / 25000) * 25000, fundo = Math.floor(min / 25000) * 25000;
+  const y = (v) => cima + ((topo - v) / (topo - fundo)) * (H - cima - baixo);
+  const passo = (W - esq - dir) / dias.length, larg = Math.min(18, passo * 0.56);
+  const x = (i) => esq + passo * i + passo / 2;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Recebimentos, pagamentos, transferências e saldo de cada dia de dezembro de 2026">
+    <defs><pattern id="tx-e" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#BFE3CC"/><line x1="0" y1="0" x2="0" y2="6" stroke="${getComputedStyle(document.documentElement).getPropertyValue("--g-receb")}" stroke-width="2.4"/></pattern>
+    <pattern id="tx-s" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(135)"><rect width="6" height="6" fill="#F2C4BF"/><line x1="0" y1="0" x2="0" y2="6" stroke="#C8372D" stroke-width="2.4"/></pattern></defs>`;
+  for (let v = fundo; v <= topo; v += 25000) {
+    s += `<line x1="${esq}" x2="${W - dir}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "#8A94A6" : "#EEF1F5"}" stroke-width="1"/>`;
+    s += `<text x="${esq - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#5B6472">${fmtK(v)}</text>`;
+  }
+  dias.forEach((r, i) => {
+    const fut = r.d > HOJE, op = fut ? 0.45 : 1;
+    const barra = (de, ate, fill) => {
+      if (Math.abs(ate - de) < 1) return "";
+      const y1 = y(Math.max(de, ate)), y2 = y(Math.min(de, ate));
+      return `<rect x="${x(i) - larg / 2}" y="${y1}" width="${larg}" height="${Math.max(1, y2 - y1 - 1)}" rx="3" fill="${fill}" opacity="${op}"/>`;
+    };
+    s += `<g><title>${dia(r.d)}&#10;Recebimentos ${fmt(r.R)}&#10;Pagamentos ${fmt(r.P)}&#10;Transferências (entrada) ${fmt(r.TE)}&#10;Transferências (saída) ${fmt(r.TS)}&#10;Saldo final ${fmt(r.saldo)}</title>`;
+    s += barra(0, r.R, "#1F8A4C") + barra(r.R + (r.R ? 400 : 0), r.R + (r.R ? 400 : 0) + r.TE, "url(#tx-e)");
+    s += barra(0, -r.P, "#C8372D") + barra(-r.P - (r.P ? 400 : 0), -r.P - (r.P ? 400 : 0) - r.TS, "url(#tx-s)");
+    s += `<rect x="${x(i) - passo / 2}" y="${cima}" width="${passo}" height="${H - cima - baixo}" fill="transparent"/></g>`;
+    if (i % 2 === 0 || dias.length < 16) s += `<text x="${x(i)}" y="${H - 12}" text-anchor="middle" font-size="11" fill="${r.d === HOJE ? "#1A2230" : "#5B6472"}" font-weight="${r.d === HOJE ? 700 : 400}">${String(r.d).padStart(2, "0")}</text>`;
+  });
+  const pts = dias.map((r, i) => [x(i), y(r.saldo)]);
+  const ate = pts.slice(0, HOJE), depois = pts.slice(HOJE - 1);
+  s += `<polyline points="${ate.map((p) => p.join(",")).join(" ")}" fill="none" stroke="#1A2230" stroke-width="2"/>`;
+  s += `<polyline points="${depois.map((p) => p.join(",")).join(" ")}" fill="none" stroke="#1A2230" stroke-width="2" stroke-dasharray="5 4"/>`;
+  pts.forEach((p, i) => { s += `<circle cx="${p[0]}" cy="${p[1]}" r="${i + 1 === HOJE ? 5 : 3.5}" fill="${i + 1 > HOJE ? "#fff" : "#1A2230"}" stroke="#1A2230" stroke-width="2" ${i + 1 === HOJE ? 'stroke="#fff"' : ""}/>`; });
+  const ult = pts[pts.length - 1];
+  s += `<text x="${ult[0] - 6}" y="${ult[1] - 12}" text-anchor="end" font-size="12" font-weight="600" fill="#1A2230">${fmt(dias[dias.length - 1].saldo)}</text>`;
+  return s + "</svg>";
+}
+const legendaDiario = `<div class="legenda"><span><i style="background:#1F8A4C"></i>Recebimentos</span><span><i style="background:#C8372D"></i>Pagamentos</span>
+  <span><i style="background:repeating-linear-gradient(45deg,#1F8A4C 0 2px,#BFE3CC 2px 5px)"></i>Transferências de entrada</span>
+  <span><i style="background:repeating-linear-gradient(135deg,#C8372D 0 2px,#F2C4BF 2px 5px)"></i>Transferências de saída</span>
+  <span><i class="linha" style="background:#1A2230"></i>Saldo (tracejado: previsto)</span></div>`;
+
+// ───────── Telas ─────────
+function telaDiario(conta) {
+  const filtro = conta ? ["inter"] : null;
+  const dias = diario(null); // o gráfico e a tabela com todas; o seletor aberto mostra a escolha
+  const linhas = dias.map((r) => `<tr class="clicavel ${r.d === HOJE ? "hoje" : r.d > HOJE ? "futuro" : ""}"><td class="d">${dia(r.d)}</td><td class="v">${fmt(r.R)}</td><td class="v ${r.P ? "neg" : ""}">${r.P ? "-" : ""}${fmt(r.P)}</td><td class="v">${fmt(r.TE)}</td><td class="v ${r.TS ? "neg" : ""}">${r.TS ? "-" : ""}${fmt(r.TS)}</td><td class="v"><b>${fmt(r.saldo)}</b></td></tr>`).join("");
+  // celular: cartão por dia; dias sem movimento numa linha só
+  let cart = "", vazios = [];
+  const solta = () => { if (vazios.length) { cart += `<div class="dias-vazios">${vazios.length === 1 ? dia(vazios[0]).slice(0, 5) : `${dia(vazios[0]).slice(0, 5)} a ${dia(vazios[vazios.length - 1]).slice(0, 5)}`}: sem movimento</div>`; vazios = []; } };
+  for (const r of dias) {
+    if (!r.R && !r.P && !r.TE && !r.TS && r.d !== HOJE) { vazios.push(r.d); continue; }
+    solta();
+    const partes = [r.R && `Receb. ${fmt(r.R)}`, r.P && `Pag. -${fmt(r.P)}`, r.TE && `Transf. +${fmt(r.TE)}`, r.TS && `Transf. -${fmt(r.TS)}`].filter(Boolean);
+    cart += `<div class="cartao ${r.d === HOJE ? "hoje" : r.d > HOJE ? "futuro" : ""}"><div class="l1"><span>${dia(r.d)}${r.d === HOJE ? " · hoje" : r.d > HOJE ? " · previsto" : ""}</span><b style="color:var(--ink)">${fmt(r.saldo)}</b></div><div class="baixo">${partes.join(" · ") || "Sem movimento"}</div></div>`;
+  }
+  solta();
+  return `
+  <div class="topo"><h1>Fluxo de caixa diário</h1>
+    <div class="botoes"><button class="btn" data-menu="menu-avancado">Acessar relatório avançado <span class="seta">▾</span></button>
+      <button class="btn some-celular">Exportar <span class="seta">▾</span></button>
+      <div class="menu" id="menu-avancado" style="left:0"><div>Análise por categorias</div></div></div></div>
+  <div class="card">
+    <div class="filtros">${periodo("Mês", "dezembro de 2026")}<div><label class="rot">&nbsp;</label>${alterna("d")}</div>${seletorConta(conta)}</div>
+    <div class="grafico">${graficoDiario(dias)}</div>${legendaDiario}
+  </div>
+  <div class="card tabela-card so-mesa"><table><thead><tr><th>Data</th><th class="v">Recebimentos</th><th class="v">Pagamentos</th><th class="v">Transferências (entrada)</th><th class="v">Transferências (saída)</th><th class="v">Saldo final</th></tr></thead><tbody>${linhas}</tbody></table></div>
+  <div class="cartoes">${cart}</div>`;
+}
+
+// Mensal: grupos do plano (PR 2 do receber). Jan–nov: números fictícios; dez: dos lançamentos acima
+const GRUPOS_R = [["3.01 Receitas de serviços", ["Contratos de manutenção", "Serviços avulsos", "Medições de obra"]], ["3.02 Receitas financeiras", ["Juros recebidos"]], ["3.03 Outras receitas", ["Outras receitas"]]];
+const GRUPOS_P = [["4.01 Impostos sobre vendas", ["Simples Nacional"]], ["4.02 Custos dos serviços", ["Peças e materiais", "Combustível", "Ferramentas", "Despesas de campo"]], ["4.03 Despesas com pessoal", ["Salários", "Pró-labore"]], ["4.04 Despesas administrativas", ["Aluguel", "Internet e telefone", "Energia", "Tarifas bancárias", "Seguros", "Despesas administrativas"]]];
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+function semente(n) { const x = Math.sin(n * 9301 + 49297) * 233280; return x - Math.floor(x); }
+function valoresMensais() {
+  const v = {}; // v[cat][mes] = { p, r }
+  const base = { "Contratos de manutenção": 23000, "Serviços avulsos": 11000, "Medições de obra": 9000, "Juros recebidos": 180, "Outras receitas": 300,
+    "Simples Nacional": 2600, "Peças e materiais": 7200, "Combustível": 1500, "Ferramentas": 500, "Despesas de campo": 400, "Salários": 14500, "Pró-labore": 6000,
+    "Aluguel": 4200, "Internet e telefone": 190, "Energia": 1200, "Tarifas bancárias": 45, "Seguros": 980, "Despesas administrativas": 300 };
+  for (const [cat, b] of Object.entries(base)) {
+    v[cat] = MESES.map((_, m) => {
+      const p = Math.round(b * (0.8 + 0.45 * semente(m * 31 + cat.length)) * 100) / 100;
+      return { p, r: Math.round(p * (0.88 + 0.12 * semente(m * 7 + cat.length * 3)) * 100) / 100 };
+    });
+    v[cat][11] = { p: 0, r: 0 };
+  }
+  for (const l of L) if (l.t !== "T") { v[l.cat][11].p += l.v; if (!l.aberto) v[l.cat][11].r += l.v; }
+  return v;
+}
+function telaMensal() {
+  const v = valoresMensais();
+  const tot = (grupos) => MESES.map((_, m) => ({ p: soma(grupos.flatMap(([, cs]) => cs).map((c) => v[c][m].p)), r: soma(grupos.flatMap(([, cs]) => cs).map((c) => v[c][m].r)) }));
+  const tr = tot(GRUPOS_R), tp = tot(GRUPOS_P);
+  // saldo inicial das contas em 30/11 (dez) = abertura; os meses anteriores partem do saldo inicial de janeiro
+  const abertDez = saldoAbertura(null);
+  const netAntes = soma(MESES.slice(0, 11).map((_, m) => tr[m].r - tp[m].r));
+  const saldoInicialJan = abertDez - netAntes;
+  const ant = [], fimP = [], fimR = [];
+  let sR = 0, sP = 0;
+  MESES.forEach((_, m) => {
+    ant.push({ p: sP, r: sR });
+    const ini = m === 0 ? saldoInicialJan : 0;
+    sP = sP + ini + tr[m].p - tp[m].p; sR = sR + ini + tr[m].r - tp[m].r;
+    if (m === 11) sP = ant[m].r + tr[m].p - tp[m].p; // dezembro: parte do realizado de novembro
+    fimP.push(sP); fimR.push(sR);
+  });
+  const cel = (x, i) => `<td class="v ${i % 2 ? "" : "mes-par"} ${Math.abs(x) < 0.005 ? "zero" : ""}">${fmt(x)}</td>`;
+  const linha = (rot, xs, cls = "") => `<tr class="${cls}"><td class="cc">${rot}</td>${xs.map((x, m) => cel(x.p, 0) + cel(x.r, 1)).join("")}</tr>`;
+  let corpo = linha("Saldo do mês anterior", ant, "saldo");
+  corpo += linha("Total de recebimentos", tr, "total bloco-receb");
+  for (const [g, cs] of GRUPOS_R) {
+    corpo += linha(`<span class="chev">${g.startsWith("3.01") ? "⌄" : "›"}</span>${g}`, MESES.map((_, m) => ({ p: soma(cs.map((c) => v[c][m].p)), r: soma(cs.map((c) => v[c][m].r)) })), "grupo bloco-receb");
+    if (g.startsWith("3.01")) for (const c of cs) corpo += linha(c, v[c], "cat bloco-receb");
+  }
+  corpo += linha("Saldo inicial", MESES.map((_, m) => (m === 0 ? { p: saldoInicialJan, r: saldoInicialJan } : { p: 0, r: 0 })), "total bloco-receb");
+  corpo += linha("Total de pagamentos", tp, "total bloco-pag");
+  for (const [g, cs] of GRUPOS_P) corpo += linha(`<span class="chev">›</span>${g}`, MESES.map((_, m) => ({ p: soma(cs.map((c) => v[c][m].p)), r: soma(cs.map((c) => v[c][m].r)) })), "grupo bloco-pag");
+  corpo += linha("Saldo final do mês", MESES.map((_, m) => ({ p: fimP[m], r: fimR[m] })), "saldo");
+  const cab1 = MESES.map((m, i) => `<th colspan="2" style="text-align:center" class="${i % 2 ? "" : "mes-par"}">${m}/2026</th>`).join("");
+  const cab2 = MESES.map((_, i) => `<th class="v ${i % 2 ? "" : "mes-par"}">Previsto</th><th class="v">Realizado</th>`).join("");
+  // gráfico 12 meses
+  const W = 1180, H = 260, esq = 52, baixo = 30, cima = 12;
+  const mx = Math.max(...tr.map((x) => x.p), ...fimP), mn = -Math.max(...tp.map((x) => x.p));
+  const topo = Math.ceil(mx / 50000) * 50000, fundo = Math.floor(mn / 50000) * 50000;
+  const y = (q) => cima + ((topo - q) / (topo - fundo)) * (H - cima - baixo);
+  const passo = (W - esq - 12) / 12, lb = 22;
+  let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Recebimentos e pagamentos previstos e realizados e saldo de cada mês de 2026">`;
+  for (let q = fundo; q <= topo; q += 50000) g += `<line x1="${esq}" x2="${W - 12}" y1="${y(q)}" y2="${y(q)}" stroke="${q === 0 ? "#8A94A6" : "#EEF1F5"}"/><text x="${esq - 8}" y="${y(q) + 4}" text-anchor="end" font-size="11" fill="#5B6472">${fmtK(q)}</text>`;
+  MESES.forEach((m, i) => {
+    const cx = esq + passo * i + passo / 2;
+    const b = (x0, de, ate, f) => `<rect x="${x0}" y="${y(Math.max(de, ate))}" width="${lb}" height="${Math.max(1, Math.abs(y(de) - y(ate)) - 1)}" rx="3" fill="${f}"/>`;
+    g += `<g><title>${m}/2026&#10;Recebimentos previstos ${fmt(tr[i].p)} · realizados ${fmt(tr[i].r)}&#10;Pagamentos previstos ${fmt(tp[i].p)} · realizados ${fmt(tp[i].r)}</title>`;
+    g += b(cx - lb - 1, 0, tr[i].p, "#A9D8BA") + b(cx + 1, 0, tr[i].r, "#1F8A4C") + b(cx - lb - 1, 0, -tp[i].p, "#EDB1AB") + b(cx + 1, 0, -tp[i].r, "#C8372D") + "</g>";
+    g += `<text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#5B6472">${m}/26</text>`;
+  });
+  const px = (i) => esq + passo * i + passo / 2;
+  g += `<polyline points="${fimP.map((s, i) => `${px(i)},${y(s)}`).join(" ")}" fill="none" stroke="#8A94A6" stroke-width="2" stroke-dasharray="5 4"/>`;
+  g += `<polyline points="${fimR.slice(0, 12).map((s, i) => `${px(i)},${y(s)}`).join(" ")}" fill="none" stroke="#1A2230" stroke-width="2"/>`;
+  fimR.forEach((s, i) => { g += `<circle cx="${px(i)}" cy="${y(s)}" r="3.5" fill="#1A2230"/>`; });
+  g += "</svg>";
+  return `
+  <div class="topo"><h1>Fluxo de caixa mensal</h1></div>
+  <div class="filtros" style="margin-bottom:16px">${alterna("m")}<div class="campo" style="width:140px">2026 <span class="seta">▾</span></div>
+    <div class="campo vazio" style="width:220px">Filtrar por conta <span class="seta">▾</span></div>
+    <div style="margin-left:auto" class="campo" >Previsto e Realizado <span class="seta">▾</span></div><button class="btn prim" style="height:40px">Filtrar relatório</button></div>
+  <div class="card"><button class="btn peq">Exportar</button>
+    <div class="grafico">${g}</div>
+    <div class="legenda"><span><i style="background:#A9D8BA"></i>Recebimentos previstos</span><span><i style="background:#1F8A4C"></i>Recebimentos realizados</span><span><i style="background:#EDB1AB"></i>Pagamentos previstos</span><span><i style="background:#C8372D"></i>Pagamentos realizados</span><span><i class="linha" style="background:#8A94A6"></i>Saldo previsto</span><span><i class="linha" style="background:#1A2230"></i>Saldo realizado</span></div>
+  </div>
+  <div class="card"><button class="btn peq" style="margin-bottom:12px">Expandir/Recolher <span class="seta">▾</span></button>
+    <div class="mensal-wrap"><table class="mensal"><thead><tr><th rowspan="2" class="cc" style="vertical-align:bottom">Categoria</th>${cab1}</tr><tr>${cab2}</tr></thead><tbody>${corpo}</tbody></table></div></div>`;
+}
+
+// Extrato: uma linha por movimento (a transferência, uma por conta)
+function linhasExtrato() {
+  const ms = movimentos(null).sort((a, b) => a.d - b.d || (a.aberto ? 1 : 0) - (b.aberto ? 1 : 0));
+  let saldo = saldoAbertura(null), somouVencidas = false;
+  // A vencida em aberto fica na data dela, mas entra no saldo de hoje (pergunta 1), como no diário
+  const vencidas = soma(ms.filter((m) => m.aberto && m.d < HOJE).map((m) => m.sinal * m.v));
+  return ms.map((m) => {
+    const venceu = m.aberto && m.d < HOJE;
+    if (!somouVencidas && m.d >= HOJE) { saldo += vencidas; somouVencidas = true; }
+    if (!venceu) saldo += m.sinal * m.v;
+    return { ...m, saldo: venceu ? null : saldo, venceu };
+  });
+}
+function situacao(m) {
+  if (m.tipo === "TE" || m.tipo === "TS") return `<span class="pill p-acento">Transferido</span>`;
+  if (!m.aberto) return `<span class="pill p-ok">${m.tipo === "R" ? "Recebido" : "Pago"}<svg class="ic-ok" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5l2.2 2.2 4.8-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+  if (m.d < HOJE) return `<span class="pill p-atrasado">Vencido</span>`;
+  if (m.d === HOJE) return `<span class="pill p-atencao">Vence hoje</span>`;
+  return `<span class="pill p-previsto">${m.tipo === "R" ? "A receber" : "A pagar"}</span>`;
+}
+function resumo(m) {
+  if (m.tipo === "TE" || m.tipo === "TS") {
+    const outra = nomeConta(m.tipo === "TE" ? m.de : m.para);
+    return `<div>${m.tipo === "TE" ? "Transferência de" : "Transferência para"} ${outra}</div><div class="baixo">${m.desc} · ${nomeConta(m.conta)}</div>`;
+  }
+  return `<div>${m.rep ? '<span class="num">⟲</span> ' : ""}${m.nm ? `<span class="num">${m.nm} -</span> ` : ""}${m.desc}</div>
+    <div class="baixo"><span class="etq">${m.cat}</span>${m.quem ? `<span>${m.quem}</span>` : ""}${m.org ? `<span class="origem">· ${m.org}</span>` : ""}</div>`;
+}
+function telaExtrato(estado) {
+  const ls = linhasExtrato();
+  const t = (tipo, ab) => soma(movimentos(null).filter((m) => m.tipo === tipo && !!m.aberto === ab).map((m) => m.v));
+  const rA = t("R", true), rR = t("R", false), pA = t("P", true), pR = t("P", false);
+  const marcadas = estado === "lote" ? new Set([15, 16, 18]) : new Set();
+  const linhas = ls.map((m, i) => `<tr class="${marcadas.has(i) ? "marcada" : ""}" ${marcadas.has(i) ? 'style="background:var(--acento-claro)"' : ""}>
+    <td style="width:36px"><span class="cx ${marcadas.has(i) ? "on" : ""}"></span></td><td class="d">${dia(m.d)}</td><td>${resumo(m)}</td><td>${situacao(m)}</td>
+    <td class="v ${m.sinal < 0 ? "neg" : ""}">${m.sinal < 0 ? "-" : ""}${fmt(m.v)}</td><td class="v" style="${m.aberto ? "color:var(--subtle)" : ""}">${m.saldo == null ? "" : fmt(m.saldo)}</td>
+    <td class="icones">${m.conc ? '<span title="Conciliada">⇄</span>' : ""}${m.comp ? '<span title="Comprovante">▤</span>' : ""}</td>
+    <td class="acoes-linha"><button class="btn peq" data-menu="menu-linha-${i}">Ações <span class="seta">▾</span></button>
+      <div class="menu" id="menu-linha-${i}" style="right:0;left:auto">${menuLinha(m)}</div></td></tr>`).join("");
+  const cartoes = ls.map((m) => `<div class="cartao"><div class="l1"><span>${dia(m.d)}</span>${situacao(m)}</div><div class="l2">${resumo(m)}</div>
+    <div class="l3"><b class="${m.sinal < 0 ? "neg" : ""}">${m.sinal < 0 ? "-" : ""}${fmt(m.v)}</b><span class="num">${m.saldo == null ? "" : "Saldo " + fmt(m.saldo)}</span></div></div>`).join("");
+  return `
+  <div class="topo"><h1>Extrato</h1>
+    <div class="botoes"><button class="btn prim" data-menu="menu-nova">Nova <span class="seta">▾</span></button>
+      <button class="btn" data-menu="menu-rel">Relatórios <span class="seta">▾</span></button>
+      <button class="btn some-celular">Exportar</button><button class="btn some-celular">Imprimir</button><button class="btn some-celular">Importar <span class="seta">▾</span></button>
+      <div class="menu" id="menu-nova" style="left:0"><div>Receita <kbd>Alt+R</kbd></div><div>Despesa <kbd>Alt+D</kbd></div><div data-ir="transferencia">Transferência <kbd>Alt+T</kbd></div></div>
+      <div class="menu" id="menu-rel" style="left:84px"><div data-ir="fluxo-mensal">Fluxo de caixa mensal</div><div class="off">Relatórios financeiros</div></div></div></div>
+  <div class="card">
+    <div class="filtros">${periodo("Período", "Dezembro de 2026")}
+      <div style="flex:1;min-width:240px"><label class="rot">Pesquisar no período selecionado</label><div class="campo vazio">Pesquisar</div></div>
+      ${seletorConta(false, "Conta")}
+      <div><button class="btn" style="height:40px" data-menu="menu-filtros">Mais filtros <span class="seta">▾</span></button>
+        <div class="menu" id="menu-filtros" style="right:0;left:auto;max-height:320px;overflow-y:auto">${["Baixa", "Categoria", "Centro de custo", "Cliente/Fornecedor", "Forma de pagamento", "Origem do lançamento", "Previsão de pagamento/recebimento", "Recorrência", "Situação", "Situação do agendamento", "Situação da conciliação", "Tipo", "Valor em aberto", "Valor pago/recebido"].map((f) => `<div>${f}</div>`).join("")}</div></div>
+    </div>
+    <div class="limpar">Limpar filtros</div>
+  </div>
+  <div class="faixa"><div><small>Receitas em aberto (R$)</small><b class="v-ok">${fmt(rA)}</b></div><div><small>Receitas realizadas (R$)</small><b class="v-ok">${fmt(rR)}</b></div>
+    <div><small>Despesas em aberto (R$)</small><b class="v-atrasado">${fmt(pA)}</b></div><div><small>Despesas realizadas (R$)</small><b class="v-atrasado">${fmt(pR)}</b></div>
+    <div class="sel"><small>Total do período (R$)</small><b class="v-acento">${fmt(rA + rR - pA - pR)}</b></div></div>
+  <div class="card tabela-card">
+    <div class="selecao">${marcadas.size} registro(s) selecionado(s)
+      <button class="btn peq" data-menu="menu-lote">Ações em lote <span class="seta">▾</span></button>
+      <div class="menu" id="menu-lote" style="left:190px;top:40px"><div>Definir como quitado</div><div>Definir como em aberto</div><div>Marcar como agendado</div><div>Desmarcar como agendado</div><div>Alterar data prevista</div><div>Alterar conta</div></div>
+      <span class="dir so-mesa" title="Personalizar colunas" style="font-size:18px;color:var(--acento);cursor:pointer">⊕</span></div>
+    <div class="so-mesa"><table><thead><tr><th><span class="cx"></span></th><th>Data ↕</th><th>Resumo do lançamento</th><th>Situação</th><th class="v">Valor (R$)</th><th class="v">Saldo (R$)</th><th></th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>
+    <div class="cartoes" style="padding:10px">${cartoes}</div>
+    <div class="rodape-lista"><span>Mostrando 1–${ls.length} de ${ls.length}</span><span>50 por página</span></div>
+  </div>`;
+}
+function menuLinha(m) {
+  return ["Editar lançamento", m.conc ? "Desfazer conciliação" : null, m.comp ? "Ver comprovante" : null, "Ver detalhes do lançamento", "Clonar lançamento"].filter(Boolean).map((x) => `<div>${x}</div>`).join("") + `<hr><div class="perigo">Excluir lançamento</div>`;
+}
+
+function gavetaTransferencia() {
+  const s = (id) => fmt(saldoAbertura([id]) + soma(movimentos([id]).filter((m) => !m.aberto).map((m) => m.sinal * m.v)));
+  return `<div class="veu"></div><aside class="gaveta"><header><h2>Nova transferência entre contas</h2><span style="font-size:20px;color:var(--muted)">×</span></header>
+    <div class="corpo">
+      <div><label class="rot">Conta de origem <span class="req">*</span></label><div class="campo">Inter PJ <span class="seta">▾</span></div><div class="ajuda">Saldo hoje R$ ${s("inter")}</div></div>
+      <div><label class="rot">Conta de destino <span class="req">*</span></label><div class="campo">Caixa da loja <span class="seta">▾</span></div><div class="ajuda">Saldo hoje R$ ${s("caixa")}</div></div>
+      <div><label class="rot">Descrição <span class="req">*</span></label><div class="campo">Troco para a semana</div></div>
+      <div><label class="rot">Data da transferência <span class="req">*</span></label><div class="campo">09/12/2026 <span class="seta">▦</span></div></div>
+      <div><label class="rot">Valor <span class="req">*</span></label><div class="campo num"><span class="prefixo">R$</span><span style="margin-left:auto">500,00</span></div></div>
+      <div><label class="rot">Anexar arquivos</label><div class="anexo"><b>Escolha um arquivo</b> ou arraste para cá</div></div>
+    </div>
+    <footer><button class="btn">Cancelar</button><button class="btn prim">Salvar</button></footer></aside>`;
+}
+
+function telaCompetencia() {
+  const ls = [
+    ["01/12/2026", "Venda", "⟲", "12/12 -", "Contrato de manutenção", "Contratos de manutenção", "Hotel Ipê Real", "1x", 4300],
+    ["01/12/2026", "Lançamento financeiro", "⟲", "12/12 -", "Aluguel do galpão", "Aluguel", "Imobiliária Exemplo", "1x", -4200],
+    ["01/12/2026", "Venda", "⟲", "12/12 -", "Contrato de manutenção", "Contratos de manutenção", "Edifício Atrium Office", "1x", 9800],
+    ["02/12/2026", "Compra", "", "", "Compra NF 4471", "Peças e materiais", "Distribuidora de Gases Exemplo", "3x", -3360],
+    ["03/12/2026", "Venda", "", "", "Serviço avulso", "Serviços avulsos", "Clínica Vitta", "1x", 2450],
+    ["04/12/2026", "Lançamento financeiro", "", "", "Abastecimento da frota", "Combustível", "Posto Exemplo", "1x", -1400],
+    ["05/12/2026", "Venda", "", "", "Serviço avulso", "Serviços avulsos", "Colégio Novo Horizonte", "1x", 1250],
+    ["08/12/2026", "Venda", "", "", "Medição 3", "Medições de obra", "Shopping Norte", "1x", 18400],
+    ["08/12/2026", "Lançamento financeiro", "", "", "Compra de ferramentas", "Ferramentas", "Casa das Ferramentas Exemplo", "2x", -1600],
+    ["09/12/2026", "Venda", "", "", "Serviço avulso", "Serviços avulsos", "Hotel Ipê Real", "1x", 3280],
+  ];
+  const extras = [-189.90, -1260, -14500, -2870, -6000, 3950, 5940, -980];
+  const rec = soma([...ls.map((l) => l[8]), ...extras].filter((v) => v > 0)), des = soma([...ls.map((l) => l[8]), ...extras].filter((v) => v < 0));
+  const tot = ls.length + extras.length;
+  const linhas = ls.map((l) => `<tr><td style="width:36px"><span class="cx"></span></td><td class="d">${l[0]}</td><td>${l[1]}</td>
+    <td><div>${l[2] ? `<span class="num">${l[2]}</span> ` : ""}${l[3] ? `<span class="num">${l[3]}</span> ` : ""}${l[4]}</div><div class="baixo"><span class="etq">${l[5]}</span><span>${l[6]}</span></div></td>
+    <td>${l[7]}</td><td class="v ${l[8] < 0 ? "neg" : ""}">${fmt(l[8])}</td><td><button class="btn peq">Ações <span class="seta">▾</span></button></td></tr>`).join("");
+  const cartoes = ls.map((l) => `<div class="cartao"><div class="l1"><span>${l[0]} · ${l[1]}</span><span>${l[7]}</span></div><div class="l2">${l[3] ? `<span class="num">${l[3]}</span> ` : ""}${l[4]}</div><div class="baixo"><span class="etq">${l[5]}</span>${l[6]}</div><div class="l3"><span></span><b class="${l[8] < 0 ? "neg" : ""}">${fmt(l[8])}</b></div></div>`).join("");
+  return `
+  <div class="topo"><h1>Competência</h1>
+    <div class="botoes"><button class="btn prim">Nova <span class="seta">▾</span></button><button class="btn">Relatórios <span class="seta">▾</span></button>
+      <button class="btn some-celular">Importar <span class="seta">▾</span></button><button class="btn some-celular">Exportar</button><button class="btn some-celular">Imprimir</button></div></div>
+  <div class="card"><div class="filtros">${periodo("Competência", "Dezembro de 2026")}
+    <div style="flex:1;min-width:240px"><label class="rot">Pesquisar no período selecionado</label><div class="campo vazio">Pesquisar</div></div>
+    <div><button class="btn" style="height:40px">Mais filtros <span class="seta">▾</span></button></div></div></div>
+  <div class="faixa tres"><div><small>Receitas (R$)</small><b class="v-ok">${fmt(rec)}</b></div><div><small>Despesas (R$)</small><b class="v-atrasado">${fmt(des)}</b></div><div class="sel"><small>Total do período (R$)</small><b class="v-acento">${fmt(rec + des)}</b></div></div>
+  <div class="card tabela-card">
+    <div class="selecao">0 registro(s) selecionado(s) <button class="btn peq" disabled style="color:var(--subtle)">Editar lançamento(s)</button><button class="btn peq" disabled style="color:var(--subtle)">Excluir lançamento(s)</button><span class="dir so-mesa" style="font-size:18px;color:var(--acento)">⊕</span></div>
+    <div class="so-mesa"><table><thead><tr><th><span class="cx"></span></th><th>Competência ↕</th><th>Origem do lançamento ↕</th><th>Resumo do lançamento</th><th>Cond. pagto</th><th class="v">Valor (R$) ↕</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>
+    <div class="cartoes" style="padding:10px">${cartoes}</div>
+    <div class="totais-periodo"><div><b>Totais do período</b><small>01/12/2026 a 31/12/2026</small></div><div class="v"><small>Lançamentos selecionados (R$)</small>0,00</div><div class="v"><small>Valor total do período (R$)</small><b>${fmt(rec + des)}</b></div></div>
+    <div class="rodape-lista"><span>10 por página</span><span class="paginas"><span>‹ Anterior</span><span class="on">1</span><span>2</span><span>Próximo ›</span></span><span>Mostrando 1 – 10 de ${tot} registros</span></div>
+  </div>`;
+}
+
+function telaContas() {
+  const realizado = (id) => soma(movimentos([id]).filter((m) => !m.aberto).map((m) => m.sinal * m.v));
+  const saldoHoje = (id) => saldoAbertura([id]) + realizado(id);
+  const branco = realizado("branco");
+  const total = soma(CONTAS.map((c) => saldoHoje(c.id))) + branco;
+  const linhas = CONTAS.map((c) => `<tr><td>${c.nome} ${c.padrao ? '<span class="pill p-acento">Padrão</span>' : ""}</td><td>${c.banco || "Dinheiro"}</td><td class="d">${c.agconta}</td><td class="v">${fmt(saldoHoje(c.id))}</td></tr>`).join("")
+    + `<tr><td style="color:var(--muted)">(Em branco)</td><td style="color:var(--muted)">Movimentos sem conta</td><td></td><td class="v neg">${fmt(branco)}</td></tr>`
+    + `<tr><td colspan="3"><b>Saldo de todas as contas</b></td><td class="v"><b>${fmt(total)}</b></td></tr>`;
+  const cartoes = CONTAS.map((c) => `<div class="cartao"><div class="l1"><span>${c.banco || "Dinheiro"}</span>${c.padrao ? '<span class="pill p-acento">Padrão</span>' : ""}</div><div class="l2">${c.nome}</div><div class="l3"><span class="num">${c.agconta}</span><b>${fmt(saldoHoje(c.id))}</b></div></div>`).join("")
+    + `<div class="cartao"><div class="l2" style="color:var(--muted)">(Em branco)</div><div class="l3"><span class="num">Movimentos sem conta</span><b class="neg">${fmt(branco)}</b></div></div>`
+    + `<div class="cartao"><div class="l3" style="margin:0"><b>Saldo de todas as contas</b><b>${fmt(total)}</b></div></div>`;
+  return `
+  <div class="topo"><h1>Contas financeiras</h1><div class="botoes"><button class="btn prim">Nova conta</button></div></div>
+  <div class="card tabela-card"><div class="so-mesa"><table><thead><tr><th>Conta</th><th>Banco</th><th>Agência / conta</th><th class="v">Saldo de hoje (R$)</th></tr></thead><tbody>${linhas}</tbody></table></div>
+    <div class="cartoes" style="padding:10px">${cartoes}</div></div>`;
+}
+
+// ───────── Roteiro ─────────
+function render() {
+  const h = (location.hash || "#fluxo-diario").slice(1);
+  const pag = document.getElementById("pagina"), cam = document.getElementById("camada");
+  cam.innerHTML = "";
+  const extrato = { "extrato": "", "extrato-nova": "nova", "extrato-mais-filtros": "filtros", "extrato-lote": "lote", "extrato-linha": "linha", "transferencia": "" };
+  if (h in extrato) pag.innerHTML = telaExtrato(extrato[h]);
+  else if (h === "fluxo-mensal") pag.innerHTML = telaMensal();
+  else if (h === "competencia") pag.innerHTML = telaCompetencia();
+  else if (h === "contas") pag.innerHTML = telaContas();
+  else pag.innerHTML = telaDiario(h === "fluxo-conta");
+  const abrir = { "extrato-nova": "menu-nova", "extrato-mais-filtros": "menu-filtros", "extrato-lote": "menu-lote", "extrato-linha": "menu-linha-2" }[h];
+  if (abrir) document.getElementById(abrir).classList.add("aberto");
+  if (h === "transferencia") cam.innerHTML = gavetaTransferencia();
+  document.title = `${pag.querySelector("h1").textContent} (rascunho)`;
+}
+document.addEventListener("click", (e) => {
+  const m = e.target.closest("[data-menu]"), ir = e.target.closest("[data-ir]"), sel = e.target.closest("[data-abre]");
+  if (ir) { location.hash = ir.dataset.ir; return; }
+  if (sel) { document.getElementById("seletor").classList.toggle("aberto"); return; }
+  if (m) { const alvo = document.getElementById(m.dataset.menu); const ja = alvo.classList.contains("aberto"); document.querySelectorAll(".menu.aberto").forEach((x) => x.classList.remove("aberto")); if (!ja) alvo.classList.add("aberto"); return; }
+  if (!e.target.closest(".menu, .seletor")) document.querySelectorAll(".menu.aberto, .seletor.aberto").forEach((x) => x.classList.remove("aberto"));
+  if (e.target.closest(".veu") || e.target.textContent === "×" || e.target.textContent === "Cancelar") location.hash = "extrato";
+});
+addEventListener("hashchange", render);
+render();
+</script>
+</body>
+</html>
