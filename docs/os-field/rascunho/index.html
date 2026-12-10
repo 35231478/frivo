@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OS aberta (rascunho)</title>
+<!--
+  Rascunho da fase 1 (docs/os-field/proposta.md). HTML estático, dados fictícios (a empresa de demonstração).
+  Estados: index.html#geral | #editar-atividade | #formularios | #vinculos | #produtos | #servicos | #despesas
+           #movimentacoes | #anexos | #orcamentos | #comentarios | #historico | #cobranca
+           #compartilhar | #mais-opcoes | #relatorio-cliente
+  Cores: os tokens de lib/ui/tokens.ts (docs/design-system.md). Nada aqui é código do produto.
+-->
+<style>
+  :root {
+    --page: #F7F8FA; --borda: #E4E7EC; --campo: #CFD5DE; --linha: #EEF1F5;
+    --ink: #1A2230; --muted: #5B6472; --subtle: #8A94A6;
+    --acento: #0E7490; --acento-hover: #0B5566; --acento-claro: #E6F2F5;
+    --atrasado: #B42318; --atrasado-claro: #FEF3F2;
+    --ok: #067647; --ok-claro: #ECFDF3; --aviso: #B54708; --aviso-claro: #FFFAEB;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 Inter, "Segoe UI", system-ui, sans-serif; }
+  svg.ic { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  a { color: var(--acento); text-decoration: none; }
+  .pagina { max-width: 1260px; margin: 0 auto; padding: 20px 24px 40px; }
+
+  /* Topo */
+  .topo { background: #fff; border-bottom: 1px solid var(--borda); }
+  .topo-in { max-width: 1260px; margin: 0 auto; padding: 18px 24px 0; }
+  .l1 { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .voltar { color: var(--muted); display: inline-flex; }
+  h1 { font: 700 24px/1.2 Archivo, Inter, system-ui, sans-serif; margin: 0; letter-spacing: -.01em; }
+  .atualizado { color: var(--subtle); font-size: 12px; }
+  .acoes-topo { margin-left: auto; display: flex; gap: 8px; }
+  .btn { height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--campo); background: #fff; color: var(--ink); font: 500 13px Inter, system-ui, sans-serif; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; }
+  .btn.pri { background: var(--acento); border-color: var(--acento); color: #fff; font-weight: 600; }
+  .btn.leve { border-color: transparent; color: var(--acento); padding: 0 8px; }
+  .btn.ico { width: 38px; padding: 0; justify-content: center; }
+  .l2 { color: var(--muted); margin: 4px 0 0; font-size: 14px; }
+  .l2 b { color: var(--ink); font-weight: 600; }
+  .l3 { display: flex; align-items: center; gap: 12px; margin: 10px 0 0; flex-wrap: wrap; }
+  .situacao { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+  .bola { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  .falta { color: var(--muted); font-weight: 400; }
+  .trilha { display: inline-flex; gap: 3px; align-items: center; }
+  .trilha i { width: 18px; height: 4px; border-radius: 2px; background: var(--borda); display: block; }
+  .trilha i.f { background: var(--acento); }
+  .trilha-txt { font-size: 12px; color: var(--muted); }
+  .l3 .dir { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .tambem { font-size: 13px; color: var(--muted); }
+  .tambem b { color: var(--aviso); }
+  .pill { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 2px 8px; white-space: nowrap; display: inline-block; }
+  .p-alta { color: var(--aviso); background: var(--aviso-claro); }
+  .p-ok { color: var(--ok); background: var(--ok-claro); }
+  .p-ag { color: var(--acento); background: var(--acento-claro); }
+  .p-cinza { color: var(--muted); background: var(--linha); }
+  .p-red { color: var(--atrasado); background: var(--atrasado-claro); }
+
+  /* Abas */
+  .abas { display: flex; gap: 2px; margin-top: 14px; overflow-x: auto; scrollbar-width: none; }
+  .abas::-webkit-scrollbar { display: none; }
+  .aba { padding: 10px 12px; font-size: 13px; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; cursor: pointer; }
+  .aba span { color: var(--subtle); font-weight: 400; }
+  .aba.on { color: var(--acento); border-bottom-color: var(--acento); font-weight: 600; }
+  .aba.on span { color: var(--acento); }
+  .aba.extra { margin-left: 8px; border-left: 1px solid var(--borda); padding-left: 16px; }
+
+  /* Cards */
+  .card { background: #fff; border: 1px solid var(--borda); border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,.04); padding: 18px 20px; }
+  .card + .card { margin-top: 14px; }
+  .editar > .card, .duas > .card, .chat > .card { margin-top: 0; }
+  .card-tit { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .card-tit h2 { font: 600 15px/1.3 Archivo, Inter, system-ui, sans-serif; margin: 0; }
+  .card-tit .dir { margin-left: auto; display: flex; gap: 2px; color: var(--muted); }
+  .icb { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); cursor: pointer; }
+  .icb:hover { background: var(--linha); }
+  .rot { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .campo { min-height: 40px; border: 1px solid var(--campo); border-radius: 10px; background: #fff; display: flex; align-items: center; padding: 0 12px; gap: 8px; }
+  .campo .dir { margin-left: auto; display: flex; gap: 2px; }
+  .campo.area { align-items: flex-start; padding: 10px 12px; min-height: 76px; }
+  .quadro { background: var(--page); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+  .quadro .dir { margin-left: auto; }
+  .dl { display: grid; grid-template-columns: 150px 1fr; gap: 9px 12px; font-size: 13px; }
+  .dl dt { color: var(--muted); }
+  .dl dd { margin: 0; min-width: 0; }
+  .sep { border: 0; border-top: 1px solid var(--linha); margin: 14px 0; }
+  .contador { font-size: 11px; color: var(--subtle); text-align: right; margin-top: 4px; }
+  .resumo-txt { font-size: 13.5px; color: var(--ink); }
+  .resumo-pe { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--subtle); }
+  .valor { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; }
+  .valor b { font-variant-numeric: tabular-nums; }
+
+  /* Geral */
+  .geral { display: grid; grid-template-columns: 430px 1fr; gap: 20px; align-items: start; }
+  .ativ-topo { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .ativ-topo h2 { font: 600 16px Archivo, Inter, system-ui, sans-serif; margin: 0; }
+  .ativ-topo h2 span { color: var(--muted); font-weight: 500; }
+  .ativ-topo .dir { margin-left: auto; display: flex; gap: 8px; }
+  .sel { height: 34px; border: 1px solid var(--campo); border-radius: 10px; padding: 0 10px; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; background: #fff; }
+  .plano { font-size: 12px; color: var(--muted); background: #fff; border: 1px dashed var(--campo); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; }
+  .ativ { background: #fff; border: 1px solid var(--borda); border-radius: 14px; padding: 14px 16px; }
+  .ativ + .ativ { margin-top: 12px; }
+  .ativ-l1 { display: flex; align-items: center; gap: 8px; }
+  .ativ-l1 b { font-size: 14.5px; }
+  .ativ-l1 .dir { margin-left: auto; display: flex; gap: 2px; }
+  .ativ-grade { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; margin-top: 12px; font-size: 13px; }
+  .ativ-grade .rot { margin: 0 0 2px; }
+  .ativ-obs { margin-top: 12px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--linha); padding-top: 10px; }
+  .ativ-obs b { color: var(--ink); font-weight: 500; }
+  .ativ-pe { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 12.5px; }
+  .ativ-pe .dir { margin-left: auto; }
+  .avatar { width: 22px; height: 22px; border-radius: 50%; background: var(--acento-claro); color: var(--acento); font: 600 10px/22px Inter, sans-serif; text-align: center; flex: none; display: inline-block; }
+  .pessoa { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* Editar atividade */
+  .migalha { font-size: 13px; color: var(--muted); margin-bottom: 14px; display: flex; align-items: center; gap: 6px; }
+  .migalha a { font-weight: 500; }
+  .migalha b { color: var(--ink); font-weight: 600; }
+  .editar { display: grid; grid-template-columns: 1fr 360px; gap: 20px; align-items: start; }
+  .grade2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grade3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+  .bloco + .bloco { margin-top: 14px; }
+  .aviso { font-size: 12px; color: var(--aviso); background: var(--aviso-claro); border-radius: 8px; padding: 6px 10px; margin-top: 10px; display: flex; align-items: center; gap: 6px; }
+  .sub { font: 600 13px Inter, system-ui, sans-serif; margin: 18px 0 10px; padding-top: 14px; border-top: 1px solid var(--linha); }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--borda); border-radius: 999px; padding: 3px 10px 3px 4px; font-size: 13px; margin: 0 6px 6px 0; }
+  .rodape-edit { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+  /* Formulários */
+  .duas { display: grid; grid-template-columns: 360px 1fr; gap: 20px; align-items: start; }
+  .lista { padding: 6px; }
+  .item { padding: 10px 12px; border-radius: 10px; cursor: pointer; }
+  .item + .item { margin-top: 2px; }
+  .item.on { background: var(--acento-claro); }
+  .item-l1 { display: flex; align-items: center; gap: 8px; }
+  .item-l1 b { font-size: 13.5px; }
+  .item-l1 .dir { margin-left: auto; }
+  .item small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .busca { height: 36px; border: 1px solid var(--campo); border-radius: 10px; display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--subtle); font-size: 13px; margin: 6px 6px 8px; }
+  .pergunta { padding: 10px 0; border-top: 1px solid var(--linha); display: flex; gap: 12px; font-size: 13px; }
+  .pergunta:first-of-type { border-top: 0; }
+  .pergunta .r { margin-left: auto; font-weight: 600; white-space: nowrap; }
+  .fotos { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .foto { width: 92px; height: 70px; border-radius: 8px; background: linear-gradient(135deg, #D9DEE5, #EEF1F5); position: relative; border: 1px solid var(--borda); }
+  .foto::after { content: ""; position: absolute; left: 14px; right: 14px; top: 22px; height: 14px; border-radius: 3px; background: #fff; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+  .foto em { position: absolute; left: 4px; bottom: 4px; font: 600 10px Inter, sans-serif; color: #fff; background: rgba(26,34,48,.75); padding: 1px 5px; border-radius: 4px; font-style: normal; }
+  .legenda { font-size: 11px; color: var(--muted); width: 92px; margin-top: 3px; }
+  .chave { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+  .sw { width: 32px; height: 18px; border-radius: 999px; background: var(--acento); position: relative; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 16px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+  .sw.off { background: var(--campo); }
+  .sw.off::after { left: 2px; }
+
+  /* Tabelas */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--borda); }
+  td { padding: 10px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+  td.v, th.v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td small { display: block; color: var(--muted); font-size: 12px; }
+  tfoot td { border-bottom: 0; font-weight: 600; background: var(--page); }
+  .tab-topo { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .tab-topo h2 { font: 600 16px Archivo, Inter, system-ui, sans-serif; margin: 0; }
+  .tab-topo .dir { margin-left: auto; display: flex; gap: 8px; }
+  .faixa { border: 1px solid #B9DCE5; background: var(--acento-claro); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; }
+  .faixa-l { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 13px; }
+  .faixa-l .dir { margin-left: auto; display: flex; gap: 6px; }
+  .rolar { overflow-x: auto; }
+
+  /* Movimentações e vínculos */
+  .linha-tempo { position: relative; padding-left: 22px; }
+  .linha-tempo::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: var(--linha); }
+  .mov { position: relative; padding: 0 0 16px; font-size: 13px; }
+  .mov::before { content: ""; position: absolute; left: -20px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid var(--acento); }
+  .mov b { font-weight: 600; }
+  .mov small { display: block; color: var(--muted); font-size: 12px; }
+  .vinc { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-top: 1px solid var(--linha); font-size: 13px; }
+  .vinc:first-child { border-top: 0; }
+  .vinc .tipo { width: 150px; color: var(--muted); flex: none; }
+  .vinc .dir { margin-left: auto; }
+
+  /* Anexos */
+  .grade-anexos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+  .anexo { background: #fff; border: 1px solid var(--borda); border-radius: 12px; overflow: hidden; }
+  .anexo .mini { height: 110px; background: linear-gradient(135deg, #D9DEE5, #EEF1F5); position: relative; }
+  .anexo .mini::after { content: ""; position: absolute; left: 30%; right: 30%; top: 40%; height: 18px; border-radius: 4px; background: #fff; }
+  .anexo .mini.pdf { background: var(--linha); }
+  .anexo .mini.pdf::after { content: "PDF"; left: 50%; top: 50%; right: auto; height: auto; transform: translate(-50%, -50%); background: none; font: 700 13px Inter, sans-serif; color: var(--muted); }
+  .anexo .mini.ass { background: #fff; border-bottom: 1px solid var(--linha); }
+  .anexo .mini.ass::after { content: ""; left: 18%; right: 18%; top: 46%; height: 26px; background: none; border-bottom: 2px solid var(--ink); border-radius: 0 0 40% 60%; }
+  .anexo .info { padding: 8px 10px; font-size: 12.5px; }
+  .anexo .info b { display: block; font-weight: 500; }
+  .anexo .info small { color: var(--muted); }
+  .anexo .info .l { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+
+  /* Comentários e histórico */
+  .chat { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .msg { max-width: 88%; padding: 9px 12px; border-radius: 12px; background: var(--page); font-size: 13px; margin-top: 10px; }
+  .msg.eu { margin-left: auto; background: var(--acento-claro); }
+  .msg small { display: block; color: var(--muted); font-size: 11.5px; margin-bottom: 2px; }
+  .msg .cit { border-left: 3px solid var(--campo); padding-left: 8px; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  .escrever { display: flex; gap: 8px; margin-top: 14px; }
+  .escrever .campo { flex: 1; color: var(--subtle); }
+  .dia { font: 600 12px Inter, sans-serif; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 18px 0 8px; }
+  .dia:first-child { margin-top: 0; }
+  .ev { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--linha); font-size: 13px; }
+  .ev .hora { width: 44px; color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }
+  .ev .txt { flex: 1; min-width: 0; }
+  .ev small { color: var(--muted); }
+  .difs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .dif { border-radius: 10px; padding: 8px 10px; font-size: 12.5px; }
+  .dif.antes { background: var(--atrasado-claro); }
+  .dif.depois { background: var(--ok-claro); }
+  .dif b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
+  .filtros { display: flex; gap: 6px; flex-wrap: wrap; }
+  .filtro { font-size: 12.5px; border: 1px solid var(--borda); border-radius: 999px; padding: 4px 10px; background: #fff; }
+  .filtro.on { border-color: var(--acento); color: var(--acento); background: var(--acento-claro); font-weight: 600; }
+
+  /* Janelas */
+  .fundo { position: fixed; inset: 0; background: rgba(26,34,48,.35); display: none; z-index: 10; }
+  .janela { position: fixed; z-index: 11; top: 90px; left: 50%; transform: translateX(-50%); width: 520px; max-width: calc(100vw - 24px); background: #fff; border-radius: 16px; box-shadow: 0 20px 40px rgba(16,24,40,.18); display: none; }
+  .janela-tit { display: flex; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--linha); }
+  .janela-tit h2 { font: 600 17px Archivo, Inter, sans-serif; margin: 0; }
+  .janela-tit .dir { margin-left: auto; }
+  .janela-corpo { padding: 16px 20px 20px; }
+  .parte + .parte { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--linha); }
+  .parte h3 { font-size: 14px; margin: 0 0 2px; }
+  .parte p { font-size: 12.5px; color: var(--muted); margin: 0 0 10px; }
+  .canais { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .canal { border: 1px solid var(--borda); border-radius: 12px; padding: 12px 8px; text-align: center; font-size: 12.5px; font-weight: 500; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .canal svg.ic { width: 20px; height: 20px; color: var(--acento); }
+  .link-linha { display: flex; gap: 8px; margin-top: 10px; }
+  .link-linha .campo { flex: 1; font-size: 12.5px; color: var(--muted); overflow: hidden; white-space: nowrap; min-height: 36px; }
+  .menu { position: absolute; z-index: 11; right: max(70px, calc((100vw - 96px - 1260px) / 2 + 70px)); top: 64px; width: 300px; background: #fff; border: 1px solid var(--borda); border-radius: 12px; box-shadow: 0 12px 28px rgba(16,24,40,.14); padding: 6px; display: none; }
+  .menu-item { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border-radius: 8px; font-size: 13.5px; }
+  .menu-item small { display: block; color: var(--muted); font-size: 12px; }
+  .menu-item.red { color: var(--atrasado); }
+  .menu hr { border: 0; border-top: 1px solid var(--linha); margin: 4px 0; }
+  .menu-sec { font-size: 11px; font-weight: 600; color: var(--subtle); text-transform: uppercase; letter-spacing: .05em; padding: 8px 10px 2px; }
+
+  /* Relatório do cliente */
+  .rel { display: none; background: #EEF1F5; min-height: 100vh; padding: 24px 12px; }
+  .folha { max-width: 820px; margin: 0 auto; background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(16,24,40,.08); padding: 32px 36px; }
+  .rel-topo { display: flex; align-items: center; gap: 14px; padding-bottom: 18px; border-bottom: 2px solid var(--acento); }
+  .marca { width: 48px; height: 48px; border-radius: 12px; background: var(--acento); color: #fff; font: 700 16px/48px Archivo, sans-serif; text-align: center; }
+  .rel-topo .dir { margin-left: auto; text-align: right; }
+  .rel h2 { font: 600 15px Archivo, Inter, sans-serif; margin: 22px 0 10px; color: var(--acento-hover); }
+  .rel p { margin: 0; font-size: 13.5px; }
+  .rel-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; font-size: 13px; }
+  .rel-ativ { border: 1px solid var(--borda); border-radius: 10px; padding: 12px 14px; font-size: 13px; }
+  .rel-ativ + .rel-ativ { margin-top: 10px; }
+  .rel-form { border: 1px solid var(--borda); border-radius: 10px; margin-top: 8px; }
+  .rel-form summary { padding: 10px 14px; cursor: pointer; font-size: 13px; font-weight: 600; display: flex; }
+  .rel-form summary span { margin-left: auto; color: var(--ok); font-weight: 500; }
+  .rel-form .pergunta { margin: 0 14px; }
+  .assin { border-top: 1px solid var(--ink); width: 260px; margin-top: 46px; padding-top: 6px; font-size: 12.5px; }
+  .rel-acoes { max-width: 820px; margin: 0 auto 12px; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; align-items: center; }
+
+  .lista-fundo { position: fixed; inset: 0; background: var(--page); z-index: 0; }
+  .lista-fundo .lf-topo { height: 56px; border-bottom: 1px solid var(--borda); background: #fff; display: flex; align-items: center; padding: 0 20px; font: 600 15px Archivo, Inter, sans-serif; color: var(--muted); }
+  .lista-fundo .lf-l { height: 44px; border-bottom: 1px solid var(--linha); margin: 0 20px; display: flex; align-items: center; gap: 16px; font-size: 12px; color: var(--subtle); }
+  .lista-fundo .lf-l b { color: var(--muted); font-weight: 600; width: 64px; }
+  #app { position: relative; z-index: 1; margin-left: 96px; background: var(--page); min-height: 100vh; box-shadow: -12px 0 32px rgba(16,24,40,.14); }
+  .fechar-painel { width: 38px; padding: 0; justify-content: center; }
+  .tela { display: none; }
+  .tela.on { display: block; }
+  .so-cel { display: none; }
+
+  /* Celular */
+  @media (max-width: 720px) {
+    .topo-in { padding: 12px 14px 0; }
+    h1 { font-size: 20px; }
+    .l1 { gap: 8px; }
+    .atualizado { width: 100%; order: 5; margin-top: -6px; }
+    .acoes-topo .txt { display: none; }
+    .acoes-topo .btn { width: 38px; padding: 0; justify-content: center; }
+    .l2, .l3 { margin-left: 0; }
+    .l3 .dir { margin-left: 0; width: 100%; flex-direction: column; align-items: stretch; gap: 6px; }
+    .l3 .dir .btn.pri { justify-content: center; height: 42px; }
+    .tambem { text-align: center; }
+    .pagina { padding: 14px 12px 32px; }
+    .geral { display: block; }
+    .geral > .col + .col { margin-top: 18px; }
+    #app { margin-left: 0; box-shadow: none; }
+    .lista-fundo { display: none; }
+    .ativ-grade { grid-template-columns: 1fr 1fr; }
+    .ativ-topo { flex-wrap: wrap; }
+    .ativ-topo .dir { margin-left: 0; width: 100%; }
+    .ativ-topo .dir .btn { flex: 1; justify-content: center; }
+    .dl { grid-template-columns: 120px 1fr; }
+    .editar, .duas, .chat { grid-template-columns: 1fr; display: grid; }
+    .grade2, .grade3 { grid-template-columns: 1fr; }
+    .so-desk { display: none; }
+    .so-cel { display: block; }
+    .grade-anexos { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .card { padding: 14px; }
+    .vinc { flex-wrap: wrap; }
+    .vinc .tipo { width: 100%; }
+    .difs { grid-template-columns: 1fr; }
+    .menu { right: 10px; left: 10px; width: auto; }
+    .janela { top: auto; bottom: 0; transform: none; left: 0; width: 100%; max-width: none; border-radius: 16px 16px 0 0; }
+    .folha { padding: 20px 16px; }
+    .rel-grade { grid-template-columns: 1fr; }
+    .tab-topo { flex-wrap: wrap; }
+    .tab-topo .dir { margin-left: 0; }
+    .ev { flex-wrap: wrap; }
+    .rel-acoes .filtros { width: 100%; margin-right: 0 !important; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-voltar" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></symbol>
+  <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15l3 3 3-3"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-arq" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+  <symbol id="i-mapa" viewBox="0 0 24 24"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-mais-sinal" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-refazer" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-ia" viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18 9.5l-4.2 1.9L12 16l-1.8-4.6L6 9.5l4.2-1.9z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></symbol>
+  <symbol id="i-caneta" viewBox="0 0 24 24"><path d="M3 21c3-1 5-4 9-4s4 3 9 2"/><path d="M14 4l6 6-8 8H6v-6z"/></symbol>
+  <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></symbol>
+  <symbol id="i-rel" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
+  <symbol id="i-cifrao" viewBox="0 0 24 24"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></symbol>
+  <symbol id="i-ajuste" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="i-cancel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol>
+  <symbol id="i-seta" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+</svg>
+
+<div class="lista-fundo" aria-hidden="true">
+  <div class="lf-topo">Ordens de serviço</div>
+  <div class="lf-l"><b>OS-1231</b>Agendada</div><div class="lf-l"><b>OS-1229</b>Agendada</div><div class="lf-l"><b>OS-1224</b>Em execução</div>
+  <div class="lf-l"><b>OS-1220</b>Concluída</div><div class="lf-l"><b>OS-1218</b>Faturada</div><div class="lf-l"><b>OS-1215</b>Faturada</div>
+  <div class="lf-l"><b>OS-1209</b>Concluída</div><div class="lf-l"><b>OS-1204</b>Faturada</div><div class="lf-l"><b>OS-1201</b>Cancelada</div>
+  <div class="lf-l"><b>OS-1197</b>Faturada</div><div class="lf-l"><b>OS-1190</b>Faturada</div><div class="lf-l"><b>OS-1188</b>Faturada</div>
+</div>
+<div id="app">
+<header class="topo">
+  <div class="topo-in">
+    <div class="l1">
+      <h1>OS-1220</h1>
+      <span class="pill p-alta">Alta</span>
+      <span class="atualizado">Atualizado em 09/12/2026 às 14:32</span>
+      <div class="acoes-topo">
+        <a class="btn" href="#compartilhar"><svg class="ic"><use href="#i-share"/></svg><span class="txt">Compartilhar</span></a>
+        <a class="btn" href="#geral"><svg class="ic"><use href="#i-pdf"/></svg><span class="txt">Exportar em PDF</span></a>
+        <a class="btn" href="#mais-opcoes"><svg class="ic"><use href="#i-mais"/></svg><span class="txt">Mais opções</span></a>
+        <a class="btn fechar-painel" href="#geral" title="Fechar e voltar à lista"><svg class="ic"><use href="#i-x"/></svg></a>
+      </div>
+    </div>
+    <div class="l2"><b>Colégio Novo Horizonte</b> · Matriz, Goiânia/GO</div>
+    <div class="l3">
+      <span class="situacao"><span class="bola"></span>Concluída em sex, 04/12 <span class="falta">· falta conferir</span></span>
+      <span class="trilha" title="Aberta, Agendada, Em execução, Concluída, Conferida, Faturada"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i></span>
+      <span class="trilha-txt">4 de 6</span>
+      <div class="dir">
+        <span class="tambem">Também falta <b>(2)</b></span>
+        <a class="btn pri" href="#movimentacoes">Conferir e faturar</a>
+      </div>
+    </div>
+    <nav class="abas" id="abas">
+      <a class="aba" data-aba="geral" href="#geral">Geral</a>
+      <a class="aba" data-aba="formularios" href="#formularios">Formulários <span>(3)</span></a>
+      <a class="aba" data-aba="vinculos" href="#vinculos">Vínculos <span>(4)</span></a>
+      <a class="aba" data-aba="produtos" href="#produtos">Produtos</a>
+      <a class="aba" data-aba="servicos" href="#servicos">Serviços</a>
+      <a class="aba" data-aba="despesas" href="#despesas">Despesas <span>(1)</span></a>
+      <a class="aba" data-aba="movimentacoes" href="#movimentacoes">Movimentações</a>
+      <a class="aba" data-aba="anexos" href="#anexos">Anexos <span>(13)</span></a>
+      <a class="aba" data-aba="orcamentos" href="#orcamentos">Orçamentos <span>(1)</span></a>
+      <a class="aba" data-aba="comentarios" href="#comentarios">Comentários <span>(1)</span></a>
+      <a class="aba" data-aba="historico" href="#historico">Histórico</a>
+      <a class="aba extra" data-aba="cobranca" href="#cobranca">Cobrança</a>
+    </nav>
+  </div>
+</header>
+
+<main class="pagina">
+
+<!-- GERAL -->
+<section class="tela" id="t-geral">
+  <div class="geral">
+    <div class="col">
+      <div class="card o1">
+        <div class="card-tit"><h2>Resumo da OS</h2>
+          <div class="dir"><span class="icb" title="Refazer"><svg class="ic"><use href="#i-refazer"/></svg></span><span class="icb" title="Editar"><svg class="ic"><use href="#i-edit"/></svg></span></div>
+        </div>
+        <div class="resumo-txt">O cliente chamou porque o disjuntor do auditório desarmava. A equipe corretiva foi em 04/12, encontrou a serpentina da condensadora suja e o aperto dos bornes frouxo, fez a manutenção dos três aparelhos e deixou todos funcionando. O técnico pediu a limpeza da serpentina como adicional, ainda a decidir.</div>
+        <div class="resumo-pe"><svg class="ic" style="width:13px;height:13px"><use href="#i-ia"/></svg>Gerado pela Frivo IA em 09/12, 14:30 · <a href="#geral">Mostrar mais</a></div>
+      </div>
+
+      <div class="card o3">
+        <div class="card-tit"><h2>Dados do cliente</h2></div>
+        <div class="campo"><b style="font-weight:500">Colégio Novo Horizonte</b><span class="dir"><span class="icb" title="Copiar"><svg class="ic"><use href="#i-copy"/></svg></span><span class="icb" title="Trocar o cliente"><svg class="ic"><use href="#i-edit"/></svg></span></span></div>
+        <div class="quadro"><span>CNPJ 12.345.678/0001-90</span><a class="dir" href="#geral">Ver mais detalhes</a></div>
+      </div>
+
+      <div class="card o4">
+        <div class="card-tit"><h2>Localização</h2></div>
+        <div class="campo">Matriz<span class="dir"><span class="icb" title="Trocar o local"><svg class="ic"><use href="#i-edit"/></svg></span></span></div>
+        <div class="rot" style="margin-top:12px">Endereço da OS</div>
+        <div class="quadro" style="margin-top:0"><span>Rua 7, 120, Setor Oeste, Goiânia/GO, 74110-090</span><span class="dir icb" title="Abrir no mapa"><svg class="ic"><use href="#i-mapa"/></svg></span></div>
+      </div>
+
+      <div class="card o5">
+        <div class="card-tit"><h2>Dados da OS</h2><div class="dir"><span class="icb" title="Editar"><svg class="ic"><use href="#i-edit"/></svg></span></div></div>
+        <dl class="dl">
+          <dt>Marcadores</dt><dd><span class="pill p-ag">Contrato escolar</span> <span class="pill p-cinza">Auditório</span> <a href="#geral" style="font-size:12px;white-space:nowrap">+ Marcar</a></dd>
+          <dt>Identificador</dt><dd>CH-2026-0418</dd>
+          <dt>Prazo</dt><dd>04/12/2026 <span class="pill p-ok">Encerrada</span></dd>
+          <dt>Tipo de OS</dt><dd>Manutenção corretiva · 2 h</dd>
+          <dt>Acordo de atendimento</dt><dd>Comparecer até 03/12, 18:00 <span class="pill p-ok">Cumprido</span><br>Resolver até 05/12, 18:00 <span class="pill p-ok">Cumprido</span></dd>
+        </dl>
+        <div class="rot" style="margin-top:12px">Descrição</div>
+        <div class="campo area">Disjuntor do auditório desarmando à tarde, quando os três aparelhos ligam juntos.</div>
+        <div class="contador">82 / 2.000 · <a href="#geral">Reescrever com IA</a></div>
+        <hr class="sep">
+        <dl class="dl">
+          <dt>Prioridade</dt><dd>Alta</dd>
+          <dt>Responsável</dt><dd>Marina Duarte</dd>
+          <dt>Origem</dt><dd>Telefone</dd>
+          <dt>Aberta</dt><dd>02/12/2026 às 09:00 por Marina Duarte</dd>
+          <dt>Data prevista</dt><dd>04/12/2026</dd>
+          <dt>Início · Conclusão</dt><dd>04/12, 15:00 · 04/12, 17:07</dd>
+          <dt>Contrato</dt><dd><a href="#vinculos">CT-0031 Manutenção mensal</a></dd>
+          <dt>Etapas com prazo</dt><dd>Nenhuma · <a href="#geral">Ver etapas</a></dd>
+        </dl>
+      </div>
+
+      <div class="card o6">
+        <div class="card-tit"><h2>Valores</h2></div>
+        <div class="valor"><span>Orçado</span><b>R$ 490,01</b></div>
+        <div class="valor"><span>Executado</span><b>R$ 600,00</b></div>
+        <div class="valor"><span>Faturado</span><b>R$ 0,00</b></div>
+        <div class="valor"><span>Pagamento</span><b>Previsto</b></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="o2">
+        <div class="ativ-topo">
+          <h2>Atividades <span>(2/20)</span></h2>
+          <div class="dir">
+            <span class="sel">Todas, sem as arquivadas <svg class="ic" style="width:14px;height:14px"><use href="#i-seta"/></svg></span>
+            <a class="btn" href="#geral"><svg class="ic"><use href="#i-mais-sinal"/></svg>Nova atividade</a>
+          </div>
+        </div>
+
+        <div class="ativ">
+          <div class="ativ-l1">
+            <span class="pill p-ok">Concluída</span><b>Disjuntor desarmando</b>
+            <div class="dir">
+              <a class="icb" href="#compartilhar" title="Compartilhar o relatório da visita"><svg class="ic"><use href="#i-share"/></svg></a>
+              <a class="icb" href="#editar-atividade" title="Editar"><svg class="ic"><use href="#i-edit"/></svg></a>
+              <span class="icb" title="Arquivar (cancelar)"><svg class="ic"><use href="#i-arq"/></svg></span>
+            </div>
+          </div>
+          <div class="ativ-grade">
+            <div><div class="rot">Responsável</div><span class="pessoa"><span class="avatar">TB</span>Thiago Barros</span></div>
+            <div><div class="rot">Equipe</div>Equipe Corretiva · +1</div>
+            <div><div class="rot">Agendamento</div>04/12/2026, 15:00</div>
+            <div><div class="rot">Duração</div>2 h estimada · <b>2 h 07</b> real</div>
+          </div>
+          <div class="ativ-obs"><b>Observação:</b> levar escada de 3 m, o auditório tem pé-direito alto.</div>
+          <div class="ativ-pe">
+            <a href="#formularios">3 de 3 equipamentos feitos</a>
+            <span style="color:var(--muted)">Visualizado em 03/12, 18:12</span>
+            <span class="dir"><span class="pill p-ag">1 adicional a decidir</span></span>
+          </div>
+        </div>
+
+        <div class="ativ">
+          <div class="ativ-l1">
+            <span class="pill p-cinza">Agendada</span><b>Retorno: limpeza da serpentina</b>
+            <div class="dir">
+              <a class="icb" href="#compartilhar" title="Compartilhar"><svg class="ic"><use href="#i-share"/></svg></a>
+              <a class="icb" href="#editar-atividade" title="Editar"><svg class="ic"><use href="#i-edit"/></svg></a>
+              <span class="icb" title="Arquivar (cancelar)"><svg class="ic"><use href="#i-arq"/></svg></span>
+            </div>
+          </div>
+          <div class="ativ-grade">
+            <div><div class="rot">Responsável</div><span class="pessoa"><span class="avatar">IN</span>Igor Nogueira</span></div>
+            <div><div class="rot">Equipe</div>Equipe Corretiva</div>
+            <div><div class="rot">Agendamento</div>11/12/2026, 08:00</div>
+            <div><div class="rot">Duração</div>1 h estimada</div>
+          </div>
+          <div class="ativ-obs"><b>Recado da visita anterior:</b> a condensadora fica na laje, pedir a chave na portaria.</div>
+          <div class="ativ-pe">
+            <span style="color:var(--muted)">Ainda não visualizada</span>
+            <span class="dir"><a class="btn" href="#geral" style="height:32px"><svg class="ic"><use href="#i-play"/></svg>Executar</a></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- EDITAR ATIVIDADE -->
+<section class="tela" id="t-editar-atividade">
+  <div class="migalha"><a href="#geral">Geral</a> › <b>Editar atividade</b></div>
+  <div class="editar">
+    <div class="card">
+      <div class="grade3">
+        <div><div class="rot">Situação</div><div class="campo"><span class="pill p-ok">Concluída</span><span class="dir"><svg class="ic"><use href="#i-seta"/></svg></span></div></div>
+        <div><div class="rot">Classificação</div><div class="campo">Chamado do cliente<span class="dir"><svg class="ic"><use href="#i-seta"/></svg></span></div></div>
+        <div><div class="rot">Título</div><div class="campo">Disjuntor desarmando</div></div>
+      </div>
+      <div class="grade3" style="margin-top:14px">
+        <div><div class="rot">Tipo de OS</div><div class="campo">Manutenção corretiva<span class="dir"><svg class="ic"><use href="#i-seta"/></svg></span></div></div>
+        <div><div class="rot">Duração estimada</div><div class="campo">2 h</div></div>
+        <div><div class="rot">Prazo da atividade</div><div class="campo">04/12/2026</div></div>
+      </div>
+      <div class="grade2" style="margin-top:14px">
+        <div><div class="rot">Data / hora do agendamento</div><div class="campo">04/12/2026 · 15:00</div></div>
+        <div><div class="rot">Visualizado em</div><div class="campo" style="background:var(--page);color:var(--muted)">03/12/2026 · 18:12, pelo app</div></div>
+      </div>
+      <div style="margin-top:14px"><div class="rot">Observação</div><div class="campo area">Levar escada de 3 m, o auditório tem pé-direito alto.</div></div>
+
+      <div class="sub">Execução</div>
+      <div class="grade2">
+        <div><div class="rot">Data / hora de início</div><div class="campo">04/12/2026 · 15:00</div></div>
+        <div><div class="rot">Data / hora de conclusão</div><div class="campo">04/12/2026 · 17:07</div></div>
+      </div>
+      <div class="aviso">Vêm do app do colaborador. Ajuste se necessário: a troca fica no histórico.</div>
+      <div style="margin-top:14px"><div class="rot">Descrição da conclusão</div><div class="campo area">Serviço executado conforme o checklist. Equipamentos testados e entregues em funcionamento. Reaperto dos bornes do quadro do auditório.</div></div>
+      <div style="margin-top:14px"><div class="rot">Próximo passo</div><div class="campo">Limpeza da serpentina da condensadora (adicional)</div></div>
+      <div style="margin-top:14px"><div class="rot">Recado para a próxima equipe</div><div class="campo">A condensadora fica na laje, pedir a chave na portaria.</div></div>
+
+      <div class="sub">Relatório ao cliente</div>
+      <div class="grade2">
+        <div><div class="rot">Quem acompanhou</div><div class="campo">Paulo Reis, zelador</div></div>
+        <div><div class="rot">Produto aplicado</div><div class="campo" style="color:var(--subtle)">Nenhum</div></div>
+      </div>
+      <div class="rodape-edit so-desk">
+        <span class="btn" style="margin-right:auto"><svg class="ic"><use href="#i-arq"/></svg>Arquivar</span>
+        <a class="btn" href="#geral">Cancelar</a><a class="btn" href="#geral">Salvar</a><a class="btn pri" href="#geral">Salvar e continuar</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-tit"><h2>Atribuição de equipe</h2></div>
+      <div class="rot">Responsável</div>
+      <div class="campo"><span class="avatar">TB</span>Thiago Barros<span class="dir"><svg class="ic"><use href="#i-seta"/></svg></span></div>
+      <div class="rot" style="margin-top:14px">Outros colaboradores (1/10)</div>
+      <div><span class="chip"><span class="avatar">IN</span>Igor Nogueira <svg class="ic" style="width:12px;height:12px"><use href="#i-x"/></svg></span></div>
+      <div class="campo" style="color:var(--subtle)">Adicionar colaborador ou equipe<span class="dir"><svg class="ic"><use href="#i-seta"/></svg></span></div>
+      <div class="rot" style="margin-top:14px">Quem estava</div>
+      <div style="font-size:13px">Thiago Barros e Igor Nogueira <a href="#editar-atividade">Corrigir</a></div>
+      <div class="rot" style="margin-top:14px">Veículo</div>
+      <div class="campo">PLR0B02, Saveiro<span class="dir"><svg class="ic"><use href="#i-seta"/></svg></span></div>
+    </div>
+    <div class="rodape-edit so-cel">
+      <a class="btn" href="#geral">Cancelar</a><a class="btn pri" href="#geral" style="flex:1;justify-content:center">Salvar e continuar</a>
+    </div>
+  </div>
+</section>
+
+<!-- FORMULÁRIOS -->
+<section class="tela" id="t-formularios">
+  <div class="duas">
+    <div class="card lista">
+      <div class="busca"><svg class="ic"><use href="#i-busca"/></svg>Buscar equipamento ou formulário</div>
+      <div style="display:flex;gap:6px;padding:0 6px 8px" class="filtros"><span class="filtro on">Ativos (3)</span><span class="filtro">Arquivados (0)</span></div>
+      <div class="item on">
+        <div class="item-l1"><span class="pill p-ok">Respondido</span><b>Piso-teto auditório 2</b><span class="dir pill p-ag">18/20 pts</span></div>
+        <small>Checklist de manutenção corretiva · cliente vê</small>
+        <small>Respondido por Thiago Barros, 04/12, 15:42</small>
+      </div>
+      <div class="item">
+        <div class="item-l1"><span class="pill p-ok">Respondido</span><b>Split sala 2</b><span class="dir pill p-ag">16/16 pts</span></div>
+        <small>Checklist de manutenção corretiva · cliente vê</small>
+        <small>Respondido por Thiago Barros, 04/12, 16:20</small>
+      </div>
+      <div class="item">
+        <div class="item-l1"><span class="pill p-ok">Respondido</span><b>Split biblioteca</b><span class="dir pill p-ag">16/16 pts</span></div>
+        <small>Checklist de manutenção corretiva · só a equipe vê</small>
+        <small>Respondido por Igor Nogueira, 04/12, 16:58 · editado por Marina Duarte, 05/12</small>
+      </div>
+      <div style="padding:8px 6px 4px"><a class="btn" href="#formularios" style="width:100%;justify-content:center">Equipamentos da visita</a></div>
+    </div>
+
+    <div class="card">
+      <div class="card-tit"><h2>Piso-teto auditório 2</h2><span class="pill p-ok">Respondido</span><span class="pill p-ag">18/20 pts</span>
+        <div class="dir"><span class="chave"><span class="sw"></span>Cliente vê</span></div>
+      </div>
+      <div style="font-size:12.5px;color:var(--muted);margin:-6px 0 10px">Piso-Teto 60.000 · AeroClima · TAG PAT-147 · visita "Disjuntor desarmando"</div>
+      <div class="pergunta"><span>Desligou a alimentação antes de abrir?</span><span class="r">Sim</span></div>
+      <div class="pergunta"><span>Corrente de operação (A)</span><span class="r">22,4</span></div>
+      <div class="pergunta"><span>Aperto dos bornes</span><span class="r">Reapertado</span></div>
+      <div class="pergunta"><span>Limpeza dos filtros</span><span class="r">Feita</span></div>
+      <div class="pergunta"><span>Serpentina da condensadora</span><span class="r" style="color:var(--aviso)">Suja, pedido adicional</span></div>
+      <div class="pergunta"><span>Temperatura de insuflamento (°C)</span><span class="r">12</span></div>
+      <div class="pergunta" style="display:block"><span>Fotos</span>
+        <div class="fotos">
+          <div><div class="foto"><em>Antes</em></div><div class="legenda">Quadro aberto</div></div>
+          <div><div class="foto"><em>Depois</em></div><div class="legenda">Bornes reapertados</div></div>
+          <div><div class="foto"></div><div class="legenda">Serpentina</div></div>
+          <div><div class="foto"></div><div class="legenda">Etiqueta do aparelho</div></div>
+        </div>
+      </div>
+      <div class="rodape-edit"><span style="margin-right:auto;font-size:12px;color:var(--muted);align-self:center">19 de 19 respondidas</span><span class="btn"><svg class="ic"><use href="#i-arq"/></svg>Arquivar</span><a class="btn" href="#formularios">Responder</a><a class="btn pri" href="#formularios">Salvar</a></div>
+    </div>
+  </div>
+</section>
+
+<!-- VÍNCULOS -->
+<section class="tela" id="t-vinculos">
+  <div class="tab-topo"><h2>Vínculos</h2>
+    <div class="dir"><span class="sel">Todos os tipos <svg class="ic" style="width:14px;height:14px"><use href="#i-seta"/></svg></span><a class="btn" href="#vinculos"><svg class="ic"><use href="#i-mais-sinal"/></svg>Adicionar vínculo</a></div>
+  </div>
+  <div class="card">
+    <div class="vinc"><span class="tipo">Contrato</span><span><b style="font-weight:500">CT-0031 Manutenção mensal</b><br><small style="color:var(--muted)">Vigente até 31/12/2027</small></span><a class="dir" href="#vinculos">Abrir</a></div>
+    <div class="vinc"><span class="tipo">Conversa do WhatsApp</span><span><b style="font-weight:500">Paulo Reis (zelador)</b><br><small style="color:var(--muted)">Ligada em 02/12, ao abrir a OS</small></span><a class="dir" href="#vinculos">Abrir</a></div>
+    <div class="vinc"><span class="tipo">Ordem de serviço</span><span><b style="font-weight:500">OS-1198 Troca do disjuntor do quadro do auditório</b><br><small style="color:var(--muted)">Ligada à mão por Marina Duarte, 05/12</small></span><span class="dir"><a href="#vinculos">Abrir</a> <a href="#vinculos" style="margin-left:10px;color:var(--muted)">Remover</a></span></div>
+    <div class="vinc"><span class="tipo">Retorno combinado</span><span><b style="font-weight:500">Limpeza da serpentina, 11/12</b><br><small style="color:var(--muted)">Atividade 2 desta OS</small></span><a class="dir" href="#geral">Ver</a></div>
+  </div>
+  <p style="font-size:12.5px;color:var(--muted)">Também aparecem aqui, quando há: PMOC, obra, orçamento de origem, pedido do cliente, pedidos de compra e a OS de onde esta veio.</p>
+</section>
+
+<!-- PRODUTOS -->
+<section class="tela" id="t-produtos">
+  <div class="tab-topo"><h2>Produtos</h2><div class="dir"><a class="btn" href="#produtos"><svg class="ic"><use href="#i-mais-sinal"/></svg>Adicionar produto</a></div></div>
+  <div class="card rolar" style="padding:6px 10px">
+    <table>
+      <thead><tr><th>Produto</th><th>Origem</th><th class="v">Previsto</th><th class="v">Usado</th><th class="v">Unitário</th><th class="v">Total</th></tr></thead>
+      <tbody>
+        <tr><td>Terminal olhal 6 mm<small>Catálogo · PRD-0112</small></td><td>Material de campo</td><td class="v">10</td><td class="v">8</td><td class="v">R$ 1,20</td><td class="v">R$ 9,60</td></tr>
+        <tr><td>Fita isolante 19 mm<small>Catálogo · PRD-0045</small></td><td>Material de campo</td><td class="v">1</td><td class="v">1</td><td class="v">R$ 8,90</td><td class="v">R$ 8,90</td></tr>
+        <tr><td>Filtro de ar lavável 60.000<small>Catálogo · PRD-0201</small></td><td>Item da OS</td><td class="v">1</td><td class="v">0</td><td class="v">R$ 70,01</td><td class="v">R$ 0,00</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="4">Previsto R$ 90,01 · executado R$ 18,50</td><td></td><td class="v">R$ 18,50</td></tr></tfoot>
+    </table>
+  </div>
+</section>
+
+<!-- SERVIÇOS -->
+<section class="tela" id="t-servicos">
+  <div class="tab-topo"><h2>Serviços</h2><div class="dir"><a class="btn" href="#servicos"><svg class="ic"><use href="#i-mais-sinal"/></svg>Adicionar serviço</a></div></div>
+  <div class="faixa">
+    <b style="font-size:13px;color:var(--acento-hover)">Adicional pedido em campo (1)</b>
+    <div class="faixa-l">
+      <span>Limpeza da serpentina da condensadora<br><small style="color:var(--muted)">Thiago Barros, 04/12 · Preço a cobrar R$ 180,00</small></span>
+      <span class="dir"><span class="btn" style="height:32px">A avaliar</span><span class="btn" style="height:32px;color:var(--ok)">Cobrar</span><span class="btn" style="height:32px">Não cobrar</span></span>
+    </div>
+  </div>
+  <div class="card rolar" style="padding:6px 10px">
+    <table>
+      <thead><tr><th>Serviço</th><th>Executado</th><th class="v">Qtd.</th><th class="v">Unitário</th><th class="v">Total</th></tr></thead>
+      <tbody>
+        <tr><td>Manutenção corretiva em split<small>Catálogo · SRV-0007</small></td><td><span class="pill p-ok">Sim</span></td><td class="v">3</td><td class="v">R$ 133,33</td><td class="v">R$ 400,00</td></tr>
+        <tr><td>Reaperto de quadro elétrico<small>Linha livre</small></td><td><span class="pill p-ok">Sim</span></td><td class="v">1</td><td class="v">R$ 200,00</td><td class="v">R$ 200,00<small>valor manual</small></td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">Previsto R$ 400,00 · executado R$ 600,00</td><td></td><td class="v">R$ 600,00</td></tr></tfoot>
+    </table>
+  </div>
+</section>
+
+<!-- DESPESAS -->
+<section class="tela" id="t-despesas">
+  <div class="tab-topo"><h2>Despesas</h2><div class="dir"><a class="btn" href="#despesas"><svg class="ic"><use href="#i-mais-sinal"/></svg>Lançar despesa</a></div></div>
+  <div class="card rolar" style="padding:6px 10px">
+    <table>
+      <thead><tr><th>Despesa</th><th>Quem</th><th>Situação</th><th class="v">Valor</th></tr></thead>
+      <tbody><tr><td>Estacionamento<small>04/12 · com foto do comprovante</small></td><td>Thiago Barros</td><td><span class="pill p-ok">Aprovada</span></td><td class="v">R$ 18,00</td></tr></tbody>
+      <tfoot><tr><td colspan="3">Custo aprovado</td><td class="v">R$ 18,00</td></tr></tfoot>
+    </table>
+  </div>
+</section>
+
+<!-- MOVIMENTAÇÕES -->
+<section class="tela" id="t-movimentacoes">
+  <div class="tab-topo"><h2>Movimentações</h2>
+    <div class="dir"><a class="btn pri" href="#movimentacoes">Conferir materiais</a><a class="btn" href="#movimentacoes">Devolver a sobra</a><a class="btn" href="#movimentacoes">Solicitar compra</a></div>
+  </div>
+  <div class="card">
+    <div class="linha-tempo">
+      <div class="mov"><b>Separado para a visita</b> · 10 terminais olhal, 1 fita isolante, 1 filtro<small>03/12, 17:40 · Almoxarifado central · Marina Duarte</small></div>
+      <div class="mov"><b>Levado</b> no veículo PLR0B02<small>04/12, 13:55 · Thiago Barros</small></div>
+      <div class="mov"><b>Consumido em campo</b> · 8 terminais olhal, 1 fita isolante<small>04/12, 17:05 · informado no app</small></div>
+      <div class="mov" style="padding-bottom:0"><b style="color:var(--aviso)">A devolver</b> · 2 terminais olhal, 1 filtro<small>Falta conferir e devolver ao estoque</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- ANEXOS -->
+<section class="tela" id="t-anexos">
+  <div class="tab-topo"><h2>Anexos <span style="color:var(--muted);font-weight:500">(13/20)</span></h2>
+    <div class="dir"><span class="busca" style="margin:0;width:220px"><svg class="ic"><use href="#i-busca"/></svg>Buscar</span><a class="btn" href="#anexos"><svg class="ic"><use href="#i-mais-sinal"/></svg>Adicionar</a></div>
+  </div>
+  <div class="grade-anexos">
+    <div class="anexo"><div class="mini ass"></div><div class="info"><b>Assinatura do cliente</b><small>Paulo Reis · 04/12, 17:10</small></div></div>
+    <div class="anexo"><div class="mini"></div><div class="info"><b>Quadro aberto</b><small>Antes · 04/12, 15:12</small><div class="l"><span class="sw"></span><small>No relatório</small></div></div></div>
+    <div class="anexo"><div class="mini"></div><div class="info"><b>Bornes reapertados</b><small>Depois · 04/12, 15:40</small><div class="l"><span class="sw"></span><small>No relatório</small></div></div></div>
+    <div class="anexo"><div class="mini"></div><div class="info"><b>Serpentina</b><small>04/12, 15:31</small><div class="l"><span class="sw"></span><small>No relatório</small></div></div></div>
+    <div class="anexo"><div class="mini"></div><div class="info"><b>Sem título</b><small>04/12, 16:02</small><div class="l"><span class="sw off"></span><small>No relatório</small></div></div></div>
+    <div class="anexo"><div class="mini pdf"></div><div class="info"><b>Laudo do quadro elétrico.pdf</b><small>Marina Duarte · 05/12</small><div class="l"><span class="sw off"></span><small>No relatório</small></div></div></div>
+    <div class="anexo"><div class="mini"></div><div class="info"><b>Split sala 2, filtro</b><small>Antes · 04/12, 16:05</small><div class="l"><span class="sw"></span><small>No relatório</small></div></div></div>
+    <div class="anexo"><div class="mini"></div><div class="info"><b>Split sala 2, filtro limpo</b><small>Depois · 04/12, 16:18</small><div class="l"><span class="sw"></span><small>No relatório</small></div></div></div>
+  </div>
+</section>
+
+<!-- ORÇAMENTOS -->
+<section class="tela" id="t-orcamentos">
+  <div class="tab-topo"><h2>Orçamentos</h2><div class="dir"><a class="btn" href="#orcamentos">Vincular orçamento</a><a class="btn" href="#orcamentos"><svg class="ic"><use href="#i-mais-sinal"/></svg>Criar orçamento</a></div></div>
+  <div class="card">
+    <div class="vinc"><span class="tipo">ORC-0588</span><span><b style="font-weight:500">Manutenção corretiva em 3 splits</b><br><small style="color:var(--muted)">Aprovado em 02/12 · R$ 490,01</small></span><span class="dir"><span class="pill p-ok">Aprovado</span> <a href="#orcamentos" style="margin-left:10px">Abrir</a> <a href="#orcamentos" style="margin-left:10px;color:var(--muted)">Remover</a></span></div>
+  </div>
+  <div class="card" style="border-style:dashed">
+    <div style="font-size:13px"><b>Orçamento a fazer:</b> limpeza da serpentina pedida em campo. <a href="#orcamentos">Criar a partir do adicional</a></div>
+  </div>
+</section>
+
+<!-- COMENTÁRIOS -->
+<section class="tela" id="t-comentarios">
+  <div class="chat">
+    <div class="card">
+      <div class="card-tit"><h2>Comunicação interna</h2><div class="dir"><span class="sel">Comentar para: todos da OS <svg class="ic" style="width:14px;height:14px"><use href="#i-seta"/></svg></span></div></div>
+      <div class="msg"><small>Thiago Barros · 04/12, 15:33</small>A serpentina da condensadora está bem suja. Posso pedir a limpeza como adicional?</div>
+      <div class="msg eu"><small>Marina Duarte · 04/12, 15:40</small>Pode pedir, eu passo o preço para o cliente.</div>
+      <div class="msg"><small>Thiago Barros · 04/12, 17:08</small><div class="cit">Pode pedir, eu passo o preço...</div>Pedido. O cliente assinou o relatório.</div>
+      <div class="escrever"><div class="campo">Escrever para a equipe</div><span class="btn ico" title="Anexar (até 10, de 2 MB)"><svg class="ic"><use href="#i-link"/></svg></span><span class="btn pri">Enviar</span></div>
+      <div style="font-size:11.5px;color:var(--subtle);margin-top:6px">Até 10 anexos de 2 MB por comentário</div>
+    </div>
+    <div class="card">
+      <div class="card-tit"><h2>Comunicação externa</h2><span class="pill p-alta">O cliente vê</span></div>
+      <div class="msg eu"><small>Marina Duarte para Paulo Reis · 05/12, 09:20</small>Paulo, a limpeza da serpentina fica em R$ 180,00. Podemos fazer no dia 11, às 8h?</div>
+      <div class="msg"><small>Paulo Reis, pelo Portal do cliente · 05/12, 10:02</small>Pode ser. Deixo a chave da laje na portaria.</div>
+      <div class="escrever"><div class="campo">Escrever para o cliente (vai por e-mail e aparece no Portal)</div><span class="btn ico" title="Anexar (até 10, de 2 MB)"><svg class="ic"><use href="#i-link"/></svg></span><span class="btn pri">Enviar</span></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="card-tit"><h2>Entre as equipes</h2><span class="pill p-cinza">Do Frivo, a confirmar</span></div>
+    <div class="msg"><small>Igor Nogueira · 05/12, 08:10</small>Volto dia 11 para a serpentina. Alguém sabe se a laje tem tomada?</div>
+  </div>
+</section>
+
+<!-- HISTÓRICO -->
+<section class="tela" id="t-historico">
+  <div class="tab-topo"><h2>Histórico</h2>
+    <div class="dir filtros"><span class="filtro on">Tudo</span><span class="filtro">Atendimento</span><span class="filtro">Valores</span><span class="filtro">Sistema</span></div>
+  </div>
+  <div class="card">
+    <div class="dia">Hoje, 09/12</div>
+    <div class="ev"><span class="hora">14:32</span><span class="txt"><b>Marina Duarte</b> editou a OS
+      <div class="difs">
+        <div class="dif antes"><b>Antes</b>Prioridade: Normal<br>Descrição: Disjuntor desarmando</div>
+        <div class="dif depois"><b>Depois</b>Prioridade: Alta<br>Descrição: Disjuntor do auditório desarmando à tarde, quando os três aparelhos ligam juntos.</div>
+      </div></span></div>
+    <div class="dia">Sex, 05/12</div>
+    <div class="ev"><span class="hora">09:15</span><span class="txt"><b>Marina Duarte</b> enviou o relatório por e-mail<br><small>Para: paulo.reis@colegio.exemplo, direcao@colegio.exemplo</small></span></div>
+    <div class="ev"><span class="hora">08:40</span><span class="txt"><b>Marina Duarte</b> ajustou a conclusão da atividade "Disjuntor desarmando"
+      <div class="difs"><div class="dif antes"><b>Antes</b>Conclusão: 04/12, 17:30</div><div class="dif depois"><b>Depois</b>Conclusão: 04/12, 17:07</div></div></span></div>
+    <div class="dia">Qui, 04/12</div>
+    <div class="ev"><span class="hora">17:10</span><span class="txt"><b>Paulo Reis</b> assinou o relatório <small>(colhida na hora pelo app)</small></span></div>
+    <div class="ev"><span class="hora">17:07</span><span class="txt"><b>Thiago Barros</b> concluiu a atividade "Disjuntor desarmando"</span></div>
+    <div class="ev"><span class="hora">15:00</span><span class="txt"><b>Thiago Barros</b> iniciou a atividade</span></div>
+  </div>
+</section>
+
+<!-- COBRANÇA -->
+<section class="tela" id="t-cobranca">
+  <div class="tab-topo"><h2>Cobrança</h2><div class="dir"><a class="btn pri" href="#cobranca">Faturar</a><a class="btn" href="#cobranca">Gerar medição</a><a class="btn" href="#cobranca">Emitir NFS-e</a></div></div>
+  <div class="card">
+    <div class="valor"><span>Executado</span><b>R$ 618,50</b></div>
+    <div class="valor"><span>Faturado</span><b>R$ 0,00</b></div>
+    <div class="valor"><span>A faturar</span><b style="color:var(--aviso)">R$ 618,50</b></div>
+    <hr class="sep">
+    <div style="font-size:13px;color:var(--muted)">Nenhuma fatura, medição ou nota ainda. Falta conferir os materiais antes de faturar.</div>
+  </div>
+</section>
+
+</main>
+
+<div class="fundo" id="fundo"></div>
+
+<div class="janela" id="j-compartilhar">
+  <div class="janela-tit"><h2>Compartilhar</h2><a class="dir icb" href="#geral"><svg class="ic"><use href="#i-x"/></svg></a></div>
+  <div class="janela-corpo">
+    <div class="parte">
+      <h3>A OS</h3>
+      <p>O relatório que o cliente vê: atendimento, formulários, fotos e assinatura.</p>
+      <div class="canais">
+        <span class="canal"><svg class="ic"><use href="#i-mail"/></svg>E-mail</span>
+        <span class="canal"><svg class="ic"><use href="#i-zap"/></svg>WhatsApp</span>
+        <span class="canal"><svg class="ic"><use href="#i-link"/></svg>Copiar link</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-top:8px">Antes de mandar, você revisa o texto do técnico ("Revisar e enviar").</div>
+    </div>
+    <div class="parte">
+      <h3>Link de assinatura</h3>
+      <p>Para o cliente confirmar o serviço e assinar.</p>
+      <div class="canais">
+        <span class="canal"><svg class="ic"><use href="#i-mail"/></svg>E-mail</span>
+        <span class="canal"><svg class="ic"><use href="#i-zap"/></svg>WhatsApp</span>
+        <span class="canal"><svg class="ic"><use href="#i-link"/></svg>Copiar link</span>
+      </div>
+      <a class="btn" href="#compartilhar" style="margin-top:10px;width:100%;justify-content:center"><svg class="ic"><use href="#i-caneta"/></svg>Colher a assinatura na hora</a>
+    </div>
+  </div>
+</div>
+
+<div class="menu" id="j-mais-opcoes">
+  <div class="menu-item"><svg class="ic"><use href="#i-print"/></svg>Imprimir</div>
+  <div class="menu-item"><svg class="ic"><use href="#i-arq"/></svg>Arquivar atividades</div>
+  <div class="menu-item"><svg class="ic"><use href="#i-rel"/></svg>Abrir relatório</div>
+  <hr>
+  <div class="menu-sec">Financeiro</div>
+  <div class="menu-item"><svg class="ic"><use href="#i-cifrao"/></svg><span>Faturar<small>depois de conferir os materiais</small></span></div>
+  <div class="menu-item"><svg class="ic"><use href="#i-cifrao"/></svg>Gerar medição</div>
+  <div class="menu-item"><svg class="ic"><use href="#i-cifrao"/></svg>Emitir NFS-e</div>
+  <hr>
+  <div class="menu-item"><svg class="ic"><use href="#i-edit"/></svg>Editar a OS</div>
+  <div class="menu-item"><svg class="ic"><use href="#i-ajuste"/></svg><span>Ajustar o status à mão<small>automático: Concluída</small></span></div>
+  <div class="menu-item red"><svg class="ic"><use href="#i-cancel"/></svg>Cancelar a OS</div>
+</div>
+</div>
+
+<!-- RELATÓRIO DO CLIENTE -->
+<div class="rel" id="rel">
+  <div class="rel-acoes"><span class="filtros" style="margin-right:auto"><span class="filtro on">Português</span><span class="filtro">English</span><span class="filtro">Español</span></span><a class="btn" href="#geral">Voltar à OS</a><span class="btn"><svg class="ic"><use href="#i-pdf"/></svg>Baixar PDF</span><span class="btn"><svg class="ic"><use href="#i-print"/></svg>Imprimir</span></div>
+  <div class="folha">
+    <div class="rel-topo">
+      <div class="marca">PC</div>
+      <div><b style="font-size:16px">Polar Climatização</b><br><small style="color:var(--muted)">CNPJ 00.000.000/0001-00 · (62) 3000-0000</small></div>
+      <div class="dir"><b style="font:700 20px Archivo,sans-serif">OS-1220</b><br><small style="color:var(--muted)">Manutenção corretiva</small></div>
+    </div>
+    <h2>Resumo</h2>
+    <p>O cliente chamou porque o disjuntor do auditório desarmava. A equipe encontrou a serpentina da condensadora suja e o aperto dos bornes frouxo, fez a manutenção dos três aparelhos e deixou todos funcionando.</p>
+    <div class="rel-grade" style="margin-top:6px">
+      <div><h2>Dados do cliente</h2>Colégio Novo Horizonte<br>CNPJ 12.345.678/0001-90</div>
+      <div><h2>Localização</h2>Matriz<br>Rua 7, 120, Setor Oeste, Goiânia/GO</div>
+    </div>
+    <h2>Informações complementares</h2>
+    <div class="rel-grade"><div>Identificador: CH-2026-0418</div><div>Prazo: 04/12/2026</div></div>
+    <h2>Descrição do serviço</h2>
+    <p>Disjuntor do auditório desarmando à tarde, quando os três aparelhos ligam juntos.</p>
+    <h2>Atendimento</h2>
+    <div class="rel-ativ">
+      <b>Disjuntor desarmando</b>
+      <div class="rel-grade" style="grid-template-columns:repeat(4,1fr);margin-top:8px;color:var(--muted)">
+        <div>Data<br><b style="color:var(--ink);font-weight:500">04/12/2026</b></div>
+        <div>Início · Fim<br><b style="color:var(--ink);font-weight:500">15:00 · 17:07</b></div>
+        <div>Duração<br><b style="color:var(--ink);font-weight:500">2 h 07</b></div>
+        <div>Responsável<br><b style="color:var(--ink);font-weight:500">Thiago Barros</b></div>
+      </div>
+      <p style="margin-top:10px"><b>Conclusão:</b> serviço executado conforme o checklist. Equipamentos testados e entregues em funcionamento.</p>
+      <p style="margin-top:4px"><b>Próximo passo:</b> limpeza da serpentina da condensadora.</p>
+    </div>
+    <h2>Formulários</h2>
+    <details class="rel-form" open><summary>Piso-teto auditório 2 <span>19 de 19</span></summary>
+      <div class="pergunta"><span>Aperto dos bornes</span><span class="r">Reapertado</span></div>
+      <div class="pergunta"><span>Limpeza dos filtros</span><span class="r">Feita</span></div>
+      <div class="pergunta" style="margin-bottom:6px"><span>Temperatura de insuflamento (°C)</span><span class="r">12</span></div>
+    </details>
+    <details class="rel-form"><summary>Split sala 2 <span>17 de 17</span></summary></details>
+    <details class="rel-form"><summary>Split biblioteca <span>17 de 17</span></summary></details>
+    <h2>Valores</h2>
+    <div class="rel-grade" style="grid-template-columns:1fr auto;gap:6px 16px;font-size:13.5px">
+      <span>Serviços</span><b style="text-align:right">R$ 600,00</b>
+      <span>Produtos</span><b style="text-align:right">R$ 18,50</b>
+      <span style="border-top:1px solid var(--borda);padding-top:6px;font-weight:600">Total</span><b style="text-align:right;border-top:1px solid var(--borda);padding-top:6px">R$ 618,50</b>
+    </div>
+    <h2>Anexos</h2>
+    <div class="fotos">
+      <div><div class="foto"><em>Antes</em></div><div class="legenda">Quadro aberto</div></div>
+      <div><div class="foto"><em>Depois</em></div><div class="legenda">Bornes reapertados</div></div>
+      <div><div class="foto"><em>Antes</em></div><div class="legenda">Split sala 2, filtro</div></div>
+      <div><div class="foto"><em>Depois</em></div><div class="legenda">Filtro limpo</div></div>
+    </div>
+    <h2>Assinatura</h2>
+    <div class="assin">Paulo Reis, zelador · 04/12/2026, 17:10</div>
+  </div>
+</div>
+
+<script>
+  const ABAS = ["geral", "formularios", "vinculos", "produtos", "servicos", "despesas", "movimentacoes", "anexos", "orcamentos", "comentarios", "historico", "cobranca"];
+  function mostrar() {
+    const h = (location.hash || "#geral").slice(1);
+    const rel = h === "relatorio-cliente";
+    document.getElementById("app").style.display = rel ? "none" : "";
+    document.getElementById("rel").style.display = rel ? "block" : "none";
+    const janela = h === "compartilhar" || h === "mais-opcoes";
+    const tela = h === "editar-atividade" ? "editar-atividade" : ABAS.includes(h) ? h : "geral";
+    const aba = tela === "editar-atividade" ? "geral" : tela;
+    document.querySelectorAll(".tela").forEach((s) => s.classList.toggle("on", s.id === "t-" + tela));
+    document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("on", a.dataset.aba === aba));
+    document.getElementById("fundo").style.display = h === "compartilhar" ? "block" : "none";
+    document.getElementById("j-compartilhar").style.display = h === "compartilhar" ? "block" : "none";
+    document.getElementById("j-mais-opcoes").style.display = h === "mais-opcoes" ? "block" : "none";
+    if (!janela) window.scrollTo(0, 0);
+  }
+  window.addEventListener("hashchange", mostrar);
+  document.getElementById("fundo").addEventListener("click", () => { location.hash = "geral"; });
+  mostrar();
+</script>
+</body>
+</html>
