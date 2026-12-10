@@ -107,7 +107,32 @@ export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }:
         </div>
         {erro && <p className="text-sm text-atrasado" role="alert">{erro}</p>}
 
-        <div className="rounded-card border border-surface-border overflow-x-auto max-h-[22rem] overflow-y-auto">
+        {/* Celular: um cartão por lançamento, com a caixa, a data, a situação e o valor à vista */}
+        <ul className="sm:hidden rounded-card border border-surface-border divide-y divide-surface-border max-h-[22rem] overflow-y-auto" data-lista-buscar-celular>
+          {lista === null ? <li className="px-3 py-6 text-center text-sm text-ink-muted">Carregando…</li>
+            : lista.length === 0 ? <li className="px-3 py-6 text-center text-sm text-ink-muted">Nenhum lançamento do Frivo neste período.</li>
+            : lista.map((c) => {
+              const s = situacaoDoCandidato(c, hoje);
+              const marcado = sel.includes(c.chave);
+              return (
+                <li key={c.chave} className={cn("flex gap-3 px-3 py-2.5", marcado && "bg-primary-50/60")} data-candidato={c.chave}>
+                  <input type="checkbox" checked={marcado} onChange={() => alternar(c.chave)} aria-label={`Escolher ${c.descricao}`} className="mt-1" />
+                  <button type="button" onClick={() => alternar(c.chave)} className="min-w-0 flex-1 text-left text-sm">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="tabular-nums text-ink-muted">{br(c.dia)}</span>
+                      <StatusPill tom={tomDaSituacao(s.tom)} tamanho="sm">{s.texto}</StatusPill>
+                    </span>
+                    <span className="block text-ink">{c.descricao}</span>
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-xs text-ink-muted">{[c.nome, c.contaBancariaId ? conta.nome : "(Em branco)"].filter(Boolean).join(" · ")}</span>
+                      <span className="font-semibold tabular-nums">{formatarMoeda(c.valor).replace("R$", "").trim()}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+        </ul>
+        <div className="hidden sm:block rounded-card border border-surface-border overflow-x-auto max-h-[22rem] overflow-y-auto">
           <table className="w-full text-sm" data-lista-buscar>
             <thead className="bg-surface-alt text-left text-xs uppercase tracking-wide text-ink-muted sticky top-0">
               <tr>
@@ -143,7 +168,7 @@ export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }:
         </div>
 
         {contas && (
-          <dl className="grid grid-cols-3 gap-3 rounded-lg border border-surface-border px-3 py-2 text-sm" data-buscar-totais>
+          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 rounded-lg border border-surface-border px-3 py-2 text-sm" data-buscar-totais>
             <div><dt className="text-xs text-ink-muted">Valor do lançamento bancário</dt><dd className="font-semibold tabular-nums">{formatarMoeda(contas.banco)}</dd></div>
             <div><dt className="text-xs text-ink-muted">Valor selecionado ({escolhidos.length})</dt><dd className="font-semibold tabular-nums">{formatarMoeda(contas.selecionado)}</dd></div>
             <div><dt className="text-xs text-ink-muted">Diferença</dt><dd className={cn("font-semibold tabular-nums", contas.diferenca === 0 ? "text-ok-texto" : "text-atrasado")} data-diferenca>{formatarMoeda(contas.diferenca)}</dd></div>
