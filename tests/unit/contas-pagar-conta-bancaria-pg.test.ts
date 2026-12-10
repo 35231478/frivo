@@ -153,7 +153,7 @@ describe.skipIf(!URL_PG)("Conta de pagamento nas contas a pagar (PostgreSQL real
 
   it("repetição: a regra guarda a conta (padrão sem o campo) e as ocorrências herdam; regra antiga sem conta gera com a padrão", async () => {
     const regra = (corpo: Record<string, unknown>) => chamar("contas-pagar/recorrencias", "POST", {
-      descricao: "Internet", fornecedorId: "f1", passoMeses: 1, diaVencimento: 10, valor: 99, inicioAno: 2099, inicioMes: 1, fimAno: 2099, fimMes: 3, ...corpo,
+      descricao: "Internet", fornecedorId: "f1", passoMeses: 1, diaVencimento: 10, valor: 99, inicioAno: 2099, inicioMes: 1, ocorrencias: 3, ...corpo,
     });
     const r1 = await regra({});
     expect(r1.status).toBe(201);

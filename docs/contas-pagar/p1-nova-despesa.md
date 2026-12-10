@@ -36,11 +36,11 @@ não é para pagar teria de sair de cada um deles.
 
 | Item | Quando |
 |---|---|
-| Colaborador como grupo no seletor de fornecedor | P4, com a repetição no módulo comum |
-| Repetição no módulo comum (sempre com fim, "5/12") | P4 |
+| Colaborador como grupo no seletor de fornecedor | P6, com a lista (adiado no P4) |
+| Repetição no módulo comum (sempre com fim, "5/12") | P4, feito (`p4-repeticao.md`) |
 | Categorias só de despesa no seletor | P2, depois do plano de categorias do receber |
 | Nova despesa ▾ com a IA | Pergunta 2 |
-| Formulário de edição no desenho comum | Junto do P4 (o Editar de hoje tem o alcance da repetição); por ora ganhou competência e código |
+| Formulário de edição no desenho comum | P6 (o Editar de hoje tem o alcance da repetição); por ora ganhou competência e código |
 
 ## Banco
 

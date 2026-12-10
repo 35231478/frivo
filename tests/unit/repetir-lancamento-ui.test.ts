@@ -5,7 +5,7 @@
  *    valor para "Valor de cada ocorrência" e mostra "Configurações de repetição" e "Recorrências previstas (N)";
  *  - Salvar manda a repetição (sem parcelas), avisa "12 receitas criadas." e guarda a configuração nas usadas por último;
  *  - "Personalizar…": repetir a cada N (dia, semana, mês, ano) e término após N ocorrências, com a conferência de 2 a 120;
- *  - despesa: a chave não aparece;
+ *  - despesa: a chave aparece também (o contas a pagar ligou no P4);
  *  - Editar e Cancelar a ocorrência com próximas em aberto perguntam o alcance e mandam `alcance`; sem próximas, não.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -196,9 +196,9 @@ describe("Nova receita: Repetir lançamento?", () => {
     expect(txt($("[data-config-repeticao] [data-personalizar]"))).toBe("Personalizar…");
   });
 
-  it("despesa: a chave não aparece", async () => {
+  it("despesa: a chave aparece também (o contas a pagar ligou no P4)", async () => {
     await novoLancamento("despesa");
-    expect($("[data-chave-repetir]")).toBeNull();
+    expect($("[data-chave-repetir]")).not.toBeNull();
     expect($("[data-parcelamento]")).not.toBeNull();
   });
 });

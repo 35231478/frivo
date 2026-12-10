@@ -20,7 +20,8 @@ import { createHash, randomBytes } from "node:crypto";
 /** Fotos fora do banco (b): "orcamento-anexo" — a foto ou o arquivo anexado à proposta (orcamento_anexos) */
 /** Fotos fora do banco (b): "despesa-cupom" — a foto do cupom da despesa de campo (despesas_campo_fotos) */
 /** Contas a receber, PR 5: "conta-receber-anexo" — o PDF ou a imagem anexada à receita (conta_receber_anexos) */
-export type TipoArquivo = "chat" | "chat-miniatura" | "os-anexo" | "pmoc-laudo" | "projeto-doc" | "art" | "equipamento-foto" | "anotacao" | "whatsapp" | "atendimento-foto" | "atendimento-miniatura" | "relatorio-pdf" | "assinatura-tecnico" | "documento-empresa" | "licitacao-edital" | "orcamento-anexo" | "despesa-cupom" | "conta-receber-anexo";
+/** Contas a pagar, P5: "conta-pagar-anexo" — o PDF ou a imagem anexada à despesa (conta_pagar_anexos) */
+export type TipoArquivo = "chat" | "chat-miniatura" | "os-anexo" | "pmoc-laudo" | "projeto-doc" | "art" | "equipamento-foto" | "anotacao" | "whatsapp" | "atendimento-foto" | "atendimento-miniatura" | "relatorio-pdf" | "assinatura-tecnico" | "documento-empresa" | "licitacao-edital" | "orcamento-anexo" | "despesa-cupom" | "conta-receber-anexo" | "conta-pagar-anexo";
 
 const EXTENSOES: Record<string, string> = {
   "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif",
@@ -56,7 +57,7 @@ export function novaChave(empresaId: string, tipo: TipoArquivo, mime: string, ag
 export function chaveDaEmpresa(chave: string | null | undefined, empresaId: string): boolean {
   if (!chave || !ID_SEGURO.test(empresaId)) return false;
   if (chave.includes("..") || chave.includes("//") || chave.includes("\\") || /[\s?#%]/.test(chave)) return false;
-  return /^[A-Za-z0-9_-]+\/(chat|chat-miniatura|os-anexo|pmoc-laudo|projeto-doc|art|equipamento-foto|anotacao|whatsapp|atendimento-foto|atendimento-miniatura|relatorio-pdf|assinatura-tecnico|documento-empresa|licitacao-edital|orcamento-anexo|despesa-cupom|conta-receber-anexo)\/\d{4}\/\d{2}\/[0-9a-f]{32}\.[a-z0-9]{1,5}$/.test(chave) && chave.startsWith(`${empresaId}/`);
+  return /^[A-Za-z0-9_-]+\/(chat|chat-miniatura|os-anexo|pmoc-laudo|projeto-doc|art|equipamento-foto|anotacao|whatsapp|atendimento-foto|atendimento-miniatura|relatorio-pdf|assinatura-tecnico|documento-empresa|licitacao-edital|orcamento-anexo|despesa-cupom|conta-receber-anexo|conta-pagar-anexo)\/\d{4}\/\d{2}\/[0-9a-f]{32}\.[a-z0-9]{1,5}$/.test(chave) && chave.startsWith(`${empresaId}/`);
 }
 
 /** sha256 em hexadecimal */
