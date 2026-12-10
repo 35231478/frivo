@@ -84,7 +84,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
     const item = itemExclusao(l);
     if (!item) return null;
     return (
-      <MenuAcoes rotulo="Ações do lançamento" largura="w-56">
+      <MenuAcoes rotulo="Ações do lançamento" largura="min-w-56">
         {(fechar) => (
           <>
             <ItemMenu id="editar-lancamento" icone={Pencil} onClick={() => { fechar(); router.push(l.href); }}>Editar lançamento</ItemMenu>
@@ -122,7 +122,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
-          <MenuAcoes rotulo="Relatórios" largura="w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
+          <MenuAcoes rotulo="Relatórios" largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
             gatilho={<><BarChart3 className="w-4 h-4" /> Relatórios <ChevronDown className="w-4 h-4" /></>}>
             {() => <ItemMenu id="fluxo-mensal" icone={BarChart3} href={hrefFluxoMensal(Number(p.hoje.slice(0, 4)))}>Fluxo de caixa mensal</ItemMenu>}
           </MenuAcoes>

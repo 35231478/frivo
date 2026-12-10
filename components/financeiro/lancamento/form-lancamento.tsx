@@ -449,7 +449,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             <Button type="button" variant="secondary" onClick={() => router.back()} data-voltar>Voltar</Button>
             <div className="inline-flex" data-salvar-dividido>
               <Button type="button" loading={salvando} onClick={() => salvar("voltar")} className="rounded-r-none" data-salvar>Salvar</Button>
-              <MenuAcoes rotulo="Mais opções de salvar" largura="w-56" ocupado={false}
+              <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-56" ocupado={false}
                 gatilho={<ChevronDown className="w-4 h-4" />} dadosGatilho={{ "data-salvar-mais": "" }}
                 classeGatilho="inline-flex items-center px-2.5 rounded-r-lg rounded-l-none border-l border-white/30 bg-acento text-white hover:bg-acento-hover disabled:opacity-60">
                 {(fechar) => (

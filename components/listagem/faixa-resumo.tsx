@@ -10,23 +10,26 @@ export interface ItemFaixa {
   rotulo: string;
   v: number;
   q: number;
-  /** A cor do valor, pelo significado (tokens do Frivo: atrasado, atenção, acento, ok, texto) */
+  /** A classe da cor do valor, pelo significado, com os tokens do Frivo (ex.: text-atrasado-texto, text-acento, text-ink) */
   cor: string;
   dica?: string;
 }
 
 /**
- * A faixa de resumo do período no desenho do Conta Azul (docs/contas-receber/proposta.md, Parte 2 e Parte 5): uma
+ * A faixa de resumo do período, peça comum das listas (docs/contas-receber/proposta.md, Parte 2 e Parte 5): uma
  * faixa só, sem ícones, cada parte com o rótulo em "(R$)", o valor na cor do significado e a quantidade. Cada parte
  * filtra a lista (clicar de novo tira) e a escolhida fica marcada. O ⓘ fica fora do botão (botão dentro de botão é
  * HTML inválido). No celular a faixa rola para o lado.
  *
- * É da lista de contas a receber: os cards comuns (CardResumo) das outras listas mudam num PR próprio.
+ * Não sabe de que lista é: os rótulos, as cores, as dicas e a unidade vêm de quem usa. Hoje é a do contas a receber;
+ * o contas a pagar entra no PR dele (P6). As outras listas seguem com o `CardResumo` (com ícones) até decidir.
  */
 export function FaixaResumo({ itens, ativo, onEscolher, unidade }: {
   itens: ItemFaixa[];
+  /** O id da parte marcada (o filtro ligado); "" ou um id que não está nos itens = nenhuma */
   ativo: string;
   onEscolher: (id: string) => void;
+  /** ["conta", "contas"] para a quantidade embaixo do valor */
   unidade: [string, string];
 }) {
   return (
