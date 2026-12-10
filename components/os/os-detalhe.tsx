@@ -220,8 +220,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   // As abas com pendência da central ganham o ponto; o número entre parênteses, como no Field (lib/os/abas)
   const comPendencia = abasComPendencia(central.falta);
   const naoLidasTotal = naoLidas.tecnico + (os.conversaOsAtiva !== false ? naoLidas.equipes : 0);
-  const itensDoTipo = (t: "SERVICO" | "PRODUTO") => (os.itensOrcamento ?? []).filter((i: any) => (i.tipo ?? "SERVICO") === t).length;
-  const contagem = { formularios: formulariosQtd, vinculos: vinculosQtd, produtos: itensDoTipo("PRODUTO"), servicos: itensDoTipo("SERVICO"), anexos: totalDeAnexos(os.galeria, os.aceite), orcamentos: os.orcamentos?.length ?? 0,
+  // Como no Field (docs/os-field/igual-ao-field.md): Produtos e Serviços sem selo, o número fica no título dentro da aba
+  const contagem = { formularios: formulariosQtd, vinculos: vinculosQtd, anexos: totalDeAnexos(os.galeria, os.aceite), orcamentos: os.orcamentos?.length ?? 0,
     despesas: typeof os.despesasQtd === "number" ? os.despesasQtd : null, naoLidas: naoLidasTotal };
   const resumoPrazos = resumoDosPrazos(central.prazoOs, central.falta);
 

@@ -322,7 +322,7 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     const replace = vi.spyOn(window.history, "replaceState");
     await montar(fixture());
     expect(abas()).toEqual(["geral", "formularios", "vinculos", "produtos", "servicos", "despesas", "movimentacoes", "anexos", "orcamentos", "comentarios", "historico", "cobranca"]);
-    expect(texto("[data-abas-os]")).toBe("GeralFormulários0Vínculos1Produtos0Serviços1DespesasMovimentaçõesAnexos0Orçamentos1ComentáriosHistóricoCobrança");
+    expect(texto("[data-abas-os]")).toBe("GeralFormulários0Vínculos1ProdutosServiçosDespesasMovimentaçõesAnexos0Orçamentos1ComentáriosHistóricoCobrança");
     expect(abaAtiva()).toBe("geral");
     // as abas ficam no topo, que prende ao rolar; o botão "Conversa e histórico" e as seções saíram
     expect($("[data-cabecalho-os] [data-abas-os]")).toBeTruthy();
@@ -430,7 +430,7 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
   it("a aba com pendência da central ganha o ponto; o número no selo, como no Field (com 0 nas abas que contam itens)", async () => {
     respostas["GET /api/ordens/os1/conversa/nao-lidas"] = { status: 200, corpo: { tecnico: 2, equipes: 1, equipesAtiva: true } };
     await montar(fixture({ despesasQtd: 0, galeria: { equipamentos: [], fotos: [{ id: "f1" }, { id: "f2" }], documentos: [{ id: "d1" }] } }));
-    expect($$("[data-numero-aba]").map((n) => [n.closest("[data-aba-os]")!.getAttribute("data-aba-os"), n.textContent])).toEqual([["formularios", "0"], ["vinculos", "1"], ["produtos", "0"], ["servicos", "1"], ["despesas", "0"], ["anexos", "3"], ["orcamentos", "1"], ["comentarios", "3"]]);
+    expect($$("[data-numero-aba]").map((n) => [n.closest("[data-aba-os]")!.getAttribute("data-aba-os"), n.textContent])).toEqual([["formularios", "0"], ["vinculos", "1"], ["despesas", "0"], ["anexos", "3"], ["orcamentos", "1"], ["comentarios", "3"]]);
     act(() => root.unmount()); caixa.remove();
     // OS concluída com material a separar: Movimentações acende
     await montar(fixture({ status: "CONCLUIDA", prazos: [], previsaoConclusao: null, atividades: [atividade("a1", { status: "CONCLUIDA", equipamentos: [{ feito: true }] })],
