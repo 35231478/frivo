@@ -77,6 +77,8 @@ export interface ContaView {
   renegociadaEmNumero?: string | null;
   /** Rateio (PR 3): as categorias da conta (duas ou mais); a etiqueta mostra "2 categorias" */
   rateio?: LinhaRateioView[] | null;
+  /** PR 7: os recebimentos que ainda valem (a origem diz se o "Definir como em aberto" do lote pode desfazê-los) */
+  recebimentos?: { origem: string }[];
 }
 interface Opcao { id: string; nome: string }
 
@@ -295,7 +297,7 @@ function ContasReceberCorpo({
         <button type="button" onClick={renegociar} className="font-semibold text-acento hover:underline" data-abrir-renegociar>Renegociar</button>
       )}
       {podeLote && (selecionadas.length > 0
-        ? <AcoesLote emCima lista={{ tipo: "receber", contas: selecionadas }} onConcluido={() => { limpar(); router.refresh(); }} />
+        ? <AcoesLote emCima lista={{ tipo: "receber", contas: selecionadas }} contaPadraoId={contaPadraoId} onConcluido={() => { limpar(); router.refresh(); }} />
         : (
           <button type="button" disabled title="Selecione as contas" data-acoes-lote=""
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border px-3 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">

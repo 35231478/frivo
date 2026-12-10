@@ -109,6 +109,8 @@ export default async function ContasReceberPage({
           _count: { select: { renegociadas: true } },
           // Repetir lançamento (PR 4): o total do "5/12" é o número de ocorrências da regra
           recorrencia: { select: { ocorrencias: true } },
+          // Ações em lote (PR 7): o "Definir como em aberto" confere a origem dos recebimentos que ainda valem
+          recebimentos: { where: { estornadoEm: null }, select: { origem: true } },
           // Parcela: a origem e as notas são as do lançamento (a conta que foi dividida)
           lancamento: {
             select: {
@@ -177,6 +179,7 @@ export default async function ContasReceberPage({
       categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome, categoriaCor: r.categoria.cor,
       centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: Number(x.valor), percentual: Number(x.percentual), nome: x.centroCusto.nome })),
     })) : null,
+    recebimentos: c.recebimentos.map((r) => ({ origem: r.origem })),
     };
   });
 

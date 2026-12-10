@@ -2,32 +2,69 @@
  * Ações em lote nas listas financeiras (Contas a Receber e a Pagar) — regras PURAS, as mesmas da
  * ação individual de cada conta: o lote nunca faz o que a tela de uma conta só recusaria.
  *  - "baixar": dar como recebido/pago pelo SALDO de cada conta (parcial quita o que falta);
- *  - "vencimento": uma data única para todas ou empurrar X dias a partir do vencimento de cada uma;
+ *  - "vencimento": uma data única para todas ou empurrar X dias a partir do vencimento de cada uma
+ *    (no receber, também a previsão de recebimento: PR 7);
  *  - "cancelar": cancelamento (reversível, o registro fica), nunca exclusão.
+ * Só no receber (PR 7, docs/contas-receber/proposta.md, Parte 3), com os nomes do Conta Azul:
+ *  - "cobranca": os boletos das marcadas num PDF só (Download de cobrança);
+ *  - "emAberto": desfaz os recebimentos, pelo mesmo estorno da linha (Definir como em aberto);
+ *  - "valor": um valor novo, só onde o Editar da linha deixaria mudar o valor (Alterar valor);
+ *  - "conta": a conta de recebimento, pelo cadastro (Alterar conta).
  * Cada ação só pega as ELEGÍVEIS; as outras entram no resumo com o motivo. A tela usa estas regras
  * para o resumo antes de confirmar e o servidor usa as MESMAS para decidir item a item.
  */
 import { motivoNaoCancelar, motivoNaoReceber, travasDaConta, type ContaGestao } from "@/lib/financeiro/conta-receber-gestao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { CONTA_OBRIGATORIA, SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obrigatoria";
+import { motivoNaoEstornar, motivoTextoInvalido, temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
+import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 
-export const ACOES_LOTE = ["baixar", "vencimento", "cancelar"] as const;
+/** Todas as ações, na ordem do menu do receber (a do Conta Azul) */
+export const ACOES_LOTE = ["cobranca", "baixar", "emAberto", "vencimento", "valor", "conta", "cancelar"] as const;
 export type AcaoLote = (typeof ACOES_LOTE)[number];
 export type TipoLista = "receber" | "pagar";
 
-/** Como mudar o vencimento: uma data única (dia civil "AAAA-MM-DD") ou empurrar N dias (pode ser negativo) */
-export type ParamsVencimento = { modo: "data"; data: string } | { modo: "dias"; dias: number };
+/**
+ * As ações de cada lista, na ordem do menu. A peça é comum: as ações novas só entram no pagar quando ele for feito pelo
+ * Conta Azul (proposta, Parte 3).
+ */
+export const ACOES_DA_LISTA: Record<TipoLista, readonly AcaoLote[]> = {
+  receber: ACOES_LOTE,
+  pagar: ["baixar", "vencimento", "cancelar"],
+};
+
+/** O que muda em "Alterar vencimento ou previsão" (no pagar, só o vencimento) */
+export const CAMPOS_DATA = ["vencimento", "previsao"] as const;
+export type CampoData = (typeof CAMPOS_DATA)[number];
+export const ROTULO_CAMPO_DATA: Record<CampoData, string> = { vencimento: "Vencimento", previsao: "Previsão de recebimento" };
+
+/**
+ * Como mudar a data: uma data única (dia civil "AAAA-MM-DD") ou empurrar N dias (pode ser negativo). `campo`: a previsão
+ * de recebimento em vez do vencimento (só no receber; vazio = vencimento).
+ */
+export type ParamsVencimento = ({ modo: "data"; data: string } | { modo: "dias"; dias: number }) & { campo?: CampoData };
+
+/** O que mais as ações novas do receber levam: o valor novo (Alterar valor) */
+export interface ExtraLote { valor?: number | null }
 
 /** Por requisição (a seleção é da página: cabe folgado) */
 export const MAX_LOTE = 200;
 /** Empurrar no máximo ±2 anos (digitou errado) */
 export const MAX_DIAS = 730;
+/** O maior valor que a coluna guarda (DECIMAL(12,2)) */
+export const MAX_VALOR = 9_999_999_999.99;
 
-export const ROTULOS: Record<TipoLista, Record<AcaoLote, { rotulo: string; feito: [singular: string, plural: string] }>> = {
+export interface RotuloLote { rotulo: string; feito: [singular: string, plural: string] }
+export const ROTULOS: { receber: Record<AcaoLote, RotuloLote>; pagar: Partial<Record<AcaoLote, RotuloLote>> } = {
+  // Os nomes do Conta Azul (proposta, Parte 5: "Definir como recebido", "Alterar vencimento ou previsão"…)
   receber: {
-    baixar: { rotulo: "Dar como recebido", feito: ["baixada", "baixadas"] },
-    vencimento: { rotulo: "Editar vencimento", feito: ["alterada", "alteradas"] },
-    cancelar: { rotulo: "Cancelar cobranças", feito: ["cancelada", "canceladas"] },
+    cobranca: { rotulo: "Download de cobrança", feito: ["incluída no PDF", "incluídas no PDF"] },
+    baixar: { rotulo: "Definir como recebido", feito: ["baixada", "baixadas"] },
+    emAberto: { rotulo: "Definir como em aberto", feito: ["reaberta", "reabertas"] },
+    vencimento: { rotulo: "Alterar vencimento ou previsão", feito: ["alterada", "alteradas"] },
+    valor: { rotulo: "Alterar valor", feito: ["alterada", "alteradas"] },
+    conta: { rotulo: "Alterar conta", feito: ["alterada", "alteradas"] },
+    cancelar: { rotulo: "Cancelar", feito: ["cancelada", "canceladas"] },
   },
   pagar: {
     baixar: { rotulo: "Dar como pago", feito: ["baixada", "baixadas"] },
@@ -35,20 +72,96 @@ export const ROTULOS: Record<TipoLista, Record<AcaoLote, { rotulo: string; feito
     cancelar: { rotulo: "Cancelar contas", feito: ["cancelada", "canceladas"] },
   },
 };
+/** O rótulo da ação na lista (a ação que a lista não tem cai no nome do receber, que nunca aparece no pagar) */
+export const rotuloLote = (tipo: TipoLista, acao: AcaoLote): RotuloLote => ROTULOS[tipo][acao] ?? ROTULOS.receber[acao];
 
 /* ───────── Contas a Receber: as regras de lib/financeiro/conta-receber-gestao ───────── */
 export type ContaReceberLote = ContaGestao & {
   valor: unknown; dataVencimento?: Date | string | null;
   /** A conta bancária da conta: no lote com "A de cada conta", é onde o recebimento entra */
   contaBancariaId?: string | null;
+  /** PR 6: a data em que o cliente disse que paga */
+  previsaoRecebimento?: Date | string | null;
+  /** Rateio (PR 3): as linhas da conta; o valor novo é dividido nelas, na proporção */
+  rateio?: readonly LinhaRateio[] | null;
+  /** Os recebimentos que ainda valem (não estornados): o "Definir como em aberto" estorna cada um */
+  recebimentos?: readonly { origem: string; estornadoEm?: Date | string | null }[] | null;
 };
 
-/** `contaDoLote`: a conta escolhida no lote para todas (vazia = a de cada conta). Sem nenhuma das duas, fica de fora */
-export function motivoLoteReceber(acao: AcaoLote, c: ContaReceberLote, params?: ParamsVencimento, contaDoLote?: string | null): string | null {
+export const SEM_BOLETO = "Sem boleto emitido.";
+export const JA_EM_ABERTO = "Já está em aberto: não tem recebimento.";
+export const MSG_RATEIO_LOTE = "Tem rateio que não fecha no valor novo: altere em Editar.";
+const cent = (n: number) => Math.round(n * 100) / 100;
+
+/** Download de cobrança: só a conta com boleto emitido (o mesmo "Download do boleto" da linha) */
+export function motivoSemCobranca(c: ContaReceberLote): string | null {
+  if (c.excluidaEm) return "Esta conta foi excluída.";
+  return c.boletoStatus === "EMITIDO" ? null : SEM_BOLETO;
+}
+
+/**
+ * Definir como em aberto: o "Estornar recebimento" da linha, para todos os recebimentos da conta (ou a baixa antiga).
+ * Um recebimento que a linha não estorna (o pago pelo boleto no banco) deixa a conta de fora: ela não voltaria inteira.
+ */
+export function motivoNaoDefinirEmAberto(c: ContaReceberLote): string | null {
+  if (c.excluidaEm) return "Esta conta foi excluída.";
+  if (c.status === "PARCELADO") return "Conta parcelada: as ações ficam em cada parcela.";
+  if (c.status === "CANCELADO") return "Conta cancelada.";
+  if (c.status === "PERDA" || c.status === "RENEGOCIADO") return motivoNaoEstornar(c);
+  const ativos = (c.recebimentos ?? []).filter((r) => !r.estornadoEm);
+  if (Number(c.valorRecebido ?? 0) > 0) {
+    for (const r of ativos) { const m = motivoNaoEstornar(c, r); if (m) return m; }
+    return null;
+  }
+  if (temBaixaAntiga(c)) return motivoNaoEstornar(c, null);
+  return JA_EM_ABERTO;
+}
+
+/** A previsão de recebimento só vale para a conta em aberto (não mexe no vencimento, no status nem no boleto) */
+export function motivoNaoMudarPrevisao(c: ContaReceberLote, params?: ParamsVencimento): string | null {
+  if (c.excluidaEm) return "Esta conta foi excluída.";
+  if (["PARCELADO", "PERDA", "RENEGOCIADO", "RECEBIDO", "CANCELADO"].includes(c.status)) return travasDaConta(c).vencimento;
+  if (params?.modo === "dias" && !c.previsaoRecebimento) return "Sem previsão: escolha uma data única.";
+  return null;
+}
+
+/**
+ * Alterar valor: a mesma trava do valor do Editar da linha (em aberto, sem recebimento, sem boleto emitido, sem nota
+ * fiscal, não parcela). Com rateio, o valor novo é dividido nas linhas, na proporção (a regra do Editar); se uma linha
+ * ficaria sem valor, a conta fica de fora.
+ */
+export function motivoNaoMudarValor(c: ContaReceberLote, valor?: number | null): string | null {
+  if (c.excluidaEm) return "Esta conta foi excluída.";
+  const trava = travasDaConta(c).valor;
+  if (trava) return trava;
+  if (!(valor && valor > 0)) return null;
+  if (cent(Number(c.valor)) === cent(valor)) return "Já tem este valor.";
+  if (c.rateio && temRateio(c.rateio) && motivoRateioInvalido(valor, distribuirRateio(c.rateio, valor))) return MSG_RATEIO_LOTE;
+  return null;
+}
+
+/** Alterar conta: o Editar da linha troca a conta de recebimento de qualquer conta, menos a parcelada (o lançamento) */
+export function motivoNaoTrocarConta(c: ContaReceberLote, conta?: string | null): string | null {
+  if (c.excluidaEm) return "Esta conta foi excluída.";
+  if (c.status === "PARCELADO") return "Conta parcelada: edite as parcelas.";
+  if (conta && c.contaBancariaId === conta) return "Já está nesta conta.";
+  return null;
+}
+
+/**
+ * `contaDoLote`: na baixa, a conta escolhida no lote para todas (vazia = a de cada conta; sem nenhuma das duas, fica de
+ * fora); em "Alterar conta", a conta nova. `extra`: o valor novo (Alterar valor).
+ */
+export function motivoLoteReceber(acao: AcaoLote, c: ContaReceberLote, params?: ParamsVencimento, contaDoLote?: string | null, extra?: ExtraLote): string | null {
   if (acao === "baixar") {
     return motivoNaoReceber(c) ?? (CONTA_OBRIGATORIA.receber && !contaDoLote && !c.contaBancariaId ? SEM_CONTA_NO_LOTE.receber : null);
   }
   if (acao === "cancelar") return motivoNaoCancelar(c);
+  if (acao === "cobranca") return motivoSemCobranca(c);
+  if (acao === "emAberto") return motivoNaoDefinirEmAberto(c);
+  if (acao === "valor") return motivoNaoMudarValor(c, extra?.valor);
+  if (acao === "conta") return motivoNaoTrocarConta(c, contaDoLote);
+  if (params?.campo === "previsao") return motivoNaoMudarPrevisao(c, params);
   if (c.status === "RECEBIDO") return "Conta recebida.";
   if (c.status === "CANCELADO") return "Conta cancelada.";
   const trava = travasDaConta(c).vencimento;
@@ -104,8 +217,6 @@ export interface ResumoLote {
   /** Quantas por motivo, para o resumo curto ("2 já recebidas · 1 cancelada") */
   porMotivo: { motivo: string; n: number }[];
 }
-const cent = (n: number) => Math.round(n * 100) / 100;
-
 export function resumoLote(itens: { id: string; numero: string; motivo: string | null; saldo: number }[]): ResumoLote {
   const elegiveis = itens.filter((i) => !i.motivo);
   const ignoradas = itens.filter((i) => i.motivo);
@@ -118,8 +229,8 @@ export function resumoLote(itens: { id: string; numero: string; motivo: string |
   };
 }
 
-export const resumoReceber = (acao: AcaoLote, contas: (ContaReceberLote & { id: string; numero: string })[], params?: ParamsVencimento, contaDoLote?: string | null) =>
-  resumoLote(contas.map((c) => ({ id: c.id, numero: c.numero, motivo: motivoLoteReceber(acao, c, params, contaDoLote), saldo: saldoDaConta(c) })));
+export const resumoReceber = (acao: AcaoLote, contas: (ContaReceberLote & { id: string; numero: string })[], params?: ParamsVencimento, contaDoLote?: string | null, extra?: ExtraLote) =>
+  resumoLote(contas.map((c) => ({ id: c.id, numero: c.numero, motivo: motivoLoteReceber(acao, c, params, contaDoLote, extra), saldo: saldoDaConta(c) })));
 export const resumoPagar = (acao: AcaoLote, contas: (ContaPagarLote & { id: string; numero: string })[], params?: ParamsVencimento, contaDoLote?: string | null) =>
   resumoLote(contas.map((c) => ({ id: c.id, numero: c.numero, motivo: motivoLotePagar(acao, c, params, contaDoLote), saldo: Number(c.saldoRestante) })));
 
@@ -147,7 +258,9 @@ export function novoVencimento(atual: Date | string | null | undefined, p: Param
 }
 
 /** Validação do pedido (tela e rota): o que está errado no formulário, antes de tocar em qualquer conta */
-export function motivoPedidoInvalido(acao: AcaoLote, dados: { data?: string | null; vencimento?: ParamsVencimento | null; motivo?: string | null }): string | null {
+export function motivoPedidoInvalido(acao: AcaoLote, dados: {
+  data?: string | null; vencimento?: ParamsVencimento | null; motivo?: string | null; valor?: number | null; contaBancariaId?: string | null;
+}): string | null {
   const dia = /^\d{4}-\d{2}-\d{2}$/;
   if (acao === "baixar") {
     if (!dados.data || !dia.test(dados.data)) return "Informe a data.";
@@ -156,9 +269,18 @@ export function motivoPedidoInvalido(acao: AcaoLote, dados: { data?: string | nu
   if (acao === "vencimento") {
     const v = dados.vencimento;
     if (!v) return "Escolha como alterar o vencimento.";
-    if (v.modo === "data" && (!dia.test(v.data) || Number.isNaN(new Date(`${v.data}T00:00:00Z`).getTime()))) return "Informe a nova data de vencimento.";
+    const nome = v.campo === "previsao" ? "a nova previsão de recebimento" : "a nova data de vencimento";
+    if (v.modo === "data" && (!dia.test(v.data) || Number.isNaN(new Date(`${v.data}T00:00:00Z`).getTime()))) return `Informe ${nome}.`;
     if (v.modo === "dias" && (!Number.isInteger(v.dias) || v.dias === 0 || Math.abs(v.dias) > MAX_DIAS)) return `Informe quantos dias empurrar (até ${MAX_DIAS}, diferente de zero).`;
   }
   if (acao === "cancelar" && (dados.motivo ?? "").trim().length < 3) return "Informe o motivo do cancelamento.";
+  // O mesmo mínimo do "Estornar recebimento" da linha
+  if (acao === "emAberto") return motivoTextoInvalido(dados.motivo, "o motivo do estorno");
+  if (acao === "valor") {
+    const v = Number(dados.valor);
+    if (!dados.valor || !Number.isFinite(v) || v <= 0) return "Informe o novo valor, maior que zero.";
+    if (v > MAX_VALOR || cent(v) !== v) return "Valor inválido.";
+  }
+  if (acao === "conta" && !dados.contaBancariaId) return "Escolha a conta de recebimento.";
   return null;
 }

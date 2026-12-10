@@ -71,8 +71,9 @@ describe("pergunta 7: onde a regra é usada (o mesmo campo e a mesma regra na te
     expect(ler("components/financeiro/acoes-lote.tsx")).toMatch(/<CampoContaBancaria\s+lado=\{tipo\}/);
     expect(ler("components/financeiro/acoes-lote.tsx")).toContain("resumoPagar(acao, lista.contas, vencimento, contaBancariaId || null)");
     expect(ler("lib/financeiro/lote-server.ts")).toContain("motivoLotePagar(p.acao, linha, p.vencimento ?? undefined, p.contaBancariaId)");
-    expect(ler("components/financeiro/acoes-lote.tsx")).toContain("resumoReceber(acao, lista.contas, vencimento, contaBancariaId || null)");
-    expect(ler("lib/financeiro/lote-server.ts")).toContain("motivoLoteReceber(p.acao, regra, p.vencimento ?? undefined, p.contaBancariaId)");
+    // PR 7: o receber leva também o valor novo (Alterar valor) — a conta do lote é o mesmo 4º argumento
+    expect(ler("components/financeiro/acoes-lote.tsx")).toContain("resumoReceber(acao, lista.contas, vencimento, contaBancariaId || null, extra)");
+    expect(ler("lib/financeiro/lote-server.ts")).toContain("motivoLoteReceber(p.acao, regra, p.vencimento ?? undefined, p.contaBancariaId, extra)");
   });
 
   it("o recebimento da linha e a recuperação da perda: campo comum, conta da própria conta ou a padrão, e a rota recusa sem conta", () => {

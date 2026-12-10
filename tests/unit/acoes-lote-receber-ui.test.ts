@@ -1,0 +1,244 @@
+// @vitest-environment happy-dom
+/**
+ * "Ações em lote ▾" do Contas a Receber no desenho do Conta Azul (PR 7), num DOM de verdade:
+ *  - o menu com os 7 nomes, na ordem (Renegociar continua o link da faixa, fora do menu);
+ *  - cada janela mostra as elegíveis, as ignoradas e o motivo ANTES de confirmar, com as regras do servidor;
+ *  - o corpo do pedido de cada ação; o erro de validação fica no campo (e some quando a pessoa corrige);
+ *  - Definir como recebido já vem com a conta padrão da empresa; Download de cobrança baixa o PDF e não recarrega;
+ *  - as janelas não têm colunas fixas (no celular os campos ficam um embaixo do outro).
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { permissoesTotais } from "@/lib/permissoes";
+import { escolherNaBusca } from "../util/busca-select";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), qs: "", path: "/financeiro/contas-receber" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: nav.replace, back: () => {} }),
+  usePathname: () => nav.path, useSearchParams: () => new URLSearchParams(nav.qs),
+}));
+vi.mock("@/components/ui/avisos", async (original) => ({ ...(await original<object>()), toast: vi.fn(), confirmar: vi.fn(async () => true) }));
+
+let root: Root;
+let caixa: HTMLDivElement;
+type Resposta = { status: number; corpo: unknown; headers?: Record<string, string>; pdf?: boolean };
+let respostas: Record<string, Resposta>;
+const chamadas: { url: string; metodo: string; corpo: any }[] = [];
+
+beforeAll(async () => {
+  await import("@/components/ui/avisos");
+  for (const m of [() => import("@/components/financeiro/contas-receber-view"), () => import("@/components/providers/permissoes-provider")]) await m();
+}, 120_000);
+beforeEach(() => {
+  chamadas.length = 0; nav.refresh.mockClear();
+  respostas = {
+    "GET /api/cadastros/contas-bancarias": { status: 200, corpo: [{ id: "cb1", nome: "Inter PJ", ativo: true }, { id: "cb2", nome: "Caixa da loja", ativo: true }] },
+    "GET /api/preferencias/": { status: 200, corpo: { valor: null } },
+  };
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+    const metodo = String(init.method ?? "GET");
+    const corpo = init.body ? JSON.parse(String(init.body)) : null;
+    chamadas.push({ url, metodo, corpo });
+    const chave = Object.keys(respostas).filter((k) => { const [m, u] = k.split(" "); return m === metodo && url.startsWith(u); }).sort((a, b) => b.length - a.length)[0];
+    const r = chave ? respostas[chave] : { status: 404, corpo: { erro: "não mapeado" } };
+    if (r.pdf) return new Response(new Blob(["%PDF-1.7"], { type: "application/pdf" }), { status: r.status, headers: { "Content-Type": "application/pdf", ...r.headers } });
+    return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json", ...r.headers } });
+  }));
+  vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-11-15T15:00:00.000Z")); // "hoje" = 15/11/2026
+});
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = ""; });
+
+const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
+const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector(sel) as T | null;
+const $$ = (sel: string) => [...document.querySelectorAll(sel)] as HTMLElement[];
+const txt = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const clicar = async (el: Element | null) => { expect(el).not.toBeNull(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+async function digitar(el: Element | null, v: string) {
+  expect(el).not.toBeNull();
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  await act(async () => { Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
+  await esperar();
+}
+const posts = () => chamadas.filter((c) => c.metodo === "POST");
+const marcar = async (ids: string[]) => { for (const id of ids) await clicar($(`[data-tabela-receber] [data-selecao-linha=${id}]`)); };
+const abrirAcao = async (acao: string) => { await clicar($("[data-acoes-lote]")); await clicar($(`[data-acao-lote=${acao}]`)); };
+const resumo = () => txt($("[data-resumo-lote] > p"));
+const ignoradas = () => $$("[data-resumo-lote] [data-ignorada]").map(txt);
+const erroNoCampo = () => txt($("[data-form-lote] [data-erro-campo]"));
+
+const base = {
+  id: "cr1", numero: "CR-1", descricao: "Serviço", valor: 1000, dataVencimento: "2026-11-20T00:00:00.000Z", dataRecebimento: null,
+  status: "A_RECEBER", banco: null, clienteId: "c1", clienteNome: "Hospital Santa Luzia", clienteCnpj: null, clienteLogo: null, formaPagamento: null,
+  whatsapp: null, email: null, notificacaoEnviadaEm: null, boletoStatus: null, boletoEmitidoEm: null, boletoVencimento: null, boletoLinhaDigitavel: null, boletoCodigoBarras: null,
+  categoriaId: null, categoria: null, observacao: null, centroCustoId: null, contaBancariaId: "cb1", notas: [], valorRecebido: 0, recebimentos: [], previsaoRecebimento: null,
+};
+const torto = [
+  { categoriaId: "a", valor: 999.99, percentual: 99.999, centros: [], categoriaNome: "Serviços", categoriaCor: "#0E7490" },
+  { categoriaId: "b", valor: 0.01, percentual: 0.001, centros: [], categoriaNome: "Peças", categoriaCor: "#0E7490" },
+];
+const contas = [
+  base,                                                                                                                       // aberta
+  { ...base, id: "cr2", numero: "CR-2", status: "RECEBIDO", valorRecebido: 1000, recebimentos: [{ origem: "MANUAL" }] },       // recebida à mão
+  { ...base, id: "cr3", numero: "CR-3", status: "RECEBIDO", valorRecebido: 1000, boletoStatus: "PAGO", recebimentos: [{ origem: "BOLETO" }] }, // pelo boleto
+  { ...base, id: "cr4", numero: "CR-4", boletoStatus: "EMITIDO", contaBancariaId: "cb2" },                                       // boleto emitido
+  { ...base, id: "cr5", numero: "CR-5", valor: 800, valorRecebido: 300, recebimentos: [{ origem: "MANUAL" }], previsaoRecebimento: "2026-12-01T00:00:00.000Z" }, // parcial
+  { ...base, id: "cr6", numero: "CR-6", rateio: torto, contaBancariaId: null },                                                // rateio que não fecha em valor pequeno
+];
+const resumoCR = { VENCIDO: { v: 0, q: 0 }, VENCE_HOJE: { v: 0, q: 0 }, A_VENCER: { v: 0, q: 0 }, RECEBIDO: { v: 0, q: 0 }, PERDA: { v: 0, q: 0 }, TOTAL: { v: 0, q: 0 } };
+async function tela(o: Record<string, unknown> = {}) {
+  const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
+  const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+  caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+  const props = {
+    contas, clientes: [], categorias: [], interAtivo: true, resumo: resumoCR,
+    periodo: { tipo: "todos", mes: null, de: null, ate: null, rotulo: "Todo o período" },
+    total: contas.length, totalFiltrado: 0, abertoFiltrado: 0, pagina: 1, porPagina: 25,
+    filtros: { q: "", card: "", clienteId: "", categoria: "", forma: "", valorMin: "", valorMax: "", vencDe: "", vencAte: "", status: "", conta: "" },
+    ...o,
+  };
+  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(ContasReceberView, props as any) })); });
+  await esperar();
+}
+const TODAS = ["cr1", "cr2", "cr3", "cr4", "cr5", "cr6"];
+
+describe("Ações em lote do receber (PR 7)", () => {
+  it("o menu: os 7 nomes do Conta Azul, na ordem; Renegociar fica fora, como link da faixa; o título e o botão levam o nome", async () => {
+    await tela();
+    await marcar(["cr1"]);
+    await clicar($("[data-acoes-lote]"));
+    expect($$("[data-menu-lote] [data-acao-lote]").map(txt)).toEqual([
+      "Download de cobrança", "Definir como recebido", "Definir como em aberto", "Alterar vencimento ou previsão", "Alterar valor", "Alterar conta", "Cancelar",
+    ]);
+    expect($$("[data-menu-lote] [data-abrir-renegociar]")).toHaveLength(0);
+    expect($("[data-barra-selecao] [data-abrir-renegociar]")).not.toBeNull();
+    await clicar($("[data-acao-lote=cancelar]"));
+    expect(txt($('[role="dialog"] h3'))).toBe("Cancelar — 1 conta");
+    expect(txt($("[data-confirmar-lote]"))).toBe("Cancelar (1)");
+  });
+
+  it("Download de cobrança: só as com boleto emitido (as outras contadas no resumo); baixa o PDF com os ids marcados; fechar não recarrega a lista", async () => {
+    const resultado = { feitas: [{ id: "cr4", numero: "CR-4", detalhe: "Boleto no PDF" }], ignoradas: [{ id: "cr1", numero: "CR-1", motivo: "Sem boleto emitido." }, { id: "cr3", numero: "CR-3", motivo: "Sem boleto emitido." }], total: 0 };
+    respostas["POST /api/contas-receber/lote/cobranca"] = { status: 200, corpo: null, pdf: true, headers: { "X-Lote-Resultado": encodeURIComponent(JSON.stringify(resultado)) } };
+    const criar = vi.fn(() => "blob:cobrancas"); const soltar = vi.fn();
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: criar, revokeObjectURL: soltar }));
+    await tela();
+    await marcar(["cr1", "cr3", "cr4"]);
+    await abrirAcao("cobranca");
+    expect(resumo()).toBe("1 será incluída no PDF, 2 ignoradas (2 sem boleto emitido)");
+    expect(ignoradas()).toEqual(["CR-1 Sem boleto emitido.", "CR-3 Sem boleto emitido."]);
+    expect(txt($("[data-confirmar-lote]"))).toBe("Download de cobrança (1)");
+    await clicar($("[data-confirmar-lote]"));
+    expect(posts()).toEqual([{ url: "/api/contas-receber/lote/cobranca", metodo: "POST", corpo: { ids: ["cr1", "cr3", "cr4"] } }]);
+    expect(criar).toHaveBeenCalledTimes(1);
+    expect(txt($("[data-resultado-lote] [data-feitas]"))).toBe("1 incluída no PDF");
+    expect(txt($("[data-resultado-lote] [data-ignoradas-n]"))).toBe("2 ignoradas");
+    await clicar($("[data-fechar-lote]"));
+    expect(nav.refresh).not.toHaveBeenCalled();
+  });
+
+  it("Definir como recebido: a conta padrão da empresa vem marcada (a sem conta entra nela); o pedido leva a conta", async () => {
+    respostas["POST /api/contas-receber/lote"] = { status: 200, corpo: { ok: true, total: 0, feitas: [], ignoradas: [] } };
+    await tela({ contaPadraoId: "cb1" });
+    await marcar(["cr1", "cr2", "cr6"]);
+    await abrirAcao("baixar");
+    expect(txt($('[role="dialog"] h3'))).toBe("Definir como recebido — 3 contas");
+    expect(txt($('[data-form-lote] [name="contaBancariaId"]')?.closest("[data-campo-nome], div") ?? null)).toContain("Inter PJ");
+    expect(resumo()).toBe("2 serão baixadas (R$ 2.000,00), 1 ignorada (1 já foi recebida)"); // a CR-6 (sem conta) entra na padrão
+    await clicar($("[data-confirmar-lote]"));
+    expect(posts()[0].corpo).toEqual({ acao: "baixar", ids: ["cr1", "cr2", "cr6"], data: "2026-11-15", formaPagamento: null, contaBancariaId: "cb1" });
+  });
+
+  it("Definir como em aberto: recebidas à mão entram; o pago pelo boleto e a sem recebimento ficam, com o motivo; motivo no campo; o pedido", async () => {
+    respostas["POST /api/contas-receber/lote"] = { status: 200, corpo: { ok: true, total: 1300, feitas: [{ id: "cr2", numero: "CR-2", detalhe: "Estorno de R$ 1.000,00: volta a faltar" }, { id: "cr5", numero: "CR-5", detalhe: "Estorno de R$ 300,00: volta a faltar" }], ignoradas: [] } };
+    await tela();
+    await marcar(["cr1", "cr2", "cr3", "cr5"]);
+    await abrirAcao("emAberto");
+    expect(resumo()).toBe("2 serão reabertas, 2 ignoradas (1 já está em aberto: não tem recebimento · 1 pago pelo boleto no banco: o estorno é com o banco, não aqui)");
+    expect(ignoradas()).toEqual(["CR-1 Já está em aberto: não tem recebimento.", "CR-3 Pago pelo boleto no banco: o estorno é com o banco, não aqui."]);
+    await clicar($("[data-confirmar-lote]"));
+    expect(erroNoCampo()).toBe("Informe o motivo do estorno.");
+    expect($("[data-erro-lote]")).toBeNull();
+    expect(posts()).toHaveLength(0);
+    await digitar($("[data-motivo-lote]"), "Baixa na conta errada");
+    expect($("[data-form-lote] [data-erro-campo]")).toBeNull();
+    await clicar($("[data-confirmar-lote]"));
+    expect(posts()[0].corpo).toEqual({ acao: "emAberto", ids: ["cr1", "cr2", "cr3", "cr5"], motivo: "Baixa na conta errada" });
+    expect(txt($("[data-resultado-lote] [data-feitas]"))).toBe("2 reabertas · R$ 1.300,00");
+  });
+
+  it("Alterar vencimento ou previsão: uma janela só; a previsão muda quem entra (o boleto entra; recebida não; ±dias sem previsão fica) e vai no pedido", async () => {
+    respostas["POST /api/contas-receber/lote"] = { status: 200, corpo: { ok: true, total: 0, feitas: [], ignoradas: [] } };
+    await tela();
+    await marcar(["cr1", "cr2", "cr4", "cr5"]);
+    await abrirAcao("vencimento");
+    expect(txt($('[role="dialog"] h3'))).toBe("Alterar vencimento ou previsão — 4 contas");
+    expect($$("[data-campo-venc]").map((r) => [r.getAttribute("data-campo-venc"), (r as HTMLInputElement).checked, txt(r.closest("label"))])).toEqual([
+      ["vencimento", true, "Vencimento"], ["previsao", false, "Previsão de recebimento"],
+    ]);
+    expect(resumo()).toBe("2 serão alteradas, 2 ignoradas (1 recebida · 1 boleto emitido: mude o vencimento na janela do boleto)");
+    await clicar($("[data-campo-venc=previsao]"));
+    expect(resumo()).toBe("3 serão alteradas, 1 ignorada (1 recebida)");
+    expect($('[data-form-lote] input[aria-label="Nova previsão de recebimento"]')).not.toBeNull();
+    await clicar($("[data-confirmar-lote]"));
+    expect(erroNoCampo()).toBe("Informe a nova previsão de recebimento.");
+    await clicar($("[data-modo-venc=dias]"));
+    expect(txt($("[data-form-lote]"))).toContain("Empurrar a partir da previsão de cada uma");
+    expect(resumo()).toBe("1 será alterada, 3 ignoradas (2 sem previsão: escolha uma data única · 1 recebida)");
+    await digitar($("[data-dias-lote]"), "15");
+    await clicar($("[data-confirmar-lote]"));
+    expect(posts()[0].corpo).toEqual({ acao: "vencimento", ids: ["cr1", "cr2", "cr4", "cr5"], vencimento: { modo: "dias", dias: 15, campo: "previsao" } });
+  });
+
+  it("Alterar valor: só as que o Editar deixaria (parcial, boleto e recebida ficam); o rateio que não fecha no valor novo fica; valor no campo; o pedido", async () => {
+    respostas["POST /api/contas-receber/lote"] = { status: 200, corpo: { ok: true, total: 0, feitas: [], ignoradas: [] } };
+    await tela();
+    await marcar(TODAS);
+    await abrirAcao("valor");
+    expect(resumo()).toBe("2 serão alteradas, 4 ignoradas (2 recebida · 1 boleto emitido: cancele o boleto para mudar · 1 já tem recebimento: o valor não muda)");
+    await clicar($("[data-confirmar-lote]"));
+    expect(erroNoCampo()).toBe("Informe o novo valor, maior que zero.");
+    await digitar($("[data-valor-lote]"), "0,50");
+    expect(ignoradas()).toContain("CR-6 Tem rateio que não fecha no valor novo: altere em Editar.");
+    expect($("[data-form-lote] [data-erro-campo]")).toBeNull();
+    await digitar($("[data-valor-lote]"), "1000");
+    expect(ignoradas()).toContain("CR-1 Já tem este valor.");
+    await digitar($("[data-valor-lote]"), "1.250,40");
+    expect(resumo()).toMatch(/^2 serão alteradas, 4 ignoradas/);
+    await clicar($("[data-confirmar-lote]"));
+    expect(posts()[0].corpo).toEqual({ acao: "valor", ids: TODAS, valor: 1250.4 });
+  });
+
+  it("Alterar conta: a conta escolhida no cadastro (obrigatória, erro no campo); a que já está nela fica de fora; o pedido", async () => {
+    respostas["POST /api/contas-receber/lote"] = { status: 200, corpo: { ok: true, total: 0, feitas: [{ id: "cr1", numero: "CR-1", detalhe: "Conta bancária: Inter PJ → Caixa da loja" }], ignoradas: [{ id: "cr4", numero: "CR-4", motivo: "Já está nesta conta." }] } };
+    await tela();
+    await marcar(["cr1", "cr4", "cr6"]);
+    await abrirAcao("conta");
+    expect(txt($("[data-form-lote]"))).toContain("Conta de recebimento");
+    expect(resumo()).toBe("3 serão alteradas.");
+    await clicar($("[data-confirmar-lote]"));
+    expect(erroNoCampo()).toBe("Escolha a conta de recebimento.");
+    await escolherNaBusca($('[data-form-lote] [name="contaBancariaId"]'), "cb2"); await esperar();
+    expect(resumo()).toBe("2 serão alteradas, 1 ignorada (1 já está nesta conta)");
+    expect($("[data-form-lote] [data-erro-campo]")).toBeNull();
+    await clicar($("[data-confirmar-lote]"));
+    expect(posts()[0].corpo).toEqual({ acao: "conta", ids: ["cr1", "cr4", "cr6"], contaBancariaId: "cb2" });
+    expect(txt($("[data-resultado-lote] [data-feitas]"))).toBe("1 alterada");
+    await clicar($("[data-fechar-lote]"));
+    expect(nav.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("celular: as janelas não têm colunas fixas (toda grade começa com uma coluna)", async () => {
+    await tela();
+    await marcar(["cr1"]);
+    for (const acao of ["cobranca", "baixar", "emAberto", "vencimento", "valor", "conta", "cancelar"]) {
+      await abrirAcao(acao);
+      const grades = $$('[data-form-lote] [class*="grid-cols-"]');
+      for (const g of grades) expect(g.className, acao).toMatch(/(^|\s)grid-cols-1(\s|$)/);
+      await clicar($$('[role="dialog"] button').find((b) => txt(b) === "Voltar") ?? null);
+      expect($('[role="dialog"]')).toBeNull();
+    }
+  });
+});

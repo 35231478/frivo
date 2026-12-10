@@ -613,6 +613,38 @@ entram no PR 6). Até lá ficam como hoje, com duas correções: o item "Enviar 
 WhatsApp" não quebra mais em duas linhas, e a gaveta mostra os campos novos (competência, código, NSU,
 previsão, rateio e anexos). As ações dentro da gaveta ficam para depois.
 
+**Como ficou no PR 7.**
+
+- **Banco**: não muda. As ações usam as colunas que já existem (a previsão é do PR 6).
+- **Menu "Ações em lote ▾"**, na ordem e com os nomes do Conta Azul: Download de cobrança, Definir como recebido,
+  Definir como em aberto, Alterar vencimento ou previsão, Alterar valor, Alterar conta e Cancelar. Renegociar continua o
+  link da faixa, fora do menu. Cada janela mostra, antes de confirmar, quantas entram e quais ficam de fora, com o motivo
+  (as regras puras de `lib/financeiro/acoes-lote.ts`, as mesmas no servidor). O erro de preenchimento fica no campo.
+- **Download de cobrança**: os boletos das marcadas num PDF só, juntados no servidor com o `pdf-lib`
+  (`lib/financeiro/lote-cobranca-server.ts`, rota `POST /api/contas-receber/lote/cobranca`). Cada boleto vem do banco
+  pelo mesmo caminho do "Download do boleto" da linha, com a mesma permissão. A conta sem boleto emitido fica de fora e
+  é contada no resumo; a que o banco não devolveu também, com o motivo. Baixar não grava nada na conta.
+- **Definir como recebido**: o "Dar como recebido" de antes, com data, forma e conta de recebimento. A conta padrão da
+  empresa vem marcada, como no Informar recebimento da linha; "A de cada conta" continua possível.
+- **Definir como em aberto**: com motivo. Cada recebimento que vale passa pelo `estornarRecebimento` da linha (o
+  "Estornar recebimento"), um por um; sem histórico de recebimentos, a baixa antiga. O pago pelo boleto no banco, a conta
+  em perda, a renegociada e a sem recebimento ficam de fora, com o motivo da linha. A linha do tempo de cada conta ganha o
+  estorno, com "(ação em lote)".
+- **Alterar vencimento ou previsão**: uma janela, com "Vencimento" ou "Previsão de recebimento", e a data única ou ±dias.
+  O vencimento segue a regra de antes (boleto emitido fica de fora). A previsão muda só ela, como no Editar: entra a
+  conta em aberto, mesmo com boleto; ±dias parte da previsão de cada uma (a sem previsão fica de fora). Histórico
+  "Previsão de recebimento: — → 20/12/2026 (ação em lote)".
+- **Alterar valor**: só onde o Editar deixaria mudar o valor (`travasDaConta`): em aberto, sem recebimento, sem boleto
+  emitido, sem nota fiscal e não parcela. Com rateio, as linhas vão para o valor novo na proporção
+  (`redistribuirRateioDaConta`, a mesma conta do Editar); se uma linha ficaria sem valor, a conta fica de fora ("Tem
+  rateio que não fecha no valor novo: altere em Editar"). Histórico "Valor: R$ 1.000,00 → R$ 1.200,00".
+- **Alterar conta**: a conta de recebimento do cadastro (ativa, da empresa). Entra toda conta que o Editar deixa trocar
+  a conta, menos a parcelada; a que já está na conta escolhida fica de fora. Os recebimentos já lançados ficam onde
+  entraram. Histórico "Conta bancária: Inter PJ → Caixa da loja", o mesmo texto do Editar.
+- **Cancelar**: o "Cancelar cobranças" de antes, com o nome "Cancelar".
+- **Contas a pagar**: igual. A peça é comum, mas cada lista tem as ações dela (`ACOES_DA_LISTA`); a rota do pagar recusa
+  as ações novas e a previsão.
+
 ## Parte 4. Relatórios, Importar, Exportar e Imprimir
 
 Os botões do topo da lista, como no Conta Azul:

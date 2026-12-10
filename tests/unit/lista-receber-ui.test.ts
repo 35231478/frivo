@@ -175,7 +175,8 @@ describe("seleção, colunas e ordem", () => {
     expect($("[data-espaco-barra]")).toBeNull();
     expect($(".fixed [data-barra-contagem]")).toBeNull();
     await clicar(barra.querySelector("[data-acoes-lote]"));
-    expect($$("[data-menu-lote] [data-acao-lote]").map((b) => b.getAttribute("data-acao-lote"))).toEqual(["baixar", "vencimento", "cancelar"]);
+    // PR 7: as 7 ações do Conta Azul, na ordem dele (Renegociar continua o link da faixa)
+    expect($$("[data-menu-lote] [data-acao-lote]").map((b) => b.getAttribute("data-acao-lote"))).toEqual(["cobranca", "baixar", "emAberto", "vencimento", "valor", "conta", "cancelar"]);
   });
 
   it("colunas do Conta Azul, todas ordenáveis; as do Frivo no 'Colunas' (desligadas); a Previsão ligada mostra a data", async () => {
