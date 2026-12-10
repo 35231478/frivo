@@ -373,7 +373,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
           {/* Como no Field: Resumo da OS, Dados do cliente e Dados da OS */}
           <ResumoDaOs os={os} />
           <DadosDoCliente os={os} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
-          <DadosDaOs os={os} central={central} />
+          <DadosDaOs os={os} central={central} onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
           {/* Do Frivo, recolhidos no fim: o resto da ficha e os prazos com as etapas; os valores para quem vê o financeiro */}
           <RecolhidoFrivo titulo="Mais informações" resumo={resumoPrazos.texto} dados="mais-informacoes" abertoInicial={prazosAberto}>
             <FichaOs os={os} central={central} mais onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />
