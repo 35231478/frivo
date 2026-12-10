@@ -59,6 +59,7 @@
   .campo .cal { margin-left: auto; color: var(--muted); font-size: 13px; }
   .pill { font-size: 11px; font-weight: 600; color: var(--acento); background: var(--acento-claro); border-radius: 999px; padding: 2px 8px; }
   .avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--acento); color: #fff; font: 600 10px/24px Inter, sans-serif; text-align: center; flex: none; }
+  .repetir-topo { padding-bottom: 14px; }
   .chave { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 500; cursor: pointer; user-select: none; }
   .sw { width: 36px; height: 20px; border-radius: 999px; background: var(--campo); position: relative; transition: background .15s; }
   .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: left .15s; }
@@ -201,10 +202,11 @@
 
   <!-- 2. Condição de pagamento -->
   <div class="card">
-    <div class="card-topo">
-      <h2>Condição de pagamento</h2>
-      <span class="chave" id="chave-repetir"><span class="sw" id="sw"></span>Repetir lançamento <span class="i">i</span></span>
+    <!-- A chave fica acima do título, como no Conta Azul (igual na despesa: docs/contas-pagar/componente-comum.md, item 3) -->
+    <div class="repetir-topo">
+      <span class="chave" id="chave-repetir"><span class="sw" id="sw"></span>Repetir lançamento? <span class="i">i</span></span>
     </div>
+    <div class="card-topo"><h2>Condição de pagamento</h2></div>
 
     <!-- 2a. Sem repetição: à vista ou parcelado -->
     <div id="bloco-parcelas">

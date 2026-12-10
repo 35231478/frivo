@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Copy, FilePlus2 } from "lucide-react";
 import { LABELS_FORMA_PAGAMENTO, cn } from "@/lib/utils";
@@ -19,6 +19,7 @@ import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/compon
 import { TabelaParcelas, mudarParcela } from "@/components/financeiro/editor-parcelas";
 import { chaveHojeBR } from "@/lib/fuso";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
+import { CONFIG_LANCAMENTO, avisoParcelas, corpoDoLancamento, type TipoLancamento } from "@/lib/financeiro/lancamento";
 import {
   DIAS_INTERVALO_PADRAO, MAX_DIAS_INTERVALO, MIN_DIAS_INTERVALO, OPCOES_PARCELAMENTO, dividirEmParcelas, geraParcelas,
   motivoIntervaloInvalido, motivoPlanoInvalido, rotuloParcelamento, vencimentoPadrao,
@@ -29,12 +30,11 @@ import {
 export const MAX_CODIGO_REFERENCIA = 60;
 export const MAX_NSU = 40;
 
-const AJUDA_COMPETENCIA = "Mês a que a receita pertence. O vencimento é quando o cliente paga.";
-const AJUDA_CODIGO = "Número que o cliente usa para identificar a cobrança, como o pedido de compra.";
 const AJUDA_INTERVALO = "Mensal: as parcelas vencem no mesmo dia dos meses seguintes (dia 31 em mês curto cai no último dia). A cada N dias: conta a partir do 1º vencimento.";
 
 type Form = {
-  clienteId: string;
+  /** O cliente (receita) ou o fornecedor (despesa) */
+  contraparteId: string;
   competencia: string;
   descricao: string;
   valor: number | null;
@@ -53,8 +53,8 @@ type Form = {
   observacao: string;
 };
 
-const vazio = (contaPadraoId: string | null): Form => ({
-  clienteId: "", competencia: chaveHojeBR(), descricao: "", valor: null, categoriaId: "", centroCustoId: "", codigoReferencia: "",
+const vazio = (contaPadraoId: string | null, categoriaInicial = ""): Form => ({
+  contraparteId: "", competencia: chaveHojeBR(), descricao: "", valor: null, categoriaId: categoriaInicial, centroCustoId: "", codigoReferencia: "",
   parcelamento: "AVISTA", vencimento: null, intervalo: "MENSAL", dias: String(DIAS_INTERVALO_PADRAO), forma: "",
   contaBancariaId: contaPadraoId ?? "", informarNsu: false, nsu: "", observacao: "",
 });
@@ -62,17 +62,44 @@ const vazio = (contaPadraoId: string | null): Form => ({
 type Depois = "voltar" | "clonar" | "nova";
 
 /**
- * NOVA RECEITA — a tela do Conta Azul (docs/contas-receber/proposta.md, Parte 1), com os componentes do Frivo:
- * Informações do lançamento, Condição de pagamento e Observações; rodapé com Voltar e Salvar ▾.
- * `contaPadraoId`: a conta bancária padrão da empresa, que já vem como conta de recebimento.
+ * Os lugares para o que só a despesa tem, sem lógica de despesa aqui dentro (docs/contas-pagar/componente-comum.md,
+ * item 2). Quem liga a despesa guarda o estado desses campos e manda o que eles gravam em `extras`.
+ * O encaixe dentro da repetição (Valor a confirmar) entra com a repetição, no PR 4.
  */
-export function CobrancaForm({ contaPadraoId = null }: { contaPadraoId?: string | null }) {
+export interface EncaixesLancamento {
+  /** Ao lado da contraparte: Pedido de compra */
+  aoLadoDaContraparte?: ReactNode;
+  /** No fim de Informações do lançamento: Obra */
+  fimDasInformacoes?: ReactNode;
+  /** Abaixo da forma de pagamento: Linha digitável do boleto */
+  abaixoDaForma?: ReactNode;
+}
+
+export interface FormLancamentoProps {
+  tipo: TipoLancamento;
+  /** A conta bancária padrão da empresa: já vem como conta de recebimento (ou de pagamento) */
+  contaPadraoId?: string | null;
+  /** A categoria que já vem escolhida (a receita de produto abre com a categoria de venda de produtos) */
+  categoriaInicial?: string;
+  encaixes?: EncaixesLancamento;
+  /** Os campos dos encaixes, no corpo do POST */
+  extras?: Record<string, unknown>;
+}
+
+/**
+ * NOVA RECEITA e NOVA DESPESA: um formulário só, a tela do Conta Azul (docs/contas-receber/proposta.md, Parte 1),
+ * com os componentes do Frivo: Informações do lançamento, Condição de pagamento e Observações; rodapé com Voltar e
+ * Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
+ * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
+ */
+export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras }: FormLancamentoProps) {
+  const cfg = CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
   const erros = useErrosDoFormulario();
   const [salvando, setSalvando] = useState(false);
   // A tela recomeça (nova em branco) trocando a chave: os seletores voltam ao estado inicial
   const [versao, setVersao] = useState(0);
-  const [f, setF] = useState<Form>(() => vazio(contaPadraoId));
+  const [f, setF] = useState<Form>(() => vazio(contaPadraoId, categoriaInicial));
   const upd = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
 
   const parcelado = geraParcelas(f.parcelamento);
@@ -92,7 +119,7 @@ export function CobrancaForm({ contaPadraoId = null }: { contaPadraoId?: string 
 
   function validar() {
     const c: Record<string, string> = {};
-    if (!f.clienteId) c.clienteId = "Selecione o cliente.";
+    if (cfg.contraparteObrigatoria && !f.contraparteId) c[cfg.campoContraparte] = cfg.erroContraparte;
     if (!f.competencia) c.dataCompetencia = "Informe a data de competência.";
     if (!f.descricao.trim()) c.descricao = "Informe a descrição.";
     if (!f.valor || f.valor <= 0) c.valor = "Informe um valor maior que zero.";
@@ -100,7 +127,7 @@ export function CobrancaForm({ contaPadraoId = null }: { contaPadraoId?: string 
     if (!vencimento) c.dataVencimento = parcelado ? "Informe o 1º vencimento." : "Informe o vencimento.";
     if (motivoIntervalo) c.intervalo = motivoIntervalo;
     if (motivoPlano) c.parcelas = motivoPlano;
-    if (f.informarNsu && !f.nsu.trim()) c.nsu = "Informe o NSU ou desmarque a opção.";
+    if (cfg.temNsu && f.informarNsu && !f.nsu.trim()) c.nsu = "Informe o NSU ou desmarque a opção.";
     return erros.validar(c);
   }
 
@@ -108,26 +135,24 @@ export function CobrancaForm({ contaPadraoId = null }: { contaPadraoId?: string 
     if (salvando || !validar()) return;
     setSalvando(true);
     try {
-      const res = await fetch("/api/contas-receber", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clienteId: f.clienteId, dataCompetencia: f.competencia, descricao: f.descricao.trim(), valor: f.valor,
-          categoriaId: f.categoriaId, centroCustoId: f.centroCustoId || null, codigoReferencia: f.codigoReferencia.trim() || null,
-          dataVencimento: vencimento, formaPagamento: f.forma || null, contaBancariaId: f.contaBancariaId || null,
-          nsu: f.informarNsu ? f.nsu.trim() || null : null, observacao: f.observacao.trim() || null,
-          ...(parcelado && { parcelas: plano }),
-        }),
-      });
-      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível criar a receita."); return; }
-      toast(parcelado ? `${plano.length} parcelas criadas.` : "Receita criada.");
+      const corpo = corpoDoLancamento(tipo, {
+        contraparteId: f.contraparteId, competencia: f.competencia, descricao: f.descricao, valor: f.valor ?? 0,
+        categoriaId: f.categoriaId, centroCustoId: f.centroCustoId, codigoReferencia: f.codigoReferencia,
+        vencimento: vencimento!, formaPagamento: f.forma, contaBancariaId: f.contaBancariaId,
+        nsu: cfg.temNsu && f.informarNsu ? f.nsu : null, observacao: f.observacao,
+        ...(parcelado && { parcelas: plano }),
+      }, extras);
+      const res = await fetch(cfg.rota, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), cfg.avisoErro); return; }
+      toast(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma);
       marcarFormularioSalvo();
       if (depois === "voltar") {
-        router.push("/financeiro/contas-receber");
+        router.push(cfg.lista);
         router.refresh();
         return;
       }
-      // Clonar: tudo continua preenchido. Nova em branco: competência hoje e a conta de recebimento padrão.
-      if (depois === "nova") { setF(vazio(contaPadraoId)); setAjuste(null); setVersao((v) => v + 1); }
+      // Clonar: tudo continua preenchido. Nova em branco: competência hoje e a conta padrão.
+      if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setVersao((v) => v + 1); }
       erros.limparTudo();
       window.scrollTo?.({ top: 0, behavior: "smooth" });
     } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
@@ -135,19 +160,22 @@ export function CobrancaForm({ contaPadraoId = null }: { contaPadraoId?: string 
 
   return (
     <ErrosDoFormulario valor={erros}>
-      <div ref={erros.ref} className="space-y-5 pb-4" data-form-conta-receber data-nova-receita-form key={versao}>
+      <div ref={erros.ref} className="space-y-5 pb-4" data-form-lancamento={tipo} key={versao}>
         <ResumoDeErros />
 
         <section className={CARD} aria-labelledby="titulo-info-lancamento" data-bloco="informacoes">
           <h2 id="titulo-info-lancamento" className={TITULO}>Informações do lançamento</h2>
           <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-4">
-            <FormField label="Cliente" name="clienteId" valor={f.clienteId} required>
-              <ClienteCombobox value={f.clienteId} onChange={(v) => upd("clienteId", v)} />
+            <FormField label={cfg.contraparte} name={cfg.campoContraparte} valor={f.contraparteId} required={cfg.contraparteObrigatoria}>
+              {tipo === "receita"
+                ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} />
+                : <SeletorCadastro entidade="fornecedores" valor={f.contraparteId} vazio="Opcional" editavel onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte} />}
             </FormField>
+            {encaixes.aoLadoDaContraparte && <div data-encaixe="contraparte">{encaixes.aoLadoDaContraparte}</div>}
           </div>
           {/* No celular: competência e valor lado a lado, a descrição na linha de baixo (grid denso) */}
           <div className="grid grid-cols-2 grid-flow-row-dense lg:grid-flow-row lg:grid-cols-[200px_1fr_200px] gap-4">
-            <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required dica={AJUDA_COMPETENCIA}>
+            <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required dica={cfg.ajudaCompetencia}>
               <InputData value={f.competencia} onChange={(v) => upd("competencia", v)} aria-label="Data de competência" />
             </FormField>
             <FormField label="Descrição" name="descricao" required className="col-span-2 lg:col-span-1">
@@ -164,10 +192,11 @@ export function CobrancaForm({ contaPadraoId = null }: { contaPadraoId?: string 
             <FormField label="Centro de custo">
               <SeletorCadastro entidade="centros-custo" valor={f.centroCustoId} vazio="Opcional" editavel onChange={(v) => upd("centroCustoId", v)} nome="centroCustoId" />
             </FormField>
-            <FormField label="Código de referência" name="codigoReferencia" dica={AJUDA_CODIGO}>
+            <FormField label="Código de referência" name="codigoReferencia" dica={cfg.ajudaCodigo}>
               <Input value={f.codigoReferencia} onChange={(e) => upd("codigoReferencia", e.target.value)} maxLength={MAX_CODIGO_REFERENCIA} placeholder="Opcional" />
             </FormField>
           </div>
+          {encaixes.fimDasInformacoes && <div data-encaixe="informacoes">{encaixes.fimDasInformacoes}</div>}
         </section>
 
         <section className={CARD} aria-labelledby="titulo-condicao" data-bloco="condicao">
@@ -206,12 +235,13 @@ export function CobrancaForm({ contaPadraoId = null }: { contaPadraoId?: string 
                 {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </Select>
             </FormField>
-            <FormField label="Conta de recebimento" className="col-span-2 lg:col-span-1"
+            <FormField label={cfg.rotuloConta} className="col-span-2 lg:col-span-1"
               hint={contaPadraoId && f.contaBancariaId === contaPadraoId ? "Conta padrão da empresa" : undefined}>
               <SeletorCadastro entidade="contas-bancarias" valor={f.contaBancariaId} vazio="Não definida" editavel onChange={(v) => upd("contaBancariaId", v)} nome="contaBancariaId" />
             </FormField>
           </div>
-          <div className="space-y-3">
+          {encaixes.abaixoDaForma && <div data-encaixe="forma">{encaixes.abaixoDaForma}</div>}
+          {cfg.temNsu && <div className="space-y-3">
             <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer" data-informar-nsu>
               <input type="checkbox" checked={f.informarNsu} onChange={(e) => upd("informarNsu", e.target.checked)} />
               Informar NSU?
@@ -223,7 +253,7 @@ export function CobrancaForm({ contaPadraoId = null }: { contaPadraoId?: string 
                 </FormField>
               </div>
             )}
-          </div>
+          </div>}
           {parcelado && (
             <details className="group rounded-lg border border-surface-border" data-campo-nome="parcelas" data-parcelas-recolhidas>
               <summary className="flex items-center justify-between cursor-pointer select-none px-4 py-2.5 text-sm font-semibold text-ink">
@@ -248,7 +278,7 @@ export function CobrancaForm({ contaPadraoId = null }: { contaPadraoId?: string 
         </section>
 
         {/* Rodapé fixo: Voltar e Salvar ▾ (salvar e clonar, salvar e nova em branco) */}
-        <div className="sticky bottom-20 lg:bottom-4 z-20" data-rodape-nova-receita>
+        <div className="sticky bottom-20 lg:bottom-4 z-20" data-rodape-lancamento>
           <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
             <Button type="button" variant="secondary" onClick={() => router.back()} data-voltar>Voltar</Button>
             <div className="inline-flex" data-salvar-dividido>

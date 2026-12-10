@@ -68,7 +68,9 @@ describe("número da parcela no conjunto", () => {
   it("2/3 — função única", () => {
     expect(rotuloNoConjunto(2, 3)).toBe("2/3");
     expect(rotuloNoConjunto(null, 3)).toBeNull();
-    expect(rotuloNoConjunto(2, null)).toBeNull();
+    // sem total (repetição sem fim do contas a pagar): só o número (componente-comum.md, item 4)
+    expect(rotuloNoConjunto(5, null)).toBe("5");
+    expect(rotuloNoConjunto(5, undefined)).toBe("5");
     expect(rotuloParcela({ parcelaNumero: 2, parcelaTotal: 3 })).toBe("Parcela 2/3");
     expect(rotuloParcela({})).toBeNull();
   });

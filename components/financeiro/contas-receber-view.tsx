@@ -10,6 +10,7 @@ import { motivoSelecaoInvalida } from "@/lib/financeiro/renegociacao";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, statusVisualReceber } from "@/lib/financeiro-status";
 import { ContaReceberAcoes } from "@/components/financeiro/conta-receber-acoes";
+import { BotaoNovaReceita } from "@/components/financeiro/lancamento/botao-nova-receita";
 import { ContaReceberDetalhes } from "@/components/financeiro/conta-receber-detalhes";
 import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { SincronizarBoletos } from "@/components/financeiro/sincronizar-boletos";
@@ -18,7 +19,7 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
   Receipt, AlertTriangle, CalendarClock, CheckCircle2, Search, SlidersHorizontal,
-  Plus, Download, Barcode, Loader2, Sigma, Handshake, X,
+  Download, Barcode, Loader2, Sigma, Handshake, X,
 } from "lucide-react";
 import { BarraPeriodo, CardResumo, GradeCards, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro } from "@/components/listagem/barra-filtros";
@@ -185,7 +186,7 @@ function ContasReceberCorpo({
           {interAtivo && <SincronizarBoletos />}
           <button onClick={exportar} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors"><Download className="w-4 h-4" /> Exportar</button>
           {/* UX-8 (G14): o botão segue a MESMA permissão do POST de criação — nunca leva a um 403 */}
-          {podeCobrar && <Link href="/financeiro/contas-receber/nova" data-nova-receita className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow"><Plus className="w-4 h-4" /> Nova receita</Link>}
+          {podeCobrar && <BotaoNovaReceita />}
         </div>
       </div>
 

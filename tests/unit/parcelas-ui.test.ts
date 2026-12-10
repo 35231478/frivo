@@ -38,7 +38,7 @@ beforeAll(async () => {
     () => import("@/components/financeiro/conta-receber-acoes"),
     () => import("@/components/financeiro/contas-receber-view"),
     () => import("@/components/providers/permissoes-provider"),
-    () => import("@/components/financeiro/cobranca-form"),
+    () => import("@/components/financeiro/lancamento/form-lancamento"),
     () => import("@/components/faturamento/botao-faturar"),
   ]) await m();
 }, 120_000);
@@ -239,8 +239,8 @@ describe("lista, celular e gaveta", () => {
 
 describe("Nova receita e Faturar", () => {
   it("Nova receita: Parcelamento À vista, 1x … 48x; o vencimento sugerido acompanha a competência; 3x mostra o 1º vencimento, o intervalo e as parcelas", async () => {
-    const { CobrancaForm } = await import("@/components/financeiro/cobranca-form");
-    await montar(createElement(CobrancaForm));
+    const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");
+    await montar(createElement(FormLancamento, { tipo: "receita" }));
     const parcelamento = $<HTMLSelectElement>("[data-parcelamento]")!;
     expect([...parcelamento.options].map((o) => o.textContent).slice(0, 3)).toEqual(["À vista", "1x", "2x"]);
     expect(parcelamento.options).toHaveLength(49);
@@ -268,8 +268,8 @@ describe("Nova receita e Faturar", () => {
   });
 
   it("Nova receita: Salvar sem o obrigatório marca os campos e não envia; NSU só com a caixa marcada", async () => {
-    const { CobrancaForm } = await import("@/components/financeiro/cobranca-form");
-    await montar(createElement(CobrancaForm, { contaPadraoId: "cb1" }));
+    const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");
+    await montar(createElement(FormLancamento, { tipo: "receita", contaPadraoId: "cb1" }));
     expect($('[data-campo-nome="nsu"]')).toBeNull();
     await clicar($("[data-informar-nsu] input"));
     expect($('[data-campo-nome="nsu"] input')).not.toBeNull();
@@ -286,8 +286,8 @@ describe("Nova receita e Faturar", () => {
 
   it("Nova receita: salvar em 2x manda competência, código e parcelas; \"Salvar e nova em branco\" fica na tela e limpa", async () => {
     respostas["GET /api/cadastros/categorias-financeiras"] = { status: 200, corpo: [{ id: "cat1", nome: "Serviços avulsos", cor: "#0E7490", ativo: true }] };
-    const { CobrancaForm } = await import("@/components/financeiro/cobranca-form");
-    await montar(createElement(CobrancaForm, { contaPadraoId: "cb1" }));
+    const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");
+    await montar(createElement(FormLancamento, { tipo: "receita", contaPadraoId: "cb1" }));
     await act(async () => { $<HTMLInputElement>('input[aria-label="Pesquisar cliente"]')!.focus(); });
     await esperar();
     await clicar($$("[role=option]").find((o) => txt(o).includes("Hospital Santa Luzia")) ?? null);

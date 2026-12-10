@@ -177,8 +177,10 @@ export const quitaConta = (c: ContaSaldo, valor: number) => cent(valor) >= cent(
 /**
  * O número da conta no conjunto, no formato do Conta Azul: "2/3" (parcela 2 de 3). Função única: lista,
  * gaveta, editor de parcelas e mensagem do boleto usam esta (docs/contas-receber/proposta.md, 1.3).
+ * Sem total (a repetição sem fim que já existe no contas a pagar), só o número: "5"
+ * (docs/contas-pagar/componente-comum.md, item 4).
  */
-export const rotuloNoConjunto = (n?: number | null, total?: number | null) => (n && total ? `${n}/${total}` : null);
+export const rotuloNoConjunto = (n?: number | null, total?: number | null) => (n ? (total ? `${n}/${total}` : `${n}`) : null);
 
 /** "Parcela 2/3" */
 export const rotuloParcela = (c: { parcelaNumero?: number | null; parcelaTotal?: number | null }) => {

@@ -98,11 +98,12 @@ describe("F20: um nome por coisa em contas a receber", () => {
   it("a coisa é \"conta a receber\" (FIN-01): gaveta e lista; o botão e a página nova dizem \"Nova receita\", como no Conta Azul", () => {
     const view = ler("components/financeiro/contas-receber-view.tsx");
     // Contas a receber segue o Conta Azul (Edione, 09/12): o botão abre direto a receita diversa (pergunta 9)
-    expect(view).toContain("<Plus className=\"w-4 h-4\" /> Nova receita</Link>");
+    // Nova receita ▾ igual ao do Conta Azul (pergunta 9 corrigida, 09/12 23:25): o menu é o BotaoNovaReceita
+    expect(view).toContain("{podeCobrar && <BotaoNovaReceita />}");
     // FIN-04: o botão de criar é o primário, como em Contas a pagar (verde é só para pago)
     expect(view).not.toContain("bg-success-500 hover:bg-success-600 text-white");
-    // fora o botão, nenhum texto da lista diz "receita" (o atributo data-nova-receita é seletor de teste)
-    expect(view.replace("data-nova-receita", "").replace("Nova receita</Link>", "")).not.toMatch(/receitas?\b/i);
+    // fora o botão (BotaoNovaReceita, com o menu), nenhum texto da lista diz "receita"
+    expect(view.replace(/BotaoNovaReceita|botao-nova-receita/g, "")).not.toMatch(/receitas?\b/i);
     expect(view).toContain('unidade={["conta", "contas"]}');
     const nova = ler("app/(dashboard)/financeiro/contas-receber/nova/page.tsx");
     expect(nova).toContain('title="Nova receita"');
