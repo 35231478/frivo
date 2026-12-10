@@ -441,21 +441,29 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
   });
 
   describe("Comentários e Histórico (era a gaveta 'Conversa e histórico')", () => {
-    it("a aba Comentários tem as duas conversas lado a lado; o link guarda a aba; sair da aba relê as não lidas", async () => {
+    it("a aba Comentários tem os botões do Field (interna, externa) e Entre as equipes; uma conversa por vez; o link guarda a aba; sair da aba relê as não lidas", async () => {
       const replace = vi.spyOn(window.history, "replaceState");
       await montar(fixture());
       await abrirAba("comentarios");
+      expect($$("[data-canal-comentario]").map((b) => b.textContent)).toEqual(["Comunicação interna", "Comunicação externa", "Entre as equipes"]);
       expect($("[data-secao-conversa] [data-comentarios-os]")).toBeTruthy();
+      expect($("[data-conversa-equipes]")).toBeNull();
+      await clicar($("[data-canal-comentario='externa']"));
+      expect($("[data-secao-comunicacao-externa] [data-comunicacao-externa]")).toBeTruthy();
+      expect($("[data-comentarios-os]")).toBeNull();
+      await clicar($("[data-canal-comentario='equipes']"));
       expect($("[data-conversa-equipes] [data-conversa-entre-equipes]")).toBeTruthy();
       expect(replace).toHaveBeenLastCalledWith(null, "", "?aba=comentarios");
       await abrirAba("historico");
       expect(chamadas.filter((c) => c.url === "/api/ordens/os1/conversa/nao-lidas")).toHaveLength(2); // ao montar e ao sair
     });
 
-    it("o número de não lidas das duas conversas na aba", async () => {
+    it("o número de não lidas das duas conversas na aba; e no botão de cada conversa", async () => {
       respostas["GET /api/ordens/os1/conversa/nao-lidas"] = { status: 200, corpo: { tecnico: 0, equipes: 3, equipesAtiva: true } };
       await montar(fixture());
       expect(texto("[data-aba-os='comentarios'] [data-numero-aba]")).toBe("3");
+      await abrirAba("comentarios");
+      expect($$("[data-nao-lidas-canal]").map((n) => [n.getAttribute("data-nao-lidas-canal"), n.textContent])).toEqual([["equipes", "3"]]);
     });
 
     it("com a conversa entre as equipes desligada: só a do técnico, sem o número dela; o link #conversa-os abre a do técnico", async () => {
@@ -467,6 +475,7 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
       expect($("[data-aba-os='comentarios'] [data-numero-aba]")).toBeNull();
       expect($("[data-comentarios-os]")).toBeTruthy();
       expect($("[data-conversa-entre-equipes]")).toBeNull();
+      expect($$("[data-canal-comentario]").map((b) => b.getAttribute("data-canal-comentario"))).toEqual(["interna", "externa"]);
       window.location.hash = ""; window.history.replaceState(null, "", "/");
     });
 

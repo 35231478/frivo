@@ -299,7 +299,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         </RecolhidoFrivo>
       </div>
     ),
-    comentarios: () => <ComentariosAba osId={os.id} podeResponder={pode("ordens", "editar")} equipesAtiva={os.conversaOsAtiva !== false} conversa={conversa} />,
+    comentarios: () => <ComentariosAba osId={os.id} podeResponder={pode("ordens", "editar")} equipesAtiva={os.conversaOsAtiva !== false} conversa={conversa} naoLidas={naoLidas} />,
     historico: () => (
       <section className="card-padded max-w-3xl min-w-0" data-cartao="historico">
         <HistoricoOs historico={historico} />
