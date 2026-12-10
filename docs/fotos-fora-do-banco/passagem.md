@@ -18,7 +18,8 @@ Medida: `docs/fotos-fora-do-banco/medir.sql` (5 consultas só de leitura, para r
 
 | PR | O quê | Onde |
 |---|---|---|
-| 5 (branch `claude/fotos-pdf-versao`) | PDF do relatório da atividade: a versão é calculada com as fotos por referência (sem ler nenhuma); as fotos só são lidas quando o PDF precisa ser gerado. A capa do cadastro do equipamento entra na versão pelo md5 calculado no banco. Depois de publicar, cada PDF guardado é gerado de novo uma vez (a conta da versão mudou) | `lib/relatorio-atividade-pdf-server.ts` (`PedidoPdf`, `assinaturaDasCapas`, `versaoDoPdf(x, extra)`), `app/(publico)/relatorio/atividade/[id]/pdf/route.ts`; teste em `tests/unit/r1-pdf-pg.test.ts` |
+| 6 (branch `claude/fotos-link-miniaturas`) | Link do relatório, foto do chat: a miniatura (`tam=mini`) sai da miniatura do chat (≤ 15 KB, 256 px; a cópia de fora quando há), sem ler a foto inteira (até 200 KB); sem miniatura utilizável, a inteira, como antes | `lib/relatorio-os/foto-servir.ts` (caso `cf` de `fonteDaFoto`); teste em `tests/unit/r1-pagina-pg.test.ts` |
+| 5 (#665, publicado) | PDF do relatório da atividade: a versão é calculada com as fotos por referência (sem ler nenhuma); as fotos só são lidas quando o PDF precisa ser gerado. A capa do cadastro do equipamento entra na versão pelo md5 calculado no banco. Depois de publicar, cada PDF guardado é gerado de novo uma vez (a conta da versão mudou) | `lib/relatorio-atividade-pdf-server.ts` (`PedidoPdf`, `assinaturaDasCapas`, `versaoDoPdf(x, extra)`), `app/(publico)/relatorio/atividade/[id]/pdf/route.ts`; teste em `tests/unit/r1-pdf-pg.test.ts` |
 | 4 (#662, publicado) | Portal, tela do chamado: a página não lê mais o conteúdo dos anexos nem põe as fotos em base64 no HTML; cada foto vem de uma rota nova, com cache privado de 30 dias | `lib/portal/fotos-chamado.ts` (`ondeFotosDoChamado`: a regra "fotos da abertura" agora no banco; `enderecoFotoDoChamado`), `app/api/portal/chamados/[id]/fotos/[anexoId]/route.ts` (sessão do portal, cliente, `escopoDasOs`, só a foto da abertura), `app/(portal)/portal/(protegido)/chamados/[id]/page.tsx`; teste em `tests/unit/leva2-portal.test.ts` (I13) |
 | 3 (#659, publicado) | Chat do escritório: a lista não lê mais a miniatura base64 do banco (só o id; a imagem vem da rota da miniatura, que já tinha cache de 1 ano); ampliar a foto passa a ter cache de 30 dias | `lib/execucao/comentarios.ts` (`SELECT_MENSAGEM_ENDERECO`, usado por `mensagensDaConversa` quando `miniatura: "endereco"`), `app/api/conversas/fotos/[fotoId]/route.ts`; teste em `tests/unit/arquivos-chat-pg.test.ts` (log das consultas: nenhuma lê `"miniatura"`) |
 | 2 (#656, publicado) | Foto NOVA do atendimento vai para o armazenamento (foto + miniatura); o banco guarda só a chave; sem armazenamento, segue no banco marcada pendente | `lib/execucao/acoes.ts` (`adicionarFoto` usa `guardarFotoAtendimento` + `criarComArquivo`); teste em `tests/unit/execucao-os-pg.test.ts` |
@@ -50,9 +51,9 @@ Medida: `docs/fotos-fora-do-banco/medir.sql` (5 consultas só de leitura, para r
 3. **Portal do cliente, tela do chamado.** FEITO no PR 4.
    - Visto de passagem (fora do escopo das fotos): a página do chamado filtra só por cliente, sem `escopoDasOs` (PC-03 diz que vale no detalhe). A rota da foto já aplica; um contato só com "Abrir chamados" que abrir o chamado de outro contato vê a página, mas não a foto.
 4. **PDF do relatório da atividade.** FEITO no PR 5. Ficou de fora: as fotos de perfil do "Quem atendeu" (`fotosDePerfilParaPdf`, poucas e pequenas) e a assinatura do aceite seguem lidas a cada pedido. Com o armazenamento desligado, o PDF é gerado a cada pedido (como antes).
-5. **Miniaturas do link do relatório.**
-   - Para anexo, foto do chat e foto antiga, lê a foto inteira e reduz a cada pedido.
-   - Mesmo com cache de 1 ano no navegador, cada navegador novo relê.
+5. **Miniaturas do link do relatório.** Foto do chat: FEITO no PR 6. Foto do atendimento com `chaveMiniatura` já saía pronta.
+   - Falta: anexo da OS (`ax`), foto do adicional (`sa`), resposta de formulário (`re`/`ra`) e foto antiga do atendimento (sem `chaveMiniatura`) ainda leem a foto inteira e reduzem a cada pedido (cache de 1 ano no navegador; cada navegador novo relê).
+   - Caminho: guardar a miniatura reduzida no armazenamento na primeira vez (chave por ref) e servir dela; ou esperar a parte (c), que move as antigas e já grava a miniatura.
 6. **Gravações que devolvem a linha inteira** (pôr `select` mínimo):
    - legenda, antes/depois;
    - apagar anexo (2 pontos);
