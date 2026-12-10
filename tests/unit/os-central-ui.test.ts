@@ -673,12 +673,13 @@ describe("Editar atividade em página e Arquivar (igual ao Field, parte 2)", () 
     await clicar($("[data-editar-atividade='a2']"));
     // as abas dão lugar à trilha "‹ Geral › Editar atividade"; a Geral sai
     expect($("[data-abas-os]")).toBeNull();
-    expect(texto("[data-trilha-editar-atividade]")).toBe("Geral Editar atividade");
+    expect(texto("[data-trilha-editar-atividade]")).toBe("GeralEditar atividade");
     expect($("[data-editar-atividade-pagina='a2']")).toBeTruthy();
     expect($("[data-colunas-os]")).toBeNull();
     expect($$("[data-cartao-editar]").map((c) => c.getAttribute("data-cartao-editar"))).toEqual(["informacoes", "equipe"]);
     // em execução: o início ("Ajuste se necessário"); a conclusão e a descrição só na concluída
-    expect($("input[aria-label='Data e hora de início']") ?? $("[aria-label='Data e hora de início']")).toBeTruthy();
+    expect($("input[aria-label='Data e hora de início — data']")).toBeTruthy();
+    expect($("input[aria-label='Data e hora de conclusão — data']")).toBeNull();
     expect($("[aria-label='Descrição da conclusão']")).toBeNull();
     const campo = $<HTMLInputElement>("input[aria-label='Prazo da atividade']");
     expect(campo?.value).toBe("27/10/2026");
