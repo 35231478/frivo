@@ -94,7 +94,7 @@ export function MarcadoresOs({ osId, iniciais, podeEditar }: { osId: string; ini
             <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar" aria-label="Pesquisar marcadores" autoFocus />
             <ul className="mt-2 max-h-56 overflow-y-auto">
               {lista === null && <li className="px-2 py-1.5 text-sm text-ink-muted">Carregando…</li>}
-              {lista !== null && !achados.length && !podeCriar && <li className="px-2 py-1.5 text-sm text-ink-muted">Nenhum marcador.</li>}
+              {lista !== null && !achados.length && !podeCriar && <li className="px-2 py-1.5 text-sm text-ink-muted">Nenhum marcador. Digite um nome para criar.</li>}
               {achados.map((m) => {
                 const marcado = marcados.some((x) => x.id === m.id);
                 return (
