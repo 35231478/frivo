@@ -6,7 +6,8 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { recalcularContaPagar } from "@/lib/financeiro-server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { ErroObraDaConta, obraParaGravar, registrarContaNaObra } from "@/lib/projetos/conta-obra-server";
-import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { motivoContraparteTravada } from "@/lib/financeiro/lancamento";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 import { editarOcorrenciaComEscopo, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
@@ -46,7 +47,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = guard.session.user.empresaId;
 
-  const existente = await prisma.contaPagar.findFirst({ where: { id, empresaId } });
+  const existente = await prisma.contaPagar.findFirst({
+    where: { id, empresaId },
+    include: { despesaCampo: { select: { id: true } }, _count: { select: { despesasReembolso: true, fechamentoLinhas: true } } },
+  });
   if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
   // Paga ou cancelada está encerrada (a tela já não oferece "Editar")
   const travada = motivoNaoEditarContaPagar(existente);
@@ -55,6 +59,20 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const parsed = schemaEdicao.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
   const d = parsed.data;
+
+  // A contraparte do Editar comum (P9): com `tecnicoId` no corpo, o favorecido é o que veio — o fornecedor, o
+  // colaborador ou nenhum. Sem ele, vale a regra de antes (só o fornecedor escolhido muda). A conta da nota, do
+  // reembolso e da comissão não troca.
+  const trocaContraparte = d.tecnicoId !== undefined;
+  if (trocaContraparte) {
+    if (d.fornecedorId && d.tecnicoId) return erroNoCampo("fornecedorId", "Escolha o fornecedor ou o colaborador, não os dois.");
+    const mudou = (d.fornecedorId || null) !== existente.fornecedorId || (d.tecnicoId || null) !== existente.tecnicoId;
+    const travada = motivoContraparteTravada({
+      notaCompraId: existente.notaCompraId, reembolsoTipo: existente.reembolsoTipo,
+      deDespesaCampo: !!existente.despesaCampo || existente._count.despesasReembolso > 0, deComissao: existente._count.fechamentoLinhas > 0,
+    });
+    if (mudou && travada) return erroNoCampo("fornecedorId", travada, 409);
+  }
 
   // Categoria nova precisa ser ativa e da empresa; manter a atual (mesmo inativa) é aceito
   // Fornecedor: novo precisa ser ativo e da empresa; manter o atual (mesmo inativo) é aceito.
@@ -66,7 +84,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   let fornecedor: Awaited<ReturnType<typeof fornecedorParaGravar>>;
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
   let contaPagamento: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
+  let colaborador: Awaited<ReturnType<typeof colaboradorParaGravar>> = {};
   try {
+    if (trocaContraparte) colaborador = await colaboradorParaGravar(d.tecnicoId, empresaId, existente.tecnicoId);
     [categoria, fornecedor, centro, contaPagamento] = await Promise.all([
       categoriaParaGravar(d.categoriaId, empresaId, existente.categoriaId, "DESPESA"),
       fornecedorParaGravar(d.fornecedorId, empresaId, existente.fornecedorId),
@@ -139,7 +159,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
     await tx.contaPagar.update({
       where: { id },
       data: {
-        ...(fornecedor.fornecedorId && { fornecedorId: fornecedor.fornecedorId, fornecedor: fornecedor.nome, fornecedorCnpj: fornecedor.documento ?? null }),
+        ...(trocaContraparte
+          ? {
+            fornecedorId: fornecedor.fornecedorId ?? null, fornecedor: fornecedor.nome ?? colaborador.nome ?? "",
+            fornecedorCnpj: fornecedor.documento ?? null, tecnicoId: colaborador.tecnicoId ?? null,
+          }
+          : fornecedor.fornecedorId && { fornecedorId: fornecedor.fornecedorId, fornecedor: fornecedor.nome, fornecedorCnpj: fornecedor.documento ?? null }),
         descricao: d.descricao,
         ...(valorEVencimentoAqui && {
           valorTotal: d.valorTotal,

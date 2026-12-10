@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BuscaSelect } from "@/components/ui/busca-select";
+import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { cn } from "@/lib/utils";
 import { CADASTROS, type DefCadastro, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { opcoesCadastro, type ItemCadastro } from "@/lib/cadastros/opcoes";
@@ -81,7 +81,7 @@ export function valoresDoItem(def: DefCadastro, item: ItemCadastro): Record<stri
  * formulário simples; os de editor próprio continuam no cadastro completo.
  */
 export function SeletorCadastro({
-  entidade, valor, onChange, itens: itensProp, filtrar, placeholder, vazio, className, disabled, id, nome, semCriar, editavel, aoEditar,
+  entidade, valor, onChange, itens: itensProp, filtrar, placeholder, vazio, className, disabled, id, nome, semCriar, editavel, aoEditar, adicionais,
 }: {
   entidade: EntidadeCadastro;
   valor: string | null | undefined;
@@ -106,6 +106,11 @@ export function SeletorCadastro({
   editavel?: boolean;
   /** Avisa a tela que o item foi editado aqui (para atualizar o que ela guardou dele) */
   aoEditar?: (item: ItemCadastro) => void;
+  /**
+   * Opções de fora do cadastro, no fim da lista e com a seção delas (os colaboradores no seletor de fornecedor da
+   * despesa). Escolher uma devolve o valor dela e o item null.
+   */
+  adicionais?: OpcaoBusca[];
 }) {
   const def = CADASTROS[entidade];
   const proprio = useCadastro(entidade, itensProp);
@@ -121,7 +126,12 @@ export function SeletorCadastro({
   );
   const carregando = !itensProp && proprio.carregando;
   // Carregando: sem opções (senão o valor atual piscaria como "(cadastro removido)" antes da lista chegar)
-  const opcoes = useMemo(() => (carregando ? [] : opcoesCadastro(filtrar ? filtrar(itens, valor) : itens, [valor], def.chave, { feminino: def.feminino })), [carregando, itens, filtrar, valor, def]);
+  // O valor de uma opção adicional não é do cadastro: não vira "(cadastro removido)"
+  const valorAdicional = !!valor && !!adicionais?.some((a) => a.value === valor);
+  const opcoes = useMemo(
+    () => (carregando ? [] : opcoesCadastro(filtrar ? filtrar(itens, valor) : itens, valorAdicional ? [] : [valor], def.chave, { feminino: def.feminino })),
+    [carregando, itens, filtrar, valor, valorAdicional, def],
+  );
   const textoVazio = vazio ?? placeholder ?? "Selecione…";
 
   // "+ Novo …": só com a permissão de criar e para cadastros de formulário simples (sem editor próprio)
@@ -170,7 +180,10 @@ export function SeletorCadastro({
         value={valor ?? ""} rotulo={Titulo}
         placeholder={carregando ? "Carregando…" : textoVazio}
         atributos={{ "data-seletor-cadastro": entidade }}
-        options={opcoes.map((o) => ({ value: o.valor, label: o.rotulo, inativo: o.inativo, atributos: { "data-inativo": o.inativo ? "" : undefined } }))}
+        options={[
+          ...opcoes.map((o) => ({ value: o.valor, label: o.rotulo, inativo: o.inativo, atributos: { "data-inativo": o.inativo ? "" : undefined } })),
+          ...(carregando ? [] : adicionais ?? []),
+        ]}
         acao={comCriar && !carregando ? { rotulo: `${def.feminino ? "Nova" : "Novo"} ${def.singular}…`, onClick: () => setModal(true) } : undefined}
         onChange={(v) => onChange(v, opcoes.find((o) => o.valor === v)?.item ?? null)}
       />
