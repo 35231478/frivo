@@ -361,6 +361,19 @@ Categoria *                  Valor *        %         Centro de custo
   há um relatório de contas a receber por categoria num lugar só, e ele entra junto com a Parte 4. Outras
   mudanças automáticas de valor fora das já citadas não redistribuem ainda. As tabelas do contas a pagar
   também ficam para depois.
+- **Modal**: no Editar, a largura é a do modal e não a da tela, então o bloco vai com `compacto` (linhas
+  sempre empilhadas). No "Rateio de centro de custo", no celular, o centro fica sozinho na linha.
+
+Prints (banco de demonstração, dados fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Nova receita, antes | ![](prints/rateio-antes-nova-receita-1366.png) | <img width="240" src="prints/rateio-antes-nova-receita-390.png"> |
+| Nova receita com "Habilitar rateio" | ![](prints/rateio-depois-nova-receita-1366.png) | <img width="240" src="prints/rateio-depois-nova-receita-390.png"> |
+| Lista: "2 categorias" | ![](prints/rateio-depois-lista-1366.png) | <img width="240" src="prints/rateio-depois-lista-390.png"> |
+| Gaveta: seção Rateio | ![](prints/rateio-depois-gaveta-1366.png) | <img width="240" src="prints/rateio-depois-gaveta-390.png"> |
+| Editar com rateio | ![](prints/rateio-depois-editar-1366.png) | <img width="240" src="prints/rateio-depois-editar-390.png"> |
+| Rateio de centro de custo | ![](prints/rateio-depois-centros-1366.png) | <img width="240" src="prints/rateio-depois-centros-390.png"> |
 
 ### 1.7 Onde a Nova receita fica diferente do Conta Azul
 
