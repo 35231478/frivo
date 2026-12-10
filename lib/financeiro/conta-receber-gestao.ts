@@ -195,6 +195,8 @@ export const ROTULO_EVENTO_CR: Record<string, string> = {
   PARCELADA: "Parcelada", RECEBIMENTO_PARCIAL: "Recebimento parcial", REAJUSTADA: "Parcelas reajustadas",
   PERDA: "Marcada como perda", PERDA_REVERTIDA: "Perda revertida", ESTORNADA: "Recebimento estornado",
   RENEGOCIADA: "Renegociada", RENEGOCIACAO: "Renegociação", RENEGOCIACAO_DESFEITA: "Renegociação desfeita",
+  // PR 5: os anexos da conta (o detalhe é o nome do arquivo)
+  ANEXO_ADICIONADO: "Anexo adicionado", ANEXO_REMOVIDO: "Anexo removido",
 };
 
 /**

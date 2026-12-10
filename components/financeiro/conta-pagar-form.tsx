@@ -1,5 +1,6 @@
 "use client";
 
+import { AnexosDaConta } from "@/components/financeiro/lancamento/bloco-anexos";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
@@ -371,6 +372,13 @@ export function ContaPagarForm({ initialData, contaPadraoId }: { initialData?: a
             </div>
           )}
           <FormField label="Observação"><Textarea value={form.observacao} onChange={(e) => upd("observacao", e.target.value)} rows={2} /></FormField>
+          {/* Anexos (P5): na conta que já existe, cada arquivo grava na hora, como no Editar da receita */}
+          {isEditing && initialData?.id && (
+            <div className="space-y-2" data-anexos-despesa>
+              <p className="text-sm font-medium text-ink">Anexos</p>
+              <AnexosDaConta contaId={initialData.id} rota="/api/contas-pagar" />
+            </div>
+          )}
         </FormSection>
 
         {/* A REPETIÇÃO mora dentro da conta: ligando aqui, a conta passa a se repetir sozinha.

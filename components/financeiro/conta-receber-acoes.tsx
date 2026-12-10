@@ -51,6 +51,7 @@ import { Dica } from "@/components/ui/dica";
 import { mensagemCobranca } from "@/lib/financeiro/mensagem-cobranca";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
+import { AbasObservacoesAnexo, AnexosDaConta } from "@/components/financeiro/lancamento/bloco-anexos";
 import {
   motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioInicial, rateioNoTotal, temRateio, type BaseRateio, type LinhaRateio,
   type LinhaRateioView,
@@ -371,6 +372,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
   const [valor, setValor] = useState(String(conta.valor));
   const [vencimento, setVencimento] = useState(conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : "");
   const [observacao, setObservacao] = useState(conta.observacao ?? "");
+  const [qtdAnexos, setQtdAnexos] = useState(0);
   const [competencia, setCompetencia] = useState(conta.dataCompetencia ? chaveDiaCivil(conta.dataCompetencia) : "");
   const [codigoReferencia, setCodigoReferencia] = useState(conta.codigoReferencia ?? "");
   const [nsu, setNsu] = useState(conta.nsu ?? "");
@@ -505,7 +507,11 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
           {bancoAntigo && !contaBancariaId && <p className="text-xs text-ink-muted mt-1" data-banco-antigo>Banco informado antes: “{bancoAntigo}”.</p>}
         </FormField>
       </FormGrid>
-      <FormField label="Observações"><Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2} maxLength={2000} /></FormField>
+      {/* Observações e Anexo (PR 5): as mesmas abas da Nova receita. Os anexos são gravados na hora (adicionar e [x]),
+          como os da OS; Salvar e Cancelar valem para os campos */}
+      <AbasObservacoesAnexo qtdAnexos={qtdAnexos}
+        observacoes={<FormField label="Observações" rotuloOculto><Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2} maxLength={2000} /></FormField>}
+        anexo={<AnexosDaConta contaId={conta.id} onQuantidade={setQtdAnexos} />} />
 
       {/* Perda (inadimplência): marcar/desmarcar é ação da própria edição. Marcar tira do a receber; o
           já recebido continua recebido. Reversível — se o cliente pagar depois, desmarca e volta. */}

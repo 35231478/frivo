@@ -1,6 +1,9 @@
 import { rotuloNoConjunto } from "@/lib/financeiro/parcelas";
 import { rotuloCategorias, temRateio, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import { ListaRateio } from "@/components/financeiro/lista-rateio";
+import { ListaAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
+import { hrefAnexoPagar } from "@/lib/financeiro/anexos-receber";
+import { anexosDoDetalhePagar } from "@/lib/financeiro/anexos-pagar-server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -60,9 +63,11 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
     categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome,
     centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: Number(x.valor), percentual: Number(x.percentual), nome: x.centroCusto.nome })),
   }));
-  const [categorias, contaPadraoId] = await Promise.all([
+  const [categorias, contaPadraoId, anexos] = await Promise.all([
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true, tipo: true, grupo: true, grupoId: true, codigo: true } }),
     contaPadraoDaEmpresa(empresaId),
+    // Anexos (P5): os da conta e, na parcela, os do lançamento
+    anexosDoDetalhePagar(empresaId, conta.id, conta.lancamentoId),
   ]);
   const forn = fornecedorDaConta(conta);
   const sv = statusVisualPagar(conta.status, conta.dataVencimento);
@@ -174,6 +179,14 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
             <div className="mt-3 space-y-2">
               <p className="text-sm font-semibold text-ink">Rateio</p>
               <ListaRateio linhas={rateio} />
+            </div>
+          )}
+          {anexos.length > 0 && (
+            <div className="mt-3 space-y-2" data-anexos-detalhe>
+              <p className="text-sm font-semibold text-ink">Anexos</p>
+              <ListaAnexos itens={anexos.map((a) => ({
+                chave: a.id, nome: a.nome, tamanho: a.tamanho, tipo: a.tipo, href: hrefAnexoPagar(a.contaId, a.id), doLancamento: a.doLancamento,
+              }))} />
             </div>
           )}
         </div>

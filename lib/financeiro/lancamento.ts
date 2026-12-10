@@ -8,6 +8,7 @@
  * Puro: a tela e os testes leem daqui.
  */
 import { principalDoRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import type { RotaContas } from "@/lib/financeiro/anexos-receber";
 import type { ConfigRepeticao } from "@/lib/financeiro/recorrencia";
 
 export type TipoLancamento = "receita" | "despesa";
@@ -32,6 +33,11 @@ export interface ConfigLancamento {
    */
   temRateio: boolean;
   /**
+   * A aba "Anexo" (PR 5): PDF e imagem, enviados depois que a conta é criada. A receita grava em conta_receber_anexos;
+   * a despesa, desde o P5 do contas a pagar, em conta_pagar_anexos (docs/contas-pagar/p5-anexo.md).
+   */
+  temAnexo: boolean;
+  /**
    * Repetir lançamento (docs/contas-receber/proposta.md, 1.4; PR 4): a receita cria a regra com todas as ocorrências.
    * A despesa também, desde o P4 do contas a pagar (docs/contas-pagar/p4-repeticao.md), nas regras dela.
    */
@@ -39,7 +45,7 @@ export interface ConfigLancamento {
   /** "receitas" / "despesas" (o aviso de salvar a repetição) */
   plural: string;
   /** A rota que grava e a lista para onde Salvar volta */
-  rota: string;
+  rota: RotaContas;
   lista: string;
   ajudaCompetencia: string;
   ajudaCodigo: string;
@@ -60,6 +66,7 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     rotuloConta: "Conta de recebimento",
     temNsu: true,
     temRateio: true,
+    temAnexo: true,
     temRepeticao: true,
     plural: "receitas",
     rota: "/api/contas-receber",
@@ -79,6 +86,8 @@ export const CONFIG_LANCAMENTO: Record<TipoLancamento, ConfigLancamento> = {
     rotuloConta: "Conta de pagamento",
     temNsu: false,
     temRateio: true,
+    // P5 do contas a pagar: a aba Anexo grava em conta_pagar_anexos
+    temAnexo: true,
     // P4 do contas a pagar: a despesa usa a repetição com fim do módulo comum
     temRepeticao: true,
     plural: "despesas",
