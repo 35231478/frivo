@@ -196,11 +196,13 @@ describe("guardas das telas da despesa recorrente", () => {
     const view = ler("components/financeiro/contas-pagar-view.tsx");
     expect(view).toContain("data-selo-recorrente");
     expect(view).toContain("data-selo-estimado");
-    // o filtro de origem ganhou a despesa recorrente, e o servidor é quem filtra
-    expect(view).toContain('<option value="RECORRENTE">Recorrente</option>');
-    expect(ler("lib/listas/filtros.ts")).toContain('sp.origem === "RECORRENTE") where.recorrenciaId = { not: null }');
-    // "Manual" passa a excluir as recorrentes (senão elas apareceriam como manuais)
-    expect(ler("lib/listas/filtros.ts")).toMatch(/origem === "MANUAL"[^\n]*recorrenciaId = null/);
+    // o filtro de origem tem a repetição (P6: "REPETICAO"; o "RECORRENTE" de antes vale igual), e o servidor é quem filtra
+    expect(view).toContain("ORIGENS_PAGAR.map");
+    const lista = ler("lib/financeiro/lista-pagar.ts");
+    expect(lista).toContain('case "REPETICAO": return { recorrenciaId: { not: null } };');
+    expect(lista).toContain('RECORRENTE: "REPETICAO"');
+    // "Manual" exclui as que se repetem (senão elas apareceriam como manuais)
+    expect(lista).toMatch(/case "MANUAL"[\s\S]*recorrenciaId: null/);
   });
 
   it("o cron diário empurra o horizonte das recorrentes junto com o dos contratos", () => {

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * "Ações em lote" nas listas de Contas a Receber e a Pagar, num DOM de verdade:
- *  - a seleção (em cima da tabela no receber, PR 6; barra flutuante no pagar) tem o menu "Ações em lote" (3 ações, só essas);
+ *  - a seleção (em cima da tabela, receber PR 6 e pagar P6) tem o menu "Ações em lote" (3 ações, só essas);
  *  - cada ação abre o modal com o formulário e o RESUMO antes de confirmar: marcar 5 (1 já
  *    recebida/paga) → "4 serão baixadas (R$ …), 1 ignorada (já recebida)" — pelo saldo;
  *  - confirmar manda UM pedido com os ids marcados e os dados do formulário; o resultado mostra o
@@ -266,7 +266,8 @@ describe("Contas a Pagar", () => {
     } };
     await telaCP();
     await marcar("[data-tabela-pagar]", ["cp1", "cp2", "cp3", "cp4", "cp5"]);
-    expect(txt($("[data-barra-contagem]"))).toBe("5 contas · falta R$ 1.850,50");
+    // P6: a seleção em cima da tabela, como no receber (o total das marcadas está no painel de totais)
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("5 registro(s) selecionado(s)");
     await abrirAcao("baixar");
     expect(txt($('[role="dialog"] h3'))).toBe("Dar como pago — 5 contas");
     // Pergunta 7: "A de cada conta" e as contas sem conta de pagamento ficam de fora até escolher a conta no lote
@@ -284,7 +285,7 @@ describe("Contas a Pagar", () => {
     expect($$("[data-resultado-lote] [data-ignorada]").map(txt)).toEqual(["CP-3 Esta conta já foi paga.", "CP-5 Conta cancelada não recebe baixa."]);
     await clicar($("[data-fechar-lote]"));
     expect(nav.refresh).toHaveBeenCalledTimes(1);
-    expect($("[data-barra-selecao]")).toBeNull();
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registro(s) selecionado(s)");
   });
 
   it("cancelar: paga, com pagamento lançado e cancelada ficam de fora; vencimento: data única; sem a permissão de Fluxo de caixa não há barra (a seleção e o painel continuam)", async () => {
@@ -298,7 +299,7 @@ describe("Contas a Pagar", () => {
     expect(posts()[0].corpo).toMatchObject({ acao: "cancelar", motivo: "Fornecedor cancelou" });
     expect(txt($("[data-resultado-lote] [data-feitas]"))).toBe("2 canceladas");
     await clicar($("[data-fechar-lote]"));
-    expect($("[data-barra-selecao]")).toBeNull(); // fez algo: a seleção limpa
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registro(s) selecionado(s)"); // fez algo: a seleção limpa
     await marcar("[data-tabela-pagar]", ["cp1", "cp3"]);
     await abrirAcao("vencimento");
     expect(txt($("[data-resumo-lote] > p"))).toBe("1 será alterada, 1 ignorada (1 paga)");
@@ -311,7 +312,8 @@ describe("Contas a Pagar", () => {
     await marcar("[data-tabela-pagar]", ["cp1"]);
     expect($("[data-tabela-pagar] tr[data-selecionada]")).not.toBeNull();
     expect($("[data-painel-totais]")!.getAttribute("data-modo")).toBe("selecao");
-    expect($("[data-barra-selecao]")).toBeNull();
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("1 registro(s) selecionado(s)");
+    expect($("[data-barra-selecao] [data-acoes-lote]")).toBeNull();
     expect($("[data-espaco-barra]")).toBeNull();
   });
 });

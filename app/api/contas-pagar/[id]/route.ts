@@ -155,6 +155,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         projetoId: obra.projetoId,
         dataCompetencia: d.dataCompetencia === undefined ? undefined : d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
         codigoReferencia: d.codigoReferencia === undefined ? undefined : d.codigoReferencia || null,
+        previsaoPagamento: d.previsaoPagamento === undefined ? undefined : d.previsaoPagamento ? new Date(d.previsaoPagamento.slice(0, 10)) : null,
         ...boleto.dados,
       },
     });

@@ -139,6 +139,7 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
             {rotuloNoConjunto(conta.parcelaNumero, conta.parcelaTotal) && linha("Parcela", rotuloNoConjunto(conta.parcelaNumero, conta.parcelaTotal), "data-parcela-conta")}
             {conta.dataCompetencia && linha("Competência", formatarData(conta.dataCompetencia), "data-competencia-conta")}
             {conta.codigoReferencia && linha("Código de referência", conta.codigoReferencia, "data-codigo-referencia")}
+            {conta.previsaoPagamento && linha("Previsão de pagamento", formatarData(conta.previsaoPagamento), "data-previsao-pagamento")}
             {linha("Saldo", <span className="font-semibold tabular-nums">{formatarMoeda(Number(conta.saldoRestante))}</span>)}
             {jurosMulta > 0 && linha(ROTULO_JUROS_MULTA, <span className="tabular-nums">{formatarMoeda(jurosMulta)} <span className="text-ink-muted">(no total)</span></span>, "data-juros-conta")}
             {temRateio(rateio) ? linha("Categoria", `${rotuloCategorias(rateio.length)} (rateio)`, "data-categoria-rateio") : <>

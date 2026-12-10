@@ -365,7 +365,7 @@ entregou, logo depois dele.
 | P3 | Rateio. Feito, `p3-rateio.md` (repetir com rateio: feito no P4) | Receber PR 3 | Sim |
 | P4 | Repetição no módulo comum, com o término decidido (pergunta 1). Feito, `p4-repeticao.md` (colaborador no seletor e o Editar comum vão com o P6) | Receber PR 4 | Sim |
 | P5 | Anexo. Feito, `p5-anexo.md` | Receber PR 5 | Sim |
-| P6 | Lista: botões, Conta, coluna Pagamento, Resumo, Mais filtros, previsão | Receber PR 6 | Sim |
+| P6 | Lista: botões, Conta, coluna Pagamento, Resumo, Mais filtros, previsão. Feito, `p6-lista.md` (colaborador no seletor e o Editar comum: PR próprio depois do P8) | Receber PR 6 | Sim |
 | P7 | Lote: definir como em aberto, agendado, alterar valor, alterar conta, vencimento e/ou previsão | Receber PR 7 | Sim |
 | P8 | Relatórios ▾, Importar ▾ (nota de compra dentro), Imprimir | Receber PR 8 e 9 | Não |
 

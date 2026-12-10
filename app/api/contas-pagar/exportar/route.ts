@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { whereListaPagar } from "@/lib/listas/filtros";
+import { extrasDoFiltroPagar } from "@/lib/financeiro/lista-pagar-server";
 import { lerPeriodo } from "@/lib/periodo";
 import { paramsDe } from "@/lib/listagem";
 import { statusVisualPagar } from "@/lib/financeiro-status";
@@ -27,7 +28,8 @@ export async function GET(req: NextRequest) {
 
   const sp = paramsDe(new URL(req.url).searchParams) as Record<string, string | undefined>;
   const agora = new Date();
-  const where = whereListaPagar(empresaId, sp, lerPeriodo(sp, agora, { permitirTodos: true }), agora) as object;
+  // P6: a origem "Despesa de veículo" busca antes os ids das contas (o documento do veículo não tem FK na conta)
+  const where = whereListaPagar(empresaId, sp, lerPeriodo(sp, agora, { permitirTodos: true }), agora, await extrasDoFiltroPagar(empresaId, sp)) as object;
 
   const [contas, categorias] = await Promise.all([
     prisma.contaPagar.findMany({

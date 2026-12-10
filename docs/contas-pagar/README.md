@@ -19,6 +19,7 @@ componente da Nova receita, com as mesmas decisões.
 | `p3-rateio.md` | Fase 2, PR P3: o rateio por categoria e centro de custo na despesa, nas tabelas do contas a pagar |
 | `p4-repeticao.md` | Fase 2, PR P4: a repetição no módulo comum, sempre com fim, com o "5/12", o rateio e o código |
 | `p5-anexo.md` | Fase 2, PR P5: a aba Anexo na Nova despesa, no Editar e no detalhe (conta_pagar_anexos) |
+| `p6-lista.md` | Fase 2, PR P6: a lista no desenho do Conta Azul (Conta, faixa, colunas, Mais filtros, previsão de pagamento) |
 | `prints/` | `antes-*`: o Frivo de antes da fase 2, na empresa de demonstração. `rascunho-*`: o rascunho. `p0-*`: antes e depois do P0. `p1-*`: depois do P1. `p2-*`: depois do P2. `p3-*`: depois do P3. `p4-*`: depois do P4 |
 
 **Regra dos prints do Conta Azul.** Servem só para olhar. Nunca entram no repositório nem em PR: têm dados
