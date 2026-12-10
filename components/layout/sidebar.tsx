@@ -178,7 +178,7 @@ const FINANCEIRO: Secao[] = [
       },
       {
         tipo: "grupo", label: "Tesouraria", icone: Landmark, itens: [
-          { href: "/financeiro/contas-bancarias", icone: Landmark, label: "Contas bancárias", modulo: "financeiro" },
+          { href: "/financeiro/contas-financeiras", icone: Landmark, label: "Contas financeiras", modulo: "financeiro" },
           // Extrato (docs/fluxo-extrato, Parte 2): a mesma ação que a página exige; o lugar final vem no PR do menu (F12)
           { href: "/financeiro/extrato", icone: ScrollText, label: "Extrato de movimentações", modulo: "financeiro", acao: "fluxoCaixa" },
         ],

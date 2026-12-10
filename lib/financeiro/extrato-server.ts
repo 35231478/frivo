@@ -40,7 +40,11 @@ function faixaDoSaldo(desde: string | undefined, ate: string | null, agora: Date
   return lerPeriodo({ de: desde, ate: ate ?? undefined }, agora);
 }
 
-export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<ExtratoDaEmpresa> {
+/**
+ * `contaTravada`: a aba Movimentações do detalhe da conta (Parte 6). Só essa conta, mesmo inativa (o histórico dela);
+ * o parâmetro "contas" da URL não vale
+ */
+export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { contaTravada?: string } = {}): Promise<ExtratoDaEmpresa> {
   const periodo = lerPeriodo(sp, agora);
   const hoje = hojeBR(agora);
   const dias = periodo.dias ?? { de: null, ate: null };
@@ -81,7 +85,8 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
     pagar: pagar.map((c) => ({ ...c, contaBancariaId: null, nome: fornecedorDaConta(c).nome })),
   }, hoje);
 
-  const escolhidas = contasEscolhidas(um(sp.contas), contas);
+  const escolhidas = opts.contaTravada ? new Set(contas.some((c) => c.id === opts.contaTravada) ? [opts.contaTravada] : [])
+    : contasEscolhidas(um(sp.contas), contas);
   const extrato = montarExtrato({ contas, realizados, abertos, dias, escolhidas });
   const filtros = filtrosDaUrl(sp);
   const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";

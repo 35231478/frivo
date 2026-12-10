@@ -402,6 +402,29 @@ de faturas fica para depois, com prints (pergunta 8).
 **O que fica diferente, e por quê.** Logotipo do banco (o Frivo não tem os arquivos); "Automação ativa",
 "Automatizar" e a busca automática (Open Finance, pergunta 4); a lista mostra o saldo (pergunta 7).
 
+**Como o F9 entrou.**
+
+- **Banco:** dois arquivos em `prisma/sql` (só aditivos, idempotentes, rodam antes do merge):
+  `2027-05-20_contas_financeiras.sql` (tipo e modalidade da conta, com CHECK) e
+  `2027-05-20_contas_financeiras_cartao.sql` (os campos do cartão: final, bandeira, conta que paga a fatura, dia do
+  fechamento e do vencimento, com CHECKs e a ligação com a conta que paga). O rascunho saiu de `docs/fluxo-extrato/sql`.
+  Nenhuma conta muda sozinha: a antiga fica sem tipo até alguém editar.
+- **Regras** em `lib/financeiro/contas-financeiras.ts` (os campos de cada tipo, as mensagens, a limpeza do que não
+  vale para o tipo) e o servidor em `contas-financeiras-server.ts`, sempre com `empresaId`. A gravação continua no
+  cadastro de sempre (`/api/cadastros/contas-bancarias`), que agora confere a conta pelo tipo: o cartão só aceita
+  uma conta ativa da mesma empresa, que não seja cartão, para pagar a fatura. Conta que paga fatura de cartão não
+  se exclui (a mensagem diz por quê).
+- **Emissor do cartão** é o banco da conta (o mesmo campo do Banco), como no Conta Azul.
+- **Conta antiga**, ao editar, já vem com o tipo sugerido (Conta corrente se tem banco, senão Outras contas) e
+  abre no que falta; só grava quando alguém salva.
+- **Aba Inativas** da lista continua (o Conta Azul não mostra; sem ela a conta inativada sumiria de vez). Aparece
+  só quando há conta inativa.
+- **Detalhe da conta:** o topo e a aba Movimentações (o extrato da Parte 2 travado na conta, com o mesmo mês,
+  filtros, Exportar e Imprimir). Ficam para as suas partes: Conciliações pendentes, Importar extrato, Configurar
+  conciliação e Ver lançamentos arquivados (F10), Análise por categorias (F7).
+- **Menu:** o item "Contas bancárias" virou "Contas financeiras" com o endereço novo; o endereço antigo leva para o
+  novo. O resto do menu fica com a Parte 8 (F12).
+
 ## Parte 7. Conciliação bancária
 
 A tela é a aba **Conciliações pendentes** do detalhe da conta (Parte 6), lado a lado como no Conta Azul.
@@ -515,7 +538,7 @@ merge. Os rascunhos estão em `sql/` nesta pasta, um arquivo por PR:
 | PR | Arquivo (rascunho) | O que entra |
 |---|---|---|
 | F3 | `prisma/sql/2027-05-17_transferencias_contas.sql` (feito) | `transferencias_contas` (nova) |
-| F9 | `sql/F9-contas-financeiras.sql` | `contas_bancarias.tipo` e `contas_bancarias.modalidade` (TEXT com CHECK) |
+| F9 | `prisma/sql/2027-05-20_contas_financeiras.sql` e `..._cartao.sql` (feito) | `contas_bancarias.tipo` e `modalidade` (TEXT com CHECK) e os campos do cartão |
 | F10 | `sql/F10-conciliacao.sql` | `extrato_importacoes`, `extrato_itens`, `conciliacoes` (novas) |
 | — | `sql/medir.sql` | Só leitura: o que existe hoje em cada empresa (pergunta 2) |
 

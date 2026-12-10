@@ -21,6 +21,7 @@ import { FOTOS_MINIMAS_PADRAO, fotosMinimoSchema } from "@/lib/tecnico/fotos-min
 import { URGENCIA_INFO, URGENCIAS } from "@/lib/portal/chamado-urgencia";
 import { iconeValido } from "@/lib/equipamento/icones";
 import { BANCOS, bancoDoCodigo, rotuloBanco } from "@/lib/financeiro/bancos";
+import { BANDEIRAS, MODALIDADES, TIPOS_CONTA } from "@/lib/financeiro/contas-financeiras";
 import { TITULO_APP } from "@/lib/colaborador/app";
 
 const OPCOES_URGENCIA = URGENCIAS.map((u) => ({ value: u, label: URGENCIA_INFO[u].rotulo }));
@@ -268,6 +269,12 @@ const valorComSinal = z.preprocess((v) => {
 /** Data AAAA-MM-DD; vazio = null */
 const dataOpcional = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim().slice(0, 10) : v),
   z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").refine((d) => !Number.isNaN(new Date(`${d}T12:00:00Z`).getTime()), "Data inválida.").nullable());
+/** Uma opção de uma lista fechada (texto); vazio = null */
+const opcaoDe = (lista: readonly string[], msg: string) =>
+  z.preprocess((v) => (vazio(v) ? null : v), z.string().refine((x) => lista.includes(x), msg).nullable());
+/** Dia do mês (1 a 31); vazio = null */
+const diaDoMes = (msg: string) => z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? Number(v.trim()) : v),
+  z.number({ invalid_type_error: msg }).int(msg).min(1, msg).max(31, msg).nullable());
 /** Idem, mas vazio/ausente = true (ex.: "controla estoque": quem não diz nada controla) */
 const booleanoPadraoVerdadeiro = z.preprocess((v) => (v === "false" ? false : v === "true" || vazio(v) ? true : v), z.boolean());
 const nfseTributacao = z.preprocess((v) => (vazio(v) ? null : v),
@@ -800,7 +807,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
   "contas-bancarias": {
     // FIN-39b: "Nova conta bancária", abas "Ativas/Inativas"
-    entidade: "contas-bancarias", modelo: "contaBancaria", singular: "conta bancária", plural: "contas bancárias", feminino: true,
+    // Contas financeiras (docs/fluxo-extrato, Parte 6): o nome do Conta Azul; a entidade segue "contas-bancarias"
+    entidade: "contas-bancarias", modelo: "contaBancaria", singular: "conta financeira", plural: "contas financeiras", feminino: true,
     // Ler: quem usa o financeiro (a conta a receber escolhe onde o dinheiro entra); gravar: quem lança o
     // fluxo de caixa ou gerencia as configurações (igual ao fornecedor)
     modulo: "financeiro",
@@ -813,7 +821,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     },
     // Telas de banco (Edione, #606): gaveta própria (banco da lista, saldo inicial, conta padrão, emite boleto) e
     // saldo / situação do boleto calculados no servidor (especificos.ts › enriquecer)
-    chave: "id", rota: "/financeiro/contas-bancarias", editorProprio: true,
+    chave: "id", rota: "/financeiro/contas-financeiras", editorProprio: true,
     busca: ["nome", "banco", "codigoBanco", "agencia", "conta"], detalheSugestao: "banco",
     incluir: { _count: { select: { contasReceber: true, recebimentos: true } } },
     // A padrão primeiro, depois pelo nome
@@ -836,7 +844,16 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ...schemas({
       nome: nome.max(120), banco: textoOpcional(120), codigoBanco: codigoBanco, agencia: textoOpcional(20), conta: textoOpcional(30),
       saldoInicial: valorComSinal, saldoInicialEm: dataOpcional, padrao: booleano,
-    }, { banco: null, codigoBanco: null, agencia: null, conta: null, saldoInicial: null, saldoInicialEm: null, padrao: false }),
+      // O cadastro em passos (lib/financeiro/contas-financeiras.ts): tipo, modalidade e os campos do cartão. Os campos
+      // obrigatórios de cada tipo são conferidos em especificos.ts, com as mensagens da tela
+      tipo: opcaoDe(TIPOS_CONTA, "Escolha o tipo de conta."), modalidade: opcaoDe(MODALIDADES, "Escolha a modalidade da conta."),
+      cartaoFinal: z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim() : v), z.string().regex(/^\d{4}$/, "Informe os 4 últimos números do cartão.").nullable()),
+      cartaoBandeira: opcaoDe(BANDEIRAS, "Escolha a bandeira do cartão."), contaPagamentoId: textoOpcional(40),
+      diaFechamento: diaDoMes("Informe o dia do fechamento (1 a 31)."), diaVencimento: diaDoMes("Informe o dia do vencimento (1 a 31)."),
+    }, {
+      banco: null, codigoBanco: null, agencia: null, conta: null, saldoInicial: null, saldoInicialEm: null, padrao: false,
+      tipo: null, modalidade: null, cartaoFinal: null, cartaoBandeira: null, contaPagamentoId: null, diaFechamento: null, diaVencimento: null,
+    }),
   },
   "tipos-os": {
     entidade: "tipos-os", modelo: "tipoOs", singular: "tipo de OS", plural: "tipos de OS",

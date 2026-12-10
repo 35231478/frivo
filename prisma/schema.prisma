@@ -4951,6 +4951,17 @@ model ContaBancaria {
   ativo        Boolean  @default(true)
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
+  /// Contas financeiras (docs/fluxo-extrato, Parte 6): o tipo do passo 1 (lib/financeiro/contas-financeiras.ts,
+  /// CHECK no SQL) e a modalidade da conta corrente (PJ ou PF). Conta antiga: vazios até alguém editar
+  tipo       String?
+  modalidade String?
+  /// Cartão de crédito: os 4 últimos números, a bandeira, a conta de onde a fatura é paga e os dias de fechamento e
+  /// vencimento. O emissor é o banco da conta (codigoBanco)
+  cartaoFinal      String? @map("cartao_final") @db.VarChar(4)
+  cartaoBandeira   String? @map("cartao_bandeira")
+  contaPagamentoId String? @map("conta_pagamento_id")
+  diaFechamento    Int?    @map("dia_fechamento")
+  diaVencimento    Int?    @map("dia_vencimento")
 
   empresa         Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   contasReceber   ContaReceber[]
@@ -4964,8 +4975,12 @@ model ContaBancaria {
   /// Transferências que saíram desta conta e que entraram nela
   transferenciasSaida   TransferenciaConta[] @relation("TransferenciaOrigem")
   transferenciasEntrada TransferenciaConta[] @relation("TransferenciaDestino")
+  /// Cartão de crédito: a conta que paga a fatura, e os cartões que esta conta paga
+  contaPagamento ContaBancaria?  @relation("CartaoContaPagamento", fields: [contaPagamentoId], references: [id], onDelete: Restrict)
+  cartoesPagos   ContaBancaria[] @relation("CartaoContaPagamento")
 
   @@index([empresaId, ativo])
+  @@index([contaPagamentoId])
   @@map("contas_bancarias")
 }
 

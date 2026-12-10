@@ -52,6 +52,11 @@ export interface ExtratoViewProps {
   contasTransferencia: ContaTransferencia[];
   /** "AAAA-MM-DD" (Brasília) */
   hoje: string;
+  /**
+   * A aba Movimentações do detalhe da conta (Parte 6): o mesmo extrato, travado nesta conta. O título, o período e o
+   * filtro de conta ficam no topo do detalhe
+   */
+  contaTravada?: { id: string };
 }
 
 /** Selo e cor da situação (as cores das listas de receber e pagar) */
@@ -78,7 +83,8 @@ const CARDS: { key: CardExtrato | "TOTAL"; rotulo: string; icone: ComponentType<
 export function ExtratoView(p: ExtratoViewProps) {
   const { linhas, totais, periodo, filtros, categorias, centros, total, pagina, porPagina, ordem } = p;
   const router = useRouter();
-  const { busca, setBusca, navegar, pendente } = useListagemUrl({ chave: "extrato", qAtual: filtros.q });
+  const travada = p.contaTravada?.id ?? null;
+  const { busca, setBusca, navegar, pendente } = useListagemUrl({ chave: travada ? "conta-financeira" : "extrato", qAtual: filtros.q });
   const card = filtros.card;
   const hrefReceita = "/financeiro/contas-receber/nova";
   const hrefDespesa = "/financeiro/contas-pagar/nova";
@@ -99,7 +105,13 @@ export function ExtratoView(p: ExtratoViewProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [router, p.podeReceber]);
 
-  const query = () => (typeof window === "undefined" ? "" : window.location.search);
+  const query = () => {
+    if (typeof window === "undefined") return "";
+    if (!travada) return window.location.search;
+    const sp = new URLSearchParams(window.location.search);
+    sp.set("contas", travada);
+    return `?${sp.toString()}`;
+  };
   const exportar = () => { window.location.href = `/api/financeiro/extrato/exportar${query()}`; };
   const imprimir = () => { window.open(`/financeiro/extrato/imprimir${query()}`, "_blank", "noopener"); };
 
@@ -160,11 +172,13 @@ export function ExtratoView(p: ExtratoViewProps) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><Wallet className="w-5 h-5 text-ink-muted" /></div>
-          <h1 className="page-title">Extrato</h1>
-        </div>
+      <div className={cn("flex items-center gap-3 flex-wrap", travada ? "justify-end" : "justify-between")}>
+        {!travada && (
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-surface-alt rounded-lg"><Wallet className="w-5 h-5 text-ink-muted" /></div>
+            <h1 className="page-title">Extrato</h1>
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-end gap-2">
           <MenuAcoes rotulo="Nova" largura="w-56" dadosGatilho={{ "data-nova": "menu" }}
             classeGatilho="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm"
@@ -183,9 +197,9 @@ export function ExtratoView(p: ExtratoViewProps) {
       </div>
 
       <BarraFiltros
-        periodo={<BarraPeriodo periodo={periodo} navegar={navegar} />}
+        periodo={travada ? undefined : <BarraPeriodo periodo={periodo} navegar={navegar} />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar no extrato" carregando={pendente} />}
-        campos={<SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />}
+        campos={travada ? undefined : <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />}
         navegar={navegar}
         filtros={[
           { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
