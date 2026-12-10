@@ -1,0 +1,94 @@
+// @vitest-environment happy-dom
+/**
+ * Fluxo e extrato, F12 (docs/fluxo-extrato/proposta.md, Parte 8; pergunta 5): o menu do Financeiro numa lista só, na
+ * ordem do Conta Azul, com o menu de verdade num DOM:
+ *  - Painel financeiro em cima; depois Contas financeiras (o F9 renomeou Contas bancárias), Visão de competência, Contas a pagar, Contas a receber,
+ *    Extrato de movimentações e Fluxo de caixa; o que só o Frivo tem logo depois do vizinho; Cadastros recolhido (com
+ *    Fornecedores); Notas fiscais, Dados fiscais e Custo de pessoal no fim;
+ *  - os grupos de antes (Recebimentos, Pagamentos, Tesouraria, Fiscal, Pessoal) saem;
+ *  - cada item segue a permissão da página: quem só tem Contas a receber não vê o extrato, a competência nem o fluxo.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { ModulosProvider } from "@/components/providers/modulos-provider";
+import { Sidebar } from "@/components/layout/sidebar";
+import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 });
+vi.mock("next-auth/react", () => ({ signOut: () => {}, useSession: () => ({ data: null, update: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/dashboard",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/components/ui/avisos", () => ({ confirmar: async () => true, toast: () => {} }));
+
+let caixa: HTMLDivElement;
+let raiz: Root;
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } })));
+  localStorage.clear();
+  caixa = document.createElement("div");
+  document.body.appendChild(caixa);
+  raiz = createRoot(caixa);
+});
+afterEach(() => {
+  act(() => raiz.unmount());
+  caixa.remove();
+  vi.unstubAllGlobals();
+});
+
+const sessao = (permissoes: Permissoes, role = "OPERADOR") =>
+  ({ user: { id: "u1", name: "Gabi", email: "g@x.com", empresaId: "e1", role, permissoes, perfilNome: "Gestor", empresaNome: "Clima Total" } }) as any;
+const nav = () => caixa.querySelector("nav")!;
+/** O que o menu mostra, na ordem: os links e os grupos (pelo rótulo) */
+const ordem = () => [...nav().querySelectorAll("a, button[aria-expanded]")].map((e) => e.textContent!.trim());
+const botao = (rotulo: string) => [...caixa.querySelectorAll("button")].find((b) => b.textContent?.trim() === rotulo) as HTMLButtonElement | undefined;
+
+function abrirFinanceiro(permissoes: Permissoes, role?: string) {
+  act(() => { raiz.render(createElement(ModulosProvider as any, { desligados: [] }, createElement(Sidebar as any, { session: sessao(permissoes, role), variant: "desktop" }))); });
+  const b = botao("Financeiro");
+  if (b) act(() => { b.click(); });
+}
+
+describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
+  it("uma lista só, com o Painel em cima e Cadastros recolhido antes do que é só do Frivo no fim", () => {
+    abrirFinanceiro(permissoesTotais(), "ADMIN");
+    expect(ordem()).toEqual([
+      "Painel financeiro",
+      "Contas financeiras",
+      "Visão de competência",
+      "Contas a pagar", "Despesas de campo", "Pedidos de compra",
+      "Contas a receber", "Medições", "Faturamento de contratos",
+      "Extrato de movimentações",
+      "Fluxo de caixa",
+      "Cadastros",
+      "Notas fiscais", "Dados fiscais (NFS-e)", "Custo de pessoal",
+    ]);
+    const hrefs = [...nav().querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(hrefs.slice(0, 4)).toEqual(["/financeiro", "/financeiro/contas-financeiras", "/financeiro/competencia", "/financeiro/contas-pagar"]);
+    expect(hrefs).toContain("/financeiro/extrato");
+  });
+
+  it("Cadastros abre com Categorias financeiras e Fornecedores; os grupos de antes não existem mais", () => {
+    abrirFinanceiro(permissoesTotais(), "ADMIN");
+    for (const velho of ["Recebimentos", "Pagamentos", "Tesouraria", "Fiscal", "Pessoal"]) expect(botao(velho), velho).toBeUndefined();
+    act(() => { botao("Cadastros")!.click(); });
+    const depois = ordem();
+    const i = depois.indexOf("Cadastros");
+    expect(depois.slice(i, i + 3)).toEqual(["Cadastros", "Categorias financeiras", "Fornecedores"]);
+    expect(nav().querySelector('a[href="/financeiro/fornecedores"]')).not.toBeNull();
+  });
+
+  it("cada item segue a permissão da página: só Contas a receber não vê extrato, competência nem fluxo", () => {
+    abrirFinanceiro(montarPermissoes({ financeiro: ["visualizar", "contasReceber"] }));
+    const itens = ordem();
+    expect(itens).toContain("Contas a receber");
+    expect(itens).toContain("Painel financeiro");
+    for (const fora of ["Extrato de movimentações", "Visão de competência", "Fluxo de caixa", "Medições", "Notas fiscais", "Custo de pessoal"]) {
+      expect(itens, fora).not.toContain(fora);
+    }
+  });
+});

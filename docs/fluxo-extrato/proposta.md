@@ -671,6 +671,22 @@ As regras e as chaves são por empresa (SQL só aditivo, em arquivo separado).
 **Menu.** A ordem do Conta Azul para o que existe nos dois (pergunta 5). Entra por último, quando as telas
 novas já existirem, num PR só de menu.
 
+**Como o F12 entrou.** O Financeiro virou uma lista só, sem os grupos Recebimentos, Pagamentos, Tesouraria, Fiscal
+e Pessoal:
+
+1. Painel financeiro
+2. Contas bancárias (o nome muda para "Contas financeiras" com o F9)
+3. Visão de competência
+4. Contas a pagar, e logo depois Despesas de campo e Pedidos de compra
+5. Contas a receber, e logo depois Medições e Faturamento de contratos
+6. Extrato de movimentações
+7. Fluxo de caixa
+8. Cadastros (recolhido): Categorias financeiras e Fornecedores
+9. Notas fiscais, Dados fiscais (NFS-e) e Custo de pessoal
+
+Os endereços e as permissões de cada item não mudaram. Cadastros fica antes dos itens só do Frivo porque, no
+Conta Azul, ele fecha a lista dele.
+
 **Identidade.** As telas novas nascem no padrão do Frivo (`docs/design-system.md`), sem ícone decorativo no
 título, sem ⓘ com parágrafo, com a faixa de totais comum das listas. As telas que saem levam junto os achados da
 seção 9 do diagnóstico.

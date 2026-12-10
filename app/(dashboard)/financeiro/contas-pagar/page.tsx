@@ -73,6 +73,14 @@ export default async function ContasPagarPage({
           pedidoCompra: { select: { numero: true } }, notaCompra: { select: { id: true, numero: true } },
           centroCusto: { select: { id: true, nome: true, ativo: true } },
           fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },
+          // Rateio (P3): as categorias da conta, com nome e cor, e os centros de cada linha
+          rateios: {
+            orderBy: [{ ordem: "asc" }, { id: "asc" }],
+            select: {
+              categoriaId: true, valor: true, percentual: true, categoria: { select: { nome: true, cor: true } },
+              centros: { orderBy: { id: "asc" }, select: { centroCustoId: true, valor: true, percentual: true, centroCusto: { select: { nome: true } } } },
+            },
+          },
         },
         orderBy: [{ dataVencimento: "asc" }, { criadoEm: "desc" }, { id: "asc" }],
         ...janela(pagina, porPagina),
@@ -98,6 +106,11 @@ export default async function ContasPagarPage({
         recorrenciaId: c.recorrenciaId ?? null, refAno: c.refAno ?? null, refMes: c.refMes ?? null,
         valorEstimado: c.valorEstimado,
         contaBancariaId: c.contaBancariaId ?? null,
+        parcelaNumero: c.parcelaNumero ?? null, parcelaTotal: c.parcelaTotal ?? null,
+        rateio: c.rateios.length ? c.rateios.map((r) => ({
+          categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome, categoriaCor: r.categoria.cor,
+          centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: Number(x.valor), percentual: Number(x.percentual), nome: x.centroCusto.nome })),
+        })) : null,
       }))}
       resumo={resumo}
       periodo={periodoTela(periodo)}

@@ -47,6 +47,8 @@ vi.mock("@/lib/prisma", async () => {
         centroCusto: por(T, "centroCusto", c.centroCustoId), notaCompra: por(T, "notaCompra", c.notaCompraId),
         pedidoCompra: por(T, "pedidoCompraInterno", c.pedidoCompraId), fornecedorCadastro: por(T, "fornecedor", c.fornecedorId),
         categoriaFinanceira: por(T, "categoriaFinanceira", c.categoriaId), pagamentos: [],
+        // P3: as linhas do rateio (estas contas não têm)
+        rateios: [],
       }),
       centroCusto: (c, T) => ({ _count: { contasPagar: T("contaPagar").filter((x) => x.centroCustoId === c.id).length } }),
       movimentacaoEstoque: (m, T) => ({ produto: por(T, "produto", m.produtoId), data: quando(m), criadoEm: quando(m) }),
@@ -274,9 +276,10 @@ describe("confirmar e lançar: as contas saem do rascunho", () => {
     expect(r.status).toBe(201);
     expect(r.json.contas.map((c: any) => [c.valor, c.boleto])).toEqual([[874.65, true], [874.65, false]]);
     const cs = contasDa(id);
+    expect(cs.map((c) => [c.parcelaNumero, c.parcelaTotal])).toEqual([[1, 2], [2, 2]]);
     expect(cs.map((c) => [c.numero, c.valorTotal, c.dataVencimento.toISOString(), c.descricao, c.categoriaId, c.centroCustoId, c.formaPagamento, c.linhaDigitavel, c.codigoBarrasBoleto])).toEqual([
-      ["CP-8", 874.65, "2026-11-20T12:00:00.000Z", "NF 4521/1 — parcela 1/2", "catMat", "ccObra", "BOLETO", BOLETO_CAIXA.linha, BOLETO_CAIXA.barras],
-      ["CP-9", 874.65, "2026-12-20T12:00:00.000Z", "NF 4521/1 — parcela 2/2", "catMat", "ccObra", "BOLETO", null, null],
+      ["CP-8", 874.65, "2026-11-20T12:00:00.000Z", "Compra NF 4521/1", "catMat", "ccObra", "BOLETO", BOLETO_CAIXA.linha, BOLETO_CAIXA.barras],
+      ["CP-9", 874.65, "2026-12-20T12:00:00.000Z", "Compra NF 4521/1", "catMat", "ccObra", "BOLETO", null, null],
     ]);
     expect(cs[0].observacao).toBe(`Parcela 1/2 da NF-e ${CHAVE1} (parcelas ajustadas no lançamento)`);
     expect(cs.every((c) => c.status === "PENDENTE" && c.saldoRestante === c.valorTotal && c.fornecedorId === forn().id)).toBe(true);
@@ -289,7 +292,7 @@ describe("confirmar e lançar: as contas saem do rascunho", () => {
     const r = await lancarApi(id, { itens: escolhas(id), financeiro: { categoriaId: "catGas", centroCustoId: "ccFrota", formaPagamento: "PIX", parcelas: [{ duplicata: "001", vencimento: "2026-11-14", valor: 1749.3, boleto: BOLETO_ITAU.barras }] } });
     expect(r.status).toBe(201);
     expect(contasDa(id).map((c) => [c.valorTotal, c.categoriaId, c.centroCustoId, c.formaPagamento, c.linhaDigitavel, c.codigoBarrasBoleto, c.descricao, c.observacao])).toEqual([
-      [1749.3, "catGas", "ccFrota", "PIX", BOLETO_ITAU.linha, BOLETO_ITAU.barras, "NF 4521/1", `Duplicata 001 da NF-e ${CHAVE1}`],
+      [1749.3, "catGas", "ccFrota", "PIX", BOLETO_ITAU.linha, BOLETO_ITAU.barras, "Compra NF 4521/1", `Duplicata 001 da NF-e ${CHAVE1}`],
     ]);
     expect(nota(id)).toMatchObject({ categoriaId: "catGas", centroCustoId: "ccFrota", formaPagamento: "PIX" });
   });
@@ -602,7 +605,8 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
     // inclusive, e o contador estão cobertos em contas-pagar-ui); aqui vale o que a lista mostra:
     // as 3 parcelas da NF (uma linha na planilha do desktop; o celular repete em cartões)
     expect(soFrota.match(/<tr [^>]*data-linha-conta=/g)).toHaveLength(3);
-    expect(texto(soFrota)).toContain("NF 4521/1 — parcela");
+    // P1 do contas a pagar: o "1/3" na frente da descrição, como no Conta Azul
+    expect(texto(soFrota)).toContain("1/3 - Compra NF 4521/1");
     expect(soFrota).not.toContain('data-centro-custo="ccObra"');
     expect(texto(await listaContas({ origem: "NF", periodo: "todos" }))).not.toContain("Peças");
     expect(texto(await listaContas({ origem: "MANUAL", periodo: "todos" }))).not.toContain("NF 4521/1");
