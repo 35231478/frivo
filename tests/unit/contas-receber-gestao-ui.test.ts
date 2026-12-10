@@ -125,8 +125,10 @@ describe("menu ⋮ por situação", () => {
   it("conta manual em aberto: tudo à mão; recibo apagado com o motivo; excluir liberado", async () => {
     await menu();
     expect($$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"))).toEqual([
-      // "perda" saiu do menu ⋮ (virou ação dentro de "Editar")
-      "detalhes", "editar", "receber", "parcelar", "renegociar", "boleto", "cobrar-whatsapp", "cobrar-email", "recibo", "cancelar", "excluir",
+      // PR 6: a ordem do Conta Azul (com "Marcar como perda" de volta ao ⋮; também continua no Editar);
+      // depois, separados, os extras do Frivo
+      "boleto", "cobrar-whatsapp", "cobrar-email", "cancelar", "receber", "editar", "perda", "detalhes", "excluir", "renegociar",
+      "parcelar", "recibo",
     ]);
     expect(desabilitado("parcelar")).toBe(false);
     expect(desabilitado("excluir")).toBe(false);
@@ -147,7 +149,7 @@ describe("menu ⋮ por situação", () => {
 
   it("boleto emitido: ver/baixar boleto; cancelar e excluir apagados com o motivo", async () => {
     await menu({ boletoStatus: "EMITIDO", boletoLinhaDigitavel: "0779" });
-    expect(txt(itemMenu("boleto"))).toBe("Boleto (linha digitável)");
+    expect(txt(itemMenu("boleto"))).toBe("Acessar cobrança"); // PR 6: o nome do Conta Azul
     expect(itemMenu("boleto-pdf")).not.toBeNull();
     expect(motivo("cancelar")).toBe("Cancele o boleto antes: o cliente ainda consegue pagá-lo.");
     expect(motivo("excluir")).toBe("Cancele o boleto antes de excluir.");
@@ -175,7 +177,7 @@ describe("menu ⋮ por situação", () => {
     await menu({ status: "RECEBIDO" });
     const ids = $$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"));
     // A baixa antiga (sem histórico de recebimentos) pode ser estornada
-    expect(ids).toEqual(["detalhes", "editar", "estornar", "recibo", "excluir"]);
+    expect(ids).toEqual(["editar", "detalhes", "excluir", "estornar", "recibo"]); // PR 6: a ordem do Conta Azul, depois os extras
     const r = itemMenu("recibo") as HTMLAnchorElement;
     expect(r.getAttribute("href")).toBe("/financeiro/contas-receber/cr1/recibo");
     expect(r.getAttribute("target")).toBe("_blank");
@@ -439,11 +441,13 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect($("[data-card=PERDA]")).toBeNull();
     expect($("[data-link-perdas]")).toBeNull();
     const vencidos = $("[data-card=VENCIDO]")!;
-    expect(txt(vencidos)).toMatch(/^Vencidos.*R\$\s?400,00.*1 conta$/);
-    expect(txt($("[data-card=TOTAL]"))).toMatch(/Total do período.*R\$\s?2\.500,00.*5 contas$/);
-    // ⓘ fora do botão do card (botão dentro de botão quebra a hidratação — React #418)
-    expect($("[data-card=A_VENCER] [data-dica]")).toBeNull();
-    expect($("[data-card-caixa=A_VENCER] [data-dica]")).not.toBeNull();
+    // PR 6: uma faixa só, o "(R$)" no rótulo e o valor sem a moeda
+    expect(txt(vencidos)).toBe("Vencidos (R$)400,001 conta");
+    expect(txt($("[data-card=TOTAL]"))).toBe("Total do período (R$)2.500,005 contas");
+    // ⓘ fora do botão do card (botão dentro de botão quebra a hidratação — React #418); PR 6: só no Total
+    expect($("[data-card=TOTAL] [data-dica]")).toBeNull();
+    expect($("[data-card-caixa=TOTAL] [data-dica]")).not.toBeNull();
+    expect($$("[data-card-caixa] [data-dica]")).toHaveLength(1);
     await clicar(vencidos);
     expect(ultimaUrl()).toBe("/financeiro/contas-receber?card=VENCIDO");
     await montarTela({ filtros: { ...props().filtros, card: "VENCIDO" } });
@@ -494,14 +498,19 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect(tabela.className).toContain("text-[13px]");
     expect(tabela.className).toContain("table-fixed"); // colunas cabem na tela: Valor nunca some para a direita
     // FIN-30: Categoria nasce oculta (a pessoa liga em "Colunas"); o resto cabe sem cortar Valor
-    expect($$("[data-tabela-receber] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Nº", "Cliente", "Descrição", "Situação", "Valor (R$)", "Em aberto (R$)", "Ações"]);
-    expect($("[data-linha-conta=cr2] [data-categoria]")).toBeNull();
+    // PR 6: as colunas do Conta Azul; Nº, Categoria, Centro, Competência e Previsão ficam no "Colunas"
+    expect($$("[data-tabela-receber] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Recebimento", "Resumo do lançamento", "Total (R$)", "A receber (R$)", "Situação", "Forma de pagamento", "Ações"]);
+    // a categoria vem embaixo do resumo do lançamento (como no Conta Azul); a coluna própria fica desligada
+    expect($("[data-linha-conta=cr2] [data-resumo-lancamento] [data-categoria]")).not.toBeNull();
+    expect($$("[data-linha-conta=cr2] [data-categoria]")).toHaveLength(1);
     // ligada pela pessoa no menu Colunas, a Categoria volta
     await clicar(document.querySelector("[data-tabela-receber] [data-colunas-menu]"));
     await clicar(document.querySelector('[data-coluna-opcao="categoria"]'));
     expect($$("[data-tabela-receber] th").map(txt)).toContain("Categoria");
+    expect($$("[data-linha-conta=cr2] [data-categoria]")).toHaveLength(2);
     const linha = $("[data-linha-conta=cr2]")!;
     expect(linha.className).toContain("border-surface-linha");
+    await clicar(document.querySelector('[data-coluna-opcao="numero"]'));
     expect(linha.querySelector("[data-numero-conta]")!.className).toContain("font-mono");
     const cat = linha.querySelector<HTMLElement>("[data-categoria]")!; // uma linha só, com o nome inteiro no title
     expect(cat.className).toContain("truncate");
@@ -520,7 +529,7 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
 
   it("nada no período: mensagem do mês + \"Ver todo o período\"; em todo o período, só a mensagem", async () => {
     await montarTela({ contas: [], total: 0, totalFiltrado: 0 });
-    expect(txt($("[data-tabela-receber] [data-lista-vazia]"))).toContain("Nenhuma cobrança em novembro de 2026");
+    expect(txt($("[data-tabela-receber] [data-lista-vazia]"))).toContain("Nenhuma conta em novembro de 2026");
     await clicar($("[data-tabela-receber] [data-ver-todo-periodo]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-receber?periodo=todos");
     await montarTela({ contas: [], total: 0, totalFiltrado: 0, periodo: { tipo: "todos", mes: null, de: null, ate: null, rotulo: "Todo o período" } });
@@ -546,17 +555,17 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect($$("[data-painel-linha]").length).toBe(0);
     await clicar($("[data-painel-alternar]"));
     expect($$("[data-painel-linha]").map((l) => l.getAttribute("data-painel-linha"))).toEqual(["VENCIDO", "VENCE_HOJE", "A_VENCER", "RECEBIDO", "PERDA"]);
-    expect([valor("A_VENCER"), qtd("A_VENCER")]).toEqual(["R$ 1.300,00", "2 cobranças"]);
+    expect([valor("A_VENCER"), qtd("A_VENCER")]).toEqual(["R$ 1.300,00", "2 contas"]);
 
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr2]"));
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr3]"));
     await clicar($("[data-cartoes-receber] [data-selecao-linha=cr6]"));
     expect($("[data-painel-totais]")!.getAttribute("data-modo")).toBe("selecao");
-    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 3 cobranças selecionadas");
+    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 3 contas selecionadas");
     expect(txt($("[data-painel-total]"))).toBe("R$ 99.565,40"); // 98.765,40 + 500 + 300 (o valor das receitas)
-    expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 98.765,40", "1 cobrança"]);
-    expect([valor("VENCE_HOJE"), qtd("VENCE_HOJE")]).toEqual(["R$ 500,00", "1 cobrança"]);
-    expect([valor("A_VENCER"), qtd("A_VENCER")]).toEqual(["R$ 200,00", "1 cobrança"]); // em aberto é pelo saldo
+    expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 98.765,40", "1 conta"]);
+    expect([valor("VENCE_HOJE"), qtd("VENCE_HOJE")]).toEqual(["R$ 500,00", "1 conta"]);
+    expect([valor("A_VENCER"), qtd("A_VENCER")]).toEqual(["R$ 200,00", "1 conta"]); // em aberto é pelo saldo
     expect([valor("RECEBIDO"), valor("PERDA")]).toEqual(["R$ 0,00", "R$ 0,00"]);
     expect($$("[data-tabela-receber] tr[data-selecionada]").map((tr) => tr.getAttribute("data-linha-conta"))).toEqual(["cr2", "cr3", "cr6"]);
     expect($$("[data-cartoes-receber] li[data-selecionada]").map((li) => li.getAttribute("data-cartao-conta"))).toEqual(["cr2", "cr3", "cr6"]);
@@ -564,9 +573,9 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect($("[data-tabela-receber] [data-linha-conta=cr2]")!.className).not.toMatch(/(^| )bg-atrasado-claro( |$)/);
 
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr2]"));
-    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 2 cobranças selecionadas");
+    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 2 contas selecionadas");
     expect(txt($("[data-painel-total]"))).toBe("R$ 800,00");
-    expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 0,00", "0 cobranças"]);
+    expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 0,00", "0 contas"]);
     // A recebida e a perda marcadas entram na quebra delas
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr4]"));
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr5]"));

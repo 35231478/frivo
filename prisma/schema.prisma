@@ -4808,6 +4808,9 @@ model ContaReceber {
   codigoReferencia   String?   @map("codigo_referencia") @db.VarChar(60)
   /// NSU da maquininha: só guardado e mostrado (o Frivo não concilia cartão)
   nsu                String?   @db.VarChar(40)
+  /// Previsão de recebimento (PR 6): a data em que o cliente disse que paga. Só guardada e mostrada: não mexe no
+  /// vencimento, no status nem nos juros do boleto
+  previsaoRecebimento DateTime? @map("previsao_recebimento") @db.Date
   canceladaEm        DateTime? @map("cancelada_em")
   motivoCancelamento String?   @map("motivo_cancelamento")
   /// Exclusão LÓGICA (só conta manual sem nota fiscal): some das listas, o registro e o histórico ficam

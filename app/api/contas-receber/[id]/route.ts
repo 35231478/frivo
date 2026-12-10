@@ -229,6 +229,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
         dataCompetencia: d.dataCompetencia === undefined ? undefined : d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
         codigoReferencia: d.codigoReferencia === undefined ? undefined : d.codigoReferencia || null,
         nsu: d.nsu === undefined ? undefined : d.nsu || null,
+        // PR 6: a previsão só é guardada (o status e o vencimento não mudam por ela)
+        previsaoRecebimento: d.previsaoRecebimento === undefined ? undefined : d.previsaoRecebimento ? new Date(d.previsaoRecebimento.slice(0, 10)) : null,
         ...(novoCliente && { clienteId: novoCliente.id, clienteCnpj: novoCliente.cpfCnpj }),
         ...(mudaStatus && d.status === "CANCELADO" && { canceladaEm: new Date(), motivoCancelamento: d.motivoCancelamento }),
       },
@@ -257,6 +259,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     categoria: c.categoriaFinanceira?.nome ?? c.categoria ?? null, centroCusto: c.centroCusto?.nome ?? null,
     contaBancaria: c.contaBancaria?.nome ?? c.banco ?? null, observacao: c.observacao ?? null,
     dataCompetencia: c.dataCompetencia ? chaveDiaCivil(c.dataCompetencia) : null, codigoReferencia: c.codigoReferencia ?? null, nsu: c.nsu ?? null,
+    previsaoRecebimento: c.previsaoRecebimento ? chaveDiaCivil(c.previsaoRecebimento) : null,
   });
   if (!mudaStatus || (d.status !== "RECEBIDO" && d.status !== "CANCELADO")) {
     let mudancas = descreverAlteracoes(resumo(existente), resumo(atualizada));

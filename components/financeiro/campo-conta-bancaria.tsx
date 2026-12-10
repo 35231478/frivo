@@ -9,17 +9,19 @@ import { CONTA_OBRIGATORIA, ROTULO_CONTA, type LadoFinanceiro } from "@/lib/fina
  * Contas a pagar e a receber, docs/contas-pagar/componente-comum.md). Obrigatória onde o lado liga a regra
  * (lib/financeiro/conta-obrigatoria); no lote, `vazio` é a opção "a de cada conta".
  */
-export function CampoContaBancaria({ lado, valor, onChange, vazio, rotulo }: {
+export function CampoContaBancaria({ lado, valor, onChange, vazio, rotulo, erro }: {
   lado: LadoFinanceiro;
   valor: string;
   onChange: (id: string) => void;
   /** Opção vazia: no lote, "A de cada conta" (aí o campo não é obrigatório) */
   vazio?: string;
   rotulo?: string;
+  /** O erro de validação, no campo (o "Alterar conta" do lote) */
+  erro?: string;
 }) {
   const obrigatoria = CONTA_OBRIGATORIA[lado] && !vazio;
   return (
-    <FormField label={rotulo ?? ROTULO_CONTA[lado]} required={obrigatoria}>
+    <FormField label={rotulo ?? ROTULO_CONTA[lado]} required={obrigatoria} error={erro}>
       <SeletorCadastro
         entidade="contas-bancarias" valor={valor} onChange={(v) => onChange(v)} nome="contaBancariaId" semCriar
         {...(obrigatoria ? { placeholder: "Escolha a conta…" } : { vazio: vazio ?? "Não informada" })}

@@ -106,10 +106,15 @@ const ids = () => $$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute(
 const abrirEditar = async (conta: Record<string, unknown> = {}, permissoes?: Permissoes) => { await menu(conta, permissoes); await clicar(itemMenu("editar")); };
 
 describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
-  it("Marcar como perda vive dentro de Editar (saiu do ⋮): aparece na conta em aberto; some sem permissão, com boleto ou já quitada", async () => {
+  // PR 6: "Marcar como perda" volta ao ⋮, no lugar do Conta Azul (depois de Editar); dentro de Editar continua
+  it("Marcar como perda no ⋮ (depois de Editar) e dentro de Editar: aparece na conta em aberto; some sem permissão, com boleto ou já quitada", async () => {
     await menu({ valorRecebido: 400 });
-    expect(itemMenu("perda")).toBeNull(); // não está mais no menu ⋮
-    expect(ids()).not.toContain("perda");
+    expect(ids().slice(ids().indexOf("editar"), ids().indexOf("editar") + 2)).toEqual(["editar", "perda"]);
+    expect(desabilitado("perda")).toBe(false);
+    await clicar(itemMenu("perda"));
+    expect(txt($('[role="dialog"] h3'))).toMatch(/como perda$/);
+    expect($("[data-voltar-perda]") ?? true).toBeTruthy();
+    await menu({ valorRecebido: 400 });
     await clicar(itemMenu("editar"));
     expect($("[data-marcar-perda-edicao]")).not.toBeNull();
     // Sem a permissão Financeiro › Perdas: a seção de perda não aparece na edição
@@ -123,7 +128,7 @@ describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
 
   it("em perda: Editar mostra 'Desmarcar perda' (apagado sem permissão); o ⋮ não tem mais perda nem reverter", async () => {
     await menu({ status: "PERDA", valorRecebido: 400, valorPerda: 600, whatsapp: "11999990000", email: "a@b.com" });
-    expect(ids()).toEqual(["detalhes", "editar", "estornar", "recibo", "cancelar", "excluir"]);
+    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "excluir", "estornar", "recibo"]); // PR 6: a ordem do Conta Azul, depois os extras
     await clicar(itemMenu("editar"));
     expect(txt($("[data-perda-edicao]"))).toMatch(/Conta em perda · R\$\s?600,00/);
     expect($<HTMLButtonElement>("[data-reverter-perda-edicao]")!.disabled).toBe(false);
