@@ -670,6 +670,8 @@ model Empresa {
   conciliacaoAutomacoes   ConciliacaoAutomacao[]
   osFormulariosEstado     OsFormularioEstado[]
   osVinculos              OsVinculo[]
+  osComentariosExternos   OsComentarioExterno[]
+  osComentarioAnexos      OsComentarioAnexo[]
   @@map("empresas")
 }
 
@@ -1336,6 +1338,7 @@ model Usuario {
   atividadesArquivadas AtividadeOs[] @relation("AtividadeArquivadaPor")
   formulariosOsArquivados OsFormularioEstado[] @relation("FormularioOsArquivadoPor")
   osVinculosCriados       OsVinculo[]          @relation("OsVinculoCriadoPor")
+  osComentariosExternos   OsComentarioExterno[] @relation("OsComentarioExternoAutor")
   @@map("usuarios")
   licitacoesResponsavel  Licitacao[]                 @relation("LicitacaoResponsavel")
   licitacaoDatasResponsavel LicitacaoData[]           @relation("LicitacaoDataResponsavel")
@@ -2888,6 +2891,8 @@ model OrdemServico {
   /// OS igual ao Field (parte 4): as OS ligadas à mão na aba Vínculos (valem nos dois sentidos)
   vinculosFeitos       OsVinculo[]          @relation("OsVinculoOrigem")
   vinculosRecebidos    OsVinculo[]          @relation("OsVinculoDestino")
+  /// OS igual ao Field (parte 5): a comunicação externa (com o cliente) da aba Comentários
+  comentariosExternos  OsComentarioExterno[]
   historico            OsHistorico[]
   orcamentos           OrcamentoOs[]
   medicaoItens         MedicaoItem[]
@@ -4305,6 +4310,10 @@ model OsHistorico {
   usuarioId      String   @map("usuario_id")
   acao           String
   detalhes       String?
+  /// OS igual ao Field (parte 5): o que mudou, para a aba Histórico mostrar "Antes" → "Depois" e, nos envios, para
+  /// quem foi: { mudancas?: [{ campo, antes, depois }], destinatarios?: [texto], atividadeId? }. Vazio nos registros
+  /// de antes (a aba mostra o texto de `detalhes`, como sempre).
+  alteracoes     Json?
   criadoEm       DateTime @default(now()) @map("criado_em")
 
   ordemServico OrdemServico @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
@@ -10443,4 +10452,51 @@ model OsVinculo {
   @@index([vinculadaId])
   @@index([empresaId])
   @@map("os_vinculos")
+}
+
+/// OS igual ao Field (parte 5): a COMUNICAÇÃO EXTERNA da aba Comentários — a conversa com o CLIENTE. O cliente vê no
+/// Portal (no chamado) e recebe por e-mail. Mora fora de os_comentarios de propósito: lá é a conversa interna (o
+/// técnico, as equipes, os setores) e nenhuma consulta de lá pode trazer o que o cliente lê. Nada se edita nem se
+/// apaga. `destinatarios`: os e-mails para quem foi enviada.
+model OsComentarioExterno {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  ordemServicoId String   @map("ordem_servico_id")
+  usuarioId      String?  @map("usuario_id")
+  autorNome      String   @map("autor_nome")
+  texto          String
+  destinatarios  String[] @default([])
+  criadoEm       DateTime @default(now()) @map("criado_em")
+
+  empresa      Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  ordemServico OrdemServico        @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+  usuario      Usuario?            @relation("OsComentarioExternoAutor", fields: [usuarioId], references: [id], onDelete: SetNull)
+  anexos       OsComentarioAnexo[]
+
+  @@index([ordemServicoId, criadoEm])
+  @@index([empresaId])
+  @@map("os_comentarios_externos")
+}
+
+/// OS igual ao Field (parte 5): os anexos de um comentário (até 10, de até 2 MB cada). O arquivo fica no armazenamento
+/// (chave_arquivo), como os anexos da OS; sem armazenamento, no banco, marcado para migrar.
+model OsComentarioAnexo {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  comentarioId    String   @map("comentario_id")
+  nome            String
+  tipo            String
+  tamanho         Int
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  comentario OsComentarioExterno @relation(fields: [comentarioId], references: [id], onDelete: Cascade)
+
+  @@index([comentarioId])
+  @@index([empresaId])
+  @@map("os_comentario_anexos")
 }
