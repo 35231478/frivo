@@ -66,15 +66,18 @@ export async function contaPadraoDaEmpresa(empresaId: string): Promise<string | 
 
 /** O motivo que impede excluir a conta (null = pode): movimento ou boleto ligado */
 export async function motivoNaoExcluirConta(empresaId: string, id: string): Promise<string | null> {
-  const [cobrancas, recebimentos, integ] = await Promise.all([
+  const [cobrancas, recebimentos, integ, transferencias] = await Promise.all([
     prisma.contaReceber.count({ where: { empresaId, contaBancariaId: id } }),
     prisma.contaReceberRecebimento.count({ where: { empresaId, contaBancariaId: id } }),
     prisma.integracaoInter.count({ where: { empresaId, contaBancariaId: id } }),
+    // Também a excluída: ela fica no histórico, presa à conta
+    prisma.transferenciaConta.count({ where: { empresaId, OR: [{ contaOrigemId: id }, { contaDestinoId: id }] } }),
   ]);
-  if (cobrancas || recebimentos) {
+  if (cobrancas || recebimentos || transferencias) {
     const partes = [
       cobrancas && `${cobrancas} ${cobrancas === 1 ? "cobrança usa" : "cobranças usam"} esta conta`,
       recebimentos && `${recebimentos} ${recebimentos === 1 ? "recebimento caiu" : "recebimentos caíram"} nela`,
+      transferencias && `${transferencias} ${transferencias === 1 ? "transferência passa" : "transferências passam"} por ela`,
     ].filter(Boolean);
     return `Excluir bloqueado: ${partes.join(" e ")}. Inative para tirá-la das cobranças novas.`;
   }

@@ -198,7 +198,7 @@ describe("F2: a tela, o Exportar e o Imprimir", () => {
     for (const f of [pagina, imprimir]) {
       expect(f).toContain('exigirModuloNaPagina("financeiro")');
       expect(f).toContain('"financeiro", "fluxoCaixa"');
-      expect(f).toContain("extratoDaEmpresa(empresaId, sp)");
+      expect(f).toMatch(/extratoDaEmpresa\(empresaId, sp[,)]/);
     }
     expect(exportar).toContain('exigirPermissao("financeiro", "fluxoCaixa")');
     expect(exportar).toContain("extratoDaEmpresa(empresaId, sp)");
@@ -220,9 +220,10 @@ describe("F2: a tela, o Exportar e o Imprimir", () => {
     for (const t of ["Receitas em aberto", "Receitas realizadas", "Despesas em aberto", "Despesas realizadas", "Total do período"]) expect(tela).toContain(t);
     expect(tela).toContain("<SeletorContas");
     expect(tela).toContain('tela="extrato"');
-    // As 14 colunas do Conta Azul (5 marcadas) que o Frivo já tem; a conta não é coluna do extrato
+    // As 14 colunas do Conta Azul (5 marcadas) que o Frivo já tem; a conta não é coluna do extrato. Ações (F3) é de serviço
     const ids = [...tela.matchAll(/\{ id: "(\w+)", titulo: "([^"]+)"/g)].map((m) => m[2]);
-    expect(ids).toEqual(["Data", "Resumo do lançamento", "Situação", "Valor (R$)", "Saldo (R$)", "Descrição", "Cliente/Fornecedor", "Categoria", "Centro de custo", "Tipo", "Código de referência"]);
+    expect(ids).toEqual(["Data", "Resumo do lançamento", "Situação", "Valor (R$)", "Saldo (R$)", "Descrição", "Cliente/Fornecedor", "Categoria", "Centro de custo", "Tipo", "Código de referência", "Ações"]);
+    expect(tela).toContain('{ id: "acoes", titulo: "Ações", semTitulo: true, fixa: true');
     expect(ler("components/financeiro/seletor-contas.tsx")).toContain("(Em branco)");
   });
 
