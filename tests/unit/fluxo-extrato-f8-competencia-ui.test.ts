@@ -16,7 +16,11 @@ vi.mock("@/components/ui/avisos", () => ({ toast: vi.fn(), confirmar: vi.fn(asyn
 // O painel comum (docs/financeiro/detalhe-do-lancamento.md) tem os testes dele: aqui, só que a linha da receita o abre
 vi.mock("@/components/financeiro/detalhe/detalhe-conta-receber", async () => {
   const { createElement: h } = await import("react");
-  return { DetalheContaReceber: ({ id }: { id: string | null }) => (id ? h("div", { "data-painel-comum": id }) : null) };
+  return { DetalheContaReceber: ({ id, painel }: { id: string | null; painel?: string | null }) => (id ? h("div", { "data-painel-comum": id, "data-nivel": painel ?? "" }) : null) };
+});
+vi.mock("@/components/financeiro/detalhe/detalhe-conta-pagar", async () => {
+  const { createElement: h } = await import("react");
+  return { DetalheContaPagar: ({ id, painel }: { id: string | null; painel?: string | null }) => (id ? h("div", { "data-painel-despesa": id, "data-nivel": painel ?? "" }) : null) };
 });
 
 let caixa: HTMLDivElement; let root: Root;
@@ -26,7 +30,7 @@ beforeEach(() => {
   fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }));
   (globalThis as any).fetch = fetchMock;
 });
-afterEach(() => { act(() => root.unmount()); caixa.remove(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root.unmount()); caixa.remove(); document.body.innerHTML = ""; window.history.replaceState(null, "", "/financeiro/competencia"); });
 
 const $ = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector(sel) as T | null;
 const $$ = (sel: string) => [...document.body.querySelectorAll(sel)];
@@ -108,7 +112,29 @@ describe("F8: a tela da competência", () => {
     await clicar($('[data-item="editar-lancamento"]'));
     expect(nav.push).not.toHaveBeenCalled();
     expect(document.querySelector("[data-painel-comum]")?.getAttribute("data-painel-comum")).toBe("r1");
+    expect(document.querySelector("[data-painel-comum]")?.getAttribute("data-nivel")).toBe("editar");
     expect(window.location.search).toContain("conta=r1");
+    expect(window.location.search).toContain("painel=editar");
     expect($('[data-linha-competencia="cp-p1"]')!.getAttribute("data-abrir")).toBeNull();
+  });
+
+  it("despesa: o clique na linha abre o painel da despesa (?despesa=ID), e não a página", async () => {
+    await montar();
+    const tr = $('[data-tabela-competencia] tr[data-linha-competencia="cp-p1"]');
+    await clicar(tr!.querySelector("td:nth-child(3)") ?? tr);
+    expect(nav.push).not.toHaveBeenCalled();
+    expect($("[data-painel-despesa]")?.getAttribute("data-painel-despesa")).toBe("p1");
+    expect($("[data-painel-comum]")).toBeNull();
+    expect(window.location.search).toContain("despesa=p1");
+  });
+
+  it("despesa: Ações › Editar lançamento abre o detalhe com o Editar por cima", async () => {
+    await montar();
+    await clicar($('[data-tabela-competencia] tr[data-linha-competencia="cp-p1"] button[aria-label="Ações do lançamento"]'));
+    await clicar($('[data-item="editar-lancamento"]'));
+    expect(nav.push).not.toHaveBeenCalled();
+    expect($("[data-painel-despesa]")?.getAttribute("data-nivel")).toBe("editar");
+    expect(window.location.search).toContain("despesa=p1");
+    expect(window.location.search).toContain("painel=editar");
   });
 });

@@ -3,6 +3,7 @@
 //
 //   node docs/financeiro/paridade-prints.mjs <prefixo> <tela>[,<tela>...]
 //   ex.: node docs/financeiro/paridade-prints.mjs antes historico,contas
+//        node docs/financeiro/paridade-prints.mjs depois extrato-despesa,extrato-despesa-editar,competencia-despesa   (PR 6)
 //
 // E2E_BASE_URL (padrão http://localhost:3300), E2E_ADMIN e E2E_SENHA (a gestora da demonstração).
 import { createRequire } from "node:module";
@@ -62,6 +63,21 @@ const TELAS = {
     antes: async (page) => { await abrirReceita(page, "extrato", ["r-", "ar-"]); } }],
   "competencia-painel": [{ nome: "competencia-painel", rota: "/financeiro/competencia", larguras: [1366, 390],
     antes: async (page) => { await abrirReceita(page, "competencia", ["cr-"]); } }],
+  // PR 6: o clique numa despesa abre o painel comum "Detalhes da despesa" (antes: ia para a página da despesa)
+  "extrato-despesa": [{ nome: "extrato-despesa", rota: "/financeiro/extrato", larguras: [1366, 390],
+    antes: async (page) => { await abrirReceita(page, "extrato", ["p-", "ap-"]); } }],
+  "extrato-despesa-editar": [{ nome: "extrato-despesa-editar", rota: "/financeiro/extrato", larguras: [1366, 390],
+    antes: async (page) => {
+      const sel = '[data-linha-extrato^="ap-"]:visible, [data-cartao-linha^="ap-"]:visible';
+      const linha = page.locator(sel).first();
+      await linha.scrollIntoViewIfNeeded();
+      await linha.locator('button[aria-label="Ações do lançamento"]').click(); await page.waitForTimeout(500);
+      await page.locator('[data-item="editar-lancamento"]:visible').first().click();
+      await page.locator("[data-painel-editar] [data-editar-conta]").waitFor({ timeout: 120_000 }).catch(() => {});
+      await page.waitForTimeout(3000);
+    } }],
+  "competencia-despesa": [{ nome: "competencia-despesa", rota: "/financeiro/competencia", larguras: [1366, 390],
+    antes: async (page) => { await abrirReceita(page, "competencia", ["cp-"]); } }],
   "conta-saldo": [{ nome: "conta-saldo", rota: "/financeiro/contas-financeiras", larguras: [1366, 390],
     antes: async (page) => {
       await page.locator("[data-editar-conta]:visible").first().click(); await page.waitForURL(/\/editar$/, { timeout: 240_000 }); await page.waitForTimeout(2500);
