@@ -9,7 +9,8 @@
  *    lançamento); um arquivo que falha não desfaz a conta e o aviso diz qual não foi;
  *  - Salvar e clonar reabre tudo preenchido, menos os anexos;
  *  - Editar: as abas com os anexos da conta; adicionar sobe na hora, [x] pergunta e apaga;
- *  - gaveta: a seção "Anexos" com nome, tamanho e o link de baixar; na parcela, os do lançamento marcados.
+ *  - painel do detalhe (PR A; era a gaveta): o bloco "Anexos" com nome, tamanho e o link de baixar; na parcela, os do
+ *    lançamento marcados; sem anexo, o bloco fica (como no Conta Azul) com "Nenhum anexo." e o "Inserir anexos".
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -53,7 +54,7 @@ beforeAll(async () => {
     () => import("@/components/providers/permissoes-provider"),
     () => import("@/components/financeiro/lancamento/form-lancamento"),
     () => import("@/components/financeiro/conta-receber-acoes"),
-    () => import("@/components/financeiro/conta-receber-detalhes"),
+    () => import("@/components/financeiro/detalhe/detalhe-conta-receber"),
   ]) await m();
 }, 120_000);
 beforeEach(() => {
@@ -75,7 +76,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-10T15:00:00.000Z"));
 });
-afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = ""; window.history.replaceState(null, "", "/"); });
 
 const esperar = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); });
 async function montar(el: React.ReactElement) {
@@ -331,7 +332,7 @@ describe("Editar: os anexos da conta", () => {
   });
 });
 
-describe("gaveta: a seção Anexos", () => {
+describe("painel do detalhe: o bloco Anexos", () => {
   const DETALHE = {
     id: "p1", numero: "CR-2026-0100", descricao: "Contrato anual", valor: 100, status: "A_RECEBER",
     dataVencimento: "2027-06-10T00:00:00.000Z", dataRecebimento: null, criadoEm: "2026-12-10T12:00:00.000Z",
@@ -346,10 +347,10 @@ describe("gaveta: a seção Anexos", () => {
     ],
   };
 
-  it("nome, tamanho e o link de baixar; os do lançamento marcados; sem anexo, a seção não aparece", async () => {
+  it("nome, tamanho e o link de baixar; os do lançamento marcados; sem anexo, 'Nenhum anexo.' e o Inserir anexos", async () => {
     respostas["GET /api/contas-receber/p1"] = () => ({ status: 200, corpo: DETALHE });
-    const { ContaReceberDetalhes } = await import("@/components/financeiro/conta-receber-detalhes");
-    await montar(createElement(ContaReceberDetalhes, { id: "p1", onFechar: vi.fn() }));
+    const { DetalheContaReceber } = await import("@/components/financeiro/detalhe/detalhe-conta-receber");
+    await montar(createElement(DetalheContaReceber, { id: "p1", onFechar: vi.fn(), onAbrirConta: vi.fn() }));
     const secao = $("[data-detalhe-anexos]")!;
     expect(secao).not.toBeNull();
     expect(txt(secao.closest("section")!.querySelector("h3"))).toBe("Anexos");
@@ -364,8 +365,13 @@ describe("gaveta: a seção Anexos", () => {
 
     act(() => root.unmount()); caixa.remove();
     respostas["GET /api/contas-receber/p1"] = () => ({ status: 200, corpo: { ...DETALHE, anexos: [] } });
-    await montar(createElement(ContaReceberDetalhes, { id: "p1", onFechar: vi.fn() }));
+    await montar(createElement(DetalheContaReceber, { id: "p1", onFechar: vi.fn(), onAbrirConta: vi.fn() }));
     expect($("[data-detalhes-conta=p1]")).not.toBeNull();
     expect($("[data-detalhe-anexos]")).toBeNull();
+    expect(txt($("[data-secao=anexos] [data-sem-anexos]"))).toBe("Nenhum anexo.");
+    // "Inserir anexos": abre o bloco no modo de enviar (o mesmo componente do Editar), com o Concluir
+    await clicar($("[data-secao=anexos] [data-inserir-anexos]"));
+    expect($("[data-secao=anexos] [data-gerir-anexos]")).not.toBeNull();
+    expect($("[data-secao=anexos] [data-alternar-secao]")!.getAttribute("aria-expanded")).toBe("true");
   });
 });

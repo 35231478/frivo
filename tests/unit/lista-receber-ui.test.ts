@@ -8,7 +8,7 @@
  *    a preferência da lista antiga vem para a nova uma vez;
  *  - Conta na barra (o cadastro, "(inativa)") e Mais filtros na ordem, com origem, data do lançamento e previsão;
  *  - menu ⋮ na ordem do Conta Azul (itens numa linha, à esquerda) e "Ver detalhes do lançamento" na parcela;
- *  - clicar na conta abre "Detalhes da receita" com Editar (previsão) e Informar recebimento (só quando a linha deixa).
+ *  - clicar na conta abre "Detalhes da receita" (o painel do PR A) com Editar (previsão) e Informar recebimento (só quando a linha deixa).
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -61,7 +61,8 @@ beforeEach(() => {
   }));
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-11-15T15:00:00.000Z")); // "hoje" = 15/11/2026
 });
-afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); // o painel do detalhe põe ?conta= no endereço
+  vi.useRealTimers(); document.body.innerHTML = ""; });
 
 const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
 async function montar(el: React.ReactElement, permissoes: Permissoes = permissoesTotais()) {
@@ -319,7 +320,8 @@ describe("menu ⋮ e detalhes", () => {
     await tela();
     await clicar($("[data-linha-conta=cr1] [data-abrir-detalhes]"));
     const gaveta = $("[data-detalhes-conta=cr1]")!.closest('[role="dialog"]') ?? document.body;
-    expect(txt(gaveta.querySelector("h3"))).toBe("Detalhes da receita");
+    // PR A: o painel "Detalhe do lançamento" (components/financeiro/detalhe) no lugar da gaveta
+    expect(txt($("[data-titulo-detalhe]"))).toBe("Detalhes da receita");
     expect(txt(gaveta)).toContain("Previsão de recebimento25/11/2026");
     expect($("[data-detalhes-voltar]")).not.toBeNull();
     expect(txt($("[data-acoes-detalhes] [data-detalhes-editar]"))).toBe("Editar");

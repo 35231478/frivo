@@ -114,10 +114,12 @@ describe("F20: um nome por coisa em contas a receber", () => {
     expect(view).toContain('unidade={["conta", "contas"]}');
     const nova = ler("app/(dashboard)/financeiro/contas-receber/nova/page.tsx");
     expect(nova).toContain('title="Nova receita"');
-    // PR 6: a gaveta é a "Detalhes da receita" do Conta Azul; o número da conta vai logo no topo dela
-    const gaveta = ler("components/financeiro/conta-receber-detalhes.tsx");
-    expect(gaveta).toContain('titulo="Detalhes da receita"');
-    expect(gaveta).toContain("data-detalhe-numero");
+    // PR 6: a gaveta é a "Detalhes da receita" do Conta Azul; o número da conta vai logo no topo dela. PR A: o painel
+    // do detalhe (o título vem de lib/financeiro/detalhe-lancamento, o número vai ao lado do título)
+    const painel = ler("components/financeiro/detalhe/detalhe-conta-receber.tsx");
+    expect(ler("lib/financeiro/detalhe-lancamento.ts")).toContain('titulo: "Detalhes da receita"');
+    expect(painel).toContain('tituloDoDetalhe("receita", d)');
+    expect(painel).toContain("data-detalhe-numero");
   });
 });
 

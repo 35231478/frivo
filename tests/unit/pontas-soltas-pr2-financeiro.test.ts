@@ -51,9 +51,9 @@ describe("F8: 'Contas a pagar vencidas' do painel = card 'Vencidos' da lista", (
   });
 });
 
-describe("F11: link da NFS-e na gaveta da conta a receber", () => {
+describe("F11: link da NFS-e no detalhe da conta a receber", () => {
   it("abre a central em todo o período e com as canceladas", () => {
-    const src = ler("components/financeiro/conta-receber-detalhes.tsx");
+    const src = ler("components/financeiro/detalhe/detalhe-conta-receber.tsx"); // PR A: o painel do detalhe no lugar da gaveta
     expect(src).toMatch(/\/financeiro\/notas-fiscais\?q=\$\{encodeURIComponent\(n\.numero \?\? d\.numero\)\}&periodo=todos&cancelados=1/);
     // são os parâmetros que a central lê (lib/nfse/central: período "todos" permitido e "Mostrar cancelados")
     const central = ler("lib/nfse/central.ts");

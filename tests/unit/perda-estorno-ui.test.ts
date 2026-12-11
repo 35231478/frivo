@@ -61,7 +61,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-15T15:00:00.000Z"));
 });
-afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); // o painel do detalhe põe ?conta= no endereço
+  vi.useRealTimers(); document.body.innerHTML = ""; });
 
 const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
 const semPerdas = (): Permissoes => { const p = permissoesTotais(); p.financeiro.perdas = false; return p; };
@@ -258,10 +259,12 @@ describe("lista, gaveta, relatório e alerta", () => {
     expect(txt($("[data-detalhe-perda]"))).toMatch(/^Perda de R\$\s?600,00 em 15\/11\/2026 por Ana — Cliente faliu\s?Já recebido antes: R\$\s?400,00 \(continua recebido\)\.$/);
     expect($("[data-recebimento=rc1]")!.hasAttribute("data-estornado")).toBe(false);
     expect($("[data-recebimento=rc2]")!.hasAttribute("data-estornado")).toBe(true);
-    expect($("[data-recebimento=rc2] p")!.className).toContain("line-through");
-    expect($("[data-recebimento=rc2] > span")!.className).toContain("line-through");
-    expect($("[data-recebimento=rc1] p")!.className).not.toContain("line-through");
-    expect(txt($("[data-recebimento=rc2] [data-estorno-detalhe]"))).toBe("Estornado em 07/11/2026 por Beto — Duplicado");
+    // PR A: a linha do recebimento estornado fica riscada na tabela do painel, com o chip "Estornado" e o porquê
+    expect($("[data-recebimento=rc2]")!.querySelectorAll(".line-through").length).toBeGreaterThan(0);
+    expect($("[data-recebimento=rc1]")!.querySelector(".line-through")).toBeNull();
+    expect(txt($("[data-recebimento=rc2] [data-situacao-movimento]"))).toBe("Estornado");
+    expect(txt($("[data-recebimento=rc2] [data-detalhe-situacao]"))).toBe("em 07/11/2026 por Beto — Duplicado");
+    expect($("[data-recebimento=rc2] [data-acoes-linha]")).toBeNull();
     expect(txt($("[data-evento=PERDA]"))).toMatch(/^Marcada como perda — Perda de R\$ 600,00/);
   });
 
