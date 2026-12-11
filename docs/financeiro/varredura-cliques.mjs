@@ -3,7 +3,7 @@
 // tela e anota o que aconteceu: mudou o endereço, abriu janela ou menu (e então clica em cada item do menu, também
 // num carregamento novo), baixou arquivo, abriu aba, ou nada. Só contra um servidor local.
 //
-//   node docs/financeiro/varredura-cliques.mjs <saida.json> [tela,...]      telas: diario, mensal, categorias, extrato
+//   node docs/financeiro/varredura-cliques.mjs <saida.json> [tela,...]      telas: as chaves de TELAS abaixo
 //
 // E2E_BASE_URL (padrão http://localhost:3300), E2E_ADMIN e E2E_SENHA (a gestora da demonstração).
 import { createRequire } from "node:module";
@@ -21,6 +21,16 @@ const TELAS = {
   mensal: "/financeiro/fluxo-caixa?visao=mensal",
   categorias: "/financeiro/fluxo-caixa/categorias",
   extrato: "/financeiro/extrato",
+  // O resto do financeiro (passagem, leva 6, item 4)
+  competencia: "/financeiro/competencia",
+  receber: "/financeiro/contas-receber",
+  pagar: "/financeiro/contas-pagar",
+  relatorios: "/financeiro/relatorios",
+  "contas-financeiras": "/financeiro/contas-financeiras",
+  historico: "/financeiro/historico",
+  "categorias-financeiras": "/financeiro/categorias",
+  "centros-custo": "/financeiro/centros-custo",
+  fornecedores: "/financeiro/fornecedores",
 };
 const [saida, filtro] = process.argv.slice(2);
 if (!saida) throw new Error("Diga o arquivo de saída.");
@@ -54,7 +64,9 @@ async function entrar(browser) {
   return { ctx, page };
 }
 async function carregar(page, rota) {
-  await page.goto(`${URL_BASE}${rota}`, { waitUntil: "load", timeout: 240_000 });
+  // O servidor de desenvolvimento recompila e às vezes derruba a conexão: tenta de novo uma vez
+  await page.goto(`${URL_BASE}${rota}`, { waitUntil: "load", timeout: 240_000 })
+    .catch(async () => { await page.waitForTimeout(10_000); await page.goto(`${URL_BASE}${rota}`, { waitUntil: "load", timeout: 240_000 }); });
   await page.waitForFunction(() => !document.body.innerText.includes("Carregando") && !document.querySelector(".animate-pulse"), null, { timeout: 60_000 }).catch(() => {});
   await page.waitForTimeout(1200);
 }
