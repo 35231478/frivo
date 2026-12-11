@@ -20,33 +20,23 @@ desta parte, `cliques-cadastros.md`, que é a referência do que já está igual
 
 ## O que está feito
 
-As três partes de Clientes foram feitas em PRs empilhados: 35231478/frivo#764 (C1), 35231478/frivo#767 (C2) e
-35231478/frivo#768 (C3). O #767 e o #768 entraram no branch do anterior, e o #764 foi fechado. Por isso as três
-partes vão juntas para a master num PR só, do branch `claude/wizardly-carson-p528p2-c2` (já com a master mergeada):
-
-| Parte | O quê |
+| PR | O quê |
 |---|---|
-| C1 | Lista de clientes: Importar, Exportar para o Excel, Mapa, Colunas, Filtrar (gaveta), Atualizar, Novo cliente; colunas Primeira/Última visita e Total de visitas (ordenáveis); filtro Arquivados |
-| C2 | O cliente abre por cima da lista (painel com X e Esc, a lista por baixo); topo com Atualizado, Exportar, Arquivar e X; Geral no desenho do Field (dados, localizações, Contatos à direita); Atendimento em linha do tempo |
-| C3 | Histórico do cadastro com de e para (tabela `cliente_alteracoes`, SQL `prisma/sql/2027-05-29_cliente_alteracoes.sql`, **já aplicado na produção**) |
+| 35231478/frivo#769 (publicado) | Clientes C1 a C3: lista (Importar, Exportar para o Excel, Mapa, Colunas, Filtrar, Arquivados, colunas de visita), o cliente por cima da lista (painel com X e Esc), Geral no desenho do Field, Atendimento em linha do tempo e Histórico de e para (`cliente_alteracoes`, **já na produção**) |
+| Equipamentos (branch `claude/wizardly-carson-p528p2-equip`) | O equipamento abre por cima da lista (X, Esc, link direto e QR); abas Geral, Anexos, Atendimento e Histórico na ordem do Field, depois Visão geral e Formulários; Geral com imagem, cliente, local, setor, ambiente, série, tipo, modelo, QR code, TAG e capacidade; Anexos só leitura (fotos do cadastro, dos atendimentos e arquivos das OS); Histórico de e para (tabela `equipamento_alteracoes`, SQL `prisma/sql/2027-05-30_equipamento_alteracoes.sql`, **rodar antes do merge**) junto com as correções de campo que valeram |
 
-Daqui para a frente: um branch novo a partir da master para cada tela, e o PR com base na master.
+Cada tela num branch novo a partir da master, PR com base na master.
+
+Decisões de Equipamentos: Anexos não ganhou tabela nova; mostra o que já existe (fotos do cadastro, `FotoAtendimento`
+e `OsAnexo` do equipamento). O Histórico usa a tabela nova para o escritório e lê `EquipamentoAlteracaoCampo` para
+o que veio de campo. Inativar já existia (`definirAtivoEquipamento`) e tira o equipamento das OS futuras dos planos.
 
 ## O que falta
 
 1. **C4, Etiquetas do cliente** (Geral › Dados do cliente, no Field). Não existe no Frivo: precisa de tabela nova
    (SQL aditivo). Ela entra na Geral, em `components/clientes/dados-cliente-field.tsx`, e no filtro da lista.
-2. **Equipamentos (e01–e03).** Primeiro a lista, depois o equipamento abrindo por cima da lista, com as abas Geral,
-   Anexos, Atendimento e Histórico, e Arquivar pelo `ativo`. O que já se sabe do modelo:
-   - `Equipamento` tem `ativo`, `patrimonio` (= TAG do Field), `localizacao` (= ambiente), `setor`, `capacidade`
-     e `fotos`.
-   - Não tem `clienteId` direto: o cliente vem pela `unidade`.
-   - Não há modelo de anexo do equipamento: Anexos precisa de decisão (tabela nova aditiva, ou usar as fotos).
-   - Atendimento: a fonte é `lib/equipamento-historico.ts`.
-   - Histórico: só existe `EquipamentoAlteracaoCampo`. Veja se cobre o de e para antes de criar outra tabela.
-   - Para o painel sobre a lista, reaproveite `components/listagem/painel-sobre-lista.tsx` (genérico, feito no C2) e
-     copie o padrão de rotas de `app/(dashboard)/clientes/` (`@camada`, `(.)[id]`, `[...resto]`, `default.tsx`,
-     `layout.tsx` com `MemoriaDaLista`) e de `lib/clientes/painel.ts`.
+2. **Varredura de cliques de Clientes** pedida em 11/12: Importar, Customizados, Mapa, Colunas, Arquivar/Desarquivar
+   e Exportar, conferidos no navegador e anotados em `cliques-cadastros.md`.
 3. **Equipes: Colaboradores (q01–q03).** Lista com situação e dados; o colaborador abre por cima com Inativar,
    Demitir, X, dados, jornada, telefones e Habilidades.
    - Habilidades = tipos de OS que ele atende: `Tecnico.competencias` ↔ `TipoOs`.
@@ -83,3 +73,6 @@ Daqui para a frente: um branch novo a partir da master para cada tela, e o PR co
   varredura) conferem texto e estrutura.
 - Um teste no navegador arquivou um cliente da demonstração; foi reativado só no banco local. Confira o `ativo`
   antes dos prints.
+- Inativar um equipamento no navegador tira ele das OS futuras dos planos (é a regra), e reativar não devolve. No
+  demo, o "Split consultório 1" (`cmxiwla5100aa7dvbgzmlt7hn`) ficou sem próxima manutenção por isso.
+- A lista de equipamentos tem dois links por linha (tabela e cartão do celular): no Playwright, use `:visible`.
