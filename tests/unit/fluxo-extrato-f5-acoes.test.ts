@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   ACOES_LOTE_EXTRATO, ROTULO_LOTE_EXTRATO, SEM_ACESSO_RECEBER, MOTIVO_TRANSFERENCIA, acoesDaLinha, alvoDaLinha, contaDaLinha,
-  linhaSelecionavel, motivoForaDoLote, motivoPedidoExtratoInvalido, resumoLoteExtrato, separarPorLista,
+  linhaSelecionavel, motivoForaDoLote, motivoPedidoExtratoInvalido, motivoSemContaNoLote, resumoLoteExtrato, separarPorLista,
+  SO_DESPESA_AGENDA,
 } from "@/lib/financeiro/extrato-acoes";
+import { SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obrigatoria";
 
 /**
  * F5 (docs/fluxo-extrato/proposta.md, Parte 2): ações da linha e em lote do extrato. Regras puras; o servidor e a
@@ -35,9 +37,33 @@ describe("F5: de que registro a linha veio", () => {
 });
 
 describe("F5: ações em lote, na ordem do Conta Azul", () => {
-  it("as quatro, com os nomes do Conta Azul (agendado entra com o P7 do pagar)", () => {
-    expect(ACOES_LOTE_EXTRATO.map((a) => ROTULO_LOTE_EXTRATO[a].rotulo))
-      .toEqual(["Definir como quitado", "Definir como em aberto", "Alterar data prevista", "Alterar conta"]);
+  it("as seis, na ordem e com os nomes do Conta Azul (o Pagar pelo CA de Bolso não entra)", () => {
+    expect(ACOES_LOTE_EXTRATO.map((a) => ROTULO_LOTE_EXTRATO[a].rotulo)).toEqual([
+      "Definir como quitado", "Definir como em aberto", "Marcar como agendado", "Desmarcar como agendado",
+      "Alterar data prevista", "Alterar conta",
+    ]);
+  });
+  it("agendado: só a despesa em aberto; a receita e o realizado ficam de fora", () => {
+    for (const a of ["agendar", "desagendar"] as const) {
+      expect(motivoForaDoLote(a, "ap-1", true)).toBeNull();
+      expect(motivoForaDoLote(a, "p-1", true)).toMatch(/quitado/);
+      for (const id of ["ar-1", "r-1", "a-1"]) expect(motivoForaDoLote(a, id, true)).toBe(SO_DESPESA_AGENDA);
+    }
+  });
+  it("quitar sem conta escolhida (pergunta 7): o lançamento sem conta fica de fora, com o motivo do lote das listas", () => {
+    const linhas = [
+      { id: "ar-1", numero: "CR-1", valor: 100, contaBancariaId: null }, { id: "ap-2", numero: "CP-2", valor: 50, contaBancariaId: null },
+      { id: "ap-3", numero: "CP-3", valor: 20, contaBancariaId: "itau" },
+    ];
+    const sem = resumoLoteExtrato("quitar", linhas, true, null);
+    expect(sem.elegiveis.map((e) => e.id)).toEqual(["ap-3"]);
+    expect(sem.ignoradas.map((i) => i.motivo)).toEqual([SEM_CONTA_NO_LOTE.receber, SEM_CONTA_NO_LOTE.pagar]);
+    // Escolhida a conta no lote, todos entram
+    expect(resumoLoteExtrato("quitar", linhas, true, "inter").elegiveis).toHaveLength(3);
+    // As outras ações não pedem conta
+    expect(resumoLoteExtrato("data", linhas, true, null).elegiveis).toHaveLength(3);
+    expect(motivoSemContaNoLote("ap-1", null, null)).toBe(SEM_CONTA_NO_LOTE.pagar);
+    expect(motivoSemContaNoLote("p-1", null, null)).toBeNull();
   });
   it("quitar e data: só o que está em aberto", () => {
     for (const a of ["quitar", "data"] as const) {

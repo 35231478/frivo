@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, CalendarClock, CheckCircle2, ChevronUp, Layers, Loader2, RotateCcw, XCircle } from "lucide-react";
+import { ArrowLeftRight, CalendarCheck, CalendarClock, CalendarX, CheckCircle2, ChevronUp, Layers, Loader2, RotateCcw, XCircle } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
 import { Modal } from "@/components/ui/modal";
@@ -16,15 +16,16 @@ import {
 } from "@/lib/financeiro/extrato-acoes";
 
 /**
- * "Ações em lote" do extrato (PR F5), na ordem do Conta Azul: Definir como quitado, Definir como em aberto, Alterar
- * data prevista, Alterar conta. Cada uma abre um modal com o formulário e o resumo antes de confirmar (quantos
- * entram e quantos ficam de fora, com o motivo), pelas mesmas regras do servidor (lib/financeiro/extrato-acoes).
- * O mesmo desenho do lote das listas de receber e pagar (components/financeiro/acoes-lote).
+ * "Ações em lote" do extrato (PR F5), na ordem do Conta Azul: Definir como quitado, Definir como em aberto, Marcar
+ * como agendado, Desmarcar como agendado, Alterar data prevista, Alterar conta. Cada uma abre um modal com o
+ * formulário e o resumo antes de confirmar (quantos entram e quantos ficam de fora, com o motivo), pelas mesmas
+ * regras do servidor (lib/financeiro/extrato-acoes). O mesmo desenho do lote das listas de receber e pagar
+ * (components/financeiro/acoes-lote).
  */
-export interface LinhaLote { id: string; numero: string; valor: number }
+export interface LinhaLote { id: string; numero: string; valor: number; contaBancariaId?: string | null }
 
 const ICONE: Record<AcaoLoteExtrato, React.ComponentType<{ className?: string }>> = {
-  quitar: CheckCircle2, abrir: RotateCcw, data: CalendarClock, conta: ArrowLeftRight,
+  quitar: CheckCircle2, abrir: RotateCcw, agendar: CalendarCheck, desagendar: CalendarX, data: CalendarClock, conta: ArrowLeftRight,
 };
 const unidade = (n: number) => (n === 1 ? "lançamento" : "lançamentos");
 
@@ -95,7 +96,7 @@ function ExecucaoLoteExtrato({ linhas, acao, podeReceber, onFechar }: { linhas: 
 
   const pedido = { data, contaBancariaId: contaBancariaId || null, motivo };
   const invalido = motivoPedidoExtratoInvalido(acao, pedido);
-  const resumo = useMemo(() => resumoLoteExtrato(acao, linhas, podeReceber), [acao, linhas, podeReceber]);
+  const resumo = useMemo(() => resumoLoteExtrato(acao, linhas, podeReceber, contaBancariaId || null), [acao, linhas, podeReceber, contaBancariaId]);
   const nE = resumo.elegiveis.length, nI = resumo.ignoradas.length;
 
   async function confirmar() {
@@ -151,6 +152,7 @@ function ExecucaoLoteExtrato({ linhas, acao, podeReceber, onFechar }: { linhas: 
             <Dica rotulo="Definir como quitado" texto="Receitas viram recebidas e despesas, pagas, na data escolhida. Cada uma pode voltar para em aberto pelo estorno." />
           </p>
           <FormField label="Data" required><InputData value={data} onChange={setData} aria-label="Data" /></FormField>
+          {/* Conta obrigatória (pergunta 7): sem escolha, vale a de cada lançamento; o que não tem fica de fora, com o motivo */}
           <CampoContaBancaria lado="pagar" valor={contaBancariaId} onChange={setContaBancariaId} rotulo="Conta" vazio="A de cada lançamento" />
         </>
       )}
@@ -162,6 +164,12 @@ function ExecucaoLoteExtrato({ linhas, acao, podeReceber, onFechar }: { linhas: 
           </p>
           <FormField label="Motivo" required><Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} aria-label="Motivo" data-motivo-lote /></FormField>
         </>
+      )}
+      {(acao === "agendar" || acao === "desagendar") && (
+        <p className="text-sm text-ink-muted" data-texto-agendado>
+          {acao === "agendar" ? "Marca a despesa como agendada no banco: no Contas a pagar, a situação mostra Agendado até ela ser paga." : "Tira a marca de agendado da despesa."}{" "}
+          <Dica rotulo={ROTULO_LOTE_EXTRATO[acao].rotulo} texto="Só a despesa em aberto. Não mexe em saldo, situação de pagamento nem nos cards. É o mesmo lote do Contas a pagar." />
+        </p>
       )}
       {acao === "data" && (
         <FormField label="Nova data prevista" required><InputData value={data} onChange={setData} aria-label="Nova data prevista" /></FormField>

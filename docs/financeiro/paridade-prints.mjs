@@ -4,6 +4,7 @@
 //   node docs/financeiro/paridade-prints.mjs <prefixo> <tela>[,<tela>...]
 //   ex.: node docs/financeiro/paridade-prints.mjs antes historico,contas
 //        node docs/financeiro/paridade-prints.mjs depois extrato-despesa,extrato-despesa-editar,competencia-despesa   (PR 6)
+//        node docs/financeiro/paridade-prints.mjs depois extrato-lote,extrato-lote-agendar   (Ações em lote)
 //
 // E2E_BASE_URL (padrão http://localhost:3300), E2E_ADMIN e E2E_SENHA (a gestora da demonstração).
 import { createRequire } from "node:module";
@@ -85,9 +86,26 @@ const TELAS = {
       await page.locator('[data-menu-item="editar-saldo-conta"], button:has-text("Editar saldo da conta")').first().click(); await page.waitForTimeout(500);
       await page.locator('[data-campo="saldoHoje"]').fill("95.000,00"); await page.waitForTimeout(500);
     } }],
+  // Ações em lote do Extrato: uma receita e uma despesa em aberto marcadas, o menu aberto (as seis do CA, na ordem)
+  "extrato-lote": [{ nome: "extrato-lote", rota: "/financeiro/extrato", larguras: [1366, 390],
+    antes: async (page) => { await marcarAbertas(page); await page.locator("[data-acoes-lote]").click(); await page.waitForTimeout(600); } }],
+  // ... e Marcar como agendado: a despesa entra; a receita fica de fora, com o motivo
+  "extrato-lote-agendar": [{ nome: "extrato-lote-agendar", rota: "/financeiro/extrato", larguras: [1366, 390],
+    antes: async (page) => {
+      await marcarAbertas(page); await page.locator("[data-acoes-lote]").click(); await page.waitForTimeout(400);
+      await page.locator('[data-acao-lote="agendar"]').click(); await page.waitForTimeout(1200);
+    } }],
   menu: [{ nome: "menu", rota: "/financeiro/historico", larguras: [1366],
     antes: async (page) => { await page.locator('a[href="/financeiro/historico"]').first().scrollIntoViewIfNeeded().catch(() => {}); } }],
 };
+
+/** Marca a primeira receita e a primeira despesa em aberto visíveis (a caixa de marcar da linha ou do cartão) */
+async function marcarAbertas(page) {
+  for (const p of ["ar-", "ap-"]) {
+    const caixa = page.locator(`[data-selecao-linha^="${p}"]:visible`).first();
+    await caixa.scrollIntoViewIfNeeded(); await caixa.click(); await page.waitForTimeout(300);
+  }
+}
 
 /** Abre o menu Ações da primeira despesa conciliada visível (a linha "p-" com o ícone de conciliada) */
 async function acoesDaConciliada(page) {
