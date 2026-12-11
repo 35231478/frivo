@@ -158,6 +158,10 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
     await prisma.notaFiscal.create({ data: { empresaId: "e1", clienteId: "c1", contaReceberId: comNota.id, origem: "MEDICAO", ambiente: "HOMOLOGACAO", status: "CONCLUIDO", grupo: "g", valorServicos: 1234.56, discriminacao: "x", tomadorCpfCnpj: "11222333000181", tomadorNome: "H" } });
     expect((await item("PUT", comNota.id, { valor: 10 })).json.erro).toBe("Valor da nota fiscal emitida.");
     expect((await item("PUT", comNota.id, { dataVencimento: "2026-12-30" })).status).toBe(200);
+    // Vencimento original (decisão 1, 12/12): a primeira troca do Editar grava o de antes; a segunda não mexe nele
+    expect((await item("PUT", comNota.id, { dataVencimento: "2027-01-05" })).status).toBe(200);
+    const original = (await prisma.contaReceber.findUnique({ where: { id: comNota.id } }))!;
+    expect([original.dataVencimento?.toISOString().slice(0, 10), original.vencimentoOriginal?.toISOString().slice(0, 10)]).toEqual(["2027-01-05", "2026-11-20"]);
     const recebida = await conta({ status: "RECEBIDO", dataRecebimento: new Date() });
     expect((await item("PUT", recebida.id, { dataVencimento: "2026-12-30" })).json.erro).toBe("Conta recebida.");
     expect((await item("PUT", recebida.id, { categoriaId: "cat1" })).status).toBe(200); // classificação continua editável

@@ -20,40 +20,35 @@ desta parte, `cliques-cadastros.md`, que é a referência do que já está igual
 
 ## O que está feito
 
-As três partes de Clientes foram feitas em PRs empilhados: 35231478/frivo#764 (C1), 35231478/frivo#767 (C2) e
-35231478/frivo#768 (C3). O #767 e o #768 entraram no branch do anterior, e o #764 foi fechado. Por isso as três
-partes vão juntas para a master num PR só, do branch `claude/wizardly-carson-p528p2-c2` (já com a master mergeada):
-
-| Parte | O quê |
+| PR | O quê |
 |---|---|
-| C1 | Lista de clientes: Importar, Exportar para o Excel, Mapa, Colunas, Filtrar (gaveta), Atualizar, Novo cliente; colunas Primeira/Última visita e Total de visitas (ordenáveis); filtro Arquivados |
-| C2 | O cliente abre por cima da lista (painel com X e Esc, a lista por baixo); topo com Atualizado, Exportar, Arquivar e X; Geral no desenho do Field (dados, localizações, Contatos à direita); Atendimento em linha do tempo |
-| C3 | Histórico do cadastro com de e para (tabela `cliente_alteracoes`, SQL `prisma/sql/2027-05-29_cliente_alteracoes.sql`, **já aplicado na produção**) |
+| 35231478/frivo#769 (publicado) | Clientes C1 a C3: lista (Importar, Exportar para o Excel, Mapa, Colunas, Filtrar, Arquivados, colunas de visita), o cliente por cima da lista (painel com X e Esc), Geral no desenho do Field, Atendimento em linha do tempo e Histórico de e para (`cliente_alteracoes`, **já na produção**) |
+| 35231478/frivo#781 (publicado) | Varredura dos cliques de Clientes (Importar, Exportar, Mapa, Colunas, Atualizar, Arquivar e Desarquivar, Exportar da ficha). Corrigido: a linha e a ação em massa diziam Inativar/Reativar, e o selo dizia "Inativo"; agora Arquivar, Desarquivar e "Arquivado" |
+| 35231478/frivo#778 (aberto, CI verde) | Equipamentos: o equipamento abre por cima da lista (X, Esc, link direto e QR); abas Geral, Anexos, Atendimento e Histórico na ordem do Field, depois Visão geral e Formulários; Geral com imagem, cliente, local, setor, ambiente, série, tipo, modelo, QR code, TAG e capacidade; Anexos só leitura; Histórico de e para (tabela `equipamento_alteracoes`, SQL `prisma/sql/2027-05-30_equipamento_alteracoes.sql`, **rodar antes do merge**) junto com as correções de campo que valeram |
+| 35231478/frivo#786 (aberto) | Equipes › Colaboradores: a ficha por cima da lista (X, Esc, link direto); topo com Inativar, **Demitir** e X; Demitir pede data e motivo, passa pelas travas do Inativar, o demitido volta pelo filtro Demitidos e Reativar vira Readmitir (colunas `data_demissao` e `motivo_demissao` em `tecnicos`, SQL `prisma/sql/2027-05-31_colaborador_demissao.sql`, **rodar antes do merge**); a aba Competências virou Habilidades |
 
-Daqui para a frente: um branch novo a partir da master para cada tela, e o PR com base na master.
+Cada tela num branch novo a partir da master, PR com base na master. A seção de cada tela em `cliques-cadastros.md`
+vai no PR dela (Colaboradores no fim do arquivo, para não conflitar com Equipamentos).
+
+Decisões de Equipamentos: Anexos não ganhou tabela nova; mostra o que já existe (fotos do cadastro, `FotoAtendimento`
+e `OsAnexo` do equipamento). O Histórico usa a tabela nova para o escritório e lê `EquipamentoAlteracaoCampo` para
+o que veio de campo. Inativar já existia (`definirAtivoEquipamento`) e tira o equipamento das OS futuras dos planos.
+
+Decisões de Colaboradores: a ficha continua sendo a tela de edição (`/colaboradores/<id>/editar`), agora dentro do
+painel (`@camada/(.)[id]/editar`). Demitir não ganhou valor novo no enum `StatusColaborador`: é inativo com
+`data_demissao`; o filtro "Inativos" deixa os demitidos de fora (`WHERE_STATUS_COLABORADOR` em
+`lib/colaborador-listagem.ts`). Readmitir é o `reativarColaborador` de sempre, que agora limpa a demissão.
 
 ## O que falta
 
-1. **C4, Etiquetas do cliente** (Geral › Dados do cliente, no Field). Não existe no Frivo: precisa de tabela nova
+1. **Grupos de permissão (q04).** Hoje em `components/cadastros/telas/perfis-acesso.tsx` (modelo `PerfilAcesso`,
+   sobre `CadastroPadrao`). Compare com o print do Field, anote os cliques em `cliques-cadastros.md` e corrija as
+   diferenças de tela; **sem mudar regra de permissão**. PR próprio, da master.
+2. **C4, Etiquetas do cliente** (Geral › Dados do cliente, no Field). Não existe no Frivo: precisa de tabela nova
    (SQL aditivo). Ela entra na Geral, em `components/clientes/dados-cliente-field.tsx`, e no filtro da lista.
-2. **Equipamentos (e01–e03).** Primeiro a lista, depois o equipamento abrindo por cima da lista, com as abas Geral,
-   Anexos, Atendimento e Histórico, e Arquivar pelo `ativo`. O que já se sabe do modelo:
-   - `Equipamento` tem `ativo`, `patrimonio` (= TAG do Field), `localizacao` (= ambiente), `setor`, `capacidade`
-     e `fotos`.
-   - Não tem `clienteId` direto: o cliente vem pela `unidade`.
-   - Não há modelo de anexo do equipamento: Anexos precisa de decisão (tabela nova aditiva, ou usar as fotos).
-   - Atendimento: a fonte é `lib/equipamento-historico.ts`.
-   - Histórico: só existe `EquipamentoAlteracaoCampo`. Veja se cobre o de e para antes de criar outra tabela.
-   - Para o painel sobre a lista, reaproveite `components/listagem/painel-sobre-lista.tsx` (genérico, feito no C2) e
-     copie o padrão de rotas de `app/(dashboard)/clientes/` (`@camada`, `(.)[id]`, `[...resto]`, `default.tsx`,
-     `layout.tsx` com `MemoriaDaLista`) e de `lib/clientes/painel.ts`.
-3. **Equipes: Colaboradores (q01–q03).** Lista com situação e dados; o colaborador abre por cima com Inativar,
-   Demitir, X, dados, jornada, telefones e Habilidades.
-   - Habilidades = tipos de OS que ele atende: `Tecnico.competencias` ↔ `TipoOs`.
-   - **Demitir** precisa de data de demissão, que não existe: SQL aditivo (ex.: `data_demissao` em técnicos ou
-     usuários). Demitido sai da lista padrão e volta por filtro, como o Inativar.
-4. **Grupos de permissão (q04).** Hoje em `components/cadastros/telas/perfis-acesso.tsx` (modelo `PerfilAcesso`,
-   sobre `CadastroPadrao`). Compare com o print e documente; **sem mudar regra de permissão**.
+3. Acompanhar o CI do #778 e do #786 até o merge (os dois têm SQL para rodar antes).
+4. Colaboradores, para conferir com o print: o Field lista vários telefones; o Frivo tem Telefone (com "É WhatsApp")
+   na ficha e `celular`/`whatsapp` no modelo, que a ficha não mostra. Se o print pedir, é só mostrar esses campos.
 
 ## Como rodar e conferir
 
@@ -83,3 +78,12 @@ Daqui para a frente: um branch novo a partir da master para cada tela, e o PR co
   varredura) conferem texto e estrutura.
 - Um teste no navegador arquivou um cliente da demonstração; foi reativado só no banco local. Confira o `ativo`
   antes dos prints.
+- Inativar um equipamento no navegador tira ele das OS futuras dos planos (é a regra), e reativar não devolve. No
+  demo, o "Split consultório 1" (`cmxiwla5100aa7dvbgzmlt7hn`) ficou sem próxima manutenção por isso.
+- A lista de equipamentos tem dois links por linha (tabela e cartão do celular): no Playwright, use `:visible`.
+- Toda lista do Frivo lembra o filtro do dia (`useFiltrosLembrados`): num teste no navegador, limpe o `localStorage`
+  antes de ir à lista, senão ela volta no filtro da última visita (ex.: Arquivados).
+- Em modo de desenvolvimento a página demora a hidratar: clicar no X logo que o painel aparece pode não fazer nada.
+  Espere alguns segundos antes do primeiro clique.
+- Trocar de branch com o servidor de desenvolvimento ligado quebra o `@camada` (ele some e volta): reinicie o servidor
+  e rode `npx prisma generate` depois de trocar.

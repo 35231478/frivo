@@ -35,11 +35,33 @@ PR da lista (parte C1). Prints: `prints/cadastros/c-antes-lista-1366.png`, `c-de
 | Ordenar pelas colunas | Setas em cada coluna | Nome, CPF/CNPJ, as três de visita (quem não tem visita fica no fim) e, em Colunas, Segmento, Locais e OS | Sim |
 | Média de avaliação | A média das avaliações ("Não avaliado" quando não há) | A média das notas do aceite das OS, com quantas avaliações; sem nota, "—" | Sim |
 | Selecionar (caixa da linha e da página) | Marca | Marca para as ações em lote | Sim |
-| Ações da linha | Lápis abre o cliente | Visualização rápida, Editar (lápis) e Arquivar/Reativar | Sim |
+| Ações da linha | Lápis abre o cliente | Visualização rápida, Editar (lápis) e Arquivar/Desarquivar (o mesmo diálogo da ficha) | Sim |
 | Paginação | "Por página" e "Exibindo 1-25 de 168", primeira, anterior, próxima, última | "Mostrando 1–8 de 8 clientes", por página (25, 50, 100) e os números das páginas | Sim |
 
 **Arquivados:** no Frivo o cliente arquivado é o inativo de sempre (`ativo = false`): sai da lista padrão e volta pelo
 filtro Arquivados; nada é apagado.
+
+### Varredura dos cliques de Clientes (11/12)
+
+Conferida no navegador, em 1366, com a empresa de demonstração, depois do C1 a C3 publicados. Prints:
+`prints/cadastros/c-depois-importar-1366.png`, `c-depois-arquivar-1366.png` e `c-depois-arquivados-1366.png`.
+
+| Clique | O que acontece no Frivo | Ligado |
+|---|---|---|
+| Importar | Abre "Importar planilha" com as quatro etapas na ordem (1. Clientes, 2. Unidades, 3. Contatos, 4. Equipamentos), o modelo em .xlsx e .csv (baixa de verdade) e o campo do arquivo. Esc fecha | Sim |
+| Exportar para o Excel | Baixa `clientes-AAAA-MM-DD.xlsx` (planilha de verdade, no formato da importação) | Sim |
+| Customizados | Sem par: o Frivo não tem campos customizados (ver "Sem par no Frivo") | — |
+| Mapa | Abre "Mapa dos clientes" com um marcador por local com coordenada (8 no demo), com os mesmos filtros da lista. Esc fecha | Sim |
+| Colunas | Lista as colunas (Nome, CPF/CNPJ, Primeira visita, Última visita, Total de visitas, Média de avaliação, Telefone, Segmento, Locais, OS). Marcar Segmento põe a coluna; Restaurar padrão tira | Sim |
+| Atualizar | Carrega a lista de novo | Sim |
+| Arquivar (ficha) | "Arquivar cliente X?" com o que continua andando (contratos, OS, orçamentos, contas a receber); "Sim, arquivar" grava, avisa "Cliente arquivado." e o botão vira Desarquivar | Sim |
+| Arquivar (linha) | **Corrigido nesta varredura:** a linha ainda dizia "Inativar cliente", com o texto antigo. Agora é o mesmo Arquivar da ficha (mesmo diálogo, mesmo aviso) | Sim |
+| Arquivar (em massa) | **Corrigido:** a barra dizia Inativar e Reativar. Agora Arquivar e Desarquivar, com o texto do filtro Arquivados. "Resultado: 1 feita" | Sim |
+| Selo do arquivado | **Corrigido:** na lista, na visualização rápida e no topo da ficha o selo dizia "Inativo". Agora "Arquivado" | Sim |
+| Filtro Arquivados | Mostra só os arquivados, com o selo; Desarquivar (ficha, linha ou em massa) devolve à lista padrão | Sim |
+| Filtro lembrado | Como em toda lista do Frivo, o filtro do dia fica lembrado: quem filtrou Arquivados e volta a Clientes no mesmo dia cai no mesmo filtro (o "Filtrar" mostra o número de filtros ligados). "Limpar filtros" volta à lista padrão | Sim |
+| Exportar (ficha) | Abre a impressão da ficha (salvar em PDF ou imprimir) | Sim |
+| Histórico | Arquivar e Desarquivar, por qualquer caminho, entram no Histórico do cadastro (ARQUIVADO e DESARQUIVADO, de e para na Situação) | Sim |
 
 ## Clientes: o cliente aberto
 
@@ -69,6 +91,32 @@ PR do painel (parte C2). Prints: `prints/cadastros/c-antes-ficha-1366.png`, `c-d
 | Histórico › gravar sem a tabela | — | Se o SQL ainda não rodou, o cadastro grava normalmente; só o histórico fica sem a linha | Sim |
 | Editar | — (edita ali) | Abre a edição no mesmo painel, com a lista por baixo; Salvar e Cancelar voltam à ficha no painel. Aberto por link direto, a edição esconde a ficha enquanto está aberta | Sim |
 | Novo cliente (do alto da lista) | Abre o cadastro | Abre no lugar da lista, sem painel | Sim |
+
+## Equipamentos: a lista e o equipamento aberto
+
+PR de Equipamentos. Prints: `prints/cadastros/e-antes-lista-1366.png`, `e-antes-ficha-1366.png`,
+`e-depois-geral-1366.png`, `e-depois-anexos-1366.png` e `e-depois-historico-1366.png`. A lista não mudou (o print
+"depois" saiu igual ao "antes"): o que muda é o que acontece ao abrir um equipamento.
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Entrar | Cadastros › Equipamentos | Equipamentos no menu | Sim |
+| Abrir o equipamento | Clicar na linha abre a gaveta por cima da lista | Igual: o nome na tabela e o cartão do celular abrem a ficha num painel por cima da lista, que fica montada (filtros, página, rolagem). No celular, a tela toda | Sim (`equipamentos-field`) |
+| Link direto `/equipamentos/<id>` (também o atalho do QR Code, `?aba=atendimentos`) | — | Abre o mesmo painel, com a lista por baixo e a aba pedida | Sim |
+| X do topo | Fecha e volta à lista | Igual: volta à lista como estava. No painel, o atalho "← Equipamentos" da foto some (o X faz o papel) | Sim |
+| Esc | — | Fecha, como o X, se não há janela, menu ou campo com o foco | Sim |
+| Voltar do navegador | Volta | Volta à lista | Sim |
+| Topo | Foto, nome, ações | Do Frivo, no mesmo lugar: foto, local (cliente › local › setor › ambiente), nome, modelo, série e TAG, os selos (tipo, situação, garantia, QR), Abrir OS, QR Code, Editar e Inativar, e os quatro números (último atendimento, próxima manutenção, atendimentos, garantia) | Sim |
+| Inativar | Inativa | Pergunta (e diz de quais OS futuras dos planos ele sai) e inativa: sai das listas de seleção e da lista padrão, e volta pelo filtro de inativos; nada é apagado. Inativo, o botão vira "Reativar". Os dois entram no Histórico | Sim |
+| Abas | Geral, Anexos, Atendimento, Histórico | Geral, Anexos, Atendimento (n), Histórico, nessa ordem, e depois, do Frivo, Visão geral e Formulários (n). Abre na Geral | Sim |
+| Links antigos | — | `?aba=dados` e `?aba=geral` abrem a Geral; `?aba=atendimentos` e `?aba=atendimento`, o Atendimento; `?aba=visao`, a Visão geral; `?aba=historico` agora é o Histórico do cadastro (os atendimentos têm a aba deles) | Sim |
+| Geral | Imagem, Cliente, Local, Setor, Ambiente, Número de série, Tipo, Modelo, QR code, TAG, Capacidade | O bloco "Dados do equipamento" com esses onze, nessa ordem e sempre à vista (vazio mostra "-"), e "Ver equipamentos deste local". Depois, do Frivo: Especificações técnicas (marca, ano, fluido, tensão, potência, fase, corrente, instalação), Unidade externa, Garantia e Observações | Sim |
+| Anexos | Fotos e arquivos do equipamento | Só leitura, dos registros reais: Fotos do cadastro, Fotos dos atendimentos (com a OS e a data; clicar abre a foto) e Arquivos das OS (só com permissão de ver OS). Quem tem "Ver só os próprios" vê só as das OS dele. Para trocar a foto do cadastro, Editar. Rota `GET /api/equipamentos/[id]/anexos` | Sim |
+| Atendimento | Linha do tempo dos atendimentos | A linha do tempo de sempre (atividades das OS do equipamento, com técnico, checklist, fotos e relatório). Só leitura | Sim |
+| Histórico | Cartões: quem alterou o equipamento, hora, cada campo de → para | Igual: cada gravação do cadastro (cadastrar, editar, editar o contexto, inativar e reativar, também em massa) com quem fez, a hora e os campos de → para, e as correções feitas em campo pelo técnico que valeram ("corrigiu o cadastro em campo", com o link da OS). Equipamento de antes do histórico mostra só o cadastro, pela data. Tabela `equipamento_alteracoes` (SQL aditivo `prisma/sql/2027-05-30_equipamento_alteracoes.sql`), rota `GET /api/equipamentos/[id]/historico-cadastro` | Sim |
+| Histórico › gravar sem a tabela | — | Se o SQL ainda não rodou, o cadastro grava normalmente; só o histórico fica sem a linha | Sim |
+| Editar | — | Abre a edição no mesmo painel, com a lista por baixo; Salvar volta à ficha no painel, já com a linha nova no Histórico. Aberto por link direto, Salvar recarrega a ficha | Sim |
+| Novo equipamento, Cadastrar pela foto e Conferir cadastro (do alto da lista) | Abre o cadastro | Abrem no lugar da lista, sem painel | Sim |
 
 ## Sem par no Frivo (cadastros)
 

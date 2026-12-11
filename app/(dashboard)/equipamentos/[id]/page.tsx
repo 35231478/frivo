@@ -10,6 +10,8 @@ import { ligacoesDoEquipamento } from "@/lib/equipamento-externa-server";
 import { visaoGeralDoEquipamento } from "@/lib/equipamento/visao-geral-server";
 import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { pediuQrAberto } from "@/lib/equipamento/qr";
+import { PainelSobreLista } from "@/components/listagem/painel-sobre-lista";
+import { ROTA_LISTA_EQUIPAMENTOS } from "@/lib/equipamento/painel";
 
 export const metadata: Metadata = { title: "Equipamento" };
 
@@ -112,7 +114,11 @@ export default async function EquipamentoPerfilPage({
   // GER-05: "Garantia vencendo" nos dias de aviso da empresa
   const prazos = await prazosAvisoDaEmpresa(empresaId);
 
+  // Como no Field: a ficha abre num painel por cima da lista (pela lista, a rota interceptada; por um link, a lista vem
+  // por baixo). O X e o Esc voltam à lista.
+  const tituloPainel = equipamento.nome || `${equipamento.marca} ${equipamento.modelo}`;
   return (
+    <PainelSobreLista titulo={tituloPainel} rotaLista={ROTA_LISTA_EQUIPAMENTOS}>
     <EquipamentoPerfil
       avisoGarantiaDias={prazos.garantiaEquipamento}
       visaoGeral={visaoGeral}
@@ -126,5 +132,6 @@ export default async function EquipamentoPerfilPage({
       abaInicial={aba}
       qrAberto={pediuQrAberto(qr)}
     />
+    </PainelSobreLista>
   );
 }

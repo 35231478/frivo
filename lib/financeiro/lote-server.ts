@@ -15,6 +15,7 @@ import { acompanharValorNoRateioPagar, lerRateioPagar } from "@/lib/financeiro/r
 import { estornarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { temRateio } from "@/lib/financeiro/rateio";
+import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
 import {
   chaveDoVencimento, motivoLotePagar, motivoLoteReceber, novoVencimento, resumoLote, type AcaoLote, type ItemLote, type ParamsVencimento,
 } from "@/lib/financeiro/acoes-lote";
@@ -153,7 +154,7 @@ export async function executarLoteReceber(p: PedidoLote): Promise<ResultadoLote>
         const depois = novoVencimento(c.dataVencimento, p.vencimento!)!;
         // auditoria 05/12, F3: A_RECEBER ↔ ATRASADO acompanha a data nova (como em contas a pagar, abaixo)
         const dataNova = diaCivilDeChave(depois)!;
-        await tx.contaReceber.update({ where: { id: c.id }, data: { dataVencimento: dataNova, status: statusReceberPeloVencimento(c.status, dataNova) } });
+        await tx.contaReceber.update({ where: { id: c.id }, data: { dataVencimento: dataNova, status: statusReceberPeloVencimento(c.status, dataNova), ...vencimentoOriginalAoTrocar(c, dataNova) } });
         const texto = `Vencimento: ${antes ? formatarData(diaCivilDeChave(antes)!) : "—"} → ${formatarData(diaCivilDeChave(depois)!)}`;
         await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: c.id, tipo: "EDITADA", detalhe: texto + SUFIXO, usuarioId: p.usuarioId }, tx);
         feitas.push({ id: c.id, numero: c.numero, detalhe: texto });
@@ -254,11 +255,12 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
         feitas.push({ id: c.id, numero: c.numero, detalhe: marca ? "Agendada" : "Desmarcada" });
       } else if (p.acao === "vencimento") {
         const partes: string[] = [];
-        const data: { dataVencimento?: Date; previsaoPagamento?: Date } = {};
+        const data: { dataVencimento?: Date; previsaoPagamento?: Date; vencimentoOriginal?: Date } = {};
         if (campo !== "previsao") {
           const antes = chaveDoVencimento(c.dataVencimento);
           const depois = novoVencimento(c.dataVencimento, p.vencimento!)!;
           data.dataVencimento = diaCivilDeChave(depois)!;
+          Object.assign(data, vencimentoOriginalAoTrocar(c, data.dataVencimento));
           partes.push(`Vencimento: ${dataBR(antes)} → ${dataBR(depois)}`);
         }
         // Os dois: a previsão vazia, empurrada por dias, fica vazia (a lista mostra o vencimento, que já mudou)

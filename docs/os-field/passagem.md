@@ -5,19 +5,25 @@ atualizada na tarde do mesmo dia, quando a construção parou (seção seguinte)
 documentos da fase 1 estão nesta pasta: `README.md`, `diagnostico.md`, `proposta.md`, `perguntas.md`,
 `rascunho/` e `prints/`. Em dúvida, vale a `proposta.md`.
 
-## Situação em 11/12, à tarde: Orçamentos iguais ao Field (passagem mais nova; vale esta)
+## Situação em 11/12, à noite: Orçamentos iguais ao Field (passagem mais nova; vale esta)
 
 Sessão dos **Orçamentos** (item 2). A OS, as Atividades e os Clientes são de outras sessões; o Calendário não muda.
 Tabela de cliques: `cliques-orcamentos.md`. Prints só em 1366, dados fictícios (Polar Climatização).
+Todo PR sai da master e vai para a master (nada empilhado).
 
-| PR | Branch | Base | O que faz |
+| PR | Branch | O que faz | Situação |
 |---|---|---|---|
-| #770 | `claude/compassionate-goodall-t00cpw` | master | 18a: lista com Exportar Excel, Colunas, Atualizar, Novo orçamento e chips (Situações, Moeda, Cliente, Criado por) |
-| #772 | `…-p2` | #770 | 18b: orçamento por cima da lista (Geral, Itens, Anexos, Histórico; Reabrir, Mais ações, Compartilhar, X; Esc); vencido travado com aviso no rodapé |
-| #774 | `…-p3` | #772 | 18d: aprovado (link ou escritório) gera OS e cobrança sozinho; abas Ordem de serviço e Cobrança; evento "Gerado na aprovação" |
+| #770 | `claude/compassionate-goodall-t00cpw` | 18a: lista com Exportar Excel, Colunas, Atualizar, Novo orçamento e chips (Situações, Moeda, Cliente, Criado por) | Publicado |
+| #772 | `…-p2` | 18b: orçamento por cima da lista (Geral, Itens, Anexos, Histórico; Reabrir, Mais ações, Compartilhar, X; Esc); vencido travado com aviso no rodapé | Fechado sem merge: o 18b chegou à master junto com o #774 |
+| #774 | `…-p3` | 18d: aprovado (link ou escritório) gera OS e cobrança sozinho; abas Ordem de serviço e Cobrança; evento "Gerado na aprovação" | Publicado (SQL `2027-05-30_aprovacao_gera_os_cobranca.sql`) |
+| #779 | `…-p4` | 18c: aba Itens em Produtos, Serviços e Despesas, com Subtotal, Desconto, ISS e Total; despesas no total, no link público, na planilha e na fatura | Aberto |
+| #782 | `…-p5` | 18e: chips Marcadores (as "Etiquetas" do Field) e Contratante; os dois se definem na aba Geral | Aberto |
 
-Os PRs estão empilhados: publicar na ordem #770, #772, #774. Único SQL: `prisma/sql/2027-05-30_aprovacao_gera_os_cobranca.sql`
-(#774; aditivo, rodar antes do merge do #774).
+SQL para rodar **antes do merge** de cada PR aberto (aditivos e idempotentes):
+- #779: `prisma/sql/2027-05-31_orcamento_despesas.sql`
+- #782: `prisma/sql/2027-05-31_orcamento_marcadores_contratante.sql`
+
+O #779 e o #782 entram juntos sem conflito (conferido com `git merge-tree`), em qualquer ordem.
 
 **Mudança de comportamento para o Edione saber:** aprovar agora cria a conta a receber (antes, Opção A da P2, não
 criava). Cada passo tem chave em Configurações › Preferências › "Quando o orçamento é aprovado", ligadas de fábrica;
@@ -25,13 +31,16 @@ quem fatura pela OS ou em partes desliga a cobrança (os testes do faturamento �
 `APROVACAO_MANUAL`, de `lib/orcamentos/aprovado.ts`). A OS nasce sem técnico e sem data (fila "Sem técnico"). Sem módulo Ordens/Financeiro, não gera; o motivo fica
 no Histórico. Proposta de contrato não gera nada sozinha.
 
+**Nomes que mudam em relação ao Field:** as "Etiquetas" do orçamento são **Marcadores** (a mesma lista da OS, em
+Configurações › Marcadores), porque no Frivo "Etiqueta" é o adesivo com QR (decisão de 10/12). O **Contratante** é
+outro cliente cadastrado que contrata e paga (ex.: a administradora do condomínio).
+
 O que falta (próxima sessão):
-1. **18c, Itens em Produtos, Serviços e Despesas** com Desconto, Subtotal e Total. Hoje a aba Itens mostra o documento
-   interno. Despesas pede tabela nova (SQL aditivo em `prisma/sql`) e entrar nos totais, no documento, no link público e
-   no faturar (`lib/faturamento/faturar-server.ts`).
-2. **Chips Etiquetas e Contratante**: o Frivo não tem esses cadastros; precisam de cadastro e SQL aditivo. Etiquetas do
-   cliente dependem da sessão de Clientes.
+1. **Varredura de cliques de Orçamentos inteira** contra o Field (cada botão, menu, aba e o link público), anotando
+   em `cliques-orcamentos.md` e corrigindo o que achar. Começa depois do #782.
+2. **Chip "Etiquetas do cliente"**: depende do cadastro de clientes (outra sessão).
 3. Moeda: só Real (R$). Outra moeda filtra para vazio.
+4. O expirado travado (aviso no rodapé e Reabrir) já está na master desde o 18b: conferido em 11/12, nada a fazer.
 
 Para rodar: Postgres local `frivo_qa`, `npx prisma db push`, seed `npx vite-node --config vitest.config.ts
 scripts/vendas/seed-demo.ts` (login marina@polarclima.exemplo / demo-prints-polar), `next dev` na porta 3100. Pasta nova

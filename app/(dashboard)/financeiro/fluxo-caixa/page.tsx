@@ -32,6 +32,7 @@ export default async function FluxoCaixaPage({ searchParams }: { searchParams: P
       <FluxoMensalView
         ano={m.ano} anos={anosDoSeletor(m.anoAtual, m.ano)} ver={m.ver} meses={m.meses} total={m.total}
         categoriasRecebimento={m.categoriasRecebimento} categoriasPagamento={m.categoriasPagamento}
+        gruposRecebimento={m.gruposRecebimento} gruposPagamento={m.gruposPagamento}
         contas={m.contas.filter((c) => c.ativo).map((c) => ({ id: c.id, nome: c.nome }))}
         escolhidas={[...m.escolhidas]} contasParam={m.contasParam}
         mesDoDiario={m.ano === m.anoAtual ? mesAtual(agora) : `${m.ano}-01`}

@@ -43,8 +43,19 @@ SQL):
 - #775: Esc e "Descartar edições?" no lançamento.
 - O PR desta passagem (só documentação).
 
-Os três saem da master e não mexem nos mesmos arquivos. A sessão parou aqui pelo limite de contexto. O próximo é o
-item 4 do "Próximo passo".
+Os três saem da master e não mexem nos mesmos arquivos.
+
+**Quinta rodada (11/12, pedido do Edione), um PR por item, cada um da master:**
+- #777: a importação de despesas por planilha (Importar ▾ › "Por planilha manualmente"), item 4.
+- #780: o Editar sobre o detalhe pergunta "Descartar edições?" no Esc, X e Voltar (item 3, "Falta").
+- #783: o Vencimento original, item 6. **Tem SQL:** `prisma/sql/2027-06-01_vencimento_original.sql`, rodar antes do
+  merge.
+- O PR do Mensal igual ao CA (item 5).
+
+A sessão parou aqui pelo limite de contexto. Os próximos são:
+- o item 7 (os relatórios da decisão 2);
+- a varredura de cliques do financeiro contra o CA (anotado no item 6: os cards do Extrato não acompanham os Mais
+  filtros).
 
 **Prints do CA de 11/12 (referência, não entram no repo) e o que decidiram:**
 - Item 5: o Extrato do CA só mostra Pago, Recebido, Transferido e Em Aberto (e não havia linha agendada em
@@ -87,24 +98,52 @@ item 4 do "Próximo passo".
 3. ✅ A Nova despesa (PR #775). O Parcelamento (À vista, 1x… 48x) já existia. O Esc na página é o Voltar, e a
    pergunta de sair com alteração passou a "Descartar edições?" (`TEXTO_DESCARTAR_EDICOES`, prop `texto` do
    `ProtegerSaida`) na Nova receita, na Nova despesa e no Editar despesa.
-   - Falta: o Editar empilhado no detalhe (`?painel=editar`) ainda fecha sem perguntar no Esc e no Voltar. O Esc
-     vem de `useCamadaModal` (`components/ui/modal.tsx`), que chama `onFechar` direto. Só o voltar do aparelho
-     passa por `vigia.podeSair`.
+   - ✅ O Editar empilhado no detalhe (`?painel=editar`, receber e pagar): com alteração não salva, Esc, X e Voltar
+     perguntam "Descartar edições?" ("Você perderá todas as edições feitas.", "Voltar à edição" / "Descartar
+     edições", as palavras do CA); sem alteração, fecham direto. É o `useDescartarEdicoes`
+     (`components/financeiro/detalhe/use-descartar-edicoes.ts`), que devolve o `sair` no lugar do `onFechar` do
+     painel e do `onVoltar` do formulário. Conta o que é digitado ou mudado no formulário (como o `ProtegerSaida`);
+     no receber, também o estado do formulário (cliente escolhido por clique, rateio). O voltar do navegador
+     continua fechando sem perguntar.
    - O "Nova despesa ▾" continua botão direto enquanto a IA não entra (o menu teria um item só).
-4. Importar ▾ do pagar: "Por planilha manualmente" (a importação de despesas). É um PR grande; o molde é a de
-   receitas, peça por peça:
-   - `lib/importacao/receitas.ts`: as regras puras (valor, chave de duplicidade, motivos do desfazer). Fazer
-     `despesas.ts` com a chave por fornecedor (opcional na despesa), descrição, vencimento e valor.
-   - `lib/importacao/receitas-server.ts`: o contexto, `gravarReceita` e `excluirReceitaImportada`. Para a despesa,
-     gravar pelo caminho da Nova despesa (a rota `POST /api/contas-pagar` e o que ela chama).
-   - `lib/importacao/entidades.ts` (`receitas: DefImportacao`, perto da linha 1221; `ENTIDADES_IMPORTACAO`,
-     `MODULO_DA_IMPORTACAO`, `IMPORTACOES` e as permissões), `servidor.ts` (os `case "receitas"`) e
-     `lotes.ts`/`lotes-regras.ts` (o desfazer). `ImportacaoLote.entidade` é texto: não pede SQL.
-   - A página `app/(dashboard)/financeiro/contas-receber/importar/page.tsx`, e o item no Importar ▾ do pagar
-     (`contas-pagar-view.tsx`, hoje só "Nota de compra (XML)").
-5. O Fluxo de caixa mensal igual ao do CA (item 7).
-6. O Vencimento original (decisão 1): SQL aditivo, gravar na primeira alteração de vencimento (editar, lote,
-   renegociar) e o filtro no Extrato (`lancamentoPassa`).
+4. ✅ Importar ▾ do pagar › "Por planilha manualmente" (PR da importação de despesas, sem SQL). O molde foi a de
+   receitas:
+   - Regras puras em `lib/importacao/despesas.ts`: a chave por fornecedor (opcional; sem ele, "-"), código e
+     vencimento, ou descrição, vencimento e valor; o fornecedor da linha pelo CNPJ/CPF **ou pelo nome** de um
+     fornecedor ativo; os motivos do desfazer (pagamento de fora, agendado, boleto informado, cancelada).
+   - Servidor em `lib/importacao/despesas-server.ts`. Grava pelo caminho da Nova despesa: `criarDespesa` em
+     `lib/financeiro/nova-despesa-server.ts`, cujos campos (`dadosDaNovaDespesa`) a rota `POST /api/contas-pagar`
+     passou a usar. Com `data_do_pagamento`, paga pelo valor inteiro com `registrarPagamentoPagar` (o "Informar
+     pagamento").
+   - Desfazer: estorna o pagamento da própria planilha e **cancela** a despesa, com o motivo e o evento CANCELADA. É
+     o Excluir do pagar; a conta a pagar não tem `excluidaEm`.
+   - Página: `/financeiro/contas-pagar/importar`, com a permissão da Nova despesa (Financeiro › Fluxo de caixa).
+   - O Importar ▾ do pagar tem "Por planilha manualmente" e "Nota de compra (XML)". O "Com ajuda da IA" fica fora.
+   - Testes: `importar-despesas.test.ts` e `importar-despesas-pg.test.ts`.
+   - Prints: `antes-`/`depois-pagar-importar-1366.png`, `depois-pagar-importar-pagina-1366.png` e
+     `depois-pagar-importar-previa-1366.png`.
+5. ✅ O Fluxo de caixa mensal igual ao do CA (item 7).
+   - A barra é a do CA (d02): Diário|Mensal, o ano, "Filtrar por conta", "Previsto e Realizado" ▾, **"Filtrar
+     relatório"** e Exportar. Ano, conta e o Mostrar ficam escolhidos e só valem no "Filtrar relatório".
+   - A tabela é a do CA (d03): Total de recebimentos › os grupos do plano (3.01…, em ordem de código, com a soma) › as
+     categorias, e o mesmo para os pagamentos (4.01…). `gruposDoMensal` e `parDoGrupo` ficam em `fluxo-mensal.ts`, e o
+     Expandir tudo abre os grupos também. A categoria sem grupo (as "A classificar") vai para "Sem grupo", no fim. Se
+     nenhuma categoria daquele lado tem grupo, as categorias aparecem direto. O Exportar (CSV) segue a mesma árvore.
+   - Nos prints, as 6 categorias da empresa fictícia foram classificadas no plano padrão (banco local), para os
+     grupos aparecerem.
+6. ✅ O Vencimento original (decisão 1). **SQL: `prisma/sql/2027-06-01_vencimento_original.sql`** (só ADD COLUMN
+   `vencimento_original` DATE em `contas_receber` e `contas_pagar`; rodar antes do merge).
+   - Grava o vencimento de antes da PRIMEIRA troca (`vencimentoOriginalAoTrocar`, `lib/financeiro/vencimento-original.ts`).
+     Vale para o Editar e o lápis do receber e do pagar (rotas PUT), o lote "Alterar vencimento", o "Alterar vencimento"
+     do boleto (`boleto-server`) e o "esta e as próximas" da despesa recorrente. As trocas seguintes não mexem nele.
+   - A renegociação cria contas novas (as antigas ficam canceladas): não é troca de vencimento. As contas de medição e
+     de contrato, que o sistema ajusta sozinho (`financeiro-server`), também não contam.
+   - O filtro é o 16º Mais filtros do Extrato (`vencOrigDe`/`vencOrigAte`, em `lancamentoPassa`). A conta que nunca
+     mudou vale pelo próprio vencimento.
+   - Para a varredura: os cards do Extrato são os totais do período e não acompanham nenhum dos Mais filtros. Conferir
+     no CA se os dele acompanham.
+   - Os Mais filtros do pagar já estavam na ordem do CA, com "Situação do agendamento" e "Vinculado a boleto", e com
+     teste (`lista-pagar-pg`, `relatorios-pagar-pg`). Não precisaram de PR.
 7. Os relatórios da decisão 2, um PR cada: DRE, Visão de caixa, Análise de inadimplentes, Manutenções e
    Cumprimento de prazos (catálogo em `lib/financeiro/relatorios.ts`, lista em `relatorios.md`).
 
@@ -114,10 +153,8 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
 
 ### Extrato
 
-1. ✅ **Mais filtros: 15 dos 16 do CA**, em ordem alfabética como os dele. Falta só o **Vencimento original**, que
-   ficou como diferença aceita: o Frivo não guarda o vencimento de antes de uma alteração, e o filtro exigiria uma
-   coluna nova e um histórico. Se o Edione quiser, é SQL aditivo (`vencimento_original` no receber e no pagar,
-   gravado na primeira troca de vencimento), e o filtro entra em `lancamentoPassa`.
+1. ✅ **Mais filtros: os 16 do CA** (o Vencimento original entrou com a decisão 1; "Próximo passo" 6; antes
+   era diferença aceita, porque o Frivo não guardava o vencimento de antes de uma alteração).
    - Parte 1 (#762): **Baixa** (`baixaDe`/`baixaAte`: só as realizadas, pelo dia), **Valor em aberto**
      (`abertoMin`/`abertoMax`: só as em aberto) e **Valor pago/recebido** (`pagoMin`/`pagoMax`: só as realizadas). A
      transferência fica de fora dos três (`PARAMS_FAIXA_EXTRATO`).
@@ -153,12 +190,12 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
    lista, pelo previsto, aberta em `#despesas`).
    - Onde: `components/financeiro/analise-categorias-view.tsx`, `lib/financeiro/analise-categorias.ts` e
      `app/(dashboard)/financeiro/fluxo-caixa/categorias/page.tsx`.
-7. **O Mensal igual ao do CA** (print de 11/12; o desenho está em "Prints do CA de 11/12", acima). O "Acessar
-   relatório avançado ▾" fica só no Diário, como no CA.
+7. ✅ **O Mensal igual ao do CA** ("Próximo passo" 5). O "Acessar relatório avançado ▾" fica só no Diário, como no
+   CA.
    - Onde: a vista mensal do Fluxo (`app/(dashboard)/financeiro/fluxo-caixa/page.tsx`, `?visao=mensal`) e
      `lib/financeiro/fluxo-mensal.ts`.
 8. **Diferença aceita, sem fazer nada:** o Diário não tem "Gerar relatório", porque o Frivo calcula na hora
-   (`varredura-fluxo-extrato.md`, Diferenças). O "Filtrar relatório" do Mensal entra com o item 7.
+   (`varredura-fluxo-extrato.md`, Diferenças). O "Filtrar relatório" do Mensal já entrou (item 7).
 
 ### Competência
 

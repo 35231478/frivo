@@ -33,7 +33,7 @@ const centavos = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
 
 export function sinaisDoCliente(d: DadosDoCabecalho): SinalCliente[] {
   const s: SinalCliente[] = [];
-  if (!d.ativo) s.push({ id: "inativo", rotulo: "Inativo", tom: "previsto" });
+  if (!d.ativo) s.push({ id: "inativo", rotulo: "Arquivado", tom: "previsto" });
   const atraso = centavos(d.valorEmAtraso);
   if (atraso > 0 || d.emAtraso) s.push({ id: "inadimplente", rotulo: atraso > 0 ? `Inadimplente · ${formatarMoeda(atraso)} em atraso` : "Inadimplente", tom: "atrasado", ...(d.podeVerReceber ? { href: `/financeiro/contas-receber?clienteId=${d.clienteId}&card=VENCIDO&periodo=todos` } : {}) });
   if (d.contratosAtivos > 0) s.push({ id: "contratos", rotulo: `${d.contratosAtivos} contrato${d.contratosAtivos > 1 ? "s" : ""} ativo${d.contratosAtivos > 1 ? "s" : ""}`, tom: "ok", ...(d.podeVerContratos ? { href: `/contratos?clienteId=${d.clienteId}&status=ATIVO` } : {}) });

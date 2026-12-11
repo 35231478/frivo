@@ -1,6 +1,6 @@
 import type { OrcamentoInput } from "./validations";
 import { calcularDataFimContrato } from "./utils";
-import { calcularOrcamento, descontoGeralPorGrupo, totalDoItem, type TotaisOrcamento } from "./orcamentos/calculo";
+import { calcularOrcamento, descontoGeralPorGrupo, totalDoItem, type ItemCalculo, type TotaisOrcamento } from "./orcamentos/calculo";
 import { prepararServicosComMateriais, type CobrancaMateriais } from "./orcamentos/materiais";
 import { camposMetrosDoMaterial, camposMetrosParaGravar } from "./orcamentos/metros-linha";
 import { linhasNaoIncluso, normasValidas } from "./orcamentos/proposta";
@@ -14,7 +14,7 @@ import { linhasNaoIncluso, normasValidas } from "./orcamentos/proposta";
  * `issAliquota` é a alíquota congelada neste orçamento (a da empresa na criação). `regra` ("Orçamento E2") é a
  * regra de cobrança dos materiais congelada no orçamento (a da empresa na criação); sem ela, INCLUSO.
  */
-export function montarValoresOrcamento(data: OrcamentoInput, issAliquota: number, regra?: CobrancaMateriais | null) {
+export function montarValoresOrcamento(data: OrcamentoInput, issAliquota: number, regra?: CobrancaMateriais | null, despesas: ItemCalculo[] = []) {
   // E3.3: serviço com materiais vale base + ajuste dos inclusos (ou o manual); o que vai à parte (peças; e os
   // materiais com a regra "Cobrado à parte") vira linhas de produto
   const prep = prepararServicosComMateriais(data.servicos, regra);
@@ -27,7 +27,8 @@ export function montarValoresOrcamento(data: OrcamentoInput, issAliquota: number
     ? { ...descontoGeralPorGrupo(subtotal(servicosEfetivos), subtotal(todosProdutos), data.desconto, data.tipoDesconto), tipoDescontoServicos: "VALOR" as const, tipoDescontoProdutos: "VALOR" as const }
     : { descontoServicos: data.descontoServicos ?? 0, tipoDescontoServicos: data.tipoDescontoServicos, descontoProdutos: data.descontoProdutos ?? 0, tipoDescontoProdutos: data.tipoDescontoProdutos };
 
-  const totais: TotaisOrcamento = calcularOrcamento({ servicos: servicosEfetivos, produtos: todosProdutos, issAliquota, ...porGrupo });
+  // Parte 18c: as despesas não passam pelo formulário (têm a tabela delas na aba Itens), mas entram no total geral
+  const totais: TotaisOrcamento = calcularOrcamento({ servicos: servicosEfetivos, produtos: todosProdutos, issAliquota, despesas, ...porGrupo });
   const item = (it: OrcamentoInput["servicos"][number], idx: number) => ({
     descricao: it.descricao,
     quantidade: it.quantidade,
@@ -50,6 +51,7 @@ export function montarValoresOrcamento(data: OrcamentoInput, issAliquota: number
       valorIss: totais.valorIss,
       totalServicos: totais.subtotalServicos,
       totalProdutos: totais.subtotalProdutos,
+      totalDespesas: totais.totalDespesas,
       totalGeral: totais.totalGeral,
     },
     servicos: prep.linhas.map(({ linha: s, valor: v, materiais }, idx) => ({

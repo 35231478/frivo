@@ -77,6 +77,20 @@ const TELAS = {
   "extrato-filtros-todos": [{ nome: "extrato-filtros-todos", rota: "/financeiro/extrato", larguras: [1366],
     antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
   "extrato-filtro-forma": [{ nome: "extrato-filtro-forma", rota: "/financeiro/extrato?forma=PIX", larguras: [1366] }],
+  // O Mensal igual ao CA (d02/d03; passagem, "Próximo passo" 5; só 1366): a barra com "Filtrar por conta", "Filtrar
+  // relatório" e Exportar, e a tabela com Expandir tudo (Total › grupo 3.01… › categoria)
+  "fluxo-mensal-ca": [{ nome: "fluxo-mensal-ca", rota: "/financeiro/fluxo-caixa?visao=mensal&ano=2026", larguras: [1366],
+    antes: async (page) => {
+      await page.locator('[data-expandir="menu"]').first().click(); await page.waitForTimeout(400);
+      await page.locator('[data-item="expandir-tudo"]').first().click(); await page.waitForTimeout(800);
+      await page.locator("[data-tabela-mensal]").first().scrollIntoViewIfNeeded(); await page.waitForTimeout(400);
+    } }],
+  "fluxo-mensal-barra": [{ nome: "fluxo-mensal-barra", rota: "/financeiro/fluxo-caixa?visao=mensal&ano=2026", larguras: [1366] }],
+  // Vencimento original (decisão 1 do Edione, 12/12; só 1366): o 16º Mais filtros, e a lista de 01 a 10/12 por ele
+  // (antes: o parâmetro não existia e a lista vinha inteira; depois: só as contas com o vencimento original no período)
+  "extrato-venc-original-menu": [{ nome: "extrato-venc-original-menu", rota: "/financeiro/extrato", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "extrato-venc-original": [{ nome: "extrato-venc-original", rota: "/financeiro/extrato?vencOrigDe=2026-12-01&vencOrigAte=2026-12-10", larguras: [1366] }],
   "extrato-colunas": [{ nome: "extrato-colunas", rota: "/financeiro/extrato", larguras: [1366],
     antes: (page) => colunasNovasDoExtrato(page, true),
     limpar: (page) => colunasNovasDoExtrato(page, false) }],
@@ -133,6 +147,22 @@ const TELAS = {
   "pagar-filtros": [{ nome: "pagar-filtros", rota: "/financeiro/contas-pagar?periodo=todos", larguras: [1366],
     antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
   "pagar-lancamento": [{ nome: "pagar-lancamento", rota: "/financeiro/contas-pagar?periodo=todos&lancDe=2026-12-01&lancAte=2026-12-31", larguras: [1366] }],
+  // Importar ▾ do pagar e a importação de despesas por planilha (a prévia com uma planilha fictícia)
+  "pagar-importar": [{ nome: "pagar-importar", rota: "/financeiro/contas-pagar", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-importar]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "pagar-importar-pagina": [{ nome: "pagar-importar-pagina", rota: "/financeiro/contas-pagar/importar", larguras: [1366] }],
+  "pagar-importar-previa": [{ nome: "pagar-importar-previa", rota: "/financeiro/contas-pagar/importar", larguras: [1366],
+    antes: async (page) => {
+      const csv = [
+        "fornecedor;descricao;valor;vencimento;categoria;data_do_pagamento",
+        ";Tarifa bancária de dezembro;12,50;15/12/2026;Tarifas Bancárias;",
+        ";Combustível da frota;1.500,00;20/12/2026;Combustíveis;",
+        ";Aluguel do galpão;3.200,00;10/12/2026;Aluguel;10/12/2026",
+        ";Linha sem categoria;99,90;10/12/2026;;",
+      ].join("\n");
+      await page.locator('input[type="file"]').first().setInputFiles({ name: "despesas-ficticias.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
+      await page.waitForTimeout(6000);
+    } }],
   "receber-filtros": [{ nome: "receber-filtros", rota: "/financeiro/contas-receber", larguras: [1366, 390],
     antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
   "receber-lote": [{ nome: "receber-lote", rota: "/financeiro/contas-receber", larguras: [1366, 390],
@@ -159,6 +189,22 @@ const TELAS = {
     antes: async (page) => {
       const desc = page.locator('[data-campo-nome="descricao"] input').first();
       await desc.click(); await desc.fill("Aluguel do galpão"); await page.waitForTimeout(400);
+      await page.keyboard.press("Escape"); await page.waitForTimeout(1000);
+    } }],
+  // O mesmo no Editar empilhado no detalhe (pedido de 11/12, item 2; só 1366): a descrição mudada e o Esc (antes:
+  // fechava e perdia o que foi digitado; depois: "Descartar edições?")
+  "pagar-editar-descartar": [{ nome: "pagar-editar-descartar", rota: "/financeiro/contas-pagar?card=A_VENCER", larguras: [1366],
+    antes: async (page) => {
+      await marcarUma(page); await abrirEditarDoLote(page);
+      const desc = page.locator('[data-painel-editar] [data-campo-nome="descricao"] input').first();
+      await desc.click(); await desc.fill("Peças do compressor — revisado"); await page.waitForTimeout(400);
+      await page.keyboard.press("Escape"); await page.waitForTimeout(1000);
+    } }],
+  "receber-editar-descartar": [{ nome: "receber-editar-descartar", rota: "/financeiro/contas-receber", larguras: [1366],
+    antes: async (page) => {
+      await marcarUma(page); await abrirEditarDoLote(page);
+      const desc = page.locator('[data-painel-editar] input[aria-label="Descrição"]').first();
+      await desc.click(); await desc.fill("Manutenção preventiva — revisado"); await page.waitForTimeout(400);
       await page.keyboard.press("Escape"); await page.waitForTimeout(1000);
     } }],
   // Importar ▾ (passagem, item 3): no Extrato e na Competência, o menu aberto (antes: o topo sem ele), e a importação

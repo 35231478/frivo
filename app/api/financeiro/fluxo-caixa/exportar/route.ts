@@ -6,7 +6,7 @@ import { protegerFormula } from "@/lib/exportacao/formula";
 import { analiseCategoriasDaEmpresa, fluxoDiarioDaEmpresa, fluxoMensalDaEmpresa, visaoDoFluxo } from "@/lib/financeiro/fluxo-caixa-server";
 import { ROTULO_LADO } from "@/lib/financeiro/analise-categorias";
 import { um } from "@/lib/listagem";
-import { LINHAS_MENSAL, ROTULO_VER, parDaLinha, rotuloMesCurto, type MesFluxo, type Par } from "@/lib/financeiro/fluxo-mensal";
+import { LINHAS_MENSAL, ROTULO_VER, parDaLinha, parDoGrupo, rotuloMesCurto, type MesFluxo, type Par } from "@/lib/financeiro/fluxo-mensal";
 import { nomesDasContas } from "@/lib/financeiro/fluxo-diario";
 
 /**
@@ -60,12 +60,14 @@ async function mensal(empresaId: string, sp: ReturnType<typeof paramsDe>) {
   for (const l of LINHAS_MENSAL) {
     linhas.push([l.rotulo, ...colunas.flatMap((c) => valores(parDaLinha(c.dados, l.chave), l.saida && !l.destaque))]);
     if (!l.grupo) continue;
-    const cats = l.grupo === "recebimentos" ? m.categoriasRecebimento : m.categoriasPagamento;
-    for (const nome of cats) {
-      linhas.push([`  ${nome}`, ...colunas.flatMap((c) => {
-        const porCat = l.grupo === "recebimentos" ? c.dados.recebimentosPorCategoria : c.dados.pagamentosPorCategoria;
-        return valores(porCat[nome] ?? { previsto: 0, realizado: 0 }, l.saida);
-      })]);
+    // A mesma árvore da tela: o grupo do plano (3.01…) com a soma dele, e as categorias embaixo
+    const porCat = (d: Omit<MesFluxo, "mes">) => (l.grupo === "recebimentos" ? d.recebimentosPorCategoria : d.pagamentosPorCategoria);
+    for (const g of l.grupo === "recebimentos" ? m.gruposRecebimento : m.gruposPagamento) {
+      if (g.rotulo) linhas.push([`  ${g.rotulo}`, ...colunas.flatMap((c) => valores(parDoGrupo(porCat(c.dados), g), l.saida))]);
+      const recuo = g.rotulo ? "    " : "  ";
+      for (const nome of g.categorias) {
+        linhas.push([`${recuo}${nome}`, ...colunas.flatMap((c) => valores(porCat(c.dados)[nome] ?? { previsto: 0, realizado: 0 }, l.saida))]);
+      }
     }
   }
   return resposta(paraCsv(linhas), `fluxo-de-caixa-mensal-${m.ano}.csv`);

@@ -257,6 +257,8 @@ describe("exportação = mesmas colunas, lidas de volta (round-trip)", () => {
       contratos: [["contratos", "visualizar"]], pmocs: [["pmoc", "visualizar"]],
       // Contas a receber, PR 9: as receitas (a planilha só lança; a permissão de lançar conta a receber)
       receitas: [["financeiro", "contasReceber"]],
+      // Contas a pagar: as despesas (a planilha só lança; a permissão da Nova despesa)
+      despesas: [["financeiro", "fluxoCaixa"]],
     });
   });
 });

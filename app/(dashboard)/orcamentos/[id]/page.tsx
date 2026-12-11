@@ -8,8 +8,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
-import { OrcamentoDocumento } from "@/components/orcamento/orcamento-documento";
-import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, SELECT_RELATORIO_CLIENTE_OS } from "@/lib/orcamentos/documento-server";
+import { ItensOrcamento } from "@/components/orcamento/itens-orcamento";
+import { INCLUDE_DOCUMENTO_ORCAMENTO, SELECT_RELATORIO_CLIENTE_OS } from "@/lib/orcamentos/documento-server";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { AcoesEnvio } from "@/components/orcamento/acoes-envio";
 import { OpcoesDocumento } from "@/components/orcamento/opcoes-documento";
@@ -142,6 +142,8 @@ export default async function OrcamentoDetalhePage({
   const podeVerOs = pode(u.permissoes, "ordens", "visualizar", u.role);
   const clienteNome = orcamento.cliente.nomeFantasia || orcamento.cliente.nome;
   const totalItens = orcamento.servicos.length + orcamento.produtos.length;
+  // Parte 18c: a aba Itens e a fatura contam também as despesas (a OS leva só serviços e produtos)
+  const totalComDespesas = totalItens + orcamento.despesas.length;
   const vendedorOpcoes = podeTrocarVendedor ? await prisma.usuario.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }) : [];
 
   const geral = (
@@ -277,9 +279,9 @@ export default async function OrcamentoDetalhePage({
       {ehProposta ? (
         <PropostaDocumento orcamento={orcamento} empresa={empresa} cliente={orcamento.cliente} responsavelTecnico={orcamento.responsavelTecnico} equipamentos={equipamentos} />
       ) : (
-        <OrcamentoDocumento orcamento={orcamento} empresa={empresa} cliente={orcamento.cliente} versao="interna"
-          edicaoLinhas={vencido ? undefined : { orcamentoId: orcamento.id, faturado: temFaturas, naTabela: [...precosTabela.keys()] }}
-          anexos={anexosDoDocumento(orcamento.anexos, `/api/orcamentos/${orcamento.id}/anexos`)} />
+        // Parte 18c: Produtos, Serviços e Despesas, com Subtotal, Desconto e Total (o documento do cliente fica no PDF e no link)
+        <ItensOrcamento orcamento={orcamento} podeEditar={podeEditar} faturado={temFaturas} naTabela={[...precosTabela.keys()]}
+          travado={vencido ? MOTIVO_REABRA : null} />
       )}
     </div>
   );
@@ -332,7 +334,7 @@ export default async function OrcamentoDetalhePage({
             <BotaoFaturar
               url={`/api/orcamentos/${orcamento.id}/faturar`} origem="orçamento" fatura={faturaExistente}
               faturamento={faturaExistente ? null : faturamento}
-              valor={faturaDoOrcamento(orcamento).valorLiquido} itens={totalItens}
+              valor={faturaDoOrcamento(orcamento).valorLiquido} itens={totalComDespesas}
               podeFaturar={podeFaturar} podeVer={pode(u.permissoes, "financeiro", "visualizar", u.role)}
             />
           </div>
@@ -353,7 +355,7 @@ export default async function OrcamentoDetalhePage({
       <NomeNaTrilha id={orcamento.id} nome={orcamento.codigo} />
       <PainelOrcamento
         aba={aba}
-        abas={[{ id: "geral" }, { id: "itens", total: totalItens }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) }]}
+        abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) }]}
         topo={{
           id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar,
           atualizadoEm: formatarData(orcamento.atualizadoEm, "dd/MM/yyyy HH:mm"),

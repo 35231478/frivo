@@ -74,7 +74,9 @@ describe("vencido travado", () => {
     expect(ler("components/orcamento/painel-orcamento.tsx")).toContain("AVISO_VENCIDO");
     expect(AVISO_VENCIDO).toBe("Este orçamento expirou e não pode mais ser editado.");
     const p = ler("app/(dashboard)/orcamentos/[id]/page.tsx");
-    expect(p).toContain("edicaoLinhas={vencido ? undefined");
+    // 18c: a aba Itens recebe a trava; sem lápis nem incluir no vencido (components/orcamento/itens-orcamento.tsx)
+    expect(p).toContain("travado={vencido ? MOTIVO_REABRA : null}");
+    expect(ler("components/orcamento/itens-orcamento.tsx")).toContain("const edicao = travado ? undefined :");
     // anexos: podeEditar já exige rascunho, e o vencido é sempre um enviado
     expect(p).toContain("editavel={podeEditar}");
     expect(ler("app/api/orcamentos/[id]/opcoes-documento/route.ts")).toContain("travadoPorVencer(o)");
