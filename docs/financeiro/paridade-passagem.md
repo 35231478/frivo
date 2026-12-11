@@ -96,11 +96,18 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
 
 ### Competência
 
-9. **Erro de hidratação do React no cartão do celular** (`ResumoLancamento`), também no Extrato. Acontece no
-   master.
-   - Fazer: achar o que difere entre o servidor e o navegador (data ou fuso formatados na renderização é o
-     suspeito) e calcular igual nos dois.
-   - Onde: `components/financeiro/resumo-lancamento.tsx`.
+9. ✅ **Erro de hidratação do React no cartão do celular.** Não era data nem fuso: era um `<a>` dentro de outro
+   `<a>`. O cartão inteiro era um link (abre o lançamento), e o link da origem (contrato, OS…), que vem no
+   `extra` do `ResumoLancamento`, ficava dentro dele. O HTML não permite isso, então o navegador desmontava o
+   aninhamento e o React acusava a diferença.
+   - Feito: o link do cartão agora cobre o cartão por baixo do conteúdo (`data-abrir-cartao`), e não fica mais em
+     volta dele. O conteúdo deixa o toque passar; só o link da origem, a caixa de marcar e o ⋮ pegam o toque. A
+     aparência não muda (prints `competencia-cartao`).
+   - Conferido em 390, na demonstração: o console fica sem erro; o toque no cartão abre o painel; o toque na
+     origem leva ao contrato; a caixa marca sem abrir o painel; o ⋮ abre o menu.
+   - O Extrato, o Contas a receber e o Contas a pagar no celular já estavam sem erro no console: os cartões do
+     Extrato não levam o link da origem. Se a origem entrar neles (item 2), usar o mesmo desenho.
+   - Onde: `components/financeiro/competencia-view.tsx` (os `cartoes`).
 10. **Relatórios ▾:** ganhou o "Relatórios financeiros", igual ao do Extrato (PR da página Relatórios).
     - Conferir: o Relatórios ▾ da Visão de competência no CA. Se não tiver o item, tirar de
       `components/financeiro/competencia-view.tsx`.
