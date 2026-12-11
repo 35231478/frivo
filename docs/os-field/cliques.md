@@ -190,6 +190,7 @@ empresa não mudou e continua à espera da resposta do Edione.
 |---|---|---|---|
 | Comunicação interna / externa | Troca a conversa | Igual; "Entre as equipes" (Frivo) é o terceiro botão | Sim |
 | Comentar para, Adicionar anexo, Responder | Manda ao cliente (portal e e-mail) | Igual (10 anexos de 2 MB) | Sim |
+| Resposta do cliente (parte 16, pendência 6 feita) | O cliente responde pelo portal | Igual: no chamado do portal, a seção Comentários fica sempre (menos na OS cancelada) com "Responder", "Adicionar anexo" (10 de 2 MB) e "Enviar resposta" (diz o que falta enquanto não dá). A resposta entra na comunicação externa marcada "Cliente, pelo portal", vai ao Histórico ("Resposta do cliente (portal)") e avisa o escritório (push do chamado do portal). Não manda e-mail. No portal, as do próprio contato saem como "Você". Prints `prints/parte16-*.png` | Sim (`portal-responder-chamado-pg`) |
 | Histórico › Ordem de serviço n | Filtra a OS ou uma atividade | Igual | Sim |
 | Por dia / Resumo | — | "Por dia" é o do Field; "Resumo" (Frivo) agrupa | Sim |
 

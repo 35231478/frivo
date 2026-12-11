@@ -10,16 +10,20 @@ import { destinatariosDoCliente, linhaDosAnexos, type ComentarioExterno, type Op
  */
 
 const SELECT = {
-  id: true, usuarioId: true, autorNome: true, texto: true, criadoEm: true, destinatarios: true,
+  id: true, usuarioId: true, autorNome: true, texto: true, criadoEm: true, destinatarios: true, doCliente: true, contatoClienteId: true,
   anexos: { select: { id: true, nome: true, tipo: true, tamanho: true }, orderBy: { criadoEm: "asc" as const } },
 } as const;
 
-/** Os comentários da OS, do mais antigo ao mais novo. `usuarioId` marca os de quem olha (null = o cliente, no portal). */
-export async function comentariosExternosDaOs(empresaId: string, osId: string, usuarioId: string | null): Promise<ComentarioExterno[]> {
+/**
+ * Os comentários da OS, do mais antigo ao mais novo. `usuarioId` marca os de quem olha no escritório; no portal, passa
+ * `{ contatoId }` para marcar as respostas do próprio contato (null = ninguém marcado).
+ */
+export async function comentariosExternosDaOs(empresaId: string, osId: string, quem: string | { contatoId: string } | null): Promise<ComentarioExterno[]> {
   const linhas = await prisma.osComentarioExterno.findMany({ where: { empresaId, ordemServicoId: osId }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], take: 500, select: SELECT });
   return linhas.map((c) => ({
-    id: c.id, autor: c.autorNome, meu: !!usuarioId && c.usuarioId === usuarioId, texto: c.texto, criadoEm: c.criadoEm.toISOString(),
-    destinatarios: c.destinatarios, anexos: c.anexos,
+    id: c.id, autor: c.autorNome,
+    meu: typeof quem === "string" ? !c.doCliente && c.usuarioId === quem : !!quem && c.doCliente && c.contatoClienteId === quem.contatoId,
+    texto: c.texto, criadoEm: c.criadoEm.toISOString(), destinatarios: c.destinatarios, anexos: c.anexos, doCliente: c.doCliente,
   }));
 }
 
