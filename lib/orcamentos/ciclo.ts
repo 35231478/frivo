@@ -249,4 +249,7 @@ export const ROTULO_EVENTO: Record<string, string> = {
   // Leva G: preço que veio da tabela do cliente alterado por quem tem a permissão, com o motivo no detalhe
   PRECO_TABELA: "Preço de tabela alterado",
   VENDEDOR: "Vendedor trocado",
+  // Parte 18e: marcadores e contratante, com o antes e o depois no detalhe
+  MARCADORES: "Marcadores alterados",
+  CONTRATANTE: "Contratante alterado",
 };

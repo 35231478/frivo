@@ -34,7 +34,9 @@ limpa. "Limpar", ao lado, desliga todos os chips. Esc e o clique fora fecham a l
 | Moeda | Escolhe a moeda | O Frivo trabalha só em real: a única opção é "Real (R$)" | Ligado |
 | Cliente | Escolhe um ou mais clientes | Igual, com Pesquisar. O link antigo `?clienteId=` continua valendo | Ligado |
 | Criado por | Escolhe quem criou | Igual, com Pesquisar: só quem já criou orçamento na empresa | Ligado |
-| Etiquetas do cliente, Contratante, Etiquetas do orçamento | Filtram pelo cadastro | Ainda não aparecem: o Frivo não tem esses cadastros. Entram nas partes seguintes (ver Pendências) | A fazer |
+| Etiquetas (do orçamento) | Escolhe uma ou mais etiquetas | **Marcadores**, com Pesquisar: a mesma lista de Configurações › Marcadores da OS. Mais de um soma (com qualquer um deles). Sem marcador cadastrado, a lista diz onde cadastrar (parte 18e) | Ligado |
+| Contratante | Escolhe quem contratou | Igual, com Pesquisar: só os clientes que já são contratante de algum orçamento (parte 18e) | Ligado |
+| Etiquetas do cliente | Filtra pelas etiquetas do cadastro do cliente | Não aparece: o cadastro de clientes é de outra sessão (ver Pendências) | A fazer |
 
 O que era "Status" e "Cliente" no "Mais filtros" virou chip. No "Mais filtros" ficam o Tipo (comum ou proposta de
 contrato) e "Mostrar cancelados".
@@ -45,6 +47,35 @@ contrato) e "Mostrar cancelados".
 - Os cartões Em aberto, Aprovados, Recusados, Vencidos e Total do período, que filtram ao clicar.
 - O indicador Vistorias e orçamentos e o painel de totais embaixo da tabela.
 - Na linha: baixar o PDF, enviar por e-mail e WhatsApp, e Cancelar/Reabrir.
+
+### Marcadores e Contratante (parte 18e)
+
+No Field são "Etiquetas" e "Contratante". No Frivo, "Etiqueta" é o adesivo com QR do equipamento (decisão do dono,
+10/12), então as etiquetas do orçamento se chamam **Marcadores** e usam a mesma lista dos marcadores da OS
+(Configurações › Marcadores). O **Contratante** é outro cliente cadastrado que contrata e paga o serviço feito no
+cliente do orçamento (ex.: a administradora do condomínio). SQL aditivo:
+`prisma/sql/2027-05-31_orcamento_marcadores_contratante.sql` (rodar antes do merge).
+Prints: `prints/parte18e-antes-lista-1366.png`, `prints/parte18e-antes-geral-1366.png` (antes),
+`prints/parte18e-marcadores-1366.png`, `prints/parte18e-contratante-busca-1366.png`, `prints/parte18e-contratante-1366.png`,
+`prints/parte18e-lista-chip-marcadores-1366.png`, `prints/parte18e-lista-chip-contratante-1366.png` (depois).
+
+| Clique (aba Geral) | O que acontece | Situação |
+|---|---|---|
+| Marcadores › + Adicionar | Abre a lista da empresa com Pesquisar e "Gerenciar marcadores" (vai para Configurações › Marcadores) | Ligado |
+| Marcar ou desmarcar na lista | Grava na hora (PUT `/api/orcamentos/[id]/marcadores`); a pílula aparece ou some | Ligado |
+| X da pílula | Tira o marcador na hora | Ligado |
+| Contratante › Definir / Trocar | Abre a busca de clientes, sem o próprio cliente do orçamento; escolher grava na hora | Ligado |
+| Contratante › Tirar | Volta a "O próprio cliente" | Ligado |
+| Contratante › Cancelar | Fecha a busca sem gravar | Ligado |
+
+Regras:
+
+- Só com Orçamentos › Editar, na empresa da sessão (outra empresa: 404). Vale em qualquer situação, mesmo vencido: não muda valor nem o que o cliente vê.
+- Marcador de outra empresa, ou desativado que não estava no orçamento, é recusado. O que já estava continua mesmo desativado depois.
+- O contratante nunca é o próprio cliente, nem cliente de outra empresa.
+- Cada mudança entra na linha do tempo ("Marcadores alterados" e "Contratante alterado", com o antes e o depois).
+- Apagar o marcador tira o vínculo; apagar o cliente contratante só limpa o campo.
+- Junto: a busca de clientes (`components/ui/cliente-combobox.tsx`) achava todo cliente com CNPJ quando o texto não tinha número. Agora compara o documento só quando há número.
 
 ## Orçamento aberto (parte 18b)
 
@@ -161,4 +192,4 @@ Regras:
 2. ~~**Itens em Produtos, Serviços e Despesas**~~ Feito (parte 18c).
 3. ~~**Expirado travado**~~ Feito (parte 18b).
 4. ~~**Aprovado vira OS e conta a receber sozinho**~~ Feito (parte 18d).
-5. **Etiquetas e Contratante**: os chips que faltam, com o cadastro (SQL aditivo).
+5. ~~**Etiquetas e Contratante**~~ Feito (parte 18e), como Marcadores e Contratante. Falta só o chip "Etiquetas do cliente", que depende do cadastro de clientes (outra sessão).

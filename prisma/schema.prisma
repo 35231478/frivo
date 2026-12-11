@@ -675,6 +675,7 @@ model Empresa {
   osComentarioAnexos      OsComentarioAnexo[]
   osMarcadores            OsMarcador[]
   osMarcadorVinculos      OsMarcadorVinculo[]
+  orcamentoMarcadores     OrcamentoMarcadorVinculo[]
   classificacoesAtividade ClassificacaoAtividade[]
   @@map("empresas")
 }
@@ -1697,7 +1698,9 @@ model Cliente {
   contatosCliente         ContatoCliente[]
   comunicacaoPreferencias ComunicacaoPreferencia[]
   interacoes              InteracaoCliente[]
-  orcamentos              Orcamento[]
+  orcamentos              Orcamento[]               @relation("OrcamentoCliente")
+  /// Orçamentos 18e: os orçamentos em que este cliente é o Contratante
+  orcamentosContratados   Orcamento[]               @relation("OrcamentoContratante")
   medicoes                Medicao[]
   contasReceber           ContaReceber[]
   /// Repetir lançamento (PR 4): as regras de receita repetida do cliente
@@ -4522,7 +4525,12 @@ model Orcamento {
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
   empresa            Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  cliente            Cliente               @relation(fields: [clienteId], references: [id])
+  cliente            Cliente               @relation("OrcamentoCliente", fields: [clienteId], references: [id])
+  /// Parte 18e: o Contratante (o cliente que contrata e paga o serviço feito em outro; vazio = o próprio cliente)
+  contratanteId      String?               @map("contratante_id")
+  contratante        Cliente?              @relation("OrcamentoContratante", fields: [contratanteId], references: [id], onDelete: SetNull)
+  /// Parte 18e: os marcadores do orçamento (a mesma lista da OS: as "Etiquetas" do Field)
+  marcadores         OrcamentoMarcadorVinculo[]
   criadoPor          Usuario               @relation("OrcamentoCriador", fields: [criadoPorId], references: [id])
   vendedor           Usuario?              @relation("OrcamentoVendedor", fields: [vendedorId], references: [id], onDelete: SetNull)
   comissoes          Comissao[]
@@ -4573,6 +4581,7 @@ model Orcamento {
   @@index([clienteId])
   @@index([empresaId, vendedorId])
   @@index([pedidoClienteId])
+  @@index([contratanteId])
   @@map("orcamentos")
 }
 
@@ -10684,9 +10693,28 @@ model OsMarcador {
 
   empresa  Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   vinculos OsMarcadorVinculo[]
+  /// Orçamentos 18e: a mesma lista marca os orçamentos
+  vinculosOrcamento OrcamentoMarcadorVinculo[]
 
   @@unique([empresaId, nome])
   @@map("os_marcadores")
+}
+
+/// Orçamentos 18e: qual marcador (os_marcadores, a lista da empresa) está em qual orçamento
+model OrcamentoMarcadorVinculo {
+  orcamentoId String   @map("orcamento_id")
+  marcadorId  String   @map("marcador_id")
+  empresaId   String   @map("empresa_id")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  orcamento Orcamento  @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+  marcador  OsMarcador @relation(fields: [marcadorId], references: [id], onDelete: Cascade)
+  empresa   Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@id([orcamentoId, marcadorId])
+  @@index([marcadorId])
+  @@index([empresaId])
+  @@map("orcamento_marcador_vinculos")
 }
 
 /// Parte 7: qual marcador está em qual OS

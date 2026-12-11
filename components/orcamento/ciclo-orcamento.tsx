@@ -1,4 +1,4 @@
-import { CheckCircle2, Circle, Eye, Mail, MessageCircle, Link2, Send, XCircle, Clock, FilePen, ArrowRightLeft, Tag, UserRound } from "lucide-react";
+import { CheckCircle2, Circle, Eye, Mail, MessageCircle, Link2, Send, XCircle, Clock, FilePen, ArrowRightLeft, Tag, Tags, UserRound, Building2 } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import {
   CLASSE_ETAPA, LABELS_ETAPA, ROTULO_EVENTO, etapaCiclo, marcosCiclo, type EtapaCiclo, type OrcamentoCiclo,
@@ -19,6 +19,8 @@ const TRILHA: EtapaCiclo[] = ["RASCUNHO", "ENVIADO", "VISUALIZADO", "APROVADO"];
 const ICONE_EVENTO: Record<string, typeof Circle> = {
   ENVIADO: Send, ENVIADO_EMAIL: Mail, ENVIADO_WHATSAPP: MessageCircle, LINK_COPIADO: Link2,
   VISUALIZADO: Eye, APROVADO: CheckCircle2, RECUSADO: XCircle, STATUS: ArrowRightLeft, PRECO_TABELA: Tag, VENDEDOR: UserRound,
+  // Parte 18e
+  MARCADORES: Tags, CONTRATANTE: Building2,
 };
 
 /** Pílula da etapa do ciclo (lista e tela) */
