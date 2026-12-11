@@ -43,7 +43,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/ocorrencias",
   "/orcamentos", "/orcamentos/[id]", "/orcamentos/[id]/editar", "/orcamentos/novo",
   "/ordens", "/ordens/[id]", "/ordens/[id]/atividades/[id]/executar", "/ordens/conferir-materiais", "/ordens/cumprimento", "/ordens/etapas", "/ordens/nova",
-  "/pendencias", "/perfil", "/pmoc", "/pmoc/[id]", "/pmoc/novo", "/prazos", "/projetos", "/projetos/[id]",
+  "/pendencias", "/perfil", "/perfis-acesso", "/pmoc", "/pmoc/[id]", "/pmoc/novo", "/prazos", "/projetos", "/projetos/[id]",
   "/qrcodes", "/qrcodes/imprimir", "/retornos", "/retornos/confirmar","/sem-permissao",
   "/tecnicos", "/tecnicos/[id]/editar", "/tecnicos/novo",
   "/veiculos", "/veiculos/[id]/editar", "/veiculos/checklist", "/veiculos/novo",
