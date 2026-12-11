@@ -300,8 +300,9 @@ imprimir), clicando em tudo, entrando e saindo. Liste no documento cada diferen�
 
 ### Prints
 
-Os prints não foram tirados neste ambiente, que não tem o app rodando com a base de demonstração. Ficam para tirar
-antes do merge, com dados fictícios, nestes nomes, em `docs/financeiro/prints/`:
+Tirados em 11/12 na empresa de demonstração (dados fictícios do seed), com `docs/financeiro/detalhe-prints.mjs`. O
+"antes" saiu da master; o "depois", desta branch. O script cria, uma vez, uma receita em 3 parcelas pela API, porque o
+seed não tem parcela.
 
 | Tela | 1366 | 390 |
 |---|---|---|
@@ -311,7 +312,10 @@ antes do merge, com dados fictícios, nestes nomes, em `docs/financeiro/prints/`
 | Parcela | `detalhe-receber-depois-parcela-1366.png` | `detalhe-receber-depois-parcela-390.png` |
 | Outras ações ▾ | `detalhe-receber-depois-outras-acoes-1366.png` | `detalhe-receber-depois-outras-acoes-390.png` |
 | Recebida | `detalhe-receber-depois-recebida-1366.png` | `detalhe-receber-depois-recebida-390.png` |
-| Dica do resumo | `detalhe-receber-depois-dica-1366.png` | `detalhe-receber-depois-dica-390.png` |
+| Dica do resumo | `detalhe-receber-depois-dica-1366.png` | não há: no celular a lista é de cartões, sem passar o mouse |
+
+Ajuste feito ao tirar os prints: no 390, os rótulos do quadro de valores ("Parcelas (R$):") quebravam em duas linhas.
+Agora ficam numa linha, com as colunas um pouco mais estreitas no celular.
 
 ## Diferenças com o Conta Azul (varredura)
 

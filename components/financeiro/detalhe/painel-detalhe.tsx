@@ -260,11 +260,11 @@ export function QuadroValores({ quadro, rotulos }: { quadro: { aberto: LinhasDoQ
       </div>
       <dl hidden={!aberto} className="mt-3 space-y-1.5 text-sm">
         {linhas.map(([rotulo, k]) => (
-          <div key={k} className="flex items-center justify-end gap-4 sm:gap-6" data-linha-quadro={k}>
-            <dt className="text-ink-muted">{rotulo}</dt>
-            <dd className="w-24 text-right font-semibold tabular-nums text-ink" data-aberto>{valorSemMoeda(quadro.aberto[k])}</dd>
-            <dd className="w-24 text-right font-semibold tabular-nums text-ink" data-recebido>{valorSemMoeda(quadro.recebido[k])}</dd>
-            <span className="w-7" aria-hidden />
+          <div key={k} className="flex items-center justify-end gap-3 sm:gap-6" data-linha-quadro={k}>
+            <dt className="text-ink-muted whitespace-nowrap">{rotulo}</dt>
+            <dd className="w-20 sm:w-24 text-right font-semibold tabular-nums text-ink" data-aberto>{valorSemMoeda(quadro.aberto[k])}</dd>
+            <dd className="w-20 sm:w-24 text-right font-semibold tabular-nums text-ink" data-recebido>{valorSemMoeda(quadro.recebido[k])}</dd>
+            <span className="w-4 sm:w-7" aria-hidden />
           </div>
         ))}
       </dl>

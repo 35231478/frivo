@@ -32,21 +32,18 @@ As partes 1 a 10 da proposta de Contas a receber estão todas publicadas:
 - **Checagens feitas antes do commit:**
   - `tsc` limpo.
   - Os testes do detalhe e das telas do receber que mudaram passaram: 8 arquivos, 120 testes.
-- **Ainda não feito no PR A:**
-  - A suíte inteira não rodou até o fim. O agente foi parado durante a rodada.
-  - A branch ainda não tem a master com o PR 10 (#727).
-  - Faltam os prints.
+- **Fechado em 11/12 (segunda sessão):**
+  - A master (PR 10, #727) entrou. O conflito em `conta-receber-acoes.tsx` ficou com a estrutura do PR A e a mudança
+    do PR 10 (o `ItemMenu` já traz `whitespace-nowrap text-left`; a largura do menu passou a mínima, `min-w-*`). O
+    painel também deixou de repetir essas classes.
+  - Suíte inteira (`npx vitest run --maxWorkers=3`): 968 arquivos passaram e 580 foram pulados (os que pedem banco de
+    teste), 12.955 testes, 16 minutos. `tsc` limpo.
+  - Prints tirados (ver "Prints" no doc principal), com o script `docs/financeiro/detalhe-prints.mjs`, que agora fica
+    no repositório. Banco local: `npx prisma db push` e `scripts/vendas/seed-demo.ts`; servidor com `next dev`.
 
 ## O que falta
 
-1. **Terminar o PR A**:
-   - Trazer a master. Pode haver conflito em `contas-receber-view.tsx` e `conta-receber-acoes.tsx`, porque o PR 10 tirou as classes `whitespace-nowrap text-left` do `ItemMenu`.
-   - Rodar a suíte inteira com `--maxWorkers=2`. Ela passa de 50 minutos; rode em duas partes se bater o limite.
-   - Revisar o código.
-   - Tirar os prints `docs/financeiro/prints/detalhe-receber-{antes-gaveta,depois-conta,depois-acoes,depois-parcela,depois-outras-acoes,depois-recebida,depois-dica}-{1366,390}.png`.
-     - Banco `frivo_prints`, login `marina@polarclima.exemplo` / `demo-prints-polar`. Os scripts de print das partes anteriores estão em `scratchpad/pr8` e `scratchpad/pr9`.
-     - O "antes" sai da master.
-   - Tirar o PR do rascunho.
+1. ~~Terminar o PR A~~: feito em 11/12 (acima).
 2. **PR B: Informar recebimento e Editar como painéis empilhados.**
    - Níveis no endereço (Detalhe → Informar ou Editar). Cancelar, Voltar e Esc voltam um nível só.
    - **Informar recebimento** como o Conta Azul:
@@ -65,7 +62,8 @@ As partes 1 a 10 da proposta de Contas a receber estão todas publicadas:
    - Ações da parcela em aberto: Informar pagamento, Marcar/Desmarcar agendado, Editar.
    - Rodapé: Voltar | Outras ações ▾ | Informar pagamento.
    - A página `/financeiro/contas-pagar/[id]` passa a abrir a lista com o painel aberto.
-   - O pagar não tem histórico de eventos; o Histórico fica sem dados lá.
+   - O pagar já tem histórico de eventos na master (`conta_pagar_eventos`, da Parte 5 da paridade); o Histórico do
+     painel usa ele.
    - Não entra "Vincular a um boleto DDA".
 4. **Varredura ao vivo.** Clicar em tudo do receber e do pagar e completar a tabela de diferenças.
 

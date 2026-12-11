@@ -1,0 +1,130 @@
+// Prints do "Detalhe do lançamento" (docs/financeiro/detalhe-do-lancamento.md), na empresa de demonstração, em 1366
+// e 390. Só contra um servidor local e o banco local da demonstração, nunca a produção.
+//
+//   DATABASE_URL=postgresql://…@localhost/… node docs/financeiro/detalhe-prints.mjs <prefixo> <tela>[,<tela>...]
+//   ex.: node docs/financeiro/detalhe-prints.mjs detalhe-receber-antes gaveta          (servidor na master)
+//        node docs/financeiro/detalhe-prints.mjs detalhe-receber-depois conta,acoes,parcela,outras-acoes,recebida,dica
+//
+// "preparar" (sempre roda antes): cria, uma vez, uma receita parcelada em 3 (a primeira vence neste mês) e uma despesa
+// parcelada em 3, pela API do sistema, para haver parcela na demonstração. Os dados são os fictícios do seed.
+//
+// E2E_BASE_URL (padrão http://localhost:3300), E2E_ADMIN e E2E_SENHA (a gestora da demonstração).
+import { createRequire } from "node:module";
+import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const exigir = createRequire(import.meta.url);
+const { chromium } = exigir(process.env.E2E_PLAYWRIGHT_DIR ? join(process.env.E2E_PLAYWRIGHT_DIR, "playwright") : "playwright");
+const { PrismaClient } = exigir("@prisma/client");
+
+const URL_BASE = process.env.E2E_BASE_URL ?? "http://localhost:3300";
+if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(URL_BASE)) throw new Error("Só contra um servidor local.");
+const banco = (() => { try { return new URL(process.env.DATABASE_URL ?? "").hostname; } catch { return ""; } })();
+if (!["localhost", "127.0.0.1"].includes(banco)) throw new Error("DATABASE_URL precisa ser o banco local da demonstração.");
+const QUEM = { email: process.env.E2E_ADMIN ?? "marina@polarclima.exemplo", senha: process.env.E2E_SENHA ?? "demo-prints-polar" };
+const PASTA = join(dirname(fileURLToPath(import.meta.url)), "prints");
+mkdirSync(PASTA, { recursive: true });
+
+const [prefixo = "detalhe-receber-depois", lista = ""] = process.argv.slice(2);
+const pedidas = new Set(lista.split(",").filter(Boolean));
+const prisma = new PrismaClient();
+
+const DESC_RECEITA = "Instalação de VRF no bloco B (demonstração, 3 parcelas)";
+const DESC_DESPESA = "Compra de compressores (demonstração, 3 parcelas)";
+const ymd = (d) => d.toISOString().slice(0, 10);
+const mais = (meses, dia = 18) => { const h = new Date(); return new Date(Date.UTC(h.getUTCFullYear(), h.getUTCMonth() + meses, dia)); };
+
+async function entrar(page) {
+  await page.goto(`${URL_BASE}/login`, { waitUntil: "networkidle", timeout: 240_000 });
+  await page.waitForTimeout(1500); // o formulário só envia certo depois de hidratado (no next dev, a 1ª compilação demora)
+  await page.fill('input[type="email"]', QUEM.email);
+  await page.fill('input[type="password"]', QUEM.senha);
+  await Promise.all([page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 240_000 }), page.click('button[type="submit"]')]);
+}
+
+/** Uma receita e uma despesa parceladas (uma vez só), pela API, para haver parcela nos prints */
+async function preparar(page) {
+  const usuario = await prisma.usuario.findFirst({ where: { email: QUEM.email }, select: { empresaId: true } });
+  const empresaId = usuario.empresaId;
+  if (!(await prisma.contaReceber.findFirst({ where: { empresaId, descricao: DESC_RECEITA } }))) {
+    const cliente = await prisma.cliente.findFirst({ where: { empresaId }, orderBy: { nome: "asc" } });
+    const categoria = await prisma.categoriaFinanceira.findFirst({ where: { empresaId, tipo: "RECEITA", ativo: true } });
+    const r = await page.request.post(`${URL_BASE}/api/contas-receber`, { data: {
+      clienteId: cliente.id, descricao: DESC_RECEITA, valor: 9000, categoriaId: categoria?.id ?? null, formaPagamento: "BOLETO",
+      dataCompetencia: ymd(mais(0, 1)), parcelas: [0, 1, 2].map((i) => ({ vencimento: ymd(mais(i)), valor: 3000 })),
+    } });
+    if (!r.ok()) throw new Error(`receita parcelada: ${r.status()} ${await r.text()}`);
+  }
+  if (!(await prisma.contaPagar.findFirst({ where: { empresaId, descricao: { startsWith: DESC_DESPESA } } }))) {
+    const fornecedor = await prisma.fornecedor.findFirst({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" } });
+    const r = await page.request.post(`${URL_BASE}/api/contas-pagar`, { data: {
+      fornecedorId: fornecedor?.id ?? null, descricao: DESC_DESPESA, valorTotal: 4500, formaPagamento: "BOLETO",
+      dataVencimento: ymd(mais(0)), parcelas: [0, 1, 2].map((i) => ({ vencimento: ymd(mais(i)), valor: 1500 })),
+    } });
+    if (!r.ok()) console.warn(`despesa parcelada (só para o PR C): ${r.status()} ${(await r.text()).slice(0, 200)}`);
+  }
+  const aberta = await prisma.contaReceber.findFirst({
+    where: { empresaId, status: { in: ["A_RECEBER", "PREVISTO"] }, lancamentoId: null, descricao: { not: DESC_RECEITA } },
+    orderBy: { dataVencimento: "asc" }, select: { id: true, numero: true },
+  });
+  const parcela = await prisma.contaReceber.findFirst({ where: { empresaId, lancamento: { descricao: DESC_RECEITA }, parcelaNumero: 1 }, select: { id: true, numero: true } });
+  const hoje = new Date();
+  const recebida = await prisma.contaReceber.findFirst({
+    where: { empresaId, status: "RECEBIDO", dataVencimento: { gte: new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), 1)) } },
+    orderBy: { dataVencimento: "desc" }, select: { id: true, numero: true },
+  });
+  return { aberta, parcela, recebida };
+}
+
+const LISTA = "/financeiro/contas-receber";
+/** Abre a conta clicando na linha (1366) ou no cartão (390), como a pessoa faz */
+async function abrirConta(page, w, conta) {
+  if (w > 500) await page.locator(`[data-linha-conta="${conta.id}"] td`).nth(3).click();
+  else await page.locator(`button[aria-label="Ver detalhes de ${conta.numero}"]`).click();
+  await page.waitForTimeout(800);
+  // O painel novo marca o carregando; a gaveta antiga só escreve "Carregando…"
+  await page.waitForFunction(() => !document.querySelector("[data-carregando-detalhe]") && ![...document.querySelectorAll('[role="dialog"]')].some((d) => d.textContent?.includes("Carregando")), null, { timeout: 120_000 }).catch(() => {});
+  await page.waitForTimeout(1200);
+}
+
+const TELAS = {
+  gaveta: { larguras: [1366, 390], conta: "aberta" },
+  conta: { larguras: [1366, 390], conta: "aberta" },
+  acoes: { larguras: [1366, 390], conta: "aberta", antes: async (page) => {
+    // Rola até o botão e espera parar: o menu fecha com a rolagem (como a pessoa faz: rola, depois toca)
+    const g = page.locator('[data-acoes-linha="em-aberto"]'); await g.scrollIntoViewIfNeeded(); await page.waitForTimeout(800); await g.click(); await page.waitForTimeout(500); } },
+  parcela: { larguras: [1366, 390], conta: "parcela" },
+  "outras-acoes": { larguras: [1366, 390], conta: "parcela", antes: async (page) => { await page.locator("[data-outras-acoes]").click(); await page.waitForTimeout(500); } },
+  recebida: { larguras: [1366, 390], conta: "recebida" },
+  // A dica é de passar o mouse: só no computador (no celular a lista é de cartões, sem o resumo com dica)
+  dica: { larguras: [1366], antes: async (page) => { await page.locator("[data-resumo-lancamento] [data-abrir-detalhes]").first().hover(); await page.waitForTimeout(900); } },
+};
+
+const browser = await chromium.launch();
+try {
+  let contas = null;
+  for (const [nome, s] of Object.entries(TELAS)) {
+    if (pedidas.size && !pedidas.has(nome)) continue;
+    for (const w of s.larguras) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: w > 500 ? 768 : 844 }, deviceScaleFactor: 2, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
+      const page = await ctx.newPage();
+      await entrar(page);
+      contas ??= await preparar(page);
+      await page.goto(`${URL_BASE}${LISTA}`, { waitUntil: "load", timeout: 240_000 });
+      await page.waitForFunction(() => !document.querySelector(".animate-pulse"), null, { timeout: 60_000 }).catch(() => {});
+      await page.waitForTimeout(2000);
+      // O selo do modo dev (next dev) não entra no print
+      await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
+      if (s.conta) await abrirConta(page, w, contas[s.conta]);
+      if (s.antes) await s.antes(page);
+      const arquivo = join(PASTA, `${prefixo}-${nome}-${w}.png`);
+      await page.screenshot({ path: arquivo, fullPage: false });
+      console.log(arquivo);
+      await ctx.close();
+    }
+  }
+} finally {
+  await browser.close();
+  await prisma.$disconnect();
+}
