@@ -22,7 +22,7 @@ const MapaClientesLeaflet = dynamic(() => import("@/components/clientes/mapa-cli
 export const BOTAO_TOPO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-primary-200 text-primary-700 hover:bg-primary-50 disabled:opacity-60";
 
 /** Os filtros da lista de clientes, na gaveta "Filtros" (como no Field). Os parâmetros são os de sempre (links antigos valem). */
-export const PARAMS_FILTROS_CLIENTES = ["segmento", "inadimplentes", "inativos"] as const;
+export const PARAMS_FILTROS_CLIENTES = ["segmento", "etiqueta", "inadimplentes", "inativos"] as const;
 
 const AVISO = "A lista mostra os clientes ativos. Os arquivados voltam pelo filtro Arquivados.";
 
@@ -31,7 +31,7 @@ const AVISO = "A lista mostra os clientes ativos. Os arquivados voltam pelo filt
  * "Customizados" do Field não tem par no Frivo (não há cadastro de campos customizados): fica escrito em
  * docs/os-field/cliques-cadastros.md.
  */
-export function TopoListaClientes({ podeCriar }: { podeCriar: boolean }) {
+export function TopoListaClientes({ podeCriar, etiquetas = [] }: { podeCriar: boolean; etiquetas?: string[] }) {
   const { navegar } = useListaUrl();
   const router = useRouter();
   const sp = useSearchParams();
@@ -57,6 +57,17 @@ export function TopoListaClientes({ podeCriar }: { podeCriar: boolean }) {
         </select>
       ),
     },
+    // Etiquetas do cliente (Geral › Adicionar etiquetas): as que a empresa usa; sem nenhuma, o filtro não aparece
+    ...(etiquetas.length || sp.get("etiqueta") ? [{
+      id: "etiqueta", label: "Etiqueta", params: ["etiqueta"],
+      render: () => (
+        <select value={sp.get("etiqueta") ?? ""} onChange={(e) => navegar({ etiqueta: e.target.value || null })} aria-label="Etiqueta" data-filtro-etiqueta
+          className="w-full h-9 rounded-lg border border-surface-border bg-white px-2 text-sm">
+          <option value="">Todas as etiquetas</option>
+          {[...new Set([...etiquetas, ...(sp.get("etiqueta") ? [sp.get("etiqueta")!] : [])])].map((e) => <option key={e} value={e}>{e}</option>)}
+        </select>
+      ),
+    } satisfies FiltroDef] : []),
     { id: "inadimplentes", label: "Situação financeira", params: ["inadimplentes"], render: () => opcao("inadimplentes", "1", "Só inadimplentes (parcela vencida em aberto)") },
     { id: "inativos", label: "Arquivados", params: ["inativos"], render: () => opcao("inativos", "1", "Mostrar só os arquivados") },
   ];
