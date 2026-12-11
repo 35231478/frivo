@@ -5,7 +5,71 @@ atualizada na tarde do mesmo dia, quando a construção parou (seção seguinte)
 documentos da fase 1 estão nesta pasta: `README.md`, `diagnostico.md`, `proposta.md`, `perguntas.md`,
 `rascunho/` e `prints/`. Em dúvida, vale a `proposta.md`.
 
-## Situação em 11/12, de madrugada (passagem mais nova; vale esta)
+## Situação em 11/12, de manhã (passagem mais nova; vale esta)
+
+O pedido do Edione desta sessão tem duas metades:
+1. Terminar as pendências 5 e 6 de `cliques.md`.
+2. Fazer a varredura de paridade do **operacional**, nesta ordem: Atividades (op01, op02), Calendário (op03) e Orçamentos
+   (op04 a op06). Cada tela vai com a sua tabela de cliques em `cliques-operacional.md`.
+
+Depois dessas três telas, **avisar o Edione**. Ele manda os prints de Contratos, Linha do tempo, Mapa, Clientes,
+Equipamentos e Equipes. Os prints do Field ficam só como referência: não entram no repositório nem no PR.
+
+Branches desta sessão: `claude/ecstatic-gates-q609kk`, e depois `-p2`, `-p3`… Cada uma sai da master. (Os `-p3`/`-p4`/`-p5`
+antigos eram de `friendly-cannon`.)
+
+| PR | Branch | O que faz | Situação |
+|---|---|---|---|
+| #757 | `claude/ecstatic-gates-q609kk` | Parte 15, **relatório do cliente**: idioma PT/EN/ES (`?idioma=`), "Ver mais" por equipamento e a seção Valores (serviços + produtos = total). Pendência 5 | Aberto. O CI falhou em 2 testes que esperavam o relatório antigo; corrigidos no commit `6544f6b`. A falha da "evaporadora, sem sinal" é instável e passa aqui |
+| #758 | `…-p2` | Parte 16, **o cliente responde pelo portal** (Comentários › Comunicação externa). SQL `prisma/sql/2027-05-29_os_comentario_cliente_portal.sql` (aditivo). Pendência 6 | Aberto. O CI falhou em 3 testes; corrigidos no `b470f21`: a relação nova ganhou nome no "desfazer cadastro", o texto vazio ficou curto e o teste do portal ganhou um router de mentira |
+| #761 | `…-p3` | Parte 17, **Atividades igual ao Field** (`/atividades`): lista, Ver hoje, Exportar, Otimizador de rotas, Colunas, Filtrar, Atualizar e Nova OS. Clicar na linha só marca; o Editar abre a OS por cima | Aberto |
+
+Quando o CI de cada um ficar verde, comentar "PRONTO PARA PUBLICAR". Nunca fazer merge.
+
+**O que falta, na ordem:**
+1. **Calendário (op03).** Hoje o Frivo tem ‹ ›, Hoje, Atualizar, Mês|Semana, "+N mais" (abre o ModalDia), uma legenda de
+   5 cores, as iniciais do técnico, a gaveta de Solicitações e o arrastar para reagendar. Falta:
+   - o mini-calendário;
+   - a lista "Atividades pendentes";
+   - a visão Dia;
+   - a cor por situação com a legenda do Field (Cancelada, Concluída, Em andamento, Em deslocamento, Impedida, Agendada,
+     Pendente, Pausada);
+   - a foto do técnico no cartão.
+
+   Arquivos: `app/(dashboard)/calendario/page.tsx`, `components/calendario/*` e `lib/calendario/cores.ts`.
+2. **Orçamentos (op04 a op06).** Hoje: só "Novo orçamento" no alto, "Mais filtros" em menu, o clique na linha abre a página
+   inteira sem abas, itens só em Serviços e Produtos, e o expirado não trava. A aprovação não gera OS nem cobrança: "Gerar
+   OS" (`lib/orcamentos/gerar-os-server.ts`) e "Faturar" (`lib/faturamento/faturar-server.ts`) são passos manuais. Falta:
+   - no alto: Exportar Excel, Colunas e Atualizar;
+   - os filtros em chips: Situações, Moeda, Cliente, Etiquetas, Contratante e Criado por;
+   - o orçamento aberto por cima da lista, com as abas Geral, Itens, Anexos e Histórico;
+   - no topo do orçamento: Reabrir, Mais ações e Compartilhar;
+   - os itens em Produtos, Serviços e Despesas, com Desconto, Subtotal e Total;
+   - o expirado travado, com aviso no rodapé;
+   - o aprovado virando OS e cobrança sem retrabalho.
+3. Atualizar a lista Pendências de `cliques.md`: a 5 e a 6 estão feitas (#757 e #758). A linha foi deixada de propósito,
+   para os dois PRs não brigarem.
+4. Duas coisas do Field ficaram fora. O Otimizador só sugere a ordem: aplicar a ordem nos horários (reagendar em lote,
+   com aviso ao técnico) fica para o Calendário. As atividades não têm "Em deslocamento" nem "Pausada" como situação
+   própria, porque o enum `StatusAtividade` só tem Agendada, Em andamento, Concluída e Cancelada (a pausa é registro à
+   parte).
+
+**Cuidados desta sessão:**
+- Uma tela nova **dentro** de `/ordens` não serve para uma lista com filtros: todo `/ordens/<algo>` navegado de dentro
+  de /ordens cai na rota interceptada, e a lista fica duplicada. Por isso as Atividades moram em `/atividades`, com o
+  layout e a camada próprios. `@camada/(..)ordens/[id]` reexporta a rota interceptada da lista de OS.
+- O endereço fora do mapa `ROTA_MODULO` (`lib/permissoes.ts`) não passa pelo portão do middleware. A página confere a
+  permissão sozinha, e o item do menu leva `modulo`/`acao`. Assim `lib/permissoes.ts` não muda.
+- `inicioDiaBR(ano, mes, dia)` recebe o **mês começando em 0**.
+- Pasta de camada nova (`@camada`) só aparece depois de reiniciar o `next dev`.
+- Os testes de "despoluição" recusam texto de tela com 110 caracteres ou mais (ele vai para a ⓘ) e recusam "você".
+- O teste "quem pode desfazer cada cadastro" lê o Prisma gerado. Depois de trocar de branch com outro schema, rodar
+  `npx prisma generate`.
+- Para o banco local, o servidor de desenvolvimento e os prints, ver "Como rodar aqui". Os roteiros de print desta
+  sessão estavam no scratchpad e somem com ele: o da lista de Atividades entra, marca a linha, clica em Ver hoje, abre
+  o Editar, sai com Esc, abre o Otimizador e o Filtrar, e chama o Exportar.
+
+## Situação em 11/12, de madrugada (passagem anterior)
 
 Os prints fl-01 a fl-04 do Field (lista de OS, gaveta Filtros, Colunas, OS por cima da lista) chegaram. Os PRs:
 
