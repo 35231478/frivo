@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, CalendarRange, ChevronDown, Download, Pencil, Printer, Repeat, Sigma, Trash2, TrendingDown, TrendingUp, X } from "lucide-react";
+import { BarChart3, CalendarRange, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Pencil, Printer, Repeat, Sigma, Trash2, TrendingDown, TrendingUp, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import {
@@ -12,6 +12,8 @@ import {
 } from "@/lib/financeiro/competencia";
 import { type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
+import { hrefImportarReceitas } from "@/lib/importacao/receitas";
+import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { BarraPeriodo, CardResumo, GradeCards, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, FiltroBusca, inputFiltro } from "@/components/listagem/barra-filtros";
@@ -146,8 +148,21 @@ function CompetenciaTela(p: CompetenciaViewProps) {
           <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
           <MenuAcoes rotulo="Relatórios" largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
             gatilho={<><BarChart3 className="w-4 h-4" /> Relatórios <ChevronDown className="w-4 h-4" /></>}>
-            {() => <ItemMenu id="fluxo-mensal" icone={BarChart3} href={hrefFluxoMensal(Number(p.hoje.slice(0, 4)))}>Fluxo de caixa mensal</ItemMenu>}
+            {/* Os mesmos dois do Relatórios ▾ do Extrato */}
+            {() => (
+              <>
+                <ItemMenu id="fluxo-mensal" icone={BarChart3} href={hrefFluxoMensal(Number(p.hoje.slice(0, 4)))}>Fluxo de caixa mensal</ItemMenu>
+                <ItemMenu id="relatorios-financeiros" icone={FileText} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
+              </>
+            )}
           </MenuAcoes>
+          {/* Importar ▾ entre Relatórios e Exportar, como na Visão de competência do Conta Azul: o mesmo do Extrato */}
+          {p.podeReceber && (
+            <MenuAcoes rotulo="Importar" largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
+              gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-4 h-4" /></>}>
+              {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("competencia")}>Por planilha manualmente</ItemMenu>}
+            </MenuAcoes>
+          )}
           <button type="button" onClick={exportar} className={botao} data-exportar-competencia><Download className="w-4 h-4" /> Exportar</button>
           <button type="button" onClick={imprimir} className={botao} data-imprimir-competencia><Printer className="w-4 h-4" /> Imprimir</button>
         </div>

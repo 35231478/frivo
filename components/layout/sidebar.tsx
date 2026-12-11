@@ -21,6 +21,7 @@ import { Stamp, AlertTriangle,
   CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
   History,
   Target,
+  BarChart3,
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;
@@ -175,6 +176,9 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro/fluxo-caixa", icone: TrendingUp, label: "Fluxo de caixa", modulo: "financeiro", acao: "fluxoCaixa" },
       // Histórico (docs/financeiro/paridade-demais-telas.md, Parte 5): depois do Fluxo de caixa, como no Conta Azul
       { href: "/financeiro/historico", icone: History, label: "Histórico", modulo: "financeiro", acao: "fluxoCaixa" },
+      // Relatórios (docs/financeiro/relatorios.md): a página única dos relatórios, como no Conta Azul. Entra quem entra no
+      // financeiro; a página mostra só os relatórios que a pessoa pode abrir
+      { href: "/financeiro/relatorios", icone: BarChart3, label: "Relatórios", modulo: "financeiro" },
       {
         // Plano de categorias (Contas a receber, PR 2) e Fornecedores: Financeiro › Cadastros, como lá
         tipo: "grupo", label: "Cadastros", icone: Tags, itens: [

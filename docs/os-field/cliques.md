@@ -194,6 +194,21 @@ empresa não mudou e continua à espera da resposta do Edione.
 | Histórico › Ordem de serviço n | Filtra a OS ou uma atividade | Igual | Sim |
 | Por dia / Resumo | — | "Por dia" é o do Field; "Resumo" (Frivo) agrupa | Sim |
 
+## Relatório do cliente (link público)
+
+Parte 15 (11/12). Prints: `prints/parte15-antes-relatorio-*.png` e `parte15-depois-*.png`.
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| PT, EN, ES no alto | Troca os títulos e os rótulos | Igual. Cada sigla é um link para o mesmo relatório (`?idioma=en`); a escolhida fica marcada. Traduz os títulos, os rótulos, a situação, a linha do Resumo, o "Emitido em" e os botões do alto; o texto da equipe (descrição, conclusão, respostas, nomes) sai como foi escrito. Não sai na impressão | Sim (`relatorio-idioma-totais`) |
+| Imprimir / PDF | Baixa o PDF | Abre a impressão **no idioma escolhido** | Sim |
+| Enviar por E-mail e WhatsApp | — | O link enviado leva o idioma escolhido | Sim |
+| Formulários › Ver mais | Abre o resto do formulário | Cada equipamento mostra o cabeçalho e os 3 primeiros itens; "Ver mais" abre o resto (itens, observação do técnico e fotos) e vira "Ver menos". No PDF e na impressão sai tudo aberto. Formulário curto não ganha o botão | Sim |
+| Linha de totais | Serviços + produtos = total, depois dos formulários | Igual: a soma das abas Serviços e Produtos da OS. Sem nenhuma linha de valor, não aparece. Configurações › Impressão da OS ganhou a seção "Valores", ligada e visível ao cliente por padrão (a empresa desliga) | Sim |
+
+Ainda em português nos outros idiomas: o texto do aceite ("Confirmado por … no local") e o bloco "Executado por"
+(componentes comuns a outros documentos).
+
 ## Pendências (entram no plano, nada fica sem ação na tela)
 
 1. ~~**Lançar despesa pelo escritório.**~~ Feito em 11/12 (parte 10): "Adicionar despesa" na aba Despesas, com a
@@ -209,6 +224,6 @@ empresa não mudou e continua à espera da resposta do Edione.
    serviço › **Marcadores** e **Classificações da atividade**, na gaveta lateral dos cadastros. Dá para criar, editar
    (nome e, no marcador, a cor), inativar e reativar. A lixeira exclui só o que não está em uso; em uso, avisa quantas OS
    ou atividades usam e manda inativar. Nome repetido é recusado, e um nome igual a um inativo reativa o inativo.
-5. **Relatório do cliente:** a troca de idioma (PT, EN, ES), o "Ver mais" dos formulários e a linha de totais (o
-   relatório do cliente do Frivo não mostra valores).
+5. ~~**Relatório do cliente:** idioma, "Ver mais" e totais.~~ Feito em 11/12 (parte 15). Ver "Relatório do cliente",
+   abaixo.
 6. **Responder pelo portal.** O cliente lê os comentários externos no portal; responder por lá vem depois.

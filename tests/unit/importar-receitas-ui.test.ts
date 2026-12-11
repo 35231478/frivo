@@ -108,10 +108,12 @@ describe("lista: Importar ▾", () => {
 
 /* ═════════════ A tela de importação ═════════════ */
 const logar = (permissoes: Permissoes) => { sessao.atual = { user: { id: "u1", empresaId: "e1", role: "OPERADOR", permissoes } }; };
-async function pagina(permissoes: Permissoes = permissoesTotais()) {
+/** `de`: a tela que abriu a importação (o Importar ▾ do Extrato e da Competência) */
+const params = (de?: string) => ({ searchParams: Promise.resolve(de ? { de } : {}) });
+async function pagina(permissoes: Permissoes = permissoesTotais(), de?: string) {
   logar(permissoes);
   const { default: Pagina } = await import("@/app/(dashboard)/financeiro/contas-receber/importar/page");
-  await montar(await Pagina(), permissoes);
+  await montar(await Pagina(params(de)), permissoes);
 }
 function rede(respostas: { status: number; json: unknown }[]) {
   const enviados: { url: string; body: FormData }[] = [];
@@ -144,7 +146,7 @@ describe("tela: Importar receitas", () => {
   it("sem a permissão de lançar conta a receber, a página manda para /sem-permissao", async () => {
     logar(SO_VER);
     const { default: Pagina } = await import("@/app/(dashboard)/financeiro/contas-receber/importar/page");
-    await expect(Pagina()).rejects.toThrow("REDIRECT /sem-permissao");
+    await expect(Pagina(params())).rejects.toThrow("REDIRECT /sem-permissao");
   });
 
   it("modelo, prévia (nada grava antes de confirmar) e resultado, com o caminho de volta para a lista", async () => {
@@ -180,5 +182,23 @@ describe("tela: Importar receitas", () => {
     expect(txt($("[data-observacoes]"))).toMatch(/entrou recebida/);
     expect($("[data-acao='baixar-erros']")).not.toBeNull();
     expect($("[data-resultado] [data-acao='ver-contas-receber']")!.getAttribute("href")).toBe("/financeiro/contas-receber");
+  });
+
+  it("aberta pelo Importar ▾ do Extrato ou da Competência: o voltar e o botão do fim levam de volta para lá", async () => {
+    for (const [de, href, rotulo] of [["extrato", "/financeiro/extrato", "Ver extrato"], ["competencia", "/financeiro/competencia", "Ver competência"]]) {
+      rede([{ status: 200, json: PREVIA }, { status: 200, json: { ok: true, criados: 1, atualizados: 0, comErro: 0, erros: [], observacoes: [], avisos: [] } }]);
+      await pagina(permissoesTotais(), de);
+      expect($("[data-voltar]")!.getAttribute("href")).toBe(href);
+      await escolherArquivo();
+      await clicar($("[data-acao='confirmar-importacao']"));
+      const botao = $(`[data-resultado] [data-acao='ver-${de}']`);
+      expect(botao!.getAttribute("href")).toBe(href);
+      expect(txt(botao)).toBe(rotulo);
+    }
+  });
+
+  it("origem desconhecida volta para o Contas a receber", async () => {
+    await pagina(permissoesTotais(), "qualquer-coisa");
+    expect($("[data-voltar]")!.getAttribute("href")).toBe("/financeiro/contas-receber");
   });
 });
