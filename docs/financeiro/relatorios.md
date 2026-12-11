@@ -46,6 +46,7 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
 | Vendas | Faturamento de contratos | Cada contrato com faturamento no mês: medição, nota, boleto e falhas | `/financeiro/faturamento-contratos` | Financeiro › Medições |
 | Estoque | Posição de estoque | O saldo de cada produto, com o custo médio e o mínimo | `/estoque` | Estoque › Visualizar (módulo Estoque ligado) |
 | Serviços | Manutenções de contratos | Cada contrato com manutenção no mês: a OS, o técnico, o progresso, o pendente e o atrasado | `/contratos/relatorio?voltar=relatorios` | Contratos › Visualizar (módulo Contratos ligado) |
+| Serviços | Cumprimento de prazos | O prometido e o cumprido: o atendimento e a conclusão de cada OS no prazo | `/ordens/cumprimento?voltar=relatorios` | Relatórios › Visualizar e entrar em OS (módulo Relatórios ligado) |
 
 O CA junta receber e pagar num relatório só ("Relação de contas a receber/pagar"). O Frivo tem um PDF para cada
 lista, e por isso são dois itens.
@@ -85,6 +86,7 @@ lista, e por isso são dois itens.
 | Faturamento de contratos | Abre o faturamento do mês de hoje | ✅ |
 | Posição de estoque | Abre Estoque (saldos) | ✅ |
 | Manutenções de contratos | Abre o relatório de manutenções do mês de hoje; a seta ‹ volta para a página Relatórios, e trocar o mês guarda isso (aberto pelo Contratos, a seta volta para os contratos, como antes) | ✅ |
+| Cumprimento de prazos | Abre o cumprimento do mês de hoje; a seta volta para a página Relatórios, e os filtros e o "Limpar filtros" guardam isso (aberto pelas OS, a seta volta para as OS, como antes) | ✅ |
 | Estrela ☆ | Marca o favorito; aparece na aba Favoritos e continua marcado depois de recarregar a página | ✅ |
 | Estrela ★ (em Padrão ou em Favoritos) | Tira dos favoritos | ✅ |
 | Extrato › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
@@ -120,8 +122,11 @@ Nada disto aparece na página. Para cada um, o que seria preciso:
 | Estoque: giro, curva ABC, histórico de movimentações | O Frivo tem a posição e o extrato de cada produto, sem visão de todos | Relatórios novos sobre o razão do estoque |
 
 **O que o Frivo tem e o CA não** (decisão 2, 12/12): entram num grupo "Serviços", depois dos grupos do CA, com a
-permissão de cada tela. Contratos › Relatório de manutenções (`/contratos/relatorio`) já entrou como "Manutenções de
-contratos"; OS › Cumprimento de prazos (`/ordens/cumprimento`, módulo Relatórios) vem no PR seguinte.
+permissão de cada tela. Os dois já entraram: Contratos › Relatório de manutenções (`/contratos/relatorio`), como
+"Manutenções de contratos", e OS › Cumprimento de prazos (`/ordens/cumprimento`, módulo Relatórios). Como o
+Cumprimento fica em /ordens, ele só aparece para quem também entra nas OS (`entrar` no catálogo, a porta do
+middleware). O `voltar=relatorios` é navegação, não filtro: nenhuma lista o guarda nos filtros lembrados, e o
+"Limpar filtros" o mantém.
 
 ## Análise de inadimplentes (decisão 2)
 

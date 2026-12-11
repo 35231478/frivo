@@ -31,6 +31,15 @@ describe("O catálogo", () => {
     expect(ler("app/(dashboard)/financeiro/relatorios/page.tsx")).toMatch(/mapaDeModulos\(u\.empresaId, \[[^\]]*"contratos"/);
   });
 
+  it("Cumprimento de prazos abre a tela das OS vindo da página (a seta volta para ela), com Relatórios › Visualizar e a porta das OS", () => {
+    const r = cat.find((g) => g.id === "servicos")!.relatorios.find((x) => x.id === "cumprimento-prazos")!;
+    expect(r).toMatchObject({ nome: "Cumprimento de prazos", href: "/ordens/cumprimento?voltar=relatorios", modo: "pagina" });
+    expect(r.exige).toEqual({ modulo: "relatorios", permissao: ["relatorios", "visualizar"], entrar: "ordens" });
+    const pagina = ler("app/(dashboard)/ordens/cumprimento/page.tsx");
+    expect(pagina).toMatch(/backHref=\{sp\.voltar === "relatorios" \? URL_RELATORIOS : "\/ordens"\}/);
+    expect(ler("app/(dashboard)/financeiro/relatorios/page.tsx")).toMatch(/mapaDeModulos\(u\.empresaId, \[[^\]]*"relatorios"/);
+  });
+
   it("a Análise de inadimplentes abre a página dela, primeira da Análise financeira, com a permissão do receber", () => {
     const g = cat.find((x) => x.id === "analise-financeira")!;
     expect(g.relatorios[0]).toMatchObject({ id: "inadimplentes", nome: "Análise de inadimplentes", href: "/financeiro/relatorios/inadimplentes", modo: "pagina" });
@@ -60,7 +69,7 @@ describe("O catálogo", () => {
 
 describe("Quem vê o quê", () => {
   it("o administrador vê todos", () => {
-    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(12);
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(13);
   });
 
   it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
@@ -71,14 +80,23 @@ describe("Quem vê o quê", () => {
     expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
     expect(so({ estoque: { visualizar: true } })).toEqual(["posicao-estoque"]);
     expect(so({ contratos: { visualizar: true } })).toEqual(["manutencoes"]);
+    // O Cumprimento de prazos fica em /ordens: precisa também entrar nas OS (a porta do middleware)
+    expect(so({ relatorios: { visualizar: true }, ordens: { visualizar: true } })).toEqual(["cumprimento-prazos"]);
+    expect(so({ relatorios: { visualizar: true } })).toEqual([]);
+    expect(so({ ordens: { visualizar: true } })).toEqual([]);
     expect(relatoriosVisiveis(2026, { permissoes: { financeiro: { contasReceber: true } }, role: "USUARIO" }, ligado).map((g) => g.id)).toEqual(["analise-financeira"]);
   });
 
   it("módulo desligado na empresa tira o relatório dele", () => {
     const semEstoque = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "estoque");
     expect(semEstoque.map((g) => g.id)).not.toContain("estoque");
+    const semRelatorios = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "relatorios");
+    expect(ids(semRelatorios)).not.toContain("cumprimento-prazos");
     const semContratos = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "contratos");
-    expect(semContratos.map((g) => g.id)).not.toContain("servicos");
+    expect(ids(semContratos)).not.toContain("manutencoes");
+    // Sem os dois módulos, o grupo Serviços some
+    const semServicos = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "contratos" && m !== "relatorios");
+    expect(semServicos.map((g) => g.id)).not.toContain("servicos");
   });
 
   it("os favoritos na ordem marcada, sem o que a pessoa não vê mais", () => {

@@ -1,4 +1,4 @@
-import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
+import { pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefDre } from "@/lib/financeiro/dre";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
@@ -80,8 +80,11 @@ export interface GrupoRelatorios {
   relatorios: Relatorio[];
 }
 
-/** O que a pessoa precisa para abrir o relatório: o módulo ligado na empresa e a permissão da tela de destino */
-interface Exige { modulo: string; permissao: [string, Acao] }
+/**
+ * O que a pessoa precisa para abrir o relatório: o módulo ligado, a permissão da tela e, quando a tela fica num endereço
+ * de outro módulo, a porta dele no middleware (`entrar`: `podeEntrarNoModulo`, como o Cumprimento de prazos em /ordens)
+ */
+interface Exige { modulo: string; permissao: [string, Acao]; entrar?: string }
 interface Definicao extends Relatorio { exige: Exige }
 
 const FLUXO: Exige = { modulo: "financeiro", permissao: ["financeiro", "fluxoCaixa"] };
@@ -146,10 +149,19 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
         { id: "manutencoes", nome: "Manutenções de contratos", href: hrefManutencoes({ deRelatorios: true }), modo: "pagina",
           exige: { modulo: "contratos", permissao: ["contratos", "visualizar"] },
           descricao: "Cada contrato com manutenção no mês: a OS, o técnico, o progresso e o que está pendente ou atrasado." },
+        { id: "cumprimento-prazos", nome: "Cumprimento de prazos", href: URL_CUMPRIMENTO_DOS_RELATORIOS, modo: "pagina",
+          exige: { modulo: "relatorios", permissao: ["relatorios", "visualizar"], entrar: "ordens" },
+          descricao: "O que foi prometido ao cliente e o que foi cumprido: o atendimento e a conclusão de cada OS no prazo." },
       ],
     },
   ];
 }
+
+/**
+ * Ordens › Cumprimento de prazos aberto pela página Relatórios: a seta da tela volta para ela. O parâmetro é `voltar`
+ * (navegação, não filtro: o "Limpar filtros" das listas o mantém); não `de`, que nessa tela é o começo do período.
+ */
+export const URL_CUMPRIMENTO_DOS_RELATORIOS = "/ordens/cumprimento?voltar=relatorios";
 
 /**
  * Os grupos que a pessoa vê: só o relatório cujo módulo está ligado e cuja tela ela pode abrir; grupo vazio sai.
@@ -164,7 +176,8 @@ export function relatoriosVisiveis(
     .map((g) => ({
       id: g.id, nome: g.nome,
       relatorios: g.relatorios
-        .filter((r) => moduloLigado(r.exige.modulo) && pode(u.permissoes, r.exige.permissao[0], r.exige.permissao[1], u.role))
+        .filter((r) => moduloLigado(r.exige.modulo) && pode(u.permissoes, r.exige.permissao[0], r.exige.permissao[1], u.role)
+          && (!r.exige.entrar || podeEntrarNoModulo(u.permissoes, r.exige.entrar, u.role)))
         .map(({ exige: _exige, ...r }) => r),
     }))
     .filter((g) => g.relatorios.length > 0);
