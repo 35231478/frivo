@@ -16,6 +16,7 @@
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
 import { partesBR } from "@/lib/fuso";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
@@ -174,7 +175,7 @@ export function contasDaRecorrencia(recorrenciaId: string, db: Db = prisma) {
   return db.contaPagar.findMany({
     where: { recorrenciaId },
     orderBy: [{ recorrenciaNumero: "asc" }, { refAno: "asc" }, { refMes: "asc" }],
-    select: { id: true, refAno: true, refMes: true, recorrenciaNumero: true, status: true, valorPago: true, valorTotal: true, dataVencimento: true },
+    select: { id: true, refAno: true, refMes: true, recorrenciaNumero: true, status: true, valorPago: true, valorTotal: true, dataVencimento: true, vencimentoOriginal: true },
   });
 }
 
@@ -562,7 +563,7 @@ export async function editarOcorrenciaComEscopo(
       where: { id: c.id },
       data: {
         ...(mudanca.valorTotal !== undefined && { valorTotal: valor, saldoRestante: valor }),
-        ...(venc !== undefined && { dataVencimento: venc }),
+        ...(venc !== undefined && { dataVencimento: venc, ...vencimentoOriginalAoTrocar(atual, venc) }),
       },
     });
     if (mudanca.valorTotal !== undefined) await acompanharValorNoRateioPagar(prisma, { empresaId, contaId: c.id, novoTotal: valor });

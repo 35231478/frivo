@@ -4,7 +4,7 @@
  *  - na página da Nova receita/despesa e do Editar, o Esc é o Voltar (router.back), como no Conta Azul;
  *  - com uma janela, um menu ou uma lista aberta, o Esc é deles e não sai da tela;
  *  - o aviso de sair da página (ProtegerSaida) com o texto do lançamento pergunta "Descartar edições?" com
- *    "Descartar" e "Continuar editando"; sem `texto`, continua o "Sair sem salvar?" das outras telas.
+ *    "Descartar edições" e "Voltar à edição" (as palavras do CA); sem `texto`, continua o "Sair sem salvar?" das outras telas.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -88,13 +88,14 @@ describe("a pergunta do Conta Azul ao sair com alteração", () => {
     await esperar();
   }
 
-  it("no lançamento: 'Descartar edições?', com Descartar e Continuar editando; continuar fica na tela", async () => {
+  it("no lançamento: 'Descartar edições?', com as palavras do CA (Descartar edições / Voltar à edição); voltar fica na tela", async () => {
     await montarProtegido(TEXTO_DESCARTAR_EDICOES);
     const pergunta = $("[data-confirmacao]");
     expect(txt(pergunta)).toContain("Descartar edições?");
     const botoes = [...pergunta!.querySelectorAll("button")].map(txt);
-    expect(botoes).toEqual(expect.arrayContaining(["Descartar", "Continuar editando"]));
-    await act(async () => { [...pergunta!.querySelectorAll("button")].find((b) => txt(b) === "Continuar editando")!.click(); });
+    expect(botoes).toEqual(expect.arrayContaining(["Descartar edições", "Voltar à edição"]));
+    expect(txt(pergunta)).toContain("Você perderá todas as edições feitas.");
+    await act(async () => { [...pergunta!.querySelectorAll("button")].find((b) => txt(b) === "Voltar à edição")!.click(); });
     await esperar();
     expect($("[data-confirmacao]")).toBeNull();
     expect($("[data-campo]")).not.toBeNull();

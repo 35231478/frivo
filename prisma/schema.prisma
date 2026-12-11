@@ -4427,6 +4427,8 @@ model Orcamento {
 
   totalServicos Decimal      @default(0) @map("total_servicos") @db.Decimal(12, 2)
   totalProdutos Decimal      @default(0) @map("total_produtos") @db.Decimal(12, 2)
+  /// Parte 18c: a soma das despesas (deslocamento, estadia...), sem desconto nem ISS; já dentro do totalGeral
+  totalDespesas Decimal      @default(0) @map("total_despesas") @db.Decimal(12, 2)
   /// Desconto total em R$ (soma dos descontos dos grupos) — mantido para quem lê o valor antigo
   desconto      Decimal      @default(0) @db.Decimal(12, 2)
   tipoDesconto  TipoDesconto @default(VALOR) @map("tipo_desconto")
@@ -4507,6 +4509,7 @@ model Orcamento {
   eventos            OrcamentoEvento[]
   servicos           OrcamentoServico[]
   produtos           OrcamentoProduto[]
+  despesas           OrcamentoDespesa[]
   /// E3.3: snapshot dos materiais/peças de cada linha de serviço (cópia do cadastro na hora de orçar)
   materiais          OrcamentoMaterial[]
   ordensServico      OrcamentoOs[]
@@ -4671,6 +4674,26 @@ enum OrigemMaterialOrcamento {
 /// orçamentos já feitos). O comportamento efetivo congelado decide: INCLUSO ajusta o valor do serviço pela diferença
 /// do padrão ((qtd − qtd padrão) × venda) e fica oculto do cliente; VENDA_A_PARTE vira uma linha de produto
 /// (OrcamentoProduto.materialId) cobrada à parte. Custo = último custo de compra (só interno). Sem baixa (E4).
+/// Parte 18c: despesa do orçamento (deslocamento, estadia, alimentação, pedágio...), a 3ª tabela da aba Itens,
+/// como no Field. Entra no total geral sem desconto e sem ISS; no documento e no link sai em "Despesas" e na fatura
+/// como linha "Despesa — ...".
+model OrcamentoDespesa {
+  id            String   @id @default(cuid())
+  orcamentoId   String   @map("orcamento_id")
+  descricao     String
+  quantidade    Decimal  @default(1) @db.Decimal(10, 2)
+  valorUnitario Decimal  @map("valor_unitario") @db.Decimal(12, 2)
+  valorTotal    Decimal  @map("valor_total") @db.Decimal(12, 2)
+  observacao    String?
+  ordem         Int      @default(0)
+  criadoEm      DateTime @default(now()) @map("criado_em")
+
+  orcamento Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  @@index([orcamentoId])
+  @@map("orcamento_despesas")
+}
+
 model OrcamentoMaterial {
   id                 String                   @id @default(cuid())
   orcamentoId        String                   @map("orcamento_id")
@@ -4913,6 +4936,9 @@ model ContaReceber {
   /// Previsão de recebimento (PR 6): a data em que o cliente disse que paga. Só guardada e mostrada: não mexe no
   /// vencimento, no status nem nos juros do boleto
   previsaoRecebimento DateTime? @map("previsao_recebimento") @db.Date
+  /// Vencimento original (decisão do dono, 12/12; igual ao Conta Azul): o vencimento de antes da PRIMEIRA troca de
+  /// vencimento (Editar, lápis, lote, boleto). Vazio = nunca mudou (o original é o próprio vencimento). Filtro do Extrato
+  vencimentoOriginal DateTime? @map("vencimento_original") @db.Date
   canceladaEm        DateTime? @map("cancelada_em")
   motivoCancelamento String?   @map("motivo_cancelamento")
   /// Exclusão LÓGICA (só conta manual sem nota fiscal): some das listas, o registro e o histórico ficam
@@ -5833,6 +5859,9 @@ model ContaPagar {
   /// Previsão de pagamento (P6): a data em que a empresa pretende pagar. Só guardada e mostrada (coluna Pagamento,
   /// filtro, Editar); não mexe no vencimento, no status nem nos cards. Vazia = a tela mostra o vencimento
   previsaoPagamento  DateTime?        @map("previsao_pagamento") @db.Date
+  /// Vencimento original (decisão do dono, 12/12; igual ao Conta Azul): o vencimento de antes da PRIMEIRA troca de
+  /// vencimento (Editar, lápis, lote). Vazio = nunca mudou (o original é o próprio vencimento). Filtro do Extrato
+  vencimentoOriginal DateTime?        @map("vencimento_original") @db.Date
   /// Agendado (P7, pergunta 5): o pagamento já foi agendado no banco, mas ainda não saiu. Quando e quem marcou; a
   /// situação mostra "Agendado" até a conta ser paga. Não mexe em saldo, status nem nos cards
   agendadoEm         DateTime?        @map("agendado_em")

@@ -65,7 +65,7 @@ describe("calcularOrcamento: subtotal → desconto → ISS → total", () => {
     const t = calcularOrcamento({ ...base, descontoServicos: 10, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 20, tipoDescontoProdutos: "VALOR", issAliquota: 5 });
     expect(t).toEqual({
       subtotalServicos: 1000, descontoServicos: 100, servicosLiquidos: 900, issAliquota: 5, valorIss: 45, totalServicos: 945,
-      subtotalProdutos: 200, descontoProdutos: 20, totalProdutos: 180, descontoTotal: 120, totalGeral: 1125,
+      subtotalProdutos: 200, descontoProdutos: 20, totalProdutos: 180, descontoTotal: 120, totalDespesas: 0, totalGeral: 1125,
     });
   });
 
