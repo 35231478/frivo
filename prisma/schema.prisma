@@ -1509,6 +1509,11 @@ model Tecnico {
   /// vazias; vai para o contrato como escrita e nunca entra em conta de hora.
   jornadaEscala     String?           @map("jornada_escala")
   statusColaborador StatusColaborador @default(ATIVO) @map("status_colaborador")
+  /// Cadastros iguais ao Field (Equipes › Colaboradores): Demitir. A data e o motivo da demissão; o demitido fica
+  /// inativo (as mesmas travas do Inativar), sai da lista padrão e volta pelo filtro Demitidos. Reativar = readmitir
+  /// (limpa os dois). SQL aditivo prisma/sql/2027-05-31_colaborador_demissao.sql
+  dataDemissao      DateTime?         @map("data_demissao")
+  motivoDemissao    String?           @map("motivo_demissao")
 
   latitude          Float?
   longitude         Float?

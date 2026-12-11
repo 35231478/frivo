@@ -152,7 +152,8 @@ describe("o que a ficha lê e manda ao navegador", () => {
   });
 
   it("inativo: selo no cabeçalho, sem a faixa de explicação (colaborador e equipe)", () => {
-    const colab = fonte("app/(dashboard)/colaboradores/[id]/editar/page.tsx");
+    // (cadastros iguais ao Field) o topo do colaborador saiu para CabecalhoColaborador, com o mesmo selo
+    const colab = fonte("app/(dashboard)/colaboradores/[id]/editar/page.tsx") + fonte("components/colaborador/cabecalho-colaborador.tsx");
     expect(colab).toContain('<StatusPill tom="previsto">Inativo</StatusPill>');
     expect(colab).not.toContain("não aparece nas listas nem nos seletores de técnico");
     const equipe = fonte("app/(dashboard)/equipes/[id]/editar/page.tsx");

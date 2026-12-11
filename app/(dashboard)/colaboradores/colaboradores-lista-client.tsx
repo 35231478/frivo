@@ -15,6 +15,7 @@ import { cn, formatarData, formatarTelefone } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
+import { textoDemitido } from "@/lib/colaborador/demissao";
 import { CadastroRapidoModal, type CampoRapido } from "@/components/ui/select-cadastro-rapido";
 import { TECNICO } from "@/components/cadastro-rapido/definicoes";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
@@ -30,7 +31,7 @@ import { MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, gravarFuncao } from "@/lib/co
 
 export type ColaboradorLinha = {
   id: string; nome: string; funcao: string; funcaoLabel: string; cargo: string | null;
-  telefone: string; email: string | null; ativo: boolean; status: string; especialidades: string[];
+  telefone: string; email: string | null; ativo: boolean; status: string; demitidoEm?: string | null; especialidades: string[];
   foto: string | null; equipes: { id: string; nome: string; cor: string }[]; lider: boolean; semEquipe: boolean;
   atividades: number; documento: { nome: string; data: string; vencido: boolean } | null;
   /** Aviso obrigatório pela empresa e o celular não recebe: há quantos dias (null = recebe, ou nada é obrigatório) */
@@ -42,7 +43,7 @@ interface Props {
   total: number;
   filtros: FiltrosColaboradores;
   opcoes: { funcoes: Opcao[]; cargos: Opcao[]; equipes: Opcao[] };
-  resumo: { ativos: number; inativos: number; tecnicos: number; semEquipe: number; ausentes: number; docVencido: number; docVencendo: number; semNotificacoes?: number };
+  resumo: { ativos: number; inativos: number; demitidos?: number; tecnicos: number; semEquipe: number; ausentes: number; docVencido: number; docVencendo: number; semNotificacoes?: number };
 }
 
 const STATUS: Record<string, { txt: string; cls: string; dot: string }> = {
@@ -50,16 +51,23 @@ const STATUS: Record<string, { txt: string; cls: string; dot: string }> = {
   FERIAS: { txt: "Férias", cls: "text-acento-hover bg-acento-claro", dot: "bg-acento" },
   AFASTADO: { txt: "Afastado", cls: "text-atencao-texto bg-atencao-claro", dot: "bg-atencao" },
   INATIVO: { txt: "Inativo", cls: "text-ink-muted bg-surface-linha", dot: "bg-ink-subtle" },
+  // Demitir (como no Field): inativo com a data da demissão
+  DEMITIDO: { txt: "Demitido", cls: "text-atrasado bg-atrasado-claro", dot: "bg-atrasado" },
 };
 
-function StatusColaboradorSelo({ status, className }: { status: string; className?: string }) {
+function StatusColaboradorSelo({ status, demitidoEm, className }: { status: string; demitidoEm?: string | null; className?: string }) {
   const s = STATUS[status] ?? STATUS.ATIVO;
   return (
-    <span data-status-colaborador={status} className={cn("inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap", s.cls, className)}>
+    <span data-status-colaborador={status} title={demitidoEm ? textoDemitido(demitidoEm) : undefined} className={cn("inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap", s.cls, className)}>
       <span className={cn("w-1.5 h-1.5 rounded-full", s.dot)} />{s.txt}
     </span>
   );
 }
+
+/** Reativar um demitido é readmitir (a data e o motivo da demissão saem) */
+const readmitir = (c: ColaboradorLinha) => c.status === "DEMITIDO"
+  ? { rotuloReativar: "Readmitir", textoReativar: "Reativar um demitido é readmitir: a data e o motivo da demissão saem, e ele volta às listas e aos seletores.", avisoConcluido: "Colaborador readmitido." }
+  : {};
 
 /** "Técnico de campo · Eletricista" — função e cargo (o que houver). */
 const funcaoCargo = (c: ColaboradorLinha) => [c.cargo, c.funcaoLabel].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" · ");
@@ -137,6 +145,8 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
           icone={CheckCircle2} cor="text-ok-texto" rotulo="Ativos" valor={resumo.ativos} />
         <ChipResumo id="inativos" ativo={f.status === "inativo"} onClick={() => navegar({ status: f.status === "inativo" ? null : "inativo", aviso: null })}
           icone={Ban} cor="text-ink-muted" rotulo="Inativos" valor={resumo.inativos} />
+        <ChipResumo id="demitidos" ativo={f.status === "demitido"} onClick={() => navegar({ status: f.status === "demitido" ? null : "demitido", aviso: null })}
+          icone={UserX} cor="text-atrasado" rotulo="Demitidos" valor={resumo.demitidos ?? 0} />
         <ChipResumo id="tecnicos" ativo={f.aviso === "tecnicos"} onClick={() => alternarAviso("tecnicos")}
           icone={Wrench} cor="text-primary-600" rotulo="Técnicos" valor={resumo.tecnicos} />
         <ChipResumo id="sem_equipe" ativo={f.aviso === "sem_equipe"} onClick={() => alternarAviso("sem_equipe")}
@@ -164,7 +174,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
           </button>
           <div className={cn("flex-wrap items-center gap-2", filtrosMobile ? "flex" : "hidden lg:flex")}>
             <SelectFiltro rotulo="Status" valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null })}
-              vazio="Status: ativos" opcoes={[{ value: "inativo", label: "Status: inativos" }, { value: "todos", label: "Status: todos" }]} />
+              vazio="Status: ativos" opcoes={[{ value: "inativo", label: "Status: inativos" }, { value: "demitido", label: "Status: demitidos" }, { value: "todos", label: "Status: todos" }]} />
             <MultiSelect titulo="Função" opcoes={opcoes.funcoes} selecionados={f.funcoes} onChange={(v) => navegar({ funcoes: v.join(",") || null })} />
             {opcoes.cargos.length > 0 && <SelectFiltro rotulo="Cargo" valor={f.cargo} onChange={(v) => navegar({ cargo: v || null })} vazio="Cargo: todos" opcoes={opcoes.cargos} />}
             {opcoes.equipes.length > 0 && <SelectFiltro rotulo="Equipe" valor={f.equipe} onChange={(v) => navegar({ equipe: v || null })} vazio="Equipe: todas" opcoes={opcoes.equipes} />}
@@ -332,14 +342,14 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar }: {
             avisos: c.documento || c.semNotificacaoDias != null
               ? <span className="inline-flex flex-wrap gap-1 max-w-full"><DocSelo c={c} /><SemNotificacaoSelo c={c} compacto /></span>
               : <span className="text-xs text-ink-subtle">—</span>,
-            status: <StatusColaboradorSelo status={c.status} />,
+            status: <StatusColaboradorSelo status={c.status} demitidoEm={c.demitidoEm} />,
             acoes: (
               <span className="inline-flex items-center justify-end gap-0.5" data-acoes-colaborador={c.id}>
                 {podeGerenciar && (
                   <Link href={`/colaboradores/${c.id}/editar`} title="Editar" aria-label={`Editar ${c.nome}`} data-editar-colaborador
                     className="p-1.5 rounded text-ink-muted hover:text-primary-600 hover:bg-primary-50"><Pencil className="w-4 h-4" aria-hidden /></Link>
                 )}
-                <InativarRegistro url={`/api/tecnicos/${c.id}`} modulo="equipes" acaoReativar="gerenciar" ativo={c.ativo} nome={c.nome} entidade="colaborador" />
+                <InativarRegistro url={`/api/tecnicos/${c.id}`} modulo="equipes" acaoReativar="gerenciar" ativo={c.ativo} nome={c.nome} entidade="colaborador" {...readmitir(c)} />
               </span>
             ),
           },
@@ -362,7 +372,7 @@ function LinhaMobile({ c, podeGerenciar }: { c: ColaboradorLinha; podeGerenciar:
         </div>
         <p className="text-xs text-ink-muted truncate">{funcaoCargo(c)}</p>
         <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
-          {c.status !== "ATIVO" && <StatusColaboradorSelo status={c.status} />}
+          {c.status !== "ATIVO" && <StatusColaboradorSelo status={c.status} demitidoEm={c.demitidoEm} />}
           <Equipes c={c} max={1} />
           <DocSelo c={c} /><SemNotificacaoSelo c={c} />
         </div>
@@ -391,7 +401,7 @@ function Cards({ massa, itens, podeGerenciar }: { massa: boolean; itens: Colabor
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
                 <h3 data-nome className="font-semibold text-ink leading-tight truncate group-hover:text-primary-600">{c.nome}</h3>
-                <StatusColaboradorSelo status={c.status} className="shrink-0" />
+                <StatusColaboradorSelo status={c.status} demitidoEm={c.demitidoEm} className="shrink-0" />
               </div>
               <p data-cargo className="text-sm text-ink-muted truncate">{c.cargo ?? c.funcaoLabel}</p>
               {c.cargo && <p className="text-xs text-ink-subtle truncate">{c.funcaoLabel}</p>}
@@ -405,7 +415,7 @@ function Cards({ massa, itens, podeGerenciar }: { massa: boolean; itens: Colabor
         </Caixa>
         {/* Fora do link (o modal não navega ao fechar): o mesmo Inativar/Reativar da lista */}
         <span className="absolute bottom-2 right-2" data-acoes-cartao={c.id}>
-          <InativarRegistro url={`/api/tecnicos/${c.id}`} modulo="equipes" acaoReativar="gerenciar" ativo={c.ativo} nome={c.nome} entidade="colaborador" />
+          <InativarRegistro url={`/api/tecnicos/${c.id}`} modulo="equipes" acaoReativar="gerenciar" ativo={c.ativo} nome={c.nome} entidade="colaborador" {...readmitir(c)} />
         </span>
         </div>
       ))}
