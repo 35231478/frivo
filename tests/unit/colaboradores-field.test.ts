@@ -56,7 +56,7 @@ describe("Colaboradores como no Field: Demitir", () => {
 describe("Colaboradores como no Field: a ficha por cima da lista", () => {
   const raiz = "app/(dashboard)/colaboradores";
   it("as rotas da camada: a ficha sobre a lista pela lista e por link direto", () => {
-    for (const f of ["layout.tsx", "@camada/default.tsx", "@camada/page.tsx", "@camada/[...resto]/page.tsx", "@camada/(.)[id]/editar/page.tsx", "@camada/[id]/editar/page.tsx"]) {
+    for (const f of ["layout.tsx", "@camada/default.tsx", "@camada/page.tsx", "@camada/novo/page.tsx", "@camada/(.)[id]/editar/page.tsx", "@camada/[id]/editar/page.tsx"]) {
       expect(existsSync(`${raiz}/${f}`), f).toBe(true);
     }
     expect(fonte(`${raiz}/layout.tsx`)).toMatch(/MemoriaDaLista/);

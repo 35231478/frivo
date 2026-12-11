@@ -10,6 +10,7 @@ import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { InputData } from "@/components/ui/input-data";
 import { toast } from "@/components/ui/avisos";
 import { chaveHojeBR } from "@/lib/fuso";
 import { MOTIVO_DEMISSAO_MAX, textoDemitido } from "@/lib/colaborador/demissao";
@@ -93,11 +94,10 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
     <Modal aberto={aberto} onFechar={onFechar} titulo={`Demitir ${nome}?`}>
       <div className="space-y-4" data-modal-demitir>
         <p className="text-sm text-ink-muted">Sai das listas e volta pelo filtro Demitidos. Nada é apagado; Readmitir desfaz.</p>
-        <label className="block text-sm font-medium text-ink">
+        <div className="block text-sm font-medium text-ink" data-campo="dataDemissao">
           Data da demissão
-          <input type="date" value={data} onChange={(e) => setData(e.target.value)} required data-campo="dataDemissao"
-            className="mt-1 block w-full sm:w-56 rounded-lg border border-surface-border px-3 py-2 text-sm" />
-        </label>
+          <InputData value={data} onChange={setData} aria-label="Data da demissão" className="mt-1 block w-full sm:w-56" />
+        </div>
         <label className="block text-sm font-medium text-ink">
           Motivo <span className="font-normal text-ink-muted">(opcional)</span>
           <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={MOTIVO_DEMISSAO_MAX} rows={3} data-campo="motivoDemissao"
