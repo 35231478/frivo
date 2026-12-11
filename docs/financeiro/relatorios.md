@@ -59,7 +59,7 @@ lista, e por isso são dois itens.
 | Análise por categorias | Abre a análise do mês de hoje | ✅ |
 | Análise de inadimplentes | Abre a análise das vencidas de hoje | ✅ |
 | Inadimplentes › faixa de atraso (card) | Mostra só as contas da faixa (o total vira "Total do filtro"); de novo, tira o filtro | ✅ |
-| Inadimplentes › Buscar | Filtra pelo cliente, número ou descrição da conta (sem acento) | ✅ |
+| Inadimplentes › Pesquisar | Filtra pelo cliente, número ou descrição da conta (sem acento) | ✅ |
 | Inadimplentes › Limpar filtro | Tira a faixa e a busca | ✅ |
 | Inadimplentes › seta do cliente / Expandir tudo | Abre as contas do cliente (a mais antiga primeiro); Recolher tudo fecha | ✅ |
 | Inadimplentes › nome do cliente | Abre o Contas a receber nas vencidas dele, em todo o período | ✅ |

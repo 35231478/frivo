@@ -96,9 +96,9 @@ export function InadimplentesView({ analise, hoje, faixaInicial, buscaInicial }:
       <section className="card overflow-hidden" data-tabela-inadimplentes>
         <header className="flex items-center gap-3 flex-wrap px-4 py-3 border-b border-surface-border">
           <label className="relative flex-1 min-w-[14rem] max-w-md">
-            <span className="sr-only">Buscar cliente ou conta</span>
+            <span className="sr-only">Pesquisar cliente ou conta</span>
             <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
-            <input type="search" value={busca} onChange={(e) => trocarBusca(e.target.value)} placeholder="Buscar cliente, número ou descrição"
+            <input type="search" value={busca} onChange={(e) => trocarBusca(e.target.value)} placeholder="Pesquisar cliente, número ou descrição"
               className="input-base w-full pl-9" data-busca-inadimplentes />
           </label>
           {filtrando && <button type="button" onClick={limpar} className={botao} data-limpar-filtro><X className="w-4 h-4" /> Limpar filtro</button>}
