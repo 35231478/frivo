@@ -1,13 +1,14 @@
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
+import { hrefDre } from "@/lib/financeiro/dre";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 
 /**
  * Relatórios (docs/financeiro/relatorios.md): a página única que reúne os relatórios, no desenho do Conta Azul
  * (grupos que abrem e fecham; cada relatório com o nome, uma linha do que mostra e a estrela de favorito).
  *
- * Só entra o que o Frivo já tem e abre de verdade. O que o Conta Azul tem e o Frivo ainda não (DRE, Visão de caixa,
- * relatórios personalizados, agendador…) fica fora e está listado no documento.
+ * Só entra o que o Frivo já tem e abre de verdade. O que o Conta Azul tem e o Frivo não (relatórios personalizados,
+ * agendador…) fica fora e está listado no documento.
  * Os grupos seguem a ordem do Conta Azul; grupo sem relatório visível para a pessoa não aparece.
  */
 
@@ -75,6 +76,12 @@ const RECEBER: Exige = { modulo: "financeiro", permissao: ["financeiro", "contas
 /** O catálogo, na ordem do Conta Azul. `ano` é o ano de hoje em Brasília (o Fluxo mensal abre nele). */
 export function catalogoRelatorios(ano: number): { id: string; nome: string; relatorios: Definicao[] }[] {
   return [
+    {
+      id: "dre", nome: "DRE", relatorios: [
+        { id: "dre", nome: "DRE", href: hrefDre("competencia", ano), modo: "pagina", exige: FLUXO,
+          descricao: "O resultado do ano mês a mês pela competência: receita, deduções, custos, despesas e o resultado, com análise vertical e horizontal." },
+      ],
+    },
     {
       id: "fluxo-caixa", nome: "Fluxo de caixa", relatorios: [
         { id: "fluxo-diario", nome: "Fluxo de caixa diário", href: "/financeiro/fluxo-caixa", modo: "pagina", exige: FLUXO,

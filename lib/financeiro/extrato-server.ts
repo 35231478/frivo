@@ -12,7 +12,7 @@ import { CLASSIFICACAO_RECEBER, FORNECEDOR_DA_CONTA, fontesDoRealizado, type Db,
 import { movimentosConciliados } from "@/lib/financeiro/conciliacao-server";
 import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
 import {
-  contasEscolhidas, linhaPassa, linhasEmAberto, montarExtrato, PAGAR_EM_ABERTO, PARAMS_FAIXA_EXTRATO, PARAMS_LANCAMENTO_EXTRATO, RECEBER_EM_ABERTO,
+  contasEscolhidas, linhaPassa, linhasEmAberto, montarExtrato, totaisDoFiltro, PAGAR_EM_ABERTO, PARAMS_FAIXA_EXTRATO, PARAMS_LANCAMENTO_EXTRATO, RECEBER_EM_ABERTO,
   type ContaDoExtrato, type Extrato, type FiltrosExtrato,
 } from "@/lib/financeiro/extrato";
 
@@ -115,5 +115,5 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));
   if (ordem === "desc") visiveis.reverse();
   const pessoas = [...new Set(extrato.linhas.filter((l) => !ehTransferencia(l)).map((l) => l.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
-  return { ...extrato, periodo, contas, escolhidas, visiveis, filtros, ordem, pessoas };
+  return { ...extrato, totais: totaisDoFiltro(extrato.linhas, filtros), periodo, contas, escolhidas, visiveis, filtros, ordem, pessoas };
 }

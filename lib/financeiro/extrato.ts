@@ -250,26 +250,38 @@ export function montarExtrato(p: {
   linhas.sort(ordemLinha);
 
   let corrido = cent(saldoAnterior);
+  for (const l of linhas) {
+    l.movimentaSaldo = contaNoSaldo(l);
+    if (l.movimentaSaldo) corrido += l.tipo === "ENTRADA" ? cent(l.valor) : -cent(l.valor);
+    l.saldo = reais(corrido);
+  }
+  return { saldoAnterior, linhas, saldoFinal: reais(corrido), totais: totaisDasLinhas(linhas) };
+}
+
+/** Os cards do Extrato: receitas e despesas, em aberto e realizadas, das linhas dadas (saldo inicial e transferência fora) */
+export function totaisDasLinhas(linhas: readonly Pick<LinhaExtrato, "origem" | "tipo" | "realizada" | "valor">[]): TotaisExtrato {
   const soma = { ra: [0, 0], rr: [0, 0], da: [0, 0], dr: [0, 0] };
   for (const l of linhas) {
-    const v = cent(l.valor);
-    l.movimentaSaldo = contaNoSaldo(l);
-    if (l.movimentaSaldo) corrido += l.tipo === "ENTRADA" ? v : -v;
-    l.saldo = reais(corrido);
     if (foraDosTotais(l)) continue;
     const k = l.tipo === "ENTRADA" ? (l.realizada ? "rr" : "ra") : (l.realizada ? "dr" : "da");
-    soma[k][0] += v;
+    soma[k][0] += cent(l.valor);
     soma[k][1] += 1;
   }
   const t = (k: keyof typeof soma) => ({ v: reais(soma[k][0]), q: soma[k][1] });
   const q = soma.ra[1] + soma.rr[1] + soma.da[1] + soma.dr[1];
   return {
-    saldoAnterior, linhas, saldoFinal: reais(corrido),
-    totais: {
-      receitasEmAberto: t("ra"), receitasRealizadas: t("rr"), despesasEmAberto: t("da"), despesasRealizadas: t("dr"),
-      total: { v: reais(soma.ra[0] + soma.rr[0] - soma.da[0] - soma.dr[0]), q },
-    },
+    receitasEmAberto: t("ra"), receitasRealizadas: t("rr"), despesasEmAberto: t("da"), despesasRealizadas: t("dr"),
+    total: { v: reais(soma.ra[0] + soma.rr[0] - soma.da[0] - soma.dr[0]), q },
   };
+}
+
+/**
+ * Os cards acompanham a busca e os filtros (como no CA), menos o próprio card: clicar num card filtra a lista, e os
+ * outros continuam com os valores deles.
+ */
+export function totaisDoFiltro(linhas: readonly LinhaExtrato[], f: FiltrosExtrato): TotaisExtrato {
+  const semCard = { ...f, card: undefined };
+  return totaisDasLinhas(linhas.filter((l) => linhaPassa(l, semCard)));
 }
 
 // ── Filtros da lista ───────────────────────────────────────────────────────────────────────

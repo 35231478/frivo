@@ -128,6 +128,8 @@ const ROTULOS_ROTA: Record<string, string> = {
   "qr-code": "QR Code",
   relatorio: "Relatório",
   relatorios: "Relatórios",
+  dre: "DRE",
+  "visao-de-caixa": "Visão de caixa",
   inadimplentes: "Análise de inadimplentes",
   imprimir: "Imprimir",
   executar: "Executar",

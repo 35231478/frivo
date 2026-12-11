@@ -381,7 +381,7 @@ function ExtratoTela(p: ExtratoViewProps) {
             : { RECEITAS_ABERTO: totais.receitasEmAberto, RECEITAS_REALIZADAS: totais.receitasRealizadas, DESPESAS_ABERTO: totais.despesasEmAberto, DESPESAS_REALIZADAS: totais.despesasRealizadas }[c.key];
           return (
             <CardResumo key={c.key} id={c.key} rotulo={c.rotulo} icone={c.icone} cor={c.cor} v={t.v} q={t.q} unidade={["lançamento", "lançamentos"]}
-              dica={c.key === "TOTAL" ? `Receitas menos despesas do período, de ${faixa}.` : undefined}
+              dica={c.key === "TOTAL" ? `Receitas menos despesas do período, de ${faixa}. Com busca ou filtro, só os lançamentos filtrados.` : undefined}
               ativo={card === c.key} onClick={c.key === "TOTAL" ? undefined : () => navegar({ card: card === c.key ? null : c.key })} />
           );
         })}
