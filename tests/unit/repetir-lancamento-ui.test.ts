@@ -105,11 +105,12 @@ async function preencherReceita() {
 const ligar = () => clicar($('[data-chave-repetir] [role="switch"]'));
 
 describe("Nova receita: Repetir lançamento?", () => {
-  it("fica logo acima de Condição de pagamento; ligar troca o Parcelamento pelas Configurações de repetição", async () => {
+  it("fica no alto do cartão, logo acima do título Condição de pagamento (a11); ligar troca o Parcelamento pelas Configurações de repetição", async () => {
     await novoLancamento();
     const chave = $("[data-chave-repetir]")!;
     expect(txt(chave)).toContain("Repetir lançamento?");
-    expect(chave.nextElementSibling?.getAttribute("data-bloco")).toBe("condicao");
+    expect(chave.parentElement?.getAttribute("data-bloco")).toBe("condicao");
+    expect(txt(chave.nextElementSibling!)).toBe("Condição de pagamento");
     expect($("[data-parcelamento]")).not.toBeNull();
     expect(rotuloDoValor()).toMatch(/^Valor ?\*?$/);
     await ligar();

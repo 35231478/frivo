@@ -30,7 +30,7 @@ const AJUDA_PREVIA = "As contas que vão nascer ao salvar, com o número de cada
 /** "Repetir lançamento?": a chave acima do título "Condição de pagamento" (a posição do Conta Azul, nos dois tipos) */
 export function ChaveRepetir({ ligada, onChange }: { ligada: boolean; onChange: (ligada: boolean) => void }) {
   return (
-    <div className="max-w-xs" data-chave-repetir>
+    <div className="w-fit -mt-2" data-chave-repetir>
       <ToggleSwitch checked={ligada} onChange={onChange} label="Repetir lançamento?" dica={AJUDA_REPETIR} />
     </div>
   );

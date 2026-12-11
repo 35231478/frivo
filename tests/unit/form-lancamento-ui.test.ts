@@ -83,6 +83,20 @@ async function form(tipo: "receita" | "despesa", props: Record<string, unknown> 
   await montar(createElement(FormLancamento, { tipo, contaPadraoId: "cb1", ...props }));
 }
 
+describe("o desenho do Conta Azul (a11 e a12)", () => {
+  it.each(["receita", "despesa"] as const)("%s: contraparte, competência, descrição e valor na 1ª linha; a chave Habilitar rateio abre a 2ª, antes de Categoria", async (tipo) => {
+    await form(tipo);
+    const linha1 = $("[data-linha-contraparte]")!;
+    expect([...linha1.children].map((c) => c.getAttribute("data-campo-nome"))).toEqual([tipo === "receita" ? "clienteId" : "fornecedorId", "dataCompetencia", "descricao", "valor"]);
+    const rateio = $("[data-habilitar-rateio]")!;
+    expect(rateio.querySelector("input")!.getAttribute("role")).toBe("switch");
+    expect(txt(rateio)).toBe("Habilitar rateio");
+    expect(rateio.nextElementSibling!.getAttribute("data-campo-nome")).toBe("categoriaId");
+    // O Parcelamento do CA: À vista, 1x, 2x…
+    expect([...$<HTMLSelectElement>("[data-parcelamento]")!.options].slice(0, 4).map((o) => o.textContent)).toEqual(["À vista", "1x", "2x", "3x"]);
+  });
+});
+
 describe("o tipo decide", () => {
   it("receita: Cliente obrigatório, Conta de recebimento e Informar NSU", async () => {
     await form("receita");
@@ -137,9 +151,11 @@ describe("os encaixes da despesa", () => {
     });
     const informacoes = $('[data-bloco="informacoes"]')!;
     const condicao = $('[data-bloco="condicao"]')!;
-    // Pedido de compra: na mesma linha da contraparte
+    // Pedido de compra: logo abaixo da linha da contraparte (a linha de cima é a do CA: contraparte, competência,
+    // descrição e valor), embaixo do fornecedor
     const linhaContraparte = $('[data-campo-nome="fornecedorId"]')!.parentElement!;
-    expect(linhaContraparte.querySelector("[data-encaixe=contraparte] [data-campo-pedido]")).not.toBeNull();
+    expect(linhaContraparte.matches("[data-linha-contraparte]")).toBe(true);
+    expect(linhaContraparte.nextElementSibling!.querySelector("[data-encaixe=contraparte] [data-campo-pedido]")).not.toBeNull();
     // Obra: o último item de Informações do lançamento
     expect(informacoes.lastElementChild!.matches("[data-encaixe=informacoes]")).toBe(true);
     expect(informacoes.querySelector("[data-campo-obra]")).not.toBeNull();

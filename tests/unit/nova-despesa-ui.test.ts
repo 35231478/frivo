@@ -129,11 +129,12 @@ describe("Nova despesa: pedido de compra", () => {
 });
 
 describe("Nova despesa: Repetir lançamento (P4, o bloco comum)", () => {
-  it("a chave fica logo acima de Condição de pagamento; ligada, sai o parcelamento e a linha digitável, e Salvar manda a repetição", async () => {
+  it("a chave fica no alto do cartão, logo acima do título Condição de pagamento (a11); ligada, sai o parcelamento e a linha digitável, e Salvar manda a repetição", async () => {
     await despesa();
     const chave = $("[data-chave-repetir]")!;
     expect(txt(chave)).toContain("Repetir lançamento?");
-    expect(chave.nextElementSibling?.getAttribute("data-bloco")).toBe("condicao");
+    expect(chave.parentElement?.getAttribute("data-bloco")).toBe("condicao");
+    expect(txt(chave.nextElementSibling!)).toBe("Condição de pagamento");
     await escolher(selectComOpcao("BOLETO"), "BOLETO");
     expect($('[data-encaixe="forma"]')).not.toBeNull();
 
