@@ -88,10 +88,13 @@ describe("topo: Relatórios ▾, Exportar e Imprimir", () => {
     await tela();
     await clicar($("[data-relatorios]"));
     const itens = $$("[data-menu-acoes] [data-item]");
-    // Depois da relação, a página dos relatórios, como no Conta Azul (docs/financeiro/relatorios.md)
-    expect(itens.map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"]]);
-    expect(itens[1].getAttribute("href")).toBe("/financeiro/relatorios");
-    const link = itens[0] as HTMLAnchorElement;
+    // Na ordem do Conta Azul: a Análise de inadimplentes, a relação e a página dos relatórios (docs/financeiro/relatorios.md)
+    expect(itens.map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
+      ["inadimplentes", "Análise de inadimplentes"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"],
+    ]);
+    expect(itens[0].getAttribute("href")).toBe("/financeiro/relatorios/inadimplentes");
+    expect(itens[2].getAttribute("href")).toBe("/financeiro/relatorios");
+    const link = itens[1] as HTMLAnchorElement;
     expect(link.tagName).toBe("A");
     expect(link.getAttribute("target")).toBeNull();
     const url = new URL(link.getAttribute("href")!, "http://x");
@@ -160,7 +163,7 @@ describe("celular", () => {
     await tela();
     await clicar($("[data-menu-topo-celular] [data-acao=menu]"));
     expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
-      ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-planilha", "Importar por planilha"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
+      ["inadimplentes", "Análise de inadimplentes"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-planilha", "Importar por planilha"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
     ]);
     expect($("[data-menu-acoes] [data-item=relacao]")!.getAttribute("href")).toBe("/api/contas-receber/relatorios/relacao?periodo=todos&origem=CONTRATO");
     await clicar($("[data-menu-acoes] [data-item=imprimir]"));
