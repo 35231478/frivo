@@ -254,7 +254,7 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
 
   const quadro = useMemo(() => quadroDeValores({
     saldo: ABERTAS.has(d.status) ? d.saldo : 0,
-    recebimentos: movimentosDoPagar(d.pagamentos.map((p) => ({ valor: p.valor, jurosMulta: p.jurosMulta, estornadoEm: p.estornadoEm }))),
+    recebimentos: movimentosDoPagar(d.pagamentos.map((p) => ({ valor: p.valor, jurosMulta: p.jurosMulta, multa: p.multa, desconto: p.desconto, estornadoEm: p.estornadoEm }))),
   }), [d]);
   const linhas = useLinhas(d, acoes);
 
@@ -478,12 +478,13 @@ function useLinhas(d: DetalhePagar, acoes: Acoes): LinhaMovimento[] {
   );
   const linhas: LinhaMovimento[] = [];
 
-  // Cada pagamento (o estornado fica riscado, sem ações). No pagar, o valor gravado já tem os juros (D11)
+  // Cada pagamento (o estornado fica riscado, sem ações). No pagar, o valor gravado é o dinheiro que saiu: já tem os
+  // juros (D11) e não tem o desconto (PR D); a coluna Valor mostra o que abateu a conta, como no receber
   for (const p of d.pagamentos) {
     const estornado = !!p.estornadoEm;
     linhas.push({
       id: p.id, vencimento: data(d.dataVencimento), forma: forma(p.formaPagamento), conta: p.conta ?? "—",
-      valor: Math.round((p.valor - p.jurosMulta) * 100) / 100, juros: p.jurosMulta, desconto: 0, riscada: estornado,
+      valor: Math.round((p.valor - p.jurosMulta + p.desconto) * 100) / 100, juros: p.jurosMulta, desconto: p.desconto, riscada: estornado,
       situacao: estornado
         ? { rotulo: "Estornado", classe: "bg-surface-alt text-ink-muted", detalhe: textoDoEstorno({ estornadoEm: p.estornadoEm, estornadoPor: p.estornadoPor, motivoEstorno: p.motivoEstorno }) ?? undefined }
         : { rotulo: "Pago", classe: "bg-ok-claro text-ok-texto", detalhe: `em ${formatarData(p.data)}${p.usuario ? ` · ${p.usuario}` : ""}` },

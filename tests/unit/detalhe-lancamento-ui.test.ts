@@ -795,6 +795,22 @@ describe("aba Cobrança da OS (contas vinculadas)", () => {
     expect(window.location.pathname + window.location.search).toBe("/ordens/os1?aba=financeiro");
   });
 
+  it("dentro da OS, o link da própria OS no título do painel fecha o painel (já está nela); o link de outro lugar segue", async () => {
+    window.history.replaceState(null, "", "/ordens/os1?aba=cobranca");
+    const { ContasReceberVinculadas, linkParaEstaPagina } = await import("@/components/financeiro/contas-receber-vinculadas");
+    expect(linkParaEstaPagina("/ordens/os1", "http://x.test/ordens/os1?aba=cobranca&conta=cr1")).toBe(true);
+    expect(linkParaEstaPagina("/ordens/os2", "http://x.test/ordens/os1?aba=cobranca")).toBe(false);
+    expect(linkParaEstaPagina("/orcamentos/o1", "http://x.test/ordens/os1")).toBe(false);
+    await montar(createElement(ContasReceberVinculadas, { contas: VINC, podeAbrir: true }));
+    await clicar($("[data-abrir-conta=cr1]"));
+    const daOs = $<HTMLAnchorElement>("[data-documento-detalhe] a[data-vinculo='/ordens/os1']")!;
+    expect(txt(daOs)).toBe("OS-2026-0300");
+    await clicar(daOs);
+    expect($("[data-painel-detalhe]")).toBeNull();
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(window.location.pathname + window.location.search).toBe("/ordens/os1?aba=cobranca");
+  });
+
   it("Ctrl + clique não abre o painel aqui (segue o link); ?conta= de outra conta não abre", async () => {
     window.history.replaceState(null, "", "/ordens/os1?conta=outra");
     const { ContasReceberVinculadas } = await import("@/components/financeiro/contas-receber-vinculadas");

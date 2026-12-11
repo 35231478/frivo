@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ROTA_LISTA_OS, fecharPainelOs, type ModoPainelOs } from "@/lib/os/painel";
+import { ROTA_LISTA_OS, escFechaPainelOs, fecharPainelOs, type ModoPainelOs } from "@/lib/os/painel";
 import { CAMADA } from "@/lib/ui/camadas";
 import { cn } from "@/lib/utils";
 
@@ -97,6 +97,24 @@ export function PainelOs({ titulo, children }: { titulo: string; children: React
       if (modo === "sobre-lista") devolverRolagem();
     };
   }, [modo]);
+
+  // Esc fecha a OS, como as outras janelas. Não fecha se outra camada está por cima (janela, gaveta, painel do
+  // lançamento, menu aberto), se alguém já tratou o Esc ou se a pessoa está digitando (a regra: escFechaPainelOs)
+  useEffect(() => {
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const alvo = e.target as HTMLElement | null;
+      const painel = painelRef.current;
+      const outrasCamadas = [...document.querySelectorAll<HTMLElement>("[role=dialog], [role=alertdialog], [role=menu], [role=listbox]")]
+        .filter((el) => el !== painel && el.getClientRects().length > 0).length;
+      if (escFechaPainelOs({ jaTratado: e.defaultPrevented, digitando: !!alvo?.closest?.("input, textarea, select, [contenteditable=true]"), outrasCamadas })) {
+        e.preventDefault();
+        fechar();
+      }
+    };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, [fechar]);
 
   const valor = useMemo(() => ({ fechar }), [fechar]);
   return (

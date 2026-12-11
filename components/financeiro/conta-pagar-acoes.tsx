@@ -213,7 +213,8 @@ function CancelarConta({ conta, onPronto, onCancelar }: { conta: ContaPagarAcao;
  * "Informar pagamento" (PR C): o painel do Conta Azul (p02), o MESMO do receber (PainelInformar, tipo despesa),
  * empilhado por cima do detalhe. O pagar grava o valor que saiu e a parte de juros ou multa (D11): o "Valor pago" vai
  * até o saldo; juros e multa entram só com o saldo inteiro e somam ao total (lib/financeiro/detalhe-lancamento:
- * motivoValorPagamento e corpoDoPagamento, as regras do servidor). O comprovante vai no pagamento, como antes.
+ * motivoValorPagamento e corpoDoPagamento, as regras do servidor). PR D: Juros, Multa e Desconto separados, como no
+ * Conta Azul; o desconto também só na quitação, e sai do total. O comprovante vai no pagamento, como antes.
  */
 function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto }: {
   conta: ContaPagarAcao; contaPadraoId?: string | null; aberto: boolean; onCancelar: () => void; onPronto: () => void;
@@ -227,16 +228,20 @@ function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto 
       const res = await fetch(`/api/contas-pagar/${conta.id}/pagamentos`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          valor: corpo.valor, jurosMulta: corpo.jurosMulta, dataPagamento: d.data, formaPagamento: d.formaPagamento,
+          valor: corpo.valor, jurosMulta: corpo.jurosMulta, multa: corpo.multa, desconto: corpo.desconto, dataPagamento: d.data, formaPagamento: d.formaPagamento,
           contaBancariaId: d.contaBancariaId || null, comprovante: comprovante?.dados ?? null, observacao: d.comentario,
         }),
       });
       if (!res.ok) { const e = await res.json().catch(() => ({})); return e.erro ?? "Não foi possível registrar o pagamento."; }
       const falta = Math.max(0, Math.round((conta.saldoRestante - d.valor) * 100) / 100);
-      const comJuros = corpo.jurosMulta ? `, com ${formatarMoeda(corpo.jurosMulta)} de juros ou multa` : "";
+      const comJuros = [
+        corpo.jurosMulta ? `${formatarMoeda(corpo.jurosMulta)} de juros ou multa` : null,
+        corpo.desconto > 0 ? `${formatarMoeda(corpo.desconto)} de desconto` : null,
+      ].filter(Boolean).join(" e ");
+      const comEncargos = comJuros ? `, com ${comJuros}` : "";
       toast(falta > 0
         ? `Pagamento de ${formatarMoeda(corpo.valor)} registrado. Saldo de ${formatarMoeda(falta)}.`
-        : `Pagamento de ${formatarMoeda(corpo.valor)} registrado${comJuros}. Conta quitada.`);
+        : `Pagamento de ${formatarMoeda(corpo.valor)} registrado${comEncargos}. Conta quitada.`);
       onPronto();
       return null;
     } catch { return "Erro de conexão."; }
@@ -245,7 +250,7 @@ function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto 
   return (
     <PainelInformar aberto={aberto} tipo="despesa" numero={conta.numero} valorParcela={conta.valorTotal} saldo={conta.saldoRestante}
       inicial={{ formaPagamento: conta.formaPagamento ?? null, contaBancariaId: conta.contaBancariaId || contaPadraoId || "" }}
-      encargos={["juros", "multa"]} rotuloAnexos="Comprovante"
+      encargos={["juros", "multa", "desconto"]} rotuloAnexos="Comprovante"
       motivoValor={(v, e) => motivoValorPagamento(v, e, conta.saldoRestante)}
       anexos={<CampoComprovante valor={comprovante} onChange={setComprovante} />}
       onCancelar={onCancelar} onConfirmar={(d) => confirmar(d)} />
@@ -345,6 +350,7 @@ function Historico({ contaId }: { contaId: string }) {
             <p className={`text-sm font-semibold ${p.estornadoEm ? "text-ink-subtle line-through" : "text-ink"}`}>{formatarMoeda(Number(p.valor))}</p>
             <p className="text-xs text-ink-muted">{formatarData(p.dataPagamento)}{p.formaPagamento ? ` · ${LABELS_FORMA_PAGAMENTO[p.formaPagamento]}` : ""}{p.banco ? ` · ${p.banco}` : ""}</p>
             {Number(p.jurosMulta) > 0 && <p className="text-xs text-ink-muted" data-juros-pagamento>Inclui {formatarMoeda(Number(p.jurosMulta))} de juros ou multa</p>}
+            {Number(p.desconto) > 0 && <p className="text-xs text-ink-muted" data-desconto-pagamento>Com {formatarMoeda(Number(p.desconto))} de desconto</p>}
             {p.observacao && <p className="text-xs text-ink-subtle truncate">{p.observacao}</p>}
             {/* D10: o estornado fica no histórico, riscado, com quem, quando e o motivo */}
             {p.estornadoEm && <p className="text-xs text-atrasado-texto [overflow-wrap:anywhere]" data-estornado>{textoDoEstorno(p)}</p>}
@@ -364,7 +370,7 @@ function Historico({ contaId }: { contaId: string }) {
 
 interface PagamentoLista {
   id: string; valor: number; dataPagamento: string; formaPagamento: string | null; banco: string | null;
-  jurosMulta: number | null; estornadoEm: string | null;
+  jurosMulta: number | null; desconto?: number | null; estornadoEm: string | null;
 }
 
 /**
@@ -434,6 +440,7 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
                   </span>
                   <span className="block text-xs text-ink-muted">{[p.formaPagamento ? LABELS_FORMA_PAGAMENTO[p.formaPagamento as keyof typeof LABELS_FORMA_PAGAMENTO] : null, p.banco].filter(Boolean).join(" · ")}</span>
                   {Number(p.jurosMulta) > 0 && <span className="block text-xs text-atencao-texto">Inclui {formatarMoeda(Number(p.jurosMulta))} de juros ou multa, que saem do total da conta.</span>}
+                  {Number(p.desconto) > 0 && <span className="block text-xs text-atencao-texto" data-desconto-estorno>Teve {formatarMoeda(Number(p.desconto))} de desconto, que volta ao total da conta.</span>}
                 </span>
               </label>
             </li>

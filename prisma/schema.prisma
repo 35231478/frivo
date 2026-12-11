@@ -5958,6 +5958,12 @@ model PagamentoContaPagar {
   /// D11 (05/12): a parte deste pagamento que passou do saldo, lançada como juros ou multa. Ela foi SOMADA ao total
   /// da conta (valor_total) no mesmo momento; o estorno deste pagamento tira de novo. Nula = pagou até o saldo.
   jurosMulta     Decimal?        @map("juros_multa") @db.Decimal(12, 2)
+  /// PR D do detalhe (Informar pagamento como o Conta Azul): a parte de `jurosMulta` que é multa. Os juros são
+  /// `jurosMulta - multa`; `jurosMulta` continua sendo a soma dos dois (relatórios antigos não mudam)
+  multa          Decimal         @default(0) @db.Decimal(12, 2)
+  /// PR D: o desconto que o fornecedor deu na quitação. Foi TIRADO do total da conta (valor_total) no mesmo momento
+  /// (o espelho do D11); o estorno devolve. `valor` continua sendo o dinheiro que saiu: saldo + juros + multa - desconto
+  desconto       Decimal         @default(0) @db.Decimal(12, 2)
   /// D10 (05/12): estorno (pagamento errado desfeito). O pagamento fica no histórico, riscado, com quem, quando e
   /// o motivo, e sai de todas as somas (valor pago, saldo, status, saídas do mês).
   estornadoEm    DateTime?       @map("estornado_em")

@@ -587,9 +587,9 @@ Na mesma revisão, os outros dois campos de dinheiro de `conta-receber-acoes.tsx
   do pagar é o formulário comum da despesa, que já tem as regras de repetição e rateio; empilhá-lo é um PR próprio.
 - **Desconto no pagamento** não existe no Frivo (`PagamentoContaPagar` não tem a coluna). A coluna "Desconto R$" fica,
   como no Conta Azul, com 0,00, e o painel Informar pagamento não pede desconto. Entrar com desconto pede SQL
-  (aditivo, uma coluna): fica para um PR pequeno depois deste.
+  (aditivo, uma coluna): fica para um PR pequeno depois deste. **Feito no PR D** (abaixo).
 - **Juros e Multa** são dois campos no Informar, mas o banco guarda a soma (`jurosMulta`). No quadro, a soma aparece
-  em Juros, e Multas fica 0. Separar pede a mesma coluna nova do desconto.
+  em Juros, e Multas fica 0. Separar pede a mesma coluna nova do desconto. **Feito no PR D** (abaixo).
 - **"Vincular a um boleto DDA"** não entra: o Frivo não tem DDA.
 - **Outras ações do Informar** ("Confirmar e emitir recibo") não aparece no pagar: recibo é de quem recebe.
 - **"Visualizar lançamento"** (o pai da parcela) não existe no pagar: as parcelas do Frivo apontam para a primeira,
@@ -693,6 +693,90 @@ script.
 | Informar pagamento | `detalhe-pagar-depois-pagar-informar-1366.png` | `detalhe-pagar-depois-pagar-informar-390.png` |
 | Informar, com juros e multa | `detalhe-pagar-depois-pagar-informar-juros-1366.png` | `detalhe-pagar-depois-pagar-informar-juros-390.png` |
 
+## Como ficou (PR D — desconto e multa no pagamento do pagar)
+
+O primeiro "depois" da varredura do PR C: o "Informar pagamento" do Contas a pagar pede Juros, Multa e Desconto,
+como o do Conta Azul (p02), e o quadro e a linha do pagamento mostram cada um à parte.
+
+### O que mudou
+
+- **Banco** (`prisma/sql/2027-05-28_pagamento_multa_desconto.sql`, só aditivo e idempotente): duas colunas em
+  `pagamentos_conta_pagar`, as duas `DECIMAL(12,2) NOT NULL DEFAULT 0`:
+  - `multa`: a parte de `juros_multa` que é multa (juros = `juros_multa − multa`; `juros_multa` continua sendo a soma,
+    então nada que já lê `juros_multa` muda);
+  - `desconto`: o desconto que o fornecedor deu na quitação.
+  Os pagamentos de hoje ficam com 0 nas duas (o que tinham de juros e multa continua contado como juros).
+- **Informar pagamento**: os campos Juros, Multa e Desconto (sem Tarifa, que o Conta Azul não tem no pagar). "Total
+  Pago" = Valor pago + Juros + Multa − Desconto.
+- **Linha do pagamento**: Valor R$ = o que abateu a conta; Juros/Multa R$ e Desconto R$ à parte.
+- **Quadro "Valor em aberto × Valor pago"**: Juros, Multas e Descontos separados (Juros = juros e multa − multa).
+- **Linha do tempo, Histórico de pagamentos e Estornar**: dizem o desconto ("com R$ 25,00 de desconto"; no estorno,
+  "Teve R$ 25,00 de desconto, que volta ao total da conta").
+
+### Decisões
+
+- **O desconto é o espelho do D11.** No pagar, `valor` é o dinheiro que saiu do banco, e os juros e a multa acima do
+  saldo somam ao total da conta (D11). O desconto faz o contrário: sai do total da conta no mesmo momento, e o
+  pagamento quita a conta com menos dinheiro. Assim `valor` continua sendo o que saiu do banco (saldo + juros + multa
+  − desconto), e **extrato, saldo da conta bancária, conciliação e fluxo de caixa não mudam** (conferido com os testes
+  de Postgres deles). O estorno desfaz o pagamento inteiro: os juros e a multa saem do total, e o desconto volta.
+- **Desconto só na quitação**, como os juros e a multa (D11): desconto em pagamento parcial deixaria um saldo que não
+  fecha. A tela avisa ("Juros, multa e desconto entram só no pagamento do saldo inteiro") e o servidor recusa com 409
+  se, com o desconto, o pagamento não fechar o saldo de agora (o saldo mudou desde que a tela abriu).
+- **A mesma regra na tela e no servidor**: `motivoValorPagamento` e `corpoDoPagamento`
+  (`lib/financeiro/detalhe-lancamento.ts`) na tela; `conferirEncargosPagamento` e `ajusteDoTotal`
+  (`lib/financeiro/pagamento-pagar.ts`) no servidor. Sem desconto, o servidor segue exatamente o D11 de antes (quem
+  manda só `jurosMulta`, como a conciliação e o boleto, não muda).
+- **A multa é parte de `jurosMulta`** (não passa dela; 400 se passar), como no recebimento (PR B).
+- **O "Valor total" da despesa** mostra o total depois do desconto, como já mostra depois dos juros (D11).
+
+### Interface do componente
+
+Nada muda na interface de `PainelInformar` (o padrão da despesa já era Juros, Multa e Desconto; o pagar deixou de
+passar `encargos={["juros", "multa"]}`). Em `DetalhePagar.pagamentos`, dois campos novos: `multa` e `desconto`
+(números, 0 quando não há). `GET /api/contas-pagar/[id]/pagamentos` devolve os dois; o POST aceita `multa` e
+`desconto` (opcionais) e o estorno devolve `desconto`.
+
+### O que cada clique faz (PR D)
+
+| Onde | Clique | O que acontece |
+|---|---|---|
+| Informar pagamento | Campo Desconto | Tira do "Total Pago". Com o Valor pago menor que o saldo, avisa e trava o Confirmar |
+| Informar pagamento | Campo Multa | Soma ao "Total Pago"; vai gravada à parte (e dentro de juros e multa) |
+| Informar pagamento | Confirmar pagamento (com desconto) | POST com `valor` = o que sai do banco, `jurosMulta`, `multa` e `desconto`; o servidor confere contra o saldo de agora, tira o desconto do total e quita a conta; o painel volta ao detalhe e a lista recarrega |
+| Informar pagamento | Confirmar, com o saldo mudado | 409: o erro fica no painel e nada é lançado |
+| Painel, linha do pagamento | Ações ▾ › Estornar pagamento | Estorna (motivo obrigatório): juros e multa saem do total, o desconto volta, e o saldo reabre |
+| Painel, quadro | Seta | Mostra Descontos, Juros e Multas separados |
+
+### Conferido (11/12)
+
+- `tsc` limpo.
+- Unidade: `detalhe-lancamento` (desconto só na quitação, nunca negativo, total acima de zero, corpo do POST em
+  centavos exatos, quadro), `decisoes-pagar` (`conferirEncargosPagamento` e `ajusteDoTotal`).
+- Tela: `detalhe-pagar-ui` (os três campos; desconto parcial travado; o POST e o aviso; a linha e o quadro com
+  desconto).
+- Com Postgres de verdade (`PG_TESTE_URL`): `decisoes-pagar-pg` (desconto na quitação, juros + multa + desconto depois
+  de um parcial, 409 no parcial, 400 na multa maior que juros e multa, estorno devolvendo o total),
+  `sql-pagamento-multa-desconto` (o SQL só aditivo, idempotente e igual ao `prisma db push`) e os de extrato,
+  conciliação, ações em lote, histórico, fluxo e lista do pagar (18 arquivos, 146 testes), sem mudança.
+
+### Prints (PR D)
+
+| Tela | 1366 | 390 |
+|---|---|---|
+| Antes: Informar pagamento só com Juros e Multa (PR C) | `detalhe-pagar-depois-pagar-informar-juros-1366.png` | `detalhe-pagar-depois-pagar-informar-juros-390.png` |
+| Informar, com juros, multa e desconto | `detalhe-pagar-desconto-pagar-informar-desconto-1366.png` | `detalhe-pagar-desconto-pagar-informar-desconto-390.png` |
+| Despesa paga com desconto (linha e quadro) | `detalhe-pagar-desconto-pagar-paga-desconto-1366.png` | `detalhe-pagar-desconto-pagar-paga-desconto-390.png` |
+
+### Antes do merge
+
+Rodar `prisma/sql/2027-05-28_pagamento_multa_desconto.sql` no banco de produção (é só aditivo: duas colunas com
+padrão 0):
+
+```
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/sql/2027-05-28_pagamento_multa_desconto.sql
+```
+
 ## Diferenças com o Conta Azul (varredura)
 
 Esta varredura saiu da comparação com os prints e com a descrição acima, não de clicar no Conta Azul ao vivo. O que
@@ -700,7 +784,7 @@ precisa de conferência ao vivo está marcado assim.
 
 Legenda: **PR A** = corrigido aqui; **PR B** = Informar recebimento empilhado (juros, multa, desconto, tarifa), feito;
 **PR B2** = Editar lançamento empilhado, feito;
-**PR C** = Contas a pagar, feito; **depois** = PR pequeno a seguir; **fica** = diferença aceita, com o motivo.
+**PR C** = Contas a pagar, feito; **PR D** = desconto e multa à parte no pagamento do pagar, feito; **depois** = PR pequeno a seguir; **fica** = diferença aceita, com o motivo.
 
 | Tela | Diferença | Onde |
 |---|---|---|
@@ -735,7 +819,7 @@ Legenda: **PR A** = corrigido aqui; **PR B** = Informar recebimento empilhado (j
 | Contas a pagar | Todo o detalhe acima, com Fornecedor, "Detalhes da despesa", "Valor pago", Desconto R$ (sem Tarifas), Agendado | PR C (feito) |
 | Contas a pagar | "Ver detalhes" leva a outra página (`/financeiro/contas-pagar/[id]`) | PR C (feito: a página redireciona para a lista com o painel) |
 | Contas a pagar | Informar pagamento empilhado, com Juros e Multa e "Total Pago" | PR C (feito) |
-| Contas a pagar | Desconto no pagamento (e Juros separado de Multa no quadro) | depois (pede uma coluna aditiva em `PagamentoContaPagar`; ver Decisões do PR C) |
+| Contas a pagar | Desconto no pagamento (e Juros separado de Multa no quadro) | PR D (feito: `multa` e `desconto` em `PagamentoContaPagar`, SQL só aditivo) |
 | Contas a pagar | Editar lançamento empilhado | depois (hoje abre a página de edição, que já tem rateio e repetição) |
 | Contas a pagar | "Visualizar lançamento" da parcela | fica (o pagar não tem lançamento pai; a seção Parcelas lista as irmãs) |
 | Contas a pagar | "Vincular a um boleto DDA" | fica (o Frivo não tem DDA) |

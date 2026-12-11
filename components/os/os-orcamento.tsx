@@ -248,18 +248,21 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
   const totalDoTipo = soTipo === "SERVICO" ? totalServicos : totalProdutos;
   const servico = soTipo === "SERVICO";
   const podeAdicionar = !fechada && podeEditar && !modo && !edicao;
+  // Os nomes do Field: "Adicionar serviço" e, em Produtos, "Registrar uso do produto"
+  const botaoAdicionar = (
+    <Button type="button" size="sm" onClick={() => setModo(servico ? "servico" : "produto")} data-acao={servico ? "adicionar-servico" : "adicionar-produto"}>
+      {servico ? "Adicionar serviço" : "Registrar uso do produto"} <Plus className="w-4 h-4" />
+    </Button>
+  );
   const linhaLivre = () => setEdicao({ tipo: "SERVICO", servicoId: null, produtoId: null, descricao: "", quantidade: 1, valorUnitario: 0, valorManual: false });
 
   return (
     <div className="space-y-4" data-itens-os data-so-tipo={soTipo ?? undefined}>
-      {soTipo && (
+      {/* Field: com itens, "Serviços (n)" e o botão no alto; vazio, o botão fica no centro do vazio, sem o cabeçalho */}
+      {soTipo && (visiveis.length > 0 || !!edicao || !!modo) && (
         <div className="flex flex-wrap items-center justify-between gap-2" data-cabecalho-itens>
           <h3 className="text-base font-semibold text-ink" data-titulo-itens>{servico ? "Serviços" : "Produtos"} ({visiveis.length})</h3>
-          {podeAdicionar && (
-            <Button type="button" size="sm" onClick={() => setModo(servico ? "servico" : "produto")} data-acao={servico ? "adicionar-servico" : "adicionar-produto"}>
-              {servico ? "Adicionar serviço" : "Adicionar produto"} <Plus className="w-4 h-4" />
-            </Button>
-          )}
+          {podeAdicionar && botaoAdicionar}
         </div>
       )}
       {!soTipo && <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-page rounded-lg p-3 text-sm">
@@ -283,6 +286,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
           <span className="w-12 h-12 rounded-full bg-surface-page border border-surface-border flex items-center justify-center text-lg font-semibold text-ink-muted">0</span>
           <p className="text-sm font-medium text-ink">{servico ? "Nenhum serviço adicionado." : "Nenhum produto adicionado."}</p>
           <p className="text-xs text-ink-muted">{servico ? "Os serviços feitos nesta OS aparecem aqui." : "As peças e os produtos usados nesta OS aparecem aqui."}</p>
+          {podeAdicionar && <div className="mt-2">{botaoAdicionar}</div>}
         </div>
       )}
 

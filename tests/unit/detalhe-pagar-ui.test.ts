@@ -111,8 +111,8 @@ const DETALHE = {
 const PAGA = {
   ...DETALHE, id: "cp2", numero: "CP-2026-0102", status: "PAGO_TOTAL", valorTotal: 125, valorPago: 125, saldo: 0, naoEditar: "Conta já paga não muda: lance um estorno ou um ajuste.",
   pagamentos: [
-    { id: "pg1", valor: 105, jurosMulta: 5, data: "2026-11-10T00:00:00.000Z", formaPagamento: "PIX", conta: "Banco Exemplo", observacao: null, temComprovante: true, usuario: "Ana Exemplo", estornadoEm: null, motivoEstorno: null, estornadoPor: null },
-    { id: "pg0", valor: 20, jurosMulta: 0, data: "2026-11-01T00:00:00.000Z", formaPagamento: "PIX", conta: "Banco Exemplo", observacao: null, temComprovante: false, usuario: null, estornadoEm: null, motivoEstorno: null, estornadoPor: null },
+    { id: "pg1", valor: 105, jurosMulta: 5, multa: 0, desconto: 0, data: "2026-11-10T00:00:00.000Z", formaPagamento: "PIX", conta: "Banco Exemplo", observacao: null, temComprovante: true, usuario: "Ana Exemplo", estornadoEm: null, motivoEstorno: null, estornadoPor: null },
+    { id: "pg0", valor: 20, jurosMulta: 0, multa: 0, desconto: 0, data: "2026-11-01T00:00:00.000Z", formaPagamento: "PIX", conta: "Banco Exemplo", observacao: null, temComprovante: false, usuario: null, estornadoEm: null, motivoEstorno: null, estornadoPor: null },
   ],
 };
 const PARCELA = {
@@ -227,13 +227,13 @@ describe("PR C — o painel Detalhes da despesa", () => {
 });
 
 describe("PR C — Informar pagamento empilhado", () => {
-  it("abre por cima do detalhe (&painel=pagar): Juros e Multa, sem Desconto e Tarifa; Cancelar e Esc voltam UM nível", async () => {
+  it("abre por cima do detalhe (&painel=pagar): Juros, Multa e Desconto (PR D), sem Tarifa; Cancelar e Esc voltam UM nível", async () => {
     await tela();
     await abrirConta();
     await clicar($("[data-detalhes-pagar]"));
     expect(endereco()).toBe("/financeiro/contas-pagar?conta=cp1&painel=pagar");
     expect($("[data-painel-informar=despesa]")).not.toBeNull();
-    expect($$("[data-encargo]").map((e) => e.getAttribute("data-encargo"))).toEqual(["juros", "multa"]);
+    expect($$("[data-encargo]").map((e) => e.getAttribute("data-encargo"))).toEqual(["juros", "multa", "desconto"]);
     expect(txt($("[data-painel-informar] [data-titulo-detalhe]"))).toBe("Informar pagamento");
     await clicar($("[data-cancelar-informar]"));
     expect($("[data-painel-informar]")).toBeNull();
@@ -274,8 +274,44 @@ describe("PR C — Informar pagamento empilhado", () => {
     await digitar($("[data-valor-informar]"), "1.200,00");
     await clicar($("[data-confirmar-informar]"));
     const post = chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contas-pagar/cp1/pagamentos");
-    expect(post?.corpo).toMatchObject({ valor: 1215, jurosMulta: 15 });
+    expect(post?.corpo).toMatchObject({ valor: 1215, jurosMulta: 15, multa: 3, desconto: 0 });
     expect(avisos.toast).toHaveBeenCalledWith("Pagamento de R$ 1.215,00 registrado, com R$ 15,00 de juros ou multa. Conta quitada.");
+  });
+
+  it("PR D — desconto: só na quitação; sai do Total Pago e vai no POST à parte (o valor é o que sai do banco)", async () => {
+    await tela();
+    await abrirConta();
+    await clicar($("[data-detalhes-pagar]"));
+    await digitar($("[data-encargo=desconto]"), "50,00");
+    expect(txt($("[data-total-informar]"))).toMatch(/^Total Pago\s*R\$\s1\.150,00$/);
+    await digitar($("[data-valor-informar]"), "1.000,00");
+    expect(txt($("[data-motivo-informar]"))).toBe("Juros, multa e desconto entram só no pagamento do saldo inteiro (R$ 1.200,00).");
+    expect($<HTMLButtonElement>("[data-confirmar-informar]")!.disabled).toBe(true);
+    await digitar($("[data-valor-informar]"), "1.200,00");
+    await digitar($("[data-encargo=juros]"), "10,00");
+    await digitar($("[data-encargo=multa]"), "2,50");
+    expect(txt($("[data-total-informar]"))).toMatch(/^Total Pago\s*R\$\s1\.162,50$/);
+    await clicar($("[data-confirmar-informar]"));
+    const post = chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contas-pagar/cp1/pagamentos");
+    expect(post?.corpo).toMatchObject({ valor: 1162.5, jurosMulta: 12.5, multa: 2.5, desconto: 50 });
+    expect(String(avisos.toast.mock.calls.at(-1)?.[0]).replace(/ /g, " "))
+      .toBe("Pagamento de R$ 1.162,50 registrado, com R$ 12,50 de juros ou multa e R$ 50,00 de desconto. Conta quitada.");
+  });
+
+  it("PR D — a linha do pagamento com desconto: Valor = o que abateu a conta; Juros/Multa e Desconto à parte; o quadro separa Juros, Multas e Descontos", async () => {
+    respostas["GET /api/contas-pagar/cp2/detalhe"] = { status: 200, corpo: { ...PAGA, valorTotal: 112, valorPago: 112, pagamentos: [
+      { ...PAGA.pagamentos[0], id: "pg2", valor: 112, jurosMulta: 15, multa: 4, desconto: 3 },
+    ] } };
+    await tela();
+    await abrirConta("cp2");
+    const pg2 = $("[data-linha-movimento=pg2]")!;
+    expect([...pg2.querySelectorAll("[role=cell]")].slice(3, 6).map((c) => txt(c.lastElementChild))).toEqual(["100,00", "15,00", "3,00"]);
+    const quadro = $("[data-quadro-valores]")!;
+    const linhaDoQuadro = (rotulo: string) => txt([...quadro.querySelectorAll("dt")].find((d) => txt(d).startsWith(rotulo))!.parentElement);
+    expect(linhaDoQuadro("Juros")).toMatch(/0,00\s*11,00$/);
+    expect(linhaDoQuadro("Multas")).toMatch(/0,00\s*4,00$/);
+    expect(linhaDoQuadro("Descontos")).toMatch(/0,00\s*3,00$/);
+    expect(txt($("[data-total-recebido] p:last-child"))).toBe("112,00");
   });
 
   it("o servidor recusou: o erro fica no painel e nada fecha", async () => {
