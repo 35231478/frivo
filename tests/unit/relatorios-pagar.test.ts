@@ -34,7 +34,7 @@ describe("o filtro em texto (Contas a pagar)", () => {
       card: "VENCIDO", fornecedor: "  NF 4521  ", contas: "cbA,branco", fornecedorId: "f1", categoria: "cat1", centro: "cc1",
       lancDe: "2026-11-01", lancAte: "2026-11-30", forma: "PIX", origem: "RECORRENTE", prevDe: "2026-12-01", pagAte: "2026-11-15",
       recorrencia: "SIM", status: "VENCIDO", agendado: "SIM", boleto: "NAO", valorMin: "100", valorMax: "2500.5", cancelados: "1",
-      ordem: "total", pagina: "2",
+      cadDe: "2026-10-01", ordem: "total", pagina: "2",
     };
     expect(textoDoFiltroPagar(sp, "Todo o período", {
       fornecedores: [{ id: "f1", nome: "Elétrica Fictícia" }], categorias: CATEGORIAS, centros: [{ id: "cc1", nome: "Obras" }], contas: [{ id: "cbA", nome: "Inter PJ" }],
@@ -57,6 +57,7 @@ describe("o filtro em texto (Contas a pagar)", () => {
       "Situação do agendamento: Agendadas",
       "Vinculado a boleto: Não",
       "Valor: de R$ 100,00 até R$ 2.500,50",
+      "Data de cadastro: a partir de 01/10/2026",
       "Com as canceladas",
     ]);
   });

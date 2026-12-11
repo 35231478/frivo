@@ -125,9 +125,12 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
 
 13. **As mesmas conferências do receber** (lista, Mais filtros, Nova despesa, Ações em lote, Relação de contas a
     pagar, Importar, Imprimir). O lote do pagar já segue a ordem do print de 10/12 (P7).
-    - Mais filtros do pagar: no receber, "Data do lançamento" passou a ser a competência e "Data de cadastro" a
-      data de criação. O pagar ainda usa `lancDe` como data de criação: alinhar quando o print do CA chegar
-      (`lib/listas/filtros.ts`, o `where` do pagar).
+    - ✅ Mais filtros do pagar, como no receber: "Data do lançamento" (`lancDe`/`lancAte`) é a competência (sem
+      ela, o vencimento) e a data de criação virou **Data de cadastro** (`cadDe`/`cadAte`), no fim da lista (PR do
+      item 13; `lib/listas/filtros.ts`, o `where` do pagar, e o texto da Relação em `lib/financeiro/relacao-pagar.ts`).
+      Ao vivo: dezembro pelo lançamento dá 7 das 27 despesas (antes, as 27, todas cadastradas em dezembro).
+      Prints (só 1366): `antes-`/`depois-pagar-filtros-1366.png` e `antes-`/`depois-pagar-lancamento-1366.png`.
+      - Conferir no print do CA: os nomes e a ordem dos Mais filtros do pagar (o Frivo seguiu o receber).
     - Onde: `components/financeiro/contas-pagar-view.tsx`, `lib/financeiro/acoes-lote.ts` e
       `components/financeiro/acoes-lote.tsx`.
 
