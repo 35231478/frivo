@@ -184,21 +184,17 @@ describe("endereço e contato: Inativar, com o texto padrão", () => {
 
 describe("conta a pagar paga: sem Cancelar", () => {
   const conta = { id: "cp1", numero: "CP-1", fornecedor: "Refrigeração Sul", valorTotal: 1000, valorPago: 1000, saldoRestante: 0, status: "PAGO_TOTAL", descricao: "Gás" };
-  it("no ⋮ da ficha e no ⋮ da lista; a conta em aberto continua com Cancelar", async () => {
+  it("no ⋮ da lista (o mesmo menu do Outras ações ▾ do detalhe); a conta em aberto continua com Cancelar", async () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
     const itensDoMenu = () => $$("[data-menu-acoes] [data-item]").map((e) => e.getAttribute("data-item"));
-    // FIN-34: na ficha, o que não é "Registrar pagamento" mora no ⋮ ao lado do botão
+    // PR C: a ficha virou o painel do detalhe; o ⋮ da lista e o Outras ações ▾ do painel saem de useAcoesContaPagar().itens
     await montar(createElement(ContaPagarAcoes, { conta }), permissoesTotais());
-    await clicar($("[data-mais-acoes-conta]"));
+    await clicar($("[data-acao=menu]"));
     expect(itensDoMenu()).not.toContain("cancelar");
     expect(itensDoMenu()).toContain("historico");
     await act(async () => root?.unmount()); caixa.remove();
-    await montar(createElement(ContaPagarAcoes, { conta, menu: true }), permissoesTotais());
-    await clicar($("[data-acao=menu]"));
-    expect($$("[data-menu-acoes] [data-item]").map((e) => e.getAttribute("data-item"))).not.toContain("cancelar");
-    await act(async () => root?.unmount()); caixa.remove();
     await montar(createElement(ContaPagarAcoes, { conta: { ...conta, status: "PENDENTE", valorPago: 0, saldoRestante: 1000 } }), permissoesTotais());
-    await clicar($("[data-mais-acoes-conta]"));
+    await clicar($("[data-acao=menu]"));
     expect(itensDoMenu()).toContain("cancelar");
   });
 });

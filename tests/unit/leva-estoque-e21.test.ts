@@ -49,6 +49,8 @@ vi.mock("@/lib/prisma", async () => {
         categoriaFinanceira: por(T, "categoriaFinanceira", c.categoriaId), pagamentos: [],
         // P3: as linhas do rateio (estas contas não têm)
         rateios: [],
+        // PR C: o que o detalhe (detalheContaPagar) lê; estas contas não têm eventos, reembolso nem comissão
+        eventos: [], criadoEm: c.criadoEm ?? new Date("2026-11-05T12:00:00Z"), _count: { despesasReembolso: 0, fechamentoLinhas: 0 },
       }),
       centroCusto: (c, T) => ({ _count: { contasPagar: T("contaPagar").filter((x) => x.centroCustoId === c.id).length } }),
       movimentacaoEstoque: (m, T) => ({ produto: por(T, "produto", m.produtoId), data: quando(m), criadoEm: quando(m) }),
@@ -63,6 +65,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: () => {}, push: () => {}, refresh: () => {} }),
   usePathname: () => "/estoque/notas", useSearchParams: () => new URLSearchParams(),
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
+  redirect: (url: string) => { throw new Error(`NEXT_REDIRECT ${url}`); },
 }));
 
 const logar = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => {
@@ -117,7 +120,7 @@ beforeAll(async () => {
   await Promise.all([
     import("@/app/api/compras/notas/route"), import("@/app/api/compras/notas/[id]/conciliacao/route"), import("@/app/api/compras/notas/[id]/lancar/route"),
     import("@/app/api/cadastros/[entidade]/route"), import("@/app/api/contas-pagar/route"), import("@/app/(dashboard)/estoque/notas/[id]/page"),
-    import("@/app/(dashboard)/financeiro/contas-pagar/page"), import("@/app/(dashboard)/financeiro/contas-pagar/[id]/page"), import("@/app/(dashboard)/estoque/notas/page"),
+    import("@/app/(dashboard)/financeiro/contas-pagar/page"), import("@/lib/financeiro/conta-pagar-detalhe-server"), import("@/app/(dashboard)/estoque/notas/page"),
   ]);
 }, 120_000);
 
@@ -146,7 +149,11 @@ const render = async (carregar: () => Promise<any>, props: unknown) => { const {
 const detalheNota = (id: string, de?: string) => render(() => import("@/app/(dashboard)/estoque/notas/[id]/page"), { params: Promise.resolve({ id }), searchParams: Promise.resolve(de ? { de } : {}) });
 const listaNotas = (de?: string) => render(() => import("@/app/(dashboard)/estoque/notas/page"), { searchParams: Promise.resolve(de ? { de } : {}) });
 const listaContas = (sp: Record<string, string> = {}) => render(() => import("@/app/(dashboard)/financeiro/contas-pagar/page"), { searchParams: Promise.resolve(sp) });
-const detalheConta = (id: string) => render(() => import("@/app/(dashboard)/financeiro/contas-pagar/[id]/page"), { params: Promise.resolve({ id }) });
+// PR C: o detalhe é o painel da lista (?conta=); o que ele mostra vem de detalheContaPagar (a rota /detalhe)
+const detalheConta = async (id: string) => {
+  const { detalheContaPagar } = await import("@/lib/financeiro/conta-pagar-detalhe-server");
+  return detalheContaPagar(sessao.atual.user.empresaId, id, { permissoes: sessao.atual.user.permissoes, role: "OPERADOR" });
+};
 /** Texto da tela: tags viram espaço (e o espaço antes de pontuação some: "<strong>X</strong>: y" = "X: y") */
 const texto = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/&nbsp;| /g, " ").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/\s+/g, " ").replace(/ ([:.,)])/g, "$1");
 const sp = (s: string) => s.replace(/ /g, " ");
@@ -567,26 +574,24 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
     expect(T("contaPagar").find((x) => x.id === c.id).centroCustoId).toBeNull();
   });
 
-  it("detalhe da conta: linha digitável formatada + código de barras para copiar, banco/valor/vencimento, centro e a NF de origem", async () => {
+  it("detalhe da conta: linha digitável e código de barras, centro, forma e a NF de origem; de outra empresa, nada", async () => {
+    // PR C: o painel desenha (a linha formatada, Copiar linha/código, "Caixa (104) · R$ 214,03 · vence…" ficam em
+    // detalhe-pagar-ui); aqui vale o que o servidor manda para ele, lido do banco
     const { json: c } = await contaApi("POST", { ...base, centroCustoId: "ccObra", formaPagamento: "BOLETO", boleto: BOLETO_CAIXA.linha });
-    const h = await detalheConta(c.id);
-    const t = sp(texto(h));
-    expect(h).toContain(">10492.00650 61000.100042 00997.263900 9 89810000021403<");
-    expect(h).toContain(`>${BOLETO_CAIXA.barras}<`);
-    expect(h).toContain('data-copiar="Copiar linha"');
-    expect(h).toContain('data-copiar="Copiar código"');
-    expect(t).toContain("Caixa (104) · R$ 214,03 · vence 10/05/2022");
-    expect(h).toContain('data-centro-custo="ccObra"');
-    expect(t).toContain("Forma de pagamento Boleto");
-    // FIN-35: sem boleto, sem o card ("Adicionar boleto" fica no ⋮ das ações); conta da NF: link para a nota
+    const d = (await detalheConta(c.id))!;
+    expect(d).toMatchObject({ linhaDigitavel: BOLETO_CAIXA.linha.replace(/\D/g, ""), codigoBarrasBoleto: BOLETO_CAIXA.barras, centroCustoId: "ccObra", formaPagamento: "BOLETO", notaCompra: null });
+    expect(d.centroCusto?.nome).toBe("Obra Shopping Norte");
+    // FIN-35: sem boleto, sem o bloco (o "Adicionar boleto" fica no ⋮ das ações); conta da NF: o vínculo com a nota
     const id = await nota1();
     await lancarApi(id, { itens: escolhas(id) });
-    const daNf = await detalheConta(contasDa(id)[0].id);
-    expect(daNf).not.toContain("data-boleto-conta");
-    expect(daNf).not.toContain("data-sem-boleto");
-    expect(daNf).toMatch(new RegExp(`<a (?=[^>]*data-nota-origem)(?=[^>]*href="/estoque/notas/${id}")`));
+    const daNf = (await detalheConta(contasDa(id)[0].id))!;
+    expect(daNf.linhaDigitavel).toBeNull();
+    expect(daNf.notaCompra?.id).toBe(id);
     logar(permissoesTotais(), "e2");
-    await expect(detalheConta(c.id)).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(await detalheConta(c.id)).toBeNull();
+    // a página antiga da conta leva à lista com o painel aberto
+    const { default: Pagina } = await import("@/app/(dashboard)/financeiro/contas-pagar/[id]/page");
+    await expect(Pagina({ params: Promise.resolve({ id: c.id }) })).rejects.toThrow(`NEXT_REDIRECT /financeiro/contas-pagar?conta=${c.id}`);
   });
 
   it("lista: link para o detalhe, centro de custo na linha, filtro por centro e por origem NF, marca de boleto", async () => {
@@ -599,7 +604,8 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
     expect(h).not.toContain('data-centro-custo="ccObra"');
     expect(h.match(/data-tem-boleto/g)).toHaveLength(1);
     // P6: o link para o detalhe é o Resumo do lançamento (a coluna Nº, com o número, nasce desligada no "Colunas")
-    expect(h).toMatch(/<a (?=[^>]*data-abrir-detalhes)(?=[^>]*href="\/financeiro\/contas-pagar\/[^"]+")/);
+    // PR C: o Resumo abre o painel do detalhe (um botão; a linha guarda o endereço ?conta=)
+    expect(h).toMatch(/<button (?=[^>]*data-abrir-detalhes)/);
     const soFrota = await listaContas({ centro: "ccFrota", periodo: "todos" });
     // O painel "Mais filtros" fica fechado mesmo com filtro ativo (as opções do select, inativos
     // inclusive, e o contador estão cobertos em contas-pagar-ui); aqui vale o que a lista mostra:

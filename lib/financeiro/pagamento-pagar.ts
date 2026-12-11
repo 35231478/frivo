@@ -34,6 +34,15 @@ export const PAGAMENTO_VALENDO = { estornadoEm: null } as const;
 
 export interface PagamentoEstorno { estornadoEm?: Date | string | null }
 
+/**
+ * PR C: a linha do tempo da despesa no painel "Detalhes da despesa": os dois tipos gravados em conta_pagar_eventos
+ * (EDITADA, CANCELADA) e os montados das outras colunas (criada, agendada, cada pagamento e cada estorno)
+ */
+export const ROTULO_EVENTO_CP: Record<string, string> = {
+  CRIADA: "Criada", EDITADA: "Editada", CANCELADA: "Cancelada", AGENDADA: "Marcada como agendada",
+  PAGAMENTO: "Pagamento informado", ESTORNO: "Pagamento estornado",
+};
+
 /** D10: a linha do estorno no histórico (quem, quando e o motivo; o valor é o do próprio pagamento, riscado) */
 export function textoDoEstorno(p: { estornadoEm?: Date | string | null; estornadoPor?: string | null; motivoEstorno?: string | null }): string | null {
   if (!p.estornadoEm) return null;

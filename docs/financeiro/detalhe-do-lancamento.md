@@ -514,6 +514,160 @@ duas colunas com padrão 0).
 | Editar lançamento | `detalhe-receber-editar-1366.png` | `detalhe-receber-editar-390.png` |
 | Mais ▾ | `detalhe-receber-editar-mais-1366.png` | `detalhe-receber-editar-mais-390.png` |
 
+## Como ficou (PR C — Contas a pagar)
+
+### O que mudou
+
+- **O mesmo painel no pagar** (p00–p02). `detalhe-conta-pagar.tsx` usa os blocos de `painel-detalhe.tsx` (moldura,
+  Bloco, Campo, ValorGrande, TabelaMovimentos, QuadroValores, Recolhivel) e o `PainelInformar` do PR B. Não há
+  componente novo de moldura: só o lado da despesa.
+  - Título "Detalhes da despesa" ou "Detalhes da parcela 2/3", com o número ao lado e os vínculos (NF, Pedido,
+    Obra) e o selo "a confirmar" do valor estimado.
+  - "Informações de lançamento": Fornecedor (ou o colaborador, no reembolso), Tipo de despesa (a origem: nota de
+    compra, pedido, repetição, despesa de campo, veículo, comissão ou lançamento manual), Data de competência,
+    Categoria, Centro de custo, Código de referência, Vencimento, Descrição e "Valor total" à direita. Depois, o que
+    só o Frivo tem: Previsão de pagamento, Forma de pagamento, Conta de pagamento, Banco do fornecedor (quando há),
+    Repetição e Obra.
+  - Na parcela: "Informações sobre a competência", com o link para as parcelas, e "Valor da parcela".
+  - "Informações detalhadas do pagamento": a tabela com Vencimento, Forma de pagamento, Conta, Valor R$,
+    Juros/Multa R$, Desconto R$ e Situação (sem Tarifas). Cada pagamento é uma linha (o estornado, riscado); a parte
+    em aberto é a última, com o relógio quando está agendada.
+  - O quadro "Valor em aberto × Valor pago (R$)", sem a linha de Tarifas.
+  - Avisos: agendado (com quem e quando) e o motivo do cancelamento.
+  - Seções que abrem e fecham: Observações, Anexos, Categorias (o rateio), Parcelas (as irmãs, cada uma abre no
+    mesmo painel), Boleto (linha formatada, código de barras, Copiar e o que a linha diz: emissor, valor e vencimento)
+    e Histórico (os eventos de `conta_pagar_eventos`, mais criada, agendada, pagamentos e estornos).
+- **Rodapé:** Voltar | Outras ações ▾ | Informar pagamento (só com a conta em aberto e a permissão).
+- **Informar pagamento empilhado** (`&painel=pagar`), o mesmo `PainelInformar` do receber, com o tipo despesa:
+  Valor da parcela, Data do pagamento, Forma, Conta, Valor pago, **Juros** e **Multa**, "Total Pago", Observações e
+  Comprovante. O Valor pago vai até o saldo; juros e multa entram só com o saldo inteiro (D11) e vão juntos em
+  `jurosMulta`, como o servidor já exige. O comprovante vai no pagamento, como antes.
+- **API nova:** `GET /api/contas-pagar/[id]/detalhe` (Financeiro › visualizar), servida por
+  `lib/financeiro/conta-pagar-detalhe-server.ts` (`detalheContaPagar`). O destino do reembolso (PIX ou conta) vem
+  mascarado para quem não pode ver dados de pagamento. O comprovante não vem (é pesado): só `temComprovante`.
+- **Lista:** clicar no Resumo do lançamento, no número ou no cartão (celular) abre o painel com `?conta=ID`, sem sair
+  da lista. O ⋮ › Ver detalhes também. O ⋮ › Informar pagamento abre detalhe + painel numa entrada só.
+- **A página antiga** `/financeiro/contas-pagar/[id]` só redireciona para `/financeiro/contas-pagar?conta=ID`. Assim,
+  os links que já existem (nota de compra, custo real da obra, documento do veículo, despesas de campo, Extrato,
+  Competência, conciliação e histórico) abrem o mesmo painel. `hrefContaPagar` não mudou; o novo
+  `hrefDetalhePagar` aponta direto para a lista.
+- **Ações:** `conta-pagar-acoes.tsx` virou o hook `useAcoesContaPagar` (o mesmo desenho do receber). O ⋮ da lista e
+  o Outras ações ▾ do painel saem dos MESMOS itens, com as mesmas permissões. O botão "Informar pagamento" e o ⋮ da
+  ficha antiga saíram com ela, e o modal antigo de pagamento (com o "confirmo juros ou multa") também.
+- **Sem SQL.** O pagar não ganhou coluna.
+
+### Decisões
+
+- **Editar** abre a página de edição (`/financeiro/contas-pagar/[id]/editar`), e não um nível empilhado. O Editar
+  do pagar é o formulário comum da despesa, que já tem as regras de repetição e rateio; empilhá-lo é um PR próprio.
+- **Desconto no pagamento** não existe no Frivo (`PagamentoContaPagar` não tem a coluna). A coluna "Desconto R$" fica,
+  como no Conta Azul, com 0,00, e o painel Informar pagamento não pede desconto. Entrar com desconto pede SQL
+  (aditivo, uma coluna): fica para um PR pequeno depois deste.
+- **Juros e Multa** são dois campos no Informar, mas o banco guarda a soma (`jurosMulta`). No quadro, a soma aparece
+  em Juros, e Multas fica 0. Separar pede a mesma coluna nova do desconto.
+- **"Vincular a um boleto DDA"** não entra: o Frivo não tem DDA.
+- **Outras ações do Informar** ("Confirmar e emitir recibo") não aparece no pagar: recibo é de quem recebe.
+- **"Visualizar lançamento"** (o pai da parcela) não existe no pagar: as parcelas do Frivo apontam para a primeira,
+  sem lançamento pai. No lugar, a seção Parcelas lista as irmãs, e cada uma abre no mesmo painel.
+- **A regra do dinheiro** (parcial é aceito, conta não se apaga, cancelar deixa no histórico) era o ⓘ da ficha
+  antiga e virou o ⓘ do "Valor total".
+- **O `painel` não é filtro lembrado:** a lista do pagar e a do receber passam `[conta, painel]` como navegação ao
+  `useListagemUrl`, então o painel aberto não volta sozinho na próxima visita.
+
+### Interface do componente (estável)
+
+```tsx
+// O mesmo endereço do receber: ?conta=ID e o nível de cima (&painel=pagar)
+const { id, abrir, fechar, painel, abrirPainel, abrirComPainel, fecharPainel } = useDetalheNaUrl({ inicial?, aceitar?, param? });
+
+<DetalheContaPagar
+  id={id} onFechar={fechar} onAbrirConta={abrir}
+  onAlterada?={...} fundo?="[data-lista-x]"
+  // opcionais, os três juntos: o nível empilhado no endereço (sem eles, o painel guarda o nível sozinho)
+  painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} />
+
+// As ações de uma conta a pagar, as mesmas no ⋮ da lista e no painel
+const acoes = useAcoesContaPagar({ conta, contaPadraoId?, painel?, onPainel?, onAlterada? });
+// acoes.itens(f, { comPagar?, onDetalhes? }), acoes.abrir("pagar" | "historico" | "recorrente" | "cancelar" | "estornar", { pagamentoId? }),
+// acoes.agendar("agendar" | "desagendar"), acoes.modais, acoes.podeMexer, acoes.podeEstornar
+<ContaPagarAcoes conta={...} contaPadraoId? onDetalhes? onPainel? />   // o ⋮ da lista
+```
+
+`PainelInformar` ganhou duas props opcionais (o receber não muda): `encargos` (os campos de encargo, na ordem; padrão:
+receita Juros, Multa, Desconto e Tarifa; despesa Juros, Multa e Desconto) e `rotuloAnexos` (padrão "Anexos"). O
+`motivoValor` passou a receber os encargos também: `motivoValor(valor, encargos)`. As regras do pagar estão em
+`lib/financeiro/detalhe-lancamento.ts`: `motivoValorPagamento`, `corpoDoPagamento` e `movimentosDoPagar`.
+
+### O que cada clique faz (PR C)
+
+| Onde | Clique | O que acontece |
+|---|---|---|
+| Lista | Resumo do lançamento, número, cartão (celular) | Abre o painel por cima e empilha `?conta=ID`; a lista fica igual por baixo |
+| Lista | ⋮ › Ver detalhes do lançamento | O mesmo |
+| Lista | ⋮ › Informar pagamento | Abre detalhe + Informar numa entrada só (`?conta=ID&painel=pagar`); Cancelar volta para a lista |
+| Lista | ⋮ › Editar lançamento / Adicionar boleto | Vai para a página de edição (no boleto, direto no campo) |
+| Lista | ⋮ › Marcar / Desmarcar como agendado | `POST /api/contas-pagar/lote` com a conta; toast; atualiza |
+| Lista | ⋮ › Histórico, Estornar, Repetir lançamento, Cancelar lançamento | Os modais de sempre (o cancelar pede o motivo; na repetida, até onde) |
+| Nota de compra, obra, veículo, despesas de campo, Extrato, Competência | Número da conta | A página antiga redireciona para a lista com o painel aberto |
+| Painel | Voltar, X, Esc, voltar do navegador | Fecha o painel; a lista volta como estava |
+| Painel, título | NF / Pedido / Obra | Vai para a nota, o pedido ou a obra |
+| Painel | ✎ Categoria, Centro de custo, Descrição | Edita ali (`PUT` só com o campo); com rateio, o lápis da categoria abre o Editar |
+| Painel | "N informadas" (com rateio) / "Parcelas" | Abre a seção Categorias / Parcelas e rola até ela |
+| Painel | Fornecedor do reembolso, "ficha do colaborador" | Vai para o cadastro do colaborador (na seção de pagamento, quando faltam os dados) |
+| Painel, tabela (em aberto) | Ações › Informar pagamento | Abre o Informar por cima e empilha `&painel=pagar` |
+| Painel, tabela (em aberto) | Ações › Marcar / Desmarcar como agendado | Pela rota do lote; o painel relê a conta (o relógio aparece ou some) |
+| Painel, tabela (em aberto) | Ações › Editar | Vai para a página de edição |
+| Painel, tabela (pagamento) | Ações › Estornar pagamento | Abre o estorno já com esse pagamento escolhido |
+| Painel, tabela (pagamento) | Ações › Baixar comprovante | Baixa o arquivo (só aparece se o pagamento tem comprovante) |
+| Painel, quadro | Seta | Mostra Descontos, Juros e Multas separados |
+| Painel, rodapé | Outras ações › Adicionar anexos / Adicionar observação | Abre a seção e o campo |
+| Painel, rodapé | Outras ações › os itens do ⋮ | Os mesmos da lista (sem Informar pagamento, que é o botão, e sem Ver detalhes) |
+| Painel, rodapé | Informar pagamento | Abre o Informar por cima e empilha `&painel=pagar` |
+| Painel | Observações › Inserir observação; Salvar / Cancelar | Grava a observação da conta (`PUT`) / fecha o campo |
+| Painel | Anexos › Inserir anexos; Concluir | Envia e remove anexos na hora / fecha e relê |
+| Painel | Parcela da lista de Parcelas | Abre essa parcela no mesmo painel (troca o endereço no lugar) |
+| Painel | Copiar linha / Copiar código | Copia a linha digitável / o código de barras |
+| Painel | ⓘ Valor total, Código de referência, Previsão | Dica |
+| Painel | Seta de cada seção | Abre / fecha |
+| Informar | Cancelar, X, Esc, voltar do navegador | Volta um nível (para o detalhe, ou para a lista se abriu da lista); nada é gravado |
+| Informar | Valor pago | Menos que o saldo: aviso de parcial; mais: o motivo ("Lance a diferença em Juros ou Multa") e Confirmar apagado |
+| Informar | Juros / Multa | Recalcula o "Total Pago"; com o Valor pago abaixo do saldo: motivo e Confirmar apagado |
+| Informar | Data, Forma, Conta | Vão no pagamento (sem conta, o motivo aparece e nada é enviado) |
+| Informar | Observações › Inserir observação | Abre o campo; o texto vai como observação do pagamento |
+| Informar | Comprovante (a seção) › escolher arquivo | PDF ou imagem, até 3 MB; vai no pagamento |
+| Informar | Seta de Observações / Comprovante | Abre / fecha |
+| Informar, rodapé | Confirmar pagamento | `POST /pagamentos` com o valor que saiu e `jurosMulta`; toast (parcial ou quitada); atualiza; volta um nível. Erro: fica no painel |
+
+### Conferido (11/12)
+
+- Suíte inteira: 970 arquivos passaram (580 pulados, os de Postgres), 13.004 testes passaram (5.133 pulados), 0 falha.
+- `tsc` limpo.
+- Os testes que olhavam a ficha antiga (a página `[id]`, o modal de pagamento e o ⋮ da ficha) foram trocados para o
+  painel e o ⋮ da lista; os de servidor (`leva-estoque-e21`, `decisoes-config-pg`) passaram a ler `detalheContaPagar`.
+- `detalhe-pagar-ui`: 15 testes novos (abrir e fechar pelo endereço, blocos, Ações, agendado, parcela, Informar
+  empilhado com Cancelar e Esc, parcial, juros e multa, erro do servidor, pagamentos, estorno, comprovante, boleto e
+  só leitura).
+- Com Postgres de verdade (`PG_TESTE_URL`): `decisoes-config-pg` (12 testes, com a rota nova: 200 para quem só vê o
+  financeiro, 404 para outra empresa) e `decimal-paginas-pg`.
+
+### Prints (PR C)
+
+Dados fictícios do seed de demonstração, tirados com `node docs/financeiro/detalhe-prints.mjs` (o "antes" no código do
+master, o "depois" neste branch). A parcela é a 1/3 da compra de compressores, marcada como agendada pelo próprio
+script.
+
+| Tela | 1366 | 390 |
+|---|---|---|
+| Antes: a ficha (outra página) | `detalhe-pagar-antes-pagar-ficha-1366.png` | `detalhe-pagar-antes-pagar-ficha-390.png` |
+| Antes: o modal de pagamento | `detalhe-pagar-antes-pagar-pagamento-1366.png` | `detalhe-pagar-antes-pagar-pagamento-390.png` |
+| Detalhes da despesa | `detalhe-pagar-depois-pagar-conta-1366.png` | `detalhe-pagar-depois-pagar-conta-390.png` |
+| Ações ▾ da linha em aberto | `detalhe-pagar-depois-pagar-acoes-1366.png` | `detalhe-pagar-depois-pagar-acoes-390.png` |
+| Parcela agendada | `detalhe-pagar-depois-pagar-parcela-1366.png` | `detalhe-pagar-depois-pagar-parcela-390.png` |
+| Outras ações ▾ | `detalhe-pagar-depois-pagar-outras-acoes-1366.png` | `detalhe-pagar-depois-pagar-outras-acoes-390.png` |
+| Conta paga | `detalhe-pagar-depois-pagar-paga-1366.png` | `detalhe-pagar-depois-pagar-paga-390.png` |
+| Informar pagamento | `detalhe-pagar-depois-pagar-informar-1366.png` | `detalhe-pagar-depois-pagar-informar-390.png` |
+| Informar, com juros e multa | `detalhe-pagar-depois-pagar-informar-juros-1366.png` | `detalhe-pagar-depois-pagar-informar-juros-390.png` |
+
 ## Diferenças com o Conta Azul (varredura)
 
 Esta varredura saiu da comparação com os prints e com a descrição acima, não de clicar no Conta Azul ao vivo. O que
@@ -521,7 +675,7 @@ precisa de conferência ao vivo está marcado assim.
 
 Legenda: **PR A** = corrigido aqui; **PR B** = Informar recebimento empilhado (juros, multa, desconto, tarifa), feito;
 **PR B2** = Editar lançamento empilhado, feito;
-**PR C** = Contas a pagar; **fica** = diferença aceita, com o motivo.
+**PR C** = Contas a pagar, feito; **depois** = PR pequeno a seguir; **fica** = diferença aceita, com o motivo.
 
 | Tela | Diferença | Onde |
 |---|---|---|
@@ -553,6 +707,10 @@ Legenda: **PR A** = corrigido aqui; **PR B** = Informar recebimento empilhado (j
 | Relatórios | Relação de contas a receber (PDF do filtro) | já existe (PR 8); conferir ao vivo |
 | Importar | Importar por planilha | já existe (PR 9); conferir ao vivo |
 | Imprimir | Impressão da lista | já existe (PR 8); conferir ao vivo |
-| Contas a pagar | Todo o detalhe acima, com Fornecedor, "Detalhes da despesa", "Valor pago", Desconto R$ (sem Tarifas), Agendado | PR C |
-| Contas a pagar | "Ver detalhes" leva a outra página (`/financeiro/contas-pagar/[id]`) | PR C (a página passa a abrir a lista com o painel) |
+| Contas a pagar | Todo o detalhe acima, com Fornecedor, "Detalhes da despesa", "Valor pago", Desconto R$ (sem Tarifas), Agendado | PR C (feito) |
+| Contas a pagar | "Ver detalhes" leva a outra página (`/financeiro/contas-pagar/[id]`) | PR C (feito: a página redireciona para a lista com o painel) |
+| Contas a pagar | Informar pagamento empilhado, com Juros e Multa e "Total Pago" | PR C (feito) |
+| Contas a pagar | Desconto no pagamento (e Juros separado de Multa no quadro) | depois (pede uma coluna aditiva em `PagamentoContaPagar`; ver Decisões do PR C) |
+| Contas a pagar | Editar lançamento empilhado | depois (hoje abre a página de edição, que já tem rateio e repetição) |
+| Contas a pagar | "Visualizar lançamento" da parcela | fica (o pagar não tem lançamento pai; a seção Parcelas lista as irmãs) |
 | Contas a pagar | "Vincular a um boleto DDA" | fica (o Frivo não tem DDA) |

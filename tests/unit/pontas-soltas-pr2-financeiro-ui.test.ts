@@ -68,7 +68,7 @@ const URL_HIST = "GET /api/contas-pagar/cp9/pagamentos";
 
 async function abrirHistorico() {
   const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
-  await montar(createElement(ContaPagarAcoes, { conta: CONTA, menu: true }));
+  await montar(createElement(ContaPagarAcoes, { conta: CONTA }));
   await clicarEl($("button[aria-label^='Ações']"), "menu");
   await clicarEl(botao("Histórico de pagamentos"), "Histórico de pagamentos");
 }

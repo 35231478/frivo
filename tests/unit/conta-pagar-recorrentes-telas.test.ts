@@ -159,7 +159,7 @@ describe("guardas das telas da despesa recorrente", () => {
   it("não existe tela de regras: a repetição mora dentro da conta", () => {
     expect(existe("app/(dashboard)/financeiro/contas-pagar/recorrentes/page.tsx"), "a tela foi removida").toBe(false);
     expect(existe("components/financeiro/recorrentes-view.tsx")).toBe(false);
-    for (const arq of ["components/financeiro/contas-pagar-view.tsx", "components/financeiro/conta-pagar-acoes.tsx", "app/(dashboard)/financeiro/contas-pagar/[id]/page.tsx"]) {
+    for (const arq of ["components/financeiro/contas-pagar-view.tsx", "components/financeiro/conta-pagar-acoes.tsx", "components/financeiro/detalhe/detalhe-conta-pagar.tsx"]) {
       expect(ler(arq), arq).not.toContain("contas-pagar/recorrentes");
     }
   });

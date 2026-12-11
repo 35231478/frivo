@@ -54,21 +54,21 @@ As partes 1 a 10 da proposta de Contas a receber estão todas publicadas:
 2b. ~~**PR B2: Editar lançamento empilhado**~~: feito em 11/12 na branch `claude/detalhe-lancamento-editar` (base:
    o PR B). Ver "Como ficou (PR B2)" no doc principal. Ficaram de fora, com o motivo: o "Recebido" ao salvar (virou
    "Salvar e informar recebimento") e os encargos previstos.
-3. **PR C: o mesmo detalhe no Contas a pagar.**
-   - Mesmo componente, com Fornecedor, "Detalhes da despesa", "Valor pago", Desconto R$ sem Tarifas e o relógio de agendado.
-   - Ações da parcela em aberto: Informar pagamento, Marcar/Desmarcar agendado, Editar.
-   - Rodapé: Voltar | Outras ações ▾ | Informar pagamento.
-   - A página `/financeiro/contas-pagar/[id]` passa a abrir a lista com o painel aberto.
-   - O pagar já tem histórico de eventos na master (`conta_pagar_eventos`, da Parte 5 da paridade); o Histórico do
-     painel usa ele.
-   - Não entra "Vincular a um boleto DDA".
+3. ~~**PR C: o mesmo detalhe no Contas a pagar**~~: feito em 11/12 na branch `claude/detalhe-lancamento-pagar` (base:
+   o PR B2). Ver "Como ficou (PR C)" no doc principal: o painel "Detalhes da despesa" com os blocos comuns, o Informar
+   pagamento empilhado (`&painel=pagar`, Juros e Multa), a API `GET /api/contas-pagar/[id]/detalhe` e a página
+   `[id]` redirecionando para a lista. Sem SQL.
+   - Ficaram para PRs pequenos depois: desconto no pagamento (com juros separado de multa), que pede uma coluna
+     aditiva em `PagamentoContaPagar`, e o Editar do pagar empilhado (hoje abre a página de edição).
 4. **Varredura ao vivo.** Clicar em tudo do receber e do pagar e completar a tabela de diferenças.
 
 ## Diferenças com o Conta Azul já achadas e ainda não corrigidas
 
 | Diferença | Onde corrige |
 |---|---|
-| Contas a pagar inteiro: detalhe em página separada, sem painel, sem Ações na linha | PR C |
+| ~~Contas a pagar inteiro: detalhe em página separada, sem painel, sem Ações na linha~~ | PR C (feito) |
+| Pagar: desconto no pagamento, e juros separado de multa no quadro | PR pequeno, com SQL aditivo |
+| Pagar: Editar lançamento empilhado | PR pequeno |
 | Lista, filtros, colunas, Nova, lote, relatórios, importar e imprimir: iguais pelos PRs 5 a 9, mas sem conferência ao vivo | varredura |
 
 Aceitas (ficam), com o motivo:
@@ -80,6 +80,8 @@ Aceitas (ficam), com o motivo:
 - "Desfazer conciliação": no Frivo é "Estornar recebimento".
 - Período lembrado só no mesmo dia: regra da casa.
 - DDA: o Frivo não tem.
+- "Visualizar lançamento" no pagar: as parcelas do pagar não têm lançamento pai; a seção Parcelas lista as irmãs.
+- "Confirmar e emitir recibo" no Informar pagamento: recibo é de quem recebe.
 
 ## Decisões tomadas
 
