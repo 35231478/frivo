@@ -1,45 +1,139 @@
-# Passagem: financeiro, paridade com o Conta Azul (11/12, segunda sessão)
+# Passagem: financeiro, paridade com o Conta Azul (11/12, fim da segunda sessão)
 
 Esta sessão juntou as duas frentes: o "Detalhe do lançamento" (`docs/financeiro/detalhe-do-lancamento.md` e
 `detalhe-do-lancamento-passagem.md`) e a paridade das demais telas (`docs/financeiro/paridade-demais-telas.md`).
-Parou aos 85% do contexto, como pedido.
+A varredura do Fluxo e do Extrato está em `docs/financeiro/varredura-fluxo-extrato.md`.
 
 ## Situação dos PRs
 
-| PR | O quê | Base | Situação |
-|---|---|---|---|
-| #742 | Detalhe no Contas a pagar (PR C) | master | No master |
-| #743 | Pagar: desconto e multa à parte no pagamento (PR D) | master | No master. O SQL `2027-05-28_pagamento_multa_desconto.sql` já foi aplicado em produção |
-| #744 | Pagar: Editar lançamento empilhado (PR E) | master | No master |
-| #745 | Receber: máscara de moeda no Valor do Editar (pendência do #737) | master | No master |
-| #747 (PR 6 da paridade) | A despesa abre o painel comum no Extrato e na Competência (`?despesa=ID`) | master | No master |
-| #748 (varredura) | Fluxo de caixa e Extrato: a tabela "o que cada clique faz", as diferenças com o CA e o rótulo do mês sem ação, corrigido | master | No master |
-| Ações em lote | Extrato: as seis Ações em lote do CA, na ordem dele (as duas do agendado são novas no Extrato), e a varredura com o que foi conferido no CA em 11/12 | master | Aberto (branch `claude/extrato-relatorios-lote`; é o PR desta passagem) |
+Todos no master: #742 (detalhe do pagar), #743 (desconto e multa no pagamento; o SQL
+`2027-05-28_pagamento_multa_desconto.sql` já está em produção), #744 (Editar empilhado no pagar), #745 (máscara de
+moeda no Editar do receber), #747 (a despesa abre o painel no Extrato e na Competência), #748 (varredura do Fluxo e
+do Extrato) e #749 (as seis Ações em lote do CA no Extrato). Nenhum PR aberto desta frente.
 
-Falta entrar só o das Ações em lote (este PR).
+## O que falta contra o Conta Azul
 
-## O que falta
+Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA aberto (ou print); o resto é código.
 
-1. **Extrato: Mais filtros e Colunas do CA** (`varredura-fluxo-extrato.md`, Diferenças):
-   - Faltam 10 dos 16 filtros: Baixa, Forma de pagamento, Origem, Previsão, Recorrência, Situação do agendamento,
-     Valor em aberto, Valor pago/recebido, Vencimento original e Data de cadastro.
-   - Faltam 3 das 14 colunas: Origem, Recorrência e Forma de pagamento.
-   - Cabe num PR pequeno: os dados já estão nas linhas do extrato, menos o agendamento.
-2. **Extrato: Importar ▾** com "Importar extrato (.OFX)":
-   - leva à janela da conta (`/financeiro/contas-financeiras/{id}?aba=pendentes&importar=1`);
-   - com uma conta filtrada, vai direto;
-   - com várias, pede a conta.
-3. **Conferido no Conta Azul em 11/12** (prints do usuário, fora do repositório):
-   - ~~Relatórios ▾ do Extrato~~: o CA tem "Fluxo de caixa mensal" e "Relatórios financeiros". O Frivo não tem
-     página de relatórios financeiros (o `/financeiro` é o Painel financeiro), então ficou só o primeiro. **Falta:**
-     ligar "Relatórios financeiros" quando houver essa página;
-   - ~~ordem das Ações em lote do Extrato~~: igualada no PR das Ações em lote (as seis do CA; sem o "Pagar pelo CA
-     de Bolso", que é do banco deles);
-   - ~~menu do relatório avançado do Fluxo~~: igual ao do CA (um item, "Análise por categorias");
-   - **ainda falta:** o print da página da Análise por categorias aberta no CA, para comparar o conteúdo;
-   - **ainda falta:** as linhas "conferir ao vivo" da varredura do receber e do pagar (`detalhe-do-lancamento.md`).
-4. **Achado antigo, ainda aberto:** o erro de hidratação do React no cartão do celular (`ResumoLancamento`) na
-   Competência e no Extrato. Acontece no master. Vale um PR à parte.
+### Extrato
+
+1. **Mais filtros: faltam 10 dos 16 do CA.** São Baixa, Forma de pagamento, Origem do lançamento, Previsão de
+   pagamento/recebimento, Recorrência, Situação do agendamento, Valor em aberto, Valor pago/recebido, Vencimento
+   original e Data de cadastro.
+   - Fazer: um item por filtro no `filtros={[...]}` da `BarraFiltros`, cada um com o seu parâmetro na URL, e o teste
+     de cada um em `linhaPassa`.
+   - Onde: `components/financeiro/extrato-view.tsx` (o `filtros={[` da BarraFiltros); `lib/financeiro/extrato.ts`
+     (`FiltrosExtrato`, `linhaPassa`); a leitura dos parâmetros em `lib/financeiro/extrato-server.ts`
+     (`extratoDaEmpresa`).
+   - Datas e valores já estão nas linhas. Forma de pagamento, recorrência, origem, data de cadastro e o agendado
+     (`agendadoEm`) ainda não chegam à linha: entram nos `select` de `lib/financeiro/movimentos-server.ts` e
+     `lib/financeiro/extrato-server.ts`, e depois no `Movimento` e na `LinhaExtrato` de `lib/financeiro/extrato.ts`
+     (`linhasEmAberto` para as linhas `ar-`/`ap-`).
+2. **Colunas: faltam 3 das 14 do CA** (Origem do lançamento, Recorrência e Forma de pagamento).
+   - Fazer: entram no menu "Colunas", desmarcadas, na ordem do CA.
+   - Onde: `components/financeiro/extrato-view.tsx` (a lista "As 14 do Conta Azul"). O dado é o mesmo que os filtros
+     do item 1 precisam levar até a linha.
+   - Cabe no mesmo PR dos filtros.
+3. **Importar ▾ não existe.** No CA ele fica ao lado de Imprimir.
+   - Fazer: o item "Importar extrato (.OFX)" leva à importação da conta
+     (`/financeiro/contas-financeiras/{id}?aba=pendentes&importar=1`). Com uma conta filtrada vai direto; com
+     várias, pede a conta.
+   - Onde: o cabeçalho de `components/financeiro/extrato-view.tsx`, ao lado de Exportar e Imprimir. A importação
+     é a de `app/(dashboard)/financeiro/contas-financeiras/[id]/page.tsx`.
+4. **Relatórios ▾ › "Relatórios financeiros"** depende da página nova (ver "Página Relatórios financeiros" abaixo).
+   - Fazer: um `ItemMenu` com link para `/financeiro/relatorios`, depois do "Fluxo de caixa mensal".
+   - Onde: `components/financeiro/extrato-view.tsx` (o `MenuAcoes rotulo="Relatórios"`) e o mesmo menu em
+     `components/financeiro/competencia-view.tsx`.
+5. **A linha agendada continua "Em aberto"** (no Contas a pagar ela mostra "Agendado").
+   - Conferir no CA se o Extrato dele mostra "Agendado". Se mostrar, a linha `ap-` usa `situacaoPagar` com o
+     `agendadoEm`, como a lista do pagar.
+   - Onde: `lib/financeiro/extrato.ts` (`linhasEmAberto`) e `lib/financeiro-status.ts` (`situacaoPagar`).
+
+### Fluxo de caixa
+
+6. **Análise por categorias foi feita pelo rascunho.** Não há print da página aberta no CA, só do menu que leva até
+   ela.
+   - Conferir: o print da página no CA, e então igualar colunas, totais e cliques.
+   - Onde: `components/financeiro/analise-categorias-view.tsx`, `lib/financeiro/analise-categorias.ts` e
+     `app/(dashboard)/financeiro/fluxo-caixa/categorias/page.tsx`.
+7. **"Acessar relatório avançado ▾" só existe no Diário.**
+   - Conferir: se o Mensal do CA também tem o menu. Se tiver, é o mesmo `MenuAcoes` no Mensal.
+   - Onde: `components/financeiro/fluxo-diario-view.tsx` (o menu) e a vista mensal do Fluxo
+     (`app/(dashboard)/financeiro/fluxo-caixa/page.tsx`, `?visao=mensal`).
+8. **Diferenças aceitas, sem fazer nada:** o Diário não tem "Gerar relatório" e o Mensal não tem "Filtrar
+   relatório", porque o Frivo calcula na hora (`varredura-fluxo-extrato.md`, Diferenças).
+
+### Competência
+
+9. **Erro de hidratação do React no cartão do celular** (`ResumoLancamento`), também no Extrato. Acontece no
+   master.
+   - Fazer: achar o que difere entre o servidor e o navegador (data ou fuso formatados na renderização é o
+     suspeito) e calcular igual nos dois.
+   - Onde: `components/financeiro/resumo-lancamento.tsx`.
+10. **Relatórios ▾ tem só o "Fluxo de caixa mensal".**
+    - Conferir: o Relatórios ▾ da Visão de competência no CA. Se tiver "Relatórios financeiros", ligar como no
+      item 4.
+    - Onde: `components/financeiro/competencia-view.tsx`.
+11. **Diferença aceita (decisão 3 da paridade):** não há editar em lote na Competência, só Excluir.
+
+### Contas a receber
+
+12. **Ainda por conferir no CA** (marcadas "conferir ao vivo" na varredura, `detalhe-do-lancamento.md`, tabela de
+    diferenças): as colunas e a ordenação da lista, a ordem dos "Mais filtros", os campos e o parcelamento da
+    Nova receita, os itens e a ordem das Ações em lote, a Relação de contas a receber (PDF), o Importar por
+    planilha e o Imprimir.
+    - Fazer: comparar com prints do CA e igualar o que divergir.
+    - Onde: `components/financeiro/contas-receber-view.tsx` (lista, filtros, Relatórios, Importar),
+      `lib/financeiro/acoes-lote.ts` (`ACOES_DA_LISTA`, a ordem do lote) e `components/financeiro/acoes-lote.tsx`.
+
+### Contas a pagar
+
+13. **As mesmas conferências do receber** (lista, Mais filtros, Nova despesa, Ações em lote, Relação de contas a
+    pagar, Importar, Imprimir). O lote do pagar já segue a ordem do print de 10/12 (P7).
+    - Onde: `components/financeiro/contas-pagar-view.tsx`, `lib/financeiro/acoes-lote.ts` e
+      `components/financeiro/acoes-lote.tsx`.
+
+### Detalhe do lançamento (receber e pagar)
+
+14. **Nada de código aberto.** O que difere do CA ficou como decisão, com o motivo em `detalhe-do-lancamento.md`
+    (Decisões e Diferenças):
+    - "Tipo de receita = Venda": o Frivo não tem venda;
+    - "Editar recebimento" é estornar e informar de novo;
+    - "Enviar cobrança" é aviso de pendência;
+    - o lançamento parcelado não se edita inteiro;
+    - "Desfazer conciliação" é "Estornar";
+    - o "Visualizar lançamento" da parcela do pagar não existe;
+    - não há DDA.
+
+    Se alguma decisão mudar, o detalhe fica em `components/financeiro/detalhe/` (`detalhe-conta-receber.tsx`,
+    `detalhe-conta-pagar.tsx`) e as ações em `components/financeiro/conta-receber-acoes.tsx` e
+    `conta-pagar-acoes.tsx`.
+
+### Página "Relatórios financeiros"
+
+15. **O que é no CA:** uma página própria, aberta pelo Relatórios ▾ do Extrato, que reúne os relatórios do
+    financeiro. Não temos print dela.
+    - **Conferir:** o print da página, com a lista de relatórios e os grupos.
+    - **Pelo que o CA costuma oferecer:** DRE gerencial, Fluxo de caixa (diário e mensal), Análise por categorias,
+      Visão de competência, Contas a receber e a pagar (relação), Inadimplência e Centros de custo.
+    - **Sugestão:** criar `/financeiro/relatorios` como um índice de cartões, um por relatório, cada um com o
+      nome, uma linha do que mostra e o link para o que o Frivo já tem:
+      - Fluxo de caixa diário e mensal: `/financeiro/fluxo-caixa`;
+      - Análise por categorias: `/financeiro/fluxo-caixa/categorias`;
+      - Visão de competência: `/financeiro/competencia`;
+      - Relação de contas a receber e a pagar (PDF): os Relatórios ▾ de `contas-receber-view.tsx` e
+        `contas-pagar-view.tsx`;
+      - Histórico: `/financeiro/historico`;
+      - Faturamento de contratos: `/financeiro/faturamento-contratos`.
+    - **O que o Frivo não tem** (DRE gerencial, Inadimplência, Centros de custo) entra como cartão
+      "em breve", sem link, ou fica fora até existir. Decisão do Edione.
+    - **Permissão:** a mesma do Fluxo de caixa (`financeiro` › `fluxoCaixa`); cada cartão só aparece para quem
+      pode abrir o relatório.
+    - **Onde:**
+      - a página nova: `app/(dashboard)/financeiro/relatorios/page.tsx`;
+      - o item no menu lateral: `components/layout/sidebar.tsx`;
+      - a página nos atalhos: `lib/navegacao/paginas-painel.ts`;
+      - o link no Relatórios ▾: os itens 4 e 10.
 
 ## Decisões desta sessão
 
@@ -51,17 +145,23 @@ Falta entrar só o das Ações em lote (este PR).
 - **Máscara de moeda:** todo campo de dinheiro usa `InputDinheiro`. O #745 trocou os três que restavam em
   `conta-receber-acoes.tsx`.
 - **"Só mês" da BarraPeriodo:** o rótulo é texto, e não botão, porque o menu de atalhos não existe nesse modo.
+- **Ações em lote do Extrato (#749):**
+  - são as seis do CA, na ordem dele;
+  - o agendado usa o lote do Contas a pagar;
+  - ao quitar sem conta escolhida, o lançamento sem conta aparece de fora já no resumo (pergunta 7);
+  - o "Pagar pelo CA de Bolso" não entra.
 
 ## Como conferir (servidor local)
 
 - **Banco e login:**
   - banco `frivo_prints` (usuário frivo/frivo), com o seed da demonstração e o SQL do #743 aplicado;
-  - login marina@polarclima.exemplo / demo-prints-polar.
+  - login marina@polarclima.exemplo / demo-prints-polar;
+  - se o PostgreSQL estiver parado: `service postgresql start`.
 - **Servidor:** `NODE_OPTIONS=--max-old-space-size=3072 npx next dev -p 3300`. Pare o servidor antes da suíte inteira.
 - **Prints:**
   - `docs/financeiro/detalhe-prints.mjs`, para o detalhe;
-  - `docs/financeiro/paridade-prints.mjs`, para a paridade. As telas novas são `extrato-despesa`,
-    `extrato-despesa-editar` e `competencia-despesa`, no PR 6.
+  - `docs/financeiro/paridade-prints.mjs`, para a paridade (as telas estão no objeto `TELAS`; as últimas são
+    `extrato-lote` e `extrato-lote-agendar`).
 - **Varredura:** `node docs/financeiro/varredura-cliques.mjs <saida.json> diario,mensal,categorias,extrato`. Um "nada"
   no resultado pede conferência à mão. O script não percebe:
   - a caixa de marcar que espera o Aplicar;
