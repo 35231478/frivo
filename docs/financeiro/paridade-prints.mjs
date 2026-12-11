@@ -57,6 +57,11 @@ const TELAS = {
       await page.locator('[data-item="editar-lancamento"]:visible').first().click(); await page.waitForTimeout(4000);
     } }],
   competencia: [{ nome: "competencia", rota: "/financeiro/competencia", larguras: [1366, 390] }],
+  // O clique numa receita: o painel comum "Detalhes da receita" por cima da lista (antes: ia para o Contas a receber)
+  "extrato-painel": [{ nome: "extrato-painel", rota: "/financeiro/extrato", larguras: [1366, 390],
+    antes: async (page) => { await abrirReceita(page, "extrato", ["r-", "ar-"]); } }],
+  "competencia-painel": [{ nome: "competencia-painel", rota: "/financeiro/competencia", larguras: [1366, 390],
+    antes: async (page) => { await abrirReceita(page, "competencia", ["cr-"]); } }],
   "conta-saldo": [{ nome: "conta-saldo", rota: "/financeiro/contas-financeiras", larguras: [1366, 390],
     antes: async (page) => {
       await page.locator("[data-editar-conta]:visible").first().click(); await page.waitForURL(/\/editar$/, { timeout: 240_000 }); await page.waitForTimeout(2500);
@@ -76,6 +81,13 @@ async function acoesDaConciliada(page) {
   await linha.locator('button[aria-label="Ações do lançamento"]').click(); await page.waitForTimeout(500);
 }
 
+/** Clica (como a pessoa) na primeira receita da lista: a linha da tabela no computador, o cartão no celular */
+async function abrirReceita(page, tela, prefixos) {
+  const sel = prefixos.flatMap((p) => [`[data-linha-${tela}^="${p}"]:visible td:nth-child(3)`, `[data-cartao-linha^="${p}"]:visible a`]).join(", ");
+  await page.locator(sel).first().click();
+  await page.waitForTimeout(6000);
+}
+
 const browser = await chromium.launch();
 try {
   for (const [id, shots] of Object.entries(TELAS)) {
@@ -93,6 +105,8 @@ try {
         await page.waitForFunction(() => !document.body.innerText.includes("Carregando") && !document.querySelector(".animate-pulse"), null, { timeout: 60_000 }).catch(() => {});
         await page.waitForTimeout(2500);
         if (s.antes) await s.antes(page);
+        // O selo do modo de desenvolvimento do Next (só no servidor local) não entra no print
+        await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" }).catch(() => {});
         const arquivo = join(PASTA, `${prefixo}-${s.nome}-${w}.png`);
         await page.screenshot({ path: arquivo, fullPage: false });
         console.log(arquivo);
