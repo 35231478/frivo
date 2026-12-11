@@ -17,8 +17,9 @@ describe("O catálogo", () => {
   const cat = catalogoRelatorios(2026);
 
   it("os grupos na ordem do Conta Azul, só os que o Frivo tem (a DRE pela competência, no ano de hoje)", () => {
-    expect(cat.map((g) => g.nome)).toEqual(["DRE", "Fluxo de caixa", "Análise financeira", "Vendas", "Estoque"]);
+    expect(cat.map((g) => g.nome)).toEqual(["DRE", "Fluxo de caixa", "Visão de caixa", "Análise financeira", "Vendas", "Estoque"]);
     expect(cat[0].relatorios.map((r) => [r.id, r.href, r.modo])).toEqual([["dre", "/financeiro/relatorios/dre?ano=2026", "pagina"]]);
+    expect(cat[2].relatorios.map((r) => [r.id, r.href, r.modo])).toEqual([["visao-de-caixa", "/financeiro/relatorios/visao-de-caixa?ano=2026", "pagina"]]);
   });
 
   it("cada relatório tem nome, uma linha de descrição e um destino que existe no Frivo", () => {
@@ -44,14 +45,14 @@ describe("O catálogo", () => {
 
 describe("Quem vê o quê", () => {
   it("o administrador vê todos", () => {
-    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(9);
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(10);
   });
 
   it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
     const so = (p: Permissoes) => ids(relatoriosVisiveis(2026, { permissoes: p, role: "USUARIO" }, ligado));
     expect(so({ financeiro: { contasReceber: true } })).toEqual(["relacao-receber"]);
     expect(so({ financeiro: { visualizar: true } })).toEqual(["relacao-pagar"]);
-    expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "fluxo-diario", "fluxo-mensal", "analise-categorias", "relacao-lancamentos"]);
+    expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "analise-categorias", "relacao-lancamentos"]);
     expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
     expect(so({ estoque: { visualizar: true } })).toEqual(["posicao-estoque"]);
     expect(relatoriosVisiveis(2026, { permissoes: { financeiro: { contasReceber: true } }, role: "USUARIO" }, ligado).map((g) => g.id)).toEqual(["analise-financeira"]);

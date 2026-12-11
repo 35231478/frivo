@@ -89,6 +89,12 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
       ],
     },
     {
+      id: "visao-caixa", nome: "Visão de caixa", relatorios: [
+        { id: "visao-de-caixa", nome: "Visão de caixa", href: hrefDre("caixa", ano), modo: "pagina", exige: FLUXO,
+          descricao: "O resultado do ano mês a mês pelo que entrou e saiu das contas, na mesma estrutura da DRE." },
+      ],
+    },
+    {
       id: "analise-financeira", nome: "Análise financeira", relatorios: [
         { id: "analise-categorias", nome: "Análise por categorias", href: "/financeiro/fluxo-caixa/categorias", modo: "pagina", exige: FLUXO,
           descricao: "Quanto entrou e saiu em cada categoria no período, realizado ou previsto." },
