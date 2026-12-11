@@ -142,15 +142,15 @@ describe("⋮ Parcelar", () => {
 });
 
 describe("Informar recebimento: total ou parcial", () => {
-  it("conta já recebida em parte: mostra conta/recebido/falta; o que falta vem preenchido; menos = PARCIAL com aviso e toast", async () => {
+  it("conta já recebida em parte: valor da parcela travado; o que falta vem preenchido; menos = PARCIAL com aviso e toast", async () => {
     await menu({ valorRecebido: 400 });
     await clicar(itemMenu("receber"));
-    expect($$("[data-resumo-baixa] dd").map(txt)).toEqual([expect.stringMatching(/1\.000,00/), expect.stringMatching(/400,00/), expect.stringMatching(/600,00/)]);
-    expect($<HTMLInputElement>("[data-valor-recebido]")!.value).toBe("600");
-    await digitar($("[data-valor-recebido]"), "250");
+    expect($<HTMLInputElement>("[data-valor-parcela]")!.value).toBe("1.000,00");
+    expect($<HTMLInputElement>("[data-valor-informar]")!.value).toBe("600,00");
+    await digitar($("[data-valor-informar]"), "250");
     expect(txt($("[data-aviso-parcial]"))).toMatch(/^Recebimento parcial: continuam em aberto R\$\s?350,00\.$/);
-    expect(txt($("[data-confirmar-recebimento]"))).toBe("Confirmar recebimento parcial");
-    await clicar($("[data-confirmar-recebimento]"));
+    expect($("[data-confirmar-informar]")!.getAttribute("aria-label")).toBe("Confirmar recebimento"); // no celular, "Confirmar"
+    await clicar($("[data-confirmar-informar]"));
     const [post] = enviados("POST");
     expect(post.url).toBe("/api/contas-receber/cr1/recebimentos");
     expect(post.corpo).toMatchObject({ valor: 250 });
@@ -160,30 +160,30 @@ describe("Informar recebimento: total ou parcial", () => {
   it("pergunta 7: conta bancária obrigatória; a conta sem conta vem com a padrão da empresa; sem nenhuma, nada vai ao servidor", async () => {
     await menu({ contaBancariaId: null, contaPadraoId: "cbPadrao" });
     await clicar(itemMenu("receber"));
-    expect(txt($("[data-informar-recebimento]"))).toContain("Conta de recebimento");
-    await clicar($("[data-confirmar-recebimento]"));
+    expect(txt($("[data-painel-informar]"))).toContain("Conta");
+    await clicar($("[data-confirmar-informar]"));
     expect(enviados("POST")[0].corpo).toMatchObject({ contaBancariaId: "cbPadrao" });
 
     chamadas.length = 0;
     await menu({ contaBancariaId: null, contaPadraoId: null });
     await clicar(itemMenu("receber"));
-    await clicar($("[data-confirmar-recebimento]"));
+    await clicar($("[data-confirmar-informar]"));
     expect(enviados("POST")).toEqual([]);
-    expect(txt($("[data-informar-recebimento]"))).toContain("Informe a conta de recebimento.");
+    expect(txt($("[data-erro-informar]"))).toBe("Informe a conta de recebimento.");
   });
 
   it("mais que o saldo, ou parte com boleto emitido: o motivo aparece e nada vai ao servidor", async () => {
     await menu({ valorRecebido: 400 });
     await clicar(itemMenu("receber"));
-    await digitar($("[data-valor-recebido]"), "600.01");
-    expect(txt($("[data-invalido-baixa]"))).toMatch(/^O valor passa do que falta receber \(R\$\s?600,00\)\.$/);
-    expect($<HTMLButtonElement>("[data-confirmar-recebimento]")!.disabled).toBe(true);
+    await digitar($("[data-valor-informar]"), "600,01");
+    expect(txt($("[data-motivo-informar]"))).toMatch(/^O valor passa do que falta receber \(R\$\s?600,00\)\.$/);
+    expect($<HTMLButtonElement>("[data-confirmar-informar]")!.disabled).toBe(true);
     await menu({ boletoStatus: "EMITIDO" });
     await clicar(itemMenu("receber"));
-    await digitar($("[data-valor-recebido]"), "100");
-    expect(txt($("[data-invalido-baixa]"))).toBe("Boleto emitido: cancele o boleto para receber só uma parte.");
-    await digitar($("[data-valor-recebido]"), "1000"); // a baixa total por fora continua livre
-    expect($("[data-invalido-baixa]")).toBeNull();
+    await digitar($("[data-valor-informar]"), "100");
+    expect(txt($("[data-motivo-informar]"))).toBe("Boleto emitido: cancele o boleto para receber só uma parte.");
+    await digitar($("[data-valor-informar]"), "1000"); // a baixa total por fora continua livre
+    expect($("[data-motivo-informar]")).toBeNull();
     expect(enviados("POST")).toEqual([]);
   });
 });

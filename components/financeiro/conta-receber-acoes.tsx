@@ -26,6 +26,11 @@ import {
 } from "lucide-react";
 import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
 import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
+import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
+import type { PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
+
+/** O nível empilhado por cima do detalhe (PR B): qual está aberto e como abrir e fechar (use-detalhe-na-url) */
+export interface ControlePainel { atual: PainelEmpilhado | null; abrir: (p: PainelEmpilhado) => void; fechar: () => void }
 
 /** O que a conferência no banco achou, em uma frase */
 const TEXTO_CONFERENCIA = {
@@ -128,10 +133,17 @@ export type AcaoContaReceber = Exclude<Modais, null>;
  * "Detalhe do lançamento" (Ações da linha, rodapé, Outras ações) chamam os MESMOS modais. `abrir` abre o modal da
  * ação; `modais` vai na árvore de quem usa. As regras são as do servidor (lib/financeiro/conta-receber-gestao).
  */
-export function useAcoesContaReceber({ conta, categorias = [], onAlterada }: {
+export function useAcoesContaReceber({ conta, categorias = [], onAlterada, painel, onInformar }: {
   conta: ContaAcoes; categorias?: Categoria[];
   /** Uma ação mudou a conta (o painel relê) */
   onAlterada?: () => void;
+  /**
+   * PR B: o nível empilhado por cima do detalhe ("Informar recebimento"), quando quem usa guarda no endereço
+   * (`?painel=receber`). Sem ele, o hook guarda sozinho (sem endereço) e mostra o mesmo painel.
+   */
+  painel?: ControlePainel;
+  /** A linha da lista: "Informar recebimento" abre o painel da conta no detalhe (quem mostra é o detalhe), não aqui */
+  onInformar?: () => void;
 }) {
   const router = useRouter();
   const { pode } = usePermissoes();
@@ -151,6 +163,9 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada }: {
   const [estornoInicial, setEstornoInicial] = useState<string | null>(null);
   const fechar = () => setModal(null);
   const pronto = () => { fechar(); router.refresh(); onAlterada?.(); };
+  // O painel de cima: o do endereço (detalhe) ou um local (quem não guarda no endereço)
+  const [painelLocal, setPainelLocal] = useState<PainelEmpilhado | null>(null);
+  const ctlPainel: ControlePainel = painel ?? { atual: painelLocal, abrir: setPainelLocal, fechar: () => setPainelLocal(null) };
   const ehParcela = !!conta.lancamentoId;
 
   const regra = { ...conta, notas: conta.notas ?? [] };
@@ -204,7 +219,29 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada }: {
     if (acao === "perda") setPerdaDoEditar(false);
     if (acao === "reverterPerda") setReverterDoEditar(false);
     if (acao === "estornar") setEstornoInicial(opcoes.recebimentoId ?? null);
+    // Informar recebimento é um painel empilhado (como no Conta Azul), não um modal
+    if (acao === "receber") { if (onInformar) onInformar(); else ctlPainel.abrir("receber"); return; }
     setModal(acao);
+  }
+
+  /** "Confirmar recebimento" / "Confirmar e emitir recibo" do painel: grava e volta um nível */
+  async function confirmarRecebimento(d: DadosInformar, { emitirRecibo }: { emitirRecibo: boolean }): Promise<string | null> {
+    // A aba do recibo abre já no clique (o navegador bloqueia a que abre depois da resposta)
+    const janela = emitirRecibo ? window.open("", "_blank") : null;
+    const e = await enviar(`/api/contas-receber/${conta.id}/recebimentos`, "POST", {
+      valor: d.valor, data: d.data, formaPagamento: d.formaPagamento, comentario: d.comentario,
+      juros: d.juros, multa: d.multa, desconto: d.desconto, tarifa: d.tarifa,
+      // Só se mudou (a conta bancária da conta vale por padrão; inativa não é escolha nova)
+      ...(d.contaBancariaId !== (conta.contaBancariaId ?? "") && { contaBancariaId: d.contaBancariaId || null }),
+    });
+    if (e) { janela?.close(); return e; }
+    const parcial = !quitaConta(conta, d.valor);
+    const falta = formatarMoeda(Math.round((saldoDaConta(conta) - d.valor) * 100) / 100);
+    toast(parcial ? `Recebimento parcial de ${formatarMoeda(d.valor)} em ${conta.numero}. Falta ${falta}.` : `${conta.numero} recebida.`, "sucesso");
+    if (janela) janela.location.href = hrefRecibo(conta.id);
+    ctlPainel.fechar();
+    router.refresh(); onAlterada?.();
+    return null;
   }
 
   const modais = (
@@ -245,9 +282,15 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada }: {
         <BoletoEmitido conta={conta} boleto={boleto} onAlterado={pronto} />
       </Modal>
 
-      <Modal aberto={modal === "receber"} onFechar={fechar} titulo={`Informar recebimento — ${conta.numero}`}>
-        <InformarRecebimento conta={conta} onPronto={pronto} onCancelar={fechar} />
-      </Modal>
+      {/* PR B: o "Informar recebimento" do Conta Azul, empilhado por cima do detalhe (Cancelar volta um nível) */}
+      {!onInformar && conta.id && (
+        <PainelInformar aberto={ctlPainel.atual === "receber"} tipo="receita" numero={conta.numero} valorParcela={conta.valor} saldo={saldoDaConta(conta)}
+          inicial={{ formaPagamento: conta.formaPagamento ?? null, contaBancariaId: conta.contaBancariaId || conta.contaPadraoId || "" }}
+          motivoValor={(v) => motivoValorRecebimento(conta, v) ?? motivoParcialComBoleto(conta, v)}
+          motivoRecibo={(quita) => (quita ? null : "O recibo sai quando a conta fica toda recebida. Confirme o recebimento parcial e emita o recibo depois.")}
+          anexos={<AnexosDaConta contaId={conta.id} />}
+          onCancelar={ctlPainel.fechar} onConfirmar={confirmarRecebimento} />
+      )}
       <Modal aberto={modal === "parcelar"} onFechar={fechar} titulo={`Parcelar ${conta.numero}`} tamanho="lg">
         <ParcelarConta conta={conta} onPronto={pronto} onCancelar={fechar} />
       </Modal>
@@ -281,7 +324,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada }: {
     </>
   );
 
-  return { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais, modal };
+  return { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais, modal, painel: ctlPainel.atual };
 }
 
 /**
@@ -293,14 +336,16 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada }: {
  * detalhes do lançamento, Excluir parcela, Renegociar), cada um levando à ação que o Frivo já tinha. Depois deles, os
  * que só o Frivo tem. Os modais são os do useAcoesContaReceber (os mesmos do painel "Detalhe do lançamento").
  */
-export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirConta, onAlterada }: {
+export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirConta, onAlterada, onInformar }: {
   conta: ContaAcoes; categorias?: Categoria[]; onDetalhes: () => void;
   /** Abre outra conta nos detalhes ("Ver detalhes do lançamento", na parcela) */
   onAbrirConta?: (id: string) => void;
   /** Uma ação mudou a conta */
   onAlterada?: () => void;
+  /** PR B: "Informar recebimento" abre o painel da conta (?conta=ID&painel=receber); sem ele, o painel abre aqui */
+  onInformar?: () => void;
 }) {
-  const { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada });
+  const { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onInformar });
   const { ehParcela, quitada, boletoEmitido, naoReceber, naoCancelar, naoExcluir, naoRecibo, naoParcelar, naoPerda, temEstorno, naoEstornar, naoRenegociar, podeDesfazer, podePerdas } = regras;
 
   return (
@@ -632,78 +677,6 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Cancelar</Button>
         <Button loading={salvando} onClick={salvar} data-salvar-conta>Salvar</Button>
-      </div>
-    </div>
-  );
-}
-
-function InformarRecebimento({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPronto: () => void; onCancelar: () => void }) {
-  const saldo = saldoDaConta(conta);
-  const recebido = conta.valorRecebido ?? 0;
-  // Padrão: o que falta (baixa total). Menos que isso = baixa PARCIAL: o resto continua em aberto
-  const [valor, setValor] = useState(String(saldo));
-  const [data, setData] = useState(chaveHojeBR());
-  const [forma, setForma] = useState(conta.formaPagamento ?? "");
-  const [contaBancariaId, setContaBancariaId] = useState(conta.contaBancariaId || conta.contaPadraoId || "");
-  const [comentario, setComentario] = useState("");
-  const [salvando, setSalvando] = useState(false);
-  const [erro, setErro] = useState("");
-
-  const v = Number(valor);
-  const parcial = v > 0 && !quitaConta(conta, v);
-  const invalido = motivoValorRecebimento(conta, v) ?? motivoParcialComBoleto(conta, v);
-
-  async function confirmarBaixa() {
-    if (!data) { setErro("Informe a data do recebimento."); return; }
-    if (invalido) { setErro(invalido); return; }
-    const semConta = motivoSemConta("receber", contaBancariaId);
-    if (semConta) { setErro(semConta); return; }
-    setErro(""); setSalvando(true);
-    const e = await enviar(`/api/contas-receber/${conta.id}/recebimentos`, "POST", {
-      valor: v, data, formaPagamento: forma || null, comentario: comentario.trim() || null,
-      // Só se mudou (a conta bancária da conta vale por padrão; inativa não é escolha nova)
-      ...(contaBancariaId !== (conta.contaBancariaId ?? "") && { contaBancariaId: contaBancariaId || null }),
-    });
-    setSalvando(false);
-    if (e) { setErro(e); return; }
-    const falta = formatarMoeda(Math.round((saldo - v) * 100) / 100);
-    toast(parcial ? `Recebimento parcial de ${formatarMoeda(v)} em ${conta.numero}. Falta ${falta}.` : `${conta.numero} recebida.`, "sucesso");
-    onPronto();
-  }
-
-  return (
-    <div className="space-y-4" data-informar-recebimento>
-      <Erro texto={erro} />
-      <dl className="bg-surface-alt rounded-lg p-3 text-sm grid grid-cols-3 gap-2" data-resumo-baixa>
-        <div><dt className="text-xs text-ink-muted">Valor da conta</dt><dd className="font-semibold text-ink tabular-nums">{formatarMoeda(conta.valor)}</dd></div>
-        <div><dt className="text-xs text-ink-muted">Já recebido</dt><dd className="font-semibold text-success-700 tabular-nums">{formatarMoeda(recebido)}</dd></div>
-        <div><dt className="text-xs text-ink-muted">Falta receber</dt><dd className="font-semibold text-atencao-texto tabular-nums" data-valor-baixa>{formatarMoeda(saldo)}</dd></div>
-      </dl>
-      <FormGrid>
-        <FormField label="Valor recebido" required dica="Menos que o que falta = recebimento parcial: o restante continua em aberto, no mesmo vencimento.">
-          <Input type="number" step="0.01" min="0.01" max={saldo} value={valor} onChange={(e) => setValor(e.target.value)} aria-label="Valor recebido" data-valor-recebido />
-        </FormField>
-        <FormField label="Data do recebimento" required><InputData value={data} onChange={setData} aria-label="Data do recebimento" /></FormField>
-      </FormGrid>
-      {parcial && !invalido && (
-        <p className="text-sm text-atencao-texto" data-aviso-parcial>Recebimento parcial: continuam em aberto <strong>{formatarMoeda(Math.round((saldo - v) * 100) / 100)}</strong>.</p>
-      )}
-      {invalido && valor !== "" && <p role="alert" className="text-sm text-atrasado-texto" data-invalido-baixa>{invalido}</p>}
-      <FormGrid>
-        <FormField label="Forma de pagamento">
-          <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label="Forma de pagamento">
-            <option value="">Não informada</option>
-            {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Select>
-        </FormField>
-      </FormGrid>
-      <CampoContaBancaria lado="receber" valor={contaBancariaId} onChange={setContaBancariaId} />
-      <FormField label="Comentário" dica="Fica na linha do tempo da conta."><Textarea value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} maxLength={500} /></FormField>
-      {/* QA-63: rodapé fixo no fim do diálogo que rola. No celular o formulário passa da altura da tela, e o botão
-          principal ficava abaixo da dobra sem pista. -mx-5/-mb-5 encostam o rodapé nas bordas do miolo (p-5) do Modal */}
-      <div className="sticky bottom-0 z-10 -mx-5 -mb-5 px-5 py-3 bg-white border-t border-surface-border flex flex-col-reverse sm:flex-row sm:justify-end gap-2" data-rodape-recebimento>
-        <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Cancelar</Button>
-        <Button loading={salvando} onClick={confirmarBaixa} disabled={!!invalido} data-confirmar-recebimento><CheckCircle2 className="w-4 h-4" /> {parcial ? "Confirmar recebimento parcial" : "Confirmar recebimento"}</Button>
       </div>
     </div>
   );

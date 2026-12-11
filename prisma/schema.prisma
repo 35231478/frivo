@@ -4979,6 +4979,11 @@ model ContaReceberRecebimento {
   jurosMulta      Decimal         @default(0) @map("juros_multa") @db.Decimal(12, 2)
   /// Boleto pago com desconto: o quanto o banco recebeu A MENOS do valor (a conta quita assim mesmo)
   desconto        Decimal         @default(0) @db.Decimal(12, 2)
+  /// PR B do detalhe (Informar recebimento como o Conta Azul): a parte de `jurosMulta` que é multa. Os juros são
+  /// `jurosMulta - multa`; `jurosMulta` continua sendo a soma dos dois (relatórios antigos não mudam)
+  multa           Decimal         @default(0) @db.Decimal(12, 2)
+  /// A tarifa que o banco descontou do recebimento: entra A MENOS no caixa (a conta quita assim mesmo)
+  tarifa          Decimal         @default(0) @db.Decimal(12, 2)
   /// Dia do recebimento (dia civil, meia-noite UTC — como data_recebimento)
   data            DateTime
   formaPagamento  FormaPagamento? @map("forma_pagamento")

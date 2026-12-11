@@ -85,9 +85,12 @@ export function partesDoRecebimento(saldo: number, recebido: number | null): { v
   return { valor: saldo, jurosMulta: dif > 0 ? dif / 100 : 0, desconto: dif < 0 ? -dif / 100 : 0 };
 }
 
-/** O dinheiro que entrou num recebimento: o valor que abateu a conta, mais juros e multa, menos desconto */
-export const dinheiroDoRecebimento = (r: { valor: unknown; jurosMulta?: unknown; desconto?: unknown }) =>
-  Math.round((Number(r.valor) + Number(r.jurosMulta ?? 0) - Number(r.desconto ?? 0)) * 100) / 100;
+/**
+ * O dinheiro que entrou num recebimento: o valor que abateu a conta, mais juros e multa, menos desconto e tarifa (a
+ * tarifa que o banco cobra sai do que entra; PR B do detalhe do lançamento). É o que bate com o extrato do banco.
+ */
+export const dinheiroDoRecebimento = (r: { valor: unknown; jurosMulta?: unknown; desconto?: unknown; tarifa?: unknown }) =>
+  Math.round((Number(r.valor) + Number(r.jurosMulta ?? 0) - Number(r.desconto ?? 0) - Number(r.tarifa ?? 0)) * 100) / 100;
 
 /** Os códigos do boleto (o Inter emite em segundo plano: podem chegar só na consulta seguinte) */
 export function codigosDaConsulta(det: any): { nossoNumero: string | null; linhaDigitavel: string | null; codigoBarras: string | null; pixCopiaECola: string | null } {

@@ -4,6 +4,7 @@
 //   DATABASE_URL=postgresql://…@localhost/… node docs/financeiro/detalhe-prints.mjs <prefixo> <tela>[,<tela>...]
 //   ex.: node docs/financeiro/detalhe-prints.mjs detalhe-receber-antes gaveta          (servidor na master)
 //        node docs/financeiro/detalhe-prints.mjs detalhe-receber-depois conta,acoes,parcela,outras-acoes,recebida,dica
+//        node docs/financeiro/detalhe-prints.mjs detalhe-receber informar,informar-parcial,informar-outras   (PR B)
 //
 // "preparar" (sempre roda antes): cria, uma vez, uma receita parcelada em 3 (a primeira vence neste mês) e uma despesa
 // parcelada em 3, pela API do sistema, para haver parcela na demonstração. Os dados são os fictícios do seed.
@@ -99,7 +100,38 @@ const TELAS = {
   recebida: { larguras: [1366, 390], conta: "recebida" },
   // A dica é de passar o mouse: só no computador (no celular a lista é de cartões, sem o resumo com dica)
   dica: { larguras: [1366], antes: async (page) => { await page.locator("[data-resumo-lancamento] [data-abrir-detalhes]").first().hover(); await page.waitForTimeout(900); } },
+  // PR B: o "Informar recebimento" empilhado por cima do detalhe (pelo rodapé, como a pessoa faz)
+  informar: { larguras: [1366, 390], conta: "aberta", antes: (page) => abrirInformar(page) },
+  "informar-parcial": { larguras: [1366, 390], conta: "aberta", antes: async (page) => {
+    await abrirInformar(page);
+    const p = page.locator("[data-painel-informar]");
+    const saldo = await p.locator("[data-valor-informar]").inputValue();
+    const metade = Math.round(Number(saldo.replace(/\./g, "").replace(",", ".")) * 50) / 100;
+    await digitar(page, p.locator("[data-valor-informar]"), metade.toFixed(2).replace(".", ","));
+    await digitar(page, p.locator('[data-encargo="juros"]'), "12,50");
+    await digitar(page, p.locator('[data-encargo="tarifa"]'), "3,49");
+    await p.locator("[data-aviso-parcial]").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+  } },
+  "informar-outras": { larguras: [1366, 390], conta: "aberta", antes: async (page) => {
+    await abrirInformar(page);
+    await page.locator("[data-painel-informar] [data-outras-acoes-informar]").click();
+    await page.waitForTimeout(500);
+  } },
 };
+
+async function abrirInformar(page) {
+  await page.locator("[data-rodape-detalhe] [data-detalhes-receber]").last().click();
+  await page.locator("[data-painel-informar]").waitFor({ timeout: 60_000 });
+  // A lista de contas bancárias chega depois ("Carregando…" no campo Conta)
+  await page.waitForFunction(() => !document.querySelector("[data-painel-informar]")?.textContent?.includes("Carregando"), null, { timeout: 60_000 }).catch(() => {});
+  await page.waitForTimeout(1200);
+}
+async function digitar(page, campo, valor) {
+  await campo.fill(valor);
+  await campo.blur();
+  await page.waitForTimeout(200);
+}
 
 const browser = await chromium.launch();
 try {

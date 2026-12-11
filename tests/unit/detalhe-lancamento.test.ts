@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  ROTULOS_LANCAMENTO, detalheDoEndereco, enderecoComDetalhe, linhasDaDicaDoResumo, quadroDeValores, tipoDeReceita, tituloDoDetalhe,
+  ROTULOS_LANCAMENTO, detalheDoEndereco, ehPainel, enderecoComDetalhe, enderecoComPainel, linhasDaDicaDoResumo, motivoEncargosRecebimento,
+  quadroDeValores, tipoDeReceita, tituloDoDetalhe, totalDoRecebimento,
 } from "@/lib/financeiro/detalhe-lancamento";
 import { paraLembrar } from "@/lib/listagem/filtros-lembrados";
 
@@ -74,7 +75,18 @@ describe("quadro Valor em aberto × Valor recebido", () => {
     expect(q.recebido.total).toBe(0);
   });
 
-  it("recebimentos: parcelas, juros (o jurosMulta) e descontos; multas e tarifas 0,00 até o PR B; estornado não conta", () => {
+  it("PR B: multa sai do jurosMulta (juros = jurosMulta − multa); tarifa abate o total, como o desconto", () => {
+    const q = quadroDeValores({
+      saldo: 0,
+      recebimentos: [
+        { valor: 1000, jurosMulta: 30, multa: 20, desconto: 15, tarifa: 3.5 },
+        { valor: 500, jurosMulta: 0, desconto: 0, tarifa: 2 },
+      ],
+    });
+    expect(q.recebido).toEqual({ parcelas: 1500, descontos: 15, juros: 10, multas: 20, tarifas: 5.5, total: 1509.5 });
+  });
+
+  it("recebimentos: parcelas, juros (o jurosMulta) e descontos; sem multa nem tarifa gravadas, 0,00; estornado não conta", () => {
     const q = quadroDeValores({
       saldo: 100.1,
       recebimentos: [
@@ -89,6 +101,38 @@ describe("quadro Valor em aberto × Valor recebido", () => {
 
   it("baixa antiga (recebida antes do histórico): o valor da conta entra inteiro", () => {
     expect(quadroDeValores({ saldo: 0, recebimentos: [], baixaAntiga: true, valor: 800 }).recebido.total).toBe(800);
+  });
+});
+
+describe("Informar recebimento (PR B): encargos e total", () => {
+  const zero = { juros: 0, multa: 0, desconto: 0, tarifa: 0 };
+  it("Total Recebido = valor + juros + multa − desconto − tarifa, em centavos", () => {
+    expect(totalDoRecebimento(1234.56, zero)).toBe(1234.56);
+    expect(totalDoRecebimento(1234.56, { juros: 10, multa: 5.44, desconto: 20, tarifa: 3.5 })).toBe(1226.5);
+    expect(totalDoRecebimento(0.1, { juros: 0.2, multa: 0, desconto: 0, tarifa: 0 })).toBe(0.3);
+  });
+
+  it("nenhum encargo negativo; desconto e tarifa não passam do que entra", () => {
+    expect(motivoEncargosRecebimento(100, zero)).toBeNull();
+    expect(motivoEncargosRecebimento(100, { ...zero, juros: -1 })).toBe("Juros, multa, desconto e tarifa não podem ser negativos.");
+    expect(motivoEncargosRecebimento(100, { ...zero, tarifa: Number.NaN })).toBe("Juros, multa, desconto e tarifa não podem ser negativos.");
+    expect(motivoEncargosRecebimento(100, { ...zero, juros: 5, desconto: 100, tarifa: 5 })).toBeNull(); // total 0 ainda fecha
+    expect(motivoEncargosRecebimento(100, { ...zero, desconto: 100, tarifa: 0.01 })).toBe("Desconto e tarifa passam do valor recebido com juros e multa.");
+  });
+});
+
+describe("o nível empilhado ?painel=", () => {
+  it("põe e tira só o painel; o conta e o resto ficam", () => {
+    const aberto = "/financeiro/contas-receber?q=x&conta=cr1";
+    expect(enderecoComPainel(`http://localhost${aberto}`, "receber")).toBe(`${aberto}&painel=receber`);
+    expect(enderecoComPainel(`http://localhost${aberto}&painel=receber`, null)).toBe(aberto);
+  });
+
+  it("só os painéis conhecidos valem (o 'editar' entra no PR B2)", () => {
+    expect(ehPainel("receber")).toBe(true);
+    expect(ehPainel("editar")).toBe(false);
+    expect(ehPainel("qualquer")).toBe(false);
+    expect(ehPainel(null)).toBe(false);
   });
 });
 
