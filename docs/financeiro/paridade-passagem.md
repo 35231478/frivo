@@ -34,12 +34,12 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
    - Onde: `components/financeiro/extrato-view.tsx` (a lista "As 14 do Conta Azul"). O dado é o mesmo que os filtros
      do item 1 precisam levar até a linha.
    - Cabe no mesmo PR dos filtros.
-3. **Importar ▾ não existe.** No CA ele fica ao lado de Imprimir.
-   - Fazer: o item "Importar extrato (.OFX)" leva à importação da conta
-     (`/financeiro/contas-financeiras/{id}?aba=pendentes&importar=1`). Com uma conta filtrada vai direto; com
-     várias, pede a conta.
-   - Onde: o cabeçalho de `components/financeiro/extrato-view.tsx`, ao lado de Exportar e Imprimir. A importação
-     é a de `app/(dashboard)/financeiro/contas-financeiras/[id]/page.tsx`.
+3. ✅ **Importar ▾** (PR do Importar). O print do CA (11/12) mostrou "Com ajuda da IA" e "Por planilha
+   manualmente", e não OFX. Feito o "Por planilha manualmente" no Extrato (depois do Imprimir) e na Competência
+   (entre Relatórios e Exportar): leva à importação de receitas (`hrefImportarReceitas` em
+   `lib/importacao/receitas.ts`), que volta para a tela de origem (`?de=`).
+   - **Para o Edione decidir:** a importação de despesas por planilha (o Frivo só importa receitas) e o "Com ajuda
+     da IA". Detalhe em `varredura-fluxo-extrato.md`, Diferenças.
 4. ✅ **Relatórios ▾ › "Relatórios financeiros"**: feito no PR da página Relatórios (`docs/financeiro/relatorios.md`),
    no Extrato, na Competência, no Contas a receber e no Contas a pagar.
 5. **A linha agendada continua "Em aberto"** (no Contas a pagar ela mostra "Agendado").
