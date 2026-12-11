@@ -13,6 +13,7 @@ import Link from "next/link";
 import { filtroOrdens, ordemSemVolumeDosOutros } from "@/lib/escopo/proprios";
 import { Users, Plus, FileCheck, Phone, MessageCircle } from "lucide-react";
 import { TopoListaClientes } from "@/components/clientes/topo-lista-clientes";
+import { etiquetasEmUso } from "@/lib/clientes/etiquetas-server";
 import { visitasDosClientes } from "@/lib/clientes/visitas-server";
 import { ehOrdemDeVisita, ordenarPorVisita, SEM_VISITAS } from "@/lib/clientes/visitas";
 
@@ -35,7 +36,7 @@ export default async function ClientesPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const { busca = "", status = "", segmento = "", inativos = "", inadimplentes = "" } = sp;
+  const { busca = "", status = "", segmento = "", inativos = "", inadimplentes = "", etiqueta = "" } = sp;
   const session = await auth();
   const empresaId = session!.user!.empresaId;
   const podeCriar = pode(session!.user!.permissoes, "clientes", "criar", session!.user!.role);
@@ -47,7 +48,7 @@ export default async function ClientesPage({
 
   // "Só inadimplentes" (e o status financeiro dos links antigos) filtra no banco: a lista não lê todos os clientes
   // para calcular um por um. "Mostrar inativos" mostra só os inativos.
-  const { where } = whereClientes(empresaId, { busca, status, segmento, inativos, inadimplentes });
+  const { where } = whereClientes(empresaId, { busca, status, segmento, inativos, inadimplentes, etiqueta });
 
   const incluir = {
     // COM-1.1: com "Ver só os próprios", a contagem de OS é só a das OS da pessoa (nada que revele o volume dos outros)
@@ -57,7 +58,7 @@ export default async function ClientesPage({
     contatosCliente: { where: { ativo: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }], take: 1, select: { nome: true, telefone: true, whatsapp: true } },
   } satisfies Prisma.ClienteInclude;
 
-  const total = await prisma.cliente.count({ where });
+  const [total, etiquetas] = await Promise.all([prisma.cliente.count({ where }), etiquetasEmUso(empresaId)]);
   const pagina = paginaValida(paginaPedida, porPagina, total);
   // Primeira visita, Última visita e Total de visitas (como no Field): atividades concluídas das OS do cliente. Para
   // ordenar por elas, conta de todos os clientes do filtro e corta a página depois; senão, só da página.
@@ -95,7 +96,7 @@ export default async function ClientesPage({
           <h1 className="page-title">Clientes</h1>
           <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full">{total}</span>
         </div>
-        <TopoListaClientes podeCriar={podeCriar} />
+        <TopoListaClientes podeCriar={podeCriar} etiquetas={etiquetas} />
       </div>
 
       <div className="card overflow-hidden">
@@ -113,7 +114,7 @@ export default async function ClientesPage({
             {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
             <LimparBuscaUrl />
             {/* CLI-10: sem cliente nenhum (nem busca, nem filtro), o próximo passo fica ali mesmo */}
-            {podeCriar && !busca && !segmento && !status && !inativos && !inadimplentes && (
+            {podeCriar && !busca && !segmento && !status && !inativos && !inadimplentes && !etiqueta && (
               <Link href="/clientes/novo" data-vazio-novo-cliente className="mt-2 inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
                 <Plus className="w-4 h-4" aria-hidden /> Novo cliente
               </Link>
@@ -160,6 +161,7 @@ export default async function ClientesPage({
             // Só o Frivo: o telefone fica no padrão; segmento, locais e OS ligam em "Colunas"
             { id: "telefone", titulo: "Telefone", largura: 156 },
             { id: "segmento", titulo: "Segmento", largura: 140, ordenar: "segmento", classe: "truncate", oculta: true },
+            { id: "etiquetas", titulo: "Etiquetas", largura: 180, classe: "truncate", oculta: true },
             { id: "unidades", titulo: "Locais", largura: 96, alinhar: "centro", ordenar: "unidades", oculta: true },
             { id: "os", titulo: "OS", largura: 60, alinhar: "centro", ordenar: "os", oculta: true },
             { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 112, alinhar: "direita", classe: "py-0.5" },
@@ -170,7 +172,7 @@ export default async function ClientesPage({
             return {
               id: c.id, atributos: { "data-cliente": c.id }, classe: c.ativo ? undefined : "opacity-60", href: `/clientes/${c.id}`, // a ficha em consulta; "Editar" é ação dela (e o lápis da linha)
               // A razão social (quando há fantasia) aparece inteira ao passar o mouse
-              titulos: { nome: c.nomeFantasia ? `${c.nomeFantasia} · ${c.nome}` : c.nome, segmento: c.segmento ? (LABELS_SEGMENTO[c.segmento] ?? c.segmento) : undefined },
+              titulos: { nome: c.nomeFantasia ? `${c.nomeFantasia} · ${c.nome}` : c.nome, etiquetas: c.etiquetas?.length ? c.etiquetas.join(", ") : undefined, segmento: c.segmento ? (LABELS_SEGMENTO[c.segmento] ?? c.segmento) : undefined },
               celulas: {
                 sel: massa ? <CheckboxLinha id={c.id} rotulo={nome} /> : null,
                 nome: (
@@ -191,6 +193,7 @@ export default async function ClientesPage({
                 ultimaVisita: <DiaDaVisita dia={visitasDe(c.id).ultima} />,
                 visitas: <span className={cn(PLANILHA.apagado, "tabular-nums")} data-total-visitas={visitasDe(c.id).total}>{visitasDe(c.id).total}</span>,
                 segmento: c.segmento ? <span className={PLANILHA.apagado}>{LABELS_SEGMENTO[c.segmento] ?? c.segmento}</span> : <span className="text-ink-subtle">—</span>,
+                etiquetas: c.etiquetas?.length ? <span className={PLANILHA.apagado} data-etiquetas-linha>{c.etiquetas.join(", ")}</span> : <span className="text-ink-subtle">—</span>,
                 satisfacao: <SatisfacaoCelula resumo={satisfacao.get(c.id)} />,
                 unidades: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{c._count.unidades}</span>,
                 // O número abre as OS do cliente (a lista de OS já filtrada)
