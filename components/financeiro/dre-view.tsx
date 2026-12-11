@@ -13,6 +13,7 @@ import {
 } from "@/lib/financeiro/dre";
 import { Button } from "@/components/ui/button";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+import { Dica } from "@/components/ui/dica";
 
 export interface DreViewProps {
   base: BaseDre;
@@ -125,8 +126,9 @@ export function DreView(p: DreViewProps) {
 
       <div className="card overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-border">
-          <p className="text-xs text-ink-muted" data-legenda-dre>
-            {p.quantidade === 0 ? "Nenhum lançamento neste ano." : "A seção de cada valor vem do grupo da categoria no plano (3.01, 4.01…). Categoria sem grupo entra em Outras receitas ou Outras despesas."}
+          <p className="flex items-center gap-1.5 text-xs text-ink-muted" data-legenda-dre>
+            {p.quantidade === 0 ? "Nenhum lançamento neste ano." : "Seções pelo plano de categorias"}
+            <Dica rotulo="De onde vem cada seção" texto="A seção de cada valor vem do grupo da categoria no plano (3.01, 4.01…). Categoria sem grupo entra em Outras receitas ou Outras despesas." />
           </p>
           <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={botao}
             gatilho={<><ChevronsUpDown className="w-4 h-4" /> Expandir/Recolher <ChevronDown className="w-4 h-4" /></>}>
