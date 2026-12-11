@@ -67,7 +67,7 @@ export function TopoListaClientes({ podeCriar }: { podeCriar: boolean }) {
       {podeExportar && (
         <a href="/api/importacao/clientes/exportar" download className={BOTAO_TOPO} data-exportar-clientes
           title="Baixar a planilha com todos os clientes (o mesmo formato da importação: editar e subir de novo atualiza)">
-          <Sheet className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Exportar Excel</span>
+          <Sheet className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Exportar para o Excel</span>
         </a>
       )}
       <button type="button" className={BOTAO_TOPO} onClick={() => setMapaAberto(true)} data-mapa-clientes title="Ver no mapa os locais dos clientes da lista">

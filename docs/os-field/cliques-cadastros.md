@@ -21,7 +21,7 @@ PR da lista (parte C1). Prints: `prints/cadastros/c-antes-lista-1366.png`, `c-de
 | Clique | Field | Frivo | Ligado |
 |---|---|---|---|
 | Entrar | Clientes › Clientes no menu | Clientes no menu | Sim |
-| Alto da lista | Importar, Exportar Excel, Customizados, Mapa, Colunas, Filtrar, Atualizar e Novo cliente | Importar, Exportar Excel, Mapa, Colunas, Filtrar, Atualizar e Novo cliente, nessa ordem. **Customizados sem par**: o Frivo não tem cadastro de campos customizados | Sim (`clientes-lista-field`) |
+| Alto da lista | Importar, Exportar Excel, Customizados, Mapa, Colunas, Filtrar, Atualizar e Novo cliente | Importar, Exportar para o Excel (o rótulo evita as duas maiúsculas seguidas, regra do Frivo), Mapa, Colunas, Filtrar, Atualizar e Novo cliente, nessa ordem. **Customizados sem par**: o Frivo não tem cadastro de campos customizados | Sim (`clientes-lista-field`) |
 | Importar | Importa clientes de outro sistema | Abre a importação por planilha (clientes, locais, contatos e equipamentos, na ordem certa). Só com `clientes.criar` | Sim |
 | Exportar Excel | Baixa a planilha | Baixa o .xlsx de todos os clientes no formato da importação (editar e subir de novo atualiza, não duplica) | Sim |
 | Mapa | Mostra os clientes no mapa | Abre a janela "Mapa dos clientes" com os locais (com coordenada) dos clientes que a lista mostra, com os mesmos filtros. Diz quantos clientes ficaram fora por não ter coordenada. O cartão de cada local leva ao cliente. Rota `GET /api/clientes/mapa`, só leitura | Sim |
