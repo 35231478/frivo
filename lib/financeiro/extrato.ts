@@ -103,6 +103,8 @@ export interface DadosDoLancamento {
   cadastro: string;
   /** "AAAA-MM-DD": a previsão de recebimento ou de pagamento gravada; null = sem previsão */
   previsao: string | null;
+  /** "AAAA-MM-DD": o vencimento de antes da primeira troca, ou o próprio vencimento (nunca mudou); null = sem vencimento */
+  vencimentoOriginal: string | null;
   /** A despesa em aberto já agendada no banco (só a linha em aberto do pagar) */
   agendado: boolean;
 }
@@ -311,12 +313,15 @@ export interface FiltrosExtrato {
   /** Data de cadastro da conta, de / até ("AAAA-MM-DD") */
   cadDe?: string;
   cadAte?: string;
+  /** Vencimento original, de / até ("AAAA-MM-DD"): o vencimento de antes da primeira troca (ou o próprio, se nunca mudou) */
+  vencOrigDe?: string;
+  vencOrigAte?: string;
 }
 
 /** Os filtros de data e valor do Extrato (Mais filtros), na ordem da URL */
 export const PARAMS_FAIXA_EXTRATO = ["baixaDe", "baixaAte", "abertoMin", "abertoMax", "pagoMin", "pagoMax"] as const;
 /** Os filtros que olham a conta de onde a linha veio (DadosDoLancamento): os mesmos nomes da URL das listas */
-export const PARAMS_LANCAMENTO_EXTRATO = ["forma", "origem", "prevDe", "prevAte", "recorrencia", "agendamento", "cadDe", "cadAte"] as const;
+export const PARAMS_LANCAMENTO_EXTRATO = ["forma", "origem", "prevDe", "prevAte", "recorrencia", "agendamento", "cadDe", "cadAte", "vencOrigDe", "vencOrigAte"] as const;
 
 /** O dia na faixa ("AAAA-MM-DD"; os limites incluídos; sem limite, passa) */
 const noIntervalo = (dia: string, de: string | undefined, ate: string | undefined) => (!de || dia >= de) && (!ate || dia <= ate);
@@ -332,6 +337,7 @@ function lancamentoPassa(d: DadosDoLancamento | undefined, f: FiltrosExtrato): b
   if (f.agendamento === "AGENDADO" && !d.agendado) return false;
   if (f.agendamento === "NAO_AGENDADO" && d.agendado) return false;
   if ((f.cadDe || f.cadAte) && !noIntervalo(d.cadastro, f.cadDe, f.cadAte)) return false;
+  if ((f.vencOrigDe || f.vencOrigAte) && (!d.vencimentoOriginal || !noIntervalo(d.vencimentoOriginal, f.vencOrigDe, f.vencOrigAte))) return false;
   return true;
 }
 

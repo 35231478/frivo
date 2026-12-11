@@ -4931,6 +4931,9 @@ model ContaReceber {
   /// Previsão de recebimento (PR 6): a data em que o cliente disse que paga. Só guardada e mostrada: não mexe no
   /// vencimento, no status nem nos juros do boleto
   previsaoRecebimento DateTime? @map("previsao_recebimento") @db.Date
+  /// Vencimento original (decisão do dono, 12/12; igual ao Conta Azul): o vencimento de antes da PRIMEIRA troca de
+  /// vencimento (Editar, lápis, lote, boleto). Vazio = nunca mudou (o original é o próprio vencimento). Filtro do Extrato
+  vencimentoOriginal DateTime? @map("vencimento_original") @db.Date
   canceladaEm        DateTime? @map("cancelada_em")
   motivoCancelamento String?   @map("motivo_cancelamento")
   /// Exclusão LÓGICA (só conta manual sem nota fiscal): some das listas, o registro e o histórico ficam
@@ -5851,6 +5854,9 @@ model ContaPagar {
   /// Previsão de pagamento (P6): a data em que a empresa pretende pagar. Só guardada e mostrada (coluna Pagamento,
   /// filtro, Editar); não mexe no vencimento, no status nem nos cards. Vazia = a tela mostra o vencimento
   previsaoPagamento  DateTime?        @map("previsao_pagamento") @db.Date
+  /// Vencimento original (decisão do dono, 12/12; igual ao Conta Azul): o vencimento de antes da PRIMEIRA troca de
+  /// vencimento (Editar, lápis, lote). Vazio = nunca mudou (o original é o próprio vencimento). Filtro do Extrato
+  vencimentoOriginal DateTime?        @map("vencimento_original") @db.Date
   /// Agendado (P7, pergunta 5): o pagamento já foi agendado no banco, mas ainda não saiu. Quando e quem marcou; a
   /// situação mostra "Agendado" até a conta ser paga. Não mexe em saldo, status nem nos cards
   agendadoEm         DateTime?        @map("agendado_em")

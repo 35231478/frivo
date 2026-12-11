@@ -12,11 +12,17 @@ import { chaveDiaCivil, chaveDiaBR } from "@/lib/fuso";
 import { origemFiltroDaConta } from "@/lib/financeiro/lista-receber";
 import { origemPagarDaConta } from "@/lib/financeiro/lista-pagar";
 import type { Db } from "@/lib/financeiro/movimentos-server";
+import { vencimentoOriginalDa } from "@/lib/financeiro/vencimento-original";
 import type { DadosDoLancamento, LinhaExtrato } from "@/lib/financeiro/extrato";
 
 /** As linhas que vêm de uma conta a receber e as que vêm de uma conta a pagar */
 const DO_RECEBER = new Set(["RECEBIMENTO", "RECEBIDA_ANTIGA", "RECEBER"]);
 const DO_PAGAR = new Set(["PAGAMENTO", "PAGAR"]);
+/** O vencimento original ("AAAA-MM-DD"): o gravado na primeira troca, ou o próprio vencimento (nunca mudou) */
+const diaDoOriginal = (c: { dataVencimento: Date | null; vencimentoOriginal: Date | null }) => {
+  const d = vencimentoOriginalDa(c);
+  return d ? chaveDiaCivil(d) : null;
+};
 
 /** Os documentos de origem da conta (ou do lançamento da parcela): o bastante para origemFiltroDaConta */
 const DOCUMENTOS_RECEBER = {
@@ -37,7 +43,7 @@ export async function marcarDadosDoLancamento(empresaId: string, todas: LinhaExt
       ? db.contaReceber.findMany({
           where: { empresaId, id: { in: idsReceber } },
           select: {
-            id: true, formaPagamento: true, recorrenciaId: true, criadoEm: true, previsaoRecebimento: true, ...DOCUMENTOS_RECEBER,
+            id: true, formaPagamento: true, recorrenciaId: true, criadoEm: true, previsaoRecebimento: true, dataVencimento: true, vencimentoOriginal: true, ...DOCUMENTOS_RECEBER,
             lancamento: { select: DOCUMENTOS_RECEBER },
           },
         })
@@ -46,7 +52,7 @@ export async function marcarDadosDoLancamento(empresaId: string, todas: LinhaExt
       ? db.contaPagar.findMany({
           where: { empresaId, id: { in: idsPagar } },
           select: {
-            id: true, formaPagamento: true, recorrenciaId: true, criadoEm: true, previsaoPagamento: true, agendadoEm: true,
+            id: true, formaPagamento: true, recorrenciaId: true, criadoEm: true, previsaoPagamento: true, agendadoEm: true, dataVencimento: true, vencimentoOriginal: true,
             notaCompraId: true, pedidoCompraId: true, reembolsoTipo: true, despesaCampo: { select: { id: true } },
             _count: { select: { despesasReembolso: true, fechamentoLinhas: true } },
           },
@@ -62,6 +68,7 @@ export async function marcarDadosDoLancamento(empresaId: string, todas: LinhaExt
   const doReceber = new Map<string, Omit<DadosDoLancamento, "agendado">>(receber.map((c) => [c.id, {
     forma: c.formaPagamento, recorrente: !!c.recorrenciaId, cadastro: chaveDiaBR(c.criadoEm),
     previsao: c.previsaoRecebimento ? chaveDiaCivil(c.previsaoRecebimento) : null,
+    vencimentoOriginal: diaDoOriginal(c),
     origem: origemFiltroDaConta({
       ...c, medicaoAvulsa: c.medicao?.avulsa,
       ehRenegociacao: c._count.renegociadas > 0 || (c.lancamento?._count.renegociadas ?? 0) > 0,
@@ -72,6 +79,7 @@ export async function marcarDadosDoLancamento(empresaId: string, todas: LinhaExt
     dados: {
       forma: c.formaPagamento, recorrente: !!c.recorrenciaId, cadastro: chaveDiaBR(c.criadoEm),
       previsao: c.previsaoPagamento ? chaveDiaCivil(c.previsaoPagamento) : null,
+      vencimentoOriginal: diaDoOriginal(c),
       origem: origemPagarDaConta({
         ...c, deVeiculo: deVeiculo.has(c.id), deComissao: c._count.fechamentoLinhas > 0,
         deDespesaCampo: !!c.despesaCampo || c._count.despesasReembolso > 0 || !!c.reembolsoTipo,
