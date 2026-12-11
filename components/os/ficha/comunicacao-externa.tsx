@@ -79,7 +79,7 @@ export function ComunicacaoExterna({ osId, podeResponder, inicial = null }: {
         {carregando ? (
           <p className="text-sm text-ink-muted text-center py-8">Carregando…</p>
         ) : comentarios.length === 0 ? (
-          <p className="text-sm text-ink-muted text-center py-8" data-comentarios-externos-vazio>Nenhum comentário. O que for escrito aqui o cliente vê no portal e recebe por e-mail; ele responde pelo portal.</p>
+          <p className="text-sm text-ink-muted text-center py-8" data-comentarios-externos-vazio>Nenhum comentário. O cliente vê no portal, recebe por e-mail e responde por lá.</p>
         ) : comentarios.map((c) => (
           <article key={c.id} className="flex gap-3" data-comentario-externo={c.id} data-de={c.doCliente ? "cliente" : "equipe"}>
             <span className={cn("w-8 h-8 rounded-full text-sm font-semibold flex items-center justify-center shrink-0", c.doCliente ? "bg-atencao-claro text-atencao-texto" : "bg-acento-claro text-acento")} aria-hidden>{(c.autor.trim()[0] ?? "?").toUpperCase()}</span>
