@@ -5,7 +5,8 @@ import { pode, type Acao } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { hojeBR, periodoTela } from "@/lib/periodo";
 import { lerPaginacao, paginaValida, um } from "@/lib/listagem";
-import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
+import { extratoDaEmpresa, filtrosDaTela } from "@/lib/financeiro/extrato-server";
+import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
 import { contasFinanceirasDaEmpresa } from "@/lib/financeiro/contas-financeiras-server";
 import { ExtratoView } from "@/components/financeiro/extrato-view";
 import { ContaFinanceiraTopo } from "@/components/financeiro/conta-financeira-topo";
@@ -49,6 +50,8 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
   const total = e.visiveis.length;
   const pagina = paginaValida(pedida, porPagina, total);
   const linhas = e.visiveis.slice((pagina - 1) * porPagina, pagina * porPagina);
+  // Origem, Recorrência e Forma de pagamento (colunas do CA): só das linhas da página
+  await marcarDadosDoLancamento(empresaId, linhas);
   const hoje = hojeBR(agora);
   const periodo = periodoTela(e.periodo);
 
@@ -103,10 +106,11 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
           id: l.id, origem: l.origem, tipo: l.tipo, dia: l.dia, valor: l.valor, saldo: l.saldo, realizada: l.realizada,
           situacao: l.situacao, numero: l.numero, descricao: l.descricao, nome: l.nome, parcela: l.parcela, href: l.href,
           categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, contaId: l.contaId, conciliada: l.conciliada, comprovante: l.comprovante, contaBancariaId: l.contaBancariaId,
+          lancamento: l.lancamento,
         }))}
         totais={e.totais}
         periodo={periodo}
-        filtros={{ q: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), pessoa: um(sp.pessoa), situacao: um(sp.situacao), tipo: um(sp.tipo), conciliacao: um(sp.conciliacao) }}
+        filtros={filtrosDaTela(sp)}
         contas={[]}
         escolhidas={[...e.escolhidas]}
         categorias={categorias} centros={centros} pessoas={e.pessoas}

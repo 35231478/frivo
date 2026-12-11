@@ -143,9 +143,16 @@ describe.skipIf(!URL_PG)("Contas a pagar, a lista do P6 (PostgreSQL real)", () =
     expect((await tela({ origem: "XYZ" })).total).toBe((await tela()).total);
   });
 
-  it("Mais filtros: lançamento (Brasília), previsão, pagamento, recorrência, boleto, forma e valor", async () => {
+  it("Mais filtros: lançamento (competência), cadastro (Brasília), previsão, pagamento, recorrência, boleto, forma e valor", async () => {
+    // Data do lançamento, como no receber: a competência; sem ela, o vencimento (M-A tem competência 01/11)
+    expect(await numeros({ lancDe: "2026-11-01", lancAte: "2026-11-01" })).toEqual(expect.arrayContaining(["M-A", "M-BR"]));
+    expect(await numeros({ lancDe: "2026-11-15", lancAte: "2026-11-15" })).toEqual(["REP"]);
+    // M-A vence em 20/11, mas a competência é 01/11: não entra pelo vencimento
+    expect(await numeros({ lancDe: "2026-11-20", lancAte: "2026-11-20" })).not.toContain("M-A");
+    // Data de cadastro: quando foi criada, no dia de Brasília
     await prisma.contaPagar.update({ where: { id: "VEI" }, data: { criadoEm: new Date("2026-11-08T02:30:00.000Z") } }); // 07/11, 23h30 em Brasília
-    expect(await numeros({ lancDe: "2026-11-07", lancAte: "2026-11-07" })).toEqual(["VEI"]);
+    expect(await numeros({ cadDe: "2026-11-07", cadAte: "2026-11-07" })).toEqual(["VEI"]);
+    expect(await numeros({ lancDe: "2026-11-07", lancAte: "2026-11-07" })).toEqual([]);
     await prisma.contaPagar.update({ where: { id: "M-A" }, data: { previsaoPagamento: d("2026-11-25") } });
     expect(await numeros({ prevDe: "2026-11-25", prevAte: "2026-11-25" })).toEqual(["M-A"]);
     expect((await tela({ fornecedor: "NF-7781" })).contas[0].previsaoPagamento).toMatch(/^2026-11-25/);

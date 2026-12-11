@@ -1,0 +1,151 @@
+/**
+ * OPERACIONAL › ATIVIDADES, igual ao Field (op01, op02) — a regra pura da lista (sem banco nem React).
+ *
+ * Uma linha por atividade de OS, como no Field: Identificador (o número da OS), Data do agendamento, Cliente,
+ * Localização e Editar. Clicar na linha só marca; o Editar abre a OS por cima da lista. No alto: Ver hoje, Exportar,
+ * Otimizador, Colunas, Filtrar, Atualizar e Nova OS.
+ *
+ * Os parâmetros do endereço (os mesmos da planilha exportada):
+ *   hoje=1       só as agendadas para hoje (Brasília) — o "Ver hoje"
+ *   numero       o número da OS (ou parte dele)
+ *   clienteId    o cliente
+ *   tecnicoId    o colaborador responsável pela atividade
+ *   situacao     AGENDADA, EM_DESLOCAMENTO, EM_ANDAMENTO, CONCLUIDA, CANCELADA
+ *   de, ate      o dia do agendamento (aaaa-mm-dd)
+ *   arquivadas=1 mostra também as arquivadas (como o "Arquivadas" do filtro da OS)
+ *   sort, dir    identificador | agendamento | cliente; asc | desc (padrão: o agendamento mais novo em cima, como
+ *                no Field)
+ */
+import type { Prisma } from "@prisma/client";
+import { inicioDiaBR, inicioHojeBR } from "@/lib/fuso";
+
+export const SITUACOES_ATIVIDADE = ["AGENDADA", "EM_ANDAMENTO", "CONCLUIDA", "CANCELADA"] as const;
+export type SituacaoAtividadeLista = (typeof SITUACOES_ATIVIDADE)[number];
+export const ORDENS_ATIVIDADES = ["identificador", "agendamento", "cliente"] as const;
+export type OrdemAtividades = (typeof ORDENS_ATIVIDADES)[number];
+
+/** Os parâmetros que a gaveta Filtros liga (o "Limpar filtros" tira todos) */
+export const PARAMS_FILTROS_ATIVIDADES = ["numero", "clienteId", "tecnicoId", "situacao", "de", "ate", "arquivadas"] as const;
+
+export type ParamsAtividades = Partial<Record<string, string | string[] | undefined>>;
+const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
+
+/** "2026-12-11" → o começo do dia em Brasília; inválido → null */
+function diaBR(s: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return null;
+  const [a, me, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (me < 1 || me > 12 || d < 1 || d > 31) return null;
+  return inicioDiaBR(a, me - 1, d); // o mês do inicioDiaBR começa em 0
+}
+const MAIS_UM_DIA = 24 * 60 * 60 * 1000;
+
+/**
+ * O filtro das atividades. `escopoOs` é o "Ver só os próprios" de OS (lib/escopo/proprios › filtroOrdens): a lista
+ * mostra só as atividades das OS que a pessoa vê.
+ */
+export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: Date, escopoOs: Prisma.OrdemServicoWhereInput = {}): Prisma.AtividadeOsWhereInput {
+  const os: Prisma.OrdemServicoWhereInput = { empresaId, ...escopoOs };
+  const numero = um(sp.numero);
+  if (numero) os.numero = { contains: numero, mode: "insensitive" };
+  const clienteId = um(sp.clienteId);
+  if (clienteId) os.clienteId = clienteId;
+
+  const w: Prisma.AtividadeOsWhereInput = { ordemServico: os };
+  if (um(sp.arquivadas) !== "1") w.arquivadaEm = null;
+  const tecnicoId = um(sp.tecnicoId);
+  if (tecnicoId) w.tecnicoId = tecnicoId;
+  const situacao = um(sp.situacao);
+  if ((SITUACOES_ATIVIDADE as readonly string[]).includes(situacao)) w.status = situacao as SituacaoAtividadeLista;
+
+  // "Ver hoje" manda sobre o período escolhido: é o dia de hoje em Brasília
+  if (um(sp.hoje) === "1") {
+    const ini = inicioHojeBR(agora);
+    w.dataAgendada = { gte: ini, lt: new Date(ini.getTime() + MAIS_UM_DIA) };
+  } else {
+    const de = diaBR(um(sp.de));
+    const ate = diaBR(um(sp.ate));
+    if (de || ate) w.dataAgendada = { ...(de && { gte: de }), ...(ate && { lt: new Date(ate.getTime() + MAIS_UM_DIA) }) };
+  }
+  return w;
+}
+
+export function ordemAtividades(sp: ParamsAtividades): { sort: OrdemAtividades; dir: "asc" | "desc" } {
+  const s = um(sp.sort);
+  const sort = (ORDENS_ATIVIDADES as readonly string[]).includes(s) ? (s as OrdemAtividades) : "agendamento";
+  const d = um(sp.dir);
+  return { sort, dir: d === "asc" || d === "desc" ? d : sort === "agendamento" ? "desc" : "asc" };
+}
+
+/** O orderBy do Prisma (o id no fim: a paginação não repete nem pula linha). Sem agendamento vai para o fim. */
+export function orderByAtividades(sp: ParamsAtividades): Prisma.AtividadeOsOrderByWithRelationInput[] {
+  const { sort, dir } = ordemAtividades(sp);
+  const principal: Prisma.AtividadeOsOrderByWithRelationInput =
+    sort === "identificador" ? { ordemServico: { numero: dir } }
+      : sort === "cliente" ? { ordemServico: { cliente: { nome: dir } } }
+        : { dataAgendada: { sort: dir, nulls: "last" } };
+  return [principal, { criadoEm: "desc" }, { id: "asc" }];
+}
+
+export const ROTULO_SITUACAO_ATIVIDADE: Record<SituacaoAtividadeLista, string> = {
+  AGENDADA: "Agendada", EM_ANDAMENTO: "Em andamento", CONCLUIDA: "Concluída", CANCELADA: "Cancelada",
+};
+
+/** O que o banco traz de cada atividade para a lista e para a planilha */
+export interface AtividadeDoBanco {
+  id: string; titulo: string; status: string; dataAgendada: Date | null; semHorario: boolean; arquivadaEm: Date | null;
+  tecnico: { nome: string; avatar?: string | null } | null;
+  tipoOs: { nome: string } | null;
+  ordemServico: {
+    id: string; numero: string; chamadoNumero: string | null;
+    cliente: { nome: string; nomeFantasia: string | null };
+    unidade: { nome: string; logradouro?: string | null; numero?: string | null; cidade?: string | null; estado?: string | null } | null;
+  };
+}
+
+/** Uma linha da lista (o que vai para o navegador e para a planilha) */
+export interface LinhaAtividade {
+  id: string; osId: string;
+  /** O Identificador do Field: o número da OS (o do chamado, quando houver) */
+  identificador: string;
+  /** ISO do agendamento (null = sem agendamento) */
+  agendada: string | null; semHorario: boolean;
+  cliente: string;
+  /** A Localização do Field: o local de atendimento (a unidade) */
+  localizacao: string | null;
+  endereco: string | null;
+  titulo: string; tipo: string | null;
+  situacao: string; colaborador: string | null; colaboradorAvatar: string | null;
+  arquivada: boolean;
+}
+
+export function linhaAtividade(a: AtividadeDoBanco): LinhaAtividade {
+  const u = a.ordemServico.unidade;
+  const rua = u ? [u.logradouro, u.numero].filter(Boolean).join(", ") : "";
+  const endereco = u ? [rua, [u.cidade, u.estado].filter(Boolean).join("/")].filter(Boolean).join(" — ") : "";
+  return {
+    id: a.id, osId: a.ordemServico.id,
+    identificador: a.ordemServico.chamadoNumero ?? a.ordemServico.numero,
+    agendada: a.dataAgendada ? a.dataAgendada.toISOString() : null, semHorario: a.semHorario,
+    cliente: a.ordemServico.cliente.nomeFantasia || a.ordemServico.cliente.nome,
+    localizacao: u?.nome ?? null, endereco: endereco || null,
+    titulo: a.titulo, tipo: a.tipoOs?.nome ?? null,
+    situacao: a.status, colaborador: a.tecnico?.nome ?? null, colaboradorAvatar: a.tecnico?.avatar ?? null,
+    arquivada: !!a.arquivadaEm,
+  };
+}
+
+/**
+ * A "Data do agendamento" como o Field mostra (dd/mm/aaaa hh:mm, no relógio de Brasília). A visita gravada sem
+ * horário mostra só o dia (o meio-dia guardado não é hora de verdade); sem agendamento, "Sem agendamento".
+ */
+export function textoAgendamento(iso: string | null, semHorario: boolean, formatar: (d: string, mascara: string) => string): string {
+  if (!iso) return "Sem agendamento";
+  return semHorario ? `${formatar(iso, "dd/MM/yyyy")} (sem horário)` : formatar(iso, "dd/MM/yyyy HH:mm");
+}
+
+/** Quantos filtros da gaveta estão ligados (o número no botão Filtrar) */
+export function filtrosLigados(sp: ParamsAtividades): number {
+  const de = um(sp.de) || um(sp.ate) ? 1 : 0;
+  return PARAMS_FILTROS_ATIVIDADES.filter((k) => k !== "de" && k !== "ate" && um(sp[k]) !== "").length + de;
+}

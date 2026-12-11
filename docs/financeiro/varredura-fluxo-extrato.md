@@ -70,9 +70,17 @@ node docs/financeiro/varredura-cliques.mjs /tmp/varredura.json diario,mensal,cat
 | Relatórios ▾ › Fluxo de caixa mensal | Abre o mensal do ano | ✅ (ver diferenças) |
 | Exportar | Baixa `extrato.csv` com os filtros da tela | ✅ |
 | Imprimir | Abre a impressão numa aba nova (`/financeiro/extrato/imprimir`) com os filtros | ✅ |
+| Importar ▾ › Por planilha manualmente | Abre a importação de receitas por planilha (`/financeiro/contas-receber/importar?de=extrato`): modelo, prévia, confirmação e resultado. O voltar e o botão "Ver extrato" do fim levam de volta ao Extrato. Só para quem pode lançar receita (a permissão do Nova receita) | 🔧 PR do Importar (passagem, item 3) |
 | Período (‹, rótulo, ›) | Como na Análise por categorias | ✅ |
 | Conta | Como no diário | ✅ |
-| Mais filtros ▾ | Lista os nomes; escolher um faz o campo dele aparecer embaixo (Categoria, Centro de custo, Cliente/Fornecedor, Situação, Situação da conciliação, Tipo) | ✅ (ver diferenças) |
+| Mais filtros ▾ | Lista os 15 nomes em ordem alfabética, como o CA; escolher um faz o campo dele aparecer embaixo (Baixa, Categoria, Centro de custo, Cliente/Fornecedor, Data de cadastro, Forma de pagamento, Origem do lançamento, Previsão de pagamento/recebimento, Recorrência, Situação, Situação da conciliação, Situação do agendamento, Tipo, Valor em aberto, Valor pago/recebido). O ✕ do campo tira o filtro | ✅ (Vencimento original: ver diferenças) |
+| Mais filtros › Data de cadastro (de / até) | Só as receitas e despesas cuja conta foi cadastrada no intervalo (dia de Brasília). Transferência e saldo inicial saem | ✅ 🔧 PR dos filtros do lançamento |
+| Mais filtros › Forma de pagamento | Só as contas com a forma escolhida (Boleto, PIX, Transferência, Dinheiro, Cartão, Cheque). Ao vivo: PIX 7 + Boleto 11 = as 18 linhas de dezembro | ✅ 🔧 idem |
+| Mais filtros › Origem do lançamento | As 12 origens das listas do receber e do pagar (Lançamento manual, Contrato, Medição, OS ou orçamento, Renegociação, Repetição, Obra, Nota de compra, Pedido de compra, Despesa de campo, Despesa de veículo, Fechamento de comissão), pela mesma regra da coluna Origem de cada lista. Ao vivo: Contrato 6 + Lançamento manual 12 = 18 | ✅ 🔧 idem |
+| Mais filtros › Previsão de pagamento/recebimento (de / até) | Só as contas com previsão gravada no intervalo; sem previsão, fica de fora | ✅ 🔧 idem |
+| Mais filtros › Recorrência | Com recorrência (a conta veio de uma repetição) ou Sem recorrência | ✅ 🔧 idem |
+| Mais filtros › Situação do agendamento | Agendado: a despesa em aberto marcada com "Marcar como agendado". Não agendado: o resto (receitas, pagamentos feitos e despesas não marcadas) | ✅ 🔧 idem |
+| Colunas › Origem do lançamento, Recorrência, Forma de pagamento | Desmarcadas; ligadas, mostram a origem, "Sim"/"Não" e a forma de cada linha (a transferência fica em branco) | ✅ 🔧 idem |
 | Limpar filtros | Limpa; apagado quando não há filtro | ✅ |
 | Cards (Receitas em aberto, realizadas, Despesas em aberto, realizadas) | Filtram a lista; clicar de novo tira | ✅ |
 | ⓘ Total do período | Dica | ✅ |
@@ -106,9 +114,9 @@ Transferência e saldo inicial ficam de fora de todas; sem acesso a Contas a rec
 | Tela | Diferença | Onde |
 |---|---|---|
 | Diário | Rótulo do mês clicável sem ação | 🔧 corrigido aqui (vale também para Faturamento de contratos e a página da conta financeira, que usam o mesmo "só mês") |
-| Extrato | **Mais filtros**: o Frivo tem 6 dos 16 do CA. Faltam Baixa, Forma de pagamento, Origem do lançamento, Previsão de pagamento/recebimento, Recorrência, Situação do agendamento, Valor em aberto, Valor pago/recebido, Vencimento original e Data de cadastro | depois: PR pequeno (os dados já existem nas linhas, menos agendamento) |
-| Extrato | **Colunas**: 11 das 14 do CA. Faltam Origem do lançamento, Recorrência e Forma de pagamento | depois: PR pequeno, junto com os filtros |
-| Extrato | **Importar ▾** não existe; a importação de extrato (OFX) fica na conta financeira | depois: a sugestão da passagem (Importar ▾ › "Importar extrato (.OFX)", direto com uma conta filtrada, pedindo a conta com várias) |
+| Extrato | **Mais filtros**: o Frivo tem 15 dos 16 do CA (12/12: Baixa, Valor em aberto e Valor pago/recebido; depois Data de cadastro, Forma de pagamento, Origem do lançamento, Previsão de pagamento/recebimento, Recorrência e Situação do agendamento). Falta o Vencimento original | 🔧 corrigido (passagem, item 1). Vencimento original: diferença aceita, o Frivo não guarda o vencimento de antes de uma alteração |
+| Extrato | **Colunas**: as 14 do CA (entraram Origem do lançamento, Recorrência e Forma de pagamento, desmarcadas) | 🔧 corrigido (passagem, item 2) |
+| Extrato e Competência | **Importar ▾**: no CA tem "Com ajuda da IA (Novidade)" e "Por planilha manualmente", e não OFX (print de 11/12; o OFX do CA fica na conciliação da conta, como no Frivo). No CA ele fica depois do Imprimir no Extrato e entre Relatórios e Exportar na Competência | 🔧 PR do Importar: "Por planilha manualmente" com a importação de receitas que já existia, voltando para a tela de origem. **Fica de fora:** "Com ajuda da IA" (não existe no Frivo) e a planilha de **despesas** (o Frivo só importa receitas por planilha; a despesa entra pela nota de compra XML, no Contas a pagar). Decisão do Edione: criar a importação de despesas por planilha e a da IA |
 | Extrato | **Relatórios ▾**: o CA tem dois itens, "Fluxo de caixa mensal" e "Relatórios financeiros" (conferido em 11/12). O Frivo não tem página de relatórios financeiros: o `/financeiro` é o Painel financeiro (o mês em números), não uma lista de relatórios | fica só o primeiro. O segundo entra quando houver a página de relatórios do financeiro |
 | Extrato | **Ações em lote**: o CA tem, na ordem, Definir como quitado, Definir como em aberto, Marcar como agendado, Desmarcar como agendado, Alterar data prevista e Alterar conta (conferido em 11/12). O Frivo tinha quatro, sem as duas do agendado. O "Pagar pelo CA de Bolso", ao lado, é do banco do CA | 🔧 PR das Ações em lote: as seis, na ordem e com os nomes do CA. O "Pagar pelo CA de Bolso" não entra |
 | Diário | Tela vazia sem "Gerar relatório" | fica: o Frivo calcula na hora (proposta, 4.1) |
@@ -135,3 +143,27 @@ ações; depois, as seis do Conta Azul, na ordem dele. A janela de "Marcar como 
 
 Gerados com `node docs/financeiro/paridade-prints.mjs antes extrato-lote` (no master) e
 `node docs/financeiro/paridade-prints.mjs depois extrato-lote,extrato-lote-agendar` (neste PR).
+
+Os Mais filtros e as colunas que olham o lançamento (passagem, itens 1 e 2), só em 1366 pela regra de 12/12:
+
+| Antes | Depois |
+|---|---|
+| `antes-extrato-filtros-todos-1366.png`: 9 filtros | `depois-extrato-filtros-todos-1366.png`: os 15, em ordem alfabética |
+| `antes-extrato-filtro-forma-1366.png`: `?forma=PIX` era ignorado, vinham as 18 linhas | `depois-extrato-filtro-forma-1366.png`: as 7 linhas em PIX, com o campo Forma de pagamento aberto |
+| `antes-extrato-colunas-1366.png`: o menu Colunas não tinha as três | `depois-extrato-colunas-1366.png`: Origem do lançamento, Recorrência e Forma de pagamento ligadas |
+
+Gerados com `node docs/financeiro/paridade-prints.mjs antes|depois extrato-filtros-todos,extrato-filtro-forma,extrato-colunas`
+(o "antes" com o código do PR guardado no stash). O print das colunas desliga as três de novo no fim.
+
+O Importar ▾ (PR do Importar), no Extrato e na Competência: antes, o topo sem ele; depois, o menu aberto com
+"Por planilha manualmente". E a importação aberta pelo Extrato: o voltar leva ao Extrato (antes, ao Contas a receber).
+
+| Antes | Depois |
+|---|---|
+| `antes-extrato-importar-1366.png`, `-390.png` | `depois-extrato-importar-1366.png`, `-390.png` |
+| `antes-competencia-importar-1366.png`, `-390.png` | `depois-competencia-importar-1366.png`, `-390.png` |
+| `antes-importar-do-extrato-1366.png`, `-390.png` | `depois-importar-do-extrato-1366.png`, `-390.png` |
+
+Gerados com `node docs/financeiro/paridade-prints.mjs <antes|depois> extrato-importar,competencia-importar,importar-do-extrato`.
+Conferido no servidor local: nas duas telas, Importar ▾ › Por planilha manualmente abriu "Importar receitas", o
+modelo baixou e o voltar levou de volta à tela de origem.

@@ -22,6 +22,8 @@ export interface ComentarioExterno {
   criadoEm: string;
   destinatarios: string[];
   anexos: AnexoDoComentario[];
+  /** Parte 16: a resposta do cliente, escrita no portal (sem destinatários: não vai e-mail ao próprio cliente) */
+  doCliente?: boolean;
 }
 export interface OpcaoDestinatario { email: string; rotulo: string }
 

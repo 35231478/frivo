@@ -37,6 +37,7 @@ import type { StatusItem } from "@/lib/execucao/pendencias";
 import { refFoto } from "@/lib/relatorio-os/foto-link";
 import { fotoNoRelatorio } from "@/lib/relatorio-os/fotos";
 import { iconeDoTipo, type IconeEquipamento } from "@/lib/equipamento/icones";
+import { totaisDaOs, type LinhaTotal, type TotaisRelatorio } from "@/lib/relatorio-os/totais";
 import { avisoPrevistoVinculado, equipamentosVinculados } from "@/lib/os/previsto-executado";
 
 /* ───────── Tipos do documento ───────── */
@@ -131,7 +132,8 @@ export interface RelatorioOsDados {
   pmoc: { nome: string } | null;
   local: { nome: string; endereco: string } | null;
   equipe: { atividade: string; tecnicos: string | null; veiculo: string | null }[];
-  resultado: { texto: string; atendidos: number; totalEquipamentos: number; atividades: number; concluidas: number };
+  /** `relato`: o texto do técnico que vai no fim do `texto` (o relatório em outro idioma remonta os números e o põe depois) */
+  resultado: { texto: string; relato?: string; atendidos: number; totalEquipamentos: number; atividades: number; concluidas: number };
   /** OS igual ao Field (parte 7): o Resumo da OS (o da IA ou o escrito à mão), no alto, junto do Resumo */
   resumoOs?: string | null;
   /** A25: "Previstos 16, vinculados 15" (null = sem previsto na OS, ou o previsto bate com os vinculados) */
@@ -146,6 +148,8 @@ export interface RelatorioOsDados {
    * atendido saem dentro do bloco dele.
    */
   fotosServico: FotoRelatorio[];
+  /** Serviços + produtos = total, como no Field (lib/relatorio-os/totais); null = a OS não tem linha de valor */
+  totais?: TotaisRelatorio | null;
   /** DOC-24: `real` = início e fim registrados pelo app; senão, o agendado e a duração prevista */
   tempos: { atividade: string; status: string; inicio: Date | null; fim: Date | null; duracaoMin: number | null; real: boolean }[];
   /**
@@ -211,6 +215,8 @@ export interface OsParaRelatorio {
   numero: string; status: string; descricao: string; observacoes: string | null;
   /** Parte 7: o Resumo da OS (ausente em quem monta o relatório sem carregá-lo) */
   resumo?: string | null;
+  /** As linhas das abas Serviços e Produtos (ausente em quem monta o relatório sem carregá-las) */
+  itensOrcamento?: LinhaTotal[];
   criadoEm: Date; dataInicio: Date | null; dataConclusao: Date | null; previsaoConclusao: Date | null;
   /** A25: quantos equipamentos a OS deve atender (ausente em quem monta o relatório sem carregá-lo) */
   quantidadePrevista?: number | null;
@@ -513,8 +519,9 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
       endereco: enderecoStr({ endereco: os.unidade.logradouro, numero: os.unidade.numero, bairro: os.unidade.bairro, cidade: os.unidade.cidade, estado: os.unidade.estado, cep: os.unidade.cep }),
     } : null,
     equipe,
-    resultado: { texto, atendidos: blocos.length, totalEquipamentos: total, atividades: ativs.length, concluidas },
+    resultado: { texto, relato: relatos.join(" ").slice(0, 280), atendidos: blocos.length, totalEquipamentos: total, atividades: ativs.length, concluidas },
     resumoOs: os.resumo?.trim() || null,
+    totais: totaisDaOs(os.itensOrcamento),
     previstoVinculado: avisoPrevisto && os.quantidadePrevista != null ? { previsto: os.quantidadePrevista, vinculados, aviso: avisoPrevisto } : null,
     equipamentos: blocos,
     naoAtendidos,
@@ -689,6 +696,7 @@ export async function carregarOsParaRelatorio(osId: string, empresaId: string, o
       contrato: { select: { numero: true, artNumero: true, responsavelTecnico: { select: { nome: true, crea: true } } } },
       ...SELECT_PMOC_DA_OS, // o RT e a ART do plano, quando a OS veio de um PMOC
       equipamento: { select: SELECT_EQUIP },
+      itensOrcamento: { select: { tipo: true, valorTotal: true } },
       aceite: { select: { situacao: true, nome: true, confirmadoEm: true, metodo: true, ip: true, assinatura: true, ressalva: true, avaliacao: true, avaliacaoComentario: true, colhidoPor: { select: { nome: true } } } },
       atividades: {
         orderBy: { criadoEm: "asc" },

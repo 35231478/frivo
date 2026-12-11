@@ -69,6 +69,8 @@ export function textoDoFiltroPagar(sp: SP, periodoRotulo: string, nomes: NomesDo
     const moeda = (v: number) => formatarMoeda(v).replace(/\s/g, " ");
     out.push(`Valor: ${[!Number.isNaN(valorMin) && `de ${moeda(valorMin)}`, !Number.isNaN(valorMax) && `até ${moeda(valorMax)}`].filter(Boolean).join(" ")}`);
   }
+  const cad = faixaDatas(sp.cadDe, sp.cadAte);
+  if (cad) out.push(`Data de cadastro: ${cad}`);
   if (sp.cancelados === "1" && sp.status !== "CANCELADO") out.push("Com as canceladas");
   return out;
 }

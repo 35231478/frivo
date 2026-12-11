@@ -34,6 +34,7 @@ describe("o filtro em texto", () => {
       card: "VENCIDO", q: "  PED-77  ", contas: "cbA,branco", clienteId: "c1", categoria: "cat1", centro: "cc1", lancDe: "2026-11-01", lancAte: "2026-11-30",
       forma: "PIX", origem: "CONTRATO", prevDe: "2026-12-01", vencAte: "2026-12-31", valorMin: "100", valorMax: "2500.5", status: "VENCIDO,PARCIAL",
       aviso: "pendente", cancelados: "1", conta: "cr1", ordem: "total", pagina: "2",
+      recDe: "2026-11-01", recAte: "2026-11-15", recorrencia: "SIM", cadAte: "2026-11-10",
     };
     expect(textoDoFiltroReceber(sp, "Todo o período", {
       clientes: [{ id: "c1", nome: "Hospital Fictício São Lucas" }], categorias: CATEGORIAS, centros: [{ id: "cc1", nome: "Obras" }], contas: [{ id: "cbA", nome: "Inter PJ" }],
@@ -47,11 +48,14 @@ describe("o filtro em texto", () => {
       "Centro de custo: Obras",
       "Data do lançamento: 01/11/2026 a 30/11/2026",
       "Forma de recebimento: PIX",
-      "Origem: Contrato",
+      "Origem do lançamento: Contrato",
       "Previsão de recebimento: a partir de 01/12/2026",
-      "Vencimento (de/até): até 31/12/2026",
-      "Valor: de R$ 100,00 até R$ 2.500,50",
+      "Recebimento: 01/11/2026 a 15/11/2026",
+      "Recorrência: Sim",
       "Situação: Vencido, Recebido em parte",
+      "Valor da parcela: de R$ 100,00 até R$ 2.500,50",
+      "Data de cadastro: até 10/11/2026",
+      "Vencimento (de/até): até 31/12/2026",
       "Aviso ao cliente: vencidas há mais de 3 dias, sem aviso",
       "Com as canceladas",
     ]);

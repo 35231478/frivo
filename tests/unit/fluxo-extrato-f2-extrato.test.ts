@@ -15,9 +15,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { movimentosRealizados, saldosNoDia, somaSaldos, type PagamentoCaixa, type RecebimentoCaixa } from "@/lib/financeiro/movimentos";
 import {
-  CONTA_EM_BRANCO, contasEscolhidas, entraNoSaldo, linhaPassa, linhasEmAberto, montarExtrato,
-  type ContaDoExtrato, type PagarEmAberto, type ReceberEmAberto,
+  CONTA_EM_BRANCO, contasEscolhidas, entraNoSaldo, linhaPassa, linhasEmAberto, montarExtrato, ORIGENS_EXTRATO, PARAMS_FAIXA_EXTRATO,
+  PARAMS_LANCAMENTO_EXTRATO, ROTULO_ORIGEM_EXTRATO,
+  type ContaDoExtrato, type DadosDoLancamento, type PagarEmAberto, type ReceberEmAberto,
 } from "@/lib/financeiro/extrato";
+import { filtrosDaTela } from "@/lib/financeiro/extrato-server";
 
 const ler = (f: string) => readFileSync(path.resolve(__dirname, "../..", f), "utf8");
 const d = (dia: string) => new Date(`${dia}T00:00:00Z`);
@@ -179,6 +181,108 @@ describe("F2: filtros da lista e seletor de conta", () => {
     expect(ids({ busca: "manutencao" })).toEqual(["r-1:100"]);
   });
 
+  it("Mais filtros do CA: Baixa (só as realizadas, pelo dia), Valor em aberto e Valor pago/recebido (de / até)", () => {
+    // Baixa: o dia em que entrou ou saiu; a em aberto não tem baixa
+    expect(ids({ baixaDe: "2026-12-03" })).toEqual(["p-2:60"]);
+    expect(ids({ baixaAte: "2026-12-02" })).toEqual(["r-1:100"]);
+    expect(ids({ baixaDe: "2026-12-02", baixaAte: "2026-12-03" })).toEqual(["r-1:100", "p-2:60"]);
+    expect(ids({ baixaDe: "2026-12-20", baixaAte: "2026-12-20" })).toEqual([]);
+    // Valor em aberto: só as em aberto, pelo que falta (os limites entram)
+    expect(ids({ abertoMin: "60" })).toEqual(["ar-3:120"]);
+    expect(ids({ abertoMax: "59,99" })).toEqual([]);
+    // Valor pago/recebido: só as realizadas, pelo que entrou ou saiu; "1.000,00" e "1000" valem
+    expect(ids({ pagoMin: "50" })).toEqual(["r-1:100"]);
+    expect(ids({ pagoMax: "40" })).toEqual(["p-2:60"]);
+    expect(ids({ pagoMin: "40", pagoMax: "100" })).toEqual(["r-1:100", "p-2:60"]);
+    expect(ids({ pagoMax: "1.000,00" })).toEqual(["r-1:100", "p-2:60"]);
+    // Vazio ou inválido não limita, mas o filtro escolhido ainda separa realizada de em aberto
+    expect(ids({ pagoMin: "", pagoMax: "" })).toEqual(["r-1:100", "p-2:60", "ar-3:120"]);
+    expect(ids({ abertoMin: "abc" })).toEqual(["ar-3:120"]);
+  });
+
+  it("Mais filtros do CA: a transferência e o saldo inicial ficam de fora da Baixa e dos valores", () => {
+    const linha = (extra: Record<string, unknown>) => ({ id: "x", tipo: "SAIDA", dia: "2026-12-05", valor: 50, realizada: true, situacao: "TRANSFERIDO", numero: "", descricao: "", nome: "", ...extra }) as unknown as Parameters<typeof linhaPassa>[0];
+    expect(linhaPassa(linha({ origem: "TRANSFERENCIA" }), { baixaDe: "2026-12-01" })).toBe(false);
+    expect(linhaPassa(linha({ origem: "TRANSFERENCIA" }), { pagoMin: "10" })).toBe(false);
+    expect(linhaPassa(linha({ origem: "SALDO_INICIAL" }), { pagoMin: "10" })).toBe(false);
+    expect(linhaPassa(linha({ origem: "TRANSFERENCIA" }), {})).toBe(true);
+  });
+
+  it("Mais filtros do CA: a URL, a tela e as duas páginas que mostram o extrato levam todos os parâmetros", () => {
+    const tela = ler("components/financeiro/extrato-view.tsx");
+    for (const r of ['label: "Baixa"', 'label: "Valor em aberto"', 'label: "Valor pago/recebido"']) expect(tela).toContain(r);
+    // Na ordem alfabética, como os do CA (15 dos 16: o Vencimento original não entra, o Frivo não o guarda)
+    const ordem = [...tela.matchAll(/\{ id: "[a-z]+", label: "([^"]+)"/g)].map((m) => m[1]);
+    expect(ordem).toEqual([
+      "Baixa", "Categoria", "Centro de custo", "Cliente/Fornecedor", "Data de cadastro", "Forma de pagamento", "Origem do lançamento",
+      "Previsão de pagamento/recebimento", "Recorrência", "Situação", "Situação da conciliação", "Situação do agendamento", "Tipo",
+      "Valor em aberto", "Valor pago/recebido",
+    ]);
+    const servidor = ler("lib/financeiro/extrato-server.ts");
+    expect(servidor).toMatch(/\.\.\.PARAMS_FAIXA_EXTRATO, \.\.\.PARAMS_LANCAMENTO_EXTRATO\]/);
+    // As duas páginas recebem os filtros pela mesma lista da URL (PARAMS_FILTRO_EXTRATO) e marcam as linhas que mostram
+    for (const f of ["app/(dashboard)/financeiro/extrato/page.tsx", "app/(dashboard)/financeiro/contas-financeiras/[id]/page.tsx"]) {
+      expect(ler(f), f).toContain("filtros={filtrosDaTela(sp)}");
+      expect(ler(f), f).toContain("await marcarDadosDoLancamento(empresaId, linhas)");
+      expect(ler(f), f).toContain("lancamento: l.lancamento");
+    }
+    const sp = Object.fromEntries([...PARAMS_FAIXA_EXTRATO, ...PARAMS_LANCAMENTO_EXTRATO].map((k) => [k, `v-${k}`]));
+    expect(filtrosDaTela(sp)).toMatchObject(sp);
+    expect(filtrosDaTela({}).forma).toBe("");
+  });
+
+  it("Mais filtros do CA: Forma, Origem, Previsão, Recorrência, Agendamento e Data de cadastro olham a conta da linha", () => {
+    const dados = (extra: Partial<DadosDoLancamento> = {}): DadosDoLancamento =>
+      ({ forma: null, recorrente: false, origem: "MANUAL", cadastro: "2026-11-20", previsao: null, agendado: false, ...extra });
+    const marcadas = e.linhas.map((l) => ({
+      ...l,
+      lancamento: l.id === "r-1" ? dados({ forma: "PIX", origem: "CONTRATO", cadastro: "2026-11-01", previsao: "2026-12-02" })
+        : l.id === "p-2" ? dados({ forma: "BOLETO", recorrente: true, origem: "REPETICAO", cadastro: "2026-12-01" })
+        : l.id === "ar-3" ? dados({ origem: "MEDICAO", cadastro: "2026-12-05", previsao: "2026-12-22" })
+        : undefined,
+    }));
+    const so = (f: Parameters<typeof linhaPassa>[1]) => marcadas.filter((l) => linhaPassa(l, f)).map((l) => l.id);
+    expect(so({ forma: "PIX" })).toEqual(["r-1"]);
+    expect(so({ forma: "CHEQUE" })).toEqual([]);
+    expect(so({ origem: "REPETICAO" })).toEqual(["p-2"]);
+    expect(so({ origem: "MEDICAO" })).toEqual(["ar-3"]);
+    // Previsão: só as contas com previsão gravada, de / até com os limites
+    expect(so({ prevDe: "2026-12-01" })).toEqual(["r-1", "ar-3"]);
+    expect(so({ prevAte: "2026-12-02" })).toEqual(["r-1"]);
+    expect(so({ recorrencia: "SIM" })).toEqual(["p-2"]);
+    expect(so({ recorrencia: "NAO" })).toEqual(["r-1", "ar-3"]);
+    expect(so({ cadDe: "2026-12-01", cadAte: "2026-12-01" })).toEqual(["p-2"]);
+    expect(so({ cadAte: "2026-11-30" })).toEqual(["r-1"]);
+    // Agendado: só a despesa em aberto marcada como agendada
+    expect(so({ agendamento: "AGENDADO" })).toEqual([]);
+    expect(so({ agendamento: "NAO_AGENDADO" })).toEqual(["r-1", "p-2", "ar-3"]);
+    const agendada = { ...marcadas[1], id: "ap-9", origem: "PAGAR" as const, realizada: false, lancamento: dados({ agendado: true }) };
+    expect(linhaPassa(agendada, { agendamento: "AGENDADO" })).toBe(true);
+    // Juntos, somam (E); a linha sem os dados (transferência, saldo inicial) não passa em nenhum deles
+    expect(so({ forma: "PIX", recorrencia: "SIM" })).toEqual([]);
+    const transf = { ...marcadas[0], id: "ts-1", origem: "TRANSFERENCIA" as const, lancamento: undefined };
+    expect(linhaPassa(transf, { recorrencia: "NAO" })).toBe(false);
+    expect(linhaPassa(transf, {})).toBe(true);
+  });
+
+  it("Origem do lançamento: as do receber e as do pagar, sem repetir Lançamento manual e Repetição", () => {
+    expect(ORIGENS_EXTRATO.filter((o) => o === "MANUAL" || o === "REPETICAO")).toEqual(["MANUAL", "REPETICAO"]);
+    expect(ORIGENS_EXTRATO).toEqual(expect.arrayContaining(["CONTRATO", "MEDICAO", "OS_ORCAMENTO", "RENEGOCIACAO", "OBRA", "NF", "PEDIDO", "DESPESA_CAMPO", "VEICULO", "COMISSAO"]));
+    expect(ORIGENS_EXTRATO).toHaveLength(12);
+    for (const o of ORIGENS_EXTRATO) expect(ROTULO_ORIGEM_EXTRATO[o]).toBeTruthy();
+  });
+
+  it("Colunas: as 14 do CA, na ordem dele (Origem, Recorrência e Forma de pagamento desmarcadas)", () => {
+    const tela = ler("components/financeiro/extrato-view.tsx");
+    const bloco = tela.slice(tela.indexOf("// As 14 do Conta Azul"), tela.indexOf('{ id: "acoes"'));
+    const titulos = [...bloco.matchAll(/titulo: "([^"]+)"/g)].map((m) => m[1]).filter((t) => t !== "Selecionar a página");
+    expect(titulos).toEqual([
+      "Data", "Resumo do lançamento", "Situação", "Valor (R$)", "Saldo (R$)", "Origem do lançamento", "Descrição", "Cliente/Fornecedor",
+      "Recorrência", "Categoria", "Centro de custo", "Tipo", "Forma de pagamento", "Código de referência",
+    ]);
+    for (const id of ["origem", "recorrencia", "forma"]) expect(bloco).toMatch(new RegExp(`\\{ id: "${id}", [^}]*oculta: true`));
+  });
+
   it("sem o parâmetro, as contas ativas e o (Em branco); conta inativa ou de fora não entra", () => {
     const cs = [conta("inter", 0, null), conta("itau", 0, null, false)];
     expect([...contasEscolhidas(undefined, cs)]).toEqual(["inter", CONTA_EM_BRANCO]);
@@ -223,10 +327,12 @@ describe("F2: a tela, o Exportar e o Imprimir", () => {
     for (const t of ["Receitas em aberto", "Receitas realizadas", "Despesas em aberto", "Despesas realizadas", "Total do período"]) expect(tela).toContain(t);
     expect(tela).toContain("<SeletorContas");
     expect(tela).toContain('tela="extrato"');
-    // As 14 colunas do Conta Azul (5 marcadas) que o Frivo já tem; a conta não é coluna do extrato. A seleção (F5) e
-    // Ações (F3) são de serviço
+    // As 14 colunas do Conta Azul (5 marcadas); a conta não é coluna do extrato. A seleção (F5) e Ações (F3) são de serviço
     const ids = [...tela.matchAll(/\{ id: "(\w+)", titulo: "([^"]+)"/g)].map((m) => m[2]);
-    expect(ids).toEqual(["Selecionar a página", "Data", "Resumo do lançamento", "Situação", "Valor (R$)", "Saldo (R$)", "Descrição", "Cliente/Fornecedor", "Categoria", "Centro de custo", "Tipo", "Código de referência", "Ações"]);
+    expect(ids).toEqual([
+      "Selecionar a página", "Data", "Resumo do lançamento", "Situação", "Valor (R$)", "Saldo (R$)", "Origem do lançamento", "Descrição",
+      "Cliente/Fornecedor", "Recorrência", "Categoria", "Centro de custo", "Tipo", "Forma de pagamento", "Código de referência", "Ações",
+    ]);
     expect(tela).toContain('{ id: "acoes", titulo: "Ações", semTitulo: true, fixa: true');
     expect(ler("components/financeiro/seletor-contas.tsx")).toContain("(Em branco)");
   });

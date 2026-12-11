@@ -1,5 +1,7 @@
 // Prints da paridade das demais telas do financeiro (docs/financeiro/paridade-demais-telas.md), na empresa de
-// demonstração, em 1366 e 390. Só contra um servidor local (o banco é o da demonstração, nunca a produção).
+// demonstração, só em 1366. Só contra um servidor local (o banco é o da demonstração, nunca a produção).
+// Regra do dono do produto (12/12): tela de gestão não tem print de celular (390). O 390 que sobrou em `larguras`
+// é ignorado (docs/financeiro/paridade-passagem.md, "Celular nas telas de gestão").
 //
 //   node docs/financeiro/paridade-prints.mjs <prefixo> <tela>[,<tela>...]
 //   ex.: node docs/financeiro/paridade-prints.mjs antes historico,contas
@@ -59,6 +61,25 @@ const TELAS = {
       await page.locator('[data-item="editar-lancamento"]:visible').first().click(); await page.waitForTimeout(4000);
     } }],
   competencia: [{ nome: "competencia", rota: "/financeiro/competencia", larguras: [1366, 390] }],
+  // Item 9 da passagem: o cartão com o link da origem (contrato, OS…), rolado até o meio da tela. O erro de
+  // hidratação (<a> dentro de <a>) só aparece no console; a aparência do cartão não muda
+  "competencia-cartao": [{ nome: "competencia-cartao", rota: "/financeiro/competencia", larguras: [1366, 390],
+    antes: async (page) => {
+      await page.locator("[data-origem-frivo]:visible").first().evaluate((e) => e.scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(800);
+    } }],
+  // Itens 1 e 2 da passagem (parte 1): o Mais filtros do Extrato aberto, e a lista com Valor pago/recebido até 1.000
+  "extrato-filtros": [{ nome: "extrato-filtros", rota: "/financeiro/extrato", larguras: [1366, 390],
+    antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "extrato-filtro-pago": [{ nome: "extrato-filtro-pago", rota: "/financeiro/extrato?pagoMax=1000", larguras: [1366, 390] }],
+  // Item 1, parte 2 (só 1366, regra de 12/12): os 15 Mais filtros; o filtro Forma de pagamento (antes: o parâmetro
+  // não existia e a lista vinha inteira); as três colunas novas ligadas (e desligadas de novo depois do print)
+  "extrato-filtros-todos": [{ nome: "extrato-filtros-todos", rota: "/financeiro/extrato", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "extrato-filtro-forma": [{ nome: "extrato-filtro-forma", rota: "/financeiro/extrato?forma=PIX", larguras: [1366] }],
+  "extrato-colunas": [{ nome: "extrato-colunas", rota: "/financeiro/extrato", larguras: [1366],
+    antes: (page) => colunasNovasDoExtrato(page, true),
+    limpar: (page) => colunasNovasDoExtrato(page, false) }],
   // O clique numa receita: o painel comum "Detalhes da receita" por cima da lista (antes: ia para o Contas a receber)
   "extrato-painel": [{ nome: "extrato-painel", rota: "/financeiro/extrato", larguras: [1366, 390],
     antes: async (page) => { await abrirReceita(page, "extrato", ["r-", "ar-"]); } }],
@@ -95,6 +116,27 @@ const TELAS = {
       await marcarAbertas(page); await page.locator("[data-acoes-lote]").click(); await page.waitForTimeout(400);
       await page.locator('[data-acao-lote="agendar"]').click(); await page.waitForTimeout(1200);
     } }],
+  // Contas a receber: o menu "Mais filtros" aberto (os 12 do CA, na ordem dele) e o menu de Ações em lote aberto
+  // Contas a pagar (passagem, item 13; só 1366): o Mais filtros com a Data de cadastro, e o filtro Data do lançamento
+  // de dezembro (antes: a data de criação, todas as 27; depois: a competência, 7)
+  "pagar-filtros": [{ nome: "pagar-filtros", rota: "/financeiro/contas-pagar?periodo=todos", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "pagar-lancamento": [{ nome: "pagar-lancamento", rota: "/financeiro/contas-pagar?periodo=todos&lancDe=2026-12-01&lancAte=2026-12-31", larguras: [1366] }],
+  "receber-filtros": [{ nome: "receber-filtros", rota: "/financeiro/contas-receber", larguras: [1366, 390],
+    antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "receber-lote": [{ nome: "receber-lote", rota: "/financeiro/contas-receber", larguras: [1366, 390],
+    antes: async (page) => {
+      const caixas = page.locator("[data-escolher-conta]:visible");
+      for (const i of [0, 1]) { await caixas.nth(i).scrollIntoViewIfNeeded(); await caixas.nth(i).click(); await page.waitForTimeout(300); }
+      await page.locator("[data-acoes-lote]:visible").first().click(); await page.waitForTimeout(600);
+    } }],
+  // Importar ▾ (passagem, item 3): no Extrato e na Competência, o menu aberto (antes: o topo sem ele), e a importação
+  // aberta pelo Extrato (o voltar leva ao Extrato)
+  "extrato-importar": [{ nome: "extrato-importar", rota: "/financeiro/extrato", larguras: [1366, 390],
+    antes: async (page) => { const m = page.locator("[data-importar]:visible"); if (await m.count()) { await m.first().click(); await page.waitForTimeout(600); } } }],
+  "competencia-importar": [{ nome: "competencia-importar", rota: "/financeiro/competencia", larguras: [1366, 390],
+    antes: async (page) => { const m = page.locator("[data-importar]:visible"); if (await m.count()) { await m.first().click(); await page.waitForTimeout(600); } } }],
+  "importar-do-extrato": [{ nome: "importar-do-extrato", rota: "/financeiro/contas-receber/importar?de=extrato", larguras: [1366, 390] }],
   // Relatórios (docs/financeiro/relatorios.md): o Relatórios ▾ do Extrato e do Contas a receber (no celular, o menu do
   // topo do receber), a página com os grupos fechados, dois grupos abertos com uma estrela, e a aba Favoritos
   "extrato-relatorios": [{ nome: "extrato-relatorios", rota: "/financeiro/extrato", larguras: [1366, 390],
@@ -121,6 +163,25 @@ const TELAS = {
   menu: [{ nome: "menu", rota: "/financeiro/historico", larguras: [1366],
     antes: async (page) => { await page.locator('a[href="/financeiro/historico"]').first().scrollIntoViewIfNeeded().catch(() => {}); } }],
 };
+
+/**
+ * Liga (ou desliga) no Extrato as colunas Origem do lançamento, Recorrência e Forma de pagamento, pelo que o
+ * cabeçalho mostra: só clica na que está do outro jeito (a escolha fica gravada para a pessoa). Sem a coluna no menu
+ * (antes do PR), não faz nada.
+ */
+async function colunasNovasDoExtrato(page, ligar) {
+  const titulos = { origem: "Origem do lançamento", recorrencia: "Recorrência", forma: "Forma de pagamento" };
+  await page.locator("[data-colunas-menu]:visible").first().click(); await page.waitForTimeout(400);
+  for (const [id, titulo] of Object.entries(titulos)) {
+    const op = page.locator(`[data-coluna-opcao="${id}"]`);
+    if (!(await op.count())) continue;
+    const visivel = (await page.locator("[data-tabela-extrato] thead th").filter({ hasText: titulo }).count()) > 0;
+    if (visivel !== ligar) { await op.click(); await page.waitForTimeout(400); }
+  }
+  await page.keyboard.press("Escape");
+  // A preferência vai para o servidor depois de um instante
+  await page.waitForTimeout(1500);
+}
 
 /** A estrela de um relatório marcada (sem desmarcar o que já estava: o favorito fica guardado para a pessoa) */
 async function favoritar(page, id) {
@@ -157,7 +218,7 @@ try {
   for (const [id, shots] of Object.entries(TELAS)) {
     if (pedidas.size && !pedidas.has(id)) continue;
     for (const s of shots) {
-      for (const w of s.larguras) {
+      for (const w of s.larguras.filter((l) => l >= 1366)) {
         const ctx = await browser.newContext({ viewport: { width: w, height: w > 500 ? 768 : 844 }, deviceScaleFactor: 2 });
         const page = await ctx.newPage();
         await page.goto(`${URL_BASE}/login`, { waitUntil: "load", timeout: 240_000 });
@@ -174,6 +235,8 @@ try {
         const arquivo = join(PASTA, `${prefixo}-${s.nome}-${w}.png`);
         await page.screenshot({ path: arquivo, fullPage: false });
         console.log(arquivo);
+        // Desfaz o que o print mudou e fica gravado (a preferência de colunas do usuário da demonstração)
+        if (s.limpar) await s.limpar(page);
         await ctx.close();
       }
     }

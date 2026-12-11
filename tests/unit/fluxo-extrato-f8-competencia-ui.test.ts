@@ -118,6 +118,22 @@ describe("F8: a tela da competência", () => {
     expect($('[data-linha-competencia="cp-p1"]')!.getAttribute("data-abrir")).toBeNull();
   });
 
+  it("cartão do celular: sem <a> dentro de <a> (erro de hidratação), a origem segue link e o toque abre o painel", async () => {
+    await montar({ podeVerPagar: false });
+    const cartao = $('[data-cartoes-competencia] [data-cartao-linha="cr-r1"]')!;
+    expect(cartao).toBeTruthy();
+    expect($$("[data-cartoes-competencia] a a")).toEqual([]);
+    expect(cartao.querySelector("[data-origem-frivo]")?.getAttribute("href")).toBe("/orcamentos/o7");
+    expect(cartao.querySelector("[data-origem-frivo]")?.closest("[data-abrir-cartao]")).toBeNull();
+    // Sem a permissão do pagar, o cartão da despesa não abre
+    expect($('[data-cartoes-competencia] [data-cartao-linha="cp-p1"] [data-abrir-cartao]')).toBeNull();
+    const abrir = cartao.querySelector("[data-abrir-cartao]")!;
+    expect(abrir.getAttribute("aria-label")).toBe("Abrir Lançamento cr-r1");
+    await clicar(abrir);
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(document.querySelector("[data-painel-comum]")?.getAttribute("data-painel-comum")).toBe("r1");
+  });
+
   it("despesa: o clique na linha abre o painel da despesa (?despesa=ID), e não a página", async () => {
     await montar();
     const tr = $('[data-tabela-competencia] tr[data-linha-competencia="cp-p1"]');

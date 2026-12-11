@@ -14,6 +14,21 @@ export const ENTIDADE_RECEITAS = "receitas";
 /** A tela de importação (Importar ▾ › Por planilha manualmente) */
 export const URL_IMPORTAR_RECEITAS = "/financeiro/contas-receber/importar";
 
+/**
+ * De onde a importação foi aberta (o Importar ▾ do Extrato e da Competência também levam a ela, como no Conta Azul):
+ * o "voltar" e o botão do fim levam de volta à tela de origem. Sem origem (ou desconhecida), o Contas a receber.
+ */
+const ORIGENS_IMPORTAR = {
+  extrato: { href: "/financeiro/extrato", rotulo: "Ver extrato" },
+  competencia: { href: "/financeiro/competencia", rotulo: "Ver competência" },
+} as const;
+export type OrigemImportar = keyof typeof ORIGENS_IMPORTAR;
+export const hrefImportarReceitas = (de?: OrigemImportar) => (de ? `${URL_IMPORTAR_RECEITAS}?de=${de}` : URL_IMPORTAR_RECEITAS);
+export function voltarDaImportacao(de: string | undefined): { href: string; rotulo: string; acao: string } {
+  const o = de && Object.hasOwn(ORIGENS_IMPORTAR, de) ? ORIGENS_IMPORTAR[de as OrigemImportar] : null;
+  return o ? { ...o, acao: `ver-${de}` } : { href: "/financeiro/contas-receber", rotulo: "Ver contas a receber", acao: "ver-contas-receber" };
+}
+
 /** Os mesmos tamanhos da Nova receita (o formulário e a rota) */
 export const MAX_DESCRICAO_RECEITA = 500;
 export const MAX_OBSERVACAO_RECEITA = 2000;
