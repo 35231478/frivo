@@ -37,7 +37,7 @@ em cada bloco.
 | Editar atividade (entrar) | O lápis do cartão troca a Geral por "‹ Geral › Editar atividade" | Igual | Sim |
 | Editar atividade (voltar) | "‹ Geral" ou Cancelar | Igual; o Voltar do navegador também fecha a edição e fica na OS | Sim |
 | Janelas (Compartilhar, Arquivar atividades, Editar a OS) | X ou fora da janela | Igual; Esc também fecha | Sim |
-| Menu Mais opções | Clicar fora fecha | Igual. Esc só fecha com o foco dentro do menu (pendência 2) | Em parte |
+| Menu Mais opções | Clicar fora fecha | Igual. O Esc também fecha, com o foco em qualquer lugar, e só o menu: a OS fica aberta (parte 13) | Sim |
 
 ## Lista de OS
 
@@ -197,8 +197,9 @@ empresa não mudou e continua à espera da resposta do Edione.
 
 1. ~~**Lançar despesa pelo escritório.**~~ Feito em 11/12 (parte 10): "Adicionar despesa" na aba Despesas, com a
    aprovação e o custo da OS do mesmo jeito que a despesa do app, sem lançamento no financeiro antes da aprovação.
-2. **Esc no menu Mais opções.** O menu fecha ao clicar fora; o Esc só fecha com o foco dentro dele. O ajuste é no
-   componente do menu, que fica em `components/ui` (fora do que esta sessão pode mexer).
+2. ~~**Esc no menu Mais opções.**~~ Feito em 11/12 (parte 13), no componente comum (`components/ui/menu-acoes`), e
+   vale para todo menu de ações do sistema: o Esc fecha o menu com o foco em qualquer lugar, fecha só o menu (a OS,
+   a gaveta ou a janela de trás ficam) e devolve o foco ao botão.
 3. **"Visualizado em" gravado pelo app.** A coluna existe (parte 7) e a tela mostra. Gravar a primeira abertura da
    atividade é do app do técnico.
 4. ~~**Cadastro de Marcadores e Classificações.**~~ Feito em 11/12 (parte 12): Configurações › Operação › Ordens de
