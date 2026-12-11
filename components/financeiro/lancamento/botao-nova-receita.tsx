@@ -18,7 +18,7 @@ export function BotaoNovaReceita() {
   const { pode } = usePermissoes();
   const veOs = pode("ordens", "visualizar");
   return (
-    <MenuAcoes rotulo="Nova receita" largura="w-60" ocupado={false} dadosGatilho={{ "data-nova-receita": "" }}
+    <MenuAcoes rotulo="Nova receita" largura="min-w-60" ocupado={false} dadosGatilho={{ "data-nova-receita": "" }}
       classeGatilho="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow"
       gatilho={<><Plus className="w-4 h-4" /> Nova receita <ChevronDown className="w-4 h-4" /></>}>
       {() => (

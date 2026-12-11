@@ -195,11 +195,16 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Registro fechado (OS assinada pelo cliente, já faturada ou com nota emitida): os CAMPOS da OS
   // não mudam mais — a mesma trava das linhas, agora também para a gaveta "Editar OS". O status
   // continua livre (reabrir, concluir e o ajuste manual têm regra própria logo abaixo).
-  const CAMPOS_TRAVAVEIS = ["prioridade", "descricao", "observacoes", "unidadeId", "contratoId", "responsavelId", "previsaoConclusao", "prazoExecucao", "quantidadePrevista"] as const;
+  const CAMPOS_TRAVAVEIS = ["prioridade", "descricao", "observacoes", "unidadeId", "contratoId", "responsavelId", "previsaoConclusao", "prazoExecucao", "quantidadePrevista", "tipoOsId"] as const;
   if (CAMPOS_TRAVAVEIS.some((c) => body[c] !== undefined)) {
     const trava = await travaDasLinhasDaOs(id);
     if (trava) return NextResponse.json({ erro: trava }, { status: 409 });
   }
+
+  // OS igual ao Field (parte 7): o Tipo de OS da própria OS ("" ou null tira). Só um tipo da empresa
+  const tipoOsId: string | null | undefined = body.tipoOsId === undefined ? undefined : (body.tipoOsId || null);
+  if (tipoOsId && (typeof tipoOsId !== "string" || !(await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true } }))))
+    return erroNoCampo("tipoOsId", "Tipo de OS inválido.");
 
   // Central da OS: "Voltar ao automático" desliga o ajuste manual e recalcula pelos fatos
   if (body.voltarAutomatico === true) {
@@ -259,6 +264,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if ("erro" in contrato) return erroNoCampo("contratoId", contrato.erro);
   if (contrato.contratoId !== undefined) data.contratoId = contrato.contratoId;
   if (responsavelId !== undefined) data.responsavelId = responsavelId || null;
+  if (tipoOsId !== undefined) data.tipoOsId = tipoOsId;
   if (previsaoConclusao !== undefined) data.previsaoConclusao = previsaoConclusao ? new Date(previsaoConclusao) : null;
   if (prazoDigitado !== undefined) data.prazoExecucao = prazoDigitado;
   const previstoMudou = previstoDigitado !== undefined && previstoDigitado !== existente.quantidadePrevista;
@@ -290,6 +296,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
       : campo === "previsaoConclusao" || campo === "prazoExecucao" ? diaNoHistorico(v as Date | null)
       : v ? String(v) : "vazio",
   );
+  // Parte 7: o Tipo de OS, pelo nome
+  if (tipoOsId !== undefined && tipoOsId !== existente.tipoOsId) {
+    const ids = [existente.tipoOsId, tipoOsId].filter((x): x is string => !!x);
+    const tipos = ids.length ? await prisma.tipoOs.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, nome: true } }) : [];
+    const nome = (tid: string | null) => tipos.find((t) => t.id === tid)?.nome ?? "vazio";
+    mudancas.push({ campo: "Tipo de OS", antes: nome(existente.tipoOsId), depois: nome(tipoOsId) });
+  }
   if (mudancas.length) {
     await prisma.osHistorico.create({
       data: { ordemServicoId: id, usuarioId, acao: "OS editada", detalhes: mudancas.map((m) => m.campo).join(", "), alteracoes: { mudancas } },

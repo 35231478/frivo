@@ -17,8 +17,12 @@ const ALTURA_MENU = 300;
  * Menu de ações ⋮ de uma linha: fixo na tela, em portal (nem a tabela com rolagem nem a coluna fixa o
  * cobrem); perto do rodapé abre para cima; fecha ao rolar, redimensionar, clicar fora ou Esc.
  * Os itens recebem `fechar` para fechar o menu antes de agir.
+ *
+ * Largura: o menu cresce até caber o item mais longo numa linha (o `ItemMenu` não quebra), sem passar da tela
+ * (1rem de folga); `largura` é o mínimo (`min-w-*`). Um `w-*` fixo ainda vale, para o menu cujos itens têm uma
+ * segunda linha que deve quebrar (ex.: os da ficha da OS).
  */
-export function MenuAcoes({ children, ocupado, largura = "w-60", rotulo = "Mais ações", gatilho, classeGatilho, dadosGatilho }: {
+export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "Mais ações", gatilho, classeGatilho, dadosGatilho }: {
   children: (fechar: () => void) => React.ReactNode;
   /** Botão com texto no lugar do ⋮ (ex.: "Novo ▾"); sem isso, o ⋮ de sempre */
   gatilho?: React.ReactNode;
@@ -26,6 +30,7 @@ export function MenuAcoes({ children, ocupado, largura = "w-60", rotulo = "Mais 
   dadosGatilho?: Record<`data-${string}`, string>;
   /** Mostra o giro no lugar do ⋮ (ação em andamento) */
   ocupado?: boolean;
+  /** A largura mínima (`min-w-*`, padrão `min-w-60`); um `w-*` fixa a largura */
   largura?: string;
   rotulo?: string;
 }) {
@@ -63,7 +68,7 @@ export function MenuAcoes({ children, ocupado, largura = "w-60", rotulo = "Mais 
       {aberto && pos && createPortal(
         <>
           <div className={cn("fixed inset-0", CAMADA.flutuante)} onClick={fechar} />
-          <div ref={menu} role="menu" style={pos} className={cn("fixed overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left", CAMADA.flutuante, largura)} data-menu-acoes
+          <div ref={menu} role="menu" style={pos} className={cn("fixed w-max max-w-[calc(100vw-1rem)] overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left", CAMADA.flutuante, largura)} data-menu-acoes
             onKeyDown={(e) => { if (e.key === "Escape") fechar(); }}>
             {children(fechar)}
           </div>
@@ -82,8 +87,9 @@ export function ItemMenu({ icone: Icone, children, onClick, href, novaAba, desab
   icone: React.ComponentType<{ className?: string }>; children: React.ReactNode; onClick?: () => void; href?: string; novaAba?: boolean;
   desabilitado?: boolean; motivo?: string | null; perigo?: boolean; id: string; className?: string;
 }) {
-  // Desabilitado vence tudo: vira texto (sem link nem clique) com o motivo na dica
-  const cls = cn("flex items-center gap-2 w-full px-3 py-2 max-md:min-h-11 text-sm", className, desabilitado ? "text-ink-subtle cursor-not-allowed" : perigo ? "text-atrasado hover:bg-atrasado-claro" : "text-ink hover:bg-surface-alt");
+  // Desabilitado vence tudo: vira texto (sem link nem clique) com o motivo na dica.
+  // Cada item numa linha, alinhado à esquerda (docs/contas-receber/proposta.md, Parte 5): o menu é que cresce
+  const cls = cn("flex items-center gap-2 w-full px-3 py-2 max-md:min-h-11 text-sm whitespace-nowrap text-left", className, desabilitado ? "text-ink-subtle cursor-not-allowed" : perigo ? "text-atrasado hover:bg-atrasado-claro" : "text-ink hover:bg-surface-alt");
   if (desabilitado) {
     return (
       <span role="menuitem" aria-disabled="true" title={motivo ?? undefined} className={cls} data-item={id} data-desabilitado="">

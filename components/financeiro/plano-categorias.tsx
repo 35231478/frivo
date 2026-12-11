@@ -141,7 +141,7 @@ export function PlanoCategorias() {
     <div className="space-y-4" data-plano-categorias>
       <div className="flex flex-wrap items-center gap-2">
         {podeCriar && (
-          <MenuAcoes rotulo="Cadastrar" largura="w-64" dadosGatilho={{ "data-cadastrar": "" }}
+          <MenuAcoes rotulo="Cadastrar" largura="min-w-64" dadosGatilho={{ "data-cadastrar": "" }}
             classeGatilho="inline-flex items-center gap-1.5 rounded-lg bg-acento text-white px-4 py-2.5 text-sm font-medium hover:bg-acento-hover"
             gatilho={<>Cadastrar <ChevronDown className="w-4 h-4" /></>}>
             {(fechar) => (

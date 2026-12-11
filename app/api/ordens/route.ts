@@ -147,6 +147,8 @@ export async function POST(req: NextRequest) {
       prazoExecucao: prazoAoCriar({ digitado: prazoDigitado, dataAgendada: prep.execucao.dataAgendada, diasDoTipo: parsed.data.usarPrazoPadrao === false ? null : prep.execucao.prazoExecucaoDias }),
       chamadoAbertoEm,
       observacoes: parsed.data.observacoes || null,
+      // OS igual ao Field (parte 7): o Tipo de OS da OS é o escolhido para a 1ª atividade
+      tipoOsId: prep.execucao.tipoOsId ?? null,
     },
    });
    // Chamado de cliente em contrato: fixa os limites do prazo de atendimento (comparecer e resolver)

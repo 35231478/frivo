@@ -832,6 +832,52 @@ Vocabulário: os nomes do Conta Azul nas telas de receber, um nome por coisa.
 
 Os nomes da linha (por exemplo "Informar recebimento") mudam quando vier o print do menu da linha.
 
+**Como ficou no PR 10 (peças comuns).**
+
+- **Banco**: não muda (sem SQL).
+- **Painel de totais** (`components/listagem/painel-totais.tsx`): o título da seleção concorda com a unidade. Uma
+  marcada sai sem o "1": "Total da conta selecionada", "Total do orçamento selecionado"; várias, "Total das 3 contas
+  selecionadas", "Total dos 2 orçamentos selecionados" (antes, "Total dos 3 contas selecionadas"). O aviso de parte
+  fora da página também: "a soma é só delas" ou "só deles". O gênero vem do fim da palavra ("conta" e "nota",
+  femininas; "orçamento", masculino), que acerta as quatro listas de hoje: contas a receber e a pagar ("conta"),
+  notas fiscais ("nota") e orçamentos ("orçamento"). Para a palavra que engana ("OS", "ordem de serviço") há a
+  opção `feminino`.
+- **Menu ⋮ e os menus com botão** (`components/ui/menu-acoes.tsx`): o `ItemMenu` já nasce numa linha e alinhado à
+  esquerda, sem o chamador pedir; as classes que o receber passava item a item saíram. O menu cresce até caber o item
+  mais longo, sem passar da tela (1rem de folga, 374px no celular de 390); a largura que cada tela pedia (`w-56`,
+  `w-64`, `w-72`) virou a mínima (`min-w-*`), então nenhum menu ficou mais estreito. Portal, posição, Esc, voltar
+  do aparelho e teclado não mudaram.
+- **Menus conferidos** (os 32 arquivos que usam o `MenuAcoes`, a largura de cada item medida com a fonte do app em
+  14px): admissão, atendimento, fotos do chat, Novo do cliente, documentos do colaborador, envios de documentação,
+  documentos da empresa, montador de equipes, competência, conciliação (Ordenar), Ações da conta, contas a pagar,
+  contas a receber (⋮ da linha, Relatórios ▾ e Mais opções), despesas de campo, extrato, fluxo diário e mensal, Nova
+  receita ▾, Salvar ▾ do lançamento, Nova ▾, plano de categorias, notas fiscais, fechamento da folha, licitações e
+  datas, ficha da OS, PMOC, planilha da obra, etapas, OS e Mais da obra. Todos cabem em 390. Ficam mais largos que
+  antes, porque o texto quebrava: "Ver o envio e a linha do tempo" (envios de documentação, de 240 para ~250px), e
+  os que levam um nome do cadastro: "Assumir no lugar de …" (atendimento), "Abrir …" da medição (notas fiscais) e
+  "Mover para …" e "Nenhuma equipe…" (montador de equipes, até ~325px). Um nome maior que a tela rola dentro do menu,
+  sem cortar. Os três menus da ficha da OS (Compartilhar, Mais opções e Outras formas de pedir a confirmação) usam um
+  item próprio com uma segunda linha de explicação, que deve quebrar: ficam com a largura fixa de antes.
+- **Faixa do resumo**: `FaixaResumo` foi para `components/listagem/faixa-resumo.tsx`, ao lado do `periodo-cards.tsx`
+  e do `painel-totais.tsx`, com a mesma API. Não sabe de que lista é: rótulos, cores, dicas e unidade vêm de quem
+  usa. O receber e o contas a pagar (o P6 dele, que entrou na master antes deste PR) importam do lugar novo.
+- **Ainda com o `CardResumo` (cards soltos, com ícone)**, para decidir depois: extrato,
+  competência, despesas de campo, faturamento de contratos, reajustes de contratos, notas fiscais e orçamentos. O
+  `CardResumo` e a `GradeCards` não mudaram.
+- **Fica para depois**: os menus de lote que não usam o `MenuAcoes` (o "Ações em lote ▾" das contas já é numa linha;
+  o do extrato tem a largura fixa de antes).
+
+Prints (banco de demonstração, dados fictícios):
+
+| | 1366 | 390 |
+|---|---|---|
+| Antes: "Total dos 3 contas selecionadas" | ![](prints/pecas-antes-totais-1366.png) | <img width="240" src="prints/pecas-antes-totais-390.png"> |
+| Depois: "Total das 3 contas selecionadas" | ![](prints/pecas-depois-totais-1366.png) | <img width="240" src="prints/pecas-depois-totais-390.png"> |
+
+Sem print do menu: no banco de demonstração nenhum menu tem item que quebrava (os que mudam são o dos envios de
+documentação e os que levam um nome do cadastro, e o banco de demonstração não tem envio nem nome desse tamanho), então
+o antes e o depois saem iguais. O teste da tela confere o item numa linha, à esquerda, e o menu que cresce até a tela.
+
 ## 6. Mapa do banco
 
 Tudo aditivo e idempotente: um arquivo em `prisma/sql/` por PR, rodado antes do merge, com o teste que roda

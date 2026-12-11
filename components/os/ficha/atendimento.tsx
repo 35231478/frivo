@@ -72,6 +72,7 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
       <OsAtividades
         key={(os.atividades ?? []).map((a: any) => `${a.id}:${a.planoVisitasId ?? ""}:${a.dataAgendada ?? ""}`).join("|")}
         osId={os.id} atividades={os.atividades ?? []} clienteId={os.cliente?.id} unidadeId={os.unidadeId} onMudou={onMudou}
+        tipoOsPadrao={os.tipoOsId ?? ""}
         novaNoTopo
         field
         onCompartilhar={() => onVerRelatorio()}

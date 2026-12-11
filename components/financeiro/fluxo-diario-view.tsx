@@ -88,16 +88,16 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
           <h1 className="page-title">Fluxo de caixa diário</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-        <MenuAcoes rotulo="Acessar relatório avançado" largura="w-56" dadosGatilho={{ "data-relatorio-avancado": "menu" }} classeGatilho={botao}
+        <MenuAcoes rotulo="Acessar relatório avançado" largura="min-w-56" dadosGatilho={{ "data-relatorio-avancado": "menu" }} classeGatilho={botao}
           gatilho={<><BarChart3 className="w-4 h-4" /> Acessar relatório avançado <ChevronDown className="w-4 h-4" /></>}>
           {() => <ItemMenu id="analise-categorias" icone={PieChart} href={hrefAnalise({ mes: p.mes, contas: p.contasParam || null })}>Análise por categorias</ItemMenu>}
         </MenuAcoes>
-        <MenuAcoes rotulo="Exportar" largura="w-48" dadosGatilho={{ "data-exportar": "menu" }} classeGatilho={botao}
+        <MenuAcoes rotulo="Exportar" largura="min-w-48" dadosGatilho={{ "data-exportar": "menu" }} classeGatilho={botao}
           gatilho={<><Download className="w-4 h-4" /> Exportar <ChevronDown className="w-4 h-4" /></>}>
           {(fechar) => (
             <>
               <ItemMenu id="exportar-planilha" icone={FileSpreadsheet} href={`/api/financeiro/fluxo-caixa/exportar${query()}`}>Planilha</ItemMenu>
-              <ItemMenu id="exportar-pdf" icone={FileText} className="text-left" onClick={() => { fechar(); window.open(`/financeiro/fluxo-caixa/imprimir${query()}`, "_blank", "noopener"); }}>PDF</ItemMenu>
+              <ItemMenu id="exportar-pdf" icone={FileText} onClick={() => { fechar(); window.open(`/financeiro/fluxo-caixa/imprimir${query()}`, "_blank", "noopener"); }}>PDF</ItemMenu>
             </>
           )}
         </MenuAcoes>

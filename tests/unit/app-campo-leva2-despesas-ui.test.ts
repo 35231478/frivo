@@ -388,13 +388,17 @@ describe("escritório: as despesas na OS", () => {
     await act(async () => { root.render(createElement(DespesasCampoOs, { osId: "osA" })); });
     await esperar();
   }
-  it("o custo da OS soma só as aprovadas; sem despesas, o card não aparece", async () => {
+  it("o custo da OS soma só as aprovadas; sem despesas, o vazio do Field (o botão desabilitado com o motivo)", async () => {
     await montarOs([D({ status: "APROVADA", valor: 18 }), D({ id: "d2", status: "PENDENTE", valor: 100 }), D({ id: "d3", status: "RECUSADA", valor: 50 }), D({ id: "d4", status: "APROVADA", valor: 0.4 })]);
     expect(texto($("[data-custo-despesas]"))).toBe("R$ 18,40");
     expect($$("[data-despesa-os]")).toHaveLength(4);
     fechar();
     await montarOs([]);
     expect($("[data-secao-despesas-campo]")).toBeNull();
+    expect(texto($("[data-despesas-vazio]"))).toContain("Nenhuma despesa adicionada.");
+    const botao = $<HTMLButtonElement>("[data-adicionar-despesa]")!;
+    expect(botao.disabled).toBe(true);
+    expect(botao.getAttribute("aria-label")).toMatch(/lançada pelo técnico, no app/);
   });
 });
 
