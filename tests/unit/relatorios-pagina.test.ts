@@ -30,6 +30,12 @@ describe("O catálogo", () => {
     expect(ler("app/(dashboard)/financeiro/relatorios/page.tsx")).toMatch(/mapaDeModulos\(u\.empresaId, \[[^\]]*"relatorios"/);
   });
 
+  it("a Análise de inadimplentes abre a página dela, primeira da Análise financeira, com a permissão do receber", () => {
+    const g = cat.find((x) => x.id === "analise-financeira")!;
+    expect(g.relatorios[0]).toMatchObject({ id: "inadimplentes", nome: "Análise de inadimplentes", href: "/financeiro/relatorios/inadimplentes", modo: "pagina" });
+    expect(g.relatorios[0].exige).toEqual({ modulo: "financeiro", permissao: ["financeiro", "contasReceber"] });
+  });
+
   it("cada relatório tem nome, uma linha de descrição e um destino que existe no Frivo", () => {
     for (const r of cat.flatMap((g) => g.relatorios)) {
       expect(r.nome.length).toBeGreaterThanOrEqual(3);
@@ -53,12 +59,12 @@ describe("O catálogo", () => {
 
 describe("Quem vê o quê", () => {
   it("o administrador vê todos", () => {
-    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(10);
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(11);
   });
 
   it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
     const so = (p: Permissoes) => ids(relatoriosVisiveis(2026, { permissoes: p, role: "USUARIO" }, ligado));
-    expect(so({ financeiro: { contasReceber: true } })).toEqual(["relacao-receber"]);
+    expect(so({ financeiro: { contasReceber: true } })).toEqual(["inadimplentes", "relacao-receber"]);
     expect(so({ financeiro: { visualizar: true } })).toEqual(["relacao-pagar"]);
     expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "fluxo-diario", "fluxo-mensal", "analise-categorias", "relacao-lancamentos"]);
     expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
