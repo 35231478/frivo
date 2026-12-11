@@ -91,6 +91,9 @@ const TELAS = {
   "extrato-venc-original-menu": [{ nome: "extrato-venc-original-menu", rota: "/financeiro/extrato", larguras: [1366],
     antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
   "extrato-venc-original": [{ nome: "extrato-venc-original", rota: "/financeiro/extrato?vencOrigDe=2026-12-01&vencOrigAte=2026-12-10", larguras: [1366] }],
+  // Os cards seguem os Mais filtros (pedido de 11/12, item 2; só 1366): Tipo = Despesa (antes: os cards com as
+  // receitas do período inteiro; depois: só as despesas, como a lista)
+  "extrato-cards-filtro": [{ nome: "extrato-cards-filtro", rota: "/financeiro/extrato?tipo=DESPESA", larguras: [1366] }],
   "extrato-colunas": [{ nome: "extrato-colunas", rota: "/financeiro/extrato", larguras: [1366],
     antes: (page) => colunasNovasDoExtrato(page, true),
     limpar: (page) => colunasNovasDoExtrato(page, false) }],
@@ -230,6 +233,17 @@ const TELAS = {
     antes: async (page) => {
       for (const g of ["fluxo-caixa", "analise-financeira"]) await page.locator(`[data-abrir-grupo="${g}"]`).click();
       await favoritar(page, "fluxo-mensal");
+    } }],
+  // Os relatórios da decisão 2 (pedido de 11/12, item 3; só 1366): a página com o grupo de cada um aberto (antes: sem
+  // ele) e o relatório aberto, com Expandir tudo e a análise vertical (antes: a tela não existia)
+  "relatorios-dre": [{ nome: "relatorios-dre", rota: "/financeiro/relatorios", larguras: [1366],
+    antes: async (page) => { const g = page.locator('[data-abrir-grupo="dre"]'); if (await g.count()) await g.click(); } }],
+  "relatorio-dre": [{ nome: "relatorio-dre", rota: "/financeiro/relatorios/dre?ano=2026", larguras: [1366],
+    antes: async (page) => {
+      if (!(await page.locator("[data-tabela-dre]").count())) return;
+      await page.locator('[data-expandir="menu"]').first().click(); await page.waitForTimeout(400);
+      await page.locator('[data-item="expandir-tudo"]').first().click(); await page.waitForTimeout(400);
+      await page.locator("[data-analise-vertical]").check(); await page.waitForTimeout(400);
     } }],
   "relatorios-favoritos": [{ nome: "relatorios-favoritos", rota: "/financeiro/relatorios", larguras: [1366, 390],
     antes: async (page) => {

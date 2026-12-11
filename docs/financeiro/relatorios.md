@@ -19,7 +19,7 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
 - **A página:** `app/(dashboard)/financeiro/relatorios/page.tsx`, com a tela em
   `components/financeiro/relatorios-view.tsx` e o catálogo em `lib/financeiro/relatorios.ts`.
 - **Abas:** Favoritos e Padrão, nesta ordem, e a página abre em Padrão, como no CA.
-- **Grupos:** os do CA, na ordem dele, só com o que o Frivo tem: Fluxo de caixa, Análise financeira, Vendas e
+- **Grupos:** os do CA, na ordem dele, só com o que o Frivo tem: DRE, Fluxo de caixa, Análise financeira, Vendas e
   Estoque. Abrem fechados; o número ao lado do nome é quantos relatórios há no grupo.
 - **Quem vê o quê:** cada relatório só aparece para quem pode abrir a tela dele (a mesma permissão da tela) e com o
   módulo dele ligado na empresa. Grupo sem relatório some. Quem não vê nenhum vai para "sem permissão".
@@ -33,6 +33,7 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
 
 | Grupo | Relatório | O que mostra | Destino | Permissão |
 |---|---|---|---|---|
+| DRE | DRE | O resultado do ano mês a mês pela competência, na estrutura da DRE, com análise vertical e horizontal | `/financeiro/relatorios/dre?ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
 | Fluxo de caixa | Fluxo de caixa diário | Recebimentos, pagamentos, transferências e o saldo de cada dia do mês | `/financeiro/fluxo-caixa` | Financeiro › Fluxo de caixa |
 | Fluxo de caixa | Fluxo de caixa mensal | Recebimentos e pagamentos por categoria, mês a mês, previsto e realizado | `/financeiro/fluxo-caixa?visao=mensal&ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
 | Análise financeira | Análise por categorias | Quanto entrou e saiu em cada categoria no período | `/financeiro/fluxo-caixa/categorias` | Financeiro › Fluxo de caixa |
@@ -53,6 +54,13 @@ lista, e por isso são dois itens.
 | Aba Favoritos | Mostra os relatórios com estrela, na ordem em que foram marcados; sem nenhum, explica como marcar | ✅ |
 | Aba Padrão | Mostra os grupos | ✅ |
 | Nome do grupo (ou a seta) | Abre e fecha o grupo | ✅ |
+| DRE | Abre a DRE do ano de hoje | ✅ |
+| DRE › Ano / Centro de custo | Ficam escolhidos; só valem no "Filtrar relatório" | ✅ |
+| DRE › Filtrar relatório | Recarrega no ano e no centro escolhidos | ✅ |
+| DRE › Análise vertical / Análise horizontal | Mostra a coluna AV% (sobre a receita bruta do mês) / AH% (sobre o mês anterior) | ✅ |
+| DRE › seção, grupo, Expandir/Recolher | A seção abre os grupos do plano; o grupo, as categorias | ✅ |
+| DRE › Exportar | Baixa `dre-<ano>.csv` com as seções, os grupos e as categorias | ✅ |
+| DRE › ← Relatórios | Volta para a página | ✅ |
 | Fluxo de caixa diário | Abre o Fluxo de caixa diário do mês de hoje | ✅ |
 | Fluxo de caixa mensal | Abre o Fluxo de caixa mensal do ano de hoje | ✅ |
 | Análise por categorias | Abre a análise do mês de hoje | ✅ |
@@ -87,7 +95,7 @@ Nada disto aparece na página. Para cada um, o que seria preciso:
 | Novo relatório personalizado, aba Personalizados e o "Sentiu falta de algum relatório?" de cada grupo | O Frivo não monta relatório pelo usuário | Um construtor de relatórios (colunas, filtros, agrupamento) |
 | Agendador de relatórios | Não há envio programado de relatório | Uma rotina que gera o PDF e manda por e-mail |
 | Aba Antigos | Não há relatórios antigos no Frivo | Nada (não se aplica) |
-| DRE (com análise vertical e horizontal, Gerencial, por centros de custo) | Não existe | Um plano de contas com a estrutura da DRE (receita bruta, deduções, custos, despesas) por competência |
+| DRE Gerencial (a DRE com outro desenho de linhas) | A DRE do Frivo é uma só, com a estrutura do plano padrão | Decidir se faz falta |
 | Visão de caixa (análise de resultados por mês, com análise vertical e horizontal, por centro de custo) | Não existe como relatório (o Fluxo mensal tem as categorias por mês, sem a análise vertical e horizontal) | A mesma estrutura da DRE, pelo realizado |
 | Fluxo de caixa: os gráficos e os "(beta)" | O Frivo tem o diário e o mensal, cada um com o seu gráfico | Nada a mais |
 | Análise de inadimplentes (também a primeira do Relatórios ▾ do receber) | Não existe; o mais perto é o card "Vencidos" do Contas a receber | Um relatório das vencidas por cliente, com dias de atraso |
@@ -100,6 +108,22 @@ Nada disto aparece na página. Para cada um, o que seria preciso:
 **O que o Frivo tem e o CA não** (não entrou, porque a página segue os grupos do CA): Contratos › Relatório de
 manutenções (`/contratos/relatorio`) e OS › Cumprimento de prazos (`/ordens/cumprimento`, módulo Relatórios). Se o
 Edione quiser, entram num grupo "Serviços", com a permissão de cada tela.
+
+## DRE (decisão 2)
+
+- **Base:** a competência, com as mesmas linhas da Visão de competência (`competenciaDaEmpresa`), o ano inteiro.
+- **Estrutura:** `lib/financeiro/dre.ts`. A seção vem do código do grupo da categoria:
+  - 3.01 Receita bruta, 4.01 Deduções, 4.02 Custos e 4.03 a 4.09 Despesas operacionais;
+  - 3.02 Receitas financeiras e 4.10 Despesas financeiras;
+  - outros 3.x Outras receitas, 4.11 e outros 4.x Outras despesas;
+  - 5.x Investimentos e financiamentos: aparecem no fim, mas fora do resultado.
+
+  Categoria sem grupo (ou lançamento sem categoria) entra em Outras receitas ou Outras despesas, pelo lado. Os
+  resultados ficam entre as seções: Receita líquida, Lucro bruto, Resultado operacional e Resultado líquido.
+- **Colunas:** os doze meses e o total do ano. A Análise vertical põe AV% (sobre a receita bruta da coluna), e a
+  horizontal põe AH% (sobre o mês anterior).
+- **Filtros:** o ano e o centro de custo ("por centros de custo" do CA), com "Filtrar relatório", como no Mensal.
+- **O que fica diferente:** o rateio entra pela categoria principal da conta, como na Visão de competência.
 
 ## Diferenças aceitas
 

@@ -3,7 +3,7 @@ import { corDado } from "@/lib/ui/tokens";
 import { COMPORTAMENTOS, LABEL_USO, OPCOES_USO, USO_PADRAO, USOS } from "@/lib/estoque/categoria";
 import { erroDasLinhas, erroDosItensDoKit } from "@/lib/estoque/composicao";
 import { AJUDA_MATERIAL_EQUIPAMENTO, MAX_LINHAS_MATERIAL_EQUIPAMENTO, MSG_FAIXA_INVALIDA, faixaValida } from "@/lib/tecnico/material-padrao";
-import type { Acao } from "@/lib/permissoes";
+import { TIPOS_PERFIL_LABEL, type Acao } from "@/lib/permissoes";
 import { REGIMES, REGIME_LABEL } from "@/lib/folha/calculo";
 import { itensEncargoSchema } from "@/lib/folha/validacao";
 import type { Direcao, MapaOrdem } from "@/lib/listagem";
@@ -135,7 +135,10 @@ export interface FiltroCadastro {
   param: string;
   campo: string;
   rotulo: string;
-  opcoesDe: EntidadeCadastro;
+  /** As opções vêm de outro cadastro (o filtro por vínculo) ... */
+  opcoesDe?: EntidadeCadastro;
+  /** ... ou são fixas (um campo de opções, ex.: o tipo do perfil). Só um valor desta lista entra no filtro. */
+  opcoes?: readonly { valor: string; rotulo: string }[];
   /** Rótulo da opção "sem vínculo" (?param=sem → campo nulo) */
   semValor?: string;
 }
@@ -612,7 +615,13 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "tipo", label: "Tipo" },
       { key: "cor", label: "Cor", tipo: "cor" },
     ],
-    colunas: [{ key: "nome", label: "Perfil", formato: "cor-nome", ordenar: "nome" }, { key: "tipo", label: "Tipo", ordenar: "tipo" }, { key: "uso", label: "Em uso", ordenar: (dir) => ({ usuarios: { _count: dir } }) }],
+    // Grupos de permissão do Field (q04): Nome, Descrição, Tipo e Situação; "Em uso" é só do Frivo
+    colunas: [
+      { key: "nome", label: "Nome", formato: "cor-nome", ordenar: "nome" }, { key: "descricao", label: "Descrição", larga: true, ordenar: "descricao" },
+      { key: "tipo", label: "Tipo", ordenar: "tipo" }, { key: "situacao", label: "Situação", ordenar: "ativo" },
+      { key: "uso", label: "Em uso", ordenar: (dir) => ({ usuarios: { _count: dir } }) },
+    ],
+    filtros: [{ param: "tipo", campo: "tipo", rotulo: "Tipo", opcoes: Object.entries(TIPOS_PERFIL_LABEL).map(([valor, rotulo]) => ({ valor, rotulo })) }],
     ...schemas({
       nome: nome.max(80), descricao: textoOpcional(500),
       tipo: z.enum(["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "TECNICO", "AUXILIAR", "ADMINISTRATIVO", "PERSONALIZADO"]),
@@ -1125,6 +1134,8 @@ export function whereCadastro(def: DefCadastro, empresaId: string, f: { ativo: F
   // Filtros por vínculo (?categoria=id | sem): só os declarados no registro, nunca um campo qualquer da URL
   const vinculos = Object.fromEntries((def.filtros ?? []).flatMap((fl) => {
     const v = f.filtros?.[fl.param]?.trim();
+    // Opções fixas: valor fora da lista não filtra (nunca vai cru para o banco)
+    if (v && fl.opcoes && !fl.opcoes.some((o) => o.valor === v)) return [];
     return !v ? [] : [[fl.campo, v === "sem" ? null : v]];
   }));
   return {
