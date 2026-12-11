@@ -59,6 +59,13 @@ const TELAS = {
       await page.locator('[data-item="editar-lancamento"]:visible').first().click(); await page.waitForTimeout(4000);
     } }],
   competencia: [{ nome: "competencia", rota: "/financeiro/competencia", larguras: [1366, 390] }],
+  // Item 9 da passagem: o cartão com o link da origem (contrato, OS…), rolado até o meio da tela. O erro de
+  // hidratação (<a> dentro de <a>) só aparece no console; a aparência do cartão não muda
+  "competencia-cartao": [{ nome: "competencia-cartao", rota: "/financeiro/competencia", larguras: [1366, 390],
+    antes: async (page) => {
+      await page.locator("[data-origem-frivo]:visible").first().evaluate((e) => e.scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(800);
+    } }],
   // O clique numa receita: o painel comum "Detalhes da receita" por cima da lista (antes: ia para o Contas a receber)
   "extrato-painel": [{ nome: "extrato-painel", rota: "/financeiro/extrato", larguras: [1366, 390],
     antes: async (page) => { await abrirReceita(page, "extrato", ["r-", "ar-"]); } }],

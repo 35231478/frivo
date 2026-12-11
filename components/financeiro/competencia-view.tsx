@@ -119,7 +119,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   };
   const Resumo = ({ l }: { l: LinhaCompetenciaTela }) => (
     <ResumoLancamento descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome}
-      extra={l.origemFrivo && <Link href={l.origemFrivo.href} className="shrink-0 text-primary-600 hover:underline" data-origem-frivo>{l.origemFrivo.rotulo}</Link>} />
+      extra={l.origemFrivo && <Link href={l.origemFrivo.href} className="shrink-0 text-primary-600 hover:underline pointer-events-auto" data-origem-frivo>{l.origemFrivo.rotulo}</Link>} />
   );
   const Condicao = ({ l }: { l: LinhaCompetenciaTela }) => (
     <span className="inline-flex items-center gap-1 tabular-nums text-ink-muted" data-condicao>
@@ -227,13 +227,19 @@ function CompetenciaTela(p: CompetenciaViewProps) {
                       </div>
                     </>
                   );
+                  // O cartão abre o lançamento por um link que cobre o cartão inteiro (por baixo do conteúdo), e não por
+                  // um <a> em volta: o link da origem (contrato, OS…) fica dentro do conteúdo, e <a> dentro de <a> não
+                  // vale no HTML (o navegador desmonta e o React acusa erro de hidratação). O conteúdo deixa o toque
+                  // passar para o link de baixo; só o link da origem pega o toque.
+                  const abre = podeAbrir(l, p);
                   return (
-                    <li key={l.id} data-cartao-linha={l.id} className={cn("flex items-start", selecionados.has(l.id) && "bg-primary-50")}>
-                      <div className="pl-4 pt-3.5 w-8 shrink-0"><CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} /></div>
-                      {podeAbrir(l, p) ? <Link href={l.href} className="flex-1 min-w-0 block pl-2 pr-1 py-3 space-y-1"
-                        onClick={contaNoPainel(l) ? (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrirLinha(l); } : undefined}>{corpo}</Link>
-                        : <div className="flex-1 min-w-0 pl-2 pr-4 py-3 space-y-1">{corpo}</div>}
-                      {podeAbrir(l, p) && <div className="px-1 py-2"><Acoes l={l} /></div>}
+                    <li key={l.id} data-cartao-linha={l.id} className={cn("relative flex items-start", selecionados.has(l.id) && "bg-primary-50")}>
+                      {abre && <Link href={l.href} aria-label={`Abrir ${l.descricao}`} data-abrir-cartao
+                        className="absolute inset-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500"
+                        onClick={contaNoPainel(l) ? (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrirLinha(l); } : undefined} />}
+                      <div className="relative pl-4 pt-3.5 w-8 shrink-0"><CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} /></div>
+                      <div className={cn("relative flex-1 min-w-0 pl-2 py-3 space-y-1", abre ? "pr-1 pointer-events-none" : "pr-4")}>{corpo}</div>
+                      {abre && <div className="relative px-1 py-2"><Acoes l={l} /></div>}
                     </li>
                   );
                 })}
