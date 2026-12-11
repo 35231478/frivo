@@ -67,7 +67,7 @@ async function montar(extra: Record<string, unknown> = {}) {
 }
 
 describe("F5: marcar e o lote do extrato", () => {
-  it("o saldo inicial não se marca; marcados, a barra conta e mostra as quatro ações na ordem do Conta Azul", async () => {
+  it("o saldo inicial não se marca; marcados, a barra conta e mostra as seis ações na ordem do Conta Azul", async () => {
     await montar();
     expect($('[data-selecao-linha="si-inter"]')).toBeNull();
     expect($('[data-selecao-linha="ar-c1"]')).toBeTruthy();
@@ -75,7 +75,34 @@ describe("F5: marcar e o lote do extrato", () => {
     await clicar($('[data-selecao-pagina]'));
     expect(txt($("[data-barra-contagem]"))).toBe("2 registros selecionados");
     await clicar($("[data-acoes-lote]"));
-    expect($$("[data-acao-lote]").map(txt)).toEqual(["Definir como quitado", "Definir como em aberto", "Alterar data prevista", "Alterar conta"]);
+    expect($$("[data-acao-lote]").map(txt)).toEqual([
+      "Definir como quitado", "Definir como em aberto", "Marcar como agendado", "Desmarcar como agendado",
+      "Alterar data prevista", "Alterar conta",
+    ]);
+  });
+
+  it("Marcar como agendado: só a despesa em aberto entra; a receita fica de fora, com o motivo", async () => {
+    const ap = linha("ap-c3", { origem: "PAGAR", tipo: "SAIDA", contaId: "c3", href: "/financeiro/contas-pagar/c3", numero: "CP-3", contaBancariaId: "inter" });
+    await montar({ linhas: [...props.linhas, ap] });
+    await clicar($('[data-selecao-linha="ar-c1"]'));
+    await clicar($('[data-selecao-linha="ap-c3"]'));
+    await clicar($("[data-acoes-lote]"));
+    await clicar($('[data-acao-lote="agendar"]'));
+    expect($("[data-texto-agendado]")).toBeTruthy();
+    expect(txt($("[data-resumo-lote]"))).toMatch(/^1 lançamento; 1 de fora\./);
+    expect(txt($('[data-ignorada="ar-c1"]'))).toMatch(/Agendado só existe na despesa/);
+    await clicar($("[data-confirmar-lote]"));
+    const corpo = JSON.parse(fetchMock.mock.calls.find(([u]) => u === "/api/financeiro/extrato/lote")![1].body);
+    expect([corpo.acao, corpo.linhas]).toEqual(["agendar", ["ap-c3"]]);
+  });
+
+  it("Definir como quitado sem conta escolhida: o lançamento sem conta fica de fora antes de confirmar (pergunta 7)", async () => {
+    await montar({ linhas: [props.linhas[0], linha("ar-c1", { contaBancariaId: null })] });
+    await clicar($('[data-selecao-linha="ar-c1"]'));
+    await clicar($("[data-acoes-lote]"));
+    await clicar($('[data-acao-lote="quitar"]'));
+    expect(txt($('[data-ignorada="ar-c1"]'))).toMatch(/Sem conta de recebimento: escolha a conta no lote/);
+    expect(($("[data-confirmar-lote]") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("Definir como quitado: o resumo deixa o pago de fora e o pedido leva só o em aberto", async () => {

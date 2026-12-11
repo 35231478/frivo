@@ -11,6 +11,7 @@ import { motivoForaDoLote, separarPorLista, type AcaoLoteExtrato } from "@/lib/f
  * Ações em lote do extrato — o servidor (PR F5). Cada linha marcada vai para a regra da lista dela:
  *  - Definir como quitado e Alterar data prevista: o MESMO lote de Contas a receber e Contas a pagar
  *    (lib/financeiro/lote-server: "baixar" e "vencimento"), uma transação por lista;
+ *  - Marcar e Desmarcar como agendado: o MESMO lote de Contas a pagar ("agendar" e "desagendar");
  *  - Definir como em aberto: o MESMO estorno da tela da conta (estornarRecebimento, estornarPagamentoPagar), com o
  *    motivo, numa transação;
  *  - Alterar conta: a conta bancária da conta em aberto ou do recebimento/pagamento, numa transação.
@@ -68,6 +69,12 @@ export async function executarLoteExtrato(p: PedidoLoteExtrato): Promise<Resulta
       r.quitadas.push(...feito.quitadas);
     }
     if (g.pagar.length) juntar(r, "ap-", await executarLotePagar({ ...pedido, ids: g.pagar }));
+    return r;
+  }
+
+  // Marcar e Desmarcar como agendado: o MESMO lote do Contas a pagar (P7); só a despesa em aberto
+  if (p.acao === "agendar" || p.acao === "desagendar") {
+    if (g.pagar.length) juntar(r, "ap-", await executarLotePagar({ ...base, acao: p.acao, ids: g.pagar }));
     return r;
   }
 

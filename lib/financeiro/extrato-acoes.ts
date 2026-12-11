@@ -5,20 +5,24 @@
  * lista dela (lib/financeiro/acoes-lote, perda-estorno, pagamento-pagar). Aqui fica só o que é do extrato: de
  * que registro a linha veio e quais ações cabem nela.
  *
- * As ações em lote, na ordem do Conta Azul: Definir como quitado, Definir como em aberto, Alterar data prevista,
- * Alterar conta. "Marcar como agendado" e "Desmarcar como agendado" entram com o agendamento do pagar (P7): hoje
- * o Frivo não guarda agendamento.
+ * As ações em lote, na ordem do Conta Azul (print de 11/12): Definir como quitado, Definir como em aberto, Marcar
+ * como agendado, Desmarcar como agendado, Alterar data prevista, Alterar conta. O "Pagar pelo CA de Bolso" é do
+ * banco deles e não entra. Marcar e Desmarcar como agendado são o MESMO lote do Contas a pagar (P7): o agendado
+ * só existe na despesa em aberto.
  */
 import { MAX_LOTE, resumoLote, type ResumoLote } from "@/lib/financeiro/acoes-lote";
+import { SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obrigatoria";
 
 export { MAX_LOTE };
 
-export const ACOES_LOTE_EXTRATO = ["quitar", "abrir", "data", "conta"] as const;
+export const ACOES_LOTE_EXTRATO = ["quitar", "abrir", "agendar", "desagendar", "data", "conta"] as const;
 export type AcaoLoteExtrato = (typeof ACOES_LOTE_EXTRATO)[number];
 
 export const ROTULO_LOTE_EXTRATO: Record<AcaoLoteExtrato, { rotulo: string; feito: [string, string] }> = {
   quitar: { rotulo: "Definir como quitado", feito: ["quitado", "quitados"] },
   abrir: { rotulo: "Definir como em aberto", feito: ["voltou para em aberto", "voltaram para em aberto"] },
+  agendar: { rotulo: "Marcar como agendado", feito: ["agendado", "agendados"] },
+  desagendar: { rotulo: "Desmarcar como agendado", feito: ["desmarcado", "desmarcados"] },
   data: { rotulo: "Alterar data prevista", feito: ["com data nova", "com data nova"] },
   conta: { rotulo: "Alterar conta", feito: ["com conta nova", "com conta nova"] },
 };
@@ -64,6 +68,7 @@ export const linhaSelecionavel = (linhaId: string) => {
 
 export const SEM_ACESSO_RECEBER = "Sem acesso a Contas a receber.";
 export const MOTIVO_TRANSFERENCIA = "Transferência: altere pela própria transferência.";
+export const SO_DESPESA_AGENDA = "Agendado só existe na despesa.";
 
 /**
  * Por que a linha fica fora da ação (null = entra). Só olha o tipo da linha; a regra da conta (cancelada, com nota,
@@ -75,6 +80,10 @@ export function motivoForaDoLote(acao: AcaoLoteExtrato, linhaId: string, podeRec
   if (a.tipo === "transferencia") return MOTIVO_TRANSFERENCIA;
   if (ehDoReceber(a) && !podeReceber) return SEM_ACESSO_RECEBER;
   const emAberto = a.tipo === "receber" || a.tipo === "pagar";
+  if (acao === "agendar" || acao === "desagendar") {
+    if (ehDoReceber(a)) return SO_DESPESA_AGENDA;
+    return emAberto ? null : "Já está quitado.";
+  }
   if (acao === "quitar") return emAberto ? null : "Já está quitado.";
   if (acao === "data") return emAberto ? null : "Já está quitado: a data é a do dinheiro.";
   if (acao === "abrir") return emAberto ? "Já está em aberto." : null;
@@ -83,13 +92,29 @@ export function motivoForaDoLote(acao: AcaoLoteExtrato, linhaId: string, podeRec
   return null;
 }
 
+/**
+ * Conta obrigatória ao quitar (pergunta 7, Edione): sem conta escolhida no lote, vale a de cada lançamento, e o que
+ * não tem conta fica de fora, com o motivo (o mesmo do lote das listas). `contaDoLote` é a escolhida.
+ */
+export function motivoSemContaNoLote(linhaId: string, contaDaLinha: string | null | undefined, contaDoLote: string | null | undefined): string | null {
+  if (contaDoLote || contaDaLinha) return null;
+  const a = alvoDaLinha(linhaId);
+  if (!a || (a.tipo !== "receber" && a.tipo !== "pagar")) return null;
+  return SEM_CONTA_NO_LOTE[a.tipo];
+}
+
 /** As linhas marcadas que entram e as que ficam de fora, com o motivo (o mesmo resumo das listas) */
 export function resumoLoteExtrato(
   acao: AcaoLoteExtrato,
-  linhas: { id: string; numero: string; valor: number }[],
+  linhas: { id: string; numero: string; valor: number; contaBancariaId?: string | null }[],
   podeReceber: boolean,
+  contaDoLote?: string | null,
 ): ResumoLote {
-  return resumoLote(linhas.map((l) => ({ id: l.id, numero: l.numero || "", motivo: motivoForaDoLote(acao, l.id, podeReceber), saldo: l.valor })));
+  return resumoLote(linhas.map((l) => {
+    const motivo = motivoForaDoLote(acao, l.id, podeReceber)
+      ?? (acao === "quitar" && l.contaBancariaId !== undefined ? motivoSemContaNoLote(l.id, l.contaBancariaId, contaDoLote) : null);
+    return { id: l.id, numero: l.numero || "", motivo, saldo: l.valor };
+  }));
 }
 
 /** Os ids de cada lista, na ordem em que vieram, sem repetir */

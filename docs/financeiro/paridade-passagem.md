@@ -12,10 +12,11 @@ Parou aos 85% do contexto, como pedido.
 | #743 | Pagar: desconto e multa à parte no pagamento (PR D) | master | No master. O SQL `2027-05-28_pagamento_multa_desconto.sql` já foi aplicado em produção |
 | #744 | Pagar: Editar lançamento empilhado (PR E) | master | No master |
 | #745 | Receber: máscara de moeda no Valor do Editar (pendência do #737) | master | No master |
-| #747 (PR 6 da paridade) | A despesa abre o painel comum no Extrato e na Competência (`?despesa=ID`) | master | Aberto (base já trocada para master) |
-| Varredura | Fluxo de caixa e Extrato: a tabela "o que cada clique faz", as diferenças com o CA e o rótulo do mês sem ação, corrigido | master | Aberto (branch `claude/varredura-fluxo-extrato`; é o PR desta passagem) |
+| #747 (PR 6 da paridade) | A despesa abre o painel comum no Extrato e na Competência (`?despesa=ID`) | master | No master |
+| #748 (varredura) | Fluxo de caixa e Extrato: a tabela "o que cada clique faz", as diferenças com o CA e o rótulo do mês sem ação, corrigido | master | No master |
+| Ações em lote | Extrato: as seis Ações em lote do CA, na ordem dele (as duas do agendado são novas no Extrato), e a varredura com o que foi conferido no CA em 11/12 | master | Aberto (branch `claude/extrato-relatorios-lote`; é o PR desta passagem) |
 
-Falta entrar: #747 e a varredura; os dois vão direto no master e não dependem um do outro.
+Falta entrar só o das Ações em lote (este PR).
 
 ## O que falta
 
@@ -28,11 +29,15 @@ Falta entrar: #747 e a varredura; os dois vão direto no master e não dependem 
    - leva à janela da conta (`/financeiro/contas-financeiras/{id}?aba=pendentes&importar=1`);
    - com uma conta filtrada, vai direto;
    - com várias, pede a conta.
-3. **Conferir ao vivo no Conta Azul** (não dá daqui):
-   - o Relatórios ▾ do Extrato: se lista o diário e a análise por categorias, é só ligar;
-   - a ordem das ações em lote do Extrato;
-   - a Análise por categorias, feita sem print;
-   - as linhas "conferir ao vivo" da varredura do receber e do pagar (`detalhe-do-lancamento.md`).
+3. **Conferido no Conta Azul em 11/12** (prints do usuário, fora do repositório):
+   - ~~Relatórios ▾ do Extrato~~: o CA tem "Fluxo de caixa mensal" e "Relatórios financeiros". O Frivo não tem
+     página de relatórios financeiros (o `/financeiro` é o Painel financeiro), então ficou só o primeiro. **Falta:**
+     ligar "Relatórios financeiros" quando houver essa página;
+   - ~~ordem das Ações em lote do Extrato~~: igualada no PR das Ações em lote (as seis do CA; sem o "Pagar pelo CA
+     de Bolso", que é do banco deles);
+   - ~~menu do relatório avançado do Fluxo~~: igual ao do CA (um item, "Análise por categorias");
+   - **ainda falta:** o print da página da Análise por categorias aberta no CA, para comparar o conteúdo;
+   - **ainda falta:** as linhas "conferir ao vivo" da varredura do receber e do pagar (`detalhe-do-lancamento.md`).
 4. **Achado antigo, ainda aberto:** o erro de hidratação do React no cartão do celular (`ResumoLancamento`) na
    Competência e no Extrato. Acontece no master. Vale um PR à parte.
 
