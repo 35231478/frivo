@@ -4,10 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, MapPinOff, Route } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
+import { Dica } from "@/components/ui/dica";
 import { InputData } from "@/components/ui/input-data";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { chaveHojeBR, horaBR } from "@/lib/fuso";
 import type { RotaColaborador } from "@/lib/atividades/otimizador";
+
+const COMO_FUNCIONA = "As visitas do dia ainda por fazer (agendadas ou em andamento). A primeira do dia fica onde está, porque é onde o colaborador começa; as outras vão na ordem que anda menos, em linha reta. A rota no Google Maps segue as ruas. Reagendar é no Calendário ou na OS.";
 
 const km = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`;
 
@@ -54,7 +57,7 @@ export function OtimizadorRotas({ colaboradores, className }: { colaboradores: O
               <BuscaSelect value={tecnicoId} onChange={(v) => setTecnicoId(v || "")} options={colaboradores} placeholder="Todos" rotulo="Colaborador" />
             </div>
           </div>
-          <p className="text-xs text-ink-muted">As visitas do dia ainda por fazer. A primeira do dia fica onde está (é onde o colaborador começa); as outras vão na ordem que anda menos, em linha reta. Os horários não mudam por aqui.</p>
+          <p className="text-xs text-ink-muted flex items-center gap-1.5">Só sugere: os horários não mudam por aqui. <Dica texto={COMO_FUNCIONA} rotulo="Otimizador de rotas" /></p>
 
           {carregando && <p className="text-sm text-ink-muted" aria-live="polite">Montando as rotas…</p>}
           {erro && <p className="text-sm text-atrasado-texto" role="alert">{erro}</p>}

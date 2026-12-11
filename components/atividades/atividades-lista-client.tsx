@@ -26,7 +26,7 @@ import {
 export const ROTA_ATIVIDADES = "/atividades";
 
 const AJUDA = "Uma linha por atividade das OS, a mais nova (pelo agendamento) em cima. Clicar na linha só marca; o lápis (Editar) abre a OS por cima da lista e o X volta para cá como estava.";
-const AVISO_FILTROS = "A lista mostra todas as atividades das OS que você vê, menos as arquivadas. \"Ver hoje\", no alto, mostra só as agendadas para hoje.";
+const AVISO_FILTROS = "Sem filtro, a lista mostra as atividades de todas as OS, menos as arquivadas. \"Ver hoje\" mostra só as de hoje.";
 
 const TOM_SITUACAO: Record<string, "previsto" | "atencao" | "ok" | "atrasado"> = {
   AGENDADA: "previsto", EM_ANDAMENTO: "atencao", CONCLUIDA: "ok", CANCELADA: "atrasado",
