@@ -180,13 +180,13 @@ describe("seleção, colunas e ordem", () => {
     expect($(".fixed [data-barra-contagem]")).toBeNull();
     await clicar(barra.querySelector("[data-acoes-lote]"));
     // As ações do Conta Azul, na ordem dele, com o Renegociar em 2º (o link da faixa continua)
-    expect($$("[data-menu-lote] [data-acao-lote]").map((b) => b.getAttribute("data-acao-lote"))).toEqual(["cobranca", "renegociar", "baixar", "emAberto", "vencimento", "valor", "conta", "cancelar"]);
+    expect($$("[data-menu-lote] [data-acao-lote]").map((b) => b.getAttribute("data-acao-lote"))).toEqual(["cobranca", "renegociar", "baixar", "emAberto", "vencimento", "valor", "conta", "editar", "cancelar"]);
   });
 
   it("colunas do Conta Azul, todas ordenáveis; as do Frivo no 'Colunas' (desligadas); a Previsão ligada mostra a data", async () => {
     await tela();
     expect($$("[data-tabela-receber] th").map(txt)).toEqual([
-      "Selecionar a página", "Vencimento", "Recebimento", "Resumo do lançamento", "Total (R$)", "A receber (R$)", "Situação", "Forma de pagamento", "Ações",
+      "Selecionar a página", "Vencimento", "Recebimento", "Resumo do lançamento", "Total (R$)", "A receber (R$)", "Situação", "Forma de recebimento", "Ações",
     ]);
     expect($$("[data-tabela-receber] [data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual([
       "vencimento", "recebimento", "resumo", "total", "aReceber", "situacao", "forma",

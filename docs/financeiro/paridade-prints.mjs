@@ -130,6 +130,18 @@ const TELAS = {
       for (const i of [0, 1]) { await caixas.nth(i).scrollIntoViewIfNeeded(); await caixas.nth(i).click(); await page.waitForTimeout(300); }
       await page.locator("[data-acoes-lote]:visible").first().click(); await page.waitForTimeout(600);
     } }],
+  // Lote com o Editar (passagem, "Próximo passo" 2; só 1366): 1 conta marcada e o menu aberto (o Editar antes do
+  // Cancelar), e o clique no Editar (o Editar da conta por cima do detalhe). O receber mostra a "Forma de recebimento"
+  "receber-lote1": [{ nome: "receber-lote1", rota: "/financeiro/contas-receber", larguras: [1366],
+    antes: async (page) => { await marcarUma(page); await page.locator("[data-acoes-lote]:visible").first().click(); await page.waitForTimeout(600); } }],
+  "receber-lote-editar": [{ nome: "receber-lote-editar", rota: "/financeiro/contas-receber", larguras: [1366],
+    antes: async (page) => { await marcarUma(page); await abrirEditarDoLote(page); } }],
+  "pagar-lote1": [{ nome: "pagar-lote1", rota: "/financeiro/contas-pagar", larguras: [1366],
+    antes: async (page) => { await marcarUma(page); await page.locator("[data-acoes-lote]:visible").first().click(); await page.waitForTimeout(600); } }],
+  "pagar-valor-parcela": [{ nome: "pagar-valor-parcela", rota: "/financeiro/contas-pagar?periodo=todos", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "pagar-lote-editar": [{ nome: "pagar-lote-editar", rota: "/financeiro/contas-pagar?card=A_VENCER", larguras: [1366],
+    antes: async (page) => { await marcarUma(page); await abrirEditarDoLote(page); } }],
   // Importar ▾ (passagem, item 3): no Extrato e na Competência, o menu aberto (antes: o topo sem ele), e a importação
   // aberta pelo Extrato (o voltar leva ao Extrato)
   "extrato-importar": [{ nome: "extrato-importar", rota: "/financeiro/extrato", larguras: [1366, 390],
@@ -195,6 +207,24 @@ async function marcarAbertas(page) {
   for (const p of ["ar-", "ap-"]) {
     const caixa = page.locator(`[data-selecao-linha^="${p}"]:visible`).first();
     await caixa.scrollIntoViewIfNeeded(); await caixa.click(); await page.waitForTimeout(300);
+  }
+}
+
+/** Marca a primeira conta da lista (receber ou pagar) */
+async function marcarUma(page) {
+  const caixa = page.locator("[data-tabela-receber] [data-selecao-linha]:visible, [data-tabela-pagar] [data-selecao-linha]:visible").first();
+  await caixa.scrollIntoViewIfNeeded(); await caixa.click(); await page.waitForTimeout(300);
+}
+
+/** Abre o "Ações em lote" e clica no Editar (quando existe: no "antes" não há) */
+async function abrirEditarDoLote(page) {
+  await page.locator("[data-acoes-lote]:visible").first().click(); await page.waitForTimeout(500);
+  const editar = page.locator('[data-acao-lote="editar"]');
+  if (await editar.count()) {
+    await editar.click();
+    await page.waitForTimeout(500);
+    await page.waitForFunction(() => !document.querySelector("[data-carregando-editar], [data-carregando-detalhe]"), null, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(1200);
   }
 }
 
