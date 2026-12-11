@@ -18,9 +18,11 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
  * R5 (`origem`): o orçamento NASCE da OS (o cartão "Orçamento a fazer"): cliente, unidade e equipamentos da OS já
  * preenchidos, a OS fica como a de origem e, ao lado, o que o técnico escreveu e as fotos.
  */
-export function OsNovoOrcamento({ osId, numeroOs, onCriado, origem = false }: {
+export function OsNovoOrcamento({ osId, numeroOs, onCriado, origem = false, rotuloField = false }: {
   osId: string; numeroOs: string; onCriado: (orcamento: any) => void;
   origem?: boolean;
+  /** a aba Orçamentos igual ao Field: o botão diz "Adicionar orçamento", com o + depois */
+  rotuloField?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const [dados, setDados] = useState<DadosNovoOrcamento | null>(null);
@@ -65,7 +67,7 @@ export function OsNovoOrcamento({ osId, numeroOs, onCriado, origem = false }: {
     <>
       <button type="button" onClick={() => setAberto(true)} data-criar-orcamento={origem ? "origem" : ""}
         className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shadow-sm">
-        <Plus className="w-4 h-4" /> Criar orçamento
+        {rotuloField ? <>Adicionar orçamento <Plus className="w-4 h-4" /></> : <><Plus className="w-4 h-4" /> Criar orçamento</>}
       </button>
       <Drawer aberto={aberto} onFechar={fechar} titulo={origem ? `Novo orçamento da ${rotuloDaOs(numeroOs)}` : `Novo orçamento — ${numeroOs}`}
         largura={origem ? "w-full sm:w-[94vw] sm:max-w-[1480px]" : "w-full sm:w-[88vw] sm:max-w-[1180px]"}>

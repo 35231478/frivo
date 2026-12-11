@@ -267,9 +267,9 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         </RecolhidoFrivo>
       </div>
     ),
+    // OS igual ao Field: "Orçamentos (n)" e "Adicionar orçamento"; sem nenhum, o vazio com o 0
     orcamentos: () => (
       <section data-secao-orcamentos>
-        <h3 className="section-title mb-3">Orçamentos do comercial</h3>
         <OsOrcamentosVinculados osId={os.id} clienteId={os.cliente.id} numeroOs={os.chamadoNumero ?? os.numero} vinculados={os.orcamentos ?? []} />
       </section>
     ),
