@@ -4,6 +4,23 @@ Esta sessão juntou as duas frentes: o "Detalhe do lançamento" (`docs/financeir
 `detalhe-do-lancamento-passagem.md`) e a paridade das demais telas (`docs/financeiro/paridade-demais-telas.md`).
 A varredura do Fluxo e do Extrato está em `docs/financeiro/varredura-fluxo-extrato.md`.
 
+## Celular nas telas de gestão (regra do dono do produto, 12/12)
+
+Vale a partir de 12/12 e passa por cima do que este documento e os outros da pasta disserem antes.
+
+- **Telas de gestão** são as do escritório, com todo o financeiro. Nelas:
+  - **Não se desenha mais versão de celular.** Nada de layout específico para celular: sem cartões novos, sem
+    menu próprio de celular, sem ajuste fino para 390.
+  - **Basta não quebrar no celular:** sem rolagem lateral da página e sem botão inacessível (todo botão aparece e
+    dá para tocar). Se uma tela nova quebrar, conserta-se só isso, do jeito mais simples.
+  - **O que já existe de celular fica como está.** Não se apaga nem se refaz, e não se gasta mais tempo nele,
+    salvo para consertar defeito (erro no console, tela que quebra).
+- **Prints só em 1366.** Nada de print em 390 nas telas de gestão. Os scripts `docs/financeiro/paridade-prints.mjs`
+  e `docs/financeiro/detalhe-prints.mjs` já ignoram o 390 que ainda estiver em `larguras`.
+- **O que vai para o cliente continua legível no celular:** os links enviados a ele (boleto, recibo, cobrança). Isso
+  não muda: confere-se no celular como antes.
+- Os PRs abertos antes da regra (#759, #760 e #762) já têm prints em 390; ficam como estão.
+
 ## Situação dos PRs
 
 Todos no master: #742 (detalhe do pagar), #743 (desconto e multa no pagamento; o SQL
@@ -150,7 +167,7 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
   - login marina@polarclima.exemplo / demo-prints-polar;
   - se o PostgreSQL estiver parado: `service postgresql start`.
 - **Servidor:** `NODE_OPTIONS=--max-old-space-size=3072 npx next dev -p 3300`. Pare o servidor antes da suíte inteira.
-- **Prints:**
+- **Prints (só 1366; ver "Celular nas telas de gestão"):**
   - `docs/financeiro/detalhe-prints.mjs`, para o detalhe;
   - `docs/financeiro/paridade-prints.mjs`, para a paridade (as telas estão no objeto `TELAS`; as últimas são
     `extrato-lote` e `extrato-lote-agendar`).

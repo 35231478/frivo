@@ -1,5 +1,7 @@
 // Prints da paridade das demais telas do financeiro (docs/financeiro/paridade-demais-telas.md), na empresa de
-// demonstração, em 1366 e 390. Só contra um servidor local (o banco é o da demonstração, nunca a produção).
+// demonstração, só em 1366. Só contra um servidor local (o banco é o da demonstração, nunca a produção).
+// Regra do dono do produto (12/12): tela de gestão não tem print de celular (390). O 390 que sobrou em `larguras`
+// é ignorado (docs/financeiro/paridade-passagem.md, "Celular nas telas de gestão").
 //
 //   node docs/financeiro/paridade-prints.mjs <prefixo> <tela>[,<tela>...]
 //   ex.: node docs/financeiro/paridade-prints.mjs antes historico,contas
@@ -173,7 +175,7 @@ try {
   for (const [id, shots] of Object.entries(TELAS)) {
     if (pedidas.size && !pedidas.has(id)) continue;
     for (const s of shots) {
-      for (const w of s.larguras) {
+      for (const w of s.larguras.filter((l) => l >= 1366)) {
         const ctx = await browser.newContext({ viewport: { width: w, height: w > 500 ? 768 : 844 }, deviceScaleFactor: 2 });
         const page = await ctx.newPage();
         await page.goto(`${URL_BASE}/login`, { waitUntil: "load", timeout: 240_000 });
