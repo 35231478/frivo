@@ -95,6 +95,15 @@ const TELAS = {
       await marcarAbertas(page); await page.locator("[data-acoes-lote]").click(); await page.waitForTimeout(400);
       await page.locator('[data-acao-lote="agendar"]').click(); await page.waitForTimeout(1200);
     } }],
+  // Contas a receber: o menu "Mais filtros" aberto (os 12 do CA, na ordem dele) e o menu de Ações em lote aberto
+  "receber-filtros": [{ nome: "receber-filtros", rota: "/financeiro/contas-receber", larguras: [1366, 390],
+    antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "receber-lote": [{ nome: "receber-lote", rota: "/financeiro/contas-receber", larguras: [1366, 390],
+    antes: async (page) => {
+      const caixas = page.locator("[data-escolher-conta]:visible");
+      for (const i of [0, 1]) { await caixas.nth(i).scrollIntoViewIfNeeded(); await caixas.nth(i).click(); await page.waitForTimeout(300); }
+      await page.locator("[data-acoes-lote]:visible").first().click(); await page.waitForTimeout(600);
+    } }],
   menu: [{ nome: "menu", rota: "/financeiro/historico", larguras: [1366],
     antes: async (page) => { await page.locator('a[href="/financeiro/historico"]').first().scrollIntoViewIfNeeded().catch(() => {}); } }],
 };
