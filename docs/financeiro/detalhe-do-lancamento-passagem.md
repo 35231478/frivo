@@ -60,6 +60,10 @@ As partes 1 a 10 da proposta de Contas a receber estão todas publicadas:
    `[id]` redirecionando para a lista. Sem SQL.
    - Ficaram para PRs pequenos depois: desconto no pagamento (com juros separado de multa), que pede uma coluna
      aditiva em `PagamentoContaPagar`, e o Editar do pagar empilhado (hoje abre a página de edição).
+   - ~~Desconto no pagamento~~: feito em 11/12 no **PR D** (branch `claude/pagar-desconto-multa`, base: o PR C). Ver
+     "Como ficou (PR D)" no doc principal. **Tem SQL**: rodar `prisma/sql/2027-05-28_pagamento_multa_desconto.sql`
+     em produção antes do merge (só aditivo: `multa` e `desconto` em `pagamentos_conta_pagar`, padrão 0). O
+     desconto é o espelho do D11: sai do total da conta, e `valor` continua sendo o que saiu do banco.
 4. **Varredura ao vivo.** Clicar em tudo do receber e do pagar e completar a tabela de diferenças.
 
 ## Diferenças com o Conta Azul já achadas e ainda não corrigidas
@@ -67,7 +71,7 @@ As partes 1 a 10 da proposta de Contas a receber estão todas publicadas:
 | Diferença | Onde corrige |
 |---|---|
 | ~~Contas a pagar inteiro: detalhe em página separada, sem painel, sem Ações na linha~~ | PR C (feito) |
-| Pagar: desconto no pagamento, e juros separado de multa no quadro | PR pequeno, com SQL aditivo |
+| ~~Pagar: desconto no pagamento, e juros separado de multa no quadro~~ | PR D (feito, com SQL aditivo) |
 | Pagar: Editar lançamento empilhado | PR pequeno |
 | Lista, filtros, colunas, Nova, lote, relatórios, importar e imprimir: iguais pelos PRs 5 a 9, mas sem conferência ao vivo | varredura |
 

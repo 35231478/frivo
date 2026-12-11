@@ -8,6 +8,8 @@
 //        node docs/financeiro/detalhe-prints.mjs detalhe-receber editar,editar-mais                          (PR B2)
 //        node docs/financeiro/detalhe-prints.mjs detalhe-pagar-antes pagar-ficha,pagar-pagamento               (PR C, master)
 //        node docs/financeiro/detalhe-prints.mjs detalhe-pagar-depois pagar-conta,pagar-acoes,pagar-parcela,pagar-outras-acoes,pagar-paga,pagar-informar,pagar-informar-juros
+//   PR D (desconto e multa no pagar):
+//        node docs/financeiro/detalhe-prints.mjs detalhe-pagar-desconto pagar-informar-desconto,pagar-paga-desconto
 //
 // "preparar" (sempre roda antes): cria, uma vez, uma receita parcelada em 3 (a primeira vence neste mês) e uma despesa
 // parcelada em 3, pela API do sistema, para haver parcela na demonstração. Os dados são os fictícios do seed.
@@ -93,7 +95,28 @@ async function preparar(page) {
   const pagarPaga = await prisma.contaPagar.findFirst({
     where: { empresaId, status: "PAGO_TOTAL" }, orderBy: { dataVencimento: "desc" }, select: { id: true, numero: true },
   });
-  return { aberta, parcela, recebida, pagarAberta, pagarParcela, pagarPaga };
+  // PR D: uma despesa quitada com juros, multa e desconto, paga pela própria rota de pagamentos (só na primeira vez)
+  let pagarDesconto = await prisma.contaPagar.findFirst({
+    where: { empresaId, pagamentos: { some: { desconto: { gt: 0 }, estornadoEm: null } } }, select: { id: true, numero: true },
+  });
+  if (!pagarDesconto && pagarAberta) {
+    const inicioMes = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), 1));
+    const alvo = await prisma.contaPagar.findFirst({
+      where: { empresaId, status: "PENDENTE", lancamentoId: null, id: { not: pagarAberta.id }, dataVencimento: { gte: inicioMes } },
+      orderBy: { dataVencimento: "asc" }, select: { id: true, numero: true, saldoRestante: true, contaBancariaId: true },
+    });
+    const banco = alvo && (alvo.contaBancariaId ?? (await prisma.contaBancaria.findFirst({ where: { empresaId, ativo: true }, select: { id: true } }))?.id);
+    if (alvo && banco) {
+      const saldo = Number(alvo.saldoRestante);
+      const r = await page.request.post(`${URL_BASE}/api/contas-pagar/${alvo.id}/pagamentos`, { data: {
+        valor: Math.round((saldo + 12.5 - 25) * 100) / 100, jurosMulta: 12.5, multa: 2.5, desconto: 25,
+        dataPagamento: hoje.toISOString().slice(0, 10), formaPagamento: "PIX", contaBancariaId: banco,
+      } });
+      if (r.ok()) pagarDesconto = { id: alvo.id, numero: alvo.numero };
+      else console.warn(`pagar com desconto: ${r.status()} ${await r.text()}`);
+    }
+  }
+  return { aberta, parcela, recebida, pagarAberta, pagarParcela, pagarPaga, pagarDesconto };
 }
 
 const LISTAS = { receber: "/financeiro/contas-receber", pagar: "/financeiro/contas-pagar" };
@@ -163,6 +186,18 @@ const TELAS = {
     await p.locator("[data-total-informar]").scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
   } },
+  // PR D: Juros, Multa e Desconto separados no pagar (o desconto só na quitação) e a despesa paga com desconto
+  "pagar-informar-desconto": { larguras: [1366, 390], lado: "pagar", conta: "pagarAberta", antes: async (page) => {
+    await abrirInformar(page, "pagar");
+    const p = page.locator("[data-painel-informar]");
+    await digitar(page, p.locator('[data-encargo="juros"]'), "10,00");
+    await digitar(page, p.locator('[data-encargo="multa"]'), "2,50");
+    await digitar(page, p.locator('[data-encargo="desconto"]'), "50,00");
+    await p.locator("[data-total-informar]").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+  } },
+  "pagar-paga-desconto": { larguras: [1366, 390], lado: "pagar", conta: "pagarDesconto", antes: async (page) => {
+    const q = page.locator("[data-quadro-valores]"); await q.scrollIntoViewIfNeeded(); await page.waitForTimeout(800); } },
 };
 
 async function abrirEditar(page) {

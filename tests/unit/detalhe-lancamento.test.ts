@@ -149,12 +149,29 @@ describe("Informar pagamento (PR C): o pagar grava juros e multa juntos, só na 
     expect(motivoValorPagamento(99.99, { juros: 0, multa: 2 }, 100)).toBe("Juros e multa entram só no pagamento do saldo inteiro (R$ 100,00).");
   });
   it("o corpo do POST: o valor que saiu (com juros e multa) e a parte de juros e multa, em centavos exatos", () => {
-    expect(corpoDoPagamento(100, sem)).toEqual({ valor: 100, jurosMulta: null });
-    expect(corpoDoPagamento(100.1, { juros: 0.1, multa: 0.2 })).toEqual({ valor: 100.4, jurosMulta: 0.3 });
+    expect(corpoDoPagamento(100, sem)).toEqual({ valor: 100, jurosMulta: null, multa: 0, desconto: 0 });
+    expect(corpoDoPagamento(100.1, { juros: 0.1, multa: 0.2 })).toEqual({ valor: 100.4, jurosMulta: 0.3, multa: 0.2, desconto: 0 });
   });
   it("no quadro, Parcelas é o que abateu a conta e Juros é a parte de juros (o valor gravado do pagar já tem os juros)", () => {
     const q = quadroDeValores({ saldo: 0, recebimentos: movimentosDoPagar([{ valor: 110, jurosMulta: 10 }, { valor: 50, jurosMulta: 0, estornadoEm: "2026-11-10" }]) });
     expect(q.recebido).toEqual({ parcelas: 100, descontos: 0, juros: 10, multas: 0, tarifas: 0, total: 110 });
+  });
+  it("PR D — desconto: só na quitação, nunca negativo, e o total pago fica acima de zero", () => {
+    expect(motivoValorPagamento(100, { juros: 0, multa: 0, desconto: 7.5 }, 100)).toBeNull();
+    expect(motivoValorPagamento(100, { juros: 2, multa: 1, desconto: 7.5 }, 100)).toBeNull();
+    expect(motivoValorPagamento(60, { juros: 0, multa: 0, desconto: 7.5 }, 100)?.replace(/ /g, " ")).toBe("Juros, multa e desconto entram só no pagamento do saldo inteiro (R$ 100,00).");
+    expect(motivoValorPagamento(100, { juros: 0, multa: 0, desconto: -1 }, 100)).toBe("Juros, multa e desconto não podem ser negativos.");
+    expect(motivoValorPagamento(100, { juros: 0, multa: 0, desconto: 100 }, 100)).toBe("O desconto precisa ser menor que o valor pago com juros e multa.");
+    expect(motivoValorPagamento(100, { juros: 5, multa: 0, desconto: 104.99 }, 100)).toBeNull();
+  });
+  it("PR D — o corpo do POST com desconto: sai do banco valor + juros + multa − desconto, em centavos exatos", () => {
+    expect(corpoDoPagamento(100, { juros: 0, multa: 0, desconto: 7.5 })).toEqual({ valor: 92.5, jurosMulta: null, multa: 0, desconto: 7.5 });
+    expect(corpoDoPagamento(1200, { juros: 10, multa: 2.5, desconto: 50 })).toEqual({ valor: 1162.5, jurosMulta: 12.5, multa: 2.5, desconto: 50 });
+    expect(corpoDoPagamento(0.3, { juros: 0.1, multa: 0.2, desconto: 0.1 })).toEqual({ valor: 0.5, jurosMulta: 0.3, multa: 0.2, desconto: 0.1 });
+  });
+  it("PR D — no quadro, o desconto volta para Parcelas (abateu a conta) e aparece em Descontos; a multa sai dos Juros", () => {
+    const q = quadroDeValores({ saldo: 0, recebimentos: movimentosDoPagar([{ valor: 112, jurosMulta: 15, multa: 4, desconto: 3 }]) });
+    expect(q.recebido).toEqual({ parcelas: 100, descontos: 3, juros: 11, multas: 4, tarifas: 0, total: 112 });
   });
   it("o quadro do pagar não tem a linha das tarifas (o Conta Azul não tem tarifa no pagar)", () => {
     expect(ROTULOS_LANCAMENTO.despesa.tarifa).toBe(false);
