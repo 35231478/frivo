@@ -38,7 +38,7 @@ import type { FaturamentoOrigem } from "@/lib/faturamento/fatura";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { hrefAnexoReceber, type AnexoReceberView } from "@/lib/financeiro/anexos-receber";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
-import { ROTULOS_LANCAMENTO, quadroDeValores, tipoDeReceita, tituloDoDetalhe } from "@/lib/financeiro/detalhe-lancamento";
+import { ROTULOS_LANCAMENTO, quadroDeValores, tipoDeReceita, tituloDoDetalhe, type PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
 
 /** O que GET /api/contas-receber/[id] devolve (datas em texto). */
 export interface DetalheConta {
@@ -69,7 +69,7 @@ export interface DetalheConta {
   valorRecebido?: number; saldo?: number;
   recebimentos?: {
     id: string; valor: number; data: string; formaPagamento: string | null; origem: string; observacao: string | null; contaBancaria: string | null; usuario: string | null;
-    jurosMulta?: number; desconto?: number;
+    jurosMulta?: number; desconto?: number; multa?: number; tarifa?: number;
     estornadoEm?: string | null; motivoEstorno?: string | null; estornadoPor?: string | null;
   }[];
   baixaAntiga?: boolean;
@@ -149,7 +149,7 @@ type Secao = "observacoes" | "anexos" | "categorias" | "parcelas" | "renegociaca
  * abre por cima da lista e também fora dela (aba Cobrança da OS, orçamento, medição, contrato). As ações são as MESMAS
  * do menu ⋮ da lista (useAcoesContaReceber): nenhuma ação nova sem ligação.
  */
-export function DetalheContaReceber({ id, onFechar, onAbrirConta, contaDaLista, categorias, onAlterada, fundo }: {
+export function DetalheContaReceber({ id, onFechar, onAbrirConta, contaDaLista, categorias, onAlterada, fundo, painel, onAbrirPainel, onFecharPainel }: {
   id: string | null; onFechar: () => void;
   /** Abre outra conta no mesmo painel (o lançamento da parcela, a parcela irmã, a renegociação) */
   onAbrirConta: (id: string) => void;
@@ -161,6 +161,11 @@ export function DetalheContaReceber({ id, onFechar, onAbrirConta, contaDaLista, 
   onAlterada?: () => void;
   /** O que fica por baixo, inerte (seletor CSS) */
   fundo?: string;
+  /**
+   * PR B: o nível empilhado por cima ("Informar recebimento"), quando quem usa guarda no endereço
+   * (useDetalheNaUrl: painel, abrirPainel, fecharPainel). Sem os três, o painel guarda sozinho, sem endereço.
+   */
+  painel?: PainelEmpilhado | null; onAbrirPainel?: (p: PainelEmpilhado) => void; onFecharPainel?: () => void;
 }) {
   const router = useRouter();
   const { pode } = usePermissoes();
@@ -195,7 +200,8 @@ export function DetalheContaReceber({ id, onFechar, onAbrirConta, contaDaLista, 
 
   const conta: ContaAcoes | null = d ? (contaDaLista && contaDaLista.id === d.id ? contaDaLista : acoesDoDetalhe(d)) : null;
   const alterada = useCallback(() => { recarregar(); onAlterada?.(); }, [recarregar, onAlterada]);
-  const acoes = useAcoesContaReceber({ conta: conta ?? CONTA_VAZIA, categorias: listaCategorias, onAlterada: alterada });
+  const controle = painel !== undefined && onAbrirPainel && onFecharPainel ? { atual: painel, abrir: onAbrirPainel, fechar: onFecharPainel } : undefined;
+  const acoes = useAcoesContaReceber({ conta: conta ?? CONTA_VAZIA, categorias: listaCategorias, onAlterada: alterada, painel: controle });
 
   const titulo = d ? tituloDoDetalhe("receita", d) : ROT.titulo;
   return (
@@ -629,7 +635,7 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
     const naoEstornar = motivoNaoEstornar(conta, { estornadoEm: r.estornadoEm ?? null, origem: r.origem });
     linhas.push({
       id: r.id, vencimento: data(d.dataVencimento), forma: forma(r.formaPagamento), conta: r.contaBancaria ?? "—",
-      valor: r.valor, juros: r.jurosMulta ?? 0, desconto: r.desconto ?? 0, riscada: estornado,
+      valor: r.valor, juros: r.jurosMulta ?? 0, desconto: Math.round(((r.desconto ?? 0) + (r.tarifa ?? 0)) * 100) / 100, riscada: estornado,
       situacao: estornado
         ? { rotulo: "Estornado", classe: "bg-surface-alt text-ink-muted", detalhe: `em ${formatarData(r.estornadoEm!)}${r.estornadoPor ? ` por ${r.estornadoPor}` : ""}${r.motivoEstorno ? ` — ${r.motivoEstorno}` : ""}` }
         : { rotulo: "Recebido", classe: "bg-ok-claro text-ok-texto", detalhe: `em ${formatarData(r.data)} · ${ORIGEM_RECEBIMENTO[r.origem] ?? r.origem}${r.usuario ? ` · ${r.usuario}` : ""}` },

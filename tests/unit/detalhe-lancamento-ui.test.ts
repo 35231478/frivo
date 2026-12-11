@@ -346,7 +346,8 @@ describe("Ações ▾ da linha, por situação", () => {
     expect(excluir.hasAttribute("data-desabilitado")).toBe(true);
     expect(excluir.getAttribute("title")).toBeTruthy();
     await clicar($('[data-menu-acoes] [data-item="receber"]'));
-    expect($("[data-informar-recebimento]")).not.toBeNull();
+    expect($("[data-painel-informar=receita]")).not.toBeNull();
+    expect(new URL(window.location.href).searchParams.get("painel")).toBe("receber");
   });
 
   it("com boleto emitido: 'Acessar cobrança' no lugar de 'Gerar cobrança'", async () => {
@@ -439,6 +440,117 @@ describe("rodapé: Voltar | Editar ou Outras ações | a ação principal", () =
     await clicar($("[data-rodape-detalhe] [data-outras-acoes]"));
     await clicar($('[data-menu-acoes] [data-item="visualizar-lancamento"]'));
     expect($("[data-detalhes-conta=l1]")).not.toBeNull();
+  });
+});
+
+describe("PR B — Informar recebimento empilhado (?painel=receber): Cancelar, Voltar e Esc voltam um nível", () => {
+  const endereco = () => window.location.pathname + window.location.search;
+  async function abrirDetalheEPainel() {
+    window.history.replaceState(null, "", URL_LISTA);
+    nav.qs = URL_LISTA.split("?")[1];
+    await tela({ filtros: { q: "manut", status: "A_RECEBER" } });
+    await clicar($("[data-linha-conta=cr1] [data-valor]"));
+    const comDetalhe = window.history.length;
+    await clicar($("[data-rodape-detalhe] [data-detalhes-receber]"));
+    expect($("[data-painel-informar=receita]")).not.toBeNull();
+    expect($("[data-detalhes-conta=cr1]")).not.toBeNull(); // o detalhe continua por baixo
+    expect(endereco()).toBe(`${URL_LISTA}&conta=cr1&painel=receber`);
+    expect(window.history.length).toBe(comDetalhe + 1);
+    expect((window.history.state as Record<string, unknown>).frivoPainel).toBe(true);
+    expect(nav.push).not.toHaveBeenCalled(); expect(nav.replace).not.toHaveBeenCalled();
+  }
+  async function conferirNoDetalhe() {
+    expect($("[data-painel-informar]")).toBeNull();
+    expect($("[data-detalhes-conta=cr1]")).not.toBeNull();
+    expect(endereco()).toBe(`${URL_LISTA}&conta=cr1`);
+  }
+
+  it.each([
+    ["Cancelar", () => clicar($("[data-painel-informar] [data-cancelar-informar]"))],
+    ["X", () => clicar($("[data-painel-informar] [data-fechar-detalhe]"))],
+    ["Esc", () => tecla("Escape")],
+    ["voltar do navegador", voltarNavegador],
+  ])("do detalhe: %s fecha só o Informar; o detalhe fica", async (_nome, fechar) => {
+    await abrirDetalheEPainel();
+    await fechar();
+    await esperar();
+    await conferirNoDetalhe();
+    expect(enviados("POST")).toEqual([]);
+    // O próximo Esc fecha o detalhe: mais um nível
+    await tecla("Escape");
+    await esperar();
+    expect($("[data-painel-detalhe]")).toBeNull();
+    expect(endereco()).toBe(URL_LISTA);
+  });
+
+  it("da linha (Ações ▾ › Informar recebimento): uma entrada só; Cancelar volta direto para a lista", async () => {
+    window.history.replaceState(null, "", URL_LISTA);
+    nav.qs = URL_LISTA.split("?")[1];
+    await tela({ filtros: { q: "manut", status: "A_RECEBER" } });
+    const antes = window.history.length;
+    await clicar($("[data-linha-conta=cr1] [data-acao=menu]"));
+    await clicar($('[data-menu-acoes] [data-item="receber"]'));
+    expect($("[data-painel-informar=receita]")).not.toBeNull();
+    expect(endereco()).toBe(`${URL_LISTA}&conta=cr1&painel=receber`);
+    expect(window.history.length).toBe(antes + 1);
+    await clicar($("[data-painel-informar] [data-cancelar-informar]"));
+    await esperar();
+    expect($("[data-painel-detalhe]")).toBeNull();
+    expect(endereco()).toBe(URL_LISTA);
+  });
+
+  it("Confirmar grava (com os encargos), avisa, atualiza e volta para o detalhe", async () => {
+    respostas["POST /api/contas-receber/cr1/recebimentos"] = { status: 200, corpo: { ok: true } };
+    await abrirDetalheEPainel();
+    const p = $("[data-painel-informar]")!;
+    expect(txt(p.querySelector("[data-titulo-detalhe]"))).toBe("Informar recebimento");
+    await digitar(p.querySelector('[data-encargo="juros"]'), "12");
+    await clicar(p.querySelector("[data-confirmar-informar]"));
+    const [post] = enviados("POST");
+    expect(post.url).toBe("/api/contas-receber/cr1/recebimentos");
+    expect(post.corpo).toMatchObject({ valor: 1500, juros: 12, multa: 0, desconto: 0, tarifa: 0, data: "2026-11-15" });
+    expect(avisos.toast).toHaveBeenCalledWith("CR-2026-0042 recebida.", "sucesso");
+    expect(nav.refresh).toHaveBeenCalled();
+    await esperar();
+    await conferirNoDetalhe();
+  });
+
+  it("erro do servidor fica no painel (sem toast; o painel não fecha)", async () => {
+    respostas["POST /api/contas-receber/cr1/recebimentos"] = { status: 409, corpo: { erro: "Conta já recebida." } };
+    await abrirDetalheEPainel();
+    await clicar($("[data-painel-informar] [data-confirmar-informar]"));
+    expect(txt($("[data-erro-informar]"))).toBe("Conta já recebida.");
+    expect($("[data-painel-informar]")).not.toBeNull();
+    expect(avisos.toast).not.toHaveBeenCalled();
+  });
+
+  it("link direto com ?painel=receber: abre os dois; Cancelar tira o painel no lugar (sem voltar no histórico)", async () => {
+    window.history.replaceState({ __NA: true }, "", "/financeiro/contas-receber?periodo=todos&conta=cr1&painel=receber");
+    const antes = window.history.length;
+    await tela({ filtros: { conta: "cr1" } });
+    expect($("[data-painel-informar=receita]")).not.toBeNull();
+    await clicar($("[data-painel-informar] [data-cancelar-informar]"));
+    expect($("[data-painel-informar]")).toBeNull();
+    expect($("[data-detalhes-conta=cr1]")).not.toBeNull();
+    expect(window.location.search).toBe("?periodo=todos&conta=cr1");
+    expect(window.history.length).toBe(antes);
+  });
+
+  it("painel desconhecido no endereço (?painel=editar, que é do PR B2) não abre nada por cima", async () => {
+    window.history.replaceState(null, "", "/financeiro/contas-receber?conta=cr1&painel=editar");
+    await tela({ filtros: { conta: "cr1" } });
+    expect($("[data-detalhes-conta=cr1]")).not.toBeNull();
+    expect($("[data-painel-informar]")).toBeNull();
+  });
+
+  it("recebimento com multa e tarifa: a coluna Desconto/Tarifas soma os dois; o quadro mostra multa e tarifa", async () => {
+    respostas["GET /api/contas-receber/cr2"] = { status: 200, corpo: { ...RECEBIDA, recebimentos: [{ ...RECEBIDA.recebimentos[0], jurosMulta: 15, multa: 10, tarifa: 2.5 }] } };
+    await tela({ filtros: { conta: "cr2" } });
+    const linha = txt($("[data-linha-movimento=rc1]"));
+    expect(linha).toMatch(/7,50/); // desconto 5 + tarifa 2,50
+    const recebido = (k: string) => txt($(`[data-linha-quadro=${k}] [data-recebido]`));
+    expect([recebido("parcelas"), recebido("juros"), recebido("multas"), recebido("descontos"), recebido("tarifas")]).toEqual(["790,00", "5,00", "10,00", "5,00", "2,50"]);
+    expect(txt($("[data-total-recebido]"))).toMatch(/797,50$/); // 790 + 5 + 10 − 5 − 2,50
   });
 });
 

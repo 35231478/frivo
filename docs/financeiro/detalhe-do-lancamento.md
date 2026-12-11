@@ -317,12 +317,136 @@ seed não tem parcela.
 Ajuste feito ao tirar os prints: no 390, os rótulos do quadro de valores ("Parcelas (R$):") quebravam em duas linhas.
 Agora ficam numa linha, com as colunas um pouco mais estreitas no celular.
 
+## Como ficou (PR B — Informar recebimento empilhado, multa e tarifa)
+
+O PR B do pedido ("Informar recebimento e Editar lançamento empilhados") foi dividido em dois, para ficar pequeno:
+**PR B** (este) traz os níveis no endereço, o painel "Informar recebimento" e o SQL de multa e tarifa; **PR B2** traz o
+"Editar lançamento" empilhado (`&painel=editar`), que usa o mesmo mecanismo.
+
+### O que mudou
+
+- **Níveis empilhados no endereço.** Por cima do detalhe (`?conta=ID`) abre o "Informar recebimento"
+  (`?conta=ID&painel=receber`), como no Conta Azul (r09, r10).
+  - Do detalhe (rodapé "Informar recebimento" ou Ações ▾ da linha do recebimento): mais uma entrada no histórico.
+    Cancelar, X, Esc e o voltar do navegador voltam UM nível, para o detalhe. O próximo Esc fecha o detalhe.
+  - Da lista (⋮ ou Ações ▾ › Informar recebimento): uma entrada só com os dois parâmetros. Cancelar volta direto
+    para a lista, porque foi de lá que a pessoa veio.
+  - Link direto ou recarregar com `&painel=receber`: abre os dois. Cancelar tira só o `painel` no lugar, sem voltar
+    para outra página.
+  - Um `painel` que não existe (por exemplo `editar`, até o PR B2) é ignorado: abre só o detalhe.
+  - O `history.state` leva só as nossas marcas (`frivoDetalhe`, `frivoPainel`), nunca uma cópia do estado interno do
+    Next.
+- **Painel "Informar recebimento"** (`components/financeiro/detalhe/painel-informar.tsx`), no lugar do modal antigo:
+  - Bloco "Informações do recebimento", com a frase do recebimento total ou parcial.
+  - Valor da parcela (travado), Data do recebimento\*, Forma de recebimento, Conta\*, Valor recebido\* (começa no
+    saldo: baixa total), Juros\*, Multa\*, Desconto\*, Tarifa\* (todos começam em 0,00) e o "Total Recebido" grande.
+  - Observações e Anexos, que abrem e fecham. Os anexos são os da conta (o mesmo componente do Editar).
+  - Rodapé fixo: Cancelar | Outras ações ▾ (Confirmar e emitir recibo) | Confirmar recebimento.
+  - Valor menor que o saldo: aviso "Recebimento parcial: continuam em aberto R$ …". Valor maior, parte com boleto
+    emitido, encargo negativo ou desconto + tarifa acima do que entra: o motivo aparece e o Confirmar fica apagado.
+  - É genérico (`tipo: "receita" | "despesa"`): o PR C usa o mesmo, com "pagamento", sem Tarifa.
+- **Banco: multa e tarifa** (`prisma/sql/2027-05-27_recebimento_multa_tarifa.sql`, só aditivo e idempotente):
+  `conta_receber_recebimentos.multa` e `.tarifa`, `DECIMAL(12,2) NOT NULL DEFAULT 0`. O teste
+  `tests/unit/sql-recebimento-multa-tarifa.test.ts` roda o SQL num Postgres de verdade, duas vezes, e compara com o
+  `prisma db push`.
+  - `jurosMulta` continua sendo juros + multa: relatórios e somas antigas não mudam. `multa` é a parte dele que é
+    multa.
+  - `tarifa` entra a menos no caixa, como o desconto. A conta quita do mesmo jeito.
+  - O dinheiro de um recebimento é `valor + jurosMulta − desconto − tarifa` (`dinheiroDoRecebimento`), usado no
+    saldo das contas, no extrato, na conciliação, no "recebido no período" e no histórico.
+- **API** `POST /api/contas-receber/[id]/recebimentos` aceita `juros`, `multa`, `desconto` e `tarifa` (≥ 0,
+  opcionais). Recusa com 400, pela mesma regra da tela (`motivoEncargosRecebimento`), encargo negativo e desconto +
+  tarifa acima do que entra. O evento da conta ganhou "menos R$ X de tarifa".
+- **Quadro de valores e tabela do detalhe.** "Juros" = `jurosMulta − multa`; "Multas" e "Tarifas" saem do banco
+  (antes, 0,00). A coluna "Desconto/Tarifas R$" soma os dois.
+
+### Decisões
+
+- **"Confirmar e emitir recibo"** só fica liberado quando o valor quita a conta, porque o recibo só sai da conta
+  recebida (`motivoNaoRecibo`). Na parcial, o item fica apagado com o motivo. A aba do recibo abre já no clique (o
+  navegador bloqueia a que abre depois da resposta); se o servidor recusar, ela fecha.
+- **Juros, multa, desconto e tarifa obrigatórios** como no Conta Azul, mas começando em 0,00: ninguém precisa
+  digitar nada para a baixa simples.
+- **"Total Recebido"** = valor recebido + juros + multa − desconto − tarifa: o dinheiro que entra na conta bancária.
+- **Da lista, Cancelar volta para a lista** (e não para o detalhe): a pessoa não passou pelo detalhe.
+- **O modal antigo saiu.** O ⋮ da lista, as Ações ▾ e o rodapé do detalhe abrem o mesmo painel. Fora da lista (a
+  OS, o orçamento, a medição e o contrato, por `ContasReceberVinculadas`), o nível fica no endereço do mesmo jeito.
+- **"Editar recebimento"** na conta recebida continua fora: o caminho do Frivo é estornar e informar de novo.
+
+### Interface do componente (estável, para o Extrato e a Competência)
+
+A sessão "Paridade financeira com Conta Azul" usa este painel no Extrato e na Competência. A interface abaixo não
+muda sem aviso; o que for novo entra como prop opcional.
+
+```tsx
+// O endereço: ?conta=ID e o nível de cima (&painel=receber)
+const { id, abrir, fechar, painel, abrirPainel, abrirComPainel, fecharPainel } =
+  useDetalheNaUrl({ inicial?, aceitar?, param? });
+
+<DetalheContaReceber
+  id={id} onFechar={fechar} onAbrirConta={abrir}
+  contaDaLista?={...} categorias?={...} onAlterada?={...} fundo?="[data-lista-x]"
+  // PR B (opcionais, os três juntos): o nível empilhado guardado no endereço.
+  // Sem eles, o painel guarda o nível sozinho (sem endereço).
+  painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} />
+
+// Abrir direto no Informar (da linha de uma lista): uma entrada só; Cancelar volta para a lista
+abrirComPainel(contaId, "receber");
+```
+
+`PainelInformar` (o painel em si) não sabe gravar: recebe `tipo`, `numero`, `valorParcela`, `saldo`, `inicial`
+(`formaPagamento`, `contaBancariaId`), `motivoValor(valor)` (as regras de parcial e boleto), `motivoRecibo?(quita)`,
+`anexos?`, `onCancelar` e `onConfirmar(dados, { emitirRecibo })`, que devolve o erro ou `null`.
+
+### O que cada clique faz (PR B)
+
+| Onde | Clique | O que acontece |
+|---|---|---|
+| Detalhe, rodapé (em aberto) | Informar recebimento | Abre o painel por cima e empilha `&painel=receber` |
+| Detalhe, tabela | Ações › Informar recebimento | O mesmo |
+| Lista | ⋮ / Ações › Informar recebimento | Abre detalhe + painel numa entrada só (`?conta=ID&painel=receber`) |
+| OS / orçamento / medição / contrato | Abrir, depois Informar recebimento no rodapé | O mesmo do detalhe, ali mesmo (o endereço da OS ganha `&painel=receber`) |
+| Painel | Cancelar, X, Esc, voltar do navegador | Volta um nível: para o detalhe (ou para a lista, se abriu da lista); nada é gravado |
+| Painel | Valor recebido | Menos que o saldo: aviso de parcial; mais: motivo e Confirmar apagado |
+| Painel | Juros / Multa / Desconto / Tarifa | Recalcula o "Total Recebido"; negativo ou desconto + tarifa acima do que entra: motivo e Confirmar apagado |
+| Painel | Data, Forma, Conta | Vão no recebimento (a conta bancária só vai se mudou) |
+| Painel | Observações › Inserir observação | Abre o campo; o texto vai como comentário do recebimento |
+| Painel | Anexos › Inserir anexos | Abre os anexos da conta (envia na hora, como no Editar) |
+| Painel | Seta de Observações / Anexos | Abre / fecha |
+| Painel, rodapé | Confirmar recebimento | `POST /recebimentos` com valor e encargos; toast (total ou parcial); atualiza; volta um nível. Erro: fica no painel |
+| Painel, rodapé | Outras ações › Confirmar e emitir recibo | O mesmo, e o recibo abre numa aba nova. Apagado com o motivo quando o valor não quita a conta |
+| Detalhe, quadro | Seta | Mostra Juros, Multas e Tarifas separados |
+
+### Conferido (11/12)
+
+- `tsc` limpo.
+- Suíte inteira (`npx vitest run --maxWorkers=3`): 969 arquivos, 12.974 testes, e 580 arquivos pulados (os que pedem
+  banco). As duas falhas da primeira rodada eram deste PR e foram corrigidas: um toast acima do limite de texto da
+  despoluição e o teste da regra da conta obrigatória, que agora olha o painel novo.
+- Com Postgres de verdade (`PG_TESTE_URL`): `parcelas-baixa-parcial-pg` (juros, multa, desconto e tarifa pela rota;
+  recusas; o dinheiro do dia) e `sql-recebimento-multa-tarifa` (aditivo, idempotente, igual ao `db push`).
+- Na tela, com a demonstração: os prints abaixo.
+
+### Antes de publicar
+
+Rodar `prisma/sql/2027-05-27_recebimento_multa_tarifa.sql` no banco de produção ANTES do merge (é só aditivo:
+duas colunas com padrão 0).
+
+### Prints (PR B)
+
+| Tela | 1366 | 390 |
+|---|---|---|
+| Informar recebimento (do detalhe) | `detalhe-receber-informar-1366.png` | `detalhe-receber-informar-390.png` |
+| Parcial, com juros e tarifa | `detalhe-receber-informar-parcial-1366.png` | `detalhe-receber-informar-parcial-390.png` |
+| Outras ações ▾ | `detalhe-receber-informar-outras-1366.png` | `detalhe-receber-informar-outras-390.png` |
+
 ## Diferenças com o Conta Azul (varredura)
 
 Esta varredura saiu da comparação com os prints e com a descrição acima, não de clicar no Conta Azul ao vivo. O que
 precisa de conferência ao vivo está marcado assim.
 
-Legenda: **PR A** = corrigido aqui; **PR B** = Informar/Editar empilhados (juros, multa, desconto, tarifa);
+Legenda: **PR A** = corrigido aqui; **PR B** = Informar recebimento empilhado (juros, multa, desconto, tarifa), feito;
+**PR B2** = Editar lançamento empilhado;
 **PR C** = Contas a pagar; **fica** = diferença aceita, com o motivo.
 
 | Tela | Diferença | Onde |
@@ -338,9 +462,9 @@ Legenda: **PR A** = corrigido aqui; **PR B** = Informar/Editar empilhados (juros
 | Detalhe | Origem como seção, e não ao lado do título | PR A |
 | Detalhe | Endereço sem o parâmetro empilhado; o voltar do navegador não fechava a gaveta | PR A |
 | Detalhe | "Tipo de receita" = Venda | fica (o Frivo não tem venda; vale a origem, ver Decisões) |
-| Detalhe | Recebida: "Editar recebimento" e "Enviar cobrança" | PR B (editar recebimento); enviar cobrança fica (ver Decisões) |
-| Detalhe | Multas e Tarifas separadas de Juros e Desconto | PR B |
-| Detalhe | Níveis empilhados (Detalhe → Informar/Editar com voltar de um nível) | PR B |
+| Detalhe | Recebida: "Editar recebimento" e "Enviar cobrança" | fica: editar recebimento = estornar e informar de novo; enviar cobrança é aviso de pendência (ver Decisões) |
+| Detalhe | Multas e Tarifas separadas de Juros e Desconto | PR B (feito) |
+| Detalhe | Níveis empilhados (Detalhe → Informar/Editar com voltar de um nível) | PR B (Informar, feito); PR B2 (Editar) |
 | Detalhe | "Editar lançamento" na parcela edita o lançamento inteiro | fica (o Frivo edita a parcela; o lançamento parcelado não se edita) |
 | Detalhe | "Desfazer conciliação" | fica ("Estornar recebimento" no Frivo) |
 | Lista | Dica no "Resumo do lançamento" | PR A |
@@ -349,8 +473,8 @@ Legenda: **PR A** = corrigido aqui; **PR B** = Informar/Editar empilhados (juros
 | Lista | Colunas e ordenação do Conta Azul | já igual (PR 6); conferir ao vivo |
 | Filtros | "Mais filtros" na ordem do Conta Azul | já igual (PR 6); conferir ao vivo |
 | Nova receita | Campos e parcelamento | já igual (PR 5/6); conferir ao vivo |
-| Editar | Painel "Editar lançamento" (Saldo em aberto, Condição de pagamento, Previsão com Juros/Multa/Desconto/Tarifa, Salvar ▾) | PR B |
-| Informar recebimento | Painel "Informações do recebimento" com Juros, Multa, Desconto e Tarifa obrigatórios e "Total Recebido"; "Confirmar e emitir recibo" | PR B |
+| Editar | Painel "Editar lançamento" (Saldo em aberto, Condição de pagamento, Previsão com Juros/Multa/Desconto/Tarifa, Salvar ▾) | PR B2 |
+| Informar recebimento | Painel "Informações do recebimento" com Juros, Multa, Desconto e Tarifa obrigatórios e "Total Recebido"; "Confirmar e emitir recibo" | PR B (feito) |
 | Ações em lote | Itens e ordem | já existe; conferir ao vivo |
 | Relatórios | Relação de contas a receber (PDF do filtro) | já existe (PR 8); conferir ao vivo |
 | Importar | Importar por planilha | já existe (PR 9); conferir ao vivo |

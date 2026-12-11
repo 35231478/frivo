@@ -42,7 +42,7 @@ export async function fontesDoRealizado(empresaId: string, periodo: PeriodoDias,
       // Estornado não entrou; conta cancelada ou excluída fica fora
       where: { empresaId, estornadoEm: null, contaReceber: { empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, ...naFaixa("data") },
       select: {
-        id: true, valor: true, jurosMulta: true, desconto: true, data: true, estornadoEm: true, contaBancariaId: true,
+        id: true, valor: true, jurosMulta: true, desconto: true, tarifa: true, data: true, estornadoEm: true, contaBancariaId: true,
         contaReceber: { select: { id: true, numero: true, descricao: true, valor: true, status: true, excluidaEm: true, ...CLASSIFICACAO_RECEBER, cliente: { select: { nome: true, nomeFantasia: true } } } },
       },
     }),
