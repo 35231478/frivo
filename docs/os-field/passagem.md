@@ -5,6 +5,44 @@ atualizada na tarde do mesmo dia, quando a construção parou (seção seguinte)
 documentos da fase 1 estão nesta pasta: `README.md`, `diagnostico.md`, `proposta.md`, `perguntas.md`,
 `rascunho/` e `prints/`. Em dúvida, vale a `proposta.md`.
 
+## Situação em 11/12 (passagem desta sessão: o contexto chegou ao limite)
+
+**Publicado:** as partes 1 a 7 do plano (`igual-ao-field.md`), nos PRs #715, #716, #724 e #726. Os SQLs até o
+`2027-05-26_os_resumo_marcadores.sql` estão no banco. O mapa de cada clique, aba por aba, está em `cliques.md`.
+
+**Neste PR (parte 8a):** a aba Despesas mostra em cada linha o que a despesa virou no financeiro, e "Abrir no
+financeiro" leva a Despesas de campo filtrado pela OS. A ligação despesa → conta a pagar foi conferida no banco real
+(`PG_TESTE_URL=... npx vitest run tests/unit/app-campo-leva2-despesas-pg`): do bolso aprovada gera uma conta de
+reembolso sozinha; paga pela empresa só entra no custo da OS, sem conta a pagar (decisão já gravada em
+`lib/execucao/despesas.ts`; confirmar com o Edione se ele quer também um lançamento "pago" para a despesa paga pela
+empresa, para ela aparecer no caixa).
+
+### O que falta, na ordem (PRs pequenos, avisar numa linha ao abrir cada um)
+
+1. **Movimentações igual ao Field:** lista e botão no alto, vazio com o 0 e o texto curto, como Produtos e Serviços
+   (`components/os/os-detalhe.tsx`, aba `movimentacoes`). Frivo: "Conferir materiais" e "Solicitar compra" no alto.
+2. **Orçamentos igual ao Field:** mesmo padrão (`OsOrcamentosVinculados`). "Remover da OS" só desfaz a ligação.
+3. **Cobrança (Frivo):** a conta a receber usa `ContasReceberVinculadas` (`components/os/os-financeiro.tsx`). O PR #731
+   da sessão do financeiro faz o "Abrir" dela abrir o painel comum "Detalhe do lançamento" ali mesmo
+   (`components/financeiro/detalhe/`, hook `useDetalheNaUrl` com `aceitar` só para as contas da OS). **Não criar outro
+   painel.** Depois que o #731 entrar: conferir no navegador que o Abrir da aba Cobrança abre o painel, que Voltar, X,
+   Esc e o voltar do navegador fecham e deixam na aba Cobrança, e registrar em `cliques.md`.
+4. **Varredura completa (pedido do Edione às 20:04):** a tela da OS **e a lista de OS**. Entrar e sair de cada aba,
+   botão, menu, gaveta e modal; comparar com os prints do Field; corrigir cada diferença; tabela "o que cada clique
+   faz" em `cliques.md` (a da OS está feita; falta a da lista de OS). Scripts que ajudam (refazer, o scratchpad some):
+   uma varredura com Playwright que abre cada aba com `?aba=`, abre os recolhidos e lista cada botão visível com a
+   ação ou o motivo de estar desabilitado; e outra que confere entrar/sair/voltar.
+5. **Pendências já anotadas em `cliques.md`:** lançar despesa pelo escritório; Esc no menu Mais opções
+   (`components/ui`, fora do escopo); "Visualizado em" gravado pelo app; tela de Marcadores e Classificações;
+   idioma, "Ver mais" e totais no relatório do cliente; responder pelo portal.
+
+### Como rodar aqui
+
+- Banco local: `service postgresql start` (cai quando a máquina reinicia); base `frivo_qa`, login
+  `marina@polarclima.exemplo` / `demo-prints-polar`, OS de demonstração OS-1270.
+- Servidor: `npx next dev -p 3217` com `DATABASE_URL`, `DIRECT_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL` e
+  `AUTH_TRUST_HOST=true`. Parar o servidor antes do typecheck (falta memória). Não rodar tsc e vitest juntos.
+
 ## Situação em 10/12, à tarde: construção parada, refazer bem igual ao Field
 
 **A construção da OS parou depois das partes 1a e 1b.** O Edione viu a tela publicada e disse (10/12, 15:07):

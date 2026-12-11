@@ -18,6 +18,19 @@ const ROTULO: Record<StatusDespesa, string> = { PENDENTE: "A aprovar", APROVADA:
  * Por enquanto quem lança é o técnico, no app (com a foto do cupom): o botão fica desabilitado com o motivo, e lançar
  * pelo escritório está nas pendências (docs/os-field/cliques.md).
  */
+/**
+ * O que a despesa virou no financeiro (nativo): paga pelo colaborador e aprovada → conta a pagar de reembolso, criada
+ * sozinha na aprovação (lib/execucao/despesas.ts → ligarAoReembolso); paga pela empresa → só o custo da OS.
+ */
+export function noFinanceiro(d: Pick<DespesaEscritorio, "status" | "pagamento" | "reembolso" | "contaPagar">): string {
+  if (d.status === "RECUSADA") return "Recusada: não entra no custo nem no financeiro.";
+  if (d.status === "PENDENTE") return d.pagamento === "PROPRIO" ? "Ao aprovar, vira conta a pagar de reembolso ao colaborador." : "Ao aprovar, entra no custo da OS.";
+  const conta = d.reembolso ?? d.contaPagar;
+  const situacao = (st: string) => (st === "PAGO_TOTAL" ? "paga" : st === "CANCELADO" ? "cancelada" : "a pagar");
+  if (conta) return `Reembolso na conta a pagar ${conta.numero} · ${situacao(conta.status)}.`;
+  return d.pagamento === "PROPRIO" ? "Aprovada: reembolso sem conta ligada." : "Paga pela empresa: entra no custo da OS.";
+}
+
 export const MOTIVO_SEM_DESPESA_ESCRITORIO = "Por enquanto, a despesa é lançada pelo técnico, no app, com a foto do cupom.";
 export function DespesasCampoOs({ osId }: { osId: string }) {
   const [lista, setLista] = useState<DespesaEscritorio[] | null>(null);
@@ -65,10 +78,11 @@ export function DespesasCampoOs({ osId }: { osId: string }) {
             <span className="text-ink-muted">{d.colaborador} · {d.data.split("-").reverse().join("/")} · {PAGAMENTO_ESCRITORIO[d.pagamento]}</span>
             <StatusPill tom={TOM[d.status]} tamanho="sm">{ROTULO[d.status]}</StatusPill>
             <span className="ml-auto font-semibold text-ink tabular-nums">{formatarMoeda(d.valor)}</span>
+            <span className="basis-full text-xs text-ink-muted" data-despesa-financeiro>{noFinanceiro(d)}</span>
           </li>
         ))}
       </ul>
-      <Link href="/financeiro/despesas-campo" className="text-sm text-acento hover:underline">Abrir Despesas de campo</Link>
+      <Link href={`/financeiro/despesas-campo?os=${osId}`} className="text-sm text-acento hover:underline" data-abrir-despesas-os>Abrir no financeiro</Link>
     </section>
   );
 }
