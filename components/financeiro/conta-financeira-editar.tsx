@@ -118,7 +118,7 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
 
         <Cartao titulo="Saldo inicial" completo={conta.saldoInicialEm != null} botao="Editar saldo inicial" aoEditar={() => setEditando("saldo")} dados="saldo">
           <p className="text-sm text-ink-muted">
-            Valor existente na conta antes do primeiro lançamento no Frivo. Cadastrá-lo mantém o saldo do Frivo igual ao do banco.
+            O saldo da conta antes do primeiro lançamento no Frivo; deixa o saldo igual ao do banco.
           </p>
           <dl className="space-y-3">
             <div>
