@@ -20,7 +20,7 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
   `components/financeiro/relatorios-view.tsx` e o catálogo em `lib/financeiro/relatorios.ts`.
 - **Abas:** Favoritos e Padrão, nesta ordem, e a página abre em Padrão, como no CA.
 - **Grupos:** os do CA, na ordem dele, só com o que o Frivo tem: Fluxo de caixa, Análise financeira, Vendas e
-  Estoque. Abrem fechados; o número ao lado do nome é quantos relatórios há no grupo.
+  Estoque. Depois, o Serviços, com os do operacional, que o CA não tem. Abrem fechados; o número ao lado do nome é quantos relatórios há no grupo.
 - **Quem vê o quê:** cada relatório só aparece para quem pode abrir a tela dele (a mesma permissão da tela) e com o
   módulo dele ligado na empresa. Grupo sem relatório some. Quem não vê nenhum vai para "sem permissão".
 - **A estrela:** guarda o favorito para a pessoa (no navegador e no servidor, pela rota das preferências, chave
@@ -41,6 +41,7 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
 | Análise financeira | Relação de lançamentos no caixa | Os lançamentos do mês em todas as contas, com o saldo | `/financeiro/extrato/imprimir` (aba nova) | Financeiro › Fluxo de caixa |
 | Vendas | Faturamento de contratos | Cada contrato com faturamento no mês: medição, nota, boleto e falhas | `/financeiro/faturamento-contratos` | Financeiro › Medições |
 | Estoque | Posição de estoque | O saldo de cada produto, com o custo médio e o mínimo | `/estoque` | Estoque › Visualizar (módulo Estoque ligado) |
+| Serviços | Manutenções de contratos | Cada contrato com manutenção no mês: a OS, o técnico, o progresso, o pendente e o atrasado | `/contratos/relatorio?de=relatorios` | Contratos › Visualizar (módulo Contratos ligado) |
 
 O CA junta receber e pagar num relatório só ("Relação de contas a receber/pagar"). O Frivo tem um PDF para cada
 lista, e por isso são dois itens.
@@ -61,6 +62,7 @@ lista, e por isso são dois itens.
 | Relação de lançamentos no caixa | Abre a impressão do extrato do mês numa aba nova, com a janela de imprimir | ✅ |
 | Faturamento de contratos | Abre o faturamento do mês de hoje | ✅ |
 | Posição de estoque | Abre Estoque (saldos) | ✅ |
+| Manutenções de contratos | Abre o relatório de manutenções do mês de hoje; a seta ‹ volta para a página Relatórios, e trocar o mês guarda isso (aberto pelo Contratos, a seta volta para os contratos, como antes) | ✅ |
 | Estrela ☆ | Marca o favorito; aparece na aba Favoritos e continua marcado depois de recarregar a página | ✅ |
 | Estrela ★ (em Padrão ou em Favoritos) | Tira dos favoritos | ✅ |
 | Extrato › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
@@ -97,9 +99,9 @@ Nada disto aparece na página. Para cada um, o que seria preciso:
 | Compras (por categoria e produto, por mês, relação, produtos comprados) | O Frivo tem Pedidos de compra, sem relatório | Relatórios sobre os pedidos e as notas de compra |
 | Estoque: giro, curva ABC, histórico de movimentações | O Frivo tem a posição e o extrato de cada produto, sem visão de todos | Relatórios novos sobre o razão do estoque |
 
-**O que o Frivo tem e o CA não** (não entrou, porque a página segue os grupos do CA): Contratos › Relatório de
-manutenções (`/contratos/relatorio`) e OS › Cumprimento de prazos (`/ordens/cumprimento`, módulo Relatórios). Se o
-Edione quiser, entram num grupo "Serviços", com a permissão de cada tela.
+**O que o Frivo tem e o CA não** (decisão 2, 12/12): entram num grupo "Serviços", depois dos grupos do CA, com a
+permissão de cada tela. Contratos › Relatório de manutenções (`/contratos/relatorio`) já entrou como "Manutenções de
+contratos"; OS › Cumprimento de prazos (`/ordens/cumprimento`, módulo Relatórios) vem no PR seguinte.
 
 ## Diferenças aceitas
 

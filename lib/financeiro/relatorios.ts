@@ -46,6 +46,19 @@ export function hrefGraficoDespesas(params: { get(k: string): string | null } | 
   return `/financeiro/fluxo-caixa/categorias?${q.toString()}#despesas`;
 }
 
+/**
+ * Contratos › Relatório de manutenções (o do operacional, decisão 2). Aberto pela página Relatórios, leva
+ * `de=relatorios`: a seta da tela volta para a página, e a troca de mês guarda a origem.
+ */
+export function hrefManutencoes(p: { mes?: number; ano?: number; deRelatorios?: boolean } = {}): string {
+  const q = new URLSearchParams();
+  if (p.mes) q.set("mes", String(p.mes));
+  if (p.ano) q.set("ano", String(p.ano));
+  if (p.deRelatorios) q.set("de", "relatorios");
+  const s = q.toString();
+  return `/contratos/relatorio${s ? `?${s}` : ""}`;
+}
+
 /** Como o clique abre o relatório: a tela no lugar, a impressão numa aba nova ou o PDF baixado */
 export type ModoRelatorio = "pagina" | "aba" | "baixar";
 
@@ -107,6 +120,14 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
         { id: "posicao-estoque", nome: "Posição de estoque", href: "/estoque", modo: "pagina",
           exige: { modulo: "estoque", permissao: ["estoque", "visualizar"] },
           descricao: "O saldo de cada produto, com o custo médio e o que está no mínimo, zerado ou negativo." },
+      ],
+    },
+    {
+      // Os do operacional (decisão 2): o CA não tem; vêm depois dos grupos dele
+      id: "servicos", nome: "Serviços", relatorios: [
+        { id: "manutencoes", nome: "Manutenções de contratos", href: hrefManutencoes({ deRelatorios: true }), modo: "pagina",
+          exige: { modulo: "contratos", permissao: ["contratos", "visualizar"] },
+          descricao: "Cada contrato com manutenção no mês: a OS, o técnico, o progresso e o que está pendente ou atrasado." },
       ],
     },
   ];

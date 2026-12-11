@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { catalogoRelatorios, relatoriosFavoritos, relatoriosVisiveis, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { catalogoRelatorios, hrefManutencoes, relatoriosFavoritos, relatoriosVisiveis, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import type { Permissoes } from "@/lib/permissoes";
 
 const RAIZ = path.resolve(__dirname, "../..");
@@ -16,9 +16,18 @@ const ids = (gs: { relatorios: { id: string }[] }[]) => gs.flatMap((g) => g.rela
 describe("O catálogo", () => {
   const cat = catalogoRelatorios(2026);
 
-  it("os grupos na ordem do Conta Azul, só os que o Frivo tem (sem DRE nem Visão de caixa)", () => {
-    expect(cat.map((g) => g.nome)).toEqual(["Fluxo de caixa", "Análise financeira", "Vendas", "Estoque"]);
+  it("os grupos na ordem do Conta Azul, só os que o Frivo tem (sem DRE nem Visão de caixa), e o Serviços do operacional no fim", () => {
+    expect(cat.map((g) => g.nome)).toEqual(["Fluxo de caixa", "Análise financeira", "Vendas", "Estoque", "Serviços"]);
     expect(JSON.stringify(cat)).not.toMatch(/DRE|Visão de caixa|inadimplentes/i);
+  });
+
+  it("Manutenções de contratos abre o relatório do Contratos, vindo da página (a seta volta para ela), com a permissão do Contratos", () => {
+    const r = cat.find((g) => g.id === "servicos")!.relatorios[0];
+    expect(r).toMatchObject({ id: "manutencoes", nome: "Manutenções de contratos", href: "/contratos/relatorio?de=relatorios", modo: "pagina" });
+    expect(r.exige).toEqual({ modulo: "contratos", permissao: ["contratos", "visualizar"] });
+    expect(hrefManutencoes({ mes: 3, ano: 2026, deRelatorios: true })).toBe("/contratos/relatorio?mes=3&ano=2026&de=relatorios");
+    expect(hrefManutencoes({ mes: 3, ano: 2026 })).toBe("/contratos/relatorio?mes=3&ano=2026");
+    expect(ler("app/(dashboard)/financeiro/relatorios/page.tsx")).toMatch(/mapaDeModulos\(u\.empresaId, \[[^\]]*"contratos"/);
   });
 
   it("cada relatório tem nome, uma linha de descrição e um destino que existe no Frivo", () => {
@@ -44,7 +53,7 @@ describe("O catálogo", () => {
 
 describe("Quem vê o quê", () => {
   it("o administrador vê todos", () => {
-    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(8);
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(9);
   });
 
   it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
@@ -54,12 +63,15 @@ describe("Quem vê o quê", () => {
     expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["fluxo-diario", "fluxo-mensal", "analise-categorias", "relacao-lancamentos"]);
     expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
     expect(so({ estoque: { visualizar: true } })).toEqual(["posicao-estoque"]);
+    expect(so({ contratos: { visualizar: true } })).toEqual(["manutencoes"]);
     expect(relatoriosVisiveis(2026, { permissoes: { financeiro: { contasReceber: true } }, role: "USUARIO" }, ligado).map((g) => g.id)).toEqual(["analise-financeira"]);
   });
 
   it("módulo desligado na empresa tira o relatório dele", () => {
     const semEstoque = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "estoque");
     expect(semEstoque.map((g) => g.id)).not.toContain("estoque");
+    const semContratos = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "contratos");
+    expect(semContratos.map((g) => g.id)).not.toContain("servicos");
   });
 
   it("os favoritos na ordem marcada, sem o que a pessoa não vê mais", () => {
