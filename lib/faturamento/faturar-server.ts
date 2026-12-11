@@ -154,6 +154,8 @@ const SELECT_ORC = {
   pedidoCliente: { select: { numero: true } },
   servicos: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, servicoId: true } },
   produtos: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, produtoId: true } },
+  // Parte 18c: as despesas entram na fatura como linhas "Despesa — ..."
+  despesas: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true } },
 } as const;
 
 /** Faturar o orçamento aprovado (com ou sem OS): os itens como o cliente aprovou. `parcial`: só a parte pedida */

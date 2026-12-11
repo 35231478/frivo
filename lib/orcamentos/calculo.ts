@@ -61,6 +61,8 @@ export interface EntradaCalculo {
   tipoDescontoProdutos?: TipoDesconto;
   /** Alíquota de ISS em % (ex.: 5 = 5%) */
   issAliquota?: unknown;
+  /** Parte 18c: as despesas (deslocamento, estadia...). Somam no total como vieram: sem desconto e sem ISS */
+  despesas?: ItemCalculo[];
 }
 
 export interface TotaisOrcamento {
@@ -77,6 +79,8 @@ export interface TotaisOrcamento {
   totalProdutos: number;
   /** Soma dos dois descontos (R$) */
   descontoTotal: number;
+  /** Parte 18c: soma das despesas */
+  totalDespesas: number;
   totalGeral: number;
 }
 
@@ -90,11 +94,13 @@ export function calcularOrcamento(e: EntradaCalculo): TotaisOrcamento {
   const valorIss = round2(servicosLiquidos * issAliquota / 100);
   const totalServicos = round2(servicosLiquidos + valorIss);
   const totalProdutos = round2(subtotalProdutos - descontoProdutos);
+  const totalDespesas = round2((e.despesas ?? []).reduce((s, it) => s + totalDoItem(it), 0));
   return {
     subtotalServicos, descontoServicos, servicosLiquidos, issAliquota, valorIss, totalServicos,
     subtotalProdutos, descontoProdutos, totalProdutos,
     descontoTotal: round2(descontoServicos + descontoProdutos),
-    totalGeral: round2(totalServicos + totalProdutos),
+    totalDespesas,
+    totalGeral: round2(totalServicos + totalProdutos + totalDespesas),
   };
 }
 
@@ -132,6 +138,9 @@ export interface VersaoCliente {
   subtotalProdutos: number;
   descontoProdutos: number;
   totalProdutos: number;
+  /** Parte 18c: as despesas como foram lançadas (sem imposto embutido) e a soma delas */
+  despesas: ItemCliente[];
+  totalDespesas: number;
   totalGeral: number;
   /** Havia ISS para embutir (o documento mostra a nota discreta "valores com impostos inclusos") */
   impostosInclusos: boolean;
@@ -147,8 +156,13 @@ export function versaoCliente(e: EntradaCalculo): VersaoCliente {
   const totaisServ = e.servicos.map(totalDoItem);
   const totaisProd = e.produtos.map(totalDoItem);
   const produtos = e.produtos.map((it, i) => ({ quantidade: num(it.quantidade), valorUnitario: unitarioDoTotal(totaisProd[i], it.quantidade), valorTotal: totaisProd[i] }));
+  const despesas = (e.despesas ?? []).map((it) => {
+    const total = totalDoItem(it);
+    return { quantidade: num(it.quantidade), valorUnitario: unitarioDoTotal(total, it.quantidade), valorTotal: total };
+  });
   const base = {
-    produtos, subtotalProdutos: t.subtotalProdutos, descontoProdutos: t.descontoProdutos, totalProdutos: t.totalProdutos, totalGeral: t.totalGeral,
+    produtos, subtotalProdutos: t.subtotalProdutos, descontoProdutos: t.descontoProdutos, totalProdutos: t.totalProdutos,
+    despesas, totalDespesas: t.totalDespesas, totalGeral: t.totalGeral,
   };
   if (t.valorIss <= 0 || t.subtotalServicos <= 0) {
     return {
