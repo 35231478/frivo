@@ -886,11 +886,11 @@ Legenda: **PR A** = corrigido aqui; **PR B** = Informar recebimento empilhado (j
 | Lista | Clique na linha abre o detalhe sem navegar | PR A (já abria sem navegar; agora com `?conta=` no histórico) |
 | Lista | Período lembrado entre os dias (o Frivo lembra só no mesmo dia) | fica (regra da casa; ver Decisões) |
 | Lista | Colunas e ordenação do Conta Azul | já igual (PR 6); conferir ao vivo |
-| Filtros | "Mais filtros" na ordem do Conta Azul | já igual (PR 6); conferir ao vivo |
+| Filtros | "Mais filtros": os 12 do Conta Azul, com os nomes e na ordem dele | feito (print do CA de 11/12; ver "Mais filtros e Ações em lote do receber" no fim) |
 | Nova receita | Campos e parcelamento | já igual (PR 5/6); conferir ao vivo |
 | Editar | Painel "Editar lançamento" (Saldo em aberto, Condição de pagamento, Previsão com Juros/Multa/Desconto/Tarifa, Salvar ▾) | PR B2 (feito; "Recebido" virou "Salvar e informar recebimento"; encargos previstos ficam, ver Decisões do PR B2) |
 | Informar recebimento | Painel "Informações do recebimento" com Juros, Multa, Desconto e Tarifa obrigatórios e "Total Recebido"; "Confirmar e emitir recibo" | PR B (feito) |
-| Ações em lote | Itens e ordem | já existe; conferir ao vivo |
+| Ações em lote | Itens e ordem (Renegociar em 2º; "Alterar vencimento e/ou previsão") | feito (print do CA de 11/12; o fim do menu do CA ficou fora do print) |
 | Relatórios | Relação de contas a receber (PDF do filtro) | já existe (PR 8); conferir ao vivo |
 | Importar | Importar por planilha | já existe (PR 9); conferir ao vivo |
 | Imprimir | Impressão da lista | já existe (PR 8); conferir ao vivo |
@@ -901,3 +901,80 @@ Legenda: **PR A** = corrigido aqui; **PR B** = Informar recebimento empilhado (j
 | Contas a pagar | Editar lançamento empilhado | PR E (feito: o mesmo formulário da página, por cima do detalhe; "Pago" virou "Salvar e informar pagamento") |
 | Contas a pagar | "Visualizar lançamento" da parcela | fica (o pagar não tem lançamento pai; a seção Parcelas lista as irmãs) |
 | Contas a pagar | "Vincular a um boleto DDA" | fica (o Frivo não tem DDA) |
+
+## Mais filtros e Ações em lote do receber (12/12)
+
+Comparado com os prints do Conta Azul de 11/12 (o menu "Mais filtros" e o menu "Ações em lote" do Contas a
+receber). Os prints do CA são só referência e não entram no repositório.
+
+**Mais filtros.** O CA tem 12, nesta ordem: Cliente, Categoria, Centro de custo, Data do lançamento, Forma de
+recebimento, Origem do lançamento, Previsão de recebimento, Recebimento, Recorrência, Situação, Valor da parcela e
+Data de cadastro. O Frivo agora tem os 12, com os mesmos nomes e na mesma ordem. Depois deles vêm os dois que só o
+Frivo tem: Aviso ao cliente e Mostrar cancelados.
+
+- **Novos:** Recebimento, Recorrência e Data de cadastro.
+- **Renomeados:** "Origem" virou "Origem do lançamento", "Status" virou "Situação" e "Valor (de / até)" virou
+  "Valor da parcela".
+- **Mudança de significado:** antes, "Data do lançamento" (`lancDe`/`lancAte`) filtrava pela data em que a conta
+  foi criada. Agora filtra pela competência e, quando a conta não tem competência, pelo vencimento, como o
+  lançamento do CA. A data em que a conta foi criada virou "Data de cadastro" (`cadDe`/`cadAte`). Um link antigo
+  com `lancDe` passa a filtrar pela competência.
+- **Contas a pagar:** ainda usa `lancDe` como data de criação. Precisa do mesmo ajuste quando for conferido (item 13
+  da passagem).
+
+**O que cada clique faz (Mais filtros)**
+
+| Filtro | O que o clique faz | Parâmetro na URL | Onde filtra |
+|---|---|---|---|
+| Cliente | busca e escolhe o cliente | `clienteId` | `clienteId` |
+| Categoria | escolhe a categoria (as inativas também) | `categoria` | a categoria da conta |
+| Centro de custo | escolhe o centro | `centro` | o rateio por centro |
+| Data do lançamento | de / até | `lancDe`, `lancAte` | `dataCompetencia`; sem ela, `dataVencimento` |
+| Forma de recebimento | escolhe a forma | `forma` | `formaPagamento` |
+| Origem do lançamento | escolhe a origem (Lançamento manual, Contrato, Medição, OS ou orçamento, Renegociação, Repetição, Obra) | `origem` | os documentos de origem da conta |
+| Previsão de recebimento | de / até | `prevDe`, `prevAte` | `previsaoRecebimento` |
+| Recebimento | de / até | `recDe`, `recAte` | `dataRecebimento` |
+| Recorrência | Todas / Sim / Não | `recorrencia=SIM` ou `NAO` | `recorrenciaId` preenchido ou vazio |
+| Situação | os chips (Previsto, A vencer… Cancelado) | `status` | a situação mostrada |
+| Valor da parcela | de / até | `valorMin`, `valorMax` | `valor` |
+| Data de cadastro | de / até | `cadDe`, `cadAte` | `criadoEm` (dia de Brasília) |
+| Aviso ao cliente | vencidas sem aviso | `aviso` | o aviso de pendência |
+| Mostrar cancelados | liga e desliga | `cancelados=1` | inclui as canceladas |
+
+Cada filtro também entra no texto do filtro da Relação de contas a receber (o PDF) e da impressão
+(`textoDoFiltroReceber`), com os mesmos nomes.
+
+**Ações em lote.** O print do CA mostra, nesta ordem: Download de cobrança, Renegociar, Definir como recebido,
+Definir como em aberto, Alterar vencimento e/ou previsão, Alterar valor e Alterar conta. O resto do menu ficou fora
+do print. O Frivo agora segue essa ordem e termina com Cancelar.
+
+| Item | O que o clique faz |
+|---|---|
+| Download de cobrança | baixa um PDF com a cobrança das contas marcadas em aberto (já existia) |
+| Renegociar (novo no menu) | abre a mesma renegociação do link "Renegociar" da faixa. Sem contas do mesmo cliente, ou com conta que não se renegocia, mostra o motivo na faixa |
+| Definir como recebido | baixa as contas marcadas, com o resumo de quem fica de fora (já existia) |
+| Definir como em aberto | estorna o recebimento das marcadas (já existia) |
+| Alterar vencimento e/ou previsão | abre a janela com Vencimento ou Previsão de recebimento; só o nome mudou ("ou" virou "e/ou", como no CA) |
+| Alterar valor | abre a janela do valor novo (já existia) |
+| Alterar conta | abre a escolha da conta financeira (já existia) |
+| Cancelar | cancela as marcadas, com motivo (já existia) |
+
+O link "Renegociar" da faixa continua onde estava.
+
+**Conferido no servidor local (demonstração, 12/12):**
+- Recebimento 09/12 a 09/12: a lista foi de 11 para 6 contas.
+- Data de cadastro em 2020: nenhuma conta.
+- Data do lançamento em dezembro: as 11 contas.
+- Recorrência Sim: nenhuma (a demonstração não tem receita recorrente; o teste com PostgreSQL cobre esse caso).
+  Recorrência Não: as 11.
+- Lote › Renegociar com duas contas do Hotel Ipê Real: abriu "Renegociar — Hotel Ipê Real".
+- Lote › Renegociar com clientes diferentes: avisou "Escolha contas do mesmo cliente."
+
+**Prints (1366 e 390, empresa de demonstração)**
+
+| Tela | Antes | Depois |
+|---|---|---|
+| Mais filtros aberto | `prints/antes-receber-filtros-*.png` | `prints/depois-receber-filtros-*.png` |
+| Ações em lote aberto (duas marcadas) | `prints/antes-receber-lote-*.png` | `prints/depois-receber-lote-*.png` |
+
+Para gerar: `node docs/financeiro/paridade-prints.mjs <antes|depois> receber-filtros,receber-lote`.

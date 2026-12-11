@@ -33,6 +33,7 @@ export const SECOES_RELATORIO = [
   { id: "naoAtendidos", label: "Equipamentos não atendidos", dica: "Equipamentos da OS que não foram marcados como feitos." },
   { id: "tempos", label: "Horários e duração", dica: "Início e duração de cada atividade." },
   { id: "observacoes", label: "Observações", dica: "Observações da OS e do relatório." },
+  { id: "totais", label: "Valores (serviços + produtos = total)", dica: "A linha de totais, como no Field: a soma das abas Serviços e Produtos da OS e o total. OS sem nenhuma linha de valor não mostra.", opcional: true },
   { id: "assinaturas", label: "Assinaturas", dica: "Assinaturas coletadas e campos para assinatura do responsável e do cliente." },
   { id: "executadoPor", label: "Executado por", dica: "No fim do relatório: assinatura, nome, função e registro de cada técnico que executou, com a data da conclusão. No relatório da atividade e no PDF, o fecho é o Responsável técnico: a assinatura só quando foi capturada." },
 ] as const;
@@ -74,6 +75,8 @@ export const CONFIG_RELATORIO_PADRAO: ConfigRelatorioOs = {
   naoAtendidos: { ativo: true, cliente: false },
   tempos: { ativo: true, cliente: false },
   observacoes: { ativo: true, cliente: true },
+  // OS igual ao Field (pergunta 13): a linha de totais sai também para o cliente; a empresa desliga se não quiser
+  totais: { ativo: true, cliente: true },
   assinaturas: { ativo: true, cliente: true },
   executadoPor: { ativo: true, cliente: true },
   // R4: relatório da atividade

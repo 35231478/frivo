@@ -153,7 +153,7 @@ const attrs = (h: string, a: string) => [...h.matchAll(new RegExp(`${a}="([^"]+)
 describe("configuração de impressão", () => {
   it("padrão: tudo ligado; cliente vê tudo menos 'não atendidos' e 'horários'", () => {
     // R1: "Executado por"; A25: "Previstos e vinculados" (conferência do escritório: só na versão interna por padrão)
-    expect(SECOES_RELATORIO.map((s) => s.id)).toEqual(["resultado", "previstoVinculado", "clienteLocal", "equipe", "equipamentos", "fotos", "adicionais", "checklistGeral", "naoAtendidos", "tempos", "observacoes", "assinaturas", "executadoPor"]);
+    expect(SECOES_RELATORIO.map((s) => s.id)).toEqual(["resultado", "previstoVinculado", "clienteLocal", "equipe", "equipamentos", "fotos", "adicionais", "checklistGeral", "naoAtendidos", "tempos", "observacoes", "totais", "assinaturas", "executadoPor"]);
     expect(SECOES_RELATORIO.every((s) => CONFIG_RELATORIO_PADRAO[s.id].ativo)).toBe(true);
     expect(SECOES_RELATORIO.filter((s) => !CONFIG_RELATORIO_PADRAO[s.id].cliente).map((s) => s.id)).toEqual(["previstoVinculado", "naoAtendidos", "tempos"]);
     expect(mesclarConfigRelatorio(null)).toEqual(CONFIG_RELATORIO_PADRAO);
@@ -223,6 +223,7 @@ describe("montagem do relatório por equipamento", () => {
     const d = montarRelatorioOs(await osCarregada(), { numero: "REL-1", observacao: "Sem pendências.", assinaturaUrl: null, assinadoPor: null, assinadoEm: null });
     expect(d.resultado).toEqual({
       texto: "2 de 3 equipamentos atendidos · 1 de 1 atividade concluída. Limpeza de filtros e verificação elétrica.",
+      relato: "Limpeza de filtros e verificação elétrica.", // parte 15: o relatório em EN/ES remonta os números e põe o relato depois
       atendidos: 2, totalEquipamentos: 3, atividades: 1, concluidas: 1,
     });
     expect([d.numeroOs, d.numeroRelatorio, d.tipos, d.situacao, d.solicitacao]).toEqual(["OS-2026-0042", "REL-1", ["Preventiva"], "Concluída", "Manutenção preventiva mensal"]);
@@ -498,8 +499,8 @@ describe("tela Configurações › Impressão da OS", () => {
     const h = await tela();
     expect(attrs(h, "data-secao")).toEqual(SECOES_RELATORIO.map((s) => s.id));
     expect(h).toMatch(/aria-checked="false" aria-label="Incluir Fotos da execução"/);
-    expect(h).toContain('data-conta="cliente">10<'); // R1: + "Executado por"
-    expect(h).toContain('data-conta="interna">12<'); // A25: + "Previstos e vinculados" (só interna)
+    expect(h).toContain('data-conta="cliente">11<'); // R1: + "Executado por"; parte 15: + "Valores" (linha de totais)
+    expect(h).toContain('data-conta="interna">13<'); // A25: + "Previstos e vinculados" (só interna)
     expect(h).not.toContain("data-somente-leitura");
     logar(so({ configuracoes: { visualizar: true } }));
     const r = await tela();

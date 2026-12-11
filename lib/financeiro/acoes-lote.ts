@@ -68,7 +68,8 @@ export const ROTULOS: { receber: Partial<Record<AcaoLote, RotuloLote>>; pagar: P
     cobranca: { rotulo: "Download de cobrança", feito: ["incluída no PDF", "incluídas no PDF"] },
     baixar: { rotulo: "Definir como recebido", feito: ["baixada", "baixadas"] },
     emAberto: { rotulo: "Definir como em aberto", feito: ["reaberta", "reabertas"] },
-    vencimento: { rotulo: "Alterar vencimento ou previsão", feito: ["alterada", "alteradas"] },
+    // "e/ou", como no menu do Conta Azul (print de 11/12)
+    vencimento: { rotulo: "Alterar vencimento e/ou previsão", feito: ["alterada", "alteradas"] },
     valor: { rotulo: "Alterar valor", feito: ["alterada", "alteradas"] },
     conta: { rotulo: "Alterar conta", feito: ["alterada", "alteradas"] },
     cancelar: { rotulo: "Cancelar", feito: ["cancelada", "canceladas"] },

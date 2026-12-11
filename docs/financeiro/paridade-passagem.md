@@ -10,15 +10,14 @@ Todos no master: #742 (detalhe do pagar), #743 (desconto e multa no pagamento; o
 `2027-05-28_pagamento_multa_desconto.sql` já está em produção), #744 (Editar empilhado no pagar), #745 (máscara de
 moeda no Editar do receber), #747 (a despesa abre o painel no Extrato e na Competência), #748 (varredura do Fluxo e
 do Extrato) e #749 (as seis Ações em lote do CA no Extrato). Na terceira sessão (12/12), #755 (a página
-Relatórios financeiros, item 15) também entrou.
+Relatórios financeiros, item 15) também entrou, e depois #756 (Importar ▾ por planilha, item 3) e #759 (os 12 Mais
+filtros e o Renegociar no lote do receber, item 12).
 
 Abertos na terceira sessão (12/12), um PR pequeno por assunto, todos sem SQL. Cada um mexe nesta passagem; ao
 juntar, ficam os dois lados.
-- #756: Importar ▾ por planilha no Extrato e na Competência (item 3).
-- #759: os 12 Mais filtros do CA e o Renegociar no lote do Contas a receber (item 12).
 - #760: o erro de hidratação do cartão da Competência (item 9).
 - #762: Extrato, Mais filtros Baixa, Valor em aberto e Valor pago/recebido (item 1, parte 1).
-
+- #763: a regra do celular nas telas de gestão (prints só em 1366).
 - #765: os 6 Mais filtros e as 3 colunas do Extrato que olham a conta da linha (itens 1, parte 2, e 2). Saiu do
   branch do #762: publicar depois dele.
 - #766: o pagar com "Data do lançamento" pela competência e o filtro "Data de cadastro" (item 13). Saiu do branch
@@ -64,12 +63,12 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
      (as colunas).
 2. ✅ **Colunas: as 14 do CA**, na ordem dele. Origem do lançamento, Recorrência ("Sim"/"Não") e Forma de pagamento
    entraram desmarcadas no menu "Colunas" (PR dos filtros do lançamento).
-3. **Importar ▾ não existe.** No CA ele fica ao lado de Imprimir.
-   - Fazer: o item "Importar extrato (.OFX)" leva à importação da conta
-     (`/financeiro/contas-financeiras/{id}?aba=pendentes&importar=1`). Com uma conta filtrada vai direto; com
-     várias, pede a conta.
-   - Onde: o cabeçalho de `components/financeiro/extrato-view.tsx`, ao lado de Exportar e Imprimir. A importação
-     é a de `app/(dashboard)/financeiro/contas-financeiras/[id]/page.tsx`.
+3. ✅ **Importar ▾** (PR do Importar). O print do CA (11/12) mostrou "Com ajuda da IA" e "Por planilha
+   manualmente", e não OFX. Feito o "Por planilha manualmente" no Extrato (depois do Imprimir) e na Competência
+   (entre Relatórios e Exportar): leva à importação de receitas (`hrefImportarReceitas` em
+   `lib/importacao/receitas.ts`), que volta para a tela de origem (`?de=`).
+   - **Para o Edione decidir:** a importação de despesas por planilha (o Frivo só importa receitas) e o "Com ajuda
+     da IA". Detalhe em `varredura-fluxo-extrato.md`, Diferenças.
 4. ✅ **Relatórios ▾ › "Relatórios financeiros"**: feito no PR da página Relatórios (`docs/financeiro/relatorios.md`),
    no Extrato, na Competência, no Contas a receber e no Contas a pagar.
 5. **A linha agendada continua "Em aberto"** (no Contas a pagar ela mostra "Agendado").
@@ -106,9 +105,14 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
 ### Contas a receber
 
 12. **Ainda por conferir no CA** (marcadas "conferir ao vivo" na varredura, `detalhe-do-lancamento.md`, tabela de
-    diferenças): as colunas e a ordenação da lista, a ordem dos "Mais filtros", os campos e o parcelamento da
-    Nova receita, os itens e a ordem das Ações em lote, a Relação de contas a receber (PDF), o Importar por
-    planilha e o Imprimir.
+    diferenças): as colunas e a ordenação da lista, os campos e o parcelamento da Nova receita, a Relação de
+    contas a receber (PDF), o Importar por planilha e o Imprimir.
+    - ✅ **Mais filtros** (os 12 do CA, nomes e ordem) e **Ações em lote** (Renegociar em 2º, "Alterar vencimento
+      e/ou previsão"), pelos prints do CA de 11/12. Detalhes e a tabela dos cliques em `detalhe-do-lancamento.md`,
+      seção "Mais filtros e Ações em lote do receber". O fim do menu de lote do CA ficou fora do print: conferir o
+      que vem depois de "Alterar conta".
+    - "Data do lançamento" (`lancDe`) agora é a competência (ou o vencimento); a data de criação virou "Data de
+      cadastro" (`cadDe`).
     - Fazer: comparar com prints do CA e igualar o que divergir.
     - Onde: `components/financeiro/contas-receber-view.tsx` (lista, filtros, Relatórios, Importar),
       `lib/financeiro/acoes-lote.ts` (`ACOES_DA_LISTA`, a ordem do lote) e `components/financeiro/acoes-lote.tsx`.
@@ -117,6 +121,9 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
 
 13. **As mesmas conferências do receber** (lista, Mais filtros, Nova despesa, Ações em lote, Relação de contas a
     pagar, Importar, Imprimir). O lote do pagar já segue a ordem do print de 10/12 (P7).
+    - Mais filtros do pagar: no receber, "Data do lançamento" passou a ser a competência e "Data de cadastro" a
+      data de criação. O pagar ainda usa `lancDe` como data de criação: alinhar quando o print do CA chegar
+      (`lib/listas/filtros.ts`, o `where` do pagar).
     - Onde: `components/financeiro/contas-pagar-view.tsx`, `lib/financeiro/acoes-lote.ts` e
       `components/financeiro/acoes-lote.tsx`.
 

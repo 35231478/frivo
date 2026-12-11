@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDownCircle, ArrowUpCircle, BarChart3, ChevronDown, Copy, Download, Eye, FileText, Link2, Paperclip, Pencil, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Unlink, Wallet, X } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, BarChart3, ChevronDown, Copy, Download, Eye, FileSpreadsheet, FileText, FileUp, Link2, Paperclip, Pencil, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Unlink, Wallet, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
@@ -27,6 +27,7 @@ import { ResumoLancamento } from "@/components/financeiro/resumo-lancamento";
 import { MenuNovoLancamento } from "@/components/financeiro/menu-novo-lancamento";
 import { ExtratoLote } from "@/components/financeiro/extrato-lote";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
+import { hrefImportarReceitas } from "@/lib/importacao/receitas";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { Modal } from "@/components/ui/modal";
@@ -290,6 +291,15 @@ function ExtratoTela(p: ExtratoViewProps) {
           </MenuAcoes>
           <button type="button" onClick={exportar} className={botao} data-exportar-extrato><Download className="w-4 h-4" /> Exportar</button>
           <button type="button" onClick={imprimir} className={botao} data-imprimir-extrato><Printer className="w-4 h-4" /> Imprimir</button>
+          {/* Importar ▾ depois do Imprimir, como no Conta Azul. De lá, só "Por planilha manualmente": a importação de
+              receitas do Contas a receber (o mesmo assistente, voltando para cá); o "Com ajuda da IA" ainda não existe.
+              Lançar receita é a permissão do Nova receita */}
+          {p.podeReceber && (
+            <MenuAcoes rotulo="Importar" largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
+              gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-4 h-4" /></>}>
+              {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("extrato")}>Por planilha manualmente</ItemMenu>}
+            </MenuAcoes>
+          )}
         </div>
       </div>
 
