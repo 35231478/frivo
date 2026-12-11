@@ -72,18 +72,19 @@ Os três saem da master e não mexem nos mesmos arquivos.
     cliente e o detalhe da conta) e o Exportar.
   - É a primeira do Relatórios ▾ do receber, como no CA.
   - O banco dos prints ganhou 6 vencidas fictícias (CR-INAD-*) para o print.
-- #794: **Manutenções de contratos** no grupo novo **Serviços** (depois dos grupos do CA), item 7. Aberta pela
+- #794 (no master): **Manutenções de contratos** no grupo novo **Serviços** (depois dos grupos do CA), item 7. Aberta pela
   página, leva `?voltar=relatorios` e a seta volta para Relatórios.
 - #795: **Cumprimento de prazos** no grupo Serviços, item 7.
   - A tela fica em /ordens, então o catálogo ganhou o `entrar` (a porta do middleware): só aparece para quem também
     entra nas OS.
   - O `voltar` é navegação em toda lista: não vai para os filtros lembrados, e o "Limpar filtros" o mantém.
-  - #794 e #795 criam o mesmo grupo; quem entrar depois junta os dois.
+  - #794 e #795 criam o mesmo grupo; no merge do #795 ficaram os dois (Manutenções primeiro), e o grupo só some
+    sem os módulos Contratos e Relatórios.
 - #798 (no master): a **Visão de caixa** (`/financeiro/relatorios/visao-de-caixa`), item 7. É a tela da DRE com `base="caixa"`.
   Entram as linhas realizadas do extrato, no mês do dinheiro, sem transferência e sem saldo inicial. O grupo fica
   depois do Fluxo de caixa. O teste no PostgreSQL confere que o total e o resultado de cada mês batem com o Fluxo
   mensal realizado.
-- #799: a **varredura de cliques do resto do financeiro**, item 4 do pedido: **nenhum botão morto** em 194
+- #799 (no master): a **varredura de cliques do resto do financeiro**, item 4 do pedido: **nenhum botão morto** em 194
   controles e 169 itens de menu de nove telas, em `docs/financeiro/varredura-financeiro.md`. Cada "nada" do script
   foi conferido à mão: ou o efeito é na própria tela, ou o item está desabilitado com o motivo, ou é o Imprimir do
   navegador. Conferir ao vivo no CA: os itens que o Frivo deixa cinza (Emitir recibo antes do recebimento, Excluir
@@ -92,11 +93,10 @@ Os três saem da master e não mexem nos mesmos arquivos.
 **Para quem continuar:**
 - **Regra do Edione (11/12):** um relatório novo só começa depois que o anterior estiver na master (os relatórios
   brigam no mesmo catálogo). Quando um PR do catálogo entra, junte a master no próximo da fila, um por vez, na ordem
-  em que ele publica (o #798 entrou; faltam o #794 e depois o #795).
+  em que ele publica (o #798 e o #794 entraram; falta o #795).
 - Os PRs do item 7 mexem no mesmo catálogo (`relatorios.ts`), no mesmo teste (`relatorios-pagina`, a contagem do
   administrador, mais 1 por relatório que entra) e na mesma tabela da doc. Ao juntar a master, fique com os dois
-  lados. Com o #798 no master, a master já foi juntada no #794 (contagem do administrador: 12); o #795 junta
-  depois que o #794 entrar.
+  lados. Com o #794 no master, a master já foi juntada no #795 (contagem do administrador: 13).
 - Com os cinco relatórios do item 7 e a varredura, a sexta rodada fecha o pedido. O que sobra contra o CA está em
   "O que falta contra o Conta Azul", abaixo.
 
@@ -189,7 +189,8 @@ Os três saem da master e não mexem nos mesmos arquivos.
      teste (`lista-pagar-pg`, `relatorios-pagar-pg`). Não precisaram de PR.
 7. Os relatórios da decisão 2, um PR cada: DRE, Visão de caixa, Análise de inadimplentes, Manutenções e
    Cumprimento de prazos (catálogo em `lib/financeiro/relatorios.ts`, lista em `relatorios.md`). **Sexta rodada:**
-   #791 (DRE), #793 (Inadimplentes) e #798 (Visão de caixa) no master; #794 e #795 na fila, um por vez.
+   #791 (DRE), #793 (Inadimplentes), #798 (Visão de caixa) e #794 (Manutenções) no master; falta o #795
+   (Cumprimento de prazos).
 
 ## O que falta contra o Conta Azul
 
