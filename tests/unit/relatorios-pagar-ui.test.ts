@@ -84,7 +84,9 @@ describe("topo: Relatórios ▾, Importar ▾, Exportar e Imprimir", () => {
     await tela();
     await clicar($("[data-relatorios]"));
     const itens = $$("[data-menu-acoes] [data-item]");
-    expect(itens.map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([["relacao", "Relação de contas a pagar"]]);
+    // Depois da relação, a página dos relatórios (docs/financeiro/relatorios.md)
+    expect(itens.map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([["relacao", "Relação de contas a pagar"], ["relatorios-financeiros", "Relatórios financeiros"]]);
+    expect(itens[1].getAttribute("href")).toBe("/financeiro/relatorios");
     const link = itens[0] as HTMLAnchorElement;
     expect(link.tagName).toBe("A");
     const url = new URL(link.getAttribute("href")!, "http://x");
@@ -149,7 +151,7 @@ describe("celular", () => {
     await tela();
     await clicar($("[data-menu-topo-celular] [data-acao=menu]"));
     expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
-      ["relacao", "Relação de contas a pagar"], ["lancar-nf", "Importar nota de compra (XML)"], ["exportar", "Exportar"], ["imprimir", "Imprimir"],
+      ["relacao", "Relação de contas a pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["lancar-nf", "Importar nota de compra (XML)"], ["exportar", "Exportar"], ["imprimir", "Imprimir"],
     ]);
     expect($("[data-menu-acoes] [data-item=relacao]")!.getAttribute("href")).toBe("/api/contas-pagar/relatorios/relacao?periodo=todos&origem=NF");
     await clicar($("[data-menu-acoes] [data-item=imprimir]"));

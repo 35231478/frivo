@@ -19,8 +19,9 @@ import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, ChevronDown, Download, FileText, Layers, Plus, Printer, Repeat, ShoppingCart, Upload, X } from "lucide-react";
+import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileText, Layers, Plus, Printer, Repeat, ShoppingCart, Upload, X } from "lucide-react";
 import { TITULO_RELACAO_PAGAR, textoDoFiltroPagar } from "@/lib/financeiro/relacao-pagar";
+import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
@@ -321,8 +322,12 @@ function ContasPagarCorpo({
             <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
-                // O link baixa o PDF (a página fica); o clique fecha o menu
-                <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO_PAGAR}</ItemMenu></div>
+                // O link baixa o PDF (a página fica); o clique fecha o menu. Depois, a página dos relatórios (o mesmo
+                // menu do Contas a receber no Conta Azul)
+                <>
+                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO_PAGAR}</ItemMenu></div>
+                  <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
+                </>
               )}
             </MenuAcoes>
             {/* Importar: a nota de compra (o "Lançar a partir de NF" de antes), com a permissão de Estoque */}
@@ -341,6 +346,7 @@ function ContasPagarCorpo({
               {(f) => (
                 <>
                   <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO_PAGAR}</ItemMenu></div>
+                  <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                   {podeImportarNf && <ItemMenu id="lancar-nf" icone={Upload} href={URL_IMPORTAR_NF}>Importar nota de compra (XML)</ItemMenu>}
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
                   <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>

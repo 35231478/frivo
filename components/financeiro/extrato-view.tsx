@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDownCircle, ArrowUpCircle, BarChart3, ChevronDown, Copy, Download, Eye, Link2, Paperclip, Pencil, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Unlink, Wallet, X } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, BarChart3, ChevronDown, Copy, Download, Eye, FileText, Link2, Paperclip, Pencil, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Unlink, Wallet, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
@@ -23,6 +23,7 @@ import { ResumoLancamento } from "@/components/financeiro/resumo-lancamento";
 import { MenuNovoLancamento } from "@/components/financeiro/menu-novo-lancamento";
 import { ExtratoLote } from "@/components/financeiro/extrato-lote";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
+import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { Modal } from "@/components/ui/modal";
 import { ExcluirLancamento, type ItemExclusao } from "@/components/financeiro/excluir-lancamento";
@@ -255,7 +256,13 @@ function ExtratoTela(p: ExtratoViewProps) {
           <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
           <MenuAcoes rotulo="Relatórios" largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
             gatilho={<><BarChart3 className="w-4 h-4" /> Relatórios <ChevronDown className="w-4 h-4" /></>}>
-            {() => <ItemMenu id="fluxo-mensal" icone={BarChart3} href={hrefFluxoMensal(Number(p.hoje.slice(0, 4)))}>Fluxo de caixa mensal</ItemMenu>}
+            {/* Os dois do Conta Azul, na ordem dele (conferido em 11/12) */}
+            {() => (
+              <>
+                <ItemMenu id="fluxo-mensal" icone={BarChart3} href={hrefFluxoMensal(Number(p.hoje.slice(0, 4)))}>Fluxo de caixa mensal</ItemMenu>
+                <ItemMenu id="relatorios-financeiros" icone={FileText} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
+              </>
+            )}
           </MenuAcoes>
           <button type="button" onClick={exportar} className={botao} data-exportar-extrato><Download className="w-4 h-4" /> Exportar</button>
           <button type="button" onClick={imprimir} className={botao} data-imprimir-extrato><Printer className="w-4 h-4" /> Imprimir</button>

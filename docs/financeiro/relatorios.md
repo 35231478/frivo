@@ -1,0 +1,116 @@
+# Relatórios (`/financeiro/relatorios`), como a página do Conta Azul
+
+Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relatórios financeiros" nos Relatórios ▾).
+
+## Como o Conta Azul faz (prints de 11/12, só de referência, fora do repositório)
+
+- Uma página única, "Relatórios", aberta pelo menu lateral e por Relatórios ▾ › Relatórios financeiros (Extrato,
+  Contas a receber).
+- No topo, "Novo relatório personalizado" e "Agendador de relatórios". Abas: Favoritos, Padrão, Personalizados e
+  Antigos.
+- Na aba Padrão, grupos que abrem e fecham (todos fechados ao abrir): DRE, Fluxo de caixa, Visão de caixa, Análise
+  financeira, Vendas, Compras e Estoque. Cada relatório tem o nome, uma linha do que mostra e a estrela de favorito.
+  Cada grupo termina com "Sentiu falta de algum relatório? Comece a personalizar seu relatório de <grupo>".
+- O Relatórios ▾ do Contas a receber tem, nesta ordem: Análise de inadimplentes, Relação de contas a receber/pagar e
+  Relatórios financeiros. O do Extrato tem Fluxo de caixa mensal e Relatórios financeiros.
+
+## Como ficou no Frivo
+
+- **A página:** `app/(dashboard)/financeiro/relatorios/page.tsx`, com a tela em
+  `components/financeiro/relatorios-view.tsx` e o catálogo em `lib/financeiro/relatorios.ts`.
+- **Abas:** Favoritos e Padrão, nesta ordem, e a página abre em Padrão, como no CA.
+- **Grupos:** os do CA, na ordem dele, só com o que o Frivo tem: Fluxo de caixa, Análise financeira, Vendas e
+  Estoque. Abrem fechados; o número ao lado do nome é quantos relatórios há no grupo.
+- **Quem vê o quê:** cada relatório só aparece para quem pode abrir a tela dele (a mesma permissão da tela) e com o
+  módulo dele ligado na empresa. Grupo sem relatório some. Quem não vê nenhum vai para "sem permissão".
+- **A estrela:** guarda o favorito para a pessoa (no navegador e no servidor, pela rota das preferências, chave
+  `filtros:relatorios`). Nenhuma tabela nova, nenhum SQL.
+- **Menu lateral:** "Relatórios" depois de Histórico, para quem entra no financeiro.
+- **Relatórios ▾ › Relatórios financeiros:** no Extrato, na Competência, no Contas a receber e no Contas a pagar
+  (também no menu "Mais opções" do celular, nas duas listas).
+
+### Os relatórios
+
+| Grupo | Relatório | O que mostra | Destino | Permissão |
+|---|---|---|---|---|
+| Fluxo de caixa | Fluxo de caixa diário | Recebimentos, pagamentos, transferências e o saldo de cada dia do mês | `/financeiro/fluxo-caixa` | Financeiro › Fluxo de caixa |
+| Fluxo de caixa | Fluxo de caixa mensal | Recebimentos e pagamentos por categoria, mês a mês, previsto e realizado | `/financeiro/fluxo-caixa?visao=mensal&ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
+| Análise financeira | Análise por categorias | Quanto entrou e saiu em cada categoria no período | `/financeiro/fluxo-caixa/categorias` | Financeiro › Fluxo de caixa |
+| Análise financeira | Relação de contas a receber | PDF das contas a receber do mês, por vencimento | `/api/contas-receber/relatorios/relacao` (baixa) | Financeiro › Contas a receber |
+| Análise financeira | Relação de contas a pagar | PDF das contas a pagar do mês, por vencimento | `/api/contas-pagar/relatorios/relacao` (baixa) | Financeiro › Visualizar |
+| Análise financeira | Relação de lançamentos no caixa | Os lançamentos do mês em todas as contas, com o saldo | `/financeiro/extrato/imprimir` (aba nova) | Financeiro › Fluxo de caixa |
+| Vendas | Faturamento de contratos | Cada contrato com faturamento no mês: medição, nota, boleto e falhas | `/financeiro/faturamento-contratos` | Financeiro › Medições |
+| Estoque | Posição de estoque | O saldo de cada produto, com o custo médio e o mínimo | `/estoque` | Estoque › Visualizar (módulo Estoque ligado) |
+
+O CA junta receber e pagar num relatório só ("Relação de contas a receber/pagar"). O Frivo tem um PDF para cada
+lista, e por isso são dois itens.
+
+## O que cada clique faz
+
+| Clique | O que acontece | Conferido |
+|---|---|---|
+| Menu lateral › Relatórios | Abre `/financeiro/relatorios` na aba Padrão, com os grupos fechados | ✅ |
+| Aba Favoritos | Mostra os relatórios com estrela, na ordem em que foram marcados; sem nenhum, explica como marcar | ✅ |
+| Aba Padrão | Mostra os grupos | ✅ |
+| Nome do grupo (ou a seta) | Abre e fecha o grupo | ✅ |
+| Fluxo de caixa diário | Abre o Fluxo de caixa diário do mês de hoje | ✅ |
+| Fluxo de caixa mensal | Abre o Fluxo de caixa mensal do ano de hoje | ✅ |
+| Análise por categorias | Abre a análise do mês de hoje | ✅ |
+| Relação de contas a receber | Baixa `relacao-contas-a-receber.pdf` (as do mês de hoje); a página fica | ✅ |
+| Relação de contas a pagar | Baixa `relacao-contas-a-pagar.pdf` (as do mês de hoje); a página fica | ✅ |
+| Relação de lançamentos no caixa | Abre a impressão do extrato do mês numa aba nova, com a janela de imprimir | ✅ |
+| Faturamento de contratos | Abre o faturamento do mês de hoje | ✅ |
+| Posição de estoque | Abre Estoque (saldos) | ✅ |
+| Estrela ☆ | Marca o favorito; aparece na aba Favoritos e continua marcado depois de recarregar a página | ✅ |
+| Estrela ★ (em Padrão ou em Favoritos) | Tira dos favoritos | ✅ |
+| Extrato › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
+| Competência › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
+| Contas a receber › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
+| Contas a pagar › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
+
+Conferido com um script do Playwright contra o servidor local (a demonstração): cada link da página foi clicado, os
+dois PDFs baixaram (começam com `%PDF`), a aba nova abriu a impressão e a estrela continuou marcada depois de
+recarregar. Os quatro Relatórios ▾ levaram à página.
+
+## O que o Conta Azul tem e o Frivo não (para o Edione decidir)
+
+Nada disto aparece na página. Para cada um, o que seria preciso:
+
+| No Conta Azul | Por que não está | O que seria preciso |
+|---|---|---|
+| Novo relatório personalizado, aba Personalizados e o "Sentiu falta de algum relatório?" de cada grupo | O Frivo não monta relatório pelo usuário | Um construtor de relatórios (colunas, filtros, agrupamento) |
+| Agendador de relatórios | Não há envio programado de relatório | Uma rotina que gera o PDF e manda por e-mail |
+| Aba Antigos | Não há relatórios antigos no Frivo | Nada (não se aplica) |
+| DRE (com análise vertical e horizontal, Gerencial, por centros de custo) | Não existe | Um plano de contas com a estrutura da DRE (receita bruta, deduções, custos, despesas) por competência |
+| Visão de caixa (análise de resultados por mês, com análise vertical e horizontal, por centro de custo) | Não existe como relatório (o Fluxo mensal tem as categorias por mês, sem a análise vertical e horizontal) | A mesma estrutura da DRE, pelo realizado |
+| Fluxo de caixa: os gráficos e os "(beta)" | O Frivo tem o diário e o mensal, cada um com o seu gráfico | Nada a mais |
+| Análise de inadimplentes (também a primeira do Relatórios ▾ do receber) | Não existe; o mais perto é o card "Vencidos" do Contas a receber | Um relatório das vencidas por cliente, com dias de atraso |
+| Análise de pagamentos, de recebimentos, por centros de custo; Gráficos de despesas, receitas e saldo por centro de custo | Não existem | Relatórios novos sobre as mesmas contas |
+| Posição de contas por cliente/fornecedor, Relação de lançamentos por categorias e centros de custo, Relação detalhada de recebimentos e pagamentos, Situação financeira por vendedores | Não existem (não há vendedor no Frivo) | Relatórios novos |
+| Vendas: CMV, lucro bruto e margem, maiores clientes, impostos, relação de vendas, produtos vendidos, serviços prestados, por vendedor, Situação dos orçamentos | O Frivo não tem venda; tem contrato, OS, orçamento e medição | Decidir quais destes fazem sentido com OS e orçamentos |
+| Compras (por categoria e produto, por mês, relação, produtos comprados) | O Frivo tem Pedidos de compra, sem relatório | Relatórios sobre os pedidos e as notas de compra |
+| Estoque: giro, curva ABC, histórico de movimentações | O Frivo tem a posição e o extrato de cada produto, sem visão de todos | Relatórios novos sobre o razão do estoque |
+
+**O que o Frivo tem e o CA não** (não entrou, porque a página segue os grupos do CA): Contratos › Relatório de
+manutenções (`/contratos/relatorio`) e OS › Cumprimento de prazos (`/ordens/cumprimento`, módulo Relatórios). Se o
+Edione quiser, entram num grupo "Serviços", com a permissão de cada tela.
+
+## Diferenças aceitas
+
+- Os relatórios do Frivo abrem a tela (ou o PDF) já no mês de hoje; os filtros ficam na própria tela. O CA abre uma
+  página de filtro antes de gerar.
+- O Relatórios ▾ do Contas a pagar ganhou o "Relatórios financeiros" pelo mesmo desenho do receber (o print do CA é
+  do receber). A Competência também (passagem, item 10): falta o print do Relatórios ▾ dela no CA para conferir.
+
+## Prints (1366 e 390, demonstração)
+
+| Tela | Antes | Depois |
+|---|---|---|
+| Extrato › Relatórios ▾ | `antes-extrato-relatorios-1366.png`, `-390.png` (só o Fluxo mensal) | `depois-extrato-relatorios-1366.png`, `-390.png` (os dois do CA) |
+| Contas a receber › Relatórios ▾ (no celular, "Mais opções") | `antes-receber-relatorios-1366.png`, `-390.png` | `depois-receber-relatorios-1366.png`, `-390.png` |
+| A página, grupos fechados | (não existia) | `depois-relatorios-1366.png`, `-390.png` |
+| Fluxo de caixa e Análise financeira abertos, uma estrela | (não existia) | `depois-relatorios-abertos-1366.png`, `-390.png` |
+| Aba Favoritos | (não existia) | `depois-relatorios-favoritos-1366.png`, `-390.png` |
+
+Gerados com `node docs/financeiro/paridade-prints.mjs antes extrato-relatorios,receber-relatorios` (no master) e
+`node docs/financeiro/paridade-prints.mjs depois extrato-relatorios,receber-relatorios,relatorios,relatorios-abertos,relatorios-favoritos`.
