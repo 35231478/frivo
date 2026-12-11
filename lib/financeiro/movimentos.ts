@@ -27,6 +27,11 @@ export type DiasPeriodo = { de: string | null; ate: string | null } | null;
 export const noPeriodo = (dia: string, dias: DiasPeriodo) => !dias || ((!dias.de || dia >= dias.de) && (!dias.ate || dia <= dias.ate));
 
 export const hrefContaPagar = (id: string) => `/financeiro/contas-pagar/${id}`;
+/**
+ * PR C: a lista com o painel "Detalhes da despesa" aberto (o `hrefContaPagar` continua valendo: a página da conta
+ * leva para cá)
+ */
+export const hrefDetalhePagar = (id: string) => `/financeiro/contas-pagar?conta=${id}`;
 
 /** Categoria (o id; nas contas a receber antigas, o nome em texto) e centro de custo da conta de onde o movimento veio */
 export interface Classificacao {

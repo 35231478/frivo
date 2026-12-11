@@ -63,6 +63,10 @@ export interface NovoRecebimento {
   jurosMulta?: number;
   /** Boleto pago com desconto: o que o banco recebeu a menos (a conta quita assim mesmo) */
   desconto?: number;
+  /** PR B do detalhe: a parte de `jurosMulta` que é multa (os juros são o resto) */
+  multa?: number;
+  /** PR B do detalhe: a tarifa que o banco descontou (entra a menos no caixa; a conta quita assim mesmo) */
+  tarifa?: number;
 }
 
 /**
@@ -94,6 +98,7 @@ export async function registrarRecebimento(tx: Prisma.TransactionClient, p: Novo
   const recebimento = await tx.contaReceberRecebimento.create({
     data: {
       empresaId: p.empresaId, contaReceberId: conta.id, valor, data: p.data, jurosMulta: p.jurosMulta ?? 0, desconto: p.desconto ?? 0,
+      multa: Math.min(p.multa ?? 0, p.jurosMulta ?? 0), tarifa: p.tarifa ?? 0,
       formaPagamento: p.formaPagamento ?? null, contaBancariaId: p.contaBancariaId ?? conta.contaBancariaId ?? null,
       origem: p.origem, observacao: p.observacao ?? null, usuarioId: p.usuarioId ?? null,
     },
@@ -118,6 +123,7 @@ export async function registrarRecebimento(tx: Prisma.TransactionClient, p: Novo
         `${formatarMoeda(valor)} em ${formatarData(p.data)}`,
         (p.jurosMulta ?? 0) > 0 ? `mais ${formatarMoeda(p.jurosMulta!)} de juros e multa` : null,
         (p.desconto ?? 0) > 0 ? `com ${formatarMoeda(p.desconto!)} de desconto` : null,
+        (p.tarifa ?? 0) > 0 ? `menos ${formatarMoeda(p.tarifa!)} de tarifa` : null,
         quitou ? (Number(conta.valorRecebido) > 0 ? "quitou a conta" : null) : `em aberto ${formatarMoeda(saldoDepois)}`,
         p.formaPagamento ? LABELS_FORMA_PAGAMENTO[p.formaPagamento] : null,
         recebimento.contaBancaria?.nome ?? conta.contaBancaria?.nome ?? conta.banco,
@@ -217,8 +223,8 @@ type Faixa = { gte: Date; lte?: Date; lt?: Date };
 export async function recebidoNoPeriodo(empresaId: string, faixa: Faixa, db: Db = prisma) {
   const [rec, antigas] = await Promise.all([
     // Estornado não entrou (baixa errada desfeita)
-    // O dinheiro que entrou: o valor que abateu a conta, mais juros e multa, menos desconto (boleto)
-    db.contaReceberRecebimento.aggregate({ where: { empresaId, data: faixa, estornadoEm: null }, _sum: { valor: true, jurosMulta: true, desconto: true }, _count: true }),
+    // O dinheiro que entrou: o valor que abateu a conta, mais juros e multa, menos desconto e tarifa
+    db.contaReceberRecebimento.aggregate({ where: { empresaId, data: faixa, estornadoEm: null }, _sum: { valor: true, jurosMulta: true, desconto: true, tarifa: true }, _count: true }),
     db.contaReceber.aggregate({ where: { empresaId, status: "RECEBIDO", valorRecebido: 0, dataRecebimento: faixa }, _sum: { valor: true }, _count: true }),
   ]);
   return {

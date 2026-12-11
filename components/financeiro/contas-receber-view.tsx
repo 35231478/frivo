@@ -15,7 +15,7 @@ import { BotaoNovaReceita } from "@/components/financeiro/lancamento/botao-nova-
 import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
 import { Dica } from "@/components/ui/dica";
-import { linhasDaDicaDoResumo, PARAM_DETALHE } from "@/lib/financeiro/detalhe-lancamento";
+import { linhasDaDicaDoResumo, PARAM_DETALHE, PARAM_PAINEL } from "@/lib/financeiro/detalhe-lancamento";
 import { hrefContaReceber, origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { SincronizarBoletos, sincronizarBoletos } from "@/components/financeiro/sincronizar-boletos";
 import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
@@ -149,8 +149,8 @@ const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
   { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta receber. A renegociação não soma de novo: entra a conta original." },
 ];
 
-/** O painel do detalhe (?conta=) não é filtro */
-const NAVEGACAO_RECEBER = [PARAM_DETALHE] as const;
+/** O painel aberto (?conta= e o nível de cima, &painel=) não é filtro */
+const NAVEGACAO_RECEBER = [PARAM_DETALHE, PARAM_PAINEL] as const;
 
 /** A Relação de contas a receber (PDF): o filtro da tela vai na query */
 export const URL_RELACAO = "/api/contas-receber/relatorios/relacao";
@@ -173,9 +173,10 @@ function ContasReceberCorpo({
   const router = useRouter();
   // O detalhe do lançamento (painel por cima da lista): abrir põe ?conta= na URL (pushState, sem ir ao servidor) e
   // fechar volta uma entrada do histórico; a lista por baixo (filtros, página, rolagem, seleção) não muda
-  const { id: detalheId, abrir: abrirDetalhe, fechar: fecharDetalhe } = useDetalheNaUrl({ inicial: filtros.conta || null, param: PARAM_DETALHE });
+  const { id: detalheId, abrir: abrirDetalhe, fechar: fecharDetalhe, painel, abrirPainel, abrirComPainel, fecharPainel } = useDetalheNaUrl({ inicial: filtros.conta || null, param: PARAM_DETALHE });
   const acoes = (c: ContaView) => (
-    <ContaReceberAcoes conta={{ ...c, interAtivo, remetente, contaPadraoId }} categorias={categorias} onDetalhes={() => abrirDetalhe(c.id)} onAbrirConta={abrirDetalhe} />
+    <ContaReceberAcoes conta={{ ...c, interAtivo, remetente, contaPadraoId }} categorias={categorias} onDetalhes={() => abrirDetalhe(c.id)} onAbrirConta={abrirDetalhe}
+      onPainel={(p) => abrirComPainel(c.id, p)} />
   );
   // Seleção de linhas (caixa em toda conta): pinta a linha, soma no painel do rodapé e vale para a faixa de cima da
   // tabela — "Renegociar" (quem tem Financeiro › Perdas) e "Ações em lote" (quem pode cobrar)
@@ -553,7 +554,8 @@ function ContasReceberCorpo({
           )}
         </div>
       </div>
-      <DetalheContaReceber id={detalheId} onFechar={fecharDetalhe} onAbrirConta={abrirDetalhe} categorias={categorias} fundo="[data-lista-receber]"
+      <DetalheContaReceber id={detalheId} onFechar={fecharDetalhe} onAbrirConta={abrirDetalhe}
+        painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} categorias={categorias} fundo="[data-lista-receber]"
         contaDaLista={contaDetalhe ? { ...contaDetalhe, interAtivo, remetente, contaPadraoId } : undefined} />
 
       <Modal aberto={renegociando} onFechar={() => setRenegociando(false)} titulo={`Renegociar — ${listaEscolhidas[0]?.clienteNome ?? ""}`} tamanho="lg">

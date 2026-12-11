@@ -153,7 +153,8 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     expect(txt(v)).toBe("1.200,00");
     expect(v.className).toContain("text-right");
     expect(v.className).toContain("tabular-nums");
-    expect($<HTMLAnchorElement>("[data-abrir-detalhes]", l1)!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1");
+    // PR C: o resumo abre o painel do detalhe (?conta=cp1) em vez de navegar para a ficha
+    expect($("[data-abrir-detalhes]", l1)!.tagName).toBe("BUTTON");
     // Pagamento: a aberta sem previsão mostra o vencimento, em cinza
     expect($("[data-pagamento]", l1)!.getAttribute("data-pagamento")).toBe("previsto");
     expect(txt($("[data-pagamento]", l1))).toBe("20/11/2026");
@@ -192,7 +193,7 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     expect(txt(c2)).toContain("R$ 98.765,40");
     expect(txt(c2)).toContain("Vence 02/11/2026");
     expect(txt(c2)).toContain("Falta R$ 98.000,00");
-    expect($<HTMLAnchorElement>("a", c2)!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp2");
+    expect($("button[aria-label^='Ver detalhes']", c2)).not.toBeNull(); // PR C: o cartão abre o painel do detalhe
     expect($("button", c2)).not.toBeNull(); // o ⋮
   });
 
@@ -217,7 +218,7 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     // D10 (decisões 05/12): a quitada tem pagamento, então oferece "Estornar pagamento" (mesma permissão de pagar)
     expect(await itens("cp3")).toEqual(["detalhes", "historico", "estornar", "tornar-recorrente"]);
     await clicar($("[data-linha-conta=cp1] [data-acao=menu]"));
-    expect($<HTMLAnchorElement>("[data-menu-acoes] [data-item=detalhes]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1");
+    expect($("[data-menu-acoes] [data-item=detalhes]")!.getAttribute("href"), "PR C: abre o painel, não navega").toBeNull();
     expect($<HTMLAnchorElement>("[data-menu-acoes] [data-item=editar]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1/editar");
   });
 

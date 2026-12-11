@@ -227,6 +227,27 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     expect(await chamar("contas-receber/[id]", "PUT", { id: c.id }, { status: "RECEBIDO", dataRecebimento: "2026-11-14" })).toMatchObject({ status: 409, json: { erro: "Esta conta já foi recebida." } });
   });
 
+  it("PR B do detalhe: juros, multa, desconto e tarifa — gravados à parte; a conta quita pelo valor; o caixa recebe valor + juros + multa − desconto − tarifa", async () => {
+    const { recebidoNoPeriodo } = await import("@/lib/financeiro/parcelas-server");
+    const faixa = { gte: dia("2026-11-09"), lt: dia("2026-11-10") };
+    const antes = (await recebidoNoPeriodo("e1", faixa)).valor;
+    const c = await novaConta(1000, "2026-11-30");
+    // Negativo e desconto + tarifa acima do que entra: recusados, nada gravado
+    expect(await receber(c.id, { data: "2026-11-09", juros: -1 })).toMatchObject({ status: 400, json: { erro: "Juros, multa, desconto e tarifa não podem ser negativos" } });
+    expect(await receber(c.id, { valor: 100, data: "2026-11-09", desconto: 90, tarifa: 10.01 })).toMatchObject({ status: 400, json: { erro: "Desconto e tarifa passam do valor recebido com juros e multa." } });
+    expect(await prisma.contaReceberRecebimento.count({ where: { contaReceberId: c.id } })).toBe(0);
+
+    const r = await receber(c.id, { data: "2026-11-09", juros: 12.5, multa: 20, desconto: 15, tarifa: 3.49 });
+    expect(r).toMatchObject({ status: 201, json: { quitou: true, saldo: 0, valor: 1000 } });
+    const [rec] = await prisma.contaReceberRecebimento.findMany({ where: { contaReceberId: c.id } });
+    expect([Number(rec.valor), Number(rec.jurosMulta), Number(rec.multa), Number(rec.desconto), Number(rec.tarifa)]).toEqual([1000, 32.5, 20, 15, 3.49]);
+    const x = await conta(c.id);
+    expect([x.status, Number(x.valorRecebido)]).toEqual(["RECEBIDO", 1000]); // juros e multa não abatem a conta; desconto e tarifa não deixam saldo
+    expect((await eventos(c.id)).at(-1)).toEqual(["RECEBIDA", expect.stringMatching(/^R\$\s?1\.000,00 em 09\/11\/2026 · mais R\$\s?32,50 de juros e multa · com R\$\s?15,00 de desconto · menos R\$\s?3,49 de tarifa · Inter PJ$/)]);
+    // O dinheiro do dia: 1000 + 32,50 − 15 − 3,49
+    expect(Math.round(((await recebidoNoPeriodo("e1", faixa)).valor - antes) * 100) / 100).toBe(1014.01);
+  });
+
   it("Boleto: sai pelo SALDO; com boleto emitido só a baixa total por fora; webhook recebe o saldo (origem BOLETO); cada parcela emite o seu; lançamento não", async () => {
     const c = await novaConta(1000, "2026-11-25");
     await receber(c.id, { valor: 300, data: "2026-11-10" });

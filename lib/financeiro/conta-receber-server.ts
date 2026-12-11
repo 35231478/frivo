@@ -107,7 +107,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
       recebimentos: {
         orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
         select: {
-          id: true, valor: true, jurosMulta: true, desconto: true, data: true, formaPagamento: true, origem: true, observacao: true, contaBancaria: { select: { nome: true } }, usuario: { select: { nome: true } },
+          id: true, valor: true, jurosMulta: true, desconto: true, multa: true, tarifa: true, data: true, formaPagamento: true, origem: true, observacao: true, contaBancaria: { select: { nome: true } }, usuario: { select: { nome: true } },
           estornadoEm: true, motivoEstorno: true, estornadoPor: { select: { nome: true } },
         },
       },
@@ -193,7 +193,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     // Baixa parcial: quanto entrou e quanto falta; cada recebimento
     valorRecebido: recebidoDaConta(c), saldo: saldoDaConta(c),
     recebimentos: conta.recebimentos.map((r) => ({
-      id: r.id, valor: num(r.valor), jurosMulta: num(r.jurosMulta), desconto: num(r.desconto), data: r.data, formaPagamento: r.formaPagamento, origem: r.origem, observacao: r.observacao,
+      id: r.id, valor: num(r.valor), jurosMulta: num(r.jurosMulta), desconto: num(r.desconto), multa: num(r.multa), tarifa: num(r.tarifa), data: r.data, formaPagamento: r.formaPagamento, origem: r.origem, observacao: r.observacao,
       contaBancaria: r.contaBancaria?.nome ?? null, usuario: r.usuario?.nome ?? null,
       estornadoEm: r.estornadoEm, motivoEstorno: r.motivoEstorno, estornadoPor: r.estornadoPor?.nome ?? null,
     })),

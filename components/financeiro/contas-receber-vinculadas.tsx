@@ -35,7 +35,7 @@ export function linkParaEstaPagina(href: string, atual: string): boolean {
 export function ContasReceberVinculadas({ contas, podeAbrir, className }: { contas: ContaVinculada[]; podeAbrir: boolean; className?: string }) {
   const ids = useMemo(() => new Set(contas.map((c) => c.id)), [contas]);
   // O painel troca de conta por dentro (parcela → lançamento, renegociação): depois de aberto, aceita a que vier
-  const { id, abrir, fechar } = useDetalheNaUrl({ aceitar: (x) => podeAbrir && ids.has(x) });
+  const { id, abrir, fechar, painel, abrirPainel, fecharPainel } = useDetalheNaUrl({ aceitar: (x) => podeAbrir && ids.has(x) });
   const aoClicar = (e: MouseEvent<HTMLAnchorElement>, contaId: string) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
@@ -75,7 +75,11 @@ export function ContasReceberVinculadas({ contas, podeAbrir, className }: { cont
         );
       })}
       {/* Montado só aberto: a página da OS não busca nada do painel enquanto ninguém abre */}
-      {podeAbrir && id && <div onClickCapture={aoClicarNoPainel} className="contents" data-painel-conta-vinculada><DetalheContaReceber id={id} onFechar={fechar} onAbrirConta={abrir} /></div>}
+      {podeAbrir && id && (
+        <div onClickCapture={aoClicarNoPainel} className="contents" data-painel-conta-vinculada>
+          <DetalheContaReceber id={id} onFechar={fechar} onAbrirConta={abrir} painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} />
+        </div>
+      )}
     </div>
   );
 }

@@ -8,6 +8,10 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { situacaoPagar, LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-status";
 import { ContaPagarAcoes } from "@/components/financeiro/conta-pagar-acoes";
+import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta-pagar";
+import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
+import { PARAM_DETALHE, PARAM_PAINEL } from "@/lib/financeiro/detalhe-lancamento";
+import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
 import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
@@ -88,6 +92,8 @@ export interface FiltrosPagar {
   /** P6: a Conta da barra ("id1,id2,branco"; vazio = todas) e os Mais filtros do Conta Azul */
   contas?: string; forma?: string; lancDe?: string; lancAte?: string; prevDe?: string; prevAte?: string; pagDe?: string; pagAte?: string;
   recorrencia?: string; boleto?: string; agendado?: string; valorMin?: string; valorMax?: string;
+  /** PR C: a conta aberta no painel "Detalhes da despesa" (?conta=), lida pelo servidor (não é filtro) */
+  conta?: string;
   /** P6: a coluna da ordem e o sentido (vazio = vencimento, do mais antigo) */
   ordem?: string; dir?: string;
 }
@@ -122,6 +128,9 @@ const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
   { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta pagar; pagos, pelo valor pago." },
 ];
 
+/** Os parâmetros da tela que não são filtro: o painel aberto (PR C) */
+const NAVEGACAO_PAGAR = [PARAM_DETALHE, PARAM_PAINEL] as const;
+
 /** Os filtros que contam como "além do período" (o "Total do filtro" do rodapé) */
 const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categoria", "centro", "origem", "cancelados", "contas", "forma", "lancDe", "lancAte", "prevDe", "prevAte", "pagDe", "pagAte", "recorrencia", "boleto", "agendado", "valorMin", "valorMax"];
 
@@ -130,10 +139,14 @@ function ContasPagarCorpo({
   total, pagina, porPagina, totalFiltrado, totalAberto, podeImportarNf, contaPadraoId,
 }: PropsPagar) {
   const { selecionados, limpar } = useSelecaoLinhas();
+  // ?conta= e &painel= são o painel aberto, não filtro: não entram no filtro lembrado nem contam para "abrir limpa"
   const { busca, setBusca, navegar, pendente } = useListagemUrl({
-    chave: "contas-pagar", qAtual: filtros.fornecedor, paramBusca: "fornecedor",
+    chave: "contas-pagar", qAtual: filtros.fornecedor, paramBusca: "fornecedor", navegacao: NAVEGACAO_PAGAR,
   });
   const router = useRouter();
+  // PR C: o detalhe do lançamento (painel por cima da lista), o mesmo do receber: abrir põe ?conta= no endereço
+  // (pushState, sem ir ao servidor) e fechar volta uma entrada; a lista por baixo não muda
+  const { id: detalheId, abrir: abrirDetalhe, fechar: fecharDetalhe, painel, abrirPainel, abrirComPainel, fecharPainel } = useDetalheNaUrl({ inicial: filtros.conta || null, param: PARAM_DETALHE });
   // "Ações em lote" e criar: a mesma permissão das ações de uma conta (Financeiro › fluxo de caixa)
   const podeLote = usePermissoes().pode("financeiro", "fluxoCaixa");
   const card = filtros.card as CardKey | "";
@@ -146,8 +159,8 @@ function ContasPagarCorpo({
     <ContaPagarAcoes conta={{
       id: c.id, numero: c.numero, fornecedor: c.fornecedor.nome, valorTotal: c.valorTotal, valorPago: c.valorPago,
       saldoRestante: c.saldoRestante, status: c.status, recorrenciaId: c.recorrenciaId, descricao: c.descricao, dataVencimento: c.dataVencimento,
-      contaBancariaId: c.contaBancariaId ?? null, agendadoEm: c.agendadoEm ?? null,
-    }} menu contaPadraoId={contaPadraoId} />
+      contaBancariaId: c.contaBancariaId ?? null, agendadoEm: c.agendadoEm ?? null, formaPagamento: c.formaPagamento ?? null,
+    }} contaPadraoId={contaPadraoId} onDetalhes={() => abrirDetalhe(c.id)} onPainel={(p) => abrirComPainel(c.id, p)} />
   );
   const caixa = (c: ContaPagarView) => <CheckboxSelecao id={c.id} rotulo={c.numero} />;
 
@@ -389,7 +402,8 @@ function ContasPagarCorpo({
                 const pag = dataDaColunaPagamento(c);
                 return {
                   id: c.id,
-                  atributos: { "data-linha-conta": c.id }, href: `/financeiro/contas-pagar/${c.id}`,
+                  // Clicar na conta abre os detalhes ali mesmo (Ctrl/⌘ + clique: a conta numa aba nova, pelo ?conta=)
+                  atributos: { "data-linha-conta": c.id }, href: hrefDetalhePagar(c.id), aoAbrir: () => abrirDetalhe(c.id),
                   classe: sv.linhaVermelha ? "even:bg-atrasado-claro bg-atrasado-claro hover:bg-atrasado-claro/70" : undefined,
                   titulos: { numero: c.numero },
                   celulas: {
@@ -401,7 +415,7 @@ function ContasPagarCorpo({
                         {pag.data ? formatarData(pag.data) : "—"}
                       </span>
                     ),
-                    resumo: <ResumoLancamento c={c} categorias={categorias} />,
+                    resumo: <ResumoLancamento c={c} categorias={categorias} onAbrir={() => abrirDetalhe(c.id)} />,
                     total: (
                       <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>
                         {valorSemMoeda(c.valorTotal)}
@@ -418,7 +432,7 @@ function ContasPagarCorpo({
                         {c.temBoleto && <span className="inline-flex text-primary-600" title="Boleto colado: veja no detalhe da conta" data-tem-boleto><Barcode className="w-3.5 h-3.5" /></span>}
                       </span>
                     ),
-                    numero: <Link href={`/financeiro/contas-pagar/${c.id}`} title={c.numero} className={cn(PLANILHA.codigo, "font-normal text-primary-600 hover:underline")} data-detalhe-conta={c.numero}>{c.numero}</Link>,
+                    numero: <button type="button" onClick={() => abrirDetalhe(c.id)} title={c.numero} className={cn(PLANILHA.codigo, "font-normal text-primary-600 hover:underline")} data-detalhe-conta={c.numero}>{c.numero}</button>,
                     categoria: <CategoriaBadge conta={c} categorias={categorias} linhaUnica />,
                     centro: centrosDoRateio(c).length > 1
                       ? <span className={PLANILHA.apagado} title={centrosDoRateio(c).join(" · ")} data-centros-rateio={centrosDoRateio(c).length}>{rotuloCentros(centrosDoRateio(c).length)}</span>
@@ -448,7 +462,7 @@ function ContasPagarCorpo({
           ) : comStatus.map(({ c, sv }) => (
             <li key={c.id} className={cn("flex items-start gap-3 px-4 py-3", sv.linhaVermelha && "bg-atrasado-claro", selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
               <div className="pt-1 w-4 shrink-0">{caixa(c)}</div>
-              <Link href={`/financeiro/contas-pagar/${c.id}`} className="flex-1 min-w-0" aria-label={`Ver detalhes de ${c.numero}`}>
+              <button type="button" onClick={() => abrirDetalhe(c.id)} className="flex-1 min-w-0 text-left" aria-label={`Ver detalhes de ${c.numero}`}>
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-medium text-ink truncate">{c.fornecedor.nome}<MarcasFornecedor c={c} /></p>
                   <p className="font-bold text-ink shrink-0 tabular-nums text-right">
@@ -464,7 +478,7 @@ function ContasPagarCorpo({
                   {c.notaCompra && <span className="text-xs text-acento">NF {c.notaCompra.numero}</span>}
                   {c.temBoleto && <Barcode className="w-3.5 h-3.5 text-primary-600" aria-label="Boleto colado" />}
                 </div>
-              </Link>
+              </button>
               <div className="shrink-0 -mr-1">{acoes(c)}</div>
             </li>
           ))}
@@ -488,6 +502,8 @@ function ContasPagarCorpo({
           )}
         </div>
       </div>
+      <DetalheContaPagar id={detalheId} onFechar={fecharDetalhe} onAbrirConta={abrirDetalhe} fundo="[data-lista-pagar]"
+        painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} />
     </div>
   );
 }
@@ -505,17 +521,17 @@ function MarcasFornecedor({ c }: { c: ContaPagarView }) {
  * "Resumo do lançamento", como no Conta Azul: em cima "N/M - descrição", com o ícone de repetição na frente; embaixo a
  * etiqueta da categoria (ou "2 categorias"), o centro de custo e o fornecedor, e a origem do Frivo (NF, pedido) no fim.
  */
-function ResumoLancamento({ c, categorias }: { c: ContaPagarView; categorias: CategoriaFinanceiraOpcao[] }) {
+function ResumoLancamento({ c, categorias, onAbrir }: { c: ContaPagarView; categorias: CategoriaFinanceiraOpcao[]; onAbrir: () => void }) {
   const resumo = resumoDoLancamento(c);
   const centros = centrosDoRateio(c);
   const centro = centros.length > 1 ? rotuloCentros(centros.length) : c.centroCusto?.nome ?? null;
   const tituloRepeticao = `Lançamento que se repete${c.refAno && c.refMes ? ` (${rotuloCompetencia(c.refAno, c.refMes)})` : ""}`;
   return (
     <div className="min-w-0 py-0.5" data-resumo-lancamento>
-      <Link href={`/financeiro/contas-pagar/${c.id}`} title={resumo} className="flex items-center gap-1 max-w-full text-ink hover:text-primary-600" data-abrir-detalhes={c.id}>
+      <button type="button" onClick={onAbrir} title={resumo} className="flex items-center gap-1 max-w-full text-left text-ink hover:text-primary-600" data-abrir-detalhes={c.id}>
         {c.recorrenciaId && <span className="inline-flex shrink-0 text-ink-muted" title={tituloRepeticao} data-selo-recorrente={c.recorrenciaId}><Repeat className="w-3 h-3" aria-label={tituloRepeticao} /></span>}
         <span className="truncate">{resumo}</span>
-      </Link>
+      </button>
       <div className="flex items-center gap-1.5 min-w-0 mt-0.5">
         <span className="shrink-0 max-w-[40%] min-w-0"><CategoriaBadge conta={c} categorias={categorias} linhaUnica /></span>
         {centro && <span className="shrink-0 max-w-[25%] truncate text-[11px] px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted" title={centros.length > 1 ? centros.join(" · ") : centro} data-centro-resumo>{centro}</span>}

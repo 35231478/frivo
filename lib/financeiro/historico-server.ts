@@ -19,6 +19,7 @@
 import { prisma } from "@/lib/prisma";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { hrefContaPagar } from "@/lib/financeiro/movimentos";
+import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import {
   acaoDoEvento, entreAspas, ordenarHistorico, TIPOS_EVENTO_DESPESA, TIPOS_EVENTO_RECEITA,
   type LinhaHistorico,
@@ -55,7 +56,7 @@ export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date 
     }),
     prisma.contaReceberRecebimento.findMany({
       where: { empresaId, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
-      select: { id: true, valor: true, jurosMulta: true, desconto: true, criadoEm: true, origem: true, usuario: nome, contaReceber: { select: { id: true, descricao: true } } },
+      select: { id: true, valor: true, jurosMulta: true, desconto: true, tarifa: true, criadoEm: true, origem: true, usuario: nome, contaReceber: { select: { id: true, descricao: true } } },
     }),
     prisma.contaReceberRecebimento.findMany({
       where: { empresaId, estornadoEm: quando ?? { not: null } }, orderBy: { estornadoEm: desc }, take,
@@ -115,7 +116,7 @@ export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date 
     acao: `Informou o recebimento da receita ${entreAspas(r.contaReceber.descricao)}`,
     detalhe: r.origem === "BOLETO" ? "Boleto pago, baixa automática pelo banco" : null,
     // O que entrou de fato: o valor da baixa, mais juros e multa, menos o desconto do boleto
-    valor: num(Number(r.valor) + Number(r.jurosMulta) - Number(r.desconto)), sentido: "ENTRADA", ...receber(r.contaReceber.id),
+    valor: num(dinheiroDoRecebimento(r)), sentido: "ENTRADA", ...receber(r.contaReceber.id),
   });
   for (const r of estornosReceb) linhas.push({
     id: `recebimento-estorno:${r.id}`, fonte: "recebimento-estorno", quando: iso(r.estornadoEm!), usuario: r.estornadoPor?.nome ?? null,

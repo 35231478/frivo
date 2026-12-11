@@ -6,8 +6,7 @@
 import type { FormaPagamento, Prisma } from "@prisma/client";
 import { recalcularContaPagar } from "@/lib/financeiro-server";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
-import { formatarMoeda } from "@/lib/utils";
-import { jurosMultaDoPagamento, motivoNaoEstornarPagamento, motivoTextoInvalido } from "@/lib/financeiro/pagamento-pagar";
+import { ajusteDoTotal, conferirEncargosPagamento, motivoNaoEstornarPagamento, motivoTextoInvalido } from "@/lib/financeiro/pagamento-pagar";
 
 type Tx = Prisma.TransactionClient;
 
@@ -33,6 +32,10 @@ export interface NovoPagamentoPagar {
   observacao?: string | null;
   /** D11: a diferença acima do saldo que a pessoa confirmou na tela como juros ou multa */
   jurosMulta?: number | null;
+  /** PR D: a parte de `jurosMulta` que é multa */
+  multa?: number | null;
+  /** PR D: o desconto do fornecedor na quitação (sai do total da conta) */
+  desconto?: number | null;
   /** Quem informou (Financeiro › Histórico); nulo = o Frivo */
   usuarioId?: string | null;
 }
@@ -40,19 +43,16 @@ export interface NovoPagamentoPagar {
 /**
  * Registra um pagamento. Até o saldo: como sempre. Acima do saldo (D11): a diferença entra como juros ou multa, soma ao
  * total da conta e o pagamento quita a conta. A diferença precisa vir confirmada (`jurosMulta` igual ao que o servidor
- * calcula): se o saldo mudou desde que a tela abriu, recusa em vez de lançar juros que ninguém viu.
+ * calcula): se o saldo mudou desde que a tela abriu, recusa em vez de lançar juros que ninguém viu. PR D: com desconto,
+ * só na quitação; o desconto sai do total da conta (`conferirEncargosPagamento`).
  */
 export async function registrarPagamentoPagar(tx: Tx, p: { empresaId: string; contaId: string; pagamento: NovoPagamentoPagar }) {
   const conta = await contaTravada(tx, p.empresaId, p.contaId);
   if (conta.status === "CANCELADO") throw new ErroConta(400, "Conta cancelada");
   const d = p.pagamento;
-  const juros = jurosMultaDoPagamento(d.valor, Number(conta.saldoRestante));
-  const confirmado = centavos(Number(d.jurosMulta ?? 0));
-  if (confirmado !== juros) {
-    throw new ErroConta(409, juros > 0
-      ? `O valor passa do saldo em ${formatarMoeda(juros)}. Confirme a diferença como juros ou multa.`
-      : "O saldo da conta mudou. Confira o valor e tente de novo.");
-  }
+  const conferido = conferirEncargosPagamento(d.valor, Number(conta.saldoRestante), d);
+  if ("erro" in conferido) throw new ErroConta(conferido.status, conferido.erro);
+  const { jurosMulta: juros, multa, desconto } = conferido.partes;
   const pagamento = await tx.pagamentoContaPagar.create({
     data: {
       contaPagarId: conta.id,
@@ -64,17 +64,20 @@ export async function registrarPagamentoPagar(tx: Tx, p: { empresaId: string; co
       comprovante: d.comprovante || null,
       observacao: d.observacao || null,
       jurosMulta: juros > 0 ? juros : null,
+      multa,
+      desconto,
       usuarioId: d.usuarioId ?? null,
     },
   });
-  if (juros > 0) await tx.contaPagar.update({ where: { id: conta.id }, data: { valorTotal: centavos(Number(conta.valorTotal) + juros) } });
+  const ajuste = ajusteDoTotal({ jurosMulta: juros, desconto });
+  if (ajuste !== 0) await tx.contaPagar.update({ where: { id: conta.id }, data: { valorTotal: centavos(Number(conta.valorTotal) + ajuste) } });
   const atualizada = await recalcularContaPagar(conta.id, tx);
-  return { conta: atualizada, pagamento, jurosMulta: juros };
+  return { conta: atualizada, pagamento, jurosMulta: juros, multa, desconto };
 }
 
 /**
  * Estorna um pagamento (D10). O pagamento fica no histórico (estornado, com quem, quando e o motivo) e sai das somas;
- * os juros ou a multa que ele somou ao total saem junto. Saldo e status voltam pela regra de sempre.
+ * os juros ou a multa que ele somou ao total saem junto, e o desconto que tirou volta (PR D). Saldo e status voltam pela regra de sempre.
  */
 export async function estornarPagamentoPagar(tx: Tx, p: { empresaId: string; contaId: string; pagamentoId: string; motivo: string; usuarioId?: string | null }) {
   const invalido = motivoTextoInvalido(p.motivo, "o motivo do estorno");
@@ -91,9 +94,10 @@ export async function estornarPagamentoPagar(tx: Tx, p: { empresaId: string; con
   });
   if (ok.count !== 1) throw new ErroConta(409, "Este pagamento já foi estornado.");
   const juros = Number(pg!.jurosMulta ?? 0);
-  if (juros > 0) {
-    await tx.contaPagar.update({ where: { id: conta.id }, data: { valorTotal: Math.max(0, centavos(Number(conta.valorTotal) - juros)) } });
+  const ajuste = ajusteDoTotal(pg!);
+  if (ajuste !== 0) {
+    await tx.contaPagar.update({ where: { id: conta.id }, data: { valorTotal: Math.max(0, centavos(Number(conta.valorTotal) - ajuste)) } });
   }
   const atualizada = await recalcularContaPagar(conta.id, tx);
-  return { conta: atualizada, valor: Number(pg!.valor), jurosMulta: juros };
+  return { conta: atualizada, valor: Number(pg!.valor), jurosMulta: juros, desconto: Number(pg!.desconto ?? 0) };
 }

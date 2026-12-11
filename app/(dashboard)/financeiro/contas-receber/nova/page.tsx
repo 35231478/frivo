@@ -8,6 +8,7 @@ import { FormLancamento } from "@/components/financeiro/lancamento/form-lancamen
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { PARAM_RECEITA_PRODUTO, categoriaDeProduto } from "@/lib/financeiro/lancamento";
+import { camposParaClonar } from "@/lib/financeiro/clonar-lancamento-server";
 
 export const metadata: Metadata = { title: "Nova receita" };
 
@@ -18,11 +19,13 @@ const AJUDA = "Receita avulsa: o que não nasce de fatura de OS, orçamento ou c
  * com `?receita=produto`: a categoria de venda de produtos já vem escolhida (o Frivo não emite nota de produto).
  * Criar cobrança é mexer em dinheiro: Financeiro › contas a receber (a mesma permissão da rota).
  */
-export default async function NovaCobrancaPage({ searchParams }: { searchParams: Promise<{ receita?: string }> }) {
+export default async function NovaCobrancaPage({ searchParams }: { searchParams: Promise<{ receita?: string; clonar?: string }> }) {
   const u = (await exigirModuloNaPagina("financeiro"))!.user!;
   if (!pode(u.permissoes, "financeiro", "contasReceber", u.role)) redirect("/sem-permissao");
 
-  const { receita } = await searchParams;
+  const { receita, clonar } = await searchParams;
+  // Clonar lançamento (Extrato › Ações): abre preenchida com a receita da empresa; de outra empresa, abre em branco
+  const copia = clonar ? await camposParaClonar(u.empresaId, "receber", clonar) : null;
   const categoriaInicial = receita === PARAM_RECEITA_PRODUTO
     ? categoriaDeProduto(await prisma.categoriaFinanceira.findMany({ where: { empresaId: u.empresaId, ativo: true }, select: { id: true, nome: true, ativo: true, tipo: true, grupo: true } }))?.id ?? ""
     : "";
@@ -30,7 +33,7 @@ export default async function NovaCobrancaPage({ searchParams }: { searchParams:
   return (
     <div className="max-w-6xl mx-auto">
       <PageHeader title="Nova receita" dica={AJUDA} backHref="/financeiro/contas-receber" />
-      <ProtegerSaida><FormLancamento tipo="receita" contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} /></ProtegerSaida>
+      <ProtegerSaida><FormLancamento tipo="receita" contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined} /></ProtegerSaida>
     </div>
   );
 }

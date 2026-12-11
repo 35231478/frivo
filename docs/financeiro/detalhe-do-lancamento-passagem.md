@@ -44,48 +44,48 @@ As partes 1 a 10 da proposta de Contas a receber estão todas publicadas:
 ## O que falta
 
 1. ~~Terminar o PR A~~: feito em 11/12 (acima).
-2. **PR B: Informar recebimento e Editar como painéis empilhados.**
-   - Níveis no endereço (Detalhe → Informar ou Editar). Cancelar, Voltar e Esc voltam um nível só.
-   - **Informar recebimento** como o Conta Azul:
-     - Valor da parcela travado, Data*, Forma, Conta*, Valor recebido*, Juros*, Multa*, Desconto*, Tarifa*.
-     - "Total Recebido" grande à direita.
-     - Observações e Anexos.
-     - Rodapé: Cancelar | Outras ações (Confirmar e emitir recibo) | Confirmar recebimento.
-   - **Banco:** o recebimento hoje só tem `jurosMulta` e `desconto`. Proposta: SQL aditivo, num arquivo separado em `prisma/sql`, com `multa` e `tarifa` em `ContaReceberRecebimento`. O `jurosMulta` continua sendo a soma dos dois, para não quebrar relatórios.
-   - Separar Multas e Tarifas no quadro do detalhe, que hoje mostra 0,00.
-   - **Editar lançamento** com o formulário comum (`form-lancamento.tsx`). Hoje o Editar da receita é um modal (`EditarCobranca`).
-     - Falta: Saldo em aberto, Condição de pagamento com "Recebido", Previsão de recebimento com Juros/Multa/Desconto/Tarifa/Valor a receber, e Salvar ▾.
-     - O que veio de venda ou origem fica travado.
-   - "Editar recebimento" na conta recebida.
-3. **PR C: o mesmo detalhe no Contas a pagar.**
-   - Mesmo componente, com Fornecedor, "Detalhes da despesa", "Valor pago", Desconto R$ sem Tarifas e o relógio de agendado.
-   - Ações da parcela em aberto: Informar pagamento, Marcar/Desmarcar agendado, Editar.
-   - Rodapé: Voltar | Outras ações ▾ | Informar pagamento.
-   - A página `/financeiro/contas-pagar/[id]` passa a abrir a lista com o painel aberto.
-   - O pagar já tem histórico de eventos na master (`conta_pagar_eventos`, da Parte 5 da paridade); o Histórico do
-     painel usa ele.
-   - Não entra "Vincular a um boleto DDA".
+2. ~~**PR B: Informar recebimento empilhado**~~: feito em 11/12 na branch `claude/stoic-feynman-mz9gi3` (base: o
+   PR A). Níveis no endereço (`&painel=receber`), o painel "Informar recebimento" do Conta Azul, o SQL
+   `prisma/sql/2027-05-27_recebimento_multa_tarifa.sql` (multa e tarifa em `ContaReceberRecebimento`; `jurosMulta`
+   continua a soma de juros e multa) e Multas/Tarifas no quadro. Ver "Como ficou (PR B)" no doc principal.
+   - **Rodar o SQL em produção antes do merge.**
+   - O `next dev` precisa ser reiniciado depois do `prisma generate` (o cliente antigo fica na memória e o detalhe
+     responde "Não foi possível carregar").
+2b. ~~**PR B2: Editar lançamento empilhado**~~: feito em 11/12 na branch `claude/detalhe-lancamento-editar` (base:
+   o PR B). Ver "Como ficou (PR B2)" no doc principal. Ficaram de fora, com o motivo: o "Recebido" ao salvar (virou
+   "Salvar e informar recebimento") e os encargos previstos.
+3. ~~**PR C: o mesmo detalhe no Contas a pagar**~~: feito em 11/12 na branch `claude/detalhe-lancamento-pagar` (base:
+   o PR B2). Ver "Como ficou (PR C)" no doc principal: o painel "Detalhes da despesa" com os blocos comuns, o Informar
+   pagamento empilhado (`&painel=pagar`, Juros e Multa), a API `GET /api/contas-pagar/[id]/detalhe` e a página
+   `[id]` redirecionando para a lista. Sem SQL.
+   - Ficaram para PRs pequenos depois: desconto no pagamento (com juros separado de multa), que pede uma coluna
+     aditiva em `PagamentoContaPagar`, e o Editar do pagar empilhado (hoje abre a página de edição).
+   - ~~Desconto no pagamento~~: feito em 11/12 no **PR D** (branch `claude/pagar-desconto-multa`, base: o PR C). Ver
+     "Como ficou (PR D)" no doc principal. **Tem SQL**: rodar `prisma/sql/2027-05-28_pagamento_multa_desconto.sql`
+     em produção antes do merge (só aditivo: `multa` e `desconto` em `pagamentos_conta_pagar`, padrão 0). O
+     desconto é o espelho do D11: sai do total da conta, e `valor` continua sendo o que saiu do banco.
 4. **Varredura ao vivo.** Clicar em tudo do receber e do pagar e completar a tabela de diferenças.
 
 ## Diferenças com o Conta Azul já achadas e ainda não corrigidas
 
 | Diferença | Onde corrige |
 |---|---|
-| Multas e Tarifas separadas de Juros e Desconto (no quadro e no recebimento) | PR B (SQL aditivo) |
-| Níveis empilhados Detalhe → Informar/Editar, com voltar de um nível | PR B |
-| Painel "Informar recebimento" do Conta Azul (campos obrigatórios, Total Recebido, Confirmar e emitir recibo) | PR B |
-| Painel "Editar lançamento" do Conta Azul (Saldo em aberto, Condição de pagamento, Previsão com Juros/Multa/Desconto/Tarifa, Salvar ▾) | PR B |
-| "Editar recebimento" na conta recebida | PR B |
-| Contas a pagar inteiro: detalhe em página separada, sem painel, sem Ações na linha | PR C |
+| ~~Contas a pagar inteiro: detalhe em página separada, sem painel, sem Ações na linha~~ | PR C (feito) |
+| ~~Pagar: desconto no pagamento, e juros separado de multa no quadro~~ | PR D (feito, com SQL aditivo) |
+| Pagar: Editar lançamento empilhado | PR pequeno |
 | Lista, filtros, colunas, Nova, lote, relatórios, importar e imprimir: iguais pelos PRs 5 a 9, mas sem conferência ao vivo | varredura |
 
 Aceitas (ficam), com o motivo:
 - "Tipo de receita = Venda": vale a origem da conta.
 - "Enviar cobrança" na conta paga: a cobrança do Frivo é aviso de pendência.
+- "Editar recebimento": no Frivo é estornar e informar de novo.
+- Editar: "Recebido" ao salvar virou "Salvar e informar recebimento"; encargos previstos (juros, multa, desconto e tarifa na Previsão) não existem no Frivo.
 - "Editar lançamento" da parcela: o lançamento parcelado não se edita no Frivo; vira "Editar parcela".
 - "Desfazer conciliação": no Frivo é "Estornar recebimento".
 - Período lembrado só no mesmo dia: regra da casa.
 - DDA: o Frivo não tem.
+- "Visualizar lançamento" no pagar: as parcelas do pagar não têm lançamento pai; a seção Parcelas lista as irmãs.
+- "Confirmar e emitir recibo" no Informar pagamento: recibo é de quem recebe.
 
 ## Decisões tomadas
 

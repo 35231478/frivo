@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { FormField } from "@/components/ui/form-field";
 import { Select } from "@/components/ui/select";
 import { CampoBoleto } from "@/components/financeiro/campo-boleto";
-import { FormLancamento, type EstadoDoLancamento } from "@/components/financeiro/lancamento/form-lancamento";
+import { FormLancamento, type CamposDaConta, type EstadoDoLancamento } from "@/components/financeiro/lancamento/form-lancamento";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { Dica } from "@/components/ui/dica";
@@ -60,7 +60,7 @@ export function CampoObra({ valor, onChange, incluir }: { valor: string; onChang
  * linha digitável abaixo da forma (Boleto, à vista, sem repetir). Repetir lançamento é o bloco comum (P4,
  * lib/financeiro/recorrencia.ts: sempre com fim, com o rateio e o código), o mesmo da receita.
  */
-export function NovaDespesa({ contaPadraoId }: { contaPadraoId?: string | null }) {
+export function NovaDespesa({ contaPadraoId, copia }: { contaPadraoId?: string | null; copia?: CamposDaConta }) {
   const { pode } = usePermissoes();
   const comObra = useModulos().tem("projetos") && pode("projetos", "visualizar");
   const [pedidoCompraId, setPedidoCompraId] = useState("");
@@ -73,7 +73,7 @@ export function NovaDespesa({ contaPadraoId }: { contaPadraoId?: string | null }
   const comBoleto = (e: EstadoDoLancamento) => e.forma === "BOLETO" && !e.parcelado && !e.repetindo;
 
   return (
-    <FormLancamento tipo="despesa" contaPadraoId={contaPadraoId}
+    <FormLancamento tipo="despesa" contaPadraoId={contaPadraoId} copia={copia}
       encaixes={{
         // Pedido de compra é do fornecedor: com um colaborador escolhido, não há o que buscar
         aoLadoDaContraparte: (e) => <CampoPedidoCompra fornecedorId={contraparteDaDespesa(e.contraparteId).fornecedorId ?? ""} valor={pedidoCompraId} onChange={setPedidoCompraId} />,

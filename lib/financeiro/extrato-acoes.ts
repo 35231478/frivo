@@ -122,19 +122,36 @@ export function motivoPedidoExtratoInvalido(acao: AcaoLoteExtrato, d: { data?: s
 }
 
 /* ───────── Ações da linha (Ações ▾), na ordem do Conta Azul ───────── */
-export type AcaoLinha = "editar" | "excluir";
+export type AcaoLinha = "editar" | "desfazer" | "comprovante" | "detalhes" | "clonar" | "excluir";
 
 /**
- * As ações da linha de receita ou despesa: Editar lançamento (abre a conta, que é onde o Frivo edita e mostra os
- * detalhes) e Excluir lançamento (a regra de cada lista: a receita é excluída, a despesa é cancelada com o motivo).
- * Clonar lançamento entra com o formulário comum de receita e despesa (PR 1 do receber). Desfazer conciliação e
- * Ver comprovante, quando existirem.
+ * As ações da linha de receita ou despesa, na ordem do Conta Azul (docs/financeiro/paridade-demais-telas.md, Parte 1):
+ * Editar lançamento, Desfazer conciliação (só a conciliada), Ver comprovante (só o pagamento com comprovante), Ver
+ * detalhes do lançamento, Clonar lançamento e Excluir lançamento (a regra de cada lista: a receita é excluída, a
+ * despesa é cancelada com o motivo). Cada uma leva ao fluxo que já existe. Sem a permissão da lista dela, nada.
  */
-export function acoesDaLinha(linhaId: string, pode: { receber: boolean; pagar: boolean }): AcaoLinha[] {
+export function acoesDaLinha(linhaId: string, pode: { receber: boolean; pagar: boolean }, l: { conciliada?: boolean; comprovante?: boolean } = {}): AcaoLinha[] {
   const a = alvoDaLinha(linhaId);
   if (!a || a.tipo === "saldo" || a.tipo === "transferencia") return [];
   if (ehDoReceber(a) ? !pode.receber : !pode.pagar) return [];
-  return ["editar", "excluir"];
+  const acoes: AcaoLinha[] = ["editar"];
+  if (l.conciliada) acoes.push("desfazer");
+  if (l.comprovante && a.tipo === "pagamento") acoes.push("comprovante");
+  acoes.push("detalhes", "clonar", "excluir");
+  return acoes;
+}
+
+/** Os endereços de cada ação, pela conta por trás da linha (a receita abre na lista dela; a despesa, na ficha) */
+export function enderecosDaLinha(c: { lista: "receber" | "pagar"; id: string }, linhaId: string) {
+  const id = encodeURIComponent(c.id);
+  const a = alvoDaLinha(linhaId);
+  return {
+    detalhes: c.lista === "pagar" ? `/financeiro/contas-pagar/${id}` : `/financeiro/contas-receber?conta=${id}`,
+    // A despesa tem a página de editar; a receita edita a partir do detalhe dela (o Editar da lista)
+    editar: c.lista === "pagar" ? `/financeiro/contas-pagar/${id}/editar` : `/financeiro/contas-receber?conta=${id}`,
+    clonar: c.lista === "pagar" ? `/financeiro/contas-pagar/nova?clonar=${id}` : `/financeiro/contas-receber/nova?clonar=${id}`,
+    comprovante: a?.tipo === "pagamento" ? `/api/financeiro/extrato/comprovante?pagamento=${encodeURIComponent(a.id)}` : null,
+  };
 }
 
 /** A conta (a receber ou a pagar) por trás da linha, para Editar e Excluir */

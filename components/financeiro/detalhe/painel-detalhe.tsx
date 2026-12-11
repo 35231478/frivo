@@ -177,7 +177,8 @@ export interface LinhaMovimento {
   id: string;
   vencimento: string; forma: string; conta: string;
   valor: number; juros: number; desconto: number;
-  situacao: { rotulo: string; classe: string; detalhe?: string };
+  /** `icone` (PR C): ao lado da situação (o relógio do pagamento agendado) */
+  situacao: { rotulo: string; classe: string; detalhe?: string; icone?: ReactNode };
   riscada?: boolean;
   /** O ícone do boleto (abre a cobrança) */
   boleto?: ReactNode;
@@ -219,7 +220,10 @@ export function TabelaMovimentos({ linhas, rotulos }: { linhas: LinhaMovimento[]
               <div role="cell" className="flex items-center justify-between gap-3 md:block">
                 <span className="md:hidden text-xs text-ink-muted">Situação</span>
                 <span className="inline-flex flex-col items-end md:items-start">
-                  <span className={cn("inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap", l.situacao.classe)} data-situacao-movimento>{l.situacao.rotulo}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className={cn("inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap", l.situacao.classe)} data-situacao-movimento>{l.situacao.rotulo}</span>
+                    {l.situacao.icone}
+                  </span>
                   {l.situacao.detalhe && <span className="text-[11px] text-ink-muted mt-0.5" data-detalhe-situacao>{l.situacao.detalhe}</span>}
                 </span>
               </div>
@@ -241,7 +245,9 @@ export function TabelaMovimentos({ linhas, rotulos }: { linhas: LinhaMovimento[]
  */
 export function QuadroValores({ quadro, rotulos }: { quadro: { aberto: LinhasDoQuadro; recebido: LinhasDoQuadro }; rotulos: RotulosLancamento }) {
   const [aberto, setAberto] = useState(true);
-  const linhas: [string, keyof LinhasDoQuadro][] = [["Parcelas (R$):", "parcelas"], ["Descontos (R$):", "descontos"], ["Juros (R$):", "juros"], ["Multas (R$):", "multas"], ["Tarifas (R$):", "tarifas"]];
+  // A linha das tarifas só onde há tarifa (receita; o Conta Azul não tem tarifa no pagar)
+  const linhas: [string, keyof LinhasDoQuadro][] = [["Parcelas (R$):", "parcelas"], ["Descontos (R$):", "descontos"], ["Juros (R$):", "juros"], ["Multas (R$):", "multas"], ["Tarifas (R$):", "tarifas"]]
+    .filter(([, k]) => k !== "tarifas" || rotulos.tarifa) as [string, keyof LinhasDoQuadro][];
   return (
     <div className="border border-surface-border rounded-lg px-3 sm:px-4 py-3" data-quadro-valores>
       <div className="flex items-start justify-end gap-4 sm:gap-6">

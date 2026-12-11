@@ -145,6 +145,8 @@ export default async function ContasPagarPage({
         contas: sp.contas ?? "", forma: sp.forma ?? "", lancDe: sp.lancDe ?? "", lancAte: sp.lancAte ?? "", prevDe: sp.prevDe ?? "", prevAte: sp.prevAte ?? "",
         pagDe: sp.pagDe ?? "", pagAte: sp.pagAte ?? "", recorrencia: sp.recorrencia ?? "", boleto: sp.boleto ?? "", agendado: sp.agendado ?? "", valorMin: sp.valorMin ?? "", valorMax: sp.valorMax ?? "",
         ordem: ordem.chave, dir: ordem.dir,
+        // PR C: a conta aberta no painel (?conta=; um link direto ou a página antiga da conta abrem por aqui)
+        conta: sp.conta ?? "",
       }}
       contasBancarias={contasBancarias} contasEscolhidas={contasDoFiltro(sp.contas)}
       categorias={categorias} centros={centros} fornecedores={fornecedores}
