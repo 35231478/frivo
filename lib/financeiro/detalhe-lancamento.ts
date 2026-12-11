@@ -157,8 +157,8 @@ export function motivoEncargosRecebimento(valor: number, e: Encargos): string | 
 
 /** O parâmetro do nível de cima (o painel aberto por cima do detalhe) */
 export const PARAM_PAINEL = "painel";
-/** Os painéis que empilham por cima do detalhe (como no Conta Azul: r09–r12). O "editar" entra no PR B2 */
-export const PAINEIS = ["receber"] as const;
+/** Os painéis que empilham por cima do detalhe (como no Conta Azul: r09–r12): Informar recebimento e Editar lançamento */
+export const PAINEIS = ["receber", "editar"] as const;
 export type PainelEmpilhado = (typeof PAINEIS)[number];
 export const ehPainel = (v: string | null | undefined): v is PainelEmpilhado => !!v && (PAINEIS as readonly string[]).includes(v);
 

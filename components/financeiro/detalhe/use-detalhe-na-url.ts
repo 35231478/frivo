@@ -44,6 +44,10 @@ export function useDetalheNaUrl({ inicial, aceitar, param = PARAM_DETALHE }: {
   const empilhou = useRef(false);
   const [painel, setPainel] = useState<PainelEmpilhado | null>(() => (typeof window !== "undefined" && id ? painelDoEndereco(window.location.search) : null));
   const empilhouPainel = useRef(false);
+  // A conta aberta, para o nível de cima levar o `conta` junto (o detalhe pode ter aberto pelo `inicial`, lido pelo
+  // servidor, sem o parâmetro no endereço do navegador)
+  const idRef = useRef(id);
+  idRef.current = id;
 
   // O voltar/avançar do navegador: o endereço manda
   useEffect(() => {
@@ -87,6 +91,13 @@ export function useDetalheNaUrl({ inicial, aceitar, param = PARAM_DETALHE }: {
   /** Abre o painel de cima (Informar, Editar) por cima do detalhe aberto: mais uma entrada no histórico */
   const abrirPainel = useCallback((novo: PainelEmpilhado) => {
     const h = window.history;
+    try {
+      // O detalhe abriu pelo `inicial` (lido pelo servidor) sem o `conta` no endereço do navegador: a entrada de baixo
+      // passa a dizer qual conta está aberta, para o voltar de um nível cair no detalhe (e não na lista)
+      if (idRef.current && !detalheDoEndereco(window.location.search, param)) {
+        h.replaceState({ [MARCA_DETALHE]: marcaDetalhe() }, "", enderecoComDetalhe(window.location.href, idRef.current, param));
+      }
+    } catch { /* sem histórico */ }
     const url = enderecoComDetalhe(window.location.href, novo, PARAM_PAINEL);
     try {
       // Sem os campos internos do Next no estado (o mesmo cuidado do `abrir`): só as nossas marcas
@@ -94,7 +105,7 @@ export function useDetalheNaUrl({ inicial, aceitar, param = PARAM_DETALHE }: {
       else { h.pushState({ [MARCA_PAINEL]: true }, "", url); empilhouPainel.current = true; }
     } catch { /* sem histórico */ }
     setPainel(novo);
-  }, []);
+  }, [param]);
 
   /** Da lista, direto no painel de cima (⋮ › Informar recebimento): uma entrada só; fechar o painel volta à lista */
   const abrirComPainel = useCallback((conta: string, novo: PainelEmpilhado) => {
