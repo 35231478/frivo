@@ -46,6 +46,12 @@ vi.mock("next/link", async () => {
   return { default: ({ href, children, ...rest }: any) => React.createElement("a", { href: String(href), ...rest }, children) };
 });
 
+// Parte 16: o "Responder" do chamado (client) usa o router; fora do App Router do Next, um router de mentira
+vi.mock("next/navigation", async (orig) => ({
+  ...(await orig<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh() {}, push() {}, replace() {}, back() {}, forward() {}, prefetch() {} }),
+}));
+
 const comoAdmin = () => { sessao.atual = { user: { id: "uA", name: "Ana", email: "ana@x.com", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null } }; };
 const comoContato = (p: Record<string, boolean> = {}, extra: Record<string, unknown> = {}) => {
   sessaoPortal.atual = { user: { id: "ct1", name: "Carlos Contato", email: "contato@cliente.com", clienteId: "c1", clienteNome: "Hospital", empresaId: "e1", permissoes: p, ...extra } };
