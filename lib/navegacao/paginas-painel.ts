@@ -32,7 +32,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/estoque", "/estoque/[id]", "/estoque/contagens", "/estoque/contagens/[id]", "/estoque/contagens/[id]/contar",
   "/estoque/devolucao", "/estoque/devolucao/[id]", "/estoque/notas", "/estoque/notas/[id]", "/estoque/separacao",
   "/estoque/separacao/[id]",
-  "/financeiro", "/financeiro/categorias", "/financeiro/contas-bancarias", "/financeiro/contas-financeiras", "/financeiro/contas-financeiras/[id]", "/financeiro/contas-financeiras/[id]/editar", "/financeiro/contas-pagar", "/financeiro/contas-pagar/[id]",
+  "/financeiro", "/financeiro/categorias", "/financeiro/centros-custo", "/financeiro/contas-bancarias", "/financeiro/contas-financeiras", "/financeiro/contas-financeiras/[id]", "/financeiro/contas-financeiras/[id]/editar", "/financeiro/contas-pagar", "/financeiro/contas-pagar/[id]",
   "/financeiro/contas-pagar/[id]/editar", "/financeiro/contas-pagar/nova", "/financeiro/contas-receber",
   "/financeiro/contas-receber/importar", "/financeiro/contas-receber/nova", "/financeiro/custo-pessoal", "/financeiro/custo-pessoal/colaborador",
   "/financeiro/custo-pessoal/colaborador/[id]", "/financeiro/custo-pessoal/encargos", "/financeiro/custo-pessoal/importar",

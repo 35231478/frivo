@@ -20,6 +20,7 @@ import { Stamp, AlertTriangle,
   ChevronLeft, MoreVertical, LogOut, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
   History,
+  Target,
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;
@@ -178,6 +179,8 @@ const FINANCEIRO: Secao[] = [
         // Plano de categorias (Contas a receber, PR 2) e Fornecedores: Financeiro › Cadastros, como lá
         tipo: "grupo", label: "Cadastros", icone: Tags, itens: [
           { href: "/financeiro/categorias", icone: Tags, label: "Categorias financeiras", modulo: "financeiro" },
+          // Centros de custo ao lado das categorias, como no Conta Azul (docs/financeiro/paridade-demais-telas.md, Parte 4)
+          { href: "/financeiro/centros-custo", icone: Target, label: "Centros de custo", modulo: "financeiro" },
           { href: "/financeiro/fornecedores", icone: Truck, label: "Fornecedores", modulo: "financeiro" },
         ],
       },
