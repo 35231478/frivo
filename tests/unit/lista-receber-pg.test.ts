@@ -146,15 +146,35 @@ describe.skipIf(!URL_PG)("Contas a receber, a lista do PR 6 (PostgreSQL real)", 
     expect((await tela({ origem: "XYZ" })).total).toBe((await tela()).total);
   });
 
-  it("data do lançamento (o dia em que foi criada, em Brasília) e previsão (dia civil)", async () => {
+  it("data de cadastro (o dia em que foi criada, em Brasília), data do lançamento (a competência; sem ela, o vencimento) e previsão (dia civil)", async () => {
     await prisma.contaReceber.update({ where: { id: "CT" }, data: { criadoEm: new Date("2026-11-08T02:30:00.000Z") } }); // 07/11 às 23h30 em Brasília
-    expect(await numeros({ lancDe: "2026-11-07", lancAte: "2026-11-07" })).toEqual(["CT"]);
-    expect(await numeros({ lancDe: "2026-11-08", lancAte: "2026-11-08" })).toEqual([]);
+    expect(await numeros({ cadDe: "2026-11-07", cadAte: "2026-11-07" })).toEqual(["CT"]);
+    expect(await numeros({ cadDe: "2026-11-08", cadAte: "2026-11-08" })).toEqual([]);
+    // Lançamento: a competência manda (M-A: competência 01/11, vence 20/11); sem ela, o vencimento (CT vence 15/11)
+    expect(await numeros({ lancDe: "2026-11-01", lancAte: "2026-11-01" })).toContain("M-A");
+    expect(await numeros({ lancDe: "2026-11-20", lancAte: "2026-11-20" })).not.toContain("M-A");
+    expect(await numeros({ lancDe: "2026-11-15", lancAte: "2026-11-15" })).toEqual(["CT"]);
+    await prisma.contaReceber.update({ where: { id: "CT" }, data: { dataCompetencia: d("2026-10-31") } });
+    expect(await numeros({ lancDe: "2026-10-31", lancAte: "2026-10-31" })).toEqual(["CT"]);
+    expect(await numeros({ lancDe: "2026-11-15", lancAte: "2026-11-15" })).toEqual([]);
+    await prisma.contaReceber.update({ where: { id: "CT" }, data: { dataCompetencia: null } });
     await prisma.contaReceber.update({ where: { id: "M-A" }, data: { previsaoRecebimento: d("2026-11-25") } });
     expect(await numeros({ prevDe: "2026-11-25", prevAte: "2026-11-25" })).toEqual(["M-A"]);
     expect(await numeros({ prevDe: "2026-11-26" })).toEqual([]);
     expect((await tela({ q: "M-A" })).contas[0].previsaoRecebimento).toMatch(/^2026-11-25/);
     await prisma.contaReceber.update({ where: { id: "M-A" }, data: { previsaoRecebimento: null } });
+  });
+
+  it("recebimento (dia civil) e recorrência (Sim / Não)", async () => {
+    await prisma.contaReceber.update({ where: { id: "M-A" }, data: { dataRecebimento: d("2026-11-12") } });
+    expect(await numeros({ recDe: "2026-11-12", recAte: "2026-11-12" })).toEqual(["M-A"]);
+    expect(await numeros({ recDe: "2026-11-13" })).toEqual([]);
+    await prisma.contaReceber.update({ where: { id: "M-A" }, data: { dataRecebimento: null } });
+    const sim = await numeros({ recorrencia: "SIM" });
+    const nao = await numeros({ recorrencia: "NAO" });
+    expect(sim).toContain("REP");
+    expect(nao).not.toContain("REP");
+    expect(sim.length + nao.length).toBe((await numeros()).length);
   });
 
   it("ordem pelo banco: total desc, previsão com as vazias no fim; a página vem depois de ordenar", async () => {

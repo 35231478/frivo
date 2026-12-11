@@ -135,8 +135,8 @@ describe("Contas a Receber", () => {
     expect($("[data-menu-lote]")).toBeNull();
     await clicar($("[data-acoes-lote]"));
     expect($$("[data-menu-lote] [data-acao-lote]").map((b) => [b.getAttribute("data-acao-lote"), txt(b)])).toEqual([
-      ["cobranca", "Download de cobrança"], ["baixar", "Definir como recebido"], ["emAberto", "Definir como em aberto"],
-      ["vencimento", "Alterar vencimento ou previsão"], ["valor", "Alterar valor"], ["conta", "Alterar conta"], ["cancelar", "Cancelar"],
+      ["cobranca", "Download de cobrança"], ["renegociar", "Renegociar"], ["baixar", "Definir como recebido"], ["emAberto", "Definir como em aberto"],
+      ["vencimento", "Alterar vencimento e/ou previsão"], ["valor", "Alterar valor"], ["conta", "Alterar conta"], ["cancelar", "Cancelar"],
     ]);
     expect($("[data-acoes-lote]")!.getAttribute("aria-expanded")).toBe("true");
     await clicar($("[data-limpar-escolha]"));
