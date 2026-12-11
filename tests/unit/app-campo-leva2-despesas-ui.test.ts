@@ -398,7 +398,9 @@ describe("escritório: as despesas na OS", () => {
     expect(texto($("[data-despesas-vazio]"))).toContain("Nenhuma despesa adicionada.");
     const botao = $<HTMLButtonElement>("[data-adicionar-despesa]")!;
     expect(botao.disabled).toBe(true);
-    expect(botao.getAttribute("aria-label")).toMatch(/lançada pelo técnico, no app/);
+    // Sem a permissão de editar a OS (a montagem acima não passa): desabilitado, com o motivo. O lançamento pelo
+    // escritório está em os-despesa-escritorio-ui.test.ts
+    expect(botao.getAttribute("aria-label")).toMatch(/permissão de editar ordens de serviço/);
   });
 });
 

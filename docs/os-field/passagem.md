@@ -10,17 +10,18 @@ documentos da fase 1 estão nesta pasta: `README.md`, `diagnostico.md`, `propost
 **Publicado antes:** partes 1 a 8a do plano (`igual-ao-field.md`), nos PRs #715, #716, #724, #726 e #732. O painel
 comum "Detalhe do lançamento" entrou pelo #731 (sessão do financeiro).
 
-**Abertos nesta sessão, empilhados (publicar nesta ordem, cada um vai em cima do anterior):**
+**PRs desta sessão:**
 
-| PR | Branch | O que faz |
-|---|---|---|
-| #734 | `claude/friendly-cannon-0uoox7` (base master) | Parte 9a, **Movimentações** igual ao Field: "Filtrar por" Depósito/Inventário com contagem, busca, lista com o que cada movimento fez, vazio com o 0. Frivo no alto: "Conferir materiais" e "Solicitar compra" (abrem os recolhidos "Materiais da OS" e "Compras" logo abaixo). Rota nova `GET /api/ordens/[id]/movimentacoes` (`lib/os/movimentacoes-server.ts`), só leitura, sem SQL |
-| #735 | `…-p2` (base #734) | Parte 9b, **Orçamentos** igual ao Field: "Orçamentos (n)" com "Adicionar orçamento" e "Vincular existente"; vazio com o 0; "Remover da OS" só desfaz a ligação (pergunta antes) |
-| #736 | `…-p3` (base #735) | Parte 9c, **Cobrança**: conferido que o Abrir usa o painel do #731 e que Esc, X, Voltar e o voltar do navegador fecham ficando na aba. O link da própria OS dentro do painel agora fecha o painel |
-| #741 | `…-p4` (base #736) | Parte 9d, **varredura** da OS e da lista: Esc fecha a OS; "Registrar uso do produto"; botão dentro do vazio em Produtos e Serviços; motivo nos botões desabilitados; tabela da **Lista de OS** em `cliques.md` |
+| PR | Branch | O que faz | Situação |
+|---|---|---|---|
+| #734 | `claude/friendly-cannon-0uoox7` | Parte 9a, **Movimentações** igual ao Field: "Filtrar por" Depósito/Inventário com contagem, busca, lista com o que cada movimento fez, vazio com o 0. Frivo no alto: "Conferir materiais" e "Solicitar compra". Rota `GET /api/ordens/[id]/movimentacoes`, só leitura | Publicado |
+| #735 | `…-p2` | Parte 9b, **Orçamentos** igual ao Field: "Orçamentos (n)", "Adicionar orçamento", "Vincular existente", vazio com o 0, "Remover da OS" só desfaz a ligação | Publicado |
+| #736 | `…-p3` | Parte 9c, **Cobrança** com o painel comum do #731; o link da própria OS no painel fecha o painel | Vai dentro do #741 (o Edione fecha o #736) |
+| #741 | `…-p4` (base master) | Parte 9d, **varredura** da OS e da lista (Esc fecha a OS, "Registrar uso do produto", motivos nos desabilitados, tabela da Lista de OS). Traz o master (#737, #739, #742): o conflito em `contas-receber-vinculadas.tsx` foi resolvido mantendo o painel comum (props `painel`, `onAbrirPainel`, `onFecharPainel` do master) e o embrulho do link da própria OS | CI verde, PRONTO PARA PUBLICAR |
+| #746 | `…-p5` (base `…-p4`) | Parte 10, **"Adicionar despesa"** pelo escritório (pendência 1): a janela do Field + Dia e Quem pagou; entra "a aprovar" e segue o caminho da despesa do app (`lancarDespesaEscritorio` em `lib/execucao/despesas.ts`, `POST /api/ordens/[id]/despesas-campo`); o app mostra "Lançada pelo escritório" e não corrige; o selo da aba acompanha | Aberto; publicar depois do #741 |
 
-Nenhum SQL nesta sessão. A despesa paga pela empresa **continua** sem lançamento no caixa: a pergunta está com o
-Edione e não se muda até ele responder.
+Nenhum SQL nesta sessão. A despesa paga pela empresa **continua** sem lançamento no caixa (a lançada pelo
+escritório também): a pergunta está com o Edione e não se muda até ele responder.
 
 **Prints do Field que não chegaram:** o pedido falava em 30 prints, com fl-01 a fl-10 (lista de OS, filtros, colunas,
 OS por cima da lista, Despesas com o modal "Adicionar despesa", Movimentações, Orçamentos, Produtos). Só chegaram 20
@@ -30,13 +31,14 @@ OS por cima da lista, Despesas com o modal "Adicionar despesa", Movimentações,
 
 1. **Quando os prints fl-01 a fl-10 chegarem:** comparar a lista de OS (filtros, colunas, ordem, paginação) e a OS
    por cima da lista com o Field, e corrigir cada diferença. A tabela da lista já está em `cliques.md`.
-2. **Despesas, modal "Adicionar despesa"** (pendência 1 de `cliques.md`: lançar despesa pelo escritório). Campos do
-   Field: Atividade*, Tipo*, Colaborador*, Valor*, Observação, Comprovante. Ligar ao mesmo fluxo da despesa do app
-   (`lib/execucao/despesas.ts`), para o financeiro sair sozinho como hoje. **Não mudar** o que acontece com a despesa
-   paga pela empresa até o Edione responder.
-3. **Pendências 2 a 6 de `cliques.md`:** Esc no menu Mais opções (`components/ui`, fora do escopo); "Visualizado
-   em" gravado pelo app; tela de Marcadores e Classificações; idioma, "Ver mais" e totais no relatório do cliente;
-   responder pelo portal.
+2. ~~Despesas, "Adicionar despesa"~~: feito no #746. Quando o Edione responder sobre a despesa paga pela empresa,
+   a mudança vale para as duas (app e escritório): é a aprovação (`aprovarDespesa`) que decide.
+3. **Pendências 2 a 6 de `cliques.md`**, na ordem sugerida: tela de Marcadores e Classificações em Configurações
+   (renomear e desativar; hoje só cria pela OS); idioma, "Ver mais" e totais no relatório do cliente; responder pelo
+   portal; "Visualizado em" gravado pelo app (sessão do app); Esc no menu Mais opções (`components/ui`, fora do
+   escopo desta frente).
+4. **Testes de banco locais:** `PG_TESTE_URL="postgresql://frivo:frivo@localhost:5432/frivo_qa" npx vitest run
+   tests/unit/os-despesa-escritorio-pg` (o usuário `frivo` cria e apaga o schema de teste).
 
 ### Como rodar aqui
 

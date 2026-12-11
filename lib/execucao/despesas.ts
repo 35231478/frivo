@@ -7,6 +7,7 @@
  *    o mapa de categorias e as despesas de uma OS (o custo fica na OS);
  *  - sino: as pendentes.
  */
+import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { escopoDaSessao } from "@/lib/tecnico/escopo";
@@ -26,6 +27,7 @@ import type { Ator, ContextoExecucao } from "@/lib/execucao/contexto";
 import {
   categoriaFinanceiraDe, dataDespesaValida, detalhesDoReenvio, lerMapa, MSG_DESPESA_DECIDIDA_CORRIGIR, MSG_REENVIO_APROVADA, MSG_REENVIO_SEM_MUDANCA, MSG_REENVIO_SO_RECUSADA, MSG_DESPESA_DE_OUTRO, MSG_DESPESA_EXCLUIDA,
   MSG_DESPESAS_DESLIGADAS, MSG_DESPESAS_DESLIGADAS_CORRIGIR, MSG_JA_DECIDIDA, MSG_SEM_COLABORADOR, mudancasDaDespesa, NOME_CATEGORIA, resumoDaDespesa,
+  dataDespesaEscritorioValida, lancadaPeloEscritorio, MSG_DESPESA_DO_ESCRITORIO, PREFIXO_DESPESA_ESCRITORIO, type DadosDespesaEscritorio,
   situacaoDespesa, type CategoriaDespesa, type DadosDespesa, type DespesaTela, type EdicaoDespesa, type MapaCategorias, type Pagamento, type StatusDespesa,
 } from "@/lib/tecnico/despesas";
 
@@ -126,6 +128,49 @@ export async function lancarDespesa(
   }
 }
 
+/**
+ * O ESCRITÓRIO lança a despesa pela OS (aba Despesas, "Adicionar despesa", como no Field): na atividade desta OS, em
+ * nome do colaborador que gastou. Entra "a aprovar", como a do app, e segue o mesmo caminho: a aprovação em Despesas de
+ * campo gera o reembolso (do bolso) ou só põe no custo da OS (paga pela empresa). Nada vai ao financeiro aqui, então
+ * não há lançamento em dobro. A política "exige foto" da empresa vale também aqui; "Lançar despesas pelo app" não
+ * (é do app). O colaborador vê a despesa no app, mas não corrige nem exclui (quem lançou foi o escritório).
+ */
+export async function lancarDespesaEscritorio(
+  empresaId: string, usuarioId: string, osId: string, d: DadosDespesaEscritorio, hoje: string = chaveHojeBR(),
+): Promise<Resultado<{ id: string }>> {
+  const invalida = dataDespesaEscritorioValida(d.data, hoje);
+  if (invalida) return erro(422, invalida);
+  const [atividade, tecnico, politica] = await Promise.all([
+    prisma.atividadeOs.findFirst({ where: { id: d.atividadeId, empresaId, ordemServicoId: osId }, select: { id: true } }),
+    prisma.tecnico.findFirst({ where: { id: d.tecnicoId, empresaId, ativo: true }, select: { id: true } }),
+    configDaEmpresa(empresaId),
+  ]);
+  if (!atividade) return erro(422, "Escolha uma atividade desta OS.");
+  if (!tecnico) return erro(422, "Escolha um colaborador ativo da empresa.");
+  if (politica.exigeFoto && !d.foto) return erro(422, "A empresa pede o comprovante em toda despesa: anexe a foto do cupom.");
+  if (d.foto) {
+    const v = validarDataUrl(d.foto, "cupom.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_CUPOM, mensagemTipo: "Anexe a foto do cupom (JPG, PNG, WEBP ou HEIC)." });
+    if (!v.ok) return erro(400, v.erro);
+  }
+  const cupom = d.foto ? await guardarCupom(empresaId, d.foto) : null;
+  const descricao = (d.descricao ?? "").trim() || null;
+  const criada = await criarComArquivo([cupom?.guardado], () => prisma.despesaCampo.create({
+    data: {
+      empresaId, tecnicoId: d.tecnicoId, usuarioId, ordemServicoId: osId, atividadeId: d.atividadeId,
+      categoria: d.categoria, valor: d.valor, data: diaCivilDeChave(d.data)!, pagamento: d.pagamento, descricao,
+      clientId: `${PREFIXO_DESPESA_ESCRITORIO}${randomUUID()}`, lancadaEm: new Date(),
+      ...(cupom && { foto: { create: cupom.campos } }),
+    },
+    select: { id: true },
+  }));
+  // O mesmo aviso "Despesa para aprovar" da despesa do app (menos para quem lançou)
+  agendarPush(() => notificarDespesa({
+    empresaId, despesaId: criada.id, situacao: "ENVIADA", autorUsuarioId: usuarioId,
+    descricao: descricao || NOME_CATEGORIA[d.categoria], valor: d.valor, url: URL_DESPESAS_ESCRITORIO,
+  }));
+  return { ok: true, status: 201, dados: { id: criada.id } };
+}
+
 /* ───────── D7: o colaborador corrige ou exclui (enquanto o escritório não decidiu) ───────── */
 
 const SELECT_COMPARAR = { id: true, tecnicoId: true, status: true, categoria: true, valor: true, data: true, pagamento: true, descricao: true } as const;
@@ -144,6 +189,7 @@ async function despesaParaCorrigir(ator: Ator, clientId: string): Promise<{ ok: 
     return ex ? { ok: "excluida" } : { ok: false, r: erro(404, "Despesa não encontrada.") };
   }
   if (d.tecnicoId !== tecnicoId) return { ok: false, r: erro(403, MSG_DESPESA_DE_OUTRO) };
+  if (lancadaPeloEscritorio(clientId)) return { ok: false, r: erro(403, MSG_DESPESA_DO_ESCRITORIO) };
   if (d.status !== "PENDENTE") return { ok: false, r: erro(409, MSG_DESPESA_DECIDIDA_CORRIGIR) };
   return { ok: true, d, tecnicoId };
 }
@@ -209,6 +255,7 @@ export async function reenviarDespesa(ator: Ator, d: EdicaoDespesa, hoje: string
     return erro(404, ex ? MSG_DESPESA_EXCLUIDA : "Despesa não encontrada.");
   }
   if (atual.tecnicoId !== tecnicoId) return erro(403, MSG_DESPESA_DE_OUTRO);
+  if (lancadaPeloEscritorio(d.clientId)) return erro(403, MSG_DESPESA_DO_ESCRITORIO);
   // Reenvio repetido pela fila (já está pendente): a correção de sempre — o que já vale não muda, nada novo na trilha
   if (atual.status === "PENDENTE") return editarDespesa(ator, d, hoje);
   if (atual.status === "APROVADA") return erro(409, MSG_REENVIO_APROVADA);
@@ -273,6 +320,7 @@ const paraTela = (d: LinhaTela, quando: QuandoTipo): DespesaTela => {
     id: d.id, clientId: d.clientId, categoria: d.categoria as CategoriaDespesa, valor: Number(d.valor), data: chaveDiaCivil(d.data), pagamento: d.pagamento as Pagamento,
     descricao: d.descricao, osNumero: d.ordemServico ? d.ordemServico.chamadoNumero ?? d.ordemServico.numero : null,
     situacao: situacaoDespesa({ status: d.status, pagamento: d.pagamento, contaPaga: paga }), motivoRecusa: d.motivoRecusa,
+    ...(lancadaPeloEscritorio(d.clientId) && { doEscritorio: true }),
     previsao: d.status === "APROVADA" && d.pagamento === "PROPRIO" && r && r.status !== "CANCELADO"
       ? textoPrevisao({ dia: r.dataVencimento ? chaveDiaCivil(r.dataVencimento) : null, tipo: r.reembolsoTipo as "AGRUPADO" | "ANTECIPADO" | "AVULSO" | null, pagoEm: r.status === "PAGO_TOTAL" && r.dataPagamento ? chaveDiaCivil(r.dataPagamento) : null, quando })
       : null,
