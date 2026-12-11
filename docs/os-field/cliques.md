@@ -42,24 +42,29 @@ em cada bloco.
 ## Lista de OS
 
 Varredura de 11/12 em `/ordens` (empresa de demonstração, 1366): 183 controles visíveis, nenhum sem ação. O único
-desabilitado sem motivo era "Limpar filtros" sem filtro: agora diz "Nenhum filtro aplicado". A comparação com os prints
-da lista do Field (lista, filtros e colunas) fica para quando os prints chegarem: nesta sessão eles não vieram.
+desabilitado sem motivo era "Limpar filtros" sem filtro: agora diz "Nenhum filtro aplicado".
 
-| Clique | Frivo | Ligado |
-|---|---|---|
-| Ajuda (ícone ao lado do título e do período) | Abre a dica | Sim |
-| Nova OS | Abre `/ordens/nova` no lugar (página fixa, sem painel) | Sim |
-| Período: anterior, mês e seguinte | Troca o mês; o mês abre os atalhos de período | Sim |
-| Pesquisar | Busca pelo número, cliente e descrição | Sim |
-| Mais filtros | Abre os filtros; o filtro escolhido aparece marcado e conta | Sim |
-| Limpar filtros | Zera filtros e busca; sem filtro, desabilitado com o motivo | Sim |
-| Exportar | Baixa a planilha da lista com os filtros (`/api/ordens/export`) | Sim |
-| Colunas | Escolhe as colunas da tabela | Sim |
-| Ordenar (Número, Cliente, Status, Abertura, Prevista, Prioridade) | Ordena pela coluna; outro clique inverte | Sim |
-| Selecionar (todos da página e cada linha) | Marca para as ações em lote | Sim |
-| Número da OS (e a linha) | Abre a OS por cima da lista (ver "Entrar, sair e voltar") | Sim |
-| Cancelar OS (na linha) | Pergunta "Cancelar a OS-n?" com o impacto e cancela (nada é apagado; "Reabrir" desfaz). Só com `ordens.excluir` | Sim |
-| Itens por página e paginação | Troca a página; anterior e próxima desabilitadas nas pontas | Sim |
+Parte 11 (12/12): comparada com os prints fl-01 a fl-04 do Field. Prints do Frivo: `prints/parte11-lista-1366.png`,
+`parte11-filtros-1366.png`, `parte11-colunas-1366.png`, `parte11-lista-390.png` e `parte11-filtros-390.png`.
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Alto da lista | Colunas, Filtrar, Atualizar, Exportar (ícone) e Nova OS | Igual, na mesma ordem. No celular, Colunas sai (lá a lista é de cartões) e Atualizar fica só o ícone | Sim (`lista-os-field-ui`) |
+| Colunas | Pesquisar, "Todas as colunas", marcar cada uma, arrastar para mudar a ordem, Restaurar padrão | Igual: "Pesquisar coluna…", "Todas as colunas" (as obrigatórias ficam), arrastar ou setas ↑ ↓, Restaurar padrão (no padrão, apagado com o motivo). Guardado por pessoa. Vale para todas as tabelas do Frivo | Sim |
+| Filtrar | Gaveta "Filtros" à direita: aba Todos, aviso, "Buscar filtros…", um cartão por filtro com estrela e seta | Igual: aba Todos e, com estrela, Favoritos; o aviso diz o que a lista mostra; "Pesquisar filtros…"; cada cartão com a estrela (guardada para a pessoa, no navegador e no servidor), a seta que recolhe e, ligado, o X que tira só ele. No rodapé, "Limpar filtros" e "Ver a lista". O número no botão diz quantos estão ligados | Sim (`lista-os-field-ui`, `preferencias-api-pg`) |
+| Filtros do Field | Por identificador, descrição, tipo de OS, campo customizado, etiqueta, data de criação, data de abertura, estado, cliente, etiqueta do cliente, localização, CEP | Número da OS, Descrição, Tipo de OS, Marcador (as etiquetas da OS), Data de abertura (de/até), Estado (só os estados onde há local), Cliente, Localização e CEP, nessa ordem. Depois os do Frivo: Status, Prioridade, Prazo de execução, Prazo de atendimento, Técnico responsável, Atribuição, Origem, Contrato e Obra. **Sem par no Frivo:** campo customizado e etiqueta do cliente (o Frivo não tem esses cadastros); data de criação e de abertura são a mesma data no Frivo | Sim |
+| Atualizar | Carrega a lista de novo | Igual, girando enquanto carrega | Sim |
+| Exportar | Baixa a planilha | Baixa a planilha da lista com os filtros (`/api/ordens/export`) | Sim |
+| Nova OS | Abre a OS nova | Abre `/ordens/nova` no lugar (página fixa, sem painel) | Sim |
+| Colunas da tabela | Identificador, Tipo, Cliente, Localização, Endereço, Territórios, Subterritórios, Descrição… e Editar | Número, Cliente, **Localização** (a unidade), Status, Tipo de OS, Responsável, Abertura, Prevista, Prioridade, Equipe e Editar; **Endereço**, **Descrição**, **Marcadores**, Vendedor e Prazo ligam em Colunas. Territórios não existem no Frivo | Sim |
+| Editar (lápis na linha) | Abre a OS por cima da lista | Igual; ao lado, só no Frivo, Cancelar a OS | Sim |
+| Abrir a OS e o X | Abre por cima; o X volta à lista no mesmo lugar | Igual (ver "Entrar, sair e voltar") | Sim |
+| Itens por página e paginação | "Itens por página", "Exibindo 1-25 de 560", primeira, anterior, próxima e última | "Mostrando 1–25 de 47", itens por página (25, 50, 100, lembrado) e os números das páginas no lugar de primeira e última; anterior e próxima desabilitadas nas pontas | Sim |
+| Período, Pesquisar e filtros rápidos (Frivo) | — | Ficam na faixa logo abaixo do título: o período, a busca pelo número, cliente e descrição, e os filtros rápidos (Sem agendamento, A faturar…). "Limpar filtros" ali tira também os da gaveta | Sim |
+| Ajuda (ícone ao lado do título e do período) | — | Abre a dica | Sim |
+| Ordenar (Número, Cliente, Status, Abertura, Prevista, Prioridade) | Ordena pela coluna | Igual; outro clique inverte | Sim |
+| Selecionar (todos da página e cada linha) | Marca | Marca para as ações em lote | Sim |
+| Cancelar OS (na linha, Frivo) | — | Pergunta "Cancelar a OS-n?" com o impacto e cancela (nada é apagado; "Reabrir" desfaz). Só com `ordens.excluir` | Sim |
 
 ## Cabeçalho
 

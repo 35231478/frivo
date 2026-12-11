@@ -81,6 +81,17 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (sp.projetoId) where.projetoVinculo = { projetoId: sp.projetoId };
   if (sp.tipoOsId) where.atividades = { some: { tipoOsId: sp.tipoOsId } };
   if (sp.numero) where.numero = { contains: sp.numero, mode: "insensitive" };
+  // Os filtros da gaveta que vieram do Field: descrição, marcador (etiqueta), data de abertura, estado, localização e CEP
+  if (sp.descricao) where.descricao = { contains: sp.descricao, mode: "insensitive" };
+  if (sp.marcadorId) where.marcadores = { some: { marcadorId: { in: sp.marcadorId.split(",").filter(Boolean) } } };
+  const abertura = periodoInstanteBR(sp.criadoDe, sp.criadoAte);
+  if (abertura) where.criadoEm = abertura;
+  const unidade: any = {};
+  if (sp.uf) unidade.estado = { in: sp.uf.split(",").filter(Boolean) };
+  if (sp.localizacao) unidade.nome = { contains: sp.localizacao, mode: "insensitive" };
+  const cep = (sp.cep ?? "").replace(/\D/g, "");
+  if (cep) unidade.OR = [{ cep: { contains: cep } }, { cep: { contains: cep.length > 5 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep } }];
+  if (Object.keys(unidade).length) where.unidade = unidade;
   const e: any[] = [];
   const semAgenda = sp.agenda === FILTRO_SEM_AGENDAMENTO;
   // "Sem agendamento" (filtro rápido): as OS sem data nenhuma — não cabem em período, então ele não se aplica

@@ -159,12 +159,11 @@ describe("lista de OS: barra enxuta", () => {
     expect(celula("sem").querySelector("[data-prazo-herdado], [data-prazo-proprio]")).toBeNull();
   });
 
-  it("filtro Prazo de atendimento em 'Mais filtros': vencendo e estourado vão para a URL (?atendimento=) — separado do Prazo de execução", async () => {
+  it("filtro Prazo de atendimento na gaveta Filtros: vencendo e estourado vão para a URL (?atendimento=) — separado do Prazo de execução", async () => {
     await montar();
-    await clicar($("[data-mais-filtros]"));
+    await clicar($("[data-abrir-filtros]"));
     // os dois filtros de prazo têm cada um o seu nome
-    expect([txt($("[data-filtro-opcao=prazo]")), txt($("[data-filtro-opcao=atendimento]"))]).toEqual(["Prazo de execução", "Prazo de atendimento"]);
-    await clicar($("[data-filtro-opcao=atendimento]"));
+    expect([txt($("[data-cartao-filtro=prazo] h3")), txt($("[data-cartao-filtro=atendimento] h3"))]).toEqual(["Prazo de execução", "Prazo de atendimento"]);
     const sel = $<HTMLSelectElement>("select[aria-label='Prazo de atendimento']")!;
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["", "Todos"], ["vencendo", "Vencendo"], ["estourado", "Estourado"]]);
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, "estourado"); sel.dispatchEvent(new Event("change", { bubbles: true })); });
@@ -173,7 +172,8 @@ describe("lista de OS: barra enxuta", () => {
     // chegando pelo sino (?atendimento=vencendo): o filtro já aparece ligado, conta como ativo e "Limpar filtros" o tira
     await montar("atendimento=vencendo");
     expect(txt($("[data-filtros-ativos]"))).toBe("1");
-    expect($$("[data-filtro-caixa]").map((c) => c.getAttribute("data-filtro-caixa"))).toEqual(["atendimento"]);
+    await clicar($("[data-abrir-filtros]"));
+    expect($$("[data-cartao-filtro][data-ligado]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["atendimento"]);
     expect($<HTMLSelectElement>("select[aria-label='Prazo de atendimento']")!.value).toBe("vencendo");
     await clicar($("[data-limpar-filtros]"));
     expect(ultimaUrl()).toBe("/ordens?");
@@ -185,12 +185,13 @@ describe("lista de OS: barra enxuta", () => {
     // os dois juntos convivem na URL
     await montar("prazo=atrasadas&atendimento=estourado");
     expect(txt($("[data-filtros-ativos]"))).toBe("2");
-    expect($$("[data-filtro-caixa]").map((c) => c.getAttribute("data-filtro-caixa")).sort()).toEqual(["atendimento", "prazo"]);
+    await clicar($("[data-abrir-filtros]"));
+    expect($$("[data-cartao-filtro][data-ligado]").map((c) => c.getAttribute("data-cartao-filtro")).sort()).toEqual(["atendimento", "prazo"]);
   });
 
-  it("filtro Prazo em 'Mais filtros': atrasadas, vencem hoje e com atraso justificado vão para a URL (?prazo=) e contam como filtro ativo", async () => {
+  it("filtro Prazo na gaveta Filtros: atrasadas, vencem hoje e com atraso justificado vão para a URL (?prazo=) e contam como filtro ativo", async () => {
     await montar();
-    await clicar($("[data-mais-filtros]")); await clicar($("[data-filtro-opcao=prazo]"));
+    await clicar($("[data-abrir-filtros]"));
     const sel = $<HTMLSelectElement>("select[aria-label='Prazo de execução']")!;
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["", "Todos"], ["atrasadas", "Atrasadas"], ["hoje", "Vencem hoje"], ["justificadas", "Com atraso justificado"]]);
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, "atrasadas"); sel.dispatchEvent(new Event("change", { bubbles: true })); });
@@ -199,7 +200,8 @@ describe("lista de OS: barra enxuta", () => {
     // chegando pelo sino/dashboard (?prazo=atrasadas): o filtro já aparece ligado, e "Limpar filtros" o tira
     await montar("prazo=atrasadas");
     expect(txt($("[data-filtros-ativos]"))).toBe("1");
-    expect($$("[data-filtro-caixa]").map((c) => c.getAttribute("data-filtro-caixa"))).toEqual(["prazo"]);
+    await clicar($("[data-abrir-filtros]"));
+    expect($$("[data-cartao-filtro][data-ligado]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["prazo"]);
     expect($<HTMLSelectElement>("select[aria-label='Prazo de execução']")!.value).toBe("atrasadas");
     await clicar($("[data-limpar-filtros]"));
     expect(ultimaUrl()).toBe("/ordens?");
@@ -226,12 +228,12 @@ describe("lista de OS: barra enxuta", () => {
     expect(ultimaUrl()).toBe("/ordens?periodo=hoje&ref=2026-11-02");
   });
 
-  it("os filtros ativos aparecem sozinhos; 'Mais filtros' lista os demais; 'Limpar filtros' zera os filtros e a busca, não o período", async () => {
+  it("os filtros ligados contam no 'Filtrar' e ficam marcados na gaveta; 'Limpar filtros' zera os filtros e a busca, não o período", async () => {
     await montar("periodo=semana&status=ABERTA,AGENDADA&busca=split&clienteId=c1");
     expect(txt($("[data-filtros-ativos]"))).toBe("2"); // status + clienteId (a busca não conta)
-    expect($$("[data-filtro-caixa]").map((c) => c.getAttribute("data-filtro-caixa"))).toEqual(["status", "clienteId"]); // os ativos já aparecem
-    await clicar($("[data-mais-filtros]")); await clicar($("[data-filtro-opcao=prioridade]")); // e a prioridade entra pelo menu
-    const chips = $$("[data-painel-filtros] button[aria-pressed]");
+    await clicar($("[data-abrir-filtros]"));
+    expect($$("[data-cartao-filtro][data-ligado]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["clienteId", "status"]); // na ordem da gaveta
+    const chips = $$("[data-corpo-filtro=status] button[aria-pressed], [data-corpo-filtro=prioridade] button[aria-pressed]");
     expect(chips.length).toBeGreaterThan(8);
     expect(chips.filter((c) => c.getAttribute("aria-pressed") === "true").map(txt)).toEqual(["Aberta", "Agendada"]);
     await clicar(chips.find((c) => txt(c) === "Agendada")!);
