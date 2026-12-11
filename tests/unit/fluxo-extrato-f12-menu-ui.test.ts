@@ -65,6 +65,7 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
       "Extrato de movimentações",
       "Fluxo de caixa",
       "Histórico",
+      "Relatórios",
       "Cadastros",
       "Notas fiscais", "Dados fiscais (NFS-e)", "Custo de pessoal",
     ]);

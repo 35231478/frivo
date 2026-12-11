@@ -136,7 +136,7 @@ const fetchFalso = vi.fn(async (url: string, init?: RequestInit): Promise<Respon
   if (url.startsWith("/api/tecnico/atividades/")) return json(retrato(decodeURIComponent(url.split("/").pop()!)));
   if (url === "/api/tecnico/sync") {
     const corpo = JSON.parse(String(init!.body));
-    enviadas.push(...corpo.operacoes);
+    enviadas.push(...corpo.operacoes.filter((o: any) => o.tipo !== "visualizada")); // a 1ª abertura (parte 14): teste próprio
     let mudou = false;
     const resultados = corpo.operacoes.map((o: any) => {
       if (o.tipo !== "comentario") return { id: o.id, ok: true, status: 200 };

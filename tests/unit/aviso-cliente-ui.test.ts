@@ -102,7 +102,7 @@ const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
   if (url === "/api/tecnico/sync") {
     const corpo = JSON.parse(String(init!.body));
     lotes.push(corpo);
-    enviadas.push(...corpo.operacoes);
+    enviadas.push(...corpo.operacoes.filter((o: any) => o.tipo !== "visualizada")); // a 1ª abertura (parte 14): teste próprio
     return json({
       resultados: corpo.operacoes.map((o: any) => {
         if (o.tipo === "iniciar") servidor.status[o.atividadeId] = "EM_ANDAMENTO";
@@ -191,6 +191,8 @@ const botaoRodape = (evento: EventoAviso) => $<HTMLButtonElement>(`[data-rodape-
 /** Os botões do rodapé da OS, na ordem (sem o ⋯ "Mais ações") */
 const acoesRodape = () => [...document.querySelectorAll("[data-rodape-os] button:not([data-mais-acoes])")].map((b) => texto(b));
 const avisosEnviados = () => enviadas.filter((o) => o.tipo === "avisoCliente");
+// sem a "visualizada" da 1ª abertura da OS (parte 14: teste próprio em app-tecnico-ui)
+const filaSemVista = async () => (await banco.fila()).filter((o) => o.tipo !== "visualizada");
 const naFila = async () => (await banco.fila()).filter((o) => o.tipo === "avisoCliente" && o.estado !== "enviada");
 const toasts = () => [...ditos];
 /** Os botões principais da execução (depois do "Cheguei"): o serviço, nunca mais "A caminho"/"Cheguei" */
@@ -625,7 +627,7 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
     await esperarAte(() => vista() === "os", "entrou na OS");
     await abrirDetalhes();
     await esperarAte(() => registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "chegada confirmada");
-    expect(await banco.fila()).toEqual([]); // subiu e o retrato novo já chegou: nada na fila
+    expect(await filaSemVista()).toEqual([]); // subiu e o retrato novo já chegou: nada na fila
     online = false;
     await reabrir();
     await esperarAte(() => $$("[data-cartao]").length === 3, "Meu dia do aparelho");
@@ -752,7 +754,7 @@ describe("N4: OS de DIA FUTURO não tem 'Cheguei' nem 'A caminho'; a de hoje vai
     expect(botaoRodape("A_CAMINHO")).toBeNull();
     expect(texto($("[data-rodape-os] [data-acao-principal='agendada']"))).toBe("Agendada para sex, 13 nov");
     expect($("[data-trava-chegada]")).toBeNull();
-    expect(await banco.fila()).toEqual([]);
+    expect(await filaSemVista()).toEqual([]);
   });
 
   it("OS de dia PASSADO (atrasada) segue como era: 'Cheguei' pergunta; cancelar não grava nada; confirmar registra e entra", async () => {
@@ -764,11 +766,11 @@ describe("N4: OS de DIA FUTURO não tem 'Cheguei' nem 'A caminho'; a de hoje vai
     expect(texto($("[data-confirmacao]"))).toContain("OS agendada para 11/11");
     expect(texto($("[data-confirmacao]"))).toContain("Registrar a chegada agora?");
     await clicar($("[data-confirmar-nao]"));
-    expect(await banco.fila()).toEqual([]);
+    expect(await filaSemVista()).toEqual([]);
     await clicar(botaoRodape("A_CAMINHO"));
     expect(texto($("[data-confirmacao]"))).toContain("Avisar o cliente agora?");
     await clicar($("[data-confirmar-nao]"));
-    expect(await banco.fila()).toEqual([]);
+    expect(await filaSemVista()).toEqual([]);
 
     await clicar(botaoRodape("CHEGOU"));
     await clicar($("[data-confirmar-sim]"));

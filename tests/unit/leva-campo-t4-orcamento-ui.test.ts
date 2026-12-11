@@ -79,7 +79,7 @@ async function escrever(el: HTMLTextAreaElement | null, v: string) {
   await act(async () => { el!.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
   await esperar(2);
 }
-const fila = async () => (await banco.fila()).map((o) => ({ tipo: o.tipo, dados: (o as any).dados }));
+const fila = async () => (await banco.fila()).filter((o) => o.tipo !== "visualizada").map((o) => ({ tipo: o.tipo, dados: (o as any).dados }));
 
 async function abrir(r: RetratoAtividade) {
   await banco.guardarRetrato(r, Date.now());

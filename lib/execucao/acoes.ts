@@ -742,6 +742,21 @@ export async function iniciarAtividade(ctx: ContextoExecucao, relogio: { em?: st
   return ok({ status: "EM_ANDAMENTO" });
 }
 
+/**
+ * OS igual ao Field (parte 14): o "Visualizado em" da atividade — a 1ª vez que o colaborador a abriu no app. Vale a hora
+ * do toque no aparelho (a fila pode chegar depois, sem sinal); só a 1ª grava (as seguintes não mudam nada). Não mexe no
+ * status nem no histórico: a OS mostra na atividade (components/os/ficha/editar-atividade).
+ */
+export async function registrarVisualizacao(ctx: ContextoExecucao, relogio: RelogioDaConclusao = {}) {
+  // Só conta quem é técnico da atividade (no modo técnico o contexto já conferiu que é dele); o gestor que espia pelo
+  // app não marca a atividade como vista pelo colaborador
+  const { tecnicoId, restrito } = ctx.escopo;
+  if (!tecnicoId || (!restrito && ctx.atividade.tecnicoId !== tecnicoId)) return ok({ gravou: false });
+  const visualizadaEm = momentoDaConclusao(relogio);
+  const { count } = await prisma.atividadeOs.updateMany({ where: { id: ctx.atividade.id, visualizadaEm: null }, data: { visualizadaEm } });
+  return ok({ gravou: count > 0 });
+}
+
 /** A trava da conclusão (Etapa 1): pelo menos 1 atendido e cada atendido completo. */
 export async function travaConclusao(empresaId: string, osId: string, atividadeId: string) {
   const exec = await carregarExecucao(empresaId, osId, atividadeId);

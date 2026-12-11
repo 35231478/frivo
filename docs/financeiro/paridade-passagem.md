@@ -40,10 +40,8 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
      várias, pede a conta.
    - Onde: o cabeçalho de `components/financeiro/extrato-view.tsx`, ao lado de Exportar e Imprimir. A importação
      é a de `app/(dashboard)/financeiro/contas-financeiras/[id]/page.tsx`.
-4. **Relatórios ▾ › "Relatórios financeiros"** depende da página nova (ver "Página Relatórios financeiros" abaixo).
-   - Fazer: um `ItemMenu` com link para `/financeiro/relatorios`, depois do "Fluxo de caixa mensal".
-   - Onde: `components/financeiro/extrato-view.tsx` (o `MenuAcoes rotulo="Relatórios"`) e o mesmo menu em
-     `components/financeiro/competencia-view.tsx`.
+4. ✅ **Relatórios ▾ › "Relatórios financeiros"**: feito no PR da página Relatórios (`docs/financeiro/relatorios.md`),
+   no Extrato, na Competência, no Contas a receber e no Contas a pagar.
 5. **A linha agendada continua "Em aberto"** (no Contas a pagar ela mostra "Agendado").
    - Conferir no CA se o Extrato dele mostra "Agendado". Se mostrar, a linha `ap-` usa `situacaoPagar` com o
      `agendadoEm`, como a lista do pagar.
@@ -70,10 +68,9 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
    - Fazer: achar o que difere entre o servidor e o navegador (data ou fuso formatados na renderização é o
      suspeito) e calcular igual nos dois.
    - Onde: `components/financeiro/resumo-lancamento.tsx`.
-10. **Relatórios ▾ tem só o "Fluxo de caixa mensal".**
-    - Conferir: o Relatórios ▾ da Visão de competência no CA. Se tiver "Relatórios financeiros", ligar como no
-      item 4.
-    - Onde: `components/financeiro/competencia-view.tsx`.
+10. **Relatórios ▾:** ganhou o "Relatórios financeiros", igual ao do Extrato (PR da página Relatórios).
+    - Conferir: o Relatórios ▾ da Visão de competência no CA. Se não tiver o item, tirar de
+      `components/financeiro/competencia-view.tsx`.
 11. **Diferença aceita (decisão 3 da paridade):** não há editar em lote na Competência, só Excluir.
 
 ### Contas a receber
@@ -119,29 +116,16 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
 
 ### Página "Relatórios financeiros"
 
-15. **O que é no CA:** uma página própria, aberta pelo Relatórios ▾ do Extrato, que reúne os relatórios do
-    financeiro. Não temos print dela.
-    - **Conferir:** o print da página, com a lista de relatórios e os grupos.
-    - **Pelo que o CA costuma oferecer:** DRE gerencial, Fluxo de caixa (diário e mensal), Análise por categorias,
-      Visão de competência, Contas a receber e a pagar (relação), Inadimplência e Centros de custo.
-    - **Sugestão:** criar `/financeiro/relatorios` como um índice de cartões, um por relatório, cada um com o
-      nome, uma linha do que mostra e o link para o que o Frivo já tem:
-      - Fluxo de caixa diário e mensal: `/financeiro/fluxo-caixa`;
-      - Análise por categorias: `/financeiro/fluxo-caixa/categorias`;
-      - Visão de competência: `/financeiro/competencia`;
-      - Relação de contas a receber e a pagar (PDF): os Relatórios ▾ de `contas-receber-view.tsx` e
-        `contas-pagar-view.tsx`;
-      - Histórico: `/financeiro/historico`;
-      - Faturamento de contratos: `/financeiro/faturamento-contratos`.
-    - **O que o Frivo não tem** (DRE gerencial, Inadimplência, Centros de custo) entra como cartão
-      "em breve", sem link, ou fica fora até existir. Decisão do Edione.
-    - **Permissão:** a mesma do Fluxo de caixa (`financeiro` › `fluxoCaixa`); cada cartão só aparece para quem
-      pode abrir o relatório.
-    - **Onde:**
-      - a página nova: `app/(dashboard)/financeiro/relatorios/page.tsx`;
-      - o item no menu lateral: `components/layout/sidebar.tsx`;
-      - a página nos atalhos: `lib/navegacao/paginas-painel.ts`;
-      - o link no Relatórios ▾: os itens 4 e 10.
+15. ✅ **Feita** (PR da página Relatórios): `/financeiro/relatorios`, no desenho do CA (abas Favoritos e Padrão,
+    grupos que abrem e fecham, estrela), só com os 8 relatórios que o Frivo tem e abrem de verdade. Tudo em
+    `docs/financeiro/relatorios.md`, com a tabela dos cliques.
+    - **Para o Edione decidir:** a lista do que o CA tem e o Frivo não (DRE, Visão de caixa, Análise de
+      inadimplentes, personalizados, agendador, os de Vendas, Compras e Estoque) está em `relatorios.md`, seção
+      "O que o Conta Azul tem e o Frivo não". Também se entram os relatórios do operacional que o CA não tem
+      (Relatório de manutenções e Cumprimento de prazos).
+    - **Onde:** a página em `app/(dashboard)/financeiro/relatorios/page.tsx`; a tela em
+      `components/financeiro/relatorios-view.tsx`; o catálogo (relatório novo entra aqui) em
+      `lib/financeiro/relatorios.ts`.
 
 ## Decisões desta sessão
 

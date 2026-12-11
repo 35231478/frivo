@@ -111,7 +111,7 @@ Parte 11 (12/12): comparada com os prints fl-01 a fl-04 do Field. Prints do Friv
 | Classificação | Escolhe da lista da empresa | Igual; "+ Nova classificação" cria sem sair. Renomear, inativar e excluir ficam em Configurações › Classificações da atividade (parte 12) | Sim (parte 7) |
 | Datas e horas, observação, conclusão | Edita | Igual, com os contadores | Sim |
 | Atribuição de equipe | Responsável e outros colaboradores | Igual, com equipe e veículo | Sim |
-| Visualizado em | Mostra quando o colaborador abriu | Igual (só mostra; quem grava é o app, pendência 3) | Em parte |
+| Visualizado em | Mostra quando o colaborador abriu | Igual: o app grava a 1ª abertura do técnico da atividade, mesmo sem sinal (parte 14) | Sim |
 | Salvar e continuar | Grava | Igual; o histórico guarda o antes e o depois | Sim |
 
 ## Formulários
@@ -200,8 +200,10 @@ empresa não mudou e continua à espera da resposta do Edione.
 2. ~~**Esc no menu Mais opções.**~~ Feito em 11/12 (parte 13), no componente comum (`components/ui/menu-acoes`), e
    vale para todo menu de ações do sistema: o Esc fecha o menu com o foco em qualquer lugar, fecha só o menu (a OS,
    a gaveta ou a janela de trás ficam) e devolve o foco ao botão.
-3. **"Visualizado em" gravado pelo app.** A coluna existe (parte 7) e a tela mostra. Gravar a primeira abertura da
-   atividade é do app do técnico.
+3. ~~**"Visualizado em" gravado pelo app.**~~ Feito em 11/12 (parte 14). A 1ª abertura da atividade no app vai na
+   fila do aparelho, com ou sem sinal, como a operação `visualizada`, e o servidor grava a hora do toque. Só a 1ª vale
+   e só a do técnico da atividade: o gestor que abre pelo app não conta. Não muda o status, não inicia a atividade e,
+   se for recusada, não trava a fila.
 4. ~~**Cadastro de Marcadores e Classificações.**~~ Feito em 11/12 (parte 12): Configurações › Operação › Ordens de
    serviço › **Marcadores** e **Classificações da atividade**, na gaveta lateral dos cadastros. Dá para criar, editar
    (nome e, no marcador, a cor), inativar e reativar. A lixeira exclui só o que não está em uso; em uso, avisa quantas OS
