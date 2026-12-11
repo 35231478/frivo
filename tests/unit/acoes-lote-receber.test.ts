@@ -16,8 +16,9 @@ const cr = (o: Record<string, unknown> = {}) => ({ id: "x", numero: "CR-1", stat
 
 describe("o menu", () => {
   it("receber: as 7 do Conta Azul, na ordem e com os nomes dele (o pagar do P7 está em acoes-lote-pagar.test.ts)", () => {
+    // O "Renegociar" do Conta Azul (o 2º do menu) não é ação do lote no servidor: a tela o põe depois do Download
     expect(ACOES_DA_LISTA.receber.map((a) => ROTULOS.receber[a]!.rotulo)).toEqual([
-      "Download de cobrança", "Definir como recebido", "Definir como em aberto", "Alterar vencimento ou previsão", "Alterar valor", "Alterar conta", "Cancelar",
+      "Download de cobrança", "Definir como recebido", "Definir como em aberto", "Alterar vencimento e/ou previsão", "Alterar valor", "Alterar conta", "Cancelar",
     ]);
     expect(ACOES_DA_LISTA.receber.map((a) => rotuloLote("receber", a).rotulo)).not.toContain("Marcar como agendado");
   });

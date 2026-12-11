@@ -66,20 +66,25 @@ export function textoDoFiltroReceber(sp: SP, periodoRotulo: string, nomes: Nomes
   if (lanc) out.push(`Data do lançamento: ${lanc}`);
   if (sp.forma) out.push(`Forma de recebimento: ${LABELS_FORMA_PAGAMENTO[sp.forma] ?? sp.forma}`);
   const origem = ROTULO_ORIGEM_FILTRO[sp.origem as OrigemFiltro];
-  if (origem) out.push(`Origem: ${origem}`);
+  if (origem) out.push(`Origem do lançamento: ${origem}`);
   const prev = faixaDatas(sp.prevDe, sp.prevAte);
   if (prev) out.push(`Previsão de recebimento: ${prev}`);
-  // O de/até antigo do vencimento (links de outras telas): soma ao período
-  const venc = faixaDatas(sp.vencDe, sp.vencAte);
-  if (venc) out.push(`Vencimento (de/até): ${venc}`);
+  const rec = faixaDatas(sp.recDe, sp.recAte);
+  if (rec) out.push(`Recebimento: ${rec}`);
+  if (sp.recorrencia === "SIM" || sp.recorrencia === "NAO") out.push(`Recorrência: ${sp.recorrencia === "SIM" ? "Sim" : "Não"}`);
+  const situacoes = (sp.status ?? "").split(",").filter((s) => ROTULO_SITUACAO_FILTRO[s]);
+  if (situacoes.length) out.push(`Situação: ${situacoes.map((s) => ROTULO_SITUACAO_FILTRO[s]).join(", ")}`);
   const valorMin = sp.valorMin ? Number(sp.valorMin) : NaN, valorMax = sp.valorMax ? Number(sp.valorMax) : NaN;
   if (!Number.isNaN(valorMin) || !Number.isNaN(valorMax)) {
     // O Intl separa o "R$" com espaço sem quebra: no texto, espaço comum
     const moeda = (v: number) => formatarMoeda(v).replace(/\s/g, " ");
-    out.push(`Valor: ${[!Number.isNaN(valorMin) && `de ${moeda(valorMin)}`, !Number.isNaN(valorMax) && `até ${moeda(valorMax)}`].filter(Boolean).join(" ")}`);
+    out.push(`Valor da parcela: ${[!Number.isNaN(valorMin) && `de ${moeda(valorMin)}`, !Number.isNaN(valorMax) && `até ${moeda(valorMax)}`].filter(Boolean).join(" ")}`);
   }
-  const situacoes = (sp.status ?? "").split(",").filter((s) => ROTULO_SITUACAO_FILTRO[s]);
-  if (situacoes.length) out.push(`Situação: ${situacoes.map((s) => ROTULO_SITUACAO_FILTRO[s]).join(", ")}`);
+  const cad = faixaDatas(sp.cadDe, sp.cadAte);
+  if (cad) out.push(`Data de cadastro: ${cad}`);
+  // O de/até antigo do vencimento (links de outras telas): soma ao período
+  const venc = faixaDatas(sp.vencDe, sp.vencAte);
+  if (venc) out.push(`Vencimento (de/até): ${venc}`);
   if (sp.aviso === AVISO_PENDENTE) out.push(`Aviso ao cliente: vencidas há mais de ${DIAS_SEM_AVISO} dias, sem aviso`);
   if ((sp.cancelados === "1" || sp.inativos === "1") && !situacoes.includes("CANCELADO")) out.push("Com as canceladas");
   return out;
