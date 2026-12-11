@@ -108,7 +108,9 @@ em cada bloco.
 | Orçamentos › Vincular existente (Frivo) | — | Liga um orçamento do mesmo cliente, em rascunho ou enviado | Sim |
 | Orçamentos › Remover da OS (Frivo) | — | Só desfaz a ligação: pergunta antes e diz que o orçamento não é apagado | Sim |
 | Movimentações | Filtro, busca e lista | Ver a seção Movimentações, abaixo | Sim |
-| Cobrança (Frivo) › Abrir | — | Abre a conta a receber da OS. Com o PR #731 (financeiro), abre ali mesmo o painel comum "Detalhe do lançamento" (o mesmo da lista de Contas a receber), sem sair da OS | Sim; o painel entra com o #731 |
+| Cobrança (Frivo) › Abrir | — | Abre ali mesmo o painel comum "Detalhe do lançamento" (o mesmo da lista de Contas a receber, #731), com `?conta=` no endereço. Ctrl/⌘ + clique abre a lista numa aba nova | Sim (conferido no navegador em 11/12) |
+| Cobrança › fechar o painel | — | Voltar (rodapé), X, Esc e o voltar do navegador fecham e deixam na aba Cobrança; depois de fechado, o voltar do navegador sai da OS (não reabre o painel) | Sim (conferido no navegador) |
+| Cobrança › links do título do painel | — | Orçamento, contrato e outras OS levam a elas. O link da **própria OS** fecha o painel (a pessoa já está nela; antes não fazia nada) | Sim (`detalhe-lancamento-ui`) |
 
 ## Movimentações
 
