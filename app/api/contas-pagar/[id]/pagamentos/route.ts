@@ -24,7 +24,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     include: { estornadoPor: { select: { nome: true } } },
   });
   return NextResponse.json(pagamentos.map((p) => ({
-    ...p, valor: Number(p.valor), jurosMulta: p.jurosMulta == null ? null : Number(p.jurosMulta), estornadoPor: p.estornadoPor?.nome ?? null,
+    ...p, valor: Number(p.valor), jurosMulta: p.jurosMulta == null ? null : Number(p.jurosMulta), multa: Number(p.multa ?? 0), desconto: Number(p.desconto ?? 0), estornadoPor: p.estornadoPor?.nome ?? null,
   })));
 }
 

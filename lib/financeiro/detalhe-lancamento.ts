@@ -156,32 +156,45 @@ export function motivoEncargosRecebimento(valor: number, e: Encargos): string | 
   return null;
 }
 
-/* ───────── Informar pagamento (PR C): o pagar grava juros e multa juntos, só na quitação ───────── */
+/* ───────── Informar pagamento (PR C e PR D): encargos só na quitação ───────── */
+
+/** Os encargos do pagar: juros, multa e (PR D) desconto. Sem tarifa (o Conta Azul não tem tarifa no pagar) */
+export type EncargosPagar = Pick<Encargos, "juros" | "multa"> & { desconto?: number };
 
 /**
  * Por que este pagamento não pode (null = pode), no "Informar pagamento" do Contas a pagar. O pagar do Frivo grava o
- * pagamento com o valor que saiu do banco e a parte acima do saldo em `jurosMulta` (D11: soma ao total e quita a
- * conta). Então: o "Valor pago" vai até o saldo (o que passa entra em Juros ou Multa), e juros ou multa só com o saldo
- * inteiro (pagamento parcial com juros deixaria um saldo que não fecha). Desconto e tarifa não existem no pagar.
+ * pagamento com o valor que saiu do banco; juros e multa somam ao total da conta (D11) e o desconto (PR D) sai dele,
+ * e o pagamento quita a conta. Então: o "Valor pago" vai até o saldo (o que passa entra em Juros ou Multa), e juros,
+ * multa ou desconto só com o saldo inteiro (pagamento parcial com encargos deixaria um saldo que não fecha). O total
+ * pago (o dinheiro que sai) tem de ficar acima de zero. A mesma regra no servidor (`conferirEncargosPagamento`).
  */
-export function motivoValorPagamento(valor: number, e: Pick<Encargos, "juros" | "multa">, saldo: number): string | null {
+export function motivoValorPagamento(valor: number, e: EncargosPagar, saldo: number): string | null {
+  const desconto = e.desconto ?? 0;
+  if ([e.juros, e.multa, desconto].some((v) => !Number.isFinite(v) || v < 0)) return "Juros, multa e desconto não podem ser negativos.";
   if (cent(valor) > cent(saldo)) return `O valor pago passa do saldo (${formatarMoeda(saldo)}). Lance a diferença em Juros ou Multa.`;
+  if (cent(desconto) > 0 && cent(valor) < cent(saldo)) return `Juros, multa e desconto entram só no pagamento do saldo inteiro (${formatarMoeda(saldo)}).`;
   if ((cent(e.juros) + cent(e.multa)) > 0 && cent(valor) < cent(saldo)) return `Juros e multa entram só no pagamento do saldo inteiro (${formatarMoeda(saldo)}).`;
+  if (cent(valor) + cent(e.juros) + cent(e.multa) - cent(desconto) <= 0) return "O desconto precisa ser menor que o valor pago com juros e multa.";
   return null;
 }
 
-/** O que o POST de pagamentos do pagar recebe: o valor que saiu (com juros e multa) e a parte de juros e multa */
-export function corpoDoPagamento(valor: number, e: Pick<Encargos, "juros" | "multa">): { valor: number; jurosMulta: number | null } {
+/**
+ * O que o POST de pagamentos do pagar recebe: o valor que saiu do banco (valor + juros + multa − desconto), a parte
+ * de juros e multa (`jurosMulta`, como no D11), a parte dela que é multa e o desconto (PR D).
+ */
+export function corpoDoPagamento(valor: number, e: EncargosPagar): { valor: number; jurosMulta: number | null; multa: number; desconto: number } {
   const extra = cent(e.juros) + cent(e.multa);
-  return { valor: reais(cent(valor) + extra), jurosMulta: extra > 0 ? reais(extra) : null };
+  const desconto = cent(e.desconto ?? 0);
+  return { valor: reais(cent(valor) + extra - desconto), jurosMulta: extra > 0 ? reais(extra) : null, multa: reais(cent(e.multa)), desconto: reais(desconto) };
 }
 
 /**
- * Os pagamentos do pagar no formato do quadro de valores: no pagar, o `valor` gravado já inclui os juros e a multa
- * (D11); no quadro, "Parcelas" é o que abateu a conta e "Juros" é a parte de juros ou multa.
+ * Os pagamentos do pagar no formato do quadro de valores: no pagar, o `valor` gravado é o dinheiro que saiu (já com
+ * juros e multa, D11, e sem o desconto, PR D); no quadro, "Parcelas" é o que abateu a conta
+ * (valor − juros e multa + desconto), "Juros" e "Multas" são as partes de `jurosMulta` e "Descontos" o desconto.
  */
-export function movimentosDoPagar<T extends { valor: number; jurosMulta?: number | null }>(pagamentos: readonly T[]): (T & { valor: number })[] {
-  return pagamentos.map((p) => ({ ...p, valor: reais(cent(p.valor) - cent(Number(p.jurosMulta ?? 0))) }));
+export function movimentosDoPagar<T extends { valor: number; jurosMulta?: number | null; desconto?: number | null }>(pagamentos: readonly T[]): (T & { valor: number })[] {
+  return pagamentos.map((p) => ({ ...p, valor: reais(cent(p.valor) - cent(Number(p.jurosMulta ?? 0)) + cent(Number(p.desconto ?? 0))) }));
 }
 
 /* ───────── Os níveis empilhados: ?conta=ID&painel=receber|pagar|editar ───────── */

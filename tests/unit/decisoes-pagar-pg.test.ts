@@ -158,6 +158,50 @@ describe.skipIf(!URL_PG)("D10 e D11: estorno e pagamento acima do saldo (Postgre
     });
   });
 
+  /* ───────── PR D do detalhe: multa à parte e desconto ───────── */
+
+  describe("PR D: multa à parte e desconto na quitação", () => {
+    it("desconto na quitação: sai do banco o saldo menos o desconto, o total cai e a conta fica quitada", async () => {
+      const r = await pagar("cp1", { valor: 950, desconto: 50 });
+      expect(r.status).toBe(201);
+      expect(await conta()).toEqual({ total: 950, pago: 950, saldo: 0, status: "PAGO_TOTAL" });
+      const [p] = await pagamentos();
+      expect([Number(p.valor), p.jurosMulta, Number(p.multa), Number(p.desconto)]).toEqual([950, null, 0, 50]);
+    });
+
+    it("juros, multa e desconto juntos, depois de um parcial: grava as três partes; o histórico (GET) traz em números", async () => {
+      await pagar("cp1", { valor: 400 });
+      // saldo 600: sai 600 + 12,50 − 50 = 562,50
+      expect((await pagar("cp1", { valor: 562.5, jurosMulta: 12.5, multa: 2.5, desconto: 50 })).status).toBe(201);
+      expect(await conta()).toEqual({ total: 962.5, pago: 962.5, saldo: 0, status: "PAGO_TOTAL" });
+      const linha = (await historico("cp1")).json.find((p: any) => p.desconto > 0);
+      expect([linha.valor, linha.jurosMulta, linha.multa, linha.desconto]).toEqual([562.5, 12.5, 2.5, 50]);
+    });
+
+    it("desconto em pagamento parcial, ou com o saldo mudado: 409 e nada é lançado", async () => {
+      const r = await pagar("cp1", { valor: 400, desconto: 50 });
+      expect(r.status).toBe(409);
+      expect(r.json.erro).toMatch(/Desconto só na quitação/);
+      expect(await pagamentos()).toHaveLength(0);
+      expect(await conta()).toEqual({ total: 1000, pago: 0, saldo: 1000, status: "PENDENTE" });
+    });
+
+    it("multa maior que juros e multa, ou negativa: 400", async () => {
+      expect((await pagar("cp1", { valor: 1050, jurosMulta: 50, multa: 60 })).status).toBe(400);
+      expect((await pagar("cp1", { valor: 1000, desconto: -5 })).status).toBe(400);
+      expect(await pagamentos()).toHaveLength(0);
+    });
+
+    it("estornar o pagamento com desconto e juros: o total volta ao de antes e o saldo reabre", async () => {
+      await pagar("cp1", { valor: 962.5, jurosMulta: 12.5, multa: 2.5, desconto: 50 });
+      expect(await conta()).toEqual({ total: 962.5, pago: 962.5, saldo: 0, status: "PAGO_TOTAL" });
+      const [p] = await pagamentos();
+      const r = await estornar("cp1", { pagamentoId: p.id, motivo: "Desconto lançado errado" });
+      expect([r.status, r.json.jurosMulta, r.json.desconto]).toEqual([200, 12.5, 50]);
+      expect(await conta()).toEqual({ total: 1000, pago: 0, saldo: 1000, status: "PENDENTE" });
+    });
+  });
+
   /* ───────── D10: estorno ───────── */
 
   describe("D10: estorno de pagamento", () => {
