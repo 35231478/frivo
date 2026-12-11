@@ -102,6 +102,13 @@ const TELAS = {
       await marcarAbertas(page); await page.locator("[data-acoes-lote]").click(); await page.waitForTimeout(400);
       await page.locator('[data-acao-lote="agendar"]').click(); await page.waitForTimeout(1200);
     } }],
+  // Importar ▾ (passagem, item 3): no Extrato e na Competência, o menu aberto (antes: o topo sem ele), e a importação
+  // aberta pelo Extrato (o voltar leva ao Extrato)
+  "extrato-importar": [{ nome: "extrato-importar", rota: "/financeiro/extrato", larguras: [1366, 390],
+    antes: async (page) => { const m = page.locator("[data-importar]:visible"); if (await m.count()) { await m.first().click(); await page.waitForTimeout(600); } } }],
+  "competencia-importar": [{ nome: "competencia-importar", rota: "/financeiro/competencia", larguras: [1366, 390],
+    antes: async (page) => { const m = page.locator("[data-importar]:visible"); if (await m.count()) { await m.first().click(); await page.waitForTimeout(600); } } }],
+  "importar-do-extrato": [{ nome: "importar-do-extrato", rota: "/financeiro/contas-receber/importar?de=extrato", larguras: [1366, 390] }],
   // Relatórios (docs/financeiro/relatorios.md): o Relatórios ▾ do Extrato e do Contas a receber (no celular, o menu do
   // topo do receber), a página com os grupos fechados, dois grupos abertos com uma estrela, e a aba Favoritos
   "extrato-relatorios": [{ nome: "extrato-relatorios", rota: "/financeiro/extrato", larguras: [1366, 390],

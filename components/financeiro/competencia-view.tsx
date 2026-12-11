@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, CalendarRange, ChevronDown, Download, FileText, Pencil, Printer, Repeat, Sigma, Trash2, TrendingDown, TrendingUp, X } from "lucide-react";
+import { BarChart3, CalendarRange, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Pencil, Printer, Repeat, Sigma, Trash2, TrendingDown, TrendingUp, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import {
@@ -12,6 +12,7 @@ import {
 } from "@/lib/financeiro/competencia";
 import { type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
+import { hrefImportarReceitas } from "@/lib/importacao/receitas";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { BarraPeriodo, CardResumo, GradeCards, type PeriodoTela } from "@/components/listagem/periodo-cards";
@@ -155,6 +156,13 @@ function CompetenciaTela(p: CompetenciaViewProps) {
               </>
             )}
           </MenuAcoes>
+          {/* Importar ▾ entre Relatórios e Exportar, como na Visão de competência do Conta Azul: o mesmo do Extrato */}
+          {p.podeReceber && (
+            <MenuAcoes rotulo="Importar" largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
+              gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-4 h-4" /></>}>
+              {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("competencia")}>Por planilha manualmente</ItemMenu>}
+            </MenuAcoes>
+          )}
           <button type="button" onClick={exportar} className={botao} data-exportar-competencia><Download className="w-4 h-4" /> Exportar</button>
           <button type="button" onClick={imprimir} className={botao} data-imprimir-competencia><Printer className="w-4 h-4" /> Imprimir</button>
         </div>
