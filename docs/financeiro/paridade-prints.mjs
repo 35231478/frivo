@@ -35,10 +35,10 @@ const TELAS = {
     antes: async (page) => { await page.locator("[data-editar-conta]:visible").first().click(); await page.waitForTimeout(1500); },
   }],
   "conta-pagina": [{ nome: "conta-pagina", rota: "/financeiro/contas-financeiras", larguras: [1366, 390],
-    antes: async (page) => { await page.locator("[data-editar-conta]:visible").first().click(); await page.waitForLoadState("load"); await page.waitForTimeout(2500); } }],
+    antes: async (page) => { await page.locator("[data-editar-conta]:visible").first().click(); await page.waitForURL(/\/editar$/, { timeout: 240_000 }); await page.waitForTimeout(2500); } }],
   "conta-acoes": [{ nome: "conta-acoes", rota: "/financeiro/contas-financeiras", larguras: [1366],
     antes: async (page) => {
-      await page.locator("[data-editar-conta]:visible").first().click(); await page.waitForTimeout(2500);
+      await page.locator("[data-editar-conta]:visible").first().click(); await page.waitForURL(/\/editar$/, { timeout: 240_000 }); await page.waitForTimeout(2500);
       await page.locator("[data-acoes-conta]:visible").first().click(); await page.waitForTimeout(500);
     } }],
   categorias: [{ nome: "categorias", rota: "/financeiro/categorias", larguras: [1366, 390] }],
@@ -46,6 +46,13 @@ const TELAS = {
   "centros-antes": [{ nome: "centros", rota: "/configuracoes?secao=centros-custo", larguras: [1366, 390] }],
   extrato: [{ nome: "extrato", rota: "/financeiro/extrato", larguras: [1366, 390] }],
   competencia: [{ nome: "competencia", rota: "/financeiro/competencia", larguras: [1366, 390] }],
+  "conta-saldo": [{ nome: "conta-saldo", rota: "/financeiro/contas-financeiras", larguras: [1366, 390],
+    antes: async (page) => {
+      await page.locator("[data-editar-conta]:visible").first().click(); await page.waitForURL(/\/editar$/, { timeout: 240_000 }); await page.waitForTimeout(2500);
+      await page.locator("[data-acoes-conta]:visible").first().click(); await page.waitForTimeout(300);
+      await page.locator('[data-menu-item="editar-saldo-conta"], button:has-text("Editar saldo da conta")').first().click(); await page.waitForTimeout(500);
+      await page.locator('[data-campo="saldoHoje"]').fill("95.000,00"); await page.waitForTimeout(500);
+    } }],
   menu: [{ nome: "menu", rota: "/financeiro/historico", larguras: [1366],
     antes: async (page) => { await page.locator('a[href="/financeiro/historico"]').first().scrollIntoViewIfNeeded().catch(() => {}); } }],
 };

@@ -23,7 +23,7 @@ Legenda da coluna "Ligado": ✅ funciona hoje · 🔧 liga neste trabalho (o PR 
 | Parte | Tela | PR | Situação |
 |---|---|---|---|
 | 5 | Histórico | PR 1 | Feito: a página nova |
-| 3 | Contas financeiras | PR 2 | A página da conta (Editar) |
+| 3 | Contas financeiras | PR 2 | Feito: a página da conta (Editar) e o acerto do saldo |
 | 4 | Categorias e Centros de custo | PR 3 | Gaveta de editar e Centros de custo no Financeiro › Cadastros |
 | 1 | Extrato | PR 4 | ⏳ painel comum |
 | 2 | Visão de competência | PR 5 | ⏳ painel comum |
@@ -72,7 +72,7 @@ Comprovante. Rodapé: Voltar e "Outras ações" (Emitir recibo).
 | Nova ▾, Relatórios ▾, Exportar, Imprimir | Cada um faz o seu | Igual | ✅ |
 | Seleção: Editar lançamento(s), Excluir lançamento(s) | Lote | Excluir em lote | ✅; editar em lote ❓ (pergunta 3) |
 
-## Parte 3. Contas financeiras
+## Parte 3. Contas financeiras (PR 2, feito)
 
 **No CA.** A lista: Banco, Nome (com o selo da automação de extrato), Tipo, Conciliações ("N pendências", clicável),
 Extrato bancário (Importar; "Automatizar" onde o banco permite), Editar e Excluir. "Editar" abre uma **página** da
@@ -80,22 +80,44 @@ conta com dois cartões: "Informações da conta" (tipo, apelido, banco, modalid
 inicial" (o texto do que ele é, o valor e a data) com "Editar saldo inicial". No topo, Ações ▾ (Editar saldo da conta,
 Excluir conta) e Voltar.
 
-| Clique | CA | Frivo antes | Ligado |
-|---|---|---|---|
-| Nova conta financeira | Cadastro em passos | Cadastro em passos (gaveta) | ✅ |
-| Pesquisar pelo nome | Filtra | Filtra | ✅ |
-| Linha / nome da conta | — | Abre o detalhe da conta (Conciliações pendentes e Movimentações) | ✅ (o lugar natural: o extrato da conta) |
-| "N pendências" | Abre a conciliação da conta | Selo sem clique | 🔧 PR 2: abre as Conciliações pendentes |
-| Importar | Importa o extrato | Abre a conta com a janela de importar | ✅ |
-| Editar | Página da conta (2 cartões) | Gaveta com o cadastro em passos | 🔧 PR 2: a página |
-| Página › Editar informações | Edita tipo, apelido, banco, modalidade | — | 🔧 PR 2: a gaveta de hoje, no passo dos dados |
-| Página › Editar saldo inicial | Edita valor e data | — | 🔧 PR 2: a gaveta de hoje, no passo do saldo |
-| Página › Ações › Editar saldo da conta | Acerta o saldo de hoje | Não existe | 🔧 PR 2 (pergunta 1) |
-| Página › Ações › Excluir conta | Exclui | Excluir da lista (com movimento, oferece Inativar) | 🔧 PR 2: o mesmo, na página |
-| Página › Voltar | Volta à lista | — | 🔧 PR 2 |
-| Excluir (lista) | Exclui com confirmação | Igual; com movimento, Inativar | ✅ |
-| Automatizar / selo "Automação ativa: Open Finance" | Liga o extrato automático | Não existe (o Frivo importa OFX) | ❓ pergunta 2 |
-| Saldo atual, "(Em branco)", "Saldo de todas as contas" | — (o CA não mostra na lista) | Mostra | ✅ (só o Frivo; fica) |
+**No Frivo.** O "Editar" da lista agora abre a página da conta (`/financeiro/contas-financeiras/{id}/editar`), com os
+dois cartões, Ações ▾ e Voltar. Os botões dos cartões abrem o cadastro em passos que já existia, cada um no seu passo
+(o de dados ou o de saldo); se faltar dado obrigatório no cadastro (agência, conta), ele abre no passo dos dados
+primeiro, como na Nova conta. No cartão do saldo, o Frivo mostra também o **saldo de hoje** e o atalho "Ver
+movimentações e conciliação" (o detalhe da conta, o lugar natural do extrato). A página pede a mesma permissão da
+lista (Fluxo de caixa ou Configurações › gerenciar) e só abre conta da empresa de quem chama.
+
+"Editar saldo da conta" segue a sugestão da pergunta 1: a pessoa informa o saldo de hoje no banco, o Frivo mostra o
+saldo inicial novo (o atual mais a diferença) e, ao salvar, grava só o saldo inicial. Nenhum lançamento de ajuste
+nasce. Sem data de saldo inicial, o botão leva a "Informar saldo inicial". Sem SQL.
+
+| Clique | CA | Frivo antes | Frivo agora | Ligado |
+|---|---|---|---|---|
+| Nova conta financeira | Cadastro em passos | Cadastro em passos (gaveta) | Igual | ✅ |
+| Pesquisar pelo nome | Filtra | Filtra | Igual | ✅ |
+| Linha / nome da conta | — | Abre o detalhe da conta (Conciliações pendentes e Movimentações) | Igual; quem não vê o detalhe vai à página da conta | ✅ (o lugar natural: o extrato da conta) |
+| "N pendências" | Abre a conciliação da conta | Selo sem clique | Abre a aba Conciliações pendentes da conta | ✅ |
+| Importar | Importa o extrato | Abre a conta com a janela de importar | Igual | ✅ |
+| Editar | Página da conta (2 cartões) | Gaveta com o cadastro em passos | A página da conta | ✅ |
+| Página › Editar informações | Edita tipo, apelido, banco, modalidade | — | O cadastro em passos, no passo dos dados | ✅ |
+| Página › Editar saldo inicial | Edita valor e data | — | O cadastro em passos, no passo do saldo | ✅ |
+| Página › Ações › Editar saldo da conta | Acerta o saldo de hoje | Não existe | Saldo de hoje → acerta o saldo inicial pela diferença | ✅ (pergunta 1) |
+| Página › Ações › Excluir conta | Exclui | — | Pergunta e exclui; com movimento, oferece Inativar | ✅ |
+| Página › Ações › Reativar conta | — | — | Na conta inativa, no lugar de Excluir | ✅ (só o Frivo) |
+| Página › Ver movimentações e conciliação | — | — | Abre o detalhe da conta | ✅ (só o Frivo) |
+| Página › Voltar | Volta à lista | — | Volta à lista | ✅ |
+| Excluir (lista) | Exclui com confirmação | Igual; com movimento, Inativar | Igual (o mesmo código da página) | ✅ |
+| Automatizar / selo "Automação ativa: Open Finance" | Liga o extrato automático | Não existe (o Frivo importa OFX) | Igual | ❓ pergunta 2 |
+| Saldo atual, "(Em branco)", "Saldo de todas as contas" | — (o CA não mostra na lista) | Mostra | Igual | ✅ (só o Frivo; fica) |
+
+Cliques conferidos no navegador (empresa de demonstração): Editar saldo da conta grava e o saldo de hoje passa a
+bater; Editar informações e Editar saldo inicial abrem o passo certo; Voltar volta; Excluir conta com movimento
+oferece Inativar e a conta fica inativa; Reativar conta reativa.
+
+Prints: antes `prints/antes-contas-{1366,390}.png` e `prints/antes-contas-editar-{1366,390}.png` (a gaveta); depois
+`prints/depois-contas-{1366,390}.png`, `prints/depois-conta-pagina-{1366,390}.png`,
+`prints/depois-conta-acoes-1366.png` e `prints/depois-conta-saldo-{1366,390}.png`. Testes:
+`tests/unit/conta-financeira-editar.test.ts`.
 
 ## Parte 4. Categorias financeiras e Centros de custo
 
