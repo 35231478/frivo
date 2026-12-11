@@ -30,6 +30,8 @@ import { formatoDoDocumento, MSG_FORMATO } from "@/lib/forms/erros";
 import { UnidadesManager } from "@/components/forms/unidades-manager";
 import { DadosDoClienteField } from "@/components/clientes/dados-cliente-field";
 import { AtendimentoField } from "@/components/clientes/atendimento-field";
+import { HistoricoCadastroCliente } from "@/components/clientes/historico-cadastro";
+import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { UnidadesLocal, type UnidadeLocal } from "@/components/forms/unidades-local";
 import { mesclarContato, type ContatoConsulta } from "@/lib/cadastros/autofill-cnpj";
 import { AnexosManager } from "@/components/forms/anexos-manager";
@@ -132,6 +134,7 @@ function Painel({ ativo, id, children }: { ativo: boolean; id: string; children:
 
 export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, consulta: consultaPedida, abaInicial, satisfacaoAceite, laudosIniciais, conversasWhatsapp = [] }: ClienteFormProps) {
   const router = useRouter();
+  const painel = usePainelSobreLista();
   const isEditing = !!initialData;
   // Consulta só existe para um cliente que já existe (o "novo" é sempre formulário)
   const consulta = !!consultaPedida && isEditing;
@@ -371,7 +374,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         router.refresh();
       } else {
         // Salvou a edição: volta para a ficha do cliente, em consulta, na aba em que estava
-        router.push(aba === "geral" ? fichaHref : `${fichaHref}?aba=${aba}`); router.refresh();
+        // Cadastros iguais ao Field: no painel (aberta pela lista), a ficha volta no mesmo painel. Aberta por um link (fora
+        // do painel), /clientes/<id> é interceptado pela camada da lista: a ficha carrega de novo, já no painel dela
+        const destino = aba === "geral" ? fichaHref : `${fichaHref}?aba=${aba}`;
+        if (painel) { router.push(destino); router.refresh(); } else window.location.assign(destino);
       }
     } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
   }
@@ -806,7 +812,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       {isEditing && (
         <Painel ativo={aba === "historico"} id="historico">
           <FormSection title="Histórico do cliente" icon={<History className="w-3.5 h-3.5" />}>
-            <HistoricoCliente clienteId={initialData!.id} ativo={aba === "historico"} />
+            {consulta
+              ? <HistoricoCadastroCliente clienteId={initialData!.id} ativo={aba === "historico"} />
+              : <HistoricoCliente clienteId={initialData!.id} ativo={aba === "historico"} />}
           </FormSection>
         </Painel>
       )}

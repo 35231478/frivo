@@ -1,0 +1,98 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { ArrowRight, Pencil, Plus } from "lucide-react";
+import { HistoricoCliente } from "@/components/clientes/historico-cliente";
+import { cn, formatarData } from "@/lib/utils";
+import { porDia } from "@/lib/clientes/atendimentos";
+import { fraseDaAlteracao, type AcaoCliente, type AlteracaoCampo } from "@/lib/clientes/alteracoes";
+
+interface Registro { id: string; acao: AcaoCliente; quem: string | null; em: string; alteracoes: AlteracaoCampo[] }
+
+/**
+ * A aba Histórico do cliente. Como no Field, "Cadastro": por dia, quem atualizou o cliente, com cada campo de e para,
+ * e "Cliente criado por". Do Frivo, ao lado: "Tudo o que aconteceu" (OS, orçamentos, cobranças, portal, e-mails...).
+ * Só leitura.
+ */
+export function HistoricoCadastroCliente({ clienteId, ativo }: { clienteId: string; ativo: boolean }) {
+  const [vista, setVista] = useState<"cadastro" | "tudo">("cadastro");
+  return (
+    <div className="space-y-4" data-historico-field>
+      <div className="inline-flex rounded-lg border border-surface-border bg-white p-0.5" role="tablist" aria-label="O que ver no histórico">
+        {([["cadastro", "Cadastro"], ["tudo", "Tudo o que aconteceu"]] as const).map(([id, rotulo]) => (
+          <button key={id} type="button" role="tab" aria-selected={vista === id} onClick={() => setVista(id)} data-vista-historico={id}
+            className={cn("px-3 h-8 rounded-md text-sm font-medium", vista === id ? "bg-primary-500 text-white" : "text-ink-muted hover:text-ink")}>
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      {vista === "cadastro" ? <Cadastro clienteId={clienteId} ativo={ativo} /> : <HistoricoCliente clienteId={clienteId} ativo={ativo} />}
+    </div>
+  );
+}
+
+function Cadastro({ clienteId, ativo }: { clienteId: string; ativo: boolean }) {
+  const [registros, setRegistros] = useState<Registro[] | null>(null);
+  const [erro, setErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
+  useEffect(() => {
+    if (!ativo || registros) return;
+    let vivo = true;
+    setErro(false);
+    fetch(`/api/clientes/${clienteId}/alteracoes`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+      .then((j: { registros: Registro[] }) => { if (vivo) setRegistros(j.registros); })
+      .catch(() => { if (vivo) setErro(true); });
+    return () => { vivo = false; };
+  }, [ativo, registros, clienteId, tentativa]);
+
+  if (erro) return (
+    <p className="text-sm text-perigo-texto">Não foi possível carregar o histórico. <button type="button" className="underline" onClick={() => setTentativa((t) => t + 1)}>Tentar de novo</button></p>
+  );
+  if (!registros) return <p className="text-sm text-ink-muted">Carregando o histórico…</p>;
+  return (
+    <div className="space-y-5" data-historico-cadastro>
+      {porDia(registros.map((r) => ({ ...r, quando: r.em })), (iso) => formatarData(iso)).map((d) => (
+        <section key={d.dia}>
+          <h3 className="text-sm font-medium text-ink-muted mb-2 tabular-nums">{d.dia}</h3>
+          <ul className="space-y-3">
+            {d.itens.map((r) => (
+              <li key={r.id} className="rounded-card border border-surface-border bg-white px-4 py-3" data-registro-cadastro={r.acao}>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-surface-alt text-ink-muted">
+                    {r.acao === "CRIADO" ? <Plus className="w-3.5 h-3.5" aria-hidden /> : <Pencil className="w-3.5 h-3.5" aria-hidden />}
+                  </span>
+                  <span className="text-sm font-medium text-ink">{fraseDaAlteracao(r.acao, r.quem)}</span>
+                  <span className="ml-auto text-sm text-ink-muted tabular-nums">{formatarData(r.em, "dd/MM/yyyy HH:mm")}</span>
+                </div>
+                {r.alteracoes.length > 0 && (
+                  <ul className="mt-3 space-y-2">
+                    {r.alteracoes.map((a) => (
+                      <li key={a.campo} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2" data-campo-alterado={a.campo}>
+                        <Valor rotulo={a.rotulo} valor={a.de} selo="De" tom="perigo" />
+                        <ArrowRight className="w-4 h-4 text-ink-muted" aria-hidden />
+                        <Valor rotulo={a.rotulo} valor={a.para} selo="Para" tom="ok" />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function Valor({ rotulo, valor, selo, tom }: { rotulo: string; valor: string | null; selo: string; tom: "perigo" | "ok" }) {
+  return (
+    <div className="rounded-lg border border-surface-border bg-surface-page px-3 py-2 min-w-0 flex items-start gap-2">
+      <div className="min-w-0 flex-1">
+        <p className="text-xs text-ink-muted">{rotulo}</p>
+        <p className="text-sm text-ink break-words whitespace-pre-wrap">{valor ?? "-"}</p>
+      </div>
+      <span className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full", tom === "perigo" ? "bg-atrasado-claro text-atrasado-texto" : "bg-ok-claro text-ok-texto")}>{selo}</span>
+    </div>
+  );
+}
