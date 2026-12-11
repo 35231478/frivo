@@ -14,10 +14,14 @@ import { createRoot, type Root } from "react-dom/client";
 const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => "/financeiro/extrato", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/components/ui/avisos", () => ({ toast: vi.fn(), confirmar: vi.fn(async () => true) }));
-// O painel comum (docs/financeiro/detalhe-do-lancamento.md) tem os testes dele: aqui, só que a linha da receita o abre
+// O painel comum (docs/financeiro/detalhe-do-lancamento.md) tem os testes dele: aqui, só que a linha o abre
 vi.mock("@/components/financeiro/detalhe/detalhe-conta-receber", async () => {
   const { createElement: h } = await import("react");
-  return { DetalheContaReceber: ({ id }: { id: string | null }) => (id ? h("div", { "data-painel-comum": id }) : null) };
+  return { DetalheContaReceber: ({ id, painel }: { id: string | null; painel?: string | null }) => (id ? h("div", { "data-painel-comum": id, "data-nivel": painel ?? "" }) : null) };
+});
+vi.mock("@/components/financeiro/detalhe/detalhe-conta-pagar", async () => {
+  const { createElement: h } = await import("react");
+  return { DetalheContaPagar: ({ id, painel }: { id: string | null; painel?: string | null }) => (id ? h("div", { "data-painel-despesa": id, "data-nivel": painel ?? "" }) : null) };
 });
 
 let caixa: HTMLDivElement; let root: Root;
@@ -108,18 +112,53 @@ describe("F5: as ações da linha", () => {
     expect($$('[data-item]').map((e) => e.getAttribute("data-item"))).toEqual(["editar-lancamento", "ver-detalhes", "clonar-lancamento", "excluir-lancamento"]);
     await clicar($('[data-item="editar-lancamento"]'));
     expect(nav.push).not.toHaveBeenCalled();
+    // O detalhe e, por cima, o Editar empilhado (Voltar cai no detalhe)
     expect(document.querySelector("[data-painel-comum]")?.getAttribute("data-painel-comum")).toBe("c1");
+    expect(document.querySelector("[data-painel-comum]")?.getAttribute("data-nivel")).toBe("editar");
     expect(window.location.search).toContain("conta=c1");
+    expect(window.location.search).toContain("painel=editar");
+    expect($("[data-painel-despesa]")).toBeNull();
   });
 
-  it("clicar na linha da receita abre o painel comum no lugar; a despesa continua indo para a página dela", async () => {
+  it("clicar na linha da receita abre o painel comum no lugar", async () => {
     await montar();
     const tr = $('[data-tabela-extrato] tr[data-linha="ar-c1"]');
     expect(tr?.getAttribute("data-abrir")).toBe("/financeiro/contas-receber?conta=c1");
     await clicar(tr!.querySelector("td:nth-child(3)") ?? tr);
     expect(document.querySelector("[data-painel-comum]")?.getAttribute("data-painel-comum")).toBe("c1");
     expect(nav.push).not.toHaveBeenCalled();
-    expect($('[data-tabela-extrato] tr[data-linha="p-pg1"]')?.getAttribute("data-abrir")).toBe("/financeiro/contas-pagar/c2");
+  });
+
+  it("clicar na linha da despesa abre o painel da despesa (?despesa=ID), e não o da receita", async () => {
+    await montar();
+    const trP = $('[data-tabela-extrato] tr[data-linha="p-pg1"]');
+    expect(trP?.getAttribute("data-abrir")).toBe("/financeiro/contas-pagar/c2");
+    await clicar(trP!.querySelector("td:nth-child(3)") ?? trP);
+    expect($("[data-painel-despesa]")?.getAttribute("data-painel-despesa")).toBe("c2");
+    expect($("[data-painel-comum]")).toBeNull();
+    expect(window.location.search).toContain("despesa=c2");
+    expect(window.location.search).not.toContain("conta=");
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  const menuDespesa = () => $('[data-tabela-extrato] tr[data-linha="p-pg1"] button[aria-label="Ações do lançamento"]');
+  it("despesa: Ver detalhes abre o painel da despesa", async () => {
+    await montar();
+    await clicar(menuDespesa());
+    await clicar($('[data-item="ver-detalhes"]'));
+    expect($("[data-painel-despesa]")?.getAttribute("data-painel-despesa")).toBe("c2");
+    expect($("[data-painel-despesa]")?.getAttribute("data-nivel")).toBe("");
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it("despesa: Editar lançamento abre o detalhe com o Editar por cima", async () => {
+    await montar();
+    await clicar(menuDespesa());
+    await clicar($('[data-item="editar-lancamento"]'));
+    expect($("[data-painel-despesa]")?.getAttribute("data-nivel")).toBe("editar");
+    expect(window.location.search).toContain("despesa=c2");
+    expect(window.location.search).toContain("painel=editar");
+    expect(nav.push).not.toHaveBeenCalled();
   });
 
   it("Excluir lançamento pede o motivo e manda para a regra da lista (a despesa, no pagar)", async () => {

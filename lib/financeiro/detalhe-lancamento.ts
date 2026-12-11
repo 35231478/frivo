@@ -79,6 +79,11 @@ export function tipoDeReceita(d: {
 
 /** O parâmetro da URL que diz qual conta está aberta no painel */
 export const PARAM_DETALHE = "conta";
+/**
+ * Nas telas que mostram receita e despesa juntas (Extrato, Competência), a despesa aberta vai neste parâmetro, e a
+ * receita no `conta`: o id sozinho não diz de qual lista é. O nível de cima (`painel`) é o mesmo dos dois.
+ */
+export const PARAM_DESPESA = "despesa";
 /** Marca no history.state da entrada que o painel empilhou (fechar = voltar uma entrada) */
 export const MARCA_DETALHE = "frivoDetalhe";
 
