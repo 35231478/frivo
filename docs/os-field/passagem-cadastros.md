@@ -27,7 +27,7 @@ desta parte, `cliques-cadastros.md`, que é a referência do que já está igual
 | 35231478/frivo#778 (publicado) | Equipamentos: o equipamento abre por cima da lista (X, Esc, link direto e QR); abas Geral, Anexos, Atendimento e Histórico na ordem do Field, depois Visão geral e Formulários; Geral com imagem, cliente, local, setor, ambiente, série, tipo, modelo, QR code, TAG e capacidade; Anexos só leitura; Histórico de e para (tabela `equipamento_alteracoes`, SQL `prisma/sql/2027-05-30_equipamento_alteracoes.sql`, **rodar antes do merge**) junto com as correções de campo que valeram |
 | 35231478/frivo#786 (publicado) | Equipes › Colaboradores: a ficha por cima da lista (X, Esc, link direto); topo com Inativar, **Demitir** e X; Demitir pede data e motivo, passa pelas travas do Inativar, o demitido volta pelo filtro Demitidos e Reativar vira Readmitir (colunas `data_demissao` e `motivo_demissao` em `tecnicos`, SQL `prisma/sql/2027-05-31_colaborador_demissao.sql`, **rodar antes do merge**); a aba Competências virou Habilidades |
 | 35231478/frivo#790 (publicado) | Equipes › Perfis de acesso (os Grupos de permissões do Field, q04): página própria `/perfis-acesso` no menu Equipes (para quem vê Configurações ou gerencia a equipe), colunas Nome, Descrição, Tipo, Situação e Em uso, filtro Tipo, abas Ativos/Inativos/Todos, Atualizar, Novo e Editar na gaveta, Inativar com pergunta. Sem SQL e sem mudar regra de permissão |
-| 35231478/frivo#792 (aberto) | Clientes C4, Etiquetas: na Geral, entre o logo e o nome (chips com X e "Adicionar etiquetas", sugestões da empresa, até 20 por cliente), no Histórico de e para, no filtro Etiqueta da gaveta e na coluna opcional Etiquetas. Coluna `etiquetas` (TEXT[]) em `clientes`, SQL `prisma/sql/2027-06-01_cliente_etiquetas.sql`, **rodar na produção ANTES do merge** (a lista de clientes lê a coluna) |
+| 35231478/frivo#792 (publicado) | Clientes C4, Etiquetas: na Geral, entre o logo e o nome (chips com X e "Adicionar etiquetas", sugestões da empresa, até 20 por cliente), no Histórico de e para, no filtro Etiqueta da gaveta e na coluna opcional Etiquetas. Coluna `etiquetas` (TEXT[]) em `clientes`, SQL `prisma/sql/2027-06-01_cliente_etiquetas.sql`, **rodar na produção ANTES do merge** (a lista de clientes lê a coluna) |
 | 35231478/frivo#796 (aberto) | Varredura de Equipamentos e Colaboradores: QR Codes, Exportar para o Excel e Atualizar no alto das duas listas (o de colaboradores só para quem gerencia a equipe); colunas opcionais do Field (Início da garantia e Cadastrado em; CPF, E-mail, Admissão e Demissão, com o CPF só para quem gerencia); Habilidades com Filtrar e Tirar todas; Inativar do equipamento trava o botão enquanto busca o impacto. Sem SQL |
 
 Cada tela num branch novo a partir da master, PR com base na master. A seção de cada tela em `cliques-cadastros.md`
@@ -56,13 +56,14 @@ largura da lista de equipamentos conta só as colunas à vista.
 
 ## O que falta
 
-1. Acompanhar o CI do #792 e do #796 até o merge. O #792 tem SQL para rodar na produção **antes** do merge.
+1. Acompanhar o CI do #796 até o merge (sem SQL). O SQL das etiquetas (#792) já deveria estar na produção; se a lista
+   de clientes der erro de coluna `etiquetas`, rode `prisma/sql/2027-06-01_cliente_etiquetas.sql`.
    - As falhas que apareceram até aqui foram do ambiente do CI e passaram ao rodar de novo:
      - o Docker Hub não respondeu ao baixar a imagem do postgres;
      - um teste de PostgreSQL alheio estourou o tempo de preparo.
    - Para rodar de novo só o que falhou:
      `gh api -X POST repos/35231478/frivo/actions/runs/<run>/rerun-failed-jobs`.
-2. Com os dois publicados, a paridade dos cadastros pedida está completa (Clientes, Equipamentos, Colaboradores, Perfis
+2. Com o #796 publicado, a paridade dos cadastros pedida está completa (Clientes, Equipamentos, Colaboradores, Perfis
    de acesso, Etiquetas e as varreduras). Sem par no Frivo: Customizados, Modelos e a coluna Geolocalização.
 3. Opcional: se o Edione quiser os vários telefones do colaborador como no Field, é rever a COL-13 com ele antes.
 
