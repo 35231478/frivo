@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
 import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 import { enderecoPrincipalMudou, enderecosIguais, localDoEndereco } from "@/lib/clientes/endereco-principal";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
@@ -106,6 +107,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     }
     return c;
   });
+  // Histórico do cadastro (como no Field): quem mudou o quê, de e para (só se algum campo do histórico mudou)
+  const quem = { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name };
+  await registrarAlteracaoClienteFora(id, existente.ativo && !atualizado.ativo ? "ARQUIVADO" : !existente.ativo && atualizado.ativo ? "DESARQUIVADO" : "ATUALIZADO", quem, existente, atualizado);
   return NextResponse.json(atualizado);
 }
 
@@ -135,6 +139,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const atualizado = await prisma.cliente.update({
       where: { id }, data: dados, select: { id: true, nome: true, nomeFantasia: true, telefone: true, celular: true, email: true },
     });
+    await registrarAlteracaoClienteFora(id, "ATUALIZADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, existente, dados);
     return NextResponse.json(atualizado);
   }
   if (typeof body.ativo !== "boolean") {

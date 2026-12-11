@@ -1,4 +1,5 @@
 import type { StatusContrato } from "@prisma/client";
+import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 import { retirarEquipamentoDasFuturas, textoRetirada } from "@/lib/pmoc-futuras-server";
 import { prisma } from "@/lib/prisma";
@@ -136,6 +137,8 @@ export async function definirAtivoCliente(id: string, ativo: boolean, ctx: Conte
   if (!c) return NAO_ENCONTRADO;
   if (c.ativo === ativo) return ok(ativo ? "Já estava ativo" : "Já estava inativo");
   await prisma.cliente.update({ where: { id }, data: { ativo } });
+  // Histórico do cadastro (como no Field): arquivar e desarquivar entram com quem fez
+  await registrarAlteracaoClienteFora(id, ativo ? "DESARQUIVADO" : "ARQUIVADO", ctx, { ativo: c.ativo }, { ativo });
   return ok();
 }
 

@@ -93,7 +93,7 @@ function Secao({ titulo, itens, total, cor, tipo, p }: {
 }) {
   const maior = Math.max(...itens.map((i) => i.valor), 0) || 1;
   return (
-    <section className="card overflow-hidden" data-secao-analise={tipo === "ENTRADA" ? "receitas" : "despesas"}>
+    <section id={tipo === "ENTRADA" ? "receitas" : "despesas"} className="card overflow-hidden scroll-mt-4" data-secao-analise={tipo === "ENTRADA" ? "receitas" : "despesas"}>
       <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-surface-border">
         <h2 className="text-sm font-semibold text-ink flex items-center gap-2"><PieChart className="w-4 h-4 text-ink-muted" /> {titulo}</h2>
         <span className="text-sm font-semibold text-ink tabular-nums">{formatarMoeda(total)}</span>

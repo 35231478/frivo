@@ -119,6 +119,17 @@ const TELAS = {
   // Contas a receber: o menu "Mais filtros" aberto (os 12 do CA, na ordem dele) e o menu de Ações em lote aberto
   // Contas a pagar (passagem, item 13; só 1366): o Mais filtros com a Data de cadastro, e o filtro Data do lançamento
   // de dezembro (antes: a data de criação, todas as 27; depois: a competência, 7)
+  // Itens 10 e 13 (prints do CA de 11/12): o Relatórios ▾ do pagar e da Competência abertos, e a relação da Competência
+  "pagar-relatorios": [{ nome: "pagar-relatorios", rota: "/financeiro/contas-pagar", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-relatorios]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "competencia-relatorios": [{ nome: "competencia-relatorios", rota: "/financeiro/competencia", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-relatorios]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "competencia-relacao": [{ nome: "competencia-relacao", rota: "/financeiro/competencia", larguras: [1366],
+    antes: async (page) => {
+      await page.locator("[data-relatorios]:visible").first().click(); await page.waitForTimeout(500);
+      const item = page.locator('[data-menu-acoes] [data-item="relacao"]');
+      if (await item.count()) { await item.first().click(); await page.waitForTimeout(800); }
+    } }],
   "pagar-filtros": [{ nome: "pagar-filtros", rota: "/financeiro/contas-pagar?periodo=todos", larguras: [1366],
     antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
   "pagar-lancamento": [{ nome: "pagar-lancamento", rota: "/financeiro/contas-pagar?periodo=todos&lancDe=2026-12-01&lancAte=2026-12-31", larguras: [1366] }],

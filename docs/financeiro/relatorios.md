@@ -67,6 +67,12 @@ lista, e por isso são dois itens.
 | Competência › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
 | Contas a receber › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
 | Contas a pagar › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
+| Contas a pagar › Relatórios ▾ › Gráfico de despesas por categoria | Abre a Análise por categorias no período da lista, pelo previsto, nas despesas (só com o fluxo de caixa) | ✅ |
+| Contas a pagar › Relatórios ▾ › Relação de contas a receber/pagar | Baixa o PDF da relação de contas a pagar com o filtro da lista; a página fica | ✅ |
+| Contas a receber › Relatórios ▾ › Relação de contas a receber/pagar | Baixa o PDF da relação de contas a receber com o filtro da lista; a página fica | ✅ |
+| Competência › Relatórios ▾ › Relação de contas a receber/pagar | Abre "Qual relação?" | ✅ |
+| Competência › "Qual relação?" › Contas a receber / Contas a pagar | Baixa o PDF das contas com data do lançamento no período da tela e fecha a janela | ✅ |
+| Competência › "Qual relação?" › ✕ ou Esc | Fecha sem baixar | ✅ |
 
 Conferido com um script do Playwright contra o servidor local (a demonstração): cada link da página foi clicado, os
 dois PDFs baixaram (começam com `%PDF`), a aba nova abriu a impressão e a estrela continuou marcada depois de
@@ -99,8 +105,13 @@ Edione quiser, entram num grupo "Serviços", com a permissão de cada tela.
 
 - Os relatórios do Frivo abrem a tela (ou o PDF) já no mês de hoje; os filtros ficam na própria tela. O CA abre uma
   página de filtro antes de gerar.
-- O Relatórios ▾ do Contas a pagar ganhou o "Relatórios financeiros" pelo mesmo desenho do receber (o print do CA é
-  do receber). A Competência também (passagem, item 10): falta o print do Relatórios ▾ dela no CA para conferir.
+- Os Relatórios ▾ do Contas a pagar e da Competência seguem os prints do CA de 11/12 (passagem, itens 10 e 13): no
+  pagar, "Gráfico de despesas por categoria", "Relação de contas a receber/pagar" e "Relatórios financeiros"; na
+  Competência, os dois últimos. A relação leva o nome do CA nos três menus (no receber também); o PDF continua com
+  o título do lado. Na Competência, o CA não mostrou o que vem depois do clique: o Frivo pergunta o lado e baixa o
+  PDF das contas com data do lançamento no período da tela.
+- O "Gráfico de despesas por categoria" abre a Análise por categorias (que tem as barras por categoria), não uma
+  tela só de gráfico.
 
 ## Prints (1366 e 390, demonstração)
 
@@ -111,6 +122,9 @@ Edione quiser, entram num grupo "Serviços", com a permissão de cada tela.
 | A página, grupos fechados | (não existia) | `depois-relatorios-1366.png`, `-390.png` |
 | Fluxo de caixa e Análise financeira abertos, uma estrela | (não existia) | `depois-relatorios-abertos-1366.png`, `-390.png` |
 | Aba Favoritos | (não existia) | `depois-relatorios-favoritos-1366.png`, `-390.png` |
+| Contas a pagar › Relatórios ▾ (12/12, só 1366) | `antes-pagar-relatorios-1366.png` (a relação e a página) | `depois-pagar-relatorios-1366.png` (os três do CA) |
+| Competência › Relatórios ▾ (12/12, só 1366) | `antes-competencia-relatorios-1366.png` (Fluxo mensal e a página) | `depois-competencia-relatorios-1366.png` (os dois do CA) |
+| Competência › "Qual relação?" (12/12, só 1366) | `antes-competencia-relacao-1366.png` (não existia: o menu aberto) | `depois-competencia-relacao-1366.png` |
 
 Gerados com `node docs/financeiro/paridade-prints.mjs antes extrato-relatorios,receber-relatorios` (no master) e
 `node docs/financeiro/paridade-prints.mjs depois extrato-relatorios,receber-relatorios,relatorios,relatorios-abertos,relatorios-favoritos`.

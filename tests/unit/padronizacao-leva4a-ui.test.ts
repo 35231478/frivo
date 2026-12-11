@@ -859,8 +859,9 @@ describe("as telas da leva seguem o padrão (varredura)", () => {
     expect(pagina).toContain("data-cartoes");
     expect(pagina).toContain("Novo cliente");
     expect(pagina).not.toContain("Novo Cliente");
-    // o botão de criar continua atrás da permissão
-    expect(pagina).toMatch(/\{podeCriar && \(/);
+    // o botão de criar continua atrás da permissão (cadastros iguais ao Field: o alto da lista está em TopoListaClientes)
+    expect(pagina).toMatch(/<TopoListaClientes podeCriar=\{podeCriar\} \/>/);
+    expect(fonte("components/clientes/topo-lista-clientes.tsx")).toMatch(/\{podeCriar && \(\n\s*<Link href="\/clientes\/novo"/);
   });
 
   it("QR Codes: toda ação que grava está atrás de QR Codes › gerenciar, e a tela não oferece excluir de vez", () => {

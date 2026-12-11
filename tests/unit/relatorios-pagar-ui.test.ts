@@ -2,7 +2,7 @@
 /**
  * Contas a pagar, P8 (proposta, Parte 4), num DOM de verdade:
  *  - topo: Nova despesa, Relatórios ▾, Importar ▾, Exportar e Imprimir, na ordem do Conta Azul;
- *  - Relatórios ▾ abre com "Relação de contas a pagar", que baixa o PDF com a query atual (sem a página);
+ *  - Relatórios ▾ abre com o gráfico de despesas por categoria e a "Relação de contas a receber/pagar", que baixa o PDF com a query atual (sem a página);
  *  - Importar ▾ abre com "Nota de compra (XML)" (o "Lançar a partir de NF" de antes), só com a permissão de Estoque;
  *  - Imprimir chama window.print; o CSS de impressão esconde os botões, a barra de filtros, a seleção, as caixas de
  *    marcar, as ações da linha, os cartões e a paginação, e mostra o filtro em texto;
@@ -79,15 +79,19 @@ describe("topo: Relatórios ▾, Importar ▾, Exportar e Imprimir", () => {
     expect([...$("[data-botoes-topo]")!.children].map((b) => txt(b))).toEqual(["Relatórios", "Importar", "Exportar", "Imprimir"]);
   });
 
-  it("Relatórios ▾ abre com 'Relação de contas a pagar', que baixa o PDF com a query atual (sem a página)", async () => {
+  it("Relatórios ▾ abre com os três do Conta Azul: o gráfico de despesas, a relação (o PDF com a query atual, sem a página) e a página", async () => {
     nav.qs = "mes=2026-11&contas=cb1%2Cbranco&fornecedor=PED-9&agendado=SIM&ordem=total&dir=desc&pagina=2&por=50";
     await tela();
     await clicar($("[data-relatorios]"));
     const itens = $$("[data-menu-acoes] [data-item]");
-    // Depois da relação, a página dos relatórios (docs/financeiro/relatorios.md)
-    expect(itens.map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([["relacao", "Relação de contas a pagar"], ["relatorios-financeiros", "Relatórios financeiros"]]);
-    expect(itens[1].getAttribute("href")).toBe("/financeiro/relatorios");
-    const link = itens[0] as HTMLAnchorElement;
+    // Na ordem do print do Conta Azul (11/12)
+    expect(itens.map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
+      ["grafico-despesas", "Gráfico de despesas por categoria"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"],
+    ]);
+    // O gráfico: a Análise por categorias no mês da lista, pelo previsto, aberta nas despesas (só o período passa)
+    expect(itens[0].getAttribute("href")).toBe("/financeiro/fluxo-caixa/categorias?mes=2026-11&lado=previsto#despesas");
+    expect(itens[2].getAttribute("href")).toBe("/financeiro/relatorios");
+    const link = itens[1] as HTMLAnchorElement;
     expect(link.tagName).toBe("A");
     const url = new URL(link.getAttribute("href")!, "http://x");
     expect(url.pathname).toBe("/api/contas-pagar/relatorios/relacao");
@@ -151,7 +155,7 @@ describe("celular", () => {
     await tela();
     await clicar($("[data-menu-topo-celular] [data-acao=menu]"));
     expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
-      ["relacao", "Relação de contas a pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["lancar-nf", "Importar nota de compra (XML)"], ["exportar", "Exportar"], ["imprimir", "Imprimir"],
+      ["grafico-despesas", "Gráfico de despesas por categoria"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["lancar-nf", "Importar nota de compra (XML)"], ["exportar", "Exportar"], ["imprimir", "Imprimir"],
     ]);
     expect($("[data-menu-acoes] [data-item=relacao]")!.getAttribute("href")).toBe("/api/contas-pagar/relatorios/relacao?periodo=todos&origem=NF");
     await clicar($("[data-menu-acoes] [data-item=imprimir]"));
