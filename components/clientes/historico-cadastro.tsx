@@ -41,7 +41,7 @@ function Cadastro({ clienteId, ativo }: { clienteId: string; ativo: boolean }) {
     setErro(false);
     fetch(`/api/clientes/${clienteId}/alteracoes`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
-      .then((j: { registros: Registro[] }) => { if (vivo) setRegistros(j.registros); })
+      .then((j: { registros: Registro[] }) => { if (vivo) setRegistros(Array.isArray(j?.registros) ? j.registros : []); })
       .catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
   }, [ativo, registros, clienteId, tentativa]);
