@@ -36,6 +36,7 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
 | DRE | DRE | O resultado do ano mês a mês pela competência, na estrutura da DRE, com análise vertical e horizontal | `/financeiro/relatorios/dre?ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
 | Fluxo de caixa | Fluxo de caixa diário | Recebimentos, pagamentos, transferências e o saldo de cada dia do mês | `/financeiro/fluxo-caixa` | Financeiro › Fluxo de caixa |
 | Fluxo de caixa | Fluxo de caixa mensal | Recebimentos e pagamentos por categoria, mês a mês, previsto e realizado | `/financeiro/fluxo-caixa?visao=mensal&ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
+| Análise financeira | Análise de inadimplentes | As contas a receber vencidas em aberto por cliente, com os dias e as faixas de atraso | `/financeiro/relatorios/inadimplentes` | Financeiro › Contas a receber |
 | Análise financeira | Análise por categorias | Quanto entrou e saiu em cada categoria no período | `/financeiro/fluxo-caixa/categorias` | Financeiro › Fluxo de caixa |
 | Análise financeira | Relação de contas a receber | PDF das contas a receber do mês, por vencimento | `/api/contas-receber/relatorios/relacao` (baixa) | Financeiro › Contas a receber |
 | Análise financeira | Relação de contas a pagar | PDF das contas a pagar do mês, por vencimento | `/api/contas-pagar/relatorios/relacao` (baixa) | Financeiro › Visualizar |
@@ -64,6 +65,16 @@ lista, e por isso são dois itens.
 | Fluxo de caixa diário | Abre o Fluxo de caixa diário do mês de hoje | ✅ |
 | Fluxo de caixa mensal | Abre o Fluxo de caixa mensal do ano de hoje | ✅ |
 | Análise por categorias | Abre a análise do mês de hoje | ✅ |
+| Análise de inadimplentes | Abre a análise das vencidas de hoje | ✅ |
+| Inadimplentes › faixa de atraso (card) | Mostra só as contas da faixa (o total vira "Total do filtro"); de novo, tira o filtro | ✅ |
+| Inadimplentes › Pesquisar | Filtra pelo cliente, número ou descrição da conta (sem acento) | ✅ |
+| Inadimplentes › Limpar filtro | Tira a faixa e a busca | ✅ |
+| Inadimplentes › seta do cliente / Expandir tudo | Abre as contas do cliente (a mais antiga primeiro); Recolher tudo fecha | ✅ |
+| Inadimplentes › nome do cliente | Abre o Contas a receber nas vencidas dele, em todo o período | ✅ |
+| Inadimplentes › conta | Abre o detalhe da conta no Contas a receber | ✅ |
+| Inadimplentes › Exportar | Baixa `inadimplentes-<hoje>.csv`, uma linha por conta do que está na tela | ✅ |
+| Inadimplentes › ← | Volta à página Relatórios | ✅ |
+| Contas a receber › Relatórios ▾ › Análise de inadimplentes | Abre a análise (o primeiro item, como no CA; também no "Mais opções" do celular) | ✅ |
 | Relação de contas a receber | Baixa `relacao-contas-a-receber.pdf` (as do mês de hoje); a página fica | ✅ |
 | Relação de contas a pagar | Baixa `relacao-contas-a-pagar.pdf` (as do mês de hoje); a página fica | ✅ |
 | Relação de lançamentos no caixa | Abre a impressão do extrato do mês numa aba nova, com a janela de imprimir | ✅ |
@@ -98,7 +109,6 @@ Nada disto aparece na página. Para cada um, o que seria preciso:
 | DRE Gerencial (a DRE com outro desenho de linhas) | A DRE do Frivo é uma só, com a estrutura do plano padrão | Decidir se faz falta |
 | Visão de caixa (análise de resultados por mês, com análise vertical e horizontal, por centro de custo) | Não existe como relatório (o Fluxo mensal tem as categorias por mês, sem a análise vertical e horizontal) | A mesma estrutura da DRE, pelo realizado |
 | Fluxo de caixa: os gráficos e os "(beta)" | O Frivo tem o diário e o mensal, cada um com o seu gráfico | Nada a mais |
-| Análise de inadimplentes (também a primeira do Relatórios ▾ do receber) | Não existe; o mais perto é o card "Vencidos" do Contas a receber | Um relatório das vencidas por cliente, com dias de atraso |
 | Análise de pagamentos, de recebimentos, por centros de custo; Gráficos de despesas, receitas e saldo por centro de custo | Não existem | Relatórios novos sobre as mesmas contas |
 | Posição de contas por cliente/fornecedor, Relação de lançamentos por categorias e centros de custo, Relação detalhada de recebimentos e pagamentos, Situação financeira por vendedores | Não existem (não há vendedor no Frivo) | Relatórios novos |
 | Vendas: CMV, lucro bruto e margem, maiores clientes, impostos, relação de vendas, produtos vendidos, serviços prestados, por vendedor, Situação dos orçamentos | O Frivo não tem venda; tem contrato, OS, orçamento e medição | Decidir quais destes fazem sentido com OS e orçamentos |
@@ -108,6 +118,21 @@ Nada disto aparece na página. Para cada um, o que seria preciso:
 **O que o Frivo tem e o CA não** (não entrou, porque a página segue os grupos do CA): Contratos › Relatório de
 manutenções (`/contratos/relatorio`) e OS › Cumprimento de prazos (`/ordens/cumprimento`, módulo Relatórios). Se o
 Edione quiser, entram num grupo "Serviços", com a permissão de cada tela.
+
+## Análise de inadimplentes (decisão 2)
+
+- **O que entra:** as contas a receber vencidas em aberto, com a régua do card "Vencidos" do Contas a receber
+  (`condStatusVisualReceber("VENCIDO")`): conta liberada (A receber ou Atrasada) com vencimento antes de hoje, no dia
+  de Brasília. A excluída fica fora. O total bate com o card "Vencidos" em todo o período.
+- **O valor:** é o saldo, o que falta receber. A recebida em parte entra só com o que falta. Previsão de contrato,
+  perda, renegociada, cancelada e recebida não entram.
+- **A tela:** o resumo (total vencido, clientes, contas e o atraso médio pesado pelo valor) e as quatro faixas de
+  atraso (1 a 30, 31 a 60, 61 a 90 e mais de 90 dias), que filtram. Depois, a busca e a tabela por cliente: quem mais
+  deve primeiro, com as contas, o maior atraso, a parte do total e o valor. O cliente abre as contas dele.
+- **O endereço:** a faixa e a busca ficam nele (`?faixa=ate30&busca=…`), para quem volta de uma conta.
+- **Onde:** a regra em `lib/financeiro/inadimplentes.ts`, a leitura em `inadimplentes-server.ts` e a tela em
+  `components/financeiro/inadimplentes-view.tsx`.
+- **Sem o print do relatório do CA:** a tela segue o padrão das outras análises do Frivo. Sem SQL.
 
 ## DRE (decisão 2)
 
