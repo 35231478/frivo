@@ -149,3 +149,43 @@ PR de Colaboradores. Prints: `prints/cadastros/q-antes-lista-1366.png`, `q-antes
 | Do Frivo, na ficha | — | Documentos, Admissão, Acesso ao app, Dados financeiros / Folha, a assinatura e os dados de pagamento, cada um com a permissão dele | Sim |
 | Salvar e Cancelar | Grava ali | No painel, voltam à lista como estava; fora dele, à lista | Sim |
 | Novo colaborador | Abre o cadastro | A janela de cadastro rápido de sempre, por cima da lista | Sim |
+
+## Varredura dos cliques de Equipamentos e Colaboradores (11/12)
+
+Conferida no navegador, em 1366, com a empresa de demonstração, depois do PR de Colaboradores publicado (comparada com os
+prints e01 a e03 e q01 a q04 do Field). Prints: `prints/cadastros/v-antes-equipamentos-1366.png`,
+`v-depois-equipamentos-1366.png`, `v-antes-colaboradores-1366.png`, `v-depois-colaboradores-1366.png`,
+`v-depois-colaboradores-colunas-1366.png`, `v-antes-habilidades-1366.png` e `v-depois-habilidades-1366.png`.
+**Corrigido** marca o que mudou nesta varredura.
+
+### Equipamentos
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| QR Codes (alto da lista) | Ícone de QR no alto | **Corrigido:** botão QR Codes no alto, que leva à tela das etiquetas (gerar, vincular, imprimir). Só com o módulo QR Codes e a permissão de ver | Sim |
+| Exportar para o Excel | Ícone do Excel no alto | **Corrigido:** baixa `equipamentos-AAAA-MM-DD.xlsx` (todos, no formato da importação: editar e subir de novo atualiza). Para quem vê Equipamentos | Sim |
+| Atualizar | Ícone de atualizar no alto | **Corrigido:** carrega a lista de novo (o ícone gira enquanto carrega) | Sim |
+| Alto em 1366 | — | **Corrigido:** QR Codes, Exportar e Atualizar ficam só com o ícone (com título e nome acessível) até a tela larga; em 1366 o alto cabe numa linha (antes, Por foto e Novo equipamento quebravam) | Sim |
+| Filtrar | Ícone de filtro | Os filtros ficam à vista (busca, cliente, local, setor, tipo, status, situação, garantia, cadastro) e "Mais" abre QR, fluido e medição. Status: ativos, inativos, todos | Sim |
+| Colunas | Número de série, Modelo, Tipo, Cliente, Início e Fim da garantia, Status, Criado em | Equipamento, Identificação (modelo, S/N, TAG), Ambiente, Cliente e unidade, Garantia (fim), Últ. atend. e, **novas e escondidas por padrão**, Início da garantia e Cadastrado em. O status é o selo ao lado do nome | Sim |
+| Atalhos (Ativos, Parados, Em atenção, Garantia vencendo e vencida, Sem QR) | — | Do Frivo: cada um filtra a lista | Sim |
+| Olho, QR, lápis e Inativar da linha | Lápis | Olho abre a ficha no painel; QR abre a ficha com o QR (`?qr=1`); lápis abre a edição; Inativar pergunta ("Sai das listas de seleção…", Cancelar e Inativar) | Sim |
+| Ficha: abas | Geral, Anexos, Atendimento, Histórico | Geral, Anexos, Atendimento (n), Histórico, Visão geral e Formulários; cada aba troca o conteúdo | Sim |
+| Ficha: Abrir OS | — | Abre a OS nova já com cliente, local, equipamento e a descrição | Sim |
+| Ficha: QR Code | — | Mostra o código, o link público, Imprimir etiqueta, Baixar QR Code e Desvincular | Sim |
+| Ficha: Inativar | Inativar | **Corrigido:** antes de perguntar, busca de quais OS futuras dos planos ele sai; com a rede lenta o clique parecia não fazer nada. Agora o botão trava e gira na hora, e a pergunta vem em seguida | Sim |
+| Ficha: Editar, X e Esc | — | Editar abre a edição no painel; X e Esc voltam à lista como estava | Sim |
+
+### Colaboradores
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Exportar Excel | No alto | **Corrigido:** baixa `colaboradores-AAAA-MM-DD.xlsx` (formato da importação). Só para quem gerencia a equipe: a planilha leva CPF, telefone e endereço | Sim |
+| Atualizar | No alto | **Corrigido:** carrega a lista de novo | Sim |
+| Colunas | Situação, Nome, CPF/CNPJ, E-mail, Geolocalização, Admissão, Demissão | Colaborador, Cargo e função, Equipe, Contato, Atividades, Avisos, Status e, **novas e escondidas por padrão**, CPF, E-mail, Admissão e Demissão. O CPF só sai do servidor para quem gerencia a equipe (a regra da ficha). Geolocalização: sem coluna no Frivo | Sim |
+| Filtrar | Botão Filtrar | Os filtros ficam à vista (busca, status, função, cargo, equipe) e os atalhos (Ativos, Inativos, Demitidos, Técnicos, Sem equipe, Férias e afastados, documentos) filtram a lista | Sim |
+| Equipes | — | Do Frivo: abre a gaveta das equipes | Sim |
+| Ficha: Inativar e Demitir | Inativar, Demitir | Perguntam (Demitir pede a data e o motivo); Voltar desiste sem gravar | Sim |
+| Ficha: Telefones | Telefones (n), com DDI, número, tipo, nome do contato, Principal e "Adicionar telefone" | Mantido de propósito: um telefone com a chave "É WhatsApp" (decisão COL-13, aprovada em 07/12). Os números antigos diferentes ficam guardados e aparecem na ficha | Sim |
+| Ficha: Habilidades | Filtrar habilidades, Adicionar tipos de OS, lixeira por item e lixeira de todas | Os tipos de OS marcáveis e, **corrigido**, o "Filtrar habilidades" (pelo nome, sem acento; Enter não envia o cadastro), a contagem de marcadas e "Tirar todas" (vale ao salvar) | Sim |
+| Ficha: Cancelar, X e Esc | Fecha | Voltam à lista como estava | Sim |
