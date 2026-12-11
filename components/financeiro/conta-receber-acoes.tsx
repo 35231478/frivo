@@ -1,7 +1,8 @@
 "use client";
 
 import { confirmar, toast } from "@/components/ui/avisos";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { whatsappLink, formatarMoeda, formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
@@ -539,6 +540,15 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [alcance, setAlcance] = useState<Alcance>("esta");
+  // Com alteração não salva, Esc, X e Voltar perguntam "Descartar edições?" (Conta Azul); sem, fecham direto
+  const alterado = clienteId !== conta.clienteId || descricao !== conta.descricao || valor !== conta.valor
+    || categoriaId !== (conta.categoriaId ?? "") || centroCustoId !== (conta.centroCustoId ?? "") || forma !== (conta.formaPagamento ?? "")
+    || contaBancariaId !== (conta.contaBancariaId ?? "") || vencimento !== (conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : "")
+    || observacao !== (conta.observacao ?? "") || competencia !== (conta.dataCompetencia ? chaveDiaCivil(conta.dataCompetencia) : "")
+    || codigoReferencia !== (conta.codigoReferencia ?? "") || nsu !== (conta.nsu ?? "") || previsao !== previsaoAtual
+    || comRateio !== tinhaRateio || mexeuNoRateio;
+  const formRef = useRef<HTMLDivElement>(null);
+  const sair = useDescartarEdicoes(formRef, onCancelar, alterado && !salvando);
 
   /** Grava (`informar`: o "Salvar e informar recebimento", que abre o Informar no lugar deste painel) */
   async function salvar(informar = false) {
@@ -583,11 +593,11 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
   const valorDaConta = Number(travas.valor ? conta.valor : valor) || 0;
   const titulo = conta.lancamentoId && conta.parcelaNumero ? `Editar parcela ${conta.parcelaNumero}/${conta.parcelaTotal ?? "?"}` : "Editar lançamento";
   return (
-    <PainelDetalhe aberto onFechar={onCancelar} titulo={titulo} dados={{ "data-painel-editar": "receita" }}
+    <PainelDetalhe aberto onFechar={sair} titulo={titulo} dados={{ "data-painel-editar": "receita" }}
       documento={<span className="font-mono tabular-nums text-ink-muted">{conta.numero}</span>}
       rodape={(
         <>
-          <Button variant="secondary" onClick={onCancelar} disabled={salvando} data-voltar-editar>Voltar</Button>
+          <Button variant="secondary" onClick={sair} disabled={salvando} data-voltar-editar>Voltar</Button>
           <div className="flex items-center justify-end gap-2 min-w-0">
             <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-64" classeGatilho={GATILHO_RODAPE_EDITAR} dadosGatilho={{ "data-mais-salvar": "" }}
               gatilho={<>Mais <ChevronDown className="w-4 h-4" /></>}>
@@ -601,7 +611,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
           </div>
         </>
       )}>
-      <div className="space-y-4" data-editar-conta>
+      <div className="space-y-4" data-editar-conta ref={formRef}>
         <Erro texto={erro} />
         <Bloco titulo="Informações do lançamento" dados={{ "data-bloco": "editar-lancamento" }}>
           <div className="flex flex-col-reverse md:flex-row md:items-start gap-4">
@@ -612,7 +622,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
                     ? <p className="text-sm text-ink py-2" data-cliente-leitura>{conta.clienteNome}</p>
                     : (
                       // FIN-23: pesquisa no cadastro (a lista não carrega mais todos os clientes para cada linha)
-                      <div data-cliente-select><ClienteCombobox value={clienteId} onChange={(id) => setClienteId(id)} initialLabel={conta.clienteNome} /></div>
+                      <div data-cliente-select data-sem-aviso><ClienteCombobox value={clienteId} onChange={(id) => setClienteId(id)} initialLabel={conta.clienteNome} /></div>
                     )}
                 </FormField>
                 <FormField label="Data de competência">

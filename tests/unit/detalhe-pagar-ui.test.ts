@@ -413,6 +413,41 @@ describe("PR E — Editar lançamento empilhado", () => {
     await clicar($("[data-voltar-editar]"));
     expect($("[data-painel-editar]")).toBeNull();
   });
+
+  it("com alteração, Esc e Voltar perguntam 'Descartar edições?' (CA); Voltar à edição fica, Descartar edições volta ao detalhe", async () => {
+    const { Avisos } = await import("@/components/ui/avisos");
+    const caixaAvisos = document.createElement("div"); document.body.appendChild(caixaAvisos);
+    const rootAvisos = createRoot(caixaAvisos);
+    await act(async () => { rootAvisos.render(createElement(Avisos)); });
+    try {
+      await abrirEditar();
+      await digitar($("[data-painel-editar] input[value='Peças do compressor']"), "Peças do compressor e filtro");
+      await tecla("Escape");
+      const pergunta = $("[data-confirmacao]");
+      expect(txt(pergunta)).toContain("Descartar edições?");
+      expect(txt(pergunta)).toContain("Você perderá todas as edições feitas.");
+      // Esc na pergunta é o "Voltar à edição": o painel fica, com o que foi digitado
+      await tecla("Escape");
+      expect($("[data-confirmacao]")).toBeNull();
+      expect($("[data-painel-editar] input[value='Peças do compressor e filtro']")).not.toBeNull();
+      // Voltar pergunta de novo; Descartar edições volta UM nível (o detalhe), sem gravar
+      await clicar($("[data-painel-editar] [data-voltar]"));
+      const botoes = [...$("[data-confirmacao]")!.querySelectorAll("button")];
+      expect(botoes.map(txt)).toEqual(expect.arrayContaining(["Descartar edições", "Voltar à edição"]));
+      await clicar(botoes.find((b) => txt(b) === "Descartar edições")!);
+      expect($("[data-painel-editar]")).toBeNull();
+      expect($("[data-detalhes-conta=cp1]")).not.toBeNull();
+      expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
+      // Reaberto sem mexer: o Esc fecha direto
+      await clicar($("[data-acoes-linha=em-aberto]"));
+      await clicar($("[data-menu-acoes] [data-item=editar]"));
+      await tecla("Escape");
+      expect($("[data-confirmacao]")).toBeNull();
+      expect($("[data-painel-editar]")).toBeNull();
+    } finally {
+      act(() => rootAvisos.unmount()); caixaAvisos.remove();
+    }
+  });
 });
 
 describe("PR C — a conta paga e as linhas do pagamento", () => {

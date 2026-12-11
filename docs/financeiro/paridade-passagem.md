@@ -87,9 +87,13 @@ item 4 do "Próximo passo".
 3. ✅ A Nova despesa (PR #775). O Parcelamento (À vista, 1x… 48x) já existia. O Esc na página é o Voltar, e a
    pergunta de sair com alteração passou a "Descartar edições?" (`TEXTO_DESCARTAR_EDICOES`, prop `texto` do
    `ProtegerSaida`) na Nova receita, na Nova despesa e no Editar despesa.
-   - Falta: o Editar empilhado no detalhe (`?painel=editar`) ainda fecha sem perguntar no Esc e no Voltar. O Esc
-     vem de `useCamadaModal` (`components/ui/modal.tsx`), que chama `onFechar` direto. Só o voltar do aparelho
-     passa por `vigia.podeSair`.
+   - ✅ O Editar empilhado no detalhe (`?painel=editar`, receber e pagar): com alteração não salva, Esc, X e Voltar
+     perguntam "Descartar edições?" ("Você perderá todas as edições feitas.", "Voltar à edição" / "Descartar
+     edições", as palavras do CA); sem alteração, fecham direto. É o `useDescartarEdicoes`
+     (`components/financeiro/detalhe/use-descartar-edicoes.ts`), que devolve o `sair` no lugar do `onFechar` do
+     painel e do `onVoltar` do formulário. Conta o que é digitado ou mudado no formulário (como o `ProtegerSaida`);
+     no receber, também o estado do formulário (cliente escolhido por clique, rateio). O voltar do navegador
+     continua fechando sem perguntar.
    - O "Nova despesa ▾" continua botão direto enquanto a IA não entra (o menu teria um item só).
 4. Importar ▾ do pagar: "Por planilha manualmente" (a importação de despesas). É um PR grande; o molde é a de
    receitas, peça por peça:
