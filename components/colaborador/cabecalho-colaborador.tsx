@@ -92,10 +92,7 @@ function DemitirColaborador({ id, nome, aberto, onFechar }: { id: string; nome: 
   return (
     <Modal aberto={aberto} onFechar={onFechar} titulo={`Demitir ${nome}?`}>
       <div className="space-y-4" data-modal-demitir>
-        <p className="text-sm text-ink-muted">
-          Sai das listas e dos seletores, como no Inativar, e volta pelo filtro Demitidos. Nada é apagado: as OS, os
-          documentos e o histórico continuam. Readmitir desfaz.
-        </p>
+        <p className="text-sm text-ink-muted">Sai das listas e volta pelo filtro Demitidos. Nada é apagado; Readmitir desfaz.</p>
         <label className="block text-sm font-medium text-ink">
           Data da demissão
           <input type="date" value={data} onChange={(e) => setData(e.target.value)} required data-campo="dataDemissao"
