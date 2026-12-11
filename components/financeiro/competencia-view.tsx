@@ -11,9 +11,8 @@ import {
   type LinhaCompetencia, type OrdemCompetencia, type TotaisCompetencia,
 } from "@/lib/financeiro/competencia";
 import { type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
-import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefImportarReceitas } from "@/lib/importacao/receitas";
-import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { hrefRelacaoDaCompetencia, ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { BarraPeriodo, CardResumo, GradeCards, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, FiltroBusca, inputFiltro } from "@/components/listagem/barra-filtros";
@@ -72,6 +71,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const { selecionados, limpar } = useSelecaoLinhas();
   const marcadas = useMemo(() => linhas.filter((l) => selecionados.has(l.id)), [linhas, selecionados]);
   const [exclusao, setExclusao] = useState<ItemExclusao[] | null>(null);
+  const [relacao, setRelacao] = useState(false);
   const faixa = periodo.dias?.de && periodo.dias?.ate ? `${formatarData(periodo.dias.de)} a ${formatarData(periodo.dias.ate)}` : periodo.rotulo;
 
   const query = () => (typeof window === "undefined" ? "" : window.location.search);
@@ -148,11 +148,12 @@ function CompetenciaTela(p: CompetenciaViewProps) {
           <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
           <MenuAcoes rotulo="Relatórios" largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
             gatilho={<><BarChart3 className="w-4 h-4" /> Relatórios <ChevronDown className="w-4 h-4" /></>}>
-            {/* Os mesmos dois do Relatórios ▾ do Extrato */}
-            {() => (
+            {/* Os dois da Visão de competência do Conta Azul (print de 11/12): a relação (pergunta o lado e baixa o PDF
+                do período da tela) e a página dos relatórios */}
+            {(f) => (
               <>
-                <ItemMenu id="fluxo-mensal" icone={BarChart3} href={hrefFluxoMensal(Number(p.hoje.slice(0, 4)))}>Fluxo de caixa mensal</ItemMenu>
-                <ItemMenu id="relatorios-financeiros" icone={FileText} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
+                <ItemMenu id="relacao" icone={FileText} onClick={() => { f(); setRelacao(true); }}>{ROTULO_RELACAO_MENU}</ItemMenu>
+                <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
               </>
             )}
           </MenuAcoes>
@@ -315,6 +316,22 @@ function CompetenciaTela(p: CompetenciaViewProps) {
         painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} fundo="[data-lista-competencia]" onAlterada={() => router.refresh()} />
       <DetalheContaPagar id={despesa.id} onFechar={despesa.fechar} onAbrirConta={despesa.abrir}
         painel={despesa.painel} onAbrirPainel={despesa.abrirPainel} onFecharPainel={despesa.fecharPainel} fundo="[data-lista-competencia]" onAlterada={() => router.refresh()} />
+
+      <Modal aberto={relacao} onFechar={() => setRelacao(false)} titulo={ROTULO_RELACAO_MENU} tamanho="sm">
+        <div className="space-y-4" data-relacao-competencia>
+          <p className="text-sm text-ink-muted">
+            As contas com data do lançamento em <strong className="text-ink">{faixa}</strong>, em PDF. Qual relação?
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {(["receber", "pagar"] as const).map((lado) => (
+              <a key={lado} href={hrefRelacaoDaCompetencia(lado, periodo.dias)} onClick={() => setRelacao(false)} data-relacao-lado={lado}
+                className="inline-flex items-center gap-2 rounded-lg border border-surface-border px-4 py-2 text-sm font-medium text-ink hover:bg-surface-alt">
+                <FileText className="w-4 h-4" /> Contas a {lado}
+              </a>
+            ))}
+          </div>
+        </div>
+      </Modal>
 
       <Modal aberto={!!exclusao?.length} onFechar={() => setExclusao(null)} titulo={exclusao && exclusao.length > 1 ? "Excluir lançamentos" : "Excluir lançamento"}>
         {exclusao && <ExcluirLancamento itens={exclusao} onFechar={(feito) => { setExclusao(null); if (feito) { limpar(); router.refresh(); } }} />}
