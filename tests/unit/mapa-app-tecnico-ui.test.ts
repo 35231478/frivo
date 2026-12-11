@@ -74,7 +74,7 @@ const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
   }
   if (url === "/api/tecnico/sync") {
     const corpo = JSON.parse(String(init!.body));
-    outras.push(...corpo.operacoes);
+    outras.push(...corpo.operacoes.filter((o: any) => o.tipo !== "visualizada")); // a 1ª abertura (parte 14): teste próprio
     for (const o of corpo.operacoes) if (o.tipo === "avisoCliente" && o.dados.evento === "CHEGOU") chegou = true;
     return json({ resultados: corpo.operacoes.map((o: any) => ({ id: o.id, ok: true, status: 200, dados: {} })) });
   }
