@@ -1,0 +1,61 @@
+/**
+ * O orçamento aberto por cima da lista (Field, op05 e op06): as regras puras das abas, da rota, do X e da trava do
+ * vencido. A tela e o servidor usam as mesmas.
+ *
+ * "sobre-lista": aberto pela lista (rota interceptada `orcamentos/@camada/(.)[id]`). A lista fica montada por baixo;
+ * o X e o Esc voltam no histórico e ela aparece como estava (chips, página e rolagem).
+ * "direto": aberto por um link ou recarregado. O X leva à lista de orçamentos.
+ */
+import { etapaCiclo, type EtapaCiclo, type OrcamentoCiclo } from "@/lib/orcamentos/ciclo";
+
+export type ModoPainelOrcamento = "sobre-lista" | "direto";
+export const ROTA_LISTA_ORCAMENTOS = "/orcamentos";
+
+export function fecharPainelOrcamento(modo: ModoPainelOrcamento): "voltar" | "ir-para-lista" {
+  return modo === "sobre-lista" ? "voltar" : "ir-para-lista";
+}
+
+/** As páginas fixas dentro de /orcamentos que a rota interceptada mostra no lugar, sem painel */
+export const PAGINAS_FIXAS_ORCAMENTOS = ["novo"] as const;
+export function ehIdDeOrcamento(segmento: string): boolean {
+  return segmento !== "" && !(PAGINAS_FIXAS_ORCAMENTOS as readonly string[]).includes(segmento);
+}
+
+/** As abas do Field (Geral, Itens, Anexos, Histórico) e, do Frivo, a OS e a Cobrança que nascem da aprovação */
+export const ABAS_ORCAMENTO = ["geral", "itens", "anexos", "historico"] as const;
+export type AbaOrcamento = (typeof ABAS_ORCAMENTO)[number];
+export const ROTULO_ABA: Record<AbaOrcamento, string> = { geral: "Geral", itens: "Itens", anexos: "Anexos", historico: "Histórico" };
+
+export function lerAbaOrcamento(v: string | string[] | undefined | null): AbaOrcamento {
+  const s = Array.isArray(v) ? v[0] : v;
+  return (ABAS_ORCAMENTO as readonly string[]).includes(s ?? "") ? (s as AbaOrcamento) : "geral";
+}
+
+// ───────────────────────── Vencido (expirado) travado ─────────────────────────
+
+export const AVISO_VENCIDO = "Este orçamento expirou e não pode mais ser editado.";
+export const MOTIVO_REABRA = "Orçamento vencido: use Reabrir para editar.";
+
+/** Passou da validade sem resposta: nada se edita (itens, opções, anexos) até reabrir */
+export function travadoPorVencer(o: OrcamentoCiclo, agora: Date = new Date()): boolean {
+  return etapaCiclo(o, agora) === "EXPIRADO";
+}
+
+// ───────────────────────── Reabrir ─────────────────────────
+
+export type ComoReabrir = { tipo: "rascunho" } | { tipo: "reativar" } | { tipo: "nao"; motivo: string };
+
+/**
+ * O Reabrir do topo (Field): devolve o orçamento a Rascunho para editar e enviar de novo.
+ * Enviado, visualizado, vencido e recusado voltam pelo PUT `{ status: "RASCUNHO" }`; o cancelado é reativado
+ * (PATCH `{ ativo: true }`, volta a Rascunho). Aprovado e convertido não reabrem: já viraram OS, cobrança ou contrato.
+ */
+export function comoReabrir(etapa: EtapaCiclo): ComoReabrir {
+  switch (etapa) {
+    case "ENVIADO": case "VISUALIZADO": case "EXPIRADO": case "RECUSADO": return { tipo: "rascunho" };
+    case "CANCELADO": return { tipo: "reativar" };
+    case "RASCUNHO": return { tipo: "nao", motivo: "Já está em rascunho: dá para editar." };
+    case "APROVADO": return { tipo: "nao", motivo: "Aprovado não reabre: a OS e a cobrança já nasceram dele." };
+    case "CONVERTIDO": return { tipo: "nao", motivo: "Convertido em contrato: não reabre." };
+  }
+}

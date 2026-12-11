@@ -1,0 +1,231 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Ban, ExternalLink, Info, Pencil, Printer, RotateCcw, Share2, X } from "lucide-react";
+import { escFechaPainelOs } from "@/lib/os/painel";
+import { CAMADA } from "@/lib/ui/camadas";
+import { cn } from "@/lib/utils";
+import { Modal } from "@/components/ui/modal";
+import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
+import { confirmar, toast } from "@/components/ui/avisos";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import {
+  AVISO_VENCIDO, MOTIVO_REABRA, ROTA_LISTA_ORCAMENTOS, ROTULO_ABA, comoReabrir, fecharPainelOrcamento,
+  type AbaOrcamento, type ModoPainelOrcamento,
+} from "@/lib/orcamentos/painel";
+import type { EtapaCiclo } from "@/lib/orcamentos/ciclo";
+
+const ModoCtx = createContext<ModoPainelOrcamento>("direto");
+
+/** A rota interceptada embrulha a página do orçamento com este: o painel sabe que a lista está por baixo */
+export function OrcamentoSobreLista({ children }: { children: ReactNode }) {
+  return <ModoCtx.Provider value="sobre-lista">{children}</ModoCtx.Provider>;
+}
+
+/** O "Novo orçamento" navegado da lista cai na rota interceptada: aparece no lugar da lista, sem painel */
+export function PaginaNoLugarDaLista({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => {
+    const anterior = document.querySelector<HTMLElement>("[data-lista-orcamentos-sob-painel]");
+    if (anterior) anterior.style.display = "none";
+    return () => { if (anterior) anterior.style.display = ""; };
+  }, []);
+  return <div data-pagina-fixa-orcamentos>{children}</div>;
+}
+
+const BOTAO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt disabled:opacity-60";
+
+export interface DadosTopo {
+  id: string;
+  codigo: string;
+  nome: string;
+  atualizadoEm: string;
+  etapa: EtapaCiclo;
+  tokenPublico: string;
+  /** Rascunho e com Orçamentos › Editar */
+  podeEditar: boolean;
+}
+
+/**
+ * O orçamento por cima da lista (Field, op05/op06): o topo (lápis, nome, "Atualizado em", Reabrir, Mais ações,
+ * Compartilhar e X), as abas com o número de itens e, no vencido, o aviso preso no rodapé.
+ */
+export function PainelOrcamento({ topo, abas, aba, compartilhar, children }: {
+  topo: DadosTopo;
+  abas: { id: AbaOrcamento; total?: number }[];
+  aba: AbaOrcamento;
+  /** O conteúdo da janela Compartilhar (envio por e-mail, WhatsApp, link; resposta do cliente por fora) */
+  compartilhar: ReactNode;
+  children: ReactNode;
+}) {
+  const modo = useContext(ModoCtx);
+  const router = useRouter();
+  const painelRef = useRef<HTMLDivElement>(null);
+  const [janela, setJanela] = useState(false);
+  const fechar = useCallback(() => {
+    if (fecharPainelOrcamento(modo) === "voltar") router.back();
+    else router.push(ROTA_LISTA_ORCAMENTOS);
+  }, [modo, router]);
+
+  // A lista por baixo não rola nem recebe foco enquanto o painel está aberto
+  useLayoutEffect(() => {
+    const rolagem = document.getElementById("conteudo-scroll");
+    const fundo = modo === "sobre-lista" ? document.querySelector<HTMLElement>("[data-lista-orcamentos-sob-painel]") : null;
+    const antes = rolagem?.style.overflowY ?? "";
+    if (rolagem) rolagem.style.overflowY = "hidden";
+    fundo?.setAttribute("inert", "");
+    const p = painelRef.current;
+    if (p && !p.contains(document.activeElement)) p.focus({ preventScroll: true });
+    return () => {
+      if (rolagem) rolagem.style.overflowY = antes;
+      fundo?.removeAttribute("inert");
+    };
+  }, [modo]);
+
+  // Esc fecha o orçamento, como o X — salvo com outra camada por cima, com o foco num campo ou já tratado
+  useEffect(() => {
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const alvo = e.target as HTMLElement | null;
+      const painel = painelRef.current;
+      const outrasCamadas = [...document.querySelectorAll<HTMLElement>("[role=dialog], [role=alertdialog], [role=menu], [role=listbox]")]
+        .filter((el) => el !== painel && el.getClientRects().length > 0).length;
+      if (escFechaPainelOs({ jaTratado: e.defaultPrevented, digitando: !!alvo?.closest?.("input, textarea, select, [contenteditable=true]"), outrasCamadas })) {
+        e.preventDefault();
+        fechar();
+      }
+    };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, [fechar]);
+
+  const vencido = topo.etapa === "EXPIRADO";
+  return (
+    <div className={cn("fixed inset-0", CAMADA.painelPagina)} data-painel-orcamento={modo}>
+      <div className="absolute inset-0 bg-ink/40" aria-hidden onClick={fechar} data-fundo-painel-orcamento />
+      <div ref={painelRef} role="dialog" aria-modal="true" aria-label={`Orçamento ${topo.codigo}`} tabIndex={-1}
+        className="absolute inset-y-0 right-0 w-full lg:w-[calc(100%-15rem)] flex flex-col bg-surface-page shadow-elevated outline-none">
+        <TopoOrcamento topo={topo} fechar={fechar} abrirCompartilhar={() => setJanela(true)} />
+        <nav className="flex items-end gap-6 px-6 border-b border-surface-border bg-white overflow-x-auto" aria-label="Abas do orçamento" data-abas-orcamento>
+          {abas.map((a) => (
+            <Link key={a.id} href={`?aba=${a.id}`} replace scroll={false} aria-current={a.id === aba ? "page" : undefined} data-aba={a.id}
+              className={cn("py-3 -mb-px border-b-2 text-sm font-medium inline-flex items-center gap-1.5 shrink-0",
+                a.id === aba ? "border-primary-500 text-primary-700" : "border-transparent text-ink-muted hover:text-ink")}>
+              {ROTULO_ABA[a.id]}
+              {a.total !== undefined && (
+                <span className={cn("min-w-5 h-5 px-1.5 rounded-full text-xs font-semibold inline-flex items-center justify-center",
+                  a.id === aba ? "bg-primary-500 text-white" : "bg-surface-alt text-ink-muted")}>{a.total}</span>
+              )}
+            </Link>
+          ))}
+        </nav>
+        <div className="flex-1 overflow-y-auto overscroll-contain p-6" data-conteudo-orcamento>{children}</div>
+        {vencido && (
+          <div className="shrink-0 border-t border-surface-border bg-white px-6 py-3 flex items-center justify-center gap-2 text-sm text-ink-muted" data-aviso-vencido>
+            <Info className="w-4 h-4" aria-hidden /> {AVISO_VENCIDO}
+          </div>
+        )}
+      </div>
+      <Modal aberto={janela} onFechar={() => setJanela(false)} titulo="Compartilhar orçamento" tamanho="lg">
+        <div data-janela-compartilhar>{compartilhar}</div>
+      </Modal>
+    </div>
+  );
+}
+
+function TopoOrcamento({ topo, fechar, abrirCompartilhar }: { topo: DadosTopo; fechar: () => void; abrirCompartilhar: () => void }) {
+  const router = useRouter();
+  const { pode } = usePermissoes();
+  const [ocupado, setOcupado] = useState(false);
+  const reabrir = comoReabrir(topo.etapa);
+  const podeReabrir = pode("orcamentos", "editar") && reabrir.tipo !== "nao";
+  const motivoReabrir = reabrir.tipo === "nao" ? reabrir.motivo : !pode("orcamentos", "editar") ? "Sem permissão para editar orçamentos." : null;
+  const motivoEditar = topo.podeEditar ? null : topo.etapa === "EXPIRADO" ? MOTIVO_REABRA
+    : topo.etapa === "RASCUNHO" ? "Sem permissão para editar orçamentos." : "Só o rascunho se edita: use Reabrir.";
+  const cancelavel = !["CANCELADO", "CONVERTIDO"].includes(topo.etapa) && pode("orcamentos", "excluir");
+
+  async function chamar(url: string, init: RequestInit, ok: string) {
+    setOcupado(true);
+    try {
+      const r = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return; }
+      toast(ok);
+      router.refresh();
+    } catch {
+      toast("Erro de conexão.", "erro");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function aoReabrir() {
+    if (reabrir.tipo === "nao") return;
+    const sim = await confirmar({
+      titulo: "Reabrir o orçamento?",
+      mensagem: reabrir.tipo === "reativar"
+        ? "Volta para Rascunho e reaparece na lista, com tudo editável."
+        : "Volta para Rascunho, com tudo editável. O link só aceita resposta depois do novo envio.",
+      confirmarTexto: "Reabrir",
+    });
+    if (!sim) return;
+    if (reabrir.tipo === "reativar") await chamar(`/api/orcamentos/${topo.id}`, { method: "PATCH", body: JSON.stringify({ ativo: true }) }, "Orçamento reaberto.");
+    else await chamar(`/api/orcamentos/${topo.id}`, { method: "PUT", body: JSON.stringify({ status: "RASCUNHO" }) }, "Orçamento reaberto.");
+  }
+
+  async function aoCancelar() {
+    const sim = await confirmar({
+      titulo: `Cancelar o ${topo.codigo}?`, perigo: true, confirmarTexto: "Cancelar orçamento", cancelarTexto: "Voltar",
+      mensagem: "Sai da lista padrão, mas nada é apagado. O Reabrir desfaz.",
+    });
+    if (sim) await chamar(`/api/orcamentos/${topo.id}`, { method: "DELETE", body: "{}" }, "Orçamento cancelado.");
+  }
+
+  const pdf = `/orcamento/${topo.tokenPublico}/imprimir`;
+  return (
+    <header className="shrink-0 flex items-center gap-3 px-6 py-3 bg-white border-b border-surface-border" data-topo-orcamento>
+      {topo.podeEditar ? (
+        <Link href={`/orcamentos/${topo.id}/editar`} className="w-9 h-9 rounded-full bg-primary-50 text-primary-600 inline-flex items-center justify-center hover:bg-primary-100"
+          aria-label="Editar o orçamento" title="Editar o orçamento" data-lapis-orcamento>
+          <Pencil className="w-4 h-4" aria-hidden />
+        </Link>
+      ) : (
+        <span className="w-9 h-9 rounded-full bg-surface-alt text-ink-muted inline-flex items-center justify-center" title={motivoEditar ?? undefined} aria-label={motivoEditar ?? "Editar"} data-lapis-orcamento="travado">
+          <Pencil className="w-4 h-4" aria-hidden />
+        </span>
+      )}
+      <div className="min-w-0 flex items-baseline gap-3">
+        <h2 className="text-xl font-semibold text-ink truncate" title={topo.nome}>{topo.nome}</h2>
+        <span className="text-xs italic text-ink-muted shrink-0">Atualizado em {topo.atualizadoEm}</span>
+      </div>
+      <div className="ml-auto flex items-center gap-2 shrink-0">
+        <button type="button" onClick={aoReabrir} disabled={!podeReabrir || ocupado} title={motivoReabrir ?? "Voltar para rascunho para editar e enviar de novo"}
+          className={cn(BOTAO, podeReabrir && "text-primary-700 border-primary-200 hover:bg-primary-50")} data-reabrir>
+          <RotateCcw className="w-4 h-4" aria-hidden /> Reabrir
+        </button>
+        <MenuAcoes rotulo="Mais ações" ocupado={ocupado} classeGatilho={BOTAO} dadosGatilho={{ "data-mais-acoes": "" }}
+          gatilho={<><span aria-hidden>···</span> Mais ações</>}>
+          {(f) => (
+            <>
+              <ItemMenu id="editar" icone={Pencil} href={topo.podeEditar ? `/orcamentos/${topo.id}/editar` : undefined} desabilitado={!topo.podeEditar} motivo={motivoEditar} onClick={f}>Editar</ItemMenu>
+              <ItemMenu id="pdf" icone={Printer} href={pdf} novaAba onClick={f}>Gerar PDF ou imprimir</ItemMenu>
+              <ItemMenu id="link-cliente" icone={ExternalLink} href={`/orcamento/${topo.tokenPublico}`} novaAba onClick={f}>Abrir o link do cliente</ItemMenu>
+              <SeparadorMenu />
+              <ItemMenu id="cancelar" icone={Ban} perigo desabilitado={!cancelavel}
+                motivo={cancelavel ? null : topo.etapa === "CANCELADO" ? "Já está cancelado." : topo.etapa === "CONVERTIDO" ? "Convertido em contrato." : "Sem permissão para cancelar."}
+                onClick={() => { f(); aoCancelar(); }}>Cancelar orçamento</ItemMenu>
+            </>
+          )}
+        </MenuAcoes>
+        <button type="button" onClick={abrirCompartilhar} className={BOTAO} data-compartilhar>
+          <Share2 className="w-4 h-4" aria-hidden /> Compartilhar
+        </button>
+        <button type="button" onClick={fechar} className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-surface-border bg-white hover:bg-surface-alt"
+          aria-label="Fechar o orçamento" title="Fechar (Esc)" data-fechar-orcamento>
+          <X className="w-4 h-4" aria-hidden />
+        </button>
+      </div>
+    </header>
+  );
+}

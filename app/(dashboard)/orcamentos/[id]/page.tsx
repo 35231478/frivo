@@ -27,13 +27,14 @@ import { faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { faturaDoOrcamento } from "@/lib/faturamento/fatura";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
 import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
-import { etapaCiclo } from "@/lib/orcamentos/ciclo";
+import { dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
 import { marcarRespostaVista } from "@/lib/orcamentos/ciclo-server";
 import { pode } from "@/lib/permissoes";
 import { VendedorDoOrcamento } from "@/components/orcamento/vendedor-orcamento";
-import { PageHeader } from "@/components/ui/page-header";
-import { InativarRegistro } from "@/components/ui/inativar-registro";
-import { LABELS_STATUS_OS, formatarData, cn } from "@/lib/utils";
+import { PainelOrcamento } from "@/components/orcamento/painel-orcamento";
+import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
+import { MOTIVO_REABRA, lerAbaOrcamento, travadoPorVencer } from "@/lib/orcamentos/painel";
+import { LABELS_STATUS_OS, LABELS_TIPO_ORCAMENTO, formatarData } from "@/lib/utils";
 import { pedidoDosOrcamentos } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { ClipboardList, ExternalLink, CheckCircle2, FileSignature } from "lucide-react";
@@ -42,10 +43,13 @@ export const metadata: Metadata = { title: "Orçamento" };
 
 export default async function OrcamentoDetalhePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<Record<string, string | undefined>>;
 }) {
   const { id } = await params;
+  const sp = (await searchParams) ?? {};
   const session = await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
   // COM-1: "Ver só os próprios" — o registro de outro vendedor não existe para esta pessoa
   if (session?.user && !(await noEscopo(session.user, "orcamento", id))) notFound();
@@ -121,218 +125,217 @@ export default async function OrcamentoDetalhePage({
       })).map((e) => ({ id: e.id, rotulo: rotuloEquipamentoCoberto(e) }))
     : [];
 
-  return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      <NomeNaTrilha id={orcamento.id} nome={orcamento.codigo} />
-      <PageHeader
-        title={`Orçamento ${orcamento.codigo}`}
-        description={orcamento.nome}
-        backHref="/orcamentos"
-        actions={
-          <>
-          {/* Pedido do cliente: "Aguardando pedido" abre a gaveta com 1 clique (lib/pedido-cliente) */}
-          <EtiquetaPedido situacao={pedidos.get(orcamento.id)} alvo={{ orcamentoIds: [orcamento.id] }} tamanho="md" />
-          <InativarRegistro
-            url={`/api/orcamentos/${orcamento.id}`} modulo="orcamentos" acaoReativar="editar" variante="botao"
-            ativo={orcamento.status !== "CANCELADO"} nome={orcamento.codigo} entidade="orçamento"
-            rotuloInativar="Cancelar" rotuloReativar="Reabrir" comMotivo={false}
-            textoInativar="Tem certeza? O orçamento passa para Cancelado e sai da lista padrão. Nada é apagado: itens, vínculos e o link público ficam preservados, e ele pode ser reaberto (volta para Rascunho)."
-            textoReativar="O orçamento volta para Rascunho (editável) e reaparece na lista."
-          />
-          </>
-        }
-      />
-      {orcamento.status === "CANCELADO" && (
-        <div data-aviso-inativo className="bg-surface-page border border-surface-border text-ink rounded-card px-4 py-3 text-sm">
-          Este orçamento está <strong>cancelado</strong> (inativado) e não aparece na lista padrão. Use “Reabrir” para voltar a editá-lo.
-        </div>
-      )}
+  const agora = new Date();
+  const etapa = etapaCiclo(orcamento, agora);
+  const vencido = travadoPorVencer(orcamento, agora);
+  const aba = lerAbaOrcamento(sp.aba);
+  const podeVerOs = pode(u.permissoes, "ordens", "visualizar", u.role);
+  const clienteNome = orcamento.cliente.nomeFantasia || orcamento.cliente.nome;
+  const totalItens = orcamento.servicos.length + orcamento.produtos.length;
+  const vendedorOpcoes = podeTrocarVendedor ? await prisma.usuario.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }) : [];
 
-      <div className="card-padded">
-        {/* COM-1: o vendedor (travado; "Trocar" só com a permissão) */}
-        <div className="mb-3 pb-3 border-b border-surface-border">
-          <VendedorDoOrcamento
-            orcamentoId={orcamento.id} vendedor={orcamento.vendedor} podeTrocar={podeTrocarVendedor}
-            opcoes={podeTrocarVendedor ? await prisma.usuario.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }) : []}
-          />
-        </div>
-        <AcoesEnvio
-          orcamentoId={orcamento.id}
-          codigo={orcamento.codigo}
-          tokenPublico={orcamento.tokenPublico}
-          status={orcamento.status}
-          podeEditar={podeEditar}
-          etapa={etapaCiclo(orcamento)}
-          jaEnviadoPorEmail={jaEnviadoPorEmail}
-        />
-        {/* Leva D: o que o cliente vê no link, na impressão e no PDF (materiais dentro do serviço, com/sem valores) */}
-        {/* "Orçamento E2": com "Cobrado à parte" os materiais já são linhas com valor — a lista não se aplica */}
-        {!ehProposta && orcamento.cobrancaMateriais !== "A_PARTE" && (
-          <div className="mt-4">
-            <OpcoesDocumento
-              orcamentoId={orcamento.id}
-              inicial={{ mostrarMateriais: orcamento.mostrarMateriais }}
-              podeEditar={pode(u.permissoes, "orcamentos", "editar", u.role)}
-              travado={motivoOpcoesTravadas(orcamento.status)}
+  const geral = (
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-6" data-aba-conteudo="geral">
+      <div className="space-y-6 min-w-0">
+        <section className="card-padded" data-dados-orcamento>
+          <h3 className="card-title mb-4">Dados do orçamento</h3>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
+            <Campo rotulo="Identificador"><span className="font-mono">{orcamento.codigo}</span></Campo>
+            <Campo rotulo="Nome">{orcamento.nome}</Campo>
+            <Campo rotulo="Situação"><PilulaEtapa etapa={etapa} desde={dataDaEtapa(orcamento, agora)} /></Campo>
+            <Campo rotulo="Data de expiração">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>
+            <Campo rotulo="Modelo">{LABELS_TIPO_ORCAMENTO[orcamento.tipo]}</Campo>
+            <Campo rotulo="Criado por">{orcamento.criadoPor.nome} · {formatarData(orcamento.criadoEm)}</Campo>
+            <div className="sm:col-span-2">
+              <Campo rotulo="Descrição">{orcamento.descricao?.trim() ? <span className="whitespace-pre-line">{orcamento.descricao}</span> : <span className="text-ink-muted">Sem descrição</span>}</Campo>
+            </div>
+          </dl>
+          <div className="mt-4 pt-4 border-t border-surface-border">
+            <VendedorDoOrcamento orcamentoId={orcamento.id} vendedor={orcamento.vendedor} podeTrocar={podeTrocarVendedor} opcoes={vendedorOpcoes} />
+          </div>
+          {/* Leva D: o que o cliente vê no link, na impressão e no PDF */}
+          {!ehProposta && orcamento.cobrancaMateriais !== "A_PARTE" && (
+            <div className="mt-4">
+              <OpcoesDocumento
+                orcamentoId={orcamento.id}
+                inicial={{ mostrarMateriais: orcamento.mostrarMateriais }}
+                podeEditar={pode(u.permissoes, "orcamentos", "editar", u.role)}
+                travado={vencido ? MOTIVO_REABRA : motivoOpcoesTravadas(orcamento.status)}
+              />
+            </div>
+          )}
+        </section>
+
+        {/* Faturamento avulso, caminho inverso: orçamento aprovado → OS */}
+        {orcamento.tipo === "COMUM" && (orcamento.status === "APROVADO" || osDoOrcamento) && (
+          <div className="card-padded" data-secao-gerar-os>
+            <GerarOs
+              orcamentoId={orcamento.id} codigo={orcamento.codigo} clienteId={orcamento.clienteId} os={osDoOrcamento}
+              itens={totalItens} podeCriar={pode(u.permissoes, "ordens", "criar", u.role)} podeVer={podeVerOs}
             />
           </div>
         )}
-      </div>
-
-      {/* R5: o rastro de volta: a OS (a vistoria) de onde este orçamento nasceu */}
-      {orcamento.osOrigem && (
-        <div className="card-padded flex flex-wrap items-center gap-2 text-sm" data-os-origem={orcamento.osOrigem.id}>
-          <ClipboardList className="w-4 h-4 text-primary-600 shrink-0" aria-hidden />
-          <span className="text-ink-muted">Nasceu da OS</span>
-          {pode(u.permissoes, "ordens", "visualizar", u.role) ? (
-            <Link href={`/ordens/${orcamento.osOrigem.id}`} className="font-mono font-semibold text-primary-600 hover:underline inline-flex items-center gap-1">
-              {orcamento.osOrigem.numero} <ExternalLink className="w-3.5 h-3.5" aria-hidden />
-            </Link>
-          ) : (
-            <span className="font-mono font-semibold text-ink">{orcamento.osOrigem.numero}</span>
-          )}
-          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">
-            {LABELS_STATUS_OS[orcamento.osOrigem.status] ?? orcamento.osOrigem.status}
-          </span>
-        </div>
-      )}
-
-      {/* Faturamento avulso, caminho inverso: orçamento aprovado → OS */}
-      {orcamento.tipo === "COMUM" && (orcamento.status === "APROVADO" || osDoOrcamento) && (
-        <div className="card-padded" data-secao-gerar-os>
-          <GerarOs
-            orcamentoId={orcamento.id} codigo={orcamento.codigo} clienteId={orcamento.clienteId} os={osDoOrcamento}
-            itens={orcamento.servicos.length + orcamento.produtos.length}
-            podeCriar={pode(u.permissoes, "ordens", "criar", u.role)} podeVer={pode(u.permissoes, "ordens", "visualizar", u.role)}
-          />
-        </div>
-      )}
-
-      {/* PRJ-09: orçamento aprovado → obra, já preenchida (só com o módulo Projetos) */}
-      {obraDoOrcamento.mostrar && (
-        <div className="card-padded" data-secao-gerar-obra>
-          <GerarObra
-            obra={obraDoOrcamento.obra} usuarios={obraDoOrcamento.usuarios}
-            podeCriar={obraDoOrcamento.podeCriar} podeVer={pode(u.permissoes, "projetos", "visualizar", u.role)}
-            inicial={{
-              titulo: orcamento.nome ?? "", descricao: null, clienteId: orcamento.clienteId,
-              clienteNome: orcamento.cliente.nomeFantasia || orcamento.cliente.nome, unidadeId: orcamento.unidadeId,
-              responsavelId: null, dataInicio: null, dataFim: null, valorFechado: Number(orcamento.totalGeral), orcamentoId: orcamento.id,
-            }}
-          />
-        </div>
-      )}
-
-      {/* Faturar (avulso): o orçamento aprovado vira a fatura, com ou sem OS */}
-      {orcamento.tipo === "COMUM" && faturamento && (orcamento.status === "APROVADO" || temFaturas) && (podeFaturar || temFaturas) && (
-        <div className="card-padded" data-secao-faturar-orcamento>
-          <BotaoFaturar
-            url={`/api/orcamentos/${orcamento.id}/faturar`} origem="orçamento" fatura={faturaExistente}
-            faturamento={faturaExistente ? null : faturamento}
-            valor={faturaDoOrcamento(orcamento).valorLiquido} itens={orcamento.servicos.length + orcamento.produtos.length}
-            podeFaturar={podeFaturar} podeVer={pode(u.permissoes, "financeiro", "visualizar", u.role)}
-          />
-        </div>
-      )}
-
-      {contasReceber.length > 0 && (
-        <div className="card-padded" data-secao-conta-receber>
-          <ContasReceberVinculadas contas={contasReceber} podeAbrir={pode(u.permissoes, "financeiro", "contasReceber", u.role)} />
-        </div>
-      )}
-
-      <div className="card-padded">
-        <CicloOrcamento orcamento={orcamento} eventos={eventos} />
-      </div>
-
-      {/* Indicadores e conversão da proposta de contrato */}
-      {ehProposta && orcamento.status === "APROVADO" && (
-        <>
-          {orcamento.assinadoEm && (
-            <div className="bg-success-50 border-2 border-success-500 text-success-700 rounded-card px-5 py-3 flex items-center gap-2 text-sm font-semibold">
-              <CheckCircle2 className="w-5 h-5 shrink-0" /> Aprovada pelo cliente em {formatarData(orcamento.assinadoEm, "dd/MM/yyyy 'às' HH:mm")}
-            </div>
-          )}
-          {!orcamento.contratoGerado && <ConverterContrato orcamentoId={orcamento.id} />}
-        </>
-      )}
-      {/* OR-07: o orçamento comum aprovado vira contrato, já preenchido (o vínculo aparece abaixo, como o da proposta) */}
-      {podeGerarContrato && (
-        <div className="card-padded" data-secao-gerar-contrato>
-          <GerarContrato orcamentoId={orcamento.id} />
-        </div>
-      )}
-      {orcamento.contratoGerado && (
-        <Link href={`/contratos/${orcamento.contratoGerado.id}`} data-contrato-do-orcamento={orcamento.contratoGerado.id}
-          className="bg-primary-50 border-2 border-primary-300 text-primary-700 rounded-card px-5 py-3 flex items-center gap-2 text-sm font-semibold hover:bg-primary-100 transition-colors">
-          <FileSignature className="w-5 h-5 shrink-0" /> {ehProposta ? "Convertida em contrato" : "Contrato gerado a partir deste orçamento:"} {orcamento.contratoGerado.numero}
-          <ExternalLink className="w-3.5 h-3.5" />
-        </Link>
-      )}
-
-      <div className="card-padded">
-        {ehProposta ? (
-          <PropostaDocumento
-            orcamento={orcamento}
-            empresa={empresa}
-            cliente={orcamento.cliente}
-            responsavelTecnico={orcamento.responsavelTecnico}
-            equipamentos={equipamentos}
-          />
-        ) : (
-          <OrcamentoDocumento orcamento={orcamento} empresa={empresa} cliente={orcamento.cliente} versao="interna" edicaoLinhas={{ orcamentoId: orcamento.id, faturado: temFaturas, naTabela: [...precosTabela.keys()] }} anexos={anexosDoDocumento(orcamento.anexos, `/api/orcamentos/${orcamento.id}/anexos`)} />
-        )}
-      </div>
-
-      {!ehProposta && (
-        <div className="card-padded">
-          <AnexosProposta
-            orcamentoId={orcamento.id}
-            editavel={podeEditar}
-            temOs={orcamento.ordensServico.length > 0 || !!orcamento.osOrigem}
-            podeVerOs={pode(session!.user!.permissoes, "ordens", "visualizar", session!.user!.role)}
-          />
-        </div>
-      )}
-
-      <div className="card-padded">
-        <ComprasSecao orcamentoId={orcamento.id} />
-      </div>
-
-      {orcamento.ordensServico.length > 0 && (
-        <div className="card-padded">
-          <h2 className="card-title mb-3">Ordens de serviço vinculadas</h2>
-          <div className="divide-y divide-surface-border">
-            {orcamento.ordensServico.map((vinc) => (
-              <Link
-                key={vinc.id}
-                href={`/ordens/${vinc.ordemServico.id}`}
-                className="flex items-center justify-between py-3 hover:bg-surface-alt transition-colors px-2 -mx-2 rounded-lg"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <ClipboardList className="w-4 h-4 text-primary-600 shrink-0" />
-                  <span className="font-mono font-semibold text-primary-600 shrink-0">
-                    {vinc.ordemServico.numero}
-                  </span>
-                  <span className="text-sm text-ink truncate">{vinc.ordemServico.descricao}</span>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {vinc.ordemServico.id === orcamento.osGerada?.id && (
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-acento-claro text-acento" data-os-gerada>Gerada deste orçamento</span>
-                  )}
-                  <span className={cn(
-                    "text-xs font-semibold px-2 py-0.5 rounded-full",
-                    "bg-surface-alt text-ink-muted"
-                  )}>
-                    {LABELS_STATUS_OS[vinc.ordemServico.status] ?? vinc.ordemServico.status}
-                  </span>
-                  <ExternalLink className="w-3.5 h-3.5 text-ink-muted" />
-                </div>
-              </Link>
-            ))}
+        {obraDoOrcamento.mostrar && (
+          <div className="card-padded" data-secao-gerar-obra>
+            <GerarObra
+              obra={obraDoOrcamento.obra} usuarios={obraDoOrcamento.usuarios}
+              podeCriar={obraDoOrcamento.podeCriar} podeVer={pode(u.permissoes, "projetos", "visualizar", u.role)}
+              inicial={{
+                titulo: orcamento.nome ?? "", descricao: null, clienteId: orcamento.clienteId,
+                clienteNome, unidadeId: orcamento.unidadeId,
+                responsavelId: null, dataInicio: null, dataFim: null, valorFechado: Number(orcamento.totalGeral), orcamentoId: orcamento.id,
+              }}
+            />
           </div>
+        )}
+        {orcamento.tipo === "COMUM" && faturamento && (orcamento.status === "APROVADO" || temFaturas) && (podeFaturar || temFaturas) && (
+          <div className="card-padded" data-secao-faturar-orcamento>
+            <BotaoFaturar
+              url={`/api/orcamentos/${orcamento.id}/faturar`} origem="orçamento" fatura={faturaExistente}
+              faturamento={faturaExistente ? null : faturamento}
+              valor={faturaDoOrcamento(orcamento).valorLiquido} itens={totalItens}
+              podeFaturar={podeFaturar} podeVer={pode(u.permissoes, "financeiro", "visualizar", u.role)}
+            />
+          </div>
+        )}
+        {contasReceber.length > 0 && (
+          <div className="card-padded" data-secao-conta-receber>
+            <ContasReceberVinculadas contas={contasReceber} podeAbrir={pode(u.permissoes, "financeiro", "contasReceber", u.role)} />
+          </div>
+        )}
+        {ehProposta && orcamento.status === "APROVADO" && (
+          <>
+            {orcamento.assinadoEm && (
+              <div className="bg-success-50 border-2 border-success-500 text-success-700 rounded-card px-5 py-3 flex items-center gap-2 text-sm font-semibold">
+                <CheckCircle2 className="w-5 h-5 shrink-0" /> Aprovada pelo cliente em {formatarData(orcamento.assinadoEm, "dd/MM/yyyy 'às' HH:mm")}
+              </div>
+            )}
+            {!orcamento.contratoGerado && <ConverterContrato orcamentoId={orcamento.id} />}
+          </>
+        )}
+        {podeGerarContrato && (
+          <div className="card-padded" data-secao-gerar-contrato>
+            <GerarContrato orcamentoId={orcamento.id} />
+          </div>
+        )}
+        {orcamento.contratoGerado && (
+          <Link href={`/contratos/${orcamento.contratoGerado.id}`} data-contrato-do-orcamento={orcamento.contratoGerado.id}
+            className="bg-primary-50 border-2 border-primary-300 text-primary-700 rounded-card px-5 py-3 flex items-center gap-2 text-sm font-semibold hover:bg-primary-100 transition-colors">
+            <FileSignature className="w-5 h-5 shrink-0" /> {ehProposta ? "Convertida em contrato" : "Contrato gerado a partir deste orçamento:"} {orcamento.contratoGerado.numero}
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        )}
+        <div className="card-padded">
+          <ComprasSecao orcamentoId={orcamento.id} />
         </div>
+      </div>
+
+      <aside className="space-y-6 min-w-0">
+        <section className="card-padded" data-dados-cliente>
+          <h3 className="card-title mb-4">Dados do cliente</h3>
+          <dl className="space-y-4 text-sm">
+            <Campo rotulo="Cliente">
+              <span className="inline-flex items-center gap-2">{clienteNome}
+                <EtiquetaPedido situacao={pedidos.get(orcamento.id)} alvo={{ orcamentoIds: [orcamento.id] }} />
+              </span>
+            </Campo>
+            <Campo rotulo="Localização">
+              {orcamento.unidade ? (
+                <span className="block rounded-lg bg-surface-alt px-3 py-2">
+                  <span className="block font-semibold text-ink">{orcamento.unidade.nome}</span>
+                  {enderecoDaUnidade(orcamento.unidade) && <span className="block text-ink-muted">{enderecoDaUnidade(orcamento.unidade)}</span>}
+                </span>
+              ) : <span className="text-ink-muted">Sem localização</span>}
+            </Campo>
+            <Campo rotulo="Moeda">Real (R$)</Campo>
+            {/* R5: a OS (a vistoria) de onde o orçamento nasceu */}
+            {orcamento.osOrigem && (
+              <Campo rotulo="Nasceu da vistoria">
+                <span data-os-origem={orcamento.osOrigem.id} className="inline-flex items-center gap-2">
+                  {podeVerOs ? (
+                    <Link href={`/ordens/${orcamento.osOrigem.id}`} className="font-mono font-semibold text-primary-600 hover:underline">{orcamento.osOrigem.numero}</Link>
+                  ) : <span className="font-mono font-semibold">{orcamento.osOrigem.numero}</span>}
+                  <span className="text-xs text-ink-muted">{LABELS_STATUS_OS[orcamento.osOrigem.status] ?? orcamento.osOrigem.status}</span>
+                </span>
+              </Campo>
+            )}
+            <Campo rotulo="Ordem de serviço">
+              {orcamento.ordensServico.length ? (
+                <span className="flex flex-col gap-1">
+                  {orcamento.ordensServico.map((v) => (
+                    <Link key={v.id} href={`/ordens/${v.ordemServico.id}`} className="inline-flex items-center gap-2 text-primary-600 hover:underline" data-os-vinculada={v.ordemServico.id}>
+                      <ClipboardList className="w-4 h-4" aria-hidden /><span className="font-mono font-semibold">{v.ordemServico.numero}</span>
+                      <span className="text-xs text-ink-muted">{LABELS_STATUS_OS[v.ordemServico.status] ?? v.ordemServico.status}</span>
+                    </Link>
+                  ))}
+                </span>
+              ) : <span className="text-ink-muted">Nenhuma</span>}
+            </Campo>
+          </dl>
+        </section>
+      </aside>
+    </div>
+  );
+
+  const itens = (
+    <div className="card-padded" data-aba-conteudo="itens">
+      {ehProposta ? (
+        <PropostaDocumento orcamento={orcamento} empresa={empresa} cliente={orcamento.cliente} responsavelTecnico={orcamento.responsavelTecnico} equipamentos={equipamentos} />
+      ) : (
+        <OrcamentoDocumento orcamento={orcamento} empresa={empresa} cliente={orcamento.cliente} versao="interna"
+          edicaoLinhas={vencido ? undefined : { orcamentoId: orcamento.id, faturado: temFaturas, naTabela: [...precosTabela.keys()] }}
+          anexos={anexosDoDocumento(orcamento.anexos, `/api/orcamentos/${orcamento.id}/anexos`)} />
       )}
     </div>
   );
+
+  const anexos = (
+    <div className="card-padded" data-aba-conteudo="anexos">
+      {ehProposta ? <p className="text-sm text-ink-muted">A proposta de contrato não tem anexos próprios.</p> : (
+        <AnexosProposta orcamentoId={orcamento.id} editavel={podeEditar && !vencido}
+          temOs={orcamento.ordensServico.length > 0 || !!orcamento.osOrigem} podeVerOs={podeVerOs} />
+      )}
+    </div>
+  );
+
+  const historico = (
+    <div className="card-padded" data-aba-conteudo="historico">
+      <CicloOrcamento orcamento={orcamento} eventos={eventos} />
+    </div>
+  );
+
+  return (
+    <>
+      <NomeNaTrilha id={orcamento.id} nome={orcamento.codigo} />
+      <PainelOrcamento
+        aba={aba}
+        abas={[{ id: "geral" }, { id: "itens", total: totalItens }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }]}
+        topo={{
+          id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar,
+          atualizadoEm: formatarData(orcamento.atualizadoEm, "dd/MM/yyyy HH:mm"),
+        }}
+        compartilhar={
+          <AcoesEnvio orcamentoId={orcamento.id} codigo={orcamento.codigo} tokenPublico={orcamento.tokenPublico} status={orcamento.status}
+            podeEditar={podeEditar} etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} />
+        }
+      >
+        {aba === "itens" ? itens : aba === "anexos" ? anexos : aba === "historico" ? historico : geral}
+      </PainelOrcamento>
+    </>
+  );
+}
+
+function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs font-semibold text-ink-muted mb-1">{rotulo}</dt>
+      <dd className="text-ink">{children}</dd>
+    </div>
+  );
+}
+
+function enderecoDaUnidade(u: { logradouro: string | null; numero: string | null; bairro: string | null; cidade: string | null; estado: string | null; cep: string | null }): string {
+  const rua = [u.logradouro, u.numero].filter(Boolean).join(", ");
+  const cidade = [u.cidade, u.estado].filter(Boolean).join(" - ");
+  return [rua, u.bairro, cidade, u.cep].filter(Boolean).join(" · ");
 }
