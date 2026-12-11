@@ -17,7 +17,9 @@ Todo PR sai da master e vai para a master (nada empilhado).
 | #772 | `…-p2` | 18b: orçamento por cima da lista (Geral, Itens, Anexos, Histórico; Reabrir, Mais ações, Compartilhar, X; Esc); vencido travado com aviso no rodapé | Fechado sem merge: o 18b chegou à master junto com o #774 |
 | #774 | `…-p3` | 18d: aprovado (link ou escritório) gera OS e cobrança sozinho; abas Ordem de serviço e Cobrança; evento "Gerado na aprovação" | Publicado (SQL `2027-05-30_aprovacao_gera_os_cobranca.sql`) |
 | #779 | `…-p4` | 18c: aba Itens em Produtos, Serviços e Despesas, com Subtotal, Desconto, ISS e Total; despesas no total, no link público, na planilha e na fatura | Aberto |
-| #782 | `…-p5` | 18e: chips Marcadores (as "Etiquetas" do Field) e Contratante; os dois se definem na aba Geral | Aberto |
+| #782 | `…-p5` | 18e: chips Marcadores (as "Etiquetas" do Field) e Contratante; os dois se definem na aba Geral. Junto, os achados da varredura: busca de clientes, ícones dos eventos | Aberto |
+| #784 | `…-p6` | Esta passagem | Aberto |
+| #787 | `…-p7` | Varredura de cliques de Orçamentos: `varredura-orcamentos.md` | Aberto |
 
 SQL para rodar **antes do merge** de cada PR aberto (aditivos e idempotentes):
 - #779: `prisma/sql/2027-05-31_orcamento_despesas.sql`
@@ -36,8 +38,9 @@ Configurações › Marcadores), porque no Frivo "Etiqueta" é o adesivo com QR 
 outro cliente cadastrado que contrata e paga (ex.: a administradora do condomínio).
 
 O que falta (próxima sessão):
-1. **Varredura de cliques de Orçamentos inteira** contra o Field (cada botão, menu, aba e o link público), anotando
-   em `cliques-orcamentos.md` e corrigindo o que achar. Começa depois do #782.
+1. ~~**Varredura de cliques de Orçamentos inteira**~~ Feita em 11/12 (`varredura-orcamentos.md`, #787): nenhum
+   clique com erro. Os três achados foram corrigidos no #782. Os cartões do período não seguem os chips, e isso
+   fica como está (regra da casa). Ao publicar o #779 e o #782, vale repetir só a aba Itens e os chips em produção.
 2. **Chip "Etiquetas do cliente"**: depende do cadastro de clientes (outra sessão).
 3. Moeda: só Real (R$). Outra moeda filtra para vazio.
 4. O expirado travado (aviso no rodapé e Reabrir) já está na master desde o 18b: conferido em 11/12, nada a fazer.
