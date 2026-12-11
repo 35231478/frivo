@@ -185,6 +185,10 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
   // Desmarcou "Responsável técnico": o CREA deixa de ser exigido
   useEffect(() => { if (!rt) erros.limpar("crea"); }, [rt, erros]);
   const tiposOsVisiveis = tiposOs.filter((t) => t.ativo !== false || competenciaIds.includes(t.id));
+  // "Filtrar habilidades" (como no Field): pelo nome, sem acento e sem caixa
+  const [filtroHab, setFiltroHab] = useState("");
+  const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const tiposFiltrados = filtroHab.trim() ? tiposOsVisiveis.filter((t) => semAcento(t.nome).includes(semAcento(filtroHab.trim()))) : tiposOsVisiveis;
   function toggleCompetencia(id: string) {
     setCompetenciaIds((p) => (p.includes(id) ? p.filter((c) => c !== id) : [...p, id]));
   }
@@ -477,8 +481,23 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
               ) : tiposOsVisiveis.length === 0 ? (
                 <p className="text-sm text-ink-subtle" data-competencias-vazio>Nenhum tipo de OS. Cadastre em Configurações › Tipos de OS.</p>
               ) : (
+                <>
+                {/* Como no Field: filtrar as habilidades e tirar todas de uma vez */}
+                <div className="flex flex-wrap items-center gap-2 mb-3" data-habilidades-topo>
+                  <Input value={filtroHab} onChange={(e) => setFiltroHab(e.target.value)} placeholder="Filtrar habilidades"
+                    onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+                    aria-label="Filtrar habilidades" className="flex-1 min-w-[12rem]" data-filtro-habilidades />
+                  <span className="text-xs text-ink-muted" data-habilidades-contagem>
+                    {competenciaIds.length === 1 ? "1 marcada" : `${competenciaIds.length} marcadas`}
+                  </span>
+                  <Button type="button" variant="secondary" onClick={() => setCompetenciaIds([])} disabled={competenciaIds.length === 0}
+                    className="shrink-0" data-tirar-habilidades title="Desmarcar todos os tipos de OS (vale ao salvar)">
+                    <X className="w-4 h-4" aria-hidden /> Tirar todas
+                  </Button>
+                </div>
+                {tiposFiltrados.length === 0 && <p className="text-sm text-ink-subtle" data-habilidades-sem-resultado>Nenhum tipo de OS com &quot;{filtroHab.trim()}&quot;.</p>}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" data-competencias>
-                  {tiposOsVisiveis.map((t) => {
+                  {tiposFiltrados.map((t) => {
                     const sel = competenciaIds.includes(t.id);
                     return (
                       <label key={t.id} data-competencia={t.id} className={cn(
@@ -494,6 +513,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
                     );
                   })}
                 </div>
+                </>
               )}
             </FormSection>
 
