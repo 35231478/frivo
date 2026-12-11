@@ -250,6 +250,11 @@ export function msgSolicitacaoPortal(a: { osId: string; osNumero: string; client
   return { titulo: `Chamado novo do portal: ${a.osNumero}`, corpo: juntar(a.cliente, curto(a.descricao, 100)), url: urlOs(a.osId), tag: `os-${a.osId}`, acao: "Abrir" };
 }
 
+/** Parte 16: o cliente respondeu no portal, na comunicação externa da OS (mesmo público do chamado novo do portal) */
+export function msgRespostaPortal(a: { osId: string; osNumero: string; cliente?: string | null; texto?: string | null }): MensagemPush {
+  return { titulo: `Resposta do cliente no portal: ${a.osNumero}`, corpo: juntar(a.cliente, curto(a.texto, 100)), url: `${urlOs(a.osId)}?aba=comentarios`, tag: `os-${a.osId}-portal`, acao: "Abrir" };
+}
+
 /** ATENDIMENTO WHATSAPP (PR 5): a conversa passou do tempo da empresa sem resposta, ou sem virar OS */
 export function msgAlarmeWhatsapp(a: { conversaId: string; tipo: "SEM_RESPOSTA" | "SEM_OS"; titulo: string; minutos: number }): MensagemPush {
   const tempo = a.minutos < 60 ? `${a.minutos} min` : a.minutos % 60 ? `${Math.floor(a.minutos / 60)} h ${a.minutos % 60} min` : `${a.minutos / 60} h`;

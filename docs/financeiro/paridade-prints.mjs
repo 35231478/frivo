@@ -1,5 +1,7 @@
 // Prints da paridade das demais telas do financeiro (docs/financeiro/paridade-demais-telas.md), na empresa de
-// demonstração, em 1366 e 390. Só contra um servidor local (o banco é o da demonstração, nunca a produção).
+// demonstração, só em 1366. Só contra um servidor local (o banco é o da demonstração, nunca a produção).
+// Regra do dono do produto (12/12): tela de gestão não tem print de celular (390). O 390 que sobrou em `larguras`
+// é ignorado (docs/financeiro/paridade-passagem.md, "Celular nas telas de gestão").
 //
 //   node docs/financeiro/paridade-prints.mjs <prefixo> <tela>[,<tela>...]
 //   ex.: node docs/financeiro/paridade-prints.mjs antes historico,contas
@@ -66,6 +68,10 @@ const TELAS = {
       await page.locator("[data-origem-frivo]:visible").first().evaluate((e) => e.scrollIntoView({ block: "center" }));
       await page.waitForTimeout(800);
     } }],
+  // Itens 1 e 2 da passagem (parte 1): o Mais filtros do Extrato aberto, e a lista com Valor pago/recebido até 1.000
+  "extrato-filtros": [{ nome: "extrato-filtros", rota: "/financeiro/extrato", larguras: [1366, 390],
+    antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "extrato-filtro-pago": [{ nome: "extrato-filtro-pago", rota: "/financeiro/extrato?pagoMax=1000", larguras: [1366, 390] }],
   // O clique numa receita: o painel comum "Detalhes da receita" por cima da lista (antes: ia para o Contas a receber)
   "extrato-painel": [{ nome: "extrato-painel", rota: "/financeiro/extrato", larguras: [1366, 390],
     antes: async (page) => { await abrirReceita(page, "extrato", ["r-", "ar-"]); } }],
@@ -180,7 +186,7 @@ try {
   for (const [id, shots] of Object.entries(TELAS)) {
     if (pedidas.size && !pedidas.has(id)) continue;
     for (const s of shots) {
-      for (const w of s.larguras) {
+      for (const w of s.larguras.filter((l) => l >= 1366)) {
         const ctx = await browser.newContext({ viewport: { width: w, height: w > 500 ? 768 : 844 }, deviceScaleFactor: 2 });
         const page = await ctx.newPage();
         await page.goto(`${URL_BASE}/login`, { waitUntil: "load", timeout: 240_000 });

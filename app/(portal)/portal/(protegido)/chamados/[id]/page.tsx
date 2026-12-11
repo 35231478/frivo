@@ -20,6 +20,7 @@ import { caminhoPublicoAceite, estadoDoAceite, notaDoAceite, temRessalva } from 
 import { Estrelas } from "@/components/os/estrelas";
 import { temModulo } from "@/lib/modulos/servidor";
 import { comentariosExternosDaOs } from "@/lib/os/comentarios-externos-server";
+import { ResponderChamado } from "@/components/portal/responder-chamado";
 import { enderecoAnexoComentarioNoPortal, textoTamanho } from "@/lib/os/ficha/comentarios-externos";
 
 export const metadata: Metadata = { title: "Portal — Chamado" };
@@ -63,7 +64,7 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
   });
   if (!os) notFound();
   // OS igual ao Field (parte 5): a comunicação externa (tolerante: sem a tabela no banco, a página abre sem ela)
-  const comentarios = await comentariosExternosDaOs(user.empresaId, os.id, null).catch(() => []);
+  const comentarios = await comentariosExternosDaOs(user.empresaId, os.id, { contatoId: user.id }).catch(() => []);
   const comEspecialidades = await mostrarEspecialidades(user.empresaId);
   // Rodada 3: cada técnico com o nome numa linha e as especialidades na linha de apoio (sem travessão)
   const equipe = tecnicosDaOs(os.atividades, comEspecialidades);
@@ -175,12 +176,14 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
 
           {/* OS igual ao Field (parte 5): a comunicação externa da OS (o que a equipe escreveu ao cliente, com os anexos).
               A conversa interna (o técnico e as equipes) nunca aparece aqui. */}
-          {comentarios.length > 0 && (
+          {/* Parte 16: a seção fica sempre (menos na OS cancelada), com o "Responder" do cliente embaixo */}
+          {(comentarios.length > 0 || os.status !== "CANCELADA") && (
             <PortalSecao titulo="Comentários" apoio={comentarios.length}>
+              {comentarios.length === 0 && <p className="text-sm text-ink-muted" data-comentarios-vazio>Nenhum comentário ainda. Escreva abaixo se quiser falar com a equipe sobre este chamado.</p>}
               <ol className="space-y-3" data-comentarios-chamado>
                 {comentarios.map((c) => (
-                  <li key={c.id} className="rounded-lg border border-surface-border p-3" data-comentario-chamado>
-                    <p className="text-xs text-ink-muted"><span className="font-medium text-ink">{c.autor}</span> · {formatarDataHora(c.criadoEm)}</p>
+                  <li key={c.id} className={c.doCliente ? "rounded-lg border border-acento/30 bg-acento-claro p-3 ml-6" : "rounded-lg border border-surface-border p-3 mr-6"} data-comentario-chamado data-de={c.doCliente ? "cliente" : "equipe"}>
+                    <p className="text-xs text-ink-muted"><span className="font-medium text-ink">{c.meu ? "Você" : c.autor}</span>{!c.doCliente && " · Equipe"} · {formatarDataHora(c.criadoEm)}</p>
                     {c.texto && <p className="mt-1 text-sm text-ink whitespace-pre-wrap break-words">{c.texto}</p>}
                     {c.anexos.length > 0 && (
                       <ul className="mt-2 flex flex-wrap gap-2">
@@ -196,6 +199,7 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
                   </li>
                 ))}
               </ol>
+              {os.status !== "CANCELADA" && <ResponderChamado osId={os.id} />}
             </PortalSecao>
           )}
 

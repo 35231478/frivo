@@ -252,7 +252,33 @@ export interface FiltrosExtrato {
   pessoa?: string;
   /** Situação da conciliação (Parte 7): CONCILIADO | NAO_CONCILIADO */
   conciliacao?: string;
+  /** Baixa (Mais filtros do CA): o dia em que foi pago ou recebido, de / até ("AAAA-MM-DD"); só as linhas realizadas */
+  baixaDe?: string;
+  baixaAte?: string;
+  /** Valor em aberto, de / até (reais): só as linhas em aberto, pelo que falta */
+  abertoMin?: string;
+  abertoMax?: string;
+  /** Valor pago/recebido, de / até (reais): só as linhas realizadas, pelo que entrou ou saiu */
+  pagoMin?: string;
+  pagoMax?: string;
 }
+
+/** Os filtros de data e valor do Extrato (Mais filtros), na ordem da URL */
+export const PARAMS_FAIXA_EXTRATO = ["baixaDe", "baixaAte", "abertoMin", "abertoMax", "pagoMin", "pagoMax"] as const;
+
+/** Um número da URL ("1500", "1500.5" ou "1.500,50"); vazio ou inválido = sem limite */
+export function numeroDoFiltro(v: string | undefined): number | null {
+  const s = v?.trim();
+  if (!s) return null;
+  const n = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** O valor está na faixa (os limites incluídos; sem limite, passa) */
+const naFaixa = (v: number, min: string | undefined, max: string | undefined) => {
+  const de = numeroDoFiltro(min), ate = numeroDoFiltro(max);
+  return (de == null || v >= de) && (ate == null || v <= ate);
+};
 
 /** Sem acento e em minúsculas, para a busca */
 const normal = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -277,9 +303,15 @@ export const cardDaLinha = (l: Pick<LinhaExtrato, "origem" | "tipo" | "realizada
     : l.tipo === "ENTRADA" ? (l.realizada ? "RECEITAS_REALIZADAS" : "RECEITAS_ABERTO") : (l.realizada ? "DESPESAS_REALIZADAS" : "DESPESAS_ABERTO");
 
 export function linhaPassa(l: LinhaExtrato, f: FiltrosExtrato): boolean {
-  const algum = !!(f.busca?.trim() || f.card || f.categoria || f.centro || f.situacao || f.tipo || f.pessoa || f.conciliacao);
+  const faixa = PARAMS_FAIXA_EXTRATO.some((k) => !!f[k]?.trim());
+  const algum = !!(f.busca?.trim() || f.card || f.categoria || f.centro || f.situacao || f.tipo || f.pessoa || f.conciliacao) || faixa;
   // O saldo inicial não é receita nem despesa: aparece só sem filtro
   if (l.origem === "SALDO_INICIAL") return !algum;
+  // Baixa e os valores são de lançamento (receita ou despesa): a transferência fica de fora, como no Cliente/Fornecedor
+  if (faixa && ehTransferencia(l)) return false;
+  if ((f.baixaDe || f.baixaAte) && (!l.realizada || (f.baixaDe && l.dia < f.baixaDe) || (f.baixaAte && l.dia > f.baixaAte))) return false;
+  if ((f.abertoMin?.trim() || f.abertoMax?.trim()) && (l.realizada || !naFaixa(l.valor, f.abertoMin, f.abertoMax))) return false;
+  if ((f.pagoMin?.trim() || f.pagoMax?.trim()) && (!l.realizada || !naFaixa(l.valor, f.pagoMin, f.pagoMax))) return false;
   if (f.card && cardDaLinha(l) !== f.card) return false;
   if (f.tipo && tipoDaLinha(l) !== f.tipo) return false;
   if (f.situacao && l.situacao !== f.situacao) return false;

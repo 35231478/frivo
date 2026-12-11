@@ -179,6 +179,45 @@ describe("F2: filtros da lista e seletor de conta", () => {
     expect(ids({ busca: "manutencao" })).toEqual(["r-1:100"]);
   });
 
+  it("Mais filtros do CA: Baixa (só as realizadas, pelo dia), Valor em aberto e Valor pago/recebido (de / até)", () => {
+    // Baixa: o dia em que entrou ou saiu; a em aberto não tem baixa
+    expect(ids({ baixaDe: "2026-12-03" })).toEqual(["p-2:60"]);
+    expect(ids({ baixaAte: "2026-12-02" })).toEqual(["r-1:100"]);
+    expect(ids({ baixaDe: "2026-12-02", baixaAte: "2026-12-03" })).toEqual(["r-1:100", "p-2:60"]);
+    expect(ids({ baixaDe: "2026-12-20", baixaAte: "2026-12-20" })).toEqual([]);
+    // Valor em aberto: só as em aberto, pelo que falta (os limites entram)
+    expect(ids({ abertoMin: "60" })).toEqual(["ar-3:120"]);
+    expect(ids({ abertoMax: "59,99" })).toEqual([]);
+    // Valor pago/recebido: só as realizadas, pelo que entrou ou saiu; "1.000,00" e "1000" valem
+    expect(ids({ pagoMin: "50" })).toEqual(["r-1:100"]);
+    expect(ids({ pagoMax: "40" })).toEqual(["p-2:60"]);
+    expect(ids({ pagoMin: "40", pagoMax: "100" })).toEqual(["r-1:100", "p-2:60"]);
+    expect(ids({ pagoMax: "1.000,00" })).toEqual(["r-1:100", "p-2:60"]);
+    // Vazio ou inválido não limita, mas o filtro escolhido ainda separa realizada de em aberto
+    expect(ids({ pagoMin: "", pagoMax: "" })).toEqual(["r-1:100", "p-2:60", "ar-3:120"]);
+    expect(ids({ abertoMin: "abc" })).toEqual(["ar-3:120"]);
+  });
+
+  it("Mais filtros do CA: a transferência e o saldo inicial ficam de fora da Baixa e dos valores", () => {
+    const linha = (extra: Record<string, unknown>) => ({ id: "x", tipo: "SAIDA", dia: "2026-12-05", valor: 50, realizada: true, situacao: "TRANSFERIDO", numero: "", descricao: "", nome: "", ...extra }) as unknown as Parameters<typeof linhaPassa>[0];
+    expect(linhaPassa(linha({ origem: "TRANSFERENCIA" }), { baixaDe: "2026-12-01" })).toBe(false);
+    expect(linhaPassa(linha({ origem: "TRANSFERENCIA" }), { pagoMin: "10" })).toBe(false);
+    expect(linhaPassa(linha({ origem: "SALDO_INICIAL" }), { pagoMin: "10" })).toBe(false);
+    expect(linhaPassa(linha({ origem: "TRANSFERENCIA" }), {})).toBe(true);
+  });
+
+  it("Mais filtros do CA: a URL, a tela e as duas páginas que mostram o extrato levam os seis parâmetros", () => {
+    const tela = ler("components/financeiro/extrato-view.tsx");
+    for (const r of ['label: "Baixa"', 'label: "Valor em aberto"', 'label: "Valor pago/recebido"']) expect(tela).toContain(r);
+    // Na ordem alfabética, como os do CA
+    const ordem = [...tela.matchAll(/\{ id: "[a-z]+", label: "([^"]+)"/g)].map((m) => m[1]);
+    expect(ordem).toEqual(["Baixa", "Categoria", "Centro de custo", "Cliente/Fornecedor", "Situação", "Situação da conciliação", "Tipo", "Valor em aberto", "Valor pago/recebido"]);
+    expect(ler("lib/financeiro/extrato-server.ts")).toMatch(/\.\.\.PARAMS_FAIXA_EXTRATO/);
+    for (const f of ["app/(dashboard)/financeiro/extrato/page.tsx", "app/(dashboard)/financeiro/contas-financeiras/[id]/page.tsx"]) {
+      for (const k of ["baixaDe", "baixaAte", "abertoMin", "abertoMax", "pagoMin", "pagoMax"]) expect(ler(f), `${f} ${k}`).toContain(`${k}: um(sp.${k})`);
+    }
+  });
+
   it("sem o parâmetro, as contas ativas e o (Em branco); conta inativa ou de fora não entra", () => {
     const cs = [conta("inter", 0, null), conta("itau", 0, null, false)];
     expect([...contasEscolhidas(undefined, cs)]).toEqual(["inter", CONTA_EM_BRANCO]);
