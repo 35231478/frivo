@@ -161,6 +161,22 @@ const TELAS = {
       await desc.click(); await desc.fill("Aluguel do galpão"); await page.waitForTimeout(400);
       await page.keyboard.press("Escape"); await page.waitForTimeout(1000);
     } }],
+  // O mesmo no Editar empilhado no detalhe (pedido de 11/12, item 2; só 1366): a descrição mudada e o Esc (antes:
+  // fechava e perdia o que foi digitado; depois: "Descartar edições?")
+  "pagar-editar-descartar": [{ nome: "pagar-editar-descartar", rota: "/financeiro/contas-pagar?card=A_VENCER", larguras: [1366],
+    antes: async (page) => {
+      await marcarUma(page); await abrirEditarDoLote(page);
+      const desc = page.locator('[data-painel-editar] [data-campo-nome="descricao"] input').first();
+      await desc.click(); await desc.fill("Peças do compressor — revisado"); await page.waitForTimeout(400);
+      await page.keyboard.press("Escape"); await page.waitForTimeout(1000);
+    } }],
+  "receber-editar-descartar": [{ nome: "receber-editar-descartar", rota: "/financeiro/contas-receber", larguras: [1366],
+    antes: async (page) => {
+      await marcarUma(page); await abrirEditarDoLote(page);
+      const desc = page.locator('[data-painel-editar] input[aria-label="Descrição"]').first();
+      await desc.click(); await desc.fill("Manutenção preventiva — revisado"); await page.waitForTimeout(400);
+      await page.keyboard.press("Escape"); await page.waitForTimeout(1000);
+    } }],
   // Importar ▾ (passagem, item 3): no Extrato e na Competência, o menu aberto (antes: o topo sem ele), e a importação
   // aberta pelo Extrato (o voltar leva ao Extrato)
   "extrato-importar": [{ nome: "extrato-importar", rota: "/financeiro/extrato", larguras: [1366, 390],

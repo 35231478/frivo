@@ -18,6 +18,7 @@ import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-ca
 import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
 import { PainelDetalhe } from "@/components/financeiro/detalhe/painel-detalhe";
+import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
 import { EditarDespesa, type ContaDoEditar } from "@/components/financeiro/lancamento/editar-despesa";
 import { corpoDoPagamento, motivoValorPagamento, type PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
 import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
@@ -253,18 +254,21 @@ function EditarLancamentoPagar({ id, numero, onCancelar, onPronto, onSalvoInform
       .catch(() => vivo && setErro("Sem conexão. Tente novamente."));
     return () => { vivo = false; };
   }, [id]);
+  // Com alteração não salva, Esc, X e Voltar perguntam "Descartar edições?" (Conta Azul); sem, fecham direto
+  const formRef = useRef<HTMLDivElement>(null);
+  const sair = useDescartarEdicoes(formRef, onCancelar);
 
   return (
-    <PainelDetalhe aberto onFechar={onCancelar} titulo={dados?.titulo ?? "Editar lançamento"} dados={{ "data-painel-editar": "despesa" }}
+    <PainelDetalhe aberto onFechar={sair} titulo={dados?.titulo ?? "Editar lançamento"} dados={{ "data-painel-editar": "despesa" }}
       documento={<span className="font-mono tabular-nums text-ink-muted">{numero}</span>}
       // Sem dados, só o Voltar; com o formulário, o rodapé é o dele (Voltar | Mais ▾ | Salvar), no pé do painel
       rodape={dados ? undefined : <Button variant="secondary" onClick={onCancelar} data-voltar-editar>Voltar</Button>}>
       {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-editar>{erro}</p>}
       {!dados && !erro && <p className="text-sm text-ink-muted" data-carregando-editar>Carregando…</p>}
       {dados && (
-        <div data-editar-conta>
+        <div data-editar-conta ref={formRef}>
           <EditarDespesa conta={dados.conta} focoBoleto={focoBoleto}
-            noPainel={{ onVoltar: onCancelar, onSalvo: onPronto, informar: { rotulo: "Salvar e informar pagamento", motivo: null, onSalvo: onSalvoInformar } }} />
+            noPainel={{ onVoltar: sair, onSalvo: onPronto, informar: { rotulo: "Salvar e informar pagamento", motivo: null, onSalvo: onSalvoInformar } }} />
         </div>
       )}
     </PainelDetalhe>
