@@ -219,7 +219,7 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     expect(await itens("cp3")).toEqual(["detalhes", "historico", "estornar", "tornar-recorrente"]);
     await clicar($("[data-linha-conta=cp1] [data-acao=menu]"));
     expect($("[data-menu-acoes] [data-item=detalhes]")!.getAttribute("href"), "PR C: abre o painel, não navega").toBeNull();
-    expect($<HTMLAnchorElement>("[data-menu-acoes] [data-item=editar]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1/editar");
+    expect($("[data-menu-acoes] [data-item=editar]")!.getAttribute("href"), "PR E: o Editar empilha no painel, não navega").toBeNull();
   });
 
   it("rodapé: total do filtro e o que está em aberto, só com filtro além do período (FIN-21)", async () => {

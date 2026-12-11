@@ -17,6 +17,8 @@ import { CancelarComAlcance, TornarRecorrente } from "@/components/financeiro/re
 import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-cancelamento";
 import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
+import { PainelDetalhe } from "@/components/financeiro/detalhe/painel-detalhe";
+import { EditarDespesa, type ContaDoEditar } from "@/components/financeiro/lancamento/editar-despesa";
 import { corpoDoPagamento, motivoValorPagamento, type PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
 import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
 import type { ControlePainel } from "@/components/financeiro/conta-receber-acoes";
@@ -39,8 +41,15 @@ export interface ContaPagarAcao {
 }
 
 /** As ações que abrem alguma coisa (modal, o painel de cima ou outra tela) */
-export type AcaoPagar = "pagar" | "historico" | "recorrente" | "cancelar" | "estornar";
-type ModalPagar = Exclude<AcaoPagar, "pagar">;
+export type AcaoPagar = "pagar" | "editar" | "boleto" | "historico" | "recorrente" | "cancelar" | "estornar";
+type ModalPagar = Exclude<AcaoPagar, "pagar" | "editar" | "boleto">;
+
+/**
+ * PR E: o "Adicionar boleto" abre o Editar empilhado já na linha digitável. Da lista, o painel abre pelo endereço
+ * (abrirComPainel), sem como levar o foco junto: a conta fica guardada aqui e o Editar dela consome ao abrir.
+ */
+let boletoPendente: string | null = null;
+const consumirBoleto = (id: string) => { const sim = boletoPendente === id; if (sim) boletoPendente = null; return sim; };
 
 /**
  * As ações de uma conta a pagar, as MESMAS na linha da lista (⋮) e no painel "Detalhes da despesa" (PR C).
@@ -85,6 +94,12 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
 
   function abrir(acao: AcaoPagar, opcoes?: { pagamentoId?: string }) {
     if (acao === "pagar") { if (onPainel) onPainel("pagar"); else ctlPainel.abrir("pagar"); return; }
+    // PR E: Editar (e Adicionar boleto, que é o Editar na linha digitável) empilhado por cima do detalhe
+    if (acao === "editar" || acao === "boleto") {
+      boletoPendente = acao === "boleto" ? conta.id : null;
+      if (onPainel) onPainel("editar"); else ctlPainel.abrir("editar");
+      return;
+    }
     setEstornarId(opcoes?.pagamentoId ?? null);
     setModal(acao);
   }
@@ -95,14 +110,14 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   const itens = (f: () => void, o: { comPagar?: boolean; onDetalhes?: () => void } = {}) => (
     <>
       {o.comPagar && podeMexer && !finalizada && <ItemMenu icone={DollarSign} onClick={() => { f(); abrir("pagar"); }} id="pagar">Informar pagamento</ItemMenu>}
-      {podeMexer && !finalizada && <ItemMenu icone={Pencil} href={`/financeiro/contas-pagar/${conta.id}/editar`} id="editar">Editar lançamento</ItemMenu>}
+      {podeMexer && !finalizada && <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">Editar lançamento</ItemMenu>}
       {podeMexer && !finalizada && (conta.agendadoEm
         ? <ItemMenu icone={CalendarX} onClick={() => { f(); void agendar("desagendar"); }} id="desagendar">Desmarcar como agendado</ItemMenu>
         : <ItemMenu icone={CalendarCheck} onClick={() => { f(); void agendar("agendar"); }} id="agendar">Marcar como agendado</ItemMenu>)}
       {o.onDetalhes && <ItemMenu icone={Eye} onClick={() => { f(); o.onDetalhes!(); }} id="detalhes">Ver detalhes do lançamento</ItemMenu>}
       <ItemMenu icone={History} onClick={() => { f(); abrir("historico"); }} id="historico">Histórico de pagamentos</ItemMenu>
       {podeEstornar && <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar"); }} id="estornar">Estornar pagamento</ItemMenu>}
-      {podeMexer && conta.semBoleto && <ItemMenu icone={Barcode} href={`/financeiro/contas-pagar/${conta.id}/editar#boleto`} id="adicionar-boleto">Adicionar boleto</ItemMenu>}
+      {podeMexer && conta.semBoleto && <ItemMenu icone={Barcode} onClick={() => { f(); abrir("boleto"); }} id="adicionar-boleto">Adicionar boleto</ItemMenu>}
       {/* Despesa que se repete: a conta avulsa vira a primeira ocorrência (sem recriar nada) */}
       {podeMexer && !conta.recorrenciaId && conta.status !== "CANCELADO" && (
         <ItemMenu icone={Repeat} onClick={() => { f(); abrir("recorrente"); }} id="tornar-recorrente">Repetir lançamento</ItemMenu>
@@ -122,6 +137,12 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
       {!onPainel && conta.id && (
         <InformarPagamento conta={conta} contaPadraoId={contaPadraoId} aberto={ctlPainel.atual === "pagar"} onCancelar={ctlPainel.fechar}
           onPronto={() => { ctlPainel.fechar(); router.refresh(); onAlterada?.(); }} />
+      )}
+      {/* PR E: o "Editar lançamento" empilhado (Voltar volta um nível). Monta só aberto: cada vez, a conta como está */}
+      {!onPainel && conta.id && ctlPainel.atual === "editar" && (
+        <EditarLancamentoPagar id={conta.id} numero={conta.numero} onCancelar={ctlPainel.fechar}
+          onPronto={() => { ctlPainel.fechar(); router.refresh(); onAlterada?.(); }}
+          onSalvoInformar={() => { ctlPainel.abrir("pagar"); router.refresh(); onAlterada?.(); }} />
       )}
 
       <Modal aberto={modal === "historico"} onFechar={fechar} titulo={`Histórico — ${conta.numero}`}>
@@ -206,6 +227,47 @@ function CancelarConta({ conta, onPronto, onCancelar }: { conta: ContaPagarAcao;
         <Button variant="danger" loading={salvando} onClick={confirmarCancelamento} data-confirmar-cancelar><Ban className="w-4 h-4" /> Cancelar lançamento</Button>
       </div>
     </div>
+  );
+}
+
+/**
+ * "Editar lançamento" (PR E), empilhado por cima do detalhe como o do receber (PR B2) e o do Conta Azul (p03): o MESMO
+ * formulário da página de edição (EditarDespesa, com rateio, repetição, obra, previsão e boleto), com os mesmos dados
+ * (GET /api/contas-pagar/[id]/editar, lib/financeiro/conta-pagar-editar-server). Voltar, X e Esc voltam UM nível;
+ * Salvar volta ao detalhe; Mais ▾ › "Salvar e informar pagamento" troca este painel pelo Informar.
+ */
+function EditarLancamentoPagar({ id, numero, onCancelar, onPronto, onSalvoInformar }: {
+  id: string; numero: string; onCancelar: () => void; onPronto: () => void; onSalvoInformar: () => void;
+}) {
+  const [dados, setDados] = useState<{ conta: ContaDoEditar; titulo: string } | null>(null);
+  const [erro, setErro] = useState("");
+  const [focoBoleto] = useState(() => consumirBoleto(id));
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/contas-pagar/${id}/editar`)
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (!vivo) return;
+        if (r.ok) setDados(j); else setErro(j.erro === "Não encontrada" ? "Conta não encontrada." : j.erro ?? "Não foi possível abrir a edição.");
+      })
+      .catch(() => vivo && setErro("Sem conexão. Tente novamente."));
+    return () => { vivo = false; };
+  }, [id]);
+
+  return (
+    <PainelDetalhe aberto onFechar={onCancelar} titulo={dados?.titulo ?? "Editar lançamento"} dados={{ "data-painel-editar": "despesa" }}
+      documento={<span className="font-mono tabular-nums text-ink-muted">{numero}</span>}
+      // Sem dados, só o Voltar; com o formulário, o rodapé é o dele (Voltar | Mais ▾ | Salvar), no pé do painel
+      rodape={dados ? undefined : <Button variant="secondary" onClick={onCancelar} data-voltar-editar>Voltar</Button>}>
+      {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-editar>{erro}</p>}
+      {!dados && !erro && <p className="text-sm text-ink-muted" data-carregando-editar>Carregando…</p>}
+      {dados && (
+        <div data-editar-conta>
+          <EditarDespesa conta={dados.conta} focoBoleto={focoBoleto}
+            noPainel={{ onVoltar: onCancelar, onSalvo: onPronto, informar: { rotulo: "Salvar e informar pagamento", motivo: null, onSalvo: onSalvoInformar } }} />
+        </div>
+      )}
+    </PainelDetalhe>
   );
 }
 

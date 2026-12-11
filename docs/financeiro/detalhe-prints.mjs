@@ -10,6 +10,9 @@
 //        node docs/financeiro/detalhe-prints.mjs detalhe-pagar-depois pagar-conta,pagar-acoes,pagar-parcela,pagar-outras-acoes,pagar-paga,pagar-informar,pagar-informar-juros
 //   PR D (desconto e multa no pagar):
 //        node docs/financeiro/detalhe-prints.mjs detalhe-pagar-desconto pagar-informar-desconto,pagar-paga-desconto
+//   PR E (Editar empilhado no pagar; o "antes" é a página de edição):
+//        node docs/financeiro/detalhe-prints.mjs detalhe-pagar-editar-antes pagar-editar-pagina   (servidor no PR D)
+//        node docs/financeiro/detalhe-prints.mjs detalhe-pagar-editar pagar-editar,pagar-editar-mais
 //
 // "preparar" (sempre roda antes): cria, uma vez, uma receita parcelada em 3 (a primeira vence neste mês) e uma despesa
 // parcelada em 3, pela API do sistema, para haver parcela na demonstração. Os dados são os fictícios do seed.
@@ -196,6 +199,15 @@ const TELAS = {
     await p.locator("[data-total-informar]").scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
   } },
+  // PR E, antes: a página de edição (o Editar do detalhe levava para ela)
+  "pagar-editar-pagina": { larguras: [1366, 390], lado: "pagar", pagina: (c) => `/financeiro/contas-pagar/${c.pagarAberta.id}/editar` },
+  // PR E: o Editar lançamento empilhado no pagar (o mesmo formulário da página), e o Mais ▾ do rodapé
+  "pagar-editar": { larguras: [1366, 390], lado: "pagar", conta: "pagarAberta", antes: (page) => abrirEditarPagar(page) },
+  "pagar-editar-mais": { larguras: [1366, 390], lado: "pagar", conta: "pagarAberta", antes: async (page) => {
+    await abrirEditarPagar(page);
+    await page.locator("[data-painel-editar] [data-mais-salvar]").click();
+    await page.waitForTimeout(500);
+  } },
   "pagar-paga-desconto": { larguras: [1366, 390], lado: "pagar", conta: "pagarDesconto", antes: async (page) => {
     const q = page.locator("[data-quadro-valores]"); await q.scrollIntoViewIfNeeded(); await page.waitForTimeout(800); } },
 };
@@ -203,6 +215,16 @@ const TELAS = {
 async function abrirEditar(page) {
   await page.locator("[data-rodape-detalhe] [data-detalhes-editar]").last().click();
   await page.locator("[data-painel-editar]").waitFor({ timeout: 60_000 });
+  await page.waitForFunction(() => !document.querySelector("[data-painel-editar]")?.textContent?.includes("Carregando"), null, { timeout: 60_000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+}
+
+/** PR E: Ações ▾ da linha em aberto › Editar (o pagar não tem Editar no rodapé, como o Conta Azul) */
+async function abrirEditarPagar(page) {
+  const g = page.locator('[data-acoes-linha="em-aberto"]');
+  await g.scrollIntoViewIfNeeded(); await page.waitForTimeout(500); await g.click(); await page.waitForTimeout(400);
+  await page.locator('[data-menu-acoes] [data-item="editar"]').click();
+  await page.locator("[data-painel-editar] [data-editar-conta]").waitFor({ timeout: 60_000 });
   await page.waitForFunction(() => !document.querySelector("[data-painel-editar]")?.textContent?.includes("Carregando"), null, { timeout: 60_000 }).catch(() => {});
   await page.waitForTimeout(1500);
 }
