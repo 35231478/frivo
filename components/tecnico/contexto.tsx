@@ -364,6 +364,19 @@ export function useAtividade(atividadeId: string) {
     motor.baixarRetrato(atividadeId).finally(() => setBaixando(false));
   }, [motor, atividadeId]);
 
+  // OS igual ao Field (parte 14): a 1ª abertura da atividade neste aparelho vai na fila como "visualizada" (a hora do
+  // toque, com ou sem sinal). Uma vez por aparelho; o servidor só grava a 1ª de todas e só a do técnico da atividade
+  const viu = useRef(false);
+  useEffect(() => {
+    if (!motor || !retrato || viu.current) return;
+    viu.current = true;
+    const chave = `frivo:visualizada:${atividadeId}`;
+    try { if (localStorage.getItem(chave)) return; } catch { return; }
+    motor.registrar([{ tipo: "visualizada", atividadeId }])
+      .then((feitas) => { try { localStorage.setItem(chave, "1"); } catch { /* sem armazenamento: tenta de novo na próxima abertura */ } setFila((f) => [...f, ...feitas]); })
+      .catch(() => { viu.current = false; });
+  }, [motor, retrato, atividadeId]);
+
   const tela = useMemo(() => (retrato ? estadoDaAtividade(retrato, fila) : null), [retrato, fila]);
   const iniciou = useRef(false);
   // Saiu de "Agendada" (o início já vale): a marca volta ao zero, para uma eventual reabertura

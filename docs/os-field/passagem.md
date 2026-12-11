@@ -5,7 +5,38 @@ atualizada na tarde do mesmo dia, quando a construção parou (seção seguinte)
 documentos da fase 1 estão nesta pasta: `README.md`, `diagnostico.md`, `proposta.md`, `perguntas.md`,
 `rascunho/` e `prints/`. Em dúvida, vale a `proposta.md`.
 
-## Situação em 11/12, à noite (passagem desta sessão)
+## Situação em 11/12, de madrugada (passagem mais nova; vale esta)
+
+Os prints fl-01 a fl-04 do Field (lista de OS, gaveta Filtros, Colunas, OS por cima da lista) chegaram. Os PRs:
+
+| PR | Branch | O que faz | Situação |
+|---|---|---|---|
+| #750 | `claude/friendly-cannon-0uoox7` | Parte 11, **lista de OS igual ao Field**. No alto: Colunas, Filtrar, Atualizar, Exportar e Nova OS. A gaveta Filtros tem pesquisa, cartões e favoritos por estrela (guardados em `filtros:<tela>`). Filtros na ordem do Field: Número, Descrição, Tipo, Marcador, Abertura, Estado, Cliente, Localização, CEP; depois os do Frivo. Colunas com pesquisa, "Todas as colunas" e Restaurar; colunas Localização, Endereço, Descrição, Marcadores e Editar (lápis) | Publicado |
+| #751 | `…-p2` | Parte 12, **Configurações › Marcadores e Classificações da atividade** no cadastro padrão. Criar, editar, inativar e reativar. Excluir só sem uso (`POST /api/cadastros/[entidade]/[id]/excluir`, `excluivel` no registro). Nome repetido é recusado | Publicado |
+| #752 | `…-p6` | Parte 13, **Esc no menu Mais opções** (`components/ui/menu-acoes`, vale para todo menu ⋮): fecha só o menu, com o foco em qualquer lugar | Publicado |
+| (novo) | `…-p7` (base master) | Parte 14, **"Visualizado em" gravado pelo app**: a operação `visualizada` na fila do aparelho, na 1ª abertura da atividade. O servidor grava só a 1ª, e só se for do técnico da atividade | Aberto |
+
+`…-p3`, `…-p4` e `…-p5` são nomes de branches antigas, já publicadas: não reaproveitar (daria force-push).
+
+**O que falta:**
+
+1. Pendências 5 e 6 de `cliques.md`:
+   - relatório do cliente: idioma PT/EN/ES, "Ver mais" dos formulários e linha de totais (hoje não mostra valores);
+   - responder pelo portal.
+   As outras (1 a 4) estão feitas.
+2. A despesa paga pela empresa continua sem lançamento no caixa até o Edione responder (`aprovarDespesa` decide,
+   para o app e para o escritório).
+3. A lista de OS do Field tem filtros que o Frivo não tem cadastro para fazer: campo customizado e etiqueta do
+   cliente. Estão anotados em `cliques.md`, "Sem par no Frivo".
+
+**Cuidados que valeram nesta sessão:**
+
+- Os testes que comparam a fila do app item a item ignoram a `visualizada` (helper `fila()` de cada arquivo). Um teste
+  novo do app que leia `banco.fila()` direto precisa fazer o mesmo.
+- Os testes de banco (`-pg`) disputam o mesmo Postgres: rodar com `--no-file-parallelism` quando forem vários.
+- Login de técnico no banco local: `rafael@polarclima.exemplo`, com a mesma senha de demonstração.
+
+## Situação em 11/12, à noite (passagem anterior)
 
 **Publicado antes:** partes 1 a 8a do plano (`igual-ao-field.md`), nos PRs #715, #716, #724, #726 e #732. O painel
 comum "Detalhe do lançamento" entrou pelo #731 (sessão do financeiro).
