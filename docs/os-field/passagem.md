@@ -7,6 +7,23 @@ documentos da fase 1 estão nesta pasta: `README.md`, `diagnostico.md`, `propost
 
 ## Situação em 11/12, de manhã (passagem mais nova; vale esta)
 
+### Decisões do dono do produto (11/12, de manhã): valem acima do resto desta passagem
+
+1. **O Calendário do Frivo fica como está.** O dono do produto prefere o nosso ao do Field.
+   - Não mudar o desenho nem o comportamento do Calendário, e ignorar o print op03.
+   - Só corrigir um botão que não funcione ou um bug, sem redesenhar.
+   - A paridade do operacional passa a ser: pendências da OS, Atividades e Orçamentos.
+2. **Telas de gestão sem versão de celular.** Gestão é o que o escritório usa: OS, atividades, orçamentos, cadastros e
+   financeiro.
+   - Não desenhar layout específico para celular nem tirar print em 390.
+   - Basta a tela não quebrar no celular: sem rolagem lateral e sem botão inacessível.
+   - Os prints passam a ser só em 1366.
+   - Continuam pensados para o celular:
+     - o app do técnico, quando for mexido;
+     - o portal do cliente;
+     - os links enviados ao cliente (relatório, orçamento), que precisam ficar legíveis.
+   - Os PRs #757, #758 e #761 já tinham prints em 390. Ficam como estão: a regra vale daqui para a frente.
+
 O pedido do Edione desta sessão tem duas metades:
 1. Terminar as pendências 5 e 6 de `cliques.md`.
 2. Fazer a varredura de paridade do **operacional**, nesta ordem: Atividades (op01, op02), Calendário (op03) e Orçamentos
@@ -27,17 +44,17 @@ antigos eram de `friendly-cannon`.)
 Quando o CI de cada um ficar verde, comentar "PRONTO PARA PUBLICAR". Nunca fazer merge.
 
 **O que falta, na ordem:**
-1. **Calendário (op03).** Hoje o Frivo tem ‹ ›, Hoje, Atualizar, Mês|Semana, "+N mais" (abre o ModalDia), uma legenda de
-   5 cores, as iniciais do técnico, a gaveta de Solicitações e o arrastar para reagendar. Falta:
-   - o mini-calendário;
-   - a lista "Atividades pendentes";
-   - a visão Dia;
-   - a cor por situação com a legenda do Field (Cancelada, Concluída, Em andamento, Em deslocamento, Impedida, Agendada,
-     Pendente, Pausada);
-   - a foto do técnico no cartão.
+1. **Calendário (op03): fora da paridade**, pela decisão 1 acima. Fica com o que tem hoje:
+   - ‹ ›, Hoje e Atualizar;
+   - Mês e Semana;
+   - "+N mais", que abre o ModalDia;
+   - a legenda de 5 cores e as iniciais do técnico;
+   - a gaveta de Solicitações;
+   - arrastar para reagendar.
 
-   Arquivos: `app/(dashboard)/calendario/page.tsx`, `components/calendario/*` e `lib/calendario/cores.ts`.
-2. **Orçamentos (op04 a op06).** Hoje: só "Novo orçamento" no alto, "Mais filtros" em menu, o clique na linha abre a página
+   Se aparecer botão sem ação ou bug, corrigir sem redesenhar. Arquivos: `app/(dashboard)/calendario/page.tsx`,
+   `components/calendario/*` e `lib/calendario/cores.ts`.
+2. **Orçamentos (op04 a op06)**, a próxima tela, com prints só em 1366. Hoje: só "Novo orçamento" no alto, "Mais filtros" em menu, o clique na linha abre a página
    inteira sem abas, itens só em Serviços e Produtos, e o expirado não trava. A aprovação não gera OS nem cobrança: "Gerar
    OS" (`lib/orcamentos/gerar-os-server.ts`) e "Faturar" (`lib/faturamento/faturar-server.ts`) são passos manuais. Falta:
    - no alto: Exportar Excel, Colunas e Atualizar;
@@ -50,7 +67,7 @@ Quando o CI de cada um ficar verde, comentar "PRONTO PARA PUBLICAR". Nunca fazer
 3. Atualizar a lista Pendências de `cliques.md`: a 5 e a 6 estão feitas (#757 e #758). A linha foi deixada de propósito,
    para os dois PRs não brigarem.
 4. Duas coisas do Field ficaram fora. O Otimizador só sugere a ordem: aplicar a ordem nos horários (reagendar em lote,
-   com aviso ao técnico) fica para o Calendário. As atividades não têm "Em deslocamento" nem "Pausada" como situação
+   com aviso ao técnico) não entra, porque o Calendário fica como está. Reagendar continua no Calendário e na OS. As atividades não têm "Em deslocamento" nem "Pausada" como situação
    própria, porque o enum `StatusAtividade` só tem Agendada, Em andamento, Concluída e Cancelada (a pausa é registro à
    parte).
 

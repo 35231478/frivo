@@ -71,7 +71,8 @@ OS, que avisam o técnico e gravam o histórico.
 
 ## Calendário (op03)
 
-A fazer (próxima parte).
+Fora da paridade por decisão do dono do produto (11/12): ele prefere o Calendário do Frivo ao do Field. O desenho e o
+comportamento ficam como estão. Só se corrige botão sem ação ou bug, sem redesenhar.
 
 ## Orçamentos (op04 a op06)
 
