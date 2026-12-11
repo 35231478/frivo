@@ -40,7 +40,7 @@ async function esc(alvo: Element = document.activeElement ?? document.body) {
 }
 const menu = (extra?: React.ReactNode) => createElement(MenuAcoes, {
   rotulo: "Mais opções",
-  children: () => [createElement(ItemMenu, { key: "e", icone: Pencil, id: "editar", onClick: () => {} }, "Editar"), extra],
+  children: () => [createElement(ItemMenu as any, { key: "e", icone: Pencil, id: "editar", onClick: () => {} }, "Editar"), extra],
 });
 
 describe("Menu de ações: Esc", () => {
@@ -77,7 +77,7 @@ describe("Menu de ações: Esc", () => {
     const fechouGaveta = vi.fn();
     function Tela() {
       const [aberto, setAberto] = useState(true);
-      return createElement(Drawer, { aberto, titulo: "Gaveta", onFechar: () => { fechouGaveta(); setAberto(false); } }, menu());
+      return createElement(Drawer as any, { aberto, titulo: "Gaveta", onFechar: () => { fechouGaveta(); setAberto(false); } }, menu());
     }
     await montar(createElement(Tela));
     await clicar($('[data-acao="menu"]'));
