@@ -59,7 +59,9 @@ describe("Cadastro de conta bancária — validação", async () => {
 
 describe("Contas financeiras — gaveta e tela (docs/fluxo-extrato, Parte 6)", () => {
   it("Excluir: a lista pergunta, o servidor confere; com movimento, o motivo e a saída Inativar", () => {
-    const tela = ler("components/financeiro/contas-financeiras-view.tsx");
+    // o Excluir saiu para um ajudante comum à lista e à página da conta (docs/financeiro/paridade-demais-telas.md, Parte 3)
+    expect(ler("components/financeiro/contas-financeiras-view.tsx")).toMatch(/excluirContaFinanceira\(c\)/);
+    const tela = ler("components/financeiro/excluir-conta-financeira.ts");
     expect(tela).toMatch(/fetch\(`\/api\/contas-bancarias\/\$\{encodeURIComponent\(c\.id\)\}`, \{ method: "DELETE" \}\)/);
     expect(tela).toMatch(/res\?\.status === 409 && \/Inative\/\.test\(erro\)/);
     expect(tela).toMatch(/confirmarTexto: "Inativar"/);

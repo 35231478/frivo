@@ -164,3 +164,16 @@ export function resumoDosDados(d: DadosConta & { bancoNome?: string; contaPagame
   if (!["CORRENTE", "CARTAO_CREDITO", "CAIXINHA"].includes(d.tipo) && d.bancoNome) partes.push(d.bancoNome);
   return partes.filter(Boolean).join(" · ");
 }
+
+/**
+ * "Editar saldo da conta" (docs/financeiro/paridade-demais-telas.md, Parte 3; pergunta 1): a pessoa informa o saldo de
+ * hoje no banco e o Frivo acerta o SALDO INICIAL pela diferença, sem criar lançamento. O saldo de hoje é o saldo
+ * inicial mais o que entrou menos o que saiu desde a data dele; somar a diferença ao saldo inicial leva o saldo de
+ * hoje ao valor informado. Sem a data do saldo inicial não há de onde contar: devolve null (a tela pede o saldo
+ * inicial antes). Em centavos, para não somar erro de ponto flutuante.
+ */
+export function saldoInicialParaAcertar(conta: { saldoInicial: number | null; saldoInicialEm: string | null; saldo: number }, saldoHoje: number): number | null {
+  if (!conta.saldoInicialEm || !Number.isFinite(saldoHoje)) return null;
+  const c = (v: number) => Math.round(v * 100);
+  return (c(conta.saldoInicial ?? 0) + c(saldoHoje) - c(conta.saldo)) / 100;
+}
