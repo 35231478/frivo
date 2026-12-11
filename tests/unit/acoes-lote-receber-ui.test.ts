@@ -105,14 +105,13 @@ async function tela(o: Record<string, unknown> = {}) {
 const TODAS = ["cr1", "cr2", "cr3", "cr4", "cr5", "cr6"];
 
 describe("Ações em lote do receber (PR 7)", () => {
-  it("o menu: os 7 nomes do Conta Azul, na ordem; Renegociar fica fora, como link da faixa; o título e o botão levam o nome", async () => {
+  it("o menu: os nomes do Conta Azul, na ordem, com o Renegociar em 2º (como lá; o link da faixa continua); o título e o botão levam o nome", async () => {
     await tela();
     await marcar(["cr1"]);
     await clicar($("[data-acoes-lote]"));
     expect($$("[data-menu-lote] [data-acao-lote]").map(txt)).toEqual([
-      "Download de cobrança", "Definir como recebido", "Definir como em aberto", "Alterar vencimento ou previsão", "Alterar valor", "Alterar conta", "Cancelar",
+      "Download de cobrança", "Renegociar", "Definir como recebido", "Definir como em aberto", "Alterar vencimento e/ou previsão", "Alterar valor", "Alterar conta", "Cancelar",
     ]);
-    expect($$("[data-menu-lote] [data-abrir-renegociar]")).toHaveLength(0);
     expect($("[data-barra-selecao] [data-abrir-renegociar]")).not.toBeNull();
     await clicar($("[data-acao-lote=cancelar]"));
     expect(txt($('[role="dialog"] h3'))).toBe("Cancelar — 1 conta");
@@ -174,7 +173,7 @@ describe("Ações em lote do receber (PR 7)", () => {
     await tela();
     await marcar(["cr1", "cr2", "cr4", "cr5"]);
     await abrirAcao("vencimento");
-    expect(txt($('[role="dialog"] h3'))).toBe("Alterar vencimento ou previsão — 4 contas");
+    expect(txt($('[role="dialog"] h3'))).toBe("Alterar vencimento e/ou previsão — 4 contas");
     expect($$("[data-campo-venc]").map((r) => [r.getAttribute("data-campo-venc"), (r as HTMLInputElement).checked, txt(r.closest("label"))])).toEqual([
       ["vencimento", true, "Vencimento"], ["previsao", false, "Previsão de recebimento"],
     ]);

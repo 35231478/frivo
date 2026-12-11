@@ -76,9 +76,14 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
 ### Contas a receber
 
 12. **Ainda por conferir no CA** (marcadas "conferir ao vivo" na varredura, `detalhe-do-lancamento.md`, tabela de
-    diferenças): as colunas e a ordenação da lista, a ordem dos "Mais filtros", os campos e o parcelamento da
-    Nova receita, os itens e a ordem das Ações em lote, a Relação de contas a receber (PDF), o Importar por
-    planilha e o Imprimir.
+    diferenças): as colunas e a ordenação da lista, os campos e o parcelamento da Nova receita, a Relação de
+    contas a receber (PDF), o Importar por planilha e o Imprimir.
+    - ✅ **Mais filtros** (os 12 do CA, nomes e ordem) e **Ações em lote** (Renegociar em 2º, "Alterar vencimento
+      e/ou previsão"), pelos prints do CA de 11/12. Detalhes e a tabela dos cliques em `detalhe-do-lancamento.md`,
+      seção "Mais filtros e Ações em lote do receber". O fim do menu de lote do CA ficou fora do print: conferir o
+      que vem depois de "Alterar conta".
+    - "Data do lançamento" (`lancDe`) agora é a competência (ou o vencimento); a data de criação virou "Data de
+      cadastro" (`cadDe`).
     - Fazer: comparar com prints do CA e igualar o que divergir.
     - Onde: `components/financeiro/contas-receber-view.tsx` (lista, filtros, Relatórios, Importar),
       `lib/financeiro/acoes-lote.ts` (`ACOES_DA_LISTA`, a ordem do lote) e `components/financeiro/acoes-lote.tsx`.
@@ -87,6 +92,9 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
 
 13. **As mesmas conferências do receber** (lista, Mais filtros, Nova despesa, Ações em lote, Relação de contas a
     pagar, Importar, Imprimir). O lote do pagar já segue a ordem do print de 10/12 (P7).
+    - Mais filtros do pagar: no receber, "Data do lançamento" passou a ser a competência e "Data de cadastro" a
+      data de criação. O pagar ainda usa `lancDe` como data de criação: alinhar quando o print do CA chegar
+      (`lib/listas/filtros.ts`, o `where` do pagar).
     - Onde: `components/financeiro/contas-pagar-view.tsx`, `lib/financeiro/acoes-lote.ts` e
       `components/financeiro/acoes-lote.tsx`.
 

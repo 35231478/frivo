@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Ban, CalendarCheck, CalendarClock, CalendarX, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Download, Landmark, Layers, Loader2, Undo2, XCircle } from "lucide-react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Ban, CalendarCheck, CalendarClock, CalendarX, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Download, Handshake, Landmark, Layers, Loader2, Undo2, XCircle } from "lucide-react";
 import { cn, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
 import { Modal } from "@/components/ui/modal";
@@ -44,8 +44,13 @@ const DICA_VALOR_LOTE: Record<TipoLista, string> = {
   pagar: "Só entra a conta em aberto e sem pagamento. Na que se repete, muda só ela. Com rateio, as categorias acompanham o valor novo, na proporção.",
 };
 
-export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = null }: {
+export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = null, onRenegociar }: {
   lista: Lista; onConcluido: () => void;
+  /**
+   * Contas a receber: o "Renegociar" do Conta Azul, o 2º item do menu (depois do Download de cobrança). Abre a mesma
+   * renegociação do botão ao lado (não é uma ação do lote no servidor). Sem ele (sem a permissão), o item não aparece
+   */
+  onRenegociar?: () => void;
   /** Na faixa de cima da tabela (contas a receber, PR 6): "Ações em lote ▾", o menu abre para baixo */
   emCima?: boolean;
   /** A conta bancária padrão da empresa: vem marcada no "Definir como recebido" (como no Informar recebimento da linha) */
@@ -74,10 +79,18 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
           {ACOES_DA_LISTA[lista.tipo].map((a) => {
             const Icone = ICONE[a];
             return (
-              <button key={a} type="button" role="menuitem" onClick={() => { setAberto(false); setAcao(a); }} data-acao-lote={a}
-                className={cn("flex items-center gap-2 w-full px-3 py-2 text-sm text-left whitespace-nowrap", a === "cancelar" ? "text-atrasado hover:bg-atrasado-claro" : "text-ink hover:bg-surface-alt")}>
-                <Icone className="w-3.5 h-3.5 shrink-0" /> {rotuloLote(lista.tipo, a).rotulo}
-              </button>
+              <Fragment key={a}>
+                <button type="button" role="menuitem" onClick={() => { setAberto(false); setAcao(a); }} data-acao-lote={a}
+                  className={cn("flex items-center gap-2 w-full px-3 py-2 text-sm text-left whitespace-nowrap", a === "cancelar" ? "text-atrasado hover:bg-atrasado-claro" : "text-ink hover:bg-surface-alt")}>
+                  <Icone className="w-3.5 h-3.5 shrink-0" /> {rotuloLote(lista.tipo, a).rotulo}
+                </button>
+                {a === "cobranca" && onRenegociar && (
+                  <button type="button" role="menuitem" onClick={() => { setAberto(false); onRenegociar(); }} data-acao-lote="renegociar"
+                    className="flex items-center gap-2 w-full px-3 py-2 text-sm text-left whitespace-nowrap text-ink hover:bg-surface-alt">
+                    <Handshake className="w-3.5 h-3.5 shrink-0" /> Renegociar
+                  </button>
+                )}
+              </Fragment>
             );
           })}
         </div>
