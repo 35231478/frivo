@@ -4,6 +4,7 @@ import { Dica } from "@/components/ui/dica";
 import { FiltroBusca } from "@/components/listagem/barra-filtros";
 import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { acento, neutro, status } from "@/lib/ui/tokens";
+import { hrefManutencoes, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -39,14 +40,20 @@ const COR_FREQ: Record<string, string> = {
 /** Princípio 7: o que a tela mostra fica no ⓘ do título, não num parágrafo acima da lista. */
 const AJUDA = "Uma linha por contrato com manutenção prevista no mês escolhido. O progresso é das atividades da OS do mês. Atrasado é previsão vencida sem conclusão. A OS do mês vem do plano de manutenção (PMOC) ligado ao contrato.";
 
-export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes }: { mes: number; ano: number; itens: Item[]; tecnicos: Opcao[]; clientes: Opcao[] }) {
+/**
+ * `deRelatorios`: aberto pela página Relatórios (`?voltar=relatorios`): a seta volta para ela, e a troca de mês guarda a
+ * origem. Sem ela, a seta volta para Contratos.
+ */
+export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, deRelatorios = false }: {
+  mes: number; ano: number; itens: Item[]; tecnicos: Opcao[]; clientes: Opcao[]; deRelatorios?: boolean;
+}) {
   const router = useRouter();
   const [fStatus, setFStatus] = useState("");
   const [fTecnico, setFTecnico] = useState("");
   const [fCliente, setFCliente] = useState("");
   const [expandido, setExpandido] = useState<Set<string>>(new Set());
 
-  function irPara(m: number, a: number) { router.push(`/contratos/relatorio?mes=${m}&ano=${a}`); }
+  function irPara(m: number, a: number) { router.push(hrefManutencoes({ mes: m, ano: a, deRelatorios })); }
   const mesAnterior = mes === 1 ? { m: 12, a: ano - 1 } : { m: mes - 1, a: ano };
   const mesSeguinte = mes === 12 ? { m: 1, a: ano + 1 } : { m: mes + 1, a: ano };
 
@@ -79,7 +86,8 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes }
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <Link href="/contratos" className="p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt"><ChevronLeft className="w-5 h-5" /></Link>
+          <Link href={deRelatorios ? URL_RELATORIOS : "/contratos"} aria-label={deRelatorios ? "Voltar aos relatórios" : "Voltar aos contratos"}
+            className="p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt" data-voltar-manutencoes><ChevronLeft className="w-5 h-5" /></Link>
           <div className="p-2 bg-surface-alt rounded-lg"><CalendarDays className="w-5 h-5 text-ink-muted" aria-hidden /></div>
           <h1 className="page-title flex items-center gap-1.5">Relatório de manutenções — {nomeMes(mes)}/{ano} <Dica texto={AJUDA} rotulo="Relatório de manutenções" lado="direita" /></h1>
         </div>

@@ -260,6 +260,12 @@ const TELAS = {
       await favoritar(page, "fluxo-mensal");
       await page.locator('[data-aba="favoritos"]').click(); await page.waitForTimeout(500);
     } }],
+  // Os do operacional (decisão 2): o grupo Serviços aberto na página Relatórios (antes: a página sem ele)
+  "relatorios-servicos": [{ nome: "relatorios-servicos", rota: "/financeiro/relatorios", larguras: [1366],
+    antes: async (page) => {
+      const g = page.locator('[data-abrir-grupo="servicos"]');
+      if (await g.count()) { await g.click(); await page.waitForTimeout(500); }
+    } }],
   // Análise de inadimplentes (decisão 2): o Relatórios ▾ do receber com ela primeiro, e a análise com o cliente que mais
   // deve aberto
   "receber-relatorios-inadimplentes": [{ nome: "receber-relatorios-inadimplentes", rota: "/financeiro/contas-receber", larguras: [1366],
