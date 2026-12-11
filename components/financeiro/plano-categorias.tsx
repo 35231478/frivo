@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FormField } from "@/components/ui/form-field";
-import { Modal } from "@/components/ui/modal";
+import { Drawer } from "@/components/ui/drawer";
 import { Dica } from "@/components/ui/dica";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -440,7 +440,17 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar }: { form: For
   };
 
   return (
-    <Modal aberto onFechar={onFechar} titulo={titulo[0].toUpperCase() + titulo.slice(1)}>
+    // Gaveta lateral, como no Conta Azul (docs/financeiro/paridade-demais-telas.md, Parte 4); guarda o rascunho
+    <Drawer
+      aberto onFechar={onFechar} titulo={titulo[0].toUpperCase() + titulo.slice(1)} largura="w-full sm:w-[480px]"
+      alteracoesNaoSalvas={JSON.stringify(f) !== JSON.stringify(inicial)}
+      rodape={
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
+          <Button type="button" loading={salvando} onClick={() => void salvar()} data-salvar-categoria>{f.id ? "Salvar" : "Cadastrar"}</Button>
+        </div>
+      }
+    >
       <form className="space-y-4" data-form-categoria onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
         {f.grupo ? (
           <div className="grid grid-cols-[110px_1fr] gap-3">
@@ -470,11 +480,8 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar }: { form: For
             <span className="text-xs font-mono text-ink-muted">{f.cor}</span>
           </span>
         </FormField>
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
-          <Button type="submit" loading={salvando} data-salvar-categoria>Salvar</Button>
-        </div>
+        <button type="submit" hidden aria-hidden tabIndex={-1} />
       </form>
-    </Modal>
+    </Drawer>
   );
 }

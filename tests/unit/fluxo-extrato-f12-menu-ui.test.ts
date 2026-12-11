@@ -73,13 +73,14 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
     expect(hrefs).toContain("/financeiro/extrato");
   });
 
-  it("Cadastros abre com Categorias financeiras e Fornecedores; os grupos de antes não existem mais", () => {
+  it("Cadastros abre com Categorias financeiras, Centros de custo e Fornecedores; os grupos de antes não existem mais", () => {
     abrirFinanceiro(permissoesTotais(), "ADMIN");
     for (const velho of ["Recebimentos", "Pagamentos", "Tesouraria", "Fiscal", "Pessoal"]) expect(botao(velho), velho).toBeUndefined();
     act(() => { botao("Cadastros")!.click(); });
     const depois = ordem();
     const i = depois.indexOf("Cadastros");
-    expect(depois.slice(i, i + 3)).toEqual(["Cadastros", "Categorias financeiras", "Fornecedores"]);
+    expect(depois.slice(i, i + 4)).toEqual(["Cadastros", "Categorias financeiras", "Centros de custo", "Fornecedores"]);
+    expect(nav().querySelector('a[href="/financeiro/centros-custo"]')).not.toBeNull();
     expect(nav().querySelector('a[href="/financeiro/fornecedores"]')).not.toBeNull();
   });
 

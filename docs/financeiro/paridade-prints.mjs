@@ -42,6 +42,9 @@ const TELAS = {
       await page.locator("[data-acoes-conta]:visible").first().click(); await page.waitForTimeout(500);
     } }],
   categorias: [{ nome: "categorias", rota: "/financeiro/categorias", larguras: [1366, 390] }],
+  // o lápis de uma categoria (a primeira dentro do primeiro grupo): antes a janela no meio, depois a gaveta lateral
+  "categoria-editar": [{ nome: "categoria-editar", rota: "/financeiro/categorias", larguras: [1366, 390],
+    antes: async (page) => { await page.locator("[data-editar]").nth(1).click({ force: true }); await page.waitForTimeout(1200); } }],
   centros: [{ nome: "centros", rota: "/financeiro/centros-custo", larguras: [1366, 390] }],
   "centros-antes": [{ nome: "centros", rota: "/configuracoes?secao=centros-custo", larguras: [1366, 390] }],
   extrato: [{ nome: "extrato", rota: "/financeiro/extrato", larguras: [1366, 390] }],

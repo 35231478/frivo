@@ -24,7 +24,7 @@ Legenda da coluna "Ligado": ✅ funciona hoje · 🔧 liga neste trabalho (o PR 
 |---|---|---|---|
 | 5 | Histórico | PR 1 | Feito: a página nova |
 | 3 | Contas financeiras | PR 2 | Feito: a página da conta (Editar) e o acerto do saldo |
-| 4 | Categorias e Centros de custo | PR 3 | Gaveta de editar e Centros de custo no Financeiro › Cadastros |
+| 4 | Categorias e Centros de custo | PR 3 | Feito: gaveta de editar e Centros de custo no Financeiro › Cadastros |
 | 1 | Extrato | PR 4 | ⏳ painel comum |
 | 2 | Visão de competência | PR 5 | ⏳ painel comum |
 
@@ -119,25 +119,43 @@ Prints: antes `prints/antes-contas-{1366,390}.png` e `prints/antes-contas-editar
 `prints/depois-conta-acoes-1366.png` e `prints/depois-conta-saldo-{1366,390}.png`. Testes:
 `tests/unit/conta-financeira-editar.test.ts`.
 
-## Parte 4. Categorias financeiras e Centros de custo
+## Parte 4. Categorias financeiras e Centros de custo (PR 3, feito)
 
 **No CA.** Abas "Categorias de receita" e "Categorias de despesa"; grupos numerados que abrem e fecham. Cada linha
 tem ⊕ (nova subcategoria), lápis (editar numa **gaveta lateral**: Descrição e "Aparecer dentro da categoria";
 Cancelar e Editar) e lixeira (só nas subcategorias). No topo, Cadastrar ▾ e Configurar categorias padrão; Pesquisar.
 Centros de custo seguem o mesmo padrão, em Financeiro › Cadastros.
 
-| Clique | CA | Frivo antes | Ligado |
-|---|---|---|---|
-| Cadastrar ▾ | Categoria de receita/despesa | Categoria e grupo de receita/despesa e "Completar com o plano padrão" | ✅ |
-| Configurar categorias padrão | Janela das categorias padrão | Igual | ✅ |
-| Pesquisar | Filtra | Filtra (e "Mostrar inativas") | ✅ |
-| Abas Receita / Despesa | Trocam | Trocam (e "A classificar", só do Frivo) | ✅ |
-| Seta do grupo | Abre e fecha | Abre e fecha | ✅ |
-| ⊕ no grupo | Nova categoria dentro dele | Igual | ✅ |
-| ⊕ na subcategoria | Nova subcategoria dentro dela (3º nível) | Não existe: o plano do Frivo tem dois níveis | ❓ pergunta 4 |
-| Lápis | Gaveta lateral | Janela no meio da tela | 🔧 PR 3: gaveta lateral |
-| Lixeira (subcategoria) | Exclui | Exclui; com uso, inativa | ✅ |
-| Centros de custo no menu Financeiro › Cadastros | Existe | Só em Configurações | 🔧 PR 3: a mesma tela, no menu do financeiro |
+**No Frivo.** O lápis (e o ⊕, e o Cadastrar ▾) abre agora uma gaveta lateral, como no CA, com Cancelar e Salvar (ou
+Cadastrar) no rodapé; a gaveta guarda o rascunho (pergunta antes de fechar com mudança) e Enter grava. Os campos
+seguem os nomes do Frivo ("Nome da categoria", "Grupo"), que são os mesmos da lista e dos relatórios. Centros de custo
+ganharam a página em Financeiro › Cadastros, entre Categorias financeiras e Fornecedores: a mesma tela do cadastro
+padronizado que já existia em Configurações (lápis abre a gaveta, inativar/reativar, busca, ações em massa). Ver é de
+quem está no financeiro; gravar continua com Configurações › gerenciar, e os botões somem para quem não pode.
+Configurações › Centros de custo continua (o mesmo cadastro). Sem SQL.
+
+| Clique | CA | Frivo antes | Frivo agora | Ligado |
+|---|---|---|---|---|
+| Cadastrar ▾ | Categoria de receita/despesa | Categoria e grupo de receita/despesa e "Completar com o plano padrão" | Igual, na gaveta | ✅ |
+| Configurar categorias padrão | Janela das categorias padrão | Igual | Igual | ✅ |
+| Pesquisar | Filtra | Filtra (e "Mostrar inativas") | Igual | ✅ |
+| Abas Receita / Despesa | Trocam | Trocam (e "A classificar", só do Frivo) | Igual | ✅ |
+| Seta do grupo | Abre e fecha | Abre e fecha | Igual | ✅ |
+| ⊕ no grupo | Nova categoria dentro dele | Igual (janela) | Igual, na gaveta | ✅ |
+| ⊕ na subcategoria | Nova subcategoria dentro dela (3º nível) | Não existe: o plano do Frivo tem dois níveis | Igual | ❓ pergunta 4 |
+| Lápis | Gaveta lateral | Janela no meio da tela | Gaveta lateral | ✅ |
+| Gaveta › Cancelar / Salvar | Fecha / grava | (janela) | Fecha / grava; Enter grava; com mudança, pergunta antes de fechar | ✅ |
+| Lixeira (subcategoria) | Exclui | Exclui; com uso, inativa | Igual | ✅ |
+| Centros de custo no menu Financeiro › Cadastros | Existe | Só em Configurações | Financeiro › Cadastros › Centros de custo | ✅ |
+| Centros › Novo / lápis / inativar | Gaveta / gaveta / exclui | (Configurações) | Gaveta / gaveta / inativa (com o impacto antes) | ✅ |
+
+Cliques conferidos no navegador (empresa de demonstração): o lápis abre a gaveta, Salvar grava e fecha, Enter grava,
+Cancelar fecha, o ⊕ abre a gaveta com "Cadastrar"; em Centros de custo, "Novo centro de custo" abre a gaveta.
+
+Prints: antes `prints/antes-categorias-{1366,390}.png`, `prints/antes-categoria-editar-{1366,390}.png` (a janela) e
+`prints/antes-centros-{1366,390}.png` (Configurações); depois `prints/depois-categorias-{1366,390}.png`,
+`prints/depois-categoria-editar-{1366,390}.png` (a gaveta) e `prints/depois-centros-{1366,390}.png`. Testes:
+`tests/unit/categorias-centros-paridade.test.ts` e o menu em `tests/unit/fluxo-extrato-f12-menu-ui.test.ts`.
 
 ## Parte 5. Histórico (PR 1, feito)
 
