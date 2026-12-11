@@ -24,6 +24,14 @@ export interface ContaVinculada {
  * (com `?conta=` no endereço: o voltar fecha e a pessoa continua na OS). Ctrl/⌘ + clique (ou o botão do meio) segue
  * o link da lista, numa aba nova. Só abre as contas desta lista (`aceitar`): um `?conta=` de outra tela não abre aqui.
  */
+/** O link leva à página que já está aberta (mesmo caminho; a busca, como ?aba= e ?conta=, não conta)? */
+export function linkParaEstaPagina(href: string, atual: string): boolean {
+  try {
+    const [a, b] = [new URL(href, atual), new URL(atual)];
+    return a.origin === b.origin && a.pathname.replace(/\/$/, "") === b.pathname.replace(/\/$/, "");
+  } catch { return false; }
+}
+
 export function ContasReceberVinculadas({ contas, podeAbrir, className }: { contas: ContaVinculada[]; podeAbrir: boolean; className?: string }) {
   const ids = useMemo(() => new Set(contas.map((c) => c.id)), [contas]);
   // O painel troca de conta por dentro (parcela → lançamento, renegociação): depois de aberto, aceita a que vier
@@ -32,6 +40,14 @@ export function ContasReceberVinculadas({ contas, podeAbrir, className }: { cont
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
     abrir(contaId);
+  };
+  // O painel mostra de onde a conta veio (Orçamento, OS, Contrato…). O link para a página em que a pessoa já está (a OS
+  // aberta, o contrato aberto) não tem para onde ir: fecha o painel e ela continua ali. Os outros links seguem normais.
+  // O clique sobe pela árvore do React, mesmo com o painel num portal.
+  const aoClicarNoPainel = (e: MouseEvent<HTMLDivElement>) => {
+    const a = (e.target as HTMLElement).closest?.("a[href]") as HTMLAnchorElement | null;
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    if (linkParaEstaPagina(a.href, window.location.href)) { e.preventDefault(); fechar(); }
   };
   if (!contas.length) return null;
   return (
@@ -59,7 +75,11 @@ export function ContasReceberVinculadas({ contas, podeAbrir, className }: { cont
         );
       })}
       {/* Montado só aberto: a página da OS não busca nada do painel enquanto ninguém abre */}
-      {podeAbrir && id && <DetalheContaReceber id={id} onFechar={fechar} onAbrirConta={abrir} painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} />}
+      {podeAbrir && id && (
+        <div onClickCapture={aoClicarNoPainel} className="contents" data-painel-conta-vinculada>
+          <DetalheContaReceber id={id} onFechar={fechar} onAbrirConta={abrir} painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} />
+        </div>
+      )}
     </div>
   );
 }

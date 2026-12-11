@@ -621,6 +621,21 @@ describe("PR B2 — Editar lançamento empilhado (?painel=editar)", () => {
     noDetalhe();
   });
 
+  it("Valor com a máscara de moeda: R$ na frente, '1.500,00'; '1850,5' vira '1.850,50' ao sair e vai como 1850.5", async () => {
+    await abrirDetalheEEditar();
+    const campo = $<HTMLInputElement>("[data-painel-editar] [data-valor-editar]")!;
+    expect(campo.type).toBe("text");
+    expect(campo.inputMode).toBe("decimal");
+    expect(campo.value).toBe("1.500,00");
+    expect(txt(campo.parentElement)).toContain("R$");
+    await digitar(campo, "1850,5");
+    await act(async () => { campo.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+    await esperar();
+    expect(campo.value).toBe("1.850,50");
+    await clicar($("[data-salvar-conta]"));
+    expect(enviados("PUT")[0].corpo).toMatchObject({ valor: 1850.5 });
+  });
+
   it("Mais ▾ › Salvar e informar recebimento: grava e troca o Editar pelo Informar (o mesmo nível); Cancelar volta ao detalhe", async () => {
     await abrirDetalheEEditar();
     const antes = window.history.length;
@@ -778,6 +793,22 @@ describe("aba Cobrança da OS (contas vinculadas)", () => {
     await voltarNavegador();
     expect($("[data-painel-detalhe]")).toBeNull();
     expect(window.location.pathname + window.location.search).toBe("/ordens/os1?aba=financeiro");
+  });
+
+  it("dentro da OS, o link da própria OS no título do painel fecha o painel (já está nela); o link de outro lugar segue", async () => {
+    window.history.replaceState(null, "", "/ordens/os1?aba=cobranca");
+    const { ContasReceberVinculadas, linkParaEstaPagina } = await import("@/components/financeiro/contas-receber-vinculadas");
+    expect(linkParaEstaPagina("/ordens/os1", "http://x.test/ordens/os1?aba=cobranca&conta=cr1")).toBe(true);
+    expect(linkParaEstaPagina("/ordens/os2", "http://x.test/ordens/os1?aba=cobranca")).toBe(false);
+    expect(linkParaEstaPagina("/orcamentos/o1", "http://x.test/ordens/os1")).toBe(false);
+    await montar(createElement(ContasReceberVinculadas, { contas: VINC, podeAbrir: true }));
+    await clicar($("[data-abrir-conta=cr1]"));
+    const daOs = $<HTMLAnchorElement>("[data-documento-detalhe] a[data-vinculo='/ordens/os1']")!;
+    expect(txt(daOs)).toBe("OS-2026-0300");
+    await clicar(daOs);
+    expect($("[data-painel-detalhe]")).toBeNull();
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(window.location.pathname + window.location.search).toBe("/ordens/os1?aba=cobranca");
   });
 
   it("Ctrl + clique não abre o painel aqui (segue o link); ?conta= de outra conta não abre", async () => {

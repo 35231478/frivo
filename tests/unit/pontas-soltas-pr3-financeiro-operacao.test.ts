@@ -147,7 +147,9 @@ describe("F21: \"cole na edição da conta\" só em conta a pagar aberta", () =>
   it("o detalhe usa a MESMA regra da edição (motivoNaoEditarContaPagar)", () => {
     expect(ler("lib/financeiro/conta-pagar-detalhe-server.ts")).toContain("naoEditar: motivoNaoEditarContaPagar(c)");
     expect(ler("components/financeiro/detalhe/detalhe-conta-pagar.tsx")).toContain("semBoleto: !d.linhaDigitavel && !d.naoEditar");
-    expect(ler("app/(dashboard)/financeiro/contas-pagar/[id]/editar/page.tsx")).toContain("if (motivoNaoEditarContaPagar(conta)) redirect(");
+    // PR E: a página e o Editar empilhado leem a MESMA função, que recusa a conta paga ou cancelada pela mesma regra
+    expect(ler("lib/financeiro/conta-pagar-editar-server.ts")).toContain("const fechada = motivoNaoEditarContaPagar(conta);");
+    expect(ler("app/(dashboard)/financeiro/contas-pagar/[id]/editar/page.tsx")).toContain("dadosDoEditarPagar(u.empresaId, id, u)");
   });
 });
 

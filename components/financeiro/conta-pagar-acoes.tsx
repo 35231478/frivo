@@ -17,6 +17,8 @@ import { CancelarComAlcance, TornarRecorrente } from "@/components/financeiro/re
 import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-cancelamento";
 import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
+import { PainelDetalhe } from "@/components/financeiro/detalhe/painel-detalhe";
+import { EditarDespesa, type ContaDoEditar } from "@/components/financeiro/lancamento/editar-despesa";
 import { corpoDoPagamento, motivoValorPagamento, type PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
 import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
 import type { ControlePainel } from "@/components/financeiro/conta-receber-acoes";
@@ -39,8 +41,15 @@ export interface ContaPagarAcao {
 }
 
 /** As ações que abrem alguma coisa (modal, o painel de cima ou outra tela) */
-export type AcaoPagar = "pagar" | "historico" | "recorrente" | "cancelar" | "estornar";
-type ModalPagar = Exclude<AcaoPagar, "pagar">;
+export type AcaoPagar = "pagar" | "editar" | "boleto" | "historico" | "recorrente" | "cancelar" | "estornar";
+type ModalPagar = Exclude<AcaoPagar, "pagar" | "editar" | "boleto">;
+
+/**
+ * PR E: o "Adicionar boleto" abre o Editar empilhado já na linha digitável. Da lista, o painel abre pelo endereço
+ * (abrirComPainel), sem como levar o foco junto: a conta fica guardada aqui e o Editar dela consome ao abrir.
+ */
+let boletoPendente: string | null = null;
+const consumirBoleto = (id: string) => { const sim = boletoPendente === id; if (sim) boletoPendente = null; return sim; };
 
 /**
  * As ações de uma conta a pagar, as MESMAS na linha da lista (⋮) e no painel "Detalhes da despesa" (PR C).
@@ -85,6 +94,12 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
 
   function abrir(acao: AcaoPagar, opcoes?: { pagamentoId?: string }) {
     if (acao === "pagar") { if (onPainel) onPainel("pagar"); else ctlPainel.abrir("pagar"); return; }
+    // PR E: Editar (e Adicionar boleto, que é o Editar na linha digitável) empilhado por cima do detalhe
+    if (acao === "editar" || acao === "boleto") {
+      boletoPendente = acao === "boleto" ? conta.id : null;
+      if (onPainel) onPainel("editar"); else ctlPainel.abrir("editar");
+      return;
+    }
     setEstornarId(opcoes?.pagamentoId ?? null);
     setModal(acao);
   }
@@ -95,14 +110,14 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   const itens = (f: () => void, o: { comPagar?: boolean; onDetalhes?: () => void } = {}) => (
     <>
       {o.comPagar && podeMexer && !finalizada && <ItemMenu icone={DollarSign} onClick={() => { f(); abrir("pagar"); }} id="pagar">Informar pagamento</ItemMenu>}
-      {podeMexer && !finalizada && <ItemMenu icone={Pencil} href={`/financeiro/contas-pagar/${conta.id}/editar`} id="editar">Editar lançamento</ItemMenu>}
+      {podeMexer && !finalizada && <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">Editar lançamento</ItemMenu>}
       {podeMexer && !finalizada && (conta.agendadoEm
         ? <ItemMenu icone={CalendarX} onClick={() => { f(); void agendar("desagendar"); }} id="desagendar">Desmarcar como agendado</ItemMenu>
         : <ItemMenu icone={CalendarCheck} onClick={() => { f(); void agendar("agendar"); }} id="agendar">Marcar como agendado</ItemMenu>)}
       {o.onDetalhes && <ItemMenu icone={Eye} onClick={() => { f(); o.onDetalhes!(); }} id="detalhes">Ver detalhes do lançamento</ItemMenu>}
       <ItemMenu icone={History} onClick={() => { f(); abrir("historico"); }} id="historico">Histórico de pagamentos</ItemMenu>
       {podeEstornar && <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar"); }} id="estornar">Estornar pagamento</ItemMenu>}
-      {podeMexer && conta.semBoleto && <ItemMenu icone={Barcode} href={`/financeiro/contas-pagar/${conta.id}/editar#boleto`} id="adicionar-boleto">Adicionar boleto</ItemMenu>}
+      {podeMexer && conta.semBoleto && <ItemMenu icone={Barcode} onClick={() => { f(); abrir("boleto"); }} id="adicionar-boleto">Adicionar boleto</ItemMenu>}
       {/* Despesa que se repete: a conta avulsa vira a primeira ocorrência (sem recriar nada) */}
       {podeMexer && !conta.recorrenciaId && conta.status !== "CANCELADO" && (
         <ItemMenu icone={Repeat} onClick={() => { f(); abrir("recorrente"); }} id="tornar-recorrente">Repetir lançamento</ItemMenu>
@@ -122,6 +137,12 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
       {!onPainel && conta.id && (
         <InformarPagamento conta={conta} contaPadraoId={contaPadraoId} aberto={ctlPainel.atual === "pagar"} onCancelar={ctlPainel.fechar}
           onPronto={() => { ctlPainel.fechar(); router.refresh(); onAlterada?.(); }} />
+      )}
+      {/* PR E: o "Editar lançamento" empilhado (Voltar volta um nível). Monta só aberto: cada vez, a conta como está */}
+      {!onPainel && conta.id && ctlPainel.atual === "editar" && (
+        <EditarLancamentoPagar id={conta.id} numero={conta.numero} onCancelar={ctlPainel.fechar}
+          onPronto={() => { ctlPainel.fechar(); router.refresh(); onAlterada?.(); }}
+          onSalvoInformar={() => { ctlPainel.abrir("pagar"); router.refresh(); onAlterada?.(); }} />
       )}
 
       <Modal aberto={modal === "historico"} onFechar={fechar} titulo={`Histórico — ${conta.numero}`}>
@@ -210,10 +231,52 @@ function CancelarConta({ conta, onPronto, onCancelar }: { conta: ContaPagarAcao;
 }
 
 /**
+ * "Editar lançamento" (PR E), empilhado por cima do detalhe como o do receber (PR B2) e o do Conta Azul (p03): o MESMO
+ * formulário da página de edição (EditarDespesa, com rateio, repetição, obra, previsão e boleto), com os mesmos dados
+ * (GET /api/contas-pagar/[id]/editar, lib/financeiro/conta-pagar-editar-server). Voltar, X e Esc voltam UM nível;
+ * Salvar volta ao detalhe; Mais ▾ › "Salvar e informar pagamento" troca este painel pelo Informar.
+ */
+function EditarLancamentoPagar({ id, numero, onCancelar, onPronto, onSalvoInformar }: {
+  id: string; numero: string; onCancelar: () => void; onPronto: () => void; onSalvoInformar: () => void;
+}) {
+  const [dados, setDados] = useState<{ conta: ContaDoEditar; titulo: string } | null>(null);
+  const [erro, setErro] = useState("");
+  const [focoBoleto] = useState(() => consumirBoleto(id));
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/contas-pagar/${id}/editar`)
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (!vivo) return;
+        if (r.ok) setDados(j); else setErro(j.erro === "Não encontrada" ? "Conta não encontrada." : j.erro ?? "Não foi possível abrir a edição.");
+      })
+      .catch(() => vivo && setErro("Sem conexão. Tente novamente."));
+    return () => { vivo = false; };
+  }, [id]);
+
+  return (
+    <PainelDetalhe aberto onFechar={onCancelar} titulo={dados?.titulo ?? "Editar lançamento"} dados={{ "data-painel-editar": "despesa" }}
+      documento={<span className="font-mono tabular-nums text-ink-muted">{numero}</span>}
+      // Sem dados, só o Voltar; com o formulário, o rodapé é o dele (Voltar | Mais ▾ | Salvar), no pé do painel
+      rodape={dados ? undefined : <Button variant="secondary" onClick={onCancelar} data-voltar-editar>Voltar</Button>}>
+      {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-editar>{erro}</p>}
+      {!dados && !erro && <p className="text-sm text-ink-muted" data-carregando-editar>Carregando…</p>}
+      {dados && (
+        <div data-editar-conta>
+          <EditarDespesa conta={dados.conta} focoBoleto={focoBoleto}
+            noPainel={{ onVoltar: onCancelar, onSalvo: onPronto, informar: { rotulo: "Salvar e informar pagamento", motivo: null, onSalvo: onSalvoInformar } }} />
+        </div>
+      )}
+    </PainelDetalhe>
+  );
+}
+
+/**
  * "Informar pagamento" (PR C): o painel do Conta Azul (p02), o MESMO do receber (PainelInformar, tipo despesa),
  * empilhado por cima do detalhe. O pagar grava o valor que saiu e a parte de juros ou multa (D11): o "Valor pago" vai
  * até o saldo; juros e multa entram só com o saldo inteiro e somam ao total (lib/financeiro/detalhe-lancamento:
- * motivoValorPagamento e corpoDoPagamento, as regras do servidor). O comprovante vai no pagamento, como antes.
+ * motivoValorPagamento e corpoDoPagamento, as regras do servidor). PR D: Juros, Multa e Desconto separados, como no
+ * Conta Azul; o desconto também só na quitação, e sai do total. O comprovante vai no pagamento, como antes.
  */
 function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto }: {
   conta: ContaPagarAcao; contaPadraoId?: string | null; aberto: boolean; onCancelar: () => void; onPronto: () => void;
@@ -227,16 +290,20 @@ function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto 
       const res = await fetch(`/api/contas-pagar/${conta.id}/pagamentos`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          valor: corpo.valor, jurosMulta: corpo.jurosMulta, dataPagamento: d.data, formaPagamento: d.formaPagamento,
+          valor: corpo.valor, jurosMulta: corpo.jurosMulta, multa: corpo.multa, desconto: corpo.desconto, dataPagamento: d.data, formaPagamento: d.formaPagamento,
           contaBancariaId: d.contaBancariaId || null, comprovante: comprovante?.dados ?? null, observacao: d.comentario,
         }),
       });
       if (!res.ok) { const e = await res.json().catch(() => ({})); return e.erro ?? "Não foi possível registrar o pagamento."; }
       const falta = Math.max(0, Math.round((conta.saldoRestante - d.valor) * 100) / 100);
-      const comJuros = corpo.jurosMulta ? `, com ${formatarMoeda(corpo.jurosMulta)} de juros ou multa` : "";
+      const comJuros = [
+        corpo.jurosMulta ? `${formatarMoeda(corpo.jurosMulta)} de juros ou multa` : null,
+        corpo.desconto > 0 ? `${formatarMoeda(corpo.desconto)} de desconto` : null,
+      ].filter(Boolean).join(" e ");
+      const comEncargos = comJuros ? `, com ${comJuros}` : "";
       toast(falta > 0
         ? `Pagamento de ${formatarMoeda(corpo.valor)} registrado. Saldo de ${formatarMoeda(falta)}.`
-        : `Pagamento de ${formatarMoeda(corpo.valor)} registrado${comJuros}. Conta quitada.`);
+        : `Pagamento de ${formatarMoeda(corpo.valor)} registrado${comEncargos}. Conta quitada.`);
       onPronto();
       return null;
     } catch { return "Erro de conexão."; }
@@ -245,7 +312,7 @@ function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto 
   return (
     <PainelInformar aberto={aberto} tipo="despesa" numero={conta.numero} valorParcela={conta.valorTotal} saldo={conta.saldoRestante}
       inicial={{ formaPagamento: conta.formaPagamento ?? null, contaBancariaId: conta.contaBancariaId || contaPadraoId || "" }}
-      encargos={["juros", "multa"]} rotuloAnexos="Comprovante"
+      encargos={["juros", "multa", "desconto"]} rotuloAnexos="Comprovante"
       motivoValor={(v, e) => motivoValorPagamento(v, e, conta.saldoRestante)}
       anexos={<CampoComprovante valor={comprovante} onChange={setComprovante} />}
       onCancelar={onCancelar} onConfirmar={(d) => confirmar(d)} />
@@ -345,6 +412,7 @@ function Historico({ contaId }: { contaId: string }) {
             <p className={`text-sm font-semibold ${p.estornadoEm ? "text-ink-subtle line-through" : "text-ink"}`}>{formatarMoeda(Number(p.valor))}</p>
             <p className="text-xs text-ink-muted">{formatarData(p.dataPagamento)}{p.formaPagamento ? ` · ${LABELS_FORMA_PAGAMENTO[p.formaPagamento]}` : ""}{p.banco ? ` · ${p.banco}` : ""}</p>
             {Number(p.jurosMulta) > 0 && <p className="text-xs text-ink-muted" data-juros-pagamento>Inclui {formatarMoeda(Number(p.jurosMulta))} de juros ou multa</p>}
+            {Number(p.desconto) > 0 && <p className="text-xs text-ink-muted" data-desconto-pagamento>Com {formatarMoeda(Number(p.desconto))} de desconto</p>}
             {p.observacao && <p className="text-xs text-ink-subtle truncate">{p.observacao}</p>}
             {/* D10: o estornado fica no histórico, riscado, com quem, quando e o motivo */}
             {p.estornadoEm && <p className="text-xs text-atrasado-texto [overflow-wrap:anywhere]" data-estornado>{textoDoEstorno(p)}</p>}
@@ -364,7 +432,7 @@ function Historico({ contaId }: { contaId: string }) {
 
 interface PagamentoLista {
   id: string; valor: number; dataPagamento: string; formaPagamento: string | null; banco: string | null;
-  jurosMulta: number | null; estornadoEm: string | null;
+  jurosMulta: number | null; desconto?: number | null; estornadoEm: string | null;
 }
 
 /**
@@ -434,6 +502,7 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
                   </span>
                   <span className="block text-xs text-ink-muted">{[p.formaPagamento ? LABELS_FORMA_PAGAMENTO[p.formaPagamento as keyof typeof LABELS_FORMA_PAGAMENTO] : null, p.banco].filter(Boolean).join(" · ")}</span>
                   {Number(p.jurosMulta) > 0 && <span className="block text-xs text-atencao-texto">Inclui {formatarMoeda(Number(p.jurosMulta))} de juros ou multa, que saem do total da conta.</span>}
+                  {Number(p.desconto) > 0 && <span className="block text-xs text-atencao-texto" data-desconto-estorno>Teve {formatarMoeda(Number(p.desconto))} de desconto, que volta ao total da conta.</span>}
                 </span>
               </label>
             </li>

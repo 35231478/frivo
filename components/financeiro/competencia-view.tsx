@@ -25,8 +25,9 @@ import { MenuNovoLancamento } from "@/components/financeiro/menu-novo-lancamento
 import { TransferenciaGaveta, type ContaTransferencia } from "@/components/financeiro/transferencia-gaveta";
 import { ExcluirLancamento, type ItemExclusao } from "@/components/financeiro/excluir-lancamento";
 import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
+import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta-pagar";
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
-import { PARAM_DETALHE } from "@/lib/financeiro/detalhe-lancamento";
+import { PARAM_DESPESA, PARAM_DETALHE } from "@/lib/financeiro/detalhe-lancamento";
 
 /** Uma linha da competência já pronta para a tela */
 export type LinhaCompetenciaTela = Omit<LinhaCompetencia, "contaId">;
@@ -81,13 +82,23 @@ function CompetenciaTela(p: CompetenciaViewProps) {
     return c && podeAbrir(l, p) ? { ...c, numero: l.numero } : null;
   };
   // O painel comum "Detalhes da receita" (docs/financeiro/detalhe-do-lancamento.md) por cima da lista, no endereço
-  // (?conta=ID). A despesa abre a página dela até o painel do pagar (PR C) entrar
+  // (?conta=ID); a despesa, o painel comum "Detalhes da despesa" (?despesa=ID)
   const { id: detalheId, abrir: abrirDetalhe, fechar: fecharDetalhe, painel, abrirPainel, fecharPainel } = useDetalheNaUrl({ param: PARAM_DETALHE });
-  const receitaDaLinha = (l: LinhaCompetenciaTela) => {
-    const c = podeAbrir(l, p) ? contaDaLinhaCompetencia(l.id) : null;
-    return c?.lista === "receber" ? c.id : null;
+  const despesa = useDetalheNaUrl({ param: PARAM_DESPESA });
+  const contaNoPainel = (l: LinhaCompetenciaTela) => (podeAbrir(l, p) ? contaDaLinhaCompetencia(l.id) : null);
+  const abrirLinha = (l: LinhaCompetenciaTela) => {
+    const c = contaNoPainel(l);
+    if (!c) router.push(l.href);
+    else if (c.lista === "receber") abrirDetalhe(c.id);
+    else despesa.abrir(c.id);
   };
-  const abrirLinha = (l: LinhaCompetenciaTela) => { const r = receitaDaLinha(l); if (r) abrirDetalhe(r); else router.push(l.href); };
+  /** Editar lançamento: o detalhe e, por cima, o Editar (Voltar cai no detalhe, que diz por que a conta não se edita) */
+  const editarLinha = (l: LinhaCompetenciaTela) => {
+    const c = contaNoPainel(l);
+    if (!c) router.push(l.href);
+    else if (c.lista === "receber") { abrirDetalhe(c.id); abrirPainel("editar"); }
+    else { despesa.abrir(c.id); despesa.abrirPainel("editar"); }
+  };
   const valorCls = (l: LinhaCompetenciaTela) => (l.tipo === "SAIDA" ? "text-atrasado" : "text-ink");
   const valorTexto = (l: LinhaCompetenciaTela) => (l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor);
 
@@ -98,7 +109,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
       <MenuAcoes rotulo="Ações do lançamento" largura="min-w-56">
         {(fechar) => (
           <>
-            <ItemMenu id="editar-lancamento" icone={Pencil} onClick={() => { fechar(); abrirLinha(l); }}>Editar lançamento</ItemMenu>
+            <ItemMenu id="editar-lancamento" icone={Pencil} onClick={() => { fechar(); editarLinha(l); }}>Editar lançamento</ItemMenu>
             <ItemMenu id="excluir-lancamento" icone={Trash2} perigo onClick={() => { fechar(); setExclusao([item]); }}>Excluir lançamento</ItemMenu>
           </>
         )}
@@ -213,7 +224,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
                     <li key={l.id} data-cartao-linha={l.id} className={cn("flex items-start", selecionados.has(l.id) && "bg-primary-50")}>
                       <div className="pl-4 pt-3.5 w-8 shrink-0"><CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} /></div>
                       {podeAbrir(l, p) ? <Link href={l.href} className="flex-1 min-w-0 block pl-2 pr-1 py-3 space-y-1"
-                        onClick={receitaDaLinha(l) ? (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrirLinha(l); } : undefined}>{corpo}</Link>
+                        onClick={contaNoPainel(l) ? (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrirLinha(l); } : undefined}>{corpo}</Link>
                         : <div className="flex-1 min-w-0 pl-2 pr-4 py-3 space-y-1">{corpo}</div>}
                       {podeAbrir(l, p) && <div className="px-1 py-2"><Acoes l={l} /></div>}
                     </li>
@@ -224,7 +235,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
             linhas={linhas.map((l) => ({
               id: l.id,
               href: podeAbrir(l, p) ? l.href : undefined,
-              aoAbrir: receitaDaLinha(l) ? () => abrirLinha(l) : undefined,
+              aoAbrir: contaNoPainel(l) ? () => abrirLinha(l) : undefined,
               atributos: { "data-linha-competencia": l.id },
               classe: selecionados.has(l.id) ? "bg-primary-50" : undefined,
               celulas: {
@@ -281,6 +292,8 @@ function CompetenciaTela(p: CompetenciaViewProps) {
 
       <DetalheContaReceber id={detalheId} onFechar={fecharDetalhe} onAbrirConta={abrirDetalhe} categorias={categorias}
         painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} fundo="[data-lista-competencia]" onAlterada={() => router.refresh()} />
+      <DetalheContaPagar id={despesa.id} onFechar={despesa.fechar} onAbrirConta={despesa.abrir}
+        painel={despesa.painel} onAbrirPainel={despesa.abrirPainel} onFecharPainel={despesa.fecharPainel} fundo="[data-lista-competencia]" onAlterada={() => router.refresh()} />
 
       <Modal aberto={!!exclusao?.length} onFechar={() => setExclusao(null)} titulo={exclusao && exclusao.length > 1 ? "Excluir lançamentos" : "Excluir lançamento"}>
         {exclusao && <ExcluirLancamento itens={exclusao} onFechar={(feito) => { setExclusao(null); if (feito) { limpar(); router.refresh(); } }} />}

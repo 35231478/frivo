@@ -160,8 +160,8 @@ describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
     await abrirEditar({ status: "PERDA", valorRecebido: 400, valorPerda: 600 });
     await clicar($("[data-reverter-perda-edicao]"));
     expect($<HTMLInputElement>('[data-modo-reverter="RECUPERAR"]')!.checked).toBe(true);
-    expect($<HTMLInputElement>("[data-valor-recuperado]")!.value).toBe("600");
-    await digitar($("[data-valor-recuperado]"), "600.01");
+    expect($<HTMLInputElement>("[data-valor-recuperado]")!.value).toBe("600,00"); // com a máscara de moeda
+    await digitar($("[data-valor-recuperado]"), "600,01");
     expect(txt($("[data-invalido-recuperacao]"))).toMatch(/^O valor passa do que estava perdido \(R\$\s?600,00\)\.$/);
     expect($<HTMLButtonElement>("[data-confirmar-reverter]")!.disabled).toBe(true);
     await digitar($("[data-valor-recuperado]"), "250");

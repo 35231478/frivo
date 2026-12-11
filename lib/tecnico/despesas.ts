@@ -79,6 +79,37 @@ export type EdicaoDespesa = z.infer<typeof despesaEdicaoSchema>;
 /** D7 — EXCLUIR a despesa enquanto o escritório não decidiu (pelo clientId do aparelho) */
 export const despesaExclusaoSchema = z.object({ clientId: camposDespesa.clientId }).strict();
 
+/* ───────── O escritório lança a despesa pela OS (aba Despesas, "Adicionar despesa", como no Field) ───────── */
+
+/**
+ * Os campos do Field (Atividade, Tipo, Colaborador, Valor, Observação e Comprovante) mais o dia e quem pagou, que o
+ * financeiro precisa. A despesa entra "a aprovar" e segue o MESMO caminho da despesa do app: é a aprovação em
+ * Despesas de campo que gera o reembolso (do bolso) ou só põe no custo da OS (paga pela empresa).
+ */
+export const despesaEscritorioSchema = z.object({
+  atividadeId: z.string({ required_error: "Escolha a atividade." }).min(1, "Escolha a atividade."),
+  tecnicoId: z.string({ required_error: "Escolha o colaborador." }).min(1, "Escolha o colaborador."),
+  categoria: camposDespesa.categoria, valor: camposDespesa.valor, data: camposDespesa.data, pagamento: camposDespesa.pagamento,
+  descricao: camposDespesa.descricao, foto: fotoOpcional,
+}).strict().refine(outrosDescrita, MSG_OUTROS);
+export type DadosDespesaEscritorio = z.infer<typeof despesaEscritorioSchema>;
+
+/** O escritório lança o atrasado (o app para em DIAS_MAX_ATRAS), mas não o futuro nem um dia de mais de um ano atrás (erro de digitação). */
+export const DIAS_MAX_ATRAS_ESCRITORIO = 366;
+export function dataDespesaEscritorioValida(dia: string, hoje: string): string | null {
+  if (!DIA.test(dia) || Number.isNaN(Date.parse(`${dia}T12:00:00Z`))) return "Data inválida.";
+  if (dia > hoje) return "A data não pode ser no futuro.";
+  const dias = Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${dia}T12:00:00Z`)) / 86_400_000);
+  if (dias > DIAS_MAX_ATRAS_ESCRITORIO) return "A data passa de um ano atrás: confira o dia.";
+  return null;
+}
+
+/** A despesa lançada pelo escritório leva este começo no identificador (o do app é gerado no aparelho). */
+export const PREFIXO_DESPESA_ESCRITORIO = "escritorio:";
+export const lancadaPeloEscritorio = (clientId: string) => clientId.startsWith(PREFIXO_DESPESA_ESCRITORIO);
+/** O colaborador vê no app a despesa que o escritório lançou por ele, mas quem corrige é o escritório. */
+export const MSG_DESPESA_DO_ESCRITORIO = "Esta despesa foi lançada pelo escritório: quem corrige é o escritório.";
+
 export const MSG_DESPESA_DECIDIDA_CORRIGIR = "O escritório já decidiu esta despesa: não dá mais para corrigir nem excluir.";
 export const MSG_DESPESA_EXCLUIDA = "Esta despesa foi excluída.";
 export const MSG_DESPESA_DE_OUTRO = "Só quem lançou corrige ou exclui a despesa.";
@@ -107,8 +138,8 @@ export function resumoDaDespesa(d: CamposComparados): string {
  * N2 (decisão do Edione): com "lançar despesas" desligado na empresa, a lista fica só para leitura — nem corrigir nem
  * excluir (`lancamentoLigado` = config.lancarDespesas; o servidor recusa igual, MSG_DESPESAS_DESLIGADAS_CORRIGIR).
  */
-export const podeCorrigirDespesa = (d: Pick<DespesaTela, "situacao" | "erroEnvio">, lancamentoLigado = true) =>
-  lancamentoLigado && d.situacao === "PENDENTE" && !d.erroEnvio;
+export const podeCorrigirDespesa = (d: Pick<DespesaTela, "situacao" | "erroEnvio" | "doEscritorio">, lancamentoLigado = true) =>
+  lancamentoLigado && d.situacao === "PENDENTE" && !d.erroEnvio && !d.doEscritorio;
 
 /* ───────── P-23 (varredura g4-23): corrigir e reenviar a despesa RECUSADA ───────── */
 
@@ -119,8 +150,8 @@ export const MSG_REENVIO_SEM_MUDANCA = "Corrija a despesa antes de reenviar.";
  * P-23 — o técnico pode corrigir e reenviar? Só a dele que o escritório RECUSOU (e que não ficou com um envio ou uma
  * correção parada na fila). Com "lançar despesas" desligado, não (a lista fica só para leitura, como na correção).
  */
-export const podeReenviarDespesa = (d: Pick<DespesaTela, "situacao" | "erroEnvio" | "erroCorrecao">, lancamentoLigado = true) =>
-  lancamentoLigado && d.situacao === "RECUSADA" && !d.erroEnvio && !d.erroCorrecao;
+export const podeReenviarDespesa = (d: Pick<DespesaTela, "situacao" | "erroEnvio" | "erroCorrecao" | "doEscritorio">, lancamentoLigado = true) =>
+  lancamentoLigado && d.situacao === "RECUSADA" && !d.erroEnvio && !d.erroCorrecao && !d.doEscritorio;
 /**
  * P-23 — a trilha do reenvio (vai para o histórico da despesa, a mesma "correção" que o escritório já lê): a recusa
  * anterior (quem, quando e o motivo, que assim não se perde) e o que mudou.
@@ -219,6 +250,8 @@ export interface DespesaTela {
   erroCorrecao?: string | null;
   /** REEMBOLSO — "Reembolso previsto para 05/04 (com o salário)" / "… antecipado para …" / "Reembolsado em …" */
   previsao?: string | null;
+  /** Lançada pelo escritório (aba Despesas da OS): o colaborador vê, mas não corrige nem exclui */
+  doEscritorio?: boolean;
 }
 
 /** Resumo do topo da tela do escritório: o que espera decisão e quanto disso é reembolso */

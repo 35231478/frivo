@@ -60,6 +60,14 @@ As partes 1 a 10 da proposta de Contas a receber estão todas publicadas:
    `[id]` redirecionando para a lista. Sem SQL.
    - Ficaram para PRs pequenos depois: desconto no pagamento (com juros separado de multa), que pede uma coluna
      aditiva em `PagamentoContaPagar`, e o Editar do pagar empilhado (hoje abre a página de edição).
+   - ~~Desconto no pagamento~~: feito em 11/12 no **PR D** (branch `claude/pagar-desconto-multa`, base: o PR C). Ver
+     "Como ficou (PR D)" no doc principal. **Tem SQL**: rodar `prisma/sql/2027-05-28_pagamento_multa_desconto.sql`
+     em produção antes do merge (só aditivo: `multa` e `desconto` em `pagamentos_conta_pagar`, padrão 0). O
+     desconto é o espelho do D11: sai do total da conta, e `valor` continua sendo o que saiu do banco.
+   - ~~Editar do pagar empilhado~~: feito em 11/12 no **PR E** (branch `claude/pagar-editar-empilhado`, base: o PR D).
+     Ver "Como ficou (PR E)" no doc principal: o mesmo formulário da página (`EditarDespesa`, com `noPainel`) por cima
+     do detalhe (`&painel=editar`), "Mais ▾ › Salvar e informar pagamento", "Adicionar boleto" no mesmo painel e a
+     rota `GET /api/contas-pagar/[id]/editar`. Sem SQL.
 4. **Varredura ao vivo.** Clicar em tudo do receber e do pagar e completar a tabela de diferenças.
 
 ## Diferenças com o Conta Azul já achadas e ainda não corrigidas
@@ -67,15 +75,15 @@ As partes 1 a 10 da proposta de Contas a receber estão todas publicadas:
 | Diferença | Onde corrige |
 |---|---|
 | ~~Contas a pagar inteiro: detalhe em página separada, sem painel, sem Ações na linha~~ | PR C (feito) |
-| Pagar: desconto no pagamento, e juros separado de multa no quadro | PR pequeno, com SQL aditivo |
-| Pagar: Editar lançamento empilhado | PR pequeno |
+| ~~Pagar: desconto no pagamento, e juros separado de multa no quadro~~ | PR D (feito, com SQL aditivo) |
+| ~~Pagar: Editar lançamento empilhado~~ | PR E (feito) |
 | Lista, filtros, colunas, Nova, lote, relatórios, importar e imprimir: iguais pelos PRs 5 a 9, mas sem conferência ao vivo | varredura |
 
 Aceitas (ficam), com o motivo:
 - "Tipo de receita = Venda": vale a origem da conta.
 - "Enviar cobrança" na conta paga: a cobrança do Frivo é aviso de pendência.
 - "Editar recebimento": no Frivo é estornar e informar de novo.
-- Editar: "Recebido" ao salvar virou "Salvar e informar recebimento"; encargos previstos (juros, multa, desconto e tarifa na Previsão) não existem no Frivo.
+- Editar: "Recebido" (e "Pago", no pagar) ao salvar virou "Salvar e informar recebimento" ("... pagamento"); encargos previstos (juros, multa, desconto e tarifa na Previsão) não existem no Frivo.
 - "Editar lançamento" da parcela: o lançamento parcelado não se edita no Frivo; vira "Editar parcela".
 - "Desfazer conciliação": no Frivo é "Estornar recebimento".
 - Período lembrado só no mesmo dia: regra da casa.

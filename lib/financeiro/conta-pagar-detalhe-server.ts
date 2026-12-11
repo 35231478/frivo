@@ -51,7 +51,8 @@ export interface DetalhePagar {
   parcelas: { id: string; numero: string; valorTotal: number; saldo: number; status: string; dataVencimento: string | null; parcelaNumero: number | null; parcelaTotal: number | null; agendadoEm: string | null }[];
   linhaDigitavel: string | null; codigoBarrasBoleto: string | null;
   pagamentos: {
-    id: string; valor: number; jurosMulta: number; data: string; formaPagamento: string | null; conta: string | null; observacao: string | null;
+    /** `valor` = o dinheiro que saiu; `jurosMulta` = juros + multa (D11); `multa` = a parte que é multa; `desconto` (PR D) */
+    id: string; valor: number; jurosMulta: number; multa: number; desconto: number; data: string; formaPagamento: string | null; conta: string | null; observacao: string | null;
     temComprovante: boolean; usuario: string | null; estornadoEm: string | null; motivoEstorno: string | null; estornadoPor: string | null;
   }[];
   eventos: { id: string; tipo: string; detalhe: string | null; criadoEm: string; usuario: string | null }[];
@@ -70,7 +71,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
       pagamentos: {
         orderBy: [{ dataPagamento: "desc" }, { criadoEm: "desc" }],
         select: {
-          id: true, valor: true, jurosMulta: true, dataPagamento: true, formaPagamento: true, banco: true, observacao: true, criadoEm: true,
+          id: true, valor: true, jurosMulta: true, multa: true, desconto: true, dataPagamento: true, formaPagamento: true, banco: true, observacao: true, criadoEm: true,
           estornadoEm: true, motivoEstorno: true,
           estornadoPor: { select: { nome: true } }, usuario: { select: { nome: true } }, contaBancaria: { select: { nome: true } },
         },
@@ -128,7 +129,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
     { id: `criada-${c.id}`, tipo: "CRIADA", detalhe: null, criadoEm: c.criadoEm.toISOString(), usuario: c.criadoPor?.nome ?? null },
     ...(c.agendadoEm ? [{ id: `agendada-${c.id}`, tipo: "AGENDADA", detalhe: null, criadoEm: c.agendadoEm.toISOString(), usuario: c.agendadoPor?.nome ?? null }] : []),
     ...c.pagamentos.flatMap((p) => [
-      { id: `pagamento-${p.id}`, tipo: "PAGAMENTO", detalhe: textoDoPagamento(Number(p.valor), Number(p.jurosMulta ?? 0)), criadoEm: p.criadoEm.toISOString(), usuario: p.usuario?.nome ?? null },
+      { id: `pagamento-${p.id}`, tipo: "PAGAMENTO", detalhe: textoDoPagamento(Number(p.valor), Number(p.jurosMulta ?? 0), Number(p.desconto ?? 0)), criadoEm: p.criadoEm.toISOString(), usuario: p.usuario?.nome ?? null },
       ...(p.estornadoEm ? [{ id: `estorno-${p.id}`, tipo: "ESTORNO", detalhe: p.motivoEstorno, criadoEm: p.estornadoEm.toISOString(), usuario: p.estornadoPor?.nome ?? null }] : []),
     ]),
   ].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
@@ -171,7 +172,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
     })),
     linhaDigitavel: c.linhaDigitavel, codigoBarrasBoleto: c.codigoBarrasBoleto,
     pagamentos: c.pagamentos.map((p) => ({
-      id: p.id, valor: Number(p.valor), jurosMulta: Number(p.jurosMulta ?? 0), data: p.dataPagamento.toISOString(),
+      id: p.id, valor: Number(p.valor), jurosMulta: Number(p.jurosMulta ?? 0), multa: Number(p.multa ?? 0), desconto: Number(p.desconto ?? 0), data: p.dataPagamento.toISOString(),
       formaPagamento: p.formaPagamento, conta: p.contaBancaria?.nome ?? p.banco ?? null, observacao: p.observacao,
       temComprovante: comprovantes.has(p.id), usuario: p.usuario?.nome ?? null,
       estornadoEm: iso(p.estornadoEm), motivoEstorno: p.motivoEstorno, estornadoPor: p.estornadoPor?.nome ?? null,
@@ -182,8 +183,9 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
   };
 }
 
-/** "R$ 110,00 (com R$ 10,00 de juros ou multa)" — o detalhe do pagamento na linha do tempo */
-function textoDoPagamento(valor: number, juros: number): string {
+/** "R$ 110,00 (com R$ 10,00 de juros ou multa)" — o detalhe do pagamento na linha do tempo (PR D: e o desconto) */
+export function textoDoPagamento(valor: number, juros: number, desconto = 0): string {
   const brl = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
-  return juros > 0 ? `${brl(valor)} (com ${brl(juros)} de juros ou multa)` : brl(valor);
+  const partes = [juros > 0 ? `com ${brl(juros)} de juros ou multa` : null, desconto > 0 ? `com ${brl(desconto)} de desconto` : null].filter(Boolean);
+  return partes.length ? `${brl(valor)} (${partes.join(" e ")})` : brl(valor);
 }

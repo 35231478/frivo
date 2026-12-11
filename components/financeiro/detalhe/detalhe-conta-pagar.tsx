@@ -183,7 +183,6 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   d: DetalhePagar; acoes: Acoes; podeEditar: boolean; onAbrirConta: (id: string) => void; recarregar: () => void;
   registrarAbrirSecao: (f: (s: Secao, editar?: boolean) => void) => void;
 }) {
-  const router = useRouter();
   const ehParcela = !!d.lancamentoId && (d.parcelaTotal ?? 0) > 1;
   const [abertas, setAbertas] = useState<Set<Secao>>(new Set());
   const [editandoObs, setEditandoObs] = useState(false);
@@ -222,7 +221,8 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   const nomeCentro = comRateio
     ? (centrosRateio.length === 0 ? "—" : centrosRateio.length === 1 ? centrosRateio[0] : `${centrosRateio.length} informados`)
     : d.centroCusto ? `${d.centroCusto.nome}${d.centroCusto.ativo ? "" : " (inativo)"}` : "—";
-  const irEditar = () => router.push(`/financeiro/contas-pagar/${d.id}/editar`);
+  // PR E: o Editar empilhado por cima do detalhe (o mesmo do rodapé e do ⋮)
+  const irEditar = () => acoes.abrir("editar");
 
   const categoria = (
     <EditorInline rotulo="Categoria" dados={{ "data-campo-categoria": "" }}
@@ -254,7 +254,7 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
 
   const quadro = useMemo(() => quadroDeValores({
     saldo: ABERTAS.has(d.status) ? d.saldo : 0,
-    recebimentos: movimentosDoPagar(d.pagamentos.map((p) => ({ valor: p.valor, jurosMulta: p.jurosMulta, estornadoEm: p.estornadoEm }))),
+    recebimentos: movimentosDoPagar(d.pagamentos.map((p) => ({ valor: p.valor, jurosMulta: p.jurosMulta, multa: p.multa, desconto: p.desconto, estornadoEm: p.estornadoEm }))),
   }), [d]);
   const linhas = useLinhas(d, acoes);
 
@@ -478,12 +478,13 @@ function useLinhas(d: DetalhePagar, acoes: Acoes): LinhaMovimento[] {
   );
   const linhas: LinhaMovimento[] = [];
 
-  // Cada pagamento (o estornado fica riscado, sem ações). No pagar, o valor gravado já tem os juros (D11)
+  // Cada pagamento (o estornado fica riscado, sem ações). No pagar, o valor gravado é o dinheiro que saiu: já tem os
+  // juros (D11) e não tem o desconto (PR D); a coluna Valor mostra o que abateu a conta, como no receber
   for (const p of d.pagamentos) {
     const estornado = !!p.estornadoEm;
     linhas.push({
       id: p.id, vencimento: data(d.dataVencimento), forma: forma(p.formaPagamento), conta: p.conta ?? "—",
-      valor: Math.round((p.valor - p.jurosMulta) * 100) / 100, juros: p.jurosMulta, desconto: 0, riscada: estornado,
+      valor: Math.round((p.valor - p.jurosMulta + p.desconto) * 100) / 100, juros: p.jurosMulta, desconto: p.desconto, riscada: estornado,
       situacao: estornado
         ? { rotulo: "Estornado", classe: "bg-surface-alt text-ink-muted", detalhe: textoDoEstorno({ estornadoEm: p.estornadoEm, estornadoPor: p.estornadoPor, motivoEstorno: p.motivoEstorno }) ?? undefined }
         : { rotulo: "Pago", classe: "bg-ok-claro text-ok-texto", detalhe: `em ${formatarData(p.data)}${p.usuario ? ` · ${p.usuario}` : ""}` },
@@ -515,7 +516,7 @@ function useLinhas(d: DetalhePagar, acoes: Acoes): LinhaMovimento[] {
           {d.agendadoEm
             ? <ItemMenu icone={CalendarX} onClick={() => { f(); void acoes.agendar("desagendar"); }} id="desagendar">Desmarcar como agendado</ItemMenu>
             : <ItemMenu icone={CalendarCheck} onClick={() => { f(); void acoes.agendar("agendar"); }} id="agendar">Marcar como agendado</ItemMenu>}
-          <ItemMenu icone={Pencil} href={`/financeiro/contas-pagar/${d.id}/editar`} id="editar">Editar</ItemMenu>
+          <ItemMenu icone={Pencil} onClick={() => { f(); acoes.abrir("editar"); }} id="editar">Editar</ItemMenu>
         </>
       )) : null,
     });

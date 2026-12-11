@@ -211,6 +211,24 @@ describe.skipIf(!URL_PG)("Decisões D3, D4, D5 e D12 pelas rotas (PostgreSQL rea
     expect((await chamar("contas-pagar/[id]/detalhe", "GET", undefined, { id: "cp1" })).status).toBe(404);
     expect(await contaPagar("cpAntiga")).toMatchObject({ status: "CANCELADO", observacao: "Cancelada antes do campo", motivoCancelamento: null });
   });
+  it("PR E: a rota do Editar empilhado dá os MESMOS dados da página; paga ou cancelada = 409 com o motivo; só ver = 403; outra empresa = 404", async () => {
+    logar(FINANCEIRO);
+    const r = await chamar("contas-pagar/[id]/editar", "GET", undefined, { id: "cp1" });
+    expect(r.status).toBe(200);
+    expect(r.json).toMatchObject({ titulo: "Editar lançamento", subtitulo: "Refrigeração Exemplo" });
+    expect(r.json.conta).toMatchObject({ id: "cp1", numero: "CP-1", descricao: "Compressor", valorTotal: 900, valorPago: 0, fornecedorTexto: "Refrigeração Exemplo", rateio: [] });
+    const { dadosDoEditarPagar } = await import("@/lib/financeiro/conta-pagar-editar-server");
+    expect(await dadosDoEditarPagar("e1", "cp1", { permissoes: FINANCEIRO, role: "OPERADOR" })).toEqual(r.json);
+    for (const id of ["cpPaga", "cpAntiga"]) {
+      const fechada = await chamar("contas-pagar/[id]/editar", "GET", undefined, { id });
+      expect(fechada.status, id).toBe(409);
+      expect(fechada.json.erro, id).toBeTruthy();
+    }
+    logar(SO_VE_FINANCEIRO);
+    expect((await chamar("contas-pagar/[id]/editar", "GET", undefined, { id: "cp1" })).status).toBe(403);
+    logar(FINANCEIRO, "e2", "uB");
+    expect((await chamar("contas-pagar/[id]/editar", "GET", undefined, { id: "cp1" })).status).toBe(404);
+  });
 
   /* ── D4 ── */
 

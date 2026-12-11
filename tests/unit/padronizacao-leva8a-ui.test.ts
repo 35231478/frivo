@@ -80,16 +80,23 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
   });
 
   it("com Financeiro › fluxo de caixa, o menu traz as ações de dinheiro", async () => {
-    await montar(permissoesTotais());
+    const onPainel = vi.fn();
+    await montar(permissoesTotais(), { onPainel });
     // "tornar-recorrente" é da despesa recorrente e também mexe em dinheiro: entra na mesma guarda
     expect(await maisAcoes()).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "tornar-recorrente", "cancelar"]);
-    expect(itemDoMenu("editar")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1/editar");
+    // PR E: Editar não navega mais; abre o detalhe com o "Editar lançamento" empilhado
+    expect(itemDoMenu("editar")!.getAttribute("href")).toBeNull();
+    await clicar(itemDoMenu("editar"));
+    expect(onPainel).toHaveBeenCalledWith("editar");
   });
 
-  it("sem boleto: 'Adicionar boleto' no ⋮ leva ao campo do boleto na edição (FIN-35)", async () => {
-    await montar(permissoesTotais(), { conta: { ...CONTA, semBoleto: true } });
+  it("sem boleto: 'Adicionar boleto' no ⋮ abre o Editar empilhado, no campo do boleto (FIN-35, PR E)", async () => {
+    const onPainel = vi.fn();
+    await montar(permissoesTotais(), { conta: { ...CONTA, semBoleto: true }, onPainel });
     expect(await maisAcoes()).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "adicionar-boleto", "tornar-recorrente", "cancelar"]);
-    expect(itemDoMenu("adicionar-boleto")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1/editar#boleto");
+    expect(itemDoMenu("adicionar-boleto")!.getAttribute("href")).toBeNull();
+    await clicar(itemDoMenu("adicionar-boleto"));
+    expect(onPainel).toHaveBeenCalledWith("editar");
   });
 
   it("conta já paga: nem com permissão aparece pagar ou editar", async () => {
