@@ -77,6 +77,15 @@ const TELAS = {
   "extrato-filtros-todos": [{ nome: "extrato-filtros-todos", rota: "/financeiro/extrato", larguras: [1366],
     antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
   "extrato-filtro-forma": [{ nome: "extrato-filtro-forma", rota: "/financeiro/extrato?forma=PIX", larguras: [1366] }],
+  // O Mensal igual ao CA (d02/d03; passagem, "Próximo passo" 5; só 1366): a barra com "Filtrar por conta", "Filtrar
+  // relatório" e Exportar, e a tabela com Expandir tudo (Total › grupo 3.01… › categoria)
+  "fluxo-mensal-ca": [{ nome: "fluxo-mensal-ca", rota: "/financeiro/fluxo-caixa?visao=mensal&ano=2026", larguras: [1366],
+    antes: async (page) => {
+      await page.locator('[data-expandir="menu"]').first().click(); await page.waitForTimeout(400);
+      await page.locator('[data-item="expandir-tudo"]').first().click(); await page.waitForTimeout(800);
+      await page.locator("[data-tabela-mensal]").first().scrollIntoViewIfNeeded(); await page.waitForTimeout(400);
+    } }],
+  "fluxo-mensal-barra": [{ nome: "fluxo-mensal-barra", rota: "/financeiro/fluxo-caixa?visao=mensal&ano=2026", larguras: [1366] }],
   "extrato-colunas": [{ nome: "extrato-colunas", rota: "/financeiro/extrato", larguras: [1366],
     antes: (page) => colunasNovasDoExtrato(page, true),
     limpar: (page) => colunasNovasDoExtrato(page, false) }],

@@ -43,8 +43,19 @@ SQL):
 - #775: Esc e "Descartar edições?" no lançamento.
 - O PR desta passagem (só documentação).
 
-Os três saem da master e não mexem nos mesmos arquivos. A sessão parou aqui pelo limite de contexto. O próximo é o
-item 4 do "Próximo passo".
+Os três saem da master e não mexem nos mesmos arquivos.
+
+**Quinta rodada (11/12, pedido do Edione), um PR por item, cada um da master:**
+- #777: a importação de despesas por planilha (Importar ▾ › "Por planilha manualmente"), item 4.
+- #780: o Editar sobre o detalhe pergunta "Descartar edições?" no Esc, X e Voltar (item 3, "Falta").
+- #783: o Vencimento original, item 6. **Tem SQL:** `prisma/sql/2027-06-01_vencimento_original.sql`, rodar antes do
+  merge.
+- O PR do Mensal igual ao CA (item 5).
+
+A sessão parou aqui pelo limite de contexto. Os próximos são:
+- o item 7 (os relatórios da decisão 2);
+- a varredura de cliques do financeiro contra o CA (anotado no item 6: os cards do Extrato não acompanham os Mais
+  filtros).
 
 **Prints do CA de 11/12 (referência, não entram no repo) e o que decidiram:**
 - Item 5: o Extrato do CA só mostra Pago, Recebido, Transferido e Em Aberto (e não havia linha agendada em
@@ -102,7 +113,15 @@ item 4 do "Próximo passo".
      `lotes.ts`/`lotes-regras.ts` (o desfazer). `ImportacaoLote.entidade` é texto: não pede SQL.
    - A página `app/(dashboard)/financeiro/contas-receber/importar/page.tsx`, e o item no Importar ▾ do pagar
      (`contas-pagar-view.tsx`, hoje só "Nota de compra (XML)").
-5. O Fluxo de caixa mensal igual ao do CA (item 7).
+5. ✅ O Fluxo de caixa mensal igual ao do CA (item 7).
+   - A barra é a do CA (d02): Diário|Mensal, o ano, "Filtrar por conta", "Previsto e Realizado" ▾, **"Filtrar
+     relatório"** e Exportar. Ano, conta e o Mostrar ficam escolhidos e só valem no "Filtrar relatório".
+   - A tabela é a do CA (d03): Total de recebimentos › os grupos do plano (3.01…, em ordem de código, com a soma) › as
+     categorias, e o mesmo para os pagamentos (4.01…). `gruposDoMensal` e `parDoGrupo` ficam em `fluxo-mensal.ts`, e o
+     Expandir tudo abre os grupos também. A categoria sem grupo (as "A classificar") vai para "Sem grupo", no fim. Se
+     nenhuma categoria daquele lado tem grupo, as categorias aparecem direto. O Exportar (CSV) segue a mesma árvore.
+   - Nos prints, as 6 categorias da empresa fictícia foram classificadas no plano padrão (banco local), para os
+     grupos aparecerem.
 6. O Vencimento original (decisão 1): SQL aditivo, gravar na primeira alteração de vencimento (editar, lote,
    renegociar) e o filtro no Extrato (`lancamentoPassa`).
 7. Os relatórios da decisão 2, um PR cada: DRE, Visão de caixa, Análise de inadimplentes, Manutenções e
@@ -153,12 +172,12 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
    lista, pelo previsto, aberta em `#despesas`).
    - Onde: `components/financeiro/analise-categorias-view.tsx`, `lib/financeiro/analise-categorias.ts` e
      `app/(dashboard)/financeiro/fluxo-caixa/categorias/page.tsx`.
-7. **O Mensal igual ao do CA** (print de 11/12; o desenho está em "Prints do CA de 11/12", acima). O "Acessar
-   relatório avançado ▾" fica só no Diário, como no CA.
+7. ✅ **O Mensal igual ao do CA** ("Próximo passo" 5). O "Acessar relatório avançado ▾" fica só no Diário, como no
+   CA.
    - Onde: a vista mensal do Fluxo (`app/(dashboard)/financeiro/fluxo-caixa/page.tsx`, `?visao=mensal`) e
      `lib/financeiro/fluxo-mensal.ts`.
 8. **Diferença aceita, sem fazer nada:** o Diário não tem "Gerar relatório", porque o Frivo calcula na hora
-   (`varredura-fluxo-extrato.md`, Diferenças). O "Filtrar relatório" do Mensal entra com o item 7.
+   (`varredura-fluxo-extrato.md`, Diferenças). O "Filtrar relatório" do Mensal já entrou (item 7).
 
 ### Competência
 

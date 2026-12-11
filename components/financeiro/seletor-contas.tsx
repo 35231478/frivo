@@ -12,11 +12,13 @@ type Navegar = (m: Record<string, string | null>) => void;
  * "Selecionar todas", "(Em branco)" (os movimentos sem conta) e cada conta ativa, com busca e "Aplicar".
  * Vai para a URL em `contas` (sem o parâmetro = todas).
  */
-export function SeletorContas({ contas, escolhidas, navegar }: {
+export function SeletorContas({ contas, escolhidas, navegar, titulo = "Conta" }: {
   /** As contas ativas da empresa */
   contas: { id: string; nome: string }[];
   escolhidas: string[];
   navegar: Navegar;
+  /** O rótulo em cima ("Conta"; no Fluxo mensal, "Filtrar por conta", como no Conta Azul) */
+  titulo?: string;
 }) {
   const opcoes = useMemo(() => [{ id: CONTA_EM_BRANCO, nome: "(Em branco)" }, ...contas], [contas]);
   const [aberto, setAberto] = useState(false);
@@ -48,7 +50,7 @@ export function SeletorContas({ contas, escolhidas, navegar }: {
 
   return (
     <div ref={ref} className="relative flex flex-col gap-1" data-seletor-contas>
-      <span className="text-xs font-medium text-ink-muted">Conta</span>
+      <span className="text-xs font-medium text-ink-muted">{titulo}</span>
       <button
         type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="listbox" aria-expanded={aberto} data-contas-rotulo
         className={cn("inline-flex items-center justify-between gap-2 h-9 px-3 rounded-lg border text-sm w-full sm:w-56",

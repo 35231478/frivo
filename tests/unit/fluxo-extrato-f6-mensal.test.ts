@@ -66,6 +66,34 @@ describe("F6: montarFluxoMensal", () => {
   });
 });
 
+describe("Mensal igual ao CA (d03): os grupos do plano de categorias", () => {
+  const plano = [
+    { id: "g4b", nome: "Despesas administrativas", cor: "#000", ativo: true, grupo: true, tipo: "DESPESA", codigo: "4.10" },
+    { id: "g4a", nome: "Custos dos serviços", cor: "#000", ativo: true, grupo: true, tipo: "DESPESA", codigo: "4.02" },
+    { id: "pec", nome: "Peças", cor: "#000", ativo: true, grupoId: "g4a", tipo: "DESPESA" },
+    { id: "alu", nome: "Aluguel", cor: "#000", ativo: true, grupoId: "g4b", tipo: "DESPESA" },
+    { id: "sol", nome: "Avulsa", cor: "#000", ativo: true, tipo: "DESPESA" },
+  ];
+  it("grupos em ordem de código (4.02 antes de 4.10), cada um com as categorias do ano; fora de grupo vai para 'Sem grupo', no fim", async () => {
+    const { gruposDoMensal } = await import("@/lib/financeiro/fluxo-mensal");
+    expect(gruposDoMensal(["Aluguel", "Avulsa", "Peças", "Sem categoria"], plano)).toEqual([
+      { rotulo: "4.02 Custos dos serviços", categorias: ["Peças"] },
+      { rotulo: "4.10 Despesas administrativas", categorias: ["Aluguel"] },
+      { rotulo: "Sem grupo", categorias: ["Avulsa", "Sem categoria"] },
+    ]);
+  });
+  it("sem grupo nenhum: um grupo sem rótulo (as categorias direto); sem categorias, nada", async () => {
+    const { gruposDoMensal } = await import("@/lib/financeiro/fluxo-mensal");
+    expect(gruposDoMensal(["Avulsa"], plano)).toEqual([{ rotulo: "", categorias: ["Avulsa"] }]);
+    expect(gruposDoMensal([], plano)).toEqual([]);
+  });
+  it("a soma do grupo é a das categorias dele", async () => {
+    const { parDoGrupo } = await import("@/lib/financeiro/fluxo-mensal");
+    expect(parDoGrupo({ A: { previsto: 0.1, realizado: 1 }, B: { previsto: 0.2, realizado: 2 }, C: { previsto: 9, realizado: 9 } }, { rotulo: "x", categorias: ["A", "B", "Z"] }))
+      .toEqual({ previsto: 0.3, realizado: 3 });
+  });
+});
+
 describe("F6: a URL e as linhas", () => {
   it("ano, ver e o link", () => {
     expect(anoDoFluxo({ ano: "2025" }, 2026)).toBe(2025);
