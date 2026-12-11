@@ -98,9 +98,13 @@ A sessão parou aqui pelo limite de contexto. Os próximos são:
 3. ✅ A Nova despesa (PR #775). O Parcelamento (À vista, 1x… 48x) já existia. O Esc na página é o Voltar, e a
    pergunta de sair com alteração passou a "Descartar edições?" (`TEXTO_DESCARTAR_EDICOES`, prop `texto` do
    `ProtegerSaida`) na Nova receita, na Nova despesa e no Editar despesa.
-   - Falta: o Editar empilhado no detalhe (`?painel=editar`) ainda fecha sem perguntar no Esc e no Voltar. O Esc
-     vem de `useCamadaModal` (`components/ui/modal.tsx`), que chama `onFechar` direto. Só o voltar do aparelho
-     passa por `vigia.podeSair`.
+   - ✅ O Editar empilhado no detalhe (`?painel=editar`, receber e pagar): com alteração não salva, Esc, X e Voltar
+     perguntam "Descartar edições?" ("Você perderá todas as edições feitas.", "Voltar à edição" / "Descartar
+     edições", as palavras do CA); sem alteração, fecham direto. É o `useDescartarEdicoes`
+     (`components/financeiro/detalhe/use-descartar-edicoes.ts`), que devolve o `sair` no lugar do `onFechar` do
+     painel e do `onVoltar` do formulário. Conta o que é digitado ou mudado no formulário (como o `ProtegerSaida`);
+     no receber, também o estado do formulário (cliente escolhido por clique, rateio). O voltar do navegador
+     continua fechando sem perguntar.
    - O "Nova despesa ▾" continua botão direto enquanto a IA não entra (o menu teria um item só).
 4. Importar ▾ do pagar: "Por planilha manualmente" (a importação de despesas). É um PR grande; o molde é a de
    receitas, peça por peça:
@@ -122,8 +126,19 @@ A sessão parou aqui pelo limite de contexto. Os próximos são:
      nenhuma categoria daquele lado tem grupo, as categorias aparecem direto. O Exportar (CSV) segue a mesma árvore.
    - Nos prints, as 6 categorias da empresa fictícia foram classificadas no plano padrão (banco local), para os
      grupos aparecerem.
-6. O Vencimento original (decisão 1): SQL aditivo, gravar na primeira alteração de vencimento (editar, lote,
-   renegociar) e o filtro no Extrato (`lancamentoPassa`).
+6. ✅ O Vencimento original (decisão 1). **SQL: `prisma/sql/2027-06-01_vencimento_original.sql`** (só ADD COLUMN
+   `vencimento_original` DATE em `contas_receber` e `contas_pagar`; rodar antes do merge).
+   - Grava o vencimento de antes da PRIMEIRA troca (`vencimentoOriginalAoTrocar`, `lib/financeiro/vencimento-original.ts`).
+     Vale para o Editar e o lápis do receber e do pagar (rotas PUT), o lote "Alterar vencimento", o "Alterar vencimento"
+     do boleto (`boleto-server`) e o "esta e as próximas" da despesa recorrente. As trocas seguintes não mexem nele.
+   - A renegociação cria contas novas (as antigas ficam canceladas): não é troca de vencimento. As contas de medição e
+     de contrato, que o sistema ajusta sozinho (`financeiro-server`), também não contam.
+   - O filtro é o 16º Mais filtros do Extrato (`vencOrigDe`/`vencOrigAte`, em `lancamentoPassa`). A conta que nunca
+     mudou vale pelo próprio vencimento.
+   - Para a varredura: os cards do Extrato são os totais do período e não acompanham nenhum dos Mais filtros. Conferir
+     no CA se os dele acompanham.
+   - Os Mais filtros do pagar já estavam na ordem do CA, com "Situação do agendamento" e "Vinculado a boleto", e com
+     teste (`lista-pagar-pg`, `relatorios-pagar-pg`). Não precisaram de PR.
 7. Os relatórios da decisão 2, um PR cada: DRE, Visão de caixa, Análise de inadimplentes, Manutenções e
    Cumprimento de prazos (catálogo em `lib/financeiro/relatorios.ts`, lista em `relatorios.md`).
 
@@ -133,10 +148,8 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
 
 ### Extrato
 
-1. ✅ **Mais filtros: 15 dos 16 do CA**, em ordem alfabética como os dele. Falta só o **Vencimento original**, que
-   ficou como diferença aceita: o Frivo não guarda o vencimento de antes de uma alteração, e o filtro exigiria uma
-   coluna nova e um histórico. Se o Edione quiser, é SQL aditivo (`vencimento_original` no receber e no pagar,
-   gravado na primeira troca de vencimento), e o filtro entra em `lancamentoPassa`.
+1. ✅ **Mais filtros: os 16 do CA** (o Vencimento original entrou com a decisão 1; "Próximo passo" 6; antes
+   era diferença aceita, porque o Frivo não guardava o vencimento de antes de uma alteração).
    - Parte 1 (#762): **Baixa** (`baixaDe`/`baixaAte`: só as realizadas, pelo dia), **Valor em aberto**
      (`abertoMin`/`abertoMax`: só as em aberto) e **Valor pago/recebido** (`pagoMin`/`pagoMax`: só as realizadas). A
      transferência fica de fora dos três (`PARAMS_FAIXA_EXTRATO`).

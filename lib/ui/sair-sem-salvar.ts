@@ -19,14 +19,15 @@ export const TEXTO_SAIR_SEM_SALVAR = {
 export type TextoSairSemSalvar = { titulo: string; mensagem: string; confirmarTexto: string; cancelarTexto: string };
 
 /**
- * O texto do Conta Azul no lançamento (Nova receita/despesa e Editar, print de 11/12): o Esc e o Voltar com alteração
- * perguntam "Descartar edições?"
+ * O texto do Conta Azul no lançamento (Nova receita/despesa e Editar, print de 11/12, com as palavras dele): o Esc e o
+ * Voltar com alteração perguntam "Descartar edições?" ("Voltar à edição" / "Descartar edições"). Também no Editar
+ * empilhado no detalhe (components/financeiro/detalhe/use-descartar-edicoes)
  */
 export const TEXTO_DESCARTAR_EDICOES: TextoSairSemSalvar = {
   titulo: "Descartar edições?",
-  mensagem: "As alterações deste lançamento ainda não foram salvas.",
-  confirmarTexto: "Descartar",
-  cancelarTexto: "Continuar editando",
+  mensagem: "Você perderá todas as edições feitas.",
+  confirmarTexto: "Descartar edições",
+  cancelarTexto: "Voltar à edição",
 };
 
 /** O Esc pode sair da tela? Não quando há uma janela, um menu ou uma lista aberta: o Esc é deles */

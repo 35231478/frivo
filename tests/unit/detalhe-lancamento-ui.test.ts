@@ -598,13 +598,41 @@ describe("PR B2 — Editar lançamento empilhado (?painel=editar)", () => {
     ["X", () => clicar($("[data-painel-editar] [data-fechar-detalhe]"))],
     ["Esc", () => tecla("Escape")],
     ["voltar do navegador", voltarNavegador],
-  ])("%s fecha só o Editar, sem gravar; o detalhe fica", async (_n, fechar) => {
+  ])("%s sem alteração fecha só o Editar, sem gravar; o detalhe fica", async (_n, fechar) => {
     await abrirDetalheEEditar();
-    await digitar($('[data-painel-editar] input[aria-label="Descrição"]'), "Mudança que não vai");
     await fechar();
     await esperar();
     noDetalhe();
     expect(enviados("PUT")).toEqual([]);
+  });
+
+  it.each([
+    ["Voltar", () => clicar($("[data-voltar-editar]"))],
+    ["X", () => clicar($("[data-painel-editar] [data-fechar-detalhe]"))],
+    ["Esc", () => tecla("Escape")],
+  ])("%s com alteração pergunta 'Descartar edições?' (CA): Voltar à edição fica; Descartar edições volta ao detalhe sem gravar", async (_n, fechar) => {
+    const { Avisos } = await import("@/components/ui/avisos");
+    const caixaAvisos = document.createElement("div"); document.body.appendChild(caixaAvisos);
+    const rootAvisos = createRoot(caixaAvisos);
+    await act(async () => { rootAvisos.render(createElement(Avisos)); });
+    try {
+      await abrirDetalheEEditar();
+      await digitar($('[data-painel-editar] input[aria-label="Descrição"]'), "Mudança que não vai");
+      await fechar();
+      const pergunta = () => $("[data-confirmacao]");
+      expect(txt(pergunta())).toContain("Descartar edições?");
+      const botao = (t: string) => [...pergunta()!.querySelectorAll("button")].find((b) => txt(b) === t)!;
+      await clicar(botao("Voltar à edição"));
+      expect(pergunta()).toBeNull();
+      expect($<HTMLInputElement>('[data-painel-editar] input[aria-label="Descrição"]')!.value).toBe("Mudança que não vai");
+      await fechar();
+      await clicar(botao("Descartar edições"));
+      await esperar();
+      noDetalhe();
+      expect(enviados("PUT")).toEqual([]);
+    } finally {
+      act(() => rootAvisos.unmount()); caixaAvisos.remove();
+    }
   });
 
   it("Salvar manda só o que mudou, avisa, atualiza e volta para o detalhe", async () => {

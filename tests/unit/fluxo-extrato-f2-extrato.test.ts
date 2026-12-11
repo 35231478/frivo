@@ -211,12 +211,12 @@ describe("F2: filtros da lista e seletor de conta", () => {
   it("Mais filtros do CA: a URL, a tela e as duas páginas que mostram o extrato levam todos os parâmetros", () => {
     const tela = ler("components/financeiro/extrato-view.tsx");
     for (const r of ['label: "Baixa"', 'label: "Valor em aberto"', 'label: "Valor pago/recebido"']) expect(tela).toContain(r);
-    // Na ordem alfabética, como os do CA (15 dos 16: o Vencimento original não entra, o Frivo não o guarda)
+    // Os 16 do CA, na ordem alfabética como os dele (o Vencimento original desde a decisão 1 do Edione, 12/12)
     const ordem = [...tela.matchAll(/\{ id: "[a-z]+", label: "([^"]+)"/g)].map((m) => m[1]);
     expect(ordem).toEqual([
       "Baixa", "Categoria", "Centro de custo", "Cliente/Fornecedor", "Data de cadastro", "Forma de pagamento", "Origem do lançamento",
       "Previsão de pagamento/recebimento", "Recorrência", "Situação", "Situação da conciliação", "Situação do agendamento", "Tipo",
-      "Valor em aberto", "Valor pago/recebido",
+      "Valor em aberto", "Valor pago/recebido", "Vencimento original",
     ]);
     const servidor = ler("lib/financeiro/extrato-server.ts");
     expect(servidor).toMatch(/\.\.\.PARAMS_FAIXA_EXTRATO, \.\.\.PARAMS_LANCAMENTO_EXTRATO\]/);
@@ -233,11 +233,11 @@ describe("F2: filtros da lista e seletor de conta", () => {
 
   it("Mais filtros do CA: Forma, Origem, Previsão, Recorrência, Agendamento e Data de cadastro olham a conta da linha", () => {
     const dados = (extra: Partial<DadosDoLancamento> = {}): DadosDoLancamento =>
-      ({ forma: null, recorrente: false, origem: "MANUAL", cadastro: "2026-11-20", previsao: null, agendado: false, ...extra });
+      ({ forma: null, recorrente: false, origem: "MANUAL", cadastro: "2026-11-20", previsao: null, vencimentoOriginal: null, agendado: false, ...extra });
     const marcadas = e.linhas.map((l) => ({
       ...l,
-      lancamento: l.id === "r-1" ? dados({ forma: "PIX", origem: "CONTRATO", cadastro: "2026-11-01", previsao: "2026-12-02" })
-        : l.id === "p-2" ? dados({ forma: "BOLETO", recorrente: true, origem: "REPETICAO", cadastro: "2026-12-01" })
+      lancamento: l.id === "r-1" ? dados({ forma: "PIX", origem: "CONTRATO", cadastro: "2026-11-01", previsao: "2026-12-02", vencimentoOriginal: "2026-11-25" })
+        : l.id === "p-2" ? dados({ forma: "BOLETO", recorrente: true, origem: "REPETICAO", cadastro: "2026-12-01", vencimentoOriginal: "2026-12-10" })
         : l.id === "ar-3" ? dados({ origem: "MEDICAO", cadastro: "2026-12-05", previsao: "2026-12-22" })
         : undefined,
     }));
@@ -253,6 +253,10 @@ describe("F2: filtros da lista e seletor de conta", () => {
     expect(so({ recorrencia: "NAO" })).toEqual(["r-1", "ar-3"]);
     expect(so({ cadDe: "2026-12-01", cadAte: "2026-12-01" })).toEqual(["p-2"]);
     expect(so({ cadAte: "2026-11-30" })).toEqual(["r-1"]);
+    // Vencimento original: o dia de antes da primeira troca (ou o próprio vencimento); sem vencimento, não passa
+    expect(so({ vencOrigDe: "2026-12-01" })).toEqual(["p-2"]);
+    expect(so({ vencOrigAte: "2026-11-30" })).toEqual(["r-1"]);
+    expect(so({ vencOrigDe: "2026-11-01", vencOrigAte: "2026-12-31" })).toEqual(["r-1", "p-2"]);
     // Agendado: só a despesa em aberto marcada como agendada
     expect(so({ agendamento: "AGENDADO" })).toEqual([]);
     expect(so({ agendamento: "NAO_AGENDADO" })).toEqual(["r-1", "p-2", "ar-3"]);

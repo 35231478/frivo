@@ -200,6 +200,11 @@ describe.skipIf(!URL_PG)("Ações em lote do pagar, P7 (PostgreSQL real)", () =>
     await lote({ acao: "vencimento", ids: [semPrev.id], vencimento: { modo: "data", data: "2027-03-05", campo: "ambos" } });
     const s = await conta(semPrev.id);
     expect([chave(s.dataVencimento), chave(s.previsaoPagamento)]).toEqual(["2027-03-05", "2027-03-05"]);
+    // Vencimento original (decisão 1, 12/12): o de antes da PRIMEIRA troca; as trocas seguintes não mexem nele; só a
+    // previsão não conta como troca
+    expect(chave(ve.vencimentoOriginal)).toBe("2026-11-01");
+    expect(chave(s.vencimentoOriginal)).toBe("2027-01-20");
+    expect((await conta(paga.id)).vencimentoOriginal).toBeNull();
     // "Os dois" é só do pagar
     expect((await lote({ acao: "vencimento", ids: ["x"], vencimento: { modo: "data", data: "2027-03-05", campo: "ambos" } }, "receber")).status).toBe(400);
   });
