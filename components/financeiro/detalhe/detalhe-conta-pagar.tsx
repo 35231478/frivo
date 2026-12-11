@@ -183,7 +183,6 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   d: DetalhePagar; acoes: Acoes; podeEditar: boolean; onAbrirConta: (id: string) => void; recarregar: () => void;
   registrarAbrirSecao: (f: (s: Secao, editar?: boolean) => void) => void;
 }) {
-  const router = useRouter();
   const ehParcela = !!d.lancamentoId && (d.parcelaTotal ?? 0) > 1;
   const [abertas, setAbertas] = useState<Set<Secao>>(new Set());
   const [editandoObs, setEditandoObs] = useState(false);
@@ -222,7 +221,8 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   const nomeCentro = comRateio
     ? (centrosRateio.length === 0 ? "—" : centrosRateio.length === 1 ? centrosRateio[0] : `${centrosRateio.length} informados`)
     : d.centroCusto ? `${d.centroCusto.nome}${d.centroCusto.ativo ? "" : " (inativo)"}` : "—";
-  const irEditar = () => router.push(`/financeiro/contas-pagar/${d.id}/editar`);
+  // PR E: o Editar empilhado por cima do detalhe (o mesmo do rodapé e do ⋮)
+  const irEditar = () => acoes.abrir("editar");
 
   const categoria = (
     <EditorInline rotulo="Categoria" dados={{ "data-campo-categoria": "" }}
@@ -516,7 +516,7 @@ function useLinhas(d: DetalhePagar, acoes: Acoes): LinhaMovimento[] {
           {d.agendadoEm
             ? <ItemMenu icone={CalendarX} onClick={() => { f(); void acoes.agendar("desagendar"); }} id="desagendar">Desmarcar como agendado</ItemMenu>
             : <ItemMenu icone={CalendarCheck} onClick={() => { f(); void acoes.agendar("agendar"); }} id="agendar">Marcar como agendado</ItemMenu>}
-          <ItemMenu icone={Pencil} href={`/financeiro/contas-pagar/${d.id}/editar`} id="editar">Editar</ItemMenu>
+          <ItemMenu icone={Pencil} onClick={() => { f(); acoes.abrir("editar"); }} id="editar">Editar</ItemMenu>
         </>
       )) : null,
     });

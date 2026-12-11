@@ -181,7 +181,7 @@ describe("PR C — o painel Detalhes da despesa", () => {
     await abrirConta();
     await clicar($("[data-acoes-linha=em-aberto]"));
     expect(itensDoMenu()).toEqual([["pagar", "Informar pagamento"], ["agendar", "Marcar como agendado"], ["editar", "Editar"]]);
-    expect($<HTMLAnchorElement>("[data-menu-acoes] [data-item=editar]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1/editar");
+    expect($("[data-menu-acoes] [data-item=editar]")!.getAttribute("href"), "PR E: empilha, não navega").toBeNull();
     await clicar($("[data-acoes-linha=em-aberto]"));
     const rodape = $("[data-rodape-detalhe]")!;
     expect([...rodape.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? txt(b))).toEqual(["Voltar", "Outras ações", "Informar pagamento"]);
@@ -334,6 +334,84 @@ describe("PR C — Informar pagamento empilhado", () => {
     expect($("[data-painel-informar]")).toBeNull();
     expect($("[data-painel-detalhe]")).toBeNull();
     expect(endereco()).toBe("/financeiro/contas-pagar");
+  });
+});
+
+describe("PR E — Editar lançamento empilhado", () => {
+  const EDITAR = {
+    titulo: "Editar lançamento", subtitulo: "Elétrica Exemplo",
+    conta: {
+      id: "cp1", numero: "CP-2026-0101", contraparteId: "f:fA", fornecedorTexto: null, fornecedorCnpj: null, colaborador: null,
+      descricao: "Peças do compressor", valorTotal: 1200, valorPago: 0, dataVencimento: "2026-11-20", dataCompetencia: "2026-11-01",
+      previsaoPagamento: null, formaPagamento: "PIX", contaBancariaId: "cb1", categoriaId: "cat1", centroCustoId: "cc1",
+      codigoReferencia: "PED-77", observacao: null, linhaDigitavel: null, projetoId: null, rateio: [], recorrenciaId: null,
+      recorrenciaSemFim: false, contraparteTravada: null, aceitaObra: false,
+    },
+  };
+  beforeEach(() => { respostas["GET /api/contas-pagar/cp1/editar"] = { status: 200, corpo: EDITAR }; });
+  const abrirEditar = async () => {
+    await tela();
+    await abrirConta();
+    await clicar($("[data-acoes-linha=em-aberto]"));
+    await clicar($("[data-menu-acoes] [data-item=editar]"));
+  };
+
+  it("Ações ▾ › Editar empilha &painel=editar com o formulário da conta; Voltar e Esc voltam UM nível", async () => {
+    await abrirEditar();
+    expect(endereco()).toBe("/financeiro/contas-pagar?conta=cp1&painel=editar");
+    expect(chamadas.some((c) => c.url === "/api/contas-pagar/cp1/editar")).toBe(true);
+    const painel = $("[data-painel-editar=despesa]")!;
+    expect(painel).not.toBeNull();
+    expect(txt(painel.querySelector("[data-titulo-detalhe]"))).toBe("Editar lançamento");
+    expect(painel.querySelector<HTMLInputElement>("input[value='Peças do compressor']")).not.toBeNull();
+    await clicar(painel.querySelector("[data-voltar]"));
+    expect($("[data-painel-editar]")).toBeNull();
+    expect($("[data-detalhes-conta=cp1]")).not.toBeNull();
+    expect(endereco()).toBe("/financeiro/contas-pagar?conta=cp1");
+    await clicar($("[data-acoes-linha=em-aberto]"));
+    await clicar($("[data-menu-acoes] [data-item=editar]"));
+    await tecla("Escape");
+    expect($("[data-painel-editar]")).toBeNull();
+    expect($("[data-detalhes-conta=cp1]")).not.toBeNull();
+  });
+
+  it("Salvar: um PUT na conta e volta ao detalhe, que relê a conta (não vai para a lista)", async () => {
+    await abrirEditar();
+    const lidas = chamadas.filter((c) => c.url === "/api/contas-pagar/cp1/detalhe").length;
+    await clicar($("[data-painel-editar] [data-salvar]"));
+    const put = chamadas.find((c) => c.metodo === "PUT" && c.url === "/api/contas-pagar/cp1");
+    expect(put?.corpo).toMatchObject({ descricao: "Peças do compressor", categoriaId: "cat1" });
+    expect($("[data-painel-editar]")).toBeNull();
+    expect(endereco()).toBe("/financeiro/contas-pagar?conta=cp1");
+    expect(nav.push).not.toHaveBeenCalledWith("/financeiro/contas-pagar");
+    expect(chamadas.filter((c) => c.url === "/api/contas-pagar/cp1/detalhe").length).toBeGreaterThan(lidas);
+  });
+
+  it("Mais ▾ › Salvar e informar pagamento: grava e troca o Editar pelo Informar pagamento", async () => {
+    await abrirEditar();
+    await clicar($("[data-painel-editar] [data-mais-salvar]"));
+    await clicar($("[data-menu-acoes] [data-item=salvar-informar]"));
+    expect(chamadas.some((c) => c.metodo === "PUT" && c.url === "/api/contas-pagar/cp1")).toBe(true);
+    expect($("[data-painel-editar]")).toBeNull();
+    expect($("[data-painel-informar=despesa]")).not.toBeNull();
+    expect(endereco()).toBe("/financeiro/contas-pagar?conta=cp1&painel=pagar");
+  });
+
+  it("Outras ações ▾ › Adicionar boleto abre o mesmo Editar empilhado (com a linha digitável)", async () => {
+    await tela();
+    await abrirConta();
+    await clicar($("[data-outras-acoes]"));
+    await clicar($("[data-menu-acoes] [data-item=adicionar-boleto]"));
+    expect(endereco()).toBe("/financeiro/contas-pagar?conta=cp1&painel=editar");
+    expect($("[data-painel-editar] #boleto")).not.toBeNull();
+  });
+
+  it("conta que fechou desde que o detalhe abriu: o motivo do servidor (409) no painel, e o Voltar", async () => {
+    respostas["GET /api/contas-pagar/cp1/editar"] = { status: 409, corpo: { erro: "Conta já paga não muda: lance um estorno ou um ajuste." } };
+    await abrirEditar();
+    expect(txt($("[data-erro-editar]"))).toBe("Conta já paga não muda: lance um estorno ou um ajuste.");
+    await clicar($("[data-voltar-editar]"));
+    expect($("[data-painel-editar]")).toBeNull();
   });
 });
 
