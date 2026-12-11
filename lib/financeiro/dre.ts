@@ -1,0 +1,198 @@
+import { compararCodigo, rotuloGrupo } from "@/lib/financeiro/plano-categorias";
+
+/**
+ * DRE e Visão de caixa (docs/financeiro/relatorios.md; decisão 2 da passagem): o resultado do ano mês a mês, na
+ * estrutura da DRE do Conta Azul, montado pelos grupos do plano de categorias (o plano padrão do CA, com códigos).
+ *
+ * - DRE: pela competência (as linhas da Visão de competência: a data do lançamento).
+ * - Visão de caixa: pelo realizado (o que entrou e saiu das contas, as linhas do extrato).
+ *
+ * A seção de cada valor sai do código do grupo da categoria:
+ *   3.01 Receita bruta · 4.01 Deduções · 4.02 Custos · 4.03 a 4.09 Despesas operacionais · 3.02 Receitas financeiras ·
+ *   4.10 Despesas financeiras · outros 3.x Outras receitas · 4.11 e outros 4.x Outras despesas ·
+ *   5.x Investimentos e financiamentos (fora do resultado, como no CA).
+ * Categoria sem grupo (ou sem categoria) vai para Outras receitas / Outras despesas, pelo lado do lançamento.
+ */
+
+export type SecaoDre =
+  | "RECEITA_BRUTA" | "DEDUCOES" | "CUSTOS" | "DESPESAS_OPERACIONAIS"
+  | "RECEITAS_FINANCEIRAS" | "DESPESAS_FINANCEIRAS" | "OUTRAS_RECEITAS" | "OUTRAS_DESPESAS" | "FORA";
+
+export const ROTULO_SECAO_DRE: Record<SecaoDre, string> = {
+  RECEITA_BRUTA: "(+) Receita bruta",
+  DEDUCOES: "(−) Deduções da receita",
+  CUSTOS: "(−) Custos dos serviços e das vendas",
+  DESPESAS_OPERACIONAIS: "(−) Despesas operacionais",
+  RECEITAS_FINANCEIRAS: "(+) Receitas financeiras",
+  DESPESAS_FINANCEIRAS: "(−) Despesas financeiras",
+  OUTRAS_RECEITAS: "(+) Outras receitas",
+  OUTRAS_DESPESAS: "(−) Outras despesas",
+  FORA: "Investimentos e financiamentos (fora do resultado)",
+};
+
+export type ResultadoDre = "RECEITA_LIQUIDA" | "LUCRO_BRUTO" | "RESULTADO_OPERACIONAL" | "RESULTADO_LIQUIDO";
+export const ROTULO_RESULTADO_DRE: Record<ResultadoDre, string> = {
+  RECEITA_LIQUIDA: "(=) Receita líquida",
+  LUCRO_BRUTO: "(=) Lucro bruto",
+  RESULTADO_OPERACIONAL: "(=) Resultado operacional",
+  RESULTADO_LIQUIDO: "(=) Resultado líquido",
+};
+
+/** A ordem da DRE: seções e, entre elas, os resultados (cada resultado soma as seções de cima, com o sinal) */
+export const ESTRUTURA_DRE: readonly ({ secao: SecaoDre } | { resultado: ResultadoDre })[] = [
+  { secao: "RECEITA_BRUTA" }, { secao: "DEDUCOES" }, { resultado: "RECEITA_LIQUIDA" },
+  { secao: "CUSTOS" }, { resultado: "LUCRO_BRUTO" },
+  { secao: "DESPESAS_OPERACIONAIS" }, { resultado: "RESULTADO_OPERACIONAL" },
+  { secao: "RECEITAS_FINANCEIRAS" }, { secao: "DESPESAS_FINANCEIRAS" },
+  { secao: "OUTRAS_RECEITAS" }, { secao: "OUTRAS_DESPESAS" }, { resultado: "RESULTADO_LIQUIDO" },
+  { secao: "FORA" },
+];
+
+export function secaoDoGrupo(codigo: string | null | undefined, lado: "ENTRADA" | "SAIDA"): SecaoDre {
+  const c = (codigo ?? "").trim();
+  const [raiz, sub] = c.split(".");
+  if (raiz === "3") return sub === "01" ? "RECEITA_BRUTA" : sub === "02" ? "RECEITAS_FINANCEIRAS" : "OUTRAS_RECEITAS";
+  if (raiz === "4") {
+    const n = Number(sub);
+    if (n === 1) return "DEDUCOES";
+    if (n === 2) return "CUSTOS";
+    if (n >= 3 && n <= 9) return "DESPESAS_OPERACIONAIS";
+    if (n === 10) return "DESPESAS_FINANCEIRAS";
+    return "OUTRAS_DESPESAS";
+  }
+  if (raiz === "5") return "FORA";
+  return lado === "ENTRADA" ? "OUTRAS_RECEITAS" : "OUTRAS_DESPESAS";
+}
+
+/** Um valor do ano: receita positiva, despesa negativa ("AAAA-MM-DD") */
+export interface MovimentoDre {
+  tipo: "ENTRADA" | "SAIDA";
+  dia: string;
+  valor: number;
+  categoriaId: string | null;
+  centroCustoId?: string | null;
+}
+
+export interface CategoriaDre {
+  id: string;
+  nome: string;
+  grupo?: boolean | null;
+  grupoId?: string | null;
+  codigo?: string | null;
+}
+
+/** 12 meses e o total do ano, em reais (com o sinal: despesa negativa) */
+export type ValoresDre = number[];
+
+export interface NoDre { id: string; rotulo: string; valores: ValoresDre }
+export interface GrupoDre extends NoDre { categorias: NoDre[] }
+export interface SecaoDreMontada extends NoDre { secao: SecaoDre; grupos: GrupoDre[] }
+export type LinhaEstruturaDre =
+  | { tipo: "secao"; secao: SecaoDreMontada }
+  | { tipo: "resultado"; resultado: ResultadoDre; id: string; rotulo: string; valores: ValoresDre };
+
+export interface Dre {
+  ano: number;
+  linhas: LinhaEstruturaDre[];
+  /** A base da análise vertical: a receita bruta de cada coluna */
+  receitaBruta: ValoresDre;
+  /** Quantos valores entraram (para a tela dizer "nenhum lançamento") */
+  quantidade: number;
+}
+
+const COLUNAS = 13;
+const zeros = (): number[] => Array.from({ length: COLUNAS }, () => 0);
+const reais = (centavos: number[]) => centavos.map((c) => Math.round(c) / 100);
+export const SEM_GRUPO_DRE = "Sem grupo";
+export const SEM_CATEGORIA_DRE = "Sem categoria";
+
+export function montarDre(p: { ano: number; movimentos: readonly MovimentoDre[]; categorias: readonly CategoriaDre[]; centro?: string | null }): Dre {
+  const porId = new Map(p.categorias.map((c) => [c.id, c]));
+  const prefixo = `${p.ano}-`;
+  // secao → grupo → categoria → centavos[13]
+  const arvore = new Map<SecaoDre, Map<string, { grupo: CategoriaDre | null; cats: Map<string, { cat: CategoriaDre | null; v: number[] }> }>>();
+  let quantidade = 0;
+  for (const m of p.movimentos) {
+    if (!m.dia.startsWith(prefixo)) continue;
+    if (p.centro && (m.centroCustoId ?? "") !== p.centro) continue;
+    const mes = Number(m.dia.slice(5, 7)) - 1;
+    if (!(mes >= 0 && mes < 12)) continue;
+    const cat = m.categoriaId ? porId.get(m.categoriaId) ?? null : null;
+    const grupo = cat?.grupoId ? porId.get(cat.grupoId) ?? null : null;
+    const secao = secaoDoGrupo(grupo?.codigo, m.tipo);
+    const centavos = Math.round(Number(m.valor) * 100) * (m.tipo === "ENTRADA" ? 1 : -1);
+    if (!arvore.has(secao)) arvore.set(secao, new Map());
+    const grupos = arvore.get(secao)!;
+    const chaveGrupo = grupo?.id ?? "";
+    if (!grupos.has(chaveGrupo)) grupos.set(chaveGrupo, { grupo, cats: new Map() });
+    const cats = grupos.get(chaveGrupo)!.cats;
+    const chaveCat = cat?.id ?? "";
+    if (!cats.has(chaveCat)) cats.set(chaveCat, { cat, v: zeros() });
+    const v = cats.get(chaveCat)!.v;
+    v[mes] += centavos;
+    v[12] += centavos;
+    quantidade += 1;
+  }
+
+  const somaCentavos = (listas: number[][]) => listas.reduce((t, l) => t.map((x, i) => x + l[i]), zeros());
+  const secaoMontada = (secao: SecaoDre): { montada: SecaoDreMontada; centavos: number[] } => {
+    const grupos = [...(arvore.get(secao)?.values() ?? [])]
+      .sort((a, b) => (!a.grupo ? 1 : !b.grupo ? -1 : compararCodigo(a.grupo.codigo, b.grupo.codigo) || a.grupo.nome.localeCompare(b.grupo.nome, "pt-BR")))
+      .map((g) => {
+        const cats = [...g.cats.values()]
+          .sort((a, b) => (!a.cat ? 1 : !b.cat ? -1 : a.cat.nome.localeCompare(b.cat.nome, "pt-BR")));
+        const centavos = somaCentavos(cats.map((c) => c.v));
+        return {
+          centavos,
+          grupo: {
+            id: `${secao}:${g.grupo?.id ?? "sem-grupo"}`,
+            rotulo: g.grupo ? rotuloGrupo({ codigo: g.grupo.codigo ?? null, nome: g.grupo.nome }) : SEM_GRUPO_DRE,
+            valores: reais(centavos),
+            categorias: cats.map((c) => ({ id: `${secao}:${g.grupo?.id ?? "sem-grupo"}:${c.cat?.id ?? "sem-categoria"}`, rotulo: c.cat?.nome ?? SEM_CATEGORIA_DRE, valores: reais(c.v) })),
+          } satisfies GrupoDre,
+        };
+      });
+    const centavos = somaCentavos(grupos.map((g) => g.centavos));
+    return { centavos, montada: { id: secao, secao, rotulo: ROTULO_SECAO_DRE[secao], valores: reais(centavos), grupos: grupos.map((g) => g.grupo) } };
+  };
+
+  const linhas: LinhaEstruturaDre[] = [];
+  let acumulado = zeros();
+  let receitaBruta = zeros();
+  for (const item of ESTRUTURA_DRE) {
+    if ("secao" in item) {
+      const { montada, centavos } = secaoMontada(item.secao);
+      if (item.secao === "RECEITA_BRUTA") receitaBruta = centavos;
+      // Investimentos e financiamentos: só aparecem quando há valor, e não entram no resultado
+      if (item.secao === "FORA") { if (montada.grupos.length) linhas.push({ tipo: "secao", secao: montada }); continue; }
+      acumulado = acumulado.map((x, i) => x + centavos[i]);
+      linhas.push({ tipo: "secao", secao: montada });
+    } else {
+      linhas.push({ tipo: "resultado", resultado: item.resultado, id: item.resultado, rotulo: ROTULO_RESULTADO_DRE[item.resultado], valores: reais(acumulado) });
+    }
+  }
+  return { ano: p.ano, linhas, receitaBruta: reais(receitaBruta), quantidade };
+}
+
+/** Análise vertical: o valor sobre a receita bruta da coluna (em %); sem receita bruta, não há */
+export function analiseVertical(valor: number, receitaBruta: number): number | null {
+  if (!receitaBruta) return null;
+  return Math.round((valor / receitaBruta) * 1000) / 10;
+}
+
+/** Análise horizontal: a variação sobre o mês anterior (em %); sem valor antes, não há */
+export function analiseHorizontal(valor: number, anterior: number): number | null {
+  if (!anterior) return null;
+  return Math.round(((valor - anterior) / Math.abs(anterior)) * 1000) / 10;
+}
+
+export const MESES_DRE = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"] as const;
+
+/** A base: DRE pela competência, Visão de caixa pelo realizado */
+export type BaseDre = "competencia" | "caixa";
+
+export function hrefDre(base: BaseDre, ano: number, centro?: string | null): string {
+  const q = new URLSearchParams({ ano: String(ano) });
+  if (centro) q.set("centro", centro);
+  return `${base === "competencia" ? "/financeiro/relatorios/dre" : "/financeiro/relatorios/visao-de-caixa"}?${q.toString()}`;
+}

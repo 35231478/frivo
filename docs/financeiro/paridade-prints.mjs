@@ -234,11 +234,31 @@ const TELAS = {
       for (const g of ["fluxo-caixa", "analise-financeira"]) await page.locator(`[data-abrir-grupo="${g}"]`).click();
       await favoritar(page, "fluxo-mensal");
     } }],
+  // Os relatórios da decisão 2 (pedido de 11/12, item 3; só 1366): a página com o grupo de cada um aberto (antes: sem
+  // ele) e o relatório aberto, com Expandir tudo e a análise vertical (antes: a tela não existia)
+  "relatorios-dre": [{ nome: "relatorios-dre", rota: "/financeiro/relatorios", larguras: [1366],
+    antes: async (page) => { const g = page.locator('[data-abrir-grupo="dre"]'); if (await g.count()) await g.click(); } }],
+  "relatorio-dre": [{ nome: "relatorio-dre", rota: "/financeiro/relatorios/dre?ano=2026", larguras: [1366],
+    antes: async (page) => {
+      if (!(await page.locator("[data-tabela-dre]").count())) return;
+      await page.locator('[data-expandir="menu"]').first().click(); await page.waitForTimeout(400);
+      await page.locator('[data-item="expandir-tudo"]').first().click(); await page.waitForTimeout(400);
+      await page.locator("[data-analise-vertical]").check(); await page.waitForTimeout(400);
+    } }],
   "relatorios-favoritos": [{ nome: "relatorios-favoritos", rota: "/financeiro/relatorios", larguras: [1366, 390],
     antes: async (page) => {
       await page.locator('[data-abrir-grupo="fluxo-caixa"]').click();
       await favoritar(page, "fluxo-mensal");
       await page.locator('[data-aba="favoritos"]').click(); await page.waitForTimeout(500);
+    } }],
+  // Análise de inadimplentes (decisão 2): o Relatórios ▾ do receber com ela primeiro, e a análise com o cliente que mais
+  // deve aberto
+  "receber-relatorios-inadimplentes": [{ nome: "receber-relatorios-inadimplentes", rota: "/financeiro/contas-receber", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-relatorios]:visible").first().click(); await page.waitForTimeout(600); } }],
+  "relatorio-inadimplentes": [{ nome: "relatorio-inadimplentes", rota: "/financeiro/relatorios/inadimplentes", larguras: [1366],
+    antes: async (page) => {
+      const abrir = page.locator("[data-abrir-cliente]");
+      if (await abrir.count()) { await abrir.first().click(); await page.waitForTimeout(500); }
     } }],
   menu: [{ nome: "menu", rota: "/financeiro/historico", larguras: [1366],
     antes: async (page) => { await page.locator('a[href="/financeiro/historico"]').first().scrollIntoViewIfNeeded().catch(() => {}); } }],

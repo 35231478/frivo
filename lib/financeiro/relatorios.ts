@@ -1,12 +1,14 @@
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
+import { hrefDre } from "@/lib/financeiro/dre";
+import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 
 /**
  * Relatórios (docs/financeiro/relatorios.md): a página única que reúne os relatórios, no desenho do Conta Azul
  * (grupos que abrem e fecham; cada relatório com o nome, uma linha do que mostra e a estrela de favorito).
  *
- * Só entra o que o Frivo já tem e abre de verdade. O que o Conta Azul tem e o Frivo não (DRE, Visão de caixa,
- * Análise de inadimplentes, relatórios personalizados, agendador…) fica fora e está listado no documento.
+ * Só entra o que o Frivo já tem e abre de verdade. O que o Conta Azul tem e o Frivo não (relatórios personalizados,
+ * agendador…) fica fora e está listado no documento.
  * Os grupos seguem a ordem do Conta Azul; grupo sem relatório visível para a pessoa não aparece.
  */
 
@@ -69,10 +71,17 @@ interface Exige { modulo: string; permissao: [string, Acao] }
 interface Definicao extends Relatorio { exige: Exige }
 
 const FLUXO: Exige = { modulo: "financeiro", permissao: ["financeiro", "fluxoCaixa"] };
+const RECEBER: Exige = { modulo: "financeiro", permissao: ["financeiro", "contasReceber"] };
 
 /** O catálogo, na ordem do Conta Azul. `ano` é o ano de hoje em Brasília (o Fluxo mensal abre nele). */
 export function catalogoRelatorios(ano: number): { id: string; nome: string; relatorios: Definicao[] }[] {
   return [
+    {
+      id: "dre", nome: "DRE", relatorios: [
+        { id: "dre", nome: "DRE", href: hrefDre("competencia", ano), modo: "pagina", exige: FLUXO,
+          descricao: "O resultado do ano mês a mês pela competência: receita, deduções, custos, despesas e o resultado, com análise vertical e horizontal." },
+      ],
+    },
     {
       id: "fluxo-caixa", nome: "Fluxo de caixa", relatorios: [
         { id: "fluxo-diario", nome: "Fluxo de caixa diário", href: "/financeiro/fluxo-caixa", modo: "pagina", exige: FLUXO,
@@ -83,10 +92,12 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
     },
     {
       id: "analise-financeira", nome: "Análise financeira", relatorios: [
+        { id: "inadimplentes", nome: "Análise de inadimplentes", href: URL_INADIMPLENTES, modo: "pagina", exige: RECEBER,
+          descricao: "As contas a receber vencidas em aberto por cliente, com os dias de atraso e as faixas de atraso." },
         { id: "analise-categorias", nome: "Análise por categorias", href: "/financeiro/fluxo-caixa/categorias", modo: "pagina", exige: FLUXO,
           descricao: "Quanto entrou e saiu em cada categoria no período, realizado ou previsto." },
         { id: "relacao-receber", nome: "Relação de contas a receber", href: "/api/contas-receber/relatorios/relacao", modo: "baixar",
-          exige: { modulo: "financeiro", permissao: ["financeiro", "contasReceber"] },
+          exige: RECEBER,
           descricao: "PDF das contas a receber com vencimento no mês, agrupadas por vencimento, com subtotais e total." },
         { id: "relacao-pagar", nome: "Relação de contas a pagar", href: "/api/contas-pagar/relatorios/relacao", modo: "baixar",
           exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },

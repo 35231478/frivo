@@ -162,6 +162,8 @@ export function whereClientes(empresaId: string, sp: SP) {
     ];
   }
   if (sp.segmento) where.segmento = sp.segmento;
+  // Etiqueta do cliente (Geral › Adicionar etiquetas): a grafia é a da empresa (a rota de gravar unifica)
+  if (sp.etiqueta?.trim()) where.etiquetas = { has: sp.etiqueta.trim() };
   return { where };
 }
 
