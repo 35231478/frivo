@@ -281,6 +281,17 @@ const TELAS = {
       const abrir = page.locator("[data-abrir-cliente]");
       if (await abrir.count()) { await abrir.first().click(); await page.waitForTimeout(500); }
     } }],
+  // Nova despesa e Nova receita no desenho do CA (a11 e a12): o alto do formulário e a Condição de pagamento
+  "nova-despesa": [{ nome: "nova-despesa", rota: "/financeiro/contas-pagar/nova", larguras: [1366],
+    antes: async (page) => { await page.waitForTimeout(1500); } }],
+  "nova-despesa-condicao": [{ nome: "nova-despesa-condicao", rota: "/financeiro/contas-pagar/nova", larguras: [1366],
+    antes: async (page) => {
+      await page.waitForTimeout(1500);
+      await page.locator('[data-bloco="condicao"]').evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(400);
+    } }],
+  "nova-receita": [{ nome: "nova-receita", rota: "/financeiro/contas-receber/nova", larguras: [1366],
+    antes: async (page) => { await page.waitForTimeout(1500); } }],
   menu: [{ nome: "menu", rota: "/financeiro/historico", larguras: [1366],
     antes: async (page) => { await page.locator('a[href="/financeiro/historico"]').first().scrollIntoViewIfNeeded().catch(() => {}); } }],
 };

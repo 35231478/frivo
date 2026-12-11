@@ -416,19 +416,17 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
         <section className={CARD} aria-labelledby="titulo-info-lancamento" data-bloco="informacoes">
           <h2 id="titulo-info-lancamento" className={TITULO}>Informações do lançamento</h2>
-          <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-4">
+          {/* Como no CA (a11): contraparte, competência, descrição e valor numa linha só. No celular: a contraparte em
+              cima, competência e valor lado a lado e a descrição embaixo (grid denso) */}
+          <div className="grid grid-cols-2 grid-flow-row-dense lg:grid-flow-row lg:grid-cols-[minmax(0,1.2fr)_210px_minmax(0,1.8fr)_170px] gap-4" data-linha-contraparte>
             <FormField label={cfg.contraparte} name={cfg.campoContraparte} valor={f.contraparteId} required={cfg.contraparteObrigatoria}
-              hint={edicao?.contraparteTravada ?? undefined}>
+              hint={edicao?.contraparteTravada ?? undefined} className="col-span-2 lg:col-span-1">
               {tipo === "receita"
                 ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} />
                 : <SeletorCadastro entidade="fornecedores" valor={f.contraparteId} vazio="Opcional" editavel={!edicao?.contraparteTravada}
                     disabled={!!edicao?.contraparteTravada} adicionais={opcoesColaboradores(colaboradores, f.contraparteId)}
                     onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte} />}
             </FormField>
-            {mostrar(encaixes.aoLadoDaContraparte, estado) && <div data-encaixe="contraparte">{mostrar(encaixes.aoLadoDaContraparte, estado)}</div>}
-          </div>
-          {/* No celular: competência e valor lado a lado, a descrição na linha de baixo (grid denso) */}
-          <div className="grid grid-cols-2 grid-flow-row-dense lg:grid-flow-row lg:grid-cols-[200px_1fr_200px] gap-4">
             <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required={!legado.competencia} dica={cfg.ajudaCompetencia}>
               <InputData value={f.competencia} onChange={(v) => upd("competencia", v)} aria-label="Data de competência" />
             </FormField>
@@ -439,7 +437,22 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
               <InputDinheiro valor={f.valor} onChange={(v) => upd("valor", v)} />
             </FormField>
           </div>
-          <div className="grid grid-cols-2 lg:grid-cols-[1fr_1fr_200px] gap-4">
+          {mostrar(encaixes.aoLadoDaContraparte, estado) && (
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)] gap-4">
+              <div data-encaixe="contraparte">{mostrar(encaixes.aoLadoDaContraparte, estado)}</div>
+            </div>
+          )}
+          {/* Como no CA: a chave "Habilitar rateio" abre a linha, antes de Categoria, Centro de custo e Código */}
+          <div className={cn("grid grid-cols-2 gap-4", aceitaRateio ? "lg:grid-cols-[auto_1fr_1fr_200px]" : "lg:grid-cols-[1fr_1fr_200px]")}>
+            {aceitaRateio && (
+              <label className="col-span-2 lg:col-span-1 flex flex-col gap-1.5 cursor-pointer select-none" data-habilitar-rateio>
+                <span className="text-sm font-medium text-ink">Habilitar rateio</span>
+                <span className="relative inline-flex h-[38px] items-center">
+                  <input type="checkbox" role="switch" checked={f.rateio} onChange={(e) => ligarRateio(e.target.checked)} className="peer sr-only" />
+                  <span aria-hidden className="relative inline-flex h-[26px] w-[46px] shrink-0 rounded-full bg-surface-border transition-colors peer-checked:bg-acento peer-focus-visible:ring-2 peer-focus-visible:ring-acento peer-focus-visible:ring-offset-2 after:absolute after:top-[3px] after:left-[3px] after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" />
+                </span>
+              </label>
+            )}
             {!comRateio && <>
               <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required={!legado.categoria} className="col-span-2 lg:col-span-1">
                 <SeletorCategoria tipo={cfg.tipoCategoria} valor={f.categoriaId} placeholder="Selecione…" onChange={(v) => upd("categoriaId", v)} nome="categoriaId" />
@@ -448,16 +461,11 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                 <SeletorCadastro entidade="centros-custo" valor={f.centroCustoId} vazio="Opcional" editavel onChange={(v) => upd("centroCustoId", v)} nome="centroCustoId" />
               </FormField>
             </>}
-            <FormField label="Código de referência" name="codigoReferencia" dica={cfg.ajudaCodigo} className={cn(comRateio && "col-span-2 lg:col-span-1 lg:col-start-3")}>
+            <FormField label="Código de referência" name="codigoReferencia" dica={cfg.ajudaCodigo}
+              className={cn(comRateio && (aceitaRateio ? "col-span-2 lg:col-span-1 lg:col-start-4" : "col-span-2 lg:col-span-1 lg:col-start-3"))}>
               <Input value={f.codigoReferencia} onChange={(e) => upd("codigoReferencia", e.target.value)} maxLength={MAX_CODIGO_REFERENCIA} placeholder="Opcional" />
             </FormField>
           </div>
-          {aceitaRateio && (
-            <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer" data-habilitar-rateio>
-              <input type="checkbox" checked={f.rateio} onChange={(e) => ligarRateio(e.target.checked)} />
-              Habilitar rateio
-            </label>
-          )}
           {comRateio && (
             <BlocoRateio tipoCategoria={cfg.tipoCategoria} total={f.valor ?? 0} linhas={linhasRateio}
               onChange={(ls) => upd("rateioBase", { linhas: ls, total: f.valor ?? 0 })} onDesligar={desligarCom} />
@@ -465,10 +473,9 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
           {mostrar(encaixes.fimDasInformacoes, estado) && <div data-encaixe="informacoes">{mostrar(encaixes.fimDasInformacoes, estado)}</div>}
         </section>
 
-        {/* Repetir lançamento?: logo acima de Condição de pagamento (a posição do Conta Azul) */}
-        {cfg.temRepeticao && !edicao && <ChaveRepetir ligada={f.repetir} onChange={ligarRepeticao} />}
-
         <section className={CARD} aria-labelledby="titulo-condicao" data-bloco="condicao">
+          {/* Repetir lançamento?: no alto do cartão, logo acima do título Condição de pagamento (a posição do CA, a11) */}
+          {cfg.temRepeticao && !edicao && <ChaveRepetir ligada={f.repetir} onChange={ligarRepeticao} />}
           <h2 id="titulo-condicao" className={TITULO}>Condição de pagamento</h2>
           <div className={cn("grid grid-cols-2 gap-4", parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[220px_170px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[220px_190px_1fr_1.3fr]" : edicao ? "lg:grid-cols-[190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
             {edicao ? null : repetir ? (
