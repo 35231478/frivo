@@ -48,6 +48,14 @@ const TELAS = {
   centros: [{ nome: "centros", rota: "/financeiro/centros-custo", larguras: [1366, 390] }],
   "centros-antes": [{ nome: "centros", rota: "/configuracoes?secao=centros-custo", larguras: [1366, 390] }],
   extrato: [{ nome: "extrato", rota: "/financeiro/extrato", larguras: [1366, 390] }],
+  // Ações da linha (a primeira despesa conciliada da lista) e o Editar dela: o aviso e só a descrição e os anexos
+  "extrato-acoes": [{ nome: "extrato-acoes", rota: "/financeiro/extrato", larguras: [1366, 390],
+    antes: async (page) => { await acoesDaConciliada(page); } }],
+  "extrato-conciliado": [{ nome: "extrato-conciliado", rota: "/financeiro/extrato", larguras: [1366, 390],
+    antes: async (page) => {
+      await acoesDaConciliada(page);
+      await page.locator('[data-item="editar-lancamento"]:visible').first().click(); await page.waitForTimeout(4000);
+    } }],
   competencia: [{ nome: "competencia", rota: "/financeiro/competencia", larguras: [1366, 390] }],
   "conta-saldo": [{ nome: "conta-saldo", rota: "/financeiro/contas-financeiras", larguras: [1366, 390],
     antes: async (page) => {
@@ -59,6 +67,14 @@ const TELAS = {
   menu: [{ nome: "menu", rota: "/financeiro/historico", larguras: [1366],
     antes: async (page) => { await page.locator('a[href="/financeiro/historico"]').first().scrollIntoViewIfNeeded().catch(() => {}); } }],
 };
+
+/** Abre o menu Ações da primeira despesa conciliada visível (a linha "p-" com o ícone de conciliada) */
+async function acoesDaConciliada(page) {
+  const sel = '[data-linha-extrato^="p-"]:has([data-conciliada]):visible, [data-cartao-linha^="p-"]:has([data-conciliada]):visible';
+  const linha = page.locator(sel).first();
+  await linha.scrollIntoViewIfNeeded();
+  await linha.locator('button[aria-label="Ações do lançamento"]').click(); await page.waitForTimeout(500);
+}
 
 const browser = await chromium.launch();
 try {

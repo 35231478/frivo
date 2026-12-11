@@ -1,3 +1,5 @@
+import { contaConciliada } from "@/lib/financeiro/lancamento-conciliado-server";
+import { motivoEdicaoConciliada, soCamposLivres } from "@/lib/financeiro/lancamento-conciliado";
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -54,13 +56,18 @@ export async function PUT(req: NextRequest, { params }: Params) {
     include: { despesaCampo: { select: { id: true } }, _count: { select: { despesasReembolso: true, fechamentoLinhas: true } } },
   });
   if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
-  // Paga ou cancelada está encerrada (a tela já não oferece "Editar")
-  const travada = motivoNaoEditarContaPagar(existente);
-  if (travada) return NextResponse.json({ erro: travada }, { status: 409 });
-
   const parsed = schemaEdicao.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
   const d = parsed.data;
+
+  // Conciliada com o extrato do banco: só a descrição (e os anexos, pela rota deles), como no Conta Azul
+  // (lib/financeiro/lancamento-conciliado). A paga e conciliada ainda troca a descrição.
+  const conciliada = await contaConciliada(empresaId, "pagar", id);
+  const travadaConciliada = motivoEdicaoConciliada(conciliada, d);
+  if (travadaConciliada) return NextResponse.json({ erro: travadaConciliada }, { status: 409 });
+  // Paga ou cancelada está encerrada (a tela já não oferece "Editar")
+  const travada = motivoNaoEditarContaPagar(existente);
+  if (travada && !(conciliada && existente.status !== "CANCELADO" && soCamposLivres(d))) return NextResponse.json({ erro: travada }, { status: 409 });
 
   // A contraparte do Editar comum (P9): com `tecnicoId` no corpo, o favorecido é o que veio — o fornecedor, o
   // colaborador ou nenhum. Sem ele, vale a regra de antes (só o fornecedor escolhido muda). A conta da nota, do

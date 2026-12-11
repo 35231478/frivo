@@ -82,7 +82,8 @@ describe("Contas financeiras — gaveta e tela (docs/fluxo-extrato, Parte 6)", (
     expect(ler("app/(dashboard)/financeiro/contas-receber/nova/page.tsx")).toMatch(/<FormLancamento tipo="receita" contaPadraoId=\{await contaPadraoDaEmpresa\(u\.empresaId\)\}/);
     // Nova receita: a conta de recebimento nasce com a padrão (e volta a ela no "Salvar e nova em branco")
     expect(ler("components/financeiro/lancamento/form-lancamento.tsx")).toMatch(/contaBancariaId: contaPadraoId \?\? ""/);
-    // (o Editar, P9 do pagar, abre com a conta; a Nova, com a padrão)
-    expect(ler("components/financeiro/lancamento/form-lancamento.tsx")).toMatch(/useState<Form>\(\(\) => \(edicao \? daConta\(edicao\.conta\) : vazio\(contaPadraoId, categoriaInicial\)\)\)/);
+    // (o Editar, P9 do pagar, abre com a conta; o Clonar do extrato, com a da original ou a padrão; a Nova, com a padrão)
+    expect(ler("components/financeiro/lancamento/form-lancamento.tsx")).toMatch(
+      /useState<Form>\(\(\) => \(edicao \? daConta\(edicao\.conta\)\s*: copia \? \{[^}]*contaBancariaId: copia\.contaBancariaId \?\? contaPadraoId \?\? "" \}\s*: vazio\(contaPadraoId, categoriaInicial\)\)\)/);
   });
 });

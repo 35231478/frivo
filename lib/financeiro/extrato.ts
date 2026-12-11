@@ -80,6 +80,8 @@ export interface LinhaExtrato extends Omit<Movimento, "origem"> {
   movimentaSaldo?: boolean;
   /** Conciliada com uma linha do extrato do banco (Parte 7; o servidor marca) */
   conciliada?: boolean;
+  /** O pagamento tem comprovante anexado (o servidor marca; "Ver comprovante" nas Ações da linha) */
+  comprovante?: boolean;
 }
 
 /** A situação de uma linha em aberto pelo dia: Vencido (antes de hoje) ou Em aberto */

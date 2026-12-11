@@ -1,3 +1,5 @@
+import { contaConciliada } from "@/lib/financeiro/lancamento-conciliado-server";
+import { motivoEdicaoConciliada } from "@/lib/financeiro/lancamento-conciliado";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
@@ -72,6 +74,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return erroDeValidacao(parsed.error);
   }
   const d = parsed.data;
+  // Conciliada com o extrato do banco: só a descrição (e os anexos, pela rota deles), como no Conta Azul
+  const travadaConciliada = motivoEdicaoConciliada(await contaConciliada(empresaId, "receber", id), d);
+  if (travadaConciliada) return NextResponse.json({ erro: travadaConciliada }, { status: 409 });
   const regra = { ...existente, notas: existente.notasFiscais, renegociacao: await ehRenegociacao(prisma, existente) };
   const mudaStatus = d.status !== undefined && d.status !== existente.status;
 
