@@ -1089,6 +1089,14 @@ export const linhaOsContextoSchema = itemOsSchema.pick({ descricao: true, quanti
 /** A linha do orçamento como USO (a observação já existe na linha do orçamento). */
 export const linhaOrcamentoContextoSchema = linhaOsContextoSchema.extend({ observacao: z.string().trim().max(2000).nullable().optional() }).strict();
 
+/** Parte 18c: a despesa do orçamento (deslocamento, estadia...). Valor em R$, quantidade maior que zero. */
+export const despesaOrcamentoSchema = z.object({
+  descricao: z.string().trim().min(1, "Informe a descrição da despesa.").max(500, "Descrição longa demais (até 500 letras)."),
+  quantidade: z.number({ invalid_type_error: "Informe a quantidade." }).positive("A quantidade precisa ser maior que zero.").max(99_999_999),
+  valorUnitario: z.number({ invalid_type_error: "Informe o valor." }).min(0, "O valor não pode ser negativo.").max(9_999_999_999),
+  observacao: z.string().trim().max(2000).nullable().optional(),
+}).strict();
+
 /** O corpo parcial pronto para gravar: tira o que não veio e grava vazio como nulo. */
 export function dadosParciais<T extends Record<string, unknown>>(dados: T): Partial<T> {
   return Object.fromEntries(Object.entries(dados).filter(([, v]) => v !== undefined).map(([k, v]) => [k, v === "" ? null : v])) as Partial<T>;

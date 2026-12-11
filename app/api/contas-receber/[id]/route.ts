@@ -6,6 +6,7 @@ import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
+import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { contaReceberUpdateSchema } from "@/lib/validations";
 import { chaveDiaCivil } from "@/lib/fuso";
@@ -234,6 +235,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         banco,
         observacao: d.observacao === undefined ? undefined : d.observacao || null,
         dataVencimento: novoVencimento,
+        ...vencimentoOriginalAoTrocar(existente, novoVencimento),
         dataRecebimento: recebendo ? undefined : dataRecebimento,
         dataCompetencia: d.dataCompetencia === undefined ? undefined : d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
         codigoReferencia: d.codigoReferencia === undefined ? undefined : d.codigoReferencia || null,

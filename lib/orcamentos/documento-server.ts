@@ -37,6 +37,8 @@ export const INCLUDE_DOCUMENTO_ORCAMENTO = {
     include: { servico: { select: { nome: true } }, materiais: { orderBy: { ordem: "asc" }, select: SELECT_MATERIAL_DOCUMENTO } },
   },
   produtos: { orderBy: { ordem: "asc" }, include: { produto: { select: { nome: true } } } },
+  // Parte 18c: as despesas (3ª tabela da aba Itens; no documento, depois dos produtos)
+  despesas: { orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] },
   // OS vinculadas: o número sai no cabeçalho do documento (lib/orcamentos/proposta → numerosOsDoDocumento)
   // e vira link para a "versão do cliente" da OS (relatório GERAL, /relatorio/os/<token>) quando ela existe
   ordensServico: { select: { ordemServico: { select: { numero: true, criadoEm: true, empresaId: true, relatorios: SELECT_RELATORIO_CLIENTE_OS } } } },

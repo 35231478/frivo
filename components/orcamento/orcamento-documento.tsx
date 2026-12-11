@@ -110,6 +110,8 @@ export interface OrcamentoDocumentoProps {
     totalGeral: unknown;
     servicos: ItemDoc[];
     produtos: ItemDoc[];
+    /** Parte 18c: as despesas (deslocamento, estadia...). Sem desconto e sem ISS */
+    despesas?: ItemDoc[] | null;
     /** Para filtrar as OS vinculadas pela mesma empresa */
     empresaId?: string | null;
     /**
@@ -204,7 +206,9 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
     descontoServicos: orcamento.descontoServicos, tipoDescontoServicos: (orcamento.tipoDescontoServicos ?? "VALOR") as TipoDesconto,
     descontoProdutos: orcamento.descontoProdutos, tipoDescontoProdutos: (orcamento.tipoDescontoProdutos ?? "VALOR") as TipoDesconto,
     issAliquota: orcamento.issAliquota,
+    despesas: orcamento.despesas ?? [],
   };
+  const despesas = orcamento.despesas ?? [];
   const t = calcularOrcamento(entrada);
   const banco = linhasDadosBancarios(empresa, formatarCpfCnpj);
   const vc = versao === "cliente" ? versaoCliente(entrada) : null;
@@ -214,6 +218,10 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
   const grupoProdutos: GrupoDoc = vc
     ? { itens: vc.produtos, subtotal: vc.subtotalProdutos, desconto: vc.descontoProdutos, total: vc.totalProdutos }
     : { itens: orcamento.produtos.map((p) => ({ quantidade: n(p.quantidade), valorUnitario: n(p.valorUnitario), valorTotal: n(p.valorTotal) })), subtotal: t.subtotalProdutos, desconto: t.descontoProdutos, total: t.totalProdutos };
+  const grupoDespesas: GrupoDoc = vc
+    ? { itens: vc.despesas, subtotal: vc.totalDespesas, desconto: 0, total: vc.totalDespesas }
+    : { itens: despesas.map((d) => ({ quantidade: n(d.quantidade), valorUnitario: n(d.valorUnitario), valorTotal: n(d.valorTotal) })), subtotal: t.totalDespesas, desconto: 0, total: t.totalDespesas };
+  const qtdGrupos = [orcamento.servicos, orcamento.produtos, despesas].filter((l) => l.length > 0).length;
 
   const para = destinatarioOrcamento(cliente, orcamento.unidade, orcamento.contatoCliente, FORMATOS);
   const condicoes = linhasCondicoes({
@@ -314,12 +322,19 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
       </section>
 
       {orcamento.servicos.length > 0 && (
-        <TabelaGrupo titulo="Serviços" rotulo="serviços" tipoCatalogo="servico" itens={orcamento.servicos} grupo={grupoServicos} edicao={edicao} opcoes={opcoes} regraMateriais={orcamento.cobrancaMateriais} unico={orcamento.produtos.length === 0} />
+        <TabelaGrupo titulo="Serviços" rotulo="serviços" tipoCatalogo="servico" itens={orcamento.servicos} grupo={grupoServicos} edicao={edicao} opcoes={opcoes} regraMateriais={orcamento.cobrancaMateriais} unico={qtdGrupos === 1} />
       )}
 
       {orcamento.produtos.length > 0 && (
         <div className="border-t border-surface-border">
-          <TabelaGrupo titulo="Produtos" rotulo="produtos" tipoCatalogo="produto" itens={orcamento.produtos} grupo={grupoProdutos} edicao={edicao} unico={orcamento.servicos.length === 0} />
+          <TabelaGrupo titulo="Produtos" rotulo="produtos" tipoCatalogo="produto" itens={orcamento.produtos} grupo={grupoProdutos} edicao={edicao} unico={qtdGrupos === 1} />
+        </div>
+      )}
+
+      {/* Parte 18c: as despesas (deslocamento, estadia...), como foram lançadas; o lápis delas fica na aba Itens */}
+      {despesas.length > 0 && (
+        <div className="border-t border-surface-border">
+          <TabelaGrupo titulo="Despesas" rotulo="despesas" tipoCatalogo="despesa" itens={despesas} grupo={grupoDespesas} unico={qtdGrupos === 1} />
         </div>
       )}
 
@@ -537,7 +552,7 @@ function MateriaisDoServico({ materiais }: { materiais: MaterialDocumento[] }) {
   );
 }
 
-interface GrupoDoc {
+export interface GrupoDoc {
   itens: { quantidade: number; valorUnitario: number; valorTotal: number }[];
   subtotal: number;
   desconto: number;
@@ -552,8 +567,12 @@ interface GrupoDoc {
  * é cortada ao meio; os subtotais ficam FORA da tabela (num tfoot o navegador repetiria o
  * "Subtotal" em toda página) e não se separam da última linha.
  */
-function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao, opcoes, regraMateriais, unico = false }: {
-  titulo: string; rotulo: string; tipoCatalogo: "servico" | "produto"; itens: ItemDoc[]; grupo: GrupoDoc; edicao?: { orcamentoId: string; faturado: boolean; status: string; naTabela?: string[] };
+export function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao, opcoes, regraMateriais, unico = false, cabecalho, acaoLinha }: {
+  titulo: string; rotulo: string; tipoCatalogo: "servico" | "produto" | "despesa"; itens: ItemDoc[]; grupo: GrupoDoc; edicao?: { orcamentoId: string; faturado: boolean; status: string; naTabela?: string[] };
+  /** Aba Itens (parte 18c): o título com a contagem e o botão do grupo, no lugar do rótulo do documento */
+  cabecalho?: React.ReactNode;
+  /** Aba Itens: o lápis próprio da linha (a despesa), no lugar do lápis das linhas de serviço e produto */
+  acaoLinha?: (it: ItemDoc) => React.ReactNode;
   /** DOC-51: o único grupo do orçamento, sem desconto nem ISS, não repete o subtotal (é o próprio total geral) */
   unico?: boolean;
   /** Só nos serviços: os materiais de cada um, conforme as opções do documento */
@@ -569,7 +588,7 @@ function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao, opcoe
   const td = cn(PLANILHA.td, "print:py-1");
   return (
     <section className="py-4" data-grupo-documento={rotulo}>
-      <Rotulo>{titulo}</Rotulo>
+      {cabecalho ?? <Rotulo>{titulo}</Rotulo>}
       <div className="print:overflow-visible">
         {/* Estilo planilha: linhas baixas, fios finos, zebrado leve; números à direita, alinhados pela vírgula */}
         <table className={cn(PLANILHA.tabela, "print:text-[11px]")} data-tabela-planilha>
@@ -581,7 +600,7 @@ function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao, opcoe
               <th scope="col" className={cn(th, "hidden sm:table-cell text-right w-16")}>Qtd</th>
               <th scope="col" className={cn(th, "hidden sm:table-cell text-right w-28")}>Unitário (R$)</th>
               <th scope="col" className={cn(th, "text-right w-28 sm:w-32")}>Total (R$)</th>
-              {edicao && <th scope="col" className={cn(th, "w-12 print:hidden")}><span className="sr-only">Editar</span></th>}
+              {(edicao || acaoLinha) && <th scope="col" className={cn(th, "w-12 print:hidden")}><span className="sr-only">Editar</span></th>}
             </tr>
           </thead>
           <tbody>
@@ -597,7 +616,9 @@ function TabelaGrupo({ titulo, rotulo, tipoCatalogo, itens, grupo, edicao, opcoe
                 <td className={cn(td, "hidden sm:table-cell text-right text-ink-muted tabular-nums whitespace-nowrap")} data-qtd>{qtds[i]}</td>
                 <td className={cn(td, "hidden sm:table-cell text-right text-ink-muted tabular-nums whitespace-nowrap")} data-unitario>{valorSemMoeda(grupo.itens[i]?.valorUnitario ?? 0)}</td>
                 <td className={cn(td, "text-right font-medium text-ink tabular-nums whitespace-nowrap")} data-total-item>{valorSemMoeda(grupo.itens[i]?.valorTotal ?? 0)}</td>
-                {edicao && (
+                {acaoLinha ? (
+                  <td className={cn(td, "print:hidden text-right !py-0")} data-editar-linha>{acaoLinha(it)}</td>
+                ) : edicao && (
                   <td className={cn(td, "print:hidden text-right !py-0")} data-editar-linha>
                     {it.id && <EditarLinhaOrcamento orcamentoId={edicao.orcamentoId} status={edicao.status} faturado={edicao.faturado} linha={{
                       id: it.id, descricao: it.descricao, quantidade: n(it.quantidade), observacao: it.observacao ?? null, materialId: it.materialId ?? null,

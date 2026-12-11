@@ -176,6 +176,11 @@ describe.skipIf(!URL_PG)("Ações em lote do receber, PR 7 (PostgreSQL real)", (
       expect(r.json.feitas.map((f: any) => f.detalhe)).toEqual(["Vencimento: 20/11/2026 → 15/11/2026"]);
       expect(r.json.ignoradas.map((i: any) => i.motivo)).toEqual(["Conta recebida.", "Boleto emitido: mude o vencimento na janela do boleto."]);
       expect(chave((await conta(a.id)).dataVencimento)).toBe("2026-11-15");
+      // Vencimento original (decisão 1, 12/12): o de antes da primeira troca, e só dela
+      expect(chave((await conta(a.id)).vencimentoOriginal)).toBe("2026-11-20");
+      await lote({ acao: "vencimento", ids: [a.id], vencimento: { modo: "dias", dias: 3, campo: "vencimento" } });
+      expect([chave((await conta(a.id)).dataVencimento), chave((await conta(a.id)).vencimentoOriginal)]).toEqual(["2026-11-18", "2026-11-20"]);
+      expect((await conta(paga.id)).vencimentoOriginal).toBeNull();
     });
 
     it("previsão: muda só a previsão (vencimento, status e boleto ficam), nos dois modos; recebida e cancelada ficam; ±dias sem previsão fica de fora", async () => {

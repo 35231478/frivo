@@ -99,11 +99,14 @@ export function faturaDoOrcamento(o: EntradaCalculo & {
   id: string;
   servicos: (ItemOrc & { servicoId?: string | null })[];
   produtos: (ItemOrc & { produtoId?: string | null })[];
+  /** Parte 18c: as despesas viram linhas "Despesa — ..." (como o "Serviço adicional — ..." da OS), sem desconto */
+  despesas?: ItemOrc[] | null;
 }): Fatura {
   const ordenar = <T extends ItemOrc>(l: T[]) => l.map((it, i) => ({ it, i })).sort((a, b) => (a.it.ordem ?? 0) - (b.it.ordem ?? 0) || a.i - b.i).map((x) => x.it);
   const servicos = ordenar(o.servicos);
   const produtos = ordenar(o.produtos);
-  const v = versaoCliente({ ...o, servicos, produtos });
+  const despesas = ordenar(o.despesas ?? []);
+  const v = versaoCliente({ ...o, servicos, produtos, despesas });
   const linhas: LinhaFatura[] = [
     ...servicos.map((s, i) => ({
       tipo: "SERVICO" as const, descricao: s.descricao.trim().slice(0, 500), quantidade: Number(s.quantidade),
@@ -113,10 +116,14 @@ export function faturaDoOrcamento(o: EntradaCalculo & {
       tipo: "PRODUTO" as const, descricao: p.descricao.trim().slice(0, 500), quantidade: Number(p.quantidade),
       valorUnitario: v.produtos[i].valorUnitario, valorTotal: v.produtos[i].valorTotal, produtoId: p.produtoId ?? null, orcamentoId: o.id,
     })),
+    ...despesas.map((d, i) => ({
+      tipo: "SERVICO" as const, descricao: `Despesa — ${d.descricao.trim()}`.slice(0, 500), quantidade: Number(d.quantidade),
+      valorUnitario: v.despesas[i].valorUnitario, valorTotal: v.despesas[i].valorTotal, orcamentoId: o.id,
+    })),
   ];
   return {
     linhas,
-    valorTotal: round2(v.subtotalServicos + v.subtotalProdutos),
+    valorTotal: round2(v.subtotalServicos + v.subtotalProdutos + v.totalDespesas),
     descontoValor: round2(v.descontoServicos + v.descontoProdutos),
     valorLiquido: v.totalGeral,
   };
