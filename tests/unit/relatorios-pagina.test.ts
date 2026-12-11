@@ -16,9 +16,18 @@ const ids = (gs: { relatorios: { id: string }[] }[]) => gs.flatMap((g) => g.rela
 describe("O catálogo", () => {
   const cat = catalogoRelatorios(2026);
 
-  it("os grupos na ordem do Conta Azul, só os que o Frivo tem (sem DRE nem Visão de caixa)", () => {
-    expect(cat.map((g) => g.nome)).toEqual(["Fluxo de caixa", "Análise financeira", "Vendas", "Estoque"]);
+  it("os grupos na ordem do Conta Azul, só os que o Frivo tem (sem DRE nem Visão de caixa), e o Serviços do operacional no fim", () => {
+    expect(cat.map((g) => g.nome)).toEqual(["Fluxo de caixa", "Análise financeira", "Vendas", "Estoque", "Serviços"]);
     expect(JSON.stringify(cat)).not.toMatch(/DRE|Visão de caixa|inadimplentes/i);
+  });
+
+  it("Cumprimento de prazos abre a tela das OS vindo da página (a seta volta para ela), com Relatórios › Visualizar e a porta das OS", () => {
+    const r = cat.find((g) => g.id === "servicos")!.relatorios.find((x) => x.id === "cumprimento-prazos")!;
+    expect(r).toMatchObject({ nome: "Cumprimento de prazos", href: "/ordens/cumprimento?voltar=relatorios", modo: "pagina" });
+    expect(r.exige).toEqual({ modulo: "relatorios", permissao: ["relatorios", "visualizar"], entrar: "ordens" });
+    const pagina = ler("app/(dashboard)/ordens/cumprimento/page.tsx");
+    expect(pagina).toMatch(/backHref=\{sp\.voltar === "relatorios" \? URL_RELATORIOS : "\/ordens"\}/);
+    expect(ler("app/(dashboard)/financeiro/relatorios/page.tsx")).toMatch(/mapaDeModulos\(u\.empresaId, \[[^\]]*"relatorios"/);
   });
 
   it("cada relatório tem nome, uma linha de descrição e um destino que existe no Frivo", () => {
@@ -44,7 +53,7 @@ describe("O catálogo", () => {
 
 describe("Quem vê o quê", () => {
   it("o administrador vê todos", () => {
-    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(8);
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(9);
   });
 
   it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
@@ -54,12 +63,18 @@ describe("Quem vê o quê", () => {
     expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["fluxo-diario", "fluxo-mensal", "analise-categorias", "relacao-lancamentos"]);
     expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
     expect(so({ estoque: { visualizar: true } })).toEqual(["posicao-estoque"]);
+    // O Cumprimento de prazos fica em /ordens: precisa também entrar nas OS (a porta do middleware)
+    expect(so({ relatorios: { visualizar: true }, ordens: { visualizar: true } })).toEqual(["cumprimento-prazos"]);
+    expect(so({ relatorios: { visualizar: true } })).toEqual([]);
+    expect(so({ ordens: { visualizar: true } })).toEqual([]);
     expect(relatoriosVisiveis(2026, { permissoes: { financeiro: { contasReceber: true } }, role: "USUARIO" }, ligado).map((g) => g.id)).toEqual(["analise-financeira"]);
   });
 
   it("módulo desligado na empresa tira o relatório dele", () => {
     const semEstoque = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "estoque");
     expect(semEstoque.map((g) => g.id)).not.toContain("estoque");
+    const semRelatorios = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "relatorios");
+    expect(ids(semRelatorios)).not.toContain("cumprimento-prazos");
   });
 
   it("os favoritos na ordem marcada, sem o que a pessoa não vê mais", () => {

@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Relatórios" };
 export default async function RelatoriosPage() {
   const session = await exigirModuloNaPagina("financeiro");
   const u = session!.user!;
-  const modulos = await mapaDeModulos(u.empresaId, ["financeiro", "estoque"]);
+  const modulos = await mapaDeModulos(u.empresaId, ["financeiro", "estoque", "relatorios"]);
   const grupos = relatoriosVisiveis(anoBR(), u, (m) => modulos[m] !== false);
   if (grupos.length === 0) redirect("/sem-permissao");
   return <RelatoriosView grupos={grupos} />;

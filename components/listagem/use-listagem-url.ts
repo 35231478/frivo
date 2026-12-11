@@ -74,9 +74,11 @@ export function useListagemUrl({ chave, qAtual, paramBusca = "q", lembrarFiltros
 
   function limpar() {
     setBusca("");
-    // Limpa os filtros, mas mantém o tamanho de página escolhido
-    const por = sp.get("por");
-    startTransition(() => router.replace(por ? `${pathname}?por=${por}` : pathname, { scroll: false }));
+    // Limpa os filtros, mas mantém o tamanho de página escolhido e a volta da tela (`voltar`: de onde veio, não é filtro)
+    const fica = new URLSearchParams();
+    for (const k of ["por", "voltar"]) { const v = sp.get(k); if (v) fica.set(k, v); }
+    const qs = fica.toString();
+    startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
   }
 
   return { visao, trocarVisao, busca, setBusca, navegar, limpar, pendente };

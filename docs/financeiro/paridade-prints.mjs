@@ -240,6 +240,12 @@ const TELAS = {
       await favoritar(page, "fluxo-mensal");
       await page.locator('[data-aba="favoritos"]').click(); await page.waitForTimeout(500);
     } }],
+  // Cumprimento de prazos (decisão 2): o grupo Serviços aberto na página Relatórios (antes: a página sem ele)
+  "relatorios-cumprimento": [{ nome: "relatorios-cumprimento", rota: "/financeiro/relatorios", larguras: [1366],
+    antes: async (page) => {
+      const g = page.locator('[data-abrir-grupo="servicos"]');
+      if (await g.count()) { await g.click(); await page.waitForTimeout(500); }
+    } }],
   menu: [{ nome: "menu", rota: "/financeiro/historico", larguras: [1366],
     antes: async (page) => { await page.locator('a[href="/financeiro/historico"]').first().scrollIntoViewIfNeeded().catch(() => {}); } }],
 };

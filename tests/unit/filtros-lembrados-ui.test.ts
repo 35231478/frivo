@@ -66,6 +66,27 @@ describe("filtros lembrados (hook único das listas)", () => {
     expect(guardado().q).toBe("mes=2026-10&status=AGENDADA&tecnico=t1&q=bom&sort=numero&dir=asc&por=50");
   });
 
+  it("aberta pela página Relatórios (só `voltar=relatorios`): o lembrado volta e o `voltar` fica na URL, sem ser guardado", async () => {
+    window.localStorage.setItem(CHAVE, JSON.stringify({ q: "periodo=todos&clienteId=c1", dia: "2026-11-27" }));
+    await abrir("voltar=relatorios");
+    expect(nav.replace.mock.calls).toEqual([["/ordens?periodo=todos&clienteId=c1&voltar=relatorios", { scroll: false }]]);
+    await mudarUrl("periodo=mes&voltar=relatorios");
+    expect(guardado().q).toBe("periodo=mes");
+  });
+
+  it("o Limpar filtros das listas tira os filtros e mantém o tamanho da página e o `voltar`", async () => {
+    nav.qs = "periodo=todos&clienteId=c1&por=50&voltar=relatorios";
+    const { useListagemUrl } = await import("@/components/listagem/use-listagem-url");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    let limpar = () => {};
+    const Tela = () => { limpar = useListagemUrl({ chave: "ordens", qAtual: "", lembrarFiltros: false }).limpar; return createElement("span"); };
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    await act(async () => { root!.render(createElement(PermissoesProvider, { role: "ADMIN", permissoes: permissoesTotais(), usuarioId: "u1", empresaId: "e1" } as any, createElement(Tela))); });
+    nav.replace.mockClear();
+    await act(async () => { limpar(); });
+    expect(nav.replace.mock.calls).toEqual([["/ordens?por=50&voltar=relatorios", { scroll: false }]]);
+  });
+
   it("no dia seguinte (novo login de um dia para o outro): abre no padrão", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ q: "periodo=todos&status=CONCLUIDA", dia: "2026-11-27" }));
     vi.setSystemTime(instanteBR(2026, 10, 28, 0, 10));
