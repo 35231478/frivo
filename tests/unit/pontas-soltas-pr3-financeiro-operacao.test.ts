@@ -9,7 +9,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
 
@@ -34,17 +34,6 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-/** Acha, na árvore de elementos devolvida pela página (sem renderizar os componentes), o 1º com o atributo. */
-function acharPorAtributo(no: ReactNode, attr: string): ReactElement<any> | null {
-  if (Array.isArray(no)) {
-    for (const n of no) { const r = acharPorAtributo(n, attr); if (r) return r; }
-    return null;
-  }
-  if (!isValidElement(no)) return null;
-  const props = no.props as Record<string, unknown>;
-  if (attr in props) return no as ReactElement<any>;
-  return acharPorAtributo(props.children as ReactNode, attr);
-}
 /** Os hrefs de todos os elementos dentro de um nó */
 function hrefs(no: ReactNode): string[] {
   if (Array.isArray(no)) return no.flatMap(hrefs);
@@ -132,35 +121,32 @@ describe("F21: \"cole na edição da conta\" só em conta a pagar aberta", () =>
     // P3: a ficha lê as linhas do rateio junto (sem rateio, lista vazia)
     rateios: [],
   };
-  // FIN-35: sem boleto não há mais card; o convite virou "Adicionar boleto" no ⋮ das ações (semBoleto)
+  // FIN-35: sem boleto não há mais card; o convite virou "Adicionar boleto" no ⋮ das ações (semBoleto).
+  // PR C: a ficha virou o painel do detalhe; o servidor manda naoEditar (motivoNaoEditarContaPagar) e o painel
+  // monta as ações com acoesDoDetalhePagar
   async function ficha(status: string, valorPago = 0) {
-    banco.conta = { ...CONTA, status, valorPago, saldoRestante: 800 - valorPago };
-    const Pagina = (await import("@/app/(dashboard)/financeiro/contas-pagar/[id]/page")).default;
-    const arvore = await Pagina({ params: Promise.resolve({ id: "cp1" }) });
-    const acoes = acharPorAtributo(arvore, "conta");
-    expect(acoes).not.toBeNull();
-    return { semBoleto: acoes!.props.conta.semBoleto, card: acharPorAtributo(arvore, "data-boleto-conta"), aviso: acharPorAtributo(arvore, "data-sem-boleto") };
+    const { motivoNaoEditarContaPagar } = await import("@/lib/cadastros/regras-arquivar");
+    const { acoesDoDetalhePagar } = await import("@/components/financeiro/detalhe/detalhe-conta-pagar");
+    const conta = { ...CONTA, status, valorPago, saldoRestante: 800 - valorPago };
+    const d = { ...conta, saldo: conta.saldoRestante, fornecedor: { nome: conta.fornecedor }, naoEditar: motivoNaoEditarContaPagar(conta as never) };
+    return { semBoleto: acoesDoDetalhePagar(d as never).semBoleto };
   }
 
-  it("em aberto (ou paga em parte): sem card, e as ações oferecem Adicionar boleto", async () => {
+  it("em aberto (ou paga em parte): as ações oferecem Adicionar boleto", async () => {
     for (const [status, pago] of [["PENDENTE", 0], ["PAGO_PARCIAL", 300], ["VENCIDO", 0]] as const) {
-      const r = await ficha(status, pago);
-      expect(r.card, status).toBeNull();
-      expect(r.aviso, status).toBeNull();
-      expect(r.semBoleto, status).toBe(true);
+      expect((await ficha(status, pago)).semBoleto, status).toBe(true);
     }
   });
 
-  it("paga ou cancelada (a edição volta para a ficha): sem card e sem Adicionar boleto", async () => {
+  it("paga ou cancelada (a edição volta para o detalhe): sem Adicionar boleto", async () => {
     for (const [status, pago] of [["PAGO_TOTAL", 800], ["CANCELADO", 0]] as const) {
-      const r = await ficha(status, pago);
-      expect(r.card, status).toBeNull();
-      expect(r.semBoleto, status).toBe(false);
+      expect((await ficha(status, pago)).semBoleto, status).toBe(false);
     }
   });
 
-  it("a ficha usa a MESMA regra da edição (motivoNaoEditarContaPagar)", () => {
-    expect(ler("app/(dashboard)/financeiro/contas-pagar/[id]/page.tsx")).toContain("semBoleto: !conta.linhaDigitavel && !motivoNaoEditarContaPagar(conta)");
+  it("o detalhe usa a MESMA regra da edição (motivoNaoEditarContaPagar)", () => {
+    expect(ler("lib/financeiro/conta-pagar-detalhe-server.ts")).toContain("naoEditar: motivoNaoEditarContaPagar(c)");
+    expect(ler("components/financeiro/detalhe/detalhe-conta-pagar.tsx")).toContain("semBoleto: !d.linhaDigitavel && !d.naoEditar");
     expect(ler("app/(dashboard)/financeiro/contas-pagar/[id]/editar/page.tsx")).toContain("if (motivoNaoEditarContaPagar(conta)) redirect(");
   });
 });

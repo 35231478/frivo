@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ROTULOS_LANCAMENTO, detalheDoEndereco, ehPainel, enderecoComDetalhe, enderecoComPainel, linhasDaDicaDoResumo, motivoEncargosRecebimento,
-  quadroDeValores, tipoDeReceita, tituloDoDetalhe, totalDoRecebimento,
+  quadroDeValores, tipoDeReceita, tituloDoDetalhe, totalDoRecebimento, motivoValorPagamento, corpoDoPagamento, movimentosDoPagar,
 } from "@/lib/financeiro/detalhe-lancamento";
 import { paraLembrar } from "@/lib/listagem/filtros-lembrados";
 
@@ -128,11 +128,37 @@ describe("o nível empilhado ?painel=", () => {
     expect(enderecoComPainel(`http://localhost${aberto}&painel=receber`, null)).toBe(aberto);
   });
 
-  it("só os painéis conhecidos valem: receber (PR B) e editar (PR B2)", () => {
+  it("só os painéis conhecidos valem: receber (PR B), editar (PR B2) e pagar (PR C)", () => {
     expect(ehPainel("receber")).toBe(true);
     expect(ehPainel("editar")).toBe(true);
+    expect(ehPainel("pagar")).toBe(true);
     expect(ehPainel("qualquer")).toBe(false);
     expect(ehPainel(null)).toBe(false);
+  });
+});
+
+describe("Informar pagamento (PR C): o pagar grava juros e multa juntos, só na quitação", () => {
+  const sem = { juros: 0, multa: 0 };
+  it("o Valor pago vai até o saldo; o que passa entra em Juros ou Multa", () => {
+    expect(motivoValorPagamento(100, sem, 100)).toBeNull();
+    expect(motivoValorPagamento(40, sem, 100)).toBeNull(); // parcial
+    expect(motivoValorPagamento(100.01, sem, 100)).toBe("O valor pago passa do saldo (R$ 100,00). Lance a diferença em Juros ou Multa.");
+  });
+  it("juros ou multa só com o saldo inteiro (pagamento parcial com juros deixaria um saldo que não fecha)", () => {
+    expect(motivoValorPagamento(100, { juros: 3, multa: 2 }, 100)).toBeNull();
+    expect(motivoValorPagamento(99.99, { juros: 0, multa: 2 }, 100)).toBe("Juros e multa entram só no pagamento do saldo inteiro (R$ 100,00).");
+  });
+  it("o corpo do POST: o valor que saiu (com juros e multa) e a parte de juros e multa, em centavos exatos", () => {
+    expect(corpoDoPagamento(100, sem)).toEqual({ valor: 100, jurosMulta: null });
+    expect(corpoDoPagamento(100.1, { juros: 0.1, multa: 0.2 })).toEqual({ valor: 100.4, jurosMulta: 0.3 });
+  });
+  it("no quadro, Parcelas é o que abateu a conta e Juros é a parte de juros (o valor gravado do pagar já tem os juros)", () => {
+    const q = quadroDeValores({ saldo: 0, recebimentos: movimentosDoPagar([{ valor: 110, jurosMulta: 10 }, { valor: 50, jurosMulta: 0, estornadoEm: "2026-11-10" }]) });
+    expect(q.recebido).toEqual({ parcelas: 100, descontos: 0, juros: 10, multas: 0, tarifas: 0, total: 110 });
+  });
+  it("o quadro do pagar não tem a linha das tarifas (o Conta Azul não tem tarifa no pagar)", () => {
+    expect(ROTULOS_LANCAMENTO.despesa.tarifa).toBe(false);
+    expect(ROTULOS_LANCAMENTO.receita.tarifa).toBe(true);
   });
 });
 

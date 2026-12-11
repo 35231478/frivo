@@ -9,6 +9,7 @@
  */
 import { origemDaConta, type OrigemConta } from "@/lib/financeiro/conta-receber-gestao";
 import { rotuloNoConjunto } from "@/lib/financeiro/parcelas";
+import { formatarMoeda } from "@/lib/utils";
 
 export type TipoLancamento = "receita" | "despesa";
 
@@ -29,18 +30,20 @@ export interface RotulosLancamento {
   informar: string;
   /** "Desconto/Tarifas R$" (receita) ou "Desconto R$" (despesa: o Conta Azul não tem tarifa no pagar) */
   colunaDesconto: string;
+  /** A linha "Tarifas" do quadro de valores (só na receita: o Conta Azul não tem tarifa no pagar) */
+  tarifa: boolean;
 }
 
 export const ROTULOS_LANCAMENTO: Record<TipoLancamento, RotulosLancamento> = {
   receita: {
     titulo: "Detalhes da receita", pessoa: "Cliente", tipo: "Tipo de receita", movimento: "recebimento",
     secaoMovimento: "Informações detalhadas do recebimento", valorMovido: "Valor recebido (R$)", informar: "Informar recebimento",
-    colunaDesconto: "Desconto/Tarifas R$",
+    colunaDesconto: "Desconto/Tarifas R$", tarifa: true,
   },
   despesa: {
     titulo: "Detalhes da despesa", pessoa: "Fornecedor", tipo: "Tipo de despesa", movimento: "pagamento",
     secaoMovimento: "Informações detalhadas do pagamento", valorMovido: "Valor pago (R$)", informar: "Informar pagamento",
-    colunaDesconto: "Desconto R$",
+    colunaDesconto: "Desconto R$", tarifa: false,
   },
 };
 
@@ -153,12 +156,43 @@ export function motivoEncargosRecebimento(valor: number, e: Encargos): string | 
   return null;
 }
 
-/* ───────── Os níveis empilhados: ?conta=ID&painel=receber|editar ───────── */
+/* ───────── Informar pagamento (PR C): o pagar grava juros e multa juntos, só na quitação ───────── */
+
+/**
+ * Por que este pagamento não pode (null = pode), no "Informar pagamento" do Contas a pagar. O pagar do Frivo grava o
+ * pagamento com o valor que saiu do banco e a parte acima do saldo em `jurosMulta` (D11: soma ao total e quita a
+ * conta). Então: o "Valor pago" vai até o saldo (o que passa entra em Juros ou Multa), e juros ou multa só com o saldo
+ * inteiro (pagamento parcial com juros deixaria um saldo que não fecha). Desconto e tarifa não existem no pagar.
+ */
+export function motivoValorPagamento(valor: number, e: Pick<Encargos, "juros" | "multa">, saldo: number): string | null {
+  if (cent(valor) > cent(saldo)) return `O valor pago passa do saldo (${formatarMoeda(saldo)}). Lance a diferença em Juros ou Multa.`;
+  if ((cent(e.juros) + cent(e.multa)) > 0 && cent(valor) < cent(saldo)) return `Juros e multa entram só no pagamento do saldo inteiro (${formatarMoeda(saldo)}).`;
+  return null;
+}
+
+/** O que o POST de pagamentos do pagar recebe: o valor que saiu (com juros e multa) e a parte de juros e multa */
+export function corpoDoPagamento(valor: number, e: Pick<Encargos, "juros" | "multa">): { valor: number; jurosMulta: number | null } {
+  const extra = cent(e.juros) + cent(e.multa);
+  return { valor: reais(cent(valor) + extra), jurosMulta: extra > 0 ? reais(extra) : null };
+}
+
+/**
+ * Os pagamentos do pagar no formato do quadro de valores: no pagar, o `valor` gravado já inclui os juros e a multa
+ * (D11); no quadro, "Parcelas" é o que abateu a conta e "Juros" é a parte de juros ou multa.
+ */
+export function movimentosDoPagar<T extends { valor: number; jurosMulta?: number | null }>(pagamentos: readonly T[]): (T & { valor: number })[] {
+  return pagamentos.map((p) => ({ ...p, valor: reais(cent(p.valor) - cent(Number(p.jurosMulta ?? 0))) }));
+}
+
+/* ───────── Os níveis empilhados: ?conta=ID&painel=receber|pagar|editar ───────── */
 
 /** O parâmetro do nível de cima (o painel aberto por cima do detalhe) */
 export const PARAM_PAINEL = "painel";
-/** Os painéis que empilham por cima do detalhe (como no Conta Azul: r09–r12): Informar recebimento e Editar lançamento */
-export const PAINEIS = ["receber", "editar"] as const;
+/**
+ * Os painéis que empilham por cima do detalhe (como no Conta Azul: r09–r12): Informar recebimento ("receber"),
+ * Informar pagamento ("pagar", PR C) e Editar lançamento ("editar")
+ */
+export const PAINEIS = ["receber", "pagar", "editar"] as const;
 export type PainelEmpilhado = (typeof PAINEIS)[number];
 export const ehPainel = (v: string | null | undefined): v is PainelEmpilhado => !!v && (PAINEIS as readonly string[]).includes(v);
 

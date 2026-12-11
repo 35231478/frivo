@@ -132,10 +132,10 @@ describe("Selos na lista de contas a pagar", () => {
 
   it("o selo é texto, nunca link: no cartão ele fica DENTRO do link da conta, e <a> dentro de <a> quebra a hidratação", async () => {
     await abrir();
-    // o cartão inteiro já é um link para a conta
-    expect($("[data-cartao-conta='cp1'] a")).toBeTruthy();
+    // o cartão inteiro já abre a conta (PR C: um botão que abre o painel do detalhe)
+    expect($("[data-cartao-conta='cp1'] button[aria-label^='Ver detalhes']")).toBeTruthy();
     expect($("[data-cartao-conta='cp1'] [data-selo-recorrente]")!.tagName).toBe("SPAN");
-    expect($("[data-cartao-conta='cp1'] a [data-selo-recorrente] a")).toBeFalsy();
+    expect($("[data-cartao-conta='cp1'] button [data-selo-recorrente] a")).toBeFalsy();
     // no desktop também: a repetição se ajusta dentro da própria conta, não há tela para onde ir
     expect($("[data-linha-conta='cp1'] [data-selo-recorrente]")!.tagName).toBe("SPAN");
     expect($("[data-ir-recorrentes]"), "não existe tela de regras").toBeFalsy();
@@ -157,13 +157,13 @@ describe("Repetir o lançamento de uma conta que já existe", () => {
 
   it("o menu oferece para a avulsa e NÃO para a que já é de uma regra", async () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
-    await montar(createElement(ContaPagarAcoes, { conta, menu: true }));
+    await montar(createElement(ContaPagarAcoes, { conta }));
     await clicar("button[aria-label^='Ações']");
     // P6: o nome do Conta Azul no ⋮, "Repetir lançamento" (o formulário continua com "Repetir esta conta")
     expect(texto($("[role=menu]") ?? document.body)).toContain("Repetir lançamento");
 
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
-    await montar(createElement(ContaPagarAcoes, { conta: { ...conta, recorrenciaId: "r1" }, menu: true }));
+    await montar(createElement(ContaPagarAcoes, { conta: { ...conta, recorrenciaId: "r1" } }));
     await clicar("button[aria-label^='Ações']");
     // a que já se repete não oferece de novo, e não há tela de regras para onde mandar
     expect(texto($("[role=menu]") ?? document.body)).not.toContain("Repetir lançamento");
@@ -171,7 +171,7 @@ describe("Repetir o lançamento de uma conta que já existe", () => {
 
   it("a conta não é recriada: o diálogo diz isso e a rota recebe a regra", async () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
-    await montar(createElement(ContaPagarAcoes, { conta, menu: true }));
+    await montar(createElement(ContaPagarAcoes, { conta }));
     await clicar("button[aria-label^='Ações']");
     await clicarBotao("Repetir lançamento");
     // FIN-09b: a frase curta à vista; "mesmo número, mesmos pagamentos…" na (i), que fica no DOM fechada
@@ -193,14 +193,14 @@ describe("Repetir o lançamento de uma conta que já existe", () => {
 
   it("quem não pode mexer em dinheiro não vê a opção", async () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
-    await montar(createElement(ContaPagarAcoes, { conta, menu: true }), { financeiro: { visualizar: true } } as Permissoes);
+    await montar(createElement(ContaPagarAcoes, { conta }), { financeiro: { visualizar: true } } as Permissoes);
     await clicar("button[aria-label^='Ações']");
     expect(texto($("[role=menu]") ?? document.body)).not.toContain("Repetir lançamento");
   });
 
   it("cancelar uma conta que se repete pergunta ATÉ ONDE, e 'esta e as próximas' encerra a repetição", async () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
-    await montar(createElement(ContaPagarAcoes, { conta: { ...conta, recorrenciaId: "r1" }, menu: true }));
+    await montar(createElement(ContaPagarAcoes, { conta: { ...conta, recorrenciaId: "r1" } }));
     await clicar("button[aria-label^='Ações']");
     await clicarBotao("Cancelar lançamento");
     expect($("[data-cancelar-alcance]"), "não é 'tem certeza': é até onde").toBeTruthy();
@@ -220,7 +220,7 @@ describe("Repetir o lançamento de uma conta que já existe", () => {
 
   it("'só esta ocorrência' cancela o mês e NÃO encerra a repetição", async () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
-    await montar(createElement(ContaPagarAcoes, { conta: { ...conta, recorrenciaId: "r1" }, menu: true }));
+    await montar(createElement(ContaPagarAcoes, { conta: { ...conta, recorrenciaId: "r1" } }));
     await clicar("button[aria-label^='Ações']");
     await clicarBotao("Cancelar lançamento");
     respostas["POST /api/contas-pagar/cp9/pular"] = { status: 200, corpo: { ok: true } };

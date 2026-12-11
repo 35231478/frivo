@@ -61,9 +61,11 @@ describe("pergunta 7: a regra", () => {
 
 describe("pergunta 7: onde a regra é usada (o mesmo campo e a mesma regra na tela e no servidor)", () => {
   it("o pagamento da linha: campo comum obrigatório e a rota recusa sem conta", () => {
-    const tela = ler("components/financeiro/conta-pagar-acoes.tsx");
-    expect(tela).toContain('<CampoContaBancaria lado="pagar" valor={contaBancariaId} onChange={setContaBancariaId} />');
-    expect(tela).toContain('const semConta = motivoSemConta("pagar", contaBancariaId);');
+    // PR C: o Informar pagamento é o mesmo PainelInformar do receber (tipo despesa → lado "pagar")
+    expect(ler("components/financeiro/conta-pagar-acoes.tsx")).toContain('<PainelInformar aberto={aberto} tipo="despesa"');
+    const painel = ler("components/financeiro/detalhe/painel-informar.tsx");
+    expect(painel).toContain('<CampoContaBancaria lado={tipo === "receita" ? "receber" : "pagar"} valor={contaId} onChange={setContaId}');
+    expect(painel).toContain('const semConta = motivoSemConta(tipo === "receita" ? "receber" : "pagar", contaId);');
     expect(ler("app/api/contas-pagar/[id]/pagamentos/route.ts")).toContain('const semConta = motivoSemConta("pagar", saida.contaBancariaId);');
   });
 

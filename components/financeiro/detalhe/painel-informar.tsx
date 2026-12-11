@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { CheckCircle2, ChevronDown, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,6 +26,13 @@ const ROTULOS = {
   despesa: { titulo: "Informar pagamento", secao: "Informações do pagamento", movimento: "pagamento", data: "Data do pagamento", forma: "Forma de pagamento", valor: "Valor pago", total: "Total Pago", confirmar: "Confirmar pagamento" },
 } as const;
 
+/** Os campos de encargo de cada lado, quando quem usa não diz (o Conta Azul não tem tarifa no pagar) */
+const ENCARGOS_PADRAO: Record<TipoLancamento, readonly (keyof Encargos)[]> = {
+  receita: ["juros", "multa", "desconto", "tarifa"],
+  despesa: ["juros", "multa", "desconto"],
+};
+const ROTULO_ENCARGO: Record<keyof Encargos, string> = { juros: "Juros", multa: "Multa", desconto: "Desconto", tarifa: "Tarifa" };
+
 const GATILHO_RODAPE = "inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-lg text-sm font-semibold bg-white border border-surface-border text-ink hover:bg-surface-alt whitespace-nowrap";
 const BOTAO_SECAO = "inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold text-white bg-acento hover:bg-acento-hover";
 
@@ -38,7 +45,7 @@ const BOTAO_SECAO = "inline-flex items-center px-2.5 py-1 rounded-md text-xs fon
  * Não sabe gravar: `onConfirmar` manda os dados e devolve o erro (ou null). As regras do valor (parcial, boleto) vêm
  * de quem usa (`motivoValor`), as mesmas do servidor. Cancelar, Esc e o X chamam `onCancelar`: um nível só.
  */
-export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inicial, motivoValor, motivoRecibo, anexos, onCancelar, onConfirmar }: {
+export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inicial, motivoValor, motivoRecibo, anexos, encargos, rotuloAnexos = "Anexos", onCancelar, onConfirmar }: {
   aberto: boolean; tipo: TipoLancamento;
   /** O número da conta, ao lado do título */
   numero: string;
@@ -47,12 +54,19 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
   /** O que falta: o "Valor recebido" começa nele (baixa total) */
   saldo: number;
   inicial: { formaPagamento: string | null; contaBancariaId: string };
-  /** Por que este valor não pode (null = pode): as regras de baixa parcial e do boleto */
-  motivoValor: (valor: number) => string | null;
+  /** Por que este valor não pode (null = pode): as regras de baixa parcial e do boleto. PR C: recebe também os encargos */
+  motivoValor: (valor: number, encargos: Encargos) => string | null;
   /** Por que não dá para emitir o recibo junto (null = dá), dado se este valor quita a conta. Sem ele, sem a opção */
   motivoRecibo?: (quita: boolean) => string | null;
   /** A seção Anexos (os anexos da conta), quando há */
   anexos?: ReactNode;
+  /**
+   * PR C: os campos de encargo que aparecem, na ordem. Sem ele: Juros, Multa, Desconto e Tarifa na receita; Juros,
+   * Multa e Desconto na despesa. O que não aparece vai como 0.
+   */
+  encargos?: readonly (keyof Encargos)[];
+  /** PR C: o título da seção de anexos ("Anexos"; no pagar, "Comprovante") */
+  rotuloAnexos?: string;
   onCancelar: () => void;
   /** Grava. `emitirRecibo`: o "Confirmar e emitir recibo". Devolve o erro, ou null quando deu certo */
   onConfirmar: (dados: DadosInformar, opcoes: { emitirRecibo: boolean }) => Promise<string | null>;
@@ -80,7 +94,8 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
   const v = valor ?? 0;
   const total = totalDoRecebimento(v, enc);
   const quita = Math.round(v * 100) >= Math.round(saldo * 100);
-  const motivo = valor == null || v <= 0 ? `Informe o ${R.valor.toLowerCase()}.` : motivoValor(v) ?? motivoEncargosRecebimento(v, enc);
+  const motivo = valor == null || v <= 0 ? `Informe o ${R.valor.toLowerCase()}.` : motivoValor(v, enc) ?? motivoEncargosRecebimento(v, enc);
+  const campos = encargos ?? ENCARGOS_PADRAO[tipo];
   const naoRecibo = motivoRecibo ? motivoRecibo(quita) : null;
 
   async function confirmar(emitirRecibo: boolean) {
@@ -142,10 +157,7 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
           <FormField label={R.valor} required dica={`Menos que o saldo (${formatarMoeda(saldo)}) é ${R.movimento} parcial: o restante continua em aberto, no mesmo vencimento.`}>
             <InputDinheiro valor={valor} onChange={setValor} aria-label={R.valor} data-valor-informar />
           </FormField>
-          {encargo("juros", "Juros")}
-          {encargo("multa", "Multa")}
-          {encargo("desconto", "Desconto")}
-          {tipo === "receita" && encargo("tarifa", "Tarifa")}
+          {campos.map((k) => <Fragment key={k}>{encargo(k, ROTULO_ENCARGO[k])}</Fragment>)}
         </div>
         {valor != null && v > 0 && !quita && !motivo && (
           <p className="text-sm text-atencao-texto" data-aviso-parcial>{tipo === "receita" ? "Recebimento" : "Pagamento"} parcial: continuam em aberto <strong>{formatarMoeda(Math.round((saldo - v) * 100) / 100)}</strong>.</p>
@@ -164,7 +176,7 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
         </FormField>
       </Recolhivel>
       {anexos && (
-        <Recolhivel titulo="Anexos" aberto={anexosAbertos} onAlternar={() => setAnexosAbertos((x) => !x)} dados={{ "data-secao": "anexos-informar" }}
+        <Recolhivel titulo={rotuloAnexos} aberto={anexosAbertos} onAlternar={() => setAnexosAbertos((x) => !x)} dados={{ "data-secao": "anexos-informar" }}
           acao={!anexosAbertos ? <button type="button" onClick={() => setAnexosAbertos(true)} className={BOTAO_SECAO} data-inserir-anexos-informar>Inserir anexos</button> : undefined}>
           {anexos}
         </Recolhivel>

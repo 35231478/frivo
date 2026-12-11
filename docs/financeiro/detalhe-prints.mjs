@@ -6,6 +6,8 @@
 //        node docs/financeiro/detalhe-prints.mjs detalhe-receber-depois conta,acoes,parcela,outras-acoes,recebida,dica
 //        node docs/financeiro/detalhe-prints.mjs detalhe-receber informar,informar-parcial,informar-outras   (PR B)
 //        node docs/financeiro/detalhe-prints.mjs detalhe-receber editar,editar-mais                          (PR B2)
+//        node docs/financeiro/detalhe-prints.mjs detalhe-pagar-antes pagar-ficha,pagar-pagamento               (PR C, master)
+//        node docs/financeiro/detalhe-prints.mjs detalhe-pagar-depois pagar-conta,pagar-acoes,pagar-parcela,pagar-outras-acoes,pagar-paga,pagar-informar,pagar-informar-juros
 //
 // "preparar" (sempre roda antes): cria, uma vez, uma receita parcelada em 3 (a primeira vence neste mês) e uma despesa
 // parcelada em 3, pela API do sistema, para haver parcela na demonstração. Os dados são os fictícios do seed.
@@ -76,10 +78,25 @@ async function preparar(page) {
     where: { empresaId, status: "RECEBIDO", dataVencimento: { gte: new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), 1)) } },
     orderBy: { dataVencimento: "desc" }, select: { id: true, numero: true },
   });
-  return { aberta, parcela, recebida };
+  // PR C: a despesa em aberto (sem parcelas), a 1ª parcela da despesa parcelada (marcada como agendada, pela mesma
+  // rota do lote que a tela usa) e uma paga
+  const pagarAberta = await prisma.contaPagar.findFirst({
+    where: { empresaId, status: "PENDENTE", lancamentoId: null }, orderBy: { dataVencimento: "asc" }, select: { id: true, numero: true },
+  });
+  const pagarParcela = await prisma.contaPagar.findFirst({
+    where: { empresaId, descricao: { startsWith: DESC_DESPESA }, parcelaNumero: 1 }, select: { id: true, numero: true, agendadoEm: true },
+  });
+  if (pagarParcela && !pagarParcela.agendadoEm) {
+    const r = await page.request.post(`${URL_BASE}/api/contas-pagar/lote`, { data: { acao: "agendar", ids: [pagarParcela.id] } });
+    if (!r.ok()) console.warn(`agendar a parcela: ${r.status()}`);
+  }
+  const pagarPaga = await prisma.contaPagar.findFirst({
+    where: { empresaId, status: "PAGO_TOTAL" }, orderBy: { dataVencimento: "desc" }, select: { id: true, numero: true },
+  });
+  return { aberta, parcela, recebida, pagarAberta, pagarParcela, pagarPaga };
 }
 
-const LISTA = "/financeiro/contas-receber";
+const LISTAS = { receber: "/financeiro/contas-receber", pagar: "/financeiro/contas-pagar" };
 /** Abre a conta clicando na linha (1366) ou no cartão (390), como a pessoa faz */
 async function abrirConta(page, w, conta) {
   if (w > 500) await page.locator(`[data-linha-conta="${conta.id}"] td`).nth(3).click();
@@ -126,6 +143,26 @@ const TELAS = {
     await page.locator("[data-painel-editar] [data-mais-salvar]").click();
     await page.waitForTimeout(500);
   } },
+  // PR C, antes (servidor na master): a ficha antiga da conta a pagar (outra página) e o modal de pagamento
+  "pagar-ficha": { larguras: [1366, 390], lado: "pagar", pagina: (c) => `/financeiro/contas-pagar/${c.pagarAberta.id}` },
+  "pagar-pagamento": { larguras: [1366, 390], lado: "pagar", pagina: (c) => `/financeiro/contas-pagar/${c.pagarAberta.id}`, antes: async (page) => {
+    await page.locator("[data-registrar-pagamento]").first().click(); await page.waitForTimeout(1200); } },
+  // PR C, depois: o painel "Detalhes da despesa" (p00–p02)
+  "pagar-conta": { larguras: [1366, 390], lado: "pagar", conta: "pagarAberta" },
+  "pagar-acoes": { larguras: [1366, 390], lado: "pagar", conta: "pagarAberta", antes: async (page) => {
+    const g = page.locator('[data-acoes-linha="em-aberto"]'); await g.scrollIntoViewIfNeeded(); await page.waitForTimeout(800); await g.click(); await page.waitForTimeout(500); } },
+  "pagar-parcela": { larguras: [1366, 390], lado: "pagar", conta: "pagarParcela" },
+  "pagar-outras-acoes": { larguras: [1366, 390], lado: "pagar", conta: "pagarParcela", antes: async (page) => { await page.locator("[data-outras-acoes]").click(); await page.waitForTimeout(500); } },
+  "pagar-paga": { larguras: [1366, 390], lado: "pagar", conta: "pagarPaga" },
+  "pagar-informar": { larguras: [1366, 390], lado: "pagar", conta: "pagarAberta", antes: (page) => abrirInformar(page, "pagar") },
+  "pagar-informar-juros": { larguras: [1366, 390], lado: "pagar", conta: "pagarAberta", antes: async (page) => {
+    await abrirInformar(page, "pagar");
+    const p = page.locator("[data-painel-informar]");
+    await digitar(page, p.locator('[data-encargo="juros"]'), "12,50");
+    await digitar(page, p.locator('[data-encargo="multa"]'), "7,60");
+    await p.locator("[data-total-informar]").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+  } },
 };
 
 async function abrirEditar(page) {
@@ -135,8 +172,8 @@ async function abrirEditar(page) {
   await page.waitForTimeout(1500);
 }
 
-async function abrirInformar(page) {
-  await page.locator("[data-rodape-detalhe] [data-detalhes-receber]").last().click();
+async function abrirInformar(page, lado = "receber") {
+  await page.locator(`[data-rodape-detalhe] [data-detalhes-${lado}]`).last().click();
   await page.locator("[data-painel-informar]").waitFor({ timeout: 60_000 });
   // A lista de contas bancárias chega depois ("Carregando…" no campo Conta)
   await page.waitForFunction(() => !document.querySelector("[data-painel-informar]")?.textContent?.includes("Carregando"), null, { timeout: 60_000 }).catch(() => {});
@@ -158,7 +195,7 @@ try {
       const page = await ctx.newPage();
       await entrar(page);
       contas ??= await preparar(page);
-      await page.goto(`${URL_BASE}${LISTA}`, { waitUntil: "load", timeout: 240_000 });
+      await page.goto(`${URL_BASE}${s.pagina ? s.pagina(contas) : LISTAS[s.lado ?? "receber"]}`, { waitUntil: "load", timeout: 240_000 });
       await page.waitForFunction(() => !document.querySelector(".animate-pulse"), null, { timeout: 60_000 }).catch(() => {});
       await page.waitForTimeout(2000);
       // O selo do modo dev (next dev) não entra no print

@@ -15,7 +15,7 @@ import { BotaoNovaReceita } from "@/components/financeiro/lancamento/botao-nova-
 import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
 import { Dica } from "@/components/ui/dica";
-import { linhasDaDicaDoResumo, PARAM_DETALHE } from "@/lib/financeiro/detalhe-lancamento";
+import { linhasDaDicaDoResumo, PARAM_DETALHE, PARAM_PAINEL } from "@/lib/financeiro/detalhe-lancamento";
 import { hrefContaReceber, origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { SincronizarBoletos, sincronizarBoletos } from "@/components/financeiro/sincronizar-boletos";
 import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
@@ -149,8 +149,8 @@ const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
   { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta receber. A renegociação não soma de novo: entra a conta original." },
 ];
 
-/** O painel do detalhe (?conta=) não é filtro */
-const NAVEGACAO_RECEBER = [PARAM_DETALHE] as const;
+/** O painel aberto (?conta= e o nível de cima, &painel=) não é filtro */
+const NAVEGACAO_RECEBER = [PARAM_DETALHE, PARAM_PAINEL] as const;
 
 /** A Relação de contas a receber (PDF): o filtro da tela vai na query */
 export const URL_RELACAO = "/api/contas-receber/relatorios/relacao";

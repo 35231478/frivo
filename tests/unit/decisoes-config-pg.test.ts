@@ -46,19 +46,6 @@ async function chamar(rota: string, metodo: string, corpo?: unknown, params: Rec
   return { status: res.status, json: await res.json().catch(() => null) };
 }
 
-/** Procura na árvore devolvida pela página (sem renderizar componentes) o elemento com o atributo */
-function acharNaArvore(no: any, attr: string): any {
-  if (!no || typeof no !== "object") return null;
-  if (Array.isArray(no)) { for (const x of no) { const r = acharNaArvore(x, attr); if (r) return r; } return null; }
-  if (no.props && attr in no.props) return no;
-  return acharNaArvore(no.props?.children, attr);
-}
-const textoDaArvore = (no: any): string => {
-  if (no == null || typeof no === "boolean") return "";
-  if (typeof no === "string" || typeof no === "number") return String(no);
-  if (Array.isArray(no)) return no.map(textoDaArvore).join("");
-  return textoDaArvore(no.props?.children);
-};
 
 /* ───────────────────────── SQL de produção (D12) ───────────────────────── */
 
@@ -208,13 +195,20 @@ describe.skipIf(!URL_PG)("Decisões D3, D4, D5 e D12 pelas rotas (PostgreSQL rea
   it("D12 detalhe: a cancelada com motivo mostra a linha; a cancelada antes do campo fica sem ela", async () => {
     logar(FINANCEIRO);
     await chamar("contas-pagar/[id]", "DELETE", { motivo: "Fornecedor desistiu" }, { id: "cp1" });
-    const { default: ContaPagarPage } = await import("@/app/(dashboard)/financeiro/contas-pagar/[id]/page");
-    const com = await ContaPagarPage({ params: Promise.resolve({ id: "cp1" }) });
-    const linha = acharNaArvore(com, "data-motivo-cancelamento");
-    expect(linha).toBeTruthy();
-    expect(textoDaArvore(linha)).toBe("Motivo do cancelamentoFornecedor desistiu");
-    const antiga = await ContaPagarPage({ params: Promise.resolve({ id: "cpAntiga" }) });
-    expect(acharNaArvore(antiga, "data-motivo-cancelamento")).toBeNull();
+    // PR C: o detalhe é o painel da lista; ele mostra "Cancelada: <motivo>" quando o servidor manda o motivo
+    // (o desenho está em detalhe-pagar-ui), e aqui vale o que sai do banco para ele
+    const { detalheContaPagar } = await import("@/lib/financeiro/conta-pagar-detalhe-server");
+    const com = await detalheContaPagar("e1", "cp1", { permissoes: FINANCEIRO, role: "OPERADOR" });
+    expect(com).toMatchObject({ status: "CANCELADO", motivoCancelamento: "Fornecedor desistiu" });
+    const antiga = await detalheContaPagar("e1", "cpAntiga", { permissoes: FINANCEIRO, role: "OPERADOR" });
+    expect(antiga).toMatchObject({ status: "CANCELADO", motivoCancelamento: null });
+    // a rota do painel: quem só vê o financeiro lê; de outra empresa, 404
+    logar(SO_VE_FINANCEIRO);
+    const rota = await chamar("contas-pagar/[id]/detalhe", "GET", undefined, { id: "cp1" });
+    expect(rota.status).toBe(200);
+    expect(rota.json).toMatchObject({ id: "cp1", motivoCancelamento: "Fornecedor desistiu" });
+    logar(FINANCEIRO, "e2", "uB");
+    expect((await chamar("contas-pagar/[id]/detalhe", "GET", undefined, { id: "cp1" })).status).toBe(404);
     expect(await contaPagar("cpAntiga")).toMatchObject({ status: "CANCELADO", observacao: "Cancelada antes do campo", motivoCancelamento: null });
   });
 

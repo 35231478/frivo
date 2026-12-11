@@ -19,12 +19,13 @@ const RAIZ = path.resolve(__dirname, "../..");
 const ler = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
 
 const INDICE = "app/(dashboard)/financeiro/page.tsx";
-const FICHA = "app/(dashboard)/financeiro/contas-pagar/[id]/page.tsx";
+// PR C: a ficha virou o painel "Detalhes da despesa" (a página [id] só redireciona para a lista com ?conta=)
+const FICHA = "components/financeiro/detalhe/detalhe-conta-pagar.tsx";
 const EDITAR = "app/(dashboard)/financeiro/contas-pagar/[id]/editar/page.tsx";
 const NOVA = "app/(dashboard)/financeiro/contas-pagar/nova/page.tsx";
 const COBRANCA = "app/(dashboard)/financeiro/contas-receber/nova/page.tsx";
 // O fluxo de caixa virou o diário do Conta Azul no F4 (sem o ⓘ da tela antiga; o ⓘ fica na coluna Saldo final)
-const TELAS = [INDICE, FICHA, EDITAR, NOVA, COBRANCA];
+const TELAS = [INDICE, EDITAR, NOVA, COBRANCA];
 
 const ACOES = "components/financeiro/conta-pagar-acoes.tsx";
 // O Editar da despesa é o formulário comum (P9): os encaixes do Editar ficam em editar-despesa.tsx
@@ -45,7 +46,8 @@ describe("o ⓘ e o vocabulário", () => {
     }
   });
 
-  it("o ⓘ da ficha conta a regra do dinheiro: parcial é aceito e conta não se apaga", () => {
+  it("o ⓘ do valor no painel conta a regra do dinheiro: parcial é aceito e conta não se apaga", () => {
+    expect(ler(FICHA)).toContain("dica={AJUDA}");
     const ajuda = ler(FICHA).match(/^const AJUDA = "(.*)";$/m)![1];
     expect(ajuda).toMatch(/parcial/i);
     expect(ajuda).toMatch(/não se apaga/i);
@@ -67,14 +69,16 @@ describe("prioridade 1: o que mexe em dinheiro só aparece para quem pode", () =
     const src = ler(ACOES);
     expect(src).toContain('import { usePermissoes } from "@/components/providers/permissoes-provider";');
     expect(src).toContain('const podeMexer = usePermissoes().pode("financeiro", "fluxoCaixa");');
-    // FIN-34: a ficha e a lista usam o MESMO ⋮; na ficha, pagar é o botão com texto ao lado dele.
-    // Atrás da permissão: pagar no ⋮ da lista (com `menu &&` na frente), editar, adicionar boleto,
-    // repetir lançamento, cancelar, o botão de pagar da ficha e (P7) marcar/desmarcar como agendado.
-    expect(src.match(/\{podeMexer &&/g) ?? []).toHaveLength(6);
-    expect(src).toContain("{menu && podeMexer && !finalizada && <ItemMenu icone={DollarSign}");
+    // PR C: o ⋮ da lista e o Outras ações ▾ do painel saem dos MESMOS itens (useAcoesContaPagar().itens); no painel,
+    // pagar é o botão do rodapé. Atrás da permissão: pagar no ⋮ da lista (com `o.comPagar &&` na frente), editar,
+    // (P7) marcar/desmarcar como agendado, adicionar boleto, repetir lançamento e cancelar.
+    expect(src.match(/\{podeMexer &&/g) ?? []).toHaveLength(5);
+    expect(src).toContain("{o.comPagar && podeMexer && !finalizada && <ItemMenu icone={DollarSign}");
+    // o rodapé do painel só mostra Informar pagamento com a mesma permissão (acoes.podeMexer)
+    expect(ler(FICHA)).toMatch(/acoes\.podeMexer/);
     // histórico e "ver detalhes" são leitura: continuam para quem só visualiza
     expect(src).toMatch(/<ItemMenu icone=\{Eye\}/);
-    expect(src).toMatch(/<ItemMenu icone=\{History\} onClick=\{\(\) => \{ f\(\); setModal\("historico"\); \}\} id="historico">/);
+    expect(src).toMatch(/<ItemMenu icone=\{History\} onClick=\{\(\) => \{ f\(\); abrir\("historico"\); \}\} id="historico">/);
   });
 
   it("o botão de criar conta na lista também depende da permissão (e não leva a um beco sem saída)", () => {
@@ -106,7 +110,7 @@ describe("quando o servidor recusa, a tela não muda", () => {
   it("cancelar lê a resposta antes de atualizar a tela (403 não vira refresh)", () => {
     const src = ler(ACOES);
     // D12 (05/12): o cancelamento virou um modal com o motivo (CancelarConta); o erro do servidor fica nele
-    const cancelar = src.slice(src.indexOf("function CancelarConta"), src.indexOf("function PagamentoParcial"));
+    const cancelar = src.slice(src.indexOf("function CancelarConta"), src.indexOf("function InformarPagamento"));
     expect(cancelar).toMatch(/if \(!res\.ok\)/);
     // a atualização (onPronto → refresh) vem DEPOIS do if, nunca antes
     expect(cancelar.indexOf("if (!res.ok)")).toBeLessThan(cancelar.indexOf("onPronto()"));
@@ -114,8 +118,9 @@ describe("quando o servidor recusa, a tela não muda", () => {
   });
 
   it("o pagamento mostra o erro na tela e não confirma nada", () => {
-    const src = ler(ACOES);
-    expect(src).toMatch(/if \(!res\.ok\) \{ const e = await res\.json\(\)[^;]*; setErro\(/);
+    // PR C: o InformarPagamento devolve o erro ao PainelInformar, que o mostra e não fecha
+    expect(ler(ACOES)).toMatch(/if \(!res\.ok\) \{ const e = await res\.json\(\)[^;]*; return e\.erro \?\? "Não foi possível registrar o pagamento\."; \}/);
+    expect(ler("components/financeiro/detalhe/painel-informar.tsx")).toContain("if (e) setErro(e);");
   });
 });
 
@@ -123,7 +128,7 @@ describe("toda gravação confirma por toast", () => {
   it("pagamento: toast com o valor e o saldo que fica", () => {
     const src = ler(ACOES);
     expect(src).toContain('import { toast } from "@/components/ui/avisos";');
-    expect(src).toMatch(/Pagamento de \$\{formatarMoeda\(valorNum\)\} registrado\./);
+    expect(src).toMatch(/Pagamento de \$\{formatarMoeda\(corpo\.valor\)\} registrado\. Saldo de/);
     expect(src).toMatch(/Conta quitada\./);
   });
 
@@ -161,10 +166,10 @@ describe("conta é razão: não há porta de saída", () => {
     expect(ler(ACOES)).toMatch(/A conta fica no histórico como cancelada/);
   });
 
-  it("a ficha mostra os pagamentos já feitos (é o histórico que não se perde)", () => {
+  it("o painel mostra os pagamentos já feitos, também os estornados (é o histórico que não se perde)", () => {
     const src = ler(FICHA);
-    expect(src).toContain("data-pagamento={p.id}");
-    expect(src).toMatch(/Pagamentos · \{formatarMoeda\(Number\(conta\.valorPago\)\)\} pagos/);
+    expect(src).toContain('dados: { "data-pagamento": p.id, ...(estornado ? { "data-estornado": "" } : {}) }');
+    expect(src).toContain("movimentosDoPagar(");
   });
 });
 
@@ -214,6 +219,7 @@ describe("os números na cara da casa", () => {
   it("valor da conta e do pagamento usam os tokens PLANILHA", () => {
     // o valor da conta é o campo de dinheiro da casa, no formulário comum (Nova e Editar)
     expect(ler(COBRANCA_FORM)).toContain("<InputDinheiro valor={f.valor}");
-    expect(ler(FICHA)).toContain("PLANILHA.numero");
+    // PR C: no painel do detalhe, os valores são os blocos comuns (tabular-nums no valor grande e nas linhas)
+    expect(ler("components/financeiro/detalhe/painel-detalhe.tsx")).toContain('const num = "md:text-right tabular-nums";');
   });
 });

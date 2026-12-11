@@ -2,8 +2,9 @@
 /**
  * Decisões D10 e D11 (auditoria 05/12, F16) nas telas de contas a pagar (happy-dom, API simulada).
  *
- *  - D11: no modal de pagamento, valor acima do saldo mostra "Juros ou multa" com a diferença e o total novo; sem
- *    marcar a confirmação, nada vai ao servidor; confirmado, vai com `jurosMulta`. Até o saldo: como antes.
+ *  - D11 (no painel "Informar pagamento" do PR C, o do Conta Azul): o Valor pago vai até o saldo; Juros e Multa têm
+ *    campos próprios e só entram com o saldo inteiro. Vai ao servidor o valor que saiu (saldo + juros + multa) e a
+ *    parte de juros ou multa em `jurosMulta`. Acima do saldo no Valor pago, nada vai e o painel diz o que fazer.
  *  - D10: "Estornar pagamento" só para quem tem Financeiro › Fluxo de caixa, em conta com pagamento e não cancelada
  *    (também na quitada). O modal lista só os pagamentos que valem, exige o motivo, e o erro do servidor fica na tela.
  *    O histórico mostra o estornado riscado, com quem, quando e o motivo, e os juros de cada pagamento.
@@ -69,11 +70,9 @@ const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelect
 const clicar = async (el: Element | null) => { expect(el).not.toBeNull(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 const txt = (el: Element | null) => (el?.textContent ?? "").replace(/ | /g, " ").replace(/\s+/g, " ").trim();
 const semNbsp = (t: string) => t.replace(/ | /g, " ");
-// Com o modal aberto, o botão é o do modal (no detalhe, "Informar pagamento" também é o botão ao lado do ⋮)
-const botao = (texto: string) => [...(document.querySelector("[role='dialog']") ?? document).querySelectorAll("button")].find((b) => txt(b).includes(texto))!;
-// FIN-34: no detalhe, o que não é pagar fica no ⋮ ("Mais ações"); abre e devolve o item
+// PR C: o ⋮ da lista é o mesmo menu do Outras ações ▾ do detalhe; abre e devolve o item
 const naFicha = async (id: string) => {
-  if (!document.querySelector("[data-menu-acoes]")) await clicar($("[data-mais-acoes-conta]"));
+  if (!document.querySelector("[data-menu-acoes]")) await clicar($("[data-acao=menu]"));
   return $(`[data-menu-acoes] [data-item="${id}"]`);
 };
 const itensDoMenu = () => [...document.querySelectorAll("[data-menu-acoes] [data-item]")].map((e) => e.getAttribute("data-item"));
@@ -84,59 +83,49 @@ async function digitar(el: HTMLInputElement | HTMLTextAreaElement, v: string) {
 }
 const POSTS = () => chamadas.filter((c) => c.metodo === "POST");
 
-describe("D11: pagamento acima do saldo", () => {
+describe("D11: juros e multa no Informar pagamento", () => {
+  // Sem a lista (sem onPainel), o ⋮ › Informar pagamento abre o painel ali mesmo
   const abrirPagamento = async () => {
     await montar(permissoesTotais());
-    await clicar($("[data-registrar-pagamento]"));
+    await clicar(await naFicha("pagar"));
+    expect($("[data-painel-informar=despesa]")).not.toBeNull();
   };
+  const campo = (sel: string) => $<HTMLInputElement>(sel)!;
 
   it("até o saldo: nada de juros, vai sem jurosMulta e o toast é o de sempre", async () => {
     await abrirPagamento();
-    await digitar($<HTMLInputElement>('[role="dialog"] input[type="number"]')!, "400");
-    expect($("[data-juros-multa]")).toBeNull();
+    await digitar(campo("[data-valor-informar]"), "400,00");
     respostas["POST /api/contas-pagar/cp1/pagamentos"] = { status: 201, corpo: {} };
-    await clicar(botao("Informar pagamento"));
-    expect(POSTS().at(-1)!.corpo).toMatchObject({ valor: 400, jurosMulta: null });
+    await clicar($("[data-confirmar-informar]"));
+    expect(POSTS().at(-1)!.corpo).toMatchObject({ valor: 400, jurosMulta: null, contaBancariaId: "cb1" });
     expect(semNbsp(avisos.lista.at(-1)![0])).toBe("Pagamento de R$ 400,00 registrado. Saldo de R$ 600,00.");
   });
 
-  it("acima do saldo: mostra 'Juros ou multa' com a diferença e o total novo; sem confirmar, não envia", async () => {
+  it("Valor pago acima do saldo: o painel manda lançar a diferença em Juros ou Multa e nada vai ao servidor", async () => {
     await abrirPagamento();
-    await digitar($<HTMLInputElement>('[role="dialog"] input[type="number"]')!, "1050");
-    const caixaJuros = $("[data-juros-multa]");
-    expect(caixaJuros).not.toBeNull();
-    expect(txt(caixaJuros)).toContain("Juros ou multa");
-    expect(txt($("[data-valor-juros]"))).toBe("R$ 50,00");
-    expect(txt($("[data-total-novo]"))).toBe("Total da conta: R$ 1.000,00 passa a R$ 1.050,00.");
-    await clicar(botao("Informar pagamento"));
+    await digitar(campo("[data-valor-informar]"), "1.050,00");
+    expect(txt($("[data-motivo-informar]"))).toBe("O valor pago passa do saldo (R$ 1.000,00). Lance a diferença em Juros ou Multa.");
+    expect($<HTMLButtonElement>("[data-confirmar-informar]")!.disabled).toBe(true);
     expect(POSTS()).toEqual([]);
-    expect(txt($("[role='dialog']"))).toContain("Confirme a diferença como juros ou multa.");
   });
 
-  it("confirmado: envia com jurosMulta e o toast diz juros e quitação; mudar o valor pede confirmar de novo", async () => {
+  it("com o saldo inteiro: juros e multa somam, vão em jurosMulta e o toast diz juros e quitação", async () => {
     await abrirPagamento();
-    const valor = $<HTMLInputElement>('[role="dialog"] input[type="number"]')!;
-    await digitar(valor, "1050");
-    await clicar($("[data-confirmar-juros]"));
-    expect($<HTMLInputElement>("[data-confirmar-juros]")!.checked).toBe(true);
-    await digitar(valor, "1080.5");
-    expect($<HTMLInputElement>("[data-confirmar-juros]")!.checked).toBe(false);
-    expect(txt($("[data-valor-juros]"))).toBe("R$ 80,50");
-    await clicar($("[data-confirmar-juros]"));
+    await digitar(campo("[data-encargo=juros]"), "50,00");
+    await digitar(campo("[data-encargo=multa]"), "30,50");
     respostas["POST /api/contas-pagar/cp1/pagamentos"] = { status: 201, corpo: {} };
-    await clicar(botao("Informar pagamento"));
+    await clicar($("[data-confirmar-informar]"));
     expect(POSTS().at(-1)!.corpo).toMatchObject({ valor: 1080.5, jurosMulta: 80.5 });
     expect(semNbsp(avisos.lista.at(-1)![0])).toBe("Pagamento de R$ 1.080,50 registrado, com R$ 80,50 de juros ou multa. Conta quitada.");
     expect(nav.refresh).toHaveBeenCalled();
   });
 
-  it("o servidor recusa (saldo mudou): o erro fica na tela, sem toast", async () => {
+  it("o servidor recusa (saldo mudou): o erro fica no painel, sem toast", async () => {
     await abrirPagamento();
-    await digitar($<HTMLInputElement>('[role="dialog"] input[type="number"]')!, "1050");
-    await clicar($("[data-confirmar-juros]"));
     respostas["POST /api/contas-pagar/cp1/pagamentos"] = { status: 409, corpo: { erro: "O saldo da conta mudou. Confira o valor e tente de novo." } };
-    await clicar(botao("Informar pagamento"));
-    expect(txt($("[role='dialog']"))).toContain("O saldo da conta mudou.");
+    await clicar($("[data-confirmar-informar]"));
+    expect(txt($("[data-erro-informar]"))).toBe("O saldo da conta mudou. Confira o valor e tente de novo.");
+    expect($("[data-painel-informar]")).not.toBeNull();
     expect(avisos.lista).toEqual([]);
     expect(nav.refresh).not.toHaveBeenCalled();
   });
@@ -160,11 +149,11 @@ describe("D10: quem vê o estorno", () => {
   });
 
   it("no ⋮ da lista: quitada mostra 'estornar' logo depois do histórico; parcial também", async () => {
-    await montar(permissoesTotais(), { conta: QUITADA, menu: true });
+    await montar(permissoesTotais(), { conta: QUITADA });
     await clicar($("button[aria-label^='Ações']"));
     expect(itensDoMenu()).toEqual(["detalhes", "historico", "estornar", "tornar-recorrente"]);
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
-    await montar(permissoesTotais(), { conta: { ...CONTA, valorPago: 400, saldoRestante: 600, status: "PAGO_PARCIAL" }, menu: true });
+    await montar(permissoesTotais(), { conta: { ...CONTA, valorPago: 400, saldoRestante: 600, status: "PAGO_PARCIAL" } });
     await clicar($("button[aria-label^='Ações']"));
     expect(itensDoMenu()).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "estornar", "tornar-recorrente", "cancelar"]);
   });
