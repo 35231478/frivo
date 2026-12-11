@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -134,6 +135,7 @@ const ABAS_VALIDAS: Aba[] = ["identificacao", "localizacao", "tecnicos", "histor
 
 export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar }: EquipamentoFormProps) {
   const router = useRouter();
+  const painel = usePainelSobreLista();
   const isEditing = !!initialData;
   // Salvar (e a seta de voltar) leva de volta à origem; sem origem, a ficha na edição e a lista no cadastro.
   // Endereço de fora do sistema (//site, https:, barra invertida) não é aceito (rotaInternaSegura)
@@ -372,8 +374,10 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
       const salvo = await res.json().catch(() => ({}));
       toast(isEditing ? "Equipamento atualizado." : "Equipamento cadastrado.");
       if (salvo?.pmoc) toast(salvo.pmoc, "info");
-      router.push(destino);
-      router.refresh();
+      // Dentro do painel sobre a lista, volta à ficha no painel. Aberta por um link direto, a edição recarrega a ficha:
+      // a navegação suave de /editar para a ficha ficaria presa na rota interceptada (o mesmo do cliente)
+      if (isEditing && !painel) window.location.assign(destino);
+      else { router.push(destino); router.refresh(); }
     } catch { setErroGlobal("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 

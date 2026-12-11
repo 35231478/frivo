@@ -1,5 +1,6 @@
 import type { StatusContrato } from "@prisma/client";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
+import { registrarAlteracaoEquipamento } from "@/lib/equipamento/historico-cadastro-server";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 import { retirarEquipamentoDasFuturas, textoRetirada } from "@/lib/pmoc-futuras-server";
 import { prisma } from "@/lib/prisma";
@@ -83,6 +84,8 @@ export async function definirAtivoEquipamento(id: string, ativo: boolean, ctx: C
   if (!e) return NAO_ENCONTRADO;
   if (e.ativo === ativo) return ok(ativo ? "Já estava ativo" : "Já estava inativo");
   await prisma.equipamento.update({ where: { id }, data: { ativo } });
+  // Histórico do cadastro do equipamento (Inativar e Reativar, também em massa): Situação de → para
+  await registrarAlteracaoEquipamento(id, ativo ? "REATIVADO" : "INATIVADO", ctx, { ativo: e.ativo }, { ativo });
   if (ativo) return ok();
   // PMOC B-1: o inativado sai sozinho das OS futuras (não iniciadas) dos planos; o plano registra o aviso
   const retirada = await retirarEquipamentoDasFuturas(id, {

@@ -2015,6 +2015,8 @@ model Equipamento {
   removidosDeOs         OsEquipamentoRemovido[]
   /// A24/A30: os dados deste cadastro alterados em campo pelo técnico (antes e depois)
   alteracoesCampo       EquipamentoAlteracaoCampo[]
+  /// O Histórico do cadastro (de e para), como no Field: lib/equipamento/historico-cadastro
+  alteracoesCadastro    EquipamentoAlteracao[]
   /// Retorno programado: as próximas manutenções combinadas que incluem este equipamento
   retornosProgramados   RetornoProgramadoEquipamento[]
 
@@ -2058,6 +2060,28 @@ model EquipamentoAlteracaoCampo {
   @@index([empresaId, situacao])
   @@index([equipamentoId])
   @@map("equipamento_alteracoes_campo")
+}
+
+/// O Histórico do cadastro do equipamento (como no Field): uma linha por gravação do escritório (criar, editar,
+/// inativar, reativar), com quem fez e a lista do que mudou (campo, rótulo, de, para). As correções feitas em campo
+/// ficam em equipamento_alteracoes_campo e entram na mesma linha do tempo. Só leitura na tela.
+/// SQL: prisma/sql/2027-05-30_equipamento_alteracoes.sql
+model EquipamentoAlteracao {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  equipamentoId String   @map("equipamento_id")
+  /// CRIADO, ATUALIZADO, INATIVADO ou REATIVADO
+  acao          String
+  usuarioId     String?  @map("usuario_id")
+  usuarioNome   String?  @map("usuario_nome")
+  alteracoes    Json     @default("[]")
+  criadoEm      DateTime @default(now()) @map("criado_em")
+
+  equipamento Equipamento @relation(fields: [equipamentoId], references: [id], onDelete: Cascade)
+
+  @@index([equipamentoId, criadoEm])
+  @@index([empresaId])
+  @@map("equipamento_alteracoes")
 }
 
 // ─────────────────────────────────────────────
