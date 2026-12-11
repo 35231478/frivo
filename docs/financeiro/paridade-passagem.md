@@ -12,10 +12,10 @@ Parou aos 85% do contexto, como pedido.
 | #743 | Pagar: desconto e multa à parte no pagamento (PR D) | master | No master. O SQL `2027-05-28_pagamento_multa_desconto.sql` já foi aplicado em produção |
 | #744 | Pagar: Editar lançamento empilhado (PR E) | master | No master |
 | #745 | Receber: máscara de moeda no Valor do Editar (pendência do #737) | master | No master |
-| #747 (PR 6 da paridade) | A despesa abre o painel comum no Extrato e na Competência (`?despesa=ID`) | master | Aberto (base já trocada para master) |
+| #747 (PR 6 da paridade) | A despesa abre o painel comum no Extrato e na Competência (`?despesa=ID`) | master | No master |
 | Varredura | Fluxo de caixa e Extrato: a tabela "o que cada clique faz", as diferenças com o CA e o rótulo do mês sem ação, corrigido | master | Aberto (branch `claude/varredura-fluxo-extrato`; é o PR desta passagem) |
 
-Falta entrar: #747 e a varredura; os dois vão direto no master e não dependem um do outro.
+Falta entrar só a varredura (este PR).
 
 ## O que falta
 
