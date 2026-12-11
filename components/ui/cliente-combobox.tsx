@@ -34,9 +34,11 @@ interface Props {
   onChange: (clienteId: string, cliente?: ClienteOpcao) => void;
   initialLabel?: string;
   error?: boolean;
+  /** Um cliente que não entra na lista (ex.: o próprio cliente, ao escolher o contratante do orçamento) */
+  excluirId?: string;
 }
 
-export function ClienteCombobox({ value, onChange, initialLabel, error }: Props) {
+export function ClienteCombobox({ value, onChange, initialLabel, error, excluirId }: Props) {
   const [clientes, setClientes] = useState<ClienteOpcao[]>([]);
   const [busca, setBusca] = useState("");
   const [aberto, setAberto] = useState(false);
@@ -66,13 +68,16 @@ export function ClienteCombobox({ value, onChange, initialLabel, error }: Props)
   }, []);
 
   const termo = busca.trim().toLowerCase();
+  // Só compara o documento quando a busca tem número (sem número, "contém vazio" acharia todo cliente com CNPJ)
+  const digitos = termo.replace(/\D/g, "");
+  const visiveis = excluirId ? clientes.filter((c) => c.id !== excluirId) : clientes;
   const filtrados = termo.length >= 2
-    ? clientes.filter((c) =>
+    ? visiveis.filter((c) =>
         (c.nomeFantasia ?? c.nome).toLowerCase().includes(termo) ||
         c.nome.toLowerCase().includes(termo) ||
-        (c.cpfCnpj ?? "").replace(/\D/g, "").includes(termo.replace(/\D/g, "")),
+        (!!digitos && (c.cpfCnpj ?? "").replace(/\D/g, "").includes(digitos)),
       ).slice(0, 30)
-    : clientes.slice(0, 8);
+    : visiveis.slice(0, 8);
 
   function selecionar(c: ClienteOpcao) {
     setSelecionadoLabel(c.nomeFantasia ?? c.nome);

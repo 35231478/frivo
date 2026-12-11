@@ -40,7 +40,7 @@ export function TopoListaOrcamentos({ podeCriar }: { podeCriar: boolean }) {
   );
 }
 
-export interface ChipDef { param: ParamChip; rotulo: string; opcoes: Opcao[]; busca?: boolean }
+export interface ChipDef { param: ParamChip; rotulo: string; opcoes: Opcao[]; busca?: boolean; /** O que dizer quando o chip ainda não tem opção */ vazio?: string }
 
 /**
  * "Filtrar por:" e os chips (Field, op04). Cada chip abre a lista de opções com marcar e desmarcar; vale na hora
@@ -147,7 +147,7 @@ function Chip({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: string[]
               </button>
             );
           })}
-          {!opcoes.length && <p className="px-2 py-2 text-sm text-ink-muted">Nada com “{filtro}”.</p>}
+          {!opcoes.length && <p className="px-2 py-2 text-sm text-ink-muted" data-chip-vazio>{filtro.trim() ? `Nada com “${filtro}”.` : def.vazio ?? "Nada para escolher."}</p>}
         </div>
       )}
     </div>

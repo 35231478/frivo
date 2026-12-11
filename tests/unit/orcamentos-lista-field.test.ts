@@ -37,6 +37,12 @@ describe("chips da lista de orçamentos", () => {
     ]);
   });
 
+  it("Marcadores (as Etiquetas do Field) e Contratante aceitam mais de um", () => {
+    expect(condicoesChips({ marcadorId: "m1,m2", contratanteId: "c3" }, hoje)).toEqual([
+      { marcadores: { some: { marcadorId: { in: ["m1", "m2"] } } } }, { contratanteId: { in: ["c3"] } },
+    ]);
+  });
+
   it("sem Situações, o cancelado fica fora; com Situações, elas decidem", () => {
     expect(whereOrcamentos("e1", {}, hoje).status).toEqual({ not: "CANCELADO" });
     const w = whereOrcamentos("e1", { situacoes: "CANCELADO" }, hoje);
@@ -59,10 +65,12 @@ describe("alto da lista", () => {
     expect(f).toContain("/api/orcamentos/exportar");
   });
 
-  it("a lista põe o Colunas da tabela no alto e mostra os quatro chips", () => {
+  it("a lista põe o Colunas da tabela no alto e mostra os seis chips, na ordem do Field", () => {
     const p = ler("app/(dashboard)/orcamentos/page.tsx");
     expect(p).toContain('slotColunas="colunas-orcamentos"');
-    for (const param of ["situacoes", "moeda", "clienteId", "criadoPorId"]) expect(p).toContain(`param: "${param}"`);
+    const ordem = ["situacoes", "moeda", "clienteId", "marcadorId", "contratanteId", "criadoPorId"].map((param) => p.indexOf(`param: "${param}"`));
+    expect(ordem.every((i) => i > 0)).toBe(true);
+    expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
   });
 
   it("a planilha usa o mesmo where da lista, com o escopo do vendedor", () => {

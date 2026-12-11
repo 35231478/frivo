@@ -31,6 +31,7 @@ import { dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
 import { marcarRespostaVista } from "@/lib/orcamentos/ciclo-server";
 import { pode } from "@/lib/permissoes";
 import { VendedorDoOrcamento } from "@/components/orcamento/vendedor-orcamento";
+import { ContratanteOrcamento, MarcadoresOrcamento } from "@/components/orcamento/marcadores-contratante";
 import { PainelOrcamento } from "@/components/orcamento/painel-orcamento";
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import { MOTIVO_REABRA, lerAbaOrcamento, travadoPorVencer } from "@/lib/orcamentos/painel";
@@ -62,6 +63,9 @@ export default async function OrcamentoDetalhePage({
         ...INCLUDE_DOCUMENTO_ORCAMENTO,
         criadoPor: { select: { id: true, nome: true } },
         vendedor: { select: { id: true, nome: true } },
+        // Parte 18e: marcadores e contratante (as "Etiquetas" e o "Contratante" do Field)
+        marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
+        contratante: { select: { id: true, nome: true, nomeFantasia: true } },
         contratoGerado: { select: { id: true, numero: true } },
         osGerada: { select: { id: true, numero: true } },
         // R5: a OS de onde o orçamento nasceu (a vistoria)
@@ -132,6 +136,10 @@ export default async function OrcamentoDetalhePage({
   const podeVerOs = pode(u.permissoes, "ordens", "visualizar", u.role);
   const clienteNome = orcamento.cliente.nomeFantasia || orcamento.cliente.nome;
   const totalItens = orcamento.servicos.length + orcamento.produtos.length;
+  const podeEditarMarcas = pode(u.permissoes, "orcamentos", "editar", u.role);
+  const opcoesMarcadores = podeEditarMarcas
+    ? await prisma.osMarcador.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, cor: true } })
+    : [];
   const vendedorOpcoes = podeTrocarVendedor ? await prisma.usuario.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }) : [];
 
   const geral = (
@@ -146,6 +154,11 @@ export default async function OrcamentoDetalhePage({
             <Campo rotulo="Data de expiração">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>
             <Campo rotulo="Modelo">{LABELS_TIPO_ORCAMENTO[orcamento.tipo]}</Campo>
             <Campo rotulo="Criado por">{orcamento.criadoPor.nome} · {formatarData(orcamento.criadoEm)}</Campo>
+            <div className="sm:col-span-2">
+              <Campo rotulo="Marcadores">
+                <MarcadoresOrcamento orcamentoId={orcamento.id} iniciais={orcamento.marcadores.map((v) => v.marcador)} opcoes={opcoesMarcadores} podeEditar={podeEditarMarcas} />
+              </Campo>
+            </div>
             <div className="sm:col-span-2">
               <Campo rotulo="Descrição">{orcamento.descricao?.trim() ? <span className="whitespace-pre-line">{orcamento.descricao}</span> : <span className="text-ink-muted">Sem descrição</span>}</Campo>
             </div>
@@ -214,6 +227,10 @@ export default async function OrcamentoDetalhePage({
               <span className="inline-flex items-center gap-2">{clienteNome}
                 <EtiquetaPedido situacao={pedidos.get(orcamento.id)} alvo={{ orcamentoIds: [orcamento.id] }} />
               </span>
+            </Campo>
+            <Campo rotulo="Contratante">
+              <ContratanteOrcamento orcamentoId={orcamento.id} clienteId={orcamento.clienteId} podeEditar={podeEditarMarcas}
+                inicial={orcamento.contratante ? { id: orcamento.contratante.id, nome: orcamento.contratante.nomeFantasia || orcamento.contratante.nome } : null} />
             </Campo>
             <Campo rotulo="Localização">
               {orcamento.unidade ? (

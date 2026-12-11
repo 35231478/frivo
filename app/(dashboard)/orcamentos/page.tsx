@@ -71,7 +71,7 @@ export default async function OrcamentosPage({
 
   // R5: vistorias concluídas x orçamentos enviados x aprovados, no mesmo período (só para quem vê OS; COM-1: no escopo das OS)
   const verVistorias = pode(session!.user!.permissoes, "ordens", "visualizar", session!.user!.role);
-  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores] = await Promise.all([
+  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes] = await Promise.all([
     prisma.orcamento.count({ where }),
     prisma.cliente.findMany({
       where: { empresaId, ativo: true },
@@ -85,6 +85,10 @@ export default async function OrcamentosPage({
     verVistorias ? indicadorVistorias(empresaId, { gte: periodo.gte ?? undefined, lt: periodo.lt ?? undefined }, filtroOrdens(session!.user)) : Promise.resolve(null),
     // Chip "Criado por": quem já criou orçamento na empresa (ativo ou não)
     prisma.usuario.findMany({ where: { empresaId, orcamentosCriados: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    // Parte 18e: chip "Marcadores" (a lista da empresa, a mesma da OS; o desativado ainda em uso continua) e
+    // chip "Contratante" (só quem já é contratante de algum orçamento)
+    prisma.osMarcador.findMany({ where: { empresaId, OR: [{ ativo: true }, { vinculosOrcamento: { some: {} } }] }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.cliente.findMany({ where: { empresaId, orcamentosContratados: { some: {} } }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
   ]);
   const resumo = Object.fromEntries(CARDS_PERIODO_ORCAMENTOS.map((k, i) => {
     const a = aggCards[i] as { _sum?: { totalGeral?: unknown }; _count: number };
@@ -123,6 +127,8 @@ export default async function OrcamentosPage({
         { param: "situacoes", rotulo: "Situações", opcoes: OPCOES_SITUACOES },
         { param: "moeda", rotulo: "Moeda", opcoes: [...MOEDAS] },
         { param: "clienteId", rotulo: "Cliente", opcoes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })), busca: true },
+        { param: "marcadorId", rotulo: "Marcadores", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
+        { param: "contratanteId", rotulo: "Contratante", opcoes: contratantes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })), busca: true, vazio: "Nenhum orçamento com contratante ainda." },
         { param: "criadoPorId", rotulo: "Criado por", opcoes: autores.map((a) => ({ value: a.id, label: a.nome })), busca: true },
       ]} />
 
