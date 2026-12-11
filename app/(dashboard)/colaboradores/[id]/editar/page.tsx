@@ -8,9 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { colaboradoresSemNotificacao } from "@/lib/push/sem-notificacoes-server";
 import { textoSemNotificacoes } from "@/lib/push/regras-app";
 import { Dica } from "@/components/ui/dica";
-import { PageHeader } from "@/components/ui/page-header";
-import { StatusPill } from "@/components/ui/status-pill";
-import { InativarRegistro } from "@/components/ui/inativar-registro";
+import { PainelSobreLista } from "@/components/listagem/painel-sobre-lista";
+import { CabecalhoColaborador } from "@/components/colaborador/cabecalho-colaborador";
 import { ColaboradorForm } from "@/components/forms/colaborador-form";
 import { documentosDoColaborador } from "@/lib/colaborador/documentos-server";
 import { SELECT_FICHA_COLABORADOR } from "@/lib/colaborador/ficha";
@@ -119,22 +118,16 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
     ...colaborador,
     dataNascimento: colaborador.dataNascimento ? colaborador.dataNascimento.toISOString() : null,
     dataAdmissao: colaborador.dataAdmissao ? colaborador.dataAdmissao.toISOString() : null,
+    dataDemissao: colaborador.dataDemissao ? colaborador.dataDemissao.toISOString() : null,
   };
 
+  // Como no Field: o colaborador abre num painel por cima da lista (rota interceptada @camada/(.)[id]/editar);
+  // por um link direto, o mesmo painel, com a lista por baixo (@camada/[id]/editar)
   return (
+    <PainelSobreLista titulo={colaborador.nome} rotaLista="/colaboradores">
     <div className="max-w-4xl mx-auto">
-      <PageHeader
-        title="Editar colaborador" description={colaborador.nome} backHref="/colaboradores"
-        actions={<>
-          {!colaborador.ativo && (
-            <span data-aviso-inativo className="inline-flex items-center gap-1">
-              <StatusPill tom="previsto">Inativo</StatusPill>
-              <Dica rotulo="Inativo" texto="Fora das listas e dos seletores. Reativar volta a mostrar." />
-            </span>
-          )}
-          <InativarRegistro url={`/api/tecnicos/${colaborador.id}`} modulo="equipes" acaoReativar="gerenciar" variante="botao" ativo={colaborador.ativo} nome={colaborador.nome} entidade="colaborador" />
-        </>}
-      />
+      <CabecalhoColaborador id={colaborador.id} nome={colaborador.nome} ativo={colaborador.ativo}
+        dataDemissao={initialData.dataDemissao} motivoDemissao={colaborador.motivoDemissao ?? null} />
       {semNotificacao && (
         <div data-aviso-sem-notificacao role="status" className="mb-4 bg-atencao-claro border border-atencao/30 text-atencao-texto rounded-card px-4 py-3 text-sm">
           <strong>{textoSemNotificacoes(semNotificacao.dias)}.</strong> A empresa exige e o celular dele não recebe.{" "}
@@ -161,5 +154,6 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
       <AssinaturaColaborador colaboradorId={colaborador.id} inicial={assinatura?.url ?? null} inicialEm={assinatura?.em?.toISOString() ?? null} podeEditar />
       {podePagamento && <DadosPagamento colaboradorId={colaborador.id} />}
     </div>
+    </PainelSobreLista>
   );
 }

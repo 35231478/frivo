@@ -265,7 +265,8 @@ export async function reativarColaborador(id: string, ctx: ContextoItem): Promis
   const t = await prisma.tecnico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { ativo: true } });
   if (!t) return NAO_ENCONTRADO;
   if (t.ativo) return ok("Já estava ativo");
-  await prisma.tecnico.update({ where: { id }, data: { ativo: true, statusColaborador: "ATIVO" } });
+  // Reativar um demitido é readmitir: a demissão sai (data e motivo), como no Field
+  await prisma.tecnico.update({ where: { id }, data: { ativo: true, statusColaborador: "ATIVO", dataDemissao: null, motivoDemissao: null } });
   return ok();
 }
 

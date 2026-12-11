@@ -123,3 +123,29 @@ PR de Equipamentos. Prints: `prints/cadastros/e-antes-lista-1366.png`, `e-antes-
 - **Customizados** (campos customizados do cliente) e a aba **Campos customizados**: o Frivo não tem esse cadastro.
 - Aba **Modelos** (o estilo dos links públicos da OS e do orçamento por cliente): o Frivo tem um só modelo de relatório
   por empresa (Configurações › Impressão da OS).
+
+## Equipes: Colaboradores
+
+PR de Colaboradores. Prints: `prints/cadastros/q-antes-lista-1366.png`, `q-antes-colaborador-1366.png`,
+`q-depois-lista-1366.png`, `q-depois-colaborador-1366.png`, `q-depois-demitir-1366.png` e
+`q-depois-demitidos-1366.png`.
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Entrar | Equipes › Colaboradores | Colaboradores no menu | Sim |
+| Lista | Nome, situação e dados de cada colaborador | Colaborador (foto e nome), cargo e função, equipe, contato, atividades, avisos e **Status** (Ativo, Férias, Afastado, Inativo e, novo, **Demitido**, com a data no título). Do Frivo: os números do alto (Ativos, Inativos, **Demitidos**, Técnicos, Sem equipe, Férias e afastados, documentos), os filtros e as ações em massa | Sim (`colaboradores-field`) |
+| Abrir o colaborador | Clicar abre por cima da lista | Igual: o nome, a linha, o cartão e o lápis abrem a ficha num painel por cima da lista, que fica montada (filtros, página e rolagem). No celular, a tela toda | Sim |
+| Link direto `/colaboradores/<id>/editar` | — | Abre o mesmo painel, com a lista por baixo | Sim |
+| X do topo | Fecha e volta à lista | Igual: volta à lista como estava | Sim |
+| Esc | — | Fecha, como o X, se não há janela, menu ou campo com o foco | Sim |
+| Topo | Nome, situação, Inativar, Demitir e X | Nome, a situação (Ativo, Inativo ou "Demitido em dd/mm/aaaa", com o motivo no título), Inativar, **Demitir** e X | Sim |
+| Inativar | Inativa | O de sempre: diz o que muda (equipes, OS, login), pergunta e inativa; sai da lista padrão e volta pelo filtro Inativos. Nada é apagado. Inativo, o botão vira Reativar | Sim |
+| Demitir | Demite | **Novo.** Pede a data da demissão (hoje, por padrão; não antes da admissão) e o motivo (opcional), e passa pelas mesmas travas do Inativar (permissão `equipes › excluir`, bloqueios). O demitido fica inativo, sai da lista padrão e dos Inativos e volta pelo filtro **Demitidos**. A anotação "Demitido em …" entra nas observações, como a do Inativar. Nada é apagado. Tabela `tecnicos` ganha `data_demissao` e `motivo_demissao` (SQL aditivo `prisma/sql/2027-05-31_colaborador_demissao.sql`), rota `POST /api/tecnicos/[id]/demitir` | Sim |
+| Readmitir | — | No demitido, o Reativar vira **Readmitir** (topo e linha): volta às listas e a data e o motivo da demissão saem | Sim |
+| Dados | Dados do colaborador | Aba Dados pessoais: foto, nome, CPF, RG, nascimento, e-mail, endereço | Sim |
+| Telefones | Telefones do colaborador | Na mesma aba: Telefone, com "É WhatsApp" | Sim |
+| Jornada | Dias e horários | Aba Dados profissionais: a jornada em faixas (dias, entrada, saída, intervalo) ou em escala ("12x36…") | Sim |
+| Habilidades | Os tipos de OS que ele atende | Aba **Habilidades** (antes "Competências"): os tipos de OS que ele executa; só eles são sugeridos ao criar a OS | Sim |
+| Do Frivo, na ficha | — | Documentos, Admissão, Acesso ao app, Dados financeiros / Folha, a assinatura e os dados de pagamento, cada um com a permissão dele | Sim |
+| Salvar e Cancelar | Grava ali | No painel, voltam à lista como estava; fora dele, à lista | Sim |
+| Novo colaborador | Abre o cadastro | A janela de cadastro rápido de sempre, por cima da lista | Sim |

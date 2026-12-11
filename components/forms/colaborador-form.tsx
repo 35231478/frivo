@@ -35,6 +35,7 @@ import type { AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { toast } from "@/components/ui/avisos";
+import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import {
   X, Plus, Upload, Trash2, CalendarClock, User, Briefcase, ListChecks, FileText, Wallet, KeyRound, UserPlus,
 } from "lucide-react";
@@ -78,6 +79,7 @@ type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null };
  */
 export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha = false, podeAcesso = false, acessoInicial, podeAdmissao = false, admissao = null, cargosAdmissao = [], validadeAdmissao = 7, documentosIniciais = [], podeExcluirDocumento = false, contratoAssinado = null, podeGerarDocumento = false, podeDisciplinar = false, modelosDocumento = [], emitidosIniciais = [] }: ColaboradorFormProps & { somenteLeitura?: boolean; podeFolha?: boolean; podeAcesso?: boolean; acessoInicial?: EstadoAcessoInicial; podeAdmissao?: boolean; admissao?: AdmissaoDoRh | null; cargosAdmissao?: OpcaoCargo[]; validadeAdmissao?: number; documentosIniciais?: DocumentoLinha[]; podeExcluirDocumento?: boolean; contratoAssinado?: ContratoAssinado | null; podeGerarDocumento?: boolean; podeDisciplinar?: boolean; modelosDocumento?: ModeloDaLista[]; emitidosIniciais?: EmitidoDaTela[] }) {
   const router = useRouter();
+  const painel = usePainelSobreLista();
   const isEditing = !!initialData;
   // "Inativo" no status = inativar (exige "Equipes › Excluir", como o botão; o servidor confere de novo)
   const podeInativarColab = usePermissoes().pode("equipes", "excluir");
@@ -246,7 +248,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
       // QA-48: voltava para a lista calado
       toast(isEditing ? "Colaborador salvo." : "Colaborador cadastrado.");
       for (const aviso of Array.isArray(salvo?.avisos) ? salvo.avisos : []) toast(String(aviso), "info");
-      router.push("/colaboradores");
+      // No painel sobre a lista (como no Field), volta à lista como estava; fora dele, à lista
+      if (painel) painel.fechar(); else router.push("/colaboradores");
       router.refresh();
     } catch {
       erros.definirGeral("Erro de conexão. Tente novamente.");
@@ -264,7 +267,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
   const ABAS: { id: Aba; label: string; curto: string; icone: any; badge?: number }[] = [
     { id: "pessoais", label: "Dados pessoais", curto: "Pessoais", icone: User },
     { id: "profissionais", label: "Dados profissionais", curto: "Profissionais", icone: Briefcase },
-    { id: "competencias", label: "Competências", curto: "Competências", icone: ListChecks, badge: competenciaIds.length },
+    // Como no Field: Habilidades (os tipos de OS que ele atende)
+    { id: "competencias", label: "Habilidades", curto: "Habilidades", icone: ListChecks, badge: competenciaIds.length },
     { id: "documentos", label: "Documentos", curto: "Documentos", icone: FileText, badge: documentos.length + docsPendentes },
     ...(podeAdmissao ? [{ id: "admissao" as const, label: "Admissão", curto: "Admissão", icone: UserPlus }] : []),
     ...(podeAcesso ? [{ id: "acesso" as const, label: "Acesso ao app", curto: "Acesso", icone: KeyRound }] : []),
@@ -467,7 +471,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
 
           {/* ABA 3 — Competências */}
           <div className={cn("space-y-8", aba !== "competencias" && "hidden")} data-aba-painel="competencias">
-            <FormSection title="Competências para execução" dica="Tipos de OS que este colaborador executa. Só eles são sugeridos ao criar a OS.">
+            <FormSection title="Habilidades" dica="Tipos de OS que este colaborador executa. Só eles são sugeridos ao criar a OS.">
               {!tiposCarregados ? (
                 <p className="text-sm text-ink-subtle" data-competencias-carregando>Carregando…</p>
               ) : tiposOsVisiveis.length === 0 ? (
@@ -594,7 +598,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
         <p data-somente-leitura className="text-right text-xs text-ink-muted pt-1">Somente leitura: requer a permissão Equipes › gerenciar.</p>
       ) : (
         <div className="flex items-center justify-end gap-3 pt-1">
-          <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
+          <Button type="button" variant="secondary" onClick={() => (painel ? painel.fechar() : router.back())}>Cancelar</Button>
           <Button type="submit" loading={isSubmitting}>
             {isEditing ? "Salvar alterações" : "Cadastrar colaborador"}
           </Button>
