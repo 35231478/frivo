@@ -63,6 +63,12 @@ export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
     delegate: "contaReceber", model: "ContaReceber", singular: "receita", plural: "receitas", ordem: 1, permissao: [["financeiro", "contasReceber"]],
     modulo: "financeiro", falta: "lançar contas a receber", ignorar: ["eventos", "recebimentos"], exclusaoLogica: true,
   },
+  // Contas a pagar (Importar ▾ › Por planilha): a despesa importada sai como no Excluir da linha (cancelada, com o
+  // motivo). Os pagamentos são conferidos à parte (o da importação não conta como movimento — lib/importacao/despesas)
+  despesas: {
+    delegate: "contaPagar", model: "ContaPagar", singular: "despesa", plural: "despesas", ordem: 1, permissao: [["financeiro", "fluxoCaixa"]],
+    modulo: "financeiro", falta: "lançar contas a pagar", ignorar: ["eventos", "pagamentos"], exclusaoLogica: true,
+  },
 };
 
 /** Tolerância entre o fim da gravação e o registro do lote (o lote é criado logo depois de gravar tudo) */
@@ -145,6 +151,9 @@ export const NOMES_VINCULO: Record<string, string> = {
   pedidosFotos: "pedidos de fotos do veículo", pedidosFotosVeiculo: "pedidos de fotos do veículo",
   // Contas a receber, PR 9: a receita importada que foi parcelada, renegociada, rateada ou recebeu outro recebimento
   parcelas: "parcelas", renegociadas: "contas renegociadas nesta", rateios: "rateio", recebimentos: "recebimentos", eventos: "linha do tempo",
+  // Contas a pagar (importação de despesas): o pagamento de fora, o reembolso e o fechamento de desempenho
+  pagamentos: "pagamentos", despesaCampo: "despesa de campo", despesasReembolso: "despesas de campo reembolsadas",
+  fechamentoLinhas: "fechamentos de desempenho",
 };
 
 export const nomeVinculo = (campo: string) =>

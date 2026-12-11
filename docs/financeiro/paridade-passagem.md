@@ -91,17 +91,22 @@ item 4 do "Próximo passo".
      vem de `useCamadaModal` (`components/ui/modal.tsx`), que chama `onFechar` direto. Só o voltar do aparelho
      passa por `vigia.podeSair`.
    - O "Nova despesa ▾" continua botão direto enquanto a IA não entra (o menu teria um item só).
-4. Importar ▾ do pagar: "Por planilha manualmente" (a importação de despesas). É um PR grande; o molde é a de
-   receitas, peça por peça:
-   - `lib/importacao/receitas.ts`: as regras puras (valor, chave de duplicidade, motivos do desfazer). Fazer
-     `despesas.ts` com a chave por fornecedor (opcional na despesa), descrição, vencimento e valor.
-   - `lib/importacao/receitas-server.ts`: o contexto, `gravarReceita` e `excluirReceitaImportada`. Para a despesa,
-     gravar pelo caminho da Nova despesa (a rota `POST /api/contas-pagar` e o que ela chama).
-   - `lib/importacao/entidades.ts` (`receitas: DefImportacao`, perto da linha 1221; `ENTIDADES_IMPORTACAO`,
-     `MODULO_DA_IMPORTACAO`, `IMPORTACOES` e as permissões), `servidor.ts` (os `case "receitas"`) e
-     `lotes.ts`/`lotes-regras.ts` (o desfazer). `ImportacaoLote.entidade` é texto: não pede SQL.
-   - A página `app/(dashboard)/financeiro/contas-receber/importar/page.tsx`, e o item no Importar ▾ do pagar
-     (`contas-pagar-view.tsx`, hoje só "Nota de compra (XML)").
+4. ✅ Importar ▾ do pagar › "Por planilha manualmente" (PR da importação de despesas, sem SQL). O molde foi a de
+   receitas:
+   - Regras puras em `lib/importacao/despesas.ts`: a chave por fornecedor (opcional; sem ele, "-"), código e
+     vencimento, ou descrição, vencimento e valor; o fornecedor da linha pelo CNPJ/CPF **ou pelo nome** de um
+     fornecedor ativo; os motivos do desfazer (pagamento de fora, agendado, boleto informado, cancelada).
+   - Servidor em `lib/importacao/despesas-server.ts`. Grava pelo caminho da Nova despesa: `criarDespesa` em
+     `lib/financeiro/nova-despesa-server.ts`, cujos campos (`dadosDaNovaDespesa`) a rota `POST /api/contas-pagar`
+     passou a usar. Com `data_do_pagamento`, paga pelo valor inteiro com `registrarPagamentoPagar` (o "Informar
+     pagamento").
+   - Desfazer: estorna o pagamento da própria planilha e **cancela** a despesa, com o motivo e o evento CANCELADA. É
+     o Excluir do pagar; a conta a pagar não tem `excluidaEm`.
+   - Página: `/financeiro/contas-pagar/importar`, com a permissão da Nova despesa (Financeiro › Fluxo de caixa).
+   - O Importar ▾ do pagar tem "Por planilha manualmente" e "Nota de compra (XML)". O "Com ajuda da IA" fica fora.
+   - Testes: `importar-despesas.test.ts` e `importar-despesas-pg.test.ts`.
+   - Prints: `antes-`/`depois-pagar-importar-1366.png`, `depois-pagar-importar-pagina-1366.png` e
+     `depois-pagar-importar-previa-1366.png`.
 5. O Fluxo de caixa mensal igual ao do CA (item 7).
 6. O Vencimento original (decisão 1): SQL aditivo, gravar na primeira alteração de vencimento (editar, lote,
    renegociar) e o filtro no Extrato (`lancamentoPassa`).

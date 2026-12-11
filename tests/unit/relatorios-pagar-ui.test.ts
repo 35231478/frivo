@@ -3,7 +3,8 @@
  * Contas a pagar, P8 (proposta, Parte 4), num DOM de verdade:
  *  - topo: Nova despesa, Relatórios ▾, Importar ▾, Exportar e Imprimir, na ordem do Conta Azul;
  *  - Relatórios ▾ abre com o gráfico de despesas por categoria e a "Relação de contas a receber/pagar", que baixa o PDF com a query atual (sem a página);
- *  - Importar ▾ abre com "Nota de compra (XML)" (o "Lançar a partir de NF" de antes), só com a permissão de Estoque;
+ *  - Importar ▾ abre com "Por planilha manualmente" (a importação de despesas, com a permissão da Nova despesa) e
+ *    "Nota de compra (XML)" (o "Lançar a partir de NF" de antes, só com a permissão de Estoque);
  *  - Imprimir chama window.print; o CSS de impressão esconde os botões, a barra de filtros, a seleção, as caixas de
  *    marcar, as ações da linha, os cartões e a paginação, e mostra o filtro em texto;
  *  - no celular, tudo no "Mais opções".
@@ -11,7 +12,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { permissoesTotais } from "@/lib/permissoes";
+import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -54,7 +55,7 @@ const base = {
   fornecedor: { id: "fA", nome: "Elétrica Central", documento: "33444555000166", ativo: true, semCadastro: false },
   temBoleto: false, notaCompra: null, pedidoCompra: null,
 };
-async function tela(o: Record<string, unknown> = {}) {
+async function tela(o: Record<string, unknown> = {}, permissoes = permissoesTotais()) {
   const { ContasPagarView } = await import("@/components/financeiro/contas-pagar-view");
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   if (caixa?.isConnected) { act(() => root.unmount()); caixa.remove(); }
@@ -68,7 +69,7 @@ async function tela(o: Record<string, unknown> = {}) {
     total: 2, pagina: 1, porPagina: 25, totalFiltrado: 1700, totalAberto: 1700, podeImportarNf: true,
     ...o, filtros: { fornecedor: "", card: "", status: "", fornecedorId: "", categoria: "", centro: "", origem: "", ...(o.filtros as object | undefined) },
   };
-  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(ContasPagarView, props as any) } as any)); });
+  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(ContasPagarView, props as any) } as any)); });
   await esperar();
 }
 
@@ -103,12 +104,18 @@ describe("topo: Relatórios ▾, Importar ▾, Exportar e Imprimir", () => {
     expect($("[data-menu-acoes]")).toBeNull();
   });
 
-  it("Importar ▾ › Nota de compra (XML) leva à importação de notas; sem a permissão de Estoque, não aparece", async () => {
+  it("Importar ▾: 'Por planilha manualmente' (como no CA, com a permissão da Nova despesa) e a Nota de compra (XML) (com a de Estoque)", async () => {
     await tela();
     await clicar($("[data-importar]"));
-    expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([["lancar-nf", "Nota de compra (XML)"]]);
+    expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([["importar-planilha", "Por planilha manualmente"], ["lancar-nf", "Nota de compra (XML)"]]);
+    expect($("[data-menu-acoes] [data-item=importar-planilha]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/importar");
     expect($("[data-menu-acoes] [data-item=lancar-nf]")!.getAttribute("href")).toBe("/estoque/notas?de=contas-pagar");
+    // Sem a permissão de Estoque: só a planilha
     await tela({ podeImportarNf: false });
+    await clicar($("[data-importar]"));
+    expect($$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"))).toEqual(["importar-planilha"]);
+    // Sem lançar despesa e sem Estoque: o Importar some
+    await tela({ podeImportarNf: false }, montarPermissoes({ financeiro: ["visualizar"] }));
     expect($("[data-importar]")).toBeNull();
     expect([...$("[data-botoes-topo]")!.children].map((b) => txt(b))).toEqual(["Relatórios", "Exportar", "Imprimir"]);
   });
@@ -155,7 +162,7 @@ describe("celular", () => {
     await tela();
     await clicar($("[data-menu-topo-celular] [data-acao=menu]"));
     expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
-      ["grafico-despesas", "Gráfico de despesas por categoria"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["lancar-nf", "Importar nota de compra (XML)"], ["exportar", "Exportar"], ["imprimir", "Imprimir"],
+      ["grafico-despesas", "Gráfico de despesas por categoria"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-planilha", "Importar por planilha"], ["lancar-nf", "Importar nota de compra (XML)"], ["exportar", "Exportar"], ["imprimir", "Imprimir"],
     ]);
     expect($("[data-menu-acoes] [data-item=relacao]")!.getAttribute("href")).toBe("/api/contas-pagar/relatorios/relacao?periodo=todos&origem=NF");
     await clicar($("[data-menu-acoes] [data-item=imprimir]"));

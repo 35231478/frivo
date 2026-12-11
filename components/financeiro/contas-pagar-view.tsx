@@ -19,7 +19,8 @@ import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileText, Layers, PieChart, Plus, Printer, Repeat, ShoppingCart, Upload, X } from "lucide-react";
+import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, Layers, PieChart, Plus, Printer, Repeat, ShoppingCart, Upload, X } from "lucide-react";
+import { URL_IMPORTAR_DESPESAS } from "@/lib/importacao/despesas";
 import { textoDoFiltroPagar } from "@/lib/financeiro/relacao-pagar";
 import { hrefGraficoDespesas, ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
@@ -337,11 +338,17 @@ function ContasPagarCorpo({
                 </>
               )}
             </MenuAcoes>
-            {/* Importar: a nota de compra (o "Lançar a partir de NF" de antes), com a permissão de Estoque */}
-            {podeImportarNf && (
+            {/* Importar ▾: "Por planilha manualmente", como no Conta Azul (a permissão da Nova despesa), e a nota de
+                compra (o "Lançar a partir de NF" de antes), com a permissão de Estoque */}
+            {(podeLote || podeImportarNf) && (
               <MenuAcoes rotulo="Importar" largura="min-w-56" dadosGatilho={{ "data-importar": "" }} classeGatilho={BOTAO_TOPO}
                 gatilho={<><Upload className="w-4 h-4" /> Importar <ChevronDown className="w-3.5 h-3.5" /></>}>
-                {() => <ItemMenu id="lancar-nf" icone={FileText} href={URL_IMPORTAR_NF}>Nota de compra (XML)</ItemMenu>}
+                {() => (
+                  <>
+                    {podeLote && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_DESPESAS}>Por planilha manualmente</ItemMenu>}
+                    {podeImportarNf && <ItemMenu id="lancar-nf" icone={FileText} href={URL_IMPORTAR_NF}>Nota de compra (XML)</ItemMenu>}
+                  </>
+                )}
               </MenuAcoes>
             )}
             <button type="button" onClick={exportar} className={BOTAO_TOPO} data-exportar-pagar><Download className="w-4 h-4" /> Exportar</button>
@@ -355,6 +362,7 @@ function ContasPagarCorpo({
                   {podeLote && <ItemMenu id="grafico-despesas" icone={PieChart} href={hrefGraficoDespesas(params)}>Gráfico de despesas por categoria</ItemMenu>}
                   <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{ROTULO_RELACAO_MENU}</ItemMenu></div>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
+                  {podeLote && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_DESPESAS}>Importar por planilha</ItemMenu>}
                   {podeImportarNf && <ItemMenu id="lancar-nf" icone={Upload} href={URL_IMPORTAR_NF}>Importar nota de compra (XML)</ItemMenu>}
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
                   <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>
