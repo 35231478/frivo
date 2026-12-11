@@ -544,8 +544,12 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   if (origem) porRateio.push(origem);
   // P6, Mais filtros do Conta Azul: forma, data do lançamento, previsão, pagamento, recorrência, boleto, valor
   if (sp.forma) where.formaPagamento = sp.forma;
-  const lancamento = periodoInstanteBR(sp.lancDe, sp.lancAte);
-  if (lancamento) porRateio.push({ criadoEm: lancamento });
+  // Como no receber (#759): "Data do lançamento" é a data da despesa (a competência; sem ela, o vencimento, como na
+  // Visão de competência) e "Data de cadastro" é quando foi criada no sistema
+  const lancamento = periodoDiaCivil(sp.lancDe, sp.lancAte);
+  if (lancamento) porRateio.push({ OR: [{ dataCompetencia: lancamento }, { dataCompetencia: null, dataVencimento: lancamento }] });
+  const cadastro = periodoInstanteBR(sp.cadDe, sp.cadAte);
+  if (cadastro) porRateio.push({ criadoEm: cadastro });
   const previsao = periodoDiaCivil(sp.prevDe, sp.prevAte);
   if (previsao) porRateio.push({ previsaoPagamento: previsao });
   const pagamento = periodoDiaCivil(sp.pagDe, sp.pagAte);

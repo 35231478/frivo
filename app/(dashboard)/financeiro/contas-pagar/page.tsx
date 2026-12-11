@@ -144,6 +144,7 @@ export default async function ContasPagarPage({
         // P6: a Conta da barra, os Mais filtros do Conta Azul e a ordem das colunas
         contas: sp.contas ?? "", forma: sp.forma ?? "", lancDe: sp.lancDe ?? "", lancAte: sp.lancAte ?? "", prevDe: sp.prevDe ?? "", prevAte: sp.prevAte ?? "",
         pagDe: sp.pagDe ?? "", pagAte: sp.pagAte ?? "", recorrencia: sp.recorrencia ?? "", boleto: sp.boleto ?? "", agendado: sp.agendado ?? "", valorMin: sp.valorMin ?? "", valorMax: sp.valorMax ?? "",
+        cadDe: sp.cadDe ?? "", cadAte: sp.cadAte ?? "",
         ordem: ordem.chave, dir: ordem.dir,
         // PR C: a conta aberta no painel (?conta=; um link direto ou a página antiga da conta abrem por aqui)
         conta: sp.conta ?? "",

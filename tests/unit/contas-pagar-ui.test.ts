@@ -238,10 +238,11 @@ describe("busca e painel de filtros", () => {
     expect($("[data-painel-filtros]")).toBeNull(); // nada escolhido, nada ativo
     expect(($("[data-limpar-filtros]") as HTMLButtonElement).disabled).toBe(true); // nada a limpar
     await clicar($("[data-mais-filtros]"));
-    // P6: os do Conta Azul, na ordem dele; depois o do Frivo
+    // P6: os do Conta Azul, na ordem dele; a Data de cadastro no fim, como no receber (#759); depois o do Frivo
     expect($$("[data-filtro-opcao]").map(txt)).toEqual([
       "Fornecedor", "Categoria", "Centro de custo", "Data do lançamento", "Forma de pagamento", "Origem do lançamento", "Previsão de pagamento",
-      "Pagamento", "Recorrência", "Situação", "Situação do agendamento", "Vinculado a boleto", "Valor da parcela (de / até)", "Mostrar cancelados",
+      "Pagamento", "Recorrência", "Situação", "Situação do agendamento", "Vinculado a boleto", "Valor da parcela (de / até)", "Data de cadastro",
+      "Mostrar cancelados",
     ]);
     await clicar($("[data-filtro-opcao=centro]"));
     // o filtro virou o campo COM BUSCA: as opções (e o inativo marcado) vivem na lista aberta
