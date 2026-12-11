@@ -9,7 +9,20 @@ A varredura do Fluxo e do Extrato está em `docs/financeiro/varredura-fluxo-extr
 Todos no master: #742 (detalhe do pagar), #743 (desconto e multa no pagamento; o SQL
 `2027-05-28_pagamento_multa_desconto.sql` já está em produção), #744 (Editar empilhado no pagar), #745 (máscara de
 moeda no Editar do receber), #747 (a despesa abre o painel no Extrato e na Competência), #748 (varredura do Fluxo e
-do Extrato) e #749 (as seis Ações em lote do CA no Extrato). Nenhum PR aberto desta frente.
+do Extrato) e #749 (as seis Ações em lote do CA no Extrato). Na terceira sessão (12/12), #755 (a página
+Relatórios financeiros, item 15) também entrou.
+
+Abertos na terceira sessão (12/12), um PR pequeno por assunto, todos sem SQL. Cada um mexe nesta passagem; ao
+juntar, ficam os dois lados.
+- #756: Importar ▾ por planilha no Extrato e na Competência (item 3).
+- #759: os 12 Mais filtros do CA e o Renegociar no lote do Contas a receber (item 12).
+- #760: o erro de hidratação do cartão da Competência (item 9).
+- #762: Extrato, Mais filtros Baixa, Valor em aberto e Valor pago/recebido (item 1, parte 1).
+
+**Próximo passo:** item 1, parte 2, com o item 2. Levar até a linha do Extrato a forma de pagamento, a
+recorrência, a origem, a data de cadastro, a previsão, o vencimento original e o agendado. Depois vêm os 7
+filtros e as 3 colunas que faltam. Em seguida, o item 13: o pagar com "Data do lançamento" pela competência,
+como o receber em #759.
 
 ## O que falta contra o Conta Azul
 
