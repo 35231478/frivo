@@ -252,6 +252,7 @@ export function VistaDespesas() {
                 </p>
                 <p className="flex flex-wrap gap-x-3 text-sm">
                   <PontoEstado tom={TOM_SITUACAO[sit]} rotulo={d.erroEnvio ? "Não enviada" : d.pendente ? "No aparelho" : ROTULO_SITUACAO[d.situacao]} data-situacao-despesa={sit} />
+                  {d.doEscritorio && <span className="text-ink-muted" data-despesa-do-escritorio>Lançada pelo escritório</span>}
                   {d.corrigidaNoAparelho && !d.erroCorrecao && <span className="text-ink-muted" data-correcao-no-aparelho>Correção no aparelho</span>}
                   {d.reenviadaNoAparelho && !d.erroCorrecao && <span className="text-ink-muted" data-reenvio-no-aparelho>Reenvio no aparelho</span>}
                 </p>

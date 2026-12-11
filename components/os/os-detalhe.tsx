@@ -92,6 +92,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   // O selo da aba Formulários: o que a página contou, e depois o que a aba trouxe
   const [formulariosQtd, setFormulariosQtd] = useState<number>(typeof os.formulariosQtd === "number" ? os.formulariosQtd : 0);
   // Parte 4: o selo de Vínculos (o que a OS já tem mais as OS ligadas à mão; a aba corrige ao abrir)
+  // O selo da aba Despesas: o número que veio com a OS, e depois o da lista da aba (a despesa lançada aqui conta na hora)
+  const [despesasQtd, setDespesasQtd] = useState<number | null>(typeof os.despesasQtd === "number" ? os.despesasQtd : null);
   const [vinculosQtd, setVinculosQtd] = useState<number>(() => vinculosDaOs(os).length + (typeof os.vinculosQtd === "number" ? os.vinculosQtd : 0));
   /** Parte 2: a atividade aberta em "Editar atividade" (no lugar da Geral) */
   const [editandoAtividade, setEditandoAtividade] = useState<any | null>(null);
@@ -231,7 +233,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const naoLidasTotal = naoLidas.tecnico + (os.conversaOsAtiva !== false ? naoLidas.equipes : 0);
   // Como no Field (docs/os-field/igual-ao-field.md): Produtos e Serviços sem selo, o número fica no título dentro da aba
   const contagem = { formularios: formulariosQtd, vinculos: vinculosQtd, anexos: totalDeAnexos(os.galeria, os.aceite), orcamentos: os.orcamentos?.length ?? 0,
-    despesas: typeof os.despesasQtd === "number" ? os.despesasQtd : null, naoLidas: naoLidasTotal };
+    despesas: despesasQtd, naoLidas: naoLidasTotal };
   const resumoPrazos = resumoDosPrazos(central.prazoOs, central.falta);
 
   const itensDaOs = (tipo: "SERVICO" | "PRODUTO") => (
@@ -273,7 +275,12 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         <OsOrcamentosVinculados osId={os.id} clienteId={os.cliente.id} numeroOs={os.chamadoNumero ?? os.numero} vinculados={os.orcamentos ?? []} />
       </section>
     ),
-    despesas: () => <DespesasCampoOs osId={os.id} />,
+    despesas: () => (
+      <DespesasCampoOs osId={os.id} podeEditar={pode("ordens", "editar")} cancelada={os.status === "CANCELADA"} onContagem={(n) => setDespesasQtd((q) => (q === null ? q : n))}
+        atividades={(os.atividades ?? []).filter((a: any) => a.status !== "CANCELADA").map((a: any) => ({
+          id: a.id, titulo: a.titulo, tecnicoId: a.tecnico?.id ?? null, equipe: (a.tecnicosEquipe ?? []).map((t: any) => t.tecnico?.id).filter(Boolean),
+        }))} />
+    ),
     // OS igual ao Field: a lista das movimentações (Depósito/Inventário, busca, o vazio com o 0). Frivo: "Conferir
     // materiais" e "Solicitar compra" no alto, cada um abrindo o seu bloco recolhido logo abaixo da lista
     movimentacoes: () => (

@@ -819,7 +819,7 @@ são os mesmos. `EdicaoLancamento.noPainel` (opcional) é o ponto novo do formul
   deixaram de ser links).
 - Com Postgres de verdade (`PG_TESTE_URL`): `decisoes-config-pg` (a rota devolve o mesmo que `dadosDoEditarPagar`;
   409 na conta paga e na cancelada; 403 sem permissão; 404 de outra empresa).
-- Suíte inteira: no PR.
+- Suíte inteira (sem Postgres): 971 arquivos passaram (580 pulados), 13.019 testes, nenhuma falha.
 
 ### Prints (PR E)
 

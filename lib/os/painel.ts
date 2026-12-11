@@ -15,6 +15,15 @@ export function fecharPainelOs(modo: ModoPainelOs): "voltar" | "ir-para-lista" {
 }
 
 /**
+ * O Esc fecha a OS (como o X)? Só quando nada mais quer o Esc: ninguém o tratou antes, a pessoa não está digitando
+ * (o Esc do campo é do campo) e não há outra camada aberta por cima (janela, gaveta, painel do lançamento, menu, lista
+ * de opções), que fecha primeiro.
+ */
+export function escFechaPainelOs(x: { jaTratado: boolean; digitando: boolean; outrasCamadas: number }): boolean {
+  return !x.jaTratado && !x.digitando && x.outrasCamadas === 0;
+}
+
+/**
  * As páginas fixas dentro de /ordens: não são OS. A camada por baixo (a lista, num link direto) não aparece nelas,
  * e a rota interceptada mostra a página no lugar, sem painel.
  */

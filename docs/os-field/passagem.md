@@ -5,43 +5,56 @@ atualizada na tarde do mesmo dia, quando a construção parou (seção seguinte)
 documentos da fase 1 estão nesta pasta: `README.md`, `diagnostico.md`, `proposta.md`, `perguntas.md`,
 `rascunho/` e `prints/`. Em dúvida, vale a `proposta.md`.
 
-## Situação em 11/12 (passagem desta sessão: o contexto chegou ao limite)
+## Situação em 11/12, à noite (passagem desta sessão)
 
-**Publicado:** as partes 1 a 7 do plano (`igual-ao-field.md`), nos PRs #715, #716, #724 e #726. Os SQLs até o
-`2027-05-26_os_resumo_marcadores.sql` estão no banco. O mapa de cada clique, aba por aba, está em `cliques.md`.
+**Publicado antes:** partes 1 a 8a do plano (`igual-ao-field.md`), nos PRs #715, #716, #724, #726 e #732. O painel
+comum "Detalhe do lançamento" entrou pelo #731 (sessão do financeiro).
 
-**Neste PR (parte 8a):** a aba Despesas mostra em cada linha o que a despesa virou no financeiro, e "Abrir no
-financeiro" leva a Despesas de campo filtrado pela OS. A ligação despesa → conta a pagar foi conferida no banco real
-(`PG_TESTE_URL=... npx vitest run tests/unit/app-campo-leva2-despesas-pg`): do bolso aprovada gera uma conta de
-reembolso sozinha; paga pela empresa só entra no custo da OS, sem conta a pagar (decisão já gravada em
-`lib/execucao/despesas.ts`; confirmar com o Edione se ele quer também um lançamento "pago" para a despesa paga pela
-empresa, para ela aparecer no caixa).
+**PRs desta sessão:**
 
-### O que falta, na ordem (PRs pequenos, avisar numa linha ao abrir cada um)
+| PR | Branch | O que faz | Situação |
+|---|---|---|---|
+| #734 | `claude/friendly-cannon-0uoox7` | Parte 9a, **Movimentações** igual ao Field: "Filtrar por" Depósito/Inventário com contagem, busca, lista com o que cada movimento fez, vazio com o 0. Frivo no alto: "Conferir materiais" e "Solicitar compra". Rota `GET /api/ordens/[id]/movimentacoes`, só leitura | Publicado |
+| #735 | `…-p2` | Parte 9b, **Orçamentos** igual ao Field: "Orçamentos (n)", "Adicionar orçamento", "Vincular existente", vazio com o 0, "Remover da OS" só desfaz a ligação | Publicado |
+| #736 | `…-p3` | Parte 9c, **Cobrança** com o painel comum do #731; o link da própria OS no painel fecha o painel | Vai dentro do #741 (o Edione fecha o #736) |
+| #741 | `…-p4` (base master) | Parte 9d, **varredura** da OS e da lista (Esc fecha a OS, "Registrar uso do produto", motivos nos desabilitados, tabela da Lista de OS). Traz o master (#737, #739, #742): o conflito em `contas-receber-vinculadas.tsx` foi resolvido mantendo o painel comum (props `painel`, `onAbrirPainel`, `onFecharPainel` do master) e o embrulho do link da própria OS | CI verde, PRONTO PARA PUBLICAR |
+| #746 | `…-p5` (base `…-p4`) | Parte 10, **"Adicionar despesa"** pelo escritório (pendência 1): a janela do Field + Dia e Quem pagou; entra "a aprovar" e segue o caminho da despesa do app (`lancarDespesaEscritorio` em `lib/execucao/despesas.ts`, `POST /api/ordens/[id]/despesas-campo`); o app mostra "Lançada pelo escritório" e não corrige; o selo da aba acompanha | Aberto; publicar depois do #741 |
 
-1. **Movimentações igual ao Field:** lista e botão no alto, vazio com o 0 e o texto curto, como Produtos e Serviços
-   (`components/os/os-detalhe.tsx`, aba `movimentacoes`). Frivo: "Conferir materiais" e "Solicitar compra" no alto.
-2. **Orçamentos igual ao Field:** mesmo padrão (`OsOrcamentosVinculados`). "Remover da OS" só desfaz a ligação.
-3. **Cobrança (Frivo):** a conta a receber usa `ContasReceberVinculadas` (`components/os/os-financeiro.tsx`). O PR #731
-   da sessão do financeiro faz o "Abrir" dela abrir o painel comum "Detalhe do lançamento" ali mesmo
-   (`components/financeiro/detalhe/`, hook `useDetalheNaUrl` com `aceitar` só para as contas da OS). **Não criar outro
-   painel.** Depois que o #731 entrar: conferir no navegador que o Abrir da aba Cobrança abre o painel, que Voltar, X,
-   Esc e o voltar do navegador fecham e deixam na aba Cobrança, e registrar em `cliques.md`.
-4. **Varredura completa (pedido do Edione às 20:04):** a tela da OS **e a lista de OS**. Entrar e sair de cada aba,
-   botão, menu, gaveta e modal; comparar com os prints do Field; corrigir cada diferença; tabela "o que cada clique
-   faz" em `cliques.md` (a da OS está feita; falta a da lista de OS). Scripts que ajudam (refazer, o scratchpad some):
-   uma varredura com Playwright que abre cada aba com `?aba=`, abre os recolhidos e lista cada botão visível com a
-   ação ou o motivo de estar desabilitado; e outra que confere entrar/sair/voltar.
-5. **Pendências já anotadas em `cliques.md`:** lançar despesa pelo escritório; Esc no menu Mais opções
-   (`components/ui`, fora do escopo); "Visualizado em" gravado pelo app; tela de Marcadores e Classificações;
-   idioma, "Ver mais" e totais no relatório do cliente; responder pelo portal.
+Nenhum SQL nesta sessão. A despesa paga pela empresa **continua** sem lançamento no caixa (a lançada pelo
+escritório também): a pergunta está com o Edione e não se muda até ele responder.
+
+**Prints do Field que não chegaram:** o pedido falava em 30 prints, com fl-01 a fl-10 (lista de OS, filtros, colunas,
+OS por cima da lista, Despesas com o modal "Adicionar despesa", Movimentações, Orçamentos, Produtos). Só chegaram 20
+(as telas da OS 335347/335331/335377). Movimentações, Orçamentos e Produtos foram feitos pela descrição do pedido.
+
+### O que falta, na ordem
+
+1. **Quando os prints fl-01 a fl-10 chegarem:** comparar a lista de OS (filtros, colunas, ordem, paginação) e a OS
+   por cima da lista com o Field, e corrigir cada diferença. A tabela da lista já está em `cliques.md`.
+2. ~~Despesas, "Adicionar despesa"~~: feito no #746. Quando o Edione responder sobre a despesa paga pela empresa,
+   a mudança vale para as duas (app e escritório): é a aprovação (`aprovarDespesa`) que decide.
+3. **Pendências 2 a 6 de `cliques.md`**, na ordem sugerida: tela de Marcadores e Classificações em Configurações
+   (renomear e desativar; hoje só cria pela OS); idioma, "Ver mais" e totais no relatório do cliente; responder pelo
+   portal; "Visualizado em" gravado pelo app (sessão do app); Esc no menu Mais opções (`components/ui`, fora do
+   escopo desta frente).
+4. **Testes de banco locais:** `PG_TESTE_URL="postgresql://frivo:frivo@localhost:5432/frivo_qa" npx vitest run
+   tests/unit/os-despesa-escritorio-pg` (o usuário `frivo` cria e apaga o schema de teste).
 
 ### Como rodar aqui
 
-- Banco local: `service postgresql start` (cai quando a máquina reinicia); base `frivo_qa`, login
-  `marina@polarclima.exemplo` / `demo-prints-polar`, OS de demonstração OS-1270.
+- Banco local: `service postgresql start` (cai quando a máquina reinicia). Criar o usuário e a base se não
+  existirem (usuário `frivo`, senha `frivo`, base `frivo_qa`), depois `npx prisma db push` e a semente
+  `npx vite-node --config vitest.config.ts scripts/vendas/seed-demo.ts`. Login `marina@polarclima.exemplo` /
+  `demo-prints-polar`. OS de demonstração: OS-1270 (com itens) e OS-1220 (abas vazias).
+- A semente não traz movimentações de estoque: para ver a aba Movimentações cheia, inserir à mão no banco local
+  umas linhas em `movimentacoes_estoque` (origem OS, `ref_id` = id da OS) e uma em `estoque_transferencias`
+  (`ordem_servico_id`).
 - Servidor: `npx next dev -p 3217` com `DATABASE_URL`, `DIRECT_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL` e
-  `AUTH_TRUST_HOST=true`. Parar o servidor antes do typecheck (falta memória). Não rodar tsc e vitest juntos.
+  `AUTH_TRUST_HOST=true`. Em segundo plano, dar tempo longo (o padrão de 30 minutos derruba o servidor). Parar o
+  servidor antes do typecheck (falta memória). Não rodar tsc e vitest juntos.
+- Playwright: `networkidle` nunca assenta na OS; esperar por seletor (`[data-abas-os]`). Em `.mjs`, carregar com
+  `createRequire(import.meta.url)("playwright")`. O servidor de desenvolvimento leva 1,5 a 3 s para abrir a OS de
+  novo depois do X: não é defeito.
 
 ## Situação em 10/12, à tarde: construção parada, refazer bem igual ao Field
 
