@@ -424,7 +424,7 @@ async function ligarChave(tx: Tx, p: { empresaId: string; usuarioId: string | nu
   sentido(false);
   const b = await registrarPagamentoPagar(tx, {
     empresaId: p.empresaId, contaId: alvo.id,
-    pagamento: { valor: reais(cent(c.saldoRestante)), dataPagamento: item.data, contaBancariaId: conta, banco: item.contaBancaria.nome, observacao: OBS, jurosMulta: 0 },
+    pagamento: { valor: reais(cent(c.saldoRestante)), dataPagamento: item.data, contaBancariaId: conta, banco: item.contaBancaria.nome, observacao: OBS, jurosMulta: 0, usuarioId: p.usuarioId },
   });
   await ligar(tx, p.empresaId, item, p.usuarioId, { pagamentoId: b.pagamento.id });
   return cent(c.saldoRestante);
@@ -531,12 +531,13 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
         fornecedorId: fornecedor.fornecedorId ?? null, fornecedor: fornecedor.nome ?? "", fornecedorCnpj: fornecedor.documento ?? null,
         valorTotal: valor, valorPago: 0, saldoRestante: valor, status: "PENDENTE", dataVencimento: item.data,
         contaBancariaId: item.contaBancariaId, categoriaId: categoria.categoriaId ?? null, centroCustoId: centro.centroCustoId ?? null,
+        criadoPorId: p.usuarioId ?? null,
       },
       select: { id: true },
     });
     const b = await registrarPagamentoPagar(tx, {
       empresaId: p.empresaId, contaId: conta.id,
-      pagamento: { valor, dataPagamento: item.data, contaBancariaId: item.contaBancariaId, banco: item.contaBancaria.nome, observacao: OBS, jurosMulta: 0 },
+      pagamento: { valor, dataPagamento: item.data, contaBancariaId: item.contaBancariaId, banco: item.contaBancaria.nome, observacao: OBS, jurosMulta: 0, usuarioId: p.usuarioId },
     });
     await ligar(tx, p.empresaId, item, p.usuarioId, { pagamentoId: b.pagamento.id });
     return { itemId: item.id, contaId: conta.id };

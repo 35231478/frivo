@@ -64,6 +64,7 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
       "Contas a receber", "Medições", "Faturamento de contratos",
       "Extrato de movimentações",
       "Fluxo de caixa",
+      "Histórico",
       "Cadastros",
       "Notas fiscais", "Dados fiscais (NFS-e)", "Custo de pessoal",
     ]);
@@ -87,7 +88,7 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
     const itens = ordem();
     expect(itens).toContain("Contas a receber");
     expect(itens).toContain("Painel financeiro");
-    for (const fora of ["Extrato de movimentações", "Visão de competência", "Fluxo de caixa", "Medições", "Notas fiscais", "Custo de pessoal"]) {
+    for (const fora of ["Extrato de movimentações", "Visão de competência", "Fluxo de caixa", "Histórico", "Medições", "Notas fiscais", "Custo de pessoal"]) {
       expect(itens, fora).not.toContain(fora);
     }
   });

@@ -33,6 +33,8 @@ export interface NovoPagamentoPagar {
   observacao?: string | null;
   /** D11: a diferença acima do saldo que a pessoa confirmou na tela como juros ou multa */
   jurosMulta?: number | null;
+  /** Quem informou (Financeiro › Histórico); nulo = o Frivo */
+  usuarioId?: string | null;
 }
 
 /**
@@ -62,6 +64,7 @@ export async function registrarPagamentoPagar(tx: Tx, p: { empresaId: string; co
       comprovante: d.comprovante || null,
       observacao: d.observacao || null,
       jurosMulta: juros > 0 ? juros : null,
+      usuarioId: d.usuarioId ?? null,
     },
   });
   if (juros > 0) await tx.contaPagar.update({ where: { id: conta.id }, data: { valorTotal: centavos(Number(conta.valorTotal) + juros) } });

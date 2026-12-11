@@ -13,6 +13,7 @@ import { temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { lerRateio, redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
 import { acompanharValorNoRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { estornarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
+import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { temRateio } from "@/lib/financeiro/rateio";
 import {
   chaveDoVencimento, motivoLotePagar, motivoLoteReceber, novoVencimento, resumoLote, type AcaoLote, type ItemLote, type ParamsVencimento,
@@ -231,6 +232,7 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
           data: {
             contaPagarId: c.id, valor: item.saldo, dataPagamento: data, formaPagamento: p.formaPagamento ?? null,
             contaBancariaId: saida, banco: (saida && nomeDaConta.get(saida)) || p.banco?.trim() || null, observacao: "Baixa em lote",
+            usuarioId: p.usuarioId ?? null,
           },
         });
         await recalcularContaPagar(c.id, tx);
@@ -283,6 +285,12 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
         // D12: o motivo pedido na tela fica na conta (o mesmo campo do cancelamento na própria conta)
         await tx.contaPagar.update({ where: { id: c.id }, data: { status: "CANCELADO", motivoCancelamento: p.motivo!.trim() } });
         feitas.push({ id: c.id, numero: c.numero, detalhe: "Cancelada" });
+      }
+      // Financeiro › Histórico: a edição em lote (o que mudou) e o cancelamento (o motivo) na linha do tempo da despesa
+      if (p.acao === "vencimento" || p.acao === "valor" || p.acao === "conta") {
+        await registrarEventoCP({ empresaId: p.empresaId, contaPagarId: c.id, tipo: "EDITADA", detalhe: feitas.at(-1)?.detalhe, usuarioId: p.usuarioId }, tx);
+      } else if (p.acao === "cancelar") {
+        await registrarEventoCP({ empresaId: p.empresaId, contaPagarId: c.id, tipo: "CANCELADA", detalhe: p.motivo, usuarioId: p.usuarioId }, tx);
       }
     }
     return {

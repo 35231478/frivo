@@ -587,6 +587,7 @@ model Empresa {
   conciliacoes            Conciliacao[]
   conciliacaoPreferencia  ConciliacaoPreferencia?
   contaReceberEventos     ContaReceberEvento[]
+  contaPagarEventos       ContaPagarEvento[]
   recebimentosReceber     ContaReceberRecebimento[]
   fornecedores            Fornecedor[]
   emailTemplates          EmailTemplate[]
@@ -1233,6 +1234,9 @@ model Usuario {
   estornosReceber        ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoEstorno")
   estornosPagar          PagamentoContaPagar[]       @relation("PagamentoContaPagarEstorno")
   contasPagarAgendadas   ContaPagar[]                @relation("ContaPagarAgendadoPor")
+  contasPagarCriadas     ContaPagar[]                @relation("ContaPagarCriadoPor")
+  pagamentosPagar        PagamentoContaPagar[]       @relation("PagamentoContaPagarUsuario")
+  contaPagarEventos      ContaPagarEvento[]          @relation("ContaPagarEventoUsuario")
   perdasReceber          ContaReceber[]              @relation("ContaReceberPerdaPor")
   pedidoCompraEventos    PedidoCompraEvento[]        @relation("PedidoCompraEventoAutor")
   pedidoCompraVinculos   PedidoCompraVinculo[]       @relation("PedidoCompraVinculoAutor")
@@ -5795,6 +5799,9 @@ model ContaPagar {
   /// situação mostra "Agendado" até a conta ser paga. Não mexe em saldo, status nem nos cards
   agendadoEm         DateTime?        @map("agendado_em")
   agendadoPorId      String?          @map("agendado_por_id")
+  /// Histórico do financeiro (docs/financeiro/paridade-demais-telas.md, Parte 5): quem criou a despesa. Nulo = o Frivo
+  /// criou sozinho (nota de compra, reembolso, repetição, comissão) ou a conta é de antes desta coluna
+  criadoPorId        String?          @map("criado_por_id")
   /// PARCELADO (P1): cada parcela é uma conta a pagar inteira. Todas apontam para a 1ª parcela (inclusive ela),
   /// que é o lançamento; o número e o total viram o "2/3" da lista. As duplicatas da nota de compra gravam o
   /// número e o total. Nulos nas contas antigas (prisma/sql/2027-05-20_nova_despesa.sql)
@@ -5823,6 +5830,9 @@ model ContaPagar {
   projeto             Projeto?                    @relation("ContaPagarProjeto", fields: [projetoId], references: [id], onDelete: SetNull)
   contaBancaria       ContaBancaria?              @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
   agendadoPor         Usuario?                    @relation("ContaPagarAgendadoPor", fields: [agendadoPorId], references: [id], onDelete: SetNull)
+  criadoPor           Usuario?                    @relation("ContaPagarCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  /// A linha do tempo da despesa (editada, excluída), como a da receita
+  eventos             ContaPagarEvento[]
   /// O lançamento parcelado (a 1ª parcela) e as parcelas dele
   lancamento          ContaPagar?                 @relation("ParcelasDaDespesa", fields: [lancamentoId], references: [id], onDelete: Restrict)
   parcelas            ContaPagar[]                @relation("ParcelasDaDespesa")
@@ -5948,9 +5958,12 @@ model PagamentoContaPagar {
   estornadoEm    DateTime?       @map("estornado_em")
   motivoEstorno  String?         @map("motivo_estorno")
   estornadoPorId String?         @map("estornado_por_id")
+  /// Quem informou o pagamento (Histórico do financeiro). Nulo = o Frivo ou pagamento de antes da coluna
+  usuarioId      String?         @map("usuario_id")
   criadoEm       DateTime        @default(now()) @map("criado_em")
 
   contaPagar    ContaPagar     @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+  usuario       Usuario?       @relation("PagamentoContaPagarUsuario", fields: [usuarioId], references: [id], onDelete: SetNull)
   estornadoPor  Usuario?       @relation("PagamentoContaPagarEstorno", fields: [estornadoPorId], references: [id], onDelete: SetNull)
   contaBancaria ContaBancaria? @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
   /// A linha do extrato do banco ligada a este pagamento (conciliação)
@@ -5958,6 +5971,28 @@ model PagamentoContaPagar {
 
   @@index([contaBancariaId])
   @@map("pagamentos_conta_pagar")
+}
+
+/// Linha do tempo da despesa, como a da receita (conta_receber_eventos): só o que não tem outro registro. A criação
+/// fica na própria conta (criado_por_id) e o pagamento em pagamentos_conta_pagar; aqui, a edição e a exclusão. Lida
+/// pelo Financeiro › Histórico (lib/financeiro/historico-server.ts).
+model ContaPagarEvento {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  contaPagarId String   @map("conta_pagar_id")
+  /// EDITADA | CANCELADA (o "Excluir lançamento" da despesa)
+  tipo         String
+  detalhe      String?  @db.Text
+  usuarioId    String?  @map("usuario_id")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contaPagar ContaPagar @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+  usuario    Usuario?   @relation("ContaPagarEventoUsuario", fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([contaPagarId, criadoEm])
+  @@index([empresaId, criadoEm])
+  @@map("conta_pagar_eventos")
 }
 
 // ─────────────────────────────────────────────

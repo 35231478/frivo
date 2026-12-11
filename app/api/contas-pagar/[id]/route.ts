@@ -15,6 +15,8 @@ import { lerMotivoCancelamento } from "@/lib/financeiro/motivo-cancelamento";
 import { distribuirRateio, motivoRateioInvalido, principalDoRateio, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ErroRateio, rateioSchema } from "@/lib/financeiro/rateio-receber-server";
 import { conferirRateioDespesa, gravarRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
+import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
+import { descreverAlteracoes, type AlteracaoConta } from "@/lib/financeiro/conta-receber-gestao";
 
 /**
  * O corpo da edição + o rateio (P3): uma lista troca as linhas; null tira o rateio (a categoria e o centro de custo
@@ -185,6 +187,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
       },
     });
     if (linhasNovas) await gravarRateioPagar(tx, { empresaId, contaId: id, linhas: linhasNovas });
+    // Financeiro › Histórico: o que mudou, na linha do tempo da despesa (sem mudança, nada é gravado)
+    await registrarEventoCP({
+      empresaId, contaPagarId: id, tipo: "EDITADA", usuarioId: guard.session.user.id ?? null,
+      detalhe: oQueMudou(existente, d, { valorEVencimentoAqui, categoriaId: categoria.categoriaId, centroCustoId: centro.centroCustoId, contaBancariaId: contaPagamento.contaBancariaId }),
+    }, tx);
   });
   if (obra.projetoId !== undefined) await registrarContaNaObra(empresaId, { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" }, existente.projetoId, obra.projetoId, { numero: existente.numero, descricao: d.descricao ?? existente.descricao, valorTotal: d.valorTotal ?? existente.valorTotal });
   const conta = await recalcularContaPagar(id);
@@ -206,6 +213,37 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   // D12 (05/12): o motivo é pedido e fica na conta, com a mesma regra do cancelamento em lote
   const lido = lerMotivoCancelamento(await req.json().catch(() => null));
   if (lido.erro !== undefined) return NextResponse.json({ erro: lido.erro, campo: "motivo" }, { status: 400 });
-  await prisma.contaPagar.update({ where: { id }, data: { status: "CANCELADO", motivoCancelamento: lido.motivo } });
+  await prisma.$transaction([
+    prisma.contaPagar.update({ where: { id }, data: { status: "CANCELADO", motivoCancelamento: lido.motivo } }),
+    prisma.contaPagarEvento.create({ data: { empresaId, contaPagarId: id, tipo: "CANCELADA", detalhe: lido.motivo || null, usuarioId: guard.session.user.id ?? null } }),
+  ]);
   return NextResponse.json({ ok: true });
+}
+
+const diaIso = (v: Date | string | null | undefined) => (v ? new Date(v).toISOString().slice(0, 10) : null);
+
+/** O texto do evento "Editou a despesa": os campos de texto, valor e datas como no receber; os vínculos, só "alterado" */
+function oQueMudou(
+  a: { descricao: string; valorTotal: unknown; dataVencimento: Date | null; formaPagamento: string | null; observacao: string | null; dataCompetencia: Date | null; codigoReferencia: string | null; categoriaId: string | null; centroCustoId: string | null; contaBancariaId: string | null },
+  d: z.infer<typeof schemaEdicao>,
+  o: { valorEVencimentoAqui: boolean; categoriaId?: string | null; centroCustoId?: string | null; contaBancariaId?: string | null },
+): string {
+  const antes: AlteracaoConta = {
+    descricao: a.descricao, valor: Number(a.valorTotal), dataVencimento: diaIso(a.dataVencimento), formaPagamento: a.formaPagamento,
+    observacao: a.observacao, dataCompetencia: diaIso(a.dataCompetencia), codigoReferencia: a.codigoReferencia,
+  };
+  const depois: AlteracaoConta = {
+    ...(d.descricao !== undefined && { descricao: d.descricao }),
+    ...(o.valorEVencimentoAqui && d.valorTotal !== undefined && { valor: d.valorTotal }),
+    ...(o.valorEVencimentoAqui && d.dataVencimento !== undefined && { dataVencimento: d.dataVencimento ? d.dataVencimento.slice(0, 10) : null }),
+    ...(d.formaPagamento !== undefined && { formaPagamento: d.formaPagamento || null }),
+    ...(d.observacao !== undefined && { observacao: d.observacao || null }),
+    ...(d.dataCompetencia !== undefined && { dataCompetencia: d.dataCompetencia ? d.dataCompetencia.slice(0, 10) : null }),
+    ...(d.codigoReferencia !== undefined && { codigoReferencia: d.codigoReferencia || null }),
+  };
+  const partes = [descreverAlteracoes(antes, depois)].filter(Boolean);
+  if (o.categoriaId !== undefined && (o.categoriaId ?? null) !== a.categoriaId) partes.push("Categoria alterada");
+  if (o.centroCustoId !== undefined && (o.centroCustoId ?? null) !== a.centroCustoId) partes.push("Centro de custo alterado");
+  if (o.contaBancariaId !== undefined && (o.contaBancariaId ?? null) !== a.contaBancariaId) partes.push("Conta de pagamento alterada");
+  return partes.join("; ");
 }

@@ -57,7 +57,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const r = await prisma.$transaction((tx) => registrarPagamentoPagar(tx, {
       empresaId, contaId: id,
-      pagamento: { ...d, dataPagamento: new Date(d.dataPagamento), contaBancariaId: saida.contaBancariaId ?? null, banco: saida.banco ?? d.banco ?? null },
+      pagamento: { ...d, dataPagamento: new Date(d.dataPagamento), contaBancariaId: saida.contaBancariaId ?? null, banco: saida.banco ?? d.banco ?? null, usuarioId: guard.session.user.id ?? null },
     }), { timeout: 20_000 });
     return NextResponse.json(r.conta, { status: 201 });
   } catch (e) {

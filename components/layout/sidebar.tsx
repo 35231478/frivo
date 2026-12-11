@@ -19,6 +19,7 @@ import { Stamp, AlertTriangle,
   Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   ChevronLeft, MoreVertical, LogOut, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
+  History,
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;
@@ -171,6 +172,8 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro/extrato", icone: ScrollText, label: "Extrato de movimentações", modulo: "financeiro", acao: "fluxoCaixa" },
       // auditoria 05/12, N3: a mesma ação que a página exige (fluxo-caixa/page.tsx)
       { href: "/financeiro/fluxo-caixa", icone: TrendingUp, label: "Fluxo de caixa", modulo: "financeiro", acao: "fluxoCaixa" },
+      // Histórico (docs/financeiro/paridade-demais-telas.md, Parte 5): depois do Fluxo de caixa, como no Conta Azul
+      { href: "/financeiro/historico", icone: History, label: "Histórico", modulo: "financeiro", acao: "fluxoCaixa" },
       {
         // Plano de categorias (Contas a receber, PR 2) e Fornecedores: Financeiro › Cadastros, como lá
         tipo: "grupo", label: "Cadastros", icone: Tags, itens: [
