@@ -127,6 +127,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   qrcodes: "QR Codes",
   "qr-code": "QR Code",
   relatorio: "Relatório",
+  relatorios: "Relatórios",
   imprimir: "Imprimir",
   executar: "Executar",
   foto: "Foto",

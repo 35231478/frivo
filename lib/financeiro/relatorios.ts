@@ -1,0 +1,105 @@
+import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
+import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
+
+/**
+ * Relatórios (docs/financeiro/relatorios.md): a página única que reúne os relatórios, no desenho do Conta Azul
+ * (grupos que abrem e fecham; cada relatório com o nome, uma linha do que mostra e a estrela de favorito).
+ *
+ * Só entra o que o Frivo já tem e abre de verdade. O que o Conta Azul tem e o Frivo não (DRE, Visão de caixa,
+ * Análise de inadimplentes, relatórios personalizados, agendador…) fica fora e está listado no documento.
+ * Os grupos seguem a ordem do Conta Azul; grupo sem relatório visível para a pessoa não aparece.
+ */
+
+/** A página (o item "Relatórios financeiros" dos menus Relatórios ▾ e o menu lateral) */
+export const URL_RELATORIOS = "/financeiro/relatorios";
+
+/** Como o clique abre o relatório: a tela no lugar, a impressão numa aba nova ou o PDF baixado */
+export type ModoRelatorio = "pagina" | "aba" | "baixar";
+
+export interface Relatorio {
+  id: string;
+  nome: string;
+  /** Uma linha: o que o relatório mostra */
+  descricao: string;
+  href: string;
+  modo: ModoRelatorio;
+}
+
+export interface GrupoRelatorios {
+  id: string;
+  nome: string;
+  relatorios: Relatorio[];
+}
+
+/** O que a pessoa precisa para abrir o relatório: o módulo ligado na empresa e a permissão da tela de destino */
+interface Exige { modulo: string; permissao: [string, Acao] }
+interface Definicao extends Relatorio { exige: Exige }
+
+const FLUXO: Exige = { modulo: "financeiro", permissao: ["financeiro", "fluxoCaixa"] };
+
+/** O catálogo, na ordem do Conta Azul. `ano` é o ano de hoje em Brasília (o Fluxo mensal abre nele). */
+export function catalogoRelatorios(ano: number): { id: string; nome: string; relatorios: Definicao[] }[] {
+  return [
+    {
+      id: "fluxo-caixa", nome: "Fluxo de caixa", relatorios: [
+        { id: "fluxo-diario", nome: "Fluxo de caixa diário", href: "/financeiro/fluxo-caixa", modo: "pagina", exige: FLUXO,
+          descricao: "Recebimentos, pagamentos, transferências e o saldo de cada dia do mês, em gráfico e tabela." },
+        { id: "fluxo-mensal", nome: "Fluxo de caixa mensal", href: hrefFluxoMensal(ano), modo: "pagina", exige: FLUXO,
+          descricao: "Recebimentos e pagamentos por categoria, mês a mês no ano, previsto e realizado." },
+      ],
+    },
+    {
+      id: "analise-financeira", nome: "Análise financeira", relatorios: [
+        { id: "analise-categorias", nome: "Análise por categorias", href: "/financeiro/fluxo-caixa/categorias", modo: "pagina", exige: FLUXO,
+          descricao: "Quanto entrou e saiu em cada categoria no período, realizado ou previsto." },
+        { id: "relacao-receber", nome: "Relação de contas a receber", href: "/api/contas-receber/relatorios/relacao", modo: "baixar",
+          exige: { modulo: "financeiro", permissao: ["financeiro", "contasReceber"] },
+          descricao: "PDF das contas a receber com vencimento no mês, agrupadas por vencimento, com subtotais e total." },
+        { id: "relacao-pagar", nome: "Relação de contas a pagar", href: "/api/contas-pagar/relatorios/relacao", modo: "baixar",
+          exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
+          descricao: "PDF das contas a pagar com vencimento no mês, agrupadas por vencimento, com subtotais e total." },
+        { id: "relacao-lancamentos", nome: "Relação de lançamentos no caixa", href: "/financeiro/extrato/imprimir", modo: "aba", exige: FLUXO,
+          descricao: "Os lançamentos do mês em todas as contas, com a situação, o valor e o saldo, pronto para imprimir." },
+      ],
+    },
+    {
+      id: "vendas", nome: "Vendas", relatorios: [
+        { id: "faturamento-contratos", nome: "Faturamento de contratos", href: "/financeiro/faturamento-contratos", modo: "pagina",
+          exige: { modulo: "financeiro", permissao: ["financeiro", "medicoes"] },
+          descricao: "Cada contrato com faturamento no mês: a medição, a nota fiscal, o boleto e o que falhou." },
+      ],
+    },
+    {
+      id: "estoque", nome: "Estoque", relatorios: [
+        { id: "posicao-estoque", nome: "Posição de estoque", href: "/estoque", modo: "pagina",
+          exige: { modulo: "estoque", permissao: ["estoque", "visualizar"] },
+          descricao: "O saldo de cada produto, com o custo médio e o que está no mínimo, zerado ou negativo." },
+      ],
+    },
+  ];
+}
+
+/**
+ * Os grupos que a pessoa vê: só o relatório cujo módulo está ligado e cuja tela ela pode abrir; grupo vazio sai.
+ * `moduloLigado` vem do servidor (lib/modulos/servidor).
+ */
+export function relatoriosVisiveis(
+  ano: number,
+  u: { permissoes: Permissoes | null | undefined; role?: string },
+  moduloLigado: (modulo: string) => boolean,
+): GrupoRelatorios[] {
+  return catalogoRelatorios(ano)
+    .map((g) => ({
+      id: g.id, nome: g.nome,
+      relatorios: g.relatorios
+        .filter((r) => moduloLigado(r.exige.modulo) && pode(u.permissoes, r.exige.permissao[0], r.exige.permissao[1], u.role))
+        .map(({ exige: _exige, ...r }) => r),
+    }))
+    .filter((g) => g.relatorios.length > 0);
+}
+
+/** Os favoritos na ordem em que foram marcados, só os que a pessoa ainda vê (id que sumiu do catálogo é ignorado) */
+export function relatoriosFavoritos(grupos: GrupoRelatorios[], favoritos: string[]): Relatorio[] {
+  const porId = new Map(grupos.flatMap((g) => g.relatorios).map((r) => [r.id, r]));
+  return favoritos.map((id) => porId.get(id)).filter((r): r is Relatorio => !!r);
+}
