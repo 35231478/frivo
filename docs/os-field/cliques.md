@@ -102,7 +102,11 @@ em cada bloco.
 | Produtos/Serviços › Adicionar | Inclui item | Igual | Sim |
 | Produtos/Serviços › Editar e Excluir | Muda a linha | Igual; a linha do orçamento aprovado fica travada, com o motivo | Sim |
 | Marcar executado (Frivo) | — | Marca o previsto como feito | Sim |
-| Orçamentos › Criar e Vincular existente | Liga orçamento | Igual; "Remover da OS" só desfaz a ligação | Sim |
+| Orçamentos › Lista | "Orçamentos (n)" e "Adicionar orçamento" no alto | Igual; cada linha com o código, a situação, o nome, as datas e o valor, e leva ao orçamento | Sim |
+| Orçamentos › Vazio | O 0, a frase e "Adicionar orçamento" | Igual (com "Vincular existente", do Frivo, ao lado) | Sim (`os-orcamento-inline-ui`) |
+| Orçamentos › Adicionar orçamento | Cria orçamento da OS | Abre o construtor do comercial numa gaveta, sem sair da OS; o orçamento já nasce ligado | Sim |
+| Orçamentos › Vincular existente (Frivo) | — | Liga um orçamento do mesmo cliente, em rascunho ou enviado | Sim |
+| Orçamentos › Remover da OS (Frivo) | — | Só desfaz a ligação: pergunta antes e diz que o orçamento não é apagado | Sim |
 | Movimentações | Filtro, busca e lista | Ver a seção Movimentações, abaixo | Sim |
 | Cobrança (Frivo) › Abrir | — | Abre a conta a receber da OS. Com o PR #731 (financeiro), abre ali mesmo o painel comum "Detalhe do lançamento" (o mesmo da lista de Contas a receber), sem sair da OS | Sim; o painel entra com o #731 |
 

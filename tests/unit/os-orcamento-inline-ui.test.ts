@@ -124,7 +124,9 @@ describe("criar orçamento sem sair da OS", () => {
     expect(nav.push).not.toHaveBeenCalled(); // não navegou para /orcamentos/…
     expect(nav.refresh).toHaveBeenCalled();
     expect(caixa.textContent).toContain("ORC-0042");
-    expect(caixa.textContent).toContain("1 orçamento(s) vinculado(s).");
+    // igual ao Field: "Orçamentos (n)" no alto, com "Adicionar orçamento"
+    expect(caixa.querySelector("[data-cabecalho-orcamentos]")?.textContent).toContain("Orçamentos (1)");
+    expect(caixa.querySelector("[data-cabecalho-orcamentos] [data-criar-orcamento]")?.textContent).toBe("Adicionar orçamento ");
   });
 
   it("a OS de origem vai no vínculo mesmo se desmarcada na lista de OS do construtor", async () => {
@@ -149,7 +151,7 @@ describe("criar orçamento sem sair da OS", () => {
     await criar();
     expect($("[data-gaveta-orcamento]")?.textContent).toContain("OS inválida para este cliente.");
     expect(nav.refresh).not.toHaveBeenCalled();
-    expect(caixa.textContent).toContain("Nenhum orçamento vinculado");
+    expect(caixa.querySelector("[data-orcamentos-vazio]")?.textContent).toContain("Nenhum orçamento adicionado.");
   });
 
   it("Cancelar pede confirmação e fecha sem gravar; recusar a confirmação mantém o que foi montado", async () => {
@@ -177,7 +179,8 @@ describe("criar orçamento sem sair da OS", () => {
 
   it("vincular existente: depois do router.refresh() a lista acompanha a OS recarregada", async () => {
     await montar();
-    expect(caixa.textContent).toContain("Nenhum orçamento vinculado");
+    // o vazio do Field: o 0, a frase, e os dois botões (Adicionar orçamento e, do Frivo, Vincular existente)
+    expect(caixa.querySelector("[data-orcamentos-vazio]")?.textContent).toBe("0Nenhum orçamento adicionado.Os orçamentos ligados a esta OS aparecem aqui.Adicionar orçamento  Vincular existente");
     const [{ OsOrcamentosVinculados }, { PermissoesProvider }] = await Promise.all([import("@/components/os/os-orcamentos-vinculados"), import("@/components/providers/permissoes-provider")]);
     const vinc = [{ id: "v9", orcamento: { id: "o9", codigo: "ORC-0009", nome: "Do servidor", status: "ENVIADO", totalGeral: 90, criadoEm: "2026-10-01T13:00:00Z", tokenPublico: "t" } }];
     await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(OsOrcamentosVinculados, { osId: "os1", clienteId: "c1", numeroOs: "OS-2026-0301", vinculados: vinc }) })); });
@@ -190,10 +193,24 @@ describe("criar orçamento sem sair da OS", () => {
     await montar(sem("orcamentos", "criar"), vinc);
     expect($("[data-criar-orcamento]")).toBeNull();
     expect(botao("Vincular existente")).toBeTruthy();
+    expect($("[data-remover-orcamento-os]")).toBeTruthy();
     act(() => root.unmount()); caixa.remove();
     await montar(sem("ordens", "editar"), vinc);
     expect($("[data-criar-orcamento]")).toBeTruthy();
     expect(botao("Vincular existente")).toBeUndefined();
-    expect($("button[title='Desvincular']")).toBeNull();
+    expect($("[data-remover-orcamento-os]")).toBeNull();
+  });
+
+  it("Remover da OS só desfaz a ligação: pergunta antes, diz que o orçamento não é apagado e manda o DELETE da ligação", async () => {
+    const vinc = [{ id: "v1", orcamento: { id: "o1", codigo: "ORC-0001", nome: "Antigo", status: "APROVADO", totalGeral: 500, criadoEm: "2026-10-01T13:00:00Z", tokenPublico: "t" } }];
+    respostas["DELETE /api/ordens/os1/orcamentos?orcamentoId=o1"] = { status: 200, corpo: { ok: true } };
+    await montar(permissoesTotais(), vinc);
+    expect($("[data-remover-orcamento-os]")?.getAttribute("aria-label")).toBe("Remover ORC-0001 da OS");
+    await clicar($("[data-remover-orcamento-os]"));
+    // sem a camada de avisos montada, a confirmação cai no nativo (com a mensagem)
+    expect(window.confirm).toHaveBeenCalledWith("O orçamento ORC-0001 deixa de estar ligado a esta OS. Ele não é apagado: continua em Orçamentos.");
+    expect(chamadas.find((c) => c.metodo === "DELETE")?.url).toBe("/api/ordens/os1/orcamentos?orcamentoId=o1");
+    expect($("[data-orcamentos-vazio]")).toBeTruthy();
+    expect(nav.refresh).toHaveBeenCalled();
   });
 });
