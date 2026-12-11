@@ -13,7 +13,7 @@ import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import {
   ALCANCES, descreverAlteracoes, motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, motivoNaoTrocarCliente, travasDaConta,
 } from "@/lib/financeiro/conta-receber-gestao";
-import { detalhesDaConta, excluirContaReceber, registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
+import { contextoDasAcoes, detalhesDaConta, excluirContaReceber, registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { statusReceberPeloVencimento } from "@/lib/financeiro-server";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 import { distribuirRateio, motivoRateioInvalido, rotuloCategorias, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
@@ -31,14 +31,18 @@ const textoRateio = (ls: readonly LinhaRateio[]) => (temRateio(ls) ? rotuloCateg
 
 type Params = { params: Promise<{ id: string }> };
 
-/** Detalhes para a gaveta (origem, itens, boleto, notas, histórico). */
+/**
+ * O painel "Detalhe do lançamento" (origem, itens, boleto, notas, histórico) e o `contexto` das ações (boleto do Inter,
+ * remetente da cobrança, conta padrão): o painel funciona fora da lista também (aba Cobrança da OS, link direto).
+ */
 export async function GET(_req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "contasReceber");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
-  const d = await detalhesDaConta(guard.session.user!.empresaId, id);
+  const empresaId = guard.session.user!.empresaId;
+  const d = await detalhesDaConta(empresaId, id);
   if (!d) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  return NextResponse.json(d);
+  return NextResponse.json({ ...d, contexto: await contextoDasAcoes(empresaId) });
 }
 
 /**

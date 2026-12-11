@@ -63,7 +63,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-15T15:00:00.000Z"));
 });
-afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); // o painel do detalhe põe ?conta= no endereço
+  vi.useRealTimers(); document.body.innerHTML = ""; });
 
 const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
 async function montar(el: React.ReactElement) {
@@ -141,15 +142,15 @@ describe("⋮ Parcelar", () => {
 });
 
 describe("Informar recebimento: total ou parcial", () => {
-  it("conta já recebida em parte: mostra conta/recebido/falta; o que falta vem preenchido; menos = PARCIAL com aviso e toast", async () => {
+  it("conta já recebida em parte: valor da parcela travado; o que falta vem preenchido; menos = PARCIAL com aviso e toast", async () => {
     await menu({ valorRecebido: 400 });
     await clicar(itemMenu("receber"));
-    expect($$("[data-resumo-baixa] dd").map(txt)).toEqual([expect.stringMatching(/1\.000,00/), expect.stringMatching(/400,00/), expect.stringMatching(/600,00/)]);
-    expect($<HTMLInputElement>("[data-valor-recebido]")!.value).toBe("600");
-    await digitar($("[data-valor-recebido]"), "250");
+    expect($<HTMLInputElement>("[data-valor-parcela]")!.value).toBe("1.000,00");
+    expect($<HTMLInputElement>("[data-valor-informar]")!.value).toBe("600,00");
+    await digitar($("[data-valor-informar]"), "250");
     expect(txt($("[data-aviso-parcial]"))).toMatch(/^Recebimento parcial: continuam em aberto R\$\s?350,00\.$/);
-    expect(txt($("[data-confirmar-recebimento]"))).toBe("Confirmar recebimento parcial");
-    await clicar($("[data-confirmar-recebimento]"));
+    expect($("[data-confirmar-informar]")!.getAttribute("aria-label")).toBe("Confirmar recebimento"); // no celular, "Confirmar"
+    await clicar($("[data-confirmar-informar]"));
     const [post] = enviados("POST");
     expect(post.url).toBe("/api/contas-receber/cr1/recebimentos");
     expect(post.corpo).toMatchObject({ valor: 250 });
@@ -159,30 +160,30 @@ describe("Informar recebimento: total ou parcial", () => {
   it("pergunta 7: conta bancária obrigatória; a conta sem conta vem com a padrão da empresa; sem nenhuma, nada vai ao servidor", async () => {
     await menu({ contaBancariaId: null, contaPadraoId: "cbPadrao" });
     await clicar(itemMenu("receber"));
-    expect(txt($("[data-informar-recebimento]"))).toContain("Conta de recebimento");
-    await clicar($("[data-confirmar-recebimento]"));
+    expect(txt($("[data-painel-informar]"))).toContain("Conta");
+    await clicar($("[data-confirmar-informar]"));
     expect(enviados("POST")[0].corpo).toMatchObject({ contaBancariaId: "cbPadrao" });
 
     chamadas.length = 0;
     await menu({ contaBancariaId: null, contaPadraoId: null });
     await clicar(itemMenu("receber"));
-    await clicar($("[data-confirmar-recebimento]"));
+    await clicar($("[data-confirmar-informar]"));
     expect(enviados("POST")).toEqual([]);
-    expect(txt($("[data-informar-recebimento]"))).toContain("Informe a conta de recebimento.");
+    expect(txt($("[data-erro-informar]"))).toBe("Informe a conta de recebimento.");
   });
 
   it("mais que o saldo, ou parte com boleto emitido: o motivo aparece e nada vai ao servidor", async () => {
     await menu({ valorRecebido: 400 });
     await clicar(itemMenu("receber"));
-    await digitar($("[data-valor-recebido]"), "600.01");
-    expect(txt($("[data-invalido-baixa]"))).toMatch(/^O valor passa do que falta receber \(R\$\s?600,00\)\.$/);
-    expect($<HTMLButtonElement>("[data-confirmar-recebimento]")!.disabled).toBe(true);
+    await digitar($("[data-valor-informar]"), "600,01");
+    expect(txt($("[data-motivo-informar]"))).toMatch(/^O valor passa do que falta receber \(R\$\s?600,00\)\.$/);
+    expect($<HTMLButtonElement>("[data-confirmar-informar]")!.disabled).toBe(true);
     await menu({ boletoStatus: "EMITIDO" });
     await clicar(itemMenu("receber"));
-    await digitar($("[data-valor-recebido]"), "100");
-    expect(txt($("[data-invalido-baixa]"))).toBe("Boleto emitido: cancele o boleto para receber só uma parte.");
-    await digitar($("[data-valor-recebido]"), "1000"); // a baixa total por fora continua livre
-    expect($("[data-invalido-baixa]")).toBeNull();
+    await digitar($("[data-valor-informar]"), "100");
+    expect(txt($("[data-motivo-informar]"))).toBe("Boleto emitido: cancele o boleto para receber só uma parte.");
+    await digitar($("[data-valor-informar]"), "1000"); // a baixa total por fora continua livre
+    expect($("[data-motivo-informar]")).toBeNull();
     expect(enviados("POST")).toEqual([]);
   });
 });
@@ -240,12 +241,16 @@ describe("lista, celular e gaveta", () => {
     respostas["GET /api/contas-receber/p3"] = { status: 200, corpo: detalhe("p3", 3) };
     const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
     await montar(createElement(ContasReceberView, { ...props([{ id: "p2" }]), filtros: { ...props([]).filtros, conta: "p2" } } as any));
-    expect(txt($("[data-detalhe-parcial]"))).toMatch(/^Valor recebido\s?R\$\s?100,00\s?Valor em aberto\s?R\$\s?233,33$/);
-    expect(txt($("[data-detalhes-conta] h3"))).toBeTruthy();
+    // PR A: o quadro "Valor em aberto (R$)" × "Valor recebido (R$)" embaixo da tabela do recebimento
+    expect(txt($("[data-total-recebido]"))).toBe("Valor recebido (R$)100,00");
+    expect(txt($("[data-total-aberto]"))).toBe("Valor em aberto (R$)233,33");
+    expect(txt($("[data-titulo-detalhe]"))).toBe("Detalhes da parcela 2/3");
     expect(txt($("[data-detalhe-parcelas]")?.closest("section")?.querySelector("h3") ?? null)).toMatch(/^Parcelas de CR-2026-0042 · total R\$\s?1\.000,00$/);
     expect($("[data-parcela-detalhe='2']")!.getAttribute("aria-current")).toBe("true");
     expect($("[data-parcela-detalhe='2'] button")).toBeNull();
-    expect(txt($("[data-recebimento=rc1]"))).toMatch(/^10\/11\/2026 · Informado à mão.*PIX · Inter PJ · Ana.*100,00$/);
+    const rc1 = $("[data-recebimento=rc1]")!;
+    expect([...rc1.querySelectorAll("[role=cell]")].slice(0, 4).map((c) => txt(c.lastElementChild))).toEqual(["10/12/2026", "PIX", "Inter PJ", "100,00"]);
+    expect(txt(rc1.querySelector("[data-detalhe-situacao]"))).toBe("em 10/11/2026 · Informado à mão · Ana");
     await clicar($("[data-parcela-detalhe='3'] button"));
     expect(chamadas.some((c) => c.url === "/api/contas-receber/p3")).toBe(true);
     expect($("[data-detalhes-conta=p3]")).not.toBeNull();

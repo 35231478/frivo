@@ -26,6 +26,11 @@ import {
 } from "lucide-react";
 import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
 import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
+import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
+import type { PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
+
+/** O nível empilhado por cima do detalhe (PR B): qual está aberto e como abrir e fechar (use-detalhe-na-url) */
+export interface ControlePainel { atual: PainelEmpilhado | null; abrir: (p: PainelEmpilhado) => void; fechar: () => void }
 
 /** O que a conferência no banco achou, em uma frase */
 const TEXTO_CONFERENCIA = {
@@ -100,42 +105,67 @@ export interface ContaAcoes {
   /** Rateio (PR 3): as categorias da conta (duas ou mais), com valor, % e centros */
   rateio?: LinhaRateioView[] | null;
 }
-type Categoria = { id: string; nome: string; cor: string; ativo: boolean };
+export type Categoria = { id: string; nome: string; cor: string; ativo: boolean };
 type Modais = null | "whatsapp" | "email" | "receber" | "parcelar" | "editar" | "cancelar" | "excluir" | "boletoEmitir" | "boletoConfig" | "boletoEmitido"
   | "perda" | "reverterPerda" | "estornar" | "renegociar" | "desfazerReneg";
 
 /** Quem não tem a permissão vê a ação apagada com o porquê (o servidor recusa do mesmo jeito) */
 export const SEM_PERMISSAO_PERDAS = "Sem permissão: Financeiro › Perdas (peça a um gerente).";
 
+/** As regras de cada ação para esta conta (o que aparece, o que fica apagado e o porquê): o menu ⋮ e o painel usam */
+export interface RegrasContaReceber {
+  ehParcela: boolean; emPerda: boolean; renegociada: boolean;
+  /** Recebida, cancelada, em perda ou renegociada: nada de cobrar nem receber direto */
+  quitada: boolean;
+  boletoEmitido: boolean;
+  naoReceber: string | null; naoCancelar: string | null; naoExcluir: string | null; naoRecibo: string | null;
+  naoParcelar: string | null; naoPerda: string | null; naoEstornar: string | null; naoRenegociar: string | null;
+  /** Já entrou dinheiro (ou é baixa antiga): há o que estornar */
+  temEstorno: boolean;
+  /** Faz parte de uma renegociação ainda valendo */
+  podeDesfazer: boolean;
+  podePerdas: boolean;
+}
+export type AcaoContaReceber = Exclude<Modais, null>;
+
 /**
- * Ações da conta a receber num menu ⋮ só (o que o status permite; o que não pode aparece apagado com ⓘ
- * dizendo por quê). As regras são as mesmas do servidor: lib/financeiro/conta-receber-gestao.
- *
- * PR 6: o menu segue o do Conta Azul, na ordem e com os nomes dele (Acessar cobrança, Download do boleto, Enviar
- * cobrança, Cancelar cobrança, Informar recebimento, Editar parcela, Marcar como perda, Ver detalhes da parcela, Ver
- * detalhes do lançamento, Excluir parcela, Renegociar), cada um levando à ação que o Frivo já tinha. Depois deles, os
- * que só o Frivo tem. Na gaveta ("Detalhes"), `variante="detalhes"` mostra Editar e Informar recebimento como botões,
- * com os mesmos modais.
+ * As ações da conta a receber (modais e regras), num lugar só: o menu ⋮ da linha (ContaReceberAcoes) e o painel
+ * "Detalhe do lançamento" (Ações da linha, rodapé, Outras ações) chamam os MESMOS modais. `abrir` abre o modal da
+ * ação; `modais` vai na árvore de quem usa. As regras são as do servidor (lib/financeiro/conta-receber-gestao).
  */
-export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirConta, onAlterada, variante = "menu" }: {
-  conta: ContaAcoes; categorias?: Categoria[]; onDetalhes: () => void;
-  /** Abre outra conta nos detalhes ("Ver detalhes do lançamento", na parcela) */
-  onAbrirConta?: (id: string) => void;
-  /** Uma ação mudou a conta (a gaveta relê) */
+export function useAcoesContaReceber({ conta, categorias = [], onAlterada, painel, onInformar }: {
+  conta: ContaAcoes; categorias?: Categoria[];
+  /** Uma ação mudou a conta (o painel relê) */
   onAlterada?: () => void;
-  variante?: "menu" | "detalhes";
+  /**
+   * PR B: o nível empilhado por cima do detalhe ("Informar recebimento"), quando quem usa guarda no endereço
+   * (`?painel=receber`). Sem ele, o hook guarda sozinho (sem endereço) e mostra o mesmo painel.
+   */
+  painel?: ControlePainel;
+  /** A linha da lista: "Informar recebimento" abre o painel da conta no detalhe (quem mostra é o detalhe), não aqui */
+  onInformar?: () => void;
 }) {
   const router = useRouter();
   const { pode } = usePermissoes();
   const podePerdas = pode("financeiro", "perdas");
   const [modal, setModal] = useState<Modais>(null);
   const [boleto, setBoleto] = useState<CodigosBoleto>({ linhaDigitavel: conta.boletoLinhaDigitavel, codigoBarras: conta.boletoCodigoBarras, pix: conta.boletoPixCopiaECola ?? null });
+  // O painel abre a conta depois de montado (o detalhe chega por fetch): os códigos do boleto acompanham
+  useEffect(() => {
+    setBoleto({ linhaDigitavel: conta.boletoLinhaDigitavel, codigoBarras: conta.boletoCodigoBarras, pix: conta.boletoPixCopiaECola ?? null });
+  }, [conta.id, conta.boletoLinhaDigitavel, conta.boletoCodigoBarras, conta.boletoPixCopiaECola]);
   const [baixando, setBaixando] = useState(false);
   // Marcar como perda: do menu, "Voltar" fecha; de dentro do Editar, volta ao Editar
   const [perdaDoEditar, setPerdaDoEditar] = useState(false);
+  // Reverter perda: do Editar, "Voltar" volta ao Editar; do painel (Ações da linha), fecha
+  const [reverterDoEditar, setReverterDoEditar] = useState(true);
+  // Estornar a partir da linha de um recebimento (painel): ele já vem escolhido
+  const [estornoInicial, setEstornoInicial] = useState<string | null>(null);
   const fechar = () => setModal(null);
   const pronto = () => { fechar(); router.refresh(); onAlterada?.(); };
-  // Parcela: os nomes do Conta Azul ("Editar parcela", "Ver detalhes da parcela", "Excluir parcela")
+  // O painel de cima: o do endereço (detalhe) ou um local (quem não guarda no endereço)
+  const [painelLocal, setPainelLocal] = useState<PainelEmpilhado | null>(null);
+  const ctlPainel: ControlePainel = painel ?? { atual: painelLocal, abrir: setPainelLocal, fechar: () => setPainelLocal(null) };
   const ehParcela = !!conta.lancamentoId;
 
   const regra = { ...conta, notas: conta.notas ?? [] };
@@ -144,16 +174,17 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
   // Em perda: nada de cobrar/receber direto — o caminho é "Reverter perda". Renegociada: o dinheiro está na renegociação
   const quitada = conta.status === "RECEBIDO" || conta.status === "CANCELADO" || emPerda || renegociada;
   const boletoEmitido = conta.boletoStatus === "EMITIDO";
-  const naoReceber = motivoNaoReceber(regra);
-  const naoCancelar = motivoNaoCancelar(regra);
-  const naoExcluir = motivoNaoExcluir(regra);
-  const naoRecibo = motivoNaoRecibo(regra);
-  const naoParcelar = motivoNaoParcelar(regra);
   const naoPerda = podePerdas ? motivoNaoMarcarPerda(conta) : SEM_PERMISSAO_PERDAS;
-  const temEstorno = (conta.valorRecebido ?? 0) > 0 || temBaixaAntiga(conta);
-  const naoEstornar = emPerda || renegociada ? motivoNaoEstornar(conta) : null;
-  const naoRenegociar = podePerdas ? motivoNaoRenegociar(conta) : SEM_PERMISSAO_PERDAS;
-  const podeDesfazer = !!conta.renegociacao && conta.status !== "CANCELADO";
+  const regras: RegrasContaReceber = {
+    ehParcela, emPerda, renegociada, quitada, boletoEmitido,
+    naoReceber: motivoNaoReceber(regra), naoCancelar: motivoNaoCancelar(regra), naoExcluir: motivoNaoExcluir(regra),
+    naoRecibo: motivoNaoRecibo(regra), naoParcelar: motivoNaoParcelar(regra), naoPerda,
+    temEstorno: (conta.valorRecebido ?? 0) > 0 || temBaixaAntiga(conta),
+    naoEstornar: emPerda || renegociada ? motivoNaoEstornar(conta) : null,
+    naoRenegociar: podePerdas ? motivoNaoRenegociar(conta) : SEM_PERMISSAO_PERDAS,
+    podeDesfazer: !!conta.renegociacao && conta.status !== "CANCELADO",
+    podePerdas,
+  };
   const saldo = saldoDaConta(conta);
   const venc = conta.dataVencimento ? formatarData(conta.dataVencimento) : "—";
   // A cobrança é do que falta (a parte já paga não se cobra de novo)
@@ -168,6 +199,7 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
     try { await fetch(`/api/contas-receber/${conta.id}/notificar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal }) }); } catch {}
     router.refresh();
   }
+  /** "Acessar cobrança" / "Gerar cobrança": o boleto emitido, a emissão (Inter ligado) ou o convite a configurar */
   function abrirBoleto() {
     if (boletoEmitido) setModal("boletoEmitido");
     else if (conta.interAtivo) setModal("boletoEmitir");
@@ -180,63 +212,40 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
   /** Direto do menu: o pagamento que o aviso automático não trouxe dá baixa aqui */
   async function conferirNoBanco() {
     setBaixando(true);
-    try { if (await conferirBoletoNoBanco(conta.id)) router.refresh(); } finally { setBaixando(false); }
+    try { if (await conferirBoletoNoBanco(conta.id)) { router.refresh(); onAlterada?.(); } } finally { setBaixando(false); }
+  }
+  /** Abre o modal da ação (`recebimentoId`: o recebimento já escolhido no Estornar) */
+  function abrir(acao: AcaoContaReceber, opcoes: { recebimentoId?: string } = {}) {
+    if (acao === "perda") setPerdaDoEditar(false);
+    if (acao === "reverterPerda") setReverterDoEditar(false);
+    if (acao === "estornar") setEstornoInicial(opcoes.recebimentoId ?? null);
+    // Informar recebimento é um painel empilhado (como no Conta Azul), não um modal
+    if (acao === "receber") { if (onInformar) onInformar(); else ctlPainel.abrir("receber"); return; }
+    setModal(acao);
   }
 
-  const menu = (
-    <div className="flex items-center justify-end gap-1">
-      <MenuAcoes ocupado={baixando} largura="min-w-72">
-        {(f) => (
-          <>
-            {/* Os do Conta Azul, na ordem dele */}
-            {(!quitada || boletoEmitido) && (
-              <ItemMenu icone={FileText} onClick={() => { f(); abrirBoleto(); }} id="boleto">Acessar cobrança</ItemMenu>
-            )}
-            {boletoEmitido && <ItemMenu icone={Download} onClick={() => { f(); baixarPdfBoleto(); }} id="boleto-pdf">Download do boleto</ItemMenu>}
-            {!quitada && conta.whatsapp && <ItemMenu icone={MessageSquare} onClick={() => { f(); setModal("whatsapp"); }} id="cobrar-whatsapp">Enviar cobrança por WhatsApp</ItemMenu>}
-            {!quitada && conta.email && <ItemMenu icone={Mail} onClick={() => { f(); setModal("email"); }} id="cobrar-email">Enviar cobrança por e-mail</ItemMenu>}
-            {conta.status !== "CANCELADO" && conta.status !== "RECEBIDO" && (
-              <ItemMenu icone={Ban} onClick={() => { f(); setModal("cancelar"); }} desabilitado={!!naoCancelar} motivo={naoCancelar} perigo id="cancelar">Cancelar cobrança</ItemMenu>
-            )}
-            {!quitada && <ItemMenu icone={CheckCircle2} onClick={() => { f(); setModal("receber"); }} desabilitado={!!naoReceber} motivo={naoReceber} id="receber">Informar recebimento</ItemMenu>}
-            <ItemMenu icone={Pencil} onClick={() => { f(); setModal("editar"); }} id="editar">{ehParcela ? "Editar parcela" : "Editar"}</ItemMenu>
-            {!quitada && conta.status !== "PARCELADO" && (
-              <ItemMenu icone={TrendingDown} onClick={() => { f(); setPerdaDoEditar(false); setModal("perda"); }} desabilitado={!!naoPerda} motivo={naoPerda} id="perda">Marcar como perda</ItemMenu>
-            )}
-            <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes">{ehParcela ? "Ver detalhes da parcela" : "Ver detalhes"}</ItemMenu>
-            {ehParcela && onAbrirConta && (
-              <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(conta.lancamentoId!); }} id="detalhes-lancamento">Ver detalhes do lançamento</ItemMenu>
-            )}
-            <ItemMenu icone={Trash2} onClick={() => { f(); setModal("excluir"); }} desabilitado={!!naoExcluir} motivo={naoExcluir} perigo id="excluir">{ehParcela ? "Excluir parcela" : "Excluir"}</ItemMenu>
-            {!quitada && conta.status !== "PARCELADO" && (
-              <ItemMenu icone={Handshake} onClick={() => { f(); setModal("renegociar"); }} desabilitado={!!naoRenegociar} motivo={naoRenegociar} id="renegociar">Renegociar</ItemMenu>
-            )}
-            {/* Os que só o Frivo tem, depois */}
-            <SeparadorMenu />
-            {!quitada && <ItemMenu icone={Split} onClick={() => { f(); setModal("parcelar"); }} desabilitado={!!naoParcelar} motivo={naoParcelar} id="parcelar">Parcelar</ItemMenu>}
-            {temEstorno && <ItemMenu icone={Undo2} onClick={() => { f(); setModal("estornar"); }} desabilitado={!!naoEstornar} motivo={naoEstornar} id="estornar">Estornar recebimento</ItemMenu>}
-            {podeDesfazer && (
-              <ItemMenu icone={Unlink} onClick={() => { f(); setModal("desfazerReneg"); }} desabilitado={!podePerdas} motivo={podePerdas ? null : SEM_PERMISSAO_PERDAS} id="desfazer-renegociacao">Desfazer renegociação</ItemMenu>
-            )}
-            {boletoEmitido && <ItemMenu icone={RefreshCw} onClick={() => { f(); conferirNoBanco(); }} id="boleto-conferir">Conferir boleto no banco</ItemMenu>}
-            <ItemMenu icone={Receipt} href={`/financeiro/contas-receber/${conta.id}/recibo`} novaAba desabilitado={!!naoRecibo} motivo={naoRecibo} id="recibo">Emitir recibo (PDF)</ItemMenu>
-          </>
-        )}
-      </MenuAcoes>
-    </div>
-  );
-  // Na gaveta: Editar e Informar recebimento (este, só quando a linha deixaria)
-  const botoesDetalhes = (
-    <div className="flex flex-wrap gap-2" data-acoes-detalhes>
-      <Button variant="secondary" onClick={() => setModal("editar")} data-detalhes-editar><Pencil className="w-4 h-4" /> Editar</Button>
-      {!quitada && !naoReceber && <Button onClick={() => setModal("receber")} data-detalhes-receber><CheckCircle2 className="w-4 h-4" /> Informar recebimento</Button>}
-    </div>
-  );
+  /** "Confirmar recebimento" / "Confirmar e emitir recibo" do painel: grava e volta um nível */
+  async function confirmarRecebimento(d: DadosInformar, { emitirRecibo }: { emitirRecibo: boolean }): Promise<string | null> {
+    // A aba do recibo abre já no clique (o navegador bloqueia a que abre depois da resposta)
+    const janela = emitirRecibo ? window.open("", "_blank") : null;
+    const e = await enviar(`/api/contas-receber/${conta.id}/recebimentos`, "POST", {
+      valor: d.valor, data: d.data, formaPagamento: d.formaPagamento, comentario: d.comentario,
+      juros: d.juros, multa: d.multa, desconto: d.desconto, tarifa: d.tarifa,
+      // Só se mudou (a conta bancária da conta vale por padrão; inativa não é escolha nova)
+      ...(d.contaBancariaId !== (conta.contaBancariaId ?? "") && { contaBancariaId: d.contaBancariaId || null }),
+    });
+    if (e) { janela?.close(); return e; }
+    const parcial = !quitaConta(conta, d.valor);
+    const falta = formatarMoeda(Math.round((saldoDaConta(conta) - d.valor) * 100) / 100);
+    toast(parcial ? `Recebimento parcial de ${formatarMoeda(d.valor)} em ${conta.numero}. Falta ${falta}.` : `${conta.numero} recebida.`, "sucesso");
+    if (janela) janela.location.href = hrefRecibo(conta.id);
+    ctlPainel.fechar();
+    router.refresh(); onAlterada?.();
+    return null;
+  }
 
-  return (
+  const modais = (
     <>
-      {variante === "detalhes" ? botoesDetalhes : menu}
-
       {/* Cobrança: WhatsApp */}
       <Modal aberto={modal === "whatsapp"} onFechar={fechar} titulo="Enviar cobrança por WhatsApp" tamanho="sm">
         <p className="text-sm text-ink-muted mb-2">Prévia da mensagem para <strong>{conta.clienteNome}</strong>:</p>
@@ -267,22 +276,28 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
       </Modal>
 
       <Modal aberto={modal === "boletoEmitir"} onFechar={fechar} titulo="Emitir boleto — Banco Inter">
-        <EmitirBoleto conta={conta} onEmitido={(b) => { setBoleto(b); setModal("boletoEmitido"); router.refresh(); }} />
+        <EmitirBoleto conta={conta} onEmitido={(b) => { setBoleto(b); setModal("boletoEmitido"); router.refresh(); onAlterada?.(); }} />
       </Modal>
       <Modal aberto={modal === "boletoEmitido"} onFechar={fechar} titulo="Boleto">
         <BoletoEmitido conta={conta} boleto={boleto} onAlterado={pronto} />
       </Modal>
 
-      <Modal aberto={modal === "receber"} onFechar={fechar} titulo={`Informar recebimento — ${conta.numero}`}>
-        <InformarRecebimento conta={conta} onPronto={pronto} onCancelar={fechar} />
-      </Modal>
+      {/* PR B: o "Informar recebimento" do Conta Azul, empilhado por cima do detalhe (Cancelar volta um nível) */}
+      {!onInformar && conta.id && (
+        <PainelInformar aberto={ctlPainel.atual === "receber"} tipo="receita" numero={conta.numero} valorParcela={conta.valor} saldo={saldoDaConta(conta)}
+          inicial={{ formaPagamento: conta.formaPagamento ?? null, contaBancariaId: conta.contaBancariaId || conta.contaPadraoId || "" }}
+          motivoValor={(v) => motivoValorRecebimento(conta, v) ?? motivoParcialComBoleto(conta, v)}
+          motivoRecibo={(quita) => (quita ? null : "O recibo sai quando a conta fica toda recebida. Confirme o recebimento parcial e emita o recibo depois.")}
+          anexos={<AnexosDaConta contaId={conta.id} />}
+          onCancelar={ctlPainel.fechar} onConfirmar={confirmarRecebimento} />
+      )}
       <Modal aberto={modal === "parcelar"} onFechar={fechar} titulo={`Parcelar ${conta.numero}`} tamanho="lg">
         <ParcelarConta conta={conta} onPronto={pronto} onCancelar={fechar} />
       </Modal>
       <Modal aberto={modal === "editar"} onFechar={fechar} titulo={`Editar ${conta.numero}`} tamanho="lg">
         <EditarCobranca conta={conta} categorias={categorias} onPronto={pronto} onCancelar={fechar}
           emPerda={emPerda} naoPerda={naoPerda} podePerdas={podePerdas}
-          onMarcarPerda={() => { setPerdaDoEditar(true); setModal("perda"); }} onReverterPerda={() => setModal("reverterPerda")} />
+          onMarcarPerda={() => { setPerdaDoEditar(true); setModal("perda"); }} onReverterPerda={() => { setReverterDoEditar(true); setModal("reverterPerda"); }} />
       </Modal>
       <Modal aberto={modal === "cancelar"} onFechar={fechar} titulo={`Cancelar ${conta.numero}`} tamanho="sm">
         <CancelarConta conta={conta} onPronto={pronto} onCancelar={fechar} />
@@ -295,10 +310,10 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
         <MarcarPerda conta={conta} onPronto={pronto} onCancelar={() => (perdaDoEditar ? setModal("editar") : fechar())} />
       </Modal>
       <Modal aberto={modal === "reverterPerda"} onFechar={fechar} titulo={`Reverter perda — ${conta.numero}`}>
-        <ReverterPerda conta={conta} onPronto={pronto} onCancelar={() => setModal("editar")} />
+        <ReverterPerda conta={conta} onPronto={pronto} onCancelar={() => (reverterDoEditar ? setModal("editar") : fechar())} />
       </Modal>
       <Modal aberto={modal === "estornar"} onFechar={fechar} titulo={`Estornar recebimento — ${conta.numero}`}>
-        <EstornarRecebimento conta={conta} onPronto={pronto} onCancelar={fechar} />
+        <EstornarRecebimento conta={conta} inicial={estornoInicial} onPronto={pronto} onCancelar={fechar} />
       </Modal>
       <Modal aberto={modal === "renegociar"} onFechar={fechar} titulo={`Renegociar — ${conta.clienteNome}`} tamanho="lg">
         {modal === "renegociar" && <RenegociarCobrancas clienteId={conta.clienteId} clienteNome={conta.clienteNome} iniciais={[conta.id]} onPronto={pronto} onCancelar={fechar} />}
@@ -308,7 +323,80 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
       </Modal>
     </>
   );
+
+  return { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais, modal, painel: ctlPainel.atual };
 }
+
+/**
+ * Ações da conta a receber num menu ⋮ só (o que o status permite; o que não pode aparece apagado com ⓘ
+ * dizendo por quê). As regras são as mesmas do servidor: lib/financeiro/conta-receber-gestao.
+ *
+ * PR 6: o menu segue o do Conta Azul, na ordem e com os nomes dele (Acessar cobrança, Download do boleto, Enviar
+ * cobrança, Cancelar cobrança, Informar recebimento, Editar parcela, Marcar como perda, Ver detalhes da parcela, Ver
+ * detalhes do lançamento, Excluir parcela, Renegociar), cada um levando à ação que o Frivo já tinha. Depois deles, os
+ * que só o Frivo tem. Os modais são os do useAcoesContaReceber (os mesmos do painel "Detalhe do lançamento").
+ */
+export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirConta, onAlterada, onInformar }: {
+  conta: ContaAcoes; categorias?: Categoria[]; onDetalhes: () => void;
+  /** Abre outra conta nos detalhes ("Ver detalhes do lançamento", na parcela) */
+  onAbrirConta?: (id: string) => void;
+  /** Uma ação mudou a conta */
+  onAlterada?: () => void;
+  /** PR B: "Informar recebimento" abre o painel da conta (?conta=ID&painel=receber); sem ele, o painel abre aqui */
+  onInformar?: () => void;
+}) {
+  const { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onInformar });
+  const { ehParcela, quitada, boletoEmitido, naoReceber, naoCancelar, naoExcluir, naoRecibo, naoParcelar, naoPerda, temEstorno, naoEstornar, naoRenegociar, podeDesfazer, podePerdas } = regras;
+
+  return (
+    <>
+      <div className="flex items-center justify-end gap-1">
+        <MenuAcoes ocupado={baixando} largura="min-w-72">
+          {(f) => (
+            <>
+              {/* Os do Conta Azul, na ordem dele */}
+              {(!quitada || boletoEmitido) && (
+                <ItemMenu icone={FileText} onClick={() => { f(); abrirBoleto(); }} id="boleto">Acessar cobrança</ItemMenu>
+              )}
+              {boletoEmitido && <ItemMenu icone={Download} onClick={() => { f(); baixarPdfBoleto(); }} id="boleto-pdf">Download do boleto</ItemMenu>}
+              {!quitada && conta.whatsapp && <ItemMenu icone={MessageSquare} onClick={() => { f(); abrir("whatsapp"); }} id="cobrar-whatsapp">Enviar cobrança por WhatsApp</ItemMenu>}
+              {!quitada && conta.email && <ItemMenu icone={Mail} onClick={() => { f(); abrir("email"); }} id="cobrar-email">Enviar cobrança por e-mail</ItemMenu>}
+              {conta.status !== "CANCELADO" && conta.status !== "RECEBIDO" && (
+                <ItemMenu icone={Ban} onClick={() => { f(); abrir("cancelar"); }} desabilitado={!!naoCancelar} motivo={naoCancelar} perigo id="cancelar">Cancelar cobrança</ItemMenu>
+              )}
+              {!quitada && <ItemMenu icone={CheckCircle2} onClick={() => { f(); abrir("receber"); }} desabilitado={!!naoReceber} motivo={naoReceber} id="receber">Informar recebimento</ItemMenu>}
+              <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">{ehParcela ? "Editar parcela" : "Editar"}</ItemMenu>
+              {!quitada && conta.status !== "PARCELADO" && (
+                <ItemMenu icone={TrendingDown} onClick={() => { f(); abrir("perda"); }} desabilitado={!!naoPerda} motivo={naoPerda} id="perda">Marcar como perda</ItemMenu>
+              )}
+              <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes">{ehParcela ? "Ver detalhes da parcela" : "Ver detalhes"}</ItemMenu>
+              {ehParcela && onAbrirConta && (
+                <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(conta.lancamentoId!); }} id="detalhes-lancamento">Ver detalhes do lançamento</ItemMenu>
+              )}
+              <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!naoExcluir} motivo={naoExcluir} perigo id="excluir">{ehParcela ? "Excluir parcela" : "Excluir"}</ItemMenu>
+              {!quitada && conta.status !== "PARCELADO" && (
+                <ItemMenu icone={Handshake} onClick={() => { f(); abrir("renegociar"); }} desabilitado={!!naoRenegociar} motivo={naoRenegociar} id="renegociar">Renegociar</ItemMenu>
+              )}
+              {/* Os que só o Frivo tem, depois */}
+              <SeparadorMenu />
+              {!quitada && <ItemMenu icone={Split} onClick={() => { f(); abrir("parcelar"); }} desabilitado={!!naoParcelar} motivo={naoParcelar} id="parcelar">Parcelar</ItemMenu>}
+              {temEstorno && <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar"); }} desabilitado={!!naoEstornar} motivo={naoEstornar} id="estornar">Estornar recebimento</ItemMenu>}
+              {podeDesfazer && (
+                <ItemMenu icone={Unlink} onClick={() => { f(); abrir("desfazerReneg"); }} desabilitado={!podePerdas} motivo={podePerdas ? null : SEM_PERMISSAO_PERDAS} id="desfazer-renegociacao">Desfazer renegociação</ItemMenu>
+              )}
+              {boletoEmitido && <ItemMenu icone={RefreshCw} onClick={() => { f(); conferirNoBanco(); }} id="boleto-conferir">Conferir boleto no banco</ItemMenu>}
+              <ItemMenu icone={Receipt} href={hrefRecibo(conta.id)} novaAba desabilitado={!!naoRecibo} motivo={naoRecibo} id="recibo">Emitir recibo (PDF)</ItemMenu>
+            </>
+          )}
+        </MenuAcoes>
+      </div>
+      {modais}
+    </>
+  );
+}
+
+/** O recibo (página de impressão, aba nova) */
+export const hrefRecibo = (id: string) => `/financeiro/contas-receber/${id}/recibo`;
 
 /**
  * Confere o boleto no banco (situação, baixa do pagamento e códigos que faltavam) e diz o resultado num aviso.
@@ -594,78 +682,6 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
   );
 }
 
-function InformarRecebimento({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPronto: () => void; onCancelar: () => void }) {
-  const saldo = saldoDaConta(conta);
-  const recebido = conta.valorRecebido ?? 0;
-  // Padrão: o que falta (baixa total). Menos que isso = baixa PARCIAL: o resto continua em aberto
-  const [valor, setValor] = useState(String(saldo));
-  const [data, setData] = useState(chaveHojeBR());
-  const [forma, setForma] = useState(conta.formaPagamento ?? "");
-  const [contaBancariaId, setContaBancariaId] = useState(conta.contaBancariaId || conta.contaPadraoId || "");
-  const [comentario, setComentario] = useState("");
-  const [salvando, setSalvando] = useState(false);
-  const [erro, setErro] = useState("");
-
-  const v = Number(valor);
-  const parcial = v > 0 && !quitaConta(conta, v);
-  const invalido = motivoValorRecebimento(conta, v) ?? motivoParcialComBoleto(conta, v);
-
-  async function confirmarBaixa() {
-    if (!data) { setErro("Informe a data do recebimento."); return; }
-    if (invalido) { setErro(invalido); return; }
-    const semConta = motivoSemConta("receber", contaBancariaId);
-    if (semConta) { setErro(semConta); return; }
-    setErro(""); setSalvando(true);
-    const e = await enviar(`/api/contas-receber/${conta.id}/recebimentos`, "POST", {
-      valor: v, data, formaPagamento: forma || null, comentario: comentario.trim() || null,
-      // Só se mudou (a conta bancária da conta vale por padrão; inativa não é escolha nova)
-      ...(contaBancariaId !== (conta.contaBancariaId ?? "") && { contaBancariaId: contaBancariaId || null }),
-    });
-    setSalvando(false);
-    if (e) { setErro(e); return; }
-    const falta = formatarMoeda(Math.round((saldo - v) * 100) / 100);
-    toast(parcial ? `Recebimento parcial de ${formatarMoeda(v)} em ${conta.numero}. Falta ${falta}.` : `${conta.numero} recebida.`, "sucesso");
-    onPronto();
-  }
-
-  return (
-    <div className="space-y-4" data-informar-recebimento>
-      <Erro texto={erro} />
-      <dl className="bg-surface-alt rounded-lg p-3 text-sm grid grid-cols-3 gap-2" data-resumo-baixa>
-        <div><dt className="text-xs text-ink-muted">Valor da conta</dt><dd className="font-semibold text-ink tabular-nums">{formatarMoeda(conta.valor)}</dd></div>
-        <div><dt className="text-xs text-ink-muted">Já recebido</dt><dd className="font-semibold text-success-700 tabular-nums">{formatarMoeda(recebido)}</dd></div>
-        <div><dt className="text-xs text-ink-muted">Falta receber</dt><dd className="font-semibold text-atencao-texto tabular-nums" data-valor-baixa>{formatarMoeda(saldo)}</dd></div>
-      </dl>
-      <FormGrid>
-        <FormField label="Valor recebido" required dica="Menos que o que falta = recebimento parcial: o restante continua em aberto, no mesmo vencimento.">
-          <Input type="number" step="0.01" min="0.01" max={saldo} value={valor} onChange={(e) => setValor(e.target.value)} aria-label="Valor recebido" data-valor-recebido />
-        </FormField>
-        <FormField label="Data do recebimento" required><InputData value={data} onChange={setData} aria-label="Data do recebimento" /></FormField>
-      </FormGrid>
-      {parcial && !invalido && (
-        <p className="text-sm text-atencao-texto" data-aviso-parcial>Recebimento parcial: continuam em aberto <strong>{formatarMoeda(Math.round((saldo - v) * 100) / 100)}</strong>.</p>
-      )}
-      {invalido && valor !== "" && <p role="alert" className="text-sm text-atrasado-texto" data-invalido-baixa>{invalido}</p>}
-      <FormGrid>
-        <FormField label="Forma de pagamento">
-          <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label="Forma de pagamento">
-            <option value="">Não informada</option>
-            {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Select>
-        </FormField>
-      </FormGrid>
-      <CampoContaBancaria lado="receber" valor={contaBancariaId} onChange={setContaBancariaId} />
-      <FormField label="Comentário" dica="Fica na linha do tempo da conta."><Textarea value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} maxLength={500} /></FormField>
-      {/* QA-63: rodapé fixo no fim do diálogo que rola. No celular o formulário passa da altura da tela, e o botão
-          principal ficava abaixo da dobra sem pista. -mx-5/-mb-5 encostam o rodapé nas bordas do miolo (p-5) do Modal */}
-      <div className="sticky bottom-0 z-10 -mx-5 -mb-5 px-5 py-3 bg-white border-t border-surface-border flex flex-col-reverse sm:flex-row sm:justify-end gap-2" data-rodape-recebimento>
-        <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Cancelar</Button>
-        <Button loading={salvando} onClick={confirmarBaixa} disabled={!!invalido} data-confirmar-recebimento><CheckCircle2 className="w-4 h-4" /> {parcial ? "Confirmar recebimento parcial" : "Confirmar recebimento"}</Button>
-      </div>
-    </div>
-  );
-}
-
 function ParcelarConta({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPronto: () => void; onCancelar: () => void }) {
   const [plano, setPlano] = useState<ParcelaPlano[]>([]);
   const [motivo, setMotivo] = useState<string | null>(null);
@@ -881,7 +897,11 @@ interface RecebimentoLista {
  * Estornar recebimento (baixa informada errada): escolhe qual — ou a baixa antiga, de antes do histórico —
  * e o motivo. O valor volta a faltar; o estorno fica riscado no histórico. O pago pelo boleto não se estorna aqui.
  */
-function EstornarRecebimento({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPronto: () => void; onCancelar: () => void }) {
+function EstornarRecebimento({ conta, inicial, onPronto, onCancelar }: {
+  conta: ContaAcoes; onPronto: () => void; onCancelar: () => void;
+  /** O recebimento escolhido na linha do painel (Ações › Estornar recebimento) */
+  inicial?: string | null;
+}) {
   const [lista, setLista] = useState<RecebimentoLista[] | null>(null);
   const [escolhido, setEscolhido] = useState<string>("");
   const [motivo, setMotivo] = useState("");
@@ -895,9 +915,10 @@ function EstornarRecebimento({ conta, onPronto, onCancelar }: { conta: ContaAcoe
         if (!vivo) return;
         const ativos = d.filter((r) => !r.estornadoEm);
         setLista(ativos);
-        // Um só que dá para estornar: já vem escolhido
+        // O da linha do painel, se dá para estornar; senão, um só que dá para estornar já vem escolhido
         const podem = ativos.filter((r) => !motivoNaoEstornar(conta, r));
-        if (podem.length === 1 && !antiga) setEscolhido(podem[0].id);
+        if (inicial && podem.some((r) => r.id === inicial)) setEscolhido(inicial);
+        else if (podem.length === 1 && !antiga) setEscolhido(podem[0].id);
         else if (antiga && ativos.length === 0) setEscolhido("ANTIGA");
       });
     return () => { vivo = false; };

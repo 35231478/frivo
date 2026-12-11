@@ -104,7 +104,7 @@ em cada bloco.
 | Marcar executado (Frivo) | — | Marca o previsto como feito | Sim |
 | Orçamentos › Criar e Vincular existente | Liga orçamento | Igual; "Remover da OS" só desfaz a ligação | Sim |
 | Movimentações › Solicitar compra (Frivo) | — | Abre a solicitação de compra | Sim |
-| Cobrança (Frivo) › Abrir | — | Leva à conta a receber da OS | Sim |
+| Cobrança (Frivo) › Abrir | — | Abre a conta a receber da OS. Com o PR #731 (financeiro), abre ali mesmo o painel comum "Detalhe do lançamento" (o mesmo da lista de Contas a receber), sem sair da OS | Sim; o painel entra com o #731 |
 
 ## Despesas
 
@@ -113,6 +113,13 @@ em cada bloco.
 | Lista | As despesas da OS | Igual, com a situação (a aprovar, aprovada, recusada) e o custo aprovado | Sim |
 | Vazio | O 0, "Nenhuma despesa adicionada." e o botão | Igual (corrigido nesta parte: antes a aba ficava em branco) | Sim |
 | Adicionar despesa | Lança a despesa | Desabilitado, com o motivo: quem lança é o técnico, no app, com a foto do cupom (pendência 1) | Não, ainda |
+| Linha da despesa (Frivo) | — | Diz o que ela virou no financeiro: "Reembolso na conta a pagar n · a pagar/paga", "Paga pela empresa: entra no custo da OS", ou o que acontece ao aprovar | Sim |
+| Abrir no financeiro | — | Leva a Financeiro › Despesas de campo já filtrado por esta OS (aprovar, recusar, ver o reembolso) | Sim |
+
+**Ligação com o financeiro (nativo), conferida no banco real** (`app-campo-leva2-despesas-pg`): a despesa do bolso do
+colaborador, ao ser aprovada, vira sozinha **uma** conta a pagar de reembolso (dois cliques não geram duas), no dia da
+regra da empresa; a paga pela empresa (cartão ou dinheiro) só entra no custo da OS, sem conta a pagar, porque o
+dinheiro já saiu. Quem aprova é o escritório, em Despesas de campo.
 
 ## Anexos
 

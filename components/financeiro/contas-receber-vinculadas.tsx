@@ -1,9 +1,14 @@
+"use client";
+
+import { useMemo, type MouseEvent } from "react";
 import Link from "next/link";
 import { ExternalLink, Receipt } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { statusVisualReceber } from "@/lib/financeiro-status";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { recebidaEmParte, rotuloParcela, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
+import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
 
 export interface ContaVinculada {
   id: string; numero: string; valor: number; status: string; dataVencimento: Date | string | null;
@@ -13,9 +18,21 @@ export interface ContaVinculada {
 
 /**
  * "Conta a receber: CR-… (valor · situação)" com Abrir — o outro lado do vínculo da conta com a origem
- * (orçamento, medição, OS). Sem conta, não aparece. `podeAbrir` = permissão de Contas a Receber.
+ * (orçamento, medição, OS, contrato). Sem conta, não aparece. `podeAbrir` = permissão de Contas a Receber.
+ *
+ * "Abrir" abre o MESMO painel "Detalhes da receita" da lista de Contas a receber, aqui mesmo, por cima da página
+ * (com `?conta=` no endereço: o voltar fecha e a pessoa continua na OS). Ctrl/⌘ + clique (ou o botão do meio) segue
+ * o link da lista, numa aba nova. Só abre as contas desta lista (`aceitar`): um `?conta=` de outra tela não abre aqui.
  */
 export function ContasReceberVinculadas({ contas, podeAbrir, className }: { contas: ContaVinculada[]; podeAbrir: boolean; className?: string }) {
+  const ids = useMemo(() => new Set(contas.map((c) => c.id)), [contas]);
+  // O painel troca de conta por dentro (parcela → lançamento, renegociação): depois de aberto, aceita a que vier
+  const { id, abrir, fechar, painel, abrirPainel, fecharPainel } = useDetalheNaUrl({ aceitar: (x) => podeAbrir && ids.has(x) });
+  const aoClicar = (e: MouseEvent<HTMLAnchorElement>, contaId: string) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    abrir(contaId);
+  };
   if (!contas.length) return null;
   return (
     <div className={cn("space-y-2", className)} data-contas-vinculadas>
@@ -34,13 +51,15 @@ export function ContasReceberVinculadas({ contas, podeAbrir, className }: { cont
               <span className="text-ink-muted">)</span>
             </p>
             {podeAbrir && (
-              <Link href={hrefContaReceber(c.id)} className="btn-secondary inline-flex items-center gap-1.5 text-sm sm:ml-auto" data-abrir-conta={c.id}>
+              <Link href={hrefContaReceber(c.id)} onClick={(e) => aoClicar(e, c.id)} className="btn-secondary inline-flex items-center gap-1.5 text-sm sm:ml-auto" data-abrir-conta={c.id}>
                 Abrir <ExternalLink className="w-3.5 h-3.5" aria-hidden />
               </Link>
             )}
           </div>
         );
       })}
+      {/* Montado só aberto: a página da OS não busca nada do painel enquanto ninguém abre */}
+      {podeAbrir && id && <DetalheContaReceber id={id} onFechar={fechar} onAbrirConta={abrir} painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} />}
     </div>
   );
 }

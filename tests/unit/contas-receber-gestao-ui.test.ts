@@ -63,7 +63,8 @@ beforeEach(() => {
     return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
   }));
 });
-afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); // o painel do detalhe põe ?conta= no endereço
+  document.body.innerHTML = ""; });
 
 const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
 async function montar(el: React.ReactElement, permissoes: Permissoes = permissoesTotais()) {
@@ -248,40 +249,81 @@ describe("edição completa", () => {
 });
 
 describe("receber, cancelar, excluir", () => {
-  it("informar recebimento: o valor vem com o que falta (baixa total), data, forma, conta bancária e comentário", async () => {
+  it("informar recebimento (PR B, painel empilhado): o valor vem com o que falta (baixa total), data, forma, conta bancária e observação; encargos zerados", async () => {
     await menu();
     await clicar(itemMenu("receber"));
-    const m = $("[data-informar-recebimento]")!;
-    expect(txt(m.querySelector("[data-valor-baixa]"))).toMatch(/R\$\s?1\.234,56/); // falta receber
-    expect(m.querySelector<HTMLInputElement>("[data-valor-recebido]")!.value).toBe("1234.56");
+    const m = $("[data-painel-informar=receita]")!;
+    expect(m).not.toBeNull();
+    expect(m.querySelector<HTMLInputElement>("[data-valor-parcela]")!.value).toBe("1.234,56");
+    expect(m.querySelector<HTMLInputElement>("[data-valor-parcela]")!.disabled).toBe(true);
+    expect(m.querySelector<HTMLInputElement>("[data-valor-informar]")!.value).toBe("1.234,56");
     expect(m.querySelector("[data-aviso-parcial]")).toBeNull();
-    await escolher(m.querySelector('select[aria-label="Forma de pagamento"]'), "PIX");
+    await escolher(m.querySelector('select[aria-label="Forma de recebimento"]'), "PIX");
     await escolher(m.querySelector('[data-seletor-cadastro="contas-bancarias"]'), "cb1");
-    await digitar(m.querySelector("textarea"), "Comprovante no e-mail");
-    expect(txt($("[data-confirmar-recebimento]"))).toBe("Confirmar recebimento");
-    await clicar($("[data-confirmar-recebimento]"));
+    await clicar(m.querySelector("[data-inserir-observacao-informar]"));
+    await digitar(m.querySelector("[data-observacao-informar]"), "Comprovante no e-mail");
+    expect($("[data-confirmar-informar]")!.getAttribute("aria-label")).toBe("Confirmar recebimento"); // no celular, "Confirmar"
+    await clicar($("[data-confirmar-informar]"));
     const [post] = enviados("POST");
     expect(post.url).toBe("/api/contas-receber/cr1/recebimentos");
-    expect(post.corpo).toMatchObject({ valor: 1234.56, formaPagamento: "PIX", contaBancariaId: "cb1", comentario: "Comprovante no e-mail" });
+    expect(post.corpo).toMatchObject({ valor: 1234.56, formaPagamento: "PIX", contaBancariaId: "cb1", comentario: "Comprovante no e-mail", juros: 0, multa: 0, desconto: 0, tarifa: 0 });
     expect(post.corpo.data).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(avisos.toast).toHaveBeenCalledWith("CR-2026-0042 recebida.", "sucesso");
+    expect($("[data-painel-informar]")).toBeNull(); // gravou: o painel fecha
   });
 
-  it("QA-63: Confirmar e Cancelar ficam num rodapé fixo no fim do diálogo que rola (no celular o botão principal não some abaixo da dobra)", async () => {
+  it("QA-63: Cancelar e Confirmar ficam no rodapé fixo do painel (fora da área que rola); Cancelar fecha sem gravar", async () => {
     await menu();
     await clicar(itemMenu("receber"));
-    const m = $("[data-informar-recebimento]")!;
-    const rodape = m.querySelector("[data-rodape-recebimento]")!;
+    const m = $("[data-painel-informar]")!;
+    const rodape = m.querySelector("[data-rodape-detalhe]")!;
     expect(rodape).not.toBeNull();
-    expect(rodape.className).toMatch(/\bsticky\b/);
-    expect(rodape.className).toMatch(/\bbottom-0\b/);
-    expect(rodape.className).toMatch(/\bbg-white\b/); // o formulário rola por baixo sem vazar
-    expect(rodape.querySelector("[data-confirmar-recebimento]")).not.toBeNull();
-    expect([...rodape.querySelectorAll("button")].map((b) => txt(b))).toContain("Cancelar");
-    // é o último elemento do formulário: nada fica escondido atrás dele no fim da rolagem
-    expect(m.lastElementChild).toBe(rodape);
-    // e o painel do Modal é quem rola (o sticky prende nele)
-    expect(m.closest("[data-painel-modal]")!.className).toMatch(/overflow-y-auto/);
+    expect(rodape.querySelector("[data-confirmar-informar]")).not.toBeNull();
+    expect(rodape.querySelector("[data-cancelar-informar]")).not.toBeNull();
+    // o rodapé não está dentro da parte que rola: o botão principal não some abaixo da dobra
+    expect(rodape.closest(".overflow-y-auto")).toBeNull();
+    await clicar(rodape.querySelector("[data-cancelar-informar]"));
+    expect($("[data-painel-informar]")).toBeNull();
+    expect(enviados("POST")).toEqual([]);
+  });
+
+  it("juros, multa, desconto e tarifa: o total muda; vão no POST; desconto + tarifa acima do recebido trava", async () => {
+    await menu({ contaBancariaId: "cb1" });
+    await clicar(itemMenu("receber"));
+    const m = $("[data-painel-informar]")!;
+    await digitar(m.querySelector('[data-encargo="juros"]'), "10");
+    await digitar(m.querySelector('[data-encargo="multa"]'), "5,44");
+    await digitar(m.querySelector('[data-encargo="desconto"]'), "20");
+    await digitar(m.querySelector('[data-encargo="tarifa"]'), "3,50");
+    expect(txt(m.querySelector("[data-total-informar]"))).toMatch(/^Total Recebido\s?R\$\s?1\.226,50$/); // 1234,56 + 10 + 5,44 − 20 − 3,50
+    await digitar(m.querySelector('[data-encargo="desconto"]'), "2000");
+    expect(txt(m.querySelector("[data-motivo-informar]"))).toBe("Desconto e tarifa passam do valor recebido com juros e multa.");
+    expect($<HTMLButtonElement>("[data-confirmar-informar]")!.disabled).toBe(true);
+    await digitar(m.querySelector('[data-encargo="desconto"]'), "20");
+    await clicar($("[data-confirmar-informar]"));
+    expect(enviados("POST")[0].corpo).toMatchObject({ valor: 1234.56, juros: 10, multa: 5.44, desconto: 20, tarifa: 3.5 });
+  });
+
+  it("Outras ações ▾ > Confirmar e emitir recibo: na baixa total grava e abre o recibo; na parcial fica apagado com o motivo", async () => {
+    respostas["POST /api/contas-receber/cr1/recebimentos"] = { status: 200, corpo: { ok: true, quitou: true } };
+    const aba = { location: { href: "" }, close: vi.fn() };
+    const abrir = vi.spyOn(window, "open").mockImplementation(() => aba as unknown as Window);
+    await menu({ contaBancariaId: "cb1" });
+    await clicar(itemMenu("receber"));
+    await digitar($("[data-valor-informar]"), "100");
+    await clicar($("[data-outras-acoes-informar]"));
+    expect(motivo("confirmar-recibo")).toBe("O recibo sai quando a conta fica toda recebida. Confirme o recebimento parcial e emita o recibo depois.");
+    await clicar(itemMenu("confirmar-recibo"));
+    expect(enviados("POST")).toEqual([]);
+    await clicar($("[data-outras-acoes-informar]")); // fecha o menu (o item apagado não fecha)
+    await digitar($("[data-valor-informar]"), "1234,56");
+    await clicar($("[data-outras-acoes-informar]"));
+    expect(desabilitado("confirmar-recibo")).toBe(false);
+    await clicar(itemMenu("confirmar-recibo"));
+    expect(enviados("POST").map((c) => c.url)).toEqual(["/api/contas-receber/cr1/recebimentos"]);
+    expect(abrir).toHaveBeenCalled();
+    expect(aba.location.href).toBe("/financeiro/contas-receber/cr1/recibo");
+    abrir.mockRestore();
   });
 
   it("cancelar exige motivo (sem chamar o servidor); com motivo, PUT CANCELADO", async () => {
@@ -322,7 +364,7 @@ const DETALHE = {
   eventos: [{ id: "e1", tipo: "EDITADA", detalhe: "Observações alterada", criadoEm: "2026-11-03T12:00:00.000Z", usuario: "Ana" }],
 };
 
-describe("gaveta de detalhes e a lista", () => {
+describe("painel do detalhe (PR A; era a gaveta) e a lista", () => {
   const props = {
     contas: [{ ...base, medicaoId: "m1", medicaoNumero: "MED-2026-0003" }], clientes: CLIENTES, categorias: [], interAtivo: true,
     resumo: { VENCIDO: { v: 0, q: 0 }, VENCE_HOJE: { v: 0, q: 0 }, A_VENCER: { v: 0, q: 0 }, RECEBIDO: { v: 0, q: 0 }, PERDA: { v: 0, q: 0 }, TOTAL: { v: 0, q: 0 } },
@@ -331,7 +373,7 @@ describe("gaveta de detalhes e a lista", () => {
     filtros: { q: "", card: "", clienteId: "", categoria: "", forma: "", banco: "", valorMin: "", valorMax: "", vencDe: "", vencAte: "", status: "", conta: "" },
   };
 
-  it("?conta= abre a gaveta: origem com links (medição, OS), itens, documentos e histórico (com a criação)", async () => {
+  it("?conta= abre o painel: origem com links (medição, OS) ao lado do título, itens, documentos e histórico (com a criação)", async () => {
     respostas["GET /api/contas-receber/cr1"] = { status: 200, corpo: DETALHE };
     const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
     await montar(createElement(ContasReceberView, { ...props, filtros: { ...props.filtros, conta: "cr1" } } as any));

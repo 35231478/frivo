@@ -160,7 +160,7 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
         contaReceber: { empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, conciliacoes: { none: { desfeitaEm: null } },
       },
       select: {
-        id: true, valor: true, jurosMulta: true, desconto: true, data: true,
+        id: true, valor: true, jurosMulta: true, desconto: true, tarifa: true, data: true,
         contaReceber: { select: { id: true, numero: true, descricao: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
       },
     }),
@@ -370,7 +370,7 @@ async function ligarChave(tx: Tx, p: { empresaId: string; usuarioId: string | nu
   if (alvo.origem === "RECEBIMENTO") {
     const r = await tx.contaReceberRecebimento.findFirst({
       where: { id: alvo.id, empresaId: p.empresaId, estornadoEm: null, contaReceber: { excluidaEm: null, status: { not: "CANCELADO" } } },
-      select: { id: true, valor: true, jurosMulta: true, desconto: true, contaBancariaId: true, conciliacoes: { where: { desfeitaEm: null }, select: { id: true } } },
+      select: { id: true, valor: true, jurosMulta: true, desconto: true, tarifa: true, contaBancariaId: true, conciliacoes: { where: { desfeitaEm: null }, select: { id: true } } },
     });
     if (!r) throw new ErroConta(404, MSG.parNaoEncontrado);
     if (r.contaBancariaId !== conta) throw new ErroConta(409, MSG.outraConta);
