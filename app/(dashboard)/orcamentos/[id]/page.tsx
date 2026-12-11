@@ -129,6 +129,12 @@ export default async function OrcamentoDetalhePage({
       })).map((e) => ({ id: e.id, rotulo: rotuloEquipamentoCoberto(e) }))
     : [];
 
+  // Parte 18e: marcadores e contratante (Orçamentos › Editar), a lista de marcadores ativos da empresa
+  const podeEditarMarcas = pode(u.permissoes, "orcamentos", "editar", u.role);
+  const opcoesMarcadores = podeEditarMarcas
+    ? await prisma.osMarcador.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, cor: true } })
+    : [];
+
   const agora = new Date();
   const etapa = etapaCiclo(orcamento, agora);
   const vencido = travadoPorVencer(orcamento, agora);
@@ -136,10 +142,6 @@ export default async function OrcamentoDetalhePage({
   const podeVerOs = pode(u.permissoes, "ordens", "visualizar", u.role);
   const clienteNome = orcamento.cliente.nomeFantasia || orcamento.cliente.nome;
   const totalItens = orcamento.servicos.length + orcamento.produtos.length;
-  const podeEditarMarcas = pode(u.permissoes, "orcamentos", "editar", u.role);
-  const opcoesMarcadores = podeEditarMarcas
-    ? await prisma.osMarcador.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, cor: true } })
-    : [];
   const vendedorOpcoes = podeTrocarVendedor ? await prisma.usuario.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }) : [];
 
   const geral = (
