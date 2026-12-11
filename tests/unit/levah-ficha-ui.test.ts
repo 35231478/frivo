@@ -105,8 +105,12 @@ describe("cabeçalho da ficha: só o que importa", () => {
 
   it("consulta: Editar mantém a aba; Inativar à vista; sem permissão de editar, nem Editar", async () => {
     nav.sp = new URLSearchParams();
+    await montar({ initialData: CLIENTE, consulta: true, abaInicial: "portal" });
+    expect($("[data-editar-cliente]")!.getAttribute("href")).toBe("/clientes/cl1/editar?aba=portal");
+    await act(async () => root.unmount()); caixa.remove();
+    // Os locais agora ficam na Geral (como no Field): o link antigo ?aba=enderecos abre a Geral e o Editar vai sem aba
     await montar({ initialData: CLIENTE, consulta: true, abaInicial: "enderecos" });
-    expect($("[data-editar-cliente]")!.getAttribute("href")).toBe("/clientes/cl1/editar?aba=enderecos");
+    expect($("[data-editar-cliente]")!.getAttribute("href")).toBe("/clientes/cl1/editar");
     expect($('[data-inativar-registro="inativar"]')).toBeTruthy();
     await act(async () => root.unmount()); caixa.remove();
     await montar({ initialData: CLIENTE, consulta: true }, montarPermissoes({ clientes: ["visualizar"] }));
