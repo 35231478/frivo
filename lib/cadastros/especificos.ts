@@ -837,7 +837,38 @@ const motivosUrgencia: RegrasCadastro = {
   antesDeListar: async (empresaId) => { const { motivosUrgenciaDaEmpresa } = await import("@/lib/portal/chamado-urgencia-server"); await motivosUrgenciaDaEmpresa(empresaId); },
 };
 
+/**
+ * OS igual ao Field (parte 12): marcador e classificação têm o NOME ÚNICO na empresa (sem caixa). Repetido: 409 no
+ * campo nome. Um inativo com o mesmo nome volta (reativado, com a cor nova), como no "+ Adicionar" da OS.
+ */
+function nomeUnico(modelo: "osMarcador" | "classificacaoAtividade", rotulo: string): RegrasCadastro {
+  const t = () => (modelo === "osMarcador" ? prisma.osMarcador : prisma.classificacaoAtividade) as any;
+  const igual = (empresaId: string, nome: string, fora?: string) =>
+    t().findFirst({ where: { empresaId, nome: { equals: nome, mode: "insensitive" }, ...(fora ? { id: { not: fora } } : {}) } });
+  return {
+    criar: async (dados, ator) => {
+      const nome = String(dados.nome ?? "").trim();
+      const existe = await igual(ator.empresaId, nome);
+      if (existe?.ativo) return falha(409, `Já existe ${rotulo} com esse nome.`, "nome");
+      const item = existe
+        ? await t().update({ where: { id: existe.id }, data: { ...dados, nome, ativo: true } })
+        : await t().create({ data: { ...dados, nome, empresaId: ator.empresaId, ativo: true } });
+      return { ok: true, item };
+    },
+    editar: async (existente, dados, ator) => {
+      if (typeof dados.nome === "string") {
+        const nome = dados.nome.trim();
+        if (await igual(ator.empresaId, nome, String(existente.id))) return falha(409, `Já existe ${rotulo} com esse nome.`, "nome");
+        dados = { ...dados, nome };
+      }
+      return { ok: true, item: await t().update({ where: { id: existente.id }, data: dados }) };
+    },
+  };
+}
+
 export const REGRAS: Partial<Record<EntidadeCadastro, RegrasCadastro>> = {
+  "os-marcadores": nomeUnico("osMarcador", "um marcador"),
+  "classificacoes-atividade": nomeUnico("classificacaoAtividade", "uma classificação"),
   "motivos-pausa": motivosPausa,
   "tipos-problema": tiposProblema,
   "tipos-os": tiposOs,

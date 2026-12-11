@@ -92,7 +92,7 @@ Parte 11 (12/12): comparada com os prints fl-01 a fl-04 do Field. Prints do Friv
 | Ver mais detalhes | Telefone, e-mail, endereço | Igual, e o link para o cadastro | Sim |
 | Localização › Copiar e Lápis | Copia e edita o local | Igual | Sim |
 | Endereço da OS › Mapa | Abre o mapa | Igual | Sim |
-| Marcadores › + Adicionar | Marca etiquetas na OS | Abre a lista da empresa com Pesquisar; marca, desmarca e cria um marcador novo (nome e cor) | Sim (parte 7) |
+| Marcadores › + Adicionar | Marca etiquetas na OS | Abre a lista da empresa com Pesquisar; marca, desmarca e cria um marcador novo (nome e cor). Renomear, inativar e excluir ficam em Configurações › Marcadores (parte 12) | Sim (parte 7) |
 | Marcadores › X | Tira a etiqueta | Igual ("Remover": só desmarca da OS) | Sim (parte 7) |
 | Descrição › Reescrever texto | A IA reescreve | Igual; mostra a sugestão para "Usar este texto" ou "Descartar" | Sim (parte 7) |
 | Mais informações e Valores (Frivo) | — | Abrem e fecham os blocos recolhidos; dentro, cada link leva ao lugar | Sim |
@@ -108,7 +108,7 @@ Parte 11 (12/12): comparada com os prints fl-01 a fl-04 do Field. Prints do Friv
 | Clique | Field | Frivo | Ligado |
 |---|---|---|---|
 | Situação | Troca a situação | Igual (concluir confere as travas) | Sim |
-| Classificação | Escolhe da lista da empresa | Igual; "+ Nova classificação" cria sem sair | Sim (parte 7) |
+| Classificação | Escolhe da lista da empresa | Igual; "+ Nova classificação" cria sem sair. Renomear, inativar e excluir ficam em Configurações › Classificações da atividade (parte 12) | Sim (parte 7) |
 | Datas e horas, observação, conclusão | Edita | Igual, com os contadores | Sim |
 | Atribuição de equipe | Responsável e outros colaboradores | Igual, com equipe e veículo | Sim |
 | Visualizado em | Mostra quando o colaborador abriu | Igual (só mostra; quem grava é o app, pendência 3) | Em parte |
@@ -201,8 +201,10 @@ empresa não mudou e continua à espera da resposta do Edione.
    componente do menu, que fica em `components/ui` (fora do que esta sessão pode mexer).
 3. **"Visualizado em" gravado pelo app.** A coluna existe (parte 7) e a tela mostra. Gravar a primeira abertura da
    atividade é do app do técnico.
-4. **Cadastro de Marcadores e Classificações.** Hoje cria pela própria OS. Renomear e desativar ficam para uma tela
-   em Configurações.
+4. ~~**Cadastro de Marcadores e Classificações.**~~ Feito em 11/12 (parte 12): Configurações › Operação › Ordens de
+   serviço › **Marcadores** e **Classificações da atividade**, na gaveta lateral dos cadastros. Dá para criar, editar
+   (nome e, no marcador, a cor), inativar e reativar. A lixeira exclui só o que não está em uso; em uso, avisa quantas OS
+   ou atividades usam e manda inativar. Nome repetido é recusado, e um nome igual a um inativo reativa o inativo.
 5. **Relatório do cliente:** a troca de idioma (PT, EN, ES), o "Ver mais" dos formulários e a linha de totais (o
    relatório do cliente do Frivo não mostra valores).
 6. **Responder pelo portal.** O cliente lê os comentários externos no portal; responder por lá vem depois.

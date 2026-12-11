@@ -280,7 +280,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                   </button>
                 ))}
               </div>
-            ) : <p className="text-xs text-ink-muted">Nenhum marcador cadastrado. Eles nascem na OS (Marcadores › Adicionar).</p>
+            ) : <p className="text-xs text-ink-muted">Nenhum marcador cadastrado. Crie em Configurações › Marcadores ou na própria OS (Marcadores › Adicionar).</p>
           ) },
           { id: "abertura", label: "Data de abertura", params: ["criadoDe", "criadoAte"], render: () => (
             <div className="grid grid-cols-2 gap-2">

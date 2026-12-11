@@ -4,7 +4,7 @@ import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { corDado } from "@/lib/ui/tokens";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Check, Pencil, Plus, RefreshCw } from "lucide-react";
+import { AlertCircle, Check, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,7 +18,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { useFecharComPergunta } from "@/components/ui/fechar-com-pergunta";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { AcoesLinha } from "@/components/ui/acoes-linha";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { CheckboxLinha, CheckboxPagina, SelecaoMassaProvider } from "@/components/acoes-massa/selecao";
@@ -220,8 +220,32 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }
           aoConcluir={() => void carregar()}
         />
       )}
+      {def.excluivel && podeCad("inativar") && (
+        <button type="button" onClick={() => void excluir(item)} data-excluir-cadastro={item.id}
+          className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title={`Excluir ${item.nome} (só quando não está em uso)`} aria-label={`Excluir ${item.nome}`}>
+          <Trash2 className="w-4 h-4" />
+        </button>
+      )}
     </AcoesLinha>
   );
+  // Excluir de vez (cadastros `excluivel`): primeiro o impacto; em uso, diz onde e que o caminho é inativar
+  async function excluir(item: Item) {
+    const o = def.feminino ? "a" : "o";
+    const imp = await fetch(`/api/cadastros/${entidade}/${item.id}/impacto`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { usos?: { rotulo: string; total: number }[] } | null;
+    if (!imp) { toast("Não deu para conferir o uso agora. Tente de novo.", "erro"); return; }
+    if (imp.usos?.length) {
+      const usos = imp.usos.map((u) => u.rotulo).join(", ");
+      toast(`Não dá para excluir: em uso (${usos}). Inative para tirar das novas escolhas.`, "erro");
+      return;
+    }
+    const ok = await confirmar({ titulo: `Excluir ${o} ${def.singular}?`, mensagem: `“${item.nome}” não está em uso e sai de vez da lista. Não dá para desfazer.`, confirmarTexto: "Excluir", perigo: true });
+    if (!ok) return;
+    const r = await fetch(`/api/cadastros/${entidade}/${item.id}/excluir`, { method: "POST" }).catch(() => null);
+    const j = await r?.json().catch(() => null) as { erro?: string } | null;
+    if (!r?.ok) { toast(j?.erro ?? "Não deu para excluir agora.", "erro"); return; }
+    toast(`${Titulo} excluíd${o}.`);
+    void carregar();
+  }
   // Clique na linha: VISUALIZAÇÃO (cadastros com `visualizarAoAbrir`, para todos que veem a lista) ou o mesmo editor do
   // lápis (quem não pode editar não recebe: a linha fica só leitura)
   const visualiza = !!def.visualizarAoAbrir && !def.editorProprio;
