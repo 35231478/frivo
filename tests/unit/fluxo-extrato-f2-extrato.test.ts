@@ -16,7 +16,7 @@ import path from "node:path";
 import { movimentosRealizados, saldosNoDia, somaSaldos, type PagamentoCaixa, type RecebimentoCaixa } from "@/lib/financeiro/movimentos";
 import {
   CONTA_EM_BRANCO, contasEscolhidas, entraNoSaldo, linhaPassa, linhasEmAberto, montarExtrato, ORIGENS_EXTRATO, PARAMS_FAIXA_EXTRATO,
-  PARAMS_LANCAMENTO_EXTRATO, ROTULO_ORIGEM_EXTRATO,
+  PARAMS_LANCAMENTO_EXTRATO, ROTULO_ORIGEM_EXTRATO, totaisDoFiltro,
   type ContaDoExtrato, type DadosDoLancamento, type PagarEmAberto, type ReceberEmAberto,
 } from "@/lib/financeiro/extrato";
 import { filtrosDaTela } from "@/lib/financeiro/extrato-server";
@@ -167,6 +167,24 @@ describe("F2: filtros da lista e seletor de conta", () => {
   const abertos = linhasEmAberto({ receber: [aReceber("3", 60, "2026-12-20", "itau")], pagar: [] }, HOJE);
   const e = montarExtrato({ contas, realizados, abertos, dias: DEZ, escolhidas: TODAS });
   const ids = (f: Parameters<typeof linhaPassa>[1]) => e.linhas.filter((l) => linhaPassa(l, f)).map((l) => `${l.id}:${l.saldo}`);
+
+  it("os cards acompanham a busca e os Mais filtros, menos o próprio card (clicar num card não zera os outros)", () => {
+    const resumo = (f: Parameters<typeof totaisDoFiltro>[1]) => {
+      const t = totaisDoFiltro(e.linhas, f);
+      return [t.receitasEmAberto.v, t.receitasRealizadas.v, t.despesasEmAberto.v, t.despesasRealizadas.v, t.total.v, t.total.q];
+    };
+    // Sem filtro: os totais do período (os mesmos do montarExtrato)
+    expect(resumo({})).toEqual([60, 100, 0, 40, 120, 3]);
+    expect(totaisDoFiltro(e.linhas, {})).toEqual(e.totais);
+    expect(resumo({ tipo: "DESPESA" })).toEqual([0, 0, 0, 40, -40, 1]);
+    expect(resumo({ categoria: "cat-a" })).toEqual([0, 100, 0, 0, 100, 1]);
+    expect(resumo({ busca: "polar" })).toEqual([0, 0, 0, 40, -40, 1]);
+    expect(resumo({ pagoMin: "50" })).toEqual([0, 100, 0, 0, 100, 1]);
+    expect(resumo({ situacao: "EM_ABERTO" })).toEqual([60, 0, 0, 0, 60, 1]);
+    // O card escolhido filtra a lista, mas os cards continuam todos com valor
+    expect(resumo({ card: "RECEITAS_ABERTO" })).toEqual([60, 100, 0, 40, 120, 3]);
+    expect(resumo({ card: "RECEITAS_ABERTO", tipo: "RECEITA" })).toEqual([60, 100, 0, 0, 160, 2]);
+  });
 
   it("os filtros escondem linhas, e o saldo de cada uma continua o da conta", () => {
     expect(ids({})).toEqual(["r-1:100", "p-2:60", "ar-3:120"]);
