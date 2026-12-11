@@ -1,14 +1,14 @@
 "use client";
 
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import { cn, formatarData } from "@/lib/utils";
 import { Camera,
   Plus, X, ChevronDown, ChevronRight,
-  Eye, Pencil, QrCode, Loader2, SlidersHorizontal,
+  Eye, Pencil, QrCode, Loader2, SlidersHorizontal, RefreshCw, Sheet,
   Building2, MapPin, ShieldAlert, ShieldX, CheckCircle2, CalendarCheck, Thermometer, PowerOff, AlertTriangle,
 } from "lucide-react";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
@@ -29,6 +29,9 @@ import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
 
+/** Os botões brancos do alto da lista (o mesmo tamanho do Importar planilha) */
+const BOTAO_TOPO = "inline-flex items-center gap-2 shrink-0 border border-surface-border bg-white text-ink hover:bg-surface-page px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60";
+
 export type EquipLinha = {
   id: string;
   nome: string; temNome: boolean; marca: string; modelo: string;
@@ -36,6 +39,8 @@ export type EquipLinha = {
   tipo: string; tipoLabel: string; capacidade: string | null;
   setor: string | null; ambiente: string | null;
   garantiaAte: string | null; ativo: boolean; qrcodeId: string | null;
+  /** Colunas opcionais do Field (Colunas › Início da garantia, Cadastrado em) */
+  garantiaInicio?: string | null; criadoEm?: string;
   foto: string | null;
   clienteId: string; cliente: string; unidadeId: string; unidade: string;
   ultimoAtendimento: string | null;
@@ -85,6 +90,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
   // URL = fonte da verdade; filtros salvos e visão lista/cards (mesmo hook da listagem de Veículos)
   const { visao, trocarVisao, busca, setBusca, navegar, limpar, pendente } = useListagemUrl({ chave: "equipamentos", qAtual: f.q });
   const roteador = useRouter();
+  const [atualizando, startAtualizar] = useTransition();
   const sugerir = useMemo(() => sugerirPorUrl("/api/listas/sugestoes?lista=equipamentos"), []);
   const [maisAberto, setMaisAberto] = useState(!!(f.qr || f.fluido || f.medicaoFora));
   const [filtrosMobile, setFiltrosMobile] = useState(false);
@@ -112,6 +118,22 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
         </div>
         <div className="flex items-center gap-2">
           <AlternarVisao visao={visao} onTrocar={trocarVisao} />
+          {/* Os botões do alto do Field (QR Codes, Exportar para o Excel, Atualizar): só o ícone, com título, até a tela larga (em 1366 o alto cabe numa linha) */}
+          {temQr && pode("qrcodes", "visualizar") && (
+            <Link href="/qrcodes" className={BOTAO_TOPO} data-ir-qrcodes title="Gerar, vincular e imprimir as etiquetas de QR Code">
+              <QrCode className="w-4 h-4" aria-hidden /> <span className="sr-only 2xl:not-sr-only">QR Codes</span>
+            </Link>
+          )}
+          {pode("equipamentos", "visualizar") && (
+            <a href="/api/importacao/equipamentos/exportar" download className={BOTAO_TOPO} data-exportar-equipamentos
+              title="Baixar a planilha com todos os equipamentos (o mesmo formato da importação: editar e subir de novo atualiza)">
+              <Sheet className="w-4 h-4" aria-hidden /> <span className="sr-only 2xl:not-sr-only">Exportar para o Excel</span>
+            </a>
+          )}
+          <button type="button" className={BOTAO_TOPO} onClick={() => startAtualizar(() => roteador.refresh())} disabled={atualizando} data-atualizar-lista
+            aria-label="Atualizar a lista" title={atualizando ? "Atualizando…" : "Carregar de novo os equipamentos"}>
+            <RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} aria-hidden /> <span className="sr-only 2xl:not-sr-only">Atualizar</span>
+          </button>
           {podeCriar && <ImportarPlanilha entidade="equipamentos" onConcluido={() => roteador.refresh()} />}
           {podeCriar && (
             <Link href="/equipamentos/novo/foto" title="Cadastrar pela foto da etiqueta" aria-label="Cadastrar pela foto da etiqueta" data-novo-por-foto className="inline-flex items-center gap-2 border border-primary-300 text-primary-700 bg-primary-50 hover:bg-primary-100 px-3 py-2.5 rounded-lg text-sm font-semibold transition-all">
@@ -322,6 +344,9 @@ const COLUNAS: ColunaPro[] = [
   { id: "local", titulo: "Cliente e unidade", largura: 198, ordenar: "cliente" },
   { id: "garantia", titulo: "Garantia", largura: 96, ordenar: "garantia" },
   { id: "ultimo", titulo: "Últ. atend.", largura: 96, ordenar: "ultimo" },
+  // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
+  { id: "garantiaInicio", titulo: "Início da garantia", largura: 110, oculta: true },
+  { id: "criadoEm", titulo: "Cadastrado em", largura: 104, oculta: true },
   // 4 ícones de 28px + respiro: abaixo disso a célula estoura e a tabela ganha rolagem lateral
   { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 136, alinhar: "direita", classe: "py-0.5" },
 ];
@@ -376,6 +401,8 @@ function Tabela({
             ultimo: e.ultimoAtendimento
               ? <span className={PLANILHA.data} title={haQuanto(e.ultimoAtendimento) ?? undefined}>{formatarData(e.ultimoAtendimento)}</span>
               : <span className="text-ink-subtle">—</span>,
+            garantiaInicio: e.garantiaInicio ? <span className={PLANILHA.data}>{formatarData(e.garantiaInicio)}</span> : <span className="text-ink-subtle">—</span>,
+            criadoEm: e.criadoEm ? <span className={PLANILHA.data}>{formatarData(e.criadoEm)}</span> : <span className="text-ink-subtle">—</span>,
             acoes: <AcoesLinha e={e} podeEditar={podeEditar} />,
           },
         };

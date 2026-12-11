@@ -245,11 +245,26 @@ const TELAS = {
       await page.locator('[data-item="expandir-tudo"]').first().click(); await page.waitForTimeout(400);
       await page.locator("[data-analise-vertical]").check(); await page.waitForTimeout(400);
     } }],
+  "relatorios-visao-caixa": [{ nome: "relatorios-visao-caixa", rota: "/financeiro/relatorios", larguras: [1366],
+    antes: async (page) => { const g = page.locator('[data-abrir-grupo="visao-caixa"]'); if (await g.count()) await g.click(); } }],
+  "relatorio-visao-caixa": [{ nome: "relatorio-visao-caixa", rota: "/financeiro/relatorios/visao-de-caixa?ano=2026", larguras: [1366],
+    antes: async (page) => {
+      if (!(await page.locator("[data-tabela-dre]").count())) return;
+      await page.locator('[data-expandir="menu"]').first().click(); await page.waitForTimeout(400);
+      await page.locator('[data-item="expandir-tudo"]').first().click(); await page.waitForTimeout(400);
+      await page.locator("[data-analise-horizontal]").check(); await page.waitForTimeout(400);
+    } }],
   "relatorios-favoritos": [{ nome: "relatorios-favoritos", rota: "/financeiro/relatorios", larguras: [1366, 390],
     antes: async (page) => {
       await page.locator('[data-abrir-grupo="fluxo-caixa"]').click();
       await favoritar(page, "fluxo-mensal");
       await page.locator('[data-aba="favoritos"]').click(); await page.waitForTimeout(500);
+    } }],
+  // Os do operacional (decisão 2): o grupo Serviços aberto na página Relatórios (antes: a página sem ele)
+  "relatorios-servicos": [{ nome: "relatorios-servicos", rota: "/financeiro/relatorios", larguras: [1366],
+    antes: async (page) => {
+      const g = page.locator('[data-abrir-grupo="servicos"]');
+      if (await g.count()) { await g.click(); await page.waitForTimeout(500); }
     } }],
   // Cumprimento de prazos (decisão 2): o grupo Serviços aberto na página Relatórios (antes: a página sem ele)
   "relatorios-cumprimento": [{ nome: "relatorios-cumprimento", rota: "/financeiro/relatorios", larguras: [1366],
